@@ -1,1 +1,371 @@
 //! Fighting: skills in order, until the foes around are dead.
+
+use std::time::Duration;
+
+use gw_core::{
+    Agent, AgentId, Allegiance, Command, Error, HeroIndex, Member, Position, Result, Session,
+    Skill, SkillSlot, range,
+};
+
+use crate::Ended;
+use crate::movement::approach;
+use crate::survival::{call_heroes_back, is_wiped};
+use crate::targets::{Leash, count_foes, is_within, nearest_enemy};
+use crate::watch::{self, Around, View, Watch, finish};
+
+/// How to fight.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FightOptions {
+    /// Foes this close are fought.
+    pub range: f32,
+    /// A fight is given up after this time, and also a whole walk with its fights.
+    pub timeout: Duration,
+    /// Follow foes that run away.
+    pub chase: bool,
+    /// Call each target once, so that the heroes attack it.
+    pub call_target: bool,
+    /// Spread the heroes at the start of a fight.
+    pub flag_heroes: bool,
+    /// Stop at the edge of the group before the heroes are spread and the fight begins.
+    pub approach_first: bool,
+}
+
+impl Default for FightOptions {
+    // Utils.au3: default_move_aggro_kill_options
+    fn default() -> Self {
+        Self {
+            range: range::WIDE_PLAYER_AGGRO,
+            timeout: Duration::from_secs(5 * 60),
+            chase: false,
+            call_target: true,
+            flag_heroes: false,
+            approach_first: false,
+        }
+    }
+}
+
+/// Kills the foes around the player, the nearest first, with the skills from 1 to 8. Foes outside the leash are left alone.
+///
+/// While the player is dead, this waits for the heroes to revive it. Fails with [`Error::PartyWiped`] if none can.
+// Utils.au3: KillFoesInArea
+pub fn kill_foes(session: &Session, options: &FightOptions, leash: Option<Leash>) -> Result<Ended> {
+    finish((|| {
+        let watch = Watch::start(session)?;
+        Fighter::new(&watch, options).kill_foes(leash)
+    })())
+}
+
+const COMMAND_PAUSE: Duration = Duration::from_millis(100);
+/// Pause when there is nothing to do but to wait for being revived. The original has none.
+const IDLE_PAUSE: Duration = Duration::from_millis(250);
+const END_PAUSE: Duration = Duration::from_millis(500);
+const CAST_PAUSE: Duration = Duration::from_millis(50);
+
+/// The fights of one walk.
+pub(crate) struct Fighter<'a> {
+    watch: &'a Watch<'a>,
+    options: &'a FightOptions,
+    /// The last target shown to the heroes.
+    // GWA2.au3: CallTargetOnce
+    called: Option<AgentId>,
+    around: Around,
+}
+
+impl<'a> Fighter<'a> {
+    pub fn new(watch: &'a Watch<'a>, options: &'a FightOptions) -> Self {
+        Self {
+            watch,
+            options,
+            called: None,
+            around: Around::new(watch.session),
+        }
+    }
+
+    pub fn kill_foes(&mut self, leash: Option<Leash>) -> watch::Result<Ended> {
+        let (watch, options) = (self.watch, self.options);
+        let session = watch.session;
+        let mut view = watch.look()?;
+        if options.flag_heroes {
+            self.spread_heroes(&view)?;
+        }
+
+        let end = session.now() + options.timeout;
+        let mut ended = Ended::Done;
+        while count_foes(&view.agents, &view.me, options.range, leash) > 0 {
+            if session.now() > end {
+                session.warn("Gave up the fight: the time is over");
+                ended = Ended::TimeLimit;
+                break;
+            }
+            let target = nearest_enemy(&view.agents, &view.me, leash)
+                .filter(|target| target.distance_to(&view.me) < options.range);
+            match target {
+                Some(target) if !view.me.is_dead() => {
+                    watch.send(Command::ChangeTarget(target.id))?;
+                    if options.call_target && self.called != Some(target.id) {
+                        watch.send(Command::CallTarget(target.id))?;
+                        self.called = Some(target.id);
+                    }
+                    session.sleep_with_ping(COMMAND_PAUSE)?;
+                    self.use_skills(target, leash, end)?;
+                }
+                _ => session.sleep(IDLE_PAUSE)?,
+            }
+
+            view = watch.look()?;
+            if view.me.is_dead() && options.flag_heroes {
+                // At their flags they would never come to revive the player
+                call_heroes_back(watch)?;
+            }
+            if watch.read(|| is_wiped(session, &view))? {
+                return Err(Error::PartyWiped.into());
+            }
+        }
+
+        session.sleep_about(END_PAUSE)?;
+        if options.flag_heroes {
+            call_heroes_back(watch)?;
+        }
+        // While a map loads there are no foes either
+        watch.check_map()?;
+        Ok(ended)
+    }
+
+    /// Attacks and uses the skills in order until the target or the player is dead, or the target has run away.
+    ///
+    /// Goes on with whatever the game has as target, so a target chosen by the user counts.
+    // Utils.au3: UseSkillSequentially
+    fn use_skills(
+        &mut self,
+        target: &Agent,
+        leash: Option<Leash>,
+        end: Duration,
+    ) -> watch::Result<()> {
+        let watch = self.watch;
+        let session = watch.session;
+        let left = end.saturating_sub(session.now());
+        approach(watch, target, left, &mut self.around)?;
+
+        let mut target = self.agent(target.id)?;
+        // False until the game has shown its target: the command to change it may still be on its way
+        let mut is_chosen = false;
+        for slot in SkillSlot::all().collect::<Vec<_>>().into_iter().cycle() {
+            let Some(foe) = target.filter(is_living_foe) else {
+                return Ok(());
+            };
+            if session.now() > end {
+                return Ok(());
+            }
+            watch.send(Command::Attack(foe.id))?;
+            session.sleep_with_ping(COMMAND_PAUSE)?;
+
+            // It may have died, or the target may have changed in the meantime
+            let is_same = !is_chosen
+                || self
+                    .current_target()?
+                    .is_some_and(|current| current.id == foe.id);
+            if is_same
+                && self.agent(foe.id)?.as_ref().is_some_and(is_living_foe)
+                && self.use_skill(slot, foe.id)?
+            {
+                session.sleep_with_ping(COMMAND_PAUSE)?;
+            }
+
+            target = self.current_target()?;
+            is_chosen = true;
+            if watch.me()?.is_dead() {
+                return Ok(());
+            }
+            if let Some(foe) = &target
+                && !foe.is_dead()
+                && !is_within(leash, foe)
+            {
+                session.info("A foe ran away, not chasing it");
+                watch.send(Command::CancelAction)?;
+                return Ok(());
+            }
+        }
+        Ok(())
+    }
+
+    /// Uses a skill and waits until it is done. False if it is empty or not recharged.
+    ///
+    /// The energy is not looked at: the original does, but in the wrong place, so its check never stops a skill.
+    // Utils.au3: UseSkillEx
+    fn use_skill(&self, slot: SkillSlot, target: AgentId) -> watch::Result<bool> {
+        let watch = self.watch;
+        let session = watch.session;
+        let read_slot = || session.skillbar(Member::Player).map(|bar| *bar.slot(slot));
+        let place = watch.read(read_slot)?;
+        let Some(id) = place.skill.filter(|_| place.recharged) else {
+            return Ok(false);
+        };
+        let skill = match session.skill(id) {
+            Ok(skill) => skill,
+            // Its turn comes again
+            Err(error) if error.is_passing() => return Ok(false),
+            Err(error) => return Err(error.into()),
+        };
+        if watch.me()?.is_dead() {
+            return Ok(false);
+        }
+        let ping = session.ping().unwrap_or_default();
+        let limit = cast_time(session, &skill) + skill.aftercast + 2 * ping;
+
+        watch.send(Command::UseSkill {
+            slot,
+            target: Some(target),
+        })?;
+        let start = session.now();
+        // Done when it is no longer being used and has begun to recharge
+        while watch.me()?.is_casting() || watch.read(read_slot)?.recharged {
+            session.sleep(CAST_PAUSE)?;
+            if session.now().saturating_sub(start) > limit {
+                break;
+            }
+        }
+        Ok(true)
+    }
+
+    /// Sends the heroes to places around the player, turned towards the nearest foe.
+    // Utils.au3: FanFlagHeroes, called with 260
+    fn spread_heroes(&self, view: &View) -> watch::Result<()> {
+        let watch = self.watch;
+        let party = watch.read(|| watch.session.party())?;
+        let me = &view.me;
+        let mut facing = me.rotation;
+        if let Some(foe) = nearest_enemy(&view.agents, me, None) {
+            let distance = foe.distance_to(me);
+            if distance > 0.0 {
+                facing = (
+                    (foe.position.x - me.position.x) / distance,
+                    (foe.position.y - me.position.y) / distance,
+                );
+            }
+        }
+        for (hero, at) in formation(me.position, facing, party.heroes.len()) {
+            watch.send(Command::FlagHero { hero, at: Some(at) })?;
+        }
+        Ok(())
+    }
+
+    fn agent(&self, id: AgentId) -> watch::Result<Option<Agent>> {
+        self.watch.read(|| self.watch.session.agent(id))
+    }
+
+    // GWA2.au3: GetCurrentTarget
+    fn current_target(&self) -> watch::Result<Option<Agent>> {
+        match self.watch.read(|| self.watch.session.target())? {
+            Some(id) => self.agent(id),
+            None => Ok(None),
+        }
+    }
+}
+
+fn is_living_foe(agent: &Agent) -> bool {
+    agent.allegiance == Allegiance::Foe && !agent.is_dead() && agent.health > 0.0
+}
+
+/// Time to use a skill. For attacks that of the weapon.
+// Utils.au3: UseSkillEx and GetWeaponAttackTime
+fn cast_time(session: &Session, skill: &Skill) -> Duration {
+    if !skill.activation.is_zero() {
+        return skill.activation;
+    }
+    // GWA2_ID_Skills.au3: ID_SKILL_AXE and the ones after it
+    Duration::from_millis(match skill.weapon {
+        // Axe, daggers, sword, any melee weapon
+        1 | 8 | 128 | 185 => 1_330,
+        // Bow
+        2 => 2_025,
+        // Hammer, any ranged weapon
+        16 | 70 => 1_750,
+        // Scythe, spear
+        32 | 64 => 1_500,
+        0 => 0,
+        other => {
+            session.warn(format!(
+                "Skill {} needs an unknown weapon: {other}",
+                skill.id
+            ));
+            0
+        }
+    })
+}
+
+/// Distance of the first places from the player. Outside `NEARBY`, so that no spell hits several.
+const SPREAD: f32 = 260.0 + 10.0;
+
+/// Places of the heroes: how far ahead of the player and how far to its right.
+const PLACES: [(f32, f32); 7] = [
+    (0.0, 1.0),
+    (0.0, -1.0),
+    (-1.0, 0.0),
+    (-1.0, 1.0),
+    (-1.0, -1.0),
+    (-2.0, 0.5),
+    (-2.0, -0.5),
+];
+
+/// Who gets which place. Nobody is sent anywhere with more than 7 heroes, as they are not all the player's.
+// Utils.au3: FanFlagHeroes
+fn formation(
+    me: Position,
+    (cos, sin): (f32, f32),
+    heroes: usize,
+) -> impl Iterator<Item = (HeroIndex, Position)> {
+    let order: &[u8] = match heroes {
+        1..=5 => &[1, 2, 3, 4, 5],
+        6..=7 => &[1, 2, 6, 3, 4, 5, 7],
+        _ => &[],
+    };
+    order
+        .iter()
+        .zip(PLACES)
+        .take(heroes)
+        .filter_map(move |(hero, (ahead, right))| {
+            let at = Position::new(
+                me.x + (ahead * cos + right * sin) * SPREAD,
+                me.y + (ahead * sin - right * cos) * SPREAD,
+            );
+            Some((HeroIndex::new(*hero)?, at))
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn places(heroes: usize) -> Vec<(u8, f32, f32)> {
+        // Looking along x, so the right side is where y is negative
+        formation(Position::new(100.0, 0.0), (1.0, 0.0), heroes)
+            .map(|(hero, at)| (hero.number(), at.x, at.y))
+            .collect()
+    }
+
+    #[test]
+    fn heroes_stand_beside_and_behind_the_player() {
+        assert_eq!(
+            places(7),
+            [
+                (1, 100.0, -270.0),
+                (2, 100.0, 270.0),
+                (6, -170.0, 0.0),
+                (3, -170.0, -270.0),
+                (4, -170.0, 270.0),
+                (5, -440.0, -135.0),
+                (7, -440.0, 135.0),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_small_party_takes_the_first_places() {
+        assert_eq!(
+            places(3),
+            [(1, 100.0, -270.0), (2, 100.0, 270.0), (3, -170.0, 0.0)]
+        );
+        assert!(places(0).is_empty());
+        assert!(places(8).is_empty());
+    }
+}
