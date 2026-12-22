@@ -7,15 +7,15 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 | A1 Workspace | merged | `main` | |
 | A2 Shared interfaces | merged | `main` | |
 | B1 Pattern scanner | merged | `main` | |
-| B2 Injected code and queue | waiting | | a free agent |
+| B2 Injected code and queue | running | | |
 | B3 ID tables | merged | `main` | |
 | B4 JSON bots: reading | merged | `main` | |
 | B5 Simulated game | merged | `main` | |
-| B6 Window | waiting | | a free agent |
+| B6 Window | running | | |
 | C1 Attach and read | merged | `main` | gate 1 |
 | C2 Hook and first commands | waiting | | B2, gate 1 |
 | D1 Travel, NPCs, vanquish state | waiting | | gate 2, B3, B5 |
-| D2 Moving and fighting | waiting | | a free agent |
+| D2 Moving and fighting | running | | |
 | D3 Mount Qinkai | waiting | | B4, D1, D2 |
 
 ## Gates
