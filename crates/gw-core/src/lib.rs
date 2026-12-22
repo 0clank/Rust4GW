@@ -1,0 +1,34 @@
+//! Shared interfaces and types. The bottom of the workspace: this crate uses no other.
+//!
+//! - [`Game`] is one game client, real or simulated: it reads values and takes a [`Command`]. It never waits.
+//! - [`Session`] is what everything above uses. It wraps a [`Game`] and handles stop, take over, waiting and messages in one
+//!   place. Functions of `gw-api`, `gw-engine` and `gw-json` take a `&Session`.
+//! - [`Control`] is the other end, held by the window: stop, take over, release.
+//! - [`Clients`] lists the game clients and opens one, and [`Bot`] is something that can be played on it.
+
+pub mod agent;
+pub mod command;
+pub mod control;
+pub mod error;
+pub mod event;
+pub mod game;
+pub mod ids;
+pub mod party;
+pub mod position;
+pub mod range;
+pub mod session;
+pub mod skill;
+
+pub use agent::{Agent, AgentKind, Allegiance};
+pub use command::{Command, Difficulty, District, Language, Region};
+pub use control::Control;
+pub use error::{Error, Result};
+pub use event::{Event, Level};
+pub use game::{Bot, ClientId, ClientInfo, Clients, Factions, Game, Instance, MapState, Vanquish};
+pub use ids::{
+    AgentId, DialogId, HeroId, HeroIndex, ItemId, MapId, ModelId, Profession, SkillId, SkillSlot,
+};
+pub use party::{Member, Party, PartyHero};
+pub use position::Position;
+pub use session::Session;
+pub use skill::{Skill, Skillbar, SkillbarSlot};

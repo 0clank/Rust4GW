@@ -1,0 +1,128 @@
+//! What a bot can tell the game to do.
+
+use crate::{AgentId, DialogId, HeroIndex, MapId, Position, SkillSlot};
+
+/// One command to the game. Grows with what the bots need.
+///
+/// Sending one is no proof that it happened: the game can throw it away. Check the result.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Command {
+    /// Walk to a point in a straight line, as a click on the ground does.
+    Move(Position),
+    /// Stop walking, attacking or using a skill.
+    CancelAction,
+    ChangeTarget(AgentId),
+    /// Show the target to the party, so that the heroes attack it.
+    CallTarget(AgentId),
+    Attack(AgentId),
+    UseSkill {
+        slot: SkillSlot,
+        /// `None`: the player.
+        target: Option<AgentId>,
+    },
+    /// Go to an NPC and talk to it.
+    TalkTo(AgentId),
+    /// Choose an answer in the open dialog.
+    Dialog(DialogId),
+    /// Send a hero to a point, or call it back with `None`.
+    FlagHero {
+        hero: HeroIndex,
+        at: Option<Position>,
+    },
+    SetDifficulty(Difficulty),
+    Travel {
+        map: MapId,
+        region: Region,
+        language: Language,
+    },
+    /// Go back to the outpost after the party was defeated.
+    ReturnToOutpost,
+    /// Give up. The party is defeated once everyone has done so.
+    Resign,
+}
+
+// GWA2_ID.au3: region Modes
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Difficulty {
+    Normal = 0,
+    Hard = 1,
+}
+
+/// Part of the world a district belongs to, as the game has it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Region(pub i32);
+
+/// Language of a district, as the game has it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Language(pub u32);
+
+/// District the user wants to travel to.
+// GWA2_ID.au3: DISTRICT_NAMES and DISTRICT_AND_REGION_IDS
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum District {
+    English,
+    French,
+    German,
+    Italian,
+    Polish,
+    Russian,
+    Spanish,
+    America,
+    China,
+    Japan,
+    Korea,
+    International,
+}
+
+impl District {
+    /// In the order of the original. Its random districts are parts of this list.
+    // Utils.au3: RandomDistrictTravel. Europe is 0 to 6, America with International 7 and 8, Asia 9 to 11
+    pub const ALL: [Self; 12] = [
+        Self::English,
+        Self::French,
+        Self::German,
+        Self::Italian,
+        Self::Spanish,
+        Self::Polish,
+        Self::Russian,
+        Self::America,
+        Self::International,
+        Self::China,
+        Self::Japan,
+        Self::Korea,
+    ];
+
+    pub fn region(self) -> Region {
+        Region(match self {
+            Self::America => 0,
+            Self::Korea => 1,
+            Self::English
+            | Self::French
+            | Self::German
+            | Self::Italian
+            | Self::Polish
+            | Self::Russian
+            | Self::Spanish => 2,
+            Self::China => 3,
+            Self::Japan => 4,
+            Self::International => -2,
+        })
+    }
+
+    pub fn language(self) -> Language {
+        Language(match self {
+            Self::French => 2,
+            Self::German => 3,
+            Self::Italian => 4,
+            Self::Spanish => 5,
+            Self::Polish => 9,
+            Self::Russian => 10,
+            Self::English
+            | Self::America
+            | Self::China
+            | Self::Japan
+            | Self::Korea
+            | Self::International => 0,
+        })
+    }
+}

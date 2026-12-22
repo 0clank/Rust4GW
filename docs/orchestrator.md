@@ -24,7 +24,7 @@ Do not reopen these. If one turns out not to work, stop and ask the user.
 
 - Rust only for the core and the window. Every bot is a JSON file with either `actions` or a Python `script`.
 - JSON first. Python only for bots that make their own decisions. The app and all JSON bots work without Python.
-- The window uses egui. The game is reached from outside its process, not through a DLL.
+- The window uses GPUI. The game is reached from outside its process, not through a DLL.
 - One bot worker per game client.
 - The AutoIt code in `reference/BotsHub` is not changed.
 - First bot: the fixed vanquish Mount Qinkai. Keep existing campaign files and `conf/teams.json` readable
@@ -135,7 +135,8 @@ Report: what was built, test results, what could not be tested without the game,
 ### `docs/STATUS.md`
 
 One table: package, state (waiting, running, merged, blocked), branch, and what it waits for. Below it: open gates with
-the steps for the user, decisions made since the start, and open questions.
+the steps for the user, what was found in the original, and open questions. Decisions go to `docs/decisions.md`, each with its
+reason and who made it.
 
 ## Ask the user
 
@@ -145,4 +146,4 @@ the steps for the user, decisions made since the start, and open questions.
 - Before pushing, opening pull requests, or deleting work that is not merged.
 - Before phase 5: which bots are still used, and in what order.
 
-Decide everything else yourself and note it in `docs/STATUS.md`.
+Decide everything else yourself and note it in `docs/decisions.md`.

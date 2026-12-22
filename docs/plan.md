@@ -10,7 +10,7 @@ Replace the AutoIt version of BotsHub (Guild Wars 1) with a modular program:
 
 - a **Rust core** that talks to the game and does the heavy work: pathing, combat, looting,
 - **every bot is a JSON or Python file**, changed and restarted without recompiling,
-- a desktop window made with **egui**,
+- a desktop window made with **GPUI**,
 - **Python as a module**: the program and all JSON bots work without it.
 
 The AutoIt version stays as it is and keeps working until each replacement is proven.
@@ -32,7 +32,7 @@ The AutoIt code is about 97,000 lines in 135 files:
 | Memory scan and injected code (`reference/BotsHub/lib/GWA2_Assembly.au3`) | ~4k lines | Rewrite in Rust by hand, first |
 | Game functions (`reference/BotsHub/lib/GWA2.au3`) | ~3k lines | Port to Rust as needed |
 | Shared behaviour (rest of `reference/BotsHub/lib/`) | varies | Port to Rust as needed, into the engine |
-| Window (`reference/BotsHub/lib/BotsHub-GUI.au3`) | ~3k lines | Redesign in egui |
+| Window (`reference/BotsHub/lib/BotsHub-GUI.au3`) | ~3k lines | Redesign in GPUI |
 | Bots (`reference/BotsHub/src/`) | ~55k lines | JSON or Python, one at a time |
 
 How it reaches the game today, and how the Rust core should start:
@@ -57,7 +57,7 @@ A marker, `GWA2RAPI`, records that a client already has the code, so that a rest
 | `gw-engine` | Rust | Pathing, combat, looting, take over, run log |
 | `gw-json` | Rust | Reads and plays JSON bots |
 | `gw-python` | Rust | Add-on: runs Python bots, using the same API |
-| `app` | Rust | egui window: bot list, settings, logs, start and stop |
+| `app` | Rust | GPUI window: bot list, settings, logs, start and stop |
 | `bots` | JSON, Python | All bots |
 
 Rules:
@@ -136,13 +136,15 @@ Bots are sorted by what they do, not by language. A Python bot is a JSON file wi
 
 ## Decisions
 
+All decisions, also those made since, are in `decisions.md`.
+
 | Topic | Choice | Reason |
 |---|---|---|
 | Core | Rust | Compiler checks where mistakes crash the game |
 | Bots | JSON first, Python for own logic | No recompiling, easy to share and change |
 | Python binding | PyO3, in a separate program | The app must not need Python |
 | Existing campaign files | Keep the format working | The 29 EotN steps carry over |
-| Window | egui | wgui 0.1.0 is described by its own README as just beginning |
+| Window | GPUI | Asked for by the user. Replaces egui |
 | Game access | From outside the game process | As today. A crash in a bot or the window usually leaves the game running |
 | Injected code | Built with an assembler library such as `iced-x86` | Replaces the homemade assembler |
 | Several game clients | One bot worker per client | A stuck bot must not stop the others |
