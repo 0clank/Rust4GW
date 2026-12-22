@@ -49,6 +49,20 @@ memory and `gw-sim`. Never report something as working in the game without the u
 - Add only what the package needs.
 - Plain English in names, comments and messages.
 
+## Tests
+
+Test all behaviour that can be tested without the game. A test is worth writing if it would fail because of a mistake someone
+could really make.
+
+- Test what the code does, seen from outside: results, errors, commands sent. Not how it does it inside.
+- Take expected values from the AutoIt source or work them out by hand. Never copy them from the output of the new code.
+- Cover the cases that go wrong in practice: missing values, lost commands, time limits, stop, a wiped party.
+- A fixed bug gets a test that failed before the fix.
+- Tests give the same result every time and do not really wait: use the clock of `gw-sim`.
+- Do not test: plain getters and constructors, derived code, constants against themselves, libraries, or the same case twice.
+- Do not write a test only for coverage, and never weaken or remove one to make it pass.
+- What only the game can show is not faked with a test. Name it in the report, so that it is checked at the next gate.
+
 ## Checks before each commit of code
 
 ```bash
