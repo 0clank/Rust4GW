@@ -40,3 +40,4 @@ Decisions by Claude can be changed by the user at any time.
 | 25 | 2026-12-22 | No extra widget library for GPUI for now | The first window needs only lists, buttons and a log | Claude |
 | 26 | 2026-12-22 | The workspace needs Rust 1.100 or newer | GPUI follows the latest stable Rust and did not build with 1.97 | Claude |
 | 27 | 2026-12-22 | Every decision is written down in this file | Asked for by the user | User |
+| 28 | 2026-12-22 | The interfaces of `gw-core` stand, and B1, B3 and B5 are the first packages | They need no game and lead to the first game test and to the fighting code | User |

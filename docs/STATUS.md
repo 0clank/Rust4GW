@@ -6,11 +6,11 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 |---|---|---|---|
 | A1 Workspace | merged | `claude/project-thread-74b1p5` | |
 | A2 Shared interfaces | merged | `claude/project-thread-74b1p5` | |
-| B1 Pattern scanner | waiting | | the user's go |
-| B2 Injected code and queue | waiting | | the user's go |
-| B3 ID tables | waiting | | the user's go |
-| B4 JSON bots: reading | waiting | | the user's go |
-| B5 Simulated game | waiting | | the user's go |
+| B1 Pattern scanner | running | | |
+| B2 Injected code and queue | waiting | | a free agent |
+| B3 ID tables | running | | |
+| B4 JSON bots: reading | waiting | | a free agent |
+| B5 Simulated game | running | | |
 | B6 Window | waiting | | B5, and B4 for the bot list |
 | C1 Attach and read | waiting | | B1 |
 | C2 Hook and first commands | waiting | | B2, gate 1 |
