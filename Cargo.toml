@@ -1,0 +1,36 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "tools"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+repository = "https://github.com/0clank/Rust4GW"
+publish = false
+
+[workspace.dependencies]
+gw-core = { path = "crates/gw-core" }
+gw-memory = { path = "crates/gw-memory" }
+gw-data = { path = "crates/gw-data" }
+gw-api = { path = "crates/gw-api" }
+gw-engine = { path = "crates/gw-engine" }
+gw-json = { path = "crates/gw-json" }
+gw-sim = { path = "crates/gw-sim" }
+eframe = "0.38"
+iced-x86 = "1.22"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+windows-sys = "0.61"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+# Tests may do these: see clippy.toml
+[workspace.lints.clippy]
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+todo = "warn"
+unimplemented = "warn"

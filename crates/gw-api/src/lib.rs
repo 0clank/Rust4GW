@@ -1,0 +1,9 @@
+//! Typed functions of the game, on top of its memory and its commands.
+
+pub mod agents;
+pub mod client;
+pub mod map;
+pub mod npc;
+pub mod party;
+pub mod skills;
+pub mod structures;
