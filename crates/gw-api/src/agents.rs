@@ -84,26 +84,37 @@ impl<M: Memory> GameClient<M> {
 
     // GWA2.au3: GetAgentArray. It filters by type, here the caller does
     pub(crate) fn read_agents(&self) -> Result<Vec<Agent>> {
-        if self.loaded_player()?.is_none() {
-            return Ok(Vec::new());
-        }
         let mut agents = Vec::new();
         let mut skipped = None;
-        for (id, pointer) in self
-            .agent_pointers()
-            .map_err(unreadable("the list of agents"))?
-        {
-            match self.agent_at(pointer, id) {
+        for (_, agent) in self.each_agent()? {
+            match agent {
                 Ok(agent) => agents.extend(agent),
-                Err(MemoryError::ProcessClosed) => return Err(Error::GameClosed),
                 Err(error) => skipped = Some(error),
             }
         }
         match skipped {
             // One bad agent is left out. If all are, it must not look as if nobody was there
-            Some(error) if agents.is_empty() => Err(unreadable("all agents")(error)),
+            Some(error) if agents.is_empty() => Err(error),
             _ => Ok(agents),
         }
+    }
+
+    /// What became of each entry in the list of agents, to see why one is not in [`gw_core::Game::agents`]. An agent is `None`
+    /// if another one was there by the time it was read. Empty while a map loads.
+    pub fn each_agent(&self) -> Result<Vec<(AgentId, Result<Option<Agent>>)>> {
+        if self.loaded_player()?.is_none() {
+            return Ok(Vec::new());
+        }
+        let pointers = self.agent_pointers();
+        let mut agents = Vec::new();
+        for (id, pointer) in pointers.map_err(unreadable("the list of agents"))? {
+            let agent = self.agent_at(pointer, id);
+            match agent.map_err(unreadable(format!("agent {id}"))) {
+                Err(Error::GameClosed) => return Err(Error::GameClosed),
+                agent => agents.push((id, agent)),
+            }
+        }
+        Ok(agents)
     }
 
     /// Without the empty entries.
@@ -246,6 +257,14 @@ mod tests {
 
         let client = game.client();
         assert_eq!(ids(&client.agents().unwrap()), [FakeGame::PLAYER.0, FOE.0]);
+        let failed: Vec<_> = client
+            .each_agent()
+            .unwrap()
+            .into_iter()
+            .filter(|(_, agent)| agent.is_err())
+            .map(|(id, _)| id)
+            .collect();
+        assert_eq!(failed, [AgentId(6)]);
         assert_eq!(client.agent(AgentId(7)), Ok(None));
         assert!(client.agent(AgentId(6)).unwrap_err().is_passing());
     }
