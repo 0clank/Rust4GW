@@ -1,0 +1,379 @@
+//! Reads the actions.
+
+use std::time::Duration;
+
+use gw_core::{DialogId, SkillId, range};
+use serde_json::Value;
+
+use super::reader::{Fields, Node, Reader};
+use crate::format::{Action, ActionKind, Behaviour, Expect, Faction, Fight, HeroTarget, Heroes};
+
+/// In both kinds of file.
+// CampaignStory.au3: CAMPAIGN_STORY_ACTION_NAMES, without the special ones
+const COMMON: [&str; 14] = [
+    "route", "run", "exit", "wait_map", "travel", "talk", "use", "loot", "drop", "wait", "hold",
+    "flag", "unflag", "follow",
+];
+const ONLY_IN_STEPS: [&str; 5] = ["skill", "bear", "blast", "golem_bomb", "keg_boss"];
+const ONLY_IN_BOTS: [&str; 7] = [
+    "clear",
+    "blessing",
+    "check_vanquished",
+    "weapon",
+    "hero_skill",
+    "behaviour",
+    "resign",
+];
+
+pub const FACTIONS: [(&str, Faction); 2] =
+    [("luxon", Faction::Luxon), ("kurzick", Faction::Kurzick)];
+
+pub const BEHAVIOURS: [(&str, Behaviour); 3] = [
+    ("fight", Behaviour::Fight),
+    ("guard", Behaviour::Guard),
+    ("avoid", Behaviour::Avoid),
+];
+
+impl Reader<'_> {
+    /// Steps have no fields for fighting.
+    pub fn step_action(&mut self, node: Node) -> Option<Action> {
+        // AutoSweep.au3: AutoSweepFight, which gives up earlier than the bots
+        let fight = Fight {
+            timeout: Duration::from_secs(3 * 60),
+            ..Fight::default()
+        };
+        self.action(node, &ONLY_IN_STEPS, &ONLY_IN_BOTS, |_, _| fight)
+    }
+
+    pub fn bot_action(&mut self, node: Node, defaults: Fight) -> Option<Action> {
+        self.action(node, &ONLY_IN_BOTS, &ONLY_IN_STEPS, |r, fields| {
+            r.fight(fields, defaults)
+        })
+    }
+
+    fn action(
+        &mut self,
+        node: Node,
+        also: &[&str],
+        elsewhere: &[&str],
+        fight: impl FnOnce(&mut Self, &mut Fields) -> Fight,
+    ) -> Option<Action> {
+        let mut fields = self.object(node)?;
+        let name = self.need(&mut fields, "do", Self::text);
+        let note = self.maybe(&mut fields, "note", Self::text);
+        let optional = self.maybe(&mut fields, "optional", Self::flag);
+        let here = self.maybe(&mut fields, "here", Self::map);
+        // Without a known name, nobody knows which of the other fields are right
+        let name = name?;
+        if !COMMON.contains(&&*name) && !also.contains(&&*name) {
+            let reason = if elsewhere.contains(&&*name) {
+                format!("the action {name:?} is not for this kind of file")
+            } else {
+                let known = [&COMMON, also].concat().join(", ");
+                format!("there is no action {name:?}. Known: {known}")
+            };
+            self.report(&format!("{}.do", fields.place), reason);
+            return None;
+        }
+        // First the fields of the action itself: some of them have the name of a field for fighting
+        let kind = self.kind(&name, &mut fields);
+        let fight = fight(self, &mut fields);
+        self.finish(fields);
+        Some(Action {
+            note,
+            optional: optional.unwrap_or(false),
+            here,
+            fight,
+            kind: kind?,
+        })
+    }
+
+    /// The fields for fighting, with `defaults` for those that are not there.
+    pub fn fight(&mut self, fields: &mut Fields, defaults: Fight) -> Fight {
+        let range = self.maybe(fields, "range", Self::fight_range);
+        let timeout = self.maybe(fields, "timeout", Self::seconds);
+        let mut flag = |name, default| self.maybe(fields, name, Self::flag).unwrap_or(default);
+        Fight {
+            range: range.unwrap_or(defaults.range),
+            timeout: timeout.unwrap_or(defaults.timeout),
+            chase: flag("chase", defaults.chase),
+            call_target: flag("call_target", defaults.call_target),
+            flag_heroes: flag("flag_heroes", defaults.flag_heroes),
+            approach_first: flag("approach_first", defaults.approach_first),
+            loot: flag("loot", defaults.loot),
+            chests: flag("chests", defaults.chests),
+        }
+    }
+
+    fn fight_range(&mut self, node: Node) -> Option<f32> {
+        let Value::String(name) = &node.value else {
+            return self.distance(node);
+        };
+        let found = range::by_name(name);
+        if found.is_none() {
+            self.report(&node.place, format!("there is no range {name:?}"));
+        }
+        found
+    }
+
+    /// Reads all fields before looking at any, so that all mistakes are found.
+    // CampaignStory.au3: CampaignStoryActionProblem has the fields that are needed, and the function of each action the defaults
+    fn kind(&mut self, name: &str, fields: &mut Fields) -> Option<ActionKind> {
+        let timeout = |r: &mut Self, fields: &mut Fields, default| {
+            r.maybe(fields, "seconds", Self::seconds)
+                .unwrap_or(Duration::from_secs(default))
+        };
+        Some(match name {
+            // CampaignStoryRoute
+            "route" => {
+                let points = self.need(fields, "points", Self::points);
+                let clear = self.maybe(fields, "clear", Self::distance);
+                // The model of an item, or like in any action whether to pick up items
+                let is_model = fields
+                    .left
+                    .get("loot")
+                    .is_some_and(|loot| !loot.is_boolean());
+                let loot = if is_model {
+                    self.maybe(fields, "loot", Self::model)
+                } else {
+                    None
+                };
+                ActionKind::Route {
+                    points: points?,
+                    clear,
+                    loot,
+                }
+            }
+            // CampaignStoryRun
+            "run" => {
+                let points = self.need(fields, "points", Self::points);
+                let flag = self.maybe(fields, "flag", Self::flag);
+                ActionKind::Run {
+                    points: points?,
+                    flag: flag.unwrap_or(false),
+                }
+            }
+            // CampaignStoryExit
+            "exit" => {
+                let at = self.need(fields, "at", Self::point);
+                let map = self.need(fields, "map", Self::map);
+                ActionKind::Exit { at: at?, map: map? }
+            }
+            // CampaignStoryWaitMap
+            "wait_map" => {
+                let map = self.need(fields, "map", Self::map);
+                let timeout = timeout(self, fields, 120);
+                ActionKind::WaitMap { map: map?, timeout }
+            }
+            // CampaignStoryTravel
+            "travel" => ActionKind::Travel {
+                map: self.need(fields, "map", Self::map)?,
+            },
+            // CampaignStoryTalk
+            "talk" => {
+                if !fields.left.contains_key("at") && !fields.left.contains_key("model") {
+                    self.report(&fields.place, "needs `at` or `model`");
+                }
+                ActionKind::Talk {
+                    at: self.maybe(fields, "at", Self::point),
+                    model: self.maybe(fields, "model", Self::model),
+                    dialogs: self
+                        .maybe(fields, "dialogs", |r, node| r.list(node, Self::dialog))
+                        .unwrap_or_default(),
+                    expect: self.maybe(fields, "expect", |r, node| {
+                        let choices =
+                            [("bundle", Expect::Bundle), ("cinematic", Expect::Cinematic)];
+                        r.one_of(node, &choices)
+                    }),
+                }
+            }
+            // CampaignStoryUse
+            "use" => {
+                let at = self.need(fields, "at", Self::point);
+                let run = self.maybe(fields, "run", Self::flag);
+                ActionKind::Use {
+                    at: at?,
+                    run: run.unwrap_or(false),
+                }
+            }
+            // CampaignStoryAction
+            "loot" => {
+                let model = self.need(fields, "model", Self::model);
+                let timeout = timeout(self, fields, 10);
+                ActionKind::Loot {
+                    model: model?,
+                    timeout,
+                }
+            }
+            "drop" => ActionKind::Drop,
+            "wait" => ActionKind::Wait {
+                time: self.need(fields, "seconds", Self::seconds)?,
+            },
+            // CampaignStoryAction
+            "hold" => {
+                let at = self.need(fields, "at", Self::point);
+                let radius = self.maybe(fields, "radius", Self::distance);
+                let timeout = timeout(self, fields, 600);
+                // 0 is the default in the original
+                let quiet = self.maybe(fields, "quiet", |r, node| match node.value.as_f64() {
+                    Some(0.0) => None,
+                    _ => r.seconds(node),
+                });
+                ActionKind::Hold {
+                    at: at?,
+                    radius: radius.unwrap_or(range::SPIRIT),
+                    timeout,
+                    quiet,
+                }
+            }
+            // CampaignStoryFlag
+            "flag" => {
+                let at = self.need(fields, "at", Self::point);
+                let heroes = self.maybe(fields, "heroes", Self::heroes);
+                ActionKind::Flag {
+                    at: at?,
+                    heroes: heroes.unwrap_or(Heroes::All),
+                }
+            }
+            "unflag" => ActionKind::Unflag {
+                heroes: self
+                    .maybe(fields, "heroes", Self::heroes)
+                    .unwrap_or(Heroes::All),
+            },
+            // CampaignStoryFollow, and CampaignStoryFindNPC for `at`
+            "follow" => {
+                let model = self.need(fields, "model", Self::model);
+                let at = self.maybe(fields, "at", Self::point);
+                let until = self.need(fields, "until", Self::point);
+                let radius = self.maybe(fields, "radius", Self::distance);
+                let range = self.maybe(fields, "range", Self::distance);
+                let timeout = timeout(self, fields, 600);
+                ActionKind::Follow {
+                    model: model?,
+                    at,
+                    until: until?,
+                    radius: radius.unwrap_or(800.0),
+                    range: range.unwrap_or(range::NEARBY),
+                    timeout,
+                }
+            }
+            // CampaignStoryWaitSkill
+            "skill" => ActionKind::Skill {
+                skills: self.need(fields, "skills", |r, node| {
+                    r.some(node, |r, node| r.whole(node, 1, u32::MAX).map(SkillId))
+                })?,
+            },
+            // CampaignStoryBear
+            "bear" => {
+                let at = self.need(fields, "at", Self::point);
+                let timeout = timeout(self, fields, 300);
+                ActionKind::Bear { at: at?, timeout }
+            }
+            // CampaignStoryBlast
+            "blast" => {
+                let keeper = self.need(fields, "keeper", Self::model);
+                let at = self.need(fields, "at", Self::point);
+                let past = self.need(fields, "past", Self::point);
+                ActionKind::Blast {
+                    keeper: keeper?,
+                    at: at?,
+                    past: past?,
+                }
+            }
+            // CampaignStoryGolemBomb
+            "golem_bomb" => {
+                let golem = self.need(fields, "golem", Self::model);
+                let item = self.need(fields, "item", Self::model);
+                let charger = self.need(fields, "charger", Self::point);
+                let at = self.maybe(fields, "at", Self::point);
+                let timeout = timeout(self, fields, 900);
+                ActionKind::GolemBomb {
+                    golem: golem?,
+                    item: item?,
+                    charger: charger?,
+                    at,
+                    timeout,
+                }
+            }
+            // CampaignStoryKegBoss
+            "keg_boss" => {
+                let boss = self.need(fields, "boss", Self::model);
+                let keeper = self.need(fields, "keeper", Self::model);
+                let kegs = self.maybe(fields, "kegs", |r, node| r.whole(node, 1, u32::MAX));
+                let at = self.maybe(fields, "at", Self::point);
+                let timeout = timeout(self, fields, 1500);
+                ActionKind::KegBoss {
+                    boss: boss?,
+                    keeper: keeper?,
+                    kegs: kegs.unwrap_or(3),
+                    at,
+                    timeout,
+                }
+            }
+
+            // Its range is the one for fighting
+            "clear" => ActionKind::Clear {
+                at: self.need(fields, "at", Self::point)?,
+            },
+            "blessing" => {
+                let at = self.need(fields, "at", Self::point);
+                let faction = self.need(fields, "faction", |r, node| r.one_of(node, &FACTIONS));
+                ActionKind::Blessing {
+                    at: at?,
+                    faction: faction?,
+                }
+            }
+            "check_vanquished" => ActionKind::CheckVanquished,
+            "weapon" => ActionKind::Weapon {
+                set: self.need(fields, "set", |r, node| r.small(node, 1, 4))?,
+            },
+            "hero_skill" => {
+                let hero = self.need(fields, "hero", Self::hero_index);
+                let slot = self.need(fields, "slot", Self::slot);
+                let target = self.maybe(fields, "target", |r, node| {
+                    r.one_of(node, &[("player", HeroTarget::Player)])
+                });
+                ActionKind::HeroSkill {
+                    hero: hero?,
+                    slot: slot?,
+                    target: target.unwrap_or(HeroTarget::Hero),
+                }
+            }
+            "behaviour" => {
+                let heroes = self.need(fields, "heroes", |r, node| r.some(node, Self::hero_index));
+                let behaviour =
+                    self.need(fields, "behaviour", |r, node| r.one_of(node, &BEHAVIOURS));
+                ActionKind::Behaviour {
+                    heroes: heroes?,
+                    behaviour: behaviour?,
+                }
+            }
+            "resign" => ActionKind::Resign,
+            // A name from the lists at the top that is missing here
+            _ => {
+                let place = format!("{}.do", fields.place);
+                self.report(&place, format!("the action {name:?} cannot be read"));
+                return None;
+            }
+        })
+    }
+
+    fn heroes(&mut self, node: Node) -> Option<Heroes> {
+        self.some(node, Self::hero_index).map(Heroes::Some)
+    }
+
+    /// `"0x84"`, or the same as a number.
+    fn dialog(&mut self, node: Node) -> Option<DialogId> {
+        let Value::String(text) = &node.value else {
+            return self.whole(node, 1, u32::MAX).map(DialogId);
+        };
+        let id = text
+            .strip_prefix("0x")
+            .and_then(|digits| u32::from_str_radix(digits, 16).ok());
+        if id.is_none() {
+            let reason = format!("must be a dialog such as \"0x84\", not {text:?}");
+            self.report(&node.place, reason);
+        }
+        id.map(DialogId)
+    }
+}
