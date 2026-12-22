@@ -9,6 +9,8 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+# Messages from the workers: the window waits for them without a thread of its own
+async-channel = "2.5"
 gpui.workspace = true
 gpui_platform.workspace = true
 gw-api.workspace = true

@@ -1,0 +1,556 @@
+//! What the window knows and what can be done in it. No GPUI in here: `view` only shows this and passes on what is pressed.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Duration;
+
+use async_channel::Receiver;
+use gw_core::{ClientId, ClientInfo, Control, Error, Event, Level, Result};
+
+use crate::bots::{BotFile, BotState, Found};
+use crate::log::Log;
+use crate::player::Player;
+use crate::settings::{self, GameChoice, Settings};
+use crate::worker::{Job, Message, News, SharedClients, Workers};
+
+/// What the window is made from.
+pub struct Parts {
+    /// The folder that has `bots` and `conf` in it.
+    pub home: PathBuf,
+    pub simulated: SharedClients,
+    pub real: SharedClients,
+    pub player: Player,
+}
+
+pub struct Hub {
+    parts: Parts,
+    workers: Workers,
+    settings: Settings,
+    clients: Vec<Client>,
+    client: Option<ClientId>,
+    /// `None` until they were looked for.
+    clients_found: Option<Result<()>>,
+    is_looking: bool,
+    bots: Found,
+    bot: Option<PathBuf>,
+    is_reading: bool,
+    settings_problem: Option<String>,
+}
+
+/// A game client in the list.
+pub struct Client {
+    pub id: ClientId,
+    pub character: Option<String>,
+    pub log: Log,
+    run: Option<Run>,
+    /// How the last run ended.
+    last: Option<(String, Result<()>)>,
+    is_closed: bool,
+}
+
+struct Run {
+    bot: String,
+    control: Control,
+    began: bool,
+    step: Option<(usize, usize)>,
+    /// The bot noticed that the user plays.
+    waits: bool,
+}
+
+/// The state of a client, as shown.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Status {
+    /// Nothing was played on it yet.
+    Free,
+    Starting,
+    Running,
+    /// The user took over, but the bot still finishes something.
+    TakingOver,
+    /// The bot waits for the user.
+    YourTurn,
+    Stopping,
+    Finished,
+    Stopped,
+    Failed,
+    Closed,
+}
+
+impl Status {
+    pub fn label(&self) -> &'static str {
+        match self {
+            Self::Free => "Free",
+            Self::Starting => "Starting",
+            Self::Running => "Running",
+            Self::TakingOver => "Taking over",
+            Self::YourTurn => "Your turn",
+            Self::Stopping => "Stopping",
+            Self::Finished => "Finished",
+            Self::Stopped => "Stopped",
+            Self::Failed => "Failed",
+            Self::Closed => "Closed",
+        }
+    }
+}
+
+impl Client {
+    fn new(info: ClientInfo) -> Self {
+        Self {
+            id: info.id,
+            character: info.character,
+            log: Log::default(),
+            run: None,
+            last: None,
+            is_closed: false,
+        }
+    }
+
+    pub fn name(&self) -> String {
+        match &self.character {
+            Some(character) => character.clone(),
+            None => format!("Client {}, no character", self.id.0),
+        }
+    }
+
+    pub fn status(&self) -> Status {
+        let Some(run) = &self.run else {
+            return match &self.last {
+                _ if self.is_closed => Status::Closed,
+                None => Status::Free,
+                Some((_, Ok(()))) => Status::Finished,
+                Some((_, Err(Error::Stopped))) => Status::Stopped,
+                Some((_, Err(_))) => Status::Failed,
+            };
+        };
+        if run.control.is_stopped() {
+            Status::Stopping
+        } else if !run.began {
+            Status::Starting
+        } else if !run.control.is_taken_over() {
+            Status::Running
+        } else if run.waits {
+            Status::YourTurn
+        } else {
+            Status::TakingOver
+        }
+    }
+
+    /// One line that explains the status.
+    pub fn details(&self) -> String {
+        if let Some(run) = &self.run {
+            let step = match run.step {
+                Some((number, total)) => format!(", step {number} of {total}"),
+                None => String::new(),
+            };
+            let bot = format!("{}{step}", run.bot);
+            return match self.status() {
+                Status::TakingOver => format!("{bot}. It waits before its next command"),
+                Status::YourTurn => format!("{bot}. It waits until you let it continue"),
+                _ => bot,
+            };
+        }
+        match &self.last {
+            Some((bot, Ok(()) | Err(Error::Stopped))) => bot.clone(),
+            Some((bot, Err(error))) => format!("{bot}: {error}"),
+            None => "Nothing played yet".into(),
+        }
+    }
+
+    pub fn is_running(&self) -> bool {
+        self.run.is_some()
+    }
+
+    pub fn can_stop(&self) -> bool {
+        self.active().is_some()
+    }
+
+    pub fn can_take_over(&self) -> bool {
+        self.active()
+            .is_some_and(|control| !control.is_taken_over())
+    }
+
+    pub fn can_release(&self) -> bool {
+        self.active().is_some_and(Control::is_taken_over)
+    }
+
+    /// The buttons of a run that was not stopped yet.
+    fn active(&self) -> Option<&Control> {
+        let control = &self.run.as_ref()?.control;
+        (!control.is_stopped()).then_some(control)
+    }
+
+    fn close(&mut self) {
+        self.is_closed = true;
+        // A bot that only waits would not notice
+        if let Some(run) = &self.run {
+            run.control.stop();
+        }
+    }
+
+    fn hear(&mut self, at: Duration, news: News) {
+        let Some(run) = &mut self.run else {
+            return;
+        };
+        let (level, text) = match news {
+            News::Began => {
+                run.began = true;
+                (Level::Info, format!("{} begins", run.bot))
+            }
+            News::Reported(event) => match event {
+                Event::Message { level, text } => (level, text),
+                Event::Step {
+                    number,
+                    total,
+                    name,
+                } => {
+                    run.step = Some((number, total));
+                    (Level::Info, format!("Step {number} of {total}: {name}"))
+                }
+                Event::DialogSent(id) => (Level::Info, format!("Answered 0x{:X}", id.0)),
+                Event::Waiting => {
+                    run.waits = true;
+                    (Level::Info, "Your turn: the bot waits".into())
+                }
+                Event::GoingOn => {
+                    run.waits = false;
+                    (Level::Info, "The bot goes on".into())
+                }
+            },
+            News::Ended(result) => {
+                // It was stopped only because the client is gone
+                let result = match result {
+                    Err(Error::Stopped) if self.is_closed => Err(Error::GameClosed),
+                    result => result,
+                };
+                self.is_closed |= result == Err(Error::GameClosed);
+                let bot = std::mem::take(&mut run.bot);
+                let line = match &result {
+                    Ok(()) => (Level::Info, format!("{bot} finished")),
+                    Err(Error::Stopped) => (Level::Info, format!("{bot} stopped")),
+                    Err(error) => (Level::Error, format!("{bot} failed: {error}")),
+                };
+                self.last = Some((bot, result));
+                self.run = None;
+                line
+            }
+        };
+        self.log.add(at, level, text);
+    }
+}
+
+impl Hub {
+    /// Reads the settings and begins to read the bots. The messages have to be passed to [`Hub::receive`].
+    pub fn new(parts: Parts) -> (Self, Receiver<Message>) {
+        let (messages, received) = async_channel::unbounded();
+        let (settings, settings_problem) = settings::load(&parts.home);
+        let mut hub = Self {
+            bot: settings
+                .last_bot
+                .as_ref()
+                .map(|bot| parts.home.join("bots").join(bot)),
+            parts,
+            workers: Workers { messages },
+            settings,
+            clients: Vec::new(),
+            client: None,
+            clients_found: None,
+            is_looking: false,
+            bots: Found::default(),
+            is_reading: false,
+            settings_problem,
+        };
+        hub.read_bots();
+        // The real game is only touched when the user asks for it
+        if hub.settings.game == GameChoice::Simulated {
+            hub.look_for_clients();
+        }
+        (hub, received)
+    }
+
+    pub fn receive(&mut self, message: Message) {
+        match message {
+            Message::Clients { game, found } => {
+                self.is_looking = false;
+                // An answer from before the other game was chosen
+                if game == self.settings.game {
+                    self.clients_found = Some(found.map(|found| self.update_clients(found)));
+                }
+            }
+            Message::Bots(found) => {
+                self.is_reading = false;
+                self.bots = found;
+            }
+            Message::Run { client, at, news } => {
+                if let Some(client) = self.client_mut(client) {
+                    client.hear(at, news);
+                }
+            }
+        }
+    }
+
+    // Clients
+
+    pub fn clients(&self) -> &[Client] {
+        &self.clients
+    }
+
+    /// The one that is selected.
+    pub fn client(&self) -> Option<&Client> {
+        let id = self.client?;
+        self.clients.iter().find(|client| client.id == id)
+    }
+
+    fn client_mut(&mut self, id: ClientId) -> Option<&mut Client> {
+        self.clients.iter_mut().find(|client| client.id == id)
+    }
+
+    pub fn select_client(&mut self, id: ClientId) {
+        self.client = Some(id);
+    }
+
+    pub fn look_for_clients(&mut self) {
+        if !self.is_looking {
+            self.is_looking = true;
+            let game = self.settings.game;
+            self.workers.look_for_clients(game, self.game());
+        }
+    }
+
+    /// To be called every few seconds. The real game is not looked at on its own, except while a bot plays on it: one that
+    /// waits would not notice that its client is gone.
+    pub fn tick(&mut self) {
+        if self.settings.game == GameChoice::Simulated || self.is_anything_running() {
+            self.look_for_clients();
+        }
+    }
+
+    /// Clients that are gone stay in the list as long as there is something to read about them.
+    fn update_clients(&mut self, found: Vec<ClientInfo>) {
+        for client in &mut self.clients {
+            if !found.iter().any(|info| info.id == client.id) {
+                client.close();
+            }
+        }
+        for info in found {
+            match self.client_mut(info.id) {
+                Some(client) => {
+                    client.character = info.character;
+                    client.is_closed = false;
+                }
+                None => self.clients.push(Client::new(info)),
+            }
+        }
+        self.clients
+            .retain(|client| !client.is_closed || client.is_running() || !client.log.is_empty());
+        self.select_any_client();
+    }
+
+    // BotsHub-GUI.au3: RefreshCharactersComboBox, which takes the first one too
+    fn select_any_client(&mut self) {
+        if self.client().is_none() {
+            self.client = self.clients.first().map(|client| client.id);
+        }
+    }
+
+    pub fn can_remove(&self) -> bool {
+        self.client()
+            .is_some_and(|client| client.is_closed && !client.is_running())
+    }
+
+    /// Takes the selected client out of the list, if it is closed.
+    pub fn remove_client(&mut self) {
+        if self.can_remove() {
+            self.clients.retain(|client| Some(client.id) != self.client);
+            self.select_any_client();
+        }
+    }
+
+    /// Why the list is empty or not up to date.
+    pub fn clients_note(&self) -> Option<String> {
+        match &self.clients_found {
+            Some(Err(error)) => Some(format!("Looking for clients failed: {error}")),
+            _ if !self.clients.is_empty() => None,
+            Some(Ok(())) => Some("No game client is running.".into()),
+            None if self.is_looking => Some("Looking for clients...".into()),
+            None => Some("Nothing was read from the game yet. Press \"Look\".".into()),
+        }
+    }
+
+    // Which game
+
+    pub fn game_choice(&self) -> GameChoice {
+        self.settings.game
+    }
+
+    fn game(&self) -> SharedClients {
+        Arc::clone(match self.settings.game {
+            GameChoice::Simulated => &self.parts.simulated,
+            GameChoice::Real => &self.parts.real,
+        })
+    }
+
+    /// Not while a bot runs.
+    pub fn can_choose_game(&self) -> bool {
+        !self.is_anything_running()
+    }
+
+    pub fn choose_game(&mut self, game: GameChoice) {
+        if game == self.settings.game || !self.can_choose_game() {
+            return;
+        }
+        self.settings.game = game;
+        self.save();
+        self.clients.clear();
+        self.client = None;
+        self.clients_found = None;
+        // An answer that is still on its way is for the other game
+        self.is_looking = false;
+        self.tick();
+    }
+
+    fn save(&mut self) {
+        self.settings_problem = settings::save(&self.parts.home, &self.settings).err();
+    }
+
+    pub fn settings_problem(&self) -> Option<&str> {
+        self.settings_problem.as_deref()
+    }
+
+    // Bots
+
+    pub fn bots(&self) -> &[BotFile] {
+        &self.bots.bots
+    }
+
+    /// The one that is selected.
+    pub fn bot(&self) -> Option<&BotFile> {
+        let path = self.bot.as_deref()?;
+        self.bots().iter().find(|bot| bot.path == path)
+    }
+
+    pub fn select_bot(&mut self, path: &Path) {
+        self.bot = Some(path.into());
+    }
+
+    fn bots_folder(&self) -> PathBuf {
+        self.parts.home.join("bots")
+    }
+
+    pub fn read_bots(&mut self) {
+        if !self.is_reading {
+            self.is_reading = true;
+            self.workers.read_bots(self.bots_folder());
+        }
+    }
+
+    /// Why the list is empty or not complete.
+    pub fn bots_note(&self) -> Option<String> {
+        if !self.bots.problems.is_empty() {
+            return Some(self.bots.problems.join("\n"));
+        }
+        if !self.bots().is_empty() {
+            return None;
+        }
+        Some(match self.is_reading {
+            true => "Reading the bots...".into(),
+            false => format!("No bots in {}.", self.bots_folder().display()),
+        })
+    }
+
+    // Playing
+
+    /// Why the selected bot cannot be started on the selected client. `None` if it can.
+    pub fn why_not_start(&self) -> Option<&'static str> {
+        let Some(client) = self.client() else {
+            return Some("Choose a game client.");
+        };
+        if client.is_running() {
+            return Some("A bot is running on this client.");
+        }
+        if client.is_closed {
+            return Some("This game client was closed.");
+        }
+        let Some(bot) = self.bot() else {
+            return Some("Choose a bot.");
+        };
+        match bot.state {
+            BotState::Mistakes => return Some("The bot file has mistakes."),
+            BotState::Python => return Some("Python bots are not available yet."),
+            BotState::NotBuiltYet => return Some("The bot uses parts that are not built yet."),
+            BotState::Ready => {}
+        }
+        if self.settings.game == GameChoice::Real && !self.parts.player.plays_real_game {
+            return Some("This version plays bots only on the simulated game.");
+        }
+        None
+    }
+
+    /// Starts the selected bot on the selected client.
+    pub fn start(&mut self) {
+        if self.why_not_start().is_some() {
+            return;
+        }
+        let Some((path, name)) = self.bot().map(|bot| (bot.path.clone(), bot.name.clone())) else {
+            return;
+        };
+        let clients = self.game();
+        let player = self.parts.player.clone();
+        let control = Control::new();
+        let Some(client) = self.client.and_then(|id| self.client_mut(id)) else {
+            return;
+        };
+        client.run = Some(Run {
+            bot: name,
+            control: control.clone(),
+            began: false,
+            step: None,
+            waits: false,
+        });
+        let job = Job {
+            client: client.id,
+            clients,
+            bot: path.clone(),
+            player,
+            control,
+        };
+        self.workers.play(job);
+
+        let last = path.strip_prefix(self.bots_folder()).ok();
+        if self.settings.last_bot.as_deref() != last {
+            self.settings.last_bot = last.map(Path::to_owned);
+            self.save();
+        }
+    }
+
+    /// Stops the bot on the selected client.
+    pub fn stop(&self) {
+        if let Some(control) = self.client().and_then(Client::active) {
+            control.stop();
+        }
+    }
+
+    /// The user plays on the selected client.
+    // BotsHub-GUI.au3: GuiTakeOverHandler
+    pub fn take_over(&self) {
+        if let Some(control) = self.client().and_then(Client::active) {
+            control.take_over();
+        }
+    }
+
+    /// The bot goes on.
+    pub fn release(&self) {
+        if let Some(control) = self.client().and_then(Client::active) {
+            control.release();
+        }
+    }
+
+    pub fn is_anything_running(&self) -> bool {
+        self.clients.iter().any(Client::is_running)
+    }
+
+    /// Before the window closes.
+    pub fn stop_all(&self) {
+        for control in self.clients.iter().filter_map(Client::active) {
+            control.stop();
+        }
+    }
+}
