@@ -129,7 +129,7 @@ Owns: <folders it may change>. Change nothing else.
 Interfaces: <traits and types to use>. If one does not fit, stop and report; do not change it.
 Facts: <the game facts that matter here>
 Done when: <the check from the table, as tests>
-Report: what was built, test results, what is missing, what is unsure.
+Report: what was built, test results, what could not be tested without the game, what is missing, what is unsure.
 ```
 
 ### `docs/STATUS.md`
