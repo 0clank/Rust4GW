@@ -1,0 +1,140 @@
+//! What commands do.
+
+use std::result::Result;
+
+use gw_core::{AgentId, Command, Difficulty, Instance};
+
+use super::act::fits;
+use super::{DEFEAT_TIME, Happened, TALK_RANGE, World};
+use crate::unit::{Doing, Role, Unit};
+
+impl World {
+    /// Fails with the reason if it is not possible.
+    pub(super) fn carry_out(&mut self, command: &Command) -> Result<(), &'static str> {
+        if !self.map.loaded {
+            return Err("no map is loaded");
+        }
+        let explorable = self.map.instance == Instance::Explorable;
+        match *command {
+            Command::Move(to) => {
+                let player = self.living_player()?;
+                // Walking ends a skill, but not its aftercast
+                player.stop_cast();
+                player.doing = Doing::Walk(to);
+                self.is_blocked = false;
+            }
+            Command::CancelAction => self.living_player()?.stop(),
+            Command::ChangeTarget(id) => {
+                self.find(id).ok_or("there is no such agent")?;
+                self.target = Some(id);
+            }
+            Command::CallTarget(id) => {
+                self.living_player()?;
+                self.living_foe(id)?;
+                self.called = Some(id);
+            }
+            Command::Attack(id) => {
+                self.living_foe(id)?;
+                self.living_player()?.doing = Doing::Attack(id);
+            }
+            Command::UseSkill { slot, target } => {
+                let now = self.now;
+                let player = self.living_player()?;
+                let used = player
+                    .skills
+                    .get(slot.index())
+                    .ok_or("the place is empty")?;
+                let effect = used.skill.effect;
+                if used.ready_at > now {
+                    return Err("the skill is not recharged");
+                }
+                if !player.is_ready(slot.index(), now) {
+                    return Err("there is not enough energy");
+                }
+                let target = target.unwrap_or(player.id());
+                let index = self.find(target).ok_or("there is no such agent")?;
+                if !fits(effect, &self.units[index]) {
+                    return Err("the skill does not work on this target");
+                }
+                self.units[0].doing = Doing::Use(slot.index(), target);
+            }
+            Command::TalkTo(id) => {
+                let npc = self.find(id).ok_or("there is no such agent")?;
+                if !matches!(self.units[npc].role, Role::Npc { .. }) {
+                    return Err("it is not an NPC");
+                }
+                self.living_player()?.doing = Doing::TalkTo(id);
+            }
+            Command::Dialog(dialog) => {
+                let index = self
+                    .talking_to
+                    .and_then(|npc| self.find(npc))
+                    .filter(|&npc| self.units[0].distance_to(&self.units[npc]) <= TALK_RANGE)
+                    .ok_or("no dialog is open")?;
+                let npc = self.units[index].id();
+                self.happened(Happened::Answered { npc, dialog });
+                if let Role::Npc { answers } = &self.units[index].role {
+                    let answers = answers.iter().filter(|(id, _)| *id == dialog);
+                    let changes: Vec<_> = answers.map(|(_, change)| change.clone()).collect();
+                    for change in changes {
+                        change(self);
+                    }
+                }
+            }
+            Command::FlagHero { hero, at } => {
+                if !explorable {
+                    return Err("only possible in explorable areas");
+                }
+                let unit = self.units.get_mut(usize::from(hero.number()));
+                match unit.map(|unit| &mut unit.role) {
+                    Some(Role::Hero { flag }) => *flag = at,
+                    _ => return Err("there is no such hero"),
+                }
+            }
+            Command::SetDifficulty(difficulty) => {
+                if explorable {
+                    return Err("only possible in outposts");
+                }
+                self.hard_mode = difficulty == Difficulty::Hard;
+            }
+            Command::Travel { map, .. } => {
+                let to = self
+                    .find_map(map)
+                    .filter(|map| map.instance == Instance::Outpost)
+                    .ok_or("there is no such outpost to travel to")?;
+                let entry = to.entry;
+                self.leave(map, entry);
+            }
+            Command::ReturnToOutpost => {
+                if !self.defeated {
+                    return Err("the party is not defeated");
+                }
+                let outpost = self.outpost.ok_or("the party came from no outpost")?;
+                self.change_map(outpost);
+            }
+            Command::Resign => {
+                if !explorable {
+                    return Err("only possible in explorable areas");
+                }
+                self.defeat_at.get_or_insert(self.now + DEFEAT_TIME);
+            }
+        }
+        Ok(())
+    }
+
+    fn living_player(&mut self) -> Result<&mut Unit, &'static str> {
+        self.units
+            .first_mut()
+            .filter(|player| player.is_up())
+            .ok_or("the player is dead")
+    }
+
+    fn living_foe(&self, id: AgentId) -> Result<(), &'static str> {
+        let index = self.find(id).ok_or("there is no such agent")?;
+        if self.units[index].is_foe() && self.units[index].is_up() {
+            Ok(())
+        } else {
+            Err("it is not a living foe")
+        }
+    }
+}

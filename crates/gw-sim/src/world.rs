@@ -1,0 +1,543 @@
+//! The rules of the simulated game: its state, time and map changes.
+
+mod act;
+mod commands;
+mod read;
+
+use std::collections::VecDeque;
+use std::time::Duration;
+
+use gw_core::{
+    Agent, AgentId, Command, Factions, HeroId, Instance, MapId, MapState, Party, Position, Result,
+    SkillId, Skillbar, Vanquish, range,
+};
+
+use crate::ms;
+use crate::scenario::{Character, Foe, Map, Obstacle, Scenario};
+use crate::unit::{Role, Unit};
+use act::follow_distance;
+
+/// Time passes in steps of this length.
+pub const TICK: Duration = ms(10);
+/// How often heroes and foes make up their mind.
+const THINK: Duration = ms(100);
+
+/// From the last death, or from resigning, to the defeat.
+const DEFEAT_TIME: Duration = ms(1_000);
+/// Between the end of loading and the agents being there.
+const SETTLE_TIME: Duration = ms(300);
+
+const EXIT_SIZE: f32 = 100.0;
+/// Close enough to talk.
+// Utils.au3: GoNearestNPCToCoords
+const TALK_RANGE: f32 = 250.0;
+
+/// Something that happened, and when.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Entry {
+    pub at: Duration,
+    pub what: Happened,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Happened {
+    /// A command arrived. With `lost` nothing more will come of it.
+    Received {
+        command: Command,
+        lost: bool,
+    },
+    /// A command was not possible when it should have taken effect.
+    Refused {
+        command: Command,
+        reason: &'static str,
+    },
+    /// The player walked into an obstacle.
+    Blocked(Position),
+    SkillUsed {
+        by: AgentId,
+        skill: SkillId,
+        target: AgentId,
+    },
+    Died(AgentId),
+    Revived(AgentId),
+    /// The player stands in front of an NPC, and its dialog is open.
+    DialogOpened(AgentId),
+    /// An NPC got an answer.
+    Answered {
+        npc: AgentId,
+        dialog: gw_core::DialogId,
+    },
+    Defeated,
+    Left(MapId),
+    Arrived(MapId),
+}
+
+/// What can be made late or unreadable.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Value {
+    Ping,
+    Map,
+    /// The ID of the player's agent.
+    Player,
+    Agents,
+    Target,
+    Party,
+    Skillbar,
+    Skill,
+    Vanquish,
+    Factions,
+}
+
+/// Something that happens at a given time.
+pub(crate) struct Plan {
+    at: Duration,
+    happens: Box<dyn FnOnce(&mut World) + Send>,
+}
+
+impl Plan {
+    pub fn new(at: Duration, happens: impl FnOnce(&mut World) + Send + 'static) -> Self {
+        Self {
+            at,
+            happens: Box::new(happens),
+        }
+    }
+}
+
+/// Commands that will be lost.
+struct Loss {
+    left: u32,
+    which: Box<dyn Fn(&Command) -> bool + Send>,
+}
+
+struct Loading {
+    to: MapId,
+    arrive: Position,
+    began: Duration,
+}
+
+/// All that can be read, at one moment.
+struct View {
+    at: Duration,
+    map: MapState,
+    player: Result<AgentId>,
+    agents: Vec<Agent>,
+    target: Option<AgentId>,
+    party: Result<Party>,
+    skillbars: Vec<Skillbar>,
+    vanquish: Result<Vanquish>,
+    factions: Factions,
+}
+
+/// The inside of a [`crate::Sim`]: what scenarios and tests look at and change.
+pub struct World {
+    now: Duration,
+    next_tick: Duration,
+
+    maps: Vec<Map>,
+    character: Character,
+    hero_characters: Vec<(HeroId, Character)>,
+    loading_time: Duration,
+
+    map: MapState,
+    loading: Option<Loading>,
+    outpost: Option<MapId>,
+    /// While a map is loaded: the player, the heroes, then all others.
+    units: Vec<Unit>,
+    next_id: u32,
+    /// Made by [`World::block_player`], and gone once the player is away from the place.
+    block: Option<(Obstacle, Position)>,
+    is_blocked: bool,
+    target: Option<AgentId>,
+    called: Option<AgentId>,
+    talking_to: Option<AgentId>,
+
+    hard_mode: bool,
+    /// Killed foes are counted here.
+    is_vanquish: bool,
+    killed: u32,
+    defeat_at: Option<Duration>,
+    defeated: bool,
+    factions: Factions,
+
+    ping: Duration,
+    /// Commands on their way, with the time they take effect.
+    commands: VecDeque<(Duration, Command)>,
+    plans: Vec<Plan>,
+    losses: Vec<Loss>,
+    closed: bool,
+    unreadable: Vec<(Value, Duration)>,
+    late: Vec<(Value, Duration)>,
+    history: VecDeque<View>,
+    log: Vec<Entry>,
+}
+
+/// For the scenario and for tests.
+impl World {
+    /// Time since the start.
+    pub fn now(&self) -> Duration {
+        self.now
+    }
+
+    /// The player's agent. `None` while a map loads.
+    pub fn player(&self) -> Option<Agent> {
+        self.units.first().map(Unit::shown)
+    }
+
+    /// The agents of the heroes, in party order.
+    pub fn heroes(&self) -> Vec<Agent> {
+        self.shown(|unit| matches!(unit.role, Role::Hero { .. }))
+    }
+
+    /// All foes of the map, also those out of sight and the bodies of dead ones.
+    pub fn foes(&self) -> Vec<Agent> {
+        self.shown(Unit::is_foe)
+    }
+
+    pub fn log(&self) -> &[Entry] {
+        &self.log
+    }
+
+    /// Does something this long from now.
+    pub fn after(&mut self, time: Duration, happens: impl FnOnce(&mut World) + Send + 'static) {
+        self.plans.push(Plan::new(self.now + time, happens));
+    }
+
+    /// The next commands are lost.
+    pub fn lose_next(&mut self, count: u32) {
+        self.lose_next_of(count, |_| true);
+    }
+
+    /// The next commands of one kind are lost: `lose_next_of(2, |c| matches!(c, Command::Travel { .. }))`.
+    pub fn lose_next_of(&mut self, count: u32, which: impl Fn(&Command) -> bool + Send + 'static) {
+        self.losses.push(Loss {
+            left: count,
+            which: Box::new(which),
+        });
+    }
+
+    /// From now on this value is read as it was this long ago. 0 ends it.
+    ///
+    /// Has no effect on the ping and on [`Value::Skill`], which do not change.
+    pub fn delay(&mut self, value: Value, by: Duration) {
+        self.late.retain(|(late, _)| *late != value);
+        if !by.is_zero() {
+            self.late.push((value, by));
+        }
+        if self.late.is_empty() {
+            self.history.clear();
+        } else if self.history.is_empty() {
+            let view = self.view();
+            self.history.push_back(view);
+        }
+    }
+
+    /// This value cannot be read for a time.
+    pub fn unreadable(&mut self, value: Value, time: Duration) {
+        self.unreadable.push((value, self.now + time));
+    }
+
+    /// Something invisible stops the player from walking on, until it has gone elsewhere.
+    pub fn block_player(&mut self) {
+        let Some(player) = self.units.first() else {
+            return;
+        };
+        let from = player.agent.position;
+        let (cos, sin) = player.agent.rotation;
+        let radius = range::ADJACENT;
+        let center = Position::new(from.x + radius * cos, from.y + radius * sin);
+        self.block = Some((Obstacle { center, radius }, from));
+    }
+
+    /// The game client ends: nothing can be read or sent any more.
+    pub fn close_client(&mut self) {
+        self.closed = true;
+    }
+
+    pub fn is_closed(&self) -> bool {
+        self.closed
+    }
+
+    pub fn set_ping(&mut self, ping: Duration) {
+        self.ping = ping;
+    }
+
+    pub fn set_factions(&mut self, factions: Factions) {
+        self.factions = factions;
+    }
+
+    pub fn kill_player(&mut self) {
+        self.fell(0);
+    }
+
+    /// Kills a foe, a hero or the player.
+    pub fn kill(&mut self, id: AgentId) {
+        if let Some(index) = self.find(id) {
+            self.fell(index);
+        }
+    }
+
+    pub fn kill_party(&mut self) {
+        for index in 0..self.party_size() {
+            self.fell(index);
+        }
+    }
+
+    /// Puts the player somewhere else on the map at once.
+    pub fn put_player(&mut self, at: Position) {
+        if let Some(player) = self.units.first_mut() {
+            player.agent.position = at;
+        }
+    }
+
+    /// A foe that was not there before, as in an ambush.
+    pub fn add_foe(&mut self, foe: Foe) {
+        if self.map.loaded {
+            let id = self.new_id();
+            self.units.push(Unit::foe(id, foe));
+        }
+    }
+
+    /// Loads another map, for example after an answer to an NPC. Nothing happens if the scenario has no such map.
+    pub fn change_map(&mut self, to: MapId) {
+        if let Some(map) = self.find_map(to) {
+            let entry = map.entry;
+            self.leave(to, entry);
+        }
+    }
+}
+
+/// Time and map changes.
+impl World {
+    pub(crate) fn new(scenario: Scenario) -> Self {
+        let mut world = Self {
+            now: Duration::ZERO,
+            next_tick: TICK,
+            // `Scenario::new` takes a map, so there is always one
+            map: MapState {
+                id: scenario.maps[0].id,
+                instance: Instance::Loading,
+                loaded: false,
+            },
+            maps: scenario.maps,
+            character: scenario.player,
+            hero_characters: scenario.heroes,
+            loading_time: scenario.loading,
+            loading: None,
+            outpost: None,
+            units: Vec::new(),
+            next_id: 1,
+            block: None,
+            is_blocked: false,
+            target: None,
+            called: None,
+            talking_to: None,
+            hard_mode: scenario.hard_mode,
+            is_vanquish: false,
+            killed: 0,
+            defeat_at: None,
+            defeated: false,
+            factions: scenario.factions,
+            ping: scenario.ping,
+            commands: VecDeque::new(),
+            plans: scenario.plans,
+            losses: Vec::new(),
+            closed: false,
+            unreadable: Vec::new(),
+            late: Vec::new(),
+            history: VecDeque::new(),
+            log: Vec::new(),
+        };
+        world.map.instance = world.maps[0].instance;
+        world.arrive(world.maps[0].entry);
+        world.run_plans();
+        world
+    }
+
+    pub(crate) fn pass_time_to(&mut self, time: Duration) {
+        while self.next_tick <= time {
+            self.now = self.next_tick;
+            self.next_tick += TICK;
+            self.tick();
+        }
+        self.now = self.now.max(time);
+    }
+
+    fn tick(&mut self) {
+        // The game has ended, only the clock goes on
+        if self.closed {
+            return;
+        }
+        self.run_plans();
+        while let Some((_, command)) = self.commands.pop_front_if(|(at, _)| *at <= self.now) {
+            if let Err(reason) = self.carry_out(&command) {
+                self.happened(Happened::Refused { command, reason });
+            }
+        }
+        self.load();
+        if self.now.as_millis().is_multiple_of(THINK.as_millis()) {
+            self.think();
+        }
+        for index in 0..self.units.len() {
+            self.act(index);
+        }
+        self.bury();
+        self.check_defeat();
+        self.use_exits();
+        self.remember();
+    }
+
+    fn run_plans(&mut self) {
+        let now = self.now;
+        let mut due: Vec<Plan> = self.plans.extract_if(.., |plan| plan.at <= now).collect();
+        // Stable: plans for the same time stay in the order they were made
+        due.sort_by_key(|plan| plan.at);
+        for plan in due {
+            (plan.happens)(self);
+        }
+    }
+
+    fn leave(&mut self, to: MapId, arrive: Position) {
+        if self.loading.is_some() {
+            return;
+        }
+        self.happened(Happened::Left(self.map.id));
+        self.map.instance = Instance::Loading;
+        self.map.loaded = false;
+        self.units.clear();
+        self.block = None;
+        self.target = None;
+        self.called = None;
+        self.talking_to = None;
+        self.defeat_at = None;
+        self.loading = Some(Loading {
+            to,
+            arrive,
+            began: self.now,
+        });
+    }
+
+    /// Not all values change at the same moment.
+    // GWA2.au3: WaitMapLoading
+    fn load(&mut self) {
+        let Some(loading) = &self.loading else {
+            return;
+        };
+        let (to, arrive) = (loading.to, loading.arrive);
+        let passed = self.now - loading.began;
+        if passed >= self.loading_time / 2 {
+            self.map.id = to;
+        }
+        if passed >= self.loading_time
+            && let Some(map) = self.find_map(to)
+        {
+            self.map.instance = map.instance;
+        }
+        if passed >= self.loading_time + SETTLE_TIME {
+            self.loading = None;
+            self.arrive(arrive);
+        }
+    }
+
+    fn arrive(&mut self, at: Position) {
+        let id = self.map.id;
+        self.map.loaded = true;
+        self.is_blocked = false;
+        self.defeated = false;
+        self.killed = 0;
+        self.is_vanquish = self.hard_mode && self.map.instance == Instance::Explorable;
+        if self.map.instance == Instance::Outpost {
+            self.outpost = Some(id);
+        }
+
+        let player = Unit::character(self.new_id(), Role::Player, at, &self.character);
+        self.units.push(player);
+        for index in 0..self.hero_characters.len() {
+            let id = self.new_id();
+            let place = at.towards(index as f32, follow_distance(index + 1));
+            let hero = &self.hero_characters[index].1;
+            let hero = Unit::character(id, Role::Hero { flag: None }, place, hero);
+            self.units.push(hero);
+        }
+        let map = self.find_map(id);
+        let (npcs, foes) =
+            map.map_or_else(Default::default, |map| (map.npcs.clone(), map.foes.clone()));
+        for npc in npcs {
+            let id = self.new_id();
+            self.units.push(Unit::npc(id, &npc));
+        }
+        for foe in foes {
+            let id = self.new_id();
+            self.units.push(Unit::foe(id, foe));
+        }
+        self.happened(Happened::Arrived(id));
+    }
+
+    fn use_exits(&mut self) {
+        let Some(player) = self.units.first() else {
+            return;
+        };
+        if !player.agent.is_moving() {
+            return;
+        }
+        let at = player.agent.position;
+        let exit = self.find_map(self.map.id).and_then(|map| {
+            let mut exits = map.exits.iter();
+            exits.find(|exit| exit.at.distance_to(at) <= EXIT_SIZE)
+        });
+        if let Some((to, arrive)) = exit.map(|exit| (exit.to, exit.arrive))
+            && self.find_map(to).is_some()
+        {
+            self.leave(to, arrive);
+        }
+    }
+
+    /// Keeps views for as long as a late value needs them.
+    fn remember(&mut self) {
+        let Some(longest) = self.late.iter().map(|(_, by)| *by).max() else {
+            return;
+        };
+        let oldest = self.now.saturating_sub(longest);
+        while self.history.get(1).is_some_and(|view| view.at <= oldest) {
+            self.history.pop_front();
+        }
+        let view = self.view();
+        self.history.push_back(view);
+    }
+
+    fn check_defeat(&mut self) {
+        if self.defeated || self.map.instance != Instance::Explorable || !self.map.loaded {
+            return;
+        }
+        let party = &self.units[..self.party_size()];
+        if self.defeat_at.is_none() && party.iter().all(|unit| unit.agent.is_dead()) {
+            self.defeat_at = Some(self.now + DEFEAT_TIME);
+        }
+        if self.defeat_at.is_some_and(|at| at <= self.now) {
+            self.defeated = true;
+            self.happened(Happened::Defeated);
+        }
+    }
+
+    fn happened(&mut self, what: Happened) {
+        self.log.push(Entry { at: self.now, what });
+    }
+
+    fn new_id(&mut self) -> AgentId {
+        let id = AgentId(self.next_id);
+        self.next_id += 1;
+        id
+    }
+
+    fn find(&self, id: AgentId) -> Option<usize> {
+        self.units.iter().position(|unit| unit.id() == id)
+    }
+
+    fn find_map(&self, id: MapId) -> Option<&Map> {
+        self.maps.iter().find(|map| map.id == id)
+    }
+
+    /// The player and the heroes, 0 while a map loads.
+    fn party_size(&self) -> usize {
+        self.units.len().min(1 + self.hero_characters.len())
+    }
+}

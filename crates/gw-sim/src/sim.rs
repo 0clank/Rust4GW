@@ -1,0 +1,124 @@
+//! The simulated game as a game client.
+
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
+
+use gw_core::{
+    Agent, AgentId, Command, Factions, Game, MapState, Member, Party, Result, Skill, SkillId,
+    Skillbar, Vanquish,
+};
+
+use crate::world::{Entry, Happened, World};
+
+/// A running simulated game. Clones are the same game.
+#[derive(Clone)]
+pub struct Sim {
+    world: Arc<Mutex<World>>,
+    /// When it was started, if its clock follows real time.
+    started: Option<Instant>,
+}
+
+impl Sim {
+    pub(crate) fn new(world: World, real_time: bool) -> Self {
+        Self {
+            world: Arc::new(Mutex::new(world)),
+            started: real_time.then(Instant::now),
+        }
+    }
+
+    /// Looks at the game or changes something in it, at any time. Do not use the [`Sim`] itself in there, it would wait forever.
+    pub fn world<T>(&self, change: impl FnOnce(&mut World) -> T) -> T {
+        change(&mut self.lock())
+    }
+
+    /// All that happened so far.
+    pub fn log(&self) -> Vec<Entry> {
+        self.lock().log().to_vec()
+    }
+
+    /// All commands received so far and when, with the lost ones.
+    pub fn commands(&self) -> Vec<(Duration, Command)> {
+        let world = self.lock();
+        let received = world.log().iter().filter_map(|entry| match &entry.what {
+            Happened::Received { command, .. } => Some((entry.at, command.clone())),
+            _ => None,
+        });
+        received.collect()
+    }
+
+    fn lock(&self) -> MutexGuard<'_, World> {
+        // A test that failed while it held the world leaves it usable
+        let mut world = self.world.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(started) = self.started {
+            world.pass_time_to(started.elapsed());
+        }
+        world
+    }
+}
+
+impl Game for Sim {
+    fn now(&self) -> Duration {
+        self.lock().now()
+    }
+
+    fn sleep(&self, time: Duration) {
+        if self.started.is_some() {
+            std::thread::sleep(time);
+        } else {
+            let mut world = self.lock();
+            let end = world.now() + time;
+            world.pass_time_to(end);
+        }
+    }
+
+    fn ping(&self) -> Result<Duration> {
+        self.lock().read_ping()
+    }
+
+    fn map(&self) -> Result<MapState> {
+        self.lock().read_map()
+    }
+
+    fn player_id(&self) -> Result<AgentId> {
+        self.lock().read_player_id()
+    }
+
+    fn agent(&self, id: AgentId) -> Result<Option<Agent>> {
+        self.lock().read_agent(id)
+    }
+
+    fn agents(&self) -> Result<Vec<Agent>> {
+        self.lock().read_agents()
+    }
+
+    fn target(&self) -> Result<Option<AgentId>> {
+        self.lock().read_target()
+    }
+
+    fn party(&self) -> Result<Party> {
+        self.lock().read_party()
+    }
+
+    fn skillbar(&self, of: Member) -> Result<Skillbar> {
+        self.lock().read_skillbar(match of {
+            Member::Player => 0,
+            Member::Hero(index) => usize::from(index.number()),
+        })
+    }
+
+    fn skill(&self, id: SkillId) -> Result<Skill> {
+        self.lock().read_skill(id)
+    }
+
+    fn vanquish(&self) -> Result<Vanquish> {
+        self.lock().read_vanquish()
+    }
+
+    fn factions(&self) -> Result<Factions> {
+        self.lock().read_factions()
+    }
+
+    fn send(&self, command: &Command) -> Result<()> {
+        self.lock().receive(command)
+    }
+}

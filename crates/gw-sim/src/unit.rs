@@ -1,0 +1,227 @@
+//! One living agent: the player, a hero, a foe or an NPC.
+
+use std::time::Duration;
+
+use gw_core::{Agent, AgentId, AgentKind, Allegiance, Position, Skillbar, SkillbarSlot};
+
+use crate::ms;
+use crate::scenario::{Answer, Character, Effect, Foe, Npc, SimSkill};
+
+/// Way per second.
+pub(crate) const WALKING_SPEED: f32 = 290.0;
+/// Time between two attacks, and for attack skills.
+// Utils.au3: GetWeaponAttackTime, that of a sword
+pub(crate) const ATTACK_TIME: Duration = ms(1_330);
+
+pub(crate) struct Unit {
+    /// Without health and energy: see [`Unit::shown`].
+    pub agent: Agent,
+    pub role: Role,
+    pub speed: f32,
+    pub damage: u32,
+    pub reach: f32,
+    pub health: f32,
+    pub max_health: u32,
+    pub energy: f32,
+    pub max_energy: u32,
+    pub skills: Vec<Slot>,
+    pub doing: Doing,
+    pub cast: Option<Cast>,
+    /// End of the aftercast.
+    pub free_at: Duration,
+    pub next_hit: Duration,
+    pub hurt_at: Option<Duration>,
+    /// When its health reached 0. The game calls it dead a moment later.
+    pub fell_at: Option<Duration>,
+}
+
+pub(crate) enum Role {
+    Player,
+    Hero {
+        flag: Option<Position>,
+    },
+    Npc {
+        answers: Vec<(gw_core::DialogId, Answer)>,
+    },
+    Foe {
+        kind: Foe,
+        awake: bool,
+    },
+}
+
+pub(crate) struct Slot {
+    pub skill: SimSkill,
+    pub ready_at: Duration,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Doing {
+    Nothing,
+    Walk(Position),
+    Attack(AgentId),
+    /// Walk up to the target and use a skill, given by its index.
+    Use(usize, AgentId),
+    TalkTo(AgentId),
+}
+
+/// A skill being used.
+#[derive(Clone, Copy)]
+pub(crate) struct Cast {
+    pub slot: usize,
+    pub target: AgentId,
+    pub done_at: Duration,
+}
+
+impl Unit {
+    fn new(agent: Agent, role: Role, health: u32) -> Self {
+        Self {
+            agent,
+            role,
+            speed: WALKING_SPEED,
+            damage: 0,
+            reach: 0.0,
+            health: health as f32,
+            max_health: health,
+            energy: 0.0,
+            max_energy: 0,
+            skills: Vec::new(),
+            doing: Doing::Nothing,
+            cast: None,
+            free_at: Duration::ZERO,
+            next_hit: Duration::ZERO,
+            hurt_at: None,
+            fell_at: None,
+        }
+    }
+
+    pub fn character(id: AgentId, role: Role, at: Position, character: &Character) -> Self {
+        let mut agent = Agent::new(id, AgentKind::Living, Allegiance::Team, at);
+        agent.primary = character.primary;
+        agent.secondary = character.secondary;
+        agent.level = 20;
+        agent.max_health = character.health;
+        agent.max_energy = character.energy;
+        agent.type_map = Agent::TYPE_PARTY;
+        agent.login_number = u32::from(matches!(role, Role::Player));
+        let skills = character.skills.iter().map(|skill| Slot {
+            skill: skill.clone(),
+            ready_at: Duration::ZERO,
+        });
+        Self {
+            damage: character.damage,
+            reach: character.reach,
+            energy: character.energy as f32,
+            max_energy: character.energy,
+            skills: skills.collect(),
+            ..Self::new(agent, role, character.health)
+        }
+    }
+
+    pub fn foe(id: AgentId, foe: Foe) -> Self {
+        let mut agent = Agent::new(id, AgentKind::Living, Allegiance::Foe, foe.position);
+        agent.model = foe.model;
+        agent.level = 20;
+        if foe.boss {
+            agent.type_map = Agent::TYPE_BOSS;
+        }
+        Self {
+            speed: foe.speed,
+            damage: foe.damage,
+            reach: foe.reach,
+            ..Self::new(
+                agent,
+                Role::Foe {
+                    kind: foe.clone(),
+                    awake: false,
+                },
+                foe.health,
+            )
+        }
+    }
+
+    pub fn npc(id: AgentId, npc: &Npc) -> Self {
+        let mut agent = Agent::new(id, AgentKind::Living, Allegiance::Npc, npc.position);
+        agent.model = npc.model;
+        agent.level = 20;
+        let answers = npc.answers.clone();
+        Self::new(agent, Role::Npc { answers }, 480)
+    }
+
+    pub fn id(&self) -> AgentId {
+        self.agent.id
+    }
+
+    pub fn is_party(&self) -> bool {
+        matches!(self.role, Role::Player | Role::Hero { .. })
+    }
+
+    pub fn is_foe(&self) -> bool {
+        matches!(self.role, Role::Foe { .. })
+    }
+
+    /// Has health left.
+    pub fn is_up(&self) -> bool {
+        self.fell_at.is_none()
+    }
+
+    pub fn is_awake_foe(&self) -> bool {
+        self.is_up() && matches!(self.role, Role::Foe { awake: true, .. })
+    }
+
+    pub fn health_part(&self) -> f32 {
+        self.health / self.max_health as f32
+    }
+
+    pub fn distance_to(&self, other: &Unit) -> f32 {
+        self.agent.distance_to(&other.agent)
+    }
+
+    /// Whether the skill can be used now, apart from its target.
+    pub fn is_ready(&self, slot: usize, now: Duration) -> bool {
+        self.skills.get(slot).is_some_and(|slot| {
+            slot.ready_at <= now && self.energy >= slot.skill.data.energy as f32
+        })
+    }
+
+    /// First skill with such an effect that can be used now.
+    pub fn ready_skill(&self, now: Duration, wanted: fn(Effect) -> bool) -> Option<usize> {
+        (0..self.skills.len())
+            .find(|&slot| wanted(self.skills[slot].skill.effect) && self.is_ready(slot, now))
+    }
+
+    /// Stops whatever it does.
+    pub fn stop(&mut self) {
+        self.doing = Doing::Nothing;
+        self.stop_cast();
+        self.agent.velocity = (0.0, 0.0);
+    }
+
+    pub fn stop_cast(&mut self) {
+        self.cast = None;
+        self.agent.skill = None;
+        self.agent.model_state = 0;
+    }
+
+    /// As it is read from outside.
+    pub fn shown(&self) -> Agent {
+        let mut agent = self.agent.clone();
+        agent.health = self.health_part();
+        if self.max_energy > 0 {
+            agent.energy = self.energy / self.max_energy as f32;
+        }
+        agent
+    }
+
+    pub fn skillbar(&self, now: Duration) -> Skillbar {
+        let mut bar = Skillbar::default();
+        for (shown, slot) in bar.slots.iter_mut().zip(&self.skills) {
+            *shown = SkillbarSlot {
+                skill: Some(slot.skill.data.id),
+                recharged: slot.ready_at <= now,
+                adrenaline: 0,
+                disabled: false,
+            };
+        }
+        bar
+    }
+}
