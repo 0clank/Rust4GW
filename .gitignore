@@ -1,0 +1,8 @@
+/target
+/tools/target
+__pycache__/
+/logs
+# Personal settings and Claude's own worktrees
+/conf
+.claude/settings.local.json
+.claude/worktrees/
