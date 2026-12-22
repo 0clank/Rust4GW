@@ -22,7 +22,7 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 
 | Gate | State | Result |
 |---|---|---|
-| 1 Reading | ready to test | |
+| 1 Reading | partly tested | Works in outposts. Explorable areas and target are open, see below |
 | 2 First commands | not tested | |
 | 3 First vanquish | not tested | |
 
@@ -69,6 +69,29 @@ cargo run -p gw-api --example read_game -- --repeat 120
 
 It only reads. During the second one, enter an explorable area. Compare character, map, party, skills and nearby agents with what
 the game shows, and with the AutoIt version afterwards. Windows may ask for administrator rights.
+
+## Gate 1: result so far
+
+Tested on 2026-12-22 on the user's PC with 859d0d6: login screen, character screen, two outposts and the travel between them.
+Only reading, nothing was injected. The game kept running normally, and no administrator rights were needed.
+
+- Compared with the screen and right: character name, map (643, 644), party of 8 with 7 heroes, normal mode, health, energy,
+  and activation and recharge of one skill, so recharge is in seconds.
+- 60 reads in 60 s with two map changes: only `NotLoaded` errors, in the two reads while loading. A whole run takes about 1 s.
+- Three patterns are missing, all only for commands: `SetDifficulty` (pattern not found), `DropHeroBundle` (no call at
+  0x0064025e) and `LockHeroTarget` (no call at 0x006402a6).
+- At the login and character screen the map is 0, an outpost, not loaded.
+- The ping is 10 ms, its lower limit, at the login and character screen and for a few seconds after each map change.
+
+Still open:
+
+- Target: stayed 0 when a hero was chosen in the party list of an outpost. All heroes had no agent there. Perhaps heroes have
+  none in outposts. Choose an NPC to find out.
+- Explorable areas: hero agents, foes, vanquish counts, adrenaline and recharging skills. Not tested at all.
+- Faction points were read, but not compared with the game.
+- Addresses were not compared with those of the AutoIt version.
+
+This needs the user's PC: a session in the cloud cannot test it.
 
 ## Only the game can show
 
