@@ -1,0 +1,796 @@
+Made by `cargo run -p gw-tools -- ids`. Do not edit.
+
+Constants and other statements of the ID files that are in no table, with the reason.
+
+GWA2_ID.au3:37: Global Const $ID_NORMAL_MODE = 0
+	written by hand in gw-core
+GWA2_ID.au3:38: Global Const $ID_HARD_MODE = 1
+	written by hand in gw-core
+GWA2_ID.au3:43: Global Const $ID_AMERICA = 0
+	written by hand in gw-core
+GWA2_ID.au3:44: Global Const $ID_ASIA_KOREA = 1
+	written by hand in gw-core
+GWA2_ID.au3:45: Global Const $ID_EUROPE = 2
+	written by hand in gw-core
+GWA2_ID.au3:46: Global Const $ID_ASIA_CHINA = 3
+	written by hand in gw-core
+GWA2_ID.au3:47: Global Const $ID_ASIA_JAPAN = 4
+	written by hand in gw-core
+GWA2_ID.au3:48: Global Const $ID_INTERNATIONAL = -2
+	written by hand in gw-core
+GWA2_ID.au3:50: Global Const $ID_ENGLISH = 0
+	written by hand in gw-core
+GWA2_ID.au3:51: Global Const $ID_FRENCH = 2
+	written by hand in gw-core
+GWA2_ID.au3:52: Global Const $ID_GERMAN = 3
+	written by hand in gw-core
+GWA2_ID.au3:53: Global Const $ID_ITALIAN = 4
+	written by hand in gw-core
+GWA2_ID.au3:54: Global Const $ID_SPANISH = 5
+	written by hand in gw-core
+GWA2_ID.au3:55: Global Const $ID_POLISH = 9
+	written by hand in gw-core
+GWA2_ID.au3:56: Global Const $ID_RUSSIAN = 10
+	written by hand in gw-core
+GWA2_ID.au3:58: Global Const $ID_KOREA = 0
+	written by hand in gw-core
+GWA2_ID.au3:59: Global Const $ID_CHINA = 0
+	written by hand in gw-core
+GWA2_ID.au3:60: Global Const $ID_JAPAN = 0
+	written by hand in gw-core
+GWA2_ID.au3:62: Global Const $ID_ENGLISH_DISTRICT = [$ID_ENGLISH, $ID_EUROPE]
+	a list or map, not an ID
+GWA2_ID.au3:63: Global Const $ID_FRENCH_DISTRICT = [$ID_FRENCH, $ID_EUROPE]
+	a list or map, not an ID
+GWA2_ID.au3:64: Global Const $ID_GERMAN_DISTRICT = [$ID_GERMAN, $ID_EUROPE]
+	a list or map, not an ID
+GWA2_ID.au3:65: Global Const $ID_ITALIAN_DISTRICT = [$ID_ITALIAN, $ID_EUROPE]
+	a list or map, not an ID
+GWA2_ID.au3:66: Global Const $ID_POLISH_DISTRICT = [$ID_POLISH, $ID_EUROPE]
+	a list or map, not an ID
+GWA2_ID.au3:67: Global Const $ID_RUSSIAN_DISTRICT = [$ID_RUSSIAN, $ID_EUROPE]
+	a list or map, not an ID
+GWA2_ID.au3:68: Global Const $ID_SPANISH_DISTRICT = [$ID_SPANISH, $ID_EUROPE]
+	a list or map, not an ID
+GWA2_ID.au3:70: Global Const $ID_AMERICAN_DISTRICT = [$ID_ENGLISH, $ID_AMERICA]
+	a list or map, not an ID
+GWA2_ID.au3:72: Global Const $ID_CHINESE_DISTRICT = [$ID_ENGLISH, $ID_ASIA_CHINA]
+	a list or map, not an ID
+GWA2_ID.au3:73: Global Const $ID_JAPANESE_DISTRICT = [$ID_ENGLISH, $ID_ASIA_JAPAN]
+	a list or map, not an ID
+GWA2_ID.au3:74: Global Const $ID_KOREAN_DISTRICT = [$ID_ENGLISH, $ID_ASIA_KOREA]
+	a list or map, not an ID
+GWA2_ID.au3:75: Global Const $ID_INTERNATIONAL_DISTRICT = [$ID_ENGLISH, $ID_INTERNATIONAL]
+	a list or map, not an ID
+GWA2_ID.au3:77: Global Const $DISTRICT_NAMES = ['English', 'French', 'German', 'Italian', 'Polish', 'Ru...
+	a list or map, not an ID
+GWA2_ID.au3:78: Global Const $DISTRICT_AND_REGION_IDS = [$ID_ENGLISH_DISTRICT, $ID_FRENCH_DISTRICT, $ID...
+	a list or map, not an ID
+GWA2_ID.au3:80: Global Const $REGION_MAP = MapFromArrays($DISTRICT_NAMES, $DISTRICT_AND_REGION_IDS)
+	a list or map, not an ID
+GWA2_ID.au3:85: Global Const $ID_UNKNOWN = 0
+	written by hand in gw-core
+GWA2_ID.au3:86: Global Const $ID_WARRIOR = 1
+	written by hand in gw-core
+GWA2_ID.au3:87: Global Const $ID_RANGER = 2
+	written by hand in gw-core
+GWA2_ID.au3:88: Global Const $ID_MONK = 3
+	written by hand in gw-core
+GWA2_ID.au3:89: Global Const $ID_NECROMANCER = 4
+	written by hand in gw-core
+GWA2_ID.au3:90: Global Const $ID_MESMER = 5
+	written by hand in gw-core
+GWA2_ID.au3:91: Global Const $ID_ELEMENTALIST = 6
+	written by hand in gw-core
+GWA2_ID.au3:92: Global Const $ID_ASSASSIN = 7
+	written by hand in gw-core
+GWA2_ID.au3:93: Global Const $ID_RITUALIST = 8
+	written by hand in gw-core
+GWA2_ID.au3:94: Global Const $ID_PARAGON = 9
+	written by hand in gw-core
+GWA2_ID.au3:95: Global Const $ID_DERVISH = 10
+	written by hand in gw-core
+GWA2_ID.au3:96: Global Const $ID_ANY_PROFESSION = 11
+	written by hand in gw-core
+GWA2_ID.au3:101: Global Const $ID_TEAM_SIZE_SMALL = 4
+	a number of players, not an ID
+GWA2_ID.au3:102: Global Const $ID_TEAM_SIZE_MEDIUM = 6
+	a number of players, not an ID
+GWA2_ID.au3:103: Global Const $ID_TEAM_SIZE_LARGE = 8
+	a number of players, not an ID
+GWA2_ID.au3:107: Global Const $ID_HERO_FIGHTING = 0
+	a setting of a command, not an ID to look up
+GWA2_ID.au3:108: Global Const $ID_HERO_GUARDING = 1
+	a setting of a command, not an ID to look up
+GWA2_ID.au3:109: Global Const $ID_HERO_AVOIDING = 2
+	a setting of a command, not an ID to look up
+GWA2_ID.au3:113: Global Const $ID_ALLEGIANCE_TEAM = 1
+	written by hand in gw-core
+GWA2_ID.au3:114: Global Const $ID_ALLEGIANCE_ANIMAL = 2
+	written by hand in gw-core
+GWA2_ID.au3:115: Global Const $ID_ALLEGIANCE_FOE = 3
+	written by hand in gw-core
+GWA2_ID.au3:116: Global Const $ID_ALLEGIANCE_SPIRIT = 4
+	written by hand in gw-core
+GWA2_ID.au3:117: Global Const $ID_ALLEGIANCE_MINION = 5
+	written by hand in gw-core
+GWA2_ID.au3:118: Global Const $ID_ALLEGIANCE_NPC = 6
+	written by hand in gw-core
+GWA2_ID.au3:122: Global Const $ID_AGENT_TYPE_NPC = 0xDB
+	written by hand in gw-core
+GWA2_ID.au3:123: Global Const $ID_AGENT_TYPE_STATIC = 0x200
+	written by hand in gw-core
+GWA2_ID.au3:124: Global Const $ID_AGENT_TYPE_ITEM = 0x400
+	written by hand in gw-core
+GWA2_ID.au3:128: Global Const $ID_TYPEMAP_ATTACK_STANCE = 0x0001
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID.au3:129: Global Const $ID_TYPEMAP_SKILL_USAGE = 0x2000
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID.au3:130: Global Const $ID_TYPEMAP_DEATH_STATE = 0x0008
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID.au3:132: Global Const $ID_TYPEMAP_CITY_NPC = 0x0002
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID.au3:133: Global Const $ID_TYPEMAP_IDLE_FOE = 0x0000
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID.au3:134: Global Const $ID_TYPEMAP_ATTACKING_FOE = 0x2001
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID.au3:135: Global Const $ID_TYPEMAP_AGGROED_FOE = $ID_TYPEMAP_ATTACK_STANCE
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID.au3:136: Global Const $ID_TYPEMAP_DEAD_FOE = $ID_TYPEMAP_DEATH_STATE
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID.au3:138: Global Const $ID_TYPEMAP_IDLE_ALLY = 0x20000
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID.au3:139: Global Const $ID_TYPEMAP_AGGROED_ALLY = 0x20001
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID.au3:140: Global Const $ID_TYPEMAP_ATTACKING_ALLY = 0x22001
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID.au3:141: Global Const $ID_TYPEMAP_DEAD_ALLY = 0x20008
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID.au3:143: Global Const $ID_TYPEMAP_IDLE_PLAYER = 0x421004
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID.au3:144: Global Const $ID_TYPEMAP_AGGROED_PLAYER = 0x421005
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID.au3:145: Global Const $ID_TYPEMAP_CASTING_PLAYER = 0x423005
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID.au3:146: Global Const $ID_TYPEMAP_DEAD_PLAYER = 0x42100C
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID.au3:148: Global Const $ID_TYPEMAP_IDLE_MINION = 0x40000
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID.au3:149: Global Const $ID_TYPEMAP_AGGROED_MINION = 0x40001
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID.au3:200: Global Const $ATTRIBUTES_ARRAY[] = [ $ID_FAST_CASTING, $ID_ILLUSION_MAGIC, $ID_DOMINATI...
+	a list or map, not an ID
+GWA2_ID.au3:211: Global Const $ATTRIBUTES_DOUBLE_ARRAY[][] = [ [$ID_FAST_CASTING, 'Fast Casting'], [$ID_...
+	a list or map, not an ID
+GWA2_ID.au3:221: Global Const $UNKNOWN_ATTRIBUTES = []
+	a list or map, not an ID
+GWA2_ID.au3:222: Global Const $MESMER_ATTRIBUTES = [$ID_FAST_CASTING, $ID_ILLUSION_MAGIC, $ID_DOMINATION...
+	a list or map, not an ID
+GWA2_ID.au3:223: Global Const $NECROMANCER_ATTRIBUTES = [$ID_BLOOD_MAGIC, $ID_DEATH_MAGIC, $ID_SOUL_REAP...
+	a list or map, not an ID
+GWA2_ID.au3:224: Global Const $ELEMENTALIST_ATTRIBUTES = [$ID_AIR_MAGIC, $ID_EARTH_MAGIC, $ID_FIRE_MAGIC...
+	a list or map, not an ID
+GWA2_ID.au3:225: Global Const $MONK_ATTRIBUTES = [$ID_HEALING_PRAYERS, $ID_SMITING_PRAYERS, $ID_PROTECTI...
+	a list or map, not an ID
+GWA2_ID.au3:226: Global Const $WARRIOR_ATTRIBUTES = [$ID_STRENGTH, $ID_AXE_MASTERY, $ID_HAMMER_MASTERY, ...
+	a list or map, not an ID
+GWA2_ID.au3:227: Global Const $RANGER_ATTRIBUTES = [$ID_BEASTMASTERY, $ID_EXPERTISE, $ID_WILDERNESS_SURV...
+	a list or map, not an ID
+GWA2_ID.au3:228: Global Const $ASSASSIN_ATTRIBUTES = [$ID_DAGGER_MASTERY, $ID_DEADLY_ARTS, $ID_SHADOW_AR...
+	a list or map, not an ID
+GWA2_ID.au3:229: Global Const $RITUALIST_ATTRIBUTES = [$ID_COMMUNING, $ID_RESTORATION_MAGIC, $ID_CHANNEL...
+	a list or map, not an ID
+GWA2_ID.au3:230: Global Const $PARAGON_ATTRIBUTES = [$ID_SPEAR_MASTERY, $ID_COMMAND, $ID_MOTIVATION, $ID...
+	a list or map, not an ID
+GWA2_ID.au3:231: Global Const $DERVISH_ATTRIBUTES = [$ID_SCYTHE_MASTERY, $ID_WIND_PRAYERS, $ID_EARTH_PRA...
+	a list or map, not an ID
+GWA2_ID.au3:233: Global Const $ALL_PROFESSION_IDS = [$ID_UNKNOWN, $ID_MESMER, $ID_NECROMANCER, $ID_ELEME...
+	a list or map, not an ID
+GWA2_ID.au3:234: Global Const $ALL_PROFESSION_ATTRIBUTES = [$UNKNOWN_ATTRIBUTES, $MESMER_ATTRIBUTES, $NE...
+	a list or map, not an ID
+GWA2_ID.au3:236: Global Const $ATTRIBUTES_BY_PROFESSION_MAP[] = MapFromArrays($ALL_PROFESSION_IDS, $ALL_...
+	a list or map, not an ID
+GWA2_ID.au3:313: Global Const $CHESTS_ARRAY[] = [ $GADGETID_NM_CHEST, $GADGETID_HM_CHEST, $GADGETID_ANCI...
+	a list or map, not an ID
+GWA2_ID.au3:319: Global Const $MAP_CHESTS_IDS = MapFromArray($CHESTS_ARRAY)
+	a list or map, not an ID
+GWA2_ID.au3:383: Global Const $HERO_IDS_FROM_NAMES = MapFromArrays($HERO_NAMES, $HERO_IDS)
+	a list or map, not an ID
+GWA2_ID.au3:395: Global Const $HERO_PROFESSIONS = MapFromArrays($HERO_IDS, $HERO_PROFESSION_IDS)
+	a list or map, not an ID
+GWA2_ID_Maps.au3:24: Global Const $ID_OUTPOST = 0
+	written by hand in gw-core
+GWA2_ID_Maps.au3:25: Global Const $ID_EXPLORABLE = 1
+	written by hand in gw-core
+GWA2_ID_Maps.au3:26: Global Const $ID_LOADING = 2
+	written by hand in gw-core
+GWA2_ID_Maps.au3:31: Global Const $ID_CAMPAIGN_CORE = 0
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:32: Global Const $ID_CAMPAIGN_PROPHECIES = 1
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:33: Global Const $ID_CAMPAIGN_FACTIONS = 2
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:34: Global Const $ID_CAMPAIGN_NIGHTFALL = 3
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:35: Global Const $ID_CAMPAIGN_EOTN = 4
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:36: Global Const $ID_CAMPAIGN_BONUSPACK = 5
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:41: Global Const $ID_Continent_Kryta = 0
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:42: Global Const $ID_Continent_DevContinent = 1
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:43: Global Const $ID_Continent_Cantha = 2
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:44: Global Const $ID_Continent_BattleIsles = 3
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:45: Global Const $ID_Continent_Elona = 4
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:46: Global Const $ID_Continent_RealmOfTorment = 5
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:50: Global Const $ID_REGIONTYPE_ALLIANCEBATTLE = 0
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:51: Global Const $ID_REGIONTYPE_ARENA = 1
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:52: Global Const $ID_REGIONTYPE_EXPLORABLEZONE = 2
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:53: Global Const $ID_REGIONTYPE_GUILDBATTLEAREA = 3
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:54: Global Const $ID_REGIONTYPE_GUILDHALL = 4
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:55: Global Const $ID_REGIONTYPE_MISSIONOUTPOST = 5
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:56: Global Const $ID_REGIONTYPE_COOPERATIVEMISSION = 6
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:57: Global Const $ID_REGIONTYPE_COMPETITIVEMISSION = 7
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:58: Global Const $ID_REGIONTYPE_ELITEMISSION = 8
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:59: Global Const $ID_REGIONTYPE_CHALLENGE = 9
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:60: Global Const $ID_REGIONTYPE_OUTPOST = 10
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:61: Global Const $ID_REGIONTYPE_ZAISHENBATTLE = 11
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:62: Global Const $ID_REGIONTYPE_HEROESASCENT = 12
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:63: Global Const $ID_REGIONTYPE_CITY = 13
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:64: Global Const $ID_REGIONTYPE_MISSIONAREA = 14
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:65: Global Const $ID_REGIONTYPE_HEROBATTLEOUTPOST = 15
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:66: Global Const $ID_REGIONTYPE_HEROBATTLEAREA = 16
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:67: Global Const $ID_REGIONTYPE_EOTNMISSION = 17
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:68: Global Const $ID_REGIONTYPE_DUNGEON = 18
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:69: Global Const $ID_REGIONTYPE_MARKETPLACE = 19
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:70: Global Const $ID_REGIONTYPE_UNKNOWN = 20
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:71: Global Const $ID_REGIONTYPE_DEVREGION = 21
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:76: Global Const $ID_REGION_KRYTA = 0
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:77: Global Const $ID_REGION_MAGUUMA = 1
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:78: Global Const $ID_REGION_ASCALON = 2
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:79: Global Const $ID_REGION_NORTHERNSHIVERPEAKS = 2
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:80: Global Const $ID_REGION_HEROESASCENT = 3
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:81: Global Const $ID_REGION_CRYSTALDESERT = 4
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:82: Global Const $ID_REGION_FISSUREOFWOE = 5
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:83: Global Const $ID_REGION_PRESEARING = 6
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:84: Global Const $ID_REGION_KAINENG = 7
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:85: Global Const $ID_REGION_KURZICK = 8
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:86: Global Const $ID_REGION_LUXON = 9
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:87: Global Const $ID_REGION_SHINGJEA = 10
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:88: Global Const $ID_REGION_KOURNA = 11
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:89: Global Const $ID_REGION_VAABI = 12
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:90: Global Const $ID_REGION_DESOLATION = 13
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:91: Global Const $ID_REGION_ISTAN = 14
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:92: Global Const $ID_REGION_DOMAINOFANGUISH = 15
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:93: Global Const $ID_REGION_TARNISHEDCOAST = 16
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:94: Global Const $ID_REGION_DEPTHSOFTYRIA = 17
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:95: Global Const $ID_REGION_FARSHIVERPEAKS = 18
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:96: Global Const $ID_REGION_CHARRHOMELANDS = 19
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:97: Global Const $ID_REGION_BATTLEISLANDS = 20
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:98: Global Const $ID_REGION_THEBATTLEOFJAHAI = 21
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:99: Global Const $ID_REGION_THEFLIGHTNORTH = 22
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:100: Global Const $ID_REGION_THETENGUACCORDS = 23
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:101: Global Const $ID_REGION_THERISEOFTHEWHITEMANTLE = 24
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:102: Global Const $ID_REGION_SWAT = 25
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:103: Global Const $ID_REGION_DEVREGION = 26
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Maps.au3:2791: Global Const $MAP_NAMES_FROM_IDS = MapFromArrays($MAP_IDS, $MAP_NAMES)
+	a list or map, not an ID
+GWA2_ID_Skills.au3:22: Global Const $ID_SKILL_AXE = 1
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Skills.au3:23: Global Const $ID_SKILL_BOW = 2
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Skills.au3:24: Global Const $ID_SKILL_DAGGER = 8
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Skills.au3:25: Global Const $ID_SKILL_HAMMER = 16
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Skills.au3:26: Global Const $ID_SKILL_SCYTHE = 32
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Skills.au3:27: Global Const $ID_SKILL_SPEAR = 64
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Skills.au3:28: Global Const $ID_SKILL_RANGED_WEAPON = 70
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Skills.au3:29: Global Const $ID_SKILL_SWORD = 128
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Skills.au3:30: Global Const $ID_SKILL_MELEE_WEAPON = 185
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Items.au3:62: Global Const $ITEM_TYPES_DOUBLE_ARRAY[][] = [ [$ID_TYPE_ARMOR_SALVAGE, 'Armor salvage']...
+	a list or map, not an ID
+GWA2_ID_Items.au3:74: Global Const $ARMOR_TYPES_ARRAY = [$ID_TYPE_FOOT_ARMOR, $ID_TYPE_CHEST_ARMOR, $ID_TYPE_...
+	a list or map, not an ID
+GWA2_ID_Items.au3:75: Global Const $WEAPON_TYPES_ARRAY = [$ID_TYPE_AXE, $ID_TYPE_BOW, $ID_TYPE_OFFHAND, $ID_T...
+	a list or map, not an ID
+GWA2_ID_Items.au3:76: Global Const $WEAPON_NAMES_ARRAY = ['Axe', 'Bow', 'Focus', 'Hammer', 'Wand', 'Shield', ...
+	a list or map, not an ID
+GWA2_ID_Items.au3:77: Global Const $WEAPON_NAMES_FROM_TYPES = MapFromArrays($WEAPON_TYPES_ARRAY, $WEAPON_NAME...
+	a list or map, not an ID
+GWA2_ID_Items.au3:79: Global Const $MAP_ARMOR_TYPES = MapFromArray($ARMOR_TYPES_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:80: Global Const $MAP_WEAPON_TYPES = MapFromArray($WEAPON_TYPES_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:83: Global Const $AXE_MAX_DAMAGE_PER_LEVEL = [12, 12, 14, 17, 19, 22, 24, 25, 27, 28, 28, 2...
+	a list or map, not an ID
+GWA2_ID_Items.au3:84: Global Const $BOW_MAX_DAMAGE_PER_LEVEL = [13, 14, 16, 18, 20, 22, 24, 25, 27, 28, 28, 2...
+	a list or map, not an ID
+GWA2_ID_Items.au3:85: Global Const $FOCUS_MAX_DAMAGE_PER_LEVEL = [6, 6, 7, 8, 9, 10, 11, 11, 12, 12, 12, 12, ...
+	a list or map, not an ID
+GWA2_ID_Items.au3:86: Global Const $HAMMER_MAX_DAMAGE_PER_LEVEL = [15, 16, 19, 22, 24, 28, 30, 32, 34, 35, 35...
+	a list or map, not an ID
+GWA2_ID_Items.au3:87: Global Const $WAND_MAX_DAMAGE_PER_LEVEL = [11, 11, 13, 14, 16, 18, 19, 20, 21, 22, 22, ...
+	a list or map, not an ID
+GWA2_ID_Items.au3:88: Global Const $SHIELD_MAX_DAMAGE_PER_LEVEL = [8, 9, 10, 11, 12, 13, 14, 15, 16, 16, 16, ...
+	a list or map, not an ID
+GWA2_ID_Items.au3:89: Global Const $STAFF_MAX_DAMAGE_PER_LEVEL = [11, 11, 13, 14, 16, 18, 19, 20, 21, 22, 22,...
+	a list or map, not an ID
+GWA2_ID_Items.au3:90: Global Const $SWORD_MAX_DAMAGE_PER_LEVEL = [10, 11, 13, 14, 16, 18, 19, 20, 22, 22, 22,...
+	a list or map, not an ID
+GWA2_ID_Items.au3:91: Global Const $DAGGER_MAX_DAMAGE_PER_LEVEL = [8, 8, 9, 11, 12, 13, 14, 15, 16, 17, 17, 1...
+	a list or map, not an ID
+GWA2_ID_Items.au3:92: Global Const $SCYTHE_MAX_DAMAGE_PER_LEVEL = [17, 18, 21, 24, 28, 32, 35, 37, 40, 41, 41...
+	a list or map, not an ID
+GWA2_ID_Items.au3:93: Global Const $SPEAR_MAX_DAMAGE_PER_LEVEL = [12, 13, 15, 17, 19, 21, 23, 25, 26, 27, 27,...
+	a list or map, not an ID
+GWA2_ID_Items.au3:94: Global Const $WEAPONS_MAX_DAMAGE_PER_LEVEL_KEYS = [$ID_TYPE_AXE, $ID_TYPE_BOW, $ID_TYPE...
+	a list or map, not an ID
+GWA2_ID_Items.au3:95: Global Const $WEAPONS_MAX_DAMAGE_PER_LEVEL_VALUES = [$AXE_MAX_DAMAGE_PER_LEVEL, $BOW_MA...
+	a list or map, not an ID
+GWA2_ID_Items.au3:97: Global Const $WEAPONS_MAX_DAMAGE_PER_LEVEL[] = MapFromArrays($WEAPONS_MAX_DAMAGE_PER_LE...
+	a list or map, not an ID
+GWA2_ID_Items.au3:101: Global Const $AXE_MIN_DAMAGE_PER_LEVEL = [6, 6, 6, 6, 7, 6, 6, 6, 6, 6, 6, 6, 6, 6]
+	a list or map, not an ID
+GWA2_ID_Items.au3:102: Global Const $BOW_MIN_DAMAGE_PER_LEVEL = [9, 9, 10, 11, 12, 13, 14, 14, 14, 15, 15, 15,...
+	a list or map, not an ID
+GWA2_ID_Items.au3:103: Global Const $FOCUS_MIN_DAMAGE_PER_LEVEL = [6, 6, 7, 8, 9, 10, 11, 11, 12, 12, 12, 12, ...
+	a list or map, not an ID
+GWA2_ID_Items.au3:104: Global Const $HAMMER_MIN_DAMAGE_PER_LEVEL = [11, 11, 12, 14, 15, 16, 17, 18, 18, 19, 19...
+	a list or map, not an ID
+GWA2_ID_Items.au3:105: Global Const $WAND_MIN_DAMAGE_PER_LEVEL = [7, 7, 8, 9, 10, 10, 11, 11, 11, 11, 11, 11, ...
+	a list or map, not an ID
+GWA2_ID_Items.au3:106: Global Const $SHIELD_MIN_DAMAGE_PER_LEVEL = [8, 9, 10, 11, 12, 13, 14, 15, 16, 16, 16, ...
+	a list or map, not an ID
+GWA2_ID_Items.au3:107: Global Const $STAFF_MIN_DAMAGE_PER_LEVEL = [7, 7, 8, 9, 9, 10, 11, 11, 11, 11, 11, 11, ...
+	a list or map, not an ID
+GWA2_ID_Items.au3:108: Global Const $SWORD_MIN_DAMAGE_PER_LEVEL = [8, 8, 9, 11, 12, 13, 14, 14, 15, 15, 15, 15...
+	a list or map, not an ID
+GWA2_ID_Items.au3:109: Global Const $DAGGER_MIN_DAMAGE_PER_LEVEL = [4, 4, 5, 5, 6, 6, 7, 7, 7, 7, 7, 7, 7, 7]
+	a list or map, not an ID
+GWA2_ID_Items.au3:110: Global Const $SCYTHE_MIN_DAMAGE_PER_LEVEL = [8, 8, 9, 10, 10, 10, 10, 9, 9, 9, 9, 9, 9, 9]
+	a list or map, not an ID
+GWA2_ID_Items.au3:111: Global Const $SPEAR_MIN_DAMAGE_PER_LEVEL = [8, 8, 10, 11, 12, 12, 13, 13, 14, 14, 14, 1...
+	a list or map, not an ID
+GWA2_ID_Items.au3:112: Global Const $WEAPONS_MIN_DAMAGE_PER_LEVEL_KEYS = [$ID_TYPE_AXE, $ID_TYPE_BOW, $ID_TYPE...
+	a list or map, not an ID
+GWA2_ID_Items.au3:113: Global Const $WEAPONS_MIN_DAMAGE_PER_LEVEL_VALUES = [$AXE_MIN_DAMAGE_PER_LEVEL, $BOW_MI...
+	a list or map, not an ID
+GWA2_ID_Items.au3:115: Global Const $WEAPONS_MIN_DAMAGE_PER_LEVEL[] = MapFromArrays($WEAPONS_MIN_DAMAGE_PER_LE...
+	a list or map, not an ID
+GWA2_ID_Items.au3:118: Global Const $STAFF_MAX_ENERGY_PER_LEVEL = [6, 7, 7, 8, 8, 9, 10, 10, 10, 10, 10, 10, 1...
+	a list or map, not an ID
+GWA2_ID_Items.au3:121: Global Const $STAFF_MAX_HSR_PER_LEVEL = [14, 14, 15, 15, 17, 17, 18, 19, 20, 20, 20, 20...
+	a list or map, not an ID
+GWA2_ID_Items.au3:126: Global $AXE_MIN_REQ_PER_MAX_DAMAGE[]
+	a list or map, not an ID
+GWA2_ID_Items.au3:127: Global $BOW_MIN_REQ_PER_MAX_DAMAGE[]
+	a list or map, not an ID
+GWA2_ID_Items.au3:128: Global $FOCUS_MIN_REQ_PER_MAX_DAMAGE[]
+	a list or map, not an ID
+GWA2_ID_Items.au3:129: Global $HAMMER_MIN_REQ_PER_MAX_DAMAGE[]
+	a list or map, not an ID
+GWA2_ID_Items.au3:130: Global $WAND_MIN_REQ_PER_MAX_DAMAGE[]
+	a list or map, not an ID
+GWA2_ID_Items.au3:131: Global $SHIELD_MIN_REQ_PER_MAX_DAMAGE[]
+	a list or map, not an ID
+GWA2_ID_Items.au3:132: Global $STAFF_MIN_REQ_PER_MAX_DAMAGE[]
+	a list or map, not an ID
+GWA2_ID_Items.au3:133: Global $SWORD_MIN_REQ_PER_MAX_DAMAGE[]
+	a list or map, not an ID
+GWA2_ID_Items.au3:134: Global $DAGGER_MIN_REQ_PER_MAX_DAMAGE[]
+	a list or map, not an ID
+GWA2_ID_Items.au3:135: Global $SCYTHE_MIN_REQ_PER_MAX_DAMAGE[]
+	a list or map, not an ID
+GWA2_ID_Items.au3:136: Global $SPEAR_MIN_REQ_PER_MAX_DAMAGE[]
+	a list or map, not an ID
+GWA2_ID_Items.au3:137: BuildRelativeReqByMaxDamageMaps()
+	code, not a constant
+GWA2_ID_Items.au3:138: Global Const $WEAPONS_MIN_REQ_PER_MAX_DAMAGE_KEYS = [$ID_TYPE_AXE, $ID_TYPE_BOW, $ID_TY...
+	a list or map, not an ID
+GWA2_ID_Items.au3:139: Global Const $WEAPONS_MIN_REQ_PER_MAX_DAMAGE_VALUES = [$AXE_MIN_REQ_PER_MAX_DAMAGE, $BO...
+	a list or map, not an ID
+GWA2_ID_Items.au3:141: Global Const $WEAPONS_MIN_REQ_PER_MAX_DAMAGE = MapFromArrays($WEAPONS_MIN_REQ_PER_MAX_D...
+	a list or map, not an ID
+GWA2_ID_Items.au3:143: Func BuildRelativeReqByMaxDamageMaps()
+	code, not a constant
+GWA2_ID_Items.au3:269: Global Const $RARITIES_DOUBLE_ARRAY[][] = [[$RARITY_GRAY, 'Gray'], [$RARITY_WHITE, 'Whi...
+	a list or map, not an ID
+GWA2_ID_Items.au3:270: Global Const $RARITY_IDS[] = [$RARITY_WHITE, $RARITY_GRAY, $RARITY_BLUE, $RARITY_GOLD, ...
+	a list or map, not an ID
+GWA2_ID_Items.au3:271: Global Const $RARITY_NAMES[] = ['White', 'Gray', 'Blue', 'Gold', 'Purple', 'Green', 'Gr...
+	a list or map, not an ID
+GWA2_ID_Items.au3:272: Global Const $RARITY_NAMES_FROM_IDS = MapFromArrays($RARITY_IDS, $RARITY_NAMES)
+	a list or map, not an ID
+GWA2_ID_Items.au3:321: Global Const $KEYS_ARRAY[] = [$ID_ASCALONIAN_KEY, $ID_STEEL_KEY, $ID_KRYTAN_KEY, $ID_MA...
+	a list or map, not an ID
+GWA2_ID_Items.au3:324: Global Const $MAP_KEYS = MapFromArray($KEYS_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:328: Global Const $GENERAL_ITEMS_ARRAY[] = [$ID_IDENTIFICATION_KIT, $ID_EXPERT_SALVAGE_KIT, ...
+	a list or map, not an ID
+GWA2_ID_Items.au3:329: Global Const $MAP_GENERAL_ITEMS = MapFromArray($GENERAL_ITEMS_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:347: Global Const $DYES_ARRAY[] = [$ID_BLUE_DYE, $ID_GREEN_DYE, $ID_PURPLE_DYE, $ID_RED_DYE,...
+	a list or map, not an ID
+GWA2_ID_Items.au3:348: Global Const $DYES_NAMES_ARRAY[] = ['Blue', 'Green', 'Purple', 'Red', 'Yellow', 'Brown'...
+	a list or map, not an ID
+GWA2_ID_Items.au3:349: Global Const $DYE_NAMES_FROM_IDS = MapFromArrays($DYES_ARRAY, $DYES_NAMES_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:351: Global Const $MAP_DYES = MapFromArray($DYES_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:367: Global Const $BLUE_SCROLLS_ARRAY[] = [$ID_ADVENTURERS_INSIGHT_SCROLL, $ID_RAMPAGERS_INS...
+	a list or map, not an ID
+GWA2_ID_Items.au3:368: Global Const $GOLD_SCROLLS_ARRAY[] = [$ID_URGOZ_SCROLL, $ID_UW_SCROLL, $ID_HEROS_INSIGH...
+	a list or map, not an ID
+GWA2_ID_Items.au3:370: Global Const $GOLD_SCROLLS_NAMES_ARRAY[] = ['Passage Scroll to Urgozs Warren', 'Passage...
+	a list or map, not an ID
+GWA2_ID_Items.au3:372: Global Const $GOLD_SCROLL_NAMES_FROM_IDS = MapFromArrays($GOLD_SCROLLS_ARRAY, $GOLD_SCR...
+	a list or map, not an ID
+GWA2_ID_Items.au3:374: Global Const $MAP_BLUE_SCROLLS = MapFromArray($BLUE_SCROLLS_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:375: Global Const $MAP_GOLD_SCROLLS = MapFromArray($GOLD_SCROLLS_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:421: Global Const $BASIC_MATERIALS_ARRAY[] = [$ID_BONE, $ID_IRON_INGOT, $ID_TANNED_HIDE_SQUA...
+	a list or map, not an ID
+GWA2_ID_Items.au3:423: Global Const $BASIC_MATERIALS_NAMES_ARRAY[] = ['Bone', 'Iron Ingot', 'Tanned Hide Squar...
+	a list or map, not an ID
+GWA2_ID_Items.au3:425: Global Const $BASIC_MATERIAL_NAMES_FROM_IDS = MapFromArrays($BASIC_MATERIALS_ARRAY, $BA...
+	a list or map, not an ID
+GWA2_ID_Items.au3:428: Global Const $RARE_MATERIALS_DOUBLE_ARRAY[][] = [ [$ID_FUR_SQUARE, 'Fur Square'], [$ID_...
+	a list or map, not an ID
+GWA2_ID_Items.au3:436: Global Const $MAP_RARE_MATERIALS = MapFromDoubleArray($RARE_MATERIALS_DOUBLE_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:437: Global Const $RARE_MATERIALS_ARRAY[] = [$ID_FUR_SQUARE, $ID_BOLT_OF_LINEN, $ID_BOLT_OF_...
+	a list or map, not an ID
+GWA2_ID_Items.au3:441: Global Const $RARE_MATERIALS_NAMES_ARRAY[] = ['Fur Square', 'Bolt of Linen', 'Bolt of D...
+	a list or map, not an ID
+GWA2_ID_Items.au3:445: Global Const $RARE_MATERIAL_NAMES_FROM_IDS = MapFromArrays($RARE_MATERIALS_ARRAY, $RARE...
+	a list or map, not an ID
+GWA2_ID_Items.au3:448: Global $all_materials_array = $RARE_MATERIALS_ARRAY
+	a list or map, not an ID
+GWA2_ID_Items.au3:449: _ArrayConcatenate($all_materials_array, $BASIC_MATERIALS_ARRAY)
+	code, not a constant
+GWA2_ID_Items.au3:450: Global Const $MAP_BASIC_MATERIALS = MapFromArray($BASIC_MATERIALS_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:451: Global Const $MAP_ALL_MATERIALS = MapFromArray($all_materials_array)
+	a list or map, not an ID
+GWA2_ID_Items.au3:453: Global Const $MATERIALS_DOUBLE_ARRAY[][] = [ [$ID_BONE, 1], [$ID_IRON_INGOT, 2], [$ID_T...
+	a list or map, not an ID
+GWA2_ID_Items.au3:460: Global Const $MAP_MATERIAL_LOCATION = MapFromDoubleArray($MATERIALS_DOUBLE_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:497: Global Const $ALCOHOLS_ARRAY[] = [$ID_HUNTERS_ALE, $ID_FLASK_OF_FIREWATER, $ID_DWARVEN_...
+	a list or map, not an ID
+GWA2_ID_Items.au3:502: Global Const $MINOR_ALCOHOLS_ARRAY[] = [$ID_HUNTERS_ALE, $ID_DWARVEN_ALE, $ID_WITCHS_BR...
+	a list or map, not an ID
+GWA2_ID_Items.au3:504: Global Const $MAJOR_ALCOHOLS_ARRAY[] = [$ID_FLASK_OF_FIREWATER, $ID_SPIKED_EGGNOG, $ID_...
+	a list or map, not an ID
+GWA2_ID_Items.au3:505: Global Const $SUPERIOR_ALCOHOLS_ARRAY[] = [$ID_BATTLE_ISLE_ICED_TEA]
+	a list or map, not an ID
+GWA2_ID_Items.au3:506: Global Const $MAP_ALCOHOLS = MapFromArray($ALCOHOLS_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:507: Global Const $MAP_MINOR_ALCOHOLS = MapFromArray($MINOR_ALCOHOLS_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:508: Global Const $MAP_MAJOR_ALCOHOLS = MapFromArray($MAJOR_ALCOHOLS_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:509: Global Const $MAP_SUPERIOR_ALCOHOLS = MapFromArray($SUPERIOR_ALCOHOLS_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:537: Global Const $PARTY_TONICS_ARRAY[] = [$ID_SINISTER_AUTOMATONIC_TONIC, $ID_TRANSMOGRIFIE...
+	a list or map, not an ID
+GWA2_ID_Items.au3:541: Global Const $MAP_PARTY_TONICS = MapFromArray($PARTY_TONICS_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:610: Global Const $EL_TONIC_ARRAY[] = []
+	a list or map, not an ID
+GWA2_ID_Items.au3:611: Global Const $MAP_EL_TONICS = MapFromArray($EL_TONIC_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:626: Global Const $SPAMMABLE_PARTY_ARRAY[] = [$ID_GHOST_IN_THE_BOX, $ID_SQUASH_SERUM, $ID_SN...
+	a list or map, not an ID
+GWA2_ID_Items.au3:627: Global Const $ALL_FESTIVE_ARRAY[] = [$ID_GHOST_IN_THE_BOX, $ID_SQUASH_SERUM, $ID_SNOWMA...
+	a list or map, not an ID
+GWA2_ID_Items.au3:628: Global Const $MAP_SPAMMABLE_PARTY = MapFromArray($SPAMMABLE_PARTY_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:629: Global Const $MAP_FESTIVE = MapFromArray($ALL_FESTIVE_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:631: Global Const $MINOR_PARTY_ARRAY[] = [$ID_GHOST_IN_THE_BOX, $ID_SQUASH_SERUM, $ID_SNOWMA...
+	a list or map, not an ID
+GWA2_ID_Items.au3:636: Global Const $MAJOR_PARTY_ARRAY[] = [$ID_CRATE_OF_FIREWORKS, $ID_ZAISHEN_TONIC, $ID_MIN...
+	a list or map, not an ID
+GWA2_ID_Items.au3:637: Global Const $SUPERIOR_PARTY_ARRAY[] = [$ID_SPOOKY_TONIC, $ID_PARTY_BEACON]
+	a list or map, not an ID
+GWA2_ID_Items.au3:638: Global Const $MAP_MINOR_PARTY = MapFromArray($MINOR_PARTY_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:639: Global Const $MAP_MAJOR_PARTY = MapFromArray($MAJOR_PARTY_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:640: Global Const $MAP_SUPERIOR_PARTY = MapFromArray($SUPERIOR_PARTY_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:655: Global Const $TOWN_SWEETS_ARRAY[] = [$ID_CREME_BRULEE, $ID_RED_BEAN_CAKE, $ID_MANDRAGOR...
+	a list or map, not an ID
+GWA2_ID_Items.au3:657: Global Const $MAP_TOWN_SWEETS = MapFromArray($TOWN_SWEETS_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:659: Global Const $MINOR_SWEETS_ARRAY[] = [$ID_FRUITCAKE, $ID_MANDRAGOR_ROOT_CAKE, $ID_SUGAR...
+	a list or map, not an ID
+GWA2_ID_Items.au3:660: Global Const $MAJOR_SWEETS_ARRAY[] = [$ID_CREME_BRULEE, $ID_KRYTAN_LOKUM, $ID_MINITREAT...
+	a list or map, not an ID
+GWA2_ID_Items.au3:661: Global Const $SUPERIOR_SWEETS_ARRAY[] = [$ID_DELICIOUS_CAKE]
+	a list or map, not an ID
+GWA2_ID_Items.au3:662: Global Const $MAP_MINOR_SWEETS = MapFromArray($MINOR_SWEETS_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:663: Global Const $MAP_MAJOR_SWEETS = MapFromArray($MAJOR_SWEETS_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:664: Global Const $MAP_SUPERIOR_SWEETS = MapFromArray($SUPERIOR_SWEETS_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:692: Global Const $SWEET_PCONS_ARRAY = [$ID_DRAKE_KABOB, $ID_BOWL_OF_SKALEFIN_SOUP, $ID_PAHN...
+	a list or map, not an ID
+GWA2_ID_Items.au3:694: Global Const $MAP_SWEET_PCONS = MapFromArray($SWEET_PCONS_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:712: Global Const $TEAM_DP_REMOVAL[] = [$ID_FOUR_LEAF_CLOVER, $ID_OATH_OF_PURITY, $ID_ELIXIR...
+	a list or map, not an ID
+GWA2_ID_Items.au3:713: Global Const $SOLO_DP_REMOVAL[] = [$ID_PEPPERMINT_CC, $ID_REFINED_JELLY, $ID_WINTERGREE...
+	a list or map, not an ID
+GWA2_ID_Items.au3:714: Global Const $DP_REMOVAL_SWEETS[] = [$ID_PEPPERMINT_CC, $ID_REFINED_JELLY, $ID_ELIXIR_O...
+	a list or map, not an ID
+GWA2_ID_Items.au3:715: Global Const $MAP_DP_REMOVAL_SWEETS = MapFromArray($DP_REMOVAL_SWEETS)
+	a list or map, not an ID
+GWA2_ID_Items.au3:736: Global Const $SPECIAL_DROPS[] = [$ID_CC_SHARD, $ID_VICTORY_TOKEN, $ID_WINTERSDAY_GIFT, ...
+	a list or map, not an ID
+GWA2_ID_Items.au3:737: Global Const $SPECIAL_DROPS_NAMES[] = ['Candy Cane Shard', 'Victory Token', 'Wintersday...
+	a list or map, not an ID
+GWA2_ID_Items.au3:738: Global Const $SPECIAL_DROP_NAMES_FROM_IDS = MapFromArrays($SPECIAL_DROPS, $SPECIAL_DROP...
+	a list or map, not an ID
+GWA2_ID_Items.au3:740: Global Const $MAP_SPECIAL_DROPS = MapFromArray($SPECIAL_DROPS)
+	a list or map, not an ID
+GWA2_ID_Items.au3:763: Global Const $MAP_PIECES_ARRAY[] = [$ID_MAP_PIECE_TL, $ID_MAP_PIECE_TR, $ID_MAP_PIECE_B...
+	a list or map, not an ID
+GWA2_ID_Items.au3:764: Global Const $MAP_MAP_PIECES = MapFromArray($MAP_PIECES_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:854: Global Const $REWARD_TROPHIES_ARRAY = [ $ID_COPPER_ZAISHEN_COIN, $ID_GOLD_ZAISHEN_COIN,...
+	a list or map, not an ID
+GWA2_ID_Items.au3:862: Global Const $MAP_REWARD_TROPHIES = MapFromArray($REWARD_TROPHIES_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:1112: Global Const $TROPHIES_ARRAY[] = [ $ID_SPIDER_WEB_PRESEARING, $ID_MAGUUMA_SPIDER_WEB, $...
+	a list or map, not an ID
+GWA2_ID_Items.au3:1144: Global Const $MAP_TROPHIES = MapFromArray($TROPHIES_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:1146: Global Const $FEATHER_TROPHIES_ARRAY[] = [$ID_FEATHERED_CAROMI_SCALP, $ID_FEATHERED_AVI...
+	a list or map, not an ID
+GWA2_ID_Items.au3:1148: Global Const $MAP_FEATHER_TROPHIES = MapFromArray($FEATHER_TROPHIES_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:1150: Global Const $DUST_TROPHIES_ARRAY[] = [$ID_AMPHIBIAN_TONGUE, $ID_ANCIENT_EYE, $ID_AUGME...
+	a list or map, not an ID
+GWA2_ID_Items.au3:1158: Global Const $MAP_DUST_TROPHIES = MapFromArray($DUST_TROPHIES_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:1159: Global Const $BONES_TROPHIES_ARRAY[] = [ $ID_GARGOYLE_SKULL, $ID_SKELETAL_LIMB, $ID_ONI...
+	a list or map, not an ID
+GWA2_ID_Items.au3:1166: Global Const $MAP_BONES_TROPHIES = MapFromArray($BONES_TROPHIES_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:1167: Global Const $FIBER_TROPHIES_ARRAY[] = [ $ID_GRAWL_NECKLACE, $ID_UNNATURAL_SEED, $ID_AB...
+	a list or map, not an ID
+GWA2_ID_Items.au3:1171: Global Const $MAP_FIBER_TROPHIES = MapFromArray($FIBER_TROPHIES_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:1172: Global Const $RARE_MATERIALS_TROPHIES_ARRAY[] = [ $ID_STOLEN_GOODS, $ID_STOLEN_PROVISIO...
+	a list or map, not an ID
+GWA2_ID_Items.au3:1182: Global Const $MAP_RARE_MATERIALS_TROPHIES = MapFromArray($RARE_MATERIALS_TROPHIES_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:1185: Global Const $NICHOLAS_ITEMS_ARRAY[] = [ $ID_ABNORMAL_SEED, $ID_ALPINE_SEED, $ID_AMPHIB...
+	a list or map, not an ID
+GWA2_ID_Items.au3:1213: Global Const $MAP_NICHOLAS_ITEMS = MapFromArray($NICHOLAS_ITEMS_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:1215: Global Const $PRESEARING_NICHOLAS_ITEMS_ARRAY[] = [ $ID_BAKED_HUSK, $ID_CHARR_CARVING, ...
+	a list or map, not an ID
+GWA2_ID_Items.au3:1219: Global Const $MAP_PRESEARING_NICHOLAS_ITEMS = MapFromArray($PRESEARING_NICHOLAS_ITEMS_A...
+	a list or map, not an ID
+GWA2_ID_Items.au3:1222: Global Const $FARMED_TROPHIES[] = [ $ID_MARGONITE_GEMSTONE, $ID_STYGIAN_GEMSTONE, $ID_T...
+	a list or map, not an ID
+GWA2_ID_Items.au3:1229: Global Const $FARMED_TROPHIES_NAMES[] = [ 'Margonite Gemstone', 'Stygian Gemstone', 'Ti...
+	a list or map, not an ID
+GWA2_ID_Items.au3:1236: Global Const $FARMED_TROPHIES_NAMES_FROM_ID = MapFromArrays($FARMED_TROPHIES, $FARMED_T...
+	a list or map, not an ID
+GWA2_ID_Items.au3:1238: Global Const $MAP_FARMED_TROPHIES = MapFromArray($FARMED_TROPHIES)
+	a list or map, not an ID
+GWA2_ID_Items.au3:1265: Global Const $TOMES_ARRAY[] = [$ID_ASSASSIN_ELITETOME, $ID_MESMER_ELITETOME, $ID_NECROM...
+	a list or map, not an ID
+GWA2_ID_Items.au3:1269: Global Const $ELITE_TOMES_ARRAY[] = [$ID_ASSASSIN_ELITETOME, $ID_MESMER_ELITETOME, $ID_...
+	a list or map, not an ID
+GWA2_ID_Items.au3:1271: Global Const $ELITE_TOMES_NAMES_ARRAY[] = ['Elite Assassin Tome', 'Elite Mesmer Tome', ...
+	a list or map, not an ID
+GWA2_ID_Items.au3:1273: Global Const $ELITE_TOME_NAMES_FROM_IDS = MapFromArrays($ELITE_TOMES_ARRAY, $ELITE_TOME...
+	a list or map, not an ID
+GWA2_ID_Items.au3:1276: Global Const $REGULAR_TOMES_ARRAY[] = [$ID_ASSASSIN_TOME, $ID_MESMER_TOME, $ID_NECROMAN...
+	a list or map, not an ID
+GWA2_ID_Items.au3:1278: Global Const $REGULAR_TOMES_NAMES_ARRAY[] = ['Assassin Tome', 'Mesmer Tome', 'Necromanc...
+	a list or map, not an ID
+GWA2_ID_Items.au3:1280: Global Const $REGULAR_TOME_NAMES_FROM_IDS = MapFromArrays($REGULAR_TOMES_ARRAY, $REGULA...
+	a list or map, not an ID
+GWA2_ID_Items.au3:1282: Global Const $MAP_TOMES = MapFromArray($TOMES_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:1283: Global Const $MAP_ELITE_TOMES = MapFromArray($ELITE_TOMES_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:1284: Global Const $MAP_REGULAR_TOMES = MapFromArray($REGULAR_TOMES_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:1296: Global Const $CONSETS_ARRAY[] = [$ID_ESSENCE_OF_CELERITY, $ID_ARMOR_OF_SALVATION, $ID_G...
+	a list or map, not an ID
+GWA2_ID_Items.au3:1297: Global Const $MAP_CONSETS = MapFromArray($CONSETS_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:1326: Global Const $SUMMONING_STONES_ARRAY[] = [ $ID_CRACKED_ASCALONIAN_WAR_HORN, $ID_IGNEOUS...
+	a list or map, not an ID
+GWA2_ID_Items.au3:1333: Global Const $MAP_SUMMONING_STONES = MapFromArray($SUMMONING_STONES_ARRAY)
+	a list or map, not an ID
+GWA2_ID_Items.au3:1875: Global Const $ID_CENSORS_ICON_PROTECTION_PRAYERS = 999999
+	placeholder, the ID is not known
+GWA2_ID_Items.au3:1876: Global Const $ID_CENSORS_ICON_SMITING_PRAYERS = 999999
+	placeholder, the ID is not known
+GWA2_ID_Items.au3:1878: Global Const $ID_WAR_PICK = 999999
+	placeholder, the ID is not known
+GWA2_ID_Items.au3:1925: Global Const $ID_ARCED_BLADE = 999999
+	placeholder, the ID is not known
+GWA2_ID_Items.au3:1926: Global Const $ID_GREATER_ARCED_BLADE = 999999
+	placeholder, the ID is not known
+GWA2_ID_Items.au3:1928: Global Const $ID_GRANITE_EDGE = 999999
+	placeholder, the ID is not known
+GWA2_ID_Items.au3:2028: Global Const $ID_HOGS_GLUTTONY_COMMAND = 999999
+	placeholder, the ID is not known
+GWA2_ID_Items.au3:2029: Global Const $ID_BRONZE_GUARDIAN_COMMAND = 999999
+	placeholder, the ID is not known
+GWA2_ID_Items.au3:2030: Global Const $ID_SPIDERS_GLUTTONY_COMMAND = 999999
+	placeholder, the ID is not known
+GWA2_ID_Items.au3:2031: Global Const $ID_OMINOUS_AEGIS_COMMAND = 999999
+	placeholder, the ID is not known
+GWA2_ID_Items.au3:2036: Global Const $ID_ANNIVERSARY_AXE_ENGRAVE = 999999
+	placeholder, the ID is not known
+GWA2_ID_Items.au3:2037: Global Const $ID_ANNIVERSARY_FLATBOW_ORACLE = 999999
+	placeholder, the ID is not known
+GWA2_ID_Items.au3:2038: Global Const $ID_ANNIVERSARY_SHORTBOW_WHISPER = 999999
+	placeholder, the ID is not known
+GWA2_ID_Items.au3:2039: Global Const $ID_ANNIVERSARY_DAGGERS_VENGEANCE = 999999
+	placeholder, the ID is not known
+GWA2_ID_Items.au3:2040: Global Const $ID_ANNIVERSARY_HAMMER_VERDICT = 999999
+	placeholder, the ID is not known
+GWA2_ID_Items.au3:2042: Global Const $ID_ANNIVERSARY_SPEAR_ARBALEST = 999999
+	placeholder, the ID is not known
+GWA2_ID_Items.au3:2043: Global Const $ID_ANNIVERSARY_STAFF_UNVEIL = 999999
+	placeholder, the ID is not known
+GWA2_ID_Items.au3:2111: Local $ultraRareWeaponsArray = [ $ID_ETERNAL_BOW, $ID_GHOSTLY_STAFF, $ID_ETERNAL_SHIELD...
+	a list or map, not an ID
+GWA2_ID_Items.au3:2159: Global Const $MAP_ULTRA_RARE_WEAPONS = MapFromArray($ultraRareWeaponsArray)
+	a list or map, not an ID
+GWA2_ID_Items.au3:2161: Local $rareWeaponsToPickUp = [ $ID_CRYSTALLINE_SWORD, $ID_ONI_BLADE, $ID_CHAOS_AXE, $ID...
+	a list or map, not an ID
+GWA2_ID_Items.au3:2181: Global Const $RARE_WEAPONS_TO_PICK = MapFromArray($rareWeaponsToPickUp)
+	a list or map, not an ID
+GWA2_ID_Items.au3:2183: Local $rareWeaponsArray = [ $ID_EARTH_STAFF, $ID_SEPHIS_AXE, $ID_SERPENT_AXE, $ID_CHAOS...
+	a list or map, not an ID
+GWA2_ID_Items.au3:2228: Global Const $MAP_RARE_WEAPONS = MapFromArray($rareWeaponsArray)
+	a list or map, not an ID
+GWA2_ID_Items.au3:2243: Local $bonusWeaponsArray = [ $ID_BONUS_DRAGON_FANGS, $ID_NEVERMORE, $ID_TIGER_ROAR, $ID...
+	a list or map, not an ID
+GWA2_ID_Items.au3:2246: Global Const $MAP_BONUS_WEAPONS = MapFromArray($bonusWeaponsArray)
+	a list or map, not an ID
+GWA2_ID_Quests.au3:23: Global Const $ID_QUEST_NOT_FOUND = 0x00
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Quests.au3:24: Global Const $ID_QUEST_ACTIVE = 0x01
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Quests.au3:25: Global Const $ID_QUEST_REWARD = 0x02
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Quests.au3:26: Global Const $ID_QUEST_PARTIAL_1 = 0x04
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Quests.au3:27: Global Const $ID_QUEST_PARTIAL_2 = 0x08
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Quests.au3:28: Global Const $ID_QUEST_CURRENT = 0x10
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Quests.au3:29: Global Const $ID_QUEST_PRIMARY = 0x20
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Quests.au3:30: Global Const $ID_QUEST_AREA_PRIMARY = 0x40
+	a value read from the game, not an ID to look up. Belongs to the code that reads it
+GWA2_ID_Quests.au3:4252: Global Const $QUEST_NAMES_FROM_IDS = MapFromArrays($QUEST_IDS, $QUEST_NAMES)
+	a list or map, not an ID
+Utils-Items_Modstructs.au3:56: Global Const $WEAPON_MODS_ARRAY[] = [$ID_AXE_HAFT, $ID_BOW_STRING, $ID_HAMMER_HAFT, $ID...
+	a list or map, not an ID
+Utils-Items_Modstructs.au3:61: Global Const $MAP_WEAPON_MODS = MapFromArray($WEAPON_MODS_ARRAY)
+	a list or map, not an ID
+Utils-Items_Modstructs.au3:735: Func DefaultCreateValuableRunesAndInsigniasArray()
+	code, not a constant
+Utils-Items_Modstructs.au3:785: Func DefaultCreateValuableModsByOSWeaponTypeMap()
+	code, not a constant
+Utils-Items_Modstructs.au3:833: Func DefaultCreateValuableModsByWeaponTypeMap()
+	code, not a constant
+Utils-Items_Modstructs.au3:873: Func DefaultCreateValuableInscriptionsByWeaponTypeMap()
+	code, not a constant
+Utils-Items_Modstructs.au3:906: Func DefaultCreatePerfectModsByOSWeaponTypeMap()
+	code, not a constant
+Utils-Items_Modstructs.au3:1060: Func ContainsValuableUpgrades($item)
+	code, not a constant
+Utils-Items_Modstructs.au3:1105: Func HasPerfectMods($item)
+	code, not a constant
+Utils-Items_Modstructs.au3:1150: Global $valuable_runes_and_insignias_structs_array[] = DefaultCreateValuableRunesAndIns...
+	a list or map, not an ID
+Utils-Items_Modstructs.au3:1151: Global $valuable_mods_by_os_weapon_type = DefaultCreateValuableModsByOSWeaponTypeMap()
+	a list or map, not an ID
+Utils-Items_Modstructs.au3:1152: Global $valuable_mods_by_weapon_type = DefaultCreateValuableModsByWeaponTypeMap()
+	a list or map, not an ID
+Utils-Items_Modstructs.au3:1153: Global $perfect_mods_by_weapon_type = DefaultCreatePerfectModsByOSWeaponTypeMap()
+	a list or map, not an ID
+Utils-Items_Modstructs.au3:1154: Global $valuable_inscriptions_array[]
+	a list or map, not an ID
+Utils-Items_Modstructs.au3:1155: Global $valuable_inscriptions_by_weapon_type = DefaultCreateValuableInscriptionsByWeapo...
+	a list or map, not an ID
+Utils-Items_Modstructs.au3:1159: Func RefreshValuableListsFromCache()
+	code, not a constant
+Utils-Items_Modstructs.au3:1168: Func CreateValuableRunesAndInsigniasArray()
+	code, not a constant
+Utils-Items_Modstructs.au3:1183: Func CreateValuableModsByOSWeaponTypeMap()
+	code, not a constant
+Utils-Items_Modstructs.au3:1194: Func CreateValuableModsByWeaponTypeMap()
+	code, not a constant
+Utils-Items_Modstructs.au3:1261: Func CreateValuableInscriptionsByWeaponTypeMap()
+	code, not a constant
+Utils-Items_Modstructs.au3:1342: Func IsWeaponUpgradeStruct($modStruct, $upgradePosition)
+	code, not a constant
+Utils-Items_Modstructs.au3:1349: Func IsInscriptionStruct($modStruct, $upgradePosition)
+	code, not a constant
+Utils-Items_Modstructs.au3:1357: Func HasAlmostPerfectMods($item)
+	code, not a constant
+Utils-Items_Modstructs.au3:1363: Func HasOkayMods($item)
+	code, not a constant
+Utils-Items_Modstructs.au3:1369: Func TrimCleanupAndEval($tickedInscription, $prefixLength)
+	code, not a constant
+Utils-Items_Modstructs.au3:1376: Func ModNameCleanupHelper($modName)
+	code, not a constant
