@@ -1,4 +1,4 @@
-//! Reads the constants of an AutoIt file. Only as much of the language as the ID files use.
+//! Reads AutoIt files. Only as much of the language as the ID files and the vanquishes use.
 
 /// A statement outside of functions, with its continued lines joined and comments removed.
 #[derive(Debug, PartialEq)]
@@ -96,6 +96,59 @@ pub fn statements(source: &str) -> Vec<Statement> {
         in_function = lower.starts_with("func ");
     }
     found
+}
+
+/// The statements inside a function, `None` if there is no such function.
+pub fn function(source: &str, name: &str) -> Option<Vec<Statement>> {
+    let is_start = |line: &str| {
+        let (word, rest) = line.trim_start().split_at_checked(5).unwrap_or_default();
+        let found = rest.split('(').next().unwrap_or_default().trim();
+        word.eq_ignore_ascii_case("func ") && found.eq_ignore_ascii_case(name)
+    };
+    let start = source.lines().position(is_start)?;
+    let inside: Vec<&str> = source
+        .lines()
+        .skip(start + 1)
+        .take_while(|line| !line.trim().to_ascii_lowercase().starts_with("endfunc"))
+        .collect();
+    let mut found = statements(&inside.join("\n"));
+    for statement in &mut found {
+        statement.line += start + 1;
+    }
+    Some(found)
+}
+
+/// Name and arguments of a statement or value that is only a function call.
+pub fn call(text: &str) -> Option<(&str, Vec<&str>)> {
+    let (name, rest) = text.trim().split_once('(')?;
+    let inside = rest.strip_suffix(')')?;
+    (!name.is_empty() && name.chars().all(is_name)).then(|| (name, split(inside)))
+}
+
+/// Splits at the commas that are not inside a text or brackets.
+pub fn split(list: &str) -> Vec<&str> {
+    let mut parts = Vec::new();
+    let mut start = 0;
+    let mut depth = 0;
+    let mut quote = None;
+    for (index, c) in list.char_indices() {
+        match (quote, c) {
+            (Some(open), _) if c == open => quote = None,
+            (Some(_), _) => {}
+            (None, '\'' | '"') => quote = Some(c),
+            (None, '(' | '[') => depth += 1,
+            (None, ')' | ']') => depth -= 1,
+            (None, ',') if depth == 0 => {
+                parts.push(list[start..index].trim());
+                start = index + 1;
+            }
+            _ => {}
+        }
+    }
+    if !list.trim().is_empty() {
+        parts.push(list[start..].trim());
+    }
+    parts
 }
 
 /// Name (upper case, without `$`) and value of a variable that a statement declares.
@@ -242,6 +295,25 @@ Global Const $ID_A = 1	; first
         let source = "Func Fill()\n\tLocal Const $ID_X = 1\nEndFunc\nGlobal Const $ID_Y = 2";
         let texts: Vec<_> = statements(source).into_iter().map(|s| s.text).collect();
         assert_eq!(texts, ["Func Fill()", "Global Const $ID_Y = 2"]);
+    }
+
+    #[test]
+    fn reads_what_is_inside_one_function() {
+        let source = "Func Go()\n\tMove(1, 2)\nEndFunc\n\nFunc GoHome($a)\n\t; home\n\tMove(-3, _\n\t\t4)\nEndFunc";
+        let found = function(source, "gohome").unwrap();
+        assert_eq!(found.len(), 1);
+        assert_eq!((found[0].line, &*found[0].text), (7, "Move(-3, 4)"));
+        assert_eq!(function(source, "GoAway"), None);
+    }
+
+    #[test]
+    fn splits_only_at_the_commas_between_arguments() {
+        assert_eq!(
+            call("Talk(Nearest(1, 2), 'a, b', [3, 4])"),
+            Some(("Talk", vec!["Nearest(1, 2)", "'a, b'", "[3, 4]"]))
+        );
+        assert_eq!(call("Talk()"), Some(("Talk", vec![])));
+        assert_eq!(call("If Talk()"), None);
     }
 
     #[test]
