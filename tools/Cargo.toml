@@ -11,5 +11,9 @@ publish.workspace = true
 [dependencies]
 serde_json.workspace = true
 
+[dev-dependencies]
+gw-core.workspace = true
+gw-data.workspace = true
+
 [lints]
 workspace = true
