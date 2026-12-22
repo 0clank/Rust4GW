@@ -1,1 +1,364 @@
-//! The fields of a file, as described in `docs/bot-format.md`.
+//! The fields of a file, as described in `docs/bot-format.md` and in `src/campaign/README.md` of BotsHub. Everything here has
+//! been checked, and has its default where the file says nothing.
+
+use std::time::Duration;
+
+use gw_core::{
+    DialogId, HeroIndex, MapId, ModelId, Position, Profession, SkillId, SkillSlot, range,
+};
+use gw_data::{Hero, TitleId};
+
+use crate::template::Template;
+
+/// What is in a file.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Content {
+    Bot(Box<Bot>),
+    Step(Step),
+}
+
+/// `"BotsHub bot"`
+#[derive(Clone, Debug, PartialEq)]
+pub struct Bot {
+    pub name: String,
+    pub category: String,
+    pub description: Option<String>,
+    /// Average time for a run.
+    pub duration: Duration,
+    /// A run is given up after this time.
+    pub max_duration: Duration,
+    /// Empty inventory slots needed to start.
+    pub free_slots: u32,
+    pub start: MapId,
+    pub mode: Mode,
+    pub title: Option<TitleId>,
+    /// Points of this faction are handed in before they reach the limit.
+    pub faction: Option<Faction>,
+    /// Gold to carry.
+    pub gold: Option<u32>,
+    pub consumables: Consumables,
+    /// What the character can be. Empty if any profession and build will do.
+    pub player: Vec<Player>,
+    pub party: PartySetup,
+    /// Defaults for the actions, which have them already.
+    pub fight: Fight,
+    pub variants: Vec<Variant>,
+    pub play: Play,
+}
+
+/// `"BotsHub campaign step"`
+#[derive(Clone, Debug, PartialEq)]
+pub struct Step {
+    pub name: Option<String>,
+    pub note: Option<String>,
+    pub start: MapId,
+    /// Never empty.
+    pub actions: Vec<Action>,
+}
+
+/// How a bot is played.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Play {
+    /// Never empty.
+    Actions(Vec<Action>),
+    /// Name of a Python file next to the JSON file.
+    Script(String),
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Mode {
+    /// What the user has set.
+    #[default]
+    User,
+    Normal,
+    Hard,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Faction {
+    Luxon,
+    Kurzick,
+}
+
+/// Whether something is used.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Permission {
+    /// If the user settings permit it.
+    Allowed,
+    /// The bot does not start without it.
+    Required,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Consumables {
+    pub conset: Option<Permission>,
+    pub summoning_stone: Option<Permission>,
+    pub items: Vec<(ModelId, Permission)>,
+}
+
+/// The same bot with some fields changed.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Variant {
+    pub name: String,
+    /// The whole bot with the changes in it, and without variants. It keeps the name of the bot.
+    pub bot: Bot,
+}
+
+/// A character that can play the bot.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Player {
+    /// `None`: any.
+    pub profession: Option<Profession>,
+    /// `None`: what the character has.
+    pub build: Option<Build>,
+    /// 1 to 4.
+    pub weapon_set: Option<u8>,
+    /// Only to be shown.
+    pub equipment: Option<String>,
+}
+
+/// A template code that can be read.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Build {
+    pub code: String,
+    pub template: Template,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PartySetup {
+    pub team: Team,
+    /// Everyone in it. `None`: any size that the outpost allows.
+    pub size: Option<u8>,
+    /// The user cannot choose another team.
+    pub required: bool,
+    /// In party order.
+    pub heroes: Vec<HeroSetup>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Team {
+    /// The user's team for this party size.
+    #[default]
+    User,
+    /// The heroes of the bot.
+    Bot,
+    /// The player is alone.
+    None,
+    /// The party as it is.
+    Keep,
+}
+
+/// A hero to take into the party. At least one of `heroes` and `profession` is there.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HeroSetup {
+    /// The first of these that is available.
+    pub heroes: Vec<&'static Hero>,
+    /// Any hero of this profession, if none of `heroes` is available.
+    pub profession: Option<Profession>,
+    /// `None`: what the hero has.
+    pub build: Option<Build>,
+    pub behaviour: Option<Behaviour>,
+    /// Slots that the hero does not use by itself.
+    pub disabled_skills: Vec<SkillSlot>,
+    /// Only when the player has this profession.
+    pub with: Option<Profession>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Behaviour {
+    Fight,
+    Guard,
+    Avoid,
+}
+
+/// How to fight.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Fight {
+    /// Foes this close are fought.
+    pub range: f32,
+    /// A fight is given up after this time.
+    pub timeout: Duration,
+    /// Follow foes that run away.
+    pub chase: bool,
+    pub call_target: bool,
+    /// Spread the heroes at the start of a fight.
+    pub flag_heroes: bool,
+    /// Stop at the edge of the group first.
+    pub approach_first: bool,
+    /// Pick up items.
+    pub loot: bool,
+    /// Open chests close to the way.
+    pub chests: bool,
+}
+
+impl Default for Fight {
+    // Utils.au3: default_move_aggro_kill_options
+    fn default() -> Self {
+        Self {
+            range: range::WIDE_PLAYER_AGGRO,
+            timeout: Duration::from_secs(5 * 60),
+            chase: false,
+            call_target: true,
+            flag_heroes: false,
+            approach_first: false,
+            loot: true,
+            chests: true,
+        }
+    }
+}
+
+/// One thing to do.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Action {
+    /// Shown to the user.
+    pub note: Option<String>,
+    /// The run goes on if it fails.
+    pub optional: bool,
+    /// If the character is in this map at the beginning, the run starts with this action.
+    pub here: Option<MapId>,
+    /// The defaults of the file with the changes of this action.
+    pub fight: Fight,
+    pub kind: ActionKind,
+}
+
+/// What to do. Fights in it go by [`Action::fight`].
+#[derive(Clone, Debug, PartialEq)]
+pub enum ActionKind {
+    /// Go to the points one after the other, fighting on the way.
+    Route {
+        points: Vec<Position>,
+        /// Also kill the foes this close to each point.
+        clear: Option<f32>,
+        /// Item to pick up at the points.
+        loot: Option<ModelId>,
+    },
+    /// Go to the points without fighting.
+    Run {
+        points: Vec<Position>,
+        /// Send the heroes ahead.
+        flag: bool,
+    },
+    /// Leave the map.
+    Exit { at: Position, map: MapId },
+    /// Wait to be in a map.
+    WaitMap { map: MapId, timeout: Duration },
+    /// Travel to an outpost.
+    Travel { map: MapId },
+    /// Talk to an NPC. At least one of `at` and `model` is there.
+    Talk {
+        at: Option<Position>,
+        model: Option<ModelId>,
+        dialogs: Vec<DialogId>,
+        expect: Option<Expect>,
+    },
+    /// Use a lever, gate or chest.
+    Use {
+        at: Position,
+        /// Go there without fighting.
+        run: bool,
+    },
+    /// Pick up an item, waiting for it to drop.
+    Loot { model: ModelId, timeout: Duration },
+    /// Drop what is carried.
+    Drop,
+    /// Wait, fighting back.
+    Wait { time: Duration },
+    /// Stay around a point and kill the foes near it.
+    Hold {
+        at: Position,
+        radius: f32,
+        timeout: Duration,
+        /// Done after this time without foes. `None`: stay until the time is up.
+        quiet: Option<Duration>,
+    },
+    /// Send heroes to a point.
+    Flag { at: Position, heroes: Heroes },
+    /// Call heroes back.
+    Unflag { heroes: Heroes },
+    /// Follow an NPC until near a point.
+    Follow {
+        model: ModelId,
+        /// Where to look for the NPC. `None`: around the player.
+        at: Option<Position>,
+        until: Position,
+        /// Done this close to `until`.
+        radius: f32,
+        /// Stay this close to the NPC.
+        range: f32,
+        timeout: Duration,
+    },
+
+    /// Ask the user to equip one of these skills. Only in campaign steps, as the next four.
+    Skill { skills: Vec<SkillId> },
+    /// Break the barricades on the way to a point in bear form.
+    Bear { at: Position, timeout: Duration },
+    /// Blow up a wall with a powder keg, and get past it.
+    Blast {
+        keeper: ModelId,
+        at: Position,
+        past: Position,
+    },
+    /// Kill a golem with an item that is charged and dropped next to it.
+    GolemBomb {
+        golem: ModelId,
+        item: ModelId,
+        charger: Position,
+        /// Where the golem is until it is seen. `None` is (0, 0) in the original.
+        at: Option<Position>,
+        timeout: Duration,
+    },
+    /// Kill a boss whose armour is taken down with powder kegs.
+    KegBoss {
+        boss: ModelId,
+        keeper: ModelId,
+        kegs: u32,
+        /// Where the boss is until it is seen. `None` is (0, 0) in the original.
+        at: Option<Position>,
+        timeout: Duration,
+    },
+
+    /// Go to a point and kill the foes within the fight range around it. Only in bots, as everything below.
+    Clear { at: Position },
+    /// Take the blessing of a shrine.
+    Blessing { at: Position, faction: Faction },
+    /// Fail if foes are left.
+    CheckVanquished,
+    /// Change to a weapon set, 1 to 4.
+    Weapon { set: u8 },
+    /// A hero uses a skill once.
+    HeroSkill {
+        hero: HeroIndex,
+        slot: SkillSlot,
+        target: HeroTarget,
+    },
+    Behaviour {
+        heroes: Vec<HeroIndex>,
+        behaviour: Behaviour,
+    },
+    /// Give up and return to the outpost.
+    Resign,
+}
+
+/// What a talk leads to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Expect {
+    /// Something to carry.
+    Bundle,
+    Cinematic,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Heroes {
+    All,
+    /// Never empty. May name more than are in the party: those are left out.
+    Some(Vec<HeroIndex>),
+}
+
+/// Who a hero uses a skill on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HeroTarget {
+    /// The hero itself.
+    // GWA2.au3: UseHeroSkill without a target
+    Hero,
+    Player,
+}
