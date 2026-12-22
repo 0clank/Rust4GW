@@ -20,10 +20,10 @@ fn read(path: &Path) -> Result<File, String> {
     })
 }
 
-fn read_bot(name: &str) -> Bot {
-    match read(&folder().join(name)).unwrap().content {
-        Content::Bot(bot) => *bot,
-        Content::Step(_) => panic!("{name} is a campaign step"),
+fn read_bot(name: &str) -> Result<Bot, String> {
+    match read(&folder().join(name))?.content {
+        Content::Bot(bot) => Ok(*bot),
+        Content::Step(_) => Err(format!("{name} is a campaign step")),
     }
 }
 
@@ -61,7 +61,7 @@ fn the_vanquishes_have_the_routes_of_the_original() {
         ("dalada_uplands", 93, (-12373, 12899), (-5561, -5483), 0, 7),
     ];
     for (name, count, first, last, other_ranges, blessings) in routes {
-        let bot = read_bot(&format!("vanquishes/{name}.json"));
+        let bot = read_bot(&format!("vanquishes/{name}.json")).unwrap();
         let Play::Actions(actions) = bot.play else {
             panic!("{name} has a script");
         };
