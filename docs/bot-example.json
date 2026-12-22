@@ -1,0 +1,125 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+
+	"name": "Example with every field",
+	"category": "Farms",
+	"description": "Shows all fields and actions of the format. Not a bot that can be played.",
+	"duration": 20,
+	"max_duration": 40,
+	"free_slots": 10,
+
+	"start": "ASPENWOOD_GATE_LUXON",
+	"mode": "hard",
+	"title": "lightbringer",
+	"faction": "luxon",
+	"gold": 1000,
+
+	"use": {
+		"conset": "allowed",
+		"summoning_stone": "allowed",
+		"items": {
+			"BIRTHDAY_CUPCAKE": "allowed",
+			"ESSENCE_OF_CELERITY": "required"
+		}
+	},
+
+	"player": [
+		{
+			"profession": "warrior",
+			"build": "OQMT844QZqe4ualIXsvgmcHUeAA",
+			"weapon_set": 1,
+			"equipment": "Sword and shield"
+		},
+		{
+			"profession": "elementalist",
+			"build": "OgVEMCKJzMlLuWiDqK4DR04KEBA",
+			"weapon_set": 2,
+			"equipment": "Staff"
+		}
+	],
+
+	"party": {
+		"team": "bot",
+		"size": 4,
+		"required": false,
+		"heroes": [
+			{
+				"hero": "General Morgahn",
+				"profession": "paragon",
+				"build": "OQijEqmMKODbe8O2Efjrx0bWMA",
+				"behaviour": "avoid",
+				"disabled_skills": "all"
+			},
+			{
+				"hero": ["Xandra", "Razah"],
+				"profession": "ritualist",
+				"build": "OAOiQyg8EMJnzTAAAAAAAAAA",
+				"behaviour": "guard",
+				"disabled_skills": [1, 5]
+			},
+			{
+				"hero": "Pyre Fierceshot",
+				"build": "OgMTY57gZxsD+Zn76OoDAAA",
+				"behaviour": "fight",
+				"with": "warrior"
+			},
+			{
+				"profession": "monk",
+				"behaviour": "guard",
+				"with": "elementalist"
+			}
+		]
+	},
+
+	"fight": {
+		"range": 1500,
+		"timeout": 300,
+		"chase": true,
+		"call_target": true,
+		"flag_heroes": false,
+		"approach_first": false,
+		"loot": true,
+		"chests": true
+	},
+
+	"variants": [
+		{
+			"name": "Normal mode",
+			"mode": "normal"
+		},
+		{
+			"name": "Without Celerity",
+			"use": {"items": {"ESSENCE_OF_CELERITY": "allowed"}}
+		}
+	],
+
+	"actions": [
+		{"do": "run", "note": "To the gate", "points": [[-4268, 11628], [-5300, 13300]], "flag": false},
+		{"do": "exit", "at": [-5493, 13712], "map": "MOUNT_QINKAI"},
+		{"do": "blessing", "at": [-8394, -9801], "faction": "luxon", "here": "MOUNT_QINKAI"},
+
+		{"do": "clear", "note": "Yetis", "at": [-11400, -9000]},
+		{"do": "clear", "note": "Leftovers", "at": [-12000, -3000], "range": "spirit", "chests": false},
+		{"do": "route", "note": "Fight along the way", "points": [[-10500, -500], [-11000, 5000]], "clear": 1500, "loot": 1234},
+
+		{"do": "talk", "note": "Take the quest", "at": [-8500, 8000], "model": 1234, "dialogs": ["0x84"], "expect": "bundle", "optional": true},
+		{"do": "drop"},
+		{"do": "use", "note": "Open the gate", "at": [-5000, 6500]},
+		{"do": "loot", "model": 1234, "seconds": 10},
+		{"do": "follow", "model": 1234, "until": [-3000, 8000], "radius": 500, "range": 1000, "seconds": 120},
+
+		{"do": "weapon", "set": 2},
+		{"do": "flag", "at": [-5000, 4000], "heroes": [1, 2]},
+		{"do": "behaviour", "heroes": [1, 2], "behaviour": "fight"},
+		{"do": "hero_skill", "hero": 1, "slot": 3, "target": "player"},
+		{"do": "hold", "at": [-5000, 4000], "radius": 1500, "seconds": 100, "quiet": 10},
+		{"do": "unflag", "heroes": [1, 2]},
+		{"do": "wait", "seconds": 5},
+
+		{"do": "check_vanquished"},
+		{"do": "resign"},
+		{"do": "wait_map", "map": "ASPENWOOD_GATE_LUXON", "seconds": 60},
+		{"do": "travel", "map": "CAVALON"}
+	]
+}
