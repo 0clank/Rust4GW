@@ -1,0 +1,20 @@
+[package]
+name = "gw-api"
+description = "Typed functions of the game"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+gw-core.workspace = true
+gw-data.workspace = true
+gw-memory.workspace = true
+
+[dev-dependencies]
+gw-sim.workspace = true
+
+[lints]
+workspace = true

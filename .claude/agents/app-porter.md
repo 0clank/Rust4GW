@@ -1,6 +1,6 @@
 ---
 name: app-porter
-description: Builds the egui window in crates/app - client list, bot list, settings, logs, start and stop. Use for package B6.
+description: Builds the GPUI window in crates/app - client list, bot list, settings, logs, start and stop. Use for package B6.
 tools: Read, Write, Edit, Glob, Grep, Bash
 isolation: worktree
 ---
@@ -13,6 +13,8 @@ You build the window.
 
 ## What matters here
 
+- The window uses GPUI 0.3 (`gpui` and `gpui_platform`). It is young and changes often: read the documentation and examples of
+  the version in `Cargo.lock`, in `~/.cargo/registry/src`, instead of relying on memory.
 - The window never waits for a bot or the game. Bots run on their own worker, one per client, and talk to it by messages.
 - Stop works at any time, also while a bot waits.
 - It only knows bots by their JSON file, not what is inside.

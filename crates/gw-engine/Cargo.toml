@@ -1,0 +1,20 @@
+[package]
+name = "gw-engine"
+description = "Behaviour shared by all bots"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+gw-api.workspace = true
+gw-core.workspace = true
+gw-data.workspace = true
+
+[dev-dependencies]
+gw-sim.workspace = true
+
+[lints]
+workspace = true

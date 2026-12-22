@@ -2,7 +2,7 @@
 
 A port of [0clank/BotsHub](https://github.com/0clank/BotsHub), a bot hub for Guild Wars 1 written in AutoIt, to Rust.
 
-- **Rust** for the core that talks to the game, and for the window (egui)
+- **Rust** for the core that talks to the game, and for the window ([GPUI](https://gpui.rs/))
 - **Every bot is a JSON file**, with a Python script when it has to make its own decisions
 - **Python is optional**: the program and all JSON bots work without it
 
@@ -13,6 +13,7 @@ Nothing can be used yet. See [docs/STATUS.md](docs/STATUS.md) for what is built.
 | File | Holds |
 |---|---|
 | [docs/plan.md](docs/plan.md) | Goal, architecture, decisions, phases |
+| [docs/decisions.md](docs/decisions.md) | Every decision made for the port, and why |
 | [docs/bot-format.md](docs/bot-format.md) | The JSON format of all bots |
 | [docs/bot-example.json](docs/bot-example.json) | One JSON with every field and action |
 | [docs/orchestrator.md](docs/orchestrator.md) | Work packages, test gates, how the port is run |
@@ -24,6 +25,8 @@ The AutoIt original is included as a submodule in `reference/BotsHub`, fixed to 
 ```powershell
 git clone --recurse-submodules https://github.com/0clank/Rust4GW.git
 ```
+
+Building needs Rust 1.100 or newer: `rustup update stable`.
 
 ## Porting with Claude Code
 
