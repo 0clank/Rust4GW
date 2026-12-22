@@ -1,0 +1,60 @@
+# Rust4GW
+
+Port of the AutoIt program [0clank/BotsHub](https://github.com/0clank/BotsHub) (Guild Wars 1) to Rust. The original is in
+`reference/BotsHub`, fixed to one version. These rules apply to everyone: the main session and all agents.
+
+- Plan and architecture: `docs/plan.md`
+- JSON format of the bots: `docs/bot-format.md`
+- Work packages and gates: `docs/orchestrator.md`, state in `docs/STATUS.md`
+
+## Commit every change
+
+- Commit each finished step by itself, right after its checks pass. Never leave changes uncommitted at the end of a turn.
+- Stage files by name, only those that belong to the step. Never `git add -A`.
+- Message: `<crate or area>: <what changed>`, for example `gw-memory: scan for byte patterns`.
+- Unfinished work that has to stop goes into a commit beginning with `wip:`, on a branch, never on `main`.
+- Agents commit on their own branch. Only the main session merges into `main`.
+- Do not push, force, or rewrite commits unless the user asks.
+
+## Porting
+
+- `reference/BotsHub` is read only. If the folder is empty: `git submodule update --init reference/BotsHub`.
+- The AutoIt source decides how something behaves. Read the function and what it calls before porting it.
+- Port the behaviour, not the lines. Leave out AutoIt workarounds, and say which.
+- Never guess offsets, patterns, packet headers or IDs. Take them from the source and name file and function in a comment,
+  for example `// GWA2_Assembly.au3: RegisterScanPatterns`.
+- Something that looks like a bug in the original: port it as it is, and report it.
+- Copy no code from Py4GW or GWCA. Their licences have not been checked.
+
+## Boundaries
+
+- Change only the folders your package owns. If something outside has to change, stop and report it.
+- Crates from the bottom up: `gw-core`, `gw-memory`, `gw-data`, `gw-api`, `gw-engine`, `gw-json`, `gw-python`, `app`.
+  A crate never uses one listed after it. `gw-sim` uses only `gw-core`; it is for tests and for
+  running the window without the game.
+- No memory address outside `gw-memory`. No structure offset outside `gw-memory` and `gw-api`.
+- `unsafe` only in `gw-memory`, each use with a `// SAFETY:` comment.
+- Bots are JSON or Python, never Rust.
+
+## Never touch the game
+
+Never start Guild Wars, attach to it, or run a program that does. Only the user does that, at the gates. Test with made-up
+memory and `gw-sim`. Never report something as working in the game without the user's result.
+
+## Code
+
+- Every wait has a time limit and ends when the user presses stop.
+- A command sent to the game may be lost. Check that it took effect, and return an error if not.
+- No `unwrap` or `panic` outside tests: a bot must not stop because one value could not be read.
+- Add only what the package needs.
+- Plain English in names, comments and messages.
+
+## Checks before each commit of code
+
+```bash
+cargo fmt --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+```
+
+While working, test only your own crate with `-p <crate>`. Report a check that could not run as not run.
