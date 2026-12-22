@@ -27,7 +27,7 @@ Decisions by Claude can be changed by the user at any time.
 
 | No. | Date | Decision | Reason | By |
 |---|---|---|---|---|
-| 15 | 2026-12-22 | The port is collected on the branch `claude/project-thread-74b1p5`, not on `main`. Agents start from there | The session may only write to this branch | Claude |
+| 15 | 2026-12-22 | The port is collected on the branch `claude/project-thread-74b1p5`, not on `main`. Agents start from there | The session may only write to this branch | Claude. **Replaced by 29** |
 | 16 | 2026-12-22 | Bots never use `Game` directly but a `Session` around it | Stop, take over, waiting and messages are handled in one place | Claude |
 | 17 | 2026-12-22 | All commands are one enum, `Command`, sent through `Session::send`. It has only what phase 2 needs | One way to the game. It grows with the bots | Claude |
 | 18 | 2026-12-22 | A command after a take over on another map ends in `Error::Interrupted`. The original leaves out the command and goes on | The bot would walk to points of the wrong map | Claude |
@@ -41,3 +41,9 @@ Decisions by Claude can be changed by the user at any time.
 | 26 | 2026-12-22 | The workspace needs Rust 1.100 or newer | GPUI follows the latest stable Rust and did not build with 1.97 | Claude |
 | 27 | 2026-12-22 | Every decision is written down in this file | Asked for by the user | User |
 | 28 | 2026-12-22 | The interfaces of `gw-core` stand, and B1, B3 and B5 are the first packages | They need no game and lead to the first game test and to the fighting code | User |
+| 29 | 2026-12-22 | The port goes straight to `main`, and every commit is pushed. Agents still work on their own branch, which the main session merges after the checks | Asked for by the user | User |
+| 30 | 2026-12-22 | The whole code section is searched for patterns. The original stops after 6 MB | A pattern further back is found instead of giving a wrong address | Claude |
+| 31 | 2026-12-22 | A pattern that is not found blocks only what needs it. Reading works without the ones for commands | After a game update it stays clear what is broken, and the rest works | Claude |
+| 32 | 2026-12-22 | Maps are looked up by name and time: eight towns have another map ID during festivals | The original decides once at start and is wrong when a festival begins meanwhile | Claude |
+| 33 | 2026-12-22 | Items with the placeholder ID 999999 count as unknown | They are not real IDs | Claude |
+| 34 | 2026-12-22 | `$ID_LIONS_ARCH_CANTHAN_NEW_YEAR` in `GWA2_ID_Maps.au3` is corrected to `..._CANTHANS_NEW_YEAR` | The name is not declared, and `TitleTour.au3` shows which map is meant | Claude |
