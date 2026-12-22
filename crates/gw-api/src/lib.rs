@@ -2,6 +2,7 @@
 
 pub mod agents;
 pub mod client;
+pub mod clients;
 pub mod map;
 pub mod npc;
 pub mod party;
@@ -12,3 +13,4 @@ pub mod structures;
 mod testing;
 
 pub use client::GameClient;
+pub use clients::GameClients;
