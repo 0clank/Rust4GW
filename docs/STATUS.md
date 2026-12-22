@@ -9,20 +9,20 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 | B1 Pattern scanner | merged | `main` | |
 | B2 Injected code and queue | waiting | | a free agent |
 | B3 ID tables | merged | `main` | |
-| B4 JSON bots: reading | running | | |
+| B4 JSON bots: reading | merged | `main` | |
 | B5 Simulated game | merged | `main` | |
-| B6 Window | waiting | | B4 for the bot list |
-| C1 Attach and read | running | | gate 1 when it is built |
+| B6 Window | waiting | | a free agent |
+| C1 Attach and read | merged | `main` | gate 1 |
 | C2 Hook and first commands | waiting | | B2, gate 1 |
 | D1 Travel, NPCs, vanquish state | waiting | | gate 2, B3, B5 |
-| D2 Moving and fighting | waiting | | A2, B5 |
+| D2 Moving and fighting | waiting | | a free agent |
 | D3 Mount Qinkai | waiting | | B4, D1, D2 |
 
 ## Gates
 
 | Gate | State | Result |
 |---|---|---|
-| 1 Reading | not tested | |
+| 1 Reading | ready to test | |
 | 2 First commands | not tested | |
 | 3 First vanquish | not tested | |
 
@@ -48,12 +48,36 @@ Ported as it is, unless noted.
 - 20 upgrade patterns in `Utils-Items_Modstructs.au3` have 7 digits instead of 8. Check them before the loot package.
 - Some materials and shields share an item ID, such as 942. Loot cannot go by the ID alone.
 
+- `ScanForCharname`, second pattern: 6 bytes long, but the pointer is read at +4. If the character name is missing, look here first.
+- `ScanMemoryForPattern` ignores upper and lower case in bytes, so it can find a wrong place.
+- `IsSkillRecharged` counts a skill as ready only at 0 or exactly now, not when the time has passed.
+- `unflag` in campaign steps ignores `heroes` and calls everyone back (D3).
+
+## For the user to confirm
+
+- The example of Mount Qinkai in `bot-format.md` uses fields of phase 3, so it cannot be played in phase 2 as it is written.
+- Without a name in `gw-data`, the map IDs 192, 451, 592 and 877 to 879 count as mistakes in bot files.
+
+## Gate 1: how to test
+
+Start Guild Wars without AutoIt on that client, go to an outpost with a few heroes, then in the repository:
+
+```powershell
+cargo run -p gw-api --example read_game
+cargo run -p gw-api --example read_game -- --repeat 120
+```
+
+It only reads. During the second one, enter an explorable area. Compare character, map, party, skills and nearby agents with what
+the game shows, and with the AutoIt version afterwards. Windows may ask for administrator rights.
+
 ## Only the game can show
 
 For gate 1:
 
 - Whether all 60 patterns are found (`Scan.missing`), and the addresses match those of the AutoIt version.
 - Whether a partly readable piece of memory gives its readable part.
+- All offsets, the distance of 0xA4 between skills, and whether an agent's own ID is its place in the list.
+- Recharge in the skill table: taken as seconds, never used in the original.
 
 For later gates, `gw-sim` assumes these:
 

@@ -47,3 +47,8 @@ Decisions by Claude can be changed by the user at any time.
 | 32 | 2026-12-22 | Maps are looked up by name and time: eight towns have another map ID during festivals | The original decides once at start and is wrong when a festival begins meanwhile | Claude |
 | 33 | 2026-12-22 | Items with the placeholder ID 999999 count as unknown | They are not real IDs | Claude |
 | 34 | 2026-12-22 | `$ID_LIONS_ARCH_CANTHAN_NEW_YEAR` in `GWA2_ID_Maps.au3` is corrected to `..._CANTHANS_NEW_YEAR` | The name is not declared, and `TitleTour.au3` shows which map is meant | Claude |
+| 35 | 2026-12-22 | On the user's PC the port is built in the normal `target` folder of the repository, which git ignores | Asked for by the user: the program is easy to find there | User |
+| 36 | 2026-12-22 | A game client is opened with the right to read only until commands are built. The original asks for full access | A mistake while reading cannot change the game | Claude |
+| 37 | 2026-12-22 | While a map loads, player, target, party, skill bars and vanquish are `NotLoaded` | The original shows values of the last map | Claude |
+| 38 | 2026-12-22 | A file with parts that are not built yet is valid, and `File::not_built_yet` lists them before the run. Until phase 3 a bot has to say `"team": "keep"`, `"loot": false` and `"chests": false` | Nothing is left out silently | Claude |
+| 39 | 2026-12-22 | A variant of a bot changes single fields and replaces whole lists | `bot-format.md` does not say. The simplest reading | Claude |
