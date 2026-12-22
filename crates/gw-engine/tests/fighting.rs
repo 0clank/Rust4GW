@@ -268,6 +268,7 @@ fn a_wiped_party_in_a_fight_and_outside() {
     let sim = wiped_at(field());
     let ended = walk_and_fight(&session(&sim), at(9_000.0, 0.0), &FightOptions::default());
     assert_eq!(ended, Err(Error::PartyWiped));
+    assert!(session(&sim).now() < ms(7_000));
 }
 
 #[test]
@@ -338,6 +339,24 @@ fn spread_heroes_are_called_back_to_revive_the_player() {
 }
 
 #[test]
+fn heroes_that_stayed_at_their_flags_are_called_back_when_the_player_dies_later() {
+    let sim = scenario(field().foe(Foe::at(500.0, 0.0)))
+        .hero(HeroId(25), healer())
+        .at(ms(22_000), |world| world.kill_player())
+        .start();
+    // The fight ends after 13 s. When the player dies it is too far from the flag, and the call back after it was lost
+    sim.world(|world| world.lose_next_of(1, is_call_back));
+    let options = FightOptions {
+        flag_heroes: true,
+        ..FightOptions::default()
+    };
+    let ended = walk_and_fight(&session(&sim), at(9_000.0, 0.0), &options);
+    assert_eq!(ended, Ok(Ended::Done));
+    let me = player(&sim).id;
+    assert!(when(&sim, |what| *what == Happened::Revived(me)).is_some());
+}
+
+#[test]
 fn stops_at_the_edge_of_the_group_first_if_wanted() {
     // Attacks nobody by itself, so its place stays the same
     let foe = Foe::at(4_000.0, 0.0).notices(0.0);
@@ -374,6 +393,10 @@ fn lost_commands_do_not_end_a_fight() {
     });
     assert_eq!(fight(&sim, &FightOptions::default()), Ok(Ended::Done));
     assert_eq!(living_foes(&sim), 0);
+    // The first foe is chosen twice, but shown to the heroes only once
+    let chosen = count(&sim, |c| matches!(c, Command::ChangeTarget(_)));
+    let called = count(&sim, |c| matches!(c, Command::CallTarget(_)));
+    assert_eq!((chosen, called), (3, 2));
 }
 
 #[test]
@@ -443,6 +466,13 @@ fn stop_ends_a_fight_at_once() {
 
 #[test]
 fn a_map_change_ends_a_fight() {
+    // In the pause after the last foe
+    let sim = scenario(field())
+        .at(ms(200), |world| world.change_map(ELSEWHERE))
+        .start();
+    let ended = fight(&sim, &FightOptions::default());
+    assert_eq!(ended, Ok(Ended::MapChanged));
+
     let foe = || Foe::at(500.0, 0.0).health(1_000_000).damage(0);
     let sim = scenario(field().foe(foe()))
         .at(ms(3_000), |world| world.change_map(ELSEWHERE))
