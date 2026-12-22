@@ -13,9 +13,10 @@ mod tests;
 pub use entry::Entry;
 
 use crate::process::{Regions, is_modified_by_autoit};
-use crate::scan::{CommandAddresses, ReadingAddresses};
+use crate::scan::{Address, CommandAddresses, ReadingAddresses};
 use crate::{Memory, MemoryError};
 use code::{Handlers, Places};
+use entry::Handler;
 
 /// Slots in the queue.
 // GWA2_Assembly.au3: MapScanResultsToLabels, QueueSize
@@ -45,12 +46,30 @@ const QUEUE: u32 = 0x1100;
 /// A chat packet in the last slot is read 32 bytes past its end, so something has to follow.
 const BLOCK_SIZE: u32 = QUEUE + SLOTS * SLOT_SIZE + 0x100;
 
-/// Memory of the game that new code can be put into.
+/// How often the game is stopped to find a moment in which its code can be changed.
+const PAUSES: u32 = 50;
+
+/// Memory of the game that new code can be put into, and code of the game that can be changed.
 pub trait CodeMemory: Regions {
     /// Gives new memory, at least `size` bytes, that can be read, written and run. Its address is never 0 and a multiple of
     /// 256. It is never given back: the game may be running the code in it.
     // GWA2_Assembly.au3: ModifyMemory, VirtualAllocEx
     fn allocate_code(&self, size: u32) -> Result<u32, MemoryError>;
+
+    /// Stops all threads of the game until the result is dropped. If one cannot be stopped, the others run on and this fails.
+    fn pause(&self) -> Result<Box<dyn Paused + '_>, MemoryError>;
+
+    /// Lets the game run for a moment between two pauses.
+    fn let_run(&self);
+
+    /// To be called after code was changed, so that the processor does not run what was there before.
+    fn flush_code(&self, address: u32, size: u32) -> Result<(), MemoryError>;
+}
+
+/// A game that is stopped. It runs on when this is dropped, whatever happened meanwhile.
+pub trait Paused {
+    /// The address of the next instruction of each thread.
+    fn instruction_pointers(&self) -> Result<Vec<u32>, MemoryError>;
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
@@ -63,6 +82,10 @@ pub enum InjectError {
     UnknownCode { address: u32, found: [u8; 5] },
     #[error("another version of this program has modified this client: restart the game first")]
     OtherVersion,
+    #[error("the main loop of the game was in use each time it should be changed")]
+    Busy,
+    #[error("the main loop of the game was changed only by half: restart the game")]
+    HalfChanged,
     /// The game has not yet taken the command that was written 64 commands ago.
     #[error("the command queue is full")]
     QueueFull,
@@ -81,40 +104,80 @@ impl From<InjectError> for gw_core::Error {
 /// What the hook needs to know of the game.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HookAddresses {
-    base_pointer: u32,
-    environment: u32,
-    packet_location: u32,
-    packet_send: u32,
-    use_skill: u32,
-    change_target: u32,
-    move_to: u32,
-    main_start: u32,
-    main_return: u32,
+    pub base_pointer: u32,
+    // No command works without these
+    pub environment: Address,
+    pub main_start: Address,
+    pub main_return: Address,
+    // Some commands do not work without these
+    pub packet_location: Address,
+    pub packet_send: Address,
+    pub use_skill: Address,
+    pub change_target: Address,
+    pub move_to: Address,
 }
 
 impl HookAddresses {
-    /// Fails with the first address that was not found.
-    pub fn new(
-        reading: &ReadingAddresses,
-        commands: &CommandAddresses,
-    ) -> Result<Self, MemoryError> {
-        Ok(Self {
+    pub fn new(reading: &ReadingAddresses, commands: &CommandAddresses) -> Self {
+        Self {
             base_pointer: reading.base_pointer,
-            environment: commands.environment.get()?,
-            packet_location: commands.packet_location.get()?,
-            packet_send: commands.packet_send.get()?,
-            use_skill: commands.use_skill.get()?,
-            change_target: commands.change_target.get()?,
-            move_to: commands.move_to.get()?,
-            main_start: commands.main_start.get()?,
-            main_return: commands.main_return.get()?,
-        })
+            environment: commands.environment.clone(),
+            main_start: commands.main_start.clone(),
+            main_return: commands.main_return.clone(),
+            packet_location: commands.packet_location.clone(),
+            packet_send: commands.packet_send.clone(),
+            use_skill: commands.use_skill.clone(),
+            change_target: commands.change_target.clone(),
+            move_to: commands.move_to.clone(),
+        }
+    }
+
+    /// Everything that was not found. Each error names it.
+    pub fn missing(&self) -> Vec<MemoryError> {
+        let functions = [&self.use_skill, &self.change_target, &self.move_to];
+        let all = self.for_all().into_iter().chain(self.for_packets());
+        all.chain(functions)
+            .filter_map(|address| address.get().err())
+            .collect()
+    }
+
+    /// Fails with the first address that this command needs and that was not found.
+    pub fn check(&self, entry: &Entry) -> Result<(), MemoryError> {
+        for address in self.for_all() {
+            address.get()?;
+        }
+        match entry.handler {
+            Handler::PacketSend | Handler::SendChat => {
+                for address in self.for_packets() {
+                    address.get()?;
+                }
+            }
+            Handler::UseSkill => {
+                self.use_skill.get()?;
+            }
+            Handler::ChangeTarget => {
+                self.change_target.get()?;
+            }
+            Handler::MoveTo => {
+                self.move_to.get()?;
+            }
+        }
+        Ok(())
+    }
+
+    fn for_all(&self) -> [&Address; 3] {
+        [&self.main_start, &self.main_return, &self.environment]
+    }
+
+    fn for_packets(&self) -> [&Address; 2] {
+        [&self.packet_send, &self.packet_location]
     }
 }
 
 /// The code in the game, ready to take commands. There must be only one for each client.
 #[derive(Debug)]
 pub struct Hook {
+    addresses: HookAddresses,
     block: u32,
     handlers: Handlers,
     /// Number of the slot for the next command.
@@ -124,8 +187,8 @@ pub struct Hook {
 impl Hook {
     /// Puts the code into the client, or uses the code that this program has put there before.
     ///
-    /// The game runs on meanwhile. Its main loop is changed last, with a single write. If anything fails before that, the
-    /// game is as it was, except for some memory that nothing uses.
+    /// The game runs on meanwhile, and is stopped only for the moment in which its main loop is changed. That comes last. If
+    /// anything fails before, the game is as it was, except for some memory that nothing uses.
     // GWA2_Assembly.au3: ModifyMemory
     pub fn install(
         game: &dyn CodeMemory,
@@ -135,36 +198,36 @@ impl Hook {
         if is_modified_by_autoit(game, module_base)? {
             return Err(MemoryError::ModifiedByAutoIt.into());
         }
+        match Self::find(game, addresses)? {
+            Some(hook) => Ok(hook),
+            None => Self::install_new(game, addresses),
+        }
+    }
+
+    /// Looks for the code of this program in the client, and only reads. `None` if the main loop is as the game has it, and
+    /// an error if it is neither.
+    pub fn find(game: &dyn Memory, addresses: &HookAddresses) -> Result<Option<Self>, InjectError> {
+        let main_start = addresses.main_start.get()?;
         let mut found = [0; ORIGINAL.len()];
-        game.read(addresses.main_start, &mut found)?;
+        game.read(main_start, &mut found)?;
         if found == ORIGINAL {
-            Self::install_new(game, addresses)
+            Ok(None)
         } else {
-            Self::reuse(game, addresses, found)
+            Self::reuse(game, addresses, main_start, found).map(Some)
         }
     }
 
     fn install_new(game: &dyn CodeMemory, addresses: &HookAddresses) -> Result<Self, InjectError> {
+        let main_start = addresses.main_start.get()?;
         let block = game.allocate_code(BLOCK_SIZE)?;
         let (mut bytes, handlers) = fixed_part(block, addresses)?;
         // The changing values and all slots begin with 0
         bytes.resize(BLOCK_SIZE as usize, 0);
         game.write(block, &bytes)?;
-        let mut written = vec![0; bytes.len()];
-        game.read(block, &mut written)?;
-        if written != bytes {
-            let size = bytes.len();
-            return Err(MemoryError::Write {
-                address: block,
-                size,
-            }
-            .into());
-        }
-        game.write(
-            addresses.main_start,
-            &jump(addresses.main_start, block + CODE),
-        )?;
+        check_written(game, block, &bytes)?;
+        redirect(game, main_start, jump(main_start, block + CODE))?;
         Ok(Self {
+            addresses: addresses.clone(),
             block,
             handlers,
             next: 0,
@@ -173,19 +236,19 @@ impl Hook {
 
     /// `found` is what the game has instead of the original code.
     fn reuse(
-        game: &dyn CodeMemory,
+        game: &dyn Memory,
         addresses: &HookAddresses,
+        main_start: u32,
         found: [u8; ORIGINAL.len()],
     ) -> Result<Self, InjectError> {
         let unknown = InjectError::UnknownCode {
-            address: addresses.main_start,
+            address: main_start,
             found,
         };
         let [JUMP, distance @ ..] = found else {
             return Err(unknown);
         };
-        let block = addresses
-            .main_start
+        let block = main_start
             .wrapping_add(ORIGINAL.len() as u32)
             .wrapping_add(u32::from_le_bytes(distance))
             .wrapping_sub(CODE);
@@ -203,6 +266,7 @@ impl Hook {
         }
         let next = next_slot(game, block)?;
         Ok(Self {
+            addresses: addresses.clone(),
             block,
             handlers,
             next,
@@ -213,6 +277,7 @@ impl Hook {
     /// throws commands away, and the game can ignore them too.
     // GWA2_Assembly.au3: Enqueue
     pub fn send(&mut self, memory: &dyn Memory, entry: &Entry) -> Result<(), InjectError> {
+        self.addresses.check(entry)?;
         let slot = slot(self.block, self.next);
         if memory.read_u32(slot)? != 0 {
             return Err(InjectError::QueueFull);
@@ -224,6 +289,78 @@ impl Hook {
         memory.write_u32(slot, entry.handler.address(&self.handlers))?;
         self.next = (self.next + 1) % SLOTS;
         Ok(())
+    }
+
+    /// How many commands the game has not taken yet. It takes one in each round of its main loop, so a number that stays says
+    /// that the main loop does not come past the hook.
+    pub fn waiting(&self, memory: &dyn Memory) -> Result<usize, MemoryError> {
+        let mut waiting = 0;
+        for number in 0..SLOTS {
+            if memory.read_u32(slot(self.block, number))? != 0 {
+                waiting += 1;
+            }
+        }
+        Ok(waiting)
+    }
+}
+
+/// Changes the first instructions of the main loop while the game stands still.
+///
+/// A thread that has already run the first of the two instructions would go on in the middle of the jump, so nothing is
+/// changed then. At the first instruction it may stand: it runs the jump instead.
+fn redirect(
+    game: &dyn CodeMemory,
+    main_start: u32,
+    code: [u8; ORIGINAL.len()],
+) -> Result<(), InjectError> {
+    let inside = main_start + 1..main_start + ORIGINAL.len() as u32;
+    for pause in 0..PAUSES {
+        if pause > 0 {
+            game.let_run();
+        }
+        // Until the end of this round
+        let paused = game.pause()?;
+        let threads = paused.instruction_pointers()?;
+        if threads.iter().any(|thread| inside.contains(thread)) {
+            continue;
+        }
+        // Another program could have been faster
+        let mut found = [0; ORIGINAL.len()];
+        game.read(main_start, &mut found)?;
+        if found != ORIGINAL {
+            return Err(InjectError::UnknownCode {
+                address: main_start,
+                found,
+            });
+        }
+        let Err(error) = write_code(game, main_start, &code) else {
+            return Ok(());
+        };
+        // Nothing has run what was written, so it can still be undone. What is there in the end is what counts
+        let undone = write_code(game, main_start, &ORIGINAL);
+        return match undone.or_else(|_| check_written(game, main_start, &ORIGINAL)) {
+            Ok(()) => Err(error.into()),
+            Err(MemoryError::ProcessClosed) => Err(MemoryError::ProcessClosed.into()),
+            Err(_) => Err(InjectError::HalfChanged),
+        };
+    }
+    Err(InjectError::Busy)
+}
+
+fn write_code(game: &dyn CodeMemory, address: u32, code: &[u8]) -> Result<(), MemoryError> {
+    game.write(address, code)?;
+    game.flush_code(address, code.len() as u32)?;
+    check_written(game, address, code)
+}
+
+fn check_written(game: &dyn Memory, address: u32, expected: &[u8]) -> Result<(), MemoryError> {
+    let mut written = vec![0; expected.len()];
+    game.read(address, &mut written)?;
+    if written == expected {
+        Ok(())
+    } else {
+        let size = expected.len();
+        Err(MemoryError::Write { address, size })
     }
 }
 

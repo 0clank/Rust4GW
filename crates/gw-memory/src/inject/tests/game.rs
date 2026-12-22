@@ -2,11 +2,12 @@
 
 use std::ops::Range;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use gw_core::{AgentId, Command, HeroIndex};
 
 use crate::fake::FakeMemory;
-use crate::inject::{CodeMemory, Entry, Hook, HookAddresses, InjectError};
+use crate::inject::{CodeMemory, Entry, Hook, HookAddresses, InjectError, Paused};
 use crate::process::Regions;
 use crate::{Memory, MemoryError};
 
@@ -18,7 +19,18 @@ pub const SAVED_INDEX: u32 = BLOCK + 0x1000;
 pub const COUNTER: u32 = BLOCK + 0x1004;
 pub const QUEUE: u32 = BLOCK + 0x1100;
 
-pub const ADDRESSES: HookAddresses = HookAddresses {
+pub struct Addresses {
+    pub base_pointer: u32,
+    pub environment: u32,
+    pub packet_location: u32,
+    pub packet_send: u32,
+    pub use_skill: u32,
+    pub change_target: u32,
+    pub move_to: u32,
+    pub main_return: u32,
+}
+
+pub const ADDRESSES: Addresses = Addresses {
     base_pointer: 0x00B0_0000,
     environment: 0x00B0_0010,
     packet_location: 0x00B0_0020,
@@ -26,9 +38,23 @@ pub const ADDRESSES: HookAddresses = HookAddresses {
     use_skill: 0x0050_2000,
     change_target: 0x0050_3000,
     move_to: 0x0050_4000,
-    main_start: MAIN_START,
     main_return: MAIN_START + 5,
 };
+
+/// [`ADDRESSES`], all found.
+pub fn addresses() -> HookAddresses {
+    HookAddresses {
+        base_pointer: ADDRESSES.base_pointer,
+        environment: Ok(ADDRESSES.environment).into(),
+        packet_location: Ok(ADDRESSES.packet_location).into(),
+        packet_send: Ok(ADDRESSES.packet_send).into(),
+        use_skill: Ok(ADDRESSES.use_skill).into(),
+        change_target: Ok(ADDRESSES.change_target).into(),
+        move_to: Ok(ADDRESSES.move_to).into(),
+        main_start: Ok(MAIN_START).into(),
+        main_return: Ok(ADDRESSES.main_return).into(),
+    }
+}
 
 /// `mov ebp,esp` and `fld dword[ebp+8]`
 pub const UNCHANGED: [u8; 5] = [0x8B, 0xEC, 0xD9, 0x45, 0x08];
@@ -41,12 +67,19 @@ pub struct FakeGame {
     regions: Mutex<Vec<Range<u32>>>,
     /// Address and size of each write.
     pub writes: Mutex<Vec<(u32, usize)>>,
+    /// Where the threads stand in each pause, the first one first. After them nowhere near the hook.
+    pub threads: Mutex<Vec<Vec<u32>>>,
+    pub pauses: AtomicUsize,
+    /// How many pauses have not ended.
+    pub stopped: AtomicUsize,
     pub allocated: Mutex<Vec<u32>>,
     /// The write with this number, from 0, fails, and all after it.
     pub fail_from: Option<usize>,
     /// Writes to these addresses are reported as done, but are not.
     pub lose: Option<Range<u32>>,
     pub no_room: bool,
+    /// The first write to the main loop puts only its first bytes there.
+    pub half: Mutex<Option<usize>>,
 }
 
 impl FakeGame {
@@ -70,7 +103,7 @@ impl FakeGame {
     }
 
     pub fn install(&self) -> Result<Hook, InjectError> {
-        Hook::install(self, MODULE, &ADDRESSES)
+        Hook::install(self, MODULE, &addresses())
     }
 
     pub fn main_start(&self) -> [u8; 5] {
@@ -100,6 +133,9 @@ impl Memory for FakeGame {
     }
 
     fn write(&self, address: u32, data: &[u8]) -> Result<(), MemoryError> {
+        if address == MAIN_START {
+            assert_eq!(self.stopped.load(Ordering::SeqCst), 1, "the game runs");
+        }
         let mut writes = self.writes.lock().unwrap();
         if self.fail_from.is_some_and(|first| writes.len() >= first) {
             let size = data.len();
@@ -112,6 +148,13 @@ impl Memory for FakeGame {
             .is_some_and(|lost| lost.contains(&address))
         {
             return Ok(());
+        }
+        if address == MAIN_START
+            && let Some(size) = self.half.lock().unwrap().take()
+        {
+            self.memory.write(address, &data[..size])?;
+            let size = data.len();
+            return Err(MemoryError::Write { address, size });
         }
         self.memory.write(address, data)
     }
@@ -134,6 +177,44 @@ impl CodeMemory for FakeGame {
         // Not empty, so that nothing relies on it
         self.add(address, &vec![0xCC; size as usize]);
         Ok(address)
+    }
+
+    fn pause(&self) -> Result<Box<dyn Paused + '_>, MemoryError> {
+        self.pauses.fetch_add(1, Ordering::SeqCst);
+        self.stopped.fetch_add(1, Ordering::SeqCst);
+        let mut threads = self.threads.lock().unwrap();
+        let threads = if threads.is_empty() {
+            vec![0x7700_0000, MODULE]
+        } else {
+            threads.remove(0)
+        };
+        Ok(Box::new(Pause(self, threads)))
+    }
+
+    fn let_run(&self) {
+        assert_eq!(
+            self.stopped.load(Ordering::SeqCst),
+            0,
+            "the game is stopped"
+        );
+    }
+
+    fn flush_code(&self, _: u32, _: u32) -> Result<(), MemoryError> {
+        Ok(())
+    }
+}
+
+struct Pause<'a>(&'a FakeGame, Vec<u32>);
+
+impl Paused for Pause<'_> {
+    fn instruction_pointers(&self) -> Result<Vec<u32>, MemoryError> {
+        Ok(self.1.clone())
+    }
+}
+
+impl Drop for Pause<'_> {
+    fn drop(&mut self) {
+        self.0.stopped.fetch_sub(1, Ordering::SeqCst);
     }
 }
 

@@ -2,11 +2,14 @@
 
 use gw_core::{AgentId, Command, Position, SkillSlot};
 
+use std::sync::atomic::Ordering;
+
 use super::cpu::{Call, Cpu, EBP, ESP};
 use super::game::{
-    ADDRESSES, BLOCK, COUNTER, FakeGame, MAIN_START, QUEUE, SAVED_INDEX, UNCHANGED, entry,
+    ADDRESSES, BLOCK, COUNTER, FakeGame, MAIN_START, MODULE, QUEUE, SAVED_INDEX, UNCHANGED,
+    addresses, entry,
 };
-use crate::inject::{Hook, InjectError};
+use crate::inject::{Hook, HookAddresses, InjectError};
 use crate::{Memory, MemoryError};
 
 const STACK: u32 = 0x0010_0000;
@@ -281,13 +284,17 @@ fn a_failure_half_way_leaves_the_game_as_it_was() {
         change(&mut game);
         assert!(matches!(game.install(), Err(InjectError::Memory(_))));
         assert_eq!(game.main_start(), UNCHANGED);
+        assert_eq!(game.stopped.load(Ordering::SeqCst), 0);
     };
     failing(|game| game.no_room = true);
     failing(|game| game.fail_from = Some(0));
     // The block is there, the jump is not
     failing(|game| game.fail_from = Some(1));
-    // The system says that the block was written, but it was not
+    // The system says that something was written, but it was not
     failing(|game| game.lose = Some(BLOCK..BLOCK + 0x1_0000));
+    failing(|game| game.lose = Some(MAIN_START..MAIN_START + 1));
+    // Only the first bytes of the jump
+    failing(|game| game.half = Some(3).into());
 }
 
 #[test]
@@ -422,4 +429,78 @@ fn the_code_of_another_version_is_refused() {
         assert_eq!(game.install().unwrap_err(), InjectError::OtherVersion);
         assert_eq!(*game.writes.lock().unwrap(), []);
     }
+}
+
+#[test]
+fn the_main_loop_is_not_changed_under_a_thread_that_is_in_it() {
+    let game = game();
+    // At the second instruction, then at the last byte, then at the first instruction, which may be replaced
+    *game.threads.lock().unwrap() = vec![
+        vec![0x7700_0000, MAIN_START + 2],
+        vec![MAIN_START + 4, MAIN_START - 1],
+        vec![MAIN_START, MAIN_START + 5],
+    ];
+    game.install().unwrap();
+    assert_eq!(game.pauses.load(Ordering::SeqCst), 3);
+    assert_eq!(game.stopped.load(Ordering::SeqCst), 0);
+    assert_eq!(game.main_start()[0], 0xE9);
+}
+
+#[test]
+fn a_main_loop_that_is_always_in_use_is_an_error() {
+    let game = game();
+    *game.threads.lock().unwrap() = vec![vec![MAIN_START + 2]; 1000];
+    assert_eq!(game.install().unwrap_err(), InjectError::Busy);
+    assert_eq!(game.main_start(), UNCHANGED);
+    assert_eq!(game.stopped.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn a_missing_function_stops_only_its_own_commands() {
+    let game = game();
+    let missing = MemoryError::PatternNotFound("UseSkill".to_owned());
+    let addresses = HookAddresses {
+        use_skill: Err(missing.clone()).into(),
+        ..addresses()
+    };
+    assert_eq!(addresses.missing(), std::slice::from_ref(&missing));
+    let mut hook = Hook::install(&game, MODULE, &addresses).unwrap();
+
+    let slot = SkillSlot::new(1).unwrap();
+    let skill = entry(&Command::UseSkill { slot, target: None });
+    assert_eq!(hook.send(&game, &skill), Err(missing.into()));
+    assert_eq!(round(&game), []);
+    send(&game, &mut hook, &target(7));
+    assert_eq!(targets(&round(&game)), [7]);
+}
+
+#[test]
+fn without_a_place_for_the_hook_nothing_is_changed() {
+    let missing = MemoryError::PatternNotFound("Engine".to_owned());
+    for addresses in [
+        HookAddresses {
+            main_start: Err(missing.clone()).into(),
+            ..addresses()
+        },
+        HookAddresses {
+            main_return: Err(missing.clone()).into(),
+            ..addresses()
+        },
+    ] {
+        let game = game();
+        let result = Hook::install(&game, MODULE, &addresses);
+        assert_eq!(result.unwrap_err(), missing.clone().into());
+        assert_eq!(game.main_start(), UNCHANGED);
+    }
+}
+
+#[test]
+fn commands_wait_until_the_main_loop_takes_them() {
+    let game = game();
+    let mut hook = game.install().unwrap();
+    send(&game, &mut hook, &target(1));
+    send(&game, &mut hook, &target(2));
+    assert_eq!(hook.waiting(&game), Ok(2));
+    round(&game);
+    assert_eq!(hook.waiting(&game), Ok(1));
 }

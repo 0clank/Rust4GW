@@ -34,16 +34,49 @@ pub(super) struct Handlers {
     pub move_to: u32,
 }
 
+/// What the code needs of the game. Without the address of its function, a handler does nothing: no command goes there, see
+/// [`HookAddresses::check`].
+struct Game {
+    base_pointer: u32,
+    environment: u32,
+    main_return: u32,
+    packets: Option<Packets>,
+    use_skill: Option<u32>,
+    change_target: Option<u32>,
+    move_to: Option<u32>,
+}
+
+#[derive(Clone, Copy)]
+struct Packets {
+    send: u32,
+    location: u32,
+}
+
 /// Makes the code for exactly these places. The hook begins with its first byte.
 pub(super) fn assemble(
     places: &Places,
-    game: &HookAddresses,
+    addresses: &HookAddresses,
 ) -> Result<(Vec<u8>, Handlers), MemoryError> {
-    build(places, game)
+    let packets = || {
+        Some(Packets {
+            send: addresses.packet_send.get().ok()?,
+            location: addresses.packet_location.get().ok()?,
+        })
+    };
+    let game = Game {
+        base_pointer: addresses.base_pointer,
+        environment: addresses.environment.get()?,
+        main_return: addresses.main_return.get()?,
+        packets: packets(),
+        use_skill: addresses.use_skill.get().ok(),
+        change_target: addresses.change_target.get().ok(),
+        move_to: addresses.move_to.get().ok(),
+    };
+    build(places, &game)
         .map_err(|error| MemoryError::Other(format!("could not make the code: {error}")))
 }
 
-fn build(places: &Places, game: &HookAddresses) -> Result<(Vec<u8>, Handlers), IcedError> {
+fn build(places: &Places, game: &Game) -> Result<(Vec<u8>, Handlers), IcedError> {
     let mut a = CodeAssembler::new(32)?;
     let mut command_return = a.create_label();
     main_loop(&mut a, places, game, &mut command_return)?;
@@ -86,7 +119,7 @@ fn build(places: &Places, game: &HookAddresses) -> Result<(Vec<u8>, Handlers), I
 fn main_loop(
     a: &mut CodeAssembler,
     places: &Places,
-    game: &HookAddresses,
+    game: &Game,
     command_return: &mut CodeLabel,
 ) -> Result<(), IcedError> {
     let mut handle_case = a.create_label();
@@ -181,40 +214,38 @@ fn main_loop(
 
 /// Slot: `+4` size, `+8` the packet.
 // GWA2_Assembly.au3: AssemblerCreateCommands, CommandPacketSend
-fn send_packet(
-    a: &mut CodeAssembler,
-    game: &HookAddresses,
-    end: CodeLabel,
-) -> Result<(), IcedError> {
+fn send_packet(a: &mut CodeAssembler, game: &Game, end: CodeLabel) -> Result<(), IcedError> {
+    let Some(packets) = game.packets else {
+        return a.jmp(end);
+    };
     a.lea(edx, ptr(eax + 8))?;
     a.push(edx)?;
     a.mov(ebx, dword_ptr(eax + 4))?;
     a.push(ebx)?;
-    push_connection_and_send(a, game, end)
+    push_connection_and_send(a, packets, end)
 }
 
 /// Slot: `+4` the packet, which reaches 32 bytes into the next slot.
 // GWA2_Assembly.au3: AssemblerCreateCommands, CommandSendChat
-fn send_chat_packet(
-    a: &mut CodeAssembler,
-    game: &HookAddresses,
-    end: CodeLabel,
-) -> Result<(), IcedError> {
+fn send_chat_packet(a: &mut CodeAssembler, game: &Game, end: CodeLabel) -> Result<(), IcedError> {
+    let Some(packets) = game.packets else {
+        return a.jmp(end);
+    };
     a.lea(edx, ptr(eax + 4))?;
     a.push(edx)?;
     a.mov(ebx, CHAT_PACKET_SIZE)?;
     a.push(ebx)?;
-    push_connection_and_send(a, game, end)
+    push_connection_and_send(a, packets, end)
 }
 
 fn push_connection_and_send(
     a: &mut CodeAssembler,
-    game: &HookAddresses,
+    packets: Packets,
     end: CodeLabel,
 ) -> Result<(), IcedError> {
-    a.mov(eax, dword_ptr(game.packet_location))?;
+    a.mov(eax, dword_ptr(packets.location))?;
     a.push(eax)?;
-    a.call(u64::from(game.packet_send))?;
+    a.call(u64::from(packets.send))?;
     a.pop(eax)?;
     a.pop(ebx)?;
     a.pop(edx)?;
@@ -223,11 +254,10 @@ fn push_connection_and_send(
 
 /// Slot: `+4` agent of the player, `+8` slot of the skill from 0, `+0xC` target, `+0x10` whether to call the target.
 // GWA2_Assembly.au3: AssemblerCreateSkillCommands, CommandUseSkill
-fn call_use_skill(
-    a: &mut CodeAssembler,
-    game: &HookAddresses,
-    end: CodeLabel,
-) -> Result<(), IcedError> {
+fn call_use_skill(a: &mut CodeAssembler, game: &Game, end: CodeLabel) -> Result<(), IcedError> {
+    let Some(use_skill) = game.use_skill else {
+        return a.jmp(end);
+    };
     a.mov(ecx, dword_ptr(eax + 0x10))?;
     a.push(ecx)?;
     a.mov(ebx, dword_ptr(eax + 0xC))?;
@@ -236,33 +266,35 @@ fn call_use_skill(
     a.push(edx)?;
     a.mov(ecx, dword_ptr(eax + 4))?;
     a.push(ecx)?;
-    a.call(u64::from(game.use_skill))?;
+    a.call(u64::from(use_skill))?;
     a.add(esp, 0x10)?;
     a.jmp(end)
 }
 
 /// Slot: `+4` target.
 // GWA2_Assembly.au3: AssemblerCreateAgentCommands, CommandChangeTarget
-fn call_change_target(
-    a: &mut CodeAssembler,
-    game: &HookAddresses,
-    end: CodeLabel,
-) -> Result<(), IcedError> {
+fn call_change_target(a: &mut CodeAssembler, game: &Game, end: CodeLabel) -> Result<(), IcedError> {
+    let Some(change_target) = game.change_target else {
+        return a.jmp(end);
+    };
     a.xor(edx, edx)?;
     a.push(edx)?;
     a.mov(eax, dword_ptr(eax + 4))?;
     a.push(eax)?;
-    a.call(u64::from(game.change_target))?;
+    a.call(u64::from(change_target))?;
     a.add(esp, 8)?;
     a.jmp(end)
 }
 
 /// Slot: `+4` x, `+8` y, `+0xC` 0. The function gets the address of these three.
 // GWA2_Assembly.au3: AssemblerCreateMapCommands, CommandMove
-fn call_move(a: &mut CodeAssembler, game: &HookAddresses, end: CodeLabel) -> Result<(), IcedError> {
+fn call_move(a: &mut CodeAssembler, game: &Game, end: CodeLabel) -> Result<(), IcedError> {
+    let Some(move_to) = game.move_to else {
+        return a.jmp(end);
+    };
     a.lea(eax, ptr(eax + 4))?;
     a.push(eax)?;
-    a.call(u64::from(game.move_to))?;
+    a.call(u64::from(move_to))?;
     a.pop(eax)?;
     a.jmp(end)
 }
