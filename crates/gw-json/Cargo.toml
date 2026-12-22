@@ -1,0 +1,23 @@
+[package]
+name = "gw-json"
+description = "Reads, checks and plays JSON bots"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+gw-api.workspace = true
+gw-core.workspace = true
+gw-data.workspace = true
+gw-engine.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+gw-sim.workspace = true
+
+[lints]
+workspace = true
