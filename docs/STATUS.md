@@ -4,15 +4,15 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 
 | Package | State | Branch | Waits for |
 |---|---|---|---|
-| A1 Workspace | merged | `claude/project-thread-74b1p5` | |
-| A2 Shared interfaces | merged | `claude/project-thread-74b1p5` | |
-| B1 Pattern scanner | running | | |
-| B2 Injected code and queue | waiting | | a free agent |
-| B3 ID tables | running | | |
-| B4 JSON bots: reading | waiting | | a free agent |
-| B5 Simulated game | running | | |
-| B6 Window | waiting | | B5, and B4 for the bot list |
-| C1 Attach and read | waiting | | B1 |
+| A1 Workspace | merged | `main` | |
+| A2 Shared interfaces | merged | `main` | |
+| B1 Pattern scanner | merged | `main` | |
+| B2 Injected code and queue | running | | |
+| B3 ID tables | merged | `main` | |
+| B4 JSON bots: reading | running | | |
+| B5 Simulated game | merged | `main` | |
+| B6 Window | waiting | | B4 for the bot list |
+| C1 Attach and read | running | | gate 1 when it is built |
 | C2 Hook and first commands | waiting | | B2, gate 1 |
 | D1 Travel, NPCs, vanquish state | waiting | | gate 2, B3, B5 |
 | D2 Moving and fighting | waiting | | A2, B5 |
@@ -40,6 +40,28 @@ Ported as it is, unless noted.
   returns all kinds and leaves the choice to the caller.
 - `GetAreaVanquished` (`GWA2.au3`) also says yes when the number of foes cannot be read. Here that is an error.
 - `GetHeroCount` (`GWA2.au3`) counts the heroes of other players too.
+- `ResolveDirectBranchTarget` (`Utils.au3`) uses `And` instead of `BitAND`: a short jump back gets a wrong address. Only
+  `remove_friend` uses it. Correct it in `scan/steps.rs` before that command is built, because calling a wrong address can crash.
+- The scan never compares a byte that did not match as a new beginning, so `56 8B` is not found in `56 56 8B`.
+- Only the first place of an assertion text counts, even inside a longer text. `frame` is the likeliest to go wrong.
+- `$MAP_IDS` and `$QUEST_IDS` list some names twice, so one map and eight quests have no display name.
+- 20 upgrade patterns in `Utils-Items_Modstructs.au3` have 7 digits instead of 8. Check them before the loot package.
+- Some materials and shields share an item ID, such as 942. Loot cannot go by the ID alone.
+
+## Only the game can show
+
+For gate 1:
+
+- Whether all 60 patterns are found (`Scan.missing`), and the addresses match those of the AutoIt version.
+- Whether a partly readable piece of memory gives its readable part.
+
+For later gates, `gw-sim` assumes these:
+
+- While a map loads, party, target, skill bars and vanquish cannot be read, and the map ID changes halfway.
+- After resigning the party is defeated after a moment while the player lives.
+- A skill used out of range makes the player walk to the target first.
+- The vanquish counts are 0 in normal mode. So check hard mode too, or a run in normal mode looks finished (D1).
+- A party whose only way to revive is a Resurrection Signet counts as wiped for the bot but not for the game (D2).
 
 ## Open questions
 
