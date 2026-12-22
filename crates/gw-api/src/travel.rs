@@ -280,7 +280,7 @@ mod tests {
     use super::*;
     use crate::wait::tests::{count, play};
     use gw_core::Control;
-    use gw_sim::{Map, Scenario, Sim, Value, ms};
+    use gw_sim::{Map, Scenario, Sim, ms};
 
     // Aspenwood Gate, Cavalon and Mount Qinkai
     const GATE: MapId = MapId(389);
@@ -407,11 +407,13 @@ mod tests {
 
     #[test]
     fn waits_until_the_map_and_its_agents_are_there() {
-        let sim = from_town().at(ms(1_000), |world| world.change_map(FIELD));
-        let sim = sim.start();
-        sim.world(|world| world.delay(Value::Map, ms(700)));
+        // The map ID changes after 11 s, the agents are there after 21 s
+        let sim = from_town()
+            .loading(ms(20_000))
+            .at(ms(1_000), |world| world.change_map(FIELD))
+            .start();
         let session = play(&sim);
-        wait_for_map(&session, FIELD, ms(10_000)).unwrap();
+        wait_for_map(&session, FIELD, ms(30_000)).unwrap();
         assert!(session.player().is_ok());
 
         let error = wait_for_map(&session, TOWN, ms(10_000)).unwrap_err();
