@@ -1,1 +1,154 @@
 //! Map, travelling, difficulty and the state of a vanquish.
+
+use gw_core::{Error, Factions, Instance, MapId, MapState, Result, Vanquish};
+use gw_memory::Memory;
+
+use crate::GameClient;
+use crate::client::{MemoryResult, unreadable};
+
+impl<M: Memory> GameClient<M> {
+    pub(crate) fn read_map(&self) -> Result<MapState> {
+        // GWA2.au3: GetMapID
+        let id = self.read_chain(&[0, 0x18, 0x44, 0x198]);
+        let id = MapId(id.map_err(unreadable("the map"))?);
+        let instance = self.read_instance()?;
+        // GWA2.au3: WaitMapLoading and GetMapIsLoaded
+        let loaded = match self.loaded_player()? {
+            Some(player) => self
+                .agent_pointer(player)
+                .map_err(unreadable("the player"))?
+                .is_some(),
+            None => false,
+        };
+        Ok(MapState {
+            id,
+            instance,
+            loaded,
+        })
+    }
+
+    // GWA2.au3: GetMapType
+    pub(crate) fn read_instance(&self) -> Result<Instance> {
+        let address = self.addresses.instance_info.wrapping_add(4);
+        let kind = self.memory.read_u32(address);
+        match kind.map_err(unreadable("the kind of the map"))? {
+            0 => Ok(Instance::Outpost),
+            1 => Ok(Instance::Explorable),
+            2 => Ok(Instance::Loading),
+            other => Err(Error::Unreadable(format!(
+                "the kind of the map: {other} is unknown"
+            ))),
+        }
+    }
+
+    // GWA2.au3: GetFoesKilled, GetFoesToKill
+    pub(crate) fn read_vanquish(&self) -> Result<Vanquish> {
+        self.check_loaded()?;
+        let read = || -> MemoryResult<_> {
+            Ok(Vanquish {
+                killed: self.read_chain(&[0, 0x18, 0x2C, 0x84C])?,
+                left: self.read_chain(&[0, 0x18, 0x2C, 0x850])?,
+            })
+        };
+        read().map_err(unreadable("the number of foes"))
+    }
+
+    // GWA2.au3: GetKurzickFaction, GetMaxKurzickFaction, GetLuxonFaction, GetMaxLuxonFaction, GetFaction
+    pub(crate) fn read_factions(&self) -> Result<Factions> {
+        let faction = |offset| self.read_chain(&[0, 0x18, 0x2C, offset]);
+        let read = || -> MemoryResult<_> {
+            Ok(Factions {
+                kurzick: faction(0x748)?,
+                kurzick_max: faction(0x7B8)?,
+                luxon: faction(0x758)?,
+                luxon_max: faction(0x7BC)?,
+            })
+        };
+        read().map_err(unreadable("the faction points"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::FakeGame;
+    use gw_core::Game;
+
+    #[test]
+    fn a_map_is_loaded_when_everything_is_there() {
+        let game = FakeGame::new();
+        let map = MapState {
+            id: MapId(200),
+            instance: Instance::Explorable,
+            loaded: true,
+        };
+        assert_eq!(game.client().map(), Ok(map));
+
+        // Each alone means that the map is not there yet
+        for (address, value) in [
+            (FakeGame::MY_ID, 0),
+            (FakeGame::MAX_AGENTS, 0),
+            (FakeGame::agent_slot(FakeGame::PLAYER), 0),
+        ] {
+            let game = FakeGame::new();
+            game.set(address, value);
+            let map = MapState {
+                loaded: false,
+                ..map
+            };
+            assert_eq!(game.client().map(), Ok(map), "{address:#x}");
+        }
+    }
+
+    #[test]
+    fn nothing_of_the_old_map_is_shown_while_loading() {
+        let game = FakeGame::new();
+        // The values of the old map are still in memory
+        game.set(FakeGame::INSTANCE_INFO + 4, 2);
+        let client = game.client();
+
+        let map = client.map().unwrap();
+        assert_eq!((map.instance, map.loaded), (Instance::Loading, false));
+        assert_eq!(client.player_id(), Err(Error::NotLoaded));
+        assert_eq!(client.agent(FakeGame::PLAYER), Ok(None));
+        assert_eq!(client.agents(), Ok(vec![]));
+        assert_eq!(client.target(), Err(Error::NotLoaded));
+        assert_eq!(client.party(), Err(Error::NotLoaded));
+        assert_eq!(client.vanquish(), Err(Error::NotLoaded));
+        let skillbar = client.skillbar(gw_core::Member::Player);
+        assert_eq!(skillbar, Err(Error::NotLoaded));
+    }
+
+    #[test]
+    fn an_unknown_kind_of_map_is_an_error() {
+        let game = FakeGame::new();
+        game.set(FakeGame::INSTANCE_INFO + 4, 7);
+        assert!(game.client().map().unwrap_err().is_passing());
+    }
+
+    #[test]
+    fn unreadable_counts_of_foes_do_not_look_like_a_finished_vanquish() {
+        let game = FakeGame::new();
+        assert_eq!(
+            game.client().vanquish(),
+            Ok(Vanquish {
+                killed: 12,
+                left: 130
+            })
+        );
+        game.set(FakeGame::GAME_CONTEXT + 0x2C, 0);
+        let error = game.client().vanquish().unwrap_err();
+        assert!(matches!(error, Error::Unreadable(what) if what.contains("the number of foes")));
+    }
+
+    #[test]
+    fn faction_points_are_not_mixed_up() {
+        let factions = Factions {
+            kurzick: 1000,
+            kurzick_max: 20000,
+            luxon: 3000,
+            luxon_max: 40000,
+        };
+        assert_eq!(FakeGame::new().client().factions(), Ok(factions));
+    }
+}
