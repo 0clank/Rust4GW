@@ -1,0 +1,12 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Misspelled",
+	"category": "Farms",
+	"duration": 3,
+	"start": "ASPENWOOD_GAET_LUXON",
+	"party": {"team": "keep"},
+	"actions": [
+		{"do": "clear", "at": [-11400]}
+	]
+}
