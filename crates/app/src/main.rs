@@ -3,26 +3,50 @@
 // No console window next to it on Windows
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
-use gpui::{App, Context, Window, WindowOptions, div, prelude::*, rgb};
+mod bots;
+mod hub;
+mod log;
+mod player;
+mod settings;
+mod style;
+#[cfg(test)]
+mod tests;
+mod view;
+mod worker;
 
-struct Hub;
+use std::sync::Arc;
 
-impl Render for Hub {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .size_full()
-            .flex()
-            .items_center()
-            .justify_center()
-            .bg(rgb(0x1e1e1e))
-            .text_color(rgb(0xe0e0e0))
-            .child("Rust4GW: nothing to play yet.")
-    }
-}
+use gpui::{App, Bounds, TitlebarOptions, WindowBounds, WindowOptions, prelude::*, px, size};
+use gw_api::GameClients;
+
+use crate::hub::{Hub, Parts};
+use crate::view::HubView;
 
 fn main() {
+    let (hub, messages) = Hub::new(Parts {
+        home: bots::home(),
+        simulated: Arc::new(gw_sim::demo::clients()),
+        real: Arc::new(GameClients),
+        player: player::stand_in(),
+    });
     gpui_platform::application().run(|cx: &mut App| {
-        let window = cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Hub));
+        view::bind_keys(cx);
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
+                None,
+                size(px(1040.), px(720.)),
+                cx,
+            ))),
+            window_min_size: Some(size(px(760.), px(480.))),
+            titlebar: Some(TitlebarOptions {
+                title: Some("Rust4GW".into()),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let window = cx.open_window(options, |window, cx| {
+            cx.new(|cx| HubView::new(hub, messages, window, cx))
+        });
         cx.spawn(async move |cx| {
             if let Err(error) = window.await {
                 eprintln!("The window could not be opened: {error}");

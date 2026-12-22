@@ -1,0 +1,19 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Mount Qinkai",
+	"category": "Vanquish",
+	"description": "Needs a hero team that clears hard mode easily, and a build that can be played from skill 1 to 8.",
+	"duration": 20,
+	"free_slots": 10,
+	"start": "ASPENWOOD_GATE_LUXON",
+	"mode": "hard",
+	"faction": "luxon",
+	"party": {"team": "keep"},
+	"fight": {"range": 1500, "chase": true, "chests": false},
+	"actions": [
+		{"do": "exit", "at": [-5493, 13712], "map": "MOUNT_QINKAI"},
+		{"do": "clear", "note": "Yetis", "at": [-11400, -9000]},
+		{"do": "check_vanquished"}
+	]
+}
