@@ -14,7 +14,8 @@ gw-core.workspace = true
 gw-data.workspace = true
 gw-engine.workspace = true
 serde.workspace = true
-serde_json.workspace = true
+# raw_value tells where in the file a value is
+serde_json = { workspace = true, features = ["raw_value"] }
 thiserror.workspace = true
 
 [dev-dependencies]

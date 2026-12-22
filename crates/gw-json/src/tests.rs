@@ -1,0 +1,673 @@
+//! Reads whole files, as the window and the player do.
+
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use gw_core::{DialogId, HeroId, MapId, ModelId, Position, Profession, SkillSlot};
+
+use crate::format::*;
+use crate::{File, Mistake, read_file, read_text};
+
+/// 1 June 1970: no festival.
+fn june() -> SystemTime {
+    UNIX_EPOCH + Duration::from_secs(151 * 24 * 60 * 60)
+}
+
+/// 25 December 1970.
+fn christmas() -> SystemTime {
+    UNIX_EPOCH + Duration::from_secs(358 * 24 * 60 * 60)
+}
+
+fn repository() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn read(text: &str) -> Result<File, Vec<Mistake>> {
+    read_text(text, Path::new("test.json"), june())
+}
+
+/// Place and reason of every mistake, in the order of the file.
+fn mistakes(text: &str) -> Vec<(String, String)> {
+    let mistakes = read(text).expect_err("no mistake was found");
+    let parts = mistakes.into_iter().map(|m| (m.place, m.reason));
+    parts.collect()
+}
+
+/// A bot in which only `more` can be wrong.
+fn bot(more: &str) -> String {
+    format!(
+        r#"{{"format": "BotsHub bot", "version": 1, "name": "Test", "category": "Test", "duration": 20,
+        "start": "CAVALON", {more}}}"#
+    )
+}
+
+fn bot_with(field: &str) -> String {
+    bot(&format!(r#""actions": [{{"do": "resign"}}], {field}"#))
+}
+
+fn bot_with_action(action: &str) -> String {
+    bot(&format!(r#""actions": [{action}]"#))
+}
+
+fn step_with_action(action: &str) -> String {
+    format!(
+        r#"{{"format": "BotsHub campaign step", "version": 1, "start": 642, "actions": [{action}]}}"#
+    )
+}
+
+fn read_bot(text: &str) -> Bot {
+    match read(text).expect("the file is valid").content {
+        Content::Bot(bot) => *bot,
+        Content::Step(_) => panic!("this is a step"),
+    }
+}
+
+fn read_action(text: &str) -> Action {
+    let mut actions = match read(text).expect("the file is valid").content {
+        Content::Step(step) => step.actions,
+        Content::Bot(bot) => match bot.play {
+            Play::Actions(actions) => actions,
+            Play::Script(_) => panic!("this has a script"),
+        },
+    };
+    actions.remove(0)
+}
+
+/// The only mistake is at this place, and its reason has this text.
+#[track_caller]
+fn assert_mistake(text: &str, place: &str, reason: &str) {
+    let found = mistakes(text);
+    assert!(
+        matches!(&found[..], [(p, r)] if p == place && r.contains(reason)),
+        "expected {place}: {reason}\nfound {found:#?}"
+    );
+}
+
+#[test]
+fn reads_the_example_with_every_field() {
+    let path = repository().join("docs/bot-example.json");
+    let file = read_file(&path, june()).unwrap();
+    let Content::Bot(bot) = file.content else {
+        panic!("it is a bot");
+    };
+    assert_eq!(bot.max_duration, Duration::from_secs(40 * 60));
+    assert_eq!(bot.mode, Mode::Hard);
+    assert_eq!(bot.title, gw_data::TITLES.id("LIGHTBRINGER_TITLE"));
+    // GWA2_ID_Items.au3: ID_ESSENCE_OF_CELERITY is 24859
+    let celerity = ModelId(24859);
+    assert!(
+        bot.consumables
+            .items
+            .contains(&(celerity, Permission::Required))
+    );
+
+    let [morgahn, spirits, pyre, monk] = &bot.party.heroes[..] else {
+        panic!("there are 4 heroes");
+    };
+    assert_eq!(morgahn.heroes[0].id, HeroId(11));
+    assert_eq!(morgahn.disabled_skills.len(), 8);
+    assert_eq!(spirits.heroes.len(), 2);
+    assert_eq!(
+        spirits.disabled_skills,
+        [1, 5].map(|slot| SkillSlot::new(slot).unwrap())
+    );
+    assert_eq!(pyre.with, Some(Profession::Warrior));
+    assert!(monk.heroes.is_empty());
+    assert_eq!(monk.profession, Some(Profession::Monk));
+
+    // The first variant changes the mode, the second an item inside of `use`, and nothing else
+    let [normal, celerity_allowed] = &bot.variants[..] else {
+        panic!("there are 2 variants");
+    };
+    assert_eq!(normal.bot.mode, Mode::Normal);
+    assert_eq!(normal.bot.consumables, bot.consumables);
+    let changed = &celerity_allowed.bot;
+    assert_eq!(changed.mode, Mode::Hard);
+    assert_eq!(changed.consumables.conset, Some(Permission::Allowed));
+    assert_eq!(changed.consumables.items.len(), 2);
+    assert!(
+        changed
+            .consumables
+            .items
+            .contains(&(celerity, Permission::Allowed))
+    );
+
+    let Play::Actions(actions) = &bot.play else {
+        panic!("it has actions");
+    };
+    assert_eq!(actions.len(), 22);
+    let leftovers = &actions[4];
+    assert_eq!(leftovers.fight.range, 2500.0);
+    assert!(leftovers.fight.chase && !leftovers.fight.chests);
+    // Here `loot` is an item, not whether to pick up items
+    assert!(matches!(
+        &actions[5].kind,
+        ActionKind::Route {
+            loot: Some(ModelId(1234)),
+            ..
+        }
+    ));
+    assert!(actions[5].fight.loot);
+}
+
+#[test]
+fn reads_the_examples_in_the_description_of_the_format() {
+    let text = std::fs::read_to_string(repository().join("docs/bot-format.md")).unwrap();
+    let blocks = text.split("```json").skip(1);
+    let blocks = blocks.map(|block| block.split("```").next().unwrap());
+    let bots: Vec<_> = blocks
+        .filter(|block| block.contains("\"format\""))
+        .collect();
+    assert_eq!(bots.len(), 2);
+    for bot in bots {
+        assert_eq!(read(bot).err(), None);
+    }
+}
+
+/// `None` with a message if the original is not there.
+fn campaign_steps() -> Option<Vec<PathBuf>> {
+    let folder = repository().join("reference/BotsHub/src/campaign");
+    let Ok(files) = std::fs::read_dir(folder) else {
+        eprintln!(
+            "SKIPPED: reference/BotsHub is empty, run git submodule update --init reference/BotsHub"
+        );
+        return None;
+    };
+    let mut files: Vec<_> = files
+        .map(|file| file.unwrap().path())
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|extension| extension == "json")
+        })
+        .collect();
+    files.sort();
+    Some(files)
+}
+
+#[test]
+fn reads_all_campaign_steps() {
+    let Some(files) = campaign_steps() else {
+        return;
+    };
+    assert_eq!(files.len(), 29);
+    let found: Vec<_> = files
+        .iter()
+        .filter_map(|path| read_file(path, june()).err())
+        .flatten()
+        .map(|mistake| mistake.to_string())
+        .collect();
+    assert_eq!(found, [""; 0]);
+}
+
+#[test]
+fn a_step_has_the_defaults_of_the_original() {
+    let action = read_action(&step_with_action(r#"{"do": "hold", "at": [1, 2]}"#));
+    let expected = ActionKind::Hold {
+        at: Position::new(1.0, 2.0),
+        radius: 2500.0,
+        timeout: Duration::from_secs(600),
+        quiet: None,
+    };
+    assert_eq!(action.kind, expected);
+    // AutoSweep.au3: AUTO_SWEEP_FIGHT_TIMEOUT_MS
+    assert_eq!(action.fight.timeout, Duration::from_secs(180));
+
+    let action = read_action(&step_with_action(
+        r#"{"do": "follow", "model": 5, "until": [1, 2]}"#,
+    ));
+    let expected = ActionKind::Follow {
+        model: ModelId(5),
+        at: None,
+        until: Position::new(1.0, 2.0),
+        radius: 800.0,
+        range: 240.0,
+        timeout: Duration::from_secs(600),
+    };
+    assert_eq!(action.kind, expected);
+}
+
+#[test]
+fn dialogs_are_hexadecimal() {
+    let talk = r#"{"do": "talk", "model": 5, "dialogs": ["0x831801", 132], "expect": "cinematic"}"#;
+    let expected = ActionKind::Talk {
+        at: None,
+        model: Some(ModelId(5)),
+        dialogs: vec![DialogId(0x831801), DialogId(0x84)],
+        expect: Some(Expect::Cinematic),
+    };
+    assert_eq!(read_action(&step_with_action(talk)).kind, expected);
+    let talk = r#"{"do": "talk", "model": 5, "dialogs": ["84"]}"#;
+    assert_mistake(&step_with_action(talk), "actions[0].dialogs[0]", "\"84\"");
+}
+
+#[test]
+fn a_town_is_the_version_that_is_open() {
+    // 642 is the Eye of the North, and 821 its Wintersday version
+    let text = step_with_action(r#"{"do": "travel", "map": 55}"#);
+    let start = |now| match read_text(&text, Path::new(""), now).unwrap().content {
+        Content::Step(step) => (step.start, step.actions[0].kind.clone()),
+        Content::Bot(_) => panic!("it is a step"),
+    };
+    let travel = |map| ActionKind::Travel { map: MapId(map) };
+    assert_eq!(start(june()), (MapId(642), travel(55)));
+    assert_eq!(start(christmas()), (MapId(821), travel(809)));
+}
+
+#[test]
+fn an_action_changes_the_defaults_of_the_file_and_those_change_the_ones_of_the_format() {
+    let bot = read_bot(&bot(r#""fight": {"chase": true, "range": "earshot"},
+        "actions": [{"do": "clear", "at": [0, 0], "range": 700, "loot": false}, {"do": "resign"}]"#));
+    let file = Fight {
+        range: 1000.0,
+        timeout: Duration::from_secs(300),
+        chase: true,
+        call_target: true,
+        flag_heroes: false,
+        approach_first: false,
+        loot: true,
+        chests: true,
+    };
+    assert_eq!(bot.fight, file);
+    let Play::Actions(actions) = bot.play else {
+        panic!("it has actions");
+    };
+    let own = Fight {
+        range: 700.0,
+        loot: false,
+        ..file
+    };
+    assert_eq!(actions[0].fight, own);
+    assert_eq!(actions[1].fight, file);
+}
+
+#[test]
+fn a_mistake_names_file_line_place_and_reason() {
+    let text = "{\n\"format\": \"BotsHub campaign step\",\n\"start\": 642,\n\"actions\": [\n\
+        {\"do\": \"drop\"},\n{\"do\": \"exit\",\n\"map\": \"MOUNT_QUINKAI\"}\n]\n}";
+    let found = read_text(text, Path::new("folder/step.json"), june()).unwrap_err();
+    let found: Vec<_> = found.iter().map(ToString::to_string).collect();
+    // The missing field has the line of its action
+    let expected = [
+        "folder/step.json:6: actions[1].at: is missing",
+        "folder/step.json:7: actions[1].map: there is no map \"MOUNT_QUINKAI\"",
+    ];
+    assert_eq!(found, expected);
+}
+
+#[test]
+fn a_file_that_is_not_json_names_the_line() {
+    let found = read("{\n\"format\": \"BotsHub bot\"\n\"version\": 1}").unwrap_err();
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].line, Some(3));
+    assert!(found[0].reason.contains("not valid JSON"));
+    assert_eq!(read("").unwrap_err().len(), 1);
+}
+
+#[test]
+fn a_file_that_cannot_be_opened_is_a_mistake() {
+    let path = repository().join("docs/no such bot.json");
+    let found = read_file(&path, june()).unwrap_err();
+    assert_eq!(
+        (found.len(), &found[0].file, found[0].line),
+        (1, &path, None)
+    );
+}
+
+#[test]
+fn some_editors_mark_the_start_of_a_file() {
+    let text = format!("\u{feff}{}", step_with_action(r#"{"do": "drop"}"#));
+    assert_eq!(read(&text).err(), None);
+}
+
+#[test]
+fn finds_all_mistakes_at_once() {
+    let text = r#"{
+        "format": "BotsHub bot", "version": 1, "name": "Test", "category": "Test",
+        "duration": "long",
+        "start": 9999,
+        "strat": 1,
+        "party": {"size": 0},
+        "actions": [
+            {"do": "exit", "at": [1], "map": 1.5, "nots": ""},
+            {"do": "jump"},
+            {"do": "wait"}
+        ]
+    }"#;
+    let found = mistakes(text);
+    let places: Vec<_> = found.iter().map(|(place, _)| &**place).collect();
+    let expected = [
+        "duration",
+        "start",
+        "strat",
+        "party.size",
+        "actions[0].at",
+        "actions[0].map",
+        "actions[0].nots",
+        "actions[1].do",
+        "actions[2].seconds",
+    ];
+    assert_eq!(places, expected);
+}
+
+#[test]
+fn a_missing_field_is_a_mistake() {
+    assert_mistake(
+        &bot_with_action(r#"{"at": [0, 0]}"#),
+        "actions[0].do",
+        "is missing",
+    );
+    assert_mistake(
+        &step_with_action(r#"{"do": "talk"}"#),
+        "actions[0]",
+        "`at` or `model`",
+    );
+    assert_mistake(
+        &bot_with(r#""party": {"team": "bot"}"#),
+        "party.heroes",
+        "is missing",
+    );
+    assert_mistake(
+        &bot_with(r#""party": {"team": "bot", "heroes": [{"with": "monk"}]}"#),
+        "party.heroes[0]",
+        "`hero` or `profession`",
+    );
+    let found = mistakes(r#"{"format": "BotsHub bot"}"#);
+    let places: Vec<_> = found.iter().map(|(place, _)| &**place).collect();
+    let expected = ["version", "name", "category", "duration", "start", ""];
+    assert_eq!(places, expected);
+}
+
+#[test]
+fn an_unknown_field_is_a_mistake() {
+    let action = r#"{"do": "clear", "at": [0, 0], "rang": 1500}"#;
+    assert_mistake(&bot_with_action(action), "actions[0].rang", "range");
+    assert_mistake(
+        &bot_with(r#""fight": {"Chase": true}"#),
+        "fight.Chase",
+        "chase",
+    );
+    assert_mistake(
+        &bot_with(r#""use": {"BIRTHDAY_CUPCAKE": "allowed"}"#),
+        "use.BIRTHDAY_CUPCAKE",
+        "items",
+    );
+}
+
+#[test]
+fn a_field_that_is_there_twice_is_a_mistake() {
+    let action = r#"{"do": "wait", "seconds": 5, "seconds": 6}"#;
+    assert_mistake(
+        &bot_with_action(action),
+        "actions[0].seconds",
+        "more than once",
+    );
+}
+
+#[test]
+fn a_wrong_type_is_a_mistake() {
+    assert_mistake(
+        &bot_with(r#""fight": {"chase": "true"}"#),
+        "fight.chase",
+        "true or false",
+    );
+    assert_mistake(
+        &bot_with(r#""fight": {"range": "far"}"#),
+        "fight.range",
+        "\"far\"",
+    );
+    assert_mistake(
+        &bot_with(r#""free_slots": -1"#),
+        "free_slots",
+        "whole number",
+    );
+    assert_mistake(&bot_with(r#""description": null"#), "description", "a text");
+    assert_mistake(&bot(r#""actions": {}"#), "actions", "a list");
+    assert_mistake("[]", "", "an object");
+    let wait = |seconds| bot_with_action(&format!(r#"{{"do": "wait", "seconds": {seconds}}}"#));
+    // More than a time can hold must not crash either
+    for seconds in ["0", "-5", "1e300", "\"5\""] {
+        assert_mistake(&wait(seconds), "actions[0].seconds", "seconds above 0");
+    }
+}
+
+#[test]
+fn unknown_names_are_mistakes() {
+    let items = r#""use": {"items": {"BIRTHDAY_CAKE": "allowed"}}"#;
+    assert_mistake(&bot_with(items), "use.items.BIRTHDAY_CAKE", "no item");
+    let heroes = r#""party": {"heroes": [{"hero": ["Xandra", "Xandro"]}]}"#;
+    assert_mistake(
+        &bot_with(heroes),
+        "party.heroes[0].hero[1]",
+        "no hero \"Xandro\"",
+    );
+    let map = r#"{"do": "travel", "map": "CAVALLON"}"#;
+    assert_mistake(
+        &bot_with_action(map),
+        "actions[0].map",
+        "no map \"CAVALLON\"",
+    );
+    assert_mistake(&bot_with(r#""title": "elf""#), "title", "\"norn\"");
+    let player = r#""player": [{"profession": "paladin"}]"#;
+    assert_mistake(&bot_with(player), "player[0].profession", "profession");
+}
+
+#[test]
+fn a_title_is_named_without_its_ending() {
+    let bot = read_bot(&bot_with(r#""title": "norn""#));
+    assert_eq!(bot.title, gw_data::TITLES.id("NORN_TITLE"));
+}
+
+#[test]
+fn a_bot_has_either_actions_or_a_script() {
+    let both = r#""script": "test.py", "actions": [{"do": "resign"}]"#;
+    assert_mistake(&bot(both), "", "both");
+    assert_mistake(&bot(r#""mode": "hard""#), "", "none");
+    assert_mistake(&bot(r#""actions": []"#), "actions", "empty");
+}
+
+#[test]
+fn a_script_is_a_file_next_to_the_bot() {
+    assert_mistake(&bot(r#""script": "../other.py""#), "script", "next to");
+    // Nothing is there with this name
+    let path = std::env::temp_dir().join(format!("gw-json-{}.json", std::process::id()));
+    std::fs::write(&path, bot(r#""script": "gw-json-no-such-script.py""#)).unwrap();
+    let found = read_file(&path, june());
+    std::fs::remove_file(&path).unwrap();
+    let found = found.unwrap_err();
+    assert_eq!((found.len(), &*found[0].place), (1, "script"));
+}
+
+#[test]
+fn a_build_has_to_fit_the_profession() {
+    // Of the example: a build for a warrior
+    let build = "OQMT844QZqe4ualIXsvgmcHUeAA";
+    let player = |profession: &str, build: &str| {
+        bot_with(&format!(
+            r#""player": [{{"profession": "{profession}", "build": "{build}"}}]"#
+        ))
+    };
+    assert_eq!(read(&player("warrior", build)).err(), None);
+    let place = "player[0].build";
+    assert_mistake(
+        &player("monk", build),
+        place,
+        "for a warrior, but the character is a monk",
+    );
+    assert_mistake(&player("any", build), place, "for a warrior");
+    assert_mistake(
+        &player("warrior", &build[..20]),
+        place,
+        "its end is missing",
+    );
+
+    let hero = |hero: &str| {
+        let hero = format!(r#"{{{hero}, "build": "{build}"}}"#);
+        bot_with(&format!(r#""party": {{"heroes": [{hero}]}}"#))
+    };
+    let place = "party.heroes[0].build";
+    // Koss is a warrior, and a mercenary hero can be anything
+    assert_eq!(
+        read(&hero(r#""hero": ["Koss", "Mercenary Hero 1"]"#)).err(),
+        None
+    );
+    assert_mistake(
+        &hero(r#""hero": ["Koss", "Xandra"]"#),
+        place,
+        "Xandra is a ritualist",
+    );
+    assert_mistake(&hero(r#""profession": "monk""#), place, "a monk");
+}
+
+#[test]
+fn a_party_has_room_for_its_heroes() {
+    let party = |size, heroes: &[&str]| {
+        let heroes = heroes.join(", ");
+        bot_with(&format!(
+            r#""party": {{"size": {size}, "heroes": [{heroes}]}}"#
+        ))
+    };
+    let koss = r#"{"hero": "Koss"}"#;
+    let with_monk = r#"{"hero": "Xandra", "with": "monk"}"#;
+    let with_warrior = r#"{"hero": "Livia", "with": "warrior"}"#;
+    // Only one of the last two comes along
+    assert_eq!(
+        read(&party(3, &[koss, with_monk, with_warrior])).err(),
+        None
+    );
+    assert_mistake(
+        &party(3, &[koss, koss, with_monk]),
+        "party.heroes",
+        "3 heroes",
+    );
+    assert_mistake(&party(8, &[koss; 8]), "party.heroes", "8 heroes");
+}
+
+#[test]
+fn slots_heroes_and_weapon_sets_have_limits() {
+    let skill = r#"{"do": "hero_skill", "hero": 1, "slot": 9, "target": "player"}"#;
+    assert_mistake(
+        &bot_with_action(skill),
+        "actions[0].slot",
+        "from 1 to 8, not 9",
+    );
+    let flag = r#"{"do": "flag", "at": [0, 0], "heroes": [1, 8]}"#;
+    assert_mistake(
+        &bot_with_action(flag),
+        "actions[0].heroes[1]",
+        "from 1 to 7",
+    );
+    let weapon = r#"{"do": "weapon", "set": 0}"#;
+    assert_mistake(&bot_with_action(weapon), "actions[0].set", "from 1 to 4");
+    let heroes = r#""party": {"heroes": [{"hero": "Koss", "disabled_skills": [0]}]}"#;
+    assert_mistake(
+        &bot_with(heroes),
+        "party.heroes[0].disabled_skills[0]",
+        "from 1 to 8",
+    );
+}
+
+#[test]
+fn an_action_is_known_and_made_for_the_kind_of_file() {
+    assert_mistake(
+        &bot_with_action(r#"{"do": "claer"}"#),
+        "actions[0].do",
+        "clear",
+    );
+    let clear = r#"{"do": "clear", "at": [0, 0]}"#;
+    assert_mistake(
+        &step_with_action(clear),
+        "actions[0].do",
+        "not for this kind of file",
+    );
+    let bear = r#"{"do": "bear", "at": [0, 0]}"#;
+    assert_mistake(
+        &bot_with_action(bear),
+        "actions[0].do",
+        "not for this kind of file",
+    );
+    // Steps have no fields for fighting
+    let route = r#"{"do": "route", "points": [[0, 0]], "chase": true}"#;
+    assert_mistake(
+        &step_with_action(route),
+        "actions[0].chase",
+        "not a known field",
+    );
+}
+
+#[test]
+fn a_format_that_is_unknown_or_newer_is_not_read() {
+    let text =
+        |format, version| format!(r#"{{"format": "{format}", "version": {version}, "new": 1}}"#);
+    assert_mistake(&text("BotsHub recording", 1), "format", "BotsHub bot");
+    assert_mistake(&text("BotsHub bot", 2), "version", "newer");
+}
+
+#[test]
+fn a_variant_is_checked_like_the_bot() {
+    let text = bot_with(
+        r#""gold": "much", "variants": [
+        {"name": "One", "mode": "easy"},
+        {"fight": {"chase": 1}},
+        {"name": "Three", "category": "Farms", "variants": []}]"#,
+    );
+    let found = mistakes(&text);
+    let mut places: Vec<_> = found.iter().map(|(place, _)| &**place).collect();
+    places.sort_unstable();
+    // The gold is wrong in the bot, not in the variants
+    let expected = [
+        "gold",
+        "variants[0].mode",
+        "variants[1].fight.chase",
+        "variants[1].name",
+        "variants[2].category",
+        "variants[2].variants",
+    ];
+    assert_eq!(places, expected);
+}
+
+/// What only Mount Qinkai needs.
+const QINKAI: &str = r#""mode": "hard", "party": {"team": "keep"},
+    "fight": {"chase": true, "loot": false, "chests": false},
+    "actions": [
+        {"do": "run", "points": [[0, 0]]},
+        {"do": "exit", "at": [0, 0], "map": "MOUNT_QINKAI"},
+        {"do": "blessing", "at": [0, 0], "faction": "luxon"},
+        {"do": "clear", "at": [0, 0], "range": "spirit"},
+        {"do": "check_vanquished"}"#;
+
+fn not_built_yet(text: &str) -> Vec<(String, Option<usize>)> {
+    let parts = read(text).expect("the file is valid").not_built_yet();
+    parts
+        .into_iter()
+        .map(|part| (part.place, part.line))
+        .collect()
+}
+
+#[test]
+fn what_mount_qinkai_needs_can_be_played() {
+    assert_eq!(not_built_yet(&bot(&format!("{QINKAI}]"))), []);
+}
+
+#[test]
+fn names_what_cannot_be_played_yet() {
+    let more = ",\n{\"do\": \"wait\", \"seconds\": 1},\n{\"do\": \"clear\", \"at\": [0, 0], \"loot\": true}]";
+    let found = not_built_yet(&bot(&format!("{QINKAI}{more}, \"gold\": 5")));
+    // `bot` starts with two lines, the second one with QINKAI in it
+    let expected = [("gold", 11), ("actions[5].do", 10), ("actions[6].loot", 11)];
+    assert_eq!(
+        found,
+        expected.map(|(place, line)| (place.to_string(), Some(line)))
+    );
+
+    // Everything that a bot does without saying so counts
+    let places: Vec<_> = not_built_yet(&bot(r#""script": "test.py""#))
+        .into_iter()
+        .map(|(place, _)| place)
+        .collect();
+    assert_eq!(
+        places,
+        ["party.team", "fight.loot", "fight.chests", "script"]
+    );
+
+    assert!(!not_built_yet(&step_with_action(r#"{"do": "drop"}"#)).is_empty());
+}
