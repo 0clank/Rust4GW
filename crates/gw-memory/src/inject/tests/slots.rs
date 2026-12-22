@@ -1,0 +1,134 @@
+//! What is written into a slot for each command.
+
+use gw_core::{
+    AgentId, Command, DialogId, Difficulty, District, Error, HeroIndex, MapId, Position, SkillSlot,
+};
+
+use super::game::{FakeGame, QUEUE, entry};
+use crate::inject::{Entry, Hook};
+
+/// The first `numbers.len()` numbers of the slot, without the handler. The rest has to be untouched.
+fn check(command: &Command, handler: fn(&Hook) -> u32, numbers: &[u32]) {
+    let game = FakeGame::new();
+    let mut hook = game.install().unwrap();
+    for offset in (4..256).step_by(4) {
+        game.set(QUEUE + offset, 0xEEEE_EEEE);
+    }
+    hook.send(&game, &entry(command)).unwrap();
+
+    assert_eq!(game.number(QUEUE), handler(&hook), "{command:?}");
+    let slot: Vec<u32> = (1..64).map(|i| game.number(QUEUE + 4 * i)).collect();
+    let (written, rest) = slot.split_at(numbers.len());
+    assert_eq!(written, numbers, "{command:?}");
+    assert!(rest.iter().all(|n| *n == 0xEEEE_EEEE), "{command:?}");
+}
+
+/// PACKET_STRUCT: size, header and always ten values.
+fn check_packet(command: &Command, size: u32, header: u32, values: &[u32]) {
+    let mut numbers = vec![size, header];
+    numbers.extend(values);
+    numbers.resize(12, 0);
+    check(command, |hook| hook.handlers.packet_send, &numbers);
+}
+
+// Sizes, headers and values as in the functions of GWA2.au3 and in GWA2_Headers.au3
+#[test]
+fn packets() {
+    let agent = AgentId(0x77);
+    check_packet(&Command::CancelAction, 0x4, 0x28, &[]);
+    check_packet(&Command::CallTarget(agent), 0xC, 0x23, &[0xA, 0x77]);
+    check_packet(&Command::Attack(agent), 0xC, 0x26, &[0x77, 0]);
+    check_packet(&Command::TalkTo(agent), 0xC, 0x39, &[0x77]);
+    check_packet(&Command::Dialog(DialogId(0x84)), 0x8, 0x3B, &[0x84]);
+    check_packet(&Command::ReturnToOutpost, 0x4, 0xA7, &[]);
+    let mode = Command::SetDifficulty;
+    check_packet(&mode(Difficulty::Normal), 0x8, 0x9B, &[0]);
+    check_packet(&mode(Difficulty::Hard), 0x8, 0x9B, &[1]);
+}
+
+#[test]
+fn travel_goes_to_district_0() {
+    let travel = |district: District| Command::Travel {
+        map: MapId(0x1C1),
+        region: district.region(),
+        language: district.language(),
+    };
+    let german = travel(District::German);
+    check_packet(&german, 0x18, 0xB1, &[0x1C1, 2, 0, 3, 0]);
+    let international = travel(District::International);
+    check_packet(&international, 0x18, 0xB1, &[0x1C1, 0xFFFF_FFFE, 0, 0, 0]);
+}
+
+#[test]
+fn flags_are_set_and_removed_for_the_agent_of_the_hero() {
+    let hero = HeroIndex::new(2).unwrap();
+    let at = Some(Position::new(1.0, -2.0));
+    let flag = Command::FlagHero { hero, at };
+    let values = [0x62, 0x3F80_0000, 0xC000_0000, 0];
+    check_packet(&flag, 0x14, 0x1A, &values);
+    let unflag = Command::FlagHero { hero, at: None };
+    let values = [0x62, 0x7F80_0000, 0x7F80_0000, 0];
+    check_packet(&unflag, 0x14, 0x1A, &values);
+}
+
+#[test]
+fn commands_with_their_own_handler() {
+    check(
+        &Command::Move(Position::new(1.0, -2.0)),
+        |hook| hook.handlers.move_to,
+        &[0x3F80_0000, 0xC000_0000, 0],
+    );
+    check(
+        &Command::ChangeTarget(AgentId(0x77)),
+        |hook| hook.handlers.change_target,
+        &[0x77],
+    );
+    // Player, slot from 0, target, whether to call it
+    let slot = SkillSlot::new(8).unwrap();
+    let skill = |target| Command::UseSkill { slot, target };
+    let handler = |hook: &Hook| hook.handlers.use_skill;
+    check(&skill(Some(AgentId(0x77))), handler, &[0x51, 7, 0x77, 0]);
+    check(&skill(None), handler, &[0x51, 7, 0x51, 0]);
+}
+
+#[test]
+fn resigning_is_a_chat_message() {
+    let game = FakeGame::new();
+    let mut hook = game.install().unwrap();
+    for offset in (4..256).step_by(4) {
+        game.set(QUEUE + offset, 0xEEEE_EEEE);
+    }
+    hook.send(&game, &entry(&Command::Resign)).unwrap();
+
+    assert_eq!(game.number(QUEUE), hook.handlers.send_chat);
+    assert_eq!(game.number(QUEUE + 4), 0x64);
+    // The original does not write here
+    assert_eq!(game.number(QUEUE + 8), 0xEEEE_EEEE);
+    // 122 UTF-16 units fill the slot
+    let mut text = b"/\0r\0e\0s\0i\0g\0n\0".to_vec();
+    text.resize(244, 0);
+    assert_eq!(game.bytes(QUEUE + 12, 244), text);
+    assert_eq!(game.number(QUEUE + 256), 0);
+}
+
+#[test]
+fn moving_and_skills_need_a_player_and_flags_a_hero() {
+    let new = |command: &Command| {
+        Entry::new(
+            command,
+            || Err(Error::NotLoaded),
+            |_| Err(Error::Unreadable("hero 2".to_owned())),
+        )
+    };
+    let slot = SkillSlot::new(1).unwrap();
+    let hero = HeroIndex::new(2).unwrap();
+    let target = Some(AgentId(1));
+    let not_loaded = Err(Error::NotLoaded);
+    assert_eq!(new(&Command::Move(Position::default())), not_loaded);
+    assert_eq!(new(&Command::UseSkill { slot, target }), not_loaded);
+    assert_eq!(
+        new(&Command::FlagHero { hero, at: None }),
+        Err(Error::Unreadable("hero 2".to_owned()))
+    );
+    assert!(new(&Command::Resign).is_ok());
+}
