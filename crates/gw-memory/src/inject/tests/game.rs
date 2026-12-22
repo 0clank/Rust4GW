@@ -1,0 +1,147 @@
+//! A made-up game client that can be modified.
+
+use std::ops::Range;
+use std::sync::Mutex;
+
+use gw_core::{AgentId, Command, HeroIndex};
+
+use crate::fake::FakeMemory;
+use crate::inject::{CodeMemory, Entry, Hook, HookAddresses, InjectError};
+use crate::process::Regions;
+use crate::{Memory, MemoryError};
+
+pub const MODULE: u32 = 0x0040_0000;
+pub const MAIN_START: u32 = 0x0045_6700;
+pub const BLOCK: u32 = 0x0A00_0000;
+/// By hand from the layout of the block.
+pub const SAVED_INDEX: u32 = BLOCK + 0x1000;
+pub const COUNTER: u32 = BLOCK + 0x1004;
+pub const QUEUE: u32 = BLOCK + 0x1100;
+
+pub const ADDRESSES: HookAddresses = HookAddresses {
+    base_pointer: 0x00B0_0000,
+    environment: 0x00B0_0010,
+    packet_location: 0x00B0_0020,
+    packet_send: 0x0050_1000,
+    use_skill: 0x0050_2000,
+    change_target: 0x0050_3000,
+    move_to: 0x0050_4000,
+    main_start: MAIN_START,
+    main_return: MAIN_START + 5,
+};
+
+/// `mov ebp,esp` and `fld dword[ebp+8]`
+pub const UNCHANGED: [u8; 5] = [0x8B, 0xEC, 0xD9, 0x45, 0x08];
+
+pub const PLAYER: AgentId = AgentId(0x51);
+
+#[derive(Default)]
+pub struct FakeGame {
+    pub memory: FakeMemory,
+    regions: Mutex<Vec<Range<u32>>>,
+    /// Address and size of each write.
+    pub writes: Mutex<Vec<(u32, usize)>>,
+    pub allocated: Mutex<Vec<u32>>,
+    /// The write with this number, from 0, fails, and all after it.
+    pub fail_from: Option<usize>,
+    /// Writes to these addresses are reported as done, but are not.
+    pub lose: Option<Range<u32>>,
+    pub no_room: bool,
+}
+
+impl FakeGame {
+    pub fn new() -> Self {
+        let game = Self::default();
+        game.add(MAIN_START - 1, &{
+            let mut code = vec![0x55];
+            code.extend(UNCHANGED);
+            code.extend([0x90; 10]);
+            code
+        });
+        game.add(ADDRESSES.base_pointer, &[0; 0x30]);
+        game
+    }
+
+    pub fn add(&self, address: u32, bytes: &[u8]) {
+        self.memory.add(address, bytes);
+        let mut regions = self.regions.lock().unwrap();
+        regions.push(address..address + bytes.len() as u32);
+        regions.sort_by_key(|region| region.start);
+    }
+
+    pub fn install(&self) -> Result<Hook, InjectError> {
+        Hook::install(self, MODULE, &ADDRESSES)
+    }
+
+    pub fn main_start(&self) -> [u8; 5] {
+        let mut bytes = [0; 5];
+        self.memory.read(MAIN_START, &mut bytes).unwrap();
+        bytes
+    }
+
+    pub fn number(&self, address: u32) -> u32 {
+        self.memory.read_u32(address).unwrap()
+    }
+
+    pub fn set(&self, address: u32, value: u32) {
+        self.memory.write_u32(address, value).unwrap();
+    }
+
+    pub fn bytes(&self, address: u32, size: usize) -> Vec<u8> {
+        let mut bytes = vec![0; size];
+        self.memory.read(address, &mut bytes).unwrap();
+        bytes
+    }
+}
+
+impl Memory for FakeGame {
+    fn read_some(&self, address: u32, buffer: &mut [u8]) -> Result<usize, MemoryError> {
+        self.memory.read_some(address, buffer)
+    }
+
+    fn write(&self, address: u32, data: &[u8]) -> Result<(), MemoryError> {
+        let mut writes = self.writes.lock().unwrap();
+        if self.fail_from.is_some_and(|first| writes.len() >= first) {
+            let size = data.len();
+            return Err(MemoryError::Write { address, size });
+        }
+        writes.push((address, data.len()));
+        if self
+            .lose
+            .as_ref()
+            .is_some_and(|lost| lost.contains(&address))
+        {
+            return Ok(());
+        }
+        self.memory.write(address, data)
+    }
+}
+
+impl Regions for FakeGame {
+    fn regions(&self) -> Result<Vec<Range<u32>>, MemoryError> {
+        Ok(self.regions.lock().unwrap().clone())
+    }
+}
+
+impl CodeMemory for FakeGame {
+    fn allocate_code(&self, size: u32) -> Result<u32, MemoryError> {
+        if self.no_room {
+            return Err(MemoryError::Other("no room".to_owned()));
+        }
+        let mut allocated = self.allocated.lock().unwrap();
+        let address = BLOCK + allocated.len() as u32 * 0x0010_0000;
+        allocated.push(address);
+        // Not empty, so that nothing relies on it
+        self.add(address, &vec![0xCC; size as usize]);
+        Ok(address)
+    }
+}
+
+/// A command from a player with agent 0x51, whose hero 2 is agent 0x62.
+pub fn entry(command: &Command) -> Entry {
+    let hero = |hero: HeroIndex| {
+        assert_eq!(hero.number(), 2);
+        Ok(AgentId(0x62))
+    };
+    Entry::new(command, || Ok(PLAYER), hero).unwrap()
+}
