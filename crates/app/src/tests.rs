@@ -135,18 +135,26 @@ impl Window {
         self.hub.select_bot(&self.home.0.join("bots").join(name));
     }
 
-    /// Passes on messages one by one until this is true.
-    fn hear_until(&mut self, done: impl Fn(&Hub) -> bool) {
+    /// The next message from a worker.
+    fn next_message(&self) -> Message {
         // Only reached by a mistake: nothing here waits for real time to pass
         let limit = Instant::now() + Duration::from_secs(20);
-        while !done(&self.hub) {
+        loop {
             match self.messages.try_recv() {
-                Ok(message) => self.hub.receive(message),
+                Ok(message) => return message,
                 Err(TryRecvError::Empty) if Instant::now() < limit => {
                     thread::sleep(Duration::from_micros(100));
                 }
                 Err(_) => panic!("what the test waits for did not happen"),
             }
+        }
+    }
+
+    /// Passes on messages one by one until this is true.
+    fn hear_until(&mut self, done: impl Fn(&Hub) -> bool) {
+        while !done(&self.hub) {
+            let message = self.next_message();
+            self.hub.receive(message);
         }
     }
 
@@ -158,7 +166,7 @@ impl Window {
     fn look_again(&mut self) {
         self.hub.tick();
         loop {
-            let message = self.messages.recv_blocking().unwrap();
+            let message = self.next_message();
             let is_answer = matches!(message, Message::Clients { .. });
             self.hub.receive(message);
             if is_answer {
@@ -414,6 +422,44 @@ fn a_client_that_closes_while_a_bot_waits() {
     assert_eq!(window.status(), Status::Closed);
 }
 
+/// The real game is not looked at on its own, but it has to be while a bot plays on it.
+#[test]
+fn a_real_client_that_closes_while_a_bot_waits() {
+    let sim = field().start();
+    let mut bot = plays(|session: &Session| {
+        loop {
+            session.sleep(ms(1_000))?;
+        }
+    });
+    bot.plays_real_game = true;
+    let home = Home::new();
+    let (hub, messages) = Hub::new(Parts {
+        home: home.0.clone(),
+        simulated: Arc::new(SimClients::new()),
+        real: Arc::new(SimClients::new().with(Some("Tester"), sim.clone())),
+        player: bot,
+    });
+    let mut window = Window {
+        hub,
+        messages,
+        real: Arc::default(),
+        home,
+    };
+    window.hear_until(|hub| !hub.bots().is_empty());
+    window.select_bot(READY_BOT);
+    window.hub.choose_game(GameChoice::Real);
+    window.hub.look_for_clients();
+    window.hear_until(|hub| hub.client().is_some());
+
+    window.hub.start();
+    window.hear_until(|hub| hub.client().unwrap().status() == Status::Running);
+    window.hub.take_over();
+    sim.world(|world| world.close_client());
+    window.look_again();
+    window.hear_until_end();
+    assert_eq!(window.status(), Status::Closed);
+}
+
 #[test]
 fn two_clients_at_once() {
     let (first, second) = (field().start(), field().start());
@@ -467,6 +513,22 @@ fn bot_files_in_every_state() {
     };
     assert_eq!(places(1), [(Some(11), "faction"), (Some(13), "fight.loot")]);
     assert_eq!(places(3), [(Some(7), "start"), (Some(10), "actions[0].at")]);
+}
+
+#[test]
+fn a_missing_bots_folder_says_where_bots_belong() {
+    let home = Home::new();
+    let bots = home.0.join("bots");
+    fs::remove_dir_all(&bots).unwrap();
+    let mut window = Window::open_in(home, player::stand_in(), &[]);
+    window.hear_until(|hub| {
+        hub.bots_note()
+            .is_some_and(|note| !note.contains("Reading"))
+    });
+    assert_eq!(
+        window.hub.bots_note(),
+        Some(format!("No bots in {}.", bots.display()))
+    );
 }
 
 #[test]

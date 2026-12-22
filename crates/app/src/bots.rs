@@ -50,9 +50,12 @@ pub fn home() -> PathBuf {
     }
 }
 
-/// Reads all bots below `folder`, also in folders inside.
+/// Reads all bots below `folder`, also in folders inside. If it does not exist, there are none.
 pub fn find(folder: &Path, now: SystemTime) -> Found {
     let mut found = Found::default();
+    if matches!(folder.try_exists(), Ok(false)) {
+        return found;
+    }
     let mut left = vec![folder.to_owned()];
     while let Some(folder) = left.pop() {
         let entries = std::fs::read_dir(&folder).and_then(Iterator::collect::<Result<Vec<_>, _>>);
