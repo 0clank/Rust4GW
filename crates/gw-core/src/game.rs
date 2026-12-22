@@ -1,0 +1,112 @@
+//! The interface to a game client.
+
+use std::time::Duration;
+
+use crate::{
+    Agent, AgentId, Command, MapId, Member, Party, Result, Session, Skill, SkillId, Skillbar,
+};
+
+/// One game client, real or simulated.
+///
+/// Reads give the value as it is now, or an error: never a made-up 0. A caller that expects a value to change reads it again.
+/// Nothing here waits, except [`Game::sleep`]. Use it through a [`Session`], which handles stop and take over.
+pub trait Game: Send {
+    /// Time since any fixed moment. Never goes back. The simulated game has a clock of its own.
+    fn now(&self) -> Duration;
+
+    /// Lets time pass.
+    fn sleep(&self, time: Duration);
+
+    /// Delay to the server. At least 10 ms.
+    // GWA2.au3: GetPing
+    fn ping(&self) -> Result<Duration>;
+
+    fn map(&self) -> Result<MapState>;
+
+    /// The player's agent, or [`crate::Error::NotLoaded`] while a map loads.
+    fn player_id(&self) -> Result<AgentId>;
+
+    /// `None` if there is no such agent (any more).
+    fn agent(&self, id: AgentId) -> Result<Option<Agent>>;
+
+    /// All agents that could be read, of every kind and with the player. Empty while a map loads.
+    fn agents(&self) -> Result<Vec<Agent>>;
+
+    /// The player's target.
+    fn target(&self) -> Result<Option<AgentId>>;
+
+    fn party(&self) -> Result<Party>;
+
+    /// Heroes of other players have none that can be read.
+    fn skillbar(&self, of: Member) -> Result<Skillbar>;
+
+    fn skill(&self, id: SkillId) -> Result<Skill>;
+
+    /// Foes of the current area. Only means something in explorable areas in hard mode.
+    fn vanquish(&self) -> Result<Vanquish>;
+
+    fn factions(&self) -> Result<Factions>;
+
+    /// Hands a command to the game. `Ok` means that it was handed over, not that it happened.
+    fn send(&self, command: &Command) -> Result<()>;
+}
+
+/// The kind of place the player is in.
+// GWA2_ID_Maps.au3: ID_OUTPOST, ID_EXPLORABLE, ID_LOADING
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Instance {
+    Outpost,
+    Explorable,
+    Loading,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MapState {
+    pub id: MapId,
+    pub instance: Instance,
+    /// The player and the agents are there. Not all values change at the same time: this can be false for a moment after
+    /// `instance` says that loading is over.
+    // GWA2.au3: WaitMapLoading
+    pub loaded: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Vanquish {
+    pub killed: u32,
+    pub left: u32,
+}
+
+/// Faction points of the character, and how many it can hold.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Factions {
+    pub kurzick: u32,
+    pub kurzick_max: u32,
+    pub luxon: u32,
+    pub luxon_max: u32,
+}
+
+/// Number of a game client: the process ID of a real one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct ClientId(pub u32);
+
+/// A game client that is running.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ClientInfo {
+    pub id: ClientId,
+    /// `None` when nobody is logged in, or it could not be read.
+    pub character: Option<String>,
+}
+
+/// Finds and opens game clients. The window uses this for the real and for the simulated game.
+pub trait Clients: Send {
+    fn list(&self) -> Result<Vec<ClientInfo>>;
+
+    /// Fails for a client that the AutoIt version has modified.
+    fn open(&self, id: ClientId) -> Result<Box<dyn Game>>;
+}
+
+/// Something that can be played. It gets a client in any state, and brings the character to where it starts itself.
+pub trait Bot: Send {
+    /// One run. Ends with [`crate::Error::Stopped`] soon after the user pressed stop.
+    fn run(&self, session: &Session) -> Result<()>;
+}
