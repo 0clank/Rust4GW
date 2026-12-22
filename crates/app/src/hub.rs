@@ -315,9 +315,10 @@ impl Hub {
         }
     }
 
-    /// To be called every few seconds. The real game is not looked at on its own.
+    /// To be called every few seconds. The real game is not looked at on its own, except while a bot plays on it: one that
+    /// waits would not notice that its client is gone.
     pub fn tick(&mut self) {
-        if self.settings.game == GameChoice::Simulated {
+        if self.settings.game == GameChoice::Simulated || self.is_anything_running() {
             self.look_for_clients();
         }
     }
