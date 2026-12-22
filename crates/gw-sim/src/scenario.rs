@@ -1,0 +1,454 @@
+//! What there is in a simulated game, to be written down in a few lines.
+
+use std::f32::consts::TAU;
+use std::sync::Arc;
+use std::time::Duration;
+
+use gw_core::{
+    DialogId, Factions, HeroId, Instance, MapId, ModelId, Position, Profession, Skill, SkillId,
+    range,
+};
+
+use crate::unit::WALKING_SPEED;
+use crate::world::{Plan, World};
+use crate::{Sim, ms};
+
+/// Something an answer to an NPC changes.
+pub(crate) type Answer = Arc<dyn Fn(&mut World) + Send + Sync>;
+
+/// Everything a simulated game starts with.
+pub struct Scenario {
+    pub(crate) maps: Vec<Map>,
+    pub(crate) player: Character,
+    pub(crate) heroes: Vec<(HeroId, Character)>,
+    pub(crate) hard_mode: bool,
+    pub(crate) factions: Factions,
+    pub(crate) ping: Duration,
+    pub(crate) loading: Duration,
+    pub(crate) plans: Vec<Plan>,
+}
+
+impl Scenario {
+    /// The game starts on this map, already loaded.
+    pub fn new(first: Map) -> Self {
+        Self {
+            maps: vec![first],
+            player: Character::new(),
+            heroes: Vec::new(),
+            hard_mode: false,
+            factions: Factions::default(),
+            ping: ms(50),
+            loading: ms(3_000),
+            plans: Vec::new(),
+        }
+    }
+
+    /// Another map, reached by travel or an exit.
+    pub fn map(mut self, map: Map) -> Self {
+        self.maps.push(map);
+        self
+    }
+
+    pub fn player(mut self, player: Character) -> Self {
+        self.player = player;
+        self
+    }
+
+    /// The next hero of the party. More than 7 are left out.
+    pub fn hero(mut self, id: HeroId, hero: Character) -> Self {
+        if self.heroes.len() < 7 {
+            self.heroes.push((id, hero));
+        }
+        self
+    }
+
+    /// Starts in hard mode. Otherwise the bot has to switch to it in an outpost.
+    pub fn hard_mode(mut self) -> Self {
+        self.hard_mode = true;
+        self
+    }
+
+    pub fn factions(mut self, factions: Factions) -> Self {
+        self.factions = factions;
+        self
+    }
+
+    /// Time until a command takes effect. 50 ms if not set.
+    pub fn ping(mut self, ping: Duration) -> Self {
+        self.ping = ping;
+        self
+    }
+
+    /// Time a map needs to load. 3 s if not set.
+    pub fn loading(mut self, time: Duration) -> Self {
+        self.loading = time;
+        self
+    }
+
+    /// Something that happens at this time after the start, such as pressing stop.
+    pub fn at(mut self, time: Duration, happens: impl FnOnce(&mut World) + Send + 'static) -> Self {
+        self.plans.push(Plan::new(time, happens));
+        self
+    }
+
+    pub fn start(self) -> Sim {
+        Sim::new(World::new(self), false)
+    }
+
+    /// The clock follows real time. Not for tests: they would really wait, and differ from run to run.
+    pub fn start_in_real_time(self) -> Sim {
+        Sim::new(World::new(self), true)
+    }
+}
+
+pub struct Map {
+    pub(crate) id: MapId,
+    pub(crate) instance: Instance,
+    pub(crate) entry: Position,
+    pub(crate) exits: Vec<Exit>,
+    pub(crate) foes: Vec<Foe>,
+    pub(crate) npcs: Vec<Npc>,
+    pub(crate) obstacles: Vec<Obstacle>,
+    groups: u32,
+}
+
+pub(crate) struct Exit {
+    pub at: Position,
+    pub to: MapId,
+    pub arrive: Position,
+}
+
+#[derive(Clone)]
+pub(crate) struct Obstacle {
+    pub center: Position,
+    pub radius: f32,
+}
+
+impl Map {
+    /// `entry` is where the player arrives when travelling.
+    pub fn outpost(id: MapId, entry: Position) -> Self {
+        Self::new(id, Instance::Outpost, entry)
+    }
+
+    /// `entry` is where the player stands if the game starts here.
+    pub fn explorable(id: MapId, entry: Position) -> Self {
+        Self::new(id, Instance::Explorable, entry)
+    }
+
+    fn new(id: MapId, instance: Instance, entry: Position) -> Self {
+        Self {
+            id,
+            instance,
+            entry,
+            exits: Vec::new(),
+            foes: Vec::new(),
+            npcs: Vec::new(),
+            obstacles: Vec::new(),
+            groups: 0,
+        }
+    }
+
+    /// Walking to this point leads to a point on another map.
+    pub fn exit(mut self, at: Position, to: MapId, arrive: Position) -> Self {
+        self.exits.push(Exit { at, to, arrive });
+        self
+    }
+
+    /// A foe on its own.
+    pub fn foe(mut self, foe: Foe) -> Self {
+        self.foes.push(foe);
+        self
+    }
+
+    /// Several foes like this one in a small circle around its place. If one notices the party, all do.
+    pub fn group(mut self, count: u32, foe: Foe) -> Self {
+        self.groups += 1;
+        for number in 0..count {
+            let mut foe = foe.clone();
+            let angle = TAU * number as f32 / count as f32;
+            foe.position = foe.position.towards(angle, 100.0);
+            foe.group = Some(self.groups);
+            self.foes.push(foe);
+        }
+        self
+    }
+
+    pub fn npc(mut self, npc: Npc) -> Self {
+        self.npcs.push(npc);
+        self
+    }
+
+    /// A circle the player cannot walk into.
+    pub fn obstacle(mut self, center: Position, radius: f32) -> Self {
+        self.obstacles.push(Obstacle { center, radius });
+        self
+    }
+}
+
+/// The player or a hero. The numbers it starts with are made up.
+#[derive(Clone)]
+pub struct Character {
+    pub(crate) primary: Option<Profession>,
+    pub(crate) secondary: Option<Profession>,
+    pub(crate) health: u32,
+    pub(crate) energy: u32,
+    pub(crate) damage: u32,
+    pub(crate) reach: f32,
+    pub(crate) skills: Vec<SimSkill>,
+}
+
+impl Default for Character {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Character {
+    pub fn new() -> Self {
+        Self {
+            primary: None,
+            secondary: None,
+            health: 480,
+            energy: 40,
+            damage: 30,
+            reach: range::ADJACENT,
+            skills: Vec::new(),
+        }
+    }
+
+    pub fn professions(mut self, primary: Profession, secondary: Option<Profession>) -> Self {
+        self.primary = Some(primary);
+        self.secondary = secondary;
+        self
+    }
+
+    pub fn health(mut self, points: u32) -> Self {
+        self.health = points.max(1);
+        self
+    }
+
+    pub fn energy(mut self, points: u32) -> Self {
+        self.energy = points;
+        self
+    }
+
+    /// Damage of one attack.
+    pub fn damage(mut self, points: u32) -> Self {
+        self.damage = points;
+        self
+    }
+
+    /// Attacks from this far away.
+    pub fn reach(mut self, reach: f32) -> Self {
+        self.reach = reach;
+        self
+    }
+
+    /// The next skill on the bar. More than 8 are left out.
+    pub fn skill(mut self, skill: SimSkill) -> Self {
+        if self.skills.len() < 8 {
+            self.skills.push(skill);
+        }
+        self
+    }
+}
+
+/// What a skill does to its target.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Effect {
+    Nothing,
+    /// Points of damage to a foe.
+    Damage(u32),
+    /// Points of health for one of the party.
+    Heal(u32),
+    /// Brings back a dead one of the party, with half its health and energy.
+    Revive,
+}
+
+/// A skill and what it does here. The numbers it starts with are made up.
+#[derive(Clone)]
+pub struct SimSkill {
+    pub(crate) data: Skill,
+    pub(crate) range: f32,
+    pub(crate) effect: Effect,
+}
+
+impl SimSkill {
+    pub fn new(id: u32, effect: Effect) -> Self {
+        Self {
+            data: Skill {
+                id: SkillId(id),
+                profession: None,
+                activation: ms(1_000),
+                aftercast: ms(750),
+                recharge: ms(5_000),
+                energy: 5,
+                adrenaline: 0,
+                weapon: 0,
+            },
+            range: range::SPELLCAST,
+            effect,
+        }
+    }
+
+    pub fn damage(id: u32, points: u32) -> Self {
+        Self::new(id, Effect::Damage(points))
+    }
+
+    pub fn heal(id: u32, points: u32) -> Self {
+        Self::new(id, Effect::Heal(points))
+    }
+
+    pub fn revive(id: u32) -> Self {
+        Self::new(id, Effect::Revive).activation(ms(4_000))
+    }
+
+    /// 0 takes no time, or that of an attack if the skill needs a weapon.
+    pub fn activation(mut self, time: Duration) -> Self {
+        self.data.activation = time;
+        self
+    }
+
+    pub fn aftercast(mut self, time: Duration) -> Self {
+        self.data.aftercast = time;
+        self
+    }
+
+    pub fn recharge(mut self, time: Duration) -> Self {
+        self.data.recharge = time;
+        self
+    }
+
+    pub fn energy(mut self, points: u32) -> Self {
+        self.data.energy = points;
+        self
+    }
+
+    /// Weapon it needs, as the game has it.
+    pub fn weapon(mut self, weapon: u32) -> Self {
+        self.data.weapon = weapon;
+        self
+    }
+
+    pub fn range(mut self, range: f32) -> Self {
+        self.range = range;
+        self
+    }
+}
+
+/// A foe. The numbers it starts with are made up.
+#[derive(Clone)]
+pub struct Foe {
+    pub(crate) position: Position,
+    pub(crate) model: ModelId,
+    pub(crate) boss: bool,
+    pub(crate) health: u32,
+    pub(crate) damage: u32,
+    pub(crate) reach: f32,
+    pub(crate) speed: f32,
+    pub(crate) notices: f32,
+    pub(crate) heals: f32,
+    pub(crate) flees_below: f32,
+    pub(crate) group: Option<u32>,
+}
+
+impl Foe {
+    pub fn at(x: f32, y: f32) -> Self {
+        Self {
+            position: Position::new(x, y),
+            model: ModelId(0),
+            boss: false,
+            health: 300,
+            damage: 10,
+            reach: range::ADJACENT,
+            speed: WALKING_SPEED,
+            notices: range::MOB_AGGRO,
+            heals: 0.0,
+            flees_below: 0.0,
+            group: None,
+        }
+    }
+
+    pub fn model(mut self, model: ModelId) -> Self {
+        self.model = model;
+        self
+    }
+
+    pub fn boss(mut self) -> Self {
+        self.boss = true;
+        self
+    }
+
+    pub fn health(mut self, points: u32) -> Self {
+        self.health = points.max(1);
+        self
+    }
+
+    /// Damage of one attack.
+    pub fn damage(mut self, points: u32) -> Self {
+        self.damage = points;
+        self
+    }
+
+    /// Attacks from this far away.
+    pub fn reach(mut self, reach: f32) -> Self {
+        self.reach = reach;
+        self
+    }
+
+    /// Way per second. 290 if not set, as fast as the player.
+    pub fn speed(mut self, speed: f32) -> Self {
+        self.speed = speed;
+        self
+    }
+
+    /// Notices the party this close.
+    pub fn notices(mut self, range: f32) -> Self {
+        self.notices = range;
+        self
+    }
+
+    /// Heals itself by this many points per second.
+    pub fn heals(mut self, points: f32) -> Self {
+        self.heals = points;
+        self
+    }
+
+    /// Runs away while its health is below this part of 1. With more than 1 it never fights.
+    pub fn flees_below(mut self, health: f32) -> Self {
+        self.flees_below = health;
+        self
+    }
+}
+
+#[derive(Clone)]
+pub struct Npc {
+    pub(crate) position: Position,
+    pub(crate) model: ModelId,
+    pub(crate) answers: Vec<(DialogId, Answer)>,
+}
+
+impl Npc {
+    pub fn at(x: f32, y: f32) -> Self {
+        Self {
+            position: Position::new(x, y),
+            model: ModelId(0),
+            answers: Vec::new(),
+        }
+    }
+
+    pub fn model(mut self, model: ModelId) -> Self {
+        self.model = model;
+        self
+    }
+
+    /// What this answer changes. All others are only recorded.
+    pub fn answer(
+        mut self,
+        dialog: DialogId,
+        changes: impl Fn(&mut World) + Send + Sync + 'static,
+    ) -> Self {
+        self.answers.push((dialog, Arc::new(changes)));
+        self
+    }
+}
