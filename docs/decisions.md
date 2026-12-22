@@ -52,3 +52,4 @@ Decisions by Claude can be changed by the user at any time.
 | 37 | 2026-12-22 | While a map loads, player, target, party, skill bars and vanquish are `NotLoaded` | The original shows values of the last map | Claude |
 | 38 | 2026-12-22 | A file with parts that are not built yet is valid, and `File::not_built_yet` lists them before the run. Until phase 3 a bot has to say `"team": "keep"`, `"loot": false` and `"chests": false` | Nothing is left out silently | Claude |
 | 39 | 2026-12-22 | A variant of a bot changes single fields and replaces whole lists | `bot-format.md` does not say. The simplest reading | Claude |
+| 40 | 2026-12-22 | Nothing with the user's in-game name is committed or pushed: no pictures, logs or program output from the game. Hero and account names count too | Asked for by the user | User |
