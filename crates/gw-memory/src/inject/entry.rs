@@ -1,0 +1,150 @@
+//! What goes into a slot of the queue for each command.
+
+use gw_core::{AgentId, Command, HeroIndex, Position, Result};
+
+use super::code::Handlers;
+
+// GWA2_Headers.au3
+const HERO_FLAG_SINGLE: u32 = 0x1A;
+const CALL_TARGET: u32 = 0x23;
+const ACTION_ATTACK: u32 = 0x26;
+const ACTION_CANCEL: u32 = 0x28;
+const INTERACT_NPC: u32 = 0x39;
+const DIALOG_SEND: u32 = 0x3B;
+const SEND_CHAT: u32 = 0x64;
+const SET_DIFFICULTY: u32 = 0x9B;
+const PARTY_RETURN_TO_OUTPOST: u32 = 0xA7;
+const MAP_TRAVEL: u32 = 0xB1;
+
+/// Coordinate of a flag that calls the hero back: infinity as a float.
+// GWA2.au3: CancelHero
+const NO_FLAG: u32 = 0x7F80_0000;
+
+/// Length of the text in a chat packet, in UTF-16 units.
+// GWA2.au3: SendChat
+const CHAT_LENGTH: usize = 122;
+
+/// Which code of the hook carries out a command.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Handler {
+    PacketSend,
+    SendChat,
+    UseSkill,
+    ChangeTarget,
+    MoveTo,
+}
+
+impl Handler {
+    pub fn address(self, handlers: &Handlers) -> u32 {
+        match self {
+            Self::PacketSend => handlers.packet_send,
+            Self::SendChat => handlers.send_chat,
+            Self::UseSkill => handlers.use_skill,
+            Self::ChangeTarget => handlers.change_target,
+            Self::MoveTo => handlers.move_to,
+        }
+    }
+}
+
+/// A command as the game takes it, for [`super::Hook::send`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Entry {
+    pub(super) handler: Handler,
+    /// Offset in the slot and bytes. Never the first 4 bytes: they are for the address of the handler.
+    pub(super) values: Vec<(u32, Vec<u8>)>,
+}
+
+impl Entry {
+    /// Some commands need more than they say: `player` gives the agent of the player, `hero` that of a hero. They are only
+    /// asked if the command needs them, and their errors are passed on.
+    ///
+    /// `player` has to fail while there is no player, as while a map loads: the original does not move then.
+    pub fn new(
+        command: &Command,
+        player: impl FnOnce() -> Result<AgentId>,
+        hero: impl FnOnce(HeroIndex) -> Result<AgentId>,
+    ) -> Result<Self> {
+        Ok(match *command {
+            // GWA2.au3: Move. MOVE_STRUCT has a third coordinate that is never set
+            Command::Move(Position { x, y }) => {
+                player()?;
+                Self::numbers(Handler::MoveTo, &[x.to_bits(), y.to_bits(), 0])
+            }
+            // GWA2.au3: CancelAction
+            Command::CancelAction => packet(0x4, ACTION_CANCEL, &[]),
+            // GWA2.au3: ChangeTarget
+            Command::ChangeTarget(target) => Self::numbers(Handler::ChangeTarget, &[target.0]),
+            // GWA2.au3: CallTarget
+            Command::CallTarget(target) => packet(0xC, CALL_TARGET, &[0xA, target.0]),
+            // GWA2.au3: Attack, without calling the target
+            Command::Attack(target) => packet(0xC, ACTION_ATTACK, &[target.0, 0]),
+            // GWA2.au3: UseSkill, without calling the target
+            Command::UseSkill { slot, target } => {
+                let player = player()?;
+                let target = target.unwrap_or(player);
+                Self::numbers(
+                    Handler::UseSkill,
+                    &[player.0, slot.index() as u32, target.0, 0],
+                )
+            }
+            // GWA2.au3: GoNPC
+            Command::TalkTo(npc) => packet(0xC, INTERACT_NPC, &[npc.0]),
+            // GWA2.au3: Dialog
+            Command::Dialog(answer) => packet(0x8, DIALOG_SEND, &[answer.0]),
+            // GWA2.au3: CommandHero and CancelHero
+            Command::FlagHero { hero: index, at } => {
+                let agent = hero(index)?;
+                let (x, y) = at.map_or((NO_FLAG, NO_FLAG), |at| (at.x.to_bits(), at.y.to_bits()));
+                packet(0x14, HERO_FLAG_SINGLE, &[agent.0, x, y, 0])
+            }
+            // GWA2.au3: SwitchMode
+            Command::SetDifficulty(difficulty) => packet(0x8, SET_DIFFICULTY, &[difficulty as u32]),
+            // GWA2.au3: MoveMap. Everything in the original travels to district 0
+            Command::Travel {
+                map,
+                region,
+                language,
+            } => packet(
+                0x18,
+                MAP_TRAVEL,
+                &[map.0, region.0.cast_unsigned(), 0, language.0, 0],
+            ),
+            // GWA2.au3: ReturnToOutpost
+            Command::ReturnToOutpost => packet(0x4, PARTY_RETURN_TO_OUTPOST, &[]),
+            // Utils.au3: Resign
+            Command::Resign => chat("/resign"),
+        })
+    }
+
+    /// Numbers of 4 bytes, one after the other.
+    fn numbers(handler: Handler, numbers: &[u32]) -> Self {
+        let bytes = numbers.iter().flat_map(|number| number.to_le_bytes());
+        Self {
+            handler,
+            values: vec![(4, bytes.collect())],
+        }
+    }
+}
+
+/// Like the original, always writes places for ten values. `size` says how much of it is sent: the header and the values.
+// GWA2_Assembly.au3: SendPacket
+fn packet(size: u32, header: u32, values: &[u32]) -> Entry {
+    let mut numbers = vec![size, header];
+    numbers.extend(values);
+    numbers.resize(12, 0);
+    Entry::numbers(Handler::PacketSend, &numbers)
+}
+
+/// `text` begins with the sign of the channel, and must not be longer than the packet.
+///
+/// Like the original, leaves the 4 bytes at `+8` as they are, although they are sent.
+// GWA2.au3: SendChat
+fn chat(text: &str) -> Entry {
+    let mut units: Vec<u16> = text.encode_utf16().collect();
+    units.resize(CHAT_LENGTH, 0);
+    let text = units.into_iter().flat_map(u16::to_le_bytes).collect();
+    Entry {
+        handler: Handler::SendChat,
+        values: vec![(12, text), (4, SEND_CHAT.to_le_bytes().to_vec())],
+    }
+}
