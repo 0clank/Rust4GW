@@ -3,6 +3,7 @@ name = "gw-memory"
 description = "Access to the game process: pattern scan, injected code, command queue"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 publish.workspace = true
