@@ -1,0 +1,248 @@
+# Bot file format
+
+Proposal, part of the Rust port plan (`plan.md`). Written 2026-12-22, from what the AutoIt bots really use.
+
+**Every bot has a JSON file.** It says what the bot is, what it needs, and then either lists `actions` or names a Python
+`script`. The window can therefore show, check and set up every bot the same way, even without the Python module.
+
+## What the AutoIt bots use
+
+Number of files in `src/` of BotsHub that do each of these:
+
+| What | Files | Field |
+|---|---|---|
+| Load a skill template | 59 | `player`, `party` |
+| Switch between normal and hard mode | 54 | `mode` |
+| Pick up items | 56 | `fight` |
+| Use a hero's skill at the right moment | 31 | Python, or the `hero_skill` action |
+| Add particular heroes | 27 | `party.heroes` |
+| Change weapon set | 25 | `player.weapon_set`, `weapon` action |
+| Flag heroes | 25 | `flag` action |
+| Summoning stones | 25 | `use` |
+| Open chests | 23 | `fight` |
+| Consets | 22 | `use` |
+| Show a title | 21 | `title` |
+| Other consumables | 15 | `use` |
+| Set hero behaviour (fight, guard, avoid) | 11 | `behaviour` |
+| Switch off single hero skills | 6 | `disabled_skills` |
+
+Each bot is also registered with a category, free inventory slots and an average duration, and some have variants.
+
+## Three places for settings
+
+| Place | Holds | Example |
+|---|---|---|
+| Bot file | What the bot needs to work | Profession, builds, route |
+| Team file | Your own teams for 4, 6 and 8 players | Today's `conf/teams.json` |
+| User settings | Your choices | District, loop, rendering off, which consumables may be used, loot |
+
+A bot file never holds personal choices, so it can be shared. The user settings win, except where the bot says `required`.
+
+## Fields
+
+### About the bot
+
+| Field | Needed | Meaning |
+|---|---|---|
+| `format`, `version` | yes | `"BotsHub bot"`, `1` |
+| `name`, `category` | yes | Shown in the bot list |
+| `description` | no | Advice for the user |
+| `duration` | yes | Average minutes for a run. Also used to notice a stuck run |
+| `max_duration` | no | Minutes before the run is given up. Default: twice `duration` |
+| `free_slots` | no | Empty inventory slots needed to start. Default: 5 |
+
+### Before the run
+
+| Field | Needed | Meaning |
+|---|---|---|
+| `start` | yes | Outpost, by name or map ID |
+| `mode` | no | `"hard"`, `"normal"`, or `"user"` (default) |
+| `title` | no | Title to show, such as `"norn"` or `"lightbringer"` |
+| `faction` | no | `"luxon"` or `"kurzick"`: hand in points before they reach the limit |
+| `gold` | no | Gold to carry, for example for a blessing |
+| `use` | no | Consumables, see below |
+
+### `player`: what the character plays
+
+A list, because one bot can support several professions. The entry for the character's profession is used.
+
+| Field | Meaning |
+|---|---|
+| `profession` | Primary profession, or `"any"` |
+| `build` | Skill template code. Left out: the build the character has |
+| `weapon_set` | Weapon set 1 to 4 to start with |
+| `equipment` | Free text: weapons, armour, runes. Shown only, the bot cannot check it |
+
+With no `player`, any profession and build will do. With a list that lacks the character's profession, the bot does not start.
+
+### `party`: heroes
+
+| Field | Meaning |
+|---|---|
+| `team` | `"user"` (default): your team for this party size. `"bot"`: the heroes below. `"none"`: alone. `"keep"`: the party as it is |
+| `size` | Party size needed. Left out: any size the outpost allows |
+| `required` | `true`: only works with these heroes. Otherwise you can choose your own team instead |
+| `heroes` | List, in party order |
+
+Each hero:
+
+| Field | Meaning |
+|---|---|
+| `hero` | Name, or a list of names in order of preference |
+| `profession` | Any hero of this profession, such as a mercenary hero. Together with `hero`: used when the named one is missing |
+| `build` | Skill template code. Left out: what the hero has |
+| `behaviour` | `"fight"`, `"guard"` or `"avoid"` |
+| `disabled_skills` | Skill slots the hero must not use by itself: `[1, 5]` or `"all"` |
+| `with` | Only when the player has this profession |
+
+The order matters: actions refer to heroes by their place, starting at 1.
+
+### `use`: consumables
+
+```json
+"use": {"conset": "allowed", "summoning_stone": "allowed", "items": {"BIRTHDAY_CUPCAKE": "required"}}
+```
+
+`"allowed"`: used if the user settings permit it. `"required"`: the bot does not start without it.
+
+### `fight`: defaults for all actions
+
+| Field | Default | Meaning |
+|---|---|---|
+| `range` | `1500` | Fight foes this close. A number, or a name such as `"earshot"` or `"spirit"` |
+| `timeout` | `300` | Seconds before a fight is given up |
+| `chase` | `false` | Follow foes that run away. Vanquishes need `true` |
+| `call_target` | `true` | Call targets for the heroes |
+| `flag_heroes` | `false` | Spread the heroes at the start of a fight |
+| `approach_first` | `false` | Stop at the edge of the group before fighting |
+| `loot` | `true` | Pick up items, following the loot settings |
+| `chests` | `true` | Open chests close to the way |
+
+Any action can set these for itself.
+
+### `variants`
+
+Changes to a few fields, shown as a choice in the window. Today, Gemstones has 12 entries and SoO 8, mostly for
+"no builds" or for the consumables used. "No builds" needs no variant any more: that is the team setting `"keep"`.
+
+```json
+"variants": [
+	{"name": "Celerity", "use": {"items": {"ESSENCE_OF_CELERITY": "required"}}}
+]
+```
+
+### `actions` or `script`
+
+Exactly one of them. `script` names a Python file next to the JSON file.
+
+## Actions
+
+Already used by the campaign steps, and kept: `route`, `run`, `exit`, `wait_map`, `travel`, `talk`, `use`, `loot`, `drop`,
+`wait`, `hold`, `flag`, `unflag`, `follow`. The special EotN actions (`skill`, `bear`, `blast`, `golem_bomb`, `keg_boss`)
+stay for the existing files; new special cases are written in Python.
+
+New:
+
+| `do` | What it does | Keys |
+|---|---|---|
+| `clear` | Go to a point and kill the foes around it | `at`, `range` |
+| `blessing` | Take the blessing of a shrine | `at`, `faction` |
+| `check_vanquished` | The run fails if foes are left | |
+| `weapon` | Change weapon set | `set` |
+| `hero_skill` | A hero uses a skill once | `hero`, `slot`, `target` |
+| `behaviour` | Change hero behaviour | `heroes`, `behaviour` |
+| `resign` | Give up and return to the outpost | |
+
+Keys for every action: `note`, `optional` and `here`, as in the campaign steps.
+
+## Examples
+
+Values that the AutoIt bot does not state are made up here.
+
+### Vanquish, only JSON
+
+```json
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Mount Qinkai",
+	"category": "Vanquish",
+	"description": "Needs a hero team that clears hard mode easily, and a build that can be played from skill 1 to 8.",
+	"duration": 20,
+	"free_slots": 10,
+	"start": "ASPENWOOD_GATE_LUXON",
+	"mode": "hard",
+	"faction": "luxon",
+	"use": {"conset": "allowed", "summoning_stone": "allowed"},
+	"party": {"team": "user"},
+	"fight": {"range": 1500, "chase": true},
+	"actions": [
+		{"do": "run", "points": [[-4268, 11628], [-5300, 13300]]},
+		{"do": "exit", "at": [-5493, 13712], "map": "MOUNT_QINKAI"},
+		{"do": "blessing", "at": [-8394, -9801], "faction": "luxon"},
+		{"do": "clear", "note": "Yetis", "at": [-11400, -9000]},
+		{"do": "clear", "note": "Leftovers", "at": [-12000, -3000], "range": "spirit"},
+		{"do": "check_vanquished"}
+	]
+}
+```
+
+### Farm with fixed builds and a script
+
+```json
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Warden",
+	"category": "Farms",
+	"duration": 3,
+	"start": "ALTRUMM_RUINS",
+	"mode": "user",
+	"player": [
+		{
+			"profession": "warrior",
+			"build": "OQMT844QZqe4ualIXsvgmcHUeAA",
+			"weapon_set": 1,
+			"equipment": "Sword and shield"
+		}
+	],
+	"party": {
+		"team": "bot",
+		"required": true,
+		"heroes": [
+			{
+				"hero": "General Morgahn",
+				"profession": "paragon",
+				"build": "OQijEqmMKODbe8O2Efjrx0bWMA",
+				"behaviour": "avoid",
+				"disabled_skills": "all"
+			}
+		]
+	},
+	"script": "warden.py"
+}
+```
+
+## Checked before a run starts
+
+- The file is valid: known fields, one of `actions` or `script`, map and item names that exist.
+- Every template code can be read, and its profession matches the character or hero.
+- The character's profession is supported, and has unlocked the outpost.
+- The heroes are available, and the party is complete.
+- Required consumables and free inventory slots are there.
+
+Each problem is shown with the field it comes from. Nothing in the party is changed before the file itself is valid.
+
+## Existing files
+
+- Campaign steps (`"format": "BotsHub campaign step"`) keep working. They use your team and have no new fields.
+- `conf/teams.json` can be imported as it is. It holds personal teams and is not in git; its format is in `reference/BotsHub/lib/Utils-Party.au3`.
+
+## When each part is built
+
+| Phase | Fields |
+|---|---|
+| 2 | About the bot, `start`, `mode`, `fight` without loot and chests, `party.team: "keep"`, the actions of Mount Qinkai |
+| 3 | `player`, `party`, `use`, `faction`, `gold`, `title`, loot, chests, campaign actions |
+| 4 | `script`, `hero_skill`, `behaviour`, `weapon` |
+| 5 | `variants`, and whatever the remaining bots turn out to need |
