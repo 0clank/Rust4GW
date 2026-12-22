@@ -115,6 +115,29 @@ fn an_exit_on_the_way_ends_the_walk() {
 }
 
 #[test]
+fn a_map_change_is_noticed_even_if_loading_is_not_seen_or_the_map_is_the_same() {
+    for (to, loading) in [(ELSEWHERE, ms(0)), (FIELD, ms(3_000))] {
+        let sim = scenario(field())
+            .loading(loading)
+            .at(ms(2_000), move |world| world.change_map(to))
+            .start();
+        let ended = walk_and_fight(&session(&sim), at(9_000.0, 0.0), &FightOptions::default());
+        assert_eq!(ended, Ok(Ended::MapChanged), "{to}");
+    }
+}
+
+#[test]
+fn a_wipe_while_getting_free_is_noticed_at_once() {
+    let sim = scenario(trap())
+        .at(ms(8_000), |world| world.kill_party())
+        .start();
+    let ended = walk_and_fight(&session(&sim), at(3_000.0, 0.0), &FightOptions::default());
+    assert_eq!(ended, Err(Error::PartyWiped));
+    // After both steps of this try
+    assert!(session(&sim).now() < ms(12_000));
+}
+
+#[test]
 fn lost_commands_are_sent_again() {
     let sim = scenario(field()).start();
     sim.world(|world| world.lose_next(2));
