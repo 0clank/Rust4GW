@@ -1,0 +1,11 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Warden",
+	"category": "Farms",
+	"duration": 3,
+	"start": "ASPENWOOD_GATE_LUXON",
+	"party": {"team": "keep"},
+	"fight": {"loot": false, "chests": false},
+	"script": "warden.py"
+}
