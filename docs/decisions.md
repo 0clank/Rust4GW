@@ -53,3 +53,7 @@ Decisions by Claude can be changed by the user at any time.
 | 38 | 2026-12-22 | A file with parts that are not built yet is valid, and `File::not_built_yet` lists them before the run. Until phase 3 a bot has to say `"team": "keep"`, `"loot": false` and `"chests": false` | Nothing is left out silently | Claude |
 | 39 | 2026-12-22 | A variant of a bot changes single fields and replaces whole lists | `bot-format.md` does not say. The simplest reading | Claude |
 | 40 | 2026-12-22 | Nothing with the user's in-game name is committed or pushed: no pictures, logs or program output from the game. Hero and account names count too | Asked for by the user | User |
+| 41 | 2026-12-23 | Packages behind a gate are written before the gate is passed. What was not tried in the game is listed in `STATUS.md`, and no gate counts as passed | The user is away from the PC and asked to skip only what needs it and go on. Replaces "work that depends on it may not" in `orchestrator.md` for now | User |
+| 42 | 2026-12-23 | `gw-engine` says how a walk or fight ended (`Ended`): done, time limit, map changed, party wiped. The original counts all as success | A time limit is visible without changing what the bot does | Claude |
+| 43 | 2026-12-23 | Hard mode is set with the packet, not the `SetDifficulty` function | The original does the same, and the pattern is not found in the current game | Claude |
+| 44 | 2026-12-23 | The window refuses to start bots on the real game until the commands were tried there | A bot must not be the first test of injected code | Claude |
