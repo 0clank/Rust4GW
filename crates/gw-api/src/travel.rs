@@ -1,0 +1,537 @@
+//! Changing the map: travel, exits, resigning.
+
+use std::time::Duration;
+
+use gw_core::{Command, District, Error, Instance, MapId, MapState, Position, Result, Session};
+
+use crate::wait::{has_left, map_name, read_patiently, try_send};
+
+const LOOK_AGAIN: Duration = Duration::from_millis(250);
+
+/// Where to travel: one district, or any of several.
+// Utils.au3: DistrictTravel
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Districts {
+    One(District),
+    #[default]
+    Any,
+    Europe,
+    /// With the international district.
+    America,
+    Asia,
+}
+
+impl Districts {
+    /// What the original calls the default district: the part of the world that fits the time zone, given as minutes ahead
+    /// of UTC.
+    // Utils.au3: GetDistrictFromUTCOffset
+    pub fn for_utc_offset(minutes: i32) -> Self {
+        match minutes {
+            ..0 => Self::America,
+            0..=240 => Self::Europe,
+            _ => Self::Asia,
+        }
+    }
+
+    // Utils.au3: DistrictTravel, RandomDistrictTravel
+    fn choose(self, session: &Session) -> District {
+        let from: &[District] = match self {
+            Self::One(district) => return district,
+            Self::Any => &District::ALL,
+            Self::Europe => &District::ALL[..7],
+            Self::America => &District::ALL[7..9],
+            Self::Asia => &District::ALL[9..],
+        };
+        let index = (session.random() * from.len() as f32) as usize;
+        from[index.min(from.len() - 1)]
+    }
+}
+
+/// Longest time from the command to the arrival, before travelling is tried again.
+// Utils.au3: 20 s in DistrictTravel, and another 5 s in TravelToOutpostWithRetries
+const TRAVEL_LIMIT: Duration = Duration::from_secs(25);
+
+/// Travels to an outpost, and does nothing if the player is there already.
+///
+/// If it does not work in the chosen district, any other is tried twice. Then it is an error: the character may not have
+/// unlocked the outpost, which cannot be read.
+// Utils.au3: TravelToOutpost, TravelToOutpostWithRetries. The team is not set up here
+pub fn travel_to(session: &Session, outpost: MapId, districts: Districts) -> Result<()> {
+    // The original only compares the ID, and so stays in a mission with the ID of its outpost
+    let there = |map: &MapState| map.id == outpost && map.instance == Instance::Outpost;
+    if there(&loaded_map(session)?) {
+        return Ok(());
+    }
+    let name = map_name(outpost);
+    session.info(format!("Travelling to {name}"));
+
+    let mut attempts = vec![districts, Districts::Any];
+    if districts != Districts::Any {
+        attempts.push(Districts::Any);
+    }
+    for (number, districts) in attempts.into_iter().enumerate() {
+        if number > 0 {
+            session.warn(format!("Travel to {name} did not work yet, trying again"));
+        }
+        // While it loads, nothing can be sent, and it may be the right map
+        if loaded_now(session)?.is_some() {
+            try_send(session, Command::CancelAction)?;
+            session.sleep_about(Duration::from_millis(300))?;
+            let district = districts.choose(session);
+            let travel = Command::Travel {
+                map: outpost,
+                region: district.region(),
+                language: district.language(),
+            };
+            try_send(session, travel)?;
+        }
+        match arrive(session, &name, TRAVEL_LIMIT, SETTLE, there) {
+            Err(Error::Timeout { .. }) => {}
+            // DistrictTravel waits another moment
+            Ok(()) => return session.sleep_about(Duration::from_secs(2)),
+            Err(error) => return Err(error),
+        }
+    }
+    Err(match loaded_now(session)? {
+        Some(map) => Error::Failed(format!(
+            "could not travel to {name}, the player is still in {}: this character may not have unlocked the outpost",
+            map_name(map.id)
+        )),
+        None => still_loading(&name, TRAVEL_LIMIT),
+    })
+}
+
+/// Longest time a map may take to load when it is not said otherwise.
+// CampaignStory.au3: CampaignStoryExit. WaitMapLoading has 10 s, but its callers then try again without end
+const LOADING_LIMIT: Duration = Duration::from_secs(30);
+
+/// The game needs a moment after loading.
+// GWA2.au3: WaitMapLoading
+const SETTLE: Duration = Duration::from_millis(2_750);
+
+/// Waits until the player is in this map and everything in it is there.
+// GWA2.au3: WaitMapLoading
+pub fn wait_for_map(session: &Session, map: MapId, limit: Duration) -> Result<()> {
+    let name = map_name(map);
+    arrive(session, &name, limit, SETTLE, |now| now.id == map)
+}
+
+/// Waits for a loaded map, lets the game settle, and looks once more: not all values change at the same moment.
+fn arrive(
+    session: &Session,
+    name: &str,
+    limit: Duration,
+    settle: Duration,
+    there: impl Fn(&MapState) -> bool,
+) -> Result<()> {
+    let what = format!("getting to {name}");
+    let look = || {
+        let map = session.map()?;
+        Ok(map.loaded && there(&map))
+    };
+    session.wait_until(&what, limit, LOOK_AGAIN, look)?;
+    session.sleep_with_ping(settle)?;
+    session.wait_until(&what, limit, LOOK_AGAIN, look)
+}
+
+fn still_loading(name: &str, limit: Duration) -> Error {
+    Error::Timeout {
+        what: format!("loading {name}"),
+        limit,
+    }
+}
+
+/// The map now, waiting for it if it is still loading.
+fn loaded_map(session: &Session) -> Result<MapState> {
+    session.wait_until("loading the map", LOADING_LIMIT, LOOK_AGAIN, || {
+        Ok(session.map()?.loaded)
+    })?;
+    read_patiently(session, || session.map())
+}
+
+/// `None` while a map loads.
+fn loaded_now(session: &Session) -> Result<Option<MapState>> {
+    let map = read_patiently(session, || session.map())?;
+    Ok(map.loaded.then_some(map))
+}
+
+/// How far behind the exit the player is sent, one after the other. The point given for an exit is often not quite in it.
+// TitleTour.au3: TitleTourPushThrough
+const BEHIND_EXIT: [f32; 3] = [0.0, 600.0, 1_500.0];
+const PUSH_TIME: Duration = Duration::from_millis(3_500);
+// TitleTour.au3: TitleTourWalkOut
+const PUSHES: u32 = 4;
+
+/// Walks straight through an exit into another map. The player should be close to it already, with nothing in the way.
+///
+/// Does nothing if the player is in that map already.
+// LuxonMountQinkai.au3: GoToMountQinkai, TitleTour.au3: TitleTourPushThrough, CampaignStory.au3: CampaignStoryExit
+pub fn exit_to(session: &Session, at: Position, map: MapId) -> Result<()> {
+    let from = loaded_map(session)?;
+    if from.id == map {
+        return Ok(());
+    }
+    let name = map_name(map);
+    session.info(format!("Leaving for {name}"));
+    if !push_through(session, at, &from)? {
+        return Err(Error::Failed(format!(
+            "the player did not get out through the exit to {name} at {}, {}",
+            at.x, at.y
+        )));
+    }
+    match arrive(session, &name, LOADING_LIMIT, SETTLE, |now| now.id == map) {
+        Err(Error::Timeout { .. }) => Err(match loaded_now(session)? {
+            Some(now) => Error::Failed(format!("the exit to {name} led to {}", map_name(now.id))),
+            None => still_loading(&name, LOADING_LIMIT),
+        }),
+        result => result,
+    }
+}
+
+/// True once the player has left the map.
+fn push_through(session: &Session, at: Position, from: &MapState) -> Result<bool> {
+    for _ in 0..PUSHES {
+        let me = match read_patiently(session, || session.player()) {
+            Ok(me) => me.position,
+            // Reading the player fails when the map has just been left
+            Err(error) if error.is_passing() => return has_left(session, from),
+            Err(error) => return Err(error),
+        };
+        let distance = me.distance_to(at).max(1.0);
+        for behind in BEHIND_EXIT {
+            try_send(
+                session,
+                Command::Move(Position::new(
+                    at.x + (at.x - me.x) / distance * behind,
+                    at.y + (at.y - me.y) / distance * behind,
+                )),
+            )?;
+            let left = session.wait_until("leaving the map", PUSH_TIME, READ_LEFT, || {
+                has_left(session, from)
+            });
+            match left {
+                Ok(()) => return Ok(true),
+                Err(Error::Timeout { .. }) => {}
+                Err(error) => return Err(error),
+            }
+        }
+    }
+    Ok(false)
+}
+
+const READ_LEFT: Duration = Duration::from_millis(100);
+
+/// Longest time from resigning to the defeat. After it, going back is tried anyway, as in the original.
+const DEFEAT_LIMIT: Duration = Duration::from_millis(3_500);
+const RETURN_LIMIT: Duration = Duration::from_secs(10);
+const RESIGN_ATTEMPTS: u32 = 3;
+
+/// Gives up and goes back to the outpost the party came from, which has to be this one. Does nothing if the player is there
+/// already.
+// Utils.au3: ResignAndReturnToOutpost. Its $ignoreMapID is not needed, as the kind of map is looked at
+pub fn resign_and_return(session: &Session, outpost: MapId) -> Result<()> {
+    let there = |map: &MapState| map.id == outpost && map.instance == Instance::Outpost;
+    let from = loaded_map(session)?;
+    if there(&from) {
+        return Ok(());
+    }
+    let name = map_name(outpost);
+    if from.instance == Instance::Outpost {
+        return Err(Error::Failed(format!(
+            "cannot return to {name}: the player is in {}, where nobody can resign",
+            map_name(from.id)
+        )));
+    }
+    session.info(format!("Returning to {name}"));
+
+    let is_defeated = || Ok(session.party()?.defeated);
+    for _ in 0..RESIGN_ATTEMPTS {
+        // Not when the way back has begun, but took longer than the limit
+        if !has_left(session, &from)? {
+            if !read_patiently(session, is_defeated)? {
+                try_send(session, Command::Resign)?;
+                match session.wait_until("the defeat", DEFEAT_LIMIT, LOOK_AGAIN, is_defeated) {
+                    Ok(()) | Err(Error::Timeout { .. }) => {}
+                    Err(error) => return Err(error),
+                }
+            }
+            try_send(session, Command::ReturnToOutpost)?;
+        }
+        let settle = Duration::from_millis(1_250);
+        match arrive(session, &name, RETURN_LIMIT, settle, there) {
+            Err(Error::Timeout { .. }) => {}
+            result => return result,
+        }
+    }
+    Err(match loaded_now(session)? {
+        Some(now) if now.id == from.id && now.instance == from.instance => {
+            Error::CommandLost(format!("resigning and returning to {name}"))
+        }
+        Some(now) => Error::Failed(format!(
+            "the party returned to {} and not to {name}",
+            map_name(now.id)
+        )),
+        None => still_loading(&name, RETURN_LIMIT),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::wait::tests::{count, play};
+    use gw_core::Control;
+    use gw_sim::{Map, Scenario, Sim, Value, ms};
+
+    // Aspenwood Gate, Cavalon and Mount Qinkai
+    const GATE: MapId = MapId(389);
+    const TOWN: MapId = MapId(193);
+    const FIELD: MapId = MapId(200);
+    const EXIT: Position = Position::new(500.0, 0.0);
+
+    fn origin() -> Position {
+        Position::new(0.0, 0.0)
+    }
+
+    fn gate() -> Map {
+        Map::outpost(GATE, origin()).exit(EXIT, FIELD, origin())
+    }
+
+    fn field() -> Map {
+        Map::explorable(FIELD, origin())
+    }
+
+    fn from_town() -> Scenario {
+        Scenario::new(Map::outpost(TOWN, origin()))
+            .map(gate())
+            .map(field())
+    }
+
+    /// In the field, after leaving the outpost on foot, as only then there is a way back.
+    fn in_field(scenario: Scenario) -> Sim {
+        let sim = scenario.map(field()).start();
+        exit_to(&play(&sim), EXIT, FIELD).unwrap();
+        sim
+    }
+
+    fn is_travel(command: &Command) -> bool {
+        matches!(command, Command::Travel { .. })
+    }
+
+    fn where_is(sim: &Sim) -> (MapId, bool) {
+        let map = play(sim).map().unwrap();
+        (map.id, map.loaded)
+    }
+
+    #[test]
+    fn travels_to_the_chosen_district() {
+        let sim = from_town().start();
+        travel_to(&play(&sim), GATE, Districts::One(District::Polish)).unwrap();
+        assert_eq!(where_is(&sim), (GATE, true));
+        let travels: Vec<_> = sim
+            .commands()
+            .into_iter()
+            .map(|(_, command)| command)
+            .filter(is_travel)
+            .collect();
+        // GWA2_ID.au3: $ID_EUROPE is 2 and $ID_POLISH 9
+        let expected = Command::Travel {
+            map: GATE,
+            region: gw_core::Region(2),
+            language: gw_core::Language(9),
+        };
+        assert_eq!(travels, [expected]);
+    }
+
+    #[test]
+    fn stays_when_it_is_there_already() {
+        let sim = Scenario::new(gate()).start();
+        travel_to(&play(&sim), GATE, Districts::Any).unwrap();
+        assert_eq!(sim.commands(), []);
+    }
+
+    #[test]
+    fn a_mission_with_the_id_of_the_outpost_is_not_the_outpost() {
+        let sim = Scenario::new(Map::explorable(GATE, origin())).start();
+        assert!(travel_to(&play(&sim), GATE, Districts::Any).is_err());
+        assert!(count(&sim, is_travel) > 0);
+    }
+
+    #[test]
+    fn a_lost_travel_is_sent_again() {
+        let sim = from_town().start();
+        sim.world(|world| world.lose_next_of(1, is_travel));
+        travel_to(&play(&sim), GATE, Districts::One(District::German)).unwrap();
+        assert_eq!(where_is(&sim), (GATE, true));
+        assert_eq!(count(&sim, is_travel), 2);
+    }
+
+    #[test]
+    fn a_travel_that_never_happens_ends_with_the_reason() {
+        let sim = Scenario::new(Map::outpost(TOWN, origin())).start();
+        let error = travel_to(&play(&sim), GATE, Districts::Europe).unwrap_err();
+        assert!(matches!(error, Error::Failed(why) if why.contains("unlocked")));
+        // The chosen district, then twice any
+        assert_eq!(count(&sim, is_travel), 3);
+    }
+
+    #[test]
+    fn a_map_that_keeps_loading_is_a_time_limit_and_not_a_locked_outpost() {
+        let sim = from_town().loading(ms(600_000)).start();
+        let error = travel_to(&play(&sim), GATE, Districts::Any).unwrap_err();
+        assert!(matches!(error, Error::Timeout { .. }), "{error}");
+        // Nothing is sent into the loading screen
+        assert_eq!(count(&sim, is_travel), 1);
+    }
+
+    #[test]
+    fn a_map_that_loads_slowly_is_waited_for() {
+        let sim = from_town().loading(ms(40_000)).start();
+        travel_to(&play(&sim), GATE, Districts::Any).unwrap();
+        assert_eq!(where_is(&sim), (GATE, true));
+        assert_eq!(count(&sim, is_travel), 1);
+    }
+
+    #[test]
+    fn stop_ends_the_wait_for_a_map() {
+        let control = Control::new();
+        let button = control.clone();
+        let sim = from_town()
+            .loading(ms(600_000))
+            .at(ms(5_000), move |_| button.stop())
+            .start();
+        let session = Session::new(&sim, control, 1, |_| {});
+        let result = travel_to(&session, GATE, Districts::Any);
+        assert_eq!(result, Err(Error::Stopped));
+        assert!(session.now() < ms(5_200));
+    }
+
+    #[test]
+    fn waits_until_the_map_and_its_agents_are_there() {
+        let sim = from_town().at(ms(1_000), |world| world.change_map(FIELD));
+        let sim = sim.start();
+        sim.world(|world| world.delay(Value::Map, ms(700)));
+        let session = play(&sim);
+        wait_for_map(&session, FIELD, ms(10_000)).unwrap();
+        assert!(session.player().is_ok());
+
+        let error = wait_for_map(&session, TOWN, ms(10_000)).unwrap_err();
+        assert!(matches!(error, Error::Timeout { limit, .. } if limit == ms(10_000)));
+    }
+
+    #[test]
+    fn districts_by_time_zone() {
+        // Utils.au3: GetDistrictFromUTCOffset
+        for (minutes, districts) in [
+            (-1, Districts::America),
+            (0, Districts::Europe),
+            (240, Districts::Europe),
+            (241, Districts::Asia),
+        ] {
+            assert_eq!(Districts::for_utc_offset(minutes), districts);
+        }
+    }
+
+    #[test]
+    fn random_districts_stay_in_their_part_of_the_world() {
+        let sim = from_town().start();
+        let session = play(&sim);
+        // GWA2_ID.au3: America 0, Korea 1, Europe 2, China 3, Japan 4, International -2
+        for (districts, regions) in [
+            (Districts::Europe, vec![2]),
+            (Districts::America, vec![-2, 0]),
+            (Districts::Asia, vec![1, 3, 4]),
+            (Districts::Any, vec![-2, 0, 1, 2, 3, 4]),
+        ] {
+            let mut chosen: Vec<_> = (0..200)
+                .map(|_| districts.choose(&session).region().0)
+                .collect();
+            chosen.sort_unstable();
+            chosen.dedup();
+            assert_eq!(chosen, regions, "{districts:?}");
+        }
+    }
+
+    #[test]
+    fn walks_through_the_exit_although_the_first_move_is_lost() {
+        let sim = Scenario::new(gate()).map(field()).start();
+        sim.world(|world| world.lose_next(1));
+        exit_to(&play(&sim), EXIT, FIELD).unwrap();
+        assert_eq!(where_is(&sim), (FIELD, true));
+    }
+
+    #[test]
+    fn walks_past_the_given_point_to_find_the_exit() {
+        let sim = Scenario::new(gate()).map(field()).start();
+        exit_to(&play(&sim), Position::new(250.0, 0.0), FIELD).unwrap();
+        assert_eq!(where_is(&sim), (FIELD, true));
+    }
+
+    #[test]
+    fn an_exit_that_is_not_there_is_an_error() {
+        let sim = Scenario::new(Map::outpost(GATE, origin())).start();
+        let error = exit_to(&play(&sim), EXIT, FIELD).unwrap_err();
+        assert!(matches!(error, Error::Failed(_)), "{error}");
+    }
+
+    #[test]
+    fn an_exit_to_another_map_is_an_error() {
+        let sim = Scenario::new(gate()).map(field()).start();
+        let error = exit_to(&play(&sim), EXIT, TOWN).unwrap_err();
+        assert!(matches!(error, Error::Failed(why) if why.contains("Mount Qinkai")));
+    }
+
+    #[test]
+    fn an_exit_whose_map_keeps_loading_is_a_time_limit() {
+        let scenario = Scenario::new(gate()).map(field()).loading(ms(600_000));
+        let sim = scenario.start();
+        let error = exit_to(&play(&sim), EXIT, FIELD).unwrap_err();
+        assert!(matches!(error, Error::Timeout { .. }), "{error}");
+    }
+
+    #[test]
+    fn resigns_and_returns_although_each_command_is_lost_once() {
+        for lost in [Command::Resign, Command::ReturnToOutpost] {
+            let sim = in_field(Scenario::new(gate()));
+            let which = lost.clone();
+            sim.world(|world| world.lose_next_of(1, move |command| *command == which));
+            resign_and_return(&play(&sim), GATE).unwrap();
+            assert_eq!(where_is(&sim), (GATE, true));
+            assert_eq!(count(&sim, |command| *command == lost), 2);
+        }
+    }
+
+    #[test]
+    fn a_defeated_party_returns_without_resigning() {
+        let sim = in_field(Scenario::new(gate()));
+        sim.world(|world| world.kill_party());
+        play(&sim).sleep(ms(3_000)).unwrap();
+        resign_and_return(&play(&sim), GATE).unwrap();
+        assert_eq!(where_is(&sim), (GATE, true));
+        assert_eq!(count(&sim, |command| *command == Command::Resign), 0);
+    }
+
+    #[test]
+    fn a_return_that_does_not_happen_is_an_error() {
+        let sim = in_field(Scenario::new(gate()));
+        sim.world(|world| {
+            world.lose_next_of(u32::MAX, |command| *command == Command::ReturnToOutpost);
+        });
+        let error = resign_and_return(&play(&sim), GATE).unwrap_err();
+        assert!(matches!(error, Error::CommandLost(_)), "{error}");
+    }
+
+    #[test]
+    fn returning_to_another_outpost_is_an_error() {
+        let sim = in_field(Scenario::new(gate()));
+        let error = resign_and_return(&play(&sim), TOWN).unwrap_err();
+        assert!(matches!(error, Error::Failed(_)), "{error}");
+    }
+
+    #[test]
+    fn nobody_resigns_in_an_outpost() {
+        let sim = from_town().start();
+        resign_and_return(&play(&sim), TOWN).unwrap();
+        assert!(resign_and_return(&play(&sim), GATE).is_err());
+        assert_eq!(sim.commands(), []);
+    }
+}

@@ -8,6 +8,8 @@ pub mod npc;
 pub mod party;
 pub mod skills;
 pub mod structures;
+pub mod travel;
+mod wait;
 
 #[cfg(test)]
 mod testing;
