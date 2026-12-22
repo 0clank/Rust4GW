@@ -4,6 +4,7 @@
 
 use gw_core::{ClientId, ClientInfo, Clients, Error, Game, Result};
 use gw_memory::MemoryError;
+use gw_memory::inject::HookAddresses;
 use gw_memory::process::{self, Process};
 use gw_memory::scan::{self, Missing};
 
@@ -43,7 +44,7 @@ pub struct Opened {
     pub missing: Vec<Missing>,
 }
 
-/// Opens a client and tells more about it than [`Clients::open`], which is for the bots.
+/// Opens a client, only for reading until the first command, and tells more about it than [`Clients::open`], which is for the bots.
 pub fn open(id: ClientId) -> Result<Opened> {
     let process = Process::open(id.0)?;
     let module_base = process.module_base();
@@ -54,7 +55,16 @@ pub fn open(id: ClientId) -> Result<Opened> {
     Ok(Opened {
         client: scan
             .reading
-            .map(|addresses| GameClient::new(process, addresses, process::tick_count))
+            .map(|reading| {
+                let for_commands = HookAddresses::new(&reading, &scan.commands);
+                GameClient::new(
+                    process,
+                    module_base,
+                    reading,
+                    for_commands,
+                    process::tick_count,
+                )
+            })
             .map_err(Error::from),
         missing: scan.missing,
     })
