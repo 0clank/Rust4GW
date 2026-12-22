@@ -1,0 +1,215 @@
+//! What the game client can read, and how commands get in.
+
+use std::time::Duration;
+
+use gw_core::{
+    Agent, AgentId, Command, Error, Factions, MapState, Party, PartyHero, Result, Skill, SkillId,
+    Skillbar, Vanquish, range,
+};
+
+use super::{Happened, Value, View, World};
+use crate::ms;
+use crate::unit::Unit;
+
+impl World {
+    pub(crate) fn read_ping(&self) -> Result<Duration> {
+        self.check(Value::Ping)?;
+        Ok(self.ping.max(ms(10)))
+    }
+
+    pub(crate) fn read_map(&self) -> Result<MapState> {
+        let late = self.late(Value::Map)?;
+        Ok(late.map_or(self.map, |view| view.map))
+    }
+
+    pub(crate) fn read_player_id(&self) -> Result<AgentId> {
+        match self.late(Value::Player)? {
+            Some(view) => view.player.clone(),
+            None => self.player_id(),
+        }
+    }
+
+    pub(crate) fn read_agent(&self, id: AgentId) -> Result<Option<Agent>> {
+        Ok(match self.late(Value::Agents)? {
+            Some(view) => view.agents.iter().find(|agent| agent.id == id).cloned(),
+            None => self
+                .find(id)
+                .map(|index| &self.units[index])
+                .filter(|unit| self.is_in_sight(unit))
+                .map(Unit::shown),
+        })
+    }
+
+    pub(crate) fn read_agents(&self) -> Result<Vec<Agent>> {
+        Ok(match self.late(Value::Agents)? {
+            Some(view) => view.agents.clone(),
+            None => self.shown(|unit| self.is_in_sight(unit)),
+        })
+    }
+
+    pub(crate) fn read_target(&self) -> Result<Option<AgentId>> {
+        let late = self.late(Value::Target)?;
+        self.check_loaded(late)?;
+        Ok(late.map_or(self.target, |view| view.target))
+    }
+
+    pub(crate) fn read_party(&self) -> Result<Party> {
+        match self.late(Value::Party)? {
+            Some(view) => view.party.clone(),
+            None => self.party(),
+        }
+    }
+
+    /// `index` is 0 for the player.
+    pub(crate) fn read_skillbar(&self, index: usize) -> Result<Skillbar> {
+        let late = self.late(Value::Skillbar)?;
+        self.check_loaded(late)?;
+        let missing = || Error::Unreadable(format!("the skill bar of hero {index}"));
+        match late {
+            Some(view) => view.skillbars.get(index).cloned().ok_or_else(missing),
+            None if index < self.party_size() => Ok(self.units[index].skillbar(self.now)),
+            None => Err(missing()),
+        }
+    }
+
+    pub(crate) fn read_skill(&self, id: SkillId) -> Result<Skill> {
+        self.check(Value::Skill)?;
+        std::iter::once(&self.character)
+            .chain(self.hero_characters.iter().map(|(_, hero)| hero))
+            .flat_map(|character| &character.skills)
+            .find(|skill| skill.data.id == id)
+            .map(|skill| skill.data.clone())
+            .ok_or_else(|| Error::Unreadable(format!("skill {id}")))
+    }
+
+    pub(crate) fn read_vanquish(&self) -> Result<Vanquish> {
+        match self.late(Value::Vanquish)? {
+            Some(view) => view.vanquish.clone(),
+            None => self.vanquish(),
+        }
+    }
+
+    pub(crate) fn read_factions(&self) -> Result<Factions> {
+        let late = self.late(Value::Factions)?;
+        Ok(late.map_or(self.factions, |view| view.factions))
+    }
+
+    pub(crate) fn receive(&mut self, command: &Command) -> Result<()> {
+        if self.closed {
+            return Err(Error::GameClosed);
+        }
+        let loss = self
+            .losses
+            .iter_mut()
+            .find(|loss| loss.left > 0 && (loss.which)(command));
+        let lost = loss.is_some();
+        if let Some(loss) = loss {
+            loss.left -= 1;
+        } else {
+            self.commands
+                .push_back((self.now + self.ping, command.clone()));
+        }
+        self.happened(Happened::Received {
+            command: command.clone(),
+            lost,
+        });
+        Ok(())
+    }
+
+    fn check(&self, value: Value) -> Result<()> {
+        if self.closed {
+            return Err(Error::GameClosed);
+        }
+        if self
+            .unreadable
+            .iter()
+            .any(|(unreadable, until)| *unreadable == value && *until > self.now)
+        {
+            return Err(Error::Unreadable(format!("{value:?}")));
+        }
+        Ok(())
+    }
+
+    /// The view to take the value from if it is late.
+    fn late(&self, value: Value) -> Result<Option<&View>> {
+        self.check(value)?;
+        let Some((_, by)) = self.late.iter().find(|(late, _)| *late == value) else {
+            return Ok(None);
+        };
+        let time = self.now.saturating_sub(*by);
+        let after = self.history.partition_point(|view| view.at <= time);
+        Ok(self.history.get(after.saturating_sub(1)))
+    }
+
+    fn check_loaded(&self, view: Option<&View>) -> Result<()> {
+        let map = view.map_or(self.map, |view| view.map);
+        if map.loaded {
+            Ok(())
+        } else {
+            Err(Error::NotLoaded)
+        }
+    }
+
+    fn player_id(&self) -> Result<AgentId> {
+        self.units.first().map(Unit::id).ok_or(Error::NotLoaded)
+    }
+
+    fn party(&self) -> Result<Party> {
+        self.check_loaded(None)?;
+        let heroes = self.hero_characters.iter().zip(&self.units[1..]);
+        Ok(Party {
+            heroes: heroes
+                .map(|((hero, _), unit)| PartyHero {
+                    hero: *hero,
+                    agent: Some(unit.id()),
+                })
+                .collect(),
+            players: 1,
+            henchmen: 0,
+            hard_mode: self.hard_mode,
+            defeated: self.defeated,
+        })
+    }
+
+    /// Nothing is counted outside a vanquish, and the game has 0 there.
+    fn vanquish(&self) -> Result<Vanquish> {
+        self.check_loaded(None)?;
+        let left = self
+            .units
+            .iter()
+            .filter(|unit| unit.is_foe() && !unit.agent.is_dead());
+        Ok(Vanquish {
+            killed: self.killed,
+            left: if self.is_vanquish {
+                left.count() as u32
+            } else {
+                0
+            },
+        })
+    }
+
+    pub(super) fn view(&self) -> View {
+        let party = &self.units[..self.party_size()];
+        View {
+            at: self.now,
+            map: self.map,
+            player: self.player_id(),
+            agents: self.shown(|unit| self.is_in_sight(unit)),
+            target: self.target,
+            party: self.party(),
+            skillbars: party.iter().map(|unit| unit.skillbar(self.now)).collect(),
+            vanquish: self.vanquish(),
+            factions: self.factions,
+        }
+    }
+
+    pub(super) fn shown(&self, which: impl Fn(&Unit) -> bool) -> Vec<Agent> {
+        let units = self.units.iter().filter(|unit| which(unit));
+        units.map(Unit::shown).collect()
+    }
+
+    /// The party always is, others as far as the compass shows.
+    fn is_in_sight(&self, unit: &Unit) -> bool {
+        unit.is_party() || self.units[0].distance_to(unit) <= range::COMPASS
+    }
+}

@@ -1,0 +1,441 @@
+//! What everyone on the map does: deciding, walking, fighting, dying.
+
+use std::time::Duration;
+
+use gw_core::{Agent, AgentId, Position, range};
+
+use super::{Happened, TALK_RANGE, THINK, TICK, World};
+use crate::ms;
+use crate::scenario::Effect;
+use crate::unit::{ATTACK_TIME, Cast, Doing, Role, Unit};
+
+/// From no health to the dead bit.
+const FALL_TIME: Duration = ms(100);
+/// Dead foes are gone after this time.
+const CORPSE_TIME: Duration = ms(30_000);
+/// The party recovers when nobody has hit it for this long.
+const CALM_TIME: Duration = ms(5_000);
+/// Foes give up, and stop fleeing, when the party is this far away.
+const GIVE_UP_RANGE: f32 = range::SPIRIT;
+/// Heroes fight this far from the player.
+const HERO_RANGE: f32 = range::WIDE_PLAYER_AGGRO;
+
+impl World {
+    /// Heroes and foes decide what to do next.
+    pub(super) fn think(&mut self) {
+        self.wake_foes();
+        for index in 0..self.units.len() {
+            let unit = &self.units[index];
+            if !unit.is_up() {
+                continue;
+            }
+            match unit.role {
+                // A skill being used is not broken off
+                Role::Hero { flag } if unit.cast.is_none() => {
+                    self.units[index].doing = self.hero_decision(index, flag);
+                }
+                Role::Foe { .. } => self.foe_decision(index),
+                _ => {}
+            }
+            self.recover(index);
+        }
+    }
+
+    fn wake_foes(&mut self) {
+        let party_at: Vec<Position> = self.units[..self.party_size()]
+            .iter()
+            .filter(|unit| unit.is_up())
+            .map(|unit| unit.agent.position)
+            .collect();
+        for index in 0..self.units.len() {
+            let unit = &self.units[index];
+            if let Role::Foe { kind, awake: false } = &unit.role
+                && unit.is_up()
+                && party_at
+                    .iter()
+                    .any(|at| at.distance_to(unit.agent.position) <= kind.notices)
+            {
+                self.wake(index);
+            }
+        }
+    }
+
+    /// Wakes a foe and its group.
+    fn wake(&mut self, index: usize) {
+        let mut woken = None;
+        if let Role::Foe { kind, awake } = &mut self.units[index].role {
+            *awake = true;
+            woken = kind.group;
+        }
+        if woken.is_none() {
+            return;
+        }
+        for unit in &mut self.units {
+            if let Role::Foe { kind, awake } = &mut unit.role
+                && kind.group == woken
+            {
+                *awake = true;
+            }
+        }
+    }
+
+    fn foe_decision(&mut self, index: usize) {
+        let nearest = self.nearest_to(index, |unit| unit.is_party() && unit.is_up());
+        let unit = &mut self.units[index];
+        let health = unit.health_part();
+        let Role::Foe { kind, awake } = &mut unit.role else {
+            return;
+        };
+        if !*awake {
+            return;
+        }
+        let at = unit.agent.position;
+        unit.doing = match nearest {
+            Some((distance, id, from)) if distance <= GIVE_UP_RANGE => {
+                if health < kind.flees_below {
+                    let angle = (at.y - from.y).atan2(at.x - from.x);
+                    Doing::Walk(at.towards(angle, 500.0))
+                } else {
+                    Doing::Attack(id)
+                }
+            }
+            _ => {
+                *awake = false;
+                Doing::Nothing
+            }
+        };
+    }
+
+    fn hero_decision(&self, index: usize, flag: Option<Position>) -> Doing {
+        let hero = &self.units[index];
+        let player = &self.units[0];
+        let party = &self.units[..self.party_size()];
+        // A flagged hero does not leave its place
+        let can_reach = |unit: &Unit, reach: f32| {
+            flag.is_none_or(|flag| flag.distance_to(unit.agent.position) <= reach)
+        };
+        let skill_for = |unit: &Unit, wanted: fn(Effect) -> bool| {
+            hero.ready_skill(self.now, wanted)
+                .filter(|&slot| can_reach(unit, hero.skills[slot].skill.range))
+                .map(|slot| Doing::Use(slot, unit.id()))
+        };
+
+        let mut dead = party.iter().filter(|unit| unit.agent.is_dead());
+        if let Some(revive) =
+            dead.find_map(|unit| skill_for(unit, |effect| effect == Effect::Revive))
+        {
+            return revive;
+        }
+        let mut hurt = party
+            .iter()
+            .filter(|unit| unit.is_up() && unit.health_part() < 0.7);
+        if let Some(heal) =
+            hurt.find_map(|unit| skill_for(unit, |effect| matches!(effect, Effect::Heal(_))))
+        {
+            return heal;
+        }
+
+        let center = if player.is_up() { player } else { hero };
+        let is_near = |unit: &Unit| {
+            unit.is_foe()
+                && unit.is_up()
+                && unit.distance_to(center) <= HERO_RANGE
+                && can_reach(unit, hero.reach.max(range::SPELLCAST))
+        };
+        let players_target = match player.doing {
+            Doing::Attack(id) | Doing::Use(_, id) => Some(id),
+            _ => None,
+        };
+        let target = [self.called, players_target]
+            .into_iter()
+            .flatten()
+            .find(|&id| self.find(id).is_some_and(|foe| is_near(&self.units[foe])))
+            .or_else(|| {
+                self.nearest_to(index, |unit| unit.is_awake_foe() && is_near(unit))
+                    .map(|(_, id, _)| id)
+            });
+        if let Some(target) = target.and_then(|id| self.find(id)) {
+            let target = &self.units[target];
+            if let Some(harm) = skill_for(target, |effect| matches!(effect, Effect::Damage(_))) {
+                return harm;
+            }
+            if can_reach(target, hero.reach) {
+                return Doing::Attack(target.id());
+            }
+        }
+
+        match flag {
+            Some(flag) => Doing::Walk(flag),
+            None if player.is_up() && hero.distance_to(player) > follow_distance(index) => {
+                Doing::Walk(player.agent.position)
+            }
+            None => Doing::Nothing,
+        }
+    }
+
+    /// The nearest such unit: how far, which, and where.
+    fn nearest_to(
+        &self,
+        index: usize,
+        which: impl Fn(&Unit) -> bool,
+    ) -> Option<(f32, AgentId, Position)> {
+        let from = &self.units[index];
+        self.units
+            .iter()
+            .filter(|unit| which(unit))
+            .map(|unit| (from.distance_to(unit), unit.id(), unit.agent.position))
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+    }
+
+    /// Health and energy come back, for the time between two thoughts.
+    fn recover(&mut self, index: usize) {
+        let now = self.now;
+        let seconds = THINK.as_secs_f32();
+        let unit = &mut self.units[index];
+        let most = unit.max_health as f32;
+        let healed = match &unit.role {
+            Role::Foe { kind, .. } => kind.heals,
+            _ if unit.hurt_at.is_none_or(|at| now - at >= CALM_TIME) => most * 0.05,
+            _ => 0.0,
+        };
+        unit.health = most.min(unit.health + healed * seconds);
+        // Four arrows of energy, a third of a point each
+        unit.energy = (unit.max_energy as f32).min(unit.energy + 4.0 / 3.0 * seconds);
+    }
+
+    pub(super) fn act(&mut self, index: usize) {
+        let now = self.now;
+        let unit = &mut self.units[index];
+        unit.agent.velocity = (0.0, 0.0);
+        if !unit.is_up() {
+            return;
+        }
+        if let Some(cast) = unit.cast {
+            if cast.done_at <= now {
+                self.finish_cast(index, cast);
+            }
+            return;
+        }
+        if unit.free_at > now {
+            return;
+        }
+        match unit.doing {
+            Doing::Nothing => {}
+            Doing::Walk(to) => {
+                if self.walk(index, to, 1.0) {
+                    self.units[index].doing = Doing::Nothing;
+                }
+            }
+            Doing::Attack(id) => {
+                let Some(target) = self.find(id).filter(|&target| self.units[target].is_up())
+                else {
+                    self.units[index].doing = Doing::Nothing;
+                    return;
+                };
+                let unit = &self.units[index];
+                let (reach, damage) = (unit.reach, unit.damage);
+                let at = self.units[target].agent.position;
+                if self.walk(index, at, reach) && self.units[index].next_hit <= now {
+                    self.units[index].next_hit = now + ATTACK_TIME;
+                    self.hurt(target, damage);
+                }
+            }
+            Doing::Use(slot, id) => {
+                let target = self.find(id).filter(|&target| {
+                    let unit = &self.units[index];
+                    unit.is_ready(slot, now)
+                        && fits(unit.skills[slot].skill.effect, &self.units[target])
+                });
+                let Some(target) = target else {
+                    self.units[index].doing = Doing::Nothing;
+                    return;
+                };
+                let range = self.units[index].skills[slot].skill.range;
+                if self.walk(index, self.units[target].agent.position, range) {
+                    self.begin_cast(index, slot, id);
+                }
+            }
+            Doing::TalkTo(id) => {
+                let Some(npc) = self.find(id) else {
+                    return;
+                };
+                if self.walk(index, self.units[npc].agent.position, TALK_RANGE) {
+                    self.units[index].doing = Doing::Nothing;
+                    self.talking_to = Some(id);
+                    self.happened(Happened::DialogOpened(id));
+                }
+            }
+        }
+    }
+
+    fn begin_cast(&mut self, index: usize, slot: usize, target: AgentId) {
+        let unit = &mut self.units[index];
+        let skill = &unit.skills[slot].skill.data;
+        let time = if skill.activation.is_zero() && skill.weapon != 0 {
+            ATTACK_TIME
+        } else {
+            skill.activation
+        };
+        let cast = Cast {
+            slot,
+            target,
+            done_at: self.now + time,
+        };
+        unit.energy -= skill.energy as f32;
+        unit.agent.skill = Some(skill.id);
+        unit.agent.model_state = Agent::STATES_CASTING[0];
+        unit.cast = Some(cast);
+        if time.is_zero() {
+            self.finish_cast(index, cast);
+        }
+    }
+
+    fn finish_cast(&mut self, index: usize, cast: Cast) {
+        let now = self.now;
+        let unit = &mut self.units[index];
+        unit.stop_cast();
+        let slot = &mut unit.skills[cast.slot];
+        slot.ready_at = now + slot.skill.data.recharge;
+        unit.free_at = now + slot.skill.data.aftercast;
+        let (skill, effect) = (slot.skill.data.id, slot.skill.effect);
+        // Unless it was told to do something else in the meantime
+        if unit.doing == Doing::Use(cast.slot, cast.target) {
+            unit.doing = match effect {
+                Effect::Damage(_) => Doing::Attack(cast.target),
+                _ => Doing::Nothing,
+            };
+        }
+        let by = unit.id();
+        self.happened(Happened::SkillUsed {
+            by,
+            skill,
+            target: cast.target,
+        });
+
+        let target = self.find(cast.target);
+        let Some(target) = target.filter(|&target| fits(effect, &self.units[target])) else {
+            return;
+        };
+        match effect {
+            Effect::Nothing => {}
+            Effect::Damage(points) => self.hurt(target, points),
+            Effect::Heal(points) => {
+                let unit = &mut self.units[target];
+                unit.health = (unit.max_health as f32).min(unit.health + points as f32);
+            }
+            Effect::Revive => {
+                let unit = &mut self.units[target];
+                unit.fell_at = None;
+                unit.agent.effects &= !Agent::EFFECT_DEAD;
+                unit.health = unit.max_health as f32 / 2.0;
+                unit.energy = unit.max_energy as f32 / 2.0;
+                self.happened(Happened::Revived(cast.target));
+            }
+        }
+    }
+
+    /// One step towards a point. True if it is not further away than `within`.
+    fn walk(&mut self, index: usize, to: Position, within: f32) -> bool {
+        let unit = &self.units[index];
+        let from = unit.agent.position;
+        let left = from.distance_to(to);
+        if left <= within {
+            return true;
+        }
+        let (cos, sin) = ((to.x - from.x) / left, (to.y - from.y) / left);
+        let step = (unit.speed * TICK.as_secs_f32()).min(left);
+        let next = Position::new(from.x + step * cos, from.y + step * sin);
+        let velocity = (unit.speed * cos, unit.speed * sin);
+        self.units[index].agent.rotation = (cos, sin);
+        if index == 0 && self.is_in_the_way(from, next) {
+            if !self.is_blocked {
+                self.is_blocked = true;
+                self.happened(Happened::Blocked(from));
+            }
+            return false;
+        }
+        let agent = &mut self.units[index].agent;
+        agent.position = next;
+        agent.velocity = velocity;
+        if index == 0
+            && let Some((_, place)) = &self.block
+            && place.distance_to(next) >= range::NEARBY
+        {
+            self.block = None;
+        }
+        false
+    }
+
+    /// Whether an obstacle keeps the player from this step. Walking out of one is always possible.
+    fn is_in_the_way(&self, from: Position, next: Position) -> bool {
+        let obstacles = self.find_map(self.map.id).map(|map| &map.obstacles);
+        obstacles
+            .into_iter()
+            .flatten()
+            .chain(self.block.iter().map(|(obstacle, _)| obstacle))
+            .any(|obstacle| {
+                let distance = obstacle.center.distance_to(next);
+                distance < obstacle.radius && distance < obstacle.center.distance_to(from)
+            })
+    }
+
+    fn hurt(&mut self, index: usize, points: u32) {
+        let now = self.now;
+        let unit = &mut self.units[index];
+        unit.health -= points as f32;
+        unit.hurt_at = Some(now);
+        // Now the game knows it
+        unit.agent.max_health = unit.max_health;
+        if unit.health <= 0.0 {
+            self.fell(index);
+        }
+        self.wake(index);
+    }
+
+    /// Its health is 0. The dead bit comes a moment later.
+    pub(super) fn fell(&mut self, index: usize) {
+        let now = self.now;
+        if let Some(unit) = self.units.get_mut(index).filter(|unit| unit.is_up()) {
+            unit.health = 0.0;
+            unit.fell_at = Some(now);
+            unit.stop();
+        }
+    }
+
+    /// Sets the dead bit, and takes away foes that have been dead for long.
+    pub(super) fn bury(&mut self) {
+        let now = self.now;
+        for index in 0..self.units.len() {
+            let unit = &mut self.units[index];
+            if unit.fell_at.is_none_or(|at| now - at < FALL_TIME) || unit.agent.is_dead() {
+                continue;
+            }
+            unit.agent.effects |= Agent::EFFECT_DEAD;
+            let id = unit.id();
+            if unit.is_foe() && self.is_vanquish {
+                self.killed += 1;
+            }
+            self.happened(Happened::Died(id));
+        }
+        self.units
+            .retain(|unit| unit.is_party() || unit.fell_at.is_none_or(|at| now - at < CORPSE_TIME));
+        if self.target.is_some_and(|id| self.find(id).is_none()) {
+            self.target = None;
+        }
+    }
+}
+
+/// Whether a skill with this effect works on the target.
+pub(super) fn fits(effect: Effect, target: &Unit) -> bool {
+    match effect {
+        Effect::Nothing => true,
+        Effect::Damage(_) => target.is_foe() && target.is_up(),
+        Effect::Heal(_) => target.is_party() && target.is_up(),
+        Effect::Revive => target.is_party() && target.agent.is_dead(),
+    }
+}
+
+/// Heroes stay at different distances, so that they do not all stand in one place.
+pub(super) fn follow_distance(hero: usize) -> f32 {
+    100.0 + 30.0 * hero as f32
+}
