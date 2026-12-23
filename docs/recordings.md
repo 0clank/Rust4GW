@@ -3,6 +3,8 @@
 Both are made on the user's PC, only by reading the game. The MCP server (`mcp.md`) gives an AI short
 summaries of them, never the whole files.
 
+To make a bot of what you play, see "Record a bot by playing" in `bot-format.md`.
+
 ## Record a run
 
 - **Runs of a bot:** switch on "Record each run" in the settings of the window, below "Files".
