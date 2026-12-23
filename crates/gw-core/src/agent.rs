@@ -96,6 +96,9 @@ pub struct Agent {
     pub item: Option<ItemId>,
     /// Kind of a chest or signpost, 0 for others.
     pub gadget: u32,
+    /// Carries something with both hands, such as a powder keg. Only means something for players.
+    // CampaignStory.au3: CampaignStoryHasBundle
+    pub bundle: bool,
     /// Number of a player, 0 for all others.
     pub login_number: u32,
 }
@@ -140,6 +143,7 @@ impl Agent {
             animation: 0,
             item: None,
             gadget: 0,
+            bundle: false,
             login_number: 0,
         }
     }

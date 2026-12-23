@@ -486,6 +486,7 @@ pub struct Npc {
     pub(crate) position: Position,
     pub(crate) model: ModelId,
     pub(crate) answers: Vec<(DialogId, Answer)>,
+    pub(crate) texts: Vec<(DialogId, String)>,
 }
 
 impl Npc {
@@ -494,6 +495,7 @@ impl Npc {
             position: Position::new(x, y),
             model: ModelId(0),
             answers: Vec::new(),
+            texts: Vec::new(),
         }
     }
 
@@ -502,7 +504,13 @@ impl Npc {
         self
     }
 
-    /// What this answer changes. All others are only recorded.
+    /// How the dialog window shows an answer. Without it, its text is not known.
+    pub fn text(mut self, dialog: DialogId, text: &str) -> Self {
+        self.texts.push((dialog, text.to_owned()));
+        self
+    }
+
+    /// What this answer changes. It is offered in the dialog window, which it closes. All others are only recorded.
     pub fn answer(
         mut self,
         dialog: DialogId,

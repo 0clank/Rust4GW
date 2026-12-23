@@ -17,6 +17,7 @@ pub struct Session<'a> {
     control: Control,
     report: Box<dyn Fn(Event) + 'a>,
     random: Cell<u64>,
+    take_overs: Cell<u32>,
 }
 
 /// The reads of a [`Game`].
@@ -53,6 +54,8 @@ reads! {
     build(of: crate::Member) -> Result<crate::Build>;
     party_limit(map: crate::MapId) -> Result<Option<u32>>;
     cinematic() -> Result<bool>;
+    quests() -> Result<Vec<crate::QuestId>>;
+    dialog() -> Result<Option<crate::DialogWindow>>;
 }
 
 impl<'a> Deref for Session<'a> {
@@ -76,6 +79,7 @@ impl<'a> Session<'a> {
             control,
             report: Box::new(report),
             random: Cell::new(seed),
+            take_overs: Cell::new(0),
         }
     }
 
@@ -102,6 +106,7 @@ impl<'a> Session<'a> {
         if !self.control.is_taken_over() {
             return Ok(());
         }
+        self.take_overs.set(self.take_overs.get() + 1);
         let before = self.map().ok();
         (self.report)(Event::Waiting);
         while self.control.is_taken_over() {
@@ -118,6 +123,12 @@ impl<'a> Session<'a> {
             }
             _ => Err(Error::Interrupted),
         }
+    }
+
+    /// How often a command had to wait because the user played. What failed meanwhile may have failed because of that.
+    // Utils-TakeOver.au3: $take_over_count
+    pub fn take_overs(&self) -> u32 {
+        self.take_overs.get()
     }
 
     /// [`Error::Stopped`] once the user has pressed stop. Sending and sleeping check this by themselves.

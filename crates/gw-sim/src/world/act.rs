@@ -262,6 +262,7 @@ impl World {
                 if self.walk(index, self.units[npc].agent.position, TALK_RANGE) {
                     self.units[index].doing = Doing::Nothing;
                     self.talking_to = Some(id);
+                    self.open_dialog(npc);
                     self.happened(Happened::DialogOpened(id));
                 }
             }

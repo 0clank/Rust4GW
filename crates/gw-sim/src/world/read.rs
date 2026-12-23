@@ -167,7 +167,7 @@ impl World {
         Ok(self.history.get(after.saturating_sub(1)))
     }
 
-    fn check_loaded(&self, view: Option<&View>) -> Result<()> {
+    pub(super) fn check_loaded(&self, view: Option<&View>) -> Result<()> {
         let map = view.map_or(self.map, |view| view.map);
         if map.loaded {
             Ok(())

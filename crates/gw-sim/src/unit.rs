@@ -44,6 +44,7 @@ pub(crate) enum Role {
     },
     Npc {
         answers: Vec<(gw_core::DialogId, Answer)>,
+        texts: Vec<(gw_core::DialogId, String)>,
     },
     Foe {
         kind: Foe,
@@ -153,8 +154,8 @@ impl Unit {
         let mut agent = Agent::new(id, AgentKind::Living, Allegiance::Npc, npc.position);
         agent.model = npc.model;
         agent.level = 20;
-        let answers = npc.answers.clone();
-        Self::new(agent, Role::Npc { answers }, 480)
+        let (answers, texts) = (npc.answers.clone(), npc.texts.clone());
+        Self::new(agent, Role::Npc { answers, texts }, 480)
     }
 
     pub fn id(&self) -> AgentId {

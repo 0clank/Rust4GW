@@ -3,6 +3,7 @@
 mod act;
 mod commands;
 mod read;
+mod talk;
 mod team;
 
 use std::collections::VecDeque;
@@ -10,7 +11,7 @@ use std::time::Duration;
 
 use gw_core::{
     Agent, AgentId, Build, Command, Factions, HeroId, Instance, MapId, MapState, Party, Position,
-    Result, SkillId, Skillbar, TitleId, Vanquish, WeaponSet, range,
+    QuestId, Result, SkillId, Skillbar, TitleId, Vanquish, WeaponSet, range,
 };
 
 use crate::scenario::{Character, Foe, Map, Obstacle, Scenario, SimSkill};
@@ -98,6 +99,8 @@ pub enum Value {
     Build,
     PartyLimit,
     Cinematic,
+    Quests,
+    Dialog,
 }
 
 /// Something that happens at a given time.
@@ -177,6 +180,8 @@ pub struct World {
     target: Option<AgentId>,
     called: Option<AgentId>,
     talking_to: Option<AgentId>,
+    talk: talk::Talk,
+    quests: Vec<QuestId>,
 
     hard_mode: bool,
     /// Killed foes are counted here.
@@ -247,7 +252,7 @@ impl World {
     /// From now on this value is read as it was this long ago. 0 ends it.
     ///
     /// Has no effect on the ping, on [`Value::Skill`] and [`Value::PartyLimit`], which do not change, and on
-    /// [`Value::Walkable`].
+    /// [`Value::Walkable`], [`Value::Cinematic`], [`Value::Quests`] and [`Value::Dialog`].
     pub fn delay(&mut self, value: Value, by: Duration) {
         self.late.retain(|(late, _)| *late != value);
         if !by.is_zero() {
@@ -392,6 +397,8 @@ impl World {
             target: None,
             called: None,
             talking_to: None,
+            talk: talk::Talk::default(),
+            quests: Vec::new(),
             hard_mode: scenario.hard_mode,
             is_vanquish: false,
             killed: 0,

@@ -4,10 +4,13 @@ use std::cell::RefCell;
 use std::time::{Duration, Instant};
 
 use gw_core::{
-    Agent, AgentId, Build, Command, Error, Factions, Game, HeroIndex, MapId, MapState, Member,
-    Party, Result, Skill, SkillId, Skillbar, Vanquish, Walkable, WalkableMark,
+    Agent, AgentId, Build, Command, DialogWindow, Error, Factions, Game, HeroIndex, MapId,
+    MapState, Member, Party, QuestId, Result, Skill, SkillId, Skillbar, Vanquish, Walkable,
+    WalkableMark,
 };
-use gw_memory::inject::{CodeMemory, Entry, Hook, HookAddresses, InjectError};
+use gw_memory::inject::{
+    CodeMemory, DialogHook, DialogMessages, Entry, Hook, HookAddresses, InjectError,
+};
 use gw_memory::scan::ReadingAddresses;
 use gw_memory::{Memory, MemoryError};
 
@@ -24,6 +27,8 @@ pub struct GameClient<M> {
     module_base: u32,
     for_commands: HookAddresses,
     hook: RefCell<HookState>,
+    /// `None` until somebody asks for the dialogs.
+    dialogs: RefCell<Option<Result<DialogHook>>>,
 }
 
 /// The way for commands into the game.
@@ -63,6 +68,7 @@ impl<M: Memory> GameClient<M> {
             module_base,
             for_commands,
             hook: RefCell::new(HookState::Unused),
+            dialogs: RefCell::new(None),
         }
     }
 
@@ -107,6 +113,16 @@ impl<M: Memory> GameClient<M> {
         self.read_hero_agent(hero)
     }
 
+    pub(crate) fn dialog_messages(&self) -> Result<Option<DialogMessages>> {
+        match &*self.dialogs.borrow() {
+            Some(Ok(hook)) => {
+                let messages = hook.read(&self.memory);
+                messages.map(Some).map_err(unreadable("the dialog"))
+            }
+            Some(Err(_)) | None => Ok(None),
+        }
+    }
+
     /// Reads the value at the end of a chain that begins at the base pointer.
     // Utils.au3: MemoryReadPtr with $base_address_ptr
     pub(crate) fn read_chain(&self, offsets: &[u32]) -> MemoryResult<u32> {
@@ -127,6 +143,15 @@ pub(crate) fn unreadable(what: impl std::fmt::Display) -> impl Fn(MemoryError) -
 }
 
 impl<M: CodeMemory> GameClient<M> {
+    /// Puts the hook for the dialogs into the game. If it does not work, it is not tried again.
+    fn watch_dialogs(&self) -> Result<()> {
+        let mut dialogs = self.dialogs.borrow_mut();
+        let hook = dialogs.get_or_insert_with(|| {
+            DialogHook::install(&self.memory, &self.for_commands.dialogs).map_err(Error::from)
+        });
+        hook.as_ref().map(|_| ()).map_err(Error::clone)
+    }
+
     /// Puts the code into the game on the first call.
     fn with_hook(
         &self,
@@ -231,7 +256,19 @@ impl<M: CodeMemory> Game for GameClient<M> {
         self.read_cinematic()
     }
 
+    fn quests(&self) -> Result<Vec<QuestId>> {
+        self.read_quests()
+    }
+
+    fn dialog(&self) -> Result<Option<DialogWindow>> {
+        self.read_dialog()
+    }
+
     fn send(&self, command: &Command) -> Result<()> {
+        // Nothing the game does itself
+        if *command == Command::WatchDialogs {
+            return self.watch_dialogs();
+        }
         // What the command itself lacks comes first, so that nothing is put into the game for one that cannot be sent
         let entry = Entry::new(
             command,

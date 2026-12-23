@@ -3,8 +3,8 @@
 use std::time::Duration;
 
 use crate::{
-    Agent, AgentId, Build, Command, MapId, Member, Party, Result, Session, Skill, SkillId,
-    Skillbar, Walkable, WalkableMark,
+    Agent, AgentId, Build, Command, DialogWindow, MapId, Member, Party, QuestId, Result, Session,
+    Skill, SkillId, Skillbar, Walkable, WalkableMark,
 };
 
 /// One game client, real or simulated.
@@ -64,6 +64,12 @@ pub trait Game: Send {
 
     /// A cinematic plays on the map. The maps that exist only for one do not always say so.
     fn cinematic(&self) -> Result<bool>;
+
+    /// The quests in the log.
+    fn quests(&self) -> Result<Vec<QuestId>>;
+
+    /// What NPCs offer. `None` until [`Command::WatchDialogs`] was sent.
+    fn dialog(&self) -> Result<Option<DialogWindow>>;
 
     /// Hands a command to the game. `Ok` means that it was handed over, not that it happened.
     fn send(&self, command: &Command) -> Result<()>;

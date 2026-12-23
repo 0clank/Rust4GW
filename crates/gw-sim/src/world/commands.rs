@@ -74,9 +74,12 @@ impl World {
                     .ok_or("no dialog is open")?;
                 let npc = self.units[index].id();
                 self.happened(Happened::Answered { npc, dialog });
-                if let Role::Npc { answers } = &self.units[index].role {
+                if let Role::Npc { answers, .. } = &self.units[index].role {
                     let answers = answers.iter().filter(|(id, _)| *id == dialog);
                     let changes: Vec<_> = answers.map(|(_, change)| change.clone()).collect();
+                    if !changes.is_empty() {
+                        self.close_dialog();
+                    }
                     for change in changes {
                         change(self);
                     }
@@ -105,6 +108,7 @@ impl World {
                 }
                 self.use_hero_skill(index, slot.index(), target)?;
             }
+            Command::WatchDialogs => self.watch_dialogs(),
             Command::SkipCinematic => {
                 let (began, _) = self.cinematic.ok_or("no cinematic plays")?;
                 if self.now - began < CINEMATIC_START {

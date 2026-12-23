@@ -64,6 +64,7 @@ pub(crate) mod agent {
     pub const LOGIN_NUMBER: usize = 388;
     pub const ANIMATION_ID: usize = 400;
     pub const ALLEGIANCE: usize = 437;
+    pub const WEAPON_TYPE: usize = 438;
     pub const SKILL: usize = 440;
 
     /// Up to the last field that every kind of agent has here.
@@ -117,6 +118,7 @@ impl Raw<{ agent::SIZE_LIVING }> {
         result.model_state = self.u32(agent::MODEL_STATE);
         result.skill = used_skill(u32::from(self.u16(agent::SKILL)));
         result.animation = self.u32(agent::ANIMATION_ID);
+        result.bundle = self.u16(agent::WEAPON_TYPE) == 0;
         result.login_number = self.u32(agent::LOGIN_NUMBER);
     }
 }
@@ -324,6 +326,7 @@ mod tests {
                 ("LoginNumber", agent::LOGIN_NUMBER),
                 ("AnimationID", agent::ANIMATION_ID),
                 ("Allegiance", agent::ALLEGIANCE),
+                ("WeaponType", agent::WEAPON_TYPE),
                 ("Skill", agent::SKILL),
             ],
         );
