@@ -99,6 +99,9 @@ pub(crate) struct Cast {
     pub done_at: Duration,
 }
 
+// Utils-Agents.au3: GetIsEnchanted
+const EFFECT_ENCHANTED: u32 = 0x80;
+
 impl Unit {
     fn new(agent: Agent, role: Role, health: u32) -> Self {
         Self {
@@ -163,6 +166,9 @@ impl Unit {
         agent.level = 20;
         if foe.boss {
             agent.type_map = Agent::TYPE_BOSS;
+        }
+        if foe.enchanted {
+            agent.effects |= EFFECT_ENCHANTED;
         }
         Self {
             speed: foe.speed,

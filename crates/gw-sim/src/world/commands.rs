@@ -61,7 +61,11 @@ impl World {
                 if !works_on(&skill, &self.units[index]) {
                     return Err("the skill does not work on this target");
                 }
-                self.units[0].doing = Doing::Use(slot.index(), target);
+                if index == 0 && skill.is_instant() {
+                    self.use_at_once(slot.index());
+                } else {
+                    self.units[0].doing = Doing::Use(slot.index(), target);
+                }
             }
             Command::TalkTo(id) => {
                 let npc = self.find(id).ok_or("there is no such agent")?;

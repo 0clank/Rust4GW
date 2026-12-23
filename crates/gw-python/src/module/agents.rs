@@ -49,6 +49,13 @@ impl Agent {
         self.0.model.0
     }
 
+    /// The primary profession, such as "monk". None if it has none.
+    #[getter]
+    fn profession(&self) -> Option<String> {
+        let primary = self.0.primary?;
+        Some(format!("{primary:?}").to_lowercase())
+    }
+
     #[getter]
     fn position(&self) -> Position {
         Position(self.0.position)
@@ -103,6 +110,18 @@ impl Agent {
     #[getter]
     fn is_hexed(&self) -> bool {
         farm::is_hexed(&self.0)
+    }
+
+    /// There is an enchantment on it.
+    #[getter]
+    fn is_enchanted(&self) -> bool {
+        farm::is_enchanted(&self.0)
+    }
+
+    /// It suffers from a condition, such as bleeding.
+    #[getter]
+    fn has_condition(&self) -> bool {
+        farm::has_condition(&self.0)
     }
 
     #[getter]

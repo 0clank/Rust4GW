@@ -10,7 +10,7 @@ use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 
-use super::values::{AgentArgument, Callback, Point, Seconds};
+use super::values::{AgentArgument, Callback, Point, Seconds, SlotNumber};
 use super::{Play, read, with, with_supplies};
 
 /// How a walk or a fight ended without failing.
@@ -218,6 +218,25 @@ pub mod moves {
                 timeout: timeout.0.min(play.time_left()),
             };
             farm::run_to(&play.session, to.0, &options, &mut || call.call())
+        })
+    }
+
+    /// Goes close to a point through a crowd of foes. When they are in the way it tries other directions, and then the skill
+    /// `free_with` on the player. `while_running()` is called before each step. False if the time is over. Raises Error if the
+    /// player dies.
+    #[pyfunction]
+    #[pyo3(signature = (to, while_running = None, free_with = None, timeout = MOVE_LIMIT))]
+    fn run_through(
+        to: Point,
+        while_running: Option<Py<PyAny>>,
+        free_with: Option<SlotNumber>,
+        timeout: Seconds,
+    ) -> PyResult<bool> {
+        let call = Callback::new(while_running);
+        call.run(|play| {
+            let timeout = timeout.0.min(play.time_left());
+            let free_with = free_with.map(|slot| slot.0);
+            farm::run_through(&play.session, to.0, timeout, free_with, &mut || call.call())
         })
     }
 

@@ -1,0 +1,29 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Kappa",
+	"category": "Farms",
+	"description": "Kills the kappas in The Undercity. Needs the quest The Challenge. For best results have at least 10 in Expertise, 12 in Shadow Arts, 14 in Beast Mastery and the rest in Wilderness Survival, a shield with 10 armor against cold damage, a one-handed weapon with 5 energy and 20% longer enchantments, Frostbound insignias on all armor (Sentry's or Blessed are a bit worse), and a rune of superior Vigor. Some runs fail: when Am Fah or kappas are in the way, when the kappas fight the Am Fah instead, or when the damage is too high.",
+	"duration": 2,
+	"max_duration": 8,
+	"free_slots": 5,
+	"start": "VIZUNAH_SQUARE_LOCAL_QUARTER",
+	"mode": "hard",
+	"player": [
+		{"profession": "ranger", "build": "OgcUY3rhlPT3l8I6MHHHQEHCHQHA", "equipment": "One-handed weapon and shield"}
+	],
+	"party": {
+		"team": "bot",
+		"required": true,
+		"heroes": [
+			{"hero": "General Morgahn", "profession": "paragon", "build": "OQqjYyojKP3Xa8O2EfjBAAgyLA", "disabled_skills": "all"},
+			{"hero": "Hayda", "profession": "paragon", "build": "OQqjYyojKP3Xa8OmFTirxAgyLA", "disabled_skills": "all"},
+			{"hero": "Olias", "profession": "necromancer", "build": "OApjQoGoKP3XAAAAAAAAA3hyLA", "disabled_skills": "all"},
+			{"hero": "Melonni", "profession": "dervish", "build": "Ogmioys8cfpxAAAAAAAAAKvA", "disabled_skills": "all"},
+			{"hero": "MOX", "profession": "dervish", "build": "Ogmioys8cfpxAAAAAAAAAKvA", "disabled_skills": "all"},
+			{"hero": "Kahmu", "profession": "dervish", "build": "Ogmioys8cfpxAAAAAAAAAKvA", "disabled_skills": "all"},
+			{"hero": "Pyre Fierceshot", "profession": "ranger", "build": "OgojYNYsKP3XAAAAAAAQObnyLA", "disabled_skills": "all"}
+		]
+	},
+	"script": "kappa.py"
+}

@@ -1,0 +1,24 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Skrees",
+	"category": "Farms",
+	"description": "Kills the skrees in Forum Highlands. Needs the quest Desperate Measures: without it, there are no skrees. For best results have 16 in Expertise, 12 in Shadow Arts, a shield with 30 health and 10 armor against piercing damage, a sword with 5 energy and either 7 armor against physical damage or 20% longer enchantments, Sentry's or Blessed insignias on all armor, and a rune of superior Vigor. Needs a ranger and a paragon hero.",
+	"duration": 2,
+	"max_duration": 6,
+	"free_slots": 10,
+	"start": "TIHARK_ORCHARD",
+	"mode": "hard",
+	"player": [
+		{"profession": "ranger", "build": "OgcTcZ88Z6AiV8uMuE4Q4A3BBCA", "equipment": "Sword and shield"}
+	],
+	"party": {
+		"team": "bot",
+		"required": true,
+		"heroes": [
+			{"hero": "Pyre Fierceshot", "profession": "ranger", "build": "OggjYxYDIPQnnz1ReCAAAAAAAA", "behaviour": "avoid", "disabled_skills": "all"},
+			{"hero": "General Morgahn", "profession": "paragon", "build": "OQijEqmMKOD7dsJuHziJx1YaMA", "behaviour": "avoid", "disabled_skills": "all"}
+		]
+	},
+	"script": "skrees.py"
+}

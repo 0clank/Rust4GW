@@ -4,7 +4,7 @@ use gw_core::{Command, HeroBehaviour, HeroIndex, PartyHero, Position, WeaponSet}
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
-use super::values::{HeroNumber, Point, SlotNumber};
+use super::values::{HeroNumber, Point, SlotNumber, Title};
 use super::{Play, read, with};
 
 /// A hero in the party.
@@ -141,6 +141,14 @@ pub mod party {
             Some(hero) => gw_api::teams::switch_skills(&play.session, hero, &slots, on),
             None => Ok(()),
         })
+    }
+
+    /// Shows a title of the character, such as "norn", or none. A lost command goes unnoticed, as the game does not tell.
+    #[pyfunction]
+    #[pyo3(signature = (title))]
+    fn show_title(title: Option<Title>) -> PyResult<()> {
+        let title = title.map(|title| title.0);
+        with(|play| gw_api::orders::show_title(&play.session, title))
     }
 
     /// Changes to weapon set 1 to 4. A lost command goes unnoticed, as the game does not tell.

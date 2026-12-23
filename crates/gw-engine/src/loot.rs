@@ -5,9 +5,10 @@ use std::time::Duration;
 
 use gw_api::inventory::{ALL_BAGS, carried_bags, count_carried, fill_equipment_pack, free_slots};
 use gw_core::{
-    Agent, AgentId, AgentKind, Command, Error, Item, MapId, Position, Result, Session, range,
+    Agent, AgentId, AgentKind, Command, Error, Item, MapId, ModelId, Position, Result, Session,
+    range,
 };
-use gw_data::{CHESTS, GadgetId, ITEMS};
+use gw_data::{CHESTS, GadgetId, ITEMS, Rarity};
 
 use crate::Ended;
 use crate::combat::{FightOptions, Fighter};
@@ -26,6 +27,8 @@ pub struct Looter {
     pub loot: bool,
     /// Open chests close to the way.
     pub chests: bool,
+    /// What is picked up or left whatever the rules say.
+    pub exceptions: Exceptions,
     rules: LootRules,
     bag_count: u8,
     /// How often each chest failed. [`MOST_FAILURES`] means that it is done with.
@@ -35,6 +38,16 @@ pub struct Looter {
     map: Option<(MapId, Duration)>,
     has_warned_of_lockpicks: bool,
     has_warned_of_bags: bool,
+}
+
+/// Some bots do not leave everything to the user's settings.
+// The $shouldPickItem of PickUpItems: Kappa.au3: KappaShouldPickItem, Vaettirs.au3: VaettirsShouldPickItem
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Exceptions {
+    /// Items of these rarities are left on the ground.
+    pub leave: Vec<Rarity>,
+    /// These are picked up in any case.
+    pub also: Vec<ModelId>,
 }
 
 // Utils-Storage.au3: PICKUP_ATTEMPT_TIMEOUT_MS, PICKUP_MAX_ATTEMPTS
@@ -93,6 +106,7 @@ impl Looter {
         Self {
             loot: true,
             chests: true,
+            exceptions: Exceptions::default(),
             rules,
             bag_count: ALL_BAGS,
             failures: HashMap::new(),
@@ -229,7 +243,7 @@ impl Looter {
                 true => watch.read(|| session.gold())?.carried,
                 false => 0,
             };
-            if !self.rules.wants(&item, carried_gold)
+            if !self.wants(&item, carried_gold)
                 || !(place.is_reached)(&now.me, agent)
                 || !self.has_room_for(watch, &item)?
             {
@@ -244,6 +258,14 @@ impl Looter {
             ask(watch, || fill_equipment_pack(session))?;
         }
         Ok(Looted::Done)
+    }
+
+    fn wants(&self, item: &Item, carried_gold: u32) -> bool {
+        let Exceptions { leave, also } = &self.exceptions;
+        let is_left = item
+            .rarity
+            .is_some_and(|rarity| leave.contains(&Rarity(rarity)));
+        !is_left && (also.contains(&item.model) || self.rules.wants(item, carried_gold))
     }
 
     // AutoSweep.au3: AutoSweepShouldPickItem
@@ -459,11 +481,16 @@ fn pick_up_one(watch: &Watch, item: AgentId, place: &Place) -> watch::Result<Loo
             if !view.agents.iter().any(|agent| agent.id == item) {
                 return Ok(Looted::Done);
             }
+            let asked = session.now();
             if (place.has_foes)(&view) {
                 return Ok(Looted::Foes);
             }
             if view.me.is_dead() {
                 return Ok(Looted::Dead);
+            }
+            // A bot has done something meanwhile, such as using a skill, and stands still now
+            if session.now().saturating_sub(asked) > LOOK_AGAIN {
+                watch.send(Command::PickUp(item))?;
             }
         }
     }

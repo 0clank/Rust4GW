@@ -394,6 +394,15 @@ impl World {
             self.leave(place, self.maps[place].entry);
         }
     }
+
+    /// Begins the mission of the current outpost: the explorable map with the same ID. Nothing happens if the scenario has none.
+    pub fn begin_mission(&mut self) {
+        let id = self.map.id;
+        let is_it = |map: &Map| map.id == id && map.instance == Instance::Explorable;
+        if let Some(place) = self.maps.iter().position(is_it) {
+            self.leave(place, self.maps[place].entry);
+        }
+    }
 }
 
 /// Time and map changes.

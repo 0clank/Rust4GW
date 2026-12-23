@@ -601,3 +601,396 @@ fn kournans_fails_when_they_are_not_there() {
 fn kournans_ends_well_when_it_is_interrupted() {
     ends_well_whenever("kournans", SUNSPEAR_SANCTUARY, || kournans(8));
 }
+
+// Corsairs
+
+const MODDOK_CREVICE: MapId = MapId(427);
+
+/// Three corsairs on the way, and three more that come once Captain Bohseda was asked.
+fn corsairs() -> Scenario {
+    let corsair = |x, y| Foe::at(x, y).damage(2).drops(Stuff::gold(10));
+    let guard = Npc::at(-13_900., -12_800.).answer(DialogId(0x84), World::begin_mission);
+    let bohseda = Npc::at(-9_850., -7_250.).answer(DialogId(0x85), move |world| {
+        for x in [-9_000., -8_900., -8_800.] {
+            world.add_foe(corsair(x, -6_950.));
+        }
+    });
+    let mission = Map::explorable(MODDOK_CREVICE, at(-11_468., -7_267.))
+        .npc(bohseda)
+        .group(3, corsair(-7_300., -3_600.));
+    let player = Character::new()
+        .professions(Profession::Ranger, Some(Profession::Assassin))
+        .health(3_000)
+        .energy(200);
+    Scenario::new(Map::outpost(MODDOK_CREVICE, at(-13_000., -12_000.)).npc(guard))
+        .map(mission)
+        .player(player)
+        .available(HeroId(7), hero_like(Profession::Monk))
+        .available(HeroId(9), hero_like(Profession::Dervish))
+        .knows(
+            SimSkill::damage(DEATHS_CHARGE, 1)
+                .jumps()
+                .recharge(ms(30_000)),
+        )
+        .knows(
+            SimSkill::damage(WHIRLING_DEFENSE, 200)
+                .around(range::EARSHOT)
+                .recharge(ms(40_000)),
+        )
+}
+
+#[test]
+fn corsairs_are_fought_before_and_after_talking_to_their_captain() {
+    let sim = play_farm("corsairs", corsairs());
+    assert_eq!(
+        sim.map().map(|map| (map.id, map.instance)),
+        Ok((MODDOK_CREVICE, Instance::Outpost))
+    );
+    let gold = sim.world(|world| world.gold().carried);
+    assert_eq!((is_dead(&sim), gold), (6, 60));
+
+    let log = sim.log();
+    let when = |what: &dyn Fn(&Happened) -> bool| {
+        let is_it = |entry: &&Entry| what(&entry.what);
+        log.iter()
+            .filter(is_it)
+            .map(|entry| entry.at)
+            .collect::<Vec<_>>()
+    };
+    let answered =
+        |id| when(&|what| matches!(what, Happened::Answered { dialog, .. } if dialog.0 == id));
+    let whirling = when(
+        &|what| matches!(what, Happened::SkillUsed { skill, .. } if skill.0 == WHIRLING_DEFENSE),
+    );
+    // He talks for 53 s first. The strike comes right after the answer
+    let (begin, asked) = (answered(0x84), answered(0x85));
+    assert_eq!((begin.len(), asked.len(), whirling.len()), (1, 1, 2));
+    assert!(asked[0] - whirling[0] > ms(53_000));
+    assert!(whirling[1] - asked[0] < ms(4_000));
+    // "Together as One!" goes on all the time
+    assert!(used(&sim).iter().filter(|id| **id == 3427).count() > 5);
+}
+
+#[test]
+fn corsairs_ends_well_when_it_is_interrupted() {
+    ends_well_whenever("corsairs", MODDOK_CREVICE, corsairs);
+}
+
+// Skrees
+
+const TIHARK_ORCHARD: MapId = MapId(428);
+
+/// An effect that has to be renewed: skill, duration and recharge in seconds.
+fn upkept(id: u32, lasts: u32, recharge: u32) -> SimSkill {
+    at_once(id)
+        .lasts(ms(1_000 * u64::from(lasts)))
+        .recharge(ms(1_000 * u64::from(recharge)))
+}
+
+const SHROUD_OF_DISTRESS: u32 = 1031;
+const DWARVEN_STABILITY: u32 = 2423;
+const MENTAL_BLOCK: u32 = 2417;
+const ESCAPE: u32 = 448;
+
+/// Skrees along the way of the bot, and one that is a boss, or none. How long the skills last is made up.
+fn skrees_with(is_empty: bool) -> Scenario {
+    let area = Area {
+        outpost: (TIHARK_ORCHARD, at(-1_000., 13_000.)),
+        out: at(-2_200., 14_550.),
+        area: (MapId(399), at(-2_400., 14_000.)),
+        back: at(-2_000., 14_500.),
+    };
+    let skree = |x, y| {
+        let skree = Foe::at(x, y).damage(2).speed(320.);
+        skree.drops(Stuff::gold(10))
+    };
+    let player = Character::new()
+        .professions(Profession::Ranger, Some(Profession::Assassin))
+        .health(3_000)
+        .damage(100)
+        .energy(500);
+    area.scenario(|map| {
+        if is_empty {
+            return map;
+        }
+        map.group(4, skree(-10_050., 6_600.))
+            .group(4, skree(-12_300., 5_250.))
+            .foe(skree(-10_300., 4_800.).boss())
+    })
+    .player(player)
+    .available(PYRE_FIERCESHOT, hero_like(Profession::Ranger))
+    .available(HeroId(11), hero_like(Profession::Paragon))
+    .knows(upkept(SHROUD_OF_DISTRESS, 30, 45))
+    .knows(upkept(2220, 20, 25))
+    .knows(upkept(DWARVEN_STABILITY, 25, 30))
+    .knows(upkept(MENTAL_BLOCK, 15, 10))
+    .knows(upkept(ESCAPE, 8, 12))
+    .knows(
+        SimSkill::damage(DEATHS_CHARGE, 1)
+            .jumps()
+            .recharge(ms(30_000)),
+    )
+    .knows(
+        SimSkill::damage(WHIRLING_DEFENSE, 250)
+            .around(range::SPELLCAST)
+            .lasts(ms(20_000))
+            .recharge(ms(40_000)),
+    )
+}
+
+fn skrees() -> Scenario {
+    skrees_with(false)
+}
+
+#[test]
+fn skrees_are_gathered_and_killed() {
+    let sim = play_farm("skrees", skrees());
+    assert_eq!(map_of(&sim), TIHARK_ORCHARD);
+    let gold = sim.world(|world| world.gold().carried);
+    assert_eq!((is_dead(&sim), gold), (9, 90));
+    let used = used(&sim);
+    let count = |id| used.iter().filter(|used| **used == id).count();
+    // Frozen Soil, Edge of Extinction and Winnowing are in places 3, 1 and 2 of the build, which the original uses in this order
+    let spirits: Vec<_> = used
+        .iter()
+        .filter(|id| [464, 463, 471].contains(id))
+        .collect();
+    assert_eq!(spirits, [&471, &464, &463]);
+    // What ends is renewed on the way
+    assert!(count(ESCAPE) >= 3 && count(MENTAL_BLOCK) >= 2, "{used:?}");
+    assert_eq!(count(DEATHS_CHARGE), 1);
+}
+
+#[test]
+fn skrees_fails_without_the_quest() {
+    let sim = skrees_with(true).start();
+    let run = play_on(&bot("skrees"), &sim);
+    let error = run.error();
+    assert!(
+        error.contains("the quest Desperate Measures is needed"),
+        "{error}"
+    );
+    assert_eq!(map_of(&sim), TIHARK_ORCHARD);
+}
+
+#[test]
+fn skrees_ends_well_when_it_is_interrupted() {
+    ends_well_whenever("skrees", TIHARK_ORCHARD, skrees);
+}
+
+// Kappa
+
+const VIZUNAH_SQUARE: MapId = MapId(291);
+const SHADOW_FORM: u32 = 826;
+const DEADLY_PARADOX: u32 = 572;
+
+/// Two groups of kappas near the points where the bot pulls them. How long the skills last is made up.
+fn kappas() -> Scenario {
+    let area = Area {
+        outpost: (VIZUNAH_SQUARE, at(-4_700., -18_000.)),
+        out: at(-4_800., -19_900.),
+        area: (MapId(241), at(19_000., 16_800.)),
+        back: at(19_900., 17_200.),
+    };
+    let kappa = |x, y| Foe::at(x, y).damage(2).drops(Stuff::gold(10));
+    let player = Character::new()
+        .professions(Profession::Ranger, Some(Profession::Assassin))
+        .health(3_000)
+        .energy(500);
+    let heal = SimSkill::heal(1527, 100)
+        .range(range::COMPASS)
+        .recharge(ms(3_000));
+    let mut scenario = area
+        .scenario(|map| {
+            let green = Stuff::new(IRIS).kind(9).stack(1).rarity(2627);
+            map.group(4, kappa(7_600., 1_300.))
+                .group(4, kappa(6_900., -900.))
+                .item(at(6_300., 1_300.), green)
+        })
+        .player(player)
+        .knows(heal)
+        .knows(
+            SimSkill::new(SHADOW_FORM, Effect::Nothing)
+                .lasts(ms(21_000))
+                .recharge(ms(15_000)),
+        )
+        .knows(at_once(DEADLY_PARADOX).recharge(ms(10_000)))
+        .knows(upkept(SHROUD_OF_DISTRESS, 60, 45))
+        .knows(SimSkill::damage(WHIRLING_DEFENSE, 1_000).around(range::EARSHOT));
+    let heroes = [
+        (11, Profession::Paragon),
+        (22, Profession::Paragon),
+        (14, Profession::Necromancer),
+        (9, Profession::Dervish),
+        (16, Profession::Dervish),
+        (23, Profession::Dervish),
+        (19, Profession::Ranger),
+    ];
+    for (id, profession) in heroes {
+        scenario = scenario.available(HeroId(id), hero_like(profession));
+    }
+    scenario
+}
+
+#[test]
+fn kappas_are_pulled_together_and_killed() {
+    let sim = play_farm("kappa", kappas());
+    assert_eq!(map_of(&sim), VIZUNAH_SQUARE);
+    let gold = sim.world(|world| world.gold().carried);
+    // The green item stays
+    let green = sim.world(|world| world.carried(IRIS));
+    assert_eq!((is_dead(&sim), gold, green), (8, 80, 0));
+
+    let log = sim.log();
+    let times = |id| -> Vec<_> {
+        let is_it = |entry: &&Entry| matches!(entry.what, Happened::SkillUsed { skill, .. } if skill.0 == id);
+        log.iter().filter(is_it).map(|entry| entry.at).collect()
+    };
+    // Shadow Form is renewed about every 20 s, with Deadly Paradox each time
+    let shadow_form = times(SHADOW_FORM);
+    assert!(shadow_form.len() >= 3, "{shadow_form:?}");
+    for pair in shadow_form.windows(2) {
+        let pause = pair[1] - pair[0];
+        assert!(pause > ms(20_000) && pause < ms(23_000), "{pause:?}");
+    }
+    assert_eq!(times(DEADLY_PARADOX).len(), shadow_form.len());
+    // All seven heal in turns, and the ranger only after Quickening Zephyr
+    let heals = times(1527);
+    assert!(heals.len() > 20, "{heals:?}");
+    assert_eq!(times(475).len(), 1);
+}
+
+#[test]
+fn kappa_ends_well_when_it_is_interrupted() {
+    ends_well_whenever("kappa", VIZUNAH_SQUARE, kappas);
+}
+
+// Vaettirs
+
+const LONGEYES_LEDGE: MapId = MapId(650);
+const BJORA_MARCHES: MapId = MapId(482);
+const JAGA_MORAINE: MapId = MapId(546);
+const WASTRELS_DEMISE: u32 = 1335;
+const KIRINS_WRATH: u32 = 1113;
+const OBSIDIAN_FLESH: u32 = 218;
+// GWA2_ID_Items.au3: ID_MAP_PIECE_TL, ID_MAP_PIECE_TR
+const MAP_PIECES: [ModelId; 2] = [ModelId(24629), ModelId(24630)];
+
+/// Two groups of vaettirs that hold two pieces of a map, and the Norn that gives a blessing. With so few slots in the bag, the
+/// bags are nearly full after this many rounds. Where the player arrives, and how long the skills last, is made up.
+fn vaettirs_with(primary: Profession, secondary: Profession, slots: usize) -> Scenario {
+    let vaettir = |x, y| Foe::at(x, y).damage(2).enchanted().drops(Stuff::gold(10));
+    let piece = |model| Stuff::new(model);
+    let to_bjora = (at(-20_500., 5_600.), JAGA_MORAINE, at(15_600., -20_500.));
+    let bjora = Map::explorable(BJORA_MARCHES, at(15_100., -17_500.))
+        .exit(to_bjora.0, to_bjora.1, to_bjora.2)
+        .foe(vaettir(2_300., -900.));
+    let jaga = Map::explorable(JAGA_MORAINE, at(15_600., -20_500.))
+        .exit(at(16_250., -20_531.), BJORA_MARCHES, at(-19_900., 5_550.))
+        .npc(Npc::at(13_400., -20_800.))
+        .group(7, vaettir(8_700., -22_000.).drops(piece(MAP_PIECES[0])))
+        .group(6, vaettir(10_800., -16_500.));
+    let town = Map::outpost(LONGEYES_LEDGE, at(-25_000., 15_000.)).exit(
+        at(-26_472., 16_217.),
+        BJORA_MARCHES,
+        at(15_100., -17_500.),
+    );
+    let player = Character::new()
+        .professions(primary, Some(secondary))
+        .health(3_000)
+        .energy(500);
+    let strong = |id| SimSkill::damage(id, 1_000).around(range::NEARBY);
+    Scenario::new(town)
+        .map(bjora)
+        .map(jaga)
+        .player(player)
+        .bag(BagIndex::new(1).unwrap(), slots)
+        .knows(upkept(SHADOW_FORM, 21, 15))
+        .knows(at_once(DEADLY_PARADOX).recharge(ms(10_000)))
+        .knows(upkept(SHROUD_OF_DISTRESS, 60, 45))
+        .knows(upkept(OBSIDIAN_FLESH, 24, 20))
+        // Elemental Lord and Stoneflesh Aura
+        .knows(upkept(2094, 60, 45))
+        .knows(upkept(1951, 60, 45))
+        .knows(upkept(1375, 8, 15))
+        .knows(strong(WASTRELS_DEMISE))
+        .knows(strong(KIRINS_WRATH))
+}
+
+fn vaettirs() -> Scenario {
+    vaettirs_with(Profession::Assassin, Profession::Mesmer, 11)
+}
+
+/// When a skill was used.
+fn uses(sim: &Sim, id: u32) -> Vec<std::time::Duration> {
+    let used = sim.log().into_iter().filter_map(|entry| match entry.what {
+        Happened::SkillUsed { skill, .. } if skill.0 == id => Some(entry.at),
+        _ => None,
+    });
+    used.collect()
+}
+
+#[test]
+fn vaettirs_are_killed_again_and_again_until_the_bags_are_full() {
+    let sim = play_farm(
+        "vaettirs",
+        vaettirs_with(Profession::Assassin, Profession::Mesmer, 18),
+    );
+    assert_eq!(map_of(&sim), LONGEYES_LEDGE);
+    // 13 in each of two rounds
+    assert_eq!(is_dead(&sim), 26);
+    let (gold, pieces) = sim.world(|world| (world.gold().carried, world.carried(MAP_PIECES[0])));
+    assert_eq!((gold, pieces), (260, 14));
+    let arrivals = |map| {
+        let is_it = |entry: &&Entry| entry.what == Happened::Arrived(map);
+        sim.log().iter().filter(is_it).count()
+    };
+    assert_eq!((arrivals(JAGA_MORAINE), arrivals(BJORA_MARCHES)), (2, 2));
+    let state = sim.world(|world| (world.weapon_set(), world.title()));
+    assert_eq!(state, (WeaponSet::new(3), Some(TitleId(41))));
+    // One answer to the Norn in each round
+    let answers = |entry: &&Entry| matches!(entry.what, Happened::Answered { dialog, .. } if dialog.0 == 0x84);
+    assert_eq!(sim.log().iter().filter(answers).count(), 2);
+}
+
+#[test]
+fn vaettirs_shadow_form_never_ends_while_foes_are_near() {
+    let sim = play_farm("vaettirs", vaettirs());
+    let arrived = |entry: &Entry| entry.what == Happened::Arrived(JAGA_MORAINE);
+    let arrived = sim.log().into_iter().find(arrived).unwrap().at;
+    let times = uses(&sim, SHADOW_FORM);
+    let times: Vec<_> = times.into_iter().filter(|time| *time > arrived).collect();
+    assert!(times.len() >= 5, "{times:?}");
+    for pair in times.windows(2) {
+        let pause = pair[1] - pair[0];
+        assert!(
+            pause > ms(19_000) && pause < ms(23_500),
+            "{pause:?} in {times:?}"
+        );
+    }
+    assert!(!uses(&sim, SHROUD_OF_DISTRESS).is_empty());
+    assert!(uses(&sim, 38).len() >= 2, "Channeling");
+}
+
+#[test]
+fn vaettirs_are_killed_by_a_monk_and_an_elementalist() {
+    let monk = vaettirs_with(Profession::Monk, Profession::Assassin, 11);
+    let sim = play_farm("vaettirs", monk);
+    assert_eq!(is_dead(&sim), 13);
+    assert!(!uses(&sim, KIRINS_WRATH).is_empty());
+    // Protective Spirit once before each Shadow Form
+    assert_eq!(uses(&sim, 245).len(), uses(&sim, SHADOW_FORM).len());
+    assert_eq!(sim.world(|world| world.title()), None);
+
+    let elementalist = vaettirs_with(Profession::Elementalist, Profession::Mesmer, 11);
+    let sim = play_farm("vaettirs", elementalist);
+    assert_eq!(is_dead(&sim), 13);
+    assert!(uses(&sim, OBSIDIAN_FLESH).len() >= 5);
+    // Glyph of Swiftness once before each
+    assert_eq!(uses(&sim, 2002).len(), uses(&sim, OBSIDIAN_FLESH).len());
+}
+
+#[test]
+fn vaettirs_ends_well_when_it_is_interrupted() {
+    ends_well_whenever("vaettirs", LONGEYES_LEDGE, vaettirs);
+}
