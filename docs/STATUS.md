@@ -42,6 +42,8 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 | P16 Underworld, without The Four Horsemen | merged, not tried in the game | `main` | |
 | P17 Siege Golems, Spirit Slaves with an assassin, Missing Daughter | merged, not tried in the game | `main` | |
 | P18 Varajar Berserkers, Warden, Focus of Hanaku | merged, not tried in the game | `main` | |
+| P19 Bukdek Byway, NF Q8, Pongmei with an assassin, Barbarous Shore (two), Rhea's Crater | merged, not tried in the game | `main` | |
+| P20 Wajjun Bazaar, Voltaic Spear Farm with a tank, Am Fah 600 | merged, not tried in the game | `main` | |
 | P1 Python module, farm Minotaurs | merged, not tried in the game or on Windows | `main` | |
 
 ## Gates
@@ -296,6 +298,9 @@ For phase 4:
 - The user's own farms: whether the builds survive and the groups come together, whether `gw.skills.start_skill` queues a spell
   behind another one, and the ways out. Spirit Slaves with an assassin and Focus of Hanaku: whether the attack skills are used in
   time (decision 156). Siege Golems: whether the echo is timed right. Missing Daughter: the time from Earthquake to Aftershock.
+- The user's own chest runs: whether the builds survive, whether the chest of Bukdek Byway is at its place after entering twice, and
+  in Rhea's Crater whether the player comes back at the shrine while the heroes still live. The same question for Am Fah.
+- Voltaic Spear Farm with a tank: the ID of the wing of Thommis. This original says 620, that of Voltaic 577, so one is wrong.
 - Known and open: `farm::use_object` waits for a revival when the player dies far away from the object, though it promises an error.
   Shards of Orr gets around it. Froggy's door could be affected.
 - **Talking in campaign runs crashed the game** (2026-12-23), because the scan found the wrong function for the text of dialogs.
