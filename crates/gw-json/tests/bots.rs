@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, UNIX_EPOCH};
 
 use gw_core::Position;
-use gw_json::format::{ActionKind, Play};
+use gw_json::format::{ActionKind, Mode, Play};
 use gw_json::{Content, File, read_file};
 
 fn folder() -> PathBuf {
@@ -31,8 +31,11 @@ fn every_bot_is_without_mistakes() {
                 left.push(path);
             } else if path.extension().is_some_and(|end| end == "json") {
                 bots += 1;
-                if let Err(mistakes) = read(&path) {
-                    panic!("{mistakes}");
+                let file = read(&path).unwrap_or_else(|mistakes| panic!("{mistakes}"));
+                // Scripts are played by another program
+                let has_script = matches!(&file.content, Content::Bot(bot) if matches!(bot.play, Play::Script(_)));
+                if !has_script {
+                    assert_eq!(file.not_built_yet(), [], "{}", path.display());
                 }
             }
         }
@@ -85,5 +88,76 @@ fn the_vanquishes_have_the_routes_of_the_original() {
         assert_eq!(taken.count(), blessings, "{name}");
         let end = actions.last().map(|action| &action.kind);
         assert_eq!(end, Some(&ActionKind::CheckVanquished), "{name}");
+    }
+}
+
+/// Counted in the AutoIt files, not taken from the converter.
+#[test]
+fn the_other_routes_are_those_of_the_original() {
+    // File, mode, party size, points with foes, first, last, dialog, place of the first point with foes
+    let routes = [
+        // 3 on their own, and 15 in the table
+        (
+            "titles/lightbringer",
+            Mode::Hard,
+            None,
+            18,
+            (-13760, -13924),
+            (12956, 2637),
+            0x85,
+            5,
+        ),
+        // 2 rounds of 9
+        (
+            "missions/nexus_challenge",
+            Mode::Normal,
+            Some(4),
+            18,
+            (-2675, 3301),
+            (-3809, 880),
+            0x88,
+            5,
+        ),
+        (
+            "missions/sunspear_armor",
+            Mode::User,
+            None,
+            33,
+            (22595, -484),
+            (-19880, 4086),
+            0x87,
+            5,
+        ),
+    ];
+    for (name, mode, size, count, first, last, dialog, start) in routes {
+        let file = read(&folder().join(format!("{name}.json"))).unwrap();
+        let Content::Bot(bot) = file.content else {
+            panic!("{name} is a campaign step");
+        };
+        assert_eq!((bot.mode, bot.party.size), (mode, size), "{name}");
+        let Play::Actions(actions) = bot.play else {
+            panic!("{name} has a script");
+        };
+        let mut dialogs = Vec::new();
+        let mut foes = Vec::new();
+        for (index, action) in actions.iter().enumerate() {
+            match &action.kind {
+                ActionKind::Clear { at } => foes.push((index, *at, action.fight)),
+                ActionKind::Talk { dialogs: given, .. } => {
+                    dialogs.extend(given.iter().map(|dialog| dialog.0));
+                }
+                _ => {}
+            }
+        }
+        let point = |(x, y): (i16, i16)| Position::new(x.into(), y.into());
+        assert_eq!(foes.len(), count, "{name}");
+        assert_eq!((foes[0].0, foes[0].1), (start, point(first)), "{name}");
+        // Nothing comes after the last one
+        let end = (actions.len() - 1, point(last));
+        assert_eq!((foes[count - 1].0, foes[count - 1].1), end, "{name}");
+        // MoveAggroAndKillInRange lets foes go that run away
+        let is_usual = |fight: &gw_json::format::Fight| fight.range == 1500.0 && !fight.chase;
+        assert!(foes.iter().all(|(_, _, fight)| is_usual(fight)), "{name}");
+        assert_eq!(dialogs, [dialog], "{name}");
     }
 }
