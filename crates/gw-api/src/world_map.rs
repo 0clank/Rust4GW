@@ -3,9 +3,9 @@
 use std::collections::BTreeSet;
 
 use gw_core::{
-    Anchor, Area, AreaFlags, AreaKind, Campaign, Completion, Continent, Error, Explored, MAP_COUNT,
-    MapEdges, MapId, MapSet, Position, Result, Session, Square, TitleId, Trapezoid, Walkable,
-    WorldRectangle,
+    Anchor, AreaFlags, AreaInfo, AreaKind, Campaign, Completion, Continent, Error, Explored,
+    MAP_COUNT, MapEdges, MapId, MapSet, Position, Result, Session, Square, TitleId, Trapezoid,
+    Walkable, WorldRectangle,
 };
 use gw_data::cartography::Mask;
 use gw_memory::Memory;
@@ -45,7 +45,7 @@ const MAX_SQUARES: u32 = 4_096;
 
 impl<M: Memory> GameClient<M> {
     // GWA2.au3: GetAreaInfoByID, TitleTour.au3: TitleTourReadMaps
-    pub(crate) fn read_area(&self, map: MapId) -> Result<Area> {
+    pub(crate) fn read_area(&self, map: MapId) -> Result<AreaInfo> {
         let what = format!("the description of map {map}");
         if map.0 == 0 || map.0 >= MAP_COUNT {
             return Err(Error::Unreadable(format!("{what}: there is no such map")));
@@ -69,7 +69,7 @@ impl<M: Memory> GameClient<M> {
         };
         let has_place = rectangle.right > rectangle.left && rectangle.bottom > rectangle.top;
         let limit = raw[place::MAX_PARTY_SIZE];
-        Ok(Area {
+        Ok(AreaInfo {
             campaign: Campaign(raw[place::CAMPAIGN]),
             continent: Continent(raw[place::CONTINENT]),
             region: raw[place::REGION],
@@ -174,7 +174,7 @@ impl<M: Memory> GameClient<M> {
 
 /// All maps of the game with their descriptions.
 // TitleTour.au3: TitleTourReadMaps
-pub fn areas(session: &Session) -> Result<Vec<(MapId, Area)>> {
+pub fn areas(session: &Session) -> Result<Vec<(MapId, AreaInfo)>> {
     let read = |map| Ok((map, read_patiently(session, || session.area(map))?));
     (1..MAP_COUNT).map(MapId).map(read).collect()
 }
@@ -323,7 +323,7 @@ mod tests {
         let client = game.client();
 
         let area = client.area(MapId(1)).unwrap();
-        let expected = Area {
+        let expected = AreaInfo {
             campaign: Campaign(31),
             continent: Continent(32),
             region: 33,
@@ -513,7 +513,7 @@ mod tests {
 
     #[test]
     fn a_continent_without_a_title_has_nothing_to_uncover() {
-        let area = Area {
+        let area = AreaInfo {
             continent: Continent::BATTLE_ISLES,
             ..play(&Scenario::new(field()).start()).area(FIELD).unwrap()
         };

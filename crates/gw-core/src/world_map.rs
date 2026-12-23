@@ -92,7 +92,7 @@ numbers! {
 
 /// What the game knows about a map, whether or not the character was ever there. Never changes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Area {
+pub struct AreaInfo {
     pub campaign: Campaign,
     pub continent: Continent,
     /// A number for a part of a continent.

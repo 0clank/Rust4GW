@@ -49,6 +49,6 @@ pub use skill::{Maintained, Skill, Skillbar, SkillbarSlot};
 pub use skill_details::{SkillDetails, SkillScaling};
 pub use walkable::{Edge, Trapezoid, Walkable, WalkableMark};
 pub use world_map::{
-    Anchor, Area, AreaFlags, AreaKind, Campaign, Completion, Continent, Explored, MAP_COUNT,
+    Anchor, AreaFlags, AreaInfo, AreaKind, Campaign, Completion, Continent, Explored, MAP_COUNT,
     MapEdges, MapSet, Square, WorldPoint, WorldRectangle,
 };

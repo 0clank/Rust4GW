@@ -5,8 +5,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use gw_core::{
-    AgentId, Area, AttributeId, BagIndex, Completion, Continent, DialogId, Faction, Factions, Gold,
-    HeroBehaviour, HeroId, Instance, MapEdges, MapId, ModelId, Position, Profession, Skill,
+    AgentId, AreaInfo, AttributeId, BagIndex, Completion, Continent, DialogId, Faction, Factions,
+    Gold, HeroBehaviour, HeroId, Instance, MapEdges, MapId, ModelId, Position, Profession, Skill,
     SkillId, Square, Strike, TitleId, WorldRectangle, range,
 };
 
@@ -218,7 +218,7 @@ pub struct Map {
     pub(crate) ground: Option<Ground>,
     pub(crate) party_limit: u32,
     pub(crate) challenge: Option<MapId>,
-    pub(crate) area: Area,
+    pub(crate) area: AreaInfo,
     pub(crate) edges: Option<MapEdges>,
     groups: u32,
 }
@@ -392,7 +392,7 @@ impl Map {
 
     /// What the game knows about the map, if it is not a plain outpost or an area that can be vanquished, both of the core
     /// campaign. The party limit in it does not count, see [`Map::party_limit`]. To be called before [`Map::on_world_map`].
-    pub fn area(mut self, area: Area) -> Self {
+    pub fn area(mut self, area: AreaInfo) -> Self {
         self.area = area;
         self
     }
