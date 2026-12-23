@@ -167,6 +167,7 @@ until its health has changed once in sight), `energy` (points), `skill`, `is_dea
 | `use_item(item)` | Uses one piece. `False` if there is none |
 | `use_consumables()` | Uses the consumables of `use` that are due. Only needed if the script walks with `gw.move.start` alone |
 | `use_object(at)` | Goes to the lever, door or other object nearest to a point and uses it. Raises `Error` if nothing is there |
+| `drop_bundle()` | Puts down what the player carries in both hands |
 | `equip(item, set)` | Changes to weapon set 1 to 4 and puts an item into it, if it is not there yet. `False` if there is none |
 | `pick_up_items(range, while_walking, leave, also)` | Picks up now what the user's loot settings want, whatever `loot` says in the JSON file. Calls your function before each step, for example to stay alive. `leave=["green"]` leaves items of a rarity, `also=["MAP_PIECE_TL"]` picks them up in any case |
 | `on_ground(item)`, `pick_up(agent)` | Items on the ground, and pick up one of them whatever the settings say |
