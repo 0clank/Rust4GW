@@ -6,7 +6,7 @@ Apache License 2.0. Changed: written in Python for Rust4GW.
 
 import gw
 from gw import ADJACENT, COMPASS, SPELLCAST
-from support import ChestWalk, Support, check_lockpicks
+from support import ChestWalk, Support, can_use, check_lockpicks
 
 WAY_OUT = [(5600, -27900), (5200, -27900), (3986, -27642)]
 WAY_BACK = [(5232, -27891)]
@@ -116,10 +116,6 @@ class Runner:
             foes = gw.agents.foes(SPELLCAST)
             if foes:
                 gw.skills.use_skill(DEATHS_CHARGE, foes[-1])
-
-
-def can_use(skill, energy):
-    return gw.agents.player().energy >= energy and gw.skills.is_recharged(skill)
 
 
 def nearest_foe():

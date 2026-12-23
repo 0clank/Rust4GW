@@ -6,7 +6,7 @@ Ported from src/runs/NfQ8ChestRun.au3 of BotsHub, by GitHub Copilot after an old
 
 import gw
 from gw import AREA, SPELLCAST
-from support import check_lockpicks, somebody_behind
+from support import can_use, check_lockpicks, somebody_behind
 
 WAY_OUT = [(-17236, 17474), (-15948, 18021), (-14576, 18262), (-14012, 18242)]
 
@@ -120,10 +120,6 @@ def survive():
     if can_use(SHADOW_FORM, 20) and is_nearest_foe(lambda far: far < SPELLCAST + 400):
         gw.skills.use_skill(SHADOW_FORM)
     gw.sleep_about(0.12)
-
-
-def can_use(skill, energy):
-    return gw.agents.player().energy >= energy and gw.skills.is_recharged(skill)
 
 
 def is_over(slot):

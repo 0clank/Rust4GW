@@ -42,6 +42,10 @@ def leave_outpost(way, area, back):
         gw.travel.leave_outpost(rest_of(way), area)
 
 
+def can_use(skill, energy):
+    return gw.agents.player().energy >= energy and gw.skills.is_recharged(skill)
+
+
 def rest_of(way):
     me = gw.agents.player()
     return way[min(range(len(way)), key=lambda place: me.distance_to(way[place])) :]
