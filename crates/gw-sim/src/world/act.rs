@@ -33,7 +33,7 @@ impl World {
             match unit.role {
                 // A skill being used is not broken off
                 Role::Hero { flag } if unit.cast.is_none() => {
-                    self.units[index].doing = self.hero_decision(index, flag);
+                    self.units[index].doing = self.hero_decision(index, flag.or(self.party_flag));
                 }
                 Role::Foe { .. } => self.foe_decision(index),
                 _ => {}
@@ -266,6 +266,7 @@ impl World {
                 if self.walk(index, self.units[npc].agent.position, TALK_RANGE) {
                     self.units[index].doing = Doing::Nothing;
                     self.talking_to = Some(id);
+                    self.open_dialog(npc);
                     self.happened(Happened::DialogOpened(id));
                 }
             }
@@ -290,7 +291,7 @@ impl World {
         }
     }
 
-    fn begin_cast(&mut self, index: usize, slot: usize, target: AgentId) {
+    pub(super) fn begin_cast(&mut self, index: usize, slot: usize, target: AgentId) {
         let unit = &mut self.units[index];
         let skill = &unit.skills[slot].skill.data;
         let time = if skill.activation.is_zero() && skill.weapon != 0 {

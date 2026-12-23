@@ -5,7 +5,7 @@ use std::result::Result;
 use gw_core::{AgentId, Command, Difficulty, Instance};
 
 use super::act::fits;
-use super::{DEFEAT_TIME, Happened, TALK_RANGE, World};
+use super::{CINEMATIC_START, DEFEAT_TIME, Happened, TALK_RANGE, World};
 use crate::unit::{Doing, Role, Unit};
 
 impl World {
@@ -77,6 +77,9 @@ impl World {
                 if let Role::Npc { answers, .. } = &self.units[index].role {
                     let answers = answers.iter().filter(|(id, _)| *id == dialog);
                     let changes: Vec<_> = answers.map(|(_, change)| change.clone()).collect();
+                    if !changes.is_empty() {
+                        self.close_dialog();
+                    }
                     for change in changes {
                         change(self);
                     }
@@ -91,6 +94,27 @@ impl World {
                     Some(Role::Hero { flag }) => *flag = at,
                     _ => return Err("there is no such hero"),
                 }
+            }
+            Command::FlagParty(at) => {
+                if !explorable {
+                    return Err("only possible in explorable areas");
+                }
+                self.party_flag = at;
+            }
+            Command::UseHeroSkill { hero, slot, target } => {
+                let index = usize::from(hero.number());
+                if index >= self.party_size() {
+                    return Err("there is no such hero");
+                }
+                self.use_hero_skill(index, slot.index(), target)?;
+            }
+            Command::WatchDialogs => self.watch_dialogs(),
+            Command::SkipCinematic => {
+                let (began, _) = self.cinematic.ok_or("no cinematic plays")?;
+                if self.now - began < CINEMATIC_START {
+                    return Err("the cinematic has only begun");
+                }
+                self.cinematic = None;
             }
             Command::SetDifficulty(difficulty) => {
                 if explorable {
@@ -142,6 +166,30 @@ impl World {
             | Command::DonateFaction(_)
             | Command::DropBundle => self.change_items(command)?,
         }
+        Ok(())
+    }
+
+    /// Like the player, a hero only uses a skill that is ready, but it does not walk to the target.
+    fn use_hero_skill(
+        &mut self,
+        index: usize,
+        slot: usize,
+        target: Option<AgentId>,
+    ) -> Result<(), &'static str> {
+        let hero = &self.units[index];
+        if !hero.is_up() {
+            return Err("the hero is dead");
+        }
+        if hero.cast.is_some() || !hero.is_ready(slot, self.now) {
+            return Err("the skill is not ready");
+        }
+        let id = target.unwrap_or(hero.id());
+        let target = &self.units[self.find(id).ok_or("there is no such agent")?];
+        let skill = &hero.skills[slot].skill;
+        if !fits(skill.effect, target) || hero.distance_to(target) > skill.range {
+            return Err("the skill does not work on this target");
+        }
+        self.begin_cast(index, slot, id);
         Ok(())
     }
 

@@ -11,9 +11,11 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use async_channel::Sender;
 use gw_core::{
-    ClientId, ClientInfo, Clients, Control, Error, Event, Level, MapId, Result, Session,
+    Bot, ClientId, ClientInfo, Clients, Control, Error, Event, Level, MapId, Result, Session,
 };
-use gw_json::{Choices, Mistake, read_file};
+use gw_json::setup::TEAMS_FILE;
+use gw_json::teams::Teams;
+use gw_json::{Campaign, CampaignBot, CampaignChoices, Choices, Mistake, ProgressFile, read_file};
 use gw_python::{Played, Said, Start};
 
 use crate::bots::{self, Found};
@@ -59,11 +61,23 @@ pub struct Job {
     /// The one that `clients` belongs to.
     pub game: GameChoice,
     pub bot: PathBuf,
+    /// Instead of the file.
+    pub campaign: Option<CampaignJob>,
     pub player: Player,
+    /// Without the files of the user, which are read when the run begins.
     pub choices: Choices,
+    /// The folder with these files.
+    pub conf: PathBuf,
     pub control: Control,
     /// It follows another run.
     pub is_repeat: bool,
+}
+
+/// A campaign, and who plays it.
+pub struct CampaignJob {
+    pub campaign: Campaign,
+    pub character: String,
+    pub progress: ProgressFile,
 }
 
 #[derive(Clone)]
@@ -80,12 +94,19 @@ impl Workers {
         });
     }
 
-    pub fn read_bots(&self, folder: PathBuf) {
+    pub fn read_bots(&self, folder: PathBuf, conf: PathBuf) {
         self.work("bots", move || {
-            let look = || bots::find(&folder, SystemTime::now());
+            let look = || {
+                let mut found = bots::find(&folder, SystemTime::now());
+                match Teams::load(&conf.join(TEAMS_FILE)) {
+                    Ok(teams) => found.teams = teams,
+                    Err(error) => found.problems.push(error.to_string()),
+                }
+                found
+            };
             Message::Bots(catch_unwind(look).unwrap_or_else(|panic| Found {
-                bots: Vec::new(),
                 problems: vec![crashed(&*panic).to_string()],
+                ..Found::default()
             }))
         });
     }
@@ -116,9 +137,14 @@ impl Workers {
             let time = Cell::new(None);
             let result = catch_unwind(AssertUnwindSafe(|| play(&job, &time, &say)));
             let can_repeat = time.get().is_some()
+                // RecordedBots.au3: CampaignFarm. It would begin again with the first step
+                && (job.campaign.is_none() || !matches!(result, Ok(Ok(()))))
                 && result.as_ref().is_ok_and(|result| {
-                    // BotsHub.au3: BotHubLoop goes on after a failed run too
-                    !matches!(result, Err(Error::Stopped | Error::GameClosed))
+                    // BotsHub.au3: BotHubLoop goes on after a failed run too, but pauses when the user has to do something
+                    !matches!(
+                        result,
+                        Err(Error::Stopped | Error::GameClosed | Error::Refused(_))
+                    )
                 });
             let result = result.unwrap_or_else(|panic| Err(crashed(&*panic)));
             let news = News::Ended { result, can_repeat };
@@ -152,11 +178,35 @@ fn play(job: &Job, time: &Cell<Option<Duration>>, say: &dyn Fn(Duration, News)) 
     };
     // Again, because it can have changed since the list was made. And towns change with the festivals
     let now = SystemTime::now();
-    let file = read_file(&job.bot, now).map_err(refuse)?;
-    if gw_python::script(&file).is_some() {
+    let file = match &job.campaign {
+        Some(_) => None,
+        None => Some(read_file(&job.bot, now).map_err(refuse)?),
+    };
+    if file.as_ref().and_then(gw_python::script).is_some() {
         return play_script(job, time, say);
     }
-    let bot = (job.player.make)(&file, job.choices).map_err(refuse)?;
+    let mut choices = job.choices.clone();
+    for text in choices.read_files(&job.conf) {
+        let level = Level::Warning;
+        let event = Event::Message { level, text };
+        say(Duration::ZERO, News::Reported(event));
+    }
+    let bot = match (&job.campaign, &file) {
+        (Some(played), _) => {
+            let choices = CampaignChoices {
+                user: choices,
+                character: played.character.clone(),
+                side: None,
+                last: None,
+                progress: played.progress.clone(),
+                local_time,
+            };
+            let bot = CampaignBot::new(played.campaign.clone(), choices, now);
+            Box::new(bot.map_err(refuse)?) as Box<dyn Bot>
+        }
+        (None, Some(file)) => (job.player.make)(file, choices).map_err(refuse)?,
+        (None, None) => return Err(Error::Failed("there is nothing to play".into())),
+    };
     let game = job.clients.open(job.client)?;
     if job.control.is_stopped() {
         return Err(Error::Stopped);
@@ -189,6 +239,11 @@ fn play(job: &Job, time: &Cell<Option<Duration>>, say: &dyn Fn(Duration, News)) 
     result
 }
 
+// RecordedBots.au3: CampaignPlay
+fn local_time() -> String {
+    jiff::Zoned::now().strftime("%Y-%m-%d %H:%M").to_string()
+}
+
 /// A run of a Python bot. Its program opens the client itself.
 fn play_script(
     job: &Job,
@@ -209,7 +264,13 @@ fn play_script(
         GameChoice::Real => Played::Real,
         GameChoice::Simulated => Played::Simulated,
     };
-    let start = Start::new(job.bot.clone(), game, job.client, job.choices);
+    let start = Start::new(
+        job.bot.clone(),
+        game,
+        job.client,
+        job.conf.clone(),
+        &job.choices,
+    );
     let mut began: Option<Instant> = None;
     program.play(&start, &job.control, |said| {
         if said == Said::Began {

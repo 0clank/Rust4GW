@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use gw_core::{AgentId, HeroId};
 use gw_memory::fake::FakeMemory;
-use gw_memory::inject::{CodeMemory, HookAddresses, Paused};
+use gw_memory::inject::{CodeMemory, DialogAddresses, HookAddresses, Paused};
 use gw_memory::process::Regions;
 use gw_memory::scan::ReadingAddresses;
 use gw_memory::{Memory, MemoryError};
@@ -38,6 +38,8 @@ impl FakeGame {
     // Values of `HookAddresses`
     const MODULE: u32 = 0x0040_0000;
     pub const MAIN_START: u32 = 0x0045_6700;
+    /// The function that brings messages to the interface.
+    pub const UI_MESSAGE: u32 = 0x0050_9000;
     /// Begin of the queue in the code that is put into the game, 0x1100 behind the begin of the block.
     const QUEUE: u32 = FakeMemory::CODE + 0x1100;
 
@@ -130,12 +132,17 @@ impl FakeGame {
             packet_location: Ok(0x00B0_0020).into(),
             packet_send: Ok(0x0050_1000).into(),
             use_skill: Ok(0x0050_2000).into(),
+            use_hero_skill: Ok(0x0050_8000).into(),
             change_target: Ok(0x0050_3000).into(),
             move_to: Ok(0x0050_4000).into(),
             action: Ok(0x0050_5000).into(),
             action_base: Ok(0x00B0_0028).into(),
             increase_attribute: Ok(0x0050_6000).into(),
             decrease_attribute: Ok(0x0050_7000).into(),
+            dialogs: DialogAddresses {
+                ui_message: Ok(Self::UI_MESSAGE).into(),
+                validate_async_decode_str: Ok(0x0050_A000).into(),
+            },
         };
         change(&mut for_commands);
         let memory = self.memory.clone();

@@ -1,0 +1,17 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Hall of Monuments",
+	"note": "Gwen, the Scrying Pool, Ogden and Vekk in the Hall of Monuments",
+	"start": 642,
+	"actions": [
+		{"do": "exit", "at": [-5198, 5595], "map": 646},
+		{"do": "talk", "note": "Talk to Gwen", "model": 6021, "dialogs": []},
+		{"do": "wait", "seconds": 2},
+		{"do": "talk", "note": "Look into the Scrying Pool", "model": 5959, "dialogs": ["0x839104", "0x64C", "0x64E", "0x63A", "0x63C", "0x63F"], "expect": "cinematic"},
+		{"do": "wait", "seconds": 2},
+		{"do": "talk", "note": "Talk to Gwen again", "model": 6021, "dialogs": ["0x89", "0x831904"], "optional": true},
+		{"do": "talk", "note": "Ogden: Northern Allies", "model": 5983, "dialogs": ["0x838904"]},
+		{"do": "talk", "note": "Vekk: The Knowledgeable Asura", "model": 5964, "dialogs": ["0x839304"]}
+	]
+}

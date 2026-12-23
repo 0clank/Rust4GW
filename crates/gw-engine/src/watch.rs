@@ -6,6 +6,7 @@ use std::time::Duration;
 use gw_core::{Agent, Command, Error, Instance, MapId, Position, Session};
 
 use crate::Ended;
+use crate::cinematics::Cinematics;
 
 /// Longest time a value may be unreadable before the walk or fight ends with an error.
 const READ_LIMIT: Duration = Duration::from_secs(10);
@@ -54,6 +55,7 @@ impl View {
 pub(crate) struct Watch<'a> {
     pub session: &'a Session<'a>,
     pub map: MapId,
+    pub cinematics: Cinematics,
 }
 
 impl<'a> Watch<'a> {
@@ -65,7 +67,12 @@ impl<'a> Watch<'a> {
             }
             Ok(map.id)
         })?;
-        Ok(Self { session, map })
+        let cinematics = Cinematics::default();
+        Ok(Self {
+            session,
+            map,
+            cinematics,
+        })
     }
 
     /// Reads something, again and again if it fails for a moment.
@@ -84,7 +91,17 @@ impl<'a> Watch<'a> {
         self.read(|| self.session.player())
     }
 
+    /// Skips cinematics too, as nothing gets on while one plays.
+    // CampaignStory.au3: CampaignStoryHasLeft
     pub fn check_map(&self) -> Result<()> {
+        self.check_map_only()?;
+        if self.cinematics.skip(self.session)? {
+            self.check_map_only()?;
+        }
+        Ok(())
+    }
+
+    pub fn check_map_only(&self) -> Result<()> {
         match self.session.map() {
             Ok(map) if map.id != self.map || map.instance == Instance::Loading => {
                 Err(Halt::MapChanged)

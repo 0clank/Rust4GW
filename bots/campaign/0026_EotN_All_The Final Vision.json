@@ -1,0 +1,18 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "The Final Vision",
+	"note": "Jalis in Battledepths, then the Scrying Pool",
+	"start": 642,
+	"actions": [
+		{"do": "exit", "at": [1522, 464], "map": 499},
+		{"do": "route", "note": "Through Ice Cliff Chasms", "points": [[-1797, -3176], [-8148, -3770]]},
+		{"do": "exit", "at": [-10224, -3758], "map": 625},
+		{"do": "route", "note": "Through Battledepths", "points": [[19160, 18738], [1408, 19625], [-2193, 16151], [-4747, 17842]], "here": 625},
+		{"do": "talk", "note": "Jalis: Northern Allies", "at": [-4874, 17584], "dialogs": ["0x838907"]},
+		{"do": "travel", "map": 642},
+		{"do": "exit", "at": [-4575, 5752], "map": 646},
+		{"do": "talk", "note": "Look into the Scrying Pool", "model": 5959, "dialogs": ["0x64C", "0x64E", "0x63A", "0x63C", "0x63F"], "expect": "cinematic"},
+		{"do": "wait", "seconds": 2}
+	]
+}

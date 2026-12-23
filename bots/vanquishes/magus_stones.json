@@ -11,7 +11,7 @@
 	"mode": "hard",
 	"title": "asura",
 	"use": {"conset": "allowed", "summoning_stone": "allowed"},
-	"party": {"team": "user"},
+	"party": {"team": "keep"},
 	"fight": {"range": 1500, "chase": true},
 	"actions": [
 		{"do": "run", "points": [[16342, 13855]]},

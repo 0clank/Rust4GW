@@ -1,0 +1,232 @@
+//! What a party does on a map besides going somewhere: waiting, holding a place, following somebody, and leaving.
+
+use std::time::Duration;
+
+use gw_api::npc::{NpcFilter, find_npc};
+use gw_api::travel::{push_out, wait_for_exit};
+use gw_core::{Command, Error, MapId, Position, Result, Session, range};
+
+use super::{GoOptions, Walked, Walker};
+use crate::Ended;
+use crate::targets::{foes_around, nearest_enemy};
+use crate::watch::{self, Around, Halt, Watch, finish};
+
+/// How to stay around a point.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Hold {
+    pub at: Position,
+    /// Foes this close to the point are gone to and killed.
+    pub radius: f32,
+    /// Done after this time without foes. `None`: stay until the time is up.
+    pub quiet: Option<Duration>,
+    pub limit: Duration,
+}
+
+/// How to follow somebody who walks.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Follow {
+    pub npc: NpcFilter,
+    /// The end of the way.
+    pub until: Position,
+    /// Done this close to the end.
+    pub radius: f32,
+    /// Stay this close to the NPC.
+    pub range: f32,
+    pub limit: Duration,
+}
+
+/// Further away from the point, the player goes back to it.
+// CampaignStory.au3: CampaignStoryHold
+const AWAY: f32 = 700.0;
+/// The way to an exit ends up to this far from it, for example at the edge of the ground.
+// TitleTour.au3: TITLE_TOUR_EXIT_FAR
+const EXIT_FAR: f32 = 1_500.0;
+/// The exit as the game has it can be this far from the point given for it.
+// CampaignStory.au3: CAMPAIGN_STORY_EXIT_RANGE
+const EXIT_RANGE: f32 = 2_500.0;
+// TitleTour.au3: TitleTourWalkOut
+const PUSHES: u32 = 4;
+// TitleTour.au3: TITLE_TOUR_MAX_STUCK
+const EXIT_FAILURES: u32 = 10;
+
+impl Walker {
+    /// Waits, and fights the foes that come.
+    // CampaignStory.au3: CampaignStoryWait
+    pub fn wait(&mut self, session: &Session, time: Duration) -> Result<Ended> {
+        finish((|| {
+            let watch = self.on_map(session)?;
+            self.wait_here(&watch, time)?;
+            Ok(Ended::Done)
+        })())
+    }
+
+    pub(crate) fn wait_here(&mut self, watch: &Watch, time: Duration) -> watch::Result<()> {
+        let session = watch.session;
+        let start = session.now();
+        loop {
+            self.wait_while_dead(watch)?;
+            self.fight_here(watch)?;
+            let left = time.saturating_sub(session.now().saturating_sub(start));
+            if left.is_zero() {
+                return Ok(());
+            }
+            session.sleep(left.min(Duration::from_millis(250)))?;
+        }
+    }
+
+    /// Kills the foes that come close, wherever the player stands. False if there are none.
+    pub(crate) fn fight_here(&mut self, watch: &Watch) -> watch::Result<bool> {
+        let view = watch.look()?;
+        let mut foes = foes_around(&view.agents, &view.me, self.fights.range, None);
+        // Most of the time there are none, and looking for the ways takes a while
+        if foes.all(|foe| self.given_up.contains(&foe.id)) {
+            return Ok(false);
+        }
+        let search = self.search_from(&view.me);
+        self.fight(watch, search.as_ref())
+    }
+
+    /// Stays around a point and kills the foes near it. [`Ended::TimeLimit`] if there are still some at the end.
+    // CampaignStory.au3: CampaignStoryHold
+    pub fn hold(&mut self, session: &Session, hold: &Hold) -> Result<Ended> {
+        finish((|| {
+            let watch = self.on_map(session)?;
+            let start = session.now();
+            let mut quiet_since = start;
+            let mut around = Around::new(session);
+            while session.now().saturating_sub(start) < hold.limit {
+                self.wait_while_dead(&watch)?;
+                if self.fight_here(&watch)? {
+                    quiet_since = session.now();
+                    continue;
+                }
+                let view = watch.look()?;
+                let foes = view.agents.iter().filter(|agent| {
+                    agent.is_enemy()
+                        && !self.given_up.contains(&agent.id)
+                        && agent.position.distance_to(hold.at) < hold.radius
+                });
+                let distance = |agent: &gw_core::Agent| agent.position.distance_to(hold.at);
+                let foe = foes.min_by(|a, b| distance(a).total_cmp(&distance(b)));
+                if let Some(foe) = foe {
+                    match self.walk_once(&watch, foe.position, &mut around)? {
+                        Walked::Stuck => {
+                            session.info(format!("Giving up foe {}: no way to it", foe.id));
+                            self.given_up.insert(foe.id);
+                        }
+                        _ => quiet_since = session.now(),
+                    }
+                    continue;
+                }
+                let quiet = session.now().saturating_sub(quiet_since);
+                if hold.quiet.is_some_and(|wanted| quiet > wanted) {
+                    return Ok(Ended::Done);
+                }
+                if view.me.position.distance_to(hold.at) > AWAY {
+                    self.walk_once(&watch, hold.at, &mut around)?;
+                }
+                session.sleep(Duration::from_millis(500))?;
+            }
+            if hold.quiet.is_none() {
+                return Ok(Ended::Done);
+            }
+            session.warn("There are still foes around, going on");
+            Ok(Ended::TimeLimit)
+        })())
+    }
+
+    /// Stays next to an NPC that walks, until it has brought the player near a point.
+    // CampaignStory.au3: CampaignStoryFollow
+    pub fn follow(&mut self, session: &Session, follow: &Follow) -> Result<Ended> {
+        finish((|| {
+            let watch = self.on_map(session)?;
+            let start = session.now();
+            while session.now().saturating_sub(start) < follow.limit {
+                self.wait_while_dead(&watch)?;
+                let view = watch.look()?;
+                let me = &view.me;
+                if me.position.distance_to(follow.until) < follow.radius {
+                    return Ok(Ended::Done);
+                }
+                if let Some(npc) = watch.read(|| find_npc(session, &follow.npc))? {
+                    if npc.distance_to(me) > follow.range {
+                        watch.send(Command::Move(npc.position))?;
+                    } else {
+                        // The heroes fight, and the player helps without leaving the NPC
+                        let reach = follow.range.min(range::SPELLCAST);
+                        let foe = nearest_enemy(&view.agents, me, None);
+                        if let Some(foe) = foe.filter(|foe| foe.distance_to(me) < reach) {
+                            watch.send(Command::Attack(foe.id))?;
+                        }
+                    }
+                }
+                session.sleep(Duration::from_millis(400))?;
+            }
+            Err(Error::Timeout {
+                what: "following the NPC".into(),
+                limit: follow.limit,
+            }
+            .into())
+        })())
+    }
+
+    /// Walks out of the map through the exit near a point, fighting on the way, and waits for the next map.
+    ///
+    /// [`Ended::MapChanged`] if the player left before it was near the exit.
+    // CampaignStory.au3: CampaignStoryExit, TitleTour.au3: TitleTourWalkOut
+    pub fn exit(&mut self, session: &Session, at: Position, to: MapId) -> Result<Ended> {
+        finish((|| {
+            let watch = self.on_map(session)?;
+            let from = watch.read(|| session.map())?;
+            // As the game has it: only the ground around that one is opened
+            let known = self.ground.closed_exits().iter().copied();
+            let near = known.filter(|exit| exit.distance_to(at) < EXIT_RANGE);
+            let exit = near
+                .min_by(|a, b| a.distance_to(at).total_cmp(&b.distance_to(at)))
+                .unwrap_or(at);
+            self.ground.unblock_all();
+            self.ground.open_exit(exit);
+            let options = GoOptions {
+                failures: EXIT_FAILURES,
+                close_enough: EXIT_FAR,
+                ..GoOptions::default()
+            };
+            let mut around = Around::new(session);
+            for _ in 0..PUSHES {
+                match self.go(&watch, exit, &options) {
+                    // The way often ends in the exit. From elsewhere, the party was sent away
+                    Err(Halt::MapChanged) => return self.has_left_through(session, exit, to),
+                    result => {
+                        if let ended @ (Ended::TimeLimit | Ended::PartyWiped) = result? {
+                            return Ok(ended);
+                        }
+                    }
+                }
+                if push_out(session, exit, &from)? {
+                    return Ok(wait_for_exit(session, exit, to).map(|()| Ended::Done)?);
+                }
+                let me = watch.me()?;
+                watch.send(Command::Move(around.next(me.position, 400.0)))?;
+                session.sleep(Duration::from_secs(1))?;
+            }
+            Err(Error::Failed(format!(
+                "the player did not get out through the exit at {}, {}",
+                at.x, at.y
+            ))
+            .into())
+        })())
+    }
+
+    fn has_left_through(
+        &self,
+        session: &Session,
+        exit: Position,
+        to: MapId,
+    ) -> watch::Result<Ended> {
+        let was_near = self.last_seen.distance_to(exit) < 2.0 * EXIT_FAR;
+        if self.was_wiped() || !was_near {
+            return Err(Halt::MapChanged);
+        }
+        Ok(wait_for_exit(session, exit, to).map(|()| Ended::Done)?)
+    }
+}

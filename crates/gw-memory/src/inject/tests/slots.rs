@@ -43,6 +43,7 @@ fn packets() {
     check_packet(&Command::TalkTo(agent), 0xC, 0x39, &[0x77]);
     check_packet(&Command::Dialog(DialogId(0x84)), 0x8, 0x3B, &[0x84]);
     check_packet(&Command::ReturnToOutpost, 0x4, 0xA7, &[]);
+    check_packet(&Command::SkipCinematic, 0x4, 0x63, &[]);
     let mode = Command::SetDifficulty;
     check_packet(&mode(Difficulty::Normal), 0x8, 0x9B, &[0]);
     check_packet(&mode(Difficulty::Hard), 0x8, 0x9B, &[1]);
@@ -71,6 +72,12 @@ fn flags_are_set_and_removed_for_the_agent_of_the_hero() {
     let unflag = Command::FlagHero { hero, at: None };
     let values = [0x62, 0x7F80_0000, 0x7F80_0000, 0];
     check_packet(&unflag, 0x14, 0x1A, &values);
+
+    // GWA2.au3: CommandAll and CancelAll
+    let values = [0x3F80_0000, 0xC000_0000, 0];
+    check_packet(&Command::FlagParty(at), 0x10, 0x1B, &values);
+    let values = [0x7F80_0000, 0x7F80_0000, 0];
+    check_packet(&Command::FlagParty(None), 0x10, 0x1B, &values);
 }
 
 #[test]
@@ -91,6 +98,12 @@ fn commands_with_their_own_handler() {
     let handler = |hook: &Hook| hook.handlers.use_skill;
     check(&skill(Some(AgentId(0x77))), handler, &[0x51, 7, 0x77, 0]);
     check(&skill(None), handler, &[0x51, 7, 0x51, 0]);
+    // Agent of the hero, target, slot from 0
+    let hero = HeroIndex::new(2).unwrap();
+    let skill = |target| Command::UseHeroSkill { hero, slot, target };
+    let handler = |hook: &Hook| hook.handlers.use_hero_skill;
+    check(&skill(Some(AgentId(0x77))), handler, &[0x62, 0x77, 7]);
+    check(&skill(None), handler, &[0x62, 0x62, 7]);
 }
 
 #[test]

@@ -1,0 +1,248 @@
+//! Who plays: the character, its build, its heroes and its title, before a run begins.
+
+use gw_api::builds::{fits, load_build};
+use gw_api::orders::{change_weapon_set, show_title};
+use gw_api::teams::{HeroPlan, Place, check_party_size, party_limit, set_up_heroes};
+use gw_core::{Build, Error, HeroId, HeroIndex, Member, Profession, Result, Session, WeaponSet};
+
+use super::{READ_LIMIT, read};
+use crate::format::{Bot, HeroSetup, PartySetup, Player, Team};
+use crate::teams::Teams;
+
+/// What a bot file and the user say about the party.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct PartyPlan {
+    player: Vec<Player>,
+    party: PartySetup,
+    title: Option<gw_data::TitleId>,
+    teams: Teams,
+}
+
+/// Where the heroes really are that a bot names by their place in its file.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Places {
+    /// One for each hero of the bot, `None` if it did not join. Without a list the bot means the party as it is.
+    of_bot: Option<Vec<Option<HeroIndex>>>,
+}
+
+impl Places {
+    /// `None` if this hero is not there.
+    pub fn find(&self, session: &Session, named: HeroIndex) -> Result<Option<HeroIndex>> {
+        let real = match &self.of_bot {
+            Some(places) => places.get(named.index()).copied().flatten(),
+            None => Some(named),
+        };
+        let party = read(session, "reading the party", READ_LIMIT, || session.party())?;
+        Ok(real.filter(|hero| party.hero(*hero).is_some()))
+    }
+}
+
+impl PartyPlan {
+    /// For what is played with the user's own team and any character.
+    pub fn of_user(teams: Teams) -> Self {
+        Self {
+            teams,
+            ..Self::default()
+        }
+    }
+
+    pub fn new(bot: &Bot, teams: Teams) -> Self {
+        Self {
+            player: bot.player.clone(),
+            party: bot.party.clone(),
+            title: bot.title,
+            teams,
+        }
+    }
+
+    /// Fails if the bot is not for the profession of the character.
+    pub fn check_character(&self, session: &Session) -> Result<()> {
+        self.character(session).map(|_| ())
+    }
+
+    /// The entry of the file for the character. `None` if any will do.
+    fn character(&self, session: &Session) -> Result<Option<&Player>> {
+        if self.player.is_empty() {
+            return Ok(None);
+        }
+        let is = profession(session)?;
+        let named = self.player.iter().find(|one| one.profession == Some(is));
+        let any = || self.player.iter().find(|one| one.profession.is_none());
+        named.or_else(any).map(Some).ok_or_else(|| {
+            let wanted = self.player.iter().filter_map(|one| one.profession);
+            let wanted: Vec<_> = wanted.map(Profession::name).collect();
+            Error::Refused(format!(
+                "this bot does not support the profession of the character, {}. It supports: {}",
+                is.name(),
+                wanted.join(", ")
+            ))
+        })
+    }
+
+    /// Everything that can only be done in an outpost. The player has to be in the one where the bot starts.
+    ///
+    /// What the file needs is an error if it is missing. What only comes from the user's own team is a warning, as in the
+    /// original.
+    // Utils-Party.au3: EnsureTeamForCurrentMap
+    pub fn set_up(&self, session: &Session) -> Result<Places> {
+        let character = self.character(session)?;
+        let places = match self.party.team {
+            Team::Keep => Places::default(),
+            Team::None => {
+                set_up_heroes(session, &[])?;
+                Places::default()
+            }
+            Team::Bot => self.bring_own_heroes(session)?,
+            Team::User => {
+                let has_build = character.is_some_and(|player| player.build.is_some());
+                self.bring_team_of_user(session, !has_build)?;
+                Places::default()
+            }
+        };
+        if let Some(size) = self.party.size {
+            check_party_size(session, usize::from(size))?;
+        }
+        if let Some(build) = character.and_then(|player| player.build.as_ref()) {
+            load_build(session, Member::Player, &(&build.template).into())?;
+        }
+        self.dress(session, character)?;
+        Ok(places)
+    }
+
+    /// Weapons and title, which can be changed anywhere.
+    fn dress(&self, session: &Session, character: Option<&Player>) -> Result<()> {
+        if let Some(set) = character.and_then(|player| WeaponSet::new(player.weapon_set?)) {
+            change_weapon_set(session, set)?;
+        }
+        if let Some(title) = self.title {
+            show_title(session, Some(gw_core::TitleId(title.0)))?;
+        }
+        Ok(())
+    }
+
+    /// The same in the middle of a run, outside of an outpost. `None` if something is not as the bot needs it and could only
+    /// be changed in an outpost.
+    pub fn take_over(&self, session: &Session) -> Result<Option<Places>> {
+        let character = self.character(session)?;
+        if let Some(build) = character.and_then(|player| player.build.as_ref()) {
+            let look = || session.build(Member::Player);
+            let current = read(session, "reading the build", READ_LIMIT, look)?;
+            if !fits(&current, &(&build.template).into()) {
+                return Ok(None);
+            }
+        }
+        let party = read(session, "reading the party", READ_LIMIT, || session.party())?;
+        let is_size = |size| party.size() == usize::from(size);
+        if !self.party.size.is_none_or(is_size) {
+            return Ok(None);
+        }
+        let mut places = Places::default();
+        if self.party.team == Team::Bot {
+            let mut there: Vec<Option<HeroId>> =
+                party.heroes.iter().map(|hero| Some(hero.hero)).collect();
+            let found = self.own_heroes(session)?.into_iter().map(|wanted| {
+                let place = there
+                    .iter()
+                    .position(|hero| hero.is_some_and(|hero| is_meant(wanted, hero)))?;
+                there[place] = None;
+                HeroIndex::new(u8::try_from(place + 1).ok()?)
+            });
+            let found: Vec<_> = found.collect();
+            if self.party.required && found.contains(&None) {
+                return Ok(None);
+            }
+            places.of_bot = Some(found);
+        }
+        self.dress(session, character)?;
+        Ok(Some(places))
+    }
+
+    /// The heroes of the file that come along with this character.
+    fn own_heroes(&self, session: &Session) -> Result<Vec<&HeroSetup>> {
+        let heroes = &self.party.heroes;
+        if heroes.iter().all(|hero| hero.with.is_none()) {
+            return Ok(heroes.iter().collect());
+        }
+        let is = profession(session)?;
+        let comes = |hero: &&HeroSetup| hero.with.is_none_or(|with| with == is);
+        Ok(heroes.iter().filter(comes).collect())
+    }
+
+    fn bring_own_heroes(&self, session: &Session) -> Result<Places> {
+        let heroes = self.own_heroes(session)?;
+        let plans: Vec<HeroPlan> = heroes.into_iter().map(HeroPlan::from).collect();
+        let team = set_up_heroes(session, &plans)?;
+        if self.party.required && !team.is_complete() {
+            let mut reasons: Vec<_> = team.problems.iter().map(Error::to_string).collect();
+            if team.places.contains(&Place::NoRoom) {
+                reasons.push("the party has no room for all of them".into());
+            }
+            return Err(Error::Failed(format!(
+                "this bot only works with its own heroes: {}",
+                reasons.join("; ")
+            )));
+        }
+        let places = team.places.into_iter().map(|place| match place {
+            Place::Taken { index, .. } => Some(index),
+            Place::NotJoined | Place::NoRoom => None,
+        });
+        Ok(Places {
+            of_bot: Some(places.collect()),
+        })
+    }
+
+    // Utils-Party.au3: EnsureTeamForCurrentMap, SetupPlayerOfTeam
+    fn bring_team_of_user(&self, session: &Session, with_build: bool) -> Result<()> {
+        let mut limit = party_limit(session)? as usize;
+        if let Some(size) = self.party.size {
+            limit = limit.min(usize::from(size));
+        }
+        let Some(team) = self.teams.for_party(limit) else {
+            session.warn("You have no team of your own yet: the party stays as it is");
+            return Ok(());
+        };
+        if with_build {
+            let build = team.player();
+            let build = build.unwrap_or_else(|problem| {
+                session.warn(format!("Your team for {}: {problem}", team.size()));
+                None
+            });
+            if let Some(build) = build {
+                load_if_possible(session, &build)?;
+            }
+        }
+        let (mut plans, problems) = team.plans();
+        for problem in problems {
+            session.warn(format!("Your team for {}: {problem}", team.size()));
+        }
+        plans.truncate(limit.saturating_sub(1));
+        // What is missing was said already
+        set_up_heroes(session, &plans).map(|_| ())
+    }
+}
+
+/// The build of the user's team is no need of the bot.
+fn load_if_possible(session: &Session, build: &Build) -> Result<()> {
+    match load_build(session, Member::Player, build) {
+        Err(error @ (Error::Failed(_) | Error::CommandLost(_))) => {
+            session.warn(error.to_string());
+            Ok(())
+        }
+        result => result,
+    }
+}
+
+fn is_meant(wanted: &HeroSetup, hero: HeroId) -> bool {
+    wanted.heroes.iter().any(|named| named.id == hero)
+        || wanted.profession.is_some()
+            && gw_data::heroes::by_id(hero).is_some_and(|hero| hero.profession == wanted.profession)
+}
+
+fn profession(session: &Session) -> Result<Profession> {
+    read(session, "reading the profession", READ_LIMIT, || {
+        let player = session.player()?;
+        player
+            .primary
+            .ok_or_else(|| Error::Unreadable("the profession of the character".into()))
+    })
+}

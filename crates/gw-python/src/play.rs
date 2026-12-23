@@ -6,10 +6,8 @@ use std::sync::Arc;
 use std::time::SystemTime;
 
 use gw_api::travel::travel_to;
-use gw_api::vanquish::set_difficulty;
-use gw_core::{Control, Difficulty, Error, Event, Game, Instance, Level, MapId, Result, Session};
-use gw_json::format::Mode;
-use gw_json::{Content, Mistake, read_file};
+use gw_core::{Control, Error, Event, Game, Instance, Level, MapId, Result, Session};
+use gw_json::{Choices, Content, Mistake, Setup, read_file};
 use gw_python::lines::{Said, Start};
 use gw_python::{not_built_yet, script};
 
@@ -58,21 +56,24 @@ pub fn play(
         seed,
         move |event: Event| report(event.into()),
     );
-    let mode = match bot.mode {
-        Mode::User => start.mode,
-        Mode::Normal => Difficulty::Normal,
-        Mode::Hard => Difficulty::Hard,
+    let mut choices = Choices {
+        allowed: start.allowed,
+        ..Choices::new(start.districts, start.mode)
     };
-    let play = Rc::new(Play::new(session, &bot, start.districts));
+    for problem in choices.read_files(&start.conf) {
+        session.warn(problem);
+    }
+    let setup = Setup::new(&bot, choices);
+    let play = Rc::new(Play::new(session, &bot, &setup));
     let session = &play.session;
 
     let script = Script::enter(Rc::clone(&play), Arc::clone(&say))?;
     // Before anything happens in the game, so that a mistake in it is found at once
     let run = script.load(&path)?;
     say(Said::Began);
-    let result = begin(&play, mode).and_then(|()| script.call(&path, &run));
+    let result = begin(session, &setup).and_then(|()| script.call(&path, &run));
     match &result {
-        Err(Error::Stopped | Error::GameClosed) => return result,
+        Err(Error::Stopped | Error::GameClosed | Error::Refused(_)) => return result,
         Err(error) => session.warn(format!("The run failed: {error}")),
         Ok(()) => {}
     }
@@ -87,10 +88,10 @@ pub fn play(
     }
 }
 
-/// What a JSON bot does before its first action.
-fn begin(play: &Play, mode: Difficulty) -> Result<()> {
-    travel_to(&play.session, play.start, play.districts)?;
-    set_difficulty(&play.session, mode)
+/// The same as for a JSON bot. Scripts name heroes by their place in the party, so they do not need the result.
+fn begin(session: &Session, setup: &Setup) -> Result<()> {
+    setup.check(session)?;
+    setup.prepare(session).map(|_| ())
 }
 
 /// As a JSON bot does, see docs/decisions.md, 52.

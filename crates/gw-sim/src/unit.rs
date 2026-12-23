@@ -52,8 +52,10 @@ pub(crate) enum Role {
     },
     Npc {
         answers: Vec<(gw_core::DialogId, Answer)>,
+        texts: Vec<(gw_core::DialogId, String)>,
         /// The points that can be handed in here.
         takes: Option<Faction>,
+        gives: Option<Stuff>,
     },
     Foe {
         kind: Foe,
@@ -177,15 +179,15 @@ impl Unit {
         let mut agent = Agent::new(id, AgentKind::Living, Allegiance::Npc, npc.position);
         agent.model = npc.model;
         agent.level = 20;
-        let answers = npc.answers.clone();
-        Self::new(
-            agent,
-            Role::Npc {
-                answers,
-                takes: npc.takes,
-            },
-            480,
-        )
+        let (answers, texts) = (npc.answers.clone(), npc.texts.clone());
+        let takes = npc.takes;
+        let role = Role::Npc {
+            answers,
+            texts,
+            takes,
+            gives: npc.gives.clone(),
+        };
+        Self::new(agent, role, 480)
     }
 
     pub fn item(

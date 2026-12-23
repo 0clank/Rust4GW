@@ -32,6 +32,19 @@ pub enum Command {
         hero: HeroIndex,
         at: Option<Position>,
     },
+    /// Send all heroes to a point, or take this flag back with `None`. The flags of single heroes stay.
+    FlagParty(Option<Position>),
+    /// Tell a hero to use a skill now.
+    UseHeroSkill {
+        hero: HeroIndex,
+        slot: SkillSlot,
+        /// `None`: the hero itself.
+        target: Option<AgentId>,
+    },
+    /// From now on [`crate::Game::dialog`] tells what NPCs offer. This changes the game, so only bots that need it ask for it.
+    WatchDialogs,
+    /// The game ignores it in the first moments of a cinematic.
+    SkipCinematic,
     SetDifficulty(Difficulty),
     Travel {
         map: MapId,

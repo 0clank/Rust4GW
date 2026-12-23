@@ -3,8 +3,8 @@
 use std::time::Duration;
 
 use crate::{
-    ActiveEffect, Agent, AgentId, Bag, BagIndex, Build, Command, Gold, Item, MapId, Member, Party,
-    Result, Session, Skill, SkillId, Skillbar, Walkable, WalkableMark,
+    ActiveEffect, Agent, AgentId, Bag, BagIndex, Build, Command, DialogWindow, Gold, Item, MapId,
+    Member, Party, QuestId, Result, Session, Skill, SkillId, Skillbar, Walkable, WalkableMark,
 };
 
 /// One game client, real or simulated.
@@ -61,6 +61,15 @@ pub trait Game: Send {
 
     /// How many can be in a party on this map. `None` if the game does not say.
     fn party_limit(&self, map: MapId) -> Result<Option<u32>>;
+
+    /// A cinematic plays on the map. The maps that exist only for one do not always say so.
+    fn cinematic(&self) -> Result<bool>;
+
+    /// The quests in the log.
+    fn quests(&self) -> Result<Vec<QuestId>>;
+
+    /// What NPCs offer. `None` until [`Command::WatchDialogs`] was sent.
+    fn dialog(&self) -> Result<Option<DialogWindow>>;
 
     /// What is in a bag. `None` if the character has no such bag.
     ///

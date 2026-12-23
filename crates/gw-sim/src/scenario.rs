@@ -566,7 +566,9 @@ pub struct Npc {
     pub(crate) position: Position,
     pub(crate) model: ModelId,
     pub(crate) answers: Vec<(DialogId, Answer)>,
+    pub(crate) texts: Vec<(DialogId, String)>,
     pub(crate) takes: Option<Faction>,
+    pub(crate) gives: Option<Stuff>,
 }
 
 impl Npc {
@@ -575,12 +577,20 @@ impl Npc {
             position: Position::new(x, y),
             model: ModelId(0),
             answers: Vec::new(),
+            texts: Vec::new(),
             takes: None,
+            gives: None,
         }
     }
 
     pub fn model(mut self, model: ModelId) -> Self {
         self.model = model;
+        self
+    }
+
+    /// How the dialog window shows an answer. Without it, its text is not known.
+    pub fn text(mut self, dialog: DialogId, text: &str) -> Self {
+        self.texts.push((dialog, text.to_owned()));
         self
     }
 
@@ -590,7 +600,13 @@ impl Npc {
         self
     }
 
-    /// What this answer changes. All others are only recorded.
+    /// Hands this to everyone who talks to it and carries nothing yet, such as a powder keg.
+    pub fn gives(mut self, bundle: Stuff) -> Self {
+        self.gives = Some(bundle);
+        self
+    }
+
+    /// What this answer changes. It is offered in the dialog window, which it closes. All others are only recorded.
     pub fn answer(
         mut self,
         dialog: DialogId,

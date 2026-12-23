@@ -650,28 +650,9 @@ fn what_mount_qinkai_needs_can_be_played() {
 
 #[test]
 fn names_what_cannot_be_played_yet() {
-    let more = ",\n{\"do\": \"drop\"},\n{\"do\": \"clear\", \"at\": [0, 0], \"loot\": true}]";
-    let found = not_built_yet(&bot(&format!("{QINKAI}{more}, \"gold\": 5")));
-    // `bot` starts with two lines, the second one with QINKAI in it
-    let expected = [("gold", 11), ("actions[5].do", 10), ("actions[6].loot", 11)];
-    assert_eq!(
-        found,
-        expected.map(|(place, line)| (place.to_string(), Some(line)))
-    );
-
-    // Everything that a bot does without saying so counts
-    let places: Vec<_> = not_built_yet(&bot(r#""script": "test.py""#))
-        .into_iter()
-        .map(|(place, _)| place)
-        .collect();
-    assert_eq!(
-        places,
-        ["party.team", "fight.loot", "fight.chests", "script"]
-    );
-
-    let ahead = r#"{"do": "run", "points": [[0, 0]], "flag": true}"#;
-    let found = not_built_yet(&bot_with_action(ahead));
-    assert!(found.iter().any(|(place, _)| place == "actions[0].flag"));
-
-    assert!(!not_built_yet(&step_with_action(r#"{"do": "drop"}"#)).is_empty());
+    let variants = r#""variants": [{"name": "Hard", "mode": "hard"}]"#;
+    let found = not_built_yet(&bot(&format!("{QINKAI}],\n{variants}")));
+    assert_eq!(found, [("variants".to_owned(), Some(10))]);
+    let found = not_built_yet(&bot(r#""script": "test.py""#));
+    assert_eq!(found[0].0, "script");
 }

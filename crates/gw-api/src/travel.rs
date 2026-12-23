@@ -173,47 +173,60 @@ pub fn exit_to(session: &Session, at: Position, map: MapId) -> Result<()> {
     }
     let name = map_name(map);
     session.info(format!("Leaving for {name}"));
-    if !push_through(session, at, &from)? {
-        return Err(Error::Failed(format!(
-            "the player did not get out through the exit to {name} at {}, {}",
-            at.x, at.y
-        )));
+    for _ in 0..PUSHES {
+        if push_out(session, at, &from)? {
+            return wait_for_exit(session, at, map);
+        }
     }
+    Err(Error::Failed(format!(
+        "the player did not get out through the exit to {name} at {}, {}",
+        at.x, at.y
+    )))
+}
+
+/// Waits for the map behind an exit, after the player has left through it.
+// CampaignStory.au3: CampaignStoryExit
+pub fn wait_for_exit(session: &Session, at: Position, map: MapId) -> Result<()> {
+    let name = map_name(map);
     match arrive(session, &name, LOADING_LIMIT, SETTLE, |now| now.id == map) {
         Err(Error::Timeout { .. }) => Err(match loaded_now(session)? {
-            Some(now) => Error::Failed(format!("the exit to {name} led to {}", map_name(now.id))),
+            Some(now) => Error::Failed(format!(
+                "the exit to {name} at {}, {} led to {}",
+                at.x,
+                at.y,
+                map_name(now.id)
+            )),
             None => still_loading(&name, LOADING_LIMIT),
         }),
         result => result,
     }
 }
 
-/// True once the player has left the map.
-fn push_through(session: &Session, at: Position, from: &MapState) -> Result<bool> {
-    for _ in 0..PUSHES {
-        let me = match read_patiently(session, || session.player()) {
-            Ok(me) => me.position,
-            // Reading the player fails when the map has just been left
-            Err(error) if error.is_passing() => return has_left(session, from),
+/// Walks into an exit and beyond it. True once the player has left the map, which it should be close to.
+// TitleTour.au3: TitleTourPushThrough
+pub fn push_out(session: &Session, at: Position, from: &MapState) -> Result<bool> {
+    let me = match read_patiently(session, || session.player()) {
+        Ok(me) => me.position,
+        // Reading the player fails when the map has just been left
+        Err(error) if error.is_passing() => return has_left(session, from),
+        Err(error) => return Err(error),
+    };
+    let distance = me.distance_to(at).max(1.0);
+    for behind in BEHIND_EXIT {
+        try_send(
+            session,
+            Command::Move(Position::new(
+                at.x + (at.x - me.x) / distance * behind,
+                at.y + (at.y - me.y) / distance * behind,
+            )),
+        )?;
+        let left = session.wait_until("leaving the map", PUSH_TIME, READ_LEFT, || {
+            has_left(session, from)
+        });
+        match left {
+            Ok(()) => return Ok(true),
+            Err(Error::Timeout { .. }) => {}
             Err(error) => return Err(error),
-        };
-        let distance = me.distance_to(at).max(1.0);
-        for behind in BEHIND_EXIT {
-            try_send(
-                session,
-                Command::Move(Position::new(
-                    at.x + (at.x - me.x) / distance * behind,
-                    at.y + (at.y - me.y) / distance * behind,
-                )),
-            )?;
-            let left = session.wait_until("leaving the map", PUSH_TIME, READ_LEFT, || {
-                has_left(session, from)
-            });
-            match left {
-                Ok(()) => return Ok(true),
-                Err(Error::Timeout { .. }) => {}
-                Err(error) => return Err(error),
-            }
         }
     }
     Ok(false)
