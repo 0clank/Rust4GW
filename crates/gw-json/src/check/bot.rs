@@ -255,7 +255,9 @@ impl Reader<'_> {
         let build_place = field(&fields.place, "build");
         let build = self.maybe(&mut fields, "build", Self::build);
         let weapon_set = self.maybe(&mut fields, "weapon_set", |r, node| r.small(node, 1, 4));
-        let equipment = self.maybe(&mut fields, "equipment", Self::text);
+        let equipment = self.maybe(&mut fields, "equipment", |r, node| {
+            r.equipment(node, profession.flatten())
+        });
         self.finish(fields);
         match (profession, &build) {
             (Some(Some(profession)), Some(build)) => {

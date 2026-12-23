@@ -2,7 +2,7 @@
 
 mod action;
 mod bot;
-mod reader;
+pub(crate) mod reader;
 
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;

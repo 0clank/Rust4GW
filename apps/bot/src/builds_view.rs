@@ -91,10 +91,13 @@ impl HubView {
         let Some(player) = player else {
             return muted("This bot sets no build. The character plays with what it has.");
         };
-        let mut equipment: Vec<_> = player.equipment.iter().cloned().collect();
-        equipment.extend(player.weapon_set.map(|set| format!("weapon set {set}")));
-        let equipment =
-            (!equipment.is_empty()).then(|| small(format!("Equipment: {}", equipment.join(", "))));
+        let equipment = builds::equipment(player);
+        let equipment = (!equipment.is_empty()).then(|| {
+            div()
+                .pt_1()
+                .child(small("Equipment").text_color(rgb(style::STRONG)))
+                .children(equipment.into_iter().map(small))
+        });
         let Some(build) = &player.build else {
             let name = player.profession.map(builds::profession_name);
             let name = name.unwrap_or_else(|| "Any profession".into());
