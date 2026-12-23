@@ -9,8 +9,8 @@ Of this list, the vanquish of Ferndale and the farm Mantids have been played in 
 | | Files |
 |---|---|
 | JSON, ported | 20 |
-| Script, ported | 56 |
-| Script, open | 7 |
+| Script, ported | 57 |
+| Script, open | 6 |
 | Part of the program, ported | 3 |
 | Part of the program, open | 1 |
 | Obsolete | 14 |
@@ -105,7 +105,7 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 | UnderworldPantheon | First room of the Underworld. Only in a Pantheon week | script | yes | yes | - | ported, in `bots/missions` as `underworld_pantheon`. Free in a Pantheon week, or with a scroll as a variant. The other outpost is a variant too |
 | GlintChallenge | Defends the baby dragon: Brotherhood armor. Its file says that the builds are outdated | script | yes | yes | P B O | small |
 | WarSupplyKeiran | War supplies, as Keiran | script | yes | yes | - | ported, in `bots/missions` |
-| Kilroy | Kilroy's dungeon, with the fists | script | yes | no: "not proven survival safe" | C Q P B O | medium |
+| Kilroy | Kilroy's dungeon, with the fists | script | yes | no: "not proven survival safe" | - | ported, in `bots/missions` |
 | FoW | The whole Fissure of Woe | script | yes | yes | - | ported, in `bots/missions`, for your own team. Free in a Pantheon week, or with a scroll as a variant. The other outpost is a variant too |
 | MinisterialCommendations | Commendations in A Chance Encounter | script | yes | yes | - | ported, in `bots/missions`, without the drink for walking faster in the town |
 | MinisterialCommendationsSin | The same with an assassin | script, variant | 2 | own | H I C P | large |
@@ -205,5 +205,5 @@ Not built:
    Pantheon week, they can only be tested with a scroll.
 7. **The "own" bots,** in the order in which the user really uses them. Those that are variants go with their main bot.
    All are done but MinisterialCommendationsSin.
-8. **Last, or not at all:** what is marked "no". Brightclaw, FeathersSin, FeathersSinFast and UnderworldPlainsTrainer are done.
-   Open are OutcastHalcyon, Kilroy, GlintChallenge and ConsetBuyer. The user wants them all; some may be removed later.
+8. **Last, or not at all:** what is marked "no". Brightclaw, FeathersSin, FeathersSinFast, UnderworldPlainsTrainer and
+   Kilroy are done. Open are OutcastHalcyon, GlintChallenge and ConsetBuyer. The user wants them all; some may be removed later.
