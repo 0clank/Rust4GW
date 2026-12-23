@@ -203,6 +203,10 @@ impl<M: Memory> GameClient<M> {
 }
 
 /// A read that has no name for the bots yet.
+/// Kinds of a shop that stand for what the player can sell there.
+// Py4GW_Reforged_Native: include/GW/common/constants TransactionType::MerchantSell and TraderSell
+const OF_THE_PLAYER: [u32; 2] = [0xB, 0xD];
+
 pub(crate) type MemoryResult<T> = std::result::Result<T, MemoryError>;
 
 /// Says what could not be read. Other errors stay as they are.
@@ -236,7 +240,9 @@ impl<M: CodeMemory> GameClient<M> {
         };
         let count = |told: &[ShopMessage]| {
             let mut counts = told.iter().filter_map(|it| match it {
-                ShopMessage::Wares { count } => Some(*count),
+                ShopMessage::Wares { count, kind } => {
+                    (!OF_THE_PLAYER.contains(kind)).then_some(*count)
+                }
                 _ => None,
             });
             counts.next().filter(|_| counts.next().is_none())
@@ -539,13 +545,16 @@ impl<M: CodeMemory> Game for GameClient<M> {
         };
         let news = hook.shops(&self.memory, after);
         let news = news.map_err(unreadable("the shops"))?;
-        let events = news.last.into_iter().map(|message| match message {
+        let events = news.last.into_iter().filter(|message| {
+            !matches!(message, ShopMessage::Wares { kind, .. } if OF_THE_PLAYER.contains(kind))
+        });
+        let events = events.map(|message| match message {
             ShopMessage::Opened { agent, kind } => ShopEvent::Opened {
                 // In recorded runs it was always 0
                 npc: Some(AgentId(agent)).filter(|agent| agent.0 != 0),
                 kind: ShopKind::from_id(kind),
             },
-            ShopMessage::Wares { count } => ShopEvent::Wares { count },
+            ShopMessage::Wares { count, .. } => ShopEvent::Wares { count },
             ShopMessage::Price { item, price } => ShopEvent::Price {
                 item: ItemId(item),
                 price,

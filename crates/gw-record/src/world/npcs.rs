@@ -93,6 +93,8 @@ pub(super) struct Met {
     gone: Vec<Person>,
     /// By the number of the item.
     prices: BTreeMap<u32, (u32, u32)>,
+    /// Of wares, by their number.
+    names: BTreeMap<u32, String>,
 }
 
 #[derive(Default)]
@@ -112,6 +114,7 @@ impl Met {
             npcs: BTreeMap::new(),
             gone: Vec::new(),
             prices: BTreeMap::new(),
+            names: BTreeMap::new(),
         }
     }
 
@@ -185,16 +188,32 @@ impl Met {
                 }
             }
             What::Shop {
-                agent, kind, wares, ..
+                agent,
+                kind,
+                counts,
+                wares,
             } => {
-                if let Some(person) = self.npcs.get_mut(agent) {
-                    person.npc.shop = Some(kind.clone());
-                    // They could not be read
-                    if wares.is_empty() {
-                        return;
+                for ware in wares {
+                    if let Some(name) = &ware.name {
+                        self.names.insert(ware.item, name.clone());
                     }
-                    person.items = wares.iter().map(|ware| ware.item).collect();
-                    person.npc.wares = wares.iter().map(|it| ware(it, kind)).collect();
+                }
+                if let Some(person) = self.npcs.get_mut(agent) {
+                    // Older recordings have the page for selling too, which is that of a merchant for all shops
+                    let is_page = kind == "merchant" && person.npc.shop.is_some();
+                    let kind = person
+                        .npc
+                        .shop
+                        .take()
+                        .filter(|_| is_page)
+                        .unwrap_or(kind.clone());
+                    let wares = own_wares(counts, wares);
+                    // They could not be read
+                    if !wares.is_empty() {
+                        person.items = wares.iter().map(|ware| ware.item).collect();
+                        person.npc.wares = wares.iter().map(|it| ware(it, &kind)).collect();
+                    }
+                    person.npc.shop = Some(kind);
                 }
             }
             What::Price { item, price } => {
@@ -206,16 +225,33 @@ impl Met {
     }
 
     fn npcs(self) -> impl Iterator<Item = Npc> {
-        let prices = self.prices;
+        let (prices, names) = (self.prices, self.names);
         let people = self.npcs.into_values().chain(self.gone);
         let people = people.filter(|person| person.is_placed);
         people.map(move |mut person| {
             for (ware, item) in person.npc.wares.iter_mut().zip(&person.items) {
                 ware.price = prices.get(item).copied().or(ware.price);
+                // The game can name one later, when another shop is open
+                ware.name = ware.name.take().or_else(|| names.get(item).cloned());
             }
             person.npc
         })
     }
+}
+
+/// Older recordings have more in the list of a shop. A trader's begins with what the player could sell there, and the second
+/// number says how many. Behind the wares there can be those of the shop before, which have lower numbers.
+fn own_wares<'a>(counts: &[u32], wares: &'a [Seen]) -> &'a [Seen] {
+    let (all, of_the_player) = match counts {
+        [] => {
+            let falls = wares.windows(2).position(|two| two[1].item < two[0].item);
+            return &wares[..falls.map_or(wares.len(), |place| place + 1)];
+        }
+        [all] => (*all, 0),
+        [all, of_the_player, ..] => (*all, *of_the_player),
+    };
+    let wares = &wares[..wares.len().min(all as usize)];
+    wares.get(of_the_player as usize..).unwrap_or_default()
 }
 
 fn ware(ware: &Seen, shop: &str) -> Ware {

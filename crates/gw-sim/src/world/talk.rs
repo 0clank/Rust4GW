@@ -102,6 +102,8 @@ impl World {
             self.talk.shops.push(ShopEvent::Opened { npc, kind });
             let count = wares as u32;
             self.talk.shops.push(ShopEvent::Wares { count });
+            // The page of the window for selling
+            self.talk.shops.push(ShopEvent::Opened { npc, kind });
         }
         let gift = gives.clone();
         let offer = |id: &DialogId| DialogOffer {

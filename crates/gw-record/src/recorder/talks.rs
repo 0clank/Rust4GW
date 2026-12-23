@@ -21,6 +21,8 @@ const ANSWERED: Duration = Duration::from_secs(4);
 const WARES: Duration = Duration::from_secs(1);
 /// There can be many wares, and the game tells few names at a time.
 const WARE_NAMES: Duration = Duration::from_secs(15);
+/// So many shops can wait for the names of their wares, also when their window is closed.
+const OPEN_SHOPS: usize = 8;
 /// So many seconds. Some have no name.
 const NAME_TRIES: u32 = 30;
 
@@ -36,8 +38,9 @@ pub(super) struct Talks {
     /// So many clicks and messages about shops have been read.
     clicks: Option<u32>,
     news: Option<u32>,
-    shop: Option<Shop>,
-    /// How many wares the game has said that there are, since the last shop was written.
+    /// Those that are not written yet. The window of the last one can still be open.
+    shops: Vec<Shop>,
+    /// How many wares the game has said that there are, before it has opened a shop.
     counts: Vec<u32>,
 }
 
@@ -56,6 +59,8 @@ struct Shop {
     npc: AgentId,
     kind: ShopKind,
     since: Duration,
+    /// How many wares the game has said that there are.
+    counts: Vec<u32>,
     wares: Vec<Item>,
     names: BTreeMap<ItemId, String>,
 }
@@ -65,7 +70,7 @@ impl Talks {
     pub fn forget(&mut self) {
         self.nameless.clear();
         self.answer = None;
-        self.shop = None;
+        self.shops.clear();
         self.counts.clear();
         self.page.npc = None;
         self.page.is_written = true;
@@ -178,59 +183,65 @@ impl Talks {
         for event in told.all.into_iter().filter(|_| !is_first) {
             match event {
                 ShopEvent::Opened { npc, kind } => {
-                    news.extend(self.close_shop());
+                    // The window has a page for buying, and others for selling and for customising, told right behind it
+                    let is_other_page = |shop: &Shop| now < shop.since + WARES;
+                    if self.shops.last().is_some_and(is_other_page) {
+                        continue;
+                    }
+                    if self.shops.len() >= OPEN_SHOPS {
+                        news.push(self.shops.remove(0).close());
+                    }
                     // Who is talked to is the target too
                     let npc = npc.or(read(game.target())?.flatten());
-                    self.shop = Some(Shop {
+                    self.shops.push(Shop {
                         npc: npc.unwrap_or(AgentId(0)),
                         kind,
                         since: now,
+                        counts: std::mem::take(&mut self.counts),
                         wares: Vec::new(),
                         names: BTreeMap::new(),
                     });
                 }
-                ShopEvent::Wares { count } => self.counts.push(count),
+                ShopEvent::Wares { count } => {
+                    let last = self.shops.last_mut();
+                    let open = last.filter(|shop| now < shop.since + WARES);
+                    open.map_or(&mut self.counts, |shop| &mut shop.counts)
+                        .push(count);
+                }
                 ShopEvent::Price { item, price } => news.push(What::Price {
                     item: item.0,
                     price,
                 }),
             }
         }
-        let Some(shop) = &mut self.shop else {
-            return Ok(());
-        };
-        if now < shop.since + WARES {
-            return Ok(());
-        }
-        if let Some(wares) = read(game.wares())?.filter(|wares| !wares.is_empty()) {
+        if let Some(shop) = self.shops.last_mut()
+            && now >= shop.since + WARES
+            && let Some(wares) = read(game.wares())?.filter(|wares| !wares.is_empty())
+        {
             shop.wares = wares;
         }
-        for ware in &shop.wares {
-            if !shop.names.contains_key(&ware.id)
-                && let Some(name) = read(game.name(Named::Item(ware.id)))?.flatten()
-            {
-                shop.names.insert(ware.id, name);
+        for shop in &mut self.shops {
+            for ware in &shop.wares {
+                if !shop.names.contains_key(&ware.id)
+                    && let Some(name) = read(game.name(Named::Item(ware.id)))?.flatten()
+                {
+                    shop.names.insert(ware.id, name);
+                }
             }
         }
-        let is_known = |ware: &Item| shop.names.contains_key(&ware.id);
-        let is_done = !shop.wares.is_empty() && shop.wares.iter().all(is_known);
-        if is_done || now >= shop.since + WARE_NAMES {
-            news.extend(self.close_shop());
-        }
+        let done = self.shops.extract_if(.., |shop| {
+            let is_known = |ware: &Item| shop.names.contains_key(&ware.id);
+            let is_done = !shop.wares.is_empty() && shop.wares.iter().all(is_known);
+            is_done || now >= shop.since + WARE_NAMES
+        });
+        news.extend(done.map(Shop::close));
         Ok(())
-    }
-}
-
-impl Talks {
-    fn close_shop(&mut self) -> Option<What> {
-        let shop = self.shop.take()?;
-        Some(shop.close(std::mem::take(&mut self.counts)))
     }
 }
 
 impl Shop {
     /// Also without wares: then the recording shows that they could not be read.
-    fn close(mut self, counts: Vec<u32>) -> What {
+    fn close(mut self) -> What {
         let ware = |ware: &Item| Ware {
             item: ware.id.0,
             model: ware.model.0,
@@ -252,7 +263,7 @@ impl Shop {
         What::Shop {
             agent: self.npc.0,
             kind,
-            counts,
+            counts: self.counts,
             wares,
         }
     }

@@ -11,6 +11,7 @@ use gw_memory::{Memory, MemoryError};
 use crate::GameClient;
 use crate::client::{MemoryResult, unreadable};
 use crate::structures::{Raw, agent};
+use crate::trade::batch;
 
 // Larger numbers mean that what was read is not the number of these things
 const MOST_SLOTS: u32 = 100;
@@ -353,7 +354,11 @@ impl<M: Memory> GameClient<M> {
         .map_err(unreadable("the wares of the trader"))
     }
 
-    /// `count` is how many the game has said that there are. Without it, wares of shops before can be at the end.
+    /// `count` is how many the game has said that there are. Without it, wares of the shop before can be behind them, but these
+    /// have lower numbers, because the game gives new ones to the wares of each shop.
+    ///
+    /// A trader's list begins with what the player could sell there, in place of as many of its wares: seen in a recorded run.
+    /// Those wares are looked for among the other items.
     // GWA2.au3: GetMerchantItemsBase, GetMerchantItemsSize, GetMerchantItemPtrByModelID. What the original takes for the size is
     // the room of the list. The place of the size, behind it, has 0 while a shop is open: seen in a recorded run
     pub(crate) fn read_wares(&self, count: Option<u32>) -> Result<Vec<Item>> {
@@ -368,26 +373,72 @@ impl<M: Memory> GameClient<M> {
             let count = count.filter(|count| (1..=room).contains(count));
             let mut ids = vec![0; 4 * count.unwrap_or(room) as usize];
             self.memory.read(base, &mut ids)?;
-            let mut wares = Vec::new();
+            let mut wares: Vec<Item> = Vec::new();
+            let mut covered = 0;
             for id in ids.as_chunks::<4>().0 {
                 let id = u32::from_le_bytes(*id);
                 // Behind the wares there can be anything
                 if id == 0 || id > MOST_ITEMS {
                     continue;
                 }
+                if count.is_none() && wares.last().is_some_and(|last| id < last.id.0) {
+                    break;
+                }
                 let item = self
                     .read_chain(&[0, 0x18, 0x40, 0xB8, 4 * id])
-                    .and_then(|pointer| self.item_at(pointer));
+                    .and_then(|pointer| {
+                        let bag = self
+                            .memory
+                            .read_u32(pointer.wrapping_add(item::BAG as u32))?;
+                        Ok((bag, self.item_at(pointer)?))
+                    });
                 match item {
-                    Ok(item) => wares.push(item),
+                    Ok((0, item)) => wares.push(item),
+                    Ok(_) => covered += 1,
                     Err(MemoryError::ProcessClosed) => return Err(MemoryError::ProcessClosed),
                     // One bad item is left out
                     Err(_) => {}
                 }
             }
+            if covered > 0 && count.is_some() {
+                let mut found = self.covered_wares(&wares)?;
+                // With another number, others are among them
+                if found.len() == covered {
+                    found.append(&mut wares);
+                    wares = found;
+                }
+            }
             Ok(wares)
         };
         read().map_err(unreadable("the wares of the merchant"))
+    }
+
+    /// Items like the wares, with lower numbers, that nobody has.
+    fn covered_wares(&self, wares: &[Item]) -> MemoryResult<Vec<Item>> {
+        let mut found = Vec::new();
+        let Some(first) = wares.first() else {
+            return Ok(found);
+        };
+        self.each_item(|pointer, raw| {
+            let is_free = raw.u32(item::BAG) == 0 && raw.u32(item::AGENT_ID) == 0;
+            if raw.u32(item::ID) < first.id.0
+                && is_free
+                && u32::from(raw.u8(item::TYPE)) == first.kind
+            {
+                match self.item_at(pointer) {
+                    Ok(item) if batch(&item) == batch(first) => found.push(item),
+                    Err(MemoryError::ProcessClosed) => return Err(MemoryError::ProcessClosed),
+                    _ => {}
+                }
+            }
+            Ok(true)
+        })?;
+        found.retain(|item| {
+            wares
+                .iter()
+                .all(|ware| (ware.model, &ware.mods) != (item.model, &item.mods))
+        });
+        Ok(found)
     }
 
     // GWA2.au3: StartSalvageWithKit
@@ -759,8 +810,8 @@ mod tests {
         let ware = client.trader_ware(ModelId(146)).unwrap().unwrap();
         assert_eq!((ware.id, ware.is_customised), (ItemId(3), true));
 
-        // GWA2.au3: GetMerchantItemsBase, GetMerchantItemsSize. The list of a merchant: 3, nothing, 4, 1. It has
-        // room for two more, with something old and with no number of an item
+        // GWA2.au3: GetMerchantItemsBase, GetMerchantItemsSize. The list of a merchant: 3, nothing, 4, and 1 of the player. It
+        // has room for two more, with something old and with no number of an item
         let mut wares = vec![0; 24];
         for (place, id) in [(0, 3), (2, 4), (3, 1), (4, 2), (5, 0x7777_7777)] {
             number(&mut wares, 4 * place, id);
@@ -774,16 +825,66 @@ mod tests {
             let wares = client.read_wares(count).unwrap();
             wares.iter().map(|ware| ware.id.0).collect::<Vec<_>>()
         };
-        assert_eq!(ids(Some(4)), [3, 1]);
-        // Nobody has said how many. The old one is there too, but what is no item does not matter
-        assert_eq!(ids(None), [3, 1, 2]);
+        assert_eq!(ids(Some(4)), [3]);
+        // Nobody has said how many, but the old one has a lower number
+        assert_eq!(ids(None), [3]);
         // This cannot be meant for the list
-        assert_eq!(ids(Some(0)), [3, 1, 2]);
-        assert_eq!(ids(Some(7)), [3, 1, 2]);
+        assert_eq!(ids(Some(0)), [3]);
+        assert_eq!(ids(Some(7)), [3]);
 
         game.set(FakeGame::INSTANCE_INFO + 4, 2);
         assert_eq!(client.wares(), Err(Error::NotLoaded));
         assert_eq!(client.trader_ware(ModelId(146)), Err(Error::NotLoaded));
+    }
+
+    /// As in a recorded run: the player had two rare materials, which stood in the list where the first two wares belong.
+    #[test]
+    fn wares_of_a_trader_that_are_covered_by_items_of_the_player_are_found() {
+        const WARES: u32 = 0x38_0000;
+        let game = with_inventory();
+        // Number, model, bag, whether it is sold in tens: the basic one is of a trader before
+        let all = [
+            (1, 921, 0, true),
+            (2, 926, 0, false),
+            (3, 941, 0, false),
+            (4, 927, 0, false),
+            (5, 6532, 0, false),
+            (6, 6532, 0x99, false),
+            (7, 931, 0x99, false),
+        ];
+        let mut list = vec![0; 32];
+        for (id, model, bag, is_basic) in all {
+            let mut item = vec![0; 81];
+            number(&mut item, 0, id);
+            number(&mut item, 12, bag);
+            item[32] = 11;
+            number(
+                &mut item,
+                40,
+                if is_basic { Item::BASIC_MATERIAL } else { 0 },
+            );
+            number(&mut item, 44, model);
+            game.add(ITEMS + 0x100 * id, &item);
+            number(&mut list, 4 * id as usize, ITEMS + 0x100 * id);
+        }
+        game.add(SLOTS, &list);
+        game.set(INVENTORY + 0xB8, SLOTS);
+        game.set(INVENTORY + 0xC0, 7);
+        let mut wares = vec![0; 16];
+        for (place, id) in [6, 7, 4, 5].into_iter().enumerate() {
+            number(&mut wares, 4 * place, id);
+        }
+        game.add(WARES, &wares);
+        game.set(FakeGame::WORLD + 0x24, WARES);
+        game.set(FakeGame::WORLD + 0x28, 4);
+        let client = game.client();
+        let models = |count| {
+            let wares = client.read_wares(count).unwrap();
+            wares.iter().map(|ware| ware.model.0).collect::<Vec<_>>()
+        };
+        assert_eq!(models(Some(4)), [926, 941, 927, 6532]);
+        // Not of a trader
+        assert_eq!(models(None), [927, 6532]);
     }
 
     // GWA2.au3: IsItemEquippedInWeaponSlot: a bit for each weapon set
