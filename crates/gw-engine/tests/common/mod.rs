@@ -56,6 +56,12 @@ impl Play {
         })
     }
 
+    pub fn messages_with(&self, part: &str) -> Vec<String> {
+        let messages = self.messages.borrow();
+        let found = messages.iter().filter(|text| text.contains(part));
+        found.cloned().collect()
+    }
+
     pub fn has_message(&self, part: &str) -> bool {
         self.messages
             .borrow()

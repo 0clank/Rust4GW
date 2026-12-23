@@ -1,6 +1,6 @@
 //! Picking up what the user wants, and opening chests.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 use gw_api::inventory::{ALL_BAGS, carried_bags, count_carried, fill_equipment_pack, free_slots};
@@ -12,7 +12,7 @@ use gw_data::{CHESTS, GadgetId, ITEMS, Rarity};
 
 use crate::Ended;
 use crate::combat::{FightOptions, Fighter};
-use crate::loot_rules::LootRules;
+use crate::loot_rules::{LootRules, describe};
 use crate::movement::walk_fighting;
 use crate::targets::{Leash, count_foes, nearest_enemy};
 use crate::watch::{self, View, Watch, finish};
@@ -34,6 +34,8 @@ pub struct Looter {
     /// How often each chest failed. [`MOST_FAILURES`] means that it is done with.
     failures: HashMap<AgentId, u32>,
     opened: u32,
+    /// Items for which the log already says why they were left.
+    told: HashSet<AgentId>,
     /// The map of these chests, and when it began. IDs are used again on the next one.
     map: Option<(MapId, Duration)>,
     has_warned_of_lockpicks: bool,
@@ -111,6 +113,7 @@ impl Looter {
             bag_count: ALL_BAGS,
             failures: HashMap::new(),
             opened: 0,
+            told: HashSet::new(),
             map: None,
             has_warned_of_lockpicks: false,
             has_warned_of_bags: false,
@@ -220,12 +223,12 @@ impl Looter {
         let session = watch.session;
         let view = watch.look()?;
         let start = &view.me;
-        let items = view.agents.iter().filter(|agent| {
-            agent.kind == AgentKind::Item
-                && agent.owner.is_none_or(|owner| owner == start.id)
-                && agent.distance_to(start) <= place.range
-        });
+        let items = items_in(&view).filter(|agent| agent.distance_to(start) <= place.range);
         for agent in items {
+            if agent.owner.is_some_and(|owner| owner != start.id) {
+                self.tell_left(session, agent.id, || "it belongs to someone else".into());
+                continue;
+            }
             let now = watch.look()?;
             if (place.has_foes)(&now) {
                 return Ok(Looted::Foes);
@@ -243,10 +246,13 @@ impl Looter {
                 true => watch.read(|| session.gold())?.carried,
                 false => 0,
             };
-            if !self.wants(&item, carried_gold)
-                || !(place.is_reached)(&now.me, agent)
-                || !self.has_room_for(watch, &item)?
-            {
+            if !self.wants(&item, carried_gold) {
+                self.tell_left(session, agent.id, || {
+                    format!("not wanted by the loot settings: {}", describe(&item))
+                });
+                continue;
+            }
+            if !(place.is_reached)(&now.me, agent) || !self.has_room_for(watch, &item)? {
                 continue;
             }
             match pick_up_one(watch, agent.id, place)? {
@@ -258,6 +264,13 @@ impl Looter {
             ask(watch, || fill_equipment_pack(session))?;
         }
         Ok(Looted::Done)
+    }
+
+    /// Says once for each item why it stays on the ground.
+    fn tell_left(&mut self, session: &Session, item: AgentId, why: impl FnOnce() -> String) {
+        if self.told.insert(item) {
+            session.debug(format!("Left an item: {}", why()));
+        }
     }
 
     fn wants(&self, item: &Item, carried_gold: u32) -> bool {
@@ -298,6 +311,7 @@ impl Looter {
             .is_some_and(|(map, before)| map == watch.map && before.abs_diff(start) < SAME_START);
         if !is_same {
             self.failures.clear();
+            self.told.clear();
         }
         self.map = Some((watch.map, start));
         Ok(())
