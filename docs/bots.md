@@ -9,8 +9,8 @@ Of this list, the vanquish of Ferndale and the farm Mantids have been played in 
 | | Files |
 |---|---|
 | JSON, ported | 20 |
-| Script, ported | 58 |
-| Script, open | 5 |
+| Script, ported | 59 |
+| Script, open | 4 |
 | Part of the program, ported | 3 |
 | Part of the program, open | 1 |
 | Obsolete | 14 |
@@ -108,7 +108,7 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 | Kilroy | Kilroy's dungeon, with the fists | script | yes | no: "not proven survival safe" | - | ported, in `bots/missions` |
 | FoW | The whole Fissure of Woe | script | yes | yes | - | ported, in `bots/missions`, for your own team. Free in a Pantheon week, or with a scroll as a variant. The other outpost is a variant too |
 | MinisterialCommendations | Commendations in A Chance Encounter | script | yes | yes | - | ported, in `bots/missions`, without the drink for walking faster in the town |
-| MinisterialCommendationsSin | The same with an assassin | script, variant | 2 | own | H I C P | large |
+| MinisterialCommendationsSin | The same with an assassin | script, variant | 2 | own | - | ported, in `bots/missions` as `ministerial_commendations_sin`. Shares its code with the one above. The second entry, without builds, is your own team |
 | Froggy | Bogroot Growths | script | 2, and one test | yes | - | ported, in `bots/missions`, for your own team, with the fixed team as a variant. Without the test entry, which only opened the panels of the heroes |
 | SoO | Shards of Orr | script | 8 | yes | - | ported, in `bots/missions`, for your own team, with the fixed team as a variant. The six entries that only differ in which part of a conset or which summoning stone they use are left out |
 | Underworld | The whole Underworld | script | yes | yes in normal mode, "not tested" in hard mode | for The Four Horsemen: ending an enchantment | ported, in `bots/missions`, for your own team, without the quest The Four Horsemen. Free in a Pantheon week, or with a scroll as a variant. The other outpost is a variant too |
@@ -204,6 +204,6 @@ Not built:
    they are easier once those have been tested in the game. UnderworldPantheon and FoWTowerOfCourage are done. Outside of a
    Pantheon week, they can only be tested with a scroll.
 7. **The "own" bots,** in the order in which the user really uses them. Those that are variants go with their main bot.
-   All are done but MinisterialCommendationsSin.
+   All are done.
 8. **Last, or not at all:** what is marked "no". Brightclaw, FeathersSin, FeathersSinFast, UnderworldPlainsTrainer,
    Kilroy and GlintChallenge are done. Open are OutcastHalcyon and ConsetBuyer. The user wants them all; some may be removed later.
