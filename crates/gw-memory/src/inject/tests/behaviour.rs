@@ -1,6 +1,6 @@
 //! Installs the hook and lets the main loop of a made-up game run through it.
 
-use gw_core::{AgentId, Command, Position, SkillSlot};
+use gw_core::{AgentId, AttributeId, Command, Member, Position, SkillSlot, WeaponSet};
 
 use std::sync::atomic::Ordering;
 
@@ -117,6 +117,11 @@ fn each_handler_calls_its_function_and_leaves_the_stack_as_it_was() {
     send(&game, &mut hook, &skill);
     send(&game, &mut hook, &target(0x77));
     send(&game, &mut hook, &Command::Move(Position::new(1.0, 2.0)));
+    let (of, attribute) = (Member::Player, AttributeId(0x2C));
+    let raise = Command::IncreaseAttribute { of, attribute };
+    send(&game, &mut hook, &raise);
+    let lower = Command::DecreaseAttribute { of, attribute };
+    send(&game, &mut hook, &lower);
 
     let run = |function: u32, arguments: &[u32]| {
         let calls = round(&game);
@@ -131,7 +136,33 @@ fn each_handler_calls_its_function_and_leaves_the_stack_as_it_was() {
     run(ADDRESSES.use_skill, &[0x51, 2, 0x77, 0]);
     run(ADDRESSES.change_target, &[0x77, 0]);
     run(ADDRESSES.move_to, &[slot(4) + 4]);
+    // Agent, attribute
+    run(ADDRESSES.increase_attribute, &[0x51, 0x2C]);
+    run(ADDRESSES.decrease_attribute, &[0x51, 0x2C]);
     assert_eq!(round(&game), []);
+}
+
+#[test]
+fn an_action_is_called_on_one_of_two_objects() {
+    let game = game();
+    game.add(0x00D1_0000, &[0; 0x10]);
+    game.set(ADDRESSES.action_base, 0x00D1_0000);
+    game.set(0x00D1_0004, 0x00D2_0000);
+    game.set(0x00D1_000C, 0x00D3_0000);
+    let mut hook = game.install().unwrap();
+    let weapons = Command::ChangeWeaponSet(WeaponSet::new(2).unwrap());
+    send(&game, &mut hook, &weapons);
+    send(&game, &mut hook, &weapons);
+    // No command uses the other type yet
+    game.set(QUEUE + 256 + 0xC, 1);
+    for (number, object) in [(0, 0x00D3_00A8), (1, 0x00D2_00A8)] {
+        let calls = round(&game);
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0].function, ADDRESSES.action);
+        assert_eq!(calls[0].ecx, object);
+        // Whether it begins, where the action is, and 0
+        assert_eq!(calls[0].stack[..3], [0x20, QUEUE + 256 * number + 4, 0]);
+    }
 }
 
 #[test]
@@ -472,6 +503,31 @@ fn a_missing_function_stops_only_its_own_commands() {
     assert_eq!(round(&game), []);
     send(&game, &mut hook, &target(7));
     assert_eq!(targets(&round(&game)), [7]);
+}
+
+#[test]
+fn a_missing_function_for_builds_stops_only_its_own_commands() {
+    let game = game();
+    let missing = |name: &str| MemoryError::PatternNotFound(name.to_owned());
+    let addresses = HookAddresses {
+        action_base: Err(missing("ActionBase")).into(),
+        increase_attribute: Err(missing("IncreaseAttribute")).into(),
+        ..addresses()
+    };
+    let names = [missing("ActionBase"), missing("IncreaseAttribute")];
+    assert_eq!(addresses.missing(), names);
+    let mut hook = Hook::install(&game, MODULE, &addresses).unwrap();
+
+    let (of, attribute) = (Member::Player, AttributeId(1));
+    let weapons = Command::ChangeWeaponSet(WeaponSet::new(1).unwrap());
+    let raise = Command::IncreaseAttribute { of, attribute };
+    for (command, name) in [weapons, raise].iter().zip(names) {
+        assert_eq!(hook.send(&game, &entry(command)), Err(name.into()));
+    }
+    let lower = Command::DecreaseAttribute { of, attribute };
+    send(&game, &mut hook, &lower);
+    let calls = round(&game);
+    assert_eq!(calls[0].function, ADDRESSES.decrease_attribute);
 }
 
 #[test]

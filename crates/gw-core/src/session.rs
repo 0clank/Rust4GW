@@ -48,6 +48,8 @@ reads! {
     skill(id: crate::SkillId) -> Result<crate::Skill>;
     vanquish() -> Result<crate::Vanquish>;
     factions() -> Result<crate::Factions>;
+    build(of: crate::Member) -> Result<crate::Build>;
+    party_limit(map: crate::MapId) -> Result<Option<u32>>;
 }
 
 impl<'a> Deref for Session<'a> {
