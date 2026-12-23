@@ -1,11 +1,11 @@
 //! `gw.agents`: who is around.
 
-use gw_core::{AgentKind, Allegiance, Command};
+use gw_core::{AgentKind, Allegiance, Command, range};
 use gw_engine::farm;
 use pyo3::prelude::*;
 
 use super::values::{AgentArgument, Point, Position};
-use super::{read, with};
+use super::{Play, read, with};
 
 /// Someone or something on the map, as it was when it was read. Ask again to see what has changed.
 #[pyclass(frozen, module = "gw")]
@@ -60,6 +60,13 @@ impl Agent {
         self.0.health
     }
 
+    /// Points of health. None until its health has changed once in sight of the player.
+    #[getter]
+    fn health_points(&self) -> Option<f32> {
+        let most = Some(self.0.max_health).filter(|most| *most > 0)?;
+        Some(self.0.health * most as f32)
+    }
+
     /// Points of energy. Only of the player and the own heroes, 0 for others.
     #[getter]
     fn energy(&self) -> f32 {
@@ -92,6 +99,12 @@ impl Agent {
         self.0.is_knocked_down()
     }
 
+    /// There is a hex on it.
+    #[getter]
+    fn is_hexed(&self) -> bool {
+        farm::is_hexed(&self.0)
+    }
+
     #[getter]
     fn is_boss(&self) -> bool {
         self.0.is_boss()
@@ -114,6 +127,16 @@ impl Agent {
     }
 }
 
+/// An error if the player is dead.
+// Utils-Agents.au3: IsPlayerDead
+pub fn check_alive(play: &Play) -> gw_core::Result<()> {
+    let me = read(&play.session, |session| session.player())?;
+    match me.is_dead() || me.has_no_health() {
+        true => Err(gw_core::Error::Failed("the player died".into())),
+        false => Ok(()),
+    }
+}
+
 /// Who is around.
 #[pymodule(submodule)]
 pub mod agents {
@@ -123,6 +146,12 @@ pub mod agents {
     #[pyfunction]
     fn player() -> PyResult<Agent> {
         with(|play| read(&play.session, |session| session.player()).map(Agent))
+    }
+
+    /// Raises Error if the player is dead.
+    #[pyfunction(name = "check_alive")]
+    fn check_player_alive() -> PyResult<()> {
+        with(check_alive)
     }
 
     /// The agent with this ID as it is now. None if it is gone.
@@ -160,6 +189,17 @@ pub mod agents {
         with(|play| {
             let foes = farm::foes(&play.session, Some(range), around.map(|at| at.0))?;
             Ok(foes.len())
+        })
+    }
+
+    /// The middle of the group that is nearest to a point: of the foe closest to it, and of all this close to that one. None
+    /// without foes.
+    #[pyfunction]
+    #[pyo3(signature = (around, range = range::AREA))]
+    fn middle_of_foes(around: Point, range: f32) -> PyResult<Option<Position>> {
+        with(|play| {
+            let middle = farm::middle_of_foes(&play.session, around.0, range)?;
+            Ok(middle.map(Position))
         })
     }
 

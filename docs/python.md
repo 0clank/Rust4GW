@@ -67,13 +67,20 @@ def run(gw):
 ## Functions
 
 Times are in seconds. A point is a `Position`, an `Agent` or a pair `(x, y)`. A map is a name as in the bot files, such as
-`"MOUNT_QINKAI"`, or an ID. Heroes are numbers from 1 to 7 in party order, skill slots are numbers from 1 to 8.
+`"MOUNT_QINKAI"`, or an ID. Items and skills are a
+name or an ID too. Skill slots are numbers from 1 to 8.
+
+**Heroes are numbers from 1 to 7: their places in the list `heroes` of the JSON file.** Hero 3 stays hero 3 if hero 2 does not
+join. An order to a hero that is not there does nothing, its skills are never ready and it has no effects. Only `skillbar` raises
+`Error` for it. `heroes()` has only those that are there. If the file has no heroes of its own (`team` is `"keep"` or
+`"user"`), the numbers are the places in the party.
+
 `crates/gw-python/gw.pyi` has all arguments. Copy it next to your scripts, and your editor shows them while you type.
 
 | `gw` | |
 |---|---|
 | `sleep(seconds)`, `sleep_about(seconds)` | Wait. The second one takes up to 20 % more or less |
-| `wait_until(what, timeout, done)` | Asks `done()` until it says yes. Raises `Timeout` |
+| `wait_until(what, timeout, done, alive=False)` | Asks `done()` until it says yes. Raises `Timeout`, and with `alive=True` `Error` if the player dies |
 | `now()`, `time_left()` | Clock of the game, and time until the run is given up |
 | `check_stop()` | Only raises `Stopped` if the user has pressed stop |
 | `step(number, total, name)` | Shows how far the run is |
@@ -87,6 +94,8 @@ Times are in seconds. A point is a `Position`, an `Agent` or a pair `(x, y)`. A 
 | `follow(path)` | The same for several points. Ends early at the first one that is not reached |
 | `walk_and_fight(to)` | Walks in a straight line and kills the foes that come close, with the skills from 1 to 8. Picks up items and opens chests |
 | `go_to(to, fight=True)` | Finds the way to a far point around walls |
+| `run_to(to, while_running=None)` | Runs past all foes. Calls your function before each step, for example to keep a skill for speed up. `False` if something is in the way. Raises `Error` if the player dies |
+| `approach(agent, distance)`, `aggro(foe)` | Go close to an agent, and run towards a foe until it has noticed the player |
 | `start(to)`, `cancel()` | Start to walk, and stop walking or using a skill. Do not wait |
 
 | `gw.fight` | |
@@ -101,15 +110,22 @@ Times are in seconds. A point is a `Position`, an `Agent` or a pair `(x, y)`. A 
 |---|---|
 | `player()`, `agent(id)`, `all()` | The own character, any agent (`None` if it is gone), and everyone the compass shows |
 | `foes(range, around)`, `foes_in_range(range, around)` | Living foes without spirits, the nearest first, and their number |
+| `middle_of_foes(around, range)` | Middle of the group of foes nearest to a point, `None` without foes |
+| `check_alive()` | Raises `Error` if the player is dead |
 | `target()`, `change_target(agent)` | The target of the player |
 | `call_target(agent)`, `attack(agent)` | Show a target to the heroes, and attack it |
 
-An `Agent` has `id`, `kind`, `allegiance`, `model`, `position`, `health` (0 to 1), `energy` (points), `skill`, `is_dead`,
-`is_moving`, `is_casting`, `is_knocked_down`, `is_boss`, `is_spirit` and `distance_to(point)`.
+An `Agent` has `id`, `kind`, `allegiance`, `model`, `position`, `health` (0 to 1), `health_points` (`None`
+until its health has changed once in sight), `energy` (points), `skill`, `is_dead`, `is_moving`, `is_casting`,
+`is_knocked_down`, `is_hexed`, `is_boss`, `is_spirit` and `distance_to(point)`.
 
 | `gw.skills` | |
 |---|---|
 | `use_skill(slot, target)` | Uses a skill of the player and waits until it is done. `False` if it was not ready, or was not seen to be used in the time it needs |
+| `force_skill(slot, target)` | Tries until the skill was used, also while there is not enough energy. Raises `Error` if the player dies, and `CommandLost` after 20 seconds |
+| `use_hero_skill(hero, slot, target)` | The same as `use_skill` for a hero. Without a target the hero is the target |
+| `start_hero_skill(hero, slot, target)` | Only tells the hero, and goes on at once |
+| `has_effect(skill, hero)`, `effect_time_left(skill, hero)` | Enchantments, stances and other effects on the player or on a hero, and their seconds |
 | `is_recharged(slot, hero)`, `skillbar(hero)` | Of the player, or of a hero. A `Slot` has `skill`, `is_recharged`, `adrenaline` and `is_disabled` |
 
 | `gw.party` | |
@@ -118,6 +134,7 @@ An `Agent` has `id`, `kind`, `allegiance`, `model`, `position`, `health` (0 to 1
 | `heroes()` | Each `Hero` has `number`, `name` and `agent` |
 | `is_hard_mode()`, `is_party_wiped()` | |
 | `flag_hero(hero, at)`, `unflag_hero(hero)` | Send a hero to a point, and call it back |
+| `flag_party(at)`, `call_all_back()` | The same for all heroes |
 | `set_behaviour(hero, behaviour)` | `"fight"`, `"guard"` or `"avoid"` |
 | `switch_skills(hero, slots, on)` | Whether a hero uses skills by itself |
 | `change_weapon_set(set)` | 1 to 4 |
@@ -131,8 +148,17 @@ An `Agent` has `id`, `kind`, `allegiance`, `model`, `position`, `health` (0 to 1
 | `gw.travel` | |
 |---|---|
 | `travel_to(outpost)` | In the district that the user has chosen |
+| `leave_outpost(way, map, back)` | Walks out of an outpost. If the way to the exit is long, it comes back once, so that later runs begin at the exit |
 | `exit_to(at, map)` | Walks through an exit. The player should be close to it already |
 | `resign_and_return()` | Gives up and returns to the outpost |
+
+| `gw.items` | |
+|---|---|
+| `count_carried(item)`, `free_slots()` | In the bags of the character |
+| `use_item(item)` | Uses one piece. `False` if there is none |
+| `pick_up_items(range)` | Picks up now what the user's loot settings want, whatever `loot` says in the JSON file |
+| `on_ground(item)`, `pick_up(agent)` | Items on the ground, and pick up one of them whatever the settings say |
+| `open_chests(range, while_walking)` | Opens chests up to 2500 away |
 
 | `gw.npc` | |
 |---|---|
@@ -140,10 +166,8 @@ An `Agent` has `id`, `kind`, `allegiance`, `model`, `position`, `health` (0 to 1
 | `answer(dialogs)` | Gives answers in the open dialog |
 | `take_blessing(at, faction)` | `"luxon"` or `"kurzick"` |
 
-If a hero of the JSON file does not join, the ones after it move up: ask `heroes()` who is where.
-
-Not there yet: reading the inventory, enchantments and other effects, and using skills of heroes. A bot file with `variants` is
-not started.
+Not there yet: quests, chat commands such as `/stuck`, and identifying, salvaging and selling items. A bot file with `variants`
+is not started.
 
 ## Exceptions
 

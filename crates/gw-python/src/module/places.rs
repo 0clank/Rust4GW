@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use gw_api::npc::{Faction, NpcFilter};
 use gw_core::{DialogId, Instance, ModelId};
+use gw_engine::farm::{self, WayOut};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
@@ -91,6 +92,24 @@ pub mod travel {
         with(|play| {
             forget_ground(play);
             gw_api::travel::travel_to(&play.session, outpost.0, play.districts)
+        })
+    }
+
+    /// Leaves an outpost on foot. The last point of `way` is the exit to `map`. If the player begins far away from it, this
+    /// goes back once, along the points of `back`, and out again: then every later run begins at the exit.
+    #[pyfunction]
+    #[pyo3(signature = (way, map, back = Vec::new()))]
+    fn leave_outpost(way: Vec<Point>, map: Map, back: Vec<Point>) -> PyResult<()> {
+        let positions = |points: Vec<Point>| -> Vec<_> { points.iter().map(|at| at.0).collect() };
+        let (way, back) = (positions(way), positions(back));
+        with(|play| {
+            forget_ground(play);
+            let out = WayOut {
+                way: &way,
+                map: map.0,
+                back: &back,
+            };
+            farm::leave_outpost(&play.session, &out)
         })
     }
 

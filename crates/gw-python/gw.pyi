@@ -7,6 +7,8 @@ from typing import Any, Final, Literal
 type _Point = Position | Agent | tuple[float, float] | Sequence[float]
 # A name as in the bot files, or an ID
 type _MapName = str | int
+type _ItemName = str | int
+type _SkillName = str | int
 type _Behaviour = Literal["fight", "guard", "avoid"]
 
 # Distances
@@ -58,8 +60,11 @@ def sleep(seconds: float) -> None:
 def sleep_about(seconds: float) -> None:
     """Waits about this many seconds: up to 20 % more or less."""
 
-def wait_until(what: str, timeout: float, done: Callable[[], Any], interval: float = 0.25) -> None:
-    """Asks `done()` again and again until it says yes. Raises Timeout after `timeout` seconds; `what` is for its text."""
+def wait_until(
+    what: str, timeout: float, done: Callable[[], Any], interval: float = 0.25, alive: bool = False
+) -> None:
+    """Asks `done()` again and again until it says yes. Raises Timeout after `timeout` seconds; `what` is for its text. With
+    `alive` it raises Error if the player dies."""
 
 def now() -> float:
     """Seconds since any fixed moment, by the clock of the game."""
@@ -115,6 +120,10 @@ class Agent:
         """From 0 to 1."""
 
     @property
+    def health_points(self) -> float | None:
+        """Points of health. None until its health has changed once in sight of the player."""
+
+    @property
     def energy(self) -> float:
         """Points of energy. Only of the player and the own heroes, 0 for others."""
 
@@ -130,6 +139,10 @@ class Agent:
     def is_casting(self) -> bool: ...
     @property
     def is_knocked_down(self) -> bool: ...
+    @property
+    def is_hexed(self) -> bool:
+        """There is a hex on it."""
+
     @property
     def is_boss(self) -> bool: ...
     @property
@@ -154,7 +167,8 @@ class Hero:
 
     @property
     def number(self) -> int:
-        """Place in the party, from 1."""
+        """The number by which the functions here know it: its place in the list of the JSON file, from 1. If the file has no
+        list, its place in the party."""
 
     @property
     def name(self) -> str | None: ...
@@ -180,6 +194,10 @@ class _Agents:
         """The own character."""
 
     @staticmethod
+    def check_alive() -> None:
+        """Raises Error if the player is dead."""
+
+    @staticmethod
     def agent(id: int | Agent) -> Agent | None:
         """The agent with this ID as it is now. None if it is gone."""
 
@@ -194,6 +212,11 @@ class _Agents:
     @staticmethod
     def foes_in_range(range: float, around: _Point | None = None) -> int:
         """Number of living foes this close."""
+
+    @staticmethod
+    def middle_of_foes(around: _Point, range: float = 312.0) -> Position | None:
+        """The middle of the group that is nearest to a point: of the foe closest to it, and of all this close to that one.
+        None without foes."""
 
     @staticmethod
     def target() -> Agent | None: ...
@@ -237,6 +260,25 @@ class _Move:
         """Goes to a far point and finds the way around walls."""
 
     @staticmethod
+    def run_to(
+        to: _Point,
+        precision: float = 100.0,
+        while_running: Callable[[], Any] | None = None,
+        timeout: float = 300.0,
+    ) -> bool:
+        """Goes to a point in a straight line past all foes. `while_running()` is called before each step, for example to use a
+        skill that makes faster. False if something is in the way or the time is over. Raises Error if the player dies."""
+
+    @staticmethod
+    def approach(agent: int | Agent, distance: float = 1185.0) -> bool:
+        """Goes towards an agent, but not closer than `distance`. False as for `run_to`."""
+
+    @staticmethod
+    def aggro(foe: int | Agent, timeout: float = 20.0) -> bool:
+        """Runs towards a foe until it has noticed the player. False if it is gone, or if that did not happen in time. Raises
+        Error if the player dies."""
+
+    @staticmethod
     def start(to: _Point) -> None:
         """Starts to walk to a point, as a click on the ground does, and does not wait."""
 
@@ -268,10 +310,32 @@ class _Skills:
         used."""
 
     @staticmethod
+    def force_skill(slot: int, target: int | Agent | None = None, timeout: float = 20.0) -> bool:
+        """Uses a skill again and again until it worked, also while there is not enough energy. False if it was not recharged at
+        the beginning, or if the foe it is for is dead. Raises Error if the player dies, and CommandLost after `timeout`."""
+
+    @staticmethod
+    def use_hero_skill(hero: int, slot: int, target: int | Agent | None = None) -> bool:
+        """Makes a hero use a skill and waits until it is done. False if it was not ready, or was not seen to be used in the time
+        it needs. Without a target the hero is the target."""
+
+    @staticmethod
+    def start_hero_skill(hero: int, slot: int, target: int | Agent | None = None) -> None:
+        """Tells a hero to use a skill, and does not wait or look whether it does."""
+
+    @staticmethod
+    def has_effect(skill: _SkillName, hero: int | None = None) -> bool:
+        """Whether the player or a hero has the effect of a skill."""
+
+    @staticmethod
+    def effect_time_left(skill: _SkillName, hero: int | None = None) -> float:
+        """Seconds that the effect of a skill still lasts, 0 if it is not there."""
+
+    @staticmethod
     def is_recharged(slot: int, hero: int | None = None) -> bool: ...
     @staticmethod
     def skillbar(hero: int | None = None) -> list[Slot]:
-        """The 8 places of the player, or of the hero with this place in the party. Slot 1 is the first in the list."""
+        """The 8 places of the player or of a hero. Slot 1 is the first in the list."""
 
 class _Party:
     @staticmethod
@@ -294,6 +358,14 @@ class _Party:
     def flag_hero(hero: int, at: _Point) -> None: ...
     @staticmethod
     def unflag_hero(hero: int) -> None: ...
+    @staticmethod
+    def flag_party(at: _Point) -> None:
+        """Sends all heroes to a point."""
+
+    @staticmethod
+    def call_all_back() -> None:
+        """Calls all heroes back, also those with a flag of their own."""
+
     @staticmethod
     def set_behaviour(hero: int, behaviour: _Behaviour) -> None: ...
     @staticmethod
@@ -328,12 +400,47 @@ class _Travel:
     @staticmethod
     def travel_to(outpost: _MapName) -> None: ...
     @staticmethod
+    def leave_outpost(way: Sequence[_Point], map: _MapName, back: Sequence[_Point] = ()) -> None:
+        """Leaves an outpost on foot. The last point of `way` is the exit to `map`. If the player begins far away from it, this
+        goes back once, along the points of `back`, and out again: then every later run begins at the exit."""
+
+    @staticmethod
     def exit_to(at: _Point, map: _MapName) -> None:
         """Walks straight through an exit into another map. The player should be close to it already."""
 
     @staticmethod
     def resign_and_return(outpost: _MapName | None = None) -> None:
         """Gives up and goes back to the outpost the party came from: the `start` of the JSON file if left out."""
+
+class _Items:
+    @staticmethod
+    def count_carried(item: _ItemName) -> int:
+        """Pieces of an item in the bags of the character."""
+
+    @staticmethod
+    def free_slots() -> int:
+        """Empty slots in the bags of the character."""
+
+    @staticmethod
+    def use_item(item: _ItemName) -> bool:
+        """Uses one piece of an item. False if there is none. Raises CommandLost if nothing came of it."""
+
+    @staticmethod
+    def pick_up_items(range: float = 5000.0) -> None:
+        """Picks up what the user's loot settings want, this far away. Foes do not interrupt it."""
+
+    @staticmethod
+    def on_ground(item: _ItemName | None = None) -> list[Agent]:
+        """Items on the ground that the player may pick up, the nearest first. With an item only those."""
+
+    @staticmethod
+    def pick_up(agent: int | Agent, timeout: float = 20.0) -> bool:
+        """Picks up one item from the ground, whatever the user's loot settings say. False if it still lies there in the end."""
+
+    @staticmethod
+    def open_chests(range: float = 1000.0, while_walking: Callable[[], Any] | None = None) -> int:
+        """Opens the chests this far away, 2500 at most, and picks up what falls out. Gives their number. `while_walking()` is
+        called before each step."""
 
 class _Npc:
     @staticmethod
@@ -353,3 +460,4 @@ party: _Party
 map: _Map
 travel: _Travel
 npc: _Npc
+items: _Items
