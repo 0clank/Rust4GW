@@ -34,7 +34,7 @@ const JUMP: u8 = 0xE9;
 /// Marks a client that this program has modified. The one of the original is `GWA2RAPI`.
 const MARKER: [u8; 8] = *b"RUST4GW!";
 /// Change it with every change of the code or of the block.
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 
 // The block: marker, version, its own address, the original code of the game, then the code. `CODE` has to stay the same in
 // all versions, because a restarted program follows the jump to the code and finds the marker before it.
@@ -115,6 +115,10 @@ pub struct HookAddresses {
     pub use_skill: Address,
     pub change_target: Address,
     pub move_to: Address,
+    pub action: Address,
+    pub action_base: Address,
+    pub increase_attribute: Address,
+    pub decrease_attribute: Address,
 }
 
 impl HookAddresses {
@@ -129,12 +133,24 @@ impl HookAddresses {
             use_skill: commands.use_skill.clone(),
             change_target: commands.change_target.clone(),
             move_to: commands.move_to.clone(),
+            action: commands.action.clone(),
+            action_base: commands.action_base.clone(),
+            increase_attribute: commands.increase_attribute.clone(),
+            decrease_attribute: commands.decrease_attribute.clone(),
         }
     }
 
     /// Everything that was not found. Each error names it.
     pub fn missing(&self) -> Vec<MemoryError> {
-        let functions = [&self.use_skill, &self.change_target, &self.move_to];
+        let functions = [
+            &self.use_skill,
+            &self.change_target,
+            &self.move_to,
+            &self.action,
+            &self.action_base,
+            &self.increase_attribute,
+            &self.decrease_attribute,
+        ];
         let all = self.for_all().into_iter().chain(self.for_packets());
         all.chain(functions)
             .filter_map(|address| address.get().err())
@@ -160,6 +176,16 @@ impl HookAddresses {
             }
             Handler::MoveTo => {
                 self.move_to.get()?;
+            }
+            Handler::Action => {
+                self.action.get()?;
+                self.action_base.get()?;
+            }
+            Handler::IncreaseAttribute => {
+                self.increase_attribute.get()?;
+            }
+            Handler::DecreaseAttribute => {
+                self.decrease_attribute.get()?;
             }
         }
         Ok(())

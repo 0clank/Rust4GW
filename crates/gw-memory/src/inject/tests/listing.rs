@@ -87,7 +87,8 @@ fld st(0),dword[ebp+8]
 ljmp MainReturn
 ";
 
-/// From AssemblerCreateCommands, AssemblerCreateSkillCommands, AssemblerCreateAgentCommands and AssemblerCreateMapCommands.
+/// From AssemblerCreateCommands, AssemblerCreateSkillCommands, AssemblerCreateAgentCommands, AssemblerCreateMapCommands and
+/// AssemblerCreateAttributeCommands.
 const HANDLERS: &str = "
 CommandPacketSend:
 lea edx,dword[eax+8]
@@ -139,6 +140,40 @@ push eax
 call Move
 pop eax
 ljmp CommandReturn
+CommandAction:
+mov ecx,dword[ActionBase]
+cmp dword[eax+C],0
+jnz ActionType2
+ActionType1:
+mov ecx,dword[ecx+C]
+jmp ActionCommon
+ActionType2:
+mov ecx,dword[ecx+4]
+ActionCommon:
+add ecx,A8
+push 0
+add eax,4
+push eax
+push dword[eax+4]
+mov edx,0
+call Action
+ljmp CommandReturn
+CommandIncreaseAttribute:
+mov edx,dword[eax+4]
+push edx
+mov ecx,dword[eax+8]
+push ecx
+call IncreaseAttribute
+add esp,8
+ljmp CommandReturn
+CommandDecreaseAttribute:
+mov edx,dword[eax+4]
+push edx
+mov ecx,dword[eax+8]
+push ecx
+call DecreaseAttribute
+add esp,8
+ljmp CommandReturn
 ";
 
 /// Address and text of each instruction, in the notation of the original with all names as numbers.
@@ -179,6 +214,10 @@ fn original(listing: &str, code: &[(u32, String)], hook: &Hook) -> Vec<String> {
         ("UseSkill", ADDRESSES.use_skill),
         ("ChangeTarget", ADDRESSES.change_target),
         ("Move", ADDRESSES.move_to),
+        ("Action", ADDRESSES.action),
+        ("ActionBase", ADDRESSES.action_base),
+        ("IncreaseAttribute", ADDRESSES.increase_attribute),
+        ("DecreaseAttribute", ADDRESSES.decrease_attribute),
         ("MainReturn", ADDRESSES.main_return),
         ("SavedIndex", SAVED_INDEX),
         ("QueueCounter", COUNTER),
@@ -199,6 +238,11 @@ fn original(listing: &str, code: &[(u32, String)], hook: &Hook) -> Vec<String> {
     assert_eq!(address("CommandUseSkill"), hook.handlers.use_skill);
     assert_eq!(address("CommandChangeTarget"), hook.handlers.change_target);
     assert_eq!(address("CommandMove"), hook.handlers.move_to);
+    assert_eq!(address("CommandAction"), hook.handlers.action);
+    let raise = hook.handlers.increase_attribute;
+    assert_eq!(address("CommandIncreaseAttribute"), raise);
+    let lower = hook.handlers.decrease_attribute;
+    assert_eq!(address("CommandDecreaseAttribute"), lower);
 
     lines
         .into_iter()
@@ -278,7 +322,7 @@ fn calls_and_jumps_reach_the_game_from_the_upper_half_of_memory() {
             .filter(|target| *target < places.code)
             .collect();
     targets.sort_unstable();
-    // The end of the hook, then two handlers for packets, and the three others
+    // The end of the hook, then two handlers for packets, and the six others
     let expected = [
         0x0045_6705,
         0x0050_1000,
@@ -286,6 +330,9 @@ fn calls_and_jumps_reach_the_game_from_the_upper_half_of_memory() {
         0x0050_2000,
         0x0050_3000,
         0x0050_4000,
+        0x0050_5000,
+        0x0050_6000,
+        0x0050_7000,
     ];
     assert_eq!(targets, expected);
 }

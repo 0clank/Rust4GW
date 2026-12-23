@@ -25,6 +25,8 @@ pub(crate) struct Unit {
     pub energy: f32,
     pub max_energy: u32,
     pub skills: Vec<Slot>,
+    /// Slots that a hero does not use by itself.
+    pub disabled: [bool; 8],
     pub doing: Doing,
     pub cast: Option<Cast>,
     /// End of the aftercast.
@@ -85,6 +87,7 @@ impl Unit {
             energy: 0.0,
             max_energy: 0,
             skills: Vec::new(),
+            disabled: [false; 8],
             doing: Doing::Nothing,
             cast: None,
             free_at: Duration::ZERO,
@@ -103,18 +106,24 @@ impl Unit {
         agent.max_energy = character.energy;
         agent.type_map = Agent::TYPE_PARTY;
         agent.login_number = u32::from(matches!(role, Role::Player));
-        let skills = character.skills.iter().map(|skill| Slot {
-            skill: skill.clone(),
-            ready_at: Duration::ZERO,
-        });
-        Self {
+        let mut unit = Self {
             damage: character.damage,
             reach: character.reach,
             energy: character.energy as f32,
             max_energy: character.energy,
-            skills: skills.collect(),
+            disabled: character.disabled,
             ..Self::new(agent, role, character.health)
-        }
+        };
+        unit.set_skills(&character.skills);
+        unit
+    }
+
+    pub fn set_skills(&mut self, skills: &[SimSkill]) {
+        let skills = skills.iter().map(|skill| Slot {
+            skill: skill.clone(),
+            ready_at: Duration::ZERO,
+        });
+        self.skills = skills.collect();
     }
 
     pub fn foe(id: AgentId, foe: Foe) -> Self {
@@ -186,6 +195,7 @@ impl Unit {
     /// First skill with such an effect that can be used now.
     pub fn ready_skill(&self, now: Duration, wanted: fn(Effect) -> bool) -> Option<usize> {
         (0..self.skills.len())
+            .filter(|&slot| !self.disabled[slot])
             .find(|&slot| wanted(self.skills[slot].skill.effect) && self.is_ready(slot, now))
     }
 
@@ -214,12 +224,13 @@ impl Unit {
 
     pub fn skillbar(&self, now: Duration) -> Skillbar {
         let mut bar = Skillbar::default();
-        for (shown, slot) in bar.slots.iter_mut().zip(&self.skills) {
+        let slots = self.skills.iter().zip(self.disabled);
+        for (shown, (slot, disabled)) in bar.slots.iter_mut().zip(slots) {
             *shown = SkillbarSlot {
-                skill: Some(slot.skill.data.id),
+                skill: Some(slot.skill.data.id).filter(|id| id.0 != 0),
                 recharged: slot.ready_at <= now,
                 adrenaline: 0,
-                disabled: false,
+                disabled,
             };
         }
         bar

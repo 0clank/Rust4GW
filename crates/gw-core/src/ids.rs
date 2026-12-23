@@ -31,6 +31,10 @@ ids! {
     DialogId;
     /// A hero, such as Koss. The same in every party, unlike [`HeroIndex`].
     HeroId;
+    /// An attribute, such as Fast Casting.
+    AttributeId;
+    /// A title track.
+    TitleId;
 }
 
 /// Place on a skill bar: 1 to 8, as players and bots count. The game counts from 0, see [`SkillSlot::index`].

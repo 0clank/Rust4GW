@@ -97,6 +97,12 @@ impl Game for Clockwork {
     fn vanquish(&self) -> Result<Vanquish> {
         unused()
     }
+    fn build(&self, _: Member) -> Result<Build> {
+        unused()
+    }
+    fn party_limit(&self, _: MapId) -> Result<Option<u32>> {
+        unused()
+    }
     fn factions(&self) -> Result<Factions> {
         unused()
     }

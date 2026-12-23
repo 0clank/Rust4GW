@@ -1,6 +1,7 @@
 //! Typed functions of the game, on top of its memory and its commands.
 
 pub mod agents;
+pub mod builds;
 pub mod client;
 pub mod clients;
 pub mod map;
@@ -8,6 +9,7 @@ pub mod npc;
 pub mod party;
 pub mod skills;
 pub mod structures;
+pub mod teams;
 pub mod travel;
 pub mod vanquish;
 mod wait;

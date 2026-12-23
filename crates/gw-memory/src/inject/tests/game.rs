@@ -27,6 +27,10 @@ pub struct Addresses {
     pub use_skill: u32,
     pub change_target: u32,
     pub move_to: u32,
+    pub action: u32,
+    pub action_base: u32,
+    pub increase_attribute: u32,
+    pub decrease_attribute: u32,
     pub main_return: u32,
 }
 
@@ -38,6 +42,10 @@ pub const ADDRESSES: Addresses = Addresses {
     use_skill: 0x0050_2000,
     change_target: 0x0050_3000,
     move_to: 0x0050_4000,
+    action: 0x0050_5000,
+    action_base: 0x00B0_0028,
+    increase_attribute: 0x0050_6000,
+    decrease_attribute: 0x0050_7000,
     main_return: MAIN_START + 5,
 };
 
@@ -51,6 +59,10 @@ pub fn addresses() -> HookAddresses {
         use_skill: Ok(ADDRESSES.use_skill).into(),
         change_target: Ok(ADDRESSES.change_target).into(),
         move_to: Ok(ADDRESSES.move_to).into(),
+        action: Ok(ADDRESSES.action).into(),
+        action_base: Ok(ADDRESSES.action_base).into(),
+        increase_attribute: Ok(ADDRESSES.increase_attribute).into(),
+        decrease_attribute: Ok(ADDRESSES.decrease_attribute).into(),
         main_start: Ok(MAIN_START).into(),
         main_return: Ok(ADDRESSES.main_return).into(),
     }

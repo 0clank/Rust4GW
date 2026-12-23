@@ -43,6 +43,7 @@ impl World {
                 let used = player
                     .skills
                     .get(slot.index())
+                    .filter(|used| used.skill.data.id.0 != 0)
                     .ok_or("the place is empty")?;
                 let effect = used.skill.effect;
                 if used.ready_at > now {
@@ -118,6 +119,18 @@ impl World {
                 }
                 self.defeat_at.get_or_insert(self.now + DEFEAT_TIME);
             }
+            Command::AddHero(_)
+            | Command::KickHero(_)
+            | Command::KickAllHeroes
+            | Command::LeaveParty
+            | Command::SetHeroBehaviour { .. }
+            | Command::ToggleHeroSkill { .. }
+            | Command::LoadSkillbar { .. }
+            | Command::ChangeSecondProfession { .. }
+            | Command::IncreaseAttribute { .. }
+            | Command::DecreaseAttribute { .. }
+            | Command::ShowTitle(_)
+            | Command::ChangeWeaponSet(_) => self.change_team(command)?,
         }
         Ok(())
     }
