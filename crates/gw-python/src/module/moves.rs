@@ -156,11 +156,11 @@ fn move_to(
 pub struct Ground {
     map: MapId,
     mark: WalkableMark,
-    walker: Walker,
+    pub(super) walker: Walker,
 }
 
 /// The one of the last walk, if it still fits. Travelling throws it away, see `places`.
-fn ground(play: &Play) -> gw_core::Result<Ground> {
+pub(super) fn ground(play: &Play) -> gw_core::Result<Ground> {
     let session = &play.session;
     let look = || {
         read(session, |session| {

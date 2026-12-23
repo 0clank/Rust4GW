@@ -59,7 +59,7 @@ def run(gw):
   get there from `start`, for example with a scroll. If the player is in that outpost already, or in the area behind it with the same ID,
   the run begins there instead of at `start`, and party, mode and build are set up there. It begins at `start` all the same when
   faction points have to be handed in, or when the bags had to be cleared in another town. `bots/farms/zodiac.py` is an example.
-- Each run starts the script anew. Nothing is kept from the last one.
+- Each run starts the script anew. Nothing is kept from the last one, except what it saves with `gw.notes`.
 - Consumables of `use` are used and renewed by the functions of `gw.move` and `gw.fight`, outside of outposts.
 - What the script prints goes to the log.
 
@@ -166,6 +166,7 @@ until its health has changed once in sight), `energy` (points), `max_energy`, `s
 | `change_weapon_set(set)` | 1 to 4 |
 | `show_title(title)` | A name as in the bot files, or `None` for no title |
 | `title_points(title)` | Points of the character in a title, whether or not it is shown |
+| `is_title_maxed(title)` | Whether the character has its last tier. The cartographer titles have only numbers: 1 Prophecies, 2 Factions, 18 Nightfall |
 
 | `gw.map` | |
 |---|---|
@@ -181,7 +182,44 @@ until its health has changed once in sight), `energy` (points), `max_energy`, `s
 | `enter_mission(at, dialogs)` | Begins the mission of an outpost by talking to an NPC. After the script, the party resigns |
 | `enter_challenge(map, timeout=60)` | Presses the button of the outpost that enters its challenge or mission, and waits until `map` has loaded. That can have the ID of the outpost, as Urgoz's Warren. Raises `CommandLost` if nothing happens in time, and does not try again. After the script, the party resigns, and comes back to the outpost where this was called |
 | `exit_to(at, map)` | Walks through an exit. The player should be close to it already |
+| `take_exit(at)` | The same without knowing where it leads. Gives the ID of the map behind it |
 | `resign_and_return()` | Gives up and returns to the outpost |
+
+| `gw.world` | |
+|---|---|
+| `area(map)`, `areas()` | What the game knows about one map, or about all of them. That never changes |
+| `vanquished()`, `unlocked()` | IDs of the areas that the character has vanquished, and of the outposts it can travel to |
+| `missions(hard_mode=False, bonus=False)` | IDs of the missions it has done, or of those whose bonus it has |
+| `to_uncover()` | The squares that can still be uncovered on the continent the player is on. Raises `Error` on one without a cartographer title |
+| `squares_from_here()` | The squares that can be uncovered from the current map, also those that are already |
+| `place_to_uncover(skip=())` | The nearest place on the current map from which something is left to uncover, and its square. `None` if there is none, or no way to it |
+| `exits()` | Where the exits of the current map are. The game does not say where they lead |
+| `on_world_map(at)` | A point of the current map as `(x, y)` on the world map. `None` if the map has no place there |
+
+An `Area` has `id`, `name`, `kind`, `campaign`, `continent`, `party_limit`, `is_vanquishable`, `is_on_world_map`, `is_pvp`,
+`rectangle` (left, top, right, bottom on the world map, or `None`) and `squares()`. A square of the world map is a pair
+`(column, row)`. Standing in one uncovers it and the 8 around it. All squares come as sets, so that `area.squares() & gw.world.to_uncover()`
+is what is left on a map. To uncover all of the current one:
+
+```python
+skip = set()
+while place := gw.world.place_to_uncover(skip):
+    at, square = place
+    gw.move.go_to(at)
+    gw.sleep(2)
+    # Whatever is still covered now cannot be uncovered from there
+    skip.add(square)
+```
+
+| `gw.notes` | |
+|---|---|
+| `load(name, default=None)` | What was saved under this name, by any script |
+| `save(name, value)` | Saves lists, dicts, texts and numbers for later runs, up to 1 MB |
+
+Notes are JSON files in `conf/notes`, one for each name, and can be changed by hand. `conf` never gets into the repository. The
+simulated game has its own in `conf/notes/simulated`. All characters share them, so they are for what is true for everyone, such
+as where an exit leads. What a character has done is read from the game. **Never put the name of a character into one.** If two
+clients save the same note at the same time, the last one counts.
 
 | `gw.items` | |
 |---|---|

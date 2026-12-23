@@ -152,13 +152,16 @@ impl FromPyObject<'_, '_> for Rarity {
     }
 }
 
-/// A title, by its name as in the bot files, such as "norn".
+/// A title: its ID, or its name as in the bot files, such as "norn".
 pub struct Title(pub TitleId);
 
 impl FromPyObject<'_, '_> for Title {
     type Error = PyErr;
 
     fn extract(value: Borrowed<'_, '_, PyAny>) -> PyResult<Self> {
+        if let Ok(id) = value.extract() {
+            return Ok(Self(TitleId(id)));
+        }
         let name = value.extract::<String>()?;
         let title = TITLES.id(&format!("{}_TITLE", name.to_uppercase()));
         title
