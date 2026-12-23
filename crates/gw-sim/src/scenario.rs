@@ -13,7 +13,7 @@ use gw_core::{
 use crate::unit::WALKING_SPEED;
 use crate::world::world_map::{Deeds, plain};
 use crate::world::{Plan, World};
-use crate::{Ground, Sim, Stuff, ms};
+use crate::{Ground, Sim, Stuff, ms, skills};
 
 /// Something an answer to an NPC changes.
 pub(crate) type Answer = Arc<dyn Fn(&mut World) + Send + Sync>;
@@ -609,6 +609,33 @@ impl SimSkill {
             maintained: false,
             summons: false,
         }
+    }
+
+    /// With the costs, times and area of the game, at this rank of its attribute. `None` if the game has no such skill. What it
+    /// does and how far it reaches is not in the game's numbers.
+    pub fn real(id: SkillId, rank: u32, effect: Effect) -> Option<Self> {
+        let numbers = skills::numbers(id)?;
+        let mut skill = Self::new(id.0, effect);
+        skill.data = Skill {
+            id,
+            profession: numbers.profession,
+            activation: ms(numbers.activation),
+            aftercast: ms(numbers.aftercast),
+            recharge: Duration::from_secs(numbers.recharge),
+            energy: numbers.energy,
+            adrenaline: numbers.adrenaline,
+            weapon: numbers.weapon,
+            combo: numbers.combo,
+            combo_needed: numbers.combo_needed,
+        };
+        if matches!(effect, Effect::Damage(_)) {
+            skill.around = numbers.area;
+        }
+        let duration = skills::at_rank(numbers.duration, rank);
+        if numbers.target == 0 && duration > 0 {
+            skill.lasts = Some(Duration::from_secs(duration.into()));
+        }
+        Some(skill)
     }
 
     pub fn damage(id: u32, points: u32) -> Self {

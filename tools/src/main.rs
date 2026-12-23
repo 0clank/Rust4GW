@@ -1,13 +1,14 @@
 //! Converters that make tables and routes from the AutoIt files.
 //!
 //! `cargo run -p gw-tools -- ids` writes the ID tables of `gw-data`, `cartography` its squares of the
-//! world map, and the others those bots in `bots`
+//! world map, `skills` the numbers of the skills for `gw-sim` from `data/skills.json`, and the others those bots in `bots`
 //! that are a route and nothing else: `vanquishes`, `routes`, `dungeons` and `buyers`. With `--check` nothing is changed, and it fails if the files are out of date.
 
 mod autoit;
 mod cartography;
 mod dungeons;
 mod ids;
+mod skills;
 mod vanquishes;
 
 use std::collections::{BTreeMap, HashMap};
@@ -27,6 +28,7 @@ fn main() -> ExitCode {
         "ids" => run_ids(check),
         "cartography" => convert_bots(convert_cartography)
             .and_then(|files| write_or_check(&data_folder(), &files, check)),
+        "skills" => convert_skills().and_then(|files| write_or_check(&sim_folder(), &files, check)),
         "vanquishes" => convert_bots(vanquishes::convert)
             .and_then(|files| write_or_check(&bot_folder(), &files, check)),
         "routes" => convert_bots(vanquishes::convert_routes)
@@ -36,7 +38,8 @@ fn main() -> ExitCode {
         "buyers" => convert_bots(dungeons::convert_buyers)
             .and_then(|files| write_or_check(&bot_folder(), &files, check)),
         _ => Err(
-            "Usage: gw-tools ids|cartography|vanquishes|routes|dungeons|buyers [--check]".into(),
+            "Usage: gw-tools ids|cartography|skills|vanquishes|routes|dungeons|buyers [--check]"
+                .into(),
         ),
     };
     match result {
@@ -71,6 +74,11 @@ fn convert_bots(convert: impl Fn(Reader) -> Result<Files, String>) -> Result<Fil
 fn convert_cartography(read: Reader) -> Result<Files, String> {
     let text = cartography::convert(&read(cartography::SOURCE)?)?;
     Ok([(cartography::TARGET.to_owned(), text)].into())
+}
+
+fn convert_skills() -> Result<Files, String> {
+    let text = read(&repository().join(skills::SOURCE)).map_err(|error| error.to_string())?;
+    Ok([(skills::TARGET.to_owned(), skills::convert(&text)?)].into())
 }
 
 fn no_source(error: io::Error) -> String {
@@ -117,6 +125,10 @@ fn repository() -> PathBuf {
 
 fn data_folder() -> PathBuf {
     repository().join("crates/gw-data")
+}
+
+fn sim_folder() -> PathBuf {
+    repository().join("crates/gw-sim")
 }
 
 fn bot_folder() -> PathBuf {

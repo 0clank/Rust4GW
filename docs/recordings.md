@@ -73,3 +73,6 @@ missing for each foe. The game does not have to run.
 
 `cargo run -p mcp --release -- skills` writes `data/skills.json` with all skills: costs, times, attribute, and the values at
 the ranks 0 and 15. Fields that end in `_id` or `_bits` are numbers as the game has them. Descriptions are not in it.
+
+`cargo run -p gw-tools -- skills` puts these numbers into `gw-sim`, so that it has them without the file. Run it again after a
+change of the game.
