@@ -1,11 +1,14 @@
 //! Chooses the next skill. Nothing is read or sent here.
 
 use std::cmp::Reverse;
+use std::collections::HashMap;
 use std::time::Duration;
 
-use gw_core::{Agent, AgentId, AgentKind, Allegiance, Skill, SkillId, SkillSlot, range};
+use gw_core::{
+    Agent, AgentId, AgentKind, Allegiance, Profession, Skill, SkillId, SkillSlot, range,
+};
 
-use super::rules::{Aim, Combo, Conditions, Kind, SkillRule, State};
+use super::rules::{Aim, Allies, Combo, Conditions, SkillRule, State};
 
 /// Energy that comes back in a second, as most professions have it. Only for guessing when a skill can be paid.
 const ENERGY_PER_SECOND: f32 = 4.0 / 3.0;
@@ -47,6 +50,8 @@ pub(super) struct Scene<'a> {
     pub effects: Vec<(SkillId, Option<Duration>)>,
     /// Foes that have just blocked something.
     pub blocking: Vec<AgentId>,
+    /// On whom a skill was used, and how long ago.
+    pub used_on: HashMap<(SkillId, AgentId), Duration>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -62,6 +67,21 @@ pub(super) struct Decision {
     pub choice: Option<Choice>,
     /// Why the others cannot be used, by their index.
     pub others: Vec<(usize, String)>,
+}
+
+fn is_caster(profession: Profession) -> bool {
+    matches!(
+        profession,
+        Profession::Monk
+            | Profession::Necromancer
+            | Profession::Mesmer
+            | Profession::Elementalist
+            | Profession::Ritualist
+    )
+}
+
+fn is_up(agent: &Agent) -> bool {
+    !agent.is_dead() && !agent.has_no_health()
 }
 
 impl Scene<'_> {
@@ -86,6 +106,10 @@ impl Scene<'_> {
             State::Moving => of.is_moving(),
             State::Casting => of.is_casting(),
             State::Boss => of.is_boss(),
+            State::Caster => of.primary.is_some_and(is_caster),
+            State::Martial => of.primary.is_some_and(|primary| !is_caster(primary)),
+            // CampaignStory.au3: CampaignStoryHasBundle
+            State::Holding => is_me && of.weapon_type == 0,
             State::Blocking => self.blocking.contains(&of.id),
             State::Blind => is_me && self.has(BLIND),
             State::Crippled => is_me && self.has(CRIPPLED),
@@ -113,13 +137,46 @@ impl Scene<'_> {
             .filter(|agent| agent.kind == AgentKind::Living && agent.allegiance == Allegiance::Team)
     }
 
+    fn allies_in_need(&self, wanted: &Allies) -> usize {
+        let reach = wanted.range.unwrap_or(range::SPELLCAST);
+        let is_wanted = |ally: &&Agent| {
+            is_up(ally)
+                && ally.distance_to(self.me) <= reach
+                && wanted.health_below.is_none_or(|limit| ally.health < limit)
+                && wanted.is.is_none_or(|state| self.is(ally, state))
+        };
+        self.allies().filter(is_wanted).count()
+    }
+
+    fn is_heard(&self, agent: &Agent) -> bool {
+        agent.kind == AgentKind::Living && agent.distance_to(self.me) <= range::EARSHOT
+    }
+
+    fn corpses(&self) -> usize {
+        // Spirits and minions leave none
+        let leaves_one = |agent: &Agent| {
+            !agent.is_spirit()
+                && !matches!(agent.allegiance, Allegiance::Spirit | Allegiance::Minion)
+        };
+        let corpses = self.agents.iter().filter(|agent| agent.is_dead());
+        corpses
+            .filter(|agent| self.is_heard(agent) && leaves_one(agent))
+            .count()
+    }
+
+    fn spirits(&self) -> usize {
+        let spirits = self.agents.iter().filter(|agent| {
+            agent.allegiance == Allegiance::Spirit && agent.is_spirit() && !agent.is_dead()
+        });
+        spirits.filter(|agent| self.is_heard(agent)).count()
+    }
+
     /// Those that the skill could be used on, the best first.
     fn targets<'b>(&'b self, rule: &SkillRule) -> Vec<&'b Agent> {
         let me = self.me;
         let reach = rule.range.unwrap_or(range::SPELLCAST);
         let is_in_reach = |agent: &&Agent| agent.distance_to(me) <= reach;
         let by_health = |a: &&Agent, b: &&Agent| a.health.total_cmp(&b.health);
-        let is_up = |agent: &&Agent| !agent.is_dead() && !agent.has_no_health();
         match rule.aim() {
             Aim::Myself => vec![me],
             Aim::Foe => {
@@ -138,11 +195,18 @@ impl Scene<'_> {
                 foes
             }
             Aim::Ally | Aim::OtherAlly => {
-                let allies = self.allies().filter(is_up).filter(is_in_reach);
+                let allies = self.allies().filter(|ally| is_up(ally)).filter(is_in_reach);
                 let mut allies: Vec<_> = allies
                     .filter(|ally| rule.aim() == Aim::Ally || ally.id != me.id)
                     .collect();
                 allies.sort_by(by_health);
+                allies
+            }
+            Aim::FrontAlly => {
+                let allies = self.allies().filter(|ally| is_up(ally));
+                let mut allies: Vec<_> = allies.filter(is_in_reach).collect();
+                let away = |ally: &Agent| ally.distance_to(self.foe);
+                allies.sort_by(|a, b| away(a).total_cmp(&away(b)));
                 allies
             }
             Aim::DeadAlly => {
@@ -240,6 +304,20 @@ impl Scene<'_> {
             let is_true = self.foes_near(target) >= count;
             add(format!("foes_near_target {count}"), is_true);
         }
+        if let Some(allies) = conditions.allies {
+            let is_true = self.allies_in_need(&allies) >= allies.count;
+            add(format!("{} allies in need", allies.count), is_true);
+        }
+        if let Some(count) = conditions.dead_allies {
+            let dead = self.allies().filter(|ally| ally.is_dead()).count();
+            add(format!("dead_allies {count}"), dead >= count);
+        }
+        if let Some(count) = conditions.corpses_near {
+            add(format!("corpses_near {count}"), self.corpses() >= count);
+        }
+        if let Some(count) = conditions.spirits_near {
+            add(format!("spirits_near {count}"), self.spirits() >= count);
+        }
         facts
     }
 
@@ -305,10 +383,10 @@ impl Scene<'_> {
                 return Some("still active".into());
             }
         }
-        if rule.kind == Kind::Stance {
+        if rule.kind.is_only_one() {
             // A second one would end it
             let mut others = places.iter().filter(|other| {
-                other.rule.kind == Kind::Stance
+                other.rule.kind == rule.kind
                     && other.skill.id != place.skill.id
                     && self.has(other.skill.id)
             });
@@ -317,6 +395,25 @@ impl Scene<'_> {
             }
         }
         None
+    }
+
+    /// It was used on the target a short time ago, and its effect cannot be seen there.
+    fn is_too_soon(&self, place: &Place, target: &Agent) -> bool {
+        let used = self.used_on.get(&(place.skill.id, target.id));
+        used.is_some_and(|ago| ago.as_secs_f32() < place.rule.again_after)
+    }
+
+    /// Somebody is in need of one of the skills that help, whether it can be used at the moment or not.
+    pub fn is_help_needed(&self, places: &[Place]) -> bool {
+        let mut helping = places.iter().filter(|place| {
+            place.rule.is_used && place.rule.helps_after_fights() && !place.is_resting
+        });
+        helping.any(|place| {
+            let mut targets = self.targets(place.rule).into_iter();
+            targets.any(|target| {
+                self.obstacle(place.rule, target).is_none() && !self.is_too_soon(place, target)
+            })
+        })
     }
 
     /// The skill that needs the combo point on the foe, if this one would replace it and that one is ready soon.
@@ -363,7 +460,10 @@ pub(super) fn decide(places: &[Place], scene: &Scene) -> Decision {
         }
         let mut why = None;
         let target = scene.targets(place.rule).into_iter().find(|target| {
-            let obstacle = scene.obstacle(place.rule, target);
+            let obstacle = match scene.is_too_soon(place, target) {
+                true => Some("used on the same target a short time ago".into()),
+                false => scene.obstacle(place.rule, target),
+            };
             let fits = obstacle.is_none();
             why = why.take().or(obstacle);
             fits
