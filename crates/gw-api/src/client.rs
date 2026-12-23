@@ -5,12 +5,13 @@ use std::time::{Duration, Instant};
 
 use gw_core::{
     ActiveEffect, Agent, AgentId, AreaInfo, Bag, BagIndex, Build, Command, Completion,
-    DialogWindow, Error, ExactDistrict, Explored, Factions, Game, Gold, HeroIndex, Item,
-    Maintained, MapEdges, MapId, MapSet, MapState, Member, ModelId, Party, Quest, Quote, Result,
-    Skill, SkillId, Skillbar, TitleId, Vanquish, Walkable, WalkableMark,
+    DialogAnswers, DialogWindow, Error, ExactDistrict, Explored, Factions, Game, Gold, HeroIndex,
+    Item, Maintained, MapEdges, MapId, MapSet, MapState, Member, ModelId, Party, Quest, Quote,
+    Result, Skill, SkillId, Skillbar, TitleId, Vanquish, Walkable, WalkableMark,
 };
 use gw_memory::inject::{
-    CodeMemory, DialogHook, DialogMessages, Entry, Hook, HookAddresses, InjectError, WhisperHook,
+    ClickedAnswers, CodeMemory, DialogHook, DialogMessages, Entry, Hook, HookAddresses,
+    InjectError, WhisperHook,
 };
 use gw_memory::scan::ReadingAddresses;
 use gw_memory::{Memory, MemoryError};
@@ -119,6 +120,16 @@ impl<M: Memory> GameClient<M> {
             Some(Ok(hook)) => {
                 let messages = hook.read(&self.memory);
                 messages.map(Some).map_err(unreadable("the dialog"))
+            }
+            Some(Err(_)) | None => Ok(None),
+        }
+    }
+
+    pub(crate) fn clicked_answers(&self) -> Result<Option<ClickedAnswers>> {
+        match &*self.dialogs.borrow() {
+            Some(Ok(hook)) => {
+                let answers = hook.answers(&self.memory);
+                answers.map(Some).map_err(unreadable("the answers"))
             }
             Some(Err(_)) | None => Ok(None),
         }
@@ -299,6 +310,10 @@ impl<M: CodeMemory> Game for GameClient<M> {
 
     fn dialog(&self) -> Result<Option<DialogWindow>> {
         self.read_dialog()
+    }
+
+    fn answers(&self) -> Result<Option<DialogAnswers>> {
+        self.read_answers()
     }
 
     fn bag(&self, index: BagIndex) -> Result<Option<Bag>> {

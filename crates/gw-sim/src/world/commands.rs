@@ -88,6 +88,7 @@ impl World {
                     .filter(|&npc| self.units[0].distance_to(&self.units[npc]) <= TALK_RANGE)
                     .ok_or("no dialog is open")?;
                 let npc = self.units[index].id();
+                self.note_answer(dialog);
                 self.happened(Happened::Answered { npc, dialog });
                 if let Role::Npc { answers, .. } = &self.units[index].role {
                     let answers = answers.iter().filter(|(id, _)| *id == dialog);

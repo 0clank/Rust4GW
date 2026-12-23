@@ -35,7 +35,7 @@ const LOOK_AGAIN: Duration = Duration::from_secs(2);
 /// A bot that does not stop does not keep the window open longer than this.
 const LAST_WAIT: Duration = Duration::from_secs(3);
 
-/// What the right side shows. The first five belong to the selected character, the others are for all of them.
+/// What the right side shows. The first six belong to the selected character, the others are for all of them.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Page {
     Bot,
@@ -43,6 +43,7 @@ pub enum Page {
     Steps,
     Log,
     Statistics,
+    Record,
     Settings,
     Teams,
     Items,
@@ -87,6 +88,8 @@ pub struct HubView {
     pub chooses_hero: Option<Option<usize>>,
     pub hero_search: Entity<Search>,
     pub preset_name: Entity<Search>,
+    /// The name for what was recorded.
+    pub bot_name: Entity<Search>,
     is_closing: bool,
 }
 
@@ -141,6 +144,13 @@ impl HubView {
         let hero_search = cx.new(|cx| Search::new("search-heroes", "Search heroes", cx));
         cx.observe(&hero_search, |_, _, cx| cx.notify()).detach();
         let preset_name = cx.new(|cx| Search::new("preset-name", "Name of the new preset", cx));
+        let bot_name = cx.new(|cx| Search::new("bot-name", "Name of the bot", cx));
+        cx.observe(&bot_name, |this, _, cx| {
+            // The question was about another name
+            this.hub.answer_no();
+            cx.notify();
+        })
+        .detach();
         let loot_search = cx.new(|cx| Search::new("search-loot", "Search loot settings", cx));
         cx.observe(&loot_search, |this, search, cx| {
             this.hub.loot_mut().search_for(search.read(cx).text());
@@ -183,6 +193,7 @@ impl HubView {
             chooses_hero: None,
             hero_search,
             preset_name,
+            bot_name,
             is_closing: false,
         }
     }
@@ -730,6 +741,7 @@ impl HubView {
                 ("page-steps", "Steps", Page::Steps),
                 ("page-log", "Log", Page::Log),
                 ("page-statistics", "Statistics", Page::Statistics),
+                ("page-record", "Record", Page::Record),
             ],
         };
         let tabs = tabs.iter().map(|&(id, label, page)| {
@@ -762,6 +774,7 @@ impl HubView {
                 (format!("steps page {bot}"), self.steps_page(cx))
             }
             Page::Statistics => ("statistics page".into(), self.stats_page(cx)),
+            Page::Record => ("record page".into(), self.record_page(cx)),
             Page::Settings => ("settings page".into(), self.settings_page(cx)),
             Page::Teams => ("teams page".into(), self.teams_page(cx)),
             Page::Items => ("items page".into(), self.items_page(cx)),

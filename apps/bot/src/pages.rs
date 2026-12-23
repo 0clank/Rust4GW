@@ -24,6 +24,7 @@ impl HubView {
             .child(about(bot))
             .children(self.variants(bot, cx))
             .child(self.options_choice(cx))
+            .children(self.delete_bot(cx))
             .when(bot.campaign.is_some(), |page| page.child(self.side(cx)))
     }
 

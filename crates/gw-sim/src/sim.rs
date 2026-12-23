@@ -5,9 +5,9 @@ use std::time::{Duration, Instant};
 
 use gw_core::{
     ActiveEffect, Agent, AgentId, AreaInfo, Bag, BagIndex, Build, Command, Completion,
-    DialogWindow, ExactDistrict, Explored, Factions, Game, Gold, Item, Maintained, MapEdges, MapId,
-    MapSet, MapState, Member, ModelId, Party, Quest, Quote, Result, Skill, SkillId, Skillbar,
-    TitleId, Vanquish, Walkable, WalkableMark,
+    DialogAnswers, DialogWindow, ExactDistrict, Explored, Factions, Game, Gold, Item, Maintained,
+    MapEdges, MapId, MapSet, MapState, Member, ModelId, Party, Quest, Quote, Result, Skill,
+    SkillId, Skillbar, TitleId, Vanquish, Walkable, WalkableMark,
 };
 
 use crate::world::{Entry, Happened, World};
@@ -185,6 +185,10 @@ impl Game for Sim {
 
     fn dialog(&self) -> Result<Option<DialogWindow>> {
         self.lock().read_dialog()
+    }
+
+    fn answers(&self) -> Result<Option<DialogAnswers>> {
+        self.lock().read_answers()
     }
 
     fn bag(&self, index: BagIndex) -> Result<Option<Bag>> {

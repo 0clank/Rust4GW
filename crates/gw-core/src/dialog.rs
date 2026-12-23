@@ -21,3 +21,12 @@ pub struct DialogOffer {
     /// In the language of the game. `None` if it is not known.
     pub text: Option<String>,
 }
+
+/// The answers that the user has clicked, for recording.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DialogAnswers {
+    /// How many there were since somebody has sent [`crate::Command::WatchDialogs`], which may have been another program.
+    pub count: u32,
+    /// The last of them, the oldest first. Never more than `count`.
+    pub last: Vec<DialogId>,
+}

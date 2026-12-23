@@ -1,6 +1,6 @@
 //! Quests, what NPCs offer, and what the player carries.
 
-use gw_core::{DialogId, DialogOffer, DialogWindow, Quest, QuestId, Result};
+use gw_core::{DialogAnswers, DialogId, DialogOffer, DialogWindow, Quest, QuestId, Result};
 
 use super::{Value, World};
 use crate::unit::Role;
@@ -11,6 +11,7 @@ pub(super) struct Talk {
     watched: bool,
     messages: u32,
     offers: Vec<DialogOffer>,
+    answers: Vec<DialogId>,
 }
 
 /// For the scenario and for tests.
@@ -77,6 +78,21 @@ impl World {
             self.units[0].agent.weapon_type = 0;
             self.units[0].bundle = gift;
         }
+    }
+
+    /// Whoever sends commands is the user here.
+    pub(super) fn note_answer(&mut self, answer: DialogId) {
+        if self.talk.watched {
+            self.talk.answers.push(answer);
+        }
+    }
+
+    pub(crate) fn read_answers(&self) -> Result<Option<DialogAnswers>> {
+        self.check(Value::Dialog)?;
+        Ok(self.talk.watched.then(|| DialogAnswers {
+            count: self.talk.answers.len() as u32,
+            last: self.talk.answers.clone(),
+        }))
     }
 
     pub(super) fn close_dialog(&mut self) {

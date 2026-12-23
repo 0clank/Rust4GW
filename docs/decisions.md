@@ -251,3 +251,11 @@ Decisions by Claude can be changed by the user at any time.
 | 236 | 2026-12-23 | Statistics are kept per character on a client, only as long as the program runs. Stopped and refused runs are not counted as runs | As in the original for pauses | Claude |
 | 237 | 2026-12-23 | The first change of the default loot settings makes a copy, "My loot settings" | The file that comes with the program stays as it is, for everybody | Claude |
 | 238 | 2026-12-23 | Collecting data into SQLite and the field for single AutoIt commands are not ported | Both are for developers. Scripts and recordings of runs cover the need | Claude |
+| 239 | 2026-12-23 | A bot can have its own mode, district, consumables, weapon set, use of faction points, item options and loot file. All else is shared | The rest is about the user or the computer, not about the bot | Claude |
+| 240 | 2026-12-23 | Options are shared until the user chooses otherwise for a bot. Going back keeps the bot's own ones | The original makes own options at the first change, which is easy to miss | Claude |
+| 241 | 2026-12-23 | Presets are copies, one file each in `conf/presets` | Changing the options later must not change a preset | Claude |
+| 242 | 2026-12-23 | A `window.json` with a mistake is copied to `window.broken.json` before it is replaced | It holds the options of all bots now | Claude |
+| 243 | 2026-12-23 | Recording a bot by playing makes steps in the format of the JSON bots, and no replay of each packet | A replay fails as soon as the world moves differently. Steps can be read and corrected | Claude |
+| 244 | 2026-12-23 | Recorded bots are in `conf/bots` | `bots` is replaced by each new version, and `conf` is not in the repository | Claude |
+| 245 | 2026-12-23 | The hook for dialogs also notes which answer was clicked, only its number. That code has version 2 | The steps need it. The original captures all packets for that | Claude |
+| 246 | 2026-12-23 | What the recorder cannot turn into a step is marked as missing | The user sees where the bot needs help, for example Enter Mission | Claude |
