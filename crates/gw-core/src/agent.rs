@@ -94,10 +94,15 @@ pub struct Agent {
     pub animation: u32,
     /// Only for items on the ground.
     pub item: Option<ItemId>,
+    /// Who may pick up an item on the ground. `None`: everyone.
+    pub owner: Option<AgentId>,
     /// Kind of a chest or signpost, 0 for others.
     pub gadget: u32,
     /// Number of a player, 0 for all others.
     pub login_number: u32,
+    /// Kind of its weapon, as the game has it. 0 while it carries a bundle.
+    // CampaignStory.au3: CampaignStoryHasBundle
+    pub weapon_type: u32,
 }
 
 impl Agent {
@@ -139,8 +144,10 @@ impl Agent {
             skill: None,
             animation: 0,
             item: None,
+            owner: None,
             gadget: 0,
             login_number: 0,
+            weapon_type: 0,
         }
     }
 

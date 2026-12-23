@@ -1,0 +1,545 @@
+//! Reads items, bags, gold and effects.
+
+use std::time::Duration;
+
+use gw_core::{
+    ActiveEffect, AgentId, Bag, BagIndex, Error, Gold, Item, ItemId, Member, ModelId, Result,
+    SkillId,
+};
+use gw_memory::{Memory, MemoryError};
+
+use crate::GameClient;
+use crate::client::{MemoryResult, unreadable};
+use crate::structures::Raw;
+
+// Larger numbers mean that what was read is not the number of these things
+const MOST_SLOTS: u32 = 100;
+const MOST_ITEMS: u32 = 0x10000;
+const MOST_MODS: u32 = 1_000;
+const MOST_EFFECTS: u32 = 1_000;
+
+// GWA2_Assembly.au3: $BAG_STRUCT_TEMPLATE
+mod bag {
+    pub const ID: usize = 8;
+    pub const ITEM_ARRAY: usize = 24;
+    pub const SLOTS: usize = 32;
+    pub const SIZE: usize = 36;
+}
+
+// GWA2_Assembly.au3: $ITEM_STRUCT_TEMPLATE
+mod item {
+    pub const ID: usize = 0;
+    pub const AGENT_ID: usize = 4;
+    pub const MOD_STRUCT: usize = 16;
+    pub const MOD_STRUCT_SIZE: usize = 20;
+    pub const TYPE: usize = 32;
+    pub const DYE_COLOR: usize = 34;
+    pub const INTERACTION: usize = 40;
+    pub const MODEL_ID: usize = 44;
+    pub const NAME_STRING: usize = 56;
+    pub const QUANTITY: usize = 76;
+    /// Up to the last field used.
+    pub const SIZE_USED: usize = QUANTITY + 2;
+}
+
+// GWA2_Assembly.au3: $EFFECT_STRUCT_TEMPLATE
+mod effect {
+    pub const SKILL_ID: usize = 0;
+    pub const DURATION: usize = 16;
+    pub const TIME_STAMP: usize = 20;
+    pub const SIZE: usize = 24;
+}
+
+/// The effects on one agent, in the list of all that have some.
+// GWA2.au3: GetEffect
+mod affected {
+    pub const AGENT_ID: usize = 0;
+    pub const EFFECTS: usize = 0x14;
+    pub const COUNT: usize = 0x1C;
+    pub const SIZE: usize = 0x24;
+}
+
+/// Fails if a number is larger than it can be, like any other failed read.
+fn at_most(number: u32, most: u32, address: u32) -> MemoryResult<u32> {
+    if number > most {
+        return Err(MemoryError::Read { address, size: 4 });
+    }
+    Ok(number)
+}
+
+impl<M: Memory> GameClient<M> {
+    fn read_raw<const SIZE: usize>(&self, address: u32) -> MemoryResult<Raw<SIZE>> {
+        let mut raw = Raw([0; SIZE]);
+        self.memory.read(address, &mut raw.0)?;
+        Ok(raw)
+    }
+
+    // GWA2.au3: GetBag and GetItemBySlot
+    pub(crate) fn read_bag(&self, index: BagIndex) -> Result<Option<Bag>> {
+        self.check_loaded()?;
+        let what = format!("bag {}", index.number());
+        let read = || -> MemoryResult<_> {
+            let place = 4 * u32::from(index.number());
+            let pointer = self.read_chain(&[0, 0x18, 0x40, 0xF8, place])?;
+            if pointer == 0 {
+                return Ok(None);
+            }
+            let raw = self.read_raw::<{ bag::SIZE }>(pointer)?;
+            let slots = at_most(raw.u32(bag::SLOTS), MOST_SLOTS, pointer)?;
+            let mut items = vec![0; 4 * slots as usize];
+            if !items.is_empty() {
+                self.memory.read(raw.u32(bag::ITEM_ARRAY), &mut items)?;
+            }
+            Ok(Some((raw.u32(bag::ID), items)))
+        };
+        let Some((id, pointers)) = read().map_err(unreadable(&what))? else {
+            return Ok(None);
+        };
+        let mut result = Bag {
+            index,
+            id,
+            free: Vec::new(),
+            items: Vec::new(),
+        };
+        for (slot, pointer) in (1..).zip(pointers.as_chunks::<4>().0) {
+            match u32::from_le_bytes(*pointer) {
+                0 => result.free.push(slot),
+                pointer => match self.item_at(pointer) {
+                    Ok(item) => result.items.push((slot, item)),
+                    // One bad item is left out
+                    Err(MemoryError::ProcessClosed) => return Err(Error::GameClosed),
+                    Err(_) => {}
+                },
+            }
+        }
+        Ok(Some(result))
+    }
+
+    fn item_at(&self, pointer: u32) -> MemoryResult<Item> {
+        let raw = self.read_raw::<{ item::SIZE_USED }>(pointer)?;
+        let mut result = Item::new(ItemId(raw.u32(item::ID)), ModelId(raw.u32(item::MODEL_ID)));
+        result.agent = Some(AgentId(raw.u32(item::AGENT_ID))).filter(|agent| agent.0 != 0);
+        result.kind = u32::from(raw.u8(item::TYPE));
+        result.dye = u32::from(raw.u16(item::DYE_COLOR));
+        result.interaction = raw.u32(item::INTERACTION);
+        result.quantity = u32::from(raw.u16(item::QUANTITY));
+        // GWA2.au3: GetRarity
+        let name = raw.u32(item::NAME_STRING);
+        if name != 0 {
+            let rarity = self.read_raw::<2>(name)?;
+            result.rarity = Some(u32::from(rarity.u16(0)));
+        }
+        // GWA2.au3: GetModStruct
+        let mods = raw.u32(item::MOD_STRUCT);
+        if mods != 0 {
+            let count = at_most(raw.u32(item::MOD_STRUCT_SIZE), MOST_MODS, pointer)?;
+            result.mods = vec![0; 4 * count as usize];
+            if count > 0 {
+                self.memory.read(mods, &mut result.mods)?;
+            }
+        }
+        Ok(result)
+    }
+
+    // GWA2.au3: GetItemByAgentID, GetItemByFilter
+    pub(crate) fn read_item_on_ground(&self, agent: AgentId) -> Result<Option<Item>> {
+        self.check_loaded()?;
+        let read = || -> MemoryResult<_> {
+            let count = self.read_chain(&[0, 0x18, 0x40, 0xC0])?;
+            let array = self.read_chain(&[0, 0x18, 0x40, 0xB8])?;
+            if count == 0 || array == 0 {
+                return Ok(None);
+            }
+            let count = at_most(count, MOST_ITEMS, array)?;
+            // The place of ID 0 is never used
+            let mut pointers = vec![0; 4 * count as usize];
+            self.memory.read(array.wrapping_add(4), &mut pointers)?;
+            for pointer in pointers.as_chunks::<4>().0 {
+                let pointer = u32::from_le_bytes(*pointer);
+                if pointer == 0 {
+                    continue;
+                }
+                match self
+                    .memory
+                    .read_u32(pointer.wrapping_add(item::AGENT_ID as u32))
+                {
+                    Ok(id) if id == agent.0 => return self.item_at(pointer).map(Some),
+                    Err(MemoryError::ProcessClosed) => return Err(MemoryError::ProcessClosed),
+                    // Another item, or a bad one
+                    _ => {}
+                }
+            }
+            Ok(None)
+        };
+        // Items that are not on the ground have no agent either
+        if agent.0 == 0 {
+            return Ok(None);
+        }
+        read().map_err(unreadable(format!("the item of agent {agent}")))
+    }
+
+    // GWA2.au3: GetGoldCharacter, GetGoldStorage
+    pub(crate) fn read_gold(&self) -> Result<Gold> {
+        self.check_loaded()?;
+        let read = || -> MemoryResult<_> {
+            Ok(Gold {
+                carried: self.read_chain(&[0, 0x18, 0x40, 0xF8, 0x90])?,
+                stored: self.read_chain(&[0, 0x18, 0x40, 0xF8, 0x94])?,
+            })
+        };
+        read().map_err(unreadable("the gold"))
+    }
+
+    fn member_agent(&self, of: Member) -> Result<AgentId> {
+        let player = self.read_player_id()?;
+        match of {
+            Member::Player => Ok(player),
+            Member::Hero(hero) => self.read_hero_agent(hero),
+        }
+    }
+
+    // GWA2.au3: GetEffect without a skill
+    pub(crate) fn read_effects(&self, of: Member) -> Result<Vec<ActiveEffect>> {
+        let agent = self.member_agent(of)?;
+        let read = || -> MemoryResult<_> {
+            let count = self.read_chain(&[0, 0x18, 0x2C, 0x510])?;
+            if count == 0 {
+                return Ok(Vec::new());
+            }
+            let first = self.read_chain(&[0, 0x18, 0x2C, 0x508])?;
+            let count = at_most(count, MOST_EFFECTS, first)?;
+            for index in 0..count {
+                let address = first.wrapping_add(index * affected::SIZE as u32);
+                let entry = self.read_raw::<{ affected::SIZE }>(address)?;
+                if entry.u32(affected::AGENT_ID) != agent.0 {
+                    continue;
+                }
+                let first = entry.u32(affected::EFFECTS);
+                let count = at_most(entry.u32(affected::COUNT), MOST_EFFECTS, address)?;
+                return (0..count)
+                    .map(|index| {
+                        let address = first.wrapping_add(index * effect::SIZE as u32);
+                        Ok(self.read_raw::<{ effect::SIZE }>(address)?.effect())
+                    })
+                    .collect();
+            }
+            Ok(Vec::new())
+        };
+        read().map_err(unreadable("the effects"))
+    }
+
+    // GWA2.au3: GetMorale
+    pub(crate) fn read_morale(&self, of: Member) -> Result<i32> {
+        let agent = self.member_agent(of)?;
+        let read = || -> MemoryResult<_> {
+            let mask = self.read_chain(&[0, 0x18, 0x2C, 0x638])?;
+            let place = 8 + 0xC * (agent.0 & mask);
+            let address = self.memory.follow(
+                self.addresses.base_pointer,
+                &[0, 0x18, 0x2C, 0x62C, place, 0x18],
+            )?;
+            // 40 to 110 in the game
+            at_most(self.memory.read_u32(address)?, 200, address)
+        };
+        let percent = read().map_err(unreadable("the morale"))?;
+        Ok(percent.cast_signed() - 100)
+    }
+
+    // GWA2.au3: GetInstanceUpTime
+    pub(crate) fn read_instance_time(&self) -> Result<Duration> {
+        self.check_loaded()?;
+        let time = self.read_chain(&[0, 0x18, 0x8, 0x1AC]);
+        let time = time.map_err(unreadable("the time on this map"))?;
+        Ok(Duration::from_millis(u64::from(time)))
+    }
+}
+
+impl Raw<{ effect::SIZE }> {
+    fn effect(&self) -> ActiveEffect {
+        ActiveEffect {
+            skill: SkillId(self.u32(effect::SKILL_ID)),
+            duration: Duration::try_from_secs_f32(self.f32(effect::DURATION)).ok(),
+            began: Duration::from_millis(u64::from(self.u32(effect::TIME_STAMP))),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::structures::tests::{check, end};
+    use crate::testing::{FakeGame, put};
+    use gw_core::{Game, HeroId, HeroIndex};
+
+    // Copied from GWA2_Assembly.au3
+    const BAG: &str = "long TypeBag;long index;long ID;\
+        ptr containerItem;long ItemsCount;ptr bagArray;\
+        ptr itemArray;long fakeSlots;long slots;";
+    const ITEM: &str = "long ID;long AgentID;\
+        ptr BagEquiped;ptr Bag;\
+        ptr ModStruct;long ModStructSize;\
+        ptr Customized;long ModelFileID;byte Type;\
+        byte DyeTint;short DyeColor;\
+        short Value;byte unknown38[2];long Interaction;long ModelID;\
+        ptr ModString;ptr NameEnc;ptr NameString;ptr SingleItemName;\
+        byte unknown64[8];short ItemFormula;byte IsMaterialSalvageable;byte unknown75;\
+        short Quantity;byte Equipped;byte Profession;byte Slot;";
+    const EFFECT: &str = "long SkillID;long AttributeLevel;long EffectID;long AgentID;\
+        float Duration;long TimeStamp;";
+
+    #[test]
+    fn fields_are_where_the_original_has_them() {
+        check(
+            BAG,
+            &[
+                ("ID", bag::ID),
+                ("itemArray", bag::ITEM_ARRAY),
+                ("slots", bag::SLOTS),
+            ],
+        );
+        assert_eq!(end(BAG), bag::SIZE);
+        check(
+            ITEM,
+            &[
+                ("ID", item::ID),
+                ("AgentID", item::AGENT_ID),
+                ("ModStruct", item::MOD_STRUCT),
+                ("ModStructSize", item::MOD_STRUCT_SIZE),
+                ("Type", item::TYPE),
+                ("DyeColor", item::DYE_COLOR),
+                ("Interaction", item::INTERACTION),
+                ("ModelID", item::MODEL_ID),
+                ("NameString", item::NAME_STRING),
+                ("Quantity", item::QUANTITY),
+            ],
+        );
+        check(
+            EFFECT,
+            &[
+                ("SkillID", effect::SKILL_ID),
+                ("Duration", effect::DURATION),
+                ("TimeStamp", effect::TIME_STAMP),
+            ],
+        );
+        assert_eq!(end(EFFECT), effect::SIZE);
+    }
+
+    const INVENTORY: u32 = 0x30_0000;
+    const BAGS: u32 = 0x31_0000;
+    const SLOTS: u32 = 0x32_0000;
+    const ITEMS: u32 = 0x33_0000;
+    const TEXTS: u32 = 0x34_0000;
+
+    fn number(bytes: &mut [u8], offset: usize, value: u32) {
+        put(bytes, offset, value.to_le_bytes());
+    }
+
+    fn with_inventory() -> FakeGame {
+        let game = FakeGame::new();
+        // GWA2.au3: GetBagPtr. The context of the items is at 0x40, the bags at 0xF8, the item array at 0xB8
+        game.add(INVENTORY, &[0; 0x100]);
+        game.add(BAGS, &[0; 0x100]);
+        game.set(FakeGame::GAME_CONTEXT + 0x40, INVENTORY);
+        game.set(INVENTORY + 0xF8, BAGS);
+        game
+    }
+
+    fn a_dye() -> Vec<u8> {
+        // Offsets counted by hand in $ITEM_STRUCT_TEMPLATE. All other fields say something else
+        let mut dye = vec![0xEE; 81];
+        number(&mut dye, 0, 0x123);
+        number(&mut dye, 4, 0);
+        number(&mut dye, 16, TEXTS + 0x10);
+        number(&mut dye, 20, 2);
+        put(&mut dye, 32, [10, 0xEE, 12, 0]);
+        number(&mut dye, 40, 0x80001);
+        number(&mut dye, 44, 146);
+        number(&mut dye, 56, TEXTS);
+        put(&mut dye, 76, 250u16.to_le_bytes());
+        dye
+    }
+
+    fn fill_texts(game: &FakeGame) {
+        let mut texts = vec![0; 0x100];
+        put(&mut texts, 0, 2624u16.to_le_bytes());
+        put(&mut texts, 0x10, [9, 1, 0x98, 0x27, 1, 2, 3, 4]);
+        game.add(TEXTS, &texts);
+    }
+
+    #[test]
+    fn a_bag_with_an_item_free_slots_and_one_that_cannot_be_read() {
+        let game = with_inventory();
+        fill_texts(&game);
+        let mut bag = vec![0xEE; 36];
+        number(&mut bag, 8, 77);
+        number(&mut bag, 24, SLOTS);
+        number(&mut bag, 32, 4);
+        game.add(BAGS + 0x1000, &bag);
+        game.set(BAGS + 4 * 2, BAGS + 0x1000);
+        // Empty, the dye, nowhere, empty
+        let mut slots = vec![0; 16];
+        number(&mut slots, 4, ITEMS);
+        number(&mut slots, 8, 0x6666_0000);
+        game.add(SLOTS, &slots);
+        game.add(ITEMS, &a_dye());
+
+        let index = BagIndex::new(2).unwrap();
+        let read = game.client().bag(index).unwrap().unwrap();
+        let dye = Item {
+            id: ItemId(0x123),
+            agent: None,
+            model: ModelId(146),
+            kind: 10,
+            rarity: Some(2624),
+            dye: 12,
+            interaction: 0x80001,
+            quantity: 250,
+            mods: vec![9, 1, 0x98, 0x27, 1, 2, 3, 4],
+        };
+        assert_eq!((read.index, read.id), (index, 77));
+        assert_eq!(read.free, [1, 4]);
+        assert_eq!(read.items, [(2, dye)]);
+
+        let missing = BagIndex::new(3).unwrap();
+        assert_eq!(game.client().bag(missing), Ok(None));
+    }
+
+    #[test]
+    fn an_inventory_that_is_not_there_is_an_error_and_not_empty() {
+        let game = FakeGame::new();
+        let client = game.client();
+        let pack = BagIndex::new(1).unwrap();
+        assert!(client.bag(pack).unwrap_err().is_passing());
+        assert!(client.gold().unwrap_err().is_passing());
+        assert!(client.item_on_ground(AgentId(6)).unwrap_err().is_passing());
+
+        // While a map loads, the old one may still be there
+        let game = with_inventory();
+        assert_eq!(game.client().bag(pack), Ok(None));
+        game.set(FakeGame::INSTANCE_INFO + 4, 2);
+        assert_eq!(game.client().bag(pack), Err(Error::NotLoaded));
+        assert_eq!(game.client().gold(), Err(Error::NotLoaded));
+
+        // The number of slots makes no sense
+        let game = with_inventory();
+        game.add(BAGS + 0x1000, &[0xEE; 36]);
+        game.set(BAGS + 4, BAGS + 0x1000);
+        assert!(game.client().bag(pack).unwrap_err().is_passing());
+    }
+
+    #[test]
+    fn an_item_on_the_ground_is_found_by_its_agent() {
+        let game = with_inventory();
+        fill_texts(&game);
+        // IDs 0 to 3. The place of 1 is empty, 2 cannot be read, and the last one counts too
+        let mut list = vec![0; 16];
+        number(&mut list, 8, 0x6666_0000);
+        number(&mut list, 12, ITEMS);
+        game.add(SLOTS, &list);
+        game.set(INVENTORY + 0xB8, SLOTS);
+        game.set(INVENTORY + 0xC0, 3);
+        let mut dye = a_dye();
+        number(&mut dye, 4, 6);
+        // Without a name and modifiers
+        number(&mut dye, 16, 0);
+        number(&mut dye, 56, 0);
+        game.add(ITEMS, &dye);
+
+        let client = game.client();
+        let item = client.item_on_ground(AgentId(6)).unwrap().unwrap();
+        assert_eq!((item.agent, item.model), (Some(AgentId(6)), ModelId(146)));
+        assert_eq!((item.rarity, item.mods), (None, vec![]));
+        assert_eq!(client.item_on_ground(AgentId(7)), Ok(None));
+        assert_eq!(client.item_on_ground(AgentId(0)), Ok(None));
+    }
+
+    #[test]
+    fn gold_of_the_character_and_in_the_chest() {
+        let game = with_inventory();
+        game.set(BAGS + 0x90, 1_500);
+        game.set(BAGS + 0x94, 250_000);
+        let gold = Gold {
+            carried: 1_500,
+            stored: 250_000,
+        };
+        assert_eq!(game.client().gold(), Ok(gold));
+    }
+
+    #[test]
+    fn effects_are_those_of_the_right_agent() {
+        const LIST: u32 = 0x35_0000;
+        let game = FakeGame::new();
+        let client = game.client();
+        game.set_heroes(&[(AgentId(3), HeroId(4)), (AgentId(4), HeroId(11))]);
+        assert_eq!(client.effects(Member::Player), Ok(vec![]));
+
+        let mut list = vec![0; 2 * 0x24 + 2 * 24];
+        for (index, agent, first, count) in [(0, 3, 24, 1), (1, 2, 0, 1)] {
+            number(&mut list, index * 0x24, agent);
+            number(&mut list, index * 0x24 + 0x14, LIST + 0x48 + first);
+            number(&mut list, index * 0x24 + 0x1C, count);
+        }
+        for (index, skill, seconds, began) in [(0, 2520, 1800f32, 5_000), (1, 1934, 60f32, 7_000)] {
+            let start = 0x48 + 24 * index;
+            number(&mut list, start, skill);
+            put(&mut list, start + 16, seconds.to_le_bytes());
+            number(&mut list, start + 20, began);
+        }
+        game.add(LIST, &list);
+        game.set(FakeGame::WORLD + 0x508, LIST);
+        game.set(FakeGame::WORLD + 0x510, 2);
+
+        let effect = |skill, seconds, began| ActiveEffect {
+            skill: SkillId(skill),
+            duration: Some(Duration::from_secs(seconds)),
+            began: Duration::from_secs(began),
+        };
+        let hero = |index| Member::Hero(HeroIndex::new(index).unwrap());
+        assert_eq!(
+            client.effects(Member::Player),
+            Ok(vec![effect(2520, 1800, 5)])
+        );
+        assert_eq!(client.effects(hero(1)), Ok(vec![effect(1934, 60, 7)]));
+        // In the party, but without effects
+        assert_eq!(client.effects(hero(2)), Ok(vec![]));
+        // Not there is something else than none
+        game.set(FakeGame::GAME_CONTEXT + 0x2C, 0);
+        assert!(client.effects(Member::Player).unwrap_err().is_passing());
+    }
+
+    #[test]
+    fn morale_is_looked_up_by_the_last_bits_of_the_agent() {
+        const LIST: u32 = 0x36_0000;
+        let game = FakeGame::new();
+        // Agent 9 and a mask of 7: place 1
+        game.set_heroes(&[(AgentId(9), HeroId(4))]);
+        let mut list = vec![0; 0x100];
+        // The player is agent 2
+        for (place, percent) in [(2, 85), (1, 110)] {
+            let entry = 0x80 + 0x20 * place;
+            number(&mut list, 0xC * place + 8, LIST + entry as u32);
+            number(&mut list, entry + 0x18, percent);
+        }
+        game.add(LIST, &list);
+        game.set(FakeGame::WORLD + 0x62C, LIST);
+        game.set(FakeGame::WORLD + 0x638, 7);
+        let client = game.client();
+        assert_eq!(client.morale(Member::Player), Ok(-15));
+        let hero = Member::Hero(HeroIndex::new(1).unwrap());
+        assert_eq!(client.morale(hero), Ok(10));
+
+        // Nothing is there yet, or something else
+        game.set(LIST + 0xC * 2 + 8, 0);
+        assert!(client.morale(Member::Player).unwrap_err().is_passing());
+    }
+
+    #[test]
+    fn the_time_on_a_map_is_in_milliseconds() {
+        let game = FakeGame::new();
+        game.add(0x37_0000, &[0; 0x200]);
+        game.set(FakeGame::GAME_CONTEXT + 0x8, 0x37_0000);
+        game.set(0x37_0000 + 0x1AC, 61_500);
+        let time = Ok(Duration::from_millis(61_500));
+        assert_eq!(game.client().instance_time(), time);
+    }
+}

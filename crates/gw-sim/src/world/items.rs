@@ -1,0 +1,453 @@
+//! Items, bags, gold, chests, effects and handing in faction points.
+
+use std::time::Duration;
+
+use gw_core::{
+    ActiveEffect, AgentId, Bag, BagIndex, Command, Error, Faction, Gold, Instance, Item, ItemId,
+    Member, Position, SkillId, range,
+};
+
+use super::{Happened, TALK_RANGE, Value, World};
+use crate::Stuff;
+use crate::unit::{Doing, Role, Unit};
+
+/// Close enough to pick something up. Made up.
+pub(super) const PICK_UP_RANGE: f32 = 100.0;
+const BIGGEST_STACK: u32 = 250;
+/// Morale that is lost with each death, and the lowest.
+const DEATH_PENALTY: i32 = 15;
+const WORST_MORALE: i32 = -60;
+const BEST_MORALE: i32 = 10;
+
+/// A bag with its number, and its slots.
+pub(crate) type SimBag = (BagIndex, Vec<Option<Stuff>>);
+
+pub(super) fn bag_id(index: BagIndex) -> u32 {
+    100 + u32::from(index.number())
+}
+
+/// The bags as they can be read.
+pub(super) fn shown_bags(bags: &[SimBag]) -> Vec<Bag> {
+    let show = |(index, slots): &SimBag| {
+        let mut bag = Bag {
+            index: *index,
+            id: bag_id(*index),
+            free: Vec::new(),
+            items: Vec::new(),
+        };
+        for (slot, stuff) in (1..).zip(slots) {
+            match stuff {
+                Some(stuff) => bag.items.push((slot, stuff.item.clone())),
+                None => bag.free.push(slot),
+            }
+        }
+        bag
+    };
+    bags.iter().map(show).collect()
+}
+
+/// For the scenario and for tests.
+impl World {
+    pub fn set_gold(&mut self, gold: Gold) {
+        self.gold = gold;
+    }
+
+    pub fn gold(&self) -> Gold {
+        self.gold
+    }
+
+    /// How many pieces of a model the character carries. Not those in the storage chest.
+    pub fn carried(&self, model: gw_core::ModelId) -> u32 {
+        let carried = self.bags.iter().filter(|(index, _)| index.number() <= 5);
+        let stuff = carried.flat_map(|(_, slots)| slots.iter().flatten());
+        stuff
+            .filter(|stuff| stuff.item.model == model)
+            .map(|stuff| stuff.item.quantity)
+            .sum()
+    }
+
+    /// Puts something on the ground. With an owner, nobody else can pick it up. Nothing happens while a map loads.
+    pub fn drop_stuff(&mut self, at: Position, stuff: Stuff, owner: Option<AgentId>) {
+        if self.map.loaded {
+            let id = self.new_id();
+            let item = self.new_item();
+            self.units.push(Unit::item(id, item, at, stuff, owner));
+        }
+    }
+
+    /// The items on the ground.
+    pub fn items_on_ground(&self) -> Vec<Item> {
+        let stuff = self.units.iter().filter_map(|unit| match &unit.role {
+            Role::Item { stuff } => Some(stuff.item.clone()),
+            _ => None,
+        });
+        stuff.collect()
+    }
+
+    /// Takes away an item or a chest, as if someone else had taken it.
+    pub fn take_away(&mut self, id: AgentId) {
+        self.units.retain(|unit| {
+            unit.id() != id || !matches!(unit.role, Role::Item { .. } | Role::Chest { .. })
+        });
+    }
+
+    /// Gives an effect to the player.
+    pub fn give_effect(&mut self, skill: SkillId, time: Duration) {
+        self.affect(0, skill, time);
+    }
+
+    pub fn end_effects(&mut self) {
+        for unit in &mut self.units {
+            unit.effects.clear();
+        }
+    }
+
+    /// Morale of the player, or of a hero by its place.
+    pub fn set_morale(&mut self, of: Member, percent: i32) {
+        if let Some(unit) = self.units.get_mut(member_place(of)) {
+            unit.morale = percent;
+        }
+    }
+
+    /// Puts a stack or a single item into the first free slot of these bags. False if there is none.
+    pub(crate) fn put_away(&mut self, mut stuff: Stuff, storage: bool) -> bool {
+        stuff.item.agent = None;
+        if stuff.item.id == ItemId(0) {
+            stuff.item.id = self.new_item();
+        }
+        let is_right = |index: BagIndex| match storage {
+            true => index.number() >= 8,
+            // The equipment pack only takes what is put there by hand
+            false => index.number() <= 4,
+        };
+        let bags = self.bags.iter_mut().filter(|(index, _)| is_right(*index));
+        let mut slots: Vec<_> = bags.flat_map(|(_, slots)| slots).collect();
+        if stuff.item.is_stackable() {
+            let mut others = slots.iter_mut().filter_map(|slot| slot.as_mut());
+            let other = others.find(|other| {
+                other.item.model == stuff.item.model
+                    && other.item.quantity + stuff.item.quantity <= BIGGEST_STACK
+            });
+            if let Some(other) = other {
+                other.item.quantity += stuff.item.quantity;
+                return true;
+            }
+        }
+        match slots.iter_mut().find(|slot| slot.is_none()) {
+            Some(slot) => {
+                **slot = Some(stuff);
+                true
+            }
+            None => false,
+        }
+    }
+}
+
+pub(super) fn member_place(of: Member) -> usize {
+    match of {
+        Member::Player => 0,
+        Member::Hero(index) => usize::from(index.number()),
+    }
+}
+
+/// Commands and what comes of them.
+impl World {
+    fn new_item(&mut self) -> ItemId {
+        self.next_item += 1;
+        ItemId(self.next_item)
+    }
+
+    fn slot_of(&mut self, item: ItemId) -> Result<&mut Option<Stuff>, &'static str> {
+        let mut slots = self.bags.iter_mut().flat_map(|(_, slots)| slots);
+        slots
+            .find(|slot| slot.as_ref().is_some_and(|stuff| stuff.item.id == item))
+            .ok_or("there is no such item in the bags")
+    }
+
+    /// Fails with the reason if it is not possible, also for commands that are not about items.
+    pub(super) fn change_items(&mut self, command: &Command) -> Result<(), &'static str> {
+        match *command {
+            Command::UseItem(item) => self.use_item(item),
+            Command::PickUp(id) => {
+                let unit = self.find(id).ok_or("there is no such agent")?;
+                if !matches!(self.units[unit].role, Role::Item { .. }) {
+                    return Err("it is not an item");
+                }
+                self.living_player()?.doing = Doing::PickUp(id);
+                Ok(())
+            }
+            Command::GoToObject(id) => {
+                let unit = self.find(id).ok_or("there is no such agent")?;
+                if !matches!(self.units[unit].role, Role::Chest { .. }) {
+                    return Err("it cannot be used");
+                }
+                self.living_player()?.doing = Doing::GoTo(id);
+                Ok(())
+            }
+            Command::OpenChest => self.open_chest(),
+            Command::DropItem { item, count } => {
+                self.living_player()?;
+                let slot = self.slot_of(item)?;
+                let mut stuff = take(slot, count).ok_or("there are not that many")?;
+                stuff.item.id = self.new_item();
+                self.drop_stuff(self.units[0].agent.position, stuff, None);
+                Ok(())
+            }
+            Command::MoveItem { item, bag, slot } => {
+                let to = self
+                    .bags
+                    .iter()
+                    .position(|(index, _)| bag_id(*index) == bag);
+                let to = to.ok_or("there is no such bag")?;
+                let slot = usize::from(slot).wrapping_sub(1);
+                if slot >= self.bags[to].1.len() {
+                    return Err("there is no such slot");
+                }
+                let stuff = self.slot_of(item)?.take();
+                let other = std::mem::replace(&mut self.bags[to].1[slot], stuff);
+                if let Some(other) = other {
+                    self.put_away(other, false);
+                }
+                Ok(())
+            }
+            Command::EquipItem(item) => self.slot_of(item).map(|_| ()),
+            Command::ChangeGold(gold) => {
+                if self.map.instance != Instance::Outpost {
+                    return Err("only possible in outposts");
+                }
+                if gold.carried + gold.stored != self.gold.carried + self.gold.stored {
+                    return Err("there would be more or less gold than before");
+                }
+                if gold.carried > Gold::MOST_CARRIED || gold.stored > Gold::MOST_STORED {
+                    return Err("there would be too much gold in one place");
+                }
+                self.gold = gold;
+                Ok(())
+            }
+            Command::DonateFaction(faction) => self.take_donation(faction),
+            Command::DropBundle => {
+                let player = self.living_player()?;
+                let at = player.agent.position;
+                let bundle = player.bundle.take().ok_or("the player carries nothing")?;
+                player.agent.weapon_type = 1;
+                self.drop_stuff(at, bundle, None);
+                Ok(())
+            }
+            _ => Err("it is not about items"),
+        }
+    }
+
+    fn use_item(&mut self, item: ItemId) -> Result<(), &'static str> {
+        self.living_player()?;
+        let slot = self.slot_of(item)?;
+        let used = match slot {
+            Some(stuff) if stuff.is_lasting => stuff.clone(),
+            slot => take(slot, 1).ok_or("there is nothing left of it")?,
+        };
+        let party = self.party_size();
+        for (skill, time) in &used.effects {
+            for index in 0..party {
+                self.affect(index, *skill, *time);
+            }
+        }
+        if let Some(morale) = used.morale {
+            let members = if morale.for_party { party } else { 1 };
+            for unit in &mut self.units[..members] {
+                unit.morale = (unit.morale + morale.percent).min(BEST_MORALE);
+            }
+        }
+        Ok(())
+    }
+
+    fn affect(&mut self, index: usize, skill: SkillId, time: Duration) {
+        let began = self.now - self.arrived_at;
+        if let Some(unit) = self.units.get_mut(index) {
+            unit.effects.retain(|effect| effect.skill != skill);
+            unit.effects.push(ActiveEffect {
+                skill,
+                duration: Some(time),
+                began,
+            });
+        }
+    }
+
+    /// The player has come to an item it was told to pick up.
+    pub(super) fn pick_up(&mut self, id: AgentId) {
+        let Some(index) = self.find(id) else {
+            return;
+        };
+        let me = self.units[0].id();
+        let result = match &self.units[index].role {
+            Role::Item { stuff } => {
+                let owner = self.units[index].agent.owner;
+                if owner.is_some_and(|owner| owner != me) {
+                    Err("the item belongs to someone else")
+                } else {
+                    Ok(stuff.clone())
+                }
+            }
+            _ => Err("it is not an item"),
+        };
+        let result = result.and_then(|stuff| {
+            if stuff.is_bundle {
+                self.units[0].agent.weapon_type = 0;
+                self.units[0].bundle = Some(stuff);
+            } else if stuff.item.model == Stuff::MONEY {
+                if self.gold.carried + stuff.item.quantity > Gold::MOST_CARRIED {
+                    return Err("the purse is full");
+                }
+                self.gold.carried += stuff.item.quantity;
+            } else if !self.put_away(stuff, false) {
+                return Err("the bags are full");
+            }
+            Ok(())
+        });
+        match result {
+            Ok(()) => {
+                self.units.remove(index);
+                self.happened(Happened::PickedUp(id));
+            }
+            Err(reason) => self.happened(Happened::Refused {
+                command: Command::PickUp(id),
+                reason,
+            }),
+        }
+    }
+
+    fn open_chest(&mut self) -> Result<(), &'static str> {
+        self.living_player()?;
+        let index = self.in_front_of.and_then(|id| self.find(id));
+        let index = index
+            .filter(|&index| self.units[0].distance_to(&self.units[index]) <= TALK_RANGE)
+            .ok_or("the player is not in front of a chest")?;
+        let Role::Chest { inside } = &mut self.units[index].role else {
+            return Err("it is not a chest");
+        };
+        let Some(content) = inside.take() else {
+            return Err("the chest is open already");
+        };
+        let mut slots = self.bags.iter_mut().flat_map(|(_, slots)| slots);
+        let picks = slots.find(|slot| {
+            slot.as_ref()
+                .is_some_and(|stuff| stuff.item.model == Stuff::LOCKPICK)
+        });
+        if picks.and_then(|slot| take(slot, 1)).is_none() {
+            self.units[index].role = Role::Chest {
+                inside: Some(content),
+            };
+            return Err("there is no lockpick");
+        }
+        let id = self.units[index].id();
+        let at = self.units[index].agent.position;
+        for (number, stuff) in content.into_iter().enumerate() {
+            let at = at.towards(number as f32, range::ADJACENT);
+            let me = self.units[0].id();
+            self.drop_stuff(at, stuff, Some(me));
+        }
+        self.happened(Happened::ChestOpened(id));
+        Ok(())
+    }
+
+    fn take_donation(&mut self, faction: Faction) -> Result<(), &'static str> {
+        let npc = self.talking_to.and_then(|npc| self.find(npc));
+        let npc = npc
+            .filter(|&npc| self.units[0].distance_to(&self.units[npc]) <= TALK_RANGE)
+            .ok_or("no dialog is open")?;
+        if !matches!(self.units[npc].role, Role::Npc { takes, .. } if takes == Some(faction)) {
+            return Err("the NPC does not take these points");
+        }
+        let points = match faction {
+            Faction::Kurzick => &mut self.factions.kurzick,
+            Faction::Luxon => &mut self.factions.luxon,
+        };
+        *points = points
+            .checked_sub(Command::DONATION)
+            .ok_or("there are not enough points")?;
+        Ok(())
+    }
+
+    pub(super) fn worsen_morale(&mut self, index: usize) {
+        let unit = &mut self.units[index];
+        unit.morale = (unit.morale - DEATH_PENALTY).max(WORST_MORALE);
+    }
+
+    /// Effects whose time is over are gone.
+    pub(super) fn end_old_effects(&mut self) {
+        let time = self.now - self.arrived_at;
+        for unit in &mut self.units {
+            unit.effects.retain(|effect| {
+                let end = effect.duration.map(|duration| effect.began + duration);
+                end.is_none_or(|end| end > time)
+            });
+        }
+    }
+}
+
+/// Takes some pieces off a stack. `None` if there are not that many.
+fn take(slot: &mut Option<Stuff>, count: u32) -> Option<Stuff> {
+    let stuff = slot.as_mut()?;
+    let left = stuff.item.quantity.checked_sub(count)?;
+    if left == 0 {
+        return slot.take();
+    }
+    stuff.item.quantity = left;
+    let mut taken = stuff.clone();
+    taken.item.quantity = count;
+    Some(taken)
+}
+
+/// What can be read.
+impl World {
+    pub(crate) fn read_bag(&self, index: BagIndex) -> gw_core::Result<Option<Bag>> {
+        let late = self.late(Value::Bags)?;
+        self.check_loaded(late)?;
+        let bags = match late {
+            Some(view) => view.bags.clone(),
+            None => shown_bags(&self.bags),
+        };
+        Ok(bags.into_iter().find(|bag| bag.index == index))
+    }
+
+    pub(crate) fn read_item_on_ground(&self, agent: AgentId) -> gw_core::Result<Option<Item>> {
+        self.check(Value::ItemOnGround)?;
+        self.check_loaded(None)?;
+        let unit = self.find(agent).map(|index| &self.units[index]);
+        Ok(unit.and_then(|unit| match &unit.role {
+            Role::Item { stuff } => Some(stuff.item.clone()),
+            _ => None,
+        }))
+    }
+
+    pub(crate) fn read_gold(&self) -> gw_core::Result<Gold> {
+        let late = self.late(Value::Gold)?;
+        self.check_loaded(late)?;
+        Ok(late.map_or(self.gold, |view| view.gold))
+    }
+
+    pub(crate) fn read_effects(&self, of: Member) -> gw_core::Result<Vec<ActiveEffect>> {
+        let late = self.late(Value::Effects)?;
+        self.check_loaded(late)?;
+        let index = member_place(of);
+        let missing = || Error::Unreadable(format!("the effects of member {index}"));
+        match late {
+            Some(view) => view.effects.get(index).cloned().ok_or_else(missing),
+            None if index < self.party_size() => Ok(self.units[index].effects.clone()),
+            None => Err(missing()),
+        }
+    }
+
+    pub(crate) fn read_morale(&self, of: Member) -> gw_core::Result<i32> {
+        self.check(Value::Morale)?;
+        self.check_loaded(None)?;
+        let index = member_place(of);
+        if index >= self.party_size() {
+            return Err(Error::Unreadable(format!("the morale of member {index}")));
+        }
+        Ok(self.units[index].morale)
+    }
+
+    pub(crate) fn read_instance_time(&self) -> gw_core::Result<Duration> {
+        self.check_loaded(None)?;
+        Ok(self.now - self.arrived_at)
+    }
+}

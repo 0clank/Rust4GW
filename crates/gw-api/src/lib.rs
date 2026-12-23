@@ -4,6 +4,7 @@ pub mod agents;
 pub mod builds;
 pub mod client;
 pub mod clients;
+pub mod items;
 pub mod map;
 pub mod npc;
 pub mod party;

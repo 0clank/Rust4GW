@@ -162,7 +162,7 @@ impl World {
         Ok(self.history.get(after.saturating_sub(1)))
     }
 
-    fn check_loaded(&self, view: Option<&View>) -> Result<()> {
+    pub(super) fn check_loaded(&self, view: Option<&View>) -> Result<()> {
         let map = view.map_or(self.map, |view| view.map);
         if map.loaded {
             Ok(())
@@ -222,6 +222,9 @@ impl World {
             builds: self.builds().collect(),
             vanquish: self.vanquish(),
             factions: self.factions,
+            bags: super::items::shown_bags(&self.bags),
+            gold: self.gold,
+            effects: party.iter().map(|unit| unit.effects.clone()).collect(),
         }
     }
 
