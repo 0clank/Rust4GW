@@ -43,13 +43,17 @@ pub enum Page {
     Steps,
     Log,
     Settings,
+    Teams,
     Items,
     Games,
 }
 
 impl Page {
     fn is_settings(self) -> bool {
-        matches!(self, Self::Settings | Self::Items | Self::Games)
+        matches!(
+            self,
+            Self::Settings | Self::Teams | Self::Items | Self::Games
+        )
     }
 }
 
@@ -74,6 +78,9 @@ pub struct HubView {
     pub shown_build: HashMap<PathBuf, usize>,
     /// The template code that was just copied.
     pub copied: Option<String>,
+    /// A hero is being chosen: in place of this one, or for the next free place.
+    pub chooses_hero: Option<Option<usize>>,
+    pub hero_search: Entity<Search>,
     is_closing: bool,
 }
 
@@ -124,7 +131,9 @@ impl HubView {
                 .unwrap_or(true)
         });
 
-        let search = cx.new(Search::new);
+        let search = cx.new(|cx| Search::new("search", "Search bots", cx));
+        let hero_search = cx.new(|cx| Search::new("search-heroes", "Search heroes", cx));
+        cx.observe(&hero_search, |_, _, cx| cx.notify()).detach();
         cx.observe(&search, |this, search, cx| {
             this.bots.search_for(search.read(cx).text());
             this.left.scroll_to_item(0);
@@ -154,6 +163,8 @@ impl HubView {
             show_districts: false,
             shown_build: HashMap::new(),
             copied: None,
+            chooses_hero: None,
+            hero_search,
             is_closing: false,
         }
     }
@@ -639,6 +650,7 @@ impl HubView {
         let tabs: &[_] = match self.page.is_settings() {
             true => &[
                 ("page-settings", "Runs", Page::Settings),
+                ("page-teams", "Teams", Page::Teams),
                 ("page-items", "Items", Page::Items),
                 ("page-games", "Games", Page::Games),
             ],
@@ -650,8 +662,12 @@ impl HubView {
             ],
         };
         let tabs = tabs.iter().map(|&(id, label, page)| {
-            style::tab(id, label, self.page == page)
-                .on_click(Self::on_view(cx, move |this| this.page = page))
+            style::tab(id, label, self.page == page).on_click(Self::on_view(cx, move |this| {
+                match page {
+                    Page::Teams => this.show_teams(),
+                    _ => this.page = page,
+                }
+            }))
         });
         div()
             .flex_none()
@@ -677,6 +693,7 @@ impl HubView {
                 (format!("steps page {bot}"), self.steps_page(cx))
             }
             Page::Settings => ("settings page".into(), self.settings_page(cx)),
+            Page::Teams => ("teams page".into(), self.teams_page(cx)),
             Page::Items => ("items page".into(), self.items_page(cx)),
             Page::Games => ("games page".into(), self.games_page(cx)),
         };

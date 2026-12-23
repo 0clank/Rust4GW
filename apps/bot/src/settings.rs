@@ -1,6 +1,6 @@
 //! Personal settings, in `conf/window.json`. Not in git.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use gw_api::travel::Districts;
@@ -179,6 +179,9 @@ pub struct Settings {
     pub loot_file: Option<String>,
     /// The variant chosen for a bot, by its path from the folder `bots` on.
     pub variants: BTreeMap<String, String>,
+    /// Bots that play with the user's own team in place of theirs, by their path from the folder `bots` on.
+    // BotsHub.au3: team.automatic_team_setup
+    pub own_teams: BTreeSet<String>,
     /// By the name of the campaign.
     pub campaigns: BTreeMap<String, CampaignSettings>,
     /// The programs of the game that can be started from here. Each is in a folder of its own.
@@ -195,7 +198,7 @@ pub struct Settings {
 }
 
 impl Settings {
-    /// For the next run, without the variant, the teams and what is in the file of the loot settings.
+    /// For the next run, without the variant, whose team plays, the teams and what is in the file of the loot settings.
     pub fn choices(&self) -> Choices {
         let mode = match self.mode {
             ModeChoice::Normal => Difficulty::Normal,

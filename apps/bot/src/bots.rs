@@ -52,6 +52,8 @@ pub struct Found {
     pub bots: Vec<BotFile>,
     /// The user's own.
     pub teams: Teams,
+    /// Why their file cannot be used.
+    pub teams_problem: Option<String>,
     /// Names of the files with loot settings that the user has, sorted.
     pub loot_files: Vec<String>,
     pub problems: Vec<String>,

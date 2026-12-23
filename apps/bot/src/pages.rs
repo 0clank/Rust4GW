@@ -504,7 +504,7 @@ pub fn part() -> Div {
 }
 
 /// Settings that belong together.
-fn settings(name: &'static str) -> Div {
+pub fn settings(name: &'static str) -> Div {
     div().flex_none().flex().flex_col().child(heading(name))
 }
 
