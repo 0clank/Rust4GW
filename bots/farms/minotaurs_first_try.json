@@ -1,0 +1,20 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "First try: three groups of minotaurs",
+	"category": "Farms",
+	"description": "A short run to check the program in the game: leaves Augury Rock, kills the first three groups of minotaurs in Prophet's Path and goes back. Before you start, put together a party with your heroes. Your own build should work when its skills are simply used from 1 to 8, without combos. The bot does not change your party or any build.",
+	"duration": 3,
+	"max_duration": 8,
+	"start": "AUGURY_ROCK",
+	"mode": "normal",
+	"party": {"team": "keep"},
+	"fight": {"range": 1500, "chests": false},
+	"actions": [
+		{"do": "run", "points": [[-17071, -1065], [-18069, -1026], [-18853, -444]]},
+		{"do": "exit", "at": [-20100, -400], "map": "PROPHETS_PATH"},
+		{"do": "clear", "note": "Minotaurs 1", "at": [18870, -6]},
+		{"do": "clear", "note": "Minotaurs 2", "at": [18828, 2201]},
+		{"do": "clear", "note": "Minotaurs 3", "at": [17106, 1459]}
+	]
+}
