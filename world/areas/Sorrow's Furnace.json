@@ -1,0 +1,41 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Sorrow's Furnace",
+  "campaign": "Prophecies",
+  "region": "Southern Shiverpeaks",
+  "type": "Explorable area",
+  "exits": [
+    "Grenth's Footprint"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Sorrow's_Furnace",
+  "foes": [
+    {"name": "Dredge Brute", "levels": [[24, 26]], "file": "Dredge Brute/level 24.json"},
+    {"name": "Dredge Spirit Guard", "levels": [[24, 26]], "file": "Dredge Spirit Guard/level 24.json"},
+    {"name": "Dredge Scout", "levels": [[24, 26]], "file": "Dredge Scout/level 24.json"},
+    {"name": "Dredge Spirit Caller", "levels": [[24, 26]], "file": "Dredge Spirit Caller/level 24.json"},
+    {"name": "Dredge Shaman", "levels": [[24, 26]], "file": "Dredge Shaman/level 24.json"},
+    {"name": "Dredge Spirit Keeper", "levels": [[24, 26]], "file": "Dredge Spirit Keeper/level 24.json"},
+    {"name": "Summit Deep Knight", "levels": [[24, 26]], "file": "Summit Deep Knight/level 24.json"},
+    {"name": "Summit Surveyor", "levels": [[24, 26]], "file": "Summit Surveyor/level 24.json"},
+    {"name": "Priest of Sorrows", "levels": [[24, 26]], "file": "Priest of Sorrows/level 24.json"},
+    {"name": "Summit Dark Binder", "levels": [[24, 26]], "file": "Summit Dark Binder/level 24.json"},
+    {"name": "Summit Taskmaster", "levels": [[24, 26]], "file": "Summit Taskmaster/level 24.json"},
+    {"name": "Summit Warden", "levels": [[24, 26]], "file": "Summit Warden/level 24.json"},
+    {"name": "Siege Ice Golem", "levels": [[24, 26]], "file": "Siege Ice Golem/level 24.json"},
+    {"name": "Enslaved Ettin", "levels": [[24, 26]], "file": "Enslaved Ettin/level 24.json"},
+    {"name": "Furnace Guardian", "levels": [[28, 30]], "file": "Furnace Guardian/level 28.json"},
+    {"name": "Grognard Gravelhead", "levels": [[28, 30]], "boss": true, "file": "Grognard Gravelhead/level 28.json"},
+    {"name": "Tanzit Razorstone", "levels": [[28, 30]], "boss": true, "file": "Tanzit Razorstone/level 28.json"},
+    {"name": "Drago Stoneherder", "levels": [[28, 30]], "boss": true, "file": "Drago Stoneherder/level 28.json"},
+    {"name": "Tarnok Forgerunner", "levels": [[28, 30]], "boss": true, "file": "Tarnok Forgerunner/level 28.json"},
+    {"name": "Brohn Stoneheart", "levels": [[28, 30]], "boss": true, "file": "Brohn Stoneheart/level 28.json"},
+    {"name": "Gardock Stonesoul", "levels": [[28, 30]], "boss": true, "file": "Gardock Stonesoul/level 28.json"},
+    {"name": "Gordac Fleshweaver", "levels": [[28, 30]], "boss": true, "file": "Gordac Fleshweaver/level 28.json"},
+    {"name": "Villnar Painforge", "levels": [[28, 30]], "boss": true, "file": "Villnar Painforge/level 28.json"},
+    {"name": "Garbok Handsmasher", "levels": [[28, 30]], "boss": true, "file": "Garbok Handsmasher/level 28.json"},
+    {"name": "Vokur Grimshackles", "levels": [[28, 30]], "boss": true, "file": "Vokur Grimshackles/level 28.json"},
+    {"name": "Galigord Stonestrike", "levels": [[28, 30]], "boss": true, "file": "Galigord Stonestrike/level 28.json"},
+    {"name": "Runar Brimstone", "levels": [[28, 30]], "boss": true, "file": "Runar Brimstone/level 28.json"}
+  ]
+}

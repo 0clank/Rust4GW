@@ -1,0 +1,10 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Golem Tutorial Simulation",
+  "campaign": "Prophecies",
+  "region": "Maguuma Jungle",
+  "type": "Explorable area",
+  "source": "https://wiki.guildwars.com/wiki/Golem_Tutorial_Simulation",
+  "foes": []
+}

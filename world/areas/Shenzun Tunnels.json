@@ -1,0 +1,36 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Shenzun Tunnels",
+  "campaign": "Factions",
+  "region": "Kaineng City",
+  "type": "Explorable area",
+  "vanquish": 240,
+  "exits": [
+    "Maatu Keep",
+    "Nahpui Quarter",
+    "Sunjiang District",
+    "Tahnnakai Temple",
+    "Xaquang Skyway"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Shenzun_Tunnels",
+  "foes": [
+    {"name": "Afflicted Warrior", "levels": [[20, 26]], "file": "Afflicted Warrior/level 14.json"},
+    {"name": "Afflicted Ranger", "levels": [[20, 26]], "file": "Afflicted Ranger/level 14.json"},
+    {"name": "Afflicted Monk", "levels": [[20, 26]], "file": "Afflicted Monk/level 14.json"},
+    {"name": "Afflicted Necromancer", "levels": [[20, 26]], "file": "Afflicted Necromancer/level 14.json"},
+    {"name": "Afflicted Mesmer", "levels": [[20, 26]], "file": "Afflicted Mesmer/level 10.json"},
+    {"name": "Afflicted Elementalist", "levels": [[20, 26]], "file": "Afflicted Elementalist/level 10.json"},
+    {"name": "Afflicted Assassin", "levels": [[20, 26]], "file": "Afflicted Assassin/level 14.json"},
+    {"name": "Afflicted Ritualist", "levels": [[20, 26]], "file": "Afflicted Ritualist/level 12.json"},
+    {"name": "Am Fah Marksman", "levels": [[20, 26]], "file": "Am Fah Marksman/level 20.json"},
+    {"name": "Am Fah Healer", "levels": [[20, 26]], "file": "Am Fah Healer/level 20.json"},
+    {"name": "Am Fah Necromancer", "levels": [[20, 26]], "file": "Am Fah Necromancer/level 20.json"},
+    {"name": "Am Fah Assassin", "levels": [[20, 26]], "file": "Am Fah Assassin/level 20.json"},
+    {"name": "The Afflicted Li Yun", "levels": [[24, 30]], "boss": true, "file": "The Afflicted Li Yun/level 24.json"},
+    {"name": "The Afflicted Kam", "levels": [[24, 30]], "boss": true, "file": "The Afflicted Kam/level 24.json"},
+    {"name": "Rien, the Martyr", "levels": [[24, 30]], "boss": true, "file": "Rien the Martyr/level 24.json"},
+    {"name": "Lou, of the Knives", "levels": [[24, 30]], "boss": true, "file": "Lou of the Knives/level 24.json"},
+    {"name": "Cho, Spirit Empath", "levels": [[24, 30]], "boss": true, "file": "Cho Spirit Empath/level 24.json"}
+  ]
+}

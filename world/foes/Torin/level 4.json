@@ -1,0 +1,34 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Torin",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [4, 22]
+    ],
+    "maps": [
+      "Regent Valley"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "\"Watch Yourself!\""
+      },
+      {
+        "name": "Bonetti's Defense"
+      },
+      {
+        "name": "Healing Signet"
+      },
+      {
+        "name": "Wild Blow"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Torin"
+  }
+}

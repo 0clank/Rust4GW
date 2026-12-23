@@ -21,6 +21,7 @@
     "armor": {
       "all": 60
     },
+    "creature": "Insect",
     "skills": [
       {
         "name": "Aura of Thorns"

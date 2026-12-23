@@ -1,0 +1,60 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Bog Skale Blighter",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [17, 25]
+    ],
+    "maps": [
+      "Scoundrel's Rise",
+      "Stingray Strand",
+      "Tears of the Fallen",
+      "The Black Curtain"
+    ],
+    "attributes": {
+      "Curses": 13,
+      "Death Magic": 9,
+      "Soul Reaping": 12
+    },
+    "hard_attributes": {
+      "Curses": 20,
+      "Death Magic": 18,
+      "Soul Reaping": 16
+    },
+    "armor": {
+      "blunt": 43,
+      "cold": 73,
+      "earth": 43,
+      "fire": 43,
+      "lightning": 43,
+      "piercing": 43,
+      "slashing": 43
+    },
+    "creature": "Skale",
+    "resists": [
+      "cold"
+    ],
+    "skills": [
+      {
+        "name": "Chilblains"
+      },
+      {
+        "name": "Price of Failure"
+      },
+      {
+        "name": "Putrid Explosion"
+      },
+      {
+        "name": "Soul Barbs"
+      },
+      {
+        "name": "Spiteful Spirit",
+        "only": "hard mode"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Bog_Skale_Blighter"
+  }
+}

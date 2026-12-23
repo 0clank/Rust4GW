@@ -1,0 +1,44 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Reaper of Destruction",
+    "model": null,
+    "profession": "dervish",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Raven's Point"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Destroyer",
+    "skills": [
+      {
+        "name": "Banishing Strike"
+      },
+      {
+        "name": "Crippling Victory"
+      },
+      {
+        "name": "Heart of Fury"
+      },
+      {
+        "name": "Heart of Holy Flame"
+      },
+      {
+        "name": "Mystic Sweep"
+      },
+      {
+        "name": "Wounding Strike"
+      },
+      {
+        "name": "Burning Immunity"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Reaper_of_Destruction"
+  }
+}

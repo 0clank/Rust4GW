@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Taskmaster Durgon",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Vloxen Excavations"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Dwarf",
+    "skills": [
+      {
+        "name": "Dwarven Battle Stance"
+      },
+      {
+        "name": "Endure Pain"
+      },
+      {
+        "name": "Enraging Charge"
+      },
+      {
+        "name": "Healing Signet"
+      },
+      {
+        "name": "Staggering Blow"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Taskmaster_Durgon"
+  }
+}

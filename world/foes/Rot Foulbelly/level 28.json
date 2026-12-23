@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Rot Foulbelly",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Melandru's Hope"
+    ],
+    "attributes": {
+      "Blood Magic": 19,
+      "Curses": 15
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Wallow",
+    "skills": [
+      {
+        "name": "Fetid Ground"
+      },
+      {
+        "name": "Vampiric Bite"
+      },
+      {
+        "name": "Vampiric Gaze"
+      },
+      {
+        "name": "Weaken Knees"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Rot_Foulbelly"
+  }
+}

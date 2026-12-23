@@ -1,0 +1,42 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Katye Bloodburner",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Sacnoth Valley"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Charr",
+    "note": "With the second profession elementalist.",
+    "skills": [
+      {
+        "name": "Life Siphon"
+      },
+      {
+        "name": "Life Transfer"
+      },
+      {
+        "name": "Signet of Lost Souls"
+      },
+      {
+        "name": "Fire Storm"
+      },
+      {
+        "name": "Mark of Rodgort"
+      },
+      {
+        "name": "Meteor Shower"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Katye_Bloodburner"
+  }
+}

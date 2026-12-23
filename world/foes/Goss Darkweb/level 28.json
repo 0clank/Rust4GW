@@ -1,0 +1,39 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Goss Darkweb",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Abaddon's Mouth"
+    ],
+    "attributes": {
+      "Blood Magic": 16
+    },
+    "hard_attributes": {
+      "Blood Magic": 20
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Dryder",
+    "skills": [
+      {
+        "name": "Life Siphon"
+      },
+      {
+        "name": "Shadow Strike"
+      },
+      {
+        "name": "Soul Leech"
+      },
+      {
+        "name": "Strip Enchantment"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Goss_Darkweb"
+  }
+}

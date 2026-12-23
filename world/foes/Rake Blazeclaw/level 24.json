@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Rake Blazeclaw",
+    "model": null,
+    "profession": "assassin",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Rragar's Menagerie"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Charr",
+    "skills": [
+      {
+        "name": "Critical Defenses"
+      },
+      {
+        "name": "Golden Lotus Strike"
+      },
+      {
+        "name": "Golden Skull Strike"
+      },
+      {
+        "name": "Shadow Refuge"
+      },
+      {
+        "name": "Way of Perfection"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Rake_Blazeclaw"
+  }
+}

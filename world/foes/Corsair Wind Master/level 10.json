@@ -1,0 +1,71 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Corsair Wind Master",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [10, null],
+      [21, 26]
+    ],
+    "maps": [
+      "Barbarous Shore",
+      "Dajkah Inlet",
+      "Marga Coast",
+      "Moddok Crevice",
+      "The Battle of Jahai",
+      "The Floodplain of Mahnkelon"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 63
+    },
+    "creature": "Human",
+    "note": "The armor is that at level 21.",
+    "skills": [
+      {
+        "name": "Aura of Restoration",
+        "only": "Nightfall"
+      },
+      {
+        "name": "Elemental Attunement",
+        "only": "Nightfall"
+      },
+      {
+        "name": "Immolate",
+        "only": "Nightfall"
+      },
+      {
+        "name": "Rust",
+        "only": "Nightfall"
+      },
+      {
+        "name": "Steam",
+        "only": "Nightfall"
+      },
+      {
+        "name": "Air Attunement",
+        "only": "Bonus Mission Pack"
+      },
+      {
+        "name": "Enervating Charge",
+        "only": "Bonus Mission Pack"
+      },
+      {
+        "name": "Lightning Javelin",
+        "only": "Bonus Mission Pack"
+      },
+      {
+        "name": "Lightning Strike",
+        "only": "Bonus Mission Pack"
+      },
+      {
+        "name": "Ride the Lightning",
+        "only": "Bonus Mission Pack"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Corsair_Wind_Master"
+  }
+}

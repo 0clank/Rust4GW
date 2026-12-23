@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Jerneh Nightbringer",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [25, 30]
+    ],
+    "maps": [
+      "The Floodplain of Mahnkelon"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Skale",
+    "skills": [
+      {
+        "name": "Rotting Flesh"
+      },
+      {
+        "name": "Tainted Flesh"
+      },
+      {
+        "name": "Vile Touch"
+      },
+      {
+        "name": "Well of Blood"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Jerneh_Nightbringer"
+  }
+}

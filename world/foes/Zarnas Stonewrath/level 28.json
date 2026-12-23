@@ -1,0 +1,39 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Zarnas Stonewrath",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Arborstone"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Elemental",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Gale"
+      },
+      {
+        "name": "Shockwave"
+      },
+      {
+        "name": "Stone Daggers"
+      },
+      {
+        "name": "Teinai's Wind"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Zarnas_Stonewrath"
+  }
+}

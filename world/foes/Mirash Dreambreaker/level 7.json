@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Mirash Dreambreaker",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [7, 26]
+    ],
+    "maps": [
+      "The Breach"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Charr",
+    "skills": [
+      {
+        "name": "Energy Burn"
+      },
+      {
+        "name": "Ether Feast"
+      },
+      {
+        "name": "Illusion of Haste"
+      },
+      {
+        "name": "Mantra of Flame"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Mirash_Dreambreaker"
+  }
+}

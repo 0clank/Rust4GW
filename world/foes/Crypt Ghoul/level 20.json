@@ -1,0 +1,52 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Crypt Ghoul",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Cathedral of Flames"
+    ],
+    "attributes": {
+      "Strength": 15
+    },
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 100,
+      "cold": 80,
+      "earth": 80,
+      "fire": 80,
+      "lightning": 80,
+      "piercing": 100,
+      "slashing": 100
+    },
+    "creature": "Zombie",
+    "weak_to": [
+      "holy"
+    ],
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Enraging Charge"
+      },
+      {
+        "name": "Hamstring"
+      },
+      {
+        "name": "Headbutt"
+      },
+      {
+        "name": "Savage Slash"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Crypt_Ghoul"
+  }
+}

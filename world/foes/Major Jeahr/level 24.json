@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Major Jeahr",
+    "model": null,
+    "profession": "assassin",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Dejarin Estate"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Assassin's Remedy"
+      },
+      {
+        "name": "Death Blossom"
+      },
+      {
+        "name": "Golden Fox Strike"
+      },
+      {
+        "name": "Way of the Assassin"
+      },
+      {
+        "name": "Wild Strike"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Major_Jeahr"
+  }
+}

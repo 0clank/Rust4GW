@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Scaar Sternclaw",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [9, 27]
+    ],
+    "maps": [
+      "Ruins of Surmia"
+    ],
+    "attributes": {
+      "Healing Prayers": 5,
+      "Smiting Prayers": 9
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Charr",
+    "skills": [
+      {
+        "name": "Bane Signet"
+      },
+      {
+        "name": "Banish"
+      },
+      {
+        "name": "Heal Area"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Scaar_Sternclaw"
+  }
+}

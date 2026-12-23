@@ -1,0 +1,42 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Forgotten Cursebearer",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Dunes of Despair",
+      "Elona Reach",
+      "The Dragon's Lair",
+      "Thirsty River"
+    ],
+    "attributes": {
+      "Death Magic": 11
+    },
+    "hard_attributes": {},
+    "armor": {
+      "all": 60
+    },
+    "creature": "Forgotten",
+    "skills": [
+      {
+        "name": "Consume Corpse"
+      },
+      {
+        "name": "Deathly Chill"
+      },
+      {
+        "name": "Order of the Vampire"
+      },
+      {
+        "name": "Strip Enchantment",
+        "only": "hard mode"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Forgotten_Cursebearer"
+  }
+}

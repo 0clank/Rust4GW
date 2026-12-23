@@ -1,0 +1,39 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Mina Shatter Storm",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "The Undercity",
+      "The Undercity (Winds of Change)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Conjure Nightmare"
+      },
+      {
+        "name": "Ether Feast"
+      },
+      {
+        "name": "Power Drain"
+      },
+      {
+        "name": "Shatter Storm"
+      },
+      {
+        "name": "Soothing Images"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Mina_Shatter_Storm"
+  }
+}

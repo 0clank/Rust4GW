@@ -1,0 +1,87 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Shaemoor Gate Guard",
+    "model": null,
+    "profession": "paragon",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Divinity Coast"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Human",
+    "note": "With the second profession ritualist or warrior or ranger.",
+    "skills": [
+      {
+        "name": "Anthem of Disruption",
+        "only": "Cautery Signet"
+      },
+      {
+        "name": "Cautery Signet",
+        "only": "Cautery Signet"
+      },
+      {
+        "name": "Spear of Redemption",
+        "only": "Cautery Signet"
+      },
+      {
+        "name": "Splinter Weapon",
+        "only": "Cautery Signet"
+      },
+      {
+        "name": "\"To the Limit!\"",
+        "only": "Unknown elite"
+      },
+      {
+        "name": "Counter Blow",
+        "only": "Unknown elite"
+      },
+      {
+        "name": "Healing Signet",
+        "only": "Unknown elite"
+      },
+      {
+        "name": "Heavy Blow",
+        "only": "Unknown elite"
+      },
+      {
+        "name": "Staggering Blow",
+        "only": "Unknown elite"
+      },
+      {
+        "name": "Anthem of Envy",
+        "only": "Unknown elite"
+      },
+      {
+        "name": "Awe",
+        "only": "Unknown elite"
+      },
+      {
+        "name": "Apply Poison",
+        "only": "Stunning Strike"
+      },
+      {
+        "name": "Storm Chaser",
+        "only": "Stunning Strike"
+      },
+      {
+        "name": "\"Go for the Eyes!\"",
+        "only": "Stunning Strike"
+      },
+      {
+        "name": "Barbed Spear",
+        "only": "Stunning Strike"
+      },
+      {
+        "name": "Stunning Strike",
+        "only": "Stunning Strike"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Shaemoor_Gate_Guard_(paragon)"
+  }
+}

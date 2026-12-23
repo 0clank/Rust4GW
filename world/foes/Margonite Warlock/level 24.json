@@ -1,0 +1,66 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Margonite Warlock",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Depths of Madness",
+      "Domain of Pain",
+      "Domain of Secrets",
+      "Dzagonur Bastion",
+      "Forum Highlands",
+      "Gate of Desolation",
+      "Gate of Madness",
+      "Grand Court of Sebelkeh",
+      "Jennur's Horde",
+      "Joko's Domain",
+      "Nightfallen Garden",
+      "Nightfallen Jahai",
+      "Nundu Bay",
+      "The Mirror of Lyss",
+      "The Shadow Nexus",
+      "The Shattered Ravines",
+      "Vehtendi Valley",
+      "Yatendi Canyons"
+    ],
+    "attributes": {
+      "Curses": 15
+    },
+    "hard_attributes": {
+      "Curses": 20
+    },
+    "armor": {
+      "all": 71
+    },
+    "creature": "Demon",
+    "skills": [
+      {
+        "name": "Corrupt Enchantment"
+      },
+      {
+        "name": "Faintheartedness"
+      },
+      {
+        "name": "Parasitic Bond"
+      },
+      {
+        "name": "Weaken Armor"
+      },
+      {
+        "name": "Well of Silence"
+      },
+      {
+        "name": "Abaddon's Chosen"
+      },
+      {
+        "name": "Abaddon's Favor"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Margonite_Warlock"
+  }
+}

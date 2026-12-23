@@ -1,0 +1,32 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Phang the Deceiver",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [9, 27]
+    ],
+    "maps": [
+      "Diessa Lowlands"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Charr",
+    "skills": [
+      {
+        "name": "Energy Burn"
+      },
+      {
+        "name": "Ether Feast"
+      },
+      {
+        "name": "Illusion of Haste"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Phang_the_Deceiver"
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Brood Warden",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Arachni's Haunt"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Arachnid",
+    "skills": [
+      {
+        "name": "Crippling Shot"
+      },
+      {
+        "name": "Natural Stride"
+      },
+      {
+        "name": "Rapid Fire"
+      },
+      {
+        "name": "Troll Unguent"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Brood_Warden"
+  }
+}

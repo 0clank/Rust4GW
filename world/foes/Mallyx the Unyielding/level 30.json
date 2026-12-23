@@ -1,0 +1,43 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Mallyx the Unyielding",
+    "model": null,
+    "profession": null,
+    "levels": [
+      [30, 33]
+    ],
+    "maps": [
+      "The Ebony Citadel of Mallyx"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 101
+    },
+    "boss": true,
+    "creature": "Demon",
+    "skills": [
+      {
+        "name": "Banish Enchantment"
+      },
+      {
+        "name": "Consume Torment"
+      },
+      {
+        "name": "Shadow Smash"
+      },
+      {
+        "name": "Summoning Shadows"
+      },
+      {
+        "name": "Unyielding Anguish"
+      },
+      {
+        "name": "Wild Smash"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Mallyx_the_Unyielding"
+  }
+}

@@ -1,0 +1,182 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Peacekeeper Clairvoyant",
+    "model": null,
+    "profession": "ritualist",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Aurora Glade (Shadows in the Jungle)",
+      "Beetletun (Rise)",
+      "Bukdek Byway",
+      "Cursed Lands (War in Kryta)",
+      "Divinity Coast",
+      "Kaineng Center",
+      "Majesty's Rest (A Vengeance of Blades)",
+      "Nebo Terrace (War in Kryta)",
+      "North Kryta Province (War in Kryta)",
+      "Scoundrel's Rise (War in Kryta)",
+      "Watchtower Coast (Auspicious Beginnings)",
+      "Watchtower Coast (War in Kryta)"
+    ],
+    "attributes": {
+      "Channeling Magic": 13,
+      "Restoration Magic": 15
+    },
+    "hard_attributes": {
+      "Channeling Magic": 16,
+      "Restoration Magic": 20
+    },
+    "armor": {
+      "all": 60
+    },
+    "creature": "Human",
+    "note": "With the second profession elementalist or necromancer.",
+    "skills": [
+      {
+        "name": "Conjure Lightning",
+        "only": "Ritual Lord /"
+      },
+      {
+        "name": "Armor of Unfeeling",
+        "only": "Ritual Lord /"
+      },
+      {
+        "name": "Boon of Creation",
+        "only": "Ritual Lord /"
+      },
+      {
+        "name": "Dulled Weapon",
+        "only": "Ritual Lord /"
+      },
+      {
+        "name": "Pain",
+        "only": "Ritual Lord /"
+      },
+      {
+        "name": "Ritual Lord",
+        "only": "Ritual Lord /"
+      },
+      {
+        "name": "Shadowsong",
+        "only": "Ritual Lord /"
+      },
+      {
+        "name": "Soothing",
+        "only": "Ritual Lord /"
+      },
+      {
+        "name": "Destruction",
+        "only": "Destructive Was Glaive"
+      },
+      {
+        "name": "Destructive Was Glaive",
+        "only": "Destructive Was Glaive"
+      },
+      {
+        "name": "Empowerment",
+        "only": "Destructive Was Glaive"
+      },
+      {
+        "name": "Gaze from Beyond",
+        "only": "Destructive Was Glaive"
+      },
+      {
+        "name": "Rupture Soul",
+        "only": "Destructive Was Glaive"
+      },
+      {
+        "name": "Spirit Burn",
+        "only": "Destructive Was Glaive"
+      },
+      {
+        "name": "Spirit Rift",
+        "only": "Destructive Was Glaive"
+      },
+      {
+        "name": "Anguished Was Lingwah",
+        "only": "Caretaker's Charge"
+      },
+      {
+        "name": "Binding Chains",
+        "only": "Caretaker's Charge"
+      },
+      {
+        "name": "Bloodsong",
+        "only": "Caretaker's Charge"
+      },
+      {
+        "name": "Caretaker's Charge",
+        "only": "Caretaker's Charge"
+      },
+      {
+        "name": "Dulled Weapon",
+        "only": "Caretaker's Charge"
+      },
+      {
+        "name": "Lamentation",
+        "only": "Caretaker's Charge"
+      },
+      {
+        "name": "Renewing Surge",
+        "only": "Caretaker's Charge"
+      },
+      {
+        "name": "Destruction",
+        "only": "Spirit Light Weapon"
+      },
+      {
+        "name": "Life",
+        "only": "Spirit Light Weapon"
+      },
+      {
+        "name": "Rejuvenation",
+        "only": "Spirit Light Weapon"
+      },
+      {
+        "name": "Signet of Creation",
+        "only": "Spirit Light Weapon"
+      },
+      {
+        "name": "Spirit Light Weapon",
+        "only": "Spirit Light Weapon"
+      },
+      {
+        "name": "Animate Shambling Horror",
+        "only": "during Winds of Change /"
+      },
+      {
+        "name": "Boon of Creation",
+        "only": "during Winds of Change /"
+      },
+      {
+        "name": "Disenchantment",
+        "only": "during Winds of Change /"
+      },
+      {
+        "name": "Pain",
+        "only": "during Winds of Change /"
+      },
+      {
+        "name": "Signet of Creation",
+        "only": "during Winds of Change /"
+      },
+      {
+        "name": "Signet of Ghostly Might",
+        "only": "during Winds of Change /"
+      },
+      {
+        "name": "Shadowsong",
+        "only": "during Winds of Change /"
+      },
+      {
+        "name": "Union",
+        "only": "during Winds of Change /"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Peacekeeper_Clairvoyant"
+  }
+}

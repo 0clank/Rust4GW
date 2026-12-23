@@ -1,0 +1,41 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Admiral Chiggen",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [26, 30]
+    ],
+    "maps": [
+      "Marga Coast"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Apply Poison"
+      },
+      {
+        "name": "Burning Arrow"
+      },
+      {
+        "name": "Power Shot"
+      },
+      {
+        "name": "Toxicity"
+      },
+      {
+        "name": "Troll Unguent"
+      },
+      {
+        "name": "Corsair's Net"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Admiral_Chiggen"
+  }
+}

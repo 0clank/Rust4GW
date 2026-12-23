@@ -1,0 +1,37 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Flange Sullenrage",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Diviner's Ascent"
+    ],
+    "attributes": {
+      "Marksmanship": 14
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Devourer",
+    "skills": [
+      {
+        "name": "Distracting Shot"
+      },
+      {
+        "name": "Dust Trap"
+      },
+      {
+        "name": "Flame Trap"
+      },
+      {
+        "name": "Troll Unguent"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Flange_Sullenrage"
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Stone Summit Ravager",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [10, 24]
+    ],
+    "maps": [
+      "Traveler's Vale"
+    ],
+    "attributes": {
+      "Domination Magic": 10
+    },
+    "hard_attributes": {
+      "Domination Magic": 20,
+      "Illusion Magic": 19
+    },
+    "armor": {},
+    "creature": "Dwarf",
+    "skills": [
+      {
+        "name": "Channeling"
+      },
+      {
+        "name": "Crippling Anguish",
+        "only": "hard mode"
+      },
+      {
+        "name": "Empathy"
+      },
+      {
+        "name": "Illusion of Haste"
+      },
+      {
+        "name": "Shatter Enchantment"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Stone_Summit_Ravager"
+  }
+}

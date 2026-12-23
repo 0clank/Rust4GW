@@ -1,0 +1,41 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Pravus Obsideo",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Perdition Rock"
+    ],
+    "attributes": {
+      "Protection Prayers": 14
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Ghost",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Amity"
+      },
+      {
+        "name": "Holy Strike"
+      },
+      {
+        "name": "Pacifism"
+      },
+      {
+        "name": "Reversal of Fortune"
+      },
+      {
+        "name": "Scourge Healing"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Pravus_Obsideo"
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Misery Titan",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "The Ebony Citadel of Mallyx",
+      "The Foundry of Failed Creations"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 123,
+      "cold": 103,
+      "earth": 143,
+      "fire": 103,
+      "lightning": 103,
+      "piercing": 123,
+      "slashing": 123
+    },
+    "creature": "Titan",
+    "fleshy": false,
+    "weak_to": [
+      "cold",
+      "fire",
+      "lightning"
+    ],
+    "resists": [
+      "earth"
+    ],
+    "skills": [
+      {
+        "name": "Berserker Stance"
+      },
+      {
+        "name": "Crude Swing"
+      },
+      {
+        "name": "Earth Shaker"
+      },
+      {
+        "name": "Renewing Smash"
+      },
+      {
+        "name": "Tiger Stance"
+      },
+      {
+        "name": "Yeti Smash"
+      },
+      {
+        "name": "Enraged"
+      },
+      {
+        "name": "Stun Immunity"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Misery_Titan"
+  }
+}

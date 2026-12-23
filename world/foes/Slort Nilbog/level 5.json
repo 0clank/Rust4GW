@@ -1,0 +1,26 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Slort Nilbog",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [5, 23]
+    ],
+    "maps": [
+      "Arkjok Ward"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Heket",
+    "skills": [
+      {
+        "name": "Cyclone Axe"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Slort_Nilbog"
+  }
+}

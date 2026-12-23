@@ -1,0 +1,39 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Churahm, Spirit Warrior",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Forum Highlands"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Elemental",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Sight Beyond Sight"
+      },
+      {
+        "name": "Spirit's Strength"
+      },
+      {
+        "name": "Warmonger's Weapon"
+      },
+      {
+        "name": "Wielder's Boon"
+      },
+      {
+        "name": "Wielder's Strike"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Churahm,_Spirit_Warrior"
+  }
+}

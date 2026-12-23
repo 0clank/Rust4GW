@@ -1,0 +1,44 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Senkai, Lord of the 1,000 Daggers Guild",
+    "model": null,
+    "profession": "assassin",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Boreas Seabed"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Black Lotus Strike"
+      },
+      {
+        "name": "Enduring Toxin"
+      },
+      {
+        "name": "Fox Fangs"
+      },
+      {
+        "name": "Horns of the Ox"
+      },
+      {
+        "name": "Iron Palm"
+      },
+      {
+        "name": "Repeating Strike"
+      },
+      {
+        "name": "Way of the Empty Palm"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Senkai,_Lord_of_the_1,000_Daggers_Guild"
+  }
+}

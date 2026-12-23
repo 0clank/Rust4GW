@@ -1,0 +1,141 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Ministry Mage",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Altrumm Ruins",
+      "Bukdek Byway (Winds of Change)",
+      "Jaya Bluffs",
+      "Kinya Province",
+      "Kinya Province (Winds of Change)",
+      "Morostav Trail",
+      "Mourning Veil Falls",
+      "Nahpui Quarter",
+      "Shadow's Passage (Winds of Change)",
+      "Shenzun Tunnels (Winds of Change)",
+      "Silent Surf",
+      "Sunjiang District (Winds of Change)",
+      "Tahnnakai Temple (Winds of Change)",
+      "The Undercity (Winds of Change)",
+      "Tsumei Village",
+      "Wajjun Bazaar",
+      "Xaquang Skyway"
+    ],
+    "attributes": {
+      "Earth Magic": 15
+    },
+    "hard_attributes": {
+      "Earth Magic": 20
+    },
+    "armor": {
+      "all": 71
+    },
+    "creature": "Human",
+    "note": "With the second profession necromancer or assassin or ritualist.",
+    "skills": [
+      {
+        "name": "Air Attunement",
+        "only": "invoke Lightning /"
+      },
+      {
+        "name": "Aura of Restoration",
+        "only": "invoke Lightning /"
+      },
+      {
+        "name": "Chain Lightning",
+        "only": "invoke Lightning /"
+      },
+      {
+        "name": "Invoke Lightning",
+        "only": "invoke Lightning /"
+      },
+      {
+        "name": "Ancestors' Rage",
+        "only": "invoke Lightning /"
+      },
+      {
+        "name": "Channeled Strike",
+        "only": "invoke Lightning /"
+      },
+      {
+        "name": "Cruel Was Daoshen",
+        "only": "invoke Lightning /"
+      },
+      {
+        "name": "Spirit Rift",
+        "only": "invoke Lightning /"
+      },
+      {
+        "name": "Enfeebling Blood",
+        "only": "Sandstorm /"
+      },
+      {
+        "name": "Aura of Restoration",
+        "only": "Sandstorm /"
+      },
+      {
+        "name": "Earth Attunement",
+        "only": "Sandstorm /"
+      },
+      {
+        "name": "Glowstone",
+        "only": "Sandstorm /"
+      },
+      {
+        "name": "Obsidian Flame",
+        "only": "Sandstorm /"
+      },
+      {
+        "name": "Aftershock",
+        "only": "Sandstorm /"
+      },
+      {
+        "name": "Sandstorm",
+        "only": "Sandstorm /"
+      },
+      {
+        "name": "Ward Against Foes",
+        "only": "Sandstorm /"
+      },
+      {
+        "name": "Aura of Restoration",
+        "only": "Star Burst /"
+      },
+      {
+        "name": "Fire Attunement",
+        "only": "Star Burst /"
+      },
+      {
+        "name": "Flame Burst",
+        "only": "Star Burst /"
+      },
+      {
+        "name": "Flame Djinn's Haste",
+        "only": "Star Burst /"
+      },
+      {
+        "name": "Phoenix",
+        "only": "Star Burst /"
+      },
+      {
+        "name": "Star Burst",
+        "only": "Star Burst /"
+      },
+      {
+        "name": "Death's Charge",
+        "only": "Star Burst /"
+      },
+      {
+        "name": "Death's Retreat",
+        "only": "Star Burst /"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Ministry_Mage"
+  }
+}

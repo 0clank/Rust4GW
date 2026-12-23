@@ -1,0 +1,48 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Charr Ash Thief",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [18, 25]
+    ],
+    "maps": [
+      "Ice Cliff Chasms",
+      "The Rise of the White Mantle"
+    ],
+    "attributes": {
+      "Curses": 12,
+      "Death Magic": 14,
+      "Soul Reaping": 8
+    },
+    "hard_attributes": {
+      "Curses": 20,
+      "Death Magic": 20,
+      "Soul Reaping": 18
+    },
+    "armor": {
+      "all": 54
+    },
+    "creature": "Charr",
+    "skills": [
+      {
+        "name": "Animate Bone Horror"
+      },
+      {
+        "name": "Barbs"
+      },
+      {
+        "name": "Blood of the Master"
+      },
+      {
+        "name": "Reaper's Mark"
+      },
+      {
+        "name": "Vampiric Gaze"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Charr_Ash_Thief"
+  }
+}

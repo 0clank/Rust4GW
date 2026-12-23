@@ -35,6 +35,9 @@
           "90": 1
         },
         "noticed_at": {},
+        "attacks": {},
+        "damage": {},
+        "critical_damage": {},
         "skills": {
           "396": {
             "name": "Dual Shot",

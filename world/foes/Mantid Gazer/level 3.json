@@ -16,6 +16,7 @@
     "armor": {
       "all": 10
     },
+    "creature": "Insect",
     "skills": [
       {
         "name": "Ethereal Light"

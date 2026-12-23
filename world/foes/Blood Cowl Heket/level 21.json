@@ -1,0 +1,98 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Blood Cowl Heket",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [21, 26],
+      [24, 26],
+      [26, 30]
+    ],
+    "maps": [
+      "Bahdok Caverns",
+      "Barbarous Shore",
+      "Dejarin Estate",
+      "Forum Highlands",
+      "Gandara, the Moon Fortress",
+      "Garden of Seborhin",
+      "Jahai Bluffs",
+      "Sunward Marches",
+      "The Floodplain of Mahnkelon",
+      "The Hidden City of Ahdashim",
+      "Turai's Procession",
+      "Vehjin Mines",
+      "Vehtendi Valley",
+      "Wilderness of Bahdza"
+    ],
+    "attributes": {
+      "Curses": 16
+    },
+    "hard_attributes": {},
+    "armor": {
+      "all": 63
+    },
+    "creature": "Heket",
+    "note": "The armor is that at level 21.",
+    "skills": [
+      {
+        "name": "Contagion",
+        "only": "Kourna"
+      },
+      {
+        "name": "Mark of Fury",
+        "only": "Kourna"
+      },
+      {
+        "name": "Order of Pain",
+        "only": "Kourna"
+      },
+      {
+        "name": "Signet of Agony",
+        "only": "Kourna"
+      },
+      {
+        "name": "Soul Feast",
+        "only": "Kourna"
+      },
+      {
+        "name": "Contagion",
+        "only": "Vabbi"
+      },
+      {
+        "name": "Life Siphon",
+        "only": "Vabbi"
+      },
+      {
+        "name": "Mark of Fury",
+        "only": "Vabbi"
+      },
+      {
+        "name": "Order of Pain",
+        "only": "Vabbi"
+      },
+      {
+        "name": "Putrid Explosion",
+        "only": "Vabbi"
+      },
+      {
+        "name": "Barbs",
+        "only": "Wilderness of Bahdza"
+      },
+      {
+        "name": "Parasitic Bond",
+        "only": "Wilderness of Bahdza"
+      },
+      {
+        "name": "Poisoned Heart",
+        "only": "Wilderness of Bahdza"
+      },
+      {
+        "name": "Rigor Mortis",
+        "only": "Wilderness of Bahdza"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Blood_Cowl_Heket"
+  }
+}

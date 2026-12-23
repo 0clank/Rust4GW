@@ -1,0 +1,49 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Barthimus the Provident",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Cursed Lands (War in Kryta)"
+    ],
+    "attributes": {
+      "Smiting Prayers": 15
+    },
+    "hard_attributes": {
+      "Smiting Prayers": 20
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "note": "With the second profession ranger.",
+    "skills": [
+      {
+        "name": "Serpent's Quickness"
+      },
+      {
+        "name": "Convert Hexes"
+      },
+      {
+        "name": "Dismiss Condition"
+      },
+      {
+        "name": "Divine Intervention"
+      },
+      {
+        "name": "Ray of Judgment"
+      },
+      {
+        "name": "Shielding Hands"
+      },
+      {
+        "name": "Spear of Light"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Barthimus_the_Provident"
+  }
+}

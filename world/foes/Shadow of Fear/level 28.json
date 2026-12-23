@@ -1,0 +1,62 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Shadow of Fear",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Depths of Madness",
+      "Domain of Fear",
+      "Domain of Pain",
+      "Domain of Secrets",
+      "Gate of Madness",
+      "Gate of Pain",
+      "Heart of Abaddon",
+      "Joko's Domain",
+      "Nightfallen Garden",
+      "Nightfallen Jahai",
+      "Poisoned Outcrops",
+      "Ruins of Morah",
+      "The Alkali Pan",
+      "The Ruptured Heart",
+      "The Shadow Nexus",
+      "The Shattered Ravines",
+      "The Sulfurous Wastes"
+    ],
+    "attributes": {
+      "Death Magic": 16
+    },
+    "hard_attributes": {
+      "Death Magic": 20
+    },
+    "armor": {
+      "all": 83
+    },
+    "creature": "Demon",
+    "skills": [
+      {
+        "name": "Animate Shambling Horror"
+      },
+      {
+        "name": "Death Nova"
+      },
+      {
+        "name": "Jagged Bones"
+      },
+      {
+        "name": "Putrid Flesh"
+      },
+      {
+        "name": "Taste of Death"
+      },
+      {
+        "name": "Call to the Torment"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Shadow_of_Fear_(NPC)"
+  }
+}

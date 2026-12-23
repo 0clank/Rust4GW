@@ -1,0 +1,30 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Bloodstone Caves",
+  "campaign": "Eye of the North",
+  "region": "Depths of Tyria",
+  "type": "Dungeon",
+  "exits": [
+    "Sparkfly Swamp"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Bloodstone_Caves",
+  "foes": [
+    {"name": "Enchanted Shield", "levels": [[24, 26]], "file": "Enchanted Shield/level 20.json"},
+    {"name": "Enchanted Scythe", "levels": [[24, 26]], "file": "Enchanted Scythe/level 20.json"},
+    {"name": "Forge Master", "levels": [[28, 30]], "file": "Forge Master/level 28.json"},
+    {"name": "Tomb Ettin", "levels": [[20, 26]], "file": "Tomb Ettin/level 20.json"},
+    {"name": "Cryptwing Incubus", "levels": [[20, 26]], "file": "Cryptwing Incubus/level 20.json"},
+    {"name": "Bloodbath Incubus", "levels": [[20, 26]], "file": "Bloodbath Incubus/level 20.json"},
+    {"name": "Bloodthirst Incubus", "levels": [[20, 26]], "file": "Bloodthirst Incubus/level 20.json"},
+    {"name": "Stormcloud Incubus", "levels": [[20, 26]], "file": "Stormcloud Incubus/level 20.json"},
+    {"name": "Skeletal Hound", "levels": [[20, 26], [24, 26]], "file": "Skeletal Hound/level 20.json"},
+    {"name": "Skeleton Archer", "levels": [[24, 26]], "file": "Skeleton Archer/level 20.json"},
+    {"name": "Skeleton Illusionist", "levels": [[24, 26]], "file": "Skeleton Illusionist/level 20.json"},
+    {"name": "Skeleton Wizard", "levels": [[24, 26]], "file": "Skeleton Wizard/level 20.json"},
+    {"name": "Crystal Ettin", "levels": [[28, 30]], "boss": true, "file": "Crystal Ettin/level 28.json"},
+    {"name": "First Inscribed", "levels": [[26, 30]], "boss": true, "file": "First Inscribed/level 26.json"},
+    {"name": "Paranoia Ettin", "levels": [[28, 30]], "boss": true, "file": "Paranoia Ettin/level 28.json"},
+    {"name": "Eldritch Ettin", "levels": [[29, 32]], "boss": true, "only": "only during Crystal Method", "file": "Eldritch Ettin/level 29.json"}
+  ]
+}

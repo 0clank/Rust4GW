@@ -1,0 +1,45 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Gao Han of the Rings",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [24, 24]
+    ],
+    "maps": [
+      "Sunjiang District (Winds of Change)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "note": "With the second profession monk.",
+    "skills": [
+      {
+        "name": "Bane Signet"
+      },
+      {
+        "name": "Keystone Signet"
+      },
+      {
+        "name": "Mantra of Signets"
+      },
+      {
+        "name": "Signet of Distraction"
+      },
+      {
+        "name": "Signet of Weariness"
+      },
+      {
+        "name": "Symbolic Celerity"
+      },
+      {
+        "name": "Unnatural Signet"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Gao_Han_of_the_Rings"
+  }
+}

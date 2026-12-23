@@ -1,0 +1,31 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Sepulchre of Dragrimmar",
+  "campaign": "Eye of the North",
+  "region": "Depths of Tyria",
+  "type": "Dungeon",
+  "exits": [
+    "Drakkar Lake"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Sepulchre_of_Dragrimmar",
+  "foes": [
+    {"name": "Bloodtaint Dryder", "levels": [[24, 26]], "file": "Bloodtaint Dryder/level 24.json"},
+    {"name": "Dreadgaze Dryder", "levels": [[24, 26]], "file": "Dreadgaze Dryder/level 24.json"},
+    {"name": "Soulfire Dryder", "levels": [[24, 26]], "file": "Soulfire Dryder/level 24.json"},
+    {"name": "Terrorbond Dryder", "levels": [[24, 26]], "file": "Terrorbond Dryder/level 24.json"},
+    {"name": "Icy Stalagmite", "levels": [[20, 26]], "file": "Icy Stalagmite/level 20.json"},
+    {"name": "Avalanche", "levels": [[28, 30]], "file": "Avalanche/level 28.json"},
+    {"name": "Frozen Elemental", "levels": [[24, 26]], "file": "Frozen Elemental/level 24.json"},
+    {"name": "Shattered Elemental", "levels": [[20, 26]], "file": "Shattered Elemental/level 20.json"},
+    {"name": "Whirling Wisp", "levels": [[20, 26]], "file": "Whirling Wisp/level 20.json"},
+    {"name": "Ice Imp", "levels": [[20, 26]], "file": "Ice Imp/level 20.json"},
+    {"name": "Aggressive Ooze", "levels": [[20, 26]], "file": "Aggressive Ooze/level 20.json"},
+    {"name": "Shimmering Ooze", "levels": [[20, 26]], "file": "Shimmering Ooze/level 20.json"},
+    {"name": "Earthbound Ooze", "levels": [[20, 26]], "file": "Earthbound Ooze/level 20.json"},
+    {"name": "Frost Wurm", "levels": [[24, 26]], "file": "Frost Wurm/level 24.json"},
+    {"name": "Fragment of Antiquities", "levels": [[24, 30]], "boss": true, "file": "Fragment of Antiquities/level 24.json"},
+    {"name": "Regent of Ice", "levels": [[28, 30]], "boss": true, "file": "Regent of Ice/level 28.json"},
+    {"name": "Remnant of Antiquities", "levels": [[29, 32]], "boss": true, "file": "Remnant of Antiquities/level 29.json"}
+  ]
+}

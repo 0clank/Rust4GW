@@ -1,0 +1,39 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Enadiz the Hardheaded",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [26, 30]
+    ],
+    "maps": [
+      "Arkjok Ward"
+    ],
+    "attributes": {
+      "Strength": 16
+    },
+    "hard_attributes": {
+      "Strength": 20
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Mandragor",
+    "skills": [
+      {
+        "name": "Burst of Aggression"
+      },
+      {
+        "name": "Distracting Blow"
+      },
+      {
+        "name": "Headbutt"
+      },
+      {
+        "name": "Wild Blow"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Enadiz_the_Hardheaded"
+  }
+}

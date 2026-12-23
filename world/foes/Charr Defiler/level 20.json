@@ -1,0 +1,48 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Charr Defiler",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Rragar's Menagerie"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Curses": 20
+    },
+    "armor": {
+      "all": 60
+    },
+    "creature": "Charr",
+    "note": "With the second profession mesmer.",
+    "skills": [
+      {
+        "name": "Corrupt Enchantment"
+      },
+      {
+        "name": "Defile Enchantments"
+      },
+      {
+        "name": "Defile Flesh"
+      },
+      {
+        "name": "Desecrate Enchantments"
+      },
+      {
+        "name": "Channeling"
+      },
+      {
+        "name": "Energy Tap"
+      },
+      {
+        "name": "Gloat"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Charr_Defiler"
+  }
+}

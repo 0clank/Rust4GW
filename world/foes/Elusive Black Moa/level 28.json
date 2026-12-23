@@ -1,0 +1,41 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Elusive Black Moa",
+    "model": null,
+    "profession": "assassin",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Mourning Veil Falls"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Beast",
+    "skills": [
+      {
+        "name": "Death's Charge"
+      },
+      {
+        "name": "Death's Retreat"
+      },
+      {
+        "name": "Heart of Shadow"
+      },
+      {
+        "name": "Shadow Form"
+      },
+      {
+        "name": "Shadow of Haste"
+      },
+      {
+        "name": "Viper's Defense"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Elusive_Black_Moa"
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Freezie",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [19, 29],
+      [20, 20]
+    ],
+    "maps": [
+      "Nebo Terrace",
+      "Secret Lair of the Snowmen",
+      "The Underworld"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 60
+    },
+    "boss": true,
+    "creature": "Snowman",
+    "note": "With the second profession elementalist.",
+    "skills": [
+      {
+        "name": "Aura of Restoration",
+        "only": "Nebo Terrace:"
+      },
+      {
+        "name": "Frozen Burst",
+        "only": "Nebo Terrace:"
+      },
+      {
+        "name": "Ice Prison",
+        "only": "Nebo Terrace:"
+      },
+      {
+        "name": "Ice Spikes",
+        "only": "Nebo Terrace:"
+      },
+      {
+        "name": "Ward Against Harm",
+        "only": "Nebo Terrace:"
+      },
+      {
+        "name": "\"Mmmm. Snowcone!\"",
+        "only": "The Underworld:"
+      },
+      {
+        "name": "Avalanche",
+        "only": "The Underworld:"
+      },
+      {
+        "name": "Mega Snowball",
+        "only": "The Underworld:"
+      },
+      {
+        "name": "Snowball",
+        "only": "The Underworld:"
+      },
+      {
+        "name": "\"Mmmm. Snowcone!\"",
+        "only": "Secret Lair of the Snowmen:"
+      },
+      {
+        "name": "Avalanche",
+        "only": "Secret Lair of the Snowmen:"
+      },
+      {
+        "name": "Ice Fort",
+        "only": "Secret Lair of the Snowmen:; hard mode"
+      },
+      {
+        "name": "Snowball",
+        "only": "Secret Lair of the Snowmen:"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Freezie"
+  }
+}

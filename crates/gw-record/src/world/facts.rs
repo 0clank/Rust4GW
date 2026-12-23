@@ -5,11 +5,12 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use super::{
-    Answer, Counts, FOLDER, Kind, KnownKind, MapFile, Numbers, Spawn, World, distance, skills,
+    Answer, Counts, FOES_FOLDER, FOLDER, Kind, KnownKind, MapFile, Numbers, Spawn, World, distance,
+    skills,
 };
 
 /// How many values of a number are shown, the most frequent first.
-const MOST_VALUES: usize = 3;
+const MOST_VALUES: usize = 4;
 /// How many points of a patrol are shown.
 const MOST_POINTS: usize = 6;
 
@@ -48,9 +49,14 @@ pub fn facts(home: &Path, question: &Question) -> Answer<String> {
         return skills::show(&folder, wanted, |kind| world.weak_to(kind));
     }
     let mut maps = world.maps()?;
+    let mut areas = Vec::new();
     if let Some(wanted) = &question.map {
         maps.retain(|map| fits(wanted, map.id, map.name.as_deref()));
-        if maps.is_empty() {
+        areas.clone_from(&world.areas);
+        // Other maps are asked for by the number of the game, which these files do not have
+        let names: Vec<_> = maps.iter().filter_map(|map| map.name.clone()).collect();
+        areas.retain(|area| names.contains(&area.name) || has_text(&area.name, wanted));
+        if maps.is_empty() && areas.is_empty() {
             return Err(format!("no map fits {wanted}"));
         }
     }
@@ -78,6 +84,9 @@ pub fn facts(home: &Path, question: &Question) -> Answer<String> {
             None => show_in_short(&mut out, map, is_mode),
         }
     }
+    for area in &areas {
+        area.show(&mut out, is_mode, |file| world.known_in(file));
+    }
     match out.is_empty() {
         true => Ok("Nothing is known yet.".into()),
         false => Ok(out.trim().to_owned()),
@@ -85,6 +94,13 @@ pub fn facts(home: &Path, question: &Question) -> Answer<String> {
 }
 
 impl World {
+    /// What is known about the foe in this file of the folder `foes`.
+    fn known_in(&self, file: &str) -> Option<&KnownKind> {
+        let path = self.folder.join(FOES_FOLDER).join(file);
+        let index = self.foes.known_paths.iter().position(|it| *it == path)?;
+        self.foes.known.get(index)
+    }
+
     /// The names of the foes that are weak to a kind of damage, or are this kind of creature.
     fn weak_to(&self, kind: &str) -> Vec<String> {
         let is_kind = |it: &str| it.eq_ignore_ascii_case(kind);
@@ -264,6 +280,9 @@ fn show_numbers(out: &mut String, world: &World, kind: &Kind, numbers: &Numbers)
         ("speed in a fight", &numbers.speed),
         ("speed on patrol", &numbers.patrol_speed),
         ("notices at", &numbers.noticed_at),
+        ("attacks ended with", &numbers.attacks),
+        ("damage", &numbers.damage),
+        ("damage of critical hits", &numbers.critical_damage),
     ] {
         if !counts.is_empty() {
             let _ = writeln!(out, "    {what}: {}", values(counts));
@@ -291,7 +310,7 @@ fn values(counts: &Counts) -> String {
     shown.join(", ")
 }
 
-fn pairs(ranks: &BTreeMap<String, u32>) -> String {
+fn pairs(ranks: &BTreeMap<String, impl std::fmt::Display>) -> String {
     let pairs: Vec<_> = ranks
         .iter()
         .map(|(name, rank)| format!("{name} {rank}"))
@@ -309,11 +328,13 @@ fn show_known(out: &mut String, known: &KnownKind) {
     for (what, ranks) in [
         ("attributes", &known.attributes),
         ("attributes in hard mode", &known.hard_attributes),
-        ("armor", &known.armor),
     ] {
         if !ranks.is_empty() {
             let _ = writeln!(out, "    {what}: {}", pairs(ranks));
         }
+    }
+    if !known.armor.is_empty() {
+        let _ = writeln!(out, "    armor: {}", pairs(&known.armor));
     }
     for (what, kinds) in [("weak to", &known.weak_to), ("resists", &known.resists)] {
         if !kinds.is_empty() {
@@ -324,6 +345,12 @@ fn show_known(out: &mut String, known: &KnownKind) {
         if let Some(text) = text {
             let _ = writeln!(out, "    {what}: {text}");
         }
+    }
+    if known.boss {
+        out.push_str("    boss\n");
+    }
+    if known.fleshy == Some(false) {
+        out.push_str("    not fleshy: no bleeding, poison or disease, and no corpse to use\n");
     }
     let skills = known.skills.iter().map(|skill| match &skill.only {
         Some(only) => format!("{} ({only})", skill.name),

@@ -1,0 +1,60 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Stone Summit Executioner",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [24, null]
+    ],
+    "maps": [
+      "Slavers' Exile"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 127,
+      "cold": 107,
+      "earth": 107,
+      "fire": 107,
+      "lightning": 107,
+      "piercing": 127,
+      "slashing": 127
+    },
+    "creature": "Dwarf",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "note": "With the second profession monk.",
+    "skills": [
+      {
+        "name": "\"I Will Avenge You!\""
+      },
+      {
+        "name": "Agonizing Chop"
+      },
+      {
+        "name": "Cyclone Axe"
+      },
+      {
+        "name": "Eviscerate"
+      },
+      {
+        "name": "Executioner's Strike"
+      },
+      {
+        "name": "Flail"
+      },
+      {
+        "name": "Strength of Honor"
+      },
+      {
+        "name": "Resurrection Signet"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Stone_Summit_Executioner"
+  }
+}

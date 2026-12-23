@@ -1,0 +1,42 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Chill of Darkness",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Ravenheart Gloom",
+      "Stygian Veil"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Nightmare",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Fire Attunement"
+      },
+      {
+        "name": "Incendiary Bonds"
+      },
+      {
+        "name": "Meteor"
+      },
+      {
+        "name": "Meteor Shower"
+      },
+      {
+        "name": "Searing Flames"
+      },
+      {
+        "name": "Enraged"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Chill_of_Darkness"
+  }
+}

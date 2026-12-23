@@ -1,0 +1,37 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Blessed Snowman",
+    "model": null,
+    "profession": "dervish",
+    "levels": [
+      [15, 25]
+    ],
+    "maps": [
+      "Secret Lair of the Snowmen",
+      "The Great Snowball Fight of the Gods",
+      "The Great Snowball Fight of the Gods (PvP)",
+      "The Underworld"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 60
+    },
+    "creature": "Snowman",
+    "skills": [
+      {
+        "name": "Avatar of Dwayna"
+      },
+      {
+        "name": "Mega Snowball",
+        "only": "hard mode"
+      },
+      {
+        "name": "Snowball"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Blessed_Snowman"
+  }
+}

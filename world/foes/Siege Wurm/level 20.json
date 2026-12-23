@@ -1,0 +1,32 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Siege Wurm",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [20, 26],
+      [22, null]
+    ],
+    "maps": [
+      "Dunes of Despair",
+      "Lakeside County: 1070 AE"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 160
+    },
+    "creature": "Wurm",
+    "skills": [
+      {
+        "name": "Natural Resistance"
+      },
+      {
+        "name": "Wurm Siege"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Siege_Wurm"
+  }
+}

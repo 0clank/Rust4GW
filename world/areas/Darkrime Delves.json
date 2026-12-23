@@ -1,0 +1,37 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Darkrime Delves",
+  "campaign": "Eye of the North",
+  "region": "Depths of Tyria",
+  "type": "Dungeon",
+  "exits": [
+    "Bjora Marches"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Darkrime_Delves",
+  "foes": [
+    {"name": "Chromatic Drake", "levels": [[20, 26]], "file": "Chromatic Drake/level 20.json"},
+    {"name": "Bloodtaint Dryder", "levels": [[24, 26]], "file": "Bloodtaint Dryder/level 24.json"},
+    {"name": "Dreadgaze Dryder", "levels": [[24, 26]], "file": "Dreadgaze Dryder/level 24.json"},
+    {"name": "Soulfire Dryder", "levels": [[24, 26]], "file": "Soulfire Dryder/level 24.json"},
+    {"name": "Terrorbond Dryder", "levels": [[24, 26]], "file": "Terrorbond Dryder/level 24.json"},
+    {"name": "Stone Summit Carver", "levels": [[24, 26]], "file": "Stone Summit Carver/level 20.json"},
+    {"name": "Stone Summit Crusher", "levels": [[24, 26]], "file": "Stone Summit Crusher/level 10.json"},
+    {"name": "Stone Summit Healer", "levels": [[24, 26]], "file": "Stone Summit Healer/level 24.json"},
+    {"name": "Stone Summit Gnasher", "levels": [[24, 26]], "file": "Stone Summit Gnasher/level 24.json"},
+    {"name": "Icy Stalagmite", "levels": [[20, 26]], "file": "Icy Stalagmite/level 20.json"},
+    {"name": "Shattered Elemental", "levels": [[20, 26]], "file": "Shattered Elemental/level 20.json"},
+    {"name": "Whirling Wisp", "levels": [[20, 26]], "file": "Whirling Wisp/level 20.json"},
+    {"name": "Stormcloud Incubus", "levels": [[20, 26]], "file": "Stormcloud Incubus/level 20.json"},
+    {"name": "Scourge Vaettir", "levels": [[15, 26], [20, 26]], "file": "Scourge Vaettir/level 15.json"},
+    {"name": "Shadow Vaettir", "levels": [[20, 26]], "file": "Shadow Vaettir/level 15.json"},
+    {"name": "Mist Vaettir", "levels": [[15, 26], [20, 26]], "file": "Mist Vaettir/level 15.json"},
+    {"name": "Jotun Skullsmasher", "levels": [[24, 28]], "file": "Jotun Skullsmasher/level 24.json"},
+    {"name": "Jotun Bloodcurdler", "levels": [[24, 28]], "file": "Jotun Bloodcurdler/level 24.json"},
+    {"name": "Jotun Bladeturner", "levels": [[28, 30]], "file": "Jotun Bladeturner/level 28.json"},
+    {"name": "Jotun Mindbreaker", "levels": [[24, 28]], "file": "Jotun Mindbreaker/level 24.json"},
+    {"name": "Havok-kin", "levels": [[26, 30]], "boss": true, "file": "Havok-kin/level 26.json"},
+    {"name": "Grelk Icelash", "levels": [[28, 30]], "boss": true, "file": "Grelk Icelash/level 28.json"},
+    {"name": "Havok Soulwail", "levels": [[29, 32]], "boss": true, "file": "Havok Soulwail/level 29.json"}
+  ]
+}

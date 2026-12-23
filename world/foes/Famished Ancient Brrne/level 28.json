@@ -1,0 +1,44 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Famished Ancient Brrne",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Raisu Palace"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Marksmanship": 16,
+      "Wilderness Survival": 20
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Shiro'ken",
+    "skills": [
+      {
+        "name": "Debilitating Shot"
+      },
+      {
+        "name": "Determined Shot"
+      },
+      {
+        "name": "Famine"
+      },
+      {
+        "name": "Savage Shot"
+      },
+      {
+        "name": "Troll Unguent"
+      },
+      {
+        "name": "Song of the Mists"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Famished_Ancient_Brrne"
+  }
+}

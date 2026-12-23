@@ -1,0 +1,71 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Behemoth Gravebane",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [20, 26],
+      [22, 26],
+      [24, 26]
+    ],
+    "maps": [
+      "Resplendent Makuun",
+      "The Hidden City of Ahdashim",
+      "The Mirror of Lyss",
+      "Vehjin Mines",
+      "Vehtendi Valley",
+      "Wilderness of Bahdza",
+      "Yatendi Canyons"
+    ],
+    "attributes": {
+      "Curses": 14,
+      "Death Magic": 15,
+      "Soul Reaping": 11
+    },
+    "hard_attributes": {
+      "Curses": 20,
+      "Death Magic": 20
+    },
+    "armor": {
+      "blunt": 100,
+      "cold": 60,
+      "earth": 60,
+      "fire": 60,
+      "lightning": 60,
+      "piercing": 100,
+      "slashing": 100
+    },
+    "creature": "Behemoth",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "note": "The armor is that at level 20.",
+    "skills": [
+      {
+        "name": "Animate Bone Minions",
+        "only": "level 20"
+      },
+      {
+        "name": "Death Nova",
+        "only": "level 20"
+      },
+      {
+        "name": "Suffering",
+        "only": "level 20"
+      },
+      {
+        "name": "Taste of Death",
+        "only": "level 20"
+      },
+      {
+        "name": "Toxic Chill",
+        "only": "level 20"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Behemoth_Gravebane"
+  }
+}

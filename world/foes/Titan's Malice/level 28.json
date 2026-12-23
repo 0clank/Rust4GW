@@ -1,0 +1,80 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Titan's Malice",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Mineral Springs",
+      "Tasca's Demise"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 83,
+      "cold": 123,
+      "earth": 83,
+      "fire": 63,
+      "lightning": 83,
+      "piercing": 83,
+      "slashing": 83
+    },
+    "weak_to": [
+      "fire"
+    ],
+    "resists": [
+      "cold"
+    ],
+    "skills": [
+      {
+        "name": "Backfire"
+      },
+      {
+        "name": "Empathy"
+      },
+      {
+        "name": "Ether Feast"
+      },
+      {
+        "name": "Shatter Enchantment"
+      },
+      {
+        "name": "Backfire",
+        "only": "during Defend Droknar's Forge (hard mode)"
+      },
+      {
+        "name": "Diversion",
+        "only": "during Defend Droknar's Forge (hard mode)"
+      },
+      {
+        "name": "Empathy",
+        "only": "during Defend Droknar's Forge (hard mode)"
+      },
+      {
+        "name": "Leech Signet",
+        "only": "during Defend Droknar's Forge (hard mode)"
+      },
+      {
+        "name": "Panic",
+        "only": "during Defend Droknar's Forge (hard mode)"
+      },
+      {
+        "name": "Power Drain",
+        "only": "during Defend Droknar's Forge (hard mode)"
+      },
+      {
+        "name": "Shame",
+        "only": "during Defend Droknar's Forge (hard mode)"
+      },
+      {
+        "name": "Shatter Enchantment",
+        "only": "during Defend Droknar's Forge (hard mode)"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Titan's_Malice"
+  }
+}

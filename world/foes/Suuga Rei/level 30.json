@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Suuga Rei",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [30, null]
+    ],
+    "maps": [
+      "Bukdek Byway (Winds of Change)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "\"For Great Justice!\""
+      },
+      {
+        "name": "Cleave"
+      },
+      {
+        "name": "Critical Chop"
+      },
+      {
+        "name": "Keen Chop"
+      },
+      {
+        "name": "Power Attack"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Suuga_Rei"
+  }
+}

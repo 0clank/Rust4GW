@@ -1,0 +1,108 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Diseased Kappa",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [15, 25]
+    ],
+    "maps": [
+      "The Undercity (Winds of Change)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 45
+    },
+    "creature": "Kappa",
+    "skills": [
+      {
+        "name": "Animate Vampiric Horror",
+        "only": "Aura of the Lich"
+      },
+      {
+        "name": "Aura of the Lich",
+        "only": "Aura of the Lich"
+      },
+      {
+        "name": "Bitter Chill",
+        "only": "Aura of the Lich"
+      },
+      {
+        "name": "Putrid Bile",
+        "only": "Aura of the Lich"
+      },
+      {
+        "name": "Rotting Flesh",
+        "only": "Aura of the Lich"
+      },
+      {
+        "name": "Taste of Pain",
+        "only": "Aura of the Lich"
+      },
+      {
+        "name": "Verata's Aura",
+        "only": "Aura of the Lich"
+      },
+      {
+        "name": "Blood Bond",
+        "only": "Soul Leech"
+      },
+      {
+        "name": "Mark of Subversion",
+        "only": "Soul Leech"
+      },
+      {
+        "name": "Oppressive Gaze",
+        "only": "Soul Leech"
+      },
+      {
+        "name": "Soul Leech",
+        "only": "Soul Leech"
+      },
+      {
+        "name": "Strip Enchantment",
+        "only": "Soul Leech"
+      },
+      {
+        "name": "Vampiric Gaze",
+        "only": "Soul Leech"
+      },
+      {
+        "name": "Weaken Armor",
+        "only": "Soul Leech"
+      },
+      {
+        "name": "Defile Enchantments",
+        "only": "Weaken Knees"
+      },
+      {
+        "name": "Envenom Enchantments",
+        "only": "Weaken Knees"
+      },
+      {
+        "name": "Foul Feast",
+        "only": "Weaken Knees"
+      },
+      {
+        "name": "Plague Sending",
+        "only": "Weaken Knees"
+      },
+      {
+        "name": "Shadow of Fear",
+        "only": "Weaken Knees"
+      },
+      {
+        "name": "Suffering",
+        "only": "Weaken Knees"
+      },
+      {
+        "name": "Weaken Knees",
+        "only": "Weaken Knees"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Diseased_Kappa"
+  }
+}

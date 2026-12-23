@@ -1,0 +1,39 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Gilroy the Stoic",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [20, 29]
+    ],
+    "maps": [
+      "Twin Serpent Lakes",
+      "Twin Serpent Lakes (War in Kryta)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Convert Hexes"
+      },
+      {
+        "name": "Divine Intervention"
+      },
+      {
+        "name": "Judge's Insight"
+      },
+      {
+        "name": "Restore Life"
+      },
+      {
+        "name": "Shielding Hands"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Gilroy_the_Stoic"
+  }
+}

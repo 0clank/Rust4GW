@@ -1,0 +1,45 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Scourge of Darkness",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Ravenheart Gloom",
+      "Stygian Veil"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Nightmare",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Heal Other"
+      },
+      {
+        "name": "Healer's Covenant"
+      },
+      {
+        "name": "Healing Touch"
+      },
+      {
+        "name": "Holy Haste"
+      },
+      {
+        "name": "Orison of Healing"
+      },
+      {
+        "name": "Renew Life"
+      },
+      {
+        "name": "Enraged"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Scourge_of_Darkness"
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Nomad Giant",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Crystal Overlook",
+      "The Ruptured Heart",
+      "The Shattered Ravines"
+    ],
+    "attributes": {
+      "Wilderness Survival": 15
+    },
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 82,
+      "cold": 112,
+      "earth": 112,
+      "fire": 112,
+      "lightning": 112,
+      "piercing": 82,
+      "slashing": 82
+    },
+    "creature": "Giant",
+    "weak_to": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Barbed Trap"
+      },
+      {
+        "name": "Flame Trap"
+      },
+      {
+        "name": "Smoke Trap"
+      },
+      {
+        "name": "Trapper's Speed"
+      },
+      {
+        "name": "Troll Unguent"
+      },
+      {
+        "name": "Whirling Defense"
+      },
+      {
+        "name": "Giant Stomp"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Nomad_Giant"
+  }
+}

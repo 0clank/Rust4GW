@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Moa'vu'Kaal",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [15, 28]
+    ],
+    "maps": [
+      "Issnur Isles"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Skale",
+    "skills": [
+      {
+        "name": "Ravenous Gaze"
+      },
+      {
+        "name": "Unholy Feast"
+      },
+      {
+        "name": "Vampiric Gaze"
+      },
+      {
+        "name": "Well of Darkness"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Moa'vu'Kaal"
+  }
+}

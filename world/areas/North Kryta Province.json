@@ -1,0 +1,43 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "North Kryta Province",
+  "campaign": "Prophecies",
+  "region": "Kryta",
+  "type": "Explorable area",
+  "vanquish": 185,
+  "exits": [
+    "Beneath Lion's Arch",
+    "D'Alessio Seaboard",
+    "Lion's Arch",
+    "Nebo Terrace",
+    "Scoundrel's Rise"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/North_Kryta_Province",
+  "foes": [
+    {"name": "Gypsie Ettin", "levels": [[15, 25]], "file": "Gypsie Ettin/level 15.json"},
+    {"name": "Mergoyle", "levels": [[14, 24]], "file": "Mergoyle/level 14.json"},
+    {"name": "Fire Imp", "levels": [[11, 24]], "file": "Fire Imp/level 11.json"},
+    {"name": "Inferno Imp", "levels": [[13, 24]], "file": "Inferno Imp/level 13.json"},
+    {"name": "Fog Nightmare", "levels": [[20, 26]], "file": "Fog Nightmare/level 20.json"},
+    {"name": "Spined Aloe", "levels": [[11, 24]], "file": "Spined Aloe/level 11.json"},
+    {"name": "Ancient Oakheart", "levels": [[17, 25]], "file": "Ancient Oakheart/level 17.json"},
+    {"name": "Reed Stalker", "levels": [[17, 25]], "file": "Reed Stalker/level 17.json"},
+    {"name": "Bog Skale", "levels": [[11, 24]], "file": "Bog Skale/level 11.json"},
+    {"name": "Caromi Tengu Brave", "levels": [[12, 24], [13, 24]], "file": "Caromi Tengu Brave/level 12.json"},
+    {"name": "Caromi Tengu Scout", "levels": [[13, 24]], "file": "Caromi Tengu Scout/level 13.json"},
+    {"name": "Caromi Tengu Wild", "levels": [[12, 24]], "file": "Caromi Tengu Wild/level 12.json"},
+    {"name": "Smuush Fatfist", "levels": [[15, 28]], "boss": true, "file": "Smuush Fatfist/level 15.json"},
+    {"name": "Leaps Thunderclap", "levels": [[15, 28]], "boss": true, "file": "Leaps Thunderclap/level 15.json"},
+    {"name": "Slikk Sandhopper", "levels": [[15, 28]], "boss": true, "file": "Slikk Sandhopper/level 15.json"},
+    {"name": "Cella the Hooded", "levels": [[15, 28]], "boss": true, "file": "Cella the Hooded/level 15.json"},
+    {"name": "Geck the Coldblooded", "levels": [[15, 28]], "boss": true, "file": "Geck the Coldblooded/level 15.json"},
+    {"name": "Laris the Meateater", "levels": [[15, 28]], "boss": true, "file": "Laris the Meateater/level 15.json"},
+    {"name": "Nav Sharpquill", "levels": [[15, 28]], "boss": true, "file": "Nav Sharpquill/level 15.json"},
+    {"name": "Squaw Nimblecrest", "levels": [[15, 28]], "boss": true, "file": "Squaw Nimblecrest/level 15.json"},
+    {"name": "Swoop Needlegrip", "levels": [[15, 28]], "boss": true, "file": "Swoop Needlegrip/level 15.json"},
+    {"name": "Rawr Wildeye", "levels": [[15, 28]], "boss": true, "file": "Rawr Wildeye/level 15.json"},
+    {"name": "Pello Agileclaw", "levels": [[15, 28]], "boss": true, "file": "Pello Agileclaw/level 15.json"},
+    {"name": "Chuff Quickbeak", "levels": [[15, 28]], "boss": true, "file": "Chuff Quickbeak/level 15.json"}
+  ]
+}

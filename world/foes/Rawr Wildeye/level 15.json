@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Rawr Wildeye",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [15, 28]
+    ],
+    "maps": [
+      "North Kryta Province"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Tengu",
+    "skills": [
+      {
+        "name": "Life Siphon"
+      },
+      {
+        "name": "Mark of Subversion"
+      },
+      {
+        "name": "Soul Feast"
+      },
+      {
+        "name": "Suffering"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Rawr_Wildeye"
+  }
+}

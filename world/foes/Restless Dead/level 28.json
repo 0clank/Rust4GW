@@ -1,0 +1,70 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Restless Dead",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Duncan the Black",
+      "Forgewight",
+      "Selvetarm",
+      "Slavers' Exile"
+    ],
+    "attributes": {
+      "Blood Magic": 16,
+      "Curses": 16,
+      "Deadly Arts": 7
+    },
+    "hard_attributes": {
+      "Curses": 20,
+      "Deadly Arts": 18
+    },
+    "armor": {
+      "all": 100
+    },
+    "creature": "Ghost",
+    "weak_to": [
+      "holy"
+    ],
+    "note": "With the second profession assassin.",
+    "skills": [
+      {
+        "name": "Vampiric Bite",
+        "only": "Shadow Prison version"
+      },
+      {
+        "name": "Vampiric Touch",
+        "only": "Shadow Prison version"
+      },
+      {
+        "name": "Shadow Prison",
+        "only": "Shadow Prison version"
+      },
+      {
+        "name": "Parasitic Bond",
+        "only": "Spiteful Spirit version"
+      },
+      {
+        "name": "Reckless Haste",
+        "only": "Spiteful Spirit version"
+      },
+      {
+        "name": "Spiteful Spirit",
+        "only": "Spiteful Spirit version"
+      },
+      {
+        "name": "Suffering",
+        "only": "Spiteful Spirit version"
+      },
+      {
+        "name": "Ulcerous Lungs",
+        "only": "Spiteful Spirit version"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Restless_Dead_(Eye_of_the_North)"
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Essence of Phoenix",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Nahpui Quarter"
+    ],
+    "attributes": {
+      "Illusion Magic": 15
+    },
+    "hard_attributes": {
+      "Illusion Magic": 20
+    },
+    "armor": {
+      "all": 60
+    },
+    "creature": "Celestial",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Conjure Phantasm"
+      },
+      {
+        "name": "Crippling Anguish"
+      },
+      {
+        "name": "Leech Signet"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Essence_of_Phoenix"
+  }
+}

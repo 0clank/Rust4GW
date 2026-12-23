@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Fawa Torncalf",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [19, 29]
+    ],
+    "maps": [
+      "The Wilds"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Centaur",
+    "skills": [
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Ice Prison"
+      },
+      {
+        "name": "Rust"
+      },
+      {
+        "name": "Shard Storm"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Fawa_Torncalf"
+  }
+}

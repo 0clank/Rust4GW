@@ -1,0 +1,39 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Raja Crux",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [18, 28]
+    ],
+    "maps": [
+      "Divinity Coast"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Skeleton",
+    "fleshy": false,
+    "weak_to": [
+      "holy"
+    ],
+    "skills": [
+      {
+        "name": "Healing Breeze"
+      },
+      {
+        "name": "Scourge Healing"
+      },
+      {
+        "name": "Smite Hex"
+      },
+      {
+        "name": "Vengeance"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Raja_Crux"
+  }
+}

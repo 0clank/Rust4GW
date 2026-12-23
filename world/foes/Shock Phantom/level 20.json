@@ -1,0 +1,66 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Shock Phantom",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [20, 26],
+      [24, 26]
+    ],
+    "maps": [
+      "Cathedral of Flames",
+      "Shards of Orr",
+      "Slavers' Exile",
+      "Varajar Fells",
+      "Vehtendi Valley"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 100,
+      "cold": 60,
+      "earth": 60,
+      "fire": 60,
+      "lightning": 60,
+      "piercing": 100,
+      "slashing": 100
+    },
+    "creature": "Phantom",
+    "fleshy": false,
+    "weak_to": [
+      "holy"
+    ],
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "note": "The armor is that at level 20.",
+    "skills": [
+      {
+        "name": "Air Attunement"
+      },
+      {
+        "name": "Blinding Flash"
+      },
+      {
+        "name": "Chain Lightning"
+      },
+      {
+        "name": "Enervating Charge"
+      },
+      {
+        "name": "Invoke Lightning"
+      },
+      {
+        "name": "Lightning Bolt"
+      },
+      {
+        "name": "Shell Shock"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Shock_Phantom"
+  }
+}

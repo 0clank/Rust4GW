@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Fauul the Windburner",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [15, 28]
+    ],
+    "maps": [
+      "Watchtower Coast"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Air Magic": 18,
+      "Water Magic": 18
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Skale",
+    "skills": [
+      {
+        "name": "Armor of Mist"
+      },
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Lightning Javelin"
+      },
+      {
+        "name": "Rust"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Fauul_the_Windburner"
+  }
+}

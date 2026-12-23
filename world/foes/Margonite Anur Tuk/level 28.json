@@ -1,0 +1,63 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Margonite Anur Tuk",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "City of Torc'qua",
+      "The Ebony Citadel of Mallyx",
+      "The Foundry of Failed Creations"
+    ],
+    "attributes": {
+      "Marksmanship": 15,
+      "Wilderness Survival": 16
+    },
+    "hard_attributes": {
+      "Wilderness Survival": 20
+    },
+    "armor": {
+      "blunt": 94,
+      "cold": 124,
+      "earth": 124,
+      "fire": 124,
+      "lightning": 124,
+      "piercing": 94,
+      "slashing": 94
+    },
+    "creature": "Demon",
+    "weak_to": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Debilitating Shot"
+      },
+      {
+        "name": "Famine"
+      },
+      {
+        "name": "Focused Shot"
+      },
+      {
+        "name": "Quickening Zephyr"
+      },
+      {
+        "name": "Troll Unguent"
+      },
+      {
+        "name": "Whirling Defense"
+      },
+      {
+        "name": "Enraged"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Margonite_Anur_Tuk"
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Spider Matriarch",
+    "model": null,
+    "profession": "paragon",
+    "levels": [
+      [26, 30]
+    ],
+    "maps": [
+      "Arachni's Haunt"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Arachnid",
+    "skills": [
+      {
+        "name": "Aggressive Refrain"
+      },
+      {
+        "name": "Anthem of Envy"
+      },
+      {
+        "name": "Anthem of Flame"
+      },
+      {
+        "name": "Leader's Comfort"
+      },
+      {
+        "name": "Stunning Strike"
+      },
+      {
+        "name": "Vicious Attack"
+      },
+      {
+        "name": "Wild Throw"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Spider_Matriarch"
+  }
+}

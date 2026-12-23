@@ -1,0 +1,44 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "First Inscribed",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [26, 30]
+    ],
+    "maps": [
+      "Bloodstone Caves"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Ogre",
+    "skills": [
+      {
+        "name": "Backbreaker"
+      },
+      {
+        "name": "Belly Smash"
+      },
+      {
+        "name": "Counter Blow"
+      },
+      {
+        "name": "Crude Swing"
+      },
+      {
+        "name": "Healing Signet"
+      },
+      {
+        "name": "Pulverizing Smash"
+      },
+      {
+        "name": "Yeti Smash"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/First_Inscribed"
+  }
+}

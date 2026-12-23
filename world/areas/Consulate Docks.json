@@ -1,0 +1,29 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Consulate Docks",
+  "campaign": "Nightfall",
+  "region": "Kourna",
+  "type": "Cooperative",
+  "source": "https://wiki.guildwars.com/wiki/Consulate_Docks",
+  "foes": [
+    {"name": "Kournan Guard", "levels": [[20, 26]], "file": "Kournan Guard/level 16.json"},
+    {"name": "Kournan Elite Guard", "levels": [[22, 26]], "file": "Kournan Elite Guard/level 22.json"},
+    {"name": "Kournan Spotter", "levels": [[20, 26]], "file": "Kournan Spotter/level 20.json"},
+    {"name": "Kournan Bowman", "levels": [[16, 25], [20, 26]], "file": "Kournan Bowman/level 16.json"},
+    {"name": "Kournan Priest", "levels": [[16, 25]], "file": "Kournan Priest/level 16.json"},
+    {"name": "Kournan Oppressor", "levels": [[20, 26]], "file": "Kournan Oppressor/level 16.json"},
+    {"name": "Kournan Seer", "levels": [[20, 26]], "file": "Kournan Seer/level 16.json"},
+    {"name": "Kournan Siege Engineer", "levels": [[20, 26]], "file": "Kournan Siege Engineer/level 20.json"},
+    {"name": "Kournan Scribe", "levels": [[20, 26]], "file": "Kournan Scribe/level 16.json"},
+    {"name": "Kournan Zealot", "levels": [[16, 25], [20, 26]], "file": "Kournan Zealot/level 16.json"},
+    {"name": "Kournan Elite Zealot", "levels": [[22, 26]], "file": "Kournan Elite Zealot/level 22.json"},
+    {"name": "Kournan Phalanx", "levels": [[16, 25], [20, 26]], "file": "Kournan Phalanx/level 16.json"},
+    {"name": "Kournan Elite Spear", "levels": [[22, 26]], "file": "Kournan Elite Spear/level 22.json"},
+    {"name": "Kournan Field Commander", "levels": [[24, 26]], "file": "Kournan Field Commander/level 24.json"},
+    {"name": "Captain Kavaka", "levels": [[24, 30]], "boss": true, "file": "Captain Kavaka/level 24.json"},
+    {"name": "Captain Mwende", "levels": [[24, 30]], "boss": true, "file": "Captain Mwende/level 24.json"},
+    {"name": "Captain Lumanda", "levels": [[24, 30]], "boss": true, "file": "Captain Lumanda/level 24.json"},
+    {"name": "Captain Denduru", "levels": [[24, 30]], "boss": true, "file": "Captain Denduru/level 24.json"}
+  ]
+}

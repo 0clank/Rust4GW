@@ -1,0 +1,40 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Shen, the Magistrate",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Wajjun Bazaar"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Smiting Prayers": 20
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Retribution"
+      },
+      {
+        "name": "Reverse Hex"
+      },
+      {
+        "name": "Signet of Devotion"
+      },
+      {
+        "name": "Signet of Rejuvenation"
+      },
+      {
+        "name": "Word of Censure"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Shen,_the_Magistrate"
+  }
+}

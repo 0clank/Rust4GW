@@ -1,0 +1,31 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Dunes of Despair",
+  "campaign": "Prophecies",
+  "region": "Crystal Desert",
+  "type": "Cooperative",
+  "source": "https://wiki.guildwars.com/wiki/Dunes_of_Despair",
+  "foes": [
+    {"name": "Losaru Bladehand", "levels": [[20, 26]], "file": "Losaru Bladehand/level 20.json"},
+    {"name": "Losaru Bowmaster", "levels": [[20, 26]], "file": "Losaru Bowmaster/level 20.json"},
+    {"name": "Losaru Lifeband", "levels": [[20, 26]], "file": "Losaru Lifeband/level 20.json"},
+    {"name": "Enchanted Hammer", "levels": [[20, 26]], "file": "Enchanted Hammer/level 20.json"},
+    {"name": "Enchanted Sword", "levels": [[20, 26]], "file": "Enchanted Sword/level 20.json"},
+    {"name": "Enchanted Bow", "levels": [[20, 26]], "file": "Enchanted Bow/level 20.json"},
+    {"name": "Forgotten Cursebearer", "levels": [[20, 26]], "file": "Forgotten Cursebearer/level 20.json"},
+    {"name": "Forgotten Illusionist", "levels": [[20, 26]], "file": "Forgotten Illusionist/level 20.json"},
+    {"name": "Forgotten Arcanist", "levels": [[20, 26]], "file": "Forgotten Arcanist/level 20.json"},
+    {"name": "Enemy Ghostly Hero", "levels": [[20, null]], "file": "Enemy Ghostly Hero/level 20.json"},
+    {"name": "Storm Kin", "levels": [[20, 26]], "file": "Storm Kin/level 20.json"},
+    {"name": "Jade Scarab", "levels": [[20, 26]], "file": "Jade Scarab/level 20.json"},
+    {"name": "Siege Wurm", "levels": [[20, 26]], "file": "Siege Wurm/level 20.json"},
+    {"name": "Custodian Fidius", "levels": [[24, 30]], "boss": true, "file": "Custodian Fidius/level 24.json"},
+    {"name": "Custodian Kora", "levels": [[24, 30]], "boss": true, "file": "Custodian Kora/level 24.json"},
+    {"name": "Dassk Arossyss", "levels": [[24, 30]], "boss": true, "file": "Dassk Arossyss/level 24.json"},
+    {"name": "Byssha Hisst", "levels": [[24, 30]], "boss": true, "file": "Byssha Hisst/level 24.json"},
+    {"name": "Goss Aleessh", "levels": [[24, 30]], "boss": true, "file": "Goss Aleessh/level 24.json"},
+    {"name": "Ayassah Hess", "levels": [[24, 30]], "boss": true, "file": "Ayassah Hess/level 24.json"},
+    {"name": "Cyss Gresshla", "levels": [[24, 30]], "boss": true, "file": "Cyss Gresshla/level 24.json"}
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Krak Flamewhip",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [24, 30],
+      [28, 30]
+    ],
+    "maps": [
+      "Jaga Moraine",
+      "Sorrow's Furnace"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Dwarf",
+    "note": "With the second profession warrior.",
+    "skills": [
+      {
+        "name": "Life Attunement",
+        "only": "Sorrow's Furnace"
+      },
+      {
+        "name": "Mark of Protection",
+        "only": "Sorrow's Furnace"
+      },
+      {
+        "name": "Mend Ailment",
+        "only": "Sorrow's Furnace"
+      },
+      {
+        "name": "Orison of Healing",
+        "only": "Sorrow's Furnace"
+      },
+      {
+        "name": "Counter Blow",
+        "only": "Jaga Moraine"
+      },
+      {
+        "name": "Devastating Hammer",
+        "only": "Jaga Moraine"
+      },
+      {
+        "name": "Rush",
+        "only": "Jaga Moraine"
+      },
+      {
+        "name": "Giant Stomp",
+        "only": "Jaga Moraine"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Krak_Flamewhip"
+  }
+}

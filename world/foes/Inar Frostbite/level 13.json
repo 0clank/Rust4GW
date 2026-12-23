@@ -1,0 +1,42 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Inar Frostbite",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [13, 27]
+    ],
+    "maps": [
+      "Traveler's Vale"
+    ],
+    "attributes": {
+      "Domination Magic": 11
+    },
+    "hard_attributes": {
+      "Domination Magic": 20
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Dwarf",
+    "skills": [
+      {
+        "name": "Channeling"
+      },
+      {
+        "name": "Empathy"
+      },
+      {
+        "name": "Ether Feast"
+      },
+      {
+        "name": "Illusion of Haste"
+      },
+      {
+        "name": "Shatter Enchantment"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Inar_Frostbite"
+  }
+}

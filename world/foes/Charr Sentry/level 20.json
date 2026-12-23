@@ -1,0 +1,51 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Charr Sentry",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Dalada Uplands",
+      "Warband of Brothers"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 70,
+      "cold": 100,
+      "earth": 100,
+      "fire": 100,
+      "lightning": 100,
+      "piercing": 70,
+      "slashing": 70
+    },
+    "creature": "Charr",
+    "weak_to": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Barrage"
+      },
+      {
+        "name": "Dual Shot"
+      },
+      {
+        "name": "Ignite Arrows"
+      },
+      {
+        "name": "Troll Unguent"
+      },
+      {
+        "name": "Flame Call"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Charr_Sentry"
+  }
+}

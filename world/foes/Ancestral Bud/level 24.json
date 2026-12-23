@@ -1,0 +1,34 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Ancestral Bud",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Turai's Procession"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Plant",
+    "skills": [
+      {
+        "name": "Banish"
+      },
+      {
+        "name": "Signet of Judgment"
+      },
+      {
+        "name": "Smite Hex"
+      },
+      {
+        "name": "Corrupted Healing"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Ancestral_Bud"
+  }
+}

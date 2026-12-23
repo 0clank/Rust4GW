@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Shezel Slowreaper",
+    "model": null,
+    "profession": "dervish",
+    "levels": [
+      [26, 30]
+    ],
+    "maps": [
+      "The Mirror of Lyss"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Plant",
+    "skills": [
+      {
+        "name": "Aura of Thorns"
+      },
+      {
+        "name": "Crippling Sweep"
+      },
+      {
+        "name": "Ebon Dust Aura"
+      },
+      {
+        "name": "Irresistible Sweep"
+      },
+      {
+        "name": "Staggering Force"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Shezel_Slowreaper"
+  }
+}

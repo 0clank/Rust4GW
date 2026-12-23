@@ -1,0 +1,59 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Mergoyle Wavebreaker",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [12, 24]
+    ],
+    "maps": [
+      "Divinity Coast",
+      "Gates of Kryta",
+      "Nebo Terrace",
+      "Scoundrel's Rise",
+      "Watchtower Coast"
+    ],
+    "attributes": {
+      "Earth Magic": 8,
+      "Water Magic": 11
+    },
+    "hard_attributes": {
+      "Earth Magic": 16,
+      "Water Magic": 20
+    },
+    "armor": {
+      "blunt": 25,
+      "cold": 65,
+      "earth": 25,
+      "fire": 25,
+      "lightning": 25,
+      "piercing": 25,
+      "slashing": 25
+    },
+    "creature": "Gargoyle",
+    "resists": [
+      "cold"
+    ],
+    "skills": [
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Crystal Wave",
+        "only": "hard mode"
+      },
+      {
+        "name": "Deep Freeze"
+      },
+      {
+        "name": "Glyph of Lesser Energy"
+      },
+      {
+        "name": "Grasping Earth"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Mergoyle_Wavebreaker"
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Mallus Funo",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [28, null]
+    ],
+    "maps": [
+      "Dragon's Gullet"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Titan",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Guilt"
+      },
+      {
+        "name": "Panic"
+      },
+      {
+        "name": "Shame"
+      },
+      {
+        "name": "Soothing Images"
+      },
+      {
+        "name": "Diversion",
+        "only": "during The Titan Source (hard mode)"
+      },
+      {
+        "name": "Guilt",
+        "only": "during The Titan Source (hard mode)"
+      },
+      {
+        "name": "Shame",
+        "only": "during The Titan Source (hard mode)"
+      },
+      {
+        "name": "Panic",
+        "only": "during The Titan Source (hard mode)"
+      },
+      {
+        "name": "Smash of the Titans",
+        "only": "during The Titan Source (hard mode)"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Mallus_Funo"
+  }
+}

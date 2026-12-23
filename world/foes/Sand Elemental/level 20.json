@@ -1,0 +1,53 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Sand Elemental",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Prophet's Path",
+      "Vulture Drifts"
+    ],
+    "attributes": {
+      "Earth Magic": 15,
+      "Energy Storage": 13
+    },
+    "hard_attributes": {
+      "Earth Magic": 20
+    },
+    "armor": {
+      "blunt": 30,
+      "cold": 70,
+      "earth": 70,
+      "fire": 70,
+      "lightning": 70,
+      "piercing": 70,
+      "slashing": 70
+    },
+    "creature": "Elemental",
+    "fleshy": false,
+    "weak_to": [
+      "blunt"
+    ],
+    "skills": [
+      {
+        "name": "Aftershock"
+      },
+      {
+        "name": "Eruption"
+      },
+      {
+        "name": "Shock"
+      },
+      {
+        "name": "Ward Against Foes",
+        "only": "hard mode"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Sand_Elemental"
+  }
+}

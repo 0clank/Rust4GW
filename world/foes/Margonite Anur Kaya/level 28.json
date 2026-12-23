@@ -1,0 +1,53 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Margonite Anur Kaya",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "City of Torc'qua",
+      "The Ebony Citadel of Mallyx",
+      "The Foundry of Failed Creations"
+    ],
+    "attributes": {
+      "Domination Magic": 16,
+      "Inspiration Magic": 16
+    },
+    "hard_attributes": {
+      "Domination Magic": 20,
+      "Inspiration Magic": 20
+    },
+    "armor": {
+      "all": 83
+    },
+    "creature": "Demon",
+    "skills": [
+      {
+        "name": "Cry of Frustration"
+      },
+      {
+        "name": "Energy Surge"
+      },
+      {
+        "name": "Feedback"
+      },
+      {
+        "name": "Mind Wrack"
+      },
+      {
+        "name": "Power Leak"
+      },
+      {
+        "name": "Spirit Shackles"
+      },
+      {
+        "name": "Enraged"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Margonite_Anur_Kaya"
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Snake Dance",
+  "campaign": "Prophecies",
+  "region": "Southern Shiverpeaks",
+  "type": "Explorable area",
+  "vanquish": 350,
+  "exits": [
+    "Camp Rankor",
+    "Dreadnought's Drift",
+    "Grenth's Footprint"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Snake_Dance",
+  "foes": [
+    {"name": "Summit Giant Herder", "levels": [[24, 26]], "file": "Summit Giant Herder/level 24.json"},
+    {"name": "Dolyak Master", "levels": [[24, 26]], "file": "Dolyak Master/level 24.json"},
+    {"name": "Stone Summit Heretic", "levels": [[24, 26]], "file": "Stone Summit Heretic/level 24.json"},
+    {"name": "Ice Golem", "levels": [[10, 24]], "file": "Ice Golem/level 10.json"},
+    {"name": "Tundra Giant", "levels": [[24, 26]], "file": "Tundra Giant/level 24.json"},
+    {"name": "Blessed Griffon", "levels": [[22, 26]], "file": "Blessed Griffon/level 24.json"},
+    {"name": "Azure Shadow", "levels": [[22, 26]], "file": "Azure Shadow/level 22.json"},
+    {"name": "Avicara Fierce", "levels": [[24, 26]], "file": "Avicara Fierce/level 24.json"},
+    {"name": "Mountain Troll", "levels": [[24, 26]], "file": "Mountain Troll/level 24.json"},
+    {"name": "Kor Stonewrath", "levels": [[28, 30]], "boss": true, "file": "Kor Stonewrath/level 28.json"},
+    {"name": "Thul Boulderrain", "levels": [[28, 30]], "boss": true, "file": "Thul Boulderrain/level 28.json"},
+    {"name": "Raptorhawk", "levels": [[28, 30]], "boss": true, "file": "Raptorhawk/level 28.json"},
+    {"name": "Featherclaw", "levels": [[28, 30]], "boss": true, "file": "Featherclaw/level 28.json"},
+    {"name": "Old Red Claw", "levels": [[28, 30]], "boss": true, "file": "Old Red Claw/level 28.json"},
+    {"name": "Marnta Doomspeaker", "levels": [[28, 30]], "boss": true, "file": "Marnta Doomspeaker/level 28.json"},
+    {"name": "Fawl Driftstalker", "levels": [[28, 30]], "boss": true, "file": "Fawl Driftstalker/level 28.json"},
+    {"name": "Cry Darkday", "levels": [[28, 30]], "boss": true, "file": "Cry Darkday/level 28.json"},
+    {"name": "Sapph Blacktracker", "levels": [[28, 30]], "boss": true, "file": "Sapph Blacktracker/level 28.json"},
+    {"name": "Didn Hopestealer", "levels": [[28, 30]], "boss": true, "file": "Didn Hopestealer/level 28.json"},
+    {"name": "Sala Chillbringer", "levels": [[28, 30]], "boss": true, "file": "Sala Chillbringer/level 28.json"},
+    {"name": "Smukk Foombool", "levels": [[26, 30]], "boss": true, "file": "Smukk Foombool/level 26.json"},
+    {"name": "Whuup Buumbuul", "levels": [[26, 30]], "boss": true, "file": "Whuup Buumbuul/level 26.json"},
+    {"name": "Maw the Mountain Heart", "levels": [[28, 30]], "boss": true, "file": "Maw the Mountain Heart/level 28.json"}
+  ]
+}

@@ -19,6 +19,7 @@
       "Smiting Prayers": 20
     },
     "armor": {},
+    "creature": "Insect",
     "skills": [
       {
         "name": "Ethereal Light"

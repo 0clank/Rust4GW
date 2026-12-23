@@ -1,0 +1,44 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Gorlos Skinflayer",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Heart of the Shiverpeaks"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Fleshreaver",
+    "skills": [
+      {
+        "name": "Balthazar's Aura"
+      },
+      {
+        "name": "Ray of Judgment"
+      },
+      {
+        "name": "Scourge Healing"
+      },
+      {
+        "name": "Smite Condition"
+      },
+      {
+        "name": "Smite Hex"
+      },
+      {
+        "name": "Symbol of Wrath"
+      },
+      {
+        "name": "Fleshreaver's Escape"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Gorlos_Skinflayer"
+  }
+}

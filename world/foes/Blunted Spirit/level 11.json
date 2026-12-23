@@ -1,0 +1,36 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Blunted Spirit",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [11, 24]
+    ],
+    "maps": [
+      "Tunnels of the Forsaken"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Ghost",
+    "fleshy": false,
+    "weak_to": [
+      "holy"
+    ],
+    "skills": [
+      {
+        "name": "Hamstring"
+      },
+      {
+        "name": "Final Thrust"
+      },
+      {
+        "name": "Skull Crack",
+        "only": "hard mode"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Blunted_Spirit"
+  }
+}

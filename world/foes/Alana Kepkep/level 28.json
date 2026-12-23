@@ -1,0 +1,34 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Alana Kepkep",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Witman's Folly"
+    ],
+    "attributes": {
+      "Air Magic": 16
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Grawl",
+    "skills": [
+      {
+        "name": "Conjure Lightning"
+      },
+      {
+        "name": "Glimmering Mark"
+      },
+      {
+        "name": "Whirlwind"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Alana_Kepkep"
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Lynx",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Cursed Lands (War in Kryta)",
+      "The Black Curtain (War in Kryta)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 80
+    },
+    "creature": "Beast",
+    "skills": [
+      {
+        "name": "Eviscerate",
+        "only": "Axe"
+      },
+      {
+        "name": "Lion's Comfort",
+        "only": "Axe"
+      },
+      {
+        "name": "Penetrating Chop",
+        "only": "Axe"
+      },
+      {
+        "name": "Power Attack",
+        "only": "Axe"
+      },
+      {
+        "name": "Tiger Stance",
+        "only": "Axe"
+      },
+      {
+        "name": "Bull's Strike",
+        "only": "Sword"
+      },
+      {
+        "name": "Charging Strike",
+        "only": "Sword"
+      },
+      {
+        "name": "Hamstring",
+        "only": "Sword"
+      },
+      {
+        "name": "Lion's Comfort",
+        "only": "Sword"
+      },
+      {
+        "name": "Steelfang Slash",
+        "only": "Sword"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Lynx_(beast)"
+  }
+}

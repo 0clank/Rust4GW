@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Old Red Claw",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Snake Dance"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Griffon",
+    "skills": [
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Mind Shock"
+      },
+      {
+        "name": "Shock"
+      },
+      {
+        "name": "Windborne Speed"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Old_Red_Claw"
+  }
+}

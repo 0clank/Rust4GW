@@ -1,0 +1,48 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Storm Kin",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Dunes of Despair",
+      "Prophet's Path",
+      "Salt Flats",
+      "Skyward Reach"
+    ],
+    "attributes": {
+      "Illusion Magic": 15
+    },
+    "hard_attributes": {
+      "Domination Magic": 20,
+      "Illusion Magic": 20
+    },
+    "armor": {
+      "all": 60
+    },
+    "creature": "Rider",
+    "skills": [
+      {
+        "name": "Clumsiness"
+      },
+      {
+        "name": "Conjure Phantasm"
+      },
+      {
+        "name": "Power Drain"
+      },
+      {
+        "name": "Shame",
+        "only": "hard mode"
+      },
+      {
+        "name": "Soothing Images"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Storm_Kin"
+  }
+}

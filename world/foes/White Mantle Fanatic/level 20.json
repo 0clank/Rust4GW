@@ -1,0 +1,155 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "White Mantle Fanatic",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Aurora Glade (Shadows in the Jungle)",
+      "Beetletun (Rise)",
+      "D'Alessio Seaboard",
+      "Divinity Coast",
+      "Kessex Peak (War in Kryta)",
+      "Majesty's Rest (A Vengeance of Blades)",
+      "Nebo Terrace (War in Kryta)",
+      "Riverside Province",
+      "Scoundrel's Rise (War in Kryta)",
+      "The Battle for Lion's Arch",
+      "Twin Serpent Lakes (War in Kryta)",
+      "Watchtower Coast (Auspicious Beginnings)",
+      "Watchtower Coast (War in Kryta)"
+    ],
+    "attributes": {
+      "Blood Magic": 15,
+      "Curses": 13,
+      "Illusion Magic": 10
+    },
+    "hard_attributes": {
+      "Curses": 16
+    },
+    "armor": {
+      "all": 60
+    },
+    "creature": "Human",
+    "note": "With the second profession elementalist or ritualist or mesmer.",
+    "skills": [
+      {
+        "name": "Barbs",
+        "only": "Icy Veins /"
+      },
+      {
+        "name": "Deathly Chill",
+        "only": "Icy Veins /"
+      },
+      {
+        "name": "Defile Flesh",
+        "only": "Icy Veins /"
+      },
+      {
+        "name": "Fetid Ground",
+        "only": "Icy Veins /"
+      },
+      {
+        "name": "Icy Veins",
+        "only": "Icy Veins /"
+      },
+      {
+        "name": "Gale",
+        "only": "Icy Veins /"
+      },
+      {
+        "name": "Lightning Strike",
+        "only": "Icy Veins /"
+      },
+      {
+        "name": "Vampiric Gaze",
+        "only": "Pain of Disenchantment /"
+      },
+      {
+        "name": "Vampiric Swarm",
+        "only": "Pain of Disenchantment /"
+      },
+      {
+        "name": "Pain of Disenchantment",
+        "only": "Pain of Disenchantment /"
+      },
+      {
+        "name": "Protective Was Kaolai",
+        "only": "Pain of Disenchantment /"
+      },
+      {
+        "name": "Recovery",
+        "only": "Pain of Disenchantment /"
+      },
+      {
+        "name": "Soothing Memories",
+        "only": "Pain of Disenchantment /"
+      },
+      {
+        "name": "Vengeful Weapon",
+        "only": "Pain of Disenchantment /"
+      },
+      {
+        "name": "Defile Defenses",
+        "only": "Lingering Curse /"
+      },
+      {
+        "name": "Hexer's Vigor",
+        "only": "Lingering Curse /"
+      },
+      {
+        "name": "Lingering Curse",
+        "only": "Lingering Curse /"
+      },
+      {
+        "name": "Suffering",
+        "only": "Lingering Curse /"
+      },
+      {
+        "name": "Ulcerous Lungs",
+        "only": "Lingering Curse /"
+      },
+      {
+        "name": "Ethereal Burden",
+        "only": "Lingering Curse /"
+      },
+      {
+        "name": "Soothing Images",
+        "only": "Lingering Curse /"
+      },
+      {
+        "name": "Deathly Swarm",
+        "only": "Tainted Flesh /"
+      },
+      {
+        "name": "Foul Feast",
+        "only": "Tainted Flesh /"
+      },
+      {
+        "name": "Gaze of Contempt",
+        "only": "Tainted Flesh /"
+      },
+      {
+        "name": "Tainted Flesh",
+        "only": "Tainted Flesh /"
+      },
+      {
+        "name": "Vile Miasma",
+        "only": "Tainted Flesh /"
+      },
+      {
+        "name": "Featherfoot Grace",
+        "only": "Tainted Flesh /"
+      },
+      {
+        "name": "Pious Restoration",
+        "only": "Tainted Flesh /"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/White_Mantle_Fanatic"
+  }
+}

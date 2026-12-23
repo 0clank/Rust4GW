@@ -1,0 +1,50 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Terrorweb Dryder",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Bone Pits",
+      "Chaos Planes",
+      "Ice Wastes",
+      "Spawning Pools",
+      "The Underworld",
+      "Twin Serpent Mountains"
+    ],
+    "attributes": {
+      "Fire Magic": 16
+    },
+    "hard_attributes": {
+      "Fire Magic": 20
+    },
+    "armor": {},
+    "creature": "Dryder",
+    "note": "With the second profession assassin.",
+    "skills": [
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Immolate"
+      },
+      {
+        "name": "Lava Font"
+      },
+      {
+        "name": "Meteor"
+      },
+      {
+        "name": "Star Burst"
+      },
+      {
+        "name": "Death's Charge"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Terrorweb_Dryder_(silver)"
+  }
+}

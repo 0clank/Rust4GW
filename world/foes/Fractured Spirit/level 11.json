@@ -1,0 +1,41 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Fractured Spirit",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [11, 24]
+    ],
+    "maps": [
+      "Tunnels of the Forsaken"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Blood Magic": 20
+    },
+    "armor": {},
+    "creature": "Ghost",
+    "fleshy": false,
+    "weak_to": [
+      "holy"
+    ],
+    "skills": [
+      {
+        "name": "Life Siphon"
+      },
+      {
+        "name": "Life Transfer",
+        "only": "hard mode"
+      },
+      {
+        "name": "Signet of Lost Souls"
+      },
+      {
+        "name": "Vampiric Swarm"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Fractured_Spirit"
+  }
+}

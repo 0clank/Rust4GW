@@ -1,0 +1,56 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Cobalt Mokele",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Garden of Seborhin",
+      "Resplendent Makuun",
+      "The Hidden City of Ahdashim",
+      "The Mirror of Lyss",
+      "Vehjin Mines"
+    ],
+    "attributes": {
+      "Strength": 15
+    },
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 132,
+      "cold": 92,
+      "earth": 92,
+      "fire": 92,
+      "lightning": 92,
+      "piercing": 132,
+      "slashing": 132
+    },
+    "creature": "Beast",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Charging Strike"
+      },
+      {
+        "name": "Counter Blow"
+      },
+      {
+        "name": "Hammer Bash"
+      },
+      {
+        "name": "Lion's Comfort"
+      },
+      {
+        "name": "Mokele Smash"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Cobalt_Mokele"
+  }
+}

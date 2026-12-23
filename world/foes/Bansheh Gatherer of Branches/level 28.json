@@ -1,0 +1,40 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Bansheh, Gatherer of Branches",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Resplendent Makuun"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Marksmanship": 20
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Harpy",
+    "skills": [
+      {
+        "name": "Determined Shot"
+      },
+      {
+        "name": "Distracting Shot"
+      },
+      {
+        "name": "Expert's Dexterity"
+      },
+      {
+        "name": "Favorable Winds"
+      },
+      {
+        "name": "Screaming Shot"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Bansheh,_Gatherer_of_Branches"
+  }
+}

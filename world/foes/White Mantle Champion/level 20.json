@@ -1,0 +1,149 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "White Mantle Champion",
+    "model": null,
+    "profession": "paragon",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Aurora Glade (Shadows in the Jungle)",
+      "Beetletun (Rise)",
+      "Cursed Lands (War in Kryta)",
+      "D'Alessio Seaboard",
+      "Divinity Coast",
+      "Kessex Peak (War in Kryta)",
+      "Majesty's Rest (A Vengeance of Blades)",
+      "Nebo Terrace (War in Kryta)",
+      "Riverside Province",
+      "Scoundrel's Rise (War in Kryta)",
+      "The Battle for Lion's Arch",
+      "The Black Curtain (War in Kryta)",
+      "Twin Serpent Lakes (War in Kryta)",
+      "Watchtower Coast (Auspicious Beginnings)",
+      "Watchtower Coast (War in Kryta)"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Channeling Magic": 17
+    },
+    "armor": {
+      "all": 95
+    },
+    "creature": "Human",
+    "note": "With the second profession ranger or ritualist or warrior.",
+    "skills": [
+      {
+        "name": "Comfort Animal",
+        "only": "Song of Restoration /"
+      },
+      {
+        "name": "Scavenger Strike",
+        "only": "Song of Restoration /"
+      },
+      {
+        "name": "Ballad of Restoration",
+        "only": "Song of Restoration /"
+      },
+      {
+        "name": "Barbed Spear",
+        "only": "Song of Restoration /"
+      },
+      {
+        "name": "Signet of Synergy",
+        "only": "Song of Restoration /"
+      },
+      {
+        "name": "Song of Restoration",
+        "only": "Song of Restoration /"
+      },
+      {
+        "name": "Charm Animal",
+        "only": "Song of Restoration /"
+      },
+      {
+        "name": "Apply Poison",
+        "only": "Stunning Strike /"
+      },
+      {
+        "name": "Storm Chaser",
+        "only": "Stunning Strike /"
+      },
+      {
+        "name": "\"Go for the Eyes!\"",
+        "only": "Stunning Strike /"
+      },
+      {
+        "name": "Barbed Spear",
+        "only": "Stunning Strike /"
+      },
+      {
+        "name": "Disrupting Throw",
+        "only": "Stunning Strike /"
+      },
+      {
+        "name": "Leader's Zeal",
+        "only": "Stunning Strike /"
+      },
+      {
+        "name": "Stunning Strike",
+        "only": "Stunning Strike /"
+      },
+      {
+        "name": "Splinter Weapon",
+        "only": "Cautery Signet /"
+      },
+      {
+        "name": "Anthem of Disruption",
+        "only": "Cautery Signet /"
+      },
+      {
+        "name": "Blazing Spear",
+        "only": "Cautery Signet /"
+      },
+      {
+        "name": "Cautery Signet",
+        "only": "Cautery Signet /"
+      },
+      {
+        "name": "Signet of Return",
+        "only": "Cautery Signet /"
+      },
+      {
+        "name": "Spear of Redemption",
+        "only": "Cautery Signet /"
+      },
+      {
+        "name": "\"To the Limit!\"",
+        "only": "Soldier's Fury /"
+      },
+      {
+        "name": "Counter Blow",
+        "only": "Soldier's Fury /"
+      },
+      {
+        "name": "Healing Signet",
+        "only": "Soldier's Fury /"
+      },
+      {
+        "name": "Staggering Blow",
+        "only": "Soldier's Fury /"
+      },
+      {
+        "name": "Anthem of Envy",
+        "only": "Soldier's Fury /"
+      },
+      {
+        "name": "Awe",
+        "only": "Soldier's Fury /"
+      },
+      {
+        "name": "Soldier's Fury",
+        "only": "Soldier's Fury /"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/White_Mantle_Champion"
+  }
+}

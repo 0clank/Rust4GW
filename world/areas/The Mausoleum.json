@@ -1,0 +1,24 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "The Mausoleum",
+  "campaign": "Prophecies",
+  "region": "Depths of Tyria",
+  "type": "Explorable area",
+  "source": "https://wiki.guildwars.com/wiki/The_Mausoleum",
+  "foes": [
+    {"name": "Wraith", "levels": [[20, 26]], "file": "Wraith/level 11.json"},
+    {"name": "Smoke Phantom", "levels": [[20, 26]], "file": "Smoke Phantom/level 17.json"},
+    {"name": "Hellhound", "levels": [[20, 26]], "file": "Hellhound/level 16.json"},
+    {"name": "Skeleton Warrior", "levels": [[20, 26]], "file": "Skeleton Warrior/level 20.json"},
+    {"name": "Skeleton Ranger", "levels": [[20, 26]], "file": "Skeleton Ranger/level 13.json"},
+    {"name": "Skeleton Monk", "levels": [[20, 26]], "file": "Skeleton Monk/level 11.json"},
+    {"name": "Skeleton Mesmer", "levels": [[20, 26]], "file": "Skeleton Mesmer/level 13.json"},
+    {"name": "Skeleton Sorcerer", "levels": [[20, 26]], "file": "Skeleton Sorcerer/level 13.json"},
+    {"name": "Executioner", "levels": [[20, 26]], "file": "Executioner/level 18.json"},
+    {"name": "Grasping Ghoul", "levels": [[20, 26]], "file": "Grasping Ghoul/level 11.json"},
+    {"name": "Bone Dragon", "levels": [[20, 26]], "file": "Bone Dragon/level 18.json"},
+    {"name": "Necrid Horseman", "levels": [[20, 26]], "file": "Necrid Horseman/level 18.json"},
+    {"name": "Zombie Warlock", "levels": [[20, 26]], "file": "Zombie Warlock/level 14.json"}
+  ]
+}

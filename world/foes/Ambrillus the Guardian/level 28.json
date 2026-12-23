@@ -1,0 +1,45 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Ambrillus the Guardian",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [28, null]
+    ],
+    "maps": [
+      "The Battle for Lion's Arch"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Mursaat",
+    "note": "With the second profession elementalist.",
+    "skills": [
+      {
+        "name": "Divine Intervention"
+      },
+      {
+        "name": "Divine Spirit"
+      },
+      {
+        "name": "Glimmer of Light"
+      },
+      {
+        "name": "Healing Breeze"
+      },
+      {
+        "name": "Mend Condition"
+      },
+      {
+        "name": "Kinetic Armor"
+      },
+      {
+        "name": "Spectral Agony"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Ambrillus_the_Guardian"
+  }
+}

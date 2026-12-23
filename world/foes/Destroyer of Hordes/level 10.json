@@ -1,0 +1,75 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Destroyer of Hordes",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [10, 24],
+      [24, 26],
+      [28, 30]
+    ],
+    "maps": [
+      "A Gate Too Far",
+      "Assault on the Stronghold",
+      "Destruction's Depths",
+      "Genius Operated Living Enchanted Manifestation",
+      "Glint's Challenge",
+      "Raven's Point"
+    ],
+    "attributes": {
+      "Expertise": 16,
+      "Wilderness Survival": 15
+    },
+    "hard_attributes": {
+      "Wilderness Survival": 20
+    },
+    "armor": {
+      "blunt": 114,
+      "cold": 124,
+      "earth": 144,
+      "fire": 164,
+      "lightning": 144,
+      "piercing": 114,
+      "slashing": 114
+    },
+    "creature": "Destroyer",
+    "weak_to": [
+      "blunt",
+      "cold",
+      "piercing",
+      "slashing"
+    ],
+    "resists": [
+      "earth",
+      "fire",
+      "lightning"
+    ],
+    "note": "The armor is that at level 28.",
+    "skills": [
+      {
+        "name": "Barrage"
+      },
+      {
+        "name": "Crossfire"
+      },
+      {
+        "name": "Lightning Reflexes"
+      },
+      {
+        "name": "Winnowing"
+      },
+      {
+        "name": "Burning Immunity"
+      },
+      {
+        "name": "Inner Fire"
+      },
+      {
+        "name": "Splinter Shot"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Destroyer_of_Hordes"
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Elite Ministry Mage",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [26, 28]
+    ],
+    "maps": [
+      "Altrumm Ruins",
+      "Bukdek Byway (Winds of Change)",
+      "Jaya Bluffs",
+      "Kinya Province",
+      "Kinya Province (Winds of Change)",
+      "Morostav Trail",
+      "Mourning Veil Falls",
+      "Nahpui Quarter",
+      "Shadow's Passage (Winds of Change)",
+      "Shenzun Tunnels (Winds of Change)",
+      "Silent Surf",
+      "Sunjiang District (Winds of Change)",
+      "Tahnnakai Temple (Winds of Change)",
+      "The Final Confrontation",
+      "The Undercity (Winds of Change)",
+      "Tsumei Village",
+      "Wajjun Bazaar",
+      "Xaquang Skyway"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Fire Magic": 20
+    },
+    "armor": {
+      "all": 77
+    },
+    "creature": "Human",
+    "note": "With the second profession mesmer.",
+    "skills": [
+      {
+        "name": "Leech Signet"
+      },
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Breath of Fire"
+      },
+      {
+        "name": "Fire Attunement"
+      },
+      {
+        "name": "Glowing Gaze"
+      },
+      {
+        "name": "Mark of Rodgort"
+      },
+      {
+        "name": "Searing Flames"
+      },
+      {
+        "name": "Purifying Flame"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Elite_Ministry_Mage"
+  }
+}

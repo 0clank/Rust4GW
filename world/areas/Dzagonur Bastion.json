@@ -1,0 +1,27 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Dzagonur Bastion",
+  "campaign": "Nightfall",
+  "region": "Vabbi",
+  "type": "Cooperative",
+  "source": "https://wiki.guildwars.com/wiki/Dzagonur_Bastion",
+  "foes": [
+    {"name": "Margonite Executioner", "levels": [[24, 26]], "file": "Margonite Executioner/level 24.json"},
+    {"name": "Margonite Bowmaster", "levels": [[24, 26]], "file": "Margonite Bowmaster/level 24.json"},
+    {"name": "Margonite Cleric", "levels": [[24, 26]], "file": "Margonite Cleric/level 24.json"},
+    {"name": "Margonite Warlock", "levels": [[24, 26]], "file": "Margonite Warlock/level 24.json"},
+    {"name": "Margonite Reaper", "levels": [[24, 26]], "file": "Margonite Reaper/level 24.json"},
+    {"name": "Kournan Guard", "levels": [[16, 25], [20, 25]], "file": "Kournan Guard/level 16.json"},
+    {"name": "Kournan Bowman", "levels": [[16, 25], [20, 25]], "file": "Kournan Bowman/level 16.json"},
+    {"name": "Kournan Priest", "levels": [[16, 25], [20, 25]], "file": "Kournan Priest/level 16.json"},
+    {"name": "Kournan Oppressor", "levels": [[16, 25], [20, 25]], "file": "Kournan Oppressor/level 16.json"},
+    {"name": "Storm Jacaranda", "levels": [[22, 26]], "file": "Storm Jacaranda/level 22.json"},
+    {"name": "Whistling Thornbrush", "levels": [[22, 26]], "file": "Whistling Thornbrush/level 22.json"},
+    {"name": "Enchanted Brambles", "levels": [[22, 26]], "file": "Enchanted Brambles/level 22.json"},
+    {"name": "General Doriah", "levels": [[28, 30]], "boss": true, "file": "General Doriah/level 28.json"},
+    {"name": "General Nimtak", "levels": [[28, 30]], "boss": true, "file": "General Nimtak/level 28.json"},
+    {"name": "General Tirraj", "levels": [[28, 30]], "boss": true, "file": "General Tirraj/level 28.json"},
+    {"name": "General Kumtash", "levels": [[28, 30]], "boss": true, "file": "General Kumtash/level 28.json"}
+  ]
+}

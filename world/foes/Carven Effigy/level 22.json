@@ -1,0 +1,108 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Carven Effigy",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [22, 26],
+      [24, 26]
+    ],
+    "maps": [
+      "Gate of Desolation",
+      "Joko's Domain",
+      "Poisoned Outcrops",
+      "Scarred Psyche",
+      "The Alkali Pan",
+      "The Battle of Jahai",
+      "The Ruptured Heart",
+      "The Shattered Ravines",
+      "The Sulfurous Wastes",
+      "Turai's Procession"
+    ],
+    "attributes": {
+      "Earth Magic": 15
+    },
+    "hard_attributes": {},
+    "armor": {
+      "all": 71
+    },
+    "creature": "Elemental",
+    "fleshy": false,
+    "weak_to": [
+      "holy"
+    ],
+    "skills": [
+      {
+        "name": "Aftershock",
+        "only": "Nightfall"
+      },
+      {
+        "name": "Enervating Charge",
+        "only": "Nightfall"
+      },
+      {
+        "name": "Gale",
+        "only": "Nightfall"
+      },
+      {
+        "name": "Glowstone",
+        "only": "Nightfall"
+      },
+      {
+        "name": "Obsidian Flesh",
+        "only": "Nightfall"
+      },
+      {
+        "name": "Aura of Restoration",
+        "only": "Bonus Mission Pack"
+      },
+      {
+        "name": "Obsidian Flame",
+        "only": "Bonus Mission Pack"
+      },
+      {
+        "name": "Stone Daggers",
+        "only": "Bonus Mission Pack"
+      },
+      {
+        "name": "Stone Sheath",
+        "only": "Bonus Mission Pack"
+      },
+      {
+        "name": "Stoneflesh Aura",
+        "only": "Bonus Mission Pack"
+      },
+      {
+        "name": "Aftershock",
+        "only": "Mad Little Pony and Scarred Psyche"
+      },
+      {
+        "name": "Earth Attunement",
+        "only": "Mad Little Pony and Scarred Psyche"
+      },
+      {
+        "name": "Earthquake",
+        "only": "Mad Little Pony and Scarred Psyche"
+      },
+      {
+        "name": "Ebon Hawk",
+        "only": "Mad Little Pony and Scarred Psyche"
+      },
+      {
+        "name": "Obsidian Flame",
+        "only": "Mad Little Pony and Scarred Psyche"
+      },
+      {
+        "name": "Stone Daggers",
+        "only": "Mad Little Pony and Scarred Psyche"
+      },
+      {
+        "name": "Stoning",
+        "only": "Mad Little Pony and Scarred Psyche"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Carven_Effigy"
+  }
+}

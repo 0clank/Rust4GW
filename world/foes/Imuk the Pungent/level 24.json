@@ -1,0 +1,45 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Imuk the Pungent",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Nebo Terrace (War in Kryta)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "note": "With the second profession ritualist.",
+    "skills": [
+      {
+        "name": "\"Fear Me!\""
+      },
+      {
+        "name": "Critical Chop"
+      },
+      {
+        "name": "Disrupting Chop"
+      },
+      {
+        "name": "Lion's Comfort"
+      },
+      {
+        "name": "Tiger Stance"
+      },
+      {
+        "name": "Whirling Axe"
+      },
+      {
+        "name": "Warmonger's Weapon"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Imuk_the_Pungent"
+  }
+}

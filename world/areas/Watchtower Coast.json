@@ -1,0 +1,29 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Watchtower Coast",
+  "campaign": "Prophecies",
+  "region": "Kryta",
+  "type": "Explorable area",
+  "vanquish": 160,
+  "exits": [
+    "Beetletun",
+    "Divinity Coast"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Watchtower_Coast",
+  "foes": [
+    {"name": "Mergoyle", "levels": [[14, 24]], "file": "Mergoyle/level 14.json"},
+    {"name": "Mergoyle Wavebreaker", "levels": [[12, 24]], "file": "Mergoyle Wavebreaker/level 12.json"},
+    {"name": "Oakheart (Kryta)", "levels": [[13, 24]], "file": "Oakheart/level 13.json"},
+    {"name": "Spined Aloe", "levels": [[11, 24]], "file": "Spined Aloe/level 11.json"},
+    {"name": "Bog Skale", "levels": [[11, 24]], "file": "Bog Skale/level 11.json"},
+    {"name": "Caromi Tengu Brave", "levels": [[13, 24]], "file": "Caromi Tengu Brave/level 12.json"},
+    {"name": "Caromi Tengu Scout", "levels": [[13, 24]], "file": "Caromi Tengu Scout/level 13.json"},
+    {"name": "Caromi Tengu Wild", "levels": [[13, 24]], "file": "Caromi Tengu Wild/level 12.json"},
+    {"name": "Gack Splotchplunk", "levels": [[15, 28]], "boss": true, "file": "Gack Splotchplunk/level 15.json"},
+    {"name": "Hew Gruntruck", "levels": [[15, 28]], "boss": true, "file": "Hew Gruntruck/level 15.json"},
+    {"name": "Melp the Harpooner", "levels": [[15, 28]], "boss": true, "file": "Melp the Harpooner/level 15.json"},
+    {"name": "Eepeep the Mindrain", "levels": [[15, 28]], "boss": true, "file": "Eepeep the Mindrain/level 15.json"},
+    {"name": "Fauul the Windburner", "levels": [[15, 28]], "boss": true, "file": "Fauul the Windburner/level 15.json"}
+  ]
+}

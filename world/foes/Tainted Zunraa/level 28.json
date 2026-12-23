@@ -1,0 +1,41 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Tainted Zunraa",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [28, null]
+    ],
+    "maps": [
+      "Zen Daijun (Winds of Change)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Kirin",
+    "skills": [
+      {
+        "name": "Balthazar's Aura"
+      },
+      {
+        "name": "Kirin's Wrath"
+      },
+      {
+        "name": "Reversal of Fortune"
+      },
+      {
+        "name": "Signet of Judgment"
+      },
+      {
+        "name": "Signet of Rage"
+      },
+      {
+        "name": "Blessing of the Kirin"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Tainted_Zunraa"
+  }
+}

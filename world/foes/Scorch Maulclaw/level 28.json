@@ -1,0 +1,41 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Scorch Maulclaw",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Dalada Uplands"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Charr",
+    "skills": [
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Breath of Fire"
+      },
+      {
+        "name": "Fire Storm"
+      },
+      {
+        "name": "Meteor Shower"
+      },
+      {
+        "name": "Mind Blast"
+      },
+      {
+        "name": "Whirling Fires"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Scorch_Maulclaw"
+  }
+}

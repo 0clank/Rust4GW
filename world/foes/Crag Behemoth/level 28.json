@@ -1,0 +1,47 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Crag Behemoth",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Abaddon's Mouth"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 94,
+      "cold": 124,
+      "earth": 124,
+      "fire": 124,
+      "lightning": 124,
+      "piercing": 94,
+      "slashing": 94
+    },
+    "creature": "Behemoth",
+    "weak_to": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Barrage"
+      },
+      {
+        "name": "Savage Shot"
+      },
+      {
+        "name": "Serpent's Quickness"
+      },
+      {
+        "name": "Troll Unguent"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Crag_Behemoth"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Spirit of Portals",
+    "model": null,
+    "profession": null,
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Sunjiang District"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Spirit",
+    "fleshy": false,
+    "skills": [],
+    "source": "https://wiki.guildwars.com/wiki/Spirit_of_Portals"
+  }
+}

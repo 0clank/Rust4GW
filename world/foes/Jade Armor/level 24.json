@@ -1,0 +1,188 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Jade Armor",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Abaddon's Mouth",
+      "D'Alessio Seaboard",
+      "Divinity Coast",
+      "Frozen Forest",
+      "Ice Caves of Sorrow",
+      "Ice Floe",
+      "Iron Mines of Moladune",
+      "North Kryta Province (War in Kryta)",
+      "Perdition Rock",
+      "Ring of Fire",
+      "Riverside Province",
+      "Scoundrel's Rise (War in Kryta)",
+      "The Battle for Lion's Arch",
+      "Thunderhead Keep"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 111,
+      "cold": 91,
+      "earth": 91,
+      "fire": 91,
+      "lightning": 91,
+      "piercing": 111,
+      "slashing": 111
+    },
+    "creature": "Jade construct",
+    "fleshy": false,
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Crushing Blow"
+      },
+      {
+        "name": "Devastating Hammer"
+      },
+      {
+        "name": "Protector's Strike"
+      },
+      {
+        "name": "Wild Blow"
+      },
+      {
+        "name": "Spectral Agony"
+      },
+      {
+        "name": "Body Blow",
+        "only": "War in Kryta Devastating Hammmer"
+      },
+      {
+        "name": "Counter Blow",
+        "only": "War in Kryta Devastating Hammmer"
+      },
+      {
+        "name": "Crushing Blow",
+        "only": "War in Kryta Devastating Hammmer"
+      },
+      {
+        "name": "Devastating Hammer",
+        "only": "War in Kryta Devastating Hammmer"
+      },
+      {
+        "name": "Lion's Comfort",
+        "only": "War in Kryta Devastating Hammmer"
+      },
+      {
+        "name": "Warrior's Cunning",
+        "only": "War in Kryta Devastating Hammmer"
+      },
+      {
+        "name": "Natural Resistance",
+        "only": "War in Kryta Devastating Hammmer"
+      },
+      {
+        "name": "Spectral Agony",
+        "only": "War in Kryta Devastating Hammmer"
+      },
+      {
+        "name": "\"For Great Justice!\"",
+        "only": "War in Kryta Backbreaker"
+      },
+      {
+        "name": "Backbreaker",
+        "only": "War in Kryta Backbreaker"
+      },
+      {
+        "name": "Lion's Comfort",
+        "only": "War in Kryta Backbreaker"
+      },
+      {
+        "name": "Overbearing Smash",
+        "only": "War in Kryta Backbreaker"
+      },
+      {
+        "name": "Pulverizing Smash",
+        "only": "War in Kryta Backbreaker"
+      },
+      {
+        "name": "Thrill of Victory",
+        "only": "War in Kryta Backbreaker"
+      },
+      {
+        "name": "Natural Resistance",
+        "only": "War in Kryta Backbreaker"
+      },
+      {
+        "name": "Spectral Agony",
+        "only": "War in Kryta Backbreaker"
+      },
+      {
+        "name": "Auspicious Blow",
+        "only": "War in Kryta Forceful Blow"
+      },
+      {
+        "name": "Crude Swing",
+        "only": "War in Kryta Forceful Blow"
+      },
+      {
+        "name": "Fierce Blow",
+        "only": "War in Kryta Forceful Blow"
+      },
+      {
+        "name": "Forceful Blow",
+        "only": "War in Kryta Forceful Blow"
+      },
+      {
+        "name": "Lion's Comfort",
+        "only": "War in Kryta Forceful Blow"
+      },
+      {
+        "name": "Protector's Strike",
+        "only": "War in Kryta Forceful Blow"
+      },
+      {
+        "name": "Natural Resistance",
+        "only": "War in Kryta Forceful Blow"
+      },
+      {
+        "name": "Spectral Agony",
+        "only": "War in Kryta Forceful Blow"
+      },
+      {
+        "name": "Enraged Smash",
+        "only": "War in Kryta Enraged Smash"
+      },
+      {
+        "name": "Healing Signet",
+        "only": "War in Kryta Enraged Smash"
+      },
+      {
+        "name": "Irresistible Blow",
+        "only": "War in Kryta Enraged Smash"
+      },
+      {
+        "name": "Signet of Strength",
+        "only": "War in Kryta Enraged Smash"
+      },
+      {
+        "name": "Staggering Blow",
+        "only": "War in Kryta Enraged Smash"
+      },
+      {
+        "name": "Natural Resistance",
+        "only": "War in Kryta Enraged Smash"
+      },
+      {
+        "name": "Spectral Agony",
+        "only": "War in Kryta Enraged Smash"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Jade_Armor"
+  }
+}

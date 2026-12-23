@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Elder Skree Raider",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [24, 26],
+      [28, 30]
+    ],
+    "maps": [
+      "Wilderness of Bahdza"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Harpy",
+    "skills": [
+      {
+        "name": "\"Charge!\""
+      },
+      {
+        "name": "\"Watch Yourself!\""
+      },
+      {
+        "name": "Hamstring"
+      },
+      {
+        "name": "Savage Slash"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Elder_Skree_Raider"
+  }
+}

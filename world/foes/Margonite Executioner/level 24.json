@@ -1,0 +1,75 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Margonite Executioner",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Depths of Madness",
+      "Domain of Pain",
+      "Domain of Secrets",
+      "Dzagonur Bastion",
+      "Forum Highlands",
+      "Gate of Desolation",
+      "Gate of Madness",
+      "Grand Court of Sebelkeh",
+      "Jennur's Horde",
+      "Joko's Domain",
+      "Nightfallen Garden",
+      "Nightfallen Jahai",
+      "Nundu Bay",
+      "Poisoned Outcrops",
+      "The Alkali Pan",
+      "The Mirror of Lyss",
+      "The Ruptured Heart",
+      "The Shadow Nexus",
+      "The Shattered Ravines",
+      "The Sulfurous Wastes",
+      "Turai's Procession",
+      "Vehtendi Valley",
+      "Yatendi Canyons"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 111,
+      "cold": 91,
+      "earth": 91,
+      "fire": 91,
+      "lightning": 91,
+      "piercing": 111,
+      "slashing": 111
+    },
+    "creature": "Demon",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Healing Signet"
+      },
+      {
+        "name": "Magehunter's Smash"
+      },
+      {
+        "name": "Overbearing Smash"
+      },
+      {
+        "name": "Staggering Blow"
+      },
+      {
+        "name": "Abaddon's Chosen"
+      },
+      {
+        "name": "Abaddon's Favor"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Margonite_Executioner"
+  }
+}

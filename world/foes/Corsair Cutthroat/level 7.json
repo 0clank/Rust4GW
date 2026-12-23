@@ -1,0 +1,87 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Corsair Cutthroat",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [7, 23],
+      [10, 25],
+      [17, 25]
+    ],
+    "maps": [
+      "Bahdok Caverns",
+      "Caverns Below Kamadan",
+      "Cliffs of Dohjok",
+      "Issnur Isles",
+      "Kilroy's Punchout Tournament",
+      "Lahtenda Bog",
+      "Mehtani Keys",
+      "Moddok Crevice",
+      "The Battle of Jahai",
+      "Zehlon Reach"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 71,
+      "cold": 51,
+      "earth": 51,
+      "fire": 51,
+      "lightning": 51,
+      "piercing": 71,
+      "slashing": 71
+    },
+    "creature": "Human",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "note": "The armor is that at level 7.",
+    "skills": [
+      {
+        "name": "\"You're All Alone!\"",
+        "only": "level 7; hard mode"
+      },
+      {
+        "name": "Counterattack",
+        "only": "level 7"
+      },
+      {
+        "name": "Sprint",
+        "only": "level 7"
+      },
+      {
+        "name": "Corsair's Net",
+        "only": "level 7"
+      },
+      {
+        "name": "\"You're All Alone!\"",
+        "only": "level 17"
+      },
+      {
+        "name": "Counterattack",
+        "only": "level 17"
+      },
+      {
+        "name": "Sprint",
+        "only": "level 17"
+      },
+      {
+        "name": "Corsair's Net",
+        "only": "level 17"
+      },
+      {
+        "name": "\"Shields Up!\"",
+        "only": "Bonus Mission Pack"
+      },
+      {
+        "name": "\"Watch Yourself!\"",
+        "only": "Bonus Mission Pack"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Corsair_Cutthroat"
+  }
+}

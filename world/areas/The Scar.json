@@ -1,0 +1,43 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "The Scar",
+  "campaign": "Prophecies",
+  "region": "Crystal Desert",
+  "type": "Explorable area",
+  "vanquish": 250,
+  "exits": [
+    "Destiny's Gorge",
+    "Skyward Reach",
+    "Thirsty River"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/The_Scar",
+  "foes": [
+    {"name": "Dune Burrower", "levels": [[22, 26]], "file": "Dune Burrower/level 22.json"},
+    {"name": "Losaru Bladehand", "levels": [[20, 26]], "file": "Losaru Bladehand/level 20.json"},
+    {"name": "Losaru Bowmaster", "levels": [[20, 26]], "file": "Losaru Bowmaster/level 20.json"},
+    {"name": "Losaru Lifeband", "levels": [[20, 26]], "file": "Losaru Lifeband/level 20.json"},
+    {"name": "Losaru Windcaster", "levels": [[20, 26]], "file": "Losaru Windcaster/level 20.json"},
+    {"name": "Rockshot Devourer", "levels": [[20, 26]], "file": "Rockshot Devourer/level 20.json"},
+    {"name": "Enchanted Hammer", "levels": [[20, 26]], "file": "Enchanted Hammer/level 20.json"},
+    {"name": "Enchanted Sword", "levels": [[20, 26]], "file": "Enchanted Sword/level 20.json"},
+    {"name": "Enchanted Bow", "levels": [[20, 26]], "file": "Enchanted Bow/level 20.json"},
+    {"name": "Sand Giant", "levels": [[22, 26]], "file": "Sand Giant/level 22.json"},
+    {"name": "Desert Griffon", "levels": [[21, 26]], "file": "Desert Griffon/level 21.json"},
+    {"name": "Hydra", "levels": [[22, 26]], "file": "Hydra/level 22.json"},
+    {"name": "Rock-Eater Scarab", "levels": [[20, 26]], "file": "Rock-Eater Scarab/level 20.json"},
+    {"name": "Jade Scarab", "levels": [[20, 26]], "file": "Jade Scarab/level 20.json"},
+    {"name": "Sand Wurm", "levels": [[22, 26]], "file": "Sand Wurm/level 22.json"},
+    {"name": "Aguo Gruffmane", "levels": [[24, 30]], "boss": true, "file": "Aguo Gruffmane/level 24.json"},
+    {"name": "Caza Windedcalf", "levels": [[24, 30]], "boss": true, "file": "Caza Windedcalf/level 24.json"},
+    {"name": "Mina Brillianthaunch", "levels": [[24, 30]], "boss": true, "file": "Mina Brillianthaunch/level 24.json"},
+    {"name": "Zalo Soulhaunch", "levels": [[24, 30]], "boss": true, "file": "Zalo Soulhaunch/level 24.json"},
+    {"name": "Gret Waveringmane", "levels": [[24, 30]], "boss": true, "file": "Gret Waveringmane/level 24.json"},
+    {"name": "Doro Icehide", "levels": [[24, 30]], "boss": true, "file": "Doro Icehide/level 24.json"},
+    {"name": "Graf Wask Derg", "levels": [[26, 30]], "boss": true, "file": "Graf Wask Derg/level 26.json"},
+    {"name": "Rept Parn Freg", "levels": [[26, 30]], "boss": true, "file": "Rept Parn Freg/level 26.json"},
+    {"name": "Jewk Swem Pleg", "levels": [[26, 30]], "boss": true, "file": "Jewk Swem Pleg/level 26.json"},
+    {"name": "Chak Hack Schawack", "levels": [[26, 30]], "boss": true, "file": "Chak Hack Schawack/level 26.json"},
+    {"name": "Sheg Zamn Mada", "levels": [[26, 30]], "boss": true, "file": "Sheg Zamn Mada/level 26.json"}
+  ]
+}

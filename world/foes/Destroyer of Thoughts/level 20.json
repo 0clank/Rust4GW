@@ -1,0 +1,102 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Destroyer of Thoughts",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [20, 26],
+      [24, 26],
+      [28, 30]
+    ],
+    "maps": [
+      "A Gate Too Far",
+      "A Time for Heroes",
+      "Assault on the Stronghold",
+      "Bjora Marches",
+      "Destruction's Depths",
+      "Genius Operated Living Enchanted Manifestation",
+      "Glint's Challenge",
+      "Raven's Point",
+      "Riven Earth"
+    ],
+    "attributes": {
+      "Domination Magic": 16
+    },
+    "hard_attributes": {
+      "Domination Magic": 20
+    },
+    "armor": {
+      "blunt": 103,
+      "cold": 83,
+      "earth": 103,
+      "fire": 123,
+      "lightning": 103,
+      "piercing": 103,
+      "slashing": 103
+    },
+    "creature": "Destroyer",
+    "weak_to": [
+      "cold"
+    ],
+    "resists": [
+      "fire"
+    ],
+    "note": "The armor is that at level 28.",
+    "skills": [
+      {
+        "name": "Ether Feast"
+      },
+      {
+        "name": "Guilt"
+      },
+      {
+        "name": "Hex Eater Vortex"
+      },
+      {
+        "name": "Mirror of Disenchantment"
+      },
+      {
+        "name": "Power Leak"
+      },
+      {
+        "name": "Shatter Enchantment"
+      },
+      {
+        "name": "Shatter Hex"
+      },
+      {
+        "name": "Burning Immunity"
+      },
+      {
+        "name": "Inner Fire"
+      },
+      {
+        "name": "Chaos Storm",
+        "only": "level 28"
+      },
+      {
+        "name": "Energy Surge",
+        "only": "level 28"
+      },
+      {
+        "name": "Shatter Enchantment",
+        "only": "level 28"
+      },
+      {
+        "name": "Spiritual Pain",
+        "only": "level 28"
+      },
+      {
+        "name": "Burning Immunity",
+        "only": "level 28"
+      },
+      {
+        "name": "Inner Fire",
+        "only": "level 28"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Destroyer_of_Thoughts"
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Elite Ministry Captain",
+    "model": null,
+    "profession": "paragon",
+    "levels": [
+      [26, 28]
+    ],
+    "maps": [
+      "Altrumm Ruins",
+      "Bukdek Byway (Winds of Change)",
+      "Jaya Bluffs",
+      "Kinya Province",
+      "Kinya Province (Winds of Change)",
+      "Morostav Trail",
+      "Mourning Veil Falls",
+      "Nahpui Quarter",
+      "Shadow's Passage (Winds of Change)",
+      "Shenzun Tunnels (Winds of Change)",
+      "Silent Surf",
+      "Sunjiang District (Winds of Change)",
+      "Tahnnakai Temple (Winds of Change)",
+      "The Final Confrontation",
+      "The Undercity (Winds of Change)",
+      "Tsumei Village",
+      "Wajjun Bazaar",
+      "Xaquang Skyway"
+    ],
+    "attributes": {
+      "Command": 16
+    },
+    "hard_attributes": {},
+    "armor": {
+      "all": 114
+    },
+    "creature": "Human",
+    "note": "With the second profession mesmer.",
+    "skills": [
+      {
+        "name": "Epidemic"
+      },
+      {
+        "name": "\"Stand Your Ground!\""
+      },
+      {
+        "name": "Anthem of Envy"
+      },
+      {
+        "name": "Leader's Comfort"
+      },
+      {
+        "name": "Barbed Spear"
+      },
+      {
+        "name": "Signet of Aggression"
+      },
+      {
+        "name": "Stunning Strike"
+      },
+      {
+        "name": "Anthem of Purity"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Elite_Ministry_Captain"
+  }
+}

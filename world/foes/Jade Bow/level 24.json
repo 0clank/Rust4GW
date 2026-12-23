@@ -1,0 +1,159 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Jade Bow",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Abaddon's Mouth",
+      "D'Alessio Seaboard",
+      "Divinity Coast",
+      "Frozen Forest",
+      "Ice Floe",
+      "Iron Mines of Moladune",
+      "Nebo Terrace (War in Kryta)",
+      "North Kryta Province (War in Kryta)",
+      "Perdition Rock",
+      "Ring of Fire",
+      "Riverside Province",
+      "Scoundrel's Rise (War in Kryta)",
+      "The Battle for Lion's Arch",
+      "Thunderhead Keep"
+    ],
+    "attributes": {
+      "Expertise": 0
+    },
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 111,
+      "cold": 91,
+      "earth": 91,
+      "fire": 91,
+      "lightning": 91,
+      "piercing": 111,
+      "slashing": 111
+    },
+    "creature": "Jade construct",
+    "fleshy": false,
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Determined Shot"
+      },
+      {
+        "name": "Oath Shot"
+      },
+      {
+        "name": "Penetrating Attack",
+        "only": "hard mode"
+      },
+      {
+        "name": "Whirling Defense"
+      },
+      {
+        "name": "Spectral Agony"
+      },
+      {
+        "name": "Barrage",
+        "only": "War in Kryta Barrage"
+      },
+      {
+        "name": "Crossfire",
+        "only": "War in Kryta Barrage"
+      },
+      {
+        "name": "Healing Spring",
+        "only": "War in Kryta Barrage"
+      },
+      {
+        "name": "Screaming Shot",
+        "only": "War in Kryta Barrage"
+      },
+      {
+        "name": "Throw Dirt",
+        "only": "War in Kryta Barrage"
+      },
+      {
+        "name": "Whirling Defense",
+        "only": "War in Kryta Barrage"
+      },
+      {
+        "name": "Natural Resistance",
+        "only": "War in Kryta Barrage"
+      },
+      {
+        "name": "Spectral Agony",
+        "only": "War in Kryta Barrage"
+      },
+      {
+        "name": "Arcing Shot",
+        "only": "War in Kryta Spike Trap"
+      },
+      {
+        "name": "Marauder's Shot",
+        "only": "War in Kryta Spike Trap"
+      },
+      {
+        "name": "Precision Shot",
+        "only": "War in Kryta Spike Trap"
+      },
+      {
+        "name": "Rapid Fire",
+        "only": "War in Kryta Spike Trap"
+      },
+      {
+        "name": "Spike Trap",
+        "only": "War in Kryta Spike Trap"
+      },
+      {
+        "name": "Troll Unguent",
+        "only": "War in Kryta Spike Trap"
+      },
+      {
+        "name": "Natural Resistance",
+        "only": "War in Kryta Spike Trap"
+      },
+      {
+        "name": "Spectral Agony",
+        "only": "War in Kryta Spike Trap"
+      },
+      {
+        "name": "Kindle Arrows",
+        "only": "War in Kryta Prepared Shot"
+      },
+      {
+        "name": "Penetrating Attack",
+        "only": "War in Kryta Prepared Shot"
+      },
+      {
+        "name": "Prepared Shot",
+        "only": "War in Kryta Prepared Shot"
+      },
+      {
+        "name": "Splinter Shot",
+        "only": "War in Kryta Prepared Shot"
+      },
+      {
+        "name": "Troll Unguent",
+        "only": "War in Kryta Prepared Shot"
+      },
+      {
+        "name": "Natural Resistance",
+        "only": "War in Kryta Prepared Shot"
+      },
+      {
+        "name": "Spectral Agony",
+        "only": "War in Kryta Prepared Shot"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Jade_Bow"
+  }
+}

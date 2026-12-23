@@ -1,0 +1,177 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Ministry Purger",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Altrumm Ruins",
+      "Bukdek Byway (Winds of Change)",
+      "Jaya Bluffs",
+      "Kinya Province",
+      "Kinya Province (Winds of Change)",
+      "Morostav Trail",
+      "Mourning Veil Falls",
+      "Nahpui Quarter",
+      "Shadow's Passage (Winds of Change)",
+      "Shenzun Tunnels (Winds of Change)",
+      "Silent Surf",
+      "Sunjiang District (Winds of Change)",
+      "Tahnnakai Temple (Winds of Change)",
+      "The Undercity (Winds of Change)",
+      "Tsumei Village",
+      "Wajjun Bazaar",
+      "Xaquang Skyway"
+    ],
+    "attributes": {
+      "Blood Magic": 15,
+      "Channeling Magic": 15,
+      "Curses": 15,
+      "Death Magic": 13,
+      "Domination Magic": 11,
+      "Restoration Magic": 11,
+      "Soul Reaping": 15
+    },
+    "hard_attributes": {},
+    "armor": {
+      "all": 71
+    },
+    "creature": "Human",
+    "note": "With the second profession ritualist or mesmer.",
+    "skills": [
+      {
+        "name": "Aura of the Lich",
+        "only": "Aura of the Lich"
+      },
+      {
+        "name": "Blood of the Master",
+        "only": "Aura of the Lich"
+      },
+      {
+        "name": "Death Nova",
+        "only": "Aura of the Lich"
+      },
+      {
+        "name": "Masochism",
+        "only": "Aura of the Lich"
+      },
+      {
+        "name": "Verata's Sacrifice",
+        "only": "Aura of the Lich"
+      },
+      {
+        "name": "Bloodsong",
+        "only": "Aura of the Lich"
+      },
+      {
+        "name": "Destruction",
+        "only": "Aura of the Lich"
+      },
+      {
+        "name": "Splinter Weapon",
+        "only": "Aura of the Lich"
+      },
+      {
+        "name": "Deathly Swarm",
+        "only": "Icy Veins"
+      },
+      {
+        "name": "Icy Veins",
+        "only": "Icy Veins"
+      },
+      {
+        "name": "Malign Intervention",
+        "only": "Icy Veins"
+      },
+      {
+        "name": "Masochism",
+        "only": "Icy Veins"
+      },
+      {
+        "name": "Putrid Bile",
+        "only": "Icy Veins"
+      },
+      {
+        "name": "Putrid Explosion",
+        "only": "Icy Veins"
+      },
+      {
+        "name": "Rotting Flesh",
+        "only": "Icy Veins"
+      },
+      {
+        "name": "Signet of Lost Souls",
+        "only": "Icy Veins"
+      },
+      {
+        "name": "Defile Defenses",
+        "only": "Soul Bind"
+      },
+      {
+        "name": "Defile Flesh",
+        "only": "Soul Bind"
+      },
+      {
+        "name": "Faintheartedness",
+        "only": "Soul Bind"
+      },
+      {
+        "name": "Soul Bind",
+        "only": "Soul Bind"
+      },
+      {
+        "name": "Weaken Armor",
+        "only": "Soul Bind"
+      },
+      {
+        "name": "Aneurysm",
+        "only": "Soul Bind"
+      },
+      {
+        "name": "Backfire",
+        "only": "Soul Bind"
+      },
+      {
+        "name": "Power Leak",
+        "only": "Soul Bind"
+      },
+      {
+        "name": "Signet of Lost Souls",
+        "only": "Well of Power"
+      },
+      {
+        "name": "Well of Blood",
+        "only": "Well of Power"
+      },
+      {
+        "name": "Well of Power",
+        "only": "Well of Power"
+      },
+      {
+        "name": "Life",
+        "only": "Well of Power"
+      },
+      {
+        "name": "Mend Body and Soul",
+        "only": "Well of Power"
+      },
+      {
+        "name": "Protective Was Kaolai",
+        "only": "Well of Power"
+      },
+      {
+        "name": "Rejuvenation",
+        "only": "Well of Power"
+      },
+      {
+        "name": "Spirit Light",
+        "only": "Well of Power"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Ministry_Purger"
+  }
+}

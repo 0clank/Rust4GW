@@ -1,0 +1,40 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Shepherd of Dementia",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [28, null]
+    ],
+    "maps": [
+      "Nightfallen Jahai"
+    ],
+    "attributes": {
+      "Illusion Magic": 16
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Demon",
+    "skills": [
+      {
+        "name": "Clumsiness"
+      },
+      {
+        "name": "Ether Feast"
+      },
+      {
+        "name": "Frustration"
+      },
+      {
+        "name": "Power Spike"
+      },
+      {
+        "name": "Signet of Illusions"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Shepherd_of_Dementia"
+  }
+}

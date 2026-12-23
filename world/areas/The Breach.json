@@ -1,0 +1,41 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "The Breach",
+  "campaign": "Prophecies",
+  "region": "Ascalon",
+  "type": "Explorable area",
+  "vanquish": 130,
+  "exits": [
+    "Diessa Lowlands",
+    "Old Ascalon",
+    "Piken Square",
+    "Tunnels of the Forsaken"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/The_Breach",
+  "foes": [
+    {"name": "Tar Behemoth", "levels": [[6, 23]], "file": "Tar Behemoth/level 6.json"},
+    {"name": "Charr Axe Warrior", "levels": [[6, 23]], "file": "Charr Axe Warrior/level 6.json"},
+    {"name": "Charr Blade Warrior", "levels": [[5, 23], [6, 23]], "file": "Charr Blade Warrior/level 5.json"},
+    {"name": "Charr Hunter", "levels": [[8, 23]], "file": "Charr Hunter/level 8.json"},
+    {"name": "Charr Stalker", "levels": [[5, 23], [6, 23]], "file": "Charr Stalker/level 5.json"},
+    {"name": "Charr Martyr", "levels": [[4, 22], [5, 22]], "file": "Charr Martyr/level 4.json"},
+    {"name": "Charr Overseer", "levels": [[6, 23]], "file": "Charr Overseer/level 6.json"},
+    {"name": "Charr Ash Walker", "levels": [[5, 23], [6, 23]], "file": "Charr Ash Walker/level unknown.json"},
+    {"name": "Charr Ashen Claw", "levels": [[8, 23]], "file": "Charr Ashen Claw/level 6.json"},
+    {"name": "Charr Mind Spark", "levels": [[5, 23], [6, 23]], "file": "Charr Mind Spark/level 5.json"},
+    {"name": "Charr Fire Caller", "levels": [[5, 23], [6, 23]], "file": "Charr Fire Caller/level 5.json"},
+    {"name": "Charr Flame Wielder", "levels": [[8, 23]], "file": "Charr Flame Wielder/level 8.json"},
+    {"name": "Carrion Devourer", "levels": [[8, 23]], "file": "Carrion Devourer/level 1.json"},
+    {"name": "Plague Devourer", "levels": [[8, 23]], "file": "Plague Devourer/level 2.json"},
+    {"name": "Resurrect Gargoyle", "levels": [[3, 22]], "file": "Resurrect Gargoyle/level 2.json"},
+    {"name": "Flash Gargoyle", "levels": [[3, 22]], "file": "Flash Gargoyle/level 3.json"},
+    {"name": "Crown of Thorns", "levels": [[5, 23]], "file": "Crown of Thorns/level 5.json"},
+    {"name": "Gorgaan Hatemonger", "levels": [[7, 26]], "boss": true, "file": "Gorgaan Hatemonger/level 7.json"},
+    {"name": "Drim Cindershot", "levels": [[7, 26]], "boss": true, "file": "Drim Cindershot/level 7.json"},
+    {"name": "Taag Relicbinder", "levels": [[7, 26]], "boss": true, "file": "Taag Relicbinder/level 7.json"},
+    {"name": "Cess Corpselighter", "levels": [[7, 26]], "boss": true, "file": "Cess Corpselighter/level 7.json"},
+    {"name": "Mirash Dreambreaker", "levels": [[7, 26]], "boss": true, "file": "Mirash Dreambreaker/level 7.json"},
+    {"name": "Suurg the Hateful", "levels": [[7, 26]], "boss": true, "file": "Suurg the Hateful/level 7.json"}
+  ]
+}

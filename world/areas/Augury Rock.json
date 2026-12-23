@@ -1,0 +1,12 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Augury Rock",
+  "campaign": "Prophecies",
+  "region": "Crystal Desert",
+  "type": "Cooperative",
+  "source": "https://wiki.guildwars.com/wiki/Augury_Rock",
+  "foes": [
+    {"name": "Doppelganger", "levels": [[20, 30]], "file": "Doppelganger/level 20.json"}
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Ganshu the Scribe",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [26, 30]
+    ],
+    "maps": [
+      "Wajjun Bazaar"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "note": "With the second profession elementalist.",
+    "skills": [
+      {
+        "name": "Life Sheath"
+      },
+      {
+        "name": "Protective Spirit"
+      },
+      {
+        "name": "Shield of Absorption"
+      },
+      {
+        "name": "Shielding Hands"
+      },
+      {
+        "name": "Bed of Coals"
+      },
+      {
+        "name": "Inferno"
+      },
+      {
+        "name": "Lava Font"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Ganshu_the_Scribe"
+  }
+}

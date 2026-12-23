@@ -1,0 +1,39 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Panjiang Peninsula",
+  "campaign": "Factions",
+  "region": "Shing Jea Island",
+  "type": "Explorable area",
+  "vanquish": 183,
+  "exits": [
+    "Kinya Province",
+    "Tsumei Village"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Panjiang_Peninsula",
+  "foes": [
+    {"name": "Lesser Oni", "levels": [[9, 23]], "file": "Lesser Oni/level 9.json"},
+    {"name": "Crimson Skull Hunter", "levels": [[7, 23]], "file": "Crimson Skull Hunter/level 7.json"},
+    {"name": "Crimson Skull Longbow", "levels": [[15, 25]], "file": "Crimson Skull Longbow/level 15.json"},
+    {"name": "Crimson Skull Raider", "levels": [[3, 22]], "file": "Crimson Skull Raider/level 3.json"},
+    {"name": "Crimson Skull Healer", "levels": [[7, 23]], "file": "Crimson Skull Healer/level 7.json"},
+    {"name": "Crimson Skull Mender", "levels": [[3, 22]], "file": "Crimson Skull Mender/level 3.json"},
+    {"name": "Crimson Skull Priest", "levels": [[15, 25]], "file": "Crimson Skull Priest/level 15.json"},
+    {"name": "Crimson Skull Ether Fiend", "levels": [[8, 23]], "file": "Crimson Skull Ether Fiend/level 8.json"},
+    {"name": "Crimson Skull Mentalist", "levels": [[15, 25]], "file": "Crimson Skull Mentalist/level 15.json"},
+    {"name": "Crimson Skull Ritualist", "levels": [[3, 22]], "file": "Crimson Skull Ritualist/level 3.json"},
+    {"name": "Crimson Skull Seer", "levels": [[8, 23]], "file": "Crimson Skull Seer/level 8.json"},
+    {"name": "Crimson Skull Spirit Lord", "levels": [[15, 25]], "file": "Crimson Skull Spirit Lord/level 15.json"},
+    {"name": "Kappa", "levels": [[1, 22]], "file": "Kappa/level 1.json"},
+    {"name": "Kappa", "levels": [[6, 23]], "file": "Kappa/level 6.json"},
+    {"name": "Naga Scout", "levels": [[6, 23]], "file": "Naga Scout/level 6.json"},
+    {"name": "Naga Welp", "levels": [[1, 22]], "file": "Naga Welp/level 1.json"},
+    {"name": "Naga Spellblade", "levels": [[2, 22]], "file": "Naga Spellblade/level 2.json"},
+    {"name": "Naga Wizard", "levels": [[6, 23]], "file": "Naga Wizard/level 6.json"},
+    {"name": "Naga Sibyl", "levels": [[2, 22]], "file": "Naga Sibyl/level 2.json"},
+    {"name": "Naga Witch", "levels": [[6, 23]], "file": "Naga Witch/level 6.json"},
+    {"name": "Cho Wei the Skull Axe", "levels": [[14, 28]], "boss": true, "file": "Cho Wei the Skull Axe/level 14.json"},
+    {"name": "Feng the Skull Symbol", "levels": [[14, 28]], "boss": true, "file": "Feng the Skull Symbol/level 14.json"},
+    {"name": "Pei the Skull Blade", "levels": [[14, 28]], "boss": true, "file": "Pei the Skull Blade/level 14.json"}
+  ]
+}

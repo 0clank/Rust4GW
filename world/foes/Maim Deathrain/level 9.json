@@ -1,0 +1,37 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Maim Deathrain",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [9, 27]
+    ],
+    "maps": [
+      "Diessa Lowlands"
+    ],
+    "attributes": {
+      "Marksmanship": 5
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Charr",
+    "skills": [
+      {
+        "name": "Favorable Winds"
+      },
+      {
+        "name": "Ignite Arrows"
+      },
+      {
+        "name": "Penetrating Attack"
+      },
+      {
+        "name": "Troll Unguent"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Maim_Deathrain"
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Grawl",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [1, null],
+      [18, null]
+    ],
+    "maps": [
+      "Ascalon Academy",
+      "Forsaken Tunnels",
+      "Green Hills County",
+      "Lakeside County",
+      "Lakeside County: 1070 AE",
+      "Regent Valley (pre-Searing)",
+      "The Northlands"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Grawl",
+    "note": "With the second profession warrior.",
+    "skills": [
+      {
+        "name": "Belly Smash",
+        "only": "during Annihilator 2: Searing Day"
+      },
+      {
+        "name": "Counter Blow",
+        "only": "during Annihilator 2: Searing Day"
+      },
+      {
+        "name": "Endure Pain",
+        "only": "during Annihilator 2: Searing Day"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Grawl_(pre-Searing)"
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Pei the Skull Blade",
+    "model": null,
+    "profession": "assassin",
+    "levels": [
+      [14, 28]
+    ],
+    "maps": [
+      "Panjiang Peninsula"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Blades of Steel"
+      },
+      {
+        "name": "Golden Lotus Strike"
+      },
+      {
+        "name": "Golden Phoenix Strike"
+      },
+      {
+        "name": "Shroud of Distress"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Pei_the_Skull_Blade"
+  }
+}

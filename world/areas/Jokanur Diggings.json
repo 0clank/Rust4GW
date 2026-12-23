@@ -1,0 +1,20 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Jokanur Diggings",
+  "campaign": "Nightfall",
+  "region": "Istan",
+  "type": "Cooperative",
+  "source": "https://wiki.guildwars.com/wiki/Jokanur_Diggings",
+  "foes": [
+    {"name": "Grub Lance", "levels": [[8, 23]], "file": "Grub Lance/level 8-12-14.json"},
+    {"name": "Preying Lance", "levels": [[8, 23]], "file": "Preying Lance/level 8-12.json"},
+    {"name": "Fanged Iboga", "levels": [[10, 24]], "file": "Fanged Iboga/level 1.json"},
+    {"name": "Stormseed Jacaranda", "levels": [[10, 24]], "file": "Stormseed Jacaranda/level 1.json"},
+    {"name": "Darehk the Quick", "levels": [[12, 20]], "file": "Darehk the Quick/level 12.json"},
+    {"name": "Sunspear Ghost", "levels": [[12, 20]], "file": "Sunspear Ghost/level 10.json"},
+    {"name": "Relentless Corpse", "levels": [[10, 24]], "file": "Relentless Corpse/level 10.json"},
+    {"name": "Restless Dead", "levels": [[10, 24]], "file": "Restless Dead/level 10.json"},
+    {"name": "Apocrypha", "levels": [[13, 24]], "boss": true, "file": "Apocrypha/level 13.json"}
+  ]
+}

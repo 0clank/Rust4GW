@@ -1,0 +1,74 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Shadow Mesmer",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Burning Forest",
+      "Depths of Madness",
+      "Domain of Pain",
+      "Domain of Secrets",
+      "Great Battle Field",
+      "Heart of Abaddon",
+      "Nightfallen Garden",
+      "Temple of War",
+      "The Fissure of Woe",
+      "Tower of Courage (landmark)",
+      "Tower of Strength (landmark)"
+    ],
+    "attributes": {
+      "Domination Magic": 15,
+      "Inspiration Magic": 16
+    },
+    "hard_attributes": {},
+    "armor": {
+      "all": 71
+    },
+    "creature": "Nightmare",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Channeling",
+        "only": "Fissure of Woe"
+      },
+      {
+        "name": "Empathy",
+        "only": "Fissure of Woe"
+      },
+      {
+        "name": "Illusion of Haste",
+        "only": "Fissure of Woe"
+      },
+      {
+        "name": "Shatter Enchantment",
+        "only": "Fissure of Woe"
+      },
+      {
+        "name": "Ether Phantom",
+        "only": "Realm of Torment"
+      },
+      {
+        "name": "Illusion of Haste",
+        "only": "Realm of Torment"
+      },
+      {
+        "name": "Price of Pride",
+        "only": "Realm of Torment"
+      },
+      {
+        "name": "Shatter Enchantment",
+        "only": "Realm of Torment"
+      },
+      {
+        "name": "Visions of Regret",
+        "only": "Realm of Torment"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Shadow_Mesmer"
+  }
+}

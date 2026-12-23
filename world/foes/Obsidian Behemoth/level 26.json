@@ -1,0 +1,59 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Obsidian Behemoth",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [26, 30]
+    ],
+    "maps": [
+      "Forgotten Vale",
+      "The Underworld",
+      "The Underworld (Don't Fear the Reapers)",
+      "Twin Serpent Mountains"
+    ],
+    "attributes": {
+      "Expertise": 16,
+      "Wilderness Survival": 16
+    },
+    "hard_attributes": {
+      "Expertise": 16
+    },
+    "armor": {
+      "cold": 88,
+      "earth": 88,
+      "fire": 88,
+      "lightning": 88
+    },
+    "creature": "Behemoth",
+    "weak_to": [
+      "cold"
+    ],
+    "resists": [
+      "blunt"
+    ],
+    "skills": [
+      {
+        "name": "Barbed Trap"
+      },
+      {
+        "name": "Flame Trap"
+      },
+      {
+        "name": "Healing Spring"
+      },
+      {
+        "name": "Nature's Renewal"
+      },
+      {
+        "name": "Throw Dirt"
+      },
+      {
+        "name": "Whirling Defense"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Obsidian_Behemoth"
+  }
+}

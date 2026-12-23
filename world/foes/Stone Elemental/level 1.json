@@ -1,0 +1,54 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Stone Elemental",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [1, 23],
+      [5, 23],
+      [9, 23]
+    ],
+    "maps": [
+      "Diessa Lowlands",
+      "Forsaken Tunnels",
+      "Green Hills County",
+      "Pockmark Flats",
+      "Tunnels of the Forsaken",
+      "Wizard's Folly"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 18,
+      "cold": 18,
+      "earth": 18,
+      "fire": 18,
+      "lightning": 58,
+      "piercing": 18,
+      "slashing": 18
+    },
+    "creature": "Elemental",
+    "fleshy": false,
+    "resists": [
+      "lightning"
+    ],
+    "note": "The armor is that at level 5.",
+    "skills": [
+      {
+        "name": "Earthquake",
+        "only": "Post-Searing; hard mode"
+      },
+      {
+        "name": "Eruption",
+        "only": "Post-Searing"
+      },
+      {
+        "name": "Ward Against Melee",
+        "only": "Post-Searing"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Stone_Elemental"
+  }
+}

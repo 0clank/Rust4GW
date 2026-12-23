@@ -1,0 +1,39 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Boulad the Perverse",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [16, 28]
+    ],
+    "maps": [
+      "Nebo Terrace"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Skeleton",
+    "fleshy": false,
+    "weak_to": [
+      "holy"
+    ],
+    "skills": [
+      {
+        "name": "Healing Breeze"
+      },
+      {
+        "name": "Smite Hex"
+      },
+      {
+        "name": "Symbol of Wrath"
+      },
+      {
+        "name": "Vengeance"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Boulad_the_Perverse"
+  }
+}

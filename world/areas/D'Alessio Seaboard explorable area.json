@@ -1,0 +1,33 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "D'Alessio Seaboard",
+  "page": "D'Alessio Seaboard (explorable area)",
+  "region": "Prophecies : Kryta",
+  "type": "Explorable area",
+  "source": "https://wiki.guildwars.com/wiki/D'Alessio_Seaboard_(explorable_area)",
+  "foes": [
+    {"name": "White Mantle Knight", "levels": [[20, 26]], "file": "White Mantle Knight/level 15.json"},
+    {"name": "White Mantle Zealot", "levels": [[20, 26]], "file": "White Mantle Zealot/level 20.json"},
+    {"name": "White Mantle Scout", "levels": [[20, 26]], "file": "White Mantle Scout/level 12.json"},
+    {"name": "White Mantle Seeker", "levels": [[20, 26]], "file": "White Mantle Seeker/level 12.json"},
+    {"name": "White Mantle Abbot", "levels": [[20, 26]], "file": "White Mantle Abbot/level 15.json"},
+    {"name": "White Mantle Priest", "levels": [[20, 26]], "file": "White Mantle Priest/level 20.json"},
+    {"name": "White Mantle Fanatic", "levels": [[20, 26]], "file": "White Mantle Fanatic/level 20.json"},
+    {"name": "White Mantle Ritualist", "levels": [[20, 26]], "file": "White Mantle Ritualist/level 16.json"},
+    {"name": "White Mantle Sycophant", "levels": [[20, 26]], "file": "White Mantle Sycophant/level 16.json"},
+    {"name": "White Mantle Adherent", "levels": [[20, 26]], "file": "White Mantle Adherent/level 20.json"},
+    {"name": "White Mantle Savant", "levels": [[20, 26]], "file": "White Mantle Savant/level 15.json"},
+    {"name": "White Mantle Enforcer", "levels": [[20, 26]], "file": "White Mantle Enforcer/level 20.json"},
+    {"name": "White Mantle Ritualist", "levels": [[20, 26]], "file": "White Mantle Ritualist/level 20.json"},
+    {"name": "White Mantle Champion", "levels": [[20, 26]], "file": "White Mantle Champion/level 20.json"},
+    {"name": "White Mantle Zealot", "levels": [[20, 26]], "file": "White Mantle Zealot/level 20 paragon.json"},
+    {"name": "White Mantle Devotee", "levels": [[20, 26]], "file": "White Mantle Devotee/level 20.json"},
+    {"name": "Jade Armor", "levels": [[24, 26]], "file": "Jade Armor/level 24.json"},
+    {"name": "Jade Bow", "levels": [[24, 26]], "file": "Jade Bow/level 24.json"},
+    {"name": "Jade Cloak", "levels": [[24, 26]], "file": "Jade Cloak/level 24.json"},
+    {"name": "Cairn the Grave", "levels": [[28, 30]], "boss": true, "file": "Cairn the Grave/level 28.json"},
+    {"name": "Zaln the Jaded", "levels": [[24, 30]], "boss": true, "file": "Zaln the Jaded/level 24.json"},
+    {"name": "Justiciar Kasandra", "levels": [[24, 30]], "boss": true, "file": "Justiciar Kasandra/level 24.json"}
+  ]
+}

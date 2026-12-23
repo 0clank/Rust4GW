@@ -1,0 +1,76 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Charr Hunter",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [8, 23]
+    ],
+    "maps": [
+      "Diessa Lowlands",
+      "Dragon's Gullet",
+      "Eastern Frontier",
+      "Flame Temple Corridor",
+      "Forsaken Tunnels",
+      "Nolani Academy",
+      "Norrhart Domains",
+      "Ruins of Surmia",
+      "The Breach",
+      "The Great Northern Wall",
+      "The Northlands"
+    ],
+    "attributes": {
+      "Wilderness Survival": 5
+    },
+    "hard_attributes": {
+      "Expertise": 16,
+      "Wilderness Survival": 17
+    },
+    "armor": {
+      "all": 41
+    },
+    "skills": [
+      {
+        "name": "Distracting Shot",
+        "only": "hard mode"
+      },
+      {
+        "name": "Ignite Arrows"
+      },
+      {
+        "name": "Penetrating Attack"
+      },
+      {
+        "name": "Burning Arrow",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Distracting Shot",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Hunter's Shot",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Lightning Reflexes",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Read the Wind",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Savage Shot",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Resurrection Signet",
+        "only": "during hard mode Titan quests"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Charr_Hunter"
+  }
+}

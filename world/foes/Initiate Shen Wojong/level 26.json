@@ -1,0 +1,45 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Initiate Shen Wojong",
+    "model": null,
+    "profession": "paragon",
+    "levels": [
+      [26, 30]
+    ],
+    "maps": [
+      "Mourning Veil Falls"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "note": "With the second profession ritualist.",
+    "skills": [
+      {
+        "name": "Splinter Weapon"
+      },
+      {
+        "name": "Anthem of Flame"
+      },
+      {
+        "name": "Anthem of Fury"
+      },
+      {
+        "name": "Barbed Spear"
+      },
+      {
+        "name": "Holy Spear"
+      },
+      {
+        "name": "Leader's Comfort"
+      },
+      {
+        "name": "Spear of Lightning"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Initiate_Shen_Wojong"
+  }
+}

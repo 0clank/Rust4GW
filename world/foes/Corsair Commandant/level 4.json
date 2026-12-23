@@ -1,0 +1,78 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Corsair Commandant",
+    "model": null,
+    "profession": "paragon",
+    "levels": [
+      [4, 22],
+      [10, 25],
+      [16, 25]
+    ],
+    "maps": [
+      "Bahdok Caverns",
+      "Barbarous Shore",
+      "Blacktide Den",
+      "Cliffs of Dohjok",
+      "Lahtenda Bog",
+      "Mehtani Keys",
+      "Plains of Jarin",
+      "The Battle of Jahai"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 77
+    },
+    "creature": "Human",
+    "note": "The armor is that at level 16.",
+    "skills": [
+      {
+        "name": "\"Stand Your Ground!\"",
+        "only": "Nightfall"
+      },
+      {
+        "name": "Crippling Anthem",
+        "only": "Nightfall; hard mode"
+      },
+      {
+        "name": "Disrupting Throw",
+        "only": "Nightfall"
+      },
+      {
+        "name": "Harrier's Toss",
+        "only": "Nightfall"
+      },
+      {
+        "name": "Corsair's Net",
+        "only": "Nightfall"
+      },
+      {
+        "name": "\"Stand Your Ground!\"",
+        "only": "Bonus Mission Pack"
+      },
+      {
+        "name": "Anthem of Flame",
+        "only": "Bonus Mission Pack"
+      },
+      {
+        "name": "Barbed Spear",
+        "only": "Bonus Mission Pack"
+      },
+      {
+        "name": "Bladeturn Refrain",
+        "only": "Bonus Mission Pack"
+      },
+      {
+        "name": "Defensive Anthem",
+        "only": "Bonus Mission Pack"
+      },
+      {
+        "name": "Wild Throw",
+        "only": "Bonus Mission Pack"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Corsair_Commandant"
+  }
+}

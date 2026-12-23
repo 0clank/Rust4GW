@@ -1,0 +1,36 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Julen the Devout",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [20, 29]
+    ],
+    "maps": [
+      "Twin Serpent Lakes",
+      "Twin Serpent Lakes (War in Kryta)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Glyph of Elemental Power"
+      },
+      {
+        "name": "Searing Heat"
+      },
+      {
+        "name": "Ward Against Elements"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Julen_the_Devout"
+  }
+}

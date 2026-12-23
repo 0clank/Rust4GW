@@ -1,0 +1,67 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Ash Phantom",
+    "model": null,
+    "profession": "ritualist",
+    "levels": [
+      [20, 26],
+      [21, 26],
+      [22, 26],
+      [23, 26],
+      [24, 26]
+    ],
+    "maps": [
+      "Cathedral of Flames",
+      "Vehtendi Valley"
+    ],
+    "attributes": {
+      "Channeling Magic": 15
+    },
+    "hard_attributes": {
+      "Channeling Magic": 20
+    },
+    "armor": {
+      "blunt": 100,
+      "cold": 60,
+      "earth": 60,
+      "fire": 60,
+      "lightning": 60,
+      "piercing": 100,
+      "slashing": 100
+    },
+    "creature": "Phantom",
+    "fleshy": false,
+    "weak_to": [
+      "holy"
+    ],
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "note": "The armor is that at level 20.",
+    "skills": [
+      {
+        "name": "Ancestors' Rage"
+      },
+      {
+        "name": "Bloodsong"
+      },
+      {
+        "name": "Clamor of Souls"
+      },
+      {
+        "name": "Destruction"
+      },
+      {
+        "name": "Gaze from Beyond"
+      },
+      {
+        "name": "Spirit Burn"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Ash_Phantom"
+  }
+}

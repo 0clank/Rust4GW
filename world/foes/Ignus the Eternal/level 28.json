@@ -1,0 +1,36 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Ignus the Eternal",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Sacnoth Valley"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Titan",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Forceful Blow"
+      },
+      {
+        "name": "Irresistible Blow"
+      },
+      {
+        "name": "Thrill of Victory"
+      },
+      {
+        "name": "Wild Blow"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Ignus_the_Eternal"
+  }
+}

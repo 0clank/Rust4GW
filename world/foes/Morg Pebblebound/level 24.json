@@ -1,0 +1,29 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Morg Pebblebound",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Kessex Peak"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Giant",
+    "skills": [
+      {
+        "name": "Giant Stomp"
+      },
+      {
+        "name": "Stun on Critical Hit"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Morg_Pebblebound"
+  }
+}

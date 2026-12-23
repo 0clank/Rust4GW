@@ -1,0 +1,58 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Shiverpeak Protector",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [8, 23]
+    ],
+    "maps": [
+      "Anvil Rock",
+      "Borlis Pass",
+      "Deldrimor Bowl"
+    ],
+    "attributes": {
+      "Divine Favor": 6,
+      "Healing Prayers": 2
+    },
+    "hard_attributes": {
+      "Divine Favor": 16,
+      "Healing Prayers": 16,
+      "Protection Prayers": 16
+    },
+    "armor": {
+      "blunt": 21,
+      "cold": 41,
+      "earth": 21,
+      "fire": 21,
+      "lightning": 21,
+      "piercing": 21,
+      "slashing": 21
+    },
+    "creature": "Centaur",
+    "resists": [
+      "cold"
+    ],
+    "skills": [
+      {
+        "name": "Aura of Faith",
+        "only": "elite; hard mode"
+      },
+      {
+        "name": "Healing Breeze"
+      },
+      {
+        "name": "Mend Ailment"
+      },
+      {
+        "name": "Purge Conditions"
+      },
+      {
+        "name": "Vigorous Spirit"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Shiverpeak_Protector"
+  }
+}

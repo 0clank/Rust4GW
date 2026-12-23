@@ -1,0 +1,47 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Corrupted Aloe",
+    "model": null,
+    "profession": "ritualist",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Arachni's Haunt",
+      "Bogroot Growths",
+      "Heart of the Shiverpeaks",
+      "Vloxen Excavations"
+    ],
+    "attributes": {
+      "Channeling Magic": 15
+    },
+    "hard_attributes": {},
+    "armor": {
+      "all": 60
+    },
+    "creature": "Plant",
+    "skills": [
+      {
+        "name": "Clamor of Souls"
+      },
+      {
+        "name": "Destruction"
+      },
+      {
+        "name": "Essence Strike"
+      },
+      {
+        "name": "Gaze of Fury"
+      },
+      {
+        "name": "Spirit Boon Strike"
+      },
+      {
+        "name": "Spirit Burn"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Corrupted_Aloe"
+  }
+}

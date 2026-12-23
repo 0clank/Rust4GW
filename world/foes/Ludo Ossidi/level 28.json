@@ -1,0 +1,59 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Ludo Ossidi",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [28, null]
+    ],
+    "maps": [
+      "Dragon's Gullet"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Not specified",
+    "skills": [
+      {
+        "name": "Desecrate Enchantments"
+      },
+      {
+        "name": "Malaise"
+      },
+      {
+        "name": "Soul Feast"
+      },
+      {
+        "name": "Wither"
+      },
+      {
+        "name": "Desecrate Enchantments",
+        "only": "during The Titan Source (hard mode)"
+      },
+      {
+        "name": "Malaise",
+        "only": "during The Titan Source (hard mode)"
+      },
+      {
+        "name": "Rotting Flesh",
+        "only": "during The Titan Source (hard mode)"
+      },
+      {
+        "name": "Soul Feast",
+        "only": "during The Titan Source (hard mode)"
+      },
+      {
+        "name": "Wither",
+        "only": "during The Titan Source (hard mode)"
+      },
+      {
+        "name": "Smash of the Titans",
+        "only": "during The Titan Source (hard mode)"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Ludo_Ossidi"
+  }
+}

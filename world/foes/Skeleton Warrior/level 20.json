@@ -1,0 +1,64 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Skeleton Warrior",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Resplendent Makuun",
+      "Scoundrel's Rise",
+      "The Mausoleum"
+    ],
+    "attributes": {
+      "Strength": 14
+    },
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 116,
+      "cold": 96,
+      "earth": 96,
+      "fire": 96,
+      "lightning": 96,
+      "piercing": 116,
+      "slashing": 116
+    },
+    "creature": "Skeleton",
+    "fleshy": false,
+    "weak_to": [
+      "holy"
+    ],
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "\"I Will Avenge You!\""
+      },
+      {
+        "name": "Enraging Charge"
+      },
+      {
+        "name": "Gash"
+      },
+      {
+        "name": "Hundred Blades"
+      },
+      {
+        "name": "Lion's Comfort"
+      },
+      {
+        "name": "Sever Artery"
+      },
+      {
+        "name": "Sun and Moon Slash"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Skeleton_Warrior"
+  }
+}

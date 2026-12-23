@@ -1,0 +1,40 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Assassin's Construct",
+    "model": null,
+    "profession": "assassin",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Silent Surf",
+      "Silent Surf (Winds of Change)",
+      "Sunjiang District"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Shiro'ken",
+    "skills": [
+      {
+        "name": "Dancing Daggers"
+      },
+      {
+        "name": "Shadow Refuge"
+      },
+      {
+        "name": "Sharpen Daggers"
+      },
+      {
+        "name": "Temple Strike"
+      },
+      {
+        "name": "Song of the Mists"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Assassin's_Construct"
+  }
+}

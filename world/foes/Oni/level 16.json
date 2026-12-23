@@ -1,0 +1,69 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Oni",
+    "model": null,
+    "profession": "assassin",
+    "levels": [
+      [16, 25],
+      [28, 30]
+    ],
+    "maps": [
+      "Arborstone",
+      "Archipelagos",
+      "Boreas Seabed",
+      "Drazach Thicket",
+      "Ferndale",
+      "Gyala Hatchery",
+      "Haiju Lagoon",
+      "Jaya Bluffs",
+      "Maishang Hills",
+      "Melandru's Hope",
+      "Mount Qinkai",
+      "Mourning Veil Falls",
+      "Rhea's Crater",
+      "Rhea's Crater (Winds of Change)",
+      "Silent Surf",
+      "Silent Surf (Winds of Change)",
+      "The Eternal Grove",
+      "Unwaking Waters",
+      "Zos Shivros Channel"
+    ],
+    "attributes": {
+      "Shadow Arts": 16
+    },
+    "hard_attributes": {},
+    "armor": {
+      "all": 94
+    },
+    "creature": "Demon",
+    "note": "The armor is that at level 28.",
+    "skills": [
+      {
+        "name": "Fox Fangs"
+      },
+      {
+        "name": "Horns of the Ox"
+      },
+      {
+        "name": "Jagged Strike"
+      },
+      {
+        "name": "Scorpion Wire"
+      },
+      {
+        "name": "Shadow Refuge",
+        "only": "levels 25, 28, and 30 only"
+      },
+      {
+        "name": "Shadow Shroud",
+        "only": "levels 25, 28, and 30 only"
+      },
+      {
+        "name": "Demonic Agility"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Oni"
+  }
+}

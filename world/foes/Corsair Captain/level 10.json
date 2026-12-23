@@ -1,0 +1,78 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Corsair Captain",
+    "model": null,
+    "profession": "paragon",
+    "levels": [
+      [10, 24],
+      [24, 26]
+    ],
+    "maps": [
+      "Bukdek Byway",
+      "Caverns Below Kamadan",
+      "Cliffs of Dohjok",
+      "Issnur Isles",
+      "Kaineng Center",
+      "Lahtenda Bog",
+      "Mehtani Keys",
+      "Zehlon Reach"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 60
+    },
+    "creature": "Human",
+    "note": "With the second profession warrior or dervish.",
+    "skills": [
+      {
+        "name": "Crippling Anthem",
+        "only": "hard mode"
+      },
+      {
+        "name": "Disrupting Throw"
+      },
+      {
+        "name": "Harrier's Toss"
+      },
+      {
+        "name": "Corsair's Net"
+      },
+      {
+        "name": "Crippling Slash",
+        "only": "Winds of Change"
+      },
+      {
+        "name": "Enraging Charge",
+        "only": "Winds of Change"
+      },
+      {
+        "name": "Gash",
+        "only": "Winds of Change"
+      },
+      {
+        "name": "Knee Cutter",
+        "only": "Winds of Change"
+      },
+      {
+        "name": "Lion's Comfort",
+        "only": "Winds of Change"
+      },
+      {
+        "name": "Reap Impurities",
+        "only": "Winds of Change"
+      },
+      {
+        "name": "Victorious Sweep",
+        "only": "Winds of Change"
+      },
+      {
+        "name": "Corsair's Net",
+        "only": "Winds of Change"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Corsair_Captain"
+  }
+}

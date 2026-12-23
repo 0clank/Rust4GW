@@ -1,0 +1,61 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Destroyer Tremor",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "A Gate Too Far"
+    ],
+    "attributes": {
+      "Fire Magic": 16
+    },
+    "hard_attributes": {
+      "Fire Magic": 20
+    },
+    "armor": {
+      "blunt": 103,
+      "cold": 83,
+      "earth": 103,
+      "fire": 123,
+      "lightning": 103,
+      "piercing": 103,
+      "slashing": 103
+    },
+    "creature": "Destroyer",
+    "weak_to": [
+      "cold"
+    ],
+    "resists": [
+      "fire"
+    ],
+    "skills": [
+      {
+        "name": "Bed of Coals"
+      },
+      {
+        "name": "Incendiary Bonds"
+      },
+      {
+        "name": "Liquid Flame"
+      },
+      {
+        "name": "Mind Blast"
+      },
+      {
+        "name": "Smoldering Embers"
+      },
+      {
+        "name": "Burning Immunity"
+      },
+      {
+        "name": "Tremor"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Destroyer_Tremor"
+  }
+}

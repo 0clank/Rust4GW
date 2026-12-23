@@ -1,0 +1,44 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Chaelse Flameshielder",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Grothmar Wardowns"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Protection Prayers": 20
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Charr",
+    "note": "With the second profession paragon.",
+    "skills": [
+      {
+        "name": "Life Sheath"
+      },
+      {
+        "name": "Mend Condition"
+      },
+      {
+        "name": "Protective Spirit"
+      },
+      {
+        "name": "Reversal of Fortune"
+      },
+      {
+        "name": "Chorus of Restoration"
+      },
+      {
+        "name": "Leader's Zeal"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Chaelse_Flameshielder"
+  }
+}

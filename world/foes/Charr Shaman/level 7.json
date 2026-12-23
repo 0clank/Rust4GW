@@ -1,0 +1,109 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Charr Shaman",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [7, 23]
+    ],
+    "maps": [
+      "Diessa Lowlands",
+      "Dragon's Gullet",
+      "Eastern Frontier",
+      "Flame Temple Corridor",
+      "Forsaken Tunnels",
+      "Nolani Academy",
+      "Norrhart Domains",
+      "Ruins of Surmia",
+      "The Great Northern Wall",
+      "The Northlands"
+    ],
+    "attributes": {
+      "Divine Favor": 6,
+      "Healing Prayers": 0,
+      "Smiting Prayers": 4
+    },
+    "hard_attributes": {
+      "Divine Favor": 16,
+      "Healing Prayers": 16,
+      "Smiting Prayers": 17
+    },
+    "armor": {
+      "all": 23
+    },
+    "note": "With the second profession warrior.",
+    "skills": [
+      {
+        "name": "Bane Signet"
+      },
+      {
+        "name": "Banish"
+      },
+      {
+        "name": "Heal Area"
+      },
+      {
+        "name": "Infuse Health"
+      },
+      {
+        "name": "Shield of Judgment",
+        "only": "hard mode"
+      },
+      {
+        "name": "Castigation Signet",
+        "only": "Word of Healing"
+      },
+      {
+        "name": "Cure Hex",
+        "only": "Word of Healing"
+      },
+      {
+        "name": "Infuse Health",
+        "only": "Word of Healing"
+      },
+      {
+        "name": "Patient Spirit",
+        "only": "Word of Healing"
+      },
+      {
+        "name": "Signet of Rejuvenation",
+        "only": "Word of Healing"
+      },
+      {
+        "name": "Word of Healing",
+        "only": "Word of Healing"
+      },
+      {
+        "name": "Disciplined Stance",
+        "only": "Restore Condition"
+      },
+      {
+        "name": "Castigation Signet",
+        "only": "Restore Condition"
+      },
+      {
+        "name": "Guardian",
+        "only": "Restore Condition"
+      },
+      {
+        "name": "Holy Veil",
+        "only": "Restore Condition"
+      },
+      {
+        "name": "Restore Condition",
+        "only": "Restore Condition"
+      },
+      {
+        "name": "Reversal of Fortune",
+        "only": "Restore Condition"
+      },
+      {
+        "name": "Spirit Bond",
+        "only": "Restore Condition"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Charr_Shaman"
+  }
+}

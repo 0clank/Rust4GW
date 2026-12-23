@@ -16,6 +16,7 @@
     "attributes": {},
     "hard_attributes": {},
     "armor": {},
+    "creature": "Insect",
     "skills": [
       {
         "name": "Deathly Swarm",

@@ -1,0 +1,80 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Dredge Gutter",
+    "model": null,
+    "profession": "assassin",
+    "levels": [
+      [20, 26],
+      [24, 26]
+    ],
+    "maps": [
+      "Altrumm Ruins",
+      "Arborstone",
+      "Ferndale",
+      "Kilroy's Punchout Tournament",
+      "Melandru's Hope",
+      "Morostav Trail",
+      "Morostav Trail (Winds of Change)",
+      "Mourning Veil Falls",
+      "Raven's Point",
+      "Urgoz's Warren"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Deadly Arts": 16
+    },
+    "armor": {
+      "all": 82
+    },
+    "creature": "Dredge",
+    "skills": [
+      {
+        "name": "Aura of Displacement",
+        "only": "Factions"
+      },
+      {
+        "name": "Disrupting Stab",
+        "only": "Factions"
+      },
+      {
+        "name": "Horns of the Ox",
+        "only": "Factions"
+      },
+      {
+        "name": "Jungle Strike",
+        "only": "Factions"
+      },
+      {
+        "name": "Shadow Refuge",
+        "only": "Factions"
+      },
+      {
+        "name": "Dark Prison",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Disrupting Stab",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Fox Fangs",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Horns of the Ox",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Shattering Assault",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Ceiling Collapse",
+        "only": "Eye of the North"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Dredge_Gutter"
+  }
+}

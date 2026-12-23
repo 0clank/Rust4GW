@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Frostmaw the Kinslayer",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [29, 32]
+    ],
+    "maps": [
+      "Frostmaw's Burrows"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 120
+    },
+    "boss": true,
+    "creature": "Wurm",
+    "note": "With the second profession assassin.",
+    "skills": [
+      {
+        "name": "Dark Apostasy"
+      },
+      {
+        "name": "Wurm Bile"
+      },
+      {
+        "name": "Wurm Siege"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Frostmaw_the_Kinslayer"
+  }
+}

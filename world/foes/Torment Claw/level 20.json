@@ -1,0 +1,49 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Torment Claw",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [20, 26],
+      [22, 26],
+      [24, 26]
+    ],
+    "maps": [
+      "Abaddon's Gate",
+      "Domain of Fear",
+      "Domain of Secrets",
+      "Gate of Madness",
+      "Grand Court of Sebelkeh",
+      "Haiju Lagoon",
+      "Jaya Bluffs",
+      "Joko's Domain",
+      "Kaineng Center (Sunspears in Cantha)",
+      "Kamadan, Jewel of Istan",
+      "Lion's Arch (Sunspears in Kryta)",
+      "Nightfallen Jahai",
+      "Ravenheart Gloom",
+      "Seitung Harbor",
+      "Shing Jea Monastery",
+      "Stygian Veil",
+      "Tsumei Village"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 71
+    },
+    "creature": "Demon",
+    "note": "The armor is that at level 24.",
+    "skills": [
+      {
+        "name": "Fingers of Chaos"
+      },
+      {
+        "name": "Torment Slash"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Torment_Claw"
+  }
+}

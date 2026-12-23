@@ -1,0 +1,30 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Lakeside County: 1070 AE",
+  "campaign": "Core",
+  "region": "Ascalon (pre-Searing)",
+  "type": "Explorable area",
+  "exits": [
+    "Ashford Catacombs: 1070 AE"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Lakeside_County:_1070_AE",
+  "foes": [
+    {"name": "Bandit Raider", "levels": [[15, null]], "file": "Bandit Raider/level 2.json"},
+    {"name": "Bandit Firestarter", "levels": [[15, null]], "file": "Bandit Firestarter/level 1.json"},
+    {"name": "Carrion Devourer", "levels": [[15, null]], "file": "Carrion Devourer/level 1.json"},
+    {"name": "River Drake", "levels": [[15, null]], "file": "River Drake/level 5.json"},
+    {"name": "Grawl", "levels": [[18, null]], "file": "Grawl/level 1.json"},
+    {"name": "Grawl Longspear", "levels": [[20, null]], "file": "Grawl Longspear/level 3.json"},
+    {"name": "River Skale Tad", "levels": [[0, null]], "file": "River Skale Tad/level 0.json"},
+    {"name": "River Skale Brood", "levels": [[15, null]], "file": "River Skale Brood/level 4.json"},
+    {"name": "River Skale Queen", "levels": [[18, null]], "file": "River Skale Queen/level 0.json"},
+    {"name": "Rock Borer Worm", "levels": [[18, null]], "file": "Rock Borer Worm/level 18.json"},
+    {"name": "Plague Worm", "levels": [[10, null]], "file": "Plague Worm/level 0.json"},
+    {"name": "Siege Wurm", "levels": [[22, null]], "file": "Siege Wurm/level 20.json"},
+    {"name": "Alain", "levels": [[24, null]], "boss": true, "file": "Alain/level 3.json"},
+    {"name": "Molotov Rocktail", "levels": [[22, null]], "boss": true, "file": "Molotov Rocktail/level 28.json"},
+    {"name": "Drake Broodmother", "levels": [[24, null]], "boss": true, "file": "Drake Broodmother/level 24.json"},
+    {"name": "G-1000", "levels": [[24, null]], "boss": true, "file": "G-1000/level 24.json"}
+  ]
+}

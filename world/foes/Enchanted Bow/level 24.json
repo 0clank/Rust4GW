@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Enchanted Bow",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Cathedral of Flames"
+    ],
+    "attributes": {
+      "Marksmanship": 15
+    },
+    "hard_attributes": {},
+    "armor": {
+      "all": 120
+    },
+    "creature": "Enchanted weapon",
+    "skills": [
+      {
+        "name": "Barrage"
+      },
+      {
+        "name": "Penetrating Attack"
+      },
+      {
+        "name": "Pin Down"
+      },
+      {
+        "name": "Power Shot"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Enchanted_Bow_(Eye_of_the_North)"
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Stone Summit Heretic",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Bukdek Byway (Winds of Change)",
+      "Dreadnought's Drift",
+      "Frozen Forest",
+      "Grenth's Footprint",
+      "Ice Caves of Sorrow",
+      "Icedome",
+      "Iron Mines of Moladune",
+      "Kaineng Center",
+      "Lornar's Pass",
+      "Snake Dance",
+      "Spearhead Peak",
+      "Talus Chute",
+      "Tasca's Demise",
+      "Thunderhead Keep"
+    ],
+    "attributes": {
+      "Domination Magic": 12,
+      "Illusion Magic": 15
+    },
+    "hard_attributes": {},
+    "armor": {
+      "all": 71
+    },
+    "creature": "Dolyak Dwarf",
+    "note": "With the second profession elementalist.",
+    "skills": [
+      {
+        "name": "Arcane Echo",
+        "only": "hard mode"
+      },
+      {
+        "name": "Conjure Phantasm"
+      },
+      {
+        "name": "Crippling Anguish"
+      },
+      {
+        "name": "Illusion of Haste"
+      },
+      {
+        "name": "Shatter Enchantment"
+      },
+      {
+        "name": "Stun Immunity"
+      },
+      {
+        "name": "Conjure Phantasm",
+        "only": "during Winds of Change"
+      },
+      {
+        "name": "Energy Tap",
+        "only": "during Winds of Change"
+      },
+      {
+        "name": "Fevered Dreams",
+        "only": "during Winds of Change"
+      },
+      {
+        "name": "Hypochondria",
+        "only": "during Winds of Change"
+      },
+      {
+        "name": "Leech Signet",
+        "only": "during Winds of Change"
+      },
+      {
+        "name": "Shrinking Armor",
+        "only": "during Winds of Change"
+      },
+      {
+        "name": "Blinding Flash",
+        "only": "during Winds of Change"
+      },
+      {
+        "name": "Enervating Charge",
+        "only": "during Winds of Change"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Stone_Summit_Heretic"
+  }
+}

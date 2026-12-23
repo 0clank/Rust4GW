@@ -1,0 +1,46 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Glacial Griffon",
+    "model": null,
+    "profession": "ritualist",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Sifhalla"
+    ],
+    "attributes": {
+      "Channeling Magic": 14,
+      "Communing": 16
+    },
+    "hard_attributes": {
+      "Channeling Magic": 20,
+      "Communing": 20
+    },
+    "armor": {
+      "all": 83
+    },
+    "boss": true,
+    "creature": "Griffon",
+    "skills": [
+      {
+        "name": "Bloodsong"
+      },
+      {
+        "name": "Dissonance"
+      },
+      {
+        "name": "Pain"
+      },
+      {
+        "name": "Ritual Lord"
+      },
+      {
+        "name": "Shadowsong"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Glacial_Griffon"
+  }
+}

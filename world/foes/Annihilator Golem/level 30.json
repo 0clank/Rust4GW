@@ -1,0 +1,46 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Annihilator Golem",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [30, null]
+    ],
+    "maps": [
+      "Lakeside County: 1059 AE"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 120,
+      "fire": 120,
+      "piercing": 120
+    },
+    "boss": true,
+    "creature": "Golem",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "\"I'll Be Back!\""
+      },
+      {
+        "name": "Annihilator Bash"
+      },
+      {
+        "name": "Damage Assessment"
+      },
+      {
+        "name": "Phased Plasma Burst"
+      },
+      {
+        "name": "Plasma Shot"
+      },
+      {
+        "name": "Sky Net"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Annihilator_Golem"
+  }
+}

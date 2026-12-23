@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Nightmare",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [15, 25]
+    ],
+    "maps": [
+      "North Kryta Province"
+    ],
+    "attributes": {
+      "Blood Magic": 8,
+      "Death Magic": 13
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Nightmare",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Dark Aura"
+      },
+      {
+        "name": "Mark of Subversion"
+      },
+      {
+        "name": "Touch of Agony"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Nightmare_(Kryta)"
+  }
+}

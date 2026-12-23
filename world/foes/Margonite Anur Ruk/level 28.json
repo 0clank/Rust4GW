@@ -1,0 +1,47 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Margonite Anur Ruk",
+    "model": null,
+    "profession": "dervish",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "City of Torc'qua",
+      "The Ebony Citadel of Mallyx",
+      "The Foundry of Failed Creations"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 94
+    },
+    "creature": "Demon",
+    "skills": [
+      {
+        "name": "Arcane Zeal"
+      },
+      {
+        "name": "Grenth's Fingers"
+      },
+      {
+        "name": "Imbue Health"
+      },
+      {
+        "name": "Mystic Healing"
+      },
+      {
+        "name": "Mystic Twister"
+      },
+      {
+        "name": "Mystic Vigor"
+      },
+      {
+        "name": "Enraged"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Margonite_Anur_Ruk"
+  }
+}

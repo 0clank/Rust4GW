@@ -1,0 +1,95 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Skeleton Monk",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [11, 24],
+      [12, 24],
+      [17, 25],
+      [20, 26]
+    ],
+    "maps": [
+      "Beneath Lion's Arch",
+      "Cursed Lands",
+      "D'Alessio Seaboard",
+      "Divinity Coast",
+      "Gates of Kryta",
+      "Majesty's Rest",
+      "Nebo Terrace",
+      "Resplendent Makuun",
+      "Riverside Province",
+      "Scoundrel's Rise",
+      "The Mausoleum",
+      "Watchtower Coast"
+    ],
+    "attributes": {
+      "Smiting Prayers": 15
+    },
+    "hard_attributes": {
+      "Smiting Prayers": 16
+    },
+    "armor": {
+      "blunt": 11,
+      "cold": 31,
+      "earth": 31,
+      "fire": 31,
+      "lightning": 31,
+      "piercing": 51,
+      "slashing": 31
+    },
+    "creature": "Skeleton",
+    "fleshy": false,
+    "weak_to": [
+      "blunt",
+      "holy"
+    ],
+    "resists": [
+      "piercing"
+    ],
+    "note": "The armor is that at level 11.",
+    "skills": [
+      {
+        "name": "Healing Breeze"
+      },
+      {
+        "name": "Infuse Health",
+        "only": "hard mode"
+      },
+      {
+        "name": "Smite Hex"
+      },
+      {
+        "name": "Vengeance",
+        "only": "hard mode"
+      },
+      {
+        "name": "Healing Breeze",
+        "only": "during Halloween quests"
+      },
+      {
+        "name": "Infuse Health",
+        "only": "during Halloween quests"
+      },
+      {
+        "name": "Ray of Judgment",
+        "only": "during Halloween quests"
+      },
+      {
+        "name": "Reversal of Damage",
+        "only": "during Halloween quests"
+      },
+      {
+        "name": "Smite Condition",
+        "only": "during Halloween quests"
+      },
+      {
+        "name": "Smite Hex",
+        "only": "during Halloween quests"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Skeleton_Monk"
+  }
+}

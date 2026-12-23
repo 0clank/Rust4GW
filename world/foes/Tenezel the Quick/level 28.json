@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Tenezel the Quick",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Holdings of Chokhin"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Insect",
+    "skills": [
+      {
+        "name": "Arcing Shot"
+      },
+      {
+        "name": "Distracting Shot"
+      },
+      {
+        "name": "Escape"
+      },
+      {
+        "name": "Power Shot"
+      },
+      {
+        "name": "Troll Unguent"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Tenezel_the_Quick"
+  }
+}

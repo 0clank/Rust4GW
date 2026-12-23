@@ -1,0 +1,36 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Maddened Song Warden",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Urgoz's Warren"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 84
+    },
+    "creature": "Warden",
+    "skills": [
+      {
+        "name": "Air of Enchantment"
+      },
+      {
+        "name": "Divine Boon"
+      },
+      {
+        "name": "Guardian"
+      },
+      {
+        "name": "Reversal of Fortune"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Maddened_Song_Warden"
+  }
+}

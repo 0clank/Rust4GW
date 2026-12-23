@@ -1,0 +1,39 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Sentasi, the Jade Maul",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [27, 30]
+    ],
+    "maps": [
+      "Silent Surf",
+      "Silent Surf (Winds of Change)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "\"You Will Die!\""
+      },
+      {
+        "name": "Devastating Hammer"
+      },
+      {
+        "name": "Healing Signet"
+      },
+      {
+        "name": "Heavy Blow"
+      },
+      {
+        "name": "Warrior's Cunning"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Sentasi,_the_Jade_Maul"
+  }
+}

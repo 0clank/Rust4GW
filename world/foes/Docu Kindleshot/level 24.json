@@ -1,0 +1,41 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Docu Kindleshot",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Blood Washes Blood",
+      "Grothmar Wardowns"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Marksmanship": 20
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Charr",
+    "skills": [
+      {
+        "name": "Barrage"
+      },
+      {
+        "name": "Dual Shot"
+      },
+      {
+        "name": "Ignite Arrows"
+      },
+      {
+        "name": "Savage Shot"
+      },
+      {
+        "name": "Troll Unguent"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Docu_Kindleshot"
+  }
+}

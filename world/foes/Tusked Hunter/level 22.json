@@ -1,0 +1,40 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Tusked Hunter",
+    "model": null,
+    "profession": "paragon",
+    "levels": [
+      [22, 26]
+    ],
+    "maps": [
+      "Arkjok Ward",
+      "Bahdok Caverns",
+      "Jahai Bluffs",
+      "Sunward Marches",
+      "Turai's Procession"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 86
+    },
+    "creature": "Beast",
+    "skills": [
+      {
+        "name": "Focused Anger"
+      },
+      {
+        "name": "Merciless Spear"
+      },
+      {
+        "name": "Natural Temper"
+      },
+      {
+        "name": "Wild Throw"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Tusked_Hunter"
+  }
+}

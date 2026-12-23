@@ -1,0 +1,90 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Jade Brotherhood Ritualist",
+    "model": null,
+    "profession": "ritualist",
+    "levels": [
+      [20, 26],
+      [24, 26]
+    ],
+    "maps": [
+      "Bukdek Byway",
+      "Bukdek Byway (Winds of Change)",
+      "Dragon's Throat",
+      "Kaineng Center",
+      "Nahpui Quarter",
+      "Pongmei Valley",
+      "Pongmei Valley (Winds of Change)",
+      "Seitung Harbor",
+      "Shadow's Passage",
+      "Shadow's Passage (Winds of Change)",
+      "Tahnnakai Temple",
+      "The Undercity",
+      "Wajjun Bazaar",
+      "Xaquang Skyway"
+    ],
+    "attributes": {
+      "Channeling Magic": 15
+    },
+    "hard_attributes": {
+      "Channeling Magic": 20
+    },
+    "armor": {
+      "all": 60
+    },
+    "creature": "Human",
+    "note": "With the second profession paragon. The armor is that at level 20.",
+    "skills": [
+      {
+        "name": "Ancestors' Rage"
+      },
+      {
+        "name": "Channeled Strike"
+      },
+      {
+        "name": "Soothing Memories"
+      },
+      {
+        "name": "Tranquil Was Tanasen"
+      },
+      {
+        "name": "Weapon of Warding"
+      },
+      {
+        "name": "Mend Body and Soul",
+        "only": "during Winds of Change"
+      },
+      {
+        "name": "Preservation",
+        "only": "during Winds of Change"
+      },
+      {
+        "name": "Soothing Memories",
+        "only": "during Winds of Change"
+      },
+      {
+        "name": "Vocal Was Sogolon",
+        "only": "during Winds of Change"
+      },
+      {
+        "name": "Weapon of Shadow",
+        "only": "during Winds of Change"
+      },
+      {
+        "name": "Weapon of Warding",
+        "only": "during Winds of Change"
+      },
+      {
+        "name": "\"Never Surrender!\"",
+        "only": "during Winds of Change"
+      },
+      {
+        "name": "\"Stand Your Ground!\"",
+        "only": "during Winds of Change"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Jade_Brotherhood_Ritualist"
+  }
+}

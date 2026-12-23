@@ -1,0 +1,43 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Bound Naku",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [24, null]
+    ],
+    "maps": [
+      "Tahnnakai Temple"
+    ],
+    "attributes": {
+      "Curses": 11,
+      "Soul Reaping": 17
+    },
+    "hard_attributes": {
+      "Soul Reaping": 20
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Shiro'ken",
+    "skills": [
+      {
+        "name": "Faintheartedness"
+      },
+      {
+        "name": "Rotting Flesh"
+      },
+      {
+        "name": "Taste of Pain"
+      },
+      {
+        "name": "Wail of Doom"
+      },
+      {
+        "name": "Well of Weariness"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Bound_Naku"
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Coventina the Matron",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Ring of Fire"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Mursaat",
+    "skills": [
+      {
+        "name": "Aura of Faith"
+      },
+      {
+        "name": "Contemplation of Purity"
+      },
+      {
+        "name": "Draw Conditions"
+      },
+      {
+        "name": "Orison of Healing"
+      },
+      {
+        "name": "Spectral Agony"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Coventina_the_Matron"
+  }
+}

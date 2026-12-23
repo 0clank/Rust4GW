@@ -1,0 +1,41 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Dazehl Brainfreezer",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [28, null]
+    ],
+    "maps": [
+      "Varajar Fells"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Imp",
+    "skills": [
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Frigid Armor"
+      },
+      {
+        "name": "Ice Spear"
+      },
+      {
+        "name": "Maelstrom"
+      },
+      {
+        "name": "Mind Freeze"
+      },
+      {
+        "name": "Water Attunement"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Dazehl_Brainfreezer"
+  }
+}

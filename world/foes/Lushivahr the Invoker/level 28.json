@@ -1,0 +1,40 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Lushivahr the Invoker",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Yatendi Canyons"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Water Magic": 20
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Demon",
+    "skills": [
+      {
+        "name": "Air Attunement"
+      },
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Chilling Winds"
+      },
+      {
+        "name": "Freezing Gust"
+      },
+      {
+        "name": "Invoke Lightning"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Lushivahr_the_Invoker"
+  }
+}

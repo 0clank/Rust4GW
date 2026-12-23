@@ -1,0 +1,33 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Iron Horse Mine",
+  "campaign": "Prophecies",
+  "region": "Northern Shiverpeaks",
+  "type": "Explorable area",
+  "vanquish": 180,
+  "exits": [
+    "Anvil Rock",
+    "Traveler's Vale"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Iron_Horse_Mine",
+  "foes": [
+    {"name": "Frostfire Dryder", "levels": [[10, 24]], "file": "Frostfire Dryder/level 10.json"},
+    {"name": "Stone Summit Crusher", "levels": [[10, 24]], "file": "Stone Summit Crusher/level 10.json"},
+    {"name": "Summit Axe Wielder", "levels": [[9, 23]], "file": "Summit Axe Wielder/level 9.json"},
+    {"name": "Summit Beastmaster", "levels": [[13, 24]], "file": "Summit Beastmaster/level 13.json"},
+    {"name": "Stone Summit Scout", "levels": [[9, 23]], "file": "Stone Summit Scout/level 9.json"},
+    {"name": "Dolyak Rider", "levels": [[11, 24]], "file": "Dolyak Rider/level 11.json"},
+    {"name": "Stone Summit Howler", "levels": [[10, 24]], "file": "Stone Summit Howler/level 10.json"},
+    {"name": "Stone Summit Sage", "levels": [[10, 24]], "file": "Stone Summit Sage/level 10.json"},
+    {"name": "Ice Golem", "levels": [[10, 24]], "file": "Ice Golem/level 10.json"},
+    {"name": "Snow Ettin", "levels": [[11, 24]], "file": "Snow Ettin/level 11.json"},
+    {"name": "Minotaur", "levels": [[10, 24]], "file": "Minotaur/level 10.json"},
+    {"name": "Frostfire Dryder", "levels": [[12, 27]], "boss": true, "file": "Frostfire Dryder/level 12 necromancer boss.json"},
+    {"name": "Frostfire Dryder", "levels": [[12, 27]], "boss": true, "file": "Frostfire Dryder/level 12.json"},
+    {"name": "Frostfire Dryder", "levels": [[12, 27]], "boss": true, "file": "Frostfire Dryder elementalist boss/level 12.json"},
+    {"name": "Fendar Stonestance", "levels": [[13, 27]], "boss": true, "file": "Fendar Stonestance/level 13.json"},
+    {"name": "Garris Nightwatch", "levels": [[13, 27]], "boss": true, "file": "Garris Nightwatch/level 13.json"},
+    {"name": "Shalis Ironmantle", "levels": [[13, 27]], "boss": true, "file": "Shalis Ironmantle/level 13.json"}
+  ]
+}

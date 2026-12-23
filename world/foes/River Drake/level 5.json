@@ -1,0 +1,53 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "River Drake",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [5, 23],
+      [15, null]
+    ],
+    "maps": [
+      "Lakeside County",
+      "Lakeside County: 1070 AE",
+      "The Floodplain of Mahnkelon"
+    ],
+    "attributes": {
+      "Water Magic": 11
+    },
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 35,
+      "cold": 55,
+      "earth": 35,
+      "fire": 35,
+      "lightning": -5,
+      "piercing": 35,
+      "slashing": 35
+    },
+    "creature": "Dragon",
+    "weak_to": [
+      "lightning"
+    ],
+    "resists": [
+      "cold"
+    ],
+    "note": "The armor is that at level 5.",
+    "skills": [
+      {
+        "name": "Blurred Vision"
+      },
+      {
+        "name": "Lightning Orb",
+        "only": "during Annihilator 2: Searing Day"
+      },
+      {
+        "name": "Shard Storm",
+        "only": "during Annihilator 2: Searing Day"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/River_Drake"
+  }
+}

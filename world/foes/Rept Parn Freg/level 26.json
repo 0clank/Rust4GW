@@ -1,0 +1,42 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Rept Parn Freg",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [26, 30]
+    ],
+    "maps": [
+      "Prophet's Path",
+      "Salt Flats",
+      "The Arid Sea",
+      "The Scar",
+      "Vulture Drifts"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Hydra",
+    "skills": [
+      {
+        "name": "Aegis"
+      },
+      {
+        "name": "Vigorous Spirit"
+      },
+      {
+        "name": "Healing Breeze"
+      },
+      {
+        "name": "Guardian"
+      },
+      {
+        "name": "Stun Immunity"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Rept_Parn_Freg"
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Summit Warden",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Grenth's Footprint",
+      "Sorrow's Furnace"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 91,
+      "cold": 91,
+      "earth": 91,
+      "fire": 51,
+      "lightning": 91,
+      "piercing": 91,
+      "slashing": 91
+    },
+    "creature": "Dwarf",
+    "weak_to": [
+      "fire"
+    ],
+    "skills": [
+      {
+        "name": "Obsidian Flame"
+      },
+      {
+        "name": "Rust"
+      },
+      {
+        "name": "Stoning"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Summit_Warden"
+  }
+}

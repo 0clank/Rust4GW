@@ -1,0 +1,40 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "The Northlands",
+  "campaign": "Prophecies",
+  "region": "Ascalon (pre-Searing)",
+  "type": "Explorable area",
+  "exits": [
+    "Lakeside County",
+    "Piken Square",
+    "A Bastion In the North",
+    "Forsaken Tunnels",
+    "A Bastion In the North"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/The_Northlands",
+  "foes": [
+    {"name": "Charr Axe Fiend", "levels": [[8, null]], "file": "Charr Axe Fiend/level 8.json"},
+    {"name": "Charr Blade Storm", "levels": [[8, null]], "file": "Charr Blade Storm/level 8.json"},
+    {"name": "Charr Hunter", "levels": [[8, null]], "file": "Charr Hunter/level 8.json"},
+    {"name": "Charr Shaman", "levels": [[7, null]], "file": "Charr Shaman/level 7.json"},
+    {"name": "Charr Ashen Claw", "levels": [[8, null]], "file": "Charr Ashen Claw/level 6.json"},
+    {"name": "Charr Chaot", "levels": [[8, null]], "file": "Charr Chaot/level 8.json"},
+    {"name": "Grawl", "levels": [[1, null]], "only": "only in Reforged Mode", "file": "Grawl/level 1.json"},
+    {"name": "Grawl Fighter", "levels": [[6, null]], "only": "only in Reforged Mode", "file": "Grawl Fighter/level 6.json"},
+    {"name": "Grawl Longspear", "levels": [[3, null]], "file": "Grawl Longspear/level 3.json"},
+    {"name": "Grawl Shaman", "levels": [[2, null]], "file": "Grawl Shaman/level 2.json"},
+    {"name": "Grawl Crone", "levels": [[6, null]], "only": "only in Reforged Mode", "file": "Grawl Crone/level 6.json"},
+    {"name": "Bandit Bruiser", "levels": [[7, null]], "file": "Bandit Bruiser/level 7.json"},
+    {"name": "Bandit Captain", "levels": [[8, null]], "file": "Bandit Captain/level 8.json"},
+    {"name": "Bandit Enforcer", "levels": [[7, null]], "file": "Bandit Enforcer/level 7.json"},
+    {"name": "Bandit Firebug", "levels": [[6, null]], "file": "Bandit Firebug/level 6.json"},
+    {"name": "Oakheart", "levels": [[5, null]], "file": "Oakheart/level 5.json"},
+    {"name": "Ironheart", "levels": [[8, null]], "only": "only in Reforged Mode", "file": "Ironheart/level 8.json"},
+    {"name": "Cave Elemental", "levels": [[7, null]], "only": "only in Reforged Mode", "file": "Cave Elemental/level 7.json"},
+    {"name": "Blaze Bloodbane", "levels": [[10, null]], "boss": true, "file": "Blaze Bloodbane/level 10.json"},
+    {"name": "Red Eye the Unholy", "levels": [[10, null]], "boss": true, "file": "Red Eye the Unholy/level 10.json"},
+    {"name": "Ghast Ashpyre", "levels": [[10, null]], "boss": true, "file": "Ghast Ashpyre/level 10.json"},
+    {"name": "Jaw Smokeskin", "levels": [[10, null]], "boss": true, "file": "Jaw Smokeskin/level 10.json"}
+  ]
+}

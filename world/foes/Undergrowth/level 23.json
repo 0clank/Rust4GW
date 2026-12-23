@@ -1,0 +1,65 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Undergrowth",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [23, 26]
+    ],
+    "maps": [
+      "Arborstone",
+      "Drazach Thicket",
+      "Melandru's Hope",
+      "Morostav Trail",
+      "Mourning Veil Falls",
+      "Pongmei Valley",
+      "Pongmei Valley (Winds of Change)",
+      "The Eternal Grove"
+    ],
+    "attributes": {
+      "Axe Mastery": 15,
+      "Strength": 15
+    },
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 109,
+      "cold": 89,
+      "earth": 89,
+      "fire": 69,
+      "lightning": 89,
+      "piercing": 109,
+      "slashing": 89
+    },
+    "creature": "Plant",
+    "weak_to": [
+      "fire",
+      "slashing"
+    ],
+    "resists": [
+      "blunt",
+      "piercing"
+    ],
+    "skills": [
+      {
+        "name": "Bull's Strike"
+      },
+      {
+        "name": "Lacerating Chop",
+        "only": "hard mode"
+      },
+      {
+        "name": "Primal Rage"
+      },
+      {
+        "name": "Swift Chop"
+      },
+      {
+        "name": "Wild Blow",
+        "only": "hard mode"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Undergrowth"
+  }
+}

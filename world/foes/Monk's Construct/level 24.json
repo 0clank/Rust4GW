@@ -1,0 +1,39 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Monk's Construct",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Sunjiang District",
+      "Sunjiang District (Winds of Change)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Shiro'ken",
+    "skills": [
+      {
+        "name": "Aegis"
+      },
+      {
+        "name": "Draw Conditions"
+      },
+      {
+        "name": "Life Sheath"
+      },
+      {
+        "name": "Orison of Healing"
+      },
+      {
+        "name": "Reversal of Fortune"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Monk's_Construct"
+  }
+}

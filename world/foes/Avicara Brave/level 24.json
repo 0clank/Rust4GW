@@ -1,0 +1,56 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Avicara Brave",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Frozen Forest",
+      "Lornar's Pass",
+      "Mineral Springs",
+      "Talus Chute",
+      "Tasca's Demise",
+      "Thunderhead Keep"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 127,
+      "cold": 107,
+      "earth": 107,
+      "fire": 107,
+      "lightning": 87,
+      "piercing": 127,
+      "slashing": 127
+    },
+    "creature": "Tengu",
+    "weak_to": [
+      "lightning"
+    ],
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Flourish"
+      },
+      {
+        "name": "Healing Signet",
+        "only": "hard mode"
+      },
+      {
+        "name": "Pure Strike"
+      },
+      {
+        "name": "Savage Slash"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Avicara_Brave"
+  }
+}

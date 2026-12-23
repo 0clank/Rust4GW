@@ -1,0 +1,174 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Ministry Cleric",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Altrumm Ruins",
+      "Bukdek Byway (Winds of Change)",
+      "Jaya Bluffs",
+      "Kinya Province",
+      "Kinya Province (Winds of Change)",
+      "Morostav Trail",
+      "Mourning Veil Falls",
+      "Nahpui Quarter",
+      "Shadow's Passage (Winds of Change)",
+      "Shenzun Tunnels (Winds of Change)",
+      "Silent Surf",
+      "Sunjiang District (Winds of Change)",
+      "Tahnnakai Temple (Winds of Change)",
+      "The Undercity (Winds of Change)",
+      "Tsumei Village",
+      "Wajjun Bazaar",
+      "Xaquang Skyway"
+    ],
+    "attributes": {
+      "Divine Favor": 14,
+      "Healing Prayers": 15,
+      "Motivation": 11,
+      "Protection Prayers": 15
+    },
+    "hard_attributes": {},
+    "armor": {
+      "all": 71
+    },
+    "creature": "Human",
+    "note": "With the second profession warrior or dervish or paragon.",
+    "skills": [
+      {
+        "name": "Divert Hexes",
+        "only": "Divert Hexes /"
+      },
+      {
+        "name": "Reversal of Fortune",
+        "only": "Divert Hexes /"
+      },
+      {
+        "name": "Shielding Hands",
+        "only": "Divert Hexes /"
+      },
+      {
+        "name": "Spirit Bond",
+        "only": "Divert Hexes /"
+      },
+      {
+        "name": "Guardian",
+        "only": "Divert Hexes /"
+      },
+      {
+        "name": "Aria of Restoration",
+        "only": "Divert Hexes /"
+      },
+      {
+        "name": "Ballad of Restoration",
+        "only": "Divert Hexes /"
+      },
+      {
+        "name": "Signet of Synergy",
+        "only": "Divert Hexes /"
+      },
+      {
+        "name": "\"To the Limit!\"",
+        "only": "Healing Burst /"
+      },
+      {
+        "name": "\"Watch Yourself!\"",
+        "only": "Healing Burst /"
+      },
+      {
+        "name": "Bonetti's Defense",
+        "only": "Healing Burst /"
+      },
+      {
+        "name": "Cure Hex",
+        "only": "Healing Burst /"
+      },
+      {
+        "name": "Healing Burst",
+        "only": "Healing Burst /"
+      },
+      {
+        "name": "Patient Spirit",
+        "only": "Healing Burst /"
+      },
+      {
+        "name": "Signet of Rejuvenation",
+        "only": "Healing Burst /"
+      },
+      {
+        "name": "Spotless Soul",
+        "only": "Healing Burst /"
+      },
+      {
+        "name": "Guardian",
+        "only": "Light of Deliverance /"
+      },
+      {
+        "name": "Light of Deliverance",
+        "only": "Light of Deliverance /"
+      },
+      {
+        "name": "Patient Spirit",
+        "only": "Light of Deliverance /"
+      },
+      {
+        "name": "Protective Spirit",
+        "only": "Light of Deliverance /"
+      },
+      {
+        "name": "Reversal of Fortune",
+        "only": "Light of Deliverance /"
+      },
+      {
+        "name": "Spotless Mind",
+        "only": "Light of Deliverance /"
+      },
+      {
+        "name": "Conviction",
+        "only": "Light of Deliverance /"
+      },
+      {
+        "name": "Armor of Sanctity",
+        "only": "Light of Deliverance /"
+      },
+      {
+        "name": "Ray of Judgment",
+        "only": "Ray of Judgment /"
+      },
+      {
+        "name": "Reversal of Damage",
+        "only": "Ray of Judgment /"
+      },
+      {
+        "name": "Scourge Healing",
+        "only": "Ray of Judgment /"
+      },
+      {
+        "name": "Smite Condition",
+        "only": "Ray of Judgment /"
+      },
+      {
+        "name": "Smite Hex",
+        "only": "Ray of Judgment /"
+      },
+      {
+        "name": "Zealot's Fire",
+        "only": "Ray of Judgment /"
+      },
+      {
+        "name": "Symbol of Wrath",
+        "only": "Ray of Judgment /"
+      },
+      {
+        "name": "Arcane Echo",
+        "only": "Ray of Judgment /"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Ministry_Cleric"
+  }
+}

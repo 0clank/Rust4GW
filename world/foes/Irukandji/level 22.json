@@ -1,0 +1,48 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Irukandji",
+    "model": null,
+    "profession": "ritualist",
+    "levels": [
+      [22, 26]
+    ],
+    "maps": [
+      "Archipelagos",
+      "Gyala Hatchery",
+      "Rhea's Crater",
+      "Rhea's Crater (Winds of Change)",
+      "Silent Surf",
+      "Silent Surf (Winds of Change)"
+    ],
+    "attributes": {
+      "Communing": 15
+    },
+    "hard_attributes": {
+      "Communing": 20
+    },
+    "armor": {
+      "all": 88
+    },
+    "creature": "Fish",
+    "skills": [
+      {
+        "name": "Binding Chains"
+      },
+      {
+        "name": "Disenchantment"
+      },
+      {
+        "name": "Pain"
+      },
+      {
+        "name": "Ritual Lord"
+      },
+      {
+        "name": "Soothing"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Irukandji"
+  }
+}

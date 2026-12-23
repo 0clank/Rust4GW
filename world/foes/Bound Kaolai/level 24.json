@@ -1,0 +1,42 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Bound Kaolai",
+    "model": null,
+    "profession": "ritualist",
+    "levels": [
+      [24, null]
+    ],
+    "maps": [
+      "Tahnnakai Temple"
+    ],
+    "attributes": {
+      "Restoration Magic": 15
+    },
+    "hard_attributes": {
+      "Communing": 20
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Shiro'ken",
+    "skills": [
+      {
+        "name": "Defiant Was Xinrae"
+      },
+      {
+        "name": "Life"
+      },
+      {
+        "name": "Recuperation"
+      },
+      {
+        "name": "Restoration"
+      },
+      {
+        "name": "Vengeful Weapon"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Bound_Kaolai"
+  }
+}

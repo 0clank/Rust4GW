@@ -1,0 +1,27 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Crush Kill",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [9, 27]
+    ],
+    "maps": [
+      "Nolani Academy"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Elemental",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Distracting Blow"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Crush_Kill"
+  }
+}

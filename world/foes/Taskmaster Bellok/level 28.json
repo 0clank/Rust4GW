@@ -1,0 +1,43 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Taskmaster Bellok",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Vloxen Excavations"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Death Magic": 20
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Dwarf",
+    "skills": [
+      {
+        "name": "Animate Bone Minions"
+      },
+      {
+        "name": "Animate Shambling Horror"
+      },
+      {
+        "name": "Death Nova"
+      },
+      {
+        "name": "Deathly Swarm"
+      },
+      {
+        "name": "Jagged Bones"
+      },
+      {
+        "name": "Signet of Lost Souls"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Taskmaster_Bellok"
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Kurzick Warrior",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [20, null]
+    ],
+    "maps": [
+      "Archipelagos",
+      "Fort Aspenwood",
+      "Gyala Hatchery",
+      "Kilroy's Punchout Tournament",
+      "Maishang Hills",
+      "Mount Qinkai"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "\"Watch Yourself!\"",
+        "only": "\"Watch Yourself!\" (PvP) in Fort Aspenwood"
+      },
+      {
+        "name": "Power Attack"
+      },
+      {
+        "name": "Savage Slash"
+      },
+      {
+        "name": "Seeking Blade"
+      },
+      {
+        "name": "Sever Artery",
+        "only": "not in Fort Aspenwood"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Kurzick_Warrior"
+  }
+}

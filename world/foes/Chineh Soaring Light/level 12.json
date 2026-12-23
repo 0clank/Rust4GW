@@ -1,0 +1,29 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Chineh Soaring Light",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [12, 27]
+    ],
+    "maps": [
+      "Cliffs of Dohjok"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Harpy",
+    "skills": [
+      {
+        "name": "Healing Breeze"
+      },
+      {
+        "name": "Orison of Healing"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Chineh_Soaring_Light"
+  }
+}

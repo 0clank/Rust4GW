@@ -1,0 +1,49 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Flesh Golem",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Abaddon's Mouth",
+      "Perdition Rock"
+    ],
+    "attributes": {
+      "Curses": 14,
+      "Death Magic": 12
+    },
+    "hard_attributes": {
+      "Curses": 16,
+      "Death Magic": 17
+    },
+    "armor": {
+      "all": 71
+    },
+    "creature": "Abomination",
+    "skills": [
+      {
+        "name": "Animate Bone Minions"
+      },
+      {
+        "name": "Death Nova"
+      },
+      {
+        "name": "Faintheartedness"
+      },
+      {
+        "name": "Lingering Curse"
+      },
+      {
+        "name": "Taste of Death"
+      },
+      {
+        "name": "Stun Immunity"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Flesh_Golem_(NPC)"
+  }
+}

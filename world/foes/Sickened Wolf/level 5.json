@@ -1,0 +1,49 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Sickened Wolf",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [5, 23],
+      [22, 26]
+    ],
+    "maps": [
+      "Minister Cho's Estate",
+      "Minister Cho's Estate (Winds of Change)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 16
+    },
+    "creature": "Beast",
+    "skills": [
+      {
+        "name": "Frenzy"
+      },
+      {
+        "name": "Primal Rage",
+        "only": "hard mode"
+      },
+      {
+        "name": "\"I Will Avenge You!\"",
+        "only": "during Winds of Change"
+      },
+      {
+        "name": "Bull's Strike",
+        "only": "during Winds of Change"
+      },
+      {
+        "name": "Endure Pain",
+        "only": "during Winds of Change"
+      },
+      {
+        "name": "Power Attack",
+        "only": "during Winds of Change"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Sickened_Wolf"
+  }
+}

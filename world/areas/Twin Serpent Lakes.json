@@ -1,0 +1,37 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Twin Serpent Lakes",
+  "campaign": "Prophecies",
+  "region": "Kryta",
+  "type": "Explorable area",
+  "vanquish": 185,
+  "exits": [
+    "Riverside Province",
+    "Tears of the Fallen"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Twin_Serpent_Lakes",
+  "foes": [
+    {"name": "Lightning Drake", "levels": [[18, 25]], "file": "Lightning Drake/level 18.json"},
+    {"name": "Mergoyle", "levels": [[14, 24]], "file": "Mergoyle/level 14.json"},
+    {"name": "White Mantle Knight", "levels": [[16, 24]], "file": "White Mantle Knight/level 15.json"},
+    {"name": "White Mantle Seeker", "levels": [[16, 25]], "file": "White Mantle Seeker/level 12.json"},
+    {"name": "White Mantle Abbot", "levels": [[18, 25]], "file": "White Mantle Abbot/level 15.json"},
+    {"name": "White Mantle Ritualist", "levels": [[16, 25]], "file": "White Mantle Ritualist/level 16.json"},
+    {"name": "White Mantle Sycophant", "levels": [[16, 25]], "file": "White Mantle Sycophant/level 16.json"},
+    {"name": "White Mantle Savant", "levels": [[16, 25]], "file": "White Mantle Savant/level 15.json"},
+    {"name": "Ancient Oakheart", "levels": [[17, 25]], "file": "Ancient Oakheart/level 17.json"},
+    {"name": "Spined Aloe", "levels": [[11, 24]], "file": "Spined Aloe/level 11.json"},
+    {"name": "Bog Skale Icetooth", "levels": [[18, 25]], "file": "Bog Skale Icetooth/level 18.json"},
+    {"name": "Caromi Tengu Elite", "levels": [[18, 25]], "file": "Caromi Tengu Elite/level 18.json"},
+    {"name": "Caromi Tengu Fierce", "levels": [[17, 25]], "file": "Caromi Tengu Fierce/level 17.json"},
+    {"name": "Caromi Tengu Seer", "levels": [[17, 25]], "file": "Caromi Tengu Seer/level 17.json"},
+    {"name": "Caromi Tengu Wild", "levels": [[12, 24]], "file": "Caromi Tengu Wild/level 12.json"},
+    {"name": "Elvina the Pious", "levels": [[20, 29]], "boss": true, "file": "Elvina the Pious/level 20.json"},
+    {"name": "Kathryn the Cold", "levels": [[20, 29]], "boss": true, "file": "Kathryn the Cold/level 20.json"},
+    {"name": "Gilroy the Stoic", "levels": [[20, 29]], "boss": true, "file": "Gilroy the Stoic/level 20.json"},
+    {"name": "Brogan the Punisher", "levels": [[20, 29]], "boss": true, "file": "Brogan the Punisher/level 20.json"},
+    {"name": "Edred the Bruiser", "levels": [[20, 29]], "boss": true, "file": "Edred the Bruiser/level 20.json"},
+    {"name": "Julen the Devout", "levels": [[20, 29]], "boss": true, "file": "Julen the Devout/level 20.json"}
+  ]
+}

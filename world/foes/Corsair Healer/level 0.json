@@ -1,0 +1,31 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Corsair Healer",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [0, 22],
+      [1, 22]
+    ],
+    "maps": [
+      "Chahbek Village",
+      "Island of Shehkah"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 6
+    },
+    "creature": "Human",
+    "note": "The armor is that at level 1.",
+    "skills": [
+      {
+        "name": "Reversal of Damage",
+        "only": "hard mode"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Corsair_Healer"
+  }
+}

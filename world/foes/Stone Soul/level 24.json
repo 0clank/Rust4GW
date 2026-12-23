@@ -1,0 +1,58 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Stone Soul",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Arborstone",
+      "Morostav Trail",
+      "Morostav Trail (Winds of Change)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 72,
+      "cold": 72,
+      "earth": 112,
+      "fire": 112,
+      "lightning": 112,
+      "piercing": 112,
+      "slashing": 112
+    },
+    "creature": "Elemental",
+    "fleshy": false,
+    "weak_to": [
+      "blunt",
+      "cold"
+    ],
+    "skills": [
+      {
+        "name": "Reversal of Fortune"
+      },
+      {
+        "name": "Shield of Regeneration"
+      },
+      {
+        "name": "Signet of Rage"
+      },
+      {
+        "name": "Smite Hex"
+      },
+      {
+        "name": "Spirit Bond"
+      },
+      {
+        "name": "Stonesoul Strike"
+      },
+      {
+        "name": "Stun Immunity"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Stone_Soul"
+  }
+}

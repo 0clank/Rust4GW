@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Sparkfly Swamp",
+  "campaign": "Eye of the North",
+  "region": "Tarnished Coast",
+  "type": "Explorable area",
+  "vanquish": 332,
+  "exits": [
+    "Gadd's Encampment",
+    "Bloodstone Caves",
+    "Bogroot Growths"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Sparkfly_Swamp",
+  "foes": [
+    {"name": "Venomweaver", "levels": [[24, 26]], "file": "Venomweaver/level 24.json"},
+    {"name": "Lifeweaver", "levels": [[24, 26]], "file": "Lifeweaver/level 24.json"},
+    {"name": "Bloodweaver", "levels": [[24, 26]], "file": "Bloodweaver/level 24.json"},
+    {"name": "Cloudtouched Simian", "levels": [[20, 26], [23, 26]], "file": "Cloudtouched Simian/level 20.json"},
+    {"name": "Simian Spiritcaller", "levels": [[20, 26], [23, 26]], "file": "Simian Spiritcaller/level 20.json"},
+    {"name": "Redhand Simian", "levels": [[20, 26], [21, 26], [23, 26]], "file": "Redhand Simian/level 20.json"},
+    {"name": "Tyrannus", "levels": [[28, 30]], "file": "Tyrannus/level 28.json"},
+    {"name": "Angorodon", "levels": [[24, 26]], "file": "Angorodon/level 24.json"},
+    {"name": "Ceratadon", "levels": [[28, 30]], "file": "Ceratadon/level 28.json"},
+    {"name": "Raptors", "levels": [[24, 26]], "file": "Raptor/level 24.json"},
+    {"name": "Ferothrax", "levels": [[26, 30]], "file": "Ferothrax/level 26.json"},
+    {"name": "Agari Amini", "levels": [[20, 26]], "file": "Agari Amini/level 20.json"},
+    {"name": "Agari Tlamatini", "levels": [[20, 26]], "file": "Agari Tlamatini/level 20.json"},
+    {"name": "Agari Nahualli", "levels": [[20, 26]], "file": "Agari Nahualli/level 20.json"},
+    {"name": "Agari Cuicani", "levels": [[20, 26]], "file": "Agari Cuicani/level 20.json"},
+    {"name": "Brynn Earthporter", "levels": [[28, 30]], "boss": true, "file": "Brynn Earthporter/level 28.json"},
+    {"name": "Mobrin, Lord of the Marsh", "levels": [[28, 30]], "boss": true, "file": "Mobrin Lord of the Marsh/level 28.json"},
+    {"name": "Waray Skullflayer", "levels": [[24, 30]], "boss": true, "file": "Waray Skullflayer/level 24.json"}
+  ]
+}

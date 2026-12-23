@@ -1,0 +1,49 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Grawl Longspear",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [3, 22],
+      [4, 22],
+      [9, 23],
+      [20, null]
+    ],
+    "maps": [
+      "Ascalon Academy",
+      "Forsaken Tunnels",
+      "Green Hills County",
+      "Lakeside County",
+      "Lakeside County: 1070 AE",
+      "Old Ascalon",
+      "Regent Valley (pre-Searing)",
+      "The Northlands",
+      "Tunnels of the Forsaken"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Grawl",
+    "skills": [
+      {
+        "name": "Apply Poison",
+        "only": "level 4 and above"
+      },
+      {
+        "name": "Precision Shot",
+        "only": "level 4 and above"
+      },
+      {
+        "name": "Penetrating Attack",
+        "only": "level 4 and above; Tunnels of the Forsaken"
+      },
+      {
+        "name": "Serpent's Quickness",
+        "only": "level 4 and above; Tunnels of the Forsaken"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Grawl_Longspear"
+  }
+}

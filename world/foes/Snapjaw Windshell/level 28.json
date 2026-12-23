@@ -1,0 +1,43 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Snapjaw Windshell",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Archipelagos"
+    ],
+    "attributes": {
+      "Air Magic": 16
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Dragon",
+    "skills": [
+      {
+        "name": "Aftershock"
+      },
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Dragon's Stomp"
+      },
+      {
+        "name": "Gale"
+      },
+      {
+        "name": "Second Wind"
+      },
+      {
+        "name": "Teinai's Wind"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Snapjaw_Windshell"
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Talios the Resplendent",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [28, null]
+    ],
+    "maps": [
+      "The Battle for Lion's Arch"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Mursaat",
+    "skills": [
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Chain Lightning"
+      },
+      {
+        "name": "Enervating Charge"
+      },
+      {
+        "name": "Shell Shock"
+      },
+      {
+        "name": "Thunderclap"
+      },
+      {
+        "name": "Spectral Agony"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Talios_the_Resplendent"
+  }
+}

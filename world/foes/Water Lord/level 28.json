@@ -1,0 +1,39 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Water Lord",
+    "model": null,
+    "profession": "dervish",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "The Hidden City of Ahdashim"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Elemental",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Balthazar's Rage"
+      },
+      {
+        "name": "Crippling Sweep"
+      },
+      {
+        "name": "Eremite's Attack"
+      },
+      {
+        "name": "Lyssa's Assault"
+      },
+      {
+        "name": "Vow of Silence"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Water_Lord"
+  }
+}

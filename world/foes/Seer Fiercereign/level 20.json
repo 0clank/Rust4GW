@@ -1,0 +1,48 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Seer Fiercereign",
+    "model": null,
+    "profession": "ritualist",
+    "levels": [
+      [20, null]
+    ],
+    "maps": [
+      "Assault on the Stronghold",
+      "Dalada Uplands",
+      "Epilogue",
+      "Warband Training",
+      "Warband of Brothers"
+    ],
+    "attributes": {
+      "Channeling Magic": 15
+    },
+    "hard_attributes": {
+      "Channeling Magic": 20
+    },
+    "armor": {},
+    "creature": "Charr",
+    "skills": [
+      {
+        "name": "Bloodsong"
+      },
+      {
+        "name": "Gaze from Beyond"
+      },
+      {
+        "name": "Spirit Boon Strike"
+      },
+      {
+        "name": "Vengeful Weapon"
+      },
+      {
+        "name": "Weapon of Warding"
+      },
+      {
+        "name": "Wielder's Zeal"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Seer_Fiercereign"
+  }
+}

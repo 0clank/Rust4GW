@@ -1,0 +1,36 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Demon Spawn",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [20, 29]
+    ],
+    "maps": [
+      "Pogahn Passage"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Illusion Magic": 20
+    },
+    "armor": {},
+    "creature": "Demon",
+    "skills": [
+      {
+        "name": "Clumsiness"
+      },
+      {
+        "name": "Conjure Phantasm"
+      },
+      {
+        "name": "Ether Feast"
+      },
+      {
+        "name": "Mantra of Recovery"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Demon_Spawn"
+  }
+}
