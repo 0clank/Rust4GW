@@ -133,6 +133,20 @@ pub mod travel {
         })
     }
 
+    /// Enters the challenge or mission of the outpost, as its button does, and waits until `map` has loaded. That can have the
+    /// ID of the outpost. Raises CommandLost if nothing happens within `timeout` seconds. After the script, the party then
+    /// resigns instead of travelling.
+    #[pyfunction]
+    #[pyo3(signature = (map, timeout = Seconds(Duration::from_secs(60))))]
+    fn enter_challenge(map: Map, timeout: Seconds) -> PyResult<()> {
+        with(|play| {
+            forget_ground(play);
+            play.resigns.set(true);
+            let limit = timeout.0.min(play.time_left());
+            gw_api::travel::enter_challenge(&play.session, map.0, limit)
+        })
+    }
+
     /// Walks straight through an exit into another map. The player should be close to it already.
     #[pyfunction]
     fn exit_to(at: Point, map: Map) -> PyResult<()> {
