@@ -14,7 +14,7 @@ const OTHER_FLAGS: u32 = 0x885;
 pub struct Call {
     pub function: u32,
     /// The top of the stack at the call: arguments first, then whatever lies behind them.
-    pub stack: [u32; 4],
+    pub stack: [u32; 9],
     /// What some functions are called on.
     pub ecx: u32,
 }
@@ -116,7 +116,7 @@ impl Cpu {
             }
             Mnemonic::Call => {
                 let top = self.registers[ESP];
-                let stack = [0, 4, 8, 12].map(|offset| memory.read_u32(top + offset).unwrap());
+                let stack = std::array::from_fn(|i| memory.read_u32(top + 4 * i as u32).unwrap());
                 let function = self.get(memory, &i, 0);
                 let ecx = self.registers[1];
                 let call = Call {

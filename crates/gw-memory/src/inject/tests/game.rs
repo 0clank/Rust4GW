@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use gw_core::{AgentId, Command, HeroIndex};
 
 use crate::fake::FakeMemory;
-use crate::inject::{CodeMemory, Entry, Hook, HookAddresses, InjectError, Paused};
+use crate::inject::{CodeMemory, Entry, Hook, HookAddresses, InjectError, Paused, TradeAddresses};
 use crate::process::Regions;
 use crate::{Memory, MemoryError};
 
@@ -18,6 +18,10 @@ pub const BLOCK: u32 = 0x0A00_0000;
 pub const SAVED_INDEX: u32 = BLOCK + 0x1000;
 pub const COUNTER: u32 = BLOCK + 0x1004;
 pub const QUEUE: u32 = BLOCK + 0x1100;
+pub const QUOTE_NUMBER: u32 = BLOCK + 0x1008;
+pub const QUOTE_ITEM: u32 = BLOCK + 0x100C;
+pub const QUOTE_PRICE: u32 = BLOCK + 0x1010;
+pub const TRADER_START: u32 = 0x0046_0000;
 
 pub struct Addresses {
     pub base_pointer: u32,
@@ -32,6 +36,11 @@ pub struct Addresses {
     pub increase_attribute: u32,
     pub decrease_attribute: u32,
     pub main_return: u32,
+    pub transaction: u32,
+    pub request_quote: u32,
+    pub salvage: u32,
+    pub salvage_global: u32,
+    pub trader_return: u32,
 }
 
 pub const ADDRESSES: Addresses = Addresses {
@@ -47,6 +56,11 @@ pub const ADDRESSES: Addresses = Addresses {
     increase_attribute: 0x0050_6000,
     decrease_attribute: 0x0050_7000,
     main_return: MAIN_START + 5,
+    transaction: 0x0050_8000,
+    request_quote: 0x0050_9000,
+    salvage: 0x0050_A000,
+    salvage_global: 0x00B0_0018,
+    trader_return: TRADER_START + 5,
 };
 
 /// [`ADDRESSES`], all found.
@@ -65,11 +79,22 @@ pub fn addresses() -> HookAddresses {
         decrease_attribute: Ok(ADDRESSES.decrease_attribute).into(),
         main_start: Ok(MAIN_START).into(),
         main_return: Ok(ADDRESSES.main_return).into(),
+        trade: TradeAddresses {
+            transaction: Ok(ADDRESSES.transaction).into(),
+            request_quote: Ok(ADDRESSES.request_quote).into(),
+            salvage: Ok(ADDRESSES.salvage).into(),
+            salvage_global: Ok(ADDRESSES.salvage_global).into(),
+            trader_start: Ok(TRADER_START).into(),
+            trader_return: Ok(ADDRESSES.trader_return).into(),
+        },
     }
 }
 
 /// `mov ebp,esp` and `fld dword[ebp+8]`
 pub const UNCHANGED: [u8; 5] = [0x8B, 0xEC, 0xD9, 0x45, 0x08];
+
+/// `mov ebx,dword[ebp+C]` and `mov esi,eax`, from the comments in AssemblerCreateTrader
+pub const TRADER_UNCHANGED: [u8; 5] = [0x8B, 0x5D, 0x0C, 0x8B, 0xF0];
 
 pub const PLAYER: AgentId = AgentId(0x51);
 
@@ -104,6 +129,7 @@ impl FakeGame {
             code
         });
         game.add(ADDRESSES.base_pointer, &[0; 0x30]);
+        game.add(TRADER_START, &TRADER_UNCHANGED);
         game
     }
 
@@ -145,7 +171,7 @@ impl Memory for FakeGame {
     }
 
     fn write(&self, address: u32, data: &[u8]) -> Result<(), MemoryError> {
-        if address == MAIN_START {
+        if [MAIN_START, TRADER_START].contains(&address) {
             assert_eq!(self.stopped.load(Ordering::SeqCst), 1, "the game runs");
         }
         let mut writes = self.writes.lock().unwrap();

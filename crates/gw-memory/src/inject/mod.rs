@@ -3,14 +3,17 @@
 //! [`Hook::install`] puts a block of memory into the game and leads its main loop there. [`Hook::send`] writes a command into
 //! that block, and the main loop carries it out.
 //!
-//! The original also hooks the trader, the rendering, the end of loading and the trade partner. No command needs those yet.
+//! A second hook, for the answers of traders, is only put in place when a command needs it: [`Hook::watch_trader`]. The original
+//! also hooks the rendering, the end of loading and the trade partner. No command needs those yet.
 
 mod code;
 mod entry;
 #[cfg(test)]
 mod tests;
+mod trade;
 
 pub use entry::Entry;
+pub use trade::TradeAddresses;
 
 use crate::process::{Regions, is_modified_by_autoit};
 use crate::scan::{Address, CommandAddresses, ReadingAddresses};
@@ -34,7 +37,7 @@ const JUMP: u8 = 0xE9;
 /// Marks a client that this program has modified. The one of the original is `GWA2RAPI`.
 const MARKER: [u8; 8] = *b"RUST4GW!";
 /// Change it with every change of the code or of the block.
-const VERSION: u32 = 2;
+const VERSION: u32 = 3;
 
 // The block: marker, version, its own address, the original code of the game, then the code. `CODE` has to stay the same in
 // all versions, because a restarted program follows the jump to the code and finds the marker before it.
@@ -42,6 +45,10 @@ const CODE: u32 = 0x20;
 /// The values that change begin here, away from the code.
 const SAVED_INDEX: u32 = 0x1000;
 const QUEUE_COUNTER: u32 = 0x1004;
+// What the trader has answered
+const QUOTE_NUMBER: u32 = 0x1008;
+const QUOTE_ITEM: u32 = 0x100C;
+const QUOTE_PRICE: u32 = 0x1010;
 const QUEUE: u32 = 0x1100;
 /// A chat packet in the last slot is read 32 bytes past its end, so something has to follow.
 const BLOCK_SIZE: u32 = QUEUE + SLOTS * SLOT_SIZE + 0x100;
@@ -77,14 +84,14 @@ pub enum InjectError {
     #[error(transparent)]
     Memory(#[from] MemoryError),
     #[error(
-        "the main loop of the game at {address:#010x} is not as expected ({found:02x?}): another program may have changed it"
+        "the code of the game at {address:#010x} is not as expected ({found:02x?}): another program may have changed it"
     )]
     UnknownCode { address: u32, found: [u8; 5] },
     #[error("another version of this program has modified this client: restart the game first")]
     OtherVersion,
-    #[error("the main loop of the game was in use each time it should be changed")]
+    #[error("the code of the game was in use each time it should be changed")]
     Busy,
-    #[error("the main loop of the game was changed only by half: restart the game")]
+    #[error("the code of the game was changed only by half: restart the game")]
     HalfChanged,
     /// The game has not yet taken the command that was written 64 commands ago.
     #[error("the command queue is full")]
@@ -119,6 +126,7 @@ pub struct HookAddresses {
     pub action_base: Address,
     pub increase_attribute: Address,
     pub decrease_attribute: Address,
+    pub trade: TradeAddresses,
 }
 
 impl HookAddresses {
@@ -137,6 +145,7 @@ impl HookAddresses {
             action_base: commands.action_base.clone(),
             increase_attribute: commands.increase_attribute.clone(),
             decrease_attribute: commands.decrease_attribute.clone(),
+            trade: TradeAddresses::new(commands),
         }
     }
 
@@ -153,6 +162,7 @@ impl HookAddresses {
         ];
         let all = self.for_all().into_iter().chain(self.for_packets());
         all.chain(functions)
+            .chain(self.trade.all())
             .filter_map(|address| address.get().err())
             .collect()
     }
@@ -186,6 +196,11 @@ impl HookAddresses {
             }
             Handler::DecreaseAttribute => {
                 self.decrease_attribute.get()?;
+            }
+            Handler::Trade(handler) => {
+                for address in self.trade.needed(handler) {
+                    address.get()?;
+                }
             }
         }
         Ok(())
@@ -251,7 +266,7 @@ impl Hook {
         bytes.resize(BLOCK_SIZE as usize, 0);
         game.write(block, &bytes)?;
         check_written(game, block, &bytes)?;
-        redirect(game, main_start, jump(main_start, block + CODE))?;
+        redirect(game, main_start, &ORIGINAL, jump(main_start, block + CODE))?;
         Ok(Self {
             addresses: addresses.clone(),
             block,
@@ -330,16 +345,17 @@ impl Hook {
     }
 }
 
-/// Changes the first instructions of the main loop while the game stands still.
+/// Changes two instructions at a place in the code of the game while it stands still.
 ///
-/// A thread that has already run the first of the two instructions would go on in the middle of the jump, so nothing is
+/// A thread that has already run the first of them would go on in the middle of the jump, so nothing is
 /// changed then. At the first instruction it may stand: it runs the jump instead.
 fn redirect(
     game: &dyn CodeMemory,
-    main_start: u32,
-    code: [u8; ORIGINAL.len()],
+    place: u32,
+    original: &[u8; 5],
+    code: [u8; 5],
 ) -> Result<(), InjectError> {
-    let inside = main_start + 1..main_start + ORIGINAL.len() as u32;
+    let inside = place + 1..place + original.len() as u32;
     for pause in 0..PAUSES {
         if pause > 0 {
             game.let_run();
@@ -351,20 +367,20 @@ fn redirect(
             continue;
         }
         // Another program could have been faster
-        let mut found = [0; ORIGINAL.len()];
-        game.read(main_start, &mut found)?;
-        if found != ORIGINAL {
+        let mut found = [0; 5];
+        game.read(place, &mut found)?;
+        if found != *original {
             return Err(InjectError::UnknownCode {
-                address: main_start,
+                address: place,
                 found,
             });
         }
-        let Err(error) = write_code(game, main_start, &code) else {
+        let Err(error) = write_code(game, place, &code) else {
             return Ok(());
         };
         // Nothing has run what was written, so it can still be undone. What is there in the end is what counts
-        let undone = write_code(game, main_start, &ORIGINAL);
-        return match undone.or_else(|_| check_written(game, main_start, &ORIGINAL)) {
+        let undone = write_code(game, place, original);
+        return match undone.or_else(|_| check_written(game, place, original)) {
             Ok(()) => Err(error.into()),
             Err(MemoryError::ProcessClosed) => Err(MemoryError::ProcessClosed.into()),
             Err(_) => Err(InjectError::HalfChanged),
@@ -392,12 +408,7 @@ fn check_written(game: &dyn Memory, address: u32, expected: &[u8]) -> Result<(),
 
 /// The begin of the block up to the end of the code: everything that never changes.
 fn fixed_part(block: u32, addresses: &HookAddresses) -> Result<(Vec<u8>, Handlers), MemoryError> {
-    let places = Places {
-        code: block + CODE,
-        saved_index: block + SAVED_INDEX,
-        queue_counter: block + QUEUE_COUNTER,
-        queue: block + QUEUE,
-    };
+    let places = Places::of(block);
     let (code, handlers) = code::assemble(&places, addresses)?;
     let mut bytes = Vec::from(MARKER);
     bytes.extend(VERSION.to_le_bytes());

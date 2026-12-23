@@ -3,8 +3,8 @@
 use std::time::Duration;
 
 use crate::{
-    ActiveEffect, Agent, AgentId, Bag, BagIndex, Build, Command, Gold, Item, MapId, Member, Party,
-    Result, Session, Skill, SkillId, Skillbar, Walkable, WalkableMark,
+    ActiveEffect, Agent, AgentId, Bag, BagIndex, Build, Command, Gold, Item, MapId, Member,
+    ModelId, Party, Quote, Result, Session, Skill, SkillId, Skillbar, Walkable, WalkableMark,
 };
 
 /// One game client, real or simulated.
@@ -71,6 +71,15 @@ pub trait Game: Send {
     fn item_on_ground(&self, agent: AgentId) -> Result<Option<Item>>;
 
     fn gold(&self) -> Result<Gold>;
+
+    /// What the merchant offers whose window is open, in its order. Empty without one.
+    fn wares(&self) -> Result<Vec<Item>>;
+
+    /// The item that stands for a model in the window of a trader. `None` if the trader has none, or without a trader.
+    fn trader_ware(&self, model: ModelId) -> Result<Option<Item>>;
+
+    /// The last answer of a trader. `None` if none was asked yet, or if it has not answered.
+    fn quote(&self) -> Result<Option<Quote>>;
 
     /// Effects on the player or an own hero.
     fn effects(&self, of: Member) -> Result<Vec<ActiveEffect>>;

@@ -5,6 +5,7 @@ mod commands;
 mod items;
 mod read;
 mod team;
+mod trade;
 
 use std::collections::VecDeque;
 use std::time::Duration;
@@ -99,6 +100,8 @@ pub enum Value {
     Bags,
     ItemOnGround,
     Gold,
+    /// What merchants and traders have.
+    Wares,
     Effects,
     Morale,
 }
@@ -193,6 +196,7 @@ pub struct World {
     gold: Gold,
     bags: Vec<items::SimBag>,
     next_item: u32,
+    trade: trade::Trade,
     /// The chest the player has walked up to.
     in_front_of: Option<AgentId>,
     /// When the current map had loaded.
@@ -407,6 +411,7 @@ impl World {
                 .map(|(bag, slots)| (bag, vec![None; slots]))
                 .collect(),
             next_item: 0,
+            trade: trade::Trade::default(),
             in_front_of: None,
             arrived_at: Duration::ZERO,
             ping: scenario.ping,

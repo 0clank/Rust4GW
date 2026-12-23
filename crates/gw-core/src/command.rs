@@ -108,6 +108,47 @@ pub enum Command {
     DonateFaction(Faction),
     /// Put down what the player carries in both hands.
     DropBundle,
+
+    // Kits, merchants and traders. Selling and salvaging cannot be undone
+    IdentifyItem {
+        item: ItemId,
+        kit: ItemId,
+    },
+    /// Begin to salvage one piece. Nothing is lost before [`Command::SalvageMaterials`].
+    StartSalvage {
+        item: ItemId,
+        kit: ItemId,
+    },
+    /// Turn the piece of the last [`Command::StartSalvage`] into materials.
+    SalvageMaterials,
+    /// Sell to a merchant, whose window has to be open.
+    SellItem {
+        item: ItemId,
+        count: u32,
+        /// For all pieces together.
+        price: u32,
+    },
+    /// Buy one of [`crate::Game::wares`].
+    BuyItem {
+        ware: ItemId,
+        count: u32,
+        /// For all pieces together.
+        price: u32,
+    },
+    /// Ask a trader, whose window has to be open. The answer is [`crate::Game::quote`].
+    AskPrice {
+        item: ItemId,
+        deal: Deal,
+    },
+    /// Buy or sell what the trader was asked for last, at the price it named.
+    AcceptPrice(Deal),
+}
+
+/// From the side of the player.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Deal {
+    Buy,
+    Sell,
 }
 
 impl Command {

@@ -13,6 +13,10 @@ pub struct Stuff {
     pub(crate) morale: Option<Morale>,
     pub(crate) is_lasting: bool,
     pub(crate) is_bundle: bool,
+    /// For a kit: how much of its value each use takes.
+    pub(crate) per_use: Option<u32>,
+    /// What comes of one piece when it is salvaged.
+    pub(crate) materials: Vec<(ModelId, u32)>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,6 +39,8 @@ impl Stuff {
             morale: None,
             is_lasting: false,
             is_bundle: false,
+            per_use: None,
+            materials: Vec::new(),
         }
     }
 
@@ -70,6 +76,48 @@ impl Stuff {
 
     pub fn mods(mut self, mods: &[u8]) -> Self {
         self.item.mods = mods.to_vec();
+        self
+    }
+
+    /// What a merchant pays for one piece. It asks for twice as much.
+    pub fn value(mut self, value: u32) -> Self {
+        self.item.value = value;
+        self
+    }
+
+    /// Bits as the game has them, in addition to those that are set.
+    pub fn interaction(mut self, bits: u32) -> Self {
+        self.item.interaction |= bits;
+        self
+    }
+
+    pub fn dye(mut self, dye: u32) -> Self {
+        self.item.dye = dye;
+        self
+    }
+
+    /// In a weapon set, or worn.
+    pub fn equipped(mut self) -> Self {
+        self.item.equipped = 1;
+        self
+    }
+
+    pub fn customised(mut self) -> Self {
+        self.item.is_customised = true;
+        self
+    }
+
+    /// A kit to identify or to salvage. Each use takes this much of its value, and with the last one it is gone.
+    pub fn kit(model: ModelId, uses: u32, per_use: u32) -> Self {
+        let mut kit = Self::new(model).value(uses * per_use);
+        kit.per_use = Some(per_use);
+        kit
+    }
+
+    /// Salvaging one piece gives this many of a material.
+    pub fn salvages_into(mut self, material: ModelId, count: u32) -> Self {
+        self.item.has_materials = true;
+        self.materials.push((material, count));
         self
     }
 
