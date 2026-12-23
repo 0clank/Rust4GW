@@ -378,6 +378,15 @@ For phase 4:
 - Cathedral of Flames: where the player stands after resigning. If that is more than 1500 from Gron, every run goes in twice.
 - Entering Nexus Challenge and Sunspear Armor: outpost and mission share one map ID, which `gw-sim` cannot show.
 
+For maps and foes (`recordings.md`), to be checked with a recording of Mantids:
+
+- Whether `attack_time` and `attack_factor` are there for foes and fit the weapon, and what the numbers of the regeneration mean.
+- Whether `worn` has the weapon, the shield and the armor of the player, and nothing of the heroes.
+- Whether the animation tells single attacks apart, and how long a look takes now.
+- Whether the places are the same in several runs, and whether the Mantid Drone is found by its map, profession and level.
+- Whether the most health of foes is what the wiki says for their level: 680 for level 25 in hard mode.
+- Whether attributes with runes, overcast and titles are what the game shows. The armor of worn pieces is only kept as raw bytes.
+
 For recordings (`recordings.md`), tried on 2026-12-23 with 1263f7f, by hand in an outpost: a look took at most 4 ms, no errors in
 301 looks. 2989 skills were saved. The areas are all distances, and Healing Signet has 82 to 172, so scaling is read from the right
 place. Overcast was wrong for most skills and is corrected. Then 60 s and 168 s of Auto Vanquish in Verdant Cascades were recorded next to

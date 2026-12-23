@@ -234,3 +234,11 @@ Decisions by Claude can be changed by the user at any time.
 | 219 | 2026-12-23 | What scripts learn is kept in `conf/notes`, for all characters together | It holds facts about maps, as in the original. The folder is not in the repository, and no name is in it | Claude |
 | 220 | 2026-12-23 | A note that cannot be read is an error and is not overwritten | The user may have edited it by hand | Claude |
 | 221 | 2026-12-23 | `NOTICE.md` names the work of others, and is in the zip | The data of the world map is from GWToolboxpp under the MIT licence, which asks for it | Claude |
+| 222 | 2026-12-23 | `gw-sim` shall get a realistic mode for whole fights, first for the farm Mantids. The simple mode stays for the tests | The user wants to try builds without the game. What it needs is measured in recordings first | User |
+| 223 | 2026-12-23 | What recordings tell about foes is kept in `world`: one JSON for each map with places and patrols, and one with the numbers of all foes. Each recorded run adds to them | Asked for by the user. A kind of foe is on many maps, so all of them are in one place, but apart for each map, mode and level: the same foe can be stronger elsewhere | User |
+| 224 | 2026-12-23 | These files have no names and no times of players, only a number made from the time, so that no recording counts twice | They can go into the repository, recordings cannot | Claude |
+| 225 | 2026-12-23 | The place of a foe is where it was first seen, unless it came running to a fight. Its way is followed until it fights or is hurt | After that it goes where the party is | User |
+| 226 | 2026-12-23 | Attack speed and regeneration are read from fields that the original names and never uses | There is no other source in the game. To be checked with the first recording | Claude |
+| 227 | 2026-12-23 | Numbers of the wiki are in `known` and `levels.json`, apart from what recordings show. If there is a measured number, it is used | Asked for by the user: start with the wiki, use real numbers as soon as there are some | User |
+| 228 | 2026-12-23 | Builds of the player and the heroes are kept in `world/party.json`, with attributes with runes and what the player wears | The simulation needs both sides of a fight | User |
+| 229 | 2026-12-23 | Record can be switched on the main page too, next to Repeat | Asked for by the user | User |
