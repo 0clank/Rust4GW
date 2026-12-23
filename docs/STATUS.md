@@ -60,6 +60,8 @@ Ported as it is, unless noted.
   `remove_friend` uses it. Correct it in `scan/steps.rs` before that command is built, because calling a wrong address can crash.
 - The scan never compares a byte that did not match as a new beginning, so `56 8B` is not found in `56 56 8B`.
 - Only the first place of an assertion text counts, even inside a longer text. `frame` is the likeliest to go wrong.
+- `ValidateAsyncDecodeStr` is looked for by the text "codedString" (`GWA2_Assembly.au3`), which three functions of `Gw.exe` check. The
+  first one is wrong, and calling it crashes the game when an NPC opens a dialog. **Not ported as it is**, see decision 117.
 - `$MAP_IDS` and `$QUEST_IDS` list some names twice, so one map and eight quests have no display name.
 - 20 upgrade patterns in `Utils-Items_Modstructs.au3` have 7 digits instead of 8, so they never match. See decision 84.
 - Some materials and shields share an item ID, such as 942. Loot cannot go by the ID alone.
