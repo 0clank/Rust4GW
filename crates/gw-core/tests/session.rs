@@ -130,6 +130,9 @@ impl Game for Clockwork {
     fn item_on_ground(&self, _: AgentId) -> Result<Option<Item>> {
         unused()
     }
+    fn equipped_item(&self, _: ModelId) -> Result<Option<Item>> {
+        unused()
+    }
     fn gold(&self) -> Result<Gold> {
         unused()
     }

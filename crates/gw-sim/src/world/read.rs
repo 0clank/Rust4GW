@@ -78,6 +78,8 @@ impl World {
         std::iter::once(&self.character)
             .chain(self.hero_characters.iter().map(|(_, hero)| hero))
             .flat_map(|character| &character.skills)
+            // Those of a transformation too
+            .chain(&self.known_skills)
             .find(|skill| skill.data.id == id && id.0 != 0)
             .map(|skill| skill.data.clone())
             .ok_or_else(|| Error::Unreadable(format!("skill {id}")))

@@ -2,9 +2,10 @@
 
 use std::time::Duration;
 
-use gw_core::{Bag, BagIndex, Command, Error, Item, ItemId, ModelId, Result, Session};
+use gw_core::{Bag, BagIndex, Command, Error, Item, ItemId, ModelId, Result, Session, WeaponSet};
 use gw_data::ITEM_TYPES;
 
+use crate::orders::change_weapon_set;
 use crate::wait::{read_patiently, try_send};
 
 /// How many bags the character has: the backpack, the belt pouch, two bags and the equipment pack.
@@ -17,6 +18,8 @@ pub const ALL_BAGS: u8 = 5;
 const TRIES: u32 = 3;
 const EFFECT_LIMIT: Duration = Duration::from_secs(2);
 const LOOK_AGAIN: Duration = Duration::from_millis(100);
+// WarSupplyKeiran.au3: SwitchToKeiranBowToEnterQuest
+const CHANGE_PAUSE: Duration = Duration::from_millis(200);
 
 /// The bags that are there, out of these. In outposts also those of the storage chest.
 pub fn bags(session: &Session, which: impl IntoIterator<Item = BagIndex>) -> Result<Vec<Bag>> {
@@ -81,6 +84,40 @@ pub(crate) fn send_until(
         }
     }
     Err(Error::CommandLost(what.to_owned()))
+}
+
+/// Changes to a weapon set and puts an item of this model into it, if it is not there yet. False if the character has none with
+/// it.
+// WarSupplyKeiran.au3: SetupWarSupplyFarm, GWA2.au3: IsItemEquippedInWeaponSlot, EquipItemByModelID. They do not check whether
+// it worked
+pub fn equip(session: &Session, model: ModelId, set: WeaponSet) -> Result<bool> {
+    let is_there = || -> Result<bool> {
+        let item = session.equipped_item(model)?;
+        Ok(item.is_some_and(|item| item.equipped & (1 << (set.number() - 1)) != 0))
+    };
+    let what = format!("equipping item {}", model.0);
+    for _ in 0..TRIES {
+        change_weapon_set(session, set)?;
+        session.sleep_with_ping(CHANGE_PAUSE)?;
+        if read_patiently(session, is_there)? {
+            return Ok(true);
+        }
+        let item = match find_carried(session, model, ALL_BAGS)? {
+            None => read_patiently(session, || session.equipped_item(model))?,
+            found => found,
+        };
+        let Some(item) = item else {
+            return Ok(false);
+        };
+        try_send(session, Command::EquipItem(item.id))?;
+        // Then both again, as the change of the weapon set may be what was lost
+        let limit = EFFECT_LIMIT + 2 * session.ping().unwrap_or_default();
+        match session.wait_until(&what, limit, LOOK_AGAIN, is_there) {
+            Err(Error::Timeout { .. }) => {}
+            result => return result.map(|()| true),
+        }
+    }
+    Err(Error::CommandLost(what))
 }
 
 /// Puts an item into a slot. What is there takes its place.
@@ -261,6 +298,32 @@ mod tests {
         let moved = move_item(&session, pack.items[0].1.id, &pack, 9);
         assert!(matches!(moved, Err(Error::CommandLost(_))), "{moved:?}");
         assert_eq!(count(&sim, is_move), 3);
+    }
+
+    #[test]
+    fn a_weapon_goes_into_the_set_it_is_wanted_in_and_only_once() {
+        let bow = Stuff::new(ModelId(35829)).kind(5);
+        let sim = Scenario::new(field())
+            .carries(Stuff::new(ModelId(1)).kind(SWORD))
+            .carries(bow)
+            .start();
+        let session = play(&sim);
+        let four = WeaponSet::new(4).unwrap();
+        let is_equip = |c: &Command| matches!(c, Command::EquipItem(_));
+        // The change of the set is lost, so that it goes into the wrong one first
+        sim.world(|world| world.lose_next(1));
+        assert_eq!(equip(&session, ModelId(35829), four), Ok(true));
+        let item = session.equipped_item(ModelId(35829)).unwrap().unwrap();
+        assert_eq!(item.equipped, 0b1001);
+        assert_eq!(count(&sim, is_equip), 2);
+
+        assert_eq!(equip(&session, ModelId(35829), four), Ok(true));
+        assert_eq!(count(&sim, is_equip), 2);
+        assert_eq!(equip(&session, CUPCAKE, four), Ok(false));
+
+        sim.world(|world| world.lose_next_of(99, is_equip));
+        let lost = equip(&session, ModelId(1), four);
+        assert!(matches!(lost, Err(Error::CommandLost(_))), "{lost:?}");
     }
 
     #[test]
