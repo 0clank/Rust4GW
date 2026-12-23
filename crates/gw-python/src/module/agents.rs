@@ -1,6 +1,7 @@
 //! `gw.agents`: who is around.
 
 use gw_core::{AgentKind, Allegiance, Command};
+use gw_engine::farm;
 use pyo3::prelude::*;
 
 use super::values::{AgentArgument, Point, Position};
@@ -113,31 +114,6 @@ impl Agent {
     }
 }
 
-/// Living foes without spirits, the nearest first.
-fn foes_around(
-    play: &super::Play,
-    range: Option<f32>,
-    around: Option<Point>,
-) -> gw_core::Result<Vec<gw_core::Agent>> {
-    let (center, mut foes) = read(&play.session, |session| {
-        let center = match &around {
-            Some(point) => point.0,
-            None => session.player()?.position,
-        };
-        Ok((center, session.agents()?))
-    })?;
-    let distance = |agent: &gw_core::Agent| agent.position.distance_to(center);
-    let range = range.unwrap_or(f32::INFINITY);
-    foes.retain(|agent| {
-        agent.kind == AgentKind::Living
-            && agent.is_enemy()
-            && !agent.is_spirit()
-            && distance(agent) <= range
-    });
-    foes.sort_by(|a, b| distance(a).total_cmp(&distance(b)));
-    Ok(foes)
-}
-
 /// Who is around.
 #[pymodule(submodule)]
 pub mod agents {
@@ -172,7 +148,7 @@ pub mod agents {
     #[pyo3(signature = (range = None, around = None))]
     fn foes(range: Option<f32>, around: Option<Point>) -> PyResult<Vec<Agent>> {
         with(|play| {
-            let foes = foes_around(play, range, around)?;
+            let foes = farm::foes(&play.session, range, around.map(|at| at.0))?;
             Ok(foes.into_iter().map(Agent).collect())
         })
     }
@@ -181,7 +157,10 @@ pub mod agents {
     #[pyfunction]
     #[pyo3(signature = (range, around = None))]
     fn foes_in_range(range: f32, around: Option<Point>) -> PyResult<usize> {
-        with(|play| Ok(foes_around(play, Some(range), around)?.len()))
+        with(|play| {
+            let foes = farm::foes(&play.session, Some(range), around.map(|at| at.0))?;
+            Ok(foes.len())
+        })
     }
 
     /// The target of the player, None if there is none.

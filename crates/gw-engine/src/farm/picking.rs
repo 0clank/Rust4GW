@@ -1,0 +1,99 @@
+//! Picking up items and opening chests at a moment that the bot chooses.
+
+use std::cell::{Cell, RefCell};
+use std::time::Duration;
+
+use gw_core::{Agent, AgentId, AgentKind, Command, ModelId, Result, Session};
+
+use super::here;
+use crate::Looter;
+use crate::loot::{Looted, Place, item_of};
+use crate::watch::View;
+
+/// Items on the ground that the player may pick up, the nearest first. With a model only those.
+// EdenIris.au3: PickUpIris, Utils-Agents.au3: GetNearestItemToAgent
+pub fn items_on_ground(session: &Session, model: Option<ModelId>) -> Result<Vec<Agent>> {
+    here(session, |watch| {
+        let View { me, mut agents } = watch.look()?;
+        agents.retain(|agent| {
+            agent.kind == AgentKind::Item && agent.owner.is_none_or(|owner| owner == me.id)
+        });
+        agents.sort_by(|a, b| a.distance_to(&me).total_cmp(&b.distance_to(&me)));
+        let Some(model) = model else {
+            return Ok(agents);
+        };
+        let mut found = Vec::new();
+        for agent in agents {
+            if item_of(watch, agent.id)?.is_some_and(|item| item.model == model) {
+                found.push(agent);
+            }
+        }
+        Ok(found)
+    })
+}
+
+const PICK_UP_PAUSE: Duration = Duration::from_millis(500);
+
+/// Picks up one item, whatever the user's loot settings say. False if the player is dead, or if it still lies there after
+/// `limit`.
+// EdenIris.au3: PickUpIris
+pub fn pick_up(session: &Session, item: AgentId, limit: Duration) -> Result<bool> {
+    here(session, |watch| {
+        let start = session.now();
+        while watch.read(|| session.agent(item))?.is_some() {
+            if watch.me()?.is_dead() || session.now().saturating_sub(start) > limit {
+                return Ok(false);
+            }
+            watch.send(Command::PickUp(item))?;
+            session.sleep_about(PICK_UP_PAUSE)?;
+        }
+        Ok(true)
+    })
+}
+
+/// Opens the chests within this range, the nearest first, and picks up what falls out. Does something else before each step
+/// to a chest and to an item, such as using a skill. Gives the number of chests that were opened.
+///
+/// Only chests as close as [`Looter`] looks for them are found, so a longer range changes nothing.
+// Utils.au3: FindAndOpenChests with $survivalFunction
+pub fn open_chests(
+    looter: &mut Looter,
+    session: &Session,
+    range: f32,
+    while_walking: &mut dyn FnMut() -> Result<()>,
+) -> Result<u32> {
+    let while_walking = RefCell::new(while_walking);
+    let failed = Cell::new(None);
+    // The only thing that is asked before each step. After an error it ends the way there
+    let is_over = |_: &View| match (while_walking.borrow_mut())() {
+        Ok(()) => false,
+        Err(error) => {
+            failed.set(Some(error));
+            true
+        }
+    };
+    here(session, |watch| {
+        looter.enter(watch)?;
+        let before = looter.opened_chests();
+        loop {
+            let view = watch.look()?;
+            let me = &view.me;
+            let near = |chest: &Agent| Some(chest.distance_to(me)).filter(|far| *far <= range);
+            let Some(chest) = looter.find_chest(watch, &view, near)? else {
+                break;
+            };
+            let place = Place {
+                has_foes: &is_over,
+                ..Place::calm(range)
+            };
+            let looted = looter.open_chest(watch, &chest, &place)?;
+            if let Some(error) = failed.take() {
+                return Err(error.into());
+            }
+            if looted != Looted::Done {
+                break;
+            }
+        }
+        Ok(looter.opened_chests() - before)
+    })
+}

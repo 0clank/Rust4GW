@@ -263,8 +263,9 @@ class _Fight:
 
 class _Skills:
     @staticmethod
-    def use_skill(slot: int, target: int | Agent | None = None, timeout: float = 5.0) -> bool:
-        """Uses a skill and waits until it is done. False if it was not ready or was not seen to be used."""
+    def use_skill(slot: int, target: int | Agent | None = None, timeout: float | None = None) -> bool:
+        """Uses a skill and waits until it is done, for as long as it needs. False if it was not ready or was not seen to be
+        used."""
 
     @staticmethod
     def is_recharged(slot: int, hero: int | None = None) -> bool: ...

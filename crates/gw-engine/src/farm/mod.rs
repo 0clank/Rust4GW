@@ -1,0 +1,27 @@
+//! Single steps for bots with their own logic: the scripts put them together, and what needs exact timing is done here.
+//!
+//! None of them fights by itself, except for the one skill it is told to use. A change of the map ends each with
+//! [`Error::NotLoaded`].
+
+mod foes;
+mod picking;
+mod running;
+mod skills;
+
+pub use foes::{foes, is_hexed, middle_of_foes};
+pub use picking::{items_on_ground, open_chests, pick_up};
+pub use running::{WayOut, aggro, approach, leave_outpost, run_to};
+pub use skills::{force_skill, use_hero_skill, use_skill};
+
+use gw_core::{Error, Result, Session};
+
+use crate::watch::{self, Halt, Watch};
+
+/// Does something that makes no sense any more on another map.
+fn here<T>(session: &Session, work: impl FnOnce(&Watch) -> watch::Result<T>) -> Result<T> {
+    let result = Watch::start(session).and_then(|watch| work(&watch));
+    result.map_err(|halt| match halt {
+        Halt::MapChanged => Error::NotLoaded,
+        Halt::Error(error) => error,
+    })
+}

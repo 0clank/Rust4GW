@@ -22,6 +22,7 @@ pub struct Scenario {
     pub(crate) player: Character,
     pub(crate) heroes: Vec<(HeroId, Character)>,
     pub(crate) available: Vec<(HeroId, Character)>,
+    pub(crate) known_skills: Vec<SimSkill>,
     pub(crate) hard_mode: bool,
     pub(crate) factions: Factions,
     pub(crate) ping: Duration,
@@ -42,6 +43,7 @@ impl Scenario {
             player: Character::new(),
             heroes: Vec::new(),
             available: Vec::new(),
+            known_skills: Vec::new(),
             hard_mode: false,
             factions: Factions::default(),
             ping: ms(50),
@@ -79,6 +81,12 @@ impl Scenario {
     /// A hero that is unlocked, but not in the party yet. All others cannot be added.
     pub fn available(mut self, id: HeroId, hero: Character) -> Self {
         self.available.push((id, hero));
+        self
+    }
+
+    /// What a skill does that nobody has at the start, but that can be loaded with a build.
+    pub fn knows(mut self, skill: SimSkill) -> Self {
+        self.known_skills.push(skill);
         self
     }
 
@@ -395,6 +403,10 @@ pub struct SimSkill {
     pub(crate) data: Skill,
     pub(crate) range: f32,
     pub(crate) effect: Effect,
+    pub(crate) around: f32,
+    pub(crate) hexes: bool,
+    pub(crate) jumps: bool,
+    pub(crate) lasts: Option<Duration>,
 }
 
 impl SimSkill {
@@ -412,6 +424,10 @@ impl SimSkill {
             },
             range: range::SPELLCAST,
             effect,
+            around: 0.0,
+            hexes: false,
+            jumps: false,
+            lasts: None,
         }
     }
 
@@ -456,6 +472,36 @@ impl SimSkill {
 
     pub fn range(mut self, range: f32) -> Self {
         self.range = range;
+        self
+    }
+
+    /// Adrenaline it needs. Each hit, given or taken, brings 25. Using the skill takes all of it.
+    pub fn adrenaline(mut self, points: u32) -> Self {
+        self.data.adrenaline = points;
+        self
+    }
+
+    /// Hurts all foes this close to its target. It can be used on oneself.
+    pub fn around(mut self, range: f32) -> Self {
+        self.around = range;
+        self
+    }
+
+    /// Puts a hex on its target, for as long as that lives.
+    pub fn hexes(mut self) -> Self {
+        self.hexes = true;
+        self
+    }
+
+    /// Brings whoever uses it to the target at once.
+    pub fn jumps(mut self) -> Self {
+        self.jumps = true;
+        self
+    }
+
+    /// Its effect stays this long on whoever uses it. It changes nothing.
+    pub fn lasts(mut self, time: Duration) -> Self {
+        self.lasts = Some(time);
         self
     }
 }
