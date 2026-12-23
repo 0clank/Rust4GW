@@ -66,6 +66,7 @@ The files get long. `cargo run -p mcp --release -- facts` shows only what is ask
 |---|---|
 | `facts` | All maps with their visits and groups |
 | `facts --map Wajjun --hard` | Its groups with places and patrols, and each foe in one line |
+| `facts --gear vampiric` | What armor, weapons, mods, runes and insignias with this name give, from `world/gears` |
 | `facts --foe "Mantid Drone"` | All numbers and skills of a foe, and what the wiki says |
 
 The MCP server has the same as `world_facts`. The skill `/update-world` tells Claude Code how to keep the files up to date.

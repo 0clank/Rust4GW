@@ -18,12 +18,21 @@ pub struct Question {
     pub map: Option<String>,
     /// Part of the name of a foe, or its model.
     pub foe: Option<String>,
+    /// Part of the name of armor, a weapon, a mod, a rune or an insignia.
+    pub gear: Option<String>,
     /// Only hard mode, or only normal mode.
     pub hard: Option<bool>,
 }
 
 /// Answers from the files in the folder `world`.
 pub fn facts(home: &Path, question: &Question) -> Answer<String> {
+    if let Some(wanted) = &question.gear {
+        let lines = gw_data::gears::find(wanted.trim());
+        return match lines.is_empty() {
+            true => Err(format!("no gear fits {wanted}")),
+            false => Ok(lines.join("\n")),
+        };
+    }
     let world = World::open(&home.join(FOLDER))?;
     let mut maps = world.maps()?;
     if let Some(wanted) = &question.map {
@@ -278,6 +287,16 @@ fn show_known(out: &mut String, known: &KnownKind) {
     ] {
         if !ranks.is_empty() {
             let _ = writeln!(out, "    {what}: {}", pairs(ranks));
+        }
+    }
+    for (what, kinds) in [("weak to", &known.weak_to), ("resists", &known.resists)] {
+        if !kinds.is_empty() {
+            let _ = writeln!(out, "    {what}: {}", kinds.join(", "));
+        }
+    }
+    for (what, text) in [("creature", &known.creature), ("note", &known.note)] {
+        if let Some(text) = text {
+            let _ = writeln!(out, "    {what}: {text}");
         }
     }
     let skills = known.skills.iter().map(|skill| match &skill.only {

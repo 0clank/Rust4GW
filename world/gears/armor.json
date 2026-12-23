@@ -1,0 +1,41 @@
+{
+  "format": "Rust4GW armor",
+  "version": 1,
+  "source": [
+    "https://wiki.guildwars.com/wiki/Basic_armor",
+    "https://wiki.guildwars.com/wiki/Armor_rating",
+    "https://wiki.guildwars.com/wiki/Damage_calculation",
+    "https://wiki.guildwars.com/wiki/Hero_armor"
+  ],
+  "notes": [
+    "Numbers are those of the best armor. armor is the same on each piece, and a hit counts only the piece it strikes.",
+    "against: armor more against this damage.",
+    "The headgear usually has 1 rank for an attribute."
+  ],
+  "professions": [
+    {"name": "Warrior", "armor": 80, "against": {"physical": 20}, "energy": {}, "energy_regeneration": {}},
+    {"name": "Paragon", "armor": 80, "energy": {"chest": 5, "hands": 5}, "energy_regeneration": {}},
+    {"name": "Ranger", "armor": 70, "against": {"elemental": 30}, "energy": {"chest": 5}, "energy_regeneration": {"legs": 1}},
+    {"name": "Assassin", "armor": 70, "energy": {"chest": 5}, "energy_regeneration": {"legs": 1, "feet": 1}},
+    {"name": "Dervish", "armor": 70, "health": {"chest": 25}, "energy": {"hands": 5}, "energy_regeneration": {"legs": 1, "feet": 1}},
+    {"name": "Monk", "armor": 60, "energy": {"chest": 5, "hands": 5}, "energy_regeneration": {"legs": 1, "feet": 1}},
+    {"name": "Necromancer", "armor": 60, "energy": {"chest": 5, "hands": 5}, "energy_regeneration": {"legs": 1, "feet": 1}},
+    {"name": "Mesmer", "armor": 60, "energy": {"chest": 5, "hands": 5}, "energy_regeneration": {"legs": 1, "feet": 1}},
+    {"name": "Elementalist", "armor": 60, "energy": {"chest": 5, "hands": 5}, "energy_regeneration": {"legs": 1, "feet": 1}},
+    {"name": "Ritualist", "armor": 60, "energy": {"chest": 5, "hands": 5}, "energy_regeneration": {"legs": 1, "feet": 1}}
+  ],
+  "hit_percent": {
+    "normal": {"head": 12.5, "chest": 37.5, "hands": 12.5, "legs": 25, "feet": 12.5},
+    "low": {"head": 0, "chest": 18.2, "hands": 13.6, "legs": 40.9, "feet": 27.3},
+    "high": {"head": 27.3, "chest": 40.9, "hands": 13.6, "legs": 18.2, "feet": 0}
+  },
+  "damage_kinds": {
+    "physical": ["blunt", "piercing", "slashing"],
+    "elemental": ["cold", "earth", "fire", "lightning"]
+  },
+  "heroes_and_foes": [
+    {"armor": "3 × level + 20", "for": ["Warrior", "Paragon"]},
+    {"armor": "3 × level + 10", "for": ["Ranger", "Assassin", "Dervish"]},
+    {"armor": "3 × level", "for": ["Monk", "Necromancer", "Mesmer", "Elementalist", "Ritualist"]}
+  ]
+}

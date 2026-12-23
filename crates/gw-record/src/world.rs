@@ -202,6 +202,16 @@ pub struct KnownKind {
     pub hard_attributes: BTreeMap<String, u32>,
     /// By kind of damage, or `all`.
     pub armor: BTreeMap<String, u32>,
+    /// Such as `Undead`. Weapon mods for slaying and some skills go by it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub creature: Option<String>,
+    /// Kinds of damage that hurt it more, and less, than others.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub weak_to: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub resists: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
     pub skills: Vec<KnownSkill>,
     pub source: String,
 }

@@ -274,3 +274,5 @@ Decisions by Claude can be changed by the user at any time.
 | 259 | 2026-12-23 | `mcp facts` and `world_facts` answer questions from `world`, and the skill `update-world` keeps it up to date | Asked for by the user: an agent does not have to read the long files | User |
 | 260 | 2026-12-23 | No `world/party.json` any more, instead of 253 | The build and the equipment of a bot are in the bot, so they were there twice | User |
 | 261 | 2026-12-23 | One file for each kind of foe: `world/foes/<name>/<model>.json`, with `known` and `seen` | Asked for by the user: one long file is hard to read | User |
+| 262 | 2026-12-23 | What gear does is only in JSON: `world/gears/armor.json`, `weapons.json`, `mods.json` and `runes.json`. `gw-data` builds them in and has no table of its own any more | Asked for by the user: everything is mapped in JSON files, mods by type. Built in, so that no program can be without them | User |
+| 263 | 2026-12-23 | A foe can have `creature`, `weak_to` and `resists` | Asked for by the user. The numbers are in `armor`, by kind of damage; the names help to choose weapons | User |

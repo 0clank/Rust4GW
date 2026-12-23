@@ -590,7 +590,14 @@ fn a_question_gets_only_what_was_asked_for() {
     home.add(3, &there);
     let ask = |map: Option<&str>, foe: Option<&str>, hard| {
         let (map, foe) = (map.map(str::to_owned), foe.map(str::to_owned));
-        world::facts(&home.0, &Question { map, foe, hard })
+        let gear = None;
+        let question = Question {
+            map,
+            foe,
+            gear,
+            hard,
+        };
+        world::facts(&home.0, &question)
     };
 
     let all = ask(None, None, None).unwrap();
@@ -621,6 +628,47 @@ fn a_question_gets_only_what_was_asked_for() {
     );
     assert!(ask(Some("Qinkai"), Some("5"), None).is_err());
     assert!(ask(Some("Nowhere"), None, None).is_err());
+}
+
+#[test]
+fn weaknesses_and_gear_are_answered_without_a_recording() {
+    let home = Home::new("weak");
+    let folder = home.0.join("world/foes/Skeleton Priest");
+    fs::create_dir_all(&folder).unwrap();
+    let file = r#"{"format": "Rust4GW foe", "version": 1, "known": {"name": "Skeleton Priest", "model": null,
+        "profession": "monk", "levels": [[20, 26]], "maps": [], "attributes": {}, "hard_attributes": {},
+        "armor": {"blunt": 40, "piercing": 80}, "creature": "Skeleton", "weak_to": ["blunt"], "resists": ["piercing"],
+        "skills": [], "source": "here"}}"#;
+    fs::write(folder.join("level 20.json"), file).unwrap();
+    let foe = Some("priest".to_owned());
+    let foe = world::facts(
+        &home.0,
+        &Question {
+            foe,
+            ..Question::default()
+        },
+    )
+    .unwrap();
+    for part in [
+        "weak to: blunt",
+        "resists: piercing",
+        "creature: Skeleton",
+        "blunt 40",
+    ] {
+        assert!(foe.contains(part), "{part}: {foe}");
+    }
+    let ask = |gear: &str| {
+        let gear = Some(gear.to_owned());
+        world::facts(
+            &home.0,
+            &Question {
+                gear,
+                ..Question::default()
+            },
+        )
+    };
+    assert!(ask("superior vigor").unwrap().contains("50"));
+    assert!(ask("teapot").is_err());
 }
 
 #[test]
