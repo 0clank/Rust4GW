@@ -4,8 +4,8 @@ use std::cell::RefCell;
 use std::time::{Duration, Instant};
 
 use gw_core::{
-    Agent, AgentId, Command, Error, Factions, Game, HeroIndex, MapState, Member, Party, Result,
-    Skill, SkillId, Skillbar, Vanquish, Walkable, WalkableMark,
+    Agent, AgentId, Build, Command, Error, Factions, Game, HeroIndex, MapId, MapState, Member,
+    Party, Result, Skill, SkillId, Skillbar, Vanquish, Walkable, WalkableMark,
 };
 use gw_memory::inject::{CodeMemory, Entry, Hook, HookAddresses, InjectError};
 use gw_memory::scan::ReadingAddresses;
@@ -219,6 +219,14 @@ impl<M: CodeMemory> Game for GameClient<M> {
         self.read_walkable_mark()
     }
 
+    fn build(&self, of: Member) -> Result<Build> {
+        self.read_build(of)
+    }
+
+    fn party_limit(&self, map: MapId) -> Result<Option<u32>> {
+        self.read_party_limit(map)
+    }
+
     fn send(&self, command: &Command) -> Result<()> {
         // What the command itself lacks comes first, so that nothing is put into the game for one that cannot be sent
         let entry = Entry::new(
@@ -235,7 +243,7 @@ impl<M: CodeMemory> Game for GameClient<M> {
 mod tests {
     use super::*;
     use crate::testing::FakeGame;
-    use gw_core::{DialogId, Difficulty, District, HeroId, MapId, Position, SkillSlot};
+    use gw_core::{DialogId, Difficulty, District, HeroId, Position, SkillSlot};
 
     #[test]
     fn a_ping_is_at_least_10_ms() {

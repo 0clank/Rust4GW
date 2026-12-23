@@ -4,8 +4,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use gw_core::{
-    Agent, AgentId, Command, Factions, Game, MapState, Member, Party, Result, Skill, SkillId,
-    Skillbar, Vanquish, Walkable, WalkableMark,
+    Agent, AgentId, Build, Command, Factions, Game, MapId, MapState, Member, Party, Result, Skill,
+    SkillId, Skillbar, Vanquish, Walkable, WalkableMark,
 };
 
 use crate::world::{Entry, Happened, World};
@@ -124,6 +124,17 @@ impl Game for Sim {
 
     fn walkable_mark(&self) -> Result<WalkableMark> {
         self.lock().read_walkable_mark()
+    }
+
+    fn build(&self, of: Member) -> Result<Build> {
+        self.lock().read_build(match of {
+            Member::Player => 0,
+            Member::Hero(index) => usize::from(index.number()),
+        })
+    }
+
+    fn party_limit(&self, map: MapId) -> Result<Option<u32>> {
+        self.lock().read_party_limit(map)
     }
 
     fn send(&self, command: &Command) -> Result<()> {

@@ -7,6 +7,7 @@
 //! - [`Clients`] lists the game clients and opens one, and [`Bot`] is something that can be played on it.
 
 pub mod agent;
+pub mod build;
 pub mod command;
 pub mod control;
 pub mod error;
@@ -21,13 +22,15 @@ pub mod skill;
 pub mod walkable;
 
 pub use agent::{Agent, AgentKind, Allegiance};
+pub use build::{Build, HeroBehaviour, WeaponSet};
 pub use command::{Command, Difficulty, District, Language, Region};
 pub use control::Control;
 pub use error::{Error, Result};
 pub use event::{Event, Level};
 pub use game::{Bot, ClientId, ClientInfo, Clients, Factions, Game, Instance, MapState, Vanquish};
 pub use ids::{
-    AgentId, DialogId, HeroId, HeroIndex, ItemId, MapId, ModelId, Profession, SkillId, SkillSlot,
+    AgentId, AttributeId, DialogId, HeroId, HeroIndex, ItemId, MapId, ModelId, Profession, SkillId,
+    SkillSlot, TitleId,
 };
 pub use party::{Member, Party, PartyHero};
 pub use position::Position;

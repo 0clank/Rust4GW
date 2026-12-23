@@ -32,6 +32,9 @@ pub(super) struct Handlers {
     pub use_skill: u32,
     pub change_target: u32,
     pub move_to: u32,
+    pub action: u32,
+    pub increase_attribute: u32,
+    pub decrease_attribute: u32,
 }
 
 /// What the code needs of the game. Without the address of its function, a handler does nothing: no command goes there, see
@@ -44,12 +47,21 @@ struct Game {
     use_skill: Option<u32>,
     change_target: Option<u32>,
     move_to: Option<u32>,
+    action: Option<Action>,
+    increase_attribute: Option<u32>,
+    decrease_attribute: Option<u32>,
 }
 
 #[derive(Clone, Copy)]
 struct Packets {
     send: u32,
     location: u32,
+}
+
+#[derive(Clone, Copy)]
+struct Action {
+    function: u32,
+    base: u32,
 }
 
 /// Makes the code for exactly these places. The hook begins with its first byte.
@@ -63,6 +75,12 @@ pub(super) fn assemble(
             location: addresses.packet_location.get().ok()?,
         })
     };
+    let action = || {
+        Some(Action {
+            function: addresses.action.get().ok()?,
+            base: addresses.action_base.get().ok()?,
+        })
+    };
     let game = Game {
         base_pointer: addresses.base_pointer,
         environment: addresses.environment.get()?,
@@ -71,6 +89,9 @@ pub(super) fn assemble(
         use_skill: addresses.use_skill.get().ok(),
         change_target: addresses.change_target.get().ok(),
         move_to: addresses.move_to.get().ok(),
+        action: action(),
+        increase_attribute: addresses.increase_attribute.get().ok(),
+        decrease_attribute: addresses.decrease_attribute.get().ok(),
     };
     build(places, &game)
         .map_err(|error| MemoryError::Other(format!("could not make the code: {error}")))
@@ -96,6 +117,15 @@ fn build(places: &Places, game: &Game) -> Result<(Vec<u8>, Handlers), IcedError>
     let mut move_to = a.create_label();
     a.set_label(&mut move_to)?;
     call_move(&mut a, game, command_return)?;
+    let mut action = a.create_label();
+    a.set_label(&mut action)?;
+    call_action(&mut a, game, command_return)?;
+    let mut increase_attribute = a.create_label();
+    a.set_label(&mut increase_attribute)?;
+    call_change_attribute(&mut a, game.increase_attribute, command_return)?;
+    let mut decrease_attribute = a.create_label();
+    a.set_label(&mut decrease_attribute)?;
+    call_change_attribute(&mut a, game.decrease_attribute, command_return)?;
 
     let code = a.assemble_options(
         u64::from(places.code),
@@ -107,6 +137,9 @@ fn build(places: &Places, game: &Game) -> Result<(Vec<u8>, Handlers), IcedError>
         use_skill: code.label_ip(&use_skill)? as u32,
         change_target: code.label_ip(&change_target)? as u32,
         move_to: code.label_ip(&move_to)? as u32,
+        action: code.label_ip(&action)? as u32,
+        increase_attribute: code.label_ip(&increase_attribute)? as u32,
+        decrease_attribute: code.label_ip(&decrease_attribute)? as u32,
     };
     Ok((code.inner.code_buffer, handlers))
 }
@@ -210,7 +243,7 @@ fn main_loop(
 }
 
 // In the handlers `eax` is the address of the slot. They may change every register, but not the stack: the functions of the
-// game leave their arguments on it, so each handler takes them off again.
+// game leave their arguments on it, so each handler takes them off again. Only `call_action` calls one that does it itself.
 
 /// Slot: `+4` size, `+8` the packet.
 // GWA2_Assembly.au3: AssemblerCreateCommands, CommandPacketSend
@@ -296,5 +329,50 @@ fn call_move(a: &mut CodeAssembler, game: &Game, end: CodeLabel) -> Result<(), I
     a.push(eax)?;
     a.call(u64::from(move_to))?;
     a.pop(eax)?;
+    a.jmp(end)
+}
+
+/// Slot: `+4` action, `+8` whether it begins or ends, `+0xC` type. The function takes its three arguments off the stack itself.
+// GWA2_Assembly.au3: AssemblerCreateCommands, CommandAction
+fn call_action(a: &mut CodeAssembler, game: &Game, end: CodeLabel) -> Result<(), IcedError> {
+    let Some(action) = game.action else {
+        return a.jmp(end);
+    };
+    let mut type_2 = a.create_label();
+    let mut common = a.create_label();
+    a.mov(ecx, dword_ptr(action.base))?;
+    a.cmp(dword_ptr(eax + 0xC), 0)?;
+    a.jnz(type_2)?;
+    a.mov(ecx, dword_ptr(ecx + 0xC))?;
+    a.jmp(common)?;
+    a.set_label(&mut type_2)?;
+    a.mov(ecx, dword_ptr(ecx + 4))?;
+    a.set_label(&mut common)?;
+    a.add(ecx, 0xA8)?;
+    a.push(0)?;
+    a.add(eax, 4)?;
+    a.push(eax)?;
+    a.push(dword_ptr(eax + 4))?;
+    a.mov(edx, 0)?;
+    a.call(u64::from(action.function))?;
+    a.jmp(end)
+}
+
+/// Slot: `+4` attribute, `+8` agent.
+// GWA2_Assembly.au3: AssemblerCreateAttributeCommands
+fn call_change_attribute(
+    a: &mut CodeAssembler,
+    function: Option<u32>,
+    end: CodeLabel,
+) -> Result<(), IcedError> {
+    let Some(function) = function else {
+        return a.jmp(end);
+    };
+    a.mov(edx, dword_ptr(eax + 4))?;
+    a.push(edx)?;
+    a.mov(ecx, dword_ptr(eax + 8))?;
+    a.push(ecx)?;
+    a.call(u64::from(function))?;
+    a.add(esp, 8)?;
     a.jmp(end)
 }

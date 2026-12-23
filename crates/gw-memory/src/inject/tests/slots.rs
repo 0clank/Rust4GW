@@ -1,7 +1,8 @@
 //! What is written into a slot for each command.
 
 use gw_core::{
-    AgentId, Command, DialogId, Difficulty, District, Error, HeroIndex, MapId, Position, SkillSlot,
+    AgentId, AttributeId, Command, DialogId, Difficulty, District, Error, HeroBehaviour, HeroId,
+    HeroIndex, MapId, Member, Position, Profession, SkillId, SkillSlot, TitleId, WeaponSet,
 };
 
 use super::game::{FakeGame, QUEUE, entry};
@@ -131,4 +132,57 @@ fn moving_and_skills_need_a_player_and_flags_a_hero() {
         Err(Error::Unreadable("hero 2".to_owned()))
     );
     assert!(new(&Command::Resign).is_ok());
+}
+
+// The hero is agent 0x62, the player 0x51
+#[test]
+fn packets_for_heroes() {
+    let hero = HeroIndex::new(2).unwrap();
+    check_packet(&Command::AddHero(HeroId(11)), 0x8, 0x1E, &[11]);
+    check_packet(&Command::KickHero(HeroId(11)), 0x8, 0x1F, &[11]);
+    check_packet(&Command::KickAllHeroes, 0x8, 0x1F, &[0x28]);
+    check_packet(&Command::LeaveParty, 0x4, 0xA2, &[]);
+    for (behaviour, number) in [
+        (HeroBehaviour::Fight, 0),
+        (HeroBehaviour::Guard, 1),
+        (HeroBehaviour::Avoid, 2),
+    ] {
+        let command = Command::SetHeroBehaviour { hero, behaviour };
+        check_packet(&command, 0xC, 0x15, &[0x62, number]);
+    }
+    let slot = SkillSlot::new(8).unwrap();
+    let toggle = Command::ToggleHeroSkill { hero, slot };
+    check_packet(&toggle, 0xC, 0x19, &[0x62, 7]);
+}
+
+#[test]
+fn builds_of_the_player_and_of_heroes() {
+    let hero = Member::Hero(HeroIndex::new(2).unwrap());
+    let skills = [1, 2, 0, 4, 5, 6, 7, 3431].map(|id| (id != 0).then_some(SkillId(id)));
+    for (of, agent) in [(Member::Player, 0x51), (hero, 0x62)] {
+        let bar = Command::LoadSkillbar { of, skills };
+        let values = [agent, 8, 1, 2, 0, 4, 5, 6, 7, 3431];
+        check_packet(&bar, 0x2C, 0x5D, &values);
+        let to = Profession::Dervish;
+        let profession = Command::ChangeSecondProfession { of, to };
+        check_packet(&profession, 0xC, 0x41, &[agent, 10]);
+
+        // INCREASE_ATTRIBUTE_STRUCT and DECREASE_ATTRIBUTE_STRUCT
+        let attribute = AttributeId(40);
+        let raise = Command::IncreaseAttribute { of, attribute };
+        check(&raise, |h| h.handlers.increase_attribute, &[40, agent]);
+        let lower = Command::DecreaseAttribute { of, attribute };
+        check(&lower, |h| h.handlers.decrease_attribute, &[40, agent]);
+    }
+}
+
+#[test]
+fn titles_and_weapon_sets() {
+    check_packet(&Command::ShowTitle(Some(TitleId(0x29))), 0x8, 0x58, &[0x29]);
+    check_packet(&Command::ShowTitle(None), 0x4, 0x59, &[]);
+    // ACTION_STRUCT: action, flag, type
+    for (set, action) in [(1, 0x81), (4, 0x84)] {
+        let command = Command::ChangeWeaponSet(WeaponSet::new(set).unwrap());
+        check(&command, |hook| hook.handlers.action, &[action, 0x20, 0]);
+    }
 }

@@ -2,7 +2,7 @@
 
 use iced_x86::{Decoder, DecoderOptions, Instruction, Mnemonic, OpKind, Register};
 
-use super::game::FakeGame;
+use super::game::{ADDRESSES, FakeGame};
 use crate::Memory;
 
 const ZERO: u32 = 1 << 6;
@@ -15,6 +15,8 @@ pub struct Call {
     pub function: u32,
     /// The top of the stack at the call: arguments first, then whatever lies behind them.
     pub stack: [u32; 4],
+    /// What some functions are called on.
+    pub ecx: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -116,7 +118,12 @@ impl Cpu {
                 let top = self.registers[ESP];
                 let stack = [0, 4, 8, 12].map(|offset| memory.read_u32(top + offset).unwrap());
                 let function = self.get(memory, &i, 0);
-                let call = Call { function, stack };
+                let ecx = self.registers[1];
+                let call = Call {
+                    function,
+                    stack,
+                    ecx,
+                };
                 called(&call);
                 self.calls.push(call);
                 // The function has at least one argument, and may use its place
@@ -125,6 +132,10 @@ impl Cpu {
                     self.registers[register] = 0xDEAD_0001;
                 }
                 self.flags ^= OTHER_FLAGS | ZERO;
+                // The handler takes no arguments off the stack, so this function has to
+                if function == ADDRESSES.action {
+                    self.registers[ESP] += 12;
+                }
             }
             other => panic!("{other:?} is not known here"),
         }

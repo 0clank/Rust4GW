@@ -51,6 +51,9 @@
 //!   another. Until all is there, the player, party, target, skill bars and vanquish cannot be read, and there are no agents.
 //!   Agents get new IDs, foes are all back.
 //! - **NPCs** open a dialog when the player has walked up to them. Answers only count while it is open.
+//! - **Teams and builds:** in outposts, unlocked heroes can be added up to the party limit of the map, and builds changed.
+//!   Ranks cost attribute points, and a new second profession clears the attributes of the old one. Heroes do not use skills
+//!   by themselves that are switched off. A skill that nobody had at the start does nothing.
 //! - **Sight:** foes and NPCs further away than the compass shows are not in the list of agents.
 //!
 //! # What is not
@@ -59,8 +62,10 @@
 //! - Finding a way, hills, and heroes or foes getting stuck: they walk through walls. Sliding along an obstacle or a wall.
 //! - Conditions, hexes, enchantments, knock-downs, interrupts, adrenaline, morale, weapon ranges by type, skills that hit
 //!   several.
-//! - Spirits, minions, pets, henchmen, other players, items, chests, gold, quests, titles.
+//! - Spirits, minions, pets, henchmen, other players, items, chests, gold, quests.
 //! - Death penalty: a shrine always works, also after many deaths in hard mode.
+//! - What a title, a weapon set and the behaviour of a hero change. [`World`] only tells what was chosen.
+//! - Which skills and second professions are unlocked: all are.
 //! - Districts: travelling to the outpost one is in loads it again.
 
 mod clients;

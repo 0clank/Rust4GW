@@ -45,13 +45,15 @@ impl FakeGame {
     const CONTEXT: u32 = 0x2000;
     pub const GAME_CONTEXT: u32 = 0x3000;
     const CHARACTER: u32 = 0x4000;
-    const WORLD: u32 = 0x5000;
+    pub const WORLD: u32 = 0x5000;
     pub const PARTY_CONTEXT: u32 = 0x6000;
     pub const PARTY: u32 = 0x7000;
     const HEROES: u32 = 0x8000;
     const SKILLBARS: u32 = 0x9000;
     const AGENTS: u32 = 0xA000;
     const SKILLS: u32 = 0x10_0000;
+    /// The table of maps. Nothing is there yet.
+    pub const MAPS: u32 = 0x20_0000;
 
     pub fn new() -> Self {
         let memory = Shared::default();
@@ -114,7 +116,7 @@ impl FakeGame {
             current_target: Self::TARGET,
             instance_info: Self::INSTANCE_INFO,
             region: 0,
-            area_info: 0,
+            area_info: Self::MAPS,
             skill_base: Self::SKILLS,
             skill_timer: Self::SKILL_TIMER,
             attribute_info: 0,
@@ -130,6 +132,10 @@ impl FakeGame {
             use_skill: Ok(0x0050_2000).into(),
             change_target: Ok(0x0050_3000).into(),
             move_to: Ok(0x0050_4000).into(),
+            action: Ok(0x0050_5000).into(),
+            action_base: Ok(0x00B0_0028).into(),
+            increase_attribute: Ok(0x0050_6000).into(),
+            decrease_attribute: Ok(0x0050_7000).into(),
         };
         change(&mut for_commands);
         let memory = self.memory.clone();
