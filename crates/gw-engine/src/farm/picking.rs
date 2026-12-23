@@ -3,7 +3,7 @@
 use std::cell::{Cell, RefCell};
 use std::time::Duration;
 
-use gw_core::{Agent, AgentId, AgentKind, Command, Error, ModelId, Result, Session};
+use gw_core::{Agent, AgentId, AgentKind, Command, Error, ModelId, Position, Result, Session};
 
 use super::here;
 use crate::Looter;
@@ -142,5 +142,24 @@ pub fn open_chests(
             }
         }
         Ok(looter.opened_chests() - before)
+    })
+}
+
+/// The chests within this range of a point, or of the player, the nearest first. Without those that were opened or given up.
+// Utils.au3: ScanForChests, Boreal.au3: CountChestsInCompassRange, which counts the opened ones too
+pub fn closed_chests(
+    looter: &mut Looter,
+    session: &Session,
+    range: f32,
+    around: Option<Position>,
+) -> Result<Vec<Agent>> {
+    here(session, |watch| {
+        looter.enter(watch)?;
+        let View { me, mut agents } = watch.look()?;
+        let around = around.unwrap_or(me.position);
+        let distance = |agent: &Agent| agent.position.distance_to(around);
+        agents.retain(|agent| distance(agent) <= range && looter.is_new_chest(agent));
+        agents.sort_by(|a, b| distance(a).total_cmp(&distance(b)));
+        Ok(agents)
     })
 }

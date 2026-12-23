@@ -1,0 +1,34 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Boreal",
+	"category": "Runs",
+	"description": "Runs through Ice Cliff Chasms and opens the chests on the way. Needs lockpicks. For best results have at least rank 5 with the dwarves and with the norn. Needs the skills Dash, Dwarven Stability and \"I Am Unstoppable!\". Shroud of Distress, Heart of Shadow and Death's Charge help to survive and to get free. It runs with weapon set 3. The heroes stay at the entrance and heal from there.",
+	"duration": 1.5,
+	"max_duration": 10,
+	"free_slots": 5,
+	"start": "BOREAL_STATION",
+	"mode": "user",
+	"title": "norn",
+	"player": [
+		{"profession": "warrior", "build": "OQcT8ZPHHiHRn5A6ukmcCC3BBC", "weapon_set": 3},
+		{"profession": "ranger", "build": "OgcT8ZPfHiHRn5A6ukmcCC3BBC", "weapon_set": 3},
+		{"profession": "monk", "build": "OwcT8ZPDHiHRn5A6ukmcCC3BBC", "weapon_set": 3},
+		{"profession": "necromancer", "build": "OAdTY4P7HiHRn5A6ukmcCC3BBC", "weapon_set": 3},
+		{"profession": "mesmer", "build": "OQdT8ZPDGiHRn5A6ukmcCC3BBC", "weapon_set": 3},
+		{"profession": "elementalist", "build": "OgdT8Z/wYiHRn5A6ukmcCC3BBC", "weapon_set": 3},
+		{"profession": "assassin", "build": "OwBj8xe84Q8I6MHQ3l0kTQ4OIQ", "weapon_set": 3},
+		{"profession": "ritualist", "build": "OAej8xeM5Q8I6MHQ3l0kTQ4OIQ", "weapon_set": 3},
+		{"profession": "paragon", "build": "OQej8xeM6Q8I6MHQ3l0kTQ4OIQ", "weapon_set": 3},
+		{"profession": "dervish", "build": "Ogej4NfMLTbXHYHQ3l0kTQ4OIQA", "weapon_set": 3}
+	],
+	"party": {
+		"team": "bot",
+		"heroes": [
+			{"hero": "Kahmu", "build": "OgChoyz9FAAAAAAAAAAAAA", "disabled_skills": [2, 3, 4, 5, 6, 7, 8]},
+			{"hero": "Melonni", "build": "OgChoyz9FAAAAAAAAAAAAA", "disabled_skills": [2, 3, 4, 5, 6, 7, 8]},
+			{"hero": "General Morgahn", "build": "OQijEqmMKO0YAAAAAAAAAAAAAA", "disabled_skills": [2, 3, 4, 5, 6, 7, 8]}
+		]
+	},
+	"script": "boreal.py"
+}
