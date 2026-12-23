@@ -21,6 +21,7 @@ mod style;
 mod tests;
 mod together;
 mod view;
+mod whispers;
 mod wiki;
 mod worker;
 
