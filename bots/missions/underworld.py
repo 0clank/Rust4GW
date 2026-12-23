@@ -7,7 +7,7 @@ caustic-kronos, Apache License 2.0. Changed: written in Python for Rust4GW.
 import gw
 from gw import COMPASS, EARSHOT, NEARBY, SPELLCAST, SPIRIT
 from realm import (
-    Realm,
+    UNDERWORLD,
     call_ally,
     check_party,
     enter,
@@ -23,18 +23,6 @@ from realm import (
     work_on,
 )
 
-UNDERWORLD = Realm(
-    map="THE_UNDERWORLD",
-    name="the Underworld",
-    god="Grenth",
-    servant="the voice of Grenth",
-    scroll="UW_SCROLL",
-    statues={
-        # The original has no other way here
-        "TEMPLE_OF_THE_AGES": ([(-4170, 19759), (-4100, 19800)], [(-4100, 19800)], (-4100, 19800)),
-        "CHANTRY_OF_SECRETS": ([(-9000, 3900)], [(-10130, 4450), (-9000, 3900)], (-9000, 3900)),
-    },
-)
 STEPS = 10
 
 KEEPER_OF_SOULS = 2373
@@ -232,27 +220,7 @@ def loot_between_traps():
 def clear_chamber():
     gw.step(2, STEPS, "The Chamber")
     call_ally()
-    gw.info("Moving to left of the stairs")
-    fight_along([(-495, 6509), (-2191, 5688)])
-    gw.info("Moving to the middle of the chamber")
-    fight_along([(-1371, 7179), (-1244, 7835)])
-    gw.info("Killing Pop-Up")
-    fight_to((-862, 8923))
-    gw.info("Going up Middle of chamber stairs")
-    fight_to((-1669, 10631))
-    gw.info("Going for skeletons")
-    fight_to((-2706, 10149))
-    gw.info("Killing skeletons")
-    fight_along([(-1767, 10583), (-694, 8957)])
-    gw.info("Moving to Aatxes at top right of stairs")
-    fight_along([(-106, 9116), (848, 9720)])
-    gw.info("Killing pop-up")
-    fight_to((1204, 10380))
-    gw.info("Bottom Stairs right side chamber")
-    fight_along([(1119, 12220), (1659, 12775), (2503, 13092), (3242, 12862), (2252, 13197), (1146, 12451)])
-    gw.info("Going back for quest")
-    fight_along([(1196, 10567), (461, 9219), (879, 7759), (910, 7115)])
-    move_along([(378, 7209)])
+    go_to_lost_soul()
     require_quest("CLEAR_THE_CHAMBER", LOST_SOUL)
     fight_along([(187, 6606), (-1977, 5802), (-1207, 6524), (-1361, 7832), (-805, 8886), (553, 9338)])
     # The Grasping Darkness comes up the stairs
@@ -264,6 +232,31 @@ def clear_chamber():
     check_party()
     take_reward("CLEAR_THE_CHAMBER", LABYRINTH_REAPER)
     require_quest("RESTORING_GRENTH_S_MONUMENTS", LABYRINTH_REAPER, ask=0x806D03)
+
+
+def go_to_lost_soul(**options):
+    """Clears the first half of the chamber. The bot Underworld Plains Trainer does so too, with options for the fights."""
+    gw.info("Moving to left of the stairs")
+    fight_along([(-495, 6509), (-2191, 5688)], **options)
+    gw.info("Moving to the middle of the chamber")
+    fight_along([(-1371, 7179), (-1244, 7835)], **options)
+    gw.info("Killing Pop-Up")
+    fight_to((-862, 8923), **options)
+    gw.info("Going up Middle of chamber stairs")
+    fight_to((-1669, 10631), **options)
+    gw.info("Going for skeletons")
+    fight_to((-2706, 10149), **options)
+    gw.info("Killing skeletons")
+    fight_along([(-1767, 10583), (-694, 8957)], **options)
+    gw.info("Moving to Aatxes at top right of stairs")
+    fight_along([(-106, 9116), (848, 9720)], **options)
+    gw.info("Killing pop-up")
+    fight_to((1204, 10380), **options)
+    gw.info("Bottom Stairs right side chamber")
+    fight_along([(1119, 12220), (1659, 12775), (2503, 13092), (3242, 12862), (2252, 13197), (1146, 12451)], **options)
+    gw.info("Going back for quest")
+    fight_along([(1196, 10567), (461, 9219), (879, 7759), (910, 7115)], **options)
+    move_along([(378, 7209)])
 
 
 def clear_forgotten_vale():

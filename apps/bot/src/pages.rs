@@ -253,6 +253,9 @@ impl HubView {
         )
         .on_click(Self::on_press(cx, Hub::switch_run_log));
 
+        let recording = switch("recording", "Record each run", self.hub.records_runs())
+            .on_click(Self::on_press(cx, Hub::switch_recording));
+
         page()
             .child(
                 settings("Travelling")
@@ -278,6 +281,10 @@ impl HubView {
                 "Write each run to a file",
                 "In the folder logs/runs, for looking up later what a bot did.",
                 run_log,
+            )).child(setting(
+                "Record each run",
+                "Where everybody was and the skills they used, in the folder logs/recordings.",
+                recording,
             )))
     }
 

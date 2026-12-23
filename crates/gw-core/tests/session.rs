@@ -154,6 +154,9 @@ impl Game for Clockwork {
     fn effects(&self, _: Member) -> Result<Vec<ActiveEffect>> {
         unused()
     }
+    fn maintained(&self, _: Member) -> Result<Vec<Maintained>> {
+        unused()
+    }
     fn morale(&self, _: Member) -> Result<i32> {
         unused()
     }

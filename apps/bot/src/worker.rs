@@ -24,6 +24,7 @@ use gw_python::{Played, Said, Start};
 
 use crate::bots::{self, Found};
 use crate::player::Player;
+use crate::recording::Recording;
 use crate::runlog::RunLog;
 use crate::settings::GameChoice;
 use crate::together::{ShowAgain, TeamBot, TeamJob};
@@ -88,6 +89,8 @@ pub struct Job {
     pub character: Option<String>,
     /// The folder for the file of this run, if the user wants one.
     pub log_folder: Option<PathBuf>,
+    /// The folder for its recording, if the user wants one.
+    pub recordings: Option<PathBuf>,
     /// Instead of the file.
     pub campaign: Option<CampaignJob>,
     /// Instead of any bot.
@@ -217,7 +220,11 @@ impl Workers {
             // `None` until the bot has begun
             let time = Cell::new(None);
             let log = RefCell::new(start_log(&job, &say));
+            let recording = start_recording(&job, &say);
             let hears = |at, news| {
+                if let (Some(recording), News::Reported(event)) = (&recording, &news) {
+                    recording.hears(event);
+                }
                 if let Some(log) = &mut *log.borrow_mut() {
                     log.hears(&news);
                 }
@@ -236,8 +243,18 @@ impl Workers {
                     )
                 });
             let result = result.unwrap_or_else(|panic| Err(crashed(&*panic)));
+            let at = time.get().unwrap_or_default();
+            if let Some(Err(error)) = recording.map(|recording| recording.end(&result)) {
+                say(
+                    at,
+                    warning(format!("The recording is not complete: {error}")),
+                );
+            }
             let news = News::Ended { result, can_repeat };
-            hears(time.get().unwrap_or_default(), news);
+            if let Some(log) = &mut *log.borrow_mut() {
+                log.hears(&news);
+            }
+            say(at, news);
         });
         if let Err(error) = started {
             let error = Error::Failed(format!("there is no thread for the bot: {error}"));
@@ -272,6 +289,45 @@ fn start_log(job: &Job, say: &dyn Fn(Duration, News)) -> Option<RunLog> {
         News::Reported(Event::Message { level, text }),
     );
     log.ok()
+}
+
+/// Without a recording the run is played all the same.
+fn start_recording(job: &Job, say: &dyn Fn(Duration, News)) -> Option<Recording> {
+    let folder = job.recordings.as_ref()?;
+    let is_bad = |letter: char| letter.is_control() || "\\/:*?\"<>|".contains(letter);
+    let day = jiff::Zoned::now().strftime("%Y-%m-%d_%H-%M-%S%.3f");
+    let name = format!(
+        "{day}_{}_{}.jsonl",
+        job.name.replace(is_bad, ""),
+        job.client.0
+    );
+    let file = job.bot.to_string_lossy();
+    let start = || {
+        let game = job.clients.open(job.client)?;
+        let bot = (job.name.as_str(), &*file);
+        Recording::start(game, folder.join(name), bot, job.character.as_deref())
+    };
+    let result = catch_unwind(AssertUnwindSafe(start));
+    match result.unwrap_or_else(|panic| Err(crashed(&*panic))) {
+        Ok(recording) => {
+            let event = Event::Message {
+                level: Level::Info,
+                text: format!("The run is recorded to {}", recording.path().display()),
+            };
+            say(Duration::ZERO, News::Reported(event));
+            Some(recording)
+        }
+        Err(error) => {
+            let text = format!("The run cannot be recorded: {error}");
+            say(Duration::ZERO, warning(text));
+            None
+        }
+    }
+}
+
+fn warning(text: String) -> News {
+    let level = Level::Warning;
+    News::Reported(Event::Message { level, text })
 }
 
 /// Between two runs.

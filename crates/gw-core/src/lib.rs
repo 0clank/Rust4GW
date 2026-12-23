@@ -22,6 +22,7 @@ pub mod quest;
 pub mod range;
 pub mod session;
 pub mod skill;
+pub mod skill_details;
 pub mod walkable;
 
 pub use agent::{Agent, AgentKind, Allegiance, Strike};
@@ -35,13 +36,14 @@ pub use game::{
     Bot, ClientId, ClientInfo, Clients, Faction, Factions, Game, Instance, MapState, Vanquish,
 };
 pub use ids::{
-    AgentId, AttributeId, DialogId, HeroId, HeroIndex, ItemId, MapId, ModelId, Profession, QuestId,
-    SkillId, SkillSlot, TitleId,
+    AgentId, AttributeId, BuffId, DialogId, HeroId, HeroIndex, ItemId, MapId, ModelId, Profession,
+    QuestId, SkillId, SkillSlot, TitleId,
 };
 pub use item::{ActiveEffect, Bag, BagIndex, Gold, Item, Quote};
 pub use party::{Member, Party, PartyHero};
 pub use position::Position;
 pub use quest::Quest;
 pub use session::Session;
-pub use skill::{Skill, Skillbar, SkillbarSlot};
+pub use skill::{Maintained, Skill, Skillbar, SkillbarSlot};
+pub use skill_details::{SkillDetails, SkillScaling};
 pub use walkable::{Edge, Trapezoid, Walkable, WalkableMark};

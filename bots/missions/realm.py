@@ -36,6 +36,34 @@ class Realm:
     statues: dict
 
 
+FISSURE = Realm(
+    map="THE_FISSURE_OF_WOE",
+    name="the Fissure of Woe",
+    god="Balthazar",
+    servant="the champion of Balthazar",
+    scroll="FOW_SCROLL",
+    statues={
+        "CHANTRY_OF_SECRETS": ([(-9900, 1000)], [(-10400, 770), (-9900, 1000)], (-9900, 1000)),
+        "TEMPLE_OF_THE_AGES": (
+            [(-2500, 18700)],
+            [(-4650, 18700), (-3600, 18700), (-3100, 18000), (-2400, 18750)],
+            (-2400, 18750),
+        ),
+    },
+)
+UNDERWORLD = Realm(
+    map="THE_UNDERWORLD",
+    name="the Underworld",
+    god="Grenth",
+    servant="the voice of Grenth",
+    scroll="UW_SCROLL",
+    statues={
+        # The original has no other way here
+        "TEMPLE_OF_THE_AGES": ([(-4170, 19759), (-4100, 19800)], [(-4100, 19800)], (-4100, 19800)),
+        "CHANTRY_OF_SECRETS": ([(-9000, 3900)], [(-10130, 4450), (-9000, 3900)], (-9000, 3900)),
+    },
+)
+
 # The realm of this run
 inside = None
 

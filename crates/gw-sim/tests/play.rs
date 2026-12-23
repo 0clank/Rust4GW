@@ -884,3 +884,68 @@ fn the_demo_can_be_played_to_the_end() -> Result<()> {
     );
     Ok(())
 }
+
+#[test]
+fn a_challenge_leads_from_the_outpost_into_its_map() -> Result<()> {
+    // The area has the ID of the outpost, as in Urgoz's Warren
+    let outpost = Map::outpost(TOWN, at(0.0, 0.0)).challenge(TOWN);
+    let area = Map::explorable(TOWN, at(500.0, 0.0));
+    let sim = Scenario::new(outpost).map(area).start();
+    let session = play(&sim);
+    session.send(Command::EnterChallenge)?;
+    session.sleep(ms(5_000))?;
+    assert_eq!(session.map()?.instance, Instance::Explorable);
+    assert_near(session.player()?.position, 500.0, 0.0);
+
+    // Not from in there, and not where there is none
+    session.send(Command::EnterChallenge)?;
+    session.sleep(ms(100))?;
+    let without = Scenario::new(town()).map(field()).start();
+    play(&without).send(Command::EnterChallenge)?;
+    play(&without).sleep(ms(5_000))?;
+    assert_eq!(refusals(&sim), ["only possible in outposts"]);
+    assert_eq!(refusals(&without), ["this outpost has no challenge"]);
+    assert_eq!(play(&without).map()?.id, TOWN);
+    Ok(())
+}
+
+#[test]
+fn a_maintained_enchantment_stays_until_it_is_ended() -> Result<()> {
+    let bond = || {
+        SimSkill::new(242, Effect::Nothing)
+            .recharge(ms(0))
+            .maintained()
+    };
+    let sim = Scenario::new(field())
+        .player(Character::new().skill(bond()))
+        .hero(HeroId(1), Character::new())
+        .start();
+    let session = play(&sim);
+    let hero = Member::Hero(HeroIndex::new(1).unwrap());
+    let me = session.player_id()?;
+    let other = session.party()?.heroes[0].agent.unwrap();
+    for target in [me, other] {
+        session.send(skill(1, Some(target)))?;
+        session.sleep(ms(3_000))?;
+    }
+    session.sleep(ms(600_000))?;
+    let kept = session.maintained(Member::Player)?;
+    let targets: Vec<_> = kept.iter().map(|one| (one.skill, one.target)).collect();
+    assert_eq!(targets, [(SkillId(242), me), (SkillId(242), other)]);
+    assert_eq!(session.maintained(hero)?, []);
+    assert_eq!(session.effects(hero)?.len(), 1);
+
+    session.send(Command::DropBuff(kept[0].id))?;
+    session.send(Command::DropBuff(kept[0].id))?;
+    session.sleep(ms(100))?;
+    assert_eq!(session.maintained(Member::Player)?, [kept[1]]);
+    assert_eq!(session.effects(Member::Player)?, []);
+    assert_eq!(refusals(&sim), ["nobody maintains this enchantment"]);
+
+    // The one who has it dies
+    sim.world(|world| world.kill(other));
+    session.sleep(ms(200))?;
+    assert_eq!(session.maintained(Member::Player)?, []);
+    assert_eq!(session.effects(hero)?, []);
+    Ok(())
+}

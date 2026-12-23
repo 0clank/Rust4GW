@@ -17,6 +17,8 @@ Nothing can be used yet. See [docs/STATUS.md](docs/STATUS.md) for what is built.
 | [docs/bot-format.md](docs/bot-format.md) | The JSON format of all bots |
 | [docs/skill-rules.md](docs/skill-rules.md) | The JSON rules for using skills in a fight |
 | [docs/bot-example.json](docs/bot-example.json) | One JSON with every field and action |
+| [docs/mcp.md](docs/mcp.md) | The MCP server, with which an AI looks at runs, bots and builds |
+| [docs/recordings.md](docs/recordings.md) | Recording runs, and saving the skills of the game |
 | [docs/release.md](docs/release.md) | How a version is released, and what is in the zip |
 | [docs/orchestrator.md](docs/orchestrator.md) | Work packages, test gates, how the port is run |
 

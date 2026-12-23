@@ -309,3 +309,60 @@ fn title_points_that_cannot_be_read_are_an_error() {
     let time = now(&sim);
     assert!(time >= ms(10_000) && time < ms(20_000), "{time:?}");
 }
+
+#[test]
+fn a_challenge_is_entered_and_left_by_resigning() {
+    let folder = Folder::new();
+    let bot = folder.bot(&[
+        "print('begin')",
+        "gw.travel.enter_challenge('ASPENWOOD_GATE_LUXON')",
+        "print(gw.map.is_explorable())",
+    ]);
+    let challenge = || Map::outpost(GATE, at(0., 0.)).challenge(GATE);
+    let area = || Map::explorable(GATE, at(0., 0.));
+    let sim = Scenario::new(challenge()).map(area()).start();
+    let run = play_on(&bot, &sim);
+    assert_eq!(run.result, Ok(()));
+    assert!(run.messages(Level::Info).contains(&"True"));
+    let sent = |wanted: Command| {
+        let commands = sim.commands();
+        commands.iter().any(|(_, command)| *command == wanted)
+    };
+    assert!(sent(Command::Resign) && sent(Command::ReturnToOutpost));
+
+    let folder = Folder::new();
+    let bot = folder.bot(&[
+        "print('begin')",
+        "try:",
+        "    gw.travel.enter_challenge(389, timeout=5)",
+        "except gw.CommandLost as error:",
+        "    print('lost', gw.map.is_outpost())",
+    ]);
+    let sim = Scenario::new(challenge()).map(area()).start();
+    sim.world(|world| world.lose_next_of(1, |command| *command == Command::EnterChallenge));
+    assert!(printed(&play_on(&bot, &sim)).contains(&"lost True"));
+}
+
+#[test]
+fn a_maintained_enchantment_is_ended() {
+    let folder = Folder::new();
+    // GWA2_ID_Skills.au3: ID_BALTHAZARS_SPIRIT
+    let bot = folder.bot(&[
+        LEAVE,
+        "print('begin')",
+        "me = gw.agents.player()",
+        "print(gw.skills.drop_enchantment('BALTHAZARS_SPIRIT'))",
+        "gw.skills.use_skill(1)",
+        "print(gw.skills.maintained() == [(242, me.id)], gw.skills.has_effect(242))",
+        "print(gw.skills.drop_enchantment(242, me.id + 1), gw.skills.drop_enchantment('BALTHAZARS_SPIRIT'))",
+        "print(gw.skills.maintained(), gw.skills.has_effect(242))",
+    ]);
+    let spirit = SimSkill::new(242, Effect::Nothing).maintained();
+    let sim = scenario(field())
+        .player(Character::new().skill(spirit))
+        .start();
+    assert_eq!(
+        printed(&play_on(&bot, &sim)),
+        ["False", "True True", "False True", "[] False"]
+    );
+}

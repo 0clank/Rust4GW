@@ -717,6 +717,17 @@ impl Hub {
         self.save();
     }
 
+    /// Whether each run is recorded.
+    pub fn records_runs(&self) -> bool {
+        self.settings.record
+    }
+
+    /// From the next run on.
+    pub fn switch_recording(&mut self) {
+        self.settings.record = !self.settings.record;
+        self.save();
+    }
+
     pub fn settings_problem(&self) -> Option<&str> {
         self.settings_problem.as_deref()
     }
@@ -1121,6 +1132,10 @@ impl Hub {
             name: next.bot.clone(),
             character: client.and_then(|client| client.character.clone()),
             log_folder: self.settings.run_log.then_some(folder),
+            recordings: self
+                .settings
+                .record
+                .then(|| self.parts.home.join(gw_record::FOLDER)),
             client: id,
             clients: self.game(),
             game: self.settings.game,

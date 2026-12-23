@@ -15,6 +15,7 @@ const HERO_KICK: u32 = 0x1F;
 const CALL_TARGET: u32 = 0x23;
 const ACTION_ATTACK: u32 = 0x26;
 const ACTION_CANCEL: u32 = 0x28;
+const BUFF_DROP: u32 = 0x29;
 const DROP_ITEM: u32 = 0x2C;
 const ITEM_EQUIP: u32 = 0x30;
 const FACTION_DEPOSIT: u32 = 0x35;
@@ -73,6 +74,7 @@ pub(super) enum Handler {
     Action,
     IncreaseAttribute,
     DecreaseAttribute,
+    EnterMission,
     Trade(super::trade::Handler),
 }
 
@@ -88,6 +90,7 @@ impl Handler {
             Self::Action => handlers.action,
             Self::IncreaseAttribute => handlers.increase_attribute,
             Self::DecreaseAttribute => handlers.decrease_attribute,
+            Self::EnterMission => handlers.enter_mission,
             Self::Trade(handler) => handler.address(&handlers.trade),
         }
     }
@@ -177,6 +180,8 @@ impl Entry {
                     &[hero.0, target.0, slot.index() as u32],
                 )
             }
+            // GWA2.au3: DropBuff
+            Command::DropBuff(buff) => packet(0x8, BUFF_DROP, &[buff.0]),
             // See `DialogHook` and `Hook::draw`
             Command::WatchDialogs | Command::SetRendering(_) => {
                 return Err(gw_core::Error::Failed(
@@ -198,6 +203,9 @@ impl Entry {
                 MAP_TRAVEL,
                 &[map.0, region.0.cast_unsigned(), number, language.0, 0],
             ),
+            // GWA2.au3: EnterChallenge. It hands over only the handler, so the game gets whatever a command before has left
+            // in the slot. ENTER_MISSION_STRUCT has a number there that is never set, so 0 is what was meant
+            Command::EnterChallenge => Self::numbers(Handler::EnterMission, &[0]),
             // GWA2.au3: ReturnToOutpost
             Command::ReturnToOutpost => packet(0x4, PARTY_RETURN_TO_OUTPOST, &[]),
             // Utils.au3: Resign

@@ -68,6 +68,7 @@ reads! {
     trader_ware(model: crate::ModelId) -> Result<Option<crate::Item>>;
     quote() -> Result<Option<crate::Quote>>;
     effects(of: crate::Member) -> Result<Vec<crate::ActiveEffect>>;
+    maintained(of: crate::Member) -> Result<Vec<crate::Maintained>>;
     morale(of: crate::Member) -> Result<i32>;
     instance_time() -> Result<Duration>;
 }

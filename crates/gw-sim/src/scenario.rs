@@ -229,6 +229,7 @@ pub struct Map {
     pub(crate) shrine: Option<Position>,
     pub(crate) ground: Option<Ground>,
     pub(crate) party_limit: u32,
+    pub(crate) challenge: Option<MapId>,
     groups: u32,
 }
 
@@ -279,6 +280,7 @@ impl Map {
             shrine: None,
             ground: None,
             party_limit: 8,
+            challenge: None,
             groups: 0,
         }
     }
@@ -393,6 +395,12 @@ impl Map {
     /// How many can be in a party, with the player. 8 if not set.
     pub fn party_limit(mut self, limit: u32) -> Self {
         self.party_limit = limit;
+        self
+    }
+
+    /// Entering the challenge of this outpost leads to this map, which can have the same ID. Without it, there is none.
+    pub fn challenge(mut self, to: MapId) -> Self {
+        self.challenge = Some(to);
         self
     }
 
@@ -522,6 +530,8 @@ pub struct SimSkill {
     pub(crate) jumps: bool,
     pub(crate) lasts: Option<Duration>,
     pub(crate) strike: Option<(Strike, Option<Strike>)>,
+    pub(crate) maintained: bool,
+    pub(crate) summons: bool,
 }
 
 impl SimSkill {
@@ -546,6 +556,8 @@ impl SimSkill {
             jumps: false,
             lasts: None,
             strike: None,
+            maintained: false,
+            summons: false,
         }
     }
 
@@ -630,6 +642,19 @@ impl SimSkill {
     /// Its effect stays this long on whoever uses it. It changes nothing.
     pub fn lasts(mut self, time: Duration) -> Self {
         self.lasts = Some(time);
+        self
+    }
+
+    /// Its effect stays on the target until whoever uses it ends it, one of them dies, or the map changes. It changes nothing
+    /// and costs no energy.
+    pub fn maintained(mut self) -> Self {
+        self.maintained = true;
+        self
+    }
+
+    /// Puts a spirit where the one who uses it stands. The spirit does nothing.
+    pub fn summons(mut self) -> Self {
+        self.summons = true;
         self
     }
 

@@ -1,7 +1,7 @@
 //! What is written into a slot for each command.
 
 use gw_core::{
-    AgentId, AttributeId, Command, DialogId, Difficulty, District, Error, Faction, Gold,
+    AgentId, AttributeId, BuffId, Command, DialogId, Difficulty, District, Error, Faction, Gold,
     HeroBehaviour, HeroId, HeroIndex, ItemId, MapId, Member, Position, Profession, QuestId,
     SkillId, SkillSlot, TitleId, WeaponSet,
 };
@@ -43,6 +43,7 @@ fn packets() {
     check_packet(&Command::TalkTo(agent), 0xC, 0x39, &[0x77]);
     check_packet(&Command::FollowPlayer(agent), 0x8, 0x33, &[0x77]);
     check_packet(&Command::Dialog(DialogId(0x84)), 0x8, 0x3B, &[0x84]);
+    check_packet(&Command::DropBuff(BuffId(0x1234)), 0x8, 0x29, &[0x1234]);
     // QUEST_MISSING_DAUGHTER is 457
     check_packet(&Command::AbandonQuest(QuestId(457)), 0x8, 0x11, &[0x1C9]);
     check_packet(&Command::ReturnToOutpost, 0x4, 0xA7, &[]);
@@ -95,6 +96,12 @@ fn commands_with_their_own_handler() {
         &Command::ChangeTarget(AgentId(0x77)),
         |hook| hook.handlers.change_target,
         &[0x77],
+    );
+    // Not what an earlier command has left there
+    check(
+        &Command::EnterChallenge,
+        |hook| hook.handlers.enter_mission,
+        &[0],
     );
     // Player, slot from 0, target, whether to call it
     let slot = SkillSlot::new(8).unwrap();
