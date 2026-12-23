@@ -4,8 +4,8 @@ use std::time::Duration;
 
 use crate::{
     ActiveEffect, Agent, AgentId, Bag, BagIndex, Build, Command, DialogWindow, Gold, Item, MapId,
-    Member, ModelId, Party, QuestId, Quote, Result, Session, Skill, SkillId, Skillbar, Walkable,
-    WalkableMark,
+    Member, ModelId, Party, Quest, QuestId, Quote, Result, Session, Skill, SkillId, Skillbar,
+    Walkable, WalkableMark,
 };
 
 /// One game client, real or simulated.
@@ -67,7 +67,12 @@ pub trait Game: Send {
     fn cinematic(&self) -> Result<bool>;
 
     /// The quests in the log.
-    fn quests(&self) -> Result<Vec<QuestId>>;
+    fn quest_log(&self) -> Result<Vec<Quest>>;
+
+    /// The IDs of the quests in the log.
+    fn quests(&self) -> Result<Vec<QuestId>> {
+        Ok(self.quest_log()?.iter().map(|quest| quest.id).collect())
+    }
 
     /// What NPCs offer. `None` until [`Command::WatchDialogs`] was sent.
     fn dialog(&self) -> Result<Option<DialogWindow>>;

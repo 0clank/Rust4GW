@@ -88,6 +88,12 @@ impl World {
                     }
                 }
             }
+            Command::AbandonQuest(quest) => {
+                if !self.quests().contains(&quest) {
+                    return Err("the quest is not in the log");
+                }
+                self.end_quest(quest);
+            }
             Command::FlagHero { hero, at } => {
                 if !explorable {
                     return Err("only possible in explorable areas");

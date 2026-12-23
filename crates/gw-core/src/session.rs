@@ -54,6 +54,7 @@ reads! {
     build(of: crate::Member) -> Result<crate::Build>;
     party_limit(map: crate::MapId) -> Result<Option<u32>>;
     cinematic() -> Result<bool>;
+    quest_log() -> Result<Vec<crate::Quest>>;
     quests() -> Result<Vec<crate::QuestId>>;
     dialog() -> Result<Option<crate::DialogWindow>>;
     bag(index: crate::BagIndex) -> Result<Option<crate::Bag>>;

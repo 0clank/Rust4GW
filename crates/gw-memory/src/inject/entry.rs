@@ -5,6 +5,7 @@ use gw_core::{AgentId, Command, Faction, HeroIndex, Member, Position, Result};
 use super::code::Handlers;
 
 // GWA2_Headers.au3
+const QUEST_ABANDON: u32 = 0x11;
 const HERO_BEHAVIOR: u32 = 0x15;
 const HERO_SKILL_TOGGLE: u32 = 0x19;
 const HERO_FLAG_SINGLE: u32 = 0x1A;
@@ -144,6 +145,8 @@ impl Entry {
             Command::TalkTo(npc) => packet(0xC, INTERACT_NPC, &[npc.0]),
             // GWA2.au3: Dialog
             Command::Dialog(answer) => packet(0x8, DIALOG_SEND, &[answer.0]),
+            // GWA2.au3: AbandonQuest
+            Command::AbandonQuest(quest) => packet(0x8, QUEST_ABANDON, &[quest.0]),
             // GWA2.au3: CommandHero and CancelHero
             Command::FlagHero { hero: index, at } => {
                 let agent = hero(index)?;

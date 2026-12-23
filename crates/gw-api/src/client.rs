@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use gw_core::{
     ActiveEffect, Agent, AgentId, Bag, BagIndex, Build, Command, DialogWindow, Error, Factions,
-    Game, Gold, HeroIndex, Item, MapId, MapState, Member, ModelId, Party, QuestId, Quote, Result,
+    Game, Gold, HeroIndex, Item, MapId, MapState, Member, ModelId, Party, Quest, Quote, Result,
     Skill, SkillId, Skillbar, Vanquish, Walkable, WalkableMark,
 };
 use gw_memory::inject::{
@@ -256,7 +256,7 @@ impl<M: CodeMemory> Game for GameClient<M> {
         self.read_cinematic()
     }
 
-    fn quests(&self) -> Result<Vec<QuestId>> {
+    fn quest_log(&self) -> Result<Vec<Quest>> {
         self.read_quests()
     }
 

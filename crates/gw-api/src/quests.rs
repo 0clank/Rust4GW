@@ -1,20 +1,25 @@
 //! The quest log, and what the NPC offers that the player talks to.
 
-use gw_core::{DialogId, DialogOffer, DialogWindow, Error, QuestId, Result};
+use gw_core::{
+    Command, DialogId, DialogOffer, DialogWindow, Error, Quest, QuestId, Result, Session,
+};
 use gw_memory::Memory;
 use gw_memory::inject::{DialogPart, DialogText};
 
 use crate::GameClient;
 use crate::client::{MemoryResult, unreadable};
+use crate::inventory::send_until;
+use crate::wait::read_patiently;
 
 // GWA2_Assembly.au3: $QUEST_STRUCT_TEMPLATE, GWA2.au3: GetQuestByID
 const QUEST_SIZE: u32 = 0x34;
+const QUEST_STATE: u32 = 0x4;
 /// More than the game has quests, so a longer log is none.
 const MOST_QUESTS: u32 = 2_000;
 
 impl<M: Memory> GameClient<M> {
     // GWA2.au3: GetQuestByID
-    pub(crate) fn read_quests(&self) -> Result<Vec<QuestId>> {
+    pub(crate) fn read_quests(&self) -> Result<Vec<Quest>> {
         self.check_loaded()?;
         let failed = unreadable("the quest log");
         let count = self.read_chain(&[0, 0x18, 0x2C, 0x534]).map_err(&failed)?;
@@ -26,8 +31,14 @@ impl<M: Memory> GameClient<M> {
         }
         let read = || -> MemoryResult<_> {
             let list = self.read_chain(&[0, 0x18, 0x2C, 0x52C])?;
-            let ids = (0..count).map(|index| self.memory.read_u32(list + QUEST_SIZE * index));
-            ids.map(|id| id.map(QuestId)).collect()
+            let quests = (0..count).map(|index| {
+                let quest = list + QUEST_SIZE * index;
+                Ok(Quest {
+                    id: QuestId(self.memory.read_u32(quest)?),
+                    state: self.memory.read_u32(quest + QUEST_STATE)?,
+                })
+            });
+            quests.collect()
         };
         read().map_err(failed)
     }
@@ -126,12 +137,87 @@ pub fn quest_of(dialog: DialogId) -> Option<(QuestId, QuestStep)> {
     Some((QuestId((dialog.0 >> 8) & 0x7FFF), step))
 }
 
+/// The last two digits of the answers that take a quest and its reward. See [`quest_of`].
+const TAKE: u32 = 0x01;
+const TAKE_REWARD: u32 = 0x07;
+
+// GWA2.au3: AcceptQuest, QuestReward
+fn answer(quest: QuestId, what: u32) -> Command {
+    Command::Dialog(DialogId(0x80_0000 | quest.0 << 8 | what))
+}
+
+/// The quest as it is in the log, `None` if it is not there. For some moments after a map has loaded, the log can be empty.
+// GWA2.au3: GetQuestByID
+pub fn find_quest(session: &Session, quest: QuestId) -> Result<Option<Quest>> {
+    let log = read_patiently(session, || session.quest_log())?;
+    Ok(log.into_iter().find(|one| one.id == quest))
+}
+
+fn is_in_log(session: &Session, quest: QuestId) -> Result<bool> {
+    Ok(session.quests()?.contains(&quest))
+}
+
+/// Whether the log shows that this answer has nothing to do: a quest that is taken already, or a reward that is not there.
+/// False for all other answers.
+// Utils.au3: TakeQuest, TakeQuestReward
+pub fn is_needless(session: &Session, dialog: DialogId) -> Result<bool> {
+    Ok(match quest_of(dialog) {
+        Some((quest, QuestStep::Take)) => find_quest(session, quest)?.is_some(),
+        Some((quest, QuestStep::TakeReward)) => {
+            find_quest(session, quest)?.is_none_or(|quest| !quest.has_reward())
+        }
+        _ => false,
+    })
+}
+
+/// Takes a quest out of the log, wherever the player is. False, with nothing done, if it is not there.
+// GWA2.au3: AbandonQuest, which does not check whether it worked
+pub fn abandon_quest(session: &Session, quest: QuestId) -> Result<bool> {
+    if find_quest(session, quest)?.is_none() {
+        return Ok(false);
+    }
+    let command = Command::AbandonQuest(quest);
+    send_until(session, "abandoning a quest", &command, || {
+        Ok(!is_in_log(session, quest)?)
+    })?;
+    Ok(true)
+}
+
+/// Takes a quest from the NPC whose dialog is open. Does nothing if it is in the log already.
+// GWA2.au3: AcceptQuest, Utils.au3: TakeQuest
+pub fn take_quest(session: &Session, quest: QuestId) -> Result<()> {
+    if find_quest(session, quest)?.is_some() {
+        return Ok(());
+    }
+    let command = answer(quest, TAKE);
+    send_until(session, "taking a quest", &command, || {
+        is_in_log(session, quest)
+    })
+}
+
+/// Takes the reward of a quest from the NPC whose dialog is open. [`Error::Failed`] if the log has no reward for it.
+// GWA2.au3: QuestReward, Utils.au3: TakeQuestReward
+pub fn take_reward(session: &Session, quest: QuestId) -> Result<()> {
+    let found = find_quest(session, quest)?;
+    if found.is_none_or(|quest| !quest.has_reward()) {
+        let why = "there is no reward for this quest yet, or the quest is not in the log";
+        return Err(Error::Failed(why.to_owned()));
+    }
+    let command = answer(quest, TAKE_REWARD);
+    send_until(session, "taking the reward of a quest", &command, || {
+        Ok(!is_in_log(session, quest)?)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::npc::{NpcFilter, talk};
     use crate::testing::FakeGame;
-    use gw_core::{Command, Game};
+    use crate::wait::tests::{count, play};
+    use gw_core::{Game, MapId, Position};
     use gw_memory::MemoryError;
+    use gw_sim::{Map, Npc, Scenario, Sim};
 
     #[test]
     fn quests_are_read_from_the_log() {
@@ -141,11 +227,15 @@ mod tests {
         let mut log = vec![0; 2 * 0x34];
         log[0..4].copy_from_slice(&0x33Eu32.to_le_bytes());
         log[0x34..0x38].copy_from_slice(&0x2A7u32.to_le_bytes());
+        // Of an area, and with its reward: ID_QUEST_AREA_PRIMARY and ID_QUEST_REWARD
+        log[0x38..0x3C].copy_from_slice(&0x42u32.to_le_bytes());
         game.add(0x9_0000, &log);
         game.set(FakeGame::WORLD + 0x52C, 0x9_0000);
         game.set(FakeGame::WORLD + 0x534, 2);
         let expected = vec![QuestId(0x33E), QuestId(0x2A7)];
         assert_eq!(game.client().quests(), Ok(expected));
+        let log = game.client().quest_log().unwrap();
+        assert_eq!([log[0].has_reward(), log[1].has_reward()], [false, true]);
 
         game.set(FakeGame::WORLD + 0x534, u32::MAX);
         assert!(game.client().quests().unwrap_err().is_passing());
@@ -161,6 +251,76 @@ mod tests {
         for other in [0x83_3E02, 0x80_3E01, 0x84, 0x183_3E01] {
             assert_eq!(quest(other), None, "{other:#x}");
         }
+    }
+
+    const QUEST: QuestId = QuestId(0x33E);
+    const TAKE: DialogId = DialogId(0x83_3E01);
+    const REWARD: DialogId = DialogId(0x83_3E07);
+
+    /// In front of an NPC with a quest and its reward.
+    fn with_npc() -> Sim {
+        let npc = Npc::at(50.0, 0.0)
+            .answer(TAKE, |world| world.take_quest(QUEST))
+            .answer(REWARD, |world| world.end_quest(QUEST));
+        let sim = Scenario::new(Map::outpost(MapId(1), Position::default()).npc(npc)).start();
+        talk(&play(&sim), &NpcFilter::default(), &[]).unwrap();
+        sim
+    }
+
+    fn asked(sim: &Sim, command: Command) -> usize {
+        count(sim, |sent| *sent == command)
+    }
+
+    #[test]
+    fn a_quest_is_taken_and_abandoned_also_when_a_command_is_lost() {
+        for lost in [0, 1] {
+            let sim = with_npc();
+            let session = play(&sim);
+            sim.world(|world| world.lose_next(lost));
+            take_quest(&session, QUEST).unwrap();
+            assert_eq!(session.quests(), Ok(vec![QUEST]));
+            // It is there already
+            take_quest(&session, QUEST).unwrap();
+            assert_eq!(asked(&sim, Command::Dialog(TAKE)), 1 + lost as usize);
+
+            sim.world(|world| world.lose_next(lost));
+            assert_eq!(abandon_quest(&session, QUEST), Ok(true));
+            assert_eq!(session.quests(), Ok(vec![]));
+            assert_eq!(abandon_quest(&session, QUEST), Ok(false));
+            let sent = asked(&sim, Command::AbandonQuest(QUEST));
+            assert_eq!(sent, 1 + lost as usize);
+        }
+    }
+
+    #[test]
+    fn a_reward_is_only_asked_for_when_the_log_has_one() {
+        let sim = with_npc();
+        let session = play(&sim);
+        assert!(matches!(
+            take_reward(&session, QUEST),
+            Err(Error::Failed(_))
+        ));
+        sim.world(|world| world.take_quest(QUEST));
+        assert!(matches!(
+            take_reward(&session, QUEST),
+            Err(Error::Failed(_))
+        ));
+        assert_eq!(asked(&sim, Command::Dialog(REWARD)), 0);
+        sim.world(|world| world.finish_quest(QUEST));
+        take_reward(&session, QUEST).unwrap();
+        assert_eq!(session.quests(), Ok(vec![]));
+    }
+
+    #[test]
+    fn a_quest_that_never_comes_or_goes_is_an_error() {
+        let sim = with_npc();
+        let session = play(&sim);
+        let unknown = take_quest(&session, QuestId(5));
+        assert!(matches!(unknown, Err(Error::CommandLost(_))), "{unknown:?}");
+        sim.world(|world| world.take_quest(QUEST));
+        sim.world(|world| world.lose_next(99));
+        let kept = abandon_quest(&session, QUEST);
+        assert!(matches!(kept, Err(Error::CommandLost(_))), "{kept:?}");
     }
 
     #[test]
