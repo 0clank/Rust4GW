@@ -24,9 +24,10 @@ use gw_python::{Played, Program, Said, Told};
 
 use crate::bots::{self, BotState};
 use crate::hub::{Hub, Parts, Status};
-use crate::log::Log;
+use crate::log::{Kind, Log};
 use crate::player::{self, Player};
 use crate::settings::{DistrictChoice, GameChoice, ModeChoice, Side};
+use crate::steps::State;
 use crate::wiki::Fetch;
 use crate::worker::Message;
 
@@ -293,6 +294,54 @@ fn a_step_counts_as_done_only_when_the_next_one_begins() {
         seen.extend(window.hub.client().unwrap().progress());
     }
     assert_eq!(seen, [0.0, 0.25, 0.5, 0.75]);
+}
+
+#[test]
+fn the_steps_of_a_bot_are_known_before_it_plays_and_show_where_it_failed() {
+    let home = Home::new();
+    let bot = r#"{"format": "BotsHub bot", "version": 1, "name": "Test", "category": "Farms", "duration": 1,
+        "start": "ASPENWOOD_GATE_LUXON", "mode": "normal", "party": {"team": "keep"},
+        "actions": [{"do": "wait", "seconds": 1}, {"do": "wait", "note": "Rest", "seconds": 2},
+            {"do": "wait", "note": "Again", "seconds": 1}]}"#;
+    fs::write(home.0.join("bots/farms/steps.json"), bot).unwrap();
+    let sim = field().start();
+    let player = plays(|session: &Session| {
+        for (number, name) in [(1, "wait"), (2, "Rest")] {
+            session.report(Event::Step {
+                number,
+                total: 3,
+                name: name.into(),
+            });
+        }
+        Err(Error::Failed("on purpose".into()))
+    });
+    let mut window = Window::open_in(home, player, &[&sim]);
+    window.hear_until(|hub| !hub.bots().is_empty() && hub.client().is_some());
+    window.select_bot("farms/steps.json");
+    let steps = |window: &Window| -> Vec<_> {
+        let rows = window.hub.walk().unwrap().rows().into_iter();
+        rows.map(|row| (row.name, row.state)).collect()
+    };
+    let step = |name: &str, state| (name.to_owned(), state);
+    let open = [
+        step("Wait", State::Open),
+        step("Rest", State::Open),
+        step("Again", State::Open),
+    ];
+    assert_eq!(steps(&window), open);
+
+    window.hub.start();
+    window.hear_until_end();
+    let failed = [
+        step("Wait", State::Done),
+        step("Rest", State::Now),
+        step("Again", State::Open),
+    ];
+    assert_eq!(steps(&window), failed);
+    // Those of another bot say nothing about this run
+    window.select_bot(READY_BOT);
+    let rows = window.hub.walk().unwrap().rows();
+    assert!(rows.iter().all(|row| row.state == State::Open));
 }
 
 #[test]
@@ -659,7 +708,10 @@ fn a_failed_bot_says_why_and_frees_the_client() {
     );
     let log = &window.hub.client().unwrap().log;
     let last = log.get(log.len() - 1).unwrap();
-    assert_eq!((last.at, last.level), (ms(7_000), Level::Error));
+    assert_eq!(
+        (last.at, last.kind),
+        (ms(7_000), Kind::Message(Level::Error))
+    );
     assert_eq!(window.hub.why_not_start(), None);
 }
 
@@ -1027,7 +1079,7 @@ fn broken_settings_are_reported_and_the_simulated_game_is_used() {
 fn a_long_log_drops_its_oldest_lines() {
     let mut log = Log::default();
     for number in 0..5_003 {
-        log.add(Duration::ZERO, Level::Info, number.to_string());
+        log.add(Duration::ZERO, Kind::Begin, number.to_string());
     }
     assert_eq!((log.len(), log.dropped()), (5_000, 3));
     assert_eq!(log.get(0).unwrap().text, "3");

@@ -85,6 +85,7 @@ mod tests {
             has_own_team: false,
             variants: Vec::new(),
             builds: Vec::new(),
+            plans: Vec::new(),
             campaign: None,
             state: BotState::Ready,
             problems: Vec::new(),

@@ -11,7 +11,7 @@ use gw_engine::talk::offer_text;
 use gw_engine::{Ended, Talk, Talked};
 
 use super::stage::{Stage, TalkKey};
-use super::text;
+use super::step_name;
 use crate::format::{Action, ActionKind, Expect};
 
 /// Longest time for the NPC to come into sight, and for one that may be missing.
@@ -97,7 +97,7 @@ impl Stage<'_> {
             step.is_cancelled = true;
         }
         // CampaignStory.au3: $runtime_status = 'WILL_PAUSE'
-        Error::Refused(format!("no dialog worked: {}", text(action)))
+        Error::Refused(format!("no dialog worked: {}", step_name(action)))
     }
 
     fn remember(&mut self, key: TalkKey) {

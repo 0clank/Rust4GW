@@ -14,6 +14,7 @@ mod player;
 mod runlog;
 mod search;
 mod settings;
+mod steps;
 mod style;
 #[cfg(test)]
 mod tests;
