@@ -4,7 +4,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::Path;
 
-use super::{Answer, Counts, FOLDER, Kind, KnownKind, MapFile, Numbers, Spawn, World, distance};
+use super::{
+    Answer, Counts, FOLDER, Kind, KnownKind, MapFile, Numbers, Spawn, World, distance, skills,
+};
 
 /// How many values of a number are shown, the most frequent first.
 const MOST_VALUES: usize = 3;
@@ -20,6 +22,10 @@ pub struct Question {
     pub foe: Option<String>,
     /// Part of the name of armor, a weapon, a mod, a rune or an insignia.
     pub gear: Option<String>,
+    /// Part of the name of a skill, or its ID.
+    pub skill: Option<String>,
+    /// A kind of damage, a creature or a state, to get the skills that are strong against it.
+    pub against: Option<String>,
     /// Only hard mode, or only normal mode.
     pub hard: Option<bool>,
 }
@@ -33,7 +39,14 @@ pub fn facts(home: &Path, question: &Question) -> Answer<String> {
             false => Ok(lines.join("\n")),
         };
     }
-    let world = World::open(&home.join(FOLDER))?;
+    let folder = home.join(FOLDER);
+    if let Some(wanted) = &question.against {
+        return skills::against(&folder, wanted);
+    }
+    let world = World::open(&folder)?;
+    if let Some(wanted) = &question.skill {
+        return skills::show(&folder, wanted, |kind| world.weak_to(kind));
+    }
     let mut maps = world.maps()?;
     if let Some(wanted) = &question.map {
         maps.retain(|map| fits(wanted, map.id, map.name.as_deref()));
@@ -68,6 +81,19 @@ pub fn facts(home: &Path, question: &Question) -> Answer<String> {
     match out.is_empty() {
         true => Ok("Nothing is known yet.".into()),
         false => Ok(out.trim().to_owned()),
+    }
+}
+
+impl World {
+    /// The names of the foes that are weak to a kind of damage, or are this kind of creature.
+    fn weak_to(&self, kind: &str) -> Vec<String> {
+        let is_kind = |it: &str| it.eq_ignore_ascii_case(kind);
+        let known = self.foes.known.iter().filter(|known| {
+            known.weak_to.iter().any(|it| is_kind(it))
+                || known.creature.as_deref().is_some_and(is_kind)
+        });
+        let names: BTreeSet<_> = known.map(|known| known.name.clone()).collect();
+        names.into_iter().collect()
     }
 }
 

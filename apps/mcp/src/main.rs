@@ -26,6 +26,8 @@ mcp skills [CLIENT]
 mcp world [FOLDER] [--again]
 mcp facts [--map MAP] [--foe FOE] [--hard | --normal] [FOLDER]
 mcp facts --gear NAME
+mcp facts --skill NAME
+mcp facts --against WORD
 
   serve        the MCP server, for an AI program to start. FOLDER is that of Rust4GW, with bots, data and logs in it.
                The current one if you do not say
@@ -36,6 +38,7 @@ mcp facts --gear NAME
                reads all of them again, for after an update
   facts        shows only what is asked for from the folder world: a map or a foe, by a part of the name or by the number.
                Without any of them, an overview. With --gear, what armor, a weapon, a mod, a rune or an insignia gives.
+               With --skill, what a skill does. With --against, the skills that are strong against something, such as fire or burning.
                The game is not needed
   CLIENT       process ID of the game client, needed if several are running";
 
@@ -98,6 +101,8 @@ fn facts_task(mut arguments: impl Iterator<Item = String>) -> Option<Task> {
             "--map" => question.map = Some(arguments.next()?),
             "--foe" => question.foe = Some(arguments.next()?),
             "--gear" => question.gear = Some(arguments.next()?),
+            "--skill" => question.skill = Some(arguments.next()?),
+            "--against" => question.against = Some(arguments.next()?),
             "--hard" => question.hard = Some(true),
             "--normal" => question.hard = Some(false),
             text if text.starts_with("--") || folder.is_some() => return None,

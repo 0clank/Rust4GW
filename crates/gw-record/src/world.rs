@@ -17,8 +17,10 @@ use serde::{Deserialize, Serialize};
 use crate::entry::{Entry, Place, Side, Stats, What};
 
 mod facts;
+mod skills;
 
 pub use facts::{Question, facts};
+pub use skills::{Amount, Effect, Skill};
 
 /// In the folder of the program.
 pub const FOLDER: &str = "world";
