@@ -1,0 +1,44 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "seen": {
+    "model": 4243,
+    "name": null,
+    "profession": "necromancer",
+    "boss": false,
+    "stats": [
+      {
+        "map": 239,
+        "map_name": "Wajjun Bazaar",
+        "hard": true,
+        "level": 26,
+        "seen": 19,
+        "died": 0,
+        "max_health": {},
+        "attack_time": {},
+        "attack_factor": {
+          "1": 20
+        },
+        "weapon": {
+          "10": 11,
+          "9": 9
+        },
+        "speed": {
+          "130": 89,
+          "360": 1,
+          "380": 21
+        },
+        "patrol_speed": {
+          "110": 2,
+          "120": 3,
+          "130": 92,
+          "140": 1,
+          "70": 1,
+          "80": 1
+        },
+        "noticed_at": {},
+        "skills": {}
+      }
+    ]
+  }
+}

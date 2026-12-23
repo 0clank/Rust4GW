@@ -6,14 +6,8 @@
     "model": null,
     "profession": "warrior",
     "levels": [
-      [
-        16,
-        25
-      ],
-      [
-        20,
-        26
-      ]
+      [16, 25],
+      [20, 26]
     ],
     "maps": [
       "Arkjok Ward",
