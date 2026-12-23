@@ -340,42 +340,57 @@ export class View {
     pen.restore();
   }
 
-  /** Names, as many as fit without covering each other. The first ones matter most. */
+  /** Names, as many as fit without covering each other or seeming to belong to another mark. The first ones matter most. */
   private labels(marks: Place[], together: Group[]) {
     const { pen } = this;
     const gap = Math.max(8, this.size()) + 5;
     const near = this.zoom > 0.2;
-    const wanted: { text: string; at: Point; gap: number }[] = [];
-    for (const place of marks) if (place.kind === "exit") wanted.push({ text: `Exit ${place.at.number}`, at: place.at, gap });
-    for (const group of together) wanted.push({ text: groupName(group), at: highest(group.foes.length > 0 ? group.foes : [group]), gap: gap + 6 });
-    for (const place of marks) if (place.kind === "npc" && place.at.name) wanted.push({ text: place.at.name, at: place.at, gap });
-    if (near) for (const place of marks) if (place.kind === "note") wanted.push({ text: place.at.what, at: place.at, gap });
-    if (near) for (const place of marks) if (place.kind === "foe") wanted.push({ text: place.at.name, at: place.at, gap });
+    // `of` is all that the name stands for. A foe belongs to its group, so their names do not keep each other away
+    const wanted: { text: string; at: Point; gap: number; of: Point[]; owner: Point }[] = [];
+    const add = (text: string, at: Point) => wanted.push({ text, at, gap, of: [at], owner: at });
+    for (const place of marks) if (place.kind === "exit") add(`Exit ${place.at.number}`, place.at);
+    for (const group of together) {
+      const of = group.foes.length > 0 ? group.foes : [group];
+      wanted.push({ text: groupName(group), at: highest(of), gap: gap + 6, of, owner: group });
+    }
+    for (const place of marks) if (place.kind === "npc" && place.at.name) add(place.at.name, place.at);
+    if (near) for (const place of marks) if (place.kind === "note") add(place.at.what, place.at);
+    if (near) for (const { at } of marks.filter((m) => m.kind === "foe")) wanted.push({ text: at.name, at, gap, of: [at], owner: at.group });
 
     pen.save();
     pen.font = '500 13px "Zen Kaku Gothic New", sans-serif';
     pen.textBaseline = "middle";
+    const height = 20;
+    const marked = wanted.map(({ of, owner }) => ({ owner, of: of.map((at) => this.toScreen(at)) }));
     const taken: [number, number, number, number][] = [];
-    for (const { text, at, gap } of wanted) {
+    for (const { text, at, gap, owner } of wanted) {
       const [x, y] = this.toScreen(at);
       const width = pen.measureText(text).width + 10;
-      const free = [
-        [x + gap, y - 10],
-        [x - gap - width, y - 10],
-        [x - width / 2, y - gap - 20],
+      const away = (left: number, top: number, [px, py]: [number, number]) =>
+        Math.hypot(Math.max(left - px, 0, px - left - width), Math.max(top - py, 0, py - top - height));
+      const spots: [number, number][] = [
+        [x + gap, y - height / 2],
+        [x - gap - width, y - height / 2],
+        [x - width / 2, y - gap - height],
         [x - width / 2, y + gap],
-      ].find(([left, top]) =>
-        left! >= 4 && top! >= 4 && left! + width <= this.width - 4 && top! + 20 <= this.height - 4 &&
-        taken.every(([l, t, r, b]) => left! >= r || left! + width <= l || top! >= b || top! + 20 <= t));
+        [x + gap * 0.7, y - gap * 0.7 - height],
+        [x - gap * 0.7 - width, y - gap * 0.7 - height],
+        [x + gap * 0.7, y + gap * 0.7],
+        [x - gap * 0.7 - width, y + gap * 0.7],
+      ];
+      const free = spots.find(([left, top]) =>
+        left >= 4 && top >= 4 && left + width <= this.width - 4 && top + height <= this.height - 4 &&
+        taken.every(([l, t, r, b]) => left >= r || left + width <= l || top >= b || top + height <= t) &&
+        marked.every((other) => other.owner === owner || other.of.every((mark) => away(left, top, mark) > away(left, top, [x, y]))));
       if (!free) continue;
-      const [left, top] = free as [number, number];
-      taken.push([left, top, left + width, top + 20]);
+      const [left, top] = free;
+      taken.push([left, top, left + width, top + height]);
       pen.fillStyle = "rgba(255, 255, 255, 0.92)";
       pen.beginPath();
-      pen.roundRect(left, top, width, 20, 3);
+      pen.roundRect(left, top, width, height, 3);
       pen.fill();
       pen.fillStyle = EDGE;
-      pen.fillText(text, left + 5, top + 10.5);
+      pen.fillText(text, left + 5, top + height / 2 + 0.5);
     }
     pen.restore();
   }
