@@ -102,14 +102,19 @@ fn ask(session: &Session, item: ItemId, deal: Deal) -> Result<Option<Quote>> {
 
 /// Asks the trader whose window is open for the price of each of its wares, and buys nothing. False if it is no trader. The
 /// answers are in [`gw_core::Game::shop_news`] too. Needs [`Command::WatchDialogs`], or nobody knows whether it is a trader.
-pub fn ask_for_prices(session: &Session, npc: AgentId) -> Result<bool> {
-    let news = read_patiently(session, || session.shop_news(0))?.unwrap_or_default();
+///
+/// `before` is the count of these news before the player talked to the NPC: the game does not say whose shop it opens.
+pub fn ask_for_prices(session: &Session, npc: AgentId, before: u32) -> Result<bool> {
+    let news = read_patiently(session, || session.shop_news(before))?.unwrap_or_default();
     let mut shops = news.all.iter().rev().filter_map(|event| match event {
         ShopEvent::Opened { npc, kind } => Some((*npc, *kind)),
         ShopEvent::Price { .. } => None,
     });
     // Others are never asked: nobody knows what the game does then
-    if shops.next() != Some((npc, ShopKind::Trader)) {
+    let is_trader = shops.next().is_some_and(|(whose, kind)| {
+        whose.is_none_or(|whose| whose == npc) && kind == ShopKind::Trader
+    });
+    if !is_trader {
         return Ok(false);
     }
     let mut silent = 0;
@@ -498,7 +503,11 @@ mod tests {
             let npc = find_npc(&session, &NpcFilter::default()).unwrap().unwrap();
             go_to_npc(&session, npc.id).unwrap();
             sim.world(|world| world.lose_next(lost));
-            let asked = ask_for_prices(&session, npc.id);
+            let asked = ask_for_prices(&session, npc.id, 0);
+            // Nothing was opened since
+            let count_now = sim.shop_news(0).unwrap().unwrap().count;
+            let later = ask_for_prices(&session, npc.id, count_now);
+            assert_eq!(later, Ok(false));
             assert_eq!(count(&sim, is_deal), 0);
             let news = sim.shop_news(0).unwrap().unwrap();
             let prices = news.all.iter().filter_map(|event| match event {

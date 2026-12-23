@@ -69,7 +69,11 @@ impl ShopKind {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShopEvent {
     /// The wares come a moment later: see [`crate::Game::wares`].
-    Opened { npc: AgentId, kind: ShopKind },
+    Opened {
+        /// `None` if the game does not say whose it is. It is that of the NPC the player has talked to last.
+        npc: Option<AgentId>,
+        kind: ShopKind,
+    },
     /// A trader has named the price for one piece, or for ten of a basic material, to whoever asked.
     Price { item: ItemId, price: u32 },
 }

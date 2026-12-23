@@ -517,7 +517,8 @@ impl<M: CodeMemory> Game for GameClient<M> {
         let news = news.map_err(unreadable("the shops"))?;
         let events = news.last.into_iter().map(|message| match message {
             ShopMessage::Opened { agent, kind } => ShopEvent::Opened {
-                npc: AgentId(agent),
+                // In recorded runs it was always 0
+                npc: Some(AgentId(agent)).filter(|agent| agent.0 != 0),
                 kind: ShopKind::from_id(kind),
             },
             ShopMessage::Price { item, price } => ShopEvent::Price {

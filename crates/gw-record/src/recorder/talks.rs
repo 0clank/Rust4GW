@@ -20,15 +20,15 @@ const ANSWERED: Duration = Duration::from_secs(4);
 /// The wares come after the window. Those of the shop before can still be there until then.
 const WARES: Duration = Duration::from_secs(1);
 /// There can be many wares, and the game tells few names at a time.
-const WARE_NAMES: Duration = Duration::from_secs(6);
-/// Once in a second. Some have no name.
+const WARE_NAMES: Duration = Duration::from_secs(15);
+/// So many seconds. Some have no name.
 const NAME_TRIES: u32 = 30;
 
 #[derive(Default)]
 pub(super) struct Talks {
     asked: bool,
     failed: bool,
-    /// NPCs whose name is not known yet, and how often the game was asked.
+    /// NPCs whose name is not known yet, and for how many seconds.
     nameless: BTreeMap<AgentId, u32>,
     page: Page,
     /// The last answer.
@@ -97,18 +97,22 @@ impl Talks {
                 }
             }
         }
-        if is_seldom {
-            self.look_at_names(game, &mut news)?;
-        }
+        self.look_at_names(game, is_seldom, &mut news)?;
         self.look_at_page(game, now, &mut news)?;
         self.look_at_shop(game, now, &mut news)?;
         Ok(news)
     }
 
-    fn look_at_names(&mut self, game: &dyn Game, news: &mut Vec<What>) -> Result<()> {
+    /// The game answers to one at a time, so each look counts.
+    fn look_at_names(
+        &mut self,
+        game: &dyn Game,
+        is_seldom: bool,
+        news: &mut Vec<What>,
+    ) -> Result<()> {
         let mut named = Vec::new();
         for (npc, tries) in &mut self.nameless {
-            *tries += 1;
+            *tries += u32::from(is_seldom);
             if let Some(name) = read(game.name(Named::Agent(*npc)))?.flatten() {
                 named.push(*npc);
                 news.push(What::Name { agent: npc.0, name });
@@ -172,8 +176,10 @@ impl Talks {
             match event {
                 ShopEvent::Opened { npc, kind } => {
                     news.extend(self.shop.take().and_then(Shop::close));
+                    // Who is talked to is the target too
+                    let npc = npc.or(read(game.target())?.flatten());
                     self.shop = Some(Shop {
-                        npc,
+                        npc: npc.unwrap_or(AgentId(0)),
                         kind,
                         since: now,
                         wares: Vec::new(),
