@@ -10,7 +10,7 @@ $process = $null
 try {
     Expand-Archive $Zip $place
     $package = Join-Path $place "Rust4GW"
-    foreach ($name in "rust4gw.exe", "gw-python.exe", "python313.dll", "LICENSE", "bots/farms/minotaurs.py") {
+    foreach ($name in "rust4gw.exe", "gw-python.exe", "python313.dll", "LICENSE", "bots/farms/minotaurs.py", "skills/common.json") {
         if (-not (Test-Path (Join-Path $package $name))) { throw "$name is missing" }
     }
 
