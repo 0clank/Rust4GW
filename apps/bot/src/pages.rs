@@ -412,8 +412,43 @@ impl HubView {
                     ))
             )
             .when(!self.hub.changes_own_options(), |page| {
-                page.child(all_bots).child(client).child(files)
+                page.child(all_bots)
+                    .child(client)
+                    .child(files)
+                    .child(self.reset(cx))
             })
+    }
+
+    fn reset(&self, cx: &Context<Self>) -> Div {
+        let reset = |id, label, look, is_on| {
+            button(id, label, look, is_on).on_click(Self::on_press(cx, Hub::reset_settings))
+        };
+        let line = match self.hub.asks_to_reset() {
+            true => {
+                // Where Reset was, so that a double click resets nothing
+                let keep = button("keep-settings", "Keep them", Look::Plain, true)
+                    .min_w(px(RESET))
+                    .on_click(Self::on_press(cx, Hub::keep_settings));
+                let reset = reset("confirm-reset", "Reset them", Look::Main, true);
+                setting(
+                    "Reset all settings?",
+                    // Not longer, or the page grows below its end
+                    "Also those of single bots. A copy is kept in conf.",
+                    div().flex_none().flex().gap_2().child(reset).child(keep),
+                )
+            }
+            false => {
+                let why_not = self.hub.why_not_reset();
+                setting(
+                    "All settings to default",
+                    why_not.unwrap_or(
+                        "For all bots. Your teams, presets, loot files, recorded bots and the list of games stay.",
+                    ),
+                    reset("reset", "Reset", Look::Plain, why_not.is_none()).min_w(px(RESET)),
+                )
+            }
+        };
+        settings("Reset").child(line)
     }
 
     // Starting the game, and several clients at once
@@ -627,6 +662,9 @@ impl HubView {
             )
     }
 }
+
+/// How wide the button on the right is, for the reset of all settings.
+const RESET: f32 = 96.;
 
 pub fn page() -> Div {
     // Longer lines are hard to read
