@@ -3,7 +3,12 @@
 use serde_json::Value;
 
 pub(crate) const RUNES: &str = include_str!("../../../world/gears/runes.json");
-pub(crate) const MODS: &str = include_str!("../../../world/gears/mods.json");
+pub(crate) const INSIGNIAS: &str = include_str!("../../../world/gears/insignias.json");
+pub(crate) const PREFIXES: &str = include_str!("../../../world/gears/mods/prefixes.json");
+pub(crate) const SUFFIXES: &str = include_str!("../../../world/gears/mods/suffixes.json");
+pub(crate) const INSCRIPTIONS: &str = include_str!("../../../world/gears/mods/inscriptions.json");
+/// Of older items, which have no inscription.
+pub(crate) const INHERENT: &str = include_str!("../../../world/gears/mods/inherent.json");
 const ARMOR: &str = include_str!("../../../world/gears/armor.json");
 const WEAPONS: &str = include_str!("../../../world/gears/weapons.json");
 
@@ -12,7 +17,9 @@ const WEAPONS: &str = include_str!("../../../world/gears/weapons.json");
 pub fn find(words: &str) -> Vec<String> {
     let words = words.to_lowercase();
     let mut lines = Vec::new();
-    for text in [ARMOR, WEAPONS, MODS, RUNES] {
+    let mods = [PREFIXES, SUFFIXES, INSCRIPTIONS, INHERENT];
+    let files = [ARMOR, WEAPONS, RUNES, INSIGNIAS].into_iter().chain(mods);
+    for text in files {
         // They are part of the program, and a test reads them
         let Ok(Value::Object(file)) = serde_json::from_str(text) else {
             continue;
@@ -34,13 +41,26 @@ mod tests {
     use super::*;
 
     #[test]
-    fn all_four_files_are_searched_without_regard_to_case() {
+    fn all_files_are_searched_without_regard_to_case() {
         let kinds = |words| {
             let lines = find(words).into_iter();
             let kinds = lines.filter_map(|line| Some(line.split_once(':')?.0.to_owned()));
             kinds.collect::<Vec<_>>()
         };
         assert_eq!(kinds("ASSASSIN"), ["professions", "suffixes"]);
+        assert_eq!(
+            kinds("strength"),
+            [
+                "runes",
+                "runes",
+                "runes",
+                "inscriptions",
+                "inscriptions",
+                "inherent",
+                "inherent"
+            ]
+        );
+        assert_eq!(kinds("blessed"), ["insignias"]);
         assert_eq!(kinds("shortbow"), ["weapons"]);
         assert_eq!(kinds("superior shadow arts"), ["runes"]);
         assert!(kinds("teapot").is_empty());
