@@ -368,7 +368,7 @@ fn cannot_write(error: impl std::fmt::Display) -> Error {
 }
 
 /// `None` for what cannot be read just now.
-fn read<T>(result: Result<T>) -> Result<Option<T>> {
+pub(crate) fn read<T>(result: Result<T>) -> Result<Option<T>> {
     match result {
         Ok(value) => Ok(Some(value)),
         Err(Error::GameClosed) => Err(Error::GameClosed),
