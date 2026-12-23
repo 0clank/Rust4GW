@@ -430,7 +430,6 @@ CREATE TABLE ground_link (
     FOREIGN KEY (map, piece) REFERENCES ground_piece ON DELETE CASCADE,
     FOREIGN KEY (map, other) REFERENCES ground_piece ON DELETE CASCADE
 ) STRICT, WITHOUT ROWID;
-CREATE INDEX ground_link_by_other ON ground_link (map, other);
 
 CREATE TABLE ground_exit (
     -- Recorded: ways to other maps
