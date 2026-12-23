@@ -9,8 +9,8 @@ use rusqlite::Connection;
 use super::db::{self, Said};
 use super::npcs::{Npc, NpcsOfMap, Page, Ware};
 use super::{
-    Answer, Counts, Kind, KnownKind, MapSeen, Numbers, Spawn, areas, compare_level, distance,
-    fitting, foes, gears, maps, npcs, skills,
+    Answer, Counts, Group, Kind, KnownKind, MapSeen, Numbers, areas, compare_level, fitting, foes,
+    gears, maps, npcs, skills,
 };
 
 /// How many values of a number are shown, the most frequent first.
@@ -149,13 +149,14 @@ fn show_in_short(out: &mut String, map: &MapSeen, is_mode: impl Fn(bool) -> bool
     for hard in [false, true].into_iter().filter(|hard| is_mode(*hard)) {
         let visits = map.visits.iter().filter(|it| it.hard == hard).count();
         if visits > 0 {
-            let foes = map.foes.iter().filter(|it| it.hard == hard);
-            let groups: BTreeSet<_> = foes.map(|it| it.group).collect();
+            let groups = map.groups.iter().filter(|it| it.hard == hard);
+            let sizes: Vec<_> = groups.map(|it| it.foes.len()).collect();
             let _ = write!(
                 out,
-                ", {}: {visits} visits, {} groups",
+                ", {}: {visits} visits, {} foes in {} groups",
                 mode(hard),
-                groups.len()
+                sizes.iter().sum::<usize>(),
+                sizes.len()
             );
         }
     }
@@ -179,12 +180,14 @@ fn show_map(
             place.what, place.x, place.y
         );
     }
-    let mut groups: BTreeMap<(bool, u32), Vec<&Spawn>> = BTreeMap::new();
-    for foe in map.foes.iter().filter(|it| is_mode(it.hard)) {
-        groups.entry((foe.hard, foe.group)).or_default().push(foe);
-    }
-    for ((hard, number), foes) in groups {
-        let _ = writeln!(out, "  Group {number}, {}: {}", mode(hard), group(&foes));
+    for it in map.groups.iter().filter(|it| is_mode(it.hard)) {
+        let _ = writeln!(
+            out,
+            "  Group {}, {}: {}",
+            it.number,
+            mode(it.hard),
+            group(it)
+        );
     }
     let here = "model IN (SELECT seen_foe FROM seen_stats WHERE map = ?)";
     for kind in foes::seen(db, here, [map.id]).said()? {
@@ -199,38 +202,31 @@ fn show_map(
     Ok(())
 }
 
-fn group(foes: &[&Spawn]) -> String {
-    let count = foes.len() as i64;
-    let middle = |read: fn(&Spawn) -> i32| {
-        let sum: i64 = foes.iter().map(|it| i64::from(read(it))).sum();
-        (sum / count.max(1)) as i32
-    };
-    let center = (middle(|it| it.x), middle(|it| it.y));
-    let away = foes.iter().map(|it| distance((it.x, it.y), center));
-    let away = away.max_by(f32::total_cmp).unwrap_or(0.0);
-    // In each visit only some of the places have a foe
-    let share = |foe: &Spawn| foe.seen as f32 / foe.of.max(1) as f32;
-    let mut kinds: BTreeMap<String, f32> = BTreeMap::new();
-    for foe in foes {
-        let name = name_of(foe.name.as_deref(), foe.model);
-        *kinds.entry(name).or_default() += share(foe);
-    }
-    let all: f32 = foes.iter().map(|it| share(it)).sum();
-    let kinds: Vec<_> = kinds
-        .iter()
-        .map(|(name, count)| format!("{count:.1} {name}"))
-        .collect();
+fn group(it: &Group) -> String {
+    let kinds = it.kinds.iter().map(|((model, level), kind)| {
+        let count = kind.count as f32 / it.seen.max(1) as f32;
+        let name = name_of(kind.name.as_deref(), *model);
+        format!("{count:.1} {name} of level {level}")
+    });
+    let kinds = kinds.collect::<Vec<_>>().join(", ");
     let mut text = format!(
-        "{all:.1} foes in a visit, at {}, {} within {away:.0}: {}",
-        center.0,
-        center.1,
-        kinds.join(", ")
+        "{} foes at {:.0}, {:.0}, in {} of {} visits, {:.0} away on average. {kinds}",
+        it.foes.len(),
+        it.x,
+        it.y,
+        it.seen,
+        it.of,
+        it.varies
     );
-    if let Some(patrol) = foes.iter().max_by_key(|it| it.way.len())
-        && !patrol.way.is_empty()
-    {
-        let every = patrol.way.len().div_ceil(MOST_POINTS);
-        let points = patrol.way.iter().step_by(every);
+    if it.sizes.len() > 1 {
+        let sizes = it.sizes.iter();
+        let sizes = sizes.map(|(size, visits)| format!("{size} in {visits}"));
+        let sizes = sizes.collect::<Vec<_>>().join(", ");
+        text += &format!(". Foes in visits: {sizes}");
+    }
+    if !it.way.is_empty() {
+        let every = it.way.len().div_ceil(MOST_POINTS);
+        let points = it.way.iter().step_by(every);
         let points: Vec<_> = points.map(|(x, y)| format!("({x}, {y})")).collect();
         text += &format!(". Walks by {}", points.join(" "));
     }

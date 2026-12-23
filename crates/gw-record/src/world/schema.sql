@@ -513,35 +513,72 @@ CREATE TABLE seen_skill (
     PRIMARY KEY (stats, game_skill)
 ) STRICT, WITHOUT ROWID;
 
-CREATE TABLE spawn (
-    -- Recorded: a place where a foe was first seen
+CREATE TABLE spawn_group (
+    -- Recorded: foes that stand together, found again in each visit. All that were met on a map: each group once
     id INTEGER PRIMARY KEY,
     map INTEGER NOT NULL REFERENCES map ON DELETE CASCADE,
-    place INTEGER NOT NULL,
+    number INTEGER NOT NULL, -- on this map
+    hard INTEGER NOT NULL,
+    x REAL NOT NULL, -- its middle, on average
+    y REAL NOT NULL,
+    varies REAL NOT NULL, -- how far the middle was from there in a visit, on average
+    seen INTEGER NOT NULL, -- in so many visits
+    visits INTEGER NOT NULL, -- of so many visits in this mode that came close enough
+    UNIQUE (map, number)
+) STRICT;
+
+CREATE TABLE spawn_size (
+    -- how many foes were seen of a group, and in how many visits so many. Less can mean that a fight began before all were seen
+    spawn_group INTEGER NOT NULL REFERENCES spawn_group ON DELETE CASCADE,
+    foes INTEGER NOT NULL,
+    visits INTEGER NOT NULL,
+    PRIMARY KEY (spawn_group, foes)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE spawn_kind (
+    -- which kinds of foes a group had. The game can choose others in each visit. count / spawn_group.seen is the average
+    spawn_group INTEGER NOT NULL REFERENCES spawn_group ON DELETE CASCADE,
     seen_foe INTEGER NOT NULL REFERENCES seen_foe,
     level INTEGER NOT NULL,
-    hard INTEGER NOT NULL,
+    count INTEGER NOT NULL, -- of all visits together
+    PRIMARY KEY (spawn_group, seen_foe, level)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX spawn_kind_by_foe ON spawn_kind (seen_foe);
+
+CREATE TABLE spawn (
+    -- each foe of a group once, as they stood when they were first seen in one visit with the usual number of them
+    id INTEGER PRIMARY KEY,
+    spawn_group INTEGER NOT NULL REFERENCES spawn_group ON DELETE CASCADE,
+    seen_foe INTEGER NOT NULL REFERENCES seen_foe,
+    level INTEGER NOT NULL,
     x INTEGER NOT NULL,
     y INTEGER NOT NULL,
     plane INTEGER NOT NULL, -- the level of the ground
     looks INTEGER NOT NULL, -- degrees
-    group_number INTEGER NOT NULL, -- foes with the same number stand close together. Numbers change with new recordings
-    seen INTEGER NOT NULL, -- in so many visits
-    visits INTEGER NOT NULL, -- of so many visits in this mode that came close enough
     walking INTEGER NOT NULL DEFAULT 0, -- 1: it was walking when it was first seen
-    appeared INTEGER NOT NULL DEFAULT 0, -- 1: it came into being while the player was near
-    UNIQUE (map, place)
+    appeared INTEGER NOT NULL DEFAULT 0 -- 1: it came into being while the player was near
 ) STRICT;
+CREATE INDEX spawn_by_group ON spawn (spawn_group);
 CREATE INDEX spawn_by_foe ON spawn (seen_foe);
 
 CREATE TABLE spawn_point (
-    -- where it went until it began to fight, so its patrol or a part of it. The longest way of all visits
-    spawn INTEGER NOT NULL REFERENCES spawn ON DELETE CASCADE,
+    -- where a group walks until a fight begins, so its patrol or a part of it: the longest way of one of its foes in all visits
+    spawn_group INTEGER NOT NULL REFERENCES spawn_group ON DELETE CASCADE,
     place INTEGER NOT NULL,
     x INTEGER NOT NULL,
     y INTEGER NOT NULL,
-    PRIMARY KEY (spawn, place)
+    PRIMARY KEY (spawn_group, place)
 ) STRICT, WITHOUT ROWID;
+
+CREATE VIEW foe_on_map AS
+    -- all foes of a map, each once: what a map has to show
+    SELECT map, location.name AS map_name, hard, number AS group_number, seen_foe, seen_foe.name, spawn.level, spawn.x, spawn.y,
+           plane, looks, spawn_group.seen, visits
+    FROM spawn
+    JOIN spawn_group ON spawn_group.id = spawn_group
+    JOIN map ON map.id = map
+    LEFT JOIN location ON location.id = location
+    JOIN seen_foe ON seen_foe.model = seen_foe;
 
 -- NPCs
 

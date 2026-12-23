@@ -13,16 +13,18 @@ use std::path::{Path, PathBuf};
 use gw_core::{FightMessage, MapId, ModelId, range};
 use gw_data::FOES;
 use rusqlite::{Connection, params_from_iter};
+use serde::{Deserialize, Serialize};
 
 use crate::entry::{Entry, Ground, Place, Side, Stats, What};
-use crate::walks::{self, Walk, Walks};
-use crate::{GROUND_FOLDER, WALKS_FOLDER, ground};
+use crate::visits::{self, FoeLog, VisitLog, Visits};
+use crate::{GROUND_FOLDER, VISITS_FOLDER, ground};
 
 mod areas;
 mod db;
 mod facts;
 mod foes;
 mod gears;
+mod groups;
 mod maps;
 mod npcs;
 mod skills;
@@ -30,6 +32,7 @@ mod sql;
 
 use db::Said;
 pub use facts::{Question, facts};
+pub use groups::{Group, GroupKind};
 use npcs::{Met, Npcs};
 pub use npcs::{Npc, NpcsOfMap, Offer, Page, Ware};
 pub use skills::{Amount, Effect, Skill};
@@ -37,12 +40,6 @@ pub use sql::sql;
 
 /// In the folder of the program.
 pub const FOLDER: &str = "world";
-/// Foes of one kind this close together, in different runs, have the same place.
-const SAME_PLACE: f32 = 300.0;
-/// Neighbours in a group stand this close together. A guess.
-const SAME_GROUP: f32 = 400.0;
-/// A place this close to the way of the player was in sight.
-const IN_SIGHT: f32 = 4_000.0;
 /// A foe first seen closer than this, some time after the player came, was not there before.
 const EDGE_OF_SIGHT: f32 = 4_500.0;
 /// Milliseconds after the player came to a map in which the foes of the surroundings appear.
@@ -60,7 +57,7 @@ const MOST_POINTS: usize = 100;
 const WAY_POINT: f32 = 1_000.0;
 
 type Answer<T> = Result<T, String>;
-type Point = (i32, i32);
+pub(crate) type Point = (i32, i32);
 /// Model and level.
 type KindId = (u32, u8);
 
@@ -168,8 +165,7 @@ pub struct MapSeen {
     pub name: Option<String>,
     /// Written by hand and never changed by the program: what other sources say.
     pub known: Vec<KnownPlace>,
-    /// By mode, sorted by group.
-    pub foes: Vec<Spawn>,
+    pub groups: Vec<Group>,
     pub visits: Vec<Visit>,
 }
 
@@ -185,27 +181,17 @@ pub struct KnownPlace {
 }
 
 /// A place where a foe was first seen.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Spawn {
     pub model: u32,
     pub name: Option<String>,
     pub level: u8,
-    pub hard: bool,
     pub x: i32,
     pub y: i32,
     /// The level it stands on.
     pub plane: u32,
     /// Degrees.
     pub looks: i32,
-    /// Foes with the same number stand close together. Numbers change with new recordings.
-    pub group: u32,
-    /// In so many visits a foe was first seen here.
-    pub seen: u32,
-    /// Of so many visits in this mode that came close enough.
-    pub of: u32,
-    /// Where it went from its first place until it began to fight or was hurt, so its patrol or a part of it. The longest way of
-    /// all visits. Left out if it stayed.
-    pub way: Vec<Point>,
     /// It was walking when it was first seen.
     pub walking: bool,
     /// It came into being while the player was near.
@@ -220,29 +206,34 @@ pub struct Visit {
     pub hard: bool,
 }
 
-/// What came of adding recordings.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// What came of adding recordings, or would come of it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Added {
     pub visits: usize,
-    pub new_places: usize,
+    pub new_groups: usize,
     pub new_kinds: usize,
     /// NPCs that are new, or of which something is new, such as a page of the dialog.
     pub npcs: usize,
+    /// One line for each map with new visits or new ground: what it had before and has then.
+    pub maps: Vec<String>,
+    /// Recordings that cannot be read, and why.
+    pub left_out: Vec<String>,
 }
 
 impl std::fmt::Display for Added {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let Self {
-            visits,
-            new_places,
-            new_kinds,
-            npcs,
-        } = self;
         write!(
             out,
-            "Added to the maps, foes and NPCs in {FOLDER}/world.db: {visits} visits, {new_places} new places, {new_kinds} new \
-             kinds of foes, {npcs} NPCs with something new"
-        )
+            "{} visits, {} new groups of foes, {} new kinds of foes, {} NPCs with something new",
+            self.visits, self.new_groups, self.new_kinds, self.npcs
+        )?;
+        for map in &self.maps {
+            write!(out, "\n  {map}")?;
+        }
+        for error in &self.left_out {
+            write!(out, "\n  Left out: {error}")?;
+        }
+        Ok(())
     }
 }
 
@@ -266,7 +257,7 @@ struct Stay {
     has_stats: bool,
     /// Agent and model of all foes so far: one that comes back into sight is not a new one.
     all: BTreeSet<(u32, u32)>,
-    spawns: Vec<Spawn>,
+    spawns: Vec<FoeLog>,
     kinds: BTreeMap<u32, Kind>,
     ground: Option<Ground>,
 }
@@ -290,17 +281,20 @@ struct Seen {
     used: BTreeMap<u32, u64>,
 }
 
-/// Adds a recording to the database in `home`. What is in it already is not added again.
-pub fn add(home: &Path, recording: &Path) -> Answer<Added> {
-    add_all(home, &[recording.to_owned()])
-}
-
-/// Adds several recordings.
-pub fn add_all(home: &Path, recordings: &[PathBuf]) -> Answer<Added> {
+/// Adds recordings to the database in `home`. What is in it already is not added again. Without `save` nothing is written: it
+/// only tells what would change.
+pub fn add(home: &Path, recordings: &[PathBuf], save: bool) -> Answer<Added> {
     let mut world = World::open(home)?;
     let mut added = Added::default();
     for recording in recordings {
-        let (stays, met) = stays(recording)?;
+        let (stays, met) = match stays(recording) {
+            Ok(found) => found,
+            // One bad recording does not keep the others out
+            Err(error) => {
+                added.left_out.push(error);
+                continue;
+            }
+        };
         for stay in stays {
             world.add(stay, &mut added)?;
         }
@@ -308,13 +302,12 @@ pub fn add_all(home: &Path, recordings: &[PathBuf]) -> Answer<Added> {
             added.npcs += world.npcs.add(&world.db, met).said()?;
         }
     }
-    world.save()?;
-    Ok(added)
+    world.finish(added, save)
 }
 
 /// Reads all recordings again, after a change in how they are understood. What was written by hand stays. Fails, and changes
-/// nothing, if a visit would be lost because its recording is gone or cannot be read.
-pub fn add_again(home: &Path) -> Answer<Added> {
+/// nothing, if a visit would be lost because its recording is gone or cannot be read. `save` as in [`add`].
+pub fn add_again(home: &Path, save: bool) -> Answer<Added> {
     let mut world = World::open(home)?;
     let (mut all, mut all_met) = (Vec::new(), Vec::new());
     for recording in recordings(home)? {
@@ -335,14 +328,14 @@ pub fn add_again(home: &Path) -> Answer<Added> {
             .filter(|visit| all.iter().all(|stay| stay.visit.id != visit.id))
             .count();
         refuse_to_lose(lost, &map.name)?;
-        map.foes.clear();
+        map.groups.clear();
         map.visits.clear();
         world.maps.insert(map.id, map);
     }
     world.kinds.clear();
     world
         .db
-        .execute_batch("DELETE FROM visit; DELETE FROM spawn; DELETE FROM seen_foe; DELETE FROM npc; DELETE FROM npc_visit;")
+        .execute_batch("DELETE FROM visit; DELETE FROM spawn_group; DELETE FROM seen_foe; DELETE FROM npc; DELETE FROM npc_visit;")
         .said()?;
     let mut added = Added::default();
     for stay in all {
@@ -351,8 +344,7 @@ pub fn add_again(home: &Path) -> Answer<Added> {
     for met in all_met {
         added.npcs += world.npcs.add(&world.db, met).said()?;
     }
-    world.save()?;
-    Ok(added)
+    world.finish(added, save)
 }
 
 fn refuse_to_lose(visits: usize, map: &Option<String>) -> Answer<()> {
@@ -413,14 +405,18 @@ pub fn report(home: &Path) -> Answer<String> {
         let (id, name) = (map.id, map.name.as_deref().unwrap_or("?"));
         let _ = writeln!(out, "\n{name} ({id}), {} visits", map.visits.len());
         for (mode, is_hard) in [("normal", false), ("hard", true)] {
-            let places: Vec<_> = map.foes.iter().filter(|it| it.hard == is_hard).collect();
-            if places.is_empty() {
+            let groups: Vec<_> = map.groups.iter().filter(|it| it.hard == is_hard).collect();
+            if groups.is_empty() {
                 continue;
             }
-            let groups: BTreeSet<_> = places.iter().map(|it| it.group).collect();
-            let (count, groups) = (places.len(), groups.len());
-            let _ = writeln!(out, "  {mode} mode: {count} places in {groups} groups");
-            let models: BTreeSet<_> = places.iter().map(|it| it.model).collect();
+            let count: usize = groups.iter().map(|it| it.foes.len()).sum();
+            let _ = writeln!(
+                out,
+                "  {mode} mode: {count} foes in {} groups",
+                groups.len()
+            );
+            let models = groups.iter().flat_map(|it| it.kinds.keys());
+            let models: BTreeSet<_> = models.map(|(model, _)| *model).collect();
             for kind in kinds.iter().filter(|it| models.contains(&it.model)) {
                 let of_map = |it: &&Numbers| (it.map, it.hard) == (map.id, is_hard);
                 for numbers in kind.stats.iter().filter(of_map) {
@@ -499,9 +495,9 @@ fn at(path: &Path, error: impl std::fmt::Display) -> String {
 struct World {
     db: Connection,
     ground_folder: PathBuf,
-    walks_folder: PathBuf,
+    visits_folder: PathBuf,
     /// Those that were read so far, and whether something is new.
-    walks: BTreeMap<u32, (Walks, bool)>,
+    logs: BTreeMap<u32, (Visits, bool)>,
     /// All that were recorded, sorted by model.
     kinds: Vec<Kind>,
     /// Those of which something is new.
@@ -510,21 +506,27 @@ struct World {
     /// Those that were read so far.
     maps: BTreeMap<u32, MapSeen>,
     changed_maps: BTreeSet<u32>,
+    new_ground: BTreeSet<u32>,
+    /// The maps as they were.
+    before: BTreeMap<u32, MapSeen>,
 }
 
 impl World {
     fn open(home: &Path) -> Answer<Self> {
         let db = db::change(home)?;
+        let before = maps::read(&db, "true", []).said()?;
         Ok(Self {
             kinds: foes::seen(&db, "true", []).said()?,
             db,
             ground_folder: home.join(GROUND_FOLDER),
-            walks_folder: home.join(WALKS_FOLDER),
-            walks: BTreeMap::new(),
+            visits_folder: home.join(VISITS_FOLDER),
+            logs: BTreeMap::new(),
             changed: BTreeSet::new(),
             npcs: Npcs::default(),
             maps: BTreeMap::new(),
             changed_maps: BTreeSet::new(),
+            new_ground: BTreeSet::new(),
+            before: before.into_iter().map(|map| (map.id, map)).collect(),
         })
     }
 
@@ -549,37 +551,48 @@ impl World {
         if let Some(ground) = file.map(|path| ground::read(&path)).transpose()? {
             if maps::ground(&self.db, stay.map).said()?.as_ref() != Some(&ground) {
                 maps::write_ground(&self.db, stay.map, name, &ground).said()?;
+                self.new_ground.insert(stay.map);
             }
         } else if let Some(ground) = &stay.ground
             && maps::ground(&self.db, stay.map).said()?.is_none()
         {
             maps::write_ground(&self.db, stay.map, name, ground).said()?;
+            self.new_ground.insert(stay.map);
         }
-        if !self.walks.contains_key(&stay.map) {
-            let found = walks::read(&self.walks_folder, stay.map, name)?;
-            self.walks.insert(stay.map, (found, false));
+        if !self.logs.contains_key(&stay.map) {
+            let found = visits::read(&self.visits_folder, stay.map, name)?;
+            self.logs.insert(stay.map, (found, false));
         }
-        let mut before = Vec::new();
-        if let Some((walks, is_new)) = self.walks.get_mut(&stay.map) {
-            // Also of a visit that is in the database: its file can have been deleted
-            let id = &stay.visit.id;
-            if walks.visits.iter().all(|walk| walk.recording != *id) {
-                *is_new = true;
-                walks.visits.push(Walk {
-                    recording: id.clone(),
-                    hard: stay.visit.hard,
-                    way: stay.way.clone(),
-                });
-            }
-            let others = walks.visits.iter().filter(|walk| walk.recording != *id);
-            before.extend(others.map(|walk| (walk.recording.clone(), walk.way.clone())));
+        let (id, hard) = (stay.visit.id.as_str(), stay.visit.hard);
+        // Also of a visit that is in the database: its file can have been deleted
+        if let Some((log, is_new)) = self.logs.get_mut(&stay.map)
+            && log.visits.iter().all(|visit| visit.recording != id)
+        {
+            *is_new = true;
+            log.visits.push(VisitLog {
+                recording: id.to_owned(),
+                hard,
+                way: stay.way.clone(),
+                foes: stay.spawns.clone(),
+            });
         }
         let map = self.map(stay.map, &stay.name)?;
-        if map.visits.iter().any(|visit| visit.id == stay.visit.id) {
+        if map.visits.iter().any(|visit| visit.id == id) {
             return Ok(());
         }
+        let is_known: BTreeSet<_> = map.visits.iter().map(|visit| visit.id.clone()).collect();
+        let before: Vec<_> = self
+            .logs
+            .get(&stay.map)
+            .into_iter()
+            .flat_map(|(log, _)| &log.visits)
+            .filter(|visit| visit.hard == hard && is_known.contains(&visit.recording))
+            .map(|visit| visit.way.clone())
+            .collect();
         added.visits += 1;
-        added.new_places += map.add(stay.visit, &stay.way, &before, stay.spawns);
+        let map = self.map(stay.map, &stay.name)?;
+        added.new_groups += map.add_foes(hard, &stay.way, &before, stay.spawns);
+        map.visits.push(stay.visit);
         self.changed_maps.insert(stay.map);
         for (model, new) in stay.kinds {
             self.changed.insert(model);
@@ -609,11 +622,41 @@ impl World {
         Ok(())
     }
 
+    fn finish(&self, mut added: Added, save: bool) -> Answer<Added> {
+        let foes = |map: Option<&MapSeen>| {
+            let groups = map.map_or(&[][..], |map| &map.groups);
+            let foes: usize = groups.iter().map(|group| group.foes.len()).sum();
+            format!("{foes} foes in {} groups", groups.len())
+        };
+        for (id, map) in &self.maps {
+            let ground = self.new_ground.contains(id);
+            if !ground && !self.changed_maps.contains(id) {
+                continue;
+            }
+            let before = self.before.get(id);
+            let visits = map.visits.len()
+                - before
+                    .map_or(0, |map| map.visits.len())
+                    .min(map.visits.len());
+            added.maps.push(format!(
+                "{} ({id}): {visits} more visits, before {}, then {}{}",
+                map.name.as_deref().unwrap_or("?"),
+                foes(before),
+                foes(Some(map)),
+                if ground { ", new ground" } else { "" }
+            ));
+        }
+        if save {
+            self.save()?;
+        }
+        Ok(added)
+    }
+
     /// The maps last: their places belong to the foes.
     fn save(&self) -> Answer<()> {
-        for (walks, _) in self.walks.values().filter(|(_, is_new)| *is_new) {
-            walks::write(&self.walks_folder, walks)
-                .map_err(|error| format!("{}: {error}", self.walks_folder.display()))?;
+        for (log, _) in self.logs.values().filter(|(_, is_new)| *is_new) {
+            visits::write(&self.visits_folder, log)
+                .map_err(|error| format!("{}: {error}", self.visits_folder.display()))?;
         }
         self.npcs.write(&self.db).said()?;
         for kind in self
@@ -715,102 +758,6 @@ fn compare_level(db: &Connection, kind: &Kind, seen: &Numbers) -> db::Sql<Option
 
 fn distance(one: Point, other: Point) -> f32 {
     ((one.0 - other.0) as f32).hypot((one.1 - other.1) as f32)
-}
-
-impl MapSeen {
-    /// `way` is where the player went, and `before` the same for other visits, as far as it is still known. Returns how many
-    /// places are new.
-    fn add(
-        &mut self,
-        visit: Visit,
-        way: &[Point],
-        before: &[(String, Vec<Point>)],
-        spawns: Vec<Spawn>,
-    ) -> usize {
-        let comes_close = |way: &[Point], spawn: &Spawn| {
-            let place = (spawn.x, spawn.y);
-            way.iter().any(|&point| distance(point, place) <= IN_SIGHT)
-        };
-        let mut free: BTreeSet<_> = (0..self.foes.len()).collect();
-        let mut new = Vec::new();
-        for spawn in spawns {
-            // Each place takes one foe of a visit, so that several of a kind stay several
-            let fits = free.iter().filter_map(|&index| {
-                let old = &self.foes[index];
-                // One on patrol can be met anywhere on its way
-                let here = (spawn.x, spawn.y);
-                let away = old.way.iter().map(|&point| distance(point, here));
-                let away = away.fold(distance((old.x, old.y), here), f32::min);
-                let is_same =
-                    (old.model, old.level, old.hard) == (spawn.model, spawn.level, spawn.hard);
-                (is_same && away <= SAME_PLACE).then_some((away, index))
-            });
-            match fits.min_by(|one, other| one.0.total_cmp(&other.0)) {
-                Some((_, index)) => {
-                    free.remove(&index);
-                    let old = &mut self.foes[index];
-                    old.seen += 1;
-                    old.of += 1;
-                    if spawn.way.len() > old.way.len() {
-                        old.way = spawn.way;
-                    }
-                }
-                None => new.push(spawn),
-            }
-        }
-        for index in free {
-            let old = &mut self.foes[index];
-            if old.hard == visit.hard && comes_close(way, old) {
-                old.of += 1;
-            }
-        }
-        for spawn in &mut new {
-            let is_visit = |id: &String| {
-                let mut visits = self.visits.iter();
-                visits.any(|it| it.id == *id && it.hard == spawn.hard)
-            };
-            let missed = before
-                .iter()
-                .filter(|(id, way)| is_visit(id) && comes_close(way, spawn));
-            spawn.of = 1 + missed.count() as u32;
-        }
-        let count = new.len();
-        self.foes.extend(new);
-        self.visits.push(visit);
-        self.find_groups();
-        count
-    }
-
-    fn find_groups(&mut self) {
-        self.foes
-            .sort_by_key(|foe| (foe.hard, foe.x, foe.y, foe.model));
-        for foe in &mut self.foes {
-            foe.group = 0;
-        }
-        let mut group = 0;
-        for first in 0..self.foes.len() {
-            if self.foes[first].group != 0 {
-                continue;
-            }
-            group += 1;
-            let mut open = vec![first];
-            while let Some(index) = open.pop() {
-                self.foes[index].group = group;
-                let (hard, place) = (
-                    self.foes[index].hard,
-                    (self.foes[index].x, self.foes[index].y),
-                );
-                let near = (0..self.foes.len()).filter(|&other| {
-                    let foe = &self.foes[other];
-                    foe.group == 0
-                        && foe.hard == hard
-                        && distance((foe.x, foe.y), place) <= SAME_GROUP
-                });
-                open.extend(near.collect::<Vec<_>>());
-            }
-        }
-        self.foes.sort_by_key(|foe| foe.group);
-    }
 }
 
 impl KnownKind {
@@ -1012,17 +959,6 @@ impl Stay {
             return false;
         };
         self.visit.hard = is_hard;
-        for spawn in &mut self.spawns {
-            spawn.hard = is_hard;
-            let first = (spawn.x, spawn.y);
-            if spawn
-                .way
-                .iter()
-                .all(|&point| distance(first, point) < PATROL)
-            {
-                spawn.way.clear();
-            }
-        }
         for kind in self.kinds.values_mut() {
             for numbers in &mut kind.stats {
                 numbers.hard = is_hard;
@@ -1241,22 +1177,19 @@ impl Stay {
                 // One that comes running to a fight says nothing about its place
                 if (!place.f && !is_after_us && place.hp == 100) || appeared {
                     foe.spawn = Some(self.spawns.len());
-                    self.spawns.push(Spawn {
+                    let first = Spawn {
                         model: kind.0,
                         name: name_of(kind.0),
                         level: kind.1,
-                        hard: false,
                         x: place.x,
                         y: place.y,
                         plane: place.p,
                         looks: place.r,
-                        way: Vec::new(),
-                        group: 0,
-                        seen: 1,
-                        of: 1,
                         walking: place.v > 0,
                         appeared,
-                    });
+                    };
+                    let way = Vec::new();
+                    self.spawns.push(FoeLog { first, way });
                 }
             }
             if is_after_us
@@ -1271,7 +1204,8 @@ impl Stay {
             if !foe.is_disturbed
                 && let Some(spawn) = foe.spawn.and_then(|index| self.spawns.get_mut(index))
             {
-                let last = spawn.way.last().copied().unwrap_or((spawn.x, spawn.y));
+                let last = spawn.way.last().copied();
+                let last = last.unwrap_or((spawn.first.x, spawn.first.y));
                 if distance(last, here) >= STEP && spawn.way.len() < MOST_POINTS {
                     spawn.way.push(here);
                 }

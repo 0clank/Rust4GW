@@ -2,14 +2,24 @@
 
 #![allow(clippy::unwrap_used)]
 
+use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use gw_core::*;
-use gw_record::world::{self, Added, Kind, KnownKind, MapSeen, NpcsOfMap, Question};
+use gw_record::world::{self, Added, Group, Kind, KnownKind, MapSeen, NpcsOfMap, Question};
 use gw_record::{EVERY, Recorder};
 use gw_sim::*;
+
+/// One recording. It has to be readable.
+fn add(home: &Path, recording: &Path) -> std::result::Result<Added, String> {
+    let added = world::add(home, &[recording.to_owned()], true)?;
+    match added.left_out.first() {
+        Some(error) => Err(error.clone()),
+        None => Ok(added),
+    }
+}
 
 /// A folder of the program that is gone after the test.
 struct Home(PathBuf);
@@ -30,7 +40,7 @@ impl Home {
             r#"{{"t":0,"is":"start","format":"Rust4GW recording","version":1,"clock":{clock},"bot":null,"file":null}}"#
         );
         fs::write(&path, format!("{start}\n{lines}")).unwrap();
-        world::add(&self.0, &path).unwrap()
+        add(&self.0, &path).unwrap()
     }
 
     fn path(&self, clock: u64) -> PathBuf {
@@ -129,15 +139,16 @@ fn a_fight_gives_the_place_and_the_numbers_of_a_foe() {
     watch(ms(9_000));
     assert!(sim.agent(foe).unwrap().unwrap().is_dead());
 
-    let added = world::add(&home.0, &path).unwrap();
-    assert_eq!((added.visits, added.new_places, added.new_kinds), (1, 1, 1));
+    let added = add(&home.0, &path).unwrap();
+    assert_eq!((added.visits, added.new_groups, added.new_kinds), (1, 1, 1));
     let map = home.map();
-    let spawn = &map.foes[0];
+    let group = &map.groups[0];
+    let spawn = &group.foes[0];
     assert_eq!(
-        (spawn.model, spawn.x, spawn.y, spawn.hard),
+        (spawn.model, spawn.x, spawn.y, group.hard),
         (77, 3_000, 400, true)
     );
-    assert_eq!((spawn.seen, spawn.of), (1, 1));
+    assert_eq!((group.seen, group.of), (1, 1));
     assert!(!spawn.walking && !spawn.appeared);
 
     let foes = home.foes();
@@ -187,7 +198,7 @@ fn the_place_of_a_foe_that_is_already_hurt_is_not_its_own() {
     let home = Home::new("hurt");
     let hurt = foe(0, 7, 5, r#""x":1000,"y":0"#).replace(r#""hp":100"#, r#""hp":40"#);
     let added = home.add(1, &(ARRIVED.to_owned() + &hurt));
-    assert_eq!((added.new_places, added.new_kinds), (0, 1));
+    assert_eq!((added.new_groups, added.new_kinds), (0, 1));
 }
 
 #[test]
@@ -195,48 +206,115 @@ fn the_same_recording_counts_only_once() {
     let home = Home::new("twice");
     let lines = ARRIVED.to_owned() + &foe(0, 7, 5, r#""x":1000,"y":0"#);
     assert_eq!(home.add(1, &lines).visits, 1);
-    let before = (home.map().foes, home.foes());
+    let before = (home.map().groups, home.foes());
     assert_eq!(home.add(1, &lines), Added::default());
-    assert_eq!((home.map().foes, home.foes()), before);
+    assert_eq!((home.map().groups, home.foes()), before);
 }
 
 #[test]
-fn a_second_visit_finds_the_places_again_and_adds_new_ones() {
+fn a_group_whose_foes_walk_about_and_change_stays_one_group() {
     let home = Home::new("again");
-    // Two of a kind side by side, and one far away
-    let first = ARRIVED.to_owned()
-        + &foe(0, 7, 5, r#""x":1000,"y":0"#)
-        + &foe(0, 8, 5, r#""x":1100,"y":0"#)
-        + &foe(0, 9, 5, r#""x":3000,"y":0"#);
-    home.add(1, &first);
-    // Other numbers, a little beside, one is missing, and one of another kind is new
-    let second = ARRIVED.to_owned()
-        + &foe(0, 17, 5, r#""x":1120,"y":10"#)
-        + &foe(0, 18, 5, r#""x":1010,"y":0"#)
-        + &foe(0, 19, 6, r#""x":1000,"y":0"#);
-    assert_eq!(home.add(2, &second).new_places, 1);
+    let stands = |foes: &[(u32, i32, i32)]| {
+        let line = |(agent, (model, x, y)): (usize, &(u32, i32, i32))| {
+            foe(0, 10 + agent as u32, *model, &format!(r#""x":{x},"y":{y}"#))
+        };
+        ARRIVED.to_owned() + &foes.iter().enumerate().map(line).collect::<String>()
+    };
+    let visits = [
+        // Three together, and one far away
+        [(5, 1_000, 0), (5, 1_200, 0), (6, 1_400, 0), (5, 3_000, 0)],
+        // All stand elsewhere, and of the three another one is of the other kind
+        [
+            (6, 1_300, 400),
+            (6, 1_500, 400),
+            (5, 1_700, 400),
+            (5, 2_900, 100),
+        ],
+    ];
+    assert_eq!(home.add(1, &stands(&visits[0])).new_groups, 2);
+    assert_eq!(home.add(2, &stands(&visits[1])).new_groups, 0);
+    // A fight began before all three were seen
+    assert_eq!(home.add(3, &stands(&visits[0][1..])).new_groups, 0);
 
     let map = home.map();
-    let mut places: Vec<_> = map
-        .foes
-        .iter()
-        .map(|it| (it.x, it.model, it.seen, it.of))
-        .collect();
-    places.sort();
-    // The new place could have been seen in the first visit too
+    let sizes = |group: &Group| (group.seen, group.of, group.foes.len());
     assert_eq!(
-        places,
-        [
-            (1_000, 5, 2, 2),
-            (1_000, 6, 1, 2),
-            (1_100, 5, 2, 2),
-            (3_000, 5, 1, 2)
-        ]
+        map.groups.iter().map(sizes).collect::<Vec<_>>(),
+        [(3, 3, 3), (3, 3, 1)]
     );
-    let group = |x| map.foes.iter().find(|it| it.x == x).unwrap().group;
-    assert_eq!(group(1_000), group(1_100));
-    assert_ne!(group(1_000), group(3_000));
-    assert_eq!(home.foes()[0].stats[0].seen, 5);
+    let group = &map.groups[0];
+    // The middles are 1200, 0 and 1500, 400 and 1300, 0
+    assert!((group.x - 4_000.0 / 3.0).abs() < 0.1, "{}", group.x);
+    assert!((group.y - 400.0 / 3.0).abs() < 0.1, "{}", group.y);
+    assert_eq!(group.sizes, BTreeMap::from([(2, 1), (3, 2)]));
+    let kinds: Vec<_> = group
+        .kinds
+        .iter()
+        .map(|((model, _), it)| (*model, it.count))
+        .collect();
+    assert_eq!(kinds, [(5, 4), (6, 4)]);
+    // As they really stood in one visit
+    let places: Vec<_> = group.foes.iter().map(|it| (it.model, it.x)).collect();
+    assert_eq!(places, [(5, 1_000), (5, 1_200), (6, 1_400)]);
+    assert_eq!(home.foes()[0].stats[0].seen, 7);
+    let count = home.sql("SELECT count(*) FROM foe_on_map WHERE map_name = 'Wajjun Bazaar'");
+    assert!(count.contains('4'), "{count}");
+}
+
+#[test]
+fn a_look_at_what_would_change_changes_nothing() {
+    let home = Home::new("look");
+    let near = ARRIVED.to_owned() + &foe(0, 7, 5, r#""x":1000,"y":0"#);
+    home.add(1, &near);
+    let file = home.0.join("world/world.db");
+    let logs = home
+        .0
+        .join(gw_record::VISITS_FOLDER)
+        .join("239 Wajjun Bazaar.json");
+    let before = (fs::read(&file).unwrap(), fs::read(&logs).unwrap());
+    let start = r#"{"t":0,"is":"start","format":"Rust4GW recording","version":1,"clock":2,"bot":null,"file":null}"#;
+    let more = near + &foe(0, 8, 5, r#""x":3000,"y":0"#);
+    fs::write(home.path(2), format!("{start}\n{more}")).unwrap();
+    fs::write(home.path(3), "no recording").unwrap();
+
+    let both = [home.path(2), home.path(3)];
+    let would = world::add(&home.0, &both, false).unwrap();
+    assert_eq!(
+        (would.visits, would.new_groups, would.left_out.len()),
+        (1, 1, 1)
+    );
+    let line =
+        "Wajjun Bazaar (239): 1 more visits, before 1 foes in 1 groups, then 2 foes in 2 groups";
+    assert_eq!(would.maps, [line]);
+    assert_eq!((fs::read(&file).unwrap(), fs::read(&logs).unwrap()), before);
+
+    assert_eq!(world::add(&home.0, &both, true).unwrap(), would);
+    assert_eq!(home.map().groups.len(), 2);
+}
+
+#[test]
+fn two_halves_of_a_group_are_not_counted_twice() {
+    let home = Home::new("halves");
+    let stand = |places: &[i32]| {
+        let line =
+            |(agent, x): (usize, &i32)| foe(0, 10 + agent as u32, 5, &format!(r#""x":{x},"y":0"#));
+        ARRIVED.to_owned() + &places.iter().enumerate().map(line).collect::<String>()
+    };
+    let groups = || {
+        let map = home.map();
+        let size = |group: &Group| (group.seen, group.usual_size(), group.foes.len());
+        map.groups.iter().map(size).collect::<Vec<_>>()
+    };
+    // Taken for two at first, then in one, and then apart again
+    home.add(1, &stand(&[1_000, 1_100, 1_900, 2_000]));
+    assert_eq!(groups(), [(1, 2, 2), (1, 2, 2)]);
+    home.add(2, &stand(&[1_000, 1_300, 1_700, 2_000]));
+    assert_eq!(groups(), [(2, 4, 4)]);
+    home.add(3, &stand(&[1_100, 1_200, 1_900, 2_000]));
+    assert_eq!(groups(), [(3, 4, 4)]);
+    // More than it ever had: another one beside it
+    home.add(4, &stand(&[1_000, 1_300, 1_700, 2_000, 2_700]));
+    assert_eq!(groups(), [(4, 4, 4), (1, 1, 1)]);
 }
 
 #[test]
@@ -249,8 +327,8 @@ fn a_visit_that_did_not_come_near_says_nothing_about_a_place() {
         &(ARRIVED.to_owned() + way + &foe(60_000, 7, 5, r#""x":13800,"y":0"#)),
     );
     home.add(2, ARRIVED);
-    let spawn = &home.map().foes[0];
-    assert_eq!((spawn.seen, spawn.of), (1, 1));
+    let group = &home.map().groups[0];
+    assert_eq!((group.seen, group.of), (1, 1));
 }
 
 #[test]
@@ -273,8 +351,9 @@ fn only_the_first_place_of_a_foe_counts() {
     home.add(1, &lines);
     let places: Vec<_> = home
         .map()
-        .foes
+        .groups
         .iter()
+        .flat_map(|it| &it.foes)
         .map(|it| (it.x, it.walking, it.appeared))
         .collect();
     assert_eq!(places, [(500, false, true), (4_000, true, false)]);
@@ -326,7 +405,10 @@ fn what_the_wiki_says_stays_and_is_compared_with_what_was_seen() {
     let seen = &home.foes()[0];
     assert_eq!(seen.name.as_deref(), Some("Mantid Drone"));
     assert!(drones.iter().any(|it| Some(it.id) == seen.foe));
-    assert_eq!(home.map().foes[0].name.as_deref(), Some("Mantid Drone"));
+    assert_eq!(
+        home.map().groups[0].foes[0].name.as_deref(),
+        Some("Mantid Drone")
+    );
     let report = world::report(&home.0).unwrap();
     assert!(report.contains("health 680 (by its level 680)"), "{report}");
     assert!(
@@ -350,13 +432,13 @@ fn a_database_that_cannot_be_read_is_left_as_it_is() {
     home.change("PRAGMA user_version = 99");
     let file = home.0.join("world/world.db");
     let newer = fs::read(&file).unwrap();
-    let error = world::add(&home.0, &home.path(1)).unwrap_err();
+    let error = add(&home.0, &home.path(1)).unwrap_err();
     assert!(error.contains("another version"), "{error}");
     assert_eq!(fs::read(&file).unwrap(), newer);
 
     let text = "no database, but long enough to be looked at ".repeat(50);
     fs::write(&file, &text).unwrap();
-    let error = world::add(&home.0, &home.path(1)).unwrap_err();
+    let error = add(&home.0, &home.path(1)).unwrap_err();
     assert!(error.contains("world.db"), "{error}");
     assert_eq!(fs::read_to_string(&file).unwrap(), text);
 }
@@ -371,10 +453,7 @@ fn a_recording_that_is_in_already_does_not_touch_the_file() {
     );
     let file = home.0.join("world/world.db");
     let before = fs::read(&file).unwrap();
-    assert_eq!(
-        world::add(&home.0, &home.path(1)).unwrap(),
-        Added::default()
-    );
+    assert_eq!(add(&home.0, &home.path(1)).unwrap(), Added::default());
     assert!(fs::read(&file).unwrap() == before);
 }
 
@@ -420,7 +499,7 @@ fn recordings_of_before_these_numbers_can_still_be_used() {
 {"t":0,"is":"seen","agent":7,"side":"foe","model":5,"level":17,"profession":null,"boss":false}
 {"t":0,"is":"places","all":[{"a":1,"x":0,"y":0,"hp":100,"en":100},{"a":7,"x":900,"y":0,"hp":100}]}
 {"t":100,"is":"pla"#;
-    assert_eq!(home.add(1, lines).new_places, 1);
+    assert_eq!(home.add(1, lines).new_groups, 1);
     let report = world::report(&home.0).unwrap();
     assert!(report.contains("Wajjun Bazaar (239), 1 visits"), "{report}");
     assert!(report.contains("MISSING: health, attack time"), "{report}");
@@ -452,19 +531,25 @@ fn a_patrol_is_followed_until_the_fight_and_met_again_on_its_way() {
         + &walks(8, &[(2_250, ""), (2_000, "")]);
     home.add(1, &lines);
     let map = home.map();
-    let of = |model| map.foes.iter().find(|it| it.model == model).unwrap();
+    let of = |model| {
+        let mut groups = map.groups.iter();
+        groups.find(|it| it.foes[0].model == model).unwrap()
+    };
     assert_eq!(
-        (of(5).x, of(5).way.as_slice()),
-        (4_000, &[(3_750, 0), (3_500, 0)][..])
+        (of(5).foes[0].x, of(5).way.as_slice()),
+        (4_000, &[(4_000, 0), (3_750, 0), (3_500, 0)][..])
     );
     assert_eq!(of(6).way, []);
 
     // Not near its first place, but on its way
     let added = home.add(2, &(ARRIVED.to_owned() + &far(3_450)));
-    assert_eq!(added.new_places, 0);
+    assert_eq!(added.new_groups, 0);
     let map = home.map();
-    let patrol = map.foes.iter().find(|it| it.model == 5).unwrap();
-    assert_eq!((patrol.x, patrol.seen, patrol.way.len()), (4_000, 2, 2));
+    let patrol = map.groups.iter().find(|it| it.foes[0].model == 5).unwrap();
+    assert_eq!(
+        (patrol.foes[0].x, patrol.seen, patrol.way.len()),
+        (4_000, 2, 3)
+    );
 }
 
 #[test]
@@ -573,8 +658,8 @@ fn reading_all_again_forgets_nothing_that_cannot_be_read_again() {
     // Numbers that an older version has worked out wrongly
     home.change("UPDATE seen_stats SET seen = 9");
     assert_eq!(home.foes()[0].stats[0].seen, 9);
-    let added = world::add_again(&home.0).unwrap();
-    assert_eq!((added.visits, added.new_places), (1, 1));
+    let added = world::add_again(&home.0, true).unwrap();
+    assert_eq!((added.visits, added.new_groups), (1, 1));
     assert_eq!(home.foes()[0].stats[0].seen, 1);
     assert_eq!((home.drones(), home.map().visits.len()), (known, 1));
 
@@ -583,21 +668,21 @@ fn reading_all_again_forgets_nothing_that_cannot_be_read_again() {
         2,
         &(ARRIVED.to_owned() + &foe(0, 7, 5, r#""x":1000,"y":0"#)),
     );
-    let error = world::add_again(&home.0).unwrap_err();
+    let error = world::add_again(&home.0, true).unwrap_err();
     assert!(error.contains("1 visits of Wajjun Bazaar"), "{error}");
     assert_eq!(home.map().visits.len(), 2);
 }
 
 #[test]
-fn the_walk_of_the_player_is_in_the_logs_and_not_in_the_database() {
-    let home = Home::new("walks");
+fn each_visit_is_in_the_logs_and_not_in_the_database() {
+    let home = Home::new("visits");
     let goes = |x: i32| {
         format!(r#"{{"t":1000,"is":"places","all":[{{"a":1,"x":{x},"y":7,"hp":100}}]}}"#) + "\n"
     };
     let there = |x: i32| foe(1_000, 7, 5, &format!(r#""x":{x},"y":0"#));
     let file = home
         .0
-        .join(gw_record::WALKS_FOLDER)
+        .join(gw_record::VISITS_FOLDER)
         .join("239 Wajjun Bazaar.json");
     let walks = || {
         let walks: serde_json::Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
@@ -614,22 +699,22 @@ fn the_walk_of_the_player_is_in_the_logs_and_not_in_the_database() {
     assert!(first[1].ends_with("[9000,7]]"), "{first:?}");
 
     home.add(3, &(ARRIVED.to_owned() + &goes(9_000) + &there(12_900)));
-    let spawn = home.map().foes[0].clone();
-    assert_eq!((spawn.seen, spawn.of), (1, 2));
+    let group = home.map().groups[0].clone();
+    assert_eq!((group.seen, group.of), (1, 2));
 
     // Without the files it is still known how often it was there
     fs::remove_file(&file).unwrap();
     home.add(4, &(ARRIVED.to_owned() + &goes(9_500)));
-    let spawn = home.map().foes[0].clone();
-    assert_eq!((spawn.seen, spawn.of), (1, 3));
+    let group = home.map().groups[0].clone();
+    assert_eq!((group.seen, group.of), (1, 3));
     assert_eq!(walks().len(), 1);
 
     // The recordings have them all, and no visit counts again
     let all = world::recordings(&home.0).unwrap();
-    assert_eq!(world::add_all(&home.0, &all).unwrap().visits, 0);
+    assert_eq!(world::add(&home.0, &all, true).unwrap().visits, 0);
     assert_eq!(walks().len(), 4);
-    let spawn = home.map().foes[0].clone();
-    assert_eq!((spawn.seen, spawn.of), (1, 3));
+    let group = home.map().groups[0].clone();
+    assert_eq!((group.seen, group.of), (1, 3));
     let tables = home.sql("SELECT group_concat(name) FROM sqlite_master WHERE type = 'table'");
     assert!(!tables.contains("visit_point"), "{tables}");
 }
@@ -664,14 +749,15 @@ fn a_question_gets_only_what_was_asked_for() {
 
     let all = ask(None, None, None).unwrap();
     assert!(
-        all.contains("Mount Qinkai (200), hard mode: 1 visits, 1 groups"),
+        all.contains("Mount Qinkai (200), hard mode: 1 visits, 1 foes in 1 groups"),
         "{all}"
     );
     assert!(!all.contains("680"), "{all}");
 
-    // One of the two foes was there in only one of two visits
+    // One of the two foes was there in only one of two visits. The middles are 1100 and 1000
     let bazaar = ask(Some("wajjun"), None, None).unwrap();
-    let group = "Group 1, hard mode: 1.5 foes in a visit, at 1100, 0 within 100: 1.5 model 5";
+    let group = "Group 1, hard mode: 2 foes at 1050, 0, in 2 of 2 visits, 50 away on average. 1.5 model 5 of level 25. \
+                 Foes in visits: 1 in 1, 2 in 1";
     assert!(bazaar.contains(group), "{bazaar}");
     assert!(
         !bazaar.contains("Qinkai") && !bazaar.contains("model 6"),
@@ -845,7 +931,7 @@ fn a_foe_gets_its_name_when_that_becomes_known() {
     home.change(
         "INSERT INTO foe (id, name, model, source) VALUES (3, 'Mantid Drone', 4219, 'here')",
     );
-    world::add_again(&home.0).unwrap();
+    world::add_again(&home.0, true).unwrap();
     let seen = &home.foes()[0];
     assert_eq!(
         (seen.name.as_deref(), seen.foe),
@@ -955,9 +1041,14 @@ fn nobody_of_the_last_map_is_counted_to_the_next_one() {
         .replace("60510", "700")
         .replace("\"model\":5", "\"model\":6");
     let added = home.add(1, &(ARRIVED.to_owned() + &first + &between + &next));
-    assert_eq!((added.visits, added.new_places), (2, 2));
+    assert_eq!((added.visits, added.new_groups), (2, 2));
     let map = world::map(&home.0, 200).unwrap().unwrap();
-    let models: Vec<_> = map.foes.iter().map(|it| it.model).collect();
+    let models: Vec<_> = map
+        .groups
+        .iter()
+        .flat_map(|it| &it.foes)
+        .map(|it| it.model)
+        .collect();
     assert_eq!(models, [6]);
 }
 
@@ -1037,10 +1128,10 @@ fn npcs_of_several_visits_are_put_together_with_their_dialogs_and_prices() {
     assert!(ask("nobody").is_err());
 
     // Again from the recordings gives the same, and without one of them nothing is changed
-    world::add_again(&home.0).unwrap();
+    world::add_again(&home.0, true).unwrap();
     assert_eq!(home.npcs().npcs, file.npcs);
     fs::remove_file(home.path(2)).unwrap();
-    assert!(world::add_again(&home.0).is_err());
+    assert!(world::add_again(&home.0, true).is_err());
     assert_eq!(home.npcs().npcs, file.npcs);
 }
 

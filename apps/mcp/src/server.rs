@@ -333,7 +333,7 @@ impl Server {
     #[tool(
         description = "Ask the database world/world.db anything with SQL: foes, areas, maps with their ground, recorded numbers and \
         places, skills with their effects, gear and NPCs. Read the tables with .schema first. What was recorded is in the tables \
-        seen_, spawn, visit and npc, and is written by recordings only"
+        seen_, spawn_, visit and npc, and is only changed by adding recordings. foe_on_map has the foes of a map, each once"
     )]
     fn world_sql(&self, Parameters(it): Parameters<WorldSql>) -> Answer {
         let answer = world::sql(&self.home, &it.sql, it.change.unwrap_or(false))?;

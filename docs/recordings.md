@@ -61,8 +61,8 @@ like one.
 
 The walkable ground of a map is written 3 s after it has loaded, as `logs/ground/<number> <name>.json`, if there is no such file yet: the
 pieces, which of them are linked, and the ways out. To have it written again, delete the file and visit the map while recording.
-The database takes over the new one. Once it is in there, the file can go: the ground stays in the database, about 290 KB for a map
-like Wajjun Bazaar.
+It goes into the database together with a recording of that map, by hand like everything. Then the file can go: the ground stays in
+the database, about 290 KB for a map like Wajjun Bazaar.
 
 While a map loads, the game already gives its number, but still the agents and the clock of the last one. Such a moment is left
 out when a recording is added to the database.
@@ -79,16 +79,18 @@ The energy of heroes of other players cannot be read. For several accounts, reco
 
 ## Maps, foes and NPCs
 
-After each recorded run, the window and `mcp record` add what the run tells to one SQLite file, `world/world.db`. It has everything
-that a simulation needs, and grows with every run. The tables are linked, and each has a note on what it is for
+`world/world.db`, one SQLite file, has everything that a simulation needs, and each thing only once. A run never changes it: runs
+only write to `logs`, and somebody adds a recording by hand, see below. The tables are linked, and each has a note on what it is for
 (`crates/gw-record/src/world/schema.sql`):
 
 | Tables | Content |
 |---|---|
-| `spawn`, `spawn_point` | Each place where a foe was first seen: kind, position, direction, group, and the way it walked until a fight began. Nothing after the pull is kept. `spawn` also says in how many visits it was there, of those that came close |
+| `spawn_group` | Foes that stand together, found again in each visit: the middle on average, how far it varies, and in how many visits it was there, of those that came close |
+| `spawn` | Each foe of a group once, as they stood in one visit with the usual number of them. The view `foe_on_map` has them with map, group and name |
+| `spawn_kind`, `spawn_size`, `spawn_point` | How many of each kind a group had, because the game can choose others each time, how many foes in how many visits, and its patrol until a fight begins. Nothing after the pull is kept |
 | `seen_foe`, `seen_stats`, `seen_value`, `seen_skill` | What was measured of a foe, with its own numbers for each map, mode and level, because the same foe can be stronger elsewhere: maximum health, attack time, speed in a fight and on patrol, the distance at which it notices the party, how its attacks ended and how much they took from the player, and its skills with how often and how soon again. `measure` explains each number |
 | `ground_piece`, `ground_link`, `ground_exit` | The walkable ground of a map, as pieces with walls on their left and right. From the file in `logs/ground` |
-| `visit`, `npc_visit` | Which stays on a map are in already, so that none counts twice. Where the player went is not in the database: it is in `logs/walks`, one file for each map, made from the recordings and made again if it is deleted while they are still there |
+| `visit`, `npc_visit` | Which stays on a map are in already, so that none counts twice. What each visit was like is in `logs/visits`, see below |
 | `npc`, `npc_page`, `npc_offer`, `npc_ware`, `quest` | All NPCs, also in outposts: name, model, level, place, each page of the dialog that somebody has opened, with the numbers that a bot sends as answers and the quests they are about, and what they sell. The prices are the lowest and the highest gold that was asked for `pieces` of it. Merchants sell for twice the value. Collectors and crafters want items and materials, which the game does not tell here, so they have no price: look at the text |
 | `foe` and those that begin with `foe_` | What the wiki says about a foe: levels, armor, attributes, skills, weaknesses and where it is. `seen_foe.foe` leads to it |
 | `boss_place` | Where 857 bosses stand on the map of the world, their German name and their elite skill, from [gw1-database](https://github.com/build-wars/gw1-database) of 2019 (MIT). These are not the X and Y of a bot, and the way from one to the other is not worked out yet. The map is in `area_foe` |
@@ -98,9 +100,19 @@ that a simulation needs, and grows with every run. The tables are linked, and ea
 | `level`, `rule`, `profession`, `body_part` | Health, armor and damage by level, and the formulas of a fight |
 | `skill_number`, `area_foes`, `seen_usual`, `skill_against_foe` | Views: ready-made questions that join the others |
 
-`cargo run -p mcp --release -- world` adds all recordings that are not in yet, also old ones, and shows what is known and what is
-missing for each foe. The game does not have to run. With `--again` it works out everything anew, for after an update that reads
-recordings better. What is from the wiki stays, and nothing is changed if a recording is gone.
+Recordings are added by hand, and first you see what would change:
+
+```bash
+cargo run -p mcp --release -- world "logs/recordings/2026-12-23_21-54-00.806_Mantids_10828.jsonl"
+cargo run -p mcp --release -- world "logs/recordings/2026-12-23_21-54-00.806_Mantids_10828.jsonl" --save
+```
+
+Several files can be named. `--all` takes all that are not in yet, and `--again` works out everything anew, for after an update that
+reads recordings better: what is from the wiki stays, and nothing is changed if a recording is gone. Without any of them, `world`
+shows what is known and what is missing for each foe. The game does not have to run.
+
+With `--save` it also writes `logs/visits/<number> <name>.json`: each visit of the map by itself, with the way of the player, and the
+first place and the way of each foe until the fight. It is for drawing maps, and is made again from the recordings if it is deleted.
 
 `cargo run -p mcp --release -- facts` answers the usual questions:
 
@@ -128,7 +140,7 @@ The MCP server has the same as `world_facts` and `world_sql`. The skill `/update
 database up to date.
 
 Git cannot merge two versions of the database. If two branches changed it, take one of them whole (`git checkout --theirs
-world/world.db`) and add the recordings again with `world`: those that are in already do not count twice. What was changed by
+world/world.db`) and add the recordings again with `world --all --save`: those that are in already do not count twice. What was changed by
 hand on the other side has to be done again. Each commit of it is a full copy, about 1.5 MB, so commit it only when there is
 something new. A run that brings nothing new does not touch the file.
 

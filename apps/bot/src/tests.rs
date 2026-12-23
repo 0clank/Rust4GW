@@ -1628,7 +1628,6 @@ fn a_run_is_recorded_only_if_the_user_wants_it() {
         (&last["is"], &last["error"]),
         (&"end".into(), &serde_json::Value::Null)
     );
-    // What it tells about the map is kept too
-    let map = gw_record::world::map(&window.home.0, 1).unwrap().unwrap();
-    assert_eq!(map.visits.len(), 1);
+    // The database is only changed by hand
+    assert!(!window.home.0.join("world").exists());
 }
