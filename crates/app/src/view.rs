@@ -7,17 +7,17 @@ use std::time::Duration;
 use async_channel::Receiver;
 use gpui::{
     AnyElement, App, Context, Div, FocusHandle, FollowMode, KeyBinding, KeyDownEvent,
-    ListAlignment, ListState, Role, ScrollHandle, Stateful, Window, actions, div, list, prelude::*,
-    px, rgb,
+    ListAlignment, ListState, Role, ScrollHandle, SharedString, Stateful, Window, actions, div,
+    list, prelude::*, px, rgb,
 };
 use gw_core::{ClientId, Level};
-use gw_json::Mistake;
 use gw_json::teams::Teams;
+use gw_json::{ItemChoices, Mistake};
 
 use crate::bots::{BotFile, BotState};
 use crate::hub::{Client, Hub};
 use crate::log::{Line, clock};
-use crate::settings::{DistrictChoice, GameChoice, ModeChoice};
+use crate::settings::{DistrictChoice, GameChoice, ModeChoice, Side};
 use crate::style::{self, Look, button, heading, pressable, row};
 use crate::worker::Message;
 
@@ -359,7 +359,7 @@ impl HubView {
             )
     }
 
-    fn settings_panel(&self, cx: &Context<Self>) -> Div {
+    fn settings_panel(&self, cx: &Context<Self>) -> impl IntoElement {
         let modes = [(ModeChoice::Normal, "Normal"), (ModeChoice::Hard, "Hard")];
         let modes = modes.into_iter().map(|(mode, label)| {
             switch(label, label, self.hub.mode() == mode)
@@ -387,6 +387,9 @@ impl HubView {
         ];
         let choices = || div().flex().flex_wrap().gap_1();
         panel()
+            .id("settings-panel")
+            .max_h(px(330.))
+            .overflow_y_scroll()
             .flex()
             .flex_col()
             .gap_2()
@@ -397,6 +400,105 @@ impl HubView {
             .child(choices().children(districts))
             .child("Bots may use")
             .child(choices().children(uses))
+            .children(self.item_settings(cx))
+            .child(heading("Files").mt_1())
+            .child(
+                choices().child(
+                    switch(
+                        "run-log",
+                        "Write each run to logs/runs",
+                        self.hub.writes_runs(),
+                    )
+                    .on_click(Self::on_press(cx, Hub::switch_run_log)),
+                ),
+            )
+    }
+
+    /// What may be done with the items in the bags.
+    fn item_settings(&self, cx: &Context<Self>) -> Vec<Div> {
+        let items = self.hub.items();
+        let permitted = items.permitted;
+        let item_switch = |id, label, is_on, change: fn(&mut ItemChoices)| {
+            switch(id, label, is_on)
+                .on_click(Self::on_press(cx, move |hub| hub.change_items(change)))
+        };
+        let uses = [
+            item_switch("identify", "Identify", permitted.identify, |items| {
+                items.permitted.identify ^= true;
+            }),
+            item_switch("salvage", "Salvage", permitted.salvage, |items| {
+                items.permitted.salvage ^= true;
+            }),
+            item_switch("sell", "Sell and buy", permitted.sell, |items| {
+                items.permitted.sell ^= true;
+            }),
+            item_switch("store", "Store", permitted.store, |items| {
+                items.permitted.store ^= true;
+            }),
+        ];
+        let more = [
+            item_switch(
+                "every-run",
+                "Identify and salvage before every run",
+                items.every_run,
+                |items| items.every_run ^= true,
+            ),
+            item_switch("sort", "Sort the bags", items.sort, |items| {
+                items.sort ^= true;
+            }),
+        ];
+        let bags = (1..=5u8).map(|bags| {
+            let label = bags.to_string();
+            choice(("bags", bags.into()), label, items.bags == bags)
+                .on_click(Self::on_press(cx, move |hub| {
+                    hub.change_items(|items| items.bags = bags)
+                }))
+        });
+        let files = self.hub.loot_files().into_iter().enumerate();
+        let files = files.map(|(place, (name, is_chosen))| {
+            choice(("loot-file", place as u64), name.clone(), is_chosen)
+                .on_click(Self::on_press(cx, move |hub| hub.choose_loot_file(&name)))
+        });
+        let show = button(
+            "show-items",
+            "Show what would happen to my items",
+            Look::Plain,
+            self.hub.can_show_items(),
+        )
+        .on_click(Self::on_press(cx, Hub::show_items));
+        let choices = || div().flex().flex_wrap().gap_1();
+        vec![
+            heading("Your items, when the bags are too full for a run").mt_1(),
+            div().child("Bots may. What is sold or salvaged is gone for good"),
+            choices().children(uses),
+            div().child("Each kind of item is treated as this file in conf/loot says"),
+            choices().children(files),
+            choices().child(show),
+            choices().children(more),
+            div().child("How many bags they may touch, from the first one"),
+            choices().children(bags),
+        ]
+    }
+
+    /// The variants of a bot, if it has some.
+    fn variants(&self, bot: &BotFile, cx: &Context<Self>) -> Option<Div> {
+        if bot.variants.is_empty() {
+            return None;
+        }
+        let chosen = self.hub.variant();
+        let as_it_is = switch("no-variant", "As it is", chosen.is_none())
+            .on_click(Self::on_press(cx, |hub| hub.choose_variant(None)));
+        let variants = bot.variants.iter().enumerate().map(|(place, name)| {
+            let is_chosen = chosen == Some(name);
+            let name = name.clone();
+            choice(("variant", place as u64), name.clone(), is_chosen)
+                .on_click(Self::on_press(cx, move |hub| {
+                    hub.choose_variant(Some(&name))
+                }))
+        });
+        let choices = div().flex().flex_wrap().gap_1();
+        let panel = panel().flex().flex_col().gap_2().child(heading("Variant"));
+        Some(panel.child(choices.child(as_it_is).children(variants)))
     }
 
     /// Steps of the selected campaign, and the user's team for a bot that brings it.
@@ -422,6 +524,17 @@ impl HubView {
             };
             let clear = button("clear", label, Look::Plain, can_change)
                 .on_click(Self::on_press(cx, Hub::clear_checkmarks));
+            lines.push(heading("Side in Factions, for steps of one side").into_any_element());
+            let sides = [
+                ("no-side", "None", None),
+                ("luxon", "Luxon", Some(Side::Luxon)),
+                ("kurzick", "Kurzick", Some(Side::Kurzick)),
+            ];
+            let sides = sides.into_iter().map(|(id, label, side)| {
+                switch(id, label, self.hub.side() == side)
+                    .on_click(Self::on_press(cx, move |hub| hub.choose_side(side)))
+            });
+            lines.push(div().flex().gap_1().children(sides).into_any_element());
             let title = heading("Steps. Press one to go on with it").flex_1();
             let title = div().mt_1().flex().items_center().child(title).child(clear);
             lines.push(title.into_any_element());
@@ -440,11 +553,20 @@ impl HubView {
                 (false, false) => "",
             };
             let index = step.index;
-            row(("step", place), step.is_next)
+            let label = match step.is_last {
+                true => "Stops after it",
+                false => "Stop after it",
+            };
+            let last = choice(("last-step", place as u64), label, step.is_last)
+                .on_click(Self::on_press(cx, move |hub| hub.switch_last_step(index)));
+            let step = row(("step", place), step.is_next)
+                .flex_1()
+                .min_w_0()
                 .child(div().flex_1().min_w_0().truncate().child(step.label))
                 .child(div().flex_none().text_xs().child(state))
-                .on_click(Self::on_press(cx, move |hub| hub.go_on_with(index)))
-                .into_any_element()
+                .on_click(Self::on_press(cx, move |hub| hub.go_on_with(index)));
+            let line = div().flex_none().flex().items_center().child(step);
+            line.child(last).into_any_element()
         }));
         let extras = panel()
             .id("bot-extras")
@@ -578,10 +700,17 @@ impl Render for HubView {
                     .child(self.client_header(cx))
                     .children(self.show_settings.then(|| self.settings_panel(cx)))
                     .children(self.hub.bot().map(bot_panel))
+                    .children(self.hub.bot().and_then(|bot| self.variants(bot, cx)))
                     .children(self.hub.bot().and_then(|bot| self.bot_extras(bot, cx)))
                     .child(self.log_panel(cx)),
             )
     }
+}
+
+/// One of several to choose from, whose number is only known now.
+fn choice(id: (&'static str, u64), label: impl Into<SharedString>, is_on: bool) -> Stateful<Div> {
+    let look = if is_on { Look::On } else { Look::Plain };
+    button(id, label, look, true).aria_selected(is_on)
 }
 
 /// A button for something that is on or off.
