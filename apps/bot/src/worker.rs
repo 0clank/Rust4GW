@@ -11,8 +11,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use async_channel::Sender;
 use gw_core::{
-    Bot, ClientId, ClientInfo, Clients, Control, Error, Event, Level, Login, MapId, Result,
-    Session, SkillId,
+    Bot, ClientId, ClientInfo, Clients, Command, Control, Error, Event, Level, Login, MapId,
+    Result, Session, SkillId,
 };
 use gw_json::format::Faction;
 use gw_json::setup::{LOOT_FOLDER, TEAMS_FILE};
@@ -29,6 +29,7 @@ use crate::recording::Recording;
 use crate::runlog::RunLog;
 use crate::settings::GameChoice;
 use crate::together::{ShowAgain, TeamBot, TeamJob};
+use crate::whispers::{Seen, Watcher};
 use crate::wiki::{self, Fetch, Loaded};
 
 /// One way to the game clients, used by several workers at once.
@@ -55,6 +56,12 @@ pub enum Message {
     Started {
         program: PathBuf,
         result: Result<ClientId>,
+    },
+    /// A command for which no bot is needed was handed over, or could not be.
+    Sent {
+        client: ClientId,
+        command: Command,
+        result: Result<()>,
     },
     /// Something about a skill.
     Skill(Loaded),
@@ -126,6 +133,7 @@ pub struct CampaignJob {
 #[derive(Clone)]
 pub struct Workers {
     pub messages: Sender<Message>,
+    pub whispers: Seen,
 }
 
 impl Workers {
@@ -204,6 +212,20 @@ impl Workers {
         });
     }
 
+    /// Sends one command, without any bot.
+    pub fn send(&self, client: ClientId, clients: SharedClients, command: Command) {
+        self.work("command", move || {
+            let send = || clients.open(client)?.send(&command);
+            let result =
+                catch_unwind(AssertUnwindSafe(send)).unwrap_or_else(|panic| Err(crashed(&*panic)));
+            Message::Sent {
+                client,
+                command,
+                result,
+            }
+        });
+    }
+
     /// Loads pictures and descriptions of skills into this folder.
     pub fn load_skills(&self, ids: Vec<SkillId>, data: PathBuf, fetch: Arc<Fetch>) {
         let messages = self.messages.clone();
@@ -239,12 +261,14 @@ impl Workers {
             let _ = messages.send_blocking(Message::Run { client, at, news });
         };
         let say_failed = say.clone();
+        let seen = self.whispers.clone();
         let name = format!("bot on client {}", client.0);
         let started = thread::Builder::new().name(name).spawn(move || {
             // `None` until the bot has begun
             let time = Cell::new(None);
             let log = RefCell::new(start_log(&job, &say));
             let recording = start_recording(&job, &say);
+            let watcher = start_watcher(&job, &seen, &say);
             let hears = |at, news| {
                 if let (Some(recording), News::Reported(event)) = (&recording, &news) {
                     recording.hears(event);
@@ -268,6 +292,12 @@ impl Workers {
                 });
             let result = result.unwrap_or_else(|panic| Err(crashed(&*panic)));
             let at = time.get().unwrap_or_default();
+            if let Some(Err(error)) = watcher.map(Watcher::end) {
+                say(
+                    at,
+                    warning(format!("The taskbar cannot show whispers: {error}")),
+                );
+            }
             if let Some(Err(error)) = recording.map(|recording| recording.end(&result)) {
                 say(
                     at,
@@ -343,6 +373,23 @@ fn start_recording(job: &Job, say: &dyn Fn(Duration, News)) -> Option<Recording>
         }
         Err(error) => {
             let text = format!("The run cannot be recorded: {error}");
+            say(Duration::ZERO, warning(text));
+            None
+        }
+    }
+}
+
+/// Without it the run is played all the same.
+fn start_watcher(job: &Job, seen: &Seen, say: &dyn Fn(Duration, News)) -> Option<Watcher> {
+    if !job.choices.general.flash_whispers || job.team.is_some() {
+        return None;
+    }
+    let start = || Watcher::start(&job.clients, job.client, seen, job.is_repeat);
+    let result = catch_unwind(AssertUnwindSafe(start));
+    match result.unwrap_or_else(|panic| Err(crashed(&*panic))) {
+        Ok(watcher) => Some(watcher),
+        Err(error) => {
+            let text = format!("The taskbar cannot show whispers: {error}");
             say(Duration::ZERO, warning(text));
             None
         }

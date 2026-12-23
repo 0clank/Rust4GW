@@ -95,6 +95,7 @@ fn begin(
 ) -> Result<()> {
     setup.check(&play.session)?;
     setup.make_room(&play.session)?;
+    setup.apply_general(&play.session)?;
     // Not before the bags are cleared, which can lead to another town
     if let Some(outpost) = stay_in
         && can_stay_in(play, outpost, faction)?

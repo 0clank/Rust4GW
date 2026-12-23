@@ -93,6 +93,7 @@ impl Cpu {
             Mnemonic::Cmp => self.calculate(memory, &i, false, u32::wrapping_sub),
             Mnemonic::Xor => self.calculate(memory, &i, true, |a, b| a ^ b),
             Mnemonic::Add => self.calculate(memory, &i, true, u32::wrapping_add),
+            Mnemonic::Sub => self.calculate(memory, &i, true, u32::wrapping_sub),
             Mnemonic::And => self.calculate(memory, &i, true, |a, b| a & b),
             Mnemonic::Cld => {}
             Mnemonic::Shl => self.calculate(memory, &i, true, |a, b| a << b),

@@ -43,6 +43,8 @@ impl FakeGame {
     pub const UI_MESSAGE: u32 = 0x0050_B000;
     pub const TRADER_START: u32 = 0x0046_0000;
     pub const DRAWING_START: u32 = 0x0047_0000;
+    /// The function that writes a line into the chat.
+    pub const CHAT_LOG: u32 = 0x0048_0000;
     /// The last answer of a trader in the block: its number, item and price.
     pub const QUOTE: u32 = FakeMemory::CODE + 0x1008;
     /// Of the code that was put into the game.
@@ -87,6 +89,10 @@ impl FakeGame {
         // GWA2_Assembly.au3: AssemblerCreateRenderingMod. `add esp,4` and the begin of a `cmp`
         let drawing = [0x83, 0xC4, 0x04, 0x83, 0x3D];
         memory.memory.add(Self::DRAWING_START, drawing);
+        // A usual begin of a function: `push ebp`, `mov ebp,esp`, `sub esp,0x10`
+        let mut chat_log = [0x90; 0x40];
+        put(&mut chat_log, 0, [0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x10]);
+        memory.memory.add(Self::CHAT_LOG, chat_log);
         let game = Self { memory };
         for (address, value) in [
             (0x1000, Self::CONTEXT),
@@ -153,6 +159,7 @@ impl FakeGame {
             increase_attribute: Ok(0x0050_6000).into(),
             decrease_attribute: Ok(0x0050_7000).into(),
             enter_mission: Ok(0x0050_E000).into(),
+            player_status: Ok(0x0050_F000).into(),
             dialogs: DialogAddresses {
                 ui_message: Ok(Self::UI_MESSAGE).into(),
                 validate_async_decode_str: Ok(0x0050_C000).into(),
@@ -167,6 +174,7 @@ impl FakeGame {
             },
             drawing_start: Ok(Self::DRAWING_START).into(),
             drawing_return: Ok(Self::DRAWING_START + 0xA).into(),
+            chat_log: Ok(Self::CHAT_LOG).into(),
         };
         change(&mut for_commands);
         let memory = self.memory.clone();

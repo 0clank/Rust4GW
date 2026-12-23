@@ -7,7 +7,7 @@ use gw_api::travel::Districts;
 use gw_core::{Difficulty, District, Login};
 use gw_json::format::Faction;
 use gw_json::setup::LOOT_FILE;
-use gw_json::{Allowed, Choices, ItemChoices};
+use gw_json::{Allowed, Choices, GeneralOptions, ItemChoices};
 use serde::{Deserialize, Serialize};
 
 /// Which game the window looks at.
@@ -172,6 +172,8 @@ pub struct Settings {
     /// The consumables that bots may use.
     // BotsHub.au3: run.use_consets, run.use_legionnaire, run.consume_consumables
     pub allowed: Allowed,
+    /// What is done for every bot.
+    pub general: GeneralOptions,
     /// What may be done with the items in the bags.
     pub items: ItemChoices,
     /// The name of a file in `conf/loot`. `None`: the default one.
@@ -206,6 +208,7 @@ impl Settings {
         };
         Choices {
             allowed: self.allowed,
+            general: self.general,
             items: self.items,
             loot_file: self.loot_file().to_owned(),
             ..Choices::new(self.district.districts(), mode)

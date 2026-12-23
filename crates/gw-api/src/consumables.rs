@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use std::time::Duration;
 
 use gw_core::{
-    ActiveEffect, BagIndex, Command, Error, HeroIndex, Instance, Item, MapId, Member, ModelId,
+    ActiveEffect, Bag, BagIndex, Command, Error, HeroIndex, Instance, Item, MapId, Member, ModelId,
     Result, Session, SkillId,
 };
 use gw_data::item_kinds::{CONSETS, OWN_MORALE, SUMMONING_STONES, TEAM_MORALE};
@@ -189,17 +189,26 @@ struct Boost {
     uses: u32,
 }
 
+/// Effects that are looked at together.
+#[derive(Debug, Default)]
+struct Upkeep {
+    boosts: Vec<Boost>,
+    looked_at: Option<Duration>,
+    /// The map and how long the player was there at the last look.
+    on_map: Option<(MapId, Duration)>,
+}
+
 /// The consumables of a run. Uses them again when their effects end.
 #[derive(Debug)]
 pub struct Consumables {
-    boosts: Vec<Boost>,
+    /// Those that the bot asks for.
+    bot: Upkeep,
+    /// Those that the user wants in every bot.
+    always: Upkeep,
     /// Whether, and how much, items against the death penalty are wanted.
     morale: Option<Need>,
     saved: Vec<Saved>,
     bag_count: u8,
-    looked_at: Option<Duration>,
-    /// The map and how long the player was there at the last look.
-    on_map: Option<(MapId, Duration)>,
 }
 
 /// An item whose effects never show up is not used more often than this on one map.
@@ -207,17 +216,50 @@ pub struct Consumables {
 const MOST_USES: u32 = 3;
 // Utils-Storage.au3: MaintainOptionalBoosts
 const INTERVAL: Duration = Duration::from_secs(5);
+/// Time for all effects of an item to show up, so that nothing else is used for them.
+// Utils-Storage.au3: MaintainOptionalBoosts, which waits 750 ms
+const EFFECTS_LIMIT: Duration = Duration::from_secs(1);
+/// With so many of them, a bot that needs consets can do without.
+// SoO.au3: SoOHasEnoughConsets
+const TRIFECTAS_FOR_A_RUN: u32 = 3;
+
+/// The items with these names, in this order.
+fn named(names: &[&str]) -> Vec<ModelId> {
+    names.iter().filter_map(|name| ITEMS.id(name)).collect()
+}
+
+impl Upkeep {
+    /// Whether everyone is alive, if it is time to look at the effects.
+    fn look(&mut self, session: &Session) -> Result<Option<bool>> {
+        let now = session.now();
+        let is_early = |at| now.saturating_sub(at) < INTERVAL;
+        if self.boosts.is_empty() || self.looked_at.is_some_and(is_early) {
+            return Ok(None);
+        }
+        let Some((on_map, is_party_alive)) = passing(look_around(session))?.flatten() else {
+            return Ok(None);
+        };
+        self.looked_at = Some(now);
+        let is_new = |(map, time)| map != on_map.0 || time > on_map.1;
+        if self.on_map.is_none_or(is_new) {
+            for boost in &mut self.boosts {
+                boost.uses = 0;
+            }
+        }
+        self.on_map = Some(on_map);
+        Ok(Some(is_party_alive))
+    }
+}
 
 impl Consumables {
     /// Nothing is used until it is added. `bag_count` is how many of the bags the bot may use.
     pub fn new(bag_count: u8) -> Self {
         Self {
-            boosts: Vec::new(),
+            bot: Upkeep::default(),
+            always: Upkeep::default(),
             morale: None,
             saved: Vec::new(),
             bag_count,
-            looked_at: None,
-            on_map: None,
         }
     }
 
@@ -238,7 +280,7 @@ impl Consumables {
             .filter(|&model| !is_named(model, "MERCHANT_SUMMON"))
             .collect();
         items.sort_by_key(|&model| !is_named(model, "LEGIONNAIRE_SUMMONING_CRYSTAL"));
-        self.boosts.push(Boost {
+        self.bot.boosts.push(Boost {
             name: "a summoning stone".to_owned(),
             need,
             items,
@@ -252,12 +294,47 @@ impl Consumables {
     /// Any other consumable. One whose effect is not known is used once on each map.
     pub fn item(mut self, item: ModelId, need: Need) -> Self {
         let is_trifecta = ITEMS.id("HEROES_TRIFECTA") == Some(item);
-        self.boosts.push(Boost {
+        self.bot.boosts.push(Boost {
             name: name_of(item),
             need,
             items: vec![item],
             effects: effects_of(item),
             for_party: CONSETS.holds(item) || is_trifecta,
+            uses: 0,
+        });
+        self
+    }
+
+    /// A Heroes' Trifecta, which has the effects of all three consets, in every bot.
+    // Utils-Storage.au3: MaintainOptionalBoosts, and the two below
+    pub fn trifecta(self) -> Self {
+        self.always("Heroes' Trifecta", &["HEROES_TRIFECTA"], true)
+    }
+
+    /// An Empowering Feast, in every bot.
+    pub fn feast(self) -> Self {
+        self.always("Empowering Feast", &["EMPOWERING_FEAST"], false)
+    }
+
+    /// Bird's Eye Compass and Stalker's Ration, in every bot. Those that are never used up go first.
+    pub fn scouting_items(self) -> Self {
+        let compass = ["INFINITE_BIRDS_EYE_COMPASS", "BIRDS_EYE_COMPASS"];
+        let ration = ["INFINITE_STALKERS_RATION", "STALKERS_RATION"];
+        self.always("Bird's Eye Compass", &compass, false).always(
+            "Stalker's Ration",
+            &ration,
+            false,
+        )
+    }
+
+    fn always(mut self, name: &str, items: &[&str], for_party: bool) -> Self {
+        let items = named(items);
+        self.always.boosts.push(Boost {
+            name: name.to_owned(),
+            need: Need::Allowed,
+            effects: items.first().map_or(Vec::new(), |item| effects_of(*item)),
+            items,
+            for_party,
             uses: 0,
         });
         self
@@ -274,7 +351,7 @@ impl Consumables {
     pub fn save(&mut self, saved: Vec<Saved>) {
         self.saved = saved;
         // At the next look, however soon it comes
-        self.looked_at = None;
+        self.bot.looked_at = None;
     }
 
     /// Uses items against the death penalty as [`raise_morale`], if they were added. False if somebody still has one.
@@ -303,9 +380,13 @@ impl Consumables {
         let items = bags.iter().flat_map(|bag| &bag.items);
         let there: HashSet<_> = items.map(|(_, item)| item.model).collect();
         let required = self
+            .bot
             .boosts
             .iter()
             .filter(|boost| boost.need == Need::Required);
+        let has_trifectas = self.has_trifectas(&bags);
+        let required =
+            required.filter(|boost| !(has_trifectas && boost.kind() == Some(Saved::Conset)));
         let mut missing: Vec<_> = required
             .filter(|boost| !boost.items.iter().any(|item| there.contains(item)))
             .map(|boost| boost.name.clone())
@@ -317,31 +398,51 @@ impl Consumables {
         Ok(missing)
     }
 
+    /// Whether the user permits Heroes' Trifectas, and there are enough of them for a run.
+    fn has_trifectas(&self, bags: &[Bag]) -> bool {
+        let trifecta = ITEMS.id("HEROES_TRIFECTA");
+        let mut always = self.always.boosts.iter().flat_map(|boost| &boost.items);
+        if !always.any(|item| Some(*item) == trifecta) {
+            return false;
+        }
+        let items = bags.iter().flat_map(|bag| &bag.items);
+        let trifectas = items.filter(|(_, item)| Some(item.model) == trifecta);
+        trifectas.map(|(_, item)| item.quantity).sum::<u32>() >= TRIFECTAS_FOR_A_RUN
+    }
+
     /// Uses everything whose effect is not there. Call it at the start and between the steps of a run: it looks at most every 5
     /// seconds, and only in explorable areas while the player is alive.
     ///
     /// What has run out is only a warning, also if it was required at the start.
     // Utils-Storage.au3: MaintainOptionalBoosts, MaintainItemEffects
     pub fn keep_up(&mut self, session: &Session) -> Result<()> {
-        let now = session.now();
-        let is_early = |at| now.saturating_sub(at) < INTERVAL;
-        if self.boosts.is_empty() || self.looked_at.is_some_and(is_early) {
-            return Ok(());
+        let is_party_alive = self.bot.look(session)?;
+        if is_party_alive.is_some() {
+            // A Trifecta goes before consets, and a feast before a cupcake
+            // Utils-Storage.au3: UseConset
+            self.always.looked_at = None;
         }
-        let Some((on_map, is_party_alive)) = passing(look_around(session))?.flatten() else {
+        self.keep_up_always(session)?;
+        let Some(is_party_alive) = is_party_alive else {
             return Ok(());
         };
-        self.looked_at = Some(now);
-        let is_new = |(map, time)| map != on_map.0 || time > on_map.1;
-        if self.on_map.is_none_or(is_new) {
-            for boost in &mut self.boosts {
-                boost.uses = 0;
-            }
-        }
-        self.on_map = Some(on_map);
-        for boost in &mut self.boosts {
+        for boost in &mut self.bot.boosts {
             let is_saved = boost.kind().is_some_and(|kind| self.saved.contains(&kind));
             if !is_saved && (!boost.for_party || is_party_alive) {
+                boost.keep_up(session, self.bag_count)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// The same, but only for what the user wants in every bot. Can be called at each step.
+    // Utils.au3: MoveTo
+    pub fn keep_up_always(&mut self, session: &Session) -> Result<()> {
+        let Some(is_party_alive) = self.always.look(session)? else {
+            return Ok(());
+        };
+        for boost in &mut self.always.boosts {
+            if !boost.for_party || is_party_alive {
                 boost.keep_up(session, self.bag_count)?;
             }
         }
@@ -383,6 +484,23 @@ impl Boost {
         }
     }
 
+    /// Not all effects of an item show up at the same moment.
+    fn wait_for_effects(&self, session: &Session) -> Result<()> {
+        if self.effects.len() < 2 {
+            return Ok(());
+        }
+        let are_there = || {
+            let there = session.effects(Member::Player)?;
+            let is_there = |effect: &SkillId| there.iter().any(|active| active.skill == *effect);
+            Ok(self.effects.iter().all(is_there))
+        };
+        let pause = Duration::from_millis(100);
+        match session.wait_until("the effects", EFFECTS_LIMIT, pause, are_there) {
+            Err(Error::Timeout { .. }) => Ok(()),
+            result => result,
+        }
+    }
+
     fn keep_up(&mut self, session: &Session, bag_count: u8) -> Result<()> {
         if self.uses >= MOST_USES {
             return Ok(());
@@ -410,7 +528,7 @@ impl Boost {
                 Ok(true) => {
                     session.info(format!("Used {}", name_of(*item)));
                     self.uses += 1;
-                    return Ok(());
+                    return self.wait_for_effects(session);
                 }
                 // Tried again at the next look, but not for ever
                 Err(Error::CommandLost(what)) => {

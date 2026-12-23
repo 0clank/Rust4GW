@@ -14,8 +14,8 @@ use std::time::Duration;
 
 use gw_core::{
     ActiveEffect, Agent, AgentId, Bag, Build, Command, ExactDistrict, Factions, Gold, HeroId,
-    Instance, Maintained, MapId, MapState, Party, Position, Quest, Result, SkillId, Skillbar,
-    TitleId, Vanquish, WeaponSet, range,
+    Instance, Maintained, MapId, MapState, OnlineStatus, Party, Position, Quest, Result, SkillId,
+    Skillbar, TitleId, Vanquish, WeaponSet, range,
 };
 
 use crate::scenario::{Character, Foe, Map, Obstacle, Scenario, SimChest, SimSkill};
@@ -251,6 +251,11 @@ pub struct World {
     /// Those who are not in the party yet.
     friends: Vec<String>,
     is_drawn: bool,
+    status: Option<OnlineStatus>,
+    shows_storage: bool,
+    /// `None` until somebody counts them.
+    whispers: Option<u32>,
+    flashes: u32,
     history: VecDeque<View>,
     log: Vec<Entry>,
 }
@@ -347,6 +352,32 @@ impl World {
         if let Some(player) = self.units.first_mut() {
             player.agent.level = level;
         }
+    }
+
+    /// What was chosen last. `None`: nobody has touched it.
+    pub fn status(&self) -> Option<OnlineStatus> {
+        self.status
+    }
+
+    /// Whether the window of the storage chest was opened.
+    pub fn shows_storage(&self) -> bool {
+        self.shows_storage
+    }
+
+    /// Somebody whispers to the player.
+    pub fn whisper(&mut self) {
+        if let Some(count) = &mut self.whispers {
+            *count += 1;
+        }
+    }
+
+    /// How often the button of the client was told to blink.
+    pub fn flashes(&self) -> u32 {
+        self.flashes
+    }
+
+    pub(crate) fn flash(&mut self) {
+        self.flashes += 1;
     }
 
     /// Whether the game draws itself.
@@ -555,6 +586,10 @@ impl World {
             invited_by: scenario.invited_by,
             friends: scenario.friends,
             is_drawn: true,
+            status: None,
+            shows_storage: false,
+            whispers: None,
+            flashes: 0,
             in_front_of: None,
             arrived_at: Duration::ZERO,
             ping: scenario.ping,

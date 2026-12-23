@@ -6,10 +6,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_channel::Receiver;
-use gw_core::{ClientId, ClientInfo, Control, Error, Event, Level, Result, SkillId};
+use gw_core::{ClientId, ClientInfo, Command, Control, Error, Event, Level, Result, SkillId};
 use gw_json::setup::LOOT_FILE;
 use gw_json::teams::Teams;
-use gw_json::{Allowed, Campaign, Choices, ItemChoices, Progress, ProgressFile, template};
+use gw_json::{
+    Allowed, Campaign, Choices, GeneralOptions, ItemChoices, Progress, ProgressFile, template,
+};
 
 use crate::bots::{BotFile, BotState, Found};
 use crate::builds::Builds;
@@ -21,6 +23,7 @@ use crate::settings::{
 };
 use crate::steps::{Plan, Walk};
 use crate::together::TeamJob;
+use crate::whispers::Seen;
 use crate::wiki::{Fetch, Skills};
 use crate::worker::{CampaignJob, Job, Message, News, SharedClients, Workers};
 
@@ -91,6 +94,25 @@ pub struct Client {
     /// How the last run ended.
     last: Option<(String, Result<()>)>,
     is_closed: bool,
+    drawing: Drawing,
+}
+
+/// Whether a client shows its game. Followers that are hidden are not known here: their job takes care of itself.
+#[derive(Clone, Copy)]
+struct Drawing {
+    is_wanted: bool,
+    /// What the client was told last.
+    told: bool,
+    /// It is just being told.
+    is_sending: bool,
+}
+
+impl Drawing {
+    const SHOWN: Self = Self {
+        is_wanted: true,
+        told: true,
+        is_sending: false,
+    };
 }
 
 /// How far a bot came.
@@ -189,6 +211,7 @@ impl Client {
             played: None,
             last: None,
             is_closed: false,
+            drawing: Drawing::SHOWN,
         }
     }
 
@@ -297,6 +320,35 @@ impl Client {
         (!control.is_stopped()).then_some(control)
     }
 
+    /// Whether it was told not to draw its game, or is just being told something.
+    fn needs_drawing(&self) -> bool {
+        !self.is_closed && (self.drawing.is_sending || !self.drawing.told)
+    }
+
+    /// After a command without a bot.
+    fn sent(&mut self, command: &Command, result: Result<()>) {
+        let failed = match command {
+            Command::SetRendering(draws) => {
+                self.drawing.is_sending = false;
+                if !draws && result.is_err() {
+                    self.drawing = Drawing::SHOWN;
+                }
+                match draws {
+                    true => {
+                        "The game could not be shown again. Restart the client if it stays like this"
+                    }
+                    false => "Drawing could not be turned off",
+                }
+            }
+            _ => "The storage could not be opened",
+        };
+        if let Err(error) = result {
+            let kind = Kind::Message(Level::Error);
+            self.log
+                .add(Duration::ZERO, kind, format!("{failed}: {error}"));
+        }
+    }
+
     fn show_items(&mut self, lines: Result<Vec<String>>) {
         let mut add = |level, text: String| {
             let kind = Kind::Message(level);
@@ -317,6 +369,7 @@ impl Client {
 
     fn close(&mut self) {
         self.is_closed = true;
+        self.drawing = Drawing::SHOWN;
         // A bot that only waits would not notice
         if let Some(run) = &self.run {
             run.control.stop();
@@ -420,7 +473,10 @@ impl Hub {
                 .as_ref()
                 .map(|bot| parts.home.join("bots").join(bot)),
             parts,
-            workers: Workers { messages },
+            workers: Workers {
+                messages,
+                whispers: Seen::default(),
+            },
             settings,
             clients: Vec::new(),
             client: None,
@@ -479,16 +535,29 @@ impl Hub {
                 }
             }
             Message::Party { client, read } => self.party_read(client, read),
+            Message::Sent {
+                client,
+                command,
+                result,
+            } => {
+                if let Some(client) = self.client_mut(client) {
+                    client.sent(&command, result);
+                }
+                self.tell_drawing(client);
+            }
             Message::Started { program, result } => self.game_started(program, result),
             Message::Skill(loaded) => self.skills.add(loaded),
             Message::SkillsEnded => self.skills.loading = self.skills.loading.saturating_sub(1),
             Message::Run { client, at, news } => {
                 // Progress is saved with each action
                 let is_saved = !matches!(news, News::Reported(Event::Message { .. }));
+                let is_end = matches!(news, News::Ended { .. });
                 let hears = self.client_mut(client);
                 let next = hears.and_then(|client| client.hear(at, news));
                 if let Some(next) = next.filter(|_| self.settings.repeat) {
                     self.play(client, next);
+                } else if is_end {
+                    self.draw(client, true);
                 }
                 if is_saved {
                     self.read_progress();
@@ -605,6 +674,7 @@ impl Hub {
         if game == self.settings.game || !self.can_choose_game() {
             return;
         }
+        self.show_all();
         self.settings.game = game;
         self.save();
         self.clients.clear();
@@ -660,6 +730,72 @@ impl Hub {
     pub fn change_allowed(&mut self, change: impl FnOnce(&mut Allowed)) {
         change(&mut self.settings.allowed);
         self.save();
+    }
+
+    /// What is done for every bot.
+    pub fn general(&self) -> GeneralOptions {
+        self.settings.general
+    }
+
+    /// From the next run on, and the status from the next start on.
+    pub fn change_general(&mut self, change: impl FnOnce(&mut GeneralOptions)) {
+        change(&mut self.settings.general);
+        self.save();
+    }
+
+    // The selected client, without a bot
+
+    /// Not while a bot sends commands there.
+    pub fn can_open_storage(&self) -> bool {
+        let is_free = |client: &Client| !client.is_running() && !client.is_closed;
+        self.client().is_some_and(is_free)
+    }
+
+    // BotsHub-GUI.au3: the button for the storage
+    pub fn open_storage(&self) {
+        if let Some(client) = self.client.filter(|_| self.can_open_storage()) {
+            self.workers.send(client, self.game(), Command::OpenStorage);
+        }
+    }
+
+    /// Whether the selected client shows its game, as the user wants it. `None` if there is no open client.
+    pub fn draws(&self) -> Option<bool> {
+        let client = self.client().filter(|client| !client.is_closed)?;
+        Some(client.drawing.is_wanted)
+    }
+
+    /// Until the end of the bot, or until this program closes.
+    // GWA2.au3: EnableRendering, DisableRendering
+    pub fn switch_drawing(&mut self) {
+        if let (Some(client), Some(draws)) = (self.client, self.draws()) {
+            self.draw(client, !draws);
+        }
+    }
+
+    fn draw(&mut self, id: ClientId, draws: bool) {
+        if let Some(client) = self.client_mut(id).filter(|client| !client.is_closed) {
+            client.drawing.is_wanted = draws;
+            self.tell_drawing(id);
+        }
+    }
+
+    /// One command after the other, so that the last one counts.
+    fn tell_drawing(&mut self, id: ClientId) {
+        let Some(client) = self.client_mut(id) else {
+            return;
+        };
+        let drawing = &mut client.drawing;
+        if !client.is_closed && !drawing.is_sending && drawing.is_wanted != drawing.told {
+            drawing.told = drawing.is_wanted;
+            drawing.is_sending = true;
+            let command = Command::SetRendering(drawing.told);
+            self.workers.send(id, self.game(), command);
+        }
+    }
+
+    fn show_all(&mut self) {
+        let ids: Vec<_> = self.clients.iter().map(|client| client.id).collect();
+        ids.into_iter().for_each(|id| self.draw(id, true));
     }
 
     // Items
@@ -1135,7 +1271,13 @@ impl Hub {
             control.take_over();
         }
         let campaign = self.campaign_job(id, &next.path);
+        let mut general = self.settings.general;
+        if next.number > 1 {
+            // Only when the user starts a bot, so that a change by hand stays
+            general.status = None;
+        }
         let choices = Choices {
+            general,
             variant: next.variant.clone(),
             followers: self.followers_of(id),
             own_team: self.wants_own_team(&next.path),
@@ -1225,7 +1367,7 @@ impl Hub {
             self.play_team(TeamJob::Follow {
                 leader,
                 name,
-                draws: !self.settings.hide_followers,
+                draws: !self.settings.hide_followers && self.draws() == Some(true),
             });
         }
     }
@@ -1417,8 +1559,14 @@ impl Hub {
         self.clients.iter().any(Client::is_running)
     }
 
+    /// Whether the window should wait before it closes: a bot is running, or a client does not draw its game yet.
+    pub fn is_busy(&self) -> bool {
+        self.is_anything_running() || self.clients.iter().any(Client::needs_drawing)
+    }
+
     /// Before the window closes.
-    pub fn stop_all(&self) {
+    pub fn stop_all(&mut self) {
+        self.show_all();
         for control in self.clients.iter().filter_map(Client::active) {
             control.stop();
         }

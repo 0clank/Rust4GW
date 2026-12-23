@@ -268,6 +268,7 @@ impl Stage<'_> {
         let session = self.session;
         let mut has_reached = false;
         for point in points {
+            self.keep_up_always()?;
             let options = GoOptions::default();
             let options = GoOptions {
                 timeout: self.at_most(options.timeout),
@@ -363,6 +364,7 @@ impl Stage<'_> {
     fn run_around(&mut self, points: &[Position], with_flag: bool) -> Result<Ended> {
         let session = self.session;
         for point in points {
+            self.keep_up_always()?;
             if with_flag {
                 flag_party(session, *point)?;
             }
@@ -412,6 +414,7 @@ impl Stage<'_> {
     // again until the player is outside
     fn run_to(&mut self, points: &[Position]) -> Result<Ended> {
         for point in points {
+            self.keep_up_always()?;
             let options = MoveOptions::default();
             let options = MoveOptions {
                 timeout: self.at_most(options.timeout),

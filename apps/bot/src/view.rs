@@ -169,9 +169,9 @@ impl HubView {
         }
     }
 
-    /// Stops the bots first, so that none ends in the middle of a command. A second try closes at once.
+    /// Stops the bots first, so that none ends in the middle of a command, and shows the games again. A second try closes at once.
     fn should_close(&mut self, cx: &mut Context<Self>) -> bool {
-        if self.is_closing || !self.hub.is_anything_running() {
+        if self.is_closing || !self.hub.is_busy() {
             return true;
         }
         self.is_closing = true;
@@ -182,7 +182,7 @@ impl HubView {
             let mut waited = Duration::ZERO;
             while waited < LAST_WAIT
                 && this
-                    .read_with(cx, |this, _| this.hub.is_anything_running())
+                    .read_with(cx, |this, _| this.hub.is_busy())
                     .unwrap_or(false)
             {
                 cx.background_executor().timer(STEP).await;

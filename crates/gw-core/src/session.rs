@@ -76,6 +76,7 @@ reads! {
     maintained(of: crate::Member) -> Result<Vec<crate::Maintained>>;
     morale(of: crate::Member) -> Result<i32>;
     instance_time() -> Result<Duration>;
+    whispers() -> Result<Option<u32>>;
 }
 
 impl<'a> Deref for Session<'a> {

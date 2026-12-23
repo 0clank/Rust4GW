@@ -11,7 +11,7 @@ use std::{env, fs, process};
 use gw_api::travel::Districts;
 use gw_core::*;
 use gw_json::setup::LOOT_FILE;
-use gw_json::{Allowed, ItemChoices};
+use gw_json::{Allowed, GeneralOptions, ItemChoices};
 use gw_python::lines::{PATIENCE, Played, Said, Start};
 use gw_sim::*;
 
@@ -31,6 +31,7 @@ mod last_farms;
 mod last_missions;
 mod ldoa;
 mod missions;
+mod options;
 mod own_farms_1;
 mod own_farms_2;
 mod own_others;
@@ -164,28 +165,42 @@ fn play_choosing(
     sim: &Sim,
     control: Control,
 ) -> Run {
-    let _turn = one_at_a_time();
-    // A script without end fails instead of running for ever
-    sim.world(|world| world.after(ms(3 * 3_600_000), |world| world.close_client()));
     let start = Start {
+        allowed,
+        variant: variant.map(str::to_owned),
+        ..start_of(bot)
+    };
+    play_start(&start, sim, control)
+}
+
+/// Without any choices of the user.
+fn start_of(bot: &Path) -> Start {
+    Start {
         bot: bot.to_owned(),
         game: Played::Simulated,
         client: 1,
         districts: Districts::Any,
         mode: Difficulty::Normal,
         conf: bot.with_file_name("conf"),
-        allowed,
+        allowed: Allowed::default(),
+        general: GeneralOptions::default(),
         items: ItemChoices::default(),
         loot_file: LOOT_FILE.into(),
-        variant: variant.map(str::to_owned),
+        variant: None,
         own_team: false,
         is_taken_over: false,
         patience: PATIENCE,
-    };
+    }
+}
+
+fn play_start(start: &Start, sim: &Sim, control: Control) -> Run {
+    let _turn = one_at_a_time();
+    // A script without end fails instead of running for ever
+    sim.world(|world| world.after(ms(3 * 3_600_000), |world| world.close_client()));
     let said: Arc<Mutex<Vec<Said>>> = Arc::default();
     let hears = said.clone();
     let say = Arc::new(move |line| hears.lock().unwrap().push(line));
-    let result = play(&start, Box::new(sim.clone()), control, 1, say);
+    let result = play(start, Box::new(sim.clone()), control, 1, say);
     let said = said.lock().unwrap().clone();
     Run { result, said }
 }

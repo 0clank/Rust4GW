@@ -14,7 +14,7 @@ use gw_engine::{Ended, Looter, Sweep, Walker};
 use super::party::{PartyPlan, Places};
 use super::{READ_LIMIT, read};
 use crate::format::{Action, Fight};
-use crate::setup::keep_up;
+use crate::setup::{keep_up, keep_up_always};
 
 /// Where a run is, and what it has found out about the map.
 pub(crate) struct Stage<'a> {
@@ -146,6 +146,12 @@ impl<'a> Stage<'a> {
     /// Uses the consumables that are due.
     pub fn keep_up(&mut self) -> Result<()> {
         keep_up(&mut self.consumables, self.session)
+    }
+
+    /// The same, but only what the user wants in every bot. For places where the original walks on, and campaign steps, in
+    /// which the others are used once on each map.
+    pub fn keep_up_always(&mut self) -> Result<()> {
+        keep_up_always(&mut self.consumables, self.session)
     }
 
     /// The one of the run, wherever it is.
