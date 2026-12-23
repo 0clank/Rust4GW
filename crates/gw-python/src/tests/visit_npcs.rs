@@ -137,3 +137,40 @@ fn outside_all_foes_die_before_the_first_answer() {
     assert_eq!(answers(&sim), [ASK]);
     assert!(sim.world(|world| world.foes().iter().all(|foe| foe.is_dead())));
 }
+
+#[test]
+fn the_test_visits_one_npc_of_each_kind_and_says_what_arrived() {
+    let guard = |x| Npc::at(x, 500.).name("Guard [Guard]").says("Move along.");
+    let trader = Npc::at(6_000., 0.)
+        .name("Zin [Material Trader]")
+        .trader([(ModelId(948), 90)]);
+    let npcs = [
+        guard(500.),
+        guard(1_500.),
+        trader,
+        Npc::at(5_000., 0.)
+            .name("Bo [Händler]")
+            .says("Hallo")
+            .text(ASK, "Hm")
+            .answer(ASK, |world| world.say("Ja.", &[])),
+    ];
+    // The name stands for another map in December and at the new year
+    let monastery = gw_data::maps::by_name("SHING_JEA_MONASTERY", std::time::SystemTime::now());
+    let map = Map::outpost(MapId(monastery.unwrap().0), at(0., 0.))
+        .ground(plain((-500., -500.), (9_000., 1_500.)));
+    let map = npcs.into_iter().fold(map, Map::npc);
+    let folder = Folder::new();
+    bot(&folder);
+    let from = farms::bot("utilities/test_npcs");
+    let script = fs::read_to_string(from.with_extension("py")).unwrap();
+    folder.write("test_npcs.py", &script);
+    let test = folder.write("test_npcs.json", &fs::read_to_string(from).unwrap());
+    let sim = Scenario::new(map).start();
+    let run = play_on(&test, &sim);
+    assert_eq!(run.result, Ok(()), "{:?}", run.messages(Level::Warning));
+    let infos = run.messages(Level::Info).join("\n");
+    // The shops come first, although a guard is nearer
+    let wanted = "3 NPCs tried, 4 of 4 names, 4 pages of dialogs, 1 traders with prices";
+    assert!(infos.contains(wanted), "{infos}");
+    assert_eq!(run.messages(Level::Warning), Vec::<&str>::new());
+}
