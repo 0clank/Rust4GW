@@ -9,8 +9,8 @@ Of this list, only the vanquish of Ferndale has been played in the game with the
 | | Files |
 |---|---|
 | JSON, ported | 20 |
-| Script, ported | 20 |
-| Script, open | 43 |
+| Script, ported | 21 |
+| Script, open | 42 |
 | Part of the program, ported | 3 |
 | Part of the program, open | 1 |
 | Obsolete | 14 |
@@ -152,7 +152,7 @@ and in the README of the original.
 |---|---|---|---|---|---|---|
 | BoneBuyer, DustBuyer, FeatherBuyer, GraniteBuyer, IronBuyer, BuyAll | Buy materials from the trader | JSON | yes, each | own | - | ported, in `bots/utilities` |
 | ConsetBuyer | Buys the materials for consets. Crafting never worked | script | yes | no | trade in scripts | small |
-| Follower | Follows another player and fights | script | yes | yes | P B, other players of the party | small |
+| Follower | Follows another player and fights | script | yes | yes | - | ported, in `bots/utilities` |
 | AutoVanquish, AutoExplore | Clear or walk through any area without a list of points | JSON | yes | own | - | ported, in `bots/auto` |
 | AutoSweep | The area search that the two above, EliteTomes and TitleTour use | program | only its map dump | own | - | ported, as the action `sweep`. Open: ending it early for EliteTomes, uncovering the world map for TitleTour, and its text pictures of the map |
 | ActionRecorder, ActionPlayback, PathActionRecorder, CampaignRecorder, CampaignStory, CampaignTests, RecordedBots, OmniFarmer, SharedLootFilter, SupportTeam, TestSuite | see below | obsolete | | | | |
@@ -195,7 +195,7 @@ Not built:
    Skrees, Vaettirs, Kappa and CoF are done. The others need at most Q, O and C in addition.
 4. **The area search,** as a part of the program. Done, with Auto Vanquish and Auto Explore. It replaces the two old vanquish
    bots, and is needed by EliteTomes and TitleTour.
-5. **The other proven chest runs and farms:** Boreal and Tasca are done. Zodiac, the gemstones, Lightbringer-Sunspear, LDOA, Follower.
+5. **The other proven chest runs and farms:** Boreal and Tasca are done. Zodiac, the gemstones, Lightbringer-Sunspear, LDOA. Follower is done.
 6. **The large proven ones:** MinisterialCommendations, Froggy, SoO, FoW, Underworld. They need nearly every function, so
    they are easier once those have been tested in the game. UnderworldPantheon and FoWTowerOfCourage only when a Pantheon
    week is near, as they cannot be tested otherwise.

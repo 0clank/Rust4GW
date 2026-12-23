@@ -143,9 +143,22 @@ impl Looter {
         options: &FightOptions,
         leash: Option<Leash>,
     ) -> Result<Ended> {
+        self.kill_foes_until(session, options, leash, None)
+    }
+
+    /// The same, but it breaks off at once, as done, when `until` is true. It is asked after each skill.
+    // Utils.au3: abortCondition of KillFoesInArea
+    pub fn kill_foes_until(
+        &mut self,
+        session: &Session,
+        options: &FightOptions,
+        leash: Option<Leash>,
+        until: Option<&dyn Fn() -> bool>,
+    ) -> Result<Ended> {
         finish((|| {
             let watch = Watch::start(session)?;
-            self.fight(&mut Fighter::new(&watch, options), &watch, options, leash)
+            let mut fighter = Fighter::new(&watch, options).cut_short(until);
+            self.fight(&mut fighter, &watch, options, leash)
         })())
     }
 
@@ -157,11 +170,22 @@ impl Looter {
         to: Position,
         options: &FightOptions,
     ) -> Result<Ended> {
+        self.walk_and_fight_until(session, to, options, None)
+    }
+
+    /// The same, but it breaks off at once, as done, when `until` is true. It is asked before each step and after each skill.
+    pub fn walk_and_fight_until(
+        &mut self,
+        session: &Session,
+        to: Position,
+        options: &FightOptions,
+        until: Option<&dyn Fn() -> bool>,
+    ) -> Result<Ended> {
         finish((|| {
             let watch = Watch::start(session)?;
             self.enter(&watch)?;
             let has_chests = self.chests;
-            walk_fighting(&watch, to, options, Some(self), has_chests)
+            walk_fighting(&watch, to, options, Some(self), has_chests, until)
         })())
     }
 
@@ -200,6 +224,9 @@ impl Looter {
     ) -> watch::Result<Ended> {
         loop {
             let ended = fighter.kill_foes(leash)?;
+            if fighter.was_cut_short() {
+                return Ok(ended);
+            }
             // Foes that could not be killed would keep the player from ever picking something up
             let calm = Place {
                 has_foes: &|_| false,
@@ -552,10 +579,11 @@ pub(crate) fn visit_chest(
     looter: &mut Looter,
     chest: &Agent,
     options: &FightOptions,
+    until: Option<&dyn Fn() -> bool>,
 ) -> watch::Result<Ended> {
     let session = watch.session;
     session.info("Found a chest");
-    match walk_fighting(watch, chest.position, options, Some(looter), false) {
+    match walk_fighting(watch, chest.position, options, Some(looter), false, until) {
         Ok(Ended::Done) => {}
         Ok(Ended::PartyWiped) => return Ok(Ended::PartyWiped),
         Ok(_) | Err(watch::Halt::Error(Error::Failed(_))) => {
@@ -569,13 +597,17 @@ pub(crate) fn visit_chest(
         has_foes: &foes,
         ..Place::calm(options.range)
     };
-    let mut fighter = Fighter::new(watch, options);
+    if until.is_some_and(|until| until()) {
+        return Ok(Ended::Done);
+    }
+    let mut fighter = Fighter::new(watch, options).cut_short(until);
     while looter.open_chest(watch, chest, &place)? == Looted::Foes {
         match looter.fight(&mut fighter, watch, options, None) {
             Ok(Ended::TimeLimit) => {
                 looter.done_with(chest.id);
                 break;
             }
+            Ok(_) if fighter.was_cut_short() => return Ok(Ended::Done),
             Ok(_) => {}
             Err(watch::Halt::Error(Error::PartyWiped)) => return Ok(Ended::PartyWiped),
             Err(halt) => return Err(halt),

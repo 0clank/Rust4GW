@@ -48,6 +48,7 @@ def run(gw):
   faction points. The run does not begin if the profession is wrong, or if required items or free slots are missing. After it, the player goes back to `start`, also when the run
   has failed.
 - The run has failed if an exception leaves `run`. The log then names the file and the line.
+- With `"start": "here"` the script begins where the player stands, and nobody travels before or after it.
 - `max_duration` in the JSON file ends a run that takes too long. Without it, that is twice `duration`.
 - Other Python files next to the script can be imported.
 - Each run starts the script anew. Nothing is kept from the last one.
@@ -99,6 +100,7 @@ join. An order to a hero that is not there does nothing, its skills are never re
 | `run_through(to, while_running, free_with)` | The same through a crowd of foes, as close as 240. When they are in the way it tries other directions, then `unstick()`, and then a skill such as Heart of Shadow |
 | `unstick()` | Sends `/stuck`, but only if the player stands still, no foe is nearer than 240 and the last one is more than 10 seconds ago. Too many of them can get an account banned. The first call only starts to count the seconds |
 | `approach(agent, distance)`, `aggro(foe)` | Go close to an agent, and run towards a foe until it has noticed the player |
+| `follow_player(player)` | Walks behind another player of the party until the next command. Does not wait |
 | `start(to)`, `cancel()` | Start to walk, and stop walking or using a skill. Do not wait |
 
 | `gw.fight` | |
@@ -106,7 +108,9 @@ join. An order to a hero that is not there does nothing, its skills are never re
 | `kill_foes()` | Kills the foes around the player, with the skills from 1 to 8, and picks up items |
 
 `walk_and_fight` and `kill_foes` take the options of `fight` in the JSON file: `range`, `timeout`, `chase`, `call_target`,
-`flag_heroes`, `approach_first`, `loot` and `chests`. What you leave out is as in that file. All functions for walking and fighting give back a
+`flag_heroes`, `approach_first`, `loot` and `chests`. What you leave out is as in that file. With `until=` they also take a
+function of yours that is asked after each skill, and on a walk before each step: once it says yes, they end at once as
+`DONE`. All functions for walking and fighting give back a
 `gw.Ended`: `DONE`, `TIME_LIMIT`, `MAP_CHANGED` or `PARTY_WIPED`.
 
 | `gw.agents` | |
@@ -118,7 +122,7 @@ join. An order to a hero that is not there does nothing, its skills are never re
 | `target()`, `change_target(agent)` | The target of the player |
 | `call_target(agent)`, `attack(agent)` | Show a target to the heroes, and attack it |
 
-An `Agent` has `id`, `kind`, `allegiance`, `model`, `profession`, `position`, `health` (0 to 1), `health_points` (`None`
+An `Agent` has `id`, `kind`, `allegiance`, `model`, `profession`, `level`, `position`, `health` (0 to 1), `health_points` (`None`
 until its health has changed once in sight), `energy` (points), `skill`, `is_dead`, `is_moving`, `is_casting`,
 `is_knocked_down`, `is_hexed`, `is_enchanted`, `has_condition`, `is_boss`, `is_fighting` (a foe that has noticed somebody),
 `is_spirit` and `distance_to(point)`.
@@ -137,6 +141,8 @@ until its health has changed once in sight), `energy` (points), `skill`, `is_dea
 | `gw.party` | |
 |---|---|
 | `size()`, `check_party_size(size)` | Everyone with the player. The second one raises `Error` if the party has another size |
+| `other_players()` | The other players of the party that are in sight. Only in explorable areas |
+| `resign()` | Gives up, and does not wait. With other players, the party is defeated once all have done so |
 | `heroes()` | Each `Hero` has `number`, `name` and `agent` |
 | `is_hard_mode()`, `is_party_wiped()` | |
 | `flag_hero(hero, at)`, `unflag_hero(hero)` | Send a hero to a point, and call it back |
@@ -151,6 +157,7 @@ until its health has changed once in sight), `energy` (points), `skill`, `is_dea
 |---|---|
 | `id()`, `name()`, `is_on(map)`, `is_outpost()`, `is_explorable()` | Where the player is |
 | `wait_for_map(map)` | Waits until it has loaded |
+| `wait_loaded()` | The same for whatever map it is. Skips cinematics |
 | `vanquish()`, `check_vanquished()` | Foes killed and left. The second one raises `Error` if there are some left |
 
 | `gw.travel` | |
@@ -165,6 +172,7 @@ until its health has changed once in sight), `energy` (points), `skill`, `is_dea
 |---|---|
 | `count_carried(item)`, `free_slots()` | In the bags of the character |
 | `use_item(item)` | Uses one piece. `False` if there is none |
+| `ask_for_bonus_items()` | Sends `/bonus`, and does not wait. Nothing comes if the account has none |
 | `use_consumables()` | Uses the consumables of `use` that are due. Only needed if the script walks with `gw.move.start` alone |
 | `use_object(at)` | Goes to the lever, door or other object nearest to a point and uses it. Raises `Error` if nothing is there |
 | `equip(item, set)` | Changes to weapon set 1 to 4 and puts an item into it, if it is not there yet. `False` if there is none |

@@ -20,6 +20,8 @@ const CALM_TIME: Duration = ms(5_000);
 const GIVE_UP_RANGE: f32 = range::SPIRIT;
 // Utils-Agents.au3: GetHasHex
 const EFFECT_HEX: u32 = 0x800;
+/// This close behind another player. Made up.
+const FOLLOW_RANGE: f32 = 100.0;
 /// Heroes fight this far from the player.
 const HERO_RANGE: f32 = range::WIDE_PLAYER_AGGRO;
 
@@ -38,6 +40,15 @@ impl World {
                     self.units[index].doing = self.hero_decision(index, flag.or(self.party_flag));
                 }
                 Role::Foe { .. } => self.foe_decision(index),
+                Role::Companion { .. } => {
+                    let unit = &mut self.units[index];
+                    if let Role::Companion { way } = &mut unit.role
+                        && unit.doing == Doing::Nothing
+                        && let Some(to) = way.pop_front()
+                    {
+                        unit.doing = Doing::Walk(to);
+                    }
+                }
                 _ => {}
             }
             self.recover(index);
@@ -274,6 +285,11 @@ impl World {
                     self.talking_to = Some(id);
                     self.open_dialog(npc);
                     self.happened(Happened::DialogOpened(id));
+                }
+            }
+            Doing::Follow(id) => {
+                if let Some(other) = self.find(id) {
+                    self.walk(index, self.units[other].agent.position, FOLLOW_RANGE);
                 }
             }
             Doing::PickUp(id) | Doing::GoTo(id) => {

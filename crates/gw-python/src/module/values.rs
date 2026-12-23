@@ -274,6 +274,21 @@ impl Callback {
         Ok(())
     }
 
+    /// For questions: whether the answer is yes. Also yes once the script has raised something, as the work has to end then.
+    pub fn says_yes(&self) -> bool {
+        let Some(function) = &self.function else {
+            return false;
+        };
+        if self.raised.borrow().is_some() {
+            return true;
+        }
+        let answer = Python::attach(|py| function.call0(py)?.is_truthy(py));
+        answer.unwrap_or_else(|error| {
+            self.raised.replace(Some(error));
+            true
+        })
+    }
+
     /// Does the work in which it is called.
     pub fn run<T>(&self, work: impl FnOnce(&Play) -> gw_core::Result<T>) -> PyResult<T> {
         let result = with(work);
