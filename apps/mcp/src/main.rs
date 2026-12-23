@@ -15,12 +15,16 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use gw_api::clients::{self, GameClients};
 use gw_core::{ClientId, ClientInfo, Clients, Error, Game, Result};
-use gw_record::{EVERY, FOLDER, Recorder, skills, world};
+use gw_record::{
+    EVERY, FOLDER, Recorder, skills,
+    world::{self, Question},
+};
 
 const USAGE: &str = "mcp serve [FOLDER]
 mcp record [CLIENT] [--minutes N]
 mcp skills [CLIENT]
 mcp world [FOLDER] [--again]
+mcp facts [--map MAP] [--foe FOE] [--who WHO] [--hard | --normal] [FOLDER]
 
   serve        the MCP server, for an AI program to start. FOLDER is that of Rust4GW, with bots, data and logs in it.
                The current one if you do not say
@@ -29,6 +33,8 @@ mcp world [FOLDER] [--again]
   world        adds all recordings to the files about maps and foes in the folder world, and shows what is known and what is
                missing. FOLDER as above. The game is not needed. With --again it forgets what it knew from recordings and
                reads all of them again, for after an update
+  facts        shows only what is asked for from the folder world: a map, a foe, or the build of the player or a hero, by a
+               part of the name or by the number. Without any of them, an overview. The game is not needed
   CLIENT       process ID of the game client, needed if several are running";
 
 /// What to do.
@@ -38,6 +44,7 @@ enum Task {
     Skills(Options),
     /// Whether to read all recordings again.
     World(PathBuf, bool),
+    Facts(PathBuf, Question),
 }
 
 struct Options {
@@ -55,6 +62,9 @@ fn task(mut arguments: impl Iterator<Item = String>) -> Option<Task> {
         return arguments
             .is_empty()
             .then_some(Task::World(folder, is_again));
+    }
+    if name == "facts" {
+        return facts_task(arguments);
     }
     if name == "serve" {
         let folder = PathBuf::from(arguments.next().unwrap_or(".".into()));
@@ -78,6 +88,23 @@ fn task(mut arguments: impl Iterator<Item = String>) -> Option<Task> {
     }
 }
 
+fn facts_task(mut arguments: impl Iterator<Item = String>) -> Option<Task> {
+    let mut question = Question::default();
+    let mut folder = None;
+    while let Some(argument) = arguments.next() {
+        match argument.as_str() {
+            "--map" => question.map = Some(arguments.next()?),
+            "--foe" => question.foe = Some(arguments.next()?),
+            "--who" => question.who = Some(arguments.next()?),
+            "--hard" => question.hard = Some(true),
+            "--normal" => question.hard = Some(false),
+            text if text.starts_with("--") || folder.is_some() => return None,
+            text => folder = Some(PathBuf::from(text)),
+        }
+    }
+    Some(Task::Facts(folder.unwrap_or(".".into()), question))
+}
+
 fn main() -> ExitCode {
     let Some(task) = task(std::env::args().skip(1)) else {
         eprintln!("{USAGE}");
@@ -91,6 +118,9 @@ fn main() -> ExitCode {
         Task::Serve(folder) => server::serve(&folder),
         Task::Record(options) => record(&options),
         Task::Skills(options) => save_skills(&options),
+        Task::Facts(folder, question) => world::facts(&folder, &question)
+            .map(|text| println!("{text}"))
+            .map_err(Error::Failed),
         Task::World(folder, is_again) => gather(&folder, is_again).map_err(Error::Failed),
     };
     match result {

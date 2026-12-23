@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use gw_core::*;
-use gw_record::world::{self, Added, Foes, MapFile};
+use gw_record::world::{self, Added, Foes, MapFile, Question};
 use gw_record::{EVERY, Recorder};
 use gw_sim::*;
 
@@ -585,4 +585,64 @@ fn reading_all_again_forgets_nothing_that_cannot_be_read_again() {
     let error = world::add_again(&home.0).unwrap_err();
     assert!(error.contains("1 visits of Wajjun Bazaar"), "{error}");
     assert_eq!(home.map().visits.len(), 2);
+}
+
+#[test]
+fn a_question_gets_only_what_was_asked_for() {
+    let home = Home::new("facts");
+    let hurt = r#"{"t":0,"is":"stats","agent":7,"max_health":680}
+"#;
+    let here = ARRIVED.to_owned()
+        + &foe(0, 7, 5, r#""x":1000,"y":0"#)
+        + &foe(0, 8, 5, r#""x":1200,"y":0"#)
+        + hurt;
+    let one = ARRIVED.to_owned() + &foe(0, 7, 5, r#""x":1000,"y":0"#);
+    let there = ARRIVED.replace(
+        "239,\"name\":\"Wajjun Bazaar\"",
+        "200,\"name\":\"Mount Qinkai\"",
+    ) + &foe(0, 9, 6, r#""x":50,"y":60"#);
+    home.add(1, &here);
+    home.add(2, &one);
+    home.add(3, &there);
+    let ask = |map: Option<&str>, foe: Option<&str>, hard| {
+        let (map, foe) = (map.map(str::to_owned), foe.map(str::to_owned));
+        world::facts(
+            &home.0,
+            &Question {
+                map,
+                foe,
+                who: None,
+                hard,
+            },
+        )
+    };
+
+    let all = ask(None, None, None).unwrap();
+    assert!(
+        all.contains("Mount Qinkai (200), hard mode: 1 visits, 1 groups"),
+        "{all}"
+    );
+    assert!(!all.contains("680"), "{all}");
+
+    // One of the two foes was there in only one of two visits
+    let bazaar = ask(Some("wajjun"), None, None).unwrap();
+    let group = "Group 1, hard mode: 1.5 foes in a visit, at 1100, 0 within 100: 1.5 model 5";
+    assert!(bazaar.contains(group), "{bazaar}");
+    assert!(
+        !bazaar.contains("Qinkai") && !bazaar.contains("model 6"),
+        "{bazaar}"
+    );
+    assert!(
+        !ask(Some("239"), None, Some(false))
+            .unwrap()
+            .contains("Group")
+    );
+
+    let foe = ask(None, Some("5"), None).unwrap();
+    assert!(
+        foe.contains("health: 680 (1x)") && !foe.contains("model 6"),
+        "{foe}"
+    );
+    assert!(ask(Some("Qinkai"), Some("5"), None).is_err());
+    assert!(ask(Some("Nowhere"), None, None).is_err());
 }
