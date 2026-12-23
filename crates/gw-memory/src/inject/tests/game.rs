@@ -25,6 +25,8 @@ pub const QUOTE_ITEM: u32 = BLOCK + 0x100C;
 pub const QUOTE_PRICE: u32 = BLOCK + 0x1010;
 pub const TRADER_START: u32 = 0x0046_0000;
 pub const DRAWING_START: u32 = 0x0047_0000;
+/// The function that writes a line into the chat.
+pub const CHAT_LOG: u32 = 0x0048_0000;
 pub const STOP_DRAWING: u32 = BLOCK + 0x1014;
 
 pub struct Addresses {
@@ -41,6 +43,7 @@ pub struct Addresses {
     pub increase_attribute: u32,
     pub decrease_attribute: u32,
     pub enter_mission: u32,
+    pub player_status: u32,
     pub main_return: u32,
     pub ui_message: u32,
     pub decode: u32,
@@ -65,6 +68,7 @@ pub const ADDRESSES: Addresses = Addresses {
     increase_attribute: 0x0050_6000,
     decrease_attribute: 0x0050_7000,
     enter_mission: 0x0050_E000,
+    player_status: 0x0050_F000,
     main_return: MAIN_START + 5,
     ui_message: 0x0050_B000,
     decode: 0x0050_C000,
@@ -91,6 +95,7 @@ pub fn addresses() -> HookAddresses {
         increase_attribute: Ok(ADDRESSES.increase_attribute).into(),
         decrease_attribute: Ok(ADDRESSES.decrease_attribute).into(),
         enter_mission: Ok(ADDRESSES.enter_mission).into(),
+        player_status: Ok(ADDRESSES.player_status).into(),
         main_start: Ok(MAIN_START).into(),
         main_return: Ok(ADDRESSES.main_return).into(),
         dialogs: DialogAddresses {
@@ -107,6 +112,7 @@ pub fn addresses() -> HookAddresses {
         },
         drawing_start: Ok(DRAWING_START).into(),
         drawing_return: Ok(DRAWING_START + 0xA).into(),
+        chat_log: Ok(CHAT_LOG).into(),
     }
 }
 
@@ -140,7 +146,11 @@ pub struct FakeGame {
     pub no_room: bool,
     /// The first write to the main loop puts only its first bytes there.
     pub half: Mutex<Option<usize>>,
+    /// Happens right before the next pause.
+    pub before_pause: Mutex<Option<BeforePause>>,
 }
+
+type BeforePause = Box<dyn FnOnce(&FakeGame) + Send>;
 
 impl FakeGame {
     pub fn new() -> Self {
@@ -195,7 +205,7 @@ impl Memory for FakeGame {
     }
 
     fn write(&self, address: u32, data: &[u8]) -> Result<(), MemoryError> {
-        if [MAIN_START, TRADER_START, DRAWING_START].contains(&address) {
+        if [MAIN_START, TRADER_START, DRAWING_START, CHAT_LOG].contains(&address) {
             assert_eq!(self.stopped.load(Ordering::SeqCst), 1, "the game runs");
         }
         let mut writes = self.writes.lock().unwrap();
@@ -242,6 +252,10 @@ impl CodeMemory for FakeGame {
     }
 
     fn pause(&self) -> Result<Box<dyn Paused + '_>, MemoryError> {
+        let before = self.before_pause.lock().unwrap().take();
+        if let Some(before) = before {
+            before(self);
+        }
         self.pauses.fetch_add(1, Ordering::SeqCst);
         self.stopped.fetch_add(1, Ordering::SeqCst);
         let mut threads = self.threads.lock().unwrap();

@@ -54,8 +54,8 @@ const BUTTON: u32 = 0x1000_00A3;
 const BODY: u32 = 0x1000_00A6;
 
 /// More bytes than ever have to be replaced.
-const LOOKED_AT: usize = 16;
-const JUMP_SIZE: usize = 5;
+pub(super) const LOOKED_AT: usize = 16;
+pub(super) const JUMP_SIZE: usize = 5;
 
 /// What the game told its interface.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -352,14 +352,14 @@ fn callback(block: u32) -> Result<Vec<u8>, IcedError> {
     Ok(code.inner.code_buffer)
 }
 
-fn jump(from: u32, to: u32) -> [u8; JUMP_SIZE] {
+pub(super) fn jump(from: u32, to: u32) -> [u8; JUMP_SIZE] {
     let distance = to.wrapping_sub(from).wrapping_sub(JUMP_SIZE as u32);
     let [a, b, c, d] = distance.to_le_bytes();
     [JUMP, a, b, c, d]
 }
 
 /// Where the code leads if it begins with a jump.
-fn jump_target(from: u32, code: &[u8]) -> Option<u32> {
+pub(super) fn jump_target(from: u32, code: &[u8]) -> Option<u32> {
     match code {
         [JUMP, a, b, c, d, ..] => {
             let distance = u32::from_le_bytes([*a, *b, *c, *d]);
@@ -372,7 +372,7 @@ fn jump_target(from: u32, code: &[u8]) -> Option<u32> {
 
 /// How many bytes the jump replaces: whole instructions only. `None` if one of them is unknown or would not work elsewhere.
 // Utils-PacketCapture.au3: PacketCapturePrologueLength
-fn replaced_length(code: &[u8; LOOKED_AT]) -> Option<usize> {
+pub(super) fn replaced_length(code: &[u8; LOOKED_AT]) -> Option<usize> {
     if code[0] == JUMP {
         return Some(JUMP_SIZE);
     }

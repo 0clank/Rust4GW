@@ -227,6 +227,10 @@ impl Game for Sim {
         self.lock().read_instance_time()
     }
 
+    fn whispers(&self) -> Result<Option<u32>> {
+        self.lock().read_whispers()
+    }
+
     fn send(&self, command: &Command) -> Result<()> {
         self.lock().receive(command)
     }

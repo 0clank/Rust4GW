@@ -25,6 +25,10 @@ pub fn start(_program: &Path, _login: Login) -> Result<u32, MemoryError> {
     ))
 }
 
+pub fn flash(_process: u32) -> Result<(), MemoryError> {
+    Err(MemoryError::ProcessClosed)
+}
+
 /// An open game client. There is never one on this system.
 #[derive(Debug)]
 pub struct Process {

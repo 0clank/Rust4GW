@@ -23,6 +23,7 @@ mod teams_view;
 mod tests;
 mod together;
 mod view;
+mod whispers;
 mod wiki;
 mod worker;
 

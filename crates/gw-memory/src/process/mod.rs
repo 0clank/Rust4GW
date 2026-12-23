@@ -15,11 +15,15 @@ mod second;
 mod start;
 #[cfg(windows)]
 mod threads;
+#[cfg(windows)]
+mod window;
 
-#[cfg(not(windows))]
-pub use client::start;
 pub use client::{Process, list, tick_count};
+#[cfg(not(windows))]
+pub use client::{flash, start};
 pub use inspect::{character_name, is_modified_by_autoit};
 pub use regions::Regions;
 #[cfg(windows)]
 pub use start::start;
+#[cfg(windows)]
+pub use window::flash;

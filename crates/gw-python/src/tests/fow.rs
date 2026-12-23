@@ -444,6 +444,7 @@ fn fow_uses_its_consumables_only_if_the_user_permits_them() {
             conset: is_allowed,
             summoning_stone: is_allowed,
             other: is_allowed,
+            ..Allowed::default()
         };
         let run = play_choosing(&bot, None, allowed, &sim, control);
         assert_eq!(run.result, Err(Error::Stopped));

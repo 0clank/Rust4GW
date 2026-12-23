@@ -13,12 +13,14 @@ mod entry;
 #[cfg(test)]
 mod tests;
 mod trade;
+mod whispers;
 
 pub use dialogs::{
     DialogAddresses, DialogHook, DialogMessage, DialogMessages, DialogPart, DialogText,
 };
 pub use entry::Entry;
 pub use trade::TradeAddresses;
+pub use whispers::WhisperHook;
 
 use crate::process::{Regions, is_modified_by_autoit};
 use crate::scan::{Address, CommandAddresses, ReadingAddresses};
@@ -42,7 +44,7 @@ const JUMP: u8 = 0xE9;
 /// Marks a client that this program has modified. The one of the original is `GWA2RAPI`.
 const MARKER: [u8; 8] = *b"RUST4GW!";
 /// Change it with every change of the code or of the block.
-const VERSION: u32 = 6;
+const VERSION: u32 = 7;
 
 // The block: marker, version, its own address, the original code of the game, then the code. `CODE` has to stay the same in
 // all versions, because a restarted program follows the jump to the code and finds the marker before it.
@@ -139,12 +141,15 @@ pub struct HookAddresses {
     pub increase_attribute: Address,
     pub decrease_attribute: Address,
     pub enter_mission: Address,
+    pub player_status: Address,
     // Only to read what NPCs offer
     pub dialogs: DialogAddresses,
     pub trade: TradeAddresses,
     // Only to stop the drawing
     pub drawing_start: Address,
     pub drawing_return: Address,
+    /// Only to count whispers: the function that writes a line into the chat.
+    pub chat_log: Address,
 }
 
 impl HookAddresses {
@@ -165,6 +170,7 @@ impl HookAddresses {
             increase_attribute: commands.increase_attribute.clone(),
             decrease_attribute: commands.decrease_attribute.clone(),
             enter_mission: commands.enter_mission.clone(),
+            player_status: commands.player_status.clone(),
             dialogs: DialogAddresses {
                 ui_message: commands.ui_message.clone(),
                 validate_async_decode_str: commands.validate_async_decode_str.clone(),
@@ -172,6 +178,7 @@ impl HookAddresses {
             trade: TradeAddresses::new(commands),
             drawing_start: commands.rendering_mod.clone(),
             drawing_return: commands.rendering_mod_return.clone(),
+            chat_log: commands.chat_log_start.clone(),
         }
     }
 
@@ -187,10 +194,12 @@ impl HookAddresses {
             &self.increase_attribute,
             &self.decrease_attribute,
             &self.enter_mission,
+            &self.player_status,
             &self.dialogs.ui_message,
             &self.dialogs.validate_async_decode_str,
             &self.drawing_start,
             &self.drawing_return,
+            &self.chat_log,
         ];
         let all = self.for_all().into_iter().chain(self.for_packets());
         all.chain(functions)
@@ -234,6 +243,12 @@ impl HookAddresses {
             }
             Handler::EnterMission => {
                 self.enter_mission.get()?;
+            }
+            Handler::PlayerStatus => {
+                self.player_status.get()?;
+            }
+            Handler::UiMessage => {
+                self.dialogs.ui_message.get()?;
             }
             Handler::Trade(handler) => {
                 for address in self.trade.needed(handler) {
@@ -304,7 +319,13 @@ impl Hook {
         bytes.resize(BLOCK_SIZE as usize, 0);
         game.write(block, &bytes)?;
         check_written(game, block, &bytes)?;
-        redirect(game, main_start, &ORIGINAL, &jump(main_start, block + CODE))?;
+        match redirect(game, main_start, &ORIGINAL, &jump(main_start, block + CODE)) {
+            // Another program of ours was faster, such as the window while a script plays. Its code is as good
+            Err(error @ InjectError::UnknownCode { .. }) => {
+                return Self::find(game, addresses)?.ok_or(error);
+            }
+            result => result?,
+        }
         Ok(Self {
             addresses: addresses.clone(),
             block,

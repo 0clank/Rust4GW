@@ -134,6 +134,7 @@ impl<'a> Run<'a> {
         // Nobody should travel for nothing
         self.bot.setup.check(self.session)?;
         self.bot.setup.make_room(self.session)?;
+        self.bot.setup.apply_general(self.session)?;
         if self.bot.setup.start.is_none() {
             self.begin_as_it_is()?;
             return Ok(0);

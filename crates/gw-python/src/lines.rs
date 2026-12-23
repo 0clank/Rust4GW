@@ -15,7 +15,7 @@ use std::time::Duration;
 use gw_api::travel::Districts;
 use gw_core::{ClientId, DialogId, Difficulty, District, Error, Event, Level, Result};
 use gw_json::setup::LOOT_FILE;
-use gw_json::{Allowed, Choices, ItemChoices};
+use gw_json::{Allowed, Choices, GeneralOptions, ItemChoices};
 use serde::{Deserialize, Serialize};
 
 /// From the window to the program.
@@ -47,6 +47,9 @@ pub struct Start {
     pub conf: PathBuf,
     #[serde(default)]
     pub allowed: Allowed,
+    /// What is done for every bot.
+    #[serde(default)]
+    pub general: GeneralOptions,
     /// What may be done with the items in the bags.
     #[serde(default)]
     pub items: ItemChoices,
@@ -83,6 +86,7 @@ impl Start {
             mode: choices.mode,
             conf,
             allowed: choices.allowed,
+            general: choices.general,
             items: choices.items,
             loot_file: choices.loot_file.clone(),
             variant: choices.variant.clone(),
@@ -96,6 +100,7 @@ impl Start {
     pub fn choices(&self) -> Choices {
         Choices {
             allowed: self.allowed,
+            general: self.general,
             items: self.items,
             loot_file: self.loot_file.clone(),
             variant: self.variant.clone(),
@@ -321,6 +326,10 @@ mod tests {
                 sort: true,
                 bags: 3,
                 ..ItemChoices::default()
+            },
+            general: GeneralOptions {
+                weapon_set: Some(2),
+                ..GeneralOptions::default()
             },
             loot_file: "Mine".into(),
             variant: Some("Süß".into()),

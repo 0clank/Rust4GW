@@ -307,6 +307,7 @@ fn run_in_hard_mode(scenario: Scenario) -> (Run, Sim) {
         conset: true,
         summoning_stone: true,
         other: true,
+        ..Allowed::default()
     };
     let sim = scenario.start();
     (play_allowing(&hard, allowed, &sim), sim)

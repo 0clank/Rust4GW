@@ -61,6 +61,13 @@ impl World {
         }
     }
 
+    pub(crate) fn read_whispers(&self) -> Result<Option<u32>> {
+        if self.closed {
+            return Err(Error::GameClosed);
+        }
+        Ok(self.whispers)
+    }
+
     pub(crate) fn read_party_id(&self) -> Result<u32> {
         self.check(Value::Party)?;
         self.check_loaded(None)?;

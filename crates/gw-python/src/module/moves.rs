@@ -7,7 +7,7 @@ use std::time::Duration;
 use gw_core::{Command, MapId, WalkableMark, range};
 use gw_engine::farm::{self, ThroughOptions};
 use gw_engine::{Exceptions, FightOptions, GoOptions, Leash, Looter, MoveOptions, Sweep, Walker};
-use gw_json::setup::keep_up;
+use gw_json::setup::{keep_up, keep_up_always};
 use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
@@ -142,6 +142,12 @@ pub(super) fn looter(play: &Play) -> Looter {
     FightChanges::default().looter(play).clone()
 }
 
+/// Uses what the user wants in every bot. What the bot itself uses waits for the next call that walks or fights.
+// Utils.au3: MoveTo
+fn keep_up_on_the_way(play: &Play) -> gw_core::Result<()> {
+    keep_up_always(&mut play.consumables.borrow_mut(), &play.session)
+}
+
 const MOVE_LIMIT: Seconds = Seconds(Duration::from_secs(5 * 60));
 
 fn move_to(
@@ -201,6 +207,7 @@ pub mod moves {
     fn follow(path: Vec<Point>, precision: f32, timeout: Seconds) -> PyResult<Ended> {
         with_supplies(|play| {
             for to in &path {
+                keep_up_on_the_way(play)?;
                 match move_to(play, to, precision, timeout)? {
                     gw_engine::Ended::Done => {}
                     ended => return Ok(ended.into()),
@@ -272,7 +279,10 @@ pub mod moves {
                 precision,
                 timeout: timeout.0.min(play.time_left()),
             };
-            farm::run_to(&play.session, to.0, &options, &mut || call.call())
+            farm::run_to(&play.session, to.0, &options, &mut || {
+                keep_up_on_the_way(play)?;
+                call.call()
+            })
         })
     }
 
@@ -298,6 +308,7 @@ pub mod moves {
                 spread,
             };
             farm::run_through(&play.session, to.0, &options, &play.unstuck, &mut || {
+                keep_up_on_the_way(play)?;
                 call.call()
             })
         })

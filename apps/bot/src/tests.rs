@@ -31,6 +31,7 @@ use crate::steps::State;
 use crate::wiki::Fetch;
 use crate::worker::Message;
 
+mod options;
 mod teams;
 
 const ONE: ClientId = ClientId(1);

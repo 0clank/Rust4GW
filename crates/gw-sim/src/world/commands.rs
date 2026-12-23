@@ -148,6 +148,14 @@ impl World {
                 self.party_id = party;
             }
             Command::SetRendering(draws) => self.is_drawn = draws,
+            Command::SetStatus(status) => self.status = Some(status),
+            Command::OpenStorage => {
+                self.living_player()?;
+                self.shows_storage = true;
+            }
+            Command::WatchWhispers => {
+                self.whispers.get_or_insert(0);
+            }
             Command::DropBuff(id) => {
                 if !self.end_maintained(|_, buff| buff.id == id) {
                     return Err("nobody maintains this enchantment");

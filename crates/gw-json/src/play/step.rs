@@ -100,6 +100,8 @@ impl<'a> StepPlayer<'a> {
             // As soon as the player is there, so that a map without ground is noticed first
             self.stage.walker()?;
             let before = self.stage.loaded_map()?;
+            // CampaignStory.au3: CampaignStoryGoTo
+            self.stage.keep_up_always()?;
             session.report(Event::Step {
                 number: index + 1,
                 total: count,
