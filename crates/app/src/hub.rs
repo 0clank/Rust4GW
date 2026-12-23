@@ -10,7 +10,7 @@ use gw_core::{ClientId, ClientInfo, Control, Error, Event, Level, Result};
 use crate::bots::{BotFile, BotState, Found};
 use crate::log::Log;
 use crate::player::Player;
-use crate::settings::{self, GameChoice, Settings};
+use crate::settings::{self, DistrictChoice, GameChoice, ModeChoice, Settings};
 use crate::worker::{Job, Message, News, SharedClients, Workers};
 
 /// What the window is made from.
@@ -50,11 +50,25 @@ pub struct Client {
 
 struct Run {
     bot: String,
+    path: PathBuf,
+    /// Counted from 1, for runs that follow each other.
+    number: u32,
+    /// The user wants no other run after it.
+    is_last: bool,
     control: Control,
     began: bool,
     step: Option<(usize, usize)>,
     /// The bot noticed that the user plays.
     waits: bool,
+}
+
+/// What to play on a client.
+struct Next {
+    bot: String,
+    path: PathBuf,
+    number: u32,
+    /// The user plays already.
+    is_taken_over: bool,
 }
 
 /// The state of a client, as shown.
@@ -141,7 +155,11 @@ impl Client {
                 Some((number, total)) => format!(", step {number} of {total}"),
                 None => String::new(),
             };
-            let bot = format!("{}{step}", run.bot);
+            let number = match run.number {
+                1 => String::new(),
+                number => format!(", run {number}"),
+            };
+            let bot = format!("{}{number}{step}", run.bot);
             return match self.status() {
                 Status::TakingOver => format!("{bot}. It waits before its next command"),
                 Status::YourTurn => format!("{bot}. It waits until you let it continue"),
@@ -172,6 +190,11 @@ impl Client {
         self.active().is_some_and(Control::is_taken_over)
     }
 
+    /// The user wants no other run after this one.
+    pub fn is_last_run(&self) -> bool {
+        self.run.as_ref().is_some_and(|run| run.is_last)
+    }
+
     /// The buttons of a run that was not stopped yet.
     fn active(&self) -> Option<&Control> {
         let control = &self.run.as_ref()?.control;
@@ -186,10 +209,10 @@ impl Client {
         }
     }
 
-    fn hear(&mut self, at: Duration, news: News) {
-        let Some(run) = &mut self.run else {
-            return;
-        };
+    /// The result is the run that would follow, if bots are repeated.
+    fn hear(&mut self, at: Duration, news: News) -> Option<Next> {
+        let run = self.run.as_mut()?;
+        let mut next = None;
         let (level, text) = match news {
             News::Began => {
                 run.began = true;
@@ -215,7 +238,7 @@ impl Client {
                     (Level::Info, "The bot goes on".into())
                 }
             },
-            News::Ended(result) => {
+            News::Ended { result, can_repeat } => {
                 // It was stopped only because the client is gone
                 let result = match result {
                     Err(Error::Stopped) if self.is_closed => Err(Error::GameClosed),
@@ -223,6 +246,15 @@ impl Client {
                 };
                 self.is_closed |= result == Err(Error::GameClosed);
                 let bot = std::mem::take(&mut run.bot);
+                // Stop can be pressed when the bot is just done
+                if can_repeat && !run.is_last && !run.control.is_stopped() {
+                    next = Some(Next {
+                        bot: bot.clone(),
+                        path: std::mem::take(&mut run.path),
+                        number: run.number + 1,
+                        is_taken_over: run.control.is_taken_over(),
+                    });
+                }
                 let line = match &result {
                     Ok(()) => (Level::Info, format!("{bot} finished")),
                     Err(Error::Stopped) => (Level::Info, format!("{bot} stopped")),
@@ -234,6 +266,7 @@ impl Client {
             }
         };
         self.log.add(at, level, text);
+        next
     }
 }
 
@@ -280,8 +313,10 @@ impl Hub {
                 self.bots = found;
             }
             Message::Run { client, at, news } => {
-                if let Some(client) = self.client_mut(client) {
-                    client.hear(at, news);
+                let hears = self.client_mut(client);
+                let next = hears.and_then(|client| client.hear(at, news));
+                if let Some(next) = next.filter(|_| self.settings.repeat) {
+                    self.play(client, next);
                 }
             }
         }
@@ -411,6 +446,38 @@ impl Hub {
         self.settings_problem = settings::save(&self.parts.home, &self.settings).err();
     }
 
+    /// Whether the next run starts when one has ended.
+    pub fn repeats(&self) -> bool {
+        self.settings.repeat
+    }
+
+    /// Also counts for the runs that are going on.
+    // BotsHub-GUI.au3: Loop Runs
+    pub fn switch_repeat(&mut self) {
+        self.settings.repeat = !self.settings.repeat;
+        self.save();
+    }
+
+    pub fn mode(&self) -> ModeChoice {
+        self.settings.mode
+    }
+
+    /// From the next run on.
+    pub fn choose_mode(&mut self, mode: ModeChoice) {
+        self.settings.mode = mode;
+        self.save();
+    }
+
+    pub fn district(&self) -> DistrictChoice {
+        self.settings.district
+    }
+
+    /// From the next run on.
+    pub fn choose_district(&mut self, district: DistrictChoice) {
+        self.settings.district = district;
+        self.save();
+    }
+
     pub fn settings_problem(&self) -> Option<&str> {
         self.settings_problem.as_deref()
     }
@@ -492,32 +559,68 @@ impl Hub {
         let Some((path, name)) = self.bot().map(|bot| (bot.path.clone(), bot.name.clone())) else {
             return;
         };
-        let clients = self.game();
-        let player = self.parts.player.clone();
-        let control = Control::new();
-        let Some(client) = self.client.and_then(|id| self.client_mut(id)) else {
+        let Some(client) = self.client else {
             return;
         };
-        client.run = Some(Run {
+        let next = Next {
             bot: name,
-            control: control.clone(),
-            began: false,
-            step: None,
-            waits: false,
-        });
-        let job = Job {
-            client: client.id,
-            clients,
-            bot: path.clone(),
-            player,
-            control,
+            path: path.clone(),
+            number: 1,
+            is_taken_over: false,
         };
-        self.workers.play(job);
+        self.play(client, next);
 
         let last = path.strip_prefix(self.bots_folder()).ok();
         if self.settings.last_bot.as_deref() != last {
             self.settings.last_bot = last.map(Path::to_owned);
             self.save();
+        }
+    }
+
+    fn play(&mut self, id: ClientId, next: Next) {
+        let control = Control::new();
+        if next.is_taken_over {
+            control.take_over();
+        }
+        let job = Job {
+            client: id,
+            clients: self.game(),
+            bot: next.path.clone(),
+            player: self.parts.player.clone(),
+            choices: self.settings.choices(),
+            control: control.clone(),
+            is_repeat: next.number > 1,
+        };
+        let Some(client) = self.client_mut(id) else {
+            return;
+        };
+        client.run = Some(Run {
+            bot: next.bot,
+            path: next.path,
+            number: next.number,
+            is_last: false,
+            control,
+            began: false,
+            step: None,
+            waits: false,
+        });
+        self.workers.play(job);
+    }
+
+    /// Whether another run would follow the one on the selected client.
+    pub fn can_end_after_run(&self) -> bool {
+        self.settings.repeat && self.client().is_some_and(Client::can_stop)
+    }
+
+    /// No other run follows the one on the selected client. Pressed again, it does.
+    // BotsHub-GUI.au3: Pause, which waits for the end of the run
+    pub fn switch_last_run(&mut self) {
+        if !self.can_end_after_run() {
+            return;
+        }
+        let client = self.client.and_then(|id| self.client_mut(id));
+        if let Some(run) = client.and_then(|client| client.run.as_mut()) {
+            run.is_last = !run.is_last;
         }
     }
 

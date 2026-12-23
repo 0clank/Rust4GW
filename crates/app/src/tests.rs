@@ -10,16 +10,19 @@ use std::{env, fs, process, thread};
 
 use async_channel::{Receiver, TryRecvError};
 use gw_core::{
-    Bot, ClientId, ClientInfo, Clients, Command, Error, Game, Level, MapId, Position, Result,
-    Session,
+    Bot, ClientId, ClientInfo, Clients, Command, Difficulty, District, Error, Game, Level, MapId,
+    Position, Result, Session,
 };
-use gw_sim::{Map, Scenario, Sim, SimClients, ms};
+use gw_sim::{Happened, Map, Scenario, Sim, SimClients, demo, ms};
+
+use gw_api::travel::Districts;
+use gw_json::Choices;
 
 use crate::bots::{self, BotState};
 use crate::hub::{Hub, Parts, Status};
 use crate::log::Log;
 use crate::player::{self, Player};
-use crate::settings::GameChoice;
+use crate::settings::{DistrictChoice, GameChoice, ModeChoice};
 use crate::worker::Message;
 
 const ONE: ClientId = ClientId(1);
@@ -90,7 +93,7 @@ where
     F: Fn(&Session) -> Result<()> + Clone + Send + Sync + 'static,
 {
     Player {
-        make: Arc::new(move |_| Ok(Box::new(Plays(run.clone())))),
+        make: Arc::new(move |_, _| Ok(Box::new(Plays(run.clone())))),
         plays_real_game: false,
     }
 }
@@ -229,8 +232,8 @@ fn now(sim: &Sim) -> Duration {
 
 #[test]
 fn a_bot_runs_to_its_end_and_can_be_started_again() {
-    let sim = field().start();
-    let mut window = Window::open(player::stand_in(), &[&sim]);
+    let sim = demo::scenario().start();
+    let mut window = Window::open(player::json(), &[&sim]);
     assert_eq!(window.status(), Status::Free);
 
     window.hub.start();
@@ -244,7 +247,7 @@ fn a_bot_runs_to_its_end_and_can_be_started_again() {
 
     assert_eq!(window.status(), Status::Finished);
     assert_eq!(window.log()[0], "Mount Qinkai, first group begins");
-    assert!(window.log().contains(&"Step 8 of 8: go to 0, 0"));
+    assert!(window.log().contains(&"Step 3 of 3: Yetis"));
     assert_eq!(
         window.log().last(),
         Some(&"Mount Qinkai, first group finished")
@@ -254,6 +257,161 @@ fn a_bot_runs_to_its_end_and_can_be_started_again() {
     window.hub.start();
     window.hear_until_end();
     assert_eq!(window.status(), Status::Finished);
+}
+
+fn begun(hub: &Hub) -> usize {
+    let log = hub.client().unwrap().log.texts();
+    log.iter().filter(|line| line.ends_with(" begins")).count()
+}
+
+#[test]
+fn repeats_the_bot_until_it_is_the_last_run() {
+    let sim = demo::scenario().start();
+    let mut window = Window::open(player::json(), &[&sim]);
+    assert!(!window.hub.can_end_after_run());
+    window.hub.switch_repeat();
+    window.hub.start();
+    window.hear_until(|hub| begun(hub) == 2);
+    assert_eq!(window.details(), "Mount Qinkai, first group, run 2");
+    // Another bot can be looked at in the meantime
+    window.select_bot("farms/warden.json");
+
+    window.hub.switch_last_run();
+    assert!(window.hub.client().unwrap().is_last_run());
+    window.hear_until_end();
+    assert_eq!(window.status(), Status::Finished);
+    assert_eq!(begun(&window.hub), 2);
+    let finished = "Mount Qinkai, first group finished";
+    let runs = window
+        .log()
+        .iter()
+        .filter(|line| **line == finished)
+        .count();
+    assert_eq!(runs, 2);
+    let log = sim.log();
+    let visits = log
+        .iter()
+        .filter(|entry| entry.what == Happened::Arrived(demo::MOUNT_QINKAI));
+    assert_eq!(visits.count(), 2);
+}
+
+#[test]
+fn repeats_after_a_failed_run_until_repeat_is_off() {
+    let sim = field().start();
+    let bot = plays(|_: &Session| Err(Error::PartyWiped));
+    let mut window = Window::open(bot, &[&sim]);
+    window.hub.switch_repeat();
+    window.hub.start();
+    window.hear_until(|hub| begun(hub) == 3);
+    window.hub.switch_repeat();
+    window.hear_until_end();
+    assert_eq!(begun(&window.hub), 3);
+    assert_eq!(window.status(), Status::Failed);
+    // A second between two runs, so that they do not follow each other without end at the same moment
+    assert_eq!(now(&sim), ms(2_000));
+}
+
+#[test]
+fn does_not_repeat_what_was_stopped_or_would_only_fail_again() {
+    let forever = |session: &Session| session.sleep(Duration::from_secs(3_600));
+    let stopped = |window: &mut Window| {
+        window.hear_until(|hub| begun(hub) == 1);
+        window.hub.stop();
+    };
+    let broken = |window: &mut Window| {
+        fs::write(window.home.0.join("bots").join(READY_BOT), "{").unwrap();
+    };
+    let nothing = |_: &mut Window| {};
+    let login = || Scenario::new(Map::outpost(MapId(0), Position::new(0.0, 0.0)));
+
+    type Act<'a> = &'a dyn Fn(&mut Window);
+    let cases: [(Player, Scenario, Act, Option<usize>, Status); 4] = [
+        (plays(forever), field(), &stopped, Some(1), Status::Stopped),
+        (
+            plays(|_: &Session| panic!("on purpose")),
+            field(),
+            &nothing,
+            Some(1),
+            Status::Failed,
+        ),
+        (
+            plays(|_: &Session| Ok(())),
+            field(),
+            &broken,
+            // Any number can be through before the file is broken
+            None,
+            Status::Failed,
+        ),
+        (
+            plays(|_: &Session| Ok(())),
+            login(),
+            &nothing,
+            Some(0),
+            Status::Failed,
+        ),
+    ];
+    for (index, (bot, scenario, act, runs, status)) in cases.into_iter().enumerate() {
+        let sim = scenario.start();
+        let mut window = Window::open(bot, &[&sim]);
+        window.hub.switch_repeat();
+        window.hub.start();
+        act(&mut window);
+        window.hear_until_end();
+        assert_eq!(window.status(), status, "case {index}");
+        if let Some(runs) = runs {
+            assert_eq!(begun(&window.hub), runs, "case {index}");
+        }
+    }
+}
+
+#[test]
+fn the_next_run_waits_too_if_the_user_took_over_at_the_end_of_the_last_one() {
+    let sim = field().start();
+    let bot = plays(|session: &Session| {
+        session.sleep(ms(1_000))?;
+        session.send(Command::Move(Position::new(100.0, 0.0)))?;
+        session.sleep(ms(5_000))
+    });
+    let mut window = Window::open(bot, &[&sim]);
+    let take_over = Pause::at(&sim, ms(3_000));
+    window.hub.switch_repeat();
+    window.hub.start();
+    take_over.during(|| window.hub.take_over());
+    window.hear_until(|hub| begun(hub) == 2);
+    window.hear_until(|hub| hub.client().unwrap().status() == Status::YourTurn);
+    assert_eq!(sim.commands().len(), 1);
+    window.hub.stop();
+    window.hear_until_end();
+}
+
+#[test]
+fn the_choices_of_the_user_reach_the_bot_and_are_kept() {
+    let sim = field().start();
+    let made: Arc<Mutex<Vec<Choices>>> = Arc::default();
+    let seen = made.clone();
+    let bot = Player {
+        make: Arc::new(move |_, choices| {
+            seen.lock().unwrap().push(choices);
+            Ok(Box::new(Plays(|_: &Session| Ok(()))))
+        }),
+        plays_real_game: false,
+    };
+    let mut window = Window::open(bot.clone(), &[&sim]);
+    window.hub.choose_mode(ModeChoice::Normal);
+    window.hub.choose_district(DistrictChoice::Polish);
+    window.hub.start();
+    window.hear_until_end();
+    let expected = Choices {
+        districts: Districts::One(District::Polish),
+        mode: Difficulty::Normal,
+    };
+    assert_eq!(*made.lock().unwrap(), [expected]);
+
+    window.hub.switch_repeat();
+    let window = Window::open_in(window.home, bot, &[&sim]);
+    assert_eq!(window.hub.mode(), ModeChoice::Normal);
+    assert_eq!(window.hub.district(), DistrictChoice::Polish);
+    assert!(window.hub.repeats());
 }
 
 #[test]
@@ -280,7 +438,7 @@ fn stop_before_the_client_is_open() {
     let (go_on, wait) = mpsc::channel::<()>();
     let wait = Mutex::new(wait);
     let bot = Player {
-        make: Arc::new(move |_| {
+        make: Arc::new(move |_, _| {
             reach.send(()).unwrap();
             wait.lock().unwrap().recv().unwrap();
             Ok(Box::new(Plays(|_: &Session| panic!("the bot was played"))))
@@ -385,8 +543,10 @@ fn a_crashed_bot_does_not_leave_its_client_running() {
 
 #[test]
 fn a_client_that_closes_while_a_bot_reads_it() {
-    let sim = field().at(ms(4_000), |world| world.close_client()).start();
-    let mut window = Window::open(player::stand_in(), &[&sim]);
+    let sim = demo::scenario()
+        .at(ms(4_000), |world| world.close_client())
+        .start();
+    let mut window = Window::open(player::json(), &[&sim]);
     window.hub.start();
     window.hear_until_end();
 
@@ -516,11 +676,27 @@ fn bot_files_in_every_state() {
 }
 
 #[test]
+fn finds_the_folder_with_the_bots() {
+    let home = Home::new();
+    let program = home.0.join("target/debug/rust4gw");
+    let elsewhere = home.0.join("elsewhere");
+    fs::create_dir_all(elsewhere.join("bots")).unwrap();
+    // Started with a double click, where it was built
+    let here = home.0.join("target/debug");
+    assert_eq!(bots::home_of(&program, here), home.0);
+    // From a folder with other bots
+    assert_eq!(bots::home_of(&program, elsewhere.clone()), elsewhere);
+    // The bots that lie next to the program come first
+    let beside = home.0.join("rust4gw");
+    assert_eq!(bots::home_of(&beside, elsewhere), home.0);
+}
+
+#[test]
 fn a_missing_bots_folder_says_where_bots_belong() {
     let home = Home::new();
     let bots = home.0.join("bots");
     fs::remove_dir_all(&bots).unwrap();
-    let mut window = Window::open_in(home, player::stand_in(), &[]);
+    let mut window = Window::open_in(home, player::json(), &[]);
     window.hear_until(|hub| {
         hub.bots_note()
             .is_some_and(|note| !note.contains("Reading"))
@@ -534,7 +710,7 @@ fn a_missing_bots_folder_says_where_bots_belong() {
 #[test]
 fn only_a_ready_bot_can_be_started() {
     let sim = field().start();
-    let mut window = Window::open(player::stand_in(), &[&sim]);
+    let mut window = Window::open(player::json(), &[&sim]);
     for (bot, reason) in [
         ("farms/misspelled.json", "The bot file has mistakes."),
         (
@@ -554,7 +730,7 @@ fn only_a_ready_bot_can_be_started() {
 #[test]
 fn a_file_that_was_broken_after_the_list_was_made() {
     let sim = field().start();
-    let mut window = Window::open(player::stand_in(), &[&sim]);
+    let mut window = Window::open(player::json(), &[&sim]);
     fs::copy(
         samples().join("farms/misspelled.json"),
         window.home.0.join("bots").join(READY_BOT),
@@ -574,7 +750,7 @@ fn a_file_that_was_broken_after_the_list_was_made() {
 #[test]
 fn the_real_game_is_only_touched_on_request() {
     let sim = field().start();
-    let mut window = Window::open(player::stand_in(), &[&sim]);
+    let mut window = Window::open(player::json(), &[&sim]);
     window.hub.choose_game(GameChoice::Real);
     assert!(window.hub.clients().is_empty());
     window.hub.tick();
@@ -582,7 +758,7 @@ fn the_real_game_is_only_touched_on_request() {
     // Neither does the program look at it when it starts the next time
     let Window { real, home, .. } = window;
     assert_eq!(real.looked.load(Ordering::SeqCst), 0);
-    let mut window = Window::open_in(home, player::stand_in(), &[&sim]);
+    let mut window = Window::open_in(home, player::json(), &[&sim]);
     assert_eq!(window.hub.game_choice(), GameChoice::Real);
     window.hear_until(|hub| !hub.bots().is_empty());
     window.hub.tick();
@@ -617,11 +793,11 @@ fn the_game_cannot_be_changed_while_a_bot_runs() {
 #[test]
 fn the_last_bot_is_selected_again() {
     let sim = field().start();
-    let mut window = Window::open(player::stand_in(), &[&sim]);
+    let mut window = Window::open(plays(|_: &Session| Ok(())), &[&sim]);
     window.hub.start();
     window.hear_until_end();
 
-    let mut window = Window::open_in(window.home, player::stand_in(), &[&sim]);
+    let mut window = Window::open_in(window.home, player::json(), &[&sim]);
     window.hear_until(|hub| !hub.bots().is_empty());
     assert_eq!(
         window.hub.bot().map(|bot| bot.name.as_str()),
@@ -634,7 +810,7 @@ fn broken_settings_are_reported_and_the_simulated_game_is_used() {
     let home = Home::new();
     fs::create_dir(home.0.join("conf")).unwrap();
     fs::write(home.0.join("conf/window.json"), r#"{"game": "both"}"#).unwrap();
-    let window = Window::open_in(home, player::stand_in(), &[]);
+    let window = Window::open_in(home, player::json(), &[]);
     assert_eq!(window.hub.game_choice(), GameChoice::Simulated);
     let problem = window.hub.settings_problem().unwrap();
     assert!(problem.contains("window.json"), "{problem}");
