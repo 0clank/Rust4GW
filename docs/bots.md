@@ -8,9 +8,8 @@ Nothing in this list has been played in the game with the new program.
 
 | | Files |
 |---|---|
-| JSON, ported | 10 |
+| JSON, ported | 20 |
 | Script, ported | 1 |
-| JSON, after a small addition to the format | 10 |
 | Script, in work | 9 |
 | Script, open | 53 |
 | Part of the program, not a bot | 4 |
@@ -45,7 +44,7 @@ The 29 steps of the Eye of the North campaign are not `.au3` files and are not c
 | M | Morale and death penalty | 6 | 62 |
 | D | Drop what is carried | 2 | 64 |
 
-The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, and the 4 dungeons that become JSON.
+The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, and the 4 dungeons that are JSON.
 **P, H and E are used by the most bots. P, H, E, I and B together open 28 of 64.**
 
 ## Farms (40 files)
@@ -99,10 +98,10 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 |---|---|---|---|---|---|---|
 | NexusChallenge | Mysterious armor pieces | JSON | yes | yes, but its last change is marked "not tested" | - | ported |
 | SunspearArmor | Sunspear armor pieces | JSON | yes | yes | - | ported |
-| Deldrimor | Deldrimor title in Snowman Lair | JSON | yes | yes, with times of its author | additions 1, 2 | small |
-| TunnelsOfTheForsaken | Dungeon with three floors | JSON | yes | yes, tested by its author | additions 1, 2, M | small |
-| TunnelsOfTheForsakenCustom | The same with another team, and one point instead of four on floor 2 | JSON, variant of the one above | yes | own | additions 1, 2, M | small |
-| Voltaic | Voltaic spear in Slavers' Exile | JSON | 5 | yes in normal mode, "not tested" in hard mode | additions 1, 3, 5, M | medium |
+| Deldrimor | Deldrimor title in Snowman Lair | JSON | yes | yes, with times of its author | - | ported, in `bots/titles` |
+| TunnelsOfTheForsaken | Dungeon with three floors | JSON | yes | yes, tested by its author | - | ported, without M |
+| TunnelsOfTheForsakenCustom | The same with another team, and one point instead of four on floor 2 | JSON | yes | own, and its file calls it a prototype | - | ported, without M |
+| Voltaic | Voltaic spear in Slavers' Exile | JSON | 5 | yes in normal mode, "not tested" in hard mode | M; for the team of the original also switching skills of heroes | ported for your own team, with the three variants. The fifth entry, with the fixed team, is left out |
 | UnderworldPantheon | First room of the Underworld. Only in a Pantheon week | script | yes | yes | P A | small |
 | GlintChallenge | Defends the baby dragon: Brotherhood armor. Its file says that the builds are outdated | script | yes | yes | P B O | small |
 | WarSupplyKeiran | War supplies, as Keiran | script | yes | yes | I | medium |
@@ -151,7 +150,7 @@ and in the README of the original.
 
 | File | What it does | Kind | Registered | Proven | Missing | Size |
 |---|---|---|---|---|---|---|
-| BoneBuyer, DustBuyer, FeatherBuyer, GraniteBuyer, IronBuyer, BuyAll | Buy materials from the trader | JSON | yes, each | own | addition 4 | small, all six together |
+| BoneBuyer, DustBuyer, FeatherBuyer, GraniteBuyer, IronBuyer, BuyAll | Buy materials from the trader | JSON | yes, each | own | - | ported, in `bots/utilities` |
 | ConsetBuyer | Buys the materials for consets. Crafting never worked | script | yes | no | trade in scripts | small |
 | Follower | Follows another player and fights | script | yes | yes | P B, other players of the party | small |
 | AutoVanquish, AutoExplore | Clear any area without a list of points | program | yes | own | area search | with AutoSweep |
@@ -178,24 +177,21 @@ Dump Party Builds (obsolete).
 
 ## Small additions to the format
 
-Not built. With them 10 more files become JSON.
+Built, see `bot-format.md`: `loot` without a `model`, quests, exits into another part of a map, `wait_map` for a mission, and
+`buy`.
 
-1. **`loot` without a `model`:** pick up what the loot settings want, for the chest at the end. Deldrimor, both Tunnels,
-   Voltaic.
-2. **Quests:** abandon a quest, and leave out a `talk` when the quest log shows that it is not needed. Deldrimor, both
-   Tunnels.
-3. **An exit into another part with the same map ID:** Voltaic. A `wait_map` that asks for the mission instead of the outpost
-   would also make Nexus Challenge and Sunspear Armor safer.
-4. **`buy`:** material, amount, and how much gold to take from the storage. The six buyers.
-5. **Switch skills of heroes off and on in the middle of a run:** Voltaic, only for its variant with fixed builds.
+Not built:
 
-Tunnels and Voltaic also use consumables against the death penalty (M).
+- **Switch skills of heroes off and on in the middle of a run.** Only Voltaic needs it, for its fixed team: one hero must not
+  use Frozen Soil before the dungeon.
+- **Consumables against the death penalty (M).** Both Tunnels and Voltaic use them after a wipe, if the user permits
+  consumables. Without them they go on with the penalty.
 
 ## Proposed order
 
 1. **Finish the nine scripts in work, then test in the game.** They are proven, and P, H, E, I and B come with them or right
    after. All later scripts build on these functions.
-2. **Additions 1 to 4, then Deldrimor, Tunnels, Voltaic and the buyers.** Ten files for little work, without a script.
+2. **Deldrimor, both Tunnels, Voltaic and the buyers.** Done.
 3. **Small and medium scripts that are proven:** Corsairs, Skrees, Pongmei, WarSupplyKeiran, Vaettirs, Kappa, CoF,
    SpiritSlaves. They need at most Q, O and C in addition.
 4. **The area search,** as a part of the program. It gives Auto Vanquish and Auto Explore for every area, replaces the two
