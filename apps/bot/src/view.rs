@@ -465,6 +465,7 @@ impl HubView {
 
     pub fn open_page(&mut self, page: Page) {
         self.page = page;
+        self.hub.keep_settings();
         match page {
             Page::Loot => self.hub.read_loot(),
             Page::Teams => self.show_teams(),
