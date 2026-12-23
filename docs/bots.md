@@ -9,8 +9,8 @@ Of this list, only the vanquish of Ferndale has been played in the game with the
 | | Files |
 |---|---|
 | JSON, ported | 20 |
-| Script, ported | 31 |
-| Script, open | 32 |
+| Script, ported | 32 |
+| Script, open | 31 |
 | Part of the program, ported | 3 |
 | Part of the program, open | 1 |
 | Obsolete | 14 |
@@ -111,7 +111,7 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 | MinisterialCommendationsSin | The same with an assassin | script, variant | 2 | own | H I C P | large |
 | Froggy | Bogroot Growths | script | 2, and one test | yes | - | ported, in `bots/missions`, for your own team, with the fixed team as a variant. Without the test entry, which only opened the panels of the heroes |
 | SoO | Shards of Orr | script | 8 | yes | - | ported, in `bots/missions`, for your own team, with the fixed team as a variant. The six entries that only differ in which part of a conset or which summoning stone they use are left out |
-| Underworld | The whole Underworld | script | yes | yes in normal mode, "not tested" in hard mode | C Q P O A | large |
+| Underworld | The whole Underworld | script | yes | yes in normal mode, "not tested" in hard mode | for The Four Horsemen: ending an enchantment | ported, in `bots/missions`, for your own team, without the quest The Four Horsemen. Free in a Pantheon week, or with a scroll as a variant. The other outpost is a variant too |
 | UnderworldPlainsTrainer | Practises a part of the Underworld on the Isle of the Nameless | script | yes | no | E Q A | large |
 | VSF Perma Tank | Voltaic spear with an assassin as tank | script | yes | own | E H C | large |
 | VSF Perma Tank Thommis | Starts the one above at its second part | script, goes with it | yes | own | as above | small |
@@ -199,7 +199,8 @@ Not built:
    are done.
    Zodiac waits for the command that enters a challenge (`EnterChallenge`). It calls a function of the game, so the injected
    code needs a new version, and clients changed by the old one have to be restarted.
-6. **The large proven ones:** MinisterialCommendations, Froggy, SoO and FoW are done. Underworld is open. They need nearly every function, so
+6. **The large proven ones:** MinisterialCommendations, Froggy, SoO, FoW and Underworld are done. Of the last one, The Four
+   Horsemen is open: it needs a command that ends Recall. They need nearly every function, so
    they are easier once those have been tested in the game. UnderworldPantheon and FoWTowerOfCourage only when a Pantheon
    week is near, as they cannot be tested otherwise.
 7. **The "own" bots,** in the order in which the user really uses them. Those that are variants go with their main bot.
