@@ -36,19 +36,26 @@ A file has one JSON object for each line. `t` is the time in milliseconds since 
 | `recharges` | A skill of the party has been used and recharges |
 | `effect` | An effect on somebody of the party begins, begins again while it is on, or ends, and how long it lasts in all |
 | `target`, `died`, `revived` | |
+| `name` | The name of an NPC, in the language of the game |
+| `talk` | An NPC shows a page of its dialog: its `text`, the `offers` with number and text, and `after`, the answer that led there |
+| `shop` | An NPC has opened its shop: `kind` such as `merchant`, `trader`, `collector` or `crafter`, and its `wares` with name, model, value and number of pieces |
+| `price` | A trader has named the price of one of its wares, by the number of the item |
 | `step`, `message`, `dialog`, `chest`, `user` | What the bot reports |
 | `end` | Why the run has failed, or `null` |
 
 The game is looked at 10 times in a second. For the party, and everybody who fights or is within 1500 of the player, a change of
 effects is written at once, and steps 5 times in a second. Health is written at once too, until the first `hit` shows that the
-server is heard: then once in a second, but the first loss and death still at once. All others are written once in a second. In outposts only the own party is recorded.
+server is heard: then once in a second, but the first loss and death still at once. All others are written once in a second. In outposts only the own party and the NPCs are recorded.
+
+Names, dialogs and shops come from the messages of the game to its own window, so an NPC has only the pages and wares that were
+opened. Not tried in the game yet: names, shops and prices.
 
 To hear the server, a recording changes a table in the game, which stays so until the game is closed. If that is not possible, a
 `message` says why, and the recording goes on without `hit` and `told`. Then each drop of `h` is a hit, but two within 0.1 s look
 like one.
 
 Not in it: what blocks or misses, which hex or enchantment a foe has, the energy of foes, adrenaline
-skills without recharge, dialogs and items picked up while the user plays by hand.
+skills without recharge, and items picked up while the user plays by hand.
 
 How often a skill was used cannot be told from one kind of line. A skill without recharge has no `recharges`, and one without
 casting time mostly has no `casts`. In a real run Death Blossom had 20 `casts` and 1 `recharges`, and nobody knows why yet. So
@@ -56,13 +63,14 @@ the overview shows both numbers. A foe with `died` at the same `t` as its `seen`
 
 The energy of heroes of other players cannot be read. For several accounts, record each client.
 
-## Maps and foes
+## Maps, foes and NPCs
 
 After each recorded run, the window and `mcp record` add what the run tells to the folder `world`. It grows with every run:
 
 | File | Content |
 |---|---|
 | `world/maps/239 Wajjun Bazaar.json`, one for each map | Each place where a foe was first seen: kind, position, direction, group, and the way it walked until a fight began. `seen` and `of` say in how many visits it was there, of those that came close |
+| `world/npcs/81 Ascalon City.json`, one for each map, also for outposts | All NPCs: name, model, level, place, each page of the dialog that somebody has opened, with the numbers that a bot sends as answers and the quests they are about, and what they sell. `price` is the lowest and the highest gold that was asked for `pieces` of it. Merchants sell for twice the value. Collectors and crafters want items and materials, which the game does not tell here, so they have no price: look at the text |
 | `world/foes/Mantid Drone/4219.json`, one for each kind of foe | `known` is what the wiki says, `seen` what the recordings say, with its own numbers for each map, mode and level, because the same foe can be stronger elsewhere: maximum health, attack time, speed in a fight and on patrol, the distance at which it notices the party, and its skills with how often and how soon again |
 | `world/skills/monk.json`, one for each profession, `common` and `monster` | What each skill costs and does (`does`, in fixed words), its numbers for each rank (`values`), and what it is good against (`strong_against`): foes `weak to` a kind of damage, kinds of creatures, or states such as `burning`. From the wiki, the program only reads it |
 | `world/ground/239 Wajjun Bazaar.json`, one for each map | The walkable ground, as pieces with walls on their left and right. In one line, for programs. The first recording that has it writes it, and it never changes |
@@ -78,6 +86,7 @@ The files get long. `cargo run -p mcp --release -- facts` shows only what is ask
 |---|---|
 | `facts` | All maps with their visits and groups |
 | `facts --map Wajjun --hard` | Its groups with places and patrols, and each foe in one line |
+| `facts --npc merchant`, `facts --npc "iron ingot"` | NPCs with this in their name, or who sell something with it: place, dialogs, wares and prices. With `--map` only those from there |
 | `facts --gear vampiric` | What armor, weapons, mods, runes and insignias with this name give, from `world/gears` |
 | `facts --skill "shadow form"` | What a skill costs and does, and what it is strong against, from `world/skills` |
 | `facts --against burning` | The skills that are strong against foes weak to a kind of damage (`fire`), a creature (`undead`) or a state (`burning`) |
@@ -100,6 +109,18 @@ The MCP server has the same as `world_facts`. The skill `/update-world` tells Cl
 - Groups are a guess: foes that stand within 400 of each other. A patrol has only the part that was seen.
 - Of the most health of a foe, the game knows nothing until the foe was hurt.
 - Several clients on the same map at the same time count as several visits.
+
+### Visit all NPCs of a map
+
+The bot "Vanquish and Visit NPCs" in `bots/utilities` begins where the player stands. Outside it kills all foes first and then goes
+to the NPCs it has seen, in an outpost it only visits them. It opens their dialogs and asks traders for the prices of all wares. It is
+always recorded. Its rules for answers:
+
+- It opens everything once, except answers that take or end a quest, whose text is not known, or whose text has an English or German
+  word for travelling, missions, fights, agreeing, or giving gold and items. Those are written down without choosing them.
+- A text that gives no sign of a journey can still lead to another map. Then it goes back to the outpost and never chooses that
+  answer of that NPC again. Outside it stops, and says so.
+- What is offered depends on the character and its quests, so another character can bring more.
 
 ## Save the skills
 
