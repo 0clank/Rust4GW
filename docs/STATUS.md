@@ -187,7 +187,7 @@ the middle of the run, and the bot went on with the other character. Corrected: 
 Second run, from Kaineng Center through Bukdek Byway, without heroes: **finished after 1:08 without errors or warnings.** Travelling
 to a city, travelling back from an explorable area, the exit, reading the walkable ground and finding the way work, and the game
 stayed stable over three map changes. So the travel command is right, and Augury Rock was most likely not unlocked. No foes were
-met: skills, fighting and heroes are open. For that there are `bots/farms/first_fight_*.json`.
+met: skills, fighting and heroes are open. For that there were two test bots, `first_fight_*.json`, which are removed now.
 
 First fight, from House zu Heltzer into Ferndale in normal mode with 7 heroes: **three groups of mantises killed in 2:03, nobody
 died, and the bot came back by itself.** The player's own skills and the heroes worked, and the game stayed stable. Found:

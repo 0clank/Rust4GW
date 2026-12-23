@@ -160,3 +160,4 @@ Decisions by Claude can be changed by the user at any time.
 | 145 | 2026-12-23 | Shards of Orr ends when the quest or a torch is missing | The original goes on, and the door then stays shut until the time is over | Claude |
 | 146 | 2026-12-23 | The Fissure of Woe starts without a scroll only in a Pantheon week, when it is free. With a scroll it is a variant, which uses up one in each run | The original notices only after paying. There is no setting for scrolls, so the user chooses it by the variant | Claude |
 | 147 | 2026-12-23 | A wipe in the Fissure of Woe ends the run | There is no shrine as far as we know. The original ends at its next check too | Claude |
+| 148 | 2026-12-23 | The test bots `farms/first_fight_*.json` are removed. This ends decision 106 | Real bots work in the game now, so they are not needed | User |
