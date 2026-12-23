@@ -255,6 +255,9 @@ impl Setup {
         if let Some(need) = need(self.needs.summoning_stone, self.allowed.summoning_stone) {
             all = all.summoning_stone(need);
         }
+        if let Some(need) = need(self.needs.morale, self.allowed.other) {
+            all = all.morale(need);
+        }
         for (item, permission) in &self.needs.items {
             if let Some(need) = need(Some(*permission), self.allowed.other) {
                 all = all.item(*item, need);

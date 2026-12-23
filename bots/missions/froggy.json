@@ -1,0 +1,46 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Froggy",
+	"category": "Missions",
+	"description": "Clears both floors of Bogroot Growths with the quest Giriff's War, for the frog scepter from the chest at the end. Plays with your own party and builds. Needs good heroes, and a build with range, so that you do not pull more groups than you want in the crowded rooms. A good team is Razah, Gwen, Olias, Master of Whispers, Xandra, Ogden and Acolyte Sousuke. Takes about 32 minutes in normal mode, and 41 in hard mode with consets. The variant with fixed builds is only for elementalists and assassins, and needs all of its heroes. For the assassin these include two mercenary heroes: the first a ritualist, the second a necromancer.",
+	"duration": 40,
+	"max_duration": 60,
+	"free_slots": 10,
+	"start": "GADDS_ENCAMPMENT",
+	"mode": "user",
+	"title": "asura",
+	"use": {"conset": "allowed", "summoning_stone": "allowed", "morale": "allowed"},
+	"fight": {"range": 1185},
+	"party": {"team": "keep"},
+	"variants": [
+		{
+			"name": "Fixed team and builds",
+			"player": [
+				{"profession": "elementalist", "build": "OgBDk6yMSQf7isDrDHOpDOioCA"},
+				{"profession": "assassin", "build": "OwFkQxVlHNuEuDPxVBNpqYfxO4UD"}
+			],
+			"party": {
+				"team": "bot",
+				"required": true,
+				"heroes": [
+					{"hero": "Razah", "with": "elementalist", "build": "OQNEAqwD2yQDwpmupXOIDMEKqA"},
+					{"hero": "Gwen", "with": "elementalist", "build": "OQNEAawD2C9CgAyBlnRCMBQE0TB"},
+					{"hero": "Olias", "with": "elementalist", "build": "OAhkQoG4hEy0dQCowj00kzwU1z4E"},
+					{"hero": "Master of Whispers", "with": "elementalist", "build": "OAhkUsG4xGO0TFVwRlCIewWYZwFD"},
+					{"hero": "Xandra", "with": "elementalist", "build": "OAOjEqkK4OYTr3jLcCNdmVuLG"},
+					{"hero": "Ogden", "with": "elementalist", "build": "Owgj4wQjIP+s7hLZhARccMTMG"},
+					{"hero": "Acolyte Sousuke", "with": "elementalist", "build": "OgJToYGbnZIuLyZ6Cchx4zQbA"},
+					{"hero": "Master of Whispers", "with": "assassin", "build": "OANDQrh+OmMXCUtqOJME7r5B"},
+					{"hero": "Olias", "with": "assassin", "build": "OAhlQQG6hGKi68UtEQ1qqdoTgxuY"},
+					{"hero": "Livia", "with": "assassin", "build": "OAhkQMG5RGyzT1SAVrqSzJ3w8iB"},
+					{"hero": "Mercenary Hero 2", "with": "assassin", "build": "OANEQjtH+7UzsEQ1qqW8uWPEIA"},
+					{"hero": "Mercenary Hero 1", "with": "assassin", "build": "OACjEyiM5MXzyp3ccKNncDTMGA"},
+					{"hero": "Razah", "with": "assassin", "build": "OQhkAgBqAHK0JQOw0jpzQQeGC4FD"},
+					{"hero": "Norgu", "with": "assassin", "build": "OQhkAgBqAHK0JQOw0jpzQQeGC4FA"}
+				]
+			}
+		}
+	],
+	"script": "froggy.py"
+}

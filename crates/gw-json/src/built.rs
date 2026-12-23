@@ -53,6 +53,11 @@ fn bot_parts(bot: &Bot) -> Vec<Part> {
     let mut found = Vec::new();
     if let Play::Script(_) = &bot.play {
         found.push(("script", "Python scripts"));
+    } else if bot.consumables.morale.is_some() {
+        found.push((
+            "use.morale",
+            "only scripts use items against the death penalty",
+        ));
     }
     found
 }

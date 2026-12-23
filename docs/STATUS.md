@@ -35,6 +35,8 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 | P9 Lightbringer-Sunspear | merged, not tried in the game | `main` | |
 | P10 Gemstones, GemstoneTorment, GemstoneStygian, GemstoneMargonite | merged, not tried in the game | `main` | |
 | P11 Follower, LDOA | merged, not tried in the game | `main` | |
+| P12 Ministerial Commendations | merged, not tried in the game | `main` | |
+| P13 Froggy | merged, not tried in the game | `main` | |
 | P1 Python module, farm Minotaurs | merged, not tried in the game or on Windows | `main` | |
 
 ## Gates
@@ -276,6 +278,10 @@ For phase 4:
 - Gemstone farms: whether the exits lead to the right area and resigning works there, whether Zhellix has model 5272, whether the
   builds survive, foes gather as planned, and traps and visages kill, whether the two quests leave the log after a run, and
   whether the maximum energy is right after changing weapons.
+- Ministerial Commendations: whether dialog 0x84 enters the mission and Miku has the agent ID 58, when the foes turn hostile, and
+  whether the build survives.
+- Froggy: whether the straight ways work, also after a wipe, whether the door opens and which type the boss key has, whether the
+  quest has its reward when the boss dies, and whether the party gets back to Sparkfly Swamp.
 - **Talking in campaign runs crashed the game** (2026-12-23), because the scan found the wrong function for the text of dialogs.
   Corrected with decision 121. The user tried it in the game on 674fe6f: "Seems to work". A game that an older version has changed
   has to be restarted once, or it still crashes at any NPC.
@@ -284,6 +290,7 @@ For phase 4:
   mantids, because idle foes were left out (decision 130). With the fix (a93820b): **18 of 20 killed in 1:36**, all three groups
   pulled, all 8 skills used, 6 items picked up, lowest health 44 %, no warnings. The first script to work in the game.
   The second run failed: the player waited among foes that had come early, and died. Corrected with decision 135, to be tried.
+  Third run, still without that: all 20 killed in 1:42, lowest health 39 %.
 - Keiran: equipping the bow, the two dialogs, finding Miku and moving behind her.
 - Spirit Slaves: **whether the wurm can be entered** (least certain), its slot 5, when the slaves come together.
 - `/stuck`: whether it frees the player. Title points: whether the offsets are right.

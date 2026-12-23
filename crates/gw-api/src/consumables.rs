@@ -167,6 +167,13 @@ pub enum Need {
     Required,
 }
 
+/// Consumables that a bot can save for a certain part of its run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Saved {
+    Conset,
+    SummoningStone,
+}
+
 /// One effect to keep up, and what gives it.
 #[derive(Debug)]
 struct Boost {
@@ -186,6 +193,9 @@ struct Boost {
 #[derive(Debug)]
 pub struct Consumables {
     boosts: Vec<Boost>,
+    /// Whether, and how much, items against the death penalty are wanted.
+    morale: Option<Need>,
+    saved: Vec<Saved>,
     bag_count: u8,
     looked_at: Option<Duration>,
     /// The map and how long the player was there at the last look.
@@ -203,6 +213,8 @@ impl Consumables {
     pub fn new(bag_count: u8) -> Self {
         Self {
             boosts: Vec::new(),
+            morale: None,
+            saved: Vec::new(),
             bag_count,
             looked_at: None,
             on_map: None,
@@ -251,6 +263,28 @@ impl Consumables {
         self
     }
 
+    /// Items against the death penalty, for [`Self::raise_morale`].
+    pub fn morale(mut self, need: Need) -> Self {
+        self.morale = Some(need);
+        self
+    }
+
+    /// From now on these are not used, and all others are. What works already goes on.
+    // Froggy.au3: UseConset only in the dungeon, and UseSummoningStone only at the boss
+    pub fn save(&mut self, saved: Vec<Saved>) {
+        self.saved = saved;
+        // At the next look, however soon it comes
+        self.looked_at = None;
+    }
+
+    /// Uses items against the death penalty as [`raise_morale`], if they were added. False if somebody still has one.
+    pub fn raise_morale(&self, session: &Session) -> Result<bool> {
+        match self.morale {
+            Some(_) => raise_morale(session, self.bag_count),
+            None => Ok(lowest(session)?.is_none()),
+        }
+    }
+
     /// What a bot needs and the character does not have. Ask before a run.
     ///
     /// Only the bags count: what is in the storage chest is not there in the field.
@@ -262,10 +296,15 @@ impl Consumables {
             .boosts
             .iter()
             .filter(|boost| boost.need == Need::Required);
-        Ok(required
+        let mut missing: Vec<_> = required
             .filter(|boost| !boost.items.iter().any(|item| there.contains(item)))
             .map(|boost| boost.name.clone())
-            .collect())
+            .collect();
+        let mut for_morale = TEAM_MORALE.models().chain(OWN_MORALE.models());
+        if self.morale == Some(Need::Required) && !for_morale.any(|item| there.contains(&item)) {
+            missing.push("something against the death penalty".to_owned());
+        }
+        Ok(missing)
     }
 
     /// Uses everything whose effect is not there. Call it at the start and between the steps of a run: it looks at most every 5
@@ -291,7 +330,8 @@ impl Consumables {
         }
         self.on_map = Some(on_map);
         for boost in &mut self.boosts {
-            if !boost.for_party || is_party_alive {
+            let is_saved = boost.kind().is_some_and(|kind| self.saved.contains(&kind));
+            if !is_saved && (!boost.for_party || is_party_alive) {
                 boost.keep_up(session, self.bag_count)?;
             }
         }
@@ -324,6 +364,15 @@ fn look_around(session: &Session) -> Result<Option<((MapId, Duration), bool)>> {
 }
 
 impl Boost {
+    fn kind(&self) -> Option<Saved> {
+        let item = *self.items.first()?;
+        match () {
+            () if CONSETS.holds(item) => Some(Saved::Conset),
+            () if SUMMONING_STONES.holds(item) => Some(Saved::SummoningStone),
+            () => None,
+        }
+    }
+
     fn keep_up(&mut self, session: &Session, bag_count: u8) -> Result<()> {
         if self.uses >= MOST_USES {
             return Ok(());
@@ -649,6 +698,48 @@ mod tests {
         let mut all = Consumables::new(ALL_BAGS).summoning_stone(Need::Allowed);
         keep_up_for(&mut all, &play(&sim), ms(25_000));
         assert_eq!(left(&sim, TENGU), 2);
+    }
+
+    #[test]
+    fn what_is_saved_is_used_as_soon_as_the_bot_says_so() {
+        let grail = ITEMS.id("GRAIL_OF_MIGHT").unwrap();
+        let sim = in_the_field()
+            .carries(Stuff::new(grail).effect(SkillId(2521), ms(600_000)))
+            .carries(Stuff::new(TENGU).effect(SICKNESS, ms(600_000)))
+            .start();
+        let session = play(&sim);
+        let mut all = Consumables::new(ALL_BAGS)
+            .conset(Need::Allowed)
+            .summoning_stone(Need::Allowed);
+        let there = || (left(&sim, grail), left(&sim, TENGU));
+        all.save(vec![Saved::Conset, Saved::SummoningStone]);
+        keep_up_for(&mut all, &session, ms(12_000));
+        assert_eq!(there(), (1, 1));
+        all.save(vec![Saved::SummoningStone]);
+        all.keep_up(&session).unwrap();
+        assert_eq!(there(), (0, 1));
+        all.save(Vec::new());
+        all.keep_up(&session).unwrap();
+        assert_eq!(there(), (0, 0));
+    }
+
+    #[test]
+    fn morale_is_only_raised_if_that_is_permitted() {
+        let clover = ITEMS.id("FOUR_LEAF_CLOVER").unwrap();
+        let clovers = Stuff::new(clover).stack(5).raises_morale(5, true);
+        let sim = in_the_field().carries(clovers).start();
+        sim.world(|world| world.set_morale(Member::Player, -10));
+        let session = play(&sim);
+        let all = Consumables::new(ALL_BAGS);
+        assert_eq!(all.raise_morale(&session), Ok(false));
+        assert_eq!(left(&sim, clover), 5);
+        assert_eq!(all.morale(Need::Allowed).raise_morale(&session), Ok(true));
+        assert_eq!(left(&sim, clover), 3);
+
+        let all = Consumables::new(ALL_BAGS).morale(Need::Required);
+        assert_eq!(all.missing(&session).unwrap(), [""; 0]);
+        let without = in_the_field().start();
+        assert_eq!(all.missing(&play(&without)).unwrap().len(), 1);
     }
 
     #[test]
