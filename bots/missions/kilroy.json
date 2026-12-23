@@ -1,0 +1,23 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Kilroy",
+	"category": "Missions",
+	"description": "Does Kilroy Stonekin's Punch-Out Extravaganza with the fists, again and again, and takes the quest and its reward in Gunnar's Hold. Only for assassins, in normal mode. As much as possible in Dagger Mastery and Critical Strikes. Best with a superior rune of Vigor, runes of Clarity and Recovery, and Stalwart insignias or better. The author of the original says that it is not proven to survive, so do not use it with a character that must not die. The reward of the last run is left in the quest log until the bot is started again.",
+	"duration": 6.67,
+	"max_duration": 8,
+	"free_slots": 10,
+	"start": "GUNNARS_HOLD",
+	"mode": "normal",
+	"use": {"items": {"BIRTHDAY_CUPCAKE": "allowed", "SLICE_OF_PUMPKIN_PIE": "allowed"}},
+	"player": [
+		{
+			"profession": "assassin",
+			"build": "Owpi0xjMdTOG6c9t19dARTWDCA",
+			"weapon_set": 4,
+			"equipment": "Thunderfist's Brass Knuckles in weapon set 4: 15% more damage with 5 less energy, vampiric, of Shelter, customized for you"
+		}
+	],
+	"party": {"team": "keep"},
+	"script": "kilroy.py"
+}
