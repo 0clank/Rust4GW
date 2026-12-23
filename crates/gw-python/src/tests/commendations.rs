@@ -3,23 +3,23 @@
 use super::farms::*;
 use super::*;
 
-const MISSION: MapId = MapId(861);
+pub const MISSION: MapId = MapId(861);
 const COMMENDATIONS: &str = "missions/ministerial_commendations";
 /// MinisterialCommendations.au3: ID_MIKU_AGENT
 const MIKU: AgentId = AgentId(58);
-const KILL_SPOT: Position = Position::new(-850., -3_961.);
+pub const KILL_SPOT: Position = Position::new(-850., -3_961.);
 
 // GWA2_ID_Skills.au3
 const CONVICTION: u32 = 1540;
 const VITAL_BOON: u32 = 1506;
 const GRENTHS_AURA: u32 = 2013;
-const STANDARD_OF_HONOR: u32 = 2233;
-const HUNDRED_BLADES: u32 = 381;
-const WHIRLWIND: u32 = 2107;
+pub const STANDARD_OF_HONOR: u32 = 2233;
+pub const HUNDRED_BLADES: u32 = 381;
+pub const WHIRLWIND: u32 = 2107;
 const SIGNET_OF_SPIRITS: u32 = 1239;
 const SPIRIT_LIGHT: u32 = 915;
 
-fn kaineng() -> MapId {
+pub fn kaineng() -> MapId {
     gw_data::maps::by_name("KAINENG_CENTER", std::time::SystemTime::now()).unwrap()
 }
 
@@ -48,7 +48,7 @@ fn dervish(health: u32) -> Character {
 }
 
 /// `first` foes at the podium, `purity` at the stairs.
-fn encounter(first: u32, purity: u32) -> Scenario {
+pub fn encounter(first: u32, purity: u32) -> Scenario {
     encounter_with(first, purity, at_once(1))
 }
 
@@ -75,17 +75,21 @@ fn encounter_with(first: u32, purity: u32, last: SimSkill) -> Scenario {
             .skill(SimSkill::new(SIGNET_OF_SPIRITS, Effect::Nothing).recharge(ms(20_000))),
         |hero, number| hero.skill(at_once(3_000 + number)),
     );
-    let idle = || hero(at_once(1));
+    let idle = |primary| hero(at_once(1)).professions(primary, None);
+    let (mesmer, ritualist) = (Profession::Mesmer, Profession::Ritualist);
     Scenario::new(Map::outpost(kaineng(), at(1_000., -1_300.)).npc(guard))
         .map(mission)
         .player(dervish(2_000))
-        .available(HeroId(24), idle())
-        .available(HeroId(1), idle())
-        .available(HeroId(15), idle())
-        .available(HeroId(28), idle())
+        .available(HeroId(24), idle(mesmer))
+        .available(HeroId(1), idle(mesmer))
+        .available(HeroId(15), idle(mesmer))
+        .available(HeroId(28), idle(mesmer))
         .available(HeroId(29), spirits.skill(at_once(SPIRIT_LIGHT)))
-        .available(HeroId(25), idle())
-        .available(HeroId(14), hero(last))
+        .available(HeroId(25), idle(ritualist))
+        .available(
+            HeroId(14),
+            hero(last).professions(Profession::Necromancer, None),
+        )
         .knows(upkept(CONVICTION, 20, 10))
         .knows(upkept(VITAL_BOON, 20, 12))
         .knows(upkept(GRENTHS_AURA, 10, 10))

@@ -1,7 +1,7 @@
 """Helps Miku against the first foes of A Chance Encounter, and then kills the Ministry of Purity at the stairs with a sword.
 
 Ported from src/missions/MinisterialCommendations.au3 of BotsHub, by caustic-kronos and Gahais, Copyright 2025 caustic-kronos,
-Apache License 2.0. Changed: written in Python for Rust4GW.
+Apache License 2.0. Changed: written in Python for Rust4GW. ministerial_commendations_sin.py uses parts of it.
 """
 
 import gw
@@ -167,12 +167,7 @@ def check_mission():
 
 def prepare():
     """The foes become hostile at a fixed time, so the pauses matter."""
-    for hero, place in HERO_PLACES.items():
-        gw.party.flag_hero(hero, place)
-    gw.move.run_to(START, timeout=POINT_LIMIT)
-    gw.sleep_about(1)
-    gw.party.flag_hero(SPIRITS, SPIRITS_AFTERWARDS)
-    gw.sleep_about(1.5)
+    take_positions()
 
     order = gw.skills.start_hero_skill
     order(SPIRITS, SIGNET_OF_SPIRITS)
@@ -195,6 +190,15 @@ def prepare():
     order(INEPTITUDE, STAND_YOUR_GROUND)
     gw.skills.use_skill(EBON_BATTLE_STANDARD_OF_HONOR)
     gw.sleep_about(1)
+
+
+def take_positions():
+    for hero, place in HERO_PLACES.items():
+        gw.party.flag_hero(hero, place)
+    gw.move.run_to(START, timeout=POINT_LIMIT)
+    gw.sleep_about(1)
+    gw.party.flag_hero(SPIRITS, SPIRITS_AFTERWARDS)
+    gw.sleep_about(1.5)
 
 
 def fight_first_group():
@@ -230,6 +234,15 @@ def fight_first_group():
     # The heroes kill the last ones
     gw.party.flag_party(PODIUM)
     gw.skills.use_skill(I_AM_UNSTOPPABLE)
+    wait_at_first_stairs()
+
+    target = miku_or_player()
+    gw.skills.start_hero_skill(SPIRITS, MEND_BODY_AND_SOUL, target)
+    gw.skills.start_hero_skill(BLOOD, MEND_BODY_AND_SOUL, target)
+    gw.party.flag_party(AWAY_FROM_LOOT)
+
+
+def wait_at_first_stairs():
     gw.move.start(FIRST_STAIRS)
     until = gw.now() + STAIRS_LIMIT
     while gw.agents.foes_in_range(SPELLCAST, NOT_MIKU) and gw.now() < until:
@@ -240,11 +253,6 @@ def fight_first_group():
     gw.sleep_about(0.5)
     check_mission()
     gw.agents.check_alive()
-
-    target = miku_or_player()
-    gw.skills.start_hero_skill(SPIRITS, MEND_BODY_AND_SOUL, target)
-    gw.skills.start_hero_skill(BLOOD, MEND_BODY_AND_SOUL, target)
-    gw.party.flag_party(AWAY_FROM_LOOT)
 
 
 def miku_or_player():
@@ -265,7 +273,7 @@ def order_if_ready(hero, skill, target=None):
         gw.skills.start_hero_skill(hero, skill, target)
 
 
-def attack_or_use(*skills):
+def attack_or_use(*skills, pause=1.3):
     """Attacks the nearest foe and uses the first of these skills that is ready."""
     foes = gw.agents.foes(COMPASS)
     if not foes:
@@ -277,13 +285,15 @@ def attack_or_use(*skills):
         if gw.skills.is_recharged(skill):
             use(skill, foes[0])
             return
-    gw.sleep_about(1.3)
+    gw.sleep_about(pause)
 
 
-def run_to_kill_spot():
+def run_to_kill_spot(speed_up=lambda: None):
     for point in WAY:
+        speed_up()
         gw.move.run_to(point, timeout=POINT_LIMIT)
         check_mission()
+    speed_up()
     # As close as possible
     gw.move.run_to(KILL_SPOT, precision=2, timeout=POINT_LIMIT)
     check_mission()
@@ -336,22 +346,7 @@ def kill():
     gw.skills.force_skill(GRENTHS_AURA)
 
     before = gw.agents.foes_in_range(NEARBY)
-    full = adrenaline()
-    until = gw.now() + WHIRLWIND_LIMIT
-    # Until the adrenaline is gone: only that shows that it was used
-    while gw.skills.is_recharged(WHIRLWIND_ATTACK) and adrenaline() >= full and gw.now() < until:
-        foes = gw.agents.foes(COMPASS)
-        if not foes:
-            break
-        check_mission()
-        gw.agents.check_alive()
-        gw.sleep_about(0.2)
-        call_for_healing()
-        get_adrenaline()
-        use(WHIRLWIND_ATTACK, foes[0])
-    gw.move.cancel()
-    gw.sleep_about(0.25)
-    gw.move.cancel()
+    strike(WHIRLWIND_ATTACK, lambda: (call_for_healing(), get_adrenaline()))
 
     until = gw.now() + LEFTOVERS_LIMIT
     while (foes := gw.agents.foes(NEARBY)) and gw.now() < until:
@@ -370,6 +365,24 @@ def kill():
     gw.agents.check_alive()
     gw.info(f"{gw.agents.foes_in_range(NEARBY)} of {before} foes are left")
     gw.sleep(0.25)
+
+
+def strike(whirlwind, get_ready):
+    full = adrenaline(whirlwind)
+    until = gw.now() + WHIRLWIND_LIMIT
+    # Until the adrenaline is gone: only that shows that it was used
+    while gw.skills.is_recharged(whirlwind) and adrenaline(whirlwind) >= full and gw.now() < until:
+        foes = gw.agents.foes(COMPASS)
+        if not foes:
+            break
+        check_mission()
+        gw.agents.check_alive()
+        gw.sleep_about(0.2)
+        get_ready()
+        use(whirlwind, foes[0])
+    gw.move.cancel()
+    gw.sleep_about(0.25)
+    gw.move.cancel()
 
 
 def heal():
@@ -395,13 +408,13 @@ def renew_vital_boon():
     return False
 
 
-def get_adrenaline():
-    if adrenaline() < FULL_ADRENALINE:
-        use(TO_THE_LIMIT)
+def get_adrenaline(to_the_limit=TO_THE_LIMIT, whirlwind=WHIRLWIND_ATTACK):
+    if adrenaline(whirlwind) < FULL_ADRENALINE:
+        use(to_the_limit)
 
 
-def adrenaline():
-    return gw.skills.skillbar()[WHIRLWIND_ATTACK - 1].adrenaline
+def adrenaline(whirlwind=WHIRLWIND_ATTACK):
+    return gw.skills.skillbar()[whirlwind - 1].adrenaline
 
 
 def health():
