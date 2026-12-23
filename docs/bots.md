@@ -9,8 +9,8 @@ Of this list, the vanquish of Ferndale and the farm Mantids have been played in 
 | | Files |
 |---|---|
 | JSON, ported | 20 |
-| Script, ported | 56 |
-| Script, open | 7 |
+| Script, ported | 57 |
+| Script, open | 6 |
 | Part of the program, ported | 3 |
 | Part of the program, open | 1 |
 | Obsolete | 14 |
@@ -68,7 +68,7 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 | FoWTowerOfCourage | Obsidian shards in one part of the Fissure of Woe. Pantheon week | script | yes | yes | - | ported, in `bots/missions` as `fow_tower_of_courage`, next to the other bots of the Fissure. Free in a Pantheon week, or with a scroll as a variant. The other outpost is a variant too |
 | CoF | Cathedral of Flames: bones, relics. Has a second, own build as assassin | script | yes | yes | - | ported with both builds, as `cathedral_of_flames` |
 | SpiritSlaves | Spirit slaves in the Shattered Ravines: dust, bones | script | yes | yes | - | ported |
-| Zodiac | Zodiac weapons in Urgoz' Warren | script | yes | yes | A: a new command in the injected code, and using a scroll | medium |
+| Zodiac | Zodiac weapons in Urgoz' Warren | script | yes | yes | - | ported. A scroll is only used to get into the outpost of the Warren: it stays there, and further runs begin there. In the bonus week of the Factions elite missions it goes in for free, as in the original |
 | Kappa | Kappas in the Undercity: shields, celestial weapons | script | yes | yes | - | ported |
 | Vaettirs | Vaettirs in Jaga Moraine: loot and Norn points | script | yes | yes | - | ported |
 | Gemstones | The 19 waves at the Gate of Anguish. Watches an NPC | script | 9 | yes | - | ported, with the nine entries as variants |
@@ -197,8 +197,7 @@ Not built:
    bots, and is needed by EliteTomes and TitleTour.
 5. **The other proven chest runs and farms:** Boreal, Tasca, Lightbringer-Sunspear, LDOA, Follower and the four gemstone farms
    are done.
-   Zodiac waits for the command that enters a challenge (`EnterChallenge`). It calls a function of the game, so the injected
-   code needs a new version, and clients changed by the old one have to be restarted.
+   Zodiac is done too, with the command that enters a challenge.
 6. **The large proven ones:** MinisterialCommendations, Froggy, SoO, FoW and Underworld are done. Of the last one, The Four
    Horsemen is open: it needs a command that ends Recall. They need nearly every function, so
    they are easier once those have been tested in the game. UnderworldPantheon and FoWTowerOfCourage are done. Outside of a

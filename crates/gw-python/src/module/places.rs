@@ -141,6 +141,11 @@ pub mod travel {
     fn enter_challenge(map: Map, timeout: Seconds) -> PyResult<()> {
         with(|play| {
             forget_ground(play);
+            // The party comes back to where it was. A script can have gone there from another outpost
+            let here = read(&play.session, |session| session.map())?;
+            if here.instance == Instance::Outpost && play.start.get().is_some() {
+                play.start.set(Some(here.id));
+            }
             play.resigns.set(true);
             let limit = timeout.0.min(play.time_left());
             gw_api::travel::enter_challenge(&play.session, map.0, limit)
@@ -162,7 +167,7 @@ pub mod travel {
     fn resign_and_return(outpost: Option<Map>) -> PyResult<()> {
         with(|play| {
             forget_ground(play);
-            let outpost = outpost.map(|outpost| outpost.0).or(play.start);
+            let outpost = outpost.map(|outpost| outpost.0).or(play.start.get());
             let outpost = outpost.ok_or_else(|| {
                 let why = "this bot has no outpost to go back to, so the script has to name one";
                 gw_core::Error::Failed(why.into())
