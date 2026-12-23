@@ -142,7 +142,7 @@ fn something_to_carry_is_asked_of_every_npc_around() {
     let (session, mut walker) = started(&Play::new(), &sim, false);
     let talked = walker.talk(&session, &talk(&[MISSION], Some(Expect::Bundle)));
     assert_eq!(talked, Ok(Talked::Done));
-    assert!(player(&sim).bundle);
+    assert_eq!(player(&sim).weapon_type, 0);
     assert_eq!(dialogs(&sim, MISSION), 2);
 }
 

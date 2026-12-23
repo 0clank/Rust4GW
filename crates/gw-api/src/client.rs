@@ -4,9 +4,9 @@ use std::cell::RefCell;
 use std::time::{Duration, Instant};
 
 use gw_core::{
-    Agent, AgentId, Build, Command, DialogWindow, Error, Factions, Game, HeroIndex, MapId,
-    MapState, Member, Party, QuestId, Result, Skill, SkillId, Skillbar, Vanquish, Walkable,
-    WalkableMark,
+    ActiveEffect, Agent, AgentId, Bag, BagIndex, Build, Command, DialogWindow, Error, Factions,
+    Game, Gold, HeroIndex, Item, MapId, MapState, Member, Party, QuestId, Result, Skill, SkillId,
+    Skillbar, Vanquish, Walkable, WalkableMark,
 };
 use gw_memory::inject::{
     CodeMemory, DialogHook, DialogMessages, Entry, Hook, HookAddresses, InjectError,
@@ -262,6 +262,30 @@ impl<M: CodeMemory> Game for GameClient<M> {
 
     fn dialog(&self) -> Result<Option<DialogWindow>> {
         self.read_dialog()
+    }
+
+    fn bag(&self, index: BagIndex) -> Result<Option<Bag>> {
+        self.read_bag(index)
+    }
+
+    fn item_on_ground(&self, agent: AgentId) -> Result<Option<Item>> {
+        self.read_item_on_ground(agent)
+    }
+
+    fn gold(&self) -> Result<Gold> {
+        self.read_gold()
+    }
+
+    fn effects(&self, of: Member) -> Result<Vec<ActiveEffect>> {
+        self.read_effects(of)
+    }
+
+    fn morale(&self, of: Member) -> Result<i32> {
+        self.read_morale(of)
+    }
+
+    fn instance_time(&self) -> Result<Duration> {
+        self.read_instance_time()
     }
 
     fn send(&self, command: &Command) -> Result<()> {

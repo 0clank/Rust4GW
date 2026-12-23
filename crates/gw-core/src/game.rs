@@ -3,8 +3,8 @@
 use std::time::Duration;
 
 use crate::{
-    Agent, AgentId, Build, Command, DialogWindow, MapId, Member, Party, QuestId, Result, Session,
-    Skill, SkillId, Skillbar, Walkable, WalkableMark,
+    ActiveEffect, Agent, AgentId, Bag, BagIndex, Build, Command, DialogWindow, Gold, Item, MapId,
+    Member, Party, QuestId, Result, Session, Skill, SkillId, Skillbar, Walkable, WalkableMark,
 };
 
 /// One game client, real or simulated.
@@ -71,6 +71,25 @@ pub trait Game: Send {
     /// What NPCs offer. `None` until [`Command::WatchDialogs`] was sent.
     fn dialog(&self) -> Result<Option<DialogWindow>>;
 
+    /// What is in a bag. `None` if the character has no such bag.
+    ///
+    /// The original looks into the storage chest only in outposts.
+    fn bag(&self, index: BagIndex) -> Result<Option<Bag>>;
+
+    /// The item that an agent on the ground stands for. `None` if there is none (any more).
+    fn item_on_ground(&self, agent: AgentId) -> Result<Option<Item>>;
+
+    fn gold(&self) -> Result<Gold>;
+
+    /// Effects on the player or an own hero.
+    fn effects(&self, of: Member) -> Result<Vec<ActiveEffect>>;
+
+    /// In percent: 0 is normal, below that is a death penalty. Can only be read for the player and the own heroes.
+    fn morale(&self, of: Member) -> Result<i32>;
+
+    /// Time since the player came to this map. Begins again with each one, also with the same.
+    fn instance_time(&self) -> Result<Duration>;
+
     /// Hands a command to the game. `Ok` means that it was handed over, not that it happened.
     fn send(&self, command: &Command) -> Result<()>;
 }
@@ -107,6 +126,13 @@ pub struct Factions {
     pub kurzick_max: u32,
     pub luxon: u32,
     pub luxon_max: u32,
+}
+
+/// Side in the war of Cantha.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Faction {
+    Luxon,
+    Kurzick,
 }
 
 /// Number of a game client: the process ID of a real one.

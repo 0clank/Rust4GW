@@ -227,6 +227,9 @@ impl World {
             builds: self.builds().collect(),
             vanquish: self.vanquish(),
             factions: self.factions,
+            bags: super::items::shown_bags(&self.bags),
+            gold: self.gold,
+            effects: party.iter().map(|unit| unit.effects.clone()).collect(),
         }
     }
 

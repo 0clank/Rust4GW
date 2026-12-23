@@ -337,13 +337,13 @@ fn an_action_disturbed_by_the_user_is_done_again() {
             take.take_over();
             world.after(ms(5_000), move |_| give.release());
         });
-        world.after(ms(90_000), |world| {
+        // After the first try, and in time for the second one
+        world.after(ms(50_000), |world| {
             world.change_ground(Ground::drawn(&["###############"; 9]));
         });
     });
     let played = play_with(&folder.bot(), &sim, control);
     assert_eq!(played.result, Ok(()));
-    eprintln!("{:?} {:?} {:?}", arrivals(&sim, FIELD), sim.commands(), played.warnings);
     assert_eq!(played.warnings_with("Starting the step over"), 0);
     assert_eq!(played.numbers(), [1, 2, 2]);
 }

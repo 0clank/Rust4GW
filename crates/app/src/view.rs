@@ -554,7 +554,7 @@ fn bot_panel(bot: &BotFile) -> impl IntoElement {
     let reason = match bot.state {
         BotState::Ready => None,
         BotState::NotBuiltYet => Some("Not built yet, so it cannot be started:"),
-        BotState::Python => Some("Python bots are not available yet:"),
+        BotState::Python => Some("Python bots need the program gw-python next to this one"),
         BotState::Mistakes => Some("Mistakes in the file, to be corrected first:"),
     };
     panel()

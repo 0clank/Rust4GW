@@ -426,7 +426,7 @@ fn wait_for_bundle(watch: &Watch, limit: Duration) -> watch::Result<bool> {
     let session = watch.session;
     let start = session.now();
     loop {
-        if watch.me()?.bundle {
+        if watch.me()?.weapon_type == 0 {
             return Ok(true);
         }
         if session.now().saturating_sub(start) >= limit {

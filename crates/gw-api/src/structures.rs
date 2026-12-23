@@ -14,25 +14,25 @@ use gw_core::{
 pub(crate) struct Raw<const SIZE: usize>(pub [u8; SIZE]);
 
 impl<const SIZE: usize> Raw<SIZE> {
-    fn bytes<const N: usize>(&self, offset: usize) -> [u8; N] {
+    pub fn bytes<const N: usize>(&self, offset: usize) -> [u8; N] {
         let mut bytes = [0; N];
         bytes.copy_from_slice(&self.0[offset..offset + N]);
         bytes
     }
 
-    fn u8(&self, offset: usize) -> u8 {
+    pub fn u8(&self, offset: usize) -> u8 {
         self.0[offset]
     }
 
-    fn u16(&self, offset: usize) -> u16 {
+    pub fn u16(&self, offset: usize) -> u16 {
         u16::from_le_bytes(self.bytes(offset))
     }
 
-    fn u32(&self, offset: usize) -> u32 {
+    pub fn u32(&self, offset: usize) -> u32 {
         u32::from_le_bytes(self.bytes(offset))
     }
 
-    fn f32(&self, offset: usize) -> f32 {
+    pub fn f32(&self, offset: usize) -> f32 {
         f32::from_le_bytes(self.bytes(offset))
     }
 }
@@ -48,6 +48,7 @@ pub(crate) mod agent {
     pub const TYPE: usize = 156;
     pub const MOVE_X: usize = 160;
     pub const MOVE_Y: usize = 164;
+    pub const OWNER: usize = 196;
     pub const ITEM_ID: usize = 200;
     pub const GADGET_ID: usize = 208;
     pub const MODEL_ID: usize = 244;
@@ -93,7 +94,11 @@ impl Raw<{ agent::SIZE_LIVING }> {
         result.velocity = (self.f32(agent::MOVE_X), self.f32(agent::MOVE_Y));
         result.rotation = (self.f32(agent::ROTATION_COS), self.f32(agent::ROTATION_SIN));
         match kind {
-            AgentKind::Item => result.item = Some(ItemId(self.u32(agent::ITEM_ID))),
+            AgentKind::Item => {
+                result.item = Some(ItemId(self.u32(agent::ITEM_ID)));
+                // Utils-Storage.au3: GetCanPickUp
+                result.owner = Some(AgentId(self.u32(agent::OWNER))).filter(|owner| owner.0 != 0);
+            }
             AgentKind::Static => result.gadget = self.u32(agent::GADGET_ID),
             AgentKind::Living if size < agent::SIZE_LIVING => return None,
             AgentKind::Living => self.living(&mut result),
@@ -118,8 +123,8 @@ impl Raw<{ agent::SIZE_LIVING }> {
         result.model_state = self.u32(agent::MODEL_STATE);
         result.skill = used_skill(u32::from(self.u16(agent::SKILL)));
         result.animation = self.u32(agent::ANIMATION_ID);
-        result.bundle = self.u16(agent::WEAPON_TYPE) == 0;
         result.login_number = self.u32(agent::LOGIN_NUMBER);
+        result.weapon_type = u32::from(self.u16(agent::WEAPON_TYPE));
     }
 }
 
@@ -213,7 +218,7 @@ fn energy(code: u8) -> u32 {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     // Copied from GWA2_Assembly.au3
@@ -282,7 +287,7 @@ mod tests {
             .collect()
     }
 
-    fn check(template: &str, expected: &[(&str, usize)]) {
+    pub fn check(template: &str, expected: &[(&str, usize)]) {
         let layout = layout(template);
         for (name, offset) in expected {
             let field = layout.iter().find(|(field, ..)| field == name).unwrap();
@@ -290,7 +295,7 @@ mod tests {
         }
     }
 
-    fn end(template: &str) -> usize {
+    pub fn end(template: &str) -> usize {
         let layout = layout(template);
         let (_, offset, size) = layout.last().unwrap();
         offset + size
@@ -310,6 +315,7 @@ mod tests {
                 ("Type", agent::TYPE),
                 ("MoveX", agent::MOVE_X),
                 ("MoveY", agent::MOVE_Y),
+                ("Owner", agent::OWNER),
                 ("ItemID", agent::ITEM_ID),
                 ("GadgetID", agent::GADGET_ID),
                 ("ModelID", agent::MODEL_ID),

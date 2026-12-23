@@ -34,7 +34,7 @@ impl World {
     /// The player gets something to carry, or loses it. Another map takes it away.
     pub fn carry(&mut self, something: bool) {
         if let Some(player) = self.units.first_mut() {
-            player.agent.bundle = something;
+            player.agent.weapon_type = u32::from(!something);
         }
     }
 }
@@ -46,7 +46,7 @@ impl World {
 
     /// Everything the NPC answers to is offered.
     pub(super) fn open_dialog(&mut self, npc: usize) {
-        let Role::Npc { answers, texts } = &self.units[npc].role else {
+        let Role::Npc { answers, texts, .. } = &self.units[npc].role else {
             return;
         };
         let offer = |id: &DialogId| DialogOffer {
