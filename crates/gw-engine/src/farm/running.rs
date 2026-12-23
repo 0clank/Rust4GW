@@ -3,13 +3,13 @@
 use std::time::Duration;
 
 use gw_api::npc::{NpcFilter, talk};
-use gw_api::travel::exit_to;
+use gw_api::travel::{exit_to, exit_to_part};
 use gw_core::{
     Agent, AgentId, Command, DialogId, Error, Instance, MapId, Position, Result, Session,
     SkillSlot, range,
 };
 
-use super::{Unstuck, here, use_skill};
+use super::{Unstuck, foes, here, use_skill};
 use crate::movement::{MoveOptions, move_to};
 use crate::watch::Around;
 use crate::{Ended, GoOptions, Walker, cinematics::wait_loaded};
@@ -87,15 +87,18 @@ pub struct ThroughOptions {
     pub timeout: Duration,
     /// A skill for the player that frees it, such as Heart of Shadow.
     pub free_with: Option<SkillSlot>,
+    /// A skill that does it by leading to a foe, such as Death's Charge. It is used on the one furthest away.
+    pub charge_with: Option<SkillSlot>,
     /// It goes to points this far from the one it was told, in another direction each time.
     pub spread: f32,
 }
 
 /// Goes close to a point ([`range::NEARBY`]) through a crowd of foes that stand in the way, and does something else before each
-/// step. When it does not get on, it tries other directions, then `/stuck` if no foe is near, and then the skill `free_with`.
+/// step. When it does not get on, it tries other directions, then `/stuck` if no foe is near, and then the skill `free_with` or
+/// `charge_with`.
 ///
 /// False if the time is over: the foes are all around then. Dying is an error.
-// Utils.au3: MoveAvoidingBodyBlock, without its options for chests and Death's Charge
+// Utils.au3: MoveAvoidingBodyBlock, without its option for chests
 pub fn run_through(
     session: &Session,
     to: Position,
@@ -142,9 +145,9 @@ pub fn run_through(
                     if blocked > THROUGH_STUCK {
                         unstuck.unstick(session)?;
                     }
-                    if let Some(slot) = options.free_with.filter(|_| blocked > THROUGH_SKILL)
+                    if blocked > THROUGH_SKILL
                         && watch.me()?.energy_points() > 5.0
-                        && use_skill(session, slot, None, None)?
+                        && jump_free(session, options)?
                     {
                         session.sleep_with_ping(THROUGH_PAUSE)?;
                         watch.send(Command::Move(around.next(to, spread)))?;
@@ -154,6 +157,23 @@ pub fn run_through(
             session.sleep_with_ping(STEP_PAUSE)?;
         }
     })
+}
+
+/// Leaves the crowd with one of the skills for that. False if none was used.
+fn jump_free(session: &Session, options: &ThroughOptions) -> Result<bool> {
+    if let Some(slot) = options.free_with
+        && use_skill(session, slot, None, None)?
+    {
+        return Ok(true);
+    }
+    let Some(slot) = options.charge_with else {
+        return Ok(false);
+    };
+    // Utils-Agents.au3: GetFurthestNPCInRangeOfCoords
+    match foes(session, Some(range::SPELLCAST), None)?.last() {
+        Some(foe) => use_skill(session, slot, Some(foe.id), None),
+        None => Ok(false),
+    }
 }
 
 /// Goes towards an agent, but not closer than this. False as for [`run_to`].
@@ -209,7 +229,7 @@ pub fn aggro(session: &Session, foe: AgentId, limit: Duration) -> Result<bool> {
 pub struct WayOut<'a> {
     /// Points in the outpost. The last one is the exit.
     pub way: &'a [Position],
-    /// The area behind it.
+    /// The area behind it. It can have the ID of the outpost, as those of the Domain of Anguish have.
     pub map: MapId,
     /// Points from where the player arrives there back to the outpost. The last one is the exit. Can be empty.
     pub back: &'a [Position],
@@ -225,8 +245,9 @@ const FAR_AWAY: f32 = 1_500.0;
 // The setup of nearly all farms, such as DrakeFlesh.au3: SetupDrakeFleshFarm, LeaveToTheFloodPlainsOfMahnkelon
 pub fn leave_outpost(session: &Session, out: &WayOut) -> Result<()> {
     wait_loaded(session)?;
-    let outpost = here(session, |watch| Ok(watch.map))?;
-    if outpost == out.map {
+    let from = here(session, |watch| watch.read(|| session.map()))?;
+    let outpost = from.id;
+    if outpost == out.map && from.instance != Instance::Outpost {
         return Ok(());
     }
     let me = here(session, |watch| watch.me())?.position;
@@ -286,6 +307,8 @@ fn walk_out(session: &Session, way: &[Position], map: MapId) -> Result<()> {
     let Some((exit, way)) = way.split_last() else {
         return Err(Error::Failed("there is no way out of the outpost".into()));
     };
+    let from = here(session, |watch| watch.read(|| session.map()))?;
+    let has_same_id = from.id == map;
     for to in way {
         let moved = match move_to(session, *to, &MoveOptions::default()) {
             // Seen in the game, where the way depends on where the player arrives
@@ -303,6 +326,7 @@ fn walk_out(session: &Session, way: &[Position], map: MapId) -> Result<()> {
         match moved {
             Ended::Done => {}
             // The last points can already be in the exit
+            Ended::MapChanged if has_same_id => return wait_for_other_kind(session, from.instance),
             Ended::MapChanged => break,
             _ => {
                 return Err(Error::Failed(format!(
@@ -312,5 +336,23 @@ fn walk_out(session: &Session, way: &[Position], map: MapId) -> Result<()> {
             }
         }
     }
-    exit_to(session, *exit, map)
+    match has_same_id {
+        true => exit_to_part(session, *exit),
+        false => exit_to(session, *exit, map),
+    }
+}
+
+/// Waits until the player has got from an outpost into the area with the same ID, or back.
+fn wait_for_other_kind(session: &Session, before: Instance) -> Result<()> {
+    let is_there = || {
+        let map = session.map()?;
+        Ok(map.loaded && map.instance != before && map.instance != Instance::Loading)
+    };
+    session.wait_until(
+        "the map behind the exit",
+        MISSION_LIMIT,
+        LOOK_AGAIN,
+        is_there,
+    )?;
+    session.sleep_with_ping(SETTLE)
 }

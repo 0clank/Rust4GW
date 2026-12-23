@@ -1,0 +1,18 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Gemstone Torment",
+	"category": "Farms",
+	"description": "Kills two groups in Ravenheart Gloom for torment gemstones, alone as an elementalist. Needs access to the Gate of Anguish. For best results have at least 100 energy: Radiant insignias and runes of Attunement on all armor, a spear, sword or axe with 5 energy and 20% longer enchantments, and a focus with 15 energy and -1 energy regeneration in weapon set 1. Weapon set 2 is a staff with 20% longer enchantments. Best with the full Lightbringer title, and good for raising it. Opens chests on the way if you have lockpicks.",
+	"duration": 10,
+	"max_duration": 20,
+	"free_slots": 10,
+	"start": "GATE_OF_ANGUISH",
+	"mode": "normal",
+	"title": "lightbringer",
+	"player": [
+		{"profession": "elementalist", "build": "OgdTkSFzSC3xF0YQbAYYYgXoXA", "weapon_set": 2, "equipment": "Set 1: one-handed weapon and focus. Set 2: staff"}
+	],
+	"party": {"team": "none"},
+	"script": "gemstone_torment.py"
+}

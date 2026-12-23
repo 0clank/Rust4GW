@@ -379,8 +379,10 @@ impl Reader<'_> {
         self.finish(fields);
         if let Some(build) = &build {
             for hero in &heroes {
-                // Mercenary heroes can be anything
-                if let Some(profession) = hero.profession {
+                // Mercenary heroes can be anything, and so can Razah: the player chooses it
+                // Gemstones.au3: GEMSTONES_HERO_RAZAH_TEMPLATE is a build for a mesmer
+                let fixed = hero.profession.filter(|_| hero.name != "RAZAH");
+                if let Some(profession) = fixed {
                     self.check_build(&build_place, build, profession, hero.display_name);
                 }
             }

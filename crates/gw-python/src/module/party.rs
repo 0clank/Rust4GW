@@ -126,6 +126,14 @@ pub mod party {
         with(|play| play.session.send(Command::FlagParty(Some(at.0))))
     }
 
+    /// Sends the heroes to places beside and behind the player, turned towards the nearest foe, and leaves them there. The first
+    /// ones stand `distance` away.
+    #[pyfunction]
+    #[pyo3(signature = (distance = 260.0))]
+    fn spread_heroes(distance: f32) -> PyResult<()> {
+        with(|play| gw_engine::spread_heroes(&play.session, distance))
+    }
+
     /// Calls all heroes back, also those with a flag of their own.
     #[pyfunction]
     fn call_all_back() -> PyResult<()> {
