@@ -169,12 +169,19 @@ impl InventoryRules {
     /// `Keep components.Armor upgrades.All.Runes.Vitae`. What is missing is not done.
     pub fn new(settings: impl IntoIterator<Item = (String, bool)>) -> Self {
         let mut rules = Self::default();
+        let mut unticked = HashSet::new();
         for (name, is_ticked) in settings {
             if is_ticked {
                 rules.ticked.insert(name.clone());
+            } else {
+                unticked.insert(name.clone());
             }
             rules.known.insert(name);
         }
+        // With both, as from an old and a new name for the same, nothing is lost
+        let is_final = |name: &str| name.starts_with("Sell ") || name.starts_with("Salvage ");
+        let is_clear = |name: &String| !(is_final(name) && unticked.contains(name));
+        rules.ticked.retain(is_clear);
         let mut kept: Vec<_> = rules.ticked.iter().collect();
         kept.sort();
         let kept = kept.into_iter().filter_map(|name| name.strip_prefix(KEEP));
