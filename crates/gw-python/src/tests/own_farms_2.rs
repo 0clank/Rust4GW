@@ -356,3 +356,140 @@ fn warden_fails_without_wardens_and_without_its_first_enchantment() {
 fn warden_ends_well_when_it_is_interrupted() {
     ends_well("warden", ALTRUMM_RUINS, wardens, &[0.3, 0.5, 0.7, 0.85]);
 }
+
+// Focus of Hanaku
+
+const SEAFARERS_REST: MapId = MapId(289);
+const RHEAS_CRATER: MapId = MapId(202);
+const SHADOW_FORM: u32 = 826;
+const DEADLY_PARADOX: u32 = 572;
+const CRIPPLING_VICTORY: u32 = 2147;
+const REAP_IMPURITIES: u32 = 1486;
+const DEATHS_CHARGE: u32 = 952;
+/// Any item will do. The type is that of a focus.
+const FOCUS: ModelId = ModelId(1);
+
+/// Hanaku with four guards. How long skills last is made up.
+fn hanaku_with(health: u32, guard: u32) -> Scenario {
+    let arrive = at(-10_400., -18_150.);
+    let town = Map::outpost(SEAFARERS_REST, at(-10_900., -18_600.)).exit(
+        at(-11_194., -18_352.),
+        RHEAS_CRATER,
+        arrive,
+    );
+    let foe = |x, y, model| Foe::at(x, y).model(ModelId(model)).damage(2);
+    let crater = Map::explorable(RHEAS_CRATER, arrive);
+    let crater = match health {
+        0 => crater,
+        health => crater
+            .foe(
+                foe(-6_201., -21_074., 4029)
+                    .boss()
+                    .health(health)
+                    .drops(Stuff::new(FOCUS).kind(12).rarity(2627)),
+            )
+            .group(4, foe(-6_300., -20_900., guard).health(9_000)),
+    };
+    let player = Character::new()
+        .professions(Profession::Assassin, Some(Profession::Dervish))
+        .health(9_000)
+        .energy(500)
+        .damage(20);
+    let attack = |id, adrenaline| {
+        let attack = SimSkill::damage(id, 100).adrenaline(adrenaline);
+        attack.around(range::NEARBY).range(range::ADJACENT)
+    };
+    let upkept = |id, lasts, recharge| at_once(id).lasts(ms(lasts)).recharge(ms(recharge));
+    let mut scenario = Scenario::new(town)
+        .map(crater)
+        .player(player)
+        .knows(attack(CRIPPLING_VICTORY, 150))
+        .knows(attack(REAP_IMPURITIES, 120))
+        .knows(
+            SimSkill::new(SHADOW_FORM, Effect::Nothing)
+                .lasts(ms(21_000))
+                .recharge(ms(20_000)),
+        )
+        .knows(at_once(DEADLY_PARADOX).recharge(ms(10_000)))
+        .knows(upkept(1031, 60_000, 45_000))
+        .knows(upkept(2013, 10_000, 8_000))
+        .knows(upkept(2101, 15_000, 20_000))
+        .knows(
+            SimSkill::damage(DEATHS_CHARGE, 1)
+                .jumps()
+                .recharge(ms(30_000)),
+        );
+    let heroes = [
+        (MORGAHN, Profession::Paragon),
+        (HeroId(4), Profession::Necromancer),
+        (HeroId(14), Profession::Necromancer),
+        (HeroId(21), Profession::Necromancer),
+        (HeroId(1), Profession::Mesmer),
+        (HeroId(15), Profession::Mesmer),
+        (HeroId(24), Profession::Mesmer),
+    ];
+    for (id, profession) in heroes {
+        scenario = scenario.available(id, hero_like(profession));
+    }
+    scenario
+}
+
+fn hanaku() -> Scenario {
+    hanaku_with(2_500, 1)
+}
+
+#[test]
+fn hanaku_is_killed_under_shadow_form_and_his_focus_taken() {
+    let sim = play_farm("focus_hanaku", hanaku());
+    assert_eq!(map_of(&sim), SEAFARERS_REST);
+    let state = sim.world(|world| (world.carried(FOCUS), world.weapon_set()));
+    // The scythe
+    assert_eq!((is_dead(&sim), state), (1, (1, WeaponSet::new(4))));
+
+    // Without a gap from the first time on, and Deadly Paradox each time
+    let forms = uses(&sim, SHADOW_FORM);
+    assert!(forms.len() >= 3, "{forms:?}");
+    for pair in forms.windows(2) {
+        let pause = pair[1] - pair[0];
+        assert!(pause < ms(23_500), "{forms:?}");
+    }
+    assert_eq!(uses(&sim, DEADLY_PARADOX).len(), forms.len());
+    assert_eq!(uses(&sim, DEATHS_CHARGE).len(), 1);
+
+    let attacks: Vec<_> = used(&sim)
+        .into_iter()
+        .filter(|id| [CRIPPLING_VICTORY, REAP_IMPURITIES].contains(id))
+        .collect();
+    assert!(attacks.len() >= 3, "{attacks:?}");
+    assert_eq!(attacks[..2], [CRIPPLING_VICTORY, REAP_IMPURITIES]);
+}
+
+#[test]
+fn hanaku_is_left_alone_when_a_ranger_guards_him_or_he_is_not_there() {
+    for (health, guard, why) in [
+        (2_500, 3912, "a ranger stands beside Hanaku"),
+        (0, 1, "Hanaku is not there"),
+    ] {
+        let sim = hanaku_with(health, guard).start();
+        let run = play_on(&bot("focus_hanaku"), &sim);
+        assert!(run.error().contains(why), "{}", run.error());
+        assert!(uses(&sim, DEATHS_CHARGE).is_empty());
+        assert_eq!(map_of(&sim), SEAFARERS_REST);
+    }
+}
+
+#[test]
+fn focus_hanaku_gives_up_if_he_does_not_die() {
+    let sim = hanaku_with(10_000_000, 1).start();
+    let run = play_on(&bot("focus_hanaku"), &sim);
+    let error = run.error();
+    assert!(error.contains("Hanaku still lives"), "{error}");
+    assert!(now(&sim) < ms(8 * 60_000), "{:?}", now(&sim));
+    assert_eq!(map_of(&sim), SEAFARERS_REST);
+}
+
+#[test]
+fn focus_hanaku_ends_well_when_it_is_interrupted() {
+    let parts = [0.35, 0.5, 0.65, 0.85];
+    ends_well("focus_hanaku", SEAFARERS_REST, hanaku, &parts);
+}

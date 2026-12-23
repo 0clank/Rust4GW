@@ -9,8 +9,8 @@ Of this list, only the vanquish of Ferndale has been played in the game with the
 | | Files |
 |---|---|
 | JSON, ported | 20 |
-| Script, ported | 34 |
-| Script, open | 29 |
+| Script, ported | 35 |
+| Script, open | 28 |
 | Part of the program, ported | 3 |
 | Part of the program, open | 1 |
 | Obsolete | 14 |
@@ -85,7 +85,7 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 | VarajarBerserkers | Berserkers in Varajar Fells: horns | script | yes | own | - | ported |
 | Wingstorm | One foe, by the pattern of Brightclaw | script | yes | own | H P | large |
 | Warden | Wardens in Arborstone | script | yes | own | - | ported |
-| FocusHanaku | Focus of Hanaku in Rhea's Crater. Its file calls this version "chain-stable" | script | yes | own | E H P | large |
+| FocusHanaku | Focus of Hanaku in Rhea's Crater. Its file calls this version "chain-stable" | script | yes | own | - | ported |
 | Brightclaw | Chkkr Brightclaw in Jade Flats | script | yes | no: a switch for testing is still on | H P | large |
 | OutcastHalcyon | Outcasts in Boreas Seabed, by the quest Protect the Halcyon | script | yes | no: test mode is on, and the file says how to do the first test | Q P O | large |
 | Vanquish | Jokanur Diggings to Zehlon Reach, by looking for foes | obsolete | yes | own | | |
@@ -204,5 +204,6 @@ Not built:
    they are easier once those have been tested in the game. UnderworldPantheon and FoWTowerOfCourage only when a Pantheon
    week is near, as they cannot be tested otherwise.
 7. **The "own" bots,** in the order in which the user really uses them. Those that are variants go with their main bot.
+   VarajarBerserkers, Warden and FocusHanaku are done.
 8. **Last, or not at all:** what is marked "no". Ask first whether the original works: Brightclaw, OutcastHalcyon,
    FeathersSin, FeathersSinFast, Kilroy, UnderworldPlainsTrainer, ConsetBuyer. GlintChallenge needs new builds first.
