@@ -37,7 +37,7 @@ pub use inventory_rules::{InventoryRules, Permitted};
 pub use inventory_run::{
     Clearing, InventoryOptions, manage_before_run, manage_mid_run, needs_kits, plan,
 };
-pub use loot::Looter;
+pub use loot::{Exceptions, Looter};
 pub use loot_rules::LootRules;
 pub use movement::{MoveOptions, move_to, walk_and_fight};
 pub use sorting::sort_bags;

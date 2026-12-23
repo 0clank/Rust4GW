@@ -3,15 +3,14 @@
 Every file in `reference/BotsHub/src`, how it can be ported, and what is still missing for it. The last part proposes an
 order. The user decides.
 
-As of main at 4772947. The scripts marked "in work" are being ported now, and with them some of the missing functions.
+As of 2026-12-23.
 Nothing in this list has been played in the game with the new program.
 
 | | Files |
 |---|---|
 | JSON, ported | 20 |
-| Script, ported | 1 |
-| Script, in work | 9 |
-| Script, open | 53 |
+| Script, ported | 12 |
+| Script, open | 51 |
 | Part of the program, not a bot | 4 |
 | Obsolete | 14 |
 | **All** | **101** |
@@ -53,24 +52,24 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 |---|---|---|---|---|---|---|
 | Minotaurs | Kills minotaurs with heroes | script | yes | yes | - | ported |
 | Lightbringer | Lightbringer points with a full team | JSON | yes | yes | - | ported, in `bots/titles` |
-| DragonMoss | Dragon moss in Drazach Thicket: fibers, shields | script | yes | yes | H I P | in work |
-| DrakeFlesh | Drake flesh | script | yes | yes | H P | in work |
-| EdenIris | Picks iris flowers in pre-Searing | script | yes | yes | P | in work |
-| Feathers | Feathers, solo | script | yes | yes | C P B | in work |
+| DragonMoss | Dragon moss in Drazach Thicket: fibers, shields | script | yes | yes | H I P | ported |
+| DrakeFlesh | Drake flesh | script | yes | yes | H P | ported |
+| EdenIris | Picks iris flowers in pre-Searing | script | yes | yes | P | ported |
+| Feathers | Feathers, solo | script | yes | yes | C P B | medium |
 | JadeBrotherhood | Jade bracelets, items with requirement 8 | script | yes | yes | - | ported |
 | Kournans | Items with requirement 8, runes | script | yes | yes | - | ported |
-| Mantids | Mantids in Wajjun Bazaar: celestial weapons, chitin, dust | script | yes | yes | H I P B | in work |
-| Raptors | Raptors: loot and Asura points | script | yes | yes | H P | in work |
-| SkaleFins | Skale fins | script | yes | yes | P B | in work |
-| Corsairs | Corsairs in the mission Moddok Crevice | script | yes | yes | E H P | small |
-| Skrees | Skrees in Forum Highlands: spears, feathers | script | yes | yes | E H P B | small |
+| Mantids | Mantids in Wajjun Bazaar: celestial weapons, chitin, dust | script | yes | yes | H I P B | ported |
+| Raptors | Raptors: loot and Asura points | script | yes | yes | H P | medium |
+| SkaleFins | Skale fins | script | yes | yes | P B | ported |
+| Corsairs | Corsairs in the mission Moddok Crevice | script | yes | yes | - | ported |
+| Skrees | Skrees in Forum Highlands: spears, feathers | script | yes | yes | - | ported |
 | Lightbringer-Sunspear | Both titles, with a junundu | script | yes | yes | H P B O D | small |
 | FoWTowerOfCourage | Obsidian shards in one part of the Fissure of Woe. Pantheon week | script | yes | yes | E H P A | small |
 | CoF | Cathedral of Flames: bones, relics. Has a second, own build as assassin | script | yes | yes | E Q P | medium |
 | SpiritSlaves | Spirit slaves in the Shattered Ravines: dust, bones | script | yes | yes | E P O | medium |
 | Zodiac | Zodiac weapons in Urgoz' Warren | script | yes | yes | H C P B A | medium |
-| Kappa | Kappas in the Undercity: shields, celestial weapons | script | yes | yes | H P B | medium |
-| Vaettirs | Vaettirs in Jaga Moraine: loot and Norn points | script | yes | yes | E C P | medium |
+| Kappa | Kappas in the Undercity: shields, celestial weapons | script | yes | yes | - | ported |
+| Vaettirs | Vaettirs in Jaga Moraine: loot and Norn points | script | yes | yes | - | ported |
 | Gemstones | The 19 waves at the Gate of Anguish. Watches an NPC | script | 9 | yes | E I C P | medium |
 | GemstoneStygian | Stygian gemstones | script | yes | yes | H I Q P | medium |
 | GemstoneTorment | Torment gemstones | script | yes | yes | E I P | medium |
@@ -189,7 +188,7 @@ Not built:
 
 ## Proposed order
 
-1. **Finish the nine scripts in work, then test in the game.** They are proven, and P, H, E, I and B come with them or right
+1. **Test the ported scripts in the game, then port Raptors and Feathers.** They are proven, and P, H, E, I and B come with them or right
    after. All later scripts build on these functions.
 2. **Deldrimor, both Tunnels, Voltaic and the buyers.** Done.
 3. **Small and medium scripts that are proven:** Corsairs, Skrees, Pongmei, WarSupplyKeiran, Vaettirs, Kappa, CoF,

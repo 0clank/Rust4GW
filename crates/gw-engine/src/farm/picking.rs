@@ -3,12 +3,12 @@
 use std::cell::{Cell, RefCell};
 use std::time::Duration;
 
-use gw_core::{Agent, AgentId, AgentKind, Command, ModelId, Result, Session};
+use gw_core::{Agent, AgentId, AgentKind, Command, Error, ModelId, Result, Session};
 
 use super::here;
 use crate::Looter;
 use crate::loot::{Looted, Place, item_of};
-use crate::watch::View;
+use crate::watch::{self, View};
 
 /// Items on the ground that the player may pick up, the nearest first. With a model only those.
 // EdenIris.au3: PickUpIris, Utils-Agents.au3: GetNearestItemToAgent
@@ -51,6 +51,56 @@ pub fn pick_up(session: &Session, item: AgentId, limit: Duration) -> Result<bool
     })
 }
 
+/// Lets a bot do something before each step, and remembers its error. For [`Place::has_foes`], the only thing
+/// that is asked before each step to an item or a chest: a yes ends the way there.
+struct Meanwhile<'a> {
+    work: RefCell<&'a mut dyn FnMut() -> Result<()>>,
+    failed: Cell<Option<Error>>,
+}
+
+impl<'a> Meanwhile<'a> {
+    fn new(work: &'a mut dyn FnMut() -> Result<()>) -> Self {
+        Self {
+            work: RefCell::new(work),
+            failed: Cell::default(),
+        }
+    }
+
+    fn has_failed(&self) -> bool {
+        match (self.work.borrow_mut())() {
+            Ok(()) => false,
+            Err(error) => {
+                self.failed.set(Some(error));
+                true
+            }
+        }
+    }
+
+    fn check(&self) -> watch::Result<()> {
+        self.failed.take().map_or(Ok(()), |error| Err(error.into()))
+    }
+}
+
+/// Picks up the items within this range that the looter wants. Does something else before each step, such as using a skill to
+/// stay alive. Foes do not interrupt it, and it ends when the player dies.
+// Utils-Storage.au3: PickUpItems with $survivalFunction, which is only called before each item and each new try
+pub fn pick_up_items(
+    looter: &mut Looter,
+    session: &Session,
+    range: f32,
+    while_walking: &mut dyn FnMut() -> Result<()>,
+) -> Result<()> {
+    let meanwhile = Meanwhile::new(while_walking);
+    here(session, |watch| {
+        let place = Place {
+            has_foes: &|_| meanwhile.has_failed(),
+            ..Place::calm(range)
+        };
+        looter.pick_up(watch, &place)?;
+        meanwhile.check()
+    })
+}
+
 /// Opens the chests within this range, the nearest first, and picks up what falls out. Does something else before each step
 /// to a chest and to an item, such as using a skill. Gives the number of chests that were opened.
 ///
@@ -62,16 +112,7 @@ pub fn open_chests(
     range: f32,
     while_walking: &mut dyn FnMut() -> Result<()>,
 ) -> Result<u32> {
-    let while_walking = RefCell::new(while_walking);
-    let failed = Cell::new(None);
-    // The only thing that is asked before each step. After an error it ends the way there
-    let is_over = |_: &View| match (while_walking.borrow_mut())() {
-        Ok(()) => false,
-        Err(error) => {
-            failed.set(Some(error));
-            true
-        }
-    };
+    let meanwhile = Meanwhile::new(while_walking);
     here(session, |watch| {
         looter.enter(watch)?;
         let before = looter.opened_chests();
@@ -83,13 +124,11 @@ pub fn open_chests(
                 break;
             };
             let place = Place {
-                has_foes: &is_over,
+                has_foes: &|_| meanwhile.has_failed(),
                 ..Place::calm(range)
             };
             let looted = looter.open_chest(watch, &chest, &place)?;
-            if let Some(error) = failed.take() {
-                return Err(error.into());
-            }
+            meanwhile.check()?;
             if looted != Looted::Done {
                 break;
             }

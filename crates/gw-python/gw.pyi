@@ -10,6 +10,7 @@ type _MapName = str | int
 type _ItemName = str | int
 type _QuestName = str | int
 type _SkillName = str | int
+type _Rarity = Literal["white", "gray", "blue", "purple", "gold", "green", "red"]
 type _Behaviour = Literal["fight", "guard", "avoid"]
 
 # Distances
@@ -115,6 +116,10 @@ class Agent:
         """The kind of a foe or NPC."""
 
     @property
+    def profession(self) -> str | None:
+        """The primary profession, such as "monk"."""
+
+    @property
     def position(self) -> Position: ...
     @property
     def health(self) -> float:
@@ -143,6 +148,14 @@ class Agent:
     @property
     def is_hexed(self) -> bool:
         """There is a hex on it."""
+
+    @property
+    def is_enchanted(self) -> bool:
+        """There is an enchantment on it."""
+
+    @property
+    def has_condition(self) -> bool:
+        """It suffers from a condition, such as bleeding."""
 
     @property
     def is_boss(self) -> bool: ...
@@ -271,6 +284,17 @@ class _Move:
         skill that makes faster. False if something is in the way or the time is over. Raises Error if the player dies."""
 
     @staticmethod
+    def run_through(
+        to: _Point,
+        while_running: Callable[[], Any] | None = None,
+        free_with: int | None = None,
+        timeout: float = 300.0,
+    ) -> bool:
+        """Goes up to 240 close to a point through a crowd of foes. When they are in the way it tries other directions, and then
+        the skill `free_with` on the player, such as Heart of Shadow. `while_running()` is called before each step. False if the
+        time is over. Raises Error if the player dies."""
+
+    @staticmethod
     def approach(agent: int | Agent, distance: float = 1185.0) -> bool:
         """Goes towards an agent, but not closer than `distance`. False as for `run_to`."""
 
@@ -309,6 +333,16 @@ class _Skills:
     def use_skill(slot: int, target: int | Agent | None = None, timeout: float | None = None) -> bool:
         """Uses a skill and waits until it is done, for as long as it needs. False if it was not ready or was not seen to be
         used."""
+
+    @staticmethod
+    def use_skill_with(slot: int, other: int, delay: float, target: int | Agent | None = None) -> bool:
+        """Uses a skill, and another one without casting time `delay` seconds later, while the first one is still being cast.
+        False as for `use_skill`, and only for the first one."""
+
+    @staticmethod
+    def use_when_recharged(slot: int, target: int | Agent | None = None, timeout: float = 60.0) -> bool:
+        """Waits until a skill is recharged and uses it at once. False if it was not seen to be used. Raises Error if the player
+        dies, and Timeout if it does not recharge."""
 
     @staticmethod
     def force_skill(slot: int, target: int | Agent | None = None, timeout: float = 20.0) -> bool:
@@ -374,6 +408,10 @@ class _Party:
         """Decides whether a hero uses these skills by itself."""
 
     @staticmethod
+    def show_title(title: str | None) -> None:
+        """Shows a title of the character, by its name as in the bot files, or none."""
+
+    @staticmethod
     def change_weapon_set(set: int) -> None: ...
 
 class _Map:
@@ -407,6 +445,11 @@ class _Travel:
         the party resigns instead of travelling, so that it comes back to the exit."""
 
     @staticmethod
+    def enter_mission(at: _Point, dialogs: Sequence[int]) -> None:
+        """Enters the mission of the outpost: goes to the NPC near a point and gives these answers. After the script, the party
+        resigns instead of travelling."""
+
+    @staticmethod
     def exit_to(at: _Point, map: _MapName) -> None:
         """Walks straight through an exit into another map. The player should be close to it already."""
 
@@ -428,8 +471,15 @@ class _Items:
         """Uses one piece of an item. False if there is none. Raises CommandLost if nothing came of it."""
 
     @staticmethod
-    def pick_up_items(range: float = 5000.0) -> None:
-        """Picks up what the user's loot settings want, this far away. Foes do not interrupt it."""
+    def pick_up_items(
+        range: float = 5000.0,
+        while_walking: Callable[[], Any] | None = None,
+        leave: Sequence[_Rarity] = (),
+        also: Sequence[_ItemName] = (),
+    ) -> None:
+        """Picks up what the user's loot settings want, this far away. Foes do not interrupt it. `while_walking()` is called
+        before each step, for example to stay alive. Items of the rarities in `leave` stay there, and those in `also` are
+        picked up in any case."""
 
     @staticmethod
     def on_ground(item: _ItemName | None = None) -> list[Agent]:
@@ -440,9 +490,14 @@ class _Items:
         """Picks up one item from the ground, whatever the user's loot settings say. False if it still lies there in the end."""
 
     @staticmethod
-    def open_chests(range: float = 1000.0, while_walking: Callable[[], Any] | None = None) -> int:
+    def open_chests(
+        range: float = 1000.0,
+        while_walking: Callable[[], Any] | None = None,
+        leave: Sequence[_Rarity] = (),
+        also: Sequence[_ItemName] = (),
+    ) -> int:
         """Opens the chests this far away, 2500 at most, and picks up what falls out. Gives their number. `while_walking()` is
-        called before each step."""
+        called before each step. `leave` and `also` are as for `pick_up_items`."""
 
 class _Npc:
     @staticmethod

@@ -4,25 +4,35 @@ use std::time::Duration;
 
 use gw_api::inventory::{self, ALL_BAGS};
 use gw_core::range;
-use gw_engine::farm;
+use gw_engine::{Exceptions, farm};
 use pyo3::prelude::*;
 
 use super::agents::Agent;
-use super::values::{AgentArgument, Callback, Item, Seconds};
+use super::values::{AgentArgument, Callback, Item, Rarity, Seconds};
 use super::{Play, with};
 
 /// Does something with the [`gw_engine::Looter`] of the run, which picks up and opens chests now, whatever the file says.
 /// The script may use it too in the meantime.
 fn with_looter<T>(
     play: &Play,
+    exceptions: Exceptions,
     work: impl FnOnce(&mut gw_engine::Looter) -> gw_core::Result<T>,
 ) -> gw_core::Result<T> {
     let mut looter = play.looter.borrow().clone();
     looter.loot = true;
     looter.chests = true;
+    looter.exceptions = exceptions;
     let result = work(&mut looter);
+    looter.exceptions = Exceptions::default();
     play.looter.replace(looter);
     result
+}
+
+fn exceptions(leave: Vec<Rarity>, also: Vec<Item>) -> Exceptions {
+    Exceptions {
+        leave: leave.into_iter().map(|rarity| rarity.0).collect(),
+        also: also.into_iter().map(|item| item.0).collect(),
+    }
 }
 
 /// Items in the bags and on the ground, and chests.
@@ -48,12 +58,21 @@ pub mod items {
         with(|play| gw_api::consumables::use_item(&play.session, item.0, ALL_BAGS))
     }
 
-    /// Picks up what the user's loot settings want, this far away. Foes do not interrupt it.
+    /// Picks up what the user's loot settings want, this far away. Foes do not interrupt it. `while_walking()` is called before
+    /// each step. Items of the rarities in `leave` stay there, and those in `also` are picked up in any case.
     #[pyfunction]
-    #[pyo3(signature = (range = range::COMPASS))]
-    fn pick_up_items(range: f32) -> PyResult<()> {
-        with(|play| {
-            with_looter(play, |looter| looter.pick_up_items(&play.session, range)).map(|_| ())
+    #[pyo3(signature = (range = range::COMPASS, while_walking = None, leave = Vec::new(), also = Vec::new()))]
+    fn pick_up_items(
+        range: f32,
+        while_walking: Option<Py<PyAny>>,
+        leave: Vec<Rarity>,
+        also: Vec<Item>,
+    ) -> PyResult<()> {
+        let call = Callback::new(while_walking);
+        call.run(|play| {
+            with_looter(play, exceptions(leave, also), |looter| {
+                farm::pick_up_items(looter, &play.session, range, &mut || call.call())
+            })
         })
     }
 
@@ -75,13 +94,18 @@ pub mod items {
     }
 
     /// Opens the chests this far away, 2500 at most, and picks up what falls out. Gives their number. `while_walking()` is
-    /// called before each step.
+    /// called before each step. `leave` and `also` are as for `pick_up_items`.
     #[pyfunction]
-    #[pyo3(signature = (range = range::EARSHOT, while_walking = None))]
-    fn open_chests(range: f32, while_walking: Option<Py<PyAny>>) -> PyResult<u32> {
+    #[pyo3(signature = (range = range::EARSHOT, while_walking = None, leave = Vec::new(), also = Vec::new()))]
+    fn open_chests(
+        range: f32,
+        while_walking: Option<Py<PyAny>>,
+        leave: Vec<Rarity>,
+        also: Vec<Item>,
+    ) -> PyResult<u32> {
         let call = Callback::new(while_walking);
         call.run(|play| {
-            with_looter(play, |looter| {
+            with_looter(play, exceptions(leave, also), |looter| {
                 farm::open_chests(looter, &play.session, range, &mut || call.call())
             })
         })

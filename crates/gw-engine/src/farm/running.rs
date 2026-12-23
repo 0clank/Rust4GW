@@ -2,10 +2,14 @@
 
 use std::time::Duration;
 
+use gw_api::npc::{NpcFilter, talk};
 use gw_api::travel::exit_to;
-use gw_core::{Agent, AgentId, Command, Error, MapId, Position, Result, Session, range};
+use gw_core::{
+    Agent, AgentId, Command, DialogId, Error, Instance, MapId, Position, Result, Session,
+    SkillSlot, range,
+};
 
-use super::here;
+use super::{here, use_skill};
 use crate::movement::{MoveOptions, move_to};
 use crate::watch::Around;
 use crate::{Ended, cinematics::wait_loaded};
@@ -53,6 +57,71 @@ pub fn run_to(
                     session.sleep(DETOUR_PAUSE)?;
                 }
             }
+        }
+    })
+}
+
+/// How often it stood still before each step to get free.
+const THROUGH_DETOUR: u32 = 6;
+const THROUGH_SKILL: u32 = 10;
+/// It goes to points this close around the one it was told, always another one.
+const THROUGH_SPREAD: f32 = 50.0;
+const THROUGH_PAUSE: Duration = Duration::from_millis(50);
+
+/// Goes close to a point ([`range::NEARBY`]) through a crowd of foes that stand in the way, and does something else before each
+/// step. When it does not get on, it tries other directions, and then the skill `free_with` on the player, such as Heart of
+/// Shadow.
+///
+/// False if the time is over: the foes are all around then. Dying is an error.
+// Utils.au3: MoveAvoidingBodyBlock with the options of Vaettirs.au3. Without /stuck, which it sends if no foe is near: there is no
+// command for the chat yet
+pub fn run_through(
+    session: &Session,
+    to: Position,
+    timeout: Duration,
+    free_with: Option<SkillSlot>,
+    while_running: &mut dyn FnMut() -> Result<()>,
+) -> Result<bool> {
+    here(session, |watch| {
+        let start = session.now();
+        let mut around = Around::new(session);
+        let mut blocked = 0;
+        watch.send(Command::Move(around.next(to, THROUGH_SPREAD)))?;
+        loop {
+            let me = watch.me()?;
+            if me.is_dead() || me.has_no_health() {
+                return Err(Error::Failed("the player died on the way".into()).into());
+            }
+            if me.position.distance_to(to) <= range::NEARBY {
+                return Ok(true);
+            }
+            while_running()?;
+            if session.now().saturating_sub(start) > timeout {
+                session.debug(format!("Did not get to {}, {}", to.x, to.y));
+                return Ok(false);
+            }
+            let me = watch.me()?;
+            if me.is_moving() || me.is_knocked_down() {
+                blocked = 0;
+                watch.send(Command::Move(around.next(to, THROUGH_SPREAD)))?;
+            } else {
+                blocked += 1;
+                if blocked < THROUGH_DETOUR {
+                    watch.send(Command::Move(around.next(to, THROUGH_SPREAD)))?;
+                    session.sleep_with_ping(THROUGH_PAUSE)?;
+                } else {
+                    watch.send(Command::Move(around.next(me.position, DETOUR)))?;
+                    session.sleep_about(DETOUR_PAUSE)?;
+                    if let Some(slot) = free_with.filter(|_| blocked > THROUGH_SKILL)
+                        && watch.me()?.energy_points() > 5.0
+                        && use_skill(session, slot, None, None)?
+                    {
+                        session.sleep_with_ping(THROUGH_PAUSE)?;
+                        watch.send(Command::Move(around.next(to, THROUGH_SPREAD)))?;
+                    }
+                }
+            }
+            session.sleep_with_ping(STEP_PAUSE)?;
         }
     })
 }
@@ -139,6 +208,42 @@ pub fn leave_outpost(session: &Session, out: &WayOut) -> Result<()> {
         walk_out(session, out.way, out.map)?;
     }
     Ok(())
+}
+
+// Corsairs.au3: EnterCorsairsModdokCreviceMission waits 8 s and then talks again, without end
+const MISSION_LIMIT: Duration = Duration::from_secs(30);
+const MISSION_TRIES: u32 = 3;
+const LOOK_AGAIN: Duration = Duration::from_millis(250);
+/// The game needs a moment after loading.
+// GWA2.au3: WaitMapLoading
+const SETTLE: Duration = Duration::from_millis(2_750);
+
+/// Enters the mission of an outpost by talking to an NPC near a point. Does nothing if the player is in a mission or another
+/// area already.
+///
+/// The mission may have the map ID of the outpost, so the kind of map tells whether it has begun.
+pub fn enter_mission(session: &Session, npc: Position, answers: &[DialogId]) -> Result<()> {
+    wait_loaded(session)?;
+    let is_there = || {
+        let map = session.map()?;
+        Ok(map.loaded && map.instance == Instance::Explorable)
+    };
+    let npc = NpcFilter {
+        at: Some(npc),
+        model: None,
+    };
+    for _ in 0..MISSION_TRIES {
+        if is_there()? {
+            return Ok(());
+        }
+        talk(session, &npc, answers)?;
+        match session.wait_until("the mission", MISSION_LIMIT, LOOK_AGAIN, is_there) {
+            Ok(()) => return session.sleep_with_ping(SETTLE),
+            Err(Error::Timeout { .. }) => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Err(Error::Failed("the mission did not begin".into()))
 }
 
 fn walk_out(session: &Session, way: &[Position], map: MapId) -> Result<()> {

@@ -521,6 +521,11 @@ impl SimSkill {
         self.lasts = Some(time);
         self
     }
+
+    /// Stances and shouts, which can be used while another skill is being cast.
+    pub(crate) fn is_instant(&self) -> bool {
+        self.data.activation.is_zero() && self.data.aftercast.is_zero() && self.data.weapon == 0
+    }
 }
 
 /// A foe. The numbers it starts with are made up.
@@ -530,6 +535,7 @@ pub struct Foe {
     pub(crate) plane: u32,
     pub(crate) model: ModelId,
     pub(crate) boss: bool,
+    pub(crate) enchanted: bool,
     pub(crate) health: u32,
     pub(crate) damage: u32,
     pub(crate) reach: f32,
@@ -548,6 +554,7 @@ impl Foe {
             plane: 0,
             model: ModelId(0),
             boss: false,
+            enchanted: false,
             health: 300,
             damage: 10,
             reach: range::ADJACENT,
@@ -573,6 +580,12 @@ impl Foe {
 
     pub fn boss(mut self) -> Self {
         self.boss = true;
+        self
+    }
+
+    /// There is an enchantment on it. It changes nothing.
+    pub fn enchanted(mut self) -> Self {
+        self.enchanted = true;
         self
     }
 

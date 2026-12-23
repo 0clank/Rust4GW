@@ -96,6 +96,7 @@ join. An order to a hero that is not there does nothing, its skills are never re
 | `walk_and_fight(to)` | Walks in a straight line and kills the foes that come close, with the skills from 1 to 8. Picks up items and opens chests |
 | `go_to(to, fight=True)` | Finds the way to a far point around walls |
 | `run_to(to, while_running=None)` | Runs past all foes. Calls your function before each step, for example to keep a skill for speed up. `False` if something is in the way. Raises `Error` if the player dies |
+| `run_through(to, while_running, free_with)` | The same through a crowd of foes, as close as 240. When they are in the way it tries other directions, and then a skill such as Heart of Shadow |
 | `approach(agent, distance)`, `aggro(foe)` | Go close to an agent, and run towards a foe until it has noticed the player |
 | `start(to)`, `cancel()` | Start to walk, and stop walking or using a skill. Do not wait |
 
@@ -116,13 +117,15 @@ join. An order to a hero that is not there does nothing, its skills are never re
 | `target()`, `change_target(agent)` | The target of the player |
 | `call_target(agent)`, `attack(agent)` | Show a target to the heroes, and attack it |
 
-An `Agent` has `id`, `kind`, `allegiance`, `model`, `position`, `health` (0 to 1), `health_points` (`None`
+An `Agent` has `id`, `kind`, `allegiance`, `model`, `profession`, `position`, `health` (0 to 1), `health_points` (`None`
 until its health has changed once in sight), `energy` (points), `skill`, `is_dead`, `is_moving`, `is_casting`,
-`is_knocked_down`, `is_hexed`, `is_boss`, `is_spirit` and `distance_to(point)`.
+`is_knocked_down`, `is_hexed`, `is_enchanted`, `has_condition`, `is_boss`, `is_spirit` and `distance_to(point)`.
 
 | `gw.skills` | |
 |---|---|
 | `use_skill(slot, target)` | Uses a skill of the player and waits until it is done. `False` if it was not ready, or was not seen to be used in the time it needs |
+| `use_when_recharged(slot, target)` | Waits until the skill is recharged and uses it at once. Raises `Error` if the player dies, and `Timeout` after 60 seconds |
+| `use_skill_with(slot, other, delay)` | Uses a skill, and another one while the first is still being cast, such as Deadly Paradox during Shadow Form |
 | `force_skill(slot, target)` | Tries until the skill was used, also while there is not enough energy. Raises `Error` if the player dies, and `CommandLost` after 20 seconds |
 | `use_hero_skill(hero, slot, target)` | The same as `use_skill` for a hero. Without a target the hero is the target |
 | `start_hero_skill(hero, slot, target)` | Only tells the hero, and goes on at once |
@@ -139,6 +142,7 @@ until its health has changed once in sight), `energy` (points), `skill`, `is_dea
 | `set_behaviour(hero, behaviour)` | `"fight"`, `"guard"` or `"avoid"` |
 | `switch_skills(hero, slots, on)` | Whether a hero uses skills by itself |
 | `change_weapon_set(set)` | 1 to 4 |
+| `show_title(title)` | A name as in the bot files, or `None` for no title |
 
 | `gw.map` | |
 |---|---|
@@ -150,6 +154,7 @@ until its health has changed once in sight), `energy` (points), `skill`, `is_dea
 |---|---|
 | `travel_to(outpost)` | In the district that the user has chosen |
 | `leave_outpost(way, map, back)` | Walks out of an outpost. If the way to the exit is long, it comes back once, so that later runs begin at the exit. After the script, the party then resigns instead of travelling back |
+| `enter_mission(at, dialogs)` | Begins the mission of an outpost by talking to an NPC. After the script, the party resigns |
 | `exit_to(at, map)` | Walks through an exit. The player should be close to it already |
 | `resign_and_return()` | Gives up and returns to the outpost |
 
@@ -157,9 +162,9 @@ until its health has changed once in sight), `energy` (points), `skill`, `is_dea
 |---|---|
 | `count_carried(item)`, `free_slots()` | In the bags of the character |
 | `use_item(item)` | Uses one piece. `False` if there is none |
-| `pick_up_items(range)` | Picks up now what the user's loot settings want, whatever `loot` says in the JSON file |
+| `pick_up_items(range, while_walking, leave, also)` | Picks up now what the user's loot settings want, whatever `loot` says in the JSON file. Calls your function before each step, for example to stay alive. `leave=["green"]` leaves items of a rarity, `also=["MAP_PIECE_TL"]` picks them up in any case |
 | `on_ground(item)`, `pick_up(agent)` | Items on the ground, and pick up one of them whatever the settings say |
-| `open_chests(range, while_walking)` | Opens chests up to 2500 away |
+| `open_chests(range, while_walking, leave, also)` | Opens chests up to 2500 away |
 
 | `gw.npc` | |
 |---|---|
