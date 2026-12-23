@@ -9,8 +9,8 @@ Of this list, only the vanquish of Ferndale has been played in the game with the
 | | Files |
 |---|---|
 | JSON, ported | 20 |
-| Script, ported | 38 |
-| Script, open | 25 |
+| Script, ported | 44 |
+| Script, open | 19 |
 | Part of the program, ported | 3 |
 | Part of the program, open | 1 |
 | Obsolete | 14 |
@@ -125,13 +125,13 @@ All are scripts: they time skills while running, and nearly all count lockpicks 
 | Pongmei | Chests in Pongmei Valley | yes | yes | - | ported, in `bots/runs` |
 | Boreal | Chests from Boreal Station | yes | yes | - | ported, in `bots/runs` |
 | Tasca | Chest run Tasca | yes | yes | - | ported, in `bots/runs` |
-| BukdekByway | One chest in Bukdek Byway | yes | own | I B | small |
-| NfQ8ChestRun | Chests on Barbarous Shore, solo | yes | own | E I B | small |
+| BukdekByway | One chest in Bukdek Byway | yes | own | - | ported, in `bots/runs` |
+| NfQ8ChestRun | Chests on Barbarous Shore, solo | yes | own | - | ported, as `nf_q8_chests` |
 | WajjunBazar | Farm in Wajjun Bazaar, not a chest run | yes | own | E P | small |
-| PongmeiSin | Pongmei with an assassin. Variant of Pongmei | yes | own | E H I B | medium |
-| BarbarousShore | Chests on Barbarous Shore | yes | own | E H I P B | large |
-| BarbarousShoreFull | The same, the whole map. Variant | yes | own | E H I P B | large |
-| OutcastRheasCrater | Chests in Rhea's Crater | yes | own | E I B | large |
+| PongmeiSin | Pongmei with an assassin. Variant of Pongmei | yes | own | - | ported, as `pongmei_sin`. Shares its code with Pongmei |
+| BarbarousShore | One chest on Barbarous Shore | yes | own | - | ported, in `bots/runs` |
+| BarbarousShoreFull | The same, the whole map. Variant | yes | own | - | ported, as `barbarous_shore_full`. Shares its code with BarbarousShore |
+| OutcastRheasCrater | Chests in Rhea's Crater | yes | own | - | ported, as `rheas_crater` |
 | AmFah600SpiritBond | Am Fah with the 600 and spirit bond builds | yes | own | E H Q P M | large |
 
 ## Titles (2 files)
@@ -204,6 +204,6 @@ Not built:
    they are easier once those have been tested in the game. UnderworldPantheon and FoWTowerOfCourage only when a Pantheon
    week is near, as they cannot be tested otherwise.
 7. **The "own" bots,** in the order in which the user really uses them. Those that are variants go with their main bot.
-   SiegeGolems, SpiritSlavesSin, MissingDaughter, VarajarBerserkers, Warden and FocusHanaku are done.
+   SiegeGolems, SpiritSlavesSin, MissingDaughter, VarajarBerserkers, Warden, FocusHanaku and the six chest runs are done.
 8. **Last, or not at all:** what is marked "no". Ask first whether the original works: Brightclaw, OutcastHalcyon,
    FeathersSin, FeathersSinFast, Kilroy, UnderworldPlainsTrainer, ConsetBuyer. GlintChallenge needs new builds first.
