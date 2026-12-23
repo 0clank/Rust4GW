@@ -20,7 +20,7 @@ body {
   background: var(--solid);
 }
 
-:focus-visible { outline: 3px solid var(--runs); outline-offset: 1px; }
+:focus-visible { outline: 3px solid #3d63c9; outline-offset: 1px; }
 
 #panel {
   display: flex;
@@ -56,8 +56,7 @@ select {
 .sign.npc { background: var(--npcs); border-radius: 50%; }
 .sign.foe { background: var(--foes); border-radius: 50%; }
 .sign.note { background: var(--notes); transform: rotate(45deg) scale(0.8); }
-.sign.patrol { height: 2px; background: var(--foes); }
-.sign.run { height: 2px; background: var(--runs); }
+.sign.patrol { height: 0; border-top: 2px dashed var(--foes); }
 
 h1, h2 { margin: 0; font-weight: 700; line-height: 1.25; }
 h1 { font-size: 24px; }
@@ -81,6 +80,7 @@ dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
 
 #places { flex: 1; min-height: 0; overflow: auto; }
 #places p { margin: 4px 0 6px; font-size: 14px; color: var(--soft); }
+#places p + h2 { margin-top: 16px; }
 #places ul { list-style: none; margin: 4px -8px 16px; padding: 0; }
 #places li button {
   width: 100%;
@@ -144,7 +144,7 @@ canvas:focus-visible { outline-offset: -3px; }
 }
 #open p { margin: 0; max-width: 52ch; }
 #open input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-#open .button:focus-within { outline: 3px solid var(--runs); outline-offset: 1px; }
+#open .button:focus-within { outline: 3px solid #3d63c9; outline-offset: 1px; }
 
 @media (max-width: 700px) {
   body { grid-template: minmax(0, 1fr) 42dvh / minmax(0, 1fr); }
