@@ -12,6 +12,7 @@ use gpui::{
 };
 use gw_core::{ClientId, Level};
 use gw_json::Mistake;
+use gw_json::teams::Teams;
 
 use crate::bots::{BotFile, BotState};
 use crate::hub::{Client, Hub};
@@ -368,6 +369,22 @@ impl HubView {
             switch(label, label, self.hub.district() == district)
                 .on_click(Self::on_press(cx, move |hub| hub.choose_district(district)))
         });
+        let allowed = self.hub.allowed();
+        let uses = [
+            switch("conset", "Consets, in hard mode", allowed.conset)
+                .on_click(Self::on_press(cx, |hub| {
+                    hub.change_allowed(|allowed| allowed.conset = !allowed.conset)
+                })),
+            switch("stone", "Summoning stones", allowed.summoning_stone).on_click(Self::on_press(
+                cx,
+                |hub| {
+                    hub.change_allowed(|allowed| allowed.summoning_stone = !allowed.summoning_stone)
+                },
+            )),
+            switch("other", "Food and others", allowed.other).on_click(Self::on_press(cx, |hub| {
+                hub.change_allowed(|allowed| allowed.other = !allowed.other)
+            })),
+        ];
         let choices = || div().flex().flex_wrap().gap_1();
         panel()
             .flex()
@@ -378,6 +395,66 @@ impl HubView {
             .child(choices().children(modes))
             .child("District")
             .child(choices().children(districts))
+            .child("Bots may use")
+            .child(choices().children(uses))
+    }
+
+    /// Steps of the selected campaign, and the user's team for a bot that brings it.
+    fn bot_extras(&self, bot: &BotFile, cx: &Context<Self>) -> Option<impl IntoElement> {
+        if !bot.has_own_team && bot.campaign.is_none() {
+            return None;
+        }
+        let mut lines: Vec<AnyElement> = Vec::new();
+        if bot.has_own_team {
+            lines.push(heading("Your teams, from conf/teams.json").into_any_element());
+            let teams = team_lines(self.hub.teams());
+            lines.extend(
+                teams
+                    .into_iter()
+                    .map(|line| div().child(line).into_any_element()),
+            );
+        }
+        if bot.campaign.is_some() {
+            let can_change = self.hub.can_change_progress();
+            let label = match self.hub.asks_to_clear() {
+                true => "Press again to clear",
+                false => "Clear checkmarks",
+            };
+            let clear = button("clear", label, Look::Plain, can_change)
+                .on_click(Self::on_press(cx, Hub::clear_checkmarks));
+            let title = heading("Steps. Press one to go on with it").flex_1();
+            let title = div().mt_1().flex().items_center().child(title).child(clear);
+            lines.push(title.into_any_element());
+            let problem = self.hub.progress_problem();
+            lines.extend(problem.map(|problem| {
+                let problem = div().text_color(rgb(style::RED)).child(problem.to_owned());
+                problem.into_any_element()
+            }));
+        }
+        let steps = self.hub.steps().into_iter().enumerate();
+        lines.extend(steps.map(|(place, step)| {
+            let state = match (step.is_next, step.is_done) {
+                (true, true) => "Done, next",
+                (true, false) => "Next",
+                (false, true) => "Done",
+                (false, false) => "",
+            };
+            let index = step.index;
+            row(("step", place), step.is_next)
+                .child(div().flex_1().min_w_0().truncate().child(step.label))
+                .child(div().flex_none().text_xs().child(state))
+                .on_click(Self::on_press(cx, move |hub| hub.go_on_with(index)))
+                .into_any_element()
+        }));
+        let extras = panel()
+            .id("bot-extras")
+            .max_h(px(260.))
+            .overflow_y_scroll()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .children(lines);
+        Some(extras)
     }
 
     fn log_panel(&mut self, cx: &mut Context<Self>) -> Div {
@@ -501,6 +578,7 @@ impl Render for HubView {
                     .child(self.client_header(cx))
                     .children(self.show_settings.then(|| self.settings_panel(cx)))
                     .children(self.hub.bot().map(bot_panel))
+                    .children(self.hub.bot().and_then(|bot| self.bot_extras(bot, cx)))
                     .child(self.log_panel(cx)),
             )
     }
@@ -550,6 +628,8 @@ fn bot_panel(bot: &BotFile) -> impl IntoElement {
     let mut facts = vec![bot.category.clone()];
     facts.extend(bot.start.as_ref().map(|start| format!("starts in {start}")));
     let minutes = bot.duration.map(|duration| duration.as_secs() / 60);
+    let steps = bot.campaign.as_ref().map(|campaign| campaign.steps.len());
+    facts.extend(steps.map(|steps| format!("{steps} steps")));
     facts.extend(minutes.map(|minutes| format!("about {minutes} min")));
     let reason = match bot.state {
         BotState::Ready => None,
@@ -580,13 +660,32 @@ fn bot_panel(bot: &BotFile) -> impl IntoElement {
             };
             div().mt_1().text_color(rgb(color)).child(reason)
         }))
-        .children(bot.problems.iter().map(problem))
+        .children(bot.problems.iter().map(|one| {
+            let file = one.file.file_name().filter(|_| bot.campaign.is_some());
+            problem(one, file.map(|name| name.to_string_lossy().into_owned()))
+        }))
         .when(bot.state != BotState::Ready, |this| {
             this.child(heading(bot.path.display().to_string()).mt_1())
         })
 }
 
-fn problem(problem: &Mistake) -> Div {
+/// One line for each team of the user that has somebody in it.
+fn team_lines(teams: &Teams) -> Vec<String> {
+    let lines = [4, 6, 8].into_iter().filter_map(|size| {
+        let team = teams.team(size)?;
+        let names = team.heroes().iter().map(|hero| hero.name.as_str());
+        let names: Vec<_> = names.filter(|name| !name.is_empty()).collect();
+        (!names.is_empty()).then(|| format!("For {size}: {}", names.join(", ")))
+    });
+    let lines: Vec<_> = lines.collect();
+    match lines.is_empty() {
+        true => vec!["None yet: the party stays as it is".into()],
+        false => lines,
+    }
+}
+
+/// The file is named where there are several.
+fn problem(problem: &Mistake, file: Option<String>) -> Div {
     let line = problem.line.map(|line| format!("Line {line}"));
     div()
         .flex()
@@ -598,6 +697,7 @@ fn problem(problem: &Mistake) -> Div {
                 .text_color(rgb(style::MUTED))
                 .children(line),
         )
+        .children(file.map(|file| div().flex_none().child(file)))
         .child(
             div()
                 .flex_1()

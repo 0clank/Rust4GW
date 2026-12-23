@@ -6,12 +6,14 @@ use std::time::Duration;
 
 use async_channel::Receiver;
 use gw_core::{ClientId, ClientInfo, Control, Error, Event, Level, Result};
+use gw_json::teams::Teams;
+use gw_json::{Allowed, Campaign, Progress, ProgressFile};
 
 use crate::bots::{BotFile, BotState, Found};
 use crate::log::Log;
 use crate::player::Player;
 use crate::settings::{self, DistrictChoice, GameChoice, ModeChoice, Settings};
-use crate::worker::{Job, Message, News, SharedClients, Workers};
+use crate::worker::{CampaignJob, Job, Message, News, SharedClients, Workers};
 
 /// What the window is made from.
 pub struct Parts {
@@ -35,6 +37,21 @@ pub struct Hub {
     bot: Option<PathBuf>,
     is_reading: bool,
     settings_problem: Option<String>,
+    /// Of the selected character in the selected campaign.
+    progress: Progress,
+    progress_problem: Option<String>,
+    /// Clear was pressed once.
+    asks_to_clear: bool,
+}
+
+/// A step of the selected campaign, as shown.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StepRow {
+    pub index: u32,
+    pub label: String,
+    pub is_done: bool,
+    /// The campaign goes on here.
+    pub is_next: bool,
 }
 
 /// A game client in the list.
@@ -290,6 +307,9 @@ impl Hub {
             bots: Found::default(),
             is_reading: false,
             settings_problem,
+            progress: Progress::default(),
+            progress_problem: None,
+            asks_to_clear: false,
         };
         hub.read_bots();
         // The real game is only touched when the user asks for it
@@ -306,6 +326,7 @@ impl Hub {
                 // An answer from before the other game was chosen
                 if game == self.settings.game {
                     self.clients_found = Some(found.map(|found| self.update_clients(found)));
+                    self.read_progress();
                 }
             }
             Message::Bots(mut found) => {
@@ -318,12 +339,18 @@ impl Hub {
                     }
                 }
                 self.bots = found;
+                self.read_progress();
             }
             Message::Run { client, at, news } => {
+                // Progress is saved with each action
+                let is_saved = !matches!(news, News::Reported(Event::Message { .. }));
                 let hears = self.client_mut(client);
                 let next = hears.and_then(|client| client.hear(at, news));
                 if let Some(next) = next.filter(|_| self.settings.repeat) {
                     self.play(client, next);
+                }
+                if is_saved {
+                    self.read_progress();
                 }
             }
         }
@@ -347,6 +374,8 @@ impl Hub {
 
     pub fn select_client(&mut self, id: ClientId) {
         self.client = Some(id);
+        self.asks_to_clear = false;
+        self.read_progress();
     }
 
     pub fn look_for_clients(&mut self) {
@@ -485,6 +514,17 @@ impl Hub {
         self.save();
     }
 
+    /// The consumables that bots may use.
+    pub fn allowed(&self) -> Allowed {
+        self.settings.allowed
+    }
+
+    /// From the next run on.
+    pub fn change_allowed(&mut self, change: impl FnOnce(&mut Allowed)) {
+        change(&mut self.settings.allowed);
+        self.save();
+    }
+
     pub fn settings_problem(&self) -> Option<&str> {
         self.settings_problem.as_deref()
     }
@@ -503,16 +543,27 @@ impl Hub {
 
     pub fn select_bot(&mut self, path: &Path) {
         self.bot = Some(path.into());
+        self.asks_to_clear = false;
+        self.read_progress();
     }
 
     fn bots_folder(&self) -> PathBuf {
         self.parts.home.join("bots")
     }
 
+    fn conf(&self) -> PathBuf {
+        self.parts.home.join("conf")
+    }
+
+    /// The user's own teams.
+    pub fn teams(&self) -> &Teams {
+        &self.bots.teams
+    }
+
     pub fn read_bots(&mut self) {
         if !self.is_reading {
             self.is_reading = true;
-            self.workers.read_bots(self.bots_folder());
+            self.workers.read_bots(self.bots_folder(), self.conf());
         }
     }
 
@@ -528,6 +579,97 @@ impl Hub {
             true => "Reading the bots...".into(),
             false => format!("No bots in {}.", self.bots_folder().display()),
         })
+    }
+
+    // Campaigns
+
+    /// The selected campaign, and the character that would play it.
+    fn campaign(&self) -> Option<(&Campaign, &str)> {
+        let campaign = self.bot()?.campaign.as_ref()?;
+        Some((campaign, self.client()?.character.as_deref()?))
+    }
+
+    // RecordedBots.au3: CampaignProgress
+    fn progress_file(&self) -> ProgressFile {
+        ProgressFile::new(self.conf().join("campaign_progress.ini"))
+    }
+
+    fn read_progress(&mut self) {
+        let read = self.campaign().map(|(campaign, character)| {
+            let read = self.progress_file().read(character, &campaign.name);
+            read.map_err(|error| format!("The progress cannot be read: {error}"))
+        });
+        (self.progress, self.progress_problem) = match read {
+            Some(Err(problem)) => (Progress::default(), Some(problem)),
+            Some(Ok(progress)) => (progress, None),
+            None => (Progress::default(), None),
+        };
+    }
+
+    /// The steps of the selected campaign. Empty if none is selected.
+    pub fn steps(&self) -> Vec<StepRow> {
+        let campaign = self.bot().and_then(|bot| bot.campaign.as_ref());
+        let steps = campaign.map_or(&[][..], |campaign| &campaign.steps);
+        let start = self.progress.start();
+        let next = steps
+            .iter()
+            .map(|step| step.index)
+            .find(|index| *index >= start);
+        let row = |step: &gw_json::StepFile| StepRow {
+            index: step.index,
+            label: step.label(),
+            is_done: self.progress.is_done(&step.path),
+            is_next: Some(step.index) == next,
+        };
+        steps.iter().map(row).collect()
+    }
+
+    pub fn progress_problem(&self) -> Option<&str> {
+        self.progress_problem.as_deref()
+    }
+
+    /// Not while the bot runs, which writes it too.
+    // BotsHub-GUI.au3: Pause the bot before clearing the checkmarks
+    pub fn can_change_progress(&self) -> bool {
+        self.campaign().is_some() && self.client().is_some_and(|client| !client.is_running())
+    }
+
+    /// The campaign goes on with this step, at its beginning.
+    pub fn go_on_with(&mut self, step: u32) {
+        self.change_progress(|file, character, campaign| {
+            file.resume_from(character, campaign, step)
+        });
+    }
+
+    /// Clear was pressed once and has to be pressed again.
+    pub fn asks_to_clear(&self) -> bool {
+        self.asks_to_clear
+    }
+
+    /// Forgets what the character has done of the campaign, when it is called twice.
+    // BotsHub-GUI.au3: Clear checkmarks, which asks too
+    pub fn clear_checkmarks(&mut self) {
+        if !self.asks_to_clear {
+            self.asks_to_clear = self.can_change_progress();
+            return;
+        }
+        self.change_progress(|file, character, campaign| file.clear(character, campaign));
+    }
+
+    fn change_progress(
+        &mut self,
+        change: impl FnOnce(&ProgressFile, &str, &str) -> std::io::Result<()>,
+    ) {
+        let Some((campaign, character)) = self.campaign().filter(|_| self.can_change_progress())
+        else {
+            return;
+        };
+        let changed = change(&self.progress_file(), character, &campaign.name);
+        self.asks_to_clear = false;
+        self.read_progress();
+        if let Err(error) = changed {
+            self.progress_problem = Some(format!("The progress could not be saved: {error}"));
+        }
     }
 
     // Playing
@@ -553,6 +695,9 @@ impl Hub {
             }
             BotState::NotBuiltYet => return Some("The bot uses parts that are not built yet."),
             BotState::Ready => {}
+        }
+        if bot.campaign.is_some() && client.character.is_none() {
+            return Some("A campaign needs a character in the game.");
         }
         if self.settings.game == GameChoice::Real && !self.parts.player.plays_real_game {
             return Some("This version plays bots only on the simulated game.");
@@ -586,19 +731,31 @@ impl Hub {
         }
     }
 
+    fn campaign_job(&self, id: ClientId, bot: &Path) -> Option<CampaignJob> {
+        let bot = self.bots().iter().find(|one| one.path == bot)?;
+        let client = self.clients.iter().find(|client| client.id == id)?;
+        Some(CampaignJob {
+            campaign: bot.campaign.clone()?,
+            character: client.character.clone()?,
+            progress: self.progress_file(),
+        })
+    }
+
     fn play(&mut self, id: ClientId, next: Next) {
         let control = Control::new();
         if next.is_taken_over {
             control.take_over();
         }
+        let campaign = self.campaign_job(id, &next.path);
         let job = Job {
             client: id,
             clients: self.game(),
             game: self.settings.game,
             bot: next.path.clone(),
+            campaign,
             player: self.parts.player.clone(),
             choices: self.settings.choices(),
-            conf: self.parts.home.join("conf"),
+            conf: self.conf(),
             control: control.clone(),
             is_repeat: next.number > 1,
         };

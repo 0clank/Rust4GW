@@ -11,13 +11,13 @@ use std::{env, fs, process, thread};
 use async_channel::{Receiver, TryRecvError};
 use gw_core::{
     Bot, ClientId, ClientInfo, Clients, Command, Difficulty, District, Error, Game, Level, MapId,
-    Position, Result, Session,
+    Position, Profession, Result, Session,
 };
-use gw_sim::{Happened, Map, Scenario, Sim, SimClients, demo, ms};
+use gw_sim::{Character, Ground, Happened, Map, Scenario, Sim, SimClients, demo, ms};
 
 use gw_api::travel::Districts;
-use gw_json::Choices;
 use gw_json::teams::Teams;
+use gw_json::{Allowed, Choices};
 use gw_python::lines::End;
 use gw_python::{Played, Program, Said, Told};
 
@@ -414,10 +414,16 @@ fn the_choices_of_the_user_reach_the_bot_and_are_kept() {
     teams.save(&window.home.0.join("conf/teams.json")).unwrap();
     window.hub.choose_mode(ModeChoice::Normal);
     window.hub.choose_district(DistrictChoice::Polish);
+    window.hub.change_allowed(|allowed| allowed.conset = true);
     window.hub.start();
     window.hear_until_end();
+    let allowed = Allowed {
+        conset: true,
+        ..Allowed::default()
+    };
     let expected = Choices {
         teams,
+        allowed,
         ..Choices::new(Districts::One(District::Polish), Difficulty::Normal)
     };
     assert_eq!(*made.lock().unwrap(), [expected]);
@@ -426,6 +432,7 @@ fn the_choices_of_the_user_reach_the_bot_and_are_kept() {
     let window = Window::open_in(window.home, bot, &[&sim]);
     assert_eq!(window.hub.mode(), ModeChoice::Normal);
     assert_eq!(window.hub.district(), DistrictChoice::Polish);
+    assert_eq!(window.hub.allowed(), allowed);
     assert!(window.hub.repeats());
 }
 
@@ -843,6 +850,153 @@ fn a_long_log_drops_its_oldest_lines() {
     }
     assert_eq!((log.len(), log.dropped()), (5_000, 3));
     assert_eq!(log.get(0).unwrap().text, "3");
+}
+
+// Campaigns
+
+const GATE: MapId = MapId(389);
+const QINKAI: MapId = MapId(200);
+
+impl Home {
+    /// Puts a step into the folder of the campaigns.
+    fn with_step(self, name: &str, actions: &str) -> Self {
+        let folder = self.0.join("bots/campaign");
+        fs::create_dir_all(&folder).unwrap();
+        let text = format!(
+            r#"{{"format": "BotsHub campaign step", "start": "ASPENWOOD_GATE_LUXON", "actions": [{actions}]}}"#
+        );
+        fs::write(folder.join(name), text).unwrap();
+        self
+    }
+}
+
+/// The outpost where the steps begin, and the field behind it.
+fn campaign_game() -> Scenario {
+    let ground = || Ground::drawn(&["###############"; 5]);
+    let start = Position::new(500.0, 500.0);
+    let gate = Map::outpost(GATE, start).ground(ground());
+    let player = Character::new().professions(Profession::Mesmer, None);
+    Scenario::new(gate.exit(Position::new(2_900.0, 500.0), QINKAI, start))
+        .player(player)
+        .map(Map::explorable(QINKAI, start).ground(ground()))
+}
+
+const LEAVE: &str = r#"{"do": "exit", "at": [2900, 500], "map": "MOUNT_QINKAI"}"#;
+const NO_WAY: &str = r#"{"do": "wait_map", "map": "CAVALON", "seconds": 5}"#;
+
+/// Two steps are there and the campaign is selected.
+fn campaign_window(second: &str, sims: &[&Sim]) -> Window {
+    let home = Home::new()
+        .with_step("0001_EotN_All_First.json", LEAVE)
+        .with_step("0002_EotN_All_Second.json", second);
+    let mut window = Window::open_in(home, player::json(), sims);
+    window.hear_until(|hub| hub.client().is_some() && !hub.bots().is_empty());
+    window.select_bot("campaign/EotN");
+    window
+}
+
+/// Whether each step is done and whether it is the next one.
+fn steps(window: &Window) -> Vec<(bool, bool)> {
+    let steps = window.hub.steps().into_iter();
+    steps.map(|step| (step.is_done, step.is_next)).collect()
+}
+
+#[test]
+fn a_campaign_is_played_to_its_end_and_not_again() {
+    let sim = campaign_game().start();
+    let second = campaign_game().start();
+    let mut window = campaign_window(LEAVE, &[&sim, &second]);
+    let bot = window.hub.bot().unwrap();
+    assert_eq!((&*bot.category, bot.state), ("Campaign", BotState::Ready));
+    let labels: Vec<_> = window
+        .hub
+        .steps()
+        .into_iter()
+        .map(|step| step.label)
+        .collect();
+    assert_eq!(labels, ["0001 · First", "0002 · Second"]);
+    assert_eq!(steps(&window), [(false, true), (false, false)]);
+
+    window.hub.switch_repeat();
+    window.hub.start();
+    window.hear_until_end();
+    assert_eq!(window.status(), Status::Finished, "{:?}", window.log());
+    assert_eq!(begun(&window.hub), 1);
+    // The next time it begins with the first one
+    assert_eq!(steps(&window), [(true, true), (true, false)]);
+    // Another character has done nothing yet
+    window.hub.select_client(TWO);
+    assert_eq!(steps(&window), [(false, true), (false, false)]);
+}
+
+#[test]
+fn a_failed_step_is_the_next_one_until_the_user_says_otherwise() {
+    let sim = campaign_game().start();
+    let mut window = campaign_window(NO_WAY, &[&sim]);
+    window.hub.start();
+    // Not in the middle of a run, which writes it too
+    window.hub.go_on_with(2);
+    window.hub.clear_checkmarks();
+    assert!(!window.hub.asks_to_clear());
+    window.hear_until_end();
+    assert_eq!(window.status(), Status::Failed);
+    assert_eq!(steps(&window), [(true, false), (false, true)]);
+
+    window.hub.go_on_with(1);
+    assert_eq!(steps(&window), [(true, true), (false, false)]);
+
+    // Asked first
+    window.hub.clear_checkmarks();
+    assert!(window.hub.asks_to_clear());
+    assert_eq!(steps(&window), [(true, true), (false, false)]);
+    // Looking for clients in between changes nothing
+    window.look_again();
+    window.hub.clear_checkmarks();
+    assert!(!window.hub.asks_to_clear());
+    assert_eq!(steps(&window), [(false, true), (false, false)]);
+}
+
+#[test]
+fn a_campaign_needs_a_character() {
+    let sim = campaign_game().start();
+    let home = Home::new().with_step("0001_EotN_All_First.json", LEAVE);
+    let nobody = SimClients::new().with(None, sim.clone());
+    let (hub, messages) = Hub::new(Parts {
+        home: home.0.clone(),
+        simulated: Arc::new(nobody),
+        real: Arc::new(RealGame::default()),
+        player: player::json(),
+    });
+    let mut window = Window {
+        hub,
+        messages,
+        real: Arc::default(),
+        home,
+    };
+    window.hear_until(|hub| hub.client().is_some() && !hub.bots().is_empty());
+    window.select_bot("campaign/EotN");
+    let reason = window.hub.why_not_start().unwrap();
+    assert!(reason.contains("character"), "{reason}");
+}
+
+#[test]
+fn steps_that_cannot_be_played_say_why() {
+    let home = Home::new()
+        .with_step("0001_EotN_All_First.json", LEAVE)
+        .with_step("0002_EotN_All_Second.json", r#"{"do": "danse"}"#)
+        .with_step("My step.json", LEAVE);
+    let found = bots::find(&home.0.join("bots/campaign"), std::time::UNIX_EPOCH);
+    let states: Vec<_> = found
+        .bots
+        .iter()
+        .map(|bot| (&*bot.name, bot.state))
+        .collect();
+    let bad = BotState::Mistakes;
+    assert_eq!(states, [("EotN", bad), ("My step", bad)]);
+    let problems = &found.bots[0].problems;
+    assert_eq!(problems.len(), 1);
+    assert!(problems[0].file.ends_with("0002_EotN_All_Second.json"));
+    assert!(found.bots[1].problems[0].reason.contains("name"));
 }
 
 /// Another program than this one: the test below starts it as if it was `gw-python`.
