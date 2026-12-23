@@ -590,12 +590,11 @@ fn a_question_gets_only_what_was_asked_for() {
     home.add(3, &there);
     let ask = |map: Option<&str>, foe: Option<&str>, hard| {
         let (map, foe) = (map.map(str::to_owned), foe.map(str::to_owned));
-        let gear = None;
         let question = Question {
             map,
             foe,
-            gear,
             hard,
+            ..Question::default()
         };
         world::facts(&home.0, &question)
     };
@@ -691,4 +690,56 @@ fn a_foe_moves_to_the_folder_of_its_name_when_that_becomes_known() {
     assert_eq!(file.known.unwrap().model, Some(4219));
     assert_eq!(file.seen.unwrap().stats[0].seen, 1);
     assert_eq!(home.foes().known, hands);
+}
+
+/// The pages of the wiki: Banish does more damage to summoned creatures, Shadow Form takes 30 s to recharge.
+#[test]
+fn a_question_about_a_skill_tells_what_it_does_and_against_whom() {
+    let home = Home::new("ask_skills");
+    let copy = |folder: &str, file: &str| {
+        let ours = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../world");
+        fs::create_dir_all(home.0.join("world").join(folder)).unwrap();
+        let to = home.0.join("world").join(folder).join(file);
+        fs::copy(ours.join(folder).join(file), to).unwrap();
+    };
+    copy("skills", "monk.json");
+    copy("skills", "assassin.json");
+    let foe = home.0.join("world/foes/Bone Horror");
+    fs::create_dir_all(&foe).unwrap();
+    let known = r#"{"format":"Rust4GW foe","version":1,"known":{"name":"Bone Horror","model":null,"profession":"warrior",
+        "levels":[[20,26]],"maps":[],"attributes":{},"hard_attributes":{},"armor":{},"weak_to":["holy"],"skills":[],"source":"a test"},
+        "seen":null}"#;
+    fs::write(foe.join("level 20.json"), known).unwrap();
+
+    let skill = |name: &str| {
+        let skill = Some(name.to_owned());
+        world::facts(
+            &home.0,
+            &Question {
+                skill,
+                ..Question::default()
+            },
+        )
+    };
+    let banish = skill("banish").unwrap();
+    for part in ["against summoned", "weak to holy: Bone Horror", "monk"] {
+        assert!(banish.contains(part), "{part}: {banish}");
+    }
+    assert!(skill("Shadow Form").unwrap().contains("recharge 30"));
+    assert!(skill("teapot").is_err());
+
+    let against = |word: &str| {
+        let against = Some(word.to_owned());
+        world::facts(
+            &home.0,
+            &Question {
+                against,
+                ..Question::default()
+            },
+        )
+    };
+    let holy = against("Holy").unwrap();
+    assert!(holy.contains("Banish") && !holy.contains("Shadow Form"));
+    let mistake = against("teapot").unwrap_err();
+    assert!(mistake.contains("summoned"), "{mistake}");
 }

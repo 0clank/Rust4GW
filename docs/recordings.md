@@ -54,6 +54,7 @@ After each recorded run, the window and `mcp record` add what the run tells to t
 |---|---|
 | `world/maps/239 Wajjun Bazaar.json`, one for each map | Each place where a foe was first seen: kind, position, direction, group, and the way it walked until a fight began. `seen` and `of` say in how many visits it was there, of those that came close |
 | `world/foes/Mantid Drone/4219.json`, one for each kind of foe | `known` is what the wiki says, `seen` what the recordings say, with its own numbers for each map, mode and level, because the same foe can be stronger elsewhere: maximum health, attack time, speed in a fight and on patrol, the distance at which it notices the party, and its skills with how often and how soon again |
+| `world/skills/monk.json`, one for each profession, `common` and `monster` | What each skill costs and does (`does`, in fixed words), its numbers for each rank (`values`), and what it is good against (`strong_against`): foes `weak to` a kind of damage, kinds of creatures, or states such as `burning`. From the wiki, the program only reads it |
 | `world/levels.json` | What the wiki says about each level: health, armor and damage. Written by hand, the program only reads it |
 
 `cargo run -p mcp --release -- world` adds all recordings that are not in yet, also old ones, and shows what is known and what is
@@ -67,6 +68,8 @@ The files get long. `cargo run -p mcp --release -- facts` shows only what is ask
 | `facts` | All maps with their visits and groups |
 | `facts --map Wajjun --hard` | Its groups with places and patrols, and each foe in one line |
 | `facts --gear vampiric` | What armor, weapons, mods, runes and insignias with this name give, from `world/gears` |
+| `facts --skill "shadow form"` | What a skill costs and does, and what it is strong against, from `world/skills` |
+| `facts --against burning` | The skills that are strong against foes weak to a kind of damage (`fire`), a creature (`undead`) or a state (`burning`) |
 | `facts --foe "Mantid Drone"` | All numbers and skills of a foe, and what the wiki says |
 
 The MCP server has the same as `world_facts`. The skill `/update-world` tells Claude Code how to keep the files up to date.

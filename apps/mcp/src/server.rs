@@ -158,6 +158,10 @@ struct WorldFacts {
     foe: Option<String>,
     /// Part of the name of armor, a weapon, a mod, a rune, an insignia or a profession. Shows what it gives, and nothing else.
     gear: Option<String>,
+    /// Part of the name of a skill, or its ID. Shows its costs, what it does and what it is strong against, and nothing else.
+    skill: Option<String>,
+    /// A kind of damage, a creature or a state, such as fire, undead or burning. Shows the skills that are strong against it, and nothing else.
+    against: Option<String>,
     /// true for hard mode only, false for normal mode only.
     hard: Option<bool>,
     offset: Option<usize>,
@@ -300,13 +304,15 @@ impl Server {
 
     #[tool(
         description = "What all recorded runs together tell about maps and foes: where foes stand and walk, health, \
-        attack times, speeds, skills and weaknesses, and what armor, weapons, mods and runes give. Without arguments, an overview. Use this instead of reading the files in world"
+        attack times, speeds, skills and weaknesses, and what armor, weapons, mods and runes give, and what skills do. Without arguments, an overview. Use this instead of reading the files in world"
     )]
     fn world_facts(&self, Parameters(it): Parameters<WorldFacts>) -> Answer {
         let question = Question {
             map: it.map,
             foe: it.foe,
             gear: it.gear,
+            skill: it.skill,
+            against: it.against,
             hard: it.hard,
         };
         part(&world::facts(&self.home, &question)?, it.offset)
