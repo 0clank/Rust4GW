@@ -1,0 +1,21 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "First fight: Rata Sum",
+	"category": "Farms",
+	"description": "A short run to check fighting in the game: leaves Rata Sum, kills the first groups in Magus Stones in normal mode and goes back. Before you start, put together a full party with your heroes. Your own build should work when its skills are simply used from 1 to 8, without combos. The bot does not change your party or any build.",
+	"duration": 6,
+	"max_duration": 12,
+	"start": "RATA_SUM",
+	"mode": "normal",
+	"party": {"team": "keep"},
+	"fight": {"range": 1500, "chests": false},
+	"actions": [
+		{"do": "run", "points": [[16342, 13855]]},
+		{"do": "exit", "at": [16450, 13300], "map": "MAGUS_STONES"},
+		{"do": "clear", "note": "Moving", "at": [16722, 11774]},
+		{"do": "clear", "note": "Moving", "at": [17383, 8685]},
+		{"do": "clear", "note": "First Spider Group", "at": [18162, 6670]},
+		{"do": "clear", "note": "Second Spider Group", "at": [18447, 4537]}
+	]
+}
