@@ -402,7 +402,8 @@ class _Travel:
     @staticmethod
     def leave_outpost(way: Sequence[_Point], map: _MapName, back: Sequence[_Point] = ()) -> None:
         """Leaves an outpost on foot. The last point of `way` is the exit to `map`. If the player begins far away from it, this
-        goes back once, along the points of `back`, and out again: then every later run begins at the exit."""
+        goes back once, along the points of `back`, and out again: then every later run begins at the exit. After the script,
+        the party resigns instead of travelling, so that it comes back to the exit."""
 
     @staticmethod
     def exit_to(at: _Point, map: _MapName) -> None:

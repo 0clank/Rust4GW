@@ -84,6 +84,8 @@ pub struct Play {
     consumables: RefCell<Consumables>,
     /// Where the heroes of the file are.
     pub places: RefCell<Places>,
+    /// Go back by resigning, so that the party stands at the exit of the outpost for the next run.
+    pub resigns: Cell<bool>,
     /// How many heroes the file has, if it brings its own.
     hero_count: Option<usize>,
     /// Why the run is over, once the script was told.
@@ -103,6 +105,7 @@ impl Play {
             looter: RefCell::new(setup.looter()),
             consumables: RefCell::new(setup.consumables()),
             places: RefCell::default(),
+            resigns: Cell::default(),
             hero_count: (bot.party.team == Team::Bot).then_some(bot.party.heroes.len()),
             over: RefCell::default(),
             session,

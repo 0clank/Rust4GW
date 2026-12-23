@@ -148,7 +148,7 @@ until its health has changed once in sight), `energy` (points), `skill`, `is_dea
 | `gw.travel` | |
 |---|---|
 | `travel_to(outpost)` | In the district that the user has chosen |
-| `leave_outpost(way, map, back)` | Walks out of an outpost. If the way to the exit is long, it comes back once, so that later runs begin at the exit |
+| `leave_outpost(way, map, back)` | Walks out of an outpost. If the way to the exit is long, it comes back once, so that later runs begin at the exit. After the script, the party then resigns instead of travelling back |
 | `exit_to(at, map)` | Walks through an exit. The player should be close to it already |
 | `resign_and_return()` | Gives up and returns to the outpost |
 
