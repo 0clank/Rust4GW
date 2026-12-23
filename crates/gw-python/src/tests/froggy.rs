@@ -144,7 +144,7 @@ fn wait_for_boss(world: &mut World) {
 }
 
 /// Does something as soon as the player is there.
-fn when_at(
+pub fn when_at(
     world: &mut World,
     map: MapId,
     place: Position,
@@ -162,7 +162,7 @@ fn when_at(
     }
 }
 
-fn answers(sim: &Sim) -> Vec<u32> {
+pub fn answers(sim: &Sim) -> Vec<u32> {
     let answers = sim.log().into_iter().filter_map(|entry| match entry.what {
         Happened::Answered { dialog, .. } => Some(dialog.0),
         _ => None,
@@ -170,7 +170,7 @@ fn answers(sim: &Sim) -> Vec<u32> {
     answers.collect()
 }
 
-fn visits(sim: &Sim) -> Vec<MapId> {
+pub fn visits(sim: &Sim) -> Vec<MapId> {
     let visits = sim.log().into_iter().filter_map(|entry| match entry.what {
         Happened::Arrived(map) => Some(map),
         _ => None,

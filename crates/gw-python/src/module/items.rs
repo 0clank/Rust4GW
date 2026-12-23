@@ -11,7 +11,7 @@ use pyo3::prelude::*;
 
 use super::agents::Agent;
 use super::values::{AgentArgument, Callback, Item, Point, Rarity, Seconds, weapon_set};
-use super::{Play, with, with_supplies};
+use super::{Play, read, with, with_supplies};
 
 const DROP_PAUSE: Duration = Duration::from_millis(500);
 
@@ -54,6 +54,12 @@ pub mod items {
     #[pyfunction]
     fn free_slots() -> PyResult<usize> {
         with(|play| inventory::free_slots(&play.session, ALL_BAGS))
+    }
+
+    /// Gold that the character carries. Not what is in the storage chest.
+    #[pyfunction]
+    fn gold() -> PyResult<u32> {
+        with(|play| Ok(read(&play.session, |session| session.gold())?.carried))
     }
 
     /// Uses one piece of an item. False if there is none. Raises CommandLost if nothing came of it.

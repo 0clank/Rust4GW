@@ -20,6 +20,7 @@ use crate::simulated::{self, AUGURY_ROCK, PROPHETS_PATH};
 
 mod commendations;
 mod farms;
+mod fow;
 mod froggy;
 mod functions;
 mod gemstones;
