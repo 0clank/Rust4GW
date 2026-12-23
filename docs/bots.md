@@ -9,8 +9,8 @@ Of this list, only the vanquish of Ferndale has been played in the game with the
 | | Files |
 |---|---|
 | JSON, ported | 20 |
-| Script, ported | 27 |
-| Script, open | 36 |
+| Script, ported | 28 |
+| Script, open | 35 |
 | Part of the program, ported | 3 |
 | Part of the program, open | 1 |
 | Obsolete | 14 |
@@ -107,7 +107,7 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 | WarSupplyKeiran | War supplies, as Keiran | script | yes | yes | - | ported, in `bots/missions` |
 | Kilroy | Kilroy's dungeon, with the fists | script | yes | no: "not proven survival safe" | C Q P B O | medium |
 | FoW | The whole Fissure of Woe | script | yes | yes | E C Q P O A | medium |
-| MinisterialCommendations | Commendations in A Chance Encounter | script | yes | yes | E H C P | medium |
+| MinisterialCommendations | Commendations in A Chance Encounter | script | yes | yes | - | ported, in `bots/missions`, without the drink for walking faster in the town |
 | MinisterialCommendationsSin | The same with an assassin | script, variant | 2 | own | H I C P | large |
 | Froggy | Bogroot Growths | script | 2, and one test | yes | E I C Q P O M | large |
 | SoO | Shards of Orr | script | 8 | yes | E I C Q P O D M | large |
@@ -199,7 +199,7 @@ Not built:
    are done.
    Zodiac waits for the command that enters a challenge (`EnterChallenge`). It calls a function of the game, so the injected
    code needs a new version, and clients changed by the old one have to be restarted.
-6. **The large proven ones:** MinisterialCommendations, Froggy, SoO, FoW, Underworld. They need nearly every function, so
+6. **The large proven ones:** MinisterialCommendations is done. Froggy, SoO, FoW, Underworld. They need nearly every function, so
    they are easier once those have been tested in the game. UnderworldPantheon and FoWTowerOfCourage only when a Pantheon
    week is near, as they cannot be tested otherwise.
 7. **The "own" bots,** in the order in which the user really uses them. Those that are variants go with their main bot.
