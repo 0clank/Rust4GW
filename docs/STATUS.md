@@ -26,8 +26,8 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 | W1 Clearing the bags, variants, item settings, run log | merged, not tried in the game | `main` | |
 | P2 Functions for farms; Drake Flesh, Skale Fins, Dragon Moss, Mantids, Eden Iris | merged, not tried in the game | `main` | |
 | F1 List of all bots (`bots.md`); Lightbringer, Nexus Challenge, Sunspear Armor as JSON | merged, not tried in the game | `main` | |
-| P3 Quests, small additions to the format, Jade Brotherhood, Kournans, Deldrimor, Tunnels, buyers | running | | |
-| P4 Corsairs, Skrees, Vaettirs, Kappa | running | | |
+| P3 Quests, additions to the format, Jade Brotherhood, Kournans, Deldrimor, Tunnels, Voltaic, buyers | merged, not tried in the game | `main` | |
+| P4 Corsairs, Skrees, Kappa, Vaettirs | merged, not tried in the game | `main` | |
 | P1 Python module, farm Minotaurs | merged, not tried in the game or on Windows | `main` | |
 
 ## Gates
@@ -81,6 +81,10 @@ Ported as it is, unless noted.
 - `UseHeroSkillEx` waits for the skill slot of the player, not of the hero. `FindMiddleOfFoes` gives (0, 0) without foes.
 - `AggroAgent`, the Whirlwind loop of `Raptors.au3` and entering Nexus, Sunspear and Glint can go on for ever.
 - Test switches are still on in `Brightclaw.au3` and `OutcastHalcyon.au3`.
+- `FeatherBuyer` and `BuyAll` withdraw 160,000 and 120,000 gold, but `WithdrawGold` stops at 100,000.
+- `Skrees.au3`: the names of the first three hero skills do not fit the build, so the spirits come in another order.
+- `Vaettirs.au3`: the time of Shadow Form is set even if the cast failed.
+- A run of `JadeBrotherhood.au3` that reaches its time limit counts as a success.
 - `unflag` in campaign steps ignores `heroes` and calls everyone back (D3).
 
 ## For the user to confirm
@@ -193,6 +197,9 @@ For phase 4:
 - 20 runs of the farm Minotaurs.
 - For each of the other farms: whether the build survives, foes come together where they should, `aggro` notices them, hero skills and
   flags arrive in time, and resigning brings the party back to the exit. Drake Flesh and Dragon Moss need their quests.
+- Buying from traders: try it with a small `amount` and `gold` first.
+- Quest states, abandoning and taking a quest again, dungeon doors and keys, the other part of Slavers' Exile.
+- Vaettirs: Arcane Echo turning into another skill, getting free with Heart of Shadow, the dialog of the Norn.
 - Entering Nexus Challenge and Sunspear Armor: outpost and mission share one map ID, which `gw-sim` cannot show.
 
 ## Open questions
