@@ -90,10 +90,19 @@ pub struct Bag {
     pub index: BagIndex,
     /// How the game calls it in commands.
     pub id: u32,
+    /// Number of slots.
+    pub size: usize,
     /// The slots without an item, counted from 1.
     pub free: Vec<u8>,
     /// Each with its slot, counted from 1. A slot whose item could not be read is missing here and in `free`.
     pub items: Vec<(u8, Item)>,
+}
+
+impl Bag {
+    /// Whether every slot could be read. If not, an item that is not found may still be there.
+    pub fn is_complete(&self) -> bool {
+        self.free.len() + self.items.len() == self.size
+    }
 }
 
 /// Gold of the character and in the storage chest.

@@ -98,6 +98,7 @@ impl<M: Memory> GameClient<M> {
         let mut result = Bag {
             index,
             id,
+            size: pointers.len() / 4,
             free: Vec::new(),
             items: Vec::new(),
         };
@@ -398,6 +399,7 @@ mod tests {
         };
         assert_eq!((read.index, read.id), (index, 77));
         assert_eq!(read.free, [1, 4]);
+        assert!(!read.is_complete());
         assert_eq!(read.items, [(2, dye)]);
 
         let missing = BagIndex::new(3).unwrap();

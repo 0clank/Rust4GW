@@ -4,6 +4,7 @@ pub mod agents;
 pub mod builds;
 pub mod client;
 pub mod clients;
+pub mod consumables;
 pub mod faction;
 pub mod gold;
 pub mod inventory;
