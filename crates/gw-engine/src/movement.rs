@@ -140,21 +140,23 @@ const WALK_PAUSE: Duration = Duration::from_millis(250);
 pub fn walk_and_fight(session: &Session, to: Position, options: &FightOptions) -> Result<Ended> {
     finish((|| {
         let watch = Watch::start(session)?;
-        walk_fighting(&watch, to, options, None, false)
+        walk_fighting(&watch, to, options, None, false, None)
     })())
 }
 
-/// With a looter, items are picked up after each fight. Chests are only opened if `has_chests` is set too.
+/// With a looter, items are picked up after each fight. Chests are only opened if `has_chests` is set too. Once `until` is
+/// true, the walk is over as if it had arrived.
 pub(crate) fn walk_fighting(
     watch: &Watch,
     to: Position,
     options: &FightOptions,
     mut looter: Option<&mut Looter>,
     has_chests: bool,
+    until: Option<&dyn Fn() -> bool>,
 ) -> watch::Result<Ended> {
     let session = watch.session;
     let mut around = Around::new(session);
-    let mut fighter = Fighter::new(watch, options);
+    let mut fighter = Fighter::new(watch, options).cut_short(until);
     let mut detector = StuckDetector::default();
     let mut view = watch.look()?;
     let mut path = Path::new(view.me.position, to);
@@ -162,6 +164,9 @@ pub(crate) fn walk_fighting(
 
     // `NEARBY` is close enough
     while view.me.position.distance_to(to) > range::NEARBY {
+        if until.is_some_and(|until| until()) {
+            break;
+        }
         if session.now().saturating_sub(start) > options.timeout {
             session.warn(format!(
                 "Gave up the way to {}, {}: the time is over",
@@ -182,6 +187,7 @@ pub(crate) fn walk_fighting(
                 None => fighter.kill_foes(leash),
             };
             match fought {
+                Ok(_) if fighter.was_cut_short() => break,
                 Ok(_) => {}
                 // The original leaves the walk here as if it had arrived
                 Err(Halt::Error(Error::PartyWiped)) => return Ok(Ended::PartyWiped),
@@ -208,7 +214,7 @@ pub(crate) fn walk_fighting(
             let me = &view.me;
             let chest = looter.find_chest(watch, &view, |chest| Some(chest.distance_to(me)))?;
             if let Some(chest) = chest {
-                if visit_chest(watch, looter, &chest, options)? == Ended::PartyWiped {
+                if visit_chest(watch, looter, &chest, options, until)? == Ended::PartyWiped {
                     return Ok(Ended::PartyWiped);
                 }
                 detector = StuckDetector::default();

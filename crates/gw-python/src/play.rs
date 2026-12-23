@@ -42,13 +42,6 @@ pub fn play(
         format::Play::Actions(_) => return Err(Error::Failed("this is no Python bot".into())),
     };
 
-    // The check of the file finds this already
-    let Some(outpost) = bot.start else {
-        return Err(Error::Failed(
-            "a script needs an outpost to start in".into(),
-        ));
-    };
-
     // BotsHub.au3: RunFarmLoop. The login and character screens have the map 0
     if game.map().is_ok_and(|map| map.id == MapId(0)) {
         return Err(Error::Failed("no character is in the game".into()));
@@ -66,7 +59,7 @@ pub fn play(
         session.warn(problem);
     }
     let setup = Setup::new(bot, choices);
-    let play = Rc::new(Play::new(session, bot, &setup, outpost));
+    let play = Rc::new(Play::new(session, bot, &setup));
     let session = &play.session;
 
     let script = Script::enter(Rc::clone(&play), Arc::clone(&say))?;
@@ -101,13 +94,17 @@ fn begin(play: &Play, setup: &Setup) -> Result<()> {
 
 /// As a JSON bot does, see docs/decisions.md, 52.
 fn go_back(play: &Play) -> Result<()> {
+    // It began where the player stood, and leaves the player where the script has ended
+    let Some(start) = play.start else {
+        return Ok(());
+    };
     let map = read(&play.session, |session| session.map())?;
     if map.instance == Instance::Outpost {
         return Ok(());
     }
     if play.resigns.get() {
         // All farms in src/farms: ResignAndReturnToOutpost
-        match resign_and_return(&play.session, play.start) {
+        match resign_and_return(&play.session, start) {
             Err(error @ (Error::Stopped | Error::GameClosed)) => return Err(error),
             Err(error) => play
                 .session
@@ -115,5 +112,5 @@ fn go_back(play: &Play) -> Result<()> {
             Ok(()) => return Ok(()),
         }
     }
-    travel_to(&play.session, play.start, play.districts)
+    travel_to(&play.session, start, play.districts)
 }

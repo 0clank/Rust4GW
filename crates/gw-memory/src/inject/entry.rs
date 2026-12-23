@@ -18,6 +18,7 @@ const ACTION_CANCEL: u32 = 0x28;
 const DROP_ITEM: u32 = 0x2C;
 const ITEM_EQUIP: u32 = 0x30;
 const FACTION_DEPOSIT: u32 = 0x35;
+const INTERACT_PLAYER: u32 = 0x33;
 const INTERACT_NPC: u32 = 0x39;
 const DIALOG_SEND: u32 = 0x3B;
 const ITEM_INTERACT: u32 = 0x3F;
@@ -143,6 +144,8 @@ impl Entry {
             }
             // GWA2.au3: GoNPC
             Command::TalkTo(npc) => packet(0xC, INTERACT_NPC, &[npc.0]),
+            // GWA2.au3: GoPlayer
+            Command::FollowPlayer(player) => packet(0x8, INTERACT_PLAYER, &[player.0]),
             // GWA2.au3: Dialog
             Command::Dialog(answer) => packet(0x8, DIALOG_SEND, &[answer.0]),
             // GWA2.au3: AbandonQuest
@@ -197,6 +200,8 @@ impl Entry {
             Command::Resign => chat("/resign"),
             // Utils.au3: CheckAndSendStuckCommand
             Command::Stuck => chat("/stuck"),
+            // LDOA.au3: GetBonusWeapons
+            Command::BonusItems => chat("/bonus"),
             // GWA2.au3: AddHero
             Command::AddHero(id) => packet(0x8, HERO_ADD, &[id.0]),
             // GWA2.au3: KickHero

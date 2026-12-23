@@ -198,7 +198,7 @@ impl World {
                     agent: Some(unit.id()),
                 })
                 .collect(),
-            players: 1,
+            players: 1 + self.units.iter().filter(|unit| unit.is_companion()).count() as u32,
             henchmen: 0,
             hard_mode: self.hard_mode,
             defeated: self.defeated,

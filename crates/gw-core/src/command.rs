@@ -25,6 +25,8 @@ pub enum Command {
     },
     /// Go to an NPC and talk to it.
     TalkTo(AgentId),
+    /// Walk behind another player, until the next command.
+    FollowPlayer(AgentId),
     /// Choose an answer in the open dialog.
     Dialog(DialogId),
     /// Take a quest out of the log, wherever the player is.
@@ -126,6 +128,8 @@ pub enum Command {
     DonateFaction(Faction),
     /// Put down what the player carries in both hands.
     DropBundle,
+    /// Get the bonus items of the account, with `/bonus`. Nobody else sees it.
+    BonusItems,
 
     // Kits, merchants and traders. Selling and salvaging cannot be undone
     IdentifyItem {

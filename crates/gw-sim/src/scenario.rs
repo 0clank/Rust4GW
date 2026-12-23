@@ -34,6 +34,7 @@ pub struct Scenario {
     pub(crate) bags: Vec<(BagIndex, usize)>,
     pub(crate) carried: Vec<Stuff>,
     pub(crate) stored: Vec<Stuff>,
+    pub(crate) bonus: Vec<Stuff>,
 }
 
 impl Scenario {
@@ -58,6 +59,7 @@ impl Scenario {
                 .collect(),
             carried: Vec::new(),
             stored: Vec::new(),
+            bonus: Vec::new(),
         }
     }
 
@@ -134,6 +136,12 @@ impl Scenario {
         self
     }
 
+    /// What the account gets with [`gw_core::Command::BonusItems`]. Without any, nothing.
+    pub fn bonus(mut self, items: impl IntoIterator<Item = Stuff>) -> Self {
+        self.bonus.extend(items);
+        self
+    }
+
     /// Time until a command takes effect. 50 ms if not set.
     pub fn ping(mut self, ping: Duration) -> Self {
         self.ping = ping;
@@ -169,6 +177,7 @@ pub struct Map {
     pub(crate) exits: Vec<Exit>,
     pub(crate) foes: Vec<Foe>,
     pub(crate) npcs: Vec<Npc>,
+    pub(crate) companions: Vec<Vec<Position>>,
     pub(crate) items: Vec<(Position, Stuff, Option<AgentId>)>,
     pub(crate) chests: Vec<SimChest>,
     pub(crate) obstacles: Vec<Obstacle>,
@@ -218,6 +227,7 @@ impl Map {
             exits: Vec::new(),
             foes: Vec::new(),
             npcs: Vec::new(),
+            companions: Vec::new(),
             items: Vec::new(),
             chests: Vec::new(),
             obstacles: Vec::new(),
@@ -250,6 +260,13 @@ impl Map {
             foe.group = Some(self.groups);
             self.foes.push(foe);
         }
+        self
+    }
+
+    /// Another player of the party, who begins at the first of these points, walks to the others one after the other, and
+    /// stays at the last one. Nothing attacks this player.
+    pub fn companion(mut self, way: impl IntoIterator<Item = Position>) -> Self {
+        self.companions.push(way.into_iter().collect());
         self
     }
 
@@ -346,6 +363,7 @@ impl Map {
 pub struct Character {
     pub(crate) primary: Option<Profession>,
     pub(crate) secondary: Option<Profession>,
+    pub(crate) level: u8,
     pub(crate) health: u32,
     pub(crate) energy: u32,
     pub(crate) damage: u32,
@@ -368,6 +386,7 @@ impl Character {
         Self {
             primary: None,
             secondary: None,
+            level: 20,
             health: 480,
             energy: 40,
             damage: 30,
@@ -383,6 +402,12 @@ impl Character {
     pub fn professions(mut self, primary: Profession, secondary: Option<Profession>) -> Self {
         self.primary = Some(primary);
         self.secondary = secondary;
+        self
+    }
+
+    /// 20 if not set.
+    pub fn level(mut self, level: u8) -> Self {
+        self.level = level;
         self
     }
 

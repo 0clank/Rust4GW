@@ -1,8 +1,9 @@
 //! Who is around.
 
-use gw_core::{Agent, AgentKind, Position, Result, Session};
+use gw_core::{Agent, AgentKind, Allegiance, Instance, Position, Result, Session};
 
 use super::here;
+use crate::watch::View;
 
 /// Living foes this close to a point, the nearest first. Without a range all that the compass shows, and without a point
 /// those around the player.
@@ -32,6 +33,26 @@ pub(super) fn foes_among(
     });
     agents.sort_by(|a, b| distance(a).total_cmp(&distance(b)));
     agents
+}
+
+/// The other players of the party that are in sight, in the order in which the game has them. Only in explorable areas: in
+/// outposts, the game shows all players as one party, so there it is empty.
+// Follower.au3: FollowerResolveLeaderID, Utils-Agents.au3: GetParty
+pub fn other_players(session: &Session) -> Result<Vec<Agent>> {
+    here(session, |watch| {
+        if watch.read(|| session.map())?.instance != Instance::Explorable {
+            return Ok(Vec::new());
+        }
+        let View { me, mut agents } = watch.look()?;
+        agents.retain(|agent| {
+            agent.kind == AgentKind::Living
+                && agent.allegiance == Allegiance::Team
+                && agent.type_map & Agent::TYPE_PARTY != 0
+                && agent.login_number > 0
+                && agent.login_number != me.login_number
+        });
+        Ok(agents)
+    })
 }
 
 /// The middle of a group: of the foe that is nearest to a point, and of all within this range of it. `None` without foes.

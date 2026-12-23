@@ -6,6 +6,7 @@ use std::time::Duration;
 use gw_core::{Command, MapId, WalkableMark, range};
 use gw_engine::farm::{self, ThroughOptions};
 use gw_engine::{FightOptions, GoOptions, Leash, Looter, MoveOptions, Walker};
+use gw_json::setup::keep_up;
 use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
@@ -49,6 +50,8 @@ struct FightChanges {
     approach_first: Option<bool>,
     loot: Option<bool>,
     chests: Option<bool>,
+    /// Breaks off when it says yes.
+    until: Option<Py<PyAny>>,
 }
 
 impl FightChanges {
@@ -64,6 +67,7 @@ impl FightChanges {
                 "approach_first" => changes.approach_first = Some(value.extract()?),
                 "loot" => changes.loot = Some(value.extract()?),
                 "chests" => changes.chests = Some(value.extract()?),
+                "until" => changes.until = Some(value.unbind()),
                 other => {
                     return Err(PyTypeError::new_err(format!(
                         "there is no option {other:?} for fights"
@@ -80,6 +84,31 @@ impl FightChanges {
         looter.loot = self.loot.unwrap_or(play.fight.loot);
         looter.chests = self.chests.unwrap_or(play.fight.chests);
         looter
+    }
+
+    /// Walks or fights with the looter of the run. What `until` does may use that too in the meantime.
+    fn fight(
+        mut self,
+        work: impl FnOnce(
+            &Play,
+            &mut Looter,
+            &FightOptions,
+            Option<&dyn Fn() -> bool>,
+        ) -> gw_core::Result<gw_engine::Ended>,
+    ) -> PyResult<Ended> {
+        let until = self.until.take();
+        let asks = until.is_some();
+        let call = Callback::new(until);
+        call.run(|play| {
+            keep_up(&mut play.consumables.borrow_mut(), &play.session)?;
+            let options = self.options(play);
+            let mut looter = self.looter(play).clone();
+            let ask = || call.says_yes();
+            let until = asks.then_some(&ask as &dyn Fn() -> bool);
+            let ended = work(play, &mut looter, &options, until);
+            play.looter.replace(looter);
+            ended.map(Ended::from)
+        })
     }
 
     fn options(&self, play: &Play) -> FightOptions {
@@ -169,12 +198,8 @@ pub mod moves {
     #[pyfunction]
     #[pyo3(signature = (to, **options))]
     fn walk_and_fight(to: Point, options: Option<&Bound<PyDict>>) -> PyResult<Ended> {
-        let changes = FightChanges::read(options)?;
-        with_supplies(|play| {
-            let options = changes.options(play);
-            let mut looter = changes.looter(play);
-            let ended = looter.walk_and_fight(&play.session, to.0, &options);
-            ended.map(Ended::from)
+        FightChanges::read(options)?.fight(|play, looter, options, until| {
+            looter.walk_and_fight_until(&play.session, to.0, options, until)
         })
     }
 
@@ -273,6 +298,12 @@ pub mod moves {
         with(|play| play.session.send(Command::Move(to.0)))
     }
 
+    /// Walks behind another player of the party until the next command, and does not wait.
+    #[pyfunction]
+    fn follow_player(player: AgentArgument) -> PyResult<()> {
+        with(|play| play.session.send(Command::FollowPlayer(player.0)))
+    }
+
     /// Sends `/stuck` if the player stands still, no foe is near and the last one is more than 10 seconds ago. The first call
     /// only starts to count them. True if it was sent.
     #[pyfunction]
@@ -301,16 +332,12 @@ pub mod fight {
         leash_range: f32,
         options: Option<&Bound<PyDict>>,
     ) -> PyResult<Ended> {
-        let changes = FightChanges::read(options)?;
-        with_supplies(|play| {
-            let leash = leash.map(|center| Leash {
-                center: center.0,
-                range: leash_range,
-            });
-            let options = changes.options(play);
-            let mut looter = changes.looter(play);
-            let ended = looter.kill_foes(&play.session, &options, leash);
-            ended.map(Ended::from)
+        let leash = leash.map(|center| Leash {
+            center: center.0,
+            range: leash_range,
+        });
+        FightChanges::read(options)?.fight(|play, looter, options, until| {
+            looter.kill_foes_until(&play.session, options, leash, until)
         })
     }
 }

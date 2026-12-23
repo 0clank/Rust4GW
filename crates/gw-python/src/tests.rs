@@ -20,6 +20,7 @@ use crate::simulated::{self, AUGURY_ROCK, PROPHETS_PATH};
 
 mod farms;
 mod functions;
+mod ldoa;
 mod missions;
 mod runs;
 mod spirit_slaves;

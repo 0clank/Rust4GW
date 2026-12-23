@@ -1,5 +1,6 @@
 //! One agent: the player, a hero, a foe, an NPC, an item on the ground or a chest.
 
+use std::collections::VecDeque;
 use std::time::Duration;
 
 use gw_core::{
@@ -50,6 +51,10 @@ pub(crate) enum Role {
     Hero {
         flag: Option<Position>,
     },
+    /// Another player of the party, and the points this one still goes to.
+    Companion {
+        way: VecDeque<Position>,
+    },
     Npc {
         answers: Vec<(gw_core::DialogId, Answer)>,
         texts: Vec<(gw_core::DialogId, String)>,
@@ -88,6 +93,8 @@ pub(crate) enum Doing {
     /// Walk up to the target and use a skill, given by its index.
     Use(usize, AgentId),
     TalkTo(AgentId),
+    /// Walk behind another player.
+    Follow(AgentId),
     PickUp(AgentId),
     /// Walk up to a chest.
     GoTo(AgentId),
@@ -134,7 +141,7 @@ impl Unit {
         let mut agent = Agent::new(id, AgentKind::Living, Allegiance::Team, at);
         agent.primary = character.primary;
         agent.secondary = character.secondary;
-        agent.level = 20;
+        agent.level = character.level;
         agent.max_health = character.health;
         agent.max_energy = character.energy;
         agent.type_map = Agent::TYPE_PARTY;
@@ -150,6 +157,17 @@ impl Unit {
         };
         unit.set_skills(&character.skills);
         unit
+    }
+
+    /// `number` tells the players apart.
+    pub fn companion(id: AgentId, number: u32, way: &[Position]) -> Self {
+        let mut way: VecDeque<_> = way.iter().copied().collect();
+        let at = way.pop_front().unwrap_or_default();
+        let mut agent = Agent::new(id, AgentKind::Living, Allegiance::Team, at);
+        agent.level = 20;
+        agent.type_map = Agent::TYPE_PARTY;
+        agent.login_number = number;
+        Self::new(agent, Role::Companion { way }, 480)
     }
 
     pub fn set_skills(&mut self, skills: &[SimSkill]) {
@@ -235,6 +253,10 @@ impl Unit {
 
     pub fn is_party(&self) -> bool {
         matches!(self.role, Role::Player | Role::Hero { .. })
+    }
+
+    pub fn is_companion(&self) -> bool {
+        matches!(self.role, Role::Companion { .. })
     }
 
     pub fn is_foe(&self) -> bool {
