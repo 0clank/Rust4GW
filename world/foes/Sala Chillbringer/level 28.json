@@ -1,0 +1,36 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Sala Chillbringer",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Snake Dance"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Nightmare",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Conjure Frost"
+      },
+      {
+        "name": "Frozen Burst"
+      },
+      {
+        "name": "Mist Form"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Sala_Chillbringer"
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Quufu",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Wajjun Bazaar"
+    ],
+    "attributes": {
+      "Smiting Prayers": 15
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Retribution"
+      },
+      {
+        "name": "Reverse Hex"
+      },
+      {
+        "name": "Signet of Devotion"
+      },
+      {
+        "name": "Signet of Rejuvenation"
+      },
+      {
+        "name": "Word of Censure"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Quufu"
+  }
+}

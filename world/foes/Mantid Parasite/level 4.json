@@ -21,6 +21,7 @@
     "armor": {
       "all": 13
     },
+    "creature": "Insect",
     "skills": [
       {
         "name": "Bitter Chill",

@@ -1,0 +1,41 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Soul of Fendi Nin",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [29, 32]
+    ],
+    "maps": [
+      "Shards of Orr"
+    ],
+    "attributes": {
+      "Curses": 16
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Ghost",
+    "fleshy": false,
+    "weak_to": [
+      "holy"
+    ],
+    "skills": [
+      {
+        "name": "Chilblains"
+      },
+      {
+        "name": "Suffering"
+      },
+      {
+        "name": "Toxic Chill"
+      },
+      {
+        "name": "Ulcerous Lungs"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Soul_of_Fendi_Nin"
+  }
+}

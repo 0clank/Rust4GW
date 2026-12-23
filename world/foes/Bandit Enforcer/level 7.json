@@ -1,0 +1,24 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Bandit Enforcer",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [7, 23],
+      [9, 23]
+    ],
+    "maps": [
+      "Forsaken Tunnels",
+      "The Northlands",
+      "Tunnels of the Forsaken"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Human",
+    "skills": [],
+    "source": "https://wiki.guildwars.com/wiki/Bandit_Enforcer"
+  }
+}

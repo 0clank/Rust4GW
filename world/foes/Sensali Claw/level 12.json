@@ -1,0 +1,46 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Sensali Claw",
+    "model": null,
+    "profession": "assassin",
+    "levels": [
+      [12, 24]
+    ],
+    "maps": [
+      "Jaya Bluffs"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 46,
+      "cold": 49,
+      "earth": 49,
+      "fire": 49,
+      "lightning": 49,
+      "piercing": 46,
+      "slashing": 46
+    },
+    "creature": "Tengu",
+    "skills": [
+      {
+        "name": "Crippling Dagger"
+      },
+      {
+        "name": "Desperate Strike"
+      },
+      {
+        "name": "Fox Fangs"
+      },
+      {
+        "name": "Locust's Fury",
+        "only": "hard mode"
+      },
+      {
+        "name": "Repeating Strike"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Sensali_Claw"
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Blazefiend Griefblade",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [10, null],
+      [14, null],
+      [18, null]
+    ],
+    "maps": [
+      "The Northlands"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Charr",
+    "skills": [
+      {
+        "name": "Frenzy"
+      },
+      {
+        "name": "Gash"
+      },
+      {
+        "name": "Healing Signet"
+      },
+      {
+        "name": "Sever Artery"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Blazefiend_Griefblade"
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Vess the Disputant",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Divinity Coast"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Ebon Hawk"
+      },
+      {
+        "name": "Elemental Attunement"
+      },
+      {
+        "name": "Glyph of Elemental Power"
+      },
+      {
+        "name": "Rodgort's Invocation"
+      },
+      {
+        "name": "Searing Heat"
+      },
+      {
+        "name": "Ward Against Elements"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Vess_the_Disputant"
+  }
+}

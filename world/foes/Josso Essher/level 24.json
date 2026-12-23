@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Josso Essher",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Thirsty River"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Forgotten",
+    "skills": [
+      {
+        "name": "Aegis"
+      },
+      {
+        "name": "Orison of Healing"
+      },
+      {
+        "name": "Vigorous Spirit"
+      },
+      {
+        "name": "Word of Healing"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Josso_Essher"
+  }
+}

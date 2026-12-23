@@ -1,0 +1,21 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Imperial Sanctum",
+  "campaign": "Factions",
+  "region": "Kaineng City",
+  "type": "Cooperative",
+  "source": "https://wiki.guildwars.com/wiki/Imperial_Sanctum",
+  "foes": [
+    {"name": "Spirit of The Mists", "levels": [[24, null]], "file": "Spirit of The Mists/level 24.json"},
+    {"name": "Shiro Tagachi", "levels": [[31, 33]], "file": "Shiro Tagachi/level 31.json"},
+    {"name": "Bound Warrior", "levels": [[20, 26]], "file": "Bound Warrior/level 20.json"},
+    {"name": "Bound Ranger", "levels": [[20, 26]], "file": "Bound Ranger/level 20.json"},
+    {"name": "Bound Monk", "levels": [[20, 26]], "file": "Bound Monk/level 20.json"},
+    {"name": "Bound Necromancer", "levels": [[20, 26]], "file": "Bound Necromancer/level 20.json"},
+    {"name": "Bound Mesmer", "levels": [[20, 26]], "file": "Bound Mesmer/level 20.json"},
+    {"name": "Bound Elementalist", "levels": [[20, 26]], "file": "Bound Elementalist/level 20.json"},
+    {"name": "Bound Assassin", "levels": [[20, 26]], "file": "Bound Assassin/level 20.json"},
+    {"name": "Bound Ritualist", "levels": [[20, 26]], "file": "Bound Ritualist/level 20.json"}
+  ]
+}

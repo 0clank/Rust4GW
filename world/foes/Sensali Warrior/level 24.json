@@ -1,0 +1,98 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Sensali Warrior",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Jaya Bluffs",
+      "Shing Jea Monastery",
+      "Tsumei Village"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 112,
+      "cold": 92,
+      "earth": 92,
+      "fire": 92,
+      "lightning": 92,
+      "piercing": 112,
+      "slashing": 112
+    },
+    "creature": "Tengu",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "note": "With the second profession elementalist.",
+    "skills": [
+      {
+        "name": "\"I Will Avenge You!\"",
+        "only": "Hundred Blades"
+      },
+      {
+        "name": "Barbarous Slice",
+        "only": "Hundred Blades"
+      },
+      {
+        "name": "Bull's Strike",
+        "only": "Hundred Blades"
+      },
+      {
+        "name": "Gash",
+        "only": "Hundred Blades"
+      },
+      {
+        "name": "Hundred Blades",
+        "only": "Hundred Blades"
+      },
+      {
+        "name": "Lion's Comfort",
+        "only": "Hundred Blades"
+      },
+      {
+        "name": "Signet of Strength",
+        "only": "Hundred Blades"
+      },
+      {
+        "name": "Sun and Moon Slash",
+        "only": "Hundred Blades"
+      },
+      {
+        "name": "Gash",
+        "only": "Primal Rage"
+      },
+      {
+        "name": "Lion's Comfort",
+        "only": "Primal Rage"
+      },
+      {
+        "name": "Primal Rage",
+        "only": "Primal Rage"
+      },
+      {
+        "name": "Sever Artery",
+        "only": "Primal Rage"
+      },
+      {
+        "name": "Standing Slash",
+        "only": "Primal Rage"
+      },
+      {
+        "name": "Sun and Moon Slash",
+        "only": "Primal Rage"
+      },
+      {
+        "name": "Lightning Touch",
+        "only": "Primal Rage"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Sensali_Warrior"
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Destroyer of Souls",
+    "model": null,
+    "profession": "ritualist",
+    "levels": [
+      [15, 25],
+      [28, 30]
+    ],
+    "maps": [
+      "Glint's Challenge"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 46,
+      "cold": 26,
+      "earth": 46,
+      "fire": 66,
+      "lightning": 46,
+      "piercing": 46,
+      "slashing": 46
+    },
+    "creature": "Destroyer",
+    "weak_to": [
+      "cold"
+    ],
+    "resists": [
+      "fire"
+    ],
+    "note": "The armor is that at level 15.",
+    "skills": [
+      {
+        "name": "Ancestors' Rage"
+      },
+      {
+        "name": "Lamentation"
+      },
+      {
+        "name": "Spirit Rift"
+      },
+      {
+        "name": "Vengeful Weapon"
+      },
+      {
+        "name": "Weapon of Fury"
+      },
+      {
+        "name": "Burning Immunity"
+      },
+      {
+        "name": "Inner Fire"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Destroyer_of_Souls"
+  }
+}

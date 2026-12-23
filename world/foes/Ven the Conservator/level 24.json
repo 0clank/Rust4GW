@@ -1,0 +1,48 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Ven the Conservator",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Riverside Province"
+    ],
+    "attributes": {
+      "Blood Magic": 3,
+      "Illusion Magic": 15
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "note": "With the second profession necromancer.",
+    "skills": [
+      {
+        "name": "Strip Enchantment"
+      },
+      {
+        "name": "Accumulated Pain"
+      },
+      {
+        "name": "Clumsiness"
+      },
+      {
+        "name": "Conjure Phantasm"
+      },
+      {
+        "name": "Ether Feast"
+      },
+      {
+        "name": "Leech Signet"
+      },
+      {
+        "name": "Migraine"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Ven_the_Conservator"
+  }
+}

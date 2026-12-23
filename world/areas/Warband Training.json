@@ -1,0 +1,16 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Warband Training",
+  "campaign": "Eye of the North",
+  "region": "Charr Homelands",
+  "type": "Explorable area",
+  "source": "https://wiki.guildwars.com/wiki/Warband_Training",
+  "foes": [
+    {"name": "Bonwor Fierceblade", "levels": [[20, null]], "file": "Bonwor Fierceblade/level 20.json"},
+    {"name": "Roan Fierceheart", "levels": [[20, null]], "file": "Roan Fierceheart/level 20.json"},
+    {"name": "Cowl Fiercetongue", "levels": [[20, null]], "file": "Cowl Fiercetongue/level 20.json"},
+    {"name": "Gron Fierceclaw", "levels": [[20, null]], "file": "Gron Fierceclaw/level 20.json"},
+    {"name": "Seer Fiercereign", "levels": [[20, null]], "file": "Seer Fiercereign/level 20.json"}
+  ]
+}

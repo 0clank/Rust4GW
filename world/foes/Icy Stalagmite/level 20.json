@@ -1,0 +1,65 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Icy Stalagmite",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "A Gate Too Far",
+      "Battledepths",
+      "Darkrime Delves",
+      "Destruction's Depths",
+      "Frostmaw's Burrows",
+      "Raven's Point",
+      "Sepulchre of Dragrimmar"
+    ],
+    "attributes": {
+      "Expertise": 15,
+      "Wilderness Survival": 15
+    },
+    "hard_attributes": {
+      "Wilderness Survival": 20
+    },
+    "armor": {
+      "blunt": 70,
+      "cold": 140,
+      "earth": 100,
+      "fire": 100,
+      "lightning": 100,
+      "piercing": 70,
+      "slashing": 70
+    },
+    "creature": "Elemental",
+    "fleshy": false,
+    "weak_to": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "resists": [
+      "cold"
+    ],
+    "skills": [
+      {
+        "name": "Equinox"
+      },
+      {
+        "name": "Frozen Soil"
+      },
+      {
+        "name": "Quickening Zephyr"
+      },
+      {
+        "name": "Whirling Defense"
+      },
+      {
+        "name": "Winter"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Icy_Stalagmite"
+  }
+}

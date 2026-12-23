@@ -1,0 +1,24 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "River Skale Tad",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [0, null]
+    ],
+    "maps": [
+      "Lakeside County",
+      "Lakeside County: 1070 AE"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 1
+    },
+    "creature": "Skale",
+    "skills": [],
+    "source": "https://wiki.guildwars.com/wiki/River_Skale_Tad"
+  }
+}

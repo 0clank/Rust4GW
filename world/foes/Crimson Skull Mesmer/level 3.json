@@ -1,0 +1,34 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Crimson Skull Mesmer",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [3, 22]
+    ],
+    "maps": [
+      "Kinya Province",
+      "Kinya Province (Winds of Change)",
+      "Panjiang Peninsula",
+      "Sunqua Vale"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 13
+    },
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Accumulated Pain"
+      },
+      {
+        "name": "Crippling Anguish",
+        "only": "hard mode"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Crimson_Skull_Mesmer"
+  }
+}

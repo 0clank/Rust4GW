@@ -1,0 +1,20 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Ascalon Foothills",
+  "campaign": "Prophecies",
+  "region": "Ascalon",
+  "type": "Explorable area",
+  "vanquish": 55,
+  "exits": [
+    "Diessa Lowlands",
+    "Traveler's Vale"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Ascalon_Foothills",
+  "foes": [
+    {"name": "Boulder Elemental", "levels": [[7, 23]], "file": "Boulder Elemental/level 7.json"},
+    {"name": "Stone Fury", "levels": [[8, 23]], "file": "Stone Fury/level 8.json"},
+    {"name": "Hydra", "levels": [[10, 24]], "file": "Hydra/level 10.json"},
+    {"name": "Singed Oak", "levels": [[10, 24]], "file": "Singed Oak/level 10.json"}
+  ]
+}

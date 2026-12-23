@@ -1,0 +1,39 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Mineral Springs",
+  "campaign": "Prophecies",
+  "region": "Southern Shiverpeaks",
+  "type": "Explorable area",
+  "vanquish": 195,
+  "exits": [
+    "Tasca's Demise"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Mineral_Springs",
+  "foes": [
+    {"name": "Stone Summit Carver", "levels": [[24, 26]], "file": "Stone Summit Carver/level 20.json"},
+    {"name": "Stone Summit Ranger", "levels": [[24, 26]], "file": "Stone Summit Ranger/level 20.json"},
+    {"name": "Stone Summit Gnasher", "levels": [[24, 26]], "file": "Stone Summit Gnasher/level 24.json"},
+    {"name": "Siege Ice Golem", "levels": [[24, 26]], "file": "Siege Ice Golem/level 24.json"},
+    {"name": "Tundra Giant", "levels": [[24, 26]], "file": "Tundra Giant/level 24.json"},
+    {"name": "Ice Imp", "levels": [[22, 26]], "file": "Ice Imp/level 20.json"},
+    {"name": "Azure Shadow", "levels": [[22, 26]], "file": "Azure Shadow/level 22.json"},
+    {"name": "Pinesoul", "levels": [[24, 26]], "file": "Pinesoul/level 24.json"},
+    {"name": "Juniper Bark", "levels": [[7, 23]], "file": "Juniper Bark/level 7.json"},
+    {"name": "Avicara Brave", "levels": [[24, 26]], "file": "Avicara Brave/level 24.json"},
+    {"name": "Avicara Fierce", "levels": [[24, 26]], "file": "Avicara Fierce/level 24.json"},
+    {"name": "Avicara Ardent", "levels": [[24, 26]], "file": "Avicara Ardent/level 24.json"},
+    {"name": "Avicara Guile", "levels": [[24, 26]], "file": "Avicara Guile/level 24.json"},
+    {"name": "Avicara Wise", "levels": [[24, 26]], "file": "Avicara Wise/level 24.json"},
+    {"name": "Mountain Troll", "levels": [[24, 26]], "file": "Mountain Troll/level 24.json"},
+    {"name": "Frost Wurm", "levels": [[24, 26]], "file": "Frost Wurm/level 24.json"},
+    {"name": "Ice Beast", "levels": [[24, 30]], "boss": true, "file": "Ice Beast/level 24.json"},
+    {"name": "Syr Honorcrest", "levels": [[28, 30]], "boss": true, "file": "Syr Honorcrest/level 28.json"},
+    {"name": "Ryk Arrowwing", "levels": [[28, 30]], "boss": true, "file": "Ryk Arrowwing/level 28.json"},
+    {"name": "Myd Springclaw", "levels": [[28, 30]], "boss": true, "file": "Myd Springclaw/level 28.json"},
+    {"name": "Nhy Darkclaw", "levels": [[28, 30]], "boss": true, "file": "Nhy Darkclaw/level 28.json"},
+    {"name": "Wyt Sharpfeather", "levels": [[28, 30]], "boss": true, "file": "Wyt Sharpfeather/level 28.json"},
+    {"name": "Hyl Thunderwing", "levels": [[28, 30]], "boss": true, "file": "Hyl Thunderwing/level 28.json"},
+    {"name": "Maw the Mountain Heart", "levels": [[28, 30]], "boss": true, "file": "Maw the Mountain Heart/level 28.json"}
+  ]
+}

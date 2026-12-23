@@ -527,7 +527,10 @@ impl<W: Write> Recorder<W> {
             let messages = news.missed;
             self.write(now, What::Missed { messages })?;
         }
-        for message in news.all {
+        // The messages from before this map name agents that are others here
+        let here = read(game.instance_time())?;
+        let is_here = |it: &FightMessage| here.is_none_or(|here| it.ago <= here);
+        for message in news.all.into_iter().filter(is_here) {
             let id = message.id;
             let name = message.name().map(str::to_owned);
             let ago = message.ago.as_millis() as u64;
@@ -543,6 +546,7 @@ impl<W: Write> Recorder<W> {
                 Told::Hit { target, by, part } => {
                     let stats = self.known.get(&target).and_then(|known| known.stats);
                     let most = stats.map(|stats| stats.max_health).filter(|most| *most > 0);
+                    let most = most.filter(|_| message.is_health());
                     What::Hit {
                         agent: target.0,
                         by: by.0,

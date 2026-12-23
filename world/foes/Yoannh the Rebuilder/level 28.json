@@ -1,0 +1,48 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Yoannh the Rebuilder",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "The Ruptured Heart"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Mummy",
+    "weak_to": [
+      "holy"
+    ],
+    "note": "With the second profession dervish or paragon.",
+    "skills": [
+      {
+        "name": "Judgment Strike"
+      },
+      {
+        "name": "Heroic Refrain"
+      },
+      {
+        "name": "Vow of Revolution"
+      },
+      {
+        "name": "Mystic Sweep"
+      },
+      {
+        "name": "Watchful Healing"
+      },
+      {
+        "name": "\"They're on Fire!\""
+      },
+      {
+        "name": "Anthem of Flame"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Yoannh_the_Rebuilder"
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Teral the Punisher",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Kessex Peak (War in Kryta)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "note": "With the second profession mesmer.",
+    "skills": [
+      {
+        "name": "Apply Poison"
+      },
+      {
+        "name": "Arcing Shot"
+      },
+      {
+        "name": "Favorable Winds"
+      },
+      {
+        "name": "Hunter's Shot"
+      },
+      {
+        "name": "Magebane Shot"
+      },
+      {
+        "name": "Savage Shot"
+      },
+      {
+        "name": "Frustration"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Teral_the_Punisher"
+  }
+}

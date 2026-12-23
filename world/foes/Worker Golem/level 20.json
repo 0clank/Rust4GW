@@ -1,0 +1,65 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Worker Golem",
+    "model": null,
+    "profession": "dervish",
+    "levels": [
+      [20, 20]
+    ],
+    "maps": [
+      "Epilogue",
+      "Oola's Lab",
+      "The Elusive Golemancer"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Golem",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Air Attunement",
+        "only": "Epilogue"
+      },
+      {
+        "name": "Elemental Attunement",
+        "only": "Epilogue"
+      },
+      {
+        "name": "Banishing Strike",
+        "only": "Oola's Lab"
+      },
+      {
+        "name": "Enchanted Haste",
+        "only": "Oola's Lab"
+      },
+      {
+        "name": "Eremite's Zeal",
+        "only": "Oola's Lab"
+      },
+      {
+        "name": "Grenth's Fingers",
+        "only": "Oola's Lab"
+      },
+      {
+        "name": "Mystic Twister",
+        "only": "Oola's Lab"
+      },
+      {
+        "name": "Mystic Vigor",
+        "only": "Oola's Lab"
+      },
+      {
+        "name": "Wounding Strike",
+        "only": "Oola's Lab"
+      },
+      {
+        "name": "Golem Fire Shield",
+        "only": "Oola's Lab; first one on level 2 of the Elusive Golemancer only"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Worker_Golem"
+  }
+}

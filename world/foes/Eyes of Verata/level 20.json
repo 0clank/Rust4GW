@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Eyes of Verata",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Kessex Peak",
+      "Kessex Peak (War in Kryta)"
+    ],
+    "attributes": {
+      "Wilderness Survival": 11
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Barbed Trap"
+      },
+      {
+        "name": "Choking Gas"
+      },
+      {
+        "name": "Flame Trap"
+      },
+      {
+        "name": "Punishing Shot",
+        "only": "hard mode"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Eyes_of_Verata"
+  }
+}

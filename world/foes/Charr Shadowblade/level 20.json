@@ -1,0 +1,57 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Charr Shadowblade",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Rragar's Menagerie"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 116,
+      "cold": 96,
+      "earth": 96,
+      "fire": 96,
+      "lightning": 96,
+      "piercing": 116,
+      "slashing": 116
+    },
+    "creature": "Charr",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "note": "With the second profession assassin.",
+    "skills": [
+      {
+        "name": "Barbarous Slice"
+      },
+      {
+        "name": "Rush"
+      },
+      {
+        "name": "Savage Slash"
+      },
+      {
+        "name": "Silverwing Slash"
+      },
+      {
+        "name": "Sun and Moon Slash"
+      },
+      {
+        "name": "Beguiling Haze"
+      },
+      {
+        "name": "Gloat"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Charr_Shadowblade"
+  }
+}

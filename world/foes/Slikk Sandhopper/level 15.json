@@ -1,0 +1,37 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Slikk Sandhopper",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [15, 28]
+    ],
+    "maps": [
+      "North Kryta Province"
+    ],
+    "attributes": {
+      "Inspiration Magic": 11
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Gargoyle",
+    "skills": [
+      {
+        "name": "Ether Feast"
+      },
+      {
+        "name": "Mantra of Lightning"
+      },
+      {
+        "name": "Mind Wrack"
+      },
+      {
+        "name": "Spirit Shackles"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Slikk_Sandhopper"
+  }
+}

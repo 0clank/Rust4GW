@@ -1,0 +1,163 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Afflicted Mesmer",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [10, 24],
+      [20, 26],
+      [24, 26],
+      [26, 26]
+    ],
+    "maps": [
+      "Bukdek Byway",
+      "Dragon's Throat",
+      "Gyala Hatchery",
+      "Haiju Lagoon",
+      "Jaya Bluffs",
+      "Minister Cho's Estate",
+      "Morostav Trail",
+      "Pongmei Valley",
+      "Rhea's Crater",
+      "Shadow's Passage",
+      "Shenzun Tunnels",
+      "Silent Surf",
+      "Sunjiang District",
+      "Tahnnakai Temple",
+      "The Eternal Grove",
+      "The Undercity",
+      "Unwaking Waters",
+      "Vizunah Square",
+      "Zen Daijun"
+    ],
+    "attributes": {
+      "Domination Magic": 16,
+      "Illusion Magic": 10
+    },
+    "hard_attributes": {
+      "Domination Magic": 20
+    },
+    "armor": {
+      "all": 60
+    },
+    "creature": "Afflicted",
+    "note": "The armor is that at level 20.",
+    "skills": [
+      {
+        "name": "Accumulated Pain",
+        "only": "level 10"
+      },
+      {
+        "name": "Images of Remorse",
+        "only": "level 10"
+      },
+      {
+        "name": "Kitah's Burden",
+        "only": "level 10"
+      },
+      {
+        "name": "Stolen Speed",
+        "only": "level 10; hard mode"
+      },
+      {
+        "name": "Afflicted Soul Explosion",
+        "only": "level 10"
+      },
+      {
+        "name": "Accumulated Pain",
+        "only": "level 20 and above"
+      },
+      {
+        "name": "Drain Enchantment",
+        "only": "level 20 and above"
+      },
+      {
+        "name": "Ether Feast",
+        "only": "level 20 and above"
+      },
+      {
+        "name": "Images of Remorse",
+        "only": "level 20 and above"
+      },
+      {
+        "name": "Kitah's Burden",
+        "only": "level 20 and above"
+      },
+      {
+        "name": "Stolen Speed",
+        "only": "level 20 and above"
+      },
+      {
+        "name": "Afflicted Soul Explosion",
+        "only": "level 20 and above"
+      },
+      {
+        "name": "Cry of Frustration",
+        "only": "Energy Surge"
+      },
+      {
+        "name": "Drain Enchantment",
+        "only": "Energy Surge"
+      },
+      {
+        "name": "Energy Surge",
+        "only": "Energy Surge"
+      },
+      {
+        "name": "Mind Wrack",
+        "only": "Energy Surge"
+      },
+      {
+        "name": "Shatter Delusions",
+        "only": "Energy Surge"
+      },
+      {
+        "name": "Shatter Enchantment",
+        "only": "Energy Surge"
+      },
+      {
+        "name": "Unnatural Signet",
+        "only": "Energy Surge"
+      },
+      {
+        "name": "Chaotic Soul Explosion",
+        "only": "Energy Surge"
+      },
+      {
+        "name": "Backfire",
+        "only": "Visions of Regret"
+      },
+      {
+        "name": "Diversion",
+        "only": "Visions of Regret"
+      },
+      {
+        "name": "Drain Enchantment",
+        "only": "Visions of Regret"
+      },
+      {
+        "name": "Empathy",
+        "only": "Visions of Regret"
+      },
+      {
+        "name": "Power Drain",
+        "only": "Visions of Regret"
+      },
+      {
+        "name": "Signet of Humility",
+        "only": "Visions of Regret"
+      },
+      {
+        "name": "Visions of Regret",
+        "only": "Visions of Regret"
+      },
+      {
+        "name": "Chaotic Soul Explosion",
+        "only": "Visions of Regret"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Afflicted_Mesmer"
+  }
+}

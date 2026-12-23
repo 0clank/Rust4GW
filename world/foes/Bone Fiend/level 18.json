@@ -1,0 +1,28 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Bone Fiend",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [18, 25]
+    ],
+    "maps": [
+      "Cathedral of Flames",
+      "Jaga Moraine"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 54
+    },
+    "creature": "Skeleton",
+    "fleshy": false,
+    "weak_to": [
+      "holy"
+    ],
+    "skills": [],
+    "source": "https://wiki.guildwars.com/wiki/Bone_Fiend_(ranger)"
+  }
+}

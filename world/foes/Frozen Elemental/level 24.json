@@ -1,0 +1,69 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Frozen Elemental",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Battledepths",
+      "Bjora Marches",
+      "Blood Washes Blood",
+      "Drakkar Lake",
+      "Frostmaw's Burrows",
+      "Ice Cliff Chasms",
+      "Jaga Moraine",
+      "Norrhart Domains",
+      "Sepulchre of Dragrimmar",
+      "Varajar Fells"
+    ],
+    "attributes": {
+      "Energy Storage": 15,
+      "Water Magic": 15
+    },
+    "hard_attributes": {
+      "Water Magic": 20
+    },
+    "armor": {
+      "blunt": 72,
+      "cold": 112,
+      "earth": 72,
+      "fire": 48,
+      "lightning": 72,
+      "piercing": 72,
+      "slashing": 72
+    },
+    "creature": "Elemental",
+    "fleshy": false,
+    "weak_to": [
+      "fire"
+    ],
+    "resists": [
+      "cold"
+    ],
+    "skills": [
+      {
+        "name": "Blurred Vision"
+      },
+      {
+        "name": "Deep Freeze"
+      },
+      {
+        "name": "Glyph of Lesser Energy"
+      },
+      {
+        "name": "Ice Spikes"
+      },
+      {
+        "name": "Water Attunement"
+      },
+      {
+        "name": "Water Trident"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Frozen_Elemental"
+  }
+}

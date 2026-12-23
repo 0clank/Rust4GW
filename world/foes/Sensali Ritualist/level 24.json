@@ -1,0 +1,89 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Sensali Ritualist",
+    "model": null,
+    "profession": "ritualist",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Jaya Bluffs",
+      "Tsumei Village"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 72
+    },
+    "creature": "Tengu",
+    "skills": [
+      {
+        "name": "Bloodsong",
+        "only": "Defiant Was Xinrae"
+      },
+      {
+        "name": "Defiant Was Xinrae",
+        "only": "Defiant Was Xinrae"
+      },
+      {
+        "name": "Destruction",
+        "only": "Defiant Was Xinrae"
+      },
+      {
+        "name": "Essence Strike",
+        "only": "Defiant Was Xinrae"
+      },
+      {
+        "name": "Ghostmirror Light",
+        "only": "Defiant Was Xinrae"
+      },
+      {
+        "name": "Mend Body and Soul",
+        "only": "Defiant Was Xinrae"
+      },
+      {
+        "name": "Rejuvenation",
+        "only": "Defiant Was Xinrae"
+      },
+      {
+        "name": "Spirit Rift",
+        "only": "Defiant Was Xinrae"
+      },
+      {
+        "name": "Boon of Creation",
+        "only": "Preservation"
+      },
+      {
+        "name": "Ghostmirror Light",
+        "only": "Preservation"
+      },
+      {
+        "name": "Life",
+        "only": "Preservation"
+      },
+      {
+        "name": "Mend Body and Soul",
+        "only": "Preservation"
+      },
+      {
+        "name": "Preservation",
+        "only": "Preservation"
+      },
+      {
+        "name": "Protective Was Kaolai",
+        "only": "Preservation"
+      },
+      {
+        "name": "Spirit to Flesh",
+        "only": "Preservation"
+      },
+      {
+        "name": "Weapon of Warding",
+        "only": "Preservation"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Sensali_Ritualist"
+  }
+}

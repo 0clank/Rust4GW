@@ -1,0 +1,80 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Charr Hunter Beast",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Dalada Uplands",
+      "The Rise of the White Mantle",
+      "Warband of Brothers"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 100,
+      "cold": 101,
+      "earth": 101,
+      "fire": 121,
+      "lightning": 101,
+      "piercing": 100,
+      "slashing": 100
+    },
+    "creature": "Elemental",
+    "fleshy": false,
+    "resists": [
+      "fire"
+    ],
+    "skills": [
+      {
+        "name": "Bed of Coals",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Conjure Flame",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Double Dragon",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Fire Attunement",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Flame Burst",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Inferno",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Putrid Flames",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Aura of Restoration",
+        "only": "The Rise of the White Mantle"
+      },
+      {
+        "name": "Flame Burst",
+        "only": "The Rise of the White Mantle"
+      },
+      {
+        "name": "Inferno",
+        "only": "The Rise of the White Mantle"
+      },
+      {
+        "name": "Lava Font",
+        "only": "The Rise of the White Mantle"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Charr_Hunter_Beast"
+  }
+}

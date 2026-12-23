@@ -1,0 +1,41 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Maida the Ill Tempered",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Ring of Fire"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Mursaat",
+    "skills": [
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Chain Lightning"
+      },
+      {
+        "name": "Enervating Charge"
+      },
+      {
+        "name": "Glyph of Concentration"
+      },
+      {
+        "name": "Thunderclap"
+      },
+      {
+        "name": "Spectral Agony"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Maida_the_Ill_Tempered"
+  }
+}

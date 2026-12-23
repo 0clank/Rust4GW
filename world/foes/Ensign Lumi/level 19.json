@@ -1,0 +1,42 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Ensign Lumi",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [19, 29]
+    ],
+    "maps": [
+      "Cliffs of Dohjok",
+      "Issnur Isles",
+      "Lahtenda Bog",
+      "Mehtani Keys",
+      "Zehlon Reach"
+    ],
+    "attributes": {
+      "Beast Mastery": 0,
+      "Marksmanship": 14
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Apply Poison"
+      },
+      {
+        "name": "Power Shot"
+      },
+      {
+        "name": "Toxicity"
+      },
+      {
+        "name": "Corsair's Net"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Ensign_Lumi"
+  }
+}

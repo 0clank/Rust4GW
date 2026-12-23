@@ -1,0 +1,55 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Shiro'ken Necromancer",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [24, 30],
+      [28, 30]
+    ],
+    "maps": [
+      "Domain of Fear",
+      "Gate of Madness",
+      "Raisu Palace",
+      "Sunjiang District",
+      "Sunjiang District (Winds of Change)",
+      "Vizunah Square"
+    ],
+    "attributes": {
+      "Curses": 15,
+      "Soul Reaping": 17
+    },
+    "hard_attributes": {
+      "Curses": 20,
+      "Soul Reaping": 20
+    },
+    "armor": {
+      "all": 84
+    },
+    "creature": "Shiro'ken",
+    "note": "The armor is that at level 28.",
+    "skills": [
+      {
+        "name": "Faintheartedness"
+      },
+      {
+        "name": "Rotting Flesh"
+      },
+      {
+        "name": "Taste of Pain"
+      },
+      {
+        "name": "Wail of Doom"
+      },
+      {
+        "name": "Well of Weariness"
+      },
+      {
+        "name": "Song of the Mists"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Shiro'ken_Necromancer"
+  }
+}

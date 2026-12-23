@@ -1,0 +1,20 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "The Underworld (Something Wicked This Way Comes)",
+  "campaign": "Core",
+  "region": "The Mists",
+  "type": "Explorable area",
+  "exits": [
+    "Temple of the Ages",
+    "Zin Ku Corridor",
+    "Chantry of Secrets"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/The_Underworld_(Something_Wicked_This_Way_Comes)",
+  "foes": [
+    {"name": "Grasping Darkness", "levels": [[26, 30]], "file": "Grasping Darkness/level 26.json"},
+    {"name": "Smite Crawler", "levels": [[24, 26]], "file": "Smite Crawler/level 20.json"},
+    {"name": "Bladed Aatxe", "levels": [[29, 32]], "file": "Bladed Aatxe/level 29.json"},
+    {"name": "Coldfire Night", "levels": [[26, 30]], "file": "Coldfire Night/level 24.json"}
+  ]
+}

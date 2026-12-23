@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Tomton Spiriteater",
+    "model": null,
+    "profession": "ritualist",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Mount Qinkai"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Ogre",
+    "skills": [
+      {
+        "name": "Brutal Weapon"
+      },
+      {
+        "name": "Consume Soul"
+      },
+      {
+        "name": "Pain"
+      },
+      {
+        "name": "Shadowsong"
+      },
+      {
+        "name": "Vengeful Weapon"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Tomton_Spiriteater"
+  }
+}

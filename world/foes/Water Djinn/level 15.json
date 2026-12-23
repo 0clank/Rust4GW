@@ -1,0 +1,106 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Water Djinn",
+    "model": null,
+    "profession": "dervish",
+    "levels": [
+      [15, 25],
+      [21, 26]
+    ],
+    "maps": [
+      "Bahdok Caverns",
+      "Dejarin Estate",
+      "Fahranur, The First City",
+      "Mehtani Keys",
+      "Turai's Procession"
+    ],
+    "attributes": {
+      "Mysticism": 17,
+      "Wind Prayers": 15
+    },
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 73,
+      "cold": 93,
+      "earth": 73,
+      "fire": 53,
+      "lightning": 73,
+      "piercing": 73,
+      "slashing": 73
+    },
+    "creature": "Elemental",
+    "fleshy": false,
+    "weak_to": [
+      "fire"
+    ],
+    "resists": [
+      "cold"
+    ],
+    "note": "The armor is that at level 21.",
+    "skills": [
+      {
+        "name": "Eremite's Attack",
+        "only": "normal mode, level 15"
+      },
+      {
+        "name": "Heart of Holy Flame",
+        "only": "normal mode, level 15"
+      },
+      {
+        "name": "Lyssa's Assault",
+        "only": "normal mode, level 15"
+      },
+      {
+        "name": "Heart of Holy Flame",
+        "only": "normal mode, level 21"
+      },
+      {
+        "name": "Mystic Sweep",
+        "only": "normal mode, level 21"
+      },
+      {
+        "name": "Mystic Vigor",
+        "only": "normal mode, level 21"
+      },
+      {
+        "name": "Zealous Vow",
+        "only": "normal mode, level 21"
+      },
+      {
+        "name": "Eremite's Attack",
+        "only": "hard mode, level 25"
+      },
+      {
+        "name": "Lyssa's Assault",
+        "only": "hard mode, level 25"
+      },
+      {
+        "name": "Zealous Vow",
+        "only": "hard mode, level 25"
+      },
+      {
+        "name": "Heart of Holy Flame",
+        "only": "hard mode, level 26"
+      },
+      {
+        "name": "Mystic Sweep",
+        "only": "hard mode, level 26"
+      },
+      {
+        "name": "Mystic Vigor",
+        "only": "hard mode, level 26"
+      },
+      {
+        "name": "Whirling Charge",
+        "only": "hard mode, level 26"
+      },
+      {
+        "name": "Zealous Vow",
+        "only": "hard mode, level 26"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Water_Djinn"
+  }
+}

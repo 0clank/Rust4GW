@@ -1,0 +1,46 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Forgotten Arcanist",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Dunes of Despair",
+      "Elona Reach",
+      "The Dragon's Lair",
+      "Thirsty River"
+    ],
+    "attributes": {
+      "Earth Magic": 15,
+      "Energy Storage": 12
+    },
+    "hard_attributes": {},
+    "armor": {
+      "all": 60
+    },
+    "creature": "Forgotten",
+    "skills": [
+      {
+        "name": "Earthquake"
+      },
+      {
+        "name": "Ether Renewal"
+      },
+      {
+        "name": "Kinetic Armor"
+      },
+      {
+        "name": "Stone Daggers",
+        "only": "hard mode"
+      },
+      {
+        "name": "Stoning"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Forgotten_Arcanist"
+  }
+}

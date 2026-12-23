@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Ulrik the Undefeated",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [13, 27]
+    ],
+    "maps": [
+      "Traveler's Vale"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Dwarf",
+    "skills": [
+      {
+        "name": "Armor of Earth"
+      },
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Kinetic Armor"
+      },
+      {
+        "name": "Stone Daggers"
+      },
+      {
+        "name": "Ward Against Melee"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Ulrik_the_Undefeated"
+  }
+}

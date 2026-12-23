@@ -1,0 +1,39 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Renegade",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [3, 22]
+    ],
+    "maps": [
+      "Regent Valley"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 52,
+      "cold": 32,
+      "earth": 32,
+      "fire": 32,
+      "lightning": 32,
+      "piercing": 52,
+      "slashing": 52
+    },
+    "creature": "Human",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Mind Burn",
+        "only": "elite; hard mode"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Renegade"
+  }
+}

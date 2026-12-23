@@ -1,0 +1,68 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Fury Titan",
+    "model": null,
+    "profession": "assassin",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "The Ebony Citadel of Mallyx",
+      "The Foundry of Failed Creations"
+    ],
+    "attributes": {
+      "Shadow Arts": 15
+    },
+    "hard_attributes": {
+      "Shadow Arts": 20
+    },
+    "armor": {
+      "blunt": 123,
+      "cold": 103,
+      "earth": 103,
+      "fire": 143,
+      "lightning": 103,
+      "piercing": 123,
+      "slashing": 123
+    },
+    "creature": "Titan",
+    "fleshy": false,
+    "weak_to": [
+      "cold",
+      "earth",
+      "lightning"
+    ],
+    "resists": [
+      "fire"
+    ],
+    "skills": [
+      {
+        "name": "Black Spider Strike"
+      },
+      {
+        "name": "Death Blossom"
+      },
+      {
+        "name": "Moebius Strike"
+      },
+      {
+        "name": "Shadowy Burden"
+      },
+      {
+        "name": "Twisting Fangs"
+      },
+      {
+        "name": "Way of Perfection"
+      },
+      {
+        "name": "Enraged"
+      },
+      {
+        "name": "Stun Immunity"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Fury_Titan"
+  }
+}

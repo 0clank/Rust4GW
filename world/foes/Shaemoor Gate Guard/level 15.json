@@ -1,0 +1,128 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Shaemoor Gate Guard",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [15, 20],
+      [20, 26]
+    ],
+    "maps": [
+      "Divinity Coast"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Human",
+    "note": "With the second profession monk or dervish or ranger or elementalist.",
+    "skills": [
+      {
+        "name": "\"Watch Yourself!\"",
+        "only": "War in Kryta Steady Stance"
+      },
+      {
+        "name": "Desperation Blow",
+        "only": "War in Kryta Steady Stance"
+      },
+      {
+        "name": "Power Attack",
+        "only": "War in Kryta Steady Stance"
+      },
+      {
+        "name": "Steady Stance",
+        "only": "War in Kryta Steady Stance"
+      },
+      {
+        "name": "Rending Touch",
+        "only": "War in Kryta Steady Stance"
+      },
+      {
+        "name": "\"I Will Avenge You!\"",
+        "only": "War in Kryta Crippling Slash"
+      },
+      {
+        "name": "Crippling Slash",
+        "only": "War in Kryta Crippling Slash"
+      },
+      {
+        "name": "Endure Pain",
+        "only": "War in Kryta Crippling Slash"
+      },
+      {
+        "name": "Griffon's Sweep",
+        "only": "War in Kryta Crippling Slash"
+      },
+      {
+        "name": "Knee Cutter",
+        "only": "War in Kryta Crippling Slash"
+      },
+      {
+        "name": "Poison Tip Signet",
+        "only": "War in Kryta Crippling Slash"
+      },
+      {
+        "name": "\"You Will Die!\"",
+        "only": "War in Kryta Coward"
+      },
+      {
+        "name": "\"Coward!\"",
+        "only": "War in Kryta Coward"
+      },
+      {
+        "name": "Galrath Slash",
+        "only": "War in Kryta Coward"
+      },
+      {
+        "name": "Steelfang Slash",
+        "only": "War in Kryta Coward"
+      },
+      {
+        "name": "Holy Strike",
+        "only": "War in Kryta Coward"
+      },
+      {
+        "name": "Judge's Insight",
+        "only": "War in Kryta Coward"
+      },
+      {
+        "name": "Charm Animal",
+        "only": "War in Kryta unknown elite"
+      },
+      {
+        "name": "Comfort Animal",
+        "only": "War in Kryta unknown elite"
+      },
+      {
+        "name": "Scavenger Strike",
+        "only": "War in Kryta unknown elite"
+      },
+      {
+        "name": "Disarm",
+        "only": "War in Kryta Hundred Blades"
+      },
+      {
+        "name": "Hundred Blades",
+        "only": "War in Kryta Hundred Blades"
+      },
+      {
+        "name": "Sun and Moon Slash",
+        "only": "War in Kryta Hundred Blades"
+      },
+      {
+        "name": "Standing Slash",
+        "only": "War in Kryta Hundred Blades"
+      },
+      {
+        "name": "Conjure Frost",
+        "only": "War in Kryta Hundred Blades"
+      },
+      {
+        "name": "Frozen Burst",
+        "only": "War in Kryta Hundred Blades"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Shaemoor_Gate_Guard"
+  }
+}

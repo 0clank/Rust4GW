@@ -1,0 +1,58 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Quetzal Stark",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Alcazia Tangle",
+      "Kilroy's Punchout Tournament",
+      "Verdant Cascades"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 114,
+      "cold": 94,
+      "earth": 94,
+      "fire": 94,
+      "lightning": 94,
+      "piercing": 114,
+      "slashing": 114
+    },
+    "creature": "Tengu",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "\"None Shall Pass!\""
+      },
+      {
+        "name": "\"Watch Yourself!\""
+      },
+      {
+        "name": "Quivering Blade"
+      },
+      {
+        "name": "Savage Slash"
+      },
+      {
+        "name": "Seeking Blade"
+      },
+      {
+        "name": "Silverwing Slash"
+      },
+      {
+        "name": "Tengu's Mimicry"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Quetzal_Stark"
+  }
+}

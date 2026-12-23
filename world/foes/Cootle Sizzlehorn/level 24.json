@@ -1,0 +1,37 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Cootle Sizzlehorn",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Prophet's Path"
+    ],
+    "attributes": {
+      "Blood Magic": 14
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Minotaur",
+    "skills": [
+      {
+        "name": "Plague Touch"
+      },
+      {
+        "name": "Signet of Agony"
+      },
+      {
+        "name": "Vampiric Touch"
+      },
+      {
+        "name": "Vile Touch"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Cootle_Sizzlehorn"
+  }
+}

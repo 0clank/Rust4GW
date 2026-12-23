@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Casses Flameweb",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Ring of Fire"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Arachnid",
+    "skills": [
+      {
+        "name": "Dryder's Defenses"
+      },
+      {
+        "name": "Incendiary Arrows"
+      },
+      {
+        "name": "Penetrating Attack"
+      },
+      {
+        "name": "Troll Unguent"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Casses_Flameweb"
+  }
+}

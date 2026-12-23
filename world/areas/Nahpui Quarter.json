@@ -1,0 +1,22 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Nahpui Quarter",
+  "campaign": "Factions",
+  "region": "Kaineng City",
+  "type": "Cooperative",
+  "source": "https://wiki.guildwars.com/wiki/Nahpui_Quarter",
+  "foes": [
+    {"name": "Essence of Kirin", "levels": [[20, 26]], "file": "Essence of Kirin/level 20.json"},
+    {"name": "Essence of Turtle", "levels": [[20, 26]], "file": "Essence of Turtle/level 20.json"},
+    {"name": "Essence of Phoenix", "levels": [[20, 26]], "file": "Essence of Phoenix/level 20.json"},
+    {"name": "Essence of Dragon", "levels": [[20, 26]], "file": "Essence of Dragon/level 20.json"},
+    {"name": "Star Blade", "levels": [[20, 26]], "file": "Star Blade/level 20.json"},
+    {"name": "Star Sentinel", "levels": [[20, 26]], "file": "Star Sentinel/level 20.json"},
+    {"name": "Star Light", "levels": [[20, 26]], "file": "Star Light/level 20.json"},
+    {"name": "Kaijun Don", "levels": [[22, 29]], "boss": true, "file": "Kaijun Don/level 22.json"},
+    {"name": "Kuonghsang", "levels": [[22, 29]], "boss": true, "file": "Kuonghsang/level 22.json"},
+    {"name": "Hai Jii", "levels": [[22, 29]], "boss": true, "file": "Hai Jii/level 22.json"},
+    {"name": "Tahmu", "levels": [[22, 29]], "boss": true, "file": "Tahmu/level 22.json"}
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Apprentice of Verata",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Kessex Peak",
+      "Kessex Peak (War in Kryta)"
+    ],
+    "attributes": {
+      "Death Magic": 15
+    },
+    "hard_attributes": {
+      "Death Magic": 20
+    },
+    "armor": {},
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Animate Bone Fiend"
+      },
+      {
+        "name": "Grenth's Balance",
+        "only": "hard mode"
+      },
+      {
+        "name": "Taste of Death"
+      },
+      {
+        "name": "Verata's Gaze"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Apprentice_of_Verata"
+  }
+}

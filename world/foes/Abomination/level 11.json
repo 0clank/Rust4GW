@@ -1,0 +1,46 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Abomination",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [11, 24]
+    ],
+    "maps": [
+      "Dragon's Gullet"
+    ],
+    "attributes": {
+      "Blood Magic": 6,
+      "Death Magic": 11
+    },
+    "hard_attributes": {
+      "Blood Magic": 16,
+      "Death Magic": 20
+    },
+    "armor": {
+      "all": 34
+    },
+    "creature": "Abomination",
+    "weak_to": [
+      "holy"
+    ],
+    "skills": [
+      {
+        "name": "Animate Bone Horror"
+      },
+      {
+        "name": "Death Nova",
+        "only": "hard mode"
+      },
+      {
+        "name": "Shadow Strike"
+      },
+      {
+        "name": "Soul Feast"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Abomination_(NPC)"
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Sadistic Giant",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Crystal Overlook",
+      "The Ruptured Heart",
+      "The Shattered Ravines"
+    ],
+    "attributes": {
+      "Blood Magic": 15,
+      "Curses": 0
+    },
+    "hard_attributes": {
+      "Blood Magic": 20,
+      "Curses": 16
+    },
+    "armor": {
+      "all": 71
+    },
+    "creature": "Giant",
+    "skills": [
+      {
+        "name": "Chilblains"
+      },
+      {
+        "name": "Plague Signet"
+      },
+      {
+        "name": "Signet of Agony"
+      },
+      {
+        "name": "Ulcerous Lungs"
+      },
+      {
+        "name": "Vampiric Gaze"
+      },
+      {
+        "name": "Giant Stomp"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Sadistic_Giant"
+  }
+}

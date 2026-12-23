@@ -1,0 +1,69 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Plague Devourer",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [2, 22],
+      [3, 22],
+      [8, 23]
+    ],
+    "maps": [
+      "Diessa Lowlands",
+      "Eastern Frontier",
+      "Fort Ranik",
+      "Lakeside County",
+      "Nolani Academy",
+      "Old Ascalon",
+      "Pockmark Flats",
+      "Regent Valley",
+      "Ruins of Surmia",
+      "The Breach",
+      "The Great Northern Wall",
+      "Tunnels of the Forsaken"
+    ],
+    "attributes": {
+      "Curses": 4,
+      "Death Magic": 2
+    },
+    "hard_attributes": {
+      "Curses": 16,
+      "Death Magic": 16
+    },
+    "armor": {
+      "blunt": 16,
+      "cold": -2,
+      "earth": 18,
+      "fire": 18,
+      "lightning": 18,
+      "piercing": 16,
+      "slashing": 16
+    },
+    "creature": "Devourer",
+    "weak_to": [
+      "cold"
+    ],
+    "note": "The armor is that at level 8.",
+    "skills": [
+      {
+        "name": "Parasitic Bond",
+        "only": "level 3; level 8 (23) only"
+      },
+      {
+        "name": "Putrid Explosion",
+        "only": "level 3"
+      },
+      {
+        "name": "Virulence",
+        "only": "level 3; hard mode"
+      },
+      {
+        "name": "Weaken Armor",
+        "only": "level 3"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Plague_Devourer"
+  }
+}

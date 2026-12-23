@@ -1,0 +1,22 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Master of Damage",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [20, null]
+    ],
+    "maps": [
+      "Isle of the Nameless",
+      "Isle of the Nameless (PvP)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Human",
+    "skills": [],
+    "source": "https://wiki.guildwars.com/wiki/Master_of_Damage"
+  }
+}

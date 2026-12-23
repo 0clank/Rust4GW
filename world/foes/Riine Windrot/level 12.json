@@ -1,0 +1,54 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Riine Windrot",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [12, 27],
+      [28, 30]
+    ],
+    "maps": [
+      "Anvil Rock",
+      "Borlis Pass",
+      "Thunderhead Keep",
+      "Traveler's Vale"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Dwarf",
+    "skills": [
+      {
+        "name": "Plague Touch"
+      },
+      {
+        "name": "Soul Feast"
+      },
+      {
+        "name": "Strip Enchantment"
+      },
+      {
+        "name": "Vampiric Touch"
+      },
+      {
+        "name": "Vile Touch"
+      },
+      {
+        "name": "Animate Bone Fiend"
+      },
+      {
+        "name": "Life Siphon"
+      },
+      {
+        "name": "Offering of Blood"
+      },
+      {
+        "name": "Taste of Death"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Riine_Windrot"
+  }
+}

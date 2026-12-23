@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Lyssa's Cursed",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Perdition Rock"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Abomination",
+    "skills": [
+      {
+        "name": "Diversion"
+      },
+      {
+        "name": "Power Block"
+      },
+      {
+        "name": "Signet of Humility"
+      },
+      {
+        "name": "Wastrel's Worry"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Lyssa's_Cursed"
+  }
+}

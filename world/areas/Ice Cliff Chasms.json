@@ -1,0 +1,32 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Ice Cliff Chasms",
+  "campaign": "Eye of the North",
+  "region": "Far Shiverpeaks",
+  "type": "Explorable area",
+  "vanquish": 152,
+  "exits": [
+    "Battledepths",
+    "Boreal Station",
+    "Eye of the North (outpost)",
+    "Norrhart Domains"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Ice_Cliff_Chasms",
+  "foes": [
+    {"name": "Stonewolf", "levels": [[20, 26]], "file": "Stonewolf/level 20.json"},
+    {"name": "Avalanche", "levels": [[28, 30]], "file": "Avalanche/level 28.json"},
+    {"name": "Frozen Elemental", "levels": [[24, 26]], "file": "Frozen Elemental/level 24.json"},
+    {"name": "Chilling Wisp", "levels": [[24, 26]], "file": "Chilling Wisp/level 24.json"},
+    {"name": "Ice Imp", "levels": [[22, 26]], "file": "Ice Imp/level 20.json"},
+    {"name": "Mandragor Scavenger", "levels": [[20, 26]], "file": "Mandragor Scavenger/level 20.json"},
+    {"name": "Ulcerous Mandragor", "levels": [[20, 26]], "file": "Ulcerous Mandragor/level 20.json"},
+    {"name": "Dreamroot Mandragor", "levels": [[20, 26]], "file": "Dreamroot Mandragor/level 20.json"},
+    {"name": "Mystic Mandragor", "levels": [[20, 26]], "file": "Mystic Mandragor/level 20.json"},
+    {"name": "Mountain Pinesoul", "levels": [[28, 30]], "file": "Mountain Pinesoul/level 28.json"},
+    {"name": "Mountain Aloe", "levels": [[20, 26]], "file": "Mountain Aloe/level 20.json"},
+    {"name": "Snow Wurm", "levels": [[20, 30]], "file": "Snow Wurm/level 20.json"},
+    {"name": "Elsnil Frigidheart", "levels": [[24, 30]], "boss": true, "file": "Elsnil Frigidheart/level 28.json"},
+    {"name": "Johon the Oxflinger", "levels": [[24, 30]], "boss": true, "file": "Johon the Oxflinger/level 24.json"}
+  ]
+}

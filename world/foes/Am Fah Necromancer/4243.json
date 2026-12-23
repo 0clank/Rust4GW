@@ -1,0 +1,47 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "seen": {
+    "model": 4243,
+    "name": "Am Fah Necromancer",
+    "profession": "necromancer",
+    "boss": false,
+    "stats": [
+      {
+        "map": 239,
+        "map_name": "Wajjun Bazaar",
+        "hard": true,
+        "level": 26,
+        "seen": 23,
+        "died": 0,
+        "max_health": {},
+        "attack_time": {},
+        "attack_factor": {
+          "1": 24
+        },
+        "weapon": {
+          "10": 14,
+          "9": 10
+        },
+        "speed": {
+          "130": 95,
+          "360": 1,
+          "380": 22
+        },
+        "patrol_speed": {
+          "110": 2,
+          "120": 3,
+          "130": 108,
+          "140": 1,
+          "70": 1,
+          "80": 1
+        },
+        "noticed_at": {},
+        "attacks": {},
+        "damage": {},
+        "critical_damage": {},
+        "skills": {}
+      }
+    ]
+  }
+}

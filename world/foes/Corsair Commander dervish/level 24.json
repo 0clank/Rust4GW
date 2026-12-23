@@ -1,0 +1,71 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Corsair Commander (dervish)",
+    "model": null,
+    "profession": "dervish",
+    "levels": [
+      [24, 26],
+      [28, 26]
+    ],
+    "maps": [
+      "Bukdek Byway",
+      "Dajkah Inlet",
+      "Kaineng Center"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "note": "With the second profession paragon.",
+    "skills": [
+      {
+        "name": "Armor of Sanctity"
+      },
+      {
+        "name": "Aura of Thorns"
+      },
+      {
+        "name": "Reap Impurities"
+      },
+      {
+        "name": "Vow of Strength"
+      },
+      {
+        "name": "\"Go for the Eyes!\"",
+        "only": "Winds of Change"
+      },
+      {
+        "name": "Anthem of Weariness",
+        "only": "Winds of Change"
+      },
+      {
+        "name": "Aura Slicer",
+        "only": "Winds of Change"
+      },
+      {
+        "name": "Grenth's Aura",
+        "only": "Winds of Change"
+      },
+      {
+        "name": "Mystic Twister",
+        "only": "Winds of Change"
+      },
+      {
+        "name": "Onslaught",
+        "only": "Winds of Change"
+      },
+      {
+        "name": "Radiant Scythe",
+        "only": "Winds of Change"
+      },
+      {
+        "name": "Corsair's Net",
+        "only": "Winds of Change"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Corsair_Commander_(dervish)"
+  }
+}

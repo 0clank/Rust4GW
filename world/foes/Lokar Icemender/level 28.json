@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Lokar Icemender",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [28, null]
+    ],
+    "maps": [
+      "Iron Mines of Moladune"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Dolyak",
+    "skills": [
+      {
+        "name": "Life Attunement"
+      },
+      {
+        "name": "Mark of Protection"
+      },
+      {
+        "name": "Mend Ailment"
+      },
+      {
+        "name": "Orison of Healing"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Lokar_Icemender"
+  }
+}

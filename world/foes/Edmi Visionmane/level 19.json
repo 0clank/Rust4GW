@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Edmi Visionmane",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [19, 29]
+    ],
+    "maps": [
+      "Ettin's Back"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Centaur",
+    "skills": [
+      {
+        "name": "Energy Burn"
+      },
+      {
+        "name": "Ether Feast"
+      },
+      {
+        "name": "Leech Signet"
+      },
+      {
+        "name": "Mantra of Earth"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Edmi_Visionmane"
+  }
+}

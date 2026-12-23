@@ -1,0 +1,61 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Kormab, Burning Heart",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Dasha Vestibule",
+      "Resplendent Makuun"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Elemental",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Glowing Gaze",
+        "only": "Dasha Vestibule"
+      },
+      {
+        "name": "Immolate",
+        "only": "Dasha Vestibule"
+      },
+      {
+        "name": "Liquid Flame",
+        "only": "Dasha Vestibule"
+      },
+      {
+        "name": "Searing Flames",
+        "only": "Dasha Vestibule"
+      },
+      {
+        "name": "Fire Attunement",
+        "only": "Resplendent Makuun"
+      },
+      {
+        "name": "Glowing Gaze",
+        "only": "Resplendent Makuun"
+      },
+      {
+        "name": "Immolate",
+        "only": "Resplendent Makuun"
+      },
+      {
+        "name": "Liquid Flame",
+        "only": "Resplendent Makuun"
+      },
+      {
+        "name": "Mind Burn",
+        "only": "Resplendent Makuun"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Kormab,_Burning_Heart"
+  }
+}

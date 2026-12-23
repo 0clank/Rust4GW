@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Tanzit Razorstone",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Sorrow's Furnace"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Dwarf",
+    "skills": [
+      {
+        "name": "Axe Twist"
+      },
+      {
+        "name": "Disrupting Chop"
+      },
+      {
+        "name": "Eviscerate"
+      },
+      {
+        "name": "Healing Signet"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Tanzit_Razorstone"
+  }
+}

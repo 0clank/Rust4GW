@@ -1,0 +1,39 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Ice Elemental",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [3, null]
+    ],
+    "maps": [
+      "Wizard's Folly"
+    ],
+    "attributes": {
+      "Water Magic": 0
+    },
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 10,
+      "cold": 10,
+      "earth": 10,
+      "fire": -30,
+      "lightning": 10,
+      "piercing": 10,
+      "slashing": 10
+    },
+    "creature": "Elemental",
+    "fleshy": false,
+    "weak_to": [
+      "fire"
+    ],
+    "skills": [
+      {
+        "name": "Frozen Burst"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Ice_Elemental_(pre-Searing)"
+  }
+}

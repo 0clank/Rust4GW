@@ -20,9 +20,9 @@ use gw_memory::{Memory, MemoryError};
 
 use crate::quests::without_tags;
 
-/// Somebody uses a skill on somebody.
-// Py4GW_Reforged_Native, include/GW/common/stoc.h: effect_on_target
-const EFFECT_ON_TARGET: u32 = 20;
+/// Somebody uses a skill on somebody, and an attack that did nothing.
+// Py4GW_Reforged_Native, include/GW/common/stoc.h: effect_on_target. The other one was seen in a recorded run
+const TARGET_FIRST: [u32; 2] = [20, FightMessage::ATTACK_FAILED];
 
 /// One game client. What it reads is in the files `agents`, `map`, `party` and `skills`.
 ///
@@ -242,8 +242,8 @@ impl<M: CodeMemory> GameClient<M> {
                     agent: AgentId(one),
                     value: two,
                 },
-                // src/listeners/agent_events_listener.cpp: only in this one the target comes first
-                FightPacket::VALUE_WITH_TARGET if id == EFFECT_ON_TARGET => Told::DidTo {
+                // src/listeners/agent_events_listener.cpp: only in these the target comes first
+                FightPacket::VALUE_WITH_TARGET if TARGET_FIRST.contains(&id) => Told::DidTo {
                     agent: AgentId(two),
                     target: AgentId(one),
                     value: three,
@@ -719,6 +719,8 @@ mod tests {
             [0xA0, 4, 5, 2, 0, 0],
             // And last here
             [0xA0, 20, 5, 2, 77, 0],
+            // An attack of the player on the foe that did nothing
+            [0xA0, 38, 5, 2, 1, 0],
             [0x9F, 35, 5, 0, 0, 0],
             [0xA2, 63, 5, two, 0, 0],
         ]
@@ -730,7 +732,7 @@ mod tests {
         // 50 ms
         game.set(FakeGame::CLOCK, 500_000);
         let news = client.fight_news(Some(0)).unwrap().unwrap();
-        assert_eq!((news.count, news.missed), (5, 0));
+        assert_eq!((news.count, news.missed), (6, 0));
         let (foe, player) = (AgentId(5), AgentId(2));
         let message = |id, what| FightMessage {
             ago: Duration::from_millis(50),
@@ -760,6 +762,14 @@ mod tests {
                     agent: player,
                     target: foe,
                     value: 77,
+                },
+            ),
+            message(
+                FightMessage::ATTACK_FAILED,
+                Told::DidTo {
+                    agent: player,
+                    target: foe,
+                    value: 1,
                 },
             ),
             message(

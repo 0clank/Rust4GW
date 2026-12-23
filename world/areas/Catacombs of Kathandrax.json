@@ -1,0 +1,31 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Catacombs of Kathandrax",
+  "campaign": "Eye of the North",
+  "region": "Depths of Tyria",
+  "type": "Dungeon",
+  "exits": [
+    "Sacnoth Valley"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Catacombs_of_Kathandrax",
+  "foes": [
+    {"name": "Needling Lavastrider", "levels": [[20, 26]], "file": "Needling Lavastrider/level 20.json"},
+    {"name": "Flame Guardian", "levels": [[24, 26]], "file": "Flame Guardian/level 20.json"},
+    {"name": "Roaring Ether", "levels": [[20, 26]], "file": "Roaring Ether/level 20.json"},
+    {"name": "Burning Spirit", "levels": [[24, 26]], "file": "Burning Spirit/level 20.json"},
+    {"name": "Flowstone Elemental", "levels": [[24, 26]], "file": "Flowstone Elemental/level 20.json"},
+    {"name": "Becalmed Djinn", "levels": [[20, 26]], "file": "Becalmed Djinn/level 20.json"},
+    {"name": "Enchanted Sword", "levels": [[24, 26]], "file": "Enchanted Sword/level 24.json"},
+    {"name": "Forge Master", "levels": [[28, 30]], "file": "Forge Master/level 28.json"},
+    {"name": "Forge Imp", "levels": [[24, 26]], "file": "Forge Imp/level 24.json"},
+    {"name": "Deadly Lavastrider", "levels": [[20, 26]], "file": "Deadly Lavastrider/level 20.json"},
+    {"name": "Magma Blister", "levels": [[24, 26]], "file": "Magma Blister/level 24.json"},
+    {"name": "Ominous Ooze", "levels": [[20, 26]], "file": "Ominous Ooze/level 20.json"},
+    {"name": "Cave Aloe", "levels": [[20, 26]], "file": "Cave Aloe/level 20.json"},
+    {"name": "Infernal Wurm", "levels": [[24, 26]], "file": "Infernal Wurm/level 24.json"},
+    {"name": "Flame Djinn", "levels": [[28, 30]], "boss": true, "file": "Flame Djinn/level 28.json"},
+    {"name": "Regent of Flame", "levels": [[28, 30]], "boss": true, "file": "Regent of Flame/level 28.json"},
+    {"name": "Ilsundur, Lord of Fire", "levels": [[29, 32]], "boss": true, "file": "Ilsundur Lord of Fire/level 29.json"}
+  ]
+}

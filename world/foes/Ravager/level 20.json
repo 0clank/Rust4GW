@@ -1,0 +1,39 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Ravager",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Bloodstone Fen"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Blood Magic": 18,
+      "Death Magic": 20
+    },
+    "armor": {},
+    "creature": "Nightmare",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Dark Aura"
+      },
+      {
+        "name": "Grenth's Balance",
+        "only": "hard mode"
+      },
+      {
+        "name": "Mark of Subversion"
+      },
+      {
+        "name": "Touch of Agony"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Ravager"
+  }
+}

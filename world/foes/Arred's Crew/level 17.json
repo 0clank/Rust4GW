@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Arred's Crew",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [17, 25]
+    ],
+    "maps": [
+      "Fahranur, The First City"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "\"You're All Alone!\"",
+        "only": "hard mode"
+      },
+      {
+        "name": "Counterattack"
+      },
+      {
+        "name": "Final Thrust"
+      },
+      {
+        "name": "Sprint"
+      },
+      {
+        "name": "Corsair's Net"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Arred's_Crew_(warrior)"
+  }
+}

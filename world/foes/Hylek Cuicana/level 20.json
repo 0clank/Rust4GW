@@ -1,0 +1,49 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Hylek Cuicana",
+    "model": null,
+    "profession": "paragon",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Kilroy's Punchout Tournament",
+      "Magus Stones"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 95
+    },
+    "creature": "Heket",
+    "skills": [
+      {
+        "name": "Aria of Zeal"
+      },
+      {
+        "name": "Ballad of Restoration"
+      },
+      {
+        "name": "Blazing Finale"
+      },
+      {
+        "name": "Hexbreaker Aria"
+      },
+      {
+        "name": "Leader's Comfort"
+      },
+      {
+        "name": "Mending Refrain"
+      },
+      {
+        "name": "Song of Restoration"
+      },
+      {
+        "name": "Ehzah from Above"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Hylek_Cuicana"
+  }
+}

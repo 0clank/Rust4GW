@@ -1,0 +1,65 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Caromi Tengu Elite",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [18, 25]
+    ],
+    "maps": [
+      "Stingray Strand",
+      "The Black Curtain",
+      "Twin Serpent Lakes",
+      "Twin Serpent Lakes (War in Kryta)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 108,
+      "cold": 88,
+      "earth": 88,
+      "fire": 88,
+      "lightning": 68,
+      "piercing": 108,
+      "slashing": 108
+    },
+    "creature": "Tengu",
+    "weak_to": [
+      "lightning"
+    ],
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Defensive Stance",
+        "only": "Axe wielding"
+      },
+      {
+        "name": "Executioner's Strike",
+        "only": "Axe wielding; hard mode"
+      },
+      {
+        "name": "Swift Chop",
+        "only": "Axe wielding"
+      },
+      {
+        "name": "Galrath Slash",
+        "only": "Sword wielding; hard mode"
+      },
+      {
+        "name": "Riposte",
+        "only": "Sword wielding"
+      },
+      {
+        "name": "Seeking Blade",
+        "only": "Sword wielding"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Caromi_Tengu_Elite"
+  }
+}

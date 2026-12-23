@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Ipillo Wupwup",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Witman's Folly"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Grawl",
+    "skills": [
+      {
+        "name": "Healing Seed"
+      },
+      {
+        "name": "Healing Touch"
+      },
+      {
+        "name": "Mend Condition"
+      },
+      {
+        "name": "Unyielding Aura"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Ipillo_Wupwup"
+  }
+}

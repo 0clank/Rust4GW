@@ -1,0 +1,15 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Monastery Overlook",
+  "campaign": "Factions",
+  "region": "Shing Jea Island",
+  "type": "Explorable area",
+  "exits": [
+    "Shing Jea Monastery"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Monastery_Overlook",
+  "foes": [
+    {"name": "Mantid Drone Hatchling", "levels": [[0, null]], "file": "Mantid Drone Hatchling/level 0.json"}
+  ]
+}

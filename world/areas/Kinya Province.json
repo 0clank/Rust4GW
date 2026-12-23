@@ -1,0 +1,40 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Kinya Province",
+  "campaign": "Factions",
+  "region": "Shing Jea Island",
+  "type": "Explorable area",
+  "vanquish": 115,
+  "exits": [
+    "Panjiang Peninsula",
+    "Ran Musu Gardens",
+    "Sunqua Vale"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Kinya_Province",
+  "foes": [
+    {"name": "Lesser Oni", "levels": [[9, 23]], "file": "Lesser Oni/level 9.json"},
+    {"name": "Crimson Skull Raider", "levels": [[3, 22]], "file": "Crimson Skull Raider/level 3.json"},
+    {"name": "Crimson Skull Hunter", "levels": [[7, 23]], "file": "Crimson Skull Hunter/level 7.json"},
+    {"name": "Crimson Skull Mender", "levels": [[3, 22]], "file": "Crimson Skull Mender/level 3.json"},
+    {"name": "Crimson Skull Healer", "levels": [[7, 23]], "file": "Crimson Skull Healer/level 7.json"},
+    {"name": "Crimson Skull Mesmer", "levels": [[3, 22]], "file": "Crimson Skull Mesmer/level 3.json"},
+    {"name": "Crimson Skull Ether Fiend", "levels": [[8, 22]], "file": "Crimson Skull Ether Fiend/level 8.json"},
+    {"name": "Crimson Skull Ritualist", "levels": [[3, 22]], "file": "Crimson Skull Ritualist/level 3.json"},
+    {"name": "Crimson Skull Seer", "levels": [[8, 23]], "file": "Crimson Skull Seer/level 8.json"},
+    {"name": "Kappa", "levels": [[6, 23]], "file": "Kappa/level 6.json"},
+    {"name": "Kappa (Hatchling)", "levels": [[1, 22]], "file": "Kappa/level 1.json"},
+    {"name": "Mantid Monitor", "levels": [[1, 22]], "file": "Mantid Monitor/level 1.json"},
+    {"name": "Mantid Drone", "levels": [[2, 22]], "file": "Mantid Drone/level 2.json"},
+    {"name": "Naga Welp", "levels": [[2, 22]], "file": "Naga Welp/level 1.json"},
+    {"name": "Naga Scout", "levels": [[6, 23]], "file": "Naga Scout/level 6.json"},
+    {"name": "Naga Spellblade", "levels": [[2, 22]], "file": "Naga Spellblade/level 2.json"},
+    {"name": "Naga Wizard", "levels": [[6, 23]], "file": "Naga Wizard/level 6.json"},
+    {"name": "Naga Sibyl", "levels": [[2, 22]], "file": "Naga Sibyl/level 2.json"},
+    {"name": "Naga Witch", "levels": [[6, 23]], "file": "Naga Witch/level 6.json"},
+    {"name": "Red Yeti", "levels": [[12, 24]], "only": "only one in the cave at the western end of Tomaat Pass", "file": "Red Yeti/level 12.json"},
+    {"name": "Sulmeng the Skull Staff", "levels": [[14, 28]], "boss": true, "file": "Sulmeng the Skull Staff/level 14.json"},
+    {"name": "Auri the Skull Wand", "levels": [[14, 28]], "boss": true, "file": "Auri the Skull Wand/level 14.json"},
+    {"name": "Tahkayun Tsi", "levels": [[10, 27]], "boss": true, "file": "Tahkayun Tsi/level 10.json"}
+  ]
+}

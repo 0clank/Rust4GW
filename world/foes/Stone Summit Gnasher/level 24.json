@@ -1,0 +1,97 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Stone Summit Gnasher",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Attack on Jalis's Camp",
+      "Bjora Marches",
+      "Darkrime Delves",
+      "Drakkar Lake",
+      "Dreadnought's Drift",
+      "Frozen Forest",
+      "Grenth's Footprint",
+      "Ice Caves of Sorrow",
+      "Icedome",
+      "Iron Mines of Moladune",
+      "Jaga Moraine",
+      "Lornar's Pass",
+      "Mineral Springs",
+      "Norrhart Domains",
+      "Snake Dance",
+      "Spearhead Peak",
+      "Talus Chute",
+      "Tasca's Demise",
+      "Thunderhead Keep",
+      "Vloxen Excavations"
+    ],
+    "attributes": {
+      "Blood Magic": 15,
+      "Death Magic": 12
+    },
+    "hard_attributes": {
+      "Blood Magic": 20,
+      "Death Magic": 20
+    },
+    "armor": {
+      "all": 71
+    },
+    "creature": "Dwarf",
+    "skills": [
+      {
+        "name": "Animate Bone Fiend",
+        "only": "Prophecies"
+      },
+      {
+        "name": "Deathly Swarm",
+        "only": "Prophecies; hard mode"
+      },
+      {
+        "name": "Life Siphon",
+        "only": "Prophecies"
+      },
+      {
+        "name": "Offering of Blood",
+        "only": "Prophecies"
+      },
+      {
+        "name": "Plague Touch",
+        "only": "Prophecies"
+      },
+      {
+        "name": "Taste of Death",
+        "only": "Prophecies"
+      },
+      {
+        "name": "Animate Bone Minions",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Animate Shambling Horror",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Death Nova",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Deathly Swarm",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Jagged Bones",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Signet of Lost Souls",
+        "only": "Eye of the North"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Stone_Summit_Gnasher"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Lakeside County",
+  "campaign": "Prophecies",
+  "region": "Ascalon (pre-Searing)",
+  "type": "Explorable area",
+  "exits": [
+    "Ascalon City",
+    "Ashford Abbey",
+    "Green Hills County",
+    "Regent Valley",
+    "The Northlands",
+    "Wizard's Folly"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Lakeside_County",
+  "foes": [
+    {"name": "Rogue Bull", "levels": [[5, null]], "file": "Rogue Bull/level 5.json"},
+    {"name": "Carrion Devourer", "levels": [[1, null]], "file": "Carrion Devourer/level 1.json"},
+    {"name": "River Drake", "levels": [[5, null]], "file": "River Drake/level 5.json"},
+    {"name": "Grawl Longspear", "levels": [[3, null]], "file": "Grawl Longspear/level 3.json"},
+    {"name": "Bandit Raider", "levels": [[2, null]], "file": "Bandit Raider/level 2.json"},
+    {"name": "Bandit Firestarter", "levels": [[1, null]], "file": "Bandit Firestarter/level 1.json"},
+    {"name": "Aloe Seed", "levels": [[0, null]], "file": "Aloe Seed/level 0.json"},
+    {"name": "River Skale Tad", "levels": [[0, null]], "file": "River Skale Tad/level 0.json"},
+    {"name": "River Skale Queen", "levels": [[0, null]], "file": "River Skale Queen/level 0.json"},
+    {"name": "River Skale", "levels": [[1, null]], "file": "River Skale/level 1.json"},
+    {"name": "Skale Broodcaller", "levels": [[2, null]], "file": "Skale Broodcaller/level 2.json"},
+    {"name": "River Skale Brood", "levels": [[4, null]], "file": "River Skale Brood/level 4.json"},
+    {"name": "Plague Worm", "levels": [[0, null]], "file": "Plague Worm/level 0.json"}
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Fleshreaver Hound",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Heart of the Shiverpeaks",
+      "Rragar's Menagerie"
+    ],
+    "attributes": {
+      "Smiting Prayers": 15
+    },
+    "hard_attributes": {
+      "Smiting Prayers": 20
+    },
+    "armor": {
+      "all": 60
+    },
+    "creature": "Fleshreaver",
+    "skills": [
+      {
+        "name": "Balthazar's Aura"
+      },
+      {
+        "name": "Ray of Judgment"
+      },
+      {
+        "name": "Scourge Healing"
+      },
+      {
+        "name": "Smite Condition"
+      },
+      {
+        "name": "Smite Hex"
+      },
+      {
+        "name": "Symbol of Wrath"
+      },
+      {
+        "name": "Fleshreaver's Escape"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Fleshreaver_Hound"
+  }
+}

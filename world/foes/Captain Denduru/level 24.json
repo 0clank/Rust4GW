@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Captain Denduru",
+    "model": null,
+    "profession": "dervish",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Consulate Docks"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Armor of Sanctity"
+      },
+      {
+        "name": "Eremite's Attack"
+      },
+      {
+        "name": "Pious Renewal"
+      },
+      {
+        "name": "Veil of Thorns"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Captain_Denduru"
+  }
+}

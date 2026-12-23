@@ -1,0 +1,58 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Fungal Bloom",
+    "model": null,
+    "profession": "paragon",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Arachni's Haunt",
+      "Heart of the Shiverpeaks",
+      "Vloxen Excavations"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 116,
+      "cold": 95,
+      "earth": 95,
+      "fire": 95,
+      "lightning": 95,
+      "piercing": 116,
+      "slashing": 116
+    },
+    "creature": "Plant",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Aria of Zeal"
+      },
+      {
+        "name": "Ballad of Restoration"
+      },
+      {
+        "name": "Finale of Restoration"
+      },
+      {
+        "name": "Mending Refrain"
+      },
+      {
+        "name": "Song of Concentration"
+      },
+      {
+        "name": "Song of Restoration"
+      },
+      {
+        "name": "Dormant Husk"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Fungal_Bloom"
+  }
+}

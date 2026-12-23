@@ -1,0 +1,50 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Obsidian Furnace Drake",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Lake of Fire",
+      "The Fissure of Woe",
+      "The Floodplain of Mahnkelon"
+    ],
+    "attributes": {
+      "Earth Magic": 15,
+      "Fire Magic": 15
+    },
+    "hard_attributes": {
+      "Earth Magic": 19,
+      "Fire Magic": 20
+    },
+    "armor": {
+      "all": 91
+    },
+    "creature": "Dragon",
+    "skills": [
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Fire Attunement"
+      },
+      {
+        "name": "Flare"
+      },
+      {
+        "name": "Mark of Rodgort"
+      },
+      {
+        "name": "Obsidian Flesh"
+      },
+      {
+        "name": "Ward Against Foes"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Obsidian_Furnace_Drake"
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Tundra Giant",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Dreadnought's Drift",
+      "Frozen Forest",
+      "Grenth's Footprint",
+      "Iron Mines of Moladune",
+      "Mineral Springs",
+      "Snake Dance",
+      "Talus Chute"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 112,
+      "cold": 120,
+      "earth": 80,
+      "fire": 64,
+      "lightning": 80,
+      "piercing": 80,
+      "slashing": 80
+    },
+    "creature": "Giant",
+    "weak_to": [
+      "fire"
+    ],
+    "resists": [
+      "blunt",
+      "cold"
+    ],
+    "skills": [
+      {
+        "name": "Berserker Stance"
+      },
+      {
+        "name": "Crushing Blow"
+      },
+      {
+        "name": "Earth Shaker"
+      },
+      {
+        "name": "Giant Stomp"
+      },
+      {
+        "name": "Stun Immunity"
+      },
+      {
+        "name": "Stun on Critical Hit"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Tundra_Giant"
+  }
+}

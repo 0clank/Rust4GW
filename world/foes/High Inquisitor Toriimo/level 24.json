@@ -1,0 +1,46 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "High Inquisitor Toriimo",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Nebo Terrace (War in Kryta)",
+      "The Battle for Lion's Arch"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "note": "With the second profession elementalist.",
+    "skills": [
+      {
+        "name": "Agonizing Chop"
+      },
+      {
+        "name": "Eviscerate"
+      },
+      {
+        "name": "Penetrating Blow"
+      },
+      {
+        "name": "Tiger Stance"
+      },
+      {
+        "name": "Conjure Flame"
+      },
+      {
+        "name": "Flame Burst"
+      },
+      {
+        "name": "Toriimo's Burning Fury"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/High_Inquisitor_Toriimo"
+  }
+}

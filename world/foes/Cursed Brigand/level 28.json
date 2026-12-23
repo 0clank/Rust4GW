@@ -1,0 +1,45 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Cursed Brigand",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Shards of Orr"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Skeleton",
+    "fleshy": false,
+    "weak_to": [
+      "holy"
+    ],
+    "skills": [
+      {
+        "name": "Aftershock"
+      },
+      {
+        "name": "Air Attunement"
+      },
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Blinding Surge"
+      },
+      {
+        "name": "Enervating Charge"
+      },
+      {
+        "name": "Shock"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Cursed_Brigand"
+  }
+}

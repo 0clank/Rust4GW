@@ -1,0 +1,47 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Mobrin, Lord of the Marsh",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Sparkfly Swamp"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Dinosaur",
+    "skills": [
+      {
+        "name": "Crippling Slash"
+      },
+      {
+        "name": "Enraging Charge"
+      },
+      {
+        "name": "Gash"
+      },
+      {
+        "name": "Power Attack"
+      },
+      {
+        "name": "Chomp"
+      },
+      {
+        "name": "Stun Immunity"
+      },
+      {
+        "name": "Sweeping Strikes"
+      },
+      {
+        "name": "Twisting Jaws"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Mobrin,_Lord_of_the_Marsh"
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Aloe Husk",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [0, null]
+    ],
+    "maps": [
+      "Green Hills County",
+      "Regent Valley (pre-Searing)",
+      "Wizard's Folly"
+    ],
+    "attributes": {
+      "Healing Prayers": 0,
+      "Protection Prayers": 0
+    },
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 3,
+      "cold": 3,
+      "earth": 3,
+      "fire": -37,
+      "lightning": 3,
+      "piercing": 3,
+      "slashing": -37
+    },
+    "creature": "Plant",
+    "weak_to": [
+      "fire",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Healing Breeze"
+      },
+      {
+        "name": "Shielding Hands"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Aloe_Husk"
+  }
+}

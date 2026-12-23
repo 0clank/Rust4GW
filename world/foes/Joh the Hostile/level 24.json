@@ -1,0 +1,45 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Joh the Hostile",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Scoundrel's Rise (War in Kryta)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "note": "With the second profession paragon.",
+    "skills": [
+      {
+        "name": "\"Coward!\""
+      },
+      {
+        "name": "Agonizing Chop"
+      },
+      {
+        "name": "Dismember"
+      },
+      {
+        "name": "Enraging Charge"
+      },
+      {
+        "name": "Lion's Comfort"
+      },
+      {
+        "name": "Penetrating Blow"
+      },
+      {
+        "name": "Natural Temper"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Joh_the_Hostile"
+  }
+}

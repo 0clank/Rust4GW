@@ -1,0 +1,39 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Watchtower Guard",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Riverside Province"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 80
+    },
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Antidote Signet"
+      },
+      {
+        "name": "Dryder's Defenses"
+      },
+      {
+        "name": "Pin Down"
+      },
+      {
+        "name": "Savage Shot"
+      },
+      {
+        "name": "Troll Unguent"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Watchtower_Guard"
+  }
+}

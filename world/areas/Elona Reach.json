@@ -1,0 +1,25 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Elona Reach",
+  "campaign": "Prophecies",
+  "region": "Crystal Desert",
+  "type": "Cooperative",
+  "source": "https://wiki.guildwars.com/wiki/Elona_Reach",
+  "foes": [
+    {"name": "Dune Burrower", "levels": [[22, 26]], "file": "Dune Burrower/level 22.json"},
+    {"name": "Enchanted Sword", "levels": [[20, 26]], "file": "Enchanted Sword/level 20.json"},
+    {"name": "Enchanted Bow", "levels": [[20, 26]], "file": "Enchanted Bow/level 20.json"},
+    {"name": "Forgotten Sage", "levels": [[20, 26]], "file": "Forgotten Sage/level 20.json"},
+    {"name": "Forgotten Cursebearer", "levels": [[20, 26]], "file": "Forgotten Cursebearer/level 20.json"},
+    {"name": "Forgotten Illusionist", "levels": [[20, 26]], "file": "Forgotten Illusionist/level 20.json"},
+    {"name": "Forgotten Arcanist", "levels": [[20, 26]], "file": "Forgotten Arcanist/level 20.json"},
+    {"name": "Minotaur", "levels": [[20, 26]], "file": "Minotaur/level 20.json"},
+    {"name": "Custodian Dellus", "levels": [[24, 30]], "boss": true, "file": "Custodian Dellus/level 24.json"},
+    {"name": "Custodian Jenus", "levels": [[24, 30]], "boss": true, "file": "Custodian Jenus/level 24.json"},
+    {"name": "Wissper Inssani", "levels": [[24, 30]], "boss": true, "file": "Wissper Inssani/level 24.json"},
+    {"name": "Uussh Visshta", "levels": [[24, 30]], "boss": true, "file": "Uussh Visshta/level 24.json"},
+    {"name": "Tiss Danssir", "levels": [[24, 30]], "boss": true, "file": "Tiss Danssir/level 24.json"},
+    {"name": "Vassa Ssiss", "levels": [[24, 30]], "boss": true, "file": "Vassa Ssiss/level 24.json"}
+  ]
+}

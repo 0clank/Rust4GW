@@ -1,0 +1,63 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Berserking Minotaur",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [22, 26]
+    ],
+    "maps": [
+      "Bjora Marches",
+      "Jaga Moraine",
+      "Varajar Fells"
+    ],
+    "attributes": {
+      "Strength": 15
+    },
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 116,
+      "cold": 96,
+      "earth": 96,
+      "fire": 96,
+      "lightning": 96,
+      "piercing": 116,
+      "slashing": 116
+    },
+    "creature": "Minotaur",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Auspicious Blow"
+      },
+      {
+        "name": "Bull's Strike"
+      },
+      {
+        "name": "Endure Pain"
+      },
+      {
+        "name": "Enraged Smash"
+      },
+      {
+        "name": "Fierce Blow"
+      },
+      {
+        "name": "Flail"
+      },
+      {
+        "name": "Staggering Blow"
+      },
+      {
+        "name": "Berserk"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Berserking_Minotaur"
+  }
+}

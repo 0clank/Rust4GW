@@ -14,15 +14,16 @@
       "Cliffs of Dohjok",
       "Fahranur, The First City",
       "Issnur Isles",
+      "Jokanur Diggings",
       "Lahtenda Bog",
-      "Zehlon Reach",
-      "Jokanur Diggings"
+      "Zehlon Reach"
     ],
     "attributes": {},
     "hard_attributes": {},
     "armor": {
       "all": 26
     },
+    "creature": "Insect",
     "skills": [
       {
         "name": "Orison of Healing"

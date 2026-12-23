@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Minister Cho's Estate",
+  "page": "Minister Cho's Estate (explorable area)",
+  "campaign": "Factions",
+  "region": "Shing Jea Island",
+  "type": "Explorable area",
+  "vanquish": 210,
+  "exits": [
+    "Minister Cho's Estate",
+    "Ran Musu Gardens"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Minister_Cho's_Estate_(explorable_area)",
+  "foes": [
+    {"name": "Afflicted Warrior", "levels": [[14, 24]], "file": "Afflicted Warrior/level 14.json"},
+    {"name": "Afflicted Necromancer", "levels": [[14, 24]], "file": "Afflicted Necromancer/level 14.json"},
+    {"name": "Afflicted Mesmer", "levels": [[10, 24]], "file": "Afflicted Mesmer/level 10.json"},
+    {"name": "Afflicted Elementalist", "levels": [[10, 24]], "file": "Afflicted Elementalist/level 10.json"},
+    {"name": "Afflicted Assassin", "levels": [[14, 24]], "file": "Afflicted Assassin/level 14.json"},
+    {"name": "Afflicted Ritualist", "levels": [[12, 24]], "file": "Afflicted Ritualist/level 12.json"},
+    {"name": "Sickened Bear", "levels": [[5, 23]], "file": "Sickened Bear/level 5.json"},
+    {"name": "Sickened Lynx", "levels": [[5, 23]], "file": "Sickened Lynx/level 5.json"},
+    {"name": "Sickened Moa", "levels": [[5, 23]], "file": "Sickened Moa/level 5.json"},
+    {"name": "Sickened Stalker", "levels": [[5, 23]], "file": "Sickened Stalker/level 5.json"},
+    {"name": "Sickened Warthog", "levels": [[5, 23]], "file": "Sickened Warthog/level 5.json"},
+    {"name": "Sickened Wolf", "levels": [[5, 23]], "file": "Sickened Wolf/level 5.json"},
+    {"name": "Lesser Oni", "levels": [[9, 23]], "file": "Lesser Oni/level 9.json"},
+    {"name": "Sickened Guard", "levels": [[10, 24]], "file": "Sickened Guard/level 8 warrior.json"},
+    {"name": "Sickened Peasant", "levels": [[10, 24]], "file": "Sickened Peasant/level 10.json"},
+    {"name": "Sickened Guard", "levels": [[8, 23]], "file": "Sickened Guard/level 8.json"},
+    {"name": "Sickened Servant", "levels": [[8, 23]], "file": "Sickened Servant/level 8.json"},
+    {"name": "Sickened Scribe", "levels": [[8, 23]], "file": "Sickened Scribe/level 8.json"}
+  ]
+}

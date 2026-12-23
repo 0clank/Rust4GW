@@ -1,0 +1,48 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Flame Guardian",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Arachni's Haunt",
+      "Catacombs of Kathandrax",
+      "Oola's Lab"
+    ],
+    "attributes": {
+      "Domination Magic": 14,
+      "Illusion Magic": 15
+    },
+    "hard_attributes": {},
+    "armor": {
+      "all": 60
+    },
+    "creature": "Elemental",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Arcane Conundrum"
+      },
+      {
+        "name": "Crippling Anguish"
+      },
+      {
+        "name": "Power Leak"
+      },
+      {
+        "name": "Power Spike"
+      },
+      {
+        "name": "Wastrel's Demise"
+      },
+      {
+        "name": "Wastrel's Worry"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Flame_Guardian"
+  }
+}

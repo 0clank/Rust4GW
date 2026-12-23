@@ -1,0 +1,42 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Kournan Elite Spear",
+    "model": null,
+    "profession": "paragon",
+    "levels": [
+      [22, 26]
+    ],
+    "maps": [
+      "Consulate Docks",
+      "Jahai Bluffs",
+      "Kodonur Crossroads",
+      "Pogahn Passage"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 101
+    },
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "\"Never Surrender!\""
+      },
+      {
+        "name": "\"Stand Your Ground!\""
+      },
+      {
+        "name": "Cautery Signet"
+      },
+      {
+        "name": "Mighty Throw"
+      },
+      {
+        "name": "Wild Throw"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Kournan_Elite_Spear"
+  }
+}

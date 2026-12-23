@@ -1,0 +1,39 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Yammirvu, Ether Guardian",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "The Hidden City of Ahdashim"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Elemental",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Energy Burn"
+      },
+      {
+        "name": "Energy Surge"
+      },
+      {
+        "name": "Ether Feast"
+      },
+      {
+        "name": "Mistrust"
+      },
+      {
+        "name": "Wastrel's Demise"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Yammirvu,_Ether_Guardian"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Scarred Earth",
+  "campaign": "Prophecies",
+  "region": "The Mists",
+  "type": "Explorable area",
+  "exits": [
+    "The Courtyard"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Scarred_Earth",
+  "foes": [
+    {"name": "Grasp of Insanity", "levels": [[28, 30]], "file": "Grasp of Insanity/level 22.json"},
+    {"name": "Scythe of Chaos", "levels": [[24, 26]], "file": "Scythe of Chaos/level 12.json"},
+    {"name": "Terrorweb Dryder", "levels": [[28, 30]], "file": "Terrorweb Dryder/level 28.json"},
+    {"name": "Banished Dream Rider", "levels": [[28, 30]], "file": "Banished Dream Rider/level 28.json"},
+    {"name": "Chaos Wurm", "levels": [[30, 32]], "file": "Chaos Wurm/level 30.json"},
+    {"name": "Chained Soul", "levels": [[22, 26]], "file": "Chained Soul/level 22.json"}
+  ]
+}

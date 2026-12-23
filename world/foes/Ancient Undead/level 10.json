@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Ancient Undead",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [10, null],
+      [15, null]
+    ],
+    "maps": [
+      "Cliffs of Dohjok",
+      "Issnur Isles",
+      "Mehtani Keys"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Skeleton",
+    "fleshy": false,
+    "weak_to": [
+      "holy"
+    ],
+    "skills": [
+      {
+        "name": "Deathly Swarm"
+      },
+      {
+        "name": "Vile Touch"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Ancient_Undead_(necromancer)"
+  }
+}

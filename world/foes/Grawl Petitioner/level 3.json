@@ -1,0 +1,32 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Grawl Petitioner",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [3, null]
+    ],
+    "maps": [
+      "Regent Valley"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Grawl",
+    "skills": [
+      {
+        "name": "Heal Area"
+      },
+      {
+        "name": "Heal Other"
+      },
+      {
+        "name": "Healing Hands",
+        "only": "elite; hard mode"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Grawl_Petitioner_(monk)"
+  }
+}

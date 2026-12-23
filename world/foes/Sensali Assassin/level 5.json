@@ -1,0 +1,105 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Sensali Assassin",
+    "model": null,
+    "profession": "assassin",
+    "levels": [
+      [5, 23],
+      [24, 26]
+    ],
+    "maps": [
+      "Jaya Bluffs",
+      "Shing Jea Monastery",
+      "Sunqua Vale",
+      "Tsumei Village"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 82
+    },
+    "creature": "Tengu",
+    "note": "The armor is that at level 24.",
+    "skills": [
+      {
+        "name": "Crippling Dagger",
+        "only": "Sunqua Vale"
+      },
+      {
+        "name": "Desperate Strike",
+        "only": "Sunqua Vale"
+      },
+      {
+        "name": "Locust's Fury",
+        "only": "Sunqua Vale; hard mode"
+      },
+      {
+        "name": "Augury of Death",
+        "only": "Winds of Change (Palm Strike)"
+      },
+      {
+        "name": "Black Spider Strike",
+        "only": "Winds of Change (Palm Strike)"
+      },
+      {
+        "name": "Blades of Steel",
+        "only": "Winds of Change (Palm Strike)"
+      },
+      {
+        "name": "Critical Strike",
+        "only": "Winds of Change (Palm Strike)"
+      },
+      {
+        "name": "Jungle Strike",
+        "only": "Winds of Change (Palm Strike)"
+      },
+      {
+        "name": "Leaping Mantis Sting",
+        "only": "Winds of Change (Palm Strike)"
+      },
+      {
+        "name": "Palm Strike",
+        "only": "Winds of Change (Palm Strike)"
+      },
+      {
+        "name": "Twisting Fangs",
+        "only": "Winds of Change (Palm Strike)"
+      },
+      {
+        "name": "Critical Defenses",
+        "only": "Winds of Change (Way of the Assassin)"
+      },
+      {
+        "name": "Critical Eye",
+        "only": "Winds of Change (Way of the Assassin)"
+      },
+      {
+        "name": "Critical Strike",
+        "only": "Winds of Change (Way of the Assassin)"
+      },
+      {
+        "name": "Golden Lotus Strike",
+        "only": "Winds of Change (Way of the Assassin)"
+      },
+      {
+        "name": "Repeating Strike",
+        "only": "Winds of Change (Way of the Assassin)"
+      },
+      {
+        "name": "Way of Perfection",
+        "only": "Winds of Change (Way of the Assassin)"
+      },
+      {
+        "name": "Way of the Assassin",
+        "only": "Winds of Change (Way of the Assassin)"
+      },
+      {
+        "name": "Wild Strike",
+        "only": "Winds of Change (Way of the Assassin)"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Sensali_Assassin"
+  }
+}

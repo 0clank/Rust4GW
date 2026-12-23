@@ -1,0 +1,24 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Saoshang Trail",
+  "campaign": "Factions",
+  "region": "Shing Jea Island",
+  "type": "Explorable area",
+  "vanquish": 33,
+  "exits": [
+    "Linnok Courtyard",
+    "Seitung Harbor"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Saoshang_Trail",
+  "foes": [
+    {"name": "Mantid Gazer", "levels": [[3, 22]], "file": "Mantid Gazer/level 3.json"},
+    {"name": "Mantid Glitterfang", "levels": [[5, 23]], "file": "Mantid Glitterfang/level 5.json"},
+    {"name": "Mantid Monitor Hatchling", "levels": [[0, 22]], "file": "Mantid Monitor Hatchling/level 0.json"},
+    {"name": "Mantid Queen", "levels": [[11, 24]], "file": "Mantid Queen/level 11.json"},
+    {"name": "Mantid Darkwing", "levels": [[6, 23]], "file": "Mantid Darkwing/level 6.json"},
+    {"name": "Mantid Drone", "levels": [[2, 22]], "file": "Mantid Drone/level 2.json"},
+    {"name": "Mantid Drone Hatchling", "levels": [[0, 22]], "file": "Mantid Drone Hatchling/level 0.json"},
+    {"name": "Mantid Parasite", "levels": [[4, 22]], "file": "Mantid Parasite/level 4.json"}
+  ]
+}

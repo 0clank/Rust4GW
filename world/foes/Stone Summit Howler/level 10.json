@@ -1,0 +1,56 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Stone Summit Howler",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [10, 24]
+    ],
+    "maps": [
+      "Anvil Rock",
+      "Borlis Pass",
+      "Iron Horse Mine",
+      "Lornar's Pass",
+      "The Frost Gate",
+      "Traveler's Vale"
+    ],
+    "attributes": {
+      "Blood Magic": 10,
+      "Death Magic": 4,
+      "Soul Reaping": 6
+    },
+    "hard_attributes": {
+      "Blood Magic": 20,
+      "Death Magic": 16,
+      "Soul Reaping": 16
+    },
+    "armor": {
+      "all": 32
+    },
+    "creature": "Dwarf",
+    "skills": [
+      {
+        "name": "Offering of Blood",
+        "only": "hard mode"
+      },
+      {
+        "name": "Plague Touch"
+      },
+      {
+        "name": "Soul Feast"
+      },
+      {
+        "name": "Strip Enchantment"
+      },
+      {
+        "name": "Vampiric Touch"
+      },
+      {
+        "name": "Vile Touch"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Stone_Summit_Howler"
+  }
+}

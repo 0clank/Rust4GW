@@ -1,0 +1,57 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Shiro'ken Mesmer",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [24, 30],
+      [28, 30]
+    ],
+    "maps": [
+      "Domain of Fear",
+      "Gate of Madness",
+      "Raisu Palace",
+      "Sunjiang District",
+      "Sunjiang District (Winds of Change)",
+      "Vizunah Square"
+    ],
+    "attributes": {
+      "Domination Magic": 16,
+      "Fast Casting": 15,
+      "Illusion Magic": 16
+    },
+    "hard_attributes": {
+      "Domination Magic": 20,
+      "Fast Casting": 20,
+      "Illusion Magic": 20
+    },
+    "armor": {
+      "all": 84
+    },
+    "creature": "Shiro'ken",
+    "note": "The armor is that at level 28.",
+    "skills": [
+      {
+        "name": "Arcane Languor"
+      },
+      {
+        "name": "Diversion"
+      },
+      {
+        "name": "Ether Feast"
+      },
+      {
+        "name": "Images of Remorse"
+      },
+      {
+        "name": "Shatter Hex"
+      },
+      {
+        "name": "Song of the Mists"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Shiro'ken_Mesmer"
+  }
+}

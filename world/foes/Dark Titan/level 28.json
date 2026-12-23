@@ -1,0 +1,83 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Dark Titan",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Mineral Springs",
+      "Tasca's Demise"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 83,
+      "cold": 123,
+      "earth": 83,
+      "fire": 63,
+      "lightning": 83,
+      "piercing": 83,
+      "slashing": 83
+    },
+    "weak_to": [
+      "fire"
+    ],
+    "resists": [
+      "cold"
+    ],
+    "skills": [
+      {
+        "name": "Insidious Parasite"
+      },
+      {
+        "name": "Life Siphon"
+      },
+      {
+        "name": "Malaise"
+      },
+      {
+        "name": "Necrotic Traversal"
+      },
+      {
+        "name": "Price of Failure"
+      },
+      {
+        "name": "Insidious Parasite",
+        "only": "during Defend Droknar's Forge (hard mode)"
+      },
+      {
+        "name": "Price of Failure",
+        "only": "during Defend Droknar's Forge (hard mode)"
+      },
+      {
+        "name": "Reckless Haste",
+        "only": "during Defend Droknar's Forge (hard mode)"
+      },
+      {
+        "name": "Shadow Strike",
+        "only": "during Defend Droknar's Forge (hard mode)"
+      },
+      {
+        "name": "Soul Barbs",
+        "only": "during Defend Droknar's Forge (hard mode)"
+      },
+      {
+        "name": "Spiteful Spirit",
+        "only": "during Defend Droknar's Forge (hard mode)"
+      },
+      {
+        "name": "Vampiric Gaze",
+        "only": "during Defend Droknar's Forge (hard mode)"
+      },
+      {
+        "name": "Well of Weariness",
+        "only": "during Defend Droknar's Forge (hard mode)"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Dark_Titan"
+  }
+}

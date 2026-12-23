@@ -1,0 +1,53 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Hydra",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [10, 24]
+    ],
+    "maps": [
+      "Ascalon Foothills",
+      "Diessa Lowlands",
+      "Dragon's Gullet",
+      "Flame Temple Corridor"
+    ],
+    "attributes": {
+      "Fire Magic": 11
+    },
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 42,
+      "cold": 56,
+      "earth": 56,
+      "fire": 56,
+      "lightning": 56,
+      "piercing": 42,
+      "slashing": 42
+    },
+    "creature": "Hydra",
+    "weak_to": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Inferno"
+      },
+      {
+        "name": "Meteor"
+      },
+      {
+        "name": "Phoenix",
+        "only": "hard mode"
+      },
+      {
+        "name": "Stun Immunity"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Hydra_(Ascalon)"
+  }
+}

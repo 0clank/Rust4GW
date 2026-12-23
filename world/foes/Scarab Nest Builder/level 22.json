@@ -1,0 +1,36 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Scarab Nest Builder",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [22, 26]
+    ],
+    "maps": [
+      "Prophet's Path"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 66
+    },
+    "creature": "Scarab",
+    "skills": [
+      {
+        "name": "Barbed Trap"
+      },
+      {
+        "name": "Distracting Shot"
+      },
+      {
+        "name": "Dust Trap"
+      },
+      {
+        "name": "Flame Trap"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Scarab_Nest_Builder"
+  }
+}

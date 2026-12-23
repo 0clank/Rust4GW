@@ -1,0 +1,59 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Mahgo Hydra",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Abaddon's Mouth",
+      "Burning Forest",
+      "Perdition Rock",
+      "The Fissure of Woe"
+    ],
+    "attributes": {
+      "Energy Storage": 12,
+      "Fire Magic": 15
+    },
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 71,
+      "cold": 91,
+      "earth": 91,
+      "fire": 91,
+      "lightning": 91,
+      "piercing": 71,
+      "slashing": 71
+    },
+    "creature": "Hydra",
+    "weak_to": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Fire Attunement"
+      },
+      {
+        "name": "Glyph of Renewal"
+      },
+      {
+        "name": "Inferno"
+      },
+      {
+        "name": "Meteor Shower"
+      },
+      {
+        "name": "Phoenix"
+      },
+      {
+        "name": "Stun Immunity"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Mahgo_Hydra"
+  }
+}

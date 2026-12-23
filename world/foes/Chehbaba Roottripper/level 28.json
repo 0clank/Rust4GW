@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Chehbaba Roottripper",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Mount Qinkai"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Ogre",
+    "skills": [
+      {
+        "name": "Charm Animal"
+      },
+      {
+        "name": "Predatory Bond"
+      },
+      {
+        "name": "Savage Pounce"
+      },
+      {
+        "name": "Trapper's Focus"
+      },
+      {
+        "name": "Viper's Nest"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Chehbaba_Roottripper"
+  }
+}

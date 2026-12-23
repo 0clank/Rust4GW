@@ -1,0 +1,21 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Reed Bog",
+  "campaign": "Prophecies",
+  "region": "Maguuma Jungle",
+  "type": "Explorable area",
+  "vanquish": 85,
+  "exits": [
+    "Ettin's Back",
+    "The Falls"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Reed_Bog",
+  "foes": [
+    {"name": "Maguuma Spider", "levels": [[16, 25]], "file": "Maguuma Spider/level 16.json"},
+    {"name": "Redwood Shepherd", "levels": [[19, 25]], "file": "Redwood Shepherd/level 19.json"},
+    {"name": "Life Pods", "levels": [[15, 25]], "file": "Life Pod/level 15.json"},
+    {"name": "Moss Scarab", "levels": [[12, 24], [16, 25]], "file": "Moss Scarab/level 12.json"},
+    {"name": "Jungle Troll", "levels": [[14, 24], [18, 25]], "file": "Jungle Troll/level 14.json"}
+  ]
+}

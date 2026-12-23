@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Winglord Caromi",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "The Black Curtain"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Tengu",
+    "skills": [
+      {
+        "name": "Distracting Shot"
+      },
+      {
+        "name": "Read the Wind"
+      },
+      {
+        "name": "Troll Unguent"
+      },
+      {
+        "name": "Whirling Defense"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Winglord_Caromi"
+  }
+}

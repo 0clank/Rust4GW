@@ -1,0 +1,37 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Vermin",
+    "model": null,
+    "profession": "assassin",
+    "levels": [
+      [18, 25]
+    ],
+    "maps": [
+      "Xaquang Skyway"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 64
+    },
+    "creature": "Vermin",
+    "skills": [
+      {
+        "name": "Death's Charge"
+      },
+      {
+        "name": "Entangling Asp"
+      },
+      {
+        "name": "Heart of Shadow",
+        "only": "hard mode"
+      },
+      {
+        "name": "Jagged Strike"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Vermin"
+  }
+}

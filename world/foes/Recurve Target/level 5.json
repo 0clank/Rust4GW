@@ -1,0 +1,23 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Recurve Target",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [5, 20],
+      [20, null]
+    ],
+    "maps": [
+      "Churrhir Fields",
+      "Isle of the Nameless",
+      "Isle of the Nameless (PvP)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "skills": [],
+    "source": "https://wiki.guildwars.com/wiki/Recurve_Target"
+  }
+}

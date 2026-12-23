@@ -1,0 +1,32 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Vrek Qwek Spek",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [14, 28]
+    ],
+    "maps": [
+      "Dragon's Gullet"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Hydra",
+    "skills": [
+      {
+        "name": "Inferno"
+      },
+      {
+        "name": "Meteor"
+      },
+      {
+        "name": "Stun Immunity"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Vrek_Qwek_Spek"
+  }
+}

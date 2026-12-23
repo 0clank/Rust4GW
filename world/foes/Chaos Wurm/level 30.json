@@ -1,0 +1,58 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Chaos Wurm",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [30, 32]
+    ],
+    "maps": [
+      "Scarred Earth",
+      "Seitung Harbor",
+      "The Courtyard",
+      "The Hall of Heroes",
+      "Tsumei Village"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 100,
+      "cold": 101,
+      "earth": 101,
+      "fire": 101,
+      "lightning": 101,
+      "piercing": 100,
+      "slashing": 100
+    },
+    "creature": "Wurm",
+    "skills": [
+      {
+        "name": "Earth Shaker",
+        "only": "Burrowing Chaos Wurms"
+      },
+      {
+        "name": "Irresistible Blow",
+        "only": "Burrowing Chaos Wurms"
+      },
+      {
+        "name": "Wary Stance",
+        "only": "Burrowing Chaos Wurms"
+      },
+      {
+        "name": "Natural Resistance",
+        "only": "Burrowing Chaos Wurms"
+      },
+      {
+        "name": "Natural Resistance",
+        "only": "Siege Chaos Wurms"
+      },
+      {
+        "name": "Wurm Siege",
+        "only": "Siege Chaos Wurms"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Chaos_Wurm"
+  }
+}

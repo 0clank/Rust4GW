@@ -1,0 +1,61 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Shiverpeak Longbow",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [8, 23]
+    ],
+    "maps": [
+      "Anvil Rock",
+      "Borlis Pass",
+      "Deldrimor Bowl",
+      "Ice Cliff Chasms",
+      "Traveler's Vale"
+    ],
+    "attributes": {
+      "Expertise": 7,
+      "Wilderness Survival": 5
+    },
+    "hard_attributes": {
+      "Marksmanship": 20,
+      "Wilderness Survival": 16
+    },
+    "armor": {
+      "blunt": 26,
+      "cold": 66,
+      "earth": 26,
+      "fire": 56,
+      "lightning": 56,
+      "piercing": 26,
+      "slashing": 26
+    },
+    "creature": "Centaur",
+    "weak_to": [
+      "earth"
+    ],
+    "resists": [
+      "cold",
+      "fire",
+      "lightning"
+    ],
+    "skills": [
+      {
+        "name": "Distracting Shot"
+      },
+      {
+        "name": "Power Shot",
+        "only": "hard mode"
+      },
+      {
+        "name": "Serpent's Quickness"
+      },
+      {
+        "name": "Winter"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Shiverpeak_Longbow"
+  }
+}

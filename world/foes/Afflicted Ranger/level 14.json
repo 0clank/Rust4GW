@@ -1,0 +1,184 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Afflicted Ranger",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [14, 24],
+      [20, 26],
+      [24, 26],
+      [26, 26]
+    ],
+    "maps": [
+      "Bukdek Byway",
+      "Dragon's Throat",
+      "Gyala Hatchery",
+      "Haiju Lagoon",
+      "Jaya Bluffs",
+      "Minister Cho's Estate",
+      "Morostav Trail",
+      "Pongmei Valley",
+      "Rhea's Crater",
+      "Shadow's Passage",
+      "Shenzun Tunnels",
+      "Silent Surf",
+      "Sunjiang District",
+      "Tahnnakai Temple",
+      "The Eternal Grove",
+      "The Undercity",
+      "The Undercity (Winds of Change)",
+      "Unwaking Waters",
+      "Vizunah Square",
+      "Zen Daijun"
+    ],
+    "attributes": {
+      "Wilderness Survival": 14
+    },
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 70,
+      "cold": 100,
+      "earth": 100,
+      "fire": 100,
+      "lightning": 100,
+      "piercing": 70,
+      "slashing": 70
+    },
+    "creature": "Afflicted",
+    "weak_to": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "note": "With the second profession warrior or elementalist. The armor is that at level 20.",
+    "skills": [
+      {
+        "name": "Broad Head Arrow",
+        "only": "level 14; hard mode"
+      },
+      {
+        "name": "Kindle Arrows",
+        "only": "level 14"
+      },
+      {
+        "name": "Throw Dirt",
+        "only": "level 14"
+      },
+      {
+        "name": "Afflicted Soul Explosion",
+        "only": "level 14"
+      },
+      {
+        "name": "Broad Head Arrow",
+        "only": "level 20"
+      },
+      {
+        "name": "Kindle Arrows",
+        "only": "level 20"
+      },
+      {
+        "name": "Marauder's Shot",
+        "only": "level 20"
+      },
+      {
+        "name": "Throw Dirt",
+        "only": "level 20"
+      },
+      {
+        "name": "Afflicted Soul Explosion",
+        "only": "level 20"
+      },
+      {
+        "name": "Broad Head Arrow",
+        "only": "level 24"
+      },
+      {
+        "name": "Kindle Arrows",
+        "only": "level 24"
+      },
+      {
+        "name": "Marauder's Shot",
+        "only": "level 24"
+      },
+      {
+        "name": "Throw Dirt",
+        "only": "level 24"
+      },
+      {
+        "name": "Troll Unguent",
+        "only": "level 24"
+      },
+      {
+        "name": "Afflicted Soul Explosion",
+        "only": "level 24"
+      },
+      {
+        "name": "Burning Arrow",
+        "only": "Burning Arrow"
+      },
+      {
+        "name": "Dryder's Defenses",
+        "only": "Burning Arrow"
+      },
+      {
+        "name": "Dual Shot",
+        "only": "Burning Arrow"
+      },
+      {
+        "name": "Favorable Winds",
+        "only": "Burning Arrow"
+      },
+      {
+        "name": "Healing Spring",
+        "only": "Burning Arrow"
+      },
+      {
+        "name": "Ignite Arrows",
+        "only": "Burning Arrow"
+      },
+      {
+        "name": "Conjure Flame",
+        "only": "Burning Arrow"
+      },
+      {
+        "name": "Plague Spring",
+        "only": "Burning Arrow"
+      },
+      {
+        "name": "Frenzy",
+        "only": "Melandru's Shot"
+      },
+      {
+        "name": "Antidote Signet",
+        "only": "Melandru's Shot"
+      },
+      {
+        "name": "Apply Poison",
+        "only": "Melandru's Shot"
+      },
+      {
+        "name": "Distracting Shot",
+        "only": "Melandru's Shot"
+      },
+      {
+        "name": "Melandru's Shot",
+        "only": "Melandru's Shot"
+      },
+      {
+        "name": "Savage Shot",
+        "only": "Melandru's Shot"
+      },
+      {
+        "name": "Troll Unguent",
+        "only": "Melandru's Shot"
+      },
+      {
+        "name": "Plague Spring",
+        "only": "Melandru's Shot"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Afflicted_Ranger"
+  }
+}

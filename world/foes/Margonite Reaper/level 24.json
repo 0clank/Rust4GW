@@ -1,0 +1,71 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Margonite Reaper",
+    "model": null,
+    "profession": "dervish",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Depths of Madness",
+      "Domain of Pain",
+      "Domain of Secrets",
+      "Dzagonur Bastion",
+      "Forum Highlands",
+      "Gate of Desolation",
+      "Gate of Madness",
+      "Grand Court of Sebelkeh",
+      "Jennur's Horde",
+      "Joko's Domain",
+      "Nightfallen Garden",
+      "Nightfallen Jahai",
+      "Nundu Bay",
+      "Poisoned Outcrops",
+      "The Alkali Pan",
+      "The Mirror of Lyss",
+      "The Ruptured Heart",
+      "The Shadow Nexus",
+      "The Shattered Ravines",
+      "The Sulfurous Wastes",
+      "Turai's Procession",
+      "Vehtendi Valley",
+      "Yatendi Canyons"
+    ],
+    "attributes": {
+      "Wind Prayers": 15
+    },
+    "hard_attributes": {
+      "Wind Prayers": 20
+    },
+    "armor": {
+      "all": 82
+    },
+    "creature": "Demon",
+    "skills": [
+      {
+        "name": "Arcane Zeal"
+      },
+      {
+        "name": "Faithful Intervention"
+      },
+      {
+        "name": "Mystic Healing"
+      },
+      {
+        "name": "Mystic Twister"
+      },
+      {
+        "name": "Vow of Piety"
+      },
+      {
+        "name": "Abaddon's Chosen"
+      },
+      {
+        "name": "Abaddon's Favor"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Margonite_Reaper"
+  }
+}

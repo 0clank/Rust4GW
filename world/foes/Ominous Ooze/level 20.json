@@ -1,0 +1,71 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Ominous Ooze",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Arachni's Haunt",
+      "Catacombs of Kathandrax",
+      "Heart of the Shiverpeaks",
+      "Ooze Pit",
+      "Rragar's Menagerie",
+      "Vloxen Excavations"
+    ],
+    "attributes": {
+      "Death Magic": 15,
+      "Soul Reaping": 15
+    },
+    "hard_attributes": {
+      "Death Magic": 20,
+      "Soul Reaping": 20
+    },
+    "armor": {
+      "blunt": 80,
+      "cold": 60,
+      "earth": 60,
+      "fire": 60,
+      "lightning": 60,
+      "piercing": 80,
+      "slashing": 80
+    },
+    "creature": "Jelly",
+    "fleshy": false,
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Consume Corpse"
+      },
+      {
+        "name": "Putrid Explosion"
+      },
+      {
+        "name": "Signet of Sorrow"
+      },
+      {
+        "name": "Verata's Aura"
+      },
+      {
+        "name": "Vile Touch"
+      },
+      {
+        "name": "Wail of Doom"
+      },
+      {
+        "name": "Ooze Combination"
+      },
+      {
+        "name": "Ooze Division"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Ominous_Ooze"
+  }
+}

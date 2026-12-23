@@ -1,0 +1,40 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Duke Holtz Lutgardis",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [10, null],
+      [20, null]
+    ],
+    "maps": [
+      "Drazach Thicket",
+      "Lutgardis Conservatory"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Bestial Fury"
+      },
+      {
+        "name": "Melandru's Shot"
+      },
+      {
+        "name": "Pin Down"
+      },
+      {
+        "name": "Power Shot"
+      },
+      {
+        "name": "Sundering Attack"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Duke_Holtz_Lutgardis"
+  }
+}

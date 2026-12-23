@@ -1,0 +1,50 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Fanged Iboga",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [1, 22],
+      [6, 23],
+      [10, 24]
+    ],
+    "maps": [
+      "Cliffs of Dohjok",
+      "Fahranur, The First City",
+      "Issnur Isles",
+      "Jokanur Diggings",
+      "Mehtani Keys",
+      "Panjiang Peninsula",
+      "Plains of Jarin",
+      "Zehlon Reach"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Illusion Magic": 20
+    },
+    "armor": {
+      "all": 32
+    },
+    "creature": "Plant",
+    "note": "The armor is that at level 10.",
+    "skills": [
+      {
+        "name": "Conjure Phantasm",
+        "only": "24"
+      },
+      {
+        "name": "Crippling Anguish",
+        "only": "elite; hard mode"
+      },
+      {
+        "name": "Imagined Burden"
+      },
+      {
+        "name": "Soothing Images"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Fanged_Iboga"
+  }
+}

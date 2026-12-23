@@ -1,0 +1,47 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Hidesplitter",
+    "model": null,
+    "profession": "paragon",
+    "levels": [
+      [29, 32]
+    ],
+    "maps": [
+      "Rragar's Menagerie"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 121
+    },
+    "boss": true,
+    "creature": "Fleshreaver",
+    "skills": [
+      {
+        "name": "Mighty Throw"
+      },
+      {
+        "name": "Stunning Strike"
+      },
+      {
+        "name": "Unblockable Throw"
+      },
+      {
+        "name": "Vicious Attack"
+      },
+      {
+        "name": "Wild Throw"
+      },
+      {
+        "name": "Stun on Critical Hit",
+        "only": "When Rragar Maneater is dead"
+      },
+      {
+        "name": "The Sniper's Spear"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Hidesplitter"
+  }
+}

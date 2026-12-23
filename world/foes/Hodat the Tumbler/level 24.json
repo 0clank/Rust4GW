@@ -1,0 +1,42 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Hodat the Tumbler",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Dalada Uplands"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Elemental",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Backbreaker"
+      },
+      {
+        "name": "Belly Smash"
+      },
+      {
+        "name": "Crude Swing"
+      },
+      {
+        "name": "Distracting Blow"
+      },
+      {
+        "name": "Healing Signet"
+      },
+      {
+        "name": "Mokele Smash"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Hodat_the_Tumbler"
+  }
+}

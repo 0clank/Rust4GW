@@ -1,0 +1,65 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Skeletal Hound",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [20, 26],
+      [21, 26],
+      [22, 26],
+      [23, 26],
+      [24, 26]
+    ],
+    "maps": [
+      "Bloodstone Caves",
+      "Finding the Bloodstone",
+      "Heart of the Shiverpeaks",
+      "Shards of Orr"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 60,
+      "cold": 80,
+      "earth": 80,
+      "fire": 80,
+      "lightning": 80,
+      "piercing": 120,
+      "slashing": 100
+    },
+    "creature": "Skeleton",
+    "fleshy": false,
+    "weak_to": [
+      "blunt",
+      "holy"
+    ],
+    "resists": [
+      "piercing",
+      "slashing"
+    ],
+    "note": "The armor is that at level 20.",
+    "skills": [
+      {
+        "name": "Endure Pain"
+      },
+      {
+        "name": "Enraging Charge"
+      },
+      {
+        "name": "Gash"
+      },
+      {
+        "name": "Hamstring"
+      },
+      {
+        "name": "Sever Artery"
+      },
+      {
+        "name": "Skull Crack"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Skeletal_Hound"
+  }
+}

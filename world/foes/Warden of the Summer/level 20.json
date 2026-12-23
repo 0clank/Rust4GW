@@ -1,0 +1,41 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Warden of the Summer",
+    "model": null,
+    "profession": "ritualist",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Arborstone",
+      "Drazach Thicket",
+      "Ferndale",
+      "Melandru's Hope",
+      "The Eternal Grove"
+    ],
+    "attributes": {
+      "Spawning Power": 0
+    },
+    "hard_attributes": {
+      "Spawning Power": 16
+    },
+    "armor": {
+      "all": 60
+    },
+    "creature": "Warden",
+    "skills": [
+      {
+        "name": "Consume Soul"
+      },
+      {
+        "name": "Spirit Light"
+      },
+      {
+        "name": "Splinter Weapon"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Warden_of_the_Summer"
+  }
+}

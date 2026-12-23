@@ -1,0 +1,52 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Eri, Heart of Fire",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Bukdek Byway (Winds of Change)",
+      "Shenzun Tunnels (Winds of Change)",
+      "The Final Confrontation"
+    ],
+    "attributes": {
+      "Fire Magic": 15
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "note": "With the second profession assassin.",
+    "skills": [
+      {
+        "name": "Double Dragon"
+      },
+      {
+        "name": "Fire Attunement"
+      },
+      {
+        "name": "Fireball"
+      },
+      {
+        "name": "Glowing Gaze"
+      },
+      {
+        "name": "Glyph of Restoration"
+      },
+      {
+        "name": "Liquid Flame"
+      },
+      {
+        "name": "Enduring Toxin"
+      },
+      {
+        "name": "Mark of Death"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Eri,_Heart_of_Fire"
+  }
+}

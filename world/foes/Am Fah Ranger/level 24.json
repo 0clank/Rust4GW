@@ -1,0 +1,70 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Am Fah Ranger",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Bejunkan Pier",
+      "Bukdek Byway (Winds of Change)",
+      "Kaineng Center",
+      "Nahpui Quarter",
+      "Pongmei Valley (Winds of Change)",
+      "Shadow's Passage (Winds of Change)",
+      "Shenzun Tunnels (Winds of Change)",
+      "Sunjiang District (Winds of Change)",
+      "The Marketplace",
+      "The Undercity (Winds of Change)",
+      "Xaquang Skyway"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 82,
+      "cold": 112,
+      "earth": 112,
+      "fire": 112,
+      "lightning": 112,
+      "piercing": 82,
+      "slashing": 82
+    },
+    "creature": "Human",
+    "weak_to": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "note": "With the second profession elementalist.",
+    "skills": [
+      {
+        "name": "Body Shot"
+      },
+      {
+        "name": "Crossfire"
+      },
+      {
+        "name": "Glass Arrows"
+      },
+      {
+        "name": "Keen Arrow"
+      },
+      {
+        "name": "Sloth Hunter's Shot"
+      },
+      {
+        "name": "Lightning Reflexes"
+      },
+      {
+        "name": "Conjure Lightning"
+      },
+      {
+        "name": "Shell Shock"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Am_Fah_Ranger"
+  }
+}

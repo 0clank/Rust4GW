@@ -1,0 +1,51 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Reisen the Phoenix",
+    "model": null,
+    "profession": "ritualist",
+    "levels": [
+      [26, 30]
+    ],
+    "maps": [
+      "Dragon's Throat",
+      "Kaineng Center",
+      "Shadow's Passage (Winds of Change)",
+      "Violence in the Streets"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "note": "With the second profession elementalist.",
+    "skills": [
+      {
+        "name": "Glyph of Restoration"
+      },
+      {
+        "name": "Meteor"
+      },
+      {
+        "name": "Phoenix"
+      },
+      {
+        "name": "Teinai's Heat"
+      },
+      {
+        "name": "Agony"
+      },
+      {
+        "name": "Signet of Spirits"
+      },
+      {
+        "name": "Spirit Rift"
+      },
+      {
+        "name": "Spirit Siphon"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Reisen_the_Phoenix"
+  }
+}

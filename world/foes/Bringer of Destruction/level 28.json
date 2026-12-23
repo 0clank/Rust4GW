@@ -1,0 +1,44 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Bringer of Destruction",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Genius Operated Living Enchanted Manifestation"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Destroyer",
+    "skills": [
+      {
+        "name": "Counterattack"
+      },
+      {
+        "name": "Leviathan's Sweep"
+      },
+      {
+        "name": "Power Attack"
+      },
+      {
+        "name": "Protector's Strike"
+      },
+      {
+        "name": "Skull Crack"
+      },
+      {
+        "name": "Burning Immunity"
+      },
+      {
+        "name": "Spawn Pods"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Bringer_of_Destruction"
+  }
+}

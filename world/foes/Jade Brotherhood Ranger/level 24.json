@@ -1,0 +1,66 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Jade Brotherhood Ranger",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Bukdek Byway (Winds of Change)",
+      "Dragon's Throat",
+      "Kaineng Center",
+      "Seitung Harbor",
+      "Shadow's Passage (Winds of Change)",
+      "Wajjun Bazaar",
+      "Xaquang Skyway"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 82,
+      "cold": 112,
+      "earth": 112,
+      "fire": 112,
+      "lightning": 112,
+      "piercing": 82,
+      "slashing": 82
+    },
+    "creature": "Human",
+    "weak_to": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "note": "With the second profession assassin.",
+    "skills": [
+      {
+        "name": "Apply Poison"
+      },
+      {
+        "name": "Burning Arrow"
+      },
+      {
+        "name": "Hunter's Shot"
+      },
+      {
+        "name": "Pin Down"
+      },
+      {
+        "name": "Troll Unguent"
+      },
+      {
+        "name": "Mark of Death"
+      },
+      {
+        "name": "Signet of Deadly Corruption"
+      },
+      {
+        "name": "Signet of Toxic Shock"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Jade_Brotherhood_Ranger"
+  }
+}

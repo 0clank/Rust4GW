@@ -1,0 +1,68 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Galrath",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [20, 29]
+    ],
+    "maps": [
+      "Kessex Peak"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "note": "With the second profession elementalist.",
+    "skills": [
+      {
+        "name": "Cyclone Axe",
+        "only": "level 20 (29), during Villainy of Galrath"
+      },
+      {
+        "name": "Dismember",
+        "only": "level 20 (29), during Villainy of Galrath"
+      },
+      {
+        "name": "Healing Signet",
+        "only": "level 20 (29), during Villainy of Galrath"
+      },
+      {
+        "name": "Wild Blow",
+        "only": "level 20 (29), during Villainy of Galrath"
+      },
+      {
+        "name": "\"For Great Justice!\"",
+        "only": "level 40, during Villainy of Galrath (hard mode quest)"
+      },
+      {
+        "name": "Bonetti's Defense",
+        "only": "level 40, during Villainy of Galrath (hard mode quest)"
+      },
+      {
+        "name": "Galrath Slash",
+        "only": "level 40, during Villainy of Galrath (hard mode quest)"
+      },
+      {
+        "name": "Hundred Blades",
+        "only": "level 40, during Villainy of Galrath (hard mode quest)"
+      },
+      {
+        "name": "Lion's Comfort",
+        "only": "level 40, during Villainy of Galrath (hard mode quest)"
+      },
+      {
+        "name": "Ward Against Elements",
+        "only": "level 40, during Villainy of Galrath (hard mode quest)"
+      },
+      {
+        "name": "Ward Against Foes",
+        "only": "level 40, during Villainy of Galrath (hard mode quest)"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Galrath"
+  }
+}

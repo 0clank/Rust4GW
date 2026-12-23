@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Zealot Sheoli",
+    "model": null,
+    "profession": "dervish",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Nundu Bay"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Demon",
+    "skills": [
+      {
+        "name": "Arcane Zeal"
+      },
+      {
+        "name": "Faithful Intervention"
+      },
+      {
+        "name": "Mystic Healing"
+      },
+      {
+        "name": "Mystic Twister"
+      },
+      {
+        "name": "Vow of Piety"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Zealot_Sheoli"
+  }
+}

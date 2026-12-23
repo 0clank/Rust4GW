@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Mok Waagwaag",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [6, 26]
+    ],
+    "maps": [
+      "Old Ascalon"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Grawl",
+    "skills": [
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Conjure Flame"
+      },
+      {
+        "name": "Fireball"
+      },
+      {
+        "name": "Lava Font"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Mok_Waagwaag"
+  }
+}

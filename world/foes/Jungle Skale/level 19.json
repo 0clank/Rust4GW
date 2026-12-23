@@ -1,0 +1,45 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Jungle Skale",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [19, 25]
+    ],
+    "maps": [
+      "Mamnoon Lagoon",
+      "Tangle Root",
+      "The Falls"
+    ],
+    "attributes": {
+      "Blood Magic": 14
+    },
+    "hard_attributes": {
+      "Blood Magic": 20,
+      "Curses": 16,
+      "Death Magic": 5
+    },
+    "armor": {
+      "all": 57
+    },
+    "creature": "Skale",
+    "skills": [
+      {
+        "name": "Deathly Swarm",
+        "only": "hard mode"
+      },
+      {
+        "name": "Defile Flesh"
+      },
+      {
+        "name": "Rotting Flesh"
+      },
+      {
+        "name": "Strip Enchantment"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Jungle_Skale"
+  }
+}

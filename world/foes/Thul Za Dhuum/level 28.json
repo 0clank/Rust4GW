@@ -1,0 +1,50 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Thul Za Dhuum",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Chaos Planes",
+      "The Underworld"
+    ],
+    "attributes": {
+      "Domination Magic": 16
+    },
+    "hard_attributes": {
+      "Domination Magic": 20
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Ghost",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Cry of Frustration"
+      },
+      {
+        "name": "Diversion"
+      },
+      {
+        "name": "Drain Enchantment"
+      },
+      {
+        "name": "Power Block"
+      },
+      {
+        "name": "Shatter Enchantment"
+      },
+      {
+        "name": "Signet of Humility"
+      },
+      {
+        "name": "Wastrel's Worry"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Thul_Za_Dhuum"
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Dzabel Land Guardian",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "The Floodplain of Mahnkelon"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Heket",
+    "skills": [
+      {
+        "name": "Charm Animal"
+      },
+      {
+        "name": "Ferocious Strike"
+      },
+      {
+        "name": "Heket's Rampage"
+      },
+      {
+        "name": "Maiming Strike"
+      },
+      {
+        "name": "Scavenger Strike"
+      },
+      {
+        "name": "Troll Unguent"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Dzabel_Land_Guardian"
+  }
+}

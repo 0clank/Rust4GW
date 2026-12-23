@@ -1,0 +1,36 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Graf Wask Derg",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [26, 30]
+    ],
+    "maps": [
+      "Diviner's Ascent",
+      "Salt Flats",
+      "The Arid Sea",
+      "The Scar",
+      "Vulture Drifts"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Hydra",
+    "skills": [
+      {
+        "name": "Endure Pain"
+      },
+      {
+        "name": "Mighty Blow"
+      },
+      {
+        "name": "Wary Stance"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Graf_Wask_Derg"
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Island Guardian",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Boreas Seabed",
+      "Maishang Hills",
+      "Mount Qinkai",
+      "Pongmei Valley",
+      "Pongmei Valley (Winds of Change)"
+    ],
+    "attributes": {
+      "Smiting Prayers": 16
+    },
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 124,
+      "cold": 124,
+      "earth": 124,
+      "fire": 84,
+      "lightning": 124,
+      "piercing": 124,
+      "slashing": 84
+    },
+    "creature": "Plant",
+    "weak_to": [
+      "fire",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Divine Intervention"
+      },
+      {
+        "name": "Healing Breeze"
+      },
+      {
+        "name": "Healing Seed"
+      },
+      {
+        "name": "Signet of Judgment"
+      },
+      {
+        "name": "Spear of Light"
+      },
+      {
+        "name": "Resurrect"
+      },
+      {
+        "name": "Stun Immunity"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Island_Guardian"
+  }
+}

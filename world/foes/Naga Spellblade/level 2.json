@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Naga Spellblade",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [2, 22]
+    ],
+    "maps": [
+      "Kinya Province",
+      "Kinya Province (Winds of Change)",
+      "Panjiang Peninsula",
+      "Sunqua Vale"
+    ],
+    "attributes": {
+      "Water Magic": 4
+    },
+    "hard_attributes": {
+      "Water Magic": 18
+    },
+    "armor": {
+      "all": 7
+    },
+    "creature": "Naga",
+    "skills": [
+      {
+        "name": "Arc Lightning"
+      },
+      {
+        "name": "Shatterstone",
+        "only": "hard mode"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Naga_Spellblade"
+  }
+}

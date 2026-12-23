@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Sensali Blood",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [5, 23]
+    ],
+    "maps": [
+      "Sunqua Vale"
+    ],
+    "attributes": {
+      "Curses": 7
+    },
+    "hard_attributes": {
+      "Curses": 20
+    },
+    "armor": {
+      "all": 16
+    },
+    "creature": "Tengu",
+    "skills": [
+      {
+        "name": "Enfeebling Touch"
+      },
+      {
+        "name": "Faintheartedness"
+      },
+      {
+        "name": "Wail of Doom",
+        "only": "hard mode"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Sensali_Blood"
+  }
+}

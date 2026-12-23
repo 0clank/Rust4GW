@@ -1,0 +1,44 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Stone Fury",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [8, 23],
+      [10, 24]
+    ],
+    "maps": [
+      "Ascalon Foothills",
+      "Dalada Uplands",
+      "Diessa Lowlands",
+      "Tunnels of the Forsaken"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 18
+    },
+    "creature": "Elemental",
+    "fleshy": false,
+    "note": "The armor is that at level 8.",
+    "skills": [
+      {
+        "name": "Earthquake",
+        "only": "hard mode"
+      },
+      {
+        "name": "Eruption"
+      },
+      {
+        "name": "Glyph of Energy",
+        "only": "hard mode"
+      },
+      {
+        "name": "Ward Against Melee"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Stone_Fury"
+  }
+}

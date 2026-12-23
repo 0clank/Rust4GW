@@ -1,0 +1,42 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Faze Magekiller",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [24, 24]
+    ],
+    "maps": [
+      "Cathedral of Flames"
+    ],
+    "attributes": {
+      "Domination Magic": 15
+    },
+    "hard_attributes": {
+      "Domination Magic": 15
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Charr",
+    "skills": [
+      {
+        "name": "Chaos Storm"
+      },
+      {
+        "name": "Energy Burn"
+      },
+      {
+        "name": "Power Block"
+      },
+      {
+        "name": "Power Spike"
+      },
+      {
+        "name": "Shatter Enchantment"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Faze_Magekiller"
+  }
+}

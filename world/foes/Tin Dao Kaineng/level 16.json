@@ -1,0 +1,32 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Tin Dao Kaineng",
+    "model": null,
+    "profession": "ritualist",
+    "levels": [
+      [16, 28]
+    ],
+    "maps": [
+      "Haiju Lagoon"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Naga",
+    "skills": [
+      {
+        "name": "Spirit Burn"
+      },
+      {
+        "name": "Spirit Rift"
+      },
+      {
+        "name": "Union"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Tin_Dao_Kaineng"
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Geck the Coldblooded",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [15, 28]
+    ],
+    "maps": [
+      "North Kryta Province"
+    ],
+    "attributes": {
+      "Blood Magic": 8
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Skale",
+    "skills": [
+      {
+        "name": "Demonic Flesh"
+      },
+      {
+        "name": "Life Siphon"
+      },
+      {
+        "name": "Price of Failure"
+      },
+      {
+        "name": "Soul Barbs"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Geck_the_Coldblooded"
+  }
+}

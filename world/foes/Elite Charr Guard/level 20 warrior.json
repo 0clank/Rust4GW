@@ -1,0 +1,54 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Elite Charr Guard",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Assault on the Stronghold"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 116,
+      "cold": 96,
+      "earth": 96,
+      "fire": 96,
+      "lightning": 96,
+      "piercing": 116,
+      "slashing": 116
+    },
+    "creature": "Charr",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "note": "With the second profession elementalist.",
+    "skills": [
+      {
+        "name": "\"Charge!\""
+      },
+      {
+        "name": "Deadly Riposte"
+      },
+      {
+        "name": "Healing Signet"
+      },
+      {
+        "name": "Lion's Comfort"
+      },
+      {
+        "name": "Savage Slash"
+      },
+      {
+        "name": "Conjure Flame"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Elite_Charr_Guard_(warrior)"
+  }
+}

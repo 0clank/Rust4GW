@@ -1,0 +1,46 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Daisuke Crimson Edge",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [24, null]
+    ],
+    "maps": [
+      "Sunjiang District (Winds of Change)",
+      "The Final Confrontation"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "note": "With the second profession mesmer.",
+    "skills": [
+      {
+        "name": "\"You Will Die!\""
+      },
+      {
+        "name": "Counterattack"
+      },
+      {
+        "name": "Crippling Slash"
+      },
+      {
+        "name": "Disarm"
+      },
+      {
+        "name": "Gash"
+      },
+      {
+        "name": "Hamstring"
+      },
+      {
+        "name": "Epidemic"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Daisuke_Crimson_Edge"
+  }
+}

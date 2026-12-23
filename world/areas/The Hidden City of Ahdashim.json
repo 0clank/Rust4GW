@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "The Hidden City of Ahdashim",
+  "campaign": "Nightfall",
+  "region": "Vabbi",
+  "type": "Explorable area",
+  "vanquish": 231,
+  "exits": [
+    "Dasha Vestibule"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/The_Hidden_City_of_Ahdashim",
+  "foes": [
+    {"name": "Cobalt Mokele", "levels": [[24, 26]], "file": "Cobalt Mokele/level 24.json"},
+    {"name": "Behemoth Gravebane", "levels": [[24, 26]], "file": "Behemoth Gravebane/level 20.json"},
+    {"name": "Cobalt Shrieker", "levels": [[24, 26]], "file": "Cobalt Shrieker/level 24.json"},
+    {"name": "Scytheclaw Behemoth", "levels": [[24, 26]], "file": "Scytheclaw Behemoth/level 24.json"},
+    {"name": "Roaring Ether", "levels": [[24, 26]], "file": "Roaring Ether/level 20 Vabbi.json"},
+    {"name": "Ruby Djinn", "levels": [[24, 26]], "file": "Ruby Djinn/level 24.json"},
+    {"name": "Diamond Djinn", "levels": [[24, 26]], "file": "Diamond Djinn/level 24.json"},
+    {"name": "Sapphire Djinn", "levels": [[24, 26]], "file": "Sapphire Djinn/level 24.json"},
+    {"name": "Stoneaxe Heket", "levels": [[24, 26]], "file": "Stoneaxe Heket/level 21.json"},
+    {"name": "Blue Tongue Heket", "levels": [[24, 26]], "file": "Blue Tongue Heket/level 21.json"},
+    {"name": "Blood Cowl Heket", "levels": [[24, 26]], "file": "Blood Cowl Heket/level 21.json"},
+    {"name": "Rain Beetle", "levels": [[20, 26]], "file": "Rain Beetle/level 20-24.json"},
+    {"name": "Rock Beetle", "levels": [[20, 26]], "file": "Rock Beetle/level 20.json"},
+    {"name": "Storm Jacaranda", "levels": [[22, 26]], "file": "Storm Jacaranda/level 22.json"},
+    {"name": "Enchanted Brambles", "levels": [[22, 26]], "file": "Enchanted Brambles/level 22.json"},
+    {"name": "Whistling Thornbrush", "levels": [[22, 26]], "file": "Whistling Thornbrush/level 22.json"},
+    {"name": "Yammirvu, Ether Guardian", "levels": [[28, 30]], "boss": true, "file": "Yammirvu Ether Guardian/level 28.json"},
+    {"name": "Shakor Firespear", "levels": [[28, 30]], "boss": true, "file": "Shakor Firespear/level 28.json"},
+    {"name": "Leilon, Tranquil Water", "levels": [[28, 30]], "boss": true, "file": "Leilon Tranquil Water/level 28.json"},
+    {"name": "Tenshek Roundbody", "levels": [[28, 30]], "boss": true, "file": "Tenshek Roundbody/level 28.json"}
+  ]
+}

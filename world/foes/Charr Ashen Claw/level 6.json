@@ -1,0 +1,56 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Charr Ashen Claw",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [6, 23],
+      [8, 23]
+    ],
+    "maps": [
+      "Diessa Lowlands",
+      "Dragon's Gullet",
+      "Eastern Frontier",
+      "Flame Temple Corridor",
+      "Forsaken Tunnels",
+      "Fort Ranik",
+      "Nolani Academy",
+      "Norrhart Domains",
+      "Ruins of Surmia",
+      "The Breach",
+      "The Great Northern Wall",
+      "The Northlands"
+    ],
+    "attributes": {
+      "Blood Magic": 0,
+      "Curses": 3,
+      "Soul Reaping": 8
+    },
+    "hard_attributes": {
+      "Blood Magic": 19,
+      "Curses": 16
+    },
+    "armor": {
+      "all": 26
+    },
+    "note": "The armor is that at level 8.",
+    "skills": [
+      {
+        "name": "Faintheartedness"
+      },
+      {
+        "name": "Life Siphon"
+      },
+      {
+        "name": "Lingering Curse",
+        "only": "hard mode"
+      },
+      {
+        "name": "Mark of Pain"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Charr_Ashen_Claw"
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Meril Stoneweaver",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Arborstone"
+    ],
+    "attributes": {
+      "Smiting Prayers": 16
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Elemental",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Reversal of Fortune"
+      },
+      {
+        "name": "Shield of Regeneration"
+      },
+      {
+        "name": "Signet of Rage"
+      },
+      {
+        "name": "Smite Hex"
+      },
+      {
+        "name": "Spirit Bond"
+      },
+      {
+        "name": "Stun Immunity"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Meril_Stoneweaver"
+  }
+}

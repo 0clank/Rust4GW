@@ -1,0 +1,41 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Depleted Echo",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [20, null]
+    ],
+    "maps": [
+      "Tunnels of the Forsaken"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Ghost",
+    "fleshy": false,
+    "weak_to": [
+      "holy"
+    ],
+    "skills": [
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Enervating Charge"
+      },
+      {
+        "name": "Lightning Bolt"
+      },
+      {
+        "name": "Lightning Orb"
+      },
+      {
+        "name": "Rust"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Depleted_Echo"
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Stone Summit Priest",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Bukdek Byway (Winds of Change)",
+      "Slavers' Exile",
+      "Vloxen Excavations"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 71
+    },
+    "creature": "Dwarf",
+    "note": "With the second profession elementalist or dervish.",
+    "skills": [
+      {
+        "name": "Dwayna's Kiss"
+      },
+      {
+        "name": "Heal Party"
+      },
+      {
+        "name": "Healer's Boon"
+      },
+      {
+        "name": "Healing Ribbon"
+      },
+      {
+        "name": "Healing Touch"
+      },
+      {
+        "name": "Signet of Rejuvenation"
+      },
+      {
+        "name": "Glyph of Lesser Energy"
+      },
+      {
+        "name": "Divine Intervention",
+        "only": "during Winds of Change"
+      },
+      {
+        "name": "Divine Spirit",
+        "only": "during Winds of Change"
+      },
+      {
+        "name": "Healing Hands",
+        "only": "during Winds of Change"
+      },
+      {
+        "name": "Healing Ribbon",
+        "only": "during Winds of Change"
+      },
+      {
+        "name": "Orison of Healing",
+        "only": "during Winds of Change"
+      },
+      {
+        "name": "Words of Comfort",
+        "only": "during Winds of Change"
+      },
+      {
+        "name": "Conviction",
+        "only": "during Winds of Change"
+      },
+      {
+        "name": "Fleeting Stability",
+        "only": "during Winds of Change"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Stone_Summit_Priest"
+  }
+}

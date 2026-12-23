@@ -1,0 +1,44 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Aaliyah the Deceiver",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [28, null]
+    ],
+    "maps": [
+      "Scarred Psyche"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Mummy",
+    "weak_to": [
+      "holy"
+    ],
+    "skills": [
+      {
+        "name": "Cry of Frustration"
+      },
+      {
+        "name": "Ether Feast"
+      },
+      {
+        "name": "Mantra of Recovery"
+      },
+      {
+        "name": "Overload"
+      },
+      {
+        "name": "Spiritual Pain"
+      },
+      {
+        "name": "Wastrel's Demise"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Aaliyah_the_Deceiver"
+  }
+}

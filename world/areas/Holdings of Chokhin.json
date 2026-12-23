@@ -1,0 +1,31 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Holdings of Chokhin",
+  "campaign": "Nightfall",
+  "region": "Vabbi",
+  "type": "Explorable area",
+  "vanquish": 234,
+  "exits": [
+    "Mihanu Township",
+    "Vehjin Mines"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Holdings_of_Chokhin",
+  "foes": [
+    {"name": "Bull Trainer Giant", "levels": [[24, 26]], "file": "Bull Trainer Giant/level 24.json"},
+    {"name": "Skree Griffin", "levels": [[24, 26]], "file": "Skree Griffin/level 24.json"},
+    {"name": "Skree Raider", "levels": [[24, 26]], "file": "Skree Raider/level 24.json"},
+    {"name": "Skree Singer", "levels": [[24, 26]], "file": "Skree Singer/level 24.json"},
+    {"name": "Skree Tracker", "levels": [[24, 26]], "file": "Skree Tracker/level 24.json"},
+    {"name": "Rain Beetle", "levels": [[20, 26], [24, 26]], "file": "Rain Beetle/level 20-24.json"},
+    {"name": "Rock Beetle", "levels": [[20, 26]], "file": "Rock Beetle/level 20.json"},
+    {"name": "Hunting Minotaur", "levels": [[22, 26]], "file": "Hunting Minotaur/level 22.json"},
+    {"name": "Enchanted Brambles", "levels": [[22, 26]], "file": "Enchanted Brambles/level 22.json"},
+    {"name": "Storm Jacaranda", "levels": [[22, 26]], "file": "Storm Jacaranda/level 22.json"},
+    {"name": "Whistling Thornbrush", "levels": [[22, 26]], "file": "Whistling Thornbrush/level 22.json"},
+    {"name": "Hanchor Trueblade", "levels": [[28, 30]], "boss": true, "file": "Hanchor Trueblade/level 28.json"},
+    {"name": "Tenezel the Quick", "levels": [[28, 30]], "boss": true, "file": "Tenezel the Quick/level 28.json"},
+    {"name": "Banor Greenbranch", "levels": [[28, 30]], "boss": true, "file": "Banor Greenbranch/level 26.json"},
+    {"name": "Setikor Fireflower", "levels": [[28, 30]], "boss": true, "file": "Setikor Fireflower/level 28.json"}
+  ]
+}

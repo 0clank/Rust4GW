@@ -1,0 +1,60 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Pinesoul",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Frozen Forest",
+      "Grenth's Footprint",
+      "Ice Caves of Sorrow",
+      "Ice Floe",
+      "Lornar's Pass",
+      "Mineral Springs",
+      "Spearhead Peak"
+    ],
+    "attributes": {
+      "Wilderness Survival": 12
+    },
+    "hard_attributes": {
+      "Wilderness Survival": 20
+    },
+    "armor": {
+      "blunt": 112,
+      "cold": 112,
+      "earth": 112,
+      "fire": 72,
+      "lightning": 112,
+      "piercing": 112,
+      "slashing": 72
+    },
+    "creature": "Plant",
+    "weak_to": [
+      "fire",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Barbed Trap"
+      },
+      {
+        "name": "Determined Shot"
+      },
+      {
+        "name": "Muddy Terrain"
+      },
+      {
+        "name": "Spike Trap",
+        "only": "hard mode"
+      },
+      {
+        "name": "Stun Immunity"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Pinesoul"
+  }
+}

@@ -9,9 +9,9 @@
       [20, 26]
     ],
     "maps": [
+      "Against the Charr",
       "Dalada Uplands",
-      "Grothmar Wardowns",
-      "Against the Charr"
+      "Grothmar Wardowns"
     ],
     "attributes": {
       "Smiting Prayers": 14
@@ -22,6 +22,7 @@
     "armor": {
       "all": 60
     },
+    "creature": "Insect",
     "skills": [
       {
         "name": "Ethereal Light"

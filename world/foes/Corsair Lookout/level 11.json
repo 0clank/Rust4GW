@@ -1,0 +1,55 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Corsair Lookout",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [11, 24]
+    ],
+    "maps": [
+      "Caverns Below Kamadan",
+      "Cliffs of Dohjok",
+      "Issnur Isles",
+      "Lahtenda Bog",
+      "Mehtani Keys",
+      "Zehlon Reach"
+    ],
+    "attributes": {
+      "Marksmanship": 11
+    },
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 43,
+      "cold": 73,
+      "earth": 73,
+      "fire": 73,
+      "lightning": 73,
+      "piercing": 43,
+      "slashing": 43
+    },
+    "creature": "Human",
+    "weak_to": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Apply Poison"
+      },
+      {
+        "name": "Burning Arrow",
+        "only": "hard mode"
+      },
+      {
+        "name": "Power Shot"
+      },
+      {
+        "name": "Corsair's Net"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Corsair_Lookout"
+  }
+}

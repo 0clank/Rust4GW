@@ -1,0 +1,43 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Outcast Spellstorm",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "The Aurios Mines",
+      "The Deep"
+    ],
+    "attributes": {
+      "Air Magic": 16,
+      "Water Magic": 16
+    },
+    "hard_attributes": {},
+    "armor": {
+      "all": 84
+    },
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Arc Lightning"
+      },
+      {
+        "name": "Blurred Vision"
+      },
+      {
+        "name": "Gust"
+      },
+      {
+        "name": "Maelstrom"
+      },
+      {
+        "name": "Teinai's Wind"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Outcast_Spellstorm"
+  }
+}

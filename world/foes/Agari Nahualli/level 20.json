@@ -1,0 +1,52 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Agari Nahualli",
+    "model": null,
+    "profession": "ritualist",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Sparkfly Swamp"
+    ],
+    "attributes": {
+      "Channeling Magic": 15
+    },
+    "hard_attributes": {
+      "Channeling Magic": 20
+    },
+    "armor": {
+      "all": 74
+    },
+    "creature": "Heket",
+    "skills": [
+      {
+        "name": "Mending Grip"
+      },
+      {
+        "name": "Sight Beyond Sight"
+      },
+      {
+        "name": "Spirit's Strength"
+      },
+      {
+        "name": "Splinter Weapon"
+      },
+      {
+        "name": "Warmonger's Weapon"
+      },
+      {
+        "name": "Weapon of Aggression"
+      },
+      {
+        "name": "Wielder's Strike"
+      },
+      {
+        "name": "Ehzah from Above"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Agari_Nahualli"
+  }
+}

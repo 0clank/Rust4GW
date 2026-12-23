@@ -1,0 +1,29 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Veracious Grentch",
+    "model": null,
+    "profession": "paragon",
+    "levels": [
+      [15, null]
+    ],
+    "maps": [
+      "Bone Pits",
+      "Secret Lair of the Snowmen"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Demon",
+    "skills": [
+      {
+        "name": "Snowball"
+      },
+      {
+        "name": "Steady Aim"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Veracious_Grentch"
+  }
+}

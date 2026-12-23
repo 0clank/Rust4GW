@@ -12,16 +12,17 @@
       "Arkjok Ward",
       "Jahai Bluffs",
       "Marga Coast",
-      "Secure the Refuge",
-      "Sunward Marches",
       "Moddok Crevice",
-      "Rilohn Refuge"
+      "Rilohn Refuge",
+      "Secure the Refuge",
+      "Sunward Marches"
     ],
     "attributes": {},
     "hard_attributes": {},
     "armor": {
       "all": 60
     },
+    "creature": "Insect",
     "skills": [
       {
         "name": "Light of Deliverance"

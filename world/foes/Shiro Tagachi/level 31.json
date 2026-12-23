@@ -1,0 +1,74 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Shiro Tagachi",
+    "model": null,
+    "profession": "assassin",
+    "levels": [
+      [31, 33]
+    ],
+    "maps": [
+      "Gate of Madness",
+      "Imperial Sanctum",
+      "Nahpui Quarter",
+      "Raisu Palace",
+      "Sunjiang District",
+      "Vizunah Square"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 103
+    },
+    "boss": true,
+    "creature": "Human Demon",
+    "skills": [
+      {
+        "name": "Invulnerability",
+        "only": "Raisu Palace and Sunjiang District"
+      },
+      {
+        "name": "Battle Scars",
+        "only": "Imperial Sanctum"
+      },
+      {
+        "name": "Echoing Banishment",
+        "only": "Imperial Sanctum"
+      },
+      {
+        "name": "Impossible Odds",
+        "only": "Imperial Sanctum"
+      },
+      {
+        "name": "Meditation of the Reaper",
+        "only": "Imperial Sanctum"
+      },
+      {
+        "name": "Riposting Shadows",
+        "only": "Imperial Sanctum"
+      },
+      {
+        "name": "Natural Resistance",
+        "only": "Imperial Sanctum"
+      },
+      {
+        "name": "Battle Scars",
+        "only": "Gate of Madness"
+      },
+      {
+        "name": "Impossible Odds",
+        "only": "Gate of Madness"
+      },
+      {
+        "name": "Riposting Shadows",
+        "only": "Gate of Madness"
+      },
+      {
+        "name": "Natural Resistance",
+        "only": "Gate of Madness"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Shiro_Tagachi"
+  }
+}

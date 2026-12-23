@@ -1,0 +1,68 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Caromi Tengu Brave",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [12, 24],
+      [13, 24]
+    ],
+    "maps": [
+      "Divinity Coast",
+      "Nebo Terrace",
+      "North Kryta Province",
+      "Stingray Strand",
+      "Watchtower Coast"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 90,
+      "cold": 70,
+      "earth": 70,
+      "fire": 70,
+      "lightning": 50,
+      "piercing": 90,
+      "slashing": 90
+    },
+    "creature": "Tengu",
+    "weak_to": [
+      "lightning"
+    ],
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "note": "The armor is that at level 13.",
+    "skills": [
+      {
+        "name": "Defensive Stance",
+        "only": "level 12"
+      },
+      {
+        "name": "Executioner's Strike",
+        "only": "level 12; hard mode"
+      },
+      {
+        "name": "Swift Chop",
+        "only": "level 12"
+      },
+      {
+        "name": "Galrath Slash",
+        "only": "level 13; hard mode"
+      },
+      {
+        "name": "Riposte",
+        "only": "level 13"
+      },
+      {
+        "name": "Seeking Blade",
+        "only": "level 13"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Caromi_Tengu_Brave"
+  }
+}

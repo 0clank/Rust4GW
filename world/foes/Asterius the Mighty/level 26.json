@@ -1,0 +1,49 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Asterius the Mighty",
+    "model": null,
+    "profession": "dervish",
+    "levels": [
+      [26, null]
+    ],
+    "maps": [
+      "Varajar Fells"
+    ],
+    "attributes": {
+      "Mysticism": 14,
+      "Wind Prayers": 16
+    },
+    "hard_attributes": {
+      "Mysticism": 20
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Minotaur",
+    "skills": [
+      {
+        "name": "Harrier's Grasp"
+      },
+      {
+        "name": "Harrier's Haste"
+      },
+      {
+        "name": "Mystic Vigor"
+      },
+      {
+        "name": "Reaper's Sweep"
+      },
+      {
+        "name": "Victorious Sweep"
+      },
+      {
+        "name": "Zealous Renewal"
+      },
+      {
+        "name": "Berserk"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Asterius_the_Mighty"
+  }
+}

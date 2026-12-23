@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Xiriss Stickleback",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Archipelagos"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Naga",
+    "skills": [
+      {
+        "name": "Deathly Swarm"
+      },
+      {
+        "name": "Discord"
+      },
+      {
+        "name": "Parasitic Bond"
+      },
+      {
+        "name": "Rotting Flesh"
+      },
+      {
+        "name": "Suffering"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Xiriss_Stickleback"
+  }
+}

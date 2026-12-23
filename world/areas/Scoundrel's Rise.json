@@ -1,0 +1,21 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Scoundrel's Rise",
+  "campaign": "Prophecies",
+  "region": "Kryta",
+  "type": "Explorable area",
+  "vanquish": 68,
+  "exits": [
+    "Gates of Kryta",
+    "Griffon's Mouth",
+    "North Kryta Province"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Scoundrel's_Rise",
+  "foes": [
+    {"name": "Mergoyle", "levels": [[14, 24]], "file": "Mergoyle/level 14.json"},
+    {"name": "Mergoyle Wavebreaker", "levels": [[12, 24]], "file": "Mergoyle Wavebreaker/level 12.json"},
+    {"name": "Bog Skale", "levels": [[11, 24]], "file": "Bog Skale/level 11.json"},
+    {"name": "Bog Skale Blighter", "levels": [[17, 25]], "file": "Bog Skale Blighter/level 17.json"}
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Bone Dragon",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [18, 25],
+      [20, 26]
+    ],
+    "maps": [
+      "Riverside Province",
+      "Sanctum Cay",
+      "The Black Curtain",
+      "The Mausoleum",
+      "Watchtower Coast"
+    ],
+    "attributes": {
+      "Death Magic": 15,
+      "Wilderness Survival": 7
+    },
+    "hard_attributes": {
+      "Death Magic": 20,
+      "Wilderness Survival": 12
+    },
+    "armor": {
+      "all": 100
+    },
+    "creature": "Zombie",
+    "weak_to": [
+      "holy"
+    ],
+    "note": "With the second profession necromancer.",
+    "skills": [
+      {
+        "name": "Choking Gas"
+      },
+      {
+        "name": "Dodge"
+      },
+      {
+        "name": "Deafening Roar"
+      },
+      {
+        "name": "Aura of the Lich",
+        "only": "The Mausoleum"
+      },
+      {
+        "name": "Enfeebling Blood",
+        "only": "The Mausoleum"
+      },
+      {
+        "name": "Rotting Flesh",
+        "only": "The Mausoleum"
+      },
+      {
+        "name": "Taste of Death",
+        "only": "The Mausoleum"
+      },
+      {
+        "name": "Taste of Pain",
+        "only": "The Mausoleum"
+      },
+      {
+        "name": "Verata's Sacrifice",
+        "only": "The Mausoleum"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Bone_Dragon"
+  }
+}

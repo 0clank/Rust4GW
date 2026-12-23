@@ -1,0 +1,44 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Monstrous Afflicted Ranger",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [30, 32]
+    ],
+    "maps": [
+      "Morostav Trail"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Afflicted",
+    "skills": [
+      {
+        "name": "Apply Poison"
+      },
+      {
+        "name": "Debilitating Shot"
+      },
+      {
+        "name": "Distracting Shot"
+      },
+      {
+        "name": "Lightning Reflexes"
+      },
+      {
+        "name": "Magebane Shot"
+      },
+      {
+        "name": "Point Blank Shot"
+      },
+      {
+        "name": "Plague Spring"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Monstrous_Afflicted_Ranger"
+  }
+}

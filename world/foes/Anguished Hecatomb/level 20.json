@@ -1,0 +1,46 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Anguished Hecatomb",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Slavers' Exile"
+    ],
+    "attributes": {
+      "Domination Magic": 14,
+      "Illusion Magic": 15
+    },
+    "hard_attributes": {},
+    "armor": {
+      "all": 60
+    },
+    "creature": "Elemental",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Arcane Conundrum"
+      },
+      {
+        "name": "Crippling Anguish"
+      },
+      {
+        "name": "Power Leak"
+      },
+      {
+        "name": "Power Spike"
+      },
+      {
+        "name": "Wastrel's Demise"
+      },
+      {
+        "name": "Wastrel's Worry"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Anguished_Hecatomb"
+  }
+}

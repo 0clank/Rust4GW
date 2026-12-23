@@ -1,0 +1,30 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Regent Valley (pre-Searing)",
+  "campaign": "Prophecies",
+  "region": "Ascalon (pre-Searing)",
+  "type": "Explorable area",
+  "exits": [
+    "Fort Ranik",
+    "Lakeside County",
+    "Wizard's Folly"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Regent_Valley_(pre-Searing)",
+  "foes": [
+    {"name": "Moss Spider (pre-Searing)", "levels": [[2, null]], "file": "Moss Spider pre-Searing/level 2.json"},
+    {"name": "Giant Tree Spider", "levels": [[2, null], [3, null]], "file": "Giant Tree Spider/level 3.json"},
+    {"name": "Giant Needle Spider", "levels": [[2, null], [3, null]], "file": "Giant Needle Spider/level 2.json"},
+    {"name": "Carrion Devourer", "levels": [[1, null]], "file": "Carrion Devourer/level 1.json"},
+    {"name": "Grawl Longspear", "levels": [[3, null]], "file": "Grawl Longspear/level 3.json"},
+    {"name": "Grawl Shaman", "levels": [[2, null]], "file": "Grawl Shaman/level 2.json"},
+    {"name": "Bandit Blood Sworn", "levels": [[3, null]], "file": "Bandit Blood Sworn/level 3.json"},
+    {"name": "Bandit Raider", "levels": [[2, null]], "file": "Bandit Raider/level 2.json"},
+    {"name": "Bandit Firestarter", "levels": [[1, null]], "file": "Bandit Firestarter/level 1.json"},
+    {"name": "Aloe Seed", "levels": [[0, null]], "file": "Aloe Seed/level 0.json"},
+    {"name": "Aloe Husk", "levels": [[0, null]], "file": "Aloe Husk/level 0.json"},
+    {"name": "Oakheart", "levels": [[5, null]], "file": "Oakheart/level 5.json"},
+    {"name": "River Skale", "levels": [[1, null]], "file": "River Skale/level 1.json"},
+    {"name": "Skale Broodcaller", "levels": [[2, null]], "file": "Skale Broodcaller/level 2.json"}
+  ]
+}

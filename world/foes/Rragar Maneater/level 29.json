@@ -1,0 +1,57 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Rragar Maneater",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [29, 32]
+    ],
+    "maps": [
+      "Rragar's Menagerie"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Domination Magic": 20
+    },
+    "armor": {
+      "blunt": 102,
+      "cold": 86,
+      "earth": 86,
+      "fire": 86,
+      "lightning": 86,
+      "piercing": 102,
+      "slashing": 102
+    },
+    "boss": true,
+    "creature": "Charr",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "note": "With the second profession monk.",
+    "skills": [
+      {
+        "name": "Energy Surge"
+      },
+      {
+        "name": "Power Spike"
+      },
+      {
+        "name": "Shatter Enchantment"
+      },
+      {
+        "name": "Shatter Hex"
+      },
+      {
+        "name": "Resurrection Chant"
+      },
+      {
+        "name": "The Master's Mark"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Rragar_Maneater"
+  }
+}

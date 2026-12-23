@@ -1,0 +1,83 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Unsuspecting Kournan Guard",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Gandara, the Moon Fortress"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Human",
+    "note": "With the second profession ranger or monk or necromancer.",
+    "skills": [
+      {
+        "name": "Disrupting Chop"
+      },
+      {
+        "name": "Executioner's Strike"
+      },
+      {
+        "name": "Magehunter Strike"
+      },
+      {
+        "name": "Sprint"
+      },
+      {
+        "name": "Crossfire"
+      },
+      {
+        "name": "Infuriating Heat"
+      },
+      {
+        "name": "Precision Shot"
+      },
+      {
+        "name": "Troll Unguent"
+      },
+      {
+        "name": "Whirling Defense"
+      },
+      {
+        "name": "Convert Hexes"
+      },
+      {
+        "name": "Reversal of Fortune"
+      },
+      {
+        "name": "Shielding Hands"
+      },
+      {
+        "name": "Zealous Benediction"
+      },
+      {
+        "name": "Life Siphon"
+      },
+      {
+        "name": "Signet of Lost Souls"
+      },
+      {
+        "name": "Strip Enchantment"
+      },
+      {
+        "name": "Drain Enchantment"
+      },
+      {
+        "name": "Enchanter's Conundrum"
+      },
+      {
+        "name": "Power Spike"
+      },
+      {
+        "name": "Shatter Enchantment"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Unsuspecting_Kournan_Guard"
+  }
+}

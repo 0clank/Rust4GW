@@ -1,0 +1,41 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Nehjab the Parched",
+    "model": null,
+    "profession": "ritualist",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Poisoned Outcrops"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Mummy",
+    "weak_to": [
+      "holy"
+    ],
+    "skills": [
+      {
+        "name": "Anguish"
+      },
+      {
+        "name": "Gaze of Fury"
+      },
+      {
+        "name": "Pain"
+      },
+      {
+        "name": "Painful Bond"
+      },
+      {
+        "name": "Reclaim Essence"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Nehjab_the_Parched"
+  }
+}

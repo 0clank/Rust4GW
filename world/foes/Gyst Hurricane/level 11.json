@@ -1,0 +1,32 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Gyst Hurricane",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [11, 27]
+    ],
+    "maps": [
+      "Dragon's Gullet"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Rider",
+    "skills": [
+      {
+        "name": "Backfire"
+      },
+      {
+        "name": "Energy Tap"
+      },
+      {
+        "name": "Shatter Hex"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Gyst_Hurricane"
+  }
+}

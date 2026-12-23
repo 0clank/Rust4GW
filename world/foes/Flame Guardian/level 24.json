@@ -1,0 +1,47 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Flame Guardian",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Oola's Lab"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 91
+    },
+    "boss": true,
+    "creature": "Golem",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Air Attunement"
+      },
+      {
+        "name": "Blinding Flash"
+      },
+      {
+        "name": "Conjure Lightning"
+      },
+      {
+        "name": "Elemental Attunement"
+      },
+      {
+        "name": "Lightning Bolt"
+      },
+      {
+        "name": "Lightning Orb"
+      },
+      {
+        "name": "Shock"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Flame_Guardian_(golem)"
+  }
+}

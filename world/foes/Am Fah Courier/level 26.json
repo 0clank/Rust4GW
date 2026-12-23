@@ -1,0 +1,44 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Am Fah Courier",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [26, 30]
+    ],
+    "maps": [
+      "Bejunkan Pier"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Antidote Signet"
+      },
+      {
+        "name": "Apply Poison"
+      },
+      {
+        "name": "Broad Head Arrow"
+      },
+      {
+        "name": "Distracting Shot"
+      },
+      {
+        "name": "Natural Stride"
+      },
+      {
+        "name": "Point Blank Shot"
+      },
+      {
+        "name": "Savage Shot"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Am_Fah_Courier"
+  }
+}

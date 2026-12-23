@@ -1,0 +1,60 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Am Fah Elementalist",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Bejunkan Pier",
+      "Bukdek Byway (Winds of Change)",
+      "Kaineng Center",
+      "Nahpui Quarter",
+      "Pongmei Valley (Winds of Change)",
+      "Shadow's Passage (Winds of Change)",
+      "Shenzun Tunnels (Winds of Change)",
+      "Sunjiang District (Winds of Change)",
+      "The Final Confrontation",
+      "The Marketplace",
+      "The Undercity (Winds of Change)",
+      "Xaquang Skyway"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 72
+    },
+    "creature": "Human",
+    "note": "With the second profession mesmer.",
+    "skills": [
+      {
+        "name": "Drain Enchantment"
+      },
+      {
+        "name": "Physical Resistance"
+      },
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Fire Attunement"
+      },
+      {
+        "name": "Lava Arrows"
+      },
+      {
+        "name": "Searing Heat"
+      },
+      {
+        "name": "Savannah Heat"
+      },
+      {
+        "name": "Teinai's Heat"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Am_Fah_Elementalist"
+  }
+}

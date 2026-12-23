@@ -1,0 +1,166 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Peacekeeper Marksman",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Aurora Glade (Shadows in the Jungle)",
+      "Beetletun (Rise)",
+      "Cursed Lands (War in Kryta)",
+      "Divinity Coast",
+      "Kessex Peak (War in Kryta)",
+      "Majesty's Rest (A Vengeance of Blades)",
+      "Nebo Terrace (War in Kryta)",
+      "North Kryta Province (War in Kryta)",
+      "Scoundrel's Rise (War in Kryta)",
+      "The Black Curtain (War in Kryta)",
+      "Watchtower Coast (Auspicious Beginnings)",
+      "Watchtower Coast (War in Kryta)"
+    ],
+    "attributes": {
+      "Channeling Magic": 11,
+      "Marksmanship": 14,
+      "Wilderness Survival": 7
+    },
+    "hard_attributes": {
+      "Channeling Magic": 17,
+      "Wilderness Survival": 16
+    },
+    "armor": {
+      "blunt": 70,
+      "cold": 100,
+      "earth": 100,
+      "fire": 100,
+      "lightning": 100,
+      "piercing": 70,
+      "slashing": 70
+    },
+    "creature": "Human",
+    "weak_to": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "note": "With the second profession mesmer or necromancer or ritualist or assassin.",
+    "skills": [
+      {
+        "name": "Apply Poison",
+        "only": "Magebane Shot /"
+      },
+      {
+        "name": "Arcing Shot",
+        "only": "Magebane Shot /"
+      },
+      {
+        "name": "Favorable Winds",
+        "only": "Magebane Shot /"
+      },
+      {
+        "name": "Hunter's Shot",
+        "only": "Magebane Shot /"
+      },
+      {
+        "name": "Magebane Shot",
+        "only": "Magebane Shot /"
+      },
+      {
+        "name": "Savage Shot",
+        "only": "Magebane Shot /"
+      },
+      {
+        "name": "Epidemic",
+        "only": "Magebane Shot /"
+      },
+      {
+        "name": "Frustration",
+        "only": "Magebane Shot /"
+      },
+      {
+        "name": "Body Shot",
+        "only": "Burning Arrow /"
+      },
+      {
+        "name": "Burning Arrow",
+        "only": "Burning Arrow /"
+      },
+      {
+        "name": "Crossfire",
+        "only": "Burning Arrow /"
+      },
+      {
+        "name": "Healing Spring",
+        "only": "Burning Arrow /"
+      },
+      {
+        "name": "Serpent's Quickness",
+        "only": "Burning Arrow /"
+      },
+      {
+        "name": "Rend Enchantments",
+        "only": "Burning Arrow /"
+      },
+      {
+        "name": "Weaken Armor",
+        "only": "Burning Arrow /"
+      },
+      {
+        "name": "Antidote Signet",
+        "only": "Barrage /"
+      },
+      {
+        "name": "Barrage",
+        "only": "Barrage /"
+      },
+      {
+        "name": "Troll Unguent",
+        "only": "Barrage /"
+      },
+      {
+        "name": "Winnowing",
+        "only": "Barrage /"
+      },
+      {
+        "name": "Gaze of Fury",
+        "only": "Barrage /"
+      },
+      {
+        "name": "Splinter Weapon",
+        "only": "Barrage /"
+      },
+      {
+        "name": "Determined Shot",
+        "only": "Expert's Dexterity /"
+      },
+      {
+        "name": "Expert's Dexterity",
+        "only": "Expert's Dexterity /"
+      },
+      {
+        "name": "Keen Arrow",
+        "only": "Expert's Dexterity /"
+      },
+      {
+        "name": "Sloth Hunter's Shot",
+        "only": "Expert's Dexterity /"
+      },
+      {
+        "name": "Troll Unguent",
+        "only": "Expert's Dexterity /"
+      },
+      {
+        "name": "Critical Eye",
+        "only": "Expert's Dexterity /"
+      },
+      {
+        "name": "Resurrection Signet",
+        "only": "Expert's Dexterity /"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Peacekeeper_Marksman"
+  }
+}

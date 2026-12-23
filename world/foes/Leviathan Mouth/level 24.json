@@ -1,0 +1,58 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Leviathan Mouth",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Gyala Hatchery",
+      "Rhea's Crater",
+      "Rhea's Crater (Winds of Change)",
+      "Silent Surf",
+      "Silent Surf (Winds of Change)",
+      "Zos Shivros Channel"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Wilderness Survival": 18
+    },
+    "armor": {
+      "blunt": 32,
+      "cold": 72,
+      "earth": 72,
+      "fire": 72,
+      "lightning": 72,
+      "piercing": 112,
+      "slashing": 72
+    },
+    "creature": "Leviathan",
+    "weak_to": [
+      "blunt"
+    ],
+    "resists": [
+      "piercing"
+    ],
+    "skills": [
+      {
+        "name": "Hunter's Shot"
+      },
+      {
+        "name": "Precision Shot"
+      },
+      {
+        "name": "Quick Shot"
+      },
+      {
+        "name": "Storm Chaser"
+      },
+      {
+        "name": "Troll Unguent"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Leviathan_Mouth"
+  }
+}

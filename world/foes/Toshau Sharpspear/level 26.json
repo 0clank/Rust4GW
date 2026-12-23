@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Toshau Sharpspear",
+    "model": null,
+    "profession": "paragon",
+    "levels": [
+      [26, 30]
+    ],
+    "maps": [
+      "Garden of Seborhin"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Plant",
+    "skills": [
+      {
+        "name": "Ballad of Restoration"
+      },
+      {
+        "name": "Barbed Spear"
+      },
+      {
+        "name": "Hexbreaker Aria"
+      },
+      {
+        "name": "Mending Refrain"
+      },
+      {
+        "name": "Song of Restoration"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Toshau_Sharpspear"
+  }
+}

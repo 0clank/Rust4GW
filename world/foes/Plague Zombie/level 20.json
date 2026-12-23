@@ -1,0 +1,50 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Plague Zombie",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Cathedral of Flames"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 115,
+      "cold": 95,
+      "earth": 95,
+      "fire": 95,
+      "lightning": 95,
+      "piercing": 115,
+      "slashing": 115
+    },
+    "creature": "Zombie",
+    "weak_to": [
+      "holy"
+    ],
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Decapitate"
+      },
+      {
+        "name": "Flail"
+      },
+      {
+        "name": "Power Attack"
+      },
+      {
+        "name": "Shield Bash"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Plague_Zombie"
+  }
+}

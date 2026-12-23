@@ -1,0 +1,18 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Island of Shehkah",
+  "campaign": "Nightfall",
+  "region": "Istan",
+  "type": "Explorable area",
+  "exits": [
+    "Chahbek Village"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Island_of_Shehkah",
+  "foes": [
+    {"name": "Corsair Buccaneer", "levels": [[1, null]], "file": "Corsair Buccaneer/level 0.json"},
+    {"name": "Corsair Spotter", "levels": [[0, null]], "file": "Corsair Spotter/level 0.json"},
+    {"name": "Corsair Healer", "levels": [[1, null]], "file": "Corsair Healer/level 0.json"},
+    {"name": "Corsair Mage", "levels": [[0, null]], "file": "Corsair Mage/level 0.json"}
+  ]
+}

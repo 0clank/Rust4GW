@@ -1,0 +1,34 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Archipelagos",
+  "campaign": "Factions",
+  "region": "The Jade Sea",
+  "type": "Explorable area",
+  "vanquish": 197,
+  "exits": [
+    "Breaker Hollow",
+    "Cavalon",
+    "Jade Flats (Luxon)",
+    "Maishang Hills"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Archipelagos",
+  "foes": [
+    {"name": "Oni", "levels": [[28, 30]], "file": "Oni/level 16.json"},
+    {"name": "Rockhide Dragon", "levels": [[24, 26]], "file": "Rockhide Dragon/level 24.json"},
+    {"name": "Saltspray Dragon", "levels": [[24, 26]], "file": "Saltspray Dragon/level 24.json"},
+    {"name": "Scuttle Fish", "levels": [[22, 26]], "file": "Scuttle Fish/level 22.json"},
+    {"name": "Creeping Carp", "levels": [[22, 26]], "file": "Creeping Carp/level 22.json"},
+    {"name": "Irukandji", "levels": [[22, 26]], "file": "Irukandji/level 22.json"},
+    {"name": "Naga Warrior", "levels": [[23, 26]], "file": "Naga Warrior/level 23.json"},
+    {"name": "Naga Archer", "levels": [[24, 26]], "file": "Naga Archer/level 24.json"},
+    {"name": "Naga Ritualist", "levels": [[24, 26]], "file": "Naga Ritualist/level 24.json"},
+    {"name": "Kappa", "levels": [[23, 26]], "file": "Kappa/level 23.json"},
+    {"name": "Snapjaw Windshell", "levels": [[28, 30]], "boss": true, "file": "Snapjaw Windshell/level 28.json"},
+    {"name": "Razortongue Frothspit", "levels": [[26, 30]], "boss": true, "file": "Razortongue Frothspit/level 26.json"},
+    {"name": "KaySey Stormray", "levels": [[24, 30]], "boss": true, "file": "KaySey Stormray/level 26.json"},
+    {"name": "Ssuns, Blessed of Dwayna", "levels": [[28, 30]], "boss": true, "file": "Ssuns Blessed of Dwayna/level 28.json"},
+    {"name": "Siska Scalewand", "levels": [[28, 30]], "boss": true, "file": "Siska Scalewand/level 28.json"},
+    {"name": "Ssyn Coiled Grasp", "levels": [[28, 30]], "boss": true, "file": "Ssyn Coiled Grasp/level 28.json"}
+  ]
+}

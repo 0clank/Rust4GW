@@ -1,0 +1,68 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Margonite Cleric",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Depths of Madness",
+      "Domain of Pain",
+      "Domain of Secrets",
+      "Dzagonur Bastion",
+      "Forum Highlands",
+      "Gate of Desolation",
+      "Gate of Madness",
+      "Grand Court of Sebelkeh",
+      "Jennur's Horde",
+      "Joko's Domain",
+      "Nightfallen Garden",
+      "Nightfallen Jahai",
+      "Nundu Bay",
+      "Poisoned Outcrops",
+      "Ruins of Morah",
+      "The Alkali Pan",
+      "The Mirror of Lyss",
+      "The Ruptured Heart",
+      "The Shadow Nexus",
+      "The Shattered Ravines",
+      "The Sulfurous Wastes",
+      "Turai's Procession",
+      "Vehtendi Valley",
+      "Yatendi Canyons"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 71
+    },
+    "creature": "Demon",
+    "skills": [
+      {
+        "name": "Aegis"
+      },
+      {
+        "name": "Dismiss Condition"
+      },
+      {
+        "name": "Divine Intervention"
+      },
+      {
+        "name": "Spell Breaker"
+      },
+      {
+        "name": "Watchful Healing"
+      },
+      {
+        "name": "Abaddon's Chosen"
+      },
+      {
+        "name": "Abaddon's Favor"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Margonite_Cleric"
+  }
+}

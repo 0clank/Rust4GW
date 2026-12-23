@@ -1,0 +1,39 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Cursed Lands (War in Kryta)",
+  "region": "Prophecies : Kryta",
+  "type": "Explorable area",
+  "vanquish": 86,
+  "exits": [
+    "Nebo Terrace (War in Kryta)",
+    "The Black Curtain (War in Kryta)"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Cursed_Lands_(War_in_Kryta)",
+  "foes": [
+    {"name": "Lynx", "levels": [[20, 26]], "file": "Lynx/level 20.json"},
+    {"name": "Peacekeeper Enforcer", "levels": [[24, 30]], "file": "Peacekeeper Enforcer/level 20.json"},
+    {"name": "Peacekeeper Goon", "levels": [[20, 26]], "file": "Peacekeeper Goon/level 20.json"},
+    {"name": "Peacekeeper Huntsman", "levels": [[20, 26]], "file": "Peacekeeper Huntsman/level 20.json"},
+    {"name": "Peacekeeper Marksman", "levels": [[20, 26]], "file": "Peacekeeper Marksman/level 20.json"},
+    {"name": "Divine Peacekeeper", "levels": [[20, 26]], "file": "Divine Peacekeeper/level 20.json"},
+    {"name": "Grim Peacekeeper", "levels": [[20, 26]], "file": "Grim Peacekeeper/level 20.json"},
+    {"name": "Charming Peacekeeper", "levels": [[20, 26]], "file": "Charming Peacekeeper/level 20.json"},
+    {"name": "Peacekeeper Firebrand", "levels": [[20, 26]], "file": "Peacekeeper Firebrand/level 20.json"},
+    {"name": "Silent Peacekeeper", "levels": [[20, 26]], "file": "Silent Peacekeeper/level 20.json"},
+    {"name": "Peacekeeper Clairvoyant", "levels": [[20, 26]], "file": "Peacekeeper Clairvoyant/level 20.json"},
+    {"name": "Peacekeeper Mentor", "levels": [[20, 26]], "file": "Peacekeeper Mentor/level 20.json"},
+    {"name": "Peacekeeper Sibyl", "levels": [[20, 26]], "file": "Peacekeeper Sibyl/level 20.json"},
+    {"name": "White Mantle Seeker", "levels": [[20, 26]], "file": "White Mantle Seeker/level 12.json"},
+    {"name": "White Mantle Priest", "levels": [[20, 26]], "file": "White Mantle Priest/level 20.json"},
+    {"name": "White Mantle Sycophant", "levels": [[20, 26]], "file": "White Mantle Sycophant/level 16.json"},
+    {"name": "White Mantle Adherent", "levels": [[20, 26]], "file": "White Mantle Adherent/level 20.json"},
+    {"name": "White Mantle Champion", "levels": [[20, 26]], "file": "White Mantle Champion/level 20.json"},
+    {"name": "Oakheart", "levels": [[13, 24]], "file": "Oakheart/level 13.json"},
+    {"name": "Ancient Oakheart", "levels": [[17, 25]], "file": "Ancient Oakheart/level 17.json"},
+    {"name": "Reed Stalker", "levels": [[17, 25]], "file": "Reed Stalker/level 17.json"},
+    {"name": "Spined Aloe", "levels": [[11, 24]], "file": "Spined Aloe/level 11.json"},
+    {"name": "Large Spined Aloe", "levels": [[14, 24]], "file": "Large Spined Aloe/level 14.json"},
+    {"name": "Barthimus the Provident", "levels": [[24, 30]], "boss": true, "file": "Barthimus the Provident/level 24.json"}
+  ]
+}

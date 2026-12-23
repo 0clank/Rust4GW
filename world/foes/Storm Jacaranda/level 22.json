@@ -1,0 +1,45 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Storm Jacaranda",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [22, 26]
+    ],
+    "maps": [
+      "Dzagonur Bastion",
+      "Garden of Seborhin",
+      "Holdings of Chokhin",
+      "The Hidden City of Ahdashim",
+      "The Mirror of Lyss",
+      "Vehtendi Valley"
+    ],
+    "attributes": {
+      "Air Magic": 15
+    },
+    "hard_attributes": {
+      "Air Magic": 20
+    },
+    "armor": {
+      "all": 66
+    },
+    "creature": "Plant",
+    "skills": [
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Lightning Bolt"
+      },
+      {
+        "name": "Lightning Strike"
+      },
+      {
+        "name": "Lightning Surge"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Storm_Jacaranda"
+  }
+}

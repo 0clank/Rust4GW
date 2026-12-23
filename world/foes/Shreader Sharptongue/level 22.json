@@ -1,0 +1,44 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Shreader Sharptongue",
+    "model": null,
+    "profession": "assassin",
+    "levels": [
+      [22, 29]
+    ],
+    "maps": [
+      "Xaquang Skyway"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Vermin",
+    "skills": [
+      {
+        "name": "Death's Charge"
+      },
+      {
+        "name": "Entangling Asp"
+      },
+      {
+        "name": "Fox Fangs"
+      },
+      {
+        "name": "Jagged Strike"
+      },
+      {
+        "name": "Mantis Touch"
+      },
+      {
+        "name": "Nine Tail Strike"
+      },
+      {
+        "name": "Seeping Wound"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Shreader_Sharptongue"
+  }
+}

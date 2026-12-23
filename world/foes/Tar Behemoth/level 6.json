@@ -1,0 +1,49 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Tar Behemoth",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [6, 23]
+    ],
+    "maps": [
+      "Dragon's Gullet",
+      "The Breach"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 60,
+      "cold": 40,
+      "earth": 40,
+      "fire": 40,
+      "lightning": 40,
+      "piercing": 60,
+      "slashing": 60
+    },
+    "creature": "Behemoth",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "\"I Will Survive!\""
+      },
+      {
+        "name": "Deflect Arrows"
+      },
+      {
+        "name": "Earth Shaker",
+        "only": "hard mode"
+      },
+      {
+        "name": "Wild Blow"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Tar_Behemoth"
+  }
+}

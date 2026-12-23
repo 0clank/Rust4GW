@@ -1,0 +1,74 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Maz Scourgeheart",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [12, null],
+      [14, null],
+      [16, null],
+      [18, null],
+      [20, null],
+      [22, null]
+    ],
+    "maps": [
+      "Forsaken Tunnels"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Charr",
+    "skills": [
+      {
+        "name": "Earthquake"
+      },
+      {
+        "name": "Elemental Attunement"
+      },
+      {
+        "name": "Fireball"
+      },
+      {
+        "name": "Flare"
+      },
+      {
+        "name": "Kinetic Armor"
+      },
+      {
+        "name": "Lava Font"
+      },
+      {
+        "name": "Mark of Rodgort"
+      },
+      {
+        "name": "Ward Against Melee",
+        "only": "level 20 and 22"
+      },
+      {
+        "name": "Lightning Javelin"
+      },
+      {
+        "name": "Lightning Strike"
+      },
+      {
+        "name": "Whirlwind"
+      },
+      {
+        "name": "Blurred Vision"
+      },
+      {
+        "name": "Deep Freeze"
+      },
+      {
+        "name": "Shard Storm"
+      },
+      {
+        "name": "Swirling Aura"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Maz_Scourgeheart"
+  }
+}

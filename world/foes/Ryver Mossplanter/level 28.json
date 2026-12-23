@@ -1,0 +1,40 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Ryver Mossplanter",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Arborstone"
+    ],
+    "attributes": {
+      "Wilderness Survival": 13
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Warden",
+    "skills": [
+      {
+        "name": "Barbed Trap"
+      },
+      {
+        "name": "Brambles"
+      },
+      {
+        "name": "Lacerate"
+      },
+      {
+        "name": "Splinter Shot"
+      },
+      {
+        "name": "Troll Unguent"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Ryver_Mossplanter"
+  }
+}

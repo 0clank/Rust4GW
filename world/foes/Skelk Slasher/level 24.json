@@ -1,0 +1,57 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Skelk Slasher",
+    "model": null,
+    "profession": "assassin",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Arachni's Haunt",
+      "Finding the Bloodstone",
+      "Heart of the Shiverpeaks",
+      "Oola's Lab",
+      "Vloxen Excavations"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 102,
+      "cold": 82,
+      "earth": 82,
+      "fire": 82,
+      "lightning": 82,
+      "piercing": 102,
+      "slashing": 102
+    },
+    "creature": "Skelk",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Locust's Fury"
+      },
+      {
+        "name": "Shadow Refuge"
+      },
+      {
+        "name": "Twisting Fangs"
+      },
+      {
+        "name": "Unsuspecting Strike"
+      },
+      {
+        "name": "Viper's Defense"
+      },
+      {
+        "name": "Wild Strike"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Skelk_Slasher"
+  }
+}

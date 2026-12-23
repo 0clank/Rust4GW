@@ -1,0 +1,81 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Traitorous Temple Guard",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [24, 24]
+    ],
+    "maps": [
+      "Lake of Fire",
+      "The Fissure of Woe"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Ghost",
+    "fleshy": false,
+    "note": "With the second profession monk or elementalist.",
+    "skills": [
+      {
+        "name": "Frenzy",
+        "only": "Warrior"
+      },
+      {
+        "name": "Griffon's Sweep",
+        "only": "Warrior"
+      },
+      {
+        "name": "Healing Signet",
+        "only": "Warrior"
+      },
+      {
+        "name": "Power Attack",
+        "only": "Warrior"
+      },
+      {
+        "name": "Resurrection Signet",
+        "only": "Warrior"
+      },
+      {
+        "name": "Heal Area",
+        "only": "Monk"
+      },
+      {
+        "name": "Heal Other",
+        "only": "Monk"
+      },
+      {
+        "name": "Orison of Healing",
+        "only": "Monk"
+      },
+      {
+        "name": "Restore Life",
+        "only": "Monk"
+      },
+      {
+        "name": "Fire Storm",
+        "only": "Elementalist"
+      },
+      {
+        "name": "Fireball",
+        "only": "Elementalist"
+      },
+      {
+        "name": "Flare",
+        "only": "Elementalist"
+      },
+      {
+        "name": "Incendiary Bonds",
+        "only": "Elementalist"
+      },
+      {
+        "name": "Resurrection Signet",
+        "only": "Elementalist"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Traitorous_Temple_Guard"
+  }
+}

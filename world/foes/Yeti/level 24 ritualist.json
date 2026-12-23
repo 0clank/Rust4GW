@@ -1,0 +1,48 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Yeti",
+    "model": null,
+    "profession": "ritualist",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Gyala Hatchery",
+      "Mount Qinkai",
+      "Pongmei Valley",
+      "Pongmei Valley (Winds of Change)"
+    ],
+    "attributes": {
+      "Communing": 11,
+      "Spawning Power": 15
+    },
+    "hard_attributes": {
+      "Communing": 17,
+      "Spawning Power": 19
+    },
+    "armor": {
+      "all": 72
+    },
+    "creature": "Ogre",
+    "skills": [
+      {
+        "name": "Brutal Weapon"
+      },
+      {
+        "name": "Consume Soul"
+      },
+      {
+        "name": "Pain"
+      },
+      {
+        "name": "Shadowsong"
+      },
+      {
+        "name": "Vengeful Weapon"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Yeti_(ritualist)"
+  }
+}

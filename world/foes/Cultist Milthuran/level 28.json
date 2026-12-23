@@ -1,0 +1,39 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Cultist Milthuran",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Rhea's Crater",
+      "Rhea's Crater (Winds of Change)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Chilblains"
+      },
+      {
+        "name": "Cultist's Fervor"
+      },
+      {
+        "name": "Plague Touch"
+      },
+      {
+        "name": "Unholy Feast"
+      },
+      {
+        "name": "Well of Blood"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Cultist_Milthuran"
+  }
+}

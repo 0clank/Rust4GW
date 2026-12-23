@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Cursed Salihm",
+    "model": null,
+    "profession": "paragon",
+    "levels": [
+      [14, null]
+    ],
+    "maps": [
+      "Cliffs of Dohjok"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "\"Stand Your Ground!\""
+      },
+      {
+        "name": "Disrupting Throw"
+      },
+      {
+        "name": "Harrier's Toss"
+      },
+      {
+        "name": "Corsair's Net"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Cursed_Salihm"
+  }
+}

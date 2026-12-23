@@ -1,0 +1,16 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Seitung Harbor (mission 2)",
+  "region": "Shing Jea Island",
+  "type": "Cooperative",
+  "source": "https://wiki.guildwars.com/wiki/Seitung_Harbor_(mission_2)",
+  "foes": [
+    {"name": "Grasp of Insanity (actor)", "levels": [[28, 30]], "file": "Grasp of Insanity/level 28.json"},
+    {"name": "Scythe of Chaos (actor)", "levels": [[24, 26]], "file": "Scythe of Chaos/level 24.json"},
+    {"name": "Wrathful Storm (actor)", "levels": [[28, 30]], "file": "Wrathful Storm/level 28.json"},
+    {"name": "Banished Dream Rider (actor)", "levels": [[28, 30]], "file": "Banished Dream Rider/level 28 actor.json"},
+    {"name": "The Darkness (actor)", "levels": [[30, 32]], "boss": true, "file": "The Darkness/level 30.json"},
+    {"name": "The Fury (actor)", "levels": [[30, 32]], "boss": true, "file": "The Fury/level 30.json"}
+  ]
+}

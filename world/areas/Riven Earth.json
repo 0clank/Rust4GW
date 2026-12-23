@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Riven Earth",
+  "campaign": "Eye of the North",
+  "region": "Tarnished Coast",
+  "type": "Explorable area",
+  "vanquish": 280,
+  "exits": [
+    "Alcazia Tangle",
+    "Arbor Bay",
+    "Rata Sum"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Riven_Earth",
+  "foes": [
+    {"name": "Venomweaver", "levels": [[24, 26]], "file": "Venomweaver/level 24.json"},
+    {"name": "Lifeweaver", "levels": [[24, 26]], "file": "Lifeweaver/level 24.json"},
+    {"name": "Bloodweaver", "levels": [[24, 26]], "file": "Bloodweaver/level 24.json"},
+    {"name": "Cloudtouched Simian", "levels": [[20, 26], [21, 26], [22, 26], [23, 26]], "file": "Cloudtouched Simian/level 20.json"},
+    {"name": "Simian Spiritcaller", "levels": [[20, 26], [21, 26], [22, 26], [23, 26]], "file": "Simian Spiritcaller/level 20.json"},
+    {"name": "Redhand Simian", "levels": [[20, 26], [21, 26], [22, 26], [23, 26]], "file": "Redhand Simian/level 20.json"},
+    {"name": "Destroyer of Deeds", "levels": [[24, 26]], "file": "Destroyer of Deeds/level 24.json"},
+    {"name": "Destroyer of Hope", "levels": [[28, 30]], "file": "Destroyer of Hope/level 28.json"},
+    {"name": "Destroyer of Thoughts", "levels": [[24, 26]], "file": "Destroyer of Thoughts/level 20.json"},
+    {"name": "Angorodon", "levels": [[24, 26]], "file": "Angorodon/level 24.json"},
+    {"name": "Ceratadon", "levels": [[28, 30]], "file": "Ceratadon/level 28.json"},
+    {"name": "Raptor Nestling", "levels": [[15, 25]], "file": "Raptor Nestling/level 15.json"},
+    {"name": "Raptor", "levels": [[24, 26]], "file": "Raptor/level 24.json"},
+    {"name": "Ferothrax", "levels": [[26, 30]], "file": "Ferothrax/level 26.json"},
+    {"name": "Gallow Nooseknitter", "levels": [[28, 30]], "boss": true, "file": "Gallow Nooseknitter/level 28.json"},
+    {"name": "Storm of Destruction", "levels": [[28, 30]], "boss": true, "file": "Storm of Destruction/level 28.json"},
+    {"name": "Joffs the Mitigator", "levels": [[28, 30]], "boss": true, "file": "Joffs the Mitigator/level 28.json"},
+    {"name": "Rekoff Broodmother", "levels": [[28, 30]], "boss": true, "file": "Rekoff Broodmother/level 28.json"}
+  ]
+}

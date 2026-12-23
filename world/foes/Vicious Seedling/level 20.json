@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Vicious Seedling",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Sunward Marches"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Plant",
+    "skills": [
+      {
+        "name": "Conjure Phantasm"
+      },
+      {
+        "name": "Crippling Anguish"
+      },
+      {
+        "name": "Ether Feast",
+        "only": "hard mode"
+      },
+      {
+        "name": "Mantra of Persistence"
+      },
+      {
+        "name": "Soothing Images"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Vicious_Seedling_(mesmer)"
+  }
+}

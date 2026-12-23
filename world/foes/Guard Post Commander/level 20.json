@@ -1,0 +1,39 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Guard Post Commander",
+    "model": null,
+    "profession": "paragon",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Venta Cemetery"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 95
+    },
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "\"Never Surrender!\""
+      },
+      {
+        "name": "\"Stand Your Ground!\""
+      },
+      {
+        "name": "Cautery Signet"
+      },
+      {
+        "name": "Mighty Throw"
+      },
+      {
+        "name": "Wild Throw"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Guard_Post_Commander"
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Minea the Obscene",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Watchtower Coast (War in Kryta)"
+    ],
+    "attributes": {
+      "Domination Magic": 15
+    },
+    "hard_attributes": {
+      "Domination Magic": 20
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "note": "With the second profession necromancer.",
+    "skills": [
+      {
+        "name": "Rip Enchantment"
+      },
+      {
+        "name": "Backfire"
+      },
+      {
+        "name": "Cry of Frustration"
+      },
+      {
+        "name": "Empathy"
+      },
+      {
+        "name": "Energy Surge"
+      },
+      {
+        "name": "Mistrust"
+      },
+      {
+        "name": "Overload"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Minea_the_Obscene"
+  }
+}

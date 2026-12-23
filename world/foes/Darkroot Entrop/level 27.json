@@ -1,0 +1,41 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Darkroot Entrop",
+    "model": null,
+    "profession": "assassin",
+    "levels": [
+      [27, 30]
+    ],
+    "maps": [
+      "Mourning Veil Falls"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Plant",
+    "skills": [
+      {
+        "name": "Critical Defenses"
+      },
+      {
+        "name": "Critical Strike"
+      },
+      {
+        "name": "Dark Apostasy"
+      },
+      {
+        "name": "Fox Fangs"
+      },
+      {
+        "name": "Golden Lotus Strike"
+      },
+      {
+        "name": "Way of Perfection"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Darkroot_Entrop"
+  }
+}

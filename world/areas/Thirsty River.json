@@ -1,0 +1,27 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Thirsty River",
+  "campaign": "Prophecies",
+  "region": "Crystal Desert",
+  "type": "Cooperative",
+  "source": "https://wiki.guildwars.com/wiki/Thirsty_River",
+  "foes": [
+    {"name": "Enchanted Sword", "levels": [[20, 26]], "file": "Enchanted Sword/level 20.json"},
+    {"name": "Forgotten Champion", "levels": [[20, 26]], "file": "Forgotten Champion/level 20.json"},
+    {"name": "Enchanted Bow", "levels": [[20, 26]], "file": "Enchanted Bow/level 20.json"},
+    {"name": "Forgotten Avenger", "levels": [[20, 26]], "file": "Forgotten Avenger/level 20.json"},
+    {"name": "Rockshot Devourer", "levels": [[20, 26]], "file": "Rockshot Devourer/level 20.json"},
+    {"name": "Sand Giant", "levels": [[22, 31]], "file": "Sand Giant/level 22.json"},
+    {"name": "Enemy Priest", "levels": [[20, 26]], "file": "Enemy Priest/level 20.json"},
+    {"name": "Forgotten Cursebearer", "levels": [[20, 26]], "file": "Forgotten Cursebearer/level 20.json"},
+    {"name": "Forgotten Illusionist", "levels": [[20, 26]], "file": "Forgotten Illusionist/level 20.json"},
+    {"name": "Forgotten Arcanist", "levels": [[20, 26]], "file": "Forgotten Arcanist/level 20.json"},
+    {"name": "Custodian Hulgar", "levels": [[24, 30]], "boss": true, "file": "Custodian Hulgar/level 24.json"},
+    {"name": "Custodian Phebus", "levels": [[24, 30]], "boss": true, "file": "Custodian Phebus/level 24.json"},
+    {"name": "Josso Essher", "levels": [[24, 30]], "boss": true, "file": "Josso Essher/level 24.json"},
+    {"name": "Hessper Sasso", "levels": [[24, 30]], "boss": true, "file": "Hessper Sasso/level 24.json"},
+    {"name": "Goss Aleessh", "levels": [[24, 30]], "boss": true, "file": "Goss Aleessh/level 24.json"},
+    {"name": "Issah Sshay", "levels": [[24, 30]], "boss": true, "file": "Issah Sshay/level 24.json"}
+  ]
+}

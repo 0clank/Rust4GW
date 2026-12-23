@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Myd Springclaw",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Mineral Springs"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Tengu",
+    "skills": [
+      {
+        "name": "Dwayna's Kiss"
+      },
+      {
+        "name": "Healing Touch"
+      },
+      {
+        "name": "Scourge Healing"
+      },
+      {
+        "name": "Shield of Judgment"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Myd_Springclaw"
+  }
+}

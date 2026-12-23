@@ -1,0 +1,39 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Angry Snowman",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [12, 24]
+    ],
+    "maps": [
+      "Secret Lair of the Snowmen"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Water Magic": 18
+    },
+    "armor": {},
+    "creature": "Snowman",
+    "skills": [
+      {
+        "name": "Frozen Burst"
+      },
+      {
+        "name": "Ice Prison"
+      },
+      {
+        "name": "Ice Spikes"
+      },
+      {
+        "name": "Ward Against Harm"
+      },
+      {
+        "name": "Ice Fort"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Angry_Snowman"
+  }
+}

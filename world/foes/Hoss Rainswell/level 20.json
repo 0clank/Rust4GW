@@ -1,0 +1,37 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Hoss Rainswell",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [20, 29]
+    ],
+    "maps": [
+      "The Falls"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Water Magic": 20
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Rider",
+    "skills": [
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Glyph of Lesser Energy"
+      },
+      {
+        "name": "Ice Spikes"
+      },
+      {
+        "name": "Maelstrom"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Hoss_Rainswell"
+  }
+}

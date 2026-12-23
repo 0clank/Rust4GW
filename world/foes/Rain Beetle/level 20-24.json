@@ -12,6 +12,7 @@
     "maps": [
       "Garden of Seborhin",
       "Holdings of Chokhin",
+      "Resplendent Makuun",
       "The Hidden City of Ahdashim",
       "The Mirror of Lyss",
       "Wilderness of Bahdza",
@@ -34,6 +35,12 @@
       "piercing": 110,
       "slashing": 110
     },
+    "creature": "Insect",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
     "skills": [
       {
         "name": "Arcing Shot"

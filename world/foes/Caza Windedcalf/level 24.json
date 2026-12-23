@@ -1,0 +1,32 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Caza Windedcalf",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "The Scar"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Centaur",
+    "skills": [
+      {
+        "name": "Hunter's Shot"
+      },
+      {
+        "name": "Read the Wind"
+      },
+      {
+        "name": "Storm Chaser"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Caza_Windedcalf"
+  }
+}
