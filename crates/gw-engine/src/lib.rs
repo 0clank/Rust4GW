@@ -33,7 +33,7 @@ pub mod walker;
 mod watch;
 
 pub use buying::{Purchase, buy_material};
-pub use combat::{FightOptions, kill_foes};
+pub use combat::{FightOptions, kill_foes, spread_heroes};
 pub use inventory_rules::{InventoryRules, Permitted};
 pub use inventory_run::{
     Clearing, InventoryOptions, manage_before_run, manage_mid_run, needs_kits, plan,

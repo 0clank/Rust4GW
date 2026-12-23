@@ -134,3 +134,6 @@ Decisions by Claude can be changed by the user at any time.
 | 119 | 2026-12-23 | LDOA does not destroy the bonus items it does not need | It cannot be undone, and would also hit older items of the same kind. They fill about 10 slots | Claude |
 | 120 | 2026-12-23 | Zodiac waits. It needs a new command in the injected code, and uses up a scroll in each run | Clients changed by the old version would have to be restarted | Claude |
 | 121 | 2026-12-23 | `ValidateAsyncDecodeStr` is found by the text "resultFunc" instead of "codedString" | The original's text finds another function first, which crashes the game at the first dialog of an NPC. Checked in the `Gw.exe` of the user, and the user tried it in the game | Claude |
+| 122 | 2026-12-23 | A bot file may give Razah a build of any profession | The original loads a mesmer build on him for Gemstones | Claude |
+| 123 | 2026-12-23 | If the quest of Gemstone Stygian or Margonite is in the log already, the run ends with an error. It is not abandoned | As the original. Abandoning it could cost the user progress in the Domain of Anguish | Claude |
+| 124 | 2026-12-23 | Gemstones ends as soon as Zhellix is dead | The run is lost then. The original notices it only after the fight | Claude |
