@@ -1,5 +1,5 @@
 //! What all recordings together tell: one file for each map with the places where foes were first seen, and one for each kind of
-//! foe with its numbers. They grow with each recording that is added. The builds of the party are in the bots.
+//! foe with its numbers, and one for each map with its NPCs. They grow with each recording that is added. The builds of the party are in the bots.
 //!
 //! No name, date or time of a player gets into them, so they can be shared.
 
@@ -17,9 +17,12 @@ use serde::{Deserialize, Serialize};
 use crate::entry::{Entry, Ground, Place, Side, Stats, What};
 
 mod facts;
+mod npcs;
 mod skills;
 
 pub use facts::{Question, facts};
+use npcs::{Met, Npcs};
+pub use npcs::{Npc, NpcFile, Offer, Page, Ware};
 pub use skills::{Amount, Effect, Skill};
 
 /// In the folder of the program.
@@ -395,6 +398,8 @@ pub struct Added {
     pub visits: usize,
     pub new_places: usize,
     pub new_kinds: usize,
+    /// NPCs that are new, or of which something is new, such as a page of the dialog.
+    pub npcs: usize,
 }
 
 impl std::fmt::Display for Added {
@@ -403,11 +408,12 @@ impl std::fmt::Display for Added {
             visits,
             new_places,
             new_kinds,
+            npcs,
         } = self;
         write!(
             out,
-            "Added to the maps and foes in the folder {FOLDER}: {visits} visits, {new_places} new places, {new_kinds} new kinds \
-             of foes"
+            "Added to the maps, foes and NPCs in the folder {FOLDER}: {visits} visits, {new_places} new places, {new_kinds} new \
+             kinds of foes, {npcs} NPCs with something new"
         )
     }
 }
@@ -465,11 +471,15 @@ pub fn add_all(home: &Path, recordings: &[PathBuf]) -> Answer<Added> {
     let mut world = World::open(&folder)?;
     let mut added = Added::default();
     for recording in recordings {
-        for stay in stays(recording)? {
+        let (stays, met) = stays(recording)?;
+        for stay in stays {
             world.add(stay, &mut added)?;
         }
+        for met in met {
+            added.npcs += world.npcs.add(met)?;
+        }
     }
-    if added.visits > 0 {
+    if added.visits > 0 || world.npcs.is_changed() {
         world.save()?;
     }
     Ok(added)
@@ -479,10 +489,17 @@ pub fn add_all(home: &Path, recordings: &[PathBuf]) -> Answer<Added> {
 /// nothing, if a visit would be lost because its recording is gone or cannot be read.
 pub fn add_again(home: &Path) -> Answer<Added> {
     let mut world = World::open(&home.join(FOLDER))?;
-    let mut all = Vec::new();
+    let (mut all, mut all_met) = (Vec::new(), Vec::new());
     for recording in recordings(home)? {
         // Some have only the first line, or none
-        all.extend(stays(&recording).unwrap_or_default());
+        let (stays, met) = stays(&recording).unwrap_or_default();
+        all.extend(stays);
+        all_met.extend(met);
+    }
+    for file in world.npcs.all()? {
+        let is_there = |id: &String| all_met.iter().any(|met: &Met| met.visit == *id);
+        let lost = file.visits.iter().filter(|id| !is_there(id)).count();
+        refuse_to_lose(lost, &file.name)?;
     }
     for mut map in world.maps()? {
         let lost = map
@@ -490,24 +507,33 @@ pub fn add_again(home: &Path) -> Answer<Added> {
             .iter()
             .filter(|visit| all.iter().all(|stay| stay.visit.id != visit.id))
             .count();
-        if lost > 0 {
-            let name = map.name.as_deref().unwrap_or("?");
-            return Err(format!(
-                "the recordings of {lost} visits of {name} are not there any more, so nothing was changed"
-            ));
-        }
+        refuse_to_lose(lost, &map.name)?;
         map.foes.clear();
         map.visits.clear();
         let path = world.path_of(map.id, &map.name);
         world.maps.insert(map.id, (path, map));
     }
     world.foes.foes.clear();
+    world.npcs.clear()?;
     let mut added = Added::default();
     for stay in all {
         world.add(stay, &mut added)?;
     }
+    for met in all_met {
+        added.npcs += world.npcs.add(met)?;
+    }
     world.save()?;
     Ok(added)
+}
+
+fn refuse_to_lose(visits: usize, map: &Option<String>) -> Answer<()> {
+    if visits == 0 {
+        return Ok(());
+    }
+    let map = map.as_deref().unwrap_or("?");
+    Err(format!(
+        "the recordings of {visits} visits of {map} are not there any more, so nothing was changed"
+    ))
 }
 
 /// All recordings in the folder for them.
@@ -633,6 +659,7 @@ fn at(path: &Path, error: impl std::fmt::Display) -> String {
 struct World {
     folder: PathBuf,
     foes: Foes,
+    npcs: Npcs,
     levels: Vec<Level>,
     /// Those that were changed.
     maps: BTreeMap<u32, (PathBuf, MapFile)>,
@@ -656,6 +683,7 @@ impl World {
         Ok(Self {
             folder: folder.into(),
             foes,
+            npcs: Npcs::new(folder),
             levels: levels.map_or(Vec::new(), |levels| levels.levels),
             maps: BTreeMap::new(),
             _lock: lock,
@@ -811,6 +839,7 @@ impl World {
 
     /// The maps last: they say which visits were added.
     fn save(&self) -> Answer<()> {
+        self.npcs.save()?;
         self.foes.write(&self.folder.join(FOES_FOLDER))?;
         for (path, map) in self.maps.values() {
             write(path, map)?;
@@ -1080,8 +1109,8 @@ fn hash(text: &str) -> String {
     format!("{hash:016x}")
 }
 
-/// The stays in explorable areas of which the mode is known. Lines that cannot be read are left out: the last one can be cut off.
-fn stays(recording: &Path) -> Answer<Vec<Stay>> {
+/// The stays in explorable areas of which the mode is known, and the NPCs of all stays. Lines that cannot be read are left out: the last one can be cut off.
+fn stays(recording: &Path) -> Answer<(Vec<Stay>, Vec<Met>)> {
     let file = File::open(recording).map_err(|error| at(recording, error))?;
     let mut lines = BufReader::new(file).lines();
     let first = lines.next().and_then(Result::ok).unwrap_or_default();
@@ -1093,6 +1122,7 @@ fn stays(recording: &Path) -> Answer<Vec<Stay>> {
     };
     let mut done = Vec::new();
     let mut open: Option<Stay> = None;
+    let mut met: Vec<Met> = Vec::new();
     for line in lines {
         let line = line.map_err(|error| at(recording, error))?;
         let Ok(Entry { t, what }) = serde_json::from_str::<Entry>(&line) else {
@@ -1109,14 +1139,21 @@ fn stays(recording: &Path) -> Answer<Vec<Stay>> {
             let name = name.or_else(|| maps::display_name(MapId(id)).map(str::to_owned));
             // Older recordings do not say it
             let since = since.unwrap_or_default();
-            open = explorable.then(|| Stay::new(id, name, hash(&format!("{clock} {t}")), t, since));
-        } else if let Some(stay) = &mut open {
+            let visit = hash(&format!("{clock} {t}"));
+            met.push(Met::new(id, name.clone(), visit.clone()));
+            open = explorable.then(|| Stay::new(id, name, visit, t, since));
+            continue;
+        }
+        if let Some(met) = met.last_mut() {
+            met.hears(&what);
+        }
+        if let Some(stay) = &mut open {
             stay.hears(t, what);
         }
     }
     done.extend(open);
     done.retain_mut(Stay::close);
-    Ok(done)
+    Ok((done, met))
 }
 
 impl Stay {

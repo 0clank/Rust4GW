@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::Path;
 
+use super::npcs::{Npc, NpcFile, Page, Ware};
 use super::{
     Answer, Counts, FOLDER, Kind, KnownKind, MapFile, Numbers, Spawn, World, distance, skills,
 };
@@ -20,6 +21,8 @@ pub struct Question {
     pub map: Option<String>,
     /// Part of the name of a foe, or its model.
     pub foe: Option<String>,
+    /// Part of the name of an NPC or of something it sells, or its model.
+    pub npc: Option<String>,
     /// Part of the name of armor, a weapon, a mod, a rune or an insignia.
     pub gear: Option<String>,
     /// Part of the name of a skill, or its ID.
@@ -48,11 +51,25 @@ pub fn facts(home: &Path, question: &Question) -> Answer<String> {
         return skills::show(&folder, wanted, |kind| world.weak_to(kind));
     }
     let mut maps = world.maps()?;
+    let mut npcs = world.npcs.all()?;
     if let Some(wanted) = &question.map {
         maps.retain(|map| fits(wanted, map.id, map.name.as_deref()));
-        if maps.is_empty() {
+        npcs.retain(|map| fits(wanted, map.id, map.name.as_deref()));
+        if maps.is_empty() && npcs.is_empty() {
             return Err(format!("no map fits {wanted}"));
         }
+    }
+    if let Some(wanted) = &question.npc {
+        let mut out = String::new();
+        for file in &npcs {
+            for npc in file.npcs.iter().filter(|npc| is_wanted_npc(wanted, npc)) {
+                show_npc(&mut out, file, npc);
+            }
+        }
+        return match out.is_empty() {
+            true => Err(format!("no NPC fits {wanted}")),
+            false => Ok(out.trim().to_owned()),
+        };
     }
     let is_mode = |hard: bool| question.hard.is_none_or(|wanted| wanted == hard);
     let mut out = String::new();
@@ -76,6 +93,13 @@ pub fn facts(home: &Path, question: &Question) -> Answer<String> {
         match question.map {
             Some(_) => show_map(&mut out, &world, map, is_mode),
             None => show_in_short(&mut out, map, is_mode),
+        }
+    }
+    for file in &npcs {
+        let name = file.name.as_deref().unwrap_or("?");
+        let _ = writeln!(out, "{name} ({}): {} NPCs", file.id, file.npcs.len());
+        for npc in file.npcs.iter().filter(|_| question.map.is_some()) {
+            let _ = writeln!(out, "  {}", npc_line(npc));
         }
     }
     match out.is_empty() {
@@ -332,5 +356,66 @@ fn show_known(out: &mut String, known: &KnownKind) {
     let skills: Vec<_> = skills.collect();
     if !skills.is_empty() {
         let _ = writeln!(out, "    skills: {}", skills.join(", "));
+    }
+}
+
+fn is_wanted_npc(wanted: &str, npc: &Npc) -> bool {
+    let mut wares = npc.wares.iter().filter_map(|ware| ware.name.as_deref());
+    fits(wanted, npc.model, npc.name.as_deref()) || wares.any(|name| has_text(name, wanted))
+}
+
+fn npc_line(npc: &Npc) -> String {
+    let mut line = format!(
+        "{}, level {}, at {}, {}",
+        name_of(npc.name.as_deref(), npc.model),
+        npc.level,
+        npc.x,
+        npc.y
+    );
+    if let Some(shop) = &npc.shop {
+        line += &format!(", {shop} with {} wares", npc.wares.len());
+    }
+    if !npc.pages.is_empty() {
+        line += &format!(", {} pages of dialog", npc.pages.len());
+    }
+    line
+}
+
+fn show_npc(out: &mut String, map: &NpcFile, npc: &Npc) {
+    let name = map.name.as_deref().unwrap_or("?");
+    let _ = writeln!(out, "{}, in {name} ({})", npc_line(npc), map.id);
+    for Page {
+        after,
+        text,
+        offers,
+    } in &npc.pages
+    {
+        let when = after.map_or("First".into(), |answer| format!("After {answer:#x}"));
+        let text = text.as_deref().unwrap_or("text not known");
+        let _ = writeln!(out, "  {when}: {}", text.replace('\n', " "));
+        for offer in offers {
+            let text = offer.text.as_deref().unwrap_or("text not known");
+            let quest = offer.quest.map_or(String::new(), |id| {
+                let name = offer.quest_name.as_deref().unwrap_or("quest");
+                format!(" ({name} {id})")
+            });
+            let _ = writeln!(out, "    {:#x}: {text}{quest}", offer.id);
+        }
+    }
+    for ware in &npc.wares {
+        let _ = writeln!(out, "  sells {}", ware_line(ware));
+    }
+}
+
+fn ware_line(ware: &Ware) -> String {
+    let name = name_of(ware.name.as_deref(), ware.model);
+    let name = match ware.pieces {
+        1 => name,
+        pieces => format!("{pieces} {name}"),
+    };
+    match ware.price {
+        Some((low, high)) if low == high => format!("{name} for {low} gold"),
+        Some((low, high)) => format!("{name} for {low} to {high} gold"),
+        None => format!("{name}, price not known"),
     }
 }

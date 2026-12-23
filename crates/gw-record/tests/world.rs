@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use gw_core::*;
-use gw_record::world::{self, Added, FoeFile, Kind, KnownKind, MapFile, Question};
+use gw_record::world::{self, Added, FoeFile, Kind, KnownKind, MapFile, NpcFile, Question};
 use gw_record::{EVERY, Recorder};
 use gw_sim::*;
 
@@ -93,6 +93,11 @@ impl Home {
             }
         }
         self
+    }
+
+    fn npcs(&self) -> NpcFile {
+        let text = fs::read_to_string(self.0.join("world/npcs/81 Ascalon City.json")).unwrap();
+        serde_json::from_str(&text).unwrap()
     }
 
     fn map(&self) -> MapFile {
@@ -762,4 +767,113 @@ fn the_ground_of_a_map_gets_its_own_file_and_stays() {
     // A door can be open the next time, but the first one stays
     home.add(2, &(ARRIVED.to_owned() + &ground(600)));
     assert_eq!(fs::read_to_string(&path).unwrap(), first);
+}
+
+/// In a town, with a trader as agent 7 there, and what it does.
+fn town(x: i32, lines: &str) -> String {
+    format!(
+        r#"{{"t":0,"is":"map","id":81,"name":"Ascalon City","explorable":false}}
+{{"t":0,"is":"seen","agent":7,"side":"npc","model":200,"level":15,"profession":"monk","boss":false}}
+{{"t":0,"is":"places","all":[{{"a":7,"x":{x},"y":50,"hp":100,"r":90}}]}}
+{lines}
+"#
+    )
+}
+
+const NAME: &str = r#"{"t":9,"is":"name","agent":7,"name":"Zin [Trader]"}
+"#;
+
+fn shop(kind: &str, price: u32) -> String {
+    format!(
+        r#"{{"t":10,"is":"shop","agent":7,"kind":"{kind}","wares":[
+{{"item":70,"model":948,"name":"Iron Ingot","kind":11,"value":4,"pieces":10}},
+{{"item":71,"model":930,"name":"Ecto","kind":11,"value":250,"pieces":1}}]}}
+{{"t":11,"is":"price","item":70,"price":{price}}}"#
+    )
+    .replace("[\n", "[")
+    .replace(",\n{\"item", ",{\"item")
+}
+
+#[test]
+fn npcs_of_several_visits_are_put_together_with_their_dialogs_and_prices() {
+    let home = Home::new("npcs");
+    let talk = |after: &str, text: &str, id: u32| {
+        format!(
+            r#"{{"t":20,"is":"talk","agent":7{after},"text":"{text}","offers":[{{"id":{id},"text":"Yes"}}]}}
+"#
+        )
+    };
+    let first = town(100, &(talk("", "Hello", 0x83_3E03) + &shop("trader", 90)));
+    let added = home.add(1, &first);
+    assert_eq!((added.visits, added.npcs), (0, 1));
+    // It stands a little further away, and now its name and another page are known
+    let second = NAME.to_owned()
+        + &talk("", "Hello", 0x83_3E03)
+        + &talk(r#","after":132"#, "More", 0x85)
+        + &shop("trader", 120);
+    assert_eq!(home.add(2, &town(150, &second)).npcs, 1);
+    // Nothing new in it, and the same recording twice
+    assert_eq!(home.add(3, &town(100, NAME)).npcs, 0);
+    assert_eq!(home.add(3, &town(100, NAME)).npcs, 0);
+
+    let file = home.npcs();
+    assert_eq!((file.npcs.len(), file.visits.len()), (1, 3));
+    let npc = &file.npcs[0];
+    assert_eq!(npc.name.as_deref(), Some("Zin [Trader]"));
+    assert_eq!((npc.x, npc.y, npc.looks, npc.seen), (100, 50, 90, 3));
+    let pages: Vec<_> = npc.pages.iter().map(|it| (it.after, &it.text)).collect();
+    let texts = [Some("Hello".to_owned()), Some("More".to_owned())];
+    assert_eq!(pages, [(None, &texts[0]), (Some(132), &texts[1])]);
+    // CampaignStory.au3: CampaignStoryQuestID
+    assert_eq!(npc.pages[0].offers[0].quest, Some(0x33E));
+    assert_eq!(npc.pages[1].offers[0].quest, None);
+    let prices: Vec<_> = npc.wares.iter().map(|ware| ware.price).collect();
+    assert_eq!(prices, [Some((90, 120)), None]);
+
+    let ask = |npc: &str| {
+        let npc = Some(npc.to_owned());
+        let question = Question {
+            npc,
+            ..Question::default()
+        };
+        world::facts(&home.0, &question)
+    };
+    let answer = ask("iron").unwrap();
+    let line = "sells 10 Iron Ingot 948 for 90 to 120 gold";
+    assert!(answer.contains(line), "{answer}");
+    assert_eq!(ask("Zin").unwrap(), answer);
+    assert!(ask("nobody").is_err());
+
+    // Again from the recordings gives the same, and without one of them nothing is changed
+    world::add_again(&home.0).unwrap();
+    assert_eq!(home.npcs().npcs, file.npcs);
+    fs::remove_file(home.path(2)).unwrap();
+    assert!(world::add_again(&home.0).is_err());
+    assert_eq!(home.npcs().npcs, file.npcs);
+}
+
+#[test]
+fn a_merchant_sells_for_twice_the_value_and_a_crafter_says_no_price() {
+    // GWA2.au3: BuyItem
+    let prices = |clock, kind| {
+        let home = Home::new(kind);
+        let lines = shop(kind, 0).replace(r#""is":"price","item":70"#, r#""is":"price","item":1"#);
+        home.add(clock, &town(100, &lines));
+        let npcs = home.npcs().npcs;
+        let prices = npcs[0].wares.iter().map(|ware| ware.price);
+        prices.collect::<Vec<_>>()
+    };
+    let twice = [Some((80, 80)), Some((500, 500))];
+    assert_eq!(prices(1, "merchant"), twice);
+    assert_eq!(prices(1, "crafter"), [None, None]);
+}
+
+#[test]
+fn an_npc_is_not_lost_when_a_foe_gets_its_number() {
+    let home = Home::new("number");
+    let lines = NAME.to_owned() + &foe(30, 7, 5, r#""x":900,"y":900"#);
+    home.add(1, &town(100, &lines));
+    let npcs = home.npcs().npcs;
+    assert_eq!(npcs.len(), 1);
+    assert_eq!((npcs[0].model, npcs[0].x), (200, 100));
 }

@@ -25,6 +25,7 @@ mcp record [CLIENT] [--minutes N]
 mcp skills [CLIENT]
 mcp world [FOLDER] [--again]
 mcp facts [--map MAP] [--foe FOE] [--hard | --normal] [FOLDER]
+mcp facts --npc NAME [--map MAP]
 mcp facts --gear NAME
 mcp facts --skill NAME
 mcp facts --against WORD
@@ -33,11 +34,11 @@ mcp facts --against WORD
                The current one if you do not say
   record       records until you press Ctrl+C, or for N minutes. 120 if you do not say
   skills       saves all skills of the game to data/skills.json
-  world        adds all recordings to the files about maps and foes in the folder world, and shows what is known and what is
+  world        adds all recordings to the files about maps, foes and NPCs in the folder world, and shows what is known and what is
                missing. FOLDER as above. The game is not needed. With --again it forgets what it knew from recordings and
                reads all of them again, for after an update
   facts        shows only what is asked for from the folder world: a map or a foe, by a part of the name or by the number.
-               Without any of them, an overview. With --gear, what armor, a weapon, a mod, a rune or an insignia gives.
+               Without any of them, an overview. With --npc, NPCs with this name, or who sell something with it. With --gear, what armor, a weapon, a mod, a rune or an insignia gives.
                With --skill, what a skill does. With --against, the skills that are strong against something, such as fire or burning.
                The game is not needed
   CLIENT       process ID of the game client, needed if several are running";
@@ -99,6 +100,7 @@ fn facts_task(mut arguments: impl Iterator<Item = String>) -> Option<Task> {
     while let Some(argument) = arguments.next() {
         match argument.as_str() {
             "--map" => question.map = Some(arguments.next()?),
+            "--npc" => question.npc = Some(arguments.next()?),
             "--foe" => question.foe = Some(arguments.next()?),
             "--gear" => question.gear = Some(arguments.next()?),
             "--skill" => question.skill = Some(arguments.next()?),
@@ -182,6 +184,7 @@ fn gather(home: &Path, is_again: bool) -> std::result::Result<(), String> {
                 added.visits += new.visits;
                 added.new_places += new.new_places;
                 added.new_kinds += new.new_kinds;
+                added.npcs += new.npcs;
             }
             Err(error) => println!("Left out: {error}"),
         }
@@ -248,7 +251,7 @@ fn record(options: &Options) -> Result<()> {
     recorder.end(game.now(), &result)?;
     match world::add(Path::new("."), &path) {
         Ok(added) => println!("{added}"),
-        Err(error) => println!("The files about maps and foes were not changed: {error}"),
+        Err(error) => println!("The files about maps, foes and NPCs were not changed: {error}"),
     }
     match result {
         Err(Error::GameClosed) => Ok(()),

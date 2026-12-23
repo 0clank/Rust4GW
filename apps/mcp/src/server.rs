@@ -156,6 +156,8 @@ struct WorldFacts {
     map: Option<String>,
     /// Part of the name of a foe, or its model. Shows all its numbers and skills. With map, only those from there.
     foe: Option<String>,
+    /// Part of the name of an NPC or of something it sells, or its model. Shows where it is, its dialogs with their numbers, and what it sells for which price. With map, only those from there.
+    npc: Option<String>,
     /// Part of the name of armor, a weapon, a mod, a rune, an insignia or a profession. Shows what it gives, and nothing else.
     gear: Option<String>,
     /// Part of the name of a skill, or its ID. Shows its costs, what it does and what it is strong against, and nothing else.
@@ -303,13 +305,14 @@ impl Server {
     }
 
     #[tool(
-        description = "What all recorded runs together tell about maps and foes: where foes stand and walk, health, \
+        description = "What all recorded runs together tell about maps, NPCs and foes: where NPCs stand, what they say and sell, where foes stand and walk, health, \
         attack times, speeds, skills and weaknesses, and what armor, weapons, mods and runes give, and what skills do. Without arguments, an overview. Use this instead of reading the files in world"
     )]
     fn world_facts(&self, Parameters(it): Parameters<WorldFacts>) -> Answer {
         let question = Question {
             map: it.map,
             foe: it.foe,
+            npc: it.npc,
             gear: it.gear,
             skill: it.skill,
             against: it.against,
