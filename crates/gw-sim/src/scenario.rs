@@ -109,6 +109,7 @@ pub struct Map {
     pub(crate) foes: Vec<Foe>,
     pub(crate) npcs: Vec<Npc>,
     pub(crate) obstacles: Vec<Obstacle>,
+    pub(crate) shrine: Option<Position>,
     groups: u32,
 }
 
@@ -144,6 +145,7 @@ impl Map {
             foes: Vec::new(),
             npcs: Vec::new(),
             obstacles: Vec::new(),
+            shrine: None,
             groups: 0,
         }
     }
@@ -175,6 +177,12 @@ impl Map {
 
     pub fn npc(mut self, npc: Npc) -> Self {
         self.npcs.push(npc);
+        self
+    }
+
+    /// A dead party comes back to life here, instead of being defeated.
+    pub fn shrine(mut self, at: Position) -> Self {
+        self.shrine = Some(at);
         self
     }
 
