@@ -33,7 +33,8 @@ pub struct Recorder<W: Write> {
     party: Option<(bool, Vec<Playing>)>,
     known: BTreeMap<AgentId, Known>,
     bars: BTreeMap<usize, Skillbar>,
-    effects: BTreeMap<usize, BTreeSet<SkillId>>,
+    /// With the time at which each began.
+    effects: BTreeMap<usize, BTreeMap<SkillId, Duration>>,
     target: Option<AgentId>,
     morale: BTreeMap<usize, i32>,
     worn: bool,
@@ -372,17 +373,28 @@ impl<W: Write> Recorder<W> {
                     .iter()
                     .filter_map(|effect| Some((effect.skill, effect.duration?.as_millis() as u64)))
                     .collect();
-                let effects: BTreeSet<_> = effects.iter().map(|effect| effect.skill).collect();
+                let effects: BTreeMap<_, _> = effects
+                    .iter()
+                    .map(|effect| (effect.skill, effect.began))
+                    .collect();
                 let before = self
                     .effects
                     .insert(member, effects.clone())
                     .unwrap_or_default();
-                for skill in before.symmetric_difference(&effects) {
+                let skills: BTreeSet<_> = before.keys().chain(effects.keys()).collect();
+                for skill in skills {
+                    let was_renewed = match (before.get(skill), effects.get(skill)) {
+                        (Some(before), Some(now)) => *now > *before + EVERY,
+                        _ => true,
+                    };
+                    if !was_renewed {
+                        continue;
+                    }
                     let what = What::Effect {
                         member,
                         skill: skill.0,
                         name: name(*skill),
-                        on: effects.contains(skill),
+                        on: effects.contains_key(skill),
                         lasts: lasts.get(skill).copied(),
                     };
                     self.write(now, what)?;
