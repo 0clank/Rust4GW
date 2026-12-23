@@ -15,7 +15,8 @@ use gw_data::FOES;
 use rusqlite::{Connection, params_from_iter};
 
 use crate::entry::{Entry, Ground, Place, Side, Stats, What};
-use crate::{GROUND_FOLDER, ground};
+use crate::walks::{self, Walk, Walks};
+use crate::{GROUND_FOLDER, WALKS_FOLDER, ground};
 
 mod areas;
 mod db;
@@ -217,8 +218,6 @@ pub struct Visit {
     /// Made from the time, so that no recording counts twice. The time cannot be read from it.
     pub id: String,
     pub hard: bool,
-    /// Where the player went.
-    pub way: Vec<Point>,
 }
 
 /// What came of adding recordings.
@@ -252,6 +251,8 @@ struct Stay {
     map: u32,
     name: Option<String>,
     visit: Visit,
+    /// Where the player went.
+    way: Vec<Point>,
     is_hard: Option<bool>,
     began: u64,
     /// How long the player was there before the recording began.
@@ -498,6 +499,9 @@ fn at(path: &Path, error: impl std::fmt::Display) -> String {
 struct World {
     db: Connection,
     ground_folder: PathBuf,
+    walks_folder: PathBuf,
+    /// Those that were read so far, and whether something is new.
+    walks: BTreeMap<u32, (Walks, bool)>,
     /// All that were recorded, sorted by model.
     kinds: Vec<Kind>,
     /// Those of which something is new.
@@ -515,6 +519,8 @@ impl World {
             kinds: foes::seen(&db, "true", []).said()?,
             db,
             ground_folder: home.join(GROUND_FOLDER),
+            walks_folder: home.join(WALKS_FOLDER),
+            walks: BTreeMap::new(),
             changed: BTreeSet::new(),
             npcs: Npcs::default(),
             maps: BTreeMap::new(),
@@ -549,12 +555,31 @@ impl World {
         {
             maps::write_ground(&self.db, stay.map, name, ground).said()?;
         }
+        if !self.walks.contains_key(&stay.map) {
+            let found = walks::read(&self.walks_folder, stay.map, name)?;
+            self.walks.insert(stay.map, (found, false));
+        }
+        let mut before = Vec::new();
+        if let Some((walks, is_new)) = self.walks.get_mut(&stay.map) {
+            // Also of a visit that is in the database: its file can have been deleted
+            let id = &stay.visit.id;
+            if walks.visits.iter().all(|walk| walk.recording != *id) {
+                *is_new = true;
+                walks.visits.push(Walk {
+                    recording: id.clone(),
+                    hard: stay.visit.hard,
+                    way: stay.way.clone(),
+                });
+            }
+            let others = walks.visits.iter().filter(|walk| walk.recording != *id);
+            before.extend(others.map(|walk| (walk.recording.clone(), walk.way.clone())));
+        }
         let map = self.map(stay.map, &stay.name)?;
         if map.visits.iter().any(|visit| visit.id == stay.visit.id) {
             return Ok(());
         }
         added.visits += 1;
-        added.new_places += map.add(stay.visit, stay.spawns);
+        added.new_places += map.add(stay.visit, &stay.way, &before, stay.spawns);
         self.changed_maps.insert(stay.map);
         for (model, new) in stay.kinds {
             self.changed.insert(model);
@@ -586,6 +611,10 @@ impl World {
 
     /// The maps last: their places belong to the foes.
     fn save(&self) -> Answer<()> {
+        for (walks, _) in self.walks.values().filter(|(_, is_new)| *is_new) {
+            walks::write(&self.walks_folder, walks)
+                .map_err(|error| format!("{}: {error}", self.walks_folder.display()))?;
+        }
         self.npcs.write(&self.db).said()?;
         for kind in self
             .kinds
@@ -689,8 +718,19 @@ fn distance(one: Point, other: Point) -> f32 {
 }
 
 impl MapSeen {
-    /// Returns how many places are new.
-    fn add(&mut self, visit: Visit, spawns: Vec<Spawn>) -> usize {
+    /// `way` is where the player went, and `before` the same for other visits, as far as it is still known. Returns how many
+    /// places are new.
+    fn add(
+        &mut self,
+        visit: Visit,
+        way: &[Point],
+        before: &[(String, Vec<Point>)],
+        spawns: Vec<Spawn>,
+    ) -> usize {
+        let comes_close = |way: &[Point], spawn: &Spawn| {
+            let place = (spawn.x, spawn.y);
+            way.iter().any(|&point| distance(point, place) <= IN_SIGHT)
+        };
         let mut free: BTreeSet<_> = (0..self.foes.len()).collect();
         let mut new = Vec::new();
         for spawn in spawns {
@@ -710,6 +750,7 @@ impl MapSeen {
                     free.remove(&index);
                     let old = &mut self.foes[index];
                     old.seen += 1;
+                    old.of += 1;
                     if spawn.way.len() > old.way.len() {
                         old.way = spawn.way;
                     }
@@ -717,20 +758,25 @@ impl MapSeen {
                 None => new.push(spawn),
             }
         }
+        for index in free {
+            let old = &mut self.foes[index];
+            if old.hard == visit.hard && comes_close(way, old) {
+                old.of += 1;
+            }
+        }
+        for spawn in &mut new {
+            let is_visit = |id: &String| {
+                let mut visits = self.visits.iter();
+                visits.any(|it| it.id == *id && it.hard == spawn.hard)
+            };
+            let missed = before
+                .iter()
+                .filter(|(id, way)| is_visit(id) && comes_close(way, spawn));
+            spawn.of = 1 + missed.count() as u32;
+        }
         let count = new.len();
         self.foes.extend(new);
         self.visits.push(visit);
-        for spawn in &mut self.foes {
-            let place = (spawn.x, spawn.y);
-            let came_close = self.visits.iter().filter(|visit| {
-                visit.hard == spawn.hard
-                    && visit
-                        .way
-                        .iter()
-                        .any(|&point| distance(point, place) <= IN_SIGHT)
-            });
-            spawn.of = spawn.seen.max(came_close.count() as u32);
-        }
         self.find_groups();
         count
     }
@@ -943,11 +989,8 @@ impl Stay {
         Self {
             map,
             name,
-            visit: Visit {
-                id,
-                hard: false,
-                way: Vec::new(),
-            },
+            visit: Visit { id, hard: false },
+            way: Vec::new(),
             is_hard: None,
             began,
             since,
@@ -985,7 +1028,7 @@ impl Stay {
                 numbers.hard = is_hard;
             }
         }
-        !self.visit.way.is_empty()
+        !self.way.is_empty()
     }
 
     /// Which mode it is comes in at the end.
@@ -1165,9 +1208,9 @@ impl Stay {
         for place in party {
             if Some(place.a) == self.me {
                 let point = (place.x, place.y);
-                let last = self.visit.way.last();
+                let last = self.way.last();
                 if last.is_none_or(|last| distance(*last, point) >= WAY_POINT) {
-                    self.visit.way.push(point);
+                    self.way.push(point);
                 }
             }
             self.places.insert(place.a, place);

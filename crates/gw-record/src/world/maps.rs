@@ -36,15 +36,13 @@ pub(super) fn read(db: &Connection, which: &str, values: impl Params) -> Sql<Vec
             })
         })?;
         map.foes = spawns(db, map.id)?;
-        let sql = "SELECT id, recording, hard FROM visit WHERE map = ? ORDER BY id";
-        let visits = all(db, sql, [map.id], |row| {
-            Ok((row.get::<_, i64>(0)?, row.get(1)?, row.get(2)?))
+        let sql = "SELECT recording, hard FROM visit WHERE map = ? ORDER BY id";
+        map.visits = all(db, sql, [map.id], |row| {
+            Ok(Visit {
+                id: row.get("recording")?,
+                hard: row.get("hard")?,
+            })
         })?;
-        for (number, id, hard) in visits {
-            let sql = "SELECT x, y FROM visit_point WHERE visit = ? ORDER BY place";
-            let way = all(db, sql, [number], point)?;
-            map.visits.push(Visit { id, hard, way });
-        }
     }
     Ok(maps)
 }
@@ -87,11 +85,7 @@ pub(super) fn write(db: &Connection, map: &MapSeen) -> Sql<()> {
             continue;
         }
         let sql = "INSERT INTO visit (recording, map, hard) VALUES (?, ?, ?)";
-        let id = put(db, sql, (&visit.id, map.id, visit.hard))?;
-        for (place, (x, y)) in visit.way.iter().enumerate() {
-            let sql = "INSERT INTO visit_point (visit, place, x, y) VALUES (?, ?, ?, ?)";
-            put(db, sql, (id, place, x, y))?;
-        }
+        put(db, sql, (&visit.id, map.id, visit.hard))?;
     }
     // Their groups and counts can all be other ones now
     put(db, "DELETE FROM spawn WHERE map = ?", [map.id])?;
