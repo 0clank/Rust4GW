@@ -3,8 +3,8 @@ import "@fontsource/zen-kaku-gothic-new/latin-500.css";
 import "@fontsource/zen-kaku-gothic-new/latin-700.css";
 import "./style.css";
 import { planesAt } from "./ground";
-import { COLORS, groupName, groups, View, type Layer, type Place } from "./view";
-import { World, type Foe, type GameMap, type Point } from "./world";
+import { COLORS, groupName, View, type Layer, type Place } from "./view";
+import { World, type GameMap, type Group, type Point } from "./world";
 
 const get = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = get<HTMLCanvasElement>("view");
@@ -75,14 +75,13 @@ function show(id: number) {
 }
 
 function listLayers(map: GameMap) {
-  const hard = map.foes.filter((f) => f.hard).length;
+  const foes = (hard: boolean) => map.groups.filter((g) => g.hard === hard).reduce((sum, g) => sum + g.foes.length, 0);
   const rows: [Layer, string, number, string][] = [
     ["exits", "Exits", map.exits.length, "exit"],
     ["npcs", "NPCs", map.npcs.length, "npc"],
-    ["foesHard", "Foes in hard mode", hard, "foe"],
-    ["foesNormal", "Foes in normal mode", map.foes.length - hard, "foe"],
-    ["patrols", "Ways foes walked", map.foes.filter((f) => f.way.length > 0).length, "patrol"],
-    ["runs", "Ways you went", map.runs.filter((r) => r.length > 1).length, "run"],
+    ["foesHard", "Foes in hard mode", foes(true), "foe"],
+    ["foesNormal", "Foes in normal mode", foes(false), "foe"],
+    ["patrols", "Patrols", map.groups.filter((g) => g.patrol.length > 1).length, "patrol"],
     ["notes", "Notes", map.notes.length, "note"],
   ];
   get("layers").replaceChildren(
@@ -124,7 +123,8 @@ function listPlaces(map: GameMap) {
     : undefined;
   get("places").replaceChildren(
     ...list("Exits", map.exits.map((at) => ({ kind: "exit", at })), leads),
-    ...list("Groups of foes", groups(map.foes)),
+    ...(map.groups.length === 0 && map.pieces.size > 0 ? [element("h2", "Groups of foes"), element("p", "No foes are stored for this map.")] : []),
+    ...list("Groups of foes", map.groups.map((at) => ({ kind: "group", at }))),
     ...list("NPCs", map.npcs.map((at) => ({ kind: "npc", at }))),
     ...list("Notes", map.notes.map((at) => ({ kind: "note", at }))),
   );
@@ -140,13 +140,13 @@ function titleOf(place: Place): string {
     case "exit": return `Exit ${place.at.number}`;
     case "npc": return place.at.name ?? `Unnamed (model ${place.at.model})`;
     case "foe": return place.at.name;
-    case "group": return groupName(place.foes);
+    case "group": return groupName(place.at);
     case "note": return place.at.what[0]!.toUpperCase() + place.at.what.slice(1);
     case "point": return "Point on the map";
   }
 }
 
-const mode = (foe: Foe) => (foe.hard ? "hard mode" : "normal mode");
+const mode = (group: Group) => (group.hard ? "hard mode" : "normal mode");
 const times = (count: number, what: string) => `${count} ${what}${count === 1 ? "" : "s"}`;
 
 function factsOf(place: Place): [string, string][] {
@@ -165,17 +165,21 @@ function factsOf(place: Place): [string, string][] {
     case "foe": {
       const f = place.at;
       return [
-        ["Level", `${f.level}${f.profession ? ` ${f.profession}` : ""}${f.boss ? ", boss" : ""}, ${mode(f)}`],
-        ["Seen", `in ${f.seen} of ${times(f.visits, "visit")}`],
+        ["Level", `${f.level}${f.profession ? ` ${f.profession}` : ""}${f.boss ? ", boss" : ""}, ${mode(f.group)}`],
+        ["Group", String(f.group.number)],
         ...(f.appeared ? [["Spawn", "Appeared while you were near"] as [string, string]] : []),
         ...(f.walking ? [["Moving", "Was walking when first seen"] as [string, string]] : []),
       ];
     }
     case "group": {
-      const levels = [...new Set(place.foes.map((f) => f.level))].sort((a, b) => a - b);
+      const g = place.at;
+      const sizes = g.sizes.map((s) => `${s.foes} (${times(s.visits, "visit")})`);
       return [
-        ["Level", `${levels.join(", ")}, ${mode(place.foes[0]!)}`],
-        ...[...Map.groupBy(place.foes, (f) => f.name)].map(([name, of]): [string, string] => [name, times(of.length, "spawn point")]),
+        ["Mode", g.hard ? "Hard" : "Normal"],
+        ["Seen", `in ${g.seen} of ${times(g.visits, "visit")}`],
+        ...(sizes.length > 0 ? [["Foes", sizes.join(", ")] as [string, string]] : []),
+        ...g.kinds.map((k): [string, string] => [k.name, `level ${k.level}, ${Number(k.average.toFixed(1))} on average`]),
+        ["Place", `varies by about ${Math.round(g.varies)}`],
       ];
     }
     case "note": {
@@ -329,6 +333,6 @@ for (const [name, color] of Object.entries(COLORS)) document.documentElement.sty
 void document.fonts.ready.then(() => view.redraw());
 void open(async () => {
   const answer = await fetch("world.db");
-  if (!answer.ok) throw new Error("There is no world.db in the folder public.");
+  if (!answer.ok) throw new Error("There is no world/world.db in the repository.");
   return answer.arrayBuffer();
 });

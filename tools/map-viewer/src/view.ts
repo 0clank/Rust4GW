@@ -1,15 +1,14 @@
 // Draws one map on the canvas and answers what lies under the mouse.
 
 import { walls, type Line } from "./ground";
-import type { Foe, GameMap, Point } from "./world";
+import type { Foe, GameMap, Group, Point } from "./world";
 
-export type Layer = "exits" | "npcs" | "foesHard" | "foesNormal" | "patrols" | "runs" | "notes";
+export type Layer = "exits" | "npcs" | "foesHard" | "foesNormal" | "patrols" | "notes";
 
 export const COLORS = {
   exits: "#d99a00",
   npcs: "#00796b",
   foes: "#c22f3d",
-  runs: "#3d63c9",
   notes: "#7b3fa0",
 };
 
@@ -24,7 +23,7 @@ export type Place =
   | { kind: "npc"; at: GameMap["npcs"][number] }
   | { kind: "foe"; at: Foe }
   | { kind: "note"; at: GameMap["notes"][number] }
-  | { kind: "group"; at: Point; foes: Foe[] }
+  | { kind: "group"; at: Group }
   | { kind: "point"; at: Point };
 
 /** As the game writes them, such as W/Mo. */
@@ -33,25 +32,13 @@ const PROFESSIONS: Record<string, string> = {
   elementalist: "E", assassin: "A", ritualist: "Rt", paragon: "P", dervish: "D",
 };
 
-/** Foes that stand together. The same number in the other mode is another group. */
-export function groups(foes: Foe[]): Extract<Place, { kind: "group" }>[] {
-  return [...Map.groupBy(foes, (f) => `${f.hard} ${f.group}`).values()].map((of) => ({
-    kind: "group",
-    foes: of,
-    at: { x: mean(of.map((f) => f.x)), y: mean(of.map((f) => f.y)) },
-  }));
-}
-
-const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length;
-
-export const kinds = (foes: Foe[]) => [...new Set(foes.map((f) => f.name))].sort().join(", ");
-
 /** The group in a few words: what all names begin with, such as Am Fah, or else all of them. */
-export function groupName(foes: Foe[]): string {
-  const [first = [], ...others] = [...new Set(foes.map((f) => f.name))].map((name) => name.split(" "));
+export function groupName({ number, kinds, foes }: Group): string {
+  const names = [...new Set((kinds.length > 0 ? kinds : foes).map((of) => of.name))].sort();
+  const [first = [], ...others] = names.map((name) => name.split(" "));
   const differs = first.findIndex((word, i) => others.some((name) => name[i] !== word));
   const same = differs < 0 ? first : first.slice(0, differs);
-  return `Group ${foes[0]?.group}: ${same.length > 0 ? same.join(" ") : kinds(foes)}`;
+  return `Group ${number}: ${same.length > 0 ? same.join(" ") : names.join(", ")}`;
 }
 
 interface Drawing {
@@ -108,7 +95,7 @@ export class View {
       add(Math.min(p.topLeft, p.bottomLeft), p.bottom);
       add(Math.max(p.topRight, p.bottomRight), p.top);
     }
-    for (const p of [...map.exits, ...map.npcs, ...map.foes, ...map.notes, ...map.runs.flat()]) add(p.x, p.y);
+    for (const p of [...map.exits, ...map.npcs, ...map.groups.flatMap((g) => [g, ...g.foes, ...g.patrol]), ...map.notes]) add(p.x, p.y);
     if (left > right) [left, right, bottom, top] = [-1000, 1000, -1000, 1000];
     this.center = { x: (left + right) / 2, y: (bottom + top) / 2 };
     const space = Math.min(48, this.width / 8);
@@ -184,8 +171,8 @@ export class View {
     else this.redraw();
   }
 
-  private foes(): Foe[] {
-    return (this.map?.foes ?? []).filter((f) => this.shown.has(f.hard ? "foesHard" : "foesNormal"));
+  private groups(): Group[] {
+    return (this.map?.groups ?? []).filter((g) => this.shown.has(g.hard ? "foesHard" : "foesNormal"));
   }
 
   private marks(): Place[] {
@@ -195,7 +182,7 @@ export class View {
     // The last ones are drawn on top
     return [
       ...on("notes", map.notes).map((at) => ({ kind: "note", at }) as const),
-      ...this.foes().map((at) => ({ kind: "foe", at }) as const),
+      ...this.groups().flatMap((g) => g.foes).map((at) => ({ kind: "foe", at }) as const),
       ...on("npcs", map.npcs).map((at) => ({ kind: "npc", at }) as const),
       ...on("exits", map.exits).map((at) => ({ kind: "exit", at }) as const),
     ];
@@ -227,10 +214,9 @@ export class View {
     }
     pen.restore();
 
-    if (this.shown.has("runs")) this.ways(map.runs, COLORS.runs, 1.5, 0.55);
-    const together = groups(this.foes());
+    const together = this.groups();
     for (const group of together) this.outline(group);
-    if (this.shown.has("patrols")) this.ways(this.foes().map((f) => [f, ...f.way]), COLORS.foes, 1.25, 0.7);
+    if (this.shown.has("patrols")) this.patrols(together);
     const marks = this.marks();
     for (const place of marks) this.mark(place);
     if (this.chosen) this.ring(this.chosen);
@@ -238,22 +224,22 @@ export class View {
     this.drawn(zoom);
   }
 
-  private ways(ways: Point[][], color: string, width: number, strength: number) {
+  private patrols(groups: Group[]) {
     const { pen } = this;
     pen.save();
-    pen.strokeStyle = color;
-    pen.lineWidth = width;
-    pen.globalAlpha = strength;
-    for (const way of ways) {
-      if (way.length < 2) continue;
+    pen.strokeStyle = COLORS.foes;
+    pen.lineWidth = 2;
+    pen.setLineDash([7, 5]);
+    for (const { patrol } of groups) {
+      if (patrol.length < 2) continue;
       pen.beginPath();
-      for (const at of way) pen.lineTo(...this.toScreen(at));
+      for (const at of patrol) pen.lineTo(...this.toScreen(at));
       pen.stroke();
     }
     pen.restore();
   }
 
-  private outline(group: { foes: Foe[] }) {
+  private outline(group: Group) {
     const { pen } = this;
     const far = this.size() + 7;
     const rim = group.foes.flatMap((f) => {
@@ -339,7 +325,7 @@ export class View {
       pen.lineWidth = width;
       pen.beginPath();
       if (place.kind === "group") {
-        const far = Math.max(...place.foes.map((f) => Math.hypot(f.x - at.x, f.y - at.y))) * this.zoom;
+        const far = Math.max(0, ...place.at.foes.map((f) => Math.hypot(f.x - at.x, f.y - at.y))) * this.zoom;
         pen.arc(x, y, far + this.size() + 12, 0, 2 * Math.PI);
       } else if (place.kind === "point") {
         pen.moveTo(x - 9, y);
@@ -355,13 +341,13 @@ export class View {
   }
 
   /** Names, as many as fit without covering each other. The first ones matter most. */
-  private labels(marks: Place[], together: Extract<Place, { kind: "group" }>[]) {
+  private labels(marks: Place[], together: Group[]) {
     const { pen } = this;
     const gap = Math.max(8, this.size()) + 5;
     const near = this.zoom > 0.2;
     const wanted: { text: string; at: Point; gap: number }[] = [];
     for (const place of marks) if (place.kind === "exit") wanted.push({ text: `Exit ${place.at.number}`, at: place.at, gap });
-    for (const group of together) wanted.push({ text: groupName(group.foes), at: highest(group.foes), gap: gap + 6 });
+    for (const group of together) wanted.push({ text: groupName(group), at: highest(group.foes.length > 0 ? group.foes : [group]), gap: gap + 6 });
     for (const place of marks) if (place.kind === "npc" && place.at.name) wanted.push({ text: place.at.name, at: place.at, gap });
     if (near) for (const place of marks) if (place.kind === "note") wanted.push({ text: place.at.what, at: place.at, gap });
     if (near) for (const place of marks) if (place.kind === "foe") wanted.push({ text: place.at.name, at: place.at, gap });
