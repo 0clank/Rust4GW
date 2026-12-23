@@ -187,3 +187,12 @@ Decisions by Claude can be changed by the user at any time.
 | 172 | 2026-12-23 | Enchantments on others that cost energy all the time are switched off | It cannot be seen who has them, so they would be given again and again | Claude |
 | 173 | 2026-12-23 | Rules for skills of the necromancer whose wiki page could not be read are from memory | They can be corrected in the JSON. The file says so | Claude |
 | 174 | 2026-12-23 | Whoever is dead is revived, by the player or the heroes. When no foe is near, the player goes back to the dead for that, up to 2500 away, and waits at most 30 seconds for the next to be revived | Asked for by the user. The numbers are by Claude: a hero without energy must not stop the bot | User |
+| 175 | 2026-12-23 | Several clients in one party are a mode of the window, not an app of its own | One program sees all clients, so they need no messages between programs | Claude |
+| 176 | 2026-12-23 | A follower reads the client of its leader: map, district, party, position. Nothing is sent to the leader | It finds the leader again after a lost command or a restart | Claude |
+| 177 | 2026-12-23 | Followers invited by a bot take the place of its heroes. Heroes that are in the party stay if there is room. A bot that requires its own heroes does not start | The user wants real clients instead of heroes | User |
+| 178 | 2026-12-23 | Python bots do not invite followers yet, and say so | Their programs open the client themselves | Claude |
+| 179 | 2026-12-23 | Not drawing is off at first, and the window of the game stays visible. The original hides it | So that the first try can go step by step, and the user sees which clients run | Claude |
+| 180 | 2026-12-23 | Rust4GW starts further clients by itself, from the settings page "Games". It stores no passwords | The user does not want to use GW Launcher for it | User |
+| 181 | 2026-12-23 | The check for a second copy is changed only in the memory of the new client, before it runs. If its code is not there exactly once, the client is ended and an error shown | No file and no other client is touched. The method is that of GW Launcher (GPL-3.0). Our code is written new | Claude |
+| 182 | 2026-12-23 | Each client needs its own copy of the game folder | `Gw.dat` cannot be shared | Claude |
+| 183 | 2026-12-23 | Number and language of the district are read from places in the public headers of GWToolbox (0x22C, 0x230) | `GetDistrict` in BotsHub uses 0x220, which is probably out of date. To be checked in the game | Claude |
