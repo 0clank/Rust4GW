@@ -84,8 +84,10 @@ def take_quest():
     gw.agents.check_alive()
 
 
-def wait_for_group(end):
+def wait_for_group(end, is_enough=lambda foes, waited: False):
+    """Waits for all of them, or until `is_enough` says yes to the number that is there and the seconds since it began."""
     gw.sleep_about(4.5)
+    began = gw.now()
     before = None
     unchanged = 0
     # Until nothing changes any more too, as some of them can stay behind. Aiko counts as a peasant
@@ -96,6 +98,8 @@ def wait_for_group(end):
         gw.sleep_about(4.5)
         now = (gw.agents.foes_in_range(500, MEETING), peasants())
         gw.debug(f"{now[0]} foes stand together, {now[1]} peasants live")
+        if is_enough(now[0], gw.now() - began):
+            return
         unchanged = unchanged + 1 if now == before else 0
         if unchanged > 2:
             return
