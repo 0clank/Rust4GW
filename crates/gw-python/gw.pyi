@@ -370,9 +370,10 @@ class _Skills:
         used."""
 
     @staticmethod
-    def start_skill(slot: int, target: int | Agent | None = None) -> None:
-        """Uses a skill, and does not wait or look whether that worked. While another one is being cast, the game uses this one
-        after it. A step or `gw.move.cancel` right after it breaks it off."""
+    def start_skill(slot: int, target: int | Agent | None = None) -> bool:
+        """Tells the player to use a skill, and does not wait or look whether that worked: its recharge or effect shows it later.
+        False if nothing was sent: it was not recharged, there was not enough energy, or the player is dead. Adrenaline is not
+        looked at. While another one is being cast, the game uses this one after it."""
 
     @staticmethod
     def use_skill_with(slot: int, other: int, delay: float, target: int | Agent | None = None) -> bool:

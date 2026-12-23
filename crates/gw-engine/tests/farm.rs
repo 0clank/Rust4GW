@@ -160,6 +160,31 @@ fn a_second_skill_comes_while_the_first_one_is_cast() {
 }
 
 #[test]
+fn a_skill_is_only_started_if_it_is_ready_and_there_is_energy_for_it() {
+    let player = Character::new()
+        .energy(12)
+        .skill(SimSkill::new(1, gw_sim::Effect::Nothing).energy(10))
+        .skill(SimSkill::new(2, gw_sim::Effect::Nothing).energy(15));
+    let sim = scenario(field()).player(player).start();
+    let session = session(&sim);
+    let begin = session.now();
+    assert_eq!(start_skill(&session, slot(1), None), Ok(true));
+    // It does not wait for the cast of one second
+    assert!(session.now() - begin < ms(100));
+    // Too little energy, and empty
+    assert_eq!(start_skill(&session, slot(2), None), Ok(false));
+    assert_eq!(start_skill(&session, slot(3), None), Ok(false));
+    session.sleep(ms(2_000)).unwrap();
+    // Not recharged
+    assert_eq!(start_skill(&session, slot(1), None), Ok(false));
+    session.sleep(ms(10_000)).unwrap();
+    sim.world(|world| world.kill_player());
+    session.sleep(ms(500)).unwrap();
+    assert_eq!(start_skill(&session, slot(1), None), Ok(false));
+    assert_eq!(count(&sim, is_skill), 1);
+}
+
+#[test]
 fn a_hero_uses_a_skill_once_or_says_that_it_did_not() {
     // GWA2_ID_Skills.au3: any will do
     let shout = SimSkill::new(1, gw_sim::Effect::Nothing).activation(ms(0));
