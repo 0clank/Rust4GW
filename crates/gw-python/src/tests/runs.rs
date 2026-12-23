@@ -18,7 +18,7 @@ const PONGMEI: &str = "runs/pongmei";
 const CHEST: u32 = 4582;
 
 /// The valley with some foes on the way. How long the skills last is made up.
-fn valley(fill: impl FnOnce(Map) -> Map) -> Scenario {
+pub fn valley(fill: impl FnOnce(Map) -> Map) -> Scenario {
     let area = Area {
         outpost: (BOREAS_SEABED, at(-25_000., 1_000.)),
         out: at(-26_200., 2_800.),
