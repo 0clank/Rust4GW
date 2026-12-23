@@ -1,7 +1,11 @@
 //! Going to far points around walls and over bridges, with or without fighting on the way.
 
+mod stay;
+
 use std::collections::HashSet;
 use std::time::Duration;
+
+pub use stay::{Follow, Hold};
 
 use gw_core::{
     AgentId, Command, Error, Instance, MapState, Position, Result, Session, WalkableMark, range,
@@ -24,6 +28,8 @@ pub struct GoOptions {
     pub failures: u32,
     /// Given up after this time.
     pub timeout: Duration,
+    /// If the point itself cannot be reached, a place this close to it will do.
+    pub close_enough: f32,
 }
 
 impl Default for GoOptions {
@@ -33,6 +39,7 @@ impl Default for GoOptions {
             fight: true,
             failures: 6,
             timeout: Duration::from_secs(20 * 60),
+            close_enough: CLOSE_ENOUGH,
         }
     }
 }
@@ -47,6 +54,10 @@ pub struct Walker {
     /// Foes that a fight did not kill in time. They start no more fights.
     given_up: HashSet<AgentId>,
     wipes: u32,
+    /// Nobody was seen alive since the last wipe.
+    is_wiped: bool,
+    /// Where the player was last.
+    last_seen: Position,
 }
 
 // AutoSweep.au3: the AUTO_SWEEP constants with the same meaning
@@ -76,7 +87,6 @@ const LOOK_PAUSE: Duration = Duration::from_millis(300);
 /// Squares around a point in which a place to walk to is looked for.
 // Utils-Pathing.au3: PathingNearestWalkableCell
 const NEAR: u32 = 6;
-/// If the point itself cannot be reached, a place this close to it will do.
 // CampaignStory.au3: CAMPAIGN_STORY_FIND_RANGE
 const CLOSE_ENOUGH: f32 = 1_200.0;
 
@@ -98,6 +108,8 @@ impl Walker {
             map: session.map()?,
             given_up: HashSet::new(),
             wipes: 0,
+            is_wiped: false,
+            last_seen: Position::new(0.0, 0.0),
         })
     }
 
@@ -115,6 +127,13 @@ impl Walker {
         self.wipes
     }
 
+    /// The player was not seen alive any more since the party was wiped. Missions lead to the same town when they are done and
+    /// when they are lost: this tells which it was.
+    // CampaignStory.au3: $campaign_story_wipes
+    pub fn was_wiped(&self) -> bool {
+        self.is_wiped
+    }
+
     /// Goes to a point and kills the foes that come close on the way. Where the player gets stuck, it looks for another way.
     ///
     /// The end of the way is the place nearest to the point. That can be off by a square, and by more if the point lies in a
@@ -125,46 +144,86 @@ impl Walker {
     // CampaignStory.au3: CampaignStoryGoTo
     pub fn go_to(&mut self, session: &Session, to: Position, options: &GoOptions) -> Result<Ended> {
         finish((|| {
-            let watch = Watch::start(session)?;
-            let map = watch.read(|| session.map())?;
-            if (map.id, map.instance) != (self.map.id, self.map.instance) {
-                return Ok(Ended::MapChanged);
-            }
-            let start = session.now();
-            let mut around = Around::new(session);
-            let mut failures = 0;
-            while session.now().saturating_sub(start) < options.timeout {
-                self.wait_while_dead(&watch)?;
-                let me = watch.me()?;
-                let from = self
-                    .ground
-                    .nearest_walkable(me.position, Some(me.plane), NEAR);
-                let search = from.map(|cell| self.ground.search_from(cell));
-                if options.fight && self.fight(&watch, search.as_ref())? {
-                    continue;
-                }
-                let walked = match &search {
-                    Some(search) => self.walk(&watch, search, to, options.fight)?,
-                    None => {
-                        step_off(&watch, me.position, &mut around)?;
-                        Walked::Stuck
-                    }
-                };
-                match walked {
-                    Walked::Arrived => return Ok(Ended::Done),
-                    Walked::Interrupted => {}
-                    Walked::Stuck => failures += 1,
-                }
-                if failures >= options.failures {
-                    return Err(Error::Failed(format!("found no way to {}, {}", to.x, to.y)).into());
-                }
-            }
-            session.warn(format!(
-                "Gave up the way to {}, {}: the time is over",
-                to.x, to.y
-            ));
-            Ok(Ended::TimeLimit)
+            let watch = self.on_map(session)?;
+            self.go(&watch, to, options)
         })())
+    }
+
+    /// Ends with [`Halt::MapChanged`] if the player is not on the map of this walker any more.
+    pub(crate) fn on_map<'a>(&self, session: &'a Session<'a>) -> watch::Result<Watch<'a>> {
+        let watch = Watch::start(session)?;
+        let map = watch.read(|| session.map())?;
+        if (map.id, map.instance) == (self.map.id, self.map.instance) {
+            Ok(watch)
+        } else {
+            Err(Halt::MapChanged)
+        }
+    }
+
+    pub(crate) fn go(
+        &mut self,
+        watch: &Watch,
+        to: Position,
+        options: &GoOptions,
+    ) -> watch::Result<Ended> {
+        let session = watch.session;
+        let start = session.now();
+        let mut around = Around::new(session);
+        let mut failures = 0;
+        while session.now().saturating_sub(start) < options.timeout {
+            self.wait_while_dead(watch)?;
+            let me = watch.me()?;
+            self.last_seen = me.position;
+            let search = self.search_from(&me);
+            if options.fight && self.fight(watch, search.as_ref())? {
+                continue;
+            }
+            let walked = match &search {
+                Some(search) => self.walk(watch, search, to, options)?,
+                None => {
+                    step_off(watch, me.position, &mut around)?;
+                    Walked::Stuck
+                }
+            };
+            match walked {
+                Walked::Arrived => return Ok(Ended::Done),
+                Walked::Interrupted => {}
+                Walked::Stuck => failures += 1,
+            }
+            if failures >= options.failures {
+                return Err(Error::Failed(format!("found no way to {}, {}", to.x, to.y)).into());
+            }
+        }
+        session.warn(format!(
+            "Gave up the way to {}, {}: the time is over",
+            to.x, to.y
+        ));
+        Ok(Ended::TimeLimit)
+    }
+
+    /// One try to walk to a point, which ends at the first foe.
+    fn walk_once(
+        &mut self,
+        watch: &Watch,
+        to: Position,
+        around: &mut Around,
+    ) -> watch::Result<Walked> {
+        let me = watch.me()?;
+        match self.search_from(&me) {
+            Some(search) => self.walk(watch, &search, to, &GoOptions::default()),
+            None => {
+                step_off(watch, me.position, around)?;
+                Ok(Walked::Stuck)
+            }
+        }
+    }
+
+    /// `None` if there is no ground near the player.
+    fn search_from(&self, me: &gw_core::Agent) -> Option<Search> {
+        let from = self
+            .ground
+            .nearest_walkable(me.position, Some(me.plane), NEAR)?;
+        Some(self.ground.search_from(from))
     }
 
     /// One walk from the start of the search to a point.
@@ -174,8 +233,9 @@ impl Walker {
         watch: &Watch,
         search: &Search,
         to: Position,
-        fight: bool,
+        options: &GoOptions,
     ) -> watch::Result<Walked> {
+        let fight = options.fight;
         // Places near an exit are not walked to, so the nearest one can be further away
         let far = ((EXIT_RADIUS as f32 + 200.0) / self.ground.square_size()).ceil() as u32;
         let nearest = |radius| self.ground.nearest_walkable(to, None, radius);
@@ -189,12 +249,14 @@ impl Walker {
                 return Ok(Walked::Stuck);
             }
             if !was_blocked {
-                target = self.ground.nearest_reached(search, to, CLOSE_ENOUGH);
+                target = self
+                    .ground
+                    .nearest_reached(search, to, options.close_enough);
             }
         }
         let Some(target) = target else {
             // A door may be about to open
-            self.wait(watch, search)?;
+            self.wait_here(watch, Duration::from_secs(3))?;
             return Ok(Walked::Stuck);
         };
         let way = self.ground.way_to(search, target);
@@ -255,6 +317,7 @@ impl Walker {
             }
             session.sleep(WALK_PAUSE)?;
             me = watch.me()?;
+            self.last_seen = me.position;
             let now = session.now();
             if fight && now.saturating_sub(looked_at) >= LOOK_PAUSE {
                 looked_at = now;
@@ -376,7 +439,7 @@ impl Walker {
             }
             Ok(_) => {}
             // Is counted while waiting to be revived
-            Err(Halt::Error(Error::PartyWiped)) => {}
+            Err(Halt::Error(Error::PartyWiped)) => self.is_wiped = true,
             Err(halt) => return Err(halt),
         }
         Ok(true)
@@ -384,10 +447,11 @@ impl Walker {
 
     /// Heroes can revive the player. After a wipe, the party comes back at a shrine.
     // AutoSweep.au3: AutoSweepWaitWhileDead
-    fn wait_while_dead(&mut self, watch: &Watch) -> watch::Result<()> {
+    pub(crate) fn wait_while_dead(&mut self, watch: &Watch) -> watch::Result<()> {
         let session = watch.session;
         let mut view = watch.look()?;
         if !view.me.is_dead() {
+            self.is_wiped = false;
             return Ok(());
         }
         session.warn("The player is dead, waiting to be revived");
@@ -396,6 +460,7 @@ impl Walker {
         while view.me.is_dead() {
             if !is_counted && watch.read(|| is_wiped(session, &view))? {
                 is_counted = true;
+                self.is_wiped = true;
                 self.wipes += 1;
                 session.warn(format!("The party was wiped, count {}", self.wipes));
             }
@@ -405,20 +470,8 @@ impl Walker {
             session.sleep(Duration::from_millis(500))?;
             view = watch.look()?;
         }
+        self.is_wiped = false;
         session.sleep_about(Duration::from_millis(1_500))?;
-        Ok(())
-    }
-
-    /// Waits a while and fights the foes that come.
-    // CampaignStory.au3: CampaignStoryWait, called with 3000. It fights even if the walk should not
-    fn wait(&mut self, watch: &Watch, search: &Search) -> watch::Result<()> {
-        let session = watch.session;
-        let start = session.now();
-        while session.now().saturating_sub(start) < Duration::from_secs(3) {
-            self.wait_while_dead(watch)?;
-            self.fight(watch, Some(search))?;
-            session.sleep(Duration::from_millis(250))?;
-        }
         Ok(())
     }
 }
