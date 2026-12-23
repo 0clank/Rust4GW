@@ -1,7 +1,7 @@
 //! The page with the user's own teams, and the switch for the bots that play with them.
 // BotsHub-GUI.au3: CreateTeamPage
 
-use gpui::{AnyElement, Context, Div, KeyDownEvent, Stateful, Window, div, prelude::*, rgb};
+use gpui::{AnyElement, Context, Div, KeyDownEvent, Stateful, Window, div, prelude::*, px, rgb};
 use gw_data::heroes::Hero;
 use gw_json::OwnTeam;
 
@@ -66,7 +66,7 @@ impl HubView {
                     .child(small(
                         "Make a team for each party size. A bot takes the one for the outpost it is in. If that has no \
                          heroes, it takes a larger one, and then a smaller one. How heroes behave (fight, guard, avoid) is set in the \
-                         game.",
+                         game. For a bot that has a party of its own, choose on its page \"Build\" whether yours plays.",
                     ))
                     .child(choices().children(sizes))
                     .children(why_not),
@@ -105,6 +105,8 @@ impl HubView {
                     }),
                 );
                 let keep = button("keep-team", "Keep it", Look::Plain, true)
+                    // Where Import was, so that a double click replaces nothing
+                    .min_w(px(172.))
                     .on_click(Self::on_press(cx, Hub::keep_team));
                 setting(
                     "Replace this team?",
@@ -317,7 +319,8 @@ impl HubView {
         let text = match self.hub.own_team()? {
             OwnTeam::Always => "This bot plays with your team.",
             OwnTeam::NeedsItsOwn => {
-                "This bot needs its own heroes: it gives orders to each of them. Your teams cannot play it."
+                "This bot only works with its own heroes, as it gives them orders or needs their skills. Your teams cannot play \
+                 it."
             }
             OwnTeam::Alone => return None,
             OwnTeam::NotAtStart => {
