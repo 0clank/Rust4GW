@@ -7,7 +7,7 @@ Changed: written in Python for Rust4GW.
 import gw
 from gw import ADJACENT, COMPASS, EARSHOT, LONGBOW, NEARBY
 from realm import (
-    Realm,
+    FISSURE,
     ask_about,
     call_ally,
     check_party,
@@ -23,21 +23,6 @@ from realm import (
     work_on,
 )
 
-FISSURE = Realm(
-    map="THE_FISSURE_OF_WOE",
-    name="the Fissure of Woe",
-    god="Balthazar",
-    servant="the champion of Balthazar",
-    scroll="FOW_SCROLL",
-    statues={
-        "CHANTRY_OF_SECRETS": ([(-9900, 1000)], [(-10400, 770), (-9900, 1000)], (-9900, 1000)),
-        "TEMPLE_OF_THE_AGES": (
-            [(-2500, 18700)],
-            [(-4650, 18700), (-3600, 18700), (-3100, 18000), (-2400, 18750)],
-            (-2400, 18750),
-        ),
-    },
-)
 STEPS = 11
 
 SHARD_WOLF = 2835
