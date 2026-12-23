@@ -504,6 +504,10 @@ class _Items:
         did something cannot be read."""
 
     @staticmethod
+    def drop_bundle() -> None:
+        """Puts down what the player carries in both hands. Raises CommandLost if it still seems to carry something."""
+
+    @staticmethod
     def equip(item: _ItemName, set: int) -> bool:
         """Changes to weapon set 1 to 4 and puts an item into it, if it is not there yet. False if the character has none. Raises
         CommandLost if nothing came of it."""

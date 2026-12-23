@@ -9,8 +9,8 @@ Of this list, only the vanquish of Ferndale has been played in the game with the
 | | Files |
 |---|---|
 | JSON, ported | 20 |
-| Script, ported | 20 |
-| Script, open | 43 |
+| Script, ported | 21 |
+| Script, open | 42 |
 | Part of the program, ported | 3 |
 | Part of the program, open | 1 |
 | Obsolete | 14 |
@@ -64,7 +64,7 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 | SkaleFins | Skale fins | script | yes | yes | P B | ported |
 | Corsairs | Corsairs in the mission Moddok Crevice | script | yes | yes | - | ported |
 | Skrees | Skrees in Forum Highlands: spears, feathers | script | yes | yes | - | ported |
-| Lightbringer-Sunspear | Both titles, with a junundu | script | yes | yes | H P B O D | small |
+| Lightbringer-Sunspear | Both titles, with a junundu | script | yes | yes | - | ported, as `lightbringer_sunspear` |
 | FoWTowerOfCourage | Obsidian shards in one part of the Fissure of Woe. Pantheon week | script | yes | yes | E H P A | small |
 | CoF | Cathedral of Flames: bones, relics. Has a second, own build as assassin | script | yes | yes | - | ported with both builds, as `cathedral_of_flames` |
 | SpiritSlaves | Spirit slaves in the Shattered Ravines: dust, bones | script | yes | yes | - | ported |
@@ -195,7 +195,7 @@ Not built:
    Skrees, Vaettirs, Kappa and CoF are done. The others need at most Q, O and C in addition.
 4. **The area search,** as a part of the program. Done, with Auto Vanquish and Auto Explore. It replaces the two old vanquish
    bots, and is needed by EliteTomes and TitleTour.
-5. **The other proven chest runs and farms:** Boreal and Tasca are done. Zodiac, the gemstones, Lightbringer-Sunspear, LDOA, Follower.
+5. **The other proven chest runs and farms:** Boreal and Tasca are done. Lightbringer-Sunspear too. Zodiac, the gemstones, LDOA, Follower.
 6. **The large proven ones:** MinisterialCommendations, Froggy, SoO, FoW, Underworld. They need nearly every function, so
    they are easier once those have been tested in the game. UnderworldPantheon and FoWTowerOfCourage only when a Pantheon
    week is near, as they cannot be tested otherwise.
