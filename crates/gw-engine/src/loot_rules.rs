@@ -157,6 +157,15 @@ pub(crate) fn is_consumable(model: ModelId) -> bool {
     .any(|kind| kind.holds(model))
 }
 
+/// What an item is, for the log. Weapons share a model with others, so what sort it is stands first.
+pub(crate) fn describe(item: &Item) -> String {
+    let model = item.model;
+    let name = weapon_name(item).or_else(|| ITEMS.names(model).next());
+    let name = name.map_or_else(|| "unknown item".into(), str::to_lowercase);
+    let rarity = rarity_name(item).unwrap_or("no rarity");
+    format!("{name}, {rarity}, model {}", model.0)
+}
+
 /// Such as `Gold`. `None` if it could not be read, or if it is one that the original does not know.
 // GWA2_ID_Items.au3: RARITY_NAMES
 pub(crate) fn rarity_name(item: &Item) -> Option<&'static str> {

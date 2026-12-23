@@ -102,6 +102,26 @@ fn what_belongs_to_someone_else_is_left() {
     assert_eq!(refusals(&sim, "the item belongs to someone else"), 0);
 }
 
+/// Without this nobody can tell in the game why something stays on the ground.
+#[test]
+fn the_log_says_once_why_an_item_was_left() {
+    let map = field()
+        .item_of(AgentId(9_999), at(300.0, 0.0), picks(1))
+        .item(at(0.0, 300.0), Stuff::new(KIT).kind(USABLE));
+    let sim = scenario(map).start();
+    let play = Play::new();
+    let mut looter = looter();
+    for _ in 0..2 {
+        let ended = looter.pick_up_items(&play.session(&sim), range::COMPASS);
+        assert_eq!(ended, Ok(Ended::Done));
+    }
+    let left = play.messages_with("Left an item");
+    assert_eq!(left.len(), 2, "{left:?}");
+    assert!(left.iter().any(|text| text.contains("someone else")));
+    let kit = format!("model {}", KIT.0);
+    assert!(left.iter().any(|text| text.contains(&kit)), "{left:?}");
+}
+
 #[test]
 fn items_out_of_range_are_left() {
     let map = field().item(at(1_600.0, 0.0), picks(1));

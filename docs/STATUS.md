@@ -179,9 +179,12 @@ died, and the bot came back by itself.** The player's own skills and the heroes 
 
 - At the first start the player got stuck inside the city, on the straight way of `run`. Corrected with decision 107, not yet
   tried in the game. The Ferndale vanquish begins with the same way.
-- Not known whether items were picked up. The log now says so in its details.
-- Skills 6 and 8 of the player were never seen recharging. To be looked at.
+- Not known whether items were picked up. The log now says so in its details, and why an item was left.
 - The vanquish counter reads 0 killed and 0 left in normal mode, as expected (see D1 below). To be checked in hard mode.
+
+After the correction the same bot went through at the first start, in 1:50 without errors. The player stood nearly still for a
+moment in the city, near 8550, -900, and got past by itself, so the way around was not needed and is still not tried in the game.
+All 8 skills of the player were used.
 
 ## Only the game can show
 
