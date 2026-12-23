@@ -1,0 +1,43 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Dune Beetle Queen",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [
+        20,
+        26
+      ]
+    ],
+    "maps": [
+      "Crystal Overlook",
+      "Joko's Domain",
+      "The Shattered Ravines"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 60
+    },
+    "skills": [
+      {
+        "name": "Healing Touch"
+      },
+      {
+        "name": "Holy Haste"
+      },
+      {
+        "name": "Martyr"
+      },
+      {
+        "name": "Orison of Healing"
+      },
+      {
+        "name": "Words of Comfort"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Dune_Beetle_Queen"
+  }
+}

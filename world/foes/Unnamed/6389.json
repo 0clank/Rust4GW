@@ -1,0 +1,65 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "seen": {
+    "model": 6389,
+    "name": null,
+    "profession": null,
+    "boss": false,
+    "stats": [
+      {
+        "map": 566,
+        "map_name": "Verdant Cascades",
+        "hard": false,
+        "level": 20,
+        "seen": 9,
+        "died": 6,
+        "max_health": {},
+        "attack_time": {},
+        "attack_factor": {},
+        "weapon": {},
+        "speed": {},
+        "patrol_speed": {
+          "110": 2,
+          "120": 2,
+          "130": 3,
+          "140": 2,
+          "150": 114,
+          "50": 1,
+          "60": 1,
+          "70": 1,
+          "80": 1,
+          "90": 3
+        },
+        "noticed_at": {},
+        "skills": {
+          "91": {
+            "name": "Well of Power",
+            "times": 3,
+            "again_after": null
+          },
+          "93": {
+            "name": "Well of Suffering",
+            "times": 4,
+            "again_after": null
+          },
+          "109": {
+            "name": "Life Siphon",
+            "times": 11,
+            "again_after": 6.81
+          },
+          "143": {
+            "name": "Strip Enchantment",
+            "times": 6,
+            "again_after": 24.235
+          },
+          "1363": {
+            "name": "Signet of Sorrow",
+            "times": 16,
+            "again_after": 1.802
+          }
+        }
+      }
+    ]
+  }
+}

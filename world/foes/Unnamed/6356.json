@@ -1,0 +1,28 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "seen": {
+    "model": 6356,
+    "name": null,
+    "profession": null,
+    "boss": false,
+    "stats": [
+      {
+        "map": 566,
+        "map_name": "Verdant Cascades",
+        "hard": false,
+        "level": 28,
+        "seen": 2,
+        "died": 0,
+        "max_health": {},
+        "attack_time": {},
+        "attack_factor": {},
+        "weapon": {},
+        "speed": {},
+        "patrol_speed": {},
+        "noticed_at": {},
+        "skills": {}
+      }
+    ]
+  }
+}

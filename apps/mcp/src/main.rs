@@ -24,7 +24,7 @@ const USAGE: &str = "mcp serve [FOLDER]
 mcp record [CLIENT] [--minutes N]
 mcp skills [CLIENT]
 mcp world [FOLDER] [--again]
-mcp facts [--map MAP] [--foe FOE] [--who WHO] [--hard | --normal] [FOLDER]
+mcp facts [--map MAP] [--foe FOE] [--hard | --normal] [FOLDER]
 
   serve        the MCP server, for an AI program to start. FOLDER is that of Rust4GW, with bots, data and logs in it.
                The current one if you do not say
@@ -33,8 +33,8 @@ mcp facts [--map MAP] [--foe FOE] [--who WHO] [--hard | --normal] [FOLDER]
   world        adds all recordings to the files about maps and foes in the folder world, and shows what is known and what is
                missing. FOLDER as above. The game is not needed. With --again it forgets what it knew from recordings and
                reads all of them again, for after an update
-  facts        shows only what is asked for from the folder world: a map, a foe, or the build of the player or a hero, by a
-               part of the name or by the number. Without any of them, an overview. The game is not needed
+  facts        shows only what is asked for from the folder world: a map or a foe, by a part of the name or by the number.
+               Without any of them, an overview. The game is not needed
   CLIENT       process ID of the game client, needed if several are running";
 
 /// What to do.
@@ -95,7 +95,6 @@ fn facts_task(mut arguments: impl Iterator<Item = String>) -> Option<Task> {
         match argument.as_str() {
             "--map" => question.map = Some(arguments.next()?),
             "--foe" => question.foe = Some(arguments.next()?),
-            "--who" => question.who = Some(arguments.next()?),
             "--hard" => question.hard = Some(true),
             "--normal" => question.hard = Some(false),
             text if text.starts_with("--") || folder.is_some() => return None,

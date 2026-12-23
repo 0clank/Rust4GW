@@ -4,9 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::Path;
 
-use super::{
-    Answer, Counts, FOLDER, Kind, KnownKind, MapFile, Numbers, PartyBuild, Spawn, World, distance,
-};
+use super::{Answer, Counts, FOLDER, Kind, KnownKind, MapFile, Numbers, Spawn, World, distance};
 
 /// How many values of a number are shown, the most frequent first.
 const MOST_VALUES: usize = 3;
@@ -20,8 +18,6 @@ pub struct Question {
     pub map: Option<String>,
     /// Part of the name of a foe, or its model.
     pub foe: Option<String>,
-    /// `player`, or part of the name of a hero.
-    pub who: Option<String>,
     /// Only hard mode, or only normal mode.
     pub hard: Option<bool>,
 }
@@ -38,12 +34,6 @@ pub fn facts(home: &Path, question: &Question) -> Answer<String> {
     }
     let is_mode = |hard: bool| question.hard.is_none_or(|wanted| wanted == hard);
     let mut out = String::new();
-    if let Some(wanted) = &question.who {
-        let builds = world.party.builds.iter();
-        for build in builds.filter(|it| has_text(&it.who, wanted)) {
-            show_build(&mut out, build);
-        }
-    }
     if let Some(wanted) = &question.foe {
         let only: Option<BTreeSet<u32>> = question
             .map
@@ -54,7 +44,7 @@ pub fn facts(home: &Path, question: &Question) -> Answer<String> {
         };
         show_foes(&mut out, &world, wanted, is_wanted);
     }
-    if question.who.is_some() || question.foe.is_some() {
+    if question.foe.is_some() {
         return match out.is_empty() {
             true => Err("nothing is known about that".into()),
             false => Ok(out.trim().to_owned()),
@@ -64,18 +54,6 @@ pub fn facts(home: &Path, question: &Question) -> Answer<String> {
         match question.map {
             Some(_) => show_map(&mut out, &world, map, is_mode),
             None => show_in_short(&mut out, map, is_mode),
-        }
-    }
-    if question.map.is_none() {
-        for build in &world.party.builds {
-            let _ = writeln!(
-                out,
-                "Build of {}: {}, health {}, energy {}",
-                build.who,
-                build.professions.join("/"),
-                build.stats.max_health,
-                build.stats.max_energy
-            );
         }
     }
     match out.is_empty() {
@@ -309,48 +287,5 @@ fn show_known(out: &mut String, known: &KnownKind) {
     let skills: Vec<_> = skills.collect();
     if !skills.is_empty() {
         let _ = writeln!(out, "    skills: {}", skills.join(", "));
-    }
-}
-
-fn show_build(out: &mut String, build: &PartyBuild) {
-    let stats = &build.stats;
-    let _ = writeln!(
-        out,
-        "{}, level {} {}: health {}, energy {}, morale {}",
-        build.who,
-        build.level,
-        build.professions.join("/"),
-        stats.max_health,
-        stats.max_energy,
-        build.morale
-    );
-    let _ = writeln!(
-        out,
-        "  regeneration as the game has it: health {}, energy {}",
-        stats.health_regeneration, stats.energy_regeneration
-    );
-    let _ = writeln!(out, "  attributes: {}", pairs(&build.attributes));
-    let _ = writeln!(out, "  with runes: {}", pairs(&build.with_runes));
-    let skills = build.skills.iter().zip(&build.skill_ids);
-    let skills: Vec<_> = skills
-        .filter(|(_, id)| **id != 0)
-        .map(|(name, id)| format!("{} ({id})", name.as_deref().unwrap_or("?")))
-        .collect();
-    let _ = writeln!(out, "  skills: {}", skills.join(", "));
-    for worn in &build.worn {
-        let mut line = format!("  wears model {}, kind {}", worn.model, worn.kind);
-        if let Some((least, most)) = worn.damage {
-            line += &format!(", damage {least} to {most}");
-        }
-        if let Some(armor) = worn.shield {
-            line += &format!(", shield {armor}");
-        }
-        if !worn.upgrades.is_empty() {
-            line += &format!(", {}", worn.upgrades.join(", "));
-        }
-        let _ = writeln!(out, "{line}");
-    }
-    if !build.titles.is_empty() {
-        let _ = writeln!(out, "  titles: {}", pairs(&build.titles));
     }
 }

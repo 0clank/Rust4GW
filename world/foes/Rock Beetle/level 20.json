@@ -1,0 +1,54 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Rock Beetle",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [
+        20,
+        26
+      ]
+    ],
+    "maps": [
+      "Garden of Seborhin",
+      "Holdings of Chokhin",
+      "The Hidden City of Ahdashim",
+      "The Mirror of Lyss",
+      "Wilderness of Bahdza",
+      "Yatendi Canyons"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Earth Magic": 20
+    },
+    "armor": {
+      "blunt": 110,
+      "cold": 70,
+      "earth": 70,
+      "fire": 70,
+      "lightning": 70,
+      "piercing": 110,
+      "slashing": 110
+    },
+    "skills": [
+      {
+        "name": "Armor of Earth"
+      },
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Master of Magic"
+      },
+      {
+        "name": "Stone Daggers"
+      },
+      {
+        "name": "Stoning"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Rock_Beetle"
+  }
+}

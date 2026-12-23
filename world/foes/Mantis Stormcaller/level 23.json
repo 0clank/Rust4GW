@@ -1,0 +1,50 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Mantis Stormcaller",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [
+        23,
+        26
+      ]
+    ],
+    "maps": [
+      "Drazach Thicket",
+      "Ferndale",
+      "Melandru's Hope",
+      "Morostav Trail",
+      "Mourning Veil Falls",
+      "The Eternal Grove",
+      "Altrumm Ruins"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Earth Magic": 19,
+      "Water Magic": 20
+    },
+    "armor": {
+      "all": 69
+    },
+    "skills": [
+      {
+        "name": "Ash Blast"
+      },
+      {
+        "name": "Icy Prism"
+      },
+      {
+        "name": "Maelstrom"
+      },
+      {
+        "name": "Obsidian Flesh"
+      },
+      {
+        "name": "Teinai's Crystals"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Mantis_Stormcaller"
+  }
+}

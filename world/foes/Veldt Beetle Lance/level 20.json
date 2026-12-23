@@ -1,0 +1,43 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Veldt Beetle Lance",
+    "model": null,
+    "profession": "paragon",
+    "levels": [
+      [
+        20,
+        26
+      ]
+    ],
+    "maps": [
+      "Arkjok Ward",
+      "Jahai Bluffs",
+      "Marga Coast",
+      "Secure the Refuge",
+      "Moddok Crevice",
+      "Rilohn Refuge"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 80
+    },
+    "skills": [
+      {
+        "name": "Anthem of Envy"
+      },
+      {
+        "name": "Cruel Spear"
+      },
+      {
+        "name": "Harrier's Toss"
+      },
+      {
+        "name": "Vicious Attack"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Veldt_Beetle_Lance"
+  }
+}

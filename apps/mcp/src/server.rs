@@ -156,8 +156,6 @@ struct WorldFacts {
     map: Option<String>,
     /// Part of the name of a foe, or its model. Shows all its numbers and skills. With map, only those from there.
     foe: Option<String>,
-    /// "player" or a hero. Shows the build: ranks, runes, health, skills, what is worn.
-    who: Option<String>,
     /// true for hard mode only, false for normal mode only.
     hard: Option<bool>,
     offset: Option<usize>,
@@ -299,14 +297,13 @@ impl Server {
     }
 
     #[tool(
-        description = "What all recorded runs together tell about maps, foes and builds: where foes stand and walk, health, \
+        description = "What all recorded runs together tell about maps and foes: where foes stand and walk, health, \
         attack times, speeds and skills. Without arguments, an overview. Use this instead of reading the files in world"
     )]
     fn world_facts(&self, Parameters(it): Parameters<WorldFacts>) -> Answer {
         let question = Question {
             map: it.map,
             foe: it.foe,
-            who: it.who,
             hard: it.hard,
         };
         part(&world::facts(&self.home, &question)?, it.offset)

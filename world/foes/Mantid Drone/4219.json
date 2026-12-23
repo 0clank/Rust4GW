@@ -1,0 +1,43 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Mantid Drone",
+    "model": 4219,
+    "profession": "necromancer",
+    "levels": [
+      [
+        17,
+        25
+      ]
+    ],
+    "maps": [
+      "Wajjun Bazaar",
+      "Xaquang Skyway"
+    ],
+    "attributes": {
+      "Blood Magic": 13,
+      "Curses": 11
+    },
+    "hard_attributes": {
+      "Blood Magic": 20,
+      "Curses": 19,
+      "Soul Reaping": 16
+    },
+    "armor": {
+      "all": 68
+    },
+    "skills": [
+      {
+        "name": "Gaze of Contempt"
+      },
+      {
+        "name": "Vampiric Swarm"
+      },
+      {
+        "name": "Well of Weariness"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Mantid_Drone_(Kaineng_City)"
+  }
+}

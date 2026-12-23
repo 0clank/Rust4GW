@@ -1,6 +1,6 @@
 ---
 name: update-world
-description: Bring new recordings into the files about maps, foes and builds in world/, check what they tell, and commit them. Use after recorded runs, when the user says that they recorded something, or before a map or foe is simulated.
+description: Bring new recordings into the files about maps and foes in world/, check what they tell, and commit them. Use after recorded runs, when the user says that they recorded something, or before a map or foe is simulated.
 argument-hint: "[map or bot]"
 ---
 
@@ -24,7 +24,6 @@ Never start the game. Never read the files in `world/` or `logs/recordings` whol
    cargo run --release -q -p mcp -- facts                          # overview
    cargo run --release -q -p mcp -- facts --map Wajjun --hard      # groups, places, patrols, one line for each foe
    cargo run --release -q -p mcp -- facts --foe "Mantid Drone"     # all numbers and skills of a foe
-   cargo run --release -q -p mcp -- facts --who player             # build, runes, what is worn
    ```
 
    With the MCP server, `world_facts` does the same, and `run_overview` and `run_detail` show a single run.
@@ -32,7 +31,7 @@ Never start the game. Never read the files in `world/` or `logs/recordings` whol
    patrols faster than 250, groups of only a part of a visit, health that is not the one of the level.
    A measured number wins over the wiki. Never correct a measured number by hand: find the mistake in the recorder and fix it with a test.
 5. **Name foes.** A foe without a name is `model 1234`. Only if it is certain which one it is, enter its `model` under `known` in
-   `world/foes.json`, and say from what you know it. Do not guess. Then run step 2 with `--again`.
+   its file, such as `world/foes/Mantid Drone/level 17.json`, rename the file to the model, and say from what you know it. Do not guess. Then run step 2 with `--again`.
 6. **Commit** the changed files in `world/` by name, for example `world: three runs of Mantids in hard mode`. Check in the diff that
    no name of a player is in it.
 7. **Report** in a few sentences: what is new, what does not fit, what is still missing and which run would show it.

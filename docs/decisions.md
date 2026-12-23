@@ -272,3 +272,5 @@ Decisions by Claude can be changed by the user at any time.
 | 257 | 2026-12-23 | Worn armor is what lies in the same bag as the weapon in use, if that bag is none of 1 to 21 | The original marks only weapons as equipped, and has no bag for worn armor. To be checked with the next recording | Claude |
 | 258 | 2026-12-23 | `mcp world --again` reads all recordings anew. It changes nothing if a recording of a known visit is gone | Numbers that an older version worked out wrongly would stay for ever | Claude |
 | 259 | 2026-12-23 | `mcp facts` and `world_facts` answer questions from `world`, and the skill `update-world` keeps it up to date | Asked for by the user: an agent does not have to read the long files | User |
+| 260 | 2026-12-23 | No `world/party.json` any more, instead of 253 | The build and the equipment of a bot are in the bot, so they were there twice | User |
+| 261 | 2026-12-23 | One file for each kind of foe: `world/foes/<name>/<model>.json`, with `known` and `seen` | Asked for by the user: one long file is hard to read | User |

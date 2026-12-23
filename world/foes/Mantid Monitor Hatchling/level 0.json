@@ -1,0 +1,31 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Mantid Monitor Hatchling",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [
+        0,
+        22
+      ]
+    ],
+    "maps": [
+      "Saoshang Trail",
+      "Sunqua Vale"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 1
+    },
+    "skills": [
+      {
+        "name": "Shield of Regeneration",
+        "only": "hard mode"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Mantid_Monitor_Hatchling"
+  }
+}

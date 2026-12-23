@@ -53,8 +53,7 @@ After each recorded run, the window and `mcp record` add what the run tells to t
 | File | Content |
 |---|---|
 | `world/maps/239 Wajjun Bazaar.json`, one for each map | Each place where a foe was first seen: kind, position, direction, group, and the way it walked until a fight began. `seen` and `of` say in how many visits it was there, of those that came close |
-| `world/foes.json` | Each kind of foe, with its own numbers for each map, mode and level, because the same foe can be stronger elsewhere: maximum health, attack time, speed in a fight and on patrol, the distance at which it notices the party, and its skills with how often and how soon again |
-| `world/party.json` | Each build that was played, of the player and the heroes: attributes without and with runes, health, energy, armor pieces, weapons, upgrades and titles |
+| `world/foes/Mantid Drone/4219.json`, one for each kind of foe | `known` is what the wiki says, `seen` what the recordings say, with its own numbers for each map, mode and level, because the same foe can be stronger elsewhere: maximum health, attack time, speed in a fight and on patrol, the distance at which it notices the party, and its skills with how often and how soon again |
 | `world/levels.json` | What the wiki says about each level: health, armor and damage. Written by hand, the program only reads it |
 
 `cargo run -p mcp --release -- world` adds all recordings that are not in yet, also old ones, and shows what is known and what is
@@ -65,10 +64,9 @@ The files get long. `cargo run -p mcp --release -- facts` shows only what is ask
 
 | Call | Shows |
 |---|---|
-| `facts` | All maps with their visits and groups, and all builds |
+| `facts` | All maps with their visits and groups |
 | `facts --map Wajjun --hard` | Its groups with places and patrols, and each foe in one line |
 | `facts --foe "Mantid Drone"` | All numbers and skills of a foe, and what the wiki says |
-| `facts --who player` | A build: ranks, runes, health, skills and what is worn |
 
 The MCP server has the same as `world_facts`. The skill `/update-world` tells Claude Code how to keep the files up to date.
 
@@ -79,7 +77,10 @@ The MCP server has the same as `world_facts`. The skill `/update-world` tells Cl
 - Recordings from before 2026-12-23 have no health and no attack times. Of speeds, only that of patrols can be worked out from
   the places.
 - No names of players and no times are in these files, so they can go into the repository.
-- The numbers of a build are those that it had for the longest time on the map, not the last ones.
+- The file of a foe is called by its model, the number of the kind in the game. One that only the wiki knows is called by its level.
+  A name can have several files, because the same mob has several models. Foes without a name are in `Unnamed`, and move when a
+  file with their model under `known` is there.
+- Builds are not in here, they are in the bots. What the player wore and had is in each recording.
 - A foe faster than 250 is after somebody, so that is no patrol. One that uses a skill further away than 2500 does not fight.
 - Groups are a guess: foes that stand within 400 of each other. A patrol has only the part that was seen.
 - Of the most health of a foe, the game knows nothing until the foe was hurt.
