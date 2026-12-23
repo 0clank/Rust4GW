@@ -6,6 +6,8 @@ mod client;
 #[path = "no_client.rs"]
 mod client;
 mod inspect;
+#[cfg(any(windows, test))]
+mod login;
 mod regions;
 #[cfg(any(windows, test))]
 mod second;

@@ -45,7 +45,7 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 | P18 Varajar Berserkers, Warden, Focus of Hanaku | merged, not tried in the game | `main` | |
 | P19 Bukdek Byway, NF Q8, Pongmei with an assassin, Barbarous Shore (two), Rhea's Crater | merged, not tried in the game | `main` | |
 | P20 Wajjun Bazaar, Voltaic Spear Farm with a tank, Am Fah 600 | merged, not tried in the game | `main` | |
-| M1 Several clients: start, invite, follow, no drawing | built, not tried in the game or on Windows | `claude/project-thread-hoctdd` | test with 2 clients |
+| M1 Several clients: start, invite, follow, no drawing | works in the game with 2 clients (user, 2026-12-23, without details). The logins "Portal" and "Steam" are not tried | `claude/project-thread-hoctdd` | |
 | P21 Enter a challenge, end an enchantment (injected code version 5) | merged, not tried in the game | `main` | |
 | P22 Feathers with an assassin (two), Brightclaw, Wingstorm | merged, not tried in the game | `main` | |
 | P23 Underworld Pantheon, Tower of Courage, Chamber Traps, Plains Trainer | merged, not tried in the game | `main` | |

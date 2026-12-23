@@ -18,7 +18,7 @@ use crate::log::{Kind, Log};
 use crate::player::Player;
 use crate::runlog;
 use crate::settings::{
-    self, CampaignSettings, DistrictChoice, GameChoice, ModeChoice, Settings, Side,
+    self, CampaignSettings, DistrictChoice, GameChoice, LoginChoice, ModeChoice, Settings, Side,
 };
 use crate::steps::{Plan, Walk};
 use crate::together::TeamJob;
@@ -1292,6 +1292,19 @@ impl Hub {
     /// Only takes it out of the list. Its files stay.
     pub fn remove_game(&mut self, program: &Path) {
         self.settings.games.retain(|game| game != program);
+        self.settings.logins.remove(program);
+        self.save();
+    }
+
+    /// How the user logs in to this game.
+    pub fn login(&self, program: &Path) -> LoginChoice {
+        let login = self.settings.logins.get(program);
+        login.copied().unwrap_or_default()
+    }
+
+    /// From the next start on.
+    pub fn choose_login(&mut self, program: &Path, login: LoginChoice) {
+        self.settings.logins.insert(program.to_owned(), login);
         self.save();
     }
 
@@ -1318,7 +1331,8 @@ impl Hub {
         self.start_problem = None;
         self.starts_game = Some(program.to_owned());
         let clients = Arc::clone(&self.parts.real);
-        self.workers.start_game(clients, program.to_owned());
+        let login = self.login(program).into();
+        self.workers.start_game(clients, program.to_owned(), login);
     }
 
     fn game_started(&mut self, program: PathBuf, result: Result<ClientId>) {

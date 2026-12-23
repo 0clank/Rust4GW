@@ -33,7 +33,8 @@ pub use dialog::{DialogOffer, DialogWindow};
 pub use error::{Error, Result};
 pub use event::{Event, Level};
 pub use game::{
-    Bot, ClientId, ClientInfo, Clients, Faction, Factions, Game, Instance, MapState, Vanquish,
+    Bot, ClientId, ClientInfo, Clients, Faction, Factions, Game, Instance, Login, MapState,
+    Vanquish,
 };
 pub use ids::{
     AgentId, AttributeId, BuffId, DialogId, HeroId, HeroIndex, ItemId, MapId, ModelId, Profession,

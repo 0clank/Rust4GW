@@ -11,8 +11,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use async_channel::Sender;
 use gw_core::{
-    Bot, ClientId, ClientInfo, Clients, Control, Error, Event, Level, MapId, Result, Session,
-    SkillId,
+    Bot, ClientId, ClientInfo, Clients, Control, Error, Event, Level, Login, MapId, Result,
+    Session, SkillId,
 };
 use gw_json::format::Faction;
 use gw_json::setup::{LOOT_FOLDER, TEAMS_FILE};
@@ -132,9 +132,9 @@ impl Workers {
     }
 
     /// Starts another client with this program. Takes a few seconds.
-    pub fn start_game(&self, clients: SharedClients, program: PathBuf) {
+    pub fn start_game(&self, clients: SharedClients, program: PathBuf, login: Login) {
         self.work("start", move || {
-            let result = catch_unwind(AssertUnwindSafe(|| clients.start(&program)))
+            let result = catch_unwind(AssertUnwindSafe(|| clients.start(&program, login)))
                 .unwrap_or_else(|panic| Err(crashed(&*panic)));
             Message::Started { program, result }
         });
