@@ -3,7 +3,8 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, UNIX_EPOCH};
 
-use gw_core::Position;
+use gw_api::quests::quest_of;
+use gw_core::{DialogId, Position};
 use gw_json::format::{ActionKind, Mode, Play};
 use gw_json::{Content, File, read_file};
 
@@ -116,7 +117,7 @@ fn the_other_routes_are_those_of_the_original() {
             (-2675, 3301),
             (-3809, 880),
             0x88,
-            5,
+            4,
         ),
         (
             "missions/sunspear_armor",
@@ -126,7 +127,7 @@ fn the_other_routes_are_those_of_the_original() {
             (22595, -484),
             (-19880, 4086),
             0x87,
-            5,
+            4,
         ),
     ];
     for (name, mode, size, count, first, last, dialog, start) in routes {
@@ -159,5 +160,158 @@ fn the_other_routes_are_those_of_the_original() {
         let is_usual = |fight: &gw_json::format::Fight| fight.range == 1500.0 && !fight.chase;
         assert!(foes.iter().all(|(_, _, fight)| is_usual(fight)), "{name}");
         assert_eq!(dialogs, [dialog], "{name}");
+    }
+}
+
+/// Counted in the AutoIt files, not taken from the converter.
+#[test]
+fn the_dungeons_have_the_way_of_the_original() {
+    struct Way {
+        file: &'static str,
+        /// Points with foes, and how many of them have another range or flag the heroes.
+        points: usize,
+        special: usize,
+        last: (i16, i16),
+        uses: usize,
+        /// `loot` without a model, and with one.
+        loots: (usize, usize),
+        maps: &'static [u32],
+        dialogs: &'static [u32],
+    }
+    let ways = [
+        Way {
+            file: "titles/deldrimor",
+            points: 17,
+            special: 5,
+            last: (-13843, -17345),
+            // Twice each: two doors and the chest
+            uses: 6,
+            loots: (4, 0),
+            // GWA2_ID_Maps.au3: Boreal Station, Umbral Grotto, Snowmen Lair
+            maps: &[675, 639, 701],
+            dialogs: &[0x838207, 0x838201, 0x84, 0x84],
+        },
+        Way {
+            file: "missions/tunnels_of_the_forsaken",
+            // 4 on the way, 8, 31 and 19 on the floors
+            points: 62,
+            special: 5,
+            last: (-16021, -8601),
+            uses: 4,
+            loots: (5, 5),
+            maps: &[102, 880, 881, 882],
+            dialogs: &[0x85B501, 0x85B507],
+        },
+        Way {
+            file: "missions/tunnels_of_the_forsaken_custom",
+            points: 59,
+            special: 1,
+            last: (-16021, -8601),
+            uses: 4,
+            loots: (3, 4),
+            maps: &[102, 880, 881, 882],
+            dialogs: &[0x85B501, 0x85B507],
+        },
+        Way {
+            file: "missions/voltaic",
+            points: 23,
+            special: 0,
+            last: (-17500, -14250),
+            uses: 3,
+            loots: (3, 0),
+            // Verdant Cascades, and two parts of Slavers' Exile
+            maps: &[566, 577, 577],
+            dialogs: &[0x84],
+        },
+    ];
+    for way in ways {
+        let name = way.file;
+        let file = read(&folder().join(format!("{name}.json"))).unwrap();
+        let Content::Bot(bot) = file.content else {
+            panic!("{name} is a campaign step");
+        };
+        let usual = bot.fight;
+        let Play::Actions(actions) = bot.play else {
+            panic!("{name} has a script");
+        };
+        let count = |which: &dyn Fn(&ActionKind) -> bool| {
+            actions.iter().filter(|action| which(&action.kind)).count()
+        };
+        let foes: Vec<_> = actions
+            .iter()
+            .filter_map(|action| match action.kind {
+                ActionKind::Clear { at } => Some((at, action.fight)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(foes.len(), way.points, "{name}");
+        let special = foes.iter().filter(|(_, fight)| *fight != usual).count();
+        assert_eq!(special, way.special, "{name}");
+        let last = Position::new(way.last.0.into(), way.last.1.into());
+        assert_eq!(foes.last().unwrap().0, last, "{name}");
+        let uses = count(&|kind| matches!(kind, ActionKind::Use { .. }));
+        assert_eq!(uses, way.uses, "{name}");
+        let loots = (
+            count(&|kind| matches!(kind, ActionKind::LootAll)),
+            count(&|kind| matches!(kind, ActionKind::Loot { .. })),
+        );
+        assert_eq!(loots, way.loots, "{name}");
+        let maps = actions.iter().filter_map(|action| action.kind.leads_to());
+        let maps: Vec<_> = maps.map(|map| map.0).collect();
+        assert_eq!(maps, way.maps, "{name}");
+        let dialogs = actions.iter().filter_map(|action| match &action.kind {
+            ActionKind::Talk { dialogs, .. } => Some(dialogs),
+            _ => None,
+        });
+        let dialogs: Vec<_> = dialogs.flatten().map(|dialog| dialog.0).collect();
+        assert_eq!(dialogs, way.dialogs, "{name}");
+        // The quest that is abandoned is the one that is taken
+        for action in &actions {
+            if let ActionKind::Abandon { quest } = action.kind {
+                assert_eq!(quest_of(DialogId(dialogs[0])).unwrap().0, quest, "{name}");
+            }
+        }
+    }
+}
+
+/// The constants at the top of each AutoIt file: ten pieces 200 times, and the gold.
+#[test]
+fn the_buyers_spend_no_more_than_the_original_takes_along() {
+    // GWA2_ID_Items.au3
+    let (bone, iron, dust, feather, granite) = (921, 948, 929, 933, 955);
+    let buyers: [(&str, &[u32], u32); 6] = [
+        ("buy_bones", &[bone], 40_000),
+        ("buy_dust", &[dust], 80_000),
+        ("buy_feathers", &[feather], 160_000),
+        ("buy_granite", &[granite], 80_000),
+        ("buy_iron", &[iron], 80_000),
+        ("buy_all", &[iron, bone, dust], 120_000),
+    ];
+    for (name, materials, most) in buyers {
+        let file = read(&folder().join(format!("utilities/{name}.json"))).unwrap();
+        let Content::Bot(bot) = file.content else {
+            panic!("{name} is a campaign step");
+        };
+        let Play::Actions(actions) = bot.play else {
+            panic!("{name} has a script");
+        };
+        let mut bought = Vec::new();
+        let mut spent = 0;
+        for action in &actions {
+            let ActionKind::Buy {
+                material,
+                amount,
+                gold,
+            } = action.kind
+            else {
+                panic!("{name} does something else too");
+            };
+            assert_eq!(amount, 2_000, "{name}");
+            bought.push(material.0);
+            spent += gold;
+        }
+        assert_eq!((&*bought, spent), (materials, most), "{name}");
+        // Nothing may sell them again
+        assert_eq!(bot.free_slots, 0, "{name}");
     }
 }

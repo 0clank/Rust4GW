@@ -11,7 +11,7 @@ use common::*;
 use gw_api::travel::Districts;
 use gw_core::*;
 use gw_engine::{LootRules, TradeTown};
-use gw_json::{Choices, JsonBot, read_text};
+use gw_json::{Choices, JsonBot, read_file, read_text};
 use gw_sim::*;
 
 // GWA2_ID_Maps.au3: ID_ASPENWOOD_GATE_LUXON, ID_MOUNT_QINKAI
@@ -48,13 +48,13 @@ fn bot(actions: &[&str]) -> JsonBot {
 fn ground() -> Ground {
     let edge = |y| Edge {
         y,
-        left: -2_000.0,
-        right: 12_000.0,
+        left: -30_000.0,
+        right: 30_000.0,
     };
     Ground::drawn(&[]).trapezoid(Trapezoid {
         plane: 0,
-        top: edge(2_000.0),
-        bottom: edge(-2_000.0),
+        top: edge(25_000.0),
+        bottom: edge(-25_000.0),
     })
 }
 
@@ -233,4 +233,90 @@ fn a_second_run_buys_nothing_and_ends_the_repeating() {
         "{}",
         played.error()
     );
+}
+
+/// One of the bots that come with the program.
+fn bot_of(file: &str) -> JsonBot {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bots");
+    let file = read_file(&path.join(file), june()).unwrap();
+    let choices = Choices {
+        loot: LootRules::new([("Gold".to_owned(), true)]),
+        ..Choices::new(Districts::Europe, Difficulty::Normal)
+    };
+    JsonBot::new(&file, choices).unwrap()
+}
+
+fn strong() -> Character {
+    Character::new().health(5_000).damage(500)
+}
+
+/// The points are those of Deldrimor.au3.
+#[test]
+fn deldrimor_goes_on_with_the_quest_as_the_last_run_left_it() {
+    // GWA2_ID_Maps.au3: ID_UMBRAL_GROTTO, ID_BOREAL_STATION, ID_SNOWMEN_LAIR
+    let (grotto, station, lair) = (MapId(639), MapId(675), MapId(701));
+    let giver = Npc::at(-23_886.0, 13_881.0)
+        .answer(TAKE, |world| world.take_quest(QUEST))
+        .answer(REWARD, |world| world.end_quest(QUEST))
+        .answer(DialogId(0x84), move |world| world.change_map(lair));
+    let chest = [Stuff::gold(50)];
+    let sim = Scenario::new(
+        Map::outpost(grotto, at(-23_000.0, 13_000.0))
+            .ground(ground())
+            .npc(giver),
+    )
+    .map(Map::outpost(station, at(0.0, 0.0)).ground(ground()))
+    .map(
+        Map::explorable(lair, at(-14_000.0, 15_900.0))
+            .ground(ground())
+            .foe(Foe::at(-14_610.0, 12_352.0))
+            .foe(Foe::at(-13_843.0, -17_345.0))
+            .end_chest(at(-7_770.0, -18_800.0), chest),
+    )
+    .player(strong())
+    .start();
+    let bot = bot_of("titles/deldrimor.json");
+    assert_eq!(play(&bot, &sim).result, Ok(()));
+    assert_eq!(sim.world(|world| world.gold().carried), 50);
+    // The dungeon is done, so there is a reward now
+    sim.world(|world| world.finish_quest(QUEST));
+    assert_eq!(play(&bot, &sim).result, Ok(()));
+    let answers: Vec<_> = sim
+        .commands()
+        .into_iter()
+        .filter_map(|(_, command)| match command {
+            Command::Dialog(dialog) => Some(dialog.0),
+            _ => None,
+        })
+        .collect();
+    // Nobody is there for the blessings, and no door is closed
+    assert_eq!(answers, [0x838201, 0x84, 0x838207, 0x838201, 0x84]);
+}
+
+/// The points are those of Voltaic.au3.
+#[test]
+fn voltaic_gets_through_both_parts_of_the_dungeon() {
+    // GWA2_ID_Maps.au3: ID_UMBRAL_GROTTO, ID_VERDANT_CASCADES, ID_SLAVERS_EXILE
+    let (grotto, cascades, exile) = (MapId(639), MapId(566), MapId(577));
+    let map = |map: Map| map.ground(ground());
+    let entry = at(-16_000.0, 7_000.0);
+    let justicar = at(-12_300.0, -18_000.0);
+    let sim = Scenario::new(map(Map::outpost(grotto, at(-23_000.0, 8_000.0))).exit(
+        at(-22_735.0, 6_339.0),
+        cascades,
+        at(-22_000.0, 6_100.0),
+    ))
+    .map(map(Map::explorable(cascades, at(0.0, 0.0))).exit(at(25_729.0, -9_360.0), exile, entry))
+    .map(map(Map::explorable(exile, entry)).exit(at(-18_600.0, 12_600.0), exile, justicar))
+    .map(
+        map(Map::explorable(exile, justicar))
+            .foe(Foe::at(-17_700.0, -12_500.0))
+            .end_chest(at(-17_500.0, -14_800.0), [Stuff::gold(90)]),
+    )
+    .player(strong())
+    .start();
+    let played = play(&bot_of("missions/voltaic.json"), &sim);
+    assert_eq!(played.result, Ok(()));
+    assert_eq!(arrivals(&sim, exile).len(), 2);
+    assert_eq!(sim.world(|world| world.gold().carried), 90);
 }

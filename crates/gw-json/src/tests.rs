@@ -712,6 +712,11 @@ fn what_is_bought_has_limits_that_make_sense() {
             "from 1 to 1000000",
         ),
         (r#""material": "BONE", "amount": 10"#, "gold", "is missing"),
+        (
+            r#""material": "BONE", "amount": 10, "gold": 1, "optional": true"#,
+            "optional",
+            "spends gold",
+        ),
     ] {
         assert_mistake(&buy(fields), &format!("actions[0].{place}"), reason);
     }

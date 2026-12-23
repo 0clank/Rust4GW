@@ -184,7 +184,8 @@ This spends the user's gold, so everything in it is a limit:
 - `gold`: the most that is spent. It is taken out of the storage chest, in several parts if it is more than the character can
   carry, and what is left of it goes back.
 - Each purchase is checked before the next one. If the price is higher than what may still be spent, if there is no more gold,
-  or if the bags have too little room, the run ends and is not repeated. What was bought until then is kept.
+  or if the bags have too little room, the run ends and is not repeated. What was bought until then is kept. For this reason it
+  cannot be `optional`.
 - If the character carries the whole amount at the beginning, nothing is bought, and a repeating bot stops.
 
 It works in towns whose trader is known: Eye of the North, Embark Beach and the Wizard's Isle. With `free_slots: 0` the bags are

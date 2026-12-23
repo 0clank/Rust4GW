@@ -15,8 +15,7 @@
 	"actions": [
 		{"do": "run", "points": [[-2218, -5033]]},
 		{"do": "talk", "note": "Entering the mission", "at": [-2218, -5033], "dialogs": ["0x88"]},
-		{"do": "wait", "seconds": 8},
-		{"do": "wait_map", "map": "THE_SHADOW_NEXUS"},
+		{"do": "wait_map", "map": "THE_SHADOW_NEXUS", "mission": true},
 		{"do": "wait", "seconds": 50},
 		{"do": "clear", "note": "Group 1", "at": [-2675, 3301]},
 		{"do": "clear", "note": "Group 2", "at": [-55, 3297]},

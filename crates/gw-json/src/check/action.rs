@@ -78,6 +78,11 @@ impl Reader<'_> {
             self.report(&format!("{}.do", fields.place), reason);
             return None;
         }
+        if name == "buy" && optional == Some(true) {
+            // The run would go on and be repeated, with all of its gold to spend again
+            let place = format!("{}.optional", fields.place);
+            self.report(&place, "is not possible for an action that spends gold");
+        }
         // First the fields of the action itself: some of them have the name of a field for fighting
         let is_bot = also == ONLY_IN_BOTS;
         let kind = self.kind(&name, &mut fields, is_bot);
