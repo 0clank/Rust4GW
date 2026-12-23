@@ -1,0 +1,23 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "A Gate Too Far",
+	"note": "Mission: destroyers around the asura gate",
+	"start": 645,
+	"actions": [
+		{"do": "talk", "note": "Talk to Olaf", "at": [132, -684], "dialogs": ["0x86"]},
+		{"do": "wait_map", "map": 655},
+		{"do": "route", "note": "To the shrine", "points": [[-8731, -5078], [-8020, -3123], [-6013, -3073], [-4692, -2598], [-4282, -1773], [-4536, 737], [-6193, 1490]]},
+		{"do": "route", "note": "Destroyers around the shrine", "points": [[-6243, 6484], [-7508, 7340], [-8324, 4864], [-5239, 3585]]},
+		{"do": "hold", "note": "Last destroyers around the shrine", "at": [-6243, 6484], "radius": 2500, "quiet": 20, "seconds": 300},
+		{"do": "route", "note": "To level 2", "points": [[-18697, 9416]]},
+		{"do": "exit", "at": [-20211, 9897], "map": 656},
+		{"do": "wait", "seconds": 2},
+		{"do": "route", "note": "Through level 2", "points": [[17054, 6568], [13357, 11594], [11271, 17040], [5244, 17207]]},
+		{"do": "exit", "at": [3249, 17858], "map": 657},
+		{"do": "wait", "seconds": 2},
+		{"do": "route", "note": "Through level 3", "clear": 1500, "points": [[6360, 16486], [5233, 12570], [6210, 10139], [6716, 6344], [7702, 4015], [7510, 2854]]},
+		{"do": "hold", "note": "Last destroyers", "at": [7510, 2854], "radius": 5000, "seconds": 300},
+		{"do": "wait_map", "map": 645, "seconds": 60}
+	]
+}

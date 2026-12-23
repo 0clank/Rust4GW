@@ -1,0 +1,14 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Travel to Sifhalla",
+	"note": "On foot through Norrhart Domains and Drakkar Lake",
+	"start": 644,
+	"actions": [
+		{"do": "exit", "at": [15193, -6387], "map": 548},
+		{"do": "route", "note": "Through Norrhart Domains", "points": [[13337, -3869], [9827, 416], [6321, 2399], [2983, 2118], [176, 2253], [-3767, 3390], [-7325, 2670], [-9556, 5570], [-14153, 5198], [-18538, 7080], [-22718, 8758], [-25531, 10925]]},
+		{"do": "exit", "at": [-26333, 11242], "map": 513},
+		{"do": "route", "note": "Through Drakkar Lake", "points": [[14399, -16963], [12510, -13414], [12012, -9633], [11484, -5569], [12457, -412], [13399, 4328], [14001, 8677], [14211, 12433], [13847, 15850], [13596, 18951]]},
+		{"do": "exit", "at": [13568, 19432], "map": 643}
+	]
+}

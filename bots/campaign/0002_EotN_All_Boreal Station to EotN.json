@@ -1,0 +1,15 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Boreal Station to EotN",
+	"note": "Jora in Ice Cliff Chasms, then on foot to the Eye of the North",
+	"start": 675,
+	"actions": [
+		{"do": "exit", "at": [4684, -27869], "map": 499},
+		{"do": "route", "note": "To Jora", "points": [[3136, -24396], [3579, -22007]], "here": 499},
+		{"do": "wait", "seconds": 15},
+		{"do": "talk", "note": "Jora: Against the Destroyers", "at": [3537, -21937], "model": 6034, "dialogs": ["0x839104"]},
+		{"do": "route", "note": "To the Eye of the North", "points": [[-2188, -14339], [2404, -15330], [6162, -12536], [7751, -11407], [7406, -9367], [4863, -7815], [4042, -4044], [2636, -275], [1128, 882]]},
+		{"do": "wait_map", "map": 642}
+	]
+}

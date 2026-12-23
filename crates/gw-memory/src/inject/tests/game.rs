@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use gw_core::{AgentId, Command, HeroIndex};
 
 use crate::fake::FakeMemory;
-use crate::inject::{CodeMemory, Entry, Hook, HookAddresses, InjectError, Paused};
+use crate::inject::{CodeMemory, DialogAddresses, Entry, Hook, HookAddresses, InjectError, Paused};
 use crate::process::Regions;
 use crate::{Memory, MemoryError};
 
@@ -25,6 +25,7 @@ pub struct Addresses {
     pub packet_location: u32,
     pub packet_send: u32,
     pub use_skill: u32,
+    pub use_hero_skill: u32,
     pub change_target: u32,
     pub move_to: u32,
     pub action: u32,
@@ -32,6 +33,8 @@ pub struct Addresses {
     pub increase_attribute: u32,
     pub decrease_attribute: u32,
     pub main_return: u32,
+    pub ui_message: u32,
+    pub decode: u32,
 }
 
 pub const ADDRESSES: Addresses = Addresses {
@@ -40,6 +43,7 @@ pub const ADDRESSES: Addresses = Addresses {
     packet_location: 0x00B0_0020,
     packet_send: 0x0050_1000,
     use_skill: 0x0050_2000,
+    use_hero_skill: 0x0050_8000,
     change_target: 0x0050_3000,
     move_to: 0x0050_4000,
     action: 0x0050_5000,
@@ -47,6 +51,8 @@ pub const ADDRESSES: Addresses = Addresses {
     increase_attribute: 0x0050_6000,
     decrease_attribute: 0x0050_7000,
     main_return: MAIN_START + 5,
+    ui_message: 0x0050_9000,
+    decode: 0x0050_A000,
 };
 
 /// [`ADDRESSES`], all found.
@@ -57,6 +63,7 @@ pub fn addresses() -> HookAddresses {
         packet_location: Ok(ADDRESSES.packet_location).into(),
         packet_send: Ok(ADDRESSES.packet_send).into(),
         use_skill: Ok(ADDRESSES.use_skill).into(),
+        use_hero_skill: Ok(ADDRESSES.use_hero_skill).into(),
         change_target: Ok(ADDRESSES.change_target).into(),
         move_to: Ok(ADDRESSES.move_to).into(),
         action: Ok(ADDRESSES.action).into(),
@@ -65,6 +72,10 @@ pub fn addresses() -> HookAddresses {
         decrease_attribute: Ok(ADDRESSES.decrease_attribute).into(),
         main_start: Ok(MAIN_START).into(),
         main_return: Ok(ADDRESSES.main_return).into(),
+        dialogs: DialogAddresses {
+            ui_message: Ok(ADDRESSES.ui_message).into(),
+            validate_async_decode_str: Ok(ADDRESSES.decode).into(),
+        },
     }
 }
 

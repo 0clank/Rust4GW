@@ -1,0 +1,21 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Assault on the Stronghold",
+	"note": "Mission: break the gate with the siege devourers",
+	"start": 648,
+	"actions": [
+		{"do": "exit", "at": [-15479, 13484], "map": 647},
+		{"do": "talk", "note": "Talk to Roan Fierceheart", "at": [-13849, 11217], "dialogs": ["0x84"]},
+		{"do": "wait_map", "map": 669},
+		{"do": "route", "note": "To the siege devourers", "points": [[5203, 12344], [5843, 9145]], "clear": 1500},
+		{"do": "talk", "note": "Left siege devourer", "at": [5843, 9145], "dialogs": ["0x84"]},
+		{"do": "talk", "note": "Right siege devourer", "at": [5203, 12344], "dialogs": ["0x84"]},
+		{"do": "route", "note": "In front of the gate", "points": [[936, 10709]]},
+		{"do": "wait", "note": "The gate breaks", "seconds": 30},
+		{"do": "route", "note": "Into the stronghold", "points": [[-1671, 11103], [-4202, 11045], [-6271, 12087], [-6896, 13899], [-6393, 9770], [-6895, 8102]], "clear": 2000},
+		{"do": "hold", "note": "Last Charr", "at": [-6895, 8102], "radius": 5000, "seconds": 300},
+		{"do": "wait_map", "map": 649, "seconds": 60},
+		{"do": "talk", "note": "Captain Langmar: reward", "at": [-21069, 12353], "dialogs": ["0x831907"]}
+	]
+}

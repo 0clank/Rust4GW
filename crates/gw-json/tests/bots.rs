@@ -5,7 +5,7 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use gw_core::Position;
 use gw_json::format::{ActionKind, Play};
-use gw_json::{Bot, Content, File, read_file};
+use gw_json::{Content, File, read_file};
 
 fn folder() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bots")
@@ -18,13 +18,6 @@ fn read(path: &Path) -> Result<File, String> {
         let mistakes: Vec<_> = mistakes.iter().map(ToString::to_string).collect();
         mistakes.join("\n")
     })
-}
-
-fn read_bot(name: &str) -> Result<Bot, String> {
-    match read(&folder().join(name))?.content {
-        Content::Bot(bot) => Ok(*bot),
-        Content::Step(_) => Err(format!("{name} is a campaign step")),
-    }
 }
 
 #[test]
@@ -61,7 +54,11 @@ fn the_vanquishes_have_the_routes_of_the_original() {
         ("dalada_uplands", 93, (-12373, 12899), (-5561, -5483), 0, 7),
     ];
     for (name, count, first, last, other_ranges, blessings) in routes {
-        let bot = read_bot(&format!("vanquishes/{name}.json")).unwrap();
+        let file = read(&folder().join(format!("vanquishes/{name}.json"))).unwrap();
+        assert_eq!(file.not_built_yet(), []);
+        let Content::Bot(bot) = file.content else {
+            panic!("{name} is a campaign step");
+        };
         let Play::Actions(actions) = bot.play else {
             panic!("{name} has a script");
         };
@@ -89,10 +86,4 @@ fn the_vanquishes_have_the_routes_of_the_original() {
         let end = actions.last().map(|action| &action.kind);
         assert_eq!(end, Some(&ActionKind::CheckVanquished), "{name}");
     }
-}
-
-#[test]
-fn mount_qinkai_needs_nothing_that_is_not_built_yet() {
-    let file = read(&folder().join("vanquishes/mount_qinkai.json")).unwrap();
-    assert_eq!(file.not_built_yet(), []);
 }

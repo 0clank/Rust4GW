@@ -29,6 +29,8 @@ ids! {
     ItemId;
     /// An answer in the dialog of an NPC.
     DialogId;
+    /// A quest in the log.
+    QuestId;
     /// A hero, such as Koss. The same in every party, unlike [`HeroIndex`].
     HeroId;
     /// An attribute, such as Fast Casting.

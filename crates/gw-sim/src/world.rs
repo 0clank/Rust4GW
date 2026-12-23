@@ -4,6 +4,7 @@ mod act;
 mod commands;
 mod items;
 mod read;
+mod talk;
 mod team;
 
 use std::collections::VecDeque;
@@ -11,7 +12,8 @@ use std::time::Duration;
 
 use gw_core::{
     ActiveEffect, Agent, AgentId, Bag, Build, Command, Factions, Gold, HeroId, Instance, MapId,
-    MapState, Party, Position, Result, SkillId, Skillbar, TitleId, Vanquish, WeaponSet, range,
+    MapState, Party, Position, QuestId, Result, SkillId, Skillbar, TitleId, Vanquish, WeaponSet,
+    range,
 };
 
 use crate::scenario::{Character, Foe, Map, Obstacle, Scenario, SimSkill};
@@ -30,6 +32,10 @@ const DEFEAT_TIME: Duration = ms(1_000);
 const SHRINE_TIME: Duration = ms(10_000);
 /// Between the end of loading and the agents being there.
 const SETTLE_TIME: Duration = ms(300);
+
+/// A cinematic cannot be skipped before it has played for this long.
+// CampaignStory.au3: CampaignStorySkipCinematic waits 1.5 s
+const CINEMATIC_START: Duration = ms(1_000);
 
 const EXIT_SIZE: f32 = 100.0;
 /// Close enough to talk.
@@ -96,6 +102,9 @@ pub enum Value {
     Walkable,
     Build,
     PartyLimit,
+    Cinematic,
+    Quests,
+    Dialog,
     Bags,
     ItemOnGround,
     Gold,
@@ -172,6 +181,10 @@ pub struct World {
     /// Made by [`World::block_player`], and gone once the player is away from the place.
     block: Option<(Obstacle, Position)>,
     is_blocked: bool,
+    /// The flag of all heroes, for those without one of their own.
+    party_flag: Option<Position>,
+    /// Since when a cinematic plays, and until when.
+    cinematic: Option<(Duration, Duration)>,
     /// The piece of ground the player stands on. `None` off the ground, or without one.
     footing: Option<usize>,
     /// Counts the changes of the ground, for its mark.
@@ -179,6 +192,8 @@ pub struct World {
     target: Option<AgentId>,
     called: Option<AgentId>,
     talking_to: Option<AgentId>,
+    talk: talk::Talk,
+    quests: Vec<QuestId>,
 
     hard_mode: bool,
     /// Killed foes are counted here.
@@ -257,7 +272,8 @@ impl World {
     /// From now on this value is read as it was this long ago. 0 ends it.
     ///
     /// Has no effect on the ping, on [`Value::Skill`] and [`Value::PartyLimit`], which do not change, and on
-    /// [`Value::Walkable`], [`Value::ItemOnGround`] and [`Value::Morale`].
+    /// [`Value::Walkable`], [`Value::Cinematic`], [`Value::Quests`], [`Value::Dialog`], [`Value::ItemOnGround`] and
+    /// [`Value::Morale`].
     pub fn delay(&mut self, value: Value, by: Duration) {
         self.late.retain(|(late, _)| *late != value);
         if !by.is_zero() {
@@ -286,6 +302,13 @@ impl World {
         let radius = range::ADJACENT;
         let center = Position::new(from.x + radius * cos, from.y + radius * sin);
         self.block = Some((Obstacle { center, radius }, from));
+    }
+
+    /// Plays a cinematic for this long, or until it is skipped. Nobody does anything meanwhile.
+    pub fn play_cinematic(&mut self, time: Duration) {
+        if self.map.loaded {
+            self.cinematic = Some((self.now, self.now + time));
+        }
     }
 
     /// The game client ends: nothing can be read or sent any more.
@@ -328,6 +351,14 @@ impl World {
             player.agent.position = at;
         }
         self.find_footing();
+    }
+
+    /// Gives the player another skill bar, as a transformation does.
+    pub fn change_skills(&mut self, skills: &[SimSkill]) {
+        self.known_skills.extend_from_slice(skills);
+        if let Some(player) = self.units.first_mut() {
+            player.set_skills(skills);
+        }
     }
 
     /// Changes the ground of the current map: a door opens, or the map has loaded only now.
@@ -388,11 +419,15 @@ impl World {
             next_id: 1,
             block: None,
             is_blocked: false,
+            party_flag: None,
+            cinematic: None,
             footing: None,
             ground_changes: 0,
             target: None,
             called: None,
             talking_to: None,
+            talk: talk::Talk::default(),
+            quests: Vec::new(),
             hard_mode: scenario.hard_mode,
             is_vanquish: false,
             killed: 0,
@@ -452,11 +487,16 @@ impl World {
             }
         }
         self.load();
-        if self.now.as_millis().is_multiple_of(THINK.as_millis()) {
-            self.think();
+        if self.cinematic.is_some_and(|(_, end)| end <= self.now) {
+            self.cinematic = None;
         }
-        for index in 0..self.units.len() {
-            self.act(index);
+        if self.cinematic.is_none() {
+            if self.now.as_millis().is_multiple_of(THINK.as_millis()) {
+                self.think();
+            }
+            for index in 0..self.units.len() {
+                self.act(index);
+            }
         }
         self.bury();
         self.end_old_effects();
@@ -484,6 +524,8 @@ impl World {
         self.map.loaded = false;
         self.units.clear();
         self.block = None;
+        self.party_flag = None;
+        self.cinematic = None;
         self.target = None;
         self.called = None;
         self.talking_to = None;

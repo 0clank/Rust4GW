@@ -8,6 +8,7 @@ use super::code::Handlers;
 const HERO_BEHAVIOR: u32 = 0x15;
 const HERO_SKILL_TOGGLE: u32 = 0x19;
 const HERO_FLAG_SINGLE: u32 = 0x1A;
+const HERO_FLAG_ALL: u32 = 0x1B;
 const HERO_ADD: u32 = 0x1E;
 const HERO_KICK: u32 = 0x1F;
 const CALL_TARGET: u32 = 0x23;
@@ -25,6 +26,7 @@ const OPEN_CHEST: u32 = 0x53;
 const TITLE_DISPLAY: u32 = 0x58;
 const TITLE_HIDE: u32 = 0x59;
 const LOAD_SKILLBAR: u32 = 0x5D;
+const CINEMATIC_SKIP: u32 = 0x63;
 const SEND_CHAT: u32 = 0x64;
 const ITEM_MOVE: u32 = 0x72;
 const CHANGE_GOLD: u32 = 0x7C;
@@ -60,6 +62,7 @@ pub(super) enum Handler {
     PacketSend,
     SendChat,
     UseSkill,
+    UseHeroSkill,
     ChangeTarget,
     MoveTo,
     Action,
@@ -73,6 +76,7 @@ impl Handler {
             Self::PacketSend => handlers.packet_send,
             Self::SendChat => handlers.send_chat,
             Self::UseSkill => handlers.use_skill,
+            Self::UseHeroSkill => handlers.use_hero_skill,
             Self::ChangeTarget => handlers.change_target,
             Self::MoveTo => handlers.move_to,
             Self::Action => handlers.action,
@@ -135,9 +139,35 @@ impl Entry {
             // GWA2.au3: CommandHero and CancelHero
             Command::FlagHero { hero: index, at } => {
                 let agent = hero(index)?;
-                let (x, y) = at.map_or((NO_FLAG, NO_FLAG), |at| (at.x.to_bits(), at.y.to_bits()));
+                let (x, y) = flag(at);
                 packet(0x14, HERO_FLAG_SINGLE, &[agent.0, x, y, 0])
             }
+            // GWA2.au3: CommandAll and CancelAll
+            Command::FlagParty(at) => {
+                let (x, y) = flag(at);
+                packet(0x10, HERO_FLAG_ALL, &[x, y, 0])
+            }
+            // GWA2.au3: UseHeroSkill
+            Command::UseHeroSkill {
+                hero: index,
+                slot,
+                target,
+            } => {
+                let hero = hero(index)?;
+                let target = target.unwrap_or(hero);
+                Self::numbers(
+                    Handler::UseHeroSkill,
+                    &[hero.0, target.0, slot.index() as u32],
+                )
+            }
+            // See `DialogHook`
+            Command::WatchDialogs => {
+                return Err(gw_core::Error::Failed(
+                    "the queue has no such command".to_owned(),
+                ));
+            }
+            // GWA2.au3: SkipCinematic
+            Command::SkipCinematic => packet(0x4, CINEMATIC_SKIP, &[]),
             // GWA2.au3: SwitchMode
             Command::SetDifficulty(difficulty) => packet(0x8, SET_DIFFICULTY, &[difficulty as u32]),
             // GWA2.au3: MoveMap. Everything in the original travels to district 0
@@ -243,6 +273,10 @@ impl Entry {
             values: vec![(4, bytes.collect())],
         }
     }
+}
+
+fn flag(at: Option<Position>) -> (u32, u32) {
+    at.map_or((NO_FLAG, NO_FLAG), |at| (at.x.to_bits(), at.y.to_bits()))
 }
 
 /// Like the original, always writes places for ten values. `size` says how much of it is sent: the header and the values.

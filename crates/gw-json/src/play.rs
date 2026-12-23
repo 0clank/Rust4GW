@@ -4,30 +4,25 @@
 //! when the run is given up. What an action does is in `action`.
 
 mod action;
+pub(crate) mod party;
+pub(crate) mod stage;
+pub(crate) mod step;
+mod talk;
 
 use std::time::Duration;
 
-use gw_api::travel::{Districts, travel_to};
-use gw_api::vanquish::set_difficulty;
-use gw_core::{Difficulty, Error, Event, Instance, MapId, MapState, Result, Session};
+use gw_api::travel::travel_to;
+use gw_core::{Difficulty, Error, Event, Instance, MapId, Result, Session};
 use gw_engine::{Ended, RunLimit, is_party_wiped};
 
-use crate::format::{Action, ActionKind, Content, Mode, Play};
+use crate::format::{Action, ActionKind, Content, Play};
+use crate::setup::{Choices, Setup};
 use crate::{File, Mistake};
-
-/// What the user has chosen and a bot file leaves open.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Choices {
-    pub districts: Districts,
-    /// For bots with the mode `"user"`.
-    pub mode: Difficulty,
-}
+use stage::{Stage, Supplies};
 
 /// A bot file that can be played.
 pub struct JsonBot {
-    start: MapId,
-    mode: Difficulty,
-    districts: Districts,
+    setup: Setup,
     max_duration: Duration,
     actions: Vec<Action>,
 }
@@ -39,13 +34,7 @@ impl JsonBot {
         match &file.content {
             Content::Bot(bot) if missing.is_empty() => match &bot.play {
                 Play::Actions(actions) => Ok(Self {
-                    start: bot.start,
-                    mode: match bot.mode {
-                        Mode::User => choices.mode,
-                        Mode::Normal => Difficulty::Normal,
-                        Mode::Hard => Difficulty::Hard,
-                    },
-                    districts: choices.districts,
+                    setup: Setup::new(bot, choices),
                     max_duration: bot.max_duration,
                     actions: actions.clone(),
                 }),
@@ -61,7 +50,7 @@ impl gw_core::Bot for JsonBot {
         let mut run = Run::new(self, session);
         let result = run.play();
         match &result {
-            Err(Error::Stopped | Error::GameClosed) => return result,
+            Err(Error::Stopped | Error::GameClosed | Error::Refused(_)) => return result,
             // Now, as going back takes a while
             Err(error) => session.warn(format!("The run failed: {error}")),
             Ok(()) => {}
@@ -78,8 +67,6 @@ impl gw_core::Bot for JsonBot {
     }
 }
 
-// CampaignStory.au3: CampaignStoryWaitLoaded
-const LOADING_LIMIT: Duration = Duration::from_secs(90);
 const READ_LIMIT: Duration = Duration::from_secs(10);
 const LOOK_AGAIN: Duration = Duration::from_millis(250);
 /// Longest time to be revived by a hero or at a shrine.
@@ -93,22 +80,26 @@ const WIPES_ALLOWED: u32 = 5;
 struct Run<'a> {
     bot: &'a JsonBot,
     session: &'a Session<'a>,
-    began: Duration,
     limit: RunLimit,
-    /// The last one the player was in: resigning leads there.
-    outpost: MapId,
     wipes: u32,
+    stage: Stage<'a>,
 }
 
 impl<'a> Run<'a> {
     fn new(bot: &'a JsonBot, session: &'a Session<'a>) -> Self {
+        let setup = &bot.setup;
+        let supplies = Supplies {
+            looter: setup.looter(),
+            consumables: setup.consumables(),
+        };
+        let mut stage = Stage::new(session, setup.districts, setup.start, supplies);
+        stage.limit = Some((session.now(), bot.max_duration));
         Self {
             bot,
             session,
-            began: session.now(),
             limit: RunLimit::new(session, bot.max_duration),
-            outpost: bot.start,
             wipes: 0,
+            stage,
         }
     }
 
@@ -122,6 +113,7 @@ impl<'a> Run<'a> {
                 name: text(action),
             });
             index = self.perform(index, action)?;
+            self.stage.previous = Some(action.clone());
         }
         Ok(())
     }
@@ -129,17 +121,18 @@ impl<'a> Run<'a> {
     /// Goes to where the bot starts, and gives the index of the first action.
     // CampaignStory.au3: CampaignStoryBegin, LuxonMountQinkai.au3: LuxonMountQinkaiSetup
     fn begin(&mut self) -> Result<usize> {
+        // Nobody should travel for nothing
+        self.bot.setup.check(self.session)?;
         if let Some(index) = self.begin_here()? {
             return Ok(index);
         }
-        travel_to(self.session, self.bot.start, self.bot.districts)?;
-        set_difficulty(self.session, self.bot.mode)?;
+        self.stage.places = self.bot.setup.prepare(self.session)?;
         Ok(0)
     }
 
     /// The action to begin with where the player is, if there is one.
     fn begin_here(&mut self) -> Result<Option<usize>> {
-        let map = self.loaded_map()?;
+        let map = self.stage.loaded_map()?;
         let mut actions = self.bot.actions.iter();
         let is_here = |action: &Action| action.here == Some(map.id);
         let Some(index) = actions
@@ -148,7 +141,7 @@ impl<'a> Run<'a> {
         else {
             return Ok(None);
         };
-        if self.is_dead()? {
+        if self.stage.is_dead()? {
             match self.wait_for_revival("the beginning", false) {
                 Err(error) if ends_run(&error) => return Err(error),
                 Err(error) => {
@@ -159,10 +152,16 @@ impl<'a> Run<'a> {
             }
         }
         // It cannot be switched out here
-        let party = self.read("reading the party", || self.session.party())?;
-        if party.hard_mode != (self.bot.mode == Difficulty::Hard) {
+        let party = self
+            .stage
+            .read("reading the party", || self.session.party())?;
+        if party.hard_mode != (self.bot.setup.mode == Difficulty::Hard) {
             return Ok(None);
         }
+        let Some(places) = self.bot.setup.party.take_over(self.session)? else {
+            return Ok(None);
+        };
+        self.stage.places = places;
         let name = map_name(map.id);
         self.session
             .info(format!("Already in {name}, going on from there"));
@@ -172,11 +171,12 @@ impl<'a> Run<'a> {
     /// Plays an action, again after each death, and gives the index of the next one.
     fn perform(&mut self, index: usize, action: &Action) -> Result<usize> {
         let place = format!("action {} ({})", index + 1, text(action));
-        let before = self.loaded_map()?;
+        let before = self.stage.loaded_map()?;
         loop {
             // LuxonMountQinkai.au3: CheckStuck before every point
             self.limit.check(self.session, &place)?;
-            let error = match self.act(action) {
+            self.stage.keep_up()?;
+            let error = match self.stage.act(action) {
                 Ok(Ended::PartyWiped) => Some(Error::PartyWiped),
                 Ok(Ended::TimeLimit) => {
                     self.limit.check(self.session, &place)?;
@@ -189,15 +189,16 @@ impl<'a> Run<'a> {
             };
 
             let mut is_revived = false;
-            if self.loaded_map()? == before && error.is_some() {
+            if self.stage.loaded_map()? == before && error.is_some() {
                 let is_wiped = error == Some(Error::PartyWiped);
-                if is_wiped || self.is_dead()? {
+                if is_wiped || self.stage.is_dead()? {
                     self.wait_for_revival(&place, is_wiped)?;
                     is_revived = true;
                 }
             }
-            let now = self.loaded_map()?;
+            let now = self.stage.loaded_map()?;
             if now != before {
+                self.stage.forget_map();
                 return self.go_on_in(now.id, index, action);
             }
             if is_revived {
@@ -220,8 +221,8 @@ impl<'a> Run<'a> {
     /// The next action after the map has changed. Fine if the bot goes there anyway: what was left to do before is over.
     // CampaignStory.au3: CampaignStoryPlay, CampaignStoryNextArrival
     fn go_on_in(&mut self, map: MapId, index: usize, action: &Action) -> Result<usize> {
-        let from = self.outpost;
-        self.remember_outpost()?;
+        let from = self.stage.outpost;
+        self.stage.remember_outpost()?;
         let is_back = matches!(action.kind, ActionKind::Resign) && map == from;
         if is_back {
             return Ok(index + 1);
@@ -242,14 +243,6 @@ impl<'a> Run<'a> {
         }
     }
 
-    fn remember_outpost(&mut self) -> Result<()> {
-        let map = self.loaded_map()?;
-        if map.instance == Instance::Outpost {
-            self.outpost = map.id;
-        }
-        Ok(())
-    }
-
     /// Waits for a hero or a shrine. A wipe is counted once, and too many of them end the run.
     ///
     /// The vanquishes of the original count wipes but never look at the count: a wiped party goes through all points that are
@@ -262,7 +255,7 @@ impl<'a> Run<'a> {
         }
         session.warn("The player is dead, waiting to be revived");
         let start = session.now();
-        while self.is_dead()? {
+        while self.stage.is_dead()? {
             if !is_wiped {
                 is_wiped = match is_party_wiped(session) {
                     Err(error) if !error.is_passing() => return Err(error),
@@ -299,41 +292,12 @@ impl<'a> Run<'a> {
         Ok(())
     }
 
-    /// False while a map loads.
-    fn is_dead(&self) -> Result<bool> {
-        match self.session.player() {
-            Ok(me) => Ok(me.is_dead() || me.has_no_health()),
-            Err(error) if error.is_passing() => Ok(false),
-            Err(error) => Err(error),
-        }
-    }
-
     /// The original leaves the player where the run ended, and travels when the next one begins.
     fn go_back(&self) -> Result<()> {
-        if self.loaded_map()?.instance == Instance::Outpost {
+        if self.stage.loaded_map()?.instance == Instance::Outpost {
             return Ok(());
         }
-        travel_to(self.session, self.bot.start, self.bot.districts)
-    }
-
-    fn time_left(&self) -> Duration {
-        let passed = self.session.now().saturating_sub(self.began);
-        self.bot.max_duration.saturating_sub(passed)
-    }
-
-    fn loaded_map(&self) -> Result<MapState> {
-        let look = || {
-            let map = self.session.map()?;
-            match map.loaded {
-                true => Ok(map),
-                false => Err(Error::NotLoaded),
-            }
-        };
-        read(self.session, "loading the map", LOADING_LIMIT, look)
-    }
-
-    fn read<T>(&self, what: &str, look: impl Fn() -> Result<T>) -> Result<T> {
-        read(self.session, what, READ_LIMIT, look)
+        travel_to(self.session, self.bot.setup.start, self.bot.setup.districts)
     }
 }
 

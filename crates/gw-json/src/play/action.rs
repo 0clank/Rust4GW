@@ -1,31 +1,119 @@
 //! What each action does. All of it is done by `gw-api` and `gw-engine`.
 //!
-//! To add one: a branch in [`Run::act`], and the action in `built.rs`. Return errors as they are: [`Run`] adds which action it
+//! To add one: a branch in [`Stage::act`]. Return errors as they are: the run adds which action it
 //! was, and handles `optional`, deaths and map changes.
 
 use std::time::Duration;
 
-use gw_api::npc::{Faction, take_blessing};
+use gw_api::inventory::drop_bundle;
+use gw_api::npc::{Faction, NpcFilter, take_blessing};
+use gw_api::orders::{call_all_back, change_weapon_set, flag_hero, flag_party, use_hero_skill};
+use gw_api::teams::set_behaviour;
 use gw_api::travel::{exit_to, resign_and_return, travel_to};
 use gw_api::vanquish::check_vanquished;
-use gw_core::{Error, Instance, Position, Result};
-use gw_engine::{Ended, FightOptions, MoveOptions, kill_foes, move_to, walk_and_fight};
+use gw_core::{Error, HeroIndex, Instance, MapId, ModelId, Position, Result, WeaponSet};
+use gw_engine::{
+    Ended, FightOptions, Follow, GoOptions, GolemBomb, Hold, KegBoss, MoveOptions, Talked,
+    kill_foes, move_to, walk_and_fight,
+};
 
-use super::{LOOK_AGAIN, Run};
-use crate::format::{self, Action, ActionKind, Fight};
+use super::stage::Stage;
+use super::{LOOK_AGAIN, ends_run, map_name};
+use crate::format::{self, Action, ActionKind, Fight, HeroTarget, Heroes};
 
-impl Run<'_> {
-    pub(super) fn act(&self, action: &Action) -> Result<Ended> {
+// CampaignStory.au3: CampaignStoryWaitMap, CAMPAIGN_STORY_TALKS
+const TALK_AGAIN: Duration = Duration::from_secs(25);
+const TALKS: u32 = 3;
+
+impl Stage<'_> {
+    pub fn act(&mut self, action: &Action) -> Result<Ended> {
         let session = self.session;
+        self.set_looting(&action.fight);
         match &action.kind {
-            // `flag` is not built yet
+            ActionKind::Route {
+                points,
+                clear,
+                loot,
+            } => return self.route(points, *clear, *loot, &action.fight),
+            // The ways of a bot are straight. Heroes are sent ahead where the way is long and full of foes
+            ActionKind::Run { points, flag } if *flag || self.step.is_some() => {
+                return self.run_around(points, *flag);
+            }
             ActionKind::Run { points, .. } => return self.run_to(points),
+            ActionKind::WaitMap { map, timeout } => {
+                return self.wait_for_map(*map, *timeout, &action.fight);
+            }
+            ActionKind::Talk { .. } => return self.talk(action),
+            ActionKind::Hold {
+                at,
+                radius,
+                timeout,
+                quiet,
+            } => {
+                let hold = Hold {
+                    at: *at,
+                    radius: *radius,
+                    quiet: *quiet,
+                    limit: self.at_most(*timeout),
+                };
+                return self.walker_for(&action.fight)?.hold(session, &hold);
+            }
+            ActionKind::Follow {
+                model,
+                at,
+                until,
+                radius,
+                range,
+                timeout,
+            } => {
+                let npc = NpcFilter {
+                    at: *at,
+                    model: Some(*model),
+                };
+                let follow = Follow {
+                    npc,
+                    until: *until,
+                    radius: *radius,
+                    range: *range,
+                    limit: self.at_most(*timeout),
+                };
+                return self.walker_for(&action.fight)?.follow(session, &follow);
+            }
+            ActionKind::Use { at, run } => {
+                let walker = self.walker_for(&action.fight)?;
+                return walker.use_object(session, *at, !*run);
+            }
+            ActionKind::Loot { model, timeout } => {
+                let limit = self.at_most(*timeout);
+                let options = GoOptions::default();
+                let walker = self.walker_for(&action.fight)?;
+                return walker.pick_up_model(session, *model, limit, &options);
+            }
+            ActionKind::Drop => {
+                drop_bundle(session)?;
+                session.sleep_about(Duration::from_secs(1))?;
+            }
+            ActionKind::Flag { at, heroes } => self.flag(heroes, Some(*at))?,
+            ActionKind::Unflag { heroes } => self.flag(heroes, None)?,
             ActionKind::Clear { at } => {
-                return walk_and_fight(session, *at, &self.fight_options(&action.fight));
+                let options = self.fight_options(&action.fight);
+                return match self.looter() {
+                    Some(looter) => looter.walk_and_fight(session, *at, &options),
+                    None => walk_and_fight(session, *at, &options),
+                };
+            }
+            ActionKind::Wait { time } if self.step.is_some() => {
+                return self.walker()?.wait(session, *time);
             }
             ActionKind::Wait { time } => return self.wait(*time, &action.fight),
+            ActionKind::Exit { at, map } if self.step.is_some() => {
+                if self.loaded_map()?.id != *map {
+                    return self.walker()?.exit(session, *at, *map);
+                }
+            }
             ActionKind::Exit { at, map } => exit_to(session, *at, *map)?,
-            ActionKind::Travel { map } => travel_to(session, *map, self.bot.districts)?,
+            ActionKind::Travel { map } if self.step.is_some() => self.arrive_at(*map)?,
+            ActionKind::Travel { map } => travel_to(session, *map, self.districts)?,
             ActionKind::Resign => resign_and_return(session, self.outpost)?,
             ActionKind::Blessing { at, faction } => {
                 let faction = match faction {
@@ -35,15 +123,235 @@ impl Run<'_> {
                 take_blessing(session, *at, faction)?;
             }
             ActionKind::CheckVanquished => check_vanquished(session)?,
-            // Found before the run, see `built.rs`
-            other => {
-                return Err(Error::Failed(format!(
-                    "the action {:?} is not built yet",
-                    other.name()
-                )));
+            ActionKind::Weapon { set } => {
+                let wrong = || Error::Failed(format!("there is no weapon set {set}"));
+                change_weapon_set(session, WeaponSet::new(*set).ok_or_else(wrong)?)?;
+            }
+            ActionKind::Behaviour { heroes, behaviour } => {
+                for hero in self.heroes_there(heroes)? {
+                    set_behaviour(session, hero, (*behaviour).into())?;
+                }
+            }
+            ActionKind::HeroSkill { hero, slot, target } => {
+                let missing = || Error::Failed(format!("hero {} is not there", hero.number()));
+                let target = match target {
+                    HeroTarget::Hero => None,
+                    HeroTarget::Player => Some(self.read("the player", || session.player_id())?),
+                };
+                let hero = self.places.find(session, *hero)?.ok_or_else(missing)?;
+                use_hero_skill(session, hero, *slot, target)?;
+            }
+            ActionKind::Skill { skills } => return self.walker()?.wait_for_skill(session, skills),
+            ActionKind::Bear { at, timeout } => {
+                let limit = self.at_most(*timeout);
+                return self.walker()?.break_through(session, *at, limit);
+            }
+            ActionKind::Blast { keeper, at, past } => {
+                return self.walker()?.blast(session, *keeper, *at, *past);
+            }
+            // The golem has to be seen in any case
+            ActionKind::GolemBomb {
+                golem,
+                item,
+                charger,
+                at: _,
+                timeout,
+            } => {
+                let bomb = GolemBomb {
+                    golem: *golem,
+                    item: *item,
+                    charger: *charger,
+                    limit: self.at_most(*timeout),
+                };
+                return self.walker()?.bomb_golem(session, &bomb);
+            }
+            ActionKind::KegBoss {
+                boss,
+                keeper,
+                kegs,
+                at,
+                timeout,
+            } => {
+                let plan = KegBoss {
+                    boss: *boss,
+                    keeper: *keeper,
+                    kegs: *kegs,
+                    // CampaignStory.au3: CampaignStoryNewBoss
+                    at: at.unwrap_or(Position::new(0.0, 0.0)),
+                    limit: self.at_most(*timeout),
+                };
+                return self.walker()?.kill_with_kegs(session, &plan);
             }
         }
         Ok(Ended::Done)
+    }
+
+    /// Where these heroes really are. Those that are missing are left out.
+    // CampaignStory.au3: CampaignStoryFlag
+    fn heroes_there(&self, named: &[HeroIndex]) -> Result<Vec<HeroIndex>> {
+        let mut there = Vec::new();
+        for hero in named {
+            match self.places.find(self.session, *hero)? {
+                Some(hero) => there.push(hero),
+                None => {
+                    let number = hero.number();
+                    self.session
+                        .warn(format!("Hero {number} is not there and is left out"));
+                }
+            }
+        }
+        Ok(there)
+    }
+
+    /// Goes to the points around walls, and fights on the way.
+    // CampaignStory.au3: CampaignStoryRoute
+    fn route(
+        &mut self,
+        points: &[Position],
+        clear: Option<f32>,
+        loot: Option<ModelId>,
+        fight: &Fight,
+    ) -> Result<Ended> {
+        let session = self.session;
+        let mut has_reached = false;
+        for point in points {
+            let options = GoOptions::default();
+            let options = GoOptions {
+                timeout: self.at_most(options.timeout),
+                ..options
+            };
+            let to_clear = clear.map(|radius| Hold {
+                at: *point,
+                radius,
+                quiet: Some(Duration::from_secs(1)),
+                limit: self.at_most(Duration::from_secs(5 * 60)),
+            });
+            let walker = self.walker_for(fight)?;
+            match walker.go_to(session, *point, &options) {
+                Ok(Ended::Done) => has_reached = true,
+                Ok(Ended::TimeLimit) | Err(Error::Failed(_)) => {
+                    let (x, y) = (point.x, point.y);
+                    session.warn(format!("No way to {x}, {y}, leaving that point out"));
+                }
+                // On another map, there is nothing more to do here
+                result => return result,
+            }
+            if let Some(hold) = to_clear {
+                match walker.hold(session, &hold)? {
+                    Ended::Done | Ended::TimeLimit => {}
+                    ended => return Ok(ended),
+                }
+            }
+            if let Some(model) = loot {
+                match walker.pick_up_model(session, model, Duration::ZERO, &options) {
+                    Ok(Ended::Done | Ended::TimeLimit) => {}
+                    // It lies at one of the points only
+                    Err(Error::Timeout { .. }) => {}
+                    ended => return ended,
+                }
+            }
+        }
+        if has_reached {
+            Ok(Ended::Done)
+        } else {
+            Err(Error::Failed("no point could be reached".into()))
+        }
+    }
+
+    /// Waits to be in a map. If the action before was a talk that seems to have done nothing, it is had again.
+    // CampaignStory.au3: CampaignStoryWaitMap
+    fn wait_for_map(&mut self, map: MapId, limit: Duration, fight: &Fight) -> Result<Ended> {
+        let session = self.session;
+        let talk = self.previous.clone();
+        let talk = talk.filter(|action| matches!(action.kind, ActionKind::Talk { .. }));
+        let began = session.now();
+        let mut talks = 1;
+        let mut has_looked = false;
+        while self.loaded_map()?.id != map {
+            let left = limit.saturating_sub(session.now().saturating_sub(began));
+            let left = self.at_most(left);
+            if left.is_zero() {
+                return Err(Error::Timeout {
+                    what: format!("getting to {}", map_name(map)),
+                    limit,
+                });
+            }
+            let time = talk.as_ref().map_or(left, |_| left.min(TALK_AGAIN));
+            match self.walker_for(fight)?.wait(session, time)? {
+                Ended::Done if left > time => {}
+                Ended::Done => continue,
+                ended => return Ok(ended),
+            }
+            let Some(talk) = &talk else { continue };
+            if talks < TALKS {
+                talks += 1;
+                session.info("Nothing happened, talking again");
+                match self.talk(talk) {
+                    Ok(Ended::MapChanged) => return Ok(Ended::MapChanged),
+                    Err(error) if ends_run(&error) || self.is_cancelled() => return Err(error),
+                    Err(error) => session.warn(error.to_string()),
+                    Ok(_) => {}
+                }
+            } else if self.step.is_some() {
+                if has_looked {
+                    return Err(self.cancel(talk));
+                }
+                has_looked = true;
+                if let Talked::MapChanged = self.look_for_quest(talk)? {
+                    return Ok(Ended::MapChanged);
+                }
+            }
+        }
+        Ok(Ended::Done)
+    }
+
+    /// Goes to the points around walls without fighting back.
+    // CampaignStory.au3: CampaignStoryRun
+    fn run_around(&mut self, points: &[Position], with_flag: bool) -> Result<Ended> {
+        let session = self.session;
+        for point in points {
+            if with_flag {
+                flag_party(session, *point)?;
+            }
+            let options = GoOptions {
+                fight: false,
+                ..GoOptions::default()
+            };
+            let options = GoOptions {
+                timeout: self.at_most(options.timeout),
+                ..options
+            };
+            match self.walker()?.go_to(session, *point, &options)? {
+                Ended::Done => {}
+                Ended::TimeLimit => {
+                    return Err(Error::Timeout {
+                        what: format!("walking to {}, {}", point.x, point.y),
+                        limit: options.timeout,
+                    });
+                }
+                ended => return Ok(ended),
+            }
+        }
+        if with_flag {
+            call_all_back(session)?;
+        }
+        Ok(Ended::Done)
+    }
+
+    /// Sends heroes to a point, or calls them back.
+    // CampaignStory.au3: CampaignStoryFlag. `unflag` always calls all back there
+    fn flag(&self, heroes: &Heroes, at: Option<Position>) -> Result<()> {
+        let session = self.session;
+        match (heroes, at) {
+            (Heroes::All, Some(at)) => flag_party(session, at)?,
+            (Heroes::All, None) => call_all_back(session)?,
+            (Heroes::Some(heroes), at) => {
+                for hero in self.heroes_there(heroes)? {
+                    flag_hero(session, hero, at)?;
+                }
+            }
+        }
+        session.sleep_about(Duration::from_millis(300))
     }
 
     // CampaignStory.au3: CampaignStoryRun. A failed MoveTo is ignored in LuxonMountQinkai.au3: GoToMountQinkai
@@ -51,7 +359,7 @@ impl Run<'_> {
         for point in points {
             let options = MoveOptions::default();
             let options = MoveOptions {
-                timeout: options.timeout.min(self.time_left()),
+                timeout: self.at_most(options.timeout),
                 ..options
             };
             match move_to(self.session, *point, &options)? {
@@ -69,9 +377,9 @@ impl Run<'_> {
     }
 
     // CampaignStory.au3: CampaignStoryWait
-    fn wait(&self, time: Duration, fight: &Fight) -> Result<Ended> {
+    fn wait(&mut self, time: Duration, fight: &Fight) -> Result<Ended> {
         let session = self.session;
-        let time = time.min(self.time_left());
+        let time = self.at_most(time);
         let start = session.now();
         let map = self.loaded_map()?;
         loop {
@@ -85,7 +393,12 @@ impl Run<'_> {
                 _ => {}
             }
             if map.instance == Instance::Explorable && self.has_foe_within(fight.range)? {
-                match kill_foes(session, &self.fight_options(fight), None)? {
+                let options = self.fight_options(fight);
+                let ended = match self.looter() {
+                    Some(looter) => looter.kill_foes(session, &options, None),
+                    None => kill_foes(session, &options, None),
+                };
+                match ended? {
                     Ended::Done | Ended::TimeLimit => {}
                     ended => return Ok(ended),
                 }
@@ -113,10 +426,10 @@ impl Run<'_> {
     }
 
     /// The limits of the action, and never longer than the run may still take.
-    fn fight_options(&self, fight: &Fight) -> FightOptions {
+    pub(super) fn fight_options(&self, fight: &Fight) -> FightOptions {
         FightOptions {
             range: fight.range,
-            timeout: fight.timeout.min(self.time_left()),
+            timeout: self.at_most(fight.timeout),
             chase: fight.chase,
             call_target: fight.call_target,
             flag_heroes: fight.flag_heroes,

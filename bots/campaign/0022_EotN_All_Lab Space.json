@@ -1,0 +1,16 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Lab Space",
+	"note": "Blimm leads to the entrance of Oola's Lab",
+	"start": 640,
+	"actions": [
+		{"do": "talk", "note": "Talk to Blimm", "at": [16024, 18468], "dialogs": ["0x832C04"]},
+		{"do": "exit", "at": [16376, 13436], "map": 569},
+		{"do": "talk", "note": "Talk to Blimm", "at": [10228, 11488], "dialogs": ["0x832C04"]},
+		{"do": "route", "note": "With Blimm to Oola's Lab", "points": [[8329, 9955], [7259, 10987], [4812, 11198], [2779, 13298], [500, 14254], [-4305, 13045], [-11493, 16585], [-17671, 14695]], "loot": 24628},
+		{"do": "loot", "note": "Vine seed of the Timberland Guardian", "model": 24628, "seconds": 10, "optional": true},
+		{"do": "wait", "seconds": 5},
+		{"do": "talk", "note": "Blimm: reward", "at": [-17671, 14695], "dialogs": ["0x832C07"]}
+	]
+}

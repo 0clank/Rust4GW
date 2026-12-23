@@ -73,6 +73,15 @@ impl Game for Clockwork {
     fn ping(&self) -> Result<Duration> {
         unused()
     }
+    fn cinematic(&self) -> Result<bool> {
+        unused()
+    }
+    fn quests(&self) -> Result<Vec<QuestId>> {
+        unused()
+    }
+    fn dialog(&self) -> Result<Option<DialogWindow>> {
+        unused()
+    }
     fn player_id(&self) -> Result<AgentId> {
         unused()
     }
@@ -178,6 +187,7 @@ fn a_command_waits_until_the_user_gives_back() {
 
     session.send(Command::CancelAction).unwrap();
     assert_eq!(session.now(), ms(30_000));
+    assert_eq!(session.take_overs(), 1);
     assert_eq!(game.sent(), [Command::CancelAction]);
     assert_eq!(*events.borrow(), [Event::Waiting, Event::GoingOn]);
 }

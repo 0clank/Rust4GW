@@ -4,11 +4,14 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use gw_data::maps;
-use gw_json::{Content, Mistake, read_file};
+use gw_json::format::Team;
+use gw_json::teams::Teams;
+use gw_json::{Campaign, Content, Mistake, StepFile, read_file};
 
-/// A bot file, in whatever state it is.
+/// A bot file, in whatever state it is, or a campaign.
 #[derive(Clone, Debug, PartialEq)]
 pub struct BotFile {
+    /// For a campaign, its name in the folder of its steps: there is no such file.
     pub path: PathBuf,
     pub name: String,
     pub category: String,
@@ -16,6 +19,9 @@ pub struct BotFile {
     /// Average time for a run.
     pub duration: Option<Duration>,
     pub start: Option<String>,
+    /// It brings the user's own team.
+    pub has_own_team: bool,
+    pub campaign: Option<Campaign>,
     pub state: BotState,
     /// The reasons for the state, if it is not ready.
     pub problems: Vec<Mistake>,
@@ -35,6 +41,8 @@ pub enum BotState {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Found {
     pub bots: Vec<BotFile>,
+    /// The user's own.
+    pub teams: Teams,
     pub problems: Vec<String>,
 }
 
@@ -57,12 +65,13 @@ pub fn home_of(program: &Path, here: PathBuf) -> PathBuf {
         .map_or_else(|| here.clone(), Path::to_owned)
 }
 
-/// Reads all bots below `folder`, also in folders inside. If it does not exist, there are none.
+/// Reads all bots and campaigns below `folder`, also in folders inside. If it does not exist, there are none.
 pub fn find(folder: &Path, now: SystemTime) -> Found {
     let mut found = Found::default();
     if matches!(folder.try_exists(), Ok(false)) {
         return found;
     }
+    let mut steps = Vec::new();
     let mut left = vec![folder.to_owned()];
     while let Some(folder) = left.pop() {
         let entries = std::fs::read_dir(&folder).and_then(Iterator::collect::<Result<Vec<_>, _>>);
@@ -80,10 +89,14 @@ pub fn find(folder: &Path, now: SystemTime) -> Found {
             if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
                 left.push(path);
             } else if path.extension().is_some_and(|end| end == "json") {
-                found.bots.push(read(path, now));
+                match read(path, now) {
+                    Read::Bot(bot) => found.bots.push(bot),
+                    Read::Step(path, problems) => steps.push((path, problems)),
+                }
             }
         }
     }
+    found.bots.extend(campaigns(steps));
     let order = |bot: &BotFile| {
         let has_mistakes = bot.state == BotState::Mistakes;
         let names = (bot.category.to_lowercase(), bot.name.to_lowercase());
@@ -93,7 +106,42 @@ pub fn find(folder: &Path, now: SystemTime) -> Found {
     found
 }
 
-fn read(path: PathBuf, now: SystemTime) -> BotFile {
+/// The steps, put together.
+fn campaigns(steps: Vec<(PathBuf, Vec<Mistake>)>) -> Vec<BotFile> {
+    let paths = steps.iter().map(|(path, _)| path.clone());
+    let campaigns = Campaign::all_of(paths).into_iter().map(|campaign| {
+        let is_own = |path: &PathBuf| campaign.steps.iter().any(|step| step.path == *path);
+        let own = steps.iter().filter(|(path, _)| is_own(path));
+        let problems: Vec<_> = own.flat_map(|(_, problems)| problems.clone()).collect();
+        let first = campaign.steps.first();
+        let folder = first.and_then(|step| step.path.parent());
+        BotFile {
+            path: folder.unwrap_or(Path::new("")).join(&campaign.name),
+            name: campaign.name.clone(),
+            category: "Campaign".into(),
+            description: None,
+            duration: None,
+            start: None,
+            // CampaignStory.au3: CampaignStoryPlayFile
+            has_own_team: true,
+            state: match problems.is_empty() {
+                true => BotState::Ready,
+                false => BotState::Mistakes,
+            },
+            problems,
+            campaign: Some(campaign),
+        }
+    });
+    campaigns.collect()
+}
+
+enum Read {
+    Bot(BotFile),
+    /// A step of a campaign, with its mistakes.
+    Step(PathBuf, Vec<Mistake>),
+}
+
+fn read(path: PathBuf, now: SystemTime) -> Read {
     let file_name = path.file_stem().unwrap_or_default().to_string_lossy();
     let mut bot = BotFile {
         name: file_name.into_owned(),
@@ -101,15 +149,20 @@ fn read(path: PathBuf, now: SystemTime) -> BotFile {
         description: None,
         duration: None,
         start: None,
+        has_own_team: false,
+        campaign: None,
         state: BotState::Mistakes,
         problems: Vec::new(),
         path,
     };
     let file = match read_file(&bot.path, now) {
         Ok(file) => file,
+        Err(mistakes) if StepFile::parse(&bot.path).is_some() => {
+            return Read::Step(bot.path, mistakes);
+        }
         Err(mistakes) => {
             bot.problems = mistakes;
-            return bot;
+            return Read::Bot(bot);
         }
     };
     bot.problems = file.not_built_yet();
@@ -125,19 +178,29 @@ fn read(path: PathBuf, now: SystemTime) -> BotFile {
     }
     let start = match file.content {
         Content::Bot(content) => {
+            bot.has_own_team = content.party.team == Team::User;
             bot.name = content.name;
             bot.category = content.category;
             bot.description = content.description;
             bot.duration = Some(content.duration);
             content.start
         }
-        Content::Step(step) => {
-            bot.name = step.name.unwrap_or(bot.name);
-            bot.category = "Campaign steps".into();
-            bot.description = step.note;
-            step.start
+        Content::Step(_) if StepFile::parse(&bot.path).is_some() => {
+            return Read::Step(bot.path, Vec::new());
+        }
+        Content::Step(_) => {
+            bot.state = BotState::Mistakes;
+            bot.problems = vec![Mistake {
+                file: bot.path.clone(),
+                line: None,
+                place: String::new(),
+                reason: "the name of a campaign step has to begin with its number and the campaign, such as \
+                    0001_EotN_All_Name.json"
+                    .into(),
+            }];
+            return Read::Bot(bot);
         }
     };
     bot.start = maps::display_name(start).map(str::to_owned);
-    bot
+    Read::Bot(bot)
 }

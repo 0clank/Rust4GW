@@ -10,6 +10,7 @@ pub mod agent;
 pub mod build;
 pub mod command;
 pub mod control;
+pub mod dialog;
 pub mod error;
 pub mod event;
 pub mod game;
@@ -26,14 +27,15 @@ pub use agent::{Agent, AgentKind, Allegiance};
 pub use build::{Build, HeroBehaviour, WeaponSet};
 pub use command::{Command, Difficulty, District, Language, Region};
 pub use control::Control;
+pub use dialog::{DialogOffer, DialogWindow};
 pub use error::{Error, Result};
 pub use event::{Event, Level};
 pub use game::{
     Bot, ClientId, ClientInfo, Clients, Faction, Factions, Game, Instance, MapState, Vanquish,
 };
 pub use ids::{
-    AgentId, AttributeId, DialogId, HeroId, HeroIndex, ItemId, MapId, ModelId, Profession, SkillId,
-    SkillSlot, TitleId,
+    AgentId, AttributeId, DialogId, HeroId, HeroIndex, ItemId, MapId, ModelId, Profession, QuestId,
+    SkillId, SkillSlot, TitleId,
 };
 pub use item::{ActiveEffect, Bag, BagIndex, Gold, Item};
 pub use party::{Member, Party, PartyHero};

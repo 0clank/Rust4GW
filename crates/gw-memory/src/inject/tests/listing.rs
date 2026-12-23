@@ -126,6 +126,16 @@ push ecx
 call UseSkill
 add esp,10
 ljmp CommandReturn
+CommandUseHeroSkill:
+mov ecx,dword[eax+8]
+push ecx
+mov ecx,dword[eax+C]
+push ecx
+mov ecx,dword[eax+4]
+push ecx
+call UseHeroSkill
+add esp,C
+ljmp CommandReturn
 CommandChangeTarget:
 xor edx,edx
 push edx
@@ -212,6 +222,7 @@ fn original(listing: &str, code: &[(u32, String)], hook: &Hook) -> Vec<String> {
         ("PacketLocation", ADDRESSES.packet_location),
         ("PacketSend", ADDRESSES.packet_send),
         ("UseSkill", ADDRESSES.use_skill),
+        ("UseHeroSkill", ADDRESSES.use_hero_skill),
         ("ChangeTarget", ADDRESSES.change_target),
         ("Move", ADDRESSES.move_to),
         ("Action", ADDRESSES.action),
@@ -236,6 +247,8 @@ fn original(listing: &str, code: &[(u32, String)], hook: &Hook) -> Vec<String> {
     assert_eq!(address("CommandPacketSend"), hook.handlers.packet_send);
     assert_eq!(address("CommandSendChat"), hook.handlers.send_chat);
     assert_eq!(address("CommandUseSkill"), hook.handlers.use_skill);
+    let of_hero = hook.handlers.use_hero_skill;
+    assert_eq!(address("CommandUseHeroSkill"), of_hero);
     assert_eq!(address("CommandChangeTarget"), hook.handlers.change_target);
     assert_eq!(address("CommandMove"), hook.handlers.move_to);
     assert_eq!(address("CommandAction"), hook.handlers.action);
@@ -322,7 +335,7 @@ fn calls_and_jumps_reach_the_game_from_the_upper_half_of_memory() {
             .filter(|target| *target < places.code)
             .collect();
     targets.sort_unstable();
-    // The end of the hook, then two handlers for packets, and the six others
+    // The end of the hook, then two handlers for packets, and the seven others
     let expected = [
         0x0045_6705,
         0x0050_1000,
@@ -333,6 +346,7 @@ fn calls_and_jumps_reach_the_game_from_the_upper_half_of_memory() {
         0x0050_5000,
         0x0050_6000,
         0x0050_7000,
+        0x0050_8000,
     ];
     assert_eq!(targets, expected);
 }

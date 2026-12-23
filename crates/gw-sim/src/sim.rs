@@ -4,8 +4,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use gw_core::{
-    ActiveEffect, Agent, AgentId, Bag, BagIndex, Build, Command, Factions, Game, Gold, Item, MapId,
-    MapState, Member, Party, Result, Skill, SkillId, Skillbar, Vanquish, Walkable, WalkableMark,
+    ActiveEffect, Agent, AgentId, Bag, BagIndex, Build, Command, DialogWindow, Factions, Game,
+    Gold, Item, MapId, MapState, Member, Party, QuestId, Result, Skill, SkillId, Skillbar,
+    Vanquish, Walkable, WalkableMark,
 };
 
 use crate::world::{Entry, Happened, World};
@@ -135,6 +136,18 @@ impl Game for Sim {
 
     fn party_limit(&self, map: MapId) -> Result<Option<u32>> {
         self.lock().read_party_limit(map)
+    }
+
+    fn cinematic(&self) -> Result<bool> {
+        self.lock().read_cinematic()
+    }
+
+    fn quests(&self) -> Result<Vec<QuestId>> {
+        self.lock().read_quests()
+    }
+
+    fn dialog(&self) -> Result<Option<DialogWindow>> {
+        self.lock().read_dialog()
     }
 
     fn bag(&self, index: BagIndex) -> Result<Option<Bag>> {

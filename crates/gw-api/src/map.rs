@@ -53,6 +53,18 @@ impl<M: Memory> GameClient<M> {
         read().map_err(unreadable("the number of foes"))
     }
 
+    // CampaignStory.au3: CampaignStoryIsInCinematic
+    pub(crate) fn read_cinematic(&self) -> Result<bool> {
+        let read = || -> MemoryResult<_> {
+            // Nothing is there if none was played yet
+            if self.read_chain(&[0, 0x18, 0x30])? == 0 {
+                return Ok(false);
+            }
+            Ok(self.read_chain(&[0, 0x18, 0x30, 4])? != 0)
+        };
+        read().map_err(unreadable("the cinematic"))
+    }
+
     // GWA2.au3: GetKurzickFaction, GetMaxKurzickFaction, GetLuxonFaction, GetMaxLuxonFaction, GetFaction
     pub(crate) fn read_factions(&self) -> Result<Factions> {
         let faction = |offset| self.read_chain(&[0, 0x18, 0x2C, offset]);
@@ -150,5 +162,16 @@ mod tests {
             luxon_max: 40000,
         };
         assert_eq!(FakeGame::new().client().factions(), Ok(factions));
+    }
+
+    #[test]
+    fn a_cinematic_plays_while_its_number_is_there() {
+        let game = FakeGame::new();
+        assert_eq!(game.client().cinematic(), Ok(false));
+        game.add(0x9_0000, &[0; 8]);
+        game.set(FakeGame::GAME_CONTEXT + 0x30, 0x9_0000);
+        assert_eq!(game.client().cinematic(), Ok(false));
+        game.set(0x9_0004, 3);
+        assert_eq!(game.client().cinematic(), Ok(true));
     }
 }

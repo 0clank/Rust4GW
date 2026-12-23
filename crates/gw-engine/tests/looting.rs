@@ -367,7 +367,13 @@ fn room() -> Map {
 fn go(play: &Play, sim: &Sim, looter: &mut Looter) -> Result<Ended> {
     let session = play.session(sim);
     let options = GoOptions::default();
-    Walker::start(&session)?.go_to_and_loot(&session, at(2_500.0, 500.0), &options, looter)
+    let mut walker = Walker::start(&session)?;
+    walker.set_looter(looter.clone());
+    let ended = walker.go_to(&session, at(2_500.0, 500.0), &options);
+    if let Some(back) = walker.take_looter() {
+        *looter = back;
+    }
+    ended
 }
 
 #[test]

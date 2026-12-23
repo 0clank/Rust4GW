@@ -54,6 +54,7 @@
 //! - **Teams and builds:** in outposts, unlocked heroes can be added up to the party limit of the map, and builds changed.
 //!   Ranks cost attribute points, and a new second profession clears the attributes of the old one. Heroes do not use skills
 //!   by themselves that are switched off. A skill that nobody had at the start does nothing.
+//! - **Cinematics** stop everyone on the map until they end or are skipped. They cannot be skipped at once.
 //! - **Items** lie on the ground, or in the slots of bags. Picking one up walks to it, and works only if it belongs to nobody
 //!   else and there is room. Stacks go together. Using an item takes one piece away, and can give effects and morale.
 //! - **Chests** need a lockpick, which is always used up. What falls out belongs to the player. The storage chest is open in
@@ -69,7 +70,7 @@
 //! - Finding a way, hills, and heroes or foes getting stuck: they walk through walls. Sliding along an obstacle or a wall.
 //! - Conditions, hexes, enchantments, knock-downs, interrupts, adrenaline, weapon ranges by type, skills that hit
 //!   several.
-//! - Spirits, minions, pets, henchmen, other players, traders, quests. What effects and morale change.
+//! - Spirits, minions, pets, henchmen, other players, traders, and what is in a quest. What effects and morale change.
 //! - What items can be equipped, and which bag takes them.
 //! - Death penalty: a shrine always works, also after many deaths in hard mode.
 //! - What a title, a weapon set and the behaviour of a hero change. [`World`] only tells what was chosen.

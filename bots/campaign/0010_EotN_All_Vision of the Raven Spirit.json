@@ -1,0 +1,16 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Vision of the Raven Spirit",
+	"note": "Defend the Shrine of the Raven Spirit with Olaf",
+	"start": 645,
+	"actions": [
+		{"do": "talk", "note": "Olaf: Vision of the Raven Spirit", "at": [132, -684], "dialogs": ["0x832E01"]},
+		{"do": "exit", "at": [-1392, 1205], "map": 553},
+		{"do": "route", "note": "To the shrine", "points": [[-2252, 831], [-2887, -2894], [-3211, -3843], [-3940, -3155], [-4941, 728], [-5310, 3693], [-8984, 4861], [-12866, 5695], [-13612, 6369], [-14355, 7040], [-14909, 7880], [-15520, 8680]]},
+		{"do": "talk", "note": "Talk to Olaf", "model": 6403, "dialogs": ["0x85"]},
+		{"do": "hold", "note": "Defend the shrine", "at": [-15696, 8732], "radius": 1250, "quiet": 30, "seconds": 600},
+		{"do": "travel", "map": 645},
+		{"do": "talk", "note": "Olaf: reward", "at": [132, -684], "dialogs": ["0x832E07"]}
+	]
+}

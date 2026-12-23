@@ -1,15 +1,16 @@
 //! `gw.move` and `gw.fight`: walking and fighting.
 
+use std::cell::RefMut;
 use std::time::Duration;
 
 use gw_core::{Command, MapId, WalkableMark};
-use gw_engine::{FightOptions, GoOptions, Leash, MoveOptions, Walker};
+use gw_engine::{FightOptions, GoOptions, Leash, Looter, MoveOptions, Walker};
 use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 
 use super::values::{Point, Seconds};
-use super::{Play, read, with};
+use super::{Play, read, with, with_supplies};
 
 /// How a walk or a fight ended without failing.
 #[pyclass(eq, frozen, hash, module = "gw", rename_all = "SCREAMING_SNAKE_CASE")]
@@ -45,6 +46,8 @@ struct FightChanges {
     call_target: Option<bool>,
     flag_heroes: Option<bool>,
     approach_first: Option<bool>,
+    loot: Option<bool>,
+    chests: Option<bool>,
 }
 
 impl FightChanges {
@@ -58,6 +61,8 @@ impl FightChanges {
                 "call_target" => changes.call_target = Some(value.extract()?),
                 "flag_heroes" => changes.flag_heroes = Some(value.extract()?),
                 "approach_first" => changes.approach_first = Some(value.extract()?),
+                "loot" => changes.loot = Some(value.extract()?),
+                "chests" => changes.chests = Some(value.extract()?),
                 other => {
                     return Err(PyTypeError::new_err(format!(
                         "there is no option {other:?} for fights"
@@ -66,6 +71,14 @@ impl FightChanges {
             }
         }
         Ok(changes)
+    }
+
+    /// The one of the run, with what is said about items and chests.
+    fn looter<'a>(&self, play: &'a Play) -> RefMut<'a, Looter> {
+        let mut looter = play.looter.borrow_mut();
+        looter.loot = self.loot.unwrap_or(play.fight.loot);
+        looter.chests = self.chests.unwrap_or(play.fight.chests);
+        looter
     }
 
     fn options(&self, play: &Play) -> FightOptions {
@@ -132,14 +145,14 @@ pub mod moves {
     #[pyfunction(name = "move_to")]
     #[pyo3(signature = (to, precision = 100.0, timeout = MOVE_LIMIT))]
     fn move_to_point(to: Point, precision: f32, timeout: Seconds) -> PyResult<Ended> {
-        with(|play| move_to(play, &to, precision, timeout).map(Ended::from))
+        with_supplies(|play| move_to(play, &to, precision, timeout).map(Ended::from))
     }
 
     /// Goes to several points one after the other without fighting. Ends early at the first one it does not reach.
     #[pyfunction]
     #[pyo3(signature = (path, precision = 100.0, timeout = MOVE_LIMIT))]
     fn follow(path: Vec<Point>, precision: f32, timeout: Seconds) -> PyResult<Ended> {
-        with(|play| {
+        with_supplies(|play| {
             for to in &path {
                 match move_to(play, to, precision, timeout)? {
                     gw_engine::Ended::Done => {}
@@ -156,9 +169,11 @@ pub mod moves {
     #[pyo3(signature = (to, **options))]
     fn walk_and_fight(to: Point, options: Option<&Bound<PyDict>>) -> PyResult<Ended> {
         let changes = FightChanges::read(options)?;
-        with(|play| {
+        with_supplies(|play| {
             let options = changes.options(play);
-            gw_engine::walk_and_fight(&play.session, to.0, &options).map(Ended::from)
+            let mut looter = changes.looter(play);
+            let ended = looter.walk_and_fight(&play.session, to.0, &options);
+            ended.map(Ended::from)
         })
     }
 
@@ -166,14 +181,20 @@ pub mod moves {
     #[pyfunction]
     #[pyo3(signature = (to, fight = true, failures = 6, timeout = Seconds(Duration::from_secs(20 * 60))))]
     fn go_to(to: Point, fight: bool, failures: u32, timeout: Seconds) -> PyResult<Ended> {
-        with(|play| {
+        with_supplies(|play| {
             let options = GoOptions {
                 fight,
                 failures,
                 timeout: timeout.0.min(play.time_left()),
+                ..GoOptions::default()
             };
             let mut ground = ground(play)?;
+            let looter = FightChanges::default().looter(play).clone();
+            ground.walker.set_looter(looter);
             let result = ground.walker.go_to(&play.session, to.0, &options);
+            if let Some(looter) = ground.walker.take_looter() {
+                play.looter.replace(looter);
+            }
             play.ground.replace(Some(ground));
             result.map(Ended::from)
         })
@@ -207,13 +228,15 @@ pub mod fight {
         options: Option<&Bound<PyDict>>,
     ) -> PyResult<Ended> {
         let changes = FightChanges::read(options)?;
-        with(|play| {
+        with_supplies(|play| {
             let leash = leash.map(|center| Leash {
                 center: center.0,
                 range: leash_range,
             });
             let options = changes.options(play);
-            gw_engine::kill_foes(&play.session, &options, leash).map(Ended::from)
+            let mut looter = changes.looter(play);
+            let ended = looter.kill_foes(&play.session, &options, leash);
+            ended.map(Ended::from)
         })
     }
 }

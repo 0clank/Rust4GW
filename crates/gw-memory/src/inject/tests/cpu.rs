@@ -42,7 +42,7 @@ impl Cpu {
     /// Runs until `end`. A function of the game returns at once, after it has used the registers and the place of its
     /// arguments as the calling convention allows.
     pub fn run(&mut self, game: &FakeGame, end: u32, mut called: impl FnMut(&Call)) {
-        for _ in 0..200 {
+        for _ in 0..20_000 {
             if self.ip == end {
                 return;
             }
@@ -81,7 +81,7 @@ impl Cpu {
                 let value = self.pop(memory);
                 self.set(memory, &i, value);
             }
-            Mnemonic::Mov => {
+            Mnemonic::Mov | Mnemonic::Movzx => {
                 let value = self.get(memory, &i, 1);
                 self.set(memory, &i, value);
             }
@@ -93,12 +93,20 @@ impl Cpu {
             Mnemonic::Cmp => self.calculate(memory, &i, false, u32::wrapping_sub),
             Mnemonic::Xor => self.calculate(memory, &i, true, |a, b| a ^ b),
             Mnemonic::Add => self.calculate(memory, &i, true, u32::wrapping_add),
+            Mnemonic::And => self.calculate(memory, &i, true, |a, b| a & b),
+            Mnemonic::Cld => {}
             Mnemonic::Shl => self.calculate(memory, &i, true, |a, b| a << b),
             Mnemonic::Inc => {
                 let value = self.get(memory, &i, 0).wrapping_add(1);
                 self.set_flags(value);
                 self.set(memory, &i, value);
             }
+            Mnemonic::Dec => {
+                let value = self.get(memory, &i, 0).wrapping_sub(1);
+                self.set_flags(value);
+                self.set(memory, &i, value);
+            }
+            Mnemonic::Ret => self.ip = self.pop(memory),
             Mnemonic::Imul => {
                 let value = self
                     .get(memory, &i, 1)
@@ -163,7 +171,15 @@ impl Cpu {
 
     fn get(&self, memory: &dyn Memory, i: &Instruction, operand: u32) -> u32 {
         match i.op_kind(operand) {
+            OpKind::Register if i.op_register(operand).is_gpr16() => {
+                self.registers[i.op_register(operand).number()] & 0xFFFF
+            }
             OpKind::Register => self.registers[number(i.op_register(operand))],
+            OpKind::Memory if i.memory_size().size() == 2 => {
+                let mut bytes = [0; 2];
+                memory.read(self.address(i), &mut bytes).unwrap();
+                u32::from(u16::from_le_bytes(bytes))
+            }
             OpKind::Memory => memory.read_u32(self.address(i)).unwrap(),
             OpKind::NearBranch32 => i.near_branch32(),
             _ => i.immediate(operand) as u32,
@@ -174,6 +190,10 @@ impl Cpu {
     fn set(&mut self, memory: &dyn Memory, i: &Instruction, value: u32) {
         match i.op0_kind() {
             OpKind::Register => self.registers[number(i.op0_register())] = value,
+            OpKind::Memory if i.memory_size().size() == 2 => {
+                let bytes = (value as u16).to_le_bytes();
+                memory.write(self.address(i), &bytes).unwrap();
+            }
             OpKind::Memory => memory.write_u32(self.address(i), value).unwrap(),
             other => panic!("{other:?}"),
         }
