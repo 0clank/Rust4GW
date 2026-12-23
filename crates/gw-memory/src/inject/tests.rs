@@ -2,6 +2,7 @@ mod behaviour;
 mod cpu;
 mod dialogs;
 mod drawing;
+mod fights;
 mod game;
 mod listing;
 mod slots;

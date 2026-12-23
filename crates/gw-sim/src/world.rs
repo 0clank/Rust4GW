@@ -15,7 +15,7 @@ use std::time::Duration;
 use gw_core::{
     ActiveEffect, Agent, AgentId, Bag, Build, Command, ExactDistrict, Factions, Gold, HeroId,
     Instance, Maintained, MapId, MapState, OnlineStatus, Party, Position, Quest, Result, SkillId,
-    Skillbar, TitleId, Vanquish, WeaponSet, range,
+    Skillbar, TitleId, Told, Vanquish, WeaponSet, range,
 };
 
 use crate::scenario::{Character, Foe, Map, Obstacle, Scenario, SimChest, SimSkill};
@@ -257,6 +257,8 @@ pub struct World {
     shows_storage: bool,
     /// `None` until somebody counts them.
     whispers: Option<u32>,
+    /// When, which message and what. `None` until somebody wants to know.
+    fights: Option<Vec<(Duration, u32, Told)>>,
     flashes: u32,
     history: VecDeque<View>,
     log: Vec<Entry>,
@@ -597,6 +599,7 @@ impl World {
             status: None,
             shows_storage: false,
             whispers: None,
+            fights: None,
             flashes: 0,
             in_front_of: None,
             arrived_at: Duration::ZERO,

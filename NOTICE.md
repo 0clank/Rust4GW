@@ -7,6 +7,12 @@ The program is derived from [BotsHub](https://github.com/0clank/BotsHub), Apache
 The numbers of levels and foes under `known` in the files of `world/foes` and in `world/levels.json` and what skills do in `world/skills` are from the
 [Guild Wars Wiki](https://wiki.guildwars.com). Each entry names its page.
 
+## Py4GW_Reforged_Native
+
+Where the game keeps its functions for the messages of the server, and what the messages about fights hold
+(`crates/gw-memory/src/inject/fights.rs`, `crates/gw-core/src/fight.rs`), is from the source of
+[Py4GW_Reforged_Native](https://github.com/apoguita/Py4GW_Reforged_Native), Apache 2.0. No code was taken from it.
+
 ## GWToolboxpp
 
 The squares of the world map that can be uncovered (`crates/gw-data/src/generated/cartography.rs`) are from

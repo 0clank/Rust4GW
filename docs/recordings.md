@@ -28,6 +28,9 @@ A file has one JSON object for each line. `t` is the time in milliseconds since 
 | `ground` | Once on a map whose ground is not in `world/ground` yet, 3 s after it has loaded: the walkable pieces, which of them are linked, and the ways out |
 | `worn` | Once on each map: what the player wears, with the bytes for damage and armor |
 | `hero_worn` | Once for each own hero on each map: the items it wears and holds, like `worn`, and the numbers of those in its hands. Not tried in the game yet, it can be less than all |
+| `hit` | The server says that `agent` lost or got health and who did it (`by`): `name` such as `damage`, `critical` or `armor_ignoring`, `part` of the most health (below 0 is damage), the same in `points` if the most health is known. It came `ago` ms before `t`. Not tried in the game yet |
+| `told` | Another message of the server about a fight: `agent`, `target` if there is one, `name` such as `attack_started`, `interrupted`, `knocked_down` or `effect_added`, and its `value`. Without `name` it is not known what `id` means |
+| `missed` | So many of these messages were lost |
 | `morale` | Death penalty or bonus of a member of the party |
 | `casts` | Somebody begins to use a skill |
 | `recharges` | A skill of the party has been used and recharges |
@@ -37,9 +40,14 @@ A file has one JSON object for each line. `t` is the time in milliseconds since 
 | `end` | Why the run has failed, or `null` |
 
 The game is looked at 10 times in a second. For the party, and everybody who fights or is within 1500 of the player, a change of
-health or effects is written at once, and steps 5 times in a second. All others are written once in a second. In outposts only the own party is recorded.
+effects is written at once, and steps 5 times in a second. Health is written at once too, until the first `hit` shows that the
+server is heard: then once in a second, but the first loss and death still at once. All others are written once in a second. In outposts only the own party is recorded.
 
-Not in it: what a foe aims at (its direction gives a hint), damage numbers (each drop of `h` is one, but two hits within 0.1 s look like one), what blocks or misses, casts shorter than 0.1 s, skills without casting time of foes, adrenaline
+To hear the server, a recording changes a table in the game, which stays so until the game is closed. If that is not possible, a
+`message` says why, and the recording goes on without `hit` and `told`. Then each drop of `h` is a hit, but two within 0.1 s look
+like one.
+
+Not in it: what blocks or misses, which hex or enchantment a foe has, the energy of foes, adrenaline
 skills without recharge, dialogs and items picked up while the user plays by hand.
 
 How often a skill was used cannot be told from one kind of line. A skill without recharge has no `recharges`, and one without

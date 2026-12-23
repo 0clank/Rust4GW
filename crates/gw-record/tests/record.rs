@@ -354,6 +354,82 @@ fn two_hits_a_tenth_of_a_second_apart_are_seen_as_two() {
     assert_eq!(health, [100, 90, 70]);
 }
 
+#[test]
+fn hits_tell_who_whom_and_how_much_and_health_is_written_less_often() {
+    let sim = Scenario::new(field().foe(Foe::at(500.0, 0.0).health(1_000)))
+        .player(Character::new().skill(flare()))
+        .start();
+    let (me, foe) = sim.world(|world| (world.player().unwrap().id, world.foes()[0].id));
+    let (mut recorder, paper) = start(&sim);
+    watch(&mut recorder, &sim, ms(100));
+    use_skill(&sim, foe);
+    watch(&mut recorder, &sim, ms(2_000));
+    let hits = || {
+        paper.find(|what| match what {
+            What::Hit {
+                agent,
+                by,
+                name,
+                part,
+                points,
+                ..
+            } => Some((*agent, *by, name.clone(), *part, *points)),
+            _ => None,
+        })
+    };
+    // 400 of 1000
+    let hit = (foe.0, me.0, Some("damage".to_owned()), -0.4, Some(-400));
+    assert_eq!(hits()[0], hit);
+    // And the foe hits back
+    assert!(hits().iter().any(|it| (it.0, it.1) == (me.0, foe.0)));
+
+    // Now it is known that hits are told, so health alone can wait for a second
+    let health = || {
+        paper.find(|what| match what {
+            What::Places { all } => all.iter().find(|it| it.a == foe.0).map(|it| it.hp),
+            _ => None,
+        })
+    };
+    let before = health().len();
+    for percent in (50..60).rev() {
+        sim.world(|world| world.set_health(foe, percent as f32 / 100.0));
+        watch(&mut recorder, &sim, ms(100));
+    }
+    let after = health();
+    assert!(after.len() - before <= 2, "{after:?}");
+    // But not the end
+    sim.world(|world| world.set_health(foe, 0.0));
+    watch(&mut recorder, &sim, ms(100));
+    assert_eq!(health().last(), Some(&0));
+}
+
+/// A recording without hits is better than none, but it has to say so, and must not leave out health then.
+#[test]
+fn without_messages_of_the_server_the_recording_says_so_once_and_follows_the_health() {
+    let sim = Scenario::new(field().foe(Foe::at(500.0, 0.0).health(100)))
+        .player(Character::new())
+        .start();
+    sim.world(|world| world.lose_next_of(9, |it| *it == Command::WatchFights));
+    let foe = sim.world(|world| world.foes()[0].id);
+    let (mut recorder, paper) = start(&sim);
+    watch(&mut recorder, &sim, ms(3_000));
+    let warnings = paper.find(|what| match what {
+        What::Message { level, text } if level == "warning" => Some(text.clone()),
+        _ => None,
+    });
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    for health in [0.9, 0.8, 0.7] {
+        sim.world(|world| world.set_health(foe, health));
+        watch(&mut recorder, &sim, ms(100));
+    }
+    let mut health = paper.find(|what| match what {
+        What::Places { all } => all.iter().find(|it| it.a == foe.0).map(|it| it.hp),
+        _ => None,
+    });
+    health.dedup();
+    assert_eq!(health, [100, 90, 80, 70]);
+}
+
 /// The one without items is written after some tries, so that one can see it.
 #[test]
 fn what_heroes_wear_is_written_once_on_a_map() {

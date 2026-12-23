@@ -3,8 +3,9 @@
 use std::time::Duration;
 
 use gw_core::{
-    Agent, AgentId, Command, Error, ExactDistrict, Factions, MapState, Party, PartyHero, Result,
-    Skill, SkillId, Skillbar, TitleId, Vanquish, Walkable, WalkableMark, range,
+    Agent, AgentId, Command, Error, ExactDistrict, Factions, FightMessage, FightNews, MapState,
+    Party, PartyHero, Result, Skill, SkillId, Skillbar, TitleId, Vanquish, Walkable, WalkableMark,
+    range,
 };
 
 use super::{Happened, Value, View, World};
@@ -66,6 +67,28 @@ impl World {
             return Err(Error::GameClosed);
         }
         Ok(self.whispers)
+    }
+
+    pub(crate) fn read_fight_news(&self, after: Option<u32>) -> Result<Option<FightNews>> {
+        if self.closed {
+            return Err(Error::GameClosed);
+        }
+        let Some(fights) = &self.fights else {
+            return Ok(None);
+        };
+        let count = fights.len() as u32;
+        let new = fights.iter().skip(after.unwrap_or(count) as usize);
+        Ok(Some(FightNews {
+            count,
+            missed: 0,
+            all: new
+                .map(|&(at, id, what)| FightMessage {
+                    ago: self.now - at,
+                    id,
+                    what,
+                })
+                .collect(),
+        }))
     }
 
     pub(crate) fn read_party_id(&self) -> Result<u32> {

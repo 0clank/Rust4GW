@@ -228,6 +228,7 @@ fn some_pointers_are_away_from_the_pattern() {
     game.put_u32(place_of("ClickCoords") - 1 + 0xD, 0x0444_0000);
     game.put_u32(place_of("ClickCoords") - 1 + 0xD + 9, 0x0444_0004);
     game.put_u32(place_of("SalvageGlobal") - 1 + 1 - 4, 0x0555_0000);
+    game.put_u32(place_of("ServerMessages") - 6, 0x0666_0000);
 
     let commands = game.scan().commands;
 
@@ -238,6 +239,7 @@ fn some_pointers_are_away_from_the_pattern() {
     assert_eq!(commands.click_coords_x.get(), Ok(0x0444_0000));
     assert_eq!(commands.click_coords_y.get(), Ok(0x0444_0004));
     assert_eq!(commands.salvage_global.get(), Ok(0x0555_0000));
+    assert_eq!(commands.server.get(), Ok(0x0666_0000));
 }
 
 #[test]
@@ -321,8 +323,8 @@ fn the_decoder_is_not_another_function_that_checks_its_text() {
 fn every_missing_pattern_is_named() {
     let found = Game::new(0x1000).scan();
 
-    // 59 in RegisterScanPatterns, 1 for the chat log
-    assert_eq!(found.missing.len(), 60);
+    // 59 in RegisterScanPatterns, 1 for the chat log and 1 for the messages of the server
+    assert_eq!(found.missing.len(), 61);
     let error = found.reading.unwrap_err().to_string();
     for name in ["BasePointer", "Ping", "MyID", "AttributeInfo"] {
         assert!(error.contains(name), "{name} is not in: {error}");

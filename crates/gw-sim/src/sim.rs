@@ -5,9 +5,10 @@ use std::time::{Duration, Instant};
 
 use gw_core::{
     ActiveEffect, Agent, AgentId, AreaInfo, AttributeId, Bag, BagIndex, Build, Command, Completion,
-    DialogAnswers, DialogWindow, ExactDistrict, Explored, Factions, Game, Gold, HeroIndex,
-    HeroItems, Item, Maintained, MapEdges, MapId, MapSet, MapState, Member, ModelId, Party, Quest,
-    Quote, Result, Skill, SkillId, Skillbar, TitleId, Vanquish, Walkable, WalkableMark,
+    DialogAnswers, DialogWindow, ExactDistrict, Explored, Factions, FightNews, Game, Gold,
+    HeroIndex, HeroItems, Item, Maintained, MapEdges, MapId, MapSet, MapState, Member, ModelId,
+    Party, Quest, Quote, Result, Skill, SkillId, Skillbar, TitleId, Vanquish, Walkable,
+    WalkableMark,
 };
 
 use crate::world::{Entry, Happened, World};
@@ -250,6 +251,10 @@ impl Game for Sim {
 
     fn whispers(&self) -> Result<Option<u32>> {
         self.lock().read_whispers()
+    }
+
+    fn fight_news(&self, after: Option<u32>) -> Result<Option<FightNews>> {
+        self.lock().read_fight_news(after)
     }
 
     fn send(&self, command: &Command) -> Result<()> {

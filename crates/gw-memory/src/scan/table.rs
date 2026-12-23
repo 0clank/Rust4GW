@@ -126,4 +126,6 @@ pub(super) const PATTERNS: &[Pattern] = &[
         "resultFunc",
     ),
     bytes("ChatLog", "8B4508837D0C07", -0x20),
+    // Not in the original. Py4GW_Reforged_Native: offsets/stoc.json, 0x6 before the bytes, and places here are 1 before them
+    bytes("ServerMessages", "750433C05DC38B4108A80175", -0x5),
 ];

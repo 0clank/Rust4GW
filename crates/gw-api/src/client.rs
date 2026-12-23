@@ -5,16 +5,21 @@ use std::time::{Duration, Instant};
 
 use gw_core::{
     ActiveEffect, Agent, AgentId, AreaInfo, AttributeId, Bag, BagIndex, Build, Command, Completion,
-    DialogAnswers, DialogWindow, Error, ExactDistrict, Explored, Factions, Game, Gold, HeroIndex,
-    HeroItems, Item, Maintained, MapEdges, MapId, MapSet, MapState, Member, ModelId, Party, Quest,
-    Quote, Result, Skill, SkillId, Skillbar, TitleId, Vanquish, Walkable, WalkableMark,
+    DialogAnswers, DialogWindow, Error, ExactDistrict, Explored, Factions, FightMessage, FightNews,
+    Game, Gold, HeroIndex, HeroItems, Item, Maintained, MapEdges, MapId, MapSet, MapState, Member,
+    ModelId, Party, Quest, Quote, Result, Skill, SkillId, Skillbar, TitleId, Told, Vanquish,
+    Walkable, WalkableMark,
 };
 use gw_memory::inject::{
-    ClickedAnswers, CodeMemory, DialogHook, DialogMessages, Entry, Hook, HookAddresses,
-    InjectError, WhisperHook,
+    ClickedAnswers, CodeMemory, DialogHook, DialogMessages, Entry, FightHook, FightPacket, Hook,
+    HookAddresses, InjectError, WhisperHook,
 };
 use gw_memory::scan::ReadingAddresses;
 use gw_memory::{Memory, MemoryError};
+
+/// Somebody uses a skill on somebody.
+// Py4GW_Reforged_Native, include/GW/common/stoc.h: effect_on_target
+const EFFECT_ON_TARGET: u32 = 20;
 
 /// One game client. What it reads is in the files `agents`, `map`, `party` and `skills`.
 ///
@@ -162,6 +167,52 @@ impl<M: CodeMemory> GameClient<M> {
             DialogHook::install(&self.memory, &self.for_commands.dialogs).map_err(Error::from)
         });
         hook.as_ref().map(|_| ()).map_err(Error::clone)
+    }
+
+    // What the values are: Py4GW_Reforged_Native, include/GW/common/stoc.h GenericValue, GenericValueTarget, GenericFloat,
+    // GenericModifier
+    fn read_fight_news(&self, after: Option<u32>) -> Result<Option<FightNews>> {
+        let Some(hook) = FightHook::find(&self.memory, &self.for_commands.server)? else {
+            return Ok(None);
+        };
+        let found = hook.read(&self.memory, after)?;
+        let message = |packet: &FightPacket| {
+            let [id, one, two, three] = packet.values;
+            let what = match packet.header {
+                FightPacket::HIT => Told::Hit {
+                    target: AgentId(one),
+                    by: AgentId(two),
+                    part: f32::from_bits(three),
+                },
+                FightPacket::VALUE => Told::Did {
+                    agent: AgentId(one),
+                    value: two,
+                },
+                // src/listeners/agent_events_listener.cpp: only in this one the target comes first
+                FightPacket::VALUE_WITH_TARGET if id == EFFECT_ON_TARGET => Told::DidTo {
+                    agent: AgentId(two),
+                    target: AgentId(one),
+                    value: three,
+                },
+                FightPacket::VALUE_WITH_TARGET => Told::DidTo {
+                    agent: AgentId(one),
+                    target: AgentId(two),
+                    value: three,
+                },
+                FightPacket::NUMBER => Told::Number {
+                    agent: AgentId(one),
+                    value: f32::from_bits(two),
+                },
+                _ => return None,
+            };
+            let ago = Duration::from_millis(packet.ago.into());
+            Some(FightMessage { ago, id, what })
+        };
+        Ok(Some(FightNews {
+            count: found.count,
+            missed: found.missed,
+            all: found.packets.iter().filter_map(message).collect(),
+        }))
     }
 
     /// Puts the code into the game on the first call.
@@ -381,6 +432,10 @@ impl<M: CodeMemory> Game for GameClient<M> {
         Ok(count?)
     }
 
+    fn fight_news(&self, after: Option<u32>) -> Result<Option<FightNews>> {
+        self.read_fight_news(after)
+    }
+
     fn send(&self, command: &Command) -> Result<()> {
         // Nothing the game does itself
         if *command == Command::WatchDialogs {
@@ -391,6 +446,11 @@ impl<M: CodeMemory> Game for GameClient<M> {
             return self.with_hook(|_| {
                 WhisperHook::install(&self.memory, &self.for_commands.chat_log).map(|_| ())
             });
+        }
+        if *command == Command::WatchFights {
+            // Does not need the main loop
+            FightHook::install(&self.memory, &self.for_commands.server)?;
+            return Ok(());
         }
         if let Command::SetRendering(draws) = *command {
             return self.with_hook(|hook| hook.draw(&self.memory, draws));
@@ -554,6 +614,89 @@ mod tests {
         let writes = game.writes();
         window.send(&Command::WatchWhispers).unwrap();
         assert_eq!(game.writes(), writes);
+    }
+
+    #[test]
+    fn messages_about_fights_tell_who_did_what_to_whom() {
+        let game = FakeGame::new();
+        let client = game.client();
+        // Nothing is asked for yet
+        assert_eq!(client.fight_news(None), Ok(None));
+        assert_eq!(game.writes(), 0);
+        client.send(&Command::WatchFights).unwrap();
+        // Not needed for it
+        assert_eq!(client.main_loop(), Ok(MainLoop::Unchanged));
+        let begin = client.fight_news(None).unwrap().unwrap();
+        assert_eq!((begin.count, begin.all.len()), (0, 0));
+
+        let two = 2.0_f32.to_bits();
+        // Kind of the message, its values, and its time
+        for (number, slot) in [
+            // The target comes first in hits
+            [0xA3, 17, 5, 2, (-0.25_f32).to_bits(), 0],
+            // The one who attacks comes first here
+            [0xA0, 4, 5, 2, 0, 0],
+            // And last here
+            [0xA0, 20, 5, 2, 77, 0],
+            [0x9F, 35, 5, 0, 0, 0],
+            [0xA2, 63, 5, two, 0, 0],
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            game.get_fight_message(number as u32, slot);
+        }
+        // 50 ms
+        game.set(FakeGame::CLOCK, 500_000);
+        let news = client.fight_news(Some(0)).unwrap().unwrap();
+        assert_eq!((news.count, news.missed), (5, 0));
+        let (foe, player) = (AgentId(5), AgentId(2));
+        let message = |id, what| FightMessage {
+            ago: Duration::from_millis(50),
+            id,
+            what,
+        };
+        let expected = [
+            message(
+                FightMessage::CRITICAL,
+                Told::Hit {
+                    target: foe,
+                    by: player,
+                    part: -0.25,
+                },
+            ),
+            message(
+                4,
+                Told::DidTo {
+                    agent: foe,
+                    target: player,
+                    value: 0,
+                },
+            ),
+            message(
+                20,
+                Told::DidTo {
+                    agent: player,
+                    target: foe,
+                    value: 77,
+                },
+            ),
+            message(
+                35,
+                Told::Did {
+                    agent: foe,
+                    value: 0,
+                },
+            ),
+            message(
+                63,
+                Told::Number {
+                    agent: foe,
+                    value: 2.0,
+                },
+            ),
+        ];
+        assert_eq!(news.all, expected);
     }
 
     #[test]

@@ -81,6 +81,7 @@ reads! {
     morale(of: crate::Member) -> Result<i32>;
     instance_time() -> Result<Duration>;
     whispers() -> Result<Option<u32>>;
+    fight_news(after: Option<u32>) -> Result<Option<crate::FightNews>>;
 }
 
 impl<'a> Deref for Session<'a> {

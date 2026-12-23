@@ -5,9 +5,9 @@ use std::time::Duration;
 
 use crate::{
     ActiveEffect, Agent, AgentId, AreaInfo, AttributeId, Bag, BagIndex, Build, Command, Completion,
-    DialogAnswers, DialogWindow, ExactDistrict, Explored, Gold, HeroIndex, HeroItems, Item,
-    Maintained, MapEdges, MapId, MapSet, Member, ModelId, Party, Quest, QuestId, Quote, Result,
-    Session, Skill, SkillId, Skillbar, TitleId, Walkable, WalkableMark,
+    DialogAnswers, DialogWindow, ExactDistrict, Explored, FightNews, Gold, HeroIndex, HeroItems,
+    Item, Maintained, MapEdges, MapId, MapSet, Member, ModelId, Party, Quest, QuestId, Quote,
+    Result, Session, Skill, SkillId, Skillbar, TitleId, Walkable, WalkableMark,
 };
 
 /// One game client, real or simulated.
@@ -160,6 +160,12 @@ pub trait Game: Send {
     /// How many whispers have come since somebody has sent [`Command::WatchWhispers`] to this client, which may have been
     /// another program. `None` if nobody has. From whom they are and what they say is not kept anywhere.
     fn whispers(&self) -> Result<Option<u32>> {
+        Ok(None)
+    }
+
+    /// What the server has said about fights behind the first `after` messages. Without a number only how many there were, to
+    /// begin with. `None` if nobody has sent [`Command::WatchFights`] to this client, or another program has undone it.
+    fn fight_news(&self, _after: Option<u32>) -> Result<Option<FightNews>> {
         Ok(None)
     }
 
