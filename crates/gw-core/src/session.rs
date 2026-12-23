@@ -50,6 +50,11 @@ reads! {
     vanquish() -> Result<crate::Vanquish>;
     factions() -> Result<crate::Factions>;
     title_points(title: crate::TitleId) -> Result<u32>;
+    title_is_maxed(title: crate::TitleId) -> Result<bool>;
+    area(map: crate::MapId) -> Result<crate::Area>;
+    completion(what: crate::Completion) -> Result<crate::MapSet>;
+    explored() -> Result<crate::Explored>;
+    map_edges() -> Result<crate::MapEdges>;
     walkable() -> Result<crate::Walkable>;
     walkable_mark() -> Result<crate::WalkableMark>;
     build(of: crate::Member) -> Result<crate::Build>;

@@ -7,6 +7,7 @@ mod read;
 mod talk;
 mod team;
 mod trade;
+pub(crate) mod world_map;
 
 use std::collections::VecDeque;
 use std::time::Duration;
@@ -99,8 +100,14 @@ pub enum Value {
     Skill,
     Vanquish,
     Factions,
-    /// The points of titles.
+    /// The points of titles, and which have the last tier.
     Titles,
+    /// The descriptions of maps.
+    Area,
+    /// The maps with which the character has done something.
+    Completion,
+    /// The uncovered part of the world map.
+    Explored,
     /// The walkable ground and its mark.
     Walkable,
     Build,
@@ -217,6 +224,7 @@ pub struct World {
     defeated: bool,
     factions: Factions,
     title_points: Vec<(TitleId, u32)>,
+    deeds: world_map::Deeds,
 
     gold: Gold,
     bags: Vec<items::SimBag>,
@@ -287,7 +295,7 @@ impl World {
     /// From now on this value is read as it was this long ago. 0 ends it.
     ///
     /// Has no effect on the ping, on [`Value::Skill`] and [`Value::PartyLimit`], which do not change, and on
-    /// [`Value::Titles`], [`Value::Walkable`], [`Value::Cinematic`], [`Value::Quests`], [`Value::Dialog`], [`Value::ItemOnGround`] and
+    /// [`Value::Titles`], [`Value::Area`], [`Value::Completion`], [`Value::Explored`], [`Value::Walkable`], [`Value::Cinematic`], [`Value::Quests`], [`Value::Dialog`], [`Value::ItemOnGround`] and
     /// [`Value::Morale`].
     pub fn delay(&mut self, value: Value, by: Duration) {
         self.late.retain(|(late, _)| *late != value);
@@ -519,6 +527,7 @@ impl World {
             defeated: false,
             factions: scenario.factions,
             title_points: scenario.titles,
+            deeds: scenario.deeds,
             gold: scenario.gold,
             bags: scenario
                 .bags
@@ -586,6 +595,7 @@ impl World {
         }
         self.bury();
         self.end_old_effects();
+        self.note_deeds();
         self.check_defeat();
         self.use_exits();
         self.remember();

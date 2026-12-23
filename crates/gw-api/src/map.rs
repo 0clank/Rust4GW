@@ -1,7 +1,7 @@
 //! Map, travelling, difficulty and the state of a vanquish.
 
 use gw_core::{Error, Factions, Instance, MapId, MapState, Result, TitleId, Vanquish};
-use gw_memory::Memory;
+use gw_memory::{Memory, MemoryError};
 
 use crate::GameClient;
 use crate::client::{MemoryResult, unreadable};
@@ -82,16 +82,21 @@ impl<M: Memory> GameClient<M> {
     // GWA2.au3: GetTitleByIndex, GetTitleProgress. The index is the ID of the title: GetNornTitle, GetAsuraTitle and others
     // GWA2_Assembly.au3: TITLE_STRUCT_TEMPLATE, CurrentPoints
     pub(crate) fn read_title_points(&self, title: TitleId) -> Result<u32> {
+        self.read_title(title, 0x4)
+            .map_err(unreadable(format!("the points of title {title}")))
+    }
+
+    /// A value of a title.
+    // GWA2.au3: GetTitleProgress
+    pub(crate) fn read_title(&self, title: TitleId, offset: u32) -> MemoryResult<u32> {
         const SIZE: u32 = 0x2C;
-        const POINTS: u32 = 0x4;
-        let what = || format!("the points of title {title}");
-        let place = title
-            .0
-            .checked_mul(SIZE)
-            .and_then(|at| at.checked_add(POINTS));
-        let place = place.ok_or_else(|| Error::Unreadable(what()))?;
-        let points = self.read_chain(&[0, 0x18, 0x2C, 0x81C, place]);
-        points.map_err(unreadable(what()))
+        let place = title.0.checked_mul(SIZE);
+        let place = place.and_then(|at| at.checked_add(offset));
+        let place = place.ok_or(MemoryError::Read {
+            address: 0,
+            size: 4,
+        })?;
+        self.read_chain(&[0, 0x18, 0x2C, 0x81C, place])
     }
 }
 
