@@ -1,12 +1,13 @@
 //! Converters that make tables and routes from the AutoIt files.
 //!
-//! `cargo run -p gw-tools -- ids` writes the ID tables of `gw-data`. With `--check` it changes nothing and fails if they are
-//! out of date.
+//! `cargo run -p gw-tools -- ids` writes the ID tables of `gw-data`, and `vanquishes` the bots in `bots/vanquishes`. With
+//! `--check` nothing is changed, and it fails if the files are out of date.
 
 mod autoit;
 mod ids;
+mod vanquishes;
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::{env, fs, io};
@@ -14,15 +15,17 @@ use std::{env, fs, io};
 fn main() -> ExitCode {
     let arguments: Vec<String> = env::args().skip(1).collect();
     let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
-    let check = match arguments.as_slice() {
-        ["ids"] => false,
-        ["ids", "--check"] => true,
-        _ => {
-            eprintln!("Usage: gw-tools ids [--check]");
-            return ExitCode::FAILURE;
-        }
+    let (name, check) = match arguments.as_slice() {
+        [name] => (*name, false),
+        [name, "--check"] => (*name, true),
+        _ => ("", false),
     };
-    match run_ids(check) {
+    let result = match name {
+        "ids" => run_ids(check),
+        "vanquishes" => run_vanquishes(check),
+        _ => Err("Usage: gw-tools ids|vanquishes [--check]".into()),
+    };
+    match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(problem) => {
             eprintln!("{problem}");
@@ -32,20 +35,38 @@ fn main() -> ExitCode {
 }
 
 fn run_ids(check: bool) -> Result<(), String> {
-    let sources = read_sources().map_err(|e| {
-        format!("{e}\nIs the submodule there? git submodule update --init reference/BotsHub")
-    })?;
-    let output = ids::convert(&sources)?;
+    let output = ids::convert(&read_sources().map_err(no_source)?)?;
     print!("{}", output.files["left-out.txt"]);
     println!("\nLeft out: {}", output.left_out.len());
     for (table, count) in &output.counts {
         println!("{table:?}: {count}");
     }
+    write_or_check(&data_folder(), &output.files, check)
+}
 
-    let outdated = outdated(&output);
+fn run_vanquishes(check: bool) -> Result<(), String> {
+    write_or_check(&vanquish_folder(), &convert_vanquishes()?, check)
+}
+
+fn convert_vanquishes() -> Result<BTreeMap<String, String>, String> {
+    let original = repository().join("reference/BotsHub");
+    vanquishes::convert(|name| read(&original.join(name)).map_err(no_source))
+}
+
+fn no_source(error: io::Error) -> String {
+    format!("{error}\nIs the submodule there? git submodule update --init reference/BotsHub")
+}
+
+/// `files` are texts by their path in `folder`.
+fn write_or_check(
+    folder: &Path,
+    files: &BTreeMap<String, String>,
+    check: bool,
+) -> Result<(), String> {
+    let outdated = outdated(folder, files);
     if check {
         if outdated.is_empty() {
-            println!("The tables are up to date.");
+            println!("The files are up to date.");
             return Ok(());
         }
         return Err(format!(
@@ -54,15 +75,20 @@ fn run_ids(check: bool) -> Result<(), String> {
         ));
     }
     for path in &outdated {
-        let file = data_folder().join(path);
+        let file = folder.join(path);
         let written = file
             .parent()
             .map_or(Ok(()), fs::create_dir_all)
-            .and_then(|()| fs::write(&file, &output.files[path.as_str()]));
+            .and_then(|()| fs::write(&file, &files[path.as_str()]));
         written.map_err(|e| format!("{}: {e}", file.display()))?;
         println!("Written: {path}");
     }
     Ok(())
+}
+
+fn read(path: &Path) -> io::Result<String> {
+    fs::read_to_string(path)
+        .map_err(|e| io::Error::new(e.kind(), format!("{}: {e}", path.display())))
 }
 
 fn repository() -> PathBuf {
@@ -73,28 +99,24 @@ fn data_folder() -> PathBuf {
     repository().join("crates/gw-data")
 }
 
+fn vanquish_folder() -> PathBuf {
+    repository().join("bots/vanquishes")
+}
+
 fn read_sources() -> io::Result<HashMap<&'static str, String>> {
     let folder = repository().join("reference/BotsHub/lib");
     ids::ID_FILES
         .into_iter()
         .chain([ids::FESTIVALS])
-        .map(|name| {
-            let path = folder.join(name);
-            let text = fs::read_to_string(&path)
-                .map_err(|e| io::Error::new(e.kind(), format!("{}: {e}", path.display())))?;
-            Ok((name, text))
-        })
+        .map(|name| Ok((name, read(&folder.join(name))?)))
         .collect()
 }
 
 /// Files that differ from what the converter makes now.
-fn outdated(output: &ids::Output) -> Vec<String> {
-    output
-        .files
+fn outdated(folder: &Path, files: &BTreeMap<String, String>) -> Vec<String> {
+    files
         .iter()
-        .filter(|(path, text)| {
-            fs::read_to_string(data_folder().join(path)).ok().as_ref() != Some(*text)
-        })
+        .filter(|(path, text)| fs::read_to_string(folder.join(path)).ok().as_ref() != Some(*text))
         .map(|(path, _)| path.clone())
         .collect()
 }
@@ -136,7 +158,10 @@ mod tests {
     fn running_the_converter_again_changes_nothing() {
         let Some(sources) = sources() else { return };
         let output = ids::convert(&sources).unwrap();
-        assert_eq!(outdated(&output), Vec::<String>::new());
+        assert_eq!(outdated(&data_folder(), &output.files), [""; 0]);
+        let vanquishes = convert_vanquishes().unwrap();
+        assert_eq!(vanquishes.len(), 7);
+        assert_eq!(outdated(&vanquish_folder(), &vanquishes), [""; 0]);
     }
 
     /// Name and value of everything in the tables, the value as it would be written in the source.
