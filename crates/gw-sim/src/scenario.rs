@@ -476,6 +476,7 @@ pub struct SimSkill {
     pub(crate) hexes: bool,
     pub(crate) jumps: bool,
     pub(crate) lasts: Option<Duration>,
+    pub(crate) summons: bool,
 }
 
 impl SimSkill {
@@ -497,6 +498,7 @@ impl SimSkill {
             hexes: false,
             jumps: false,
             lasts: None,
+            summons: false,
         }
     }
 
@@ -571,6 +573,12 @@ impl SimSkill {
     /// Its effect stays this long on whoever uses it. It changes nothing.
     pub fn lasts(mut self, time: Duration) -> Self {
         self.lasts = Some(time);
+        self
+    }
+
+    /// Puts a spirit where the one who uses it stands. The spirit does nothing.
+    pub fn summons(mut self) -> Self {
+        self.summons = true;
         self
     }
 
