@@ -15,7 +15,7 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 | C1 Attach and read | merged | `main` | gate 1 |
 | C2 Hook and first commands | merged, walking and target tried in an outpost | `main` | gate 2 |
 | D1 Travel, NPCs, vanquish state | merged, not tried in the game | `main` | gate 3 |
-| D2 Moving and fighting | merged | `main` | |
+| D2 Moving and fighting | merged, works in the game in normal mode | `main` | |
 | D3a The seven vanquishes as JSON | merged | `main` | |
 | D3b Player for JSON bots | merged, not tried in the game | `main` | gate 3 |
 | E1 Pathfinding | merged, not tried in the game | `main` | |
@@ -29,8 +29,8 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 | P3 Quests, additions to the format, Jade Brotherhood, Kournans, Deldrimor, Tunnels, Voltaic, buyers | merged, not tried in the game | `main` | |
 | P4 Corsairs, Skrees, Kappa, Vaettirs | merged, not tried in the game | `main` | |
 | P5 `/stuck`, title points, Raptors, Feathers, Cathedral of Flames | merged, not tried in the game | `main` | |
-| P6 Area search, Auto Vanquish, Auto Explore | waits until the first commands are tried in the game | | |
-| P7 Pongmei, WarSupplyKeiran, SpiritSlaves | waits until the first commands are tried in the game | | |
+| P6 Area search, Auto Vanquish, Auto Explore | running | | |
+| P7 Pongmei, WarSupplyKeiran, SpiritSlaves | running | | |
 | P1 Python module, farm Minotaurs | merged, not tried in the game or on Windows | `main` | |
 
 ## Gates
@@ -184,7 +184,12 @@ died, and the bot came back by itself.** The player's own skills and the heroes 
 
 After the correction the same bot went through at the first start, in 1:50 without errors. The player stood nearly still for a
 moment in the city, near 8550, -900, and got past by itself, so the way around was not needed and is still not tried in the game.
-All 8 skills of the player were used.
+All 8 skills of the player were used. Several runs in a row with Repeat went
+through too, and the user confirms that **picking up items and Repeat work.** A white weapon was left before, as the default loot
+settings say.
+
+Still open for the real game: hard mode and a whole vanquish, blessings, talking, chests, the death of the player or the party,
+Python bots, teams and builds, consumables, everything with the bags, and a run of 30 minutes or more.
 
 ## Only the game can show
 
