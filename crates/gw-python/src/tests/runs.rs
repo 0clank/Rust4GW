@@ -134,7 +134,7 @@ const SHROUD_OF_DISTRESS: u32 = 1031;
 const PIOUS_RENEWAL: u32 = 1499;
 
 /// The heroes and skills that both runs share. How long the skills last is made up.
-fn with_support(scenario: Scenario, player: Profession) -> Scenario {
+pub fn with_support(scenario: Scenario, player: Profession) -> Scenario {
     let hero = |primary| Character::new().professions(primary, None);
     let second = (player != Profession::Assassin).then_some(Profession::Assassin);
     let player = Character::new()
@@ -183,7 +183,7 @@ fn three_chests() -> Scenario {
     .carries(Stuff::lockpicks(10))
 }
 
-fn gold(sim: &Sim) -> u32 {
+pub fn gold(sim: &Sim) -> u32 {
     sim.world(|world| world.gold().carried)
 }
 
@@ -270,7 +270,7 @@ fn boreal_does_not_begin_without_lockpicks() {
     );
 }
 
-fn refuses_without_lockpicks(name: &str, scenario: Scenario, area: MapId) {
+pub fn refuses_without_lockpicks(name: &str, scenario: Scenario, area: MapId) {
     let sim = scenario.start();
     let run = play_on(&bot(name), &sim);
     let expected = Error::Refused("there are no lockpicks to open chests".into());
