@@ -650,7 +650,7 @@ fn what_mount_qinkai_needs_can_be_played() {
 
 #[test]
 fn names_what_cannot_be_played_yet() {
-    let more = ",\n{\"do\": \"wait\", \"seconds\": 1},\n{\"do\": \"clear\", \"at\": [0, 0], \"loot\": true}]";
+    let more = ",\n{\"do\": \"drop\"},\n{\"do\": \"clear\", \"at\": [0, 0], \"loot\": true}]";
     let found = not_built_yet(&bot(&format!("{QINKAI}{more}, \"gold\": 5")));
     // `bot` starts with two lines, the second one with QINKAI in it
     let expected = [("gold", 11), ("actions[5].do", 10), ("actions[6].loot", 11)];
@@ -668,6 +668,10 @@ fn names_what_cannot_be_played_yet() {
         places,
         ["party.team", "fight.loot", "fight.chests", "script"]
     );
+
+    let ahead = r#"{"do": "run", "points": [[0, 0]], "flag": true}"#;
+    let found = not_built_yet(&bot_with_action(ahead));
+    assert!(found.iter().any(|(place, _)| place == "actions[0].flag"));
 
     assert!(!not_built_yet(&step_with_action(r#"{"do": "drop"}"#)).is_empty());
 }

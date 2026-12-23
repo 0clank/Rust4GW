@@ -24,6 +24,8 @@ const THINK: Duration = ms(100);
 
 /// From the last death, or from resigning, to the defeat.
 const DEFEAT_TIME: Duration = ms(1_000);
+/// From the last death to the revival at a shrine. Made up.
+const SHRINE_TIME: Duration = ms(10_000);
 /// Between the end of loading and the agents being there.
 const SETTLE_TIME: Duration = ms(300);
 
@@ -156,6 +158,8 @@ pub struct World {
     is_vanquish: bool,
     killed: u32,
     defeat_at: Option<Duration>,
+    /// When the dead party comes back to life at the shrine.
+    revival_at: Option<Duration>,
     defeated: bool,
     factions: Factions,
 
@@ -335,6 +339,7 @@ impl World {
             is_vanquish: false,
             killed: 0,
             defeat_at: None,
+            revival_at: None,
             defeated: false,
             factions: scenario.factions,
             ping: scenario.ping,
@@ -409,6 +414,7 @@ impl World {
         self.called = None;
         self.talking_to = None;
         self.defeat_at = None;
+        self.revival_at = None;
         self.loading = Some(Loading {
             to,
             arrive,
@@ -510,11 +516,26 @@ impl World {
         }
         let party = &self.units[..self.party_size()];
         if self.defeat_at.is_none() && party.iter().all(|unit| unit.agent.is_dead()) {
-            self.defeat_at = Some(self.now + DEFEAT_TIME);
+            match self.find_map(self.map.id).and_then(|map| map.shrine) {
+                Some(shrine) => self.wait_at_shrine(shrine),
+                None => self.defeat_at = Some(self.now + DEFEAT_TIME),
+            }
         }
         if self.defeat_at.is_some_and(|at| at <= self.now) {
             self.defeated = true;
             self.happened(Happened::Defeated);
+        }
+    }
+
+    fn wait_at_shrine(&mut self, shrine: Position) {
+        let at = *self.revival_at.get_or_insert(self.now + SHRINE_TIME);
+        if at > self.now {
+            return;
+        }
+        self.revival_at = None;
+        for index in 0..self.party_size() {
+            self.units[index].agent.position = shrine;
+            self.revive(index);
         }
     }
 

@@ -43,6 +43,7 @@
 //!   revive if they have a skill for it. Flagged heroes stay at their flag, even when the player is dead.
 //! - **Dying:** health is 0 a moment before the dead bit is set. Dead foes lie there for a while, then they are gone.
 //! - **Defeat:** a while after everyone is dead or the player has resigned. Only then does going back to the outpost work.
+//!   On a map with a [`Map::shrine`], a dead party comes back to life there instead.
 //! - **Map changes**, by travel and by walking into an exit. The map ID, the kind of map and the agents change one after
 //!   another. Until all is there, the player, party, target, skill bars and vanquish cannot be read, and there are no agents.
 //!   Agents get new IDs, foes are all back.
@@ -56,7 +57,7 @@
 //! - Conditions, hexes, enchantments, knock-downs, interrupts, adrenaline, morale, weapon ranges by type, skills that hit
 //!   several.
 //! - Spirits, minions, pets, henchmen, other players, items, chests, gold, quests, titles.
-//! - Resurrection shrines: a dead party is always defeated, in normal mode too.
+//! - Death penalty: a shrine always works, also after many deaths in hard mode.
 //! - Districts: travelling to the outpost one is in loads it again.
 
 mod clients;

@@ -385,6 +385,22 @@ fn a_wiped_party_goes_back_only_after_the_defeat() -> Result<()> {
 }
 
 #[test]
+fn a_wiped_party_comes_back_at_the_shrine() -> Result<()> {
+    let sim = Scenario::new(field().shrine(at(3_000.0, 0.0)))
+        .hero(HeroId(25), Character::new())
+        .start();
+    let session = play(&sim);
+    sim.world(|world| world.kill_party());
+    session.sleep(ms(9_000))?;
+    assert!(session.player()?.is_dead());
+    session.sleep(ms(2_000))?;
+    assert!(!session.player()?.is_dead());
+    assert_near(session.player()?.position, 3_000.0, 0.0);
+    assert!(!session.party()?.defeated);
+    Ok(())
+}
+
+#[test]
 fn resigning_defeats_a_living_party() -> Result<()> {
     let sim = Scenario::new(town()).map(field()).start();
     let session = play(&sim);
