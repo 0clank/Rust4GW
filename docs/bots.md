@@ -4,7 +4,7 @@ Every file in `reference/BotsHub/src`, how it can be ported, and what is still m
 order. The user decides.
 
 As of 2026-12-23.
-Nothing in this list has been played in the game with the new program.
+Of this list, only the vanquish of Ferndale has been played in the game with the new program. It worked at the first try.
 
 | | Files |
 |---|---|

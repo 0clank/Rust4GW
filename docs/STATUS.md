@@ -38,8 +38,8 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 | Gate | State | Result |
 |---|---|---|
 | 1 Reading | partly tested | Works in outposts. Explorable areas and target are open, see below |
-| 2 First commands | partly tested | Walking, target, travel, map changes, skills and a first fight work. 30 minutes are open, see below |
-| 3 First vanquish | not tested | |
+| 2 First commands | partly tested | Walking, target, travel, map changes, skills, fights and a run of 43 minutes work. Starting the program again in the middle of a run is open |
+| 3 First vanquish | passed, with Ferndale in place of Mount Qinkai | Vanquished in hard mode at the first try, see below |
 
 Decisions are in `decisions.md`.
 
@@ -193,8 +193,13 @@ All 8 skills of the player were used. Several runs in a row with Repeat went
 through too, and the user confirms that **picking up items and Repeat work.** A white weapon was left before, as the default loot
 settings say.
 
-Still open for the real game: hard mode and a whole vanquish, blessings, talking, chests, the death of the player or the party,
-Python bots, teams and builds, consumables, everything with the bags, and a run of 30 minutes or more.
+**Ferndale vanquished in hard mode at the first try,** on 2026-12-23 with 7eae497 and 7 heroes: 242 killed, 0 left, in 43:11. All 121
+steps went through, the bot travelled back, and nobody was seen dead. The counter follows in hard mode, and its total grew from 233
+to 242 during the run. The memory of the game stayed between 466 and 496 MB. Not yet known: whether the blessing was taken, and
+whether the chest that was found was opened.
+
+Still open for the real game: talking, chests, the death of the player or the party,
+Python bots, teams and builds, consumables, and everything with the bags.
 
 ## Only the game can show
 
