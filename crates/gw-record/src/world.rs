@@ -16,6 +16,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::entry::{Entry, Place, Playing, Side, Stats, What, Worn};
 
+mod facts;
+
+pub use facts::{Question, facts};
+
 /// In the folder of the program.
 pub const FOLDER: &str = "world";
 const FOES_FILE: &str = "foes.json";
