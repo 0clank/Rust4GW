@@ -486,6 +486,7 @@ pub struct SimSkill {
     pub(crate) lasts: Option<Duration>,
     pub(crate) strike: Option<(Strike, Option<Strike>)>,
     pub(crate) maintained: bool,
+    pub(crate) summons: bool,
 }
 
 impl SimSkill {
@@ -511,6 +512,7 @@ impl SimSkill {
             lasts: None,
             strike: None,
             maintained: false,
+            summons: false,
         }
     }
 
@@ -602,6 +604,12 @@ impl SimSkill {
     /// and costs no energy.
     pub fn maintained(mut self) -> Self {
         self.maintained = true;
+        self
+    }
+
+    /// Puts a spirit where the one who uses it stands. The spirit does nothing.
+    pub fn summons(mut self) -> Self {
+        self.summons = true;
         self
     }
 

@@ -226,6 +226,13 @@ impl Unit {
         Self::new(agent, role, 480)
     }
 
+    /// A spirit of the party that does nothing.
+    pub fn spirit(id: AgentId, at: Position) -> Self {
+        let mut unit = Self::npc(id, &Npc::at(at.x, at.y));
+        unit.agent.allegiance = Allegiance::Spirit;
+        unit
+    }
+
     pub fn item(
         id: AgentId,
         item: ItemId,
