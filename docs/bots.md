@@ -9,8 +9,8 @@ Of this list, only the vanquish of Ferndale has been played in the game with the
 | | Files |
 |---|---|
 | JSON, ported | 20 |
-| Script, ported | 23 |
-| Script, open | 40 |
+| Script, ported | 27 |
+| Script, open | 36 |
 | Part of the program, ported | 3 |
 | Part of the program, open | 1 |
 | Obsolete | 14 |
@@ -71,10 +71,10 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 | Zodiac | Zodiac weapons in Urgoz' Warren | script | yes | yes | A: a new command in the injected code, and using a scroll | medium |
 | Kappa | Kappas in the Undercity: shields, celestial weapons | script | yes | yes | - | ported |
 | Vaettirs | Vaettirs in Jaga Moraine: loot and Norn points | script | yes | yes | - | ported |
-| Gemstones | The 19 waves at the Gate of Anguish. Watches an NPC | script | 9 | yes | E I C P | medium |
-| GemstoneStygian | Stygian gemstones | script | yes | yes | H I Q P | medium |
-| GemstoneTorment | Torment gemstones | script | yes | yes | E I P | medium |
-| GemstoneMargonite | Margonite gemstones, with four professions | script | yes | yes | E H I Q P | large |
+| Gemstones | The 19 waves at the Gate of Anguish. Watches an NPC | script | 9 | yes | - | ported, with the nine entries as variants |
+| GemstoneStygian | Stygian gemstones | script | yes | yes | - | ported, with all three professions |
+| GemstoneTorment | Torment gemstones | script | yes | yes | - | ported |
+| GemstoneMargonite | Margonite gemstones, with four professions | script | yes | yes | - | ported, with all four professions |
 | EliteTomes | Elite tome of a profession, from a boss in hard mode | script | one per profession | no: in the README, but new, and nothing says it was tested | I P, area search for scripts | medium |
 | FeathersSin | Feathers with an assassin | script, variant of Feathers | yes | no: "prototype" | E C P B | medium |
 | FeathersSinFast | The same, faster | script, variant of Feathers | yes | no | E C P B | medium |
@@ -195,8 +195,8 @@ Not built:
    Skrees, Vaettirs, Kappa and CoF are done. The others need at most Q, O and C in addition.
 4. **The area search,** as a part of the program. Done, with Auto Vanquish and Auto Explore. It replaces the two old vanquish
    bots, and is needed by EliteTomes and TitleTour.
-5. **The other proven chest runs and farms:** Boreal, Tasca, Lightbringer-Sunspear, LDOA and Follower are done. The gemstones
-   are open.
+5. **The other proven chest runs and farms:** Boreal, Tasca, Lightbringer-Sunspear, LDOA, Follower and the four gemstone farms
+   are done.
    Zodiac waits for the command that enters a challenge (`EnterChallenge`). It calls a function of the game, so the injected
    code needs a new version, and clients changed by the old one have to be restarted.
 6. **The large proven ones:** MinisterialCommendations, Froggy, SoO, FoW, Underworld. They need nearly every function, so
