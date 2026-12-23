@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use super::farms::*;
 use super::own_farms_2::ends_well;
-use super::runs::{gold, refuses_without_lockpicks};
+use super::runs::{gold, refuses_without_lockpicks, valley};
 use super::*;
 
 // GWA2_ID_Skills.au3
@@ -17,6 +17,8 @@ const I_AM_UNSTOPPABLE: u32 = 2356;
 const DASH: u32 = 1043;
 const DARK_ESCAPE: u32 = 1037;
 const DWARVEN_STABILITY: u32 = 2423;
+const MYSTIC_HEALING: u32 = 1527;
+const CAUTERY_SIGNET: u32 = 1588;
 
 /// An assassin with the skills that most of these runs have. How long they last is made up.
 fn assassin(scenario: Scenario) -> Scenario {
@@ -45,6 +47,41 @@ fn with_heroes(scenario: Scenario, heroes: &[(u32, Profession)]) -> Scenario {
         let hero = Character::new().professions(*profession, None);
         scenario.available(HeroId(*id), hero)
     })
+}
+
+/// Those who heal from the entrance, in the order of the bots.
+fn with_support(scenario: Scenario) -> Scenario {
+    let heroes = [
+        (23, Profession::Dervish),
+        (9, Profession::Dervish),
+        (16, Profession::Dervish),
+        (3, Profession::Monk),
+        (11, Profession::Paragon),
+        (4, Profession::Necromancer),
+        (14, Profession::Necromancer),
+    ];
+    with_heroes(scenario, &heroes)
+        .knows(at_once(MYSTIC_HEALING).recharge(ms(3_000)))
+        .knows(at_once(CAUTERY_SIGNET).recharge(ms(4_000)))
+}
+
+/// The heroes stay at this point, and heal in turns: four of them often, and three seldom.
+fn check_support(sim: &Sim, entrance: Position) {
+    let (mut flags, mut healers, mut curers) = (0, Vec::new(), Vec::new());
+    for (_, command) in sim.commands() {
+        match command {
+            Command::FlagHero { at: Some(at), .. } => {
+                assert!(at.distance_to(entrance) < 500., "{at:?}");
+                flags += 1;
+            }
+            Command::UseHeroSkill { hero, .. } if hero.number() < 5 => healers.push(hero.number()),
+            Command::UseHeroSkill { hero, .. } => curers.push(hero.number()),
+            _ => {}
+        }
+    }
+    assert_eq!(flags, 7);
+    assert_eq!(healers[..5], [2, 1, 3, 4, 2]);
+    assert_eq!(curers[..4], [5, 6, 7, 5]);
 }
 
 /// The moments at which it was seen to use a skill for the first time come in this order.
@@ -222,4 +259,67 @@ fn nf_q8_does_not_begin_without_lockpicks() {
 #[test]
 fn nf_q8_ends_well_when_it_is_interrupted() {
     ends_well(NF_Q8, CAMP_HOJANU, chests_of_nf_q8, &[0.2, 0.35, 0.7]);
+}
+
+// Pongmei Assassin
+
+const BOREAS_SEABED: MapId = MapId(219);
+const PONGMEI_VALLEY: MapId = MapId(211);
+const PONGMEI_SIN: &str = "runs/pongmei_sin";
+
+fn chests_of_pongmei() -> Scenario {
+    let scenario = valley(|map| {
+        map.chest(at(13_000., -1_000.), CHEST, [Stuff::gold(100)])
+            .chest(at(-7_000., 9_000.), CHEST, [Stuff::gold(200)])
+    });
+    with_support(assassin(scenario)).carries(Stuff::lockpicks(10))
+}
+
+#[test]
+fn pongmei_as_an_assassin_opens_the_chests_with_two_stances_in_turns() {
+    let sim = play_farm(PONGMEI_SIN, chests_of_pongmei());
+    assert_eq!((map_of(&sim), gold(&sim)), (BOREAS_SEABED, 300));
+    check_support(&sim, at(23_000., 1_000.));
+    assert!(!when_used(&sim, SHADOW_FORM).is_empty());
+    let (dashes, escapes) = (when_used(&sim, DASH), when_used(&sim, DARK_ESCAPE));
+    assert!(dashes.len() > 5 && escapes.len() > 5);
+    assert!(escapes[0] - dashes[0] >= ms(2_900));
+    // Dash would end Dark Escape
+    for escape in escapes {
+        let next = dashes.iter().find(|dash| **dash > escape);
+        assert!(next.is_none_or(|next| *next - escape >= ms(15_900)));
+    }
+}
+
+#[test]
+fn pongmei_as_an_assassin_flees_with_heart_of_shadow_when_it_is_dying() {
+    // From 9,000 points down to less than 100
+    let hurt = chests_of_pongmei().at(ms(60_000), |world| {
+        let me = world.player().unwrap().position;
+        world.add_foe(Foe::at(me.x + 50., me.y).damage(8_950));
+    });
+    let sim = hurt.start();
+    let _ = play_on(&bot(PONGMEI_SIN), &sim);
+    let fled = when_used(&sim, HEART_OF_SHADOW)[0];
+    assert!(fled > ms(60_000) && fled < ms(66_000), "{fled:?}");
+}
+
+#[test]
+fn pongmei_as_an_assassin_fails_without_a_chest() {
+    let empty = with_support(assassin(valley(|map| map))).carries(Stuff::lockpicks(1));
+    let sim = empty.start();
+    let run = play_on(&bot(PONGMEI_SIN), &sim);
+    assert!(run.error().contains("no chest was opened"));
+}
+
+#[test]
+fn pongmei_as_an_assassin_does_not_begin_without_lockpicks() {
+    let without = with_support(assassin(valley(|map| map)));
+    refuses_without_lockpicks(PONGMEI_SIN, without, PONGMEI_VALLEY);
+}
+
+#[test]
+fn pongmei_as_an_assassin_ends_well_when_it_is_interrupted() {
+    let parts = [0.15, 0.4, 0.8];
+    ends_well(PONGMEI_SIN, BOREAS_SEABED, chests_of_pongmei, &parts);
 }
