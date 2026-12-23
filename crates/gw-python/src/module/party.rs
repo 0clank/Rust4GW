@@ -91,6 +91,16 @@ pub mod party {
         })
     }
 
+    /// Morale of the player or of a hero, in percent: below 0 it is a death penalty, down to -60. 0 for a hero that is not there.
+    #[pyfunction]
+    #[pyo3(signature = (hero = None))]
+    fn morale(hero: Option<HeroNumber>) -> PyResult<i32> {
+        with(|play| match play.member(hero.map(|hero| hero.0))? {
+            Some(of) => read(&play.session, |session| session.morale(of)),
+            None => Ok(0),
+        })
+    }
+
     /// Gives up, and does not wait. With other players, the party is defeated once all have done so.
     #[pyfunction]
     fn resign() -> PyResult<()> {

@@ -3,7 +3,12 @@
 use std::cell::{Cell, RefCell};
 use std::time::Duration;
 
-use gw_core::{Agent, AgentId, AgentKind, Command, Error, ModelId, Position, Result, Session};
+use gw_api::inventory::{ALL_BAGS, carried_bags};
+use gw_core::{
+    Agent, AgentId, AgentKind, Command, Error, Item, ModelId, Position, Result, Session,
+};
+use gw_data::ITEMS;
+use gw_data::item_kinds::KEYS;
 
 use super::here;
 use crate::Looter;
@@ -49,6 +54,32 @@ pub fn pick_up(session: &Session, item: AgentId, limit: Duration) -> Result<bool
         }
         Ok(true)
     })
+}
+
+// GWA2_ID_Items.au3: ID_TYPE_KEY
+const KEY: u32 = 18;
+const KEY_LIMIT: Duration = Duration::from_secs(20);
+
+/// Lockpicks count as keys in the game too.
+// SharedLootFilter.au3: SharedLootIsKey
+fn is_dungeon_key(item: &Item) -> bool {
+    (item.kind == KEY || KEYS.holds(item.model)) && ITEMS.id("LOCKPICK") != Some(item.model)
+}
+
+/// Picks up the keys in sight, whatever the user's loot settings say: without its key, a dungeon does not go on. Gives whether
+/// the character carries one then. Which door it is for is not known.
+// SharedLootFilter.au3: SharedLootCollectNearbyKey, SharedLootHasDungeonKey. The original leaves the key on the ground if the
+// character carries any other one
+pub fn pick_up_dungeon_keys(session: &Session) -> Result<bool> {
+    for agent in items_on_ground(session, None)? {
+        let item = here(session, |watch| item_of(watch, agent.id))?;
+        if item.is_some_and(|item| is_dungeon_key(&item)) {
+            pick_up(session, agent.id, KEY_LIMIT)?;
+        }
+    }
+    let bags = carried_bags(session, ALL_BAGS)?;
+    let mut items = bags.iter().flat_map(|bag| &bag.items);
+    Ok(items.any(|(_, item)| is_dungeon_key(item)))
 }
 
 /// Lets a bot do something before each step, and remembers its error. For [`Place::has_foes`], the only thing

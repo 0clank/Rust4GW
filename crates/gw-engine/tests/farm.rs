@@ -518,6 +518,25 @@ fn a_bot_can_leave_a_rarity_and_want_an_item_whatever_the_settings_say() {
     assert_eq!(carried(exceptions), [0, 1, 1]);
 }
 
+#[test]
+fn a_dungeon_key_is_picked_up_and_a_lockpick_is_none() {
+    // GWA2_ID_Items.au3: ID_TYPE_KEY. The model is made up
+    let key = Stuff::new(ModelId(7)).kind(18);
+    let lockpicks = || scenario(field().item(at(300.0, 0.0), Stuff::new(IRIS)));
+    let sim = lockpicks()
+        .carries(Stuff::lockpicks(5).kind(18))
+        .at(ms(30_000), move |world| {
+            world.drop_stuff(at(900.0, 0.0), key, None)
+        })
+        .start();
+    let session = session(&sim);
+    assert_eq!(pick_up_dungeon_keys(&session), Ok(false));
+    session.sleep(ms(30_000)).unwrap();
+    assert_eq!(pick_up_dungeon_keys(&session), Ok(true));
+    let carried = |model| sim.world(|world| world.carried(model));
+    assert_eq!((carried(ModelId(7)), carried(IRIS)), (1, 0));
+}
+
 /// Two chests, and an item in each.
 fn chests() -> Sim {
     // GWA2_ID.au3: any chest will do

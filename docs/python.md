@@ -108,7 +108,8 @@ join. An order to a hero that is not there does nothing, its skills are never re
 | `kill_foes()` | Kills the foes around the player, with the skills from 1 to 8, and picks up items |
 
 `walk_and_fight` and `kill_foes` take the options of `fight` in the JSON file: `range`, `timeout`, `chase`, `call_target`,
-`flag_heroes`, `approach_first`, `loot` and `chests`. What you leave out is as in that file. With `until=` they also take a
+`flag_heroes`, `approach_first`, `loot` and `chests`. What you leave out is as in that file. `leave` and `also` are as for
+`gw.items.pick_up_items`. With `until=` they also take a
 function of yours that is asked during and after each skill, and on a walk before each step: once it says yes, they end at once as
 `DONE`. All functions for walking and fighting give back a
 `gw.Ended`: `DONE`, `TIME_LIMIT`, `MAP_CHANGED` or `PARTY_WIPED`.
@@ -145,6 +146,7 @@ until its health has changed once in sight), `energy` (points), `max_energy`, `s
 | `resign()` | Gives up, and does not wait. With other players, the party is defeated once all have done so |
 | `heroes()` | Each `Hero` has `number`, `name` and `agent` |
 | `is_hard_mode()`, `is_party_wiped()` | |
+| `morale(hero)` | Of the player or of a hero, in percent. Below 0 it is a death penalty, down to -60 |
 | `flag_hero(hero, at)`, `unflag_hero(hero)` | Send a hero to a point, and call it back |
 | `flag_party(at)`, `call_all_back()` | The same for all heroes |
 | `spread_heroes(distance)` | Sends each hero to a place of its own beside or behind the player, 260 away if left out |
@@ -175,6 +177,9 @@ until its health has changed once in sight), `energy` (points), `max_energy`, `s
 | `use_item(item)` | Uses one piece. `False` if there is none |
 | `ask_for_bonus_items()` | Sends `/bonus`, and does not wait. Nothing comes if the account has none |
 | `use_consumables()` | Uses the consumables of `use` that are due. Only needed if the script walks with `gw.move.start` alone |
+| `save_consumables(names)` | Saves `"conset"` and `"summoning_stone"` of `use` for later. They are not used until this is called again without them, as `save_consumables([])` |
+| `raise_morale()` | Uses items against the death penalty until nobody has one, if `use` has `"morale"` and the user permits it. `False` if somebody still has one |
+| `pick_up_dungeon_keys()` | Picks up the keys in sight, whatever the loot settings say. `True` if the character carries a key then that is no lockpick |
 | `use_object(at)` | Goes to the lever, door or other object nearest to a point and uses it. Raises `Error` if nothing is there |
 | `drop_bundle()` | Puts down what the player carries in both hands |
 | `equip(item, set)` | Changes to weapon set 1 to 4 and puts an item into it, if it is not there yet. `False` if there is none |
