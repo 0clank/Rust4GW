@@ -6,13 +6,17 @@ use std::time::Duration;
 
 use async_channel::Receiver;
 use gw_core::{ClientId, ClientInfo, Control, Error, Event, Level, Result};
+use gw_json::setup::LOOT_FILE;
 use gw_json::teams::Teams;
-use gw_json::{Allowed, Campaign, Progress, ProgressFile};
+use gw_json::{Allowed, Campaign, Choices, ItemChoices, Progress, ProgressFile};
 
 use crate::bots::{BotFile, BotState, Found};
 use crate::log::Log;
 use crate::player::Player;
-use crate::settings::{self, DistrictChoice, GameChoice, ModeChoice, Settings};
+use crate::runlog;
+use crate::settings::{
+    self, CampaignSettings, DistrictChoice, GameChoice, ModeChoice, Settings, Side,
+};
 use crate::worker::{CampaignJob, Job, Message, News, SharedClients, Workers};
 
 /// What the window is made from.
@@ -36,6 +40,8 @@ pub struct Hub {
     bots: Found,
     bot: Option<PathBuf>,
     is_reading: bool,
+    /// The client whose items are being looked at.
+    looks_at_items: Option<ClientId>,
     settings_problem: Option<String>,
     /// Of the selected character in the selected campaign.
     progress: Progress,
@@ -52,6 +58,8 @@ pub struct StepRow {
     pub is_done: bool,
     /// The campaign goes on here.
     pub is_next: bool,
+    /// The campaign stops after it.
+    pub is_last: bool,
 }
 
 /// A game client in the list.
@@ -68,6 +76,7 @@ pub struct Client {
 struct Run {
     bot: String,
     path: PathBuf,
+    variant: Option<String>,
     /// Counted from 1, for runs that follow each other.
     number: u32,
     /// The user wants no other run after it.
@@ -81,8 +90,10 @@ struct Run {
 
 /// What to play on a client.
 struct Next {
+    /// With the variant.
     bot: String,
     path: PathBuf,
+    variant: Option<String>,
     number: u32,
     /// The user plays already.
     is_taken_over: bool,
@@ -218,6 +229,21 @@ impl Client {
         (!control.is_stopped()).then_some(control)
     }
 
+    fn show_items(&mut self, lines: Result<Vec<String>>) {
+        let mut add = |level, text: String| self.log.add(Duration::ZERO, level, text);
+        match lines {
+            Ok(lines) => {
+                let title = "If the bags were too full for a run now. Nothing was changed:";
+                add(Level::Info, title.into());
+                lines.into_iter().for_each(|line| add(Level::Info, line));
+            }
+            Err(error) => add(
+                Level::Error,
+                format!("The items could not be looked at: {error}"),
+            ),
+        }
+    }
+
     fn close(&mut self) {
         self.is_closed = true;
         // A bot that only waits would not notice
@@ -268,6 +294,7 @@ impl Client {
                     next = Some(Next {
                         bot: bot.clone(),
                         path: std::mem::take(&mut run.path),
+                        variant: run.variant.take(),
                         number: run.number + 1,
                         is_taken_over: run.control.is_taken_over(),
                     });
@@ -306,6 +333,7 @@ impl Hub {
             is_looking: false,
             bots: Found::default(),
             is_reading: false,
+            looks_at_items: None,
             settings_problem,
             progress: Progress::default(),
             progress_problem: None,
@@ -340,6 +368,12 @@ impl Hub {
                 }
                 self.bots = found;
                 self.read_progress();
+            }
+            Message::Items { client, lines } => {
+                self.looks_at_items = None;
+                if let Some(client) = self.client_mut(client) {
+                    client.show_items(lines);
+                }
             }
             Message::Run { client, at, news } => {
                 // Progress is saved with each action
@@ -525,6 +559,70 @@ impl Hub {
         self.save();
     }
 
+    // Items
+
+    /// What may be done with the items in the bags.
+    pub fn items(&self) -> ItemChoices {
+        self.settings.items
+    }
+
+    /// From the next run on.
+    pub fn change_items(&mut self, change: impl FnOnce(&mut ItemChoices)) {
+        change(&mut self.settings.items);
+        self.save();
+    }
+
+    /// The names of the files that can be chosen, and which one is. It is in the list even if it is not there any more.
+    pub fn loot_files(&self) -> Vec<(String, bool)> {
+        let chosen = self.settings.loot_file();
+        let mut names = self.bots.loot_files.clone();
+        if !names.iter().any(|name| name == chosen) {
+            names.insert(0, chosen.to_owned());
+        }
+        if !names.iter().any(|name| name == LOOT_FILE) {
+            names.insert(0, LOOT_FILE.to_owned());
+        }
+        let is_chosen = |name: String| {
+            let is_chosen = name == chosen;
+            (name, is_chosen)
+        };
+        names.into_iter().map(is_chosen).collect()
+    }
+
+    /// From the next run on.
+    pub fn choose_loot_file(&mut self, name: &str) {
+        self.settings.loot_file = (name != LOOT_FILE).then(|| name.to_owned());
+        self.save();
+    }
+
+    /// Not while a bot plays there, which may be changing them.
+    pub fn can_show_items(&self) -> bool {
+        let is_free = |client: &Client| !client.is_running() && !client.is_closed;
+        self.looks_at_items.is_none() && self.client().is_some_and(is_free)
+    }
+
+    /// Writes into the log of the selected client what would happen to each of its items. Only reads, so the real game is
+    /// allowed too.
+    pub fn show_items(&mut self) {
+        let Some(client) = self.client.filter(|_| self.can_show_items()) else {
+            return;
+        };
+        self.looks_at_items = Some(client);
+        let (game, choices) = (self.game(), self.settings.choices());
+        self.workers.show_items(client, game, choices, self.conf());
+    }
+
+    /// Whether each run is written to a file of its own.
+    pub fn writes_runs(&self) -> bool {
+        self.settings.run_log
+    }
+
+    /// From the next run on.
+    pub fn switch_run_log(&mut self) {
+        self.settings.run_log = !self.settings.run_log;
+        self.save();
+    }
+
     pub fn settings_problem(&self) -> Option<&str> {
         self.settings_problem.as_deref()
     }
@@ -545,6 +643,37 @@ impl Hub {
         self.bot = Some(path.into());
         self.asks_to_clear = false;
         self.read_progress();
+    }
+
+    /// The bot as the settings call it.
+    fn key_of(&self, bot: &Path) -> Option<String> {
+        let path = bot.strip_prefix(self.bots_folder()).ok()?;
+        let parts = path.iter().map(|part| part.to_str());
+        Some(parts.collect::<Option<Vec<_>>>()?.join("/"))
+    }
+
+    /// The variant chosen for this bot, if it still has it. `None`: the bot as it is.
+    fn variant_of(&self, bot: &Path) -> Option<&str> {
+        let chosen = self.settings.variants.get(&self.key_of(bot)?)?;
+        let bot = self.bots().iter().find(|one| one.path == bot)?;
+        bot.variants.contains(chosen).then_some(chosen)
+    }
+
+    /// The variant chosen for the selected bot.
+    pub fn variant(&self) -> Option<&str> {
+        self.variant_of(self.bot.as_deref()?)
+    }
+
+    /// From the next run on. `None`: the bot as it is.
+    pub fn choose_variant(&mut self, variant: Option<&str>) {
+        let Some(key) = self.bot.as_deref().and_then(|bot| self.key_of(bot)) else {
+            return;
+        };
+        match variant {
+            Some(variant) => self.settings.variants.insert(key, variant.to_owned()),
+            None => self.settings.variants.remove(&key),
+        };
+        self.save();
     }
 
     fn bots_folder(&self) -> PathBuf {
@@ -611,6 +740,7 @@ impl Hub {
         let campaign = self.bot().and_then(|bot| bot.campaign.as_ref());
         let steps = campaign.map_or(&[][..], |campaign| &campaign.steps);
         let start = self.progress.start();
+        let last = self.campaign_settings().last;
         let next = steps
             .iter()
             .map(|step| step.index)
@@ -620,8 +750,42 @@ impl Hub {
             label: step.label(),
             is_done: self.progress.is_done(&step.path),
             is_next: Some(step.index) == next,
+            is_last: Some(step.index) == last,
         };
         steps.iter().map(row).collect()
+    }
+
+    /// How the selected campaign is played.
+    fn campaign_settings(&self) -> CampaignSettings {
+        let campaign = self.bot().and_then(|bot| bot.campaign.as_ref());
+        let settings = campaign.and_then(|one| self.settings.campaigns.get(&one.name));
+        settings.copied().unwrap_or_default()
+    }
+
+    fn change_campaign(&mut self, change: impl FnOnce(&mut CampaignSettings)) {
+        let campaign = self.bot().and_then(|bot| bot.campaign.as_ref());
+        if let Some(name) = campaign.map(|campaign| campaign.name.clone()) {
+            change(self.settings.campaigns.entry(name).or_default());
+            self.save();
+        }
+    }
+
+    /// The side whose steps are played in the selected campaign.
+    pub fn side(&self) -> Option<Side> {
+        self.campaign_settings().side
+    }
+
+    /// From the next run on. `None`: steps for one side are left out.
+    pub fn choose_side(&mut self, side: Option<Side>) {
+        self.change_campaign(|campaign| campaign.side = side);
+    }
+
+    /// The campaign stops after this step. Chosen again, it does not.
+    // BotsHub-GUI.au3: Stop after step
+    pub fn switch_last_step(&mut self, step: u32) {
+        self.change_campaign(|campaign| {
+            campaign.last = (campaign.last != Some(step)).then_some(step);
+        });
     }
 
     pub fn progress_problem(&self) -> Option<&str> {
@@ -710,15 +874,20 @@ impl Hub {
         if self.why_not_start().is_some() {
             return;
         }
-        let Some((path, name)) = self.bot().map(|bot| (bot.path.clone(), bot.name.clone())) else {
+        let Some(bot) = self.bot() else {
             return;
         };
+        let (path, mut name) = (bot.path.clone(), bot.name.clone());
+        if let Some(variant) = self.variant() {
+            name = format!("{name} ({variant})");
+        }
         let Some(client) = self.client else {
             return;
         };
         let next = Next {
             bot: name,
             path: path.clone(),
+            variant: self.variant().map(str::to_owned),
             number: 1,
             is_taken_over: false,
         };
@@ -734,8 +903,13 @@ impl Hub {
     fn campaign_job(&self, id: ClientId, bot: &Path) -> Option<CampaignJob> {
         let bot = self.bots().iter().find(|one| one.path == bot)?;
         let client = self.clients.iter().find(|client| client.id == id)?;
+        let campaign = bot.campaign.clone()?;
+        let settings = self.settings.campaigns.get(&campaign.name).copied();
+        let settings = settings.unwrap_or_default();
         Some(CampaignJob {
-            campaign: bot.campaign.clone()?,
+            campaign,
+            side: settings.side.map(Into::into),
+            last: settings.last,
             character: client.character.clone()?,
             progress: self.progress_file(),
         })
@@ -747,14 +921,23 @@ impl Hub {
             control.take_over();
         }
         let campaign = self.campaign_job(id, &next.path);
+        let choices = Choices {
+            variant: next.variant.clone(),
+            ..self.settings.choices()
+        };
+        let client = self.clients.iter().find(|client| client.id == id);
+        let folder = self.parts.home.join(runlog::FOLDER);
         let job = Job {
+            name: next.bot.clone(),
+            character: client.and_then(|client| client.character.clone()),
+            log_folder: self.settings.run_log.then_some(folder),
             client: id,
             clients: self.game(),
             game: self.settings.game,
             bot: next.path.clone(),
             campaign,
             player: self.parts.player.clone(),
-            choices: self.settings.choices(),
+            choices,
             conf: self.conf(),
             control: control.clone(),
             is_repeat: next.number > 1,
@@ -765,6 +948,7 @@ impl Hub {
         client.run = Some(Run {
             bot: next.bot,
             path: next.path,
+            variant: next.variant,
             number: next.number,
             is_last: false,
             control,

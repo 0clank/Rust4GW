@@ -21,6 +21,8 @@ pub struct BotFile {
     pub start: Option<String>,
     /// It brings the user's own team.
     pub has_own_team: bool,
+    /// Names of its variants.
+    pub variants: Vec<String>,
     pub campaign: Option<Campaign>,
     pub state: BotState,
     /// The reasons for the state, if it is not ready.
@@ -43,6 +45,8 @@ pub struct Found {
     pub bots: Vec<BotFile>,
     /// The user's own.
     pub teams: Teams,
+    /// Names of the files with loot settings that the user has, sorted.
+    pub loot_files: Vec<String>,
     pub problems: Vec<String>,
 }
 
@@ -106,6 +110,19 @@ pub fn find(folder: &Path, now: SystemTime) -> Found {
     found
 }
 
+/// The names of the files with loot settings in this folder, without their ending. If it does not exist, there are none.
+// BotsHub-GUI.au3: FillConfigurationCombo
+pub fn loot_files(folder: &Path) -> Vec<String> {
+    let files = std::fs::read_dir(folder).into_iter().flatten().flatten();
+    let paths = files.map(|file| file.path());
+    let paths = paths.filter(|path| path.extension().is_some_and(|end| end == "json"));
+    let mut names: Vec<_> = paths
+        .filter_map(|path| Some(path.file_stem()?.to_str()?.to_owned()))
+        .collect();
+    names.sort_by_key(|name| name.to_lowercase());
+    names
+}
+
 /// The steps, put together.
 fn campaigns(steps: Vec<(PathBuf, Vec<Mistake>)>) -> Vec<BotFile> {
     let paths = steps.iter().map(|(path, _)| path.clone());
@@ -124,6 +141,7 @@ fn campaigns(steps: Vec<(PathBuf, Vec<Mistake>)>) -> Vec<BotFile> {
             start: None,
             // CampaignStory.au3: CampaignStoryPlayFile
             has_own_team: true,
+            variants: Vec::new(),
             state: match problems.is_empty() {
                 true => BotState::Ready,
                 false => BotState::Mistakes,
@@ -150,6 +168,7 @@ fn read(path: PathBuf, now: SystemTime) -> Read {
         duration: None,
         start: None,
         has_own_team: false,
+        variants: Vec::new(),
         campaign: None,
         state: BotState::Mistakes,
         problems: Vec::new(),
@@ -180,6 +199,8 @@ fn read(path: PathBuf, now: SystemTime) -> Read {
         Content::Bot(content) => {
             bot.has_own_team = content.party.team == Team::User;
             bot.name = content.name;
+            let variants = content.variants.into_iter();
+            bot.variants = variants.map(|variant| variant.name).collect();
             bot.category = content.category;
             bot.description = content.description;
             bot.duration = Some(content.duration);

@@ -1,10 +1,13 @@
 //! Personal settings, in `conf/window.json`. Not in git.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use gw_api::travel::Districts;
 use gw_core::{Difficulty, District};
-use gw_json::{Allowed, Choices};
+use gw_json::format::Faction;
+use gw_json::setup::LOOT_FILE;
+use gw_json::{Allowed, Choices, ItemChoices};
 use serde::{Deserialize, Serialize};
 
 /// Which game the window looks at.
@@ -106,6 +109,34 @@ fn utc_offset() -> Option<i32> {
     Some(zone.to_offset(jiff::Timestamp::now()).seconds() / 60)
 }
 
+/// The side of a character in Factions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Side {
+    Luxon,
+    Kurzick,
+}
+
+impl From<Side> for Faction {
+    fn from(side: Side) -> Self {
+        match side {
+            Side::Luxon => Self::Luxon,
+            Side::Kurzick => Self::Kurzick,
+        }
+    }
+}
+
+/// How a campaign is played.
+// RecordedBots.au3: CampaignSetSetting
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CampaignSettings {
+    /// `None`: steps for one side are left out.
+    pub side: Option<Side>,
+    /// The campaign stops after the step with this index.
+    pub last: Option<u32>,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -121,10 +152,22 @@ pub struct Settings {
     /// The consumables that bots may use.
     // BotsHub.au3: run.use_consets, run.use_legionnaire, run.consume_consumables
     pub allowed: Allowed,
+    /// What may be done with the items in the bags.
+    pub items: ItemChoices,
+    /// The name of a file in `conf/loot`. `None`: the default one.
+    // BotsHub.au3: main.loot_configuration
+    pub loot_file: Option<String>,
+    /// The variant chosen for a bot, by its path from the folder `bots` on.
+    pub variants: BTreeMap<String, String>,
+    /// By the name of the campaign.
+    pub campaigns: BTreeMap<String, CampaignSettings>,
+    /// Write a file for each run.
+    // BotsHub.au3: run.debug_log
+    pub run_log: bool,
 }
 
 impl Settings {
-    /// For the next run, without the teams and loot settings: they have files of their own.
+    /// For the next run, without the variant, the teams and what is in the file of the loot settings.
     pub fn choices(&self) -> Choices {
         let mode = match self.mode {
             ModeChoice::Normal => Difficulty::Normal,
@@ -132,8 +175,16 @@ impl Settings {
         };
         Choices {
             allowed: self.allowed,
+            items: self.items,
+            loot_file: self.loot_file().to_owned(),
             ..Choices::new(self.district.districts(), mode)
         }
+    }
+}
+
+impl Settings {
+    pub fn loot_file(&self) -> &str {
+        self.loot_file.as_deref().unwrap_or(LOOT_FILE)
     }
 }
 

@@ -13,11 +13,12 @@ use gw_core::{
     Bot, ClientId, ClientInfo, Clients, Command, Difficulty, District, Error, Game, Level, MapId,
     Position, Profession, Result, Session,
 };
-use gw_sim::{Character, Ground, Happened, Map, Scenario, Sim, SimClients, demo, ms};
+use gw_sim::{Character, Ground, Happened, Map, Scenario, Sim, SimClients, Stuff, demo, ms};
 
 use gw_api::travel::Districts;
+use gw_engine::{InventoryRules, LootRules, Permitted};
 use gw_json::teams::Teams;
-use gw_json::{Allowed, Choices};
+use gw_json::{Allowed, Choices, ItemChoices};
 use gw_python::lines::End;
 use gw_python::{Played, Program, Said, Told};
 
@@ -25,7 +26,7 @@ use crate::bots::{self, BotState};
 use crate::hub::{Hub, Parts, Status};
 use crate::log::Log;
 use crate::player::{self, Player};
-use crate::settings::{DistrictChoice, GameChoice, ModeChoice};
+use crate::settings::{DistrictChoice, GameChoice, ModeChoice, Side};
 use crate::worker::Message;
 
 const ONE: ClientId = ClientId(1);
@@ -415,8 +416,32 @@ fn the_choices_of_the_user_reach_the_bot_and_are_kept() {
     window.hub.choose_mode(ModeChoice::Normal);
     window.hub.choose_district(DistrictChoice::Polish);
     window.hub.change_allowed(|allowed| allowed.conset = true);
+    window.hub.change_items(|items| items.permitted.sell = true);
+    let loot = window.home.0.join("conf/loot");
+    fs::create_dir_all(&loot).unwrap();
+    fs::write(
+        loot.join("Mine.json"),
+        r#"{"Pick up items": {"Gold": true}, "Sell items": {"Keys": true}}"#,
+    )
+    .unwrap();
+    window.hub.read_bots();
+    window.hear_until(|hub| hub.loot_files().len() == 2);
+    let is_chosen = |hub: &Hub| hub.loot_files().into_iter().map(|(_, is_chosen)| is_chosen);
+    assert_eq!(is_chosen(&window.hub).collect::<Vec<_>>(), [true, false]);
+    window.hub.choose_loot_file("Mine");
+    window.select_bot("vanquishes/mount_qinkai.json");
+    window.hub.choose_variant(Some("Normal mode"));
     window.hub.start();
     window.hear_until_end();
+    assert_eq!(window.log()[0], "Mount Qinkai (Normal mode) begins");
+    let items = ItemChoices {
+        permitted: Permitted {
+            sell: true,
+            ..Permitted::default()
+        },
+        ..ItemChoices::default()
+    };
+    let ticked = |name: &str| [(name.to_owned(), true)];
     let allowed = Allowed {
         conset: true,
         ..Allowed::default()
@@ -424,12 +449,24 @@ fn the_choices_of_the_user_reach_the_bot_and_are_kept() {
     let expected = Choices {
         teams,
         allowed,
+        items,
+        loot_file: "Mine".into(),
+        loot: LootRules::new(ticked("Gold")),
+        item_rules: InventoryRules::new(ticked("Sell items.Keys")),
+        variant: Some("Normal mode".into()),
         ..Choices::new(Districts::One(District::Polish), Difficulty::Normal)
     };
     assert_eq!(*made.lock().unwrap(), [expected]);
 
     window.hub.switch_repeat();
-    let window = Window::open_in(window.home, bot, &[&sim]);
+    let mut window = Window::open_in(window.home, bot, &[&sim]);
+    window.hear_until(|hub| !hub.bots().is_empty());
+    assert_eq!(window.hub.variant(), Some("Normal mode"));
+    // Each bot has its own
+    window.select_bot(READY_BOT);
+    assert_eq!(window.hub.variant(), None);
+    assert_eq!(window.hub.items(), items);
+    assert_eq!(is_chosen(&window.hub).collect::<Vec<_>>(), [false, true]);
     assert_eq!(window.hub.mode(), ModeChoice::Normal);
     assert_eq!(window.hub.district(), DistrictChoice::Polish);
     assert_eq!(window.hub.allowed(), allowed);
@@ -684,7 +721,7 @@ fn bot_files_in_every_state() {
         bots,
         [
             ("Farms", "Warden", BotState::Python),
-            ("Vanquish", "Mount Qinkai", BotState::NotBuiltYet),
+            ("Vanquish", "Mount Qinkai", BotState::Ready),
             ("Vanquish", "Mount Qinkai, first group", BotState::Ready),
             ("With mistakes", "misspelled", BotState::Mistakes),
         ]
@@ -694,7 +731,7 @@ fn bot_files_in_every_state() {
         let places = problems.map(|problem| (problem.line, problem.place.as_str()));
         places.collect::<Vec<_>>()
     };
-    assert_eq!(places(1), [(Some(14), "variants")]);
+    assert_eq!(found.bots[1].variants, ["Normal mode"]);
     assert_eq!(places(3), [(Some(7), "start"), (Some(10), "actions[0].at")]);
 }
 
@@ -736,10 +773,6 @@ fn only_a_ready_bot_can_be_started() {
     let mut window = Window::open(player::json(), &[&sim]);
     for (bot, reason) in [
         ("farms/misspelled.json", "The bot file has mistakes."),
-        (
-            "vanquishes/mount_qinkai.json",
-            "The bot uses parts that are not built yet.",
-        ),
         (
             "farms/warden.json",
             "Python bots need the program gw-python next to this one.",
@@ -997,6 +1030,121 @@ fn steps_that_cannot_be_played_say_why() {
     assert_eq!(problems.len(), 1);
     assert!(problems[0].file.ends_with("0002_EotN_All_Second.json"));
     assert!(found.bots[1].problems[0].reason.contains("name"));
+}
+
+#[test]
+fn a_campaign_stops_after_the_chosen_step_and_plays_the_chosen_side() {
+    let sim = campaign_game().start();
+    let home = Home::new()
+        .with_step("0001_Factions_All_First.json", LEAVE)
+        .with_step("0002_Factions_Kurzick_Kurzick side.json", LEAVE)
+        .with_step("0002_Factions_Luxon_Luxon side.json", NO_WAY)
+        .with_step("0003_Factions_All_Third.json", NO_WAY);
+    let mut window = Window::open_in(home, player::json(), &[&sim]);
+    window.hear_until(|hub| hub.client().is_some() && !hub.bots().is_empty());
+    window.select_bot("campaign/Factions");
+    window.hub.choose_side(Some(Side::Kurzick));
+    window.hub.switch_last_step(1);
+    window.hub.switch_last_step(2);
+    window.hub.start();
+    window.hear_until_end();
+    assert_eq!(window.status(), Status::Finished, "{:?}", window.log());
+    let shown = |window: &Window| -> Vec<_> {
+        let steps = window.hub.steps().into_iter();
+        steps
+            .map(|step| (step.is_done, step.is_next, step.is_last))
+            .collect()
+    };
+    // Both files of the step are its row
+    let expected = [
+        (true, false, false),
+        (true, false, true),
+        (false, false, true),
+        (false, true, false),
+    ];
+    assert_eq!(shown(&window), expected);
+
+    // Chosen again, it does not stop there. The choice is kept
+    window.hub.switch_last_step(2);
+    let mut window = Window::open_in(window.home, player::json(), &[&sim]);
+    window.hear_until(|hub| hub.client().is_some() && !hub.bots().is_empty());
+    window.select_bot("campaign/Factions");
+    assert_eq!(window.hub.side(), Some(Side::Kurzick));
+    assert!(shown(&window).iter().all(|(.., is_last)| !is_last));
+}
+
+#[test]
+fn what_would_happen_to_the_items_is_shown_and_nothing_is_done() {
+    let sim = field().carries(Stuff::lockpicks(3)).start();
+    let home = Home::new();
+    let (hub, messages) = Hub::new(Parts {
+        home: home.0.clone(),
+        simulated: Arc::new(SimClients::new()),
+        // It only reads, so it is allowed there before bots are
+        real: Arc::new(SimClients::new().with(Some("Tester"), sim.clone())),
+        player: player::json(),
+    });
+    let mut window = Window {
+        hub,
+        messages,
+        real: Arc::default(),
+        home,
+    };
+    assert!(!window.hub.can_show_items());
+    window.hub.choose_game(GameChoice::Real);
+    window.hub.look_for_clients();
+    window.hear_until(|hub| hub.client().is_some());
+    window.hub.show_items();
+    assert!(!window.hub.can_show_items());
+    window.hear_until(Hub::can_show_items);
+    let lockpicks = window
+        .log()
+        .into_iter()
+        .filter(|line| line.contains("Lockpick"));
+    assert_eq!(lockpicks.count(), 1, "{:?}", window.log());
+    assert_eq!(sim.commands(), []);
+
+    // An error is said, and it can be tried again
+    sim.world(|world| world.close_client());
+    window.hub.show_items();
+    window.hear_until(Hub::can_show_items);
+    assert!(
+        window
+            .log()
+            .last()
+            .unwrap()
+            .contains("could not be looked at")
+    );
+}
+
+#[test]
+fn a_run_is_written_to_a_file_only_if_the_user_wants_it() {
+    let sim = field().start();
+    let bot = plays(|session: &Session| {
+        session.info("Tester 0 has arrived");
+        session.sleep(ms(1_000))
+    });
+    let mut window = Window::open(bot, &[&sim]);
+    window.hub.start();
+    window.hear_until_end();
+    let folder = window.home.0.join("logs/runs");
+    assert!(!folder.exists());
+
+    window.hub.switch_run_log();
+    window.hub.start();
+    window.hear_until_end();
+    let files: Vec<_> = fs::read_dir(&folder).unwrap().collect();
+    assert_eq!(files.len(), 1);
+    let written = fs::read_to_string(files[0].as_ref().unwrap().path()).unwrap();
+    let texts: Vec<_> = written.lines().map(|line| line[14..].trim()).collect();
+    let expected = [
+        "RUN      Mount Qinkai, first group",
+        "BEGIN",
+        "MAP      1 Gladiators Arena",
+        "INFO     <character> has arrived",
+        "END      finished",
+    ];
+    assert_eq!(texts, expected);
 }
 
 /// Another program than this one: the test below starts it as if it was `gw-python`.
