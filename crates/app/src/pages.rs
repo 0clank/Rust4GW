@@ -6,8 +6,10 @@ use gpui::{Context, Div, div, prelude::*, px, rgb};
 use gw_json::{ItemChoices, Mistake};
 
 use crate::bots::{BotFile, BotState};
-use crate::hub::{Hub, StepRow};
+use crate::hub::{Hub, Status, StepRow};
+use crate::log::clock;
 use crate::settings::{DistrictChoice, GameChoice, ModeChoice, Side};
+use crate::steps::{self, State};
 use crate::style::{self, Look, button, choice, choices, heading, row, setting, small, switch};
 use crate::view::{HubView, Page};
 
@@ -21,7 +23,7 @@ impl HubView {
         page()
             .child(about(bot))
             .children(self.variants(bot, cx))
-            .when(bot.campaign.is_some(), |page| page.child(self.campaign(cx)))
+            .when(bot.campaign.is_some(), |page| page.child(self.side(cx)))
     }
 
     pub fn build_page(&self, cx: &Context<Self>) -> Div {
@@ -94,7 +96,7 @@ impl HubView {
         Some(part().child(heading("Variant")).child(choices))
     }
 
-    fn campaign(&self, cx: &Context<Self>) -> Div {
+    fn side(&self, cx: &Context<Self>) -> Div {
         let sides = [
             ("no-side", "None", None),
             ("luxon", "Luxon", Some(Side::Luxon)),
@@ -104,12 +106,36 @@ impl HubView {
             choice(id, label, self.hub.side() == side, true)
                 .on_click(Self::on_press(cx, move |hub| hub.choose_side(side)))
         });
-        let sides = setting(
+        setting(
             "Side in Factions",
             "Steps for only one side are left out unless it is chosen here.",
             choices().flex_none().children(sides),
-        );
+        )
+    }
 
+    // The steps
+
+    pub fn steps_page(&self, cx: &Context<Self>) -> Div {
+        let Some(bot) = self.hub.stepping() else {
+            return page().child(small("Choose a bot in the list to see its steps."));
+        };
+        let page = page().child(title(&bot.name));
+        let Some(walk) = self.hub.walk() else {
+            return page.child(self.campaign(cx));
+        };
+        let rows = walk.rows();
+        let note = match (walk.is_complete(), rows.is_empty()) {
+            (true, _) => None,
+            (false, true) => Some("The steps show up here as soon as the bot reports them."),
+            (false, false) => Some("More steps show up here while the bot runs."),
+        };
+        let status = self.hub.client().map(|client| client.status());
+        let rows = rows.into_iter().map(|step| bot_step(step, status.as_ref()));
+        page.child(div().flex().flex_col().children(rows))
+            .children(note.map(small))
+    }
+
+    fn campaign(&self, cx: &Context<Self>) -> Div {
         let label = match self.hub.asks_to_clear() {
             true => "Press again to clear",
             false => "Clear checkmarks",
@@ -134,7 +160,6 @@ impl HubView {
         let rows = steps.into_iter().enumerate();
         let rows = rows.map(|(place, step)| Self::step(place, step, cx));
         part()
-            .child(sides)
             .child(title)
             .child(small(
                 "Press a step to go on with it. The campaign stops by itself after a step marked with \"Stop after\".",
@@ -388,6 +413,59 @@ fn title(text: impl Into<gpui::SharedString>) -> Div {
         .text_xl()
         .text_color(rgb(style::STRONG))
         .child(text.into())
+}
+
+/// A step of a bot. Unlike those of a campaign, a run cannot begin with it.
+fn bot_step(step: steps::Row, status: Option<&Status>) -> Div {
+    let (word, color) = match (step.state, status) {
+        (State::Open, _) => ("", style::MUTED),
+        (State::Done, _) => ("Done", style::GREEN),
+        (State::LeftOut, _) => ("Left out", style::MUTED),
+        (State::Now, Some(Status::Failed | Status::Closed)) => ("Failed here", style::RED),
+        (State::Now, Some(Status::Stopped)) => ("Stopped here", style::AMBER),
+        (State::Now, _) => ("Now", style::BLUE),
+    };
+    let is_now = step.state == State::Now;
+    let text = match step.state {
+        State::Now => style::STRONG,
+        State::Done => style::TEXT,
+        State::Open | State::LeftOut => style::MUTED,
+    };
+    div()
+        .flex_none()
+        .min_h(px(30.))
+        .px_2()
+        .flex()
+        .items_center()
+        .gap_3()
+        .border_l_2()
+        .border_color(gpui::transparent_black())
+        .when(is_now, |this| {
+            this.border_color(rgb(color)).bg(rgb(style::RAISED))
+        })
+        .child(
+            div()
+                .flex_none()
+                .w(px(20.))
+                .text_color(rgb(style::MUTED))
+                .child(step.number.to_string()),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .text_color(rgb(text))
+                .child(step.name),
+        )
+        .children(step.took.map(|took| small(clock(took)).flex_none()))
+        .child(
+            div()
+                .flex_none()
+                .w(px(80.))
+                .text_xs()
+                .text_color(rgb(color))
+                .child(word),
+        )
 }
 
 /// What the bot does, and why it cannot be started.

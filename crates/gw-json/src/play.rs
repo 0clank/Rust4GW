@@ -111,7 +111,7 @@ impl<'a> Run<'a> {
             self.session.report(Event::Step {
                 number: index + 1,
                 total: self.bot.actions.len(),
-                name: text(action),
+                name: step_name(action),
             });
             index = self.perform(index, action)?;
             self.stage.previous = Some(action.clone());
@@ -206,7 +206,7 @@ impl<'a> Run<'a> {
 
     /// Plays an action, again after each death, and gives the index of the next one.
     fn perform(&mut self, index: usize, action: &Action) -> Result<usize> {
-        let place = format!("action {} ({})", index + 1, text(action));
+        let place = format!("action {} ({})", index + 1, step_name(action));
         let before = self.stage.loaded_map()?;
         loop {
             // LuxonMountQinkai.au3: CheckStuck before every point
@@ -278,7 +278,7 @@ impl<'a> Run<'a> {
                 "the player came to {} during action {} ({})",
                 map_name(map),
                 index + 1,
-                text(action)
+                step_name(action)
             ))),
         }
     }
@@ -369,7 +369,8 @@ fn ends_run(error: &Error) -> bool {
 
 /// The action as the user sees it.
 // CampaignStory.au3: CampaignStoryActionText
-fn text(action: &Action) -> String {
+/// What an action is called when the bot reports it as a step.
+pub fn step_name(action: &Action) -> String {
     let text = action.note.as_deref().unwrap_or(action.kind.name());
     match action.kind.leads_to() {
         Some(map) => format!("{text}, {}", map_name(map)),

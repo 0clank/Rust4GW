@@ -8,11 +8,27 @@ use gw_core::Level;
 /// Older lines are dropped: a bot may run for days.
 const MOST_LINES: usize = 5_000;
 
+/// What a line is about, for its colour.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    /// Something the bot says.
+    Message(Level),
+    /// A run begins.
+    Begin,
+    Step,
+    /// An answer to an NPC.
+    Answer,
+    /// The user and the bot take turns.
+    Turn,
+    Finished,
+    Stopped,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Line {
     /// Time since the bot began.
     pub at: Duration,
-    pub level: Level,
+    pub kind: Kind,
     pub text: String,
 }
 
@@ -23,14 +39,14 @@ pub struct Log {
 }
 
 impl Log {
-    pub fn add(&mut self, at: Duration, level: Level, text: impl Into<String>) {
+    pub fn add(&mut self, at: Duration, kind: Kind, text: impl Into<String>) {
         if self.lines.len() == MOST_LINES {
             self.lines.pop_front();
             self.dropped += 1;
         }
         self.lines.push_back(Line {
             at,
-            level,
+            kind,
             text: text.into(),
         });
     }

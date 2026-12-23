@@ -14,7 +14,7 @@ use gw_core::{ClientId, Level};
 
 use crate::hub::{Client, Hub};
 use crate::list::BotList;
-use crate::log::{Line, clock};
+use crate::log::{Kind, Line, clock};
 use crate::search::Search;
 use crate::settings::GameChoice;
 use crate::style::{self, Look, button, choice, heading, hint, pressable, row, small, switch};
@@ -35,11 +35,12 @@ const LOOK_AGAIN: Duration = Duration::from_secs(2);
 /// A bot that does not stop does not keep the window open longer than this.
 const LAST_WAIT: Duration = Duration::from_secs(3);
 
-/// What the right side shows. The first three belong to the selected character, the others are for all of them.
+/// What the right side shows. The first four belong to the selected character, the others are for all of them.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Page {
     Bot,
     Build,
+    Steps,
     Log,
     Settings,
     Items,
@@ -426,9 +427,9 @@ impl HubView {
         }
     }
 
-    /// The builds stay open, so that those of several bots can be looked through.
+    /// The builds and the steps stay open, so that those of several bots can be looked through.
     fn show_bot(&mut self) {
-        if self.page != Page::Build {
+        if !matches!(self.page, Page::Build | Page::Steps) {
             self.page = Page::Bot;
         }
     }
@@ -607,6 +608,7 @@ impl HubView {
             false => &[
                 ("page-bot", "Bot", Page::Bot),
                 ("page-build", "Build", Page::Build),
+                ("page-steps", "Steps", Page::Steps),
                 ("page-log", "Log", Page::Log),
             ],
         };
@@ -632,6 +634,11 @@ impl HubView {
             Page::Log => return self.log_page(cx).into_any_element(),
             Page::Bot => (format!("bot page {}", bot()), self.bot_page(cx)),
             Page::Build => (format!("build page {}", bot()), self.build_page(cx)),
+            Page::Steps => {
+                let bot = self.hub.stepping();
+                let bot = bot.map_or(String::new(), |bot| bot.path.display().to_string());
+                (format!("steps page {bot}"), self.steps_page(cx))
+            }
             Page::Settings => ("settings page".into(), self.settings_page(cx)),
             Page::Items => ("items page".into(), self.items_page(cx)),
         };
@@ -665,7 +672,7 @@ impl HubView {
             cx.processor(|this, index, _, _| {
                 let line = this.hub.client().and_then(|client| client.log.get(index));
                 // Left out ones have no height
-                line.filter(|line| this.show_debug || line.level > Level::Debug)
+                line.filter(|line| this.show_debug || line.kind != Kind::Message(Level::Debug))
                     .map_or_else(div, log_line)
                     .into_any_element()
             }),
@@ -820,11 +827,18 @@ fn note(text: String) -> AnyElement {
 }
 
 fn log_line(line: &Line) -> Div {
-    let (word, color) = style::level(line.level);
+    let (word, color) = style::log_kind(line.kind);
+    let is_problem = matches!(line.kind, Kind::Message(Level::Warning | Level::Error));
+    let is_main = matches!(line.kind, Kind::Begin | Kind::Step | Kind::Finished);
     div()
         .w_full()
         .px_4()
         .py_0p5()
+        .border_l_2()
+        .border_color(gpui::transparent_black())
+        .when(is_problem || is_main, |this| this.border_color(rgb(color)))
+        .when(is_problem, |this| this.bg(gpui::rgba(color << 8 | 0x1c)))
+        .when(line.kind == Kind::Begin, |this| this.pt_2())
         .flex()
         .gap_2()
         .text_color(rgb(color))

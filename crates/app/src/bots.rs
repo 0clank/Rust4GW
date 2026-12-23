@@ -9,6 +9,7 @@ use gw_json::teams::Teams;
 use gw_json::{Campaign, Content, Mistake, StepFile, read_file};
 
 use crate::builds::Builds;
+use crate::steps::Plan;
 
 /// A bot file, in whatever state it is, or a campaign.
 #[derive(Clone, Debug, PartialEq)]
@@ -27,6 +28,8 @@ pub struct BotFile {
     pub variants: Vec<String>,
     /// First those of the bot as it is, then those of each variant. Empty for a campaign.
     pub builds: Vec<Builds>,
+    /// The steps, in the same order.
+    pub plans: Vec<Plan>,
     pub campaign: Option<Campaign>,
     pub state: BotState,
     /// The reasons for the state, if it is not ready.
@@ -147,6 +150,7 @@ fn campaigns(steps: Vec<(PathBuf, Vec<Mistake>)>) -> Vec<BotFile> {
             has_own_team: true,
             variants: Vec::new(),
             builds: Vec::new(),
+            plans: Vec::new(),
             state: match problems.is_empty() {
                 true => BotState::Ready,
                 false => BotState::Mistakes,
@@ -175,6 +179,7 @@ fn read(path: PathBuf, now: SystemTime) -> Read {
         has_own_team: false,
         variants: Vec::new(),
         builds: Vec::new(),
+        plans: Vec::new(),
         campaign: None,
         state: BotState::Mistakes,
         problems: Vec::new(),
@@ -205,12 +210,11 @@ fn read(path: PathBuf, now: SystemTime) -> Read {
         Content::Bot(content) => {
             bot.has_own_team = content.party.team == Team::User;
             let variants = content.variants.iter().map(|variant| &variant.bot);
-            bot.builds = [&content]
-                .into_iter()
-                .map(|bot| &**bot)
-                .chain(variants)
-                .map(Builds::of)
-                .collect();
+            let folder = bot.path.parent().unwrap_or(Path::new(""));
+            let all = [&content].into_iter().map(|bot| &**bot).chain(variants);
+            (bot.builds, bot.plans) = all
+                .map(|one| (Builds::of(one), Plan::of(one, folder)))
+                .unzip();
             bot.name = content.name;
             let variants = content.variants.into_iter();
             bot.variants = variants.map(|variant| variant.name).collect();
