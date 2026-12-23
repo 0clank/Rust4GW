@@ -8,6 +8,7 @@ pub mod consumables;
 pub mod faction;
 pub mod gold;
 pub mod inventory;
+pub mod item_stats;
 pub mod items;
 pub mod map;
 pub mod npc;
