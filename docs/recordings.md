@@ -1,7 +1,7 @@
 # Recordings and the skill file
 
-Both are made on the user's PC, only by reading the game. They are the base for the planned MCP server in `apps/mcp`, which will give an AI
-short summaries of them, never the whole files.
+Both are made on the user's PC, only by reading the game. The MCP server (`mcp.md`) gives an AI short
+summaries of them, never the whole files.
 
 ## Record a run
 

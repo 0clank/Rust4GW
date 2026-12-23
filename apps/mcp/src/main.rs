@@ -1,9 +1,15 @@
-//! Will be the MCP server that lets an AI look at runs and builds. So far it records what happens in a running game while the
-//! user plays, and saves its skills. It only reads and changes nothing in the game.
+//! The MCP server that lets an AI look at runs, bots and builds, and two programs that prepare files for it: one records what
+//! happens in a running game while the user plays, the other saves its skills. The server never touches the game, and the others
+//! only read.
+
+mod bots;
+mod builds;
+mod runs;
+mod server;
 
 use std::fs::{self, File};
 use std::io::BufWriter;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -11,47 +17,68 @@ use gw_api::clients::{self, GameClients};
 use gw_core::{ClientId, ClientInfo, Clients, Error, Game, Result};
 use gw_record::{EVERY, FOLDER, Recorder, skills};
 
-const USAGE: &str = "mcp record [CLIENT] [--minutes N]
+const USAGE: &str = "mcp serve [FOLDER]
+mcp record [CLIENT] [--minutes N]
 mcp skills [CLIENT]
 
+  serve        the MCP server, for an AI program to start. FOLDER is that of Rust4GW, with bots, data and logs in it.
+               The current one if you do not say
   record       records until you press Ctrl+C, or for N minutes. 120 if you do not say
   skills       saves all skills of the game to data/skills.json
   CLIENT       process ID of the game client, needed if several are running";
 
+/// What to do.
+enum Task {
+    Serve(PathBuf),
+    Record(Options),
+    Skills(Options),
+}
+
 struct Options {
-    skills: bool,
     client: Option<ClientId>,
     minutes: u64,
 }
 
-fn options(mut arguments: impl Iterator<Item = String>) -> Option<Options> {
+fn task(mut arguments: impl Iterator<Item = String>) -> Option<Task> {
+    let name = arguments.next()?;
+    if name == "serve" {
+        let folder = arguments.next().unwrap_or(".".into());
+        return arguments
+            .next()
+            .is_none()
+            .then(|| Task::Serve(folder.into()));
+    }
     let mut options = Options {
-        skills: match arguments.next()?.as_str() {
-            "record" => false,
-            "skills" => true,
-            _ => return None,
-        },
         client: None,
         minutes: 120,
     };
     while let Some(argument) = arguments.next() {
-        if argument == "--minutes" && !options.skills {
+        if argument == "--minutes" && name == "record" {
             options.minutes = u64::min(arguments.next()?.parse().ok()?, 24 * 60);
         } else {
             options.client = Some(ClientId(argument.parse().ok()?));
         }
     }
-    Some(options)
+    match name.as_str() {
+        "record" => Some(Task::Record(options)),
+        "skills" => Some(Task::Skills(options)),
+        _ => None,
+    }
 }
 
 fn main() -> ExitCode {
-    let Some(options) = options(std::env::args().skip(1)) else {
+    let Some(task) = task(std::env::args().skip(1)) else {
         eprintln!("{USAGE}");
         return ExitCode::FAILURE;
     };
-    let result = match options.skills {
-        true => save_skills(&options),
-        false => record(&options),
+    let result = match task {
+        Task::Serve(folder) if !folder.join("bots").is_dir() => Err(Error::Failed(format!(
+            "there is no folder bots in {}",
+            folder.display()
+        ))),
+        Task::Serve(folder) => server::serve(&folder),
+        Task::Record(options) => record(&options),
+        Task::Skills(options) => save_skills(&options),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,

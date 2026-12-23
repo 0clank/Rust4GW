@@ -4,51 +4,51 @@ use std::io::Write;
 
 use gw_core::{Error, Result, SkillDetails, SkillId};
 use gw_data::{AttributeId, SKILLS, skills};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// In the folder of the program. Git ignores it.
 pub const FILE: &str = "data/skills.json";
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 struct File {
-    format: &'static str,
+    format: String,
     version: u32,
-    skills: Vec<Line>,
+    skills: Vec<Saved>,
 }
 
 /// Fields that end in `_id` or `_bits` are as the game has them. Pairs are the values at the ranks 0 and 15 of the attribute.
-#[derive(Serialize)]
-struct Line {
-    id: u32,
-    name: Option<&'static str>,
-    elite: bool,
-    profession: Option<&'static str>,
-    attribute: Option<&'static str>,
-    campaign_id: u32,
-    type_id: u32,
-    energy: u32,
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Saved {
+    pub id: u32,
+    pub name: Option<String>,
+    pub elite: bool,
+    pub profession: Option<String>,
+    pub attribute: Option<String>,
+    pub campaign_id: u32,
+    pub type_id: u32,
+    pub energy: u32,
     /// In points, 25 for each strike.
-    adrenaline: u32,
-    sacrifice: u8,
-    overcast: u8,
+    pub adrenaline: u32,
+    pub sacrifice: u8,
+    pub overcast: u8,
     /// Seconds.
-    activation: f32,
-    aftercast: f32,
-    recharge: u64,
-    weapon_bits: u32,
-    target_id: u8,
-    combo_id: u8,
-    combo_needs_bits: u32,
-    condition_bits: u32,
-    inflicts_bits: u32,
-    effect_bits: u32,
-    special_bits: u32,
-    title_id: u16,
-    pvp_id: u32,
-    duration: (u32, u32),
-    scale: Option<(u32, u32)>,
-    bonus: Option<(u32, u32)>,
-    area: Option<f32>,
+    pub activation: f32,
+    pub aftercast: f32,
+    pub recharge: u64,
+    pub weapon_bits: u32,
+    pub target_id: u8,
+    pub combo_id: u8,
+    pub combo_needs_bits: u32,
+    pub condition_bits: u32,
+    pub inflicts_bits: u32,
+    pub effect_bits: u32,
+    pub special_bits: u32,
+    pub title_id: u16,
+    pub pvp_id: u32,
+    pub duration: (u32, u32),
+    pub scale: Option<(u32, u32)>,
+    pub bonus: Option<(u32, u32)>,
+    pub area: Option<f32>,
 }
 
 /// All skills that have a name here.
@@ -59,7 +59,7 @@ pub fn known() -> impl Iterator<Item = SkillId> {
 
 pub fn write(table: &[SkillDetails], mut out: impl Write) -> Result<()> {
     let file = File {
-        format: "Rust4GW skills",
+        format: "Rust4GW skills".into(),
         version: 1,
         skills: table.iter().map(line).collect(),
     };
@@ -69,20 +69,30 @@ pub fn write(table: &[SkillDetails], mut out: impl Write) -> Result<()> {
         .map_err(|error| Error::Failed(format!("the skills cannot be written: {error}")))
 }
 
-fn line(details: &SkillDetails) -> Line {
+/// The skills in a file that [`write`] has made.
+pub fn read(text: &str) -> std::result::Result<Vec<Saved>, String> {
+    let file: File = serde_json::from_str(text).map_err(|error| error.to_string())?;
+    match (file.format.as_str(), file.version) {
+        ("Rust4GW skills", 1) => Ok(file.skills),
+        _ => Err("it is of another version of this program".into()),
+    }
+}
+
+fn line(details: &SkillDetails) -> Saved {
     let skill = &details.skill;
     let info = skills::info(skill.id);
     let scaling = details.scaling;
     // Without a profession the number 0 would look like Fast Casting
     let attribute = AttributeId(u32::from(details.attribute));
-    Line {
+    Saved {
         id: skill.id.0,
-        name: info.map(|info| info.name),
+        name: info.map(|info| info.name.into()),
         elite: info.is_some_and(|info| info.is_elite),
-        profession: skill.profession.map(|profession| profession.name()),
+        profession: skill.profession.map(|it| it.name().into()),
         attribute: skill
             .profession
-            .and_then(|_| skills::attribute_name(attribute)),
+            .and_then(|_| skills::attribute_name(attribute))
+            .map(str::to_owned),
         campaign_id: details.campaign,
         type_id: details.kind,
         energy: skill.energy,
