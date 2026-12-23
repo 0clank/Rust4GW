@@ -53,6 +53,8 @@ pub struct Walker {
     map: MapState,
     /// Foes that a fight did not kill in time. They start no more fights.
     given_up: HashSet<AgentId>,
+    /// How to fight on this map.
+    fights: FightOptions,
     wipes: u32,
     /// Nobody was seen alive since the last wipe.
     is_wiped: bool,
@@ -107,6 +109,7 @@ impl Walker {
             mark,
             map: session.map()?,
             given_up: HashSet::new(),
+            fights: FIGHT,
             wipes: 0,
             is_wiped: false,
             last_seen: Position::new(0.0, 0.0),
@@ -120,6 +123,11 @@ impl Walker {
     /// To open an exit or to unblock places.
     pub fn ground_mut(&mut self) -> &mut WalkMap {
         &mut self.ground
+    }
+
+    /// From now on, foes are fought like this. The original always chases them, and gives a fight up after 3 minutes.
+    pub fn set_fight(&mut self, fights: FightOptions) {
+        self.fights = fights;
     }
 
     /// How often the party was wiped on this map.
@@ -403,7 +411,7 @@ impl Walker {
             return false;
         }
         let me = &view.me;
-        foes_around(&view.agents, me, FIGHT.range, None).any(|foe| {
+        foes_around(&view.agents, me, self.fights.range, None).any(|foe| {
             if self.given_up.contains(&foe.id) {
                 return false;
             }
@@ -424,12 +432,13 @@ impl Walker {
         if !self.has_foes(&watch.look()?, search) {
             return Ok(false);
         }
+        let fights = self.fights;
         let is_over = |view: &View| !self.has_foes(view, search);
-        let fought = Fighter::new(watch, &FIGHT).until(&is_over).kill_foes(None);
+        let fought = Fighter::new(watch, &fights).until(&is_over).kill_foes(None);
         match fought {
             Ok(Ended::TimeLimit) => {
                 let view = watch.look()?;
-                for foe in foes_around(&view.agents, &view.me, FIGHT.range, None) {
+                for foe in foes_around(&view.agents, &view.me, self.fights.range, None) {
                     watch.session.info(format!(
                         "Giving up foe {} (model {}): could not kill it",
                         foe.id, foe.model.0

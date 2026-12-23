@@ -1,0 +1,26 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Finding the Bloodstone",
+	"note": "Mission: the three levels of the Bloodstone Caves with Livia and Gadd",
+	"start": 638,
+	"actions": [
+		{"do": "exit", "at": [-9604, -20187], "map": 558},
+		{"do": "route", "note": "To the Bloodstone Caves", "points": [[-8113, -17955], [-2808, -22064], [6115, -22309], [11604, -23291]]},
+		{"do": "talk", "note": "Inscription stone: enter the caves", "here": 558, "at": [11795, -24125], "dialogs": ["0x833307", "0x84"]},
+		{"do": "wait_map", "map": 661},
+		{"do": "route", "note": "Inscribed creature", "points": [[12437, 16557], [12588, 14755], [15387, 6941]], "clear": 1500},
+		{"do": "wait", "note": "Livia extracts the inscription", "seconds": 20},
+		{"do": "route", "note": "To the inscription stone", "points": [[16166, 10442], [17149, 13435], [18529, 15977], [18170, 15772]]},
+		{"do": "wait", "note": "Gadd opens the portal", "seconds": 30},
+		{"do": "exit", "at": [19212, 16155], "map": 662},
+		{"do": "route", "note": "Inscribed creatures", "points": [[-612, 5116], [3575, 3568], [4827, 1969], [11549, -2796], [14596, -7708]], "clear": 1500},
+		{"do": "wait", "note": "Livia extracts the inscription", "seconds": 20},
+		{"do": "route", "note": "To the inscription stone", "points": [[16743, -10170]]},
+		{"do": "wait", "note": "Gadd opens the portal", "seconds": 30},
+		{"do": "exit", "at": [18450, -10273], "map": 663},
+		{"do": "route", "note": "To the bloodstone", "points": [[-7249, -16397], [-10466, -16166], [-15377, -16565]], "clear": 2000},
+		{"do": "hold", "note": "Last foes", "at": [-15377, -16565], "radius": 5000, "seconds": 300},
+		{"do": "wait_map", "map": 638, "seconds": 60}
+	]
+}

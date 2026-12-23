@@ -1,0 +1,14 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Travel to Olafstead",
+	"note": "On foot through Drakkar Lake and Varajar Fells",
+	"start": 643,
+	"actions": [
+		{"do": "exit", "at": [13663, 18683], "map": 513},
+		{"do": "route", "note": "Through Drakkar Lake", "points": [[13856, 5241], [9243, -3148], [10291, -14402], [7425, -19995], [4769, -23840]]},
+		{"do": "exit", "at": [6651, -26797], "map": 553},
+		{"do": "route", "note": "Through Varajar Fells", "points": [[8582, 11620], [5853, 10407], [1972, 12954], [-696, 8467], [-90, 6162], [-2940, 3979], [-4395, 341], [-4759, -3843], [-3712, -4655], [-2911, -3789], [-2351, -3477], [-3126, -2708], [-3074, -55], [-1777, 1319]]},
+		{"do": "exit", "at": [-670, 1382], "map": 645}
+	]
+}

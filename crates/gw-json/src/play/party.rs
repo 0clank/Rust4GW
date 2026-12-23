@@ -11,7 +11,7 @@ use crate::teams::Teams;
 
 /// What a bot file and the user say about the party.
 #[derive(Clone, Debug, Default)]
-pub(super) struct PartyPlan {
+pub(crate) struct PartyPlan {
     player: Vec<Player>,
     party: PartySetup,
     title: Option<gw_data::TitleId>,
@@ -20,7 +20,7 @@ pub(super) struct PartyPlan {
 
 /// Where the heroes really are that a bot names by their place in its file.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(super) struct Places {
+pub(crate) struct Places {
     /// One for each hero of the bot, `None` if it did not join. Without a list the bot means the party as it is.
     of_bot: Option<Vec<Option<HeroIndex>>>,
 }
@@ -38,6 +38,14 @@ impl Places {
 }
 
 impl PartyPlan {
+    /// For what is played with the user's own team and any character.
+    pub fn of_user(teams: Teams) -> Self {
+        Self {
+            teams,
+            ..Self::default()
+        }
+    }
+
     pub fn new(bot: &Bot, teams: Teams) -> Self {
         Self {
             player: bot.player.clone(),

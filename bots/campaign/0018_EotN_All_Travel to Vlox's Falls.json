@@ -1,0 +1,16 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Travel to Vlox's Falls",
+	"note": "On foot through Varajar Fells, Verdant Cascades, Umbral Grotto and Vloxen Excavations",
+	"start": 645,
+	"actions": [
+		{"do": "route", "note": "Through Varajar Fells", "points": [[-3638, -4352], [-8976, -2448], [-11746, -6048], [-17007, -6187], [-20768, -9927]]},
+		{"do": "exit", "at": [-26166, -13391], "map": 566},
+		{"do": "route", "note": "Through Verdant Cascades", "points": [[18151, 10252], [12551, 4510], [3069, -5735], [-10915, 3126], [-19310, 6501]]},
+		{"do": "exit", "at": [-23267, 7881], "map": 639},
+		{"do": "exit", "at": [-26186, 10582], "map": 604},
+		{"do": "route", "note": "Through Vloxen Excavations", "points": [[-14003, 14202], [-16378, 11031], [-17869, 7983], [-16067, 5680], [-16727, 2566], [-17584, -472], [-18026, -11361]]},
+		{"do": "exit", "at": [-20209, -11995], "map": 624}
+	]
+}

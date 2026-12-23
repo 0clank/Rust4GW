@@ -1,0 +1,138 @@
+//! What the actions need to know of the run they are part of. Bots and campaign steps share it.
+
+use std::collections::HashSet;
+use std::time::Duration;
+
+use gw_api::travel::Districts;
+use gw_core::{DialogId, Error, Instance, MapId, MapState, ModelId, Result, Session};
+use gw_engine::Walker;
+use gw_engine::cinematics::wait_loaded;
+
+use super::party::{PartyPlan, Places};
+use super::{READ_LIMIT, read};
+use crate::format::{Action, Fight};
+
+/// Where a run is, and what it has found out about the map.
+pub(super) struct Stage<'a> {
+    pub session: &'a Session<'a>,
+    pub districts: Districts,
+    /// The last outpost the player was in: resigning leads there.
+    pub outpost: MapId,
+    pub places: Places,
+    /// The action before this one. A map that does not come may need another talk.
+    pub previous: Option<Action>,
+    /// The time a run began and may take. `None`: only its actions have limits.
+    pub limit: Option<(Duration, Duration)>,
+    /// `None` for a bot.
+    pub step: Option<StepStage<'a>>,
+    walker: Option<(MapState, Walker)>,
+}
+
+/// What is only there in a campaign step.
+pub(super) struct StepStage<'a> {
+    /// Set up in every outpost.
+    pub team: &'a PartyPlan,
+    /// Talks that have worked: a step that starts over finds them done.
+    pub talked: HashSet<TalkKey>,
+    /// Nothing came of a talk that the quest needs: no use in starting over.
+    pub is_cancelled: bool,
+}
+
+/// A talk, wherever it is in a file.
+// CampaignStory.au3: CampaignStoryTalkKey
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub(super) struct TalkKey {
+    pub map: MapId,
+    pub model: Option<ModelId>,
+    pub at: Option<(u32, u32)>,
+    pub dialogs: Vec<DialogId>,
+}
+
+impl<'a> Stage<'a> {
+    pub fn new(session: &'a Session<'a>, districts: Districts, outpost: MapId) -> Self {
+        Self {
+            session,
+            districts,
+            outpost,
+            places: Places::default(),
+            previous: None,
+            limit: None,
+            step: None,
+            walker: None,
+        }
+    }
+
+    /// The walker of this map. Reads the ground when it is another map than before.
+    // CampaignStory.au3: CampaignStoryEnterMap
+    pub fn walker(&mut self) -> Result<&mut Walker> {
+        let map = self.loaded_map()?;
+        if !self.walker.as_ref().is_some_and(|(of, _)| *of == map) {
+            self.walker = Some((map, Walker::start(self.session)?));
+        }
+        let walker = self.walker.as_mut().map(|(_, walker)| walker);
+        walker.ok_or(Error::NotLoaded)
+    }
+
+    /// The same, with the fights of an action. Those of campaign steps are always the same.
+    pub fn walker_for(&mut self, fight: &Fight) -> Result<&mut Walker> {
+        let options = self.step.is_none().then(|| self.fight_options(fight));
+        let walker = self.walker()?;
+        if let Some(options) = options {
+            walker.set_fight(options);
+        }
+        Ok(walker)
+    }
+
+    /// The player has left the map. Exits and doors may be open when it comes back.
+    pub fn forget_map(&mut self) {
+        self.walker = None;
+    }
+
+    /// The party was wiped, and the player was not seen alive any more.
+    pub fn was_wiped(&self) -> bool {
+        self.walker
+            .as_ref()
+            .is_some_and(|(_, walker)| walker.was_wiped())
+    }
+
+    pub fn is_cancelled(&self) -> bool {
+        self.step.as_ref().is_some_and(|step| step.is_cancelled)
+    }
+
+    /// No longer than the run may still take.
+    pub fn at_most(&self, time: Duration) -> Duration {
+        match self.limit {
+            Some((began, limit)) => {
+                let passed = self.session.now().saturating_sub(began);
+                time.min(limit.saturating_sub(passed))
+            }
+            None => time,
+        }
+    }
+
+    pub fn remember_outpost(&mut self) -> Result<()> {
+        let map = self.loaded_map()?;
+        if map.instance == Instance::Outpost {
+            self.outpost = map.id;
+        }
+        Ok(())
+    }
+
+    /// False while a map loads.
+    pub fn is_dead(&self) -> Result<bool> {
+        match self.session.player() {
+            Ok(me) => Ok(me.is_dead() || me.has_no_health()),
+            Err(error) if error.is_passing() => Ok(false),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// The map, once it has loaded. Skips cinematics.
+    pub fn loaded_map(&self) -> Result<MapState> {
+        wait_loaded(self.session)
+    }
+
+    pub fn read<T>(&self, what: &str, look: impl Fn() -> Result<T>) -> Result<T> {
+        read(self.session, what, READ_LIMIT, look)
+    }
+}

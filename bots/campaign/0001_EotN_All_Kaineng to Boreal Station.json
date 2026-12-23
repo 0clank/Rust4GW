@@ -1,0 +1,17 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Kaineng to Boreal Station",
+	"note": "Quest I Feel the Earth Move Under Cantha's Feet, through the tunnels to Boreal Station",
+	"start": 194,
+	"actions": [
+		{"do": "talk", "note": "Take the quest", "at": [3747, -2174], "dialogs": ["0x833501"], "optional": true},
+		{"do": "exit", "at": [3243, -4911], "map": 240},
+		{"do": "talk", "note": "Enter the tunnels", "at": [-10103, 16493], "dialogs": ["0x86", "0x84"], "here": 240},
+		{"do": "wait_map", "map": 692},
+		{"do": "route", "note": "Through the tunnels", "points": [[16739, 3046], [13028, 6146], [10968, 9624], [3919, 10384], [8435, 14378], [10134, 16742], [10308, 18804]], "here": 692},
+		{"do": "wait", "seconds": 3},
+		{"do": "run", "note": "Run to the way out", "points": [[4523, 15448], [-44, 18365], [-10235, 16692], [-17918, 18481], [-18775, 19097], [-19092, 19420]]},
+		{"do": "wait_map", "map": 675, "seconds": 180}
+	]
+}

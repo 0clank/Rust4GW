@@ -1,0 +1,27 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "G.O.L.E.M.",
+	"note": "Mission: defend the kilns, then the Bringers of Destruction",
+	"start": 640,
+	"actions": [
+		{"do": "talk", "note": "Mamp: start the mission", "at": [16051, 15183], "dialogs": ["0x84"]},
+		{"do": "wait_map", "map": 664},
+		{"do": "route", "note": "To the kiln", "points": [[-16715, 8931]]},
+		{"do": "flag", "note": "Three heroes guard the bridge", "at": [-17880, 10046], "heroes": [1, 2, 3]},
+		{"do": "route", "note": "Fight position", "points": [[-15365, 8605]]},
+		{"do": "wait", "seconds": 5},
+		{"do": "hold", "note": "Defend the kiln", "at": [-15365, 8605], "radius": 1250, "quiet": 80, "seconds": 900},
+		{"do": "unflag"},
+		{"do": "route", "note": "To Sokka", "points": [[-16246, 9117]]},
+		{"do": "talk", "note": "Sokka: golem beacon", "at": [-16246, 9117], "dialogs": ["0x84"], "expect": "bundle", "optional": true},
+		{"do": "drop", "note": "Call the golems"},
+		{"do": "wait", "seconds": 10},
+		{"do": "talk", "note": "Sokka: golem beacon", "at": [-16246, 9117], "dialogs": ["0x84"], "expect": "bundle", "optional": true},
+		{"do": "drop", "note": "Call the golems"},
+		{"do": "route", "note": "To the spawning grounds", "points": [[-16464, 9550], [-17826, 11011], [-17046, 14895], [-12464, 13766], [-4723, 13262], [-6188, 15259]], "clear": 1500},
+		{"do": "hold", "note": "Bringers of Destruction", "at": [-6188, 15259], "radius": 5000, "seconds": 600},
+		{"do": "wait_map", "map": 640, "seconds": 60},
+		{"do": "talk", "note": "Mamp: reward", "at": [16051, 15183], "dialogs": ["0x839307"]}
+	]
+}

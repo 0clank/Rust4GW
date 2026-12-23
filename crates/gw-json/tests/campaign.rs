@@ -1,0 +1,456 @@
+//! Plays campaigns on the simulated game: steps one after the other, with tries, checkpoints and progress.
+
+// clippy.toml allows it only inside of the test functions
+#![allow(clippy::unwrap_used)]
+
+mod common;
+
+use std::path::{Path, PathBuf};
+
+use common::*;
+use gw_api::travel::Districts;
+use gw_core::*;
+use gw_json::teams::Teams;
+use gw_json::{Campaign, CampaignBot, CampaignChoices, ProgressFile, read_file};
+use gw_sim::*;
+
+// GWA2_ID_Maps.au3: ID_CAVALON, ID_ASPENWOOD_GATE_LUXON, ID_MOUNT_QINKAI
+const TOWN: MapId = MapId(193);
+const GATE: MapId = MapId(389);
+const FIELD: MapId = MapId(200);
+
+const WHO: &str = "Test One";
+
+/// Files of a campaign and the progress, in a folder of its own.
+struct Folder(PathBuf);
+
+impl Folder {
+    /// Each step is a name and its actions.
+    fn new(name: &str, steps: &[(&str, &[&str])]) -> Self {
+        let folder = format!("gw-json-campaign-{name}-{}", std::process::id());
+        let folder = Self(std::env::temp_dir().join(folder));
+        let _ = std::fs::remove_dir_all(&folder.0);
+        std::fs::create_dir_all(folder.0.join("campaign")).unwrap();
+        for (name, actions) in steps {
+            let text = format!(
+                r#"{{"format": "BotsHub campaign step", "start": "ASPENWOOD_GATE_LUXON", "actions": [{}]}}"#,
+                actions.join(", ")
+            );
+            std::fs::write(folder.step(name), text).unwrap();
+        }
+        folder
+    }
+
+    fn step(&self, name: &str) -> PathBuf {
+        self.0.join(format!("campaign/{name}.json"))
+    }
+
+    fn progress(&self) -> ProgressFile {
+        ProgressFile::new(self.0.join("conf/campaign_progress.ini"))
+    }
+
+    /// The file as the original would read it, one line after the other.
+    fn progress_lines(&self) -> Vec<String> {
+        let bytes = std::fs::read(self.progress().path()).unwrap();
+        assert_eq!(bytes[..2], [0xFF, 0xFE]);
+        let (units, _) = bytes[2..].as_chunks::<2>();
+        let units: Vec<u16> = units.iter().map(|unit| u16::from_le_bytes(*unit)).collect();
+        let text = String::from_utf16(&units).unwrap();
+        text.lines().map(str::to_owned).collect()
+    }
+
+    fn write_progress(&self, text: &str) {
+        std::fs::create_dir_all(self.0.join("conf")).unwrap();
+        std::fs::write(self.progress().path(), text).unwrap();
+    }
+
+    fn bot(&self) -> CampaignBot {
+        let files = std::fs::read_dir(self.0.join("campaign")).unwrap();
+        let mut campaigns = Campaign::all_of(files.map(|file| file.unwrap().path()));
+        let choices = CampaignChoices {
+            character: WHO.into(),
+            side: None,
+            last: None,
+            districts: Districts::Europe,
+            teams: Teams::default(),
+            progress: self.progress(),
+            local_time: || "2026-12-23 20:15".into(),
+        };
+        CampaignBot::new(campaigns.remove(0), choices, june()).unwrap()
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+const EXIT: &str = r#"{"do": "exit", "at": [2900, 500], "map": "MOUNT_QINKAI"}"#;
+const BACK: &str = r#"{"do": "exit", "at": [2900, 500], "map": "CAVALON"}"#;
+const ROUTE: &str = r#"{"do": "route", "points": [[1500, 500]]}"#;
+
+/// 15 by 5 squares.
+fn ground() -> Ground {
+    Ground::drawn(&["###############"; 5])
+}
+
+fn start() -> Position {
+    at(500.0, 500.0)
+}
+
+fn town() -> Map {
+    Map::outpost(TOWN, start()).ground(ground())
+}
+
+fn gate() -> Map {
+    let gate = Map::outpost(GATE, start()).ground(ground());
+    gate.exit(at(2_900.0, 500.0), FIELD, start())
+}
+
+/// Leads on to the town.
+fn field() -> Map {
+    let field = Map::explorable(FIELD, start()).ground(ground());
+    field.exit(at(2_900.0, 500.0), TOWN, start())
+}
+
+fn scenario(field: Map) -> Scenario {
+    let player = Character::new()
+        .professions(Profession::Mesmer, None)
+        .skill(SimSkill::damage(100, 150));
+    Scenario::new(gate()).map(town()).map(field).player(player)
+}
+
+fn travels(sim: &Sim, to: MapId) -> usize {
+    count(
+        sim,
+        |command| matches!(command, Command::Travel { map, .. } if *map == to),
+    )
+}
+
+#[test]
+fn plays_the_steps_in_order_and_notes_them_as_the_original_does() {
+    let folder = Folder::new(
+        "order",
+        &[
+            ("0002_EotN_All_Second", &[EXIT]),
+            ("0001_EotN_All_First", &[EXIT, ROUTE]),
+            ("0003_EotN_Warrior_Not for a Mesmer", &[ROUTE]),
+        ],
+    );
+    let sim = scenario(field()).start();
+    assert_eq!(play(&folder.bot(), &sim).result, Ok(()));
+    assert_eq!(arrivals(&sim, FIELD).len(), 2);
+    // RecordedBots.au3: CampaignPlay
+    let expected = [
+        "[Test One | EotN]",
+        "profession=5",
+        "checkpoint=",
+        "0001_EotN_All_First.json=2026-12-23 20:15",
+        "start=0",
+        "0002_EotN_All_Second.json=2026-12-23 20:15",
+    ];
+    assert_eq!(folder.progress_lines(), expected);
+}
+
+#[test]
+fn a_step_that_fails_three_times_is_the_one_to_go_on_with() {
+    let nobody = r#"{"do": "talk", "at": [1500, 500], "dialogs": ["0x84"]}"#;
+    let folder = Folder::new(
+        "fails",
+        &[
+            ("0001_EotN_All_First", &[ROUTE]),
+            ("0002_EotN_All_Second", &[EXIT, nobody]),
+        ],
+    );
+    let sim = scenario(field()).start();
+    let played = play(&folder.bot(), &sim);
+    let error = played.error();
+    assert!(error.contains("0002 · Second"), "{error}");
+    assert!(error.contains("action 2 (talk)"), "{error}");
+    assert_eq!(arrivals(&sim, FIELD).len(), 3);
+    assert_eq!(played.warnings_with("Starting the step over"), 2);
+    let progress = folder.progress().read(WHO, "EotN").unwrap();
+    assert_eq!(progress.start(), 2);
+    assert!(progress.is_done(&folder.step("0001_EotN_All_First")));
+    assert!(!progress.is_done(&folder.step("0002_EotN_All_Second")));
+}
+
+#[test]
+fn goes_on_from_the_last_outpost_that_was_reached() {
+    // At the first try, the way ends in the town
+    let nobody = r#"{"do": "talk", "at": [1500, 500], "dialogs": ["0x84"]}"#;
+    let steps: [(&str, &[&str]); 1] = [("0001_EotN_All_First", &[EXIT, BACK, nobody])];
+    let folder = Folder::new("checkpoint", &steps);
+    let sim = scenario(field()).start();
+    assert!(play(&folder.bot(), &sim).result.is_err());
+    // The other tries begin in the town
+    assert_eq!(arrivals(&sim, FIELD).len(), 1);
+    let expected = "checkpoint=0001_EotN_All_First.json|2|193|3".to_owned();
+    assert!(folder.progress_lines().contains(&expected));
+
+    // Another day, with the NPC there
+    let npc = Npc::at(1_500.0, 500.0).answer(DialogId(0x84), |_| {});
+    let there = town().npc(npc);
+    let sim = Scenario::new(gate())
+        .map(there)
+        .player(Character::new().professions(Profession::Mesmer, None))
+        .start();
+    let played = play(&folder.bot(), &sim);
+    assert_eq!(played.result, Ok(()));
+    assert_eq!(played.numbers(), [3]);
+    assert_eq!(travels(&sim, TOWN), 1);
+}
+
+#[test]
+fn a_file_of_the_original_tells_where_to_go_on() {
+    let folder = Folder::new(
+        "resume",
+        &[
+            ("0001_EotN_All_First", &[EXIT]),
+            ("0002_EotN_All_Second", &[EXIT, BACK, ROUTE]),
+        ],
+    );
+    folder.write_progress(
+        "[Test One | EotN]\r\nstart=2\r\ncheckpoint=0002_EotN_All_Second.json|2|193|3\r\n",
+    );
+    let sim = scenario(field()).start();
+    let played = play(&folder.bot(), &sim);
+    assert_eq!(played.numbers(), [3]);
+    assert_eq!(arrivals(&sim, FIELD), []);
+}
+
+#[test]
+fn a_mission_that_leads_to_the_town_is_done_only_if_the_party_lived() {
+    let wait = r#"{"do": "wait", "seconds": 60}"#;
+    let end = r#"{"do": "wait_map", "map": "CAVALON"}"#;
+    for (is_wiped, arrivals_there) in [(false, 1), (true, 3)] {
+        let folder = Folder::new(
+            &format!("mission-{is_wiped}"),
+            &[("0001_EotN_All_Mission", &[EXIT, wait, end])],
+        );
+        let sim = scenario(field()).start();
+        // As the game does it, each time
+        for try_number in 0..3 {
+            sim.world(|world| {
+                world.after(ms(60_000 + 90_000 * try_number), move |world| {
+                    if is_wiped {
+                        world.kill_party();
+                    }
+                    world.after(ms(4_000), |world| world.change_map(TOWN));
+                });
+            });
+        }
+        let played = play(&folder.bot(), &sim);
+        assert_eq!(played.result.is_err(), is_wiped);
+        if is_wiped {
+            assert!(played.error().contains("wiped"), "{}", played.error());
+        }
+        assert_eq!(arrivals(&sim, FIELD).len(), arrivals_there);
+    }
+}
+
+#[test]
+fn a_talk_that_the_quest_needs_ends_the_campaign_when_nothing_works() {
+    let talk = r#"{"do": "talk", "note": "Take it", "at": [1500, 500], "dialogs": ["0x833E01"]}"#;
+    let folder = Folder::new("cancelled", &[("0001_EotN_All_First", &[EXIT, talk])]);
+    let shop = DialogId(0x7F);
+    let npc = Npc::at(1_500.0, 500.0)
+        .answer(shop, |_| {})
+        .text(shop, "What do you sell?");
+    let sim = scenario(field().npc(npc)).start();
+    let played = play(&folder.bot(), &sim);
+    assert!(played.error().contains("no dialog worked: Take it"));
+    // Starting over would lead to the same place
+    assert_eq!(arrivals(&sim, FIELD).len(), 1);
+    assert_eq!(played.warnings_with("What do you sell?"), 1);
+}
+
+#[test]
+fn a_wrong_dialog_is_replaced_by_the_quest_that_is_offered() {
+    let talk = r#"{"do": "talk", "at": [1500, 500], "dialogs": ["0x833E01"]}"#;
+    let folder = Folder::new("replaced", &[("0001_EotN_All_First", &[EXIT, talk])]);
+    let other = DialogId(0x83_4001);
+    let npc = Npc::at(1_500.0, 500.0).answer(other, |world| world.take_quest(QuestId(0x340)));
+    let sim = scenario(field().npc(npc)).start();
+    assert_eq!(play(&folder.bot(), &sim).result, Ok(()));
+}
+
+#[test]
+fn a_talk_that_was_had_already_does_not_stop_a_step_that_starts_over() {
+    let talk = r#"{"do": "talk", "at": [1500, 500], "dialogs": ["0x833E01"]}"#;
+    let way = r#"{"do": "run", "points": [[1500, 900], [900, 900]]}"#;
+    let folder = Folder::new("again", &[("0001_EotN_All_First", &[talk, EXIT, way])]);
+    // The quest can be taken once. The log is empty again later, as after going on with it elsewhere
+    let quest = QuestId(0x33E);
+    let npc = Npc::at(1_500.0, 500.0).answer(DialogId(0x83_3E01), move |world| {
+        if world.now() < ms(30_000) {
+            world.take_quest(quest);
+            world.after(ms(5_000), move |world| world.end_quest(quest));
+        }
+    });
+    let gate = gate().npc(npc);
+    let sim = Scenario::new(gate)
+        .map(field())
+        .player(Character::new().professions(Profession::Mesmer, None))
+        .start();
+    // The first try ends in the field
+    sim.world(|world| {
+        world.after(ms(18_000), |world| {
+            world.kill_party();
+            world.after(ms(3_000), |world| world.change_map(GATE));
+        });
+    });
+    let played = play(&folder.bot(), &sim);
+    assert_eq!(played.result, Ok(()));
+    assert_eq!(arrivals(&sim, FIELD).len(), 2, "the first try has to fail");
+}
+
+#[test]
+fn begins_with_the_action_for_the_area_where_the_player_is() {
+    let here = r#"{"do": "route", "points": [[1500, 500]], "here": "MOUNT_QINKAI"}"#;
+    let folder = Folder::new("here", &[("0001_EotN_All_First", &[EXIT, here, BACK])]);
+    let sim = Scenario::new(field())
+        .map(town())
+        .player(Character::new().professions(Profession::Mesmer, None))
+        .start();
+    let played = play(&folder.bot(), &sim);
+    assert_eq!(played.result, Ok(()));
+    assert_eq!(played.numbers(), [2, 3]);
+}
+
+#[test]
+fn an_action_disturbed_by_the_user_is_done_again() {
+    // The second point is behind a wall that opens after a while
+    let way = r#"{"do": "run", "points": [[1500, 300], [1500, 1700]]}"#;
+    let folder = Folder::new("disturbed", &[("0001_EotN_All_First", &[EXIT, way])]);
+    let (open, wall) = ("###############", "...............");
+    let lines = [open, open, wall, wall, wall, wall, open, open, open];
+    let field = Map::explorable(FIELD, start()).ground(Ground::drawn(&lines));
+    let sim = scenario(field).start();
+    let control = Control::new();
+    let user = control.clone();
+    sim.world(|world| {
+        // While the player walks to the first point
+        let (take, give) = (user.clone(), user);
+        world.after(ms(16_500), move |world| {
+            take.take_over();
+            world.after(ms(5_000), move |_| give.release());
+        });
+        world.after(ms(90_000), |world| {
+            world.change_ground(Ground::drawn(&["###############"; 9]));
+        });
+    });
+    let played = play_with(&folder.bot(), &sim, control);
+    assert_eq!(played.result, Ok(()));
+    eprintln!("{:?} {:?} {:?}", arrivals(&sim, FIELD), sim.commands(), played.warnings);
+    assert_eq!(played.warnings_with("Starting the step over"), 0);
+    assert_eq!(played.numbers(), [1, 2, 2]);
+}
+
+#[test]
+fn stop_ends_the_campaign_and_keeps_the_place() {
+    let folder = Folder::new(
+        "stop",
+        &[
+            ("0001_EotN_All_First", &[EXIT, BACK, ROUTE]),
+            (
+                "0002_EotN_All_Second",
+                &[r#"{"do": "wait", "seconds": 600}"#],
+            ),
+        ],
+    );
+    let sim = scenario(field()).start();
+    let control = Control::new();
+    let button = control.clone();
+    sim.world(|world| world.after(ms(200_000), move |_| button.stop()));
+    let played = play_with(&folder.bot(), &sim, control);
+    assert_eq!(played.result, Err(Error::Stopped));
+    let progress = folder.progress().read(WHO, "EotN").unwrap();
+    assert_eq!(progress.start(), 2);
+    assert!(sim.now() < ms(200_100));
+}
+
+#[test]
+fn a_step_with_parts_that_are_not_built_is_named_before_anything_happens() {
+    let missing = r#"{"do": "keg_boss", "boss": 1, "keeper": 2}"#;
+    let folder = Folder::new(
+        "missing",
+        &[
+            ("0001_EotN_All_First", &[ROUTE]),
+            ("0002_EotN_All_Second", &[EXIT, missing]),
+        ],
+    );
+    let sim = scenario(field()).start();
+    let played = play(&folder.bot(), &sim);
+    assert_eq!(played.warnings_with("keg_boss"), 1);
+    assert_eq!(played.warnings_with("will stop before step 0002"), 1);
+    assert!(played.error().contains("0002 · Second"));
+    assert_eq!(arrivals(&sim, FIELD), []);
+
+    // Now it is the first one left
+    let sim = scenario(field()).start();
+    assert!(play(&folder.bot(), &sim).result.is_err());
+    assert_eq!(sim.commands(), []);
+}
+
+#[test]
+fn mistakes_in_the_files_are_all_found_before_the_run() {
+    let folder = Folder::new(
+        "mistakes",
+        &[
+            ("0001_EotN_All_First", &[r#"{"do": "rout"}"#]),
+            ("0002_EotN_All_Second", &[r#"{"do": "wait"}"#]),
+        ],
+    );
+    let files = ["0001_EotN_All_First", "0002_EotN_All_Second"].map(|name| folder.step(name));
+    let campaign = Campaign::all_of(files).remove(0);
+    let choices = CampaignChoices {
+        character: WHO.into(),
+        side: None,
+        last: None,
+        districts: Districts::Any,
+        teams: Teams::default(),
+        progress: folder.progress(),
+        local_time: String::new,
+    };
+    let mistakes = CampaignBot::new(campaign, choices, june()).err().unwrap();
+    assert_eq!(mistakes.len(), 2, "{mistakes:?}");
+}
+
+/// What the steps of the original still need. Counted with a search in the files, not with this program.
+#[test]
+fn the_steps_of_the_original_say_what_they_still_miss() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bots/campaign");
+    let files = std::fs::read_dir(folder).unwrap();
+    let campaigns = Campaign::all_of(files.map(|file| file.unwrap().path()));
+    assert_eq!(campaigns.len(), 1);
+    assert_eq!(campaigns[0].name, "EotN");
+    assert_eq!(campaigns[0].steps.len(), 29);
+    let mut missing = std::collections::BTreeMap::new();
+    let mut complete = 0;
+    for step in &campaigns[0].steps {
+        let parts = read_file(&step.path, june()).unwrap().not_built_yet();
+        complete += usize::from(parts.is_empty());
+        for part in parts {
+            *missing.entry(part.reason).or_insert(0) += 1;
+        }
+    }
+    let missing: Vec<_> = missing
+        .iter()
+        .map(|(reason, times)| (reason.trim_start_matches("not built yet: "), *times))
+        .collect();
+    let expected = [
+        ("picking up items", 6),
+        ("the action \"bear\"", 4),
+        ("the action \"blast\"", 4),
+        ("the action \"drop\"", 2),
+        ("the action \"golem_bomb\"", 1),
+        ("the action \"keg_boss\"", 1),
+        ("the action \"loot\"", 1),
+        ("the action \"skill\"", 1),
+        ("the action \"use\"", 12),
+    ];
+    assert_eq!(missing, expected);
+    assert_eq!(complete, 22);
+}

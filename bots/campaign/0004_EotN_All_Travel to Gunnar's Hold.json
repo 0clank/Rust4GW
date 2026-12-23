@@ -1,0 +1,16 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Travel to Gunnar's Hold",
+	"note": "Jora in Ice Cliff Chasms, then on foot to Gunnar's Hold",
+	"start": 642,
+	"actions": [
+		{"do": "exit", "at": [1522, 464], "map": 499},
+		{"do": "talk", "note": "Jora: Tracking the Nornbear", "at": [2825, -481], "dialogs": ["0x832801"]},
+		{"do": "route", "note": "Through Ice Cliff Chasms", "points": [[2549, 7266], [1234, 13803], [979, 21837]]},
+		{"do": "exit", "at": [-4031, 27872], "map": 548},
+		{"do": "route", "note": "Through Norrhart Domains", "points": [[14546, -6043]]},
+		{"do": "exit", "at": [15578, -6548], "map": 644},
+		{"do": "talk", "note": "Talk to Gunnar", "at": [24078, -7512], "dialogs": ["0x832804"]}
+	]
+}

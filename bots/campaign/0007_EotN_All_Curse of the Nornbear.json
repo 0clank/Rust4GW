@@ -1,0 +1,22 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Curse of the Nornbear",
+	"note": "Mission: hunt down Svanir",
+	"start": 643,
+	"actions": [
+		{"do": "talk", "note": "Talk to Sif", "at": [14353, 23905], "dialogs": ["0x86"]},
+		{"do": "wait_map", "map": 653},
+		{"do": "wait", "seconds": 2},
+		{"do": "route", "note": "Into the cave", "points": [[-2638, 20433]]},
+		{"do": "wait", "seconds": 5},
+		{"do": "route", "note": "Shrine of the Wolf Spirit", "points": [[-5793, 15818]], "clear": 2500},
+		{"do": "wait", "seconds": 2},
+		{"do": "route", "note": "First meeting with Svanir", "points": [[8105, 14089]], "clear": 2500},
+		{"do": "wait", "seconds": 2},
+		{"do": "route", "note": "Second meeting with Svanir", "points": [[4940, 6551]], "clear": 2500},
+		{"do": "hold", "note": "Slay Svanir", "at": [4940, 6551], "radius": 5000, "seconds": 240},
+		{"do": "wait_map", "map": 643, "seconds": 60},
+		{"do": "talk", "note": "Talk to Sif", "at": [14353, 23905], "dialogs": ["0x838904", "0x89", "0x8A"], "optional": true}
+	]
+}
