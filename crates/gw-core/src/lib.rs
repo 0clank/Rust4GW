@@ -25,7 +25,7 @@ pub mod walkable;
 
 pub use agent::{Agent, AgentKind, Allegiance};
 pub use build::{Build, HeroBehaviour, WeaponSet};
-pub use command::{Command, Difficulty, District, Language, Region};
+pub use command::{Command, Deal, Difficulty, District, Language, Region};
 pub use control::Control;
 pub use dialog::{DialogOffer, DialogWindow};
 pub use error::{Error, Result};
@@ -37,7 +37,7 @@ pub use ids::{
     AgentId, AttributeId, DialogId, HeroId, HeroIndex, ItemId, MapId, ModelId, Profession, QuestId,
     SkillId, SkillSlot, TitleId,
 };
-pub use item::{ActiveEffect, Bag, BagIndex, Gold, Item};
+pub use item::{ActiveEffect, Bag, BagIndex, Gold, Item, Quote};
 pub use party::{Member, Party, PartyHero};
 pub use position::Position;
 pub use session::Session;

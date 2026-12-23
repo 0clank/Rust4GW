@@ -4,3 +4,4 @@ mod dialogs;
 mod game;
 mod listing;
 mod slots;
+mod trade;

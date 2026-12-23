@@ -165,6 +165,13 @@ impl World {
             | Command::OpenChest
             | Command::DonateFaction(_)
             | Command::DropBundle => self.change_items(command)?,
+            Command::IdentifyItem { .. }
+            | Command::StartSalvage { .. }
+            | Command::SalvageMaterials
+            | Command::SellItem { .. }
+            | Command::BuyItem { .. }
+            | Command::AskPrice { .. }
+            | Command::AcceptPrice(_) => self.trade(command)?,
         }
         Ok(())
     }

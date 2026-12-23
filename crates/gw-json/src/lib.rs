@@ -8,6 +8,7 @@ mod built;
 pub mod campaign;
 mod check;
 pub mod format;
+pub mod inventory;
 pub mod loot;
 mod mistake;
 mod play;

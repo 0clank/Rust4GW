@@ -9,7 +9,7 @@ use gw_core::{
 
 use crate::Stuff;
 use crate::ms;
-use crate::scenario::{Answer, Character, Effect, Foe, Npc, SimChest, SimSkill};
+use crate::scenario::{Answer, Character, Effect, Foe, Npc, Shop, SimChest, SimSkill};
 
 /// Way per second.
 pub(crate) const WALKING_SPEED: f32 = 290.0;
@@ -56,6 +56,7 @@ pub(crate) enum Role {
         /// The points that can be handed in here.
         takes: Option<Faction>,
         gives: Option<Stuff>,
+        shop: Shop,
     },
     Foe {
         kind: Foe,
@@ -186,6 +187,7 @@ impl Unit {
             texts,
             takes,
             gives: npc.gives.clone(),
+            shop: npc.shop.clone(),
         };
         Self::new(agent, role, 480)
     }

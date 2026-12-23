@@ -80,7 +80,7 @@ fn replaced_code(game: &FakeGame) -> u32 {
 /// The game gives the readable text, as it was asked to by this call.
 fn give_text(game: &FakeGame, call: &Call, text: &str) {
     write_text(game, READABLE, text);
-    let [_, callback, slot, _] = call.stack;
+    let [_, callback, slot, ..] = call.stack;
     game.set(TOP - 4, 0x0060_0000);
     game.set(TOP, slot);
     game.set(TOP + 4, READABLE);

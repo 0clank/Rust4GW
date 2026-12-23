@@ -127,6 +127,12 @@ fn is_type(item: &Item, types: &[&str]) -> bool {
     types.any(|name| ITEM_TYPES.id(name).is_some_and(|kind| kind.0 == item.kind))
 }
 
+/// Whether it is worn. Armour that only serves for salvage is not.
+// Utils-Storage.au3: IsArmor
+pub fn is_armour(item: &Item) -> bool {
+    is_type(item, &ARMOUR)
+}
+
 /// Moves weapons and armour from the bags to the equipment pack, as far as there is room. Returns how many.
 ///
 /// One that does not move is left where it is.
@@ -137,7 +143,7 @@ pub fn fill_equipment_pack(session: &Session) -> Result<usize> {
         return Ok(0);
     };
     let items = all.iter().rev().flat_map(|bag| &bag.items);
-    let equipment = items.filter(|(_, item)| is_type(item, &ARMOUR) || is_type(item, &WEAPONS));
+    let equipment = items.filter(|(_, item)| is_armour(item) || is_type(item, &WEAPONS));
     let mut moved = 0;
     for ((_, item), slot) in equipment.zip(&pack.free) {
         match move_item(session, item.id, &pack, *slot) {

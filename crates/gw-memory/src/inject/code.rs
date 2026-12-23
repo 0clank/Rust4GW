@@ -6,7 +6,10 @@
 use iced_x86::code_asm::{CodeAssembler, CodeLabel, dword_ptr, eax, ebx, ecx, edx, esp, ptr};
 use iced_x86::{BlockEncoderOptions, IcedError};
 
-use super::{HookAddresses, ORIGINAL, SLOTS};
+use super::{
+    CODE, HookAddresses, ORIGINAL, QUEUE, QUEUE_COUNTER, QUOTE_ITEM, QUOTE_NUMBER, QUOTE_PRICE,
+    SAVED_INDEX, SLOTS, TradeAddresses, trade,
+};
 use crate::MemoryError;
 
 // GWA2.au3: SendChat with GWA2_Assembly.au3: CommandSendChat
@@ -22,6 +25,24 @@ pub(super) struct Places {
     /// Number of the slot that the game looks at next.
     pub queue_counter: u32,
     pub queue: u32,
+    /// The last answer of a trader, see [`gw_core::Quote`].
+    pub quote_number: u32,
+    pub quote_item: u32,
+    pub quote_price: u32,
+}
+
+impl Places {
+    pub fn of(block: u32) -> Self {
+        Self {
+            code: block + CODE,
+            saved_index: block + SAVED_INDEX,
+            queue_counter: block + QUEUE_COUNTER,
+            queue: block + QUEUE,
+            quote_number: block + QUOTE_NUMBER,
+            quote_item: block + QUOTE_ITEM,
+            quote_price: block + QUOTE_PRICE,
+        }
+    }
 }
 
 /// The address of each handler, the first value of a slot.
@@ -36,11 +57,12 @@ pub(super) struct Handlers {
     pub action: u32,
     pub increase_attribute: u32,
     pub decrease_attribute: u32,
+    pub trade: trade::Handlers,
 }
 
 /// What the code needs of the game. Without the address of its function, a handler does nothing: no command goes there, see
 /// [`HookAddresses::check`].
-struct Game {
+struct Game<'a> {
     base_pointer: u32,
     environment: u32,
     main_return: u32,
@@ -52,6 +74,7 @@ struct Game {
     action: Option<Action>,
     increase_attribute: Option<u32>,
     decrease_attribute: Option<u32>,
+    trade: &'a TradeAddresses,
 }
 
 #[derive(Clone, Copy)]
@@ -95,6 +118,7 @@ pub(super) fn assemble(
         action: action(),
         increase_attribute: addresses.increase_attribute.get().ok(),
         decrease_attribute: addresses.decrease_attribute.get().ok(),
+        trade: &addresses.trade,
     };
     build(places, &game)
         .map_err(|error| MemoryError::Other(format!("could not make the code: {error}")))
@@ -132,11 +156,32 @@ fn build(places: &Places, game: &Game) -> Result<(Vec<u8>, Handlers), IcedError>
     let mut decrease_attribute = a.create_label();
     a.set_label(&mut decrease_attribute)?;
     call_change_attribute(&mut a, game.decrease_attribute, command_return)?;
+    let trade = trade::assemble(&mut a, places, game.trade, command_return)?;
 
     let code = a.assemble_options(
         u64::from(places.code),
         BlockEncoderOptions::RETURN_NEW_INSTRUCTION_OFFSETS,
     )?;
+    let [
+        sell,
+        buy,
+        ask_to_buy,
+        ask_to_sell,
+        buy_from_trader,
+        sell_to_trader,
+        salvage,
+        trader,
+    ] = trade;
+    let trade = trade::Handlers {
+        sell: code.label_ip(&sell)? as u32,
+        buy: code.label_ip(&buy)? as u32,
+        ask_to_buy: code.label_ip(&ask_to_buy)? as u32,
+        ask_to_sell: code.label_ip(&ask_to_sell)? as u32,
+        buy_from_trader: code.label_ip(&buy_from_trader)? as u32,
+        sell_to_trader: code.label_ip(&sell_to_trader)? as u32,
+        salvage: code.label_ip(&salvage)? as u32,
+        trader: code.label_ip(&trader)? as u32,
+    };
     let handlers = Handlers {
         packet_send: code.label_ip(&packet_send)? as u32,
         send_chat: code.label_ip(&send_chat)? as u32,
@@ -147,6 +192,7 @@ fn build(places: &Places, game: &Game) -> Result<(Vec<u8>, Handlers), IcedError>
         action: code.label_ip(&action)? as u32,
         increase_attribute: code.label_ip(&increase_attribute)? as u32,
         decrease_attribute: code.label_ip(&decrease_attribute)? as u32,
+        trade,
     };
     Ok((code.inner.code_buffer, handlers))
 }

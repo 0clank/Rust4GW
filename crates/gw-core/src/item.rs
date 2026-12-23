@@ -26,6 +26,15 @@ pub struct Item {
     /// Its modifiers, such as damage, requirement and upgrades. 4 bytes each, as the game has them.
     // GWA2.au3: GetModStruct
     pub mods: Vec<u8>,
+    /// What a merchant pays for one piece. For a kit it says how often it can still be used.
+    pub value: u32,
+    /// Not 0 if it is in a weapon set or worn. In the material storage it counts 256 pieces each.
+    // Utils-Storage.au3: CheckStoreWeapon, StoreItemInXunlaiStorage
+    pub equipped: u32,
+    /// Made to fit one character.
+    pub is_customised: bool,
+    /// Whether it can be salvaged for materials.
+    pub has_materials: bool,
 }
 
 impl Item {
@@ -33,6 +42,10 @@ impl Item {
     pub const STACKABLE: u32 = 0x80000;
     // GWA2.au3: IsBasicMaterial
     pub const BASIC_MATERIAL: u32 = 0x20;
+    // GWA2.au3: IsIdentified
+    pub const IDENTIFIED: u32 = 0x1;
+    // Utils-Storage.au3: IsInscribable
+    pub const INSCRIBABLE: u32 = 0x0800_0000;
 
     /// One piece with nothing known but these. Tests and `gw-sim` set the rest.
     pub fn new(id: ItemId, model: ModelId) -> Self {
@@ -46,11 +59,24 @@ impl Item {
             interaction: 0,
             quantity: 1,
             mods: Vec::new(),
+            value: 0,
+            equipped: 0,
+            is_customised: false,
+            has_materials: false,
         }
     }
 
     pub fn is_stackable(&self) -> bool {
         self.interaction & Self::STACKABLE != 0
+    }
+
+    /// Items that never have anything to find out count as unidentified in the game too.
+    pub fn is_identified(&self) -> bool {
+        self.interaction & Self::IDENTIFIED != 0
+    }
+
+    pub fn is_inscribable(&self) -> bool {
+        self.interaction & Self::INSCRIBABLE != 0
     }
 }
 
@@ -62,6 +88,9 @@ pub struct BagIndex(u8);
 impl BagIndex {
     /// Only takes weapons and armour.
     pub const EQUIPMENT_PACK: Self = Self(5);
+    /// The part of the storage chest with one slot for each material.
+    // GWA2.au3: GetBag
+    pub const MATERIALS: Self = Self(6);
 
     /// `None` unless it is 1 to 21.
     pub fn new(index: u8) -> Option<Self> {
@@ -117,6 +146,17 @@ impl Gold {
     pub const MOST_CARRIED: u32 = 100_000;
     // Utils-Storage.au3: DepositGold
     pub const MOST_STORED: u32 = 1_000_000;
+}
+
+/// The answer of a trader to [`crate::Command::AskPrice`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Quote {
+    /// Another one means that there was a new answer.
+    pub number: u32,
+    /// The item it is for.
+    pub item: ItemId,
+    /// Gold for one piece, or for ten of a basic material.
+    pub price: u32,
 }
 
 /// An effect on the player or a hero, such as that of a skill or a cupcake.
