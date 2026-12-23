@@ -137,11 +137,11 @@ impl Warren {
         scenario
     }
 
-    fn from_town(self) -> Scenario {
+    fn in_town(self) -> Scenario {
         self.begins([self.town(), self.outpost(), self.inside()])
     }
 
-    fn from_warren(self) -> Scenario {
+    fn in_warren(self) -> Scenario {
         self.begins([self.outpost(), self.inside(), self.town()])
     }
 }
@@ -181,7 +181,7 @@ fn is_in_outpost_of_warren(sim: &Sim) -> bool {
 #[test]
 fn zodiac_uses_one_scroll_and_stays_for_the_next_runs() {
     let (_folder, bot) = in_week(false);
-    let sim = GOOD.from_town().start();
+    let sim = GOOD.in_town().start();
     let first = play_on(&bot, &sim);
     assert_eq!(first.result, Ok(()), "after {:?}", now(&sim));
     assert_eq!(first.messages(Level::Warning), [""; 0]);
@@ -211,7 +211,7 @@ fn zodiac_uses_one_scroll_and_stays_for_the_next_runs() {
 
 #[test]
 fn zodiac_keeps_the_scroll_when_the_player_is_in_the_warren() {
-    let (run, sim) = run(GOOD.from_warren());
+    let (run, sim) = run(GOOD.in_warren());
     assert_eq!(run.result, Ok(()));
     assert_eq!((scrolls(&sim), is_dead(&sim)), (1, DRINKERS));
 
@@ -220,7 +220,7 @@ fn zodiac_keeps_the_scroll_when_the_player_is_in_the_warren() {
     let control = Control::new();
     let button = control.clone();
     let sim = GOOD
-        .from_warren()
+        .in_warren()
         .at(ms(30_000), move |_| button.stop())
         .start();
     let stopped = play_with(&bot, &sim, control);
@@ -238,7 +238,7 @@ fn zodiac_leaves_the_warren_to_donate_and_comes_back_with_a_scroll() {
         kurzick_max: 10_000,
         ..Factions::default()
     };
-    let (run, sim) = run(GOOD.from_warren().factions(factions));
+    let (run, sim) = run(GOOD.in_warren().factions(factions));
     assert_eq!(run.result, Ok(()));
     assert_eq!(visits(&sim)[..2], [WARREN, HOUSE_ZU_HELTZER]);
     assert_eq!(scrolls(&sim), 0);
@@ -247,7 +247,7 @@ fn zodiac_leaves_the_warren_to_donate_and_comes_back_with_a_scroll() {
 #[test]
 fn zodiac_is_refused_without_a_scroll() {
     let poor = Warren { scrolls: 0, ..GOOD };
-    let (none, sim) = run(poor.from_town());
+    let (none, sim) = run(poor.in_town());
     let Err(Error::Refused(text)) = &none.result else {
         panic!("{:?}", none.result);
     };
@@ -261,7 +261,7 @@ fn zodiac_is_refused_without_a_scroll() {
         lets_in: false,
         ..GOOD
     };
-    let (nothing, sim) = run(shut.from_town());
+    let (nothing, sim) = run(shut.in_town());
     let refused =
         matches!(&nothing.result, Err(Error::Refused(text)) if text.contains("did not lead"));
     assert!(refused, "{:?}", nothing.result);
@@ -271,7 +271,7 @@ fn zodiac_is_refused_without_a_scroll() {
 #[test]
 fn zodiac_goes_in_for_free_in_the_bonus_week() {
     let (_folder, bot) = in_week(true);
-    let sim = GOOD.from_town().start();
+    let sim = GOOD.in_town().start();
     assert_eq!(play_on(&bot, &sim).result, Ok(()));
     assert_eq!(answers(&sim), [0x81, 0x80_0009, 0x80_000B]);
     assert_eq!((scrolls(&sim), is_dead(&sim)), (1, DRINKERS));
@@ -280,7 +280,7 @@ fn zodiac_goes_in_for_free_in_the_bonus_week() {
         lets_in: false,
         ..GOOD
     };
-    let sim = shut.from_town().start();
+    let sim = shut.in_town().start();
     let run = play_on(&bot, &sim);
     let refused = matches!(&run.result, Err(Error::Refused(text)) if text.contains("Vash"));
     assert!(refused, "{:?}", run.result);
@@ -313,7 +313,7 @@ fn zodiac_fails_when_the_challenge_does_not_start() {
         has_challenge: false,
         ..GOOD
     };
-    let (run, sim) = run(shut.from_warren());
+    let (run, sim) = run(shut.in_warren());
     let error = run.error();
     assert!(error.contains("entering the challenge"), "{error}");
     // The next run can try again without a scroll
@@ -327,13 +327,13 @@ fn zodiac_fails_without_drinkers() {
         has_drinkers: false,
         ..GOOD
     };
-    let error = run(empty.from_warren()).0.error();
+    let error = run(empty.in_warren()).0.error();
     assert!(error.contains("no Greater Blood Drinkers"), "{error}");
 }
 
 #[test]
 fn zodiac_finishes_the_last_ones_and_has_conditions_removed() {
-    let scenario = GOOD.from_warren().at(ms(15_000), |world| {
+    let scenario = GOOD.in_warren().at(ms(15_000), |world| {
         if let Some(player) = world.player() {
             world.change(player.id, |player| {
                 player.effects |= Agent::EFFECT_CONDITION
@@ -350,14 +350,14 @@ fn zodiac_finishes_the_last_ones_and_has_conditions_removed() {
 
 #[test]
 fn zodiac_ends_well_when_it_is_interrupted() {
-    let (whole, sim) = run(GOOD.from_town());
+    let (whole, sim) = run(GOOD.in_town());
     assert_eq!(whole.result, Ok(()));
     let length = now(&sim);
     for part in [0.1, 0.3, 0.5, 0.7, 0.9] {
         let moment = length.mul_f64(part);
         let control = Control::new();
         let button = control.clone();
-        let stopped = GOOD.from_town().at(moment, move |_| button.stop());
+        let stopped = GOOD.in_town().at(moment, move |_| button.stop());
         let (stopped, sim) = run_with(stopped, control);
         assert_eq!(stopped.result, Err(Error::Stopped), "stop at {moment:?}");
         let late = now(&sim) - moment;
@@ -366,7 +366,7 @@ fn zodiac_ends_well_when_it_is_interrupted() {
             continue;
         }
 
-        let dies = GOOD.from_town().at(moment, |world| world.kill_player());
+        let dies = GOOD.in_town().at(moment, |world| world.kill_player());
         let (died, sim) = run(dies);
         let error = died.error();
         assert!(error.contains("the player died"), "{moment:?}: {error}");
