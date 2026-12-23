@@ -6,6 +6,7 @@
 mod built;
 mod check;
 pub mod format;
+pub mod loot;
 mod mistake;
 mod play;
 pub mod teams;
