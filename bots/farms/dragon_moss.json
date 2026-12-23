@@ -3,14 +3,14 @@
 	"version": 1,
 	"name": "Dragon Moss",
 	"category": "Farms",
-	"description": "Kills the dragon moss near the entrance of Drazach Thicket. Needs the quest A New Escort: without it, there is no dragon moss. For best results have 16 in Expertise, 12 in Shadow Arts and 3 in Wilderness Survival. Weapon set 1: a spear with 5 energy and 20% longer enchantments, and a shield with 45 health while enchanted and 10 armor against lightning damage. Sentry's or Blessed insignias on all armor, and a rune of superior Vigor. A ranger hero makes it faster, but it works without one.",
+	"description": "Kills the dragon moss near the entrance of Drazach Thicket. Needs the quest A New Escort: without it, there is no dragon moss. A ranger hero makes it faster, but it works without one.",
 	"duration": 2,
 	"max_duration": 6,
 	"free_slots": 5,
 	"start": "SAINT_ANJEKAS_SHRINE",
 	"mode": "hard",
 	"player": [
-		{"profession": "ranger", "build": "OgcTcZ88Z6u844AiHRnhAC3R4AA", "weapon_set": 1, "equipment": "Spear and shield"}
+		{"profession": "ranger", "build": "OgcTcZ88Z6u844AiHRnhAC3R4AA", "weapon_set": 1, "equipment": {"items": [{"set": 1, "item": "spear", "energy": 5, "longer_enchantments": 20}, {"set": 1, "item": "shield", "enchanted_health": 45, "armor_against": {"lightning damage": 10}}], "insignias": "Blessed", "runes": ["Superior Expertise", "Superior Vigor"], "ranks": {"Expertise": 16, "Shadow Arts": 12, "Wilderness Survival": 3}, "note": "Sentry's insignias are as good"}}
 	],
 	"party": {
 		"team": "bot",

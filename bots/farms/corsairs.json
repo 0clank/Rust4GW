@@ -3,14 +3,14 @@
 	"version": 1,
 	"name": "Corsairs",
 	"category": "Farms",
-	"description": "Kills the corsairs in the mission Moddok Crevice. For best results have 16 in Expertise, 12 in Shadow Arts, a shield with 10 armor against piercing damage, a spear with 5 energy and 5 armor or 20% longer enchantments, Sentry's or Blessed insignias on all armor, and a rune of superior Vigor. Needs Dunkoro, whom the mission requires, and Melonni or another dervish hero.",
+	"description": "Kills the corsairs in the mission Moddok Crevice. Needs Dunkoro, whom the mission requires, and Melonni or another dervish hero.",
 	"duration": 2.25,
 	"max_duration": 8,
 	"free_slots": 5,
 	"start": "MODDOK_CREVICE",
 	"mode": "hard",
 	"player": [
-		{"profession": "ranger", "build": "OgcSc5PT3lCHIQHQj1xlpZ4O", "equipment": "Spear and shield"}
+		{"profession": "ranger", "build": "OgcSc5PT3lCHIQHQj1xlpZ4O", "equipment": {"items": [{"item": "spear", "energy": 5, "armor": 5}, {"item": "shield", "armor_against": {"piercing damage": 10}}], "insignias": "Blessed", "runes": ["Superior Expertise", "Superior Vigor"], "ranks": {"Expertise": 16, "Shadow Arts": 12}, "note": "20% longer enchantments on the spear are as good as the armor, and Sentry's insignias as Blessed"}}
 	],
 	"party": {
 		"team": "bot",

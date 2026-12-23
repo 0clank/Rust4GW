@@ -3,14 +3,14 @@
 	"version": 1,
 	"name": "Drake Flesh",
 	"category": "Farms",
-	"description": "Kills a group of drakes in The Floodplain of Mahnkelon with one strike. Needs the quest Drakes on the Plain: without it, there are no drakes. For best results have 12 in Curses, 12 in Tactics, 10 in Swordsmanship and the rest in Strength, a tactics shield with 30 health and 10 armor against dragons, a sword with 5 energy and 7 armor against physical damage, Knight's insignias on all armor, and runes of superior Absorption and superior Vigor.",
+	"description": "Kills a group of drakes in The Floodplain of Mahnkelon with one strike. Needs the quest Drakes on the Plain: without it, there are no drakes.",
 	"duration": 0.75,
 	"max_duration": 6,
 	"free_slots": 5,
 	"start": "RILOHN_REFUGE",
 	"mode": "hard",
 	"player": [
-		{"profession": "warrior", "build": "OQQUc4oQt6SWC0kqM9F5F5ija7gA", "equipment": "Sword and shield"}
+		{"profession": "warrior", "build": "OQQUc4oQt6SWC0kqM9F5F5ija7gA", "equipment": {"items": [{"item": "sword", "energy": 5, "armor_against": {"physical damage": 7}}, {"item": "shield", "health": 30, "armor_against": {"dragons": 10}}], "insignias": "Knight's", "runes": ["Superior Swordsmanship", "Minor Tactics", "Superior Absorption", "Superior Vigor"], "ranks": {"Curses": 12, "Tactics": 12, "Swordsmanship": 10}, "note": "The rest of the points go into Strength. The shield has to be for Tactics"}}
 	],
 	"party": {
 		"team": "bot",
