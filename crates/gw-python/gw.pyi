@@ -370,6 +370,12 @@ class _Skills:
         used."""
 
     @staticmethod
+    def start_skill(slot: int, target: int | Agent | None = None) -> bool:
+        """Tells the player to use a skill, and does not wait or look whether that worked: its recharge or effect shows it later.
+        False if nothing was sent: it was not recharged, there was not enough energy, or the player is dead. Adrenaline is not
+        looked at."""
+
+    @staticmethod
     def use_skill_with(slot: int, other: int, delay: float, target: int | Agent | None = None) -> bool:
         """Uses a skill, and another one without casting time `delay` seconds later, while the first one is still being cast.
         False as for `use_skill`, and only for the first one."""

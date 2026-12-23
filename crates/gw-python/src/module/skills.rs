@@ -70,6 +70,15 @@ pub mod skills {
         with(|play| farm::use_skill(&play.session, slot.0, target, limit))
     }
 
+    /// Tells the player to use a skill, and does not wait or look whether that worked. False if nothing was sent: it is empty or
+    /// not recharged, there is not enough energy, or the player is dead. Without a target the player is the target.
+    #[pyfunction]
+    #[pyo3(signature = (slot, target = None))]
+    fn start_skill(slot: SlotNumber, target: Option<AgentArgument>) -> PyResult<bool> {
+        let target = target.map(|target| target.0);
+        with(|play| farm::start_skill(&play.session, slot.0, target))
+    }
+
     /// Uses a skill, and another one without casting time `delay` seconds later, while the first one is still being cast. False
     /// as for `use_skill`, and only for the first one.
     #[pyfunction]
