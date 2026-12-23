@@ -11,6 +11,7 @@ pub mod clearing;
 pub mod format;
 pub mod inventory;
 pub mod loot;
+pub mod loot_file;
 mod mistake;
 mod play;
 pub mod progress;

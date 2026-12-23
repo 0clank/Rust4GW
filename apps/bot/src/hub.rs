@@ -15,6 +15,7 @@ use gw_json::{Allowed, Campaign, Choices, ItemChoices, Progress, ProgressFile, t
 use crate::bots::{BotFile, BotState, Found};
 use crate::builds::Builds;
 use crate::log::{Kind, Log};
+use crate::loot_tree::{LootEditor, Names};
 use crate::player::Player;
 use crate::runlog;
 use crate::settings::{
@@ -52,6 +53,8 @@ pub struct Hub {
     skills: Skills,
     /// The client whose items are being looked at.
     looks_at_items: Option<ClientId>,
+    /// The loot settings that are chosen, once their page was opened.
+    loot: LootEditor,
     settings_problem: Option<String>,
     /// Of the selected character in the selected campaign.
     progress: Progress,
@@ -466,6 +469,7 @@ impl Hub {
             is_reading: false,
             skills: Skills::default(),
             looks_at_items: None,
+            loot: LootEditor::default(),
             settings_problem,
             progress: Progress::default(),
             progress_problem: None,
@@ -737,6 +741,40 @@ impl Hub {
     pub fn choose_loot_file(&mut self, name: &str) {
         self.settings.loot_file = (name != LOOT_FILE).then(|| name.to_owned());
         self.save();
+    }
+
+    /// The name of the file that is chosen.
+    pub fn loot_file(&self) -> &str {
+        self.settings.loot_file()
+    }
+
+    /// What is in it. Has to be [read](Self::read_loot) first.
+    pub fn loot(&self) -> &LootEditor {
+        &self.loot
+    }
+
+    /// To open groups and to search. Settings are changed with [`Hub::switch_loot`].
+    pub fn loot_mut(&mut self) -> &mut LootEditor {
+        &mut self.loot
+    }
+
+    /// When its page is opened. The user can change the file in other ways too.
+    pub fn read_loot(&mut self) {
+        self.loot.read(&self.conf(), self.settings.loot_file());
+    }
+
+    /// Switches a setting or a whole group, and saves it. Counts from the next run on.
+    pub fn switch_loot(&mut self, path: &Names) {
+        let (conf, name) = (self.conf(), self.settings.loot_file());
+        let Some(saved) = self.loot.switch(path, &conf, name) else {
+            return;
+        };
+        if saved != name {
+            self.choose_loot_file(&saved);
+            // As if the folder was read again
+            self.bots.loot_files.push(saved);
+            self.bots.loot_files.sort_by_key(|name| name.to_lowercase());
+        }
     }
 
     /// Not while a bot plays there, which may be changing them.
