@@ -9,8 +9,8 @@ Of this list, only the vanquish of Ferndale has been played in the game with the
 | | Files |
 |---|---|
 | JSON, ported | 20 |
-| Script, ported | 41 |
-| Script, open | 22 |
+| Script, ported | 42 |
+| Script, open | 21 |
 | Part of the program, ported | 3 |
 | Part of the program, open | 1 |
 | Obsolete | 14 |
@@ -132,7 +132,7 @@ All are scripts: they time skills while running, and nearly all count lockpicks 
 | BarbarousShore | Chests on Barbarous Shore | yes | own | E H I P B | large |
 | BarbarousShoreFull | The same, the whole map. Variant | yes | own | E H I P B | large |
 | OutcastRheasCrater | Chests in Rhea's Crater | yes | own | E I B | large |
-| AmFah600SpiritBond | Am Fah with the 600 and spirit bond builds | yes | own | E H Q P M | large |
+| AmFah600SpiritBond | Am Fah with the 600 and spirit bond builds | yes | own | - | ported, in `bots/runs` as `am_fah_spirit_bond`, with up to 4 rounds in a run. It does not end the three lasting enchantments when only healers are left: that needs the same command as The Four Horsemen |
 
 ## Titles (2 files)
 
@@ -204,6 +204,7 @@ Not built:
    they are easier once those have been tested in the game. UnderworldPantheon and FoWTowerOfCourage only when a Pantheon
    week is near, as they cannot be tested otherwise.
 7. **The "own" bots,** in the order in which the user really uses them. Those that are variants go with their main bot.
-   SiegeGolems, SpiritSlavesSin, MissingDaughter, VarajarBerserkers, Warden and FocusHanaku are done.
+   SiegeGolems, SpiritSlavesSin, MissingDaughter, VarajarBerserkers, Warden, FocusHanaku, WajjunBazar, VSF Perma Tank and
+   AmFah600SpiritBond are done.
 8. **Last, or not at all:** what is marked "no". Ask first whether the original works: Brightclaw, OutcastHalcyon,
    FeathersSin, FeathersSinFast, Kilroy, UnderworldPlainsTrainer, ConsetBuyer. GlintChallenge needs new builds first.

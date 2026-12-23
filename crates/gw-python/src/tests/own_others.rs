@@ -381,3 +381,173 @@ fn the_variant_thommis_goes_on_in_slavers_exile() {
     assert!(matches!(run.result, Err(Error::Refused(_))), "{run:?}");
     assert_eq!(map_of(&sim), UMBRAL_GROTTO);
 }
+
+// Am Fah 600 Spirit Bond. The maps, skills and heroes are from GWA2_ID_Maps.au3, GWA2_ID_Skills.au3 and GWA2_ID.au3, the quest
+// from GWA2_ID_Quests.au3, and the foes from AmFah600SpiritBond.au3
+
+const AM_FAH: &str = "runs/am_fah_spirit_bond";
+const NAHPUI_QUARTER: MapId = MapId(216);
+const THE_UNDERCITY: MapId = MapId(241);
+const REFUSE_TO_DRINK: QuestId = QuestId(335);
+const PROTECTIVE_SPIRIT: u32 = 245;
+const SPIRIT_BOND: u32 = 1114;
+const VENGEFUL_WAS_KHANHEI: u32 = 790;
+const VANGUARD_ASSASSIN: u32 = 2235;
+const LASTING: [u32; 3] = [248, 250, 242];
+const MARKSMAN: ModelId = ModelId(4256);
+const NECROMANCER: ModelId = ModelId(4257);
+const HEALER: ModelId = ModelId(4258);
+/// 6 at Brother Tosai, 2 in the second place and 3 in the third.
+const AM_FAH_OF_A_ROUND: usize = 11;
+
+/// Those of the three places turn hostile with the quest, so they are only there from then on.
+fn am_fah_with(gives_quest: bool) -> Scenario {
+    let town = Map::outpost(NAHPUI_QUARTER, at(-21_900., 13_500.)).exit(
+        at(-21_750., 14_500.),
+        WAJJUN_BAZAAR,
+        at(9_100., -19_600.),
+    );
+    let tosai = Npc::at(15_790., -14_951.)
+        .answer(DialogId(0x84), |_| {})
+        .answer(DialogId(0x81_4F05), |_| {})
+        .answer(DialogId(0x81_4F01), move |world| {
+            if !gives_quest || world.quests().contains(&REFUSE_TO_DRINK) {
+                return;
+            }
+            world.take_quest(REFUSE_TO_DRINK);
+            let foe = |x, y, model| {
+                let foe = Foe::at(x, y).model(model).health(200).damage(1);
+                foe.drops(Stuff::gold(10))
+            };
+            for foe in [
+                foe(15_300., -14_700., NECROMANCER),
+                foe(15_350., -14_650., HEALER),
+                foe(15_250., -14_750., MARKSMAN),
+                foe(15_410., -13_250., NECROMANCER),
+                foe(15_450., -13_250., HEALER),
+                foe(15_370., -13_250., MARKSMAN).reach(1_000.),
+                foe(14_300., -6_300., MARKSMAN).reach(1_000.),
+                foe(14_350., -6_300., MARKSMAN).reach(1_000.),
+                foe(9_900., -12_000., HEALER),
+                foe(9_900., -11_900., HEALER),
+                foe(9_950., -11_950., MARKSMAN),
+            ] {
+                world.add_foe(foe);
+            }
+        });
+    let bazaar = Map::explorable(WAJJUN_BAZAAR, at(9_100., -19_600.))
+        .exit(at(9_100., -20_500.), NAHPUI_QUARTER, at(-21_900., 13_500.))
+        .exit(at(17_133., -9_929.), THE_UNDERCITY, at(-16_100., -6_800.))
+        .shrine(at(15_479., -8_865.))
+        .npc(tosai);
+    let undercity = Map::explorable(THE_UNDERCITY, at(-16_100., -6_800.)).exit(
+        at(-16_580., -6_900.),
+        WAJJUN_BAZAAR,
+        at(16_510., -9_978.),
+    );
+    let player = Character::new()
+        .professions(Profession::Monk, Some(Profession::Ritualist))
+        .health(9_000)
+        .energy(60);
+    let strikes_back = SimSkill::damage(VENGEFUL_WAS_KHANHEI, 60).around(range::NEARBY);
+    let mut scenario = Scenario::new(town)
+        .map(bazaar)
+        .map(undercity)
+        .player(player)
+        .available(HeroId(11), hero_like(Profession::Paragon))
+        .knows(effect(PROTECTIVE_SPIRIT, 250, 17_000, 5_000).energy(1))
+        .knows(effect(SPIRIT_BOND, 250, 8_000, 2_000).energy(1))
+        .knows(strikes_back.lasts(ms(20_000)).recharge(ms(4_000)))
+        .knows(SimSkill::damage(VANGUARD_ASSASSIN, 500).energy(15))
+        .knows(SimSkill::damage(2222, 200).energy(10));
+    for skill in LASTING {
+        scenario = scenario.knows(effect(skill, 1_000, 3_600_000, 0).energy(1));
+    }
+    scenario
+}
+
+fn am_fah() -> Scenario {
+    am_fah_with(true)
+}
+
+#[test]
+fn am_fah_are_fought_in_three_places_for_four_rounds() {
+    let sim = play_farm(AM_FAH, am_fah());
+    assert_eq!(map_of(&sim), NAHPUI_QUARTER);
+    let gold = sim.world(|world| world.gold().carried);
+    let foes = 4 * AM_FAH_OF_A_ROUND;
+    assert_eq!((is_dead(&sim), gold), (foes, 10 * foes as u32));
+    for skill in LASTING {
+        // Once in each round, on the way
+        assert_eq!(count_of(&sim, skill), 4);
+    }
+    assert!(count_of(&sim, VANGUARD_ASSASSIN) >= 4);
+    // The second group has come to Brother Tosai before the first fight is over
+    let log = sim.log();
+    let died = |entry: &&Entry| matches!(entry.what, Happened::Died(_));
+    let deaths: Vec<_> = log.iter().filter(died).map(|entry| entry.at).collect();
+    assert!(deaths[5] - deaths[0] < ms(60_000), "{deaths:?}");
+    // Until then Spirit Bond, which lasts for 8 seconds here, is renewed as soon as it ends
+    let bonds = uses(&sim, SPIRIT_BOND);
+    let bonds: Vec<_> = bonds.into_iter().filter(|at| *at < deaths[0]).collect();
+    assert!(bonds.len() >= 2, "{bonds:?}");
+    assert!(
+        bonds.windows(2).all(|pair| pair[1] - pair[0] < ms(9_000)),
+        "{bonds:?}"
+    );
+    let through = |entry: &&Entry| entry.what == Happened::Arrived(THE_UNDERCITY);
+    assert_eq!(log.iter().filter(through).count(), 3);
+}
+
+#[test]
+fn one_death_is_made_good_through_the_undercity() {
+    // While waiting for the traps of the first place
+    let sim = am_fah().start();
+    let moment = {
+        let sim = play_farm(AM_FAH, am_fah());
+        first_death(&sim) + ms(60_000)
+    };
+    sim.world(|world| world.after(moment, |world| world.kill_party()));
+    let run = play_on(&bot(AM_FAH), &sim);
+    assert_eq!(run.result, Ok(()));
+    let infos = run.messages(Level::Info);
+    assert!(infos.iter().any(|info| info.starts_with("The player died")));
+
+    // The game only revives a party of which nobody lives
+    let sim = am_fah().at(moment, |world| world.kill_player()).start();
+    let error = play_on(&bot(AM_FAH), &sim).error();
+    assert!(error.contains("was not revived"), "{error}");
+    assert_eq!(map_of(&sim), NAHPUI_QUARTER);
+
+    // The second one ends the run
+    let sim = am_fah().start();
+    sim.world(|world| {
+        world.after(moment, |world| world.kill_party());
+        world.after(moment + ms(200_000), |world| world.kill_party());
+    });
+    let error = play_on(&bot(AM_FAH), &sim).error();
+    assert!(error.contains("the player died"), "{error}");
+    assert_eq!(map_of(&sim), NAHPUI_QUARTER);
+}
+
+fn first_death(sim: &Sim) -> Duration {
+    let died = |entry: &Entry| matches!(entry.what, Happened::Died(_));
+    sim.log().into_iter().find(died).unwrap().at
+}
+
+#[test]
+fn am_fah_stops_at_once() {
+    let sim = play_farm(AM_FAH, am_fah());
+    let fight = first_death(&sim).as_secs_f64() / now(&sim).as_secs_f64();
+    let length = now(&sim);
+    let parts = [fight * 0.6, fight, fight + 0.02, 0.23, 0.6];
+    stops_at_once(AM_FAH, length, am_fah, &parts);
+}
+
+#[test]
+fn am_fah_fails_without_the_quest() {
+    let sim = am_fah_with(false).start();
+    let error = play_on(&bot(AM_FAH), &sim).error();
+    assert!(error.contains("did not give the quest"), "{error}");
+    assert_eq!(map_of(&sim), NAHPUI_QUARTER);
+}

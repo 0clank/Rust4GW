@@ -1,0 +1,23 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Am Fah 600 Spirit Bond",
+	"category": "Runs",
+	"description": "Kills the Am Fah of Wajjun Bazaar as a monk with 600 health under Protective Spirit and Spirit Bond, in 4 rounds or until the bags are nearly full. Each round begins with the quest Refuse to Drink of Brother Tosai, which has to be available, and has three places to fight. The first death in a run is made good through The Undercity, the second one ends the run. General Morgahn only makes you faster: another paragon with the same build will do. The weapons belong in weapon set 1.",
+	"duration": 35,
+	"max_duration": 75,
+	"free_slots": 5,
+	"start": "NAHPUI_QUARTER",
+	"mode": "hard",
+	"player": [
+		{"profession": "monk", "build": "Owgk4gPKkEyU9gWkroFzuI+g+g8A", "weapon_set": 1, "equipment": "Armor and weapons for 600 health"}
+	],
+	"party": {
+		"team": "bot",
+		"required": true,
+		"heroes": [
+			{"hero": "General Morgahn", "profession": "paragon", "build": "OQijEamM6Om4bMAAAwj3xDbAAA", "disabled_skills": [4]}
+		]
+	},
+	"script": "am_fah_spirit_bond.py"
+}
