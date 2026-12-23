@@ -124,7 +124,8 @@ impl NewProcess {
         let ended = unsafe { WaitForSingleObject(self.process.as_raw_handle(), LOOK) };
         if ended == WAIT_OBJECT_0 {
             return Err(MemoryError::Other(
-                "the game has closed itself again. It may have updated itself: wait for that, and start it once more"
+                "the game has closed itself again. An old copy, such as the one in the folder of Steam, only hands over to the \
+                 installed game: add the Gw.exe of that one instead. If it was updating itself, wait and start it once more"
                     .to_owned(),
             ));
         }
