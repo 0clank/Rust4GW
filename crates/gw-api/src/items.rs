@@ -193,6 +193,13 @@ impl<M: Memory> GameClient<M> {
             .map_err(unreadable(format!("the item of agent {agent}")))
     }
 
+    // GWA2.au3: IsItemEquippedInWeaponSlot, which only looks at the first item of the model
+    pub(crate) fn read_equipped_item(&self, model: ModelId) -> Result<Option<Item>> {
+        self.check_loaded()?;
+        self.find_item(|raw| raw.u32(item::MODEL_ID) == model.0 && raw.u8(item::EQUIPPED) != 0)
+            .map_err(unreadable(format!("the equipped item {}", model.0)))
+    }
+
     /// The items a trader has are in no bag and not on the ground.
     // GWA2.au3: TraderRequest
     pub(crate) fn read_trader_ware(&self, model: ModelId) -> Result<Option<Item>> {
@@ -575,6 +582,29 @@ mod tests {
         game.set(FakeGame::INSTANCE_INFO + 4, 2);
         assert_eq!(client.wares(), Err(Error::NotLoaded));
         assert_eq!(client.trader_ware(ModelId(146)), Err(Error::NotLoaded));
+    }
+
+    // GWA2.au3: IsItemEquippedInWeaponSlot: a bit for each weapon set
+    #[test]
+    fn a_weapon_is_found_among_others_of_its_model_if_it_is_equipped() {
+        const BOW: ModelId = ModelId(35829);
+        let game = with_inventory();
+        let mut list = vec![0; 12];
+        for (id, equipped) in [(1, 0), (2, 0b1000)] {
+            let mut item = vec![0; 81];
+            number(&mut item, 0, id);
+            number(&mut item, 44, BOW.0);
+            item[78] = equipped;
+            game.add(ITEMS + 0x100 * id, &item);
+            number(&mut list, 4 * id as usize, ITEMS + 0x100 * id);
+        }
+        game.add(SLOTS, &list);
+        game.set(INVENTORY + 0xB8, SLOTS);
+        game.set(INVENTORY + 0xC0, 2);
+        let client = game.client();
+        let bow = client.equipped_item(BOW).unwrap().unwrap();
+        assert_eq!((bow.id, bow.equipped), (ItemId(2), 8));
+        assert_eq!(client.equipped_item(ModelId(146)), Ok(None));
     }
 
     #[test]

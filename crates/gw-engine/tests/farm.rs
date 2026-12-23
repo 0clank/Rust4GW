@@ -334,6 +334,28 @@ fn the_outpost_is_left_twice_if_the_exit_is_far_away() {
     assert_eq!(leave(0.0, &[]), 1);
 }
 
+#[test]
+fn the_way_out_goes_around_a_wall() {
+    // The exit is behind it, and the way of the original leads straight there
+    let ground = Ground::drawn(&["###########", "###.#######", "###.#######"]);
+    let entry = at(100.0, 100.0);
+    let exit = at(2_100.0, 100.0);
+    let outpost = Map::outpost(OUTPOST, entry)
+        .exit(exit, FIELD, at(0.0, 0.0))
+        .ground(ground);
+    let sim = Scenario::new(outpost).map(field()).start();
+    let way = [at(1_700.0, 100.0), exit];
+    let out = WayOut {
+        way: &way,
+        map: FIELD,
+        back: &[],
+    };
+    let play = Play::new();
+    leave_outpost(&play.session(&sim), &out).unwrap();
+    assert_eq!(sim.map().unwrap().id, FIELD);
+    assert!(play.has_message("Looking for a way around"));
+}
+
 fn mission(answers: impl Fn(&mut World) + Send + Sync + 'static) -> Sim {
     let guard = Npc::at(1_000.0, 0.0).answer(DialogId(0x84), answers);
     // The mission has the map ID of the outpost
@@ -486,6 +508,38 @@ fn chests_in_range_are_opened_while_something_else_is_done() {
     let opened = open_chests(&mut looter, &session, range::COMPASS, &mut count_steps);
     assert_eq!(opened, Ok(1));
     assert_eq!(sim.world(|world| world.items_on_ground()).len(), 2);
+}
+
+#[test]
+fn a_chest_that_cannot_be_reached_is_tried_again_later_but_not_for_ever() {
+    let (_, gadget) = gw_data::CHESTS.iter().next().unwrap();
+    // Far away, and behind something
+    let map = || {
+        field()
+            .chest(at(4_000.0, 0.0), gadget.0, [Stuff::new(IRIS)])
+            .obstacle(at(2_000.0, 0.0), 1_000.0)
+    };
+    let open = |sim: &Sim, looter: &mut Looter| {
+        let opened = open_chests(looter, &session(sim), range::COMPASS, &mut || Ok(()));
+        opened.unwrap()
+    };
+    let new = || {
+        let sim = scenario(map()).carries(Stuff::lockpicks(5)).start();
+        (sim, Looter::new(LootRules::default()))
+    };
+    let (sim, mut looter) = new();
+    assert_eq!(open(&sim, &mut looter), 0);
+    sim.world(|world| world.put_player(at(3_200.0, 0.0)));
+    assert_eq!(open(&sim, &mut looter), 1);
+
+    let (sim, mut looter) = new();
+    let walks = [0; 4].map(|_| {
+        let before = count(&sim, is_move);
+        open(&sim, &mut looter);
+        count(&sim, is_move) - before
+    });
+    assert!(walks[..3].iter().all(|moves| *moves > 0), "{walks:?}");
+    assert_eq!(walks[3], 0);
 }
 
 #[test]

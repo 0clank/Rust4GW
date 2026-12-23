@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use gw_core::{
     ActiveEffect, AgentId, Bag, BagIndex, Command, Error, Faction, Gold, Instance, Item, ItemId,
-    Member, Position, SkillId, range,
+    Member, ModelId, Position, SkillId, range,
 };
 
 use super::{Happened, TALK_RANGE, Value, World};
@@ -58,7 +58,7 @@ impl World {
     }
 
     /// How many pieces of a model the character carries. Not those in the storage chest.
-    pub fn carried(&self, model: gw_core::ModelId) -> u32 {
+    pub fn carried(&self, model: ModelId) -> u32 {
         let carried = self.bags.iter().filter(|(index, _)| index.number() <= 5);
         let stuff = carried.flat_map(|(_, slots)| slots.iter().flatten());
         stuff
@@ -68,7 +68,7 @@ impl World {
     }
 
     /// How many pieces of a model are in the storage chest, also among the materials.
-    pub fn stored(&self, model: gw_core::ModelId) -> u32 {
+    pub fn stored(&self, model: ModelId) -> u32 {
         let stored = self.bags.iter().filter(|(index, _)| index.number() > 5);
         let stuff = stored.flat_map(|(_, slots)| slots.iter().flatten());
         stuff
@@ -89,6 +89,11 @@ impl World {
         }
     }
 
+    /// Puts something into the bags of the character, as an NPC does. False if they are full.
+    pub fn give(&mut self, stuff: Stuff) -> bool {
+        self.put_away(stuff, false)
+    }
+
     /// Puts something on the ground. With an owner, nobody else can pick it up. Nothing happens while a map loads.
     pub fn drop_stuff(&mut self, at: Position, stuff: Stuff, owner: Option<AgentId>) {
         if self.map.loaded {
@@ -107,10 +112,14 @@ impl World {
         stuff.collect()
     }
 
-    /// Takes away an item or a chest, as if someone else had taken it.
+    /// Takes away an item, a chest or an object, as if someone else had taken it.
     pub fn take_away(&mut self, id: AgentId) {
         self.units.retain(|unit| {
-            unit.id() != id || !matches!(unit.role, Role::Item { .. } | Role::Chest { .. })
+            unit.id() != id
+                || !matches!(
+                    unit.role,
+                    Role::Item { .. } | Role::Chest { .. } | Role::Object(_)
+                )
         });
     }
 
@@ -209,7 +218,7 @@ impl World {
             }
             Command::GoToObject(id) => {
                 let unit = self.find(id).ok_or("there is no such agent")?;
-                if !matches!(self.units[unit].role, Role::Chest { .. }) {
+                if !matches!(self.units[unit].role, Role::Chest { .. } | Role::Object(_)) {
                     return Err("it cannot be used");
                 }
                 self.living_player()?.doing = Doing::GoTo(id);
@@ -236,7 +245,20 @@ impl World {
                 }
                 self.move_item(item, to, slot)
             }
-            Command::EquipItem(item) => self.slot_of(item).map(|_| ()),
+            Command::EquipItem(item) => {
+                self.living_player()?;
+                let bit = 1 << (self.weapon_set.map_or(1, |set| set.number()) - 1);
+                let new = self.place_of(item)?;
+                // One weapon for each set
+                let all = self.bags.iter_mut().filter(|(bag, _)| bag.number() <= 5);
+                for stuff in all.flat_map(|(_, slots)| slots.iter_mut().flatten()) {
+                    stuff.item.equipped &= !bit;
+                }
+                if let Some(stuff) = &mut self.bags[new.0].1[new.1] {
+                    stuff.item.equipped |= bit;
+                }
+                Ok(())
+            }
             Command::ChangeGold(gold) => {
                 if self.map.instance != Instance::Outpost {
                     return Err("only possible in outposts");
@@ -397,8 +419,8 @@ impl World {
         Ok(())
     }
 
-    /// The one in front of the player, if it needs no lockpick.
-    pub(super) fn open_unlocked(&mut self) {
+    /// Uses what is in front of the player: a chest that needs no lockpick opens.
+    pub(super) fn use_in_front(&mut self) {
         let Some(index) = self.in_front_of.and_then(|id| self.find(id)) else {
             return;
         };
@@ -408,6 +430,9 @@ impl World {
         } = self.units[index].role
         {
             self.empty_chest(index);
+        } else if let Role::Object(changes) = &self.units[index].role {
+            let changes = changes.clone();
+            changes(self);
         }
     }
 
@@ -494,6 +519,16 @@ impl World {
             Role::Item { stuff } => Some(stuff.item.clone()),
             _ => None,
         }))
+    }
+
+    pub(crate) fn read_equipped_item(&self, model: ModelId) -> gw_core::Result<Option<Item>> {
+        let late = self.late(Value::Bags)?;
+        self.check_loaded(late)?;
+        let bags = late.map_or_else(|| shown_bags(&self.bags), |view| view.bags.clone());
+        // In the material storage the same number means something else
+        let carried = bags.into_iter().filter(|bag| bag.index.number() <= 5);
+        let mut items = carried.flat_map(|bag| bag.items).map(|(_, item)| item);
+        Ok(items.find(|item| item.model == model && item.equipped > 0))
     }
 
     pub(crate) fn read_gold(&self) -> gw_core::Result<Gold> {

@@ -184,6 +184,7 @@ pub(crate) struct SimChest {
     pub gadget: u32,
     pub inside: Vec<Stuff>,
     pub is_locked: bool,
+    pub changes: Option<Answer>,
 }
 
 pub(crate) struct Exit {
@@ -282,6 +283,7 @@ impl Map {
             gadget,
             inside,
             is_locked: true,
+            changes: None,
         });
         self
     }
@@ -293,6 +295,23 @@ impl Map {
             gadget: 0,
             inside: inside.into_iter().collect(),
             is_locked: false,
+            changes: None,
+        });
+        self
+    }
+
+    /// A lever, a door or anything else that does this whenever somebody uses it.
+    pub fn object(
+        mut self,
+        at: Position,
+        changes: impl Fn(&mut World) + Send + Sync + 'static,
+    ) -> Self {
+        self.chests.push(SimChest {
+            at,
+            gadget: 0,
+            inside: Vec::new(),
+            is_locked: false,
+            changes: Some(Arc::new(changes)),
         });
         self
     }
@@ -551,6 +570,7 @@ pub struct Foe {
     pub(crate) notices: f32,
     pub(crate) heals: f32,
     pub(crate) flees_below: f32,
+    pub(crate) uses: Option<SkillId>,
     pub(crate) group: Option<u32>,
     pub(crate) drops: Vec<Stuff>,
 }
@@ -570,6 +590,7 @@ impl Foe {
             notices: range::MOB_AGGRO,
             heals: 0.0,
             flees_below: 0.0,
+            uses: None,
             group: None,
             drops: Vec::new(),
         }
@@ -635,6 +656,12 @@ impl Foe {
     /// Leaves this on the ground when it dies, for the player.
     pub fn drops(mut self, stuff: Stuff) -> Self {
         self.drops.push(stuff);
+        self
+    }
+
+    /// While it fights, it is always seen using this skill, which does nothing.
+    pub fn uses(mut self, skill: SkillId) -> Self {
+        self.uses = Some(skill);
         self
     }
 

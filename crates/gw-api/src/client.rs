@@ -276,6 +276,10 @@ impl<M: CodeMemory> Game for GameClient<M> {
         self.read_item_on_ground(agent)
     }
 
+    fn equipped_item(&self, model: ModelId) -> Result<Option<Item>> {
+        self.read_equipped_item(model)
+    }
+
     fn gold(&self) -> Result<Gold> {
         self.read_gold()
     }

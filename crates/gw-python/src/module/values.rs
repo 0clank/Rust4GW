@@ -3,7 +3,9 @@
 use std::cell::RefCell;
 use std::time::{Duration, SystemTime};
 
-use gw_core::{AgentId, HeroIndex, MapId, ModelId, QuestId, SkillId, SkillSlot, TitleId};
+use gw_core::{
+    AgentId, HeroIndex, MapId, ModelId, QuestId, SkillId, SkillSlot, TitleId, WeaponSet,
+};
 use gw_data::quests::QUESTS;
 use gw_data::{ITEMS, RARITIES, SKILLS, TITLES};
 use pyo3::exceptions::{PyTypeError, PyValueError};
@@ -291,4 +293,10 @@ impl FromPyObject<'_, '_> for Text {
     fn extract(value: Borrowed<'_, '_, PyAny>) -> PyResult<Self> {
         Ok(Self(value.str()?.to_string_lossy().into_owned()))
     }
+}
+
+/// A weapon set, from 1 to 4.
+pub fn weapon_set(number: u8) -> PyResult<WeaponSet> {
+    WeaponSet::new(number)
+        .ok_or_else(|| PyValueError::new_err("weapon sets are numbers from 1 to 4"))
 }

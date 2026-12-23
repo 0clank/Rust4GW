@@ -70,6 +70,8 @@ pub(crate) enum Role {
         inside: Option<Vec<Stuff>>,
         is_locked: bool,
     },
+    /// What happens when somebody uses it.
+    Object(Answer),
 }
 
 pub(crate) struct Slot {
@@ -219,6 +221,9 @@ impl Unit {
     pub fn chest(id: AgentId, chest: &SimChest) -> Self {
         let mut agent = Agent::new(id, AgentKind::Static, Allegiance::Other(0), chest.at);
         agent.gadget = chest.gadget;
+        if let Some(changes) = &chest.changes {
+            return Self::new(agent, Role::Object(changes.clone()), 1);
+        }
         let inside = Some(chest.inside.clone());
         let is_locked = chest.is_locked;
         Self::new(agent, Role::Chest { inside, is_locked }, 1)
@@ -298,6 +303,12 @@ impl Unit {
         }
         if self.is_awake_foe() {
             agent.type_map |= Agent::TYPE_ATTACK_STANCE;
+        }
+        if let Role::Foe { kind, awake: true } = &self.role
+            && self.is_up()
+            && kind.uses.is_some()
+        {
+            agent.skill = kind.uses;
         }
         agent
     }

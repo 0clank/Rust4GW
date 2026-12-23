@@ -104,7 +104,8 @@ pub fn pick_up_items(
 /// Opens the chests within this range, the nearest first, and picks up what falls out. Does something else before each step
 /// to a chest and to an item, such as using a skill. Gives the number of chests that were opened.
 ///
-/// Only chests as close as [`Looter`] looks for them are found, so a longer range changes nothing.
+/// One that cannot be reached from here is left for the next call, which may begin at a better place, but not more than three
+/// times in all.
 // Utils.au3: FindAndOpenChests with $survivalFunction
 pub fn open_chests(
     looter: &mut Looter,
@@ -116,21 +117,28 @@ pub fn open_chests(
     here(session, |watch| {
         looter.enter(watch)?;
         let before = looter.opened_chests();
+        let mut tried = Vec::new();
         loop {
             let view = watch.look()?;
             let me = &view.me;
-            let near = |chest: &Agent| Some(chest.distance_to(me)).filter(|far| *far <= range);
-            let Some(chest) = looter.find_chest(watch, &view, near)? else {
+            let near = |chest: &Agent| {
+                let is_new = !tried.contains(&chest.id);
+                is_new.then(|| chest.distance_to(me))
+            };
+            let Some(chest) = looter.find_chest_within(watch, &view, range, near)? else {
                 break;
             };
+            tried.push(chest.id);
             let place = Place {
                 has_foes: &|_| meanwhile.has_failed(),
                 ..Place::calm(range)
             };
-            let looted = looter.open_chest(watch, &chest, &place)?;
+            let looted = looter.try_chest(watch, &chest, &place)?;
             meanwhile.check()?;
-            if looted != Looted::Done {
-                break;
+            match looted {
+                Looted::Done => {}
+                Looted::TooFar => looter.chest_failed(session, chest.id),
+                Looted::Foes | Looted::Dead => break,
             }
         }
         Ok(looter.opened_chests() - before)

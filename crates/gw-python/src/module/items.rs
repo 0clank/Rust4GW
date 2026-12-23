@@ -8,7 +8,7 @@ use gw_engine::{Exceptions, farm};
 use pyo3::prelude::*;
 
 use super::agents::Agent;
-use super::values::{AgentArgument, Callback, Item, Rarity, Seconds};
+use super::values::{AgentArgument, Callback, Item, Point, Rarity, Seconds, weapon_set};
 use super::{Play, with};
 
 /// Does something with the [`gw_engine::Looter`] of the run, which picks up and opens chests now, whatever the file says.
@@ -58,6 +58,20 @@ pub mod items {
         with(|play| gw_api::consumables::use_item(&play.session, item.0, ALL_BAGS))
     }
 
+    /// Goes to the lever, door or anything else nearest to a point, and uses it. Raises Error if nothing is there.
+    #[pyfunction]
+    fn use_object(at: Point) -> PyResult<()> {
+        with(|play| farm::use_object(&play.session, at.0))
+    }
+
+    /// Changes to weapon set 1 to 4 and puts an item into it, if it is not there yet. False if the character has none. Raises
+    /// CommandLost if nothing came of it.
+    #[pyfunction]
+    fn equip(item: Item, set: u8) -> PyResult<bool> {
+        let set = weapon_set(set)?;
+        with(|play| inventory::equip(&play.session, item.0, set))
+    }
+
     /// Picks up what the user's loot settings want, this far away. Foes do not interrupt it. `while_walking()` is called before
     /// each step. Items of the rarities in `leave` stay there, and those in `also` are picked up in any case.
     #[pyfunction]
@@ -93,7 +107,7 @@ pub mod items {
         with(|play| farm::pick_up(&play.session, agent.0, timeout.0.min(play.time_left())))
     }
 
-    /// Opens the chests this far away, 2500 at most, and picks up what falls out. Gives their number. `while_walking()` is
+    /// Opens the chests this far away, and picks up what falls out. Gives their number. `while_walking()` is
     /// called before each step. `leave` and `also` are as for `pick_up_items`.
     #[pyfunction]
     #[pyo3(signature = (range = range::EARSHOT, while_walking = None, leave = Vec::new(), also = Vec::new()))]
