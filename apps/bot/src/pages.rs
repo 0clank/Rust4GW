@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use gpui::{Context, Div, PathPromptOptions, div, prelude::*, px, rgb};
-use gw_json::{ItemChoices, Mistake};
+use gw_json::{Allowed, FactionPoints, ItemChoices, Mistake, Status as GeneralStatus};
 
 use crate::bots::{BotFile, BotState};
 use crate::hub::{GameState, Hub, Status, StepRow};
@@ -246,6 +246,99 @@ impl HubView {
             switch("other", "Food and others", allowed.other).on_click(Self::on_press(cx, |hub| {
                 hub.change_allowed(|allowed| allowed.other ^= true);
             }));
+        let allow = |id, name, help: &'static str, is_on, change: fn(&mut Allowed)| {
+            let switch = switch(id, name, is_on)
+                .on_click(Self::on_press(cx, move |hub| hub.change_allowed(change)));
+            setting(name, help, switch)
+        };
+        let always = [
+            allow(
+                "trifecta",
+                "Heroes' Trifecta",
+                "In every bot. If consets are on too, bots use them once no Trifecta is left.",
+                allowed.trifecta,
+                |allowed| allowed.trifecta ^= true,
+            ),
+            allow(
+                "feast",
+                "Empowering Feast",
+                "In every bot.",
+                allowed.feast,
+                |allowed| allowed.feast ^= true,
+            ),
+            allow(
+                "scouting",
+                "Bird's Eye Compass and Stalker's Ration",
+                "In every bot. Those that are never used up go first.",
+                allowed.scouting_items,
+                |allowed| allowed.scouting_items ^= true,
+            ),
+        ];
+
+        let general = self.hub.general();
+        let weapons = [None, Some(1), Some(2), Some(3), Some(4)].map(|set: Option<u8>| {
+            let label = set.map_or("As it is".to_owned(), |set| set.to_string());
+            let place = u64::from(set.unwrap_or(0));
+            choice(("weapons", place), label, general.weapon_set == set, true).on_click(
+                Self::on_press(cx, move |hub| {
+                    hub.change_general(|general| general.weapon_set = set);
+                }),
+            )
+        });
+        let points = [
+            (FactionPoints::Donate, "Donate"),
+            (FactionPoints::Materials, "Amber or jade"),
+            (FactionPoints::Scrolls, "Scrolls"),
+        ];
+        let points = points.map(|(points, label)| {
+            choice(label, label, general.faction_points == points, true)
+                .on_click(Self::on_press(cx, move |hub| {
+                    hub.change_general(|general| general.faction_points = points)
+                }))
+        });
+        let statuses = [
+            (0u64, None, "As it is"),
+            (1, Some(GeneralStatus::Offline), "Offline"),
+            (2, Some(GeneralStatus::Online), "Online"),
+        ];
+        let statuses = statuses.map(|(place, status, label)| {
+            choice(("status", place), label, general.status == status, true).on_click(
+                Self::on_press(cx, move |hub| {
+                    hub.change_general(|general| general.status = status);
+                }),
+            )
+        });
+        let flash = switch("flash", "Blink on a whisper", general.flash_whispers).on_click(
+            Self::on_press(cx, |hub| {
+                hub.change_general(|general| general.flash_whispers ^= true);
+            }),
+        );
+
+        let storage = button(
+            "open-storage",
+            "Open",
+            Look::Plain,
+            self.hub.can_open_storage(),
+        )
+        .on_click(Self::on_press(cx, |hub| hub.open_storage()));
+        let client = settings("The selected client");
+        let client = match self.hub.draws() {
+            None => client.child(small("Choose a game client on the left.")),
+            Some(draws) => client
+                .child(setting(
+                    "Storage chest",
+                    "Opens its window, if no bot is running. In explorable areas you can only look.",
+                    storage,
+                ))
+                .child(setting(
+                    "Draw the game",
+                    "Turned off, the game goes on and needs less of your computer, but its picture stands still. Turned on again \
+                     when a bot ends and when you close this window.",
+                    switch("draw", "Draw the game", draws)
+                        .on_click(Self::on_press(cx, Hub::switch_drawing)),
+                )),
+        };
+
         let run_log = switch(
             "run-log",
             "Write each run to a file",
@@ -275,8 +368,35 @@ impl HubView {
                         "Food and others",
                         "Those that a bot asks for.",
                         other,
+                    ))
+                    .children(always),
+            )
+            .child(
+                settings("Every bot")
+                    .child(setting(
+                        "Weapon set",
+                        "Taken in hand before each run. A bot that asks for another one still gets it.",
+                        choices().flex_none().children(weapons),
+                    ))
+                    .child(setting(
+                        "Faction points",
+                        "What bots do with them when there is no room for more: donate them to your alliance, or buy amber or jade, or \
+                         passage scrolls.",
+                        choices().flex_none().children(points),
+                    ))
+                    .child(setting(
+                        "Status for friends",
+                        "Changed when you start a bot. It stays like that afterwards.",
+                        choices().flex_none().children(statuses),
+                    ))
+                    .child(setting(
+                        "Blink on a whisper",
+                        "The taskbar button of the game blinks while a bot runs and you look at something else. What it says and who \
+                         sent it is not read.",
+                        flash,
                     )),
             )
+            .child(client)
             .child(settings("Files").child(setting(
                 "Write each run to a file",
                 "In the folder logs/runs, for looking up later what a bot did.",
