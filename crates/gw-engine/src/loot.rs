@@ -479,6 +479,7 @@ fn pick_up_one(watch: &Watch, item: AgentId, place: &Place) -> watch::Result<Loo
             session.sleep_with_ping(LOOK_AGAIN)?;
             let view = watch.look()?;
             if !view.agents.iter().any(|agent| agent.id == item) {
+                session.debug("Picked up an item");
                 return Ok(Looted::Done);
             }
             let asked = session.now();
