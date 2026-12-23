@@ -38,6 +38,8 @@ fn main() -> ExitCode {
         }
     };
 
+    // Before the thread that listens to the window
+    script::start_python();
     let control = Control::new();
     if start.is_taken_over {
         control.take_over();

@@ -11,6 +11,18 @@ use pyo3::prelude::*;
 
 use crate::module::{self, Play, Tell, gw};
 
+/// Starts Python, once. [`Script::enter`] does it too.
+///
+/// On Windows this hangs as long as another thread waits for a line of the standard input: Python looks at the same input
+/// when it starts, and gets no answer until a line has come.
+pub fn start_python() {
+    static STARTED: Once = Once::new();
+    STARTED.call_once(|| {
+        pyo3::append_to_inittab!(gw);
+        Python::initialize();
+    });
+}
+
 /// A script while it has the game. Only one at a time.
 pub struct Script {
     play: Rc<Play>,
@@ -21,11 +33,7 @@ pub struct Script {
 impl Script {
     /// Starts Python, and gives this game to the module `gw` on this thread.
     pub fn enter(play: Rc<Play>, say: Tell) -> Result<Self> {
-        static STARTED: Once = Once::new();
-        STARTED.call_once(|| {
-            pyo3::append_to_inittab!(gw);
-            Python::initialize();
-        });
+        start_python();
         module::set_play(Some(Rc::clone(&play)));
         let mut script = Self {
             play,

@@ -120,3 +120,9 @@ Decisions by Claude can be changed by the user at any time.
 | 105 | 2026-12-23 | A run ends as failed, and is not repeated, when the user goes to another character. The window notices it when it looks at the clients, every 2 s | Seen in the game: the bot went on. The other character has other items and outposts | Claude |
 | 106 | 2026-12-23 | The second test bot is a short fight in normal mode, `farms/first_fight_*.json`, from Rata Sum or from House zu Heltzer. They replace `first_try.json` | The first one met no foes. These routes come from vanquishes, with foes near the city | Claude |
 | 107 | 2026-12-23 | `run` still goes in straight lines, but looks for a way around with the walkable ground when the player gets stuck | Seen in House zu Heltzer. The original goes on after getting stuck and tries the way again until it is outside | Claude |
+| 108 | 2026-12-23 | Bots that begin where the player stands say `"start": "here"`. They may not ask for anything that needs an outpost, never travel, and are refused with fewer than 5 free slots | A `start` that was forgotten is still found as a mistake | Claude |
+| 109 | 2026-12-23 | In normal mode the area search is done when all that can be reached was seen. The vanquish counter is only looked at in hard mode | Seen in the game: it stays at 0 killed and 0 left in normal mode | Claude |
+| 110 | 2026-12-23 | Auto Vanquish is refused in an area that is already vanquished | This ends Repeat too. The original pauses there | Claude |
+| 111 | 2026-12-23 | The way out of an outpost goes around walls in Python bots too | The same as decision 107 | Claude |
+| 112 | 2026-12-23 | One run of Spirit Slaves is the way there and up to 4 rounds. Keiran begins each run in Eye of the North | The same as decision 97: a run begins and ends in an outpost | Claude |
+| 113 | 2026-12-23 | Python is started before the thread that listens to the window | On Windows every Python bot hung at the start otherwise | Claude |
