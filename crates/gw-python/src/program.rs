@@ -308,6 +308,7 @@ mod tests {
             items: ItemChoices::default(),
             loot_file: LOOT_FILE.into(),
             variant: None,
+            own_team: false,
             is_taken_over: false,
             patience: PATIENCE,
         }

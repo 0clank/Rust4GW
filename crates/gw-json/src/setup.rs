@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::clearing::{Cleaner, ItemChoices};
 use crate::format::{self, Bot, Mode, Permission};
+use crate::own_team::OwnTeam;
 use crate::play::party::{PartyPlan, Places};
 use crate::teams::Teams;
 use crate::{inventory, loot, skill_rules};
@@ -31,6 +32,8 @@ pub struct Choices {
     pub allowed: Allowed,
     /// The user's own teams, for bots with the team `"user"`.
     pub teams: Teams,
+    /// They also play a bot that has a team of its own, or keeps the party, if it can do without: see [`OwnTeam`].
+    pub own_team: bool,
     /// Characters on other clients of the user, which follow this one. If there are any, they are invited instead of heroes.
     pub followers: Vec<String>,
     /// The name of the file with the loot settings, which are about what is picked up, sold and stored.
@@ -75,6 +78,7 @@ impl Choices {
             mode,
             allowed: Allowed::default(),
             teams: Teams::default(),
+            own_team: false,
             followers: Vec::new(),
             loot_file: LOOT_FILE.to_owned(),
             loot: loot::defaults().unwrap_or_default(),
@@ -166,7 +170,9 @@ impl Setup {
             cleaner: Cleaner::new(&choices),
             loot: choices.loot,
             skill_rules: choices.skill_rules,
-            party: PartyPlan::new(bot, choices.teams).with_followers(choices.followers),
+            party: PartyPlan::new(bot, choices.teams)
+                .with_team_of_user(choices.own_team && OwnTeam::of(bot) == OwnTeam::Possible)
+                .with_followers(choices.followers),
         }
     }
 

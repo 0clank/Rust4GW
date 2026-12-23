@@ -90,7 +90,7 @@ With no `player`, any profession and build will do. With a list that lacks the c
 |---|---|
 | `team` | `"user"` (default): your team for this party size. `"bot"`: the heroes below. `"none"`: alone. `"keep"`: the party as it is |
 | `size` | Party size needed. Left out: any size the outpost allows |
-| `required` | `true`: only works with these heroes. Otherwise you can choose your own team instead |
+| `required` | `true`: only works with these heroes. Otherwise your own team can play instead, also with `"keep"`: a switch on the page Build, for each bot. Orders to a hero then go to whoever has its place |
 | `heroes` | List, in party order |
 
 Each hero:
