@@ -1,5 +1,5 @@
-//! Records what happens in a running game while the user plays, or saves its skills. It only reads and changes nothing in the
-//! game.
+//! Will be the MCP server that lets an AI look at runs and builds. So far it records what happens in a running game while the
+//! user plays, and saves its skills. It only reads and changes nothing in the game.
 
 use std::fs::{self, File};
 use std::io::BufWriter;
@@ -11,10 +11,10 @@ use gw_api::clients::{self, GameClients};
 use gw_core::{ClientId, ClientInfo, Clients, Error, Game, Result};
 use gw_record::{EVERY, FOLDER, Recorder, skills};
 
-const USAGE: &str = "record run [CLIENT] [--minutes N]
-record skills [CLIENT]
+const USAGE: &str = "mcp record [CLIENT] [--minutes N]
+mcp skills [CLIENT]
 
-  run          records until you press Ctrl+C, or for N minutes. 120 if you do not say
+  record       records until you press Ctrl+C, or for N minutes. 120 if you do not say
   skills       saves all skills of the game to data/skills.json
   CLIENT       process ID of the game client, needed if several are running";
 
@@ -27,7 +27,7 @@ struct Options {
 fn options(mut arguments: impl Iterator<Item = String>) -> Option<Options> {
     let mut options = Options {
         skills: match arguments.next()?.as_str() {
-            "run" => false,
+            "record" => false,
             "skills" => true,
             _ => return None,
         },
