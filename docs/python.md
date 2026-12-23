@@ -141,6 +141,8 @@ until its health has changed once in sight), `energy` (points), `max_energy`, `s
 | `use_hero_skill(hero, slot, target)` | The same as `use_skill` for a hero. Without a target the hero is the target |
 | `start_hero_skill(hero, slot, target)` | Only tells the hero, and goes on at once |
 | `has_effect(skill, hero)`, `effect_time_left(skill, hero)` | Enchantments, stances and other effects on the player or on a hero, and their seconds |
+| `maintained(hero)` | Enchantments that the player or a hero keeps up, as pairs: ID of the skill, ID of the agent that has it |
+| `drop_enchantment(skill, target)` | Ends one that the player keeps up on the target, which is the player if left out. `False` if there is none. Raises `CommandLost` if it stays |
 | `is_recharged(slot, hero)`, `skillbar(hero)` | Of the player, or of a hero. A `Slot` has `skill`, `is_recharged`, `adrenaline` and `is_disabled` |
 
 | `gw.party` | |
@@ -172,6 +174,7 @@ until its health has changed once in sight), `energy` (points), `max_energy`, `s
 | `travel_to(outpost)` | In the district that the user has chosen |
 | `leave_outpost(way, map, back, resign=True)` | Walks out of an outpost, and around what is in the way. If the way to the exit is long, it comes back once, so that later runs begin at the exit. After the script, the party then resigns instead of travelling back, unless `resign` is `False`. `map` can be the outpost itself, if the area behind it has the same ID |
 | `enter_mission(at, dialogs)` | Begins the mission of an outpost by talking to an NPC. After the script, the party resigns |
+| `enter_challenge(map, timeout=60)` | Presses the button of the outpost that enters its challenge or mission, and waits until `map` has loaded. That can have the ID of the outpost, as Urgoz's Warren. Raises `CommandLost` if nothing happens in time, and does not try again. After the script, the party resigns |
 | `exit_to(at, map)` | Walks through an exit. The player should be close to it already |
 | `resign_and_return()` | Gives up and returns to the outpost |
 
