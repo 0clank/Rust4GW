@@ -8,11 +8,13 @@
 //! What the original counts as a failure is an [`Error`](gw_core::Error). Everything else is an [`Ended`]: it says how it really
 //! went. Values that cannot be read for a moment and lost commands end nothing, a map change always does.
 
+pub mod cinematics;
 pub mod combat;
 pub mod movement;
 pub mod pathing;
 pub mod stuck;
 pub mod survival;
+pub mod talk;
 pub mod targets;
 pub mod walker;
 mod watch;
@@ -21,8 +23,9 @@ pub use combat::{FightOptions, kill_foes};
 pub use movement::{MoveOptions, move_to, walk_and_fight};
 pub use stuck::RunLimit;
 pub use survival::{WipeTracker, is_party_wiped};
+pub use talk::{Expect, Talk, Talked};
 pub use targets::Leash;
-pub use walker::{GoOptions, Walker};
+pub use walker::{Follow, GoOptions, Hold, Walker};
 
 /// How a walk or a fight ended without failing.
 ///
