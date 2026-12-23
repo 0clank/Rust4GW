@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, Once, PoisonError};
 
-use gw_core::{Error, Level, Result};
+use gw_core::{Error, Level, MapId, Result};
 use gw_python::lines::Said;
 use pyo3::exceptions::{PyBaseException, PySyntaxError, PySystemExit};
 use pyo3::prelude::*;
@@ -21,6 +21,14 @@ pub fn start_python() {
         pyo3::append_to_inittab!(gw);
         Python::initialize();
     });
+}
+
+/// What a script says about itself.
+pub struct Loaded {
+    /// Its function `run`.
+    pub run: Py<PyAny>,
+    /// `STAY_IN`: the run begins in this outpost if the player is there already.
+    pub stay_in: Option<MapId>,
 }
 
 /// A script while it has the game. Only one at a time.
@@ -62,8 +70,8 @@ impl Script {
         sys.setattr("dont_write_bytecode", true)
     }
 
-    /// Reads the script, and gives its function `run`. What stands outside of its functions is done now.
-    pub fn load(&self, path: &Path) -> Result<Py<PyAny>> {
+    /// Reads the script. What stands outside of its functions is done now.
+    pub fn load(&self, path: &Path) -> Result<Loaded> {
         self.guarded(path, |py| {
             if let Some(folder) = path.parent() {
                 // For other files next to it
@@ -84,7 +92,15 @@ impl Script {
                 .set_item(NAME, &script)?;
             spec.getattr("loader")?
                 .call_method1("exec_module", (&script,))?;
-            Ok(script.getattr_opt("run")?.map(Bound::unbind))
+            let Some(run) = script.getattr_opt("run")? else {
+                return Ok(None);
+            };
+            let stay_in = match script.getattr_opt("STAY_IN")? {
+                Some(outpost) => Some(outpost.extract::<module::Map>()?.0),
+                None => None,
+            };
+            let run = run.unbind();
+            Ok(Some(Loaded { run, stay_in }))
         })?
         .ok_or_else(|| {
             let name = file_name(path);

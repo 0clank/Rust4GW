@@ -145,6 +145,13 @@ impl World {
         }
     }
 
+    /// Points of energy of the player.
+    pub fn set_energy(&mut self, points: f32) {
+        if let Some(player) = self.units.first_mut() {
+            player.energy = points.min(player.max_energy as f32);
+        }
+    }
+
     /// Everyone loses all effects, also those that somebody maintains.
     pub fn end_effects(&mut self) {
         for unit in &mut self.units {

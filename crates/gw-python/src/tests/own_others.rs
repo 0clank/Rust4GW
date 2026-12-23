@@ -397,7 +397,7 @@ const LASTING: [u32; 3] = [248, 250, 242];
 const MARKSMAN: ModelId = ModelId(4256);
 const NECROMANCER: ModelId = ModelId(4257);
 const HEALER: ModelId = ModelId(4258);
-/// 6 at Brother Tosai, 2 in the second place and 3 in the third.
+/// 6 at Brother Tosai, 2 in the second place and 3 healers in the third.
 const AM_FAH_OF_A_ROUND: usize = 11;
 
 /// Those of the three places turn hostile with the quest, so they are only there from then on.
@@ -430,7 +430,7 @@ fn am_fah_with(gives_quest: bool) -> Scenario {
                 foe(14_350., -6_300., MARKSMAN).reach(1_000.),
                 foe(9_900., -12_000., HEALER),
                 foe(9_900., -11_900., HEALER),
-                foe(9_950., -11_950., MARKSMAN),
+                foe(9_950., -11_950., HEALER),
             ] {
                 world.add_foe(foe);
             }
@@ -461,7 +461,7 @@ fn am_fah_with(gives_quest: bool) -> Scenario {
         .knows(SimSkill::damage(VANGUARD_ASSASSIN, 500).energy(15))
         .knows(SimSkill::damage(2222, 200).energy(10));
     for skill in LASTING {
-        scenario = scenario.knows(effect(skill, 1_000, 3_600_000, 0).energy(1));
+        scenario = scenario.knows(effect(skill, 1_000, 0, 0).maintained().energy(1));
     }
     scenario
 }
@@ -482,6 +482,10 @@ fn am_fah_are_fought_in_three_places_for_four_rounds() {
         assert_eq!(count_of(&sim, skill), 4);
     }
     assert!(count_of(&sim, VANGUARD_ASSASSIN) >= 4);
+    // All three are ended once in each round, at the third place
+    let commands = sim.commands().into_iter();
+    let dropped = commands.filter(|(_, sent)| matches!(sent, Command::DropBuff(_)));
+    assert_eq!(dropped.count(), 4 * LASTING.len());
     // The second group has come to Brother Tosai before the first fight is over
     let log = sim.log();
     let died = |entry: &&Entry| matches!(entry.what, Happened::Died(_));

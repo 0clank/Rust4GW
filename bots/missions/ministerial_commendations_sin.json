@@ -1,0 +1,35 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Ministerial Commendations (Assassin)",
+	"category": "Missions",
+	"description": "Plays A Chance Encounter in hard mode for Ministerial Commendations, with an assassin who fights with a sword. The character has to be able to enter that mission from Kaineng Center. Unlike Ministerial Commendations it brings the builds of its heroes, and only two of them get orders: hero 4 uses Ward Against Melee in 7, and hero 7 has Soul Twisting 1, Shelter 2, Union 3, Displacement 4 and Armor of Unfeeling 5. An own team should have the same there. Another profession than an assassin needs a build with the skills in the same places. Nothing says whether the original of this variant was proven.",
+	"duration": 3.33,
+	"max_duration": 10,
+	"free_slots": 5,
+	"start": "KAINENG_CENTER",
+	"mode": "hard",
+	"use": {"items": {"BIRTHDAY_CUPCAKE": "allowed"}},
+	"player": [
+		{
+			"profession": "assassin",
+			"build": "OwFkQxV6HOKErIPRfxOYAgLDlYuI",
+			"weapon_set": 1,
+			"equipment": "Sword and shield in weapon set 1. The original does not say more"
+		},
+		{"profession": "any", "weapon_set": 1}
+	],
+	"party": {
+		"team": "bot",
+		"heroes": [
+			{"hero": "Norgu", "build": "OQBDArsDOEVcqpb6lDyADhmA"},
+			{"hero": "Razah", "build": "OQNEAqwD2yQDwpmupXOIDMEaCA"},
+			{"hero": "Gwen", "build": "OQNEAawD2C9CgAyBlnRCMBMChGB"},
+			{"hero": "Zhed Shadowhoof", "build": "OgBCkMzTqYHy06znCoPsYVA"},
+			{"hero": "Ogden", "build": "OwAT40nC3hh0FvIUfXCeVLeXBA"},
+			{"hero": "Olias", "build": "OAhjQkGZIP3hhWVV4JNncDzxJA"},
+			{"hero": "Xandra", "build": "OACiAyk8gNtePuwJ00ZicnnA"}
+		]
+	},
+	"script": "ministerial_commendations_sin.py"
+}
