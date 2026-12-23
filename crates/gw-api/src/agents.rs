@@ -190,6 +190,12 @@ mod tests {
         put(&mut foe, 196, 76u32.to_le_bytes());
         put(&mut foe, 200, 77u32.to_le_bytes());
         put(&mut foe, 208, 78u32.to_le_bytes());
+        put(&mut foe, 236, 1.75f32.to_le_bytes());
+        put(&mut foe, 240, 0.67f32.to_le_bytes());
+        put(&mut foe, 280, 0.03f32.to_le_bytes());
+        put(&mut foe, 284, 0.1f32.to_le_bytes());
+        // No number
+        put(&mut foe, 300, f32::NAN.to_le_bytes());
         put(&mut foe, 244, 0x9001u16.to_le_bytes());
         put(&mut foe, 270, [5, 3, 24, 1]);
         put(&mut foe, 288, 0.5f32.to_le_bytes());
@@ -227,6 +233,11 @@ mod tests {
             model_state: 0x41,
             skill: Some(SkillId(3431)),
             animation: 1234,
+            attack_time: 1.75,
+            attack_factor: 0.67,
+            health_regeneration: 0.0,
+            energy_regeneration: 0.03,
+            overcast: 0.1,
             item: None,
             owner: None,
             gadget: 0,

@@ -17,6 +17,8 @@ const MOST_SLOTS: u32 = 100;
 const MOST_ITEMS: u32 = 0x10000;
 const MOST_MODS: u32 = 1_000;
 const MOST_WARES: u32 = 1_000;
+// GWA2_ID_Items.au3: ID_TYPE_MATERIAL
+const MATERIAL: u8 = 11;
 const MOST_EFFECTS: u32 = 1_000;
 
 // GWA2_Assembly.au3: $BAG_STRUCT_TEMPLATE
@@ -162,16 +164,32 @@ impl<M: Memory> GameClient<M> {
         Ok(result)
     }
 
-    /// The first of all items that fits, whether in a bag, on the ground or at a trader. What cannot be read is passed over.
-    // GWA2.au3: GetItemByFilter
+    /// The first of all items that fits.
     fn find_item(
         &self,
         fits: impl Fn(&Raw<{ item::SIZE_USED }>) -> bool,
     ) -> MemoryResult<Option<Item>> {
+        let mut found = None;
+        self.each_item(|pointer, raw| {
+            if fits(raw) {
+                found = Some(self.item_at(pointer)?);
+            }
+            Ok(found.is_none())
+        })?;
+        Ok(found)
+    }
+
+    /// Looks at all items until `look` says false, whether in a bag, on the ground or at a trader. What cannot be read is passed
+    /// over.
+    // GWA2.au3: GetItemByFilter
+    fn each_item(
+        &self,
+        mut look: impl FnMut(u32, &Raw<{ item::SIZE_USED }>) -> MemoryResult<bool>,
+    ) -> MemoryResult<()> {
         let count = self.read_chain(&[0, 0x18, 0x40, 0xC0])?;
         let array = self.read_chain(&[0, 0x18, 0x40, 0xB8])?;
         if count == 0 || array == 0 {
-            return Ok(None);
+            return Ok(());
         }
         let count = at_most(count, MOST_ITEMS, array)?;
         // The place of ID 0 is never used
@@ -183,13 +201,16 @@ impl<M: Memory> GameClient<M> {
                 continue;
             }
             match self.read_raw(pointer) {
-                Ok(raw) if fits(&raw) => return self.item_at(pointer).map(Some),
+                Ok(raw) => {
+                    if !look(pointer, &raw)? {
+                        break;
+                    }
+                }
                 Err(MemoryError::ProcessClosed) => return Err(MemoryError::ProcessClosed),
-                // Another item, or a bad one
-                _ => {}
+                Err(_) => {}
             }
         }
-        Ok(None)
+        Ok(())
     }
 
     // GWA2.au3: GetItemByAgentID
@@ -208,6 +229,23 @@ impl<M: Memory> GameClient<M> {
         self.check_loaded()?;
         self.find_item(|raw| raw.u32(item::MODEL_ID) == model.0 && raw.u8(item::EQUIPPED) != 0)
             .map_err(unreadable(format!("the equipped item {}", model.0)))
+    }
+
+    pub(crate) fn read_worn_items(&self) -> Result<Vec<Item>> {
+        self.check_loaded()?;
+        let mut worn = Vec::new();
+        let all = self.each_item(|pointer, raw| {
+            // In the material storage the same field counts pieces
+            if raw.u8(item::EQUIPPED) != 0 && raw.u8(item::TYPE) != MATERIAL {
+                match self.item_at(pointer) {
+                    Err(MemoryError::ProcessClosed) => return Err(MemoryError::ProcessClosed),
+                    item => worn.extend(item.ok()),
+                }
+            }
+            Ok(true)
+        });
+        all.map_err(unreadable("the items that are worn"))?;
+        Ok(worn)
     }
 
     /// The items a trader has are in no bag and not on the ground.
@@ -644,10 +682,12 @@ mod tests {
     fn a_weapon_is_found_among_others_of_its_model_if_it_is_equipped() {
         const BOW: ModelId = ModelId(35829);
         let game = with_inventory();
-        let mut list = vec![0; 12];
-        for (id, equipped) in [(1, 0), (2, 0b1000)] {
+        let mut list = vec![0; 16];
+        // The last is a material: 512 pieces in the storage
+        for (id, equipped, kind) in [(1, 0, 5), (2, 0b1000, 5), (3, 2, 11)] {
             let mut item = vec![0; 81];
             number(&mut item, 0, id);
+            item[32] = kind;
             number(&mut item, 44, BOW.0);
             item[78] = equipped;
             game.add(ITEMS + 0x100 * id, &item);
@@ -655,11 +695,12 @@ mod tests {
         }
         game.add(SLOTS, &list);
         game.set(INVENTORY + 0xB8, SLOTS);
-        game.set(INVENTORY + 0xC0, 2);
+        game.set(INVENTORY + 0xC0, 3);
         let client = game.client();
         let bow = client.equipped_item(BOW).unwrap().unwrap();
         assert_eq!((bow.id, bow.equipped), (ItemId(2), 8));
         assert_eq!(client.equipped_item(ModelId(146)), Ok(None));
+        assert_eq!(client.worn_items(), Ok(vec![bow]));
     }
 
     #[test]

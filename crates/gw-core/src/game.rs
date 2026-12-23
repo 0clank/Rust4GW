@@ -4,7 +4,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use crate::{
-    ActiveEffect, Agent, AgentId, AreaInfo, Bag, BagIndex, Build, Command, Completion,
+    ActiveEffect, Agent, AgentId, AreaInfo, AttributeId, Bag, BagIndex, Build, Command, Completion,
     DialogWindow, ExactDistrict, Explored, Gold, Item, Maintained, MapEdges, MapId, MapSet, Member,
     ModelId, Party, Quest, QuestId, Quote, Result, Session, Skill, SkillId, Skillbar, TitleId,
     Walkable, WalkableMark,
@@ -86,6 +86,10 @@ pub trait Game: Send {
     /// Professions, attribute points and skills. Heroes of other players have none that can be read.
     fn build(&self, of: Member) -> Result<Build>;
 
+    /// Attributes of the player or an own hero and their ranks with runes, headgear and whatever else raises them just now. One that
+    /// is not in here has rank 0.
+    fn full_ranks(&self, of: Member) -> Result<Vec<(AttributeId, u32)>>;
+
     /// How many can be in a party on this map. `None` if the game does not say.
     fn party_limit(&self, map: MapId) -> Result<Option<u32>>;
 
@@ -114,6 +118,9 @@ pub trait Game: Send {
     /// An item of this model that is in a weapon set or worn. [`Item::equipped`] tells which sets. It may be in none of the bags
     /// that can be read.
     fn equipped_item(&self, model: ModelId) -> Result<Option<Item>>;
+
+    /// All that is in a weapon set or worn. [`Item::mods`] has the damage and the armor.
+    fn worn_items(&self) -> Result<Vec<Item>>;
 
     fn gold(&self) -> Result<Gold>;
 

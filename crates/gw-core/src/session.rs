@@ -60,6 +60,7 @@ reads! {
     walkable() -> Result<crate::Walkable>;
     walkable_mark() -> Result<crate::WalkableMark>;
     build(of: crate::Member) -> Result<crate::Build>;
+    full_ranks(of: crate::Member) -> Result<Vec<(crate::AttributeId, u32)>>;
     party_limit(map: crate::MapId) -> Result<Option<u32>>;
     cinematic() -> Result<bool>;
     quest_log() -> Result<Vec<crate::Quest>>;
@@ -68,6 +69,7 @@ reads! {
     bag(index: crate::BagIndex) -> Result<Option<crate::Bag>>;
     item_on_ground(agent: crate::AgentId) -> Result<Option<crate::Item>>;
     equipped_item(model: crate::ModelId) -> Result<Option<crate::Item>>;
+    worn_items() -> Result<Vec<crate::Item>>;
     gold() -> Result<crate::Gold>;
     wares() -> Result<Vec<crate::Item>>;
     trader_ware(model: crate::ModelId) -> Result<Option<crate::Item>>;

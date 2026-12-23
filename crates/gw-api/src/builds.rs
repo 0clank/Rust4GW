@@ -3,7 +3,8 @@
 use std::time::Duration;
 
 use gw_core::{
-    AttributeId, Build, Command, Error, Instance, Member, Profession, Result, Session, SkillId,
+    AgentId, AttributeId, Build, Command, Error, Instance, Member, Profession, Result, Session,
+    SkillId,
 };
 use gw_memory::{Memory, MemoryError};
 
@@ -29,6 +30,7 @@ mod attributes {
     pub const STRIDE: u32 = 0x14;
     /// Rank without runes of attribute 0.
     pub const RANK: u32 = 8;
+    pub const RANK_WITH_RUNES: u32 = 0xC;
 }
 
 /// More than any rank: what was read is something else then.
@@ -66,23 +68,8 @@ impl<M: Memory> GameClient<M> {
         let primary = primary
             .ok_or_else(|| Error::Unreadable(format!("{what}: it has no profession yet")))?;
 
-        let read = || -> MemoryResult<_> {
-            let entry = self.of_member(attributes::LIST, attributes::SIZE, agent.0)?;
-            let mut ranks = Vec::new();
-            for attribute in Profession::ALL.into_iter().flat_map(Profession::attributes) {
-                let offset = attributes::RANK + attributes::STRIDE * attribute.0;
-                let address = entry.wrapping_add(offset);
-                match self.memory.read_u32(address)? {
-                    0 => {}
-                    rank if rank > MAX_READ_RANK => {
-                        return Err(MemoryError::Read { address, size: 4 });
-                    }
-                    rank => ranks.push((attribute, rank)),
-                }
-            }
-            Ok(ranks)
-        };
-        let attributes = read().map_err(unreadable(&what))?;
+        let attributes = self.ranks(agent, attributes::RANK);
+        let attributes = attributes.map_err(unreadable(&what))?;
         let skills = self.read_skillbar(of)?.slots.map(|slot| slot.skill);
         Ok(Build {
             primary,
@@ -90,6 +77,33 @@ impl<M: Memory> GameClient<M> {
             attributes,
             skills,
         })
+    }
+
+    pub(crate) fn read_full_ranks(&self, of: Member) -> Result<Vec<(AttributeId, u32)>> {
+        let agent = match of {
+            Member::Player => self.read_player_id()?,
+            Member::Hero(hero) => self.read_hero_agent(hero)?,
+        };
+        let ranks = self.ranks(agent, attributes::RANK_WITH_RUNES);
+        ranks.map_err(unreadable("the ranks with runes"))
+    }
+
+    /// `place` is that of attribute 0.
+    fn ranks(&self, agent: AgentId, place: u32) -> MemoryResult<Vec<(AttributeId, u32)>> {
+        let entry = self.of_member(attributes::LIST, attributes::SIZE, agent.0)?;
+        let mut ranks = Vec::new();
+        for attribute in Profession::ALL.into_iter().flat_map(Profession::attributes) {
+            let offset = place + attributes::STRIDE * attribute.0;
+            let address = entry.wrapping_add(offset);
+            match self.memory.read_u32(address)? {
+                0 => {}
+                rank if rank > MAX_READ_RANK => {
+                    return Err(MemoryError::Read { address, size: 4 });
+                }
+                rank => ranks.push((attribute, rank)),
+            }
+        }
+        Ok(ranks)
     }
 
     /// Address of the entry that begins with this agent, in a list with one for each member of the party.
@@ -366,7 +380,7 @@ pub(crate) mod tests {
     use super::*;
     use crate::testing::{FakeGame, put};
     use crate::wait::tests::{count, play};
-    use gw_core::{AgentId, Control, Game, HeroId, HeroIndex, MapId, Position};
+    use gw_core::{Control, Game, HeroId, HeroIndex, MapId, Position};
     use gw_sim::{Character, Map, Scenario, Sim, SimSkill, Value, ms};
 
     const MORGAHN: HeroId = HeroId(11);
@@ -695,7 +709,9 @@ pub(crate) mod tests {
             attributes: vec![(LEADERSHIP, 8)],
             skills: [0, 100, 0, 0, 0, 0, 0, 0].map(|id| (id != 0).then_some(SkillId(id))),
         };
-        assert_eq!(outpost().client().build(hero(2)), Ok(expected));
+        let client = outpost().client();
+        assert_eq!(client.build(hero(2)), Ok(expected));
+        assert_eq!(client.full_ranks(hero(2)), Ok(vec![(LEADERSHIP, 11)]));
     }
 
     #[test]
