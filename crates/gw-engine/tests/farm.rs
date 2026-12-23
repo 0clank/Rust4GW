@@ -508,3 +508,72 @@ fn another_map_ends_every_step() {
     let result = run_to(&session(&sim), at(9_000.0, 0.0), &options, &mut || Ok(()));
     assert_eq!(result, Err(Error::NotLoaded));
 }
+
+// Through a crowd
+
+#[test]
+fn a_crowd_is_left_with_a_skill_and_the_way_ends_near_the_point() {
+    // Heart of Shadow
+    let skill = || SimSkill::new(1032, gw_sim::Effect::Nothing).activation(ms(250));
+    let sim = scenario(field())
+        .player(Character::new().skill(skill()))
+        .start();
+    let session = session(&sim);
+    let to = at(1_500.0, 0.0);
+    let mut nothing = || Ok(());
+    let run = |limit, work: &mut dyn FnMut() -> Result<()>| {
+        run_through(&session, to, ms(limit), Some(slot(1)), work)
+    };
+    assert_eq!(run(100_000, &mut nothing), Ok(true));
+    let far = |sim: &Sim| {
+        sim.world(|world| world.player())
+            .unwrap()
+            .position
+            .distance_to(to)
+    };
+    assert!(
+        far(&sim) <= range::NEARBY && far(&sim) > 150.0,
+        "{}",
+        far(&sim)
+    );
+    assert_eq!(count(&sim, is_skill), 0);
+
+    let mut fail = || Err(Error::Failed("no".into()));
+    sim.world(|world| world.put_player(at(0.0, 0.0)));
+    assert_eq!(run(100_000, &mut fail), Err(Error::Failed("no".into())));
+}
+
+#[test]
+fn a_player_who_cannot_get_through_uses_the_skill_and_gives_up_in_time() {
+    let skill = SimSkill::new(1032, gw_sim::Effect::Nothing).activation(ms(250));
+    // There is something in every direction
+    let start = || {
+        let around = (0..8).map(|part| at(0.0, 0.0).towards(part as f32 * 0.785, 500.0));
+        scenario(around.fold(field(), |map, center| map.obstacle(center, 490.0)))
+            .player(Character::new().skill(skill.clone()))
+            .start()
+    };
+    let through = |sim: &Sim, free_with| {
+        run_through(
+            &session(sim),
+            at(3_000.0, 0.0),
+            ms(40_000),
+            free_with,
+            &mut || Ok(()),
+        )
+    };
+    let sim = start();
+    assert_eq!(through(&sim, Some(slot(1))), Ok(false));
+    assert!(sim.now() >= ms(40_000) && sim.now() < ms(43_000));
+    assert!(count(&sim, is_skill) >= 1);
+
+    let sim = start();
+    assert_eq!(through(&sim, None), Ok(false));
+    assert_eq!(count(&sim, is_skill), 0);
+
+    let sim = start();
+    sim.world(|world| world.after(ms(10_000), |world| world.kill_player()));
+    let result = through(&sim, Some(slot(1)));
+    assert!(matches!(result, Err(Error::Failed(_))), "{result:?}");
+    assert!(sim.now() < ms(12_500));
+}

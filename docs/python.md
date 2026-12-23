@@ -96,6 +96,7 @@ join. An order to a hero that is not there does nothing, its skills are never re
 | `walk_and_fight(to)` | Walks in a straight line and kills the foes that come close, with the skills from 1 to 8. Picks up items and opens chests |
 | `go_to(to, fight=True)` | Finds the way to a far point around walls |
 | `run_to(to, while_running=None)` | Runs past all foes. Calls your function before each step, for example to keep a skill for speed up. `False` if something is in the way. Raises `Error` if the player dies |
+| `run_through(to, while_running, free_with)` | The same through a crowd of foes, as close as 240. When they are in the way it tries other directions, and then a skill such as Heart of Shadow |
 | `approach(agent, distance)`, `aggro(foe)` | Go close to an agent, and run towards a foe until it has noticed the player |
 | `start(to)`, `cancel()` | Start to walk, and stop walking or using a skill. Do not wait |
 
@@ -116,9 +117,9 @@ join. An order to a hero that is not there does nothing, its skills are never re
 | `target()`, `change_target(agent)` | The target of the player |
 | `call_target(agent)`, `attack(agent)` | Show a target to the heroes, and attack it |
 
-An `Agent` has `id`, `kind`, `allegiance`, `model`, `position`, `health` (0 to 1), `health_points` (`None`
+An `Agent` has `id`, `kind`, `allegiance`, `model`, `profession`, `position`, `health` (0 to 1), `health_points` (`None`
 until its health has changed once in sight), `energy` (points), `skill`, `is_dead`, `is_moving`, `is_casting`,
-`is_knocked_down`, `is_hexed`, `has_condition`, `is_boss`, `is_spirit` and `distance_to(point)`.
+`is_knocked_down`, `is_hexed`, `is_enchanted`, `has_condition`, `is_boss`, `is_spirit` and `distance_to(point)`.
 
 | `gw.skills` | |
 |---|---|
@@ -141,6 +142,7 @@ until its health has changed once in sight), `energy` (points), `skill`, `is_dea
 | `set_behaviour(hero, behaviour)` | `"fight"`, `"guard"` or `"avoid"` |
 | `switch_skills(hero, slots, on)` | Whether a hero uses skills by itself |
 | `change_weapon_set(set)` | 1 to 4 |
+| `show_title(title)` | A name as in the bot files, or `None` for no title |
 
 | `gw.map` | |
 |---|---|

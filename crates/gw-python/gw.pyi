@@ -115,6 +115,10 @@ class Agent:
         """The kind of a foe or NPC."""
 
     @property
+    def profession(self) -> str | None:
+        """The primary profession, such as "monk"."""
+
+    @property
     def position(self) -> Position: ...
     @property
     def health(self) -> float:
@@ -143,6 +147,10 @@ class Agent:
     @property
     def is_hexed(self) -> bool:
         """There is a hex on it."""
+
+    @property
+    def is_enchanted(self) -> bool:
+        """There is an enchantment on it."""
 
     @property
     def has_condition(self) -> bool:
@@ -275,6 +283,17 @@ class _Move:
         skill that makes faster. False if something is in the way or the time is over. Raises Error if the player dies."""
 
     @staticmethod
+    def run_through(
+        to: _Point,
+        while_running: Callable[[], Any] | None = None,
+        free_with: int | None = None,
+        timeout: float = 300.0,
+    ) -> bool:
+        """Goes up to 240 close to a point through a crowd of foes. When they are in the way it tries other directions, and then
+        the skill `free_with` on the player, such as Heart of Shadow. `while_running()` is called before each step. False if the
+        time is over. Raises Error if the player dies."""
+
+    @staticmethod
     def approach(agent: int | Agent, distance: float = 1185.0) -> bool:
         """Goes towards an agent, but not closer than `distance`. False as for `run_to`."""
 
@@ -386,6 +405,10 @@ class _Party:
     @staticmethod
     def switch_skills(hero: int, slots: Sequence[int], on: bool) -> None:
         """Decides whether a hero uses these skills by itself."""
+
+    @staticmethod
+    def show_title(title: str | None) -> None:
+        """Shows a title of the character, by its name as in the bot files, or none."""
 
     @staticmethod
     def change_weapon_set(set: int) -> None: ...

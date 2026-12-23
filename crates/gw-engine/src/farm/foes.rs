@@ -48,6 +48,14 @@ pub fn middle_of_foes(session: &Session, around: Position, range: f32) -> Result
 // Utils-Agents.au3: GetHasHex
 const EFFECT_HEX: u32 = 0x800;
 
+// Utils-Agents.au3: GetIsEnchanted
+const EFFECT_ENCHANTED: u32 = 0x80;
+
+/// Whether there is an enchantment on it.
+pub fn is_enchanted(agent: &Agent) -> bool {
+    agent.effects & EFFECT_ENCHANTED != 0
+}
+
 // Utils-Agents.au3: GetHasCondition
 const EFFECT_CONDITION: u32 = 0x2;
 

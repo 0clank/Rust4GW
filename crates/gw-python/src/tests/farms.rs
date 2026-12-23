@@ -675,3 +675,133 @@ fn kappas_are_pulled_together_and_killed() {
 fn kappa_ends_well_when_it_is_interrupted() {
     ends_well_whenever("kappa", VIZUNAH_SQUARE, kappas);
 }
+
+// Vaettirs
+
+const LONGEYES_LEDGE: MapId = MapId(650);
+const BJORA_MARCHES: MapId = MapId(482);
+const JAGA_MORAINE: MapId = MapId(546);
+const WASTRELS_DEMISE: u32 = 1335;
+const KIRINS_WRATH: u32 = 1113;
+const OBSIDIAN_FLESH: u32 = 218;
+// GWA2_ID_Items.au3: ID_MAP_PIECE_TL, ID_MAP_PIECE_TR
+const MAP_PIECES: [ModelId; 2] = [ModelId(24629), ModelId(24630)];
+
+/// Two groups of vaettirs that hold two pieces of a map, and the Norn that gives a blessing. With so few slots in the bag, the
+/// bags are nearly full after this many rounds. Where the player arrives, and how long the skills last, is made up.
+fn vaettirs_with(primary: Profession, secondary: Profession, slots: usize) -> Scenario {
+    let vaettir = |x, y| Foe::at(x, y).damage(2).enchanted().drops(Stuff::gold(10));
+    let piece = |model| Stuff::new(model);
+    let to_bjora = (at(-20_500., 5_600.), JAGA_MORAINE, at(15_600., -20_500.));
+    let bjora = Map::explorable(BJORA_MARCHES, at(15_100., -17_500.))
+        .exit(to_bjora.0, to_bjora.1, to_bjora.2)
+        .foe(vaettir(2_300., -900.));
+    let jaga = Map::explorable(JAGA_MORAINE, at(15_600., -20_500.))
+        .exit(at(16_250., -20_531.), BJORA_MARCHES, at(-19_900., 5_550.))
+        .npc(Npc::at(13_400., -20_800.))
+        .group(7, vaettir(8_700., -22_000.).drops(piece(MAP_PIECES[0])))
+        .group(6, vaettir(10_800., -16_500.));
+    let town = Map::outpost(LONGEYES_LEDGE, at(-25_000., 15_000.)).exit(
+        at(-26_472., 16_217.),
+        BJORA_MARCHES,
+        at(15_100., -17_500.),
+    );
+    let player = Character::new()
+        .professions(primary, Some(secondary))
+        .health(3_000)
+        .energy(500);
+    let strong = |id| SimSkill::damage(id, 1_000).around(range::NEARBY);
+    Scenario::new(town)
+        .map(bjora)
+        .map(jaga)
+        .player(player)
+        .bag(BagIndex::new(1).unwrap(), slots)
+        .knows(upkept(SHADOW_FORM, 21, 15))
+        .knows(at_once(DEADLY_PARADOX).recharge(ms(10_000)))
+        .knows(upkept(SHROUD_OF_DISTRESS, 60, 45))
+        .knows(upkept(OBSIDIAN_FLESH, 24, 20))
+        // Elemental Lord and Stoneflesh Aura
+        .knows(upkept(2094, 60, 45))
+        .knows(upkept(1951, 60, 45))
+        .knows(upkept(1375, 8, 15))
+        .knows(strong(WASTRELS_DEMISE))
+        .knows(strong(KIRINS_WRATH))
+}
+
+fn vaettirs() -> Scenario {
+    vaettirs_with(Profession::Assassin, Profession::Mesmer, 11)
+}
+
+/// When a skill was used.
+fn uses(sim: &Sim, id: u32) -> Vec<std::time::Duration> {
+    let used = sim.log().into_iter().filter_map(|entry| match entry.what {
+        Happened::SkillUsed { skill, .. } if skill.0 == id => Some(entry.at),
+        _ => None,
+    });
+    used.collect()
+}
+
+#[test]
+fn vaettirs_are_killed_again_and_again_until_the_bags_are_full() {
+    let sim = play_farm(
+        "vaettirs",
+        vaettirs_with(Profession::Assassin, Profession::Mesmer, 18),
+    );
+    assert_eq!(map_of(&sim), LONGEYES_LEDGE);
+    // 13 in each of two rounds
+    assert_eq!(is_dead(&sim), 26);
+    let (gold, pieces) = sim.world(|world| (world.gold().carried, world.carried(MAP_PIECES[0])));
+    assert_eq!((gold, pieces), (260, 14));
+    let arrivals = |map| {
+        let is_it = |entry: &&Entry| entry.what == Happened::Arrived(map);
+        sim.log().iter().filter(is_it).count()
+    };
+    assert_eq!((arrivals(JAGA_MORAINE), arrivals(BJORA_MARCHES)), (2, 2));
+    let state = sim.world(|world| (world.weapon_set(), world.title()));
+    assert_eq!(state, (WeaponSet::new(3), Some(TitleId(41))));
+    // One answer to the Norn in each round
+    let answers = |entry: &&Entry| matches!(entry.what, Happened::Answered { dialog, .. } if dialog.0 == 0x84);
+    assert_eq!(sim.log().iter().filter(answers).count(), 2);
+}
+
+#[test]
+fn vaettirs_shadow_form_never_ends_while_foes_are_near() {
+    let sim = play_farm("vaettirs", vaettirs());
+    let arrived = |entry: &Entry| entry.what == Happened::Arrived(JAGA_MORAINE);
+    let arrived = sim.log().into_iter().find(arrived).unwrap().at;
+    let times = uses(&sim, SHADOW_FORM);
+    let times: Vec<_> = times.into_iter().filter(|time| *time > arrived).collect();
+    assert!(times.len() >= 5, "{times:?}");
+    for pair in times.windows(2) {
+        let pause = pair[1] - pair[0];
+        assert!(
+            pause > ms(19_000) && pause < ms(23_500),
+            "{pause:?} in {times:?}"
+        );
+    }
+    assert!(!uses(&sim, SHROUD_OF_DISTRESS).is_empty());
+    assert!(uses(&sim, 38).len() >= 2, "Channeling");
+}
+
+#[test]
+fn vaettirs_are_killed_by_a_monk_and_an_elementalist() {
+    let monk = vaettirs_with(Profession::Monk, Profession::Assassin, 11);
+    let sim = play_farm("vaettirs", monk);
+    assert_eq!(is_dead(&sim), 13);
+    assert!(!uses(&sim, KIRINS_WRATH).is_empty());
+    // Protective Spirit once before each Shadow Form
+    assert_eq!(uses(&sim, 245).len(), uses(&sim, SHADOW_FORM).len());
+    assert_eq!(sim.world(|world| world.title()), None);
+
+    let elementalist = vaettirs_with(Profession::Elementalist, Profession::Mesmer, 11);
+    let sim = play_farm("vaettirs", elementalist);
+    assert_eq!(is_dead(&sim), 13);
+    assert!(uses(&sim, OBSIDIAN_FLESH).len() >= 5);
+    // Glyph of Swiftness once before each
+    assert_eq!(uses(&sim, 2002).len(), uses(&sim, OBSIDIAN_FLESH).len());
+}
+
+#[test]
+fn vaettirs_ends_well_when_it_is_interrupted() {
+    ends_well_whenever("vaettirs", LONGEYES_LEDGE, vaettirs);
+}

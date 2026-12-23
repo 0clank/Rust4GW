@@ -3,8 +3,8 @@
 use std::cell::RefCell;
 use std::time::{Duration, SystemTime};
 
-use gw_core::{AgentId, HeroIndex, MapId, ModelId, SkillId, SkillSlot};
-use gw_data::{ITEMS, RARITIES, SKILLS};
+use gw_core::{AgentId, HeroIndex, MapId, ModelId, SkillId, SkillSlot, TitleId};
+use gw_data::{ITEMS, RARITIES, SKILLS, TITLES};
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyIterator, PyTuple};
@@ -146,6 +146,21 @@ impl FromPyObject<'_, '_> for Rarity {
         rarity
             .map(Self)
             .ok_or_else(|| PyValueError::new_err(format!("there is no rarity {name:?}")))
+    }
+}
+
+/// A title, by its name as in the bot files, such as "norn".
+pub struct Title(pub TitleId);
+
+impl FromPyObject<'_, '_> for Title {
+    type Error = PyErr;
+
+    fn extract(value: Borrowed<'_, '_, PyAny>) -> PyResult<Self> {
+        let name = value.extract::<String>()?;
+        let title = TITLES.id(&format!("{}_TITLE", name.to_uppercase()));
+        title
+            .map(|title| Self(TitleId(title.0)))
+            .ok_or_else(|| PyValueError::new_err(format!("there is no title {name:?}")))
     }
 }
 
