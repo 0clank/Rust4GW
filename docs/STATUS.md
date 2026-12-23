@@ -19,8 +19,8 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 | D3a The seven vanquishes as JSON | merged | `main` | |
 | D3b Player for JSON bots | running | | gate 3 |
 | E1 Pathfinding | running | | |
-| E2 Teams and builds | waiting | | interfaces |
-| E3 Items, loot, storage | waiting | | interfaces |
+| E2 Teams and builds | running | | |
+| E3 Items, loot, storage | waiting | | E2 |
 | E4 Campaign steps | waiting | | D3b, E1, E3 |
 | P1 Python module | waiting | | D3b |
 
