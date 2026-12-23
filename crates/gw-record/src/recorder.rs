@@ -5,17 +5,19 @@ use std::io::{BufWriter, Write};
 use std::time::Duration;
 
 use gw_core::{
-    Agent, AgentId, AgentKind, Allegiance, Error, Event, Game, HeroIndex, Instance, Level, MapId,
-    Member, Result, SkillId, SkillSlot, Skillbar,
+    Agent, AgentId, AgentKind, Allegiance, AttributeId, Error, Event, Game, HeroIndex, Instance,
+    Item, Level, MapId, Member, Result, SkillId, SkillSlot, Skillbar, TitleId, range,
 };
-use gw_data::{heroes, maps};
+use gw_data::{MODS, TITLES, heroes, maps};
 
-use crate::entry::{Entry, Place, Playing, Side, What};
+use crate::entry::{Entry, Place, Playing, Side, Stats, What, Worn};
 
 /// Time between two looks.
 pub const EVERY: Duration = Duration::from_millis(200);
 /// Time between two looks at what changes seldom or matters less.
 const SELDOM: Duration = Duration::from_secs(1);
+/// Others this close to the player are written at each look.
+const CLOSE: f32 = range::WIDE_PLAYER_AGGRO;
 
 /// In the folder of the program. Git ignores it, because the files can show who plays.
 pub const FOLDER: &str = "logs/recordings";
@@ -33,6 +35,8 @@ pub struct Recorder<W: Write> {
     bars: BTreeMap<usize, Skillbar>,
     effects: BTreeMap<usize, BTreeSet<SkillId>>,
     target: Option<AgentId>,
+    morale: BTreeMap<usize, i32>,
+    worn: bool,
 }
 
 /// An agent as it was written last.
@@ -40,6 +44,9 @@ struct Known {
     place: Place,
     is_dead: bool,
     skill: Option<SkillId>,
+    stats: Option<Stats>,
+    /// State and animation.
+    moves: Option<(u32, u32)>,
 }
 
 impl<W: Write> Recorder<W> {
@@ -62,6 +69,8 @@ impl<W: Write> Recorder<W> {
             bars: BTreeMap::new(),
             effects: BTreeMap::new(),
             target: None,
+            morale: BTreeMap::new(),
+            worn: false,
         };
         let start = What::Start {
             format: "Rust4GW recording".into(),
@@ -94,6 +103,7 @@ impl<W: Write> Recorder<W> {
                 id: map.id.0,
                 name: maps::display_name(map.id).map(str::to_owned),
                 explorable: map.instance == Instance::Explorable,
+                since: read(game.instance_time())?.map(|time| time.as_millis() as u64),
             };
             self.write(now, what)?;
         }
@@ -106,6 +116,9 @@ impl<W: Write> Recorder<W> {
         self.look_at_agents(game, now, map.instance == Instance::Explorable, is_seldom)?;
         if map.instance == Instance::Explorable {
             self.look_at_skills(game, now)?;
+            if is_seldom {
+                self.look_at_worn(game, now)?;
+            }
         }
         self.flush()
     }
@@ -162,6 +175,8 @@ impl<W: Write> Recorder<W> {
         self.bars.clear();
         self.effects.clear();
         self.target = None;
+        self.morale.clear();
+        self.worn = false;
     }
 
     fn look_at_party(&mut self, game: &dyn Game, now: Duration) -> Result<()> {
@@ -179,10 +194,7 @@ impl<W: Write> Recorder<W> {
                 .checked_sub(1)
                 .and_then(|index| party.heroes.get(index));
             let names = [Some(build.primary), build.secondary];
-            let attributes = build.attributes.iter().map(|(id, rank)| {
-                let name = gw_data::skills::attribute_name(gw_data::AttributeId(id.0));
-                (name.map_or(id.to_string(), str::to_owned), *rank)
-            });
+            let with_runes = read(game.full_ranks(who(member)))?.unwrap_or_default();
             members.push(Playing {
                 member,
                 agent: match hero {
@@ -194,7 +206,8 @@ impl<W: Write> Recorder<W> {
                     name.map_or(hero.hero.to_string(), str::to_owned)
                 }),
                 professions: names.iter().flatten().map(|it| it.name().into()).collect(),
-                attributes: attributes.collect(),
+                attributes: ranks(&build.attributes),
+                with_runes: ranks(&with_runes),
                 skills: build
                     .skills
                     .map(|skill| skill.map_or(0, |id| id.0))
@@ -225,6 +238,8 @@ impl<W: Write> Recorder<W> {
         let Some(agents) = read(game.agents())? else {
             return Ok(());
         };
+        let me = agents.iter().find(|agent| agent.id == player);
+        let me = me.map(|me| me.position);
         let mut places = Vec::new();
         let mut in_sight = BTreeSet::new();
         for agent in agents {
@@ -245,6 +260,7 @@ impl<W: Write> Recorder<W> {
                     model: agent.model.0,
                     level: agent.level,
                     profession: agent.primary.map(|it| it.name().into()),
+                    secondary: agent.secondary.map(|it| it.name().into()),
                     boss: agent.is_boss(),
                 };
                 self.write(now, seen)?;
@@ -254,13 +270,32 @@ impl<W: Write> Recorder<W> {
                 place,
                 is_dead: false,
                 skill: None,
+                stats: None,
+                moves: None,
             });
-            if known.place != place && (is_own || is_seldom) {
+            // What matters in a fight can be over within a second
+            let is_close = me.is_some_and(|me| me.distance_to(agent.position) <= CLOSE);
+            let is_in_fight = place.f || known.place.f || is_close;
+            if known.place != place && (is_own || is_seldom || is_in_fight) {
                 known.place = place;
                 places.push(place);
             }
             let id = agent.id.0;
             let mut news = Vec::new();
+            let stats = stats(&agent);
+            if known.stats != Some(stats) {
+                known.stats = Some(stats);
+                news.push(What::Stats { agent: id, stats });
+            }
+            let moves = (agent.model_state, agent.animation);
+            if with_others && (is_own || place.f) && known.moves != Some(moves) {
+                known.moves = Some(moves);
+                news.push(What::Moves {
+                    agent: id,
+                    state: moves.0,
+                    animation: moves.1,
+                });
+            }
             if known.is_dead != agent.is_dead() {
                 known.is_dead = agent.is_dead();
                 news.push(match known.is_dead {
@@ -332,6 +367,10 @@ impl<W: Write> Recorder<W> {
                 }
             }
             if let Some(effects) = read(game.effects(who(member)))? {
+                let lasts: BTreeMap<_, _> = effects
+                    .iter()
+                    .filter_map(|effect| Some((effect.skill, effect.duration?.as_millis() as u64)))
+                    .collect();
                 let effects: BTreeSet<_> = effects.iter().map(|effect| effect.skill).collect();
                 let before = self
                     .effects
@@ -343,10 +382,39 @@ impl<W: Write> Recorder<W> {
                         skill: skill.0,
                         name: name(*skill),
                         on: effects.contains(skill),
+                        lasts: lasts.get(skill).copied(),
                     };
                     self.write(now, what)?;
                 }
             }
+        }
+        Ok(())
+    }
+
+    fn look_at_worn(&mut self, game: &dyn Game, now: Duration) -> Result<()> {
+        let members = self.party.iter().flat_map(|(_, members)| members);
+        let members: Vec<_> = members.map(|it| it.member).collect();
+        for member in members {
+            if let Some(percent) = read(game.morale(who(member)))?
+                && self.morale.insert(member, percent) != Some(percent)
+            {
+                self.write(now, What::Morale { member, percent })?;
+            }
+        }
+        // All items have to be looked at, so only once on each map
+        if !self.worn
+            && let Some(items) = read(game.worn_items())?
+        {
+            self.worn = true;
+            let items = items.iter().map(worn).collect();
+            self.write(now, What::Worn { items })?;
+            let mut points = BTreeMap::new();
+            for (name, id) in TITLES.iter() {
+                if let Some(has) = read(game.title_points(TitleId(id.0)))?.filter(|has| *has > 0) {
+                    points.insert(name.to_owned(), has);
+                }
+            }
+            self.write(now, What::Titles { points })?;
         }
         Ok(())
     }
@@ -413,5 +481,67 @@ fn place(agent: &Agent) -> Place {
         en: agent.is_mine().then(|| percent(agent.energy)),
         fx: agent.effects,
         kd: agent.is_knocked_down(),
+        h: (agent.health * agent.max_health as f32).round() as u32,
+        v: agent.speed().round() as u32,
+        r: agent
+            .rotation
+            .1
+            .atan2(agent.rotation.0)
+            .to_degrees()
+            .round() as i32,
+        p: agent.plane,
+        f: agent.is_fighting(),
+    }
+}
+
+fn ranks(ranks: &[(AttributeId, u32)]) -> BTreeMap<String, u32> {
+    let named = ranks.iter().map(|(id, rank)| {
+        let name = gw_data::skills::attribute_name(gw_data::AttributeId(id.0));
+        (name.map_or(id.to_string(), str::to_owned), *rank)
+    });
+    named.collect()
+}
+
+fn worn(item: &Item) -> Worn {
+    let digits: String = item.mods.iter().map(|byte| format!("{byte:02X}")).collect();
+    // The numbers come before the two bytes that say what they are.
+    // Utils-Storage.au3: GetItemMaxDmg, GetItemMinDmg, GWA2.au3: GetItemReq
+    let (mods, _) = item.mods.as_chunks::<4>();
+    let find = |kind: [u8; 2]| {
+        let mut mods = mods.iter();
+        mods.find_map(|&[one, two, high, low]| ([high, low] == kind).then_some((one, two)))
+    };
+    // Each modifier has 8 digits, and an upgrade begins with one
+    let starts = || (0..mods.len()).filter_map(|place| digits.get(8 * place..));
+    let upgrades = MODS
+        .iter()
+        .filter(|(_, wanted)| wanted.0.len() >= 8 && starts().any(|it| it.starts_with(wanted.0)));
+    Worn {
+        model: item.model.0,
+        kind: item.kind,
+        sets: item.equipped,
+        damage: find([0xA8, 0xA7]),
+        shield: find([0xB8, 0xA7]).map(|(_, armor)| armor),
+        needs: find([0x98, 0x27]).map_or(0, |(rank, _)| rank),
+        upgrades: upgrades
+            .map(|(name, _)| name.trim_start_matches("STRUCT_").to_owned())
+            .collect(),
+        mods: digits,
+    }
+}
+
+fn stats(agent: &Agent) -> Stats {
+    // Rounding, so that a number that only trembles is not written again and again
+    let hundredths = |number: f32| (number * 100.0).round() / 100.0;
+    let thousandths = |number: f32| (number * 1000.0).round() / 1000.0;
+    Stats {
+        max_health: agent.max_health,
+        max_energy: agent.max_energy,
+        attack_time: thousandths(agent.attack_time),
+        attack_factor: hundredths(agent.attack_factor),
+        weapon: agent.weapon_type,
+        health_regeneration: thousandths(agent.health_regeneration),
+        energy_regeneration: thousandths(agent.energy_regeneration),
+        overcast: hundredths(agent.overcast),
     }
 }

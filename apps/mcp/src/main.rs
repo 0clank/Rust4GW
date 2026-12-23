@@ -15,16 +15,19 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use gw_api::clients::{self, GameClients};
 use gw_core::{ClientId, ClientInfo, Clients, Error, Game, Result};
-use gw_record::{EVERY, FOLDER, Recorder, skills};
+use gw_record::{EVERY, FOLDER, Recorder, skills, world};
 
 const USAGE: &str = "mcp serve [FOLDER]
 mcp record [CLIENT] [--minutes N]
 mcp skills [CLIENT]
+mcp world [FOLDER]
 
   serve        the MCP server, for an AI program to start. FOLDER is that of Rust4GW, with bots, data and logs in it.
                The current one if you do not say
   record       records until you press Ctrl+C, or for N minutes. 120 if you do not say
   skills       saves all skills of the game to data/skills.json
+  world        adds all recordings to the files about maps and foes in the folder world, and shows what is known and what is
+               missing. FOLDER as above. The game is not needed
   CLIENT       process ID of the game client, needed if several are running";
 
 /// What to do.
@@ -32,6 +35,7 @@ enum Task {
     Serve(PathBuf),
     Record(Options),
     Skills(Options),
+    World(PathBuf),
 }
 
 struct Options {
@@ -41,12 +45,12 @@ struct Options {
 
 fn task(mut arguments: impl Iterator<Item = String>) -> Option<Task> {
     let name = arguments.next()?;
-    if name == "serve" {
-        let folder = arguments.next().unwrap_or(".".into());
-        return arguments
-            .next()
-            .is_none()
-            .then(|| Task::Serve(folder.into()));
+    if name == "serve" || name == "world" {
+        let folder = PathBuf::from(arguments.next().unwrap_or(".".into()));
+        return arguments.next().is_none().then_some(match name.as_str() {
+            "serve" => Task::Serve(folder),
+            _ => Task::World(folder),
+        });
     }
     let mut options = Options {
         client: None,
@@ -79,6 +83,7 @@ fn main() -> ExitCode {
         Task::Serve(folder) => server::serve(&folder),
         Task::Record(options) => record(&options),
         Task::Skills(options) => save_skills(&options),
+        Task::World(folder) => gather(&folder).map_err(Error::Failed),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -117,6 +122,23 @@ fn create(path: &Path) -> Result<File> {
         File::create(path)
     };
     create().map_err(|error| Error::Failed(format!("{}: {error}", path.display())))
+}
+
+fn gather(home: &Path) -> std::result::Result<(), String> {
+    let mut added = world::Added::default();
+    // One bad recording does not keep the others out
+    for recording in world::recordings(home)? {
+        match world::add(home, &recording) {
+            Ok(new) => {
+                added.visits += new.visits;
+                added.new_places += new.new_places;
+                added.new_kinds += new.new_kinds;
+            }
+            Err(error) => println!("Left out: {error}"),
+        }
+    }
+    println!("{added}\n\n{}", world::report(home)?);
+    Ok(())
 }
 
 fn save_skills(options: &Options) -> Result<()> {
@@ -174,6 +196,10 @@ fn record(options: &Options) -> Result<()> {
     };
     println!("Ended after {looks} looks");
     recorder.end(game.now(), &result)?;
+    match world::add(Path::new("."), &path) {
+        Ok(added) => println!("{added}"),
+        Err(error) => println!("The files about maps and foes were not changed: {error}"),
+    }
     match result {
         Err(Error::GameClosed) => Ok(()),
         result => result,

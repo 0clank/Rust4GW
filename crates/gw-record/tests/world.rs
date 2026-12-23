@@ -1,0 +1,460 @@
+//! Puts recordings of made-up runs together, some of the simulated game and some written by hand.
+
+#![allow(clippy::unwrap_used)]
+
+use std::fs::{self, File};
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use gw_core::*;
+use gw_record::world::{self, Added, Foes, MapFile};
+use gw_record::{EVERY, Recorder};
+use gw_sim::*;
+
+/// A folder of the program that is gone after the test.
+struct Home(PathBuf);
+
+impl Home {
+    fn new(name: &str) -> Self {
+        let folder =
+            std::env::temp_dir().join(format!("rust4gw-world-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(folder.join(gw_record::FOLDER)).unwrap();
+        Self(folder)
+    }
+
+    /// Adds a recording with these lines after the first.
+    fn add(&self, clock: u64, lines: &str) -> Added {
+        let path = self.path(clock);
+        let start = format!(
+            r#"{{"t":0,"is":"start","format":"Rust4GW recording","version":1,"clock":{clock},"bot":null,"file":null}}"#
+        );
+        fs::write(&path, format!("{start}\n{lines}")).unwrap();
+        world::add(&self.0, &path).unwrap()
+    }
+
+    fn path(&self, clock: u64) -> PathBuf {
+        self.0
+            .join(gw_record::FOLDER)
+            .join(format!("{clock}.jsonl"))
+    }
+
+    fn foes(&self) -> Foes {
+        let text = fs::read_to_string(self.0.join("world/foes.json")).unwrap();
+        serde_json::from_str(&text).unwrap()
+    }
+
+    fn map(&self) -> MapFile {
+        let text = fs::read_to_string(self.0.join("world/maps/239 Wajjun Bazaar.json")).unwrap();
+        serde_json::from_str(&text).unwrap()
+    }
+}
+
+impl Drop for Home {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+const ARRIVED: &str = r#"{"t":0,"is":"map","id":239,"name":"Wajjun Bazaar","explorable":true,"since":500}
+{"t":0,"is":"party","hard_mode":true,"members":[]}
+{"t":0,"is":"seen","agent":1,"side":"me","model":3,"level":20,"profession":"ranger","boss":false}
+{"t":0,"is":"places","all":[{"a":1,"x":0,"y":0,"hp":100}]}
+"#;
+
+fn foe(t: u64, agent: u32, model: u32, place: &str) -> String {
+    format!(
+        r#"{{"t":{t},"is":"seen","agent":{agent},"side":"foe","model":{model},"level":25,"profession":"necromancer","boss":false}}
+{{"t":{t},"is":"places","all":[{{"a":{agent},"hp":100,{place}}}]}}
+"#
+    )
+}
+
+/// All the way from the simulated game: what the recorder writes is what is understood here.
+#[test]
+fn a_fight_gives_the_place_and_the_numbers_of_a_foe() {
+    let home = Home::new("fight");
+    let field = Map::explorable(MapId(239), Position::new(0.0, 0.0)).foe(
+        Foe::at(3_000.0, 400.0)
+            .model(ModelId(77))
+            .health(350)
+            .damage(1),
+    );
+    let sim = Scenario::new(field)
+        .player(Character::new().damage(100))
+        .hard_mode()
+        .start();
+    let foe = sim.world(|world| world.foes()[0].id);
+    let path = home.path(1);
+    let clock = Duration::from_secs(1);
+    let file = File::create(&path).unwrap();
+    let mut recorder = Recorder::start(file, sim.now(), clock, None, None).unwrap();
+    let mut watch = |time| {
+        let end = sim.now() + time;
+        while sim.now() < end {
+            recorder.look(&sim).unwrap();
+            sim.sleep(EVERY);
+        }
+    };
+    watch(ms(400));
+    sim.send(&Command::Move(Position::new(2_100.0, 400.0)))
+        .unwrap();
+    watch(ms(9_000));
+    sim.send(&Command::Attack(foe)).unwrap();
+    watch(ms(9_000));
+    assert!(sim.agent(foe).unwrap().unwrap().is_dead());
+
+    let added = world::add(&home.0, &path).unwrap();
+    assert_eq!((added.visits, added.new_places, added.new_kinds), (1, 1, 1));
+    let map = home.map();
+    let spawn = &map.foes[0];
+    assert_eq!(
+        (spawn.model, spawn.x, spawn.y, spawn.hard),
+        (77, 3_000, 400, true)
+    );
+    assert_eq!((spawn.seen, spawn.of), (1, 1));
+    assert!(!spawn.walking && !spawn.appeared);
+
+    let foes = home.foes();
+    let numbers = &foes.foes[0].stats[0];
+    // Every foe of the simulated game has level 20
+    assert_eq!((numbers.map, numbers.hard, numbers.level), (239, true, 20));
+    assert_eq!((numbers.seen, numbers.died), (1, 1));
+    assert_eq!(numbers.max_health["350"], 1);
+    // The simulated game attacks every 1.33 s and walks 290 in a second
+    assert_eq!(numbers.attack_time["1.33"], 1);
+    assert!(numbers.speed.keys().eq(["290"]), "{:?}", numbers.speed);
+    // It notices at 1010. The player goes on for one look
+    let at: Vec<u32> = numbers
+        .noticed_at
+        .keys()
+        .map(|it| it.parse().unwrap())
+        .collect();
+    assert!(at.len() == 1 && (900..=1_050).contains(&at[0]), "{at:?}");
+}
+
+/// Those from before the speed was recorded.
+#[test]
+fn an_older_recording_gives_the_speed_of_patrols_by_the_places() {
+    let home = Home::new("older");
+    let at = |t: u64, x: u32, hp: u32| {
+        format!(
+            r#"{{"t":{t},"is":"places","all":[{{"a":7,"x":{x},"y":0,"hp":{hp}}}]}}{}"#,
+            "\n"
+        )
+    };
+    // 150 in a second on patrol. In a fight it may have stopped in between, so that says nothing
+    let lines = ARRIVED.to_owned()
+        + &foe(0, 7, 5, r#""x":4000,"y":0"#)
+        + &at(1_001, 3_850, 100)
+        + &at(2_001, 3_560, 80)
+        + &at(2_201, 3_500, 80);
+    home.add(1, &lines);
+    let foes = home.foes();
+    let numbers = &foes.foes[0].stats[0];
+    assert!(numbers.patrol_speed.keys().eq(["150"]), "{numbers:?}");
+    assert!(numbers.speed.is_empty(), "{numbers:?}");
+}
+
+/// The recording was begun in the middle of a fight.
+#[test]
+fn the_place_of_a_foe_that_is_already_hurt_is_not_its_own() {
+    let home = Home::new("hurt");
+    let hurt = foe(0, 7, 5, r#""x":1000,"y":0"#).replace(r#""hp":100"#, r#""hp":40"#);
+    let added = home.add(1, &(ARRIVED.to_owned() + &hurt));
+    assert_eq!((added.new_places, added.new_kinds), (0, 1));
+}
+
+#[test]
+fn the_same_recording_counts_only_once() {
+    let home = Home::new("twice");
+    let lines = ARRIVED.to_owned() + &foe(0, 7, 5, r#""x":1000,"y":0"#);
+    assert_eq!(home.add(1, &lines).visits, 1);
+    let before = (home.map().foes, home.foes().foes);
+    assert_eq!(home.add(1, &lines), Added::default());
+    assert_eq!((home.map().foes, home.foes().foes), before);
+}
+
+#[test]
+fn a_second_visit_finds_the_places_again_and_adds_new_ones() {
+    let home = Home::new("again");
+    // Two of a kind side by side, and one far away
+    let first = ARRIVED.to_owned()
+        + &foe(0, 7, 5, r#""x":1000,"y":0"#)
+        + &foe(0, 8, 5, r#""x":1100,"y":0"#)
+        + &foe(0, 9, 5, r#""x":3000,"y":0"#);
+    home.add(1, &first);
+    // Other numbers, a little beside, one is missing, and one of another kind is new
+    let second = ARRIVED.to_owned()
+        + &foe(0, 17, 5, r#""x":1120,"y":10"#)
+        + &foe(0, 18, 5, r#""x":1010,"y":0"#)
+        + &foe(0, 19, 6, r#""x":1000,"y":0"#);
+    assert_eq!(home.add(2, &second).new_places, 1);
+
+    let map = home.map();
+    let mut places: Vec<_> = map
+        .foes
+        .iter()
+        .map(|it| (it.x, it.model, it.seen, it.of))
+        .collect();
+    places.sort();
+    // The new place could have been seen in the first visit too
+    assert_eq!(
+        places,
+        [
+            (1_000, 5, 2, 2),
+            (1_000, 6, 1, 2),
+            (1_100, 5, 2, 2),
+            (3_000, 5, 1, 2)
+        ]
+    );
+    let group = |x| map.foes.iter().find(|it| it.x == x).unwrap().group;
+    assert_eq!(group(1_000), group(1_100));
+    assert_ne!(group(1_000), group(3_000));
+    assert_eq!(home.foes().foes[0].stats[0].seen, 5);
+}
+
+#[test]
+fn a_visit_that_did_not_come_near_says_nothing_about_a_place() {
+    let home = Home::new("far");
+    let way = r#"{"t":60000,"is":"places","all":[{"a":1,"x":9000,"y":0,"hp":100}]}
+"#;
+    home.add(
+        1,
+        &(ARRIVED.to_owned() + way + &foe(60_000, 7, 5, r#""x":13800,"y":0"#)),
+    );
+    home.add(2, ARRIVED);
+    let spawn = &home.map().foes[0];
+    assert_eq!((spawn.seen, spawn.of), (1, 1));
+}
+
+#[test]
+fn only_the_first_place_of_a_foe_counts() {
+    let home = Home::new("first");
+    let lines = ARRIVED.to_owned()
+        + &foe(0, 7, 5, r#""x":4000,"y":0,"v":100"#)
+        + r#"{"t":5000,"is":"places","all":[{"a":7,"x":3000,"y":0,"hp":100,"v":100}]}
+{"t":9000,"is":"gone","agents":[7]}
+"#
+        // The same one comes back, and another is there that was dead before
+        + &foe(20_000, 7, 5, r#""x":4600,"y":900"#)
+        + r#"{"t":20000,"is":"seen","agent":8,"side":"foe","model":5,"level":25,"profession":null,"boss":false}
+{"t":20000,"is":"died","agent":8}
+{"t":20000,"is":"places","all":[{"a":8,"x":4700,"y":0,"hp":0}]}
+"#
+        // Comes running from out of sight, and out of nowhere
+        + &foe(30_000, 9, 5, r#""x":4800,"y":0,"f":true"#)
+        + &foe(30_000, 10, 6, r#""x":500,"y":0,"f":true"#);
+    home.add(1, &lines);
+    let places: Vec<_> = home
+        .map()
+        .foes
+        .iter()
+        .map(|it| (it.x, it.walking, it.appeared))
+        .collect();
+    assert_eq!(places, [(500, false, true), (4_000, true, false)]);
+    let foes = home.foes();
+    assert_eq!(foes.foes[0].stats[0].died, 0);
+}
+
+#[test]
+fn skills_have_how_often_and_how_soon_they_came_again() {
+    let home = Home::new("skills");
+    let cast = |t: u64, agent: u32| {
+        format!(
+            r#"{{"t":{t},"is":"casts","agent":{agent},"skill":100,"name":"Test"}}{}"#,
+            "\n"
+        )
+    };
+    let lines = ARRIVED.to_owned()
+        + &foe(0, 7, 5, r#""x":1000,"y":0"#)
+        + &foe(0, 8, 5, r#""x":1100,"y":0"#)
+        + &cast(1_000, 7)
+        + &cast(2_000, 8)
+        + &cast(13_000, 7)
+        + &cast(21_500, 7)
+        // Not of a foe
+        + &cast(22_000, 1);
+    home.add(1, &lines);
+    let foes = home.foes();
+    let used = &foes.foes[0].stats[0].skills[&100];
+    assert_eq!((used.times, used.again_after), (4, Some(8.5)));
+}
+
+#[test]
+fn what_was_written_by_hand_stays_and_a_file_with_a_mistake_is_not_overwritten() {
+    let home = Home::new("hand");
+    let folder = home.0.join("world");
+    // The files of the repository
+    let ours = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../world");
+    fs::create_dir_all(folder.join("maps")).unwrap();
+    for file in ["foes.json", "levels.json", "maps/239 Wajjun Bazaar.json"] {
+        fs::copy(ours.join(file), folder.join(file)).unwrap();
+    }
+    let (kinds, places) = (home.foes().known, home.map().known);
+    assert!(!kinds.is_empty() && !places.is_empty());
+    let lines = ARRIVED.to_owned() + &foe(0, 7, 5, r#""x":1000,"y":0"#);
+    // In hard mode a foe of level 25 has 680
+    let hurt = r#"{"t":0,"is":"stats","agent":7,"max_health":680}"#;
+    home.add(77, &(lines + hurt));
+    assert_eq!((home.foes().known, home.map().known), (kinds, places));
+
+    // The only necromancer of level 25 there, by the wiki
+    assert_eq!(home.foes().foes[0].name.as_deref(), Some("Mantid Drone"));
+    assert_eq!(home.map().foes[0].name.as_deref(), Some("Mantid Drone"));
+    let report = world::report(&home.0).unwrap();
+    assert!(report.contains("health 680 (by its level 680)"), "{report}");
+
+    fs::write(folder.join("foes.json"), "{ \"format\": ").unwrap();
+    let path = home.path(78);
+    fs::copy(home.path(77), &path).unwrap();
+    assert!(
+        world::add(&home.0, &path)
+            .unwrap_err()
+            .contains("foes.json")
+    );
+    assert_eq!(
+        fs::read_to_string(folder.join("foes.json")).unwrap(),
+        "{ \"format\": "
+    );
+}
+
+#[test]
+fn recordings_of_before_these_numbers_can_still_be_used() {
+    let home = Home::new("old");
+    let lines = r#"{"t":0,"is":"map","id":239,"name":"Wajjun Bazaar","explorable":true}
+{"t":0,"is":"party","hard_mode":false,"members":[]}
+{"t":0,"is":"seen","agent":1,"side":"me","model":3,"level":20,"profession":"monk","boss":false}
+{"t":0,"is":"seen","agent":7,"side":"foe","model":5,"level":17,"profession":null,"boss":false}
+{"t":0,"is":"places","all":[{"a":1,"x":0,"y":0,"hp":100,"en":100},{"a":7,"x":900,"y":0,"hp":100}]}
+{"t":100,"is":"pla"#;
+    assert_eq!(home.add(1, lines).new_places, 1);
+    let report = world::report(&home.0).unwrap();
+    assert!(report.contains("Wajjun Bazaar (239), 1 visits"), "{report}");
+    assert!(report.contains("MISSING: health, attack time"), "{report}");
+}
+
+#[test]
+fn a_patrol_is_followed_until_the_fight_and_met_again_on_its_way() {
+    let home = Home::new("patrol");
+    let walks = |agent: u32, points: &[(i32, &str)]| {
+        let line = |(second, (x, more)): (usize, &(i32, &str))| {
+            let t = 1_000 * (second + 1);
+            format!(
+                r#"{{"t":{t},"is":"places","all":[{{"a":{agent},"x":{x},"y":0,"hp":100,"v":250{more}}}]}}{}"#,
+                "\n"
+            )
+        };
+        points.iter().enumerate().map(line).collect::<String>()
+    };
+    let far = |x: i32| foe(0, 7, 5, &format!(r#""x":{x},"y":0,"v":250"#));
+    let lines = ARRIVED.to_owned()
+        + &far(4_000)
+        + &walks(7, &[(3_750, ""), (3_650, ""), (3_500, ""), (3_200, r#","f":true"#), (2_000, "")])
+        // This one only stands around
+        + &foe(0, 8, 6, r#""x":2000,"y":0"#)
+        + &walks(8, &[(2_250, ""), (2_000, "")]);
+    home.add(1, &lines);
+    let map = home.map();
+    let of = |model| map.foes.iter().find(|it| it.model == model).unwrap();
+    assert_eq!(
+        (of(5).x, of(5).way.as_slice()),
+        (4_000, &[(3_750, 0), (3_500, 0)][..])
+    );
+    assert_eq!(of(6).way, []);
+
+    // Not near its first place, but on its way
+    let added = home.add(2, &(ARRIVED.to_owned() + &far(3_450)));
+    assert_eq!(added.new_places, 0);
+    let map = home.map();
+    let patrol = map.foes.iter().find(|it| it.model == 5).unwrap();
+    assert_eq!((patrol.x, patrol.seen, patrol.way.len()), (4_000, 2, 2));
+}
+
+#[test]
+fn the_same_kind_has_its_own_numbers_on_each_map_and_for_each_level_and_mode() {
+    let home = Home::new("levels");
+    let hurt = |agent: u32, most: u32| {
+        format!(
+            r#"{{"t":0,"is":"stats","agent":{agent},"max_health":{most}}}{}"#,
+            "\n"
+        )
+    };
+    let foe = |agent: u32, x: i32| foe(0, agent, 5, &format!(r#""x":{x},"y":0"#));
+    let weaker = foe(8, 3_000).replace("\"level\":25", "\"level\":22");
+    let here = ARRIVED.to_owned() + &foe(7, 1_000) + &weaker + &hurt(7, 500) + &hurt(8, 440);
+    let there = ARRIVED.replace("239", "200") + &foe(7, 1_000) + &hurt(7, 700);
+    let normal =
+        ARRIVED.replace("true,\"members", "false,\"members") + &foe(7, 1_000) + &hurt(7, 300);
+    // Twice on the first map
+    for (clock, lines) in [(1, &here), (2, &there), (3, &normal), (4, &here)] {
+        assert_eq!(home.add(clock, lines).visits, 1);
+    }
+    let foes = home.foes();
+    assert_eq!(foes.foes.len(), 1);
+    let stats: Vec<_> = foes.foes[0]
+        .stats
+        .iter()
+        .map(|it| {
+            (
+                it.map,
+                it.hard,
+                it.level,
+                it.seen,
+                it.max_health.keys().cloned().collect::<String>(),
+            )
+        })
+        .collect();
+    let expected = [
+        (200, true, 25, 1, "700"),
+        (239, false, 25, 1, "300"),
+        (239, true, 22, 2, "440"),
+        (239, true, 25, 2, "500"),
+    ];
+    assert_eq!(
+        stats,
+        expected.map(|(map, hard, level, seen, most)| (map, hard, level, seen, most.to_owned()))
+    );
+}
+
+#[test]
+fn the_builds_of_the_party_are_kept_with_runes_and_what_is_worn() {
+    let home = Home::new("party");
+    let party = |rank: u32| {
+        format!(
+            r#"{{"t":0,"is":"party","hard_mode":true,"members":[{{"member":0,"agent":1,"hero":null,"professions":["ranger"],"attributes":{{"Expertise":12}},"with_runes":{{"Expertise":{rank}}},"skills":[5],"skill_names":["Power Block"]}},{{"member":1,"agent":2,"hero":"Koss","professions":["warrior"],"attributes":{{}},"skills":[],"skill_names":[]}}]}}{}"#,
+            "\n"
+        )
+    };
+    let numbers = |health: u32| {
+        format!(
+            r#"{{"t":0,"is":"stats","agent":1,"max_health":{health},"max_energy":40}}{}"#,
+            "\n"
+        )
+    };
+    let worn = r#"{"t":0,"is":"worn","items":[{"model":9,"kind":27,"sets":1,"damage":[15,22],"needs":9,"upgrades":[],"mods":""}]}
+{"t":0,"is":"titles","points":{"NORN_TITLE":500}}
+{"t":0,"is":"morale","member":0,"percent":-15}
+"#;
+    home.add(1, &(ARRIVED.to_owned() + &party(14) + &numbers(500) + worn));
+    // The same build with better runes replaces it
+    home.add(2, &(ARRIVED.to_owned() + &party(16) + &numbers(545) + worn));
+    let text = fs::read_to_string(home.0.join("world/party.json")).unwrap();
+    let party: world::Party = serde_json::from_str(&text).unwrap();
+    // Of Koss there are no numbers
+    assert_eq!(party.builds.len(), 1);
+    let build = &party.builds[0];
+    assert_eq!(
+        (build.who.as_str(), build.level, build.morale),
+        ("player", 20, -15)
+    );
+    assert_eq!(
+        (build.attributes["Expertise"], build.with_runes["Expertise"]),
+        (12, 16)
+    );
+    assert_eq!((build.stats.max_health, build.stats.max_energy), (545, 40));
+    assert_eq!(
+        (build.worn[0].damage, build.titles["NORN_TITLE"]),
+        (Some((15, 22)), 500)
+    );
+}
