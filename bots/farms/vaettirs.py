@@ -190,9 +190,8 @@ def farm(farmer):
 
 
 def take_blessing():
-    # The original leaves it out once the title is complete, but scripts cannot read the points
     try:
-        gw.npc.talk((13400, -20800), dialogs=[0x84])
+        gw.npc.take_title_blessing((13400, -20800), "norn")
     except gw.Error as error:
         gw.agents.check_alive()
         gw.warn(f"No blessing of the Norn: {error}")

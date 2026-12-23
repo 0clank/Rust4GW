@@ -8,7 +8,7 @@ use gw_engine::farm::{self, WayOut};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
-use super::values::{Map, Point, Seconds};
+use super::values::{Map, Point, Seconds, Title};
 use super::{Play, read, with};
 
 fn is_in(instance: Instance) -> PyResult<bool> {
@@ -169,6 +169,13 @@ pub mod npc {
     fn answer(dialogs: Vec<u32>) -> PyResult<()> {
         let dialogs: Vec<_> = dialogs.into_iter().map(DialogId).collect();
         with(|play| gw_api::npc::answer(&play.session, &dialogs))
+    }
+
+    /// Takes the blessing for a title such as "norn" or "asura" from the NPC near this point. False if the title has 160,000
+    /// points: then it does nothing.
+    #[pyfunction]
+    fn take_title_blessing(at: Point, title: Title) -> PyResult<bool> {
+        with(|play| gw_api::npc::take_title_blessing(&play.session, at.0, title.0))
     }
 
     /// Takes the blessing of the shrine near this point: "luxon" or "kurzick".

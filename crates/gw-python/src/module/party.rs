@@ -151,6 +151,12 @@ pub mod party {
         with(|play| gw_api::orders::show_title(&play.session, title))
     }
 
+    /// Points of the character in a title, such as "norn".
+    #[pyfunction]
+    fn title_points(title: Title) -> PyResult<u32> {
+        with(|play| read(&play.session, |session| session.title_points(title.0)))
+    }
+
     /// Changes to weapon set 1 to 4. A lost command goes unnoticed, as the game does not tell.
     #[pyfunction]
     fn change_weapon_set(set: u8) -> PyResult<()> {

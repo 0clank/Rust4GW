@@ -1,5 +1,7 @@
 //! The functions for farms that play their own fight. Their steps are tested in gw-engine.
 
+use std::time::Duration;
+
 use super::*;
 
 /// What the script printed after "begin".
@@ -254,4 +256,56 @@ fn quests_are_taken_finished_and_abandoned() {
             "there is no quest \"MISSING_DOG\"",
         ]
     );
+}
+
+#[test]
+fn a_script_reads_titles_and_can_get_unstuck() {
+    let folder = Folder::new();
+    let bot = folder.bot(&[
+        LEAVE,
+        "print('begin')",
+        "print(gw.party.title_points('norn'), gw.party.title_points('asura'))",
+        "print(gw.npc.take_title_blessing((300, 0), 'norn'), gw.npc.take_title_blessing((300, 0), 'asura'))",
+        "print(gw.move.unstick())",
+        "gw.sleep(11)",
+        "print(gw.move.unstick(), gw.move.unstick())",
+        "foe = gw.agents.foes()[0]",
+        "print(foe.is_fighting, gw.move.aggro(foe), gw.agents.agent(foe).is_fighting)",
+    ]);
+    let map = field()
+        .npc(Npc::at(300., 0.))
+        .foe(Foe::at(3_000., 0.).damage(0));
+    let sim = scenario(map).title(TitleId(41), 160_000).start();
+    let run = play_on(&bot, &sim);
+    assert_eq!(
+        printed(&run),
+        [
+            "160000 0",
+            "Taking the blessing for the title",
+            "False True",
+            "False",
+            "True False",
+            "False True True"
+        ]
+    );
+    let stuck = |(_, command): &&(Duration, Command)| *command == Command::Stuck;
+    assert_eq!(sim.commands().iter().filter(stuck).count(), 1);
+}
+
+#[test]
+fn title_points_that_cannot_be_read_are_an_error() {
+    let folder = Folder::new();
+    let bot = folder.bot(&[
+        "print('begin')",
+        "try:",
+        "    gw.party.title_points('norn')",
+        "except gw.Unreadable:",
+        "    print('unreadable')",
+    ]);
+    let sim = scenario(field()).start();
+    sim.world(|world| world.unreadable(Value::Titles, ms(60_000)));
+    assert_eq!(printed(&play_on(&bot, &sim)), ["unreadable"]);
+    // It was patient first
+    let time = now(&sim);
+    assert!(time >= ms(10_000) && time < ms(20_000), "{time:?}");
 }

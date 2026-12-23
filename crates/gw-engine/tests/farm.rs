@@ -511,6 +511,14 @@ fn another_map_ends_every_step() {
 
 // Through a crowd
 
+fn through(limit: u64, free_with: Option<SkillSlot>) -> ThroughOptions {
+    ThroughOptions {
+        timeout: ms(limit),
+        free_with,
+        spread: 50.0,
+    }
+}
+
 #[test]
 fn a_crowd_is_left_with_a_skill_and_the_way_ends_near_the_point() {
     // Heart of Shadow
@@ -522,7 +530,8 @@ fn a_crowd_is_left_with_a_skill_and_the_way_ends_near_the_point() {
     let to = at(1_500.0, 0.0);
     let mut nothing = || Ok(());
     let run = |limit, work: &mut dyn FnMut() -> Result<()>| {
-        run_through(&session, to, ms(limit), Some(slot(1)), work)
+        let options = through(limit, Some(slot(1)));
+        run_through(&session, to, &options, &Unstuck::default(), work)
     };
     assert_eq!(run(100_000, &mut nothing), Ok(true));
     let far = |sim: &Sim| {
@@ -554,11 +563,13 @@ fn a_player_who_cannot_get_through_uses_the_skill_and_gives_up_in_time() {
             .start()
     };
     let through = |sim: &Sim, free_with| {
+        let options = through(40_000, free_with);
+        let unstuck = Unstuck::default();
         run_through(
             &session(sim),
             at(3_000.0, 0.0),
-            ms(40_000),
-            free_with,
+            &options,
+            &unstuck,
             &mut || Ok(()),
         )
     };
@@ -576,4 +587,75 @@ fn a_player_who_cannot_get_through_uses_the_skill_and_gives_up_in_time() {
     let result = through(&sim, Some(slot(1)));
     assert!(matches!(result, Err(Error::Failed(_))), "{result:?}");
     assert!(sim.now() < ms(12_500));
+}
+
+/// When `/stuck` was sent.
+fn stuck_at(sim: &Sim) -> Vec<Duration> {
+    let commands = sim.commands().into_iter();
+    let stuck = commands.filter(|(_, command)| *command == Command::Stuck);
+    stuck.map(|(at, _)| at).collect()
+}
+
+/// Asks to get unstuck about four times a second for this long.
+fn ask_for(sim: &Sim, unstuck: &Unstuck, time: u64) {
+    let session = session(sim);
+    let end = session.now() + ms(time);
+    while session.now() < end {
+        unstuck.unstick(&session).unwrap();
+        session.sleep(ms(250)).unwrap();
+    }
+}
+
+#[test]
+fn stuck_is_sent_every_10_seconds_at_most_however_often_it_is_asked_for() {
+    let sim = scenario(field()).start();
+    let unstuck = Unstuck::default();
+    ask_for(&sim, &unstuck, 10_000);
+    assert_eq!(stuck_at(&sim), []);
+    ask_for(&sim, &unstuck, 25_000);
+    let times = stuck_at(&sim);
+    assert_eq!(times.len(), 3, "{times:?}");
+    for pair in times.windows(2) {
+        assert!(pair[1] - pair[0] > ms(10_000), "{times:?}");
+    }
+}
+
+#[test]
+fn stuck_is_not_sent_while_moving_near_a_foe_or_dead() {
+    let unstuck = Unstuck::default();
+    let sim = scenario(field()).start();
+    session(&sim).send(Command::Move(at(9_000.0, 0.0))).unwrap();
+    session(&sim).sleep(ms(500)).unwrap();
+    ask_for(&sim, &unstuck, 12_000);
+    assert_eq!(stuck_at(&sim), []);
+
+    let near = scenario(field().foe(quiet_foe(200.0))).start();
+    ask_for(&near, &Unstuck::default(), 12_000);
+    assert_eq!(stuck_at(&near), []);
+    let far = scenario(field().foe(quiet_foe(300.0))).start();
+    ask_for(&far, &Unstuck::default(), 12_000);
+    assert_eq!(stuck_at(&far).len(), 1);
+
+    let dead = scenario(field())
+        .at(ms(0), |world| world.kill_player())
+        .start();
+    ask_for(&dead, &Unstuck::default(), 12_000);
+    assert_eq!(stuck_at(&dead), []);
+}
+
+#[test]
+fn a_player_who_cannot_get_through_sends_stuck_now_and_then() {
+    // There is something in every direction, and no foe
+    let start = || {
+        let around = (0..8).map(|part| at(0.0, 0.0).towards(part as f32 * 0.785, 500.0));
+        scenario(around.fold(field(), |map, center| map.obstacle(center, 490.0))).start()
+    };
+    let sim = start();
+    let options = through(60_000, None);
+    let unstuck = Unstuck::default();
+    let to = at(3_000.0, 0.0);
+    let result = run_through(&session(&sim), to, &options, &unstuck, &mut || Ok(()));
+    assert_eq!(result, Ok(false));
+    let times = stuck_at(&sim);
+    assert!((3..=5).contains(&times.len()), "{times:?}");
 }

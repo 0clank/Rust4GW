@@ -4,7 +4,7 @@ use std::cell::RefMut;
 use std::time::Duration;
 
 use gw_core::{Command, MapId, WalkableMark, range};
-use gw_engine::farm;
+use gw_engine::farm::{self, ThroughOptions};
 use gw_engine::{FightOptions, GoOptions, Leash, Looter, MoveOptions, Walker};
 use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
@@ -222,21 +222,27 @@ pub mod moves {
     }
 
     /// Goes close to a point through a crowd of foes. When they are in the way it tries other directions, and then the skill
-    /// `free_with` on the player. `while_running()` is called before each step. False if the time is over. Raises Error if the
-    /// player dies.
+    /// `free_with` on the player. `while_running()` is called before each step. It walks to points up to `spread` around the
+    /// one it was told. False if the time is over. Raises Error if the player dies.
     #[pyfunction]
-    #[pyo3(signature = (to, while_running = None, free_with = None, timeout = MOVE_LIMIT))]
+    #[pyo3(signature = (to, while_running = None, free_with = None, timeout = MOVE_LIMIT, spread = 50.0))]
     fn run_through(
         to: Point,
         while_running: Option<Py<PyAny>>,
         free_with: Option<SlotNumber>,
         timeout: Seconds,
+        spread: f32,
     ) -> PyResult<bool> {
         let call = Callback::new(while_running);
         call.run(|play| {
-            let timeout = timeout.0.min(play.time_left());
-            let free_with = free_with.map(|slot| slot.0);
-            farm::run_through(&play.session, to.0, timeout, free_with, &mut || call.call())
+            let options = ThroughOptions {
+                timeout: timeout.0.min(play.time_left()),
+                free_with: free_with.map(|slot| slot.0),
+                spread,
+            };
+            farm::run_through(&play.session, to.0, &options, &play.unstuck, &mut || {
+                call.call()
+            })
         })
     }
 
@@ -265,6 +271,13 @@ pub mod moves {
     #[pyfunction]
     fn start(to: Point) -> PyResult<()> {
         with(|play| play.session.send(Command::Move(to.0)))
+    }
+
+    /// Sends `/stuck` if the player stands still, no foe is near and the last one is more than 10 seconds ago. The first call
+    /// only starts to count them. True if it was sent.
+    #[pyfunction]
+    fn unstick() -> PyResult<bool> {
+        with(|play| play.unstuck.unstick(&play.session))
     }
 
     /// Stops walking, attacking or using a skill.

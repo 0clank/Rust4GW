@@ -9,8 +9,8 @@ Nothing in this list has been played in the game with the new program.
 | | Files |
 |---|---|
 | JSON, ported | 20 |
-| Script, ported | 12 |
-| Script, open | 51 |
+| Script, ported | 15 |
+| Script, open | 48 |
 | Part of the program, not a bot | 4 |
 | Obsolete | 14 |
 | **All** | **101** |
@@ -55,17 +55,17 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 | DragonMoss | Dragon moss in Drazach Thicket: fibers, shields | script | yes | yes | H I P | ported |
 | DrakeFlesh | Drake flesh | script | yes | yes | H P | ported |
 | EdenIris | Picks iris flowers in pre-Searing | script | yes | yes | P | ported |
-| Feathers | Feathers, solo | script | yes | yes | C P B | medium |
+| Feathers | Feathers, solo | script | yes | yes | - | ported, without the drink for walking faster in the harbour |
 | JadeBrotherhood | Jade bracelets, items with requirement 8 | script | yes | yes | - | ported |
 | Kournans | Items with requirement 8, runes | script | yes | yes | - | ported |
 | Mantids | Mantids in Wajjun Bazaar: celestial weapons, chitin, dust | script | yes | yes | H I P B | ported |
-| Raptors | Raptors: loot and Asura points | script | yes | yes | H P | medium |
+| Raptors | Raptors: loot and Asura points | script | yes | yes | - | ported, without the build for dervishes, which its file says does not work |
 | SkaleFins | Skale fins | script | yes | yes | P B | ported |
 | Corsairs | Corsairs in the mission Moddok Crevice | script | yes | yes | - | ported |
 | Skrees | Skrees in Forum Highlands: spears, feathers | script | yes | yes | - | ported |
 | Lightbringer-Sunspear | Both titles, with a junundu | script | yes | yes | H P B O D | small |
 | FoWTowerOfCourage | Obsidian shards in one part of the Fissure of Woe. Pantheon week | script | yes | yes | E H P A | small |
-| CoF | Cathedral of Flames: bones, relics. Has a second, own build as assassin | script | yes | yes | E Q P | medium |
+| CoF | Cathedral of Flames: bones, relics. Has a second, own build as assassin | script | yes | yes | - | ported with both builds, as `cathedral_of_flames` |
 | SpiritSlaves | Spirit slaves in the Shattered Ravines: dust, bones | script | yes | yes | E P O | medium |
 | Zodiac | Zodiac weapons in Urgoz' Warren | script | yes | yes | H C P B A | medium |
 | Kappa | Kappas in the Undercity: shields, celestial weapons | script | yes | yes | - | ported |
@@ -188,11 +188,10 @@ Not built:
 
 ## Proposed order
 
-1. **Test the ported scripts in the game, then port Raptors and Feathers.** They are proven, and P, H, E, I and B come with them or right
-   after. All later scripts build on these functions.
+1. **Test the ported scripts in the game.** All later scripts build on the same functions.
 2. **Deldrimor, both Tunnels, Voltaic and the buyers.** Done.
-3. **Small and medium scripts that are proven:** Corsairs, Skrees, Pongmei, WarSupplyKeiran, Vaettirs, Kappa, CoF,
-   SpiritSlaves. They need at most Q, O and C in addition.
+3. **Small and medium scripts that are proven:** Pongmei, WarSupplyKeiran, SpiritSlaves. Raptors, Feathers, Corsairs,
+   Skrees, Vaettirs, Kappa and CoF are done. The others need at most Q, O and C in addition.
 4. **The area search,** as a part of the program. It gives Auto Vanquish and Auto Explore for every area, replaces the two
    old vanquish bots, and is needed by EliteTomes and TitleTour.
 5. **The other proven chest runs and farms:** Boreal, Tasca, Zodiac, the gemstones, Lightbringer-Sunspear, LDOA, Follower.

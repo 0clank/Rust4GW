@@ -17,7 +17,11 @@ pub fn foes(session: &Session, range: Option<f32>, around: Option<Position>) -> 
     })
 }
 
-fn foes_among(mut agents: Vec<Agent>, range: Option<f32>, center: Position) -> Vec<Agent> {
+pub(super) fn foes_among(
+    mut agents: Vec<Agent>,
+    range: Option<f32>,
+    center: Position,
+) -> Vec<Agent> {
     let distance = |agent: &Agent| agent.position.distance_to(center);
     let range = range.unwrap_or(f32::INFINITY);
     agents.retain(|agent| {
