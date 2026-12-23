@@ -9,8 +9,8 @@ Of this list, only the vanquish of Ferndale has been played in the game with the
 | | Files |
 |---|---|
 | JSON, ported | 20 |
-| Script, ported | 44 |
-| Script, open | 19 |
+| Script, ported | 48 |
+| Script, open | 15 |
 | Part of the program, ported | 3 |
 | Part of the program, open | 1 |
 | Obsolete | 14 |
@@ -113,8 +113,8 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 | SoO | Shards of Orr | script | 8 | yes | - | ported, in `bots/missions`, for your own team, with the fixed team as a variant. The six entries that only differ in which part of a conset or which summoning stone they use are left out |
 | Underworld | The whole Underworld | script | yes | yes in normal mode, "not tested" in hard mode | for The Four Horsemen: ending an enchantment | ported, in `bots/missions`, for your own team, without the quest The Four Horsemen. Free in a Pantheon week, or with a scroll as a variant. The other outpost is a variant too |
 | UnderworldPlainsTrainer | Practises a part of the Underworld on the Isle of the Nameless | script | yes | no | E Q A | large |
-| VSF Perma Tank | Voltaic spear with an assassin as tank | script | yes | own | E H C | large |
-| VSF Perma Tank Thommis | Starts the one above at its second part | script, goes with it | yes | own | as above | small |
+| VSF Perma Tank | Voltaic spear with an assassin as tank | script | yes | own | - | ported, in `bots/missions`. Like the original, it ends once the foes at the wall are dead, without the chest |
+| VSF Perma Tank Thommis | Starts the one above at its second part | script, goes with it | yes | own | - | ported, as a variant of the one above |
 
 ## Runs (11 files)
 
@@ -127,12 +127,12 @@ All are scripts: they time skills while running, and nearly all count lockpicks 
 | Tasca | Chest run Tasca | yes | yes | - | ported, in `bots/runs` |
 | BukdekByway | One chest in Bukdek Byway | yes | own | - | ported, in `bots/runs` |
 | NfQ8ChestRun | Chests on Barbarous Shore, solo | yes | own | - | ported, as `nf_q8_chests` |
-| WajjunBazar | Farm in Wajjun Bazaar, not a chest run | yes | own | E P | small |
+| WajjunBazar | Farm in Wajjun Bazaar, not a chest run | yes | own | - | ported, in `bots/runs` as `wajjun_bazaar` |
 | PongmeiSin | Pongmei with an assassin. Variant of Pongmei | yes | own | - | ported, as `pongmei_sin`. Shares its code with Pongmei |
 | BarbarousShore | One chest on Barbarous Shore | yes | own | - | ported, in `bots/runs` |
 | BarbarousShoreFull | The same, the whole map. Variant | yes | own | - | ported, as `barbarous_shore_full`. Shares its code with BarbarousShore |
 | OutcastRheasCrater | Chests in Rhea's Crater | yes | own | - | ported, as `rheas_crater` |
-| AmFah600SpiritBond | Am Fah with the 600 and spirit bond builds | yes | own | E H Q P M | large |
+| AmFah600SpiritBond | Am Fah with the 600 and spirit bond builds | yes | own | - | ported, in `bots/runs` as `am_fah_spirit_bond`, with up to 4 rounds in a run. It does not end the three lasting enchantments when only healers are left: that needs the same command as The Four Horsemen |
 
 ## Titles (2 files)
 
@@ -204,6 +204,6 @@ Not built:
    they are easier once those have been tested in the game. UnderworldPantheon and FoWTowerOfCourage only when a Pantheon
    week is near, as they cannot be tested otherwise.
 7. **The "own" bots,** in the order in which the user really uses them. Those that are variants go with their main bot.
-   SiegeGolems, SpiritSlavesSin, MissingDaughter, VarajarBerserkers, Warden, FocusHanaku and the six chest runs are done.
+   All are done but Wingstorm, MinisterialCommendationsSin and UWChamberTraps, which needs a Pantheon week.
 8. **Last, or not at all:** what is marked "no". Ask first whether the original works: Brightclaw, OutcastHalcyon,
    FeathersSin, FeathersSinFast, Kilroy, UnderworldPlainsTrainer, ConsetBuyer. GlintChallenge needs new builds first.

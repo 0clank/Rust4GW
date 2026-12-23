@@ -172,3 +172,7 @@ Decisions by Claude can be changed by the user at any time.
 | 157 | 2026-12-23 | Every new tag builds a zip and makes a release of the same name on GitHub, whatever the tag is called | Asked for by the user | User |
 | 158 | 2026-12-23 | The zip has every program in `apps/`, found by its folder, next to `gw-python`, Python and `bots` | The MCP server and the launcher get in without changing the pipeline | Claude |
 | 159 | 2026-12-23 | The zip brings Python 3.13.17, checked by its checksum | The version the port is written for, and the last 3.13 that python.org has built for Windows. Newer security fixes need a change to 3.14 | Claude |
+| 160 | 2026-12-23 | Barbarous Shore has failed if it does not get to its chest, Wajjun Bazaar if no foe follows, and NF Q8 if the player dies | The original counts these as a success, so nobody would notice. The same as decision 155 | Claude |
+| 161 | 2026-12-23 | Barbarous Shore waits until its skills are cast | The same as decision 154 | Claude |
+| 162 | 2026-12-23 | If the tank of the Voltaic Spear Farm dies in the wing of Thommis, the run ends without a repeat and the player stays there | The original waits for ever, so that the user can go on by hand | Claude |
+| 163 | 2026-12-23 | One run of Am Fah has up to 4 rounds. It does not end its lasting enchantments when only healers are left | The same as decision 97. Ending an enchantment needs a new command, as in decision 152 | Claude |
