@@ -16,7 +16,8 @@ mod trade;
 mod whispers;
 
 pub use dialogs::{
-    DialogAddresses, DialogHook, DialogMessage, DialogMessages, DialogPart, DialogText,
+    ClickedAnswers, DialogAddresses, DialogHook, DialogMessage, DialogMessages, DialogPart,
+    DialogText,
 };
 pub use entry::Entry;
 pub use trade::TradeAddresses;

@@ -32,7 +32,7 @@ pub use command::{
     Command, Deal, Difficulty, District, ExactDistrict, Language, OnlineStatus, Region,
 };
 pub use control::Control;
-pub use dialog::{DialogOffer, DialogWindow};
+pub use dialog::{DialogAnswers, DialogOffer, DialogWindow};
 pub use error::{Error, Result};
 pub use event::{Event, Level};
 pub use game::{
