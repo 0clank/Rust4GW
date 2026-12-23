@@ -25,7 +25,7 @@ A file has one JSON object for each line. `t` is the time in milliseconds since 
 | `stats` | Whenever one changes: maximum health and energy, seconds between two attacks, what that is multiplied with, weapon, regeneration. 0 is not known yet |
 | `places` | Those who changed: `a` agent, `x`, `y`, `hp` and `en` in percent, `fx` effect bits, `kd` knocked down, `h` points of health, `v` speed, `r` direction in degrees, `p` level of the ground, `f` fights |
 | `moves` | Somebody who fights, or one of the party, changes the state or animation of the body, such as for an attack |
-| `ground` | Once on a map whose ground is not in `world/ground` yet, 3 s after it has loaded: the walkable pieces, which of them are linked, and the ways out |
+| `ground` | Once on a map whose ground is not in the database yet, 3 s after it has loaded: the walkable pieces, which of them are linked, and the ways out |
 | `worn` | Once on each map: what the player wears, with the bytes for damage and armor |
 | `hero_worn` | Once for each own hero on each map: the items it wears and holds, like `worn`, and the numbers of those in its hands. In a real run it had all five pieces of armor |
 | `hit` | The server says that `agent` lost or got health and who did it (`by`): `name` such as `damage`, `critical` or `armor_ignoring`, `part` of the most health (below 0 is damage), the same in `points` if the most health is known. It came `ago` ms before `t`. In a real run the hits on the player added up exactly to the lost health |
@@ -65,48 +65,68 @@ The energy of heroes of other players cannot be read. For several accounts, reco
 
 ## Maps, foes and NPCs
 
-After each recorded run, the window and `mcp record` add what the run tells to the folder `world`. It grows with every run:
+After each recorded run, the window and `mcp record` add what the run tells to one SQLite file, `world/world.db`. It has everything
+that a simulation needs, and grows with every run. The tables are linked, and each has a note on what it is for
+(`crates/gw-record/src/world/schema.sql`):
 
-| File | Content |
+| Tables | Content |
 |---|---|
-| `world/maps/239 Wajjun Bazaar.json`, one for each map | Each place where a foe was first seen: kind, position, direction, group, and the way it walked until a fight began. `seen` and `of` say in how many visits it was there, of those that came close |
-| `world/npcs/81 Ascalon City.json`, one for each map, also for outposts | All NPCs: name, model, level, place, each page of the dialog that somebody has opened, with the numbers that a bot sends as answers and the quests they are about, and what they sell. `price` is the lowest and the highest gold that was asked for `pieces` of it. Merchants sell for twice the value. Collectors and crafters want items and materials, which the game does not tell here, so they have no price: look at the text |
-| `world/foes/Mantid Drone/4219.json`, one for each kind of foe | `known` is what the wiki says, `seen` what the recordings say, with its own numbers for each map, mode and level, because the same foe can be stronger elsewhere: maximum health, attack time, speed in a fight and on patrol, the distance at which it notices the party, how its attacks ended and how much they took from the player, and its skills with how often and how soon again |
-| `world/areas/Wajjun Bazaar.json`, one for each area, mission and dungeon | What the wiki says: the foes with their levels and their files, which are bosses or only there for a quest, about how many have to die for a vanquish, and the ways out. The program only reads it |
-| `world/skills/monk.json`, one for each profession, `common` and `monster` | What each skill costs and does (`does`, in fixed words), its numbers for each rank (`values`), and what it is good against (`strong_against`): foes `weak to` a kind of damage, kinds of creatures, or states such as `burning`. From the wiki, the program only reads it |
-| `world/ground/239 Wajjun Bazaar.json`, one for each map | The walkable ground, as pieces with walls on their left and right. In one line, for programs. The first recording that has it writes it, and it never changes |
-| `world/levels.json` | What the wiki says about each level: health, armor and damage. Written by hand, the program only reads it |
+| `spawn`, `spawn_point` | Each place where a foe was first seen: kind, position, direction, group, and the way it walked until a fight began. `spawn` also says in how many visits it was there, of those that came close |
+| `seen_foe`, `seen_stats`, `seen_value`, `seen_skill` | What was measured of a foe, with its own numbers for each map, mode and level, because the same foe can be stronger elsewhere: maximum health, attack time, speed in a fight and on patrol, the distance at which it notices the party, how its attacks ended and how much they took from the player, and its skills with how often and how soon again. `measure` explains each number |
+| `ground_piece`, `ground_link`, `ground_exit` | The walkable ground of a map, as pieces with walls on their left and right. The first recording that has it writes it, and it never changes |
+| `visit`, `visit_point`, `npc_visit` | Which stays on a map are in already |
+| `npc`, `npc_page`, `npc_offer`, `npc_ware`, `quest` | All NPCs, also in outposts: name, model, level, place, each page of the dialog that somebody has opened, with the numbers that a bot sends as answers and the quests they are about, and what they sell. The prices are the lowest and the highest gold that was asked for `pieces` of it. Merchants sell for twice the value. Collectors and crafters want items and materials, which the game does not tell here, so they have no price: look at the text |
+| `foe` and those that begin with `foe_` | What the wiki says about a foe: levels, armor, attributes, skills, weaknesses and where it is. `seen_foe.foe` leads to it |
+| `area` and those that begin with `area_` | What the wiki says about each area, mission and dungeon: the foes, which are bosses or only there for a quest, about how many have to die for a vanquish, and the ways out |
+| `skill` and those that begin with `skill_` | What each skill costs and does (`skill_effect`, in fixed words), its numbers for each rank (`skill_scale_value`), and what it is good against (`skill_strong_against`): foes weak to a kind of damage, kinds of creatures, or states such as `burning`. From the wiki. `game_skill` has the numbers of the game |
+| `weapon`, `armor_piece`, `armor_against`, `upgrade` and those that begin with `upgrade_` | What gear, mods, runes and insignias give |
+| `level`, `rule`, `profession`, `body_part` | Health, armor and damage by level, and the formulas of a fight |
+| `skill_number`, `area_foes`, `seen_usual`, `skill_against_foe` | Views: ready-made questions that join the others |
 
 `cargo run -p mcp --release -- world` adds all recordings that are not in yet, also old ones, and shows what is known and what is
 missing for each foe. The game does not have to run. With `--again` it works out everything anew, for after an update that reads
-recordings better. What is under `known` stays, and nothing is changed if a recording is gone.
+recordings better. What is from the wiki stays, and nothing is changed if a recording is gone.
 
-The files get long. `cargo run -p mcp --release -- facts` shows only what is asked for:
+`cargo run -p mcp --release -- facts` answers the usual questions:
 
 | Call | Shows |
 |---|---|
 | `facts` | All maps with their visits and groups |
 | `facts --map Wajjun --hard` | Its groups with places and patrols, and each foe in one line |
 | `facts --npc merchant`, `facts --npc "iron ingot"` | NPCs with this in their name, or who sell something with it: place, dialogs, wares and prices. With `--map` only those from there |
-| `facts --gear vampiric` | What armor, weapons, mods, runes and insignias with this name give, from `world/gears` |
-| `facts --skill "shadow form"` | What a skill costs and does, and what it is strong against, from `world/skills` |
+| `facts --gear vampiric` | What armor, weapons, mods, runes and insignias with this name give |
+| `facts --skill "shadow form"` | What a skill costs and does, and what it is strong against |
 | `facts --against burning` | The skills that are strong against foes weak to a kind of damage (`fire`), a creature (`undead`) or a state (`burning`) |
 | `facts --foe "Mantid Drone"` | All numbers and skills of a foe, and what the wiki says |
 
-The MCP server has the same as `world_facts`. The skill `/update-world` tells Claude Code how to keep the files up to date.
+For everything else there is SQL. `sql ".schema"` shows all tables with their notes, `sql ".schema foe"` one of them:
+
+```bash
+cargo run -p mcp --release -- sql "SELECT name, creature FROM foe JOIN foe_weakness ON foe = foe.id WHERE damage_type = 'fire' AND NOT resists"
+cargo run -p mcp --release -- sql "UPDATE foe SET model = 4219 WHERE id = 1234" --change
+```
+
+Without `--change`, nothing can be changed. With it, all of the text is done or nothing, and a row that belongs to nothing is
+refused. Any program for SQLite can open the file too.
+
+The MCP server has the same as `world_facts` and `world_sql`. The skill `/update-world` tells Claude Code how to keep the
+database up to date.
+
+Git cannot merge two versions of the database. If two branches changed it, take one of them whole (`git checkout --theirs
+world/world.db`) and add the recordings again with `world`: those that are in already do not count twice. What was changed by
+hand on the other side has to be done again. Each commit of it is a full copy, about 1.5 MB, so commit it only when there is
+something new. A run that brings nothing new does not touch the file.
 
 - Each value has a count of how often it was seen, because slowed, hasted or weakened foes show other ones.
-- `known` in the files of maps and foes is for what other sources say, such as the wiki. The program never changes it. A foe
-  gets its name from there if map, profession and level fit only one entry. Those that `world/areas` lists for the map go first. Such numbers are where to start, measured ones win:
+- What other sources say, such as the wiki, is in tables of its own. The program never changes them. A foe
+  gets its name from there if map, profession and level fit only one entry. Those that `area_foe` lists for the map go first. Such numbers are where to start, measured ones win:
   the report shows both, and says so if the level is not that of the wiki.
 - Recordings from before 2026-12-23 have no health and no attack times. Of speeds, only that of patrols can be worked out from
   the places.
-- No names of players and no times are in these files, so they can go into the repository.
-- The file of a foe is called by its model, the number of the kind in the game. One that only the wiki knows is called by its level.
-  A name can have several files, because the same mob has several models. Foes without a name are in `Unnamed`, and move when a
-  file with their model under `known` is there.
-- In the files of foes, `weak_to` and `resists` are kinds of damage, `creature` is for skills that are strong against one, and
-  `"fleshy": false` means no bleeding, no poison, no disease, and no corpse. Numbers in `armor` can be below 0.
+- No names of players and no times are in the database, so it can go into the repository.
+- A name can have several foes, because the same mob has several models and levels.
+- For foes, `foe_weakness` is about kinds of damage, `creature` is for skills that are strong against one, and
+  `fleshy = 0` means no bleeding, no poison, no disease, and no corpse. Numbers in `foe_armor` can be below 0.
 - Builds are not in here, they are in the bots. What the player wore and had is in each recording.
 - A foe faster than 250 is after somebody, so that is no patrol. One that uses a skill further away than 2500 does not fight.
 - Groups are a guess: foes that stand within 400 of each other. A patrol has only the part that was seen.

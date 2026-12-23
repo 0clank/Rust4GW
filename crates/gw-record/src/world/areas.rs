@@ -1,84 +1,96 @@
-//! `areas`: what the wiki says about each map, so that one knows what to expect before the first recording. The program only
-//! reads these files.
+//! The tables about areas: what the wiki says about each map, so that one knows what to expect before the first recording.
 
 use std::fmt::Write as _;
-use std::fs;
-use std::path::Path;
 
-use serde::Deserialize;
+use rusqlite::{Connection, Params};
 
-use super::{Answer, KnownKind, at, check, read as read_file};
-
-const FOLDER: &str = "areas";
-const FORMAT: &str = "Rust4GW area";
+use super::db::{Sql, all};
 
 /// An explorable area, a mission or a dungeon.
-#[derive(Clone, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Area {
-    format: String,
-    version: u32,
+#[derive(Clone, Debug, Default)]
+pub(super) struct Area {
+    id: i64,
     /// As in the game. Several can have the same name, such as a mission and the area it is in.
-    pub name: String,
+    name: String,
     /// The name of its page, if that is another one.
-    pub page: Option<String>,
-    pub campaign: Option<String>,
-    pub region: Option<String>,
-    #[serde(rename = "type")]
-    pub kind: Option<String>,
+    page: Option<String>,
+    kind: String,
+    region: Option<String>,
+    campaign: Option<String>,
     /// About how many foes have to die for a vanquish.
-    pub vanquish: Option<u32>,
-    #[serde(default)]
-    pub exits: Vec<String>,
-    pub source: String,
-    pub foes: Vec<AreaFoe>,
+    vanquish: Option<u32>,
+    source: String,
+    exits: Vec<String>,
+    foes: Vec<AreaFoe>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct AreaFoe {
-    pub name: String,
+#[derive(Clone, Debug, Default)]
+struct AreaFoe {
+    id: i64,
+    foe: i64,
+    name: String,
+    boss: bool,
+    only: Option<String>,
+    profession: Option<String>,
     /// In normal and in hard mode.
-    pub levels: Vec<(u8, Option<u8>)>,
-    #[serde(default)]
-    pub boss: bool,
-    /// When it is there, if not always.
-    pub only: Option<String>,
-    /// In the folder `foes`.
-    pub file: String,
+    levels: Vec<(u8, Option<u8>)>,
+    weak_to: Vec<String>,
 }
 
-/// All of them, sorted by the name of the file.
-pub fn read(world: &Path) -> Answer<Vec<Area>> {
-    let folder = world.join(FOLDER);
-    let entries = match fs::read_dir(&folder) {
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        entries => entries.map_err(|error| at(&folder, error))?,
-    };
-    let paths = entries.filter_map(|entry| Some(entry.ok()?.path()));
-    let mut paths: Vec<_> = paths
-        .filter(|path| path.extension().is_some_and(|it| it == "json"))
-        .collect();
-    paths.sort();
-    let mut areas = Vec::new();
-    for path in paths {
-        if let Some(area) = read_file::<Area>(&path)? {
-            check(&path, (&area.format, area.version), FORMAT)?;
-            areas.push(area);
+/// Those for which `which` is true, sorted by name.
+pub(super) fn read(db: &Connection, which: &str, values: impl Params) -> Sql<Vec<Area>> {
+    let sql = format!(
+        "SELECT area.id, location.name, page, type, region.name, campaign, vanquish, source FROM area \
+         JOIN location ON location.id = location LEFT JOIN region ON region.id = region WHERE {which} \
+         ORDER BY location.name, area.id"
+    );
+    let mut areas = all(db, &sql, values, |row| {
+        Ok(Area {
+            id: row.get(0)?,
+            name: row.get(1)?,
+            page: row.get(2)?,
+            kind: row.get(3)?,
+            region: row.get(4)?,
+            campaign: row.get(5)?,
+            vanquish: row.get(6)?,
+            source: row.get(7)?,
+            ..Area::default()
+        })
+    })?;
+    for area in &mut areas {
+        let sql = "SELECT name FROM area_exit JOIN location ON location.id = leads_to WHERE area = ? ORDER BY name";
+        area.exits = all(db, sql, [area.id], |row| row.get(0))?;
+        let sql = "SELECT area_foe.id, foe, area_foe.name, area_foe.boss, only_if, profession FROM area_foe \
+                   JOIN foe ON foe.id = foe WHERE area = ? ORDER BY area_foe.id";
+        area.foes = all(db, sql, [area.id], |row| {
+            Ok(AreaFoe {
+                id: row.get(0)?,
+                foe: row.get(1)?,
+                name: row.get(2)?,
+                boss: row.get(3)?,
+                only: row.get(4)?,
+                profession: row.get(5)?,
+                ..AreaFoe::default()
+            })
+        })?;
+        for foe in &mut area.foes {
+            let sql = "SELECT normal, hard FROM area_foe_level WHERE area_foe = ? ORDER BY place";
+            foe.levels = all(db, sql, [foe.id], |row| Ok((row.get(0)?, row.get(1)?)))?;
+            let sql =
+                "SELECT damage_type FROM foe_weakness WHERE foe = ? AND NOT resists ORDER BY 1";
+            foe.weak_to = all(db, sql, [foe.foe], |row| row.get(0))?;
         }
     }
     Ok(areas)
 }
 
 impl Area {
-    /// `known` finds what a file about a foe says.
-    pub(super) fn show<'a>(
-        &self,
-        out: &mut String,
-        is_mode: impl Fn(bool) -> bool,
-        known: impl Fn(&str) -> Option<&'a KnownKind>,
-    ) {
-        let place = [&self.kind, &self.region, &self.campaign];
+    pub(super) fn show(&self, out: &mut String, is_mode: impl Fn(bool) -> bool) {
+        let place = [
+            Some(&self.kind),
+            self.region.as_ref(),
+            self.campaign.as_ref(),
+        ];
         let place: Vec<_> = place.into_iter().flatten().map(String::as_str).collect();
         let _ = writeln!(
             out,
@@ -94,55 +106,27 @@ impl Area {
             let _ = writeln!(out, "  Leads to {}", self.exits.join(", "));
         }
         for foe in &self.foes {
-            let levels =
-                foe.levels
-                    .iter()
-                    .map(|(normal, hard)| match hard.filter(|_| is_mode(true)) {
-                        Some(hard) if !is_mode(false) => hard.to_string(),
-                        Some(hard) => format!("{normal} ({hard})"),
-                        None => normal.to_string(),
-                    });
+            let levels = foe.levels.iter();
+            let levels = levels.map(|(normal, hard)| match hard.filter(|_| is_mode(true)) {
+                Some(hard) if !is_mode(false) => hard.to_string(),
+                Some(hard) => format!("{normal} ({hard})"),
+                None => normal.to_string(),
+            });
             let levels: Vec<_> = levels.collect();
             let _ = write!(out, "  {}, level {}", foe.name, levels.join(", "));
             if foe.boss {
                 out.push_str(", boss");
             }
-            if let Some(known) = known(&foe.file) {
-                if let Some(profession) = &known.profession {
-                    let _ = write!(out, ", {profession}");
-                }
-                if !known.weak_to.is_empty() {
-                    let _ = write!(out, ", weak to {}", known.weak_to.join(" and "));
-                }
+            if let Some(profession) = &foe.profession {
+                let _ = write!(out, ", {profession}");
+            }
+            if !foe.weak_to.is_empty() {
+                let _ = write!(out, ", weak to {}", foe.weak_to.join(" and "));
             }
             if let Some(only) = &foe.only {
                 let _ = write!(out, ", {only}");
             }
             out.push('\n');
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    #![allow(clippy::unwrap_used)]
-
-    use super::*;
-    use crate::world::{FOES_FOLDER, Foes};
-
-    /// A foe without its file, or two files with the same meaning, would only be noticed in the middle of a plan.
-    #[test]
-    fn every_foe_of_an_area_has_a_file_that_can_be_read() {
-        let world = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../world");
-        let foes = Foes::read(&world.join(FOES_FOLDER)).unwrap();
-        let areas = read(&world).unwrap();
-        assert!(!areas.is_empty());
-        for area in areas {
-            for foe in area.foes {
-                let path = world.join(FOES_FOLDER).join(&foe.file);
-                let index = foes.known_paths.iter().position(|it| *it == path);
-                assert!(index.is_some(), "{}: {}", area.name, foe.file);
-            }
         }
     }
 }

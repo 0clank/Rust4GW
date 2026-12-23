@@ -4,8 +4,8 @@ The program is derived from [BotsHub](https://github.com/0clank/BotsHub), Apache
 
 ## Guild Wars Wiki
 
-The numbers of levels and foes under `known` in the files of `world/foes`, `world/areas` and in `world/levels.json` and what skills do in `world/skills` are from the
-[Guild Wars Wiki](https://wiki.guildwars.com). Each entry names its page.
+What `world/world.db` says about levels, foes, areas, skills and gear, in the tables without `seen`, is from the
+[Guild Wars Wiki](https://wiki.guildwars.com). Foes, areas and skills name their page.
 
 ## Py4GW_Reforged_Native
 

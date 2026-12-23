@@ -1,13 +1,16 @@
-//! Short answers from the files, so that nobody has to read all of them.
+//! Short answers from the database, for the usual questions.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::Path;
 
-use super::npcs::{Npc, NpcFile, Page, Ware};
+use rusqlite::Connection;
+
+use super::db::{self, Said};
+use super::npcs::{Npc, NpcsOfMap, Page, Ware};
 use super::{
-    Answer, Counts, FOES_FOLDER, FOLDER, Kind, KnownKind, MapFile, Numbers, Spawn, World, distance,
-    skills,
+    Answer, Counts, Kind, KnownKind, MapSeen, Numbers, Spawn, areas, compare_level, distance,
+    fitting, foes, gears, maps, npcs, skills,
 };
 
 /// How many values of a number are shown, the most frequent first.
@@ -34,35 +37,36 @@ pub struct Question {
     pub hard: Option<bool>,
 }
 
-/// Answers from the files in the folder `world`.
+/// Answers from the database.
 pub fn facts(home: &Path, question: &Question) -> Answer<String> {
+    let db = db::read(home)?;
     if let Some(wanted) = &question.gear {
-        let lines = gw_data::gears::find(wanted.trim());
-        return match lines.is_empty() {
-            true => Err(format!("no gear fits {wanted}")),
-            false => Ok(lines.join("\n")),
-        };
+        return gears::show(&db, wanted.trim());
     }
-    let folder = home.join(FOLDER);
     if let Some(wanted) = &question.against {
-        return skills::against(&folder, wanted);
+        return skills::against(&db, wanted);
     }
-    let world = World::open(&folder)?;
     if let Some(wanted) = &question.skill {
-        return skills::show(&folder, wanted, |kind| world.weak_to(kind));
+        return skills::show(&db, wanted);
     }
-    let mut maps = world.maps()?;
-    let mut npcs = world.npcs.all()?;
+    // A number has to be the ID. Anything else is a part of the name
+    let part = question.map.as_deref().unwrap_or_default().trim();
+    let is_map = match part.parse::<u32>() {
+        Ok(_) => "map.id = ?",
+        Err(_) => "instr(lower(coalesce(name, '')), lower(?)) > 0",
+    };
+    let is_map = if part.is_empty() { "? = ''" } else { is_map };
+    let maps = maps::read(&db, is_map, [part]).said()?;
+    let npcs = npcs::read(&db, is_map, [part]).said()?;
     let mut areas = Vec::new();
-    if let Some(wanted) = &question.map {
-        maps.retain(|map| fits(wanted, map.id, map.name.as_deref()));
-        npcs.retain(|map| fits(wanted, map.id, map.name.as_deref()));
-        areas.clone_from(&world.areas);
-        // Other maps are asked for by the number of the game, which these files do not have
-        let names: Vec<_> = maps.iter().filter_map(|map| map.name.clone()).collect();
-        areas.retain(|area| names.contains(&area.name) || has_text(&area.name, wanted));
+    if question.map.is_some() {
+        let is_area = match part.parse::<u32>() {
+            Ok(_) => "location.id IN (SELECT location FROM map WHERE id = ?)",
+            Err(_) => "instr(lower(location.name), lower(?)) > 0",
+        };
+        areas = areas::read(&db, is_area, [part]).said()?;
         if maps.is_empty() && npcs.is_empty() && areas.is_empty() {
-            return Err(format!("no map fits {wanted}"));
+            return Err(format!("no map fits {part}"));
         }
     }
     if let Some(wanted) = &question.npc {
@@ -87,7 +91,7 @@ pub fn facts(home: &Path, question: &Question) -> Answer<String> {
         let is_wanted = |it: &&Numbers| {
             is_mode(it.hard) && only.as_ref().is_none_or(|ids| ids.contains(&it.map))
         };
-        show_foes(&mut out, &world, wanted, is_wanted);
+        show_foes(&mut out, &db, wanted, is_wanted)?;
     }
     if question.foe.is_some() {
         return match out.is_empty() {
@@ -97,7 +101,7 @@ pub fn facts(home: &Path, question: &Question) -> Answer<String> {
     }
     for map in &maps {
         match question.map {
-            Some(_) => show_map(&mut out, &world, map, is_mode),
+            Some(_) => show_map(&mut out, &db, map, is_mode)?,
             None => show_in_short(&mut out, map, is_mode),
         }
     }
@@ -109,31 +113,11 @@ pub fn facts(home: &Path, question: &Question) -> Answer<String> {
         }
     }
     for area in &areas {
-        area.show(&mut out, is_mode, |file| world.known_in(file));
+        area.show(&mut out, is_mode);
     }
     match out.is_empty() {
         true => Ok("Nothing is known yet.".into()),
         false => Ok(out.trim().to_owned()),
-    }
-}
-
-impl World {
-    /// What is known about the foe in this file of the folder `foes`.
-    fn known_in(&self, file: &str) -> Option<&KnownKind> {
-        let path = self.folder.join(FOES_FOLDER).join(file);
-        let index = self.foes.known_paths.iter().position(|it| *it == path)?;
-        self.foes.known.get(index)
-    }
-
-    /// The names of the foes that are weak to a kind of damage, or are this kind of creature.
-    fn weak_to(&self, kind: &str) -> Vec<String> {
-        let is_kind = |it: &str| it.eq_ignore_ascii_case(kind);
-        let known = self.foes.known.iter().filter(|known| {
-            known.weak_to.iter().any(|it| is_kind(it))
-                || known.creature.as_deref().is_some_and(is_kind)
-        });
-        let names: BTreeSet<_> = known.map(|known| known.name.clone()).collect();
-        names.into_iter().collect()
     }
 }
 
@@ -160,7 +144,7 @@ fn name_of(name: Option<&str>, model: u32) -> String {
     }
 }
 
-fn show_in_short(out: &mut String, map: &MapFile, is_mode: impl Fn(bool) -> bool) {
+fn show_in_short(out: &mut String, map: &MapSeen, is_mode: impl Fn(bool) -> bool) {
     let _ = write!(out, "{} ({})", map.name.as_deref().unwrap_or("?"), map.id);
     for hard in [false, true].into_iter().filter(|hard| is_mode(*hard)) {
         let visits = map.visits.iter().filter(|it| it.hard == hard).count();
@@ -181,7 +165,12 @@ fn show_in_short(out: &mut String, map: &MapFile, is_mode: impl Fn(bool) -> bool
     out.push('\n');
 }
 
-fn show_map(out: &mut String, world: &World, map: &MapFile, is_mode: impl Fn(bool) -> bool) {
+fn show_map(
+    out: &mut String,
+    db: &Connection,
+    map: &MapSeen,
+    is_mode: impl Fn(bool) -> bool,
+) -> Answer<()> {
     show_in_short(out, map, &is_mode);
     for place in &map.known {
         let _ = writeln!(
@@ -197,15 +186,17 @@ fn show_map(out: &mut String, world: &World, map: &MapFile, is_mode: impl Fn(boo
     for ((hard, number), foes) in groups {
         let _ = writeln!(out, "  Group {number}, {}: {}", mode(hard), group(&foes));
     }
-    for kind in &world.foes.foes {
+    let here = "model IN (SELECT seen_foe FROM seen_stats WHERE map = ?)";
+    for kind in foes::seen(db, here, [map.id]).said()? {
         for numbers in &kind.stats {
             if numbers.map == map.id && is_mode(numbers.hard) {
-                let usual = world.usual_health(numbers).filter(|_| !kind.boss);
-                let line = numbers.line(kind, usual);
+                let usual = foes::usual_health(db, numbers).said()?;
+                let line = numbers.line(&kind, usual.filter(|_| !kind.boss));
                 let _ = writeln!(out, "  {}: {line}", mode(numbers.hard));
             }
         }
     }
+    Ok(())
 }
 
 fn group(foes: &[&Spawn]) -> String {
@@ -246,17 +237,19 @@ fn group(foes: &[&Spawn]) -> String {
     text
 }
 
-fn show_foes<'a>(
+fn show_foes(
     out: &mut String,
-    world: &'a World,
+    db: &Connection,
     wanted: &str,
-    is_wanted: impl Fn(&&'a Numbers) -> bool,
-) {
+    is_wanted: impl Fn(&&Numbers) -> bool,
+) -> Answer<()> {
+    let wanted = wanted.trim();
+    let which = match wanted.parse::<u32>() {
+        Ok(_) => "model = ?",
+        Err(_) => "instr(lower(coalesce(name, '')), lower(?)) > 0",
+    };
     let mut shown = BTreeSet::new();
-    for kind in &world.foes.foes {
-        if !fits(wanted, kind.model, kind.name.as_deref()) {
-            continue;
-        }
+    for kind in foes::seen(db, which, [wanted]).said()? {
         let stats: Vec<_> = kind.stats.iter().filter(&is_wanted).collect();
         if stats.is_empty() {
             continue;
@@ -269,24 +262,28 @@ fn show_foes<'a>(
             kind.profession.as_deref().unwrap_or("profession not known")
         );
         for numbers in stats {
-            show_numbers(out, world, kind, numbers);
+            show_numbers(out, db, &kind, numbers)?;
         }
-        for known in world.foes.known.iter().filter(|known| known.is(kind)) {
-            shown.insert(&known.source);
-            show_known(out, known);
+        let known = match kind.foe {
+            Some(foe) => foes::known(db, "id = ?", [foe]),
+            None => fitting(db, &kind),
+        };
+        for known in known.said()? {
+            shown.insert(known.id);
+            show_known(out, &known);
         }
     }
     // What was never met
-    for known in &world.foes.known {
-        if fits(wanted, known.model.unwrap_or(0), Some(&known.name)) && shown.insert(&known.source)
-        {
+    for known in foes::known(db, which, [wanted]).said()? {
+        if shown.insert(known.id) {
             let _ = writeln!(out, "{}, not recorded", known.name);
-            show_known(out, known);
+            show_known(out, &known);
         }
     }
+    Ok(())
 }
 
-fn show_numbers(out: &mut String, world: &World, kind: &Kind, numbers: &Numbers) {
+fn show_numbers(out: &mut String, db: &Connection, kind: &Kind, numbers: &Numbers) -> Answer<()> {
     let map = numbers.map_name.as_deref().unwrap_or("?");
     let _ = writeln!(
         out,
@@ -318,9 +315,10 @@ fn show_numbers(out: &mut String, world: &World, kind: &Kind, numbers: &Numbers)
         let again = again.map_or(String::new(), |it| format!(", again after {it:.1} s"));
         let _ = writeln!(out, "    uses {name} ({id}) {} times{again}", used.times);
     }
-    if let Some(compared) = world.compare_level(kind, numbers) {
+    if let Some(compared) = compare_level(db, kind, numbers).said()? {
         let _ = writeln!(out, "    {compared}");
     }
+    Ok(())
 }
 
 /// The most frequent ones, each with how often it was seen.
@@ -408,7 +406,7 @@ fn npc_line(npc: &Npc) -> String {
     line
 }
 
-fn show_npc(out: &mut String, map: &NpcFile, npc: &Npc) {
+fn show_npc(out: &mut String, map: &NpcsOfMap, npc: &Npc) {
     let name = map.name.as_deref().unwrap_or("?");
     let _ = writeln!(out, "{}, in {name} ({})", npc_line(npc), map.id);
     for Page {

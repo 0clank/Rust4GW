@@ -7,15 +7,9 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use gw_core::*;
-use gw_record::world::{self, Added, FoeFile, Kind, KnownKind, MapFile, NpcFile, Question};
+use gw_record::world::{self, Added, Kind, KnownKind, MapSeen, NpcsOfMap, Question};
 use gw_record::{EVERY, Recorder};
 use gw_sim::*;
-
-/// All files of foes together.
-struct Foes {
-    known: Vec<KnownKind>,
-    foes: Vec<Kind>,
-}
 
 /// A folder of the program that is gone after the test.
 struct Home(PathBuf);
@@ -45,73 +39,39 @@ impl Home {
             .join(format!("{clock}.jsonl"))
     }
 
-    fn foes(&self) -> Foes {
-        let mut all = Foes {
-            known: Vec::new(),
-            foes: Vec::new(),
-        };
-        for path in self.foe_files() {
-            let text = fs::read_to_string(self.0.join("world/foes").join(path)).unwrap();
-            let file: FoeFile = serde_json::from_str(&text).unwrap();
-            all.known.extend(file.known);
-            all.foes.extend(file.seen);
-        }
-        all.foes.sort_by_key(|kind| kind.model);
-        all
+    fn foes(&self) -> Vec<Kind> {
+        world::kinds(&self.0).unwrap()
     }
 
-    /// Folder and file of each, sorted.
-    fn foe_files(&self) -> Vec<String> {
-        let mut files = Vec::new();
-        for folder in fs::read_dir(self.0.join("world/foes")).unwrap() {
-            let folder = folder.unwrap();
-            for file in fs::read_dir(folder.path()).unwrap() {
-                let (folder, file) = (folder.file_name(), file.unwrap().file_name());
-                files.push(format!("{}/{}", folder.display(), file.display()));
-            }
-        }
-        files.sort();
-        files
+    fn drones(&self) -> Vec<KnownKind> {
+        world::known_foes(&self.0, "Mantid Drone").unwrap()
     }
 
-    /// What the wiki says, without the numbers that were recorded: those grow, and the tests have their own.
-    fn with_our_foes(self) -> Self {
-        let ours = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../world/foes");
-        for folder in fs::read_dir(ours).unwrap() {
-            let folder = folder.unwrap();
-            // Those that the tests meet. All of them are thousands
-            if !folder
-                .file_name()
-                .display()
-                .to_string()
-                .starts_with("Mantid")
-            {
-                continue;
-            }
-            let to = self.0.join("world/foes").join(folder.file_name());
-            for file in fs::read_dir(folder.path()).unwrap() {
-                let file = file.unwrap();
-                let text = fs::read_to_string(file.path()).unwrap();
-                let mut foe: FoeFile = serde_json::from_str(&text).unwrap();
-                foe.seen = None;
-                if foe.known.is_some() {
-                    fs::create_dir_all(&to).unwrap();
-                    let text = serde_json::to_string_pretty(&foe).unwrap();
-                    fs::write(to.join(file.file_name()), text).unwrap();
-                }
-            }
-        }
+    fn change(&self, sql: &str) {
+        world::sql(&self.0, sql, true).unwrap();
+    }
+
+    fn sql(&self, sql: &str) -> String {
+        world::sql(&self.0, sql, false).unwrap()
+    }
+
+    /// The database of the repository, without what was recorded: that grows, and the tests have their own.
+    fn with_our_database(self) -> Self {
+        let ours = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../world/world.db");
+        fs::create_dir_all(self.0.join("world")).unwrap();
+        fs::copy(ours, self.0.join("world/world.db")).unwrap();
+        self.change(
+            "DELETE FROM visit; DELETE FROM spawn; DELETE FROM seen_foe; DELETE FROM npc; DELETE FROM npc_visit;",
+        );
         self
     }
 
-    fn npcs(&self) -> NpcFile {
-        let text = fs::read_to_string(self.0.join("world/npcs/81 Ascalon City.json")).unwrap();
-        serde_json::from_str(&text).unwrap()
+    fn npcs(&self) -> NpcsOfMap {
+        world::npcs(&self.0, 81).unwrap().unwrap()
     }
 
-    fn map(&self) -> MapFile {
-        let text = fs::read_to_string(self.0.join("world/maps/239 Wajjun Bazaar.json")).unwrap();
-        serde_json::from_str(&text).unwrap()
+    fn map(&self) -> MapSeen {
+        world::map(&self.0, 239).unwrap().unwrap()
     }
 }
 
@@ -181,7 +141,7 @@ fn a_fight_gives_the_place_and_the_numbers_of_a_foe() {
     assert!(!spawn.walking && !spawn.appeared);
 
     let foes = home.foes();
-    let numbers = &foes.foes[0].stats[0];
+    let numbers = &foes[0].stats[0];
     // Every foe of the simulated game has level 20
     assert_eq!((numbers.map, numbers.hard, numbers.level), (239, true, 20));
     assert_eq!((numbers.seen, numbers.died), (1, 1));
@@ -216,7 +176,7 @@ fn an_older_recording_gives_the_speed_of_patrols_by_the_places() {
         + &at(2_201, 3_500, 80);
     home.add(1, &lines);
     let foes = home.foes();
-    let numbers = &foes.foes[0].stats[0];
+    let numbers = &foes[0].stats[0];
     assert!(numbers.patrol_speed.keys().eq(["150"]), "{numbers:?}");
     assert!(numbers.speed.is_empty(), "{numbers:?}");
 }
@@ -235,9 +195,9 @@ fn the_same_recording_counts_only_once() {
     let home = Home::new("twice");
     let lines = ARRIVED.to_owned() + &foe(0, 7, 5, r#""x":1000,"y":0"#);
     assert_eq!(home.add(1, &lines).visits, 1);
-    let before = (home.map().foes, home.foes().foes);
+    let before = (home.map().foes, home.foes());
     assert_eq!(home.add(1, &lines), Added::default());
-    assert_eq!((home.map().foes, home.foes().foes), before);
+    assert_eq!((home.map().foes, home.foes()), before);
 }
 
 #[test]
@@ -276,7 +236,7 @@ fn a_second_visit_finds_the_places_again_and_adds_new_ones() {
     let group = |x| map.foes.iter().find(|it| it.x == x).unwrap().group;
     assert_eq!(group(1_000), group(1_100));
     assert_ne!(group(1_000), group(3_000));
-    assert_eq!(home.foes().foes[0].stats[0].seen, 5);
+    assert_eq!(home.foes()[0].stats[0].seen, 5);
 }
 
 #[test]
@@ -319,7 +279,7 @@ fn only_the_first_place_of_a_foe_counts() {
         .collect();
     assert_eq!(places, [(500, false, true), (4_000, true, false)]);
     let foes = home.foes();
-    assert_eq!(foes.foes[0].stats[0].died, 0);
+    assert_eq!(foes[0].stats[0].died, 0);
 }
 
 #[test]
@@ -342,43 +302,30 @@ fn skills_have_how_often_and_how_soon_they_came_again() {
         + &cast(22_000, 1);
     home.add(1, &lines);
     let foes = home.foes();
-    let used = &foes.foes[0].stats[0].skills[&100];
+    let used = &foes[0].stats[0].skills[&100];
     assert_eq!((used.times, used.again_after), (4, Some(8.5)));
 }
 
 #[test]
-fn what_was_written_by_hand_stays_and_a_file_with_a_mistake_is_not_overwritten() {
-    let home = Home::new("hand").with_our_foes();
-    let folder = home.0.join("world");
-    // The files of the repository
-    let ours = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../world");
-    fs::create_dir_all(folder.join("maps")).unwrap();
-    for file in ["levels.json", "maps/239 Wajjun Bazaar.json"] {
-        fs::copy(ours.join(file), folder.join(file)).unwrap();
-    }
-    // Without the models, a foe has to be found by where it is, its profession and its level
-    let drone = folder.join("foes/Mantid Drone/4219.json");
-    let text = fs::read_to_string(&drone).unwrap();
-    let text = text.replace("\"model\": 4219", "\"model\": null");
-    fs::write(&drone, text).unwrap();
-    // Those that were recorded are not of this test
-    let map = folder.join("maps/239 Wajjun Bazaar.json");
-    let mut empty = home.map();
-    empty.foes.clear();
-    empty.visits.clear();
-    fs::write(&map, serde_json::to_string(&empty).unwrap()).unwrap();
-    let (kinds, places) = (home.foes().known, home.map().known);
-    assert!(!kinds.is_empty() && !places.is_empty());
+fn what_the_wiki_says_stays_and_is_compared_with_what_was_seen() {
+    let home = Home::new("hand").with_our_database();
+    // Without the model, a foe has to be found by where it is, its profession and its level
+    home.change("UPDATE foe SET model = NULL WHERE model = 4219");
+    let (drones, places) = (home.drones(), home.sql("SELECT * FROM map_note"));
+    assert!(!drones.is_empty());
     let lines = ARRIVED.to_owned() + &foe(0, 7, 5, r#""x":1000,"y":0"#);
     // In hard mode a foe of level 25 has 680
     let hurt = r#"{"t":0,"is":"stats","agent":7,"max_health":680}"#;
+    // The other necromancers of the map
+    home.change("DELETE FROM area_foe; DELETE FROM foe WHERE name NOT LIKE 'Mantid%'");
     home.add(77, &(lines + hurt));
-    assert_eq!((home.foes().known, home.map().known), (kinds, places));
+    assert_eq!(home.drones(), drones);
+    assert_eq!(home.sql("SELECT * FROM map_note"), places);
 
     // The only necromancer of level 25 there, by the wiki
-    assert_eq!(home.foes().foes[0].name.as_deref(), Some("Mantid Drone"));
-    let files = home.foe_files();
-    assert!(files.contains(&"Mantid Drone/5.json".into()), "{files:?}");
+    let seen = &home.foes()[0];
+    assert_eq!(seen.name.as_deref(), Some("Mantid Drone"));
+    assert!(drones.iter().any(|it| Some(it.id) == seen.foe));
     assert_eq!(home.map().foes[0].name.as_deref(), Some("Mantid Drone"));
     let report = world::report(&home.0).unwrap();
     assert!(report.contains("health 680 (by its level 680)"), "{report}");
@@ -393,16 +340,75 @@ fn what_was_written_by_hand_stays_and_a_file_with_a_mistake_is_not_overwritten()
     let report = world::report(&home.0).unwrap();
     let wrong = "LEVEL 26 IS NOT WHAT THE WIKI SAYS: Mantid Drone level 25";
     assert!(report.contains(wrong), "{report}");
+}
 
-    fs::write(&drone, "{ \"format\": ").unwrap();
-    let path = home.path(78);
-    fs::copy(home.path(77), &path).unwrap();
-    assert!(
-        world::add(&home.0, &path)
-            .unwrap_err()
-            .contains("4219.json")
+#[test]
+fn a_database_that_cannot_be_read_is_left_as_it_is() {
+    let home = Home::new("damaged");
+    let lines = ARRIVED.to_owned() + &foe(0, 7, 5, r#""x":1000,"y":0"#);
+    home.add(1, &lines);
+    home.change("PRAGMA user_version = 99");
+    let file = home.0.join("world/world.db");
+    let newer = fs::read(&file).unwrap();
+    let error = world::add(&home.0, &home.path(1)).unwrap_err();
+    assert!(error.contains("another version"), "{error}");
+    assert_eq!(fs::read(&file).unwrap(), newer);
+
+    let text = "no database, but long enough to be looked at ".repeat(50);
+    fs::write(&file, &text).unwrap();
+    let error = world::add(&home.0, &home.path(1)).unwrap_err();
+    assert!(error.contains("world.db"), "{error}");
+    assert_eq!(fs::read_to_string(&file).unwrap(), text);
+}
+
+/// Git would keep another copy of the whole file.
+#[test]
+fn a_recording_that_is_in_already_does_not_touch_the_file() {
+    let home = Home::new("untouched");
+    home.add(
+        1,
+        &(ARRIVED.to_owned() + &foe(0, 7, 5, r#""x":1000,"y":0"#)),
     );
-    assert_eq!(fs::read_to_string(&drone).unwrap(), "{ \"format\": ");
+    let file = home.0.join("world/world.db");
+    let before = fs::read(&file).unwrap();
+    assert_eq!(
+        world::add(&home.0, &home.path(1)).unwrap(),
+        Added::default()
+    );
+    assert!(fs::read(&file).unwrap() == before);
+}
+
+#[test]
+fn sql_only_changes_something_if_that_was_asked_for() {
+    let home = Home::new("sql");
+    home.add(
+        1,
+        &(ARRIVED.to_owned() + &foe(0, 7, 5, r#""x":1000,"y":-20"#)),
+    );
+    let places = "SELECT seen_foe AS model, x, y, NULL AS empty FROM spawn";
+    assert_eq!(home.sql(places), "model\tx\ty\tempty\n5\t1000\t-20\t");
+    assert!(home.sql(".schema spawn").contains("CREATE TABLE spawn ("));
+
+    let ask = |text: &str, is_change| world::sql(&home.0, text, is_change);
+    let name = "UPDATE seen_foe SET name = 'Rat'";
+    assert!(ask(name, false).is_err());
+    let other = home.0.join("other.db");
+    let attach = format!("ATTACH '{}' AS other", other.display());
+    assert!(ask(&attach, false).is_err() && ask(&attach, true).is_err());
+    assert!(!other.exists());
+    // All or nothing, and no row that belongs to nothing
+    assert!(ask(&format!("{name}; SELECT nonsense"), true).is_err());
+    assert!(ask(&format!("{name}; UPDATE seen_foe SET foe = 77"), true).is_err());
+    assert_eq!(home.foes()[0].name, None);
+    assert_eq!(ask(name, true).unwrap(), "1 rows changed");
+    assert_eq!(home.foes()[0].name.as_deref(), Some("Rat"));
+
+    let many = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT i FROM n";
+    let rows = home.sql(many);
+    assert!(
+        rows.contains("\n200\n") && !rows.contains("\n201"),
+        "{rows}"
+    );
 }
 
 #[test]
@@ -481,8 +487,8 @@ fn the_same_kind_has_its_own_numbers_on_each_map_and_for_each_level_and_mode() {
         assert_eq!(home.add(clock, lines).visits, 1);
     }
     let foes = home.foes();
-    assert_eq!(foes.foes.len(), 1);
-    let stats: Vec<_> = foes.foes[0]
+    assert_eq!(foes.len(), 1);
+    let stats: Vec<_> = foes[0]
         .stats
         .iter()
         .map(|it| {
@@ -510,11 +516,12 @@ fn the_same_kind_has_its_own_numbers_on_each_map_and_for_each_level_and_mode() {
 /// As recorded in the game: ranger foes of level 26 stand next to the mantids, which have level 25.
 #[test]
 fn a_foe_is_not_compared_with_one_whose_model_is_known_to_be_another() {
-    let home = Home::new("model").with_our_foes();
+    let home = Home::new("model").with_our_database();
+    home.change("DELETE FROM area_foe; DELETE FROM foe WHERE name NOT LIKE 'Mantid%'");
     let other = foe(0, 8, 4243, r#""x":3000,"y":0"#).replace("\"level\":25", "\"level\":26");
     let drone = foe(0, 7, 4219, r#""x":1000,"y":0"#);
     home.add(1, &(ARRIVED.to_owned() + &drone + &other));
-    let foes = home.foes().foes;
+    let foes = home.foes();
     let name = |model| {
         foes.iter()
             .find(|it| it.model == model)
@@ -546,7 +553,7 @@ fn running_is_no_patrol_and_a_skill_far_away_is_no_fight() {
         + far;
     home.add(1, &lines);
     let foes = home.foes();
-    let (near, away) = (&foes.foes[0].stats[0], &foes.foes[1].stats[0]);
+    let (near, away) = (&foes[0].stats[0], &foes[1].stats[0]);
     assert!(near.patrol_speed.keys().eq(["130"]), "{near:?}");
     assert!(near.speed.contains_key("380"), "{near:?}");
     // It noticed the player when it began to run
@@ -557,23 +564,19 @@ fn running_is_no_patrol_and_a_skill_far_away_is_no_fight() {
 
 #[test]
 fn reading_all_again_forgets_nothing_that_cannot_be_read_again() {
-    let home = Home::new("anew").with_our_foes();
-    let folder = home.0.join("world");
-    let known = home.foes().known;
+    let home = Home::new("anew").with_our_database();
+    let known = home.drones();
     home.add(
         1,
         &(ARRIVED.to_owned() + &foe(0, 7, 5, r#""x":1000,"y":0"#)),
     );
     // Numbers that an older version has worked out wrongly
-    let file = folder.join("foes/Unnamed/5.json");
-    let text = fs::read_to_string(&file).unwrap();
-    let wrong = text.replace("\"seen\": 1,", "\"seen\": 9,");
-    assert_ne!(text, wrong);
-    fs::write(&file, wrong).unwrap();
+    home.change("UPDATE seen_stats SET seen = 9");
+    assert_eq!(home.foes()[0].stats[0].seen, 9);
     let added = world::add_again(&home.0).unwrap();
     assert_eq!((added.visits, added.new_places), (1, 1));
-    assert_eq!(home.foes().foes[0].stats[0].seen, 1);
-    assert_eq!((home.foes().known, home.map().visits.len()), (known, 1));
+    assert_eq!(home.foes()[0].stats[0].seen, 1);
+    assert_eq!((home.drones(), home.map().visits.len()), (known, 1));
 
     fs::remove_file(home.path(1)).unwrap();
     home.add(
@@ -671,7 +674,7 @@ fn hits_of_a_foe_give_its_damage_and_how_often_it_gets_through() {
         told(7, 1, 3),
     ];
     home.add(1, &lines.join("\n"));
-    let numbers = home.foes().foes[0].stats[0].clone();
+    let numbers = home.foes()[0].stats[0].clone();
     let counts = |all: &[(&str, u32)]| -> std::collections::BTreeMap<String, u32> {
         all.iter()
             .map(|(what, count)| ((*what).to_owned(), *count))
@@ -687,27 +690,24 @@ fn hits_of_a_foe_give_its_damage_and_how_often_it_gets_through() {
 #[test]
 fn a_foe_that_the_area_lists_wins_over_one_that_is_seldom_there() {
     let home = Home::new("listed");
-    for name in ["Ratsu", "Am Fah Assassin"] {
-        let folder = home.0.join("world/foes").join(name);
-        fs::create_dir_all(&folder).unwrap();
-        let foe = format!(
-            r#"{{"format": "Rust4GW foe", "version": 1, "known": {{"name": "{name}", "model": null,
-            "profession": "necromancer", "levels": [[17, 25]], "maps": ["Wajjun Bazaar"], "attributes": {{}},
-            "hard_attributes": {{}}, "armor": {{}}, "skills": [], "source": "here"}}}}"#
-        );
-        fs::write(folder.join("level 17.json"), foe).unwrap();
-    }
+    home.change(
+        "INSERT INTO location (id, name) VALUES (1, 'Wajjun Bazaar');
+         INSERT INTO foe (id, name, profession, source) VALUES
+             (1, 'Ratsu', 'necromancer', 'a'), (2, 'Am Fah Assassin', 'necromancer', 'b');
+         INSERT INTO foe_level (foe, place, normal, hard) VALUES (1, 0, 17, 25), (2, 0, 17, 25);
+         INSERT INTO foe_location (foe, location) VALUES (1, 1), (2, 1)",
+    );
     let name_after = |clock| {
         let place = r#""x":500,"y":0"#;
         home.add(clock, &format!("{ARRIVED}{}", foe(1_000, 7, 99_999, place)));
-        home.foes().foes[0].name.clone()
+        home.foes()[0].name.clone()
     };
     // Both could be it
     assert_eq!(name_after(1), None);
-    fs::create_dir_all(home.0.join("world/areas")).unwrap();
-    let area = r#"{"format": "Rust4GW area", "version": 1, "name": "Wajjun Bazaar", "source": "here", "foes": [
-        {"name": "Am Fah Assassin", "levels": [[17, 25]], "file": "Am Fah Assassin/level 17.json"}]}"#;
-    fs::write(home.0.join("world/areas/Wajjun Bazaar.json"), area).unwrap();
+    home.change(
+        "INSERT INTO area (id, location, type, source) VALUES (1, 1, 'Explorable area', 'here');
+         INSERT INTO area_foe (area, foe, name, boss) VALUES (1, 2, 'Am Fah Assassin', 0)",
+    );
     assert_eq!(name_after(2).as_deref(), Some("Am Fah Assassin"));
 }
 
@@ -715,18 +715,16 @@ fn a_foe_that_the_area_lists_wins_over_one_that_is_seldom_there() {
 #[test]
 fn a_map_without_a_recording_tells_what_the_wiki_says() {
     let home = Home::new("area");
-    for folder in ["areas", "foes/Skeleton Priest"] {
-        fs::create_dir_all(home.0.join("world").join(folder)).unwrap();
-    }
-    let area = r#"{"format": "Rust4GW area", "version": 1, "name": "Far Field", "type": "Explorable area",
-        "vanquish": 120, "exits": ["Town"], "source": "here", "foes": [
-        {"name": "Skeleton Priest", "levels": [[20, 26]], "boss": true, "only": "at night", "file": "Skeleton Priest/level 20.json"}]}"#;
-    fs::write(home.0.join("world/areas/Far Field.json"), area).unwrap();
-    let foe = r#"{"format": "Rust4GW foe", "version": 1, "known": {"name": "Skeleton Priest", "model": null,
-        "profession": "monk", "levels": [[20, 26]], "maps": [], "attributes": {}, "hard_attributes": {},
-        "armor": {}, "weak_to": ["blunt", "holy"], "skills": [], "source": "here"}}"#;
-    let path = home.0.join("world/foes/Skeleton Priest/level 20.json");
-    fs::write(path, foe).unwrap();
+    home.change(
+        "INSERT INTO damage_type (name, kind) VALUES ('blunt', 'physical'), ('holy', 'other');
+         INSERT INTO location (id, name) VALUES (1, 'Far Field'), (2, 'Town');
+         INSERT INTO foe (id, name, profession, source) VALUES (1, 'Skeleton Priest', 'monk', 'here');
+         INSERT INTO foe_weakness (foe, damage_type, resists) VALUES (1, 'blunt', 0), (1, 'holy', 0);
+         INSERT INTO area (id, location, type, vanquish, source) VALUES (1, 1, 'Explorable area', 120, 'here');
+         INSERT INTO area_exit (area, leads_to) VALUES (1, 2);
+         INSERT INTO area_foe (id, area, foe, name, boss, only_if) VALUES (1, 1, 1, 'Skeleton Priest', 1, 'at night');
+         INSERT INTO area_foe_level (area_foe, place, normal, hard) VALUES (1, 0, 20, 26)",
+    );
     let ask = |hard| {
         let question = Question {
             map: Some("far".into()),
@@ -749,15 +747,14 @@ fn a_map_without_a_recording_tells_what_the_wiki_says() {
 
 #[test]
 fn weaknesses_and_gear_are_answered_without_a_recording() {
-    let home = Home::new("weak");
-    let folder = home.0.join("world/foes/Skeleton Priest");
-    fs::create_dir_all(&folder).unwrap();
-    let file = r#"{"format": "Rust4GW foe", "version": 1, "known": {"name": "Skeleton Priest", "model": null,
-        "profession": "monk", "levels": [[20, 26]], "maps": [], "attributes": {}, "hard_attributes": {},
-        "armor": {"blunt": 40, "piercing": 80}, "creature": "Skeleton", "weak_to": ["blunt"], "resists": ["piercing"],
-        "skills": [], "source": "here"}}"#;
-    fs::write(folder.join("level 20.json"), file).unwrap();
-    let foe = Some("priest".to_owned());
+    let home = Home::new("weak").with_our_database();
+    home.change(
+        "INSERT INTO foe (id, name, profession, creature, source)
+             VALUES (99999, 'Test Priest', 'monk', 'Skeleton', 'here');
+         INSERT INTO foe_armor (foe, damage_type, armor) VALUES (99999, 'blunt', 40);
+         INSERT INTO foe_weakness (foe, damage_type, resists) VALUES (99999, 'blunt', 0), (99999, 'piercing', 1)",
+    );
+    let foe = Some("test priest".to_owned());
     let foe = world::facts(
         &home.0,
         &Question {
@@ -789,45 +786,36 @@ fn weaknesses_and_gear_are_answered_without_a_recording() {
 }
 
 #[test]
-fn a_foe_moves_to_the_folder_of_its_name_when_that_becomes_known() {
+fn a_foe_gets_its_name_when_that_becomes_known() {
     let home = Home::new("named");
     home.add(
         1,
         &(ARRIVED.to_owned() + &foe(0, 7, 4219, r#""x":1000,"y":0"#)),
     );
-    assert_eq!(home.foe_files(), ["Unnamed/4219.json"]);
-
-    // The file of the repository has the model by hand, so the numbers go into it
-    let home = home.with_our_foes();
-    let hands = home.foes().known;
+    assert_eq!(
+        (home.foes()[0].name.clone(), home.foes()[0].foe),
+        (None, None)
+    );
+    home.change(
+        "INSERT INTO foe (id, name, model, source) VALUES (3, 'Mantid Drone', 4219, 'here')",
+    );
     world::add_again(&home.0).unwrap();
-    let files = home.foe_files();
-    assert!(!files.contains(&"Unnamed/4219.json".into()), "{files:?}");
-    let text = fs::read_to_string(home.0.join("world/foes/Mantid Drone/4219.json")).unwrap();
-    let file: FoeFile = serde_json::from_str(&text).unwrap();
-    assert_eq!(file.known.unwrap().model, Some(4219));
-    assert_eq!(file.seen.unwrap().stats[0].seen, 1);
-    assert_eq!(home.foes().known, hands);
+    let seen = &home.foes()[0];
+    assert_eq!(
+        (seen.name.as_deref(), seen.foe),
+        (Some("Mantid Drone"), Some(3))
+    );
 }
 
 /// The pages of the wiki: Banish does more damage to summoned creatures, Shadow Form takes 30 s to recharge.
 #[test]
 fn a_question_about_a_skill_tells_what_it_does_and_against_whom() {
-    let home = Home::new("ask_skills");
-    let copy = |folder: &str, file: &str| {
-        let ours = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../world");
-        fs::create_dir_all(home.0.join("world").join(folder)).unwrap();
-        let to = home.0.join("world").join(folder).join(file);
-        fs::copy(ours.join(folder).join(file), to).unwrap();
-    };
-    copy("skills", "monk.json");
-    copy("skills", "assassin.json");
-    let foe = home.0.join("world/foes/Bone Horror");
-    fs::create_dir_all(&foe).unwrap();
-    let known = r#"{"format":"Rust4GW foe","version":1,"known":{"name":"Bone Horror","model":null,"profession":"warrior",
-        "levels":[[20,26]],"maps":[],"attributes":{},"hard_attributes":{},"armor":{},"weak_to":["holy"],"skills":[],"source":"a test"},
-        "seen":null}"#;
-    fs::write(foe.join("level 20.json"), known).unwrap();
+    let home = Home::new("ask_skills").with_our_database();
+    home.change(
+        "DELETE FROM area_foe; DELETE FROM foe;
+         INSERT INTO foe (id, name, source) VALUES (1, 'Bone Horror', 'a test');
+         INSERT INTO foe_weakness (foe, damage_type, resists) VALUES (1, 'holy', 0)",
+    );
 
     let skill = |name: &str| {
         let skill = Some(name.to_owned());
@@ -863,7 +851,7 @@ fn a_question_about_a_skill_tells_what_it_does_and_against_whom() {
 }
 
 #[test]
-fn the_ground_of_a_map_gets_its_own_file_and_stays() {
+fn the_first_ground_of_a_map_stays() {
     let home = Home::new("ground");
     let ground = |right: i32| {
         format!(
@@ -873,13 +861,15 @@ fn the_ground_of_a_map_gets_its_own_file_and_stays() {
     assert!(world::grounds(&home.0).is_empty());
     home.add(1, &(ARRIVED.to_owned() + &ground(400)));
     assert!(world::grounds(&home.0).contains(&239));
-    let path = home.0.join("world/ground/239 Wajjun Bazaar.json");
-    let first = fs::read_to_string(&path).unwrap();
-    assert!(first.contains("[[0,[200,0,400],[0,0,400]]]"), "{first}");
+    let first = world::ground(&home.0, 239).unwrap().unwrap();
+    assert_eq!(first.pieces.len(), 1);
+    assert_eq!(first.exits, [(5, 6)]);
+    let most = "SELECT max(top_right) FROM ground_piece";
+    assert!(home.sql(most).ends_with("\n400"));
 
     // A door can be open the next time, but the first one stays
     home.add(2, &(ARRIVED.to_owned() + &ground(600)));
-    assert_eq!(fs::read_to_string(&path).unwrap(), first);
+    assert!(home.sql(most).ends_with("\n400"));
 }
 
 /// In a town, with a trader as agent 7 there, and what it does.

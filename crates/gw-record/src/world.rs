@@ -1,7 +1,8 @@
-//! What all recordings together tell: one file for each map with the places where foes were first seen, and one for each kind of
-//! foe with its numbers, and one for each map with its NPCs. They grow with each recording that is added. The builds of the party are in the bots.
+//! What all recordings together tell, and what the wiki says, in one database: where foes were first seen and with which numbers,
+//! the ground of the maps, NPCs, skills and gear. It grows with each recording that is added. The builds of the party are in
+//! the bots.
 //!
-//! No name, date or time of a player gets into them, so they can be shared.
+//! No name, date or time of a player gets into it, so it can be shared.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -10,37 +11,30 @@ use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 
 use gw_core::{FightMessage, MapId, ModelId, range};
-use gw_data::{FOES, maps};
-use serde::de::DeserializeOwned;
-use serde::{Deserialize, Serialize};
+use gw_data::FOES;
+use rusqlite::{Connection, params_from_iter};
 
 use crate::entry::{Entry, Ground, Place, Side, Stats, What};
 
 mod areas;
+mod db;
 mod facts;
+mod foes;
+mod gears;
+mod maps;
 mod npcs;
 mod skills;
+mod sql;
 
+use db::Said;
 pub use facts::{Question, facts};
 use npcs::{Met, Npcs};
-pub use npcs::{Npc, NpcFile, Offer, Page, Ware};
+pub use npcs::{Npc, NpcsOfMap, Offer, Page, Ware};
 pub use skills::{Amount, Effect, Skill};
+pub use sql::sql;
 
 /// In the folder of the program.
 pub const FOLDER: &str = "world";
-/// With a folder for each name of a foe.
-const FOES_FOLDER: &str = "foes";
-/// The folder of foes whose name is not known.
-const NO_NAME: &str = "Unnamed";
-/// Written by hand, from the wiki.
-const LEVELS_FILE: &str = "levels.json";
-const LEVELS_FORMAT: &str = "Rust4GW levels";
-const FOE_FORMAT: &str = "Rust4GW foe";
-const MAP_FORMAT: &str = "Rust4GW map";
-const GROUND_FORMAT: &str = "Rust4GW ground";
-/// Of the grounds, because they are much longer than the maps.
-const GROUND_FOLDER: &str = "ground";
-
 /// Foes of one kind this close together, in different runs, have the same place.
 const SAME_PLACE: f32 = 300.0;
 /// Neighbours in a group stand this close together. A guess.
@@ -66,138 +60,11 @@ type Point = (i32, i32);
 /// Model and level.
 type KindId = (u32, u8);
 
-/// A file in the folder `foes`: one kind of foe.
-#[derive(Debug, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-pub struct FoeFile {
-    format: String,
-    version: u32,
-    /// Written by hand and never changed by the program: what other sources say.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub known: Option<KnownKind>,
-    /// What the recordings say. It goes with `known` if that has the model.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub seen: Option<Kind>,
-}
-
-/// All files of foes together.
-#[derive(Default)]
-struct Foes {
-    known: Vec<KnownKind>,
-    /// Where each of `known` was read from.
-    known_paths: Vec<PathBuf>,
-    /// Sorted by model.
-    foes: Vec<Kind>,
-    /// All files that were read.
-    paths: BTreeSet<PathBuf>,
-}
-
-impl Foes {
-    fn read(folder: &Path) -> Answer<Self> {
-        let mut all = Self::default();
-        for path in json_files(folder)? {
-            let Some(file) = read::<FoeFile>(&path)? else {
-                continue;
-            };
-            check(&path, (&file.format, file.version), FOE_FORMAT)?;
-            if let Some(kind) = file.seen {
-                if all.foes.iter().any(|other| other.model == kind.model) {
-                    let twice = format!(
-                        "the numbers of model {} are in another file too",
-                        kind.model
-                    );
-                    return Err(at(&path, twice));
-                }
-                all.foes.push(kind);
-            }
-            if let Some(known) = file.known {
-                all.known.push(known);
-                all.known_paths.push(path.clone());
-            }
-            all.paths.insert(path);
-        }
-        all.foes.sort_by_key(|kind| kind.model);
-        Ok(all)
-    }
-
-    /// Each kind goes to the file that has its model by hand, or else to one with its number in the folder of its name.
-    fn write(&self, folder: &Path) -> Answer<()> {
-        let mut files: BTreeMap<PathBuf, FoeFile> = BTreeMap::new();
-        let mut left: Vec<_> = self.foes.iter().collect();
-        for (known, path) in self.known.iter().zip(&self.known_paths) {
-            let same = left.iter().position(|kind| known.model == Some(kind.model));
-            let seen = same.map(|index| left.remove(index).clone());
-            files.insert(path.clone(), FoeFile::new(Some(known.clone()), seen));
-        }
-        for kind in left {
-            let name = kind.name.as_deref().map(file_name);
-            let name = name.filter(|name| !name.is_empty());
-            let folder = folder.join(name.as_deref().unwrap_or(NO_NAME));
-            let mut path = folder.join(format!("{}.json", kind.model));
-            if files.contains_key(&path) {
-                path = folder.join(format!("{} seen.json", kind.model));
-            }
-            files.insert(path, FoeFile::new(None, Some(kind.clone())));
-        }
-        for (path, file) in &files {
-            if let Some(folder) = path.parent() {
-                fs::create_dir_all(folder).map_err(|error| at(folder, error))?;
-            }
-            write(path, file)?;
-        }
-        // Those whose name became known are in another folder now
-        for path in self.paths.iter().filter(|path| !files.contains_key(*path)) {
-            fs::remove_file(path).map_err(|error| at(path, error))?;
-            if let Some(folder) = path.parent() {
-                // Fails if something else is in it, and then it stays
-                let _ = fs::remove_dir(folder);
-            }
-        }
-        Ok(())
-    }
-}
-
-impl FoeFile {
-    fn new(known: Option<KnownKind>, seen: Option<Kind>) -> Self {
-        Self {
-            format: FOE_FORMAT.into(),
-            version: 1,
-            known,
-            seen,
-        }
-    }
-}
-
-/// Those in the folders of this folder. None if it is not there.
-fn json_files(folder: &Path) -> Answer<Vec<PathBuf>> {
-    let list = |folder: &Path| -> Answer<Vec<PathBuf>> {
-        let entries = match fs::read_dir(folder) {
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-            entries => entries.map_err(|error| at(folder, error))?,
-        };
-        let paths = entries.map(|entry| Ok(entry.map_err(|error| at(folder, error))?.path()));
-        paths.collect()
-    };
-    let mut files = Vec::new();
-    for folder in list(folder)?.into_iter().filter(|path| path.is_dir()) {
-        files.extend(list(&folder)?);
-    }
-    files.retain(|path| path.extension().is_some_and(|it| it == "json"));
-    files.sort();
-    Ok(files)
-}
-
-/// Only what every system allows in the name of a file.
-fn file_name(name: &str) -> String {
-    let kept = |letter: &char| letter.is_ascii_alphanumeric() || " -'".contains(*letter);
-    let name: String = name.chars().filter(kept).collect();
-    name.trim().to_owned()
-}
-
 /// What a source such as the wiki says about a kind of foe.
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct KnownKind {
+    /// Only in the database.
+    pub id: i64,
     pub name: String,
     /// The number of the kind in the game, if it is known.
     pub model: Option<u32>,
@@ -213,81 +80,45 @@ pub struct KnownKind {
     /// Below 0 is worse than none.
     pub armor: BTreeMap<String, i32>,
     /// Bosses of most campaigns hit twice as hard and are twice as fast with their skills.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub boss: bool,
     /// Such as `Undead`. Weapon mods for slaying and some skills go by it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub creature: Option<String>,
     /// `false` if it cannot bleed, be poisoned or be diseased, and leaves no corpse that can be used. Left out otherwise.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fleshy: Option<bool>,
     /// Kinds of damage that hurt it more, and less, than others.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub weak_to: Vec<String>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub resists: Vec<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
     pub skills: Vec<KnownSkill>,
     pub source: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct KnownSkill {
     pub name: String,
     /// When it has it, if not always.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub only: Option<String>,
 }
 
-/// `levels.json`.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Levels {
-    format: String,
-    version: u32,
-    #[serde(rename = "source")]
-    _source: String,
-    #[serde(rename = "notes")]
-    _notes: Vec<String>,
-    levels: Vec<Level>,
-}
-
-/// What a level means for most foes. Bosses and spirits have other numbers.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Level {
-    level: u8,
-    health: u32,
-    /// So much more in hard mode.
-    more_health_in_hard_mode: u32,
-    #[serde(rename = "armor")]
-    _armor: u32,
-    /// What damage that armor lowers is multiplied with, for a target of level 20.
-    #[serde(rename = "damage")]
-    _damage: f32,
-}
-
 /// A kind of foe.
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Kind {
     pub model: u32,
     pub name: Option<String>,
     pub profession: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub secondary: Option<String>,
     pub boss: bool,
+    /// The [`KnownKind`] that it is, if only one fits.
+    pub foe: Option<i64>,
     /// Apart for each map, mode and level, because the same kind can be stronger elsewhere.
     pub stats: Vec<Numbers>,
 }
 
-/// How often each value was seen. JSON has them as text.
+/// How often each value was seen. The values are text, because some are words.
 pub type Counts = BTreeMap<String, u32>;
 
 /// What was seen of a kind of foe with one level, on one map and in one mode. Counts are how many foes had the value.
-#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
-#[serde(default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Numbers {
     pub map: u32,
     pub map_name: Option<String>,
@@ -317,7 +148,7 @@ pub struct Numbers {
     pub skills: BTreeMap<u32, Used>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Used {
     pub name: Option<String>,
     /// Those without casting time are often missed.
@@ -326,46 +157,31 @@ pub struct Used {
     pub again_after: Option<f32>,
 }
 
-/// The file of a map.
-#[derive(Debug, Deserialize, Serialize)]
-pub struct MapFile {
-    format: String,
-    version: u32,
+/// A map as it was seen.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MapSeen {
     pub id: u32,
     pub name: Option<String>,
     /// Written by hand and never changed by the program: what other sources say.
-    #[serde(default)]
     pub known: Vec<KnownPlace>,
     /// By mode, sorted by group.
     pub foes: Vec<Spawn>,
     pub visits: Vec<Visit>,
 }
 
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct KnownPlace {
     pub what: String,
     pub x: i32,
     pub y: i32,
     /// Of the foes there, in normal and in hard mode, by the wiki.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub levels: Vec<(u8, Option<u8>)>,
+    pub level: Option<u8>,
+    pub hard_level: Option<u8>,
     pub source: String,
 }
 
-/// The walkable ground of a map, as the game has it.
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-pub struct GroundFile {
-    format: String,
-    version: u32,
-    pub id: u32,
-    pub name: Option<String>,
-    pub ground: Ground,
-}
-
 /// A place where a foe was first seen.
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Spawn {
     pub model: u32,
     pub name: Option<String>,
@@ -385,18 +201,15 @@ pub struct Spawn {
     pub of: u32,
     /// Where it went from its first place until it began to fight or was hurt, so its patrol or a part of it. The longest way of
     /// all visits. Left out if it stayed.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub way: Vec<Point>,
     /// It was walking when it was first seen.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub walking: bool,
     /// It came into being while the player was near.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub appeared: bool,
 }
 
 /// One stay on the map.
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Visit {
     /// Made from the time, so that no recording counts twice. The time cannot be read from it.
     pub id: String,
@@ -425,7 +238,7 @@ impl std::fmt::Display for Added {
         } = self;
         write!(
             out,
-            "Added to the maps, foes and NPCs in the folder {FOLDER}: {visits} visits, {new_places} new places, {new_kinds} new \
+            "Added to the maps, foes and NPCs in {FOLDER}/world.db: {visits} visits, {new_places} new places, {new_kinds} new \
              kinds of foes, {npcs} NPCs with something new"
         )
     }
@@ -473,15 +286,14 @@ struct Seen {
     used: BTreeMap<u32, u64>,
 }
 
-/// Adds a recording to the files in `home`. What is in them already is not added again.
+/// Adds a recording to the database in `home`. What is in it already is not added again.
 pub fn add(home: &Path, recording: &Path) -> Answer<Added> {
     add_all(home, &[recording.to_owned()])
 }
 
 /// Adds several recordings.
 pub fn add_all(home: &Path, recordings: &[PathBuf]) -> Answer<Added> {
-    let folder = home.join(FOLDER);
-    let mut world = World::open(&folder)?;
+    let mut world = World::open(home)?;
     let mut added = Added::default();
     for recording in recordings {
         let (stays, met) = stays(recording)?;
@@ -489,19 +301,17 @@ pub fn add_all(home: &Path, recordings: &[PathBuf]) -> Answer<Added> {
             world.add(stay, &mut added)?;
         }
         for met in met {
-            added.npcs += world.npcs.add(met)?;
+            added.npcs += world.npcs.add(&world.db, met).said()?;
         }
     }
-    if added.visits > 0 || world.npcs.is_changed() {
-        world.save()?;
-    }
+    world.save()?;
     Ok(added)
 }
 
 /// Reads all recordings again, after a change in how they are understood. What was written by hand stays. Fails, and changes
 /// nothing, if a visit would be lost because its recording is gone or cannot be read.
 pub fn add_again(home: &Path) -> Answer<Added> {
-    let mut world = World::open(&home.join(FOLDER))?;
+    let mut world = World::open(home)?;
     let (mut all, mut all_met) = (Vec::new(), Vec::new());
     for recording in recordings(home)? {
         // Some have only the first line, or none
@@ -509,12 +319,12 @@ pub fn add_again(home: &Path) -> Answer<Added> {
         all.extend(stays);
         all_met.extend(met);
     }
-    for file in world.npcs.all()? {
+    for file in npcs::read(&world.db, "true", []).said()? {
         let is_there = |id: &String| all_met.iter().any(|met: &Met| met.visit == *id);
         let lost = file.visits.iter().filter(|id| !is_there(id)).count();
         refuse_to_lose(lost, &file.name)?;
     }
-    for mut map in world.maps()? {
+    for mut map in maps::read(&world.db, "true", []).said()? {
         let lost = map
             .visits
             .iter()
@@ -523,17 +333,19 @@ pub fn add_again(home: &Path) -> Answer<Added> {
         refuse_to_lose(lost, &map.name)?;
         map.foes.clear();
         map.visits.clear();
-        let path = world.path_of(map.id, &map.name);
-        world.maps.insert(map.id, (path, map));
+        world.maps.insert(map.id, map);
     }
-    world.foes.foes.clear();
-    world.npcs.clear()?;
+    world.kinds.clear();
+    world
+        .db
+        .execute_batch("DELETE FROM visit; DELETE FROM spawn; DELETE FROM seen_foe; DELETE FROM npc; DELETE FROM npc_visit;")
+        .said()?;
     let mut added = Added::default();
     for stay in all {
         world.add(stay, &mut added)?;
     }
     for met in all_met {
-        added.npcs += world.npcs.add(met)?;
+        added.npcs += world.npcs.add(&world.db, met).said()?;
     }
     world.save()?;
     Ok(added)
@@ -561,24 +373,45 @@ pub fn recordings(home: &Path) -> Answer<Vec<PathBuf>> {
     Ok(paths)
 }
 
-/// The maps whose ground is known. None if the folder cannot be read, because then it is only recorded once more.
+/// The maps whose ground is known. None if the database cannot be read, because then it is only recorded once more.
 pub fn grounds(home: &Path) -> BTreeSet<u32> {
-    let entries = fs::read_dir(home.join(FOLDER).join(GROUND_FOLDER));
-    let names = entries
-        .into_iter()
-        .flatten()
-        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
-        .filter(|name| name.ends_with(".json"));
-    names
-        .filter_map(|name| name.split(' ').next()?.parse().ok())
-        .collect()
+    let known = db::read(home).and_then(|db| maps::grounds(&db).said());
+    known.unwrap_or_default().into_iter().collect()
+}
+
+/// The walkable ground of a map, if a recording had it.
+pub fn ground(home: &Path, map: u32) -> Answer<Option<Ground>> {
+    maps::ground(&db::read(home)?, map).said()
+}
+
+/// All kinds of foes that were recorded, sorted by model.
+pub fn kinds(home: &Path) -> Answer<Vec<Kind>> {
+    foes::seen(&db::read(home)?, "true", []).said()
+}
+
+/// The foes that the wiki has with this name.
+pub fn known_foes(home: &Path, name: &str) -> Answer<Vec<KnownKind>> {
+    foes::known(&db::read(home)?, "name = ?", [name]).said()
+}
+
+/// What was seen on a map. `None` if nobody was there.
+pub fn map(home: &Path, id: u32) -> Answer<Option<MapSeen>> {
+    let found = maps::read(&db::read(home)?, "map.id = ?", [id]).said()?;
+    Ok(found.into_iter().next())
+}
+
+/// The NPCs of a map. `None` if none were met.
+pub fn npcs(home: &Path, map: u32) -> Answer<Option<NpcsOfMap>> {
+    let found = npcs::read(&db::read(home)?, "map.id = ?", [map]).said()?;
+    Ok(found.into_iter().next())
 }
 
 /// What is known, and what is still missing for a simulation.
 pub fn report(home: &Path) -> Answer<String> {
-    let world = World::open(&home.join(FOLDER))?;
+    let db = db::read(home)?;
+    let kinds = foes::seen(&db, "true", []).said()?;
     let mut out = String::new();
-    for map in world.maps()? {
+    for map in maps::read(&db, "true", []).said()? {
         let (id, name) = (map.id, map.name.as_deref().unwrap_or("?"));
         let _ = writeln!(out, "\n{name} ({id}), {} visits", map.visits.len());
         for (mode, is_hard) in [("normal", false), ("hard", true)] {
@@ -590,17 +423,13 @@ pub fn report(home: &Path) -> Answer<String> {
             let (count, groups) = (places.len(), groups.len());
             let _ = writeln!(out, "  {mode} mode: {count} places in {groups} groups");
             let models: BTreeSet<_> = places.iter().map(|it| it.model).collect();
-            for kind in world
-                .foes
-                .foes
-                .iter()
-                .filter(|it| models.contains(&it.model))
-            {
+            for kind in kinds.iter().filter(|it| models.contains(&it.model)) {
                 let of_map = |it: &&Numbers| (it.map, it.hard) == (map.id, is_hard);
                 for numbers in kind.stats.iter().filter(of_map) {
-                    let usual = world.usual_health(numbers).filter(|_| !kind.boss);
+                    let usual = foes::usual_health(&db, numbers).said()?;
+                    let usual = usual.filter(|_| !kind.boss);
                     let _ = writeln!(out, "    {}", numbers.line(kind, usual));
-                    if let Some(compared) = world.compare_level(kind, numbers) {
+                    if let Some(compared) = compare_level(&db, kind, numbers).said()? {
                         let _ = writeln!(out, "      {compared}");
                     }
                 }
@@ -668,286 +497,190 @@ fn at(path: &Path, error: impl std::fmt::Display) -> String {
     format!("{}: {error}", path.display())
 }
 
-/// The files, for as long as this program may change them.
+/// The database, for as long as this program may change it.
 struct World {
-    folder: PathBuf,
-    foes: Foes,
+    db: Connection,
+    /// All that were recorded, sorted by model.
+    kinds: Vec<Kind>,
+    /// Those of which something is new.
+    changed: BTreeSet<u32>,
     npcs: Npcs,
-    levels: Vec<Level>,
-    areas: Vec<areas::Area>,
-    /// Those that were changed.
-    maps: BTreeMap<u32, (PathBuf, MapFile)>,
-    /// Several clients can end their runs at the same time. Unlocked when it is closed.
-    _lock: File,
+    /// Those that were read so far.
+    maps: BTreeMap<u32, MapSeen>,
+    changed_maps: BTreeSet<u32>,
 }
 
 impl World {
-    fn open(folder: &Path) -> Answer<Self> {
-        let maps = folder.join("maps");
-        fs::create_dir_all(&maps).map_err(|error| at(&maps, error))?;
-        let path = folder.join(".lock");
-        let lock = File::create(&path).map_err(|error| at(&path, error))?;
-        lock.lock().map_err(|error| at(&path, error))?;
-        let foes = Foes::read(&folder.join(FOES_FOLDER))?;
-        let path = folder.join(LEVELS_FILE);
-        let levels: Option<Levels> = read(&path)?;
-        if let Some(levels) = &levels {
-            check(&path, (&levels.format, levels.version), LEVELS_FORMAT)?;
-        }
+    fn open(home: &Path) -> Answer<Self> {
+        let db = db::change(home)?;
         Ok(Self {
-            folder: folder.into(),
-            areas: areas::read(folder)?,
-            foes,
-            npcs: Npcs::new(folder),
-            levels: levels.map_or(Vec::new(), |levels| levels.levels),
+            kinds: foes::seen(&db, "true", []).said()?,
+            db,
+            changed: BTreeSet::new(),
+            npcs: Npcs::default(),
             maps: BTreeMap::new(),
-            _lock: lock,
+            changed_maps: BTreeSet::new(),
         })
     }
 
-    /// The files of all maps.
-    fn maps(&self) -> Answer<Vec<MapFile>> {
-        let folder = self.folder.join("maps");
-        let entries = fs::read_dir(&folder).map_err(|error| at(&folder, error))?;
-        let paths = entries.filter_map(|entry| Some(entry.ok()?.path()));
-        let paths = paths.filter(|path| path.extension().is_some_and(|it| it == "json"));
-        let mut maps = Vec::new();
-        for path in paths {
-            maps.extend(read_map(&path)?);
-        }
-        maps.sort_by_key(|map| map.id);
-        Ok(maps)
-    }
-
-    fn path_of(&self, id: u32, name: &Option<String>) -> PathBuf {
-        let short = file_name(name.as_deref().unwrap_or_default());
-        self.folder.join("maps").join(format!("{id} {short}.json"))
-    }
-
-    /// It is always the same, so the first one stays.
-    fn keep_ground(&self, stay: &Stay) -> Answer<()> {
-        let Some(ground) = &stay.ground else {
-            return Ok(());
-        };
-        let short = file_name(stay.name.as_deref().unwrap_or_default());
-        let folder = self.folder.join(GROUND_FOLDER);
-        let path = folder.join(format!("{} {short}.json", stay.map));
-        if path.exists() {
-            return Ok(());
-        }
-        fs::create_dir_all(&folder).map_err(|error| at(&folder, error))?;
-        let file = GroundFile {
-            format: GROUND_FORMAT.into(),
-            version: 1,
-            id: stay.map,
-            name: stay.name.clone(),
-            ground: ground.clone(),
-        };
-        // In one line: nobody reads it, and it is long
-        let text = serde_json::to_string(&file).map_err(|error| at(&path, error))?;
-        write_text(&path, &(text + "\n"))
-    }
-
-    fn map(&mut self, id: u32, name: &Option<String>) -> Answer<&mut MapFile> {
+    fn map(&mut self, id: u32, name: &Option<String>) -> Answer<&mut MapSeen> {
         if !self.maps.contains_key(&id) {
-            let path = self.path_of(id, name);
-            let map = read_map(&path)?.unwrap_or(MapFile {
-                format: MAP_FORMAT.into(),
-                version: 1,
+            let found = maps::read(&self.db, "map.id = ?", [id]).said()?;
+            let map = found.into_iter().next().unwrap_or(MapSeen {
                 id,
                 name: name.clone(),
-                known: Vec::new(),
-                foes: Vec::new(),
-                visits: Vec::new(),
+                ..MapSeen::default()
             });
-            self.maps.insert(id, (path, map));
+            self.maps.insert(id, map);
         }
-        let map = self.maps.get_mut(&id).map(|(_, map)| map);
+        let map = self.maps.get_mut(&id);
         map.ok_or_else(|| "a map was lost".into())
     }
 
     fn add(&mut self, stay: Stay, added: &mut Added) -> Answer<()> {
-        self.keep_ground(&stay)?;
+        if let Some(ground) = &stay.ground {
+            maps::keep_ground(&self.db, stay.map, stay.name.as_deref(), ground).said()?;
+        }
         let map = self.map(stay.map, &stay.name)?;
         if map.visits.iter().any(|visit| visit.id == stay.visit.id) {
             return Ok(());
         }
         added.visits += 1;
         added.new_places += map.add(stay.visit, stay.spawns);
+        self.changed_maps.insert(stay.map);
         for (model, new) in stay.kinds {
-            match self.foes.foes.iter_mut().find(|kind| kind.model == model) {
+            self.changed.insert(model);
+            match self.kinds.iter_mut().find(|kind| kind.model == model) {
                 Some(kind) => kind.add(new),
                 None => {
                     added.new_kinds += 1;
-                    self.foes.foes.push(new);
+                    self.kinds.push(new);
                 }
             }
         }
-        self.foes.foes.sort_by_key(|kind| kind.model);
-        for index in 0..self.foes.foes.len() {
-            if self.foes.foes[index].name.is_none() {
-                self.foes.foes[index].name = self.known_name(&self.foes.foes[index]);
+        self.kinds.sort_by_key(|kind| kind.model);
+        for kind in self.kinds.iter_mut().filter(|kind| kind.foe.is_none()) {
+            let fitting = fitting(&self.db, kind).said()?;
+            let Some(first) = fitting.first() else {
+                continue;
+            };
+            if fitting.iter().all(|it| it.name == first.name) && kind.name.is_none() {
+                kind.name = Some(first.name.clone());
+                self.changed.insert(kind.model);
             }
-        }
-        for (_, map) in self.maps.values_mut() {
-            for spawn in map.foes.iter_mut().filter(|spawn| spawn.name.is_none()) {
-                let kind = self.foes.foes.iter().find(|kind| kind.model == spawn.model);
-                spawn.name = kind.and_then(|kind| kind.name.clone());
+            if fitting.len() == 1 {
+                kind.foe = Some(first.id);
+                self.changed.insert(kind.model);
             }
         }
         Ok(())
     }
 
-    /// The name that the sources have, if only one kind of foe fits.
-    fn known_name(&self, kind: &Kind) -> Option<String> {
-        // Some pages name an area although the foe is only there for a quest, so those that the area lists count more
-        let maps: BTreeSet<_> = kind
-            .stats
-            .iter()
-            .filter_map(|it| it.map_name.as_ref())
-            .collect();
-        let areas = self.areas.iter().filter(|area| maps.contains(&area.name));
-        let listed: BTreeSet<_> = areas
-            .flat_map(|it| it.foes.iter().map(|foe| &foe.name))
-            .collect();
-        let is_listed = |name: &&String| listed.is_empty() || listed.contains(*name);
-        let known = self.foes.known.iter().filter(|known| known.is(kind));
-        let mut names = known.map(|it| &it.name).filter(is_listed);
-        let name = names.next()?;
-        names.all(|other| other == name).then(|| name.clone())
-    }
-
-    /// Whether the wiki has the level that was seen, among the foes of this map and profession.
-    fn compare_level(&self, kind: &Kind, seen: &Numbers) -> Option<String> {
-        let map = seen.map_name.as_ref()?;
-        let here = self.foes.known.iter().filter(|known| match known.model {
-            Some(model) => model == kind.model,
-            None if kind.name.is_some() => kind.name.as_ref() == Some(&known.name),
-            None => known.profession.is_some() && known.profession == kind.profession,
-        });
-        let levels = here
-            .filter(|known| known.maps.contains(map))
-            .flat_map(|known| known.levels.iter().map(move |level| (&known.name, level)))
-            .filter_map(|(name, (normal, hard))| {
-                let level = if seen.hard { *hard } else { Some(*normal) };
-                level.map(|level| (name, level))
-            });
-        let levels: BTreeSet<_> = levels.collect();
-        if levels.is_empty() {
-            return None;
-        }
-        if levels.iter().any(|(_, level)| *level == seen.level) {
-            return Some(format!("Level {} is what the wiki says", seen.level));
-        }
-        let texts = levels
-            .iter()
-            .map(|(name, level)| format!("{name} level {level}"));
-        let texts = texts.collect::<Vec<_>>().join(", ");
-        Some(format!(
-            "LEVEL {} IS NOT WHAT THE WIKI SAYS: {texts}",
-            seen.level
-        ))
-    }
-
-    /// The most health that the level should give.
-    fn usual_health(&self, numbers: &Numbers) -> Option<u32> {
-        let level = self.levels.iter().find(|it| it.level == numbers.level)?;
-        let more = if numbers.hard {
-            level.more_health_in_hard_mode
-        } else {
-            0
-        };
-        Some(level.health + more)
-    }
-
-    /// The maps last: they say which visits were added.
+    /// The maps last: their places belong to the foes.
     fn save(&self) -> Answer<()> {
-        self.npcs.save()?;
-        self.foes.write(&self.folder.join(FOES_FOLDER))?;
-        for (path, map) in self.maps.values() {
-            write(path, map)?;
+        self.npcs.write(&self.db).said()?;
+        for kind in self
+            .kinds
+            .iter()
+            .filter(|it| self.changed.contains(&it.model))
+        {
+            foes::write_seen(&self.db, kind).said()?;
         }
-        Ok(())
-    }
-}
-
-fn check(path: &Path, (format, version): (&str, u32), wanted: &str) -> Answer<()> {
-    match (format == wanted, version) {
-        (true, 1) => Ok(()),
-        (true, _) => Err(at(path, "it is of another version of this program")),
-        (false, _) => Err(at(
-            path,
-            format!("it is no file of the format \"{wanted}\""),
-        )),
-    }
-}
-
-fn read_map(path: &Path) -> Answer<Option<MapFile>> {
-    let map: Option<MapFile> = read(path)?;
-    if let Some(map) = &map {
-        check(path, (&map.format, map.version), MAP_FORMAT)?;
-    }
-    Ok(map)
-}
-
-/// `None` if there is no such file. One with a mistake is an error, so that it is not overwritten.
-fn read<T: DeserializeOwned>(path: &Path) -> Answer<Option<T>> {
-    let text = match fs::read_to_string(path) {
-        Ok(text) => text,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(error) => return Err(at(path, error)),
-    };
-    serde_json::from_str(&text)
-        .map(Some)
-        .map_err(|error| at(path, error))
-}
-
-/// Through a second file, so that a program that is closed leaves no half one.
-fn write(path: &Path, what: &impl Serialize) -> Answer<()> {
-    let mut text = serde_json::to_string_pretty(what).map_err(|error| at(path, error))?;
-    text = short_lists(&text);
-    text.push('\n');
-    // There are thousands of files, and most stay as they are
-    match fs::read_to_string(path) {
-        Ok(old) if old == text => Ok(()),
-        _ => write_text(path, &text),
-    }
-}
-
-fn write_text(path: &Path, text: &str) -> Answer<()> {
-    let new = path.with_extension("new");
-    fs::write(&new, text).map_err(|error| at(&new, error))?;
-    fs::rename(&new, path).map_err(|error| at(path, error))
-}
-
-/// Puts lists of numbers on one line, which is easier to read.
-fn short_lists(text: &str) -> String {
-    let mut parts = text.split('[');
-    let mut out = parts.next().unwrap_or_default().to_owned();
-    for part in parts {
-        out.push('[');
-        // A text in the JSON never has a line break, so this is no part of one
-        let list = part
-            .split_once(']')
-            .filter(|(inside, _)| inside.contains('\n') && !inside.contains(['"', '{', '}']));
-        match list {
-            Some((inside, rest)) => {
-                let numbers: Vec<_> = inside.split_whitespace().collect();
-                out += &numbers.join(" ");
-                out.push(']');
-                out += rest;
-            }
-            None => out += part,
+        for map in self
+            .maps
+            .values()
+            .filter(|it| self.changed_maps.contains(&it.id))
+        {
+            maps::write(&self.db, map).said()?;
+        }
+        // Without a change the file stays as it is
+        match self.db.total_changes() {
+            0 => Ok(()),
+            _ => db::keep(&self.db),
         }
     }
-    out
+}
+
+/// `?, ?, ?`, one for each value.
+fn places(count: usize) -> String {
+    vec!["?"; count].join(", ")
+}
+
+/// What the wiki has that can be this kind.
+fn fitting(db: &Connection, kind: &Kind) -> db::Sql<Vec<KnownKind>> {
+    let maps: BTreeSet<_> = kind
+        .stats
+        .iter()
+        .filter_map(|it| it.map_name.as_ref())
+        .collect();
+    let mut found = foes::known(db, "model = ?", [kind.model])?;
+    if found.is_empty() && !maps.is_empty() {
+        let which = format!(
+            "model IS NULL AND profession IS ? AND id IN (SELECT foe FROM foe_location \
+             JOIN location ON location.id = location WHERE location.name IN ({}))",
+            places(maps.len())
+        );
+        let values =
+            std::iter::once(kind.profession.as_ref()).chain(maps.iter().map(|it| Some(*it)));
+        found = foes::known(db, &which, params_from_iter(values))?;
+        found.retain(|known| known.is(kind));
+    }
+    // Some pages name an area although the foe is only there for a quest, so those that the area lists count more
+    let sql = format!(
+        "SELECT foe FROM area_foe JOIN area ON area.id = area JOIN location ON location.id = location \
+         WHERE location.name IN ({})",
+        places(maps.len())
+    );
+    let listed: Vec<i64> = db::all(db, &sql, params_from_iter(maps), |row| row.get(0))?;
+    if found.iter().any(|known| listed.contains(&known.id)) {
+        found.retain(|known| listed.contains(&known.id));
+    }
+    if let Some(name) = &kind.name
+        && found.iter().any(|known| known.name == *name)
+    {
+        found.retain(|known| known.name == *name);
+    }
+    Ok(found)
+}
+
+/// Whether the wiki has the level that was seen, among the foes of this map and profession.
+fn compare_level(db: &Connection, kind: &Kind, seen: &Numbers) -> db::Sql<Option<String>> {
+    let sql = "SELECT DISTINCT foe.name, iif(?1, hard, normal) FROM foe JOIN foe_level ON foe_level.foe = foe.id \
+               JOIN foe_location ON foe_location.foe = foe.id JOIN location ON location.id = location \
+               WHERE location.name = ?2 AND iif(?1, hard, normal) IS NOT NULL AND CASE \
+               WHEN model IS NOT NULL THEN model = ?3 WHEN ?4 IS NOT NULL THEN foe.name = ?4 ELSE profession = ?5 END \
+               ORDER BY 1, 2";
+    let values = (
+        seen.hard,
+        &seen.map_name,
+        kind.model,
+        &kind.name,
+        &kind.profession,
+    );
+    let levels = db::all(db, sql, values, |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, u8>(1)?))
+    })?;
+    if levels.is_empty() {
+        return Ok(None);
+    }
+    if levels.iter().any(|(_, level)| *level == seen.level) {
+        return Ok(Some(format!("Level {} is what the wiki says", seen.level)));
+    }
+    let texts = levels
+        .iter()
+        .map(|(name, level)| format!("{name} level {level}"));
+    let texts = texts.collect::<Vec<_>>().join(", ");
+    Ok(Some(format!(
+        "LEVEL {} IS NOT WHAT THE WIKI SAYS: {texts}",
+        seen.level
+    )))
 }
 
 fn distance(one: Point, other: Point) -> f32 {
     ((one.0 - other.0) as f32).hypot((one.1 - other.1) as f32)
 }
 
-impl MapFile {
+impl MapSeen {
     /// Returns how many places are new.
     fn add(&mut self, visit: Visit, spawns: Vec<Spawn>) -> usize {
         let mut free: BTreeSet<_> = (0..self.foes.len()).collect();
@@ -1040,7 +773,7 @@ impl KnownKind {
                 let is_here = seen
                     .map_name
                     .as_ref()
-                    .is_some_and(|map| self.maps.contains(map));
+                    .is_some_and(|map| self.maps.iter().any(|it| it.eq_ignore_ascii_case(map)));
                 let is_level = self.levels.iter().any(|(normal, hard)| match seen.hard {
                     true => *hard == Some(seen.level),
                     false => *normal == seen.level,
@@ -1058,6 +791,7 @@ impl Kind {
             profession: None,
             secondary: None,
             boss: false,
+            foe: None,
             stats: Vec::new(),
         }
     }
@@ -1096,21 +830,12 @@ impl Numbers {
         (self.map, self.hard, self.level)
     }
 
-    fn add(&mut self, new: Self) {
+    fn add(&mut self, mut new: Self) {
         self.seen += new.seen;
         self.died += new.died;
-        for (old, new) in [
-            (&mut self.max_health, new.max_health),
-            (&mut self.attack_time, new.attack_time),
-            (&mut self.attack_factor, new.attack_factor),
-            (&mut self.weapon, new.weapon),
-            (&mut self.speed, new.speed),
-            (&mut self.patrol_speed, new.patrol_speed),
-            (&mut self.noticed_at, new.noticed_at),
-            (&mut self.attacks, new.attacks),
-            (&mut self.damage, new.damage),
-            (&mut self.critical_damage, new.critical_damage),
-        ] {
+        let new_counts = new.measures_mut().map(|(_, counts)| std::mem::take(counts));
+        let counts = self.measures_mut().map(|(_, counts)| counts);
+        for (old, new) in counts.into_iter().zip(new_counts) {
             for (value, count) in new {
                 *old.entry(value).or_default() += count;
             }
@@ -1166,7 +891,7 @@ fn stays(recording: &Path) -> Answer<(Vec<Stay>, Vec<Met>)> {
         } = what
         {
             done.extend(open.take());
-            let name = name.or_else(|| maps::display_name(MapId(id)).map(str::to_owned));
+            let name = name.or_else(|| gw_data::maps::display_name(MapId(id)).map(str::to_owned));
             // Older recordings do not say it
             let since = since.unwrap_or_default();
             let visit = hash(&format!("{clock} {t}"));

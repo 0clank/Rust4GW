@@ -16,6 +16,5 @@ conf/
 .claude/settings.local.json
 .claude/worktrees/
 
-# Keeps two programs from changing the files at the same time
-/world/.lock
-/world/**/*.new
+# Only there while a program changes the database
+/world/world.db-journal

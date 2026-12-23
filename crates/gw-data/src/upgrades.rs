@@ -1,4 +1,4 @@
-//! What runes, insignias and weapon mods do, from `world/gears`. The game only has it as text, so the files are from the wiki.
+//! What runes, insignias and weapon mods do, from `world/world.db`. The game only has it as text, so the numbers are from the wiki.
 
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
@@ -8,7 +8,10 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use crate::{AttributeId, gears, skills};
+use crate::{AttributeId, skills};
+
+/// Made by `build.rs`: a list for each kind.
+const UPGRADES: &str = include_str!(concat!(env!("OUT_DIR"), "/upgrades.json"));
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -36,7 +39,7 @@ pub enum What {
     Other,
 }
 
-/// Something that an upgrade gives. The notes in the files say what the fields mean.
+/// Something that an upgrade gives. The notes in the table `upgrade_effect` say what the fields mean.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Gives {
@@ -91,28 +94,21 @@ pub struct WeaponMod {
     pub gives: Vec<Gives>,
 }
 
-// The files are part of the program, and a test reads them: the lists are never empty
-static RUNES: LazyLock<Vec<Upgrade>> = LazyLock::new(|| read(gears::RUNES, "runes"));
-static INSIGNIAS: LazyLock<Vec<Upgrade>> = LazyLock::new(|| read(gears::INSIGNIAS, "insignias"));
-static WEAPON_MODS: LazyLock<Vec<WeaponMod>> = LazyLock::new(|| {
-    let files = MOD_FILES.iter();
-    files.flat_map(|(text, kind)| read(text, kind)).collect()
-});
+// They are part of the program, and a test reads them: the lists are never empty
+static RUNES: LazyLock<Vec<Upgrade>> = LazyLock::new(|| read("runes"));
+static INSIGNIAS: LazyLock<Vec<Upgrade>> = LazyLock::new(|| read("insignias"));
+static WEAPON_MODS: LazyLock<Vec<WeaponMod>> =
+    LazyLock::new(|| MOD_KINDS.into_iter().flat_map(read).collect());
 
-const MOD_FILES: [(&str, &str); 4] = [
-    (gears::PREFIXES, "prefixes"),
-    (gears::SUFFIXES, "suffixes"),
-    (gears::INSCRIPTIONS, "inscriptions"),
-    (gears::INHERENT, "inherent"),
-];
+const MOD_KINDS: [&str; 4] = ["prefixes", "suffixes", "inscriptions", "inherent"];
 
-fn read<T: DeserializeOwned>(text: &str, kind: &str) -> Vec<T> {
-    try_read(text, kind).unwrap_or_default()
+fn read<T: DeserializeOwned>(kind: &str) -> Vec<T> {
+    try_read(kind).unwrap_or_default()
 }
 
-fn try_read<T: DeserializeOwned>(text: &str, kind: &str) -> serde_json::Result<Vec<T>> {
-    let mut file: Value = serde_json::from_str(text)?;
-    serde_json::from_value(file[kind].take())
+fn try_read<T: DeserializeOwned>(kind: &str) -> serde_json::Result<Vec<T>> {
+    let mut all: Value = serde_json::from_str(UPGRADES)?;
+    serde_json::from_value(all[kind].take())
 }
 
 fn profession<'a, D: serde::Deserializer<'a>>(from: D) -> Result<Option<Profession>, D::Error> {
@@ -197,7 +193,7 @@ mod tests {
     use super::*;
     use crate::MODS;
 
-    /// Names of attributes and professions in the files are read by their name, so a wrong one would be lost without a word.
+    /// Names of attributes and professions are read by their name, so a wrong one would be lost without a word.
     fn is_complete(gives: &[Gives]) -> bool {
         let ranks = gives.iter().filter(|it| it.what == What::Ranks);
         let mut names = ranks.flat_map(|it| &it.of);
@@ -206,14 +202,13 @@ mod tests {
     }
 
     #[test]
-    fn the_files_can_be_read() {
-        let upgrades = [(gears::RUNES, "runes"), (gears::INSIGNIAS, "insignias")];
-        for (text, kind) in upgrades {
-            let all = try_read::<Upgrade>(text, kind);
+    fn all_kinds_can_be_read() {
+        for kind in ["runes", "insignias"] {
+            let all = try_read::<Upgrade>(kind);
             assert!(all.is_ok_and(|it| !it.is_empty()), "{kind}");
         }
-        for (text, kind) in MOD_FILES {
-            let all = try_read::<WeaponMod>(text, kind);
+        for kind in MOD_KINDS {
+            let all = try_read::<WeaponMod>(kind);
             assert!(all.is_ok_and(|it| !it.is_empty()), "{kind}");
         }
     }

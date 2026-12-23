@@ -1,49 +1,32 @@
-//! The files in `world/skills`: what each skill does and what it is strong against.
+//! The tables about skills: what each one does and what it is strong against.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
-use std::fs;
-use std::path::Path;
 
-use serde::Deserialize;
+use rusqlite::{Connection, Params};
 
-use super::{Answer, at, check, read};
+use super::Answer;
+use super::db::{Said, Sql, all};
 
-const FOLDER: &str = "skills";
-const FORMAT: &str = "Rust4GW skills";
 /// How many skills are shown completely. Of more, only the names.
 const MOST_SKILLS: usize = 10;
 /// How many foes with a weakness are named.
 const MOST_FOES: usize = 12;
 
-/// One file: the skills of a profession.
-#[derive(Clone, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct SkillsFile {
-    format: String,
-    version: u32,
-    /// Not for common skills and those of monsters.
-    profession: Option<String>,
-    skills: Vec<Skill>,
-}
-
 /// What is known about a skill. Times are in seconds.
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, Default)]
 pub struct Skill {
     /// More than one if the game has the same skill several times. Empty if it is not known.
     pub ids: Vec<u32>,
     pub name: String,
+    /// A profession, `common` or `monster`.
+    pub list: String,
     /// Skills of the game with this name, where it is not known which one it is.
-    #[serde(default)]
     pub maybe_ids: Vec<u32>,
-    #[serde(default)]
     pub elite: bool,
-    #[serde(default)]
     pub pve_only: bool,
     /// An attribute or the rank of a title.
     pub attribute: Option<String>,
-    #[serde(rename = "type")]
     pub skill_type: String,
     /// Where it is from if players cannot learn it, such as `monster skill`.
     pub kind: Option<String>,
@@ -57,52 +40,40 @@ pub struct Skill {
     pub activation: Option<f32>,
     pub recharge: Option<f32>,
     /// What has to come before, such as `lead attack`.
-    #[serde(default)]
     pub needs: Vec<String>,
     /// The rank of the first number in `values`.
-    #[serde(default)]
     pub first_rank: u32,
     /// Numbers that grow with the attribute, one for each rank.
-    #[serde(default)]
     pub values: BTreeMap<String, Vec<f32>>,
     /// Values that grow with another attribute than `attribute`.
-    #[serde(default)]
     pub values_by: BTreeMap<String, String>,
     pub does: Vec<Effect>,
     /// `weak to` a kind of damage, a kind of creature, or a state such as `burning`.
-    #[serde(default)]
     pub strong_against: Vec<String>,
     pub source: String,
 }
 
 /// One thing that a skill does.
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, Default)]
 pub struct Effect {
     pub what: String,
     pub amount: Option<Amount>,
     /// The amount is taken away.
-    #[serde(default)]
     pub less: bool,
     /// Which condition, attribute, creature and so on.
     pub of: Option<String>,
     /// The kind of damage.
-    #[serde(rename = "type")]
     pub damage: Option<String>,
-    #[serde(default)]
     pub ignores_armor: bool,
     /// The target of the skill if there is nothing.
     pub to: Option<String>,
     pub area: Option<String>,
     pub around: Option<String>,
-    #[serde(rename = "for")]
     pub lasts: Option<Amount>,
     /// At once if there is nothing.
     pub on: Option<String>,
-    #[serde(rename = "if")]
     pub only_if: Option<String>,
     /// Only for targets that are one of these.
-    #[serde(default)]
     pub against: Vec<String>,
     pub chance: Option<Amount>,
     pub times: Option<Amount>,
@@ -112,8 +83,7 @@ pub struct Effect {
 }
 
 /// A number, or the name of one of the `values`.
-#[derive(Clone, Debug, Deserialize, PartialEq)]
-#[serde(untagged)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Amount {
     Number(f32),
     Value(String),
@@ -132,12 +102,13 @@ impl Skill {
         }
     }
 
-    fn show(&self, out: &mut String, profession: Option<&str>) {
+    fn show(&self, out: &mut String) {
         let ids: Vec<_> = self.ids.iter().map(u32::to_string).collect();
         let elite = if self.elite { "elite " } else { "" };
         let _ = write!(out, "{} ({}), ", self.name, ids.join(", "));
         let _ = write!(out, "{elite}{}", self.skill_type);
-        let from = [profession, self.attribute.as_deref(), self.kind.as_deref()];
+        let list = (self.list != "common").then_some(self.list.as_str());
+        let from = [list, self.attribute.as_deref(), self.kind.as_deref()];
         for text in from.into_iter().flatten() {
             let _ = write!(out, ", {text}");
         }
@@ -206,58 +177,138 @@ impl Skill {
     }
 }
 
-/// All skills, each with its profession.
-fn all(world: &Path) -> Answer<Vec<(Option<String>, Skill)>> {
-    let folder = world.join(FOLDER);
-    let files = fs::read_dir(&folder).map_err(|error| at(&folder, error))?;
-    let mut paths = Vec::new();
-    for file in files {
-        let path = file.map_err(|error| at(&folder, error))?.path();
-        if path.extension().is_some_and(|it| it == "json") {
-            paths.push(path);
+/// Those for which `which` is true.
+pub(super) fn read(db: &Connection, which: &str, values: impl Params) -> Sql<Vec<Skill>> {
+    let sql = format!("SELECT * FROM skill WHERE {which} ORDER BY list, id");
+    let mut skills = all(db, &sql, values, |row| {
+        let skill = Skill {
+            name: row.get("name")?,
+            list: row.get("list")?,
+            elite: row.get("elite")?,
+            pve_only: row.get("pve_only")?,
+            attribute: row.get("attribute")?,
+            skill_type: row.get("type")?,
+            kind: row.get("kind")?,
+            energy: row.get("energy")?,
+            adrenaline: row.get("adrenaline")?,
+            sacrifice: row.get("sacrifice")?,
+            upkeep: row.get("upkeep")?,
+            overcast: row.get("overcast")?,
+            activation: row.get("activation")?,
+            recharge: row.get("recharge")?,
+            source: row.get("source")?,
+            ..Skill::default()
+        };
+        Ok((row.get::<_, i64>("id")?, skill))
+    })?;
+    for (id, skill) in &mut skills {
+        for (sure, ids) in [(true, &mut skill.ids), (false, &mut skill.maybe_ids)] {
+            let sql =
+                "SELECT game_skill FROM skill_game_id WHERE skill = ? AND sure = ? ORDER BY 1";
+            *ids = all(db, sql, (*id, sure), |row| row.get(0))?;
         }
-    }
-    paths.sort();
-    let mut skills = Vec::new();
-    for path in paths {
-        if let Some(file) = read::<SkillsFile>(&path)? {
-            check(&path, (&file.format, file.version), FORMAT)?;
-            let of = |skill| (file.profession.clone(), skill);
-            skills.extend(file.skills.into_iter().map(of));
+        let sql = "SELECT needs FROM skill_needs WHERE skill = ? ORDER BY 1";
+        skill.needs = all(db, sql, [*id], |row| row.get(0))?;
+        let sql = "SELECT name, attribute, rank, value FROM skill_scale JOIN skill_scale_value ON scale = id \
+                   WHERE skill = ? ORDER BY rank";
+        let values = all(db, sql, [*id], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, Option<String>>(1)?,
+                row.get(2)?,
+                row.get(3)?,
+            ))
+        })?;
+        skill.first_rank = values.first().map_or(0, |(_, _, rank, _)| *rank);
+        for (name, attribute, _, value) in values {
+            if let Some(attribute) = attribute {
+                skill.values_by.insert(name.clone(), attribute);
+            }
+            skill.values.entry(name).or_default().push(value);
         }
+        skill.does = effects(db, *id)?;
+        let sql = "SELECT coalesce('weak to ' || weak_to, lower(creature), state) FROM skill_strong_against \
+                   WHERE skill = ? ORDER BY place";
+        skill.strong_against = all(db, sql, [*id], |row| row.get(0))?;
     }
-    Ok(skills)
+    Ok(skills.into_iter().map(|(_, skill)| skill).collect())
 }
 
-/// Skills with `wanted` in the name, or with this ID. `weak` gives the foes that are weak to a kind of damage.
-pub(super) fn show(
-    world: &Path,
-    wanted: &str,
-    weak: impl Fn(&str) -> Vec<String>,
-) -> Answer<String> {
-    let mut found = all(world)?;
-    let wanted = wanted.trim().to_lowercase();
-    match wanted.parse::<u32>() {
-        Ok(id) => found.retain(|(_, it)| it.ids.contains(&id) || it.maybe_ids.contains(&id)),
-        Err(_) => found.retain(|(_, it)| it.name.to_lowercase().contains(&wanted)),
+fn effects(db: &Connection, skill: i64) -> Sql<Vec<Effect>> {
+    let sql = "SELECT * FROM skill_effect WHERE skill = ? ORDER BY place";
+    let mut effects = all(db, sql, [skill], |row| {
+        let effect = Effect {
+            what: row.get("what")?,
+            less: row.get("less")?,
+            of: row.get("of")?,
+            damage: row.get("damage_type")?,
+            ignores_armor: row.get("ignores_armor")?,
+            to: row.get("target")?,
+            area: row.get("area")?,
+            around: row.get("around")?,
+            on: row.get("starts_on")?,
+            only_if: row.get("only_if")?,
+            text: row.get("text")?,
+            ..Effect::default()
+        };
+        Ok((row.get::<_, i64>("id")?, effect))
+    })?;
+    for (id, effect) in &mut effects {
+        let sql = "SELECT skill_effect_number.name, value, skill_scale.name FROM skill_effect_number \
+                   LEFT JOIN skill_scale ON skill_scale.id = scale WHERE effect = ?";
+        let numbers = all(db, sql, [*id], |row| {
+            let amount = match row.get(1)? {
+                Some(number) => Amount::Number(number),
+                None => Amount::Value(row.get(2)?),
+            };
+            Ok((row.get::<_, String>(0)?, amount))
+        })?;
+        for (name, amount) in numbers {
+            let place = match name.as_str() {
+                "amount" => &mut effect.amount,
+                "lasts" => &mut effect.lasts,
+                "chance" => &mut effect.chance,
+                "times" => &mut effect.times,
+                "targets" => &mut effect.targets,
+                _ => &mut effect.level,
+            };
+            *place = Some(amount);
+        }
+        let sql = "SELECT against FROM skill_effect_against WHERE effect = ? ORDER BY place";
+        effect.against = all(db, sql, [*id], |row| row.get(0))?;
     }
+    Ok(effects.into_iter().map(|(_, effect)| effect).collect())
+}
+
+/// Skills with `wanted` in the name, or with this ID.
+pub(super) fn show(db: &Connection, wanted: &str) -> Answer<String> {
+    let wanted = wanted.trim();
+    let which = "id IN (SELECT skill FROM skill_game_id WHERE game_skill = ?)";
+    let mut found = match wanted.parse::<u32>() {
+        Ok(id) => read(db, which, [id]),
+        Err(_) => read(db, "instr(lower(name), lower(?)) > 0", [wanted]),
+    }
+    .said()?;
     // Who writes the whole name wants only that one
-    if found.iter().any(|(_, it)| it.name.to_lowercase() == wanted) {
-        found.retain(|(_, it)| it.name.to_lowercase() == wanted);
+    if found.iter().any(|it| it.name.eq_ignore_ascii_case(wanted)) {
+        found.retain(|it| it.name.eq_ignore_ascii_case(wanted));
     }
     if found.is_empty() {
         return Err(format!("no skill fits {wanted}"));
     }
     if found.len() > MOST_SKILLS {
-        let names: Vec<_> = found.iter().map(|(_, it)| it.name.as_str()).collect();
+        let names: Vec<_> = found.iter().map(|it| it.name.as_str()).collect();
         return Ok(format!("{} skills: {}", names.len(), names.join(", ")));
     }
     let mut out = String::new();
-    for (profession, skill) in &found {
-        skill.show(&mut out, profession.as_deref());
+    for skill in &found {
+        skill.show(&mut out);
         for against in &skill.strong_against {
             let kind = against.strip_prefix("weak to ").unwrap_or(against);
-            let foes = weak(kind);
+            let sql = "SELECT DISTINCT name FROM foe WHERE creature = ?1 COLLATE NOCASE OR id IN \
+                       (SELECT foe FROM foe_weakness WHERE damage_type = ?1 COLLATE NOCASE AND NOT resists) \
+                       ORDER BY name";
+            let foes: Vec<String> = all(db, sql, [kind], |row| row.get(0)).said()?;
             if !foes.is_empty() {
                 let shown = foes.iter().take(MOST_FOES).cloned().collect::<Vec<_>>();
                 let _ = write!(out, "  {against}: {}", shown.join(", "));
@@ -272,60 +323,51 @@ pub(super) fn show(
 }
 
 /// The names of the skills that are strong against something, such as `fire` for foes weak to it, or `burning`.
-pub(super) fn against(world: &Path, wanted: &str) -> Answer<String> {
-    let wanted = wanted.trim().to_lowercase();
-    let is_it = |it: &String| {
-        it.eq_ignore_ascii_case(&wanted)
-            || it
-                .strip_prefix("weak to ")
-                .is_some_and(|kind| kind == wanted)
-    };
-    let mut names: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    let skills = all(world)?;
+pub(super) fn against(db: &Connection, wanted: &str) -> Answer<String> {
+    let wanted = wanted.trim();
+    let wanted = wanted.strip_prefix("weak to ").unwrap_or(wanted);
     // Players have no use for the others
-    let learnt = skills.iter().filter(|(_, it)| it.kind.is_none());
-    for (profession, skill) in learnt {
-        if skill.strong_against.iter().any(is_it) {
-            let profession = profession.clone().unwrap_or("common".into());
-            names
-                .entry(profession)
-                .or_default()
-                .push(skill.name.clone());
-        }
+    let sql = "SELECT DISTINCT list, name FROM skill_strong_against JOIN skill ON skill.id = skill \
+               WHERE kind IS NULL AND ?1 COLLATE NOCASE IN (weak_to, creature, state) ORDER BY list, skill.id";
+    let found = all(db, sql, [wanted], |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+    });
+    let mut names: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for (list, name) in found.said()? {
+        names.entry(list).or_default().push(name);
     }
     if names.is_empty() {
-        let mut known: Vec<_> = skills
-            .iter()
-            .flat_map(|(_, it)| &it.strong_against)
-            .collect();
-        known.sort();
-        known.dedup();
-        let known: Vec<_> = known.into_iter().map(String::as_str).collect();
+        let sql = "SELECT DISTINCT coalesce('weak to ' || weak_to, lower(creature), state) \
+                   FROM skill_strong_against ORDER BY 1";
+        let known: Vec<String> = all(db, sql, [], |row| row.get(0)).said()?;
         return Err(format!(
             "no skill is strong against {wanted}. There is: {}",
             known.join(", ")
         ));
     }
     let lines = names.iter();
-    let lines = lines.map(|(profession, names)| format!("{profession}: {}", names.join(", ")));
+    let lines = lines.map(|(list, names)| format!("{list}: {}", names.join(", ")));
     Ok(lines.collect::<Vec<_>>().join("\n"))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use std::path::Path;
 
-    fn ours() -> Vec<(Option<String>, Skill)> {
-        let world = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../world");
-        all(&world).unwrap()
+    use super::*;
+    use crate::world::db;
+
+    fn ours() -> Vec<Skill> {
+        let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        read(&db::read(&home).unwrap(), "true", []).unwrap()
     }
 
     /// Written by hand and by machine, so a wrong name of a value or an ID that is there twice is easily made.
     #[test]
-    fn our_files_have_no_mistakes() {
+    fn our_skills_have_no_mistakes() {
         let skills = ours();
         let mut ids = std::collections::BTreeSet::new();
-        for (_, skill) in &skills {
+        for skill in &skills {
             for id in &skill.ids {
                 assert!(ids.insert(*id), "{id} is there twice");
             }

@@ -1,45 +1,36 @@
-//! One file for each map with its NPCs: where they stand, what they say, and what they sell for which price.
+//! The tables about NPCs: where they stand, what they say, and what they sell for which price.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
-use std::path::{Path, PathBuf};
 
 use gw_api::quests::quest_of;
 use gw_core::DialogId;
-use serde::{Deserialize, Serialize};
+use rusqlite::{Connection, Params};
 
-use super::{Answer, at, check, distance, file_name, read, write};
+use super::db::{self, Sql, all, put};
+use super::distance;
 use crate::entry::{Side, Ware as Seen, What};
 
-/// In the folder `world`.
-const FOLDER: &str = "npcs";
-const FORMAT: &str = "Rust4GW NPCs";
 /// NPCs of one kind this close together, in different runs, are the same one.
 const SAME_PLACE: f32 = 300.0;
 
-/// The file of a map.
-#[derive(Debug, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-pub struct NpcFile {
-    format: String,
-    version: u32,
+/// Those of a map.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct NpcsOfMap {
     pub id: u32,
     pub name: Option<String>,
     /// Sorted by name.
     pub npcs: Vec<Npc>,
-    /// As in the file of the map with the foes: no recording counts twice.
+    /// As in the visits of the map: no recording counts twice.
     pub visits: BTreeSet<String>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Npc {
     /// In the language of the game. What it does is mostly in brackets, such as `[Merchant]`.
     pub name: Option<String>,
     pub model: u32,
     pub level: u8,
     pub profession: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub secondary: Option<String>,
     /// Where it was first seen.
     pub x: i32,
@@ -51,41 +42,32 @@ pub struct Npc {
     /// In so many visits.
     pub seen: u32,
     /// All pages of its dialog that somebody has opened. They can depend on the quests of the character.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub pages: Vec<Page>,
     /// `merchant`, `trader`, `collector`, `crafter` or `weaponsmith`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shop: Option<String>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub wares: Vec<Ware>,
 }
 
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Page {
     /// The answer that leads here. `None`: it comes first.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub after: Option<u32>,
     pub text: Option<String>,
     pub offers: Vec<Offer>,
 }
 
 /// What can be chosen on a page.
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Offer {
     /// What a bot sends as the dialog.
     pub id: u32,
     pub text: Option<String>,
     /// The quest it is about.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quest: Option<u32>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quest_name: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Ware {
     pub name: Option<String>,
     pub model: u32,
@@ -97,10 +79,8 @@ pub struct Ware {
     pub pieces: u32,
     /// Lowest and highest gold that was asked for them. `None`: not known, or it is no matter of gold alone, as with collectors
     /// and crafters.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub price: Option<(u32, u32)>,
     /// Damage, armor and upgrades, as the game has them.
-    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub mods: String,
 }
 
@@ -306,109 +286,192 @@ impl Npc {
     }
 }
 
-/// The files, for as long as this program may change them.
-pub(super) struct Npcs {
-    folder: PathBuf,
-    /// Those that were changed.
-    maps: BTreeMap<u32, (PathBuf, NpcFile)>,
-}
+/// The maps with changes.
+#[derive(Default)]
+pub(super) struct Npcs(BTreeMap<u32, NpcsOfMap>);
 
 impl Npcs {
-    pub fn new(world: &Path) -> Self {
-        Self {
-            folder: world.join(FOLDER),
-            maps: BTreeMap::new(),
-        }
-    }
-
-    pub fn is_changed(&self) -> bool {
-        !self.maps.is_empty()
-    }
-
-    /// The files of all maps. None if the folder is not there.
-    pub fn all(&self) -> Answer<Vec<NpcFile>> {
-        let entries = match fs::read_dir(&self.folder) {
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-            entries => entries.map_err(|error| at(&self.folder, error))?,
-        };
-        let mut files = Vec::new();
-        for path in entries.filter_map(|entry| Some(entry.ok()?.path())) {
-            if path.extension().is_some_and(|it| it == "json") {
-                files.extend(read_file(&path)?);
-            }
-        }
-        files.sort_by_key(|file| file.id);
-        Ok(files)
-    }
-
-    fn path_of(&self, id: u32, name: &Option<String>) -> PathBuf {
-        let short = file_name(name.as_deref().unwrap_or_default());
-        self.folder.join(format!("{id} {short}.json"))
-    }
-
-    /// For reading all recordings again.
-    pub fn clear(&mut self) -> Answer<()> {
-        for mut file in self.all()? {
-            file.npcs.clear();
-            file.visits.clear();
-            let path = self.path_of(file.id, &file.name);
-            self.maps.insert(file.id, (path, file));
-        }
-        Ok(())
-    }
-
     /// Gives how many NPCs are new, or have something new. A stay that is in already is not added again.
-    pub fn add(&mut self, met: Met) -> Answer<usize> {
+    pub fn add(&mut self, db: &Connection, met: Met) -> Sql<usize> {
         let (id, name, visit) = (met.map, met.name.clone(), met.visit.clone());
         let mut npcs = met.npcs().peekable();
         if npcs.peek().is_none() {
             return Ok(0);
         }
-        let (path, mut file) = match self.maps.remove(&id) {
+        let mut map = match self.0.remove(&id) {
             Some(open) => open,
             None => {
-                let path = self.path_of(id, &name);
-                let file = read_file(&path)?.unwrap_or(NpcFile {
-                    format: FORMAT.into(),
-                    version: 1,
+                let found = read(db, "map.id = ?", [id])?.into_iter().next();
+                found.unwrap_or(NpcsOfMap {
                     id,
                     name,
-                    npcs: Vec::new(),
-                    visits: BTreeSet::new(),
-                });
-                (path, file)
+                    ..NpcsOfMap::default()
+                })
             }
         };
         let mut added = 0;
-        if file.visits.insert(visit) {
+        if map.visits.insert(visit) {
             for npc in npcs {
-                added += usize::from(file.add(npc));
+                added += usize::from(map.add(npc));
             }
+            self.0.insert(id, map);
         }
-        self.maps.insert(id, (path, file));
         Ok(added)
     }
 
-    pub fn save(&self) -> Answer<()> {
-        if self.is_changed() {
-            fs::create_dir_all(&self.folder).map_err(|error| at(&self.folder, error))?;
-        }
-        for (path, file) in self.maps.values() {
-            write(path, file)?;
-        }
-        Ok(())
+    pub fn write(&self, db: &Connection) -> Sql<()> {
+        self.0.values().try_for_each(|map| write(db, map))
     }
 }
 
-fn read_file(path: &Path) -> Answer<Option<NpcFile>> {
-    let file: Option<NpcFile> = read(path)?;
-    if let Some(file) = &file {
-        check(path, (&file.format, file.version), FORMAT)?;
+/// Those of the maps for which `which` is true.
+pub(super) fn read(db: &Connection, which: &str, values: impl Params) -> Sql<Vec<NpcsOfMap>> {
+    let sql = format!(
+        "SELECT map.id, name FROM map LEFT JOIN location ON location.id = location \
+         WHERE map.id IN (SELECT map FROM npc_visit) AND {which} ORDER BY map.id"
+    );
+    let mut maps = all(db, &sql, values, |row| {
+        Ok(NpcsOfMap {
+            id: row.get(0)?,
+            name: row.get(1)?,
+            ..NpcsOfMap::default()
+        })
+    })?;
+    for map in &mut maps {
+        let sql = "SELECT recording FROM npc_visit WHERE map = ?";
+        map.visits = all(db, sql, [map.id], |row| row.get(0))?
+            .into_iter()
+            .collect();
+        let sql = "SELECT * FROM npc WHERE map = ? ORDER BY id";
+        let npcs = all(db, sql, [map.id], |row| {
+            let npc = Npc {
+                name: row.get("name")?,
+                model: row.get("model")?,
+                level: row.get("level")?,
+                profession: row.get("profession")?,
+                secondary: row.get("secondary")?,
+                x: row.get("x")?,
+                y: row.get("y")?,
+                plane: row.get("plane")?,
+                looks: row.get("looks")?,
+                seen: row.get("seen")?,
+                pages: Vec::new(),
+                shop: row.get("shop")?,
+                wares: Vec::new(),
+            };
+            Ok((row.get::<_, i64>("id")?, npc))
+        })?;
+        for (id, mut npc) in npcs {
+            npc.pages = pages(db, id)?;
+            let sql = "SELECT * FROM npc_ware WHERE npc = ? ORDER BY place";
+            npc.wares = all(db, sql, [id], |row| {
+                let least: Option<u32> = row.get("least_price")?;
+                let most: Option<u32> = row.get("most_price")?;
+                Ok(Ware {
+                    name: row.get("name")?,
+                    model: row.get("model")?,
+                    kind: row.get("kind")?,
+                    value: row.get("value")?,
+                    pieces: row.get("pieces")?,
+                    price: least.zip(most),
+                    mods: row.get("mods")?,
+                })
+            })?;
+            map.npcs.push(npc);
+        }
     }
-    Ok(file)
+    Ok(maps)
 }
 
-impl NpcFile {
+fn pages(db: &Connection, npc: i64) -> Sql<Vec<Page>> {
+    let sql = "SELECT id, after, text FROM npc_page WHERE npc = ? ORDER BY place";
+    let mut pages = all(db, sql, [npc], |row| {
+        let page = Page {
+            after: row.get(1)?,
+            text: row.get(2)?,
+            offers: Vec::new(),
+        };
+        Ok((row.get::<_, i64>(0)?, page))
+    })?;
+    for (id, page) in &mut pages {
+        let sql = "SELECT dialog, text, quest, name FROM npc_offer LEFT JOIN quest ON quest.id = quest \
+                   WHERE page = ? ORDER BY place";
+        page.offers = all(db, sql, [*id], |row| {
+            Ok(Offer {
+                id: row.get(0)?,
+                text: row.get(1)?,
+                quest: row.get(2)?,
+                quest_name: row.get(3)?,
+            })
+        })?;
+    }
+    Ok(pages.into_iter().map(|(_, page)| page).collect())
+}
+
+fn write(db: &Connection, map: &NpcsOfMap) -> Sql<()> {
+    db::map(db, map.id, map.name.as_deref())?;
+    for visit in &map.visits {
+        let sql = "INSERT INTO npc_visit (recording, map) VALUES (?, ?) ON CONFLICT DO NOTHING";
+        put(db, sql, (visit, map.id))?;
+    }
+    put(db, "DELETE FROM npc WHERE map = ?", [map.id])?;
+    for npc in &map.npcs {
+        let sql = "INSERT INTO npc (map, name, model, level, profession, secondary, x, y, plane, looks, seen, shop) \
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        let values = (
+            map.id,
+            &npc.name,
+            npc.model,
+            npc.level,
+            &npc.profession,
+            &npc.secondary,
+            npc.x,
+            npc.y,
+            npc.plane,
+            &npc.looks,
+            npc.seen,
+            &npc.shop,
+        );
+        let id = put(db, sql, values)?;
+        for (place, page) in npc.pages.iter().enumerate() {
+            let sql = "INSERT INTO npc_page (npc, place, after, text) VALUES (?, ?, ?, ?)";
+            let page_id = put(db, sql, (id, place, page.after, &page.text))?;
+            for (place, offer) in page.offers.iter().enumerate() {
+                if let Some(quest) = offer.quest {
+                    let sql = "INSERT INTO quest (id, name) VALUES (?, ?) ON CONFLICT DO NOTHING";
+                    put(db, sql, (quest, &offer.quest_name))?;
+                }
+                let sql = "INSERT INTO npc_offer (page, place, dialog, text, quest) VALUES (?, ?, ?, ?, ?)";
+                put(
+                    db,
+                    sql,
+                    (page_id, place, offer.id, &offer.text, offer.quest),
+                )?;
+            }
+        }
+        for (place, ware) in npc.wares.iter().enumerate() {
+            let sql = "INSERT INTO npc_ware \
+                       (npc, place, name, model, kind, value, pieces, least_price, most_price, mods) \
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+            let values = (
+                id,
+                place,
+                &ware.name,
+                ware.model,
+                &ware.kind,
+                ware.value,
+                ware.pieces,
+                ware.price.map(|(least, _)| least),
+                ware.price.map(|(_, most)| most),
+                &ware.mods,
+            );
+            put(db, sql, values)?;
+        }
+    }
+    Ok(())
+}
+
+impl NpcsOfMap {
     fn add(&mut self, new: Npc) -> bool {
         let away = |npc: &Npc| distance((npc.x, npc.y), (new.x, new.y));
         let same = self.npcs.iter_mut().filter(|npc| npc.model == new.model);
