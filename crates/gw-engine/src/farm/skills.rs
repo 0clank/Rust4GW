@@ -26,7 +26,51 @@ pub fn use_skill(
     target: Option<AgentId>,
     limit: Option<Duration>,
 ) -> Result<bool> {
-    here(session, |watch| use_here(watch, slot, target, limit))
+    here(session, |watch| use_here(watch, slot, target, limit, None))
+}
+
+/// [`use_skill`], and tells the player to use another skill this long after the command, while the first one is still being
+/// cast. The other one has to be one without casting time, and is left out if it is not recharged then. It is not looked at
+/// whether it was used.
+// Kappa.au3: KappaCastDefensiveSkills uses Deadly Paradox late in the casting of Shadow Form, by a timer
+pub fn use_skill_with(
+    session: &Session,
+    slot: SkillSlot,
+    target: Option<AgentId>,
+    other: SkillSlot,
+    delay: Duration,
+) -> Result<bool> {
+    let other = Some((other, delay));
+    here(session, |watch| use_here(watch, slot, target, None, other))
+}
+
+/// Waits until a skill is recharged and uses it at once, as for an enchantment that must not end.
+///
+/// False if it is empty or was not seen to be used. Fails if the player dies, and after `limit` if it does not recharge.
+// Vaettirs.au3: VaettirsCheckShadowForm, which has no limit
+pub fn use_when_recharged(
+    session: &Session,
+    slot: SkillSlot,
+    target: Option<AgentId>,
+    limit: Duration,
+) -> Result<bool> {
+    here(session, |watch| {
+        let start = session.now();
+        loop {
+            if watch.me()?.is_dead() {
+                return Err(Error::Failed("the player died".into()).into());
+            }
+            let now = place(watch, Member::Player, slot)?;
+            if now.skill.is_none() || now.recharged {
+                return use_here(watch, slot, target, None, None);
+            }
+            if session.now().saturating_sub(start) > limit {
+                let what = format!("the recharge of skill {}", slot.number());
+                return Err(Error::Timeout { what, limit }.into());
+            }
+            session.sleep(LOOK_AGAIN)?;
+        }
+    })
 }
 
 fn use_here(
@@ -34,6 +78,7 @@ fn use_here(
     slot: SkillSlot,
     target: Option<AgentId>,
     limit: Option<Duration>,
+    mut also: Option<(SkillSlot, Duration)>,
 ) -> watch::Result<bool> {
     let session = watch.session;
     let before = place(watch, Member::Player, slot)?;
@@ -60,6 +105,17 @@ fn use_here(
                 || has_begun && skill.recharge.is_zero();
             if is_used {
                 return Ok(true);
+            }
+        }
+        if let Some((other, delay)) = also
+            && session.now().saturating_sub(start) >= delay
+        {
+            also = None;
+            if place(watch, Member::Player, other)?.recharged {
+                watch.send(Command::UseSkill {
+                    slot: other,
+                    target: None,
+                })?;
             }
         }
         // The original waits on for a dead player
@@ -91,7 +147,7 @@ pub fn force_skill(
             return Ok(false);
         }
         loop {
-            if use_here(watch, slot, target, None)? {
+            if use_here(watch, slot, target, None, None)? {
                 return Ok(true);
             }
             if watch.me()?.is_dead() {

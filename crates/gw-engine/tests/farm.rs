@@ -123,6 +123,43 @@ fn a_forced_skill_ends_with_the_limit_the_player_and_the_foe() {
 }
 
 #[test]
+fn a_skill_is_used_as_soon_as_it_is_recharged() {
+    let skill = SimSkill::new(39, gw_sim::Effect::Nothing).recharge(ms(8_000));
+    let sim = play_with(skill, field());
+    let session = session(&sim);
+    let renew = |limit| use_when_recharged(&session, slot(1), None, ms(limit));
+    assert_eq!(renew(20_000), Ok(true));
+    let first = session.now();
+    assert_eq!(renew(20_000), Ok(true));
+    // 8 s of recharge and 1 s of casting
+    let later = session.now() - first;
+    assert!(later >= ms(8_900) && later < ms(9_300), "{later:?}");
+
+    assert!(matches!(renew(3_000), Err(Error::Timeout { .. })));
+    sim.world(|world| world.kill_player());
+    session.sleep(ms(500)).unwrap();
+    assert_eq!(renew(20_000), Err(Error::Failed("the player died".into())));
+}
+
+#[test]
+fn a_second_skill_comes_while_the_first_one_is_cast() {
+    let player = Character::new()
+        .skill(SimSkill::new(826, gw_sim::Effect::Nothing).recharge(ms(30_000)))
+        .skill(SimSkill::new(572, gw_sim::Effect::Nothing).activation(ms(0)));
+    let sim = scenario(field()).player(player).start();
+    let session = session(&sim);
+    let use_both = || use_skill_with(&session, slot(1), None, slot(2), ms(750));
+    assert_eq!(use_both(), Ok(true));
+    let times: Vec<_> = sim.commands().iter().map(|(at, _)| *at).collect();
+    assert_eq!(times.len(), 2);
+    let later = times[1] - times[0];
+    assert!(later >= ms(750) && later < ms(850), "{later:?}");
+    // The first one is not recharged, so nothing is used
+    assert_eq!(use_both(), Ok(false));
+    assert_eq!(count(&sim, is_skill), 2);
+}
+
+#[test]
 fn a_hero_uses_a_skill_once_or_says_that_it_did_not() {
     // GWA2_ID_Skills.au3: any will do
     let shout = SimSkill::new(1, gw_sim::Effect::Nothing).activation(ms(0));

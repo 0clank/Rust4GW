@@ -588,3 +588,90 @@ fn skrees_fails_without_the_quest() {
 fn skrees_ends_well_when_it_is_interrupted() {
     ends_well_whenever("skrees", TIHARK_ORCHARD, skrees);
 }
+
+// Kappa
+
+const VIZUNAH_SQUARE: MapId = MapId(291);
+const SHADOW_FORM: u32 = 826;
+const DEADLY_PARADOX: u32 = 572;
+
+/// Two groups of kappas near the points where the bot pulls them. How long the skills last is made up.
+fn kappas() -> Scenario {
+    let area = Area {
+        outpost: (VIZUNAH_SQUARE, at(-4_700., -18_000.)),
+        out: at(-4_800., -19_900.),
+        area: (MapId(241), at(19_000., 16_800.)),
+        back: at(19_900., 17_200.),
+    };
+    let kappa = |x, y| Foe::at(x, y).damage(2).drops(Stuff::gold(10));
+    let player = Character::new()
+        .professions(Profession::Ranger, Some(Profession::Assassin))
+        .health(3_000)
+        .energy(500);
+    let heal = SimSkill::heal(1527, 100)
+        .range(range::COMPASS)
+        .recharge(ms(3_000));
+    let mut scenario = area
+        .scenario(|map| {
+            let green = Stuff::new(IRIS).kind(9).stack(1).rarity(2627);
+            map.group(4, kappa(7_600., 1_300.))
+                .group(4, kappa(6_900., -900.))
+                .item(at(6_300., 1_300.), green)
+        })
+        .player(player)
+        .knows(heal)
+        .knows(
+            SimSkill::new(SHADOW_FORM, Effect::Nothing)
+                .lasts(ms(21_000))
+                .recharge(ms(15_000)),
+        )
+        .knows(at_once(DEADLY_PARADOX).recharge(ms(10_000)))
+        .knows(upkept(SHROUD_OF_DISTRESS, 60, 45))
+        .knows(SimSkill::damage(WHIRLING_DEFENSE, 1_000).around(range::EARSHOT));
+    let heroes = [
+        (11, Profession::Paragon),
+        (22, Profession::Paragon),
+        (14, Profession::Necromancer),
+        (9, Profession::Dervish),
+        (16, Profession::Dervish),
+        (23, Profession::Dervish),
+        (19, Profession::Ranger),
+    ];
+    for (id, profession) in heroes {
+        scenario = scenario.available(HeroId(id), hero_like(profession));
+    }
+    scenario
+}
+
+#[test]
+fn kappas_are_pulled_together_and_killed() {
+    let sim = play_farm("kappa", kappas());
+    assert_eq!(map_of(&sim), VIZUNAH_SQUARE);
+    let gold = sim.world(|world| world.gold().carried);
+    // The green item stays
+    let green = sim.world(|world| world.carried(IRIS));
+    assert_eq!((is_dead(&sim), gold, green), (8, 80, 0));
+
+    let log = sim.log();
+    let times = |id| -> Vec<_> {
+        let is_it = |entry: &&Entry| matches!(entry.what, Happened::SkillUsed { skill, .. } if skill.0 == id);
+        log.iter().filter(is_it).map(|entry| entry.at).collect()
+    };
+    // Shadow Form is renewed about every 20 s, with Deadly Paradox each time
+    let shadow_form = times(SHADOW_FORM);
+    assert!(shadow_form.len() >= 3, "{shadow_form:?}");
+    for pair in shadow_form.windows(2) {
+        let pause = pair[1] - pair[0];
+        assert!(pause > ms(20_000) && pause < ms(23_000), "{pause:?}");
+    }
+    assert_eq!(times(DEADLY_PARADOX).len(), shadow_form.len());
+    // All seven heal in turns, and the ranger only after Quickening Zephyr
+    let heals = times(1527);
+    assert!(heals.len() > 20, "{heals:?}");
+    assert_eq!(times(475).len(), 1);
+}
+
+#[test]
+fn kappa_ends_well_when_it_is_interrupted() {
+    ends_well_whenever("kappa", VIZUNAH_SQUARE, kappas);
+}
