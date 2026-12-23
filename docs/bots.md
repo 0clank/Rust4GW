@@ -9,10 +9,10 @@ Nothing in this list has been played in the game with the new program.
 | | Files |
 |---|---|
 | JSON, ported | 10 |
-| Script, ported | 1 |
+| Script, ported | 2 |
 | JSON, after a small addition to the format | 10 |
 | Script, in work | 9 |
-| Script, open | 53 |
+| Script, open | 52 |
 | Part of the program, not a bot | 4 |
 | Obsolete | 14 |
 | **All** | **101** |
@@ -63,7 +63,7 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 | Mantids | Mantids in Wajjun Bazaar: celestial weapons, chitin, dust | script | yes | yes | H I P B | in work |
 | Raptors | Raptors: loot and Asura points | script | yes | yes | H P | in work |
 | SkaleFins | Skale fins | script | yes | yes | P B | in work |
-| Corsairs | Corsairs in the mission Moddok Crevice | script | yes | yes | E H P | small |
+| Corsairs | Corsairs in the mission Moddok Crevice | script | yes | yes | - | ported |
 | Skrees | Skrees in Forum Highlands: spears, feathers | script | yes | yes | E H P B | small |
 | Lightbringer-Sunspear | Both titles, with a junundu | script | yes | yes | H P B O D | small |
 | FoWTowerOfCourage | Obsidian shards in one part of the Fissure of Woe. Pantheon week | script | yes | yes | E H P A | small |
