@@ -74,6 +74,13 @@ impl World {
                 }
                 self.living_player()?.doing = Doing::TalkTo(id);
             }
+            Command::FollowPlayer(id) => {
+                let other = self.find(id).ok_or("there is no such agent")?;
+                if !self.units[other].is_companion() {
+                    return Err("it is not another player");
+                }
+                self.living_player()?.doing = Doing::Follow(id);
+            }
             Command::Dialog(dialog) => {
                 let index = self
                     .talking_to
@@ -153,12 +160,23 @@ impl World {
                 if !explorable {
                     return Err("only possible in explorable areas");
                 }
-                self.defeat_at.get_or_insert(self.now + DEFEAT_TIME);
+                // Everyone has to do it
+                if !self.units.iter().any(Unit::is_companion) {
+                    self.defeat_at.get_or_insert(self.now + DEFEAT_TIME);
+                }
             }
             // Takes away what holds only this player, not a real obstacle
             Command::Stuck => {
                 self.living_player()?;
                 self.block = None;
+            }
+            Command::BonusItems => {
+                if self.bonus.is_empty() {
+                    return Err("the account has no bonus items");
+                }
+                for stuff in self.bonus.clone() {
+                    self.put_away(stuff, false);
+                }
             }
             Command::AddHero(_)
             | Command::KickHero(_)
