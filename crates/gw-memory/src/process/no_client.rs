@@ -2,6 +2,9 @@
 
 use std::convert::Infallible;
 use std::ops::Range;
+use std::path::Path;
+
+use gw_core::Login;
 
 use super::Regions;
 use crate::inject::{CodeMemory, Paused};
@@ -14,6 +17,12 @@ pub fn tick_count() -> u32 {
 
 pub fn list() -> Result<Vec<u32>, MemoryError> {
     Ok(Vec::new())
+}
+
+pub fn start(_program: &Path, _login: Login) -> Result<u32, MemoryError> {
+    Err(MemoryError::Other(
+        "the game can only be started on Windows".to_owned(),
+    ))
 }
 
 /// An open game client. There is never one on this system.

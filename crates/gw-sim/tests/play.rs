@@ -44,6 +44,7 @@ fn travel(map: MapId) -> Command {
     Command::Travel {
         map,
         region: District::English.region(),
+        number: 0,
         language: District::English.language(),
     }
 }

@@ -12,9 +12,9 @@ use std::collections::VecDeque;
 use std::time::Duration;
 
 use gw_core::{
-    ActiveEffect, Agent, AgentId, Bag, Build, Command, Factions, Gold, HeroId, Instance,
-    Maintained, MapId, MapState, Party, Position, Quest, Result, SkillId, Skillbar, TitleId,
-    Vanquish, WeaponSet, range,
+    ActiveEffect, Agent, AgentId, Bag, Build, Command, ExactDistrict, Factions, Gold, HeroId,
+    Instance, Maintained, MapId, MapState, Party, Position, Quest, Result, SkillId, Skillbar,
+    TitleId, Vanquish, WeaponSet, range,
 };
 
 use crate::scenario::{Character, Foe, Map, Obstacle, Scenario, SimChest, SimSkill};
@@ -236,6 +236,13 @@ pub struct World {
     closed: bool,
     unreadable: Vec<(Value, Duration)>,
     late: Vec<(Value, Duration)>,
+    login_number: u32,
+    district: ExactDistrict,
+    party_id: u32,
+    invited_by: Option<u32>,
+    /// Those who are not in the party yet.
+    friends: Vec<String>,
+    is_drawn: bool,
     history: VecDeque<View>,
     log: Vec<Entry>,
 }
@@ -332,6 +339,11 @@ impl World {
         if let Some(player) = self.units.first_mut() {
             player.agent.level = level;
         }
+    }
+
+    /// Whether the game draws itself.
+    pub fn is_drawn(&self) -> bool {
+        self.is_drawn
     }
 
     /// The other players of the party, those out of sight too.
@@ -528,6 +540,12 @@ impl World {
             next_item: 0,
             trade: trade::Trade::default(),
             bonus: scenario.bonus,
+            login_number: scenario.login_number,
+            district: scenario.district,
+            party_id: scenario.party_id,
+            invited_by: scenario.invited_by,
+            friends: scenario.friends,
+            is_drawn: true,
             in_front_of: None,
             arrived_at: Duration::ZERO,
             ping: scenario.ping,
@@ -658,7 +676,8 @@ impl World {
             self.outpost = Some(self.place);
         }
 
-        let player = Unit::character(self.new_id(), Role::Player, at, &self.character);
+        let mut player = Unit::character(self.new_id(), Role::Player, at, &self.character);
+        player.agent.login_number = self.login_number;
         self.units.push(player);
         self.find_footing();
         for index in 0..self.hero_characters.len() {

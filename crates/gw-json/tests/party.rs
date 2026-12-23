@@ -292,6 +292,44 @@ fn a_hero_uses_a_skill_and_the_player_changes_weapons_in_the_middle() {
     assert_eq!(played.warnings_with("hero 7 is not there"), 1);
 }
 
+fn with_followers(party: &str, sim: &Sim) -> Result<()> {
+    let text = format!(
+        r#"{{"format": "BotsHub bot", "version": 1, "name": "Test", "category": "Test", "duration": 20,
+        "start": "ASPENWOOD_GATE_LUXON", "mode": "user", "party": {party}, "actions": [{WAIT}]}}"#
+    );
+    let choices = Choices {
+        followers: vec!["Second One".into()],
+        teams: teams(WARRIOR),
+        ..Choices::new(Districts::Europe, Difficulty::Normal)
+    };
+    let file = read_text(&text, Path::new("test.json"), june()).unwrap();
+    play(&JsonBot::new(&file, choices).unwrap(), sim).result
+}
+
+#[test]
+fn followers_come_along_instead_of_the_heroes_of_the_bot_or_the_user() {
+    let koss = r#"{"team": "bot", "heroes": [{"hero": "Koss"}]}"#;
+    for party in [koss, r#"{"team": "user"}"#] {
+        let sim = scenario(Profession::Warrior).friend("Second One").start();
+        assert_eq!(with_followers(party, &sim), Ok(()));
+        assert_eq!(sim.party().unwrap().players, 2);
+        // There is room for Norgu, so it stays
+        assert_eq!(heroes(&sim), [NORGU]);
+        assert!(count(&sim, |sent| matches!(sent, Command::Invite(_))) > 0);
+        let has_own_build = skills(&sim, Member::Player) == skills_of(WARRIOR);
+        assert_eq!(has_own_build, party != koss);
+    }
+}
+
+#[test]
+fn a_bot_that_needs_its_heroes_does_not_begin_with_followers() {
+    let party = r#"{"team": "bot", "required": true, "heroes": [{"hero": "Koss"}]}"#;
+    let sim = scenario(Profession::Warrior).friend("Second One").start();
+    let refused = with_followers(party, &sim).unwrap_err();
+    assert!(matches!(refused, Error::Refused(_)), "{refused}");
+    assert_eq!(count(&sim, |sent| matches!(sent, Command::Invite(_))), 0);
+}
+
 #[test]
 fn stop_ends_it_while_the_party_gathers() {
     let sim = scenario(Profession::Warrior).start();

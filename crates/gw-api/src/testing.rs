@@ -33,6 +33,7 @@ impl FakeGame {
     pub const MY_ID: u32 = 0x1014;
     pub const TARGET: u32 = 0x1018;
     pub const INSTANCE_INFO: u32 = 0x1020;
+    pub const REGION: u32 = 0x102C;
     pub const SKILL_TIMER: u32 = 0x1030;
 
     // Values of `HookAddresses`
@@ -41,6 +42,7 @@ impl FakeGame {
     /// The function that brings messages to the interface.
     pub const UI_MESSAGE: u32 = 0x0050_B000;
     pub const TRADER_START: u32 = 0x0046_0000;
+    pub const DRAWING_START: u32 = 0x0047_0000;
     /// The last answer of a trader in the block: its number, item and price.
     pub const QUOTE: u32 = FakeMemory::CODE + 0x1008;
     /// Of the code that was put into the game.
@@ -51,7 +53,7 @@ impl FakeGame {
     // What the pointer chains go through
     const CONTEXT: u32 = 0x2000;
     pub const GAME_CONTEXT: u32 = 0x3000;
-    const CHARACTER: u32 = 0x4000;
+    pub const CHARACTER: u32 = 0x4000;
     pub const WORLD: u32 = 0x5000;
     pub const PARTY_CONTEXT: u32 = 0x6000;
     pub const PARTY: u32 = 0x7000;
@@ -68,7 +70,7 @@ impl FakeGame {
             (0x1000, 0x100),
             (Self::CONTEXT, 0x100),
             (Self::GAME_CONTEXT, 0x100),
-            (Self::CHARACTER, 0x200),
+            (Self::CHARACTER, 0x300),
             (Self::WORLD, 0x900),
             (Self::PARTY_CONTEXT, 0x100),
             (Self::PARTY, 0x100),
@@ -82,6 +84,9 @@ impl FakeGame {
         // GWA2_Assembly.au3: AssemblerCreateTrader. `mov ebx,dword[ebp+C]` and `mov esi,eax`
         let trader = [0x8B, 0x5D, 0x0C, 0x8B, 0xF0];
         memory.memory.add(Self::TRADER_START, trader);
+        // GWA2_Assembly.au3: AssemblerCreateRenderingMod. `add esp,4` and the begin of a `cmp`
+        let drawing = [0x83, 0xC4, 0x04, 0x83, 0x3D];
+        memory.memory.add(Self::DRAWING_START, drawing);
         let game = Self { memory };
         for (address, value) in [
             (0x1000, Self::CONTEXT),
@@ -125,7 +130,7 @@ impl FakeGame {
             my_id: Self::MY_ID,
             current_target: Self::TARGET,
             instance_info: Self::INSTANCE_INFO,
-            region: 0,
+            region: Self::REGION,
             area_info: Self::MAPS,
             skill_base: Self::SKILLS,
             skill_timer: Self::SKILL_TIMER,
@@ -160,6 +165,8 @@ impl FakeGame {
                 trader_start: Ok(Self::TRADER_START).into(),
                 trader_return: Ok(Self::TRADER_START + 5).into(),
             },
+            drawing_start: Ok(Self::DRAWING_START).into(),
+            drawing_return: Ok(Self::DRAWING_START + 0xA).into(),
         };
         change(&mut for_commands);
         let memory = self.memory.clone();

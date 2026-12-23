@@ -1,7 +1,7 @@
 //! The window without its window: bots run on their workers and on the simulated game, and the clock of the simulated game
 //! decides when a button is pressed.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
@@ -11,7 +11,7 @@ use std::{env, fs, process, thread};
 use async_channel::{Receiver, TryRecvError};
 use gw_core::{
     Bot, ClientId, ClientInfo, Clients, Command, Difficulty, District, Error, Event, Game, Level,
-    MapId, Position, Profession, Result, Session,
+    Login, MapId, Position, Profession, Result, Session,
 };
 use gw_sim::{Character, Ground, Happened, Map, Scenario, Sim, SimClients, Stuff, demo, ms};
 
@@ -23,10 +23,10 @@ use gw_python::lines::End;
 use gw_python::{Played, Program, Said, Told};
 
 use crate::bots::{self, BotState};
-use crate::hub::{Hub, Parts, Status};
+use crate::hub::{GameState, Hub, Parts, Status};
 use crate::log::{Kind, Log};
 use crate::player::{self, Player};
-use crate::settings::{DistrictChoice, GameChoice, ModeChoice, Side};
+use crate::settings::{DistrictChoice, GameChoice, LoginChoice, ModeChoice, Side};
 use crate::steps::State;
 use crate::wiki::Fetch;
 use crate::worker::Message;
@@ -73,6 +73,8 @@ fn samples() -> PathBuf {
 #[derive(Default)]
 struct RealGame {
     looked: AtomicUsize,
+    /// The programs that were started, one client each.
+    started: Mutex<Vec<(PathBuf, Login)>>,
 }
 
 impl Clients for RealGame {
@@ -86,6 +88,15 @@ impl Clients for RealGame {
 
     fn open(&self, _: ClientId) -> Result<Box<dyn Game>> {
         panic!("a test opened the real game")
+    }
+
+    fn start(&self, program: &Path, login: Login) -> Result<ClientId> {
+        if program.starts_with("broken") {
+            return Err(Error::Failed("on purpose".into()));
+        }
+        self.started.lock().unwrap().push((program.into(), login));
+        // The one in the list
+        Ok(ClientId(4242))
     }
 }
 
@@ -1399,6 +1410,150 @@ fn a_python_bot_is_played_by_its_program() {
         ["Warden begins", "Step 1 of 2: Boss", "Warden finished"]
     );
     assert_eq!(window.status(), Status::Finished);
+}
+
+/// The party of the first character.
+const PARTY: u32 = 77;
+
+/// Two characters in one outpost. The second one is invited to the party of the first.
+fn pair() -> (Sim, Sim) {
+    let leader = field().party_id(PARTY).login_number(9).friend("Tester 1");
+    (leader.start(), field().invited_by(PARTY).start())
+}
+
+/// The game of the test stands still when nothing plays, so that this has not taken effect yet.
+fn last_sent(sim: &Sim) -> Command {
+    sim.commands().pop().unwrap().1
+}
+
+#[test]
+fn a_client_follows_another_one_without_drawing_until_it_is_stopped() {
+    let (leader, follower) = pair();
+    let mut window = Window::open(player::json(), &[&leader, &follower]);
+    window.hub.switch_hide_followers();
+    window.hub.select_client(TWO);
+    assert_eq!(window.hub.leaders(), [(ONE, "Tester 0".to_owned())]);
+
+    let pause = Pause::at(&follower, ms(20_000));
+    window.hub.follow(ONE);
+    pause.during(|| {});
+    window.hear_until(|hub| hub.client().unwrap().status() == Status::Running);
+    assert_eq!(window.details(), "Follow Tester 0");
+    assert!(!follower.world(|world| world.is_drawn()));
+    assert!(
+        follower
+            .commands()
+            .iter()
+            .any(|(_, sent)| *sent == Command::AcceptInvite(PARTY))
+    );
+    // The leader is only read, and sees who follows it. It cannot follow its follower
+    assert!(leader.commands().is_empty());
+    window.hub.select_client(ONE);
+    assert_eq!(window.hub.followers(), ["Tester 1"]);
+    assert_eq!(window.hub.leaders(), []);
+
+    window.hub.select_client(TWO);
+    window.hub.stop();
+    window.hear_until_end();
+    assert_eq!(window.status(), Status::Stopped);
+    assert_eq!(last_sent(&follower), Command::SetRendering(true));
+    window.hub.select_client(ONE);
+    assert!(window.hub.followers().is_empty());
+    assert!(!window.hub.can_invite());
+}
+
+#[test]
+fn the_game_is_shown_again_when_following_ends_by_itself() {
+    let (leader, follower) = pair();
+    // The game of the leader is closed after a while
+    follower.world(|world| {
+        let leader = leader.clone();
+        world.after(ms(20_000), move |_| {
+            leader.world(|world| world.close_client());
+        });
+    });
+    let mut window = Window::open(player::json(), &[&leader, &follower]);
+    window.hub.switch_hide_followers();
+    // Never follows again by itself
+    window.hub.switch_repeat();
+    window.hub.select_client(TWO);
+    window.hub.follow(ONE);
+    window.hear_until_end();
+    // It is the leader that is gone, and not this one
+    assert_eq!(window.status_of(TWO), Status::Failed);
+    let details = window.details();
+    assert!(details.contains("Tester 0 was closed"), "{details}");
+    assert_eq!(last_sent(&follower), Command::SetRendering(true));
+}
+
+#[test]
+fn followers_are_invited_by_the_button_and_known_to_the_bot() {
+    let (leader, follower) = pair();
+    let seen: Arc<Mutex<Vec<Vec<String>>>> = Arc::default();
+    let made = seen.clone();
+    let bot = Player {
+        make: Arc::new(move |_, choices| {
+            made.lock().unwrap().push(choices.followers);
+            Ok(Box::new(Plays(|_: &Session| Ok(()))))
+        }),
+        python: None,
+    };
+    let mut window = Window::open(bot, &[&leader, &follower]);
+    window.hub.invite();
+    assert!(!window.hub.is_anything_running());
+    window.hub.select_client(TWO);
+    window.hub.follow(ONE);
+
+    window.hub.select_client(ONE);
+    window.hub.invite();
+    window.hear_until(|hub| !hub.client().unwrap().is_running());
+    assert_eq!(window.status(), Status::Finished);
+    assert_eq!(leader.party().unwrap().players, 2);
+
+    window.hub.start();
+    window.hear_until(|hub| !hub.client().unwrap().is_running());
+    assert_eq!(*seen.lock().unwrap(), [["Tester 1"]]);
+    window.hub.stop_all();
+    window.hear_until_end();
+}
+
+#[test]
+fn a_game_is_started_once_and_shows_up_in_the_list() {
+    let sim = field().start();
+    let mut window = Window::open(player::json(), &[&sim]);
+    let (good, bad) = (
+        PathBuf::from("second/Gw.exe"),
+        PathBuf::from("broken/Gw.exe"),
+    );
+    window.hub.add_game("second/Launcher.exe".into());
+    assert!(window.hub.games().is_empty());
+    assert!(window.hub.start_problem().is_some());
+    window.hub.add_game(good.clone());
+    window.hub.add_game(good.clone());
+    window.hub.add_game(bad.clone());
+    assert_eq!(window.hub.games(), [good.clone(), bad.clone()]);
+
+    window.hub.start_game(&bad);
+    window.hear_until(|hub| hub.start_problem().is_some());
+    assert_eq!(window.hub.game_state(&bad), GameState::Closed);
+
+    window.hub.choose_login(&good, LoginChoice::Portal);
+    window.hub.start_game(&good);
+    // One after the other
+    assert!(!window.hub.can_start_game(&bad));
+    window.hear_until(|hub| hub.game_state(&good) == GameState::Open);
+    window.hear_until(|hub| hub.client().is_some());
+    assert_eq!(window.hub.game_choice(), GameChoice::Real);
+    window.hub.start_game(&good);
+    window.look_again();
+    assert_eq!(
+        *window.real.started.lock().unwrap(),
+        [(good.clone(), Login::Portal)]
+    );
+
+    let window = Window::open_in(window.home, player::json(), &[&sim]);
+    assert_eq!(window.hub.login(&good), LoginChoice::Portal);
+    assert_eq!(window.hub.login(&bad), LoginChoice::Normal);
 }
 
 #[test]

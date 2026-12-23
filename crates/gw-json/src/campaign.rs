@@ -223,7 +223,8 @@ impl CampaignBot {
         if !mistakes.is_empty() {
             return Err(mistakes);
         }
-        let party = PartyPlan::of_user(choices.user.teams.clone());
+        let party = PartyPlan::of_user(choices.user.teams.clone())
+            .with_followers(choices.user.followers.clone());
         Ok(Self {
             campaign,
             contents,

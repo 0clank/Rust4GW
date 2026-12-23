@@ -175,6 +175,7 @@ fn the_same_map_again_begins_anew() {
     let travel = Command::Travel {
         map: town,
         region: district.region(),
+        number: 0,
         language: district.language(),
     };
     sim.send(&travel).unwrap();

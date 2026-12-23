@@ -2,7 +2,7 @@
 
 use std::result::Result;
 
-use gw_core::{AgentId, Command, Difficulty, Instance};
+use gw_core::{AgentId, Command, Difficulty, ExactDistrict, Instance};
 
 use super::act::works_on;
 use super::{CINEMATIC_START, DEFEAT_TIME, Happened, TALK_RANGE, World};
@@ -129,6 +129,25 @@ impl World {
                 }
                 self.use_hero_skill(index, slot.index(), target)?;
             }
+            Command::Invite(ref name) => {
+                if explorable {
+                    return Err("only possible in outposts");
+                }
+                let friend = self.friends.iter().position(|friend| friend == name);
+                self.friends
+                    .remove(friend.ok_or("nobody with this name accepts")?);
+                let at = self.living_player()?.agent.position;
+                let id = self.new_id();
+                let number = 100 + id.0;
+                self.units.push(Unit::companion(id, number, &[at]));
+            }
+            Command::AcceptInvite(party) => {
+                if self.invited_by != Some(party) {
+                    return Err("this party has not invited the player");
+                }
+                self.party_id = party;
+            }
+            Command::SetRendering(draws) => self.is_drawn = draws,
             Command::DropBuff(id) => {
                 if !self.end_maintained(|_, buff| buff.id == id) {
                     return Err("nobody maintains this enchantment");
@@ -148,10 +167,20 @@ impl World {
                 }
                 self.hard_mode = difficulty == Difficulty::Hard;
             }
-            Command::Travel { map, .. } => {
+            Command::Travel {
+                map,
+                region,
+                number,
+                language,
+            } => {
                 let is_it = |to: &Map| to.id == map && to.instance == Instance::Outpost;
                 let to = self.maps.iter().position(is_it);
                 let to = to.ok_or("there is no such outpost to travel to")?;
+                self.district = ExactDistrict {
+                    region,
+                    number: number.max(1),
+                    language,
+                };
                 self.leave(to, self.maps[to].entry);
             }
             Command::EnterChallenge => {

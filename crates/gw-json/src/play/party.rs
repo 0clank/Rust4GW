@@ -4,6 +4,7 @@ use gw_api::builds::{fits, load_build};
 use gw_api::orders::{change_weapon_set, show_title};
 use gw_api::teams::{HeroPlan, Place, check_party_size, party_limit, set_up_heroes};
 use gw_core::{Build, Error, HeroId, HeroIndex, Member, Profession, Result, Session, WeaponSet};
+use gw_engine::gather;
 
 use super::{READ_LIMIT, read};
 use crate::format::{Bot, HeroSetup, PartySetup, Player, Team};
@@ -16,6 +17,8 @@ pub(crate) struct PartyPlan {
     party: PartySetup,
     title: Option<gw_data::TitleId>,
     teams: Teams,
+    /// Characters on other clients. If there are any, they are the party.
+    followers: Vec<String>,
 }
 
 /// Where the heroes really are that a bot names by their place in its file.
@@ -52,7 +55,12 @@ impl PartyPlan {
             party: bot.party.clone(),
             title: bot.title,
             teams,
+            followers: Vec::new(),
         }
+    }
+
+    pub fn with_followers(self, followers: Vec<String>) -> Self {
+        Self { followers, ..self }
     }
 
     /// Fails if the bot is not for the profession of the character.
@@ -86,7 +94,9 @@ impl PartyPlan {
     // Utils-Party.au3: EnsureTeamForCurrentMap
     pub fn set_up(&self, session: &Session) -> Result<Places> {
         let character = self.character(session)?;
+        let has_followers = !self.followers.is_empty();
         let places = match self.party.team {
+            _ if has_followers => self.bring_followers(session, character)?,
             Team::Keep => Places::default(),
             Team::None => {
                 set_up_heroes(session, &[])?;
@@ -191,6 +201,45 @@ impl PartyPlan {
         })
     }
 
+    /// The heroes that are in the party stay, as long as there is room for them.
+    fn bring_followers(&self, session: &Session, character: Option<&Player>) -> Result<Places> {
+        let mut places = Places::default();
+        match self.party.team {
+            Team::Bot if self.party.required => {
+                return Err(Error::Refused(
+                    "this bot only works with its own heroes, and not with other players".into(),
+                ));
+            }
+            Team::Bot => {
+                session.warn("The heroes of this bot stay at home: your other clients come along");
+                // What the bot wants of its heroes is left out
+                places.of_bot = Some(Vec::new());
+            }
+            Team::User if character.is_none_or(|player| player.build.is_none()) => {
+                let limit = party_limit(session)? as usize;
+                self.load_build_of_user(session, limit)?;
+            }
+            Team::User | Team::Keep | Team::None => {}
+        }
+        gather(session, &self.followers)?;
+        Ok(places)
+    }
+
+    /// The build that the user's team for a party of this size has for the player.
+    fn load_build_of_user(&self, session: &Session, limit: usize) -> Result<()> {
+        let Some(team) = self.teams.for_party(limit) else {
+            return Ok(());
+        };
+        let build = team.player().unwrap_or_else(|problem| {
+            session.warn(format!("Your team for {}: {problem}", team.size()));
+            None
+        });
+        match build {
+            Some(build) => load_if_possible(session, &build),
+            None => Ok(()),
+        }
+    }
+
     // Utils-Party.au3: EnsureTeamForCurrentMap, SetupPlayerOfTeam
     fn bring_team_of_user(&self, session: &Session, with_build: bool) -> Result<()> {
         let mut limit = party_limit(session)? as usize;
@@ -202,14 +251,7 @@ impl PartyPlan {
             return Ok(());
         };
         if with_build {
-            let build = team.player();
-            let build = build.unwrap_or_else(|problem| {
-                session.warn(format!("Your team for {}: {problem}", team.size()));
-                None
-            });
-            if let Some(build) = build {
-                load_if_possible(session, &build)?;
-            }
+            self.load_build_of_user(session, limit)?;
         }
         let (mut plans, problems) = team.plans();
         for problem in problems {

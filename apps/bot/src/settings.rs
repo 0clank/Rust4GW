@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use gw_api::travel::Districts;
-use gw_core::{Difficulty, District};
+use gw_core::{Difficulty, District, Login};
 use gw_json::format::Faction;
 use gw_json::setup::LOOT_FILE;
 use gw_json::{Allowed, Choices, ItemChoices};
@@ -109,6 +109,26 @@ fn utc_offset() -> Option<i32> {
     Some(zone.to_offset(jiff::Timestamp::now()).seconds() / 60)
 }
 
+/// How the user logs in to a game that is started from here.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LoginChoice {
+    #[default]
+    Normal,
+    Portal,
+    Steam,
+}
+
+impl From<LoginChoice> for Login {
+    fn from(login: LoginChoice) -> Self {
+        match login {
+            LoginChoice::Normal => Self::Normal,
+            LoginChoice::Portal => Self::Portal,
+            LoginChoice::Steam => Self::Steam,
+        }
+    }
+}
+
 /// The side of a character in Factions.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -161,6 +181,12 @@ pub struct Settings {
     pub variants: BTreeMap<String, String>,
     /// By the name of the campaign.
     pub campaigns: BTreeMap<String, CampaignSettings>,
+    /// The programs of the game that can be started from here. Each is in a folder of its own.
+    pub games: Vec<PathBuf>,
+    /// How to log in, by the program. Those that are not in here use the first one.
+    pub logins: BTreeMap<PathBuf, LoginChoice>,
+    /// Followers do not draw their game.
+    pub hide_followers: bool,
     /// Write a file for each run.
     // BotsHub.au3: run.debug_log
     pub run_log: bool,

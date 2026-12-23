@@ -2,7 +2,10 @@
 
 use std::time::Duration;
 
-use gw_core::{Command, HeroIndex, Member, Party, Result, Session, SkillId, SkillbarSlot};
+use gw_core::{
+    Agent, AgentKind, Allegiance, Command, HeroIndex, Instance, Member, Party, Result, Session,
+    SkillId, SkillbarSlot,
+};
 use gw_data::SKILLS;
 
 use crate::watch::{self, View, Watch};
@@ -35,14 +38,35 @@ fn is_reviving(skill: SkillId) -> bool {
     SKILLS.names(skill).any(|name| REVIVING.contains(&name))
 }
 
-/// The player is dead, and no living hero has a skill to revive.
-// Utils-Agents.au3: IsPlayerAndPartyWiped
+/// The player is dead, no other player of the party is alive in sight, and no living hero has a skill to revive.
+// Utils-Agents.au3: IsPlayerAndPartyWiped, which does not look at other players
 pub fn is_party_wiped(session: &Session) -> Result<bool> {
     is_wiped(session, &View::read(session)?)
 }
 
 pub(crate) fn is_wiped(session: &Session, view: &View) -> Result<bool> {
-    Ok(view.me.is_dead() && !can_a_hero_revive(session, view)?)
+    Ok(view.me.is_dead()
+        && !is_another_player_alive(session, view)?
+        && !can_a_hero_revive(session, view)?)
+}
+
+/// Their skills cannot be read. As long as one is alive, the party is not beaten.
+fn is_another_player_alive(session: &Session, view: &View) -> Result<bool> {
+    if session.map()?.instance != Instance::Explorable {
+        return Ok(false);
+    }
+    let mut others = view.agents.iter();
+    Ok(others.any(|agent| is_other_player(agent, &view.me) && !agent.is_dead()))
+}
+
+/// Only right in explorable areas: in outposts, the game shows all players as one party.
+// Follower.au3: FollowerResolveLeaderID, Utils-Agents.au3: GetParty
+pub(crate) fn is_other_player(agent: &Agent, me: &Agent) -> bool {
+    agent.kind == AgentKind::Living
+        && agent.allegiance == Allegiance::Team
+        && agent.type_map & Agent::TYPE_PARTY != 0
+        && agent.login_number > 0
+        && agent.login_number != me.login_number
 }
 
 // Utils-Agents.au3: HasRezMemberAlive and FindHeroesWithRez
@@ -65,10 +89,10 @@ fn can_a_hero_revive(session: &Session, view: &View) -> Result<bool> {
 }
 
 /// Somebody else in the party is alive and has a skill to revive. Unlike above, signets that work only once count too, as long as
-/// they are charged. The skills of henchmen cannot be read, so they are taken to have one.
+/// they are charged. The skills of henchmen and other players cannot be read, so they are taken to have one.
 pub(crate) fn can_hero_or_henchman_revive(session: &Session, view: &View) -> Result<bool> {
     let party = session.party()?;
-    if party.henchmen > 0 {
+    if party.henchmen > 0 || is_another_player_alive(session, view)? {
         return Ok(true);
     }
     for (index, hero) in hero_places(&party).zip(&party.heroes) {

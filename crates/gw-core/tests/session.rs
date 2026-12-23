@@ -97,6 +97,12 @@ impl Game for Clockwork {
     fn party(&self) -> Result<Party> {
         unused()
     }
+    fn party_id(&self) -> Result<u32> {
+        unused()
+    }
+    fn district(&self) -> Result<ExactDistrict> {
+        unused()
+    }
     fn skillbar(&self, _: Member) -> Result<Skillbar> {
         unused()
     }

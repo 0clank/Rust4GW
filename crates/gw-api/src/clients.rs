@@ -2,7 +2,9 @@
 //!
 //! Needs `gw_memory::process`, and in it a safe `tick_count() -> u32` around `GetTickCount` of Windows.
 
-use gw_core::{ClientId, ClientInfo, Clients, Error, Game, Result};
+use std::path::Path;
+
+use gw_core::{ClientId, ClientInfo, Clients, Error, Game, Login, Result};
 use gw_memory::MemoryError;
 use gw_memory::inject::HookAddresses;
 use gw_memory::process::{self, Process};
@@ -34,6 +36,10 @@ impl Clients for GameClients {
 
     fn open(&self, id: ClientId) -> Result<Box<dyn Game>> {
         Ok(Box::new(open(id)?.client?))
+    }
+
+    fn start(&self, program: &Path, login: Login) -> Result<ClientId> {
+        Ok(ClientId(process::start(program, login)?))
     }
 }
 

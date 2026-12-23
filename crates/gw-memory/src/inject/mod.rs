@@ -3,11 +3,12 @@
 //! [`Hook::install`] puts a block of memory into the game and leads its main loop there. [`Hook::send`] writes a command into
 //! that block, and the main loop carries it out.
 //!
-//! A second hook, for the answers of traders, is only put in place when a command needs it: [`Hook::watch_trader`]. The original
-//! also hooks the rendering, the end of loading and the trade partner. No command needs those yet.
+//! Two more hooks are only put in place when a command needs them: [`Hook::watch_trader`] for the answers of traders, and
+//! [`Hook::draw`] for the drawing. The original also hooks the end of loading and the trade partner. No command needs those yet.
 
 mod code;
 mod dialogs;
+mod drawing;
 mod entry;
 #[cfg(test)]
 mod tests;
@@ -41,7 +42,7 @@ const JUMP: u8 = 0xE9;
 /// Marks a client that this program has modified. The one of the original is `GWA2RAPI`.
 const MARKER: [u8; 8] = *b"RUST4GW!";
 /// Change it with every change of the code or of the block.
-const VERSION: u32 = 5;
+const VERSION: u32 = 6;
 
 // The block: marker, version, its own address, the original code of the game, then the code. `CODE` has to stay the same in
 // all versions, because a restarted program follows the jump to the code and finds the marker before it.
@@ -53,6 +54,8 @@ const QUEUE_COUNTER: u32 = 0x1004;
 const QUOTE_NUMBER: u32 = 0x1008;
 const QUOTE_ITEM: u32 = 0x100C;
 const QUOTE_PRICE: u32 = 0x1010;
+/// 1: the game does not draw.
+const STOP_DRAWING: u32 = 0x1014;
 const QUEUE: u32 = 0x1100;
 /// A chat packet in the last slot is read 32 bytes past its end, so something has to follow.
 const BLOCK_SIZE: u32 = QUEUE + SLOTS * SLOT_SIZE + 0x100;
@@ -139,6 +142,9 @@ pub struct HookAddresses {
     // Only to read what NPCs offer
     pub dialogs: DialogAddresses,
     pub trade: TradeAddresses,
+    // Only to stop the drawing
+    pub drawing_start: Address,
+    pub drawing_return: Address,
 }
 
 impl HookAddresses {
@@ -164,6 +170,8 @@ impl HookAddresses {
                 validate_async_decode_str: commands.validate_async_decode_str.clone(),
             },
             trade: TradeAddresses::new(commands),
+            drawing_start: commands.rendering_mod.clone(),
+            drawing_return: commands.rendering_mod_return.clone(),
         }
     }
 
@@ -181,6 +189,8 @@ impl HookAddresses {
             &self.enter_mission,
             &self.dialogs.ui_message,
             &self.dialogs.validate_async_decode_str,
+            &self.drawing_start,
+            &self.drawing_return,
         ];
         let all = self.for_all().into_iter().chain(self.for_packets());
         all.chain(functions)
