@@ -209,11 +209,13 @@ impl Reader<'_> {
         let mut fields = self.object(node)?;
         let conset = self.maybe(&mut fields, "conset", Self::permission);
         let summoning_stone = self.maybe(&mut fields, "summoning_stone", Self::permission);
+        let morale = self.maybe(&mut fields, "morale", Self::permission);
         let items = self.maybe(&mut fields, "items", Self::items);
         self.finish(fields);
         Some(Consumables {
             conset,
             summoning_stone,
+            morale,
             items: items.unwrap_or_default(),
         })
     }

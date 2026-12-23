@@ -19,6 +19,7 @@ use crate::play::play;
 use crate::simulated::{self, AUGURY_ROCK, PROPHETS_PATH};
 
 mod farms;
+mod froggy;
 mod functions;
 mod gemstones;
 mod ldoa;

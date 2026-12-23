@@ -2,9 +2,11 @@
 
 use std::time::Duration;
 
+use gw_api::consumables::Saved;
 use gw_api::inventory::{self, ALL_BAGS};
-use gw_core::{Command, range};
+use gw_core::{Command, Error, range};
 use gw_engine::{Exceptions, farm};
+use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
 use super::agents::Agent;
@@ -30,7 +32,7 @@ fn with_looter<T>(
     result
 }
 
-fn exceptions(leave: Vec<Rarity>, also: Vec<Item>) -> Exceptions {
+pub(super) fn exceptions(leave: Vec<Rarity>, also: Vec<Item>) -> Exceptions {
     Exceptions {
         leave: leave.into_iter().map(|rarity| rarity.0).collect(),
         also: also.into_iter().map(|item| item.0).collect(),
@@ -71,6 +73,47 @@ pub mod items {
     #[pyfunction]
     fn use_consumables() -> PyResult<()> {
         with_supplies(|_| Ok(()))
+    }
+
+    /// Saves some consumables of `use` for later: "conset" and "summoning_stone". They are not used until this is called again
+    /// without them.
+    #[pyfunction]
+    fn save_consumables(names: Vec<String>) -> PyResult<()> {
+        let saved = names.iter().map(|name| match name.as_str() {
+            "conset" => Ok(Saved::Conset),
+            "summoning_stone" => Ok(Saved::SummoningStone),
+            other => Err(PyValueError::new_err(format!(
+                "\"conset\" and \"summoning_stone\" can be saved, not {other:?}"
+            ))),
+        });
+        let saved = saved.collect::<PyResult<Vec<_>>>()?;
+        with(|play| {
+            play.consumables.borrow_mut().save(saved);
+            Ok(())
+        })
+    }
+
+    /// Uses items against the death penalty until nobody has one, if `use` has `morale` and the user permits it. False if
+    /// somebody still has one.
+    #[pyfunction]
+    fn raise_morale() -> PyResult<bool> {
+        with(
+            |play| match play.consumables.borrow().raise_morale(&play.session) {
+                // As for all consumables: the run goes on without them
+                Err(error @ (Error::Failed(_) | Error::CommandLost(_))) => {
+                    play.session.warn(error.to_string());
+                    Ok(false)
+                }
+                result => result,
+            },
+        )
+    }
+
+    /// Picks up the keys in sight, whatever the user's loot settings say. Whether the character carries one then that is no
+    /// lockpick.
+    #[pyfunction]
+    fn pick_up_dungeon_keys() -> PyResult<bool> {
+        with(|play| farm::pick_up_dungeon_keys(&play.session))
     }
 
     /// Goes to the lever, door or anything else nearest to a point, and uses it. Raises Error if nothing is there.

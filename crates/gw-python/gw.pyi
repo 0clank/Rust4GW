@@ -279,10 +279,12 @@ class _Move:
         approach_first: bool = ...,
         loot: bool = ...,
         chests: bool = ...,
+        leave: Sequence[_Rarity] = ...,
+        also: Sequence[_ItemName] = ...,
         until: Callable[[], Any] = ...,
     ) -> Ended:
         """Goes to a point in a straight line, kills the foes that come close, picks up items and opens chests. What is left out
-        is as in the JSON file. `until()` is asked before each step, and during and after each skill: once it says yes, this ends at once as
+        is as in the JSON file. `leave` and `also` are as for `gw.items.pick_up_items`. `until()` is asked before each step, and during and after each skill: once it says yes, this ends at once as
         `DONE`."""
 
     @staticmethod
@@ -354,6 +356,8 @@ class _Fight:
         approach_first: bool = ...,
         loot: bool = ...,
         chests: bool = ...,
+        leave: Sequence[_Rarity] = ...,
+        also: Sequence[_ItemName] = ...,
         until: Callable[[], Any] = ...,
     ) -> Ended:
         """Kills the foes around the player. Those further than `leash_range` from `leash` are left alone. `until()`
@@ -418,6 +422,11 @@ class _Party:
     def other_players() -> list[Agent]:
         """The other players of the party that are in sight. Only in explorable areas: in outposts nobody, because the game does
         not tell there who is in the party."""
+
+    @staticmethod
+    def morale(hero: int | None = None) -> int:
+        """Morale of the player or of a hero, in percent: below 0 it is a death penalty, down to -60. 0 for a hero that is not
+        there."""
 
     @staticmethod
     def resign() -> None:
@@ -536,6 +545,20 @@ class _Items:
     def use_consumables() -> None:
         """Uses the consumables of `use` that are due, as the functions that walk or fight do. For scripts that only use
         `gw.move.start`."""
+
+    @staticmethod
+    def save_consumables(names: Sequence[Literal["conset", "summoning_stone"]]) -> None:
+        """Saves these consumables of `use` for later: they are not used until this is called again without them."""
+
+    @staticmethod
+    def raise_morale() -> bool:
+        """Uses items against the death penalty until nobody has one, if `use` has `morale` and the user permits it. False if
+        somebody still has one."""
+
+    @staticmethod
+    def pick_up_dungeon_keys() -> bool:
+        """Picks up the keys in sight, whatever the user's loot settings say. Whether the character carries a key then that is no
+        lockpick."""
 
     @staticmethod
     def use_object(at: _Point) -> None:
