@@ -9,8 +9,8 @@ Of this list, the vanquish of Ferndale and the farm Mantids have been played in 
 | | Files |
 |---|---|
 | JSON, ported | 20 |
-| Script, ported | 61 |
-| Script, open | 2 |
+| Script, ported | 63 |
+| Script, open | 0 |
 | Part of the program, ported | 3 |
 | Part of the program, open | 1 |
 | Obsolete | 14 |
@@ -44,7 +44,7 @@ The 29 steps of the Eye of the North campaign are not `.au3` files and are not c
 | M | Morale and death penalty | 6 | 62 |
 | D | Drop what is carried | 2 | 64 |
 
-The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, and the 4 dungeons that are JSON.
+The table counted 64 files when it was made: the 62 scripts open then except Conset Buyer and Thommis, and the 4 dungeons that are JSON.
 **P, H and E are used by the most bots. P, H, E, I and B together open 28 of 64.**
 
 ## Farms (40 files)
@@ -75,7 +75,7 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 | GemstoneStygian | Stygian gemstones | script | yes | yes | - | ported, with all three professions |
 | GemstoneTorment | Torment gemstones | script | yes | yes | - | ported |
 | GemstoneMargonite | Margonite gemstones, with four professions | script | yes | yes | - | ported, with all four professions |
-| EliteTomes | Elite tome of a profession, from a boss in hard mode | script | one per profession | no: in the README, but new, and nothing says it was tested | I P, area search for scripts | medium |
+| EliteTomes | Elite tome of a profession, from a boss in hard mode | script | one per profession | no: in the README, but new, and nothing says it was tested | reading the profession of a foe | ported, as `elite_tomes`, with the professions as variants. The program does not read the profession of a foe yet, so it goes for every boss. It does not remember where it has killed one |
 | FeathersSin | Feathers with an assassin | script, variant of Feathers | yes | no: "prototype" | - | ported, as `feathers_sin` |
 | FeathersSinFast | The same, faster | script, variant of Feathers | yes | no | - | ported, as `feathers_sin_fast`. It is the one above without the rest between two groups |
 | UWChamberTraps | Traps in the first room of the Underworld. Pantheon week | script | yes | own | - | ported, in `bots/missions` as `uw_chamber_traps`, next to the other bots of the Underworld. Free in a Pantheon week, or with a scroll as a variant. The other outpost is a variant too |
@@ -151,10 +151,10 @@ and in the README of the original.
 | File | What it does | Kind | Registered | Proven | Missing | Size |
 |---|---|---|---|---|---|---|
 | BoneBuyer, DustBuyer, FeatherBuyer, GraniteBuyer, IronBuyer, BuyAll | Buy materials from the trader | JSON | yes, each | own | - | ported, in `bots/utilities` |
-| ConsetBuyer | Buys the materials for consets. Crafting never worked | script | yes | no | trade in scripts | small |
+| ConsetBuyer | Buys the materials for consets. Crafting never worked | script | yes | no | - | ported, in `bots/utilities` as `buy_conset_materials`, with a limit for the gold. Without the crafting, as nothing in the original shows how it should be |
 | Follower | Follows another player and fights | script | yes | yes | - | ported, in `bots/utilities` |
 | AutoVanquish, AutoExplore | Clear or walk through any area without a list of points | JSON | yes | own | - | ported, in `bots/auto` |
-| AutoSweep | The area search that the two above, EliteTomes and TitleTour use | program | only its map dump | own | - | ported, as the action `sweep`. Open: ending it early for EliteTomes, uncovering the world map for TitleTour, and its text pictures of the map |
+| AutoSweep | The area search that the two above, EliteTomes and TitleTour use | program | only its map dump | own | - | ported, as the action `sweep`. Scripts have it as `gw.fight.sweep`, which can be ended early. Open: uncovering the world map for TitleTour, and its text pictures of the map |
 | ActionRecorder, ActionPlayback, PathActionRecorder, CampaignRecorder, CampaignStory, CampaignTests, RecordedBots, OmniFarmer, SharedLootFilter, SupportTeam, TestSuite | see below | obsolete | | | | |
 
 The original also registers entries without a file of their own in `src`: Tonic Spammer (a small script that needs C and the
@@ -203,4 +203,4 @@ Not built:
 7. **The "own" bots,** in the order in which the user really uses them. Those that are variants go with their main bot.
    All are done.
 8. **Last, or not at all:** what is marked "no". Brightclaw, FeathersSin, FeathersSinFast, UnderworldPlainsTrainer,
-   OutcastHalcyon, Kilroy and GlintChallenge are done. Open is ConsetBuyer. The user wants them all; some may be removed later.
+   OutcastHalcyon, Kilroy, GlintChallenge, EliteTomes and ConsetBuyer are done. The user wants them all; some may be removed later.
