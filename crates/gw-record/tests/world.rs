@@ -304,6 +304,17 @@ fn what_was_written_by_hand_stays_and_a_file_with_a_mistake_is_not_overwritten()
     assert_eq!(home.map().foes[0].name.as_deref(), Some("Mantid Drone"));
     let report = world::report(&home.0).unwrap();
     assert!(report.contains("health 680 (by its level 680)"), "{report}");
+    assert!(
+        report.contains("Level 25 is what the wiki says"),
+        "{report}"
+    );
+
+    // Another level is told, not hidden
+    let higher = foe(0, 7, 6, r#""x":1000,"y":0"#).replace(r#""level":25"#, r#""level":26"#);
+    home.add(78, &(ARRIVED.to_owned() + &higher));
+    let report = world::report(&home.0).unwrap();
+    let wrong = "LEVEL 26 IS NOT WHAT THE WIKI SAYS: Mantid Drone level 25";
+    assert!(report.contains(wrong), "{report}");
 
     fs::write(folder.join("foes.json"), "{ \"format\": ").unwrap();
     let path = home.path(78);

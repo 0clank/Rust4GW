@@ -240,6 +240,9 @@ pub struct KnownPlace {
     pub what: String,
     pub x: i32,
     pub y: i32,
+    /// Of the foes there, in normal and in hard mode, by the wiki.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub levels: Vec<(u8, Option<u8>)>,
     pub source: String,
 }
 
@@ -417,6 +420,9 @@ pub fn report(home: &Path) -> Answer<String> {
                 for numbers in kind.stats.iter().filter(of_map) {
                     let usual = world.usual_health(numbers).filter(|_| !kind.boss);
                     let _ = writeln!(out, "    {}", numbers.line(kind, usual));
+                    if let Some(compared) = world.compare_level(kind, numbers) {
+                        let _ = writeln!(out, "      {compared}");
+                    }
                 }
             }
         }
@@ -640,6 +646,37 @@ impl World {
             .map(|it| &it.name);
         let name = names.next()?;
         names.all(|other| other == name).then(|| name.clone())
+    }
+
+    /// Whether the wiki has the level that was seen, among the foes of this map and profession.
+    fn compare_level(&self, kind: &Kind, seen: &Numbers) -> Option<String> {
+        let map = seen.map_name.as_ref()?;
+        let here = self.foes.known.iter().filter(|known| match known.model {
+            Some(model) => model == kind.model,
+            None => known.profession.is_some() && known.profession == kind.profession,
+        });
+        let levels = here
+            .filter(|known| known.maps.contains(map))
+            .flat_map(|known| known.levels.iter().map(move |level| (&known.name, level)))
+            .filter_map(|(name, (normal, hard))| {
+                let level = if seen.hard { *hard } else { Some(*normal) };
+                level.map(|level| (name, level))
+            });
+        let levels: BTreeSet<_> = levels.collect();
+        if levels.is_empty() {
+            return None;
+        }
+        if levels.iter().any(|(_, level)| *level == seen.level) {
+            return Some(format!("Level {} is what the wiki says", seen.level));
+        }
+        let texts = levels
+            .iter()
+            .map(|(name, level)| format!("{name} level {level}"));
+        let texts = texts.collect::<Vec<_>>().join(", ");
+        Some(format!(
+            "LEVEL {} IS NOT WHAT THE WIKI SAYS: {texts}",
+            seen.level
+        ))
     }
 
     /// The most health that the level should give.
