@@ -42,6 +42,12 @@ impl Search {
         self.is_reached(cell).then(|| self.chain(cell).len() - 1)
     }
 
+    /// What it costs to walk there. A cell at a wall counts up to four times.
+    // Utils-Pathing.au3: $pathing_distance, which is one more
+    pub fn cost_to(&self, cell: CellId) -> Option<u32> {
+        self.place(cell).map(|(cost, _)| cost)
+    }
+
     fn place(&self, cell: CellId) -> Option<(u32, Option<CellId>)> {
         self.reached.get(cell.index()).copied().flatten()
     }

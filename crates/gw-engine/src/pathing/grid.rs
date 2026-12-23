@@ -528,6 +528,43 @@ impl WalkMap {
         met
     }
 
+    /// All cells that can be walked on.
+    pub(crate) fn walkable_cells(&self) -> impl Iterator<Item = CellId> {
+        let cells = (0..self.cells.len()).map(CellId::new);
+        cells.filter(|&cell| self.is_walkable(cell))
+    }
+
+    /// All ground that is joined to a cell, also what is blocked or near an exit. Begins with the cell itself.
+    // Utils-Pathing.au3: PathingConnectedCells
+    pub(crate) fn connected_cells(&self, start: CellId) -> Vec<CellId> {
+        if self.is_wall(start) {
+            return Vec::new();
+        }
+        let mut is_met = vec![false; self.cells.len()];
+        is_met[start.index()] = true;
+        let mut met = vec![start];
+        let mut next = 0;
+        while let Some(&cell) = met.get(next) {
+            next += 1;
+            for &link in self.links(cell) {
+                if !std::mem::replace(&mut is_met[link.index()], true) {
+                    met.push(link);
+                }
+            }
+        }
+        met
+    }
+
+    /// The cells on the plane of this one, in the squares up to `radius` around it.
+    // Utils-Pathing.au3: PathingCellsAround
+    pub(crate) fn cells_around(&self, cell: CellId, radius: u32) -> Vec<CellId> {
+        let plane = self.plane(cell);
+        let squares = self.squares_around(self.center(cell), radius.into());
+        squares
+            .filter_map(|square| self.on_plane(square, plane))
+            .collect()
+    }
+
     pub(super) fn cell(&self, cell: CellId) -> &Cell {
         self.cells.get(cell.index()).unwrap_or(&NOWHERE)
     }
