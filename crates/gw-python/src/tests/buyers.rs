@@ -151,9 +151,9 @@ fn a_run_without_the_boss_has_failed() {
 
 #[test]
 fn a_boss_who_cannot_be_killed_is_given_up() {
-    // The search goes on, and finds the other one
+    // It stays where it is. The search goes on, and finds the other one
     let strong = boss((12_000., -8_600.))
-        .notices(0.)
+        .speed(0.)
         .health(10_000_000)
         .damage(0);
     let sim = seabed(|map| map.foe(strong).foe(boss(ELSEWHERE))).start();
