@@ -81,7 +81,7 @@ pub(crate) fn nearest_enemy<'a>(
 
 /// Number of living foes around the player and within the leash.
 ///
-/// Not quite those of [`nearest_enemy`]: spirits do not count here, but idle minions do.
+/// Not quite those of [`nearest_enemy`]: spirits do not count here.
 // Utils-Agents.au3: CountNPCsInRangeOfCoords
 pub(crate) fn count_foes(agents: &[Agent], me: &Agent, range: f32, leash: Option<Leash>) -> usize {
     foes_around(agents, me, range, leash).count()

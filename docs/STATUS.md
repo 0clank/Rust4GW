@@ -280,7 +280,8 @@ For phase 4:
   Corrected with decision 121. The user tried it in the game on 674fe6f: "Seems to work". A game that an older version has changed
   has to be restarted once, or it still crashes at any NPC.
 - Python bots on the user's PC: Minotaurs started, stopped and played to the end on the simulated game, without the window.
-  Starting one from the window is still to be tried.
+  In the game: **Mantids** travelled, loaded both builds, left the outpost, went to its place and came back, but did not see the
+  mantids, because idle foes were left out (decision 130). Corrected, to be tried again.
 - Keiran: equipping the bow, the two dialogs, finding Miku and moving behind her.
 - Spirit Slaves: **whether the wurm can be entered** (least certain), its slot 5, when the slaves come together.
 - `/stuck`: whether it frees the player. Title points: whether the offsets are right.

@@ -184,8 +184,10 @@ impl Unit {
         agent.model = foe.model;
         agent.plane = foe.plane;
         agent.level = 20;
+        // Read in the game: idle foes of Wajjun Bazaar have the type that the original gives to the spirits of rangers
+        agent.type_map = Agent::TYPE_IDLE_MINION;
         if foe.boss {
-            agent.type_map = Agent::TYPE_BOSS;
+            agent.type_map |= Agent::TYPE_BOSS;
         }
         if foe.enchanted {
             agent.effects |= EFFECT_ENCHANTED;

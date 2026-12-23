@@ -142,7 +142,8 @@ Decisions by Claude can be changed by the user at any time.
 | 127 | 2026-12-23 | Things that are on or off have a switch with the word next to it. Brass is only for what is chosen or pressed next | Buttons that were on looked almost the same as the others | Claude |
 | 128 | 2026-12-23 | Start, Take over and Stop are always there and never change places | A second click on Start must not hit Stop | Claude |
 | 129 | 2026-12-23 | The search field is written here, with the text input of the system, and the cursor stays at its end | GPUI has no field of its own, and decision 25 leaves out widget libraries | Claude |
-| 130 | 2026-12-23 | The page of a bot shows its builds as skill bars, with a description next to the mouse | As in the original | User |
-| 131 | 2026-12-23 | Pictures and descriptions of skills are not in the repository. The window loads those of the selected bot from the Guild Wars Wiki and keeps them in `data`, in the same files as BotsHub | As in the original. They belong to others | Claude |
-| 132 | 2026-12-23 | `ureq` loads them and `md-5` finds their addresses | GPUI has no way to load from the internet by itself. `ureq` needs no other runtime | Claude |
-| 133 | 2026-12-23 | The links to general builds on PvX are left out | The descriptions of the bots say what a build needs | Claude |
+| 130 | 2026-12-23 | Foes with the type 0x40000 count as foes everywhere, and idle foes of the simulated game have it | Read in the game: all idle mantids of Wajjun Bazaar have it, so the bot did not see them. `EnemyAgentFilter` of the original leaves them out as spirits of rangers. Such spirits can now be attacked too. 125 to 129 are taken by the new layout of the window | Claude |
+| 131 | 2026-12-23 | The page of a bot shows its builds as skill bars, with a description next to the mouse | As in the original | User |
+| 132 | 2026-12-23 | Pictures and descriptions of skills are not in the repository. The window loads those of the selected bot from the Guild Wars Wiki and keeps them in `data`, in the same files as BotsHub | As in the original. They belong to others | Claude |
+| 133 | 2026-12-23 | `ureq` loads them and `md-5` finds their addresses | GPUI has no way to load from the internet by itself. `ureq` needs no other runtime | Claude |
+| 134 | 2026-12-23 | The links to general builds on PvX are left out | The descriptions of the bots say what a build needs | Claude |
