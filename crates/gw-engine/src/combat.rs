@@ -1,5 +1,6 @@
 //! Fighting: skills in order, until the foes around are dead.
 
+use std::cell::Cell;
 use std::time::Duration;
 
 use gw_core::{
@@ -73,7 +74,7 @@ pub(crate) struct Fighter<'a> {
     is_over: Option<&'a dyn Fn(&View) -> bool>,
     /// The same, and nothing is picked up after it either.
     is_cut_short: Option<&'a dyn Fn() -> bool>,
-    was_cut_short: bool,
+    was_cut_short: Cell<bool>,
 }
 
 impl<'a> Fighter<'a> {
@@ -85,7 +86,7 @@ impl<'a> Fighter<'a> {
             around: Around::new(watch.session),
             is_over: None,
             is_cut_short: None,
-            was_cut_short: false,
+            was_cut_short: Cell::new(false),
         }
     }
 
@@ -96,7 +97,8 @@ impl<'a> Fighter<'a> {
         self
     }
 
-    /// Breaks the fight off at once, as done, once this is true. Asked after each skill.
+    /// Breaks the fight off at once, as done, once this is true. Asked after each skill and while one
+    /// is being used.
     // Utils.au3: abortCondition, after which KillFoesInArea does not pick up anything
     pub fn cut_short(mut self, until: Option<&'a dyn Fn() -> bool>) -> Self {
         self.is_cut_short = until;
@@ -105,12 +107,19 @@ impl<'a> Fighter<'a> {
 
     /// The last fight was broken off.
     pub fn was_cut_short(&self) -> bool {
-        self.was_cut_short
+        self.was_cut_short.get()
     }
 
-    fn ends_early(&mut self, view: &View) -> bool {
-        self.was_cut_short |= self.is_cut_short.is_some_and(|until| until());
-        self.was_cut_short || self.is_over.is_some_and(|is_over| is_over(view))
+    /// Asks whether to break off, but not again after a yes.
+    fn is_to_cut_short(&self) -> bool {
+        if !self.was_cut_short.get() && self.is_cut_short.is_some_and(|until| until()) {
+            self.was_cut_short.set(true);
+        }
+        self.was_cut_short.get()
+    }
+
+    fn ends_early(&self, view: &View) -> bool {
+        self.is_to_cut_short() || self.is_over.is_some_and(|is_over| is_over(view))
     }
 
     pub fn kill_foes(&mut self, leash: Option<Leash>) -> watch::Result<Ended> {
@@ -152,12 +161,12 @@ impl<'a> Fighter<'a> {
             if watch.read(|| is_wiped(session, &view))? {
                 return Err(Error::PartyWiped.into());
             }
-            if self.was_cut_short || self.ends_early(&view) {
+            if self.ends_early(&view) {
                 break;
             }
         }
 
-        if !self.was_cut_short {
+        if !self.was_cut_short.get() {
             session.sleep_about(END_PAUSE)?;
         }
         if options.flag_heroes {
@@ -262,7 +271,7 @@ impl<'a> Fighter<'a> {
         // Done when it is no longer being used and has begun to recharge
         while watch.me()?.is_casting() || watch.read(read_slot)?.recharged {
             session.sleep(CAST_PAUSE)?;
-            if session.now().saturating_sub(start) > limit {
+            if self.is_to_cut_short() || session.now().saturating_sub(start) > limit {
                 break;
             }
         }

@@ -278,7 +278,7 @@ class _Move:
         until: Callable[[], Any] = ...,
     ) -> Ended:
         """Goes to a point in a straight line, kills the foes that come close, picks up items and opens chests. What is left out
-        is as in the JSON file. `until()` is asked before each step and after each skill: once it says yes, this ends at once as
+        is as in the JSON file. `until()` is asked before each step, and during and after each skill: once it says yes, this ends at once as
         `DONE`."""
 
     @staticmethod
@@ -351,7 +351,7 @@ class _Fight:
         until: Callable[[], Any] = ...,
     ) -> Ended:
         """Kills the foes around the player. Those further than `leash_range` from `leash` are left alone. `until()`
-        is asked after each skill: once it says yes, this ends at once as `DONE`, and picks up nothing."""
+        is asked during and after each skill: once it says yes, this ends at once as `DONE`, and picks up nothing."""
 
 class _Skills:
     @staticmethod

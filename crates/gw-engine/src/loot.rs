@@ -146,7 +146,7 @@ impl Looter {
         self.kill_foes_until(session, options, leash, None)
     }
 
-    /// The same, but it breaks off at once, as done, when `until` is true. It is asked after each skill.
+    /// The same, but it breaks off at once, as done, when `until` is true. It is asked during and after each skill.
     // Utils.au3: abortCondition of KillFoesInArea
     pub fn kill_foes_until(
         &mut self,
@@ -173,7 +173,7 @@ impl Looter {
         self.walk_and_fight_until(session, to, options, None)
     }
 
-    /// The same, but it breaks off at once, as done, when `until` is true. It is asked before each step and after each skill.
+    /// The same, but it breaks off at once, as done, when `until` is true. It is asked before each step, and during and after each skill.
     pub fn walk_and_fight_until(
         &mut self,
         session: &Session,
