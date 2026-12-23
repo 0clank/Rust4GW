@@ -1066,6 +1066,38 @@ fn the_first_ground_of_a_map_stays() {
     assert!(home.sql(most).ends_with("\n800"));
 }
 
+#[test]
+fn the_ground_of_a_town_is_taken_but_not_instead_of_that_of_its_mission() {
+    let home = Home::new("town-ground");
+    let folder = home.0.join("logs/ground");
+    fs::create_dir_all(&folder).unwrap();
+    let write = |town: bool, right: i32| {
+        let file = format!(
+            r#"{{"format":"Rust4GW ground","version":1,"id":239,"name":"Wajjun Bazaar","town":{town},
+            "pieces":[[0,[200,0,{right}],[0,0,{right}]]],"links":[],"exits":[]}}"#
+        );
+        fs::write(folder.join("239 Wajjun Bazaar.json"), file).unwrap();
+    };
+    let most = || home.sql("SELECT max(top_right) FROM ground_piece");
+    let town = ARRIVED.replace("\"explorable\":true", "\"explorable\":false");
+    write(true, 400);
+    let added = home.add(1, &town);
+    assert!(most().ends_with("\n400"));
+    assert_eq!(added.visits, 0);
+    assert!(added.maps[0].ends_with("new ground"), "{added}");
+    // The town was made again
+    write(true, 500);
+    home.add(2, &town);
+    assert!(most().ends_with("\n500"));
+
+    write(false, 800);
+    home.add(3, ARRIVED);
+    assert!(most().ends_with("\n800"));
+    write(true, 600);
+    home.add(4, &town);
+    assert!(most().ends_with("\n800"));
+}
+
 /// As recorded in the game: while the next map loads, its number is there already, but still with everybody of the last one.
 #[test]
 fn nobody_of_the_last_map_is_counted_to_the_next_one() {

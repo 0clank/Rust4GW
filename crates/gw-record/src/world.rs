@@ -299,6 +299,7 @@ pub fn add(home: &Path, recordings: &[PathBuf], save: bool) -> Answer<Added> {
             world.add(stay, &mut added)?;
         }
         for met in met {
+            world.take_ground(met.map, met.name.as_deref(), None)?;
             added.npcs += world.npcs.add(&world.db, met).said()?;
         }
     }
@@ -342,6 +343,7 @@ pub fn add_again(home: &Path, save: bool) -> Answer<Added> {
         world.add(stay, &mut added)?;
     }
     for met in all_met {
+        world.take_ground(met.map, met.name.as_deref(), None)?;
         added.npcs += world.npcs.add(&world.db, met).said()?;
     }
     world.finish(added, save)
@@ -544,21 +546,29 @@ impl World {
         map.ok_or_else(|| "a map was lost".into())
     }
 
-    fn add(&mut self, stay: Stay, added: &mut Added) -> Answer<()> {
-        // Older recordings have it in themselves. Several can, and it is always the same, but the file can be a new one
-        let name = stay.name.as_deref();
-        let file = ground::find(&self.ground_folder, stay.map);
-        if let Some(ground) = file.map(|path| ground::read(&path)).transpose()? {
-            if maps::ground(&self.db, stay.map).said()?.as_ref() != Some(&ground) {
-                maps::write_ground(&self.db, stay.map, name, &ground).said()?;
-                self.new_ground.insert(stay.map);
-            }
-        } else if let Some(ground) = &stay.ground
-            && maps::ground(&self.db, stay.map).said()?.is_none()
-        {
-            maps::write_ground(&self.db, stay.map, name, ground).said()?;
-            self.new_ground.insert(stay.map);
+    /// From the file of the map. Older recordings have it in themselves: several can, and it is always the same.
+    fn take_ground(&mut self, map: u32, name: Option<&str>, old: Option<&Ground>) -> Answer<()> {
+        let file = ground::find(&self.ground_folder, map);
+        let file = file.map(|path| ground::read(&path)).transpose()?;
+        let known = maps::ground(&self.db, map).said()?;
+        let new = match &file {
+            // Where somebody has fought, it is not that of the outpost
+            Some((_, true)) if known.is_some() && !self.map(map, &None)?.visits.is_empty() => None,
+            Some((ground, _)) => Some(ground),
+            None => old.filter(|_| known.is_none()),
+        };
+        if let Some(ground) = new.filter(|new| known.as_ref() != Some(*new)) {
+            maps::write_ground(&self.db, map, name, ground).said()?;
+            self.new_ground.insert(map);
+            // So that it is told, also of a town without foes
+            self.map(map, &name.map(str::to_owned))?;
         }
+        Ok(())
+    }
+
+    fn add(&mut self, stay: Stay, added: &mut Added) -> Answer<()> {
+        self.take_ground(stay.map, stay.name.as_deref(), stay.ground.as_ref())?;
+        let name = stay.name.as_deref();
         if !self.logs.contains_key(&stay.map) {
             let found = visits::read(&self.visits_folder, stay.map, name)?;
             self.logs.insert(stay.map, (found, false));

@@ -176,8 +176,11 @@ impl<W: Write> Recorder<W> {
             if is_seldom {
                 self.look_at_vanquish(game, now)?;
                 self.look_at_worn(game, now)?;
-                self.look_at_ground(game, now, map.id)?;
             }
+        }
+        if is_seldom {
+            let is_town = map.instance != Instance::Explorable;
+            self.look_at_ground(game, now, map.id, is_town)?;
         }
         self.look_at_talks(game, now, is_seldom)?;
         self.flush()
@@ -721,8 +724,14 @@ impl<W: Write> Recorder<W> {
         self.write(now, what)
     }
 
-    /// Once for each map, and only what is complete.
-    fn look_at_ground(&mut self, game: &dyn Game, now: Duration, map: MapId) -> Result<()> {
+    /// Once for each map, and only what is complete. A mission takes the place of its outpost, which has the same number.
+    fn look_at_ground(
+        &mut self,
+        game: &dyn Game,
+        now: Duration,
+        map: MapId,
+        is_town: bool,
+    ) -> Result<()> {
         let Some(folder) = &self.ground_folder else {
             return Ok(());
         };
@@ -730,7 +739,8 @@ impl<W: Write> Recorder<W> {
             return Ok(());
         }
         self.ground_tries += 1;
-        if ground::find(folder, map.0).is_some() {
+        let is_known = |path: PathBuf| is_town || !matches!(ground::read(&path), Ok((_, true)));
+        if ground::find(folder, map.0).is_some_and(is_known) {
             self.ground_tries = TRIES;
             return Ok(());
         }
@@ -748,7 +758,7 @@ impl<W: Write> Recorder<W> {
         if walkable.complete && walkable.trapezoids.iter().any(is_here) {
             self.ground_tries = TRIES;
             let name = maps::display_name(map);
-            if let Err(error) = ground::write(folder, map.0, name, rounded(&walkable)) {
+            if let Err(error) = ground::write(folder, map.0, name, is_town, rounded(&walkable)) {
                 let text = format!("The ground of the map cannot be written: {error}");
                 let level = "warning".into();
                 self.write(now, What::Message { level, text })?;

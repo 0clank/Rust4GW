@@ -389,6 +389,28 @@ fn ground_that_is_known_or_wrong_is_not_written() {
     assert_eq!(go(at(100.0, 100.0), square()), 1);
 }
 
+#[test]
+fn a_town_gets_a_file_too_but_a_mission_of_the_same_number_counts_more() {
+    let folder = Folder::new("town");
+    let visit = |map: Map, rows: &[&str]| {
+        let map = map.ground(gw_sim::Ground::drawn(rows));
+        let sim = Scenario::new(map).player(Character::new()).start();
+        let (recorder, _) = start(&sim);
+        let mut recorder = recorder.with_ground_in(folder.0.clone());
+        watch(&mut recorder, &sim, ms(8_000));
+        let files = folder.files();
+        assert_eq!(files.len(), 1);
+        let file: serde_json::Value =
+            serde_json::from_slice(&fs::read(&files[0]).unwrap()).unwrap();
+        (file["town"].clone(), file["pieces"][0][2][2].clone())
+    };
+    let town = || Map::outpost(FIELD, at(100.0, 100.0));
+    let mission = || Map::explorable(FIELD, at(100.0, 100.0));
+    assert_eq!(visit(town(), &["##"]), (true.into(), 400.into()));
+    assert_eq!(visit(mission(), &["###"]), (false.into(), 600.into()));
+    assert_eq!(visit(town(), &["##"]), (false.into(), 600.into()));
+}
+
 /// Somebody who only walks is written every 0.2 s, but a hit cannot wait for that.
 #[test]
 fn two_hits_a_tenth_of_a_second_apart_are_seen_as_two() {
