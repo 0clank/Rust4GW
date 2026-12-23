@@ -16,8 +16,9 @@ const COMMON: [&str; 14] = [
     "flag", "unflag", "follow",
 ];
 const ONLY_IN_STEPS: [&str; 5] = ["skill", "bear", "blast", "golem_bomb", "keg_boss"];
-const ONLY_IN_BOTS: [&str; 9] = [
+const ONLY_IN_BOTS: [&str; 10] = [
     "clear",
+    "sweep",
     "blessing",
     "check_vanquished",
     "weapon",
@@ -354,6 +355,9 @@ impl Reader<'_> {
             // Its range is the one for fighting
             "clear" => ActionKind::Clear {
                 at: self.need(fields, "at", Self::point)?,
+            },
+            "sweep" => ActionKind::Sweep {
+                hunt: self.maybe(fields, "hunt", Self::flag).unwrap_or(true),
             },
             "blessing" => {
                 let at = self.need(fields, "at", Self::point);

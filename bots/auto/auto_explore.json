@@ -1,0 +1,16 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Auto Explore",
+	"category": "Auto",
+	"description": "Walks through the whole map you are in: an explorable area, a town or an outpost. Go there yourself, and then press Start. Only foes that come close are fought, and chests stay closed. Your build should work when its skills are simply used from 1 to 8, without combos. Places on another level or behind a closed gate may stay out of reach. The bot stays on the map at the end.",
+	"duration": 60,
+	"max_duration": 180,
+	"free_slots": 5,
+	"start": "here",
+	"party": {"team": "keep"},
+	"fight": {"timeout": 180, "chase": true, "chests": false},
+	"actions": [
+		{"do": "sweep", "hunt": false}
+	]
+}

@@ -133,6 +133,7 @@ impl Stage<'_> {
                     None => walk_and_fight(session, *at, &options),
                 };
             }
+            ActionKind::Sweep { hunt } => return self.sweep(*hunt, &action.fight),
             ActionKind::Wait { time } if self.step.is_some() => {
                 return self.walker()?.wait(session, *time);
             }
