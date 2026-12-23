@@ -13,6 +13,7 @@ use async_channel::Sender;
 use gw_core::{
     ClientId, ClientInfo, Clients, Control, Error, Event, Level, MapId, Result, Session,
 };
+use gw_json::teams::Teams;
 use gw_json::{Choices, Mistake, read_file};
 
 use crate::bots::{self, Found};
@@ -57,7 +58,10 @@ pub struct Job {
     pub clients: SharedClients,
     pub bot: PathBuf,
     pub player: Player,
+    /// Without the teams, which are read when the run begins.
     pub choices: Choices,
+    /// The file of the user's own teams.
+    pub teams: PathBuf,
     pub control: Control,
     /// It follows another run.
     pub is_repeat: bool,
@@ -150,7 +154,16 @@ fn play(job: &Job, time: &Cell<Option<Duration>>, say: &dyn Fn(Duration, News)) 
     // Again, because it can have changed since the list was made. And towns change with the festivals
     let now = SystemTime::now();
     let file = read_file(&job.bot, now).map_err(refuse)?;
-    let bot = (job.player.make)(&file, job.choices).map_err(refuse)?;
+    let mut choices = job.choices.clone();
+    choices.teams = Teams::load(&job.teams).unwrap_or_else(|error| {
+        let event = Event::Message {
+            level: Level::Warning,
+            text: format!("Your own teams are not used: {error}"),
+        };
+        say(Duration::ZERO, News::Reported(event));
+        Teams::default()
+    });
+    let bot = (job.player.make)(&file, choices).map_err(refuse)?;
     let game = job.clients.open(job.client)?;
     if job.control.is_stopped() {
         return Err(Error::Stopped);

@@ -4,6 +4,7 @@
 //! when the run is given up. What an action does is in `action`.
 
 mod action;
+mod party;
 
 use std::time::Duration;
 
@@ -13,14 +14,18 @@ use gw_core::{Difficulty, Error, Event, Instance, MapId, MapState, Result, Sessi
 use gw_engine::{Ended, RunLimit, is_party_wiped};
 
 use crate::format::{Action, ActionKind, Content, Mode, Play};
+use crate::teams::Teams;
 use crate::{File, Mistake};
+use party::{PartyPlan, Places};
 
 /// What the user has chosen and a bot file leaves open.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Choices {
     pub districts: Districts,
     /// For bots with the mode `"user"`.
     pub mode: Difficulty,
+    /// The user's own teams, for bots with the team `"user"`.
+    pub teams: Teams,
 }
 
 /// A bot file that can be played.
@@ -28,6 +33,7 @@ pub struct JsonBot {
     start: MapId,
     mode: Difficulty,
     districts: Districts,
+    party: PartyPlan,
     max_duration: Duration,
     actions: Vec<Action>,
 }
@@ -46,6 +52,7 @@ impl JsonBot {
                         Mode::Hard => Difficulty::Hard,
                     },
                     districts: choices.districts,
+                    party: PartyPlan::new(bot, choices.teams),
                     max_duration: bot.max_duration,
                     actions: actions.clone(),
                 }),
@@ -98,6 +105,7 @@ struct Run<'a> {
     /// The last one the player was in: resigning leads there.
     outpost: MapId,
     wipes: u32,
+    places: Places,
 }
 
 impl<'a> Run<'a> {
@@ -109,6 +117,7 @@ impl<'a> Run<'a> {
             limit: RunLimit::new(session, bot.max_duration),
             outpost: bot.start,
             wipes: 0,
+            places: Places::default(),
         }
     }
 
@@ -129,11 +138,15 @@ impl<'a> Run<'a> {
     /// Goes to where the bot starts, and gives the index of the first action.
     // CampaignStory.au3: CampaignStoryBegin, LuxonMountQinkai.au3: LuxonMountQinkaiSetup
     fn begin(&mut self) -> Result<usize> {
+        self.loaded_map()?;
+        // Nobody should travel for nothing
+        self.bot.party.check_character(self.session)?;
         if let Some(index) = self.begin_here()? {
             return Ok(index);
         }
         travel_to(self.session, self.bot.start, self.bot.districts)?;
         set_difficulty(self.session, self.bot.mode)?;
+        self.places = self.bot.party.set_up(self.session)?;
         Ok(0)
     }
 
@@ -163,6 +176,10 @@ impl<'a> Run<'a> {
         if party.hard_mode != (self.bot.mode == Difficulty::Hard) {
             return Ok(None);
         }
+        let Some(places) = self.bot.party.take_over(self.session)? else {
+            return Ok(None);
+        };
+        self.places = places;
         let name = map_name(map.id);
         self.session
             .info(format!("Already in {name}, going on from there"));

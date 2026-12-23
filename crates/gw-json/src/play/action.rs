@@ -6,13 +6,15 @@
 use std::time::Duration;
 
 use gw_api::npc::{Faction, take_blessing};
+use gw_api::orders::{change_weapon_set, use_hero_skill};
+use gw_api::teams::set_behaviour;
 use gw_api::travel::{exit_to, resign_and_return, travel_to};
 use gw_api::vanquish::check_vanquished;
-use gw_core::{Error, Instance, Position, Result};
+use gw_core::{Error, HeroIndex, Instance, Position, Result, WeaponSet};
 use gw_engine::{Ended, FightOptions, MoveOptions, kill_foes, move_to, walk_and_fight};
 
 use super::{LOOK_AGAIN, Run};
-use crate::format::{self, Action, ActionKind, Fight};
+use crate::format::{self, Action, ActionKind, Fight, HeroTarget};
 
 impl Run<'_> {
     pub(super) fn act(&self, action: &Action) -> Result<Ended> {
@@ -35,6 +37,24 @@ impl Run<'_> {
                 take_blessing(session, *at, faction)?;
             }
             ActionKind::CheckVanquished => check_vanquished(session)?,
+            ActionKind::Weapon { set } => {
+                let wrong = || Error::Failed(format!("there is no weapon set {set}"));
+                change_weapon_set(session, WeaponSet::new(*set).ok_or_else(wrong)?)?;
+            }
+            ActionKind::Behaviour { heroes, behaviour } => {
+                for hero in self.heroes_there(heroes)? {
+                    set_behaviour(session, hero, (*behaviour).into())?;
+                }
+            }
+            ActionKind::HeroSkill { hero, slot, target } => {
+                let missing = || Error::Failed(format!("hero {} is not there", hero.number()));
+                let target = match target {
+                    HeroTarget::Hero => None,
+                    HeroTarget::Player => Some(self.read("the player", || session.player_id())?),
+                };
+                let hero = self.places.find(session, *hero)?.ok_or_else(missing)?;
+                use_hero_skill(session, hero, *slot, target)?;
+            }
             // Found before the run, see `built.rs`
             other => {
                 return Err(Error::Failed(format!(
@@ -44,6 +64,23 @@ impl Run<'_> {
             }
         }
         Ok(Ended::Done)
+    }
+
+    /// Where these heroes really are. Those that are missing are left out.
+    // CampaignStory.au3: CampaignStoryFlag
+    fn heroes_there(&self, named: &[HeroIndex]) -> Result<Vec<HeroIndex>> {
+        let mut there = Vec::new();
+        for hero in named {
+            match self.places.find(self.session, *hero)? {
+                Some(hero) => there.push(hero),
+                None => {
+                    let number = hero.number();
+                    self.session
+                        .warn(format!("Hero {number} is not there and is left out"));
+                }
+            }
+        }
+        Ok(there)
     }
 
     // CampaignStory.au3: CampaignStoryRun. A failed MoveTo is ignored in LuxonMountQinkai.au3: GoToMountQinkai

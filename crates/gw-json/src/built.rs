@@ -1,7 +1,7 @@
 //! What is valid in a file but cannot be played yet. A package that builds a part takes it out here.
 
 use crate::File;
-use crate::format::{Action, ActionKind, Bot, Consumables, Content, Play, Team};
+use crate::format::{Action, ActionKind, Bot, Consumables, Content, Play};
 use crate::mistake::{Mistake, entry};
 
 impl File {
@@ -31,12 +31,7 @@ type Part = (String, String);
 
 // docs/bot-format.md: When each part is built
 fn bot_parts(bot: &Bot) -> Vec<Part> {
-    let team = match bot.party.team {
-        Team::Keep => None,
-        _ => Some("changing the party. Only the team \"keep\" is"),
-    };
     let parts = [
-        ("title", bot.title.is_some(), "showing a title"),
         (
             "faction",
             bot.faction.is_some(),
@@ -47,13 +42,6 @@ fn bot_parts(bot: &Bot) -> Vec<Part> {
             "use",
             bot.consumables != Consumables::default(),
             "using consumables",
-        ),
-        ("player", !bot.player.is_empty(), "checking the character"),
-        ("party.team", team.is_some(), team.unwrap_or_default()),
-        (
-            "party.size",
-            bot.party.size.is_some(),
-            "checking the size of the party",
         ),
         ("fight.loot", bot.fight.loot, LOOT),
         ("fight.chests", bot.fight.chests, CHESTS),
@@ -109,5 +97,8 @@ fn is_built(kind: &ActionKind) -> bool {
             | ActionKind::Clear { .. }
             | ActionKind::CheckVanquished
             | ActionKind::Resign
+            | ActionKind::Weapon { .. }
+            | ActionKind::Behaviour { .. }
+            | ActionKind::HeroSkill { .. }
     )
 }
