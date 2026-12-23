@@ -1396,3 +1396,41 @@ fn a_python_bot_is_played_by_its_program() {
     );
     assert_eq!(window.status(), Status::Finished);
 }
+
+#[test]
+fn a_run_is_recorded_only_if_the_user_wants_it() {
+    let sim = field().start();
+    let bot = plays(|session: &Session| {
+        session.info("Tester 0 has arrived");
+        session.sleep(ms(1_000))
+    });
+    let mut window = Window::open(bot, &[&sim]);
+    window.hub.start();
+    window.hear_until_end();
+    let folder = window.home.0.join("logs/recordings");
+    assert!(!folder.exists());
+
+    window.hub.switch_recording();
+    window.hub.start();
+    window.hear_until_end();
+    let files: Vec<_> = fs::read_dir(&folder).unwrap().collect();
+    assert_eq!(files.len(), 1);
+    let written = fs::read_to_string(files[0].as_ref().unwrap().path()).unwrap();
+    let lines = written
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap());
+    let lines: Vec<serde_json::Value> = lines.collect();
+    let of = |kind| lines.iter().filter(move |line| line["is"] == kind);
+    assert_eq!(lines[0]["bot"], "Mount Qinkai, first group");
+    assert_eq!(of("map").count(), 1);
+    assert_eq!(
+        of("message").next().unwrap()["text"],
+        "<character> has arrived"
+    );
+    assert!(of("places").count() > 0);
+    let last = lines.last().unwrap();
+    assert_eq!(
+        (&last["is"], &last["error"]),
+        (&"end".into(), &serde_json::Value::Null)
+    );
+}

@@ -164,6 +164,8 @@ pub struct Settings {
     /// Write a file for each run.
     // BotsHub.au3: run.debug_log
     pub run_log: bool,
+    /// Record each run: where everybody is, and the skills they use.
+    pub record: bool,
 }
 
 impl Settings {
