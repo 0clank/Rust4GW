@@ -60,7 +60,7 @@ pub fn play(
         session.warn(problem);
     }
     let mut setup = Setup::new(bot, choices);
-    let play = Rc::new(Play::new(session, bot, &setup));
+    let play = Rc::new(Play::new(session, bot, start.variant.clone(), &setup));
     let session = &play.session;
 
     let script = Script::enter(Rc::clone(&play), Arc::clone(&say))?;

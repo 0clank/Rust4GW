@@ -15,6 +15,8 @@ const READ_AGAIN: Duration = Duration::from_millis(50);
 /// Why a walk or fight cannot go on.
 pub(crate) enum Halt {
     MapChanged,
+    /// The caller wants it to end now, see [`Watch::until`].
+    CutShort,
     Error(Error),
 }
 
@@ -31,6 +33,7 @@ pub(crate) fn finish(result: Result<Ended>) -> gw_core::Result<Ended> {
     match result {
         Ok(ended) => Ok(ended),
         Err(Halt::MapChanged) => Ok(Ended::MapChanged),
+        Err(Halt::CutShort) => Ok(Ended::Done),
         Err(Halt::Error(error)) => Err(error),
     }
 }
@@ -56,6 +59,8 @@ pub(crate) struct Watch<'a> {
     pub session: &'a Session<'a>,
     pub map: MapId,
     pub cinematics: Cinematics,
+    /// Once it says yes, a [`Walker`](crate::Walker) ends its way or search.
+    pub until: Option<&'a dyn Fn() -> bool>,
 }
 
 impl<'a> Watch<'a> {
@@ -72,7 +77,16 @@ impl<'a> Watch<'a> {
             session,
             map,
             cinematics,
+            until: None,
         })
+    }
+
+    /// Ends with [`Halt::CutShort`] once `until` says yes.
+    pub fn check_until(&self) -> Result<()> {
+        match self.until {
+            Some(until) if until() => Err(Halt::CutShort),
+            _ => Ok(()),
+        }
     }
 
     /// Reads something, again and again if it fails for a moment.

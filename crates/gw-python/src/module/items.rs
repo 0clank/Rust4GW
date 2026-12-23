@@ -5,13 +5,13 @@ use std::time::Duration;
 use gw_api::consumables::Saved;
 use gw_api::inventory::{self, ALL_BAGS};
 use gw_core::{Command, Error, range};
-use gw_engine::{Exceptions, farm};
+use gw_engine::{Exceptions, Purchase, farm};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
 use super::agents::Agent;
 use super::values::{AgentArgument, Callback, Item, Point, Rarity, Seconds, weapon_set};
-use super::{Play, read, with, with_supplies};
+use super::{Play, Refused, enter, read, with, with_supplies};
 
 const DROP_PAUSE: Duration = Duration::from_millis(500);
 
@@ -71,6 +71,37 @@ pub mod items {
     #[pyfunction]
     fn gold() -> PyResult<u32> {
         with(|play| Ok(read(&play.session, |session| session.gold())?.carried))
+    }
+
+    /// Gold in the storage chest.
+    #[pyfunction]
+    fn stored_gold() -> PyResult<u32> {
+        with(|play| Ok(read(&play.session, |session| session.gold())?.stored))
+    }
+
+    /// Buys a basic material from the trader of the town, until the character has `amount` pieces, for `gold` at most. The gold
+    /// comes out of the storage chest, and what is left of it goes back. Gives how many pieces were bought. Raises Refused if
+    /// only the user can help: too little gold, a price that is too high, no room, or no trader here.
+    #[pyfunction]
+    fn buy_material(material: Item, amount: u32, gold: u32) -> PyResult<u32> {
+        let purchase = Purchase {
+            material: material.0,
+            amount,
+            gold,
+        };
+        let play = enter()?;
+        let bought = gw_engine::buy_material(&play.session, &purchase);
+        bought.map_err(|error| match error {
+            Error::Refused(why) => Refused::new_err(why),
+            error => play.raise(error),
+        })
+    }
+
+    /// Takes a basic material out of the storage chest, until the character has `amount` pieces. They come in stacks, so there
+    /// can be some more. Gives how many came. Only in outposts.
+    #[pyfunction]
+    fn take_from_storage(material: Item, amount: u32) -> PyResult<u32> {
+        with(|play| gw_engine::take_from_storage(&play.session, material.0, amount))
     }
 
     /// Uses one piece of an item. False if there is none. Raises CommandLost if nothing came of it.

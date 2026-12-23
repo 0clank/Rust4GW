@@ -78,6 +78,9 @@ def now() -> float:
 def time_left() -> float:
     """Seconds until the run is given up."""
 
+def variant() -> str | None:
+    """Name of the variant that the user has chosen in the window. None for the bot as it is."""
+
 def check_stop() -> None:
     """Raises Stopped if the user has pressed stop. For long calculations, as all other functions do it too."""
 
@@ -288,8 +291,15 @@ class _Move:
         `DONE`."""
 
     @staticmethod
-    def go_to(to: _Point, fight: bool = True, failures: int = 6, timeout: float = 1200.0) -> Ended:
-        """Goes to a far point and finds the way around walls."""
+    def go_to(
+        to: _Point,
+        fight: bool = True,
+        failures: int = 6,
+        timeout: float = 1200.0,
+        until: Callable[[], Any] | None = None,
+    ) -> Ended:
+        """Goes to a far point and finds the way around walls. `until()` is asked on the way, and during and after each skill: once
+        it says yes, this ends at once as `DONE`."""
 
     @staticmethod
     def run_to(
@@ -362,6 +372,31 @@ class _Fight:
     ) -> Ended:
         """Kills the foes around the player. Those further than `leash_range` from `leash` are left alone. `until()`
         is asked during and after each skill: once it says yes, this ends at once as `DONE`, and picks up nothing."""
+
+    @staticmethod
+    def sweep(
+        first: Sequence[_Point] = (),
+        hunt: bool = True,
+        cover: float | None = None,
+        *,
+        range: float = ...,
+        timeout: float = ...,
+        chase: bool = ...,
+        call_target: bool = ...,
+        flag_heroes: bool = ...,
+        approach_first: bool = ...,
+        loot: bool = ...,
+        chests: bool = ...,
+        leave: Sequence[_Rarity] = ...,
+        also: Sequence[_ItemName] = ...,
+        until: Callable[[], Any] = ...,
+    ) -> Ended:
+        """Searches the whole map, as the action `sweep` of the JSON file does. Goes to the points of `first` before that, as far as
+        a way leads there. Without `hunt` only foes that come close are fought. Ground closer than `cover` counts as seen: 2000, or
+        1000 without `hunt`. `timeout` is for each fight. `until()` is asked on the way, and during and after each skill: once it
+        says yes, this ends at once as `DONE`. The next call on this map then goes on from there: it remembers what was seen, and
+        what is left of `first`. A dead player waits to be revived; raises PartyWiped if that takes two minutes, or at the sixth
+        wipe."""
 
 class _Skills:
     @staticmethod
@@ -538,6 +573,11 @@ class _Travel:
         where this was called."""
 
     @staticmethod
+    def find_exit(at: _Point, map: _MapName) -> None:
+        """Finds the way out of the map to the exit nearest to `at`, for when only that is known, and waits until `map` has loaded.
+        After the script, the party resigns instead of travelling. Raises Error if there is no way."""
+
+    @staticmethod
     def exit_to(at: _Point, map: _MapName) -> None:
         """Walks straight through an exit into another map. The player should be close to it already."""
 
@@ -558,6 +598,22 @@ class _Items:
     @staticmethod
     def gold() -> int:
         """Gold that the character carries. Not what is in the storage chest."""
+
+    @staticmethod
+    def stored_gold() -> int:
+        """Gold in the storage chest."""
+
+    @staticmethod
+    def buy_material(material: _ItemName, amount: int, gold: int) -> int:
+        """Spends the user's gold. Buys a basic material from the trader of the town, ten at a time, until the character has `amount`
+        pieces, for `gold` at most. The gold comes out of the storage chest, and what is left of it goes back. Gives how many
+        pieces were bought. Raises Refused if only the user can help: too little gold, a price that is too high, no room, or no
+        trader that is known here."""
+
+    @staticmethod
+    def take_from_storage(material: _ItemName, amount: int) -> int:
+        """Takes a material out of the storage chest until the character has `amount` pieces. They come in stacks, so there can be
+        some more. Gives how many came, and does not fail if the chest has too few. Only in outposts."""
 
     @staticmethod
     def use_item(item: _ItemName) -> bool:

@@ -167,8 +167,9 @@ impl Walker {
     }
 
     /// From now on, foes are fought like this. The original always chases them, and gives a fight up after 3 minutes.
-    pub fn set_fight(&mut self, fights: FightOptions) {
-        self.fights = fights;
+    /// Gives the options that counted before.
+    pub fn set_fight(&mut self, fights: FightOptions) -> FightOptions {
+        std::mem::replace(&mut self.fights, fights)
     }
 
     /// From now on, the skills of the player are used by these rules.
@@ -213,8 +214,21 @@ impl Walker {
     /// if that takes longer than two minutes, or at the sixth wipe on this map. Fails too if there is no way.
     // CampaignStory.au3: CampaignStoryGoTo
     pub fn go_to(&mut self, session: &Session, to: Position, options: &GoOptions) -> Result<Ended> {
+        self.go_to_until(session, to, options, None)
+    }
+
+    /// The same, but it ends, as done, once `until` says yes. That is asked on the way, and during and after each skill.
+    // AutoSweep.au3: $auto_sweep_goal and $auto_sweep_fight_goal
+    pub fn go_to_until(
+        &mut self,
+        session: &Session,
+        to: Position,
+        options: &GoOptions,
+        until: Option<&dyn Fn() -> bool>,
+    ) -> Result<Ended> {
         finish((|| {
-            let watch = self.on_map(session)?;
+            let mut watch = self.on_map(session)?;
+            watch.until = until;
             self.go(&watch, to, options)
         })())
     }
@@ -244,6 +258,7 @@ impl Walker {
         let mut failures = 0;
         while session.now().saturating_sub(start) < options.timeout {
             self.wait_while_dead(watch)?;
+            watch.check_until()?;
             let me = watch.me()?;
             self.last_seen = me.position;
             let search = self.search_from(&me);
@@ -431,6 +446,7 @@ impl Walker {
             let now = session.now();
             if stops.foes && now.saturating_sub(looked_at) >= LOOK_PAUSE {
                 looked_at = now;
+                watch.check_until()?;
                 let view = watch.look()?;
                 if self.has_foes(&view, Some(search)) || self.is_hunt_due(&view, search, stops) {
                     return Ok(Walked::Interrupted);
@@ -556,7 +572,9 @@ impl Walker {
         let fights = self.fights.clone();
         let mut looter = self.looter.take();
         let is_over = |view: &View| !self.has_foes(view, search);
-        let mut fighter = Fighter::new(watch, &fights).until(&is_over);
+        let mut fighter = Fighter::new(watch, &fights)
+            .until(&is_over)
+            .cut_short(watch.until);
         fighter.left_dead = self.left_dead.clone();
         let fought = match &mut looter {
             Some(looter) => {
@@ -569,9 +587,13 @@ impl Walker {
             }
             None => fighter.kill_foes(None),
         };
+        let was_cut_short = fighter.was_cut_short();
         let left_dead = fighter.left_dead;
         self.looter = looter;
         self.left_dead = left_dead;
+        if was_cut_short && fought.is_ok() {
+            return Err(Halt::CutShort);
+        }
         match fought {
             Ok(Ended::TimeLimit) => {
                 let view = watch.look()?;

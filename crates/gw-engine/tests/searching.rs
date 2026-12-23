@@ -296,3 +296,79 @@ fn chests_are_opened_if_the_looter_wants_to() {
         assert_eq!(opened.is_some(), wants);
     }
 }
+
+/// Whether the player was close to a place, and when first.
+fn visited(sim: &Sim, place: Position) -> Option<std::time::Duration> {
+    let sent = sim.commands().into_iter();
+    let mut moves = sent.filter_map(|(at, command)| match command {
+        Command::Move(to) => Some((at, to)),
+        _ => None,
+    });
+    let near = moves.find(|(_, to)| to.distance_to(place) < 400.0);
+    near.map(|(at, _)| at)
+}
+
+#[test]
+fn a_search_goes_to_some_points_first_and_leaves_out_those_without_a_way() {
+    let sim = scenario(area()).player(fighter()).start();
+    let play = Play::new();
+    let session = play.session(&sim);
+    let mut walker = Walker::start(&session).unwrap();
+    let first = [THIRD, CLOSED, at(300.0, 2_700.0)];
+    let ended = walker.sweep_until(&session, &Sweep::EXPLORE, &first, &mut || Ok(()), None);
+    assert_eq!(ended, Ok(Ended::Done));
+    assert!(play.has_message("No way leads to 13500, 1500"));
+    // The corner of the first room is close to where it begins
+    assert!(visited(&sim, THIRD) < visited(&sim, at(300.0, 2_700.0)));
+}
+
+#[test]
+fn a_search_that_was_cut_short_goes_on_where_it_was() {
+    let sim = scenario(area()).player(fighter()).start();
+    let play = Play::new();
+    let session = play.session(&sim);
+    let mut walker = Walker::start(&session).unwrap();
+    let explore = Sweep::EXPLORE;
+    let is_in_second = || session.player().is_ok_and(|me| me.position.x > 6_000.0);
+    let first = [THIRD];
+    let until = Some(&is_in_second as &dyn Fn() -> bool);
+    let ended = walker.sweep_until(&session, &explore, &first, &mut || Ok(()), until);
+    assert_eq!(ended, Ok(Ended::Done));
+    let cut_at = player(&sim).position;
+    assert!((6_000.0..6_400.0).contains(&cut_at.x), "{cut_at:?}");
+
+    // It is told no points again, but has kept the one that it did not get to
+    let begun = session.now();
+    let ended = walker.sweep(&session, &explore, &mut || Ok(()));
+    assert_eq!(ended, Ok(Ended::Done));
+    assert!(visited(&sim, THIRD).unwrap() < begun + ms(25_000));
+
+    // The one after that begins anew
+    let told = play.messages_with("The search is over").len();
+    assert_eq!(told, 1);
+    let begun = session.now();
+    let ended = walker.sweep(&session, &explore, &mut || Ok(()));
+    assert_eq!(ended, Ok(Ended::Done));
+    assert!(session.now() - begun > ms(30_000));
+}
+
+#[test]
+fn a_fight_on_the_way_can_be_cut_short() {
+    for searches in [true, false] {
+        let map = area().foe(foe(SECOND).health(100_000));
+        let sim = scenario(map).player(fighter()).start();
+        let play = Play::new();
+        let session = play.session(&sim);
+        let mut walker = Walker::start(&session).unwrap();
+        let is_late = || session.now() > ms(30_000);
+        let until = Some(&is_late as &dyn Fn() -> bool);
+        let ended = match searches {
+            true => walker.sweep_until(&session, &Sweep::HUNT, &[], &mut || Ok(()), until),
+            false => walker.go_to_until(&session, SECOND, &GoOptions::default(), until),
+        };
+        assert_eq!(ended, Ok(Ended::Done));
+        assert!(count(&sim, |c| matches!(c, Command::Attack(_))) > 0);
+        assert!(session.now() < ms(33_000), "{:?}", session.now());
+        assert_eq!(living_foes(&sim), 1);
+    }
+}

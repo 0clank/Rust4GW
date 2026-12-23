@@ -330,7 +330,8 @@ pub fn spread_heroes(session: &Session, distance: f32) -> Result<()> {
         send_around(&watch, &view, distance)
     });
     sent.map_err(|halt| match halt {
-        watch::Halt::MapChanged => Error::NotLoaded,
+        // Only a walker is cut short
+        watch::Halt::MapChanged | watch::Halt::CutShort => Error::NotLoaded,
         watch::Halt::Error(error) => error,
     })
 }

@@ -7,7 +7,7 @@ mod common;
 
 use common::*;
 use gw_core::*;
-use gw_engine::{Purchase, buy_material};
+use gw_engine::{Purchase, buy_material, take_from_storage};
 use gw_sim::*;
 
 // GWA2_ID_Maps.au3: ID_EYE_OF_THE_NORTH and its version at Wintersday. GWA2_ID_Items.au3: ID_BONE
@@ -165,4 +165,51 @@ fn another_town_is_refused() {
         .start();
     let result = buy_material(&session(&sim), &bones(10, 1_000));
     assert_refused(result, "no trader is known");
+}
+
+fn stored(sim: &Sim) -> u32 {
+    let panes = [BagIndex::MATERIALS].into_iter().chain(BagIndex::storage());
+    let items = panes.flat_map(|pane| sim.bag(pane).unwrap().map_or(Vec::new(), |bag| bag.items));
+    let bones = items.filter(|(_, item)| item.model == BONE);
+    bones.map(|(_, item)| item.quantity).sum()
+}
+
+#[test]
+fn materials_come_out_of_the_storage_chest_in_stacks() {
+    let sim = town(100)
+        .stores(basic(250))
+        .stores(basic(250))
+        .stores(basic(250))
+        .carries(basic(35))
+        .start();
+    sim.world(|world| world.lose_next_of(2, |command| matches!(command, Command::MoveItem { .. })));
+    assert_eq!(take_from_storage(&session(&sim), BONE, 400), Ok(500));
+    assert_eq!((bought(&sim).0, stored(&sim)), (535, 250));
+    // Enough is there already
+    assert_eq!(take_from_storage(&session(&sim), BONE, 400), Ok(0));
+    // The chest has no more than that
+    assert_eq!(take_from_storage(&session(&sim), BONE, 2_000), Ok(250));
+    assert_eq!((bought(&sim).0, stored(&sim)), (785, 0));
+}
+
+#[test]
+fn materials_stay_in_the_storage_chest_without_room_or_if_the_game_does_nothing() {
+    let sim = town(100).stores(basic(250)).start();
+    sim.world(|world| {
+        world.lose_next_of(u32::MAX, |command| {
+            matches!(command, Command::MoveItem { .. })
+        })
+    });
+    let result = take_from_storage(&session(&sim), BONE, 100);
+    assert!(matches!(result, Err(Error::CommandLost(_))), "{result:?}");
+    assert_eq!(stored(&sim), 250);
+
+    let backpack = BagIndex::new(1).unwrap();
+    let sim = town(100)
+        .bag(backpack, 1)
+        .carries(basic(35))
+        .stores(basic(250))
+        .start();
+    assert_eq!(take_from_storage(&session(&sim), BONE, 100), Ok(0));
+    assert_eq!(stored(&sim), 250);
 }

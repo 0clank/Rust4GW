@@ -56,6 +56,9 @@ const RETRIES: u32 = 2;
 /// After so many failures in a row, a target and the squares around it are skipped.
 const FAILURES: u32 = 3;
 const SKIP_RADIUS: u32 = 3;
+/// The same for the points that come first.
+// EliteTomes.au3: ELITE_TOME_MAX_FAILURES
+const FIRST_FAILURES: u32 = 8;
 /// After this time without anything new, something else is tried.
 const NO_PROGRESS_LIMIT: Duration = Duration::from_secs(60);
 const RESCUE_STEP: Duration = Duration::from_secs(8);
@@ -71,8 +74,12 @@ const TELL_PAUSE: Duration = Duration::from_secs(60);
 /// What a search has seen so far.
 #[derive(Debug, Default)]
 pub(super) struct Swept {
-    /// `None` while no search goes on.
+    /// `None` while there is no search. One that was cut short still sees, but hunts nobody.
     sweep: Option<Sweep>,
+    is_cut_short: bool,
+    /// Where to go before the rest of the map is searched, and how often that has failed for the first of them.
+    first: VecDeque<Position>,
+    first_failures: u32,
     /// The game counts the foes, as this is hard mode.
     is_counted: bool,
     seen: HashSet<CellId>,
@@ -120,18 +127,48 @@ impl Walker {
         sweep: &Sweep,
         between: &mut dyn FnMut() -> Result<()>,
     ) -> Result<Ended> {
-        self.swept = Swept {
-            sweep: Some(*sweep),
-            ..Swept::default()
-        };
-        self.given_up.clear();
-        self.ground.unblock_all();
-        let ended = finish((|| {
-            let watch = self.on_map(session)?;
+        self.sweep_until(session, sweep, &[], between, None)
+    }
+
+    /// The same, but it goes to the points of `first` before it searches the rest, and ends, as done, once `until` says yes.
+    /// That is asked on the way, and during and after each skill. The next search on this map then goes on from there: it
+    /// remembers what was seen, also on the ways in between, and what is left of `first`.
+    // EliteTomes.au3: EliteTomeHunt, AutoSweep.au3: $auto_sweep_goal and $auto_sweep_fight_goal
+    pub fn sweep_until(
+        &mut self,
+        session: &Session,
+        sweep: &Sweep,
+        first: &[Position],
+        between: &mut dyn FnMut() -> Result<()>,
+        until: Option<&dyn Fn() -> bool>,
+    ) -> Result<Ended> {
+        if self.swept.is_cut_short {
+            self.swept.is_cut_short = false;
+            self.swept.sweep = Some(*sweep);
+        } else {
+            self.swept = Swept {
+                sweep: Some(*sweep),
+                first: first.iter().copied().collect(),
+                ..Swept::default()
+            };
+            self.given_up.clear();
+            self.ground.unblock_all();
+        }
+        let result = (|| {
+            let mut watch = self.on_map(session)?;
+            watch.until = until;
             self.search_map(&watch, sweep, between)
-        })());
-        self.swept = Swept::default();
-        ended
+        })();
+        if matches!(result, Err(Halt::CutShort)) {
+            self.swept.is_cut_short = true;
+            self.swept.sweep = Some(Sweep {
+                hunt: false,
+                ..*sweep
+            });
+        } else {
+            self.swept = Swept::default();
+        }
+        finish(result)
     }
 
     fn search_map(
@@ -183,6 +220,7 @@ impl Walker {
                 .into());
             }
             self.wait_while_dead(watch)?;
+            watch.check_until()?;
             if session.now().saturating_sub(told_at) >= TELL_PAUSE {
                 told_at = session.now();
                 session.info(self.seen_so_far(watch, total)?);
@@ -215,6 +253,9 @@ impl Walker {
             off_ground = 0;
 
             if self.hunt(watch, &search)? {
+                continue;
+            }
+            if self.go_to_first(watch, &search)? {
                 continue;
             }
             if self.open_chest(watch, &search)? {
@@ -387,6 +428,44 @@ impl Walker {
         Ok(true)
     }
 
+    /// Goes to the next of the points that come first. False if none is left.
+    // EliteTomes.au3: EliteTomeHunt
+    fn go_to_first(&mut self, watch: &Watch, search: &Search) -> watch::Result<bool> {
+        let Some(&to) = self.swept.first.front() else {
+            return Ok(false);
+        };
+        let session = watch.session;
+        let target = self.ground.nearest_walkable(to, None, NEAR);
+        let Some(target) = target.filter(|&cell| search.is_reached(cell)) else {
+            session.info(format!(
+                "No way leads to {:.0}, {:.0}, leaving that point out",
+                to.x, to.y
+            ));
+            self.next_first();
+            return Ok(true);
+        };
+        let stops = Stops {
+            foes: true,
+            ..Stops::default()
+        };
+        match self.walk_way(watch, search, target, stops)? {
+            Walked::Interrupted => return Ok(true),
+            Walked::Stuck => self.swept.first_failures += 1,
+            Walked::Arrived => self.next_first(),
+        }
+        if self.swept.first_failures >= FIRST_FAILURES {
+            session.info(format!("Could not reach {:.0}, {:.0}", to.x, to.y));
+            self.next_first();
+        }
+        self.note_progress(watch)?;
+        Ok(true)
+    }
+
+    fn next_first(&mut self) {
+        self.swept.first.pop_front();
+        self.swept.first_failures = 0;
+    }
+
     /// Goes to the nearest ground that was not seen. False if no way leads to any.
     // AutoSweep.au3: AutoSweepNearestUnseenReachedCell and AutoSweepTargetFailed
     fn go_to_unseen(&mut self, watch: &Watch, search: &Search) -> watch::Result<bool> {
@@ -397,7 +476,9 @@ impl Walker {
         let session = watch.session;
         let at = self.ground.center(target);
         let length = self.way_length(search, target);
-        if length > LONG_WAY {
+        // What is just out of sight is no long way
+        let cover = self.swept.sweep.map_or(0.0, |sweep| sweep.cover);
+        if length > LONG_WAY.max(1.5 * cover) {
             session.info(format!(
                 "Everything near was seen: going to {:.0}, {:.0}, a way of {length:.0}",
                 at.x, at.y
