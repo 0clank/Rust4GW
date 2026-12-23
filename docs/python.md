@@ -238,7 +238,8 @@ cargo build --release -p gw-python --features interpreter
 
 Build the two separately, as here: then nothing of Python can get into the window.
 
-To run it, Python 3.13 or newer (64 bit) has to be found. To ship it, so that the user installs nothing:
+To run it, Python 3.13 or newer (64 bit) has to be found. The zip of a release brings it, so that the user installs nothing: see
+`release.md`. By hand:
 
 1. Download the "Windows embeddable package (64-bit)" of Python 3.13 from python.org.
 2. Unpack it into the folder that has `rust4gw.exe` and `gw-python.exe`. It brings `python3.dll`, `python313.dll`,
