@@ -8,6 +8,7 @@ pub mod heroes;
 pub mod item_kinds;
 pub mod maps;
 pub mod quests;
+pub mod skills;
 mod table;
 
 pub use generated::attributes::ATTRIBUTES;

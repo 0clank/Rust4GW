@@ -11,5 +11,6 @@ pub mod maps;
 pub mod mods;
 pub mod quests;
 pub mod rarities;
+pub mod skill_info;
 pub mod skills;
 pub mod titles;
