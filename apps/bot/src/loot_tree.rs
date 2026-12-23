@@ -44,10 +44,13 @@ impl Row {
         self.path.len().saturating_sub(1)
     }
 
-    /// Why a click here can lose items. Only for whole sections: below them it would stand in every line.
+    /// Why a click here can lose items. Only for groups, or it would stand in every line.
     pub fn warning(&self) -> Option<&'static str> {
-        let [section] = self.path.as_slice() else {
+        let RowKind::Group { .. } = self.kind else {
             return None;
+        };
+        let [section] = self.path.as_slice() else {
+            return self.is_final().then_some("Gone for good");
         };
         match section.as_str() {
             "Sell items" => Some("Sold items are gone for good"),
