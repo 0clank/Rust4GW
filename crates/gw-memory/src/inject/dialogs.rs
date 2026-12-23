@@ -30,7 +30,7 @@ pub struct DialogAddresses {
 
 const MARKER: [u8; 8] = *b"RUST4GWD";
 /// Change it with every change of the code or of the block.
-const VERSION: u32 = 3;
+const VERSION: u32 = 4;
 
 // The block: marker, version, its own address, how many bytes of the game were replaced, these bytes, then the code
 const REPLACED: u32 = 0x10;
@@ -79,6 +79,9 @@ const ANSWER: u32 = 0x3000_0016;
 /// An NPC opens a shop: kind of the shop, something unknown, agent of the NPC.
 // Py4GW_Reforged_Native: include/GW/common/constants/ui.h kVendorWindow, include/GW/context/ui.h VendorWindowPacket
 const SHOP_WINDOW: u32 = 0x1000_00B5;
+/// The wares of a shop: kind of the shop, how many, and where their numbers are.
+// The same files: kVendorItems, VendorItemsPacket
+const SHOP_WARES: u32 = 0x1000_00B9;
 /// A trader names a price: item, price.
 // The same files: kVendorQuote, VendorQuotePacket
 const SHOP_PRICE: u32 = 0x1000_00BD;
@@ -139,6 +142,9 @@ pub enum ShopMessage {
     Opened {
         agent: u32,
         kind: u32,
+    },
+    Wares {
+        count: u32,
     },
     Price {
         item: u32,
@@ -273,6 +279,7 @@ impl DialogHook {
                     kind: field(1)?,
                     agent: field(3)?,
                 },
+                SHOP_WARES => ShopMessage::Wares { count: field(2)? },
                 _ => ShopMessage::Price {
                     item: field(1)?,
                     price: field(2)?,
@@ -452,6 +459,8 @@ fn detour(
 
     a.set_label(&mut other)?;
     a.cmp(eax, SHOP_WINDOW as i32)?;
+    a.je(shop)?;
+    a.cmp(eax, SHOP_WARES as i32)?;
     a.je(shop)?;
     a.cmp(eax, SHOP_PRICE as i32)?;
     a.jne(no_shop)?;

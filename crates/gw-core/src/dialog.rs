@@ -74,6 +74,8 @@ pub enum ShopEvent {
         npc: Option<AgentId>,
         kind: ShopKind,
     },
+    /// So many wares are in the shop.
+    Wares { count: u32 },
     /// A trader has named the price for one piece, or for ten of a basic material, to whoever asked.
     Price { item: ItemId, price: u32 },
 }

@@ -223,6 +223,30 @@ impl<M: CodeMemory> GameClient<M> {
         hook.as_ref().map(|_| ()).map_err(Error::clone)
     }
 
+    /// How many wares the shop has that was opened last. `None` if the game has not said it, or more than once.
+    fn ware_count(&self) -> Option<u32> {
+        let dialogs = self.dialogs.borrow();
+        let Some(Ok(hook)) = &*dialogs else {
+            return None;
+        };
+        let told = hook.shops(&self.memory, 0).ok()?.last;
+        let opened = |told: &[ShopMessage]| {
+            let is_opened = |it: &ShopMessage| matches!(it, ShopMessage::Opened { .. });
+            told.iter().rposition(is_opened)
+        };
+        let count = |told: &[ShopMessage]| {
+            let mut counts = told.iter().filter_map(|it| match it {
+                ShopMessage::Wares { count } => Some(*count),
+                _ => None,
+            });
+            counts.next().filter(|_| counts.next().is_none())
+        };
+        let last = opened(&told)?;
+        // It is not known which of both comes first
+        let before = opened(&told[..last]).map_or(0, |place| place + 1);
+        count(&told[last..]).or_else(|| count(&told[before..last]))
+    }
+
     // What the values are: Py4GW_Reforged_Native, include/GW/common/stoc.h GenericValue, GenericValueTarget, GenericFloat,
     // GenericModifier
     fn read_fight_news(&self, after: Option<u32>) -> Result<Option<FightNews>> {
@@ -474,7 +498,7 @@ impl<M: CodeMemory> Game for GameClient<M> {
     }
 
     fn wares(&self) -> Result<Vec<Item>> {
-        self.read_wares()
+        self.read_wares(self.ware_count())
     }
 
     fn trader_ware(&self, model: ModelId) -> Result<Option<Item>> {
@@ -521,6 +545,7 @@ impl<M: CodeMemory> Game for GameClient<M> {
                 npc: Some(AgentId(agent)).filter(|agent| agent.0 != 0),
                 kind: ShopKind::from_id(kind),
             },
+            ShopMessage::Wares { count } => ShopEvent::Wares { count },
             ShopMessage::Price { item, price } => ShopEvent::Price {
                 item: ItemId(item),
                 price,

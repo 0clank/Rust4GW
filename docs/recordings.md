@@ -30,10 +30,10 @@ A file has one JSON object for each line. `t` is the time in milliseconds since 
 | `hero_worn` | Once for each own hero on each map: the items it wears and holds, like `worn`, and the numbers of those in its hands. In a real run it had all five pieces of armor |
 | `hit` | The server says that `agent` lost or got health and who did it (`by`): `name` such as `damage`, `critical` or `armor_ignoring`, `part` of the most health (below 0 is damage), the same in `points` if the most health is known. It came `ago` ms before `t`. In a real run the hits on the player added up exactly to the lost health |
 | `told` | Another message of the server about a fight: `agent`, `target` if there is one, `name` such as `attack_started`, `attack_failed` (blocked or missed), `interrupted`, `knocked_down` or `effect_added`, and its `value`. Without `name` it is not known what `id` means |
-| `projectile` | An arrow, a spear, or what a skill or a wand throws has left `agent` for `x`, `y`. `attack` says whether it comes from an attack with the weapon. The third number of `kind` seems to go with the skill |
+| `projectile` | An arrow, a spear, or what a skill or a wand throws has left `agent` for `x`, `y`. `attack` says whether it comes from an attack with the weapon. The second number of `kind` is the time of the flight in seconds, as the bits of an f32, and the third one seems to go with the skill or weapon |
 | `effect_at` | Something is shown at a place, such as where a skill for an area lands: `agent`, `x`, `y`, `p` level of the ground, `effect` (not the number of a skill) |
 | `dropped` | An item lies on the ground: `model`, `kind`, `rarity`, `quantity`, place, `owner`, `mods` |
-| `vanquish` | Foes that are dead and those left on the whole map, when that changes |
+| `vanquish` | Foes that are dead and those left, when that changes. The game counts only foes that it has already met: `left` begins small and grows on the way |
 | `adrenaline` | Of the eight skills of a member of the party, when it changes |
 | `missed` | So many of these messages were lost |
 | `morale` | Death penalty or bonus of a member of the party |
@@ -43,7 +43,7 @@ A file has one JSON object for each line. `t` is the time in milliseconds since 
 | `target`, `died`, `revived` | |
 | `name` | The name of an NPC, in the language of the game |
 | `talk` | An NPC shows a page of its dialog: its `text`, the `offers` with number and text, and `after`, the answer that led there |
-| `shop` | An NPC has opened its shop: `kind` such as `merchant`, `trader`, `collector` or `crafter`, and its `wares` with name, model, value and number of pieces |
+| `shop` | An NPC has opened its shop: `kind` such as `merchant`, `trader`, `collector` or `crafter`, and its `wares` with name, model, value and number of pieces. `counts` is what the game has said about their number. Without wares they could not be read |
 | `price` | A trader has named the price of one of its wares, by the number of the item |
 | `step`, `message`, `dialog`, `chest`, `user` | What the bot reports |
 | `end` | Why the run has failed, or `null` |
@@ -53,7 +53,7 @@ effects is written at once, and steps 5 times in a second. Health is written at 
 server is heard: then once in a second, but the first loss and death still at once. All others are written once in a second. In outposts only the own party and the NPCs are recorded.
 
 Names, dialogs and shops come from the messages of the game to its own window, so an NPC has only the pages and wares that were
-opened. Not tried in the game yet: names, shops and prices.
+opened. Not yet right in the game: shops and prices.
 
 To hear the server, a recording changes a table in the game, which stays so until the game is closed. If that is not possible, a
 `message` says why, and the recording goes on without `hit` and `told`. Then each drop of `h` is a hit, but two within 0.1 s look

@@ -414,15 +414,19 @@ fn shops_and_prices_are_noted_apart_from_the_dialogs() {
         kind: 0xC,
     };
     assert_eq!((first.count, first.last), (1, vec![opened]));
+    // 25 wares
+    send(&game, 0x1000_00B9, [0xC, 25, STRUCTURE]);
+    let wares = hook.shops(&game, 1).unwrap();
+    assert_eq!(wares.last, [ShopMessage::Wares { count: 25 }]);
     for price in 0..70 {
         send(&game, 0x1000_00BD, [9, price, 0]);
     }
     let price = |price| ShopMessage::Price { item: 9, price };
-    let all = hook.shops(&game, 1).unwrap();
-    assert_eq!((all.count, all.last.len()), (71, 64));
+    let all = hook.shops(&game, 2).unwrap();
+    assert_eq!((all.count, all.last.len()), (72, 64));
     assert_eq!(all.last[0], price(6));
-    let last = hook.shops(&game, 70).unwrap();
+    let last = hook.shops(&game, 71).unwrap();
     assert_eq!(last.last, [price(69)]);
-    assert_eq!(hook.shops(&game, 71).unwrap().last, []);
+    assert_eq!(hook.shops(&game, 72).unwrap().last, []);
     assert_eq!(hook.read(&game).unwrap().count, 0);
 }
