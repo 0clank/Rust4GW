@@ -863,9 +863,6 @@ impl Hub {
         if bot.campaign.is_some() && client.character.is_none() {
             return Some("A campaign needs a character in the game.");
         }
-        if self.settings.game == GameChoice::Real && !self.parts.player.plays_real_game {
-            return Some("This version plays bots only on the simulated game.");
-        }
         None
     }
 

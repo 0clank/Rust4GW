@@ -162,7 +162,8 @@ On 2026-12-23, commit 4b1546f, in an outpost:
 - `--repeat 5`: 198 actions worked, 0 failed.
 - The game stayed stable. Its memory went from about 355 to 364 MB in this time. Watch this in a longer run.
 
-Open: using a skill, map changes while commands are sent, starting the program again in the middle, and 30 minutes.
+Open: using a skill, map changes while commands are sent, starting the program again in the middle, and 30 minutes. The user
+chose to go straight to a first bot, `bots/farms/minotaurs_first_try.json`, which uses skills and changes the map twice.
 
 ## Only the game can show
 
