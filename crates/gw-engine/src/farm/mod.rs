@@ -17,7 +17,9 @@ pub use running::{
     ThroughOptions, WayOut, aggro, approach, enter_mission, leave_outpost, run_through, run_to,
     use_object,
 };
-pub use skills::{force_skill, use_hero_skill, use_skill, use_skill_with, use_when_recharged};
+pub use skills::{
+    force_skill, start_skill, use_hero_skill, use_skill, use_skill_with, use_when_recharged,
+};
 pub use unstuck::Unstuck;
 
 use foes::foes_among;
