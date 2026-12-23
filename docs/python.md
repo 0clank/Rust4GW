@@ -1,7 +1,8 @@
 # Python bots
 
 A bot that has to make its own decisions is a Python script next to its JSON file. Everything else is better written in JSON:
-see `bot-format.md`. The first one is `bots/farms/minotaurs.py`.
+see `bot-format.md`. `bots/farms/minotaurs.py` is a simple one that lets the party fight. `drake_flesh.py`, `dragon_moss.py`
+and `mantids.py` next to it use each skill at its moment, also those of a hero.
 
 **A script can do anything on your computer that you can do.** Only run scripts from people you trust.
 
