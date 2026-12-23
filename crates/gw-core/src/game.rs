@@ -62,6 +62,9 @@ pub trait Game: Send {
     /// How many can be in a party on this map. `None` if the game does not say.
     fn party_limit(&self, map: MapId) -> Result<Option<u32>>;
 
+    /// A cinematic plays on the map. The maps that exist only for one do not always say so.
+    fn cinematic(&self) -> Result<bool>;
+
     /// Hands a command to the game. `Ok` means that it was handed over, not that it happened.
     fn send(&self, command: &Command) -> Result<()>;
 }

@@ -137,6 +137,10 @@ impl Game for Sim {
         self.lock().read_party_limit(map)
     }
 
+    fn cinematic(&self) -> Result<bool> {
+        self.lock().read_cinematic()
+    }
+
     fn send(&self, command: &Command) -> Result<()> {
         self.lock().receive(command)
     }

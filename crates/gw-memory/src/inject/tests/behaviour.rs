@@ -1,6 +1,6 @@
 //! Installs the hook and lets the main loop of a made-up game run through it.
 
-use gw_core::{AgentId, AttributeId, Command, Member, Position, SkillSlot, WeaponSet};
+use gw_core::{AgentId, AttributeId, Command, HeroIndex, Member, Position, SkillSlot, WeaponSet};
 
 use std::sync::atomic::Ordering;
 
@@ -123,6 +123,13 @@ fn each_handler_calls_its_function_and_leaves_the_stack_as_it_was() {
     let lower = Command::DecreaseAttribute { of, attribute };
     send(&game, &mut hook, &lower);
 
+    let of_hero = Command::UseHeroSkill {
+        hero: HeroIndex::new(2).unwrap(),
+        slot: SkillSlot::new(3).unwrap(),
+        target: Some(AgentId(0x77)),
+    };
+    send(&game, &mut hook, &of_hero);
+
     let run = |function: u32, arguments: &[u32]| {
         let calls = round(&game);
         assert_eq!(calls.len(), 1);
@@ -139,6 +146,8 @@ fn each_handler_calls_its_function_and_leaves_the_stack_as_it_was() {
     // Agent, attribute
     run(ADDRESSES.increase_attribute, &[0x51, 0x2C]);
     run(ADDRESSES.decrease_attribute, &[0x51, 0x2C]);
+    // Hero, skill from 0, target
+    run(ADDRESSES.use_hero_skill, &[0x62, 2, 0x77]);
     assert_eq!(round(&game), []);
 }
 

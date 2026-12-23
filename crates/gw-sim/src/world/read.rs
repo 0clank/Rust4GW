@@ -95,6 +95,11 @@ impl World {
         Ok(late.map_or(self.factions, |view| view.factions))
     }
 
+    pub(crate) fn read_cinematic(&self) -> Result<bool> {
+        self.check(Value::Cinematic)?;
+        Ok(self.cinematic.is_some())
+    }
+
     pub(crate) fn read_walkable(&self) -> Result<Walkable> {
         let map = self.map_with_ground()?;
         let mut walkable = map.1.walkable();

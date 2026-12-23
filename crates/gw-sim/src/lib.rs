@@ -54,6 +54,7 @@
 //! - **Teams and builds:** in outposts, unlocked heroes can be added up to the party limit of the map, and builds changed.
 //!   Ranks cost attribute points, and a new second profession clears the attributes of the old one. Heroes do not use skills
 //!   by themselves that are switched off. A skill that nobody had at the start does nothing.
+//! - **Cinematics** stop everyone on the map until they end or are skipped. They cannot be skipped at once.
 //! - **Sight:** foes and NPCs further away than the compass shows are not in the list of agents.
 //!
 //! # What is not

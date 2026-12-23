@@ -34,7 +34,7 @@ const JUMP: u8 = 0xE9;
 /// Marks a client that this program has modified. The one of the original is `GWA2RAPI`.
 const MARKER: [u8; 8] = *b"RUST4GW!";
 /// Change it with every change of the code or of the block.
-const VERSION: u32 = 2;
+const VERSION: u32 = 3;
 
 // The block: marker, version, its own address, the original code of the game, then the code. `CODE` has to stay the same in
 // all versions, because a restarted program follows the jump to the code and finds the marker before it.
@@ -113,6 +113,7 @@ pub struct HookAddresses {
     pub packet_location: Address,
     pub packet_send: Address,
     pub use_skill: Address,
+    pub use_hero_skill: Address,
     pub change_target: Address,
     pub move_to: Address,
     pub action: Address,
@@ -131,6 +132,7 @@ impl HookAddresses {
             packet_location: commands.packet_location.clone(),
             packet_send: commands.packet_send.clone(),
             use_skill: commands.use_skill.clone(),
+            use_hero_skill: commands.use_hero_skill.clone(),
             change_target: commands.change_target.clone(),
             move_to: commands.move_to.clone(),
             action: commands.action.clone(),
@@ -144,6 +146,7 @@ impl HookAddresses {
     pub fn missing(&self) -> Vec<MemoryError> {
         let functions = [
             &self.use_skill,
+            &self.use_hero_skill,
             &self.change_target,
             &self.move_to,
             &self.action,
@@ -170,6 +173,9 @@ impl HookAddresses {
             }
             Handler::UseSkill => {
                 self.use_skill.get()?;
+            }
+            Handler::UseHeroSkill => {
+                self.use_hero_skill.get()?;
             }
             Handler::ChangeTarget => {
                 self.change_target.get()?;

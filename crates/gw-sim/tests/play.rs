@@ -803,6 +803,25 @@ fn the_ground_is_read_with_the_exits_and_its_mark_shows_changes() {
     assert!(matches!(sim.walkable(), Err(Error::Unreadable(_))));
 }
 
+#[test]
+fn a_cinematic_stops_everyone_until_it_is_skipped() {
+    let sim = Scenario::new(Map::explorable(FIELD, at(0.0, 0.0))).start();
+    let session = play(&sim);
+    session.send(walk(1_000.0, 0.0)).unwrap();
+    session.sleep(ms(500)).unwrap();
+    sim.world(|world| world.play_cinematic(ms(60_000)));
+    let stopped_at = session.player().unwrap().position;
+    // Too early
+    session.send(Command::SkipCinematic).unwrap();
+    session.sleep(ms(2_000)).unwrap();
+    assert_eq!(session.cinematic(), Ok(true));
+    assert_eq!(session.player().unwrap().position, stopped_at);
+    session.send(Command::SkipCinematic).unwrap();
+    session.sleep(ms(5_000)).unwrap();
+    assert_eq!(session.cinematic(), Ok(false));
+    assert_eq!(session.player().unwrap().position, at(1_000.0, 0.0));
+}
+
 /// Goes from foe to foe. The window shows this scenario, so it has to be possible to win it.
 #[test]
 fn the_demo_can_be_played_to_the_end() -> Result<()> {
