@@ -12,6 +12,7 @@ use gw_json::teams::Teams;
 use gw_json::{
     Allowed, Campaign, Choices, GeneralOptions, ItemChoices, Progress, ProgressFile, template,
 };
+use gw_record::route::OWN_BOTS;
 
 use crate::bots::{BotFile, BotState, Found};
 use crate::builds::Builds;
@@ -29,8 +30,10 @@ use crate::whispers::Seen;
 use crate::wiki::{Fetch, Skills};
 use crate::worker::{CampaignJob, Job, Message, News, SharedClients, Workers};
 
+mod by_hand;
 mod teams;
 
+pub use by_hand::{Question, Stage};
 pub use teams::{MemberRow, Place};
 
 /// What the window is made from.
@@ -60,6 +63,7 @@ pub struct Hub {
     /// The client whose items are being looked at.
     looks_at_items: Option<ClientId>,
     team_page: teams::Page,
+    by_hand: by_hand::Page,
     /// The loot settings that are chosen, once their page was opened.
     loot: LootEditor,
     settings_problem: Option<String>,
@@ -513,10 +517,14 @@ impl Hub {
         let (messages, received) = async_channel::unbounded();
         let (settings, settings_problem) = settings::load(&parts.home);
         let mut hub = Self {
-            bot: settings
-                .last_bot
-                .as_ref()
-                .map(|bot| parts.home.join("bots").join(bot)),
+            bot: settings.last_bot.as_ref().map(|bot| {
+                // See `key_of`
+                let folder = match bot.starts_with(OWN_BOTS) {
+                    true => parts.home.clone(),
+                    false => parts.home.join("bots"),
+                };
+                folder.join(bot)
+            }),
             parts,
             workers: Workers {
                 messages,
@@ -532,6 +540,7 @@ impl Hub {
             skills: Skills::default(),
             looks_at_items: None,
             team_page: teams::Page::default(),
+            by_hand: by_hand::Page::default(),
             loot: LootEditor::default(),
             settings_problem,
             progress: Progress::default(),
@@ -573,7 +582,11 @@ impl Hub {
                 self.teams_read(old.teams);
                 self.read_progress();
                 self.load_skills();
+                if std::mem::take(&mut self.by_hand.read_again) {
+                    self.read_bots();
+                }
             }
+            Message::ByHand(news) => self.hear_by_hand(news),
             Message::Items { client, lines } => {
                 self.looks_at_items = None;
                 if let Some(client) = self.client_mut(client) {
@@ -980,13 +993,17 @@ impl Hub {
     pub fn select_bot(&mut self, path: &Path) {
         self.bot = Some(path.into());
         self.asks_to_clear = false;
+        self.answer_no();
         self.read_progress();
         self.load_skills();
     }
 
-    /// The bot as the settings call it.
+    /// The bot as the settings call it. Those of the user are named with their folder.
     fn key_of(&self, bot: &Path) -> Option<String> {
-        let path = bot.strip_prefix(self.bots_folder()).ok()?;
+        let path = match bot.starts_with(self.own_bots()) {
+            true => bot.strip_prefix(&self.parts.home).ok()?,
+            false => bot.strip_prefix(self.bots_folder()).ok()?,
+        };
         let parts = path.iter().map(|part| part.to_str());
         Some(parts.collect::<Option<Vec<_>>>()?.join("/"))
     }
@@ -1093,7 +1110,8 @@ impl Hub {
     pub fn read_bots(&mut self) {
         if !self.is_reading {
             self.is_reading = true;
-            self.workers.read_bots(self.bots_folder(), self.conf());
+            let folders = vec![self.bots_folder(), self.own_bots()];
+            self.workers.read_bots(folders, self.conf());
         }
     }
 
@@ -1286,6 +1304,9 @@ impl Hub {
         if client.is_running() {
             return Some("A bot is running on this client.");
         }
+        if self.is_recorded(client.id) {
+            return Some("You are recording on this client.");
+        }
         if client.is_closed {
             return Some("This game client was closed.");
         }
@@ -1331,9 +1352,9 @@ impl Hub {
         };
         self.play(client, next);
 
-        let last = path.strip_prefix(self.bots_folder()).ok();
-        if self.settings.last_bot.as_deref() != last {
-            self.settings.last_bot = last.map(Path::to_owned);
+        let last = self.key_of(&path).map(PathBuf::from);
+        if self.settings.last_bot != last {
+            self.settings.last_bot = last;
             self.save();
         }
     }
@@ -1354,6 +1375,9 @@ impl Hub {
     }
 
     fn play(&mut self, id: ClientId, next: Next) {
+        if self.is_recorded(id) {
+            return;
+        }
         let control = Control::new();
         if next.is_taken_over {
             control.take_over();
@@ -1645,17 +1669,20 @@ impl Hub {
     }
 
     pub fn is_anything_running(&self) -> bool {
-        self.clients.iter().any(Client::is_running)
+        self.clients.iter().any(Client::is_running) || self.is_recording()
     }
 
-    /// Whether the window should wait before it closes: a bot is running, or a client does not draw its game yet.
+    /// Whether the window should wait before it closes: a bot is running, a recording is not saved, or a client does not draw its game yet.
     pub fn is_busy(&self) -> bool {
-        self.is_anything_running() || self.clients.iter().any(Client::needs_drawing)
+        self.is_anything_running()
+            || self.has_unsaved_recording()
+            || self.clients.iter().any(Client::needs_drawing)
     }
 
     /// Before the window closes.
     pub fn stop_all(&mut self) {
         self.show_all();
+        self.close_recording();
         for control in self.clients.iter().filter_map(Client::active) {
             control.stop();
         }

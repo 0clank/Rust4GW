@@ -23,6 +23,7 @@ impl HubView {
         page()
             .child(about(bot))
             .children(self.variants(bot, cx))
+            .children(self.delete_bot(cx))
             .when(bot.campaign.is_some(), |page| page.child(self.side(cx)))
     }
 

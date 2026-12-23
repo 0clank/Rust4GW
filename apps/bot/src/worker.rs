@@ -23,6 +23,7 @@ use gw_json::{
 use gw_python::{Played, Said, Start};
 
 use crate::bots::{self, Found};
+use crate::by_hand::ByHand;
 use crate::import::{Imported, read_party};
 use crate::player::Player;
 use crate::recording::Recording;
@@ -64,6 +65,8 @@ pub enum Message {
         command: Command,
         result: Result<()>,
     },
+    /// Something about the recording of what the user plays.
+    ByHand(ByHand),
     /// Something about a skill.
     Skill(Loaded),
     /// All of one request are done, loaded or not.
@@ -157,10 +160,10 @@ impl Workers {
         });
     }
 
-    pub fn read_bots(&self, folder: PathBuf, conf: PathBuf) {
+    pub fn read_bots(&self, folders: Vec<PathBuf>, conf: PathBuf) {
         self.work("bots", move || {
-            let look = || {
-                let mut found = bots::find(&folder, SystemTime::now());
+            let look = move || {
+                let mut found = bots::find_in(folders, SystemTime::now());
                 match Teams::load(&conf.join(TEAMS_FILE)) {
                     Ok(teams) => found.teams = teams,
                     Err(error) => {
@@ -587,7 +590,7 @@ fn play_script(
     })
 }
 
-fn crashed(panic: &(dyn Any + Send)) -> Error {
+pub fn crashed(panic: &(dyn Any + Send)) -> Error {
     let text = panic.downcast_ref::<&str>().copied();
     let text = text.or_else(|| panic.downcast_ref::<String>().map(String::as_str));
     Error::Failed(format!("crashed: {}", text.unwrap_or("no reason given")))

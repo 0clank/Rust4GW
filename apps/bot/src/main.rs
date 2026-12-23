@@ -6,6 +6,7 @@
 mod bots;
 mod builds;
 mod builds_view;
+mod by_hand;
 mod hub;
 mod import;
 mod list;
@@ -14,6 +15,7 @@ mod loot_tree;
 mod loot_view;
 mod pages;
 mod player;
+mod record_view;
 mod recording;
 mod runlog;
 mod search;
