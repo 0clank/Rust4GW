@@ -21,8 +21,11 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 | E1 Pathfinding | merged, not tried in the game | `main` | |
 | E2 Teams and builds | merged, not tried in the game | `main` | |
 | E3a Items: reading, loot, chests, consumables, gold | merged, not tried in the game | `main` | |
-| E3b Storage, selling, salvage | running | | |
-| E4 Campaign steps, party in bot files | running | | part of it E3a |
+| E3b Storage, selling, salvage | merged, not tried in the game, not used by a bot yet | `main` | |
+| E4 Campaign steps, party, loot and consumables in all bots | merged, not tried in the game | `main` | |
+| W1 Inventory runs and variants in the player and the window | running | | |
+| P2 More functions for scripts, first farms | running | | |
+| F1 List of all bots: JSON or script, what is missing | running | | |
 | P1 Python module, farm Minotaurs | merged, not tried in the game or on Windows | `main` | |
 
 ## Gates
@@ -52,7 +55,7 @@ Ported as it is, unless noted.
 - The scan never compares a byte that did not match as a new beginning, so `56 8B` is not found in `56 56 8B`.
 - Only the first place of an assertion text counts, even inside a longer text. `frame` is the likeliest to go wrong.
 - `$MAP_IDS` and `$QUEST_IDS` list some names twice, so one map and eight quests have no display name.
-- 20 upgrade patterns in `Utils-Items_Modstructs.au3` have 7 digits instead of 8. Check them before the loot package.
+- 20 upgrade patterns in `Utils-Items_Modstructs.au3` have 7 digits instead of 8, so they never match. See decision 84.
 - Some materials and shields share an item ID, such as 942. Loot cannot go by the ID alone.
 
 - `ScanForCharname`, second pattern: 6 bytes long, but the pointer is read at +4. If the character name is missing, look here first.
@@ -67,6 +70,9 @@ Ported as it is, unless noted.
 - `MinotaursFarm` reports a wrong party size and plays on.
 - `GetItemReq` never looks at the last modifier. `EL_TONIC_ARRAY` is empty, so everlasting tonics are never recognised.
 - "Superb Charr Carving" has no entry in the default loot file. The file says "Lunar Token", the code "Lunar Tokens".
+- `HasItemsToSalvage` ignores `@salvage.trophies.nothing`, so the original travels for nothing.
+- `FindKit` also searches the storage, and `BuyInTown` can put new kits into the storage.
+- `StartSalvageWithKit` and `SafeEnqueue` can loop for ever. Amounts and prices are not checked after a sale.
 - `unflag` in campaign steps ignores `heroes` and calls everyone back (D3).
 
 ## For the user to confirm
@@ -166,6 +172,12 @@ For phase 3 (`read_game` shows builds and the party limit without changing anyth
 
 - Whether bags, items on the ground, gold, effects and morale are read correctly, and the commands for items, chests, gold and
   faction work. Whether opening a chest again is harmless.
+
+- Dialogs that NPCs offer, hero skills, skipping cinematics, and whether a carried bundle reads as weapon type 0.
+- The special parts of the EotN steps: levers, bear form, kegs, golem.
+- **Selling and salvage destroy items for good.** Run the dry run (`gw_engine::plan`) first and compare it with the bags, then try
+  single cheap items. Open: what `Equipped` says for weapon sets that are not in hand, whether trophies can be salvaged, the
+  confirmation when salvaging gold and purple items, and where the merchants stand.
 
 For phase 4:
 
