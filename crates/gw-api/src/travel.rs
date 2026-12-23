@@ -186,6 +186,31 @@ pub fn exit_to(session: &Session, at: Position, map: MapId) -> Result<()> {
     )))
 }
 
+/// Walks straight through an exit, wherever it leads, and gives the map behind it. The player should be close to it already,
+/// with nothing in the way. An exit into another part of the same map does not count: see [`exit_to_part`].
+// TitleTour.au3: TitleTourTakeExit, TitleTourPushThrough
+pub fn take_exit(session: &Session, at: Position) -> Result<MapId> {
+    let from = loaded_map(session)?;
+    session.info(format!("Taking an exit of {}", map_name(from.id)));
+    for _ in 0..PUSHES {
+        if push_out(session, at, &from)? {
+            let is_new = |now: &MapState| (now.id, now.instance) != (from.id, from.instance);
+            arrive(
+                session,
+                "the map behind the exit",
+                LOADING_LIMIT,
+                SETTLE,
+                is_new,
+            )?;
+            return Ok(read_patiently(session, || session.map())?.id);
+        }
+    }
+    Err(Error::Failed(format!(
+        "the player did not get out through the exit at {}, {}",
+        at.x, at.y
+    )))
+}
+
 /// The player is in another part of the map once it is farther than this from the exit. Walking through does not get it there.
 // Voltaic.au3: VoltaicFarmLoop, with $RANGE_SPIRIT
 const OTHER_PART: f32 = range::SPIRIT;
@@ -572,6 +597,17 @@ mod tests {
         let sim = Scenario::new(gate()).map(field()).start();
         exit_to(&play(&sim), Position::new(250.0, 0.0), FIELD).unwrap();
         assert_eq!(where_is(&sim), (FIELD, true));
+    }
+
+    #[test]
+    fn an_exit_is_taken_without_knowing_where_it_leads() {
+        let sim = Scenario::new(gate()).map(field()).start();
+        sim.world(|world| world.lose_next(1));
+        assert_eq!(take_exit(&play(&sim), EXIT), Ok(FIELD));
+        assert!(play(&sim).player().is_ok());
+        // From here none leads back
+        let error = take_exit(&play(&sim), EXIT).unwrap_err();
+        assert!(matches!(error, Error::Failed(_)), "{error}");
     }
 
     #[test]
