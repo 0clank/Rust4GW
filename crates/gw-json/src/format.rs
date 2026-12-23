@@ -8,6 +8,7 @@ use gw_core::{
 };
 use gw_data::{Hero, TitleId};
 
+use crate::equipment::Equipment;
 use crate::template::Template;
 
 /// What is in a file.
@@ -43,6 +44,8 @@ pub struct Bot {
     pub party: PartySetup,
     /// Defaults for the actions, which have them already.
     pub fight: Fight,
+    /// Each run is recorded, whatever the user has set.
+    pub record: bool,
     pub variants: Vec<Variant>,
     pub play: Play,
 }
@@ -125,8 +128,8 @@ pub struct Player {
     pub build: Option<Build>,
     /// 1 to 4.
     pub weapon_set: Option<u8>,
-    /// Only to be shown.
-    pub equipment: Option<String>,
+    /// Only to be shown, and for simulated fights.
+    pub equipment: Option<Equipment>,
 }
 
 /// A template code that can be read.

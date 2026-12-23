@@ -2,6 +2,17 @@
 
 The program is derived from [BotsHub](https://github.com/0clank/BotsHub), Apache 2.0, see `LICENSE`.
 
+## Guild Wars Wiki
+
+What `world/world.db` says about levels, foes, areas, skills and gear, in the tables without `seen`, is from the
+[Guild Wars Wiki](https://wiki.guildwars.com). Foes, areas and skills name their page.
+
+## Py4GW_Reforged_Native
+
+Where the game keeps its functions for the messages of the server, and what the messages about fights hold
+(`crates/gw-memory/src/inject/fights.rs`, `crates/gw-core/src/fight.rs`), is from the source of
+[Py4GW_Reforged_Native](https://github.com/apoguita/Py4GW_Reforged_Native), Apache 2.0. No code was taken from it.
+
 ## GWToolboxpp
 
 The squares of the world map that can be uncovered (`crates/gw-data/src/generated/cartography.rs`) are from

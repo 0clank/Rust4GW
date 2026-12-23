@@ -3,14 +3,14 @@
 	"version": 1,
 	"name": "Kappa",
 	"category": "Farms",
-	"description": "Kills the kappas in The Undercity. Needs the quest The Challenge. For best results have at least 10 in Expertise, 12 in Shadow Arts, 14 in Beast Mastery and the rest in Wilderness Survival, a shield with 10 armor against cold damage, a one-handed weapon with 5 energy and 20% longer enchantments, Frostbound insignias on all armor (Sentry's or Blessed are a bit worse), and a rune of superior Vigor. Some runs fail: when Am Fah or kappas are in the way, when the kappas fight the Am Fah instead, or when the damage is too high.",
+	"description": "Kills the kappas in The Undercity. Needs the quest The Challenge. Some runs fail: when Am Fah or kappas are in the way, when the kappas fight the Am Fah instead, or when the damage is too high.",
 	"duration": 2,
 	"max_duration": 8,
 	"free_slots": 5,
 	"start": "VIZUNAH_SQUARE_LOCAL_QUARTER",
 	"mode": "hard",
 	"player": [
-		{"profession": "ranger", "build": "OgcUY3rhlPT3l8I6MHHHQEHCHQHA", "equipment": "One-handed weapon and shield"}
+		{"profession": "ranger", "build": "OgcUY3rhlPT3l8I6MHHHQEHCHQHA", "equipment": {"items": [{"item": "one-handed weapon", "energy": 5, "longer_enchantments": 20}, {"item": "shield", "armor_against": {"cold damage": 10}}], "insignias": "Frostbound", "runes": ["Superior Expertise", "Superior Beast Mastery", "Superior Vigor"], "ranks": {"Expertise": 10, "Shadow Arts": 12, "Beast Mastery": 14}, "note": "The rest of the points go into Wilderness Survival. Sentry's or Blessed insignias are a bit worse"}}
 	],
 	"party": {
 		"team": "bot",

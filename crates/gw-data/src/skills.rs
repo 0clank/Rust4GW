@@ -52,6 +52,13 @@ pub fn attribute_name(id: AttributeId) -> Option<&'static str> {
     Some(DISPLAY_NAMES[place].1)
 }
 
+/// The attribute with this name, no matter in which case.
+pub fn attribute(name: &str) -> Option<AttributeId> {
+    let mut all = DISPLAY_NAMES.iter();
+    let found = all.find(|(_, other)| other.eq_ignore_ascii_case(name));
+    found.map(|(id, _)| *id)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -3,6 +3,7 @@
 import initSqlJs, { type Database, type SqlValue } from "sql.js";
 import wasm from "sql.js/dist/sql-wasm.wasm?url";
 import type { Piece } from "./ground";
+import type { Heights } from "./relief";
 
 export interface Point {
   x: number;
@@ -23,8 +24,20 @@ export interface Npc extends Point {
   looks: number;
   seen: number;
   shop: string | null;
-  wares: string[];
+  wares: Ware[];
   says: string | null;
+}
+
+/** Something a shop has. */
+export interface Ware {
+  name: string | null;
+  model: number;
+  /** As the game has it, such as 27 for a sword */
+  kind: number;
+  /** So many are sold at once */
+  pieces: number;
+  /** Lowest and highest gold for them. Null if it is not known, or if gold is not all it costs */
+  price: [number, number] | null;
 }
 
 export interface Foe extends Point {
@@ -32,6 +45,7 @@ export interface Foe extends Point {
   level: number;
   profession: string | null;
   boss: boolean;
+  plane: number;
   looks: number;
   walking: boolean;
   appeared: boolean;
@@ -68,6 +82,8 @@ export interface GameMap {
   neighbours: string[];
   pieces: Map<number, Piece>;
   links: [number, number][];
+  /** Of the pieces. Empty if they were not recorded */
+  heights: Map<number, Heights>;
   exits: Exit[];
   npcs: Npc[];
   groups: Group[];
@@ -148,6 +164,7 @@ export class World {
         ]),
       ),
       links: this.rows("SELECT piece, other FROM ground_link WHERE map = ?", id).map((r) => [Number(r.piece), Number(r.other)]),
+      heights: this.heights(id),
       exits: this.rows("SELECT * FROM ground_exit WHERE map = ? ORDER BY place", id).map((r) => ({
         ...point(r),
         number: Number(r.place) + 1,
@@ -162,6 +179,17 @@ export class World {
         source: String(r.source),
       })),
     };
+  }
+
+  private heights(map: number): Map<number, Heights> {
+    // A database from before there were heights
+    if (this.rows("SELECT 1 FROM sqlite_master WHERE name = 'ground_height'").length === 0) return new Map();
+    return new Map(
+      this.rows("SELECT * FROM ground_height WHERE map = ?", map).map((r) => [
+        Number(r.piece),
+        { columns: Number(r.columns), all: JSON.parse(String(r.heights)) as (number | null)[] },
+      ]),
+    );
   }
 
   private npcs(map: number): Npc[] {
@@ -184,7 +212,16 @@ export class World {
       looks: Number(r.looks),
       seen: Number(r.seen),
       shop: text(r.shop),
-      wares: (wares.get(Number(r.id)) ?? []).map((w) => text(w.name) ?? `Item ${w.model}`),
+      wares: (wares.get(Number(r.id)) ?? []).map((w) => {
+        const [least, most] = [number(w.least_price), number(w.most_price)];
+        return {
+          name: text(w.name),
+          model: Number(w.model),
+          kind: Number(w.kind),
+          pieces: Number(w.pieces),
+          price: least !== null && most !== null ? [least, most] : null,
+        };
+      }),
       says: text(r.says),
     }));
   }
@@ -222,6 +259,7 @@ export class World {
         level: Number(f.level),
         profession: text(f.profession),
         boss: f.boss === 1,
+        plane: Number(f.plane),
         looks: Number(f.looks),
         walking: f.walking === 1,
         appeared: f.appeared === 1,

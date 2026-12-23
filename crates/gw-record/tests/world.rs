@@ -1,0 +1,1356 @@
+//! Puts recordings of made-up runs together, some of the simulated game and some written by hand.
+
+#![allow(clippy::unwrap_used)]
+
+use std::collections::BTreeMap;
+use std::fs::{self, File};
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use gw_core::*;
+use gw_record::world::{self, Added, Group, Kind, KnownKind, MapSeen, NpcsOfMap, Question};
+use gw_record::{EVERY, Recorder};
+use gw_sim::*;
+
+/// One recording. It has to be readable.
+fn add(home: &Path, recording: &Path) -> std::result::Result<Added, String> {
+    let added = world::add(home, &[recording.to_owned()], true)?;
+    match added.left_out.first() {
+        Some(error) => Err(error.clone()),
+        None => Ok(added),
+    }
+}
+
+/// A folder of the program that is gone after the test.
+struct Home(PathBuf);
+
+impl Home {
+    fn new(name: &str) -> Self {
+        let folder =
+            std::env::temp_dir().join(format!("rust4gw-world-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(folder.join(gw_record::FOLDER)).unwrap();
+        Self(folder)
+    }
+
+    /// Adds a recording with these lines after the first.
+    fn add(&self, clock: u64, lines: &str) -> Added {
+        let path = self.path(clock);
+        let start = format!(
+            r#"{{"t":0,"is":"start","format":"Rust4GW recording","version":1,"clock":{clock},"bot":null,"file":null}}"#
+        );
+        fs::write(&path, format!("{start}\n{lines}")).unwrap();
+        add(&self.0, &path).unwrap()
+    }
+
+    fn path(&self, clock: u64) -> PathBuf {
+        self.0
+            .join(gw_record::FOLDER)
+            .join(format!("{clock}.jsonl"))
+    }
+
+    fn foes(&self) -> Vec<Kind> {
+        world::kinds(&self.0).unwrap()
+    }
+
+    fn drones(&self) -> Vec<KnownKind> {
+        world::known_foes(&self.0, "Mantid Drone").unwrap()
+    }
+
+    fn change(&self, sql: &str) {
+        world::sql(&self.0, sql, true).unwrap();
+    }
+
+    fn sql(&self, sql: &str) -> String {
+        world::sql(&self.0, sql, false).unwrap()
+    }
+
+    /// The database of the repository, without what was recorded: that grows, and the tests have their own.
+    fn with_our_database(self) -> Self {
+        let ours = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../world/world.db");
+        fs::create_dir_all(self.0.join("world")).unwrap();
+        fs::copy(ours, self.0.join("world/world.db")).unwrap();
+        self.change(
+            "DELETE FROM visit; DELETE FROM spawn_group; DELETE FROM seen_foe; DELETE FROM npc; DELETE FROM npc_visit;",
+        );
+        self
+    }
+
+    fn npcs(&self) -> NpcsOfMap {
+        world::npcs(&self.0, 81).unwrap().unwrap()
+    }
+
+    fn map(&self) -> MapSeen {
+        world::map(&self.0, 239).unwrap().unwrap()
+    }
+}
+
+impl Drop for Home {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+const ARRIVED: &str = r#"{"t":0,"is":"map","id":239,"name":"Wajjun Bazaar","explorable":true,"since":500}
+{"t":0,"is":"party","hard_mode":true,"members":[]}
+{"t":0,"is":"seen","agent":1,"side":"me","model":3,"level":20,"profession":"ranger","boss":false}
+{"t":0,"is":"places","all":[{"a":1,"x":0,"y":0,"hp":100}]}
+"#;
+
+fn foe(t: u64, agent: u32, model: u32, place: &str) -> String {
+    format!(
+        r#"{{"t":{t},"is":"seen","agent":{agent},"side":"foe","model":{model},"level":25,"profession":"necromancer","boss":false}}
+{{"t":{t},"is":"places","all":[{{"a":{agent},"hp":100,{place}}}]}}
+"#
+    )
+}
+
+/// All the way from the simulated game: what the recorder writes is what is understood here.
+#[test]
+fn a_fight_gives_the_place_and_the_numbers_of_a_foe() {
+    let home = Home::new("fight");
+    let field = Map::explorable(MapId(239), Position::new(0.0, 0.0)).foe(
+        Foe::at(3_000.0, 400.0)
+            .model(ModelId(77))
+            .health(350)
+            .damage(1),
+    );
+    let sim = Scenario::new(field)
+        .player(Character::new().damage(100))
+        .hard_mode()
+        .start();
+    let foe = sim.world(|world| world.foes()[0].id);
+    let path = home.path(1);
+    let clock = Duration::from_secs(1);
+    let file = File::create(&path).unwrap();
+    let mut recorder = Recorder::start(file, sim.now(), clock, None, None).unwrap();
+    let mut watch = |time| {
+        let end = sim.now() + time;
+        while sim.now() < end {
+            recorder.look(&sim).unwrap();
+            sim.sleep(EVERY);
+        }
+    };
+    watch(ms(400));
+    sim.send(&Command::Move(Position::new(2_100.0, 400.0)))
+        .unwrap();
+    watch(ms(9_000));
+    sim.send(&Command::Attack(foe)).unwrap();
+    watch(ms(9_000));
+    assert!(sim.agent(foe).unwrap().unwrap().is_dead());
+
+    let added = add(&home.0, &path).unwrap();
+    assert_eq!((added.visits, added.new_groups, added.new_kinds), (1, 1, 1));
+    let map = home.map();
+    let group = &map.groups[0];
+    let spawn = &group.foes[0];
+    assert_eq!(
+        (spawn.model, spawn.x, spawn.y, group.hard),
+        (77, 3_000, 400, true)
+    );
+    assert_eq!((group.seen, group.of), (1, 1));
+    assert!(!spawn.walking && !spawn.appeared);
+
+    let foes = home.foes();
+    let numbers = &foes[0].stats[0];
+    // Every foe of the simulated game has level 20
+    assert_eq!((numbers.map, numbers.hard, numbers.level), (239, true, 20));
+    assert_eq!((numbers.seen, numbers.died), (1, 1));
+    assert_eq!(numbers.max_health["350"], 1);
+    // The simulated game attacks every 1.33 s and walks 290 in a second
+    assert_eq!(numbers.attack_time["1.33"], 1);
+    assert!(numbers.speed.keys().eq(["290"]), "{:?}", numbers.speed);
+    // It notices at 1010. The player goes on for one look
+    let at: Vec<u32> = numbers
+        .noticed_at
+        .keys()
+        .map(|it| it.parse().unwrap())
+        .collect();
+    assert!(at.len() == 1 && (900..=1_050).contains(&at[0]), "{at:?}");
+}
+
+/// Those from before the speed was recorded.
+#[test]
+fn an_older_recording_gives_the_speed_of_patrols_by_the_places() {
+    let home = Home::new("older");
+    let at = |t: u64, x: u32, hp: u32| {
+        format!(
+            r#"{{"t":{t},"is":"places","all":[{{"a":7,"x":{x},"y":0,"hp":{hp}}}]}}{}"#,
+            "\n"
+        )
+    };
+    // 150 in a second on patrol. In a fight it may have stopped in between, so that says nothing
+    let lines = ARRIVED.to_owned()
+        + &foe(0, 7, 5, r#""x":4000,"y":0"#)
+        + &at(1_001, 3_850, 100)
+        + &at(2_001, 3_560, 80)
+        + &at(2_201, 3_500, 80);
+    home.add(1, &lines);
+    let foes = home.foes();
+    let numbers = &foes[0].stats[0];
+    assert!(numbers.patrol_speed.keys().eq(["150"]), "{numbers:?}");
+    assert!(numbers.speed.is_empty(), "{numbers:?}");
+}
+
+/// The recording was begun in the middle of a fight.
+#[test]
+fn the_place_of_a_foe_that_is_already_hurt_is_not_its_own() {
+    let home = Home::new("hurt");
+    let hurt = foe(0, 7, 5, r#""x":1000,"y":0"#).replace(r#""hp":100"#, r#""hp":40"#);
+    let added = home.add(1, &(ARRIVED.to_owned() + &hurt));
+    assert_eq!((added.new_groups, added.new_kinds), (0, 1));
+}
+
+#[test]
+fn the_same_recording_counts_only_once() {
+    let home = Home::new("twice");
+    let lines = ARRIVED.to_owned() + &foe(0, 7, 5, r#""x":1000,"y":0"#);
+    assert_eq!(home.add(1, &lines).visits, 1);
+    let before = (home.map().groups, home.foes());
+    assert_eq!(home.add(1, &lines), Added::default());
+    assert_eq!((home.map().groups, home.foes()), before);
+}
+
+#[test]
+fn a_group_whose_foes_walk_about_and_change_stays_one_group() {
+    let home = Home::new("again");
+    let stands = |foes: &[(u32, i32, i32)]| {
+        let line = |(agent, (model, x, y)): (usize, &(u32, i32, i32))| {
+            foe(0, 10 + agent as u32, *model, &format!(r#""x":{x},"y":{y}"#))
+        };
+        ARRIVED.to_owned() + &foes.iter().enumerate().map(line).collect::<String>()
+    };
+    let visits = [
+        // Three together, and one far away
+        [(5, 1_000, 0), (5, 1_200, 0), (6, 1_400, 0), (5, 3_000, 0)],
+        // All stand elsewhere, and of the three another one is of the other kind
+        [
+            (6, 1_300, 400),
+            (6, 1_500, 400),
+            (5, 1_700, 400),
+            (5, 2_900, 100),
+        ],
+    ];
+    assert_eq!(home.add(1, &stands(&visits[0])).new_groups, 2);
+    assert_eq!(home.add(2, &stands(&visits[1])).new_groups, 0);
+    // A fight began before all three were seen
+    assert_eq!(home.add(3, &stands(&visits[0][1..])).new_groups, 0);
+
+    let map = home.map();
+    let sizes = |group: &Group| (group.seen, group.of, group.foes.len());
+    assert_eq!(
+        map.groups.iter().map(sizes).collect::<Vec<_>>(),
+        [(3, 3, 3), (3, 3, 1)]
+    );
+    let group = &map.groups[0];
+    // The middles are 1200, 0 and 1500, 400 and 1300, 0
+    assert!((group.x - 4_000.0 / 3.0).abs() < 0.1, "{}", group.x);
+    assert!((group.y - 400.0 / 3.0).abs() < 0.1, "{}", group.y);
+    assert_eq!(group.sizes, BTreeMap::from([(2, 1), (3, 2)]));
+    let kinds: Vec<_> = group
+        .kinds
+        .iter()
+        .map(|((model, _), it)| (*model, it.count))
+        .collect();
+    assert_eq!(kinds, [(5, 4), (6, 4)]);
+    // As they really stood in one visit
+    let places: Vec<_> = group.foes.iter().map(|it| (it.model, it.x)).collect();
+    assert_eq!(places, [(5, 1_000), (5, 1_200), (6, 1_400)]);
+    assert_eq!(home.foes()[0].stats[0].seen, 7);
+    let count = home.sql("SELECT count(*) FROM foe_on_map WHERE map_name = 'Wajjun Bazaar'");
+    assert!(count.contains('4'), "{count}");
+}
+
+#[test]
+fn a_look_at_what_would_change_changes_nothing() {
+    let home = Home::new("look");
+    let near = ARRIVED.to_owned() + &foe(0, 7, 5, r#""x":1000,"y":0"#);
+    home.add(1, &near);
+    let file = home.0.join("world/world.db");
+    let logs = home
+        .0
+        .join(gw_record::VISITS_FOLDER)
+        .join("239 Wajjun Bazaar.json");
+    let before = (fs::read(&file).unwrap(), fs::read(&logs).unwrap());
+    let start = r#"{"t":0,"is":"start","format":"Rust4GW recording","version":1,"clock":2,"bot":null,"file":null}"#;
+    let more = near + &foe(0, 8, 5, r#""x":3000,"y":0"#);
+    fs::write(home.path(2), format!("{start}\n{more}")).unwrap();
+    fs::write(home.path(3), "no recording").unwrap();
+
+    let both = [home.path(2), home.path(3)];
+    let would = world::add(&home.0, &both, false).unwrap();
+    assert_eq!(
+        (would.visits, would.new_groups, would.left_out.len()),
+        (1, 1, 1)
+    );
+    let line = "Wajjun Bazaar (239): before 1 foes in 1 groups from 1 visits, then 2 foes in 2 groups from 2 visits";
+    assert_eq!(would.maps, [line]);
+    assert_eq!((fs::read(&file).unwrap(), fs::read(&logs).unwrap()), before);
+
+    assert_eq!(world::add(&home.0, &both, true).unwrap(), would);
+    assert_eq!(home.map().groups.len(), 2);
+}
+
+#[test]
+fn two_halves_of_a_group_are_not_counted_twice() {
+    let home = Home::new("halves");
+    let stand = |places: &[i32]| {
+        let line =
+            |(agent, x): (usize, &i32)| foe(0, 10 + agent as u32, 5, &format!(r#""x":{x},"y":0"#));
+        ARRIVED.to_owned() + &places.iter().enumerate().map(line).collect::<String>()
+    };
+    let groups = || {
+        let map = home.map();
+        let size = |group: &Group| (group.seen, group.usual_size(), group.foes.len());
+        map.groups.iter().map(size).collect::<Vec<_>>()
+    };
+    // Taken for two at first, then in one, and then apart again
+    home.add(1, &stand(&[1_000, 1_100, 1_900, 2_000]));
+    assert_eq!(groups(), [(1, 2, 2), (1, 2, 2)]);
+    home.add(2, &stand(&[1_000, 1_300, 1_700, 2_000]));
+    assert_eq!(groups(), [(2, 4, 4)]);
+    home.add(3, &stand(&[1_100, 1_200, 1_900, 2_000]));
+    assert_eq!(groups(), [(3, 4, 4)]);
+    // More than it ever had: another one beside it
+    home.add(4, &stand(&[1_000, 1_300, 1_700, 2_000, 2_700]));
+    assert_eq!(groups(), [(4, 4, 4), (1, 1, 1)]);
+}
+
+#[test]
+fn a_part_that_stands_far_from_the_middle_of_its_group_is_no_new_group() {
+    let home = Home::new("part");
+    let stand = |places: &[i32]| {
+        let line =
+            |(agent, x): (usize, &i32)| foe(0, 10 + agent as u32, 5, &format!(r#""x":{x},"y":0"#));
+        ARRIVED.to_owned() + &places.iter().enumerate().map(line).collect::<String>()
+    };
+    // The middle is at 2000. Then the first two have walked on, to 900 on average
+    home.add(1, &stand(&[1_000, 1_500, 2_000, 2_500, 3_000]));
+    home.add(2, &stand(&[800, 1_000, 2_000, 2_500, 3_000]));
+    let map = home.map();
+    assert_eq!(map.groups.len(), 1);
+    assert_eq!(map.groups[0].sizes, BTreeMap::from([(5, 2)]));
+}
+
+#[test]
+fn a_patrol_that_is_met_at_the_other_end_of_its_way_is_the_same() {
+    let home = Home::new("ends");
+    let walks = |model: u32, from: i32, to: i32| {
+        let step = (to - from) / 4;
+        let line = |second: i32| {
+            let (t, x) = (1_000 * second, from + step * second);
+            format!(r#"{{"t":{t},"is":"places","all":[{{"a":7,"x":{x},"y":0,"hp":100,"v":130}}]}}"#)
+                + "\n"
+        };
+        let first = foe(0, 7, model, &format!(r#""x":{from},"y":0,"v":130"#));
+        ARRIVED.to_owned() + &first + &(1..5).map(line).collect::<String>()
+    };
+    home.add(1, &walks(5, 1_000, 2_200));
+    home.add(2, &walks(5, 3_400, 2_200));
+    let groups = || {
+        home.map()
+            .groups
+            .iter()
+            .map(|it| it.seen)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(groups(), [2]);
+    // Another one that only comes by
+    home.add(3, &walks(6, 3_400, 2_200));
+    assert_eq!(groups(), [2, 1]);
+}
+
+#[test]
+fn a_visit_that_did_not_come_near_says_nothing_about_a_place() {
+    let home = Home::new("far");
+    let way = r#"{"t":60000,"is":"places","all":[{"a":1,"x":9000,"y":0,"hp":100}]}
+"#;
+    home.add(
+        1,
+        &(ARRIVED.to_owned() + way + &foe(60_000, 7, 5, r#""x":13800,"y":0"#)),
+    );
+    home.add(2, ARRIVED);
+    let group = &home.map().groups[0];
+    assert_eq!((group.seen, group.of), (1, 1));
+}
+
+#[test]
+fn only_the_first_place_of_a_foe_counts() {
+    let home = Home::new("first");
+    let lines = ARRIVED.to_owned()
+        + &foe(0, 7, 5, r#""x":4000,"y":0,"v":100"#)
+        + r#"{"t":5000,"is":"places","all":[{"a":7,"x":3000,"y":0,"hp":100,"v":100}]}
+{"t":9000,"is":"gone","agents":[7]}
+"#
+        // The same one comes back, and another is there that was dead before
+        + &foe(20_000, 7, 5, r#""x":4600,"y":900"#)
+        + r#"{"t":20000,"is":"seen","agent":8,"side":"foe","model":5,"level":25,"profession":null,"boss":false}
+{"t":20000,"is":"died","agent":8}
+{"t":20000,"is":"places","all":[{"a":8,"x":4700,"y":0,"hp":0}]}
+"#
+        // Comes running from out of sight, and out of nowhere
+        + &foe(30_000, 9, 5, r#""x":4800,"y":0,"f":true"#)
+        + &foe(30_000, 10, 6, r#""x":500,"y":0,"f":true"#);
+    home.add(1, &lines);
+    let places: Vec<_> = home
+        .map()
+        .groups
+        .iter()
+        .flat_map(|it| &it.foes)
+        .map(|it| (it.x, it.walking, it.appeared))
+        .collect();
+    assert_eq!(places, [(500, false, true), (4_000, true, false)]);
+    let foes = home.foes();
+    assert_eq!(foes[0].stats[0].died, 0);
+}
+
+#[test]
+fn skills_have_how_often_and_how_soon_they_came_again() {
+    let home = Home::new("skills");
+    let cast = |t: u64, agent: u32| {
+        format!(
+            r#"{{"t":{t},"is":"casts","agent":{agent},"skill":100,"name":"Test"}}{}"#,
+            "\n"
+        )
+    };
+    let lines = ARRIVED.to_owned()
+        + &foe(0, 7, 5, r#""x":1000,"y":0"#)
+        + &foe(0, 8, 5, r#""x":1100,"y":0"#)
+        + &cast(1_000, 7)
+        + &cast(2_000, 8)
+        + &cast(13_000, 7)
+        + &cast(21_500, 7)
+        // Not of a foe
+        + &cast(22_000, 1);
+    home.add(1, &lines);
+    let foes = home.foes();
+    let used = &foes[0].stats[0].skills[&100];
+    assert_eq!((used.times, used.again_after), (4, Some(8.5)));
+}
+
+#[test]
+fn what_the_wiki_says_stays_and_is_compared_with_what_was_seen() {
+    let home = Home::new("hand").with_our_database();
+    // Without the model, a foe has to be found by where it is, its profession and its level
+    home.change("UPDATE foe SET model = NULL WHERE model = 4219");
+    let (drones, places) = (home.drones(), home.sql("SELECT * FROM map_note"));
+    assert!(!drones.is_empty());
+    let lines = ARRIVED.to_owned() + &foe(0, 7, 5, r#""x":1000,"y":0"#);
+    // In hard mode a foe of level 25 has 680
+    let hurt = r#"{"t":0,"is":"stats","agent":7,"max_health":680}"#;
+    // The other necromancers of the map
+    home.change("DELETE FROM area_foe; DELETE FROM boss_place; DELETE FROM foe WHERE name NOT LIKE 'Mantid%'");
+    home.add(77, &(lines + hurt));
+    assert_eq!(home.drones(), drones);
+    assert_eq!(home.sql("SELECT * FROM map_note"), places);
+
+    // The only necromancer of level 25 there, by the wiki
+    let seen = &home.foes()[0];
+    assert_eq!(seen.name.as_deref(), Some("Mantid Drone"));
+    assert!(drones.iter().any(|it| Some(it.id) == seen.foe));
+    assert_eq!(
+        home.map().groups[0].foes[0].name.as_deref(),
+        Some("Mantid Drone")
+    );
+    let report = world::report(&home.0).unwrap();
+    assert!(report.contains("health 680 (by its level 680)"), "{report}");
+    assert!(
+        report.contains("Level 25 is what the wiki says"),
+        "{report}"
+    );
+
+    // Another level is told, not hidden
+    let higher = foe(0, 7, 6, r#""x":1000,"y":0"#).replace(r#""level":25"#, r#""level":26"#);
+    home.add(78, &(ARRIVED.to_owned() + &higher));
+    let report = world::report(&home.0).unwrap();
+    let wrong = "LEVEL 26 IS NOT WHAT THE WIKI SAYS: Mantid Drone level 25";
+    assert!(report.contains(wrong), "{report}");
+}
+
+#[test]
+fn a_database_that_cannot_be_read_is_left_as_it_is() {
+    let home = Home::new("damaged");
+    let lines = ARRIVED.to_owned() + &foe(0, 7, 5, r#""x":1000,"y":0"#);
+    home.add(1, &lines);
+    home.change("PRAGMA user_version = 99");
+    let file = home.0.join("world/world.db");
+    let newer = fs::read(&file).unwrap();
+    let error = add(&home.0, &home.path(1)).unwrap_err();
+    assert!(error.contains("another version"), "{error}");
+    assert_eq!(fs::read(&file).unwrap(), newer);
+
+    let text = "no database, but long enough to be looked at ".repeat(50);
+    fs::write(&file, &text).unwrap();
+    let error = add(&home.0, &home.path(1)).unwrap_err();
+    assert!(error.contains("world.db"), "{error}");
+    assert_eq!(fs::read_to_string(&file).unwrap(), text);
+}
+
+/// Git would keep another copy of the whole file.
+#[test]
+fn a_recording_that_is_in_already_does_not_touch_the_file() {
+    let home = Home::new("untouched");
+    home.add(
+        1,
+        &(ARRIVED.to_owned() + &foe(0, 7, 5, r#""x":1000,"y":0"#)),
+    );
+    let file = home.0.join("world/world.db");
+    let before = fs::read(&file).unwrap();
+    assert_eq!(add(&home.0, &home.path(1)).unwrap(), Added::default());
+    assert!(fs::read(&file).unwrap() == before);
+}
+
+#[test]
+fn sql_only_changes_something_if_that_was_asked_for() {
+    let home = Home::new("sql");
+    home.add(
+        1,
+        &(ARRIVED.to_owned() + &foe(0, 7, 5, r#""x":1000,"y":-20"#)),
+    );
+    let places = "SELECT seen_foe AS model, x, y, NULL AS empty FROM spawn";
+    assert_eq!(home.sql(places), "model\tx\ty\tempty\n5\t1000\t-20\t");
+    assert!(home.sql(".schema spawn").contains("CREATE TABLE spawn ("));
+
+    let ask = |text: &str, is_change| world::sql(&home.0, text, is_change);
+    let name = "UPDATE seen_foe SET name = 'Rat'";
+    assert!(ask(name, false).is_err());
+    let other = home.0.join("other.db");
+    let attach = format!("ATTACH '{}' AS other", other.display());
+    assert!(ask(&attach, false).is_err() && ask(&attach, true).is_err());
+    assert!(!other.exists());
+    // All or nothing, and no row that belongs to nothing
+    assert!(ask(&format!("{name}; SELECT nonsense"), true).is_err());
+    assert!(ask(&format!("{name}; UPDATE seen_foe SET foe = 77"), true).is_err());
+    assert_eq!(home.foes()[0].name, None);
+    assert_eq!(ask(name, true).unwrap(), "1 rows changed");
+    assert_eq!(home.foes()[0].name.as_deref(), Some("Rat"));
+
+    let many = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT i FROM n";
+    let rows = home.sql(many);
+    assert!(
+        rows.contains("\n200\n") && !rows.contains("\n201"),
+        "{rows}"
+    );
+}
+
+#[test]
+fn recordings_of_before_these_numbers_can_still_be_used() {
+    let home = Home::new("old");
+    let lines = r#"{"t":0,"is":"map","id":239,"name":"Wajjun Bazaar","explorable":true}
+{"t":0,"is":"party","hard_mode":false,"members":[]}
+{"t":0,"is":"seen","agent":1,"side":"me","model":3,"level":20,"profession":"monk","boss":false}
+{"t":0,"is":"seen","agent":7,"side":"foe","model":5,"level":17,"profession":null,"boss":false}
+{"t":0,"is":"places","all":[{"a":1,"x":0,"y":0,"hp":100,"en":100},{"a":7,"x":900,"y":0,"hp":100}]}
+{"t":100,"is":"pla"#;
+    assert_eq!(home.add(1, lines).new_groups, 1);
+    let report = world::report(&home.0).unwrap();
+    assert!(report.contains("Wajjun Bazaar (239), 1 visits"), "{report}");
+    assert!(report.contains("MISSING: health, attack time"), "{report}");
+}
+
+#[test]
+fn a_patrol_is_followed_until_the_fight_and_met_again_on_its_way() {
+    let home = Home::new("patrol");
+    let walks = |agent: u32, points: &[(i32, &str)]| {
+        let line = |(second, (x, more)): (usize, &(i32, &str))| {
+            let t = 1_000 * (second + 1);
+            format!(
+                r#"{{"t":{t},"is":"places","all":[{{"a":{agent},"x":{x},"y":0,"hp":100,"v":250{more}}}]}}{}"#,
+                "\n"
+            )
+        };
+        points.iter().enumerate().map(line).collect::<String>()
+    };
+    let far = |x: i32| foe(0, 7, 5, &format!(r#""x":{x},"y":0,"v":250"#));
+    // The player comes near enough to fight
+    let near = r#"{"t":3500,"is":"places","all":[{"a":1,"x":1500,"y":0,"hp":100}]}
+"#;
+    let lines = ARRIVED.to_owned()
+        + near
+        + &far(4_000)
+        + &walks(7, &[(3_750, ""), (3_650, ""), (3_500, ""), (3_200, r#","f":true"#), (2_000, "")])
+        // This one only stands around
+        + &foe(0, 8, 6, r#""x":2000,"y":0"#)
+        + &walks(8, &[(2_250, ""), (2_000, "")]);
+    home.add(1, &lines);
+    let map = home.map();
+    let of = |model| {
+        let mut groups = map.groups.iter();
+        groups.find(|it| it.foes[0].model == model).unwrap()
+    };
+    assert_eq!(
+        (of(5).foes[0].x, of(5).way.as_slice()),
+        (4_000, &[(4_000, 0), (3_750, 0), (3_500, 0)][..])
+    );
+    assert_eq!(of(6).way, []);
+
+    // Not near its first place, but on its way
+    let added = home.add(2, &(ARRIVED.to_owned() + &far(3_450)));
+    assert_eq!(added.new_groups, 0);
+    let map = home.map();
+    let patrol = map.groups.iter().find(|it| it.foes[0].model == 5).unwrap();
+    assert_eq!(
+        (patrol.foes[0].x, patrol.seen, patrol.way.len()),
+        (4_000, 2, 3)
+    );
+}
+
+#[test]
+fn the_same_kind_has_its_own_numbers_on_each_map_and_for_each_level_and_mode() {
+    let home = Home::new("levels");
+    let hurt = |agent: u32, most: u32| {
+        format!(
+            r#"{{"t":0,"is":"stats","agent":{agent},"max_health":{most}}}{}"#,
+            "\n"
+        )
+    };
+    let foe = |agent: u32, x: i32| foe(0, agent, 5, &format!(r#""x":{x},"y":0"#));
+    let weaker = foe(8, 3_000).replace("\"level\":25", "\"level\":22");
+    let here = ARRIVED.to_owned() + &foe(7, 1_000) + &weaker + &hurt(7, 500) + &hurt(8, 440);
+    let there = ARRIVED.replace("239", "200") + &foe(7, 1_000) + &hurt(7, 700);
+    let normal =
+        ARRIVED.replace("true,\"members", "false,\"members") + &foe(7, 1_000) + &hurt(7, 300);
+    // Twice on the first map
+    for (clock, lines) in [(1, &here), (2, &there), (3, &normal), (4, &here)] {
+        assert_eq!(home.add(clock, lines).visits, 1);
+    }
+    let foes = home.foes();
+    assert_eq!(foes.len(), 1);
+    let stats: Vec<_> = foes[0]
+        .stats
+        .iter()
+        .map(|it| {
+            (
+                it.map,
+                it.hard,
+                it.level,
+                it.seen,
+                it.max_health.keys().cloned().collect::<String>(),
+            )
+        })
+        .collect();
+    let expected = [
+        (200, true, 25, 1, "700"),
+        (239, false, 25, 1, "300"),
+        (239, true, 22, 2, "440"),
+        (239, true, 25, 2, "500"),
+    ];
+    assert_eq!(
+        stats,
+        expected.map(|(map, hard, level, seen, most)| (map, hard, level, seen, most.to_owned()))
+    );
+}
+
+/// As recorded in the game: ranger foes of level 26 stand next to the mantids, which have level 25.
+#[test]
+fn a_foe_is_not_compared_with_one_whose_model_is_known_to_be_another() {
+    let home = Home::new("model").with_our_database();
+    home.change("DELETE FROM area_foe; DELETE FROM boss_place; DELETE FROM foe WHERE name NOT LIKE 'Mantid%'");
+    let other = foe(0, 8, 4243, r#""x":3000,"y":0"#).replace("\"level\":25", "\"level\":26");
+    let drone = foe(0, 7, 4219, r#""x":1000,"y":0"#);
+    home.add(1, &(ARRIVED.to_owned() + &drone + &other));
+    let foes = home.foes();
+    let name = |model| {
+        foes.iter()
+            .find(|it| it.model == model)
+            .unwrap()
+            .name
+            .clone()
+    };
+    assert_eq!(
+        (name(4219).as_deref(), name(4243)),
+        (Some("Mantid Drone"), None)
+    );
+    let report = world::report(&home.0).unwrap();
+    assert!(!report.contains("IS NOT WHAT THE WIKI SAYS"), "{report}");
+}
+
+/// As recorded in the game: one of a group ran along without fighting, and another used a skill while nobody was near.
+#[test]
+fn running_is_no_patrol_and_a_skill_far_away_is_no_fight() {
+    let home = Home::new("running");
+    let runs = r#"{"t":1000,"is":"places","all":[{"a":7,"x":1000,"y":0,"hp":100,"v":380}]}
+{"t":1200,"is":"places","all":[{"a":7,"x":900,"y":0,"hp":100,"v":130}]}
+"#;
+    let far = r#"{"t":1000,"is":"places","all":[{"a":8,"x":4650,"y":0,"hp":100,"v":130,"f":true}]}
+"#;
+    let lines = ARRIVED.to_owned()
+        + &foe(0, 7, 5, r#""x":1400,"y":0,"v":130"#)
+        + &foe(0, 8, 6, r#""x":4650,"y":0,"v":130"#)
+        + runs
+        + far;
+    home.add(1, &lines);
+    let foes = home.foes();
+    let (near, away) = (&foes[0].stats[0], &foes[1].stats[0]);
+    assert!(near.patrol_speed.keys().eq(["130"]), "{near:?}");
+    assert!(near.speed.contains_key("380"), "{near:?}");
+    // It noticed the player when it began to run
+    assert!(near.noticed_at.keys().eq(["1000"]), "{near:?}");
+    assert!(away.noticed_at.is_empty(), "{away:?}");
+    assert!(away.speed.is_empty(), "{away:?}");
+}
+
+#[test]
+fn reading_all_again_forgets_nothing_that_cannot_be_read_again() {
+    let home = Home::new("anew").with_our_database();
+    let known = home.drones();
+    home.add(
+        1,
+        &(ARRIVED.to_owned() + &foe(0, 7, 5, r#""x":1000,"y":0"#)),
+    );
+    // Numbers that an older version has worked out wrongly
+    home.change("UPDATE seen_stats SET seen = 9");
+    assert_eq!(home.foes()[0].stats[0].seen, 9);
+    let added = world::add_again(&home.0, true).unwrap();
+    assert_eq!((added.visits, added.new_groups), (1, 1));
+    assert_eq!(home.foes()[0].stats[0].seen, 1);
+    assert_eq!((home.drones(), home.map().visits.len()), (known, 1));
+
+    fs::remove_file(home.path(1)).unwrap();
+    home.add(
+        2,
+        &(ARRIVED.to_owned() + &foe(0, 7, 5, r#""x":1000,"y":0"#)),
+    );
+    let error = world::add_again(&home.0, true).unwrap_err();
+    assert!(error.contains("1 visits of Wajjun Bazaar"), "{error}");
+    assert_eq!(home.map().visits.len(), 2);
+}
+
+#[test]
+fn each_visit_is_in_the_logs_and_not_in_the_database() {
+    let home = Home::new("visits");
+    let goes = |x: i32| {
+        format!(r#"{{"t":1000,"is":"places","all":[{{"a":1,"x":{x},"y":7,"hp":100}}]}}"#) + "\n"
+    };
+    let there = |x: i32| foe(1_000, 7, 5, &format!(r#""x":{x},"y":0"#));
+    let file = home
+        .0
+        .join(gw_record::VISITS_FOLDER)
+        .join("239 Wajjun Bazaar.json");
+    let walks = || {
+        let walks: serde_json::Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+        let visits = walks["visits"].as_array().unwrap().clone();
+        let way = |it: &serde_json::Value| it["way"].to_string();
+        visits.iter().map(way).collect::<Vec<_>>()
+    };
+    // One visit near it without a foe there, one far away, and then one with it
+    home.add(1, &(ARRIVED.to_owned() + &goes(2_000)));
+    home.add(2, &(ARRIVED.to_owned() + &goes(9_000)));
+    let first = walks();
+    assert_eq!(first.len(), 2);
+    assert!(first[0].ends_with("[2000,7]]"), "{first:?}");
+    assert!(first[1].ends_with("[9000,7]]"), "{first:?}");
+
+    home.add(3, &(ARRIVED.to_owned() + &goes(9_000) + &there(12_900)));
+    let group = home.map().groups[0].clone();
+    assert_eq!((group.seen, group.of), (1, 2));
+
+    // Without the files it is still known how often it was there
+    fs::remove_file(&file).unwrap();
+    home.add(4, &(ARRIVED.to_owned() + &goes(9_500)));
+    let group = home.map().groups[0].clone();
+    assert_eq!((group.seen, group.of), (1, 3));
+    assert_eq!(walks().len(), 1);
+
+    // The recordings have them all, and no visit counts again
+    let all = world::recordings(&home.0).unwrap();
+    assert_eq!(world::add(&home.0, &all, true).unwrap().visits, 0);
+    assert_eq!(walks().len(), 4);
+    let group = home.map().groups[0].clone();
+    assert_eq!((group.seen, group.of), (1, 3));
+    let tables = home.sql("SELECT group_concat(name) FROM sqlite_master WHERE type = 'table'");
+    assert!(!tables.contains("visit_point"), "{tables}");
+}
+
+#[test]
+fn a_question_gets_only_what_was_asked_for() {
+    let home = Home::new("facts");
+    let hurt = r#"{"t":0,"is":"stats","agent":7,"max_health":680}
+"#;
+    let here = ARRIVED.to_owned()
+        + &foe(0, 7, 5, r#""x":1000,"y":0"#)
+        + &foe(0, 8, 5, r#""x":1200,"y":0"#)
+        + hurt;
+    let one = ARRIVED.to_owned() + &foe(0, 7, 5, r#""x":1000,"y":0"#);
+    let there = ARRIVED.replace(
+        "239,\"name\":\"Wajjun Bazaar\"",
+        "200,\"name\":\"Mount Qinkai\"",
+    ) + &foe(0, 9, 6, r#""x":50,"y":60"#);
+    home.add(1, &here);
+    home.add(2, &one);
+    home.add(3, &there);
+    let ask = |map: Option<&str>, foe: Option<&str>, hard| {
+        let (map, foe) = (map.map(str::to_owned), foe.map(str::to_owned));
+        let question = Question {
+            map,
+            foe,
+            hard,
+            ..Question::default()
+        };
+        world::facts(&home.0, &question)
+    };
+
+    let all = ask(None, None, None).unwrap();
+    assert!(
+        all.contains("Mount Qinkai (200), hard mode: 1 visits, 1 foes in 1 groups"),
+        "{all}"
+    );
+    assert!(!all.contains("680"), "{all}");
+
+    // One of the two foes was there in only one of two visits. The middles are 1100 and 1000
+    let bazaar = ask(Some("wajjun"), None, None).unwrap();
+    let group = "Group 1, hard mode: 2 foes at 1050, 0, in 2 of 2 visits, 50 away on average. 1.5 model 5 of level 25. \
+                 Foes in visits: 1 in 1, 2 in 1";
+    assert!(bazaar.contains(group), "{bazaar}");
+    assert!(
+        !bazaar.contains("Qinkai") && !bazaar.contains("model 6"),
+        "{bazaar}"
+    );
+    assert!(
+        !ask(Some("239"), None, Some(false))
+            .unwrap()
+            .contains("Group")
+    );
+
+    let foe = ask(None, Some("5"), None).unwrap();
+    assert!(
+        foe.contains("health: 680 (1x)") && !foe.contains("model 6"),
+        "{foe}"
+    );
+    assert!(ask(Some("Qinkai"), Some("5"), None).is_err());
+    assert!(ask(Some("Nowhere"), None, None).is_err());
+}
+
+#[test]
+fn hits_of_a_foe_give_its_damage_and_how_often_it_gets_through() {
+    let home = Home::new("hits");
+    let hit = |by: u32, id: u32, points: i32| {
+        format!(
+            r#"{{"t":2000,"is":"hit","agent":1,"by":{by},"id":{id},"part":-0.01,"points":{points},"ago":5}}"#
+        )
+    };
+    let told = |agent: u32, target: u32, id: u32| {
+        format!(
+            r#"{{"t":2000,"is":"told","agent":{agent},"target":{target},"id":{id},"value":0,"ago":5}}"#
+        )
+    };
+    let lines = [
+        ARRIVED.to_owned(),
+        foe(1000, 7, 4219, r#""x":500,"y":0,"hp":100"#),
+        hit(7, 16, -6),
+        hit(7, 16, -6),
+        hit(7, 17, -16),
+        // Of a skill that ignores armor, and of somebody who is no foe
+        hit(7, 55, -90),
+        hit(1, 16, -5),
+        // Blocked, as it is written now and as it was before
+        told(7, 1, 38),
+        told(1, 7, 38),
+        told(7, 1, 3),
+    ];
+    home.add(1, &lines.join("\n"));
+    let numbers = home.foes()[0].stats[0].clone();
+    let counts = |all: &[(&str, u32)]| -> std::collections::BTreeMap<String, u32> {
+        all.iter()
+            .map(|(what, count)| ((*what).to_owned(), *count))
+            .collect()
+    };
+    let attacks = counts(&[("hit", 2), ("critical", 1), ("failed", 2), ("stopped", 1)]);
+    assert_eq!(numbers.attacks, attacks);
+    assert_eq!(numbers.damage, counts(&[("6", 2)]));
+    assert_eq!(numbers.critical_damage, counts(&[("16", 1)]));
+}
+
+/// Seen in a real run: `Ratsu`, who is only there for a quest, gave its name to all assassins of the map.
+#[test]
+fn a_foe_that_the_area_lists_wins_over_one_that_is_seldom_there() {
+    let home = Home::new("listed");
+    home.change(
+        "INSERT INTO location (id, name) VALUES (1, 'Wajjun Bazaar');
+         INSERT INTO foe (id, name, profession, source) VALUES
+             (1, 'Ratsu', 'necromancer', 'a'), (2, 'Am Fah Assassin', 'necromancer', 'b');
+         INSERT INTO foe_level (foe, place, normal, hard) VALUES (1, 0, 17, 25), (2, 0, 17, 25);
+         INSERT INTO foe_location (foe, location) VALUES (1, 1), (2, 1)",
+    );
+    let name_after = |clock| {
+        let place = r#""x":500,"y":0"#;
+        home.add(clock, &format!("{ARRIVED}{}", foe(1_000, 7, 99_999, place)));
+        home.foes()[0].name.clone()
+    };
+    // Both could be it
+    assert_eq!(name_after(1), None);
+    home.change(
+        "INSERT INTO area (id, location, type, source) VALUES (1, 1, 'Explorable area', 'here');
+         INSERT INTO area_foe (area, foe, name, boss) VALUES (1, 2, 'Am Fah Assassin', 0)",
+    );
+    assert_eq!(name_after(2).as_deref(), Some("Am Fah Assassin"));
+}
+
+/// A plan for a new map begins before anybody was there.
+#[test]
+fn a_map_without_a_recording_tells_what_the_wiki_says() {
+    let home = Home::new("area");
+    home.change(
+        "INSERT INTO damage_type (name, kind) VALUES ('blunt', 'physical'), ('holy', 'other');
+         INSERT INTO location (id, name) VALUES (1, 'Far Field'), (2, 'Town');
+         INSERT INTO foe (id, name, profession, source) VALUES (1, 'Skeleton Priest', 'monk', 'here');
+         INSERT INTO foe_weakness (foe, damage_type, resists) VALUES (1, 'blunt', 0), (1, 'holy', 0);
+         INSERT INTO area (id, location, type, vanquish, source) VALUES (1, 1, 'Explorable area', 120, 'here');
+         INSERT INTO area_exit (area, leads_to) VALUES (1, 2);
+         INSERT INTO area_foe (id, area, foe, name, boss, only_if) VALUES (1, 1, 1, 'Skeleton Priest', 1, 'at night');
+         INSERT INTO area_foe_level (area_foe, place, normal, hard) VALUES (1, 0, 20, 26)",
+    );
+    let ask = |hard| {
+        let question = Question {
+            map: Some("far".into()),
+            hard,
+            ..Question::default()
+        };
+        world::facts(&home.0, &question).unwrap()
+    };
+    let both = ask(None);
+    for part in [
+        "About 120 foes",
+        "Leads to Town",
+        "Skeleton Priest, level 20 (26), boss, monk, weak to blunt and holy, at night",
+    ] {
+        assert!(both.contains(part), "{part}: {both}");
+    }
+    assert!(ask(Some(true)).contains("level 26,"));
+    assert!(ask(Some(false)).contains("level 20,"));
+}
+
+#[test]
+fn weaknesses_and_gear_are_answered_without_a_recording() {
+    let home = Home::new("weak").with_our_database();
+    home.change(
+        "INSERT INTO foe (id, name, profession, creature, source)
+             VALUES (99999, 'Test Priest', 'monk', 'Skeleton', 'here');
+         INSERT INTO foe_armor (foe, damage_type, armor) VALUES (99999, 'blunt', 40);
+         INSERT INTO foe_weakness (foe, damage_type, resists) VALUES (99999, 'blunt', 0), (99999, 'piercing', 1)",
+    );
+    let foe = Some("test priest".to_owned());
+    let foe = world::facts(
+        &home.0,
+        &Question {
+            foe,
+            ..Question::default()
+        },
+    )
+    .unwrap();
+    for part in [
+        "weak to: blunt",
+        "resists: piercing",
+        "creature: Skeleton",
+        "blunt 40",
+    ] {
+        assert!(foe.contains(part), "{part}: {foe}");
+    }
+    let ask = |gear: &str| {
+        let gear = Some(gear.to_owned());
+        world::facts(
+            &home.0,
+            &Question {
+                gear,
+                ..Question::default()
+            },
+        )
+    };
+    assert!(ask("superior vigor").unwrap().contains("50"));
+    assert!(ask("teapot").is_err());
+}
+
+#[test]
+fn a_foe_gets_its_name_when_that_becomes_known() {
+    let home = Home::new("named");
+    home.add(
+        1,
+        &(ARRIVED.to_owned() + &foe(0, 7, 4219, r#""x":1000,"y":0"#)),
+    );
+    assert_eq!(
+        (home.foes()[0].name.clone(), home.foes()[0].foe),
+        (None, None)
+    );
+    home.change(
+        "INSERT INTO foe (id, name, model, source) VALUES (3, 'Mantid Drone', 4219, 'here')",
+    );
+    world::add_again(&home.0, true).unwrap();
+    let seen = &home.foes()[0];
+    assert_eq!(
+        (seen.name.as_deref(), seen.foe),
+        (Some("Mantid Drone"), Some(3))
+    );
+}
+
+/// The pages of the wiki: Banish does more damage to summoned creatures, Shadow Form takes 30 s to recharge.
+#[test]
+fn a_question_about_a_skill_tells_what_it_does_and_against_whom() {
+    let home = Home::new("ask_skills").with_our_database();
+    home.change(
+        "DELETE FROM area_foe; DELETE FROM boss_place; DELETE FROM foe;
+         INSERT INTO foe (id, name, source) VALUES (1, 'Bone Horror', 'a test');
+         INSERT INTO foe_weakness (foe, damage_type, resists) VALUES (1, 'holy', 0)",
+    );
+
+    let skill = |name: &str| {
+        let skill = Some(name.to_owned());
+        world::facts(
+            &home.0,
+            &Question {
+                skill,
+                ..Question::default()
+            },
+        )
+    };
+    let banish = skill("banish").unwrap();
+    for part in ["against summoned", "weak to holy: Bone Horror", "monk"] {
+        assert!(banish.contains(part), "{part}: {banish}");
+    }
+    assert!(skill("Shadow Form").unwrap().contains("recharge 30"));
+    assert!(skill("teapot").is_err());
+
+    let against = |word: &str| {
+        let against = Some(word.to_owned());
+        world::facts(
+            &home.0,
+            &Question {
+                against,
+                ..Question::default()
+            },
+        )
+    };
+    let holy = against("Holy").unwrap();
+    assert!(holy.contains("Banish") && !holy.contains("Shadow Form"));
+    let mistake = against("teapot").unwrap_err();
+    assert!(mistake.contains("summoned"), "{mistake}");
+}
+
+#[test]
+fn the_first_ground_of_a_map_stays() {
+    let home = Home::new("ground");
+    let ground = |right: i32| {
+        format!(
+            r#"{{"t":4000,"is":"ground","pieces":[[0,[200,0,{right}],[0,0,{right}]]],"links":[],"exits":[[5,6]]}}"#
+        ) + "\n"
+    };
+    home.add(1, &(ARRIVED.to_owned() + &ground(400)));
+    let first = world::ground(&home.0, 239).unwrap().unwrap();
+    assert_eq!(first.pieces.len(), 1);
+    assert_eq!(first.exits, [(5, 6)]);
+    let most = "SELECT max(top_right) FROM ground_piece";
+    assert!(home.sql(most).ends_with("\n400"));
+
+    // A door can be open the next time, but the first one stays
+    home.add(2, &(ARRIVED.to_owned() + &ground(600)));
+    assert!(home.sql(most).ends_with("\n400"));
+
+    // But a file counts more, because somebody can have deleted the old one
+    let folder = home.0.join("logs/ground");
+    fs::create_dir_all(&folder).unwrap();
+    let file = r#"{"format":"Rust4GW ground","version":1,"id":239,"name":"Wajjun Bazaar",
+        "pieces":[[0,[200,0,800],[0,0,800]]],"links":[],"exits":[]}"#;
+    fs::write(folder.join("239 Wajjun Bazaar.json"), file).unwrap();
+    home.add(3, ARRIVED);
+    assert!(home.sql(most).ends_with("\n800"));
+    assert!(
+        world::ground(&home.0, 239)
+            .unwrap()
+            .unwrap()
+            .exits
+            .is_empty()
+    );
+
+    // The user deletes the files when they were read
+    fs::remove_dir_all(&folder).unwrap();
+    home.add(4, ARRIVED);
+    assert!(home.sql(most).ends_with("\n800"));
+}
+
+#[test]
+fn the_ground_of_a_town_is_taken_but_not_instead_of_that_of_its_mission() {
+    let home = Home::new("town-ground");
+    let folder = home.0.join("logs/ground");
+    fs::create_dir_all(&folder).unwrap();
+    let write = |town: bool, right: i32| {
+        let file = format!(
+            r#"{{"format":"Rust4GW ground","version":1,"id":239,"name":"Wajjun Bazaar","town":{town},
+            "pieces":[[0,[200,0,{right}],[0,0,{right}]]],"links":[],"exits":[]}}"#
+        );
+        fs::write(folder.join("239 Wajjun Bazaar.json"), file).unwrap();
+    };
+    let most = || home.sql("SELECT max(top_right) FROM ground_piece");
+    let town = ARRIVED.replace("\"explorable\":true", "\"explorable\":false");
+    write(true, 400);
+    let added = home.add(1, &town);
+    assert!(most().ends_with("\n400"));
+    assert_eq!(added.visits, 0);
+    assert!(added.maps[0].ends_with("new ground"), "{added}");
+    // The town was made again
+    write(true, 500);
+    home.add(2, &town);
+    assert!(most().ends_with("\n500"));
+
+    write(false, 800);
+    home.add(3, ARRIVED);
+    assert!(most().ends_with("\n800"));
+    write(true, 600);
+    home.add(4, &town);
+    assert!(most().ends_with("\n800"));
+}
+
+#[test]
+fn heights_are_kept_when_an_older_file_has_none() {
+    let home = Home::new("heights");
+    let folder = home.0.join("logs/ground");
+    fs::create_dir_all(&folder).unwrap();
+    let write = |right: i32, heights: &str| {
+        let file = format!(
+            r#"{{"format":"Rust4GW ground","version":1,"id":239,"name":"Wajjun Bazaar",
+            "pieces":[[0,[200,0,{right}],[0,0,{right}]]],"links":[],"exits":[]{heights}}}"#
+        );
+        fs::write(folder.join("239 Wajjun Bazaar.json"), file).unwrap();
+    };
+    let heights = || home.sql("SELECT columns, heights FROM ground_height");
+    // A database from before there was this table
+    write(400, "");
+    home.add(1, ARRIVED);
+    let db = rusqlite::Connection::open(home.0.join("world/world.db")).unwrap();
+    db.execute_batch("DROP TABLE ground_height; PRAGMA user_version = 2")
+        .unwrap();
+    drop(db);
+
+    write(400, r#","heights":[{"columns":2,"all":[10,-20,null,30]}]"#);
+    home.add(2, ARRIVED);
+    let known = heights();
+    assert!(known.contains("[10,-20,null,30]"), "{known}");
+    write(400, "");
+    home.add(3, ARRIVED);
+    assert_eq!(heights(), known);
+    // Other ground, so the old heights are wrong
+    write(500, "");
+    home.add(4, ARRIVED);
+    assert!(!heights().contains("30"));
+}
+
+/// The game does not sort the links.
+#[test]
+fn ground_that_is_known_already_is_not_new() {
+    let home = Home::new("same-ground");
+    let folder = home.0.join("logs/ground");
+    fs::create_dir_all(&folder).unwrap();
+    let file = r#"{"format":"Rust4GW ground","version":1,"id":239,"name":"Wajjun Bazaar",
+        "pieces":[[0,[200,0,9],[100,0,9]],[0,[100,0,9],[50,0,9]],[0,[50,0,9],[0,0,9]]],
+        "links":[[1,2],[0,1]],"exits":[],
+        "heights":[{"columns":2,"all":[1,2,3,4]},{"columns":2,"all":[1,2,3,4]},{"columns":2,"all":[1,2,3,4]}]}"#;
+    fs::write(folder.join("239 Wajjun Bazaar.json"), file).unwrap();
+    let first = home.add(1, ARRIVED).to_string();
+    assert!(first.contains("new ground"), "{first}");
+    let second = home.add(2, ARRIVED).to_string();
+    assert!(!second.contains("new ground"), "{second}");
+}
+
+/// The next bot begins where the last one was stopped, and leaves at once.
+#[test]
+fn the_last_moment_of_a_stay_is_no_second_visit() {
+    let home = Home::new("moment");
+    let far = foe(0, 7, 5, r#""x":1000,"y":0"#);
+    let stay = ARRIVED.to_owned() + &far;
+    home.add(1, &stay);
+    let of_a_stay = |since: &str, end: &str| {
+        ARRIVED.replace("\"since\":500", &format!("\"since\":{since}"))
+            + &format!("{{\"t\":{end},\"is\":\"end\",\"error\":null}}\n")
+    };
+    assert_eq!(home.add(2, &of_a_stay("61154", "600")).visits, 0);
+    assert_eq!(home.add(3, &of_a_stay("61154", "9000")).visits, 1);
+    assert_eq!(home.add(4, &of_a_stay("500", "600")).visits, 1);
+}
+
+/// As recorded in the game: while the next map loads, its number is there already, but still with everybody of the last one.
+#[test]
+fn nobody_of_the_last_map_is_counted_to_the_next_one() {
+    let home = Home::new("loading");
+    let first = foe(0, 7, 5, r#""x":1000,"y":0"#);
+    let between = ARRIVED
+        .replace("\"t\":0", "\"t\":60000")
+        .replace(
+            "239,\"name\":\"Wajjun Bazaar\"",
+            "200,\"name\":\"Mount Qinkai\"",
+        )
+        .replace("\"since\":500", "\"since\":60510")
+        + &foe(60_000, 7, 5, r#""x":1000,"y":0"#);
+    let next = between
+        .replace("\"t\":60000", "\"t\":61000")
+        .replace("60510", "700")
+        .replace("\"model\":5", "\"model\":6");
+    let added = home.add(1, &(ARRIVED.to_owned() + &first + &between + &next));
+    assert_eq!((added.visits, added.new_groups), (2, 2));
+    let map = world::map(&home.0, 200).unwrap().unwrap();
+    let models: Vec<_> = map
+        .groups
+        .iter()
+        .flat_map(|it| &it.foes)
+        .map(|it| it.model)
+        .collect();
+    assert_eq!(models, [6]);
+}
+
+/// In a town, with a trader as agent 7 there, and what it does.
+fn town(x: i32, lines: &str) -> String {
+    format!(
+        r#"{{"t":0,"is":"map","id":81,"name":"Ascalon City","explorable":false}}
+{{"t":0,"is":"seen","agent":7,"side":"npc","model":200,"level":15,"profession":"monk","boss":false}}
+{{"t":0,"is":"places","all":[{{"a":7,"x":{x},"y":50,"hp":100,"r":90}}]}}
+{lines}
+"#
+    )
+}
+
+const NAME: &str = r#"{"t":9,"is":"name","agent":7,"name":"Zin [Trader]"}
+"#;
+
+fn shop(kind: &str, price: u32) -> String {
+    format!(
+        r#"{{"t":10,"is":"shop","agent":7,"kind":"{kind}","wares":[
+{{"item":70,"model":948,"name":"Iron Ingot","kind":11,"value":4,"pieces":10}},
+{{"item":71,"model":930,"name":"Ecto","kind":11,"value":250,"pieces":1}}]}}
+{{"t":11,"is":"price","item":70,"price":{price}}}"#
+    )
+    .replace("[\n", "[")
+    .replace(",\n{\"item", ",{\"item")
+}
+
+#[test]
+fn npcs_of_several_visits_are_put_together_with_their_dialogs_and_prices() {
+    let home = Home::new("npcs");
+    let talk = |after: &str, text: &str, id: u32| {
+        format!(
+            r#"{{"t":20,"is":"talk","agent":7{after},"text":"{text}","offers":[{{"id":{id},"text":"Yes"}}]}}
+"#
+        )
+    };
+    let first = town(100, &(talk("", "Hello", 0x83_3E03) + &shop("trader", 90)));
+    let added = home.add(1, &first);
+    assert_eq!((added.visits, added.npcs), (0, 1));
+    // It stands a little further away, and now its name and another page are known
+    let second = NAME.to_owned()
+        + &talk("", "Hello", 0x83_3E03)
+        + &talk(r#","after":132"#, "More", 0x85)
+        + &shop("trader", 120);
+    assert_eq!(home.add(2, &town(150, &second)).npcs, 1);
+    // Nothing new in it, and the same recording twice
+    assert_eq!(home.add(3, &town(100, NAME)).npcs, 0);
+    assert_eq!(home.add(3, &town(100, NAME)).npcs, 0);
+
+    let file = home.npcs();
+    assert_eq!((file.npcs.len(), file.visits.len()), (1, 3));
+    let npc = &file.npcs[0];
+    assert_eq!(npc.name.as_deref(), Some("Zin [Trader]"));
+    assert_eq!((npc.x, npc.y, npc.looks, npc.seen), (100, 50, 90, 3));
+    let pages: Vec<_> = npc.pages.iter().map(|it| (it.after, &it.text)).collect();
+    let texts = [Some("Hello".to_owned()), Some("More".to_owned())];
+    assert_eq!(pages, [(None, &texts[0]), (Some(132), &texts[1])]);
+    // CampaignStory.au3: CampaignStoryQuestID
+    assert_eq!(npc.pages[0].offers[0].quest, Some(0x33E));
+    assert_eq!(npc.pages[1].offers[0].quest, None);
+    let prices: Vec<_> = npc.wares.iter().map(|ware| ware.price).collect();
+    assert_eq!(prices, [Some((90, 120)), None]);
+
+    let ask = |npc: &str| {
+        let npc = Some(npc.to_owned());
+        let question = Question {
+            npc,
+            ..Question::default()
+        };
+        world::facts(&home.0, &question)
+    };
+    let answer = ask("iron").unwrap();
+    let line = "sells 10 Iron Ingot 948 for 90 to 120 gold";
+    assert!(answer.contains(line), "{answer}");
+    assert_eq!(ask("Zin").unwrap(), answer);
+    assert!(ask("nobody").is_err());
+
+    // Again from the recordings gives the same, and without one of them nothing is changed
+    world::add_again(&home.0, true).unwrap();
+    assert_eq!(home.npcs().npcs, file.npcs);
+    fs::remove_file(home.path(2)).unwrap();
+    assert!(world::add_again(&home.0, true).is_err());
+    assert_eq!(home.npcs().npcs, file.npcs);
+}
+
+/// As recorded in a town: the list keeps the room of the longest shop, and the page for selling comes behind each shop.
+#[test]
+fn a_shop_gets_only_its_own_wares() {
+    let home = Home::new("own-wares");
+    let line = |kind: &str, counts: &str, wares: &[(u32, u32, &str)]| {
+        let wares = wares.iter().map(|(item, model, name)| {
+            format!(
+                r#"{{"item":{item},"model":{model},"name":{name},"kind":11,"value":4,"pieces":1}}"#
+            )
+        });
+        let wares = wares.collect::<Vec<_>>().join(",");
+        format!(
+            "{{\"t\":10,\"is\":\"shop\",\"agent\":7,\"kind\":\"{kind}\"{counts},\"wares\":[{wares}]}}\n"
+        )
+    };
+    let shop = || {
+        let npc = home.npcs().npcs.remove(0);
+        let wares = npc
+            .wares
+            .into_iter()
+            .map(|it| (it.model, it.name, it.price));
+        (npc.shop.unwrap(), wares.collect::<Vec<_>>())
+    };
+    // One of the player is in front, and one of the shop before behind them
+    let all = [
+        (60, 6532, r#""Amber""#),
+        (70, 927, r#""Damask""#),
+        (71, 6532, r#""Amber""#),
+        (50, 938, r#""Sapphire""#),
+    ];
+    let trader = line("trader", "", &[]) + &line("trader", r#","counts":[3,1]"#, &all);
+    let price = "{\"t\":11,\"is\":\"price\",\"item\":71,\"price\":2300}\n";
+    home.add(1, &town(100, &(trader + price)));
+    let amber = (6532, Some("Amber".to_owned()), Some((2300, 2300)));
+    let damask = (927, Some("Damask".to_owned()), None);
+    assert_eq!(shop(), ("trader".to_owned(), vec![damask, amber]));
+
+    let home = Home::new("own-wares-crafter");
+    let first =
+        line("crafter", "", &[]) + &line("merchant", "", &[(80, 1, "null"), (71, 2, "null")]);
+    let later = line("merchant", "", &[(90, 3, "null"), (80, 1, r#""Cleaver""#)]);
+    let later = later.replace("\"agent\":7", "\"agent\":8");
+    home.add(1, &town(100, &(first + &later)));
+    let npc = &home.npcs().npcs[0];
+    let wares: Vec<_> = npc.wares.iter().map(|it| (it.model, it.price)).collect();
+    assert_eq!(
+        (npc.shop.as_deref(), wares),
+        (Some("crafter"), vec![(1, None)])
+    );
+    assert_eq!(npc.wares[0].name.as_deref(), Some("Cleaver"));
+}
+
+#[test]
+fn a_merchant_sells_for_twice_the_value_and_a_crafter_says_no_price() {
+    // GWA2.au3: BuyItem
+    let prices = |clock, kind| {
+        let home = Home::new(kind);
+        let lines = shop(kind, 0).replace(r#""is":"price","item":70"#, r#""is":"price","item":1"#);
+        home.add(clock, &town(100, &lines));
+        let npcs = home.npcs().npcs;
+        let prices = npcs[0].wares.iter().map(|ware| ware.price);
+        prices.collect::<Vec<_>>()
+    };
+    let twice = [Some((80, 80)), Some((500, 500))];
+    assert_eq!(prices(1, "merchant"), twice);
+    assert_eq!(prices(1, "crafter"), [None, None]);
+}
+
+#[test]
+fn an_npc_is_not_lost_when_a_foe_gets_its_number() {
+    let home = Home::new("number");
+    let lines = NAME.to_owned() + &foe(30, 7, 5, r#""x":900,"y":900"#);
+    home.add(1, &town(100, &lines));
+    let npcs = home.npcs().npcs;
+    assert_eq!(npcs.len(), 1);
+    assert_eq!((npcs[0].model, npcs[0].x), (200, 100));
+}

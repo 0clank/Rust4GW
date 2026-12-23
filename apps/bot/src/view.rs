@@ -544,6 +544,18 @@ impl HubView {
                     .tooltip(hint("Starts the next run when one has ended"))
                     .on_click(Self::on_press(cx, Hub::switch_repeat)),
             );
+        let record = div()
+            .flex_none()
+            .flex()
+            .items_center()
+            .child("Record")
+            .child(
+                switch("record", "Record", self.hub.records_runs())
+                    .tooltip(hint(
+                        "Records each run from the next one on: places and numbers of the foes, your build and the skills used",
+                    ))
+                    .on_click(Self::on_press(cx, Hub::switch_recording)),
+            );
         let last = self.hub.can_end_after_run().then(|| {
             let is_last = can(Client::is_last_run);
             let label = match is_last {
@@ -631,6 +643,7 @@ impl HubView {
                     )
                     .children(last)
                     .children(remove)
+                    .child(record)
                     .child(repeat),
             )
             .children(self.party_line(cx))

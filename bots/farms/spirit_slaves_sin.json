@@ -3,7 +3,7 @@
 	"version": 1,
 	"name": "Spirit Slaves (Assassin)",
 	"category": "Farms",
-	"description": "Kills the spirit slaves in The Shattered Ravines for dust and bones as an assassin with a scythe, alone, in 4 rounds or until the bags are nearly full. Rides a wurm through Joko's Domain. The quest Destroy the Ungrateful Slaves must not be completed. The fourth weapon set has to have a zealous scythe with 20% longer enchantments. For best results have runes of superior Scythe Mastery, minor Critical Strikes, minor Shadow Arts, Vigor and Attunement, and Windwalker or Blessed insignias.",
+	"description": "Kills the spirit slaves in The Shattered Ravines for dust and bones as an assassin with a scythe, alone, in 4 rounds or until the bags are nearly full. Rides a wurm through Joko's Domain. The quest Destroy the Ungrateful Slaves must not be completed. The fourth weapon set has to have a zealous scythe with 20% longer enchantments.",
 	"duration": 45,
 	"max_duration": 90,
 	"free_slots": 5,
@@ -11,7 +11,7 @@
 	"mode": "hard",
 	"title": "lightbringer",
 	"player": [
-		{"profession": "assassin", "build": "Owpl8djVaqqrJdTOG6c9t19dARTWDC", "equipment": "Zealous scythe with 20% longer enchantments in the fourth weapon set"}
+		{"profession": "assassin", "build": "Owpl8djVaqqrJdTOG6c9t19dARTWDC", "equipment": {"items": [{"set": 4, "item": "scythe", "longer_enchantments": 20, "mods": ["zealous"]}], "insignias": "Blessed", "runes": ["Minor Critical Strikes", "Minor Shadow Arts", "Superior Vigor", "Attunement"], "note": "The original also names Windwalker insignias and a rune of Scythe Mastery, which only a dervish can wear"}}
 	],
 	"party": {"team": "none"},
 	"script": "spirit_slaves_sin.py"

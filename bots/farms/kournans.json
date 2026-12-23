@@ -3,14 +3,14 @@
 	"version": 1,
 	"name": "Kournans",
 	"category": "Farms",
-	"description": "Kills the Kournans of the quest Fish in a Barrel in Sunward Marches at once, for items with requirement 8 and runes. The quest must not be completed; the bot abandons it and takes it again in each run. For best results have 16 in Earth Magic, 13 in Energy Storage and 3 in Shadow Arts, a weapon that gives energy or health such as a spear with 5 energy and 20% longer enchantments, Blessed insignias on all armor, and a rune of superior Vigor. Needs Margrid the Sly, Xandra and General Morgahn, or other heroes of the same professions.",
+	"description": "Kills the Kournans of the quest Fish in a Barrel in Sunward Marches at once, for items with requirement 8 and runes. The quest must not be completed; the bot abandons it and takes it again in each run. Needs Margrid the Sly, Xandra and General Morgahn, or other heroes of the same professions.",
 	"duration": 2.4,
 	"max_duration": 7,
 	"free_slots": 5,
 	"start": "SUNSPEAR_SANCTUARY",
 	"mode": "hard",
 	"player": [
-		{"profession": "elementalist", "build": "OgdTkYG/HCHMXctUVwHC3xVI1BA", "equipment": "Weapon with energy or health"}
+		{"profession": "elementalist", "build": "OgdTkYG/HCHMXctUVwHC3xVI1BA", "equipment": {"items": [{"item": "spear", "energy": 5, "longer_enchantments": 20}], "insignias": "Blessed", "runes": ["Superior Earth Magic", "Minor Energy Storage", "Superior Vigor"], "ranks": {"Earth Magic": 16, "Energy Storage": 13, "Shadow Arts": 3}, "note": "Any weapon that gives energy or health will do"}}
 	],
 	"party": {
 		"team": "bot",

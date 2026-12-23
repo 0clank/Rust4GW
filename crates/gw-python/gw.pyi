@@ -829,6 +829,25 @@ class _Npc:
         game, None if that is not known. Empty without a dialog. Raises Error without `watch_dialogs`."""
 
     @staticmethod
+    def open(npc: int | Agent) -> None:
+        """Goes to this NPC in a straight line and talks to it."""
+
+    @staticmethod
+    def dialog(timeout: float = 3.0) -> tuple[int, str | None, list[tuple[int, str | None]]] | None:
+        """The open dialog once all of it is there: the ID of the NPC, its text, and the same as `offers`. None if there is
+        none. Raises Error without `watch_dialogs`."""
+
+    @staticmethod
+    def name(npc: int | Agent) -> str | None:
+        """The name of an NPC in the language of the game. None if it is not known, or not yet: the game tells it a moment after
+        the first question. Always None without `watch_dialogs`."""
+
+    @staticmethod
+    def ask_prices(npc: int | Agent) -> bool:
+        """After `open`: asks the trader whose dialog is open for the price of all its wares, for the recording, and buys nothing.
+        False if it is no trader. Needs `watch_dialogs` before it was opened."""
+
+    @staticmethod
     def take_blessing(at: _Point, faction: Literal["luxon", "kurzick"]) -> None: ...
     @staticmethod
     def take_title_blessing(at: _Point, title: str) -> bool:

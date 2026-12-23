@@ -188,6 +188,7 @@ mod tests {
             messages: 1,
             offers: vec![offer(0x84, "Yes"), offer(0x85, "No")],
             complete: true,
+            ..DialogWindow::default()
         };
         for (window, answer) in [
             (Some(window.clone()), 0x84),

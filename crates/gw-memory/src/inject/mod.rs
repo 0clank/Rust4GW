@@ -10,16 +10,20 @@ mod code;
 mod dialogs;
 mod drawing;
 mod entry;
+mod fights;
+mod heights;
 #[cfg(test)]
 mod tests;
 mod trade;
 mod whispers;
 
 pub use dialogs::{
-    ClickedAnswers, DialogAddresses, DialogHook, DialogMessage, DialogMessages, DialogPart,
-    DialogText,
+    AskedName, ClickedAnswers, DialogAddresses, DialogHook, DialogMessage, DialogMessages,
+    DialogPart, DialogText, EncodedName, ShopMessage, ShopMessages,
 };
 pub use entry::Entry;
+pub use fights::{FightHook, FightPacket, FightPackets};
+pub use heights::HeightAsker;
 pub use trade::TradeAddresses;
 pub use whispers::WhisperHook;
 
@@ -59,6 +63,9 @@ const QUOTE_ITEM: u32 = 0x100C;
 const QUOTE_PRICE: u32 = 0x1010;
 /// 1: the game does not draw.
 const STOP_DRAWING: u32 = 0x1014;
+/// Number of the slot for the next command, plus 1. 0 before the first one. The code in the game does not use it: it is there
+/// for all who send commands, such as the bot, its recording and the window, so that they do not leave gaps in the queue.
+const NEXT: u32 = 0x1018;
 const QUEUE: u32 = 0x1100;
 /// A chat packet in the last slot is read 32 bytes past its end, so something has to follow.
 const BLOCK_SIZE: u32 = QUEUE + SLOTS * SLOT_SIZE + 0x100;
@@ -101,6 +108,11 @@ pub enum InjectError {
         "the function of the game for its messages at {address:#010x} is not known ({found:02x?})"
     )]
     UnknownFunction { address: u32, found: [u8; 16] },
+    /// The number of kinds of messages is another one, so their numbers are not known.
+    #[error(
+        "the game has {size} kinds of messages, which is not known: an update may have changed them"
+    )]
+    UnknownTable { size: u32 },
     #[error("another version of this program has modified this client: restart Guild Wars first")]
     OtherVersion,
     #[error("the code of the game was in use each time it should be changed")]
@@ -151,6 +163,10 @@ pub struct HookAddresses {
     pub drawing_return: Address,
     /// Only to count whispers: the function that writes a line into the chat.
     pub chat_log: Address,
+    /// Only to record fights: the variable that leads to the functions for the messages of the server.
+    pub server: Address,
+    /// Only to record the ground: the function that tells how high it is at a point.
+    pub height: Address,
 }
 
 impl HookAddresses {
@@ -180,6 +196,8 @@ impl HookAddresses {
             drawing_start: commands.rendering_mod.clone(),
             drawing_return: commands.rendering_mod_return.clone(),
             chat_log: commands.chat_log_start.clone(),
+            server: commands.server.clone(),
+            height: commands.height.clone(),
         }
     }
 
@@ -201,6 +219,8 @@ impl HookAddresses {
             &self.drawing_start,
             &self.drawing_return,
             &self.chat_log,
+            &self.server,
+            &self.height,
         ];
         let all = self.for_all().into_iter().chain(self.for_packets());
         all.chain(functions)
@@ -251,6 +271,8 @@ impl HookAddresses {
             Handler::UiMessage => {
                 self.dialogs.ui_message.get()?;
             }
+            // It was found before there was this code
+            Handler::Own(_) => {}
             Handler::Trade(handler) => {
                 for address in self.trade.needed(handler) {
                     address.get()?;
@@ -269,14 +291,12 @@ impl HookAddresses {
     }
 }
 
-/// The code in the game, ready to take commands. There must be only one for each client.
+/// The code in the game, ready to take commands. Several can be used for one client, also by several programs.
 #[derive(Debug)]
 pub struct Hook {
     addresses: HookAddresses,
     block: u32,
     handlers: Handlers,
-    /// Number of the slot for the next command.
-    next: u32,
 }
 
 impl Hook {
@@ -331,7 +351,6 @@ impl Hook {
             addresses: addresses.clone(),
             block,
             handlers,
-            next: 0,
         })
     }
 
@@ -365,12 +384,12 @@ impl Hook {
         if read < present.len() || present != expected {
             return Err(InjectError::OtherVersion);
         }
-        let next = next_slot(game, block)?;
+        // Fails if the values of the queue make no sense
+        first_free_slot(game, block)?;
         Ok(Self {
             addresses: addresses.clone(),
             block,
             handlers,
-            next,
         })
     }
 
@@ -379,7 +398,9 @@ impl Hook {
     // GWA2_Assembly.au3: Enqueue
     pub fn send(&mut self, memory: &dyn Memory, entry: &Entry) -> Result<(), InjectError> {
         self.addresses.check(entry)?;
-        let slot = slot(self.block, self.next);
+        let _turn = memory.take_turn()?;
+        let next = next_slot(memory, self.block)?;
+        let slot = slot(self.block, next);
         if memory.read_u32(slot)? != 0 {
             return Err(InjectError::QueueFull);
         }
@@ -388,8 +409,8 @@ impl Hook {
         }
         // From here on the game can take the command
         memory.write_u32(slot, entry.handler.address(&self.handlers))?;
-        self.next = (self.next + 1) % SLOTS;
-        Ok(())
+        let after = (next + 1) % SLOTS;
+        Ok(memory.write_u32(self.block + NEXT, after + 1)?)
     }
 
     /// How many commands the game has not taken yet. It takes one in each round of its main loop, so a number that stays says
@@ -498,11 +519,58 @@ fn slot(block: u32, number: u32) -> u32 {
     block + QUEUE + number * SLOT_SIZE
 }
 
+/// Where the next command belongs.
+///
+/// The game goes on to the next slot only after it has run a command, so its counter alone does not tell: the slot there can
+/// be empty because its command is running just now.
+fn next_slot(memory: &dyn Memory, block: u32) -> Result<u32, MemoryError> {
+    let counter = memory.read_u32(block + QUEUE_COUNTER)?;
+    let noted = memory.read_u32(block + NEXT)?;
+    let next = match noted.checked_sub(1) {
+        Some(next) if next < SLOTS && counter < SLOTS => next,
+        _ => return tidy(memory, block),
+    };
+    // A version of this program that does not write the number down has sent commands: then the game would never come to it.
+    // One empty slot before it is right, its command is running
+    let between = (next + SLOTS - counter) % SLOTS;
+    if between < 2 {
+        return Ok(next);
+    }
+    for number in 0..between {
+        if memory.read_u32(slot(block, (counter + number) % SLOTS))? != 0 {
+            return Ok(next);
+        }
+    }
+    if memory.read_u32(block + QUEUE_COUNTER)? == counter {
+        tidy(memory, block)
+    } else {
+        Ok(next)
+    }
+}
+
+/// Finds the next slot after an older version of this program. That left gaps in the queue when several sent commands, so
+/// behind the first gap there can be commands that never ran. They would run in the middle of the new ones, and the player
+/// would go back to where they led, so they are thrown away.
+fn tidy(memory: &dyn Memory, block: u32) -> Result<u32, MemoryError> {
+    let next = first_free_slot(memory, block)?;
+    let counter = memory.read_u32(block + QUEUE_COUNTER)?;
+    for number in (1..SLOTS).map(|further| (next + further) % SLOTS) {
+        if number == counter {
+            break;
+        }
+        let slot = slot(block, number);
+        if memory.read_u32(slot)? != 0 {
+            memory.write_u32(slot, 0)?;
+        }
+    }
+    Ok(next)
+}
+
 /// Where a restarted program goes on: at the counter of the game, or after the commands that still wait there.
 ///
 /// The original always goes on at the counter and so overwrites what still waits.
 // GWA2_Assembly.au3: InitializeCommandStructures
-fn next_slot(memory: &dyn Memory, block: u32) -> Result<u32, MemoryError> {
+fn first_free_slot(memory: &dyn Memory, block: u32) -> Result<u32, MemoryError> {
     let counter = || memory.read_u32(block + QUEUE_COUNTER);
     let mut first = counter()?;
     // The game can take commands meanwhile, but not more than there are slots

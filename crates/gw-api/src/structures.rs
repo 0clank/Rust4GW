@@ -51,12 +51,17 @@ pub(crate) mod agent {
     pub const OWNER: usize = 196;
     pub const ITEM_ID: usize = 200;
     pub const GADGET_ID: usize = 208;
+    pub const ATTACK_SPEED: usize = 236;
+    pub const ATTACK_SPEED_MODIFIER: usize = 240;
     pub const MODEL_ID: usize = 244;
     pub const PRIMARY: usize = 270;
     pub const SECONDARY: usize = 271;
     pub const LEVEL: usize = 272;
+    pub const ENERGY_REGEN: usize = 280;
+    pub const OVERCAST: usize = 284;
     pub const ENERGY_PERCENT: usize = 288;
     pub const MAX_ENERGY: usize = 292;
+    pub const HEALTH_PIPS: usize = 300;
     pub const HEALTH_PERCENT: usize = 308;
     pub const MAX_HEALTH: usize = 312;
     pub const EFFECTS: usize = 316;
@@ -68,6 +73,8 @@ pub(crate) mod agent {
     pub const ALLEGIANCE: usize = 437;
     pub const WEAPON_TYPE: usize = 438;
     pub const SKILL: usize = 440;
+    pub const WEAPON_ITEM_ID: usize = 446;
+    pub const OFFHAND_ITEM_ID: usize = 448;
 
     /// Up to the last field that every kind of agent has here.
     pub const SIZE_ANY: usize = GADGET_ID + 4;
@@ -115,6 +122,13 @@ impl Raw<{ agent::SIZE_LIVING }> {
         result.primary = profession(agent::PRIMARY);
         result.secondary = profession(agent::SECONDARY);
         result.level = self.u8(agent::LEVEL);
+        // The original never uses these five. What is no number is left out
+        let number = |offset| Some(self.f32(offset)).filter(|it| it.is_finite());
+        result.attack_time = number(agent::ATTACK_SPEED).unwrap_or_default();
+        result.attack_factor = number(agent::ATTACK_SPEED_MODIFIER).unwrap_or_default();
+        result.health_regeneration = number(agent::HEALTH_PIPS).unwrap_or_default();
+        result.energy_regeneration = number(agent::ENERGY_REGEN).unwrap_or_default();
+        result.overcast = number(agent::OVERCAST).unwrap_or_default();
         result.health = self.f32(agent::HEALTH_PERCENT);
         result.max_health = self.u32(agent::MAX_HEALTH);
         result.energy = self.f32(agent::ENERGY_PERCENT);
@@ -324,12 +338,17 @@ pub(crate) mod tests {
                 ("Owner", agent::OWNER),
                 ("ItemID", agent::ITEM_ID),
                 ("GadgetID", agent::GADGET_ID),
+                ("AttackSpeed", agent::ATTACK_SPEED),
+                ("AttackSpeedModifier", agent::ATTACK_SPEED_MODIFIER),
                 ("ModelID", agent::MODEL_ID),
                 ("Primary", agent::PRIMARY),
                 ("Secondary", agent::SECONDARY),
                 ("Level", agent::LEVEL),
+                ("EnergyRegen", agent::ENERGY_REGEN),
+                ("Overcast", agent::OVERCAST),
                 ("EnergyPercent", agent::ENERGY_PERCENT),
                 ("MaxEnergy", agent::MAX_ENERGY),
+                ("HPPips", agent::HEALTH_PIPS),
                 ("HealthPercent", agent::HEALTH_PERCENT),
                 ("MaxHealth", agent::MAX_HEALTH),
                 ("Effects", agent::EFFECTS),
@@ -341,6 +360,8 @@ pub(crate) mod tests {
                 ("Allegiance", agent::ALLEGIANCE),
                 ("WeaponType", agent::WEAPON_TYPE),
                 ("Skill", agent::SKILL),
+                ("WeaponItemID", agent::WEAPON_ITEM_ID),
+                ("OffhandItemID", agent::OFFHAND_ITEM_ID),
             ],
         );
         // The names of the unknown fields are their offsets, which checks the way of counting. Only `unknown008` is at 4

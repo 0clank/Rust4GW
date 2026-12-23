@@ -302,6 +302,7 @@ impl Summary {
                     id,
                     name,
                     explorable,
+                    ..
                 } => {
                     let name = name.clone().unwrap_or(format!("map {id}"));
                     run.maps.push((*t, name, *explorable));
@@ -573,6 +574,7 @@ fn detail(entries: &[Entry], from: u64, to: u64, every: u64, only: &[String]) ->
                 skill: id,
                 name,
                 on,
+                ..
             } => {
                 let change = if *on { "begins" } else { "ends" };
                 (None, format!("player: effect {} {change}", skill(id, name)))

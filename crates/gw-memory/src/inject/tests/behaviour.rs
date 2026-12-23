@@ -9,7 +9,7 @@ use super::game::{
     ADDRESSES, BLOCK, COUNTER, FakeGame, MAIN_START, MODULE, QUEUE, SAVED_INDEX, UNCHANGED,
     addresses, entry,
 };
-use crate::inject::{Hook, HookAddresses, InjectError};
+use crate::inject::{Hook, HookAddresses, InjectError, NEXT};
 use crate::{Memory, MemoryError};
 
 const STACK: u32 = 0x0010_0000;
@@ -22,7 +22,7 @@ const MAPS: u32 = 0x00C0_0000;
 const CONTEXT: u32 = 0x00D0_2000;
 
 /// A game before the first login: the base pointer is empty.
-fn game() -> FakeGame {
+pub fn game() -> FakeGame {
     let game = FakeGame::new();
     game.add(STACK, &[0x11; 0x1000]);
     game.set(ADDRESSES.packet_location, CONNECTION);
@@ -30,7 +30,7 @@ fn game() -> FakeGame {
 }
 
 /// Fills the chain that the hook follows from the base pointer to the map, and gives the map its flags.
-fn load_map(game: &FakeGame, map: u32, flags: u32) {
+pub fn load_map(game: &FakeGame, map: u32, flags: u32) {
     game.add(0x00D0_0000, &[0; 0x100]);
     game.add(0x00D0_1000, &[0; 0x100]);
     game.add(CONTEXT, &[0; 0x200]);
@@ -50,7 +50,7 @@ fn round(game: &FakeGame) -> Vec<Call> {
     round_with(game, |_| {})
 }
 
-fn round_with(game: &FakeGame, called: impl FnMut(&Call)) -> Vec<Call> {
+pub fn round_with(game: &FakeGame, called: impl FnMut(&Call)) -> Vec<Call> {
     game.set(TOP + 8, 0x4248_0000);
     let before = Cpu {
         registers: [1, 2, 3, 4, TOP, 6, 7, 8],
@@ -310,12 +310,12 @@ fn the_handler_is_written_last_and_alone() {
         send(&game, &mut hook, command);
         let slot = QUEUE + 256 * number as u32;
         let writes = game.writes.lock().unwrap();
-        assert_eq!(writes.last(), Some(&(slot, 4)));
-        assert!(
-            writes[..writes.len() - 1]
-                .iter()
-                .all(|(a, _)| *a >= slot + 4)
-        );
+        // After it only which slot is next, which the game does not read
+        let [values @ .., handler, next] = &writes[..] else {
+            panic!("{writes:?}");
+        };
+        assert_eq!((*handler, *next), ((slot, 4), (BLOCK + NEXT, 4)));
+        assert!(values.iter().all(|(a, _)| *a >= slot + 4));
     }
 }
 
@@ -371,6 +371,78 @@ fn a_restarted_program_uses_the_code_that_is_there() {
     assert_eq!(*game.allocated.lock().unwrap(), [BLOCK]);
     send(&game, &mut hook, &target(6));
     for id in 4..=6 {
+        assert_eq!(targets(&round(&game)), [id]);
+    }
+    assert_eq!(round(&game), []);
+}
+
+/// The bot, its recording and the window each have their own way to the game.
+#[test]
+fn commands_of_several_programs_run_in_their_order_without_a_gap() {
+    let game = game();
+    let mut hooks = [game.install().unwrap(), game.install().unwrap()];
+    for id in 1..=200 {
+        let number = usize::from(id % 3 == 0);
+        send(&game, &mut hooks[number], &target(id));
+        assert_eq!(targets(&round(&game)), [id]);
+    }
+    for id in 201..=204 {
+        send(&game, &mut hooks[id as usize % 2], &target(id));
+    }
+    for id in 201..=204 {
+        assert_eq!(targets(&round(&game)), [id]);
+    }
+}
+
+/// The game empties a slot before it runs the command, and counts on only after it.
+#[test]
+fn a_command_that_is_sent_while_another_one_runs_comes_after_it() {
+    let game = game();
+    let mut hook = game.install().unwrap();
+    let mut other = game.install().unwrap();
+    send(&game, &mut hook, &target(1));
+    let calls = round_with(&game, |_| send(&game, &mut other, &target(2)));
+    assert_eq!(targets(&calls), [1]);
+    assert_eq!(targets(&round(&game)), [2]);
+}
+
+/// An older version of this program sends commands without writing down which slot is next.
+#[test]
+fn after_an_older_version_the_next_command_runs_at_once() {
+    let game = game();
+    let mut hook = game.install().unwrap();
+    send(&game, &mut hook, &target(1));
+    round(&game);
+    let noted = game.number(BLOCK + NEXT);
+    for id in 2..=6 {
+        send(&game, &mut hook, &target(id));
+        round(&game);
+    }
+    game.set(BLOCK + NEXT, noted);
+    send(&game, &mut hook, &target(7));
+    assert_eq!(targets(&round(&game)), [7]);
+}
+
+/// As it was left by a version whose recording and bot counted for themselves.
+#[test]
+fn commands_that_never_ran_are_thrown_away_and_those_that_wait_are_not() {
+    let game = game();
+    let mut hook = game.install().unwrap();
+    for id in 1..=20 {
+        send(&game, &mut hook, &target(id));
+    }
+    // The game has come to slot 2. In 2 and 3 are commands that still wait, and 4 to 9 are a gap
+    round(&game);
+    round(&game);
+    for slot in 4..10 {
+        game.set(QUEUE + 256 * slot, 0);
+    }
+    game.set(BLOCK + NEXT, 0);
+    let mut hook = game.install().unwrap();
+    for id in 101..=110 {
+        send(&game, &mut hook, &target(id));
+    }
+    for id in [3, 4].into_iter().chain(101..=110) {
         assert_eq!(targets(&round(&game)), [id]);
     }
     assert_eq!(round(&game), []);

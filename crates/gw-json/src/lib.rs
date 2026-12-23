@@ -8,6 +8,7 @@ mod built;
 pub mod campaign;
 mod check;
 pub mod clearing;
+pub mod equipment;
 pub mod format;
 pub mod general;
 pub mod inventory;

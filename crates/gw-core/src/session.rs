@@ -61,6 +61,7 @@ reads! {
     walkable() -> Result<crate::Walkable>;
     walkable_mark() -> Result<crate::WalkableMark>;
     build(of: crate::Member) -> Result<crate::Build>;
+    full_ranks(of: crate::Member) -> Result<Vec<(crate::AttributeId, u32)>>;
     party_limit(map: crate::MapId) -> Result<Option<u32>>;
     cinematic() -> Result<bool>;
     quest_log() -> Result<Vec<crate::Quest>>;
@@ -69,7 +70,11 @@ reads! {
     bag(index: crate::BagIndex) -> Result<Option<crate::Bag>>;
     item_on_ground(agent: crate::AgentId) -> Result<Option<crate::Item>>;
     equipped_item(model: crate::ModelId) -> Result<Option<crate::Item>>;
+    worn_items() -> Result<Vec<crate::Item>>;
+    hero_items(hero: crate::HeroIndex) -> Result<crate::HeroItems>;
     gold() -> Result<crate::Gold>;
+    name(of: crate::Named) -> Result<Option<String>>;
+    shop_news(after: u32) -> Result<Option<crate::ShopNews>>;
     wares() -> Result<Vec<crate::Item>>;
     trader_ware(model: crate::ModelId) -> Result<Option<crate::Item>>;
     quote() -> Result<Option<crate::Quote>>;
@@ -78,6 +83,7 @@ reads! {
     morale(of: crate::Member) -> Result<i32>;
     instance_time() -> Result<Duration>;
     whispers() -> Result<Option<u32>>;
+    fight_news(after: Option<u32>) -> Result<Option<crate::FightNews>>;
 }
 
 impl<'a> Deref for Session<'a> {

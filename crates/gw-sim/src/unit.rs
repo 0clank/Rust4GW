@@ -60,6 +60,8 @@ pub(crate) enum Role {
     Npc {
         answers: Vec<(gw_core::DialogId, Answer)>,
         texts: Vec<(gw_core::DialogId, String)>,
+        name: Option<String>,
+        says: Option<String>,
         /// The points that can be handed in here.
         takes: Option<Faction>,
         gives: Option<Stuff>,
@@ -220,6 +222,8 @@ impl Unit {
         let role = Role::Npc {
             answers,
             texts,
+            name: npc.name.clone(),
+            says: npc.says.clone(),
             takes,
             gives: npc.gives.clone(),
             shop: npc.shop.clone(),

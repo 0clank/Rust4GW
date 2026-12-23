@@ -64,6 +64,11 @@ h2 { font-size: 16px; }
 
 #details { background: var(--shade); max-height: 45%; overflow: auto; flex: none; }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; margin: 8px 0 12px; }
+#details h3 { margin: 16px 0 4px; font: 500 15px/1.3 "Zen Kaku Gothic New", sans-serif; }
+#details table { width: 100%; border-collapse: collapse; font-size: 14px; }
+#details td { padding: 3px 0; border-top: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+#details td + td { padding-left: 10px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#details p { margin: 6px 0 0; font-size: 14px; color: var(--soft); }
 dt { color: var(--soft); }
 dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
 
@@ -76,6 +81,7 @@ dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
   padding: 6px 11px;
   cursor: pointer;
 }
+#zoom button:disabled { color: var(--soft); background: var(--shade); cursor: default; }
 .button:hover, #zoom button:hover { background: var(--shade); }
 
 #places { flex: 1; min-height: 0; overflow: auto; }
@@ -97,6 +103,8 @@ dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
 
 main { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
 canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+#scene { position: absolute; inset: 0; }
+#view { position: relative; }
 canvas:active { cursor: grabbing; }
 canvas:focus-visible { outline-offset: -3px; }
 
@@ -112,6 +120,17 @@ canvas:focus-visible { outline-offset: -3px; }
   pointer-events: none;
 }
 
+#turning {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  margin: 0;
+  padding: 5px 10px;
+  background: rgb(255 255 255 / 0.92);
+  border-radius: 4px;
+  font-size: 13px;
+  pointer-events: none;
+}
 #zoom { position: absolute; top: 14px; right: 14px; display: flex; gap: 6px; }
 
 #scale {

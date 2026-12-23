@@ -118,6 +118,17 @@ pub struct Agent {
     /// The skill being used.
     pub skill: Option<SkillId>,
     pub animation: u32,
+    /// Seconds between two attacks with its weapon, without anything that makes it faster. As the game has it, and probably 0
+    /// before its first attack.
+    pub attack_time: f32,
+    /// What its attack time is multiplied with, below 1 when it attacks faster. As the game has it.
+    pub attack_factor: f32,
+    /// Health that comes back or is lost, as the game has it.
+    pub health_regeneration: f32,
+    /// The same for energy.
+    pub energy_regeneration: f32,
+    /// Part of the energy that is overcast, as the game has it.
+    pub overcast: f32,
     /// Only for items on the ground.
     pub item: Option<ItemId>,
     /// Who may pick up an item on the ground. `None`: everyone.
@@ -179,6 +190,11 @@ impl Agent {
             model_state: 0,
             skill: None,
             animation: 0,
+            attack_time: 0.0,
+            attack_factor: 0.0,
+            health_regeneration: 0.0,
+            energy_regeneration: 0.0,
+            overcast: 0.0,
             item: None,
             owner: None,
             gadget: 0,
@@ -196,6 +212,11 @@ impl Agent {
     /// Has one of the effects that the constants of [`Agent`] name.
     pub fn has_effect(&self, effect: u32) -> bool {
         self.effects & effect != 0
+    }
+
+    /// Way per second.
+    pub fn speed(&self) -> f32 {
+        self.velocity.0.hypot(self.velocity.1)
     }
 
     pub fn is_moving(&self) -> bool {

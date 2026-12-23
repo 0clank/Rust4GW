@@ -4,7 +4,7 @@
 use std::any::Any;
 use std::cell::{Cell, RefCell};
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -312,7 +312,9 @@ impl Workers {
                     warning(format!("The taskbar cannot show whispers: {error}")),
                 );
             }
-            if let Some(Err(error)) = recording.map(|recording| recording.end(&result)) {
+            if let Some(recording) = recording
+                && let Err(error) = recording.end(&result)
+            {
                 say(
                     at,
                     warning(format!("The recording is not complete: {error}")),
@@ -381,8 +383,16 @@ fn start_recording(job: &Job, say: &dyn Fn(Duration, News)) -> Option<Recording>
     let file = job.bot.to_string_lossy();
     let start = || {
         let game = job.clients.open(job.client)?;
+        // The recorder asks for them too, but the user has to know before a long run
+        if let Err(error) = game.send(&Command::WatchFights) {
+            let text = format!("This recording will have no hits: {error}");
+            say(Duration::ZERO, warning(text));
+        }
         let bot = (job.name.as_str(), &*file);
-        Recording::start(game, folder.join(name), bot, job.character.as_deref())
+        let path = folder.join(name);
+        let ground = home_of(&path).map(|home| home.join(gw_record::GROUND_FOLDER));
+        let character = job.character.as_deref();
+        Recording::start(game, path, bot, character, ground)
     };
     let result = catch_unwind(AssertUnwindSafe(start));
     match result.unwrap_or_else(|panic| Err(crashed(&*panic))) {
@@ -400,6 +410,13 @@ fn start_recording(job: &Job, say: &dyn Fn(Duration, News)) -> Option<Recording>
             None
         }
     }
+}
+
+/// The folder of the program. The recordings are in two folders below it.
+fn home_of(recording: &Path) -> Option<&Path> {
+    recording
+        .ancestors()
+        .nth(1 + Path::new(gw_record::FOLDER).iter().count())
 }
 
 /// Without it the run is played all the same.

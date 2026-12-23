@@ -3,8 +3,8 @@
 use std::time::Duration;
 
 use gw_core::{
-    Agent, AgentId, AgentKind, Allegiance, Command, DialogId, Error, ModelId, Position, Result,
-    Session, TitleId, range,
+    Agent, AgentId, AgentKind, Allegiance, Command, DialogId, DialogWindow, Error, ModelId,
+    Position, Result, Session, TitleId, range,
 };
 
 pub use gw_core::Faction;
@@ -163,6 +163,32 @@ pub fn go_to_npc(session: &Session, npc: AgentId) -> Result<()> {
 
 fn failed<T>(why: &str) -> Result<T> {
     Err(Error::Failed(why.into()))
+}
+
+/// The open dialog window once it stays as it is and all its texts are there, or as it is after the time limit. `None` if none is
+/// open. Needs [`Command::WatchDialogs`].
+pub fn wait_for_dialog(session: &Session, limit: Duration) -> Result<Option<DialogWindow>> {
+    const QUIET: Duration = Duration::from_millis(500);
+    let mut window = DialogWindow::default();
+    let mut since = session.now();
+    let look = || {
+        let now = read_patiently(session, || session.dialog())?;
+        let now = now.ok_or_else(|| {
+            let why = "what NPCs say is only known after somebody asked to watch the dialogs";
+            Error::Failed(why.into())
+        })?;
+        if now.messages != window.messages {
+            since = session.now();
+        }
+        window = now;
+        let is_quiet = session.now() >= since + QUIET;
+        Ok(is_quiet && window.complete && window.npc.is_some())
+    };
+    match session.wait_until("the dialog", limit, Duration::from_millis(100), look) {
+        Ok(()) | Err(Error::Timeout { .. }) => {}
+        Err(error) => return Err(error),
+    }
+    Ok(Some(window).filter(|window| window.npc.is_some()))
 }
 
 /// Gives these answers in the open dialog, one after the other. Whether they had an effect cannot be read. If one leads to
@@ -363,7 +389,7 @@ mod tests {
         let sim = Scenario::new(map).start();
         let error = talk(&play(&sim), &near(2_000.0), &[DialogId(0x84)]).unwrap_err();
         assert!(why(error).contains("does not get to the NPC"));
-        assert_eq!(answers(&sim), []);
+        assert_eq!(answers(&sim), Vec::<u32>::new());
         assert!(play(&sim).now() < ms(60_000));
     }
 
@@ -445,6 +471,6 @@ mod tests {
         let near = Position::new(1_000.0, 0.0);
         let error = take_blessing(&play(&sim), near, Faction::Luxon).unwrap_err();
         assert!(error.is_passing());
-        assert_eq!(answers(&sim), []);
+        assert_eq!(answers(&sim), Vec::<u32>::new());
     }
 }

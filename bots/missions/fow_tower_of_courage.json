@@ -3,14 +3,14 @@
 	"version": 1,
 	"name": "FoW Tower of Courage",
 	"category": "Farms",
-	"description": "Kills the abyssals and the rangers at the Tower of Courage in the Fissure of Woe with Whirling Defense, for obsidian shards. For best results have runes of health and energy and Blessed insignias on all armor, a spear, sword or axe with 5 energy and 20% longer enchantments, a shield with 10 armor against piercing damage and 45 health while enchanted or in a stance, and at least rank 5 in the titles of the Deldrimor, the Asura and the Norn. Needs Ogden and General Morgahn, or another monk and another paragon hero. They only help at the beginning.\n\nGetting in: without a scroll, the bot only starts in the Pantheon bonus week, one week out of nine, when it is free. In all other weeks it would cost 1 platinum, so it refuses to start and nothing is spent. If the game takes 1 platinum all the same, the bot stops at once and does not repeat.\n\nThe variants with a scroll work in every week. EACH RUN USES UP ONE Passage Scroll to the Fissure of Woe, out of your bags or your storage chest.\n\nBegins in the Chantry of Secrets. If you cannot travel there, choose a variant from the Temple of the Ages.",
+	"description": "Kills the abyssals and the rangers at the Tower of Courage in the Fissure of Woe with Whirling Defense, for obsidian shards. For best results have at least rank 5 in the titles of the Deldrimor, the Asura and the Norn. Needs Ogden and General Morgahn, or another monk and another paragon hero. They only help at the beginning.\n\nGetting in: without a scroll, the bot only starts in the Pantheon bonus week, one week out of nine, when it is free. In all other weeks it would cost 1 platinum, so it refuses to start and nothing is spent. If the game takes 1 platinum all the same, the bot stops at once and does not repeat.\n\nThe variants with a scroll work in every week. EACH RUN USES UP ONE Passage Scroll to the Fissure of Woe, out of your bags or your storage chest.\n\nBegins in the Chantry of Secrets. If you cannot travel there, choose a variant from the Temple of the Ages.",
 	"duration": 3,
 	"max_duration": 6,
 	"free_slots": 10,
 	"start": "CHANTRY_OF_SECRETS",
 	"mode": "normal",
 	"player": [
-		{"profession": "ranger", "build": "OgcTc5+8Z6Aims4ABC35uU4IuEA", "equipment": "Spear, sword or axe, and shield"}
+		{"profession": "ranger", "build": "OgcTc5+8Z6Aims4ABC35uU4IuEA", "equipment": {"items": [{"item": "one-handed weapon", "energy": 5, "longer_enchantments": 20}, {"item": "shield", "enchanted_health": 45, "armor_against": {"piercing damage": 10}}], "insignias": "Blessed", "note": "The weapon is a spear, sword or axe. A shield with 45 health in a stance is as good. Runes of health and energy"}}
 	],
 	"party": {
 		"team": "bot",

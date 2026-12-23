@@ -3,8 +3,9 @@
 use std::time::Duration;
 
 use gw_core::{
-    Agent, AgentId, Command, Error, ExactDistrict, Factions, MapState, Party, PartyHero, Result,
-    Skill, SkillId, Skillbar, TitleId, Vanquish, Walkable, WalkableMark, range,
+    Agent, AgentId, Command, Error, ExactDistrict, Factions, FightMessage, FightNews, MapState,
+    Party, PartyHero, Result, Skill, SkillId, Skillbar, TitleId, Vanquish, Walkable, WalkableMark,
+    range,
 };
 
 use super::{Happened, Value, View, World};
@@ -66,6 +67,28 @@ impl World {
             return Err(Error::GameClosed);
         }
         Ok(self.whispers)
+    }
+
+    pub(crate) fn read_fight_news(&self, after: Option<u32>) -> Result<Option<FightNews>> {
+        if self.closed {
+            return Err(Error::GameClosed);
+        }
+        let Some(fights) = &self.fights else {
+            return Ok(None);
+        };
+        let count = fights.len() as u32;
+        let new = fights.iter().skip(after.unwrap_or(count) as usize);
+        Ok(Some(FightNews {
+            count,
+            missed: 0,
+            all: new
+                .map(|&(at, id, what)| FightMessage {
+                    ago: self.now - at,
+                    id,
+                    what,
+                })
+                .collect(),
+        }))
     }
 
     pub(crate) fn read_party_id(&self) -> Result<u32> {
@@ -141,6 +164,21 @@ impl World {
     pub(crate) fn read_walkable_mark(&self) -> Result<WalkableMark> {
         self.map_with_ground()?;
         Ok(WalkableMark(vec![self.place as u32, self.ground_changes]))
+    }
+
+    /// Each plane lies 100 over the one before and rises by 1 for each 10 to the east.
+    pub(crate) fn note_heights(&mut self, points: &[(gw_core::Position, u32)]) -> Result<()> {
+        self.map_with_ground()?;
+        let points = points.iter().take(gw_core::MOST_HEIGHTS);
+        let height =
+            |(at, plane): &(gw_core::Position, u32)| Some(*plane as f32 * 100.0 + at.x / 10.0);
+        self.heights = Some(points.map(height).collect());
+        Ok(())
+    }
+
+    pub(crate) fn read_heights(&self) -> Result<Option<Vec<Option<f32>>>> {
+        self.map_with_ground()?;
+        Ok(self.heights.clone())
     }
 
     fn map_with_ground(&self) -> Result<(&Map, &Ground)> {

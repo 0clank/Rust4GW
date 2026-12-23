@@ -1,25 +1,34 @@
 //! A game client that bots can play: the `Game` trait on the real game.
 
 use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 use gw_core::{
-    ActiveEffect, Agent, AgentId, AreaInfo, Bag, BagIndex, Build, Command, Completion,
-    DialogAnswers, DialogWindow, Error, ExactDistrict, Explored, Factions, Game, Gold, HeroIndex,
-    Item, Maintained, MapEdges, MapId, MapSet, MapState, Member, ModelId, Party, Quest, Quote,
-    Result, Skill, SkillId, Skillbar, TitleId, Vanquish, Walkable, WalkableMark,
+    ActiveEffect, Agent, AgentId, AreaInfo, AttributeId, Bag, BagIndex, Build, Command, Completion,
+    DialogAnswers, DialogWindow, Error, ExactDistrict, Explored, Factions, FightMessage, FightNews,
+    Game, Gold, HeroIndex, HeroItems, Item, ItemId, Maintained, MapEdges, MapId, MapSet, MapState,
+    Member, ModelId, Named, Party, Position, Quest, Quote, Result, ShopEvent, ShopKind, ShopNews,
+    Skill, SkillId, Skillbar, TitleId, Told, Vanquish, Walkable, WalkableMark,
 };
 use gw_memory::inject::{
-    ClickedAnswers, CodeMemory, DialogHook, DialogMessages, Entry, Hook, HookAddresses,
-    InjectError, WhisperHook,
+    AskedName, ClickedAnswers, CodeMemory, DialogHook, DialogMessages, DialogText, EncodedName,
+    Entry, FightHook, FightPacket, HeightAsker, Hook, HookAddresses, InjectError, ShopMessage,
+    WhisperHook,
 };
 use gw_memory::scan::ReadingAddresses;
 use gw_memory::{Memory, MemoryError};
 
+use crate::quests::without_tags;
+
+/// Somebody uses a skill on somebody, and an attack that did nothing.
+// Py4GW_Reforged_Native, include/GW/common/stoc.h: effect_on_target. The other one was seen in a recorded run
+const TARGET_FIRST: [u32; 2] = [20, FightMessage::ATTACK_FAILED];
+
 /// One game client. What it reads is in the files `agents`, `map`, `party` and `skills`.
 ///
-/// The first command puts code into the game. Until then nothing in it changes. Use only one `GameClient` to send commands to
-/// the same game at a time.
+/// The first command puts code into the game. Until then nothing in it changes. Several can send
+/// commands to the same game.
 pub struct GameClient<M> {
     pub(crate) memory: M,
     pub(crate) addresses: ReadingAddresses,
@@ -31,6 +40,15 @@ pub struct GameClient<M> {
     hook: RefCell<HookState>,
     /// `None` until somebody asks for the dialogs.
     dialogs: RefCell<Option<Result<DialogHook>>>,
+    /// `None` until somebody asks for the first height.
+    heights: RefCell<Option<std::result::Result<HeightAsker, InjectError>>>,
+    /// What the game was asked for, and what it has said.
+    names: RefCell<BTreeMap<EncodedName, NameState>>,
+}
+
+enum NameState {
+    Asked(AskedName),
+    Known(String),
 }
 
 /// The way for commands into the game.
@@ -71,6 +89,8 @@ impl<M: Memory> GameClient<M> {
             for_commands,
             hook: RefCell::new(HookState::Unused),
             dialogs: RefCell::new(None),
+            heights: RefCell::new(None),
+            names: RefCell::default(),
         }
     }
 
@@ -135,6 +155,49 @@ impl<M: Memory> GameClient<M> {
         }
     }
 
+    /// `None` until somebody watches the dialogs, because the same hook asks for names.
+    fn read_name(&self, of: Named) -> Result<Option<String>> {
+        let dialogs = self.dialogs.borrow();
+        let Some(Ok(hook)) = &*dialogs else {
+            return Ok(None);
+        };
+        self.check_loaded()?;
+        let read = || -> MemoryResult<_> {
+            let address = match of {
+                Named::Agent(agent) => self.name_of_agent(agent)?,
+                Named::Item(item) => self.name_of_item(item)?,
+            };
+            let Some(address) = address else {
+                return Ok(None);
+            };
+            let Some(name) = EncodedName::read(&self.memory, address)? else {
+                return Ok(None);
+            };
+            let mut names = self.names.borrow_mut();
+            match names.get(&name) {
+                Some(NameState::Known(text)) => return Ok(Some(text.clone())),
+                Some(NameState::Asked(asked)) => {
+                    match hook.answer(&self.memory, &name, *asked)? {
+                        DialogText::Pending => return Ok(None),
+                        DialogText::Known(text) => {
+                            let text = without_tags(&text);
+                            names.insert(name, NameState::Known(text.clone()));
+                            return Ok(Some(text));
+                        }
+                        // Another name has its place, so it has to be asked for again
+                        DialogText::Unknown => {}
+                    }
+                }
+                None => {}
+            }
+            if let Some(asked) = hook.ask(&self.memory, &name)? {
+                names.insert(name, NameState::Asked(asked));
+            }
+            Ok(None)
+        };
+        read().map_err(unreadable("a name"))
+    }
+
     /// Reads the value at the end of a chain that begins at the base pointer.
     // Utils.au3: MemoryReadPtr with $base_address_ptr
     pub(crate) fn read_chain(&self, offsets: &[u32]) -> MemoryResult<u32> {
@@ -144,6 +207,10 @@ impl<M: Memory> GameClient<M> {
 }
 
 /// A read that has no name for the bots yet.
+/// Kinds of a shop that stand for what the player can sell there.
+// Py4GW_Reforged_Native: include/GW/common/constants TransactionType::MerchantSell and TraderSell
+const OF_THE_PLAYER: [u32; 2] = [0xB, 0xD];
+
 pub(crate) type MemoryResult<T> = std::result::Result<T, MemoryError>;
 
 /// Says what could not be read. Other errors stay as they are.
@@ -162,6 +229,102 @@ impl<M: CodeMemory> GameClient<M> {
             DialogHook::install(&self.memory, &self.for_commands.dialogs).map_err(Error::from)
         });
         hook.as_ref().map(|_| ()).map_err(Error::clone)
+    }
+
+    /// How many wares the shop has that was opened last. `None` if the game has not said it, or more than once.
+    fn ware_count(&self) -> Option<u32> {
+        let dialogs = self.dialogs.borrow();
+        let Some(Ok(hook)) = &*dialogs else {
+            return None;
+        };
+        let told = hook.shops(&self.memory, 0).ok()?.last;
+        let opened = |told: &[ShopMessage]| {
+            let is_opened = |it: &ShopMessage| matches!(it, ShopMessage::Opened { .. });
+            told.iter().rposition(is_opened)
+        };
+        let count = |told: &[ShopMessage]| {
+            let mut counts = told.iter().filter_map(|it| match it {
+                ShopMessage::Wares { count, kind } => {
+                    (!OF_THE_PLAYER.contains(kind)).then_some(*count)
+                }
+                _ => None,
+            });
+            counts.next().filter(|_| counts.next().is_none())
+        };
+        let last = opened(&told)?;
+        // It is not known which of both comes first
+        let before = opened(&told[..last]).map_or(0, |place| place + 1);
+        count(&told[last..]).or_else(|| count(&told[before..last]))
+    }
+
+    // What the values are: Py4GW_Reforged_Native, include/GW/common/stoc.h GenericValue, GenericValueTarget, GenericFloat,
+    // GenericModifier
+    fn read_fight_news(&self, after: Option<u32>) -> Result<Option<FightNews>> {
+        let Some(hook) = FightHook::find(&self.memory, &self.for_commands.server)? else {
+            return Ok(None);
+        };
+        let found = hook.read(&self.memory, after)?;
+        let message = |packet: &FightPacket| {
+            let [id, one, two, three, ..] = packet.values;
+            let at = |x, y| Position::new(f32::from_bits(x), f32::from_bits(y));
+            let mut id = id;
+            let what = match packet.header {
+                FightPacket::HIT => Told::Hit {
+                    target: AgentId(one),
+                    by: AgentId(two),
+                    part: f32::from_bits(three),
+                },
+                FightPacket::VALUE => Told::Did {
+                    agent: AgentId(one),
+                    value: two,
+                },
+                // src/listeners/agent_events_listener.cpp: only in these the target comes first
+                FightPacket::VALUE_WITH_TARGET if TARGET_FIRST.contains(&id) => Told::DidTo {
+                    agent: AgentId(two),
+                    target: AgentId(one),
+                    value: three,
+                },
+                FightPacket::VALUE_WITH_TARGET => Told::DidTo {
+                    agent: AgentId(one),
+                    target: AgentId(two),
+                    value: three,
+                },
+                FightPacket::NUMBER => Told::Number {
+                    agent: AgentId(one),
+                    value: f32::from_bits(two),
+                },
+                // include/GW/common/stoc.h: AgentProjectileLaunched, PlayEffect
+                FightPacket::PROJECTILE => {
+                    let [agent, x, y, kind @ .., is_attack] = packet.values;
+                    id = 0;
+                    Told::Projectile {
+                        agent: AgentId(agent),
+                        to: at(x, y),
+                        kind,
+                        is_attack: is_attack != 0,
+                    }
+                }
+                FightPacket::EFFECT_AT => {
+                    let [x, y, plane, agent, effect, more @ .., _] = packet.values;
+                    id = 0;
+                    Told::EffectAt {
+                        agent: AgentId(agent),
+                        at: at(x, y),
+                        plane,
+                        effect,
+                        more,
+                    }
+                }
+                _ => return None,
+            };
+            let ago = Duration::from_millis(packet.ago.into());
+            Some(FightMessage { ago, id, what })
+        };
+        Ok(Some(FightNews {
+            count: found.count,
+            missed: found.missed,
+            all: found.packets.iter().filter_map(message).collect(),
+        }))
     }
 
     /// Puts the code into the game on the first call.
@@ -292,8 +455,42 @@ impl<M: CodeMemory> Game for GameClient<M> {
         self.read_walkable_mark()
     }
 
+    fn ask_heights(&self, points: &[(Position, u32)]) -> Result<()> {
+        // There the game has no ground to ask for
+        self.check_loaded()?;
+        let points: Vec<_> = points
+            .iter()
+            .map(|(at, plane)| (at.x, at.y, *plane))
+            .collect();
+        self.with_hook(|hook| {
+            let mut heights = self.heights.borrow_mut();
+            // Not tried again: each try could leave memory in the game
+            let asker = heights.get_or_insert_with(|| {
+                HeightAsker::install(&self.memory, hook, &self.for_commands.height)
+            });
+            match asker {
+                Ok(asker) => asker.ask(&self.memory, hook, &points),
+                Err(error) => Err(error.clone()),
+            }
+        })
+    }
+
+    fn heights(&self) -> Result<Option<Vec<Option<f32>>>> {
+        match &*self.heights.borrow() {
+            Some(Ok(asker)) => {
+                let heights = asker.answer(&self.memory);
+                heights.map_err(unreadable("the heights of the ground"))
+            }
+            _ => Ok(None),
+        }
+    }
+
     fn build(&self, of: Member) -> Result<Build> {
         self.read_build(of)
+    }
+
+    fn full_ranks(&self, of: Member) -> Result<Vec<(AttributeId, u32)>> {
+        self.read_full_ranks(of)
     }
 
     fn party_limit(&self, map: MapId) -> Result<Option<u32>> {
@@ -328,12 +525,20 @@ impl<M: CodeMemory> Game for GameClient<M> {
         self.read_equipped_item(model)
     }
 
+    fn worn_items(&self) -> Result<Vec<Item>> {
+        self.read_worn_items()
+    }
+
+    fn hero_items(&self, hero: HeroIndex) -> Result<HeroItems> {
+        self.read_hero_items(hero)
+    }
+
     fn gold(&self) -> Result<Gold> {
         self.read_gold()
     }
 
     fn wares(&self) -> Result<Vec<Item>> {
-        self.read_wares()
+        self.read_wares(self.ware_count())
     }
 
     fn trader_ware(&self, model: ModelId) -> Result<Option<Item>> {
@@ -363,10 +568,46 @@ impl<M: CodeMemory> Game for GameClient<M> {
         self.read_instance_time()
     }
 
+    fn name(&self, of: Named) -> Result<Option<String>> {
+        self.read_name(of)
+    }
+
+    fn shop_news(&self, after: u32) -> Result<Option<ShopNews>> {
+        let dialogs = self.dialogs.borrow();
+        let Some(Ok(hook)) = &*dialogs else {
+            return Ok(None);
+        };
+        let news = hook.shops(&self.memory, after);
+        let news = news.map_err(unreadable("the shops"))?;
+        let events = news.last.into_iter().filter(|message| {
+            !matches!(message, ShopMessage::Wares { kind, .. } if OF_THE_PLAYER.contains(kind))
+        });
+        let events = events.map(|message| match message {
+            ShopMessage::Opened { agent, kind } => ShopEvent::Opened {
+                // In recorded runs it was always 0
+                npc: Some(AgentId(agent)).filter(|agent| agent.0 != 0),
+                kind: ShopKind::from_id(kind),
+            },
+            ShopMessage::Wares { count, .. } => ShopEvent::Wares { count },
+            ShopMessage::Price { item, price } => ShopEvent::Price {
+                item: ItemId(item),
+                price,
+            },
+        });
+        Ok(Some(ShopNews {
+            count: news.count,
+            all: events.collect(),
+        }))
+    }
+
     fn whispers(&self) -> Result<Option<u32>> {
         let count = WhisperHook::find(&self.memory, &self.for_commands.chat_log)
             .and_then(|hook| Ok(hook.map(|hook| hook.count(&self.memory)).transpose()?));
         Ok(count?)
+    }
+
+    fn fight_news(&self, after: Option<u32>) -> Result<Option<FightNews>> {
+        self.read_fight_news(after)
     }
 
     fn send(&self, command: &Command) -> Result<()> {
@@ -379,6 +620,11 @@ impl<M: CodeMemory> Game for GameClient<M> {
             return self.with_hook(|_| {
                 WhisperHook::install(&self.memory, &self.for_commands.chat_log).map(|_| ())
             });
+        }
+        if *command == Command::WatchFights {
+            // Does not need the main loop
+            FightHook::install(&self.memory, &self.for_commands.server)?;
+            return Ok(());
         }
         if let Command::SetRendering(draws) = *command {
             return self.with_hook(|hook| hook.draw(&self.memory, draws));
@@ -542,6 +788,130 @@ mod tests {
         let writes = game.writes();
         window.send(&Command::WatchWhispers).unwrap();
         assert_eq!(game.writes(), writes);
+    }
+
+    #[test]
+    fn messages_about_fights_tell_who_did_what_to_whom() {
+        let game = FakeGame::new();
+        let client = game.client();
+        // Nothing is asked for yet
+        assert_eq!(client.fight_news(None), Ok(None));
+        assert_eq!(game.writes(), 0);
+        client.send(&Command::WatchFights).unwrap();
+        // Not needed for it
+        assert_eq!(client.main_loop(), Ok(MainLoop::Unchanged));
+        let begin = client.fight_news(None).unwrap().unwrap();
+        assert_eq!((begin.count, begin.all.len()), (0, 0));
+
+        let two = 2.0_f32.to_bits();
+        // Kind of the message, its values, and its time
+        for (number, slot) in [
+            // The target comes first in hits
+            &[0xA3, 17, 5, 2, (-0.25_f32).to_bits()][..],
+            // The one who attacks comes first here
+            &[0xA0, 4, 5, 2, 0][..],
+            // And last here
+            &[0xA0, 20, 5, 2, 77][..],
+            // An attack of the player on the foe that did nothing
+            &[0xA0, 38, 5, 2, 1][..],
+            &[0x9F, 35, 5, 0, 0][..],
+            &[0xA2, 63, 5, two, 0][..],
+            &[
+                0xA4,
+                5,
+                3.0_f32.to_bits(),
+                4.0_f32.to_bits(),
+                0,
+                9,
+                143,
+                1,
+                1,
+            ][..],
+            &[0xA1, 3.0_f32.to_bits(), 4.0_f32.to_bits(), 1, 5, 77, 6, 7][..],
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            game.get_fight_message(number as u32, slot);
+        }
+        // 50 ms
+        game.set(FakeGame::CLOCK, 500_000);
+        let news = client.fight_news(Some(0)).unwrap().unwrap();
+        assert_eq!((news.count, news.missed), (8, 0));
+        let (foe, player) = (AgentId(5), AgentId(2));
+        let message = |id, what| FightMessage {
+            ago: Duration::from_millis(50),
+            id,
+            what,
+        };
+        let expected = [
+            message(
+                FightMessage::CRITICAL,
+                Told::Hit {
+                    target: foe,
+                    by: player,
+                    part: -0.25,
+                },
+            ),
+            message(
+                4,
+                Told::DidTo {
+                    agent: foe,
+                    target: player,
+                    value: 0,
+                },
+            ),
+            message(
+                20,
+                Told::DidTo {
+                    agent: player,
+                    target: foe,
+                    value: 77,
+                },
+            ),
+            message(
+                FightMessage::ATTACK_FAILED,
+                Told::DidTo {
+                    agent: player,
+                    target: foe,
+                    value: 1,
+                },
+            ),
+            message(
+                35,
+                Told::Did {
+                    agent: foe,
+                    value: 0,
+                },
+            ),
+            message(
+                63,
+                Told::Number {
+                    agent: foe,
+                    value: 2.0,
+                },
+            ),
+            message(
+                0,
+                Told::Projectile {
+                    agent: foe,
+                    to: Position::new(3.0, 4.0),
+                    kind: [0, 9, 143, 1],
+                    is_attack: true,
+                },
+            ),
+            message(
+                0,
+                Told::EffectAt {
+                    agent: foe,
+                    at: Position::new(3.0, 4.0),
+                    plane: 1,
+                    effect: 77,
+                    more: [6, 7],
+                },
+            ),
+        ];
+        assert_eq!(news.all, expected);
     }
 
     #[test]
