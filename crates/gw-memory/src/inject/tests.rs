@@ -6,3 +6,4 @@ mod game;
 mod listing;
 mod slots;
 mod trade;
+mod whispers;

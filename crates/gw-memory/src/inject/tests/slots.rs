@@ -2,8 +2,8 @@
 
 use gw_core::{
     AgentId, AttributeId, BuffId, Command, DialogId, Difficulty, District, Error, Faction, Gold,
-    HeroBehaviour, HeroId, HeroIndex, ItemId, MapId, Member, Position, Profession, QuestId,
-    SkillId, SkillSlot, TitleId, WeaponSet,
+    HeroBehaviour, HeroId, HeroIndex, ItemId, MapId, Member, OnlineStatus, Position, Profession,
+    QuestId, SkillId, SkillSlot, TitleId, WeaponSet,
 };
 
 use super::game::{FakeGame, QUEUE, entry};
@@ -102,6 +102,20 @@ fn commands_with_their_own_handler() {
         &Command::EnterChallenge,
         |hook| hook.handlers.enter_mission,
         &[0],
+    );
+    // GWA2.au3: SetPlayerStatus
+    for (status, number) in [(OnlineStatus::Offline, 0), (OnlineStatus::Online, 1)] {
+        check(
+            &Command::SetStatus(status),
+            |hook| hook.handlers.player_status,
+            &[number],
+        );
+    }
+    // GWA2_Assembly.au3: OPEN_XUNLAI_STRUCT. The message, a number, two bytes
+    check(
+        &Command::OpenStorage,
+        |hook| hook.handlers.ui_message,
+        &[0x1000_0040, 0, 0x0101],
     );
     // Player, slot from 0, target, whether to call it
     let slot = SkillSlot::new(8).unwrap();

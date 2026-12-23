@@ -49,6 +49,12 @@ pub enum Command {
     DropBuff(BuffId),
     /// From now on [`crate::Game::dialog`] tells what NPCs offer. This changes the game, so only bots that need it ask for it.
     WatchDialogs,
+    /// From now on [`crate::Game::whispers`] counts them. This changes the game, so it is only sent if the user wants it.
+    WatchWhispers,
+    /// What the friends of the player see. Nothing tells whether it worked.
+    SetStatus(OnlineStatus),
+    /// Open the window of the storage chest, wherever the player is. In explorable areas it can only be looked at.
+    OpenStorage,
     /// Draw the game or not. It goes on without drawing, for clients that nobody looks at.
     SetRendering(bool),
     /// The game ignores it in the first moments of a cinematic.
@@ -178,6 +184,14 @@ pub enum Command {
     },
     /// Buy or sell what the trader was asked for last, at the price it named.
     AcceptPrice(Deal),
+}
+
+/// The original also knows 2, do not disturb, and 3, away.
+// GWA2.au3: SetPlayerStatus
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OnlineStatus {
+    Offline = 0,
+    Online = 1,
 }
 
 /// From the side of the player.

@@ -91,7 +91,7 @@ ljmp MainReturn
 ";
 
 /// From AssemblerCreateCommands, AssemblerCreateSkillCommands, AssemblerCreateAgentCommands, AssemblerCreateMapCommands,
-/// AssemblerCreateAttributeCommands and AssemblerCreateUICommands.
+/// AssemblerCreateAttributeCommands, AssemblerCreateFriendCommands and AssemblerCreateUICommands.
 const HANDLERS: &str = "
 CommandPacketSend:
 lea edx,dword[eax+8]
@@ -191,6 +191,21 @@ CommandEnterMission:
 push dword[eax+4]
 call EnterMission
 add esp,4
+ljmp CommandReturn
+CommandPlayerStatus:
+mov eax,dword[eax+4]
+push eax
+call PlayerStatus
+pop eax
+ljmp CommandReturn
+CommandUIMsg:
+push 0
+mov edx,eax
+add edx,8
+push edx
+push dword[eax+4]
+call UIMessage
+add esp,C
 ljmp CommandReturn
 ";
 
@@ -400,6 +415,8 @@ fn original(listing: &str, code: &[(u32, String)], hook: &Hook) -> Vec<String> {
         ("IncreaseAttribute", ADDRESSES.increase_attribute),
         ("DecreaseAttribute", ADDRESSES.decrease_attribute),
         ("EnterMission", ADDRESSES.enter_mission),
+        ("PlayerStatus", ADDRESSES.player_status),
+        ("UIMessage", ADDRESSES.ui_message),
         ("MainReturn", ADDRESSES.main_return),
         ("SavedIndex", SAVED_INDEX),
         ("QueueCounter", COUNTER),
@@ -439,6 +456,9 @@ fn original(listing: &str, code: &[(u32, String)], hook: &Hook) -> Vec<String> {
     assert_eq!(address("CommandDecreaseAttribute"), lower);
     let enter = hook.handlers.enter_mission;
     assert_eq!(address("CommandEnterMission"), enter);
+    let status = hook.handlers.player_status;
+    assert_eq!(address("CommandPlayerStatus"), status);
+    assert_eq!(address("CommandUIMsg"), hook.handlers.ui_message);
     let trade = &hook.handlers.trade;
     assert_eq!(address("CommandSellItem"), trade.sell);
     assert_eq!(address("CommandBuyItem"), trade.buy);
@@ -523,8 +543,8 @@ fn calls_and_jumps_reach_the_game_from_the_upper_half_of_memory() {
             .filter(|target| *target < places.code)
             .collect();
     targets.sort_unstable();
-    // The end of the hooks, two handlers for packets, the six others, then merchants, traders and salvage, hero skills and
-    // missions
+    // The end of the hooks, two handlers for packets, the six others, then merchants, traders and salvage, hero skills,
+    // missions, the status and messages to the windows
     let expected = [
         0x0045_6705,
         0x0046_0005,
@@ -544,8 +564,10 @@ fn calls_and_jumps_reach_the_game_from_the_upper_half_of_memory() {
         0x0050_9000,
         0x0050_9000,
         0x0050_A000,
+        0x0050_B000,
         0x0050_D000,
         0x0050_E000,
+        0x0050_F000,
     ];
     assert_eq!(targets, expected);
 }
