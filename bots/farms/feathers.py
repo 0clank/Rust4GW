@@ -65,9 +65,7 @@ FIGHT_LIMIT = 120
 
 
 def run(gw):
-    far = gw.agents.player().distance_to(BEFORE_THE_EXIT)
-    way = [point for least, point in IN_THE_HARBOR if far > least]
-    gw.travel.leave_outpost([*way, BEFORE_THE_EXIT, EXIT], "JAYA_BLUFFS", WAY_BACK)
+    leave_harbor()
     farmer = Farmer()
     gw.step(1, len(PLACES) + 1, "Running to the sensali")
     for point in TO_THE_SENSALI:
@@ -76,6 +74,12 @@ def run(gw):
         gw.step(number, len(PLACES) + 1, name)
         if farmer.look_for_sensali((x, y)):
             farmer.fight()
+
+
+def leave_harbor():
+    far = gw.agents.player().distance_to(BEFORE_THE_EXIT)
+    way = [point for least, point in IN_THE_HARBOR if far > least]
+    gw.travel.leave_outpost([*way, BEFORE_THE_EXIT, EXIT], "JAYA_BLUFFS", WAY_BACK)
 
 
 def sensali(distance):
