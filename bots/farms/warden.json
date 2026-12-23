@@ -1,0 +1,23 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Warden",
+	"category": "Farms",
+	"description": "Gathers three groups of wardens in Arborstone and kills them with Hundred Blades and Whirlwind Attack, while Protective Spirit and two shield enchantments keep you alive. Needs a sword. The hero only makes you faster at the beginning: instead of General Morgahn, any other paragon will do.",
+	"duration": 3,
+	"max_duration": 10,
+	"free_slots": 5,
+	"start": "ALTRUMM_RUINS",
+	"mode": "user",
+	"player": [
+		{"profession": "warrior", "build": "OQMT844QZqe4ualIXsvgmcHUeAA", "equipment": "Sword"}
+	],
+	"party": {
+		"team": "bot",
+		"required": true,
+		"heroes": [
+			{"hero": "General Morgahn", "profession": "paragon", "build": "OQijEqmMKODbe8O2Efjrx0bWMA", "disabled_skills": "all"}
+		]
+	},
+	"script": "warden.py"
+}

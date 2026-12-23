@@ -133,6 +133,7 @@ until its health has changed once in sight), `energy` (points), `max_energy`, `s
 | `gw.skills` | |
 |---|---|
 | `use_skill(slot, target)` | Uses a skill of the player and waits until it is done. `False` if it was not ready, or was not seen to be used in the time it needs |
+| `start_skill(slot, target)` | Only tells the player, and goes on at once, so that the script can look after something else meanwhile. `False` if the skill was not recharged or there was not enough energy. Look later whether it was used |
 | `use_when_recharged(slot, target)` | Waits until the skill is recharged and uses it at once. Raises `Error` if the player dies, and `Timeout` after 60 seconds |
 | `use_skill_with(slot, other, delay)` | Uses a skill, and another one while the first is still being cast, such as Deadly Paradox during Shadow Form |
 | `force_skill(slot, target)` | Tries until the skill was used, also while there is not enough energy. Raises `Error` if the player dies, and `CommandLost` after 20 seconds |
