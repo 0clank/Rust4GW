@@ -31,6 +31,7 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 | P5 `/stuck`, title points, Raptors, Feathers, Cathedral of Flames | merged, not tried in the game | `main` | |
 | P6 Area search, Auto Vanquish, Auto Explore | merged, not tried in the game | `main` | |
 | P7 Pongmei, WarSupplyKeiran, SpiritSlaves | merged, not tried in the game | `main` | |
+| P8 Boreal, Tasca | merged, not tried in the game | `main` | |
 | P1 Python module, farm Minotaurs | merged, not tried in the game or on Windows | `main` | |
 
 ## Gates
@@ -260,6 +261,9 @@ For phase 4:
 - Auto Vanquish and Auto Explore: large maps with several levels, narrow doors, going on after a shrine, how long an area takes.
   Try Auto Explore in a town first, then Auto Vanquish in a small area.
 - Pongmei: whether the build survives. Real chests up to 5000 away, also for Skale Fins and Skrees, which now look that far too.
+- Boreal and Tasca: whether the builds survive, whether all points can be walked in a straight line, whether the heroes at the
+  entrance reach the player with their skills, and in Tasca which flag wins, that of each hero or that of the party.
+- Boreal: whether it loads for a character without Shroud of Distress, Heart of Shadow or Death's Charge.
 - Keiran: equipping the bow, the two dialogs, finding Miku and moving behind her.
 - Spirit Slaves: **whether the wurm can be entered** (least certain), its slot 5, when the slaves come together.
 - `/stuck`: whether it frees the player. Title points: whether the offsets are right.

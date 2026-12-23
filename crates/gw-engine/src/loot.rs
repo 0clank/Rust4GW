@@ -342,12 +342,9 @@ impl Looter {
         if !self.chests || view.me.is_dead() {
             return Ok(None);
         }
-        let chests = view.agents.iter().filter(|agent| {
-            agent.kind == AgentKind::Static
-                && CHESTS.names(GadgetId(agent.gadget)).next().is_some()
-                && agent.distance_to(&view.me) <= range
-                && self.failures.get(&agent.id).copied().unwrap_or(0) < MOST_FAILURES
-        });
+        let chests = view.agents.iter();
+        let chests =
+            chests.filter(|agent| agent.distance_to(&view.me) <= range && self.is_new_chest(agent));
         let costs = chests.filter_map(|chest| Some((chest, cost(chest)?)));
         let Some((chest, _)) = costs.min_by(|(_, a), (_, b)| a.total_cmp(b)) else {
             return Ok(None);
@@ -360,6 +357,13 @@ impl Looter {
             return Ok(None);
         }
         Ok(Some(chest.clone()))
+    }
+
+    /// Whether this is a chest that is not done with.
+    pub(crate) fn is_new_chest(&self, agent: &Agent) -> bool {
+        agent.kind == AgentKind::Static
+            && CHESTS.names(GadgetId(agent.gadget)).next().is_some()
+            && self.failures.get(&agent.id).copied().unwrap_or(0) < MOST_FAILURES
     }
 
     fn lockpicks(&self, watch: &Watch) -> watch::Result<u32> {
