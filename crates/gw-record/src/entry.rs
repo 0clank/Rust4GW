@@ -100,6 +100,27 @@ pub enum What {
         value: f64,
         ago: u64,
     },
+    /// Something was thrown at a place: an arrow, a spear, or what a skill or a wand throws.
+    Projectile {
+        agent: u32,
+        x: i32,
+        y: i32,
+        /// Four numbers as the game has them. The second changes with the look, the third with the skill.
+        kind: [u32; 4],
+        /// By an attack with the weapon, and not by a skill.
+        attack: bool,
+        ago: u64,
+    },
+    /// Something is shown at a place, such as where a skill for an area lands. Numbers as the game has them.
+    EffectAt {
+        agent: u32,
+        x: i32,
+        y: i32,
+        p: u32,
+        effect: u32,
+        more: [u32; 2],
+        ago: u64,
+    },
     /// So many messages about fights were lost.
     Missed {
         messages: u32,
@@ -154,6 +175,33 @@ pub enum What {
         slot: u8,
         skill: u32,
         name: Option<String>,
+    },
+    /// An item lies on the ground.
+    Dropped {
+        agent: u32,
+        model: u32,
+        /// Sword, material and so on, and the colour of its name, as the game has them.
+        kind: u32,
+        rarity: Option<u32>,
+        quantity: u32,
+        x: i32,
+        y: i32,
+        /// Who may pick it up. `None`: everyone.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        owner: Option<u32>,
+        /// Damage, armor and upgrades, as in [`Worn`].
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        mods: String,
+    },
+    /// Foes of a vanquish: dead, and still left on the whole map.
+    Vanquish {
+        killed: u32,
+        left: u32,
+    },
+    /// Adrenaline of the eight skills of somebody of the party, as the game counts it.
+    Adrenaline {
+        member: usize,
+        points: [u32; 8],
     },
     /// What the player aims at.
     Target {

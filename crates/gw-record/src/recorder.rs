@@ -8,7 +8,7 @@ use std::time::Duration;
 use gw_core::{
     Agent, AgentId, AgentKind, Allegiance, AttributeId, Command, Edge, Error, Event, FightMessage,
     FightNews, Game, HeroIndex, Instance, Item, Level, MapId, Member, Position, Result, SkillId,
-    SkillSlot, Skillbar, TitleId, Told, Trapezoid, Walkable, range,
+    SkillSlot, Skillbar, TitleId, Told, Trapezoid, Vanquish, Walkable, range,
 };
 use gw_data::{MODS, TITLES, heroes, maps};
 
@@ -47,6 +47,9 @@ pub struct Recorder<W: Write> {
     seldom: Option<Duration>,
     party: Option<(bool, Vec<Playing>)>,
     known: BTreeMap<AgentId, Known>,
+    /// Items on the ground, and how often each was read. With [`TRIES`] it is done.
+    dropped: BTreeMap<AgentId, u32>,
+    vanquish: Option<Vanquish>,
     bars: BTreeMap<usize, Skillbar>,
     /// With the time at which each began.
     effects: BTreeMap<usize, BTreeMap<SkillId, Duration>>,
@@ -104,6 +107,8 @@ impl<W: Write> Recorder<W> {
             seldom: None,
             party: None,
             known: BTreeMap::new(),
+            dropped: BTreeMap::new(),
+            vanquish: None,
             bars: BTreeMap::new(),
             effects: BTreeMap::new(),
             target: None,
@@ -169,6 +174,7 @@ impl<W: Write> Recorder<W> {
             self.look_at_skills(game, now)?;
             self.look_at_fights(game, now)?;
             if is_seldom {
+                self.look_at_vanquish(game, now)?;
                 self.look_at_worn(game, now)?;
                 self.look_at_ground(game, now, map.id)?;
             }
@@ -245,6 +251,8 @@ impl<W: Write> Recorder<W> {
         self.seldom = None;
         self.party = None;
         self.known.clear();
+        self.dropped.clear();
+        self.vanquish = None;
         self.bars.clear();
         self.effects.clear();
         self.target = None;
@@ -314,6 +322,9 @@ impl<W: Write> Recorder<W> {
         let Some(agents) = read(game.agents())? else {
             return Ok(());
         };
+        if with_others {
+            self.look_at_drops(game, now, &agents)?;
+        }
         let me = agents.iter().find(|agent| agent.id == player);
         let me = me.map(|me| me.position);
         let hits_are_told = self.fights.works;
@@ -441,6 +452,46 @@ impl<W: Write> Recorder<W> {
         Ok(())
     }
 
+    /// Each item once. Its numbers can come a moment after the item.
+    fn look_at_drops(&mut self, game: &dyn Game, now: Duration, agents: &[Agent]) -> Result<()> {
+        for agent in agents.iter().filter(|agent| agent.kind == AgentKind::Item) {
+            let tries = self.dropped.entry(agent.id).or_default();
+            if *tries >= TRIES {
+                continue;
+            }
+            *tries += 1;
+            let Some(item) = read(game.item_on_ground(agent.id))?.flatten() else {
+                continue;
+            };
+            *tries = TRIES;
+            let dropped = What::Dropped {
+                agent: agent.id.0,
+                model: item.model.0,
+                kind: item.kind,
+                rarity: item.rarity,
+                quantity: item.quantity,
+                x: agent.position.x.round() as i32,
+                y: agent.position.y.round() as i32,
+                owner: agent.owner.map(|owner| owner.0),
+                mods: worn(&item).mods,
+            };
+            self.write(now, dropped)?;
+        }
+        Ok(())
+    }
+
+    fn look_at_vanquish(&mut self, game: &dyn Game, now: Duration) -> Result<()> {
+        let Some(vanquish) = read(game.vanquish())? else {
+            return Ok(());
+        };
+        let Vanquish { killed, left } = vanquish;
+        // Both are 0 where nothing is counted
+        if killed + left > 0 && self.vanquish.replace(vanquish) != Some(vanquish) {
+            self.write(now, What::Vanquish { killed, left })?;
+        }
+        Ok(())
+    }
+
     fn look_at_skills(&mut self, game: &dyn Game, now: Duration) -> Result<()> {
         let Some((_, members)) = &self.party else {
             return Ok(());
@@ -449,6 +500,11 @@ impl<W: Write> Recorder<W> {
         for (member, agent) in members {
             if let Some(bar) = read(game.skillbar(who(member)))? {
                 let before = self.bars.insert(member, bar.clone());
+                let points = |bar: &Skillbar| bar.slots.each_ref().map(|slot| slot.adrenaline);
+                if points(&bar) != before.as_ref().map(points).unwrap_or_default() {
+                    let points = points(&bar);
+                    self.write(now, What::Adrenaline { member, points })?;
+                }
                 for slot in SkillSlot::all() {
                     let used = bar.slot(slot);
                     let was_ready = before.as_ref().is_some_and(|bar| {
@@ -536,6 +592,7 @@ impl<W: Write> Recorder<W> {
             let id = message.id;
             let name = message.name().map(str::to_owned);
             let ago = message.ago.as_millis() as u64;
+            let whole = |at: Position| (at.x.round() as i32, at.y.round() as i32);
             let told = |agent: AgentId, target: Option<AgentId>, value| What::Told {
                 agent: agent.0,
                 target: target.map(|target| target.0),
@@ -566,6 +623,34 @@ impl<W: Write> Recorder<W> {
                     value,
                 } => told(agent, Some(target), value.into()),
                 Told::Number { agent, value } => told(agent, None, value.into()),
+                Told::Projectile {
+                    agent,
+                    to,
+                    kind,
+                    is_attack,
+                } => What::Projectile {
+                    agent: agent.0,
+                    x: whole(to).0,
+                    y: whole(to).1,
+                    kind,
+                    attack: is_attack,
+                    ago,
+                },
+                Told::EffectAt {
+                    agent,
+                    at,
+                    plane,
+                    effect,
+                    more,
+                } => What::EffectAt {
+                    agent: agent.0,
+                    x: whole(at).0,
+                    y: whole(at).1,
+                    p: plane,
+                    effect,
+                    more,
+                    ago,
+                },
             };
             self.write(now, what)?;
         }

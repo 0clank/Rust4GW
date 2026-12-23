@@ -147,10 +147,10 @@ impl FakeGame {
     }
 
     /// What the code in the game does when a message about a fight comes.
-    pub fn get_fight_message(&self, number: u32, slot: [u32; 6]) {
+    pub fn get_fight_message(&self, number: u32, slot: &[u32]) {
         let block = FakeMemory::CODE;
-        for (index, value) in slot.into_iter().enumerate() {
-            self.set(block + 0x1000 + number * 32 + 4 * index as u32, value);
+        for (index, value) in slot.iter().enumerate() {
+            self.set(block + 0x1000 + number * 64 + 4 * index as u32, *value);
         }
         self.set(block + 0x800, number + 1);
     }

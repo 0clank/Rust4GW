@@ -511,6 +511,14 @@ impl World {
             })
     }
 
+    /// The server says something about a fight, if somebody listens.
+    pub fn tells(&mut self, id: u32, what: Told) {
+        let now = self.now;
+        if let Some(fights) = &mut self.fights {
+            fights.push((now, id, what));
+        }
+    }
+
     fn hurt(&mut self, index: usize, by: usize, points: u32) {
         let now = self.now;
         let by = self.units[by].id();

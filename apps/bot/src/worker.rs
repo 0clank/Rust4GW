@@ -387,6 +387,11 @@ fn start_recording(job: &Job, say: &dyn Fn(Duration, News)) -> Option<Recording>
     let file = job.bot.to_string_lossy();
     let start = || {
         let game = job.clients.open(job.client)?;
+        // The recorder asks for them too, but the user has to know before a long run
+        if let Err(error) = game.send(&Command::WatchFights) {
+            let text = format!("This recording will have no hits: {error}");
+            say(Duration::ZERO, warning(text));
+        }
         let bot = (job.name.as_str(), &*file);
         let path = folder.join(name);
         let ground = home_of(&path).map(|home| home.join(gw_record::GROUND_FOLDER));

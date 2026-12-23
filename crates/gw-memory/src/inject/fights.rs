@@ -1,6 +1,6 @@
-//! Keeps the last messages of the server about fights: hits, attacks, skills, interrupts, knock downs and effects.
+//! Keeps the last messages of the server about fights: hits, attacks, skills, interrupts, knock downs, effects and projectiles.
 //!
-//! The game has a table with a function for each kind of message. This puts functions of its own into four places of that table.
+//! The game has a table with a function for each kind of message. This puts functions of its own into some places of that table.
 //! They copy the message and go on with the function of the game, so the code of the game itself is not changed.
 //!
 //! The original has nothing like it. Where the table is and what the messages hold is from the public source of
@@ -16,7 +16,7 @@ use crate::{Memory, MemoryError};
 
 const MARKER: [u8; 8] = *b"RUST4GWF";
 /// Change it with every change of the code or of the block.
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 
 // The block: marker, version, its own address, the functions of the game, then the code for each kind of message
 const ORIGINALS: u32 = 0x10;
@@ -27,8 +27,10 @@ const COUNT: u32 = 0x0800;
 const RING: u32 = 0x1000;
 /// A power of 2. Enough for many seconds of a big fight.
 const SLOTS: u32 = 2048;
-/// A power of 2: header, up to four values, and the time.
-const SLOT_SIZE: u32 = 32;
+/// A power of 2: header, the values, and the time.
+const SLOT_SIZE: u32 = 64;
+/// The most values that a kind can have.
+const VALUES: usize = 8;
 const BLOCK_SIZE: u32 = RING + SLOTS * SLOT_SIZE;
 
 /// Low part of a clock of Windows that each process can read, in steps of 100 ns.
@@ -37,13 +39,17 @@ pub(super) const CLOCK: u32 = 0x7FFE_0008;
 const PER_MILLISECOND: u32 = 10_000;
 
 /// The kinds of messages with the number of their values.
-// include/GW/common/opcodes.h: GAME_SMSG_AGENT_ATTR_UPDATE_*, include/GW/common/stoc.h
-const KINDS: [(u32, u32); 4] = [
+// include/GW/common/opcodes.h: GAME_SMSG_AGENT_ATTR_*, GAME_SMSG_AGENT_PROJECTILE_LAUNCHED, include/GW/common/stoc.h
+const KINDS: [(u32, u32); 6] = [
     (FightPacket::VALUE, 3),
     (FightPacket::VALUE_WITH_TARGET, 4),
     (FightPacket::NUMBER, 3),
     (FightPacket::HIT, 4),
+    (FightPacket::EFFECT_AT, 7),
+    (FightPacket::PROJECTILE, 8),
 ];
+/// So many of them have to work. The others are left out if the function of the game does not look as expected.
+const NEEDED: usize = 4;
 
 // From the variable of the game to the table: src/GW/stoc/stoc.cpp GameServer, StoCHandlerArray, StoCHandler
 const CODEC: u32 = 0x8;
@@ -62,7 +68,7 @@ const FUNCTION_START: [u8; 3] = [0x55, 0x8B, 0xEC];
 pub struct FightPacket {
     pub header: u32,
     /// Those that the kind does not have are 0.
-    pub values: [u32; 4],
+    pub values: [u32; VALUES],
     /// Milliseconds since it has come.
     pub ago: u32,
 }
@@ -72,6 +78,8 @@ impl FightPacket {
     pub const VALUE_WITH_TARGET: u32 = 0xA0;
     pub const NUMBER: u32 = 0xA2;
     pub const HIT: u32 = 0xA3;
+    pub const EFFECT_AT: u32 = 0xA1;
+    pub const PROJECTILE: u32 = 0xA4;
 }
 
 /// What [`FightHook::read`] has found.
@@ -97,11 +105,15 @@ impl FightHook {
         }
         let places = places(game, server)?;
         let mut originals = [0; KINDS.len()];
-        for (original, place) in originals.iter_mut().zip(places) {
+        for (index, (original, place)) in originals.iter_mut().zip(places).enumerate() {
             *original = game.read_u32(place)?;
             let mut found = [0; 16];
             let read = game.read_some(*original, &mut found)?;
             if read < found.len() || !found.starts_with(&FUNCTION_START) {
+                if index >= NEEDED {
+                    *original = 0;
+                    continue;
+                }
                 return Err(InjectError::UnknownFunction {
                     address: *original,
                     found,
@@ -115,11 +127,15 @@ impl FightHook {
         check_written(game, block, &bytes)?;
         // The game reads each place at once, so it needs no pause. Either function there is a right one
         for (index, place) in places.into_iter().enumerate() {
+            if originals[index] == 0 {
+                continue;
+            }
             let ours = function(block, index);
             let written = game.write_u32(place, ours);
             let written = written.and_then(|()| game.read_u32(place));
             if written != Ok(ours) {
-                for (place, original) in places.into_iter().zip(originals).take(index + 1) {
+                let changed = places.into_iter().zip(originals).take(index + 1);
+                for (place, original) in changed.filter(|(_, original)| *original != 0) {
                     game.write_u32(place, original)?;
                 }
                 return Err(match written {
@@ -140,7 +156,7 @@ impl FightHook {
     pub fn find(game: &dyn Memory, server: &Address) -> Result<Option<Self>, InjectError> {
         let places = places(game, server)?;
         let block = game.read_u32(places[0])?.wrapping_sub(CODE);
-        for (index, place) in places.into_iter().enumerate() {
+        for (index, place) in places.into_iter().enumerate().take(NEEDED) {
             if game.read_u32(place)? != function(block, index) {
                 return Ok(None);
             }
@@ -159,6 +175,11 @@ impl FightHook {
         let read = game.read_some(block, &mut present)?;
         if read < present.len() || present != expected {
             return Err(InjectError::OtherVersion);
+        }
+        for (index, place) in places.into_iter().enumerate().skip(NEEDED) {
+            if originals[index] != 0 && game.read_u32(place)? != function(block, index) {
+                return Ok(None);
+            }
         }
         Ok(Some(Self { block }))
     }
@@ -189,8 +210,8 @@ impl FightHook {
             let word = |index: usize| u32::from_le_bytes(words[index]);
             packets.push(FightPacket {
                 header: word(0),
-                values: [word(1), word(2), word(3), word(4)],
-                ago: now.wrapping_sub(word(5)) / PER_MILLISECOND,
+                values: std::array::from_fn(|index| word(index + 1)),
+                ago: now.wrapping_sub(word(VALUES + 1)) / PER_MILLISECOND,
             });
         }
         // The game goes on meanwhile and may have used the oldest slots again. One more, which it may be filling just now
@@ -255,7 +276,7 @@ fn copy(block: u32, index: u32, header: u32, values: u32) -> Result<Vec<u8>, Ice
     a.shl(eax, SLOT_SIZE.trailing_zeros() as i32)?;
     a.lea(edi, dword_ptr(eax + block + RING))?;
     a.mov(dword_ptr(edi), header)?;
-    for value in 1..=4 {
+    for value in 1..=VALUES as u32 {
         if value <= values {
             // The header comes first there too
             a.mov(edx, dword_ptr(esi + 4 * value))?;
@@ -265,7 +286,7 @@ fn copy(block: u32, index: u32, header: u32, values: u32) -> Result<Vec<u8>, Ice
         }
     }
     a.mov(edx, dword_ptr(CLOCK))?;
-    a.mov(dword_ptr(edi + 20), edx)?;
+    a.mov(dword_ptr(edi + 4 * (VALUES as u32 + 1)), edx)?;
     a.inc(dword_ptr(block + COUNT))?;
     a.popad()?;
     a.popfd()?;

@@ -8,8 +8,8 @@ use gw_core::{
     ActiveEffect, Agent, AgentId, AreaInfo, AttributeId, Bag, BagIndex, Build, Command, Completion,
     DialogAnswers, DialogWindow, Error, ExactDistrict, Explored, Factions, FightMessage, FightNews,
     Game, Gold, HeroIndex, HeroItems, Item, ItemId, Maintained, MapEdges, MapId, MapSet, MapState,
-    Member, ModelId, Named, Party, Quest, Quote, Result, ShopEvent, ShopKind, ShopNews, Skill,
-    SkillId, Skillbar, TitleId, Told, Vanquish, Walkable, WalkableMark,
+    Member, ModelId, Named, Party, Position, Quest, Quote, Result, ShopEvent, ShopKind, ShopNews,
+    Skill, SkillId, Skillbar, TitleId, Told, Vanquish, Walkable, WalkableMark,
 };
 use gw_memory::inject::{
     AskedName, ClickedAnswers, CodeMemory, DialogHook, DialogMessages, DialogText, EncodedName,
@@ -231,7 +231,9 @@ impl<M: CodeMemory> GameClient<M> {
         };
         let found = hook.read(&self.memory, after)?;
         let message = |packet: &FightPacket| {
-            let [id, one, two, three] = packet.values;
+            let [id, one, two, three, ..] = packet.values;
+            let at = |x, y| Position::new(f32::from_bits(x), f32::from_bits(y));
+            let mut id = id;
             let what = match packet.header {
                 FightPacket::HIT => Told::Hit {
                     target: AgentId(one),
@@ -257,6 +259,28 @@ impl<M: CodeMemory> GameClient<M> {
                     agent: AgentId(one),
                     value: f32::from_bits(two),
                 },
+                // include/GW/common/stoc.h: AgentProjectileLaunched, PlayEffect
+                FightPacket::PROJECTILE => {
+                    let [agent, x, y, kind @ .., is_attack] = packet.values;
+                    id = 0;
+                    Told::Projectile {
+                        agent: AgentId(agent),
+                        to: at(x, y),
+                        kind,
+                        is_attack: is_attack != 0,
+                    }
+                }
+                FightPacket::EFFECT_AT => {
+                    let [x, y, plane, agent, effect, more @ .., _] = packet.values;
+                    id = 0;
+                    Told::EffectAt {
+                        agent: AgentId(agent),
+                        at: at(x, y),
+                        plane,
+                        effect,
+                        more,
+                    }
+                }
                 _ => return None,
             };
             let ago = Duration::from_millis(packet.ago.into());
@@ -714,15 +738,27 @@ mod tests {
         // Kind of the message, its values, and its time
         for (number, slot) in [
             // The target comes first in hits
-            [0xA3, 17, 5, 2, (-0.25_f32).to_bits(), 0],
+            &[0xA3, 17, 5, 2, (-0.25_f32).to_bits()][..],
             // The one who attacks comes first here
-            [0xA0, 4, 5, 2, 0, 0],
+            &[0xA0, 4, 5, 2, 0][..],
             // And last here
-            [0xA0, 20, 5, 2, 77, 0],
+            &[0xA0, 20, 5, 2, 77][..],
             // An attack of the player on the foe that did nothing
-            [0xA0, 38, 5, 2, 1, 0],
-            [0x9F, 35, 5, 0, 0, 0],
-            [0xA2, 63, 5, two, 0, 0],
+            &[0xA0, 38, 5, 2, 1][..],
+            &[0x9F, 35, 5, 0, 0][..],
+            &[0xA2, 63, 5, two, 0][..],
+            &[
+                0xA4,
+                5,
+                3.0_f32.to_bits(),
+                4.0_f32.to_bits(),
+                0,
+                9,
+                143,
+                1,
+                1,
+            ][..],
+            &[0xA1, 3.0_f32.to_bits(), 4.0_f32.to_bits(), 1, 5, 77, 6, 7][..],
         ]
         .into_iter()
         .enumerate()
@@ -732,7 +768,7 @@ mod tests {
         // 50 ms
         game.set(FakeGame::CLOCK, 500_000);
         let news = client.fight_news(Some(0)).unwrap().unwrap();
-        assert_eq!((news.count, news.missed), (6, 0));
+        assert_eq!((news.count, news.missed), (8, 0));
         let (foe, player) = (AgentId(5), AgentId(2));
         let message = |id, what| FightMessage {
             ago: Duration::from_millis(50),
@@ -784,6 +820,25 @@ mod tests {
                 Told::Number {
                     agent: foe,
                     value: 2.0,
+                },
+            ),
+            message(
+                0,
+                Told::Projectile {
+                    agent: foe,
+                    to: Position::new(3.0, 4.0),
+                    kind: [0, 9, 143, 1],
+                    is_attack: true,
+                },
+            ),
+            message(
+                0,
+                Told::EffectAt {
+                    agent: foe,
+                    at: Position::new(3.0, 4.0),
+                    plane: 1,
+                    effect: 77,
+                    more: [6, 7],
                 },
             ),
         ];
