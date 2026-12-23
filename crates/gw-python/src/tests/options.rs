@@ -32,16 +32,17 @@ fn weapons_and_status_are_set_before_the_script_begins() {
 fn a_feast_is_kept_up_on_every_way_of_a_script_that_asks_for_nothing() {
     let feast = ITEMS.id("EMPOWERING_FEAST").unwrap();
     let supplied = SKILLS.id("WELL_SUPPLIED").unwrap();
-    // 24 ways of about 5 seconds, so more often than an item without any effect
-    let legs = "[(0, 3000), (0, 0)] * 12";
-    for way in [
-        format!("gw.move.follow({legs})"),
-        format!("for at in {legs}: gw.move.run_to(at)"),
+    // 5 ways of 10 seconds each. follow() looks before each of them, so after 0, 20 and 40 seconds it is gone. run_to() looks
+    // every 5 seconds on the way: after 0, 15, 30 and 45
+    let legs = "[(0, 3000), (0, 0)] * 2 + [(0, 3000)]";
+    for (way, due) in [
+        (format!("gw.move.follow({legs})"), 3),
+        (format!("for at in {legs}: gw.move.run_to(at)"), 4),
     ] {
-        for (is_wanted, uses) in [(false, 0..=0), (true, 4..=6)] {
+        for (is_wanted, uses) in [(false, 0), (true, due)] {
             let folder = Folder::new();
             let bot = folder.bot(&[LEAVE, &way]);
-            let stuff = Stuff::new(feast).stack(20).effect(supplied, ms(25_000));
+            let stuff = Stuff::new(feast).stack(20).effect(supplied, ms(12_000));
             let sim = scenario(field()).carries(stuff).start();
             let allowed = Allowed {
                 feast: is_wanted,
@@ -50,7 +51,7 @@ fn a_feast_is_kept_up_on_every_way_of_a_script_that_asks_for_nothing() {
             let run = play_allowing(&bot, allowed, &sim);
             assert_eq!(run.result, Ok(()), "{way}");
             let used = 20 - sim.world(|world| world.carried(feast));
-            assert!(uses.contains(&used), "{way}: {used}");
+            assert_eq!(used, uses, "{way}");
         }
     }
 }
