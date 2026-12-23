@@ -1,0 +1,29 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Bukdek Byway",
+	"category": "Runs",
+	"description": "Runs to one chest in Bukdek Byway as an assassin and opens it. Needs lockpicks. In the first run it enters twice, because the chest is only then at its fixed place. Margrid the Sly and General Morgahn make you faster, and five more heroes draw the foes away from you. Only in normal mode.",
+	"duration": 2,
+	"max_duration": 10,
+	"free_slots": 5,
+	"start": "KAINENG_CENTER",
+	"mode": "normal",
+	"player": [
+		{"profession": "assassin", "build": "OwVkMYe7HPG0d5EUDEuDCENJPiOD"}
+	],
+	"party": {
+		"team": "bot",
+		"required": true,
+		"heroes": [
+			{"hero": "Margrid the Sly", "build": "OgkjYxYjJPQHe8O+5AAAAAAAAA", "behaviour": "avoid"},
+			{"hero": "General Morgahn", "build": "OQijEamLKPm4bMLuCzj3xDbAAA", "behaviour": "avoid"},
+			{"hero": "Koss", "build": "OQkiUxm8wj3xAAAAAAAAAAAA", "behaviour": "guard"},
+			{"hero": "MOX", "build": "OgmiYynywjBAAAAAAAAAAAAA", "behaviour": "guard"},
+			{"hero": "Melonni", "build": "OgmiYynywjBAAAAAAAAAAAAA", "behaviour": "guard"},
+			{"hero": "Kahmu", "build": "OgmiYynywjBAAAAAAAAAAAAA", "behaviour": "guard"},
+			{"hero": "Jora", "build": "OQkiUxm8wj3xAAAAAAAAAAAA", "behaviour": "guard"}
+		]
+	},
+	"script": "bukdek_byway.py"
+}

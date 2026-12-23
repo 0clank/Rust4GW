@@ -1,0 +1,28 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Barbarous Shore",
+	"category": "Runs",
+	"description": "Runs to one place on Barbarous Shore as an assassin, under Shadow Form all the time, and opens the chest if there is one. Needs lockpicks. The heroes stay at the entrance and heal from there. Only in normal mode.",
+	"duration": 8,
+	"max_duration": 16,
+	"free_slots": 5,
+	"start": "CAMP_HOJANU",
+	"mode": "normal",
+	"player": [
+		{"profession": "assassin", "build": "OwBj4xf84Q8I6M3lNQ0kTQ4OIQA"}
+	],
+	"party": {
+		"team": "bot",
+		"heroes": [
+			{"hero": "Kahmu", "build": "OgChoyz9FAAAAAAAAAAAAA", "disabled_skills": [2, 3, 4, 5, 6, 7, 8]},
+			{"hero": "Melonni", "build": "OgChoyz9FAAAAAAAAAAAAA", "disabled_skills": [2, 3, 4, 5, 6, 7, 8]},
+			{"hero": "MOX", "build": "OgChoyz9FAAAAAAAAAAAAA", "disabled_skills": [2, 3, 4, 5, 6, 7, 8]},
+			{"hero": "Tahlkora", "build": "Owohoyz9FAAAAAAAAAAAAA", "disabled_skills": [2, 3, 4, 5, 6, 7, 8]},
+			{"hero": "General Morgahn", "build": "OQijEqmMKO0YAAAAAAAAAAAAAA", "disabled_skills": [2, 3, 4, 5, 6, 7, 8]},
+			{"hero": "Master of Whispers", "build": "OAlkUwG4RZmDNGAAAAAAAAAAAAA", "disabled_skills": [2, 3, 4, 5, 6, 7, 8]},
+			{"hero": "Olias", "build": "OAlkUwG4RZmDNGAAAAAAAAAAAAA", "disabled_skills": [2, 3, 4, 5, 6, 7, 8]}
+		]
+	},
+	"script": "barbarous_shore.py"
+}

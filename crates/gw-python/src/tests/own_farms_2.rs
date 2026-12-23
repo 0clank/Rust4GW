@@ -5,7 +5,7 @@ use super::farms::{at_once, bot, is_dead, play_farm, used};
 use super::*;
 
 /// Dies and presses stop at these parts of the run, once each. Dying may only be survived in the outpost.
-fn ends_well(name: &str, start: MapId, scenario: impl Fn() -> Scenario, parts: &[f64]) {
+pub fn ends_well(name: &str, start: MapId, scenario: impl Fn() -> Scenario, parts: &[f64]) {
     let length = now(&play_farm(name, scenario()));
     for part in parts {
         let moment = length.mul_f64(*part);
