@@ -175,6 +175,7 @@ until its health has changed once in sight), `energy` (points), `max_energy`, `s
 | `gw.items` | |
 |---|---|
 | `count_carried(item)`, `free_slots()` | In the bags of the character |
+| `gold()` | Gold that the character carries, without the storage chest |
 | `use_item(item)` | Uses one piece. `False` if there is none |
 | `ask_for_bonus_items()` | Sends `/bonus`, and does not wait. Nothing comes if the account has none |
 | `use_consumables()` | Uses the consumables of `use` that are due. Only needed if the script walks with `gw.move.start` alone |

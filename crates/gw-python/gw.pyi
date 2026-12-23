@@ -534,6 +534,10 @@ class _Items:
         """Empty slots in the bags of the character."""
 
     @staticmethod
+    def gold() -> int:
+        """Gold that the character carries. Not what is in the storage chest."""
+
+    @staticmethod
     def use_item(item: _ItemName) -> bool:
         """Uses one piece of an item. False if there is none. Raises CommandLost if nothing came of it."""
 
