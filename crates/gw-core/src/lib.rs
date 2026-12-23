@@ -22,6 +22,7 @@ pub mod quest;
 pub mod range;
 pub mod session;
 pub mod skill;
+pub mod skill_details;
 pub mod walkable;
 
 pub use agent::{Agent, AgentKind, Allegiance};
@@ -44,4 +45,5 @@ pub use position::Position;
 pub use quest::Quest;
 pub use session::Session;
 pub use skill::{Skill, Skillbar, SkillbarSlot};
+pub use skill_details::{SkillDetails, SkillScaling};
 pub use walkable::{Edge, Trapezoid, Walkable, WalkableMark};

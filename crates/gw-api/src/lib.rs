@@ -18,6 +18,7 @@ pub mod party;
 pub mod pathing;
 pub mod place;
 pub mod quests;
+mod skill_table;
 pub mod skills;
 pub mod storage;
 pub mod structures;
