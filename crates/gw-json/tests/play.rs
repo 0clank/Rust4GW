@@ -138,6 +138,30 @@ fn the_user_decides_the_mode_if_the_bot_does_not() {
 }
 
 #[test]
+fn a_variant_is_played_instead_of_the_bot() {
+    let text = format!(
+        r#"{{"format": "BotsHub bot", "version": 1, "name": "Test", "category": "Test", "duration": 20,
+        "start": "ASPENWOOD_GATE_LUXON", "party": {{"team": "keep"}}, "mode": "normal", "actions": [{EXIT}],
+        "variants": [{{"name": "Easy"}}, {{"name": "Hard", "mode": "hard", "actions": [{EXIT}, {CLEAR}]}}]}}"#
+    );
+    let file = read_text(&text, Path::new("test.json"), june()).unwrap();
+    let chosen = |variant: Option<&str>| Choices {
+        variant: variant.map(str::to_owned),
+        ..choices()
+    };
+    for (variant, steps, is_hard) in [(None, 1, false), (Some("Hard"), 2, true)] {
+        let sim = scenario(field()).start();
+        let played = play(&JsonBot::new(&file, chosen(variant)).unwrap(), &sim);
+        assert_eq!(played.result, Ok(()));
+        assert_eq!(played.steps.len(), steps);
+        assert_eq!(sim.party().unwrap().hard_mode, is_hard);
+    }
+    // Rather nothing than something else than the user chose
+    let mistakes = JsonBot::new(&file, chosen(Some("Gone"))).err().unwrap();
+    assert!(mistakes[0].reason.contains("Gone"), "{mistakes:?}");
+}
+
+#[test]
 fn an_exit_that_does_not_open() {
     let closed = Map::outpost(GATE, at(0.0, 0.0));
     let sim = Scenario::new(closed).map(field()).start();
