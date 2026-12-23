@@ -244,6 +244,18 @@ pub fn save(folder: &Path, settings: &Settings) -> Result<(), String> {
     write().map_err(|error| format!("{} could not be written: {error}", file.display()))
 }
 
+/// Copies the file to `window.before-reset.json`, in place of the copy from the last time.
+pub fn keep_old(folder: &Path) -> Result<(), String> {
+    let file = file(folder);
+    match std::fs::copy(&file, file.with_file_name("window.before-reset.json")) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(format!(
+            "Nothing was reset, as {} could not be copied: {error}",
+            file.display()
+        )),
+        _ => Ok(()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
