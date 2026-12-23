@@ -2,6 +2,11 @@
 
 The program is derived from [BotsHub](https://github.com/0clank/BotsHub), Apache 2.0, see `LICENSE`.
 
+## Guild Wars Wiki
+
+The numbers of levels and foes under `known` in `world/foes.json` and in `world/levels.json` are from the
+[Guild Wars Wiki](https://wiki.guildwars.com). Each entry names its page.
+
 ## GWToolboxpp
 
 The squares of the world map that can be uncovered (`crates/gw-data/src/generated/cartography.rs`) are from

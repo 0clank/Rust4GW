@@ -1,0 +1,28 @@
+{
+  "format": "Rust4GW map",
+  "version": 1,
+  "id": 239,
+  "name": "Wajjun Bazaar",
+  "known": [
+    {
+      "what": "group of mantids",
+      "x": 700,
+      "y": -16700,
+      "source": "bots/farms/mantids.py: GROUPS"
+    },
+    {
+      "what": "group of mantids",
+      "x": -1350,
+      "y": -16250,
+      "source": "bots/farms/mantids.py: GROUPS"
+    },
+    {
+      "what": "group of mantids",
+      "x": -1600,
+      "y": -14500,
+      "source": "bots/farms/mantids.py: GROUPS"
+    }
+  ],
+  "foes": [],
+  "visits": []
+}

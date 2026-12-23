@@ -1,0 +1,1705 @@
+{
+  "format": "Rust4GW foes",
+  "version": 1,
+  "known": [
+    {
+      "name": "Mantid Hatchling",
+      "model": null,
+      "profession": null,
+      "levels": [
+        [0, 22]
+      ],
+      "maps": [
+        "Monastery Overlook",
+        "Sunqua Vale",
+        "Saoshang Trail"
+      ],
+      "attributes": {},
+      "hard_attributes": {},
+      "armor": {},
+      "skills": [],
+      "source": "https://wiki.guildwars.com/wiki/Mantid_Hatchling"
+    },
+    {
+      "name": "Mantid Monitor Hatchling",
+      "model": null,
+      "profession": "monk",
+      "levels": [
+        [0, 22]
+      ],
+      "maps": [
+        "Saoshang Trail",
+        "Sunqua Vale"
+      ],
+      "attributes": {},
+      "hard_attributes": {},
+      "armor": {
+        "all": 1
+      },
+      "skills": [
+        {
+          "name": "Shield of Regeneration",
+          "only": "hard mode"
+        }
+      ],
+      "source": "https://wiki.guildwars.com/wiki/Mantid_Monitor_Hatchling"
+    },
+    {
+      "name": "Mantid Monitor",
+      "model": null,
+      "profession": "monk",
+      "levels": [
+        [1, 22]
+      ],
+      "maps": [
+        "Kinya Province",
+        "Sunqua Vale"
+      ],
+      "attributes": {},
+      "hard_attributes": {},
+      "armor": {
+        "all": 4
+      },
+      "skills": [
+        {
+          "name": "Shield of Regeneration",
+          "only": "hard mode"
+        }
+      ],
+      "source": "https://wiki.guildwars.com/wiki/Mantid_Monitor"
+    },
+    {
+      "name": "Mantid Gazer",
+      "model": null,
+      "profession": "monk",
+      "levels": [
+        [3, 22]
+      ],
+      "maps": [
+        "Saoshang Trail"
+      ],
+      "attributes": {},
+      "hard_attributes": {},
+      "armor": {
+        "all": 10
+      },
+      "skills": [
+        {
+          "name": "Ethereal Light"
+        },
+        {
+          "name": "Shield of Regeneration",
+          "only": "hard mode"
+        }
+      ],
+      "source": "https://wiki.guildwars.com/wiki/Mantid_Gazer"
+    },
+    {
+      "name": "Mantid Glitterfang",
+      "model": null,
+      "profession": "monk",
+      "levels": [
+        [5, 23]
+      ],
+      "maps": [
+        "Saoshang Trail",
+        "Sunqua Vale"
+      ],
+      "attributes": {
+        "Smiting Prayers": 7
+      },
+      "hard_attributes": {
+        "Smiting Prayers": 20
+      },
+      "armor": {},
+      "skills": [
+        {
+          "name": "Ethereal Light"
+        },
+        {
+          "name": "Shield of Regeneration",
+          "only": "hard mode"
+        },
+        {
+          "name": "Spear of Light"
+        }
+      ],
+      "source": "https://wiki.guildwars.com/wiki/Mantid_Glitterfang"
+    },
+    {
+      "name": "Mantid Queen",
+      "model": null,
+      "profession": "monk",
+      "levels": [
+        [11, 24]
+      ],
+      "maps": [
+        "Saoshang Trail",
+        "Zen Daijun"
+      ],
+      "attributes": {
+        "Smiting Prayers": 11
+      },
+      "hard_attributes": {
+        "Smiting Prayers": 20
+      },
+      "armor": {
+        "all": 33
+      },
+      "skills": [
+        {
+          "name": "Draw Conditions",
+          "only": "hard mode"
+        },
+        {
+          "name": "Ethereal Light"
+        },
+        {
+          "name": "Shield of Regeneration",
+          "only": "hard mode"
+        },
+        {
+          "name": "Spear of Light"
+        }
+      ],
+      "source": "https://wiki.guildwars.com/wiki/Mantid_Queen_(Factions)"
+    },
+    {
+      "name": "Mantid Drone Hatchling",
+      "model": null,
+      "profession": "necromancer",
+      "levels": [
+        [0, 22]
+      ],
+      "maps": [
+        "Monastery Overlook",
+        "Saoshang Trail",
+        "Sunqua Vale"
+      ],
+      "attributes": {},
+      "hard_attributes": {},
+      "armor": {},
+      "skills": [
+        {
+          "name": "Deathly Swarm",
+          "only": "hard mode"
+        }
+      ],
+      "source": "https://wiki.guildwars.com/wiki/Mantid_Drone_Hatchling"
+    },
+    {
+      "name": "Mantid Drone",
+      "model": null,
+      "profession": "necromancer",
+      "levels": [
+        [2, 22]
+      ],
+      "maps": [
+        "Kinya Province",
+        "Saoshang Trail",
+        "Sunqua Vale"
+      ],
+      "attributes": {},
+      "hard_attributes": {},
+      "armor": {
+        "all": 7
+      },
+      "skills": [
+        {
+          "name": "Deathly Swarm",
+          "only": "hard mode"
+        }
+      ],
+      "source": "https://wiki.guildwars.com/wiki/Mantid_Drone"
+    },
+    {
+      "name": "Mantid Parasite",
+      "model": null,
+      "profession": "necromancer",
+      "levels": [
+        [4, 22]
+      ],
+      "maps": [
+        "Saoshang Trail"
+      ],
+      "attributes": {
+        "Curses": 5
+      },
+      "hard_attributes": {
+        "Curses": 18,
+        "Soul Reaping": 16
+      },
+      "armor": {
+        "all": 13
+      },
+      "skills": [
+        {
+          "name": "Bitter Chill",
+          "only": "hard mode"
+        },
+        {
+          "name": "Deathly Swarm",
+          "only": "hard mode"
+        },
+        {
+          "name": "Parasitic Bond"
+        }
+      ],
+      "source": "https://wiki.guildwars.com/wiki/Mantid_Parasite"
+    },
+    {
+      "name": "Mantid Darkwing",
+      "model": null,
+      "profession": "necromancer",
+      "levels": [
+        [6, 23]
+      ],
+      "maps": [
+        "Saoshang Trail",
+        "Sunqua Vale"
+      ],
+      "attributes": {
+        "Curses": 6
+      },
+      "hard_attributes": {
+        "Curses": 18
+      },
+      "armor": {
+        "all": 19
+      },
+      "skills": [
+        {
+          "name": "Bitter Chill",
+          "only": "hard mode"
+        },
+        {
+          "name": "Deathly Swarm"
+        },
+        {
+          "name": "Parasitic Bond"
+        }
+      ],
+      "source": "https://wiki.guildwars.com/wiki/Mantid_Darkwing"
+    },
+    {
+      "name": "Mantid Destroyer",
+      "model": null,
+      "profession": "necromancer",
+      "levels": [
+        [11, 24]
+      ],
+      "maps": [
+        "Zen Daijun"
+      ],
+      "attributes": {},
+      "hard_attributes": {},
+      "armor": {
+        "all": 33
+      },
+      "skills": [
+        {
+          "name": "Deathly Swarm"
+        },
+        {
+          "name": "Parasitic Bond"
+        },
+        {
+          "name": "Vile Touch"
+        }
+      ],
+      "source": "https://wiki.guildwars.com/wiki/Mantid_Destroyer"
+    },
+    {
+      "name": "Mantid Monitor",
+      "model": null,
+      "profession": "monk",
+      "levels": [
+        [17, 25]
+      ],
+      "maps": [
+        "Wajjun Bazaar",
+        "Xaquang Skyway"
+      ],
+      "attributes": {
+        "Smiting Prayers": 11
+      },
+      "hard_attributes": {
+        "Smiting Prayers": 19
+      },
+      "armor": {
+        "all": 68
+      },
+      "skills": [
+        {
+          "name": "Draw Conditions"
+        },
+        {
+          "name": "Ethereal Light"
+        },
+        {
+          "name": "Shield of Regeneration",
+          "only": "hard mode"
+        },
+        {
+          "name": "Spear of Light"
+        },
+        {
+          "name": "Spirit Bond"
+        }
+      ],
+      "source": "https://wiki.guildwars.com/wiki/Mantid_Monitor_(Kaineng_City)"
+    },
+    {
+      "name": "Mantid Drone",
+      "model": null,
+      "profession": "necromancer",
+      "levels": [
+        [17, 25]
+      ],
+      "maps": [
+        "Wajjun Bazaar",
+        "Xaquang Skyway"
+      ],
+      "attributes": {
+        "Blood Magic": 13,
+        "Curses": 11
+      },
+      "hard_attributes": {
+        "Blood Magic": 20,
+        "Curses": 19,
+        "Soul Reaping": 16
+      },
+      "armor": {
+        "all": 68
+      },
+      "skills": [
+        {
+          "name": "Gaze of Contempt"
+        },
+        {
+          "name": "Vampiric Swarm"
+        },
+        {
+          "name": "Well of Weariness"
+        }
+      ],
+      "source": "https://wiki.guildwars.com/wiki/Mantid_Drone_(Kaineng_City)"
+    },
+    {
+      "name": "Mantis Mender",
+      "model": null,
+      "profession": "monk",
+      "levels": [
+        [24, 26]
+      ],
+      "maps": [
+        "Drazach Thicket",
+        "Ferndale",
+        "Melandru's Hope",
+        "Morostav Trail",
+        "Mourning Veil Falls",
+        "The Eternal Grove",
+        "Altrumm Ruins"
+      ],
+      "attributes": {},
+      "hard_attributes": {},
+      "armor": {
+        "all": 72
+      },
+      "skills": [
+        {
+          "name": "Empathic Removal"
+        },
+        {
+          "name": "Healing Breeze"
+        },
+        {
+          "name": "Healing Whisper"
+        },
+        {
+          "name": "Signet of Rejuvenation"
+        }
+      ],
+      "source": "https://wiki.guildwars.com/wiki/Mantis_Mender"
+    },
+    {
+      "name": "Mantis Dreamweaver",
+      "model": null,
+      "profession": "mesmer",
+      "levels": [
+        [24, 26]
+      ],
+      "maps": [
+        "Drazach Thicket",
+        "Ferndale",
+        "Melandru's Hope",
+        "Morostav Trail",
+        "Mourning Veil Falls",
+        "The Eternal Grove",
+        "Altrumm Ruins"
+      ],
+      "attributes": {
+        "Illusion Magic": 14
+      },
+      "hard_attributes": {
+        "Illusion Magic": 20
+      },
+      "armor": {
+        "all": 72
+      },
+      "skills": [
+        {
+          "name": "Accumulated Pain"
+        },
+        {
+          "name": "Conjure Nightmare"
+        },
+        {
+          "name": "Crippling Anguish"
+        },
+        {
+          "name": "Ether Feast"
+        },
+        {
+          "name": "Fragility"
+        }
+      ],
+      "source": "https://wiki.guildwars.com/wiki/Mantis_Dreamweaver"
+    },
+    {
+      "name": "Mantis Stormcaller",
+      "model": null,
+      "profession": "elementalist",
+      "levels": [
+        [23, 26]
+      ],
+      "maps": [
+        "Drazach Thicket",
+        "Ferndale",
+        "Melandru's Hope",
+        "Morostav Trail",
+        "Mourning Veil Falls",
+        "The Eternal Grove",
+        "Altrumm Ruins"
+      ],
+      "attributes": {},
+      "hard_attributes": {
+        "Earth Magic": 19,
+        "Water Magic": 20
+      },
+      "armor": {
+        "all": 69
+      },
+      "skills": [
+        {
+          "name": "Ash Blast"
+        },
+        {
+          "name": "Icy Prism"
+        },
+        {
+          "name": "Maelstrom"
+        },
+        {
+          "name": "Obsidian Flesh"
+        },
+        {
+          "name": "Teinai's Crystals"
+        }
+      ],
+      "source": "https://wiki.guildwars.com/wiki/Mantis_Stormcaller"
+    },
+    {
+      "name": "Mantis Hunter",
+      "model": null,
+      "profession": "assassin",
+      "levels": [
+        [24, 26]
+      ],
+      "maps": [
+        "Drazach Thicket",
+        "Ferndale",
+        "Melandru's Hope",
+        "Morostav Trail",
+        "Mourning Veil Falls",
+        "The Eternal Grove",
+        "Altrumm Ruins"
+      ],
+      "attributes": {},
+      "hard_attributes": {},
+      "armor": {
+        "all": 82
+      },
+      "skills": [
+        {
+          "name": "Jungle Strike"
+        },
+        {
+          "name": "Leaping Mantis Sting"
+        },
+        {
+          "name": "Locust's Fury"
+        },
+        {
+          "name": "Shadow Refuge"
+        },
+        {
+          "name": "Twisting Fangs"
+        }
+      ],
+      "source": "https://wiki.guildwars.com/wiki/Mantis_Hunter"
+    },
+    {
+      "name": "Juvenile Bladed Termite",
+      "model": null,
+      "profession": "warrior",
+      "levels": [
+        [2, 22]
+      ],
+      "maps": [
+        "Cliffs of Dohjok",
+        "Fahranur, The First City",
+        "Plains of Jarin"
+      ],
+      "attributes": {},
+      "hard_attributes": {},
+      "armor": {
+        "all": 29
+      },
+      "skills": [
+        {
+          "name": "Cleave",
+          "only": "hard mode"
+        }
+      ],
+      "source": "https://wiki.guildwars.com/wiki/Juvenile_Bladed_Termite"
+    },
+    {
+      "name": "Bladed Termite",
+      "model": null,
+      "profession": "warrior",
+      "levels": [
+        [7, 23],
+        [14, 24]
+      ],
+      "maps": [
+        "Fahranur, The First City",
+        "Issnur Isles",
+        "Lahtenda Bog",
+        "Plains of Jarin",
+        "Zehlon Reach"
+      ],
+      "attributes": {},
+      "hard_attributes": {},
+      "armor": {
+        "all": 22
+      },
+      "skills": [
+        {
+          "name": "Cleave",
+          "only": "hard mode"
+        },
+        {
+          "name": "Frenzy",
+          "only": "level 14 (24)"
+        },
+        {
+          "name": "Power Attack"
+        },
+        {
+          "name": "Swift Chop",
+          "only": "level 14 (24)"
+        }
+      ],
+      "source": "https://wiki.guildwars.com/wiki/Bladed_Termite"
+    },
+    {
+      "name": "Grub Lance",
+      "model": null,
+      "profession": "monk",
+      "levels": [
+        [8, 23],
+        [12, 24],
+        [14, 24]
+      ],
+      "maps": [
+        "Cliffs of Dohjok",
+        "Fahranur, The First City",
+        "Issnur Isles",
+        "Lahtenda Bog",
+        "Zehlon Reach",
+        "Jokanur Diggings"
+      ],
+      "attributes": {},
+      "hard_attributes": {},
+      "armor": {
+        "all": 26
+      },
+      "skills": [
+        {
+          "name": "Orison of Healing"
+        },
+        {
+          "name": "Signet of Devotion",
+          "only": "levels 12 and 14 (24)"
+        },
+        {
+          "name": "Light of Deliverance",
+          "only": "hard mode"
+        }
+      ],
+      "source": "https://wiki.guildwars.com/wiki/Grub_Lance"
+    },
+    {
+      "name": "Preying Lance",
+      "model": null,
+      "profession": "paragon",
+      "levels": [
+        [8, 23],
+        [12, 24]
+      ],
+      "maps": [
+        "Cliffs of Dohjok",
+        "Fahranur, The First City",
+        "Issnur Isles",
+        "Lahtenda Bog",
+        "Plains of Jarin",
+        "Zehlon Reach",
+        "Jokanur Diggings"
+      ],
+      "attributes": {},
+      "hard_attributes": {},
+      "armor": {
+        "all": 46
+      },
+      "skills": [
+        {
+          "name": "Anthem of Envy",
+          "only": "levels 12 and 24"
+        },
+        {
+          "name": "Cruel Spear",
+          "only": "hard mode"
+        },
+        {
+          "name": "Harrier's Toss",
+          "only": "levels 8, 12 and 24"
+        },
+        {
+          "name": "Vicious Attack"
+        }
+      ],
+      "source": "https://wiki.guildwars.com/wiki/Preying_Lance"
+    },
+    {
+      "name": "Bladed Veldt Termite",
+      "model": null,
+      "profession": "warrior",
+      "levels": [
+        [16, 25],
+        [20, 26]
+      ],
+      "maps": [
+        "Arkjok Ward",
+        "Jahai Bluffs",
+        "Marga Coast",
+        "Secure the Refuge",
+        "Sunward Marches",
+        "Moddok Crevice",
+        "Rilohn Refuge"
+      ],
+      "attributes": {},
+      "hard_attributes": {},
+      "armor": {
+        "all": 60
+      },
+      "skills": [
+        {
+          "name": "Cleave",
+          "only": "level 20 (26)"
+        },
+        {
+          "name": "Frenzy",
+          "only": "normal mode"
+        },
+        {
+          "name": "Lion's Comfort",
+          "only": "hard mode"
+        },
+        {
+          "name": "Power Attack"
+        },
+        {
+          "name": "Swift Chop"
+        }
+      ],
+      "source": "https://wiki.guildwars.com/wiki/Bladed_Veldt_Termite"
+    },
+    {
+      "name": "Infectious Dementia",
+      "model": null,
+      "profession": "warrior",
+      "levels": [
+        [20, 26]
+      ],
+      "maps": [
+        "Turai's Procession"
+      ],
+      "attributes": {},
+      "hard_attributes": {},
+      "armor": {},
+      "skills": [
+        {
+          "name": "Cleave"
+        },
+        {
+          "name": "Critical Chop"
+        },
+        {
+          "name": "Swift Chop"
+        }
+      ],
+      "source": "https://wiki.guildwars.com/wiki/Infectious_Dementia"
+    },
+    {
+      "name": "Veldt Beetle Queen",
+      "model": null,
+      "profession": "monk",
+      "levels": [
+        [20, 26]
+      ],
+      "maps": [
+        "Arkjok Ward",
+        "Jahai Bluffs",
+        "Marga Coast",
+        "Secure the Refuge",
+        "Sunward Marches",
+        "Moddok Crevice",
+        "Rilohn Refuge"
+      ],
+      "attributes": {},
+      "hard_attributes": {},
+      "armor": {
+        "all": 60
+      },
+      "skills": [
+        {
+          "name": "Light of Deliverance"
+        },
+        {
+          "name": "Orison of Healing"
+        },
+        {
+          "name": "Signet of Devotion"
+        },
+        {
+          "name": "Words of Comfort"
+        }
+      ],
+      "source": "https://wiki.guildwars.com/wiki/Veldt_Beetle_Queen"
+    },
+    {
+      "name": "Veldt Beetle Lance",
+      "model": null,
+      "profession": "paragon",
+      "levels": [
+        [20, 26]
+      ],
+      "maps": [
+        "Arkjok Ward",
+        "Jahai Bluffs",
+        "Marga Coast",
+        "Secure the Refuge",
+        "Moddok Crevice",
+        "Rilohn Refuge"
+      ],
+      "attributes": {},
+      "hard_attributes": {},
+      "armor": {
+        "all": 80
+      },
+      "skills": [
+        {
+          "name": "Anthem of Envy"
+        },
+        {
+          "name": "Cruel Spear"
+        },
+        {
+          "name": "Harrier's Toss"
+        },
+        {
+          "name": "Vicious Attack"
+        }
+      ],
+      "source": "https://wiki.guildwars.com/wiki/Veldt_Beetle_Lance"
+    },
+    {
+      "name": "Rain Beetle",
+      "model": null,
+      "profession": "ranger",
+      "levels": [
+        [20, null],
+        [24, 26]
+      ],
+      "maps": [
+        "Garden of Seborhin",
+        "Holdings of Chokhin",
+        "The Hidden City of Ahdashim",
+        "The Mirror of Lyss",
+        "Wilderness of Bahdza",
+        "Yatendi Canyons"
+      ],
+      "attributes": {
+        "Expertise": 11,
+        "Marksmanship": 15
+      },
+      "hard_attributes": {
+        "Expertise": 16,
+        "Marksmanship": 20
+      },
+      "armor": {
+        "blunt": 110,
+        "cold": 70,
+        "earth": 70,
+        "fire": 70,
+        "lightning": 70,
+        "piercing": 110,
+        "slashing": 110
+      },
+      "skills": [
+        {
+          "name": "Arcing Shot"
+        },
+        {
+          "name": "Distracting Shot",
+          "only": "level 24 (26)"
+        },
+        {
+          "name": "Escape"
+        },
+        {
+          "name": "Power Shot"
+        },
+        {
+          "name": "Troll Unguent",
+          "only": "level 24 (26)"
+        }
+      ],
+      "source": "https://wiki.guildwars.com/wiki/Rain_Beetle"
+    },
+    {
+      "name": "Rock Beetle",
+      "model": null,
+      "profession": "elementalist",
+      "levels": [
+        [20, 26]
+      ],
+      "maps": [
+        "Garden of Seborhin",
+        "Holdings of Chokhin",
+        "The Hidden City of Ahdashim",
+        "The Mirror of Lyss",
+        "Wilderness of Bahdza",
+        "Yatendi Canyons"
+      ],
+      "attributes": {},
+      "hard_attributes": {
+        "Earth Magic": 20
+      },
+      "armor": {
+        "blunt": 110,
+        "cold": 70,
+        "earth": 70,
+        "fire": 70,
+        "lightning": 70,
+        "piercing": 110,
+        "slashing": 110
+      },
+      "skills": [
+        {
+          "name": "Armor of Earth"
+        },
+        {
+          "name": "Aura of Restoration"
+        },
+        {
+          "name": "Master of Magic"
+        },
+        {
+          "name": "Stone Daggers"
+        },
+        {
+          "name": "Stoning"
+        }
+      ],
+      "source": "https://wiki.guildwars.com/wiki/Rock_Beetle"
+    },
+    {
+      "name": "Bladed Dune Termite",
+      "model": null,
+      "profession": "warrior",
+      "levels": [
+        [20, 26]
+      ],
+      "maps": [
+        "Crystal Overlook",
+        "Joko's Domain",
+        "Poisoned Outcrops",
+        "The Shattered Ravines"
+      ],
+      "attributes": {},
+      "hard_attributes": {},
+      "armor": {
+        "all": 60
+      },
+      "skills": [
+        {
+          "name": "Cleave"
+        },
+        {
+          "name": "Critical Chop"
+        },
+        {
+          "name": "Disrupting Chop"
+        },
+        {
+          "name": "Swift Chop"
+        }
+      ],
+      "source": "https://wiki.guildwars.com/wiki/Bladed_Dune_Termite"
+    },
+    {
+      "name": "Dune Beetle Queen",
+      "model": null,
+      "profession": "monk",
+      "levels": [
+        [20, 26]
+      ],
+      "maps": [
+        "Crystal Overlook",
+        "Joko's Domain",
+        "The Shattered Ravines"
+      ],
+      "attributes": {},
+      "hard_attributes": {},
+      "armor": {
+        "all": 60
+      },
+      "skills": [
+        {
+          "name": "Healing Touch"
+        },
+        {
+          "name": "Holy Haste"
+        },
+        {
+          "name": "Martyr"
+        },
+        {
+          "name": "Orison of Healing"
+        },
+        {
+          "name": "Words of Comfort"
+        }
+      ],
+      "source": "https://wiki.guildwars.com/wiki/Dune_Beetle_Queen"
+    },
+    {
+      "name": "Dune Beetle Lance",
+      "model": null,
+      "profession": "paragon",
+      "levels": [
+        [20, 26]
+      ],
+      "maps": [
+        "Crystal Overlook",
+        "Joko's Domain",
+        "Poisoned Outcrops",
+        "The Shattered Ravines"
+      ],
+      "attributes": {},
+      "hard_attributes": {},
+      "armor": {
+        "all": 80
+      },
+      "skills": [
+        {
+          "name": "Anthem of Envy"
+        },
+        {
+          "name": "Cruel Spear"
+        },
+        {
+          "name": "Harrier's Toss"
+        },
+        {
+          "name": "Slayer's Spear"
+        },
+        {
+          "name": "Vicious Attack"
+        }
+      ],
+      "source": "https://wiki.guildwars.com/wiki/Dune_Beetle_Lance"
+    },
+    {
+      "name": "Mantid Queen",
+      "model": null,
+      "profession": "monk",
+      "levels": [
+        [20, 26]
+      ],
+      "maps": [
+        "Dalada Uplands",
+        "Grothmar Wardowns",
+        "Against the Charr"
+      ],
+      "attributes": {
+        "Smiting Prayers": 14
+      },
+      "hard_attributes": {
+        "Smiting Prayers": 20
+      },
+      "armor": {
+        "all": 60
+      },
+      "skills": [
+        {
+          "name": "Ethereal Light"
+        },
+        {
+          "name": "Glimmer of Light"
+        },
+        {
+          "name": "Healing Whisper"
+        },
+        {
+          "name": "Spear of Light"
+        },
+        {
+          "name": "Smiter's Boon"
+        },
+        {
+          "name": "Smite Condition"
+        },
+        {
+          "name": "Smite Hex"
+        },
+        {
+          "name": "False Death"
+        },
+        {
+          "name": "Parasitic Bite"
+        }
+      ],
+      "source": "https://wiki.guildwars.com/wiki/Mantid_Queen_(Eye_of_the_North)"
+    },
+    {
+      "name": "Mantid Nymph",
+      "model": null,
+      "profession": "mesmer",
+      "levels": [
+        [20, 26]
+      ],
+      "maps": [
+        "Dalada Uplands",
+        "Grothmar Wardowns",
+        "Against the Charr"
+      ],
+      "attributes": {
+        "Domination Magic": 15
+      },
+      "hard_attributes": {
+        "Domination Magic": 20
+      },
+      "armor": {
+        "all": 60
+      },
+      "skills": [
+        {
+          "name": "Auspicious Incantation"
+        },
+        {
+          "name": "Conjure Nightmare"
+        },
+        {
+          "name": "Crippling Anguish"
+        },
+        {
+          "name": "Ether Feast"
+        },
+        {
+          "name": "Images of Remorse"
+        },
+        {
+          "name": "False Death"
+        }
+      ],
+      "source": "https://wiki.guildwars.com/wiki/Mantid_Nymph"
+    },
+    {
+      "name": "Mantid Digger",
+      "model": null,
+      "profession": "dervish",
+      "levels": [
+        [20, 26]
+      ],
+      "maps": [
+        "Dalada Uplands",
+        "Grothmar Wardowns",
+        "Against the Charr"
+      ],
+      "attributes": {},
+      "hard_attributes": {
+        "Earth Prayers": 20
+      },
+      "armor": {
+        "all": 70
+      },
+      "skills": [
+        {
+          "name": "Aura of Thorns"
+        },
+        {
+          "name": "Dust Cloak"
+        },
+        {
+          "name": "Irresistible Sweep"
+        },
+        {
+          "name": "Pious Renewal"
+        },
+        {
+          "name": "Twin Moon Sweep"
+        },
+        {
+          "name": "False Death"
+        },
+        {
+          "name": "Parasitic Bite"
+        }
+      ],
+      "source": "https://wiki.guildwars.com/wiki/Mantid_Digger"
+    },
+    {
+      "name": "Thorn Beetle Queen",
+      "model": null,
+      "profession": "monk",
+      "levels": [
+        [20, 26]
+      ],
+      "maps": [
+        "Arachni's Haunt",
+        "Bogroot Growths",
+        "Heart of the Shiverpeaks",
+        "Oola's Lab"
+      ],
+      "attributes": {},
+      "hard_attributes": {},
+      "armor": {
+        "all": 60
+      },
+      "skills": [
+        {
+          "name": "Dismiss Condition"
+        },
+        {
+          "name": "Guardian"
+        },
+        {
+          "name": "Reversal of Fortune"
+        },
+        {
+          "name": "Shield of Absorption"
+        },
+        {
+          "name": "Shield of Regeneration"
+        },
+        {
+          "name": "Vengeance"
+        }
+      ],
+      "source": "https://wiki.guildwars.com/wiki/Thorn_Beetle_Queen"
+    },
+    {
+      "name": "Ghosteater Beetle",
+      "model": null,
+      "profession": "ritualist",
+      "levels": [
+        [20, 26]
+      ],
+      "maps": [
+        "Arachni's Haunt",
+        "Bogroot Growths",
+        "Heart of the Shiverpeaks",
+        "Oola's Lab"
+      ],
+      "attributes": {
+        "Channeling Magic": 14,
+        "Communing": 15
+      },
+      "hard_attributes": {
+        "Channeling Magic": 20,
+        "Communing": 20
+      },
+      "armor": {
+        "all": 60
+      },
+      "skills": [
+        {
+          "name": "Bloodsong"
+        },
+        {
+          "name": "Consume Soul"
+        },
+        {
+          "name": "Disenchantment"
+        },
+        {
+          "name": "Doom"
+        },
+        {
+          "name": "Pain"
+        },
+        {
+          "name": "Painful Bond"
+        },
+        {
+          "name": "Shadowsong"
+        },
+        {
+          "name": "Spirit's Gift"
+        }
+      ],
+      "source": "https://wiki.guildwars.com/wiki/Ghosteater_Beetle"
+    },
+    {
+      "name": "Thorn Beetle",
+      "model": null,
+      "profession": "dervish",
+      "levels": [
+        [20, 26]
+      ],
+      "maps": [
+        "Arachni's Haunt",
+        "Bogroot Growths",
+        "Heart of the Shiverpeaks",
+        "Oola's Lab"
+      ],
+      "attributes": {
+        "Earth Prayers": 15
+      },
+      "hard_attributes": {},
+      "armor": {
+        "all": 60
+      },
+      "skills": [
+        {
+          "name": "Aura of Thorns"
+        },
+        {
+          "name": "Dust Cloak"
+        },
+        {
+          "name": "Heart of Fury"
+        },
+        {
+          "name": "Mirage Cloak"
+        },
+        {
+          "name": "Mystic Regeneration"
+        },
+        {
+          "name": "Wounding Strike"
+        }
+      ],
+      "source": "https://wiki.guildwars.com/wiki/Thorn_Beetle"
+    },
+    {
+      "name": "Deadly Lavastrider",
+      "model": null,
+      "profession": "assassin",
+      "levels": [
+        [20, 26]
+      ],
+      "maps": [
+        "Catacombs of Kathandrax"
+      ],
+      "attributes": {
+        "Dagger Mastery": 15
+      },
+      "hard_attributes": {
+        "Shadow Arts": 16
+      },
+      "armor": {
+        "all": 70
+      },
+      "skills": [
+        {
+          "name": "Black Lotus Strike"
+        },
+        {
+          "name": "Black Spider Strike"
+        },
+        {
+          "name": "Critical Defenses"
+        },
+        {
+          "name": "Death Blossom"
+        },
+        {
+          "name": "Shadowy Burden"
+        },
+        {
+          "name": "Shadow Prison"
+        }
+      ],
+      "source": "https://wiki.guildwars.com/wiki/Deadly_Lavastrider"
+    }
+  ],
+  "foes": [
+    {
+      "model": 6321,
+      "name": null,
+      "profession": null,
+      "boss": true,
+      "stats": [
+        {
+          "map": 566,
+          "map_name": "Verdant Cascades",
+          "hard": false,
+          "level": 24,
+          "seen": 1,
+          "died": 1,
+          "max_health": {},
+          "attack_time": {},
+          "attack_factor": {},
+          "weapon": {},
+          "speed": {},
+          "patrol_speed": {},
+          "noticed_at": {},
+          "skills": {
+            "396": {
+              "name": "Dual Shot",
+              "times": 3,
+              "again_after": 12.416
+            },
+            "402": {
+              "name": "Determined Shot",
+              "times": 1,
+              "again_after": null
+            },
+            "426": {
+              "name": "Savage Shot",
+              "times": 3,
+              "again_after": 7.01
+            },
+            "446": {
+              "name": "Troll Unguent",
+              "times": 1,
+              "again_after": null
+            },
+            "1199": {
+              "name": "Glass Arrows",
+              "times": 2,
+              "again_after": 33.05
+            },
+            "1722": {
+              "name": "Forked Arrow",
+              "times": 3,
+              "again_after": 7.011
+            }
+          }
+        }
+      ]
+    },
+    {
+      "model": 6356,
+      "name": null,
+      "profession": null,
+      "boss": false,
+      "stats": [
+        {
+          "map": 566,
+          "map_name": "Verdant Cascades",
+          "hard": false,
+          "level": 28,
+          "seen": 2,
+          "died": 0,
+          "max_health": {},
+          "attack_time": {},
+          "attack_factor": {},
+          "weapon": {},
+          "speed": {},
+          "patrol_speed": {},
+          "noticed_at": {},
+          "skills": {}
+        }
+      ]
+    },
+    {
+      "model": 6388,
+      "name": null,
+      "profession": null,
+      "boss": false,
+      "stats": [
+        {
+          "map": 566,
+          "map_name": "Verdant Cascades",
+          "hard": false,
+          "level": 20,
+          "seen": 26,
+          "died": 10,
+          "max_health": {},
+          "attack_time": {},
+          "attack_factor": {},
+          "weapon": {},
+          "speed": {},
+          "patrol_speed": {
+            "100": 1,
+            "110": 4,
+            "120": 10,
+            "130": 10,
+            "140": 21,
+            "150": 435,
+            "30": 2,
+            "40": 4,
+            "50": 2,
+            "60": 3,
+            "80": 1,
+            "90": 3
+          },
+          "noticed_at": {},
+          "skills": {
+            "40": {
+              "name": "Ether Feast",
+              "times": 6,
+              "again_after": null
+            },
+            "47": {
+              "name": "Ineptitude",
+              "times": 10,
+              "again_after": 11.815
+            },
+            "48": {
+              "name": "Spirit of Failure",
+              "times": 6,
+              "again_after": null
+            },
+            "1341": {
+              "name": "Frustration",
+              "times": 6,
+              "again_after": 4.206
+            },
+            "1995": {
+              "name": "Waste Not, Want Not",
+              "times": 5,
+              "again_after": null
+            },
+            "2056": {
+              "name": "Wandering Eye",
+              "times": 10,
+              "again_after": 6.21
+            }
+          }
+        }
+      ]
+    },
+    {
+      "model": 6389,
+      "name": null,
+      "profession": null,
+      "boss": false,
+      "stats": [
+        {
+          "map": 566,
+          "map_name": "Verdant Cascades",
+          "hard": false,
+          "level": 20,
+          "seen": 9,
+          "died": 6,
+          "max_health": {},
+          "attack_time": {},
+          "attack_factor": {},
+          "weapon": {},
+          "speed": {},
+          "patrol_speed": {
+            "110": 2,
+            "120": 2,
+            "130": 3,
+            "140": 2,
+            "150": 114,
+            "50": 1,
+            "60": 1,
+            "70": 1,
+            "80": 1,
+            "90": 3
+          },
+          "noticed_at": {},
+          "skills": {
+            "91": {
+              "name": "Well of Power",
+              "times": 3,
+              "again_after": null
+            },
+            "93": {
+              "name": "Well of Suffering",
+              "times": 4,
+              "again_after": null
+            },
+            "109": {
+              "name": "Life Siphon",
+              "times": 11,
+              "again_after": 6.81
+            },
+            "143": {
+              "name": "Strip Enchantment",
+              "times": 6,
+              "again_after": 24.235
+            },
+            "1363": {
+              "name": "Signet of Sorrow",
+              "times": 16,
+              "again_after": 1.802
+            }
+          }
+        }
+      ]
+    },
+    {
+      "model": 6390,
+      "name": null,
+      "profession": null,
+      "boss": false,
+      "stats": [
+        {
+          "map": 566,
+          "map_name": "Verdant Cascades",
+          "hard": false,
+          "level": 20,
+          "seen": 33,
+          "died": 16,
+          "max_health": {},
+          "attack_time": {},
+          "attack_factor": {},
+          "weapon": {},
+          "speed": {},
+          "patrol_speed": {
+            "100": 8,
+            "110": 6,
+            "120": 13,
+            "130": 14,
+            "140": 19,
+            "150": 409,
+            "170": 1,
+            "190": 1,
+            "20": 1,
+            "210": 1,
+            "270": 6,
+            "300": 3,
+            "320": 1,
+            "340": 5,
+            "350": 2,
+            "360": 1,
+            "370": 2,
+            "380": 1,
+            "390": 7,
+            "40": 4,
+            "50": 1,
+            "60": 1,
+            "70": 1,
+            "80": 3,
+            "90": 9
+          },
+          "noticed_at": {},
+          "skills": {
+            "386": {
+              "name": "Seeking Blade",
+              "times": 18,
+              "again_after": 6.008
+            },
+            "892": {
+              "name": "Quivering Blade",
+              "times": 3,
+              "again_after": null
+            },
+            "1144": {
+              "name": "Silverwing Slash",
+              "times": 1,
+              "again_after": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "model": 6391,
+      "name": null,
+      "profession": null,
+      "boss": false,
+      "stats": [
+        {
+          "map": 566,
+          "map_name": "Verdant Cascades",
+          "hard": false,
+          "level": 20,
+          "seen": 19,
+          "died": 10,
+          "max_health": {},
+          "attack_time": {},
+          "attack_factor": {},
+          "weapon": {},
+          "speed": {},
+          "patrol_speed": {
+            "100": 3,
+            "110": 3,
+            "120": 5,
+            "130": 3,
+            "140": 9,
+            "150": 249,
+            "390": 1,
+            "40": 3,
+            "50": 2,
+            "60": 1,
+            "70": 4,
+            "80": 1,
+            "90": 1
+          },
+          "noticed_at": {},
+          "skills": {
+            "396": {
+              "name": "Dual Shot",
+              "times": 9,
+              "again_after": 4.406
+            },
+            "402": {
+              "name": "Determined Shot",
+              "times": 8,
+              "again_after": 2.403
+            },
+            "426": {
+              "name": "Savage Shot",
+              "times": 2,
+              "again_after": null
+            },
+            "446": {
+              "name": "Troll Unguent",
+              "times": 10,
+              "again_after": null
+            },
+            "1199": {
+              "name": "Glass Arrows",
+              "times": 7,
+              "again_after": null
+            },
+            "1722": {
+              "name": "Forked Arrow",
+              "times": 9,
+              "again_after": 6.01
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
