@@ -1,12 +1,12 @@
 # Recordings and the skill file
 
-Both are made on the user's PC, only by reading the game. They are the base for the planned MCP server, which will give an AI
+Both are made on the user's PC, only by reading the game. They are the base for the planned MCP server in `apps/mcp`, which will give an AI
 short summaries of them, never the whole files.
 
 ## Record a run
 
 - **Runs of a bot:** switch on "Record each run" in the settings of the window, below "Files".
-- **Runs played by hand:** `cargo run -p record --release -- run`, and Ctrl+C at the end. With several clients, start it once for
+- **Runs played by hand:** `cargo run -p mcp --release -- record`, and Ctrl+C at the end. With several clients, start it once for
   each, with the number that it shows.
 
 The files are in `logs/recordings`, which git ignores: the names of heroes and the times can show who plays. The name of the
@@ -37,5 +37,5 @@ The energy of heroes of other players cannot be read. For several accounts, reco
 
 ## Save the skills
 
-`cargo run -p record --release -- skills` writes `data/skills.json` with all skills: costs, times, attribute, and the values at
+`cargo run -p mcp --release -- skills` writes `data/skills.json` with all skills: costs, times, attribute, and the values at
 the ranks 0 and 15. Fields that end in `_id` or `_bits` are numbers as the game has them. Descriptions are not in it.

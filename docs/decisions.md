@@ -172,3 +172,4 @@ Decisions by Claude can be changed by the user at any time.
 | 157 | 2026-12-23 | Recording is off until the user switches it on | It was not tried in the game yet, and the files are larger than the logs | Claude |
 | 158 | 2026-12-23 | The numbers of skills come from the game, in a file of their own type `SkillDetails` | The user wanted them from there and not from other projects. Bots do not need them, so `Skill` stays small | User |
 | 159 | 2026-12-23 | The fields behind `Recharge` in the skill table are taken 8 bytes earlier than in the template of the original. If the areas read there are no distances, scaling is left out | The template is 8 bytes longer than the distance between two skills, so it cannot be right. The original never uses these fields | Claude |
+| 160 | 2026-12-23 | The program that records and saves the skills is `apps/mcp`, package `mcp`. The MCP server will be in it too | The user wants one program with this name | User |

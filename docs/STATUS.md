@@ -313,9 +313,9 @@ For phase 4:
 
 For recordings (`recordings.md`), not tried in the game yet:
 
-- How long one look takes. `record run` prints the longest. It should stay far below 200 ms.
+- How long one look takes. `mcp record` prints the longest. It should stay far below 200 ms.
 - Whether skills of foes and heroes show up in `casts`, and whether agents have the same numbers in all clients of a party.
-- Whether `record skills` finds the scaling, and whether it fits the descriptions of a few skills.
+- Whether `mcp skills` finds the scaling, and whether it fits the descriptions of a few skills.
 
 ## Open questions
 

@@ -1,6 +1,6 @@
 [package]
-name = "record"
-description = "Records runs that are played by hand, and saves the skills of the game"
+name = "mcp"
+description = "Gives an AI what it needs to look at runs and builds. So far it records runs and saves the skills of the game"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

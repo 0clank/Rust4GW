@@ -2984,6 +2984,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcp"
+version = "0.1.0"
+dependencies = [
+ "gw-api",
+ "gw-core",
+ "gw-record",
+ "jiff",
+]
+
+[[package]]
 name = "md-5"
 version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4256,16 +4266,6 @@ dependencies = [
  "once_cell",
  "smallvec",
  "yoke",
-]
-
-[[package]]
-name = "record"
-version = "0.1.0"
-dependencies = [
- "gw-api",
- "gw-core",
- "gw-record",
- "jiff",
 ]
 
 [[package]]
