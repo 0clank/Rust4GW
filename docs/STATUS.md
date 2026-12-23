@@ -20,10 +20,10 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 | D3b Player for JSON bots | merged, not tried in the game | `main` | gate 3 |
 | E1 Pathfinding | merged, not tried in the game | `main` | |
 | E2 Teams and builds | merged, not tried in the game | `main` | |
-| E3a Items: reading, loot, chests, consumables, gold | running | | |
-| E3b Storage, selling, salvage | waiting | | E3a |
+| E3a Items: reading, loot, chests, consumables, gold | merged, not tried in the game | `main` | |
+| E3b Storage, selling, salvage | running | | |
 | E4 Campaign steps, party in bot files | running | | part of it E3a |
-| P1 Python module | running | | |
+| P1 Python module, farm Minotaurs | merged, not tried in the game or on Windows | `main` | |
 
 ## Gates
 
@@ -64,6 +64,9 @@ Ported as it is, unless noted.
 - `SendChat` drops everything after 120 characters.
 - A fight on a found way goes for the nearest foe even if it is out of reach, while another could be reached (`AutoSweep.au3`).
 - `LoadAttributes` sends profession 0 for up to 8 s if the change to Monk is lost. `AddHeroByProfession` counts one hero twice.
+- `MinotaursFarm` reports a wrong party size and plays on.
+- `GetItemReq` never looks at the last modifier. `EL_TONIC_ARRAY` is empty, so everlasting tonics are never recognised.
+- "Superb Charr Carving" has no entry in the default loot file. The file says "Lunar Token", the code "Lunar Tokens".
 - `unflag` in campaign steps ignores `heroes` and calls everyone back (D3).
 
 ## For the user to confirm
@@ -160,6 +163,14 @@ For phase 3 (`read_game` shows builds and the party limit without changing anyth
   the game. Behaviour, title and weapon set cannot be read back.
 - Whether the walkable ground, its planes and the exits are read correctly, and 1.5 s without a change is enough after loading.
 - Whether a shrine revives within 120 s, and the way back from it can be walked.
+
+- Whether bags, items on the ground, gold, effects and morale are read correctly, and the commands for items, chests, gold and
+  faction work. Whether opening a chest again is harmless.
+
+For phase 4:
+
+- Whether `gw-python` starts on Windows with the embeddable Python package next to it (`docs/python.md`), without a console window.
+- 20 runs of the farm Minotaurs.
 
 ## Open questions
 
