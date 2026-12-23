@@ -18,13 +18,16 @@
       <section id="places" aria-label="Places"></section>
     </aside>
     <main>
+      <canvas id="scene" hidden></canvas>
       <canvas id="view" tabindex="0" aria-label="Map. Drag to move, scroll to zoom, arrow keys and plus or minus also work."></canvas>
       <div id="tip" hidden></div>
       <div id="zoom">
+        <button type="button" id="deep" data-zoom="deep">3D</button>
         <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
         <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
         <button type="button" data-zoom="all">Whole map</button>
       </div>
+      <p id="turning" hidden>Drag with the right mouse button to turn, or use Q, E, R and F.</p>
       <div id="scale"><span id="cursor"></span><span id="bar"></span></div>
       <div id="open">
         <h1>Open a world database</h1>

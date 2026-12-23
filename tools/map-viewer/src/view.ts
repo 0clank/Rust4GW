@@ -1,6 +1,9 @@
 // Draws one map on the canvas and answers what lies under the mouse.
 
+import { Camera } from "./camera";
 import { walls, type Line } from "./ground";
+import { Relief } from "./relief";
+import { Scene } from "./scene";
 import type { Foe, GameMap, Group, Point } from "./world";
 
 export type Layer = "exits" | "npcs" | "foesHard" | "foesNormal" | "patrols" | "notes";
@@ -62,10 +65,17 @@ export class View {
   private width = 0;
   private height = 0;
   private waiting = false;
+  /** Of the map, once it was shown in 3D */
+  private relief: Relief | undefined;
+  private scene: Scene | undefined;
+  private readonly camera = new Camera();
+  private deep = false;
+  /** How high each place stands. It is looked up for each frame, and does not change */
+  private lifts = new WeakMap<Point, number>();
   /** Whether the whole map is in view, and should stay so when the window changes its size */
   private whole = true;
 
-  constructor(private readonly canvas: HTMLCanvasElement, private readonly drawn: (unit: number) => void) {
+  constructor(private readonly canvas: HTMLCanvasElement, private readonly back: HTMLCanvasElement, private readonly drawn: (unit: number) => void) {
     const pen = canvas.getContext("2d");
     if (!pen) throw new Error("This browser cannot draw on a canvas.");
     this.pen = pen;
@@ -77,7 +87,59 @@ export class View {
     this.map = map;
     this.chosen = undefined;
     this.drawing = prepare(map);
+    this.relief = undefined;
+    this.lifts = new WeakMap();
+    this.setDeep(this.deep && this.hasHeights);
     this.fit();
+  }
+
+  get isDeep() {
+    return this.deep;
+  }
+
+  get hasHeights() {
+    return (this.map?.heights.size ?? 0) > 0;
+  }
+
+  /** Changes between the map from above and the one in 3D. Fails if the browser cannot draw it. */
+  setDeep(deep: boolean) {
+    const map = this.map;
+    if (deep && map) {
+      this.scene ??= new Scene(this.back, { solid: SOLID, ground: GROUND, upper: UPPER, edge: EDGE });
+      if (!this.relief) {
+        this.relief = new Relief(map.pieces, map.links, map.heights);
+        this.scene.show(this.relief);
+      }
+    }
+    this.deep = deep && map !== undefined;
+    this.back.hidden = !this.deep;
+    this.aim();
+    this.redraw();
+  }
+
+  /** Turns the map in 3D around the middle of the window, in radians. */
+  turn(right: number, down: number) {
+    if (!this.deep) return;
+    this.camera.rotate(right, down);
+    this.aim();
+    this.redraw();
+  }
+
+  /** After each change of the center, the zoom or the size. */
+  private aim() {
+    if (!this.deep) return;
+    const { x, y } = this.center;
+    this.camera.look([x, y, this.relief?.heightNear(x, y) ?? 0], this.zoom, this.width, this.height);
+  }
+
+  private lift(at: Point): number {
+    let height = this.lifts.get(at);
+    if (height === undefined) {
+      const plane = "plane" in at && typeof at.plane === "number" ? at.plane : undefined;
+      height = this.relief?.heightNear(at.x, at.y, plane) ?? 0;
+      this.lifts.set(at, height);
+    }
+    return height;
   }
 
   /** Shows the whole map. */
@@ -105,6 +167,7 @@ export class View {
     );
     this.least = this.zoom / 3;
     this.whole = true;
+    this.aim();
     this.redraw();
   }
 
@@ -113,12 +176,24 @@ export class View {
     this.center = { x: at.x, y: at.y };
     this.zoom = Math.max(this.zoom, 0.12);
     this.whole = false;
+    this.aim();
     this.redraw();
   }
 
   move(right: number, down: number) {
-    this.center = { x: this.center.x - right / this.zoom, y: this.center.y + down / this.zoom };
+    if (this.deep) {
+      const { turn, tilt } = this.camera;
+      // Seen from the side, the same way on the ground is shorter on the canvas
+      const [east, north] = [-right / this.zoom, down / this.zoom / Math.sin(tilt)];
+      this.center = {
+        x: this.center.x + east * Math.cos(turn) + north * Math.sin(turn),
+        y: this.center.y - east * Math.sin(turn) + north * Math.cos(turn),
+      };
+    } else {
+      this.center = { x: this.center.x - right / this.zoom, y: this.center.y + down / this.zoom };
+    }
     this.whole = false;
+    this.aim();
     this.redraw();
   }
 
@@ -126,13 +201,29 @@ export class View {
   zoomBy(factor: number, x = this.width / 2, y = this.height / 2) {
     const before = this.toMap(x, y);
     this.zoom = Math.min(2, Math.max(this.least, this.zoom * factor));
+    this.aim();
     const after = this.toMap(x, y);
     this.center = { x: this.center.x + before.x - after.x, y: this.center.y + before.y - after.y };
     this.whole = false;
+    this.aim();
     this.redraw();
   }
 
   toMap(x: number, y: number): Point {
+    if (this.deep) {
+      let at: Point = this.center;
+      let height = this.relief?.heightNear(at.x, at.y) ?? 0;
+      // The height there leads to a better point, and that to a better height
+      for (let i = 0; i < 12; i++) {
+        const next = this.camera.toMap(x, y, height);
+        if (!next) break;
+        at = next;
+        const found = this.relief?.heightAt(at.x, at.y);
+        if (found === undefined || Math.abs(found - height) < 1) break;
+        height = (height + found) / 2;
+      }
+      return at;
+    }
     return { x: this.center.x + (x - this.width / 2) / this.zoom, y: this.center.y - (y - this.height / 2) / this.zoom };
   }
 
@@ -158,6 +249,8 @@ export class View {
   }
 
   private toScreen(at: Point): [number, number] {
+    // What lies behind the eye is nowhere near the canvas
+    if (this.deep) return this.camera.toScreen([at.x, at.y, this.lift(at)]) ?? [-1e6, -1e6];
     return [(at.x - this.center.x) * this.zoom + this.width / 2, (this.center.y - at.y) * this.zoom + this.height / 2];
   }
 
@@ -167,6 +260,7 @@ export class View {
     this.height = height;
     this.canvas.width = Math.round(width * devicePixelRatio);
     this.canvas.height = Math.round(height * devicePixelRatio);
+    this.aim();
     if (this.whole && this.map) this.fit();
     else this.redraw();
   }
@@ -193,6 +287,12 @@ export class View {
     const dots = devicePixelRatio;
     pen.setTransform(dots, 0, 0, dots, 0, 0);
     pen.lineJoin = pen.lineCap = "round";
+    if (this.deep && map) {
+      pen.clearRect(0, 0, this.width, this.height);
+      this.scene?.draw(this.camera, this.width, this.height);
+      this.drawMarks(zoom);
+      return;
+    }
     pen.fillStyle = SOLID;
     pen.fillRect(0, 0, this.width, this.height);
     if (!map || !drawing) return;
@@ -213,7 +313,10 @@ export class View {
       pen.stroke(edge);
     }
     pen.restore();
+    this.drawMarks(zoom);
+  }
 
+  private drawMarks(zoom: number) {
     const together = this.groups();
     for (const group of together) this.outline(group);
     if (this.shown.has("patrols")) this.patrols(together);
@@ -290,7 +393,8 @@ export class View {
       pen.fillStyle = place.kind === "npc" ? COLORS.npcs : COLORS.foes;
       // Seen from closer, a tip shows where it looks
       if (half > 6) {
-        const turned = (looks * Math.PI) / 180;
+        // 3D turns the map, and with it where everybody looks
+        const turned = (looks * Math.PI) / 180 + (this.deep ? this.camera.turn : 0);
         const corner = (by: number, far: number) => [Math.cos(turned + by) * half * far, -Math.sin(turned + by) * half * far] as const;
         pen.moveTo(...corner(0.6, 1));
         pen.lineTo(...corner(0, 1.65));
