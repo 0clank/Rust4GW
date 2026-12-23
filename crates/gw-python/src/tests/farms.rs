@@ -486,3 +486,105 @@ fn corsairs_are_fought_before_and_after_talking_to_their_captain() {
 fn corsairs_ends_well_when_it_is_interrupted() {
     ends_well_whenever("corsairs", MODDOK_CREVICE, corsairs);
 }
+
+// Skrees
+
+const TIHARK_ORCHARD: MapId = MapId(428);
+
+/// An effect that has to be renewed: skill, duration and recharge in seconds.
+fn upkept(id: u32, lasts: u32, recharge: u32) -> SimSkill {
+    at_once(id)
+        .lasts(ms(1_000 * u64::from(lasts)))
+        .recharge(ms(1_000 * u64::from(recharge)))
+}
+
+const SHROUD_OF_DISTRESS: u32 = 1031;
+const DWARVEN_STABILITY: u32 = 2423;
+const MENTAL_BLOCK: u32 = 2417;
+const ESCAPE: u32 = 448;
+
+/// Skrees along the way of the bot, and one that is a boss, or none. How long the skills last is made up.
+fn skrees_with(is_empty: bool) -> Scenario {
+    let area = Area {
+        outpost: (TIHARK_ORCHARD, at(-1_000., 13_000.)),
+        out: at(-2_200., 14_550.),
+        area: (MapId(399), at(-2_400., 14_000.)),
+        back: at(-2_000., 14_500.),
+    };
+    let skree = |x, y| {
+        let skree = Foe::at(x, y).damage(2).speed(320.);
+        skree.drops(Stuff::gold(10))
+    };
+    let player = Character::new()
+        .professions(Profession::Ranger, Some(Profession::Assassin))
+        .health(3_000)
+        .damage(100)
+        .energy(500);
+    area.scenario(|map| {
+        if is_empty {
+            return map;
+        }
+        map.group(4, skree(-10_050., 6_600.))
+            .group(4, skree(-12_300., 5_250.))
+            .foe(skree(-10_300., 4_800.).boss())
+    })
+    .player(player)
+    .available(PYRE_FIERCESHOT, hero_like(Profession::Ranger))
+    .available(HeroId(11), hero_like(Profession::Paragon))
+    .knows(upkept(SHROUD_OF_DISTRESS, 30, 45))
+    .knows(upkept(2220, 20, 25))
+    .knows(upkept(DWARVEN_STABILITY, 25, 30))
+    .knows(upkept(MENTAL_BLOCK, 15, 10))
+    .knows(upkept(ESCAPE, 8, 12))
+    .knows(
+        SimSkill::damage(DEATHS_CHARGE, 1)
+            .jumps()
+            .recharge(ms(30_000)),
+    )
+    .knows(
+        SimSkill::damage(WHIRLING_DEFENSE, 250)
+            .around(range::SPELLCAST)
+            .lasts(ms(20_000))
+            .recharge(ms(40_000)),
+    )
+}
+
+fn skrees() -> Scenario {
+    skrees_with(false)
+}
+
+#[test]
+fn skrees_are_gathered_and_killed() {
+    let sim = play_farm("skrees", skrees());
+    assert_eq!(map_of(&sim), TIHARK_ORCHARD);
+    let gold = sim.world(|world| world.gold().carried);
+    assert_eq!((is_dead(&sim), gold), (9, 90));
+    let used = used(&sim);
+    let count = |id| used.iter().filter(|used| **used == id).count();
+    // Frozen Soil, Edge of Extinction and Winnowing are in places 3, 1 and 2 of the build, which the original uses in this order
+    let spirits: Vec<_> = used
+        .iter()
+        .filter(|id| [464, 463, 471].contains(id))
+        .collect();
+    assert_eq!(spirits, [&471, &464, &463]);
+    // What ends is renewed on the way
+    assert!(count(ESCAPE) >= 3 && count(MENTAL_BLOCK) >= 2, "{used:?}");
+    assert_eq!(count(DEATHS_CHARGE), 1);
+}
+
+#[test]
+fn skrees_fails_without_the_quest() {
+    let sim = skrees_with(true).start();
+    let run = play_on(&bot("skrees"), &sim);
+    let error = run.error();
+    assert!(
+        error.contains("the quest Desperate Measures is needed"),
+        "{error}"
+    );
+    assert_eq!(map_of(&sim), TIHARK_ORCHARD);
+}
+
+#[test]
+fn skrees_ends_well_when_it_is_interrupted() {
+    ends_well_whenever("skrees", TIHARK_ORCHARD, skrees);
+}
