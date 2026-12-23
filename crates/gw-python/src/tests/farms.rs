@@ -419,7 +419,7 @@ fn eden_iris_ends_well_when_it_is_interrupted() {
 
 // Jade Brotherhood
 
-const THE_MARKETPLACE: MapId = MapId(303);
+pub const THE_MARKETPLACE: MapId = MapId(303);
 // GWA2_ID_Quests.au3: ID_QUEST_MISSING_DAUGHTER
 const MISSING_DAUGHTER: QuestId = QuestId(457);
 const EREMITES_ATTACK: u32 = 1485;
@@ -433,7 +433,7 @@ fn dervish(damage: u32) -> Character {
 }
 
 /// Taking the quest of Aiko brings these foes to the meeting place. She is the last who lives there.
-fn brotherhood(count: u32) -> Scenario {
+pub fn brotherhood(count: u32) -> Scenario {
     let area = Area {
         outpost: (THE_MARKETPLACE, at(16_000., 16_000.)),
         out: at(16_551., 19_860.),
