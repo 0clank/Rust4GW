@@ -7,7 +7,6 @@ use std::time::Duration;
 
 use async_channel::Receiver;
 use gw_core::{ClientId, ClientInfo, Control, Error, Event, Level, Result, SkillId};
-use gw_json::format::Team;
 use gw_json::setup::LOOT_FILE;
 use gw_json::teams::Teams;
 use gw_json::{Allowed, Campaign, Choices, ItemChoices, Progress, ProgressFile, template};
@@ -24,6 +23,10 @@ use crate::steps::{Plan, Walk};
 use crate::together::TeamJob;
 use crate::wiki::{Fetch, Skills};
 use crate::worker::{CampaignJob, Job, Message, News, SharedClients, Workers};
+
+mod teams;
+
+pub use teams::{MemberRow, Place};
 
 /// What the window is made from.
 pub struct Parts {
@@ -51,6 +54,7 @@ pub struct Hub {
     skills: Skills,
     /// The client whose items are being looked at.
     looks_at_items: Option<ClientId>,
+    team_page: teams::Page,
     settings_problem: Option<String>,
     /// Of the selected character in the selected campaign.
     progress: Progress,
@@ -114,6 +118,8 @@ struct Run {
     lost_character: bool,
     /// It follows the character on this client, and plays no bot.
     leader: Option<ClientId>,
+    /// The user's own teams can be in it.
+    uses_teams: bool,
 }
 
 /// Whether a game was started from here.
@@ -424,6 +430,7 @@ impl Hub {
             is_reading: false,
             skills: Skills::default(),
             looks_at_items: None,
+            team_page: teams::Page::default(),
             settings_problem,
             progress: Progress::default(),
             progress_problem: None,
@@ -460,7 +467,8 @@ impl Hub {
                         }
                     }
                 }
-                self.bots = found;
+                let old = std::mem::replace(&mut self.bots, *found);
+                self.teams_read(old.teams);
                 self.read_progress();
                 self.load_skills();
             }
@@ -470,6 +478,7 @@ impl Hub {
                     client.show_items(lines);
                 }
             }
+            Message::Party { client, read } => self.party_read(client, read),
             Message::Started { program, result } => self.game_started(program, result),
             Message::Skill(loaded) => self.skills.add(loaded),
             Message::SkillsEnded => self.skills.loading = self.skills.loading.saturating_sub(1),
@@ -792,14 +801,6 @@ impl Hub {
         bot.builds.get(place.unwrap_or(0))
     }
 
-    /// Whether the user's own team plays the selected bot.
-    pub fn brings_own_team(&self) -> bool {
-        match self.builds() {
-            Some(builds) => builds.party.team == Team::User,
-            None => self.bot().is_some_and(|bot| bot.has_own_team),
-        }
-    }
-
     // Skills
 
     pub fn skills(&self) -> &Skills {
@@ -810,18 +811,31 @@ impl Hub {
     fn shown_skills(&self) -> BTreeSet<SkillId> {
         let builds = self.bot().map_or(&[][..], |bot| &bot.builds);
         let mut skills: BTreeSet<_> = builds.iter().flat_map(Builds::skills).collect();
-        if self.bot().is_some_and(|bot| bot.has_own_team) {
-            let teams = self.bots.teams.all().iter();
-            let heroes = teams.flat_map(|team| team.heroes());
-            let templates = heroes.filter_map(|hero| template::read(hero.build.trim()).ok());
-            skills.extend(templates.flat_map(|template| template.skills).flatten());
+        if self.brings_own_team() {
+            skills.extend(self.skills_of_teams());
         }
         skills
     }
 
+    fn skills_of_teams(&self) -> BTreeSet<SkillId> {
+        let teams = self.bots.teams.all().iter();
+        let heroes = teams.clone().flat_map(|team| team.heroes());
+        let codes = teams.map(|team| &team.player_build);
+        let codes = codes.chain(heroes.map(|hero| &hero.build));
+        let templates = codes.filter_map(|code| template::read(code.trim()).ok());
+        templates
+            .flat_map(|template| template.skills)
+            .flatten()
+            .collect()
+    }
+
     /// Only once for each: what cannot be loaded is not asked for again and again.
     fn load_skills(&mut self) {
-        let ids = self.skills.ask(self.shown_skills());
+        self.ask_for_skills(self.shown_skills());
+    }
+
+    fn ask_for_skills(&mut self, skills: BTreeSet<SkillId>) {
+        let ids = self.skills.ask(skills);
         if !ids.is_empty() {
             self.skills.loading += 1;
             let (data, fetch) = (self.parts.home.join("data"), Arc::clone(&self.parts.fetch));
@@ -1124,6 +1138,7 @@ impl Hub {
         let choices = Choices {
             variant: next.variant.clone(),
             followers: self.followers_of(id),
+            own_team: self.wants_own_team(&next.path),
             ..self.settings.choices()
         };
         let client = self.clients.iter().find(|client| client.id == id);
@@ -1150,6 +1165,7 @@ impl Hub {
             is_repeat: next.number > 1,
         };
         let plan = self.plan_of(&next.path, next.variant.as_deref());
+        let uses_teams = self.uses_teams(&next.path, next.variant.as_deref());
         let Some(client) = self.client_mut(id) else {
             return;
         };
@@ -1174,6 +1190,7 @@ impl Hub {
             character: None,
             lost_character: false,
             leader: next.team.as_ref().and_then(TeamJob::leader),
+            uses_teams,
         });
         self.workers.play(job);
     }

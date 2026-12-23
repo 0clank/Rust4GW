@@ -31,6 +31,8 @@ use crate::steps::State;
 use crate::wiki::Fetch;
 use crate::worker::Message;
 
+mod teams;
+
 const ONE: ClientId = ClientId(1);
 const TWO: ClientId = ClientId(2);
 const READY_BOT: &str = "vanquishes/first_group.json";

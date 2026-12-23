@@ -59,6 +59,15 @@ impl PartyPlan {
         }
     }
 
+    /// In place of the team of the bot. Its places are then those in the party, as in the original.
+    // BotsHub.au3: GeneralFarmSetup, and IsTeamAutoSetup in the bots, which then leave the party alone
+    pub fn with_team_of_user(mut self, is_wanted: bool) -> Self {
+        if is_wanted {
+            self.party.team = Team::User;
+        }
+        self
+    }
+
     pub fn with_followers(self, followers: Vec<String>) -> Self {
         Self { followers, ..self }
     }

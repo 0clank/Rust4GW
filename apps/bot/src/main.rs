@@ -7,6 +7,7 @@ mod bots;
 mod builds;
 mod builds_view;
 mod hub;
+mod import;
 mod list;
 mod log;
 mod pages;
@@ -17,6 +18,7 @@ mod search;
 mod settings;
 mod steps;
 mod style;
+mod teams_view;
 #[cfg(test)]
 mod tests;
 mod together;
