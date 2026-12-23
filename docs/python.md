@@ -203,6 +203,7 @@ until its health has changed once in sight), `energy` (points), `max_energy`, `s
 | `talk(at, model, dialogs)` | Goes to an NPC and gives these answers |
 | `kneel()` | Kneels, so that the champion of a god appears in front of its statue |
 | `answer(dialogs)` | Gives answers in the open dialog |
+| `watch_dialogs()`, `offers()` | After the first one, the second one gives the answers that the open dialog offers, as pairs of number and text, for when the source does not name the number. The text is `None` if it is not known |
 | `take_blessing(at, faction)` | `"luxon"` or `"kurzick"` |
 | `take_title_blessing(at, title)` | The blessing that brings points for a title such as `"norn"`. Does nothing from 160,000 points on |
 

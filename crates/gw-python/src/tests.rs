@@ -24,6 +24,7 @@ mod fow;
 mod froggy;
 mod functions;
 mod gemstones;
+mod halcyon;
 mod last_farms;
 mod ldoa;
 mod missions;

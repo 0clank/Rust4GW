@@ -1,0 +1,17 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Outcast Halcyon",
+	"category": "Farms",
+	"description": "Defends the ship in Boreas Seabed against waves of outcasts for the quest Protect the Halcyon, alone as a ranger with necromancer as second profession. The quest must be available to the character. Its reward is never taken: the bot abandons the quest and takes it again from Captain Lexis in each run. Zos Shivros Channel has to be on the map. Not proven: the original was still being tested. Stay with it in the first run, and see in the log how far it gets: quest, guards of Rion, answers that Rion offers, waves, loot. The answers that Rion offers are in the log: the original clicked with the mouse, so its source does not say which one begins the fight, and the bot gives the first.",
+	"duration": 12,
+	"max_duration": 40,
+	"free_slots": 5,
+	"start": "CAVALON",
+	"mode": "user",
+	"player": [
+		{"profession": "ranger", "build": "OgQTUYLfHSNI4B4C6gucX8GclBA"}
+	],
+	"party": {"team": "none"},
+	"script": "outcast_halcyon.py"
+}
