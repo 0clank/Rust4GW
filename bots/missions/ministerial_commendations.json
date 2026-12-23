@@ -1,0 +1,34 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Ministerial Commendations",
+	"category": "Missions",
+	"description": "Plays A Chance Encounter in hard mode for Ministerial Commendations. The character has to be able to enter that mission from Kaineng Center. For best results have 13 in Earth Prayers, 7 in Mysticism, 4 in Wind Prayers, 10 in Tactics and 10 in Swordsmanship, and Blessed or Windwalker insignias. The bot does not load builds for heroes, but uses their skills by place, so prepare them. Heroes 1, 2 and 3 are mesmers with Energy Surge in 1, and hero 2 has Mystic Healing in 8. Hero 4, a mesmer: Stand Your Ground! 6, Make Haste! 7. Hero 5, a ritualist: Signet of Spirits 1, Splinter Weapon 2, Essence Strike 3, Mend Body and Soul 5, Spirit Light 6, Mystic Healing 8. Hero 6, a ritualist: Soul Twisting 1, Shelter 2, Union 3, Displacement 4, Armor of Unfeeling 5, Boon of Creation 6, Mystic Healing 7. Hero 7, a necromancer: Blood Bond 2, Spirit Transfer 4, Recovery 8. An own team has to have the same order. Another profession than a dervish needs a build with the skills in the same places.",
+	"duration": 3.3,
+	"max_duration": 10,
+	"free_slots": 5,
+	"start": "KAINENG_CENTER",
+	"mode": "hard",
+	"use": {"items": {"BIRTHDAY_CUPCAKE": "allowed"}},
+	"player": [
+		{
+			"profession": "dervish",
+			"build": "OgGlQlVp6smsJRg19RTKexTkL2XsDC",
+			"equipment": "Sword with 20% longer enchantments and 5 armor, and a tactics shield with requirement 9 or less and 10 armor against fire damage"
+		},
+		{"profession": "any"}
+	],
+	"party": {
+		"team": "bot",
+		"heroes": [
+			{"hero": "Gwen"},
+			{"hero": "Norgu"},
+			{"hero": "Razah"},
+			{"hero": "Mercenary Hero 1"},
+			{"hero": "Mercenary Hero 2"},
+			{"hero": "Xandra"},
+			{"hero": "Olias"}
+		]
+	},
+	"script": "ministerial_commendations.py"
+}
