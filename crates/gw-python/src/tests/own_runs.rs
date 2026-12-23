@@ -323,3 +323,92 @@ fn pongmei_as_an_assassin_ends_well_when_it_is_interrupted() {
     let parts = [0.15, 0.4, 0.8];
     ends_well(PONGMEI_SIN, BOREAS_SEABED, chests_of_pongmei, &parts);
 }
+
+// Barbarous Shore
+
+const BARBAROUS: &str = "runs/barbarous_shore";
+
+fn single_chest() -> Scenario {
+    let scenario = shore(|map| {
+        map.group(2, Foe::at(-14_600., 7_000.).damage(2)).chest(
+            at(-15_600., 5_800.),
+            CHEST,
+            [Stuff::gold(100)],
+        )
+    });
+    with_support(scenario).carries(Stuff::lockpicks(10))
+}
+
+/// Shadow Form all the time, and no stance that ends Deadly Paradox while it is cast.
+fn check_perma_shadow_form(sim: &Sim) {
+    let (forms, paradoxes) = (when_used(sim, SHADOW_FORM), when_used(sim, DEADLY_PARADOX));
+    assert_eq!(forms.len(), paradoxes.len());
+    let pauses = forms.windows(2).map(|pair| pair[1] - pair[0]);
+    let longest = pauses.max().unwrap();
+    assert!(longest < ms(33_000), "{longest:?}");
+    for stance in [DASH, DARK_ESCAPE] {
+        for used in when_used(sim, stance) {
+            let since = paradoxes.iter().filter(|paradox| **paradox <= used).max();
+            assert!(used - *since.unwrap() >= ms(2_400), "{used:?}");
+        }
+    }
+}
+
+#[test]
+fn barbarous_shore_opens_its_chest_under_shadow_form() {
+    let sim = play_farm(BARBAROUS, single_chest());
+    println!(
+        "LEN {:?} {:?}",
+        now(&sim),
+        sim.log()
+            .iter()
+            .filter(|e| matches!(e.what, Happened::Arrived(_)))
+            .map(|e| e.at)
+            .collect::<Vec<_>>()
+    );
+    assert_eq!((map_of(&sim), gold(&sim)), (CAMP_HOJANU, 100));
+    // Once more at first, so that the next runs begin at the exit
+    assert_eq!(arrivals(&sim, BARBAROUS_SHORE), 2);
+    check_support(&sim, at(-13_800., 18_000.));
+    check_perma_shadow_form(&sim);
+    assert!(!when_used(&sim, DARK_ESCAPE).is_empty());
+    assert!(when_used(&sim, HEART_OF_SHADOW).is_empty());
+}
+
+#[test]
+fn barbarous_shore_gets_free_and_goes_on() {
+    let blocked = single_chest().at(ms(75_000), block_with_foe_behind);
+    let sim = play_farm(BARBAROUS, blocked);
+    assert_eq!(gold(&sim), 100);
+    let freed = when_used(&sim, HEART_OF_SHADOW)[0];
+    assert!(freed > ms(75_000) && freed < ms(79_000), "{freed:?}");
+}
+
+#[test]
+fn barbarous_shore_fails_if_it_does_not_get_there() {
+    // Something stands on one of the points
+    let blocked = shore(|map| map.obstacle(at(-14_132., 8_709.), 400.));
+    let sim = with_support(blocked).carries(Stuff::lockpicks(1)).start();
+    let run = play_on(&bot(BARBAROUS), &sim);
+    let expected = "did not get to the place of the chest";
+    assert!(run.error().contains(expected), "{}", run.error());
+    assert_eq!(map_of(&sim), CAMP_HOJANU);
+}
+
+#[test]
+fn barbarous_shore_ends_well_without_a_chest() {
+    let empty = with_support(shore(|map| map)).carries(Stuff::lockpicks(1));
+    let sim = play_farm(BARBAROUS, empty);
+    assert_eq!((map_of(&sim), gold(&sim)), (CAMP_HOJANU, 0));
+}
+
+#[test]
+fn barbarous_shore_does_not_begin_without_lockpicks() {
+    let without = with_support(shore(|map| map));
+    refuses_without_lockpicks(BARBAROUS, without, BARBAROUS_SHORE);
+}
+
+#[test]
+fn barbarous_shore_ends_well_when_it_is_interrupted() {
+    ends_well(BARBAROUS, CAMP_HOJANU, single_chest, &[0.6, 0.75, 0.85]);
+}

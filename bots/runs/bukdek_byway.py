@@ -6,7 +6,7 @@ Python for Rust4GW. Its step to the left around an NPC in the town is not needed
 
 import gw
 from gw import AREA, COMPASS, SPELLCAST
-from support import ChestWalk, check_lockpicks, leave_outpost
+from support import ChestWalk, can_use, check_lockpicks, leave_outpost
 
 # Through the streets. The last point is the exit
 WAY_OUT = [
@@ -64,10 +64,6 @@ def run_to_chest():
             gw.skills.use_skill(I_AM_UNSTOPPABLE)
             gw.sleep_about(0.2)
             is_prepared = True
-
-
-def can_use(skill, energy):
-    return gw.agents.player().energy >= energy and gw.skills.is_recharged(skill)
 
 
 def survive():

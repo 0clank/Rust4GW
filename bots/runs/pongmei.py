@@ -6,7 +6,7 @@ Apache License 2.0. Changed: written in Python for Rust4GW.
 
 import gw
 from gw import AREA, COMPASS, SPELLCAST
-from support import check_lockpicks, somebody_behind
+from support import can_use, check_lockpicks, somebody_behind
 
 WAY_OUT = [(-25366, 1524), (-26000, 2400), (-26200, 2800)]
 
@@ -128,10 +128,6 @@ class Runner:
 
     def find_behind(self, point):
         return somebody_behind(point)
-
-
-def can_use(skill, energy):
-    return gw.agents.player().energy >= energy and gw.skills.is_recharged(skill)
 
 
 def use_shadow_form():
