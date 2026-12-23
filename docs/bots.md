@@ -9,8 +9,8 @@ Of this list, only the vanquish of Ferndale has been played in the game with the
 | | Files |
 |---|---|
 | JSON, ported | 20 |
-| Script, ported | 48 |
-| Script, open | 15 |
+| Script, ported | 49 |
+| Script, open | 14 |
 | Part of the program, ported | 3 |
 | Part of the program, open | 1 |
 | Obsolete | 14 |
@@ -102,7 +102,7 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 | TunnelsOfTheForsaken | Dungeon with three floors | JSON | yes | yes, tested by its author | - | ported, without M |
 | TunnelsOfTheForsakenCustom | The same with another team, and one point instead of four on floor 2 | JSON | yes | own, and its file calls it a prototype | - | ported, without M |
 | Voltaic | Voltaic spear in Slavers' Exile | JSON | 5 | yes in normal mode, "not tested" in hard mode | M; for the team of the original also switching skills of heroes | ported for your own team, with the three variants. The fifth entry, with the fixed team, is left out |
-| UnderworldPantheon | First room of the Underworld. Only in a Pantheon week | script | yes | yes | P A | small |
+| UnderworldPantheon | First room of the Underworld. Only in a Pantheon week | script | yes | yes | - | ported, in `bots/missions` as `underworld_pantheon`. Free in a Pantheon week, or with a scroll as a variant. The other outpost is a variant too |
 | GlintChallenge | Defends the baby dragon: Brotherhood armor. Its file says that the builds are outdated | script | yes | yes | P B O | small |
 | WarSupplyKeiran | War supplies, as Keiran | script | yes | yes | - | ported, in `bots/missions` |
 | Kilroy | Kilroy's dungeon, with the fists | script | yes | no: "not proven survival safe" | C Q P B O | medium |

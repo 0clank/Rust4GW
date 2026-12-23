@@ -1,0 +1,30 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Underworld Pantheon",
+	"category": "Missions",
+	"description": "Kills two Aatxes beside the entrance of the Underworld, for ectoplasm. Works alone, with any profession: the bot loads a build with the spirits of a ritualist. Take a staff and at least 35 energy, and no melee weapon. Best in normal mode. In hard mode it depends on where the Aatxes are and whom they attack.\n\nGetting in: without a scroll, the bot only starts in the Pantheon bonus week, one week out of nine, when it is free. In all other weeks it would cost 1 platinum, so it refuses to start and nothing is spent. If the game takes 1 platinum all the same, the bot stops at once and does not repeat.\n\nThe variants with a scroll work in every week. EACH RUN USES UP ONE Passage Scroll to the Underworld, out of your bags or your storage chest.\n\nBegins in the Temple of the Ages. If you cannot travel there, choose a variant from the Chantry of Secrets.",
+	"duration": 2,
+	"free_slots": 5,
+	"start": "TEMPLE_OF_THE_AGES",
+	"mode": "user",
+	"player": [
+		{"profession": "assassin", "build": "OwhjAyi84QlTfT+gXTRbnNVTQT", "equipment": "Staff"},
+		{"profession": "elementalist", "build": "OghjwMgsITlTfT+gXTRbnNVTQT", "equipment": "Staff"},
+		{"profession": "dervish", "build": "OgijAyiM7QlTfT+gXTRbnNVTQT", "equipment": "Staff"},
+		{"profession": "mesmer", "build": "OQhjAyiMwQlTfT+gXTRbnNVTQT", "equipment": "Staff"},
+		{"profession": "monk", "build": "OwgjAyiM0QlTfT+gXTRbnNVTQT", "equipment": "Staff"},
+		{"profession": "necromancer", "build": "OAhjAyisxQlTfT+gXTRbnNVTQT", "equipment": "Staff"},
+		{"profession": "paragon", "build": "OQijAyiM6QlTfT+gXTRbnNVTQT", "equipment": "Staff"},
+		{"profession": "ranger", "build": "OggjAyi81QlTfT+gXTRbnNVTQT", "equipment": "Staff"},
+		{"profession": "ritualist", "build": "OACjAyiM5QlTfT+gXTRbnNVTQT", "equipment": "Staff"},
+		{"profession": "warrior", "build": "OQgjAyic0QlTfT+gXTRbnNVTQT", "equipment": "Staff"}
+	],
+	"party": {"team": "none"},
+	"variants": [
+		{"name": "From the Chantry of Secrets", "start": "CHANTRY_OF_SECRETS"},
+		{"name": "With a scroll", "script": "underworld_pantheon_scroll.py"},
+		{"name": "With a scroll, from the Chantry of Secrets", "start": "CHANTRY_OF_SECRETS", "script": "underworld_pantheon_scroll.py"}
+	],
+	"script": "underworld_pantheon.py"
+}

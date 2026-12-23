@@ -7,7 +7,7 @@ caustic-kronos, Apache License 2.0. Changed: written in Python for Rust4GW.
 import gw
 from gw import COMPASS, EARSHOT, NEARBY, SPELLCAST, SPIRIT
 from realm import (
-    Realm,
+    UNDERWORLD,
     call_ally,
     check_party,
     enter,
@@ -23,18 +23,6 @@ from realm import (
     work_on,
 )
 
-UNDERWORLD = Realm(
-    map="THE_UNDERWORLD",
-    name="the Underworld",
-    god="Grenth",
-    servant="the voice of Grenth",
-    scroll="UW_SCROLL",
-    statues={
-        # The original has no other way here
-        "TEMPLE_OF_THE_AGES": ([(-4170, 19759), (-4100, 19800)], [(-4100, 19800)], (-4100, 19800)),
-        "CHANTRY_OF_SECRETS": ([(-9000, 3900)], [(-10130, 4450), (-9000, 3900)], (-9000, 3900)),
-    },
-)
 STEPS = 10
 
 KEEPER_OF_SOULS = 2373
