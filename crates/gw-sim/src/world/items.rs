@@ -148,7 +148,7 @@ impl World {
         if stuff.item.is_stackable() {
             let mut others = slots.iter_mut().filter_map(|slot| slot.as_mut());
             let other = others.find(|other| {
-                other.item.model == stuff.item.model
+                (other.item.model, other.item.dye) == (stuff.item.model, stuff.item.dye)
                     && other.item.quantity + stuff.item.quantity <= BIGGEST_STACK
             });
             if let Some(other) = other {
