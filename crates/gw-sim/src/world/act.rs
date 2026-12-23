@@ -321,6 +321,17 @@ impl World {
         }
     }
 
+    /// The player uses a stance or a shout. What it is doing goes on, also another skill.
+    pub(super) fn use_at_once(&mut self, slot: usize) {
+        let player = &self.units[0];
+        let (id, doing, cast, free_at) = (player.id(), player.doing, player.cast, player.free_at);
+        let (skill, state) = (player.agent.skill, player.agent.model_state);
+        self.begin_cast(0, slot, id);
+        let player = &mut self.units[0];
+        (player.doing, player.cast, player.free_at) = (doing, cast, free_at);
+        (player.agent.skill, player.agent.model_state) = (skill, state);
+    }
+
     fn finish_cast(&mut self, index: usize, cast: Cast) {
         let now = self.now;
         let unit = &mut self.units[index];

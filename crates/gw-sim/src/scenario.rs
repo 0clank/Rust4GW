@@ -504,6 +504,11 @@ impl SimSkill {
         self.lasts = Some(time);
         self
     }
+
+    /// Stances and shouts, which can be used while another skill is being cast.
+    pub(crate) fn is_instant(&self) -> bool {
+        self.data.activation.is_zero() && self.data.aftercast.is_zero() && self.data.weapon == 0
+    }
 }
 
 /// A foe. The numbers it starts with are made up.

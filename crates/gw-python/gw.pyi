@@ -315,6 +315,16 @@ class _Skills:
         used."""
 
     @staticmethod
+    def use_skill_with(slot: int, other: int, delay: float, target: int | Agent | None = None) -> bool:
+        """Uses a skill, and another one without casting time `delay` seconds later, while the first one is still being cast.
+        False as for `use_skill`, and only for the first one."""
+
+    @staticmethod
+    def use_when_recharged(slot: int, target: int | Agent | None = None, timeout: float = 60.0) -> bool:
+        """Waits until a skill is recharged and uses it at once. False if it was not seen to be used. Raises Error if the player
+        dies, and Timeout if it does not recharge."""
+
+    @staticmethod
     def force_skill(slot: int, target: int | Agent | None = None, timeout: float = 20.0) -> bool:
         """Uses a skill again and again until it worked, also while there is not enough energy. False if it was not recharged at
         the beginning, or if the foe it is for is dead. Raises Error if the player dies, and CommandLost after `timeout`."""

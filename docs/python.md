@@ -123,6 +123,8 @@ until its health has changed once in sight), `energy` (points), `skill`, `is_dea
 | `gw.skills` | |
 |---|---|
 | `use_skill(slot, target)` | Uses a skill of the player and waits until it is done. `False` if it was not ready, or was not seen to be used in the time it needs |
+| `use_when_recharged(slot, target)` | Waits until the skill is recharged and uses it at once. Raises `Error` if the player dies, and `Timeout` after 60 seconds |
+| `use_skill_with(slot, other, delay)` | Uses a skill, and another one while the first is still being cast, such as Deadly Paradox during Shadow Form |
 | `force_skill(slot, target)` | Tries until the skill was used, also while there is not enough energy. Raises `Error` if the player dies, and `CommandLost` after 20 seconds |
 | `use_hero_skill(hero, slot, target)` | The same as `use_skill` for a hero. Without a target the hero is the target |
 | `start_hero_skill(hero, slot, target)` | Only tells the hero, and goes on at once |

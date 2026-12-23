@@ -70,6 +70,36 @@ pub mod skills {
         with(|play| farm::use_skill(&play.session, slot.0, target, limit))
     }
 
+    /// Uses a skill, and another one without casting time `delay` seconds later, while the first one is still being cast. False
+    /// as for `use_skill`, and only for the first one.
+    #[pyfunction]
+    #[pyo3(signature = (slot, other, delay, target = None))]
+    fn use_skill_with(
+        slot: SlotNumber,
+        other: SlotNumber,
+        delay: Seconds,
+        target: Option<AgentArgument>,
+    ) -> PyResult<bool> {
+        let target = target.map(|target| target.0);
+        with(|play| farm::use_skill_with(&play.session, slot.0, target, other.0, delay.0))
+    }
+
+    /// Waits until a skill is recharged and uses it at once. False if it was not seen to be used. Raises Error if the player
+    /// dies, and Timeout after `timeout` seconds.
+    #[pyfunction]
+    #[pyo3(signature = (slot, target = None, timeout = Seconds(Duration::from_secs(60))))]
+    fn use_when_recharged(
+        slot: SlotNumber,
+        target: Option<AgentArgument>,
+        timeout: Seconds,
+    ) -> PyResult<bool> {
+        let target = target.map(|target| target.0);
+        with(|play| {
+            let limit = timeout.0.min(play.time_left());
+            farm::use_when_recharged(&play.session, slot.0, target, limit)
+        })
+    }
+
     /// Uses a skill again and again until it worked, also while there is not enough energy. False if it was not recharged at the
     /// beginning, or if the foe it is for is dead. Raises Error if the player dies, and CommandLost after `timeout` seconds.
     #[pyfunction]
