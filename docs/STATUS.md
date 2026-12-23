@@ -23,9 +23,11 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 | E3a Items: reading, loot, chests, consumables, gold | merged, not tried in the game | `main` | |
 | E3b Storage, selling, salvage | merged, not tried in the game, not used by a bot yet | `main` | |
 | E4 Campaign steps, party, loot and consumables in all bots | merged, not tried in the game | `main` | |
-| W1 Inventory runs and variants in the player and the window | running | | |
-| P2 More functions for scripts, first farms | running | | |
-| F1 List of all bots: JSON or script, what is missing | running | | |
+| W1 Clearing the bags, variants, item settings, run log | merged, not tried in the game | `main` | |
+| P2 Functions for farms; Drake Flesh, Skale Fins, Dragon Moss, Mantids, Eden Iris | merged, not tried in the game | `main` | |
+| F1 List of all bots (`bots.md`); Lightbringer, Nexus Challenge, Sunspear Armor as JSON | merged, not tried in the game | `main` | |
+| P3 Quests, small additions to the format, Jade Brotherhood, Kournans, Deldrimor, Tunnels, buyers | running | | |
+| P4 Corsairs, Skrees, Vaettirs, Kappa | running | | |
 | P1 Python module, farm Minotaurs | merged, not tried in the game or on Windows | `main` | |
 
 ## Gates
@@ -73,6 +75,12 @@ Ported as it is, unless noted.
 - `HasItemsToSalvage` ignores `@salvage.trophies.nothing`, so the original travels for nothing.
 - `FindKit` also searches the storage, and `BuyInTown` can put new kits into the storage.
 - `StartSalvageWithKit` and `SafeEnqueue` can loop for ever. Amounts and prices are not checked after a sale.
+- `RunFarmLoop` says "Inventory full, pausing" but plays that run first. `InventoryManagementMidRun` identifies golds that are to be
+  stored.
+- `DrakeFlesh.au3`: the exit is at (-15300, -9000), probably meant to be 9000.
+- `UseHeroSkillEx` waits for the skill slot of the player, not of the hero. `FindMiddleOfFoes` gives (0, 0) without foes.
+- `AggroAgent`, the Whirlwind loop of `Raptors.au3` and entering Nexus, Sunspear and Glint can go on for ever.
+- Test switches are still on in `Brightclaw.au3` and `OutcastHalcyon.au3`.
 - `unflag` in campaign steps ignores `heroes` and calls everyone back (D3).
 
 ## For the user to confirm
@@ -183,6 +191,9 @@ For phase 4:
 
 - Whether `gw-python` starts on Windows with the embeddable Python package next to it (`docs/python.md`), without a console window.
 - 20 runs of the farm Minotaurs.
+- For each of the other farms: whether the build survives, foes come together where they should, `aggro` notices them, hero skills and
+  flags arrive in time, and resigning brings the party back to the exit. Drake Flesh and Dragon Moss need their quests.
+- Entering Nexus Challenge and Sunspear Armor: outpost and mission share one map ID, which `gw-sim` cannot show.
 
 ## Open questions
 
