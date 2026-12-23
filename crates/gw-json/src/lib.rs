@@ -8,6 +8,7 @@ mod check;
 pub mod format;
 mod mistake;
 pub mod play;
+pub mod teams;
 pub mod template;
 #[cfg(test)]
 mod tests;
