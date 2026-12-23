@@ -1,0 +1,40 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "VSF Perma Tank",
+	"category": "Missions",
+	"description": "Runs as an assassin under Shadow Form from Umbral Grotto to Justiciar Thommis in Slavers' Exile, draws the foes there to a wall and holds them, while the heroes kill them from behind it. It ends when no foe is left near the wall, and does not go on to the chest. You must have completed the story of Eye of the North once. If you die inside, the bot stops and leaves you there. The variant Thommis goes on from the shrine: it begins where you stand in Slavers' Exile, with the build and the heroes you have, and without cupcake and cider.",
+	"duration": 4,
+	"max_duration": 15,
+	"free_slots": 5,
+	"start": "UMBRAL_GROTTO",
+	"mode": "user",
+	"title": "norn",
+	"use": {"items": {"BIRTHDAY_CUPCAKE": "allowed", "HARD_APPLE_CIDER": "allowed"}},
+	"player": [
+		{"profession": "assassin", "build": "OwZSg4PTSf6MHQ3lNQxl0kIQ"}
+	],
+	"party": {
+		"team": "bot",
+		"required": true,
+		"heroes": [
+			{"hero": "Norgu", "build": "OQBDArwjNngcw0z0VEwpZAiA"},
+			{"hero": "Gwen", "build": "OQBDAqoTNhwpXO4mOEMdZglP"},
+			{"hero": "Razah", "build": "OQBDArwjNngcw0z0VEwpZAiA"},
+			{"hero": "Xandra", "build": "OAKkghgb4QuD20694CnQTnp186A"},
+			{"hero": "Master of Whispers", "build": "OANDY4xvOXiAS94uqFbJV1aC"},
+			{"hero": "Livia", "build": "OAhkQIG4BHqTNbyNOtDCNp5wU4B"},
+			{"hero": "Olias", "build": "OABDQqhHPPVXIcoTsvGaV13A"}
+		]
+	},
+	"variants": [
+		{
+			"name": "Thommis",
+			"start": "here",
+			"player": [{"profession": "assassin"}],
+			"party": {"team": "keep"},
+			"script": "vsf_thommis.py"
+		}
+	],
+	"script": "vsf_perma_tank.py"
+}
