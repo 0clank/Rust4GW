@@ -3,8 +3,8 @@
 use std::time::Duration;
 
 use gw_core::{
-    ActiveEffect, AgentId, Bag, BagIndex, Error, Gold, Item, ItemId, Member, ModelId, Result,
-    SkillId,
+    ActiveEffect, AgentId, Bag, BagIndex, BuffId, Error, Gold, Item, ItemId, Maintained, Member,
+    ModelId, Result, SkillId,
 };
 use gw_memory::{Memory, MemoryError};
 
@@ -56,10 +56,20 @@ mod effect {
     pub const SIZE: usize = 24;
 }
 
-/// The effects on one agent, in the list of all that have some.
-// GWA2.au3: GetEffect
+// GWA2_Assembly.au3: $BUFF_STRUCT_TEMPLATE
+mod buff {
+    pub const SKILL_ID: usize = 0;
+    pub const BUFF_ID: usize = 8;
+    pub const TARGET_ID: usize = 12;
+    pub const SIZE: usize = 16;
+}
+
+/// The effects on one agent and the enchantments it maintains, in the list of all that have some.
+// GWA2.au3: GetEffect, GetBuffCount, GetBuffByIndex
 mod affected {
     pub const AGENT_ID: usize = 0;
+    pub const BUFFS: usize = 0x4;
+    pub const BUFF_COUNT: usize = 0xC;
     pub const EFFECTS: usize = 0x14;
     pub const COUNT: usize = 0x1C;
     pub const SIZE: usize = 0x24;
@@ -271,34 +281,59 @@ impl<M: Memory> GameClient<M> {
         }
     }
 
+    /// The entry of the player or a hero in the list of all who have or maintain an effect, and where it is. `None` if there is
+    /// none.
+    // GWA2.au3: GetEffect, GetBuffCount
+    fn affected(&self, agent: AgentId) -> MemoryResult<Option<(Raw<{ affected::SIZE }>, u32)>> {
+        let count = self.read_chain(&[0, 0x18, 0x2C, 0x510])?;
+        if count == 0 {
+            return Ok(None);
+        }
+        let first = self.read_chain(&[0, 0x18, 0x2C, 0x508])?;
+        let count = at_most(count, MOST_EFFECTS, first)?;
+        for index in 0..count {
+            let address = first.wrapping_add(index * affected::SIZE as u32);
+            let entry = self.read_raw::<{ affected::SIZE }>(address)?;
+            if entry.u32(affected::AGENT_ID) == agent.0 {
+                return Ok(Some((entry, address)));
+            }
+        }
+        Ok(None)
+    }
+
+    /// The structures of one agent, given by where the entry has their address and their number.
+    fn read_affected<const SIZE: usize>(
+        &self,
+        agent: AgentId,
+        list: usize,
+        number: usize,
+    ) -> MemoryResult<Vec<Raw<SIZE>>> {
+        let Some((entry, address)) = self.affected(agent)? else {
+            return Ok(Vec::new());
+        };
+        let first = entry.u32(list);
+        let count = at_most(entry.u32(number), MOST_EFFECTS, address)?;
+        (0..count)
+            .map(|index| self.read_raw(first.wrapping_add(index * SIZE as u32)))
+            .collect()
+    }
+
     // GWA2.au3: GetEffect without a skill
     pub(crate) fn read_effects(&self, of: Member) -> Result<Vec<ActiveEffect>> {
         let agent = self.member_agent(of)?;
-        let read = || -> MemoryResult<_> {
-            let count = self.read_chain(&[0, 0x18, 0x2C, 0x510])?;
-            if count == 0 {
-                return Ok(Vec::new());
-            }
-            let first = self.read_chain(&[0, 0x18, 0x2C, 0x508])?;
-            let count = at_most(count, MOST_EFFECTS, first)?;
-            for index in 0..count {
-                let address = first.wrapping_add(index * affected::SIZE as u32);
-                let entry = self.read_raw::<{ affected::SIZE }>(address)?;
-                if entry.u32(affected::AGENT_ID) != agent.0 {
-                    continue;
-                }
-                let first = entry.u32(affected::EFFECTS);
-                let count = at_most(entry.u32(affected::COUNT), MOST_EFFECTS, address)?;
-                return (0..count)
-                    .map(|index| {
-                        let address = first.wrapping_add(index * effect::SIZE as u32);
-                        Ok(self.read_raw::<{ effect::SIZE }>(address)?.effect())
-                    })
-                    .collect();
-            }
-            Ok(Vec::new())
-        };
-        read().map_err(unreadable("the effects"))
+        let effects = self
+            .read_affected::<{ effect::SIZE }>(agent, affected::EFFECTS, affected::COUNT)
+            .map_err(unreadable("the effects"))?;
+        Ok(effects.iter().map(Raw::effect).collect())
+    }
+
+    // GWA2.au3: GetBuffCount and GetBuffByIndex
+    pub(crate) fn read_maintained(&self, of: Member) -> Result<Vec<Maintained>> {
+        let agent = self.member_agent(of)?;
+        let buffs = self
+            .read_affected::<{ buff::SIZE }>(agent, affected::BUFFS, affected::BUFF_COUNT)
+            .map_err(unreadable("the maintained enchantments"))?;
+        Ok(buffs.iter().map(Raw::maintained).collect())
     }
 
     // GWA2.au3: GetMorale
@@ -337,6 +372,16 @@ impl Raw<{ effect::SIZE }> {
     }
 }
 
+impl Raw<{ buff::SIZE }> {
+    fn maintained(&self) -> Maintained {
+        Maintained {
+            id: BuffId(self.u32(buff::BUFF_ID)),
+            skill: SkillId(self.u32(buff::SKILL_ID)),
+            target: AgentId(self.u32(buff::TARGET_ID)),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -359,6 +404,7 @@ mod tests {
         short Quantity;byte Equipped;byte Profession;byte Slot;";
     const EFFECT: &str = "long SkillID;long AttributeLevel;long EffectID;long AgentID;\
         float Duration;long TimeStamp;";
+    const BUFF: &str = "long SkillID;long unknown1;long BuffID;long TargetID;";
 
     #[test]
     fn fields_are_where_the_original_has_them() {
@@ -400,6 +446,15 @@ mod tests {
             ],
         );
         assert_eq!(end(EFFECT), effect::SIZE);
+        check(
+            BUFF,
+            &[
+                ("SkillID", buff::SKILL_ID),
+                ("BuffID", buff::BUFF_ID),
+                ("TargetID", buff::TARGET_ID),
+            ],
+        );
+        assert_eq!(end(BUFF), buff::SIZE);
     }
 
     const INVENTORY: u32 = 0x30_0000;
@@ -659,6 +714,49 @@ mod tests {
         // Not there is something else than none
         game.set(FakeGame::GAME_CONTEXT + 0x2C, 0);
         assert!(client.effects(Member::Player).unwrap_err().is_passing());
+    }
+
+    // GWA2.au3: GetBuffByIndex
+    #[test]
+    fn maintained_enchantments_are_those_of_who_keeps_them_up() {
+        const LIST: u32 = 0x35_0000;
+        let game = FakeGame::new();
+        let client = game.client();
+        game.set_heroes(&[(AgentId(3), HeroId(4)), (AgentId(4), HeroId(11))]);
+        assert_eq!(client.maintained(Member::Player), Ok(vec![]));
+
+        let mut list = vec![0; 2 * 0x24 + 3 * 16];
+        // The hero maintains one, the player two. The effects on the player are another list
+        for (index, agent, first, count) in [(0, 3, 0, 1), (1, 2, 16, 2)] {
+            number(&mut list, index * 0x24, agent);
+            number(&mut list, index * 0x24 + 0x4, LIST + 0x48 + first);
+            number(&mut list, index * 0x24 + 0xC, count);
+            number(&mut list, index * 0x24 + 0x1C, 7);
+        }
+        for (index, skill, id, target) in [(0, 241, 11, 2), (1, 242, 12, 2), (2, 242, 13, 4)] {
+            let start = 0x48 + 16 * index;
+            for (offset, value) in [(0, skill), (4, 0xEE), (8, id), (12, target)] {
+                number(&mut list, start + offset, value);
+            }
+        }
+        game.add(LIST, &list);
+        game.set(FakeGame::WORLD + 0x508, LIST);
+        game.set(FakeGame::WORLD + 0x510, 2);
+
+        let one = |skill, id, target| Maintained {
+            id: BuffId(id),
+            skill: SkillId(skill),
+            target: AgentId(target),
+        };
+        let hero = |index| Member::Hero(HeroIndex::new(index).unwrap());
+        let own = vec![one(242, 12, 2), one(242, 13, 4)];
+        assert_eq!(client.maintained(Member::Player), Ok(own));
+        assert_eq!(client.maintained(hero(1)), Ok(vec![one(241, 11, 2)]));
+        assert_eq!(client.maintained(hero(2)), Ok(vec![]));
+
+        // Too many to be a number of enchantments
+        game.set(LIST + 0x24 + 0xC, 0x1000_0000);
+        assert!(client.maintained(Member::Player).unwrap_err().is_passing());
     }
 
     #[test]

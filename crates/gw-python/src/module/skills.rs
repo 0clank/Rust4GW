@@ -185,6 +185,28 @@ pub mod skills {
         })
     }
 
+    /// Enchantments that the player or a hero keeps up: the ID of each skill, and the ID of the agent that has it.
+    #[pyfunction]
+    #[pyo3(signature = (hero = None))]
+    fn maintained(hero: Option<HeroNumber>) -> PyResult<Vec<(u32, u32)>> {
+        with(|play| {
+            let Some(of) = play.member(hero.map(|hero| hero.0))? else {
+                return Ok(Vec::new());
+            };
+            let kept = read(&play.session, |session| session.maintained(of))?;
+            Ok(kept.iter().map(|one| (one.skill.0, one.target.0)).collect())
+        })
+    }
+
+    /// Ends an enchantment that the player maintains on the target, and looks whether it is gone. False if there is none.
+    /// Raises CommandLost if it stays. Without a target the player is the target.
+    #[pyfunction]
+    #[pyo3(signature = (skill, target = None))]
+    fn drop_enchantment(skill: Skill, target: Option<AgentArgument>) -> PyResult<bool> {
+        let target = target.map(|target| target.0);
+        with(|play| gw_api::orders::drop_enchantment(&play.session, skill.0, target))
+    }
+
     /// Whether a skill of the player or of a hero can be used again.
     #[pyfunction]
     #[pyo3(signature = (slot, hero = None))]

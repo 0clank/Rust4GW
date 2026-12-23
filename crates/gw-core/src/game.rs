@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use crate::{
     ActiveEffect, Agent, AgentId, Bag, BagIndex, Build, Command, DialogWindow, ExactDistrict, Gold,
-    Item, MapId, Member, ModelId, Party, Quest, QuestId, Quote, Result, Session, Skill, SkillId,
-    Skillbar, TitleId, Walkable, WalkableMark,
+    Item, Maintained, MapId, Member, ModelId, Party, Quest, QuestId, Quote, Result, Session, Skill,
+    SkillId, Skillbar, TitleId, Walkable, WalkableMark,
 };
 
 /// One game client, real or simulated.
@@ -112,6 +112,9 @@ pub trait Game: Send {
 
     /// Effects on the player or an own hero.
     fn effects(&self, of: Member) -> Result<Vec<ActiveEffect>>;
+
+    /// Enchantments that the player or an own hero maintains, on whomever.
+    fn maintained(&self, of: Member) -> Result<Vec<Maintained>>;
 
     /// In percent: 0 is normal, below that is a death penalty. Can only be read for the player and the own heroes.
     fn morale(&self, of: Member) -> Result<i32>;

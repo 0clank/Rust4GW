@@ -4,13 +4,13 @@ Every file in `reference/BotsHub/src`, how it can be ported, and what is still m
 order. The user decides.
 
 As of 2026-12-23.
-Of this list, only the vanquish of Ferndale has been played in the game with the new program. It worked at the first try.
+Of this list, the vanquish of Ferndale and the farm Mantids have been played in the game with the new program. Both worked.
 
 | | Files |
 |---|---|
 | JSON, ported | 20 |
-| Script, ported | 48 |
-| Script, open | 15 |
+| Script, ported | 56 |
+| Script, open | 7 |
 | Part of the program, ported | 3 |
 | Part of the program, open | 1 |
 | Obsolete | 14 |
@@ -65,7 +65,7 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 | Corsairs | Corsairs in the mission Moddok Crevice | script | yes | yes | - | ported |
 | Skrees | Skrees in Forum Highlands: spears, feathers | script | yes | yes | - | ported |
 | Lightbringer-Sunspear | Both titles, with a junundu | script | yes | yes | - | ported, as `lightbringer_sunspear` |
-| FoWTowerOfCourage | Obsidian shards in one part of the Fissure of Woe. Pantheon week | script | yes | yes | E H P A | small |
+| FoWTowerOfCourage | Obsidian shards in one part of the Fissure of Woe. Pantheon week | script | yes | yes | - | ported, in `bots/missions` as `fow_tower_of_courage`, next to the other bots of the Fissure. Free in a Pantheon week, or with a scroll as a variant. The other outpost is a variant too |
 | CoF | Cathedral of Flames: bones, relics. Has a second, own build as assassin | script | yes | yes | - | ported with both builds, as `cathedral_of_flames` |
 | SpiritSlaves | Spirit slaves in the Shattered Ravines: dust, bones | script | yes | yes | - | ported |
 | Zodiac | Zodiac weapons in Urgoz' Warren | script | yes | yes | A: a new command in the injected code, and using a scroll | medium |
@@ -76,17 +76,17 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 | GemstoneTorment | Torment gemstones | script | yes | yes | - | ported |
 | GemstoneMargonite | Margonite gemstones, with four professions | script | yes | yes | - | ported, with all four professions |
 | EliteTomes | Elite tome of a profession, from a boss in hard mode | script | one per profession | no: in the README, but new, and nothing says it was tested | I P, area search for scripts | medium |
-| FeathersSin | Feathers with an assassin | script, variant of Feathers | yes | no: "prototype" | E C P B | medium |
-| FeathersSinFast | The same, faster | script, variant of Feathers | yes | no | E C P B | medium |
-| UWChamberTraps | Traps in the first room of the Underworld. Pantheon week | script | yes | own | P A | medium |
+| FeathersSin | Feathers with an assassin | script, variant of Feathers | yes | no: "prototype" | - | ported, as `feathers_sin` |
+| FeathersSinFast | The same, faster | script, variant of Feathers | yes | no | - | ported, as `feathers_sin_fast`. It is the one above without the rest between two groups |
+| UWChamberTraps | Traps in the first room of the Underworld. Pantheon week | script | yes | own | - | ported, in `bots/missions` as `uw_chamber_traps`, next to the other bots of the Underworld. Free in a Pantheon week, or with a scroll as a variant. The other outpost is a variant too |
 | SpiritSlavesSin | Spirit slaves with an assassin | script, variant of SpiritSlaves | yes | own | - | ported, as `spirit_slaves_sin`. Shares `shattered_ravines.py` with SpiritSlaves |
 | SiegeGolems | Siege golems in Talus Chute, outside of Ice Caves of Sorrow | script | yes | own | - | ported |
 | MissingDaughter | The Jade Brotherhood of the quest of the same name, as elementalist with 3 heroes | script | yes | own | - | ported |
 | VarajarBerserkers | Berserkers in Varajar Fells: horns | script | yes | own | - | ported |
-| Wingstorm | One foe, by the pattern of Brightclaw | script | yes | own | H P | large |
+| Wingstorm | One foe, by the pattern of Brightclaw | script | yes | own | - | ported. Shares `spirit_boss.py` with Brightclaw |
 | Warden | Wardens in Arborstone | script | yes | own | - | ported |
 | FocusHanaku | Focus of Hanaku in Rhea's Crater. Its file calls this version "chain-stable" | script | yes | own | - | ported |
-| Brightclaw | Chkkr Brightclaw in Jade Flats | script | yes | no: a switch for testing is still on | H P | large |
+| Brightclaw | Chkkr Brightclaw in Jade Flats | script | yes | no: a switch for testing is still on | - | ported, without that switch: it kept the bot from resigning after a run. Shares `spirit_boss.py` with Wingstorm |
 | OutcastHalcyon | Outcasts in Boreas Seabed, by the quest Protect the Halcyon | script | yes | no: test mode is on, and the file says how to do the first test | Q P O | large |
 | Vanquish | Jokanur Diggings to Zehlon Reach, by looking for foes | obsolete | yes | own | | |
 | Vanquish Blacktide Lahtenda | The same from Blacktide Den to Lahtenda Bog | obsolete | yes | own | | |
@@ -102,7 +102,7 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 | TunnelsOfTheForsaken | Dungeon with three floors | JSON | yes | yes, tested by its author | - | ported, without M |
 | TunnelsOfTheForsakenCustom | The same with another team, and one point instead of four on floor 2 | JSON | yes | own, and its file calls it a prototype | - | ported, without M |
 | Voltaic | Voltaic spear in Slavers' Exile | JSON | 5 | yes in normal mode, "not tested" in hard mode | M; for the team of the original also switching skills of heroes | ported for your own team, with the three variants. The fifth entry, with the fixed team, is left out |
-| UnderworldPantheon | First room of the Underworld. Only in a Pantheon week | script | yes | yes | P A | small |
+| UnderworldPantheon | First room of the Underworld. Only in a Pantheon week | script | yes | yes | - | ported, in `bots/missions` as `underworld_pantheon`. Free in a Pantheon week, or with a scroll as a variant. The other outpost is a variant too |
 | GlintChallenge | Defends the baby dragon: Brotherhood armor. Its file says that the builds are outdated | script | yes | yes | P B O | small |
 | WarSupplyKeiran | War supplies, as Keiran | script | yes | yes | - | ported, in `bots/missions` |
 | Kilroy | Kilroy's dungeon, with the fists | script | yes | no: "not proven survival safe" | C Q P B O | medium |
@@ -112,7 +112,7 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 | Froggy | Bogroot Growths | script | 2, and one test | yes | - | ported, in `bots/missions`, for your own team, with the fixed team as a variant. Without the test entry, which only opened the panels of the heroes |
 | SoO | Shards of Orr | script | 8 | yes | - | ported, in `bots/missions`, for your own team, with the fixed team as a variant. The six entries that only differ in which part of a conset or which summoning stone they use are left out |
 | Underworld | The whole Underworld | script | yes | yes in normal mode, "not tested" in hard mode | for The Four Horsemen: ending an enchantment | ported, in `bots/missions`, for your own team, without the quest The Four Horsemen. Free in a Pantheon week, or with a scroll as a variant. The other outpost is a variant too |
-| UnderworldPlainsTrainer | Practises a part of the Underworld on the Isle of the Nameless | script | yes | no | E Q A | large |
+| UnderworldPlainsTrainer | Practises a part of the Underworld on the Isle of the Nameless | script | yes | no | - | ported, in `bots/missions` as `underworld_plains_trainer`. The original is not finished. The bot practises on the isle, and what it does in the Underworld is a variant, free in a Pantheon week or with a scroll |
 | VSF Perma Tank | Voltaic spear with an assassin as tank | script | yes | own | - | ported, in `bots/missions`. Like the original, it ends once the foes at the wall are dead, without the chest |
 | VSF Perma Tank Thommis | Starts the one above at its second part | script, goes with it | yes | own | - | ported, as a variant of the one above |
 
@@ -201,9 +201,9 @@ Not built:
    code needs a new version, and clients changed by the old one have to be restarted.
 6. **The large proven ones:** MinisterialCommendations, Froggy, SoO, FoW and Underworld are done. Of the last one, The Four
    Horsemen is open: it needs a command that ends Recall. They need nearly every function, so
-   they are easier once those have been tested in the game. UnderworldPantheon and FoWTowerOfCourage only when a Pantheon
-   week is near, as they cannot be tested otherwise.
+   they are easier once those have been tested in the game. UnderworldPantheon and FoWTowerOfCourage are done. Outside of a
+   Pantheon week, they can only be tested with a scroll.
 7. **The "own" bots,** in the order in which the user really uses them. Those that are variants go with their main bot.
-   All are done but Wingstorm, MinisterialCommendationsSin and UWChamberTraps, which needs a Pantheon week.
-8. **Last, or not at all:** what is marked "no". Ask first whether the original works: Brightclaw, OutcastHalcyon,
-   FeathersSin, FeathersSinFast, Kilroy, UnderworldPlainsTrainer, ConsetBuyer. GlintChallenge needs new builds first.
+   All are done but MinisterialCommendationsSin.
+8. **Last, or not at all:** what is marked "no". Brightclaw, FeathersSin, FeathersSinFast and UnderworldPlainsTrainer are done.
+   Open are OutcastHalcyon, Kilroy, GlintChallenge and ConsetBuyer. The user wants them all; some may be removed later.

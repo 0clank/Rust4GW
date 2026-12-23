@@ -404,6 +404,42 @@ pub fn resign_and_return(session: &Session, outpost: MapId) -> Result<()> {
     })
 }
 
+/// Enters the challenge or mission of the outpost the player is in, as its button does. It leads to this map, which can have
+/// the ID of the outpost: the kind of map tells them apart. Does nothing if the player is there already.
+///
+/// The command is sent only once, as in the original: nothing tells whether the game still counts down to the beginning, or
+/// what it does with a second one meanwhile.
+// GWA2.au3: EnterChallenge, Zodiac.au3: ZodiacFarmLoop
+pub fn enter_challenge(session: &Session, map: MapId, limit: Duration) -> Result<()> {
+    let there = |now: &MapState| now.id == map && now.instance == Instance::Explorable;
+    let from = loaded_map(session)?;
+    if there(&from) {
+        return Ok(());
+    }
+    let name = map_name(map);
+    if from.instance != Instance::Outpost {
+        return Err(Error::Failed(format!(
+            "cannot enter the challenge of {name}: the player is in {}, which is no outpost",
+            map_name(from.id)
+        )));
+    }
+    session.info(format!("Entering the challenge of {name}"));
+    session.send(Command::EnterChallenge)?;
+    match arrive(session, &name, limit, SETTLE, there) {
+        Err(Error::Timeout { .. }) => Err(match loaded_now(session)? {
+            Some(now) if now.id == from.id && now.instance == from.instance => {
+                Error::CommandLost(format!("entering the challenge of {name}"))
+            }
+            Some(now) => Error::Failed(format!(
+                "the challenge led to {} and not to {name}",
+                map_name(now.id)
+            )),
+            None => still_loading(&name, limit),
+        }),
+        result => result,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -692,6 +728,63 @@ mod tests {
         let sim = from_town().start();
         resign_and_return(&play(&sim), TOWN).unwrap();
         assert!(resign_and_return(&play(&sim), GATE).is_err());
+        assert_eq!(sim.commands(), []);
+    }
+
+    // Urgoz's Warren: the outpost and the area behind it have the same ID
+    const WARREN: MapId = MapId(266);
+    const LIMIT: Duration = ms(60_000);
+
+    fn warren() -> Scenario {
+        Scenario::new(Map::outpost(WARREN, origin()).challenge(WARREN))
+            .map(Map::explorable(WARREN, origin()))
+    }
+
+    fn enters(command: &Command) -> bool {
+        *command == Command::EnterChallenge
+    }
+
+    #[test]
+    fn enters_a_challenge_with_the_id_of_the_outpost() {
+        let sim = warren().start();
+        // The second time it is there already
+        for _ in 0..2 {
+            enter_challenge(&play(&sim), WARREN, LIMIT).unwrap();
+            let map = play(&sim).map().unwrap();
+            assert_eq!((map.instance, map.loaded), (Instance::Explorable, true));
+        }
+        assert_eq!(count(&sim, enters), 1);
+    }
+
+    #[test]
+    fn a_challenge_that_does_not_begin_is_a_lost_command() {
+        let lost = warren().start();
+        lost.world(|world| world.lose_next_of(1, enters));
+        let without = Scenario::new(Map::outpost(WARREN, origin())).start();
+        for sim in [lost, without] {
+            let error = enter_challenge(&play(&sim), WARREN, LIMIT).unwrap_err();
+            assert!(matches!(error, Error::CommandLost(_)), "{error}");
+            assert!(play(&sim).now() < ms(62_000));
+        }
+    }
+
+    #[test]
+    fn a_challenge_that_leads_elsewhere_or_loads_too_long_is_told_apart() {
+        let elsewhere = Scenario::new(Map::outpost(WARREN, origin()).challenge(FIELD));
+        let sim = elsewhere.map(field()).start();
+        let error = enter_challenge(&play(&sim), WARREN, LIMIT).unwrap_err();
+        assert!(matches!(error, Error::Failed(why) if why.contains("Mount Qinkai")));
+
+        let sim = warren().loading(ms(600_000)).start();
+        let error = enter_challenge(&play(&sim), WARREN, LIMIT).unwrap_err();
+        assert!(matches!(error, Error::Timeout { .. }), "{error}");
+    }
+
+    #[test]
+    fn nobody_enters_a_challenge_outside_of_an_outpost() {
+        let sim = Scenario::new(field()).start();
+        let error = enter_challenge(&play(&sim), WARREN, LIMIT).unwrap_err();
+        assert!(matches!(error, Error::Failed(_)), "{error}");
         assert_eq!(sim.commands(), []);
     }
 

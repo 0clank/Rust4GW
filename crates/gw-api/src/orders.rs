@@ -1,15 +1,16 @@
-//! Single orders to the player and the heroes: titles, weapon sets, flags, skills of heroes.
+//! Single orders to the player and the heroes: titles, weapon sets, flags, skills of heroes, ending enchantments.
 //!
 //! Of titles, weapon sets and flags, the game does not let us read whether they took effect, so a lost command goes unnoticed.
 
 use std::time::Duration;
 
 use gw_core::{
-    AgentId, Command, Error, HeroIndex, Member, Position, Result, Session, SkillSlot, TitleId,
-    WeaponSet,
+    AgentId, Command, Error, HeroIndex, Member, Position, Result, Session, SkillId, SkillSlot,
+    TitleId, WeaponSet,
 };
 
 use crate::builds::{comes_true, name};
+use crate::inventory::send_until;
 use crate::wait::{read_patiently, try_send};
 
 const ATTEMPTS: u32 = 3;
@@ -111,12 +112,43 @@ pub fn use_hero_skill(
     )))
 }
 
+/// Ends an enchantment that the player maintains. `None` as the target is the player. False if there is none on this target.
+///
+/// Checks that it is gone, and sends the command again if not.
+// GWA2.au3: DropBuff, which does not look whether it worked
+pub fn drop_enchantment(
+    session: &Session,
+    skill: SkillId,
+    target: Option<AgentId>,
+) -> Result<bool> {
+    let target = match target {
+        Some(target) => target,
+        None => read_patiently(session, || session.player_id())?,
+    };
+    let kept = || session.maintained(Member::Player);
+    let kept_now = read_patiently(session, kept)?;
+    let Some(wanted) = kept_now
+        .iter()
+        .find(|one| one.skill == skill && one.target == target)
+    else {
+        return Ok(false);
+    };
+    let what = match gw_data::SKILLS.names(skill).next() {
+        Some(name) => format!("ending the enchantment {name}"),
+        None => format!("ending the enchantment {skill}"),
+    };
+    send_until(session, &what, &Command::DropBuff(wanted.id), || {
+        Ok(!kept()?.iter().any(|one| one.id == wanted.id))
+    })?;
+    Ok(true)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::wait::tests::{count, play};
     use gw_core::{HeroId, MapId};
-    use gw_sim::{Character, Happened, Map, Scenario, Sim, SimSkill, ms};
+    use gw_sim::{Character, Effect, Happened, Map, Scenario, Sim, SimSkill, ms};
 
     const HEAL: u32 = 100;
 
@@ -175,6 +207,57 @@ mod tests {
         let error = use_hero_skill(&play(&sim), hero(1), slot(1), None).unwrap_err();
         assert!(matches!(error, Error::CommandLost(_)), "{error}");
         assert_eq!(count(&sim, gone), 3);
+    }
+
+    fn drops(command: &Command) -> bool {
+        matches!(command, Command::DropBuff(_))
+    }
+
+    /// The player keeps up skill 242 on itself and on the first hero. Returns the hero's agent.
+    fn enchanted() -> (Sim, AgentId) {
+        let bond = SimSkill::new(242, Effect::Nothing)
+            .recharge(ms(0))
+            .maintained();
+        let sim = Scenario::new(Map::explorable(MapId(200), Position::default()))
+            .player(Character::new().skill(bond))
+            .hero(HeroId(3), Character::new())
+            .start();
+        let other = sim.world(|world| world.heroes())[0].id;
+        for target in [None, Some(other)] {
+            let slot = slot(1);
+            let session = play(&sim);
+            session.send(Command::UseSkill { slot, target }).unwrap();
+            session.sleep(ms(3_000)).unwrap();
+        }
+        (sim, other)
+    }
+
+    #[test]
+    fn ends_the_enchantment_on_the_right_target_although_the_command_is_lost_once() {
+        let (sim, other) = enchanted();
+        let session = play(&sim);
+        sim.world(|world| world.lose_next_of(1, drops));
+        let bond = SkillId(242);
+        assert_eq!(drop_enchantment(&session, bond, Some(other)), Ok(true));
+        let kept = session.maintained(Member::Player).unwrap();
+        let targets: Vec<_> = kept.iter().map(|one| one.target).collect();
+        assert_eq!(targets, [session.player_id().unwrap()]);
+        assert_eq!(count(&sim, drops), 2);
+
+        // There is none on it any more, nor of another skill
+        assert_eq!(drop_enchantment(&session, bond, Some(other)), Ok(false));
+        assert_eq!(drop_enchantment(&session, SkillId(1), None), Ok(false));
+        assert_eq!(count(&sim, drops), 2);
+        assert_eq!(drop_enchantment(&session, bond, None), Ok(true));
+    }
+
+    #[test]
+    fn an_enchantment_that_stays_is_a_lost_command() {
+        let (sim, _) = enchanted();
+        sim.world(|world| world.lose_next_of(u32::MAX, drops));
+        let error = drop_enchantment(&play(&sim), SkillId(242), None).unwrap_err();
+        assert!(matches!(error, Error::CommandLost(_)), "{error}");
+        assert_eq!(count(&sim, drops), 3);
     }
 
     #[test]

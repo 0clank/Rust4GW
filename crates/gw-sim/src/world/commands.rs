@@ -148,6 +148,11 @@ impl World {
                 self.party_id = party;
             }
             Command::SetRendering(draws) => self.is_drawn = draws,
+            Command::DropBuff(id) => {
+                if !self.end_maintained(|_, buff| buff.id == id) {
+                    return Err("nobody maintains this enchantment");
+                }
+            }
             Command::WatchDialogs => self.watch_dialogs(),
             Command::SkipCinematic => {
                 let (began, _) = self.cinematic.ok_or("no cinematic plays")?;
@@ -176,6 +181,15 @@ impl World {
                     number: number.max(1),
                     language,
                 };
+                self.leave(to, self.maps[to].entry);
+            }
+            Command::EnterChallenge => {
+                if explorable {
+                    return Err("only possible in outposts");
+                }
+                let to = self.here().and_then(|map| map.challenge);
+                let to = to.and_then(|id| self.next_map(id));
+                let to = to.ok_or("this outpost has no challenge")?;
                 self.leave(to, self.maps[to].entry);
             }
             Command::ReturnToOutpost => {

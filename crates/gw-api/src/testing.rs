@@ -45,6 +45,8 @@ impl FakeGame {
     pub const DRAWING_START: u32 = 0x0047_0000;
     /// The last answer of a trader in the block: its number, item and price.
     pub const QUOTE: u32 = FakeMemory::CODE + 0x1008;
+    /// Of the code that was put into the game.
+    pub const VERSION: u32 = FakeMemory::CODE + 8;
     /// Begin of the queue in the code that is put into the game, 0x1100 behind the begin of the block.
     const QUEUE: u32 = FakeMemory::CODE + 0x1100;
 
@@ -150,6 +152,7 @@ impl FakeGame {
             action_base: Ok(0x00B0_0028).into(),
             increase_attribute: Ok(0x0050_6000).into(),
             decrease_attribute: Ok(0x0050_7000).into(),
+            enter_mission: Ok(0x0050_E000).into(),
             dialogs: DialogAddresses {
                 ui_message: Ok(Self::UI_MESSAGE).into(),
                 validate_async_decode_str: Ok(0x0050_C000).into(),

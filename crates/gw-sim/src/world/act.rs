@@ -379,6 +379,11 @@ impl World {
         if let Some(time) = used.lasts {
             self.affect(index, skill, time);
         }
+        if used.summons {
+            let at = self.units[index].agent.position;
+            let id = self.new_id();
+            self.units.push(Unit::spirit(id, at));
+        }
         let target = self.find(cast.target);
         let Some(target) = target.filter(|&target| works_on(&used, &self.units[target])) else {
             return;
@@ -403,6 +408,9 @@ impl World {
         }
         if used.hexes {
             self.units[target].agent.effects |= EFFECT_HEX;
+        }
+        if used.maintained {
+            self.maintain(index, skill, target);
         }
         match effect {
             Effect::Damage(points) if used.around > 0.0 => {
@@ -549,6 +557,7 @@ impl World {
                 unit.agent.weapon_type = 1;
             }
             self.worsen_morale(index);
+            self.end_maintained(|by, buff| by == id || buff.target == id);
             self.happened(Happened::Died(id));
             let me = self.units[0].id();
             for stuff in drops {

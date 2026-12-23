@@ -1,0 +1,235 @@
+//! Records small scenarios of the simulated game. Expected times are worked out from its numbers: a walk of 290 per second.
+
+#![allow(clippy::unwrap_used)]
+
+use std::io::Write;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use gw_core::*;
+use gw_record::{EVERY, Entry, Recorder, Side, What};
+use gw_sim::*;
+
+const FIELD: MapId = MapId(200);
+
+/// A file that can be read while it is written.
+#[derive(Clone, Default)]
+struct Paper(Arc<Mutex<Vec<u8>>>);
+
+impl Write for Paper {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().write(bytes)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+impl Paper {
+    fn entries(&self) -> Vec<Entry> {
+        let text = String::from_utf8(self.0.lock().unwrap().clone()).unwrap();
+        text.lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect()
+    }
+
+    fn find<T>(&self, which: impl Fn(&What) -> Option<T>) -> Vec<T> {
+        self.entries()
+            .iter()
+            .filter_map(|it| which(&it.what))
+            .collect()
+    }
+}
+
+fn start(sim: &Sim) -> (Recorder<Paper>, Paper) {
+    let paper = Paper::default();
+    let bot = Some(("Test", "test.json"));
+    let clock = Duration::from_millis(1_000);
+    let recorder = Recorder::start(paper.clone(), sim.now(), clock, bot, Some("Tester One"));
+    (recorder.unwrap(), paper)
+}
+
+fn watch(recorder: &mut Recorder<Paper>, sim: &Sim, time: Duration) {
+    let end = sim.now() + time;
+    while sim.now() < end {
+        recorder.look(sim).unwrap();
+        sim.sleep(EVERY);
+    }
+}
+
+fn at(x: f32, y: f32) -> Position {
+    Position::new(x, y)
+}
+
+fn field() -> Map {
+    Map::explorable(FIELD, at(0.0, 0.0))
+}
+
+fn flare() -> SimSkill {
+    // GWA2_ID_Skills.au3: ID_FLARE
+    SimSkill::damage(194, 400)
+        .recharge(ms(5_000))
+        .activation(ms(1_000))
+}
+
+fn use_skill(sim: &Sim, target: AgentId) {
+    let slot = SkillSlot::new(1).unwrap();
+    let target = Some(target);
+    sim.send(&Command::UseSkill { slot, target }).unwrap();
+}
+
+#[test]
+fn a_kill_can_be_followed_from_the_cast_to_the_death() {
+    let fighter = Character::new()
+        .professions(Profession::Elementalist, None)
+        .skill(flare());
+    let sim = Scenario::new(field().foe(Foe::at(900.0, 0.0).model(ModelId(77)).boss()))
+        .player(fighter)
+        .start();
+    let foe = sim.world(|world| world.foes()[0].id);
+    let me = sim.player_id().unwrap();
+    let (mut recorder, paper) = start(&sim);
+    watch(&mut recorder, &sim, ms(400));
+    use_skill(&sim, foe);
+    watch(&mut recorder, &sim, ms(3_000));
+
+    let seen = paper.find(|what| match what {
+        What::Seen {
+            agent,
+            side,
+            model,
+            boss,
+            ..
+        } => Some((*agent, *side, *model, *boss)),
+        _ => None,
+    });
+    assert!(seen.contains(&(foe.0, Side::Foe, 77, true)), "{seen:?}");
+    assert!(seen.contains(&(me.0, Side::Me, 0, false)), "{seen:?}");
+    let mut story = paper.find(|what| match what {
+        What::Casts { agent, name, .. } => Some(format!("{agent} casts {name:?}")),
+        What::Recharges { member, slot, .. } => Some(format!("{member} used {slot}")),
+        What::Died { agent } => Some(format!("{agent} died")),
+        _ => None,
+    });
+    assert_eq!(story[0], format!("{me} casts Some(\"Flare\")"));
+    // Both can be seen at the same look
+    story[1..].sort();
+    let mut rest = ["0 used 1".to_owned(), format!("{foe} died")];
+    rest.sort();
+    assert_eq!(story[1..], rest);
+}
+
+#[test]
+fn heroes_are_recorded_like_the_player() {
+    let healer = Character::new()
+        .professions(Profession::Monk, Some(Profession::Mesmer))
+        .attribute(AttributeId(13), 12);
+    let player = Character::new().professions(Profession::Warrior, None);
+    // GWA2_ID.au3: ID_DUNKORO
+    let sim = Scenario::new(field())
+        .player(player)
+        .hero(HeroId(7), healer)
+        .start();
+    let (mut recorder, paper) = start(&sim);
+    watch(&mut recorder, &sim, ms(200));
+    let parties = paper.find(|what| match what {
+        What::Party { members, .. } => Some(members.clone()),
+        _ => None,
+    });
+    assert_eq!(parties.len(), 1);
+    let hero = &parties[0][1];
+    assert_eq!((hero.member, hero.hero.as_deref()), (1, Some("Dunkoro")));
+    assert_eq!(hero.professions, ["monk", "mesmer"]);
+    assert_eq!(hero.attributes["Healing Prayers"], 12);
+    let places = paper.find(|what| match what {
+        What::Places { all } => Some(all.clone()),
+        _ => None,
+    });
+    let place = places[0].iter().find(|place| Some(place.a) == hero.agent);
+    assert_eq!(place.unwrap().en, Some(100));
+}
+
+#[test]
+fn a_walk_is_written_at_each_look_and_standing_is_not() {
+    let sim = Scenario::new(field()).start();
+    let (mut recorder, paper) = start(&sim);
+    sim.send(&Command::Move(at(290.0, 0.0))).unwrap();
+    watch(&mut recorder, &sim, ms(10_000));
+    let ways = paper.find(|what| match what {
+        What::Places { all } => Some(all[0].x),
+        _ => None,
+    });
+    // A second of walking has 5 looks. The first and the last place come on top, and one between them
+    assert!((5..=7).contains(&ways.len()), "{ways:?}");
+    assert_eq!(ways.last(), Some(&290));
+}
+
+#[test]
+fn the_same_map_again_begins_anew() {
+    let town = MapId(1);
+    let sim = Scenario::new(Map::outpost(town, at(0.0, 0.0))).start();
+    let (mut recorder, paper) = start(&sim);
+    watch(&mut recorder, &sim, ms(400));
+    let district = District::English;
+    let travel = Command::Travel {
+        map: town,
+        region: district.region(),
+        number: 0,
+        language: district.language(),
+    };
+    sim.send(&travel).unwrap();
+    watch(&mut recorder, &sim, ms(8_000));
+    let maps = paper.find(|what| match what {
+        What::Map { id, explorable, .. } => Some((*id, *explorable)),
+        _ => None,
+    });
+    assert_eq!(maps, [(1, false), (1, false)]);
+}
+
+#[test]
+fn what_cannot_be_read_for_a_moment_is_written_later() {
+    let sim = Scenario::new(field().foe(Foe::at(3_000.0, 0.0))).start();
+    sim.world(|world| world.unreadable(Value::Agents, ms(1_500)));
+    let (mut recorder, paper) = start(&sim);
+    watch(&mut recorder, &sim, ms(1_000));
+    let seen = |what: &What| matches!(what, What::Seen { .. }).then_some(());
+    assert_eq!(paper.find(seen).len(), 0);
+    watch(&mut recorder, &sim, ms(2_000));
+    assert_eq!(paper.find(seen).len(), 2);
+}
+
+#[test]
+fn a_closed_game_ends_the_recording_but_not_the_file() {
+    let sim = Scenario::new(field()).start();
+    let (mut recorder, paper) = start(&sim);
+    recorder.look(&sim).unwrap();
+    sim.world(|world| world.close_client());
+    let result = recorder.look(&sim);
+    assert_eq!(result, Err(Error::GameClosed));
+    recorder.end(sim.now(), &result).unwrap();
+    let last = paper.entries().pop().unwrap().what;
+    assert_eq!(
+        last,
+        What::End {
+            error: Some("the game client was closed".into())
+        }
+    );
+}
+
+#[test]
+fn what_the_bot_says_is_in_it_without_the_name_of_the_character() {
+    let sim = Scenario::new(field()).start();
+    let (mut recorder, paper) = start(&sim);
+    let event = Event::Message {
+        level: Level::Warning,
+        text: "Tester One is stuck".into(),
+    };
+    recorder.hears(ms(500), &event).unwrap();
+    let entry = paper.entries().pop().unwrap();
+    let expected = What::Message {
+        level: "warning".into(),
+        text: "<character> is stuck".into(),
+    };
+    assert_eq!((entry.t, entry.what), (500, expected));
+}

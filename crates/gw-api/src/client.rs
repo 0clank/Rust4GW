@@ -5,8 +5,9 @@ use std::time::{Duration, Instant};
 
 use gw_core::{
     ActiveEffect, Agent, AgentId, Bag, BagIndex, Build, Command, DialogWindow, Error,
-    ExactDistrict, Factions, Game, Gold, HeroIndex, Item, MapId, MapState, Member, ModelId, Party,
-    Quest, Quote, Result, Skill, SkillId, Skillbar, TitleId, Vanquish, Walkable, WalkableMark,
+    ExactDistrict, Factions, Game, Gold, HeroIndex, Item, Maintained, MapId, MapState, Member,
+    ModelId, Party, Quest, Quote, Result, Skill, SkillId, Skillbar, TitleId, Vanquish, Walkable,
+    WalkableMark,
 };
 use gw_memory::inject::{
     CodeMemory, DialogHook, DialogMessages, Entry, Hook, HookAddresses, InjectError,
@@ -311,6 +312,10 @@ impl<M: CodeMemory> Game for GameClient<M> {
         self.read_effects(of)
     }
 
+    fn maintained(&self, of: Member) -> Result<Vec<Maintained>> {
+        self.read_maintained(of)
+    }
+
     fn morale(&self, of: Member) -> Result<i32> {
         self.read_morale(of)
     }
@@ -352,7 +357,9 @@ impl<M: CodeMemory> Game for GameClient<M> {
 mod tests {
     use super::*;
     use crate::testing::FakeGame;
-    use gw_core::{Deal, DialogId, Difficulty, District, HeroId, ItemId, Position, SkillSlot};
+    use gw_core::{
+        BuffId, Deal, DialogId, Difficulty, District, HeroId, ItemId, Position, SkillSlot,
+    };
 
     #[test]
     fn a_ping_is_at_least_10_ms() {
@@ -415,7 +422,7 @@ mod tests {
         let (one, minus_two) = (0x3F80_0000, 0xC000_0000);
         let slot = SkillSlot::new(8).unwrap();
         // GWA2.au3 and Utils.au3: the values behind the handler, without the zeros after them. The player is agent 2
-        let commands: [(Command, &[u32]); 14] = [
+        let commands: [(Command, &[u32]); 16] = [
             (Command::Move(at), &[one, minus_two]),
             (Command::CancelAction, &[0x4, 0x28]),
             (target(7), &[7]),
@@ -449,6 +456,8 @@ mod tests {
                 &[0x18, 0xB1, 449, 2, 0, 3],
             ),
             (Command::ReturnToOutpost, &[0x4, 0xA7]),
+            (Command::EnterChallenge, &[]),
+            (Command::DropBuff(BuffId(9)), &[0x8, 0x29, 9]),
             // Header, 4 bytes that are never set, then "/resign" in UTF-16
             (
                 Command::Resign,
@@ -462,7 +471,7 @@ mod tests {
             assert_eq!(slot[1..=values.len()], *values, "{command:?}");
             assert!(slot[values.len() + 1..].iter().all(|value| *value == 0));
         }
-        assert_eq!(client.waiting_commands(), Ok(14));
+        assert_eq!(client.waiting_commands(), Ok(16));
     }
 
     #[test]
@@ -628,6 +637,23 @@ mod tests {
             // Reading goes on
             assert!(client.player_id().is_ok());
         }
+    }
+
+    #[test]
+    fn a_game_with_the_code_of_an_older_version_has_to_be_restarted() {
+        let game = FakeGame::new();
+        game.client().send(&target(1)).unwrap();
+        // The version before challenges could be entered
+        game.set(FakeGame::VERSION, 4);
+        let writes = game.writes();
+        let client = game.client();
+        for command in [Command::EnterChallenge, target(2)] {
+            let error = client.send(&command).unwrap_err();
+            assert!(matches!(error, Error::Failed(_)), "{error:?}");
+            assert!(error.to_string().contains("restart Guild Wars"), "{error}");
+        }
+        assert_eq!(game.writes(), writes);
+        assert!(client.player_id().is_ok());
     }
 
     #[test]

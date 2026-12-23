@@ -25,6 +25,7 @@ gw-engine.workspace = true
 gw-json.workspace = true
 # Only the part that starts the program: it brings no Python
 gw-python.workspace = true
+gw-record.workspace = true
 gw-sim.workspace = true
 # The time zone. GPUI uses it too
 jiff = "0.2"

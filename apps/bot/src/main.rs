@@ -11,6 +11,7 @@ mod list;
 mod log;
 mod pages;
 mod player;
+mod recording;
 mod runlog;
 mod search;
 mod settings;
