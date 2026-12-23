@@ -156,7 +156,39 @@ New:
 | `weapon` | Change weapon set | `set` |
 | `hero_skill` | A hero uses a skill once | `hero`, `slot`, `target` |
 | `behaviour` | Change hero behaviour | `heroes`, `behaviour` |
+| `abandon` | Take a quest out of the log. Nothing happens if it is not there | `quest` |
+| `buy` | Buy a basic material from the trader of the town, see below | `material`, `amount`, `gold` |
 | `resign` | Give up and return to the outpost | |
+
+Changed for bots, but not in campaign steps:
+
+| `do` | New key | Meaning |
+|---|---|---|
+| `loot` | no `model` | Pick up now all that the user's loot settings want, as far as the compass shows. For the chest at the end. The chest needs a moment: put a `wait` before it |
+| `talk` | `skip_if_done: true` | The talk is left out if the quest log shows that it is not needed: the quest is taken already, or there is no reward for it. Needs a dialog that takes a quest or a reward (`0x8…01` or `0x8…07`) |
+| `exit` | `part: true` | The exit leads into another part of the map with the same ID, as in some dungeons. It has worked once the player is far away from the exit |
+| `wait_map` | `mission: true` | Waits for the mission, not for the outpost with the same ID. Put it right after the talk that enters the mission: if nothing happens, that talk is had again |
+
+A quest is a name such as `"MISSING_DAUGHTER"`, or an ID.
+
+### `buy`
+
+```
+{"do": "buy", "material": "BONE", "amount": 2000, "gold": 40000}
+```
+
+This spends the user's gold, so everything in it is a limit:
+
+- `amount`: buys until the character carries this many, with those it had before. A multiple of 10, as traders sell ten at a
+  time.
+- `gold`: the most that is spent. It is taken out of the storage chest, in several parts if it is more than the character can
+  carry, and what is left of it goes back.
+- Each purchase is checked before the next one. If the price is higher than what may still be spent, if there is no more gold,
+  or if the bags have too little room, the run ends and is not repeated. What was bought until then is kept.
+- If the character carries the whole amount at the beginning, nothing is bought, and a repeating bot stops.
+
+It works in towns whose trader is known: Eye of the North, Embark Beach and the Wizard's Isle. With `free_slots: 0` the bags are
+left alone before the run, so that nothing sells the materials again.
 
 Keys for every action: `note`, `optional` and `here`, as in the campaign steps.
 
@@ -240,7 +272,7 @@ Each problem is shown with the field it comes from. Nothing in the party is chan
 
 ## Existing files
 
-- Campaign steps (`"format": "BotsHub campaign step"`) keep working. They use your team and have no new fields.
+- Campaign steps (`"format": "BotsHub campaign step"`) keep working. They use your team, and have none of the new fields and actions.
 - `conf/teams.json` can be imported as it is. It holds personal teams and is not in git; its format is in `reference/BotsHub/lib/Utils-Party.au3`.
 
 ## When each part is built

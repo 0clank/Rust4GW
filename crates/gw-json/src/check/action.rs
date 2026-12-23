@@ -2,7 +2,8 @@
 
 use std::time::Duration;
 
-use gw_core::{DialogId, SkillId, range};
+use gw_api::quests::{QuestStep, quest_of};
+use gw_core::{DialogId, Gold, SkillId, range};
 use serde_json::Value;
 
 use super::reader::{Fields, Node, Reader};
@@ -15,13 +16,15 @@ const COMMON: [&str; 14] = [
     "flag", "unflag", "follow",
 ];
 const ONLY_IN_STEPS: [&str; 5] = ["skill", "bear", "blast", "golem_bomb", "keg_boss"];
-const ONLY_IN_BOTS: [&str; 7] = [
+const ONLY_IN_BOTS: [&str; 9] = [
     "clear",
     "blessing",
     "check_vanquished",
     "weapon",
     "hero_skill",
     "behaviour",
+    "abandon",
+    "buy",
     "resign",
 ];
 
@@ -76,7 +79,8 @@ impl Reader<'_> {
             return None;
         }
         // First the fields of the action itself: some of them have the name of a field for fighting
-        let kind = self.kind(&name, &mut fields);
+        let is_bot = also == ONLY_IN_BOTS;
+        let kind = self.kind(&name, &mut fields, is_bot);
         let fight = fight(self, &mut fields);
         self.finish(fields);
         Some(Action {
@@ -118,10 +122,14 @@ impl Reader<'_> {
 
     /// Reads all fields before looking at any, so that all mistakes are found.
     // CampaignStory.au3: CampaignStoryActionProblem has the fields that are needed, and the function of each action the defaults
-    fn kind(&mut self, name: &str, fields: &mut Fields) -> Option<ActionKind> {
+    fn kind(&mut self, name: &str, fields: &mut Fields, is_bot: bool) -> Option<ActionKind> {
         let timeout = |r: &mut Self, fields: &mut Fields, default| {
             r.maybe(fields, "seconds", Self::seconds)
                 .unwrap_or(Duration::from_secs(default))
+        };
+        // Fields that the steps do not have, so there they are unknown
+        let only_in_bots = |r: &mut Self, fields: &mut Fields, name| {
+            is_bot && r.maybe(fields, name, Self::flag).unwrap_or(false)
         };
         Some(match name {
             // CampaignStoryRoute
@@ -157,13 +165,23 @@ impl Reader<'_> {
             "exit" => {
                 let at = self.need(fields, "at", Self::point);
                 let map = self.need(fields, "map", Self::map);
-                ActionKind::Exit { at: at?, map: map? }
+                let part = only_in_bots(self, fields, "part");
+                ActionKind::Exit {
+                    at: at?,
+                    map: map?,
+                    part,
+                }
             }
             // CampaignStoryWaitMap
             "wait_map" => {
                 let map = self.need(fields, "map", Self::map);
                 let timeout = timeout(self, fields, 120);
-                ActionKind::WaitMap { map: map?, timeout }
+                let mission = only_in_bots(self, fields, "mission");
+                ActionKind::WaitMap {
+                    map: map?,
+                    timeout,
+                    mission,
+                }
             }
             // CampaignStoryTravel
             "travel" => ActionKind::Travel {
@@ -174,12 +192,20 @@ impl Reader<'_> {
                 if !fields.left.contains_key("at") && !fields.left.contains_key("model") {
                     self.report(&fields.place, "needs `at` or `model`");
                 }
+                let dialogs = self.maybe(fields, "dialogs", |r, node| r.list(node, Self::dialog));
+                let skip_if_done = only_in_bots(self, fields, "skip_if_done");
+                if skip_if_done && !dialogs.iter().flatten().any(is_in_log) {
+                    let place = format!("{}.skip_if_done", fields.place);
+                    self.report(
+                        &place,
+                        "needs a dialog that takes a quest or its reward, such as \"0x838201\"",
+                    );
+                }
                 ActionKind::Talk {
                     at: self.maybe(fields, "at", Self::point),
                     model: self.maybe(fields, "model", Self::model),
-                    dialogs: self
-                        .maybe(fields, "dialogs", |r, node| r.list(node, Self::dialog))
-                        .unwrap_or_default(),
+                    dialogs: dialogs.unwrap_or_default(),
+                    skip_if_done,
                     expect: self.maybe(fields, "expect", |r, node| {
                         let choices =
                             [("bundle", Expect::Bundle), ("cinematic", Expect::Cinematic)];
@@ -197,6 +223,15 @@ impl Reader<'_> {
                 }
             }
             // CampaignStoryAction
+            "loot" if is_bot && !fields.left.contains_key("model") => {
+                if fields.left.contains_key("seconds") {
+                    let place = format!("{}.seconds", fields.place);
+                    let reason = "is only for a `model`. To wait first, use the action \"wait\"";
+                    self.report(&place, reason);
+                    fields.left.remove("seconds");
+                }
+                ActionKind::LootAll
+            }
             "loot" => {
                 let model = self.need(fields, "model", Self::model);
                 let timeout = timeout(self, fields, 10);
@@ -348,6 +383,32 @@ impl Reader<'_> {
                     behaviour: behaviour?,
                 }
             }
+            "abandon" => ActionKind::Abandon {
+                quest: self.need(fields, "quest", Self::quest)?,
+            },
+            "buy" => {
+                let material = self.need(fields, "material", Self::basic_material);
+                let amount = self.need(fields, "amount", |r, node| {
+                    let place = node.place.clone();
+                    let amount = r.whole(node, 1, u32::MAX)?;
+                    if !amount.is_multiple_of(10) {
+                        r.report(
+                            &place,
+                            "must be a multiple of 10: traders sell ten at a time",
+                        );
+                        return None;
+                    }
+                    Some(amount)
+                });
+                let gold = self.need(fields, "gold", |r, node| {
+                    r.whole(node, 1, Gold::MOST_STORED)
+                });
+                ActionKind::Buy {
+                    material: material?,
+                    amount: amount?,
+                    gold: gold?,
+                }
+            }
             "resign" => ActionKind::Resign,
             // A name from the lists at the top that is missing here
             _ => {
@@ -376,4 +437,12 @@ impl Reader<'_> {
         }
         id.map(DialogId)
     }
+}
+
+/// Whether the quest log shows if the dialog did something.
+fn is_in_log(dialog: &DialogId) -> bool {
+    matches!(
+        quest_of(*dialog),
+        Some((_, QuestStep::Take | QuestStep::TakeReward))
+    )
 }

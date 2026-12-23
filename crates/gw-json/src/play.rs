@@ -113,6 +113,13 @@ impl<'a> Run<'a> {
             index = self.perform(index, action)?;
             self.stage.previous = Some(action.clone());
         }
+        if self.stage.bought == Some(0) {
+            // Repeated, it would spend gold again as soon as the materials are put away
+            // BoneBuyer.au3: BoneBuyerFarm returns $PAUSE
+            return Err(Error::Refused(
+                "the character carries all of it already, so nothing was bought".into(),
+            ));
+        }
         Ok(())
     }
 
@@ -212,6 +219,8 @@ impl<'a> Run<'a> {
                         .warn(format!("{place} failed, but is optional: {error}"));
                     Ok(index + 1)
                 }
+                // The user has to do something first, so it is not tried again
+                Some(Error::Refused(why)) => Err(Error::Refused(format!("{place} failed: {why}"))),
                 Some(error) => Err(Error::Failed(format!("{place} failed: {error}"))),
             };
         }

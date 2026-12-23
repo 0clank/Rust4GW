@@ -3,8 +3,10 @@
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
-use gw_core::{HeroIndex, MapId, ModelId, Position, Profession, SkillSlot};
-use gw_data::maps;
+use gw_core::{HeroIndex, MapId, ModelId, Position, Profession, QuestId, SkillSlot};
+use gw_data::item_kinds::BASIC_MATERIALS;
+use gw_data::quests::QUESTS;
+use gw_data::{ITEMS, maps};
 use serde_json::{Map, Value};
 
 use crate::mistake::{entry, field};
@@ -235,6 +237,35 @@ impl<'a> Reader<'a> {
 
     pub fn model(&mut self, node: Node) -> Option<ModelId> {
         self.whole(node, 1, u32::MAX).map(ModelId)
+    }
+
+    /// The name of a material that the usual trader has.
+    pub fn basic_material(&mut self, node: Node) -> Option<ModelId> {
+        let name = self.text(Node {
+            place: node.place.clone(),
+            value: node.value,
+        })?;
+        let model = ITEMS.id(&name);
+        let material = model.filter(|model| BASIC_MATERIALS.name(*model).is_some());
+        if material.is_none() {
+            self.report(
+                &node.place,
+                format!("there is no basic material {name:?}, such as \"BONE\""),
+            );
+        }
+        material
+    }
+
+    /// A quest by its name or ID.
+    pub fn quest(&mut self, node: Node) -> Option<QuestId> {
+        let Value::String(name) = &node.value else {
+            return self.whole(node, 1, u32::MAX).map(QuestId);
+        };
+        let quest = QUESTS.id(&format!("QUEST_{name}"));
+        if quest.is_none() {
+            self.report(&node.place, format!("there is no quest {name:?}"));
+        }
+        quest.map(|quest| QuestId(quest.0))
     }
 
     /// A map by its name or ID.
