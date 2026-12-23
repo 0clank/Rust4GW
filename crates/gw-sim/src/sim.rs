@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use gw_core::{
     Agent, AgentId, Command, Factions, Game, MapState, Member, Party, Result, Skill, SkillId,
-    Skillbar, Vanquish,
+    Skillbar, Vanquish, Walkable, WalkableMark,
 };
 
 use crate::world::{Entry, Happened, World};
@@ -116,6 +116,14 @@ impl Game for Sim {
 
     fn factions(&self) -> Result<Factions> {
         self.lock().read_factions()
+    }
+
+    fn walkable(&self) -> Result<Walkable> {
+        self.lock().read_walkable()
+    }
+
+    fn walkable_mark(&self) -> Result<WalkableMark> {
+        self.lock().read_walkable_mark()
     }
 
     fn send(&self, command: &Command) -> Result<()> {

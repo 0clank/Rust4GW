@@ -48,6 +48,8 @@ reads! {
     skill(id: crate::SkillId) -> Result<crate::Skill>;
     vanquish() -> Result<crate::Vanquish>;
     factions() -> Result<crate::Factions>;
+    walkable() -> Result<crate::Walkable>;
+    walkable_mark() -> Result<crate::WalkableMark>;
 }
 
 impl<'a> Deref for Session<'a> {
