@@ -10,8 +10,11 @@ use super::{Answer, FOLDER};
 
 const FILE: &str = "world.db";
 const TABLES: &str = include_str!("schema.sql");
+const HEIGHTS: &str = include_str!("heights.sql");
 /// Goes up when the tables change.
-const VERSION: i64 = 2;
+const VERSION: i64 = 3;
+/// Without the heights of the ground.
+const VERSION_BEFORE: i64 = 2;
 /// Several clients can end their runs at the same time.
 const WAIT: Duration = Duration::from_secs(60);
 /// So many different questions are kept ready.
@@ -67,6 +70,10 @@ pub(super) fn change(home: &Path) -> Answer<Connection> {
         .unwrap_or_default();
     if tables == 0 {
         db.execute_batch(TABLES).said()?;
+        db.execute_batch(HEIGHTS).said()?;
+        db.pragma_update(None, "user_version", VERSION).said()?;
+    } else if version(&db)? == VERSION_BEFORE {
+        db.execute_batch(HEIGHTS).said()?;
         db.pragma_update(None, "user_version", VERSION).said()?;
     }
     check(&db)?;
@@ -85,9 +92,13 @@ fn prepare(db: &Connection) -> Sql<()> {
     db.pragma_update(None, "foreign_keys", true)
 }
 
+fn version(db: &Connection) -> Answer<i64> {
+    let version = db.pragma_query_value(None, "user_version", |row| row.get(0));
+    version.said()
+}
+
 fn check(db: &Connection) -> Answer<()> {
-    let version = db.pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0));
-    match version.said()? {
+    match version(db)? {
         VERSION => Ok(()),
         _ => Err(format!(
             "{FOLDER}/{FILE} is of another version of this program"

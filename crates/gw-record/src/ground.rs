@@ -55,7 +55,7 @@ pub(crate) fn write(
     id: u32,
     name: Option<&str>,
     town: bool,
-    ground: Ground,
+    ground: &Ground,
 ) -> std::io::Result<()> {
     let file = GroundFile {
         format: FORMAT.into(),
@@ -63,7 +63,7 @@ pub(crate) fn write(
         id,
         name: name.map(str::to_owned),
         town,
-        ground,
+        ground: ground.clone(),
     };
     write_file(folder, id, name, &file)
 }

@@ -22,7 +22,7 @@ const MAPS: u32 = 0x00C0_0000;
 const CONTEXT: u32 = 0x00D0_2000;
 
 /// A game before the first login: the base pointer is empty.
-fn game() -> FakeGame {
+pub fn game() -> FakeGame {
     let game = FakeGame::new();
     game.add(STACK, &[0x11; 0x1000]);
     game.set(ADDRESSES.packet_location, CONNECTION);
@@ -30,7 +30,7 @@ fn game() -> FakeGame {
 }
 
 /// Fills the chain that the hook follows from the base pointer to the map, and gives the map its flags.
-fn load_map(game: &FakeGame, map: u32, flags: u32) {
+pub fn load_map(game: &FakeGame, map: u32, flags: u32) {
     game.add(0x00D0_0000, &[0; 0x100]);
     game.add(0x00D0_1000, &[0; 0x100]);
     game.add(CONTEXT, &[0; 0x200]);
@@ -50,7 +50,7 @@ fn round(game: &FakeGame) -> Vec<Call> {
     round_with(game, |_| {})
 }
 
-fn round_with(game: &FakeGame, called: impl FnMut(&Call)) -> Vec<Call> {
+pub fn round_with(game: &FakeGame, called: impl FnMut(&Call)) -> Vec<Call> {
     game.set(TOP + 8, 0x4248_0000);
     let before = Cpu {
         registers: [1, 2, 3, 4, TOP, 6, 7, 8],

@@ -158,6 +158,7 @@ fn complete_game(without: &[&str]) -> Game {
         ("AiMode", &[0x83]),
         ("HeroCommand", &[0xF6, 0x13E]),
         ("HeroSkills", &[-0xB1, 0x1B]),
+        ("Height", &[-0x5]),
     ];
     for (name, offsets) in calls {
         for offset in *offsets {
@@ -323,8 +324,8 @@ fn the_decoder_is_not_another_function_that_checks_its_text() {
 fn every_missing_pattern_is_named() {
     let found = Game::new(0x1000).scan();
 
-    // 59 in RegisterScanPatterns, 1 for the chat log and 1 for the messages of the server
-    assert_eq!(found.missing.len(), 61);
+    // 59 in RegisterScanPatterns, 1 for the chat log, 1 for the messages of the server and 1 for heights
+    assert_eq!(found.missing.len(), 62);
     let error = found.reading.unwrap_err().to_string();
     for name in ["BasePointer", "Ping", "MyID", "AttributeInfo"] {
         assert!(error.contains(name), "{name} is not in: {error}");

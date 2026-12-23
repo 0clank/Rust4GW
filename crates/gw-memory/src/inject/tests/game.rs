@@ -29,6 +29,8 @@ pub const DRAWING_START: u32 = 0x0047_0000;
 pub const CHAT_LOG: u32 = 0x0048_0000;
 /// The variable that leads to the functions for messages of the server.
 pub const SERVER: u32 = 0x00B1_0000;
+/// The function that tells how high the ground is.
+pub const HEIGHTS: u32 = 0x004A_0000;
 pub const STOP_DRAWING: u32 = BLOCK + 0x1014;
 
 pub struct Addresses {
@@ -116,6 +118,7 @@ pub fn addresses() -> HookAddresses {
         drawing_return: Ok(DRAWING_START + 0xA).into(),
         chat_log: Ok(CHAT_LOG).into(),
         server: Ok(SERVER).into(),
+        height: Ok(HEIGHTS).into(),
     }
 }
 

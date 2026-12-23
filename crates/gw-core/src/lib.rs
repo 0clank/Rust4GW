@@ -52,7 +52,7 @@ pub use quest::Quest;
 pub use session::Session;
 pub use skill::{Maintained, Skill, Skillbar, SkillbarSlot};
 pub use skill_details::{SkillDetails, SkillScaling};
-pub use walkable::{Edge, Trapezoid, Walkable, WalkableMark};
+pub use walkable::{Edge, MOST_HEIGHTS, Trapezoid, Walkable, WalkableMark};
 pub use world_map::{
     Anchor, AreaFlags, AreaInfo, AreaKind, Campaign, Completion, Continent, Explored, MAP_COUNT,
     MapEdges, MapSet, Square, WorldPoint, WorldRectangle,

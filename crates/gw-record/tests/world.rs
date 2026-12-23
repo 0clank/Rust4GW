@@ -1098,6 +1098,40 @@ fn the_ground_of_a_town_is_taken_but_not_instead_of_that_of_its_mission() {
     assert!(most().ends_with("\n800"));
 }
 
+#[test]
+fn heights_are_kept_when_an_older_file_has_none() {
+    let home = Home::new("heights");
+    let folder = home.0.join("logs/ground");
+    fs::create_dir_all(&folder).unwrap();
+    let write = |right: i32, heights: &str| {
+        let file = format!(
+            r#"{{"format":"Rust4GW ground","version":1,"id":239,"name":"Wajjun Bazaar",
+            "pieces":[[0,[200,0,{right}],[0,0,{right}]]],"links":[],"exits":[]{heights}}}"#
+        );
+        fs::write(folder.join("239 Wajjun Bazaar.json"), file).unwrap();
+    };
+    let heights = || home.sql("SELECT columns, heights FROM ground_height");
+    // A database from before there was this table
+    write(400, "");
+    home.add(1, ARRIVED);
+    let db = rusqlite::Connection::open(home.0.join("world/world.db")).unwrap();
+    db.execute_batch("DROP TABLE ground_height; PRAGMA user_version = 2")
+        .unwrap();
+    drop(db);
+
+    write(400, r#","heights":[{"columns":2,"all":[10,-20,null,30]}]"#);
+    home.add(2, ARRIVED);
+    let known = heights();
+    assert!(known.contains("[10,-20,null,30]"), "{known}");
+    write(400, "");
+    home.add(3, ARRIVED);
+    assert_eq!(heights(), known);
+    // Other ground, so the old heights are wrong
+    write(500, "");
+    home.add(4, ARRIVED);
+    assert!(!heights().contains("30"));
+}
+
 /// As recorded in the game: while the next map loads, its number is there already, but still with everybody of the last one.
 #[test]
 fn nobody_of_the_last_map_is_counted_to_the_next_one() {

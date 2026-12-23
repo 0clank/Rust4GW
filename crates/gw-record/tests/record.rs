@@ -364,6 +364,40 @@ fn the_ground_of_a_map_gets_a_file_when_it_has_loaded() {
     assert_eq!(file["links"].to_string(), "[[0,1]]");
 }
 
+/// In the made-up game the ground rises by 1 for each 10 to the east.
+#[test]
+fn the_heights_of_the_ground_follow_its_shape() {
+    let folder = Folder::new("heights");
+    let record = |lines: &[&str]| {
+        let map = Map::explorable(FIELD, at(100.0, 100.0)).ground(gw_sim::Ground::drawn(lines));
+        let sim = Scenario::new(map).player(Character::new()).start();
+        let (recorder, _) = start(&sim);
+        let mut recorder = recorder.with_ground_in(folder.0.clone());
+        watch(&mut recorder, &sim, ms(8_000));
+        let text = fs::read(&folder.files()[0]).unwrap();
+        serde_json::from_slice::<serde_json::Value>(&text).unwrap()
+    };
+    // 400 wide and 200 high: a point at least every 150
+    let file = record(&["##"]);
+    let row = [0, 13, 27, 40];
+    let all = [row, row, row].concat();
+    let heights = serde_json::json!([{ "columns": 4, "all": all }]);
+    assert_eq!(file["heights"], heights);
+
+    // A file of an older version has none. This is more than the game is asked for at once: 28 points in 3 rows, 20 times
+    let mut old = file;
+    old.as_object_mut().unwrap().remove("heights");
+    fs::write(&folder.files()[0], old.to_string()).unwrap();
+    let file = record(&["####################"; 20]);
+    let pieces = file["heights"].as_array().unwrap();
+    assert_eq!(pieces.len(), 20);
+    for piece in pieces {
+        let all = piece["all"].as_array().unwrap();
+        assert_eq!((piece["columns"].as_u64(), all.len()), (Some(28), 84));
+        assert_eq!((&all[0], &all[83]), (&0.into(), &400.into()));
+    }
+}
+
 /// While a map loads, the game can still have the ground of the one before, or a half of it.
 #[test]
 fn ground_that_is_known_or_wrong_is_not_written() {

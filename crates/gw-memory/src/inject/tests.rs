@@ -4,6 +4,7 @@ mod dialogs;
 mod drawing;
 mod fights;
 mod game;
+mod heights;
 mod listing;
 mod slots;
 mod trade;

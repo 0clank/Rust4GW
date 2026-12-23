@@ -209,6 +209,8 @@ pub struct World {
     footing: Option<usize>,
     /// Counts the changes of the ground, for its mark.
     ground_changes: u32,
+    /// What was asked for last.
+    heights: Option<Vec<Option<f32>>>,
     target: Option<AgentId>,
     called: Option<AgentId>,
     talking_to: Option<AgentId>,
@@ -566,6 +568,7 @@ impl World {
             cinematic: None,
             footing: None,
             ground_changes: 0,
+            heights: None,
             target: None,
             called: None,
             talking_to: None,

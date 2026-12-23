@@ -386,6 +386,20 @@ pub struct Ground {
     pub links: Vec<(usize, usize)>,
     /// Ways to other maps.
     pub exits: Vec<(i32, i32)>,
+    /// Of each piece. Empty if the game was not asked, or has not answered.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub heights: Vec<Heights>,
+}
+
+/// How high the ground of a piece is, at points in rows with the same distances: the first row is its upper side, the last one
+/// its lower side, and each goes from the left wall to the right one.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Heights {
+    /// Points in each row.
+    pub columns: usize,
+    /// Row by row. More is higher. `null` where the game knows no ground.
+    pub all: Vec<Option<i32>>,
 }
 
 /// An item that the player wears.

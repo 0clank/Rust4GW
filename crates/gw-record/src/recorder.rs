@@ -15,8 +15,10 @@ use gw_data::{MODS, TITLES, heroes, maps};
 use crate::entry::{Entry, Ground, Place, Playing, Side, Stats, What, Worn};
 use crate::ground;
 
+mod heights;
 mod talks;
 
+use heights::Climb;
 use talks::Talks;
 
 /// Time between two looks. Short, so that two hits are seldom seen as one.
@@ -62,6 +64,7 @@ pub struct Recorder<W: Write> {
     ground_folder: Option<PathBuf>,
     /// How often the ground of this map was read, and since when the player is seen here.
     ground_tries: u32,
+    climb: Option<Climb>,
     arrived: Duration,
     fights: Fights,
     talks: Talks,
@@ -117,6 +120,7 @@ impl<W: Write> Recorder<W> {
             hero_tries: BTreeMap::new(),
             ground_folder: None,
             ground_tries: 0,
+            climb: None,
             arrived: now,
             fights: Fights::default(),
             talks: Talks::default(),
@@ -182,6 +186,7 @@ impl<W: Write> Recorder<W> {
             let is_town = map.instance != Instance::Explorable;
             self.look_at_ground(game, now, map.id, is_town)?;
         }
+        self.look_at_heights(game, now)?;
         self.look_at_talks(game, now, is_seldom)?;
         self.flush()
     }
@@ -263,6 +268,7 @@ impl<W: Write> Recorder<W> {
         self.worn = false;
         self.hero_tries.clear();
         self.ground_tries = 0;
+        self.climb = None;
         self.talks.forget();
     }
 
@@ -739,7 +745,13 @@ impl<W: Write> Recorder<W> {
             return Ok(());
         }
         self.ground_tries += 1;
-        let is_known = |path: PathBuf| is_town || !matches!(ground::read(&path), Ok((_, true)));
+        let is_known = |path: PathBuf| match ground::read(&path) {
+            // Of a mission, or of a version of this program before there were heights
+            Ok((ground, of_town)) if of_town || !is_town => {
+                of_town == is_town && !ground.heights.is_empty()
+            }
+            _ => true,
+        };
         if ground::find(folder, map.0).is_some_and(is_known) {
             self.ground_tries = TRIES;
             return Ok(());
@@ -758,13 +770,44 @@ impl<W: Write> Recorder<W> {
         if walkable.complete && walkable.trapezoids.iter().any(is_here) {
             self.ground_tries = TRIES;
             let name = maps::display_name(map);
-            if let Err(error) = ground::write(folder, map.0, name, is_town, rounded(&walkable)) {
+            let ground = rounded(&walkable);
+            // The heights take a while, and may never come
+            if let Err(error) = ground::write(folder, map.0, name, is_town, &ground) {
                 let text = format!("The ground of the map cannot be written: {error}");
                 let level = "warning".into();
-                self.write(now, What::Message { level, text })?;
+                return self.write(now, What::Message { level, text });
             }
+            self.climb = Some(Climb::new(map, is_town, ground, &walkable));
         }
         Ok(())
+    }
+
+    /// Asks for the heights of the ground that was written just now, and puts them into its file when all are there.
+    fn look_at_heights(&mut self, game: &dyn Game, now: Duration) -> Result<()> {
+        let Some(folder) = &self.ground_folder else {
+            return Ok(());
+        };
+        let Some(climb) = &mut self.climb else {
+            return Ok(());
+        };
+        let why = match climb.look(game, now) {
+            Ok(false) => return Ok(()),
+            Ok(true) => {
+                let (map, is_town) = (climb.map, climb.is_town);
+                let name = maps::display_name(map);
+                let written = ground::write(folder, map.0, name, is_town, climb.finish());
+                written.err().map(|error| error.to_string())
+            }
+            Err(Error::GameClosed) => return Err(Error::GameClosed),
+            Err(error) => Some(error.to_string()),
+        };
+        self.climb = None;
+        let Some(why) = why else {
+            return Ok(());
+        };
+        let text = format!("The ground of the map is recorded without heights: {why}");
+        let level = "warning".into();
+        self.write(now, What::Message { level, text })
     }
 
     fn write(&mut self, now: Duration, what: What) -> Result<()> {
@@ -873,6 +916,7 @@ fn rounded(walkable: &Walkable) -> Ground {
         exits: exits
             .map(|it| (it.x.round() as i32, it.y.round() as i32))
             .collect(),
+        heights: Vec::new(),
     }
 }
 

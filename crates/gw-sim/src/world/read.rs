@@ -166,6 +166,21 @@ impl World {
         Ok(WalkableMark(vec![self.place as u32, self.ground_changes]))
     }
 
+    /// Each plane lies 100 over the one before and rises by 1 for each 10 to the east.
+    pub(crate) fn note_heights(&mut self, points: &[(gw_core::Position, u32)]) -> Result<()> {
+        self.map_with_ground()?;
+        let points = points.iter().take(gw_core::MOST_HEIGHTS);
+        let height =
+            |(at, plane): &(gw_core::Position, u32)| Some(*plane as f32 * 100.0 + at.x / 10.0);
+        self.heights = Some(points.map(height).collect());
+        Ok(())
+    }
+
+    pub(crate) fn read_heights(&self) -> Result<Option<Vec<Option<f32>>>> {
+        self.map_with_ground()?;
+        Ok(self.heights.clone())
+    }
+
     fn map_with_ground(&self) -> Result<(&Map, &Ground)> {
         self.check(Value::Walkable)?;
         self.check_loaded(None)?;

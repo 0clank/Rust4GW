@@ -47,6 +47,8 @@ impl FakeGame {
     pub const CHAT_LOG: u32 = 0x0048_0000;
     /// The variable that leads to the functions for the messages of the server.
     pub const SERVER: u32 = 0x00B1_0000;
+    /// The function that tells how high the ground is.
+    pub const HEIGHT: u32 = 0x004A_0000;
     /// The table of these functions.
     const MESSAGES: u32 = 0x00B2_0000;
     /// The clock of Windows that each process can read.
@@ -210,6 +212,7 @@ impl FakeGame {
             drawing_return: Ok(Self::DRAWING_START + 0xA).into(),
             chat_log: Ok(Self::CHAT_LOG).into(),
             server: Ok(Self::SERVER).into(),
+            height: Ok(Self::HEIGHT).into(),
         };
         change(&mut for_commands);
         let memory = self.memory.clone();

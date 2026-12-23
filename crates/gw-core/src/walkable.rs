@@ -33,6 +33,9 @@ pub struct Edge {
     pub right: f32,
 }
 
+/// So many points can be asked for with one [`crate::Game::ask_heights`].
+pub const MOST_HEIGHTS: usize = 256;
+
 /// Tells whether the walkable ground in memory is still the same, without reading all of it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WalkableMark(pub Vec<u32>);

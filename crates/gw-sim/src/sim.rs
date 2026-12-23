@@ -165,6 +165,14 @@ impl Game for Sim {
         self.lock().read_walkable_mark()
     }
 
+    fn ask_heights(&self, points: &[(gw_core::Position, u32)]) -> Result<()> {
+        self.lock().note_heights(points)
+    }
+
+    fn heights(&self) -> Result<Option<Vec<Option<f32>>>> {
+        self.lock().read_heights()
+    }
+
     /// Nothing raises an attribute here.
     fn full_ranks(&self, of: Member) -> Result<Vec<(AttributeId, u32)>> {
         Ok(self.build(of)?.attributes)
