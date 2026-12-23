@@ -363,3 +363,52 @@ fn mantids_are_pulled_together_and_killed() {
 fn mantids_ends_well_when_it_is_interrupted() {
     ends_well_whenever("mantids", NAHPUI_QUARTER, mantids);
 }
+
+// Eden Iris
+
+const ASHFORD_ABBEY: MapId = MapId(164);
+// GWA2_ID_Items.au3: ID_RED_IRIS_FLOWER
+const IRIS: ModelId = ModelId(2994);
+
+fn lakeside(fill: impl FnOnce(Map) -> Map) -> Scenario {
+    let area = Area {
+        outpost: (ASHFORD_ABBEY, at(-14_000., -6_250.)),
+        out: at(-11_000., -6_250.),
+        area: (MapId(146), at(-10_500., -6_250.)),
+        back: at(-11_600., -6_250.),
+    };
+    area.scenario(fill)
+}
+
+/// Only to be seen from the last place.
+fn iris_far_away() -> Scenario {
+    lakeside(|map| map.item(at(-10_500., -17_000.), Stuff::new(IRIS)))
+}
+
+#[test]
+fn eden_iris_picks_up_one_flower_and_nothing_else() {
+    let near = lakeside(|map| {
+        map.item(at(-10_500., -6_500.), Stuff::gold(20))
+            .item(at(-10_500., -7_500.), Stuff::new(IRIS))
+            .item(at(-10_500., -9_500.), Stuff::new(IRIS))
+    });
+    for scenario in [near, iris_far_away()] {
+        let sim = play_farm("eden_iris", scenario);
+        assert_eq!(map_of(&sim), ASHFORD_ABBEY);
+        let carried = sim.world(|world| (world.carried(IRIS), world.gold().carried));
+        assert_eq!(carried, (1, 0));
+    }
+}
+
+#[test]
+fn eden_iris_fails_without_a_flower() {
+    let sim = lakeside(|map| map).start();
+    let run = play_on(&bot("eden_iris"), &sim);
+    assert!(run.error().starts_with("there was no iris this time"));
+    assert_eq!(map_of(&sim), ASHFORD_ABBEY);
+}
+
+#[test]
+fn eden_iris_ends_well_when_it_is_interrupted() {
+    ends_well_whenever("eden_iris", ASHFORD_ABBEY, iris_far_away);
+}

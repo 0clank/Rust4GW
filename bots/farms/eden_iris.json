@@ -1,0 +1,14 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Eden Iris",
+	"category": "Farms",
+	"description": "Picks up a red iris flower in Lakeside County, before the Searing. Only needs a character there who has been to Ashford Abbey. A run without a flower at any of the four places counts as failed.",
+	"duration": 0.6,
+	"max_duration": 4,
+	"free_slots": 2,
+	"start": "ASHFORD_ABBEY",
+	"mode": "user",
+	"party": {"team": "keep"},
+	"script": "eden_iris.py"
+}
