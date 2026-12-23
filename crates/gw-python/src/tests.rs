@@ -29,6 +29,7 @@ mod missions;
 mod runs;
 mod soo;
 mod spirit_slaves;
+mod underworld;
 mod zodiac;
 
 // GWA2_ID_Maps.au3: ID_ASPENWOOD_GATE_LUXON, ID_MOUNT_QINKAI

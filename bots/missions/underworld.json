@@ -1,0 +1,20 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Underworld",
+	"category": "Missions",
+	"description": "Clears the whole Underworld with nine of its quests, and opens the chests of the Reapers. Ectoplasm drops on the way. Plays with your own party of eight and your own builds. Needs very good heroes, some of them with a skill to revive that can be used more than once, and the healers in slots 6 to 8. Take a build with range, so that you do not pull more groups than you want. If the whole party dies, the run is over. The original was tested in normal mode only. Takes about 2 and a half hours.\n\nGetting in: without a scroll, the bot only starts in the Pantheon bonus week, one week out of nine, when it is free. In all other weeks it would cost 1 platinum, so it refuses to start and nothing is spent. If the game takes 1 platinum all the same, the bot stops at once and does not repeat.\n\nThe variants with a scroll work in every week. EACH RUN USES UP ONE Passage Scroll to the Underworld, out of your bags or your storage chest.\n\nBegins in the Temple of the Ages. If you cannot travel there, choose a variant from the Chantry of Secrets. If you allow them, it uses consets (only in hard mode) and summoning stones.\n\nNot done yet: the quest The Four Horsemen. The Nightman Cometh is missing in the original too. The chests of the quests can hold a Crystalline Sword, so let your loot settings pick up purple swords.",
+	"duration": 150,
+	"free_slots": 5,
+	"start": "TEMPLE_OF_THE_AGES",
+	"mode": "user",
+	"use": {"conset": "allowed", "summoning_stone": "allowed"},
+	"fight": {"range": 1500},
+	"party": {"team": "keep"},
+	"variants": [
+		{"name": "From the Chantry of Secrets", "start": "CHANTRY_OF_SECRETS"},
+		{"name": "With a scroll", "script": "underworld_scroll.py"},
+		{"name": "With a scroll, from the Chantry of Secrets", "start": "CHANTRY_OF_SECRETS", "script": "underworld_scroll.py"}
+	],
+	"script": "underworld.py"
+}
