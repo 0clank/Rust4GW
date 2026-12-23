@@ -38,7 +38,7 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 | Gate | State | Result |
 |---|---|---|
 | 1 Reading | partly tested | Works in outposts. Explorable areas and target are open, see below |
-| 2 First commands | partly tested | Walking and target work in an outpost. Skill, map changes and 30 minutes are open, see below |
+| 2 First commands | partly tested | Walking, target, travel and map changes work. Skills and 30 minutes are open, see below |
 | 3 First vanquish | not tested | |
 
 Decisions are in `decisions.md`.
@@ -168,6 +168,11 @@ chose to go straight to a first bot, `bots/farms/first_try.json`, which uses ski
 First run of a bot, on b0496a9, with Augury Rock as its start: travelling there failed three times and the run ended with a message.
 Not yet known whether the outpost was not unlocked or the travel command does not work. The user also changed the character in
 the middle of the run, and the bot went on with the other character. Corrected: such a run now ends.
+
+Second run, from Kaineng Center through Bukdek Byway, without heroes: **finished after 1:08 without errors or warnings.** Travelling
+to a city, travelling back from an explorable area, the exit, reading the walkable ground and finding the way work, and the game
+stayed stable over three map changes. So the travel command is right, and Augury Rock was most likely not unlocked. No foes were
+met: skills, fighting and heroes are open. For that there are `bots/farms/first_fight_*.json`.
 
 ## Only the game can show
 
