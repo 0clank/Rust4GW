@@ -70,7 +70,7 @@ Each package owns its folder. Nobody else edits it while the package is open.
 | B3 | ID table converter | `data-porter` | `tools`, `gw-data` | A1 | Every ID in the AutoIt files is in the tables, none twice under one name |
 | B4 | JSON bots: reading and checking | `json-porter` | `gw-json` | A2 | Reads the example and all 29 campaign steps, and names field and reason for each mistake |
 | B5 | Simulated game | `engine-porter` | `gw-sim` | A2 | Moving, foes, dying, map changes and lost commands can be played through |
-| B6 | Window | `app-porter` | `app` | A2 | Bot list, client list, start, stop and log work on the simulated game |
+| B6 | Window | `app-porter` | `apps/bot` | A2 | Bot list, client list, start, stop and log work on the simulated game |
 
 ### Wave 2: first contact with the game
 
