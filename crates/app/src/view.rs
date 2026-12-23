@@ -45,6 +45,7 @@ pub struct HubView {
     log: LogList,
     show_debug: bool,
     show_settings: bool,
+    show_items: bool,
     is_closing: bool,
 }
 
@@ -110,6 +111,7 @@ impl HubView {
             },
             show_debug: false,
             show_settings: false,
+            show_items: false,
             is_closing: false,
         }
     }
@@ -301,7 +303,7 @@ impl HubView {
 
         // Said in words too, as the colour of a button that is on is easy to miss
         let repeats = self.hub.repeats();
-        let label = if repeats { "Repeat: on" } else { "Repeat: off" };
+        let label = on_or_off("Repeat", repeats);
         let repeat =
             switch("repeat", label, repeats).on_click(Self::on_press(cx, Hub::switch_repeat));
         let last = self.hub.can_end_after_run().then(|| {
@@ -318,6 +320,11 @@ impl HubView {
                 cx.notify();
             },
         ));
+        let items =
+            switch("items", "Items", self.show_items).on_click(cx.listener(|this, _, _, cx| {
+                this.show_items = !this.show_items;
+                cx.notify();
+            }));
 
         let name = client.map_or_else(|| "No game client".into(), Client::name);
         let details = client.map(Client::details);
@@ -352,6 +359,7 @@ impl HubView {
                     .child(stop)
                     .child(repeat)
                     .child(settings)
+                    .child(items)
                     // At the end, so that the others stay where they are
                     .children(last)
                     .children(remove)
@@ -359,7 +367,7 @@ impl HubView {
             )
     }
 
-    fn settings_panel(&self, cx: &Context<Self>) -> impl IntoElement {
+    fn settings_panel(&self, cx: &Context<Self>) -> Div {
         let modes = [(ModeChoice::Normal, "Normal"), (ModeChoice::Hard, "Hard")];
         let modes = modes.into_iter().map(|(mode, label)| {
             switch(label, label, self.hub.mode() == mode)
@@ -387,9 +395,6 @@ impl HubView {
         ];
         let choices = || div().flex().flex_wrap().gap_1();
         panel()
-            .id("settings-panel")
-            .max_h(px(330.))
-            .overflow_y_scroll()
             .flex()
             .flex_col()
             .gap_2()
@@ -400,13 +405,12 @@ impl HubView {
             .child(choices().children(districts))
             .child("Bots may use")
             .child(choices().children(uses))
-            .children(self.item_settings(cx))
             .child(heading("Files").mt_1())
             .child(
                 choices().child(
                     switch(
                         "run-log",
-                        "Write each run to logs/runs",
+                        on_or_off("Write each run to logs/runs", self.hub.writes_runs()),
                         self.hub.writes_runs(),
                     )
                     .on_click(Self::on_press(cx, Hub::switch_run_log)),
@@ -415,10 +419,12 @@ impl HubView {
     }
 
     /// What may be done with the items in the bags.
-    fn item_settings(&self, cx: &Context<Self>) -> Vec<Div> {
+    fn items_panel(&self, cx: &Context<Self>) -> impl IntoElement {
         let items = self.hub.items();
         let permitted = items.permitted;
+        // Said in words too, because what is done cannot be undone
         let item_switch = |id, label, is_on, change: fn(&mut ItemChoices)| {
+            let label = on_or_off(label, is_on);
             switch(id, label, is_on)
                 .on_click(Self::on_press(cx, move |hub| hub.change_items(change)))
         };
@@ -467,17 +473,25 @@ impl HubView {
         )
         .on_click(Self::on_press(cx, Hub::show_items));
         let choices = || div().flex().flex_wrap().gap_1();
-        vec![
-            heading("Your items, when the bags are too full for a run").mt_1(),
-            div().child("Bots may. What is sold or salvaged is gone for good"),
-            choices().children(uses),
-            div().child("Each kind of item is treated as this file in conf/loot says"),
-            choices().children(files),
-            choices().child(show),
-            choices().children(more),
-            div().child("How many bags they may touch, from the first one"),
-            choices().children(bags),
-        ]
+        panel()
+            .id("items-panel")
+            .max_h(px(345.))
+            .overflow_y_scroll()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(heading("When the bags are too full for the next run"))
+            .child("What bots may do. Sold and salvaged items are gone for good")
+            .child(choices().children(uses))
+            .child(
+                "Settings for each kind of item, from conf/loot. They also say what is picked up",
+            )
+            .child(choices().children(files))
+            .child(choices().child(show))
+            .child("More")
+            .child(choices().children(more))
+            .child("How many bags bots may clear, from the first one")
+            .child(choices().children(bags))
     }
 
     /// The variants of a bot, if it has some.
@@ -699,6 +713,7 @@ impl Render for HubView {
                     .children(problem)
                     .child(self.client_header(cx))
                     .children(self.show_settings.then(|| self.settings_panel(cx)))
+                    .children(self.show_items.then(|| self.items_panel(cx)))
                     .children(self.hub.bot().map(bot_panel))
                     .children(self.hub.bot().and_then(|bot| self.variants(bot, cx)))
                     .children(self.hub.bot().and_then(|bot| self.bot_extras(bot, cx)))
@@ -713,8 +728,12 @@ fn choice(id: (&'static str, u64), label: impl Into<SharedString>, is_on: bool) 
     button(id, label, look, true).aria_selected(is_on)
 }
 
+fn on_or_off(label: &str, is_on: bool) -> String {
+    format!("{label}: {}", if is_on { "on" } else { "off" })
+}
+
 /// A button for something that is on or off.
-fn switch(id: &'static str, label: &'static str, is_on: bool) -> Stateful<Div> {
+fn switch(id: &'static str, label: impl Into<SharedString>, is_on: bool) -> Stateful<Div> {
     let look = if is_on { Look::On } else { Look::Plain };
     button(id, label, look, true).aria_selected(is_on)
 }
