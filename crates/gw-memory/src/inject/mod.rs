@@ -41,7 +41,7 @@ const JUMP: u8 = 0xE9;
 /// Marks a client that this program has modified. The one of the original is `GWA2RAPI`.
 const MARKER: [u8; 8] = *b"RUST4GW!";
 /// Change it with every change of the code or of the block.
-const VERSION: u32 = 4;
+const VERSION: u32 = 5;
 
 // The block: marker, version, its own address, the original code of the game, then the code. `CODE` has to stay the same in
 // all versions, because a restarted program follows the jump to the code and finds the marker before it.
@@ -95,7 +95,7 @@ pub enum InjectError {
         "the function of the game for its messages at {address:#010x} is not known ({found:02x?})"
     )]
     UnknownFunction { address: u32, found: [u8; 16] },
-    #[error("another version of this program has modified this client: restart the game first")]
+    #[error("another version of this program has modified this client: restart Guild Wars first")]
     OtherVersion,
     #[error("the code of the game was in use each time it should be changed")]
     Busy,
@@ -135,6 +135,7 @@ pub struct HookAddresses {
     pub action_base: Address,
     pub increase_attribute: Address,
     pub decrease_attribute: Address,
+    pub enter_mission: Address,
     // Only to read what NPCs offer
     pub dialogs: DialogAddresses,
     pub trade: TradeAddresses,
@@ -157,6 +158,7 @@ impl HookAddresses {
             action_base: commands.action_base.clone(),
             increase_attribute: commands.increase_attribute.clone(),
             decrease_attribute: commands.decrease_attribute.clone(),
+            enter_mission: commands.enter_mission.clone(),
             dialogs: DialogAddresses {
                 ui_message: commands.ui_message.clone(),
                 validate_async_decode_str: commands.validate_async_decode_str.clone(),
@@ -176,6 +178,7 @@ impl HookAddresses {
             &self.action_base,
             &self.increase_attribute,
             &self.decrease_attribute,
+            &self.enter_mission,
             &self.dialogs.ui_message,
             &self.dialogs.validate_async_decode_str,
         ];
@@ -218,6 +221,9 @@ impl HookAddresses {
             }
             Handler::DecreaseAttribute => {
                 self.decrease_attribute.get()?;
+            }
+            Handler::EnterMission => {
+                self.enter_mission.get()?;
             }
             Handler::Trade(handler) => {
                 for address in self.trade.needed(handler) {

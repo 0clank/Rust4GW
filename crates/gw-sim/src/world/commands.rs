@@ -129,6 +129,11 @@ impl World {
                 }
                 self.use_hero_skill(index, slot.index(), target)?;
             }
+            Command::DropBuff(id) => {
+                if !self.end_maintained(|_, buff| buff.id == id) {
+                    return Err("nobody maintains this enchantment");
+                }
+            }
             Command::WatchDialogs => self.watch_dialogs(),
             Command::SkipCinematic => {
                 let (began, _) = self.cinematic.ok_or("no cinematic plays")?;
@@ -147,6 +152,15 @@ impl World {
                 let is_it = |to: &Map| to.id == map && to.instance == Instance::Outpost;
                 let to = self.maps.iter().position(is_it);
                 let to = to.ok_or("there is no such outpost to travel to")?;
+                self.leave(to, self.maps[to].entry);
+            }
+            Command::EnterChallenge => {
+                if explorable {
+                    return Err("only possible in outposts");
+                }
+                let to = self.here().and_then(|map| map.challenge);
+                let to = to.and_then(|id| self.next_map(id));
+                let to = to.ok_or("this outpost has no challenge")?;
                 self.leave(to, self.maps[to].entry);
             }
             Command::ReturnToOutpost => {

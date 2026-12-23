@@ -404,6 +404,9 @@ impl World {
         if used.hexes {
             self.units[target].agent.effects |= EFFECT_HEX;
         }
+        if used.maintained {
+            self.maintain(index, skill, target);
+        }
         match effect {
             Effect::Damage(points) if used.around > 0.0 => {
                 for other in 0..self.units.len() {
@@ -549,6 +552,7 @@ impl World {
                 unit.agent.weapon_type = 1;
             }
             self.worsen_morale(index);
+            self.end_maintained(|by, buff| by == id || buff.target == id);
             self.happened(Happened::Died(id));
             let me = self.units[0].id();
             for stuff in drops {

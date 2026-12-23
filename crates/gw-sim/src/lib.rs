@@ -52,6 +52,7 @@
 //! - **Map changes**, by travel and by walking into an exit. The map ID, the kind of map and the agents change one after
 //!   another. Until all is there, the player, party, target, skill bars and vanquish cannot be read, and there are no agents.
 //!   Agents get new IDs, foes are all back.
+//! - **Challenges:** an outpost can have one, see [`Map::challenge`]. Entering it is a map change. It costs nothing.
 //! - **NPCs** open a dialog when the player has walked up to them. Answers only count while it is open.
 //! - **Teams and builds:** in outposts, unlocked heroes can be added up to the party limit of the map, and builds changed.
 //!   Ranks cost attribute points, and a new second profession clears the attributes of the old one. Heroes do not use skills
@@ -65,6 +66,7 @@
 //! - **Merchants and traders** trade while the player stands in front of them, and only at the right price. Kits wear out, and
 //!   salvaging takes one piece.
 //! - **Effects** end after their time and on another map. Each death costs morale.
+//! - **Maintained enchantments** stay until they are ended, or until one of the two dies. They change nothing and cost no energy.
 //! - **Faction points** are taken by an NPC with [`Npc::takes`], 5000 at a time.
 //! - **Sight:** foes and NPCs further away than the compass shows are not in the list of agents.
 //!

@@ -57,6 +57,7 @@ pub(super) struct Handlers {
     pub action: u32,
     pub increase_attribute: u32,
     pub decrease_attribute: u32,
+    pub enter_mission: u32,
     pub trade: trade::Handlers,
 }
 
@@ -74,6 +75,7 @@ struct Game<'a> {
     action: Option<Action>,
     increase_attribute: Option<u32>,
     decrease_attribute: Option<u32>,
+    enter_mission: Option<u32>,
     trade: &'a TradeAddresses,
 }
 
@@ -118,6 +120,7 @@ pub(super) fn assemble(
         action: action(),
         increase_attribute: addresses.increase_attribute.get().ok(),
         decrease_attribute: addresses.decrease_attribute.get().ok(),
+        enter_mission: addresses.enter_mission.get().ok(),
         trade: &addresses.trade,
     };
     build(places, &game)
@@ -156,6 +159,9 @@ fn build(places: &Places, game: &Game) -> Result<(Vec<u8>, Handlers), IcedError>
     let mut decrease_attribute = a.create_label();
     a.set_label(&mut decrease_attribute)?;
     call_change_attribute(&mut a, game.decrease_attribute, command_return)?;
+    let mut enter_mission = a.create_label();
+    a.set_label(&mut enter_mission)?;
+    call_enter_mission(&mut a, game, command_return)?;
     let trade = trade::assemble(&mut a, places, game.trade, command_return)?;
 
     let code = a.assemble_options(
@@ -192,6 +198,7 @@ fn build(places: &Places, game: &Game) -> Result<(Vec<u8>, Handlers), IcedError>
         action: code.label_ip(&action)? as u32,
         increase_attribute: code.label_ip(&increase_attribute)? as u32,
         decrease_attribute: code.label_ip(&decrease_attribute)? as u32,
+        enter_mission: code.label_ip(&enter_mission)? as u32,
         trade,
     };
     Ok((code.inner.code_buffer, handlers))
@@ -446,5 +453,17 @@ fn call_change_attribute(
     a.push(ecx)?;
     a.call(u64::from(function))?;
     a.add(esp, 8)?;
+    a.jmp(end)
+}
+
+/// Slot: `+4` a number that is always 0, see [`super::Entry::new`].
+// GWA2_Assembly.au3: AssemblerCreateUICommands, CommandEnterMission
+fn call_enter_mission(a: &mut CodeAssembler, game: &Game, end: CodeLabel) -> Result<(), IcedError> {
+    let Some(enter_mission) = game.enter_mission else {
+        return a.jmp(end);
+    };
+    a.push(dword_ptr(eax + 4))?;
+    a.call(u64::from(enter_mission))?;
+    a.add(esp, 4)?;
     a.jmp(end)
 }

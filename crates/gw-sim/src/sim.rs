@@ -5,8 +5,8 @@ use std::time::{Duration, Instant};
 
 use gw_core::{
     ActiveEffect, Agent, AgentId, Bag, BagIndex, Build, Command, DialogWindow, Factions, Game,
-    Gold, Item, MapId, MapState, Member, ModelId, Party, Quest, Quote, Result, Skill, SkillId,
-    Skillbar, TitleId, Vanquish, Walkable, WalkableMark,
+    Gold, Item, Maintained, MapId, MapState, Member, ModelId, Party, Quest, Quote, Result, Skill,
+    SkillId, Skillbar, TitleId, Vanquish, Walkable, WalkableMark,
 };
 
 use crate::world::{Entry, Happened, World};
@@ -184,6 +184,10 @@ impl Game for Sim {
 
     fn effects(&self, of: Member) -> Result<Vec<ActiveEffect>> {
         self.lock().read_effects(of)
+    }
+
+    fn maintained(&self, of: Member) -> Result<Vec<Maintained>> {
+        self.lock().read_maintained(of)
     }
 
     fn morale(&self, of: Member) -> Result<i32> {
