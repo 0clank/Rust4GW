@@ -121,7 +121,8 @@ pub fn party_limit(session: &Session) -> Result<u32> {
 // Utils-Party.au3: EnsureTeamForCurrentMap, SetupHeroesOfTeam
 pub fn set_up_heroes(session: &Session, plans: &[HeroPlan]) -> Result<Team> {
     check_outpost(session, "the party")?;
-    let room = party_limit(session)?.saturating_sub(1) as usize;
+    // No player has more than 7 heroes, also where 12 can be in a party
+    let room = party_limit(session)?.saturating_sub(1).min(7) as usize;
     let mut team = Team::default();
     let slots = gather(session, plans, room)?;
 
