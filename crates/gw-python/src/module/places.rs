@@ -3,14 +3,14 @@
 use std::time::Duration;
 
 use gw_api::npc::{Faction, NpcFilter};
-use gw_core::{Command, DialogId, Instance, ModelId};
+use gw_core::{Command, DialogId, Instance, ModelId, Named};
 use gw_engine::farm::{self, WayOut};
 use gw_engine::{Ended, Walker};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
 use super::moves::looter;
-use super::values::{Map, Point, Seconds, Title};
+use super::values::{AgentArgument, Map, Point, Seconds, Title};
 use super::{Play, Refused, enter, read, with, with_supplies};
 
 fn is_in(instance: Instance) -> PyResult<bool> {
@@ -242,6 +242,8 @@ pub mod travel {
 pub mod npc {
     use super::*;
 
+    type Page = (u32, Option<String>, Vec<(u32, Option<String>)>);
+
     /// Kneels, so that the champion of a god appears in front of its statue. Look whether it did.
     #[pyfunction]
     fn kneel() -> PyResult<()> {
@@ -286,6 +288,41 @@ pub mod npc {
             let offers = window.offers.into_iter();
             Ok(offers.map(|offer| (offer.id.0, offer.text)).collect())
         })
+    }
+
+    /// Goes to this NPC, an agent or its number, in a straight line, and talks to it.
+    #[pyfunction]
+    fn open(npc: AgentArgument) -> PyResult<()> {
+        with(|play| gw_api::npc::go_to_npc(&play.session, npc.0))
+    }
+
+    /// The open dialog once all of it is there: number of the NPC, its text, and the same as `offers`. None if there is none.
+    /// Raises Error without `watch_dialogs`.
+    #[pyfunction]
+    #[pyo3(signature = (timeout = Seconds(Duration::from_secs(3))))]
+    fn dialog(timeout: Seconds) -> PyResult<Option<Page>> {
+        with(|play| {
+            let window = gw_api::npc::wait_for_dialog(&play.session, timeout.0)?;
+            Ok(window.and_then(|window| {
+                let offers = window.offers.into_iter();
+                let offers = offers.map(|offer| (offer.id.0, offer.text));
+                Some((window.npc?.0, window.text, offers.collect()))
+            }))
+        })
+    }
+
+    /// The name of an NPC in the language of the game. None if it is not known, or not yet: the game tells it a moment after
+    /// the first question. Always None without `watch_dialogs`.
+    #[pyfunction]
+    fn name(npc: AgentArgument) -> PyResult<Option<String>> {
+        with(|play| read(&play.session, |session| session.name(Named::Agent(npc.0))))
+    }
+
+    /// Asks the trader whose dialog is open for the price of all its wares, for the recording, and buys nothing. False if it is
+    /// no trader. Needs `watch_dialogs` before it was opened.
+    #[pyfunction]
+    fn ask_prices(npc: AgentArgument) -> PyResult<bool> {
+        with(|play| gw_api::trade::ask_for_prices(&play.session, npc.0))
     }
 
     /// Takes the blessing for a title such as "norn" or "asura" from the NPC near this point. False if the title has 160,000
