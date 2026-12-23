@@ -68,7 +68,7 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 | FoWTowerOfCourage | Obsidian shards in one part of the Fissure of Woe. Pantheon week | script | yes | yes | E H P A | small |
 | CoF | Cathedral of Flames: bones, relics. Has a second, own build as assassin | script | yes | yes | - | ported with both builds, as `cathedral_of_flames` |
 | SpiritSlaves | Spirit slaves in the Shattered Ravines: dust, bones | script | yes | yes | - | ported |
-| Zodiac | Zodiac weapons in Urgoz' Warren | script | yes | yes | H C P B A | medium |
+| Zodiac | Zodiac weapons in Urgoz' Warren | script | yes | yes | A: a new command in the injected code, and using a scroll | medium |
 | Kappa | Kappas in the Undercity: shields, celestial weapons | script | yes | yes | - | ported |
 | Vaettirs | Vaettirs in Jaga Moraine: loot and Norn points | script | yes | yes | - | ported |
 | Gemstones | The 19 waves at the Gate of Anguish. Watches an NPC | script | 9 | yes | E I C P | medium |
@@ -195,7 +195,9 @@ Not built:
    Skrees, Vaettirs, Kappa and CoF are done. The others need at most Q, O and C in addition.
 4. **The area search,** as a part of the program. Done, with Auto Vanquish and Auto Explore. It replaces the two old vanquish
    bots, and is needed by EliteTomes and TitleTour.
-5. **The other proven chest runs and farms:** Boreal and Tasca are done. Lightbringer-Sunspear too. Zodiac, the gemstones, LDOA, Follower.
+5. **The other proven chest runs and farms:** Boreal, Tasca and Lightbringer-Sunspear are done. Zodiac, the gemstones, LDOA, Follower.
+   Zodiac waits for the command that enters a challenge (`EnterChallenge`). It calls a function of the game, so the injected
+   code needs a new version, and clients changed by the old one have to be restarted.
 6. **The large proven ones:** MinisterialCommendations, Froggy, SoO, FoW, Underworld. They need nearly every function, so
    they are easier once those have been tested in the game. UnderworldPantheon and FoWTowerOfCourage only when a Pantheon
    week is near, as they cannot be tested otherwise.
