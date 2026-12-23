@@ -412,3 +412,77 @@ fn eden_iris_fails_without_a_flower() {
 fn eden_iris_ends_well_when_it_is_interrupted() {
     ends_well_whenever("eden_iris", ASHFORD_ABBEY, iris_far_away);
 }
+
+// Corsairs
+
+const MODDOK_CREVICE: MapId = MapId(427);
+
+/// Three corsairs on the way, and three more that come once Captain Bohseda was asked.
+fn corsairs() -> Scenario {
+    let corsair = |x, y| Foe::at(x, y).damage(2).drops(Stuff::gold(10));
+    let guard = Npc::at(-13_900., -12_800.).answer(DialogId(0x84), World::begin_mission);
+    let bohseda = Npc::at(-9_850., -7_250.).answer(DialogId(0x85), move |world| {
+        for x in [-9_000., -8_900., -8_800.] {
+            world.add_foe(corsair(x, -6_950.));
+        }
+    });
+    let mission = Map::explorable(MODDOK_CREVICE, at(-11_468., -7_267.))
+        .npc(bohseda)
+        .group(3, corsair(-7_300., -3_600.));
+    let player = Character::new()
+        .professions(Profession::Ranger, Some(Profession::Assassin))
+        .health(3_000)
+        .energy(200);
+    Scenario::new(Map::outpost(MODDOK_CREVICE, at(-13_000., -12_000.)).npc(guard))
+        .map(mission)
+        .player(player)
+        .available(HeroId(7), hero_like(Profession::Monk))
+        .available(HeroId(9), hero_like(Profession::Dervish))
+        .knows(
+            SimSkill::damage(DEATHS_CHARGE, 1)
+                .jumps()
+                .recharge(ms(30_000)),
+        )
+        .knows(
+            SimSkill::damage(WHIRLING_DEFENSE, 200)
+                .around(range::EARSHOT)
+                .recharge(ms(40_000)),
+        )
+}
+
+#[test]
+fn corsairs_are_fought_before_and_after_talking_to_their_captain() {
+    let sim = play_farm("corsairs", corsairs());
+    assert_eq!(
+        sim.map().map(|map| (map.id, map.instance)),
+        Ok((MODDOK_CREVICE, Instance::Outpost))
+    );
+    let gold = sim.world(|world| world.gold().carried);
+    assert_eq!((is_dead(&sim), gold), (6, 60));
+
+    let log = sim.log();
+    let when = |what: &dyn Fn(&Happened) -> bool| {
+        let is_it = |entry: &&Entry| what(&entry.what);
+        log.iter()
+            .filter(is_it)
+            .map(|entry| entry.at)
+            .collect::<Vec<_>>()
+    };
+    let answered =
+        |id| when(&|what| matches!(what, Happened::Answered { dialog, .. } if dialog.0 == id));
+    let whirling = when(
+        &|what| matches!(what, Happened::SkillUsed { skill, .. } if skill.0 == WHIRLING_DEFENSE),
+    );
+    // He talks for 53 s first. The strike comes right after the answer
+    let (begin, asked) = (answered(0x84), answered(0x85));
+    assert_eq!((begin.len(), asked.len(), whirling.len()), (1, 1, 2));
+    assert!(asked[0] - whirling[0] > ms(53_000));
+    assert!(whirling[1] - asked[0] < ms(4_000));
+    // "Together as One!" goes on all the time
+    assert!(used(&sim).iter().filter(|id| **id == 3427).count() > 5);
+}
+
+#[test]
+fn corsairs_ends_well_when_it_is_interrupted() {
+    ends_well_whenever("corsairs", MODDOK_CREVICE, corsairs);
+}
