@@ -8,7 +8,8 @@ use std::time::{Duration, Instant};
 
 use gw_api::clients::{self, GameClients};
 use gw_core::{
-    Agent, AgentId, ClientId, Clients, Error, Game, Instance, Member, Result, SkillSlot, range,
+    Agent, AgentId, ClientId, Clients, Error, Game, HeroIndex, Instance, Member, Result, SkillSlot,
+    range,
 };
 
 const USAGE: &str = "read_game [CLIENT] [--repeat SECONDS]
@@ -188,6 +189,36 @@ fn show_party(game: &dyn Game, errors: &mut Errors) -> Result<()> {
             None => "not on the map".to_owned(),
         };
         println!("  {}  hero {} {name}, {agent}", index + 1, hero.hero);
+    }
+    show_builds(game, party.heroes.len(), errors)
+}
+
+fn show_builds(game: &dyn Game, heroes: usize, errors: &mut Errors) -> Result<()> {
+    if let Some(map) = errors.check("Map", game.map())?
+        && let Some(limit) = errors.check("Party limit", game.party_limit(map.id))?
+    {
+        println!("Party limit: {limit:?}");
+    }
+    let heroes = (1..=heroes)
+        .filter_map(|number| HeroIndex::new(number as u8))
+        .map(Member::Hero);
+    println!("Builds, with ranks without runes:");
+    for member in std::iter::once(Member::Player).chain(heroes) {
+        if let Some(build) = errors.check("Build", game.build(member))? {
+            let ranks = build.attributes.iter().map(|(attribute, rank)| {
+                let mut names = gw_data::ATTRIBUTES.names(gw_data::AttributeId(attribute.0));
+                format!("{} {rank}", names.next().unwrap_or("(unknown)"))
+            });
+            let ranks: Vec<_> = ranks.collect();
+            let second = build
+                .secondary
+                .map_or("none", |profession| profession.name());
+            println!(
+                "  {member:?}  {}, {second}: {}",
+                build.primary.name(),
+                ranks.join(", ")
+            );
+        }
     }
     Ok(())
 }
