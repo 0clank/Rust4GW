@@ -5,7 +5,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::SystemTime;
 
-use gw_api::travel::travel_to;
+use gw_api::travel::{resign_and_return, travel_to};
 use gw_core::{Control, Error, Event, Game, Instance, Level, MapId, Result, Session};
 use gw_json::{Choices, Content, Mistake, Setup, read_file};
 use gw_python::lines::{Said, Start};
@@ -101,6 +101,16 @@ fn go_back(play: &Play) -> Result<()> {
     let map = read(&play.session, |session| session.map())?;
     if map.instance == Instance::Outpost {
         return Ok(());
+    }
+    if play.resigns.get() {
+        // All farms in src/farms: ResignAndReturnToOutpost
+        match resign_and_return(&play.session, play.start) {
+            Err(error @ (Error::Stopped | Error::GameClosed)) => return Err(error),
+            Err(error) => play
+                .session
+                .warn(format!("Resigning did not work, so we travel: {error}")),
+            Ok(()) => return Ok(()),
+        }
     }
     travel_to(&play.session, play.start, play.districts)
 }

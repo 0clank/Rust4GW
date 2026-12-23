@@ -17,6 +17,7 @@ use gw_sim::*;
 use crate::play::play;
 use crate::simulated::{self, AUGURY_ROCK, PROPHETS_PATH};
 
+mod farms;
 mod functions;
 
 // GWA2_ID_Maps.au3: ID_ASPENWOOD_GATE_LUXON, ID_MOUNT_QINKAI

@@ -109,6 +109,7 @@ pub mod travel {
                 map: map.0,
                 back: &back,
             };
+            play.resigns.set(true);
             farm::leave_outpost(&play.session, &out)
         })
     }
