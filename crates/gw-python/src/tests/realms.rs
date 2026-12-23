@@ -2,7 +2,7 @@
 //! the foes are few and weak.
 
 use super::farms::*;
-use super::fow::{gold, in_week};
+use super::fow::{forget, gives, gold, in_week, take};
 use super::froggy::{answers, visits};
 use super::*;
 
@@ -419,4 +419,240 @@ fn chamber_traps_is_entered_for_free_or_with_a_scroll() {
 #[test]
 fn chamber_traps_ends_well_when_it_is_interrupted() {
     ends_well(TRAPS, two_groups, &[0.2, 0.45, 0.65, 0.9]);
+}
+
+// Underworld Plains Trainer
+
+const TRAINER: &str = "missions/underworld_plains_trainer";
+const IN_UNDERWORLD: &str = "In the Underworld";
+// GWA2_ID_Maps.au3: ID_ISLE_OF_THE_NAMELESS_1
+const ISLE: MapId = MapId(280);
+// GWA2_ID_Quests.au3: ID_QUEST_CLEAR_THE_CHAMBER
+const CHAMBER: u32 = 101;
+// GWA2_ID_Skills.au3
+const DEADLY_PARADOX: u32 = 572;
+const SHADOW_FORM: u32 = 826;
+const CRITICAL_AGILITY: u32 = 2101;
+const MYSTIC_SPEED: u32 = 2200;
+const GRENTHS_AURA: u32 = 2013;
+const SAND_SHARDS: u32 = 1510;
+const DARK_ESCAPE: u32 = 1037;
+
+/// The skills of the trainer. How long they last is made up, but Shadow Form can be kept up.
+fn trainer_skills() -> [SimSkill; 8] {
+    let shadow_form = SimSkill::new(SHADOW_FORM, Effect::Nothing).lasts(ms(21_000));
+    [
+        at_once(DEADLY_PARADOX).recharge(ms(10_000)),
+        shadow_form.recharge(ms(15_000)),
+        upkept(SHROUD_OF_DISTRESS, 60, 45),
+        upkept(CRITICAL_AGILITY, 15, 20),
+        at_once(MYSTIC_SPEED).recharge(ms(20_000)).energy(0),
+        upkept(GRENTHS_AURA, 10, 8),
+        upkept(SAND_SHARDS, 30, 30),
+        upkept(DARK_ESCAPE, 11, 30),
+    ]
+}
+
+fn on_isle(map: MapId, targets: u32) -> Scenario {
+    let mut isle = Map::explorable(map, at(0., 0.));
+    if targets > 0 {
+        let target = Foe::at(1_500., 0.).health(10_000_000).damage(0);
+        isle = isle.group(targets, target.notices(0.));
+    }
+    let assassin = Character::new()
+        .professions(Profession::Assassin, Some(Profession::Dervish))
+        .energy(200);
+    // The attributes of the build in the bot file
+    let ranks = [(31, 12), (35, 6), (41, 9), (42, 4), (43, 6)].into_iter();
+    let assassin = ranks.fold(assassin, |one, (id, rank)| {
+        one.attribute(AttributeId(id), rank)
+    });
+    let assassin = trainer_skills()
+        .into_iter()
+        .fold(assassin, Character::skill);
+    Scenario::new(isle).player(assassin).gold(PURSE)
+}
+
+/// Shadow Form is renewed in time. The time left counts from the beginning of the cast, as in the original, but here an effect
+/// begins at its end: hence the 1.75 s more.
+fn assert_shadow_form_stays(sim: &Sim) {
+    let forms = when_used(sim, SHADOW_FORM);
+    assert!(forms.len() >= 5, "{forms:?}");
+    for pair in forms.windows(2) {
+        assert!(pair[1] - pair[0] < ms(22_750), "{forms:?}");
+    }
+}
+
+#[test]
+fn trainer_fights_on_the_isle_for_three_minutes() {
+    let sim = on_isle(ISLE, 2).start();
+    let run = play_on(&bot(TRAINER), &sim);
+    assert_eq!(run.result, Ok(()));
+    let took = now(&sim);
+    assert!(took >= ms(180_000) && took < ms(185_000), "{took:?}");
+    // It neither travels nor pays
+    assert_eq!((visits(&sim), gold(&sim)), (vec![ISLE], 5_000));
+    assert_shadow_form_stays(&sim);
+    let used = used(&sim);
+    let expected = [MYSTIC_SPEED, DEADLY_PARADOX, SHADOW_FORM];
+    assert_eq!(used[..3], expected);
+    for id in [CRITICAL_AGILITY, GRENTHS_AURA, SAND_SHARDS] {
+        assert!(used.contains(&id), "{id}");
+    }
+    assert!(!used.contains(&DARK_ESCAPE));
+}
+
+#[test]
+fn trainer_only_starts_beside_a_target_on_the_isle() {
+    for (map, targets, why) in [
+        (UNDERWORLD, 2, "go to the Isle of the Nameless first"),
+        (ISLE, 0, "there is nothing to attack"),
+    ] {
+        let sim = on_isle(map, targets).start();
+        let run = play_on(&bot(TRAINER), &sim);
+        let Err(Error::Refused(text)) = &run.result else {
+            panic!("{why}: {:?}", run.result);
+        };
+        assert!(text.contains(why), "{text}");
+        assert_eq!(sim.commands(), []);
+    }
+}
+
+#[test]
+fn trainer_ends_well_on_the_isle_when_it_is_interrupted() {
+    for moment in [ms(2_000), ms(90_000)] {
+        let control = Control::new();
+        let button = control.clone();
+        let sim = on_isle(ISLE, 2).at(moment, move |_| button.stop()).start();
+        let run = play_with(&bot(TRAINER), &sim, control);
+        assert_eq!(run.result, Err(Error::Stopped));
+        assert!(now(&sim) < moment + ms(1_000));
+
+        let sim = on_isle(ISLE, 2).at(moment, |world| world.kill_player());
+        let sim = sim.start();
+        let error = play_on(&bot(TRAINER), &sim).error();
+        assert!(error.contains("the player died"), "{error}");
+        assert!(now(&sim) < moment + ms(5_000));
+    }
+}
+
+/// The trainer uses two other scripts, and its variants a third one.
+fn trainer_in_week(is_pantheon: bool) -> (Folder, PathBuf) {
+    let (folder, _) = in_week("missions/underworld", is_pantheon);
+    let source = bot(TRAINER);
+    let read = |end: &str| {
+        let name = format!("underworld_plains_trainer{end}");
+        (
+            name.clone(),
+            fs::read_to_string(source.with_file_name(name)).unwrap(),
+        )
+    };
+    let modules = ["realm", "underworld", "underworld_plains_trainer"];
+    let forget: String = modules.map(forget).concat();
+    for end in ["_realm.py", "_scroll.py"] {
+        let (name, text) = read(end);
+        folder.write(&name, &(forget.clone() + &text));
+    }
+    // Without forgetting anything: all have to share one realm.py
+    let underworld = fs::read_to_string(source.with_file_name("underworld.py")).unwrap();
+    folder.write("underworld.py", &underworld);
+    let (name, text) = read(".py");
+    folder.write(&name, &text);
+    let (name, text) = read(".json");
+    let bot = folder.write(&name, &text);
+    (folder, bot)
+}
+
+fn plains() -> Scenario {
+    let soul = gives(Npc::at(246., 7_177.), CHAMBER, Some(20), None);
+    let foe = |x, y, model| {
+        let foe = Foe::at(x, y).model(ModelId(model)).health(400).damage(1);
+        foe.drops(Stuff::gold(10))
+    };
+    // The models are those of UnderworldPlainsTrainer.au3
+    let inside = Map::explorable(UNDERWORLD, at(0., 6_600.))
+        .npc(soul)
+        .group(2, foe(-1_669., 10_631., 2389))
+        .group(2, foe(12_800., -11_000., 2376))
+        .group(2, foe(12_900., -9_000., 2377))
+        .group(4, foe(13_300., -10_400., 2380));
+    let player = fights_alone(Profession::Assassin)
+        .professions(Profession::Assassin, Some(Profession::Dervish));
+    let hero = Character::new().health(9_000).damage(20);
+    trainer_skills().into_iter().fold(
+        underworld(inside, player).hero(HeroId(24), hero),
+        Scenario::knows,
+    )
+}
+
+fn train_in_underworld(scenario: Scenario, control: Control) -> (Run, Sim) {
+    let (_folder, bot) = trainer_in_week(true);
+    let sim = scenario.start();
+    let run = play_variant(&bot, Some(IN_UNDERWORLD), &sim, control);
+    (run, sim)
+}
+
+#[test]
+fn trainer_runs_from_the_chamber_to_the_plains_and_kills_there() {
+    let (run, sim) = train_in_underworld(plains(), Control::new());
+    assert_eq!(run.result, Ok(()), "after {:?}", now(&sim));
+    assert_eq!(run.messages(Level::Warning), [""; 0]);
+    assert_eq!(answers(&sim), [0x85, 0x86, take(CHAMBER)]);
+    assert_eq!(is_dead(&sim), 10);
+    assert_eq!(run.steps().len(), 5);
+    assert_shadow_form_stays(&sim);
+    assert!(when_used(&sim, DARK_ESCAPE).len() >= 3);
+    // The spear while running and pulling, the scythe while fighting
+    let commands = sim.commands().into_iter().map(|(_, command)| command);
+    let mut sets: Vec<_> = commands
+        .filter_map(|command| match command {
+            Command::ChangeWeaponSet(set) => Some(set),
+            _ => None,
+        })
+        .collect();
+    sets.dedup();
+    let expected = [3, 4].map(|set| WeaponSet::new(set).unwrap());
+    assert_eq!(sets[..2], expected);
+    assert!(
+        sets.len() >= 8 && sets.last() == expected.last(),
+        "{sets:?}"
+    );
+}
+
+#[test]
+fn trainer_spends_nothing_when_it_refuses_to_enter() {
+    for (variant, why) in [
+        (IN_UNDERWORLD, "no Pantheon bonus week"),
+        (
+            "In the Underworld, with a scroll",
+            "there is no Passage Scroll",
+        ),
+    ] {
+        let (_folder, bot) = trainer_in_week(false);
+        let sim = plains().start();
+        let run = play_variant(&bot, Some(variant), &sim, Control::new());
+        let refused = matches!(&run.result, Err(Error::Refused(text)) if text.contains(why));
+        assert!(refused, "{:?}", run.result);
+        assert_eq!((gold(&sim), answers(&sim)), (5_000, vec![]));
+    }
+}
+
+#[test]
+fn trainer_ends_well_in_the_plains_when_it_is_interrupted() {
+    let (_, whole) = train_in_underworld(plains(), Control::new());
+    for part in [0.75, 0.9] {
+        let moment = now(&whole).mul_f64(part);
+        let control = Control::new();
+        let button = control.clone();
+        let stopped = plains().at(moment, move |_| button.stop());
+        let (run, sim) = train_in_underworld(stopped, control);
+        assert_eq!(run.result, Err(Error::Stopped));
+        assert!(now(&sim) < moment + ms(1_000));
+
+        let dies = plains().at(moment, |world| world.kill_player());
+        let (run, sim) = train_in_underworld(dies, Control::new());
+        let error = run.error();
+        assert!(error.contains("the player died"), "{moment:?}: {error}");
+        assert_eq!(map_of(&sim), TEMPLE_OF_THE_AGES);
+    }
 }
