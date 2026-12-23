@@ -161,6 +161,8 @@ pub struct CommandAddresses {
 
     /// The variable that leads to the functions for the messages of the server.
     pub server: Address,
+    /// Tells how high the ground is at a point.
+    pub height: Address,
 }
 
 /// Turns found places into addresses and notes what is missing.
@@ -394,6 +396,7 @@ impl<'a> Resolver<'a> {
             chat_log_return: self.place("ChatLogReturn", "ChatLog", 0x5),
 
             server: self.pointer("ServerMessages", "ServerMessages", 0),
+            height: self.call("Height", "Height", 0),
         }
     }
 }

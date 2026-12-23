@@ -557,7 +557,14 @@ impl World {
             Some((ground, _)) => Some(ground),
             None => old.filter(|_| known.is_none()),
         };
-        if let Some(ground) = new.filter(|new| known.as_ref() != Some(*new)) {
+        // A file from before there were heights says nothing new
+        let is_new = |new: &&Ground| match &known {
+            Some(known) if new.heights.is_empty() => {
+                (&new.pieces, &new.links, &new.exits) != (&known.pieces, &known.links, &known.exits)
+            }
+            known => known.as_ref() != Some(*new),
+        };
+        if let Some(ground) = new.filter(is_new) {
             maps::write_ground(&self.db, map, name, ground).said()?;
             self.new_ground.insert(map);
             // So that it is told, also of a town without foes

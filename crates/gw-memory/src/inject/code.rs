@@ -66,6 +66,8 @@ pub(super) struct Handlers {
     pub trade: trade::Handlers,
     /// Not a handler: the hook of the drawing leads here.
     pub drawing: u32,
+    /// Not a handler: each one ends by a jump to this.
+    pub end: u32,
 }
 
 /// What the code needs of the game. Without the address of its function, a handler does nothing: no command goes there, see
@@ -225,6 +227,7 @@ fn build(places: &Places, game: &Game) -> Result<(Vec<u8>, Handlers), IcedError>
         ui_message: code.label_ip(&ui_message)? as u32,
         trade,
         drawing: code.label_ip(&drawing)? as u32,
+        end: code.label_ip(&command_return)? as u32,
     };
     Ok((code.inner.code_buffer, handlers))
 }

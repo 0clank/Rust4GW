@@ -13,7 +13,8 @@ use gw_core::{
 };
 use gw_memory::inject::{
     AskedName, ClickedAnswers, CodeMemory, DialogHook, DialogMessages, DialogText, EncodedName,
-    Entry, FightHook, FightPacket, Hook, HookAddresses, InjectError, ShopMessage, WhisperHook,
+    Entry, FightHook, FightPacket, HeightAsker, Hook, HookAddresses, InjectError, ShopMessage,
+    WhisperHook,
 };
 use gw_memory::scan::ReadingAddresses;
 use gw_memory::{Memory, MemoryError};
@@ -39,6 +40,8 @@ pub struct GameClient<M> {
     hook: RefCell<HookState>,
     /// `None` until somebody asks for the dialogs.
     dialogs: RefCell<Option<Result<DialogHook>>>,
+    /// `None` until somebody asks for the first height.
+    heights: RefCell<Option<std::result::Result<HeightAsker, InjectError>>>,
     /// What the game was asked for, and what it has said.
     names: RefCell<BTreeMap<EncodedName, NameState>>,
 }
@@ -86,6 +89,7 @@ impl<M: Memory> GameClient<M> {
             for_commands,
             hook: RefCell::new(HookState::Unused),
             dialogs: RefCell::new(None),
+            heights: RefCell::new(None),
             names: RefCell::default(),
         }
     }
@@ -449,6 +453,36 @@ impl<M: CodeMemory> Game for GameClient<M> {
 
     fn walkable_mark(&self) -> Result<WalkableMark> {
         self.read_walkable_mark()
+    }
+
+    fn ask_heights(&self, points: &[(Position, u32)]) -> Result<()> {
+        // There the game has no ground to ask for
+        self.check_loaded()?;
+        let points: Vec<_> = points
+            .iter()
+            .map(|(at, plane)| (at.x, at.y, *plane))
+            .collect();
+        self.with_hook(|hook| {
+            let mut heights = self.heights.borrow_mut();
+            // Not tried again: each try could leave memory in the game
+            let asker = heights.get_or_insert_with(|| {
+                HeightAsker::install(&self.memory, hook, &self.for_commands.height)
+            });
+            match asker {
+                Ok(asker) => asker.ask(&self.memory, hook, &points),
+                Err(error) => Err(error.clone()),
+            }
+        })
+    }
+
+    fn heights(&self) -> Result<Option<Vec<Option<f32>>>> {
+        match &*self.heights.borrow() {
+            Some(Ok(asker)) => {
+                let heights = asker.answer(&self.memory);
+                heights.map_err(unreadable("the heights of the ground"))
+            }
+            _ => Ok(None),
+        }
     }
 
     fn build(&self, of: Member) -> Result<Build> {

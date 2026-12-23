@@ -11,6 +11,7 @@ mod dialogs;
 mod drawing;
 mod entry;
 mod fights;
+mod heights;
 #[cfg(test)]
 mod tests;
 mod trade;
@@ -22,6 +23,7 @@ pub use dialogs::{
 };
 pub use entry::Entry;
 pub use fights::{FightHook, FightPacket, FightPackets};
+pub use heights::HeightAsker;
 pub use trade::TradeAddresses;
 pub use whispers::WhisperHook;
 
@@ -160,6 +162,8 @@ pub struct HookAddresses {
     pub chat_log: Address,
     /// Only to record fights: the variable that leads to the functions for the messages of the server.
     pub server: Address,
+    /// Only to record the ground: the function that tells how high it is at a point.
+    pub height: Address,
 }
 
 impl HookAddresses {
@@ -190,6 +194,7 @@ impl HookAddresses {
             drawing_return: commands.rendering_mod_return.clone(),
             chat_log: commands.chat_log_start.clone(),
             server: commands.server.clone(),
+            height: commands.height.clone(),
         }
     }
 
@@ -212,6 +217,7 @@ impl HookAddresses {
             &self.drawing_return,
             &self.chat_log,
             &self.server,
+            &self.height,
         ];
         let all = self.for_all().into_iter().chain(self.for_packets());
         all.chain(functions)
@@ -262,6 +268,8 @@ impl HookAddresses {
             Handler::UiMessage => {
                 self.dialogs.ui_message.get()?;
             }
+            // It was found before there was this code
+            Handler::Own(_) => {}
             Handler::Trade(handler) => {
                 for address in self.trade.needed(handler) {
                     address.get()?;

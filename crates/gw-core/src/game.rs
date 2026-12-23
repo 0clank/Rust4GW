@@ -6,8 +6,9 @@ use std::time::Duration;
 use crate::{
     ActiveEffect, Agent, AgentId, AreaInfo, AttributeId, Bag, BagIndex, Build, Command, Completion,
     DialogAnswers, DialogWindow, ExactDistrict, Explored, FightNews, Gold, HeroIndex, HeroItems,
-    Item, Maintained, MapEdges, MapId, MapSet, Member, ModelId, Named, Party, Quest, QuestId,
-    Quote, Result, Session, ShopNews, Skill, SkillId, Skillbar, TitleId, Walkable, WalkableMark,
+    Item, Maintained, MapEdges, MapId, MapSet, Member, ModelId, Named, Party, Position, Quest,
+    QuestId, Quote, Result, Session, ShopNews, Skill, SkillId, Skillbar, TitleId, Walkable,
+    WalkableMark,
 };
 
 /// One game client, real or simulated.
@@ -85,6 +86,14 @@ pub trait Game: Send {
 
     /// Another one means that the walkable ground has changed: another map, or a door that opened.
     fn walkable_mark(&self) -> Result<WalkableMark>;
+
+    /// Asks how high the ground is at some points, each on its plane: at most [`crate::MOST_HEIGHTS`]. For recording. The answer
+    /// comes a moment later, see [`Game::heights`], and not at all if a map loads meanwhile.
+    fn ask_heights(&self, points: &[(Position, u32)]) -> Result<()>;
+
+    /// The answer to the last [`Game::ask_heights`], in the order of the points. More is higher. `None` if it has not come yet.
+    /// Where the plane has no ground, there is no height.
+    fn heights(&self) -> Result<Option<Vec<Option<f32>>>>;
 
     /// Professions, attribute points and skills. Heroes of other players have none that can be read.
     fn build(&self, of: Member) -> Result<Build>;

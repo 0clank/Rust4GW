@@ -60,7 +60,8 @@ To hear the server, a recording changes a table in the game, which stays so unti
 like one.
 
 The walkable ground of a map is written 3 s after it has loaded, as `logs/ground/<number> <name>.json`, if there is no such file yet, also in
-towns and outposts. A mission with the number of its outpost takes the place of it, because its ground can be another. The file has the pieces, which of them are linked, and the ways out. To have it written again, delete the file and visit the map while recording.
+towns and outposts. A mission with the number of its outpost takes the place of it, because its ground can be another. The file has the pieces, which of them are linked, and the ways out. A few seconds later it is written again with
+`heights`: for each piece, points in rows at most 150 apart, from its upper side to the lower one and from left to right. More is higher, and `null` is a place where the game knows no height. A file without heights gets them at the next visit. To have it written again, delete the file and visit the map while recording.
 It goes into the database together with a recording of that map, by hand like everything. Then the file can go: the ground stays in
 the database, about 290 KB for a map like Wajjun Bazaar.
 
@@ -90,6 +91,7 @@ only write to `logs`, and somebody adds a recording by hand, see below. The tabl
 | `spawn_kind`, `spawn_size`, `spawn_point` | How many of each kind a group had, because the game can choose others each time, how many foes in how many visits, and its patrol until a fight begins. Nothing after the pull is kept |
 | `seen_foe`, `seen_stats`, `seen_value`, `seen_skill` | What was measured of a foe, with its own numbers for each map, mode and level, because the same foe can be stronger elsewhere: maximum health, attack time, speed in a fight and on patrol, the distance at which it notices the party, how its attacks ended and how much they took from the player, and its skills with how often and how soon again. `measure` explains each number |
 | `ground_piece`, `ground_link`, `ground_exit` | The walkable ground of a map, as pieces with walls on their left and right. From the file in `logs/ground` |
+| `ground_height` | How high each piece is, as in `heights` of the file. Empty for maps that were recorded before there were heights |
 | `visit`, `npc_visit` | Which stays on a map are in already, so that none counts twice. What each visit was like is in `logs/visits`, see below |
 | `npc`, `npc_page`, `npc_offer`, `npc_ware`, `quest` | All NPCs, also in outposts: name, model, level, place, each page of the dialog that somebody has opened, with the numbers that a bot sends as answers and the quests they are about, and what they sell. The prices are the lowest and the highest gold that was asked for `pieces` of it. Merchants sell for twice the value. Collectors and crafters want items and materials, which the game does not tell here, so they have no price: look at the text |
 | `foe` and those that begin with `foe_` | What the wiki says about a foe: levels, armor, attributes, skills, weaknesses and where it is. `seen_foe.foe` leads to it |

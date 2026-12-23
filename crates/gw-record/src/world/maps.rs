@@ -6,7 +6,7 @@ use rusqlite::{Connection, Params};
 
 use super::db::{self, Sql, all, one, put};
 use super::{Group, GroupKind, KnownPlace, MapSeen, Point, Spawn, Visit};
-use crate::entry::Ground;
+use crate::entry::{Ground, Heights};
 
 fn point(row: &rusqlite::Row<'_>) -> Sql<Point> {
     Ok((row.get("x")?, row.get("y")?))
@@ -175,10 +175,20 @@ pub(super) fn ground(db: &Connection, map: u32) -> Sql<Option<Ground>> {
     let links = all(db, sql, [map], |row| Ok((row.get(0)?, row.get(1)?)))?;
     let sql = "SELECT x, y FROM ground_exit WHERE map = ? ORDER BY place";
     let exits = all(db, sql, [map], point)?;
+    let sql = "SELECT columns, heights FROM ground_height WHERE map = ? ORDER BY piece";
+    let heights = all(db, sql, [map], |row| {
+        let heights: String = row.get(1)?;
+        Ok(Heights {
+            columns: row.get(0)?,
+            // The table takes nothing but JSON
+            all: serde_json::from_str(&heights).unwrap_or_default(),
+        })
+    })?;
     Ok(Some(Ground {
         pieces,
         links,
         exits,
+        heights,
     }))
 }
 
@@ -199,6 +209,11 @@ pub(super) fn write_ground(
             map, place, plane, top[0], top[1], top[2], bottom[0], bottom[1], bottom[2],
         );
         put(db, sql, values)?;
+    }
+    for (piece, it) in ground.heights.iter().enumerate() {
+        let heights = serde_json::json!(it.all).to_string();
+        let sql = "INSERT INTO ground_height VALUES (?, ?, ?, ?)";
+        put(db, sql, (map, piece, it.columns, heights))?;
     }
     for (piece, other) in &ground.links {
         let sql = "INSERT INTO ground_link VALUES (?, ?, ?) ON CONFLICT DO NOTHING";
