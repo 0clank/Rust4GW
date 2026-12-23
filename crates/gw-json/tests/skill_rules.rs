@@ -61,16 +61,48 @@ fn assassin(skills: &str) -> String {
     )
 }
 
+/// Nobody has them on a bar where the engine fights.
+fn is_left_out(name: &str) -> bool {
+    // PvP versions, and those of characters in the story
+    let is_version = ["(PvP)", "(Togo)", "(Gwen)", "(Saul D'Alessio)"]
+        .iter()
+        .any(|end| name.ends_with(end));
+    // Only lent out for one mission, or for the snowball fight at Wintersday
+    let lent = [
+        "Star Strike",
+        "Star Shine",
+        "Star Servant",
+        "Storm of Swords",
+        "Celestial Stance",
+        "Celestial Haste",
+        "Celestial Storm",
+        "Celestial Summoning",
+        "Ice Breaker",
+        "Icicles",
+        "Jack Frost",
+        "Holiday Blues",
+        "Blinding Snow",
+        "Flurry of Ice",
+        "Avatar of Dwayna (snow fighting skill)",
+        "Avatar of Grenth (snow fighting skill)",
+        // Nothing was found about these
+        "\"Let's Get 'Em!\"",
+        "Soul Ignition",
+        "Dragon Empire Rage",
+        "Call to the Spirit Realm",
+    ];
+    is_version || lent.contains(&name)
+}
+
 #[test]
 fn the_files_that_come_with_the_program_have_no_mistakes() {
     let (book, problems) = load(&shipped());
     assert_eq!(problems, Vec::<String>::new());
-    // PvP versions are never on a bar outside of PvP. Star Strike is only lent out, for one mission
-    let is_left_out = |name: &str| name.ends_with("(PvP)") || name == "Star Strike";
-    let missing: Vec<_> = of_profession(Profession::Assassin)
-        .filter(|(id, _)| !book.has_rule(*id))
+    let missing: Vec<_> = Profession::ALL
+        .into_iter()
+        .flat_map(of_profession)
+        .filter(|(id, name)| !book.has_rule(*id) && !is_left_out(name))
         .map(|(_, name)| name)
-        .filter(|name| !is_left_out(name))
         .collect();
     assert_eq!(missing, Vec::<&str>::new());
 }
