@@ -58,6 +58,32 @@ impl Allegiance {
     }
 }
 
+/// The dagger attack that last hit an agent: the combo point that the next one needs.
+///
+/// The game shows it for about 15 seconds, and each player has their own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Strike {
+    Lead,
+    OffHand,
+    Dual,
+    /// Not one of the numbers that are known.
+    Other(u8),
+}
+
+impl Strike {
+    /// `None` for 0, which is no combo point.
+    // GWA2_Assembly.au3: LastStrike of $AGENT_STRUCT_TEMPLATE. The original never uses it. The numbers are to be checked in the game
+    pub fn from_id(id: u8) -> Option<Self> {
+        match id {
+            0 => None,
+            1 => Some(Self::Lead),
+            2 => Some(Self::OffHand),
+            3 => Some(Self::Dual),
+            other => Some(Self::Other(other)),
+        }
+    }
+}
+
 /// An agent as it was when it was read.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Agent {
@@ -103,9 +129,18 @@ pub struct Agent {
     /// Kind of its weapon, as the game has it. 0 while it carries a bundle.
     // CampaignStory.au3: CampaignStoryHasBundle
     pub weapon_type: u32,
+    /// The combo point of the player on it.
+    pub last_strike: Option<Strike>,
 }
 
 impl Agent {
+    // Utils-Agents.au3: GetIsBleeding, GetHasCondition, GetHasDeepWound, GetIsPoisoned, GetIsEnchanted, GetHasHex
+    pub const EFFECT_BLEEDING: u32 = 0x1;
+    pub const EFFECT_CONDITION: u32 = 0x2;
+    pub const EFFECT_DEEP_WOUND: u32 = 0x20;
+    pub const EFFECT_POISONED: u32 = 0x40;
+    pub const EFFECT_ENCHANTED: u32 = 0x80;
+    pub const EFFECT_HEX: u32 = 0x800;
     // Utils-Agents.au3: GetIsDead
     pub const EFFECT_DEAD: u32 = 0x10;
     // Utils-Agents.au3: GetIsBoss
@@ -149,12 +184,18 @@ impl Agent {
             gadget: 0,
             login_number: 0,
             weapon_type: 0,
+            last_strike: None,
         }
     }
 
     /// The game says it is dead. Foes can also be at 0 health for a moment before that.
     pub fn is_dead(&self) -> bool {
         self.effects & Self::EFFECT_DEAD != 0
+    }
+
+    /// Has one of the effects that the constants of [`Agent`] name.
+    pub fn has_effect(&self, effect: u32) -> bool {
+        self.effects & effect != 0
     }
 
     pub fn is_moving(&self) -> bool {
