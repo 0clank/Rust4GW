@@ -153,6 +153,7 @@ and in the README of the original.
 | BoneBuyer, DustBuyer, FeatherBuyer, GraniteBuyer, IronBuyer, BuyAll | Buy materials from the trader | JSON | yes, each | own | - | ported, in `bots/utilities` |
 | ConsetBuyer | Buys the materials for consets. Crafting never worked | script | yes | no | - | ported, in `bots/utilities` as `buy_conset_materials`, with a limit for the gold. Without the crafting, as nothing in the original shows how it should be |
 | Vanquish and Visit NPCs | Kills all foes of an area, visits its NPCs and records what they say and sell | script | yes | yes | - | not in the original, in `bots/utilities`, not tried in the game |
+| Test NPC Recording | Visits up to 8 NPCs in Shing Jea Monastery, to see whether names, dialogs and prices arrive | script | yes | no | - | not in the original, in `bots/utilities`, not tried in the game |
 | Follower | Follows another player and fights | script | yes | yes | - | ported, in `bots/utilities` |
 | AutoVanquish, AutoExplore | Clear or walk through any area without a list of points | JSON | yes | own | - | ported, in `bots/auto` |
 | AutoSweep | The area search that the two above, EliteTomes and TitleTour use | program | only its map dump | own | - | ported, as the action `sweep`. Scripts have it as `gw.fight.sweep`, which can be ended early. Uncovering the world map is a loop in `title_tour.py` with `gw.world.place_to_uncover`. Without its text pictures of the map |
