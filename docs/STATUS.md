@@ -29,8 +29,8 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 | P3 Quests, additions to the format, Jade Brotherhood, Kournans, Deldrimor, Tunnels, Voltaic, buyers | merged, not tried in the game | `main` | |
 | P4 Corsairs, Skrees, Kappa, Vaettirs | merged, not tried in the game | `main` | |
 | P5 `/stuck`, title points, Raptors, Feathers, Cathedral of Flames | merged, not tried in the game | `main` | |
-| P6 Area search, Auto Vanquish, Auto Explore | running | `p6-sweep` | |
-| P7 Pongmei, WarSupplyKeiran, SpiritSlaves | running | `p7-scripts` | |
+| P6 Area search, Auto Vanquish, Auto Explore | waits until the first commands are tried in the game | | |
+| P7 Pongmei, WarSupplyKeiran, SpiritSlaves | waits until the first commands are tried in the game | | |
 | P1 Python module, farm Minotaurs | merged, not tried in the game or on Windows | `main` | |
 
 ## Gates
