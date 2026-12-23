@@ -895,6 +895,8 @@ pub struct Npc {
     pub(crate) model: ModelId,
     pub(crate) answers: Vec<(DialogId, Answer)>,
     pub(crate) texts: Vec<(DialogId, String)>,
+    pub(crate) name: Option<String>,
+    pub(crate) says: Option<String>,
     pub(crate) takes: Option<Faction>,
     pub(crate) gives: Option<Stuff>,
     pub(crate) shop: Shop,
@@ -919,6 +921,8 @@ impl Npc {
             model: ModelId(0),
             answers: Vec::new(),
             texts: Vec::new(),
+            name: None,
+            says: None,
             takes: None,
             gives: None,
             shop: Shop::None,
@@ -927,6 +931,17 @@ impl Npc {
 
     pub fn model(mut self, model: ModelId) -> Self {
         self.model = model;
+        self
+    }
+
+    pub fn name(mut self, name: &str) -> Self {
+        self.name = Some(name.to_owned());
+        self
+    }
+
+    /// The text of its first dialog window.
+    pub fn says(mut self, text: &str) -> Self {
+        self.says = Some(text.to_owned());
         self
     }
 

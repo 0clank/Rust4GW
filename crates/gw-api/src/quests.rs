@@ -1,8 +1,8 @@
 //! The quest log, and what the NPC offers that the player talks to.
 
 use gw_core::{
-    Command, DialogAnswers, DialogId, DialogOffer, DialogWindow, Error, Quest, QuestId, Result,
-    Session,
+    AgentId, Command, DialogAnswers, DialogId, DialogOffer, DialogWindow, Error, Quest, QuestId,
+    Result, Session,
 };
 use gw_memory::Memory;
 use gw_memory::inject::{DialogPart, DialogText};
@@ -61,6 +61,8 @@ impl<M: Memory> GameClient<M> {
         };
         let mut window = DialogWindow {
             messages: messages.count,
+            npc: None,
+            text: None,
             offers: Vec::new(),
             complete: true,
         };
@@ -72,7 +74,13 @@ impl<M: Memory> GameClient<M> {
             };
             match message.what {
                 DialogPart::Closed => {}
-                DialogPart::Opened => window.offers.extend(links(&text.unwrap_or_default())),
+                DialogPart::Opened { agent } => {
+                    window.npc = Some(AgentId(agent));
+                    window
+                        .offers
+                        .extend(links(text.as_deref().unwrap_or_default()));
+                    window.text = text.map(|text| without_tags(&with_lines(&text)));
+                }
                 DialogPart::Option { id } => window.offers.push(DialogOffer {
                     id: DialogId(id),
                     text: text.map(|text| without_tags(&text)),
@@ -101,8 +109,13 @@ fn links(text: &str) -> Vec<DialogOffer> {
     found
 }
 
+/// The game has tags for line breaks and paragraphs.
+fn with_lines(text: &str) -> String {
+    text.replace("<brk>", "\n").replace("<p>", "\n")
+}
+
 /// Without what the game has in it for colours and the like.
-fn without_tags(text: &str) -> String {
+pub(crate) fn without_tags(text: &str) -> String {
     let mut result = String::new();
     let mut rest = text;
     while let Some((before, tag)) = rest.split_once('<') {

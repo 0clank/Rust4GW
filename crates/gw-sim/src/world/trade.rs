@@ -105,6 +105,7 @@ impl World {
                     price,
                 };
                 self.trade.quote = Some((deal, quote));
+                self.note_price(item, price);
                 Ok(())
             }
             Command::AcceptPrice(deal) => {
@@ -219,8 +220,13 @@ impl World {
     pub(crate) fn read_wares(&self) -> gw_core::Result<Vec<Item>> {
         self.check(Value::Wares)?;
         self.check_loaded(None)?;
-        let Shop::Merchant(wares) = self.shop() else {
-            return Ok(Vec::new());
+        let wares = match self.shop() {
+            Shop::None => return Ok(Vec::new()),
+            Shop::Merchant(wares) => wares,
+            Shop::Trader(prices) | Shop::MaterialTrader(prices) => {
+                let ware = |model: &ModelId| Item::new(ItemId(FIRST_WARE + model.0), *model);
+                return Ok(prices.iter().map(|(model, _)| ware(model)).collect());
+            }
         };
         let wares = (FIRST_WARE..).zip(wares).map(|(id, stuff)| Item {
             id: ItemId(id),

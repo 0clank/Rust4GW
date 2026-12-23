@@ -1,21 +1,24 @@
 //! A game client that bots can play: the `Game` trait on the real game.
 
 use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 use gw_core::{
     ActiveEffect, Agent, AgentId, AreaInfo, AttributeId, Bag, BagIndex, Build, Command, Completion,
     DialogAnswers, DialogWindow, Error, ExactDistrict, Explored, Factions, FightMessage, FightNews,
-    Game, Gold, HeroIndex, HeroItems, Item, Maintained, MapEdges, MapId, MapSet, MapState, Member,
-    ModelId, Party, Quest, Quote, Result, Skill, SkillId, Skillbar, TitleId, Told, Vanquish,
-    Walkable, WalkableMark,
+    Game, Gold, HeroIndex, HeroItems, Item, ItemId, Maintained, MapEdges, MapId, MapSet, MapState,
+    Member, ModelId, Named, Party, Quest, Quote, Result, ShopEvent, ShopKind, ShopNews, Skill,
+    SkillId, Skillbar, TitleId, Told, Vanquish, Walkable, WalkableMark,
 };
 use gw_memory::inject::{
-    ClickedAnswers, CodeMemory, DialogHook, DialogMessages, Entry, FightHook, FightPacket, Hook,
-    HookAddresses, InjectError, WhisperHook,
+    AskedName, ClickedAnswers, CodeMemory, DialogHook, DialogMessages, DialogText, EncodedName,
+    Entry, FightHook, FightPacket, Hook, HookAddresses, InjectError, ShopMessage, WhisperHook,
 };
 use gw_memory::scan::ReadingAddresses;
 use gw_memory::{Memory, MemoryError};
+
+use crate::quests::without_tags;
 
 /// Somebody uses a skill on somebody.
 // Py4GW_Reforged_Native, include/GW/common/stoc.h: effect_on_target
@@ -36,6 +39,13 @@ pub struct GameClient<M> {
     hook: RefCell<HookState>,
     /// `None` until somebody asks for the dialogs.
     dialogs: RefCell<Option<Result<DialogHook>>>,
+    /// What the game was asked for, and what it has said.
+    names: RefCell<BTreeMap<EncodedName, NameState>>,
+}
+
+enum NameState {
+    Asked(AskedName),
+    Known(String),
 }
 
 /// The way for commands into the game.
@@ -76,6 +86,7 @@ impl<M: Memory> GameClient<M> {
             for_commands,
             hook: RefCell::new(HookState::Unused),
             dialogs: RefCell::new(None),
+            names: RefCell::default(),
         }
     }
 
@@ -138,6 +149,49 @@ impl<M: Memory> GameClient<M> {
             }
             Some(Err(_)) | None => Ok(None),
         }
+    }
+
+    /// `None` until somebody watches the dialogs, because the same hook asks for names.
+    fn read_name(&self, of: Named) -> Result<Option<String>> {
+        let dialogs = self.dialogs.borrow();
+        let Some(Ok(hook)) = &*dialogs else {
+            return Ok(None);
+        };
+        self.check_loaded()?;
+        let read = || -> MemoryResult<_> {
+            let address = match of {
+                Named::Agent(agent) => self.name_of_agent(agent)?,
+                Named::Item(item) => self.name_of_item(item)?,
+            };
+            let Some(address) = address else {
+                return Ok(None);
+            };
+            let Some(name) = EncodedName::read(&self.memory, address)? else {
+                return Ok(None);
+            };
+            let mut names = self.names.borrow_mut();
+            match names.get(&name) {
+                Some(NameState::Known(text)) => return Ok(Some(text.clone())),
+                Some(NameState::Asked(asked)) => {
+                    match hook.answer(&self.memory, &name, *asked)? {
+                        DialogText::Pending => return Ok(None),
+                        DialogText::Known(text) => {
+                            let text = without_tags(&text);
+                            names.insert(name, NameState::Known(text.clone()));
+                            return Ok(Some(text));
+                        }
+                        // Another name has its place, so it has to be asked for again
+                        DialogText::Unknown => {}
+                    }
+                }
+                None => {}
+            }
+            if let Some(asked) = hook.ask(&self.memory, &name)? {
+                names.insert(name, NameState::Asked(asked));
+            }
+            Ok(None)
+        };
+        read().map_err(unreadable("a name"))
     }
 
     /// Reads the value at the end of a chain that begins at the base pointer.
@@ -424,6 +478,33 @@ impl<M: CodeMemory> Game for GameClient<M> {
 
     fn instance_time(&self) -> Result<Duration> {
         self.read_instance_time()
+    }
+
+    fn name(&self, of: Named) -> Result<Option<String>> {
+        self.read_name(of)
+    }
+
+    fn shop_news(&self, after: u32) -> Result<Option<ShopNews>> {
+        let dialogs = self.dialogs.borrow();
+        let Some(Ok(hook)) = &*dialogs else {
+            return Ok(None);
+        };
+        let news = hook.shops(&self.memory, after);
+        let news = news.map_err(unreadable("the shops"))?;
+        let events = news.last.into_iter().map(|message| match message {
+            ShopMessage::Opened { agent, kind } => ShopEvent::Opened {
+                npc: AgentId(agent),
+                kind: ShopKind::from_id(kind),
+            },
+            ShopMessage::Price { item, price } => ShopEvent::Price {
+                item: ItemId(item),
+                price,
+            },
+        });
+        Ok(Some(ShopNews {
+            count: news.count,
+            all: events.collect(),
+        }))
     }
 
     fn whispers(&self) -> Result<Option<u32>> {

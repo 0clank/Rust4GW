@@ -42,6 +42,7 @@ mod item {
     pub const VALUE: usize = 36;
     pub const INTERACTION: usize = 40;
     pub const MODEL_ID: usize = 44;
+    pub const NAME_ENC: usize = 52;
     pub const NAME_STRING: usize = 56;
     pub const IS_MATERIAL_SALVAGEABLE: usize = 74;
     pub const QUANTITY: usize = 76;
@@ -162,6 +163,20 @@ impl<M: Memory> GameClient<M> {
             }
         }
         Ok(result)
+    }
+
+    /// Where the name of an item is, in the code of the game.
+    pub(crate) fn name_of_item(&self, id: ItemId) -> MemoryResult<Option<u32>> {
+        if id.0 == 0 || id.0 > MOST_ITEMS {
+            return Ok(None);
+        }
+        let pointer = self.read_chain(&[0, 0x18, 0x40, 0xB8, 4 * id.0])?;
+        if pointer == 0 {
+            return Ok(None);
+        }
+        let raw = self.read_raw::<{ item::SIZE_USED }>(pointer)?;
+        let name = raw.u32(item::NAME_ENC);
+        Ok((name != 0 && raw.u32(item::ID) == id.0).then_some(name))
     }
 
     /// The first of all items that fits.

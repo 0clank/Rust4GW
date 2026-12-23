@@ -90,6 +90,40 @@ impl<M: Memory> GameClient<M> {
         Ok(Profession::from_id(profession))
     }
 
+    /// Where the name of an NPC or a foe is, in the code of the game. `None` for players, and if there is none.
+    // Py4GW_Reforged_Native: src/GW/agent/agent_methods.cpp GetAgentEncName, include/GW/context/world.h agent_infos,
+    // include/GW/context/agent.h AgentInfo, include/GW/context/npc.h NPC. The original has no names of agents
+    pub(crate) fn name_of_agent(&self, id: AgentId) -> MemoryResult<Option<u32>> {
+        const INFO_SIZE: u32 = 0x38;
+        const INFO_NAME: u32 = 0x34;
+        const KIND_SIZE: u32 = 0x30;
+        const KIND_NAME: u32 = 0x20;
+        let Some(pointer) = self.agent_pointer(id)? else {
+            return Ok(None);
+        };
+        let Some(agent) = self.agent_at(pointer, id)? else {
+            return Ok(None);
+        };
+        if agent.kind != AgentKind::Living || agent.login_number != 0 {
+            return Ok(None);
+        }
+        // Its own name comes before that of its kind
+        if id.0 < self.read_chain(&[0, 0x18, 0x2C, 0x7D4])? {
+            let place = INFO_SIZE * id.0 + INFO_NAME;
+            let own = self.read_chain(&[0, 0x18, 0x2C, 0x7CC, place])?;
+            if own != 0 {
+                return Ok(Some(own));
+            }
+        }
+        let kind = agent.model.0 & 0xFFFF;
+        if kind == 0 || kind >= self.read_chain(&[0, 0x18, 0x2C, 0x804])? {
+            return Ok(None);
+        }
+        let place = KIND_SIZE * kind + KIND_NAME;
+        let name = self.read_chain(&[0, 0x18, 0x2C, 0x7FC, place])?;
+        Ok((name != 0).then_some(name))
+    }
+
     // GWA2.au3: GetAgentByID
     pub(crate) fn read_agent(&self, id: AgentId) -> Result<Option<Agent>> {
         if self.loaded_player()?.is_none() {
@@ -367,5 +401,35 @@ mod tests {
         assert_eq!(game.client().target(), Ok(None));
         game.set(FakeGame::TARGET, 5);
         assert_eq!(game.client().target(), Ok(Some(FOE)));
+    }
+
+    #[test]
+    fn an_npc_has_its_own_name_or_that_of_its_kind_and_a_player_has_none() {
+        const NAMES: u32 = 0x32_0000;
+        const KINDS: u32 = 0x33_0000;
+        let game = FakeGame::new();
+        let npc = |login: u32| {
+            let mut npc = FakeGame::agent(FOE, 0xDB, (0.0, 0.0));
+            put(&mut npc, 244, 3u16.to_le_bytes());
+            put(&mut npc, 388, login.to_le_bytes());
+            npc
+        };
+        game.place(FOE, npc(0));
+        let client = game.client();
+        assert_eq!(client.name_of_agent(FOE), Ok(None));
+        // Four kinds with 0x30 bytes each, and their names at 0x20
+        game.add(KINDS, &[0; 4 * 0x30]);
+        game.set(KINDS + 3 * 0x30 + 0x20, 0x111);
+        game.set(FakeGame::WORLD + 0x7FC, KINDS);
+        game.set(FakeGame::WORLD + 0x804, 4);
+        assert_eq!(client.name_of_agent(FOE), Ok(Some(0x111)));
+        // Six agents with 0x38 bytes each, and their names at 0x34
+        game.add(NAMES, &[0; 6 * 0x38]);
+        game.set(NAMES + 5 * 0x38 + 0x34, 0x222);
+        game.set(FakeGame::WORLD + 0x7CC, NAMES);
+        game.set(FakeGame::WORLD + 0x7D4, 6);
+        assert_eq!(client.name_of_agent(FOE), Ok(Some(0x222)));
+        game.place(FOE, npc(9));
+        assert_eq!(client.name_of_agent(FOE), Ok(None));
     }
 }

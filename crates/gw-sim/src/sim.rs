@@ -7,8 +7,8 @@ use gw_core::{
     ActiveEffect, Agent, AgentId, AreaInfo, AttributeId, Bag, BagIndex, Build, Command, Completion,
     DialogAnswers, DialogWindow, ExactDistrict, Explored, Factions, FightNews, Game, Gold,
     HeroIndex, HeroItems, Item, Maintained, MapEdges, MapId, MapSet, MapState, Member, ModelId,
-    Party, Quest, Quote, Result, Skill, SkillId, Skillbar, TitleId, Vanquish, Walkable,
-    WalkableMark,
+    Named, Party, Quest, Quote, Result, ShopNews, Skill, SkillId, Skillbar, TitleId, Vanquish,
+    Walkable, WalkableMark,
 };
 
 use crate::world::{Entry, Happened, World};
@@ -195,6 +195,14 @@ impl Game for Sim {
 
     fn answers(&self) -> Result<Option<DialogAnswers>> {
         self.lock().read_answers()
+    }
+
+    fn name(&self, of: Named) -> Result<Option<String>> {
+        self.lock().read_name(of)
+    }
+
+    fn shop_news(&self, after: u32) -> Result<Option<ShopNews>> {
+        self.lock().read_shop_news(after)
     }
 
     fn bag(&self, index: BagIndex) -> Result<Option<Bag>> {
