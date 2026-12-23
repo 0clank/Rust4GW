@@ -167,7 +167,7 @@ chose to go straight to a first bot, `bots/farms/first_try.json`, which uses ski
 
 First run of a bot, on b0496a9, with Augury Rock as its start: travelling there failed three times and the run ended with a message.
 Not yet known whether the outpost was not unlocked or the travel command does not work. The user also changed the character in
-the middle of the run, and **the bot went on with the other character. It has to stop there.**
+the middle of the run, and the bot went on with the other character. Corrected: such a run now ends.
 
 ## Only the game can show
 
