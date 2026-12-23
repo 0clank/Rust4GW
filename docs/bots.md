@@ -9,8 +9,8 @@ Of this list, only the vanquish of Ferndale has been played in the game with the
 | | Files |
 |---|---|
 | JSON, ported | 20 |
-| Script, ported | 21 |
-| Script, open | 42 |
+| Script, ported | 22 |
+| Script, open | 41 |
 | Part of the program, ported | 3 |
 | Part of the program, open | 1 |
 | Obsolete | 14 |
@@ -138,7 +138,7 @@ All are scripts: they time skills while running, and nearly all count lockpicks 
 
 | Bot | What it does | Kind | Registered | Proven | Missing | Size |
 |---|---|---|---|---|---|---|
-| LDOA | Legendary Defender of Ascalon, in pre-Searing | script | yes | yes | I C Q | medium |
+| LDOA | Legendary Defender of Ascalon, in pre-Searing | script | yes | yes | - | ported, in `bots/titles`. It does not destroy the bonus weapons that it does not need |
 | TitleTour | Vanquisher and Cartographer, 15 entries. Reads the world map and uses the auto bots | program | several | no: new, nothing says it was tested | world map | large |
 
 ## Vanquishes (7 files)
@@ -195,7 +195,8 @@ Not built:
    Skrees, Vaettirs, Kappa and CoF are done. The others need at most Q, O and C in addition.
 4. **The area search,** as a part of the program. Done, with Auto Vanquish and Auto Explore. It replaces the two old vanquish
    bots, and is needed by EliteTomes and TitleTour.
-5. **The other proven chest runs and farms:** Boreal and Tasca are done. Zodiac, the gemstones, Lightbringer-Sunspear, LDOA. Follower is done.
+5. **The other proven chest runs and farms:** Boreal, Tasca, LDOA and Follower are done. Zodiac, the gemstones,
+   Lightbringer-Sunspear.
 6. **The large proven ones:** MinisterialCommendations, Froggy, SoO, FoW, Underworld. They need nearly every function, so
    they are easier once those have been tested in the game. UnderworldPantheon and FoWTowerOfCourage only when a Pantheon
    week is near, as they cannot be tested otherwise.

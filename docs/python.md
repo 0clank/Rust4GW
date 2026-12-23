@@ -109,7 +109,7 @@ join. An order to a hero that is not there does nothing, its skills are never re
 
 `walk_and_fight` and `kill_foes` take the options of `fight` in the JSON file: `range`, `timeout`, `chase`, `call_target`,
 `flag_heroes`, `approach_first`, `loot` and `chests`. What you leave out is as in that file. With `until=` they also take a
-function of yours that is asked after each skill, and on a walk before each step: once it says yes, they end at once as
+function of yours that is asked during and after each skill, and on a walk before each step: once it says yes, they end at once as
 `DONE`. All functions for walking and fighting give back a
 `gw.Ended`: `DONE`, `TIME_LIMIT`, `MAP_CHANGED` or `PARTY_WIPED`.
 
