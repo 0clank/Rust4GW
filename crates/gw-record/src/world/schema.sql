@@ -251,6 +251,21 @@ CREATE TABLE foe_skill (
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX foe_by_skill ON foe_skill (skill);
 
+CREATE TABLE boss_place (
+    -- gw1-database by build-wars, MIT, of 2019: where a boss stands on the map of the world, and its elite skill
+    id INTEGER PRIMARY KEY,
+    foe INTEGER REFERENCES foe, -- missing if no page of the wiki has this name
+    name TEXT NOT NULL COLLATE NOCASE,
+    name_de TEXT NOT NULL COLLATE NOCASE, -- as the German game shows it
+    profession TEXT NOT NULL REFERENCES profession,
+    elite INTEGER REFERENCES skill,
+    continent TEXT NOT NULL,
+    region TEXT NOT NULL,
+    x INTEGER NOT NULL, -- of the map of the world, not the X and Y of a bot
+    y INTEGER NOT NULL
+) STRICT;
+CREATE INDEX boss_place_by_foe ON boss_place (foe);
+
 CREATE TABLE area (
     -- Wiki: an explorable area, a mission or a dungeon. A mission can have the name of the area it is in
     id INTEGER PRIMARY KEY,
