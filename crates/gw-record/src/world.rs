@@ -39,6 +39,8 @@ const EDGE_OF_SIGHT: f32 = 4_500.0;
 const ARRIVING: u64 = 5_000;
 /// Between two points of the way of a foe, and how far it has to get from its first place. Less is standing around.
 const STEP: f32 = 200.0;
+/// A foe faster than this is after somebody. On patrol they were seen with 130 to 150, and chasing with 290 to 380.
+const WALKING: u32 = 250;
 const PATROL: f32 = 400.0;
 /// Most points of the way of a foe.
 const MOST_POINTS: usize = 100;
@@ -335,7 +337,10 @@ struct Stay {
     /// Those that were changed for others during the stay.
     builds: Vec<PartyBuild>,
     levels: BTreeMap<u32, u8>,
-    stats: BTreeMap<u32, Stats>,
+    /// With the time since when they were so.
+    stats: BTreeMap<u32, Vec<(u64, Stats)>>,
+    /// The time of the last line.
+    now: u64,
     agents: BTreeMap<usize, u32>,
     morale: BTreeMap<usize, i32>,
     worn: Vec<Worn>,
@@ -379,6 +384,42 @@ pub fn add_all(home: &Path, recordings: &[PathBuf]) -> Answer<Added> {
     if added.visits > 0 {
         world.save()?;
     }
+    Ok(added)
+}
+
+/// Reads all recordings again, after a change in how they are understood. What was written by hand stays. Fails, and changes
+/// nothing, if a visit would be lost because its recording is gone or cannot be read.
+pub fn add_again(home: &Path) -> Answer<Added> {
+    let mut world = World::open(&home.join(FOLDER))?;
+    let mut all = Vec::new();
+    for recording in recordings(home)? {
+        // Some have only the first line, or none
+        all.extend(stays(&recording).unwrap_or_default());
+    }
+    for mut map in world.maps()? {
+        let lost = map
+            .visits
+            .iter()
+            .filter(|visit| all.iter().all(|stay| stay.visit.id != visit.id))
+            .count();
+        if lost > 0 {
+            let name = map.name.as_deref().unwrap_or("?");
+            return Err(format!(
+                "the recordings of {lost} visits of {name} are not there any more, so nothing was changed"
+            ));
+        }
+        map.foes.clear();
+        map.visits.clear();
+        let path = world.path_of(map.id, &map.name);
+        world.maps.insert(map.id, (path, map));
+    }
+    world.foes.foes.clear();
+    world.party.builds.clear();
+    let mut added = Added::default();
+    for stay in all {
+        world.add(stay, &mut added)?;
+    }
+    world.save()?;
     Ok(added)
 }
 
@@ -492,6 +533,38 @@ impl Numbers {
     }
 }
 
+/// Each number as it was for the longest time: in a fight, or dead at the end, they are others for a while.
+fn usual_stats(all: &[(u64, Stats)], end: u64) -> Stats {
+    fn longest<T: PartialEq + Copy + Default>(
+        all: &[(u64, Stats)],
+        end: u64,
+        read: impl Fn(&Stats) -> T,
+    ) -> T {
+        let mut times: Vec<(T, u64)> = Vec::new();
+        for (index, (since, stats)) in all.iter().enumerate() {
+            let until = all.get(index + 1).map_or(end, |(next, _)| *next);
+            let time = until.saturating_sub(*since);
+            let value = read(stats);
+            match times.iter_mut().find(|(other, _)| *other == value) {
+                Some((_, sum)) => *sum += time,
+                None => times.push((value, time)),
+            }
+        }
+        let longest = times.into_iter().max_by_key(|(_, time)| *time);
+        longest.map(|(value, _)| value).unwrap_or_default()
+    }
+    Stats {
+        max_health: longest(all, end, |it| it.max_health),
+        max_energy: longest(all, end, |it| it.max_energy),
+        attack_time: longest(all, end, |it| it.attack_time),
+        attack_factor: longest(all, end, |it| it.attack_factor),
+        weapon: longest(all, end, |it| it.weapon),
+        health_regeneration: longest(all, end, |it| it.health_regeneration),
+        energy_regeneration: longest(all, end, |it| it.energy_regeneration),
+        overcast: longest(all, end, |it| it.overcast),
+    }
+}
+
 /// The value with the highest count.
 fn usual(counts: &Counts) -> Option<&str> {
     let most = counts.iter().max_by_key(|(_, count)| **count);
@@ -571,16 +644,20 @@ impl World {
         Ok(maps)
     }
 
+    fn path_of(&self, id: u32, name: &Option<String>) -> PathBuf {
+        // Only what every system allows in the name of a file
+        let kept = |letter: char| letter.is_ascii_alphanumeric() || " -'".contains(letter);
+        let short: String = name
+            .iter()
+            .flat_map(|it| it.chars())
+            .filter(|it| kept(*it))
+            .collect();
+        self.folder.join("maps").join(format!("{id} {short}.json"))
+    }
+
     fn map(&mut self, id: u32, name: &Option<String>) -> Answer<&mut MapFile> {
         if !self.maps.contains_key(&id) {
-            // Only what every system allows in the name of a file
-            let kept = |letter: char| letter.is_ascii_alphanumeric() || " -'".contains(letter);
-            let short: String = name
-                .iter()
-                .flat_map(|it| it.chars())
-                .filter(|it| kept(*it))
-                .collect();
-            let path = self.folder.join("maps").join(format!("{id} {short}.json"));
+            let path = self.path_of(id, name);
             let map = read_map(&path)?.unwrap_or(MapFile {
                 format: MAP_FORMAT.into(),
                 version: 1,
@@ -1022,6 +1099,7 @@ impl Stay {
             builds: Vec::new(),
             levels: BTreeMap::new(),
             stats: BTreeMap::new(),
+            now: began,
             agents: BTreeMap::new(),
             morale: BTreeMap::new(),
             worn: Vec::new(),
@@ -1062,6 +1140,7 @@ impl Stay {
     }
 
     fn hears(&mut self, t: u64, what: What) {
+        self.now = t;
         match what {
             What::Party { hard_mode, members } => {
                 self.is_hard = Some(hard_mode);
@@ -1171,7 +1250,7 @@ impl Stay {
             let Some(stats) = agent.and_then(|agent| self.stats.get(agent)) else {
                 continue;
             };
-            build.stats = *stats;
+            build.stats = usual_stats(stats, self.now);
             build.level = agent
                 .and_then(|it| self.levels.get(it))
                 .copied()
@@ -1189,7 +1268,8 @@ impl Stay {
     fn hears_stats(&mut self, agent: u32, stats: Stats) {
         self.has_stats = true;
         if self.levels.contains_key(&agent) {
-            self.stats.insert(agent, stats);
+            let now = self.now;
+            self.stats.entry(agent).or_default().push((now, stats));
         }
         let Some(foe) = self.in_sight.get_mut(&agent) else {
             return;
@@ -1261,13 +1341,19 @@ impl Stay {
             if place.hp == 0 {
                 continue;
             }
+            let party = self.party.iter().filter_map(|agent| self.places.get(agent));
+            let party = party.filter(|place| place.hp > 0);
+            let away = party.map(|other| distance((other.x, other.y), here));
+            let away = away.min_by(f32::total_cmp).unwrap_or(f32::MAX);
+            // Some use a skill while nobody is near, which looks like fighting
+            let is_after_us = (place.f && away <= range::SPIRIT) || place.v > WALKING;
             if !std::mem::replace(&mut foe.is_placed, true) && foe.is_new {
                 let is_arriving = self.since + (t - self.began) <= ARRIVING;
                 let is_far = me.is_none_or(|me| distance((me.x, me.y), here) >= EDGE_OF_SIGHT);
                 // Without the beginning nobody knows whether it was here before
                 let appeared = !is_arriving && !is_far && t - self.began > ARRIVING;
                 // One that comes running to a fight says nothing about its place
-                if (!place.f && place.hp == 100) || appeared {
+                if (!place.f && !is_after_us && place.hp == 100) || appeared {
                     foe.spawn = Some(self.spawns.len());
                     self.spawns.push(Spawn {
                         model: kind.0,
@@ -1287,7 +1373,15 @@ impl Stay {
                     });
                 }
             }
-            foe.is_disturbed |= place.f || place.hp < 100;
+            if is_after_us
+                && !foe.is_disturbed
+                && place.hp == 100
+                && before.is_some()
+                && away <= range::SPIRIT
+            {
+                noticed.push((away, kind, here));
+            }
+            foe.is_disturbed |= is_after_us || place.hp < 100;
             if !foe.is_disturbed
                 && let Some(spawn) = foe.spawn.and_then(|index| self.spawns.get_mut(index))
             {
@@ -1315,14 +1409,6 @@ impl Stay {
                     false => &mut numbers.patrol_speed,
                 };
                 count(speeds, (speed + 5) / 10 * 10);
-            }
-            if place.f && place.hp == 100 && before.is_some_and(|before| !before.f) {
-                let party = self.party.iter().filter_map(|agent| self.places.get(agent));
-                let party = party.filter(|place| place.hp > 0);
-                let away = party.map(|other| distance((other.x, other.y), here));
-                if let Some(away) = away.min_by(f32::total_cmp) {
-                    noticed.push((away, kind, here));
-                }
             }
         }
         // The others of a group begin to fight because of the first one
