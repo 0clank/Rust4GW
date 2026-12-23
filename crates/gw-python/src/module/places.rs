@@ -103,7 +103,7 @@ pub mod travel {
 
     /// Leaves an outpost on foot. The last point of `way` is the exit to `map`. If the player begins far away from it, this
     /// goes back once, along the points of `back`, and out again: then every later run begins at the exit. After the script, the
-    /// party resigns, or travels without `resign`.
+    /// party resigns, or travels without `resign`. `map` can be the outpost itself, if the area behind it has the same ID.
     #[pyfunction]
     #[pyo3(signature = (way, map, back = Vec::new(), resign = true))]
     fn leave_outpost(way: Vec<Point>, map: Map, back: Vec<Point>, resign: bool) -> PyResult<()> {

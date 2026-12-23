@@ -247,22 +247,24 @@ pub mod moves {
     }
 
     /// Goes close to a point through a crowd of foes. When they are in the way it tries other directions, and then the skill
-    /// `free_with` on the player. `while_running()` is called before each step. It walks to points up to `spread` around the
+    /// `free_with` on the player, or `charge_with` on the foe that is furthest away. `while_running()` is called before each step. It walks to points up to `spread` around the
     /// one it was told. False if the time is over. Raises Error if the player dies.
     #[pyfunction]
-    #[pyo3(signature = (to, while_running = None, free_with = None, timeout = MOVE_LIMIT, spread = 50.0))]
+    #[pyo3(signature = (to, while_running = None, free_with = None, timeout = MOVE_LIMIT, spread = 50.0, charge_with = None))]
     fn run_through(
         to: Point,
         while_running: Option<Py<PyAny>>,
         free_with: Option<SlotNumber>,
         timeout: Seconds,
         spread: f32,
+        charge_with: Option<SlotNumber>,
     ) -> PyResult<bool> {
         let call = Callback::new(while_running);
         call.run(|play| {
             let options = ThroughOptions {
                 timeout: timeout.0.min(play.time_left()),
                 free_with: free_with.map(|slot| slot.0),
+                charge_with: charge_with.map(|slot| slot.0),
                 spread,
             };
             farm::run_through(&play.session, to.0, &options, &play.unstuck, &mut || {

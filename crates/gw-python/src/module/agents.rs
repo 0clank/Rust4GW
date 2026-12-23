@@ -85,6 +85,12 @@ impl Agent {
         self.0.energy_points()
     }
 
+    /// The most points of energy it can have, with the weapons it holds. 0 for others than the player and the own heroes.
+    #[getter]
+    fn max_energy(&self) -> u32 {
+        self.0.max_energy
+    }
+
     /// The skill being used.
     #[getter]
     fn skill(&self) -> Option<u32> {

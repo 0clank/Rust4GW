@@ -356,6 +356,33 @@ fn the_way_out_goes_around_a_wall() {
     assert!(play.has_message("Looking for a way around"));
 }
 
+#[test]
+fn an_area_with_the_id_of_the_outpost_is_reached_too() {
+    // GemstoneTorment.au3: GoToRavenHeartGloom. The first way ends before the exit, and the second one already in it
+    for way in [
+        [at(4_600.0, 0.0), at(5_000.0, 0.0)],
+        [at(5_000.0, 0.0), at(5_100.0, 0.0)],
+    ] {
+        let arrival = at(16_000.0, 1_000.0);
+        let outpost = Map::outpost(OUTPOST, at(0.0, 0.0)).exit(at(5_000.0, 0.0), OUTPOST, arrival);
+        let sim = Scenario::new(outpost)
+            .map(Map::explorable(OUTPOST, arrival))
+            .start();
+        let out = WayOut {
+            way: &way,
+            map: OUTPOST,
+            back: &[],
+        };
+        leave_outpost(&session(&sim), &out).unwrap();
+        let map = sim.map().unwrap();
+        assert!(map.loaded && map.instance == Instance::Explorable);
+        // It stays there when it is asked for again
+        let sent = sim.commands().len();
+        leave_outpost(&session(&sim), &out).unwrap();
+        assert_eq!(sim.commands().len(), sent);
+    }
+}
+
 fn mission(answers: impl Fn(&mut World) + Send + Sync + 'static) -> Sim {
     let guard = Npc::at(1_000.0, 0.0).answer(DialogId(0x84), answers);
     // The mission has the map ID of the outpost
@@ -569,6 +596,7 @@ fn through(limit: u64, free_with: Option<SkillSlot>) -> ThroughOptions {
     ThroughOptions {
         timeout: ms(limit),
         free_with,
+        charge_with: None,
         spread: 50.0,
     }
 }
@@ -641,6 +669,34 @@ fn a_player_who_cannot_get_through_uses_the_skill_and_gives_up_in_time() {
     let result = through(&sim, Some(slot(1)));
     assert!(matches!(result, Err(Error::Failed(_))), "{result:?}");
     assert!(sim.now() < ms(12_500));
+}
+
+#[test]
+fn a_player_in_a_crowd_jumps_to_the_foe_furthest_away() {
+    // Utils.au3: MoveAvoidingBodyBlock with skillSlotDeathsCharge. One foe is too far away
+    let charge = SimSkill::damage(952, 1).activation(ms(250)).jumps();
+    let around = (0..8).map(|part| at(0.0, 0.0).towards(part as f32 * 0.785, 500.0));
+    let map = around.fold(field(), |map, center| map.obstacle(center, 490.0));
+    let foes = [300.0, 1_050.0, 1_400.0];
+    let map = foes.into_iter().fold(map, |map, x| map.foe(quiet_foe(x)));
+    let sim = scenario(map).player(Character::new().skill(charge)).start();
+    let options = ThroughOptions {
+        charge_with: Some(slot(1)),
+        ..through(60_000, None)
+    };
+    let to = at(3_000.0, 0.0);
+    let unstuck = Unstuck::default();
+    let result = run_through(&session(&sim), to, &options, &unstuck, &mut || Ok(()));
+    assert_eq!(result, Ok(true));
+    let targets = sim
+        .commands()
+        .into_iter()
+        .filter_map(|(_, sent)| match sent {
+            Command::UseSkill { target, .. } => target,
+            _ => None,
+        });
+    let second = sim.world(|world| world.foes()[1].id);
+    assert_eq!(targets.collect::<Vec<_>>(), [second]);
 }
 
 /// When `/stuck` was sent.
