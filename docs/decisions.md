@@ -147,3 +147,4 @@ Decisions by Claude can be changed by the user at any time.
 | 132 | 2026-12-23 | Pictures and descriptions of skills are not in the repository. The window loads those of the selected bot from the Guild Wars Wiki and keeps them in `data`, in the same files as BotsHub | As in the original. They belong to others | Claude |
 | 133 | 2026-12-23 | `ureq` loads them and `md-5` finds their addresses | GPUI has no way to load from the internet by itself. `ureq` needs no other runtime | Claude |
 | 134 | 2026-12-23 | The links to general builds on PvX are left out | The descriptions of the bots say what a build needs | Claude |
+| 135 | 2026-12-23 | Pulling a foe ends at once if it is close and fights already | `AggroAgent` of the original waits until the foe moves differently, without a limit. In the second run of Mantids two had come before their turn, and the player stood among them for 7 seconds and died | Claude |

@@ -192,7 +192,10 @@ pub fn approach(session: &Session, agent: &Agent, distance: f32) -> Result<bool>
     run_to(session, to, &MoveOptions::default(), &mut || Ok(()))
 }
 
-/// Runs towards a foe until it has noticed the player: it moves differently than at the beginning, and is close.
+/// Runs towards a foe until it has noticed the player: it is close, and in a fight or moving differently than at the beginning.
+///
+/// The original only looks for the different movement. A foe that is already there and attacks does not change it any more, so
+/// the player stood among the foes until it died.
 ///
 /// False if the foe is dead or gone, or has not noticed the player in time. Dying is an error.
 // Utils.au3: AggroAgent, which has no limit. It also looks at the animation code, which we do not read
@@ -212,7 +215,7 @@ pub fn aggro(session: &Session, foe: AgentId, limit: Duration) -> Result<bool> {
                 return Err(Error::Failed("the player died".into()).into());
             }
             let has_changed = foe.animation != *first.get_or_insert(foe.animation);
-            if has_changed && foe.distance_to(&me) <= range::MOB_AGGRO {
+            if (has_changed || foe.is_fighting()) && foe.distance_to(&me) <= range::MOB_AGGRO {
                 return Ok(true);
             }
             if session.now().saturating_sub(start) > limit {

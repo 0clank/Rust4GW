@@ -283,6 +283,7 @@ For phase 4:
   In the game: **Mantids** travelled, loaded both builds, left the outpost, went to its place and came back, but did not see the
   mantids, because idle foes were left out (decision 130). With the fix (a93820b): **18 of 20 killed in 1:36**, all three groups
   pulled, all 8 skills used, 6 items picked up, lowest health 44 %, no warnings. The first script to work in the game.
+  The second run failed: the player waited among foes that had come early, and died. Corrected with decision 135, to be tried.
 - Keiran: equipping the bow, the two dialogs, finding Miku and moving behind her.
 - Spirit Slaves: **whether the wurm can be entered** (least certain), its slot 5, when the slaves come together.
 - `/stuck`: whether it frees the player. Title points: whether the offsets are right.

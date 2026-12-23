@@ -302,6 +302,19 @@ fn runs_at_a_foe_until_it_has_noticed_the_player() {
     assert!(sim.now() < ms(21_500));
 }
 
+/// In the game, two mantids had come before their turn, and the player waited among them until it died.
+#[test]
+fn a_foe_that_already_fights_the_player_is_not_waited_for() {
+    let sim = scenario(field().foe(Foe::at(300.0, 0.0).damage(0))).start();
+    let (session, foe) = (session(&sim), id_of_foe(&sim));
+    // It comes, and then stands still
+    session.sleep(ms(5_000)).unwrap();
+    assert!(session.agent(foe).unwrap().unwrap().is_fighting());
+    let before = sim.now();
+    assert_eq!(aggro(&session, foe, ms(20_000)), Ok(true));
+    assert!(sim.now() - before < ms(100));
+}
+
 /// An outpost with its exit at 5000, and an area that is left at -300.
 fn outpost(entry: Position) -> Sim {
     let outpost = Map::outpost(OUTPOST, entry).exit(at(5_000.0, 0.0), FIELD, at(0.0, 0.0));
