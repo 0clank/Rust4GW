@@ -1,0 +1,28 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Pongmei Assassin",
+	"category": "Runs",
+	"description": "Runs through Pongmei Valley as an assassin and opens the chests on the way. Needs lockpicks. Dash and Dark Escape in turns make you faster. The heroes stay at the entrance and heal from there. Only in normal mode.",
+	"duration": 4.33,
+	"max_duration": 15,
+	"free_slots": 5,
+	"start": "BOREAS_SEABED",
+	"mode": "normal",
+	"player": [
+		{"profession": "assassin", "build": "OwVkMYe7HPG0d5EUDEuDCENJPiOD"}
+	],
+	"party": {
+		"team": "bot",
+		"heroes": [
+			{"hero": "Kahmu", "build": "OgChoyz9FAAAAAAAAAAAAA", "disabled_skills": [2, 3, 4, 5, 6, 7, 8]},
+			{"hero": "Melonni", "build": "OgChoyz9FAAAAAAAAAAAAA", "disabled_skills": [2, 3, 4, 5, 6, 7, 8]},
+			{"hero": "MOX", "build": "OgChoyz9FAAAAAAAAAAAAA", "disabled_skills": [2, 3, 4, 5, 6, 7, 8]},
+			{"hero": "Tahlkora", "build": "Owohoyz9FAAAAAAAAAAAAA", "disabled_skills": [2, 3, 4, 5, 6, 7, 8]},
+			{"hero": "General Morgahn", "build": "OQijEqmMKO0YAAAAAAAAAAAAAA", "disabled_skills": [2, 3, 4, 5, 6, 7, 8]},
+			{"hero": "Master of Whispers", "build": "OAlkUwG4RZmDNGAAAAAAAAAAAAA", "disabled_skills": [2, 3, 4, 5, 6, 7, 8]},
+			{"hero": "Olias", "build": "OAlkUwG4RZmDNGAAAAAAAAAAAAA", "disabled_skills": [2, 3, 4, 5, 6, 7, 8]}
+		]
+	},
+	"script": "pongmei_sin.py"
+}

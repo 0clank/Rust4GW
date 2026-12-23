@@ -1,0 +1,29 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Rhea's Crater Chests",
+	"category": "Runs",
+	"description": "Runs through Rhea's Crater as an assassin and opens a chest near the shrine in its middle, and one on the way to the left. Needs lockpicks. It lets itself be killed by the first foes on purpose, to come back to life there. It runs with weapon set 3.",
+	"duration": 2,
+	"max_duration": 15,
+	"free_slots": 5,
+	"start": "SEAFARERS_REST",
+	"mode": "user",
+	"player": [
+		{"profession": "assassin", "build": "OwJSg5PTTQ/a6M0k3lIQ4O8I", "weapon_set": 3}
+	],
+	"party": {
+		"team": "bot",
+		"required": true,
+		"heroes": [
+			{"hero": "Ogden", "build": "Owkj4wQopO+sqPetLS9dJ7YfMA"},
+			{"hero": "Tahlkora", "build": "Owkj4oQopO+sqPe9iQ9dJ74aMA"},
+			{"hero": "General Morgahn", "build": "OQijEqmMKODbe8OmEbi7x3YWMA"},
+			{"hero": "Zhed Shadowhoof", "build": "OgBCkMzTqYHy06znCVBsAZA"},
+			{"hero": "Vekk", "build": "OgNCw8zTtgWsS0i1Do2dtuB"},
+			{"hero": "Xandra", "build": "OACiAyk8gNtePuwJ00ZOPLYA"},
+			{"hero": "Dunkoro", "build": "OwAT02HCXyLaj4upe4ua6DC0oBA"}
+		]
+	},
+	"script": "rheas_crater.py"
+}
