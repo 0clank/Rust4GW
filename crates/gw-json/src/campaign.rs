@@ -324,15 +324,15 @@ impl gw_core::Bot for CampaignBot {
                 ],
             );
         }
-        match self.choices.last.map(|last| (last, self.next_index(last))) {
-            Some((last, next)) if next != 0 => session.info(format!(
-                "Stopped after step {last}: the campaign goes on with step {next}"
-            )),
-            _ => {
-                self.note(session, &[(progress::START, "0")]);
-                session.info(format!("The campaign {} is complete", self.campaign.name));
+        // Also when there was nothing for this character in the last steps
+        let next = self.choices.last.map_or(0, |last| self.next_index(last));
+        self.note(session, &[(progress::START, &next.to_string())]);
+        session.info(match self.choices.last.filter(|_| next != 0) {
+            Some(last) => {
+                format!("Stopped after step {last}: the campaign goes on with step {next}")
             }
-        }
+            None => format!("The campaign {} is complete", self.campaign.name),
+        });
         Ok(())
     }
 }

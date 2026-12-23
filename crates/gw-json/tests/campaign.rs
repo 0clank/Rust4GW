@@ -65,12 +65,16 @@ impl Folder {
     }
 
     fn bot(&self) -> CampaignBot {
+        self.bot_until(None)
+    }
+
+    fn bot_until(&self, last: Option<u32>) -> CampaignBot {
         let files = std::fs::read_dir(self.0.join("campaign")).unwrap();
         let mut campaigns = Campaign::all_of(files.map(|file| file.unwrap().path()));
         let choices = CampaignChoices {
             character: WHO.into(),
             side: None,
-            last: None,
+            last,
             districts: Districts::Europe,
             teams: Teams::default(),
             progress: self.progress(),
@@ -151,6 +155,42 @@ fn plays_the_steps_in_order_and_notes_them_as_the_original_does() {
         "0002_EotN_All_Second.json=2026-12-23 20:15",
     ];
     assert_eq!(folder.progress_lines(), expected);
+}
+
+#[test]
+fn stops_after_the_step_that_the_user_chose() {
+    let folder = Folder::new(
+        "last",
+        &[
+            ("0001_EotN_All_First", &[ROUTE]),
+            ("0002_EotN_Warrior_Not for a Mesmer", &[ROUTE]),
+            ("0003_EotN_All_Third", &[EXIT]),
+        ],
+    );
+    let start = || folder.progress().read(WHO, "EotN").unwrap().start();
+    let sim = scenario(field()).start();
+    assert_eq!(play(&folder.bot_until(Some(2)), &sim).result, Ok(()));
+    assert_eq!((arrivals(&sim, FIELD).len(), start()), (0, 3));
+    // It is behind already
+    let played = play(&folder.bot_until(Some(2)), &sim);
+    assert!(played.error().contains("comes before"));
+    assert_eq!(start(), 3);
+    assert_eq!(play(&folder.bot(), &sim).result, Ok(()));
+    assert_eq!((arrivals(&sim, FIELD).len(), start()), (1, 0));
+}
+
+#[test]
+fn a_cinematic_in_the_middle_of_a_step_is_skipped() {
+    let folder = Folder::new("cinematic", &[("0001_EotN_All_First", &[EXIT, ROUTE])]);
+    let sim = scenario(field()).start();
+    sim.world(|world| {
+        // While the player walks to the point
+        world.after(ms(17_000), |world| world.play_cinematic(ms(60_000)));
+    });
+    let played = play(&folder.bot(), &sim);
+    assert_eq!(played.result, Ok(()));
+    assert!(count(&sim, |c| *c == Command::SkipCinematic) > 0);
+    assert!(played.took < ms(45_000), "{:?}", played.took);
 }
 
 #[test]
