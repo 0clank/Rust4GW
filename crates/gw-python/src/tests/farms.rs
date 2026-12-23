@@ -16,7 +16,6 @@ struct Area {
 impl Area {
     fn scenario(&self, fill: impl FnOnce(Map) -> Map) -> Scenario {
         let (outpost, area) = (self.outpost.0, self.area.0);
-        // After resigning, the party stands at the exit
         let arrive = at(self.out.x, self.out.y - 1_000.);
         let field = Map::explorable(area, self.area.1).exit(self.back, outpost, arrive);
         let town = Map::outpost(outpost, self.outpost.1).exit(self.out, area, self.area.1);
@@ -46,7 +45,7 @@ fn used(sim: &Sim) -> Vec<u32> {
 fn play_farm(name: &str, scenario: Scenario) -> Sim {
     let sim = scenario.start();
     let run = play_on(&bot(name), &sim);
-    assert_eq!(run.result, Ok(()), "{:#?}", run.said);
+    assert_eq!(run.result, Ok(()), "after {:?}", now(&sim));
     assert_eq!(run.messages(Level::Error), [""; 0]);
     sim
 }
@@ -82,6 +81,13 @@ fn ends_well_whenever(name: &str, start: MapId, scenario: impl Fn() -> Scenario)
     }
     // At some moments it is in the outpost, or the farm is already done
     assert!(deaths >= 5, "{deaths} deaths ended a run");
+}
+
+/// A skill without casting time.
+fn at_once(id: u32) -> SimSkill {
+    SimSkill::new(id, Effect::Nothing)
+        .activation(ms(0))
+        .aftercast(ms(0))
 }
 
 fn hero_like(primary: Profession) -> Character {
@@ -158,4 +164,77 @@ fn drake_flesh_pulls_two_groups_and_kills_them_at_once() {
 #[test]
 fn drake_flesh_ends_well_when_it_is_interrupted() {
     ends_well_whenever("drake_flesh", RILOHN_REFUGE, drakes);
+}
+
+// Skale Fins
+
+const JOKANUR_DIGGINGS: MapId = MapId(491);
+const FRIGID_SKALE: ModelId = ModelId(4422);
+const DEATHS_CHARGE: u32 = 952;
+// GWA2_ID.au3: GADGETID_NM_CHEST
+const CHEST: u32 = 4582;
+
+/// Four groups and the boss, and a chest.
+fn skales() -> Scenario {
+    let area = Area {
+        outpost: (JOKANUR_DIGGINGS, at(2_000., 4_500.)),
+        out: at(4_700., 4_500.),
+        area: (MapId(483), at(-19_300., -20_150.)),
+        back: at(-20_000., -20_150.),
+    };
+    let skale = |x, y| Foe::at(x, y).damage(2).drops(Stuff::gold(10));
+    let player = Character::new()
+        .professions(Profession::Dervish, Some(Profession::Assassin))
+        .health(3_000)
+        // Here no skill gives energy back
+        .energy(500);
+    area.scenario(|map| {
+        map.group(3, skale(-18_500., -13_000.))
+            .foe(
+                skale(-18_000., -11_500.)
+                    .model(FRIGID_SKALE)
+                    .reach(range::SPELLCAST),
+            )
+            .group(3, skale(-18_000., -9_500.))
+            .group(3, skale(-13_500., -9_000.))
+            .group(3, skale(-9_800., -12_000.))
+            .group(2, skale(-6_000., -8_000.).boss())
+            .chest(at(-17_000., -15_500.), CHEST, [Stuff::gold(500)])
+    })
+    .player(player)
+    .carries(Stuff::lockpicks(2))
+    // Dwarven Stability, Pious Renewal, Pious Haste, Pious Fury
+    .knows(at_once(2423))
+    .knows(at_once(1499))
+    .knows(at_once(1543))
+    .knows(at_once(2146))
+    // Eremite's Attack and Pious Assault
+    .knows(
+        SimSkill::damage(1485, 120)
+            .around(range::ADJACENT)
+            .range(range::ADJACENT),
+    )
+    .knows(SimSkill::damage(1490, 120).range(range::ADJACENT))
+    .knows(
+        SimSkill::damage(DEATHS_CHARGE, 1)
+            .jumps()
+            .recharge(ms(30_000)),
+    )
+}
+
+#[test]
+fn skale_fins_kills_all_groups_and_opens_the_chest() {
+    let sim = play_farm("skale_fins", skales());
+    assert_eq!(map_of(&sim), JOKANUR_DIGGINGS);
+    let gold = sim.world(|world| world.gold().carried);
+    assert_eq!((is_dead(&sim), gold), (15, 650));
+    let used = used(&sim);
+    // Faster at first, and later to the skale that stays away
+    assert_eq!(used[..3], [2423, 1499, 1543]);
+    assert!(used.contains(&DEATHS_CHARGE), "{used:?}");
+}
+
+#[test]
+fn skale_fins_ends_well_when_it_is_interrupted() {
+    ends_well_whenever("skale_fins", JOKANUR_DIGGINGS, skales);
 }
