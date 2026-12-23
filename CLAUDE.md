@@ -33,7 +33,7 @@ Port of the AutoIt program [0clank/BotsHub](https://github.com/0clank/BotsHub) (
 - Crates from the bottom up: `gw-core`, `gw-memory`, `gw-data`, `gw-api`, `gw-engine`, `gw-json`, `gw-python`.
   A crate never uses one listed after it. `gw-record` uses only `gw-core` and `gw-data`. `gw-sim` uses only `gw-core`; it is for tests and for
   running the window without the game.
-- Programs the user starts are in `apps/`, one folder each: `bot` is the window, `mcp` records runs and will be the MCP server. `crates/` holds only what they share.
+- Programs the user starts are in `apps/`, one folder each: `bot` is the window, `mcp` is the MCP server and records runs played by hand. `crates/` holds only what they share.
   An app uses crates, never another app, and a crate never uses an app.
 - No memory address outside `gw-memory`. No structure offset outside `gw-memory` and `gw-api`.
 - `unsafe` only in `gw-memory`, each use with a `// SAFETY:` comment.

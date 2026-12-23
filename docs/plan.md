@@ -112,6 +112,7 @@ Rust4GW/
   Cargo.toml
   apps/            programs the user starts
     bot/           the window
+    mcp/           MCP server for an AI, records runs played by hand
   crates/          what the apps share
     gw-core/
     gw-memory/
