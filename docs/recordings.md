@@ -61,7 +61,7 @@ missing for each foe. The game does not have to run.
 - Each value has a count of how often it was seen, because slowed, hasted or weakened foes show other ones.
 - `known` in the files of maps and foes is for what other sources say, such as the wiki. The program never changes it. A foe
   gets its name from there if map, profession and level fit only one entry. Such numbers are where to start, measured ones win:
-  the report shows both.
+  the report shows both, and says so if the level is not that of the wiki.
 - Recordings from before 2026-12-23 have no health and no attack times. Of speeds, only that of patrols can be worked out from
   the places.
 - No names of players and no times are in these files, so they can go into the repository.

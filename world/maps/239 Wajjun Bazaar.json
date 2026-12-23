@@ -8,19 +8,22 @@
       "what": "group of mantids",
       "x": 700,
       "y": -16700,
-      "source": "bots/farms/mantids.py: GROUPS"
+      "levels": [[17, 25]],
+      "source": "bots/farms/mantids.py: GROUPS, levels by https://wiki.guildwars.com/wiki/Mantid_Drone_(Kaineng_City)"
     },
     {
       "what": "group of mantids",
       "x": -1350,
       "y": -16250,
-      "source": "bots/farms/mantids.py: GROUPS"
+      "levels": [[17, 25]],
+      "source": "bots/farms/mantids.py: GROUPS, levels by https://wiki.guildwars.com/wiki/Mantid_Drone_(Kaineng_City)"
     },
     {
       "what": "group of mantids",
       "x": -1600,
       "y": -14500,
-      "source": "bots/farms/mantids.py: GROUPS"
+      "levels": [[17, 25]],
+      "source": "bots/farms/mantids.py: GROUPS, levels by https://wiki.guildwars.com/wiki/Mantid_Drone_(Kaineng_City)"
     }
   ],
   "foes": [],
