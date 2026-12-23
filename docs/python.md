@@ -52,7 +52,8 @@ def run(gw):
 - `max_duration` in the JSON file ends a run that takes too long. Without it, that is twice `duration`.
 - Other Python files next to the script can be imported. `bots/missions/dungeon.py` is one: it has what dungeon bots need after a
   wipe, and for quests, keys and doors. `realm.py` there has the way into the Fissure of Woe and the Underworld, and what both
-  need for quests and for staying alive.
+  need for quests and for staying alive. `bots/runs/support.py` has what chest runs share: looking for lockpicks, heroes who heal
+  from the entrance, and getting free.
 - Each run starts the script anew. Nothing is kept from the last one.
 - Consumables of `use` are used and renewed by the functions of `gw.move` and `gw.fight`, outside of outposts.
 - What the script prints goes to the log.

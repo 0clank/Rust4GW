@@ -456,3 +456,99 @@ fn the_whole_barbarous_shore_ends_well_without_a_chest_and_when_it_is_interrupte
     let empty = || with_support(shore(|map| map)).carries(Stuff::lockpicks(1));
     ends_well(BARBAROUS_FULL, CAMP_HOJANU, empty, &[0.25, 0.6]);
 }
+
+// Rhea's Crater Chests
+
+const SEAFARERS_REST: MapId = MapId(289);
+const RHEAS_CRATER: MapId = MapId(202);
+const RHEAS: &str = "runs/rheas_crater";
+const SHRINE: Position = Position::new(24., 3_673.);
+
+fn crater(fill: impl FnOnce(Map) -> Map) -> Scenario {
+    let area = Area {
+        outpost: (SEAFARERS_REST, at(-11_400., -21_500.)),
+        out: at(-11_133., -18_232.),
+        area: (RHEAS_CRATER, at(-10_800., -18_400.)),
+        back: at(-10_900., -17_000.),
+    };
+    let heroes = [
+        (27, Profession::Monk),
+        (3, Profession::Monk),
+        (11, Profession::Paragon),
+        (10, Profession::Elementalist),
+        (26, Profession::Elementalist),
+        (25, Profession::Ritualist),
+        (7, Profession::Monk),
+    ];
+    let scenario = area.scenario(|map| fill(map.shrine(SHRINE)));
+    with_heroes(assassin(scenario), &heroes)
+}
+
+/// The first foes kill the whole party a moment after the player is there. In the game it is the player alone.
+fn dies_at_first(scenario: Scenario) -> Scenario {
+    scenario.at(ms(50_000), World::kill_party)
+}
+
+/// One near the shrine and one on the left.
+fn chests_of_rhea() -> Scenario {
+    let scenario = crater(|map| {
+        map.chest(at(-1_200., 4_800.), CHEST, [Stuff::gold(100)])
+            .chest(at(-3_800., -1_500.), CHEST, [Stuff::gold(200)])
+            .group(2, Foe::at(-2_600., -300.).damage(2))
+    });
+    dies_at_first(scenario).carries(Stuff::lockpicks(10))
+}
+
+#[test]
+fn rheas_crater_dies_on_purpose_and_opens_the_chests_around_the_shrine() {
+    let sim = play_farm(RHEAS, chests_of_rhea());
+    assert_eq!((map_of(&sim), gold(&sim)), (SEAFARERS_REST, 300));
+    let state = sim.world(|world| world.weapon_set());
+    assert_eq!(state, WeaponSet::new(3));
+    // On the way to its death it only runs faster
+    assert!(when_used(&sim, DASH)[0] < ms(50_000));
+    let (forms, paradoxes) = (
+        when_used(&sim, SHADOW_FORM),
+        when_used(&sim, DEADLY_PARADOX),
+    );
+    assert!(forms[0] > ms(50_000) && paradoxes[0] < forms[0]);
+    // The heroes stay behind at first, and come along later
+    let flags = sim
+        .commands()
+        .into_iter()
+        .filter_map(|(at, command)| matches!(command, Command::FlagParty(Some(_))).then_some(at));
+    assert_eq!(flags.count(), 1);
+}
+
+#[test]
+fn rheas_crater_goes_to_the_left_at_once_without_a_chest_near_the_shrine() {
+    let only_left = crater(|map| map.chest(at(-3_900., -3_300.), CHEST, [Stuff::gold(200)]));
+    let sim = play_farm(RHEAS, dies_at_first(only_left).carries(Stuff::lockpicks(1)));
+    assert_eq!(gold(&sim), 200);
+}
+
+#[test]
+fn rheas_crater_ends_well_without_a_chest() {
+    let empty = dies_at_first(crater(|map| map)).carries(Stuff::lockpicks(1));
+    let sim = play_farm(RHEAS, empty);
+    assert_eq!((map_of(&sim), gold(&sim)), (SEAFARERS_REST, 0));
+}
+
+#[test]
+fn rheas_crater_fails_if_nobody_kills_the_player() {
+    let sim = crater(|map| map).carries(Stuff::lockpicks(1)).start();
+    let run = play_on(&bot(RHEAS), &sim);
+    let error = run.error();
+    assert!(error.contains("dying at the first foes"), "{error}");
+    assert_eq!(map_of(&sim), SEAFARERS_REST);
+}
+
+#[test]
+fn rheas_crater_does_not_begin_without_lockpicks() {
+    refuses_without_lockpicks(RHEAS, crater(|map| map), RHEAS_CRATER);
+}
+
+#[test]
+fn rheas_crater_ends_well_when_it_is_interrupted() {
+    ends_well(RHEAS, SEAFARERS_REST, chests_of_rhea, &[0.7, 0.8, 0.9]);
+}
