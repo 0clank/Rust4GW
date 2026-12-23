@@ -156,7 +156,7 @@ until its health has changed once in sight), `energy` (points), `skill`, `is_dea
 | `gw.travel` | |
 |---|---|
 | `travel_to(outpost)` | In the district that the user has chosen |
-| `leave_outpost(way, map, back)` | Walks out of an outpost. If the way to the exit is long, it comes back once, so that later runs begin at the exit. After the script, the party then resigns instead of travelling back |
+| `leave_outpost(way, map, back, resign=True)` | Walks out of an outpost, and around what is in the way. If the way to the exit is long, it comes back once, so that later runs begin at the exit. After the script, the party then resigns instead of travelling back, unless `resign` is `False` |
 | `enter_mission(at, dialogs)` | Begins the mission of an outpost by talking to an NPC. After the script, the party resigns |
 | `exit_to(at, map)` | Walks through an exit. The player should be close to it already |
 | `resign_and_return()` | Gives up and returns to the outpost |
@@ -167,7 +167,7 @@ until its health has changed once in sight), `energy` (points), `skill`, `is_dea
 | `use_item(item)` | Uses one piece. `False` if there is none |
 | `pick_up_items(range, while_walking, leave, also)` | Picks up now what the user's loot settings want, whatever `loot` says in the JSON file. Calls your function before each step, for example to stay alive. `leave=["green"]` leaves items of a rarity, `also=["MAP_PIECE_TL"]` picks them up in any case |
 | `on_ground(item)`, `pick_up(agent)` | Items on the ground, and pick up one of them whatever the settings say |
-| `open_chests(range, while_walking, leave, also)` | Opens chests up to 2500 away |
+| `open_chests(range, while_walking, leave, also)` | Opens the chests this far away. One that is behind something is tried again the next time, three times at most |
 
 | `gw.npc` | |
 |---|---|
@@ -196,6 +196,7 @@ bags are cleared before a run, if the user permits it.
 | `NotLoaded`, `Unreadable` | Nothing could be read for 10 seconds |
 | `Interrupted` | The map changed while the user played |
 | `RunOver`: `Stopped`, `GameClosed`, `TimeUp` | The run is over. Do not catch it |
+| `Refused` | For you to raise, as in `raise gw.Refused("there are no lockpicks")`: the user has to do something first. The run ends at once and is not repeated. Raise it before leaving the outpost |
 
 ## Building the program
 

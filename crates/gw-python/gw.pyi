@@ -53,6 +53,10 @@ class Stopped(RunOver):
 class GameClosed(RunOver):
     """The game client was closed."""
 
+class Refused(RunOver):
+    """For you to raise: the bot cannot play before the user has done something. The run ends where the player is, and is not
+    repeated."""
+
 class TimeUp(RunOver):
     """The run took longer than `max_duration` in the JSON file."""
 
@@ -454,10 +458,14 @@ class _Travel:
     @staticmethod
     def travel_to(outpost: _MapName) -> None: ...
     @staticmethod
-    def leave_outpost(way: Sequence[_Point], map: _MapName, back: Sequence[_Point] = ()) -> None:
-        """Leaves an outpost on foot. The last point of `way` is the exit to `map`. If the player begins far away from it, this
+    def leave_outpost(
+        way: Sequence[_Point], map: _MapName, back: Sequence[_Point] = (), resign: bool = True
+    ) -> None:
+        """Leaves an outpost on foot, straight from point to point and around what is in the way. The last point of `way` is the
+        exit to `map`. If the player begins far away from it, this
         goes back once, along the points of `back`, and out again: then every later run begins at the exit. After the script,
-        the party resigns instead of travelling, so that it comes back to the exit."""
+        the party resigns instead of travelling, so that it comes back to the exit. Not with `resign=False`, for runs that end
+        in a place where that does not work."""
 
     @staticmethod
     def enter_mission(at: _Point, dialogs: Sequence[int]) -> None:
@@ -511,8 +519,8 @@ class _Items:
         leave: Sequence[_Rarity] = (),
         also: Sequence[_ItemName] = (),
     ) -> int:
-        """Opens the chests this far away, 2500 at most, and picks up what falls out. Gives their number. `while_walking()` is
-        called before each step. `leave` and `also` are as for `pick_up_items`."""
+        """Opens the chests this far away, and picks up what falls out. Gives their number. One that is behind something is
+        tried again the next time, three times at most. `while_walking()` is called before each step. `leave` and `also` are as for `pick_up_items`."""
 
 class _Npc:
     @staticmethod

@@ -9,8 +9,8 @@ Nothing in this list has been played in the game with the new program.
 | | Files |
 |---|---|
 | JSON, ported | 20 |
-| Script, ported | 15 |
-| Script, open | 48 |
+| Script, ported | 16 |
+| Script, open | 47 |
 | Part of the program, not a bot | 4 |
 | Obsolete | 14 |
 | **All** | **101** |
@@ -121,7 +121,7 @@ All are scripts: they time skills while running, and nearly all count lockpicks 
 
 | Bot | What it does | Registered | Proven | Missing | Size |
 |---|---|---|---|---|---|
-| Pongmei | Chests in Pongmei Valley | yes | yes | E I B | small |
+| Pongmei | Chests in Pongmei Valley | yes | yes | - | ported, in `bots/runs` |
 | Boreal | Chests from Boreal Station | yes | yes | E H I B | medium |
 | Tasca | Chest run Tasca | yes | yes | H I C B | medium |
 | BukdekByway | One chest in Bukdek Byway | yes | own | I B | small |
