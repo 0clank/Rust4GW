@@ -11,7 +11,8 @@ Nothing in this list has been played in the game with the new program.
 | JSON, ported | 20 |
 | Script, ported | 15 |
 | Script, open | 48 |
-| Part of the program, not a bot | 4 |
+| Part of the program, ported | 3 |
+| Part of the program, open | 1 |
 | Obsolete | 14 |
 | **All** | **101** |
 
@@ -74,7 +75,7 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 | GemstoneStygian | Stygian gemstones | script | yes | yes | H I Q P | medium |
 | GemstoneTorment | Torment gemstones | script | yes | yes | E I P | medium |
 | GemstoneMargonite | Margonite gemstones, with four professions | script | yes | yes | E H I Q P | large |
-| EliteTomes | Elite tome of a profession, from a boss in hard mode | script | one per profession | no: in the README, but new, and nothing says it was tested | I P, area search | medium |
+| EliteTomes | Elite tome of a profession, from a boss in hard mode | script | one per profession | no: in the README, but new, and nothing says it was tested | I P, area search for scripts | medium |
 | FeathersSin | Feathers with an assassin | script, variant of Feathers | yes | no: "prototype" | E C P B | medium |
 | FeathersSinFast | The same, faster | script, variant of Feathers | yes | no | E C P B | medium |
 | UWChamberTraps | Traps in the first room of the Underworld. Pantheon week | script | yes | own | P A | medium |
@@ -138,7 +139,7 @@ All are scripts: they time skills while running, and nearly all count lockpicks 
 | Bot | What it does | Kind | Registered | Proven | Missing | Size |
 |---|---|---|---|---|---|---|
 | LDOA | Legendary Defender of Ascalon, in pre-Searing | script | yes | yes | I C Q | medium |
-| TitleTour | Vanquisher and Cartographer, 15 entries. Reads the world map and uses the auto bots | program | several | no: new, nothing says it was tested | area search, world map | large |
+| TitleTour | Vanquisher and Cartographer, 15 entries. Reads the world map and uses the auto bots | program | several | no: new, nothing says it was tested | world map | large |
 
 ## Vanquishes (7 files)
 
@@ -152,8 +153,8 @@ and in the README of the original.
 | BoneBuyer, DustBuyer, FeatherBuyer, GraniteBuyer, IronBuyer, BuyAll | Buy materials from the trader | JSON | yes, each | own | - | ported, in `bots/utilities` |
 | ConsetBuyer | Buys the materials for consets. Crafting never worked | script | yes | no | trade in scripts | small |
 | Follower | Follows another player and fights | script | yes | yes | P B, other players of the party | small |
-| AutoVanquish, AutoExplore | Clear any area without a list of points | program | yes | own | area search | with AutoSweep |
-| AutoSweep | The area search that the two above, EliteTomes and TitleTour use. A part of its walking is ported | program | only its map dump | own | | large |
+| AutoVanquish, AutoExplore | Clear or walk through any area without a list of points | JSON | yes | own | - | ported, in `bots/auto` |
+| AutoSweep | The area search that the two above, EliteTomes and TitleTour use | program | only its map dump | own | - | ported, as the action `sweep`. Open: ending it early for EliteTomes, uncovering the world map for TitleTour, and its text pictures of the map |
 | ActionRecorder, ActionPlayback, PathActionRecorder, CampaignRecorder, CampaignStory, CampaignTests, RecordedBots, OmniFarmer, SharedLootFilter, SupportTeam, TestSuite | see below | obsolete | | | | |
 
 The original also registers entries without a file of their own in `src`: Tonic Spammer (a small script that needs C and the
@@ -172,7 +173,7 @@ Dump Party Builds (obsolete).
 | SupportTeam | Teams of heroes. Replaced by the teams of the user |
 | SharedLootFilter | What to pick up, sell and keep. Replaced by the loot and storage settings |
 | OmniFarmer | Its own file says "Should not be used - does not farm anything" |
-| Vanquish, Vanquish Blacktide Lahtenda | Look for foes in one area each. Auto Vanquish does this for every area. Until it is built, nothing replaces them |
+| Vanquish, Vanquish Blacktide Lahtenda | Look for foes in one area each. Auto Vanquish does this for every area |
 
 ## Small additions to the format
 
@@ -192,8 +193,8 @@ Not built:
 2. **Deldrimor, both Tunnels, Voltaic and the buyers.** Done.
 3. **Small and medium scripts that are proven:** Pongmei, WarSupplyKeiran, SpiritSlaves. Raptors, Feathers, Corsairs,
    Skrees, Vaettirs, Kappa and CoF are done. The others need at most Q, O and C in addition.
-4. **The area search,** as a part of the program. It gives Auto Vanquish and Auto Explore for every area, replaces the two
-   old vanquish bots, and is needed by EliteTomes and TitleTour.
+4. **The area search,** as a part of the program. Done, with Auto Vanquish and Auto Explore. It replaces the two old vanquish
+   bots, and is needed by EliteTomes and TitleTour.
 5. **The other proven chest runs and farms:** Boreal, Tasca, Zodiac, the gemstones, Lightbringer-Sunspear, LDOA, Follower.
 6. **The large proven ones:** MinisterialCommendations, Froggy, SoO, FoW, Underworld. They need nearly every function, so
    they are easier once those have been tested in the game. UnderworldPantheon and FoWTowerOfCourage only when a Pantheon
