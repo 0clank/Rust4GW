@@ -20,9 +20,11 @@ use crate::simulated::{self, AUGURY_ROCK, PROPHETS_PATH};
 
 mod farms;
 mod functions;
+mod ldoa;
 mod missions;
 mod runs;
 mod spirit_slaves;
+mod zodiac;
 
 // GWA2_ID_Maps.au3: ID_ASPENWOOD_GATE_LUXON, ID_MOUNT_QINKAI
 const GATE: MapId = MapId(389);

@@ -1,0 +1,16 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Lightbringer & Sunspear",
+	"category": "Farms",
+	"description": "Kills undead and Margonites in The Sulfurous Wastes on wurms, for the Lightbringer and Sunspear titles. Needs 7 heroes, who can be of a low level and get experience. For best results have the quests A Show of Force and Requiem for a Brain and a Rune of Doom in your bags, and weapons with holy damage for you and the heroes.",
+	"duration": 18,
+	"max_duration": 36,
+	"free_slots": 10,
+	"start": "REMAINS_OF_SAHLAHJA",
+	"mode": "hard",
+	"title": "lightbringer",
+	"use": {"conset": "allowed", "summoning_stone": "allowed"},
+	"party": {"team": "keep"},
+	"script": "lightbringer_sunspear.py"
+}

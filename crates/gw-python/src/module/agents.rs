@@ -57,6 +57,11 @@ impl Agent {
     }
 
     #[getter]
+    fn level(&self) -> u8 {
+        self.0.level
+    }
+
+    #[getter]
     fn position(&self) -> Position {
         Position(self.0.position)
     }

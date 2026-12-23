@@ -401,6 +401,17 @@ fn a_bot_can_start_where_the_player_stands() {
 }
 
 #[test]
+fn a_script_can_start_where_the_player_stands() {
+    let start = r#""start": "here", "party": {"team": "keep"}"#;
+    let text = bot(r#""script": "follow.py""#).replace(r#""start": "CAVALON""#, start);
+    let bot = read_bot(&text);
+    assert_eq!(
+        (bot.start, bot.play),
+        (None, Play::Script("follow.py".into()))
+    );
+}
+
+#[test]
 fn what_needs_an_outpost_is_a_mistake_without_one() {
     let wait = r#"{"do": "wait", "seconds": 1}"#;
     for (field, place) in [
