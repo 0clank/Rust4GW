@@ -21,6 +21,28 @@ impl File {
             })
             .collect()
     }
+
+    /// The bot in the file, or the variant of it with this name.
+    pub fn bot(&self, variant: Option<&str>) -> Result<&Bot, Vec<Mistake>> {
+        let mistake = |place: &str, reason: String| Mistake {
+            file: self.path.clone(),
+            line: Some(self.lines.line(place)),
+            place: place.into(),
+            reason,
+        };
+        let bot = match &self.content {
+            Content::Bot(bot) => bot,
+            Content::Step(_) => return Err(vec![mistake("format", "is not a bot".into())]),
+        };
+        let Some(name) = variant else {
+            return Ok(bot);
+        };
+        let found = bot.variants.iter().find(|variant| variant.name == name);
+        found.map(|variant| &variant.bot).ok_or_else(|| {
+            let reason = format!("there is no variant \"{name}\" any more, choose another one");
+            vec![mistake("variants", reason)]
+        })
+    }
 }
 
 /// Place and what is there.
@@ -29,9 +51,6 @@ type Part = (&'static str, &'static str);
 // docs/bot-format.md: When each part is built
 fn bot_parts(bot: &Bot) -> Vec<Part> {
     let mut found = Vec::new();
-    if !bot.variants.is_empty() {
-        found.push(("variants", "variants"));
-    }
     if let Play::Script(_) = &bot.play {
         found.push(("script", "Python scripts"));
     }

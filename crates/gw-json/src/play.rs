@@ -15,7 +15,7 @@ use gw_api::travel::travel_to;
 use gw_core::{Difficulty, Error, Event, Instance, MapId, Result, Session};
 use gw_engine::{Ended, RunLimit, is_party_wiped};
 
-use crate::format::{Action, ActionKind, Content, Play};
+use crate::format::{Action, ActionKind, Play};
 use crate::setup::{Choices, Setup};
 use crate::{File, Mistake};
 use stage::{Stage, Supplies};
@@ -28,18 +28,16 @@ pub struct JsonBot {
 }
 
 impl JsonBot {
-    /// Fails with everything in the file that this version cannot play.
+    /// Fails with everything in the file that this version cannot play, or if the chosen variant is not in it.
     pub fn new(file: &File, choices: Choices) -> std::result::Result<Self, Vec<Mistake>> {
+        let bot = file.bot(choices.variant.as_deref())?;
         let missing = file.not_built_yet();
-        match &file.content {
-            Content::Bot(bot) if missing.is_empty() => match &bot.play {
-                Play::Actions(actions) => Ok(Self {
-                    setup: Setup::new(bot, choices),
-                    max_duration: bot.max_duration,
-                    actions: actions.clone(),
-                }),
-                Play::Script(_) => Err(missing),
-            },
+        match &bot.play {
+            Play::Actions(actions) if missing.is_empty() => Ok(Self {
+                setup: Setup::new(bot, choices),
+                max_duration: bot.max_duration,
+                actions: actions.clone(),
+            }),
             _ => Err(missing),
         }
     }

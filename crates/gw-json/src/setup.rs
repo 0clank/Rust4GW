@@ -37,6 +37,8 @@ pub struct Choices {
     pub items: ItemChoices,
     /// What is done with each kind of item, if it is permitted.
     pub item_rules: InventoryRules,
+    /// The variant of the bot to play. `None`: the bot as it is.
+    pub variant: Option<String>,
 }
 
 /// The consumables that the user permits. All are off at first, as in the original.
@@ -71,6 +73,7 @@ impl Choices {
             loot: loot::defaults().unwrap_or_default(),
             items: ItemChoices::default(),
             item_rules: inventory::defaults().unwrap_or_default(),
+            variant: None,
         }
     }
 
