@@ -1,32 +1,110 @@
 //! A game client that bots can play: the `Game` trait on the real game.
 
+use std::cell::RefCell;
 use std::time::{Duration, Instant};
 
 use gw_core::{
-    Agent, AgentId, Command, Error, Factions, Game, MapState, Member, Party, Result, Skill,
-    SkillId, Skillbar, Vanquish,
+    Agent, AgentId, Command, Error, Factions, Game, HeroIndex, MapState, Member, Party, Result,
+    Skill, SkillId, Skillbar, Vanquish,
 };
+use gw_memory::inject::{CodeMemory, Entry, Hook, HookAddresses, InjectError};
 use gw_memory::scan::ReadingAddresses;
 use gw_memory::{Memory, MemoryError};
 
 /// One game client. What it reads is in the files `agents`, `map`, `party` and `skills`.
+///
+/// The first command puts code into the game. Until then nothing in it changes. Use only one `GameClient` to send commands to
+/// the same game at a time.
 pub struct GameClient<M> {
     pub(crate) memory: M,
     pub(crate) addresses: ReadingAddresses,
     /// `GetTickCount` of Windows: milliseconds since the computer was started, from 0 again after 2^32.
     pub(crate) tick_count: fn() -> u32,
     started: Instant,
+    module_base: u32,
+    for_commands: HookAddresses,
+    hook: RefCell<HookState>,
+}
+
+/// The way for commands into the game.
+enum HookState {
+    /// No command was sent yet.
+    Unused,
+    Ready(Box<Hook>),
+    /// Not tried again: each try could leave memory in the game, and what is wrong does not pass by itself.
+    Failed(Error),
+}
+
+/// What stands where the hook belongs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MainLoop {
+    /// The code of the game, as it is expected before the first command.
+    Unchanged,
+    /// This program has been here before and can go on.
+    HasOurCode,
 }
 
 impl<M: Memory> GameClient<M> {
     /// `tick_count` has to be `GetTickCount` of Windows for the real game, which measures the recharge of skills with it.
-    pub fn new(memory: M, addresses: ReadingAddresses, tick_count: fn() -> u32) -> Self {
+    ///
+    /// `module_base` is where the program of the game was loaded.
+    pub fn new(
+        memory: M,
+        module_base: u32,
+        addresses: ReadingAddresses,
+        for_commands: HookAddresses,
+        tick_count: fn() -> u32,
+    ) -> Self {
         Self {
             memory,
             addresses,
             tick_count,
             started: Instant::now(),
+            module_base,
+            for_commands,
+            hook: RefCell::new(HookState::Unused),
         }
+    }
+
+    /// Whether the main loop of the game is as expected. Only reads. Any other code there is an error, and so would be the
+    /// first command.
+    pub fn main_loop(&self) -> Result<MainLoop> {
+        match Hook::find(&self.memory, &self.for_commands)? {
+            None => Ok(MainLoop::Unchanged),
+            Some(_) => Ok(MainLoop::HasOurCode),
+        }
+    }
+
+    /// What commands need and was not found. Each error names it.
+    pub fn missing_for_commands(&self) -> Vec<Error> {
+        let missing = self.for_commands.missing();
+        missing.into_iter().map(Error::from).collect()
+    }
+
+    /// How many commands the game has not taken yet. 0 before the first one.
+    pub fn waiting_commands(&self) -> Result<usize> {
+        match &*self.hook.borrow() {
+            HookState::Ready(hook) => Ok(hook.waiting(&self.memory)?),
+            HookState::Unused | HookState::Failed(_) => Ok(0),
+        }
+    }
+
+    /// The player for a command. There has to be an agent, not only its ID.
+    // GWA2.au3: Move, with GetAgentExists of GetMyID
+    fn acting_player(&self) -> Result<AgentId> {
+        let player = self.read_player_id()?;
+        let agent = self.agent_pointer(player);
+        match agent.map_err(unreadable("the player"))? {
+            Some(_) => Ok(player),
+            None => Err(Error::NotLoaded),
+        }
+    }
+
+    /// A hero for a command, whether or not it is on the map.
+    // GWA2.au3: CommandHero, with GetHeroID
+    fn commanded_hero(&self, hero: HeroIndex) -> Result<AgentId> {
+        self.check_loaded()?;
+        self.read_hero_agent(hero)
     }
 
     /// Reads the value at the end of a chain that begins at the base pointer.
@@ -48,7 +126,36 @@ pub(crate) fn unreadable(what: impl std::fmt::Display) -> impl Fn(MemoryError) -
     }
 }
 
-impl<M: Memory> Game for GameClient<M> {
+impl<M: CodeMemory> GameClient<M> {
+    /// Puts the code into the game on the first call.
+    fn with_hook(
+        &self,
+        send: impl FnOnce(&mut Hook) -> std::result::Result<(), InjectError>,
+    ) -> Result<()> {
+        let mut state = self.hook.borrow_mut();
+        if let HookState::Unused = *state {
+            let hook = Hook::install(&self.memory, self.module_base, &self.for_commands);
+            *state = match hook {
+                Ok(hook) => HookState::Ready(Box::new(hook)),
+                Err(error) => HookState::Failed(match Error::from(error) {
+                    Error::GameClosed => Error::GameClosed,
+                    // Whatever it was, it must not look as if it could pass
+                    error => Error::Failed(format!(
+                        "the game could not be made ready for commands: {error}"
+                    )),
+                }),
+            };
+        }
+        match &mut *state {
+            HookState::Ready(hook) => Ok(send(hook)?),
+            HookState::Failed(error) => Err(error.clone()),
+            // Was just replaced
+            HookState::Unused => Err(Error::Failed("no way for commands".to_owned())),
+        }
+    }
+}
+
+impl<M: CodeMemory> Game for GameClient<M> {
     fn now(&self) -> Duration {
         self.started.elapsed()
     }
@@ -104,9 +211,15 @@ impl<M: Memory> Game for GameClient<M> {
         self.read_factions()
     }
 
-    fn send(&self, _command: &Command) -> Result<()> {
-        // Package C2
-        Err(Error::Failed("commands are not built yet".to_owned()))
+    fn send(&self, command: &Command) -> Result<()> {
+        // What the command itself lacks comes first, so that nothing is put into the game for one that cannot be sent
+        let entry = Entry::new(
+            command,
+            || self.acting_player(),
+            |hero| self.commanded_hero(hero),
+        )?;
+        self.for_commands.check(&entry)?;
+        self.with_hook(|hook| hook.send(&self.memory, &entry))
     }
 }
 
@@ -114,6 +227,7 @@ impl<M: Memory> Game for GameClient<M> {
 mod tests {
     use super::*;
     use crate::testing::FakeGame;
+    use gw_core::{DialogId, Difficulty, District, HeroId, MapId, Position, SkillSlot};
 
     #[test]
     fn a_ping_is_at_least_10_ms() {
@@ -123,10 +237,220 @@ mod tests {
         assert_eq!(game.client().ping(), Ok(Duration::from_millis(85)));
     }
 
+    fn target(id: u32) -> Command {
+        Command::ChangeTarget(AgentId(id))
+    }
+
+    fn hero(number: u8) -> HeroIndex {
+        HeroIndex::new(number).unwrap()
+    }
+
     #[test]
-    fn a_command_is_not_reported_as_sent() {
-        let sent = FakeGame::new().client().send(&Command::Resign);
-        assert!(matches!(sent, Err(Error::Failed(_))));
+    fn reading_never_changes_the_game() {
+        let game = FakeGame::new();
+        let client = game.client();
+        assert!(client.player_id().is_ok());
+        assert!(client.map().is_ok());
+        assert!(client.agents().is_ok());
+        assert!(client.party().is_ok());
+        assert_eq!(client.main_loop(), Ok(MainLoop::Unchanged));
+        assert_eq!(client.missing_for_commands(), []);
+        assert_eq!(client.waiting_commands(), Ok(0));
+        assert_eq!(game.writes(), 0);
+        assert_eq!(game.installed(), 0);
+    }
+
+    #[test]
+    fn the_first_command_installs_the_hook_and_the_next_ones_use_it() {
+        let game = FakeGame::new();
+        let client = game.client();
+        for id in 1..=3 {
+            client.send(&target(id)).unwrap();
+        }
+        assert_eq!(game.installed(), 1);
+        assert_eq!(client.main_loop(), Ok(MainLoop::HasOurCode));
+        assert_eq!(client.waiting_commands(), Ok(3));
+        for number in 0..3 {
+            // GWA2.au3: ChangeTarget
+            assert_eq!(game.slot(number)[1], number + 1);
+        }
+
+        // As after a restart of the program
+        game.client().send(&target(4)).unwrap();
+        assert_eq!(game.installed(), 1);
+        assert_eq!(game.slot(3)[1], 4);
+    }
+
+    #[test]
+    fn every_command_reaches_the_queue() {
+        let game = FakeGame::new();
+        game.set_heroes(&[(AgentId(3), HeroId(4)), (AgentId(4), HeroId(11))]);
+        let client = game.client();
+        let at = Position::new(1.0, -2.0);
+        let (one, minus_two) = (0x3F80_0000, 0xC000_0000);
+        let slot = SkillSlot::new(8).unwrap();
+        // GWA2.au3 and Utils.au3: the values behind the handler, without the zeros after them. The player is agent 2
+        let commands: [(Command, &[u32]); 14] = [
+            (Command::Move(at), &[one, minus_two]),
+            (Command::CancelAction, &[0x4, 0x28]),
+            (target(7), &[7]),
+            (Command::CallTarget(AgentId(7)), &[0xC, 0x23, 0xA, 7]),
+            (Command::Attack(AgentId(7)), &[0xC, 0x26, 7]),
+            (Command::UseSkill { slot, target: None }, &[2, 7, 2]),
+            (Command::TalkTo(AgentId(7)), &[0xC, 0x39, 7]),
+            (Command::Dialog(DialogId(0x84)), &[0x8, 0x3B, 0x84]),
+            (
+                Command::FlagHero {
+                    hero: hero(2),
+                    at: Some(at),
+                },
+                &[0x14, 0x1A, 4, one, minus_two],
+            ),
+            (
+                Command::FlagHero {
+                    hero: hero(1),
+                    at: None,
+                },
+                &[0x14, 0x1A, 3, 0x7F80_0000, 0x7F80_0000],
+            ),
+            (Command::SetDifficulty(Difficulty::Hard), &[0x8, 0x9B, 1]),
+            (
+                Command::Travel {
+                    map: MapId(449),
+                    region: District::German.region(),
+                    language: District::German.language(),
+                },
+                &[0x18, 0xB1, 449, 2, 0, 3],
+            ),
+            (Command::ReturnToOutpost, &[0x4, 0xA7]),
+            // Header, 4 bytes that are never set, then "/resign" in UTF-16
+            (
+                Command::Resign,
+                &[0x64, 0, 0x0072_002F, 0x0073_0065, 0x0067_0069, 0x006E],
+            ),
+        ];
+        for (number, (command, values)) in (0..).zip(commands) {
+            assert_eq!(client.send(&command), Ok(()), "{command:?}");
+            let slot = game.slot(number);
+            assert_ne!(slot[0], 0, "{command:?}");
+            assert_eq!(slot[1..=values.len()], *values, "{command:?}");
+            assert!(slot[values.len() + 1..].iter().all(|value| *value == 0));
+        }
+        assert_eq!(client.waiting_commands(), Ok(14));
+    }
+
+    #[test]
+    fn a_full_queue_is_a_lost_command_until_the_game_goes_on() {
+        let game = FakeGame::new();
+        let client = game.client();
+        for id in 1..=64 {
+            client.send(&target(id)).unwrap();
+        }
+        let sent = client.send(&target(65));
+        assert!(matches!(sent, Err(Error::CommandLost(_))), "{sent:?}");
+        assert_eq!(game.slot(0)[1], 1);
+
+        game.take_command(0);
+        client.send(&target(66)).unwrap();
+        assert_eq!(game.slot(0)[1], 66);
+    }
+
+    #[test]
+    fn a_command_without_its_player_or_hero_does_not_touch_the_game() {
+        let game = FakeGame::new();
+        game.set_heroes(&[(AgentId(0), HeroId(4))]);
+        let client = game.client();
+        let slot = SkillSlot::new(1).unwrap();
+        let skill = Command::UseSkill { slot, target: None };
+        let walk = Command::Move(Position::default());
+
+        // The second hero is not in the party, and the first has no agent
+        for number in [1, 2] {
+            let flag = Command::FlagHero {
+                hero: hero(number),
+                at: None,
+            };
+            let sent = client.send(&flag);
+            assert!(matches!(sent, Err(Error::Unreadable(_))), "{sent:?}");
+        }
+        // The ID of the player is there, but not yet its agent
+        game.set(FakeGame::agent_slot(FakeGame::PLAYER), 0);
+        assert_eq!(client.send(&walk), Err(Error::NotLoaded));
+        assert_eq!(client.send(&skill), Err(Error::NotLoaded));
+        // A map loads
+        game.set(FakeGame::INSTANCE_INFO + 4, 2);
+        assert_eq!(client.send(&walk), Err(Error::NotLoaded));
+        let flag = Command::FlagHero {
+            hero: hero(1),
+            at: None,
+        };
+        assert_eq!(client.send(&flag), Err(Error::NotLoaded));
+
+        assert_eq!(game.installed(), 0);
+        assert_eq!(game.writes(), 0);
+    }
+
+    #[test]
+    fn a_missing_pattern_is_named_and_stops_only_what_needs_it() {
+        let game = FakeGame::new();
+        let missing = |name: &str| Err(MemoryError::PatternNotFound(name.to_owned())).into();
+        let names = |sent: Result<()>, name: &str| {
+            let error = sent.unwrap_err();
+            assert!(error.to_string().contains(name), "{error}");
+        };
+
+        let client = game.client_with(|addresses| addresses.main_start = missing("Engine"));
+        names(client.send(&target(1)), "Engine");
+        names(client.main_loop().map(|_| ()), "Engine");
+        assert!(client.player_id().is_ok());
+
+        let client =
+            game.client_with(|addresses| addresses.packet_location = missing("PacketLocation"));
+        names(client.send(&Command::Resign), "PacketLocation");
+        assert_eq!(client.missing_for_commands().len(), 1);
+        assert_eq!(game.installed(), 0);
+        assert_eq!(client.send(&target(1)), Ok(()));
+    }
+
+    #[test]
+    fn a_client_that_someone_else_has_changed_is_left_alone() {
+        // The marker of the AutoIt version, put there after this program had opened the client
+        let game = FakeGame::new();
+        let client = game.client();
+        game.add(0x6000_0000, b"GWA2RAPI");
+        let autoit = client.send(&target(1)).unwrap_err();
+        assert!(autoit.to_string().contains("AutoIt"), "{autoit}");
+
+        // Other code in the main loop
+        let other = FakeGame::new();
+        let changed = other.client();
+        other.set(FakeGame::MAIN_START, 0x9090_9090);
+        let unknown = changed.send(&target(1)).unwrap_err();
+        assert!(changed.main_loop().is_err());
+
+        for (game, client, error) in [(game, client, autoit), (other, changed, unknown)] {
+            assert!(!error.is_passing());
+            let writes = game.writes();
+            assert_eq!(client.send(&target(1)), Err(error));
+            assert_eq!(game.writes(), writes);
+            assert_eq!(game.installed(), 0);
+            // Reading goes on
+            assert!(client.player_id().is_ok());
+        }
+    }
+
+    #[test]
+    fn a_failed_installation_is_not_tried_again() {
+        let game = FakeGame::new();
+        let client = game.client();
+        game.no_room(true);
+        let error = client.send(&target(1)).unwrap_err();
+        assert!(matches!(error, Error::Failed(_)), "{error:?}");
+        game.no_room(false);
+        assert_eq!(client.send(&target(1)), Err(error));
+        assert_eq!(game.installed(), 0);
+        // Opening the client again is a new try
+        assert_eq!(game.client().send(&target(1)), Ok(()));
     }
 
     #[test]

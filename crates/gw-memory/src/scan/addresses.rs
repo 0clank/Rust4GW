@@ -14,6 +14,12 @@ impl Address {
     }
 }
 
+impl From<Result<u32, MemoryError>> for Address {
+    fn from(result: Result<u32, MemoryError>) -> Self {
+        Self(result)
+    }
+}
+
 /// Something that was not found.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Missing {

@@ -1,11 +1,15 @@
 //! A made-up game in memory, for the tests of this crate.
 
+use std::ops::Range;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use gw_core::{AgentId, HeroId};
-use gw_memory::Memory;
 use gw_memory::fake::FakeMemory;
+use gw_memory::inject::{CodeMemory, HookAddresses, Paused};
+use gw_memory::process::Regions;
 use gw_memory::scan::ReadingAddresses;
+use gw_memory::{Memory, MemoryError};
 
 use crate::GameClient;
 use crate::client::MemoryResult;
@@ -31,6 +35,12 @@ impl FakeGame {
     pub const INSTANCE_INFO: u32 = 0x1020;
     pub const SKILL_TIMER: u32 = 0x1030;
 
+    // Values of `HookAddresses`
+    const MODULE: u32 = 0x0040_0000;
+    pub const MAIN_START: u32 = 0x0045_6700;
+    /// Begin of the queue in the code that is put into the game, 0x1100 behind the begin of the block.
+    const QUEUE: u32 = FakeMemory::CODE + 0x1100;
+
     // What the pointer chains go through
     const CONTEXT: u32 = 0x2000;
     pub const GAME_CONTEXT: u32 = 0x3000;
@@ -55,8 +65,11 @@ impl FakeGame {
             (Self::PARTY, 0x100),
             (Self::AGENTS, 10 * 4),
         ] {
-            memory.0.add(address, vec![0; size]);
+            memory.memory.add(address, vec![0; size]);
         }
+        // GWA2_Assembly.au3: AssemblerCreateMain. `mov ebp,esp` and `fld dword[ebp+8]`
+        let main_loop = [0x8B, 0xEC, 0xD9, 0x45, 0x08];
+        memory.memory.add(Self::MAIN_START, main_loop);
         let game = Self { memory };
         for (address, value) in [
             (0x1000, Self::CONTEXT),
@@ -87,6 +100,11 @@ impl FakeGame {
 
     /// Sees every later change. The tick count is always 0xFFFF_FF00.
     pub fn client(&self) -> GameClient<Shared> {
+        self.client_with(|_| {})
+    }
+
+    /// `change` can make some of what commands need missing.
+    pub fn client_with(&self, change: impl FnOnce(&mut HookAddresses)) -> GameClient<Shared> {
         let addresses = ReadingAddresses {
             base_pointer: 0x1000,
             ping: Self::PING,
@@ -101,11 +119,61 @@ impl FakeGame {
             skill_timer: Self::SKILL_TIMER,
             attribute_info: 0,
         };
-        GameClient::new(self.memory.clone(), addresses, || 0xFFFF_FF00)
+        // The code that is put into the game never runs here, so the functions need not be there
+        let mut for_commands = HookAddresses {
+            base_pointer: addresses.base_pointer,
+            environment: Ok(0x00B0_0010).into(),
+            main_start: Ok(Self::MAIN_START).into(),
+            main_return: Ok(Self::MAIN_START + 5).into(),
+            packet_location: Ok(0x00B0_0020).into(),
+            packet_send: Ok(0x0050_1000).into(),
+            use_skill: Ok(0x0050_2000).into(),
+            change_target: Ok(0x0050_3000).into(),
+            move_to: Ok(0x0050_4000).into(),
+        };
+        change(&mut for_commands);
+        let memory = self.memory.clone();
+        GameClient::new(memory, Self::MODULE, addresses, for_commands, || {
+            0xFFFF_FF00
+        })
     }
 
+    /// Changes the game itself. Not counted in [`FakeGame::writes`].
     pub fn set(&self, address: u32, value: u32) {
-        self.memory.write_u32(address, value).unwrap();
+        self.memory.memory.write_u32(address, value).unwrap();
+    }
+
+    pub fn add(&self, address: u32, bytes: &[u8]) {
+        self.memory.memory.add(address, bytes);
+    }
+
+    /// How often clients have written to the game.
+    pub fn writes(&self) -> usize {
+        self.memory.writes.load(Ordering::SeqCst)
+    }
+
+    /// How often memory for code was taken in the game.
+    pub fn installed(&self) -> usize {
+        self.memory.allocated.load(Ordering::SeqCst)
+    }
+
+    /// Whether the game has no memory left for code.
+    pub fn no_room(&self, no_room: bool) {
+        self.memory.no_room.store(no_room, Ordering::SeqCst);
+    }
+
+    /// The first 16 numbers of a slot of the queue: the handler, then the values.
+    pub fn slot(&self, number: u32) -> [u32; 16] {
+        let slot = Self::QUEUE + 256 * number;
+        std::array::from_fn(|index| {
+            let address = slot + 4 * index as u32;
+            self.memory.read_u32(address).unwrap()
+        })
+    }
+
+    /// Empties a slot, as the hook does when it takes the command.
+    pub fn take_command(&self, number: u32) {
+        self.set(Self::QUEUE + 256 * number, 0);
     }
 
     /// Where the pointer to an agent is.
@@ -127,7 +195,7 @@ impl FakeGame {
     /// Puts a structure where the agent with this ID is looked for.
     pub fn place(&self, id: AgentId, agent: Vec<u8>) {
         let address = 0x2_0000 + 0x1000 * id.0;
-        self.memory.0.add(address, agent);
+        self.memory.memory.add(address, agent);
         self.set(Self::agent_slot(id), address);
     }
 
@@ -137,31 +205,65 @@ impl FakeGame {
             put(entry, 0, agent.0.to_le_bytes());
             put(entry, 8, hero.0.to_le_bytes());
         }
-        self.memory.0.add(Self::HEROES, list);
+        self.memory.memory.add(Self::HEROES, list);
         self.set(Self::PARTY + 0x24, Self::HEROES);
         self.set(Self::PARTY + 0x2C, heroes.len() as u32);
     }
 
     pub fn set_skillbars(&self, bars: &[u8]) {
-        self.memory.0.add(Self::SKILLBARS, bars);
+        self.memory.memory.add(Self::SKILLBARS, bars);
         self.set(Self::WORLD + 0x6F0, Self::SKILLBARS);
     }
 
     pub fn set_skills(&self, table: &[u8]) {
-        self.memory.0.add(Self::SKILLS, table);
+        self.memory.memory.add(Self::SKILLS, table);
     }
 }
 
 /// Memory that the test changes while a client reads it.
 #[derive(Clone, Default)]
-pub(crate) struct Shared(Arc<FakeMemory>);
+pub(crate) struct Shared {
+    memory: Arc<FakeMemory>,
+    writes: Arc<AtomicUsize>,
+    allocated: Arc<AtomicUsize>,
+    no_room: Arc<AtomicBool>,
+}
 
 impl Memory for Shared {
     fn read_some(&self, address: u32, buffer: &mut [u8]) -> MemoryResult<usize> {
-        self.0.read_some(address, buffer)
+        self.memory.read_some(address, buffer)
     }
 
     fn write(&self, address: u32, data: &[u8]) -> MemoryResult<()> {
-        self.0.write(address, data)
+        self.writes.fetch_add(1, Ordering::SeqCst);
+        self.memory.write(address, data)
+    }
+}
+
+impl Regions for Shared {
+    fn regions(&self) -> MemoryResult<Vec<Range<u32>>> {
+        self.memory.regions()
+    }
+}
+
+impl CodeMemory for Shared {
+    fn allocate_code(&self, size: u32) -> MemoryResult<u32> {
+        if self.no_room.load(Ordering::SeqCst) {
+            return Err(MemoryError::Other("no room".to_owned()));
+        }
+        self.allocated.fetch_add(1, Ordering::SeqCst);
+        self.memory.allocate_code(size)
+    }
+
+    fn pause(&self) -> MemoryResult<Box<dyn Paused + '_>> {
+        self.memory.pause()
+    }
+
+    fn let_run(&self) {
+        self.memory.let_run();
+    }
+
+    fn flush_code(&self, address: u32, size: u32) -> MemoryResult<()> {
+        self.memory.flush_code(address, size)
     }
 }
