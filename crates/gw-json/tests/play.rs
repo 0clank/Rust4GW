@@ -277,6 +277,23 @@ fn an_action_during_which_the_player_dies_is_done_again() {
     assert!(sim.commands().iter().any(after));
 }
 
+/// Seen in House zu Heltzer: the straight line to the point led into a wall, and the run failed.
+#[test]
+fn a_run_goes_around_a_wall() {
+    let (open, wall) = ("###############", "............###");
+    let ground = Ground::drawn(&[open, open, open, wall, wall, open, open]);
+    let gate = Map::outpost(GATE, at(300.0, 200.0)).ground(ground).exit(
+        at(2700.0, 1300.0),
+        FIELD,
+        at(0.0, 0.0),
+    );
+    let sim = Scenario::new(gate).map(field()).start();
+    let run = r#"{"do": "run", "points": [[300, 1100], [2400, 1200]]}"#;
+    let exit = r#"{"do": "exit", "at": [2700, 1300], "map": "MOUNT_QINKAI"}"#;
+    let played = play(&bot(&[run, exit]), &sim);
+    assert_eq!(played.result, Ok(()));
+}
+
 #[test]
 fn an_optional_action_that_fails_is_left_out() {
     // No priest is there
