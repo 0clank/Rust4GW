@@ -5,11 +5,13 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use gw_core::{
-    AgentId, AttributeId, BagIndex, DialogId, Faction, Factions, Gold, HeroBehaviour, HeroId,
-    Instance, MapId, ModelId, Position, Profession, Skill, SkillId, Strike, TitleId, range,
+    AgentId, Area, AttributeId, BagIndex, Completion, Continent, DialogId, Faction, Factions, Gold,
+    HeroBehaviour, HeroId, Instance, MapEdges, MapId, ModelId, Position, Profession, Skill,
+    SkillId, Square, Strike, TitleId, WorldRectangle, range,
 };
 
 use crate::unit::WALKING_SPEED;
+use crate::world::world_map::{Deeds, plain};
 use crate::world::{Plan, World};
 use crate::{Ground, Sim, Stuff, ms};
 
@@ -26,6 +28,7 @@ pub struct Scenario {
     pub(crate) hard_mode: bool,
     pub(crate) factions: Factions,
     pub(crate) titles: Vec<(TitleId, u32)>,
+    pub(crate) deeds: Deeds,
     pub(crate) ping: Duration,
     pub(crate) loading: Duration,
     pub(crate) plans: Vec<Plan>,
@@ -49,6 +52,7 @@ impl Scenario {
             hard_mode: false,
             factions: Factions::default(),
             titles: Vec::new(),
+            deeds: Deeds::default(),
             ping: ms(50),
             loading: ms(3_000),
             plans: Vec::new(),
@@ -108,6 +112,35 @@ impl Scenario {
     /// Points in a title. 0 in all others.
     pub fn title(mut self, title: TitleId, points: u32) -> Self {
         self.titles.push((title, points));
+        self
+    }
+
+    /// The character has the last tier of this title.
+    pub fn maxed(mut self, title: TitleId) -> Self {
+        self.deeds.maxed.push(title);
+        self
+    }
+
+    /// The character has done this before, such as vanquished an area. The map need not be in the scenario.
+    pub fn done(mut self, what: Completion, map: MapId) -> Self {
+        self.deeds.done.push((what, map));
+        self
+    }
+
+    /// An outpost that the character cannot travel to before it has been there. All others are unlocked.
+    pub fn locked(mut self, outpost: MapId) -> Self {
+        self.deeds.locked.push(outpost);
+        self
+    }
+
+    /// Squares of the world map that are uncovered already.
+    pub fn uncovered(
+        mut self,
+        continent: Continent,
+        squares: impl IntoIterator<Item = Square>,
+    ) -> Self {
+        let uncovered = self.deeds.uncovered.entry(continent).or_default();
+        uncovered.extend(squares);
         self
     }
 
@@ -185,6 +218,8 @@ pub struct Map {
     pub(crate) ground: Option<Ground>,
     pub(crate) party_limit: u32,
     pub(crate) challenge: Option<MapId>,
+    pub(crate) area: Area,
+    pub(crate) edges: Option<MapEdges>,
     groups: u32,
 }
 
@@ -236,6 +271,8 @@ impl Map {
             ground: None,
             party_limit: 8,
             challenge: None,
+            area: plain(instance),
+            edges: None,
             groups: 0,
         }
     }
@@ -350,6 +387,20 @@ impl Map {
     /// How many can be in a party, with the player. 8 if not set.
     pub fn party_limit(mut self, limit: u32) -> Self {
         self.party_limit = limit;
+        self
+    }
+
+    /// What the game knows about the map, if it is not a plain outpost or an area that can be vanquished, both of the core
+    /// campaign. The party limit in it does not count, see [`Map::party_limit`]. To be called before [`Map::on_world_map`].
+    pub fn area(mut self, area: Area) -> Self {
+        self.area = area;
+        self
+    }
+
+    /// Where the map lies on the world map. Walking on it then uncovers squares. Without it, it has no place there.
+    pub fn on_world_map(mut self, rectangle: WorldRectangle, edges: MapEdges) -> Self {
+        self.area.rectangle = Some(rectangle);
+        self.edges = Some(edges);
         self
     }
 

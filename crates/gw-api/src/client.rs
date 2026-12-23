@@ -4,9 +4,10 @@ use std::cell::RefCell;
 use std::time::{Duration, Instant};
 
 use gw_core::{
-    ActiveEffect, Agent, AgentId, Bag, BagIndex, Build, Command, DialogWindow, Error, Factions,
-    Game, Gold, HeroIndex, Item, Maintained, MapId, MapState, Member, ModelId, Party, Quest, Quote,
-    Result, Skill, SkillId, Skillbar, TitleId, Vanquish, Walkable, WalkableMark,
+    ActiveEffect, Agent, AgentId, Area, Bag, BagIndex, Build, Command, Completion, DialogWindow,
+    Error, Explored, Factions, Game, Gold, HeroIndex, Item, Maintained, MapEdges, MapId, MapSet,
+    MapState, Member, ModelId, Party, Quest, Quote, Result, Skill, SkillId, Skillbar, TitleId,
+    Vanquish, Walkable, WalkableMark,
 };
 use gw_memory::inject::{
     CodeMemory, DialogHook, DialogMessages, Entry, Hook, HookAddresses, InjectError,
@@ -238,6 +239,26 @@ impl<M: CodeMemory> Game for GameClient<M> {
 
     fn title_points(&self, title: TitleId) -> Result<u32> {
         self.read_title_points(title)
+    }
+
+    fn title_is_maxed(&self, title: TitleId) -> Result<bool> {
+        self.read_title_is_maxed(title)
+    }
+
+    fn area(&self, map: MapId) -> Result<Area> {
+        self.read_area(map)
+    }
+
+    fn completion(&self, what: Completion) -> Result<MapSet> {
+        self.read_completion(what)
+    }
+
+    fn explored(&self) -> Result<Explored> {
+        self.read_explored()
+    }
+
+    fn map_edges(&self) -> Result<MapEdges> {
+        self.read_map_edges()
     }
 
     fn walkable(&self) -> Result<Walkable> {

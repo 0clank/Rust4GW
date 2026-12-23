@@ -67,6 +67,9 @@
 //!   salvaging takes one piece.
 //! - **Effects** end after their time and on another map. Each death costs morale.
 //! - **Maintained enchantments** stay until they are ended, or until one of the two dies. They change nothing and cost no energy.
+//! - **World map:** walking on a map with [`Map::on_world_map`] uncovers the squares around the player. An area counts as vanquished
+//!   once its last foe is dead in hard mode, and an outpost as unlocked from the start, or from the first visit if it is
+//!   [`Scenario::locked`].
 //! - **Faction points** are taken by an NPC with [`Npc::takes`], 5000 at a time.
 //! - **Sight:** foes and NPCs further away than the compass shows are not in the list of agents.
 //!

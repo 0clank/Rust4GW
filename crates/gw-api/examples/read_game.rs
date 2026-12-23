@@ -8,8 +8,8 @@ use std::time::{Duration, Instant};
 
 use gw_api::clients::{self, GameClients};
 use gw_core::{
-    Agent, AgentId, ClientId, Clients, Error, Game, HeroIndex, Instance, Member, Result, SkillSlot,
-    range,
+    Agent, AgentId, Anchor, ClientId, Clients, Completion, Error, Game, HeroIndex, Instance,
+    Member, Result, SkillSlot, Square, TitleId, range,
 };
 
 const USAGE: &str = "read_game [CLIENT] [--repeat SECONDS]
@@ -149,6 +149,7 @@ fn show(game: &dyn Game, agents: Result<EachAgent>, errors: &mut Errors) -> Resu
         println!("Map: {} {name}", map.id);
         println!("Instance type: {instance}, loaded: {}", map.loaded);
     }
+    show_world_map(game, errors)?;
     show_party(game, errors)?;
     show_skills(game, errors)?;
     if let Some(factions) = errors.check("Factions", game.factions())? {
@@ -168,6 +169,59 @@ fn show(game: &dyn Game, agents: Result<EachAgent>, errors: &mut Errors) -> Resu
         println!("Target: {}", target.map_or(0, |target| target.0));
     }
     show_agents(game, agents, errors)
+}
+
+fn show_world_map(game: &dyn Game, errors: &mut Errors) -> Result<()> {
+    println!("World map:");
+    let Some(map) = errors.check("Map", game.map())? else {
+        return Ok(());
+    };
+    let area = errors.check("Description of the map", game.area(map.id))?;
+    println!("  {area:?}");
+    let edges = errors.check("Edges of the map", game.map_edges())?;
+    let player = errors.check("Player", game.player_id().and_then(|id| game.agent(id)))?;
+    if let (Some(rectangle), Some(edges), Some(player)) = (
+        area.and_then(|area| area.rectangle),
+        edges,
+        player.flatten(),
+    ) {
+        let at = Anchor::new(rectangle, edges).world(player.position);
+        println!(
+            "  The player is at {:.1}, {:.1}, {:?}",
+            at.x,
+            at.y,
+            Square::at(at)
+        );
+    }
+    if let Some(explored) = errors.check("Uncovered squares", game.explored())? {
+        println!("  Uncovered: {explored:?}");
+    }
+    let missions = |hard, bonus| Completion::Missions { hard, bonus };
+    for (name, what) in [
+        ("Vanquished", Completion::Vanquished),
+        ("Unlocked", Completion::Unlocked),
+        ("Missions", missions(false, false)),
+        ("Missions with bonus", missions(false, true)),
+        ("Missions in hard mode", missions(true, false)),
+        ("Missions in hard mode with bonus", missions(true, true)),
+    ] {
+        if let Some(maps) = errors.check(name, game.completion(what))? {
+            let names = maps.iter().map(|map| {
+                gw_data::maps::display_name(map).map_or_else(|| map.to_string(), str::to_owned)
+            });
+            println!("  {name}: {}", names.collect::<Vec<_>>().join(", "));
+        }
+    }
+    // TitleTour.au3: TITLE_TOUR_CONTINENTS
+    for (name, title) in [("Prophecies", 1), ("Factions", 2), ("Nightfall", 18)] {
+        if let Some(is_maxed) = errors.check(name, game.title_is_maxed(TitleId(title)))? {
+            println!(
+                "  Cartographer of {name}: {}",
+                if is_maxed { "done" } else { "not done" }
+            );
+        }
+    }
+    Ok(())
 }
 
 fn show_party(game: &dyn Game, errors: &mut Errors) -> Result<()> {

@@ -4,9 +4,10 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use gw_core::{
-    ActiveEffect, Agent, AgentId, Bag, BagIndex, Build, Command, DialogWindow, Factions, Game,
-    Gold, Item, Maintained, MapId, MapState, Member, ModelId, Party, Quest, Quote, Result, Skill,
-    SkillId, Skillbar, TitleId, Vanquish, Walkable, WalkableMark,
+    ActiveEffect, Agent, AgentId, Area, Bag, BagIndex, Build, Command, Completion, DialogWindow,
+    Explored, Factions, Game, Gold, Item, Maintained, MapEdges, MapId, MapSet, MapState, Member,
+    ModelId, Party, Quest, Quote, Result, Skill, SkillId, Skillbar, TitleId, Vanquish, Walkable,
+    WalkableMark,
 };
 
 use crate::world::{Entry, Happened, World};
@@ -121,6 +122,26 @@ impl Game for Sim {
 
     fn title_points(&self, title: TitleId) -> Result<u32> {
         self.lock().read_title_points(title)
+    }
+
+    fn title_is_maxed(&self, title: TitleId) -> Result<bool> {
+        self.lock().read_title_is_maxed(title)
+    }
+
+    fn area(&self, map: MapId) -> Result<Area> {
+        self.lock().read_area(map)
+    }
+
+    fn completion(&self, what: Completion) -> Result<MapSet> {
+        self.lock().read_completion(what)
+    }
+
+    fn explored(&self) -> Result<Explored> {
+        self.lock().read_explored()
+    }
+
+    fn map_edges(&self) -> Result<MapEdges> {
+        self.lock().read_map_edges()
     }
 
     fn walkable(&self) -> Result<Walkable> {
