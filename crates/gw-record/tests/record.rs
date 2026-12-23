@@ -570,13 +570,19 @@ fn a_shop_is_recorded_with_its_wares_and_the_prices_a_trader_names() {
     sim.send(&Command::TalkTo(npc)).unwrap();
     watch(&mut recorder, &sim, ms(3_000));
     let shops = paper.find(|what| match what {
-        What::Shop { agent, kind, wares } => Some((*agent, kind.clone(), wares.clone())),
+        What::Shop {
+            agent,
+            kind,
+            counts,
+            wares,
+        } => Some((*agent, kind.clone(), counts.clone(), wares.clone())),
         _ => None,
     });
-    let [(agent, kind, wares)] = &shops[..] else {
+    let [(agent, kind, counts, wares)] = &shops[..] else {
         panic!("{shops:?}");
     };
     assert_eq!((*agent, kind.as_str()), (npc.0, "trader"));
+    assert_eq!(counts[..], [2]);
     let models: Vec<_> = wares.iter().map(|ware| ware.model).collect();
     assert_eq!(models, [930, 948]);
     assert!(wares.iter().all(|ware| ware.name.is_some()), "{wares:?}");
@@ -590,6 +596,23 @@ fn a_shop_is_recorded_with_its_wares_and_the_prices_a_trader_names() {
         _ => None,
     });
     assert_eq!(prices, [(item.0, 7_000)]);
+}
+
+#[test]
+fn a_shop_whose_wares_cannot_be_read_is_recorded_too() {
+    let trader = Npc::at(100.0, 0.0).trader([]);
+    let sim = Scenario::new(Map::outpost(MapId(1), at(0.0, 0.0)).npc(trader)).start();
+    let npc = sim.agents().unwrap()[1].id;
+    let (mut recorder, paper) = start(&sim);
+    watch(&mut recorder, &sim, ms(300));
+    sim.send(&Command::ChangeTarget(npc)).unwrap();
+    sim.send(&Command::TalkTo(npc)).unwrap();
+    watch(&mut recorder, &sim, ms(20_000));
+    let shops = paper.find(|what| match what {
+        What::Shop { agent, wares, .. } => Some((*agent, wares.len())),
+        _ => None,
+    });
+    assert_eq!(shops, [(npc.0, 0)]);
 }
 
 #[test]

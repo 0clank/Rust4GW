@@ -184,9 +184,15 @@ impl Met {
                     person.npc.add_page(page);
                 }
             }
-            What::Shop { agent, kind, wares } => {
+            What::Shop {
+                agent, kind, wares, ..
+            } => {
                 if let Some(person) = self.npcs.get_mut(agent) {
                     person.npc.shop = Some(kind.clone());
+                    // They could not be read
+                    if wares.is_empty() {
+                        return;
+                    }
                     person.items = wares.iter().map(|ware| ware.item).collect();
                     person.npc.wares = wares.iter().map(|it| ware(it, kind)).collect();
                 }

@@ -48,7 +48,8 @@ pub enum Told {
         agent: AgentId,
         /// Where it flies to.
         to: Position,
-        /// As the game has it. The second one changes with the look of the projectile, and the third one with the skill.
+        /// As the game has it. The second one holds the seconds of the flight as an `f32`: seen in a
+        /// recorded run, where the hits came after just that time. The third one goes with the skill or weapon.
         kind: [u32; 4],
         /// Thrown by an attack with the weapon, and not by a skill.
         is_attack: bool,

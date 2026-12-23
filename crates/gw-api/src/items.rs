@@ -353,23 +353,26 @@ impl<M: Memory> GameClient<M> {
         .map_err(unreadable("the wares of the trader"))
     }
 
-    // GWA2.au3: GetMerchantItemsBase, GetMerchantItemsSize, GetMerchantItemPtrByModelID. The original takes the room of the list
-    // for its size, so the wares of shops before are at its end. The size is behind it.
-    // Py4GW_Reforged_Native: include/GW/common/gw_array.h, include/GW/context/world.h merch_items
-    pub(crate) fn read_wares(&self) -> Result<Vec<Item>> {
+    /// `count` is how many the game has said that there are. Without it, wares of shops before can be at the end.
+    // GWA2.au3: GetMerchantItemsBase, GetMerchantItemsSize, GetMerchantItemPtrByModelID. What the original takes for the size is
+    // the room of the list. The place of the size, behind it, has 0 while a shop is open: seen in a recorded run
+    pub(crate) fn read_wares(&self, count: Option<u32>) -> Result<Vec<Item>> {
         self.check_loaded()?;
         let read = || -> MemoryResult<_> {
             let base = self.read_chain(&[0, 0x18, 0x2C, 0x24])?;
-            let count = self.read_chain(&[0, 0x18, 0x2C, 0x2C])?;
-            if base == 0 || count == 0 {
+            let room = self.read_chain(&[0, 0x18, 0x2C, 0x28])?;
+            if base == 0 || room == 0 {
                 return Ok(Vec::new());
             }
-            let mut ids = vec![0; 4 * at_most(count, MOST_WARES, base)? as usize];
+            let room = at_most(room, MOST_WARES, base)?;
+            let count = count.filter(|count| (1..=room).contains(count));
+            let mut ids = vec![0; 4 * count.unwrap_or(room) as usize];
             self.memory.read(base, &mut ids)?;
             let mut wares = Vec::new();
             for id in ids.as_chunks::<4>().0 {
-                let id = at_most(u32::from_le_bytes(*id), MOST_ITEMS, base)?;
-                if id == 0 {
+                let id = u32::from_le_bytes(*id);
+                // Behind the wares there can be anything
+                if id == 0 || id > MOST_ITEMS {
                     continue;
                 }
                 let item = self
@@ -765,9 +768,18 @@ mod tests {
         game.add(WARES, &wares);
         game.set(FakeGame::WORLD + 0x24, WARES);
         game.set(FakeGame::WORLD + 0x28, 6);
-        game.set(FakeGame::WORLD + 0x2C, 4);
-        let ids: Vec<_> = client.wares().unwrap().iter().map(|ware| ware.id).collect();
-        assert_eq!(ids, [ItemId(3), ItemId(1)]);
+        // As in the game: the size behind it is 0
+        game.set(FakeGame::WORLD + 0x2C, 0);
+        let ids = |count| {
+            let wares = client.read_wares(count).unwrap();
+            wares.iter().map(|ware| ware.id.0).collect::<Vec<_>>()
+        };
+        assert_eq!(ids(Some(4)), [3, 1]);
+        // Nobody has said how many. The old one is there too, but what is no item does not matter
+        assert_eq!(ids(None), [3, 1, 2]);
+        // This cannot be meant for the list
+        assert_eq!(ids(Some(0)), [3, 1, 2]);
+        assert_eq!(ids(Some(7)), [3, 1, 2]);
 
         game.set(FakeGame::INSTANCE_INFO + 4, 2);
         assert_eq!(client.wares(), Err(Error::NotLoaded));

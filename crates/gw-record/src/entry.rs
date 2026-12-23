@@ -105,7 +105,8 @@ pub enum What {
         agent: u32,
         x: i32,
         y: i32,
-        /// Four numbers as the game has them. The second changes with the look, the third with the skill.
+        /// Four numbers as the game has them. The second holds the seconds of the flight as an
+        /// `f32`, the third goes with the skill or weapon.
         kind: [u32; 4],
         /// By an attack with the weapon, and not by a skill.
         attack: bool,
@@ -193,7 +194,7 @@ pub enum What {
         #[serde(default, skip_serializing_if = "String::is_empty")]
         mods: String,
     },
-    /// Foes of a vanquish: dead, and still left on the whole map.
+    /// Foes of a vanquish: dead, and still left of those that the game has met. Not of the whole map at the start.
     Vanquish {
         killed: u32,
         left: u32,
@@ -251,6 +252,9 @@ pub enum What {
         agent: u32,
         /// Such as `merchant` or `trader`.
         kind: String,
+        /// How many wares the game has said that there are.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        counts: Vec<u32>,
         wares: Vec<Ware>,
     },
     /// A trader has named the price of one of its wares, to the player or a bot.

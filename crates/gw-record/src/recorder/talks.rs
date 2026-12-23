@@ -37,6 +37,8 @@ pub(super) struct Talks {
     clicks: Option<u32>,
     news: Option<u32>,
     shop: Option<Shop>,
+    /// How many wares the game has said that there are, since the last shop was written.
+    counts: Vec<u32>,
 }
 
 /// The page of the dialog window that is open.
@@ -64,6 +66,7 @@ impl Talks {
         self.nameless.clear();
         self.answer = None;
         self.shop = None;
+        self.counts.clear();
         self.page.npc = None;
         self.page.is_written = true;
     }
@@ -175,7 +178,7 @@ impl Talks {
         for event in told.all.into_iter().filter(|_| !is_first) {
             match event {
                 ShopEvent::Opened { npc, kind } => {
-                    news.extend(self.shop.take().and_then(Shop::close));
+                    news.extend(self.close_shop());
                     // Who is talked to is the target too
                     let npc = npc.or(read(game.target())?.flatten());
                     self.shop = Some(Shop {
@@ -186,6 +189,7 @@ impl Talks {
                         names: BTreeMap::new(),
                     });
                 }
+                ShopEvent::Wares { count } => self.counts.push(count),
                 ShopEvent::Price { item, price } => news.push(What::Price {
                     item: item.0,
                     price,
@@ -211,14 +215,22 @@ impl Talks {
         let is_known = |ware: &Item| shop.names.contains_key(&ware.id);
         let is_done = !shop.wares.is_empty() && shop.wares.iter().all(is_known);
         if is_done || now >= shop.since + WARE_NAMES {
-            news.extend(self.shop.take().and_then(Shop::close));
+            news.extend(self.close_shop());
         }
         Ok(())
     }
 }
 
+impl Talks {
+    fn close_shop(&mut self) -> Option<What> {
+        let shop = self.shop.take()?;
+        Some(shop.close(std::mem::take(&mut self.counts)))
+    }
+}
+
 impl Shop {
-    fn close(mut self) -> Option<What> {
+    /// Also without wares: then the recording shows that they could not be read.
+    fn close(mut self, counts: Vec<u32>) -> What {
         let ware = |ware: &Item| Ware {
             item: ware.id.0,
             model: ware.model.0,
@@ -237,10 +249,11 @@ impl Shop {
             ShopKind::Trader => "trader".into(),
             ShopKind::Other(number) => format!("other {number}"),
         };
-        (!wares.is_empty()).then_some(What::Shop {
+        What::Shop {
             agent: self.npc.0,
             kind,
+            counts,
             wares,
-        })
+        }
     }
 }

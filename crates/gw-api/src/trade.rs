@@ -108,7 +108,7 @@ pub fn ask_for_prices(session: &Session, npc: AgentId, before: u32) -> Result<bo
     let news = read_patiently(session, || session.shop_news(before))?.unwrap_or_default();
     let mut shops = news.all.iter().rev().filter_map(|event| match event {
         ShopEvent::Opened { npc, kind } => Some((*npc, *kind)),
-        ShopEvent::Price { .. } => None,
+        ShopEvent::Price { .. } | ShopEvent::Wares { .. } => None,
     });
     // Others are never asked: nobody knows what the game does then
     let is_trader = shops.next().is_some_and(|(whose, kind)| {
@@ -117,8 +117,12 @@ pub fn ask_for_prices(session: &Session, npc: AgentId, before: u32) -> Result<bo
     if !is_trader {
         return Ok(false);
     }
+    let wares = read_patiently(session, || session.wares())?;
+    if wares.is_empty() {
+        return Err(Error::Failed("the trader shows no wares".to_owned()));
+    }
     let mut silent = 0;
-    for ware in read_patiently(session, || session.wares())? {
+    for ware in wares {
         // Each time limit takes seconds
         if silent >= TRIES {
             return Err(Error::Failed("the trader names no prices".to_owned()));
@@ -512,12 +516,16 @@ mod tests {
             let news = sim.shop_news(0).unwrap().unwrap();
             let prices = news.all.iter().filter_map(|event| match event {
                 ShopEvent::Price { price, .. } => Some(*price),
-                ShopEvent::Opened { .. } => None,
+                ShopEvent::Opened { .. } | ShopEvent::Wares { .. } => None,
             });
             (asked, prices.collect::<Vec<_>>())
         };
         let with_two = || Npc::at(50.0, 0.0).trader([(IRON, 90), (ECTO, 7_000)]);
         assert_eq!(ask(with_two(), 0), (Ok(true), vec![90, 7_000]));
+        // Not the same as having asked for all
+        let nothing = Error::Failed("the trader shows no wares".to_owned());
+        let empty = Npc::at(50.0, 0.0).trader([]);
+        assert_eq!(ask(empty, 0), (Err(nothing), vec![]));
         // One without an answer is left out
         assert_eq!(ask(with_two(), 1), (Ok(true), vec![7_000]));
         assert_eq!(ask(merchant(), 0), (Ok(false), vec![]));

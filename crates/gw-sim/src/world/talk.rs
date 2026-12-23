@@ -89,15 +89,19 @@ impl World {
         else {
             return;
         };
-        let kind = match shop {
+        let opens = match shop {
             Shop::None => None,
-            Shop::Merchant(_) => Some(ShopKind::Merchant),
-            Shop::Trader(_) | Shop::MaterialTrader(_) => Some(ShopKind::Trader),
+            Shop::Merchant(wares) => Some((ShopKind::Merchant, wares.len())),
+            Shop::Trader(wares) | Shop::MaterialTrader(wares) => {
+                Some((ShopKind::Trader, wares.len()))
+            }
         };
-        if let Some(kind) = kind.filter(|_| self.talk.watched) {
+        if let Some((kind, wares)) = opens.filter(|_| self.talk.watched) {
             // As in the game, which does not say whose shop it is
             let npc = None;
             self.talk.shops.push(ShopEvent::Opened { npc, kind });
+            let count = wares as u32;
+            self.talk.shops.push(ShopEvent::Wares { count });
         }
         let gift = gives.clone();
         let offer = |id: &DialogId| DialogOffer {
