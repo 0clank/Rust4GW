@@ -13,7 +13,19 @@
 		"skill": {"priority": 45},
 		"enchantment": {"priority": 75},
 		"stance": {"priority": 72},
-		"shout": {"priority": 65}
+		"shout": {"priority": 65},
+		"chant": {"priority": 70},
+		"echo": {"priority": 68},
+		"preparation": {"priority": 74},
+		"glyph": {"priority": 76},
+		"form": {"priority": 90},
+		"trap": {"priority": 60},
+		"ward": {"priority": 60},
+		"well": {"priority": 60},
+		"spirit": {"priority": 70, "again_after": 25},
+		"weapon_spell": {"priority": 60},
+		"item_spell": {"priority": 70, "forbids": {"self": "holding"}},
+		"pet_attack": {"priority": 58}
 	},
 	"skills": {
 		"Resurrection Signet": {"type": "signet", "target": "dead_ally", "priority": 90, "requires": {"self_health_above": 0.4}},
