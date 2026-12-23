@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use gw_core::{Command, MapId, WalkableMark, range};
 use gw_engine::farm::{self, ThroughOptions};
-use gw_engine::{Exceptions, FightOptions, GoOptions, Leash, Looter, MoveOptions, Walker};
+use gw_engine::{Exceptions, FightOptions, GoOptions, Leash, Looter, MoveOptions, Sweep, Walker};
 use gw_json::setup::keep_up;
 use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
@@ -215,11 +215,21 @@ pub mod moves {
         })
     }
 
-    /// Goes to a far point and finds the way around walls.
+    /// Goes to a far point and finds the way around walls. `until()` is asked on the way, and during and after each skill: once
+    /// it says yes, this ends at once.
     #[pyfunction]
-    #[pyo3(signature = (to, fight = true, failures = 6, timeout = Seconds(Duration::from_secs(20 * 60))))]
-    fn go_to(to: Point, fight: bool, failures: u32, timeout: Seconds) -> PyResult<Ended> {
-        with_supplies(|play| {
+    #[pyo3(signature = (to, fight = true, failures = 6, timeout = Seconds(Duration::from_secs(20 * 60)), until = None))]
+    fn go_to(
+        to: Point,
+        fight: bool,
+        failures: u32,
+        timeout: Seconds,
+        until: Option<Py<PyAny>>,
+    ) -> PyResult<Ended> {
+        let asks = until.is_some();
+        let call = Callback::new(until);
+        call.run(|play| {
+            keep_up(&mut play.consumables.borrow_mut(), &play.session)?;
             let options = GoOptions {
                 fight,
                 failures,
@@ -229,7 +239,11 @@ pub mod moves {
             let mut ground = ground(play)?;
             let looter = FightChanges::default().looter(play).clone();
             ground.walker.set_looter(looter);
-            let result = ground.walker.go_to(&play.session, to.0, &options);
+            let ask = || call.says_yes();
+            let until = asks.then_some(&ask as &dyn Fn() -> bool);
+            let result = ground
+                .walker
+                .go_to_until(&play.session, to.0, &options, until);
             if let Some(looter) = ground.walker.take_looter() {
                 play.looter.replace(looter);
             }
@@ -352,6 +366,42 @@ pub mod fight {
         });
         FightChanges::read(options)?.fight(|play, looter, options, until| {
             looter.kill_foes_until(&play.session, options, leash, until)
+        })
+    }
+    /// Searches the whole map. Goes to the points of `first` before that, as far as a way leads there. With `hunt` it goes to
+    /// every foe that the compass shows, and otherwise only fights those that come close. Ground closer than `cover` counts as
+    /// seen. The other options are those of `fight` in the JSON file.
+    ///
+    /// Once `until()` says yes, it ends at once. The next call on this map then goes on from there: it remembers what was seen
+    /// and what is left of `first`.
+    #[pyfunction]
+    #[pyo3(signature = (first = Vec::new(), hunt = true, cover = None, **options))]
+    fn sweep(
+        first: Vec<Point>,
+        hunt: bool,
+        cover: Option<f32>,
+        options: Option<&Bound<PyDict>>,
+    ) -> PyResult<Ended> {
+        let first: Vec<_> = first.iter().map(|at| at.0).collect();
+        FightChanges::read(options)?.fight(|play, looter, options, until| {
+            let usual = if hunt { Sweep::HUNT } else { Sweep::EXPLORE };
+            let sweep = Sweep {
+                hunt,
+                cover: cover.unwrap_or(usual.cover),
+                timeout: usual.timeout.min(play.time_left()),
+            };
+            let mut ground = ground(play)?;
+            let walker = &mut ground.walker;
+            walker.set_looter(looter.clone());
+            let before = walker.set_fight(options.clone());
+            let mut between = || keep_up(&mut play.consumables.borrow_mut(), &play.session);
+            let result = walker.sweep_until(&play.session, &sweep, &first, &mut between, until);
+            walker.set_fight(before);
+            if let Some(used) = walker.take_looter() {
+                *looter = used;
+            }
+            play.ground.replace(Some(ground));
+            result
         })
     }
 }

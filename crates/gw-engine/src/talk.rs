@@ -326,7 +326,8 @@ impl Walker {
 fn end(result: watch::Result<Talked>) -> Result<Talked> {
     match result {
         Ok(talked) => Ok(talked),
-        Err(Halt::MapChanged) => Ok(Talked::MapChanged),
+        // Only a walker is cut short
+        Err(Halt::MapChanged | Halt::CutShort) => Ok(Talked::MapChanged),
         Err(Halt::Error(error)) => Err(error),
     }
 }
