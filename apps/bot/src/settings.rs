@@ -161,6 +161,10 @@ pub struct Settings {
     pub variants: BTreeMap<String, String>,
     /// By the name of the campaign.
     pub campaigns: BTreeMap<String, CampaignSettings>,
+    /// The programs of the game that can be started from here. Each is in a folder of its own.
+    pub games: Vec<PathBuf>,
+    /// Followers do not draw their game.
+    pub hide_followers: bool,
     /// Write a file for each run.
     // BotsHub.au3: run.debug_log
     pub run_log: bool,
