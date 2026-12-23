@@ -25,16 +25,18 @@ impl Walker {
     pub fn use_object(&mut self, session: &Session, at: Position, fight: bool) -> Result<Ended> {
         finish((|| {
             let watch = self.on_map(session)?;
-            self.use_here(&watch, at, fight)?;
+            self.use_here(&watch, at, fight, 1)?;
             Ok(Ended::Done)
         })())
     }
 
+    /// Uses it `times` times, a second apart.
     pub(crate) fn use_here(
         &mut self,
         watch: &Watch,
         at: Position,
         fight: bool,
+        times: u32,
     ) -> watch::Result<()> {
         let session = watch.session;
         if watch.me()?.position.distance_to(at) > CLOSE {
@@ -48,7 +50,13 @@ impl Walker {
             let nearest = objects.min_by(|a, b| distance(a).total_cmp(&distance(b)));
             if let Some(object) = nearest.filter(|object| distance(object) < REACHED) {
                 go_to_object(watch, &object)?;
-                return Ok(session.sleep_about(Duration::from_secs(1))?);
+                for time in 1..times.max(2) {
+                    if time < times {
+                        watch.send(Command::GoToObject(object.id))?;
+                    }
+                    session.sleep_about(Duration::from_secs(1))?;
+                }
+                return Ok(());
             }
             if session.now().saturating_sub(start) >= FIND_LIMIT {
                 return Err(Error::Failed("the object to use is not there".into()).into());

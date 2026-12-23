@@ -176,7 +176,7 @@ impl Walker {
                         result => result?,
                     }
                 }
-                match self.use_here(&watch, bomb.charger, false) {
+                match self.use_here(&watch, bomb.charger, false, 1) {
                     Err(Halt::Error(Error::Failed(why))) => session.warn(why),
                     result => result?,
                 }
