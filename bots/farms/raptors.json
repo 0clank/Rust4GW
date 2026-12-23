@@ -1,0 +1,24 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Raptors",
+	"category": "Farms",
+	"description": "Kills the raptors in the cave of Riven Earth with one strike, for their loot and points of the Asura title. For best results have 12 in Curses, 12 or more in Tactics, 9 or more in Swordsmanship (enough for your sword), a tactics shield with 10 armor against piercing damage, a sword of Shelter, Knight's insignias on all armor, and runes of superior Vigor and superior Absorption. The hero should have 16 in Command, 10 in Restoration Magic and the rest in Leadership. Instead of General Morgahn, any other paragon will do.",
+	"duration": 1.33,
+	"max_duration": 6,
+	"free_slots": 5,
+	"start": "RATA_SUM",
+	"mode": "hard",
+	"title": "asura",
+	"player": [
+		{"profession": "warrior", "build": "OQQUc4oQt6SWC0kqM5F9Fja7grFA", "equipment": "Sword and shield"}
+	],
+	"party": {
+		"team": "bot",
+		"required": true,
+		"heroes": [
+			{"hero": "General Morgahn", "profession": "paragon", "build": "OQijEqmMKODbe8O2Efjrx0bWMA", "disabled_skills": "all"}
+		]
+	},
+	"script": "raptors.py"
+}

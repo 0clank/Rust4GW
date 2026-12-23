@@ -1,0 +1,18 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Cathedral of Flames",
+	"category": "Farms",
+	"description": "Kills the undead at the entrance of the Cathedral of Flames, alone, for bones, Golden Rin Relics and Diessa Chalices. Takes the quest Temple of the Damned, but does not finish it. As a dervish, or as an assassin who lives on Shadow Form. The dervish needs \"I Am Unstoppable!\", for which he has to know the skill. A dervish best has runes for 1+3 in Wind Prayers, 1 in Mysticism and 1 in Scythe Mastery, an assassin for 1+3 in Shadow Arts, 1 in Deadly Arts and 1 in Scythe Mastery. Both best have runes with 50 health and 2 energy, Windwalker or Blessed insignias, and a zealous scythe with 20% longer enchantments.",
+	"duration": 5,
+	"max_duration": 16,
+	"free_slots": 5,
+	"start": "DOOMLORE_SHRINE",
+	"mode": "normal",
+	"player": [
+		{"profession": "dervish", "build": "OgCjkqqLrSihdftXYijhOXhX0kA", "equipment": "Scythe"},
+		{"profession": "assassin", "build": "Owpk8xjYaqWEPiOzB0YozV3XNImI", "equipment": "Scythe"}
+	],
+	"party": {"team": "none"},
+	"script": "cathedral_of_flames.py"
+}

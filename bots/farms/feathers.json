@@ -1,0 +1,17 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Feathers",
+	"category": "Farms",
+	"description": "Kills the sensali in Jaya Bluffs, alone, for feathers and bones, and opens the chests on the way. For best results have 16 in Earth Prayers, 10 in Scythe Mastery, 10 in Mysticism, a scythe with 5 energy and 20% longer enchantments, Windwalker or Blessed insignias on all armor, and a rune of superior Vigor.",
+	"duration": 8.33,
+	"max_duration": 20,
+	"free_slots": 10,
+	"start": "SEITUNG_HARBOR",
+	"mode": "normal",
+	"player": [
+		{"profession": "dervish", "build": "OgCjkmrMbS3ljbHY7XmXsXfbNXA", "equipment": "Scythe"}
+	],
+	"party": {"team": "none"},
+	"script": "feathers.py"
+}
