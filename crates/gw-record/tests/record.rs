@@ -265,3 +265,24 @@ fn what_the_player_wears_is_written_with_its_numbers_and_runes() {
     assert_eq!(armor.upgrades, ["ASSASSIN_RUNES_SUPERIOR_SHADOW_ARTS"]);
     assert_eq!(armor.damage, None);
 }
+
+/// As recorded in the game: Shadow Form was used again while it was still on, and nothing told that it lasts longer.
+#[test]
+fn an_effect_that_is_renewed_while_it_is_on_is_written_again() {
+    let form = SkillId(826);
+    let stuff = Stuff::new(ModelId(1)).lasting().effect(form, ms(5_000));
+    let player = Character::new().professions(Profession::Assassin, None);
+    let sim = Scenario::new(field()).player(player).carries(stuff).start();
+    let bag = sim.bag(BagIndex::new(1).unwrap()).unwrap().unwrap();
+    let item = bag.items[0].1.id;
+    let (mut recorder, paper) = start(&sim);
+    sim.send(&Command::UseItem(item)).unwrap();
+    watch(&mut recorder, &sim, ms(3_000));
+    sim.send(&Command::UseItem(item)).unwrap();
+    watch(&mut recorder, &sim, ms(8_000));
+    let effects = paper.find(|what| match what {
+        What::Effect { skill, on, .. } => Some((*skill, *on)),
+        _ => None,
+    });
+    assert_eq!(effects, [(826, true), (826, true), (826, false)]);
+}
