@@ -137,6 +137,8 @@ mod tests {
                 energy: 5,
                 adrenaline: 0,
                 weapon: 0,
+                combo: 0,
+                combo_needed: 0,
             },
             campaign: 0,
             kind: 5,

@@ -39,11 +39,19 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 | P13 Froggy | merged, not tried in the game | `main` | |
 | P14 Shards of Orr | merged, not tried in the game | `main` | |
 | P15 Fissure of Woe | merged, not tried in the game | `main` | |
+| S1 Fighting by rules of the skills (`skill-rules.md`), all ten professions with healing | assassin works in the game (user, 2026-12-23), the others not tried | `claude/project-thread-dxoclm` | |
 | P16 Underworld, without The Four Horsemen | merged, not tried in the game | `main` | |
 | P17 Siege Golems, Spirit Slaves with an assassin, Missing Daughter | merged, not tried in the game | `main` | |
 | P18 Varajar Berserkers, Warden, Focus of Hanaku | merged, not tried in the game | `main` | |
 | P19 Bukdek Byway, NF Q8, Pongmei with an assassin, Barbarous Shore (two), Rhea's Crater | merged, not tried in the game | `main` | |
 | P20 Wajjun Bazaar, Voltaic Spear Farm with a tank, Am Fah 600 | merged, not tried in the game | `main` | |
+| P21 Enter a challenge, end an enchantment (injected code version 5) | merged, not tried in the game | `main` | |
+| P22 Feathers with an assassin (two), Brightclaw, Wingstorm | merged, not tried in the game | `main` | |
+| P23 Underworld Pantheon, Tower of Courage, Chamber Traps, Plains Trainer | merged, not tried in the game | `main` | |
+| P24 Kilroy, Glint's Challenge, Ministerial Commendations with an assassin | running | | |
+| P25 Outcast Halcyon | running | | |
+| P26 Zodiac, The Four Horsemen, enchantments in Am Fah | running | | |
+| P27 Elite Tomes, Conset Buyer, Title Tour | open | | |
 | P1 Python module, farm Minotaurs | merged, not tried in the game or on Windows | `main` | |
 
 ## Gates
@@ -113,7 +121,7 @@ Ported as it is, unless noted.
 - `CoF.au3`, assassin: if Shadow Form is ready but Deadly Paradox is not, nothing else is renewed. Ported as it is.
 - A run of `JadeBrotherhood.au3` that reaches its time limit counts as a success.
 - `$SKILL_STRUCT_TEMPLATE` (`GWA2_Assembly.au3`) is 172 bytes long, but skills are 164 bytes apart. The original uses nothing behind
-  the field that is too long. **Not ported as it is**, see decision 169.
+  the field that is too long. **Not ported as it is**, see decision 189.
 - `unflag` in campaign steps ignores `heroes` and calls everyone back (D3).
 
 ## For the user to confirm
@@ -210,6 +218,10 @@ All 8 skills of the player were used. Several runs in a row with Repeat went
 through too, and the user confirms that **picking up items and Repeat work.** A white weapon was left before, as the default loot
 settings say.
 
+**Auto Vanquish in Verdant Cascades,** normal mode, on 2026-12-23: stopped by the user after 5:32. At least 43 foes killed, 13 % of the
+map seen. The player died twice and was revived within about 5 seconds, no wipe, no errors. It went after one foe three times with
+other places in between, most likely because the foe walks around. Open: a run to the end, and in hard mode.
+
 **Ferndale vanquished in hard mode at the first try,** on 2026-12-23 with 7eae497 and 7 heroes: 242 killed, 0 left, in 43:11. All 121
 steps went through, the bot travelled back, and nobody was seen dead. The counter follows in hard mode, and its total grew from 233
 to 242 during the run. The memory of the game stayed between 466 and 496 MB. Not yet known: whether the blessing was taken, and
@@ -287,6 +299,10 @@ For phase 4:
 - Gemstone farms: whether the exits lead to the right area and resigning works there, whether Zhellix has model 5272, whether the
   builds survive, foes gather as planned, and traps and visages kill, whether the two quests leave the log after a run, and
   whether the maximum energy is right after changing weapons.
+- Rules for skills: whether the combo point of a foe is read right (1 lead, 2 off-hand, 3 dual), how soon after a hit it shows, whether
+  blind stops the attacks, and what the combo numbers of the skills mean. The log with details shows all of it.
+- Healing by rules: whether health, hexes and conditions of heroes are read right, whether spells reach them, and whether ashes of item
+  spells are recognized (weapon type 0). Whether corpses and spirits are counted right.
 - Ministerial Commendations: whether dialog 0x84 enters the mission and Miku has the agent ID 58, when the foes turn hostile, and
   whether the build survives.
 - Froggy: whether the straight ways work, also after a wipe, whether the door opens and which type the boss key has, whether the
@@ -303,6 +319,12 @@ For phase 4:
 - The user's own chest runs: whether the builds survive, whether the chest of Bukdek Byway is at its place after entering twice, and
   in Rhea's Crater whether the player comes back at the shrine while the heroes still live. The same question for Am Fah.
 - Voltaic Spear Farm with a tank: the ID of the wing of Thommis. This original says 620, that of Voltaic 577, so one is wrong.
+- P21: whether the challenge starts with the number 0 and how long loading takes, and which target Recall has in the list of
+  maintained enchantments (`gw.skills.maintained()` shows it). Guild Wars has to be restarted once before this version.
+- P22: whether the four builds survive, whether models 2038 (Brightclaw) and 3714 (Wingstorm) are right, whether 2.5 seconds
+  are enough for the pull with the bow, and whether the heroes clear both groups of Wingstorm within 95 seconds.
+- P23: whether the builds survive, copies made by Echo, and whether the targets on the isle count as foes. The Plains Trainer
+  calls model 2376 Banished Dream Rider, `GWA2_ID.au3` gives that name to 2377: the order of killing may be wrong.
 - Known and open: `farm::use_object` waits for a revival when the player dies far away from the object, though it promises an error.
   Shards of Orr gets around it. Froggy's door could be affected.
 - **Talking in campaign runs crashed the game** (2026-12-23), because the scan found the wrong function for the text of dialogs.

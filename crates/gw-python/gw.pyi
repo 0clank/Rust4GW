@@ -408,6 +408,15 @@ class _Skills:
         """Seconds that the effect of a skill still lasts, 0 if it is not there."""
 
     @staticmethod
+    def maintained(hero: int | None = None) -> list[tuple[int, int]]:
+        """Enchantments that the player or a hero keeps up: the ID of each skill, and the ID of the agent that has it."""
+
+    @staticmethod
+    def drop_enchantment(skill: _SkillName, target: int | Agent | None = None) -> bool:
+        """Ends an enchantment that the player maintains on the target, and looks whether it is gone. False if there is none.
+        Raises CommandLost if it stays. Without a target the player is the target."""
+
+    @staticmethod
     def is_recharged(slot: int, hero: int | None = None) -> bool: ...
     @staticmethod
     def skillbar(hero: int | None = None) -> list[Slot]:
@@ -520,6 +529,12 @@ class _Travel:
     def enter_mission(at: _Point, dialogs: Sequence[int]) -> None:
         """Enters the mission of the outpost: goes to the NPC near a point and gives these answers. After the script, the party
         resigns instead of travelling."""
+
+    @staticmethod
+    def enter_challenge(map: _MapName, timeout: float = 60.0) -> None:
+        """Enters the challenge or mission of the outpost, as its button does, and waits until `map` has loaded, which can have
+        the ID of the outpost. Raises CommandLost if nothing happens within `timeout` seconds. It is not tried again, as it
+        may have used up a scroll. After the script, the party resigns instead of travelling."""
 
     @staticmethod
     def exit_to(at: _Point, map: _MapName) -> None:

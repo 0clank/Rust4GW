@@ -34,8 +34,7 @@ const ROUTES: [Original; 3] = [
         name: "Lightbringer",
         category: "Farms",
         description: "Clears a part of The Mirror of Lyss for the Lightbringer title, taking the blessing first. Needs a full \
-            hero team that clears hard mode easily. Your own build should work when its skills are simply used from 1 to 8, \
-            without combos.",
+            hero team that clears hard mode easily. Your skills are used by the rules in the folder skills.",
         left_out: &[
             (
                 "LightbringerFarmSetup",
@@ -61,8 +60,7 @@ const ROUTES: [Original; 3] = [
         name: "Nexus Challenge",
         category: "Missions",
         description: "Plays the challenge mission The Shadow Nexus in normal mode for the mysterious armor pieces: two rounds \
-            around its nine groups. Before you start, put together a party of 4. Your own build should work when its skills are \
-            simply used from 1 to 8, without combos.",
+            around its nine groups. Before you start, put together a party of 4. Your skills are used by the rules in the folder skills.",
         left_out: &[],
     },
     Original {
@@ -72,7 +70,7 @@ const ROUTES: [Original; 3] = [
         name: "Sunspear Armor",
         category: "Missions",
         description: "Plays the challenge mission Dajkah Inlet for the sunspear armor pieces: kills its five lords. Needs a \
-            full hero team. Your own build should work when its skills are simply used from 1 to 8, without combos.",
+            full hero team. Your skills are used by the rules in the folder skills.",
         left_out: &[(
             "SunspearArmorClean",
             "RandomSleep(500)",
@@ -88,8 +86,7 @@ const VANQUISHES: [Original; 7] = [
         file: "vanquishes/mount_qinkai.json",
         name: "Mount Qinkai",
         category: "Vanquish",
-        description: "Vanquishes Mount Qinkai for Luxon points. Needs a full hero team that clears hard mode easily. Your own \
-            build should work when its skills are simply used from 1 to 8, without combos.",
+        description: "Vanquishes Mount Qinkai for Luxon points. Needs a full hero team that clears hard mode easily. Your skills are used by the rules in the folder skills.",
         left_out: &[],
     },
     Original {
@@ -98,8 +95,7 @@ const VANQUISHES: [Original; 7] = [
         file: "vanquishes/silent_surf.json",
         name: "Silent Surf",
         category: "Vanquish",
-        description: "Vanquishes Silent Surf for Luxon points. Needs a full hero team that clears hard mode easily. Your own \
-            build should work when its skills are simply used from 1 to 8, without combos.",
+        description: "Vanquishes Silent Surf for Luxon points. Needs a full hero team that clears hard mode easily. Your skills are used by the rules in the folder skills.",
         left_out: &[],
     },
     Original {
@@ -109,8 +105,7 @@ const VANQUISHES: [Original; 7] = [
         name: "Drazach Thicket",
         category: "Vanquish",
         description: "Vanquishes Drazach Thicket for Kurzick points, as a shorter alternative to Ferndale. Needs a full hero \
-            team that clears hard mode easily. Your own build should work when its skills are simply used from 1 to 8, without \
-            combos. Now and then a few foes are missed, and the run counts as failed.",
+            team that clears hard mode easily. Your skills are used by the rules in the folder skills. Now and then a few foes are missed, and the run counts as failed.",
         left_out: &[],
     },
     Original {
@@ -119,8 +114,7 @@ const VANQUISHES: [Original; 7] = [
         file: "vanquishes/ferndale.json",
         name: "Ferndale",
         category: "Vanquish",
-        description: "Vanquishes Ferndale for Kurzick points. Needs a full hero team that clears hard mode easily. Your own \
-            build should work when its skills are simply used from 1 to 8, without combos. Always walks the whole route, even if \
+        description: "Vanquishes Ferndale for Kurzick points. Needs a full hero team that clears hard mode easily. Your skills are used by the rules in the folder skills. Always walks the whole route, even if \
             the last foe dies earlier. Now and then a few foes are missed, and the run counts as failed.",
         left_out: &[],
     },

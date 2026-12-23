@@ -3,7 +3,7 @@
 	"version": 1,
 	"name": "Auto Vanquish",
 	"category": "Auto",
-	"description": "Clears any explorable area. Go there yourself with a full party, in hard mode for a vanquish, and then press Start. The bot goes to the foes on the compass and otherwise to the nearest part of the map that it has not seen, until no foe is left. In normal mode the game does not count foes, so it ends once the whole map was seen. Your build should work when its skills are simply used from 1 to 8, without combos. Chests on the way are opened if you carry lockpicks. The bot stays in the area at the end.",
+	"description": "Clears any explorable area. Go there yourself with a full party, in hard mode for a vanquish, and then press Start. The bot goes to the foes on the compass and otherwise to the nearest part of the map that it has not seen, until no foe is left. In normal mode the game does not count foes, so it ends once the whole map was seen. Your skills are used by the rules in the folder skills. Chests on the way are opened if you carry lockpicks. The bot stays in the area at the end.",
 	"duration": 60,
 	"max_duration": 180,
 	"free_slots": 5,

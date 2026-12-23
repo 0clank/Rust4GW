@@ -3,7 +3,7 @@
 	"version": 1,
 	"name": "Ferndale",
 	"category": "Vanquish",
-	"description": "Vanquishes Ferndale for Kurzick points. Needs a full hero team that clears hard mode easily. Your own build should work when its skills are simply used from 1 to 8, without combos. Always walks the whole route, even if the last foe dies earlier. Now and then a few foes are missed, and the run counts as failed.",
+	"description": "Vanquishes Ferndale for Kurzick points. Needs a full hero team that clears hard mode easily. Your skills are used by the rules in the folder skills. Always walks the whole route, even if the last foe dies earlier. Now and then a few foes are missed, and the run counts as failed.",
 	"duration": 41,
 	"max_duration": 61.5,
 	"free_slots": 15,

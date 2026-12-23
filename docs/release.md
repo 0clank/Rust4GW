@@ -24,7 +24,7 @@ One folder, `Rust4GW`, with
 
 - every program in `apps/`. A new one, such as the MCP server or the launcher, is found by its folder and needs no change here
 - `gw-python.exe` and the embeddable package of Python, which have to lie next to `rust4gw.exe`: see `python.md`
-- `bots` and `LICENSE`
+- `bots`, `skills` and `LICENSE`. Changes the user made in there are lost when a new version is unpacked over it
 
 The settings of the user are in `conf` in the same folder. The zip has none, so a new version can be unpacked over the old one.
 

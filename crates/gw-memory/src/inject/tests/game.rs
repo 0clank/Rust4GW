@@ -38,6 +38,7 @@ pub struct Addresses {
     pub action_base: u32,
     pub increase_attribute: u32,
     pub decrease_attribute: u32,
+    pub enter_mission: u32,
     pub main_return: u32,
     pub ui_message: u32,
     pub decode: u32,
@@ -61,6 +62,7 @@ pub const ADDRESSES: Addresses = Addresses {
     action_base: 0x00B0_0028,
     increase_attribute: 0x0050_6000,
     decrease_attribute: 0x0050_7000,
+    enter_mission: 0x0050_E000,
     main_return: MAIN_START + 5,
     ui_message: 0x0050_B000,
     decode: 0x0050_C000,
@@ -86,6 +88,7 @@ pub fn addresses() -> HookAddresses {
         action_base: Ok(ADDRESSES.action_base).into(),
         increase_attribute: Ok(ADDRESSES.increase_attribute).into(),
         decrease_attribute: Ok(ADDRESSES.decrease_attribute).into(),
+        enter_mission: Ok(ADDRESSES.enter_mission).into(),
         main_start: Ok(MAIN_START).into(),
         main_return: Ok(ADDRESSES.main_return).into(),
         dialogs: DialogAddresses {

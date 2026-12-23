@@ -12,9 +12,9 @@ use std::collections::VecDeque;
 use std::time::Duration;
 
 use gw_core::{
-    ActiveEffect, Agent, AgentId, Bag, Build, Command, Factions, Gold, HeroId, Instance, MapId,
-    MapState, Party, Position, Quest, Result, SkillId, Skillbar, TitleId, Vanquish, WeaponSet,
-    range,
+    ActiveEffect, Agent, AgentId, Bag, Build, Command, Factions, Gold, HeroId, Instance,
+    Maintained, MapId, MapState, Party, Position, Quest, Result, SkillId, Skillbar, TitleId,
+    Vanquish, WeaponSet, range,
 };
 
 use crate::scenario::{Character, Foe, Map, Obstacle, Scenario, SimSkill};
@@ -113,6 +113,7 @@ pub enum Value {
     Gold,
     /// What merchants and traders have.
     Wares,
+    /// With the maintained enchantments.
     Effects,
     Morale,
 }
@@ -160,6 +161,7 @@ struct View {
     bags: Vec<Bag>,
     gold: Gold,
     effects: Vec<Vec<ActiveEffect>>,
+    maintained: Vec<Vec<Maintained>>,
 }
 
 /// The inside of a [`crate::Sim`]: what scenarios and tests look at and change.
@@ -187,6 +189,7 @@ pub struct World {
     /// While a map is loaded: the player, the heroes, then all others.
     units: Vec<Unit>,
     next_id: u32,
+    next_buff: u32,
     /// Made by [`World::block_player`], and gone once the player is away from the place.
     block: Option<(Obstacle, Position)>,
     is_blocked: bool,
@@ -476,6 +479,7 @@ impl World {
             outpost: None,
             units: Vec::new(),
             next_id: 1,
+            next_buff: 1,
             block: None,
             is_blocked: false,
             party_flag: None,

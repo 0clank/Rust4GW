@@ -1114,6 +1114,7 @@ impl Hub {
             player: self.parts.player.clone(),
             choices,
             conf: self.conf(),
+            skills: self.parts.home.join(gw_json::skill_rules::FOLDER),
             control: control.clone(),
             is_repeat: next.number > 1,
         };

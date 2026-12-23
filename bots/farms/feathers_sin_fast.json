@@ -1,0 +1,18 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Feathers, Assassin, Fast",
+	"category": "Farms",
+	"description": "Kills the sensali in Jaya Bluffs with a scythe and Onslaught, alone, for feathers and bones, and opens the chests on the way. Unlike Feathers, Assassin, it does not wait for health and energy between two groups, which is faster and more dangerous. Eats a Birthday Cupcake if you allow consumables. Not proven: the original has it only as a variant of a prototype.",
+	"duration": 8.33,
+	"max_duration": 25,
+	"free_slots": 10,
+	"start": "SEITUNG_HARBOR",
+	"mode": "normal",
+	"use": {"items": {"BIRTHDAY_CUPCAKE": "allowed"}},
+	"player": [
+		{"profession": "assassin", "build": "Owpk8djUKrq0AW1Vzl2W33BEBUNI", "weapon_set": 4, "equipment": "A scythe in weapon set 4"}
+	],
+	"party": {"team": "none"},
+	"script": "feathers_sin_fast.py"
+}

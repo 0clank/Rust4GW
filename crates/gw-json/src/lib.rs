@@ -15,6 +15,7 @@ mod mistake;
 mod play;
 pub mod progress;
 pub mod setup;
+pub mod skill_rules;
 pub mod teams;
 pub mod template;
 #[cfg(test)]

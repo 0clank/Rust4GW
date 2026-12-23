@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use gw_core::{
     Agent, AgentId, AgentKind, Allegiance, ItemId, ModelId, Position, Profession, Skill, SkillId,
-    Skillbar, SkillbarSlot,
+    Skillbar, SkillbarSlot, Strike,
 };
 
 /// Bytes of one structure. The offsets are constants of this file, and the tests read every one of them.
@@ -64,6 +64,7 @@ pub(crate) mod agent {
     pub const TYPE_MAP: usize = 348;
     pub const LOGIN_NUMBER: usize = 388;
     pub const ANIMATION_ID: usize = 400;
+    pub const LAST_STRIKE: usize = 436;
     pub const ALLEGIANCE: usize = 437;
     pub const WEAPON_TYPE: usize = 438;
     pub const SKILL: usize = 440;
@@ -125,6 +126,7 @@ impl Raw<{ agent::SIZE_LIVING }> {
         result.animation = self.u32(agent::ANIMATION_ID);
         result.login_number = self.u32(agent::LOGIN_NUMBER);
         result.weapon_type = u32::from(self.u16(agent::WEAPON_TYPE));
+        result.last_strike = Strike::from_id(self.u8(agent::LAST_STRIKE));
     }
 }
 
@@ -175,8 +177,10 @@ impl Raw<{ skillbar::SIZE }> {
 // GWA2_Assembly.au3: $SKILL_STRUCT_TEMPLATE
 pub(crate) mod skill {
     pub const ID: usize = 0;
+    pub const COMBO_REQ: usize = 20;
     pub const WEAPON_REQ: usize = 36;
     pub const PROFESSION: usize = 40;
+    pub const COMBO: usize = 48;
     pub const ENERGY_COST: usize = 53;
     pub const ADRENALINE: usize = 56;
     pub const ACTIVATION: usize = 60;
@@ -203,6 +207,8 @@ impl Raw<{ skill::SIZE_USED }> {
             energy: energy(self.u8(skill::ENERGY_COST)),
             adrenaline: self.u32(skill::ADRENALINE),
             weapon: self.u32(skill::WEAPON_REQ),
+            combo: self.u8(skill::COMBO),
+            combo_needed: self.u32(skill::COMBO_REQ),
         })
     }
 }
@@ -331,6 +337,7 @@ pub(crate) mod tests {
                 ("TypeMap", agent::TYPE_MAP),
                 ("LoginNumber", agent::LOGIN_NUMBER),
                 ("AnimationID", agent::ANIMATION_ID),
+                ("LastStrike", agent::LAST_STRIKE),
                 ("Allegiance", agent::ALLEGIANCE),
                 ("WeaponType", agent::WEAPON_TYPE),
                 ("Skill", agent::SKILL),
@@ -371,8 +378,10 @@ pub(crate) mod tests {
             SKILL,
             &[
                 ("ID", skill::ID),
+                ("ComboReq", skill::COMBO_REQ),
                 ("WeaponReq", skill::WEAPON_REQ),
                 ("Profession", skill::PROFESSION),
+                ("Combo", skill::COMBO),
                 ("EnergyCost", skill::ENERGY_COST),
                 ("Adrenaline", skill::ADRENALINE),
                 ("Activation", skill::ACTIVATION),

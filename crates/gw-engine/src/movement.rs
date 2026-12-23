@@ -193,6 +193,10 @@ pub(crate) fn walk_fighting(
                 Err(Halt::Error(Error::PartyWiped)) => return Ok(Ended::PartyWiped),
                 Err(halt) => return Err(halt),
             }
+        } else if fighter.revive_fallen(&view, leash)? {
+            detector = StuckDetector::default();
+            view = watch.look()?;
+            continue;
         }
 
         watch.send(Command::Move(to))?;
