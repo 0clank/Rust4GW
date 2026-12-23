@@ -651,6 +651,16 @@ class _Npc:
     @staticmethod
     def answer(dialogs: Sequence[int]) -> None: ...
     @staticmethod
+    def watch_dialogs() -> None:
+        """From now on `offers` tells what NPCs offer. To be called before talking to them. Raises Error if that cannot be
+        read."""
+
+    @staticmethod
+    def offers() -> list[tuple[int, str | None]]:
+        """The answers that the open dialog offers now, each with its number for `answer` and its text in the language of the
+        game, None if that is not known. Empty without a dialog. Raises Error without `watch_dialogs`."""
+
+    @staticmethod
     def take_blessing(at: _Point, faction: Literal["luxon", "kurzick"]) -> None: ...
     @staticmethod
     def take_title_blessing(at: _Point, title: str) -> bool:
