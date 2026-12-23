@@ -1,0 +1,30 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Wingstorm",
+	"category": "Farms",
+	"description": "Kills Wingstorm in Drazach Thicket with spirits, as an assassin with ritualist skills. Seven heroes kill the two groups in front of him first, and then wait near the entrance. For his green item, allow green items in the loot settings. Not proven: nothing in the original says that it works.",
+	"duration": 5,
+	"max_duration": 12,
+	"free_slots": 5,
+	"start": "THE_ETERNAL_GROVE",
+	"mode": "normal",
+	"player": [
+		{"profession": "assassin", "build": "OwhiAyiMVNdNVO5D+Nd2ABtCCA", "weapon_set": 3, "equipment": "What you use with spirits in weapon set 3"}
+	],
+	"party": {
+		"team": "bot",
+		"size": 8,
+		"required": true,
+		"heroes": [
+			{"hero": "General Morgahn", "build": "OQijEqmMKODbe8OmEbi7x3YWMA"},
+			{"hero": "Master of Whispers", "build": "OAhjUwGYoSxMUB4BbhqBTOSTDTA"},
+			{"hero": "Olias", "build": "OAhkQoG4hEyzdYoVVtDSzJ3wccC"},
+			{"hero": "Dunkoro", "build": "OwAS4YIP+s7B13lgX7iXkqP"},
+			{"hero": "Norgu", "build": "OQNEAqwD2yQDwpmupXOIDQ6QjA"},
+			{"hero": "Razah", "build": "OQNEAqwD2yQDwpmupXOIDwBQjA"},
+			{"hero": "Gwen", "build": "OQNEAawD2C9CgAyBlnRCMBQEgGB"}
+		]
+	},
+	"script": "wingstorm.py"
+}

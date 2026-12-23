@@ -1,7 +1,7 @@
 //! The farms that were unfinished or not proven in the original, each on a made-up piece of its area. As in [`super::farms`],
 //! they cannot show that the build survives, or that real foes behave like this.
 
-use super::farms::{Area, bot, is_dead, play_farm, upkept, used};
+use super::farms::{Area, at_once, bot, is_dead, play_farm, upkept, used};
 use super::own_farms_2::ends_well;
 use super::*;
 
@@ -279,4 +279,136 @@ fn brightclaw_fails_without_him_and_when_he_does_not_die() {
 fn brightclaw_ends_well_when_it_is_interrupted() {
     let scenario = || melandrus_hope(&[brightclaw()]);
     ends_well("brightclaw", JADE_FLATS, scenario, &[0.4, 0.65, 0.8, 0.9]);
+}
+
+// Wingstorm
+
+const ETERNAL_GROVE: MapId = MapId(222);
+const DRAZACH_THICKET: MapId = MapId(195);
+const SPIRIT_WALK: u32 = 1040;
+const SHADOW_SANCTUARY: u32 = 2091;
+
+fn wingstorm() -> Foe {
+    // Those who fly do not mind the spirits, and he follows the player
+    let wingstorm = Foe::at(-6_600., -8_800.).model(ModelId(3714)).boss();
+    wingstorm.health(400).damage(2).drops(Stuff::gold(100))
+}
+
+/// When the two groups are dead. Heroes here do not fight that far away from the player.
+const CLEARED: std::time::Duration = std::time::Duration::from_secs(120);
+
+fn moves(sim: &Sim) -> Vec<Position> {
+    let commands = sim.commands().into_iter();
+    let moves = commands.filter_map(|(_, command)| match command {
+        Command::Move(to) => Some(to),
+        _ => None,
+    });
+    moves.collect()
+}
+
+/// Two groups beside the place where the heroes are sent.
+fn thicket(boss: Option<Foe>, clears: bool) -> Scenario {
+    let arrive = at(-3_800., -16_300.);
+    let town = Map::outpost(ETERNAL_GROVE, at(-4_000., 13_300.)).exit(
+        at(-6_400., 14_500.),
+        DRAZACH_THICKET,
+        arrive,
+    );
+    let group = |x, y| Foe::at(x, y).damage(1);
+    let thicket = Map::explorable(DRAZACH_THICKET, arrive)
+        .group(3, group(-4_600., -10_600.))
+        .group(3, group(-5_300., -11_300.));
+    let thicket = boss.into_iter().fold(thicket, Map::foe);
+    let mut scenario = spirit_caller(Scenario::new(town).map(thicket))
+        .knows(at_once(SPIRIT_WALK).jumps().recharge(ms(15_000)))
+        .knows(at_once(SHADOW_SANCTUARY).recharge(ms(10_000)));
+    let heroes = [
+        (MORGAHN, Profession::Paragon),
+        (HeroId(4), Profession::Necromancer),
+        (HeroId(14), Profession::Necromancer),
+        (HeroId(7), Profession::Monk),
+        (HeroId(1), Profession::Mesmer),
+        (HeroId(15), Profession::Mesmer),
+        (HeroId(24), Profession::Mesmer),
+    ];
+    for (id, profession) in heroes {
+        let hero = Character::new().professions(profession, None);
+        scenario = scenario.available(id, hero);
+    }
+    let clear = |world: &mut World| {
+        for foe in world.foes() {
+            if foe.model != ModelId(3714) {
+                world.kill(foe.id);
+            }
+        }
+    };
+    match clears {
+        true => scenario.at(CLEARED, clear),
+        false => scenario,
+    }
+}
+
+#[test]
+fn wingstorm_is_killed_from_behind_the_spirits_after_the_heroes_have_cleared_the_way() {
+    let sim = play_farm("wingstorm", thicket(Some(wingstorm()), true));
+    assert_eq!(map_of(&sim), ETERNAL_GROVE);
+    let state = sim.world(|world| (world.gold().carried, world.weapon_set()));
+    assert_eq!((is_dead(&sim), state), (7, (100, WeaponSet::new(3))));
+
+    let commands = sim.commands().into_iter();
+    let flags: Vec<_> = commands
+        .filter_map(|(time, command)| match command {
+            Command::FlagParty(Some(at)) => Some((at, time > CLEARED)),
+            _ => None,
+        })
+        .collect();
+    let expected = [
+        (at(-5_330., -10_520.), false),
+        (at(-3_904., -16_110.), true),
+    ];
+    assert_eq!(flags, expected);
+
+    // Back to a spirit as soon as he has the hex, and further away
+    let own = used(&sim);
+    let first = own.iter().position(|id| *id == BLOODSONG).unwrap();
+    let expected = [
+        BLOODSONG,
+        VAMPIRISM,
+        PAIN,
+        SIGNET_OF_SPIRITS,
+        SHADOWSONG,
+        PAINFUL_BOND,
+        SPIRIT_WALK,
+        SHADOW_SANCTUARY,
+    ];
+    assert_eq!(own[first..first + 8], expected);
+    // 1300 away from the spirit where the player is then, straight away from Wingstorm
+    let away = at(-4_751., -10_799.);
+    let is_there = |to: &Position| to.distance_to(away) < 30.;
+    assert!(moves(&sim).iter().any(is_there), "{:?}", moves(&sim));
+    assert!(uses(&sim, SHADOW_SANCTUARY).len() >= 2);
+}
+
+#[test]
+fn wingstorm_fails_without_him_or_when_somebody_does_not_die() {
+    for (boss, clears, why) in [
+        (None, true, "Wingstorm is not there"),
+        (Some(wingstorm()), false, "did not clear the way"),
+        (
+            Some(wingstorm().health(900_000)),
+            true,
+            "Wingstorm still lives",
+        ),
+    ] {
+        let sim = thicket(boss, clears).start();
+        let run = play_on(&bot("wingstorm"), &sim);
+        assert!(run.error().contains(why), "{}", run.error());
+        assert_eq!(map_of(&sim), ETERNAL_GROVE);
+    }
+}
+
+#[test]
+fn wingstorm_ends_well_when_it_is_interrupted() {
+    let scenario = || thicket(Some(wingstorm()), true);
+    ends_well("wingstorm", ETERNAL_GROVE, scenario, &[0.3, 0.5, 0.75, 0.9]);
 }
