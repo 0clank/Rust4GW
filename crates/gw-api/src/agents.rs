@@ -159,6 +159,7 @@ mod tests {
         let game = FakeGame::new();
         // Offsets of $AGENT_STRUCT_TEMPLATE, counted by hand
         let mut foe = FakeGame::agent(FOE, 0xDB, (300.0, -400.0));
+        put(&mut foe, 124, 12u32.to_le_bytes());
         put(&mut foe, 80, 0.6f32.to_le_bytes());
         put(&mut foe, 84, 0.8f32.to_le_bytes());
         put(&mut foe, 160, 10f32.to_le_bytes());
@@ -187,6 +188,7 @@ mod tests {
             allegiance: Allegiance::Foe,
             model: ModelId(0x9001),
             position: Position::new(300.0, -400.0),
+            plane: 12,
             velocity: (10.0, -20.0),
             rotation: (0.6, 0.8),
             primary: Some(Profession::Mesmer),

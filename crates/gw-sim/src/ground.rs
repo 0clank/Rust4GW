@@ -1,0 +1,166 @@
+//! Walkable ground with walls, bridges and gaps.
+
+use gw_core::{Edge, Position, Trapezoid, Walkable};
+
+/// How far beside a trapezoid still counts as on it, for rounding.
+const ROUNDING: f32 = 0.01;
+
+/// The walkable ground of a map, drawn with characters or put together from trapezoids.
+///
+/// ```
+/// use gw_core::Position;
+/// use gw_sim::Ground;
+///
+/// // A street from left to right, and over it a bridge from the lower to the upper bank
+/// let ground = Ground::drawn(&[
+///     "#####", // y from 600 to 800
+///     ".....",
+///     "#####",
+///     "#####", // y from 0 to 200
+/// ])
+/// .plane(&[
+///     "..#..",
+///     "..#..",
+///     "..#..",
+///     ".....",
+/// ])
+/// // Its lower end is open to the street, the upper end is not joined yet
+/// .joined((0, Position::new(500.0, 100.0)), (1, Position::new(500.0, 210.0)));
+/// ```
+#[derive(Clone, Debug)]
+pub struct Ground {
+    walkable: Walkable,
+    planes: u32,
+}
+
+impl Ground {
+    /// Width and height of the place that one character stands for.
+    pub const SQUARE: f32 = 200.0;
+
+    /// The first plane, with `#` for ground and anything else for walls. The first line is the northern one, and the lower left
+    /// corner of the last line is at (0, 0).
+    pub fn drawn(lines: &[&str]) -> Self {
+        let empty = Self {
+            walkable: Walkable {
+                complete: true,
+                ..Walkable::default()
+            },
+            planes: 0,
+        };
+        empty.plane(lines)
+    }
+
+    /// The next plane, over or under the others and drawn in the same way. Joined to nothing at first.
+    pub fn plane(mut self, lines: &[&str]) -> Self {
+        let plane = self.planes;
+        self.planes += 1;
+        for (row, line) in lines.iter().rev().enumerate() {
+            let y = row as f32 * Self::SQUARE;
+            let squares: Vec<char> = line.chars().collect();
+            let mut column = 0;
+            for run in squares.chunk_by(|a, b| (*a == '#') == (*b == '#')) {
+                if run[0] == '#' {
+                    let left = column as f32 * Self::SQUARE;
+                    let right = left + run.len() as f32 * Self::SQUARE;
+                    let edge = |y| Edge { y, left, right };
+                    self = self.trapezoid(Trapezoid {
+                        plane,
+                        top: edge(y + Self::SQUARE),
+                        bottom: edge(y),
+                    });
+                }
+                column += run.len();
+            }
+        }
+        self
+    }
+
+    /// One more piece, not wider at its sides than from left to right and with its top above its bottom. Like those that are
+    /// drawn, it is linked to the pieces of its plane that touch its top or bottom, but not to those beside it.
+    // Utils-Pathing.au3: PathingLinkTrapezoids
+    pub fn trapezoid(mut self, new: Trapezoid) -> Self {
+        let place = self.walkable.trapezoids.len();
+        let touch = |low: &Edge, high: &Edge| {
+            (low.y - high.y).abs() <= 0.5
+                && low.left.max(high.left) < low.right.min(high.right) - 1.0
+        };
+        for (other, trapezoid) in self.walkable.trapezoids.iter().enumerate() {
+            if trapezoid.plane == new.plane
+                && (touch(&trapezoid.top, &new.bottom) || touch(&new.top, &trapezoid.bottom))
+            {
+                self.walkable.links.push((other, place));
+            }
+        }
+        self.walkable.trapezoids.push(new);
+        self.planes = self.planes.max(new.plane + 1);
+        self
+    }
+
+    /// A portal: joins the pieces at two points, each given with its plane. Without ground at one of them, nothing happens.
+    pub fn joined(mut self, one: (u32, Position), other: (u32, Position)) -> Self {
+        let find = |(plane, at)| self.find(at, |trapezoid| trapezoid.plane == plane);
+        if let (Some(one), Some(other)) = (find(one), find(other)) {
+            self.walkable.links.push((one, other));
+        }
+        self
+    }
+
+    /// A part of it cannot be read, as while a map loads.
+    pub fn incomplete(mut self) -> Self {
+        self.walkable.complete = false;
+        self
+    }
+
+    /// As the game client reads it, on a map without exits.
+    pub fn walkable(&self) -> Walkable {
+        Walkable {
+            exits: Some(Vec::new()),
+            ..self.walkable.clone()
+        }
+    }
+
+    pub(crate) fn find(&self, at: Position, which: impl Fn(&Trapezoid) -> bool) -> Option<usize> {
+        let mut all = self.walkable.trapezoids.iter();
+        all.position(|trapezoid| which(trapezoid) && holds(trapezoid, at))
+    }
+
+    pub(crate) fn plane_of(&self, place: usize) -> u32 {
+        self.walkable.trapezoids[place].plane
+    }
+
+    /// The piece on which a small step from another one ends. `None` if there is a wall.
+    pub(crate) fn step(&self, from: usize, to: Position) -> Option<usize> {
+        let is_there = |place: usize| holds(&self.walkable.trapezoids[place], to);
+        if is_there(from) {
+            return Some(from);
+        }
+        // Over a corner, the step goes through a second piece
+        let near: Vec<usize> = self.linked(from).collect();
+        let mut near_first = near.iter().copied();
+        near_first.find(|&place| is_there(place)).or_else(|| {
+            let mut further = near.iter().flat_map(|&place| self.linked(place));
+            further.find(|&place| is_there(place))
+        })
+    }
+
+    fn linked(&self, to: usize) -> impl Iterator<Item = usize> {
+        self.walkable.links.iter().filter_map(move |&(a, b)| {
+            if a == to {
+                Some(b)
+            } else {
+                (b == to).then_some(a)
+            }
+        })
+    }
+}
+
+fn holds(trapezoid: &Trapezoid, at: Position) -> bool {
+    let (top, bottom) = (&trapezoid.top, &trapezoid.bottom);
+    if at.y < bottom.y - ROUNDING || at.y > top.y + ROUNDING {
+        return false;
+    }
+    let part = (at.y - bottom.y) / (top.y - bottom.y).max(ROUNDING);
+    let left = bottom.left + (top.left - bottom.left) * part;
+    let right = bottom.right + (top.right - bottom.right) * part;
+    at.x >= left - ROUNDING && at.x <= right + ROUNDING
+}

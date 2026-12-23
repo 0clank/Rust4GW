@@ -18,6 +18,7 @@ pub mod position;
 pub mod range;
 pub mod session;
 pub mod skill;
+pub mod walkable;
 
 pub use agent::{Agent, AgentKind, Allegiance};
 pub use command::{Command, Difficulty, District, Language, Region};
@@ -32,3 +33,4 @@ pub use party::{Member, Party, PartyHero};
 pub use position::Position;
 pub use session::Session;
 pub use skill::{Skill, Skillbar, SkillbarSlot};
+pub use walkable::{Edge, Trapezoid, Walkable, WalkableMark};

@@ -6,6 +6,7 @@ pub mod clients;
 pub mod map;
 pub mod npc;
 pub mod party;
+pub mod pathing;
 pub mod skills;
 pub mod structures;
 pub mod travel;

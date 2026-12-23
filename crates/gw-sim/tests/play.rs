@@ -719,6 +719,90 @@ fn clients_can_be_opened_until_they_close() {
     assert!(matches!(clients.open(ClientId(1)), Err(Error::GameClosed)));
 }
 
+/// Goes to a point in a straight line and says where it ended.
+fn go(sim: &Sim, x: f32, y: f32) -> (Position, u32) {
+    let session = play(sim);
+    session.send(walk(x, y)).unwrap();
+    session.sleep(ms(10_000)).unwrap();
+    let player = session.player().unwrap();
+    (player.position, player.plane)
+}
+
+#[test]
+fn walls_stop_the_player_and_gaps_let_it_through() {
+    // The wall is from y = 200 to 400, with a gap from x = 400 to 600
+    let ground = Ground::drawn(&["####", "..#.", "####"]);
+    let map = Map::explorable(FIELD, at(100.0, 100.0)).ground(ground);
+    let sim = Scenario::new(map).start();
+    let (stopped, _) = go(&sim, 100.0, 500.0);
+    assert!(stopped.y > 190.0 && stopped.y <= 200.1, "{stopped:?}");
+    assert!(
+        sim.log()
+            .iter()
+            .any(|entry| matches!(entry.what, Happened::Blocked(_)))
+    );
+    // The outer edge is a wall too
+    let (stopped, _) = go(&sim, -500.0, stopped.y);
+    assert!(stopped.x < 10.0 && stopped.x >= -0.1, "{stopped:?}");
+
+    go(&sim, 500.0, 100.0);
+    assert_eq!(go(&sim, 500.0, 500.0).0, at(500.0, 500.0));
+    assert_eq!(go(&sim, 100.0, 500.0).0, at(100.0, 500.0));
+}
+
+#[test]
+fn a_bridge_is_entered_only_through_its_portal() {
+    let bridge = Ground::drawn(&["#####", "#####", "#####"])
+        .plane(&["..#..", "..#..", "....."])
+        .joined((0, at(500.0, 150.0)), (1, at(500.0, 250.0)));
+    let map = Map::explorable(FIELD, at(100.0, 300.0)).ground(bridge);
+    let sim = Scenario::new(map).start();
+    // From the side: under it, and out again
+    assert_eq!(go(&sim, 500.0, 300.0), (at(500.0, 300.0), 0));
+    assert_eq!(go(&sim, 900.0, 300.0), (at(900.0, 300.0), 0));
+    // The street goes on under the bridge, so the way up is where nothing but the portal leads on
+    let stairs = Ground::drawn(&[".....", "#####"])
+        .plane(&["..#..", "....."])
+        .joined((0, at(500.0, 150.0)), (1, at(500.0, 250.0)));
+    sim.world(|world| {
+        world.change_ground(stairs);
+        world.put_player(at(500.0, 100.0));
+    });
+    let (up, plane) = go(&sim, 500.0, 350.0);
+    assert!(up.distance_to(at(500.0, 350.0)) <= 1.0, "{up:?}");
+    assert_eq!(plane, 1);
+    // Its sides are walls
+    assert!(go(&sim, 900.0, 350.0).0.x < 601.0);
+}
+
+#[test]
+fn the_ground_is_read_with_the_exits_and_its_mark_shows_changes() {
+    let ground = Ground::drawn(&["##"]);
+    let map = Map::explorable(FIELD, at(100.0, 100.0))
+        .ground(ground.clone())
+        .exit(at(350.0, 100.0), TOWN, at(0.0, 0.0));
+    let sim = Scenario::new(map).map(town()).loading(ms(1_000)).start();
+    let walkable = sim.walkable().unwrap();
+    assert_eq!(walkable.exits, Some(vec![at(350.0, 100.0)]));
+    assert_eq!(walkable.trapezoids.len(), 1);
+    assert!(walkable.complete);
+
+    let mark = sim.walkable_mark().unwrap();
+    assert_eq!(sim.walkable_mark().unwrap(), mark);
+    sim.world(|world| world.change_ground(ground.incomplete()));
+    assert_ne!(sim.walkable_mark().unwrap(), mark);
+    assert!(!sim.walkable().unwrap().complete);
+
+    sim.world(|world| world.unreadable(Value::Walkable, ms(100)));
+    assert!(sim.walkable().unwrap_err().is_passing());
+    sim.sleep(ms(100));
+    sim.world(|world| world.change_map(TOWN));
+    assert_eq!(sim.walkable_mark(), Err(Error::NotLoaded));
+    sim.sleep(ms(5_000));
+    // Loaded, but a map without ground
+    assert!(matches!(sim.walkable(), Err(Error::Unreadable(_))));
+}
+
 /// Goes from foe to foe. The window shows this scenario, so it has to be possible to win it.
 #[test]
 fn the_demo_can_be_played_to_the_end() -> Result<()> {

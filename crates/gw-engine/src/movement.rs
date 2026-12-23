@@ -6,7 +6,7 @@ use gw_core::{Agent, Command, Error, Position, Result, Session, range};
 
 use crate::Ended;
 use crate::combat::{FightOptions, Fighter};
-use crate::stuck::{StuckDetector, get_unstuck};
+use crate::stuck::{StuckDetector, UNSTUCK_LIMIT, get_unstuck};
 use crate::survival::{call_heroes_back, is_wiped};
 use crate::targets::{Path, nearest_enemy};
 use crate::watch::{self, Around, Halt, Watch, finish};
@@ -175,7 +175,7 @@ pub fn walk_and_fight(session: &Session, to: Position, options: &FightOptions) -
             session.sleep_about(WALK_PAUSE)?;
 
             if detector.is_stuck(watch.me()?.position) {
-                if !get_unstuck(&watch, to, &mut around)? {
+                if !get_unstuck(&watch, to, &mut around, UNSTUCK_LIMIT)? {
                     return Err(stuck_on_the_way_to(to).into());
                 }
                 detector = StuckDetector::default();

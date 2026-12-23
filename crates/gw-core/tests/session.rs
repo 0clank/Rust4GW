@@ -100,6 +100,12 @@ impl Game for Clockwork {
     fn factions(&self) -> Result<Factions> {
         unused()
     }
+    fn walkable(&self) -> Result<Walkable> {
+        unused()
+    }
+    fn walkable_mark(&self) -> Result<WalkableMark> {
+        unused()
+    }
 }
 
 fn at(time: Duration, happen: impl Fn(&mut State) + Send + 'static) -> Plan {

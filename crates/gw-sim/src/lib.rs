@@ -35,6 +35,9 @@
 //!   why: the sender is not told, as in the game.
 //! - **Walking** in a straight line at a fixed speed. Obstacles are circles that only stop the player: it stands still at the
 //!   edge until told to go elsewhere.
+//! - **Walls:** a map can have a [`Ground`]. Then the player walks only on it and stands still at its walls, as at an obstacle.
+//!   It changes planes at portals. Off the ground, as after a bad [`World::put_player`], it can walk anywhere until it is back.
+//!   Without a `Ground`, all is open and there is nothing to read.
 //! - **Fighting:** attacks and skills walk up to their target, then hit. Skills have activation, aftercast, recharge and energy.
 //!   Moving or cancelling ends a skill that is being used; the energy is gone. Skills do damage, heal or revive.
 //! - **Foes** notice the party within their range, or when hit, and wake their group. They attack whoever is nearest, and give
@@ -53,7 +56,7 @@
 //! # What is not
 //!
 //! - The real numbers. Damage, health and all times except the speed of walking are made up and can be set.
-//! - Finding a way, hills, and heroes or foes getting stuck. Sliding along an obstacle.
+//! - Finding a way, hills, and heroes or foes getting stuck: they walk through walls. Sliding along an obstacle or a wall.
 //! - Conditions, hexes, enchantments, knock-downs, interrupts, adrenaline, morale, weapon ranges by type, skills that hit
 //!   several.
 //! - Spirits, minions, pets, henchmen, other players, items, chests, gold, quests, titles.
@@ -62,12 +65,14 @@
 
 mod clients;
 pub mod demo;
+mod ground;
 mod scenario;
 mod sim;
 mod unit;
 mod world;
 
 pub use clients::SimClients;
+pub use ground::Ground;
 pub use scenario::{Character, Effect, Foe, Map, Npc, Scenario, SimSkill};
 pub use sim::Sim;
 pub use world::{Entry, Happened, TICK, Value, World};

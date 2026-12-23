@@ -350,7 +350,12 @@ impl World {
         let next = Position::new(from.x + step * cos, from.y + step * sin);
         let velocity = (unit.speed * cos, unit.speed * sin);
         self.units[index].agent.rotation = (cos, sin);
-        if index == 0 && self.is_in_the_way(from, next) {
+        let footing = if index == 0 {
+            self.next_footing(next)
+        } else {
+            Ok(None)
+        };
+        if footing.is_err() || (index == 0 && self.is_in_the_way(from, next)) {
             if !self.is_blocked {
                 self.is_blocked = true;
                 self.happened(Happened::Blocked(from));
@@ -360,6 +365,10 @@ impl World {
         let agent = &mut self.units[index].agent;
         agent.position = next;
         agent.velocity = velocity;
+        if let Ok(Some((footing, plane))) = footing {
+            agent.plane = plane;
+            self.footing = Some(footing);
+        }
         if index == 0
             && let Some((_, place)) = &self.block
             && place.distance_to(next) >= range::NEARBY
@@ -367,6 +376,19 @@ impl World {
             self.block = None;
         }
         false
+    }
+
+    /// The piece of ground, with its plane, on which a step of the player ends. `None` off the ground, an error at a wall.
+    fn next_footing(&self, next: Position) -> Result<Option<(usize, u32)>, AtWall> {
+        let map = self.find_map(self.map.id);
+        let Some(ground) = map.and_then(|map| map.ground.as_ref()) else {
+            return Ok(None);
+        };
+        let place = match self.footing {
+            Some(footing) => Some(ground.step(footing, next).ok_or(AtWall)?),
+            None => ground.find(next, |_| true),
+        };
+        Ok(place.map(|place| (place, ground.plane_of(place))))
     }
 
     /// Whether an obstacle keeps the player from this step. Walking out of one is always possible.
@@ -427,6 +449,8 @@ impl World {
         }
     }
 }
+
+struct AtWall;
 
 /// Whether a skill with this effect works on the target.
 pub(super) fn fits(effect: Effect, target: &Unit) -> bool {
