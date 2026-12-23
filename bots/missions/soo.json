@@ -1,0 +1,36 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Shards of Orr",
+	"category": "Missions",
+	"description": "Clears the three floors of Shards of Orr with the quest Lost Souls, for the Dragon Bone Staff from the chest at the end. Plays with your own party and builds. Do not save on heroes, and take a build with range, so that you do not pull more groups than you want in the crowded rooms. A good team is Razah, Gwen, Olias, Xandra, Ogden, Dunkoro and Kahmu. Takes about 45 minutes in normal mode, and 60 in hard mode with consets. If other consumables are permitted, it also uses Powerstones of Courage against a deep death penalty: one for each floor and two at the boss at most. The variant with fixed builds is only for elementalists, and needs all of its heroes.",
+	"duration": 60,
+	"max_duration": 80,
+	"free_slots": 15,
+	"start": "VLOXS_FALLS",
+	"mode": "user",
+	"title": "asura",
+	"use": {"conset": "allowed", "summoning_stone": "allowed", "morale": "allowed"},
+	"fight": {"range": 1435, "approach_first": true},
+	"party": {"team": "keep"},
+	"variants": [
+		{
+			"name": "Fixed team and builds",
+			"player": [{"profession": "elementalist", "build": "OgBDk6yMSQf7isDrDHOpDOioCA"}],
+			"party": {
+				"team": "bot",
+				"required": true,
+				"heroes": [
+					{"hero": "Razah", "build": "OQNEAqwD2yQDwpmupXOIDMEKqA"},
+					{"hero": "Gwen", "build": "OQNEAawD2C9CgAyBlnRCMBQE0TB"},
+					{"hero": "Olias", "build": "OAhkQoG4hEy0dQCowj00kzwU1z4E"},
+					{"hero": "Xandra", "build": "OAOjEqkK4OYTr3jLcCNdmVuLG"},
+					{"hero": "Ogden", "build": "Owgj4wQjIP+s7hLZhARccMTMG"},
+					{"hero": "Dunkoro", "build": "Owkj0oQrpOMkLSXc6vRub+4aM"},
+					{"hero": "Kahmu", "build": "Ogek8Jp6Kziz3m9i7Gwi7u9428C"}
+				]
+			}
+		}
+	],
+	"script": "soo.py"
+}

@@ -50,7 +50,8 @@ def run(gw):
 - The run has failed if an exception leaves `run`. The log then names the file and the line.
 - With `"start": "here"` the script begins where the player stands, and nobody travels before or after it.
 - `max_duration` in the JSON file ends a run that takes too long. Without it, that is twice `duration`.
-- Other Python files next to the script can be imported.
+- Other Python files next to the script can be imported. `bots/missions/dungeon.py` is one: it has what dungeon bots need after a
+  wipe, and for quests, keys and doors.
 - Each run starts the script anew. Nothing is kept from the last one.
 - Consumables of `use` are used and renewed by the functions of `gw.move` and `gw.fight`, outside of outposts.
 - What the script prints goes to the log.
@@ -179,8 +180,9 @@ until its health has changed once in sight), `energy` (points), `max_energy`, `s
 | `use_consumables()` | Uses the consumables of `use` that are due. Only needed if the script walks with `gw.move.start` alone |
 | `save_consumables(names)` | Saves `"conset"` and `"summoning_stone"` of `use` for later. They are not used until this is called again without them, as `save_consumables([])` |
 | `raise_morale()` | Uses items against the death penalty until nobody has one, if `use` has `"morale"` and the user permits it. `False` if somebody still has one |
+| `use_powerstone()` | Uses a Powerstone of Courage under the same conditions. It revives the party and takes away its death penalty. `False` if none was used |
 | `pick_up_dungeon_keys()` | Picks up the keys in sight, whatever the loot settings say. `True` if the character carries a key then that is no lockpick |
-| `use_object(at)` | Goes to the lever, door or other object nearest to a point and uses it. Raises `Error` if nothing is there |
+| `use_object(at, times=1)` | Goes to the lever, door or other object nearest to a point and uses it. Raises `Error` if nothing is there. `times=3` uses it three times, a second apart, so that a lost command does not matter |
 | `drop_bundle()` | Puts down what the player carries in both hands |
 | `equip(item, set)` | Changes to weapon set 1 to 4 and puts an item into it, if it is not there yet. `False` if there is none |
 | `pick_up_items(range, while_walking, leave, also)` | Picks up now what the user's loot settings want, whatever `loot` says in the JSON file. Calls your function before each step, for example to stay alive. `leave=["green"]` leaves items of a rarity, `also=["MAP_PIECE_TL"]` picks them up in any case |
