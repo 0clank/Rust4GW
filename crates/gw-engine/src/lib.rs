@@ -4,6 +4,8 @@
 //!   the player. [`FightOptions`] says how, with the defaults of the original.
 //! - [`Walker`] goes to far points around walls and over bridges. It finds the way on a [`pathing::WalkMap`].
 //! - [`Looter`] does the same as these, and also picks up what [`LootRules`] want and opens chests.
+//! - [`manage_before_run`] and [`manage_mid_run`] identify, salvage, sell, buy and store what [`InventoryRules`] say, and
+//!   [`plan`] only tells what would happen.
 //! - [`RunLimit`] and [`WipeTracker`] are asked by the caller between two walks.
 //!
 //! What the original counts as a failure is an [`Error`](gw_core::Error). Everything else is an [`Ended`]: it says how it really
@@ -11,24 +13,31 @@
 
 pub mod combat;
 pub mod inventory_rules;
+pub mod inventory_run;
 pub mod loot;
 pub mod loot_rules;
 pub mod movement;
 pub mod pathing;
+pub mod sorting;
 pub mod stuck;
 pub mod survival;
 pub mod targets;
+pub mod trade_town;
 pub mod upgrades;
 pub mod walker;
 mod watch;
 
 pub use combat::{FightOptions, kill_foes};
+pub use inventory_rules::InventoryRules;
+pub use inventory_run::{Clearing, InventoryOptions, manage_before_run, manage_mid_run, plan};
 pub use loot::Looter;
 pub use loot_rules::LootRules;
 pub use movement::{MoveOptions, move_to, walk_and_fight};
+pub use sorting::sort_bags;
 pub use stuck::RunLimit;
 pub use survival::{WipeTracker, is_party_wiped};
 pub use targets::Leash;
+pub use trade_town::TradeTown;
 pub use walker::{GoOptions, Walker};
 
 /// How a walk or a fight ended without failing.

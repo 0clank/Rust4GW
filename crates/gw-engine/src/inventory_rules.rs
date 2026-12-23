@@ -530,7 +530,7 @@ fn wrong_type(item: &Item) -> Option<Reason> {
 }
 
 // Utils-Storage.au3: IsConsumable, with those that IsFestive and IsTownSweet have too
-fn is_any_consumable(model: ModelId) -> bool {
+pub(crate) fn is_any_consumable(model: ModelId) -> bool {
     use gw_data::item_kinds::{FESTIVE, PARTY_TONICS, TOWN_SWEETS};
     let others = [&FESTIVE, &PARTY_TONICS, &TOWN_SWEETS];
     is_consumable(model) || others.iter().any(|kind| kind.holds(model))
