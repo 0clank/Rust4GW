@@ -339,6 +339,48 @@ pub enum ActionKind {
     Resign,
 }
 
+impl ActionKind {
+    /// What the file has as `do`.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Route { .. } => "route",
+            Self::Run { .. } => "run",
+            Self::Exit { .. } => "exit",
+            Self::WaitMap { .. } => "wait_map",
+            Self::Travel { .. } => "travel",
+            Self::Talk { .. } => "talk",
+            Self::Use { .. } => "use",
+            Self::Loot { .. } => "loot",
+            Self::Drop => "drop",
+            Self::Wait { .. } => "wait",
+            Self::Hold { .. } => "hold",
+            Self::Flag { .. } => "flag",
+            Self::Unflag { .. } => "unflag",
+            Self::Follow { .. } => "follow",
+            Self::Skill { .. } => "skill",
+            Self::Bear { .. } => "bear",
+            Self::Blast { .. } => "blast",
+            Self::GolemBomb { .. } => "golem_bomb",
+            Self::KegBoss { .. } => "keg_boss",
+            Self::Clear { .. } => "clear",
+            Self::Blessing { .. } => "blessing",
+            Self::CheckVanquished => "check_vanquished",
+            Self::Weapon { .. } => "weapon",
+            Self::HeroSkill { .. } => "hero_skill",
+            Self::Behaviour { .. } => "behaviour",
+            Self::Resign => "resign",
+        }
+    }
+
+    /// The map in which the player is after it, if it leads to another one.
+    pub fn leads_to(&self) -> Option<MapId> {
+        match self {
+            Self::Exit { map, .. } | Self::WaitMap { map, .. } | Self::Travel { map } => Some(*map),
+            _ => None,
+        }
+    }
+}
+
 /// What a talk leads to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Expect {
