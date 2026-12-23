@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use gw_core::{
     AgentId, AreaInfo, AttributeId, BagIndex, Completion, Continent, DialogId, District,
-    ExactDistrict, Faction, Factions, Gold, HeroBehaviour, HeroId, Instance, MapEdges, MapId,
+    ExactDistrict, Faction, Factions, Gold, HeroBehaviour, HeroId, Instance, Item, MapEdges, MapId,
     ModelId, Position, Profession, Skill, SkillId, Square, Strike, TitleId, WorldRectangle, range,
 };
 
@@ -484,6 +484,7 @@ pub struct Character {
     pub(crate) points: u32,
     pub(crate) disabled: [bool; 8],
     pub(crate) behaviour: Option<HeroBehaviour>,
+    pub(crate) wears: Vec<Item>,
 }
 
 impl Default for Character {
@@ -506,6 +507,7 @@ impl Character {
             attributes: Vec::new(),
             points: 200,
             disabled: [false; 8],
+            wears: Vec::new(),
             behaviour: None,
         }
     }
@@ -553,6 +555,12 @@ impl Character {
     /// Attacks from this far away.
     pub fn reach(mut self, reach: f32) -> Self {
         self.reach = reach;
+        self
+    }
+
+    /// What a hero wears, the weapon first. It changes nothing in a fight.
+    pub fn wears(mut self, items: Vec<Item>) -> Self {
+        self.wears = items;
         self
     }
 

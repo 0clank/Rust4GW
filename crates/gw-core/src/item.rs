@@ -80,6 +80,15 @@ impl Item {
     }
 }
 
+/// What a hero wears and holds, as far as the game tells.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct HeroItems {
+    /// The items in its hands. They can be missing in `items` if the game does not have them.
+    pub weapon: Option<ItemId>,
+    pub offhand: Option<ItemId>,
+    pub items: Vec<Item>,
+}
+
 /// Number of a bag: 1 to 21, as players and bots count.
 // Utils-Storage.au3: the bags that are passed to GetBag
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
