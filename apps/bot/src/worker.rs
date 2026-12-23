@@ -23,6 +23,7 @@ use gw_json::{
 use gw_python::{Played, Said, Start};
 
 use crate::bots::{self, Found};
+use crate::import::{Imported, read_party};
 use crate::player::Player;
 use crate::recording::Recording;
 use crate::runlog::RunLog;
@@ -39,11 +40,16 @@ pub enum Message {
         game: GameChoice,
         found: Result<Vec<ClientInfo>>,
     },
-    Bots(Found),
+    Bots(Box<Found>),
     /// What would happen to the items of this client: a line for each.
     Items {
         client: ClientId,
         lines: Result<Vec<String>>,
+    },
+    /// The party of this client, to become a team of the user.
+    Party {
+        client: ClientId,
+        read: Result<Imported>,
     },
     /// A game was started by the user, or could not be.
     Started {
@@ -146,15 +152,19 @@ impl Workers {
                 let mut found = bots::find(&folder, SystemTime::now());
                 match Teams::load(&conf.join(TEAMS_FILE)) {
                     Ok(teams) => found.teams = teams,
-                    Err(error) => found.problems.push(error.to_string()),
+                    Err(error) => {
+                        found.problems.push(error.to_string());
+                        found.teams_problem = Some(error.to_string());
+                    }
                 }
                 found.loot_files = bots::loot_files(&conf.join(LOOT_FOLDER));
                 found
             };
-            Message::Bots(catch_unwind(look).unwrap_or_else(|panic| Found {
+            Message::Bots(Box::new(catch_unwind(look).unwrap_or_else(|panic| Found {
                 problems: vec![crashed(&*panic).to_string()],
+                teams_problem: Some(crashed(&*panic).to_string()),
                 ..Found::default()
-            }))
+            })))
         });
     }
 
@@ -177,6 +187,20 @@ impl Workers {
             let lines = catch_unwind(AssertUnwindSafe(&mut look))
                 .unwrap_or_else(|panic| Err(crashed(&*panic)));
             Message::Items { client, lines }
+        });
+    }
+
+    /// Reads the player and as many heroes as there are places. Sends nothing to the game.
+    pub fn import_party(&self, client: ClientId, clients: SharedClients, places: usize) {
+        self.work("party", move || {
+            let look = || {
+                let game = clients.open(client)?;
+                let session = Session::new(&*game, Control::new(), 0, |_| {});
+                read_party(&session, places)
+            };
+            let read =
+                catch_unwind(AssertUnwindSafe(look)).unwrap_or_else(|panic| Err(crashed(&*panic)));
+            Message::Party { client, read }
         });
     }
 

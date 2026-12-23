@@ -11,6 +11,9 @@ use gpui::{
 use crate::style;
 
 pub struct Search {
+    id: &'static str,
+    /// Shown as long as it is empty.
+    hint: &'static str,
     text: Text,
     pub focus: FocusHandle,
 }
@@ -23,8 +26,10 @@ struct Text {
 }
 
 impl Search {
-    pub fn new(cx: &mut Context<Self>) -> Self {
+    pub fn new(id: &'static str, hint: &'static str, cx: &mut Context<Self>) -> Self {
         Self {
+            id,
+            hint,
             text: Text::default(),
             focus: cx.focus_handle().tab_index(0).tab_stop(true),
         }
@@ -193,9 +198,9 @@ impl Render for Search {
                 .h(px(16.))
                 .bg(rgb(style::STRONG))
         };
-        let hint = "Search bots";
+        let hint = self.hint;
         div()
-            .id("search")
+            .id(self.id)
             .role(Role::SearchInput)
             .aria_label(hint)
             .aria_value(self.text.all.clone())

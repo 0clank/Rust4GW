@@ -55,6 +55,9 @@ pub struct Start {
     pub loot_file: String,
     #[serde(default)]
     pub variant: Option<String>,
+    /// The user's own team plays, if the bot can do without its own.
+    #[serde(default)]
+    pub own_team: bool,
     /// The user plays already.
     #[serde(default)]
     pub is_taken_over: bool,
@@ -83,6 +86,7 @@ impl Start {
             items: choices.items,
             loot_file: choices.loot_file.clone(),
             variant: choices.variant.clone(),
+            own_team: choices.own_team,
             is_taken_over: false,
             patience: PATIENCE,
         }
@@ -95,6 +99,7 @@ impl Start {
             items: self.items,
             loot_file: self.loot_file.clone(),
             variant: self.variant.clone(),
+            own_team: self.own_team,
             ..Choices::new(self.districts, self.mode)
         }
     }
@@ -319,6 +324,7 @@ mod tests {
             },
             loot_file: "Mine".into(),
             variant: Some("Süß".into()),
+            own_team: true,
             ..Choices::new(Districts::One(District::Polish), Difficulty::Hard)
         };
         let bot = "a b/ü.json".into();
