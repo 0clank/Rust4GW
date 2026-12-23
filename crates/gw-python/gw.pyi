@@ -534,7 +534,8 @@ class _Travel:
     def enter_challenge(map: _MapName, timeout: float = 60.0) -> None:
         """Enters the challenge or mission of the outpost, as its button does, and waits until `map` has loaded, which can have
         the ID of the outpost. Raises CommandLost if nothing happens within `timeout` seconds. It is not tried again, as it
-        may have used up a scroll. After the script, the party resigns instead of travelling."""
+        may have used up a scroll. After the script, the party resigns instead of travelling, and comes back to the outpost
+        where this was called."""
 
     @staticmethod
     def exit_to(at: _Point, map: _MapName) -> None:
@@ -650,6 +651,16 @@ class _Npc:
 
     @staticmethod
     def answer(dialogs: Sequence[int]) -> None: ...
+    @staticmethod
+    def watch_dialogs() -> None:
+        """From now on `offers` tells what NPCs offer. To be called before talking to them. Raises Error if that cannot be
+        read."""
+
+    @staticmethod
+    def offers() -> list[tuple[int, str | None]]:
+        """The answers that the open dialog offers now, each with its number for `answer` and its text in the language of the
+        game, None if that is not known. Empty without a dialog. Raises Error without `watch_dialogs`."""
+
     @staticmethod
     def take_blessing(at: _Point, faction: Literal["luxon", "kurzick"]) -> None: ...
     @staticmethod

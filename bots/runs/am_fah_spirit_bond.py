@@ -2,8 +2,7 @@
 "Vengeful Was Khanhei" and Retribution kill those who hit.
 
 Ported from src/runs/AmFah600SpiritBond.au3 of BotsHub, Copyright 2025 caustic-kronos, Apache License 2.0. Changed: written in
-Python for Rust4GW, without the log for finding mistakes. It does not end the three lasting enchantments when only healers are
-left, which would bring more energy.
+Python for Rust4GW, without the log for finding mistakes.
 """
 
 import math
@@ -507,6 +506,7 @@ class Monk:
         self.hurt_at = gw.now()
         # The necromancer that the last assassin was sent to
         self.assassin_on = None
+        self.has_let_go = False
 
     def cast(self, skill, target=None, least=0):
         """Whether it was told to. `least` is the energy to have, if that is more than the skill costs."""
@@ -574,6 +574,7 @@ class Monk:
         if self.is_low_on_income():
             # A healer alone does no harm, so all energy is for killing him
             if self.has_only_healers():
+                self.let_go()
                 return
             for skill in (SPIRIT_BOND, VENGEFUL_WAS_KHANHEI):
                 if not has(skill) and self.cast(skill):
@@ -585,6 +586,19 @@ class Monk:
         if is_near and self.renew(SPIRIT_BOND) and not has(VENGEFUL_WAS_KHANHEI):
             # Only right after Spirit Bond, so that it never comes too late
             self.cast(VENGEFUL_WAS_KHANHEI)
+
+    def let_go(self):
+        """Ends the three lasting enchantments, once in a round, as each of them holds back energy."""
+        if self.has_let_go:
+            return
+        self.has_let_go = True
+        gw.info("Only healers are left. Ending the lasting enchantments for more energy")
+        for skill in LASTING:
+            try:
+                gw.skills.drop_enchantment(EFFECTS[skill])
+            except gw.CommandLost as error:
+                # It only takes longer with it
+                gw.warn(f"{error}. Going on")
 
     def renew(self, skill, least=ENERGY_FOR_AGAIN):
         if not has(skill):

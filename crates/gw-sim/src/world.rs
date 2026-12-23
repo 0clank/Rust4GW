@@ -17,9 +17,9 @@ use gw_core::{
     TitleId, Vanquish, WeaponSet, range,
 };
 
-use crate::scenario::{Character, Foe, Map, Obstacle, Scenario, SimSkill};
+use crate::scenario::{Character, Foe, Map, Obstacle, Scenario, SimChest, SimSkill};
 use crate::unit::{Role, Unit};
-use crate::{Ground, ms};
+use crate::{Ground, Stuff, ms};
 use act::follow_distance;
 
 /// Time passes in steps of this length.
@@ -438,6 +438,26 @@ impl World {
         if self.map.loaded {
             let id = self.new_id();
             self.units.push(Unit::foe(id, foe));
+        }
+    }
+
+    /// A chest that needs no lockpick appears, as at the end of a challenge. `gadget` is its kind, as the game has it.
+    pub fn add_chest(
+        &mut self,
+        at: Position,
+        gadget: u32,
+        inside: impl IntoIterator<Item = Stuff>,
+    ) {
+        if self.map.loaded {
+            let chest = SimChest {
+                at,
+                gadget,
+                inside: inside.into_iter().collect(),
+                is_locked: false,
+                changes: None,
+            };
+            let id = self.new_id();
+            self.units.push(Unit::chest(id, &chest));
         }
     }
 

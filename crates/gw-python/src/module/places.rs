@@ -141,6 +141,11 @@ pub mod travel {
     fn enter_challenge(map: Map, timeout: Seconds) -> PyResult<()> {
         with(|play| {
             forget_ground(play);
+            // The party comes back to where it was. A script can have gone there from another outpost
+            let here = read(&play.session, |session| session.map())?;
+            if here.instance == Instance::Outpost && play.start.get().is_some() {
+                play.start.set(Some(here.id));
+            }
             play.resigns.set(true);
             let limit = timeout.0.min(play.time_left());
             gw_api::travel::enter_challenge(&play.session, map.0, limit)
@@ -162,7 +167,7 @@ pub mod travel {
     fn resign_and_return(outpost: Option<Map>) -> PyResult<()> {
         with(|play| {
             forget_ground(play);
-            let outpost = outpost.map(|outpost| outpost.0).or(play.start);
+            let outpost = outpost.map(|outpost| outpost.0).or(play.start.get());
             let outpost = outpost.ok_or_else(|| {
                 let why = "this bot has no outpost to go back to, so the script has to name one";
                 gw_core::Error::Failed(why.into())
@@ -200,6 +205,27 @@ pub mod npc {
     fn answer(dialogs: Vec<u32>) -> PyResult<()> {
         let dialogs: Vec<_> = dialogs.into_iter().map(DialogId).collect();
         with(|play| gw_api::npc::answer(&play.session, &dialogs))
+    }
+
+    /// From now on `offers` tells what NPCs offer. To be called before talking to them. Raises Error if that cannot be read.
+    #[pyfunction]
+    fn watch_dialogs() -> PyResult<()> {
+        with(|play| play.session.send(Command::WatchDialogs))
+    }
+
+    /// The answers that the open dialog offers now, each with its number and its text. The text is None if it is not known, and
+    /// the list is empty without a dialog. Raises Error without `watch_dialogs`.
+    #[pyfunction]
+    fn offers() -> PyResult<Vec<(u32, Option<String>)>> {
+        with(|play| {
+            let window = read(&play.session, |session| session.dialog())?;
+            let window = window.ok_or_else(|| {
+                let why = "what NPCs offer is only known after gw.npc.watch_dialogs()";
+                gw_core::Error::Failed(why.into())
+            })?;
+            let offers = window.offers.into_iter();
+            Ok(offers.map(|offer| (offer.id.0, offer.text)).collect())
+        })
     }
 
     /// Takes the blessing for a title such as "norn" or "asura" from the NPC near this point. False if the title has 160,000

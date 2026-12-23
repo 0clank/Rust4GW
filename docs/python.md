@@ -55,6 +55,10 @@ def run(gw):
   with a scroll, and what both need for quests and for staying alive. `bots/farms/spirit_boss.py` has what Brightclaw and Wingstorm share: the
   way with a hero who makes faster, and finding a boss and his loot. `bots/runs/support.py` has what chest runs share: looking for lockpicks, heroes who heal
   from the entrance, and getting free.
+- **`STAY_IN = "URGOZS_WARREN"`** at the top of a script is for an outpost to which nobody can travel, so that the script has to
+  get there from `start`, for example with a scroll. If the player is in that outpost already, or in the area behind it with the same ID,
+  the run begins there instead of at `start`, and party, mode and build are set up there. It begins at `start` all the same when
+  faction points have to be handed in, or when the bags had to be cleared in another town. `bots/farms/zodiac.py` is an example.
 - Each run starts the script anew. Nothing is kept from the last one.
 - Consumables of `use` are used and renewed by the functions of `gw.move` and `gw.fight`, outside of outposts.
 - What the script prints goes to the log.
@@ -175,7 +179,7 @@ until its health has changed once in sight), `energy` (points), `max_energy`, `s
 | `travel_to(outpost)` | In the district that the user has chosen |
 | `leave_outpost(way, map, back, resign=True)` | Walks out of an outpost, and around what is in the way. If the way to the exit is long, it comes back once, so that later runs begin at the exit. After the script, the party then resigns instead of travelling back, unless `resign` is `False`. `map` can be the outpost itself, if the area behind it has the same ID |
 | `enter_mission(at, dialogs)` | Begins the mission of an outpost by talking to an NPC. After the script, the party resigns |
-| `enter_challenge(map, timeout=60)` | Presses the button of the outpost that enters its challenge or mission, and waits until `map` has loaded. That can have the ID of the outpost, as Urgoz's Warren. Raises `CommandLost` if nothing happens in time, and does not try again. After the script, the party resigns |
+| `enter_challenge(map, timeout=60)` | Presses the button of the outpost that enters its challenge or mission, and waits until `map` has loaded. That can have the ID of the outpost, as Urgoz's Warren. Raises `CommandLost` if nothing happens in time, and does not try again. After the script, the party resigns, and comes back to the outpost where this was called |
 | `exit_to(at, map)` | Walks through an exit. The player should be close to it already |
 | `resign_and_return()` | Gives up and returns to the outpost |
 
@@ -203,6 +207,7 @@ until its health has changed once in sight), `energy` (points), `max_energy`, `s
 | `talk(at, model, dialogs)` | Goes to an NPC and gives these answers |
 | `kneel()` | Kneels, so that the champion of a god appears in front of its statue |
 | `answer(dialogs)` | Gives answers in the open dialog |
+| `watch_dialogs()`, `offers()` | After the first one, the second one gives the answers that the open dialog offers, as pairs of number and text, for when the source does not name the number. The text is `None` if it is not known |
 | `take_blessing(at, faction)` | `"luxon"` or `"kurzick"` |
 | `take_title_blessing(at, title)` | The blessing that brings points for a title such as `"norn"`. Does nothing from 160,000 points on |
 
