@@ -418,17 +418,17 @@ fn home_of(recording: &Path) -> Option<&Path> {
         .nth(1 + Path::new(gw_record::FOLDER).iter().count())
 }
 
-/// What the recording tells about the map and its foes.
+/// What the recording tells about the map, its foes and its NPCs.
 fn add_to_world(recording: &Path) -> Option<News> {
     let home = home_of(recording)?;
     match gw_record::world::add(home, recording) {
-        Ok(added) if added.visits == 0 => None,
+        Ok(added) if added.visits == 0 && added.npcs == 0 => None,
         Ok(added) => Some(News::Reported(Event::Message {
             level: Level::Info,
             text: added.to_string(),
         })),
         Err(error) => Some(warning(format!(
-            "The files about maps and foes were not changed: {error}"
+            "The files about maps, foes and NPCs were not changed: {error}"
         ))),
     }
 }
