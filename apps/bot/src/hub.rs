@@ -449,6 +449,10 @@ impl Client {
                     (Kind::Step, format!("Step {number} of {total}: {name}"))
                 }
                 Event::DialogSent(id) => (Kind::Answer, format!("Answered 0x{:X}", id.0)),
+                Event::ChestOpened => {
+                    let kind = Kind::Message(Level::Info);
+                    (kind, "Opened a chest".into())
+                }
                 Event::Waiting => {
                     run.waits = true;
                     (Kind::Turn, "Your turn: the bot waits".into())

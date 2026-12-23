@@ -2,7 +2,7 @@
 
 use gw_core::{AgentKind, BagIndex, Gold, ModelId, TitleId};
 
-use gw_sim::Npc;
+use gw_sim::{Npc, Value};
 
 use super::*;
 
@@ -137,6 +137,35 @@ fn good_and_failed_runs_are_counted_with_what_they_brought() {
     window.hear_until_end();
     assert_eq!(window.status(), Status::Stopped);
     assert_eq!(shown(&window), before);
+}
+
+#[test]
+fn chests_and_experience_count_from_the_begin_of_a_run() {
+    let sim = field().experience(100_000).start();
+    let game = sim.clone();
+    let runs = Arc::new(AtomicUsize::new(0));
+    let bot = plays(move |session: &Session| {
+        step(session);
+        session.report(Event::ChestOpened);
+        game.world(|world| world.gain_experience(1_500));
+        match runs.fetch_add(1, Ordering::SeqCst) {
+            0 => session.report(Event::ChestOpened),
+            _ => game.world(|world| world.unreadable(Value::Experience, ms(60_000))),
+        }
+        Ok(())
+    });
+    let mut window = Window::open(bot, &[&sim]);
+    run(&mut window);
+    let row = |name, value: &str| (name, value.to_owned());
+    let first = [row("Experience", "1,500"), row("Chests opened", "2")];
+    assert_eq!(shown(&window).split_off(6), first);
+    assert!(window.log().contains(&"Opened a chest"));
+    // Between two runs
+    sim.world(|world| world.gain_experience(700));
+    // At its end the experience cannot be read, so nothing is made up
+    run(&mut window);
+    let second = [row("Experience", "1,500"), row("Chests opened", "3")];
+    assert_eq!(shown(&window).split_off(6), second);
 }
 
 #[test]

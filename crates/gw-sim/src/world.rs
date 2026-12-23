@@ -100,6 +100,7 @@ pub enum Value {
     Skill,
     Vanquish,
     Factions,
+    Experience,
     /// The points of titles, and which have the last tier.
     Titles,
     /// The descriptions of maps.
@@ -223,6 +224,7 @@ pub struct World {
     revival_at: Option<Duration>,
     defeated: bool,
     factions: Factions,
+    experience: u32,
     title_points: Vec<(TitleId, u32)>,
     deeds: world_map::Deeds,
 
@@ -307,7 +309,7 @@ impl World {
     /// From now on this value is read as it was this long ago. 0 ends it.
     ///
     /// Has no effect on the ping, on [`Value::Skill`] and [`Value::PartyLimit`], which do not change, and on
-    /// [`Value::Titles`], [`Value::Area`], [`Value::Completion`], [`Value::Explored`], [`Value::Walkable`], [`Value::Cinematic`], [`Value::Quests`], [`Value::Dialog`], [`Value::ItemOnGround`] and
+    /// [`Value::Experience`], [`Value::Titles`], [`Value::Area`], [`Value::Completion`], [`Value::Explored`], [`Value::Walkable`], [`Value::Cinematic`], [`Value::Quests`], [`Value::Dialog`], [`Value::ItemOnGround`] and
     /// [`Value::Morale`].
     pub fn delay(&mut self, value: Value, by: Duration) {
         self.late.retain(|(late, _)| *late != value);
@@ -362,6 +364,11 @@ impl World {
     /// Whether the window of the storage chest was opened.
     pub fn shows_storage(&self) -> bool {
         self.shows_storage
+    }
+
+    /// As for a foe or a quest.
+    pub fn gain_experience(&mut self, points: u32) {
+        self.experience += points;
     }
 
     /// Somebody whispers to the player.
@@ -569,6 +576,7 @@ impl World {
             revival_at: None,
             defeated: false,
             factions: scenario.factions,
+            experience: scenario.experience,
             title_points: scenario.titles,
             deeds: scenario.deeds,
             gold: scenario.gold,
