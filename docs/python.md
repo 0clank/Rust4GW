@@ -230,7 +230,7 @@ On Windows, Python is not needed to build it either:
 
 ```powershell
 $env:PYO3_NO_PYTHON = "1"
-cargo build --release -p rust4gw
+cargo build --release -p bot
 cargo build --release -p gw-python --features interpreter
 ```
 
