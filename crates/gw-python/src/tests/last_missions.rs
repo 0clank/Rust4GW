@@ -211,3 +211,154 @@ fn kilroy_says_why_it_does_not_begin_or_end() {
 fn kilroy_ends_well_when_it_is_interrupted() {
     ends_well(KILROY, GUNNARS_HOLD, punch_out, &[0.2, 0.45, 0.7, 0.9]);
 }
+
+// Glint's Challenge. The maps are from GWA2_ID_Maps.au3, the dragon and its chest from GlintChallenge.au3 and GWA2_ID.au3
+
+const GLINT: &str = "missions/glint_challenge";
+const CHAMBER: MapId = MapId(652);
+const CHALLENGE: MapId = MapId(37);
+const BROTHERHOOD_CHEST: u32 = 9157;
+const DWARF: TitleId = TitleId(39);
+
+/// The waves come one after the other. After the last one the chest appears, and the challenge ends two minutes later.
+fn send_wave(world: &mut World, left: u32) {
+    if world.foes().iter().any(|foe| !foe.is_dead()) {
+        world.after(ms(1_000), move |world| send_wave(world, left));
+    } else if left > 0 {
+        for number in 0..4 {
+            let foe = Foe::at(-3_000. + 50. * number as f32, 900.).damage(2);
+            world.add_foe(foe.notices(5_000.).drops(Stuff::gold(10)));
+        }
+        world.after(ms(10_000), move |world| send_wave(world, left - 1));
+    } else {
+        world.add_chest(at(-3_184., 908.), BROTHERHOOD_CHEST, [Stuff::gold(500)]);
+        world.after(ms(120_000), |world| world.change_map(CHAMBER));
+    }
+}
+
+fn glint_with(begins: impl Fn(&mut World) + Send + Sync + 'static) -> Scenario {
+    let guide = Npc::at(2_480., 3_586.).answer(DialogId(0x86), move |world| {
+        world.change_map(CHALLENGE);
+        world.after(ms(8_000), |world| send_wave(world, 3));
+        begins(world);
+    });
+    let dragon = Npc::at(-4_100., 150.).model(ModelId(1816));
+    let challenge = Map::explorable(CHALLENGE, at(-5_500., -900.))
+        .npc(dragon)
+        .ground(ground(true));
+    let scenario = Scenario::new(Map::outpost(CHAMBER, at(300., 1_500.)).npc(guide));
+    let hero = || Character::new().health(3_000);
+    // GWA2_ID_Heroes.au3: Xandra, Master of Whispers, Olias, Livia, Gwen, Norgu and Razah
+    let others = [4, 14, 21, 24, 1, 15].into_iter();
+    others.fold(
+        scenario
+            .map(challenge)
+            .player(Character::new().health(3_000))
+            .available(HeroId(25), hero().professions(Profession::Ritualist, None)),
+        |all, id| all.available(HeroId(id), hero()),
+    )
+}
+
+fn glint() -> Scenario {
+    glint_with(|_| {})
+}
+
+fn dragon(world: &World) -> AgentId {
+    // The first one after the player and the heroes
+    AgentId(world.player().unwrap().id.0 + 8)
+}
+
+#[test]
+fn glint_defends_the_dragon_until_the_chest_is_there() {
+    let sim = play_farm(GLINT, glint());
+    assert_eq!(visits(&sim), [CHAMBER, CHALLENGE, CHAMBER]);
+    let state = sim.world(|world| (world.gold().carried, world.title()));
+    assert_eq!((is_dead(&sim), state), (12, (620, Some(DWARF))));
+    let commands = sim.commands();
+    let flags = commands.iter().filter_map(|(_, command)| match command {
+        Command::FlagHero { hero, at: Some(at) } => Some((hero.number(), (at.x, at.y))),
+        _ => None,
+    });
+    let places = [
+        (-4_300., 125.),
+        (-4_278., 346.),
+        (-3_925., -200.),
+        (-4_120., 75.),
+        (-3_960., 216.),
+        (-4_065., 310.),
+        (-3_912., -14.),
+    ];
+    assert!(flags.eq((1..).zip(places)));
+}
+
+#[test]
+fn glint_looks_for_a_foe_that_does_not_come() {
+    // Close enough to be seen, and too far away for a fight
+    let stays = glint_with(|world| {
+        world.after(ms(9_000), |world| {
+            world.add_foe(Foe::at(-3_300., 2_000.).notices(0.));
+        });
+    });
+    let sim = play_farm(GLINT, stays);
+    assert_eq!(is_dead(&sim), 13);
+    let went = sim.commands().into_iter().filter_map(|(when, command)| {
+        let is_it = matches!(command, Command::Move(to) if to.distance_to(at(-3_650., 775.)) < 1.);
+        is_it.then_some(when)
+    });
+    assert!(went.min().unwrap() > ms(150_000));
+}
+
+#[test]
+fn glint_goes_on_if_a_hero_revives_the_player_and_ends_without_the_dragon() {
+    let dies = |world: &mut World| world.after(ms(25_000), World::kill_player);
+    // Flesh of My Flesh, which Xandra has
+    let reviver = SimSkill::revive(791).activation(ms(3_000));
+    let sim = play_farm(GLINT, glint_with(dies).knows(reviver));
+    let is_revived = |entry: &Entry| matches!(entry.what, Happened::Revived(_));
+    assert!(sim.log().iter().any(is_revived));
+
+    let loses = |world: &mut World| {
+        world.after(ms(25_000), |world| {
+            world.kill(dragon(world));
+            world.after(ms(10_000), |world| world.change_map(CHAMBER));
+        });
+    };
+    let (error, sim) = error_in(GLINT, CHAMBER, glint_with(loses));
+    assert!(error.contains("the baby dragon died"), "{error}");
+    // It waits for the end instead of resigning
+    let resigns = |(_, command): &(_, Command)| *command == Command::Resign;
+    assert!(!sim.commands().iter().any(resigns));
+}
+
+#[test]
+fn glint_does_not_begin_with_a_smaller_party_or_without_the_npc() {
+    let alone = Scenario::new(Map::outpost(CHAMBER, at(300., 1_500.)));
+    let run = play_on(&bot(GLINT), &alone.start());
+    assert!(run.result.is_err());
+    assert_eq!(run.steps(), []);
+
+    let sim = glint_with(|_| {}).start();
+    sim.world(|world| {
+        world.lose_next_of(u32::MAX, |command| matches!(command, Command::Dialog(_)))
+    });
+    let run = play_on(&bot(GLINT), &sim);
+    assert!(run.error().contains("the mission did not begin"), "{run:?}");
+    assert_eq!(map_of(&sim), CHAMBER);
+}
+
+#[test]
+fn glint_ends_well_when_it_is_interrupted() {
+    let length = now(&play_farm(GLINT, glint()));
+    for part in [0.1, 0.3, 0.6] {
+        let moment = length.mul_f64(part);
+        let control = Control::new();
+        let button = control.clone();
+        let sim = glint().at(moment, move |_| button.stop()).start();
+        let run = play_with(&bot(GLINT), &sim, control);
+        assert_eq!(run.result, Err(Error::Stopped), "stop at {moment:?}");
+        assert!(now(&sim) - moment < ms(1_000));
+    }
+    let wiped = glint().at(length.mul_f64(0.4), World::kill_party);
+    let (error, _) = error_in(GLINT, CHAMBER, wiped);
+    assert!(error.contains("the party was wiped"), "{error}");
+}

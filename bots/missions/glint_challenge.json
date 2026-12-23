@@ -1,0 +1,29 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Glint's Challenge",
+	"category": "Missions",
+	"description": "Defends the baby dragon in Glint's Challenge with a full team in normal mode, for the Cloth of the Brotherhood from the chest at the end. The builds of the heroes are outdated: the author of the original wants to change them since the game made some of these skills weaker on 2024-06-26. Your own team of 8 can be used instead. Best take staves, wands and focus items away from yourself and the heroes, so that the foes do not cast Chaos Storm on them. The team is from the article \"7 Hero AFK Glint's Challenge Farm\" of the PvX wiki.",
+	"duration": 20,
+	"max_duration": 30,
+	"free_slots": 5,
+	"start": "CENTRAL_TRANSFER_CHAMBER",
+	"mode": "normal",
+	"title": "dwarf",
+	"use": {"summoning_stone": "allowed"},
+	"fight": {"range": 1500, "chests": false},
+	"party": {
+		"team": "bot",
+		"size": 8,
+		"heroes": [
+			{"hero": "Xandra", "build": "OACjAyhDJPYTnp17xFOtmFsLG", "behaviour": "fight"},
+			{"hero": "Master of Whispers", "build": "OAhjUsGWIPAtFBxTaO5EeDzxJ", "behaviour": "fight"},
+			{"hero": "Olias", "build": "OAVSIYDT1MJgVVmO4UyA5AXAA", "behaviour": "fight"},
+			{"hero": "Livia", "build": "OAVTIYCa05OMHqqmOc6NNHcBA", "behaviour": "fight"},
+			{"hero": "Gwen", "build": "OQBTAWBPshGM9yBmOcaGIudBA", "behaviour": "fight"},
+			{"hero": "Norgu", "build": "OQNEAbwj1C9CgAmnRCwBlBE3gGB", "behaviour": "fight"},
+			{"hero": "Razah", "build": "OQNEAbwj1C9CgAmnRCwBlBE3gGB", "behaviour": "fight"}
+		]
+	},
+	"script": "glint_challenge.py"
+}
