@@ -1,6 +1,7 @@
-//! Made by `cargo run -p gw-tools -- ids`, except for this list.
+//! Made by `cargo run -p gw-tools -- ids`, and `cartography` for the file of that name. Only this list is not.
 
 pub mod attributes;
+pub mod cartography;
 pub mod chests;
 pub mod dyes;
 pub mod foes;
