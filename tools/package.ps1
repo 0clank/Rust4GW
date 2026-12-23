@@ -1,5 +1,5 @@
 # Builds everything a user needs into target/package/Rust4GW-<Name>.zip: all programs in apps/, gw-python with its Python,
-# and the bots. Only on Windows. The workflow "Release" runs it for each tag.
+# the bots and the rules for skills. Only on Windows. The workflow "Release" runs it for each tag.
 param([string]$Name = "test")
 
 $ErrorActionPreference = "Stop"
@@ -47,7 +47,7 @@ try {
     Expand-Archive $python $package
     Remove-Item $python
 
-    Copy-Item bots, LICENSE $package -Recurse
+    Copy-Item bots, skills, LICENSE $package -Recurse
 
     $zip = Join-Path $output "Rust4GW-$Name.zip"
     Add-Type -AssemblyName System.IO.Compression.FileSystem

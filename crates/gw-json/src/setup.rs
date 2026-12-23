@@ -1,6 +1,7 @@
 //! What happens before the first action of a bot: the same for JSON bots and for scripts.
 
 use std::path::Path;
+use std::sync::Arc;
 
 use gw_api::consumables::{Consumables, Need};
 use gw_api::faction::{Exchange, hand_in_faction, has_to_hand_in};
@@ -10,6 +11,7 @@ use gw_api::travel::{Districts, travel_to};
 use gw_api::vanquish::set_difficulty;
 use gw_core::{Difficulty, Error, Faction, MapId, Result, Session};
 use gw_engine::cinematics::wait_loaded;
+use gw_engine::tactics::{self, RuleBook};
 use gw_engine::{InventoryRules, LootRules, Looter};
 use serde::{Deserialize, Serialize};
 
@@ -17,10 +19,10 @@ use crate::clearing::{Cleaner, ItemChoices};
 use crate::format::{self, Bot, Mode, Permission};
 use crate::play::party::{PartyPlan, Places};
 use crate::teams::Teams;
-use crate::{inventory, loot};
+use crate::{inventory, loot, skill_rules};
 
 /// What the user has chosen and a bot file leaves open.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Choices {
     pub districts: Districts,
     /// For bots with the mode `"user"`.
@@ -37,6 +39,8 @@ pub struct Choices {
     pub items: ItemChoices,
     /// What is done with each kind of item, if it is permitted.
     pub item_rules: InventoryRules,
+    /// How the skills of the player are used in fights. `None`: from 1 to 8.
+    pub skill_rules: Option<Arc<RuleBook>>,
     /// The variant of the bot to play. `None`: the bot as it is.
     pub variant: Option<String>,
 }
@@ -73,8 +77,16 @@ impl Choices {
             loot: loot::defaults().unwrap_or_default(),
             items: ItemChoices::default(),
             item_rules: inventory::defaults().unwrap_or_default(),
+            skill_rules: None,
             variant: None,
         }
+    }
+
+    /// Reads the rules for skills from the folder `skills`. The result says what is wrong in them.
+    pub fn read_skill_rules(&mut self, folder: &Path) -> Vec<String> {
+        let (rules, problems) = skill_rules::load(folder);
+        self.skill_rules = Some(Arc::new(rules)).filter(|rules| !rules.is_empty());
+        problems
     }
 
     /// Reads the teams and the loot settings from the folder `conf`. Without a file, or with one that cannot be read, they are
@@ -128,6 +140,7 @@ pub struct Setup {
     needs: format::Consumables,
     allowed: Allowed,
     loot: LootRules,
+    pub(crate) skill_rules: Option<Arc<RuleBook>>,
     cleaner: Cleaner,
     pub(crate) party: PartyPlan,
 }
@@ -149,6 +162,7 @@ impl Setup {
             allowed: choices.allowed,
             cleaner: Cleaner::new(&choices),
             loot: choices.loot,
+            skill_rules: choices.skill_rules,
             party: PartyPlan::new(bot, choices.teams),
         }
     }
@@ -270,6 +284,25 @@ impl Setup {
     pub fn looter(&self) -> Looter {
         Looter::new(self.loot.clone())
     }
+}
+
+/// Writes into the log how the skills of the player will be used. Nothing if there are no rules for them.
+pub(crate) fn tell_skill_rules(session: &Session, rules: Option<&Arc<RuleBook>>) -> Result<()> {
+    let Some(rules) = rules else {
+        return Ok(());
+    };
+    match tactics::overview(session, rules) {
+        Ok(lines) if lines.is_empty() => {
+            session.info("No rules for the skills of this profession: they are used from 1 to 8");
+        }
+        Ok(lines) => {
+            session.info("The skills are used by the rules in the folder \"skills\":");
+            lines.into_iter().for_each(|line| session.info(line));
+        }
+        Err(error @ (Error::Stopped | Error::GameClosed)) => return Err(error),
+        Err(error) => session.warn(format!("The rules of the skills cannot be shown: {error}")),
+    }
+    Ok(())
 }
 
 /// Uses what is due. An item that cannot be used does not end the run.

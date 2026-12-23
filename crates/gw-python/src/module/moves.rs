@@ -131,6 +131,8 @@ impl FightChanges {
             call_target: self.call_target.unwrap_or(fight.call_target),
             flag_heroes: self.flag_heroes.unwrap_or(fight.flag_heroes),
             approach_first: self.approach_first.unwrap_or(fight.approach_first),
+            // Scripts use their skills in an order of their own
+            rules: None,
         }
     }
 }

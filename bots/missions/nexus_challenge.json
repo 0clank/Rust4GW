@@ -3,7 +3,7 @@
 	"version": 1,
 	"name": "Nexus Challenge",
 	"category": "Missions",
-	"description": "Plays the challenge mission The Shadow Nexus in normal mode for the mysterious armor pieces: two rounds around its nine groups. Before you start, put together a party of 4. Your own build should work when its skills are simply used from 1 to 8, without combos.",
+	"description": "Plays the challenge mission The Shadow Nexus in normal mode for the mysterious armor pieces: two rounds around its nine groups. Before you start, put together a party of 4. Your skills are used by the rules in the folder skills.",
 	"duration": 20,
 	"free_slots": 5,
 	"start": "THE_SHADOW_NEXUS",

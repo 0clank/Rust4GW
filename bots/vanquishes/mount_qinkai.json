@@ -3,7 +3,7 @@
 	"version": 1,
 	"name": "Mount Qinkai",
 	"category": "Vanquish",
-	"description": "Vanquishes Mount Qinkai for Luxon points. Needs a full hero team that clears hard mode easily. Your own build should work when its skills are simply used from 1 to 8, without combos.",
+	"description": "Vanquishes Mount Qinkai for Luxon points. Needs a full hero team that clears hard mode easily. Your skills are used by the rules in the folder skills.",
 	"duration": 20,
 	"max_duration": 40,
 	"free_slots": 10,

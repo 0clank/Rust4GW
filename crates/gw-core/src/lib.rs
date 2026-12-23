@@ -24,7 +24,7 @@ pub mod session;
 pub mod skill;
 pub mod walkable;
 
-pub use agent::{Agent, AgentKind, Allegiance};
+pub use agent::{Agent, AgentKind, Allegiance, Strike};
 pub use build::{Build, HeroBehaviour, WeaponSet};
 pub use command::{Command, Deal, Difficulty, District, Language, Region};
 pub use control::Control;

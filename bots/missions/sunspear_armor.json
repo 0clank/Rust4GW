@@ -3,7 +3,7 @@
 	"version": 1,
 	"name": "Sunspear Armor",
 	"category": "Missions",
-	"description": "Plays the challenge mission Dajkah Inlet for the sunspear armor pieces: kills its five lords. Needs a full hero team. Your own build should work when its skills are simply used from 1 to 8, without combos.",
+	"description": "Plays the challenge mission Dajkah Inlet for the sunspear armor pieces: kills its five lords. Needs a full hero team. Your skills are used by the rules in the folder skills.",
 	"duration": 15,
 	"free_slots": 5,
 	"start": "DAJKAH_INLET",
