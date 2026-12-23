@@ -52,6 +52,15 @@ fn firsts(sim: &Sim, skills: &[u32]) -> Vec<Duration> {
     skills.iter().map(|id| when_used(sim, *id)[0]).collect()
 }
 
+/// Something holds the player, and somebody stands behind it.
+fn block_with_foe_behind(world: &mut World) {
+    let me = world.player().unwrap();
+    let (cos, sin) = me.rotation;
+    let (x, y) = (me.position.x - 400. * cos, me.position.y - 400. * sin);
+    world.add_foe(Foe::at(x, y).notices(-1.));
+    world.block_player();
+}
+
 // Bukdek Byway
 
 const BUKDEK_BYWAY: MapId = MapId(240);
@@ -134,4 +143,83 @@ fn bukdek_byway_does_not_begin_without_lockpicks() {
 fn bukdek_byway_ends_well_when_it_is_interrupted() {
     let parts = [0.55, 0.7, 0.85];
     ends_well(BUKDEK, kaineng_center(), chest_of_bukdek, &parts);
+}
+
+// NF Q8 Chests
+
+const CAMP_HOJANU: MapId = MapId(376);
+const BARBAROUS_SHORE: MapId = MapId(375);
+const SHADOW_SANCTUARY: u32 = 2091;
+const NF_Q8: &str = "runs/nf_q8_chests";
+
+/// The way of the player through Barbarous Shore begins at (-13,800, 18,000).
+fn shore(fill: impl FnOnce(Map) -> Map) -> Scenario {
+    let area = Area {
+        outpost: (CAMP_HOJANU, at(-18_000., 17_000.)),
+        out: at(-14_012., 18_242.),
+        area: (BARBAROUS_SHORE, at(-13_800., 18_000.)),
+        back: at(-14_500., 18_540.),
+    };
+    assassin(area.scenario(fill)).knows(upkept(SHADOW_SANCTUARY, 5, 30))
+}
+
+/// One close to a spot, and one that is too far away.
+fn chests_of_nf_q8() -> Scenario {
+    let scenario = shore(|map| {
+        map.group(2, Foe::at(-14_500., 9_000.).damage(2))
+            .chest(at(-14_900., 9_500.), CHEST, [Stuff::gold(100)])
+            .chest(at(-17_500., 9_845.), CHEST, [Stuff::gold(200)])
+    });
+    scenario.carries(Stuff::lockpicks(10))
+}
+
+#[test]
+fn nf_q8_opens_only_the_chests_close_to_its_spots() {
+    let sim = play_farm(NF_Q8, chests_of_nf_q8());
+    assert_eq!((map_of(&sim), gold(&sim)), (CAMP_HOJANU, 100));
+    assert!(when_used(&sim, DASH).len() > 10);
+    // Because of the foes at the chest: the player is healthy all the time
+    assert!(!when_used(&sim, SHADOW_FORM).is_empty());
+}
+
+#[test]
+fn nf_q8_defends_itself_when_it_is_hurt() {
+    let hurt = chests_of_nf_q8().at(ms(60_000), |world| {
+        let me = world.player().unwrap().position;
+        world.add_foe(Foe::at(me.x + 50., me.y).damage(1_500));
+    });
+    let sim = hurt.start();
+    let _ = play_on(&bot(NF_Q8), &sim);
+    let [form, sanctuary] = firsts(&sim, &[SHADOW_FORM, SHADOW_SANCTUARY])[..] else {
+        panic!()
+    };
+    assert!(form < ms(70_000), "{form:?}");
+    assert!(sanctuary < ms(80_000), "{sanctuary:?}");
+}
+
+#[test]
+fn nf_q8_gets_free_and_goes_on() {
+    let blocked = chests_of_nf_q8().at(ms(30_000), block_with_foe_behind);
+    let sim = play_farm(NF_Q8, blocked);
+    assert_eq!(gold(&sim), 100);
+    let freed = when_used(&sim, HEART_OF_SHADOW)[0];
+    assert!(freed > ms(30_000) && freed < ms(40_000), "{freed:?}");
+}
+
+#[test]
+fn nf_q8_fails_without_a_chest() {
+    let sim = shore(|map| map).carries(Stuff::lockpicks(1)).start();
+    let run = play_on(&bot(NF_Q8), &sim);
+    assert!(run.error().contains("no chest was opened"));
+    assert_eq!(map_of(&sim), CAMP_HOJANU);
+}
+
+#[test]
+fn nf_q8_does_not_begin_without_lockpicks() {
+    refuses_without_lockpicks(NF_Q8, shore(|map| map), BARBAROUS_SHORE);
+}
+
+#[test]
+fn nf_q8_ends_well_when_it_is_interrupted() {
+    ends_well(NF_Q8, CAMP_HOJANU, chests_of_nf_q8, &[0.2, 0.35, 0.7]);
 }

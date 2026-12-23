@@ -1,0 +1,17 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "NF Q8 Chests",
+	"category": "Runs",
+	"description": "Runs along Barbarous Shore as an assassin, alone, and opens the chests on the way, for items with requirement 8. Which of them are kept is up to your loot settings. Needs lockpicks.",
+	"duration": 10,
+	"max_duration": 25,
+	"free_slots": 5,
+	"start": "CAMP_HOJANU",
+	"mode": "user",
+	"player": [
+		{"profession": "assassin", "build": "OwFSUzPT6M0kIQTQcF3lHQrg"}
+	],
+	"party": {"team": "none"},
+	"script": "nf_q8_chests.py"
+}
