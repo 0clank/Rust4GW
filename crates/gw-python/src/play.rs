@@ -59,15 +59,9 @@ pub fn play(
     for problem in choices.read_files(&start.conf) {
         session.warn(problem);
     }
-    let mut setup = Setup::new(bot, choices);
+    let mut setup = Setup::new(bot, choices.clone());
     let notes = notes::folder(&start.conf, start.game == Played::Simulated);
-    let play = Rc::new(Play::new(
-        session,
-        bot,
-        start.variant.clone(),
-        &setup,
-        notes,
-    ));
+    let play = Rc::new(Play::new(session, bot, &choices, &setup, notes));
     let session = &play.session;
 
     let script = Script::enter(Rc::clone(&play), Arc::clone(&say))?;
@@ -110,7 +104,7 @@ fn begin(
     }
     let places = setup.prepare(&play.session)?;
     play.places.replace(places);
-    Ok(())
+    play.town.note_heroes(&play.session)
 }
 
 /// Whether the player is in this outpost, or comes back to it by resigning. Not if faction points have to be handed in first,

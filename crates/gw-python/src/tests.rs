@@ -39,6 +39,7 @@ mod realms;
 mod runs;
 mod soo;
 mod spirit_slaves;
+mod title_tour;
 mod underworld;
 mod world;
 mod zodiac;
