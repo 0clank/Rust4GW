@@ -91,6 +91,7 @@ pub fn play(
 /// The same as for a JSON bot. Scripts name heroes by their place in the party, so they do not need the result.
 fn begin(session: &Session, setup: &Setup) -> Result<()> {
     setup.check(session)?;
+    setup.make_room(session)?;
     setup.prepare(session).map(|_| ())
 }
 

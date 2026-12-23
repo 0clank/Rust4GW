@@ -123,6 +123,7 @@ impl<'a> Run<'a> {
     fn begin(&mut self) -> Result<usize> {
         // Nobody should travel for nothing
         self.bot.setup.check(self.session)?;
+        self.bot.setup.make_room(self.session)?;
         if let Some(index) = self.begin_here()? {
             return Ok(index);
         }
