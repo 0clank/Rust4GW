@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Terob Roundback",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "The Floodplain of Mahnkelon"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Heket",
+    "skills": [
+      {
+        "name": "Contagion"
+      },
+      {
+        "name": "Mark of Fury"
+      },
+      {
+        "name": "Order of Pain"
+      },
+      {
+        "name": "Signet of Agony"
+      },
+      {
+        "name": "Soul Feast"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Terob_Roundback"
+  }
+}

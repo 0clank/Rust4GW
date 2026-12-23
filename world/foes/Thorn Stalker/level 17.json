@@ -1,0 +1,48 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Thorn Stalker",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [17, 25]
+    ],
+    "maps": [
+      "Aurora Glade",
+      "Bloodstone Fen",
+      "Dry Top",
+      "Ettin's Back",
+      "Sage Lands",
+      "Tangle Root"
+    ],
+    "attributes": {
+      "Earth Magic": 6
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Plant",
+    "weak_to": [
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Aftershock"
+      },
+      {
+        "name": "Earth Attunement"
+      },
+      {
+        "name": "Mist Form",
+        "only": "elite; hard mode"
+      },
+      {
+        "name": "Stoning"
+      },
+      {
+        "name": "Whirlwind"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Thorn_Stalker"
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Blood Drinker",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Arborstone",
+      "Morostav Trail",
+      "Morostav Trail (Winds of Change)",
+      "Mourning Veil Falls"
+    ],
+    "attributes": {
+      "Blood Magic": 15,
+      "Curses": 0
+    },
+    "hard_attributes": {
+      "Blood Magic": 20,
+      "Curses": 17,
+      "Soul Reaping": 19
+    },
+    "armor": {
+      "all": 60
+    },
+    "creature": "Drinker",
+    "skills": [
+      {
+        "name": "Blood Drinker"
+      },
+      {
+        "name": "Parasitic Bond"
+      },
+      {
+        "name": "Vampiric Spirit"
+      },
+      {
+        "name": "Vampiric Swarm"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Blood_Drinker_(NPC)"
+  }
+}

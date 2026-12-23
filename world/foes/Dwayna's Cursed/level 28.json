@@ -1,0 +1,41 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Dwayna's Cursed",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Perdition Rock"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Abomination",
+    "weak_to": [
+      "holy"
+    ],
+    "skills": [
+      {
+        "name": "Contemplation of Purity"
+      },
+      {
+        "name": "Martyr"
+      },
+      {
+        "name": "Rebirth"
+      },
+      {
+        "name": "Reversal of Fortune"
+      },
+      {
+        "name": "Watchful Spirit"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Dwayna's_Cursed"
+  }
+}

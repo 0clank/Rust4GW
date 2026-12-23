@@ -1,0 +1,42 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Haiju Lagoon",
+  "campaign": "Factions",
+  "region": "Shing Jea Island",
+  "type": "Explorable area",
+  "vanquish": 160,
+  "exits": [
+    "Jaya Bluffs",
+    "Zen Daijun"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Haiju_Lagoon",
+  "foes": [
+    {"name": "Afflicted Warrior", "levels": [[14, 24]], "file": "Afflicted Warrior/level 14.json"},
+    {"name": "Afflicted Ranger", "levels": [[14, 24]], "file": "Afflicted Ranger/level 14.json"},
+    {"name": "Afflicted Necromancer", "levels": [[14, 24]], "file": "Afflicted Necromancer/level 14.json"},
+    {"name": "Afflicted Mesmer", "levels": [[10, 24]], "file": "Afflicted Mesmer/level 10.json"},
+    {"name": "Afflicted Elementalist", "levels": [[10, 24]], "file": "Afflicted Elementalist/level 10.json"},
+    {"name": "Afflicted Assassin", "levels": [[14, 24]], "file": "Afflicted Assassin/level 14.json"},
+    {"name": "Bonesnap Turtle", "levels": [[11, 24]], "file": "Bonesnap Turtle/level 11.json"},
+    {"name": "Crimson Skull Hunter", "levels": [[7, 23]], "file": "Crimson Skull Hunter/level 7.json"},
+    {"name": "Crimson Skull Longbow", "levels": [[15, 25]], "file": "Crimson Skull Longbow/level 15.json"},
+    {"name": "Crimson Skull Healer", "levels": [[7, 23]], "file": "Crimson Skull Healer/level 7.json"},
+    {"name": "Crimson Skull Priest", "levels": [[15, 25]], "file": "Crimson Skull Priest/level 15.json"},
+    {"name": "Crimson Skull Ether Fiend", "levels": [[8, 23]], "file": "Crimson Skull Ether Fiend/level 8.json"},
+    {"name": "Crimson Skull Mentalist", "levels": [[15, 25]], "file": "Crimson Skull Mentalist/level 15.json"},
+    {"name": "Crimson Skull Seer", "levels": [[8, 23]], "file": "Crimson Skull Seer/level 8.json"},
+    {"name": "Kappa", "levels": [[10, 24]], "file": "Kappa/level 10.json"},
+    {"name": "Naga Warrior", "levels": [[10, 24]], "file": "Naga Warrior/level 10.json"},
+    {"name": "Naga Scout", "levels": [[6, 23]], "file": "Naga Scout/level 6.json"},
+    {"name": "Naga Wizard", "levels": [[6, 23]], "file": "Naga Wizard/level 6.json"},
+    {"name": "Naga Raincaller", "levels": [[10, 24]], "file": "Naga Raincaller/level 10.json"},
+    {"name": "Naga Witch", "levels": [[6, 23]], "file": "Naga Witch/level 6.json"},
+    {"name": "Naga Bone Collector", "levels": [[10, 24]], "file": "Naga Bone Collector/level 10.json"},
+    {"name": "Grasping Root", "levels": [[12, 24]], "file": "Grasping Root/level 12.json"},
+    {"name": "Dragon Lilly", "levels": [[16, 25]], "file": "Dragon Lilly/level 16.json"},
+    {"name": "Miki the Skull Spirit", "levels": [[14, 28]], "boss": true, "file": "Miki the Skull Spirit/level 14.json"},
+    {"name": "Tin Dao Kaineng", "levels": [[16, 28]], "boss": true, "file": "Tin Dao Kaineng/level 16.json"},
+    {"name": "Baozo Evilbranch", "levels": [[16, 28]], "boss": true, "file": "Baozo Evilbranch/level 16.json"}
+  ]
+}

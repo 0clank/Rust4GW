@@ -1,0 +1,54 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "The Drought",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Rilohn Refuge"
+    ],
+    "attributes": {
+      "Earth Magic": 20
+    },
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 103,
+      "cold": 83,
+      "earth": 123,
+      "fire": 83,
+      "lightning": 83,
+      "piercing": 103,
+      "slashing": 103
+    },
+    "boss": true,
+    "creature": "Elemental",
+    "fleshy": false,
+    "weak_to": [
+      "cold",
+      "fire",
+      "lightning"
+    ],
+    "resists": [
+      "earth"
+    ],
+    "skills": [
+      {
+        "name": "Ebon Hawk"
+      },
+      {
+        "name": "Sandstorm"
+      },
+      {
+        "name": "Stone Daggers"
+      },
+      {
+        "name": "Stoning"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/The_Drought"
+  }
+}

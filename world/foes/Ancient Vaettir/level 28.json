@@ -1,0 +1,44 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Ancient Vaettir",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Raven's Point"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Water Magic": 20
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Nightmare",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Armor of Mist"
+      },
+      {
+        "name": "Deep Freeze"
+      },
+      {
+        "name": "Glyph of Lesser Energy"
+      },
+      {
+        "name": "Ice Spear"
+      },
+      {
+        "name": "Shatterstone"
+      },
+      {
+        "name": "Water Attunement"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Ancient_Vaettir"
+  }
+}

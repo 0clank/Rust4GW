@@ -1,0 +1,45 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Lucent the Spectral",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [28, null]
+    ],
+    "maps": [
+      "The Battle for Lion's Arch"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Mursaat",
+    "note": "With the second profession assassin.",
+    "skills": [
+      {
+        "name": "Accumulated Pain"
+      },
+      {
+        "name": "Clumsiness"
+      },
+      {
+        "name": "Conjure Phantasm"
+      },
+      {
+        "name": "Crippling Anguish"
+      },
+      {
+        "name": "Ether Feast"
+      },
+      {
+        "name": "Signet of Twilight"
+      },
+      {
+        "name": "Spectral Agony"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Lucent_the_Spectral"
+  }
+}

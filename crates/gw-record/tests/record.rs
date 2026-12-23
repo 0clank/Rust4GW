@@ -187,6 +187,37 @@ fn the_same_map_again_begins_anew() {
     assert_eq!(maps, [(1, false), (1, false)]);
 }
 
+/// As in a real run: the last hits before a portal came with the numbers of agents that are others on the next map.
+#[test]
+fn hits_from_the_last_map_are_left_out() {
+    let next = MapId(201);
+    let here =
+        field()
+            .foe(Foe::at(500.0, 0.0).health(1_000))
+            .exit(at(-300.0, 0.0), next, at(0.0, 0.0));
+    let sim = Scenario::new(here)
+        .map(Map::explorable(next, at(0.0, 0.0)))
+        .player(Character::new().skill(flare()))
+        .start();
+    let foe = sim.world(|world| world.foes()[0].id);
+    let (mut recorder, paper) = start(&sim);
+    watch(&mut recorder, &sim, ms(1_000));
+    use_skill(&sim, foe);
+    // Nobody looks before the next map
+    sim.sleep(ms(2_000));
+    sim.send(&Command::Move(at(-300.0, 0.0))).unwrap();
+    sim.sleep(ms(10_000));
+    assert_eq!(sim.map().unwrap().id, next);
+    watch(&mut recorder, &sim, ms(500));
+    let maps = paper.find(|what| match what {
+        What::Map { id, .. } => Some(*id),
+        _ => None,
+    });
+    assert_eq!(maps, [FIELD.0, next.0]);
+    let hit = |what: &What| matches!(what, What::Hit { .. }).then_some(());
+    assert_eq!(paper.find(hit).len(), 0);
+}
+
 #[test]
 fn what_cannot_be_read_for_a_moment_is_written_later() {
     let sim = Scenario::new(field().foe(Foe::at(3_000.0, 0.0))).start();

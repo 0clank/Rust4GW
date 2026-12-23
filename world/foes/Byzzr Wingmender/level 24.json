@@ -1,0 +1,37 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Byzzr Wingmender",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Melandru's Hope"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Healing Prayers": 20
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Insect",
+    "skills": [
+      {
+        "name": "Empathic Removal"
+      },
+      {
+        "name": "Healing Breeze"
+      },
+      {
+        "name": "Healing Whisper"
+      },
+      {
+        "name": "Signet of Rejuvenation"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Byzzr_Wingmender"
+  }
+}

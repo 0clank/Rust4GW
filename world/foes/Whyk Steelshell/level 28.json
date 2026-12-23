@@ -1,0 +1,41 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Whyk Steelshell",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Gyala Hatchery"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Leviathan",
+    "skills": [
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Immolate"
+      },
+      {
+        "name": "Inferno"
+      },
+      {
+        "name": "Lava Arrows"
+      },
+      {
+        "name": "Obsidian Flesh"
+      },
+      {
+        "name": "Ward Against Foes"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Whyk_Steelshell"
+  }
+}

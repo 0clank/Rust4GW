@@ -1,0 +1,61 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Losaru Bladehand",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Dunes of Despair",
+      "Skyward Reach",
+      "The Scar"
+    ],
+    "attributes": {
+      "Strength": 13,
+      "Tactics": 15
+    },
+    "hard_attributes": {
+      "Tactics": 16
+    },
+    "armor": {
+      "blunt": 106,
+      "cold": 106,
+      "earth": 86,
+      "fire": 86,
+      "lightning": 86,
+      "piercing": 106,
+      "slashing": 106
+    },
+    "creature": "Centaur",
+    "weak_to": [
+      "earth",
+      "fire",
+      "lightning"
+    ],
+    "resists": [
+      "cold"
+    ],
+    "skills": [
+      {
+        "name": "Flourish",
+        "only": "elite; hard mode"
+      },
+      {
+        "name": "Riposte"
+      },
+      {
+        "name": "Seeking Blade"
+      },
+      {
+        "name": "Shield Stance"
+      },
+      {
+        "name": "Sprint"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Losaru_Bladehand"
+  }
+}

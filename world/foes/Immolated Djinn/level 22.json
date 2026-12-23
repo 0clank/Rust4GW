@@ -1,0 +1,39 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Immolated Djinn",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [22, 26]
+    ],
+    "maps": [
+      "Bahdok Caverns",
+      "Jahai Bluffs",
+      "Turai's Procession"
+    ],
+    "attributes": {
+      "Fire Magic": 15
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Elemental",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Glowing Gaze"
+      },
+      {
+        "name": "Immolate"
+      },
+      {
+        "name": "Liquid Flame"
+      },
+      {
+        "name": "Searing Flames"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Immolated_Djinn"
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Rotting Dragon",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Majesty's Rest"
+    ],
+    "attributes": {
+      "Wilderness Survival": 15
+    },
+    "hard_attributes": {
+      "Wilderness Survival": 20
+    },
+    "armor": {
+      "blunt": 100,
+      "cold": 101,
+      "earth": 101,
+      "fire": 101,
+      "lightning": 101,
+      "piercing": 140,
+      "slashing": 100
+    },
+    "creature": "Zombie",
+    "weak_to": [
+      "holy"
+    ],
+    "resists": [
+      "piercing"
+    ],
+    "skills": [
+      {
+        "name": "Dual Shot"
+      },
+      {
+        "name": "Frozen Soil"
+      },
+      {
+        "name": "Incendiary Arrows"
+      },
+      {
+        "name": "Lightning Reflexes"
+      },
+      {
+        "name": "Quickening Zephyr"
+      },
+      {
+        "name": "Troll Unguent"
+      },
+      {
+        "name": "Deafening Roar"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Rotting_Dragon"
+  }
+}

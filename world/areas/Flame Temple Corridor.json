@@ -1,0 +1,24 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Flame Temple Corridor",
+  "campaign": "Prophecies",
+  "region": "Ascalon",
+  "type": "Explorable area",
+  "vanquish": 100,
+  "exits": [
+    "Diessa Lowlands",
+    "Dragon's Gullet"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Flame_Temple_Corridor",
+  "foes": [
+    {"name": "Charr Axe Fiend", "levels": [[8, 23]], "file": "Charr Axe Fiend/level 8.json"},
+    {"name": "Charr Blade Storm", "levels": [[8, 23]], "file": "Charr Blade Storm/level 8.json"},
+    {"name": "Charr Hunter", "levels": [[8, 23]], "file": "Charr Hunter/level 8.json"},
+    {"name": "Charr Shaman", "levels": [[7, 23]], "file": "Charr Shaman/level 7.json"},
+    {"name": "Charr Ashen Claw", "levels": [[8, 23]], "file": "Charr Ashen Claw/level 6.json"},
+    {"name": "Charr Chaot", "levels": [[8, 23]], "file": "Charr Chaot/level 8.json"},
+    {"name": "Charr Flame Wielder", "levels": [[8, 23]], "file": "Charr Flame Wielder/level 8.json"},
+    {"name": "Hydra", "levels": [[10, 24]], "file": "Hydra/level 10.json"}
+  ]
+}

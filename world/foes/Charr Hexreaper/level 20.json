@@ -1,0 +1,59 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Charr Hexreaper",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Against the Charr",
+      "Blood Washes Blood",
+      "Cathedral of Flames",
+      "Dalada Uplands",
+      "Grothmar Wardowns",
+      "Ice Cliff Chasms",
+      "Rragar's Menagerie",
+      "Sacnoth Valley",
+      "Warband of Brothers"
+    ],
+    "attributes": {
+      "Communing": 14,
+      "Curses": 15,
+      "Soul Reaping": 9
+    },
+    "hard_attributes": {
+      "Communing": 20,
+      "Curses": 20,
+      "Soul Reaping": 17
+    },
+    "armor": {
+      "all": 60
+    },
+    "creature": "Charr",
+    "note": "With the second profession ritualist.",
+    "skills": [
+      {
+        "name": "Faintheartedness"
+      },
+      {
+        "name": "Parasitic Bond"
+      },
+      {
+        "name": "Reaper's Mark"
+      },
+      {
+        "name": "Suffering"
+      },
+      {
+        "name": "Anguish"
+      },
+      {
+        "name": "Guided Weapon"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Charr_Hexreaper"
+  }
+}

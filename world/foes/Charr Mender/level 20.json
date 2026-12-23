@@ -1,0 +1,49 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Charr Mender",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Blood Washes Blood",
+      "Cathedral of Flames",
+      "Dalada Uplands",
+      "Grothmar Wardowns",
+      "Rragar's Menagerie",
+      "Sacnoth Valley",
+      "Warband of Brothers"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 60
+    },
+    "creature": "Charr",
+    "note": "With the second profession paragon.",
+    "skills": [
+      {
+        "name": "Life Sheath"
+      },
+      {
+        "name": "Mend Condition"
+      },
+      {
+        "name": "Protective Spirit"
+      },
+      {
+        "name": "Reversal of Fortune"
+      },
+      {
+        "name": "Chorus of Restoration"
+      },
+      {
+        "name": "Leader's Zeal"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Charr_Mender"
+  }
+}

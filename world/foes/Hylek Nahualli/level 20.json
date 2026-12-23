@@ -1,0 +1,50 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Hylek Nahualli",
+    "model": null,
+    "profession": "ritualist",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Magus Stones"
+    ],
+    "attributes": {
+      "Channeling Magic": 15
+    },
+    "hard_attributes": {},
+    "armor": {
+      "all": 74
+    },
+    "creature": "Heket",
+    "skills": [
+      {
+        "name": "Mending Grip"
+      },
+      {
+        "name": "Nightmare Weapon"
+      },
+      {
+        "name": "Sight Beyond Sight"
+      },
+      {
+        "name": "Spirit's Strength"
+      },
+      {
+        "name": "Splinter Weapon"
+      },
+      {
+        "name": "Warmonger's Weapon"
+      },
+      {
+        "name": "Weapon of Aggression"
+      },
+      {
+        "name": "Ehzah from Above"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Hylek_Nahualli"
+  }
+}

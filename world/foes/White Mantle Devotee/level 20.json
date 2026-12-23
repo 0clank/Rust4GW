@@ -1,0 +1,162 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "White Mantle Devotee",
+    "model": null,
+    "profession": "dervish",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Aurora Glade (Shadows in the Jungle)",
+      "Beetletun (Rise)",
+      "D'Alessio Seaboard",
+      "Divinity Coast",
+      "Kessex Peak (War in Kryta)",
+      "Majesty's Rest (A Vengeance of Blades)",
+      "Nebo Terrace (War in Kryta)",
+      "Riverside Province",
+      "Scoundrel's Rise (War in Kryta)",
+      "The Battle for Lion's Arch",
+      "The Black Curtain (War in Kryta)",
+      "Twin Serpent Lakes (War in Kryta)",
+      "Watchtower Coast (Auspicious Beginnings)",
+      "Watchtower Coast (War in Kryta)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 70
+    },
+    "creature": "Human",
+    "note": "With the second profession necromancer or assassin.",
+    "skills": [
+      {
+        "name": "Enfeebling Touch",
+        "only": "Grenth's Grasp /"
+      },
+      {
+        "name": "Attacker's Insight",
+        "only": "Grenth's Grasp /"
+      },
+      {
+        "name": "Chilling Victory",
+        "only": "Grenth's Grasp /"
+      },
+      {
+        "name": "Dwayna's Touch",
+        "only": "Grenth's Grasp /"
+      },
+      {
+        "name": "Grenth's Grasp",
+        "only": "Grenth's Grasp /"
+      },
+      {
+        "name": "Radiant Scythe",
+        "only": "Grenth's Grasp /"
+      },
+      {
+        "name": "Rending Aura",
+        "only": "Grenth's Grasp /"
+      },
+      {
+        "name": "Death's Charge",
+        "only": "Reaper's Sweep /"
+      },
+      {
+        "name": "Malicious Strike",
+        "only": "Reaper's Sweep /"
+      },
+      {
+        "name": "Way of the Master",
+        "only": "Reaper's Sweep /"
+      },
+      {
+        "name": "Way of Perfection",
+        "only": "Reaper's Sweep /"
+      },
+      {
+        "name": "Aura of Thorns",
+        "only": "Reaper's Sweep /"
+      },
+      {
+        "name": "Mystic Sweep",
+        "only": "Reaper's Sweep /"
+      },
+      {
+        "name": "Reaper's Sweep",
+        "only": "Reaper's Sweep /"
+      },
+      {
+        "name": "Victorious Sweep",
+        "only": "Reaper's Sweep /"
+      },
+      {
+        "name": "Expunge Enchantments",
+        "only": "Wounding Strike /"
+      },
+      {
+        "name": "Sadist's Signet",
+        "only": "Wounding Strike /"
+      },
+      {
+        "name": "Armor of Sanctity",
+        "only": "Wounding Strike /"
+      },
+      {
+        "name": "Dust Cloak",
+        "only": "Wounding Strike /"
+      },
+      {
+        "name": "Reap Impurities",
+        "only": "Wounding Strike /"
+      },
+      {
+        "name": "Staggering Force",
+        "only": "Wounding Strike /"
+      },
+      {
+        "name": "Veil of Thorns",
+        "only": "Wounding Strike /"
+      },
+      {
+        "name": "Wounding Strike",
+        "only": "Wounding Strike /"
+      },
+      {
+        "name": "Aura Slicer",
+        "only": "Zealous Vow /"
+      },
+      {
+        "name": "Harrier's Haste",
+        "only": "Zealous Vow /"
+      },
+      {
+        "name": "Lyssa's Assault",
+        "only": "Zealous Vow /"
+      },
+      {
+        "name": "Mystic Sweep",
+        "only": "Zealous Vow /"
+      },
+      {
+        "name": "Zealous Sweep",
+        "only": "Zealous Vow /"
+      },
+      {
+        "name": "Zealous Vow",
+        "only": "Zealous Vow /"
+      },
+      {
+        "name": "Grasping Earth",
+        "only": "Zealous Vow /"
+      },
+      {
+        "name": "Magnetic Aura",
+        "only": "Zealous Vow /"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/White_Mantle_Devotee"
+  }
+}

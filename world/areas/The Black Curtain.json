@@ -1,0 +1,39 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "The Black Curtain",
+  "campaign": "Prophecies",
+  "region": "Kryta",
+  "type": "Explorable area",
+  "vanquish": 230,
+  "exits": [
+    "Cursed Lands",
+    "Kessex Peak",
+    "Talmark Wilderness",
+    "Temple of the Ages"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/The_Black_Curtain",
+  "foes": [
+    {"name": "Wraith", "levels": [[17, 25]], "file": "Wraith/level 11.json"},
+    {"name": "Inferno Imp", "levels": [[13, 24]], "file": "Inferno Imp/level 13.json"},
+    {"name": "Forest Minotaur", "levels": [[19, 25]], "file": "Forest Minotaur/level 19.json"},
+    {"name": "Fog Nightmare", "levels": [[20, 26]], "file": "Fog Nightmare/level 20.json"},
+    {"name": "Smoke Phantom", "levels": [[17, 25]], "file": "Smoke Phantom/level 17.json"},
+    {"name": "Ancient Oakheart", "levels": [[17, 25]], "file": "Ancient Oakheart/level 17.json"},
+    {"name": "Spined Aloe", "levels": [[11, 24]], "file": "Spined Aloe/level 11.json"},
+    {"name": "Reed Stalker", "levels": [[17, 25]], "file": "Reed Stalker/level 17.json"},
+    {"name": "Bog Skale Blighter", "levels": [[17, 24]], "file": "Bog Skale Blighter/level 17.json"},
+    {"name": "Hellhound", "levels": [[16, 25]], "file": "Hellhound/level 16.json"},
+    {"name": "Skeleton Bowmaster", "levels": [[17, 25]], "file": "Skeleton Bowmaster/level 17.json"},
+    {"name": "Caromi Tengu Elite", "levels": [[18, 25]], "file": "Caromi Tengu Elite/level 18.json"},
+    {"name": "Bone Dragon", "levels": [[18, 25]], "file": "Bone Dragon/level 18.json"},
+    {"name": "Damned Cleric", "levels": [[17, 25]], "file": "Damned Cleric/level 11.json"},
+    {"name": "Necrid Horseman", "levels": [[18, 25]], "file": "Necrid Horseman/level 18.json"},
+    {"name": "Rage Maulhoof", "levels": [[28, 30]], "boss": true, "file": "Rage Maulhoof/level 28.json"},
+    {"name": "Shadow of Death", "levels": [[28, 30]], "boss": true, "file": "Shadow of Death/level 28.json"},
+    {"name": "Tree of Judgment", "levels": [[28, 30]], "boss": true, "file": "Tree of Judgment/level 28.json"},
+    {"name": "Gack the Mindwrecker", "levels": [[28, 30]], "boss": true, "file": "Gack the Mindwrecker/level 28.json"},
+    {"name": "Frash the Cold", "levels": [[28, 30]], "boss": true, "file": "Frash the Cold/level 28.json"},
+    {"name": "Winglord Caromi", "levels": [[28, 30]], "boss": true, "file": "Winglord Caromi/level 28.json"}
+  ]
+}

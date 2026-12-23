@@ -1,0 +1,48 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Dhuum",
+    "model": null,
+    "profession": "dervish",
+    "levels": [
+      [30, 32]
+    ],
+    "maps": [
+      "Domain of Anguish",
+      "Hall of Judgment",
+      "The Underworld"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 100
+    },
+    "boss": true,
+    "creature": "God",
+    "skills": [
+      {
+        "name": "Dhuum"
+      },
+      {
+        "name": "Judgment of Dhuum"
+      },
+      {
+        "name": "Reaping of Dhuum"
+      },
+      {
+        "name": "Summon Champion"
+      },
+      {
+        "name": "Summon Minions"
+      },
+      {
+        "name": "Touch of Dhuum"
+      },
+      {
+        "name": "Weight of Dhuum"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Dhuum"
+  }
+}

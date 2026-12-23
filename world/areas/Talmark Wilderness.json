@@ -1,0 +1,30 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Talmark Wilderness",
+  "campaign": "Prophecies",
+  "region": "Kryta",
+  "type": "Explorable area",
+  "vanquish": 225,
+  "exits": [
+    "Majesty's Rest",
+    "Tears of the Fallen",
+    "The Black Curtain"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Talmark_Wilderness",
+  "foes": [
+    {"name": "Mergoyle", "levels": [[14, 24]], "file": "Mergoyle/level 14.json"},
+    {"name": "Inferno Imp", "levels": [[13, 24]], "file": "Inferno Imp/level 13.json"},
+    {"name": "Forest Minotaur", "levels": [[19, 25]], "file": "Forest Minotaur/level 19.json"},
+    {"name": "Fog Nightmare", "levels": [[20, 26]], "file": "Fog Nightmare/level 20.json"},
+    {"name": "Ancient Oakheart", "levels": [[17, 25]], "file": "Ancient Oakheart/level 17.json"},
+    {"name": "Bog Skale", "levels": [[11, 24]], "file": "Bog Skale/level 11.json"},
+    {"name": "Bog Skale Icetooth", "levels": [[18, 25]], "file": "Bog Skale Icetooth/level 18.json"},
+    {"name": "Muga Riptide", "levels": [[17, 28]], "boss": true, "file": "Muga Riptide/level 17.json"},
+    {"name": "Plook Wavebreaker", "levels": [[17, 28]], "boss": true, "file": "Plook Wavebreaker/level 17.json"},
+    {"name": "Hops Flameinator", "levels": [[22, 29]], "boss": true, "file": "Hops Flameinator/level 22.json"},
+    {"name": "Muu Swifthorn", "levels": [[22, 29]], "boss": true, "file": "Muu Swifthorn/level 22.json"},
+    {"name": "Dread Nightstalk", "levels": [[20, 29]], "boss": true, "file": "Dread Nightstalk/level 22.json"},
+    {"name": "Tree of Autumn", "levels": [[22, 29]], "boss": true, "file": "Tree of Autumn/level 22.json"}
+  ]
+}

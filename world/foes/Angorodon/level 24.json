@@ -1,0 +1,53 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Angorodon",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Alcazia Tangle",
+      "Riven Earth",
+      "Sparkfly Swamp"
+    ],
+    "attributes": {
+      "Blood Magic": 15,
+      "Death Magic": 15,
+      "Soul Reaping": 11
+    },
+    "hard_attributes": {
+      "Soul Reaping": 15
+    },
+    "armor": {
+      "all": 82
+    },
+    "creature": "Dinosaur",
+    "skills": [
+      {
+        "name": "Angorodon's Gaze"
+      },
+      {
+        "name": "Deathly Swarm"
+      },
+      {
+        "name": "Putrid Explosion"
+      },
+      {
+        "name": "Ravenous Gaze"
+      },
+      {
+        "name": "Unholy Feast"
+      },
+      {
+        "name": "Vampiric Bite"
+      },
+      {
+        "name": "Twisting Jaws"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Angorodon"
+  }
+}

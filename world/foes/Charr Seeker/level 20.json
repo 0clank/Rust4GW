@@ -1,0 +1,77 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Charr Seeker",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Against the Charr",
+      "Assault on the Stronghold",
+      "Blood Washes Blood",
+      "Cathedral of Flames",
+      "Dalada Uplands",
+      "Diessa Lowlands",
+      "Grothmar Wardowns",
+      "Norrhart Domains",
+      "Old Ascalon",
+      "Rragar's Menagerie",
+      "Sacnoth Valley",
+      "Warband of Brothers"
+    ],
+    "attributes": {
+      "Wilderness Survival": 11
+    },
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 70,
+      "cold": 100,
+      "earth": 100,
+      "fire": 100,
+      "lightning": 100,
+      "piercing": 70,
+      "slashing": 70
+    },
+    "creature": "Charr",
+    "weak_to": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "note": "With the second profession elementalist.",
+    "skills": [
+      {
+        "name": "Burning Arrow"
+      },
+      {
+        "name": "Dual Shot"
+      },
+      {
+        "name": "Ignite Arrows"
+      },
+      {
+        "name": "Savage Shot"
+      },
+      {
+        "name": "Troll Unguent"
+      },
+      {
+        "name": "Conjure Flame"
+      },
+      {
+        "name": "Gloat"
+      },
+      {
+        "name": "Flame Call",
+        "only": "during The Dawn of Rebellion"
+      },
+      {
+        "name": "Prepared Shot"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Charr_Seeker"
+  }
+}

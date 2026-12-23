@@ -1,0 +1,43 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Grasp of Insanity",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Haiju Lagoon",
+      "Jaya Bluffs",
+      "Seitung Harbor",
+      "Seitung Harbor (mission 2)",
+      "Shing Jea Monastery",
+      "Tsumei Village",
+      "Tsumei Village (mission 2)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Demon",
+    "skills": [
+      {
+        "name": "\"Fear Me!\""
+      },
+      {
+        "name": "\"To the Limit!\""
+      },
+      {
+        "name": "Disrupting Chop"
+      },
+      {
+        "name": "Eviscerate"
+      },
+      {
+        "name": "Fingers of Chaos"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Grasp_of_Insanity_(actor)"
+  }
+}

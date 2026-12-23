@@ -1,0 +1,49 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Watari the Infinite",
+    "model": null,
+    "profession": "assassin",
+    "levels": [
+      [24, 24]
+    ],
+    "maps": [
+      "Sunjiang District (Winds of Change)"
+    ],
+    "attributes": {
+      "Blood Magic": 15
+    },
+    "hard_attributes": {
+      "Blood Magic": 18
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "note": "With the second profession necromancer.",
+    "skills": [
+      {
+        "name": "Awaken the Blood"
+      },
+      {
+        "name": "Blood Bond"
+      },
+      {
+        "name": "Unholy Feast"
+      },
+      {
+        "name": "Golden Fox Strike"
+      },
+      {
+        "name": "Fox Fangs"
+      },
+      {
+        "name": "Moebius Strike"
+      },
+      {
+        "name": "Twisting Fangs"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Watari_the_Infinite"
+  }
+}

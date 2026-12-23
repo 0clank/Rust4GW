@@ -17,6 +17,7 @@
     "armor": {
       "all": 1
     },
+    "creature": "Insect",
     "skills": [
       {
         "name": "Shield of Regeneration",

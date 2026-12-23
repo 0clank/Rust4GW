@@ -1,0 +1,52 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Hill Giant",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Kessex Peak",
+      "Kessex Peak (War in Kryta)",
+      "Riverside Province",
+      "Sanctum Cay"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 100,
+      "cold": 80,
+      "earth": 80,
+      "fire": 60,
+      "lightning": 80,
+      "piercing": 80,
+      "slashing": 80
+    },
+    "creature": "Giant",
+    "weak_to": [
+      "fire"
+    ],
+    "resists": [
+      "blunt"
+    ],
+    "skills": [
+      {
+        "name": "Crushing Blow",
+        "only": "hard mode"
+      },
+      {
+        "name": "Giant Stomp"
+      },
+      {
+        "name": "Stun Immunity"
+      },
+      {
+        "name": "Stun on Critical Hit"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Hill_Giant"
+  }
+}

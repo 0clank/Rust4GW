@@ -1,0 +1,47 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Candy Corn Tyrant",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [28, 28]
+    ],
+    "maps": [
+      "North Kryta Province"
+    ],
+    "attributes": {
+      "Strength": 16
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Candy Corn creature",
+    "note": "With the second profession monk.",
+    "skills": [
+      {
+        "name": "Earth Shaker"
+      },
+      {
+        "name": "Mighty Blow"
+      },
+      {
+        "name": "Mokele Smash"
+      },
+      {
+        "name": "Overbearing Smash"
+      },
+      {
+        "name": "Thrill of Victory"
+      },
+      {
+        "name": "Tiger Stance"
+      },
+      {
+        "name": "Mending Touch"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Candy_Corn_Tyrant"
+  }
+}

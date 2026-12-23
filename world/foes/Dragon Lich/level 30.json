@@ -1,0 +1,45 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Dragon Lich",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [30, 32]
+    ],
+    "maps": [
+      "Great Battle Field",
+      "The Fissure of Woe"
+    ],
+    "attributes": {
+      "Blood Magic": 0,
+      "Curses": 17
+    },
+    "hard_attributes": {
+      "Blood Magic": 16
+    },
+    "armor": {
+      "all": 80
+    },
+    "creature": "Zombie",
+    "skills": [
+      {
+        "name": "Chilblains"
+      },
+      {
+        "name": "Plague Touch"
+      },
+      {
+        "name": "Unholy Feast"
+      },
+      {
+        "name": "Deafening Roar"
+      },
+      {
+        "name": "Stun Immunity"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Dragon_Lich"
+  }
+}

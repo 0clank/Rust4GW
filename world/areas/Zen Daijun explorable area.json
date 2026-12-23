@@ -1,0 +1,25 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Zen Daijun",
+  "page": "Zen Daijun (explorable area)",
+  "campaign": "Factions",
+  "region": "Shing Jea Island",
+  "type": "Explorable area",
+  "vanquish": 163,
+  "exits": [
+    "Seitung Harbor"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Zen_Daijun_(explorable_area)",
+  "foes": [
+    {"name": "Afflicted Warrior", "levels": [[14, 24]], "file": "Afflicted Warrior/level 14.json"},
+    {"name": "Afflicted Ranger", "levels": [[14, 24]], "file": "Afflicted Ranger/level 14.json"},
+    {"name": "Afflicted Monk", "levels": [[14, 24]], "file": "Afflicted Monk/level 14.json"},
+    {"name": "Afflicted Necromancer", "levels": [[14, 24]], "file": "Afflicted Necromancer/level 14.json"},
+    {"name": "Afflicted Mesmer", "levels": [[10, 24]], "file": "Afflicted Mesmer/level 10.json"},
+    {"name": "Afflicted Elementalist", "levels": [[10, 24]], "file": "Afflicted Elementalist/level 10.json"},
+    {"name": "Afflicted Assassin", "levels": [[14, 24]], "file": "Afflicted Assassin/level 14.json"},
+    {"name": "Afflicted Ritualist", "levels": [[12, 24]], "file": "Afflicted Ritualist/level 12.json"},
+    {"name": "Jade Torn Kirin", "levels": [[15, 25]], "file": "Jade Torn Kirin/level 13.json"}
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Plunk Trudge",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Diviner's Ascent"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Scarab",
+    "skills": [
+      {
+        "name": "Chilblains"
+      },
+      {
+        "name": "Parasitic Bond"
+      },
+      {
+        "name": "Plague Touch"
+      },
+      {
+        "name": "Vile Touch"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Plunk_Trudge"
+  }
+}

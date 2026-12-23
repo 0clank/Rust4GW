@@ -1,0 +1,37 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Pell Glitterglatter",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [24, null],
+      [28, null]
+    ],
+    "maps": [
+      "Vulture Drifts"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Elemental",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Aftershock"
+      },
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Eruption"
+      },
+      {
+        "name": "Shock"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Pell_Glitterglatter"
+  }
+}

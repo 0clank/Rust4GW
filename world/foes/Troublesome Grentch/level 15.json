@@ -1,0 +1,28 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Troublesome Grentch",
+    "model": null,
+    "profession": "ritualist",
+    "levels": [
+      [15, null]
+    ],
+    "maps": [
+      "Bone Pits"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Demon",
+    "skills": [
+      {
+        "name": "Snowball"
+      },
+      {
+        "name": "Jack Frost"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Troublesome_Grentch"
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Moles Quibus",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Hell's Precipice"
+    ],
+    "attributes": {
+      "Domination Magic": 16
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Not specified",
+    "skills": [
+      {
+        "name": "Cry of Frustration"
+      },
+      {
+        "name": "Ether Feast"
+      },
+      {
+        "name": "Mantra of Flame"
+      },
+      {
+        "name": "Panic"
+      },
+      {
+        "name": "Spirit of Failure"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Moles_Quibus"
+  }
+}

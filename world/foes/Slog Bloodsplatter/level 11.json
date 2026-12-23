@@ -1,0 +1,27 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Slog Bloodsplatter",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [11, 27]
+    ],
+    "maps": [
+      "Diessa Lowlands"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Elemental",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Dark Aura"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Slog_Bloodsplatter"
+  }
+}

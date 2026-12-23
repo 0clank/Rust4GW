@@ -1,0 +1,36 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Vulg Painbrain",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Ring of Fire"
+    ],
+    "attributes": {
+      "Beast Mastery": 14
+    },
+    "hard_attributes": {
+      "Beast Mastery": 19
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Ogre",
+    "skills": [
+      {
+        "name": "Primal Echoes"
+      },
+      {
+        "name": "Spike Trap"
+      },
+      {
+        "name": "Troll Unguent"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Vulg_Painbrain"
+  }
+}

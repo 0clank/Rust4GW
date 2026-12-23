@@ -1,0 +1,51 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Forest Minotaur",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [19, 25]
+    ],
+    "maps": [
+      "Kessex Peak",
+      "Talmark Wilderness",
+      "Talmark Wilderness (War in Kryta)",
+      "The Black Curtain"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 97,
+      "cold": 77,
+      "earth": 77,
+      "fire": 77,
+      "lightning": 77,
+      "piercing": 97,
+      "slashing": 97
+    },
+    "creature": "Minotaur",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Bull's Strike",
+        "only": "hard mode"
+      },
+      {
+        "name": "Flurry"
+      },
+      {
+        "name": "Rush"
+      },
+      {
+        "name": "Wary Stance"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Forest_Minotaur"
+  }
+}

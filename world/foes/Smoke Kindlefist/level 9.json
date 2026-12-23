@@ -1,0 +1,62 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Smoke Kindlefist",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [9, 27],
+      [24, 30]
+    ],
+    "maps": [
+      "Diessa Lowlands",
+      "Flame Temple Corridor"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Charr",
+    "note": "With the second profession monk.",
+    "skills": [
+      {
+        "name": "Aura of Restoration",
+        "only": "Prophecies"
+      },
+      {
+        "name": "Conjure Flame",
+        "only": "Prophecies"
+      },
+      {
+        "name": "Fireball",
+        "only": "Prophecies"
+      },
+      {
+        "name": "Lava Font",
+        "only": "Prophecies"
+      },
+      {
+        "name": "Aegis",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Extinguish",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Fire Storm",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Mark of Rodgort",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Meteor Shower",
+        "only": "Eye of the North"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Smoke_Kindlefist"
+  }
+}

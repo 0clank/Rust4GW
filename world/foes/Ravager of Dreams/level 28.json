@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Ravager of Dreams",
+    "model": null,
+    "profession": "assassin",
+    "levels": [
+      [28, null]
+    ],
+    "maps": [
+      "Depths of Madness"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Demon",
+    "skills": [
+      {
+        "name": "Assassin's Remedy"
+      },
+      {
+        "name": "Critical Strike"
+      },
+      {
+        "name": "Golden Fox Strike"
+      },
+      {
+        "name": "Golden Skull Strike"
+      },
+      {
+        "name": "Shadow Refuge"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Ravager_of_Dreams"
+  }
+}

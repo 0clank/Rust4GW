@@ -1,0 +1,49 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Manipulated Grawl Defiler",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [6, 23],
+      [12, 24]
+    ],
+    "maps": [
+      "Tunnels of the Forsaken"
+    ],
+    "attributes": {
+      "Blood Magic": 12
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Grawl",
+    "skills": [
+      {
+        "name": "Deathly Swarm",
+        "only": "level 6"
+      },
+      {
+        "name": "Life Siphon",
+        "only": "level 6"
+      },
+      {
+        "name": "Vampiric Gaze",
+        "only": "level 6"
+      },
+      {
+        "name": "Life Siphon",
+        "only": "level 12"
+      },
+      {
+        "name": "Vampiric Gaze",
+        "only": "level 12"
+      },
+      {
+        "name": "Vampiric Swarm",
+        "only": "level 12"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Manipulated_Grawl_Defiler"
+  }
+}

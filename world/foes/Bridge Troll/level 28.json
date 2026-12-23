@@ -1,0 +1,54 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Bridge Troll",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Verdant Cascades"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 123,
+      "cold": 103,
+      "earth": 103,
+      "fire": 103,
+      "lightning": 103,
+      "piercing": 123,
+      "slashing": 123
+    },
+    "creature": "Troll",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "note": "With the second profession ranger.",
+    "skills": [
+      {
+        "name": "Backbreaker"
+      },
+      {
+        "name": "Belly Smash"
+      },
+      {
+        "name": "Overbearing Smash"
+      },
+      {
+        "name": "Power Attack"
+      },
+      {
+        "name": "Pulverizing Smash"
+      },
+      {
+        "name": "Troll Unguent"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Bridge_Troll"
+  }
+}

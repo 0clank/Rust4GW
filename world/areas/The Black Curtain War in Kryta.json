@@ -1,0 +1,42 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "The Black Curtain (War in Kryta)",
+  "region": "Prophecies : Kryta",
+  "type": "Explorable area",
+  "vanquish": 290,
+  "exits": [
+    "Cursed Lands (War in Kryta)",
+    "Kessex Peak (War in Kryta)",
+    "Talmark Wilderness (War in Kryta)",
+    "Temple of the Ages"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/The_Black_Curtain_(War_in_Kryta)",
+  "foes": [
+    {"name": "Lynx", "levels": [[20, 26]], "file": "Lynx/level 20.json"},
+    {"name": "Peacekeeper Enforcer", "levels": [[24, 30]], "file": "Peacekeeper Enforcer/level 20.json"},
+    {"name": "Peacekeeper Huntsman", "levels": [[20, 26]], "file": "Peacekeeper Huntsman/level 20.json"},
+    {"name": "Peacekeeper Marksman", "levels": [[20, 26]], "file": "Peacekeeper Marksman/level 20.json"},
+    {"name": "Divine Peacekeeper", "levels": [[20, 26]], "file": "Divine Peacekeeper/level 20.json"},
+    {"name": "Grim Peacekeeper", "levels": [[20, 26]], "file": "Grim Peacekeeper/level 20.json"},
+    {"name": "Charming Peacekeeper", "levels": [[20, 26]], "file": "Charming Peacekeeper/level 20.json"},
+    {"name": "Peacekeeper Firebrand", "levels": [[20, 26]], "file": "Peacekeeper Firebrand/level 20.json"},
+    {"name": "Silent Peacekeeper", "levels": [[20, 26]], "file": "Silent Peacekeeper/level 20.json"},
+    {"name": "Peacekeeper Sibyl", "levels": [[20, 26]], "file": "Peacekeeper Sibyl/level 20.json"},
+    {"name": "White Mantle Knight", "levels": [[20, 26]], "file": "White Mantle Knight/level 15.json"},
+    {"name": "White Mantle Zealot", "levels": [[20, 26]], "file": "White Mantle Zealot/level 20.json"},
+    {"name": "White Mantle Scout", "levels": [[20, 26]], "file": "White Mantle Scout/level 12.json"},
+    {"name": "White Mantle Seeker", "levels": [[20, 26]], "file": "White Mantle Seeker/level 12.json"},
+    {"name": "White Mantle Priest", "levels": [[20, 26]], "file": "White Mantle Priest/level 20.json"},
+    {"name": "White Mantle Ritualist", "levels": [[20, 26]], "file": "White Mantle Ritualist/level 16.json"},
+    {"name": "White Mantle Sycophant", "levels": [[20, 26]], "file": "White Mantle Sycophant/level 16.json"},
+    {"name": "White Mantle Adherent", "levels": [[20, 26]], "file": "White Mantle Adherent/level 20.json"},
+    {"name": "White Mantle Savant", "levels": [[20, 26]], "file": "White Mantle Savant/level 15.json"},
+    {"name": "White Mantle Enforcer", "levels": [[20, 26]], "file": "White Mantle Enforcer/level 20.json"},
+    {"name": "White Mantle Ritualist", "levels": [[20, 26]], "file": "White Mantle Ritualist/level 20.json"},
+    {"name": "White Mantle Champion", "levels": [[20, 26]], "file": "White Mantle Champion/level 20.json"},
+    {"name": "White Mantle Devotee", "levels": [[20, 26]], "file": "White Mantle Devotee/level 20.json"},
+    {"name": "Carnak the Hungry", "levels": [[24, 30]], "boss": true, "file": "Carnak the Hungry/level 24.json"},
+    {"name": "Greves the Overbearing", "levels": [[24, 30]], "boss": true, "file": "Greves the Overbearing/level 20.json"}
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Droajam, Mage of the Sands",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Poisoned Outcrops"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Elemental",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Aftershock"
+      },
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Sandstorm"
+      },
+      {
+        "name": "Stone Daggers"
+      },
+      {
+        "name": "Stoning"
+      },
+      {
+        "name": "Stun Immunity"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Droajam,_Mage_of_the_Sands"
+  }
+}

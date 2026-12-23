@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Salt Flats",
+  "campaign": "Prophecies",
+  "region": "Crystal Desert",
+  "type": "Explorable area",
+  "vanquish": 200,
+  "exits": [
+    "Diviner's Ascent",
+    "Seeker's Passage",
+    "Prophet's Path",
+    "Skyward Reach"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Salt_Flats",
+  "foes": [
+    {"name": "Rockshot Devourer", "levels": [[20, 26]], "file": "Rockshot Devourer/level 20.json"},
+    {"name": "Hydra (Crystal Desert)", "levels": [[22, 26]], "file": "Hydra/level 22.json"},
+    {"name": "Storm Kin", "levels": [[20, 26]], "file": "Storm Kin/level 20.json"},
+    {"name": "Jade Scarab", "levels": [[20, 26]], "file": "Jade Scarab/level 20.json"},
+    {"name": "Rock-Eater Scarab", "levels": [[20, 26]], "file": "Rock-Eater Scarab/level 20.json"},
+    {"name": "Gralf Angonytip", "levels": [[24, 30]], "boss": true, "file": "Gralf Angonytip/level 24.json"},
+    {"name": "Ness Orangeclaw", "levels": [[24, 30]], "boss": true, "file": "Ness Orangeclaw/level 24.json"},
+    {"name": "Graf Wask Derg", "levels": [[26, 30]], "boss": true, "file": "Graf Wask Derg/level 26.json"},
+    {"name": "Brol Migo Hinga", "levels": [[26, 30]], "boss": true, "file": "Brol Migo Hinga/level 26.json"},
+    {"name": "Rept Parn Freg", "levels": [[26, 30]], "boss": true, "file": "Rept Parn Freg/level 26.json"},
+    {"name": "Jewk Swem Pleg", "levels": [[26, 30]], "boss": true, "file": "Jewk Swem Pleg/level 26.json"},
+    {"name": "Sheg Zamn Mada", "levels": [[26, 30]], "boss": true, "file": "Sheg Zamn Mada/level 26.json"},
+    {"name": "Sul SandStorm", "levels": [[24, 30]], "boss": true, "file": "Sul SandStorm/level 24.json"},
+    {"name": "Sevv Squallfroth", "levels": [[24, 30]], "boss": true, "file": "Sevv Squallfroth/level 24.json"},
+    {"name": "Ginz Hailflare", "levels": [[24, 30]], "boss": true, "file": "Ginz Hailflare/level 24.json"},
+    {"name": "Jonk Shuffle", "levels": [[24, 30]], "boss": true, "file": "Jonk Shuffle/level 24.json"},
+    {"name": "Vook Foomble", "levels": [[24, 30]], "boss": true, "file": "Vook Foomble/level 24.json"}
+  ]
+}

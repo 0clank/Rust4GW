@@ -1,0 +1,41 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Silent Ancient Onata",
+    "model": null,
+    "profession": "assassin",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Raisu Palace"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Shiro'ken",
+    "skills": [
+      {
+        "name": "Disrupting Stab"
+      },
+      {
+        "name": "Shadow Refuge"
+      },
+      {
+        "name": "Shroud of Silence"
+      },
+      {
+        "name": "Twisting Fangs"
+      },
+      {
+        "name": "Wild Strike"
+      },
+      {
+        "name": "Song of the Mists"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Silent_Ancient_Onata"
+  }
+}

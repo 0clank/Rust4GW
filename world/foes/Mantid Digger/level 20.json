@@ -9,9 +9,9 @@
       [20, 26]
     ],
     "maps": [
+      "Against the Charr",
       "Dalada Uplands",
-      "Grothmar Wardowns",
-      "Against the Charr"
+      "Grothmar Wardowns"
     ],
     "attributes": {},
     "hard_attributes": {
@@ -20,6 +20,7 @@
     "armor": {
       "all": 70
     },
+    "creature": "Insect",
     "skills": [
       {
         "name": "Aura of Thorns"

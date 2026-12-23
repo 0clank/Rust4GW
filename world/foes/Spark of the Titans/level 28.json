@@ -1,0 +1,85 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Spark of the Titans",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Dragon's Gullet",
+      "Eastern Frontier",
+      "Hell's Precipice"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 83,
+      "cold": 63,
+      "earth": 83,
+      "fire": 123,
+      "lightning": 83,
+      "piercing": 83,
+      "slashing": 83
+    },
+    "weak_to": [
+      "cold"
+    ],
+    "resists": [
+      "fire"
+    ],
+    "note": "With the second profession mesmer.",
+    "skills": [
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Glyph of Lesser Energy"
+      },
+      {
+        "name": "Inferno"
+      },
+      {
+        "name": "Mind Burn"
+      },
+      {
+        "name": "Rodgort's Invocation"
+      },
+      {
+        "name": "Drain Enchantment",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Mantra of Resolve",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Aura of Restoration",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Fire Attunement",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Mind Blast",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Rodgort's Invocation",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Searing Heat",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Teinai's Heat",
+        "only": "during hard mode Titan quests"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Spark_of_the_Titans"
+  }
+}

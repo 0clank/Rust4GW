@@ -1,0 +1,62 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Kournan Priest",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [16, 25],
+      [20, 26]
+    ],
+    "maps": [
+      "Arkjok Ward",
+      "Bahdok Caverns",
+      "Cliffs of Dohjok",
+      "Consulate Docks",
+      "Dejarin Estate",
+      "Dzagonur Bastion",
+      "Jahai Bluffs",
+      "Kodonur Crossroads",
+      "Marga Coast",
+      "Pogahn Passage",
+      "Rilohn Refuge",
+      "Sunward Marches",
+      "The Floodplain of Mahnkelon",
+      "The Mirror of Lyss",
+      "Turai's Procession",
+      "Vehtendi Valley",
+      "Venta Cemetery",
+      "Yatendi Canyons"
+    ],
+    "attributes": {
+      "Divine Favor": 15,
+      "Protection Prayers": 15
+    },
+    "hard_attributes": {},
+    "armor": {
+      "all": 60
+    },
+    "creature": "Human",
+    "note": "The armor is that at level 20.",
+    "skills": [
+      {
+        "name": "Convert Hexes",
+        "only": "level 20"
+      },
+      {
+        "name": "Reversal of Fortune",
+        "only": "level 20"
+      },
+      {
+        "name": "Shielding Hands",
+        "only": "level 20"
+      },
+      {
+        "name": "Zealous Benediction",
+        "only": "level 20; level 20 and above only"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Kournan_Priest"
+  }
+}

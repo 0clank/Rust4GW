@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Vatlaaw Doomtooth",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [6, null]
+    ],
+    "maps": [
+      "Ascalon Academy",
+      "Lakeside County"
+    ],
+    "attributes": {
+      "Marksmanship": 4
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Charr",
+    "skills": [
+      {
+        "name": "Barrage"
+      },
+      {
+        "name": "Favorable Winds"
+      },
+      {
+        "name": "Ignite Arrows"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Vatlaaw_Doomtooth"
+  }
+}

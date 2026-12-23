@@ -1,0 +1,33 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Marrg Grummbool",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [20, 29]
+    ],
+    "maps": [
+      "Tangle Root"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Troll",
+    "note": "With the second profession ranger.",
+    "skills": [
+      {
+        "name": "Endure Pain"
+      },
+      {
+        "name": "Power Attack"
+      },
+      {
+        "name": "Troll Unguent"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Marrg_Grummbool"
+  }
+}

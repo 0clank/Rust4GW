@@ -1,0 +1,51 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Maguuma Warlock",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [16, 25]
+    ],
+    "maps": [
+      "The Wilds"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Curses": 18
+    },
+    "armor": {
+      "blunt": 40,
+      "cold": 60,
+      "earth": 40,
+      "fire": 40,
+      "lightning": 40,
+      "piercing": 40,
+      "slashing": 40
+    },
+    "creature": "Centaur",
+    "resists": [
+      "cold"
+    ],
+    "skills": [
+      {
+        "name": "Order of Pain"
+      },
+      {
+        "name": "Parasitic Bond"
+      },
+      {
+        "name": "Signet of Agony"
+      },
+      {
+        "name": "Well of Blood"
+      },
+      {
+        "name": "Wither",
+        "only": "hard mode"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Maguuma_Warlock"
+  }
+}

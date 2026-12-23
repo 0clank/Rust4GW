@@ -1,0 +1,41 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Bound Vizu",
+    "model": null,
+    "profession": "assassin",
+    "levels": [
+      [24, null]
+    ],
+    "maps": [
+      "Tahnnakai Temple"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Dagger Mastery": 16,
+      "Deadly Arts": 20
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Shiro'ken",
+    "skills": [
+      {
+        "name": "Disrupting Stab"
+      },
+      {
+        "name": "Shadow Refuge"
+      },
+      {
+        "name": "Shroud of Silence"
+      },
+      {
+        "name": "Twisting Fangs"
+      },
+      {
+        "name": "Wild Strike"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Bound_Vizu"
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Ancient Oakheart",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [17, 25]
+    ],
+    "maps": [
+      "Cursed Lands",
+      "Cursed Lands (War in Kryta)",
+      "D'Alessio Seaboard",
+      "Kessex Peak",
+      "Majesty's Rest",
+      "North Kryta Province",
+      "Talmark Wilderness",
+      "Talmark Wilderness (War in Kryta)",
+      "The Black Curtain",
+      "Twin Serpent Lakes",
+      "Twin Serpent Lakes (War in Kryta)"
+    ],
+    "attributes": {
+      "Smiting Prayers": 13
+    },
+    "hard_attributes": {
+      "Smiting Prayers": 20
+    },
+    "armor": {
+      "blunt": 71,
+      "cold": 71,
+      "earth": 71,
+      "fire": 31,
+      "lightning": 71,
+      "piercing": 71,
+      "slashing": 31
+    },
+    "creature": "Plant",
+    "weak_to": [
+      "fire",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Balthazar's Aura"
+      },
+      {
+        "name": "Healing Breeze"
+      },
+      {
+        "name": "Retribution"
+      },
+      {
+        "name": "Signet of Judgment",
+        "only": "hard mode"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Ancient_Oakheart"
+  }
+}

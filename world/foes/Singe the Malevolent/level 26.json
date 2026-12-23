@@ -1,0 +1,64 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Singe the Malevolent",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [26, 26]
+    ],
+    "maps": [
+      "Dragon's Gullet",
+      "Flame Temple Corridor"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Charr",
+    "skills": [
+      {
+        "name": "Fire Attunement"
+      },
+      {
+        "name": "Fireball"
+      },
+      {
+        "name": "Lava Font"
+      },
+      {
+        "name": "Mark of Rodgort"
+      },
+      {
+        "name": "Fire Attunement",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Fireball",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Mark of Rodgort",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Lava Font",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Savannah Heat",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Searing Heat",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Teinai's Heat",
+        "only": "during hard mode Titan quests"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Singe_the_Malevolent"
+  }
+}

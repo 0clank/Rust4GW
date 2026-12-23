@@ -19,6 +19,7 @@
     "armor": {
       "all": 80
     },
+    "creature": "Insect",
     "skills": [
       {
         "name": "Anthem of Envy"

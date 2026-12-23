@@ -1,0 +1,21 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Jennur's Horde",
+  "campaign": "Nightfall",
+  "region": "Vabbi",
+  "type": "Cooperative",
+  "source": "https://wiki.guildwars.com/wiki/Jennur's_Horde",
+  "foes": [
+    {"name": "Margonite Executioner", "levels": [[24, 26]], "file": "Margonite Executioner/level 24.json"},
+    {"name": "Margonite Bowmaster", "levels": [[24, 26]], "file": "Margonite Bowmaster/level 24.json"},
+    {"name": "Margonite Cleric", "levels": [[24, 26]], "file": "Margonite Cleric/level 24.json"},
+    {"name": "Margonite Warlock", "levels": [[24, 26]], "file": "Margonite Warlock/level 24.json"},
+    {"name": "Margonite Seer", "levels": [[24, 26]], "file": "Margonite Seer/level 24.json"},
+    {"name": "Margonite Sorcerer", "levels": [[24, 26]], "file": "Margonite Sorcerer/level 24.json"},
+    {"name": "Margonite Ascendant", "levels": [[24, 26]], "file": "Margonite Ascendant/level 24.json"},
+    {"name": "Margonite Reaper", "levels": [[24, 26]], "file": "Margonite Reaper/level 24.json"},
+    {"name": "Harbinger", "levels": [[26, 30]], "file": "Harbinger/level 26.json"},
+    {"name": "Harbinger of Nightfall", "levels": [[28, 30]], "file": "Harbinger of Nightfall/level 28.json"}
+  ]
+}

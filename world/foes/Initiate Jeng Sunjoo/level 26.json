@@ -1,0 +1,42 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Initiate Jeng Sunjoo",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [26, 30]
+    ],
+    "maps": [
+      "Gyala Hatchery"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "note": "With the second profession paragon.",
+    "skills": [
+      {
+        "name": "\"For Great Justice!\""
+      },
+      {
+        "name": "Battle Rage"
+      },
+      {
+        "name": "Sever Artery"
+      },
+      {
+        "name": "Standing Slash"
+      },
+      {
+        "name": "\"Go for the Eyes!\""
+      },
+      {
+        "name": "Anthem of Envy"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Initiate_Jeng_Sunjoo"
+  }
+}

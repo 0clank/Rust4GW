@@ -1,0 +1,39 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Featherclaw",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Snake Dance"
+    ],
+    "attributes": {
+      "Domination Magic": 13
+    },
+    "hard_attributes": {
+      "Domination Magic": 19
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Griffon",
+    "skills": [
+      {
+        "name": "Diversion"
+      },
+      {
+        "name": "Ether Feast"
+      },
+      {
+        "name": "Mantra of Recall"
+      },
+      {
+        "name": "Shatter Hex"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Featherclaw"
+  }
+}

@@ -18,6 +18,7 @@
     "armor": {
       "all": 60
     },
+    "creature": "Insect",
     "skills": [
       {
         "name": "Healing Touch"

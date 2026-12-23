@@ -1,0 +1,44 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Ghial the Bone Dancer",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Xaquang Skyway"
+    ],
+    "attributes": {
+      "Curses": 15,
+      "Death Magic": 15
+    },
+    "hard_attributes": {
+      "Curses": 20,
+      "Death Magic": 20
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Animate Flesh Golem"
+      },
+      {
+        "name": "Barbs"
+      },
+      {
+        "name": "Faintheartedness"
+      },
+      {
+        "name": "Taste of Death"
+      },
+      {
+        "name": "Taste of Pain"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Ghial_the_Bone_Dancer"
+  }
+}

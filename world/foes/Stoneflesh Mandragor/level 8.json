@@ -1,0 +1,54 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Stoneflesh Mandragor",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [8, 24],
+      [13, 24],
+      [22, 26]
+    ],
+    "maps": [
+      "Arkjok Ward",
+      "Bahdok Caverns",
+      "Barbarous Shore",
+      "Cliffs of Dohjok",
+      "Jahai Bluffs",
+      "Lahtenda Bog",
+      "Mehtani Keys",
+      "Moddok Crevice",
+      "Sunward Marches",
+      "The Floodplain of Mahnkelon",
+      "Zehlon Reach"
+    ],
+    "attributes": {
+      "Earth Magic": 12
+    },
+    "hard_attributes": {
+      "Earth Magic": 19
+    },
+    "armor": {
+      "all": 66
+    },
+    "creature": "Mandragor",
+    "note": "The armor is that at level 22.",
+    "skills": [
+      {
+        "name": "Ebon Hawk"
+      },
+      {
+        "name": "Stone Sheath",
+        "only": "in Kourna or in hard mode"
+      },
+      {
+        "name": "Stoneflesh Aura"
+      },
+      {
+        "name": "Stoning"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Stoneflesh_Mandragor"
+  }
+}

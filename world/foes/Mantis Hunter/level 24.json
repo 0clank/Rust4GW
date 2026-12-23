@@ -9,19 +9,21 @@
       [24, 26]
     ],
     "maps": [
+      "Altrumm Ruins",
       "Drazach Thicket",
       "Ferndale",
       "Melandru's Hope",
       "Morostav Trail",
+      "Morostav Trail (Winds of Change)",
       "Mourning Veil Falls",
-      "The Eternal Grove",
-      "Altrumm Ruins"
+      "The Eternal Grove"
     ],
     "attributes": {},
     "hard_attributes": {},
     "armor": {
       "all": 82
     },
+    "creature": "Insect",
     "skills": [
       {
         "name": "Jungle Strike"

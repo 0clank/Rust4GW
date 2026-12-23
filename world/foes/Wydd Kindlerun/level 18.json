@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Wydd Kindlerun",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [18, 28]
+    ],
+    "maps": [
+      "Aurora Glade",
+      "The Wilds"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Water Magic": 20
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Rider",
+    "skills": [
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Glyph of Lesser Energy"
+      },
+      {
+        "name": "Ice Spikes"
+      },
+      {
+        "name": "Maelstrom"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Wydd_Kindlerun"
+  }
+}

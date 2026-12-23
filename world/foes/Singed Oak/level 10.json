@@ -1,0 +1,56 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Singed Oak",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [10, 24]
+    ],
+    "maps": [
+      "Ascalon Foothills",
+      "Diessa Lowlands",
+      "Tunnels of the Forsaken"
+    ],
+    "attributes": {
+      "Wilderness Survival": 10
+    },
+    "hard_attributes": {
+      "Wilderness Survival": 20
+    },
+    "armor": {
+      "blunt": 42,
+      "cold": 42,
+      "earth": 42,
+      "fire": 2,
+      "lightning": 42,
+      "piercing": 42,
+      "slashing": 2
+    },
+    "creature": "Plant",
+    "weak_to": [
+      "fire",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Feral Lunge"
+      },
+      {
+        "name": "Predator's Pounce"
+      },
+      {
+        "name": "Quickening Zephyr"
+      },
+      {
+        "name": "Spike Trap",
+        "only": "hard mode"
+      },
+      {
+        "name": "Charm Animal"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Singed_Oak"
+  }
+}

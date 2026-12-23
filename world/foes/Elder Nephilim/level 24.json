@@ -1,0 +1,44 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Elder Nephilim",
+    "model": null,
+    "profession": "paragon",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Rragar's Menagerie"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Fleshreaver",
+    "skills": [
+      {
+        "name": "\"Go for the Eyes!\""
+      },
+      {
+        "name": "Barbed Spear"
+      },
+      {
+        "name": "Chest Thumper"
+      },
+      {
+        "name": "Cruel Spear"
+      },
+      {
+        "name": "Leader's Comfort"
+      },
+      {
+        "name": "Mighty Throw"
+      },
+      {
+        "name": "Fleshreaver's Escape"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Elder_Nephilim"
+  }
+}

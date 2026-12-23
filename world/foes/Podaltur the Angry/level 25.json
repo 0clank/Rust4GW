@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Podaltur the Angry",
+    "model": null,
+    "profession": "ritualist",
+    "levels": [
+      [25, 30]
+    ],
+    "maps": [
+      "Dejarin Estate"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Heket",
+    "skills": [
+      {
+        "name": "Spirit Rift"
+      },
+      {
+        "name": "Weapon of Fury"
+      },
+      {
+        "name": "Wielder's Boon"
+      },
+      {
+        "name": "Wielder's Remedy"
+      },
+      {
+        "name": "Wielder's Strike"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Podaltur_the_Angry"
+  }
+}

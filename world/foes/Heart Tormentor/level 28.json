@@ -1,0 +1,52 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Heart Tormentor",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Ravenheart Gloom",
+      "Stygian Veil",
+      "The Ebony Citadel of Mallyx"
+    ],
+    "attributes": {
+      "Smiting Prayers": 15
+    },
+    "hard_attributes": {},
+    "armor": {
+      "all": 83
+    },
+    "creature": "Demon",
+    "skills": [
+      {
+        "name": "Blessed Light"
+      },
+      {
+        "name": "Divine Boon"
+      },
+      {
+        "name": "Reversal of Damage"
+      },
+      {
+        "name": "Scourge Enchantment"
+      },
+      {
+        "name": "Scourge Healing"
+      },
+      {
+        "name": "Zealot's Fire"
+      },
+      {
+        "name": "Call to the Torment"
+      },
+      {
+        "name": "Enraged"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Heart_Tormentor"
+  }
+}

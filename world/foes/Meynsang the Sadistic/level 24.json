@@ -1,0 +1,42 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Meynsang the Sadistic",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Pongmei Valley",
+      "Pongmei Valley (Winds of Change)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Apply Poison"
+      },
+      {
+        "name": "Focused Shot"
+      },
+      {
+        "name": "Hunter's Shot"
+      },
+      {
+        "name": "Needling Shot"
+      },
+      {
+        "name": "Spike Trap"
+      },
+      {
+        "name": "Troll Unguent"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Meynsang_the_Sadistic"
+  }
+}

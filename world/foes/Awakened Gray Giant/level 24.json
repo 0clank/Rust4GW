@@ -1,0 +1,90 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Awakened Gray Giant",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [24, 26],
+      [28, null]
+    ],
+    "maps": [
+      "Gate of Desolation",
+      "Joko's Domain",
+      "Poisoned Outcrops",
+      "The Alkali Pan",
+      "The Battle of Jahai",
+      "The Ruptured Heart",
+      "The Shattered Ravines",
+      "The Sulfurous Wastes"
+    ],
+    "attributes": {
+      "Marksmanship": 16,
+      "Wilderness Survival": 15
+    },
+    "hard_attributes": {
+      "Wilderness Survival": 20
+    },
+    "armor": {
+      "blunt": 82,
+      "cold": 112,
+      "earth": 112,
+      "fire": 112,
+      "lightning": 112,
+      "piercing": 82,
+      "slashing": 82
+    },
+    "creature": "Mummy",
+    "weak_to": [
+      "blunt",
+      "holy",
+      "piercing",
+      "slashing"
+    ],
+    "note": "The armor is that at level 24.",
+    "skills": [
+      {
+        "name": "Choking Gas",
+        "only": "Nightfall"
+      },
+      {
+        "name": "Concussion Shot",
+        "only": "Nightfall"
+      },
+      {
+        "name": "Debilitating Shot",
+        "only": "Nightfall"
+      },
+      {
+        "name": "Quicksand",
+        "only": "Nightfall"
+      },
+      {
+        "name": "Troll Unguent",
+        "only": "Nightfall"
+      },
+      {
+        "name": "Barrage",
+        "only": "Bonus Mission Pack"
+      },
+      {
+        "name": "Debilitating Shot",
+        "only": "Bonus Mission Pack"
+      },
+      {
+        "name": "Lightning Reflexes",
+        "only": "Bonus Mission Pack"
+      },
+      {
+        "name": "Roaring Winds",
+        "only": "Bonus Mission Pack"
+      },
+      {
+        "name": "Troll Unguent",
+        "only": "Bonus Mission Pack"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Awakened_Gray_Giant"
+  }
+}

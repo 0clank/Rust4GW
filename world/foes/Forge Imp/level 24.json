@@ -1,0 +1,53 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Forge Imp",
+    "model": null,
+    "profession": "ritualist",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Catacombs of Kathandrax",
+      "Oola's Lab",
+      "Slavers' Exile"
+    ],
+    "attributes": {
+      "Channeling Magic": 15,
+      "Communing": 15
+    },
+    "hard_attributes": {
+      "Channeling Magic": 20,
+      "Communing": 20
+    },
+    "armor": {
+      "all": 71
+    },
+    "creature": "Imp",
+    "skills": [
+      {
+        "name": "Anguish"
+      },
+      {
+        "name": "Bloodsong"
+      },
+      {
+        "name": "Boon of Creation"
+      },
+      {
+        "name": "Pain"
+      },
+      {
+        "name": "Painful Bond"
+      },
+      {
+        "name": "Shadowsong"
+      },
+      {
+        "name": "Weapon of Fury"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Forge_Imp"
+  }
+}

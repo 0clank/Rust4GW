@@ -1,0 +1,80 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Charr Chaot",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [8, 23]
+    ],
+    "maps": [
+      "Diessa Lowlands",
+      "Eastern Frontier",
+      "Flame Temple Corridor",
+      "Forsaken Tunnels",
+      "Nolani Academy",
+      "Norrhart Domains",
+      "Ruins of Surmia",
+      "The Northlands"
+    ],
+    "attributes": {
+      "Domination Magic": 4
+    },
+    "hard_attributes": {
+      "Domination Magic": 16
+    },
+    "armor": {
+      "all": 26
+    },
+    "note": "With the second profession elementalist.",
+    "skills": [
+      {
+        "name": "Energy Burn"
+      },
+      {
+        "name": "Power Block",
+        "only": "hard mode"
+      },
+      {
+        "name": "Shatter Enchantment"
+      },
+      {
+        "name": "Shatter Hex"
+      },
+      {
+        "name": "Blurred Vision",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Drain Enchantment",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Expel Hexes",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Glyph of Immolation",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Ice Prison",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Shard Storm",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Shell Shock",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Steam",
+        "only": "during hard mode Titan quests"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Charr_Chaot"
+  }
+}

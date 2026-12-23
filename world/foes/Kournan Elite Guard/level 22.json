@@ -1,0 +1,50 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Kournan Elite Guard",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [22, 26]
+    ],
+    "maps": [
+      "Consulate Docks",
+      "Jahai Bluffs",
+      "Kodonur Crossroads",
+      "Pogahn Passage"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 106,
+      "cold": 86,
+      "earth": 86,
+      "fire": 86,
+      "lightning": 86,
+      "piercing": 106,
+      "slashing": 106
+    },
+    "creature": "Human",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Magehunter Strike"
+      },
+      {
+        "name": "Mighty Blow"
+      },
+      {
+        "name": "Sprint"
+      },
+      {
+        "name": "Staggering Blow"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Kournan_Elite_Guard"
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Crystal Overlook",
+  "campaign": "Nightfall",
+  "region": "The Desolation",
+  "type": "Explorable area",
+  "vanquish": 196,
+  "exits": [
+    "The Alkali Pan",
+    "The Arid Sea",
+    "The Ruptured Heart"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Crystal_Overlook",
+  "foes": [
+    {"name": "Dune Spider", "levels": [[20, 26]], "file": "Dune Spider/level 20.json"},
+    {"name": "Shambling Mesa", "levels": [[24, 26]], "file": "Shambling Mesa/level 24.json"},
+    {"name": "Sandstorm Crag", "levels": [[24, 26]], "file": "Sandstorm Crag/level 24.json"},
+    {"name": "Ruby Djinn", "levels": [[24, 26]], "file": "Ruby Djinn/level 24.json"},
+    {"name": "Sapphire Djinn", "levels": [[24, 26]], "file": "Sapphire Djinn/level 24.json"},
+    {"name": "Nomad Giant", "levels": [[24, 26]], "file": "Nomad Giant/level 24.json"},
+    {"name": "Sadistic Giant", "levels": [[24, 26]], "file": "Sadistic Giant/level 24.json"},
+    {"name": "Bladed Dune Termite", "levels": [[20, 26]], "file": "Bladed Dune Termite/level 20.json"},
+    {"name": "Dune Beetle Queen", "levels": [[20, 26]], "file": "Dune Beetle Queen/level 20.json"},
+    {"name": "Dune Beetle Lance", "levels": [[20, 26]], "file": "Dune Beetle Lance/level 20.json"},
+    {"name": "Mandragor Terror", "levels": [[22, 26]], "file": "Mandragor Terror/level 22.json"},
+    {"name": "Ravenous Mandragor", "levels": [[22, 26]], "file": "Ravenous Mandragor/level 22.json"},
+    {"name": "Mandragor Sand Devil", "levels": [[22, 26]], "file": "Mandragor Sand Devil/level 22.json"},
+    {"name": "Graven Monolith", "levels": [[22, 26]], "file": "Graven Monolith/level 22.json"},
+    {"name": "Relentless Corpse", "levels": [[10, 24]], "file": "Relentless Corpse/level 10.json"},
+    {"name": "Restless Dead", "levels": [[10, 24]], "file": "Restless Dead/level 10.json"},
+    {"name": "Desert Wurm", "levels": [[28, 30]], "file": "Desert Wurm/level 28.json"},
+    {"name": "Ajamahn, Servant of the Sands", "levels": [[28, 30]], "boss": true, "file": "Ajamahn Servant of the Sands/level 28.json"},
+    {"name": "Wioli the Infectious", "levels": [[28, 30]], "boss": true, "file": "Wioli the Infectious/level 28.json"},
+    {"name": "Jedeh the Mighty", "levels": [[28, 30]], "boss": true, "file": "Jedeh the Mighty/level 28.json"},
+    {"name": "Achor the Bladed", "levels": [[28, 30]], "boss": true, "file": "Achor the Bladed/level 26.json"}
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Skeleton Bowmaster",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [17, 25]
+    ],
+    "maps": [
+      "Cursed Lands",
+      "D'Alessio Seaboard",
+      "Divinity Coast",
+      "Gates of Kryta",
+      "Majesty's Rest",
+      "Nebo Terrace",
+      "Riverside Province",
+      "The Black Curtain"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 46,
+      "cold": 66,
+      "earth": 66,
+      "fire": 66,
+      "lightning": 66,
+      "piercing": 86,
+      "slashing": 66
+    },
+    "creature": "Skeleton",
+    "fleshy": false,
+    "weak_to": [
+      "blunt",
+      "holy"
+    ],
+    "resists": [
+      "piercing"
+    ],
+    "skills": [
+      {
+        "name": "Apply Poison"
+      },
+      {
+        "name": "Hunter's Shot",
+        "only": "hard mode"
+      },
+      {
+        "name": "Pin Down"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Skeleton_Bowmaster"
+  }
+}

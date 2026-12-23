@@ -1,0 +1,37 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Boreas Seabed",
+  "page": "Boreas Seabed (explorable area)",
+  "campaign": "Factions",
+  "region": "The Jade Sea",
+  "type": "Explorable area",
+  "vanquish": 200,
+  "exits": [
+    "Boreas Seabed",
+    "Mount Qinkai",
+    "Zos Shivros Channel"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Boreas_Seabed_(explorable_area)",
+  "foes": [
+    {"name": "Oni", "levels": [[28, 30]], "file": "Oni/level 16.json"},
+    {"name": "Luxon Monk", "levels": [[20, 26]], "file": "Luxon Monk/level 20.json"},
+    {"name": "Luxon Necromancer", "levels": [[20, 26]], "file": "Luxon Necromancer/level 20.json"},
+    {"name": "Luxon Elementalist", "levels": [[20, 26]], "file": "Luxon Elementalist/level 20.json"},
+    {"name": "Luxon Assassin", "levels": [[20, 26]], "file": "Luxon Assassin/level 20.json"},
+    {"name": "Outcast Warrior", "levels": [[22, 26]], "file": "Outcast Warrior/level 22.json"},
+    {"name": "Outcast Deathhand", "levels": [[21, 26]], "file": "Outcast Deathhand/level 21.json"},
+    {"name": "Outcast Assassin", "levels": [[22, 26]], "file": "Outcast Assassin/level 22.json"},
+    {"name": "Outcast Ritualist", "levels": [[23, 26]], "file": "Outcast Ritualist/level 23.json"},
+    {"name": "Kraken Spawn", "levels": [[24, 26]], "file": "Kraken Spawn/level 24.json"},
+    {"name": "Naga Warrior", "levels": [[24, 26]], "file": "Naga Warrior/level 23.json"},
+    {"name": "Naga Archer", "levels": [[24, 26]], "file": "Naga Archer/level 24.json"},
+    {"name": "Naga Ritualist", "levels": [[24, 26]], "file": "Naga Ritualist/level 24.json"},
+    {"name": "Island Guardian", "levels": [[28, 30]], "file": "Island Guardian/level 28.json"},
+    {"name": "Rot Wallow", "levels": [[24, 26]], "file": "Rot Wallow/level 24.json"},
+    {"name": "Geoffer Pain Bringer", "levels": [[24, 30]], "boss": true, "file": "Geoffer Pain Bringer/level 24.json"},
+    {"name": "Milodestus the Wrangler", "levels": [[28, 30]], "boss": true, "file": "Milodestus the Wrangler/level 28.json"},
+    {"name": "Ilidus of the Empty Palm", "levels": [[28, 30]], "boss": true, "file": "Ilidus of the Empty Palm/level 28.json"},
+    {"name": "Sskai, Dragon's Birth", "levels": [[28, 30]], "boss": true, "file": "Sskai Dragon's Birth/level 28.json"}
+  ]
+}

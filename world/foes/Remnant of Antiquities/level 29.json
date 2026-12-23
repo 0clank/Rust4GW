@@ -1,0 +1,44 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Remnant of Antiquities",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [29, 32]
+    ],
+    "maps": [
+      "Sepulchre of Dragrimmar"
+    ],
+    "attributes": {
+      "Water Magic": 16
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Elemental",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Deep Freeze"
+      },
+      {
+        "name": "Frozen Burst"
+      },
+      {
+        "name": "Ice Spikes"
+      },
+      {
+        "name": "Shatterstone"
+      },
+      {
+        "name": "Water Attunement"
+      },
+      {
+        "name": "Diamondshard Mist"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Remnant_of_Antiquities"
+  }
+}

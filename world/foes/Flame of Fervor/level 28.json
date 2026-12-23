@@ -1,0 +1,41 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Flame of Fervor",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [28, null]
+    ],
+    "maps": [
+      "Domain of Fear"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Demon",
+    "skills": [
+      {
+        "name": "Defender's Zeal"
+      },
+      {
+        "name": "Judge's Insight"
+      },
+      {
+        "name": "Reversal of Damage"
+      },
+      {
+        "name": "Scourge Enchantment"
+      },
+      {
+        "name": "Signet of Devotion"
+      },
+      {
+        "name": "Smite Hex"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Flame_of_Fervor"
+  }
+}

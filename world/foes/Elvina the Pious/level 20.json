@@ -1,0 +1,36 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Elvina the Pious",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [20, 29]
+    ],
+    "maps": [
+      "Twin Serpent Lakes",
+      "Twin Serpent Lakes (War in Kryta)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "\"I Will Avenge You!\""
+      },
+      {
+        "name": "\"Watch Yourself!\""
+      },
+      {
+        "name": "Executioner's Strike"
+      },
+      {
+        "name": "Galrath Slash"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Elvina_the_Pious"
+  }
+}

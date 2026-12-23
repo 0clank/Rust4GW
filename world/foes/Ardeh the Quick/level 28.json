@@ -1,0 +1,41 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Ardeh the Quick",
+    "model": null,
+    "profession": "assassin",
+    "levels": [
+      [28, null]
+    ],
+    "maps": [
+      "Joko's Domain"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Mummy",
+    "weak_to": [
+      "holy"
+    ],
+    "skills": [
+      {
+        "name": "Augury of Death"
+      },
+      {
+        "name": "Black Spider Strike"
+      },
+      {
+        "name": "Critical Strike"
+      },
+      {
+        "name": "Death's Retreat"
+      },
+      {
+        "name": "Shadow Prison"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Ardeh_the_Quick"
+  }
+}

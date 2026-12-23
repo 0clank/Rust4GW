@@ -1,0 +1,49 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Kraken Spawn",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Boreas Seabed",
+      "Unwaking Waters",
+      "Zos Shivros Channel"
+    ],
+    "attributes": {
+      "Illusion Magic": 15,
+      "Inspiration Magic": 15
+    },
+    "hard_attributes": {
+      "Illusion Magic": 20
+    },
+    "armor": {
+      "all": 72
+    },
+    "creature": "Kraken",
+    "skills": [
+      {
+        "name": "Accumulated Pain"
+      },
+      {
+        "name": "Clumsiness"
+      },
+      {
+        "name": "Ether Feast"
+      },
+      {
+        "name": "Expel Hexes"
+      },
+      {
+        "name": "Illusion of Pain"
+      },
+      {
+        "name": "Mantra of Persistence"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Kraken_Spawn"
+  }
+}

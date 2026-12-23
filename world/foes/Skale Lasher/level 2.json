@@ -1,0 +1,58 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Skale Lasher",
+    "model": null,
+    "profession": "dervish",
+    "levels": [
+      [2, 22],
+      [6, 23],
+      [15, 25]
+    ],
+    "maps": [
+      "Blacktide Den",
+      "Cliffs of Dohjok",
+      "Fahranur, The First City",
+      "Issnur Isles",
+      "Lahtenda Bog",
+      "Mehtani Keys",
+      "Plains of Jarin",
+      "Zehlon Reach"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 55
+    },
+    "creature": "Skale",
+    "note": "The armor is that at level 15.",
+    "skills": [
+      {
+        "name": "Grenth's Fingers",
+        "only": "level 6 (23)"
+      },
+      {
+        "name": "Grenth's Grasp",
+        "only": "level 6 (23); hard mode"
+      },
+      {
+        "name": "Chilling Victory",
+        "only": "level 15 (25)"
+      },
+      {
+        "name": "Grenth's Fingers",
+        "only": "level 15 (25)"
+      },
+      {
+        "name": "Grenth's Grasp",
+        "only": "level 15 (25); hard mode"
+      },
+      {
+        "name": "Reap Impurities",
+        "only": "level 15 (25)"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Skale_Lasher_(Nightfall)"
+  }
+}

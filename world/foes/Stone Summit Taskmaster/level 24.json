@@ -1,0 +1,34 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Stone Summit Taskmaster",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Sorrow's Furnace"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Dwarf",
+    "skills": [
+      {
+        "name": "Conjure Phantasm"
+      },
+      {
+        "name": "Crippling Anguish"
+      },
+      {
+        "name": "Cry of Frustration"
+      },
+      {
+        "name": "Shatter Enchantment"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Stone_Summit_Taskmaster"
+  }
+}

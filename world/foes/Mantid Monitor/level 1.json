@@ -10,6 +10,7 @@
     ],
     "maps": [
       "Kinya Province",
+      "Kinya Province (Winds of Change)",
       "Sunqua Vale"
     ],
     "attributes": {},
@@ -17,6 +18,7 @@
     "armor": {
       "all": 4
     },
+    "creature": "Insect",
     "skills": [
       {
         "name": "Shield of Regeneration",

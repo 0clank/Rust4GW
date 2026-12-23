@@ -1,0 +1,37 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Boklon Blackwater",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [17, 28]
+    ],
+    "maps": [
+      "Blacktide Den"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Death Magic": 20
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Skale",
+    "skills": [
+      {
+        "name": "Rotting Flesh"
+      },
+      {
+        "name": "Vile Touch"
+      },
+      {
+        "name": "Well of Blood"
+      },
+      {
+        "name": "Natural Resistance"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Boklon_Blackwater"
+  }
+}

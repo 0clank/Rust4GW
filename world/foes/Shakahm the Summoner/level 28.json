@@ -1,0 +1,39 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Shakahm the Summoner",
+    "model": null,
+    "profession": "ritualist",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Domain of Secrets"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Nightmare",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Ghostmirror Light"
+      },
+      {
+        "name": "Offering of Spirit"
+      },
+      {
+        "name": "Pain"
+      },
+      {
+        "name": "Recovery"
+      },
+      {
+        "name": "Signet of Binding"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Shakahm_the_Summoner"
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Margonite Scout (warrior)",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "The Shattered Ravines"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Demon",
+    "skills": [
+      {
+        "name": "Healing Signet"
+      },
+      {
+        "name": "Magehunter's Smash"
+      },
+      {
+        "name": "Overbearing Smash"
+      },
+      {
+        "name": "Staggering Blow"
+      },
+      {
+        "name": "Abaddon's Chosen"
+      },
+      {
+        "name": "Abaddon's Favor"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Margonite_Scout_(warrior)"
+  }
+}

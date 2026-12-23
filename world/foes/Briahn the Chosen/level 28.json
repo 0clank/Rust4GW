@@ -1,0 +1,40 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Briahn the Chosen",
+    "model": null,
+    "profession": "paragon",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "The Mirror of Lyss"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Command": 20
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Demon",
+    "skills": [
+      {
+        "name": "\"Brace Yourself!\""
+      },
+      {
+        "name": "\"Go for the Eyes!\""
+      },
+      {
+        "name": "Anthem of Guidance"
+      },
+      {
+        "name": "Leader's Comfort"
+      },
+      {
+        "name": "Swift Javelin"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Briahn_the_Chosen"
+  }
+}

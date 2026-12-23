@@ -1,0 +1,36 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Infernal Wurm",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [24, 30],
+      [28, 30]
+    ],
+    "maps": [
+      "Catacombs of Kathandrax",
+      "Lake of Fire",
+      "The Fissure of Woe",
+      "Tower of Strength (landmark)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 160
+    },
+    "creature": "Wurm",
+    "skills": [
+      {
+        "name": "Wurm Siege",
+        "only": "Siege version"
+      },
+      {
+        "name": "Stun on Critical Hit",
+        "only": "Burrowing version"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Infernal_Wurm"
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Hessper Sasso",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Thirsty River"
+    ],
+    "attributes": {
+      "Blood Magic": 15,
+      "Death Magic": 15
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Forgotten",
+    "skills": [
+      {
+        "name": "Consume Corpse"
+      },
+      {
+        "name": "Deathly Chill"
+      },
+      {
+        "name": "Life Siphon"
+      },
+      {
+        "name": "Order of the Vampire"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Hessper_Sasso"
+  }
+}

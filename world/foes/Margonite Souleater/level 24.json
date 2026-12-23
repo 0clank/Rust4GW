@@ -1,0 +1,247 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Margonite Souleater",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Poisoned Outcrops"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Demon",
+    "note": "With the second profession ranger or monk or necromancer or mesmer or elementalist or dervish or paragon.",
+    "skills": [
+      {
+        "name": "Healing Signet",
+        "only": "Warrior"
+      },
+      {
+        "name": "Heavy Blow",
+        "only": "Warrior"
+      },
+      {
+        "name": "Magehunter's Smash",
+        "only": "Warrior"
+      },
+      {
+        "name": "Overbearing Smash",
+        "only": "Warrior"
+      },
+      {
+        "name": "Staggering Blow",
+        "only": "Warrior"
+      },
+      {
+        "name": "Abaddon's Chosen",
+        "only": "Warrior"
+      },
+      {
+        "name": "Abaddon's Favor",
+        "only": "Warrior"
+      },
+      {
+        "name": "Barbed Arrows",
+        "only": "Ranger"
+      },
+      {
+        "name": "Crossfire",
+        "only": "Ranger"
+      },
+      {
+        "name": "Magebane Shot",
+        "only": "Ranger"
+      },
+      {
+        "name": "Storm's Embrace",
+        "only": "Ranger"
+      },
+      {
+        "name": "Troll Unguent",
+        "only": "Ranger"
+      },
+      {
+        "name": "Abaddon's Chosen",
+        "only": "Ranger"
+      },
+      {
+        "name": "Abaddon's Favor",
+        "only": "Ranger"
+      },
+      {
+        "name": "Aegis",
+        "only": "Monk"
+      },
+      {
+        "name": "Dismiss Condition",
+        "only": "Monk"
+      },
+      {
+        "name": "Divine Intervention",
+        "only": "Monk"
+      },
+      {
+        "name": "Spell Breaker",
+        "only": "Monk"
+      },
+      {
+        "name": "Watchful Healing",
+        "only": "Monk"
+      },
+      {
+        "name": "Abaddon's Chosen",
+        "only": "Monk"
+      },
+      {
+        "name": "Abaddon's Favor",
+        "only": "Monk"
+      },
+      {
+        "name": "Corrupt Enchantment",
+        "only": "Necromancer"
+      },
+      {
+        "name": "Faintheartedness",
+        "only": "Necromancer"
+      },
+      {
+        "name": "Parasitic Bond",
+        "only": "Necromancer"
+      },
+      {
+        "name": "Weaken Armor",
+        "only": "Necromancer"
+      },
+      {
+        "name": "Well of Silence",
+        "only": "Necromancer"
+      },
+      {
+        "name": "Abaddon's Chosen",
+        "only": "Necromancer"
+      },
+      {
+        "name": "Abaddon's Favor",
+        "only": "Necromancer"
+      },
+      {
+        "name": "Drain Delusions",
+        "only": "Mesmer"
+      },
+      {
+        "name": "Energy Drain",
+        "only": "Mesmer"
+      },
+      {
+        "name": "Ether Feast",
+        "only": "Mesmer"
+      },
+      {
+        "name": "Ether Phantom",
+        "only": "Mesmer"
+      },
+      {
+        "name": "Mirror of Disenchantment",
+        "only": "Mesmer"
+      },
+      {
+        "name": "Abaddon's Chosen",
+        "only": "Mesmer"
+      },
+      {
+        "name": "Abaddon's Favor",
+        "only": "Mesmer"
+      },
+      {
+        "name": "Air Attunement",
+        "only": "Elementalist"
+      },
+      {
+        "name": "Aura of Restoration",
+        "only": "Elementalist"
+      },
+      {
+        "name": "Chilling Winds",
+        "only": "Elementalist"
+      },
+      {
+        "name": "Freezing Gust",
+        "only": "Elementalist"
+      },
+      {
+        "name": "Invoke Lightning",
+        "only": "Elementalist"
+      },
+      {
+        "name": "Abaddon's Chosen",
+        "only": "Elementalist"
+      },
+      {
+        "name": "Abaddon's Favor",
+        "only": "Elementalist"
+      },
+      {
+        "name": "\"Brace Yourself!\"",
+        "only": "Paragon"
+      },
+      {
+        "name": "\"Go for the Eyes!\"",
+        "only": "Paragon"
+      },
+      {
+        "name": "Anthem of Guidance",
+        "only": "Paragon"
+      },
+      {
+        "name": "Leader's Comfort",
+        "only": "Paragon"
+      },
+      {
+        "name": "Swift Javelin",
+        "only": "Paragon"
+      },
+      {
+        "name": "Abaddon's Chosen",
+        "only": "Paragon"
+      },
+      {
+        "name": "Abaddon's Favor",
+        "only": "Paragon"
+      },
+      {
+        "name": "Arcane Zeal",
+        "only": "Dervish"
+      },
+      {
+        "name": "Faithful Intervention",
+        "only": "Dervish"
+      },
+      {
+        "name": "Mystic Healing",
+        "only": "Dervish"
+      },
+      {
+        "name": "Mystic Twister",
+        "only": "Dervish"
+      },
+      {
+        "name": "Vow of Piety",
+        "only": "Dervish"
+      },
+      {
+        "name": "Abaddon's Chosen",
+        "only": "Dervish"
+      },
+      {
+        "name": "Abaddon's Favor",
+        "only": "Dervish"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Margonite_Souleater"
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Amiresh the Pious",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "The Alkali Pan"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Mummy",
+    "weak_to": [
+      "holy"
+    ],
+    "skills": [
+      {
+        "name": "Divert Hexes"
+      },
+      {
+        "name": "Draw Conditions"
+      },
+      {
+        "name": "Guardian"
+      },
+      {
+        "name": "Purge Conditions"
+      },
+      {
+        "name": "Watchful Healing"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Amiresh_the_Pious"
+  }
+}

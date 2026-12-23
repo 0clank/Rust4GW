@@ -1,0 +1,42 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Ice Drake",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [14, 28]
+    ],
+    "maps": [
+      "Borlis Pass"
+    ],
+    "attributes": {
+      "Water Magic": 11
+    },
+    "hard_attributes": {
+      "Water Magic": 20
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Dragon",
+    "skills": [
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Enervating Charge"
+      },
+      {
+        "name": "Glyph of Concentration"
+      },
+      {
+        "name": "Ice Prison"
+      },
+      {
+        "name": "Whirlwind"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Ice_Drake"
+  }
+}

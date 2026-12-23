@@ -1,0 +1,37 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Nyle the Compassionate",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [20, 29]
+    ],
+    "maps": [
+      "Bloodstone Fen"
+    ],
+    "attributes": {
+      "Domination Magic": 15
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Ether Feast"
+      },
+      {
+        "name": "Guilt"
+      },
+      {
+        "name": "Shame"
+      },
+      {
+        "name": "Shatter Enchantment"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Nyle_the_Compassionate"
+  }
+}

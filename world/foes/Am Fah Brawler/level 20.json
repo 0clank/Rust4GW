@@ -1,0 +1,34 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Am Fah Brawler",
+    "model": null,
+    "profession": "assassin",
+    "levels": [
+      [20, null]
+    ],
+    "maps": [
+      "Bukdek Byway (Winds of Change)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Blades of Steel"
+      },
+      {
+        "name": "Iron Palm"
+      },
+      {
+        "name": "Locust's Fury"
+      },
+      {
+        "name": "Lotus Strike"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Am_Fah_Brawler"
+  }
+}

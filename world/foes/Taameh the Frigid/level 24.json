@@ -1,0 +1,44 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Taameh the Frigid",
+    "model": null,
+    "profession": "dervish",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Bjora Marches"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Mandragor",
+    "skills": [
+      {
+        "name": "Armor of Sanctity"
+      },
+      {
+        "name": "Aura of Thorns"
+      },
+      {
+        "name": "Mystic Corruption"
+      },
+      {
+        "name": "Reap Impurities"
+      },
+      {
+        "name": "Veil of Thorns"
+      },
+      {
+        "name": "Wounding Strike"
+      },
+      {
+        "name": "Mandragor's Charge"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Taameh_the_Frigid"
+  }
+}

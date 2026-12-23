@@ -1,0 +1,66 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Stone Summit Marksman",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Slavers' Exile",
+      "Vloxen Excavations"
+    ],
+    "attributes": {
+      "Marksmanship": 15,
+      "Wilderness Survival": 11
+    },
+    "hard_attributes": {
+      "Marksmanship": 20,
+      "Wilderness Survival": 17
+    },
+    "armor": {
+      "blunt": 82,
+      "cold": 112,
+      "earth": 112,
+      "fire": 112,
+      "lightning": 112,
+      "piercing": 82,
+      "slashing": 82
+    },
+    "creature": "Dwarf",
+    "weak_to": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Dual Shot"
+      },
+      {
+        "name": "Favorable Winds"
+      },
+      {
+        "name": "Needling Shot"
+      },
+      {
+        "name": "Punishing Shot"
+      },
+      {
+        "name": "Read the Wind"
+      },
+      {
+        "name": "Troll Unguent"
+      },
+      {
+        "name": "Winnowing"
+      },
+      {
+        "name": "Resurrection Signet"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Stone_Summit_Marksman"
+  }
+}

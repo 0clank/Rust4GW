@@ -1,0 +1,56 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Stone Shard Crag",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Arkjok Ward",
+      "Bahdok Caverns",
+      "Barbarous Shore",
+      "Dejarin Estate",
+      "Jahai Bluffs",
+      "Turai's Procession"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 100,
+      "cold": 112,
+      "earth": 112,
+      "fire": 112,
+      "lightning": 112,
+      "piercing": 100,
+      "slashing": 100
+    },
+    "creature": "Elemental",
+    "fleshy": false,
+    "weak_to": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Aftershock"
+      },
+      {
+        "name": "Armor of Earth"
+      },
+      {
+        "name": "Ebon Hawk"
+      },
+      {
+        "name": "Sandstorm"
+      },
+      {
+        "name": "Stoning"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Stone_Shard_Crag"
+  }
+}

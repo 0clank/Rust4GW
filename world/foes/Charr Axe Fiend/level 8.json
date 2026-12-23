@@ -1,0 +1,103 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Charr Axe Fiend",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [8, 23],
+      [10, null],
+      [12, null],
+      [14, null],
+      [16, 23],
+      [20, 23]
+    ],
+    "maps": [
+      "Diessa Lowlands",
+      "Dragon's Gullet",
+      "Eastern Frontier",
+      "Flame Temple Corridor",
+      "Forsaken Tunnels",
+      "Ice Cliff Chasms",
+      "Nolani Academy",
+      "Norrhart Domains",
+      "Ruins of Surmia",
+      "The Great Northern Wall",
+      "The Northlands",
+      "The Rise of the White Mantle"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 73,
+      "cold": 53,
+      "earth": 53,
+      "fire": 53,
+      "lightning": 53,
+      "piercing": 73,
+      "slashing": 73
+    },
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "note": "With the second profession elementalist. The armor is that at level 8.",
+    "skills": [
+      {
+        "name": "Cyclone Axe",
+        "only": "Ascalon, Forsaken Tunnels"
+      },
+      {
+        "name": "Eviscerate",
+        "only": "Ascalon, Forsaken Tunnels; hard mode"
+      },
+      {
+        "name": "Frenzy",
+        "only": "Ascalon, Forsaken Tunnels; normal mode, not at level 10"
+      },
+      {
+        "name": "Cyclone Axe",
+        "only": "Rise of The White Mantle"
+      },
+      {
+        "name": "Frenzy",
+        "only": "Rise of The White Mantle"
+      },
+      {
+        "name": "Sprint",
+        "only": "Rise of The White Mantle"
+      },
+      {
+        "name": "Triple Chop",
+        "only": "Rise of The White Mantle"
+      },
+      {
+        "name": "Dismember",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Disrupting Chop",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Executioner's Strike",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Lion's Comfort",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Primal Rage",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Shock",
+        "only": "during hard mode Titan quests"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Charr_Axe_Fiend"
+  }
+}

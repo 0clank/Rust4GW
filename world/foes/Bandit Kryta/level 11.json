@@ -1,0 +1,147 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Bandit (Kryta)",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [11, 24]
+    ],
+    "maps": [
+      "Kessex Peak"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Human",
+    "note": "With the second profession monk or necromancer or mesmer or elementalist or assassin or ritualist.",
+    "skills": [
+      {
+        "name": "Cleave",
+        "only": "Villainy of Galrath; hard mode"
+      },
+      {
+        "name": "Healing Signet",
+        "only": "Villainy of Galrath"
+      },
+      {
+        "name": "Cure Hex",
+        "only": "Healer's Boon /"
+      },
+      {
+        "name": "Dwayna's Kiss",
+        "only": "Healer's Boon /"
+      },
+      {
+        "name": "Infuse Health",
+        "only": "Healer's Boon /"
+      },
+      {
+        "name": "Healer's Boon",
+        "only": "Healer's Boon /"
+      },
+      {
+        "name": "Heal Party",
+        "only": "Healer's Boon /"
+      },
+      {
+        "name": "Patient Spirit",
+        "only": "Healer's Boon /"
+      },
+      {
+        "name": "Channeling",
+        "only": "Healer's Boon /"
+      },
+      {
+        "name": "Power Drain",
+        "only": "Healer's Boon /"
+      },
+      {
+        "name": "Backfire",
+        "only": "Visions of Regret /"
+      },
+      {
+        "name": "Diversion",
+        "only": "Visions of Regret /"
+      },
+      {
+        "name": "Drain Enchantment",
+        "only": "Visions of Regret /"
+      },
+      {
+        "name": "Empathy",
+        "only": "Visions of Regret /"
+      },
+      {
+        "name": "Mantra of Concentration",
+        "only": "Visions of Regret /"
+      },
+      {
+        "name": "Power Drain",
+        "only": "Visions of Regret /"
+      },
+      {
+        "name": "Visions of Regret",
+        "only": "Visions of Regret /"
+      },
+      {
+        "name": "Flesh of My Flesh",
+        "only": "Visions of Regret /"
+      },
+      {
+        "name": "Faintheartedness",
+        "only": "Lingering Curse /"
+      },
+      {
+        "name": "Lingering Curse",
+        "only": "Lingering Curse /"
+      },
+      {
+        "name": "Rend Enchantments",
+        "only": "Lingering Curse /"
+      },
+      {
+        "name": "Suffering",
+        "only": "Lingering Curse /"
+      },
+      {
+        "name": "Glyph of Lesser Energy",
+        "only": "Lingering Curse /"
+      },
+      {
+        "name": "Grasping Earth",
+        "only": "Lingering Curse /"
+      },
+      {
+        "name": "Ward Against Foes",
+        "only": "Lingering Curse /"
+      },
+      {
+        "name": "Critical Strike",
+        "only": "Way of the Assassin"
+      },
+      {
+        "name": "Death Blossom",
+        "only": "Way of the Assassin"
+      },
+      {
+        "name": "Jagged Strike",
+        "only": "Way of the Assassin"
+      },
+      {
+        "name": "Fox Fangs",
+        "only": "Way of the Assassin"
+      },
+      {
+        "name": "Way of the Assassin",
+        "only": "Way of the Assassin"
+      },
+      {
+        "name": "Resurrection Signet",
+        "only": "Way of the Assassin"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Bandit_(Kryta)"
+  }
+}

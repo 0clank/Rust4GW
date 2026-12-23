@@ -1,0 +1,90 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Corsair Admiral",
+    "model": null,
+    "profession": "paragon",
+    "levels": [
+      [20, 26],
+      [23, 26],
+      [24, 26]
+    ],
+    "maps": [
+      "Barbarous Shore",
+      "Bukdek Byway",
+      "Dajkah Inlet",
+      "Kaineng Center",
+      "Kilroy's Punchout Tournament",
+      "Marga Coast",
+      "Moddok Crevice",
+      "The Floodplain of Mahnkelon"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 97
+    },
+    "creature": "Human",
+    "note": "With the second profession monk. The armor is that at level 23.",
+    "skills": [
+      {
+        "name": "\"Go for the Eyes!\""
+      },
+      {
+        "name": "\"Stand Your Ground!\""
+      },
+      {
+        "name": "Crippling Anthem"
+      },
+      {
+        "name": "Disrupting Throw"
+      },
+      {
+        "name": "Harrier's Toss"
+      },
+      {
+        "name": "Leader's Comfort"
+      },
+      {
+        "name": "Spear of Lightning"
+      },
+      {
+        "name": "Corsair's Net"
+      },
+      {
+        "name": "Purge Signet",
+        "only": "Winds of Change"
+      },
+      {
+        "name": "Anthem of Envy",
+        "only": "Winds of Change"
+      },
+      {
+        "name": "Barbed Spear",
+        "only": "Winds of Change"
+      },
+      {
+        "name": "Blazing Spear",
+        "only": "Winds of Change"
+      },
+      {
+        "name": "Focused Anger",
+        "only": "Winds of Change"
+      },
+      {
+        "name": "Merciless Spear",
+        "only": "Winds of Change"
+      },
+      {
+        "name": "Spear of Redemption",
+        "only": "Winds of Change"
+      },
+      {
+        "name": "Corsair's Net",
+        "only": "Winds of Change"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Corsair_Admiral"
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Temple Guardian",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Tahnnakai Temple"
+    ],
+    "attributes": {
+      "Fire Magic": 15
+    },
+    "hard_attributes": {
+      "Fire Magic": 20
+    },
+    "armor": {
+      "blunt": 60,
+      "cold": 60,
+      "earth": 100,
+      "fire": 100,
+      "lightning": 100,
+      "piercing": 100,
+      "slashing": 100
+    },
+    "creature": "Elemental",
+    "fleshy": false,
+    "weak_to": [
+      "blunt",
+      "cold"
+    ],
+    "skills": [
+      {
+        "name": "Breath of Fire"
+      },
+      {
+        "name": "Bed of Coals"
+      },
+      {
+        "name": "Double Dragon"
+      },
+      {
+        "name": "Smoldering Embers"
+      },
+      {
+        "name": "Stun on Critical Hit"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Temple_Guardian"
+  }
+}

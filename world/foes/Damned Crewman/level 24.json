@@ -1,0 +1,46 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Damned Crewman",
+    "model": null,
+    "profession": "ritualist",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Shards of Orr"
+    ],
+    "attributes": {
+      "Communing": 15
+    },
+    "hard_attributes": {
+      "Channeling Magic": 20,
+      "Communing": 20
+    },
+    "armor": {},
+    "creature": "Ghost",
+    "fleshy": false,
+    "weak_to": [
+      "holy"
+    ],
+    "skills": [
+      {
+        "name": "Anguish"
+      },
+      {
+        "name": "Clamor of Souls"
+      },
+      {
+        "name": "Destruction"
+      },
+      {
+        "name": "Gaze from Beyond"
+      },
+      {
+        "name": "Pain"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Damned_Crewman"
+  }
+}

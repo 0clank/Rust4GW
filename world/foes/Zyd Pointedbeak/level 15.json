@@ -1,0 +1,43 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Zyd Pointedbeak",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [15, 28]
+    ],
+    "maps": [
+      "Stingray Strand"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Smiting Prayers": 20
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Tengu",
+    "skills": [
+      {
+        "name": "Healing Breeze"
+      },
+      {
+        "name": "Holy Strike"
+      },
+      {
+        "name": "Mend Ailment"
+      },
+      {
+        "name": "Purge Conditions"
+      },
+      {
+        "name": "Smite"
+      },
+      {
+        "name": "Vigorous Spirit"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Zyd_Pointedbeak"
+  }
+}

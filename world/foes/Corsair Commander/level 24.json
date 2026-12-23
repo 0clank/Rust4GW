@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Corsair Commander",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [24, null]
+    ],
+    "maps": [
+      "Dajkah Inlet"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Guardian"
+      },
+      {
+        "name": "Mending Touch"
+      },
+      {
+        "name": "Protective Spirit"
+      },
+      {
+        "name": "Reversal of Fortune"
+      },
+      {
+        "name": "Zealous Benediction"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Corsair_Commander_(monk)"
+  }
+}

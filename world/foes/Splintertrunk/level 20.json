@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Splintertrunk",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [20, 29]
+    ],
+    "maps": [
+      "Ettin's Back"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Plant",
+    "skills": [
+      {
+        "name": "Blessed Signet"
+      },
+      {
+        "name": "Guardian"
+      },
+      {
+        "name": "Orison of Healing"
+      },
+      {
+        "name": "Protective Bond"
+      },
+      {
+        "name": "Restore Life"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Splintertrunk"
+  }
+}

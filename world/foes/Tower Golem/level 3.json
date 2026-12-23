@@ -1,0 +1,25 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Tower Golem",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [3, null]
+    ],
+    "maps": [
+      "Wizard's Folly"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Enchanted armor",
+    "fleshy": false,
+    "weak_to": [
+      "lightning"
+    ],
+    "skills": [],
+    "source": "https://wiki.guildwars.com/wiki/Tower_Golem"
+  }
+}

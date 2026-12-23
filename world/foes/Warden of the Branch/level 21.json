@@ -1,0 +1,56 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Warden of the Branch",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [21, 26]
+    ],
+    "maps": [
+      "Arborstone",
+      "Drazach Thicket",
+      "Ferndale",
+      "Melandru's Hope",
+      "Morostav Trail",
+      "Morostav Trail (Winds of Change)",
+      "The Eternal Grove"
+    ],
+    "attributes": {
+      "Beast Mastery": 9,
+      "Wilderness Survival": 13
+    },
+    "hard_attributes": {
+      "Beast Mastery": 16,
+      "Wilderness Survival": 20
+    },
+    "armor": {
+      "blunt": 73,
+      "cold": 103,
+      "earth": 103,
+      "fire": 103,
+      "lightning": 103,
+      "piercing": 73,
+      "slashing": 73
+    },
+    "creature": "Warden",
+    "weak_to": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Barbed Trap"
+      },
+      {
+        "name": "Brambles"
+      },
+      {
+        "name": "Lacerate"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Warden_of_the_Branch"
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Tyrannus",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Alcazia Tangle",
+      "Sparkfly Swamp"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 104
+    },
+    "creature": "Dinosaur",
+    "skills": [
+      {
+        "name": "Crippling Slash"
+      },
+      {
+        "name": "Enraging Charge"
+      },
+      {
+        "name": "Gash"
+      },
+      {
+        "name": "Leviathan's Sweep"
+      },
+      {
+        "name": "Power Attack"
+      },
+      {
+        "name": "Chomp"
+      },
+      {
+        "name": "Stun Immunity"
+      },
+      {
+        "name": "Twisting Jaws"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Tyrannus"
+  }
+}

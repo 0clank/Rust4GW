@@ -9,13 +9,14 @@ use std::fs::{self, File};
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 
-use gw_core::{MapId, ModelId, range};
+use gw_core::{FightMessage, MapId, ModelId, range};
 use gw_data::{FOES, maps};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::entry::{Entry, Ground, Place, Side, Stats, What};
 
+mod areas;
 mod facts;
 mod skills;
 
@@ -206,10 +207,17 @@ pub struct KnownKind {
     pub attributes: BTreeMap<String, u32>,
     pub hard_attributes: BTreeMap<String, u32>,
     /// By kind of damage, or `all`.
-    pub armor: BTreeMap<String, u32>,
+    /// Below 0 is worse than none.
+    pub armor: BTreeMap<String, i32>,
+    /// Bosses of most campaigns hit twice as hard and are twice as fast with their skills.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub boss: bool,
     /// Such as `Undead`. Weapon mods for slaying and some skills go by it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub creature: Option<String>,
+    /// `false` if it cannot bleed, be poisoned or be diseased, and leaves no corpse that can be used. Left out otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fleshy: Option<bool>,
     /// Kinds of damage that hurt it more, and less, than others.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub weak_to: Vec<String>,
@@ -297,6 +305,11 @@ pub struct Numbers {
     pub patrol_speed: Counts,
     /// Distance to the nearest of the party when the first foe around began to fight without being hurt, in steps of 50.
     pub noticed_at: Counts,
+    /// How its attacks on anybody ended: `hit`, `critical`, `failed` or `stopped`. Failed are those that were blocked or missed.
+    pub attacks: Counts,
+    /// Points that the player lost by its normal hits. They depend on the armor and the effects at that moment.
+    pub damage: Counts,
+    pub critical_damage: Counts,
     /// By ID.
     pub skills: BTreeMap<u32, Used>,
 }
@@ -634,6 +647,7 @@ struct World {
     folder: PathBuf,
     foes: Foes,
     levels: Vec<Level>,
+    areas: Vec<areas::Area>,
     /// Those that were changed.
     maps: BTreeMap<u32, (PathBuf, MapFile)>,
     /// Several clients can end their runs at the same time. Unlocked when it is closed.
@@ -655,6 +669,7 @@ impl World {
         }
         Ok(Self {
             folder: folder.into(),
+            areas: areas::read(folder)?,
             foes,
             levels: levels.map_or(Vec::new(), |levels| levels.levels),
             maps: BTreeMap::new(),
@@ -757,12 +772,19 @@ impl World {
 
     /// The name that the sources have, if only one kind of foe fits.
     fn known_name(&self, kind: &Kind) -> Option<String> {
-        let mut names = self
-            .foes
-            .known
+        // Some pages name an area although the foe is only there for a quest, so those that the area lists count more
+        let maps: BTreeSet<_> = kind
+            .stats
             .iter()
-            .filter(|known| known.is(kind))
-            .map(|it| &it.name);
+            .filter_map(|it| it.map_name.as_ref())
+            .collect();
+        let areas = self.areas.iter().filter(|area| maps.contains(&area.name));
+        let listed: BTreeSet<_> = areas
+            .flat_map(|it| it.foes.iter().map(|foe| &foe.name))
+            .collect();
+        let is_listed = |name: &&String| listed.is_empty() || listed.contains(*name);
+        let known = self.foes.known.iter().filter(|known| known.is(kind));
+        let mut names = known.map(|it| &it.name).filter(is_listed);
         let name = names.next()?;
         names.all(|other| other == name).then(|| name.clone())
     }
@@ -772,6 +794,7 @@ impl World {
         let map = seen.map_name.as_ref()?;
         let here = self.foes.known.iter().filter(|known| match known.model {
             Some(model) => model == kind.model,
+            None if kind.name.is_some() => kind.name.as_ref() == Some(&known.name),
             None => known.profession.is_some() && known.profession == kind.profession,
         });
         let levels = here
@@ -855,7 +878,11 @@ fn write(path: &Path, what: &impl Serialize) -> Answer<()> {
     let mut text = serde_json::to_string_pretty(what).map_err(|error| at(path, error))?;
     text = short_lists(&text);
     text.push('\n');
-    write_text(path, &text)
+    // There are thousands of files, and most stay as they are
+    match fs::read_to_string(path) {
+        Ok(old) if old == text => Ok(()),
+        _ => write_text(path, &text),
+    }
 }
 
 fn write_text(path: &Path, text: &str) -> Answer<()> {
@@ -1051,6 +1078,9 @@ impl Numbers {
             (&mut self.speed, new.speed),
             (&mut self.patrol_speed, new.patrol_speed),
             (&mut self.noticed_at, new.noticed_at),
+            (&mut self.attacks, new.attacks),
+            (&mut self.damage, new.damage),
+            (&mut self.critical_damage, new.critical_damage),
         ] {
             for (value, count) in new {
                 *old.entry(value).or_default() += count;
@@ -1220,6 +1250,28 @@ impl Stay {
                 }
             }
             What::Stats { agent, stats } => self.hears_stats(agent, stats),
+            What::Hit {
+                agent,
+                by,
+                id,
+                points,
+                ..
+            } => self.hears_hit(agent, by, id, points),
+            What::Told {
+                agent, target, id, ..
+            } => match id {
+                // Older recordings have the one who was attacked first
+                FightMessage::ATTACK_FAILED => {
+                    let both = [Some(agent), target];
+                    let foe = both.into_iter().flatten();
+                    let mut foe = foe.filter(|it| self.in_sight.contains_key(it));
+                    if let Some(foe) = foe.next() {
+                        self.ends_attack(foe, "failed");
+                    }
+                }
+                FightMessage::ATTACK_STOPPED => self.ends_attack(agent, "stopped"),
+                _ => {}
+            },
             What::Ground(ground) => self.ground = Some(ground),
             What::Casts { agent, skill, name } => self.hears_cast(t, agent, skill, name),
             What::Died { agent } => {
@@ -1272,6 +1324,32 @@ impl Stay {
             if is_first {
                 count(counts, value);
             }
+        }
+    }
+
+    /// Only what weapons do. Skills that ignore armor are told in another way.
+    fn hears_hit(&mut self, agent: u32, by: u32, id: u32, points: Option<i32>) {
+        let is_critical = id == FightMessage::CRITICAL;
+        if !is_critical && id != FightMessage::DAMAGE {
+            return;
+        }
+        self.ends_attack(by, if is_critical { "critical" } else { "hit" });
+        let is_me = self.me == Some(agent);
+        if let Some(foe) = self.in_sight.get(&by).filter(|_| is_me)
+            && let Some(points) = points
+        {
+            let numbers = self.numbers(foe.kind);
+            let damage = match is_critical {
+                true => &mut numbers.critical_damage,
+                false => &mut numbers.damage,
+            };
+            count(damage, -points);
+        }
+    }
+
+    fn ends_attack(&mut self, foe: u32, how: &str) {
+        if let Some(foe) = self.in_sight.get(&foe) {
+            count(&mut self.numbers(foe.kind).attacks, how);
         }
     }
 

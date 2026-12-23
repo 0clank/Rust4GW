@@ -1,0 +1,47 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Warden of the Spirit",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Amatz Basin",
+      "Arborstone",
+      "Drazach Thicket",
+      "Ferndale",
+      "Morostav Trail",
+      "Morostav Trail (Winds of Change)",
+      "Mourning Veil Falls",
+      "The Eternal Grove"
+    ],
+    "attributes": {
+      "Domination Magic": 15
+    },
+    "hard_attributes": {
+      "Domination Magic": 20
+    },
+    "armor": {
+      "all": 60
+    },
+    "creature": "Warden",
+    "skills": [
+      {
+        "name": "Cry of Frustration"
+      },
+      {
+        "name": "Energy Surge"
+      },
+      {
+        "name": "Shatter Enchantment"
+      },
+      {
+        "name": "Shatter Hex"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Warden_of_the_Spirit"
+  }
+}

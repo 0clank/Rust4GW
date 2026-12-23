@@ -1,0 +1,29 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Jade Brotherhood Demolitionist",
+    "model": null,
+    "profession": "assassin",
+    "levels": [
+      [30, 30]
+    ],
+    "maps": [
+      "Kaineng Center",
+      "Seitung Harbor"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 100
+    },
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Jade Brotherhood Bomb"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Jade_Brotherhood_Demolitionist"
+  }
+}

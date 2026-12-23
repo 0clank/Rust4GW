@@ -1,0 +1,43 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "The Pain Eater",
+    "model": null,
+    "profession": "ritualist",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Drazach Thicket"
+    ],
+    "attributes": {
+      "Channeling Magic": 15,
+      "Communing": 15
+    },
+    "hard_attributes": {
+      "Channeling Magic": 20
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Gaki",
+    "skills": [
+      {
+        "name": "Bloodsong"
+      },
+      {
+        "name": "Clamor of Souls"
+      },
+      {
+        "name": "Destruction"
+      },
+      {
+        "name": "Pain"
+      },
+      {
+        "name": "Painful Bond"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/The_Pain_Eater_(boss)"
+  }
+}

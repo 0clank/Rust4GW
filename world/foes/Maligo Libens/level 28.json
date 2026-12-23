@@ -1,0 +1,40 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Maligo Libens",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Hell's Precipice"
+    ],
+    "attributes": {
+      "Blood Magic": 14
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Not specified",
+    "skills": [
+      {
+        "name": "Aura of the Lich"
+      },
+      {
+        "name": "Life Siphon"
+      },
+      {
+        "name": "Shadow Strike"
+      },
+      {
+        "name": "Shadow of Fear"
+      },
+      {
+        "name": "Strip Enchantment"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Maligo_Libens"
+  }
+}

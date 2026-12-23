@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Arbor Bay",
+  "campaign": "Eye of the North",
+  "region": "Tarnished Coast",
+  "type": "Explorable area",
+  "vanquish": 469,
+  "exits": [
+    "Alcazia Tangle",
+    "Riven Earth",
+    "Shards of Orr",
+    "Vlox's Falls"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Arbor_Bay",
+  "foes": [
+    {"name": "Venomweaver", "levels": [[24, 26]], "file": "Venomweaver/level 24.json"},
+    {"name": "Chromatic Drake", "levels": [[20, 26]], "file": "Chromatic Drake/level 20.json"},
+    {"name": "Aggressive Hippopotamus", "levels": [], "only": "Hard mode only", "file": "Aggressive Hippopotamus/level unknown.json"},
+    {"name": "Cloudtouched Simian", "levels": [[20, 26], [24, 26]], "file": "Cloudtouched Simian/level 20.json"},
+    {"name": "Simian Spiritcaller", "levels": [[20, 26], [24, 26]], "file": "Simian Spiritcaller/level 20.json"},
+    {"name": "Redhand Simian", "levels": [[20, 26], [24, 26]], "file": "Redhand Simian/level 20.json"},
+    {"name": "Cryptwing Incubus", "levels": [[20, 26]], "file": "Cryptwing Incubus/level 20.json"},
+    {"name": "Bloodbath Incubus", "levels": [[20, 26]], "file": "Bloodbath Incubus/level 20.json"},
+    {"name": "Bloodthirst Incubus", "levels": [[20, 26]], "file": "Bloodthirst Incubus/level 20.json"},
+    {"name": "Stormcloud Incubus", "levels": [[20, 26]], "file": "Stormcloud Incubus/level 20.json"},
+    {"name": "Krait Neoss", "levels": [[18, 25], [19, 25], [20, 26], [23, 26]], "file": "Krait Neoss/level 18.json"},
+    {"name": "Krait Devouss", "levels": [[20, 26], [23, 26]], "file": "Krait Devouss/level 20.json"},
+    {"name": "Krait Necross", "levels": [[20, 26], [23, 26]], "file": "Krait Necross/level 20.json"},
+    {"name": "Krait Hypnoss", "levels": [[20, 26], [23, 26]], "file": "Krait Hypnoss/level 20.json"},
+    {"name": "Krait Arcanoss", "levels": [[20, 26], [23, 26]], "file": "Krait Arcanoss/level 20.json"},
+    {"name": "Fanged Ayahuasca", "levels": [[20, 26]], "file": "Fanged Ayahuasca/level 20.json"},
+    {"name": "Savage Oakheart", "levels": [[28, 30]], "file": "Savage Oakheart/level 28.json"},
+    {"name": "Wind Rider", "levels": [[20, 26]], "file": "Wind Rider/level 12.json"},
+    {"name": "Flannuss Broadwing", "levels": [[28, 30]], "boss": true, "file": "Flannuss Broadwing/level 28.json"},
+    {"name": "Alitta Guilebloom", "levels": [[28, 30]], "boss": true, "file": "Alitta Guilebloom/level 28.json"}
+  ]
+}

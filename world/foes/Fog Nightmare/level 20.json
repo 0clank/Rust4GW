@@ -1,0 +1,61 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Fog Nightmare",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Kessex Peak",
+      "Majesty's Rest",
+      "North Kryta Province",
+      "Riverside Province",
+      "Talmark Wilderness",
+      "Talmark Wilderness (War in Kryta)",
+      "The Black Curtain"
+    ],
+    "attributes": {
+      "Blood Magic": 11,
+      "Death Magic": 15
+    },
+    "hard_attributes": {
+      "Blood Magic": 18,
+      "Death Magic": 20
+    },
+    "armor": {
+      "blunt": 100,
+      "cold": 60,
+      "earth": 60,
+      "fire": 60,
+      "lightning": 60,
+      "piercing": 100,
+      "slashing": 100
+    },
+    "creature": "Nightmare",
+    "fleshy": false,
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Dark Aura"
+      },
+      {
+        "name": "Grenth's Balance",
+        "only": "hard mode"
+      },
+      {
+        "name": "Mark of Subversion"
+      },
+      {
+        "name": "Touch of Agony"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Fog_Nightmare"
+  }
+}

@@ -16,6 +16,7 @@
     "armor": {
       "all": 33
     },
+    "creature": "Insect",
     "skills": [
       {
         "name": "Deathly Swarm"

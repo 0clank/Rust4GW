@@ -1,0 +1,15 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Domain of Anguish",
+  "campaign": "Nightfall",
+  "region": "Realm of Torment",
+  "type": "Explorable area",
+  "exits": [
+    "Gate of Anguish"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Domain_of_Anguish",
+  "foes": [
+    {"name": "Dhuum", "levels": [], "file": "Dhuum/level 30.json"}
+  ]
+}

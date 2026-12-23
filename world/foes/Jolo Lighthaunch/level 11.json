@@ -1,0 +1,37 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Jolo Lighthaunch",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [11, 27]
+    ],
+    "maps": [
+      "Anvil Rock",
+      "Borlis Pass",
+      "Deldrimor Bowl"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Centaur",
+    "skills": [
+      {
+        "name": "Healing Breeze"
+      },
+      {
+        "name": "Mend Ailment"
+      },
+      {
+        "name": "Purge Conditions"
+      },
+      {
+        "name": "Vigorous Spirit"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Jolo_Lighthaunch"
+  }
+}

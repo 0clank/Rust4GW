@@ -1,0 +1,51 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Shiro'ken Monk",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [24, 30],
+      [28, 30]
+    ],
+    "maps": [
+      "Domain of Fear",
+      "Gate of Madness",
+      "Raisu Palace",
+      "Sunjiang District",
+      "Sunjiang District (Winds of Change)",
+      "Vizunah Square"
+    ],
+    "attributes": {
+      "Protection Prayers": 16
+    },
+    "hard_attributes": {},
+    "armor": {
+      "all": 84
+    },
+    "creature": "Shiro'ken",
+    "note": "The armor is that at level 28.",
+    "skills": [
+      {
+        "name": "Divine Intervention"
+      },
+      {
+        "name": "Reverse Hex"
+      },
+      {
+        "name": "Shield Guardian"
+      },
+      {
+        "name": "Spell Breaker"
+      },
+      {
+        "name": "Spell Shield"
+      },
+      {
+        "name": "Song of the Mists"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Shiro'ken_Monk"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Tarom Rockbreaker",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [7, 26]
+    ],
+    "maps": [
+      "Plains of Jarin"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Mandragor",
+    "skills": [
+      {
+        "name": "Burst of Aggression"
+      },
+      {
+        "name": "Wild Blow"
+      },
+      {
+        "name": "Natural Resistance"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Tarom_Rockbreaker"
+  }
+}

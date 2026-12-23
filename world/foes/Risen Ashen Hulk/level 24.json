@@ -1,0 +1,87 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Risen Ashen Hulk",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [24, 26],
+      [28, 30]
+    ],
+    "maps": [
+      "Dragon's Gullet",
+      "Eastern Frontier",
+      "Gate of Madness",
+      "Hell's Precipice",
+      "Mineral Springs"
+    ],
+    "attributes": {
+      "Blood Magic": 13,
+      "Curses": 10,
+      "Death Magic": 16,
+      "Soul Reaping": 16
+    },
+    "hard_attributes": {
+      "Death Magic": 20,
+      "Soul Reaping": 20
+    },
+    "armor": {
+      "blunt": 83,
+      "cold": 63,
+      "earth": 83,
+      "fire": 123,
+      "lightning": 83,
+      "piercing": 83,
+      "slashing": 83
+    },
+    "weak_to": [
+      "cold"
+    ],
+    "resists": [
+      "fire"
+    ],
+    "note": "The armor is that at level 28.",
+    "skills": [
+      {
+        "name": "Aura of the Lich"
+      },
+      {
+        "name": "Shadow of Fear"
+      },
+      {
+        "name": "Shadow Strike"
+      },
+      {
+        "name": "Strip Enchantment"
+      },
+      {
+        "name": "Stun Immunity"
+      },
+      {
+        "name": "Titans get plus Health regen and set enemies on fire each time he is hit."
+      },
+      {
+        "name": "Animate Bone Minions",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Jagged Bones",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Plague Touch",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Soul Barbs",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Verata's Aura",
+        "only": "during hard mode Titan quests"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Risen_Ashen_Hulk"
+  }
+}

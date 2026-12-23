@@ -1,0 +1,37 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Grech Trundle",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [18, 28]
+    ],
+    "maps": [
+      "The Wilds"
+    ],
+    "attributes": {
+      "Blood Magic": 20
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Scarab",
+    "skills": [
+      {
+        "name": "Deathly Swarm"
+      },
+      {
+        "name": "Life Siphon"
+      },
+      {
+        "name": "Mark of Subversion"
+      },
+      {
+        "name": "Soul Feast"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Grech_Trundle"
+  }
+}

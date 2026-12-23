@@ -1,0 +1,42 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Facet of Existence",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Riven Earth",
+      "Varajar Fells"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Facet",
+    "skills": [
+      {
+        "name": "Contemplation of Purity"
+      },
+      {
+        "name": "Guardian"
+      },
+      {
+        "name": "Reversal of Fortune"
+      },
+      {
+        "name": "Shield of Regeneration"
+      },
+      {
+        "name": "Spirit Bond"
+      },
+      {
+        "name": "Watchful Healing"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Facet_of_Existence"
+  }
+}

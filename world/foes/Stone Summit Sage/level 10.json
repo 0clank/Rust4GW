@@ -1,0 +1,86 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Stone Summit Sage",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [10, 24],
+      [24, 26]
+    ],
+    "maps": [
+      "Anvil Rock",
+      "Attack on Jalis's Camp",
+      "Bjora Marches",
+      "Borlis Pass",
+      "Drakkar Lake",
+      "Iron Horse Mine",
+      "Lornar's Pass",
+      "Norrhart Domains",
+      "The Frost Gate",
+      "Traveler's Vale",
+      "Vloxen Excavations"
+    ],
+    "attributes": {
+      "Domination Magic": 10,
+      "Illusion Magic": 15
+    },
+    "hard_attributes": {
+      "Domination Magic": 20,
+      "Illusion Magic": 19
+    },
+    "armor": {
+      "all": 71
+    },
+    "creature": "Dwarf",
+    "note": "The armor is that at level 24.",
+    "skills": [
+      {
+        "name": "Channeling",
+        "only": "Prophecies"
+      },
+      {
+        "name": "Crippling Anguish",
+        "only": "Prophecies; hard mode"
+      },
+      {
+        "name": "Empathy",
+        "only": "Prophecies"
+      },
+      {
+        "name": "Illusion of Haste",
+        "only": "Prophecies"
+      },
+      {
+        "name": "Shatter Enchantment",
+        "only": "Prophecies"
+      },
+      {
+        "name": "Clumsiness",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Crippling Anguish",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Discharge Enchantment",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Ether Feast",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Images of Remorse",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Power Drain",
+        "only": "Eye of the North"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Stone_Summit_Sage"
+  }
+}

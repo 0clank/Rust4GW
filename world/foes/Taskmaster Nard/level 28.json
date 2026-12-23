@@ -1,0 +1,46 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Taskmaster Nard",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [28, null]
+    ],
+    "maps": [
+      "Attack on Jalis's Camp"
+    ],
+    "attributes": {
+      "Death Magic": 16
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Dwarf",
+    "skills": [
+      {
+        "name": "Animate Bone Minions"
+      },
+      {
+        "name": "Animate Shambling Horror"
+      },
+      {
+        "name": "Death Nova"
+      },
+      {
+        "name": "Deathly Swarm"
+      },
+      {
+        "name": "Jagged Bones"
+      },
+      {
+        "name": "Signet of Lost Souls"
+      },
+      {
+        "name": "Taste of Death"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Taskmaster_Nard"
+  }
+}

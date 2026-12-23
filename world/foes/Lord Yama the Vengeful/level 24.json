@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Lord Yama the Vengeful",
+    "model": null,
+    "profession": "dervish",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "The Floodplain of Mahnkelon"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Chilling Victory"
+      },
+      {
+        "name": "Grenth's Fingers"
+      },
+      {
+        "name": "Grenth's Grasp"
+      },
+      {
+        "name": "Test of Faith"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Lord_Yama_the_Vengeful"
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Kournan Zealot",
+    "model": null,
+    "profession": "dervish",
+    "levels": [
+      [16, 25],
+      [20, 26]
+    ],
+    "maps": [
+      "Arkjok Ward",
+      "Bahdok Caverns",
+      "Cliffs of Dohjok",
+      "Consulate Docks",
+      "Dejarin Estate",
+      "Forum Highlands",
+      "Jahai Bluffs",
+      "Kilroy's Punchout Tournament",
+      "Kodonur Crossroads",
+      "Marga Coast",
+      "Pogahn Passage",
+      "Rilohn Refuge",
+      "Sunward Marches",
+      "The Floodplain of Mahnkelon",
+      "The Mirror of Lyss",
+      "Turai's Procession",
+      "Vehtendi Valley",
+      "Venta Cemetery",
+      "Yatendi Canyons"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 70
+    },
+    "creature": "Human",
+    "note": "The armor is that at level 20.",
+    "skills": [
+      {
+        "name": "Armor of Sanctity"
+      },
+      {
+        "name": "Eremite's Attack"
+      },
+      {
+        "name": "Pious Renewal",
+        "only": "level 20 and above only"
+      },
+      {
+        "name": "Veil of Thorns"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Kournan_Zealot"
+  }
+}

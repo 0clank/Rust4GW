@@ -1,0 +1,41 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Chazek Plague Herder",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Unwaking Waters"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Complicate"
+      },
+      {
+        "name": "Ether Feast"
+      },
+      {
+        "name": "Feedback"
+      },
+      {
+        "name": "Mind Wrack"
+      },
+      {
+        "name": "Power Spike"
+      },
+      {
+        "name": "Psychic Instability"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Chazek_Plague_Herder"
+  }
+}

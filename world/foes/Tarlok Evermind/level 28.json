@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Tarlok Evermind",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Ferndale"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Dredge",
+    "skills": [
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Bed of Coals"
+      },
+      {
+        "name": "Energy Boon"
+      },
+      {
+        "name": "Fireball"
+      },
+      {
+        "name": "Teinai's Heat"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Tarlok_Evermind"
+  }
+}

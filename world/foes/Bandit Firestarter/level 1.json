@@ -1,0 +1,46 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Bandit Firestarter",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [1, null],
+      [15, null]
+    ],
+    "maps": [
+      "Green Hills County",
+      "Lakeside County",
+      "Lakeside County: 1070 AE",
+      "Regent Valley (pre-Searing)",
+      "Wizard's Folly"
+    ],
+    "attributes": {
+      "Fire Magic": 0
+    },
+    "hard_attributes": {},
+    "armor": {
+      "all": 2
+    },
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Flare"
+      },
+      {
+        "name": "Flare",
+        "only": "during Annihilator 2: Searing Day"
+      },
+      {
+        "name": "Mark of Rodgort",
+        "only": "during Annihilator 2: Searing Day"
+      },
+      {
+        "name": "Phoenix",
+        "only": "during Annihilator 2: Searing Day"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Bandit_Firestarter"
+  }
+}

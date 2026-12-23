@@ -1,0 +1,48 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Forsaken Horseman",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [24, null]
+    ],
+    "maps": [
+      "Tunnels of the Forsaken"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Ghost",
+    "fleshy": false,
+    "weak_to": [
+      "holy"
+    ],
+    "skills": [
+      {
+        "name": "Barrage",
+        "only": "on level 2 of Tunnels of the Forsaken"
+      },
+      {
+        "name": "Dual Shot"
+      },
+      {
+        "name": "Hunter's Shot"
+      },
+      {
+        "name": "Kindle Arrows"
+      },
+      {
+        "name": "Power Shot"
+      },
+      {
+        "name": "Savage Shot"
+      },
+      {
+        "name": "Troll Unguent"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Forsaken_Horseman"
+  }
+}

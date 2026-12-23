@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Yakun Trueshot",
+    "model": null,
+    "profession": "paragon",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Moddok Crevice"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Insect",
+    "skills": [
+      {
+        "name": "Anthem of Envy"
+      },
+      {
+        "name": "Cruel Spear"
+      },
+      {
+        "name": "Harrier's Toss"
+      },
+      {
+        "name": "Vicious Attack"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Yakun_Trueshot"
+  }
+}

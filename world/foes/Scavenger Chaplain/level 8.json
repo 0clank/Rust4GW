@@ -1,0 +1,115 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Scavenger Chaplain",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [8, 23]
+    ],
+    "maps": [
+      "Haiju Lagoon (Winds of Change)",
+      "Minister Cho's Estate (Winds of Change)",
+      "Zen Daijun (Winds of Change)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 26
+    },
+    "creature": "Human",
+    "note": "With the second profession mesmer or necromancer.",
+    "skills": [
+      {
+        "name": "Cure Hex",
+        "only": "Healer's Boon"
+      },
+      {
+        "name": "Dwayna's Kiss",
+        "only": "Healer's Boon"
+      },
+      {
+        "name": "Healer's Boon",
+        "only": "Healer's Boon"
+      },
+      {
+        "name": "Heal Party",
+        "only": "Healer's Boon"
+      },
+      {
+        "name": "Patient Spirit",
+        "only": "Healer's Boon"
+      },
+      {
+        "name": "Vigorous Spirit",
+        "only": "Healer's Boon"
+      },
+      {
+        "name": "Leech Signet",
+        "only": "Healer's Boon"
+      },
+      {
+        "name": "Power Drain",
+        "only": "Healer's Boon"
+      },
+      {
+        "name": "Guardian",
+        "only": "Life Sheath"
+      },
+      {
+        "name": "Life Sheath",
+        "only": "Life Sheath"
+      },
+      {
+        "name": "Mend Condition",
+        "only": "Life Sheath"
+      },
+      {
+        "name": "Reverse Hex",
+        "only": "Life Sheath"
+      },
+      {
+        "name": "Shield of Absorption",
+        "only": "Life Sheath"
+      },
+      {
+        "name": "Channeling",
+        "only": "Life Sheath"
+      },
+      {
+        "name": "Drain Enchantment",
+        "only": "Life Sheath"
+      },
+      {
+        "name": "Divine Healing",
+        "only": "Peace and Harmony"
+      },
+      {
+        "name": "Heaven's Delight",
+        "only": "Peace and Harmony"
+      },
+      {
+        "name": "Peace and Harmony",
+        "only": "Peace and Harmony"
+      },
+      {
+        "name": "Reversal of Fortune",
+        "only": "Peace and Harmony"
+      },
+      {
+        "name": "Shielding Hands",
+        "only": "Peace and Harmony"
+      },
+      {
+        "name": "Spirit Bond",
+        "only": "Peace and Harmony"
+      },
+      {
+        "name": "Life Siphon",
+        "only": "Peace and Harmony"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Scavenger_Chaplain"
+  }
+}

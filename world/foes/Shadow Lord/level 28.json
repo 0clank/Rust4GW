@@ -1,0 +1,41 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Shadow Lord",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "The Fissure of Woe",
+      "Tower of Strength (landmark)"
+    ],
+    "attributes": {
+      "Blood Magic": 0,
+      "Curses": 16
+    },
+    "hard_attributes": {
+      "Curses": 20
+    },
+    "armor": {},
+    "creature": "Nightmare",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Consume Corpse"
+      },
+      {
+        "name": "Dark Pact"
+      },
+      {
+        "name": "Mark of Pain"
+      },
+      {
+        "name": "Spiteful Spirit"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Shadow_Lord"
+  }
+}

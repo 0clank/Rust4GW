@@ -1,0 +1,161 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Afflicted Warrior",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [14, 24],
+      [20, 26],
+      [24, 26],
+      [26, 26]
+    ],
+    "maps": [
+      "Bukdek Byway",
+      "Dragon's Throat",
+      "Gyala Hatchery",
+      "Haiju Lagoon",
+      "Jaya Bluffs",
+      "Minister Cho's Estate",
+      "Morostav Trail",
+      "Pongmei Valley",
+      "Rhea's Crater",
+      "Shadow's Passage",
+      "Shenzun Tunnels",
+      "Silent Surf",
+      "Sunjiang District",
+      "Tahnnakai Temple",
+      "The Eternal Grove",
+      "The Undercity",
+      "Unwaking Waters",
+      "Vizunah Square",
+      "Zen Daijun"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 100,
+      "cold": 80,
+      "earth": 80,
+      "fire": 80,
+      "lightning": 80,
+      "piercing": 100,
+      "slashing": 100
+    },
+    "creature": "Afflicted",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "note": "With the second profession elementalist. The armor is that at level 20.",
+    "skills": [
+      {
+        "name": "Auspicious Blow",
+        "only": "level 14"
+      },
+      {
+        "name": "Enraged Smash",
+        "only": "level 14; hard mode"
+      },
+      {
+        "name": "Frenzy",
+        "only": "level 14"
+      },
+      {
+        "name": "Afflicted Soul Explosion",
+        "only": "level 14"
+      },
+      {
+        "name": "\"On Your Knees!\"",
+        "only": "level 20 and above"
+      },
+      {
+        "name": "Auspicious Blow",
+        "only": "level 20 and above"
+      },
+      {
+        "name": "Endure Pain",
+        "only": "level 20 and above"
+      },
+      {
+        "name": "Enraged Smash",
+        "only": "level 20 and above"
+      },
+      {
+        "name": "Frenzy",
+        "only": "level 20 and above"
+      },
+      {
+        "name": "Afflicted Soul Explosion",
+        "only": "level 20 and above"
+      },
+      {
+        "name": "\"I Will Avenge You!\"",
+        "only": "Backbreaker"
+      },
+      {
+        "name": "Backbreaker",
+        "only": "Backbreaker"
+      },
+      {
+        "name": "Berserker Stance",
+        "only": "Backbreaker"
+      },
+      {
+        "name": "Crushing Blow",
+        "only": "Backbreaker"
+      },
+      {
+        "name": "Endure Pain",
+        "only": "Backbreaker"
+      },
+      {
+        "name": "Enraging Charge",
+        "only": "Backbreaker"
+      },
+      {
+        "name": "Lion's Comfort",
+        "only": "Backbreaker"
+      },
+      {
+        "name": "Unbalancing Soul Explosion",
+        "only": "Backbreaker"
+      },
+      {
+        "name": "\"I Will Avenge You!\"",
+        "only": "Earth Shaker"
+      },
+      {
+        "name": "Crude Swing",
+        "only": "Earth Shaker"
+      },
+      {
+        "name": "Earth Shaker",
+        "only": "Earth Shaker"
+      },
+      {
+        "name": "Endure Pain",
+        "only": "Earth Shaker"
+      },
+      {
+        "name": "Lion's Comfort",
+        "only": "Earth Shaker"
+      },
+      {
+        "name": "Aftershock",
+        "only": "Earth Shaker"
+      },
+      {
+        "name": "Grasping Earth",
+        "only": "Earth Shaker"
+      },
+      {
+        "name": "Unbalancing Soul Explosion",
+        "only": "Earth Shaker"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Afflicted_Warrior"
+  }
+}

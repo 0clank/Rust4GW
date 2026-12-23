@@ -1,0 +1,49 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Enchanted Brambles",
+    "model": null,
+    "profession": "dervish",
+    "levels": [
+      [22, 26]
+    ],
+    "maps": [
+      "Dzagonur Bastion",
+      "Garden of Seborhin",
+      "Holdings of Chokhin",
+      "The Hidden City of Ahdashim",
+      "The Mirror of Lyss",
+      "Vehjin Mines",
+      "Vehtendi Valley"
+    ],
+    "attributes": {
+      "Earth Prayers": 14
+    },
+    "hard_attributes": {
+      "Earth Prayers": 20
+    },
+    "armor": {
+      "all": 76
+    },
+    "creature": "Plant",
+    "skills": [
+      {
+        "name": "Aura of Thorns"
+      },
+      {
+        "name": "Crippling Sweep"
+      },
+      {
+        "name": "Ebon Dust Aura"
+      },
+      {
+        "name": "Irresistible Sweep"
+      },
+      {
+        "name": "Staggering Force"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Enchanted_Brambles"
+  }
+}

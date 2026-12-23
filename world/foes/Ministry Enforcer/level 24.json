@@ -1,0 +1,113 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Ministry Enforcer",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Altrumm Ruins",
+      "Bukdek Byway (Winds of Change)",
+      "Jaya Bluffs",
+      "Kinya Province",
+      "Kinya Province (Winds of Change)",
+      "Morostav Trail",
+      "Mourning Veil Falls",
+      "Nahpui Quarter",
+      "Shadow's Passage (Winds of Change)",
+      "Shenzun Tunnels (Winds of Change)",
+      "Silent Surf",
+      "Sunjiang District (Winds of Change)",
+      "Tahnnakai Temple (Winds of Change)",
+      "The Final Confrontation",
+      "The Undercity (Winds of Change)",
+      "Tsumei Village",
+      "Wajjun Bazaar",
+      "Xaquang Skyway"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 128,
+      "cold": 108,
+      "earth": 108,
+      "fire": 108,
+      "lightning": 108,
+      "piercing": 128,
+      "slashing": 128
+    },
+    "creature": "Human",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "note": "With the second profession elementalist or assassin.",
+    "skills": [
+      {
+        "name": "Flail",
+        "only": "Hundred Blades /"
+      },
+      {
+        "name": "Gash",
+        "only": "Hundred Blades /"
+      },
+      {
+        "name": "Hundred Blades",
+        "only": "Hundred Blades /"
+      },
+      {
+        "name": "Sever Artery",
+        "only": "Hundred Blades /"
+      },
+      {
+        "name": "Sun and Moon Slash",
+        "only": "Hundred Blades /"
+      },
+      {
+        "name": "Rush",
+        "only": "Hundred Blades /"
+      },
+      {
+        "name": "Death's Charge",
+        "only": "Hundred Blades /"
+      },
+      {
+        "name": "Shadow Refuge",
+        "only": "Hundred Blades /"
+      },
+      {
+        "name": "Axe Rake",
+        "only": "Triple Chop /"
+      },
+      {
+        "name": "Cyclone Axe",
+        "only": "Triple Chop /"
+      },
+      {
+        "name": "Dismember",
+        "only": "Triple Chop /"
+      },
+      {
+        "name": "Disrupting Chop",
+        "only": "Triple Chop /"
+      },
+      {
+        "name": "Penetrating Chop",
+        "only": "Triple Chop /"
+      },
+      {
+        "name": "Triple Chop",
+        "only": "Triple Chop /"
+      },
+      {
+        "name": "Lightning Touch",
+        "only": "Triple Chop /"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Ministry_Enforcer"
+  }
+}

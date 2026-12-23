@@ -1,0 +1,61 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Sand Giant",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [22, 26]
+    ],
+    "maps": [
+      "The Arid Sea",
+      "The Scar",
+      "Thirsty River",
+      "Vulture Drifts"
+    ],
+    "attributes": {
+      "Death Magic": 11
+    },
+    "hard_attributes": {
+      "Soul Reaping": 20
+    },
+    "armor": {
+      "blunt": 106,
+      "cold": 86,
+      "earth": 86,
+      "fire": 86,
+      "lightning": 86,
+      "piercing": 106,
+      "slashing": 106
+    },
+    "creature": "Giant",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Plague Touch"
+      },
+      {
+        "name": "Signet of Agony"
+      },
+      {
+        "name": "Vampiric Touch",
+        "only": "hard mode"
+      },
+      {
+        "name": "Vile Touch"
+      },
+      {
+        "name": "Giant Stomp"
+      },
+      {
+        "name": "Stun Immunity"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Sand_Giant"
+  }
+}

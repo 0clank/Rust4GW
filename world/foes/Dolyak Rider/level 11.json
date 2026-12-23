@@ -1,0 +1,52 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Dolyak Rider",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [11, 24]
+    ],
+    "maps": [
+      "Anvil Rock",
+      "Borlis Pass",
+      "Iron Horse Mine",
+      "Lornar's Pass",
+      "The Frost Gate"
+    ],
+    "attributes": {
+      "Protection Prayers": 10
+    },
+    "hard_attributes": {},
+    "armor": {
+      "all": 34
+    },
+    "creature": "Dolyak",
+    "skills": [
+      {
+        "name": "Banish"
+      },
+      {
+        "name": "Heal Other"
+      },
+      {
+        "name": "Mark of Protection",
+        "only": "hard mode"
+      },
+      {
+        "name": "Remove Hex"
+      },
+      {
+        "name": "Shielding Hands"
+      },
+      {
+        "name": "Strength of Honor"
+      },
+      {
+        "name": "Stun Immunity"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Dolyak_Rider"
+  }
+}

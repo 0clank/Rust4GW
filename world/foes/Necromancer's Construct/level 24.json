@@ -1,0 +1,44 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Necromancer's Construct",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Sunjiang District",
+      "Sunjiang District (Winds of Change)"
+    ],
+    "attributes": {
+      "Curses": 15
+    },
+    "hard_attributes": {
+      "Blood Magic": 20,
+      "Curses": 20
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Shiro'ken",
+    "skills": [
+      {
+        "name": "Life Siphon"
+      },
+      {
+        "name": "Mark of Pain"
+      },
+      {
+        "name": "Soul Bind"
+      },
+      {
+        "name": "Suffering"
+      },
+      {
+        "name": "Song of the Mists"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Necromancer's_Construct"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Chahbek Village",
+  "campaign": "Nightfall",
+  "region": "Istan",
+  "type": "Cooperative",
+  "source": "https://wiki.guildwars.com/wiki/Chahbek_Village",
+  "foes": [
+    {"name": "Corsair Buccaneer", "levels": [[1, 22]], "file": "Corsair Buccaneer/level 0.json"},
+    {"name": "Corsair", "levels": [[0, 22]], "file": "Corsair/level 0.json"},
+    {"name": "Corsair Spotter", "levels": [[0, 22]], "file": "Corsair Spotter/level 0.json"},
+    {"name": "Corsair Healer", "levels": [[1, 22]], "file": "Corsair Healer/level 0.json"},
+    {"name": "Corsair Mage", "levels": [[0, 22]], "file": "Corsair Mage/level 0.json"},
+    {"name": "Midshipman Bennis", "levels": [[4, 26]], "boss": true, "file": "Midshipman Bennis/level 4.json"}
+  ]
+}

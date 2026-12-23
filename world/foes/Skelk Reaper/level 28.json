@@ -1,0 +1,59 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Skelk Reaper",
+    "model": null,
+    "profession": "assassin",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Finding the Bloodstone",
+      "Verdant Cascades"
+    ],
+    "attributes": {
+      "Deadly Arts": 15
+    },
+    "hard_attributes": {
+      "Dagger Mastery": 20,
+      "Deadly Arts": 20
+    },
+    "armor": {
+      "blunt": 114,
+      "cold": 94,
+      "earth": 94,
+      "fire": 94,
+      "lightning": 94,
+      "piercing": 114,
+      "slashing": 114
+    },
+    "creature": "Skelk",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Augury of Death"
+      },
+      {
+        "name": "Black Spider Strike"
+      },
+      {
+        "name": "Death Blossom"
+      },
+      {
+        "name": "Mark of Death"
+      },
+      {
+        "name": "Moebius Strike"
+      },
+      {
+        "name": "Shameful Fear"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Skelk_Reaper"
+  }
+}

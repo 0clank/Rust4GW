@@ -1,0 +1,39 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Cairn the Troubling",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Ring of Fire"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Jade construct",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Determined Shot"
+      },
+      {
+        "name": "Healing Spring"
+      },
+      {
+        "name": "Oath Shot"
+      },
+      {
+        "name": "Whirling Defense"
+      },
+      {
+        "name": "Spectral Agony"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Cairn_the_Troubling"
+  }
+}

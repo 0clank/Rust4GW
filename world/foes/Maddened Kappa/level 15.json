@@ -1,0 +1,108 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Maddened Kappa",
+    "model": null,
+    "profession": "ritualist",
+    "levels": [
+      [15, 25]
+    ],
+    "maps": [
+      "The Undercity (Winds of Change)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 45
+    },
+    "creature": "Kappa",
+    "skills": [
+      {
+        "name": "Bloodsong",
+        "only": "Clamor of Souls"
+      },
+      {
+        "name": "Clamor of Souls",
+        "only": "Clamor of Souls"
+      },
+      {
+        "name": "Destruction",
+        "only": "Clamor of Souls"
+      },
+      {
+        "name": "Gaze of Fury",
+        "only": "Clamor of Souls"
+      },
+      {
+        "name": "Spirit Burn",
+        "only": "Clamor of Souls"
+      },
+      {
+        "name": "Spirit Rift",
+        "only": "Clamor of Souls"
+      },
+      {
+        "name": "Spirit Siphon",
+        "only": "Clamor of Souls"
+      },
+      {
+        "name": "Consume Soul",
+        "only": "Consume Soul"
+      },
+      {
+        "name": "Doom",
+        "only": "Consume Soul"
+      },
+      {
+        "name": "Life",
+        "only": "Consume Soul"
+      },
+      {
+        "name": "Mend Body and Soul",
+        "only": "Consume Soul"
+      },
+      {
+        "name": "Pain",
+        "only": "Consume Soul"
+      },
+      {
+        "name": "Recovery",
+        "only": "Consume Soul"
+      },
+      {
+        "name": "Soothing",
+        "only": "Consume Soul"
+      },
+      {
+        "name": "Agony",
+        "only": "Soul Twisting"
+      },
+      {
+        "name": "Boon of Creation",
+        "only": "Soul Twisting"
+      },
+      {
+        "name": "Disenchantment",
+        "only": "Soul Twisting"
+      },
+      {
+        "name": "Shadowsong",
+        "only": "Soul Twisting"
+      },
+      {
+        "name": "Signet of Binding",
+        "only": "Soul Twisting"
+      },
+      {
+        "name": "Soul Twisting",
+        "only": "Soul Twisting"
+      },
+      {
+        "name": "Spirit Boon Strike",
+        "only": "Soul Twisting"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Maddened_Kappa"
+  }
+}

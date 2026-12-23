@@ -1,0 +1,83 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Seborhin Pest",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Garden of Seborhin"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Insect Arachnid",
+    "note": "With the second profession monk or paragon or ranger.",
+    "skills": [
+      {
+        "name": "Cleave",
+        "only": "Warrior"
+      },
+      {
+        "name": "Frenzy",
+        "only": "Warrior"
+      },
+      {
+        "name": "Lion's Comfort",
+        "only": "Warrior"
+      },
+      {
+        "name": "Power Attack",
+        "only": "Warrior"
+      },
+      {
+        "name": "Swift Chop",
+        "only": "Warrior"
+      },
+      {
+        "name": "Orison of Healing",
+        "only": "Monk"
+      },
+      {
+        "name": "Light of Deliverance",
+        "only": "Monk"
+      },
+      {
+        "name": "Words of Comfort",
+        "only": "Monk"
+      },
+      {
+        "name": "Anthem of Envy",
+        "only": "Paragon"
+      },
+      {
+        "name": "Harrier's Toss",
+        "only": "Paragon"
+      },
+      {
+        "name": "Vicious Attack",
+        "only": "Paragon"
+      },
+      {
+        "name": "Apply Poison",
+        "only": "Ranger"
+      },
+      {
+        "name": "Called Shot",
+        "only": "Ranger"
+      },
+      {
+        "name": "Quick Shot",
+        "only": "Ranger"
+      },
+      {
+        "name": "Screaming Shot",
+        "only": "Ranger"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Seborhin_Pest"
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "seen": {
+    "model": 4242,
+    "name": "Am Fah Assassin",
+    "profession": "assassin",
+    "boss": false,
+    "stats": [
+      {
+        "map": 239,
+        "map_name": "Wajjun Bazaar",
+        "hard": true,
+        "level": 26,
+        "seen": 41,
+        "died": 0,
+        "max_health": {},
+        "attack_time": {},
+        "attack_factor": {
+          "1": 42
+        },
+        "weapon": {
+          "4": 42
+        },
+        "speed": {
+          "120": 1,
+          "130": 81,
+          "140": 1,
+          "360": 1,
+          "370": 1,
+          "380": 24
+        },
+        "patrol_speed": {
+          "120": 1,
+          "130": 205,
+          "70": 1
+        },
+        "noticed_at": {},
+        "attacks": {},
+        "damage": {},
+        "critical_damage": {},
+        "skills": {}
+      }
+    ]
+  }
+}

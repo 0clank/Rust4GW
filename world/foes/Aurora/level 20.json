@@ -1,0 +1,94 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Aurora",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [20, 30],
+      [24, 30]
+    ],
+    "maps": [
+      "Aspenwood Gate (Luxon)",
+      "Bai Paasu Reach",
+      "Boreas Seabed",
+      "Breaker Hollow",
+      "Cavalon",
+      "Divine Path",
+      "Eredon Terrace",
+      "Gyala Hatchery",
+      "Harvest Temple",
+      "Jade Flats (Luxon)",
+      "Leviathan Pits",
+      "Seafarer's Rest",
+      "The Aurios Mines",
+      "Unwaking Waters (Luxon)",
+      "Zos Shivros Channel"
+    ],
+    "attributes": {
+      "Marksmanship": 15
+    },
+    "hard_attributes": {
+      "Marksmanship": 20
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Bestial Mauling",
+        "only": "Henchman"
+      },
+      {
+        "name": "Call of Haste",
+        "only": "Henchman"
+      },
+      {
+        "name": "Heal as One",
+        "only": "Henchman"
+      },
+      {
+        "name": "Pounce",
+        "only": "Henchman"
+      },
+      {
+        "name": "Savage Pounce",
+        "only": "Henchman"
+      },
+      {
+        "name": "Resurrection Signet",
+        "only": "Henchman"
+      },
+      {
+        "name": "Charm Animal",
+        "only": "Henchman"
+      },
+      {
+        "name": "Barrage",
+        "only": "Boss in Boreas Seabed mission"
+      },
+      {
+        "name": "Dual Shot",
+        "only": "Boss in Boreas Seabed mission"
+      },
+      {
+        "name": "Favorable Winds",
+        "only": "Boss in Boreas Seabed mission"
+      },
+      {
+        "name": "Hunter's Shot",
+        "only": "Boss in Boreas Seabed mission"
+      },
+      {
+        "name": "Troll Unguent",
+        "only": "Boss in Boreas Seabed mission"
+      },
+      {
+        "name": "Resurrection Signet",
+        "only": "Boss in Boreas Seabed mission"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Aurora"
+  }
+}

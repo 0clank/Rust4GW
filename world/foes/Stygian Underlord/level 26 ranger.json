@@ -1,0 +1,54 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Stygian Underlord",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [26, 30]
+    ],
+    "maps": [
+      "Stygian Veil"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 100,
+      "cold": 140,
+      "earth": 140,
+      "fire": 140,
+      "lightning": 140,
+      "piercing": 100,
+      "slashing": 100
+    },
+    "boss": true,
+    "creature": "Demon",
+    "weak_to": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Distracting Shot"
+      },
+      {
+        "name": "Incendiary Arrows"
+      },
+      {
+        "name": "Lightning Reflexes"
+      },
+      {
+        "name": "Needling Shot"
+      },
+      {
+        "name": "Savage Shot"
+      },
+      {
+        "name": "Enraged"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Stygian_Underlord_(ranger)"
+  }
+}

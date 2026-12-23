@@ -1,0 +1,50 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Corsair Seer",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [10, 24]
+    ],
+    "maps": [
+      "Cliffs of Dohjok",
+      "Issnur Isles",
+      "Lahtenda Bog",
+      "Mehtani Keys",
+      "Zehlon Reach"
+    ],
+    "attributes": {
+      "Domination Magic": 9
+    },
+    "hard_attributes": {},
+    "armor": {
+      "all": 32
+    },
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Simple Thievery",
+        "only": "level 4; hard mode"
+      },
+      {
+        "name": "Wastrel's Demise",
+        "only": "level 4"
+      },
+      {
+        "name": "Energy Tap",
+        "only": "level 10"
+      },
+      {
+        "name": "Simple Thievery",
+        "only": "level 10; hard mode"
+      },
+      {
+        "name": "Wastrel's Demise",
+        "only": "level 10"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Corsair_Seer"
+  }
+}

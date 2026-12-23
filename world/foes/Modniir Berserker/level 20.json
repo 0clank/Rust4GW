@@ -1,0 +1,61 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Modniir Berserker",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Drakkar Lake",
+      "Ice Cliff Chasms",
+      "Kilroy's Punchout Tournament",
+      "Norrhart Domains",
+      "Slavers' Exile",
+      "Varajar Fells"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 98,
+      "cold": 78,
+      "earth": 78,
+      "fire": 78,
+      "lightning": 78,
+      "piercing": 98,
+      "slashing": 98
+    },
+    "creature": "Centaur",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Crippling Slash"
+      },
+      {
+        "name": "Gash"
+      },
+      {
+        "name": "Healing Signet"
+      },
+      {
+        "name": "Protector's Defense"
+      },
+      {
+        "name": "Seeking Blade"
+      },
+      {
+        "name": "Savage Slash"
+      },
+      {
+        "name": "Trample"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Modniir_Berserker"
+  }
+}

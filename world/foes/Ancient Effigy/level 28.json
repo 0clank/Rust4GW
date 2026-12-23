@@ -1,0 +1,46 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Ancient Effigy",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Vloxen Excavations"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 83
+    },
+    "creature": "Elemental",
+    "fleshy": false,
+    "weak_to": [
+      "holy"
+    ],
+    "skills": [
+      {
+        "name": "Churning Earth"
+      },
+      {
+        "name": "Earth Attunement"
+      },
+      {
+        "name": "Eruption"
+      },
+      {
+        "name": "Obsidian Flame"
+      },
+      {
+        "name": "Sandstorm"
+      },
+      {
+        "name": "Stoning"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Ancient_Effigy"
+  }
+}

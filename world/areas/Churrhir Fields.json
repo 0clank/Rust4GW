@@ -1,0 +1,22 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Churrhir Fields",
+  "campaign": "Nightfall",
+  "region": "Istan",
+  "type": "Explorable area",
+  "exits": [
+    "Chahbek Village",
+    "Kamadan, Jewel of Istan"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Churrhir_Fields",
+  "foes": [
+    {"name": "Sunspear Volunteer", "levels": [[0, 20]], "file": "Sunspear Volunteer/level 0.json"},
+    {"name": "Iboga Root", "levels": [[1, 22]], "file": "Iboga Root/level 1.json"},
+    {"name": "Adjacent to Foe", "levels": [[5, 20]], "file": "Adjacent to Foe/level 5.json"},
+    {"name": "Longbow Target", "levels": [[5, 20]], "file": "Longbow Target/level 5.json"},
+    {"name": "Practice Target", "levels": [[5, 20]], "file": "Practice Target/level 5.json"},
+    {"name": "Recurve Target", "levels": [[5, 20]], "file": "Recurve Target/level 5.json"},
+    {"name": "Short Bow Target", "levels": [[5, 20]], "file": "Short Bow Target/level 5.json"}
+  ]
+}

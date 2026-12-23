@@ -1,0 +1,56 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Duncan the Black",
+    "model": null,
+    "profession": "ritualist",
+    "levels": [
+      [29, 32]
+    ],
+    "maps": [
+      "Slavers' Exile"
+    ],
+    "attributes": {
+      "Channeling Magic": 16
+    },
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 126,
+      "cold": 106,
+      "earth": 106,
+      "fire": 106,
+      "lightning": 106,
+      "piercing": 126,
+      "slashing": 126
+    },
+    "boss": true,
+    "creature": "Dwarf",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Lamentation"
+      },
+      {
+        "name": "Spirit Boon Strike"
+      },
+      {
+        "name": "Spirit Burn"
+      },
+      {
+        "name": "Spirit Rift"
+      },
+      {
+        "name": "Painful Bond"
+      },
+      {
+        "name": "Duncan's Defense"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Duncan_the_Black"
+  }
+}

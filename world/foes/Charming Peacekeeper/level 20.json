@@ -1,0 +1,207 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Charming Peacekeeper",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Aurora Glade (Shadows in the Jungle)",
+      "Beetletun (Rise)",
+      "Bukdek Byway",
+      "Cursed Lands (War in Kryta)",
+      "Divinity Coast",
+      "Kaineng Center",
+      "Kessex Peak (War in Kryta)",
+      "Majesty's Rest (A Vengeance of Blades)",
+      "Nebo Terrace (War in Kryta)",
+      "North Kryta Province (War in Kryta)",
+      "Scoundrel's Rise (War in Kryta)",
+      "The Black Curtain (War in Kryta)",
+      "Watchtower Coast (Auspicious Beginnings)",
+      "Watchtower Coast (War in Kryta)"
+    ],
+    "attributes": {
+      "Domination Magic": 14,
+      "Fast Casting": 13,
+      "Illusion Magic": 15,
+      "Inspiration Magic": 11
+    },
+    "hard_attributes": {
+      "Curses": 16,
+      "Domination Magic": 20,
+      "Illusion Magic": 20
+    },
+    "armor": {
+      "all": 60
+    },
+    "creature": "Human",
+    "note": "With the second profession necromancer or elementalist or monk or ritualist.",
+    "skills": [
+      {
+        "name": "Backfire",
+        "only": "Power Leech /"
+      },
+      {
+        "name": "Cry of Frustration",
+        "only": "Power Leech /"
+      },
+      {
+        "name": "Drain Enchantment",
+        "only": "Power Leech /"
+      },
+      {
+        "name": "Empathy",
+        "only": "Power Leech /"
+      },
+      {
+        "name": "Guilt",
+        "only": "Power Leech /"
+      },
+      {
+        "name": "Overload",
+        "only": "Power Leech /"
+      },
+      {
+        "name": "Power Leech",
+        "only": "Power Leech /"
+      },
+      {
+        "name": "Shadow of Fear",
+        "only": "Power Leech /"
+      },
+      {
+        "name": "Drain Delusions",
+        "only": "Shared Burden /"
+      },
+      {
+        "name": "Ether Feast",
+        "only": "Shared Burden /"
+      },
+      {
+        "name": "Fragility",
+        "only": "Shared Burden /"
+      },
+      {
+        "name": "Phantom Pain",
+        "only": "Shared Burden /"
+      },
+      {
+        "name": "Shared Burden",
+        "only": "Shared Burden /"
+      },
+      {
+        "name": "Shrinking Armor",
+        "only": "Shared Burden /"
+      },
+      {
+        "name": "Waste Not, Want Not",
+        "only": "Shared Burden /"
+      },
+      {
+        "name": "Glyph of Immolation",
+        "only": "Shared Burden /"
+      },
+      {
+        "name": "Arcane Conundrum",
+        "only": "Energy Drain /"
+      },
+      {
+        "name": "Conjure Phantasm",
+        "only": "Energy Drain /"
+      },
+      {
+        "name": "Energy Drain",
+        "only": "Energy Drain /"
+      },
+      {
+        "name": "Ether Feast",
+        "only": "Energy Drain /"
+      },
+      {
+        "name": "Power Leak",
+        "only": "Energy Drain /"
+      },
+      {
+        "name": "Shame",
+        "only": "Energy Drain /"
+      },
+      {
+        "name": "Shatter Enchantment",
+        "only": "Energy Drain /"
+      },
+      {
+        "name": "Vengeance",
+        "only": "Energy Drain /"
+      },
+      {
+        "name": "Keystone Signet",
+        "only": "Keystone Signet /"
+      },
+      {
+        "name": "Leech Signet",
+        "only": "Keystone Signet /"
+      },
+      {
+        "name": "Mantra of Inscriptions",
+        "only": "Keystone Signet /"
+      },
+      {
+        "name": "Signet of Disruption",
+        "only": "Keystone Signet /"
+      },
+      {
+        "name": "Signet of Humility",
+        "only": "Keystone Signet /"
+      },
+      {
+        "name": "Castigation Signet",
+        "only": "Keystone Signet /"
+      },
+      {
+        "name": "Light of Dwayna",
+        "only": "Keystone Signet /"
+      },
+      {
+        "name": "Signet of Rage",
+        "only": "Keystone Signet /"
+      },
+      {
+        "name": "Cry of Frustration",
+        "only": "during Winds of Change /"
+      },
+      {
+        "name": "Drain Enchantment",
+        "only": "during Winds of Change /"
+      },
+      {
+        "name": "Energy Surge",
+        "only": "during Winds of Change /"
+      },
+      {
+        "name": "Power Spike",
+        "only": "during Winds of Change /"
+      },
+      {
+        "name": "Shatter Hex",
+        "only": "during Winds of Change /"
+      },
+      {
+        "name": "Spiritual Pain",
+        "only": "during Winds of Change /"
+      },
+      {
+        "name": "Gaze of Fury",
+        "only": "during Winds of Change /"
+      },
+      {
+        "name": "Spirit Rift",
+        "only": "during Winds of Change /"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Charming_Peacekeeper"
+  }
+}

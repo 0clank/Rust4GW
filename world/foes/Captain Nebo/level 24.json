@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Captain Nebo",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Pogahn Passage"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Aftershock"
+      },
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Fireball"
+      },
+      {
+        "name": "Master of Magic"
+      },
+      {
+        "name": "Meteor"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Captain_Nebo"
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Flesheater",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Rragar's Menagerie"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Fleshreaver",
+    "skills": [
+      {
+        "name": "Deathly Chill"
+      },
+      {
+        "name": "Deathly Swarm"
+      },
+      {
+        "name": "Putrid Explosion"
+      },
+      {
+        "name": "Rising Bile"
+      },
+      {
+        "name": "Soul Feast"
+      },
+      {
+        "name": "Toxic Chill"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Flesheater"
+  }
+}

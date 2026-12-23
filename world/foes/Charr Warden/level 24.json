@@ -1,0 +1,42 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Charr Warden",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Rragar's Menagerie"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Charr",
+    "note": "With the second profession elementalist.",
+    "skills": [
+      {
+        "name": "Burning Arrow"
+      },
+      {
+        "name": "Dual Shot"
+      },
+      {
+        "name": "Ignite Arrows"
+      },
+      {
+        "name": "Savage Shot"
+      },
+      {
+        "name": "Troll Unguent"
+      },
+      {
+        "name": "Conjure Flame"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Charr_Warden"
+  }
+}

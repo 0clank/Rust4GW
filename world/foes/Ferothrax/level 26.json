@@ -1,0 +1,56 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Ferothrax",
+    "model": null,
+    "profession": "dervish",
+    "levels": [
+      [26, 30]
+    ],
+    "maps": [
+      "Alcazia Tangle",
+      "Riven Earth",
+      "Sparkfly Swamp"
+    ],
+    "attributes": {
+      "Scythe Mastery": 16,
+      "Wind Prayers": 0
+    },
+    "hard_attributes": {
+      "Scythe Mastery": 20,
+      "Wind Prayers": 20
+    },
+    "armor": {
+      "all": 97
+    },
+    "creature": "Dinosaur",
+    "skills": [
+      {
+        "name": "Chilling Victory"
+      },
+      {
+        "name": "Harrier's Haste"
+      },
+      {
+        "name": "Reaper's Sweep"
+      },
+      {
+        "name": "Rending Aura"
+      },
+      {
+        "name": "Victorious Sweep"
+      },
+      {
+        "name": "Chomp"
+      },
+      {
+        "name": "Stun Immunity"
+      },
+      {
+        "name": "Twisting Jaws"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Ferothrax"
+  }
+}

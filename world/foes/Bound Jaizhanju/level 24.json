@@ -1,0 +1,43 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Bound Jaizhanju",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [24, null]
+    ],
+    "maps": [
+      "Tahnnakai Temple"
+    ],
+    "attributes": {
+      "Tactics": 16
+    },
+    "hard_attributes": {
+      "Swordsmanship": 16,
+      "Tactics": 20
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Shiro'ken",
+    "skills": [
+      {
+        "name": "Auspicious Parry"
+      },
+      {
+        "name": "Gash"
+      },
+      {
+        "name": "Healing Signet"
+      },
+      {
+        "name": "Sever Artery"
+      },
+      {
+        "name": "Sun and Moon Slash"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Bound_Jaizhanju"
+  }
+}

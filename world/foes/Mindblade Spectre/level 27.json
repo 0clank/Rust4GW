@@ -1,0 +1,68 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Mindblade Spectre",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [27, 30]
+    ],
+    "maps": [
+      "Chaos Planes",
+      "The Labyrinth",
+      "The Underworld",
+      "The Underworld (Don't Fear the Reapers)"
+    ],
+    "attributes": {
+      "Domination Magic": 9,
+      "Illusion Magic": 16,
+      "Inspiration Magic": 16
+    },
+    "hard_attributes": {
+      "Domination Magic": 16,
+      "Illusion Magic": 20,
+      "Inspiration Magic": 18
+    },
+    "armor": {
+      "blunt": 106,
+      "cold": 66,
+      "earth": 66,
+      "fire": 66,
+      "lightning": 66,
+      "piercing": 106,
+      "slashing": 106
+    },
+    "creature": "Ghost",
+    "fleshy": false,
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Clumsiness"
+      },
+      {
+        "name": "Hex Breaker"
+      },
+      {
+        "name": "Ignorance"
+      },
+      {
+        "name": "Leech Signet"
+      },
+      {
+        "name": "Migraine"
+      },
+      {
+        "name": "Mind Wrack"
+      },
+      {
+        "name": "Power Drain"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Mindblade_Spectre"
+  }
+}

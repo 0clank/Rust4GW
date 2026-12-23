@@ -1,0 +1,60 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Forge Master",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Arachni's Haunt",
+      "Bloodstone Caves",
+      "Catacombs of Kathandrax"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Hammer Mastery": 20
+    },
+    "armor": {
+      "blunt": 123,
+      "cold": 103,
+      "earth": 103,
+      "fire": 103,
+      "lightning": 103,
+      "piercing": 123,
+      "slashing": 123
+    },
+    "creature": "Ogre",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Backbreaker"
+      },
+      {
+        "name": "Belly Smash"
+      },
+      {
+        "name": "Bull's Strike"
+      },
+      {
+        "name": "Crushing Blow"
+      },
+      {
+        "name": "Flail"
+      },
+      {
+        "name": "Healing Signet"
+      },
+      {
+        "name": "Yeti Smash"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Forge_Master"
+  }
+}

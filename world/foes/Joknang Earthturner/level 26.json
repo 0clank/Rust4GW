@@ -1,0 +1,39 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Joknang Earthturner",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [26, null]
+    ],
+    "maps": [
+      "Bahdok Caverns"
+    ],
+    "attributes": {
+      "Earth Magic": 15
+    },
+    "hard_attributes": {
+      "Earth Magic": 20
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Mandragor",
+    "skills": [
+      {
+        "name": "Ebon Hawk"
+      },
+      {
+        "name": "Stone Sheath"
+      },
+      {
+        "name": "Stoneflesh Aura"
+      },
+      {
+        "name": "Stoning"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Joknang_Earthturner"
+  }
+}

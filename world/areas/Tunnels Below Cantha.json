@@ -1,0 +1,21 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Tunnels Below Cantha",
+  "campaign": "Eye of the North",
+  "region": "Depths of Tyria",
+  "type": "Explorable area",
+  "exits": [
+    "Boreal Station"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Tunnels_Below_Cantha",
+  "foes": [
+    {"name": "Destroyer of Bones", "levels": [[28, 30]], "file": "Destroyer of Bones/level 24.json"},
+    {"name": "Destroyer of Flesh", "levels": [[28, 30]], "file": "Destroyer of Flesh/level 24.json"},
+    {"name": "Destroyer of Sinew", "levels": [[28, 30]], "file": "Destroyer of Sinew/level 24.json"},
+    {"name": "Am Fah Marksman", "levels": [[20, 26]], "file": "Am Fah Marksman/level 20.json"},
+    {"name": "Am Fah Healer", "levels": [[20, 26]], "file": "Am Fah Healer/level 20.json"},
+    {"name": "Am Fah Necromancer", "levels": [[20, 26]], "file": "Am Fah Necromancer/level 20.json"},
+    {"name": "Am Fah Assassin", "levels": [[20, 26]], "file": "Am Fah Assassin/level 20.json"}
+  ]
+}

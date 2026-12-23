@@ -1,0 +1,42 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Mugra Swiftspell",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Ferndale"
+    ],
+    "attributes": {
+      "Fast Casting": 15
+    },
+    "hard_attributes": {
+      "Domination Magic": 20
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Dredge",
+    "skills": [
+      {
+        "name": "Energy Tap"
+      },
+      {
+        "name": "Ether Feast"
+      },
+      {
+        "name": "Mantra of Recovery"
+      },
+      {
+        "name": "Mind Wrack"
+      },
+      {
+        "name": "Shatter Enchantment"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Mugra_Swiftspell"
+  }
+}

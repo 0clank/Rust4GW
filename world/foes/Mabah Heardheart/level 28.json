@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Mabah Heardheart",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Garden of Seborhin"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Heket",
+    "skills": [
+      {
+        "name": "Contagion"
+      },
+      {
+        "name": "Life Siphon"
+      },
+      {
+        "name": "Mark of Fury"
+      },
+      {
+        "name": "Order of Pain"
+      },
+      {
+        "name": "Putrid Explosion"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Mabah_Heardheart"
+  }
+}

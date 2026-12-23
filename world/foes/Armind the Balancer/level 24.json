@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Armind the Balancer",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [24, null]
+    ],
+    "maps": [
+      "Bahdok Caverns"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Skale",
+    "skills": [
+      {
+        "name": "Grenth's Balance"
+      },
+      {
+        "name": "Rotting Flesh"
+      },
+      {
+        "name": "Vile Touch"
+      },
+      {
+        "name": "Well of Blood"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Armind_the_Balancer"
+  }
+}

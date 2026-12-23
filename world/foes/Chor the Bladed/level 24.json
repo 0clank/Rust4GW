@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Chor the Bladed",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Marga Coast"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Insect",
+    "skills": [
+      {
+        "name": "Cleave"
+      },
+      {
+        "name": "Frenzy"
+      },
+      {
+        "name": "Power Attack"
+      },
+      {
+        "name": "Swift Chop"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Chor_the_Bladed"
+  }
+}

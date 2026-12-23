@@ -1,0 +1,54 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Mind Tormentor",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Ravenheart Gloom",
+      "Stygian Veil",
+      "The Ebony Citadel of Mallyx"
+    ],
+    "attributes": {
+      "Illusion Magic": 16
+    },
+    "hard_attributes": {
+      "Illusion Magic": 20
+    },
+    "armor": {
+      "all": 83
+    },
+    "creature": "Demon",
+    "skills": [
+      {
+        "name": "Conjure Phantasm"
+      },
+      {
+        "name": "Illusion of Pain"
+      },
+      {
+        "name": "Mantra of Persistence"
+      },
+      {
+        "name": "Migraine"
+      },
+      {
+        "name": "Power Drain"
+      },
+      {
+        "name": "Soothing Images"
+      },
+      {
+        "name": "Call to the Torment"
+      },
+      {
+        "name": "Enraged"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Mind_Tormentor"
+  }
+}

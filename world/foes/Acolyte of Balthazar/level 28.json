@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Acolyte of Balthazar",
+    "model": null,
+    "profession": "dervish",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Jahai Bluffs"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Avatar of Balthazar"
+      },
+      {
+        "name": "Balthazar's Rage"
+      },
+      {
+        "name": "Banishing Strike"
+      },
+      {
+        "name": "Chilling Victory"
+      },
+      {
+        "name": "Eremite's Attack"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Acolyte_of_Balthazar"
+  }
+}

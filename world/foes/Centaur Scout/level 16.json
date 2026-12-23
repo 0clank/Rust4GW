@@ -1,0 +1,47 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Centaur Scout",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [16, 25]
+    ],
+    "maps": [
+      "The Wilds"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 91,
+      "cold": 91,
+      "earth": 71,
+      "fire": 71,
+      "lightning": 71,
+      "piercing": 91,
+      "slashing": 91
+    },
+    "creature": "Centaur",
+    "weak_to": [
+      "earth",
+      "fire",
+      "lightning"
+    ],
+    "resists": [
+      "cold"
+    ],
+    "skills": [
+      {
+        "name": "\"I Will Avenge You!\""
+      },
+      {
+        "name": "Seeking Blade"
+      },
+      {
+        "name": "Warrior's Cunning"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Centaur_Scout"
+  }
+}

@@ -1,0 +1,108 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Scourged Kappa",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [15, 25]
+    ],
+    "maps": [
+      "The Undercity (Winds of Change)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 45
+    },
+    "creature": "Kappa",
+    "skills": [
+      {
+        "name": "Air of Enchantment",
+        "only": "Air of Enchantment"
+      },
+      {
+        "name": "Guardian",
+        "only": "Air of Enchantment"
+      },
+      {
+        "name": "Reversal of Fortune",
+        "only": "Air of Enchantment"
+      },
+      {
+        "name": "Shield Guardian",
+        "only": "Air of Enchantment"
+      },
+      {
+        "name": "Reversal of Damage",
+        "only": "Air of Enchantment"
+      },
+      {
+        "name": "Scourge Enchantment",
+        "only": "Air of Enchantment"
+      },
+      {
+        "name": "Zealot's Fire",
+        "only": "Air of Enchantment"
+      },
+      {
+        "name": "Bane Signet",
+        "only": "Signet of Judgment"
+      },
+      {
+        "name": "Castigation Signet",
+        "only": "Signet of Judgment"
+      },
+      {
+        "name": "Convert Hexes",
+        "only": "Signet of Judgment"
+      },
+      {
+        "name": "Judge's Intervention",
+        "only": "Signet of Judgment"
+      },
+      {
+        "name": "Purge Conditions",
+        "only": "Signet of Judgment"
+      },
+      {
+        "name": "Signet of Judgment",
+        "only": "Signet of Judgment"
+      },
+      {
+        "name": "Signet of Rage",
+        "only": "Signet of Judgment"
+      },
+      {
+        "name": "Banish",
+        "only": "Word of Censure"
+      },
+      {
+        "name": "Scourge Healing",
+        "only": "Word of Censure"
+      },
+      {
+        "name": "Smite",
+        "only": "Word of Censure"
+      },
+      {
+        "name": "Smite Condition",
+        "only": "Word of Censure"
+      },
+      {
+        "name": "Smite Hex",
+        "only": "Word of Censure"
+      },
+      {
+        "name": "Spear of Light",
+        "only": "Word of Censure"
+      },
+      {
+        "name": "Word of Censure",
+        "only": "Word of Censure"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Scourged_Kappa"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Traveler's Vale",
+  "campaign": "Prophecies",
+  "region": "Northern Shiverpeaks",
+  "type": "Explorable area",
+  "vanquish": 196,
+  "exits": [
+    "Ascalon Foothills",
+    "Borlis Pass",
+    "Iron Horse Mine",
+    "Yak's Bend"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Traveler's_Vale",
+  "foes": [
+    {"name": "Shiverpeak Warrior", "levels": [[8, 23]], "file": "Shiverpeak Warrior/level 8.json"},
+    {"name": "Shiverpeak Longbow", "levels": [[8, 23]], "file": "Shiverpeak Longbow/level 8.json"},
+    {"name": "Stone Summit Crusher", "levels": [[10, 24]], "file": "Stone Summit Crusher/level 10.json"},
+    {"name": "Summit Axe Wielder", "levels": [[9, 23]], "file": "Summit Axe Wielder/level 9.json"},
+    {"name": "Stone Summit Scout", "levels": [[9, 23]], "file": "Stone Summit Scout/level 9.json"},
+    {"name": "Stone Summit Howler", "levels": [[10, 24]], "file": "Stone Summit Howler/level 10.json"},
+    {"name": "Stone Summit Sage", "levels": [[10, 24]], "file": "Stone Summit Sage/level 10.json"},
+    {"name": "Ice Golem", "levels": [[10, 24]], "file": "Ice Golem/level 10.json"},
+    {"name": "Juniper Bark", "levels": [[7, 23]], "file": "Juniper Bark/level 7.json"},
+    {"name": "Toris Stonehammer", "levels": [[12, 27]], "boss": true, "file": "Toris Stonehammer/level 12.json"},
+    {"name": "Ulhar Stonehound", "levels": [[12, 27]], "boss": true, "file": "Ulhar Stonehound/level 12.json"},
+    {"name": "Hussar Ironfeast", "levels": [[12, 27]], "boss": true, "file": "Hussar Ironfeast/level 12.json"},
+    {"name": "Riine Windrot", "levels": [[12, 27]], "boss": true, "file": "Riine Windrot/level 12.json"},
+    {"name": "Saris Headstaver", "levels": [[12, 27]], "boss": true, "file": "Saris Headstaver/level 12.json"},
+    {"name": "The Judge", "levels": [[12, 27]], "boss": true, "file": "The Judge/level 12.json"}
+  ]
+}

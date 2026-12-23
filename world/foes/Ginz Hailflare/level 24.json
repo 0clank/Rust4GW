@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Ginz Hailflare",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Salt Flats"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Rider",
+    "skills": [
+      {
+        "name": "Air Attunement"
+      },
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Lightning Strike"
+      },
+      {
+        "name": "Frozen Burst"
+      },
+      {
+        "name": "Lightning Touch"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Ginz_Hailflare"
+  }
+}

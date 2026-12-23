@@ -1,0 +1,53 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Roan Fierceheart",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [20, null]
+    ],
+    "maps": [
+      "Assault on the Stronghold",
+      "Dalada Uplands",
+      "Epilogue",
+      "Warband Training",
+      "Warband of Brothers"
+    ],
+    "attributes": {
+      "Divine Favor": 14,
+      "Smiting Prayers": 15
+    },
+    "hard_attributes": {
+      "Divine Favor": 20
+    },
+    "armor": {},
+    "creature": "Charr",
+    "note": "With the second profession mesmer.",
+    "skills": [
+      {
+        "name": "Blessed Light"
+      },
+      {
+        "name": "Reversal of Damage"
+      },
+      {
+        "name": "Smite Condition"
+      },
+      {
+        "name": "Smite Hex"
+      },
+      {
+        "name": "Smiter's Boon"
+      },
+      {
+        "name": "Inspired Enchantment"
+      },
+      {
+        "name": "Inspired Hex"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Roan_Fierceheart"
+  }
+}

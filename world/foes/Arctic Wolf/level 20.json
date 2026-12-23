@@ -1,0 +1,39 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Arctic Wolf",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Jaga Moraine"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 80
+    },
+    "creature": "Animal",
+    "skills": [
+      {
+        "name": "Crippling Slash"
+      },
+      {
+        "name": "Enraging Charge"
+      },
+      {
+        "name": "Gash"
+      },
+      {
+        "name": "Power Attack"
+      },
+      {
+        "name": "Sprint"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Arctic_Wolf"
+  }
+}

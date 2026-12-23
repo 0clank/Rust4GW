@@ -1,0 +1,44 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Luxon Elementalist",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Arborstone",
+      "Boreas Seabed",
+      "Drazach Thicket",
+      "Ferndale",
+      "Gyala Hatchery",
+      "Melandru's Hope",
+      "The Eternal Grove"
+    ],
+    "attributes": {
+      "Water Magic": 15
+    },
+    "hard_attributes": {
+      "Water Magic": 20
+    },
+    "armor": {},
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Mind Freeze"
+      },
+      {
+        "name": "Rust"
+      },
+      {
+        "name": "Vapor Blade"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Luxon_Elementalist"
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Stalking Night",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [15, 25],
+      [26, 30]
+    ],
+    "maps": [
+      "Forgotten Vale",
+      "The Underworld",
+      "The Underworld (Don't Fear the Reapers)",
+      "Varajar Fells"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Earth Magic": 18
+    },
+    "armor": {
+      "all": 90
+    },
+    "creature": "Nightmare",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Aftershock"
+      },
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Earth Attunement"
+      },
+      {
+        "name": "Earthquake"
+      },
+      {
+        "name": "Ward Against Melee"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Stalking_Night"
+  }
+}

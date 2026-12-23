@@ -1,0 +1,48 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Kurzick Assassin",
+    "model": null,
+    "profession": "assassin",
+    "levels": [
+      [20, null]
+    ],
+    "maps": [
+      "Archipelagos",
+      "Fort Aspenwood",
+      "Kilroy's Punchout Tournament",
+      "Maishang Hills",
+      "Mount Qinkai"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Dark Prison",
+        "only": "not in Fort Aspenwood"
+      },
+      {
+        "name": "Death Blossom",
+        "only": "Death Blossom (PvP) in Fort Aspenwood"
+      },
+      {
+        "name": "Fox Fangs",
+        "only": "Fox Fangs (PvP) in Fort Aspenwood"
+      },
+      {
+        "name": "Iron Palm"
+      },
+      {
+        "name": "Moebius Strike"
+      },
+      {
+        "name": "Viper's Defense",
+        "only": "not in Fort Aspenwood"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Kurzick_Assassin"
+  }
+}

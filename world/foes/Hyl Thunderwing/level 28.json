@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Hyl Thunderwing",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Mineral Springs"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Tengu",
+    "skills": [
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Glyph of Energy"
+      },
+      {
+        "name": "Iron Mist"
+      },
+      {
+        "name": "Lightning Orb"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Hyl_Thunderwing"
+  }
+}

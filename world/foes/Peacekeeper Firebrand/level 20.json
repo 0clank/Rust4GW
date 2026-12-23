@@ -1,0 +1,191 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Peacekeeper Firebrand",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Aurora Glade (Shadows in the Jungle)",
+      "Beetletun (Rise)",
+      "Bukdek Byway",
+      "Cursed Lands (War in Kryta)",
+      "Divinity Coast",
+      "Kaineng Center",
+      "Kessex Peak (War in Kryta)",
+      "Majesty's Rest (A Vengeance of Blades)",
+      "Nebo Terrace (War in Kryta)",
+      "North Kryta Province (War in Kryta)",
+      "Scoundrel's Rise (War in Kryta)",
+      "The Black Curtain (War in Kryta)",
+      "Watchtower Coast (Auspicious Beginnings)"
+    ],
+    "attributes": {
+      "Fire Magic": 15,
+      "Water Magic": 11
+    },
+    "hard_attributes": {
+      "Earth Magic": 17,
+      "Water Magic": 17
+    },
+    "armor": {
+      "all": 60
+    },
+    "creature": "Human",
+    "note": "With the second profession mesmer or dervish or monk.",
+    "skills": [
+      {
+        "name": "Epidemic",
+        "only": "Elemental Attunement /"
+      },
+      {
+        "name": "Fragility",
+        "only": "Elemental Attunement /"
+      },
+      {
+        "name": "Blinding Flash",
+        "only": "Elemental Attunement /"
+      },
+      {
+        "name": "Elemental Attunement",
+        "only": "Elemental Attunement /"
+      },
+      {
+        "name": "Enervating Charge",
+        "only": "Elemental Attunement /"
+      },
+      {
+        "name": "Fire Storm",
+        "only": "Elemental Attunement /"
+      },
+      {
+        "name": "Glyph of Immolation",
+        "only": "Elemental Attunement /"
+      },
+      {
+        "name": "Aura of Restoration",
+        "only": "Searing Flames"
+      },
+      {
+        "name": "Earthen Shackles",
+        "only": "Searing Flames"
+      },
+      {
+        "name": "Fire Attunement",
+        "only": "Searing Flames"
+      },
+      {
+        "name": "Frigid Armor",
+        "only": "Searing Flames"
+      },
+      {
+        "name": "Mark of Rodgort",
+        "only": "Searing Flames"
+      },
+      {
+        "name": "Meteor",
+        "only": "Searing Flames"
+      },
+      {
+        "name": "Searing Flames",
+        "only": "Searing Flames"
+      },
+      {
+        "name": "Ward of Weakness",
+        "only": "Searing Flames"
+      },
+      {
+        "name": "Ash Blast",
+        "only": "Master of Magic /"
+      },
+      {
+        "name": "Frigid Armor",
+        "only": "Master of Magic /"
+      },
+      {
+        "name": "Lava Arrows",
+        "only": "Master of Magic /"
+      },
+      {
+        "name": "Master of Magic",
+        "only": "Master of Magic /"
+      },
+      {
+        "name": "Meteor",
+        "only": "Master of Magic /"
+      },
+      {
+        "name": "Slippery Ground",
+        "only": "Master of Magic /"
+      },
+      {
+        "name": "Mystic Regeneration",
+        "only": "Master of Magic /"
+      },
+      {
+        "name": "Breath of Fire",
+        "only": "Mind Blast"
+      },
+      {
+        "name": "Fire Attunement",
+        "only": "Mind Blast"
+      },
+      {
+        "name": "Glyph of Immolation",
+        "only": "Mind Blast"
+      },
+      {
+        "name": "Glyph of Restoration",
+        "only": "Mind Blast"
+      },
+      {
+        "name": "Ice Spikes",
+        "only": "Mind Blast"
+      },
+      {
+        "name": "Mind Blast",
+        "only": "Mind Blast"
+      },
+      {
+        "name": "Steam",
+        "only": "Mind Blast"
+      },
+      {
+        "name": "Convert Hexes",
+        "only": "during Winds of Change /"
+      },
+      {
+        "name": "Extinguish",
+        "only": "during Winds of Change /"
+      },
+      {
+        "name": "Glyph of Energy",
+        "only": "during Winds of Change /"
+      },
+      {
+        "name": "Incendiary Bonds",
+        "only": "during Winds of Change /"
+      },
+      {
+        "name": "Liquid Flame",
+        "only": "during Winds of Change /"
+      },
+      {
+        "name": "Meteor",
+        "only": "during Winds of Change /"
+      },
+      {
+        "name": "Rodgort's Invocation",
+        "only": "during Winds of Change /"
+      },
+      {
+        "name": "Smoldering Embers",
+        "only": "during Winds of Change /"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Peacekeeper_Firebrand"
+  }
+}

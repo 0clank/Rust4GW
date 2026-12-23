@@ -1,0 +1,40 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Riktund the Vicious",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "The Mirror of Lyss"
+    ],
+    "attributes": {
+      "Strength": 15
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Beast",
+    "skills": [
+      {
+        "name": "Charging Strike"
+      },
+      {
+        "name": "Counter Blow"
+      },
+      {
+        "name": "Hammer Bash"
+      },
+      {
+        "name": "Lion's Comfort"
+      },
+      {
+        "name": "Mokele Smash"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Riktund_the_Vicious"
+  }
+}

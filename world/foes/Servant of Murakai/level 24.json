@@ -1,0 +1,56 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Servant of Murakai",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Cathedral of Flames"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Illusion Magic": 20
+    },
+    "armor": {
+      "blunt": 99,
+      "cold": 59,
+      "earth": 59,
+      "fire": 59,
+      "lightning": 59,
+      "piercing": 99,
+      "slashing": 99
+    },
+    "creature": "Ghost",
+    "fleshy": false,
+    "weak_to": [
+      "holy"
+    ],
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Conjure Phantasm"
+      },
+      {
+        "name": "Epidemic"
+      },
+      {
+        "name": "Fragility"
+      },
+      {
+        "name": "Images of Remorse"
+      },
+      {
+        "name": "Mantra of Recovery"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Servant_of_Murakai"
+  }
+}

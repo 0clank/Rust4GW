@@ -1,0 +1,55 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Steelfang Drake",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Dejarin Estate",
+      "Jahai Bluffs",
+      "Rilohn Refuge",
+      "Sunward Marches",
+      "The Floodplain of Mahnkelon",
+      "Turai's Procession"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 100,
+      "cold": 60,
+      "earth": 60,
+      "fire": 60,
+      "lightning": 60,
+      "piercing": 100,
+      "slashing": 100
+    },
+    "creature": "Dragon",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Bull's Strike"
+      },
+      {
+        "name": "Endure Pain"
+      },
+      {
+        "name": "Rage of the Ntouka"
+      },
+      {
+        "name": "Steelfang Slash"
+      },
+      {
+        "name": "Thrill of Victory"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Steelfang_Drake"
+  }
+}

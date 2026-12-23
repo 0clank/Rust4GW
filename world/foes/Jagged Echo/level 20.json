@@ -1,0 +1,44 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Jagged Echo",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [20, null]
+    ],
+    "maps": [
+      "Tunnels of the Forsaken"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Ghost",
+    "fleshy": false,
+    "weak_to": [
+      "holy"
+    ],
+    "skills": [
+      {
+        "name": "Axe Twist"
+      },
+      {
+        "name": "Cyclone Axe"
+      },
+      {
+        "name": "Dismember"
+      },
+      {
+        "name": "Executioner's Strike"
+      },
+      {
+        "name": "Penetrating Blow"
+      },
+      {
+        "name": "Shield Stance"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Jagged_Echo"
+  }
+}

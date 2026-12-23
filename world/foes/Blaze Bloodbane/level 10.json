@@ -1,0 +1,39 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Blaze Bloodbane",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [10, 27]
+    ],
+    "maps": [
+      "Nolani Academy",
+      "The Northlands"
+    ],
+    "attributes": {
+      "Healing Prayers": 6,
+      "Smiting Prayers": 10
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Charr",
+    "skills": [
+      {
+        "name": "Bane Signet"
+      },
+      {
+        "name": "Banish"
+      },
+      {
+        "name": "Heal Area"
+      },
+      {
+        "name": "Infuse Health"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Blaze_Bloodbane"
+  }
+}

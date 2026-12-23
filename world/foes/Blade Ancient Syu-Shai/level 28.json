@@ -1,0 +1,45 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Blade Ancient Syu-Shai",
+    "model": null,
+    "profession": "assassin",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Raisu Palace"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Shiro'ken",
+    "note": "With the second profession ritualist or warrior.",
+    "skills": [
+      {
+        "name": "Seven Weapons Stance"
+      },
+      {
+        "name": "Weapons of Three Forges"
+      },
+      {
+        "name": "Shadow Theft"
+      },
+      {
+        "name": "Sever Artery"
+      },
+      {
+        "name": "Cyclone Axe"
+      },
+      {
+        "name": "Yeti Smash"
+      },
+      {
+        "name": "Caltrops"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Blade_Ancient_Syu-Shai"
+  }
+}

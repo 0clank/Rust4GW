@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Syr Honorcrest",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Mineral Springs"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Tengu",
+    "skills": [
+      {
+        "name": "Flourish"
+      },
+      {
+        "name": "Healing Signet"
+      },
+      {
+        "name": "Pure Strike"
+      },
+      {
+        "name": "Savage Slash"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Syr_Honorcrest"
+  }
+}

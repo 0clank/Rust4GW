@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Captain Alsin",
+    "model": null,
+    "profession": "ritualist",
+    "levels": [
+      [26, 30]
+    ],
+    "maps": [
+      "Barbarous Shore"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Renewing Memories"
+      },
+      {
+        "name": "Vengeful Weapon"
+      },
+      {
+        "name": "Weapon of Warding"
+      },
+      {
+        "name": "Wielder's Remedy"
+      },
+      {
+        "name": "Wielder's Zeal"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Captain_Alsin"
+  }
+}

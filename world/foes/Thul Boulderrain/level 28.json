@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Thul Boulderrain",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Snake Dance"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Giant",
+    "skills": [
+      {
+        "name": "Frozen Soil"
+      },
+      {
+        "name": "Punishing Shot"
+      },
+      {
+        "name": "Troll Unguent"
+      },
+      {
+        "name": "Giant Stomp"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Thul_Boulderrain"
+  }
+}
