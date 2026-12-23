@@ -9,8 +9,8 @@ Of this list, the vanquish of Ferndale and the farm Mantids have been played in 
 | | Files |
 |---|---|
 | JSON, ported | 20 |
-| Script, ported | 56 |
-| Script, open | 7 |
+| Script, ported | 57 |
+| Script, open | 6 |
 | Part of the program, ported | 3 |
 | Part of the program, open | 1 |
 | Obsolete | 14 |
@@ -87,7 +87,7 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 | Warden | Wardens in Arborstone | script | yes | own | - | ported |
 | FocusHanaku | Focus of Hanaku in Rhea's Crater. Its file calls this version "chain-stable" | script | yes | own | - | ported |
 | Brightclaw | Chkkr Brightclaw in Jade Flats | script | yes | no: a switch for testing is still on | - | ported, without that switch: it kept the bot from resigning after a run. Shares `spirit_boss.py` with Wingstorm |
-| OutcastHalcyon | Outcasts in Boreas Seabed, by the quest Protect the Halcyon | script | yes | no: test mode is on, and the file says how to do the first test | Q P O | large |
+| OutcastHalcyon | Outcasts in Boreas Seabed, by the quest Protect the Halcyon | script | yes | no: test mode is on, and the file says how to do the first test | - | ported, as `outcast_halcyon`, without the test mode, its recorder and its marks. The answer that Rion gets is read from his dialog: the original clicks with the mouse |
 | Vanquish | Jokanur Diggings to Zehlon Reach, by looking for foes | obsolete | yes | own | | |
 | Vanquish Blacktide Lahtenda | The same from Blacktide Den to Lahtenda Bog | obsolete | yes | own | | |
 | VarajarBerserkersPathRecord | Records the path for its bot | obsolete | yes | | | |
@@ -205,5 +205,5 @@ Not built:
    Pantheon week, they can only be tested with a scroll.
 7. **The "own" bots,** in the order in which the user really uses them. Those that are variants go with their main bot.
    All are done but MinisterialCommendationsSin.
-8. **Last, or not at all:** what is marked "no". Brightclaw, FeathersSin, FeathersSinFast and UnderworldPlainsTrainer are done.
-   Open are OutcastHalcyon, Kilroy, GlintChallenge and ConsetBuyer. The user wants them all; some may be removed later.
+8. **Last, or not at all:** what is marked "no". Brightclaw, FeathersSin, FeathersSinFast, UnderworldPlainsTrainer and
+   OutcastHalcyon are done. Open are Kilroy, GlintChallenge and ConsetBuyer. The user wants them all; some may be removed later.
