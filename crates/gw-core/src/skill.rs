@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use crate::{Profession, SkillId, SkillSlot};
+use crate::{AgentId, BuffId, Profession, SkillId, SkillSlot};
 
 /// What the game knows about a skill.
 #[derive(Clone, Debug, PartialEq)]
@@ -20,6 +20,20 @@ pub struct Skill {
     /// Weapon it needs, as the game has it. 0 for none.
     // GWA2_ID_Skills.au3: ID_SKILL_AXE and the ones after it
     pub weapon: u32,
+    /// Which combo point it gives and which it needs, as the game has them. What the numbers mean is not known for sure, so
+    /// they are only shown: the rules of a skill say it.
+    pub combo: u8,
+    pub combo_needed: u32,
+}
+
+/// An enchantment that the player or a hero keeps up on somebody, until it is ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Maintained {
+    /// For [`crate::Command::DropBuff`].
+    pub id: BuffId,
+    pub skill: SkillId,
+    /// Who has the enchantment.
+    pub target: AgentId,
 }
 
 /// One place on a skill bar.

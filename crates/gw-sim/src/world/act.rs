@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use gw_core::{Agent, AgentId, Position, range};
+use gw_core::{Agent, AgentId, Position, SkillId, range};
 
 use super::items::PICK_UP_RANGE;
 use super::{Happened, TALK_RANGE, THINK, TICK, World};
@@ -20,6 +20,8 @@ const CALM_TIME: Duration = ms(5_000);
 const GIVE_UP_RANGE: f32 = range::SPIRIT;
 // Utils-Agents.au3: GetHasHex
 const EFFECT_HEX: u32 = 0x800;
+// GWA2_ID.au3: ID_BLIND
+const BLIND: SkillId = SkillId(479);
 /// This close behind another player. Made up.
 const FOLLOW_RANGE: f32 = 100.0;
 /// Heroes fight this far from the player.
@@ -377,17 +379,38 @@ impl World {
         if let Some(time) = used.lasts {
             self.affect(index, skill, time);
         }
+        if used.summons {
+            let at = self.units[index].agent.position;
+            let id = self.new_id();
+            self.units.push(Unit::spirit(id, at));
+        }
         let target = self.find(cast.target);
         let Some(target) = target.filter(|&target| works_on(&used, &self.units[target])) else {
             return;
         };
         let at = self.units[target].agent.position;
+        if let Some((gives, needs)) = used.strike {
+            let is_blind = self.units[index]
+                .effects
+                .iter()
+                .any(|effect| effect.skill == BLIND);
+            let foe = &mut self.units[target];
+            let is_blocked = matches!(&foe.role, Role::Foe { kind, .. } if kind.blocks);
+            let is_missing = needs.is_some() && foe.agent.last_strike != needs;
+            if is_blind || is_blocked || is_missing {
+                return;
+            }
+            foe.agent.last_strike = Some(gives);
+        }
         if used.jumps {
             self.units[index].agent.position = at;
             self.find_footing();
         }
         if used.hexes {
             self.units[target].agent.effects |= EFFECT_HEX;
+        }
+        if used.maintained {
+            self.maintain(index, skill, target);
         }
         match effect {
             Effect::Damage(points) if used.around > 0.0 => {
@@ -534,6 +557,7 @@ impl World {
                 unit.agent.weapon_type = 1;
             }
             self.worsen_morale(index);
+            self.end_maintained(|by, buff| by == id || buff.target == id);
             self.happened(Happened::Died(id));
             let me = self.units[0].id();
             for stuff in drops {

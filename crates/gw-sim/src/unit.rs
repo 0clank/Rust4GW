@@ -4,8 +4,8 @@ use std::collections::VecDeque;
 use std::time::Duration;
 
 use gw_core::{
-    ActiveEffect, Agent, AgentId, AgentKind, Allegiance, Faction, ItemId, Position, Skillbar,
-    SkillbarSlot,
+    ActiveEffect, Agent, AgentId, AgentKind, Allegiance, Faction, ItemId, Maintained, Position,
+    Skillbar, SkillbarSlot,
 };
 
 use crate::Stuff;
@@ -41,6 +41,8 @@ pub(crate) struct Unit {
     /// When its health reached 0. The game calls it dead a moment later.
     pub fell_at: Option<Duration>,
     pub effects: Vec<ActiveEffect>,
+    /// Enchantments it keeps up, on whomever.
+    pub maintained: Vec<Maintained>,
     pub morale: i32,
     /// What it carries in both hands.
     pub bundle: Option<Stuff>,
@@ -132,6 +134,7 @@ impl Unit {
             hurt_at: None,
             fell_at: None,
             effects: Vec::new(),
+            maintained: Vec::new(),
             morale: 0,
             bundle: None,
         }
@@ -221,6 +224,13 @@ impl Unit {
             shop: npc.shop.clone(),
         };
         Self::new(agent, role, 480)
+    }
+
+    /// A spirit of the party that does nothing.
+    pub fn spirit(id: AgentId, at: Position) -> Self {
+        let mut unit = Self::npc(id, &Npc::at(at.x, at.y));
+        unit.agent.allegiance = Allegiance::Spirit;
+        unit
     }
 
     pub fn item(

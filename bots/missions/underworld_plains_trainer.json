@@ -1,0 +1,20 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Underworld Plains Trainer",
+	"category": "Missions",
+	"description": "Practises for the Chaos Plains of the Underworld: a scythe under Shadow Form. The original was not finished, and nothing says that it was proven to work.\n\nThe bot fights practice targets on the Isle of the Nameless for 3 minutes, which costs nothing. Load the build in an outpost, enter the isle through the Great Temple of Balthazar, go to a practice target or select one, and press Start there. It cannot load the build on the isle, so it does not start with another one.\n\nThe variants play in the Underworld itself, with your own party: they clear the first chamber, run through the mountains and fight at the first spot of the plains. The bot goes back to the outpost afterwards, and does not go on to the rest of the plains, which the original leaves open. How long this takes is a guess.\n\nGetting in: without a scroll, a variant only starts in the Pantheon bonus week, one week out of nine, when it is free. In all other weeks it would cost 1 platinum, so it refuses to start and nothing is spent. If the game takes 1 platinum all the same, the bot stops at once and does not repeat.\n\nThe variant with a scroll works in every week. EACH RUN USES UP ONE Passage Scroll to the Underworld, out of your bags or your storage chest.",
+	"duration": 3,
+	"free_slots": 0,
+	"start": "here",
+	"mode": "user",
+	"player": [
+		{"profession": "assassin", "build": "Owpl8xjWaqSrGxjozcAVDiJ29Ze1AB", "equipment": "A spear and a shield in weapon set 3, and a scythe in weapon set 4"}
+	],
+	"party": {"team": "keep"},
+	"variants": [
+		{"name": "In the Underworld", "start": "TEMPLE_OF_THE_AGES", "duration": 20, "script": "underworld_plains_trainer_realm.py"},
+		{"name": "In the Underworld, with a scroll", "start": "TEMPLE_OF_THE_AGES", "duration": 20, "script": "underworld_plains_trainer_scroll.py"}
+	],
+	"script": "underworld_plains_trainer.py"
+}

@@ -37,6 +37,8 @@ ids! {
     AttributeId;
     /// A title track.
     TitleId;
+    /// An enchantment that somebody maintains. Another one each time the skill is used.
+    BuffId;
 }
 
 /// Place on a skill bar: 1 to 8, as players and bots count. The game counts from 0, see [`SkillSlot::index`].

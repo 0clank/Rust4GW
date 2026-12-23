@@ -1,0 +1,24 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Brightclaw",
+	"category": "Farms",
+	"description": "Kills Chkkr Brightclaw in Melandru's Hope with spirits, as an assassin with ritualist skills. It draws him to a safe place with a bow. The hero only makes you faster on the way. For his green item, allow green items in the loot settings. Not proven: the original was still being tested.",
+	"duration": 5,
+	"max_duration": 12,
+	"free_slots": 5,
+	"start": "JADE_FLATS_KURZICK",
+	"mode": "normal",
+	"player": [
+		{"profession": "assassin", "build": "OwhjAyi84QVTXTlTnNfT+gNQylA", "equipment": "A bow in weapon set 4, and what you use with spirits in weapon set 3"}
+	],
+	"party": {
+		"team": "bot",
+		"size": 2,
+		"required": true,
+		"heroes": [
+			{"hero": "General Morgahn", "build": "OQijEqmMKO84bMAAAAAAAAAAAA", "disabled_skills": "all"}
+		]
+	},
+	"script": "brightclaw.py"
+}

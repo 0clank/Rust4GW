@@ -3,8 +3,8 @@
 use std::time::Duration;
 
 use gw_core::{
-    ActiveEffect, AgentId, Bag, BagIndex, Command, Error, Faction, Gold, Instance, Item, ItemId,
-    Member, ModelId, Position, SkillId, range,
+    ActiveEffect, Agent, AgentId, Bag, BagIndex, BuffId, Command, Error, Faction, Gold, Instance,
+    Item, ItemId, Maintained, Member, ModelId, Position, SkillId, range,
 };
 
 use super::{Happened, TALK_RANGE, Value, World};
@@ -131,9 +131,25 @@ impl World {
         self.affect(0, skill, time);
     }
 
+    /// Changes what can be read about somebody, for example its combo point, or that it lies on the ground. Not its health.
+    pub fn change(&mut self, id: AgentId, how: impl FnOnce(&mut Agent)) {
+        if let Some(unit) = self.units.iter_mut().find(|unit| unit.id() == id) {
+            how(&mut unit.agent);
+        }
+    }
+
+    /// From 0 to 1.
+    pub fn set_health(&mut self, id: AgentId, health: f32) {
+        if let Some(unit) = self.units.iter_mut().find(|unit| unit.id() == id) {
+            unit.health = health * unit.max_health as f32;
+        }
+    }
+
+    /// Everyone loses all effects, also those that somebody maintains.
     pub fn end_effects(&mut self) {
         for unit in &mut self.units {
             unit.effects.clear();
+            unit.maintained.clear();
         }
     }
 
@@ -362,6 +378,48 @@ impl World {
         }
     }
 
+    /// Someone begins to keep up an enchantment. The same one on the same target takes the place of the old one.
+    pub(super) fn maintain(&mut self, by: usize, skill: SkillId, target: usize) {
+        let (caster, target_id) = (self.units[by].id(), self.units[target].id());
+        self.end_maintained(|by, buff| {
+            by == caster && buff.skill == skill && buff.target == target_id
+        });
+        let id = BuffId(self.next_buff);
+        self.next_buff += 1;
+        self.units[by].maintained.push(Maintained {
+            id,
+            skill,
+            target: target_id,
+        });
+        let began = self.now - self.arrived_at;
+        self.units[target].effects.push(ActiveEffect {
+            skill,
+            duration: None,
+            began,
+        });
+    }
+
+    /// Ends the enchantments chosen by who maintains them and by what they are. False if there was none.
+    pub(super) fn end_maintained(&mut self, which: impl Fn(AgentId, &Maintained) -> bool) -> bool {
+        let mut ended = Vec::new();
+        for unit in &mut self.units {
+            let by = unit.id();
+            ended.extend(unit.maintained.extract_if(.., |buff| which(by, buff)));
+        }
+        for buff in &ended {
+            let Some(target) = self.find(buff.target) else {
+                continue;
+            };
+            let effects = &mut self.units[target].effects;
+            let is_it =
+                |effect: &ActiveEffect| effect.skill == buff.skill && effect.duration.is_none();
+            if let Some(place) = effects.iter().position(is_it) {
+                effects.remove(place);
+            }
+        }
+        !ended.is_empty()
+    }
+
     /// The player has come to an item it was told to pick up.
     pub(super) fn pick_up(&mut self, id: AgentId) {
         let Some(index) = self.find(id) else {
@@ -554,6 +612,18 @@ impl World {
         match late {
             Some(view) => view.effects.get(index).cloned().ok_or_else(missing),
             None if index < self.party_size() => Ok(self.units[index].effects.clone()),
+            None => Err(missing()),
+        }
+    }
+
+    pub(crate) fn read_maintained(&self, of: Member) -> gw_core::Result<Vec<Maintained>> {
+        let late = self.late(Value::Effects)?;
+        self.check_loaded(late)?;
+        let index = member_place(of);
+        let missing = || Error::Unreadable(format!("the enchantments of member {index}"));
+        match late {
+            Some(view) => view.maintained.get(index).cloned().ok_or_else(missing),
+            None if index < self.party_size() => Ok(self.units[index].maintained.clone()),
             None => Err(missing()),
         }
     }

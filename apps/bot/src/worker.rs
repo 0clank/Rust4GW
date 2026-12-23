@@ -92,6 +92,8 @@ pub struct Job {
     pub choices: Choices,
     /// The folder with these files.
     pub conf: PathBuf,
+    /// The folder with the rules for skills.
+    pub skills: PathBuf,
     pub control: Control,
     /// It follows another run.
     pub is_repeat: bool,
@@ -340,7 +342,9 @@ fn play(
         return play_script(job, time, say);
     }
     let mut choices = job.choices.clone();
-    for text in choices.read_files(&job.conf) {
+    let mut problems = choices.read_files(&job.conf);
+    problems.extend(choices.read_skill_rules(&job.skills));
+    for text in problems {
         let level = Level::Warning;
         let event = Event::Message { level, text };
         say(Duration::ZERO, News::Reported(event));

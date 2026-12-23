@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use gw_core::{
     AgentId, AttributeId, BagIndex, DialogId, Faction, Factions, Gold, HeroBehaviour, HeroId,
-    Instance, MapId, ModelId, Position, Profession, Skill, SkillId, TitleId, range,
+    Instance, MapId, ModelId, Position, Profession, Skill, SkillId, Strike, TitleId, range,
 };
 
 use crate::unit::WALKING_SPEED;
@@ -184,6 +184,7 @@ pub struct Map {
     pub(crate) shrine: Option<Position>,
     pub(crate) ground: Option<Ground>,
     pub(crate) party_limit: u32,
+    pub(crate) challenge: Option<MapId>,
     groups: u32,
 }
 
@@ -234,6 +235,7 @@ impl Map {
             shrine: None,
             ground: None,
             party_limit: 8,
+            challenge: None,
             groups: 0,
         }
     }
@@ -348,6 +350,12 @@ impl Map {
     /// How many can be in a party, with the player. 8 if not set.
     pub fn party_limit(mut self, limit: u32) -> Self {
         self.party_limit = limit;
+        self
+    }
+
+    /// Entering the challenge of this outpost leads to this map, which can have the same ID. Without it, there is none.
+    pub fn challenge(mut self, to: MapId) -> Self {
+        self.challenge = Some(to);
         self
     }
 
@@ -476,6 +484,9 @@ pub struct SimSkill {
     pub(crate) hexes: bool,
     pub(crate) jumps: bool,
     pub(crate) lasts: Option<Duration>,
+    pub(crate) strike: Option<(Strike, Option<Strike>)>,
+    pub(crate) maintained: bool,
+    pub(crate) summons: bool,
 }
 
 impl SimSkill {
@@ -490,6 +501,8 @@ impl SimSkill {
                 energy: 5,
                 adrenaline: 0,
                 weapon: 0,
+                combo: 0,
+                combo_needed: 0,
             },
             range: range::SPELLCAST,
             effect,
@@ -497,6 +510,9 @@ impl SimSkill {
             hexes: false,
             jumps: false,
             lasts: None,
+            strike: None,
+            maintained: false,
+            summons: false,
         }
     }
 
@@ -568,9 +584,32 @@ impl SimSkill {
         self
     }
 
+    /// A dagger attack: gives this combo point when it hits, and hits only if the one it needs is on the foe. A blind player
+    /// never hits, nor does anybody hit a foe that blocks. It recharges all the same.
+    pub fn strike(mut self, gives: Strike, needs: Option<Strike>) -> Self {
+        self.strike = Some((gives, needs));
+        self.data.weapon = 8;
+        self.activation(ms(0))
+            .aftercast(ms(0))
+            .range(range::ADJACENT)
+    }
+
     /// Its effect stays this long on whoever uses it. It changes nothing.
     pub fn lasts(mut self, time: Duration) -> Self {
         self.lasts = Some(time);
+        self
+    }
+
+    /// Its effect stays on the target until whoever uses it ends it, one of them dies, or the map changes. It changes nothing
+    /// and costs no energy.
+    pub fn maintained(mut self) -> Self {
+        self.maintained = true;
+        self
+    }
+
+    /// Puts a spirit where the one who uses it stands. The spirit does nothing.
+    pub fn summons(mut self) -> Self {
+        self.summons = true;
         self
     }
 
@@ -588,6 +627,7 @@ pub struct Foe {
     pub(crate) model: ModelId,
     pub(crate) boss: bool,
     pub(crate) enchanted: bool,
+    pub(crate) blocks: bool,
     pub(crate) health: u32,
     pub(crate) damage: u32,
     pub(crate) reach: f32,
@@ -608,6 +648,7 @@ impl Foe {
             model: ModelId(0),
             boss: false,
             enchanted: false,
+            blocks: false,
             health: 300,
             damage: 10,
             reach: range::ADJACENT,
@@ -634,6 +675,12 @@ impl Foe {
 
     pub fn boss(mut self) -> Self {
         self.boss = true;
+        self
+    }
+
+    /// Dagger attacks never hit it. All others do.
+    pub fn blocks(mut self) -> Self {
+        self.blocks = true;
         self
     }
 
