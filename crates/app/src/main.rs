@@ -27,7 +27,7 @@ fn main() {
         home: bots::home(),
         simulated: Arc::new(gw_sim::demo::clients()),
         real: Arc::new(GameClients),
-        player: player::json(),
+        player: player::with_python(),
     });
     gpui_platform::application().run(|cx: &mut App| {
         view::bind_keys(cx);

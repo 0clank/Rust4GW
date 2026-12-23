@@ -1,0 +1,103 @@
+//! One run of a Python bot: what the JSON file says is done first, then the script gets the game.
+
+use std::path::Path;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::time::SystemTime;
+
+use gw_api::travel::travel_to;
+use gw_api::vanquish::set_difficulty;
+use gw_core::{Control, Difficulty, Error, Event, Game, Instance, Level, MapId, Result, Session};
+use gw_json::format::Mode;
+use gw_json::{Content, Mistake, read_file};
+use gw_python::lines::{Said, Start};
+use gw_python::{not_built_yet, script};
+
+use crate::module::{Play, Tell, read};
+use crate::script::Script;
+
+/// Plays the bot on this game, and says everything but how it ended. `seed` makes the random numbers.
+pub fn play(
+    start: &Start,
+    game: Box<dyn Game>,
+    control: Control,
+    seed: u64,
+    say: Tell,
+) -> Result<()> {
+    let refuse = |reasons: Vec<Mistake>| {
+        for reason in reasons {
+            say(Said::Message {
+                level: Level::Error,
+                text: reason.to_string(),
+            });
+        }
+        Error::Failed("the bot file cannot be played".into())
+    };
+    let file = read_file(&start.bot, SystemTime::now()).map_err(refuse)?;
+    let missing = not_built_yet(&file);
+    if !missing.is_empty() {
+        return Err(refuse(missing));
+    }
+    let path = match script(&file) {
+        Some(name) => start.bot.parent().unwrap_or(Path::new("")).join(name),
+        None => return Err(Error::Failed("this is no Python bot".into())),
+    };
+    let Content::Bot(bot) = file.content else {
+        return Err(Error::Failed("this is no Python bot".into()));
+    };
+
+    // BotsHub.au3: RunFarmLoop. The login and character screens have the map 0
+    if game.map().is_ok_and(|map| map.id == MapId(0)) {
+        return Err(Error::Failed("no character is in the game".into()));
+    }
+    let report = Arc::clone(&say);
+    let session = Session::new(
+        // Python needs it to live as long as the program, and one program plays one run
+        Box::leak(game),
+        control,
+        seed,
+        move |event: Event| report(event.into()),
+    );
+    let mode = match bot.mode {
+        Mode::User => start.mode,
+        Mode::Normal => Difficulty::Normal,
+        Mode::Hard => Difficulty::Hard,
+    };
+    let play = Rc::new(Play::new(session, &bot, start.districts));
+    let session = &play.session;
+
+    let script = Script::enter(Rc::clone(&play), Arc::clone(&say))?;
+    // Before anything happens in the game, so that a mistake in it is found at once
+    let run = script.load(&path)?;
+    say(Said::Began);
+    let result = begin(&play, mode).and_then(|()| script.call(&path, &run));
+    match &result {
+        Err(Error::Stopped | Error::GameClosed) => return result,
+        Err(error) => session.warn(format!("The run failed: {error}")),
+        Ok(()) => {}
+    }
+    match go_back(&play) {
+        Err(error @ (Error::Stopped | Error::GameClosed)) => Err(error),
+        Err(error) => {
+            // The next run travels there anyway
+            session.warn(format!("The way back to the outpost failed: {error}"));
+            result
+        }
+        Ok(()) => result,
+    }
+}
+
+/// What a JSON bot does before its first action.
+fn begin(play: &Play, mode: Difficulty) -> Result<()> {
+    travel_to(&play.session, play.start, play.districts)?;
+    set_difficulty(&play.session, mode)
+}
+
+/// As a JSON bot does, see docs/decisions.md, 52.
+fn go_back(play: &Play) -> Result<()> {
+    let map = read(&play.session, |session| session.map())?;
+    if map.instance == Instance::Outpost {
+        return Ok(());
+    }
+    travel_to(&play.session, play.start, play.districts)
+}

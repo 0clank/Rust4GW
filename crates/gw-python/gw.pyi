@@ -1,0 +1,349 @@
+"""Type hints for the module `gw` of Rust4GW, for the editor. Described in docs/python.md."""
+
+from collections.abc import Callable, Iterator, Sequence
+from typing import Any, Final, Literal
+
+# Wherever a point is needed
+type _Point = Position | Agent | tuple[float, float] | Sequence[float]
+# A name as in the bot files, or an ID
+type _MapName = str | int
+type _Behaviour = Literal["fight", "guard", "avoid"]
+
+# Distances
+ADJACENT: Final[float]
+NEARBY: Final[float]
+AREA: Final[float]
+EARSHOT: Final[float]
+SPELLCAST: Final[float]
+LONGBOW: Final[float]
+SPIRIT: Final[float]
+COMPASS: Final[float]
+
+class Error(Exception):
+    """Something went wrong in the game. The text says what."""
+
+class Timeout(Error):
+    """Something did not happen in time."""
+
+class CommandLost(Error):
+    """The game did not do what it was told."""
+
+class PartyWiped(Error):
+    """The player is dead and nobody left can revive."""
+
+class NotLoaded(Error):
+    """No map is loaded."""
+
+class Unreadable(Error):
+    """A value could not be read."""
+
+class Interrupted(Error):
+    """The map changed while the user played."""
+
+class RunOver(BaseException):
+    """The run is over. Do not catch it: every other call raises it again."""
+
+class Stopped(RunOver):
+    """The user pressed stop."""
+
+class GameClosed(RunOver):
+    """The game client was closed."""
+
+class TimeUp(RunOver):
+    """The run took longer than `max_duration` in the JSON file."""
+
+def sleep(seconds: float) -> None:
+    """Waits this many seconds."""
+
+def sleep_about(seconds: float) -> None:
+    """Waits about this many seconds: up to 20 % more or less."""
+
+def wait_until(what: str, timeout: float, done: Callable[[], Any], interval: float = 0.25) -> None:
+    """Asks `done()` again and again until it says yes. Raises Timeout after `timeout` seconds; `what` is for its text."""
+
+def now() -> float:
+    """Seconds since any fixed moment, by the clock of the game."""
+
+def time_left() -> float:
+    """Seconds until the run is given up."""
+
+def check_stop() -> None:
+    """Raises Stopped if the user has pressed stop. For long calculations, as all other functions do it too."""
+
+def step(number: int, total: int, name: object) -> None:
+    """Shows which step begins, counted from 1."""
+
+def debug(text: object) -> None: ...
+def info(text: object) -> None:
+    """Writes to the log. print() does the same."""
+
+def warn(text: object) -> None: ...
+def error(text: object) -> None:
+    """Writes an error to the log. The run goes on."""
+
+class Position:
+    """A point on the current map. `x, y = position` works too."""
+
+    def __init__(self, x: float, y: float) -> None: ...
+    @property
+    def x(self) -> float: ...
+    @property
+    def y(self) -> float: ...
+    def distance_to(self, other: _Point) -> float: ...
+    def towards(self, angle: float, distance: float) -> Position:
+        """The point this far away in a direction, given in radians."""
+
+    def __iter__(self) -> Iterator[float]: ...
+
+class Agent:
+    """Someone or something on the map, as it was when it was read. Ask again to see what has changed."""
+
+    @property
+    def id(self) -> int: ...
+    @property
+    def kind(self) -> Literal["living", "static", "item", "other"]: ...
+    @property
+    def allegiance(self) -> Literal["team", "animal", "foe", "spirit", "minion", "npc", "other"]: ...
+    @property
+    def model(self) -> int:
+        """The kind of a foe or NPC."""
+
+    @property
+    def position(self) -> Position: ...
+    @property
+    def health(self) -> float:
+        """From 0 to 1."""
+
+    @property
+    def energy(self) -> float:
+        """Points of energy. Only of the player and the own heroes, 0 for others."""
+
+    @property
+    def skill(self) -> int | None:
+        """The skill being used."""
+
+    @property
+    def is_dead(self) -> bool: ...
+    @property
+    def is_moving(self) -> bool: ...
+    @property
+    def is_casting(self) -> bool: ...
+    @property
+    def is_knocked_down(self) -> bool: ...
+    @property
+    def is_boss(self) -> bool: ...
+    @property
+    def is_spirit(self) -> bool: ...
+    def distance_to(self, other: _Point) -> float: ...
+
+class Slot:
+    """One place on a skill bar, as it was when it was read."""
+
+    @property
+    def skill(self) -> int | None: ...
+    @property
+    def is_recharged(self) -> bool: ...
+    @property
+    def adrenaline(self) -> int: ...
+    @property
+    def is_disabled(self) -> bool:
+        """The hero does not use it by itself."""
+
+class Hero:
+    """A hero in the party."""
+
+    @property
+    def number(self) -> int:
+        """Place in the party, from 1."""
+
+    @property
+    def name(self) -> str | None: ...
+    @property
+    def agent(self) -> int | None:
+        """ID of its agent, for `gw.agents.agent`. None if it is not on the map."""
+
+class Ended:
+    """How a walk or a fight ended without failing."""
+
+    DONE: Final[Ended]
+    """The point was reached, or no foe is left."""
+    TIME_LIMIT: Final[Ended]
+    """Given up after the time limit."""
+    MAP_CHANGED: Final[Ended]
+    """The player is on another map."""
+    PARTY_WIPED: Final[Ended]
+    """The party was wiped in a fight on the way."""
+
+class _Agents:
+    @staticmethod
+    def player() -> Agent:
+        """The own character."""
+
+    @staticmethod
+    def agent(id: int | Agent) -> Agent | None:
+        """The agent with this ID as it is now. None if it is gone."""
+
+    @staticmethod
+    def all() -> list[Agent]:
+        """Everyone and everything the compass shows."""
+
+    @staticmethod
+    def foes(range: float | None = None, around: _Point | None = None) -> list[Agent]:
+        """Living foes, the nearest first."""
+
+    @staticmethod
+    def foes_in_range(range: float, around: _Point | None = None) -> int:
+        """Number of living foes this close."""
+
+    @staticmethod
+    def target() -> Agent | None: ...
+    @staticmethod
+    def change_target(agent: int | Agent) -> None: ...
+    @staticmethod
+    def call_target(agent: int | Agent) -> None:
+        """Shows the target to the party, so that the heroes attack it."""
+
+    @staticmethod
+    def attack(agent: int | Agent) -> None:
+        """Begins to attack."""
+
+class _Move:
+    @staticmethod
+    def move_to(to: _Point, precision: float = 100.0, timeout: float = 300.0) -> Ended:
+        """Goes to a point in a straight line without fighting."""
+
+    @staticmethod
+    def follow(path: Sequence[_Point], precision: float = 100.0, timeout: float = 300.0) -> Ended:
+        """Goes to several points one after the other without fighting. `timeout` is for each."""
+
+    @staticmethod
+    def walk_and_fight(
+        to: _Point,
+        *,
+        range: float = ...,
+        timeout: float = ...,
+        chase: bool = ...,
+        call_target: bool = ...,
+        flag_heroes: bool = ...,
+        approach_first: bool = ...,
+    ) -> Ended:
+        """Goes to a point in a straight line and kills the foes that come close. What is left out is as in the JSON file."""
+
+    @staticmethod
+    def go_to(to: _Point, fight: bool = True, failures: int = 6, timeout: float = 1200.0) -> Ended:
+        """Goes to a far point and finds the way around walls."""
+
+    @staticmethod
+    def start(to: _Point) -> None:
+        """Starts to walk to a point, as a click on the ground does, and does not wait."""
+
+    @staticmethod
+    def cancel() -> None:
+        """Stops walking, attacking or using a skill."""
+
+class _Fight:
+    @staticmethod
+    def kill_foes(
+        leash: _Point | None = None,
+        leash_range: float = 2000.0,
+        *,
+        range: float = ...,
+        timeout: float = ...,
+        chase: bool = ...,
+        call_target: bool = ...,
+        flag_heroes: bool = ...,
+        approach_first: bool = ...,
+    ) -> Ended:
+        """Kills the foes around the player. Those further than `leash_range` from `leash` are left alone."""
+
+class _Skills:
+    @staticmethod
+    def use_skill(slot: int, target: int | Agent | None = None, timeout: float = 5.0) -> bool:
+        """Uses a skill and waits until it is done. False if it was not ready or was not seen to be used."""
+
+    @staticmethod
+    def is_recharged(slot: int, hero: int | None = None) -> bool: ...
+    @staticmethod
+    def skillbar(hero: int | None = None) -> list[Slot]:
+        """The 8 places of the player, or of the hero with this place in the party. Slot 1 is the first in the list."""
+
+class _Party:
+    @staticmethod
+    def size() -> int:
+        """Everyone in it, with the player."""
+
+    @staticmethod
+    def check_party_size(size: int) -> None:
+        """Waits a moment until the party has this many members. Raises Error if it has not."""
+
+    @staticmethod
+    def heroes() -> list[Hero]: ...
+    @staticmethod
+    def is_hard_mode() -> bool: ...
+    @staticmethod
+    def is_party_wiped() -> bool:
+        """The player is dead, and no living hero has a skill to revive."""
+
+    @staticmethod
+    def flag_hero(hero: int, at: _Point) -> None: ...
+    @staticmethod
+    def unflag_hero(hero: int) -> None: ...
+    @staticmethod
+    def set_behaviour(hero: int, behaviour: _Behaviour) -> None: ...
+    @staticmethod
+    def switch_skills(hero: int, slots: Sequence[int], on: bool) -> None:
+        """Decides whether a hero uses these skills by itself."""
+
+    @staticmethod
+    def change_weapon_set(set: int) -> None: ...
+
+class _Map:
+    @staticmethod
+    def id() -> int: ...
+    @staticmethod
+    def name() -> str | None: ...
+    @staticmethod
+    def is_on(map: _MapName) -> bool: ...
+    @staticmethod
+    def is_outpost() -> bool: ...
+    @staticmethod
+    def is_explorable() -> bool: ...
+    @staticmethod
+    def wait_for_map(map: _MapName, timeout: float = 30.0) -> None: ...
+    @staticmethod
+    def vanquish() -> tuple[int, int]:
+        """Foes killed and foes left. Only counted in hard mode."""
+
+    @staticmethod
+    def check_vanquished() -> None:
+        """Raises Error if foes are left."""
+
+class _Travel:
+    @staticmethod
+    def travel_to(outpost: _MapName) -> None: ...
+    @staticmethod
+    def exit_to(at: _Point, map: _MapName) -> None:
+        """Walks straight through an exit into another map. The player should be close to it already."""
+
+    @staticmethod
+    def resign_and_return(outpost: _MapName | None = None) -> None:
+        """Gives up and goes back to the outpost the party came from: the `start` of the JSON file if left out."""
+
+class _Npc:
+    @staticmethod
+    def talk(at: _Point | None = None, model: int | None = None, dialogs: Sequence[int] = ()) -> None:
+        """Goes to the nearest NPC, near the point `at` or of this model, and gives these answers one after the other."""
+
+    @staticmethod
+    def answer(dialogs: Sequence[int]) -> None: ...
+    @staticmethod
+    def take_blessing(at: _Point, faction: Literal["luxon", "kurzick"]) -> None: ...
+
+agents: _Agents
+move: _Move
+fight: _Fight
+skills: _Skills
+party: _Party
+map: _Map
+travel: _Travel
+npc: _Npc
