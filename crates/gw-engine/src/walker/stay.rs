@@ -3,11 +3,12 @@
 use std::time::Duration;
 
 use gw_api::npc::{NpcFilter, find_npc};
-use gw_api::travel::{push_out, wait_for_exit};
+use gw_api::travel::{push_out, wait_for_exit, wait_for_map};
 use gw_core::{Command, Error, MapId, Position, Result, Session, range};
 
 use super::{GoOptions, Walked, Walker};
 use crate::Ended;
+use crate::cinematics::{LOADING_LIMIT, wait_loaded};
 use crate::tactics::fallen;
 use crate::targets::{foes_around, nearest_enemy};
 use crate::watch::{self, Around, Halt, Watch, finish};
@@ -178,6 +179,32 @@ impl Walker {
     /// [`Ended::MapChanged`] if the player left before it was near the exit.
     // CampaignStory.au3: CampaignStoryExit, TitleTour.au3: TitleTourWalkOut
     pub fn exit(&mut self, session: &Session, at: Position, to: MapId) -> Result<Ended> {
+        self.leave(session, at, &|exit| wait_for_exit(session, exit, to))
+    }
+
+    /// The same wherever the exit leads. The map behind it has loaded then. An exit into another part of the same map does not
+    /// count.
+    // TitleTour.au3: TitleTourTakeExit
+    pub fn exit_anywhere(&mut self, session: &Session, at: Position) -> Result<Ended> {
+        let from = (self.map.id, self.map.instance);
+        self.leave(session, at, &|_| {
+            let what = "loading the map behind the exit";
+            session.wait_until(what, LOADING_LIMIT, Duration::from_millis(250), || {
+                let now = session.map()?;
+                Ok(now.loaded && (now.id, now.instance) != from)
+            })?;
+            let map = wait_loaded(session)?;
+            wait_for_map(session, map.id, LOADING_LIMIT)
+        })
+    }
+
+    /// `arrive` waits for the next map. It gets the place of the exit.
+    fn leave(
+        &mut self,
+        session: &Session,
+        at: Position,
+        arrive: &dyn Fn(Position) -> Result<()>,
+    ) -> Result<Ended> {
         finish((|| {
             let watch = self.on_map(session)?;
             let from = watch.read(|| session.map())?;
@@ -198,7 +225,7 @@ impl Walker {
             for _ in 0..PUSHES {
                 match self.go(&watch, exit, &options) {
                     // The way often ends in the exit. From elsewhere, the party was sent away
-                    Err(Halt::MapChanged) => return self.has_left_through(session, exit, to),
+                    Err(Halt::MapChanged) => return self.has_left_through(exit, arrive),
                     result => {
                         if let ended @ (Ended::TimeLimit | Ended::PartyWiped) = result? {
                             return Ok(ended);
@@ -206,7 +233,7 @@ impl Walker {
                     }
                 }
                 if push_out(session, exit, &from)? {
-                    return Ok(wait_for_exit(session, exit, to).map(|()| Ended::Done)?);
+                    return Ok(arrive(exit).map(|()| Ended::Done)?);
                 }
                 let me = watch.me()?;
                 watch.send(Command::Move(around.next(me.position, 400.0)))?;
@@ -222,14 +249,13 @@ impl Walker {
 
     fn has_left_through(
         &self,
-        session: &Session,
         exit: Position,
-        to: MapId,
+        arrive: &dyn Fn(Position) -> Result<()>,
     ) -> watch::Result<Ended> {
         let was_near = self.last_seen.distance_to(exit) < 2.0 * EXIT_FAR;
         if self.was_wiped() || !was_near {
             return Err(Halt::MapChanged);
         }
-        Ok(wait_for_exit(session, exit, to).map(|()| Ended::Done)?)
+        Ok(arrive(exit).map(|()| Ended::Done)?)
     }
 }

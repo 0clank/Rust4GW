@@ -137,6 +137,11 @@ impl FightChanges {
     }
 }
 
+/// The looter of the run, with what the file says about items and chests.
+pub(super) fn looter(play: &Play) -> Looter {
+    FightChanges::default().looter(play).clone()
+}
+
 const MOVE_LIMIT: Seconds = Seconds(Duration::from_secs(5 * 60));
 
 fn move_to(
@@ -237,8 +242,7 @@ pub mod moves {
                 ..GoOptions::default()
             };
             let mut ground = ground(play)?;
-            let looter = FightChanges::default().looter(play).clone();
-            ground.walker.set_looter(looter);
+            ground.walker.set_looter(looter(play));
             let ask = || call.says_yes();
             let until = asks.then_some(&ask as &dyn Fn() -> bool);
             let result = ground

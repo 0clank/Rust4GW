@@ -11,6 +11,7 @@ mod party;
 mod places;
 mod quests;
 mod skills;
+mod town;
 mod values;
 mod world;
 
@@ -26,12 +27,13 @@ use gw_core::{HeroIndex, MapId, Member, Session};
 use gw_engine::Looter;
 use gw_json::format::Team;
 use gw_json::setup::keep_up;
-use gw_json::{Bot, Fight, Places, Setup};
+use gw_json::{Bot, Choices, Fight, Places, Setup};
 use gw_python::lines::Said;
 use pyo3::create_exception;
 use pyo3::exceptions::{PyBaseException, PyException, PyRuntimeError};
 use pyo3::prelude::*;
 
+pub use town::Town;
 pub use values::Map;
 
 /// Where everything a script says goes to. Also from its other threads.
@@ -89,6 +91,8 @@ pub struct Play {
     pub districts: Districts,
     /// The folder with what scripts have learned.
     notes: PathBuf,
+    /// For getting ready again in other towns.
+    pub town: Town,
     /// Defaults for fights.
     fight: Fight,
     began: Duration,
@@ -115,7 +119,7 @@ impl Play {
     pub fn new(
         session: Session<'static>,
         bot: &Bot,
-        variant: Option<String>,
+        choices: &Choices,
         setup: &Setup,
         notes: PathBuf,
     ) -> Self {
@@ -123,6 +127,7 @@ impl Play {
             start: Cell::new(setup.start),
             districts: setup.districts,
             notes,
+            town: Town::new(bot, choices),
             fight: bot.fight,
             began: session.now(),
             limit: bot.max_duration,
@@ -132,7 +137,7 @@ impl Play {
             consumables: RefCell::new(setup.consumables()),
             places: RefCell::default(),
             resigns: Cell::default(),
-            variant,
+            variant: choices.variant.clone(),
             hero_count: (bot.party.team == Team::Bot).then_some(bot.party.heroes.len()),
             over: RefCell::default(),
             session,
