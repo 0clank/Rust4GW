@@ -70,6 +70,15 @@ pub mod skills {
         with(|play| farm::use_skill(&play.session, slot.0, target, limit))
     }
 
+    /// Uses a skill, and does not wait or look whether that worked. While another one is being cast, the game uses this one
+    /// after it. Without a target the player is the target.
+    #[pyfunction]
+    #[pyo3(signature = (slot, target = None))]
+    fn start_skill(slot: SlotNumber, target: Option<AgentArgument>) -> PyResult<()> {
+        let (slot, target) = (slot.0, target.map(|target| target.0));
+        with(|play| play.session.send(Command::UseSkill { slot, target }))
+    }
+
     /// Uses a skill, and another one without casting time `delay` seconds later, while the first one is still being cast. False
     /// as for `use_skill`, and only for the first one.
     #[pyfunction]

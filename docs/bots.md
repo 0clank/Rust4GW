@@ -9,8 +9,8 @@ Of this list, only the vanquish of Ferndale has been played in the game with the
 | | Files |
 |---|---|
 | JSON, ported | 20 |
-| Script, ported | 32 |
-| Script, open | 31 |
+| Script, ported | 33 |
+| Script, open | 30 |
 | Part of the program, ported | 3 |
 | Part of the program, open | 1 |
 | Obsolete | 14 |
@@ -80,7 +80,7 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 | FeathersSinFast | The same, faster | script, variant of Feathers | yes | no | E C P B | medium |
 | UWChamberTraps | Traps in the first room of the Underworld. Pantheon week | script | yes | own | P A | medium |
 | SpiritSlavesSin | Spirit slaves with an assassin | script, variant of SpiritSlaves | yes | own | E P O | large |
-| SiegeGolems | Siege golems in Ice Caves of Sorrow | script | yes | own | E H P | large |
+| SiegeGolems | Siege golems in Talus Chute, outside of Ice Caves of Sorrow | script | yes | own | - | ported |
 | MissingDaughter | Groups of the quest of the same name, as elementalist with 3 heroes | script | yes | own | H Q P | large |
 | VarajarBerserkers | Berserkers in Varajar Fells: horns | script | yes | own | H I P | large |
 | Wingstorm | One foe, by the pattern of Brightclaw | script | yes | own | H P | large |
