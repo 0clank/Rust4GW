@@ -740,6 +740,7 @@ impl HubView {
             .flex_none()
             .px_2()
             .flex()
+            .flex_wrap()
             .border_b_1()
             .border_color(rgb(style::LINE))
             .children(tabs)

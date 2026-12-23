@@ -55,7 +55,7 @@ impl Row {
         match section.as_str() {
             "Sell items" => Some("Sold items are gone for good"),
             "Salvage items" => Some("Salvaged items are gone for good"),
-            "Keep components" => Some("What is off here can be sold or salvaged"),
+            "Keep components" => Some("What is off can be lost"),
             "Buy items" => Some("Spends your gold"),
             _ => None,
         }
