@@ -170,6 +170,9 @@ impl World {
                 self.living_player()?;
                 self.block = None;
             }
+            Command::Kneel => {
+                self.living_player()?;
+            }
             Command::BonusItems => {
                 if self.bonus.is_empty() {
                     return Err("the account has no bonus items");

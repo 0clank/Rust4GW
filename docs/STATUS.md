@@ -37,6 +37,8 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 | P11 Follower, LDOA | merged, not tried in the game | `main` | |
 | P12 Ministerial Commendations | merged, not tried in the game | `main` | |
 | P13 Froggy | merged, not tried in the game | `main` | |
+| P14 Shards of Orr | merged, not tried in the game | `main` | |
+| P15 Fissure of Woe | merged, not tried in the game | `main` | |
 | P1 Python module, farm Minotaurs | merged, not tried in the game or on Windows | `main` | |
 
 ## Gates
@@ -282,6 +284,12 @@ For phase 4:
   whether the build survives.
 - Froggy: whether the straight ways work, also after a wipe, whether the door opens and which type the boss key has, whether the
   quest has its reward when the boss dies, and whether the party gets back to Sparkfly Swamp.
+- Shards of Orr: whether the torch has model 22342 and falls down at death, whether braziers stay lit after a wipe, whether the
+  three doors open, whether shrines and Powerstones work, and the same points as for Froggy.
+- Fissure of Woe: whether the scroll takes the party in, and in a Pantheon week `/kneel` and the talk with the champion, whether the
+  chests are found, whether Rastigan, the mage and the griffons arrive, and how long a run takes. Try a variant with a scroll first.
+- Known and open: `farm::use_object` waits for a revival when the player dies far away from the object, though it promises an error.
+  Shards of Orr gets around it. Froggy's door could be affected.
 - **Talking in campaign runs crashed the game** (2026-12-23), because the scan found the wrong function for the text of dialogs.
   Corrected with decision 121. The user tried it in the game on 674fe6f: "Seems to work". A game that an older version has changed
   has to be restarted once, or it still crashes at any NPC.

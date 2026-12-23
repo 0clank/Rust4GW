@@ -624,6 +624,10 @@ class _Npc:
         """Goes to the nearest NPC, near the point `at` or of this model, and gives these answers one after the other."""
 
     @staticmethod
+    def kneel() -> None:
+        """Kneels, so that the champion of a god appears in front of its statue. Look whether it did."""
+
+    @staticmethod
     def answer(dialogs: Sequence[int]) -> None: ...
     @staticmethod
     def take_blessing(at: _Point, faction: Literal["luxon", "kurzick"]) -> None: ...

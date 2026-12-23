@@ -62,6 +62,8 @@ pub enum Command {
     /// Ask the server where the player really is, with `/stuck`. It frees one that hangs somewhere. Too many of them can get
     /// an account banned, so only `gw_engine::farm::Unstuck` sends it.
     Stuck,
+    /// Kneel, with `/kneel`. In front of the statue of a god, its champion appears then.
+    Kneel,
 
     // Teams and builds. Most only work in outposts
     AddHero(HeroId),

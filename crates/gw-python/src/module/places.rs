@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use gw_api::npc::{Faction, NpcFilter};
-use gw_core::{DialogId, Instance, ModelId};
+use gw_core::{Command, DialogId, Instance, ModelId};
 use gw_engine::farm::{self, WayOut};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -162,6 +162,12 @@ pub mod travel {
 #[pymodule(submodule)]
 pub mod npc {
     use super::*;
+
+    /// Kneels, so that the champion of a god appears in front of its statue. Look whether it did.
+    #[pyfunction]
+    fn kneel() -> PyResult<()> {
+        with(|play| play.session.send(Command::Kneel))
+    }
 
     /// Goes to the nearest NPC, near the point `at` or of this model, and gives these answers one after the other.
     #[pyfunction]
