@@ -33,6 +33,7 @@ use crate::worker::{CampaignJob, Job, Message, News, SharedClients, Workers};
 mod by_hand;
 mod options;
 mod presets;
+mod reset;
 mod teams;
 
 pub use by_hand::{Question, Stage};
@@ -78,6 +79,7 @@ pub struct Hub {
     progress_problem: Option<String>,
     /// Clear was pressed once.
     asks_to_clear: bool,
+    asks_to_reset: bool,
     /// The program of the game that is just starting.
     starts_game: Option<PathBuf>,
     /// The games started from here that are still open.
@@ -558,6 +560,7 @@ impl Hub {
             progress: Progress::default(),
             progress_problem: None,
             asks_to_clear: false,
+            asks_to_reset: false,
             starts_game: None,
             started: Vec::new(),
             start_problem: None,
