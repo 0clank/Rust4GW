@@ -392,14 +392,15 @@ For phase 4:
 - Cathedral of Flames: where the player stands after resigning. If that is more than 1500 from Gron, every run goes in twice.
 - Entering Nexus Challenge and Sunspear Armor: outpost and mission share one map ID, which `gw-sim` cannot show.
 
-For maps and foes (`recordings.md`), to be checked with a recording of Mantids:
+For maps and foes (`recordings.md`), checked with three recorded runs of Mantids in hard mode by the user on 2026-12-23, with 1572b7c:
 
-- Whether `attack_time` and `attack_factor` are there for foes and fit the weapon, and what the numbers of the regeneration mean.
-- Whether `worn` has the weapon, the shield and the armor of the player, and nothing of the heroes.
-- Whether the animation tells single attacks apart, and how long a look takes now.
-- Whether the places are the same in several runs, and whether the Mantid Drone is found by its map, profession and level.
-- Whether the most health of foes is what the wiki says for their level: 680 for level 25 in hard mode.
-- Whether attributes with runes, overcast and titles are what the game shows. The armor of worn pieces is only kept as raw bytes.
+- Attack time and factor are there: 1.75 s times 0.67 for the mantids. Health is 680 at level 25, as the wiki says. The three groups
+  stand at the same places in all runs, up to 556 apart. All 20 mantids died each time.
+- Wrong and corrected since, to be checked with the next recording: the armor was missing from `worn`, builds had the numbers after the
+  fight, running counted as patrol, and an effect that was renewed was not written.
+- Armor is found by a guess: it lies in the bag of the weapon in use, which none of the bags of the original is.
+- Still open: whether attributes with runes, overcast and titles are what the game shows, and how long a look takes now.
+- Shadow Form was off for up to 0.6 s in one run, because the bot asks only every 0.5 s whether it is ready, as the original does.
 
 For recordings (`recordings.md`), tried on 2026-12-23 with 1263f7f, by hand in an outpost: a look took at most 4 ms, no errors in
 301 looks. 2989 skills were saved. The areas are all distances, and Healing Signet has 82 to 172, so scaling is read from the right
