@@ -238,3 +238,72 @@ fn skale_fins_kills_all_groups_and_opens_the_chest() {
 fn skale_fins_ends_well_when_it_is_interrupted() {
     ends_well_whenever("skale_fins", JOKANUR_DIGGINGS, skales);
 }
+
+// Dragon Moss
+
+const SAINT_ANJEKAS_SHRINE: MapId = MapId(349);
+const WHIRLING_DEFENSE: u32 = 450;
+const PYRE_FIERCESHOT: HeroId = HeroId(19);
+
+fn dragon_moss_without_hero() -> Scenario {
+    let area = Area {
+        outpost: (SAINT_ANJEKAS_SHRINE, at(-11_400., -21_000.)),
+        out: at(-11_000., -24_000.),
+        area: (MapId(195), at(-11_000., 19_000.)),
+        back: at(-11_300., 19_900.),
+    };
+    let moss = |x, y| Foe::at(x, y).damage(2).drops(Stuff::gold(10));
+    let player = Character::new()
+        .professions(Profession::Ranger, Some(Profession::Assassin))
+        .health(3_000)
+        .energy(200);
+    area.scenario(|map| {
+        map.group(3, moss(-5_200., 14_900.))
+            .group(3, moss(-5_500., 17_600.))
+    })
+    .player(player)
+    .knows(
+        SimSkill::damage(DEATHS_CHARGE, 1)
+            .jumps()
+            .recharge(ms(30_000)),
+    )
+    // Only for a moment here
+    .knows(SimSkill::damage(WHIRLING_DEFENSE, 1_000).around(range::NEARBY))
+}
+
+fn dragon_moss() -> Scenario {
+    dragon_moss_without_hero().available(PYRE_FIERCESHOT, hero_like(Profession::Ranger))
+}
+
+#[test]
+fn dragon_moss_is_gathered_and_killed() {
+    let sim = play_farm("dragon_moss", dragon_moss());
+    assert_eq!(map_of(&sim), SAINT_ANJEKAS_SHRINE);
+    let gold = sim.world(|world| world.gold().carried);
+    assert_eq!((is_dead(&sim), gold), (6, 60));
+    let used = used(&sim);
+    let count = |id| used.iter().filter(|used| **used == id).count();
+    // Shadow Form at the beginning and before the strike
+    assert_eq!((count(826), count(WHIRLING_DEFENSE)), (2, 1), "{used:?}");
+    // Winnowing and Edge of Extinction of the hero
+    assert_eq!((count(463), count(464)), (1, 1), "{used:?}");
+}
+
+#[test]
+fn dragon_moss_is_farmed_without_the_hero_too() {
+    let sim = play_farm("dragon_moss", dragon_moss_without_hero());
+    assert_eq!(is_dead(&sim), 6);
+    let for_hero = |command: &Command| {
+        matches!(
+            command,
+            Command::UseHeroSkill { .. } | Command::FlagHero { .. }
+        )
+    };
+    let commands = sim.commands();
+    assert!(!commands.iter().any(|(_, command)| for_hero(command)));
+}
+
+#[test]
+fn dragon_moss_ends_well_when_it_is_interrupted() {
+    ends_well_whenever("dragon_moss", SAINT_ANJEKAS_SHRINE, dragon_moss);
+}
