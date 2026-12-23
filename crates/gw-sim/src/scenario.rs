@@ -490,6 +490,8 @@ impl SimSkill {
                 energy: 5,
                 adrenaline: 0,
                 weapon: 0,
+                combo: 0,
+                combo_needed: 0,
             },
             range: range::SPELLCAST,
             effect,
