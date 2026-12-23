@@ -99,6 +99,8 @@ pub enum Value {
     Skill,
     Vanquish,
     Factions,
+    /// The points of titles.
+    Titles,
     /// The walkable ground and its mark.
     Walkable,
     Build,
@@ -211,6 +213,7 @@ pub struct World {
     revival_at: Option<Duration>,
     defeated: bool,
     factions: Factions,
+    title_points: Vec<(TitleId, u32)>,
 
     gold: Gold,
     bags: Vec<items::SimBag>,
@@ -280,7 +283,7 @@ impl World {
     /// From now on this value is read as it was this long ago. 0 ends it.
     ///
     /// Has no effect on the ping, on [`Value::Skill`] and [`Value::PartyLimit`], which do not change, and on
-    /// [`Value::Walkable`], [`Value::Cinematic`], [`Value::Quests`], [`Value::Dialog`], [`Value::ItemOnGround`] and
+    /// [`Value::Titles`], [`Value::Walkable`], [`Value::Cinematic`], [`Value::Quests`], [`Value::Dialog`], [`Value::ItemOnGround`] and
     /// [`Value::Morale`].
     pub fn delay(&mut self, value: Value, by: Duration) {
         self.late.retain(|(late, _)| *late != value);
@@ -454,6 +457,7 @@ impl World {
             revival_at: None,
             defeated: false,
             factions: scenario.factions,
+            title_points: scenario.titles,
             gold: scenario.gold,
             bags: scenario
                 .bags

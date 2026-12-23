@@ -5,7 +5,7 @@ use std::time::Duration;
 use crate::{
     ActiveEffect, Agent, AgentId, Bag, BagIndex, Build, Command, DialogWindow, Gold, Item, MapId,
     Member, ModelId, Party, Quest, QuestId, Quote, Result, Session, Skill, SkillId, Skillbar,
-    Walkable, WalkableMark,
+    TitleId, Walkable, WalkableMark,
 };
 
 /// One game client, real or simulated.
@@ -48,6 +48,9 @@ pub trait Game: Send {
     fn vanquish(&self) -> Result<Vanquish>;
 
     fn factions(&self) -> Result<Factions>;
+
+    /// Points of the character in a title, whether or not it is shown.
+    fn title_points(&self, title: TitleId) -> Result<u32>;
 
     /// All the walkable ground of the current map. Takes a while, so read it once and compare [`Game::walkable_mark`].
     ///

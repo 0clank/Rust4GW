@@ -96,7 +96,8 @@ join. An order to a hero that is not there does nothing, its skills are never re
 | `walk_and_fight(to)` | Walks in a straight line and kills the foes that come close, with the skills from 1 to 8. Picks up items and opens chests |
 | `go_to(to, fight=True)` | Finds the way to a far point around walls |
 | `run_to(to, while_running=None)` | Runs past all foes. Calls your function before each step, for example to keep a skill for speed up. `False` if something is in the way. Raises `Error` if the player dies |
-| `run_through(to, while_running, free_with)` | The same through a crowd of foes, as close as 240. When they are in the way it tries other directions, and then a skill such as Heart of Shadow |
+| `run_through(to, while_running, free_with)` | The same through a crowd of foes, as close as 240. When they are in the way it tries other directions, then `unstick()`, and then a skill such as Heart of Shadow |
+| `unstick()` | Sends `/stuck`, but only if the player stands still, no foe is nearer than 240 and the last one is more than 10 seconds ago. Too many of them can get an account banned. The first call only starts to count the seconds |
 | `approach(agent, distance)`, `aggro(foe)` | Go close to an agent, and run towards a foe until it has noticed the player |
 | `start(to)`, `cancel()` | Start to walk, and stop walking or using a skill. Do not wait |
 
@@ -119,7 +120,8 @@ join. An order to a hero that is not there does nothing, its skills are never re
 
 An `Agent` has `id`, `kind`, `allegiance`, `model`, `profession`, `position`, `health` (0 to 1), `health_points` (`None`
 until its health has changed once in sight), `energy` (points), `skill`, `is_dead`, `is_moving`, `is_casting`,
-`is_knocked_down`, `is_hexed`, `is_enchanted`, `has_condition`, `is_boss`, `is_spirit` and `distance_to(point)`.
+`is_knocked_down`, `is_hexed`, `is_enchanted`, `has_condition`, `is_boss`, `is_fighting` (a foe that has noticed somebody),
+`is_spirit` and `distance_to(point)`.
 
 | `gw.skills` | |
 |---|---|
@@ -143,6 +145,7 @@ until its health has changed once in sight), `energy` (points), `skill`, `is_dea
 | `switch_skills(hero, slots, on)` | Whether a hero uses skills by itself |
 | `change_weapon_set(set)` | 1 to 4 |
 | `show_title(title)` | A name as in the bot files, or `None` for no title |
+| `title_points(title)` | Points of the character in a title, whether or not it is shown |
 
 | `gw.map` | |
 |---|---|
@@ -171,6 +174,7 @@ until its health has changed once in sight), `energy` (points), `skill`, `is_dea
 | `talk(at, model, dialogs)` | Goes to an NPC and gives these answers |
 | `answer(dialogs)` | Gives answers in the open dialog |
 | `take_blessing(at, faction)` | `"luxon"` or `"kurzick"` |
+| `take_title_blessing(at, title)` | The blessing that brings points for a title such as `"norn"`. Does nothing from 160,000 points on |
 
 | `gw.quests` | |
 |---|---|
@@ -178,8 +182,8 @@ until its health has changed once in sight), `energy` (points), `skill`, `is_dea
 | `take(quest)`, `take_reward(quest)` | From the NPC whose dialog is open, so after `gw.npc.talk`. `take` does nothing if the quest is in the log already. `take_reward` raises `Error` if there is no reward yet |
 | `abandon(quest)` | Works anywhere. `False` if the quest is not in the log |
 
-Not there yet: chat commands such as `/stuck`, and identifying, salvaging and selling items from inside a script. The bags
-are cleared before a run, if the user permits it.
+Not there yet: identifying, salvaging and selling items from inside a script. Writing into the chat is left out on purpose. The
+bags are cleared before a run, if the user permits it.
 
 ## Exceptions
 
