@@ -5,9 +5,9 @@ use std::time::Duration;
 use super::farms::*;
 use super::*;
 
-const BONE_PALACE: MapId = MapId(438);
+pub const BONE_PALACE: MapId = MapId(438);
 const JOKOS_DOMAIN: MapId = MapId(437);
-const RAVINES: MapId = MapId(441);
+pub const RAVINES: MapId = MapId(441);
 const SLAVES: &str = "spirit_slaves";
 const CHANNELING: u32 = 38;
 const VENGEFUL_WAS_KHANHEI: u32 = 790;
@@ -32,8 +32,8 @@ fn slave(at: Position, number: u32) -> Foe {
 const SPOT: Position = Position::new(-7_465., -7_900.);
 const NEXT: [&[Position]; 4] = [&[], &[BOTTOM, TOP], &[BOTTOM, TOP], &[TOP]];
 
-/// One slave near the player dies each second. `came` counts the visits to the spot.
-fn go_on(world: &mut World, mut came: usize, was_there: bool) {
+/// One slave near the player dies each second, if they `die`. `came` counts the visits to the spot.
+fn go_on(world: &mut World, mut came: usize, was_there: bool, die: bool) {
     let me = world.player();
     let is_there = me
         .as_ref()
@@ -44,7 +44,7 @@ fn go_on(world: &mut World, mut came: usize, was_there: bool) {
         if me.position.y > 0. {
             // Not in the ravines
             came = 0;
-        } else if let Some(foe) = foes.iter().find(living) {
+        } else if let Some(foe) = foes.iter().find(living).filter(|_| die) {
             world.kill(foe.id);
         }
         if is_there && !was_there && came < NEXT.len() {
@@ -54,10 +54,15 @@ fn go_on(world: &mut World, mut came: usize, was_there: bool) {
             came += 1;
         }
     }
-    world.after(ms(1_000), move |world| go_on(world, came, is_there));
+    world.after(ms(1_000), move |world| go_on(world, came, is_there, die));
 }
 
-fn ravines(fill: impl Fn(Map) -> Map) -> Scenario {
+pub fn ravines(fill: impl Fn(Map) -> Map) -> Scenario {
+    ravines_where(fill, true)
+}
+
+/// Whether the slaves `die` by themselves, or somebody has to kill them.
+pub fn ravines_where(fill: impl Fn(Map) -> Map, die: bool) -> Scenario {
     let palace = Map::outpost(BONE_PALACE, at(-14_300., 7_000.));
     let palace = palace.exit(at(-14_800., 3_400.), JOKOS_DOMAIN, at(-14_000., 2_600.));
     let faster = upkept(WURM_FASTER, 5, 10);
@@ -97,14 +102,14 @@ fn ravines(fill: impl Fn(Map) -> Map) -> Scenario {
         .knows(upkept(CHANNELING, 45, 20))
         .knows(upkept(GREAT_DWARF_ARMOR, 40, 30))
         .knows(upkept(VENGEFUL_WAS_KHANHEI, 9, 8))
-        .at(ms(1_000), |world| go_on(world, 0, false))
+        .at(ms(1_000), move |world| go_on(world, 0, false, die))
 }
 
-fn slaves(map: Map) -> Map {
+pub fn slaves(map: Map) -> Map {
     (0..8).fold(map, |map, number| map.foe(slave(BOTTOM, number)))
 }
 
-fn slaves_with_shrine() -> Scenario {
+pub fn slaves_with_shrine() -> Scenario {
     ravines(|map| slaves(map).shrine(at(-9_700., -10_900.)))
 }
 
@@ -160,25 +165,29 @@ fn slaves_go_on_after_a_revival() {
 
 #[test]
 fn slaves_end_well_when_it_is_interrupted() {
-    let sim = play_farm(SLAVES, slaves_with_shrine());
-    let length = now(&sim);
+    interrupt_slaves(SLAVES, |scenario| scenario);
+}
+
+/// Presses stop and kills the player at many moments, once each.
+pub fn interrupt_slaves(name: &str, change: impl Fn(Scenario) -> Scenario) {
+    let length = now(&play_farm(name, change(slaves_with_shrine())));
     let mut deaths = 0;
     for part in 1..12 {
         let moment = length * part / 12;
         let control = Control::new();
         let button = control.clone();
-        let sim = slaves_with_shrine()
+        let sim = change(slaves_with_shrine())
             .at(moment, move |_| button.stop())
             .start();
-        let run = play_with(&bot(SLAVES), &sim, control);
+        let run = play_with(&bot(name), &sim, control);
         assert_eq!(run.result, Err(Error::Stopped), "stop at {moment:?}");
         assert!(now(&sim) - moment < ms(1_000), "stop at {moment:?}");
 
         // Without a shrine nobody is revived
-        let sim = ravines(slaves)
+        let sim = change(ravines(slaves))
             .at(moment, |world| world.kill_player())
             .start();
-        let run = play_on(&bot(SLAVES), &sim);
+        let run = play_on(&bot(name), &sim);
         if let Err(error) = &run.result {
             deaths += 1;
             assert!(error.to_string().contains("the player died"), "{error}");

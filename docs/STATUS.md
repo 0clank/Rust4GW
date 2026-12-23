@@ -40,6 +40,8 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 | P14 Shards of Orr | merged, not tried in the game | `main` | |
 | P15 Fissure of Woe | merged, not tried in the game | `main` | |
 | P16 Underworld, without The Four Horsemen | merged, not tried in the game | `main` | |
+| P17 Siege Golems, Spirit Slaves with an assassin, Missing Daughter | merged, not tried in the game | `main` | |
+| P18 Varajar Berserkers, Warden, Focus of Hanaku | merged, not tried in the game | `main` | |
 | P1 Python module, farm Minotaurs | merged, not tried in the game or on Windows | `main` | |
 
 ## Gates
@@ -109,7 +111,7 @@ Ported as it is, unless noted.
 - `CoF.au3`, assassin: if Shadow Form is ready but Deadly Paradox is not, nothing else is renewed. Ported as it is.
 - A run of `JadeBrotherhood.au3` that reaches its time limit counts as a success.
 - `$SKILL_STRUCT_TEMPLATE` (`GWA2_Assembly.au3`) is 172 bytes long, but skills are 164 bytes apart. The original uses nothing behind
-  the field that is too long. **Not ported as it is**, see decision 159.
+  the field that is too long. **Not ported as it is**, see decision 162.
 - `unflag` in campaign steps ignores `heroes` and calls everyone back (D3).
 
 ## For the user to confirm
@@ -293,6 +295,9 @@ For phase 4:
   chests are found, whether Rastigan, the mage and the griffons arrive, and how long a run takes. Try a variant with a scroll first.
 - Underworld: the entry as for the Fissure, whether the Reapers move the party, whether the time limits of the quests are long enough,
   whether Restoring Grenth's Monuments gets its reward without The Four Horsemen, and whether a party survives.
+- The user's own farms: whether the builds survive and the groups come together, whether `gw.skills.start_skill` queues a spell
+  behind another one, and the ways out. Spirit Slaves with an assassin and Focus of Hanaku: whether the attack skills are used in
+  time (decision 156). Siege Golems: whether the echo is timed right. Missing Daughter: the time from Earthquake to Aftershock.
 - Known and open: `farm::use_object` waits for a revival when the player dies far away from the object, though it promises an error.
   Shards of Orr gets around it. Froggy's door could be affected.
 - **Talking in campaign runs crashed the game** (2026-12-23), because the scan found the wrong function for the text of dialogs.
