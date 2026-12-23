@@ -11,7 +11,7 @@ use pyo3::prelude::*;
 
 use super::moves::looter;
 use super::values::{Map, Point, Seconds, Title};
-use super::{Play, read, with, with_supplies};
+use super::{Play, Refused, enter, read, with, with_supplies};
 
 fn is_in(instance: Instance) -> PyResult<bool> {
     with(|play| {
@@ -100,6 +100,23 @@ pub mod travel {
         with(|play| {
             forget_ground(play);
             gw_api::travel::travel_to(&play.session, outpost.0, play.districts)
+        })
+    }
+
+    /// Gets ready in the middle of a run, as before it. With fewer than `free_slots` empty slots the bags are cleared first, as
+    /// far as the user permits it, which can lead to another town. In an outpost, this then sets the mode and the party: the
+    /// team of the user for a party of this size, or without one the heroes that were there when the run began. Outside of an
+    /// outpost it only looks after the bags. Raises Refused if there still are too few empty slots.
+    #[pyfunction]
+    #[pyo3(signature = (hard_mode = None, free_slots = None))]
+    fn prepare_town(hard_mode: Option<bool>, free_slots: Option<u32>) -> PyResult<()> {
+        let play = enter()?;
+        // The ground can be another one afterwards, also if this fails
+        forget_ground(&play);
+        let ready = play.town.prepare(&play, hard_mode, free_slots);
+        ready.map_err(|error| match error {
+            gw_core::Error::Refused(why) => Refused::new_err(why),
+            error => play.raise(error),
         })
     }
 

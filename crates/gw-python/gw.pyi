@@ -557,6 +557,13 @@ class _Map:
 class _Travel:
     @staticmethod
     def travel_to(outpost: _MapName) -> None: ...
+    @staticmethod
+    def prepare_town(hard_mode: bool | None = None, free_slots: int | None = None) -> None:
+        """Gets ready in the middle of a run, as before it. With fewer than `free_slots` empty slots in the bags they are cleared
+        first, as far as the user permits it, which can lead to another town. Then, in an outpost, this sets the mode, and the
+        party: the team of the user for a party of this size, or without one the heroes that were there when the run began. A bot
+        with heroes of its own gets those. Outside of an outpost this only looks after the bags. What is left out is as in the JSON
+        file. Raises Refused if there still are too few empty slots, and Error if the mode cannot be set."""
 
     @staticmethod
     def leave_outpost(
