@@ -1,0 +1,27 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Gemstone Margonite",
+	"category": "Farms",
+	"description": "Gathers the Margonites in the City of Torc'qua for margonite gemstones, as an assassin, a mesmer, an elementalist or a ranger with Tahlkora. Takes away their energy, so that their own spirit Famine kills them. The ranger uses Whirling Defense. Needs access to the Gate of Anguish, and the quest The City of Torc'qua must not be in your log. For best results have runes with health and 5 Blessed insignias, a spear, sword or axe with 5 energy and 20% longer enchantments and a shield with 30 health and 10 armor against demons in weapon set 3. Tahlkora should have 4 more ranks in Protection Prayers from headgear and rune, and energy and health on armor and weapons. Hard mode has better loot. If it fails too often, use normal mode. Best with the full Lightbringer title, and good for raising it.",
+	"duration": 5,
+	"max_duration": 10,
+	"free_slots": 10,
+	"start": "GATE_OF_ANGUISH",
+	"mode": "user",
+	"title": "lightbringer",
+	"player": [
+		{"profession": "assassin", "build": "OwVTEY/8ZiHRn5AiVkm0DSEA3B", "weapon_set": 3, "equipment": "One-handed weapon and shield"},
+		{"profession": "mesmer", "build": "OQdTAmA/ZiHRn5AiAC3hm0DyiD", "weapon_set": 3, "equipment": "One-handed weapon and shield"},
+		{"profession": "elementalist", "build": "OgVUEQkkYmSSfaDfVug0C0keQiAA", "weapon_set": 3, "equipment": "One-handed weapon and shield"},
+		{"profession": "ranger", "build": "OgcTcZ/8ZiHRn5AKCC3hm8uU4A", "weapon_set": 3, "equipment": "One-handed weapon and shield"}
+	],
+	"party": {
+		"team": "bot",
+		"required": true,
+		"heroes": [
+			{"hero": "Tahlkora", "build": "OwITAnHb5Qe/zhxLkpE6+G", "behaviour": "avoid", "disabled_skills": "all"}
+		]
+	},
+	"script": "gemstone_margonite.py"
+}
