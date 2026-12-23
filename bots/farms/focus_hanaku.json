@@ -1,0 +1,29 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Focus of Hanaku",
+	"category": "Farms",
+	"description": "Kills Hanaku in Rhea's Crater with a scythe, under Shadow Form, for his focus. It is a green item, so allow green items in the loot settings. The seven heroes draw his guards away at the beginning. The run ends early if a ranger stands in his group.",
+	"duration": 3,
+	"max_duration": 12,
+	"free_slots": 5,
+	"start": "SEAFARERS_REST",
+	"mode": "normal",
+	"player": [
+		{"profession": "assassin", "build": "Owpl4Jf8ImmqFxjozcANG6c19h7UDC", "weapon_set": 3, "equipment": "A staff in weapon set 3 and a zealous scythe in weapon set 4"}
+	],
+	"party": {
+		"team": "bot",
+		"required": true,
+		"heroes": [
+			{"hero": "General Morgahn", "build": "OQijEqmMKODbe8OmEbi7x3YWMA", "behaviour": "guard", "disabled_skills": "all"},
+			{"hero": "Master of Whispers", "build": "OAhjUwGYoSxMUB4BbhqBTOSTDTA", "behaviour": "guard"},
+			{"hero": "Olias", "build": "OAhkQoG4hEyzdYoVVtDSzJ3wccC", "behaviour": "guard"},
+			{"hero": "Livia", "build": "OAhjUwGYoSxMVBoBbhKgTOSTDTA", "behaviour": "guard"},
+			{"hero": "Norgu", "build": "OQNEAqwD2yQDwpmupXOIDQ6QjA", "behaviour": "guard"},
+			{"hero": "Razah", "build": "OQNEAqwD2yQDwpmupXOIDwBQjA", "behaviour": "guard"},
+			{"hero": "Gwen", "build": "OQNEAawD2C9CgAyBlnRCMBQEgGB", "behaviour": "guard"}
+		]
+	},
+	"script": "focus_hanaku.py"
+}
