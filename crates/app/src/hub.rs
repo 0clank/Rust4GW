@@ -124,7 +124,7 @@ pub enum Status {
 impl Status {
     pub fn label(&self) -> &'static str {
         match self {
-            Self::Free => "Free",
+            Self::Free => "Ready",
             Self::Starting => "Starting",
             Self::Running => "Running",
             Self::TakingOver => "Taking over",
@@ -203,6 +203,22 @@ impl Client {
             Some((bot, Err(error))) => format!("{bot}: {error}"),
             None => "Nothing played yet".into(),
         }
+    }
+
+    /// How much of the run is done, from 0 to 1. `None` if the bot does not say.
+    pub fn progress(&self) -> Option<f32> {
+        let (number, total) = self.run.as_ref()?.step?;
+        // The step with this number is only beginning
+        (total > 0).then(|| number.saturating_sub(1) as f32 / total as f32)
+    }
+
+    /// Something was played on it before.
+    pub fn has_played(&self) -> bool {
+        self.last.is_some()
+    }
+
+    pub fn has_failed(&self) -> bool {
+        self.status() == Status::Failed
     }
 
     pub fn is_running(&self) -> bool {
@@ -495,7 +511,7 @@ impl Hub {
             _ if !self.clients.is_empty() => None,
             Some(Ok(())) => Some("No game client is running.".into()),
             None if self.is_looking => Some("Looking for clients...".into()),
-            None => Some("Nothing was read from the game yet. Press \"Look\".".into()),
+            None => Some("Nothing was read from the game yet. Press \"Refresh\".".into()),
         }
     }
 
