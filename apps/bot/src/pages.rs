@@ -23,6 +23,7 @@ impl HubView {
         page()
             .child(about(bot))
             .children(self.variants(bot, cx))
+            .child(self.options_choice(cx))
             .when(bot.campaign.is_some(), |page| page.child(self.side(cx)))
     }
 
@@ -255,21 +256,21 @@ impl HubView {
             allow(
                 "trifecta",
                 "Heroes' Trifecta",
-                "In every bot. If consets are on too, bots use them once no Trifecta is left.",
+                "Also in bots that do not ask for it. If consets are on too, bots use them once no Trifecta is left.",
                 allowed.trifecta,
                 |allowed| allowed.trifecta ^= true,
             ),
             allow(
                 "feast",
                 "Empowering Feast",
-                "In every bot.",
+                "Also in bots that do not ask for it.",
                 allowed.feast,
                 |allowed| allowed.feast ^= true,
             ),
             allow(
                 "scouting",
                 "Bird's Eye Compass and Stalker's Ration",
-                "In every bot. Those that are never used up go first.",
+                "Also in bots that do not ask for them. Those that are never used up go first.",
                 allowed.scouting_items,
                 |allowed| allowed.scouting_items ^= true,
             ),
@@ -349,6 +350,30 @@ impl HubView {
         let recording = switch("recording", "Record each run", self.hub.records_runs())
             .on_click(Self::on_press(cx, Hub::switch_recording));
 
+        let all_bots = settings("For all bots, also those with options of their own")
+                    .child(setting(
+                        "Status for friends",
+                        "Changed when you start a bot. It stays like that afterwards.",
+                        choices().flex_none().children(statuses),
+                    ))
+                    .child(setting(
+                        "Blink on a whisper",
+                        "The taskbar button of the game blinks while a bot runs and you look at something else. What it says and who \
+                         sent it is not read.",
+                        flash,
+                    ));
+        let files = settings("Files")
+            .child(setting(
+                "Write each run to a file",
+                "In the folder logs/runs, for looking up later what a bot did.",
+                run_log,
+            ))
+            .child(setting(
+                "Record each run",
+                "Where everybody was and the skills they used, in the folder logs/recordings.",
+                recording,
+            ));
+
         page()
             .child(
                 settings("Travelling")
@@ -372,7 +397,7 @@ impl HubView {
                     .children(always),
             )
             .child(
-                settings("Every bot")
+                settings("Weapons and faction points")
                     .child(setting(
                         "Weapon set",
                         "Taken in hand before each run. A bot that asks for another one still gets it.",
@@ -384,28 +409,10 @@ impl HubView {
                          passage scrolls.",
                         choices().flex_none().children(points),
                     ))
-                    .child(setting(
-                        "Status for friends",
-                        "Changed when you start a bot. It stays like that afterwards.",
-                        choices().flex_none().children(statuses),
-                    ))
-                    .child(setting(
-                        "Blink on a whisper",
-                        "The taskbar button of the game blinks while a bot runs and you look at something else. What it says and who \
-                         sent it is not read.",
-                        flash,
-                    )),
             )
-            .child(client)
-            .child(settings("Files").child(setting(
-                "Write each run to a file",
-                "In the folder logs/runs, for looking up later what a bot did.",
-                run_log,
-            )).child(setting(
-                "Record each run",
-                "Where everybody was and the skills they used, in the folder logs/recordings.",
-                recording,
-            )))
+            .when(!self.hub.changes_own_options(), |page| {
+                page.child(all_bots).child(client).child(files)
+            })
     }
 
     // Starting the game, and several clients at once

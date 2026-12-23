@@ -8,7 +8,7 @@ use super::*;
 use crate::settings;
 
 /// Remembers the choices of each run, which ends at once.
-fn remembers() -> (Player, Arc<Mutex<Vec<Choices>>>) {
+pub fn remembers() -> (Player, Arc<Mutex<Vec<Choices>>>) {
     let seen: Arc<Mutex<Vec<Choices>>> = Arc::default();
     let sees = seen.clone();
     let player = Player {
@@ -48,7 +48,7 @@ fn settings_from_before_these_options_still_load() {
     // Nothing new is used up or changed until the user wants it
     let allowed = settings.allowed;
     assert!(!allowed.trifecta && !allowed.feast && !allowed.scouting_items);
-    let general = settings.choices().general;
+    let general = settings.choices_for(None).general;
     assert_eq!((general.weapon_set, general.status), (None, None));
     assert_eq!(general.faction_points, FactionPoints::Donate);
     assert!(!general.flash_whispers);
