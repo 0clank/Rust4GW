@@ -1,0 +1,38 @@
+# MCP server
+
+Lets an AI, such as Claude on the user's PC, look at recorded runs, write and check bots, and plan builds. It works with files
+only and never touches the game. The game does not have to run.
+
+## Connect it
+
+Build it once with `cargo build -p mcp --release`. Then, for Claude Code, with the folder of Rust4GW in both places:
+
+```powershell
+claude mcp add rust4gw -- C:\path\to\Rust4GW\target\release\mcp.exe serve C:\path\to\Rust4GW
+```
+
+The folder holds `bots`, `data` and `logs`. Save the skills and record runs in the same folder: see `recordings.md`.
+
+## Tools
+
+| Tool | What it does |
+|---|---|
+| `find_skills` | Skills by name, profession, attribute or elite, with costs, times and values at the ranks 0 and 15 |
+| `read_build`, `write_build` | Template codes. A build that the game would not take is refused with the reason |
+| `find_names` | Names of maps, heroes, items, quests and foes, as bots use them |
+| `list_bots`, `read_bot`, `check_bot` | The bots with their scripts, and mistakes in a JSON |
+| `save_bot` | Saves a bot in `bots/ai`. All others are never changed |
+| `read_guide` | `bot-format.md`, `python.md` and the functions for scripts |
+| `list_runs`, `run_overview` | Recordings: result, maps, each fight, deaths, skills used |
+| `run_detail` | A few seconds: skills, deaths, health, energy, distances |
+| `compare_runs` | A table of several runs |
+
+No answer is longer than 12,000 letters, about 3000 tokens.
+
+## What to know
+
+- A script in `bots/ai` cannot import files next to the original, such as `realm.py`. **It can do anything on the computer that the
+  user can do**, so read it before you start it. Mistakes in it only show when it runs.
+- Descriptions of skills are only there for those that the window has loaded from the wiki.
+- What the numbers of a skill mean, such as damage or healing, is not in the data of the game.
+- One run says little, because foes move differently each time. Compare several.
