@@ -12,7 +12,7 @@ use gw_core::{
 use super::{Unstuck, here, use_skill};
 use crate::movement::{MoveOptions, move_to};
 use crate::watch::Around;
-use crate::{Ended, cinematics::wait_loaded};
+use crate::{Ended, GoOptions, Walker, cinematics::wait_loaded};
 
 const STEP_PAUSE: Duration = Duration::from_millis(100);
 const DETOUR: f32 = range::AREA * 1.5;
@@ -263,12 +263,31 @@ pub fn enter_mission(session: &Session, npc: Position, answers: &[DialogId]) -> 
     Err(Error::Failed("the mission did not begin".into()))
 }
 
+fn is_dead(session: &Session) -> Result<bool> {
+    let me = here(session, |watch| watch.me())?;
+    Ok(me.is_dead() || me.has_no_health())
+}
+
+/// Goes straight from point to point, and around what is in the way.
 fn walk_out(session: &Session, way: &[Position], map: MapId) -> Result<()> {
     let Some((exit, way)) = way.split_last() else {
         return Err(Error::Failed("there is no way out of the outpost".into()));
     };
     for to in way {
-        match move_to(session, *to, &MoveOptions::default())? {
+        let moved = match move_to(session, *to, &MoveOptions::default()) {
+            // Seen in the game, where the way depends on where the player arrives
+            Err(Error::Failed(reason)) if !is_dead(session)? => {
+                session.info(format!("{reason}. Looking for a way around"));
+                let options = GoOptions {
+                    fight: false,
+                    timeout: MoveOptions::default().timeout,
+                    ..GoOptions::default()
+                };
+                Walker::start(session)?.go_to(session, *to, &options)?
+            }
+            moved => moved?,
+        };
+        match moved {
             Ended::Done => {}
             // The last points can already be in the exit
             Ended::MapChanged => break,
