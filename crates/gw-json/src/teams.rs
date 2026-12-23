@@ -129,6 +129,11 @@ impl Teams {
         Ok(text)
     }
 
+    /// The smallest first.
+    pub fn all(&self) -> &[Team] {
+        &self.0
+    }
+
     /// The team with exactly this size: 4, 6 or 8.
     pub fn team(&self, size: usize) -> Option<&Team> {
         self.0.iter().find(|team| team.size == size)

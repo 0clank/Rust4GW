@@ -116,7 +116,7 @@ fn read_sources() -> io::Result<HashMap<&'static str, String>> {
     let folder = repository().join("reference/BotsHub/lib");
     ids::ID_FILES
         .into_iter()
-        .chain([ids::FESTIVALS])
+        .chain([ids::FESTIVALS, ids::SKILL_LIST])
         .map(|name| Ok((name, read(&folder.join(name))?)))
         .collect()
 }
