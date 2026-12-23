@@ -18,6 +18,7 @@ mod steps;
 mod style;
 #[cfg(test)]
 mod tests;
+mod together;
 mod view;
 mod wiki;
 mod worker;

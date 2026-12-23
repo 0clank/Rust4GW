@@ -21,6 +21,7 @@ use crate::settings::{
     self, CampaignSettings, DistrictChoice, GameChoice, ModeChoice, Settings, Side,
 };
 use crate::steps::{Plan, Walk};
+use crate::together::TeamJob;
 use crate::wiki::{Fetch, Skills};
 use crate::worker::{CampaignJob, Job, Message, News, SharedClients, Workers};
 
@@ -56,6 +57,11 @@ pub struct Hub {
     progress_problem: Option<String>,
     /// Clear was pressed once.
     asks_to_clear: bool,
+    /// The program of the game that is just starting.
+    starts_game: Option<PathBuf>,
+    /// The games started from here that are still open.
+    started: Vec<(PathBuf, ClientId)>,
+    start_problem: Option<String>,
 }
 
 /// A step of the selected campaign, as shown.
@@ -106,6 +112,17 @@ struct Run {
     character: Option<String>,
     /// It was stopped because the user went to another character.
     lost_character: bool,
+    /// It follows the character on this client, and plays no bot.
+    leader: Option<ClientId>,
+}
+
+/// Whether a game was started from here.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GameState {
+    /// Or started in another way, which is not known here.
+    Closed,
+    Starting,
+    Open,
 }
 
 /// What to play on a client.
@@ -117,6 +134,8 @@ struct Next {
     number: u32,
     /// The user plays already.
     is_taken_over: bool,
+    /// Instead of the bot.
+    team: Option<TeamJob>,
 }
 
 /// The state of a client, as shown.
@@ -360,6 +379,7 @@ impl Client {
                         variant: run.variant.take(),
                         number: run.number + 1,
                         is_taken_over: run.control.is_taken_over(),
+                        team: None,
                     });
                 }
                 let line = match &result {
@@ -408,6 +428,9 @@ impl Hub {
             progress: Progress::default(),
             progress_problem: None,
             asks_to_clear: false,
+            starts_game: None,
+            started: Vec::new(),
+            start_problem: None,
         };
         hub.read_bots();
         hub.look_for_clients();
@@ -420,6 +443,10 @@ impl Hub {
                 self.is_looking = false;
                 // An answer from before the other game was chosen
                 if game == self.settings.game {
+                    if let (GameChoice::Real, Ok(found)) = (game, &found) {
+                        let is_open = |id| found.iter().any(|info| info.id == id);
+                        self.started.retain(|(_, id)| is_open(*id));
+                    }
                     self.clients_found = Some(found.map(|found| self.update_clients(found)));
                     self.read_progress();
                 }
@@ -443,6 +470,7 @@ impl Hub {
                     client.show_items(lines);
                 }
             }
+            Message::Started { program, result } => self.game_started(program, result),
             Message::Skill(loaded) => self.skills.add(loaded),
             Message::SkillsEnded => self.skills.loading = self.skills.loading.saturating_sub(1),
             Message::Run { client, at, news } => {
@@ -1050,6 +1078,7 @@ impl Hub {
             variant: self.variant().map(str::to_owned),
             number: 1,
             is_taken_over: false,
+            team: None,
         };
         self.play(client, next);
 
@@ -1083,6 +1112,7 @@ impl Hub {
         let campaign = self.campaign_job(id, &next.path);
         let choices = Choices {
             variant: next.variant.clone(),
+            followers: self.followers_of(id),
             ..self.settings.choices()
         };
         let client = self.clients.iter().find(|client| client.id == id);
@@ -1096,6 +1126,7 @@ impl Hub {
             game: self.settings.game,
             bot: next.path.clone(),
             campaign,
+            team: next.team.clone(),
             player: self.parts.player.clone(),
             choices,
             conf: self.conf(),
@@ -1127,8 +1158,174 @@ impl Hub {
             waits: false,
             character: None,
             lost_character: false,
+            leader: next.team.as_ref().and_then(TeamJob::leader),
         });
         self.workers.play(job);
+    }
+
+    // Several clients in one party
+
+    /// Whom the character of the selected client could follow now, with the names.
+    pub fn leaders(&self) -> Vec<(ClientId, String)> {
+        let is_free = |client: &&Client| {
+            !client.is_running() && !client.is_closed && client.character.is_some()
+        };
+        let Some(selected) = self.client().filter(is_free) else {
+            return Vec::new();
+        };
+        // One who leads others cannot follow
+        if !self.followers_of(selected.id).is_empty() {
+            return Vec::new();
+        }
+        let others = self.clients.iter().filter(|client| {
+            let follows = client.run.as_ref().is_some_and(|run| run.leader.is_some());
+            client.id != selected.id && !client.is_closed && !follows
+        });
+        others
+            .filter_map(|client| Some((client.id, client.character.clone()?)))
+            .collect()
+    }
+
+    /// The selected client follows this one until it is stopped.
+    pub fn follow(&mut self, leader: ClientId) {
+        let mut leaders = self.leaders().into_iter();
+        if let Some((leader, name)) = leaders.find(|(id, _)| *id == leader) {
+            self.play_team(TeamJob::Follow {
+                leader,
+                name,
+                draws: !self.settings.hide_followers,
+            });
+        }
+    }
+
+    /// The characters that follow this client now.
+    fn followers_of(&self, leader: ClientId) -> Vec<String> {
+        let follows = |client: &&Client| {
+            let run = client.run.as_ref();
+            client.active().is_some() && run.is_some_and(|run| run.leader == Some(leader))
+        };
+        let clients = self.clients.iter().filter(follows);
+        clients
+            .filter_map(|client| client.character.clone())
+            .collect()
+    }
+
+    /// Those of the selected client.
+    pub fn followers(&self) -> Vec<String> {
+        self.client.map_or(Vec::new(), |id| self.followers_of(id))
+    }
+
+    /// A bot in JSON invites them by itself.
+    pub fn can_invite(&self) -> bool {
+        let is_free = |client: &Client| !client.is_running() && !client.is_closed;
+        self.client().is_some_and(is_free) && !self.followers().is_empty()
+    }
+
+    pub fn invite(&mut self) {
+        if self.can_invite() {
+            self.play_team(TeamJob::Invite);
+        }
+    }
+
+    fn play_team(&mut self, team: TeamJob) {
+        let Some(client) = self.client else {
+            return;
+        };
+        let next = Next {
+            bot: team.label(),
+            path: PathBuf::new(),
+            variant: None,
+            number: 1,
+            is_taken_over: false,
+            team: Some(team),
+        };
+        self.play(client, next);
+    }
+
+    pub fn hides_followers(&self) -> bool {
+        self.settings.hide_followers
+    }
+
+    /// Counts for those who begin to follow from now on.
+    pub fn switch_hide_followers(&mut self) {
+        self.settings.hide_followers = !self.settings.hide_followers;
+        self.save();
+    }
+
+    // Starting the game
+
+    /// The programs that can be started.
+    pub fn games(&self) -> &[PathBuf] {
+        &self.settings.games
+    }
+
+    /// `Gw.exe` in a folder of its own: two clients cannot use the same one.
+    pub fn add_game(&mut self, program: PathBuf) {
+        let is_game = program
+            .file_name()
+            .is_some_and(|name| name.eq_ignore_ascii_case("gw.exe"));
+        self.start_problem = match is_game {
+            true => None,
+            false => Some(format!("{} is not Gw.exe.", program.display())),
+        };
+        if is_game && !self.settings.games.contains(&program) {
+            self.settings.games.push(program);
+            self.save();
+        }
+    }
+
+    /// Only takes it out of the list. Its files stay.
+    pub fn remove_game(&mut self, program: &Path) {
+        self.settings.games.retain(|game| game != program);
+        self.save();
+    }
+
+    pub fn game_state(&self, program: &Path) -> GameState {
+        if self.starts_game.as_deref() == Some(program) {
+            GameState::Starting
+        } else if self.started.iter().any(|(game, _)| game == program) {
+            GameState::Open
+        } else {
+            GameState::Closed
+        }
+    }
+
+    /// One after the other.
+    pub fn can_start_game(&self, program: &Path) -> bool {
+        self.starts_game.is_none() && self.game_state(program) == GameState::Closed
+    }
+
+    /// Starts the real game with this program. The user logs in there.
+    pub fn start_game(&mut self, program: &Path) {
+        if !self.can_start_game(program) {
+            return;
+        }
+        self.start_problem = None;
+        self.starts_game = Some(program.to_owned());
+        let clients = Arc::clone(&self.parts.real);
+        self.workers.start_game(clients, program.to_owned());
+    }
+
+    fn game_started(&mut self, program: PathBuf, result: Result<ClientId>) {
+        self.starts_game = None;
+        match result {
+            Ok(id) => {
+                self.started.push((program, id));
+                // Its character shows up there. Does nothing while a bot runs in the simulated game
+                self.choose_game(GameChoice::Real);
+            }
+            Err(error) => {
+                let folder = program.parent().unwrap_or(&program);
+                self.start_problem = Some(format!(
+                    "The game in {} was not started: {error}",
+                    folder.display()
+                ));
+            }
+        }
+    }
+
+    pub fn start_problem(&self) -> Option<&str> {
+        self.start_problem.as_deref()
     }
 
     /// Whether another run would follow the one on the selected client.

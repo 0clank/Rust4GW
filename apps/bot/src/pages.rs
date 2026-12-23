@@ -2,11 +2,11 @@
 
 use std::path::Path;
 
-use gpui::{Context, Div, div, prelude::*, px, rgb};
+use gpui::{Context, Div, PathPromptOptions, div, prelude::*, px, rgb};
 use gw_json::{ItemChoices, Mistake};
 
 use crate::bots::{BotFile, BotState};
-use crate::hub::{Hub, Status, StepRow};
+use crate::hub::{GameState, Hub, Status, StepRow};
 use crate::log::clock;
 use crate::settings::{DistrictChoice, GameChoice, ModeChoice, Side};
 use crate::steps::{self, State};
@@ -279,6 +279,80 @@ impl HubView {
                 "In the folder logs/runs, for looking up later what a bot did.",
                 run_log,
             )))
+    }
+
+    // Starting the game, and several clients at once
+
+    pub fn games_page(&self, cx: &Context<Self>) -> Div {
+        let games = self.hub.games().iter().enumerate().map(|(place, program)| {
+            let folder = program.parent().unwrap_or(program).display().to_string();
+            let label = match self.hub.game_state(program) {
+                GameState::Closed => "Start",
+                GameState::Starting => "Starting",
+                GameState::Open => "Open",
+            };
+            let can_start = self.hub.can_start_game(program);
+            let (to_start, to_remove) = (program.clone(), program.clone());
+            let start = button(("start-game", place), label, Look::Main, can_start)
+                .on_click(Self::on_press(cx, move |hub| hub.start_game(&to_start)));
+            let remove = button(("remove-game", place), "Remove", Look::Quiet, true)
+                .on_click(Self::on_press(cx, move |hub| hub.remove_game(&to_remove)));
+            div()
+                .py_2()
+                .flex()
+                .items_center()
+                .gap_2()
+                .child(div().flex_1().min_w_0().truncate().child(folder))
+                .child(start)
+                .child(remove)
+        });
+        let add = button("add-game", "Add Gw.exe", Look::Plain, true)
+            .on_click(cx.listener(|_, _, _, cx| Self::ask_for_game(cx)));
+        let problem = self
+            .hub
+            .start_problem()
+            .map(|problem| div().text_color(rgb(style::RED)).child(problem.to_owned()));
+        let hide = switch("hide", "Do not draw followers", self.hub.hides_followers())
+            .on_click(Self::on_press(cx, Hub::switch_hide_followers));
+
+        page()
+            .child(
+                settings("Start Guild Wars")
+                    .child(small(
+                        "Each client that runs at the same time needs its own copy of the whole game folder. You log in \
+                         yourself: nothing is stored here.",
+                    ))
+                    .children(games)
+                    .children(problem)
+                    .child(div().py_2().flex().child(add)),
+            )
+            .child(settings("Followers").child(setting(
+                "Do not draw them",
+                "Their game goes on, but its picture stands still until you stop them. For those who follow from now on.",
+                hide,
+            )))
+    }
+
+    fn ask_for_game(cx: &Context<Self>) {
+        let chosen = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: None,
+        });
+        cx.spawn(async move |this, cx| {
+            // Nothing was chosen, or the window is gone
+            let Ok(Ok(Some(chosen))) = chosen.await else {
+                return;
+            };
+            let _ = this.update(cx, |this, cx| {
+                chosen
+                    .into_iter()
+                    .for_each(|program| this.hub.add_game(program));
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     // What may be done with the items in the bags

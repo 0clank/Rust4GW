@@ -44,11 +44,12 @@ pub enum Page {
     Log,
     Settings,
     Items,
+    Games,
 }
 
 impl Page {
     fn is_settings(self) -> bool {
-        matches!(self, Self::Settings | Self::Items)
+        matches!(self, Self::Settings | Self::Items | Self::Games)
     }
 }
 
@@ -568,7 +569,45 @@ impl HubView {
                     .children(remove)
                     .child(repeat),
             )
+            .children(self.party_line(cx))
             .child(progress)
+    }
+
+    /// Following another client, or inviting those who follow this one. `None` if there is nothing to choose.
+    fn party_line(&self, cx: &Context<Self>) -> Option<Div> {
+        let leaders = self.hub.leaders().into_iter().map(|(id, name)| {
+            let label = format!("Follow {name}");
+            button(("follow", u64::from(id.0)), label, Look::Plain, true)
+                .tooltip(hint(
+                    "Joins the party of this character, goes along and fights at its side, until you press Stop",
+                ))
+                .on_click(Self::on_view(cx, move |this| {
+                    this.hub.follow(id);
+                    this.page = Page::Log;
+                }))
+        });
+        let leaders: Vec<_> = leaders.collect();
+        let followers = self.hub.followers();
+        if leaders.is_empty() && followers.is_empty() {
+            return None;
+        }
+        let invite = (!followers.is_empty()).then(|| {
+            button(
+                "invite",
+                "Invite followers",
+                Look::Plain,
+                self.hub.can_invite(),
+            )
+            .tooltip(hint("Only in outposts. JSON bots do it by themselves"))
+            .on_click(Self::on_view(cx, |this| {
+                this.hub.invite();
+                this.page = Page::Log;
+            }))
+        });
+        let names =
+            (!followers.is_empty()).then(|| small(format!("Followed by {}", followers.join(", "))));
+        let line = div().flex().flex_wrap().items_center().gap_2();
+        Some(line.children(leaders).children(invite).children(names))
     }
 
     /// The settings have the right side for themselves, as they count for all characters.
@@ -601,6 +640,7 @@ impl HubView {
             true => &[
                 ("page-settings", "Runs", Page::Settings),
                 ("page-items", "Items", Page::Items),
+                ("page-games", "Games", Page::Games),
             ],
             false => &[
                 ("page-bot", "Bot", Page::Bot),
@@ -638,6 +678,7 @@ impl HubView {
             }
             Page::Settings => ("settings page".into(), self.settings_page(cx)),
             Page::Items => ("items page".into(), self.items_page(cx)),
+            Page::Games => ("games page".into(), self.games_page(cx)),
         };
         // Another page or bot is shown from its beginning
         if id != self.shown {
