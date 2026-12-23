@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rust4GW map viewer</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <aside id="panel">
+      <header>
+        <label for="map">Map</label>
+        <select id="map"></select>
+        <p id="about"></p>
+      </header>
+      <section id="layers" aria-label="What is drawn"></section>
+      <section id="details" aria-live="polite" hidden></section>
+      <section id="places" aria-label="Places"></section>
+    </aside>
+    <main>
+      <canvas id="view" tabindex="0" aria-label="Map. Drag to move, scroll to zoom, arrow keys and plus or minus also work."></canvas>
+      <div id="tip" hidden></div>
+      <div id="zoom">
+        <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
+        <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
+        <button type="button" data-zoom="all">Whole map</button>
+      </div>
+      <div id="scale"><span id="cursor"></span><span id="bar"></span></div>
+      <div id="open">
+        <h1>Open a world database</h1>
+        <p id="open-why"></p>
+        <label class="button">Choose world.db<input id="file" type="file" accept=".db,.sqlite,.sqlite3" /></label>
+        <p>You can also drop the file anywhere on this page. It stays on your computer.</p>
+      </div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
