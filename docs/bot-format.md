@@ -49,6 +49,7 @@ A bot file never holds personal choices, so it can be shared. The user settings 
 | `description` | no | Advice for the user |
 | `duration` | yes | Average minutes for a run. Also used to notice a stuck run |
 | `max_duration` | no | Minutes before the run is given up. Default: twice `duration` |
+| `record` | no | `true`: each run is recorded, also if the user has switched "Record each run" off. For bots whose result is the recording |
 | `free_slots` | no | Empty inventory slots needed to start. Default: 5. With fewer, the bags are cleared first, as far as the user permits it. `0`: the bags are left alone |
 
 ### Before the run

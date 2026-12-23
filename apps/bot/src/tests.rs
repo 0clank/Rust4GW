@@ -1575,6 +1575,24 @@ fn a_game_is_started_once_and_shows_up_in_the_list() {
 }
 
 #[test]
+fn a_bot_can_ask_for_its_recording() {
+    let home = Home::new();
+    let file = home.0.join("bots").join(READY_BOT);
+    let text = fs::read_to_string(&file).unwrap();
+    fs::write(&file, text.replacen('{', r#"{"record": true, "#, 1)).unwrap();
+    let sim = Scenario::new(Map::explorable(MapId(1), Position::new(0.0, 0.0))).start();
+    let bot = plays(|session: &Session| session.sleep(ms(1_000)));
+    let mut window = Window::open_in(home, bot, &[&sim]);
+    window.hear_until(|hub| hub.client().is_some() && !hub.bots().is_empty());
+    window.select_bot(READY_BOT);
+    assert!(!window.hub.records_runs());
+    window.hub.start();
+    window.hear_until_end();
+    let files = fs::read_dir(window.home.0.join("logs/recordings")).unwrap();
+    assert_eq!(files.count(), 1);
+}
+
+#[test]
 fn a_run_is_recorded_only_if_the_user_wants_it() {
     let sim = Scenario::new(Map::explorable(MapId(1), Position::new(0.0, 0.0))).start();
     let bot = plays(|session: &Session| {

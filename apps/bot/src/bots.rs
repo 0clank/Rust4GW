@@ -24,6 +24,8 @@ pub struct BotFile {
     pub start: Option<String>,
     /// It brings the user's own team.
     pub has_own_team: bool,
+    /// Each run is recorded, whatever the user has set.
+    pub record: bool,
     /// Names of its variants.
     pub variants: Vec<String>,
     /// First those of the bot as it is, then those of each variant. Empty for a campaign.
@@ -154,6 +156,7 @@ fn campaigns(steps: Vec<(PathBuf, Vec<Mistake>)>) -> Vec<BotFile> {
             start: None,
             // CampaignStory.au3: CampaignStoryPlayFile
             has_own_team: true,
+            record: false,
             variants: Vec::new(),
             builds: Vec::new(),
             plans: Vec::new(),
@@ -183,6 +186,7 @@ fn read(path: PathBuf, now: SystemTime) -> Read {
         duration: None,
         start: None,
         has_own_team: false,
+        record: false,
         variants: Vec::new(),
         builds: Vec::new(),
         plans: Vec::new(),
@@ -221,6 +225,7 @@ fn read(path: PathBuf, now: SystemTime) -> Read {
             (bot.builds, bot.plans) = all
                 .map(|one| (Builds::of(one), Plan::of(one, folder)))
                 .unzip();
+            bot.record = content.record;
             bot.name = content.name;
             let variants = content.variants.into_iter();
             bot.variants = variants.map(|variant| variant.name).collect();

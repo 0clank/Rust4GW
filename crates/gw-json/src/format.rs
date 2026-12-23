@@ -44,6 +44,8 @@ pub struct Bot {
     pub party: PartySetup,
     /// Defaults for the actions, which have them already.
     pub fight: Fight,
+    /// Each run is recorded, whatever the user has set.
+    pub record: bool,
     pub variants: Vec<Variant>,
     pub play: Play,
 }

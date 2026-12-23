@@ -83,6 +83,7 @@ mod tests {
             duration: None,
             start: None,
             has_own_team: false,
+            record: false,
             variants: Vec::new(),
             builds: Vec::new(),
             plans: Vec::new(),

@@ -106,6 +106,7 @@ impl Reader<'_> {
             Some(fight)
         });
         let fight = fight.unwrap_or_default();
+        let record = self.maybe(f, "record", Self::flag);
         let play = self.play(f, fight);
         if start == Some(None) {
             let team = party.as_ref().map(|party| party.team).unwrap_or_default();
@@ -144,6 +145,7 @@ impl Reader<'_> {
             player: player.unwrap_or_default(),
             party: party.unwrap_or_default(),
             fight,
+            record: record.unwrap_or_default(),
             variants: Vec::new(),
             play: play?,
         })
