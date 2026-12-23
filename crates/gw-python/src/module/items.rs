@@ -3,13 +3,15 @@
 use std::time::Duration;
 
 use gw_api::inventory::{self, ALL_BAGS};
-use gw_core::range;
+use gw_core::{Command, range};
 use gw_engine::{Exceptions, farm};
 use pyo3::prelude::*;
 
 use super::agents::Agent;
 use super::values::{AgentArgument, Callback, Item, Point, Rarity, Seconds, weapon_set};
 use super::{Play, with, with_supplies};
+
+const DROP_PAUSE: Duration = Duration::from_millis(500);
 
 /// Does something with the [`gw_engine::Looter`] of the run, which picks up and opens chests now, whatever the file says.
 /// The script may use it too in the meantime.
@@ -69,6 +71,17 @@ pub mod items {
     #[pyfunction]
     fn use_object(at: Point) -> PyResult<()> {
         with(|play| farm::use_object(&play.session, at.0))
+    }
+
+    /// Puts down what the player carries in both hands. Raises CommandLost if it still seems to carry something.
+    #[pyfunction]
+    fn drop_bundle() -> PyResult<()> {
+        with(|play| {
+            // At least once, as the bots of the original do: on a wurm the hands may not show it
+            play.session.send(Command::DropBundle)?;
+            play.session.sleep_with_ping(DROP_PAUSE)?;
+            inventory::drop_bundle(&play.session)
+        })
     }
 
     /// Changes to weapon set 1 to 4 and puts an item into it, if it is not there yet. False if the character has none. Raises
