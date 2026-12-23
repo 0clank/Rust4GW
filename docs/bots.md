@@ -57,8 +57,8 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 | DrakeFlesh | Drake flesh | script | yes | yes | H P | in work |
 | EdenIris | Picks iris flowers in pre-Searing | script | yes | yes | P | in work |
 | Feathers | Feathers, solo | script | yes | yes | C P B | in work |
-| JadeBrotherhood | Jade bracelets, items with requirement 8 | script | yes | yes | H Q P | in work |
-| Kournans | Items with requirement 8, runes | script | yes | yes | H Q P | in work |
+| JadeBrotherhood | Jade bracelets, items with requirement 8 | script | yes | yes | - | ported |
+| Kournans | Items with requirement 8, runes | script | yes | yes | - | ported |
 | Mantids | Mantids in Wajjun Bazaar: celestial weapons, chitin, dust | script | yes | yes | H I P B | in work |
 | Raptors | Raptors: loot and Asura points | script | yes | yes | H P | in work |
 | SkaleFins | Skale fins | script | yes | yes | P B | in work |
