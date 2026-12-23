@@ -7,7 +7,7 @@ use gw_core::{Agent, AgentId, Position, range};
 use super::items::PICK_UP_RANGE;
 use super::{Happened, TALK_RANGE, THINK, TICK, World};
 use crate::ms;
-use crate::scenario::Effect;
+use crate::scenario::{Effect, SimSkill};
 use crate::unit::{ATTACK_TIME, Cast, Doing, Role, Unit};
 
 /// From no health to the dead bit.
@@ -18,6 +18,8 @@ const CORPSE_TIME: Duration = ms(30_000);
 const CALM_TIME: Duration = ms(5_000);
 /// Foes give up, and stop fleeing, when the party is this far away.
 const GIVE_UP_RANGE: f32 = range::SPIRIT;
+// Utils-Agents.au3: GetHasHex
+const EFFECT_HEX: u32 = 0x800;
 /// Heroes fight this far from the player.
 const HERO_RANGE: f32 = range::WIDE_PLAYER_AGGRO;
 
@@ -67,6 +69,7 @@ impl World {
         if let Role::Foe { kind, awake } = &mut self.units[index].role {
             *awake = true;
             woken = kind.group;
+            self.units[index].agent.animation += 1;
         }
         if woken.is_none() {
             return;
@@ -74,8 +77,10 @@ impl World {
         for unit in &mut self.units {
             if let Role::Foe { kind, awake } = &mut unit.role
                 && kind.group == woken
+                && !*awake
             {
                 *awake = true;
+                unit.agent.animation += 1;
             }
         }
     }
@@ -241,6 +246,7 @@ impl World {
                 let at = self.units[target].agent.position;
                 if self.walk(index, at, reach) && self.units[index].next_hit <= now {
                     self.units[index].next_hit = now + ATTACK_TIME;
+                    self.units[index].gain_adrenaline();
                     self.hurt(target, damage);
                 }
             }
@@ -248,7 +254,7 @@ impl World {
                 let target = self.find(id).filter(|&target| {
                     let unit = &self.units[index];
                     unit.is_ready(slot, now)
-                        && fits(unit.skills[slot].skill.effect, &self.units[target])
+                        && works_on(&unit.skills[slot].skill, &self.units[target])
                 });
                 let Some(target) = target else {
                     self.units[index].doing = Doing::Nothing;
@@ -305,7 +311,9 @@ impl World {
             done_at: self.now + time,
         };
         unit.energy -= skill.energy as f32;
-        unit.agent.skill = Some(skill.id);
+        let id = skill.id;
+        unit.skills[slot].adrenaline = 0;
+        unit.agent.skill = Some(id);
         unit.agent.model_state = Agent::STATES_CASTING[0];
         unit.cast = Some(cast);
         if time.is_zero() {
@@ -320,7 +328,8 @@ impl World {
         let slot = &mut unit.skills[cast.slot];
         slot.ready_at = now + slot.skill.data.recharge;
         unit.free_at = now + slot.skill.data.aftercast;
-        let (skill, effect) = (slot.skill.data.id, slot.skill.effect);
+        let used = slot.skill.clone();
+        let (skill, effect) = (used.data.id, used.effect);
         // Unless it was told to do something else in the meantime
         if unit.doing == Doing::Use(cast.slot, cast.target) {
             unit.doing = match effect {
@@ -335,11 +344,31 @@ impl World {
             target: cast.target,
         });
 
+        if let Some(time) = used.lasts {
+            self.affect(index, skill, time);
+        }
         let target = self.find(cast.target);
-        let Some(target) = target.filter(|&target| fits(effect, &self.units[target])) else {
+        let Some(target) = target.filter(|&target| works_on(&used, &self.units[target])) else {
             return;
         };
+        let at = self.units[target].agent.position;
+        if used.jumps {
+            self.units[index].agent.position = at;
+            self.find_footing();
+        }
+        if used.hexes {
+            self.units[target].agent.effects |= EFFECT_HEX;
+        }
         match effect {
+            Effect::Damage(points) if used.around > 0.0 => {
+                for other in 0..self.units.len() {
+                    let unit = &self.units[other];
+                    let is_near = unit.agent.position.distance_to(at) <= used.around;
+                    if is_near && fits(effect, unit) {
+                        self.hurt(other, points);
+                    }
+                }
+            }
             Effect::Nothing => {}
             Effect::Damage(points) => self.hurt(target, points),
             Effect::Heal(points) => {
@@ -432,6 +461,7 @@ impl World {
         let unit = &mut self.units[index];
         unit.health -= points as f32;
         unit.hurt_at = Some(now);
+        unit.gain_adrenaline();
         // Now the game knows it
         unit.agent.max_health = unit.max_health;
         if unit.health <= 0.0 {
@@ -485,8 +515,13 @@ impl World {
 
 struct AtWall;
 
+/// Whether a skill can be used on the target. One that hurts all around needs no foe.
+pub(super) fn works_on(skill: &SimSkill, target: &Unit) -> bool {
+    fits(skill.effect, target) || skill.around > 0.0 && target.is_party()
+}
+
 /// Whether a skill with this effect works on the target.
-pub(super) fn fits(effect: Effect, target: &Unit) -> bool {
+fn fits(effect: Effect, target: &Unit) -> bool {
     match effect {
         Effect::Nothing => true,
         Effect::Damage(_) => target.is_foe() && target.is_up(),

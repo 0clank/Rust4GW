@@ -5,7 +5,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::SystemTime;
 
-use gw_api::travel::travel_to;
+use gw_api::travel::{resign_and_return, travel_to};
 use gw_core::{Control, Error, Event, Game, Instance, Level, MapId, Result, Session};
 use gw_json::{Mistake, Setup, format, read_file};
 use gw_python::lines::{Said, Start};
@@ -66,7 +66,7 @@ pub fn play(
     // Before anything happens in the game, so that a mistake in it is found at once
     let run = script.load(&path)?;
     say(Said::Began);
-    let result = begin(session, &setup).and_then(|()| script.call(&path, &run));
+    let result = begin(&play, &setup).and_then(|()| script.call(&path, &run));
     match &result {
         Err(Error::Stopped | Error::GameClosed | Error::Refused(_)) => return result,
         Err(error) => session.warn(format!("The run failed: {error}")),
@@ -83,11 +83,13 @@ pub fn play(
     }
 }
 
-/// The same as for a JSON bot. Scripts name heroes by their place in the party, so they do not need the result.
-fn begin(session: &Session, setup: &Setup) -> Result<()> {
-    setup.check(session)?;
-    setup.make_room(session)?;
-    setup.prepare(session).map(|_| ())
+/// The same as for a JSON bot.
+fn begin(play: &Play, setup: &Setup) -> Result<()> {
+    setup.check(&play.session)?;
+    setup.make_room(&play.session)?;
+    let places = setup.prepare(&play.session)?;
+    play.places.replace(places);
+    Ok(())
 }
 
 /// As a JSON bot does, see docs/decisions.md, 52.
@@ -95,6 +97,16 @@ fn go_back(play: &Play) -> Result<()> {
     let map = read(&play.session, |session| session.map())?;
     if map.instance == Instance::Outpost {
         return Ok(());
+    }
+    if play.resigns.get() {
+        // All farms in src/farms: ResignAndReturnToOutpost
+        match resign_and_return(&play.session, play.start) {
+            Err(error @ (Error::Stopped | Error::GameClosed)) => return Err(error),
+            Err(error) => play
+                .session
+                .warn(format!("Resigning did not work, so we travel: {error}")),
+            Ok(()) => return Ok(()),
+        }
     }
     travel_to(&play.session, play.start, play.districts)
 }

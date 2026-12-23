@@ -1,18 +1,18 @@
 //! `gw.party`: heroes and the state of the party.
 
-use gw_core::{Command, HeroBehaviour, PartyHero, WeaponSet};
+use gw_core::{Command, HeroBehaviour, HeroIndex, PartyHero, Position, WeaponSet};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
 use super::values::{HeroNumber, Point, SlotNumber};
-use super::{read, with};
+use super::{Play, read, with};
 
 /// A hero in the party.
 #[pyclass(frozen, module = "gw")]
 pub struct Hero {
-    /// Place in the party, from 1.
+    /// The number by which the functions here know it.
     #[pyo3(get)]
-    number: usize,
+    number: u8,
     hero: PartyHero,
 }
 
@@ -35,6 +35,14 @@ impl Hero {
     }
 }
 
+/// Does nothing if the hero did not join, as all orders to heroes.
+fn flag(play: &Play, hero: HeroNumber, at: Option<Position>) -> gw_core::Result<()> {
+    match play.hero(hero.0)? {
+        Some(hero) => play.session.send(Command::FlagHero { hero, at }),
+        None => Ok(()),
+    }
+}
+
 /// The party.
 #[pymodule(submodule)]
 pub mod party {
@@ -52,13 +60,22 @@ pub mod party {
         with(|play| gw_api::teams::check_party_size(&play.session, size))
     }
 
-    /// The heroes in party order.
+    /// The heroes that are there, in party order.
     #[pyfunction]
     fn heroes() -> PyResult<Vec<Hero>> {
         with(|play| {
             let party = read(&play.session, |session| session.party())?;
-            let heroes = party.heroes.into_iter().zip(1..);
-            Ok(heroes.map(|(hero, number)| Hero { number, hero }).collect())
+            let mut heroes = Vec::new();
+            for number in (1..=7).filter_map(HeroIndex::new) {
+                let place = play.places.borrow().find(&play.session, number)?;
+                if let Some(hero) = place.and_then(|place| party.hero(place)) {
+                    heroes.push(Hero {
+                        number: number.number(),
+                        hero: *hero,
+                    });
+                }
+            }
+            Ok(heroes)
         })
     }
 
@@ -76,15 +93,25 @@ pub mod party {
     /// Sends a hero to a point, where it stays.
     #[pyfunction]
     fn flag_hero(hero: HeroNumber, at: Point) -> PyResult<()> {
-        let (hero, at) = (hero.0, Some(at.0));
-        with(|play| play.session.send(Command::FlagHero { hero, at }))
+        with(|play| flag(play, hero, Some(at.0)))
     }
 
     /// Calls a hero back.
     #[pyfunction]
     fn unflag_hero(hero: HeroNumber) -> PyResult<()> {
-        let hero = hero.0;
-        with(|play| play.session.send(Command::FlagHero { hero, at: None }))
+        with(|play| flag(play, hero, None))
+    }
+
+    /// Sends all heroes to a point.
+    #[pyfunction]
+    fn flag_party(at: Point) -> PyResult<()> {
+        with(|play| play.session.send(Command::FlagParty(Some(at.0))))
+    }
+
+    /// Calls all heroes back, also those with a flag of their own.
+    #[pyfunction]
+    fn call_all_back() -> PyResult<()> {
+        with(|play| gw_api::orders::call_all_back(&play.session))
     }
 
     /// "fight", "guard" or "avoid". A lost command goes unnoticed, as the game does not tell.
@@ -100,14 +127,20 @@ pub mod party {
                 )));
             }
         };
-        with(|play| gw_api::teams::set_behaviour(&play.session, hero.0, behaviour))
+        with(|play| match play.hero(hero.0)? {
+            Some(hero) => gw_api::teams::set_behaviour(&play.session, hero, behaviour),
+            None => Ok(()),
+        })
     }
 
     /// Decides whether a hero uses these skills by itself.
     #[pyfunction]
     fn switch_skills(hero: HeroNumber, slots: Vec<SlotNumber>, on: bool) -> PyResult<()> {
         let slots: Vec<_> = slots.into_iter().map(|slot| slot.0).collect();
-        with(|play| gw_api::teams::switch_skills(&play.session, hero.0, &slots, on))
+        with(|play| match play.hero(hero.0)? {
+            Some(hero) => gw_api::teams::switch_skills(&play.session, hero, &slots, on),
+            None => Ok(()),
+        })
     }
 
     /// Changes to weapon set 1 to 4. A lost command goes unnoticed, as the game does not tell.

@@ -1,0 +1,162 @@
+//! Running past foes, and out of the outpost.
+
+use std::time::Duration;
+
+use gw_api::travel::exit_to;
+use gw_core::{Agent, AgentId, Command, Error, MapId, Position, Result, Session, range};
+
+use super::here;
+use crate::movement::{MoveOptions, move_to};
+use crate::watch::Around;
+use crate::{Ended, cinematics::wait_loaded};
+
+const STEP_PAUSE: Duration = Duration::from_millis(100);
+const DETOUR: f32 = range::AREA * 1.5;
+const DETOUR_PAUSE: Duration = Duration::from_secs(1);
+const BLOCKED_DETOUR: u32 = 3;
+const BLOCKED_END: u32 = 14;
+
+/// Goes to a point in a straight line, and does something else before each step, such as using a skill that makes faster.
+///
+/// False if something is in the way or the time is over: a bot can still go on from where the player is. Dying is an error.
+// Utils.au3: MoveTo with $doWhileRunning. The bots do not look whether it arrived
+pub fn run_to(
+    session: &Session,
+    to: Position,
+    options: &MoveOptions,
+    while_running: &mut dyn FnMut() -> Result<()>,
+) -> Result<bool> {
+    here(session, |watch| {
+        let start = session.now();
+        let precision = options.precision.max(2.0);
+        let mut around = Around::new(session);
+        let mut blocked = 0;
+        loop {
+            let me = watch.me()?;
+            if me.is_dead() || me.has_no_health() {
+                return Err(Error::Failed("the player died on the way".into()).into());
+            }
+            if me.position.distance_to(to) <= precision {
+                return Ok(true);
+            }
+            if blocked > BLOCKED_END || session.now().saturating_sub(start) > options.timeout {
+                session.debug(format!("Did not get to {}, {}", to.x, to.y));
+                return Ok(false);
+            }
+            while_running()?;
+            watch.send(Command::Move(to))?;
+            session.sleep_with_ping(STEP_PAUSE)?;
+            if !watch.me()?.is_moving() {
+                blocked += 1;
+                if blocked > BLOCKED_DETOUR {
+                    watch.send(Command::Move(around.next(to, DETOUR)))?;
+                    session.sleep(DETOUR_PAUSE)?;
+                }
+            }
+        }
+    })
+}
+
+/// Goes towards an agent, but not closer than this. False as for [`run_to`].
+// Utils.au3: GetAlmostInRangeOfAgent
+pub fn approach(session: &Session, agent: &Agent, distance: f32) -> Result<bool> {
+    let me = here(session, |watch| watch.me())?.position;
+    let far = me.distance_to(agent.position);
+    if far <= distance {
+        return Ok(true);
+    }
+    let part = 1.0 - distance / far;
+    let to = Position::new(
+        me.x + (agent.position.x - me.x) * part,
+        me.y + (agent.position.y - me.y) * part,
+    );
+    run_to(session, to, &MoveOptions::default(), &mut || Ok(()))
+}
+
+/// Runs towards a foe until it has noticed the player: it moves differently than at the beginning, and is close.
+///
+/// False if the foe is dead or gone, or has not noticed the player in time. Dying is an error.
+// Utils.au3: AggroAgent, which has no limit. It also looks at the animation code, which we do not read
+pub fn aggro(session: &Session, foe: AgentId, limit: Duration) -> Result<bool> {
+    here(session, |watch| {
+        let start = session.now();
+        let mut first = None;
+        loop {
+            let Some(foe) = watch.read(|| session.agent(foe))? else {
+                return Ok(false);
+            };
+            if foe.is_dead() || foe.has_no_health() {
+                return Ok(false);
+            }
+            let me = watch.me()?;
+            if me.is_dead() || me.has_no_health() {
+                return Err(Error::Failed("the player died".into()).into());
+            }
+            let has_changed = foe.animation != *first.get_or_insert(foe.animation);
+            if has_changed && foe.distance_to(&me) <= range::MOB_AGGRO {
+                return Ok(true);
+            }
+            if session.now().saturating_sub(start) > limit {
+                return Ok(false);
+            }
+            watch.send(Command::Move(foe.position))?;
+            session.sleep_about(STEP_PAUSE)?;
+        }
+    })
+}
+
+/// How to get from an outpost to the area behind it.
+#[derive(Clone, Copy, Debug)]
+pub struct WayOut<'a> {
+    /// Points in the outpost. The last one is the exit.
+    pub way: &'a [Position],
+    /// The area behind it.
+    pub map: MapId,
+    /// Points from where the player arrives there back to the outpost. The last one is the exit. Can be empty.
+    pub back: &'a [Position],
+}
+
+/// From this far away, it pays to begin at the exit the next time. Not in the original, which does it in the first run.
+const FAR_AWAY: f32 = 1_500.0;
+
+/// Leaves the outpost on foot.
+///
+/// If the player begins far away from the exit, it goes back and out again once: after resigning, the party stands where it
+/// has left the outpost, so every later run begins at the exit.
+// The setup of nearly all farms, such as DrakeFlesh.au3: SetupDrakeFleshFarm, LeaveToTheFloodPlainsOfMahnkelon
+pub fn leave_outpost(session: &Session, out: &WayOut) -> Result<()> {
+    wait_loaded(session)?;
+    let outpost = here(session, |watch| Ok(watch.map))?;
+    if outpost == out.map {
+        return Ok(());
+    }
+    let me = here(session, |watch| watch.me())?.position;
+    walk_out(session, out.way, out.map)?;
+    let is_far = |exit: &Position| exit.distance_to(me) > FAR_AWAY;
+    if !out.back.is_empty() && out.way.last().is_some_and(is_far) {
+        session.info("Going back once, so that the next runs begin at the exit");
+        walk_out(session, out.back, outpost)?;
+        walk_out(session, out.way, out.map)?;
+    }
+    Ok(())
+}
+
+fn walk_out(session: &Session, way: &[Position], map: MapId) -> Result<()> {
+    let Some((exit, way)) = way.split_last() else {
+        return Err(Error::Failed("there is no way out of the outpost".into()));
+    };
+    for to in way {
+        match move_to(session, *to, &MoveOptions::default())? {
+            Ended::Done => {}
+            // The last points can already be in the exit
+            Ended::MapChanged => break,
+            _ => {
+                return Err(Error::Failed(format!(
+                    "did not get to {}, {} on the way out",
+                    to.x, to.y
+                )));
+            }
+        }
+    }
+    exit_to(session, *exit, map)
+}

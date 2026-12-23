@@ -1,0 +1,17 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Skale Fins",
+	"category": "Farms",
+	"description": "Kills four groups of skales and the group of their boss in Zehlon Reach, alone, and opens the chests on the way. For best results have 16 in Mysticism, 12 in Scythe Mastery and a scythe with the highest damage.",
+	"duration": 3,
+	"max_duration": 5.5,
+	"free_slots": 5,
+	"start": "JOKANUR_DIGGINGS",
+	"mode": "normal",
+	"player": [
+		{"profession": "dervish", "build": "OgeikysMdXuddgh7QBJG2cJdBA", "equipment": "Scythe"}
+	],
+	"party": {"team": "none"},
+	"script": "skale_fins.py"
+}

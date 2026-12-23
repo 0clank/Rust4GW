@@ -4,6 +4,7 @@
 //! in `gw.pyi` and the description in `docs/python.md`. Both have to be changed together with this.
 
 mod agents;
+mod items;
 mod moves;
 mod party;
 mod places;
@@ -17,10 +18,11 @@ use std::time::Duration;
 
 use gw_api::consumables::Consumables;
 use gw_api::travel::Districts;
-use gw_core::{MapId, Session};
+use gw_core::{HeroIndex, MapId, Member, Session};
 use gw_engine::Looter;
+use gw_json::format::Team;
 use gw_json::setup::keep_up;
-use gw_json::{Bot, Fight, Setup};
+use gw_json::{Bot, Fight, Places, Setup};
 use gw_python::lines::Said;
 use pyo3::create_exception;
 use pyo3::exceptions::{PyBaseException, PyException, PyRuntimeError};
@@ -80,6 +82,12 @@ pub struct Play {
     ground: RefCell<Option<moves::Ground>>,
     looter: RefCell<Looter>,
     consumables: RefCell<Consumables>,
+    /// Where the heroes of the file are.
+    pub places: RefCell<Places>,
+    /// Go back by resigning, so that the party stands at the exit of the outpost for the next run.
+    pub resigns: Cell<bool>,
+    /// How many heroes the file has, if it brings its own.
+    hero_count: Option<usize>,
     /// Why the run is over, once the script was told.
     over: RefCell<Option<gw_core::Error>>,
 }
@@ -96,6 +104,9 @@ impl Play {
             ground: RefCell::default(),
             looter: RefCell::new(setup.looter()),
             consumables: RefCell::new(setup.consumables()),
+            places: RefCell::default(),
+            resigns: Cell::default(),
+            hero_count: (bot.party.team == Team::Bot).then_some(bot.party.heroes.len()),
             over: RefCell::default(),
             session,
         }
@@ -113,6 +124,26 @@ impl Play {
     fn time_left(&self) -> Duration {
         let passed = self.session.now().saturating_sub(self.began);
         self.limit.saturating_sub(passed)
+    }
+
+    /// Where a hero is in the party. The script knows it by its place in the list of the file, so that the numbers of the
+    /// others stay the same if one does not join. That one is `None`. Without such a list, it is the place in the party.
+    fn hero(&self, number: HeroIndex) -> gw_core::Result<Option<HeroIndex>> {
+        if let Some(count) = self.hero_count.filter(|count| number.index() >= *count) {
+            return Err(gw_core::Error::Failed(format!(
+                "there is no hero {}: the bot file has {count}",
+                number.number()
+            )));
+        }
+        self.places.borrow().find(&self.session, number)
+    }
+
+    /// The player without a hero, and `None` for one that is not there.
+    fn member(&self, hero: Option<HeroIndex>) -> gw_core::Result<Option<Member>> {
+        match hero {
+            None => Ok(Some(Member::Player)),
+            Some(hero) => Ok(self.hero(hero)?.map(Member::Hero)),
+        }
     }
 
     // Utils.au3: CheckStuck
@@ -225,6 +256,7 @@ pub mod gw {
     #[pymodule_export]
     use super::{
         agents::{Agent, agents},
+        items::items,
         moves::{Ended, fight, moves},
         party::{Hero, party},
         places::{map, npc, travel},
@@ -261,19 +293,24 @@ pub mod gw {
         with(|play| play.session.sleep_about(seconds.0.min(play.time_left())))
     }
 
-    /// Asks `done()` again and again until it says yes. Raises Timeout after `timeout` seconds; `what` is for its text.
+    /// Asks `done()` again and again until it says yes. Raises Timeout after `timeout` seconds; `what` is for its text. With
+    /// `alive` it raises Error if the player dies.
     #[pyfunction]
-    #[pyo3(signature = (what, timeout, done, interval = Seconds(Duration::from_millis(250))))]
+    #[pyo3(signature = (what, timeout, done, interval = Seconds(Duration::from_millis(250)), alive = false))]
     fn wait_until(
         py: Python,
         what: &str,
         timeout: Seconds,
         done: Py<PyAny>,
         interval: Seconds,
+        alive: bool,
     ) -> PyResult<()> {
         let play = enter()?;
         let raised = Cell::new(None);
         let ask = || {
+            if alive {
+                super::agents::check_alive(&play)?;
+            }
             let answer = done.call0(py).and_then(|answer| answer.is_truthy(py));
             answer.map_err(|error| {
                 let is_passing =

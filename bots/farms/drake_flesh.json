@@ -1,0 +1,24 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Drake Flesh",
+	"category": "Farms",
+	"description": "Kills a group of drakes in The Floodplain of Mahnkelon with one strike. Needs the quest Drakes on the Plain: without it, there are no drakes. For best results have 12 in Curses, 12 in Tactics, 10 in Swordsmanship and the rest in Strength, a tactics shield with 30 health and 10 armor against dragons, a sword with 5 energy and 7 armor against physical damage, Knight's insignias on all armor, and runes of superior Absorption and superior Vigor.",
+	"duration": 0.75,
+	"max_duration": 6,
+	"free_slots": 5,
+	"start": "RILOHN_REFUGE",
+	"mode": "hard",
+	"player": [
+		{"profession": "warrior", "build": "OQQUc4oQt6SWC0kqM9F5F5ija7gA", "equipment": "Sword and shield"}
+	],
+	"party": {
+		"team": "bot",
+		"required": true,
+		"heroes": [
+			{"hero": "Koss", "build": "OQkiExm8Yivx6YWMAAAQiBAA", "behaviour": "avoid", "disabled_skills": "all"},
+			{"hero": "Tahlkora"}
+		]
+	},
+	"script": "drake_flesh.py"
+}

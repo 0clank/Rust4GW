@@ -18,6 +18,9 @@ use gw_sim::*;
 use crate::play::play;
 use crate::simulated::{self, AUGURY_ROCK, PROPHETS_PATH};
 
+mod farms;
+mod functions;
+
 // GWA2_ID_Maps.au3: ID_ASPENWOOD_GATE_LUXON, ID_MOUNT_QINKAI
 const GATE: MapId = MapId(389);
 const FIELD: MapId = MapId(200);
@@ -430,6 +433,8 @@ fn wrong_values_never_reach_the_game() {
         "refused(gw.sleep, -1)",
         "refused(gw.move.walk_and_fight, (900, 0), rnage=5)",
         "refused(gw.party.change_weapon_set, 5)",
+        "refused(gw.items.count_carried, 'NO_SUCH_ITEM')",
+        "refused(gw.skills.has_effect, 'NO_SUCH_SKILL')",
     ]);
     let run = play_on(&bot, &sim);
     assert_eq!(run.result, Ok(()));

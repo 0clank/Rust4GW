@@ -3,13 +3,14 @@
 use std::cell::RefMut;
 use std::time::Duration;
 
-use gw_core::{Command, MapId, WalkableMark};
+use gw_core::{Command, MapId, WalkableMark, range};
+use gw_engine::farm;
 use gw_engine::{FightOptions, GoOptions, Leash, Looter, MoveOptions, Walker};
 use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 
-use super::values::{Point, Seconds};
+use super::values::{AgentArgument, Callback, Point, Seconds};
 use super::{Play, read, with, with_supplies};
 
 /// How a walk or a fight ended without failing.
@@ -198,6 +199,47 @@ pub mod moves {
             play.ground.replace(Some(ground));
             result.map(Ended::from)
         })
+    }
+
+    /// Goes to a point in a straight line past all foes. `while_running()` is called before each step, for example to use a
+    /// skill that makes faster. False if something is in the way or the time is over. Raises Error if the player dies.
+    #[pyfunction]
+    #[pyo3(signature = (to, precision = 100.0, while_running = None, timeout = MOVE_LIMIT))]
+    fn run_to(
+        to: Point,
+        precision: f32,
+        while_running: Option<Py<PyAny>>,
+        timeout: Seconds,
+    ) -> PyResult<bool> {
+        let call = Callback::new(while_running);
+        call.run(|play| {
+            let options = MoveOptions {
+                precision,
+                timeout: timeout.0.min(play.time_left()),
+            };
+            farm::run_to(&play.session, to.0, &options, &mut || call.call())
+        })
+    }
+
+    /// Goes towards an agent, but not closer than `distance`. False as for `run_to`.
+    #[pyfunction]
+    #[pyo3(signature = (agent, distance = range::PLAYER_AGGRO))]
+    fn approach(agent: AgentArgument, distance: f32) -> PyResult<bool> {
+        with(|play| {
+            let agent = read(&play.session, |session| session.agent(agent.0))?;
+            match agent {
+                Some(agent) => farm::approach(&play.session, &agent, distance),
+                None => Ok(false),
+            }
+        })
+    }
+
+    /// Runs towards a foe until it has noticed the player. False if it is gone, or if that did not happen in time. Raises Error
+    /// if the player dies.
+    #[pyfunction]
+    #[pyo3(signature = (foe, timeout = Seconds(Duration::from_secs(20))))]
+    fn aggro(foe: AgentArgument, timeout: Seconds) -> PyResult<bool> {
+        with(|play| farm::aggro(&play.session, foe.0, timeout.0.min(play.time_left())))
     }
 
     /// Starts to walk to a point, as a click on the ground does, and does not wait.
