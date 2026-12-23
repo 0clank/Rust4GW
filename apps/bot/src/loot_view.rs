@@ -20,8 +20,7 @@ impl HubView {
         let name = self.hub.loot_file();
         let about = match name == LOOT_FILE {
             true => {
-                "These come with the program and stay as they are. The first change makes a copy, \"My loot settings\", which \
-                 is used from then on."
+                "These come with the program. The first change makes a copy, \"My loot settings\", and uses it from then on."
             }
             false => {
                 "Each change is saved at once, and counts from the next run on. Another file can be chosen on the page Items."
@@ -40,7 +39,8 @@ impl HubView {
             .flex_col()
             .gap_2()
             .child(div().text_color(rgb(style::STRONG)).child(name.to_owned()))
-            .child(small(about))
+            // The first change is another text. The tree must not move then, or a second click hits another line
+            .child(small(about).min_h(px(36.)))
             .children(problem)
             .child(
                 div()
@@ -128,7 +128,11 @@ impl HubView {
         // A group is opened by its name, and a setting is switched by it
         let path = row.path.clone();
         let line = match row.kind {
-            RowKind::Setting { .. } => line.into_any_element(),
+            RowKind::Setting { .. } => line
+                .id(id("name"))
+                .cursor_pointer()
+                .on_click(Self::on_press(cx, move |hub| hub.switch_loot(&path)))
+                .into_any_element(),
             RowKind::Group { is_open, .. } => pressable(id("group"), Role::Button)
                 .aria_label(row.path.join(", "))
                 .aria_expanded(is_open)
