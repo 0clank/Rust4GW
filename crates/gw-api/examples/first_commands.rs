@@ -8,8 +8,8 @@ use std::time::Duration;
 use gw_api::client::MainLoop;
 use gw_api::clients::{self, GameClients};
 use gw_core::{
-    Agent, AgentId, AgentKind, ClientId, Clients, Command, Control, Error, Game, Instance, MapId,
-    Member, Position, Result, Session, SkillSlot, range,
+    Agent, AgentId, AgentKind, ClientId, Clients, Command, Control, Error, Instance, MapId, Member,
+    Position, Result, Session, SkillSlot, range,
 };
 
 const USAGE: &str = "first_commands [--client ID] ACTION..
@@ -366,6 +366,7 @@ impl Test<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use gw_core::Game;
     use gw_sim::{Character, Foe, Map, Scenario, Sim, SimSkill, World};
 
     fn parse(line: &str) -> Option<Options> {
