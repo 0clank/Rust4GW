@@ -45,6 +45,47 @@ pub fn read(code: &str) -> Result<Template, String> {
     })
 }
 
+/// The code of a template, as the game writes it.
+// GWA2.au3: LoadSkillTemplate, the other way round
+pub fn write(template: &Template) -> String {
+    let mut bits = Vec::new();
+    let mut put = |count: u32, number: u32| {
+        bits.extend((0..count).map(|bit| number >> bit & 1 == 1));
+    };
+    // How many bits the largest number needs, but not fewer than the sizes can say
+    let size = |largest: u32, least: u32| (32 - largest.leading_zeros()).max(least);
+    put(4, 14);
+    put(4, 0);
+    // All professions fit into 4 bits
+    put(2, 0);
+    put(4, template.primary as u32);
+    put(4, template.secondary.map_or(0, |it| it as u32));
+    // The game sorts them by number
+    let mut attributes = template.attributes.clone();
+    attributes.retain(|(_, rank)| *rank > 0);
+    attributes.sort();
+    let largest = attributes.iter().map(|(id, _)| id.0).max().unwrap_or(0);
+    let bits_of_one = size(largest, 4);
+    put(4, attributes.len() as u32);
+    put(4, bits_of_one - 4);
+    for (id, rank) in attributes {
+        put(bits_of_one, id.0);
+        put(4, rank);
+    }
+    let skills = template.skills.map(|skill| skill.map_or(0, |id| id.0));
+    let bits_of_one = size(skills.into_iter().max().unwrap_or(0), 8);
+    put(4, bits_of_one - 8);
+    for skill in skills {
+        put(bits_of_one, skill);
+    }
+    const LETTERS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let letter = |bits: &[bool]| {
+        let set = bits.iter().enumerate().filter(|(_, is_set)| **is_set);
+        LETTERS[set.map(|(bit, _)| 1 << bit).sum::<usize>()] as char
+    };
+    bits.chunks(6).map(letter).collect()
+}
+
 fn profession(id: u32) -> Result<Option<Profession>, String> {
     match Profession::from_id(id) {
         None if id != 0 => Err(format!("there is no profession {id}")),
@@ -117,6 +158,17 @@ mod tests {
         let template = read("OAOiQyg8EMJnzTAAAAAAAAAA").unwrap();
         assert!(template.skills[2].is_some());
         assert_eq!(template.skills[3..], [None; 5]);
+    }
+
+    // Codes that the game made: JadeBrotherhood.au3 and Warden.au3
+    #[test]
+    fn writes_the_same_code_as_the_game() {
+        for code in ["OQijEqmMKODbe8O2Efjrx0bWMA", "OQMT844QZqe4ualIXsvgmcHUeAA"] {
+            let written = write(&read(code).unwrap());
+            // The game can add letters that say nothing
+            assert_eq!(code.trim_end_matches('A'), written.trim_end_matches('A'));
+            assert_eq!(read(&written), read(code));
+        }
     }
 
     #[test]
