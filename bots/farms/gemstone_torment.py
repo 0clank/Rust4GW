@@ -1,6 +1,7 @@
 """Jumps into two groups of Ravenheart Gloom under Obsidian Flesh, and kills them with fire.
 
-Ported from src/farms/GemstoneTorment.au3 of BotsHub, Apache License 2.0. Changed: written in Python for Rust4GW.
+Ported from src/farms/GemstoneTorment.au3 of BotsHub, by TonReuf and Gahais, Apache License 2.0. Changed: written in Python for
+Rust4GW.
 """
 
 import gw

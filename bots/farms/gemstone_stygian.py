@@ -1,6 +1,7 @@
 """Gathers the stygians of the Stygian Veil in one place, and kills them with Wastrel's Demise or with traps.
 
-Ported from src/farms/GemstoneStygian.au3 of BotsHub, Apache License 2.0. Changed: written in Python for Rust4GW.
+Ported from src/farms/GemstoneStygian.au3 of BotsHub, by TonReuf and Gahais, Apache License 2.0. Changed: written in Python for
+Rust4GW.
 """
 
 import gw

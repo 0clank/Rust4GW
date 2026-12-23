@@ -1,6 +1,7 @@
 """Defends Zhellix while he performs his ritual at the entrance of the citadel, until all waves are over and he walks on.
 
-Ported from src/farms/Gemstones.au3 of BotsHub, Apache License 2.0. Changed: written in Python for Rust4GW.
+Ported from src/farms/Gemstones.au3 of BotsHub, by Crux and Gahais, Copyright 2025 caustic-kronos, Apache License 2.0.
+Changed: written in Python for Rust4GW.
 """
 
 import gw

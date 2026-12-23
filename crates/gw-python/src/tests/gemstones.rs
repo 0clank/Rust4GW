@@ -508,3 +508,145 @@ fn stygian_ends_well_when_it_is_interrupted() {
     assert!(interrupt(STYGIAN, veil) >= 6);
     assert!(interrupt(STYGIAN, veil_with_traps) >= 6);
 }
+
+// Gemstone Margonite
+
+const MARGONITE: &str = "gemstone_margonite";
+const TORC_QUA: Position = at_(-18_575., -8_833.);
+// GWA2_ID_Quests.au3: ID_QUEST_THE_CITY_OF_TORC_QA
+const THE_CITY: QuestId = QuestId(751);
+const ANCESTORS_VISAGE: u32 = 1054;
+const SYMPATHETIC_VISAGE: u32 = 34;
+const BLESSED_SIGNET: u32 = 297;
+const MARGONITES: u32 = 8;
+
+/// The energy that the Margonites lose is not simulated, so the visages hurt them here. For a ranger they die some time after
+/// the hero has used Edge of Extinction, which is for the fight only.
+fn city_of(primary: Profession, count: u32) -> Scenario {
+    let giver = Npc::at(-17_710., -8_811.).answer(DialogId(0x82_EF01), |world: &mut World| {
+        world.take_quest(THE_CITY);
+    });
+    // GWA2_ID.au3: ID_MARGONITE_ANUR_KI
+    let foe = Foe::at(-12_700., -12_100.)
+        .model(ModelId(5220))
+        .damage(1)
+        .notices(1_300.)
+        .drops(Stuff::gold(10));
+    let visage = |id| {
+        SimSkill::damage(id, 200)
+            .around(range::AREA)
+            .lasts(ms(9_000))
+            .recharge(ms(10_000))
+    };
+    behind_the_gate(at_(11_250., -11_350.), TORC_QUA, |map| {
+        let map = map.npc(giver).npc(Npc::at(-17_623., -9_670.));
+        if count == 0 {
+            map
+        } else {
+            map.group(count, foe)
+        }
+    })
+    .player(a(primary))
+    .available(HeroId(3), a(Profession::Monk))
+    // I Am Unstoppable, Shroud of Distress, Great Dwarf Armor, Way of Perfection
+    .knows(upkept(2356, 16, 20))
+    .knows(upkept(1031, 30, 45))
+    .knows(upkept(2220, 20, 25))
+    .knows(upkept(1028, 60, 30))
+    .knows(visage(ANCESTORS_VISAGE))
+    .knows(visage(SYMPATHETIC_VISAGE))
+    .at(ms(0), move |world| {
+        if primary == Profession::Ranger {
+            end_fight_of_ranger(world);
+        }
+    })
+}
+
+fn end_fight_of_ranger(world: &mut World) {
+    let is_fight = world.log().iter().any(
+        |entry| matches!(entry.what, Happened::SkillUsed { skill, .. } if skill.0 == EDGE_OF_EXTINCTION),
+    );
+    if is_fight {
+        for foe in world.foes() {
+            world.kill(foe.id);
+        }
+    }
+    world.after(ms(5_000), end_fight_of_ranger);
+}
+
+fn city() -> Scenario {
+    city_of(Profession::Assassin, MARGONITES)
+}
+
+#[test]
+fn margonites_are_gathered_and_killed_by_all_four_professions() {
+    for primary in [
+        Profession::Assassin,
+        Profession::Mesmer,
+        Profession::Elementalist,
+        Profession::Ranger,
+    ] {
+        let sim = play_farm(MARGONITE, city_of(primary, MARGONITES));
+        assert!(is_in_outpost(&sim));
+        assert_eq!(is_dead(&sim), MARGONITES as usize, "{primary:?}");
+        let gold = sim.world(|world| world.gold().carried);
+        assert_eq!(gold, MARGONITES * 10, "{primary:?}");
+        assert_eq!(answered(&sim, BLESSING), 1);
+        // CastBondsMargoniteFarm: after each of the four bonds, and at the end
+        assert_eq!(when_used(&sim, BLESSED_SIGNET).len(), 5, "{primary:?}");
+        assert_eq!(when_used(&sim, EDGE_OF_EXTINCTION).len(), 1, "{primary:?}");
+
+        let uses = |id| !when_used(&sim, id).is_empty();
+        let visages = [uses(ANCESTORS_VISAGE), uses(SYMPATHETIC_VISAGE)];
+        let (expected, armor) = match primary {
+            Profession::Ranger => ([false, false], SHADOW_FORM),
+            Profession::Mesmer => ([true, false], SHADOW_FORM),
+            Profession::Elementalist => ([true, true], OBSIDIAN_FLESH),
+            _ => ([true, true], SHADOW_FORM),
+        };
+        assert_eq!(visages, expected, "{primary:?}");
+        // It lasts 21 seconds here, and has to be on all the time from the first Margonites to the end
+        let armor = when_used(&sim, armor);
+        assert!(armor.len() >= 5, "{primary:?} {armor:?}");
+        let lasts = |pair: &[Duration]| pair[1] - pair[0] < ms(25_000);
+        assert!(armor.windows(2).all(lasts), "{primary:?} {armor:?}");
+    }
+}
+
+#[test]
+fn margonite_fails_when_nobody_has_followed() {
+    let sim = city_of(Profession::Mesmer, 0).start();
+    let run = play_on(&bot(MARGONITE), &sim);
+    assert!(run.error().contains("no Margonites"), "{run:?}");
+    assert!(is_in_outpost(&sim));
+}
+
+#[test]
+fn margonite_fails_when_the_monk_dies_on_the_way() {
+    // While the player waits for the group far away
+    let kill = |world: &mut World| {
+        if let Some(monk) = world.heroes().first() {
+            world.kill(monk.id);
+        }
+    };
+    let sim = city().at(ms(150_000), kill).start();
+    let run = play_on(&bot(MARGONITE), &sim);
+    assert!(run.error().contains("the monk hero died"), "{run:?}");
+    assert!(is_in_outpost(&sim));
+}
+
+#[test]
+fn margonite_does_not_begin_without_its_hero() {
+    let sim = Scenario::new(Map::outpost(GATE_OF_ANGUISH, at(6_500., -14_500.)))
+        .player(a(Profession::Mesmer))
+        .start();
+    let run = play_on(&bot(MARGONITE), &sim);
+    let error = run.error();
+    assert!(error.contains("only works with its own heroes"), "{error}");
+}
+
+#[test]
+fn margonite_ends_well_when_it_is_interrupted() {
+    let deaths = interrupt(MARGONITE, city);
+    assert!(deaths >= 6, "{deaths}");
+}
