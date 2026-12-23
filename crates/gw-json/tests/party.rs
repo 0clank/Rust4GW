@@ -35,9 +35,8 @@ fn bot(fields: &str, actions: &str, teams: Teams) -> JsonBot {
         "fight": {{"loot": false, "chests": false}}, "actions": [{actions}]}}"#
     );
     let choices = Choices {
-        districts: Districts::Europe,
-        mode: Difficulty::Normal,
         teams,
+        ..Choices::new(Districts::Europe, Difficulty::Normal)
     };
     let file = read_text(&text, Path::new("test.json"), june()).unwrap();
     JsonBot::new(&file, choices).unwrap()

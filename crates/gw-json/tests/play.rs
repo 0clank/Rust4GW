@@ -13,7 +13,6 @@ use std::time::Duration;
 use common::*;
 use gw_api::travel::Districts;
 use gw_core::*;
-use gw_json::teams::Teams;
 use gw_json::{Choices, JsonBot, read_file, read_text};
 use gw_sim::*;
 
@@ -24,11 +23,7 @@ const FIELD: MapId = MapId(200);
 const FLESH_OF_MY_FLESH: u32 = 791;
 
 fn choices() -> Choices {
-    Choices {
-        districts: Districts::Europe,
-        mode: Difficulty::Normal,
-        teams: Teams::default(),
-    }
+    Choices::new(Districts::Europe, Difficulty::Normal)
 }
 
 /// A bot from Aspenwood Gate to Mount Qinkai. `more` are fields after the others, each with a comma in front.

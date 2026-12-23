@@ -10,7 +10,7 @@ use gw_core::{Error, Event, Instance, MapId, Result, Session};
 use gw_engine::Ended;
 
 use super::party::PartyPlan;
-use super::stage::{Stage, StepStage};
+use super::stage::{Stage, StepStage, Supplies};
 use super::{map_name, text};
 use crate::format::{Action, Step};
 
@@ -34,8 +34,13 @@ pub(crate) struct StepPlayer<'a> {
 }
 
 impl<'a> StepPlayer<'a> {
-    pub fn new(session: &'a Session<'a>, districts: Districts, team: &'a PartyPlan) -> Self {
-        let mut stage = Stage::new(session, districts, MapId(0));
+    pub fn new(
+        session: &'a Session<'a>,
+        districts: Districts,
+        team: &'a PartyPlan,
+        supplies: Supplies,
+    ) -> Self {
+        let mut stage = Stage::new(session, districts, MapId(0), supplies);
         stage.step = Some(StepStage {
             team,
             talked: HashSet::new(),

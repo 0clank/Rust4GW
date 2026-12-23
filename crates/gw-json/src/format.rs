@@ -80,6 +80,15 @@ pub enum Faction {
     Kurzick,
 }
 
+impl From<Faction> for gw_core::Faction {
+    fn from(faction: Faction) -> Self {
+        match faction {
+            Faction::Luxon => Self::Luxon,
+            Faction::Kurzick => Self::Kurzick,
+        }
+    }
+}
+
 /// Whether something is used.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Permission {

@@ -1,0 +1,205 @@
+//! What happens before the first action of a bot: the same for JSON bots and for scripts.
+
+use std::path::Path;
+
+use gw_api::consumables::{Consumables, Need};
+use gw_api::faction::{Exchange, hand_in_faction, has_to_hand_in};
+use gw_api::gold::{Balance, carry_gold};
+use gw_api::inventory::{ALL_BAGS, free_slots};
+use gw_api::travel::{Districts, travel_to};
+use gw_api::vanquish::set_difficulty;
+use gw_core::{Difficulty, Error, Faction, MapId, Result, Session};
+use gw_engine::{LootRules, Looter};
+
+use crate::format::{self, Bot, Mode, Permission};
+use crate::loot;
+use crate::play::party::{PartyPlan, Places};
+use crate::teams::Teams;
+
+/// What the user has chosen and a bot file leaves open.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Choices {
+    pub districts: Districts,
+    /// For bots with the mode `"user"`.
+    pub mode: Difficulty,
+    /// What bots may use. What they need, they use in any case.
+    pub allowed: Allowed,
+    /// The user's own teams, for bots with the team `"user"`.
+    pub teams: Teams,
+    /// Which items are picked up.
+    pub loot: LootRules,
+}
+
+/// The consumables that the user permits. All are off at first, as in the original.
+// BotsHub.au3: run.use_consets, run.use_legionnaire, run.consume_consumables
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Allowed {
+    pub conset: bool,
+    pub summoning_stone: bool,
+    /// Those that a bot names, such as food.
+    pub other: bool,
+}
+
+/// The files of the user in the folder `conf`. They have the format of the original.
+pub const TEAMS_FILE: &str = "teams.json";
+// BotsHub.au3: LoadDefaultLootConfiguration
+pub const LOOT_FILE: &str = "loot/Default Loot Configuration.json";
+
+impl Choices {
+    /// Without teams and consumables, and with the loot settings of the original.
+    pub fn new(districts: Districts, mode: Difficulty) -> Self {
+        Self {
+            districts,
+            mode,
+            allowed: Allowed::default(),
+            teams: Teams::default(),
+            loot: loot::defaults().unwrap_or_default(),
+        }
+    }
+
+    /// Reads the teams and the loot settings from the folder `conf`. Without a file, or with one that cannot be read, they are
+    /// the defaults: no team, and the loot settings of the original. The result says what could not be read.
+    pub fn read_files(&mut self, conf: &Path) -> Vec<String> {
+        let mut problems = Vec::new();
+        self.teams = Teams::load(&conf.join(TEAMS_FILE)).unwrap_or_else(|error| {
+            problems.push(format!("Your own teams are not used: {error}"));
+            Teams::default()
+        });
+        let rules = loot::load(&conf.join(LOOT_FILE)).or_else(|error| {
+            problems.push(format!("Your own loot settings are not used: {error}"));
+            loot::defaults()
+        });
+        self.loot = rules.unwrap_or_else(|error| {
+            problems.push(format!("Nothing is picked up: {error}"));
+            LootRules::default()
+        });
+        problems
+    }
+}
+
+/// Everything a bot file and the user say about the start of a run.
+#[derive(Clone, Debug)]
+pub struct Setup {
+    pub start: MapId,
+    pub mode: Difficulty,
+    pub districts: Districts,
+    faction: Option<Faction>,
+    gold: Option<u32>,
+    free_slots: usize,
+    needs: format::Consumables,
+    allowed: Allowed,
+    loot: LootRules,
+    pub(crate) party: PartyPlan,
+}
+
+impl Setup {
+    pub fn new(bot: &Bot, choices: Choices) -> Self {
+        Self {
+            start: bot.start,
+            mode: match bot.mode {
+                Mode::User => choices.mode,
+                Mode::Normal => Difficulty::Normal,
+                Mode::Hard => Difficulty::Hard,
+            },
+            districts: choices.districts,
+            faction: bot.faction.map(Faction::from),
+            gold: bot.gold,
+            free_slots: bot.free_slots as usize,
+            needs: bot.consumables.clone(),
+            allowed: choices.allowed,
+            loot: choices.loot,
+            party: PartyPlan::new(bot, choices.teams),
+        }
+    }
+
+    /// [`Error::Refused`] if the character cannot play the bot: another profession, a required consumable that is missing, or
+    /// full bags. Nothing happens in the game.
+    // BotsHub.au3: RunFarmLoop, for the bags. It makes room first, and pauses if there still is none
+    pub fn check(&self, session: &Session) -> Result<()> {
+        self.party.check_character(session)?;
+        let missing = self.consumables().missing(session)?;
+        if !missing.is_empty() {
+            return Err(Error::Refused(format!(
+                "the bot needs items that are not in the bags: {}",
+                missing.join(", ")
+            )));
+        }
+        let free = free_slots(session, ALL_BAGS)?;
+        if free < self.free_slots {
+            return Err(Error::Refused(format!(
+                "the bot needs {} free inventory slots, and there are {free}",
+                self.free_slots
+            )));
+        }
+        Ok(())
+    }
+
+    /// Hands in faction points if it is time, travels to the outpost of the bot, and gets everything ready there: mode, party,
+    /// player, weapons, title and gold. Gives where the heroes of the bot are.
+    // LuxonMountQinkai.au3: LuxonMountQinkaiFarm, LuxonMountQinkaiSetup
+    pub fn prepare(&self, session: &Session) -> Result<Places> {
+        if let Some(faction) = self.faction
+            && has_to_hand_in(session, faction)?
+        {
+            match hand_in_faction(session, faction, Exchange::Donation, self.districts) {
+                Err(error @ (Error::Stopped | Error::GameClosed)) => return Err(error),
+                // The run is still worth it, for as long as there is room for more points
+                Err(error) => {
+                    session.warn(format!("The faction points were not handed in: {error}"));
+                }
+                Ok(_) => {}
+            }
+        }
+        travel_to(session, self.start, self.districts)?;
+        set_difficulty(session, self.mode)?;
+        let places = self.party.set_up(session)?;
+        if let Some(gold) = self.gold {
+            // The bot may get on without it. If there is not enough, there was a warning already
+            match carry_gold(session, gold, Balance::OnlyWithdraw) {
+                Err(error @ (Error::Stopped | Error::GameClosed)) => return Err(error),
+                Err(error) => session.warn(format!("Gold for the bot: {error}")),
+                Ok(_) => {}
+            }
+        }
+        Ok(places)
+    }
+
+    /// What the bot uses, as far as the user permits it.
+    pub fn consumables(&self) -> Consumables {
+        let need = |permission, is_allowed| match permission {
+            Some(Permission::Required) => Some(Need::Required),
+            Some(Permission::Allowed) if is_allowed => Some(Need::Allowed),
+            _ => None,
+        };
+        let mut all = Consumables::new(ALL_BAGS);
+        if let Some(need) = need(self.needs.conset, self.allowed.conset) {
+            all = all.conset(need);
+        }
+        if let Some(need) = need(self.needs.summoning_stone, self.allowed.summoning_stone) {
+            all = all.summoning_stone(need);
+        }
+        for (item, permission) in &self.needs.items {
+            if let Some(need) = need(Some(*permission), self.allowed.other) {
+                all = all.item(*item, need);
+            }
+        }
+        all
+    }
+
+    /// One for the whole run.
+    pub fn looter(&self) -> Looter {
+        Looter::new(self.loot.clone())
+    }
+}
+
+/// Uses what is due. An item that cannot be used does not end the run.
+pub fn keep_up(consumables: &mut Consumables, session: &Session) -> Result<()> {
+    match consumables.keep_up(session) {
+        Err(error @ (Error::Stopped | Error::Interrupted | Error::GameClosed)) => Err(error),
+        Err(error) => {
+            session.warn(error.to_string());
+            Ok(())
+        }
+        Ok(()) => Ok(()),
+    }
+}

@@ -85,7 +85,8 @@ impl Stage<'_> {
         if let Some(step) = &mut self.step {
             step.is_cancelled = true;
         }
-        Error::Failed(format!("no dialog worked: {}", text(action)))
+        // CampaignStory.au3: $runtime_status = 'WILL_PAUSE'
+        Error::Refused(format!("no dialog worked: {}", text(action)))
     }
 
     fn remember(&mut self, key: TalkKey) {

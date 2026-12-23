@@ -5,12 +5,13 @@
 
 use std::time::Duration;
 
+use gw_api::inventory::drop_bundle;
 use gw_api::npc::{Faction, NpcFilter, take_blessing};
 use gw_api::orders::{call_all_back, change_weapon_set, flag_hero, flag_party, use_hero_skill};
 use gw_api::teams::set_behaviour;
 use gw_api::travel::{exit_to, resign_and_return, travel_to};
 use gw_api::vanquish::check_vanquished;
-use gw_core::{Error, HeroIndex, Instance, MapId, Position, Result, WeaponSet};
+use gw_core::{Error, HeroIndex, Instance, MapId, ModelId, Position, Result, WeaponSet};
 use gw_engine::{
     Ended, FightOptions, Follow, GoOptions, Hold, MoveOptions, Talked, kill_foes, move_to,
     walk_and_fight,
@@ -27,10 +28,13 @@ const TALKS: u32 = 3;
 impl Stage<'_> {
     pub fn act(&mut self, action: &Action) -> Result<Ended> {
         let session = self.session;
+        self.set_looting(&action.fight);
         match &action.kind {
-            ActionKind::Route { points, clear, .. } => {
-                return self.route(points, *clear, &action.fight);
-            }
+            ActionKind::Route {
+                points,
+                clear,
+                loot,
+            } => return self.route(points, *clear, *loot, &action.fight),
             // The ways of a bot are straight. Heroes are sent ahead where the way is long and full of foes
             ActionKind::Run { points, flag } if *flag || self.step.is_some() => {
                 return self.run_around(points, *flag);
@@ -75,10 +79,28 @@ impl Stage<'_> {
                 };
                 return self.walker_for(&action.fight)?.follow(session, &follow);
             }
+            ActionKind::Use { at, run } => {
+                let walker = self.walker_for(&action.fight)?;
+                return walker.use_object(session, *at, !*run);
+            }
+            ActionKind::Loot { model, timeout } => {
+                let limit = self.at_most(*timeout);
+                let options = GoOptions::default();
+                let walker = self.walker_for(&action.fight)?;
+                return walker.pick_up_model(session, *model, limit, &options);
+            }
+            ActionKind::Drop => {
+                drop_bundle(session)?;
+                session.sleep_about(Duration::from_secs(1))?;
+            }
             ActionKind::Flag { at, heroes } => self.flag(heroes, Some(*at))?,
             ActionKind::Unflag { heroes } => self.flag(heroes, None)?,
             ActionKind::Clear { at } => {
-                return walk_and_fight(session, *at, &self.fight_options(&action.fight));
+                let options = self.fight_options(&action.fight);
+                return match self.looter() {
+                    Some(looter) => looter.walk_and_fight(session, *at, &options),
+                    None => walk_and_fight(session, *at, &options),
+                };
             }
             ActionKind::Wait { time } if self.step.is_some() => {
                 return self.walker()?.wait(session, *time);
@@ -149,7 +171,13 @@ impl Stage<'_> {
 
     /// Goes to the points around walls, and fights on the way.
     // CampaignStory.au3: CampaignStoryRoute
-    fn route(&mut self, points: &[Position], clear: Option<f32>, fight: &Fight) -> Result<Ended> {
+    fn route(
+        &mut self,
+        points: &[Position],
+        clear: Option<f32>,
+        loot: Option<ModelId>,
+        fight: &Fight,
+    ) -> Result<Ended> {
         let session = self.session;
         let mut has_reached = false;
         for point in points {
@@ -178,6 +206,14 @@ impl Stage<'_> {
                 match walker.hold(session, &hold)? {
                     Ended::Done | Ended::TimeLimit => {}
                     ended => return Ok(ended),
+                }
+            }
+            if let Some(model) = loot {
+                match walker.pick_up_model(session, model, Duration::ZERO, &options) {
+                    Ok(Ended::Done | Ended::TimeLimit) => {}
+                    // It lies at one of the points only
+                    Err(Error::Timeout { .. }) => {}
+                    ended => return ended,
                 }
             }
         }
@@ -307,7 +343,7 @@ impl Stage<'_> {
     }
 
     // CampaignStory.au3: CampaignStoryWait
-    fn wait(&self, time: Duration, fight: &Fight) -> Result<Ended> {
+    fn wait(&mut self, time: Duration, fight: &Fight) -> Result<Ended> {
         let session = self.session;
         let time = self.at_most(time);
         let start = session.now();
@@ -323,7 +359,12 @@ impl Stage<'_> {
                 _ => {}
             }
             if map.instance == Instance::Explorable && self.has_foe_within(fight.range)? {
-                match kill_foes(session, &self.fight_options(fight), None)? {
+                let options = self.fight_options(fight);
+                let ended = match self.looter() {
+                    Some(looter) => looter.kill_foes(session, &options, None),
+                    None => kill_foes(session, &options, None),
+                };
+                match ended? {
                     Ended::Done | Ended::TimeLimit => {}
                     ended => return Ok(ended),
                 }

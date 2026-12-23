@@ -5,39 +5,24 @@
 
 mod action;
 pub(crate) mod party;
-mod stage;
+pub(crate) mod stage;
 pub(crate) mod step;
 mod talk;
 
 use std::time::Duration;
 
-use gw_api::travel::{Districts, travel_to};
-use gw_api::vanquish::set_difficulty;
+use gw_api::travel::travel_to;
 use gw_core::{Difficulty, Error, Event, Instance, MapId, Result, Session};
 use gw_engine::{Ended, RunLimit, is_party_wiped};
 
-use crate::format::{Action, ActionKind, Content, Mode, Play};
-use crate::teams::Teams;
+use crate::format::{Action, ActionKind, Content, Play};
+use crate::setup::{Choices, Setup};
 use crate::{File, Mistake};
-use party::PartyPlan;
-use stage::Stage;
-
-/// What the user has chosen and a bot file leaves open.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Choices {
-    pub districts: Districts,
-    /// For bots with the mode `"user"`.
-    pub mode: Difficulty,
-    /// The user's own teams, for bots with the team `"user"`.
-    pub teams: Teams,
-}
+use stage::{Stage, Supplies};
 
 /// A bot file that can be played.
 pub struct JsonBot {
-    start: MapId,
-    mode: Difficulty,
-    districts: Districts,
-    party: PartyPlan,
+    setup: Setup,
     max_duration: Duration,
     actions: Vec<Action>,
 }
@@ -49,14 +34,7 @@ impl JsonBot {
         match &file.content {
             Content::Bot(bot) if missing.is_empty() => match &bot.play {
                 Play::Actions(actions) => Ok(Self {
-                    start: bot.start,
-                    mode: match bot.mode {
-                        Mode::User => choices.mode,
-                        Mode::Normal => Difficulty::Normal,
-                        Mode::Hard => Difficulty::Hard,
-                    },
-                    districts: choices.districts,
-                    party: PartyPlan::new(bot, choices.teams),
+                    setup: Setup::new(bot, choices),
                     max_duration: bot.max_duration,
                     actions: actions.clone(),
                 }),
@@ -72,7 +50,7 @@ impl gw_core::Bot for JsonBot {
         let mut run = Run::new(self, session);
         let result = run.play();
         match &result {
-            Err(Error::Stopped | Error::GameClosed) => return result,
+            Err(Error::Stopped | Error::GameClosed | Error::Refused(_)) => return result,
             // Now, as going back takes a while
             Err(error) => session.warn(format!("The run failed: {error}")),
             Ok(()) => {}
@@ -109,7 +87,12 @@ struct Run<'a> {
 
 impl<'a> Run<'a> {
     fn new(bot: &'a JsonBot, session: &'a Session<'a>) -> Self {
-        let mut stage = Stage::new(session, bot.districts, bot.start);
+        let setup = &bot.setup;
+        let supplies = Supplies {
+            looter: setup.looter(),
+            consumables: setup.consumables(),
+        };
+        let mut stage = Stage::new(session, setup.districts, setup.start, supplies);
         stage.limit = Some((session.now(), bot.max_duration));
         Self {
             bot,
@@ -140,13 +123,11 @@ impl<'a> Run<'a> {
     fn begin(&mut self) -> Result<usize> {
         self.stage.loaded_map()?;
         // Nobody should travel for nothing
-        self.bot.party.check_character(self.session)?;
+        self.bot.setup.check(self.session)?;
         if let Some(index) = self.begin_here()? {
             return Ok(index);
         }
-        travel_to(self.session, self.bot.start, self.bot.districts)?;
-        set_difficulty(self.session, self.bot.mode)?;
-        self.stage.places = self.bot.party.set_up(self.session)?;
+        self.stage.places = self.bot.setup.prepare(self.session)?;
         Ok(0)
     }
 
@@ -175,10 +156,10 @@ impl<'a> Run<'a> {
         let party = self
             .stage
             .read("reading the party", || self.session.party())?;
-        if party.hard_mode != (self.bot.mode == Difficulty::Hard) {
+        if party.hard_mode != (self.bot.setup.mode == Difficulty::Hard) {
             return Ok(None);
         }
-        let Some(places) = self.bot.party.take_over(self.session)? else {
+        let Some(places) = self.bot.setup.party.take_over(self.session)? else {
             return Ok(None);
         };
         self.stage.places = places;
@@ -195,6 +176,7 @@ impl<'a> Run<'a> {
         loop {
             // LuxonMountQinkai.au3: CheckStuck before every point
             self.limit.check(self.session, &place)?;
+            self.stage.keep_up()?;
             let error = match self.stage.act(action) {
                 Ok(Ended::PartyWiped) => Some(Error::PartyWiped),
                 Ok(Ended::TimeLimit) => {
@@ -316,7 +298,7 @@ impl<'a> Run<'a> {
         if self.stage.loaded_map()?.instance == Instance::Outpost {
             return Ok(());
         }
-        travel_to(self.session, self.bot.start, self.bot.districts)
+        travel_to(self.session, self.bot.setup.start, self.bot.setup.districts)
     }
 }
 

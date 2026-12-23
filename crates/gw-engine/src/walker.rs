@@ -1,5 +1,6 @@
 //! Going to far points around walls and over bridges, with or without fighting on the way.
 
+mod objects;
 mod stay;
 
 use std::collections::HashSet;
@@ -145,6 +146,10 @@ impl Walker {
     // CampaignStory.au3: CampaignStoryGoTo picks up items, but opens no chests. That is from AutoSweep.au3: AutoSweepRun
     pub fn set_looter(&mut self, looter: Looter) {
         self.looter = Some(looter);
+    }
+
+    pub fn looter(&mut self) -> Option<&mut Looter> {
+        self.looter.as_mut()
     }
 
     /// Gives the looter back, for another map.
