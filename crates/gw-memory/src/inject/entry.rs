@@ -200,6 +200,8 @@ impl Entry {
             Command::Resign => chat("/resign"),
             // Utils.au3: CheckAndSendStuckCommand
             Command::Stuck => chat("/stuck"),
+            // Utils.au3: EnterFissureOfWoe
+            Command::Kneel => chat("/kneel"),
             // LDOA.au3: GetBonusWeapons
             Command::BonusItems => chat("/bonus"),
             // GWA2.au3: AddHero

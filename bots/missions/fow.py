@@ -18,7 +18,8 @@ PANTHEON_WEEK = datetime(2026, 8, 3, 15, tzinfo=timezone.utc)
 ROTATION = timedelta(weeks=9)
 ENTRY_FEE = 1000
 ENTER = [0x85, 0x86]
-KNEEL_LIMIT = 2 * 60
+KNEEL_TRIES = 3
+KNEEL_PAUSE = 3
 # For each outpost: the way to the statue, another one if the first is blocked, and where Balthazar's champion appears
 STATUES = {
     "CHANTRY_OF_SECRETS": ((-9900, 1000), [(-10400, 770), (-9900, 1000)], (-9900, 1000)),
@@ -125,12 +126,15 @@ def wait_for_champion(at):
 
     if is_there():
         return
-    # The original sends this itself
-    gw.warn("Please type /kneel in the chat now, so that the champion of Balthazar appears")
-    try:
-        gw.wait_until("the champion of Balthazar", KNEEL_LIMIT, is_there)
-    except gw.Timeout:
-        raise gw.Refused("the champion of Balthazar did not appear, as nobody knelt. Nothing was spent") from None
+    # The original kneels once. The command can be lost
+    for _ in range(KNEEL_TRIES):
+        gw.npc.kneel()
+        try:
+            gw.wait_until("the champion of Balthazar", KNEEL_PAUSE, is_there)
+            return
+        except gw.Timeout:
+            pass
+    raise gw.Refused("the champion of Balthazar did not appear. Nothing was spent")
 
 
 # Consumables

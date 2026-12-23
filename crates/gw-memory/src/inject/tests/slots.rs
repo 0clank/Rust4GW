@@ -113,6 +113,7 @@ fn commands_with_their_own_handler() {
 fn some_commands_are_chat_messages() {
     check_chat(&Command::Resign, b"/\0r\0e\0s\0i\0g\0n\0");
     check_chat(&Command::Stuck, b"/\0s\0t\0u\0c\0k\0");
+    check_chat(&Command::Kneel, b"/\0k\0n\0e\0e\0l\0");
     check_chat(&Command::BonusItems, b"/\0b\0o\0n\0u\0s\0");
 }
 

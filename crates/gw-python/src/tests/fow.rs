@@ -33,6 +33,7 @@ struct Fissure {
     /// What the champion of Balthazar takes.
     fee: u32,
     has_champion: bool,
+    champion_at: Position,
     lets_in: bool,
     /// A quest that nobody gives.
     without: Option<u32>,
@@ -43,6 +44,7 @@ struct Fissure {
 const GOOD: Fissure = Fissure {
     fee: 0,
     has_champion: true,
+    champion_at: Position::new(-9_900., 1_000.),
     lets_in: true,
     without: None,
     has_rastigan: true,
@@ -78,8 +80,8 @@ fn pays(npc: Npc, quest: u32) -> Npc {
 }
 
 impl Fissure {
-    fn champion(self, x: f32, y: f32) -> Npc {
-        Npc::at(x, y).answer(DialogId(0x86), move |world| {
+    fn champion(self, place: Position) -> Npc {
+        Npc::at(place.x, place.y).answer(DialogId(0x86), move |world| {
             let mut gold = world.gold();
             gold.carried -= self.fee;
             world.set_gold(gold);
@@ -92,10 +94,10 @@ impl Fissure {
     fn scenario(self) -> Scenario {
         let mut town = Map::outpost(CHANTRY_OF_SECRETS, at(-10_300., 700.));
         if self.has_champion {
-            town = town.npc(self.champion(-9_900., 1_000.));
+            town = town.npc(self.champion(self.champion_at));
         }
         let other = Map::outpost(TEMPLE_OF_THE_AGES, at(-2_700., 18_000.))
-            .npc(self.champion(-2_400., 18_750.));
+            .npc(self.champion(at(-2_400., 18_750.)));
         let gives =
             |npc, quest, done_after: Option<u64>| gives(npc, quest, done_after, self.without);
 
@@ -259,10 +261,10 @@ def run(gw):
 
 #[test]
 fn fow_spends_nothing_when_it_refuses_to_start() {
-    // Another week, nobody kneels, no scroll
+    // Another week, a champion that does not come, no scroll
     let cases = [
         (false, true, None, "no Pantheon bonus week"),
-        (true, false, None, "nobody knelt"),
+        (true, false, None, "did not appear"),
         (false, true, Some(WITH_SCROLL), "no Passage Scroll"),
     ];
     for (is_pantheon, has_champion, variant, why) in cases {
@@ -281,6 +283,37 @@ fn fow_spends_nothing_when_it_refuses_to_start() {
         assert_eq!((gold(&sim), answers(&sim)), (5_000, vec![]));
         assert_eq!(map_of(&sim), CHANTRY_OF_SECRETS);
     }
+}
+
+#[test]
+fn fow_kneels_until_the_champion_appears() {
+    fn wait_for_kneeling(world: &mut World) {
+        let is_kneeling = |entry: &Entry| {
+            matches!(
+                entry.what,
+                Happened::Received {
+                    command: Command::Kneel,
+                    ..
+                }
+            )
+        };
+        if world.log().iter().any(is_kneeling) {
+            // The first one after the player and three heroes
+            let champion = AgentId(world.player().unwrap().id.0 + 4);
+            world.put(champion, at(-9_900., 1_000.));
+        } else {
+            world.after(ms(200), wait_for_kneeling);
+        }
+    }
+    let away = Fissure {
+        champion_at: at(-5_000., 5_000.),
+        ..GOOD
+    };
+    let (run, sim) = run(away.scenario().at(ms(0), wait_for_kneeling));
+    assert_eq!(run.result, Ok(()));
+    let commands = sim.commands().into_iter();
+    let kneels = commands.filter(|(_, command)| *command == Command::Kneel);
+    assert_eq!(kneels.count(), 1);
 }
 
 #[test]
