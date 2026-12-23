@@ -1,0 +1,41 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Alem the Unclean",
+    "model": null,
+    "profession": "ritualist",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "The Sulfurous Wastes"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Mummy",
+    "weak_to": [
+      "holy"
+    ],
+    "skills": [
+      {
+        "name": "Ghostmirror Light"
+      },
+      {
+        "name": "Recovery"
+      },
+      {
+        "name": "Vengeful Weapon"
+      },
+      {
+        "name": "Weapon of Remedy"
+      },
+      {
+        "name": "Weapon of Warding"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Alem_the_Unclean"
+  }
+}

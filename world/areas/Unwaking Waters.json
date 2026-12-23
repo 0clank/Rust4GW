@@ -1,0 +1,29 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Unwaking Waters",
+  "campaign": "Factions",
+  "region": "The Jade Sea",
+  "type": "Cooperative",
+  "source": "https://wiki.guildwars.com/wiki/Unwaking_Waters",
+  "foes": [
+    {"name": "Afflicted Warrior", "levels": [[24, 26]], "file": "Afflicted Warrior/level 14.json"},
+    {"name": "Afflicted Ranger", "levels": [[24, 26]], "file": "Afflicted Ranger/level 14.json"},
+    {"name": "Afflicted Monk", "levels": [[24, 26]], "file": "Afflicted Monk/level 14.json"},
+    {"name": "Afflicted Necromancer", "levels": [[24, 26]], "file": "Afflicted Necromancer/level 14.json"},
+    {"name": "Afflicted Mesmer", "levels": [[24, 26]], "file": "Afflicted Mesmer/level 10.json"},
+    {"name": "Afflicted Elementalist", "levels": [[24, 26]], "file": "Afflicted Elementalist/level 10.json"},
+    {"name": "Afflicted Assassin", "levels": [[24, 26]], "file": "Afflicted Assassin/level 14.json"},
+    {"name": "Afflicted Ritualist", "levels": [[24, 26]], "file": "Afflicted Ritualist/level 12.json"},
+    {"name": "Enraged Kuunavang", "levels": [[30, 32]], "file": "Enraged Kuunavang/level 30.json"},
+    {"name": "Kuunavang", "levels": [[30, 32]], "file": "Kuunavang/level 30.json"},
+    {"name": "The Afflicted Maaka", "levels": [[28, 30]], "boss": true, "file": "The Afflicted Maaka/level 28.json"},
+    {"name": "The Afflicted Pana", "levels": [[28, 30]], "boss": true, "file": "The Afflicted Pana/level 28.json"},
+    {"name": "The Afflicted Jingme", "levels": [[28, 30]], "boss": true, "file": "The Afflicted Jingme/level 28.json"},
+    {"name": "The Afflicted Lau", "levels": [[24, 30]], "boss": true, "file": "The Afflicted Lau/level 24.json"},
+    {"name": "The Afflicted Hsin Jun", "levels": [[28, 30]], "boss": true, "file": "The Afflicted Hsin Jun/level 28.json"},
+    {"name": "The Afflicted Shen", "levels": [[28, 30]], "boss": true, "file": "The Afflicted Shen/level 28.json"},
+    {"name": "The Afflicted Senku", "levels": [[28, 30]], "boss": true, "file": "The Afflicted Senku/level 16.json"},
+    {"name": "The Afflicted Xenxo", "levels": [[28, 30]], "boss": true, "file": "The Afflicted Xenxo/level 28.json"}
+  ]
+}

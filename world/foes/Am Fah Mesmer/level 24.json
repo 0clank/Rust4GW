@@ -1,0 +1,59 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Am Fah Mesmer",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Bejunkan Pier",
+      "Bukdek Byway (Winds of Change)",
+      "Kaineng Center",
+      "Nahpui Quarter",
+      "Pongmei Valley (Winds of Change)",
+      "Shadow's Passage (Winds of Change)",
+      "Shenzun Tunnels (Winds of Change)",
+      "Sunjiang District (Winds of Change)",
+      "The Marketplace",
+      "The Undercity (Winds of Change)",
+      "Xaquang Skyway"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 72
+    },
+    "creature": "Human",
+    "note": "With the second profession ranger.",
+    "skills": [
+      {
+        "name": "Dryder's Defenses"
+      },
+      {
+        "name": "Healing Spring"
+      },
+      {
+        "name": "Aneurysm"
+      },
+      {
+        "name": "Backfire"
+      },
+      {
+        "name": "Chaos Storm"
+      },
+      {
+        "name": "Empathy"
+      },
+      {
+        "name": "Energy Burn"
+      },
+      {
+        "name": "Power Flux"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Am_Fah_Mesmer"
+  }
+}

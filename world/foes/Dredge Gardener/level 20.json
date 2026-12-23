@@ -1,0 +1,84 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Dredge Gardener",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [20, 26],
+      [24, 26]
+    ],
+    "maps": [
+      "Altrumm Ruins",
+      "Arborstone",
+      "Ferndale",
+      "Melandru's Hope",
+      "Morostav Trail",
+      "Morostav Trail (Winds of Change)",
+      "Mourning Veil Falls",
+      "Raven's Point",
+      "Urgoz's Warren"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Protection Prayers": 16
+    },
+    "armor": {
+      "all": 72
+    },
+    "creature": "Dredge",
+    "note": "The armor is that at level 24.",
+    "skills": [
+      {
+        "name": "Boon Signet",
+        "only": "Factions"
+      },
+      {
+        "name": "Life Bond",
+        "only": "Factions"
+      },
+      {
+        "name": "Reversal of Fortune",
+        "only": "Factions"
+      },
+      {
+        "name": "Shield Guardian",
+        "only": "Factions"
+      },
+      {
+        "name": "Shielding Hands",
+        "only": "Factions"
+      },
+      {
+        "name": "Blessed Signet",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Boon Signet",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Guardian",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Life Bond",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Shield of Absorption",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Shielding Hands",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Ceiling Collapse",
+        "only": "Eye of the North"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Dredge_Gardener"
+  }
+}

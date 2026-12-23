@@ -1,0 +1,32 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Unthet Rotwood",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Frozen Forest"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Plant",
+    "skills": [
+      {
+        "name": "Chilblains"
+      },
+      {
+        "name": "Plague Sending"
+      },
+      {
+        "name": "Virulence"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Unthet_Rotwood"
+  }
+}

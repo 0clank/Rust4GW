@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Sacred Griffon of Amnoon",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [25, 30]
+    ],
+    "maps": [
+      "Prophet's Path"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Griffon",
+    "skills": [
+      {
+        "name": "Aegis"
+      },
+      {
+        "name": "Guardian"
+      },
+      {
+        "name": "Healing Breeze"
+      },
+      {
+        "name": "Vigorous Spirit"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Sacred_Griffon_of_Amnoon"
+  }
+}

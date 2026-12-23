@@ -1,0 +1,33 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Desert Wurm",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Crystal Overlook",
+      "Joko's Domain",
+      "The Alkali Pan",
+      "The Ruptured Heart",
+      "The Shattered Ravines",
+      "The Sulfurous Wastes"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Wurm",
+    "resists": [
+      "earth"
+    ],
+    "skills": [
+      {
+        "name": "Stun on Critical Hit"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Desert_Wurm_(NPC)"
+  }
+}

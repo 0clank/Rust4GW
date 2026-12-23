@@ -1,0 +1,37 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Rebellious General",
+    "model": null,
+    "profession": "paragon",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "The Alkali Pan"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Mummy",
+    "weak_to": [
+      "holy"
+    ],
+    "skills": [
+      {
+        "name": "\"Go for the Eyes!\""
+      },
+      {
+        "name": "\"Make Your Time!\""
+      },
+      {
+        "name": "Disrupting Throw"
+      },
+      {
+        "name": "Soldier's Fury"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Rebellious_General"
+  }
+}

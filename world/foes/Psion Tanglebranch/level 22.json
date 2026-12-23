@@ -1,0 +1,44 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Psion Tanglebranch",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [22, 29]
+    ],
+    "maps": [
+      "Majesty's Rest"
+    ],
+    "attributes": {
+      "Domination Magic": 11,
+      "Illusion Magic": 15
+    },
+    "hard_attributes": {
+      "Domination Magic": 19,
+      "Illusion Magic": 20
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Plant",
+    "skills": [
+      {
+        "name": "Clumsiness"
+      },
+      {
+        "name": "Ether Feast"
+      },
+      {
+        "name": "Shatter Delusions"
+      },
+      {
+        "name": "Soothing Images"
+      },
+      {
+        "name": "Sympathetic Visage"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Psion_Tanglebranch"
+  }
+}

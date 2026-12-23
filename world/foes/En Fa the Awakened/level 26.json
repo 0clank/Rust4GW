@@ -1,0 +1,44 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "En Fa the Awakened",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [26, 30]
+    ],
+    "maps": [
+      "The Undercity (Winds of Change)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Enfeebling Blood"
+      },
+      {
+        "name": "Insidious Parasite"
+      },
+      {
+        "name": "Mark of Pain"
+      },
+      {
+        "name": "Order of Apostasy"
+      },
+      {
+        "name": "Verata's Aura"
+      },
+      {
+        "name": "Verata's Gaze"
+      },
+      {
+        "name": "Verata's Promise"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/En_Fa_the_Awakened"
+  }
+}

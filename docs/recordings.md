@@ -27,9 +27,9 @@ A file has one JSON object for each line. `t` is the time in milliseconds since 
 | `moves` | Somebody who fights, or one of the party, changes the state or animation of the body, such as for an attack |
 | `ground` | Once on a map whose ground is not in `world/ground` yet, 3 s after it has loaded: the walkable pieces, which of them are linked, and the ways out |
 | `worn` | Once on each map: what the player wears, with the bytes for damage and armor |
-| `hero_worn` | Once for each own hero on each map: the items it wears and holds, like `worn`, and the numbers of those in its hands. Not tried in the game yet, it can be less than all |
-| `hit` | The server says that `agent` lost or got health and who did it (`by`): `name` such as `damage`, `critical` or `armor_ignoring`, `part` of the most health (below 0 is damage), the same in `points` if the most health is known. It came `ago` ms before `t`. Not tried in the game yet |
-| `told` | Another message of the server about a fight: `agent`, `target` if there is one, `name` such as `attack_started`, `interrupted`, `knocked_down` or `effect_added`, and its `value`. Without `name` it is not known what `id` means |
+| `hero_worn` | Once for each own hero on each map: the items it wears and holds, like `worn`, and the numbers of those in its hands. In a real run it had all five pieces of armor |
+| `hit` | The server says that `agent` lost or got health and who did it (`by`): `name` such as `damage`, `critical` or `armor_ignoring`, `part` of the most health (below 0 is damage), the same in `points` if the most health is known. It came `ago` ms before `t`. In a real run the hits on the player added up exactly to the lost health |
+| `told` | Another message of the server about a fight: `agent`, `target` if there is one, `name` such as `attack_started`, `attack_failed` (blocked or missed), `interrupted`, `knocked_down` or `effect_added`, and its `value`. Without `name` it is not known what `id` means |
 | `missed` | So many of these messages were lost |
 | `morale` | Death penalty or bonus of a member of the party |
 | `casts` | Somebody begins to use a skill |
@@ -54,7 +54,7 @@ To hear the server, a recording changes a table in the game, which stays so unti
 `message` says why, and the recording goes on without `hit` and `told`. Then each drop of `h` is a hit, but two within 0.1 s look
 like one.
 
-Not in it: what blocks or misses, which hex or enchantment a foe has, the energy of foes, adrenaline
+Not in it: whether an attack was blocked or missed (`attack_failed` has the values 0, 1 and 4, and nobody knows yet which is which), which hex or enchantment a foe has, the energy of foes, adrenaline
 skills without recharge, and items picked up while the user plays by hand.
 
 How often a skill was used cannot be told from one kind of line. A skill without recharge has no `recharges`, and one without
@@ -71,7 +71,8 @@ After each recorded run, the window and `mcp record` add what the run tells to t
 |---|---|
 | `world/maps/239 Wajjun Bazaar.json`, one for each map | Each place where a foe was first seen: kind, position, direction, group, and the way it walked until a fight began. `seen` and `of` say in how many visits it was there, of those that came close |
 | `world/npcs/81 Ascalon City.json`, one for each map, also for outposts | All NPCs: name, model, level, place, each page of the dialog that somebody has opened, with the numbers that a bot sends as answers and the quests they are about, and what they sell. `price` is the lowest and the highest gold that was asked for `pieces` of it. Merchants sell for twice the value. Collectors and crafters want items and materials, which the game does not tell here, so they have no price: look at the text |
-| `world/foes/Mantid Drone/4219.json`, one for each kind of foe | `known` is what the wiki says, `seen` what the recordings say, with its own numbers for each map, mode and level, because the same foe can be stronger elsewhere: maximum health, attack time, speed in a fight and on patrol, the distance at which it notices the party, and its skills with how often and how soon again |
+| `world/foes/Mantid Drone/4219.json`, one for each kind of foe | `known` is what the wiki says, `seen` what the recordings say, with its own numbers for each map, mode and level, because the same foe can be stronger elsewhere: maximum health, attack time, speed in a fight and on patrol, the distance at which it notices the party, how its attacks ended and how much they took from the player, and its skills with how often and how soon again |
+| `world/areas/Wajjun Bazaar.json`, one for each area, mission and dungeon | What the wiki says: the foes with their levels and their files, which are bosses or only there for a quest, about how many have to die for a vanquish, and the ways out. The program only reads it |
 | `world/skills/monk.json`, one for each profession, `common` and `monster` | What each skill costs and does (`does`, in fixed words), its numbers for each rank (`values`), and what it is good against (`strong_against`): foes `weak to` a kind of damage, kinds of creatures, or states such as `burning`. From the wiki, the program only reads it |
 | `world/ground/239 Wajjun Bazaar.json`, one for each map | The walkable ground, as pieces with walls on their left and right. In one line, for programs. The first recording that has it writes it, and it never changes |
 | `world/levels.json` | What the wiki says about each level: health, armor and damage. Written by hand, the program only reads it |
@@ -96,7 +97,7 @@ The MCP server has the same as `world_facts`. The skill `/update-world` tells Cl
 
 - Each value has a count of how often it was seen, because slowed, hasted or weakened foes show other ones.
 - `known` in the files of maps and foes is for what other sources say, such as the wiki. The program never changes it. A foe
-  gets its name from there if map, profession and level fit only one entry. Such numbers are where to start, measured ones win:
+  gets its name from there if map, profession and level fit only one entry. Those that `world/areas` lists for the map go first. Such numbers are where to start, measured ones win:
   the report shows both, and says so if the level is not that of the wiki.
 - Recordings from before 2026-12-23 have no health and no attack times. Of speeds, only that of patrols can be worked out from
   the places.
@@ -104,6 +105,8 @@ The MCP server has the same as `world_facts`. The skill `/update-world` tells Cl
 - The file of a foe is called by its model, the number of the kind in the game. One that only the wiki knows is called by its level.
   A name can have several files, because the same mob has several models. Foes without a name are in `Unnamed`, and move when a
   file with their model under `known` is there.
+- In the files of foes, `weak_to` and `resists` are kinds of damage, `creature` is for skills that are strong against one, and
+  `"fleshy": false` means no bleeding, no poison, no disease, and no corpse. Numbers in `armor` can be below 0.
 - Builds are not in here, they are in the bots. What the player wore and had is in each recording.
 - A foe faster than 250 is after somebody, so that is no patrol. One that uses a skill further away than 2500 does not fight.
 - Groups are a guess: foes that stand within 400 of each other. A patrol has only the part that was seen.

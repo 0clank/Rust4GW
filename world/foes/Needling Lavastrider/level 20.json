@@ -1,0 +1,65 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Needling Lavastrider",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [20, 26],
+      [24, 26]
+    ],
+    "maps": [
+      "Arachni's Haunt",
+      "Catacombs of Kathandrax",
+      "Cathedral of Flames",
+      "Oola's Lab",
+      "Sparkfly Swamp",
+      "Warband of Brothers"
+    ],
+    "attributes": {
+      "Marksmanship": 15
+    },
+    "hard_attributes": {
+      "Marksmanship": 20,
+      "Wilderness Survival": 20
+    },
+    "armor": {
+      "blunt": 70,
+      "cold": 100,
+      "earth": 100,
+      "fire": 100,
+      "lightning": 100,
+      "piercing": 70,
+      "slashing": 70
+    },
+    "creature": "Arachnid",
+    "weak_to": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "note": "The armor is that at level 20.",
+    "skills": [
+      {
+        "name": "Forked Arrow"
+      },
+      {
+        "name": "Incendiary Arrows"
+      },
+      {
+        "name": "Needling Shot"
+      },
+      {
+        "name": "Pin Down"
+      },
+      {
+        "name": "Storm Chaser"
+      },
+      {
+        "name": "Troll Unguent"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Needling_Lavastrider"
+  }
+}

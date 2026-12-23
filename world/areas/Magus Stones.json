@@ -1,0 +1,36 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Magus Stones",
+  "campaign": "Eye of the North",
+  "region": "Tarnished Coast",
+  "type": "Explorable area",
+  "vanquish": 389,
+  "exits": [
+    "Alcazia Tangle",
+    "Arachni's Haunt",
+    "Oola's Lab",
+    "Rata Sum"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Magus_Stones",
+  "foes": [
+    {"name": "Spider", "levels": [[14, 24]], "file": "Spider/level 14.json"},
+    {"name": "Venomweaver", "levels": [[24, 26]], "file": "Venomweaver/level 24.json"},
+    {"name": "Lifeweaver", "levels": [[24, 26]], "file": "Lifeweaver/level 24.json"},
+    {"name": "Bloodweaver", "levels": [[24, 26]], "file": "Bloodweaver/level 24.json"},
+    {"name": "Hylek Amini", "levels": [[20, 26]], "file": "Hylek Amini/level 20.json"},
+    {"name": "Hylek Tlamatini", "levels": [[20, 26]], "file": "Hylek Tlamatini/level 20.json"},
+    {"name": "Hylek Nahualli", "levels": [[20, 26]], "file": "Hylek Nahualli/level 20.json"},
+    {"name": "Hylek Cuicana", "levels": [[20, 26]], "file": "Hylek Cuicana/level 20.json"},
+    {"name": "Krait Neoss", "levels": [[18, 25], [19, 25], [20, 26], [23, 26]], "file": "Krait Neoss/level 18.json"},
+    {"name": "Krait Devouss", "levels": [[20, 26], [23, 26]], "file": "Krait Devouss/level 20.json"},
+    {"name": "Krait Necross", "levels": [[20, 26], [23, 26]], "file": "Krait Necross/level 20.json"},
+    {"name": "Krait Hypnoss", "levels": [[20, 26], [23, 26]], "file": "Krait Hypnoss/level 20.json"},
+    {"name": "Krait Arcanoss", "levels": [[20, 26], [23, 26]], "file": "Krait Arcanoss/level 20.json"},
+    {"name": "Wind Rider", "levels": [[20, 26]], "file": "Wind Rider/level 12.json"},
+    {"name": "Skomay Bonehewer", "levels": [[24, 30]], "boss": true, "file": "Skomay Bonehewer/level 24.json"},
+    {"name": "Byndliss Flamecrown", "levels": [[27, 30]], "boss": true, "file": "Byndliss Flamecrown/level 24.json"},
+    {"name": "Bredyss Longstride", "levels": [[28, 30]], "boss": true, "file": "Bredyss Longstride/level 28.json"},
+    {"name": "Veturni Mindsquall", "levels": [[28, 30]], "boss": true, "file": "Veturni Mindsquall/level 28.json"}
+  ]
+}

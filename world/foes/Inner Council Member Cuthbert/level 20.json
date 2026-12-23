@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Inner Council Member Cuthbert",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [20, 29]
+    ],
+    "maps": [
+      "Perdition Rock"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Ether Feast"
+      },
+      {
+        "name": "Guilt"
+      },
+      {
+        "name": "Shame"
+      },
+      {
+        "name": "Shatter Enchantment"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Inner_Council_Member_Cuthbert"
+  }
+}

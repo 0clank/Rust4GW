@@ -1,0 +1,21 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Suit of 60 Armor",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [20, null]
+    ],
+    "maps": [
+      "Isle of the Nameless",
+      "Isle of the Nameless (PvP)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "skills": [],
+    "source": "https://wiki.guildwars.com/wiki/Suit_of_60_Armor"
+  }
+}

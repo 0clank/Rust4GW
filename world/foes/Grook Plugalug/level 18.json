@@ -1,0 +1,37 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Grook Plugalug",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [18, 28]
+    ],
+    "maps": [
+      "Aurora Glade",
+      "The Wilds"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Troll",
+    "note": "With the second profession ranger.",
+    "skills": [
+      {
+        "name": "Gash"
+      },
+      {
+        "name": "Seeking Blade"
+      },
+      {
+        "name": "Sever Artery"
+      },
+      {
+        "name": "Troll Unguent"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Grook_Plugalug"
+  }
+}

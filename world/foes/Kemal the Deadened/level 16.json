@@ -1,0 +1,41 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Kemal the Deadened",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [16, 28]
+    ],
+    "maps": [
+      "D'Alessio Seaboard"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Smiting Prayers": 15
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Skeleton",
+    "fleshy": false,
+    "weak_to": [
+      "holy"
+    ],
+    "skills": [
+      {
+        "name": "Healing Breeze"
+      },
+      {
+        "name": "Smite Hex"
+      },
+      {
+        "name": "Symbol of Wrath"
+      },
+      {
+        "name": "Vengeance"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Kemal_the_Deadened"
+  }
+}

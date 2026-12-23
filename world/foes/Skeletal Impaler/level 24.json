@@ -1,0 +1,53 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Skeletal Impaler",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Forest of the Wailing Lord",
+      "Great Battle Field",
+      "The Fissure of Woe"
+    ],
+    "attributes": {
+      "Expertise": 15,
+      "Wilderness Survival": 15
+    },
+    "hard_attributes": {
+      "Expertise": 16,
+      "Wilderness Survival": 20
+    },
+    "armor": {},
+    "creature": "Skeleton",
+    "fleshy": false,
+    "weak_to": [
+      "blunt",
+      "holy"
+    ],
+    "resists": [
+      "piercing"
+    ],
+    "skills": [
+      {
+        "name": "Barbed Trap"
+      },
+      {
+        "name": "Distracting Shot"
+      },
+      {
+        "name": "Dust Trap"
+      },
+      {
+        "name": "Flame Trap"
+      },
+      {
+        "name": "Spike Trap"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Skeletal_Impaler"
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Star Blade",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Kilroy's Punchout Tournament",
+      "Nahpui Quarter"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Tactics": 16
+    },
+    "armor": {
+      "blunt": 115,
+      "cold": 95,
+      "earth": 95,
+      "fire": 95,
+      "lightning": 95,
+      "piercing": 115,
+      "slashing": 115
+    },
+    "creature": "Tengu",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Balanced Stance"
+      },
+      {
+        "name": "Dragon Slash"
+      },
+      {
+        "name": "Silverwing Slash"
+      },
+      {
+        "name": "Standing Slash"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Star_Blade"
+  }
+}

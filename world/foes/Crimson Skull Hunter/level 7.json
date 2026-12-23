@@ -1,0 +1,49 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Crimson Skull Hunter",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [7, 23]
+    ],
+    "maps": [
+      "Haiju Lagoon",
+      "Kinya Province",
+      "Kinya Province (Winds of Change)",
+      "Panjiang Peninsula",
+      "Sunqua Vale"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 31,
+      "cold": 61,
+      "earth": 61,
+      "fire": 61,
+      "lightning": 61,
+      "piercing": 31,
+      "slashing": 31
+    },
+    "creature": "Human",
+    "weak_to": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Called Shot"
+      },
+      {
+        "name": "Kindle Arrows"
+      },
+      {
+        "name": "Melandru's Shot",
+        "only": "hard mode"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Crimson_Skull_Hunter"
+  }
+}

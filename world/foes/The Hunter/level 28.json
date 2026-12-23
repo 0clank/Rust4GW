@@ -1,0 +1,41 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "The Hunter",
+    "model": null,
+    "profession": "assassin",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Domain of Secrets"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Shiro'ken",
+    "skills": [
+      {
+        "name": "Jagged Strike"
+      },
+      {
+        "name": "Malicious Strike"
+      },
+      {
+        "name": "Shadow Refuge"
+      },
+      {
+        "name": "Shattering Assault"
+      },
+      {
+        "name": "Wild Strike"
+      },
+      {
+        "name": "Song of the Mists"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/The_Hunter"
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Rock Borer Worm",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [18, null],
+      [20, 26]
+    ],
+    "maps": [
+      "Forest of the Wailing Lord",
+      "Lakeside County: 1070 AE",
+      "The Fissure of Woe"
+    ],
+    "attributes": {
+      "Marksmanship": 14
+    },
+    "hard_attributes": {},
+    "armor": {
+      "all": 60
+    },
+    "creature": "Worm",
+    "skills": [
+      {
+        "name": "Choking Gas"
+      },
+      {
+        "name": "Concussion Shot"
+      },
+      {
+        "name": "Lightning Reflexes"
+      },
+      {
+        "name": "Pin Down"
+      },
+      {
+        "name": "Throw Dirt"
+      },
+      {
+        "name": "Apply Poison",
+        "only": "during Annihilator 2: Searing Day"
+      },
+      {
+        "name": "Called Shot",
+        "only": "during Annihilator 2: Searing Day"
+      },
+      {
+        "name": "Power Shot",
+        "only": "during Annihilator 2: Searing Day"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Rock_Borer_Worm"
+  }
+}

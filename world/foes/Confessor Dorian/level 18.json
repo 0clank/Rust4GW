@@ -1,0 +1,54 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Confessor Dorian",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [18, null],
+      [20, 26]
+    ],
+    "maps": [
+      "D'Alessio Seaboard",
+      "Riverside Province",
+      "The Rise of the White Mantle",
+      "Thunderhead Keep"
+    ],
+    "attributes": {
+      "Healing Prayers": 15
+    },
+    "hard_attributes": {
+      "Healing Prayers": 20
+    },
+    "armor": {},
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Banish",
+        "only": "Prophecies"
+      },
+      {
+        "name": "Heal Area",
+        "only": "Prophecies"
+      },
+      {
+        "name": "Heal Area",
+        "only": "Bonus Mission Pack"
+      },
+      {
+        "name": "Healing Breeze",
+        "only": "Bonus Mission Pack"
+      },
+      {
+        "name": "Orison of Healing",
+        "only": "Bonus Mission Pack"
+      },
+      {
+        "name": "Word of Healing",
+        "only": "Bonus Mission Pack"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Confessor_Dorian"
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Qwytzylkak",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [29, 32]
+    ],
+    "maps": [
+      "Vehtendi Valley"
+    ],
+    "attributes": {
+      "Domination Magic": 16
+    },
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 100,
+      "cold": 120,
+      "earth": 80,
+      "fire": 64,
+      "lightning": 80,
+      "piercing": 80,
+      "slashing": 80
+    },
+    "boss": true,
+    "creature": "Ghost",
+    "weak_to": [
+      "fire"
+    ],
+    "resists": [
+      "blunt",
+      "cold"
+    ],
+    "skills": [
+      {
+        "name": "Chaos Storm"
+      },
+      {
+        "name": "Keystone Signet"
+      },
+      {
+        "name": "Mind Wrack"
+      },
+      {
+        "name": "Signet of Clumsiness"
+      },
+      {
+        "name": "Unnatural Signet"
+      },
+      {
+        "name": "Natural Resistance"
+      },
+      {
+        "name": "Stun Immunity"
+      },
+      {
+        "name": "Words of Madness"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Qwytzylkak"
+  }
+}

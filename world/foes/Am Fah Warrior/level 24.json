@@ -1,0 +1,70 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Am Fah Warrior",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Bejunkan Pier",
+      "Bukdek Byway (Winds of Change)",
+      "Kaineng Center",
+      "Nahpui Quarter",
+      "Pongmei Valley (Winds of Change)",
+      "Shadow's Passage (Winds of Change)",
+      "Shenzun Tunnels (Winds of Change)",
+      "Sunjiang District (Winds of Change)",
+      "The Marketplace",
+      "The Undercity (Winds of Change)",
+      "Xaquang Skyway"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 128,
+      "cold": 108,
+      "earth": 108,
+      "fire": 108,
+      "lightning": 108,
+      "piercing": 128,
+      "slashing": 128
+    },
+    "creature": "Human",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "note": "With the second profession assassin.",
+    "skills": [
+      {
+        "name": "\"You Will Die!\""
+      },
+      {
+        "name": "Barbarous Slice"
+      },
+      {
+        "name": "Dragon Slash"
+      },
+      {
+        "name": "Gash"
+      },
+      {
+        "name": "Sun and Moon Slash"
+      },
+      {
+        "name": "Death's Charge"
+      },
+      {
+        "name": "Death's Retreat"
+      },
+      {
+        "name": "Shadow Refuge"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Am_Fah_Warrior"
+  }
+}

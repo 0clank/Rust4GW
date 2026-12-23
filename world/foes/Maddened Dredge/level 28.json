@@ -1,0 +1,44 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Maddened Dredge",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Urgoz's Warren"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 140,
+      "cold": 120,
+      "earth": 120,
+      "fire": 120,
+      "lightning": 120,
+      "piercing": 140,
+      "slashing": 140
+    },
+    "creature": "Dredge",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "\"Shields Up!\""
+      },
+      {
+        "name": "Final Thrust"
+      },
+      {
+        "name": "Hundred Blades"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Maddened_Dredge"
+  }
+}

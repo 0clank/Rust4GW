@@ -1,0 +1,45 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Chow Zhong the Inferno",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Sunjiang District (Winds of Change)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "note": "With the second profession assassin.",
+    "skills": [
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Flame Burst"
+      },
+      {
+        "name": "Inferno"
+      },
+      {
+        "name": "Star Burst"
+      },
+      {
+        "name": "Death's Charge"
+      },
+      {
+        "name": "Desperate Strike"
+      },
+      {
+        "name": "Viper's Defense"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Chow_Zhong_the_Inferno"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Kara Bloodtail",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [19, 29]
+    ],
+    "maps": [
+      "The Wilds"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Centaur",
+    "skills": [
+      {
+        "name": "Life Siphon"
+      },
+      {
+        "name": "Order of Pain"
+      },
+      {
+        "name": "Parasitic Bond"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Kara_Bloodtail"
+  }
+}

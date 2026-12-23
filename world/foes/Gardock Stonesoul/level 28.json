@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Gardock Stonesoul",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Sorrow's Furnace"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Dwarf",
+    "skills": [
+      {
+        "name": "Healing Breeze"
+      },
+      {
+        "name": "Life Attunement"
+      },
+      {
+        "name": "Mark of Protection"
+      },
+      {
+        "name": "Orison of Healing"
+      },
+      {
+        "name": "Resurrect"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Gardock_Stonesoul"
+  }
+}

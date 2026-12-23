@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Bound Elementalist",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Imperial Sanctum"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Shiro'ken",
+    "skills": [
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Burning Speed"
+      },
+      {
+        "name": "Obsidian Flame"
+      },
+      {
+        "name": "Sliver Armor"
+      },
+      {
+        "name": "Star Burst"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Bound_Elementalist"
+  }
+}

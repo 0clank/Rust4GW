@@ -1,0 +1,44 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Rai Zhon the Manipulator",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [26, 30]
+    ],
+    "maps": [
+      "Shenzun Tunnels (Winds of Change)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Clumsiness"
+      },
+      {
+        "name": "Kitah's Burden"
+      },
+      {
+        "name": "Persistence of Memory"
+      },
+      {
+        "name": "Phantom Pain"
+      },
+      {
+        "name": "Signet of Clumsiness"
+      },
+      {
+        "name": "Stolen Speed"
+      },
+      {
+        "name": "Wandering Eye"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Rai_Zhon_the_Manipulator"
+  }
+}

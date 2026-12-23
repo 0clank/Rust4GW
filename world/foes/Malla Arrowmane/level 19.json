@@ -1,0 +1,37 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Malla Arrowmane",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [19, 29]
+    ],
+    "maps": [
+      "The Wilds"
+    ],
+    "attributes": {
+      "Beast Mastery": 0
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Centaur",
+    "skills": [
+      {
+        "name": "Flame Trap"
+      },
+      {
+        "name": "Healing Spring"
+      },
+      {
+        "name": "Hunter's Shot"
+      },
+      {
+        "name": "Symbiosis"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Malla_Arrowmane"
+  }
+}

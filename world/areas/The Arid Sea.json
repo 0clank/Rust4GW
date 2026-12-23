@@ -1,0 +1,32 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "The Arid Sea",
+  "campaign": "Prophecies",
+  "region": "Crystal Desert",
+  "type": "Explorable area",
+  "vanquish": 110,
+  "exits": [
+    "Crystal Overlook",
+    "Skyward Reach",
+    "Vulture Drifts"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/The_Arid_Sea",
+  "foes": [
+    {"name": "Dune Burrower", "levels": [[22, 26]], "file": "Dune Burrower/level 22.json"},
+    {"name": "Enchanted Hammer", "levels": [[20, 26]], "file": "Enchanted Hammer/level 20.json"},
+    {"name": "Enchanted Sword", "levels": [[20, 26]], "file": "Enchanted Sword/level 20.json"},
+    {"name": "Enchanted Bow", "levels": [[20, 26]], "file": "Enchanted Bow/level 20.json"},
+    {"name": "Sand Giant", "levels": [[22, 26]], "file": "Sand Giant/level 22.json"},
+    {"name": "Hydra", "levels": [[22, 26]], "file": "Hydra/level 22.json"},
+    {"name": "Salving Cactus", "levels": [[20, 26]], "file": "Salving Cactus/level 20.json"},
+    {"name": "Rock-Eater Scarab", "levels": [[20, 26]], "file": "Rock-Eater Scarab/level 20.json"},
+    {"name": "Jade Scarab", "levels": [[20, 26]], "file": "Jade Scarab/level 20.json"},
+    {"name": "Sand Wurm", "levels": [[22, 26]], "file": "Sand Wurm/level 22.json"},
+    {"name": "Graf Wask Derg", "levels": [[26, 30]], "boss": true, "file": "Graf Wask Derg/level 26.json"},
+    {"name": "Brol Migo Hinga", "levels": [[26, 30]], "boss": true, "file": "Brol Migo Hinga/level 26.json"},
+    {"name": "Rept Parn Freg", "levels": [[26, 30]], "boss": true, "file": "Rept Parn Freg/level 26.json"},
+    {"name": "Chak Hack Schawack", "levels": [[26, 30]], "boss": true, "file": "Chak Hack Schawack/level 26.json"},
+    {"name": "Sheg Zamn Mada", "levels": [[26, 30]], "boss": true, "file": "Sheg Zamn Mada/level 26.json"}
+  ]
+}

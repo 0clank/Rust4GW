@@ -1,0 +1,48 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Charr Demolisher",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [15, 25]
+    ],
+    "maps": [
+      "Ice Cliff Chasms",
+      "The Rise of the White Mantle"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 55,
+      "cold": 85,
+      "earth": 85,
+      "fire": 85,
+      "lightning": 85,
+      "piercing": 55,
+      "slashing": 55
+    },
+    "creature": "Charr",
+    "weak_to": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Ferocious Strike"
+      },
+      {
+        "name": "Maiming Strike"
+      },
+      {
+        "name": "Tiger's Fury"
+      },
+      {
+        "name": "Charm Animal (Charr Demolisher)"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Charr_Demolisher"
+  }
+}

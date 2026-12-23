@@ -1,0 +1,48 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Restless Corpse",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [1, 22],
+      [15, null]
+    ],
+    "maps": [
+      "Ashford Catacombs: 1070 AE",
+      "The Catacombs",
+      "Watchtower Coast"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 30
+    },
+    "creature": "Skeleton",
+    "fleshy": false,
+    "weak_to": [
+      "holy"
+    ],
+    "note": "The armor is that at level 1.",
+    "skills": [
+      {
+        "name": "Hamstring",
+        "only": "during Annihilator 2: Searing Day"
+      },
+      {
+        "name": "Hundred Blades",
+        "only": "during Annihilator 2: Searing Day"
+      },
+      {
+        "name": "Pure Strike",
+        "only": "during Annihilator 2: Searing Day"
+      },
+      {
+        "name": "Sprint",
+        "only": "during Annihilator 2: Searing Day"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Restless_Corpse"
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Sanity Tormentor",
+    "model": null,
+    "profession": "paragon",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Ravenheart Gloom",
+      "Stygian Veil",
+      "The Ebony Citadel of Mallyx"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 102
+    },
+    "creature": "Demon",
+    "skills": [
+      {
+        "name": "Anthem of Flame"
+      },
+      {
+        "name": "Barbed Spear"
+      },
+      {
+        "name": "Disrupting Throw"
+      },
+      {
+        "name": "Natural Temper"
+      },
+      {
+        "name": "Stunning Strike"
+      },
+      {
+        "name": "Vicious Attack"
+      },
+      {
+        "name": "Call to the Torment"
+      },
+      {
+        "name": "Enraged"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Sanity_Tormentor"
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Vah the Crafty",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [26, 30]
+    ],
+    "maps": [
+      "The Alkali Pan"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Wilderness Survival": 20
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Mandragor",
+    "skills": [
+      {
+        "name": "Barbed Trap"
+      },
+      {
+        "name": "Spike Trap"
+      },
+      {
+        "name": "Trapper's Speed"
+      },
+      {
+        "name": "Tripwire"
+      },
+      {
+        "name": "Troll Unguent"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Vah_the_Crafty"
+  }
+}

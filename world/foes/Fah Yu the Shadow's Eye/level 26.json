@@ -1,0 +1,45 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Fah Yu the Shadow's Eye",
+    "model": null,
+    "profession": "assassin",
+    "levels": [
+      [26, 30]
+    ],
+    "maps": [
+      "Sunjiang District (Winds of Change)",
+      "The Marketplace"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Critical Strike"
+      },
+      {
+        "name": "Deadly Paradox"
+      },
+      {
+        "name": "Death Blossom"
+      },
+      {
+        "name": "Fox Fangs"
+      },
+      {
+        "name": "Jagged Strike"
+      },
+      {
+        "name": "Shadow Form"
+      },
+      {
+        "name": "Shadow Refuge"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Fah_Yu_the_Shadow's_Eye"
+  }
+}

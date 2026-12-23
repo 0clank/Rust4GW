@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Mischievous Snowman",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [15, 25]
+    ],
+    "maps": [
+      "Secret Lair of the Snowmen",
+      "The Underworld"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 60
+    },
+    "creature": "Snowman",
+    "skills": [
+      {
+        "name": "Hidden Rock"
+      },
+      {
+        "name": "Mega Snowball",
+        "only": "hard mode"
+      },
+      {
+        "name": "Snowball"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Mischievous_Snowman"
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Petraj the Evasive",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Verdant Cascades"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Tengu",
+    "skills": [
+      {
+        "name": "Determined Shot"
+      },
+      {
+        "name": "Dual Shot"
+      },
+      {
+        "name": "Forked Arrow"
+      },
+      {
+        "name": "Glass Arrows"
+      },
+      {
+        "name": "Savage Shot"
+      },
+      {
+        "name": "Troll Unguent"
+      },
+      {
+        "name": "Tengu's Mimicry"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Petraj_the_Evasive"
+  }
+}

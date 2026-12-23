@@ -1,0 +1,46 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Turep, Maker of Orphans",
+    "model": null,
+    "profession": "paragon",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "City of Torc'qua"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 103
+    },
+    "boss": true,
+    "creature": "Demon",
+    "skills": [
+      {
+        "name": "\"Can't Touch This!\""
+      },
+      {
+        "name": "\"Go for the Eyes!\""
+      },
+      {
+        "name": "Anthem of Flame"
+      },
+      {
+        "name": "Anthem of Guidance"
+      },
+      {
+        "name": "Merciless Spear"
+      },
+      {
+        "name": "Natural Temper"
+      },
+      {
+        "name": "Enraged"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Turep,_Maker_of_Orphans"
+  }
+}

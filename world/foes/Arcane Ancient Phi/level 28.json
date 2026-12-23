@@ -1,0 +1,41 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Arcane Ancient Phi",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Raisu Palace"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Shiro'ken",
+    "skills": [
+      {
+        "name": "Arcane Languor"
+      },
+      {
+        "name": "Diversion"
+      },
+      {
+        "name": "Ether Feast"
+      },
+      {
+        "name": "Images of Remorse"
+      },
+      {
+        "name": "Shatter Hex"
+      },
+      {
+        "name": "Song of the Mists"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Arcane_Ancient_Phi"
+  }
+}

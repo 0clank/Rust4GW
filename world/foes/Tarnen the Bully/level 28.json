@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Tarnen the Bully",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Ferndale"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Dredge",
+    "skills": [
+      {
+        "name": "Final Thrust"
+      },
+      {
+        "name": "Healing Signet"
+      },
+      {
+        "name": "Endure Pain"
+      },
+      {
+        "name": "Shove"
+      },
+      {
+        "name": "Wild Blow"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Tarnen_the_Bully"
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Naga Bone Collector",
+    "model": null,
+    "profession": "ritualist",
+    "levels": [
+      [10, 24]
+    ],
+    "maps": [
+      "Haiju Lagoon"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 30
+    },
+    "creature": "Naga",
+    "skills": [
+      {
+        "name": "Defiant Was Xinrae",
+        "only": "hard mode"
+      },
+      {
+        "name": "Spirit Burn"
+      },
+      {
+        "name": "Spirit Rift"
+      },
+      {
+        "name": "Union"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Naga_Bone_Collector"
+  }
+}

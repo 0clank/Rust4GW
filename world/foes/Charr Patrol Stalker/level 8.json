@@ -1,0 +1,29 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Charr Patrol Stalker",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [8, null]
+    ],
+    "maps": [
+      "Forsaken Tunnels"
+    ],
+    "attributes": {
+      "Wilderness Survival": 5
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "skills": [
+      {
+        "name": "Ignite Arrows"
+      },
+      {
+        "name": "Penetrating Attack"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Charr_Patrol_Stalker"
+  }
+}

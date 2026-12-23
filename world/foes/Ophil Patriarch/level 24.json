@@ -1,0 +1,44 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Ophil Patriarch",
+    "model": null,
+    "profession": "ritualist",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Bogroot Growths"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Heket",
+    "skills": [
+      {
+        "name": "Sight Beyond Sight"
+      },
+      {
+        "name": "Spirit's Strength"
+      },
+      {
+        "name": "Splinter Weapon"
+      },
+      {
+        "name": "Warmonger's Weapon"
+      },
+      {
+        "name": "Weapon of Aggression"
+      },
+      {
+        "name": "Wielder's Strike"
+      },
+      {
+        "name": "Tongue Whip"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Ophil_Patriarch"
+  }
+}

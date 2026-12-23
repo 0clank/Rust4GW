@@ -1,0 +1,28 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Darehk the Quick",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [12, 20]
+    ],
+    "maps": [
+      "Jokanur Diggings"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 37
+    },
+    "creature": "Ghost",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Healing Signet"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Darehk_the_Quick"
+  }
+}

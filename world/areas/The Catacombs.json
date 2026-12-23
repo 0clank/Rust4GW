@@ -1,0 +1,26 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "The Catacombs",
+  "campaign": "Prophecies",
+  "region": "Ascalon (pre-Searing)",
+  "type": "Explorable area",
+  "exits": [
+    "Ashford Abbey",
+    "Wizard's Folly",
+    "Green Hills County"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/The_Catacombs",
+  "foes": [
+    {"name": "Deadly Crypt Spider", "levels": [[2, null]], "file": "Deadly Crypt Spider/level 2.json"},
+    {"name": "Carrion Devourer", "levels": [[1, null]], "file": "Carrion Devourer/level 1.json"},
+    {"name": "Snapping Devourer", "levels": [[2, null]], "file": "Snapping Devourer/level 2.json"},
+    {"name": "Gargoyle", "levels": [[1, null]], "file": "Gargoyle/level 1.json"},
+    {"name": "Shatter Gargoyle", "levels": [[3, null]], "file": "Shatter Gargoyle/level 3.json"},
+    {"name": "Crypt Fiend", "levels": [[3, null]], "file": "Crypt Fiend/level 3.json"},
+    {"name": "Tomb Nightmare", "levels": [[4, null]], "file": "Tomb Nightmare/level 4.json"},
+    {"name": "Restless Corpse", "levels": [[1, null]], "file": "Restless Corpse/level 1.json"},
+    {"name": "Raging Cadaver", "levels": [[3, null]], "file": "Raging Cadaver/level 3.json"},
+    {"name": "Skullreaver", "levels": [[5, null]], "boss": true, "file": "Skullreaver/level 5.json"}
+  ]
+}

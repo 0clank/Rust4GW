@@ -1,0 +1,36 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Anvil Rock",
+  "campaign": "Prophecies",
+  "region": "Northern Shiverpeaks",
+  "type": "Explorable area",
+  "vanquish": 233,
+  "exits": [
+    "Deldrimor Bowl",
+    "Ice Tooth Cave",
+    "Iron Horse Mine",
+    "The Frost Gate"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Anvil_Rock",
+  "foes": [
+    {"name": "Shiverpeak Warrior", "levels": [[8, 23]], "file": "Shiverpeak Warrior/level 8.json"},
+    {"name": "Shiverpeak Longbow", "levels": [[8, 23]], "file": "Shiverpeak Longbow/level 8.json"},
+    {"name": "Shiverpeak Protector", "levels": [[8, 23]], "file": "Shiverpeak Protector/level 8.json"},
+    {"name": "Frostfire Dryder", "levels": [[10, 24]], "file": "Frostfire Dryder/level 10.json"},
+    {"name": "Stone Summit Crusher", "levels": [[10, 24]], "file": "Stone Summit Crusher/level 10.json"},
+    {"name": "Summit Axe Wielder", "levels": [[9, 24]], "file": "Summit Axe Wielder/level 9.json"},
+    {"name": "Summit Beastmaster", "levels": [[13, 24]], "file": "Summit Beastmaster/level 13.json"},
+    {"name": "Stone Summit Scout", "levels": [[9, 23]], "file": "Stone Summit Scout/level 9.json"},
+    {"name": "Dolyak Rider", "levels": [[11, 24]], "file": "Dolyak Rider/level 11.json"},
+    {"name": "Stone Summit Howler", "levels": [[10, 24]], "file": "Stone Summit Howler/level 10.json"},
+    {"name": "Stone Summit Sage", "levels": [[10, 24]], "file": "Stone Summit Sage/level 10.json"},
+    {"name": "Minotaur", "levels": [[10, 24]], "file": "Minotaur/level 10.json"},
+    {"name": "Rubi Spottedmane", "levels": [[11, 27]], "boss": true, "file": "Rubi Spottedmane/level 11.json"},
+    {"name": "Jolo Lighthaunch", "levels": [[11, 27]], "boss": true, "file": "Jolo Lighthaunch/level 11.json"},
+    {"name": "Frostfire Dryder", "levels": [[12, 27]], "boss": true, "file": "Frostfire Dryder/level 12.json"},
+    {"name": "Frostfire Dryder", "levels": [[12, 27]], "boss": true, "file": "Frostfire Dryder elementalist boss/level 12.json"},
+    {"name": "Riine Windrot", "levels": [[12, 27]], "boss": true, "file": "Riine Windrot/level 12.json"},
+    {"name": "Minotaur", "levels": [[13, 27]], "boss": true, "file": "Minotaur/level 13.json"}
+  ]
+}

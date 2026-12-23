@@ -1,0 +1,36 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Sickened Guardsman Tahnjo",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [8, 23]
+    ],
+    "maps": [
+      "Minister Cho's Estate"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Frenzy",
+        "only": "normal mode"
+      },
+      {
+        "name": "Furious Axe"
+      },
+      {
+        "name": "Shove",
+        "only": "hard mode"
+      },
+      {
+        "name": "Standing Slash"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Sickened_Guardsman_Tahnjo"
+  }
+}

@@ -1,0 +1,84 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Grawl Crone",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [6, 23],
+      [9, 23],
+      [22, 26]
+    ],
+    "maps": [
+      "Forsaken Tunnels",
+      "Lornar's Pass",
+      "Talus Chute",
+      "The Northlands",
+      "Tunnels of the Forsaken",
+      "Witman's Folly"
+    ],
+    "attributes": {
+      "Blood Magic": 3,
+      "Curses": 7
+    },
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 66,
+      "cold": 66,
+      "earth": 66,
+      "fire": 66,
+      "lightning": 46,
+      "piercing": 66,
+      "slashing": 66
+    },
+    "creature": "Grawl",
+    "weak_to": [
+      "lightning"
+    ],
+    "note": "The armor is that at level 22.",
+    "skills": [
+      {
+        "name": "Chilblains",
+        "only": "level 6"
+      },
+      {
+        "name": "Plague Signet",
+        "only": "level 6"
+      },
+      {
+        "name": "Signet of Agony",
+        "only": "level 6"
+      },
+      {
+        "name": "Chilblains",
+        "only": "level 9"
+      },
+      {
+        "name": "Plague Signet",
+        "only": "level 9"
+      },
+      {
+        "name": "Signet of Agony",
+        "only": "level 9"
+      },
+      {
+        "name": "Chilblains",
+        "only": "level 22"
+      },
+      {
+        "name": "Plague Signet",
+        "only": "level 22"
+      },
+      {
+        "name": "Signet of Agony",
+        "only": "level 22"
+      },
+      {
+        "name": "Verata's Aura",
+        "only": "level 22; hard mode"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Grawl_Crone"
+  }
+}

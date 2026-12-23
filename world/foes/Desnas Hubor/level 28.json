@@ -1,0 +1,55 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Desnas Hubor",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Tangle Root"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Not specified",
+    "skills": [
+      {
+        "name": "Desecrate Enchantments"
+      },
+      {
+        "name": "Soul Feast"
+      },
+      {
+        "name": "Verata's Aura"
+      },
+      {
+        "name": "Wither"
+      },
+      {
+        "name": "Desecrate Enchantments",
+        "only": "during Defend Denravi (hard mode)"
+      },
+      {
+        "name": "Verata's Aura",
+        "only": "during Defend Denravi (hard mode)"
+      },
+      {
+        "name": "Verata's Sacrifice",
+        "only": "during Defend Denravi (hard mode)"
+      },
+      {
+        "name": "Smash of the Titans",
+        "only": "during Defend Denravi (hard mode)"
+      },
+      {
+        "name": "Stun Immunity",
+        "only": "during Defend Denravi (hard mode)"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Desnas_Hubor"
+  }
+}

@@ -1,0 +1,99 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Corsair Raider",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [8, 23],
+      [10, null],
+      [15, 25]
+    ],
+    "maps": [
+      "Bahdok Caverns",
+      "Blacktide Den",
+      "Caverns Below Kamadan",
+      "Cliffs of Dohjok",
+      "Lahtenda Bog",
+      "Mehtani Keys",
+      "Moddok Crevice",
+      "The Battle of Jahai",
+      "Zehlon Reach"
+    ],
+    "attributes": {
+      "Beast Mastery": 0,
+      "Marksmanship": 8
+    },
+    "hard_attributes": {
+      "Beast Mastery": 16
+    },
+    "armor": {
+      "blunt": 55,
+      "cold": 85,
+      "earth": 85,
+      "fire": 85,
+      "lightning": 85,
+      "piercing": 55,
+      "slashing": 55
+    },
+    "creature": "Human",
+    "weak_to": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "note": "The armor is that at level 15.",
+    "skills": [
+      {
+        "name": "Burning Arrow",
+        "only": "level 8; hard mode"
+      },
+      {
+        "name": "Power Shot",
+        "only": "level 8"
+      },
+      {
+        "name": "Corsair's Net",
+        "only": "level 8"
+      },
+      {
+        "name": "Apply Poison",
+        "only": "level 15"
+      },
+      {
+        "name": "Burning Arrow",
+        "only": "level 15; hard mode"
+      },
+      {
+        "name": "Power Shot",
+        "only": "level 15"
+      },
+      {
+        "name": "Toxicity",
+        "only": "level 15"
+      },
+      {
+        "name": "Corsair's Net",
+        "only": "level 15"
+      },
+      {
+        "name": "Healing Spring",
+        "only": "Bonus Mission Pack"
+      },
+      {
+        "name": "Kindle Arrows",
+        "only": "Bonus Mission Pack"
+      },
+      {
+        "name": "Quickening Zephyr",
+        "only": "Bonus Mission Pack"
+      },
+      {
+        "name": "Savage Shot",
+        "only": "Bonus Mission Pack"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Corsair_Raider"
+  }
+}

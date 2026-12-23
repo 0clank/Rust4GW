@@ -1,0 +1,72 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Charr Blademaster",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Assault on the Stronghold",
+      "Blood Washes Blood",
+      "Cathedral of Flames",
+      "Dalada Uplands",
+      "Diessa Lowlands",
+      "Grothmar Wardowns",
+      "Old Ascalon",
+      "Rragar's Menagerie",
+      "Sacnoth Valley",
+      "Warband of Brothers"
+    ],
+    "attributes": {
+      "Swordsmanship": 15,
+      "Tactics": 14
+    },
+    "hard_attributes": {
+      "Swordsmanship": 20,
+      "Tactics": 16
+    },
+    "armor": {
+      "blunt": 116,
+      "cold": 96,
+      "earth": 96,
+      "fire": 96,
+      "lightning": 96,
+      "piercing": 116,
+      "slashing": 116
+    },
+    "creature": "Charr",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "note": "With the second profession elementalist.",
+    "skills": [
+      {
+        "name": "\"Charge!\""
+      },
+      {
+        "name": "Deadly Riposte"
+      },
+      {
+        "name": "Gash"
+      },
+      {
+        "name": "Healing Signet"
+      },
+      {
+        "name": "Sever Artery"
+      },
+      {
+        "name": "Conjure Flame"
+      },
+      {
+        "name": "Resurrection Signet"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Charr_Blademaster"
+  }
+}

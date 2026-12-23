@@ -1,0 +1,47 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Corsair Flogger",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [10, 24]
+    ],
+    "maps": [
+      "Cliffs of Dohjok",
+      "Issnur Isles",
+      "Lahtenda Bog",
+      "Mehtani Keys",
+      "Zehlon Reach"
+    ],
+    "attributes": {
+      "Curses": 11
+    },
+    "hard_attributes": {},
+    "armor": {
+      "all": 32
+    },
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Defile Flesh"
+      },
+      {
+        "name": "Envenom Enchantments",
+        "only": "normal mode"
+      },
+      {
+        "name": "Poisoned Heart"
+      },
+      {
+        "name": "Reaper's Mark",
+        "only": "hard mode"
+      },
+      {
+        "name": "Corsair's Net"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Corsair_Flogger"
+  }
+}

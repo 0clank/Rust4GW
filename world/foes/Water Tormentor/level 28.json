@@ -1,0 +1,54 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Water Tormentor",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Ravenheart Gloom",
+      "Stygian Veil",
+      "The Ebony Citadel of Mallyx"
+    ],
+    "attributes": {
+      "Water Magic": 16
+    },
+    "hard_attributes": {
+      "Water Magic": 19
+    },
+    "armor": {
+      "all": 83
+    },
+    "creature": "Demon",
+    "skills": [
+      {
+        "name": "Arc Lightning"
+      },
+      {
+        "name": "Blurred Vision"
+      },
+      {
+        "name": "Chilling Winds"
+      },
+      {
+        "name": "Freezing Gust"
+      },
+      {
+        "name": "Mind Freeze"
+      },
+      {
+        "name": "Rust"
+      },
+      {
+        "name": "Call to the Torment"
+      },
+      {
+        "name": "Enraged"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Water_Tormentor"
+  }
+}

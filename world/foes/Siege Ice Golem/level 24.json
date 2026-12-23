@@ -1,0 +1,75 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Siege Ice Golem",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Dreadnought's Drift",
+      "Frozen Forest",
+      "Grenth's Footprint",
+      "Icedome",
+      "Iron Mines of Moladune",
+      "Lornar's Pass",
+      "Mineral Springs",
+      "Snake Dance",
+      "Sorrow's Furnace",
+      "Spearhead Peak",
+      "Talus Chute",
+      "Tasca's Demise",
+      "Thunderhead Keep"
+    ],
+    "attributes": {
+      "Energy Storage": 15,
+      "Water Magic": 12
+    },
+    "hard_attributes": {
+      "Water Magic": 17
+    },
+    "armor": {
+      "blunt": 91,
+      "cold": 91,
+      "earth": 91,
+      "fire": 51,
+      "lightning": 91,
+      "piercing": 91,
+      "slashing": 91
+    },
+    "creature": "Elemental",
+    "fleshy": false,
+    "weak_to": [
+      "fire"
+    ],
+    "skills": [
+      {
+        "name": "Armor of Mist",
+        "only": "hard mode"
+      },
+      {
+        "name": "Deep Freeze"
+      },
+      {
+        "name": "Rust"
+      },
+      {
+        "name": "Water Trident"
+      },
+      {
+        "name": "Stun Immunity"
+      },
+      {
+        "name": "Rust",
+        "only": "Sorrow's Furnace only"
+      },
+      {
+        "name": "Water Trident",
+        "only": "Sorrow's Furnace only"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Siege_Ice_Golem"
+  }
+}

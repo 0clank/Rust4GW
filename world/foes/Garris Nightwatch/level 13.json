@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Garris Nightwatch",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [13, 27]
+    ],
+    "maps": [
+      "Iron Horse Mine",
+      "The Frost Gate"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Beast Mastery": 20
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Dwarf",
+    "skills": [
+      {
+        "name": "Fertile Season"
+      },
+      {
+        "name": "Pin Down"
+      },
+      {
+        "name": "Precision Shot"
+      },
+      {
+        "name": "Troll Unguent"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Garris_Nightwatch"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Witman's Folly",
+  "campaign": "Prophecies",
+  "region": "Southern Shiverpeaks",
+  "type": "Explorable area",
+  "vanquish": 100,
+  "exits": [
+    "Droknar's Forge",
+    "Port Sledge"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Witman's_Folly",
+  "foes": [
+    {"name": "Grawl", "levels": [[22, 26]], "file": "Grawl/level 22.json"},
+    {"name": "Grawl Crone", "levels": [[22, 26]], "file": "Grawl Crone/level 6.json"},
+    {"name": "Ice Imp", "levels": [[22, 26]], "file": "Ice Imp/level 20.json"},
+    {"name": "Azure Shadow", "levels": [[22, 26]], "file": "Azure Shadow/level 22.json"},
+    {"name": "Sakalo Yawpyawl", "levels": [[28, 30]], "boss": true, "file": "Sakalo Yawpyawl/level 28.json"},
+    {"name": "Salani Pippip", "levels": [[28, 30]], "boss": true, "file": "Salani Pippip/level 28.json"},
+    {"name": "Ipillo Wupwup", "levels": [[28, 30]], "boss": true, "file": "Ipillo Wupwup/level 28.json"},
+    {"name": "Karobo Dimdim", "levels": [[28, 30]], "boss": true, "file": "Karobo Dimdim/level 28.json"},
+    {"name": "Alana Kepkep", "levels": [[28, 30]], "boss": true, "file": "Alana Kepkep/level 28.json"},
+    {"name": "Sniik Hungrymind", "levels": [[28, 30]], "boss": true, "file": "Sniik Hungrymind/level 28.json"},
+    {"name": "Maak Frostfriend", "levels": [[28, 30]], "boss": true, "file": "Maak Frostfriend/level 28.json"}
+  ]
+}

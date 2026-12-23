@@ -1,0 +1,57 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Venomweaver",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Arachni's Haunt",
+      "Arbor Bay",
+      "Finding the Bloodstone",
+      "Heart of the Shiverpeaks",
+      "Magus Stones",
+      "Riven Earth",
+      "Sparkfly Swamp",
+      "Verdant Cascades",
+      "Vloxen Excavations",
+      "Warband of Brothers"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 82
+    },
+    "creature": "Arachnid",
+    "skills": [
+      {
+        "name": "Apply Poison"
+      },
+      {
+        "name": "Crippling Shot"
+      },
+      {
+        "name": "Debilitating Shot"
+      },
+      {
+        "name": "Hunter's Shot"
+      },
+      {
+        "name": "Natural Stride"
+      },
+      {
+        "name": "Rapid Fire"
+      },
+      {
+        "name": "Troll Unguent"
+      },
+      {
+        "name": "Snaring Web"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Venomweaver"
+  }
+}

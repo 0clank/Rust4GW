@@ -1,0 +1,63 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Shiverpeak Warrior",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [8, 23]
+    ],
+    "maps": [
+      "Anvil Rock",
+      "Borlis Pass",
+      "Deldrimor Bowl",
+      "Ice Cliff Chasms",
+      "Traveler's Vale"
+    ],
+    "attributes": {
+      "Axe Mastery": 3,
+      "Swordsmanship": 6,
+      "Tactics": 10
+    },
+    "hard_attributes": {
+      "Tactics": 16
+    },
+    "armor": {
+      "blunt": 63,
+      "cold": 64,
+      "earth": 43,
+      "fire": 43,
+      "lightning": 43,
+      "piercing": 63,
+      "slashing": 63
+    },
+    "creature": "Centaur",
+    "weak_to": [
+      "earth",
+      "fire",
+      "lightning"
+    ],
+    "resists": [
+      "cold"
+    ],
+    "skills": [
+      {
+        "name": "Dismember",
+        "only": "axe wielder"
+      },
+      {
+        "name": "Power Attack",
+        "only": "hard mode"
+      },
+      {
+        "name": "Sever Artery",
+        "only": "sword wielder"
+      },
+      {
+        "name": "Shield Stance"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Shiverpeak_Warrior"
+  }
+}

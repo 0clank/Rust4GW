@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Mursaat Necromancer (boss)",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Ice Floe"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Mursaat",
+    "skills": [
+      {
+        "name": "Blood Renewal"
+      },
+      {
+        "name": "Insidious Parasite"
+      },
+      {
+        "name": "Life Siphon"
+      },
+      {
+        "name": "Life Transfer"
+      },
+      {
+        "name": "Spectral Agony"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Mursaat_Necromancer_(boss)"
+  }
+}

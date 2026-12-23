@@ -1,0 +1,65 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Dementia Titan",
+    "model": null,
+    "profession": "dervish",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "The Ebony Citadel of Mallyx",
+      "The Foundry of Failed Creations"
+    ],
+    "attributes": {
+      "Earth Prayers": 15
+    },
+    "hard_attributes": {
+      "Earth Prayers": 20
+    },
+    "armor": {
+      "blunt": 123,
+      "cold": 103,
+      "earth": 143,
+      "fire": 103,
+      "lightning": 103,
+      "piercing": 123,
+      "slashing": 123
+    },
+    "creature": "Titan",
+    "fleshy": false,
+    "weak_to": [
+      "cold",
+      "fire",
+      "lightning"
+    ],
+    "resists": [
+      "earth"
+    ],
+    "skills": [
+      {
+        "name": "Aura of Thorns"
+      },
+      {
+        "name": "Dust Cloak"
+      },
+      {
+        "name": "Mystic Regeneration"
+      },
+      {
+        "name": "Mystic Vigor"
+      },
+      {
+        "name": "Pious Haste"
+      },
+      {
+        "name": "Enraged"
+      },
+      {
+        "name": "Stun Immunity"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Dementia_Titan"
+  }
+}

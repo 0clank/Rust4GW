@@ -1,0 +1,51 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Bloodtaint Dryder",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Darkrime Delves",
+      "Raven's Point",
+      "Sepulchre of Dragrimmar"
+    ],
+    "attributes": {
+      "Blood Magic": 15
+    },
+    "hard_attributes": {
+      "Blood Magic": 20
+    },
+    "armor": {
+      "all": 71
+    },
+    "creature": "Dryder",
+    "skills": [
+      {
+        "name": "Blood Bond"
+      },
+      {
+        "name": "Blood Renewal"
+      },
+      {
+        "name": "Life Siphon"
+      },
+      {
+        "name": "Life Transfer"
+      },
+      {
+        "name": "Strip Enchantment"
+      },
+      {
+        "name": "Vampiric Swarm"
+      },
+      {
+        "name": "Dryder's Feast"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Bloodtaint_Dryder"
+  }
+}

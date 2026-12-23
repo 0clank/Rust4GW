@@ -1,0 +1,56 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Humbug",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [12, 24],
+      [15, 20]
+    ],
+    "maps": [
+      "Churrhir Fields",
+      "Fahranur, The First City",
+      "Issnur Isles",
+      "Mehtani Keys",
+      "Nebo Terrace",
+      "Plains of Jarin",
+      "Temple of War",
+      "The Great Snowball Fight of the Gods",
+      "The Great Snowball Fight of the Gods (PvP)"
+    ],
+    "attributes": {
+      "Wilderness Survival": 8
+    },
+    "hard_attributes": {
+      "Wilderness Survival": 17
+    },
+    "armor": {},
+    "creature": "Scarab",
+    "skills": [
+      {
+        "name": "Apply Poison"
+      },
+      {
+        "name": "Storm Chaser"
+      },
+      {
+        "name": "Winter"
+      },
+      {
+        "name": "Flurry of Ice",
+        "only": "Snowball skills"
+      },
+      {
+        "name": "Mega Snowball",
+        "only": "Snowball skills"
+      },
+      {
+        "name": "Snowball",
+        "only": "Snowball skills"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Humbug"
+  }
+}

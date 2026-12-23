@@ -1,0 +1,71 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "The Fury",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [29, 32],
+      [30, 32]
+    ],
+    "maps": [
+      "Seitung Harbor (mission 2)",
+      "Shing Jea Monastery",
+      "The Foundry of Failed Creations",
+      "Tsumei Village (mission 2)"
+    ],
+    "attributes": {
+      "Fire Magic": 16
+    },
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 126,
+      "cold": 86,
+      "earth": 86,
+      "fire": 86,
+      "lightning": 86,
+      "piercing": 126,
+      "slashing": 126
+    },
+    "boss": true,
+    "creature": "Ghost",
+    "fleshy": false,
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Fingers of Chaos",
+        "only": "during the Dragon Festival 2006"
+      },
+      {
+        "name": "Double Dragon",
+        "only": "in the Foundry of Failed Creations"
+      },
+      {
+        "name": "Fire Storm",
+        "only": "in the Foundry of Failed Creations"
+      },
+      {
+        "name": "Incendiary Bonds",
+        "only": "in the Foundry of Failed Creations"
+      },
+      {
+        "name": "Meteor Shower",
+        "only": "in the Foundry of Failed Creations"
+      },
+      {
+        "name": "Enraged",
+        "only": "in the Foundry of Failed Creations"
+      },
+      {
+        "name": "Fingers of Chaos",
+        "only": "in the Foundry of Failed Creations"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/The_Fury"
+  }
+}

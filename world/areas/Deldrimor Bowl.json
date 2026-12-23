@@ -1,0 +1,27 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Deldrimor Bowl",
+  "campaign": "Prophecies",
+  "region": "Northern Shiverpeaks",
+  "type": "Explorable area",
+  "vanquish": 185,
+  "exits": [
+    "Anvil Rock",
+    "Beacon's Perch",
+    "Griffon's Mouth"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Deldrimor_Bowl",
+  "foes": [
+    {"name": "Shiverpeak Warrior", "levels": [[8, 23]], "file": "Shiverpeak Warrior/level 8.json"},
+    {"name": "Shiverpeak Longbow", "levels": [[8, 23]], "file": "Shiverpeak Longbow/level 8.json"},
+    {"name": "Shiverpeak Protector", "levels": [[8, 23]], "file": "Shiverpeak Protector/level 8.json"},
+    {"name": "Snow Ettin", "levels": [[11, 24]], "only": "only in the southwestern corner", "file": "Snow Ettin/level 11.json"},
+    {"name": "Yino Burlyhaunch", "levels": [[11, 27]], "boss": true, "file": "Yino Burlyhaunch/level 11.json"},
+    {"name": "Rubi Spottedmane", "levels": [[11, 27]], "boss": true, "file": "Rubi Spottedmane/level 11.json"},
+    {"name": "Jolo Lighthaunch", "levels": [[11, 27]], "boss": true, "file": "Jolo Lighthaunch/level 11.json"},
+    {"name": "Geno Darkheart", "levels": [[11, 27]], "boss": true, "file": "Geno Darkheart/level 11.json"},
+    {"name": "Ullo Specterhaunch", "levels": [[11, 27]], "boss": true, "file": "Ullo Specterhaunch/level 11.json"},
+    {"name": "Moro Stormcalf", "levels": [[11, 27]], "boss": true, "file": "Moro Stormcalf/level 11.json"}
+  ]
+}

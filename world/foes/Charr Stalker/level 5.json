@@ -1,0 +1,46 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Charr Stalker",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [5, 23],
+      [6, 23],
+      [10, null],
+      [12, null],
+      [14, null]
+    ],
+    "maps": [
+      "Diessa Lowlands",
+      "Eastern Frontier",
+      "Forsaken Tunnels",
+      "Fort Ranik",
+      "Nolani Academy",
+      "Old Ascalon",
+      "Ruins of Surmia",
+      "The Breach",
+      "The Great Northern Wall"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 32
+    },
+    "note": "The armor is that at level 6.",
+    "skills": [
+      {
+        "name": "Dual Shot",
+        "only": "hard mode"
+      },
+      {
+        "name": "Ignite Arrows"
+      },
+      {
+        "name": "Penetrating Attack"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Charr_Stalker"
+  }
+}

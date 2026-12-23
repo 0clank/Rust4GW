@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Majesty's Rest",
+  "campaign": "Prophecies",
+  "region": "Kryta",
+  "type": "Explorable area",
+  "vanquish": 65,
+  "exits": [
+    "Sage Lands",
+    "Talmark Wilderness"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Majesty's_Rest",
+  "foes": [
+    {"name": "Maguuma Spider", "levels": [[16, 25]], "file": "Maguuma Spider/level 16.json"},
+    {"name": "Thorn Devourer", "levels": [[17, 25]], "file": "Thorn Devourer/level 17.json"},
+    {"name": "Fevered Devourer", "levels": [[17, 25]], "file": "Fevered Devourer/level 17.json"},
+    {"name": "Wraith", "levels": [[17, 25]], "file": "Wraith/level 11.json"},
+    {"name": "Fog Nightmare", "levels": [[20, 26]], "file": "Fog Nightmare/level 20.json"},
+    {"name": "Smoke Phantom", "levels": [[18, 25]], "file": "Smoke Phantom/level 17.json"},
+    {"name": "Entangling Root", "levels": [[18, 25]], "file": "Entangling Root/level 18.json"},
+    {"name": "Ancient Oakheart", "levels": [[17, 25]], "file": "Ancient Oakheart/level 17.json"},
+    {"name": "Reed Stalker", "levels": [[17, 25]], "file": "Reed Stalker/level 17.json"},
+    {"name": "Skeleton Bowmaster", "levels": [[17, 25]], "file": "Skeleton Bowmaster/level 17.json"},
+    {"name": "Fen Troll", "levels": [[20, 26]], "file": "Fen Troll/level 20.json"},
+    {"name": "Grasping Ghoul", "levels": [[11, 24]], "file": "Grasping Ghoul/level 11.json"},
+    {"name": "Rotting Dragon", "levels": [[24, 30]], "file": "Rotting Dragon/level 24.json"},
+    {"name": "Damned Cleric", "levels": [[17, 25]], "file": "Damned Cleric/level 11.json"},
+    {"name": "Zombie Warlock", "levels": [[14, 24]], "file": "Zombie Warlock/level 14.json"},
+    {"name": "Necrid Horseman", "levels": [[18, 25]], "file": "Necrid Horseman/level 18.json"},
+    {"name": "Harth Mendbranch", "levels": [[22, 29]], "boss": true, "file": "Harth Mendbranch/level 22.json"},
+    {"name": "Psion Tanglebranch", "levels": [[22, 29]], "boss": true, "file": "Psion Tanglebranch/level 22.json"},
+    {"name": "Ghita Bonz", "levels": [[16, 28]], "boss": true, "file": "Ghita Bonz/level 16.json"},
+    {"name": "Najja Doombringer", "levels": [[17, 28]], "boss": true, "file": "Najja Doombringer/level 17.json"},
+    {"name": "Zameel Dirge", "levels": [[17, 28]], "boss": true, "file": "Zameel Dirge/level 17.json"},
+    {"name": "Rotscale", "levels": [[30, 32]], "boss": true, "file": "Rotscale/level 30.json"}
+  ]
+}

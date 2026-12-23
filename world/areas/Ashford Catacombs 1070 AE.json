@@ -1,0 +1,22 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Ashford Catacombs: 1070 AE",
+  "campaign": "Core",
+  "region": "Ascalon (pre-Searing)",
+  "type": "Explorable area",
+  "exits": [
+    "Lakeside County: 1070 AE"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Ashford_Catacombs:_1070_AE",
+  "foes": [
+    {"name": "Burning Spirit", "levels": [[20, null]], "file": "Burning Spirit/level 20.json"},
+    {"name": "Flowstone Elemental", "levels": [[20, null]], "file": "Flowstone Elemental/level 20.json"},
+    {"name": "Shatter Gargoyle", "levels": [[15, null]], "file": "Shatter Gargoyle/level 3.json"},
+    {"name": "Flash Gargoyle", "levels": [[15, null]], "file": "Flash Gargoyle/level 3.json"},
+    {"name": "Restless Corpse", "levels": [[15, null]], "file": "Restless Corpse/level 1.json"},
+    {"name": "Skeleton Raider", "levels": [[18, null]], "file": "Skeleton Raider/level 1.json"},
+    {"name": "Raging Cadaver", "levels": [[15, null]], "file": "Raging Cadaver/level 3.json"},
+    {"name": "G-1000", "levels": [[24, null]], "boss": true, "file": "G-1000/level 24.json"}
+  ]
+}

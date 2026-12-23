@@ -1,0 +1,41 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Skomay Bonehewer",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Magus Stones"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Heket",
+    "skills": [
+      {
+        "name": "Agonizing Chop"
+      },
+      {
+        "name": "Dismember"
+      },
+      {
+        "name": "Executioner's Strike"
+      },
+      {
+        "name": "Healing Signet"
+      },
+      {
+        "name": "Steady Stance"
+      },
+      {
+        "name": "Ehzah from Above"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Skomay_Bonehewer"
+  }
+}

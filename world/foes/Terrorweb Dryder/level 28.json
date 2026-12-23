@@ -1,0 +1,60 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Terrorweb Dryder",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Bone Pits",
+      "Chaos Planes",
+      "Domain of Fear",
+      "Forgotten Vale",
+      "Gate of Pain",
+      "Ice Wastes",
+      "Nightfallen Jahai",
+      "Scarred Earth",
+      "Spawning Pools",
+      "The Courtyard",
+      "The Hall of Heroes",
+      "The Labyrinth",
+      "The Underworld",
+      "The Underworld (Don't Fear the Reapers)",
+      "Twin Serpent Mountains"
+    ],
+    "attributes": {
+      "Fire Magic": 16
+    },
+    "hard_attributes": {
+      "Fire Magic": 20
+    },
+    "armor": {
+      "all": 83
+    },
+    "creature": "Dryder",
+    "skills": [
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Fireball"
+      },
+      {
+        "name": "Immolate"
+      },
+      {
+        "name": "Lava Font"
+      },
+      {
+        "name": "Mark of Rodgort"
+      },
+      {
+        "name": "Meteor Shower"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Terrorweb_Dryder"
+  }
+}

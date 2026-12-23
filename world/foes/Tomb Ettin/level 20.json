@@ -1,0 +1,56 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Tomb Ettin",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [20, 26],
+      [28, 30]
+    ],
+    "maps": [
+      "Bloodstone Caves"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 123,
+      "cold": 103,
+      "earth": 103,
+      "fire": 103,
+      "lightning": 103,
+      "piercing": 123,
+      "slashing": 123
+    },
+    "creature": "Ogre",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "note": "The armor is that at level 28.",
+    "skills": [
+      {
+        "name": "Auspicious Blow"
+      },
+      {
+        "name": "Defy Pain",
+        "only": "hard mode"
+      },
+      {
+        "name": "Endure Pain"
+      },
+      {
+        "name": "Forceful Blow"
+      },
+      {
+        "name": "Healing Signet"
+      },
+      {
+        "name": "Protector's Strike"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Tomb_Ettin"
+  }
+}

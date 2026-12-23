@@ -1,0 +1,80 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Wind Born Titan",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [24, null],
+      [28, null]
+    ],
+    "maps": [
+      "Domain of Fear",
+      "North Kryta Province",
+      "Tangle Root"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 83,
+      "cold": 83,
+      "earth": 83,
+      "fire": 63,
+      "lightning": 83,
+      "piercing": 83,
+      "slashing": 83
+    },
+    "weak_to": [
+      "fire"
+    ],
+    "note": "With the second profession mesmer. The armor is that at level 28.",
+    "skills": [
+      {
+        "name": "Blinding Flash"
+      },
+      {
+        "name": "Chain Lightning"
+      },
+      {
+        "name": "Enervating Charge"
+      },
+      {
+        "name": "Glyph of Lesser Energy"
+      },
+      {
+        "name": "Channeling",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Mantra of Lightning",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Air Attunement",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Aura of Restoration",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Lightning Touch",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Ride the Lightning",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Teinai's Wind",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Whirlwind",
+        "only": "during hard mode Titan quests"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Wind_Born_Titan"
+  }
+}

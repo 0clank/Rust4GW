@@ -1,0 +1,47 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Margonite Anur Ki",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "City of Torc'qua",
+      "The Ebony Citadel of Mallyx",
+      "The Foundry of Failed Creations"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 83
+    },
+    "creature": "Demon",
+    "skills": [
+      {
+        "name": "Dwayna's Kiss"
+      },
+      {
+        "name": "Healer's Boon"
+      },
+      {
+        "name": "Healing Seed"
+      },
+      {
+        "name": "Healing Touch"
+      },
+      {
+        "name": "Healing Whisper"
+      },
+      {
+        "name": "Words of Comfort"
+      },
+      {
+        "name": "Enraged"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Margonite_Anur_Ki"
+  }
+}

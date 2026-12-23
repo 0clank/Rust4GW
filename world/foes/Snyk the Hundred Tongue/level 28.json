@@ -1,0 +1,37 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Snyk the Hundred Tongue",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Abaddon's Mouth"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Marksmanship": 20
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Behemoth",
+    "skills": [
+      {
+        "name": "Barrage"
+      },
+      {
+        "name": "Savage Shot"
+      },
+      {
+        "name": "Serpent's Quickness"
+      },
+      {
+        "name": "Troll Unguent"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Snyk_the_Hundred_Tongue"
+  }
+}

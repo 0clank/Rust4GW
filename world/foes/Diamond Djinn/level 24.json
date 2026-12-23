@@ -1,0 +1,57 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Diamond Djinn",
+    "model": null,
+    "profession": "paragon",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Dasha Vestibule",
+      "Forum Highlands",
+      "Garden of Seborhin",
+      "Poisoned Outcrops",
+      "Resplendent Makuun",
+      "The Hidden City of Ahdashim",
+      "The Mirror of Lyss",
+      "The Sulfurous Wastes",
+      "Wilderness of Bahdza"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 107,
+      "cold": 107,
+      "earth": 87,
+      "fire": 107,
+      "lightning": 107,
+      "piercing": 107,
+      "slashing": 107
+    },
+    "creature": "Elemental",
+    "fleshy": false,
+    "weak_to": [
+      "earth"
+    ],
+    "skills": [
+      {
+        "name": "Angelic Bond"
+      },
+      {
+        "name": "Anthem of Flame"
+      },
+      {
+        "name": "Leader's Comfort"
+      },
+      {
+        "name": "Merciless Spear"
+      },
+      {
+        "name": "Spear of Lightning"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Diamond_Djinn"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Xaquang Skyway",
+  "campaign": "Factions",
+  "region": "Kaineng City",
+  "type": "Explorable area",
+  "vanquish": 161,
+  "exits": [
+    "Bukdek Byway",
+    "Senji's Corner",
+    "Shenzun Tunnels",
+    "Wajjun Bazaar"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Xaquang_Skyway",
+  "foes": [
+    {"name": "Jade Brotherhood Knight", "levels": [[20, 26]], "file": "Jade Brotherhood Knight/level 20.json"},
+    {"name": "Jade Brotherhood Mesmer", "levels": [[20, 26]], "file": "Jade Brotherhood Mesmer/level 20.json"},
+    {"name": "Jade Brotherhood Mage", "levels": [[20, 26]], "file": "Jade Brotherhood Mage/level 20.json"},
+    {"name": "Jade Brotherhood Ritualist", "levels": [[20, 26]], "file": "Jade Brotherhood Ritualist/level 20.json"},
+    {"name": "Mantid Monitor", "levels": [[17, 25]], "file": "Mantid Monitor/4220.json"},
+    {"name": "Mantid Drone", "levels": [[17, 25]], "file": "Mantid Drone/4219.json"},
+    {"name": "Vermin", "levels": [[18, 25]], "file": "Vermin/level 18.json"},
+    {"name": "Ghial the Bone Dancer", "levels": [[24, 30]], "boss": true, "file": "Ghial the Bone Dancer/level 24.json"},
+    {"name": "Orosen, Tranquil Acolyte", "levels": [[24, 30]], "boss": true, "file": "Orosen Tranquil Acolyte/level 24.json"},
+    {"name": "Ziinfaun Lifeforce", "levels": [[24, 30]], "boss": true, "file": "Ziinfaun Lifeforce/level 24.json"},
+    {"name": "Shreader Sharptongue", "levels": [[22, 29]], "boss": true, "file": "Shreader Sharptongue/level 22.json"},
+    {"name": "Afflicted Tukan", "levels": [[24, 26]], "boss": true, "only": "only during An End to Suffering", "file": "Afflicted Tukan/level 24.json"}
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Sun, the Quivering",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Wajjun Bazaar"
+    ],
+    "attributes": {
+      "Strength": 11
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Healing Signet"
+      },
+      {
+        "name": "Jaizhenju Strike"
+      },
+      {
+        "name": "Quivering Blade"
+      },
+      {
+        "name": "Sun and Moon Slash"
+      },
+      {
+        "name": "Tiger Stance"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Sun,_the_Quivering"
+  }
+}

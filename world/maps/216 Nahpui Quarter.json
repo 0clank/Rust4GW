@@ -1,0 +1,17 @@
+{
+  "format": "Rust4GW map",
+  "version": 1,
+  "id": 216,
+  "name": "Nahpui Quarter",
+  "known": [],
+  "foes": [],
+  "visits": [
+    {
+      "id": "fc195682b25938ea",
+      "hard": true,
+      "way": [
+        [-266, -14297]
+      ]
+    }
+  ]
+}

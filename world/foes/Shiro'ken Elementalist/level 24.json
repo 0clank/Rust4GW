@@ -1,0 +1,55 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Shiro'ken Elementalist",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [24, 30],
+      [28, 30]
+    ],
+    "maps": [
+      "Domain of Fear",
+      "Gate of Madness",
+      "Raisu Palace",
+      "Sunjiang District",
+      "Sunjiang District (Winds of Change)",
+      "Vizunah Square"
+    ],
+    "attributes": {
+      "Earth Magic": 16,
+      "Fire Magic": 16
+    },
+    "hard_attributes": {
+      "Earth Magic": 20,
+      "Fire Magic": 20
+    },
+    "armor": {
+      "all": 84
+    },
+    "creature": "Shiro'ken",
+    "note": "The armor is that at level 28.",
+    "skills": [
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Burning Speed"
+      },
+      {
+        "name": "Obsidian Flame"
+      },
+      {
+        "name": "Sliver Armor"
+      },
+      {
+        "name": "Star Burst"
+      },
+      {
+        "name": "Song of the Mists"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Shiro'ken_Elementalist"
+  }
+}

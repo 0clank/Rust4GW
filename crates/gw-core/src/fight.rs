@@ -46,16 +46,25 @@ pub enum Told {
 }
 
 impl FightMessage {
+    pub const ATTACK_STOPPED: u32 = 3;
     pub const DAMAGE: u32 = 16;
     pub const CRITICAL: u32 = 17;
+    /// An attack that was blocked or missed. The value tells which of them, but not yet known how.
+    // Not in any source. In a recorded run each of 320 attacks of foes was stopped, did damage or had this message
+    pub const ATTACK_FAILED: u32 = 38;
     pub const ARMOR_IGNORING: u32 = 55;
+
+    /// Whether health was changed. Energy comes as a hit too.
+    pub fn is_health(&self) -> bool {
+        [Self::DAMAGE, Self::CRITICAL, Self::ARMOR_IGNORING].contains(&self.id)
+    }
 
     /// `None` if it is not known what the message means.
     // The numbers are from Py4GW_Reforged_Native, include/GW/common/stoc.h: GenericValueID
     pub fn name(&self) -> Option<&'static str> {
         Some(match self.id {
             1 => "attack_finished",
-            3 => "attack_stopped",
+            Self::ATTACK_STOPPED => "attack_stopped",
             4 => "attack_started",
             6 => "effect_added",
             7 => "effect_removed",
@@ -68,6 +77,12 @@ impl FightMessage {
             32 => "health_is_full",
             34 => "health",
             35 => "interrupted",
+            // The next five were found by their values in a recorded run, where the most health and energy were known
+            36 => "level",
+            Self::ATTACK_FAILED => "attack_failed",
+            41 => "max_energy",
+            42 => "max_health",
+            43 => "energy_regeneration",
             44 => "health_regeneration",
             46 => "attack_skill_finished",
             48 => "instant_skill",

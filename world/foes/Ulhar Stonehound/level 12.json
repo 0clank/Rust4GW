@@ -1,0 +1,46 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Ulhar Stonehound",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [12, 27],
+      [28, 30]
+    ],
+    "maps": [
+      "Borlis Pass",
+      "Thunderhead Keep",
+      "Traveler's Vale"
+    ],
+    "attributes": {
+      "Beast Mastery": 1
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Dwarf",
+    "skills": [
+      {
+        "name": "Fertile Season"
+      },
+      {
+        "name": "Pin Down"
+      },
+      {
+        "name": "Precision Shot"
+      },
+      {
+        "name": "Troll Unguent"
+      },
+      {
+        "name": "Melandru's Arrows"
+      },
+      {
+        "name": "Tiger's Fury"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Ulhar_Stonehound"
+  }
+}

@@ -79,6 +79,15 @@ impl Home {
         let ours = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../world/foes");
         for folder in fs::read_dir(ours).unwrap() {
             let folder = folder.unwrap();
+            // Those that the tests meet. All of them are thousands
+            if !folder
+                .file_name()
+                .display()
+                .to_string()
+                .starts_with("Mantid")
+            {
+                continue;
+            }
             let to = self.0.join("world/foes").join(folder.file_name());
             for file in fs::read_dir(folder.path()).unwrap() {
                 let file = file.unwrap();
@@ -632,6 +641,110 @@ fn a_question_gets_only_what_was_asked_for() {
     );
     assert!(ask(Some("Qinkai"), Some("5"), None).is_err());
     assert!(ask(Some("Nowhere"), None, None).is_err());
+}
+
+#[test]
+fn hits_of_a_foe_give_its_damage_and_how_often_it_gets_through() {
+    let home = Home::new("hits");
+    let hit = |by: u32, id: u32, points: i32| {
+        format!(
+            r#"{{"t":2000,"is":"hit","agent":1,"by":{by},"id":{id},"part":-0.01,"points":{points},"ago":5}}"#
+        )
+    };
+    let told = |agent: u32, target: u32, id: u32| {
+        format!(
+            r#"{{"t":2000,"is":"told","agent":{agent},"target":{target},"id":{id},"value":0,"ago":5}}"#
+        )
+    };
+    let lines = [
+        ARRIVED.to_owned(),
+        foe(1000, 7, 4219, r#""x":500,"y":0,"hp":100"#),
+        hit(7, 16, -6),
+        hit(7, 16, -6),
+        hit(7, 17, -16),
+        // Of a skill that ignores armor, and of somebody who is no foe
+        hit(7, 55, -90),
+        hit(1, 16, -5),
+        // Blocked, as it is written now and as it was before
+        told(7, 1, 38),
+        told(1, 7, 38),
+        told(7, 1, 3),
+    ];
+    home.add(1, &lines.join("\n"));
+    let numbers = home.foes().foes[0].stats[0].clone();
+    let counts = |all: &[(&str, u32)]| -> std::collections::BTreeMap<String, u32> {
+        all.iter()
+            .map(|(what, count)| ((*what).to_owned(), *count))
+            .collect()
+    };
+    let attacks = counts(&[("hit", 2), ("critical", 1), ("failed", 2), ("stopped", 1)]);
+    assert_eq!(numbers.attacks, attacks);
+    assert_eq!(numbers.damage, counts(&[("6", 2)]));
+    assert_eq!(numbers.critical_damage, counts(&[("16", 1)]));
+}
+
+/// Seen in a real run: `Ratsu`, who is only there for a quest, gave its name to all assassins of the map.
+#[test]
+fn a_foe_that_the_area_lists_wins_over_one_that_is_seldom_there() {
+    let home = Home::new("listed");
+    for name in ["Ratsu", "Am Fah Assassin"] {
+        let folder = home.0.join("world/foes").join(name);
+        fs::create_dir_all(&folder).unwrap();
+        let foe = format!(
+            r#"{{"format": "Rust4GW foe", "version": 1, "known": {{"name": "{name}", "model": null,
+            "profession": "necromancer", "levels": [[17, 25]], "maps": ["Wajjun Bazaar"], "attributes": {{}},
+            "hard_attributes": {{}}, "armor": {{}}, "skills": [], "source": "here"}}}}"#
+        );
+        fs::write(folder.join("level 17.json"), foe).unwrap();
+    }
+    let name_after = |clock| {
+        let place = r#""x":500,"y":0"#;
+        home.add(clock, &format!("{ARRIVED}{}", foe(1_000, 7, 99_999, place)));
+        home.foes().foes[0].name.clone()
+    };
+    // Both could be it
+    assert_eq!(name_after(1), None);
+    fs::create_dir_all(home.0.join("world/areas")).unwrap();
+    let area = r#"{"format": "Rust4GW area", "version": 1, "name": "Wajjun Bazaar", "source": "here", "foes": [
+        {"name": "Am Fah Assassin", "levels": [[17, 25]], "file": "Am Fah Assassin/level 17.json"}]}"#;
+    fs::write(home.0.join("world/areas/Wajjun Bazaar.json"), area).unwrap();
+    assert_eq!(name_after(2).as_deref(), Some("Am Fah Assassin"));
+}
+
+/// A plan for a new map begins before anybody was there.
+#[test]
+fn a_map_without_a_recording_tells_what_the_wiki_says() {
+    let home = Home::new("area");
+    for folder in ["areas", "foes/Skeleton Priest"] {
+        fs::create_dir_all(home.0.join("world").join(folder)).unwrap();
+    }
+    let area = r#"{"format": "Rust4GW area", "version": 1, "name": "Far Field", "type": "Explorable area",
+        "vanquish": 120, "exits": ["Town"], "source": "here", "foes": [
+        {"name": "Skeleton Priest", "levels": [[20, 26]], "boss": true, "only": "at night", "file": "Skeleton Priest/level 20.json"}]}"#;
+    fs::write(home.0.join("world/areas/Far Field.json"), area).unwrap();
+    let foe = r#"{"format": "Rust4GW foe", "version": 1, "known": {"name": "Skeleton Priest", "model": null,
+        "profession": "monk", "levels": [[20, 26]], "maps": [], "attributes": {}, "hard_attributes": {},
+        "armor": {}, "weak_to": ["blunt", "holy"], "skills": [], "source": "here"}}"#;
+    let path = home.0.join("world/foes/Skeleton Priest/level 20.json");
+    fs::write(path, foe).unwrap();
+    let ask = |hard| {
+        let question = Question {
+            map: Some("far".into()),
+            hard,
+            ..Question::default()
+        };
+        world::facts(&home.0, &question).unwrap()
+    };
+    let both = ask(None);
+    for part in [
+        "About 120 foes",
+        "Leads to Town",
+        "Skeleton Priest, level 20 (26), boss, monk, weak to blunt and holy, at night",
+    ] {
+        assert!(both.contains(part), "{part}: {both}");
+    }
+    assert!(ask(Some(true)).contains("level 26,"));
+    assert!(ask(Some(false)).contains("level 20,"));
 }
 
 #[test]

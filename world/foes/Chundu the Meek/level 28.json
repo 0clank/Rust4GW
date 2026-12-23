@@ -1,0 +1,41 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Chundu the Meek",
+    "model": null,
+    "profession": "dervish",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Gate of Desolation"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Mummy",
+    "weak_to": [
+      "holy"
+    ],
+    "skills": [
+      {
+        "name": "Crippling Sweep"
+      },
+      {
+        "name": "Faithful Intervention"
+      },
+      {
+        "name": "Reap Impurities"
+      },
+      {
+        "name": "Rending Sweep"
+      },
+      {
+        "name": "Vow of Silence"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Chundu_the_Meek"
+  }
+}

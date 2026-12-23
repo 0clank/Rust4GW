@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Rahse Windcatcher",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Mourning Veil Falls"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Drinker",
+    "skills": [
+      {
+        "name": "Ash Blast"
+      },
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Gust"
+      },
+      {
+        "name": "Rust"
+      },
+      {
+        "name": "Teinai's Crystals"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Rahse_Windcatcher"
+  }
+}

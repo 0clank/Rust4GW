@@ -1,0 +1,155 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Afflicted Ritualist",
+    "model": null,
+    "profession": "ritualist",
+    "levels": [
+      [12, 24],
+      [20, 26],
+      [24, 26],
+      [26, 26]
+    ],
+    "maps": [
+      "Bukdek Byway",
+      "Dragon's Throat",
+      "Gyala Hatchery",
+      "Haiju Lagoon",
+      "Jaya Bluffs",
+      "Minister Cho's Estate",
+      "Morostav Trail",
+      "Pongmei Valley",
+      "Rhea's Crater",
+      "Shadow's Passage",
+      "Shenzun Tunnels",
+      "Silent Surf",
+      "Sunjiang District",
+      "Tahnnakai Temple",
+      "The Undercity",
+      "Unwaking Waters",
+      "Vizunah Square",
+      "Zen Daijun"
+    ],
+    "attributes": {
+      "Channeling Magic": 14,
+      "Restoration Magic": 9
+    },
+    "hard_attributes": {
+      "Channeling Magic": 21,
+      "Communing": 21
+    },
+    "armor": {
+      "all": 60
+    },
+    "creature": "Afflicted",
+    "note": "With the second profession mesmer. The armor is that at level 20.",
+    "skills": [
+      {
+        "name": "Recuperation",
+        "only": "level 12"
+      },
+      {
+        "name": "Spirit Transfer",
+        "only": "level 12"
+      },
+      {
+        "name": "Afflicted Soul Explosion",
+        "only": "level 12"
+      },
+      {
+        "name": "Flesh of My Flesh",
+        "only": "level 20 and above; not on Shing Jea Island"
+      },
+      {
+        "name": "Life",
+        "only": "level 20 and above"
+      },
+      {
+        "name": "Nightmare Weapon",
+        "only": "level 20 and above"
+      },
+      {
+        "name": "Recuperation",
+        "only": "level 20 and above"
+      },
+      {
+        "name": "Spirit Transfer",
+        "only": "level 20 and above"
+      },
+      {
+        "name": "Weapon of Quickening",
+        "only": "level 20 and above"
+      },
+      {
+        "name": "Afflicted Soul Explosion",
+        "only": "level 20 and above"
+      },
+      {
+        "name": "Armor of Unfeeling",
+        "only": "Signet of Spirits"
+      },
+      {
+        "name": "Agony",
+        "only": "Signet of Spirits"
+      },
+      {
+        "name": "Bloodsong",
+        "only": "Signet of Spirits"
+      },
+      {
+        "name": "Boon of Creation",
+        "only": "Signet of Spirits"
+      },
+      {
+        "name": "Pain",
+        "only": "Signet of Spirits"
+      },
+      {
+        "name": "Signet of Spirits",
+        "only": "Signet of Spirits"
+      },
+      {
+        "name": "Spirit Rift",
+        "only": "Signet of Spirits"
+      },
+      {
+        "name": "Ethereal Soul Explosion",
+        "only": "Signet of Spirits"
+      },
+      {
+        "name": "Echo",
+        "only": "Weapon of Quickening"
+      },
+      {
+        "name": "Ancestors' Rage",
+        "only": "Weapon of Quickening"
+      },
+      {
+        "name": "Dulled Weapon",
+        "only": "Weapon of Quickening"
+      },
+      {
+        "name": "Renewing Surge",
+        "only": "Weapon of Quickening"
+      },
+      {
+        "name": "Spirit Rift",
+        "only": "Weapon of Quickening"
+      },
+      {
+        "name": "Splinter Weapon",
+        "only": "Weapon of Quickening"
+      },
+      {
+        "name": "Weapon of Quickening",
+        "only": "Weapon of Quickening"
+      },
+      {
+        "name": "Ethereal Soul Explosion",
+        "only": "Weapon of Quickening"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Afflicted_Ritualist"
+  }
+}

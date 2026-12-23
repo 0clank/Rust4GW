@@ -1,0 +1,33 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Boreas Seabed",
+  "campaign": "Factions",
+  "region": "The Jade Sea",
+  "type": "Cooperative",
+  "source": "https://wiki.guildwars.com/wiki/Boreas_Seabed",
+  "foes": [
+    {"name": "Leviathan Claw", "levels": [[24, 26]], "file": "Leviathan Claw/level 24.json"},
+    {"name": "Scuttle Fish", "levels": [[22, 26]], "file": "Scuttle Fish/level 22.json"},
+    {"name": "Creeping Carp", "levels": [[22, 26]], "file": "Creeping Carp/level 22.json"},
+    {"name": "Luxon Warrior", "levels": [[20, 26]], "file": "Luxon Warrior/level 20.json"},
+    {"name": "Luxon Ranger", "levels": [[20, 26]], "file": "Luxon Ranger/level 20.json"},
+    {"name": "Luxon Necromancer", "levels": [[20, 26]], "file": "Luxon Necromancer/level 20.json"},
+    {"name": "Luxon Mesmer", "levels": [[20, 26]], "file": "Luxon Mesmer/level 20.json"},
+    {"name": "Luxon Elementalist", "levels": [[20, 26]], "file": "Luxon Elementalist/level 20.json"},
+    {"name": "Luxon Assassin", "levels": [[20, 26]], "file": "Luxon Assassin/level 20.json"},
+    {"name": "Kraken Spawn", "levels": [[24, 26]], "file": "Kraken Spawn/level 24.json"},
+    {"name": "Naga Warrior", "levels": [[23, 26]], "file": "Naga Warrior/level 23.json"},
+    {"name": "Naga Archer", "levels": [[24, 26]], "file": "Naga Archer/level 24.json"},
+    {"name": "Naga Ritualist", "levels": [[24, 26]], "file": "Naga Ritualist/level 24.json"},
+    {"name": "Island Guardian", "levels": [[28, 30]], "file": "Island Guardian/level 28.json"},
+    {"name": "Rot Wallow", "levels": [[24, 26]], "file": "Rot Wallow/level 24.json"},
+    {"name": "Seaguard Eli", "levels": [[24, 30]], "boss": true, "file": "Seaguard Eli/level 20.json"},
+    {"name": "Aurora", "levels": [[24, 30]], "boss": true, "file": "Aurora/level 20.json"},
+    {"name": "Daeman", "levels": [[24, 30]], "boss": true, "file": "Daeman/level 20.json"},
+    {"name": "Seaguard Gita", "levels": [[24, 30]], "boss": true, "file": "Seaguard Gita/level 20.json"},
+    {"name": "Seaguard Hala", "levels": [[24, 30]], "boss": true, "file": "Seaguard Hala/level 20.json"},
+    {"name": "Argo", "levels": [[24, 30]], "boss": true, "file": "Argo/level 20.json"},
+    {"name": "Zhu Hanuku", "levels": [[30, 32]], "boss": true, "file": "Zhu Hanuku/level 30.json"}
+  ]
+}

@@ -1,0 +1,90 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Sensali Necromancer",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Jaya Bluffs",
+      "Shing Jea Monastery",
+      "Tsumei Village"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 72
+    },
+    "creature": "Tengu",
+    "skills": [
+      {
+        "name": "Aura of the Lich",
+        "only": "Aura of the Lich"
+      },
+      {
+        "name": "Death Nova",
+        "only": "Aura of the Lich"
+      },
+      {
+        "name": "Masochism",
+        "only": "Aura of the Lich"
+      },
+      {
+        "name": "Rising Bile",
+        "only": "Aura of the Lich"
+      },
+      {
+        "name": "Signet of Lost Souls",
+        "only": "Aura of the Lich"
+      },
+      {
+        "name": "Soul Barbs",
+        "only": "Aura of the Lich"
+      },
+      {
+        "name": "Taste of Death",
+        "only": "Aura of the Lich"
+      },
+      {
+        "name": "Verata's Gaze",
+        "only": "Aura of the Lich"
+      },
+      {
+        "name": "Deathly Chill",
+        "only": "Spiteful Spirit"
+      },
+      {
+        "name": "Deathly Swarm",
+        "only": "Spiteful Spirit"
+      },
+      {
+        "name": "Desecrate Enchantments",
+        "only": "Spiteful Spirit"
+      },
+      {
+        "name": "Enfeebling Blood",
+        "only": "Spiteful Spirit"
+      },
+      {
+        "name": "Insidious Parasite",
+        "only": "Spiteful Spirit"
+      },
+      {
+        "name": "Price of Failure",
+        "only": "Spiteful Spirit"
+      },
+      {
+        "name": "Reckless Haste",
+        "only": "Spiteful Spirit"
+      },
+      {
+        "name": "Spiteful Spirit",
+        "only": "Spiteful Spirit"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Sensali_Necromancer"
+  }
+}

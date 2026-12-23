@@ -1,0 +1,37 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Kuskale Lasher",
+    "model": null,
+    "profession": "dervish",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Bahdok Caverns",
+      "Gandara, the Moon Fortress",
+      "Marga Coast",
+      "The Floodplain of Mahnkelon"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Skale",
+    "skills": [
+      {
+        "name": "Chilling Victory"
+      },
+      {
+        "name": "Grenth's Fingers"
+      },
+      {
+        "name": "Grenth's Grasp"
+      },
+      {
+        "name": "Reap Impurities"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Kuskale_Lasher"
+  }
+}

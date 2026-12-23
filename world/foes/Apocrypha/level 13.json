@@ -1,0 +1,113 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Apocrypha",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [13, 24]
+    ],
+    "maps": [
+      "Jokanur Diggings"
+    ],
+    "attributes": {
+      "Earth Prayers": 20,
+      "Illusion Magic": 20
+    },
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 80,
+      "cold": 40,
+      "earth": 40,
+      "fire": 40,
+      "lightning": 40,
+      "piercing": 80,
+      "slashing": 80
+    },
+    "boss": true,
+    "creature": "Monolith",
+    "fleshy": false,
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "note": "With the second profession dervish or paragon.",
+    "skills": [
+      {
+        "name": "Reform Carvings",
+        "only": "Tablet form"
+      },
+      {
+        "name": "Clumsiness",
+        "only": "Mesmer"
+      },
+      {
+        "name": "Conjure Phantasm",
+        "only": "Mesmer"
+      },
+      {
+        "name": "Crippling Anguish",
+        "only": "Mesmer"
+      },
+      {
+        "name": "Ether Feast",
+        "only": "Mesmer"
+      },
+      {
+        "name": "Signet of Humility",
+        "only": "Mesmer"
+      },
+      {
+        "name": "Reform Carvings",
+        "only": "Mesmer"
+      },
+      {
+        "name": "Aura of Thorns",
+        "only": "Dervish"
+      },
+      {
+        "name": "Dust Cloak",
+        "only": "Dervish"
+      },
+      {
+        "name": "Eremite's Attack",
+        "only": "Dervish"
+      },
+      {
+        "name": "Mystic Vigor",
+        "only": "Dervish"
+      },
+      {
+        "name": "Rending Sweep",
+        "only": "Dervish"
+      },
+      {
+        "name": "Reform Carvings",
+        "only": "Dervish"
+      },
+      {
+        "name": "Anthem of Guidance",
+        "only": "Paragon"
+      },
+      {
+        "name": "Ballad of Restoration",
+        "only": "Paragon"
+      },
+      {
+        "name": "Mending Refrain",
+        "only": "Paragon"
+      },
+      {
+        "name": "Mighty Throw",
+        "only": "Paragon"
+      },
+      {
+        "name": "Reform Carvings",
+        "only": "Paragon"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Apocrypha"
+  }
+}

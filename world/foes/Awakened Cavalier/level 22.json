@@ -1,0 +1,88 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Awakened Cavalier",
+    "model": null,
+    "profession": "paragon",
+    "levels": [
+      [22, 26],
+      [24, 26]
+    ],
+    "maps": [
+      "Gate of Desolation",
+      "Joko's Domain",
+      "Poisoned Outcrops",
+      "Scarred Psyche",
+      "The Alkali Pan",
+      "The Ruptured Heart",
+      "The Shattered Ravines",
+      "The Sulfurous Wastes",
+      "Turai's Procession"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 107
+    },
+    "creature": "Mummy",
+    "weak_to": [
+      "holy"
+    ],
+    "skills": [
+      {
+        "name": "\"Go for the Eyes!\"",
+        "only": "Nightfall"
+      },
+      {
+        "name": "\"Make Your Time!\"",
+        "only": "Nightfall"
+      },
+      {
+        "name": "\"We Shall Return!\"",
+        "only": "Nightfall"
+      },
+      {
+        "name": "Disrupting Throw",
+        "only": "Nightfall"
+      },
+      {
+        "name": "Signet of Return",
+        "only": "Nightfall"
+      },
+      {
+        "name": "Soldier's Fury",
+        "only": "Nightfall"
+      },
+      {
+        "name": "\"Go for the Eyes!\"",
+        "only": "Mad Little Pony and Scarred Psyche"
+      },
+      {
+        "name": "\"Make Your Time!\"",
+        "only": "Mad Little Pony and Scarred Psyche"
+      },
+      {
+        "name": "Anthem of Fury",
+        "only": "Mad Little Pony and Scarred Psyche"
+      },
+      {
+        "name": "Blazing Spear",
+        "only": "Mad Little Pony and Scarred Psyche"
+      },
+      {
+        "name": "Harrier's Toss",
+        "only": "Mad Little Pony and Scarred Psyche"
+      },
+      {
+        "name": "Mighty Throw",
+        "only": "Mad Little Pony and Scarred Psyche"
+      },
+      {
+        "name": "Spear of Redemption",
+        "only": "Mad Little Pony and Scarred Psyche"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Awakened_Cavalier"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Sand Wurm",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [22, 26]
+    ],
+    "maps": [
+      "Diviner's Ascent",
+      "Prophet's Path",
+      "The Arid Sea",
+      "The Scar",
+      "Vulture Drifts"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 160
+    },
+    "creature": "Wurm",
+    "skills": [
+      {
+        "name": "Natural Resistance"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Sand_Wurm"
+  }
+}

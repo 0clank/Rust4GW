@@ -1,0 +1,50 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Hylek Tlamatini",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Magus Stones"
+    ],
+    "attributes": {
+      "Illusion Magic": 15
+    },
+    "hard_attributes": {},
+    "armor": {
+      "all": 80
+    },
+    "creature": "Heket",
+    "skills": [
+      {
+        "name": "Conjure Phantasm"
+      },
+      {
+        "name": "Ether Feast"
+      },
+      {
+        "name": "Feedback"
+      },
+      {
+        "name": "Illusion of Pain"
+      },
+      {
+        "name": "Mantra of Persistence"
+      },
+      {
+        "name": "Migraine"
+      },
+      {
+        "name": "Power Drain"
+      },
+      {
+        "name": "Ehzah from Above"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Hylek_Tlamatini"
+  }
+}

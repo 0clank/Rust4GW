@@ -1,0 +1,46 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Ritualist's Construct",
+    "model": null,
+    "profession": "ritualist",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Morostav Trail",
+      "Sunjiang District"
+    ],
+    "attributes": {
+      "Channeling Magic": 20,
+      "Restoration Magic": 15,
+      "Spawning Power": 0
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Shiro'ken",
+    "skills": [
+      {
+        "name": "Life"
+      },
+      {
+        "name": "Nightmare Weapon"
+      },
+      {
+        "name": "Recuperation"
+      },
+      {
+        "name": "Soul Twisting"
+      },
+      {
+        "name": "Spirit Transfer"
+      },
+      {
+        "name": "Song of the Mists"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Ritualist's_Construct"
+  }
+}

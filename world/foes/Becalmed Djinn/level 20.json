@@ -1,0 +1,43 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Becalmed Djinn",
+    "model": null,
+    "profession": "dervish",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Catacombs of Kathandrax"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 60
+    },
+    "creature": "Elemental",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Banishing Strike"
+      },
+      {
+        "name": "Chilling Victory"
+      },
+      {
+        "name": "Radiant Scythe"
+      },
+      {
+        "name": "Victorious Sweep"
+      },
+      {
+        "name": "Vow of Silence"
+      },
+      {
+        "name": "Whirling Charge"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Becalmed_Djinn"
+  }
+}

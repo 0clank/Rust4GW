@@ -1,0 +1,43 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Beastmaster Korg",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Rragar's Menagerie"
+    ],
+    "attributes": {
+      "Wilderness Survival": 14
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Charr",
+    "skills": [
+      {
+        "name": "Concussion Shot"
+      },
+      {
+        "name": "Hunter's Shot"
+      },
+      {
+        "name": "Pestilence"
+      },
+      {
+        "name": "Pin Down"
+      },
+      {
+        "name": "Scavenger's Focus"
+      },
+      {
+        "name": "Throw Dirt"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Beastmaster_Korg"
+  }
+}

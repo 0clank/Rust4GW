@@ -1,0 +1,37 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Flyt Stormbeak",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [15, 28]
+    ],
+    "maps": [
+      "Nebo Terrace"
+    ],
+    "attributes": {
+      "Fire Magic": 11
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Tengu",
+    "skills": [
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Flame Burst"
+      },
+      {
+        "name": "Immolate"
+      },
+      {
+        "name": "Incendiary Bonds"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Flyt_Stormbeak"
+  }
+}

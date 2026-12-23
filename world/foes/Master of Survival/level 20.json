@@ -1,0 +1,48 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Master of Survival",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [20, null]
+    ],
+    "maps": [
+      "Isle of the Nameless",
+      "Isle of the Nameless (PvP)"
+    ],
+    "attributes": {
+      "Curses": 13,
+      "Wilderness Survival": 14
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Human",
+    "note": "With the second profession necromancer.",
+    "skills": [
+      {
+        "name": "Dryder's Defenses"
+      },
+      {
+        "name": "Melandru's Resilience"
+      },
+      {
+        "name": "Pin Down"
+      },
+      {
+        "name": "Storm Chaser"
+      },
+      {
+        "name": "Troll Unguent"
+      },
+      {
+        "name": "Parasitic Bond"
+      },
+      {
+        "name": "Plague Touch"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Master_of_Survival"
+  }
+}

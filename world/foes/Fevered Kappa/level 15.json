@@ -1,0 +1,104 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Fevered Kappa",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [15, 25]
+    ],
+    "maps": [
+      "The Undercity (Winds of Change)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 45
+    },
+    "creature": "Kappa",
+    "skills": [
+      {
+        "name": "Complicate",
+        "only": "Energy Surge"
+      },
+      {
+        "name": "Energy Surge",
+        "only": "Energy Surge"
+      },
+      {
+        "name": "Ether Feast",
+        "only": "Energy Surge"
+      },
+      {
+        "name": "Hex Breaker",
+        "only": "Energy Surge"
+      },
+      {
+        "name": "Overload",
+        "only": "Energy Surge"
+      },
+      {
+        "name": "Shatter Hex",
+        "only": "Energy Surge"
+      },
+      {
+        "name": "Spiritual Pain",
+        "only": "Energy Surge"
+      },
+      {
+        "name": "Hex Eater Signet",
+        "only": "Keystone Signet"
+      },
+      {
+        "name": "Keystone Signet",
+        "only": "Keystone Signet"
+      },
+      {
+        "name": "Leech Signet",
+        "only": "Keystone Signet"
+      },
+      {
+        "name": "Signet of Disenchantment",
+        "only": "Keystone Signet"
+      },
+      {
+        "name": "Signet of Distraction",
+        "only": "Keystone Signet"
+      },
+      {
+        "name": "Signet of Weariness",
+        "only": "Keystone Signet"
+      },
+      {
+        "name": "Conjure Nightmare",
+        "only": "Migraine"
+      },
+      {
+        "name": "Epidemic",
+        "only": "Migraine"
+      },
+      {
+        "name": "Ether Feast",
+        "only": "Migraine"
+      },
+      {
+        "name": "Migraine",
+        "only": "Migraine"
+      },
+      {
+        "name": "Phantom Pain",
+        "only": "Migraine"
+      },
+      {
+        "name": "Shrinking Armor",
+        "only": "Migraine"
+      },
+      {
+        "name": "Wandering Eye",
+        "only": "Migraine"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Fevered_Kappa"
+  }
+}

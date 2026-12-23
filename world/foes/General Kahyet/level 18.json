@@ -1,0 +1,33 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "General Kahyet",
+    "model": null,
+    "profession": "dervish",
+    "levels": [
+      [18, 24]
+    ],
+    "maps": [
+      "Blacktide Den",
+      "Jokanur Diggings"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Lyssa's Assault"
+      },
+      {
+        "name": "Mirage Cloak"
+      },
+      {
+        "name": "Veil of Thorns"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/General_Kahyet"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Jade Brotherhood Recruit (warrior)",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [10, 20]
+    ],
+    "maps": [
+      "Wajjun Bazaar"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Human",
+    "skills": [],
+    "source": "https://wiki.guildwars.com/wiki/Jade_Brotherhood_Recruit_(warrior)"
+  }
+}

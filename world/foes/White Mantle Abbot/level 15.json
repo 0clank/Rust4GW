@@ -1,0 +1,201 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "White Mantle Abbot",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [15, 20],
+      [18, 25],
+      [20, 26]
+    ],
+    "maps": [
+      "Aurora Glade",
+      "Aurora Glade (Shadows in the Jungle)",
+      "Beetletun (Rise)",
+      "Bloodstone Fen",
+      "D'Alessio Seaboard",
+      "Divinity Coast",
+      "Gates of Kryta",
+      "Ice Caves of Sorrow",
+      "Majesty's Rest (A Vengeance of Blades)",
+      "Riverside Province",
+      "Sanctum Cay",
+      "Twin Serpent Lakes",
+      "Twin Serpent Lakes (War in Kryta)",
+      "Watchtower Coast (Auspicious Beginnings)"
+    ],
+    "attributes": {
+      "Protection Prayers": 9,
+      "Smiting Prayers": 11
+    },
+    "hard_attributes": {
+      "Healing Prayers": 16
+    },
+    "armor": {
+      "all": 54
+    },
+    "creature": "Human",
+    "note": "With the second profession paragon or mesmer or warrior. The armor is that at level 18.",
+    "skills": [
+      {
+        "name": "Heal Area",
+        "only": "As an ally"
+      },
+      {
+        "name": "Heal Other",
+        "only": "As an ally"
+      },
+      {
+        "name": "Infuse Health",
+        "only": "As an ally"
+      },
+      {
+        "name": "Convert Hexes",
+        "only": "As an enemy"
+      },
+      {
+        "name": "Divine Intervention",
+        "only": "As an enemy"
+      },
+      {
+        "name": "Heal Area",
+        "only": "As an enemy"
+      },
+      {
+        "name": "Judge's Insight",
+        "only": "As an enemy"
+      },
+      {
+        "name": "Shielding Hands",
+        "only": "As an enemy"
+      },
+      {
+        "name": "Shield of Regeneration",
+        "only": "As an enemy; hard mode"
+      },
+      {
+        "name": "Boon Signet",
+        "only": "Boon Signet /"
+      },
+      {
+        "name": "Draw Conditions",
+        "only": "Boon Signet /"
+      },
+      {
+        "name": "Reversal of Fortune",
+        "only": "Boon Signet /"
+      },
+      {
+        "name": "Shielding Hands",
+        "only": "Boon Signet /"
+      },
+      {
+        "name": "Spirit Bond",
+        "only": "Boon Signet /"
+      },
+      {
+        "name": "Ballad of Restoration",
+        "only": "Boon Signet /"
+      },
+      {
+        "name": "Remedy Signet",
+        "only": "Boon Signet /"
+      },
+      {
+        "name": "Contemplation of Purity",
+        "only": "Mantra of Recall /"
+      },
+      {
+        "name": "Divine Boon",
+        "only": "Mantra of Recall /"
+      },
+      {
+        "name": "Guardian",
+        "only": "Mantra of Recall /"
+      },
+      {
+        "name": "Heaven's Delight",
+        "only": "Mantra of Recall /"
+      },
+      {
+        "name": "Mend Condition",
+        "only": "Mantra of Recall /"
+      },
+      {
+        "name": "Reversal of Fortune",
+        "only": "Mantra of Recall /"
+      },
+      {
+        "name": "Signet of Devotion",
+        "only": "Mantra of Recall /"
+      },
+      {
+        "name": "Mantra of Recall",
+        "only": "Mantra of Recall /"
+      },
+      {
+        "name": "Disciplined Stance",
+        "only": "Restore Condition /"
+      },
+      {
+        "name": "Aegis",
+        "only": "Restore Condition /"
+      },
+      {
+        "name": "Deny Hexes",
+        "only": "Restore Condition /"
+      },
+      {
+        "name": "Healing Breeze",
+        "only": "Restore Condition /"
+      },
+      {
+        "name": "Protective Spirit",
+        "only": "Restore Condition /"
+      },
+      {
+        "name": "Restore Condition",
+        "only": "Restore Condition /"
+      },
+      {
+        "name": "Watchful Healing",
+        "only": "Restore Condition /"
+      },
+      {
+        "name": "Divine Healing",
+        "only": "Zealous Benediction /"
+      },
+      {
+        "name": "Reversal of Damage",
+        "only": "Zealous Benediction /"
+      },
+      {
+        "name": "Smite Condition",
+        "only": "Zealous Benediction /"
+      },
+      {
+        "name": "Smite Hex",
+        "only": "Zealous Benediction /"
+      },
+      {
+        "name": "Smiter's Boon",
+        "only": "Zealous Benediction /"
+      },
+      {
+        "name": "Spear of Light",
+        "only": "Zealous Benediction /"
+      },
+      {
+        "name": "Zealous Benediction",
+        "only": "Zealous Benediction /"
+      },
+      {
+        "name": "Return",
+        "only": "Zealous Benediction /"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/White_Mantle_Abbot"
+  }
+}

@@ -1,0 +1,97 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Corsair Wizard",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [3, 22],
+      [14, 24]
+    ],
+    "maps": [
+      "Bahdok Caverns",
+      "Blacktide Den",
+      "Caverns Below Kamadan",
+      "Cliffs of Dohjok",
+      "Lahtenda Bog",
+      "Mehtani Keys",
+      "Plains of Jarin",
+      "The Battle of Jahai",
+      "Zehlon Reach"
+    ],
+    "attributes": {
+      "Domination Magic": 10,
+      "Inspiration Magic": 12
+    },
+    "hard_attributes": {},
+    "armor": {
+      "all": 43
+    },
+    "creature": "Human",
+    "note": "The armor is that at level 14.",
+    "skills": [
+      {
+        "name": "Wastrel's Demise",
+        "only": "normal mode, level 3"
+      },
+      {
+        "name": "Mind Wrack",
+        "only": "normal mode, level 14"
+      },
+      {
+        "name": "Spirit Shackles",
+        "only": "normal mode, level 14"
+      },
+      {
+        "name": "Wastrel's Demise",
+        "only": "normal mode, level 14"
+      },
+      {
+        "name": "Simple Thievery",
+        "only": "hard mode, level 22"
+      },
+      {
+        "name": "Wastrel's Demise",
+        "only": "hard mode, level 22"
+      },
+      {
+        "name": "Energy Tap",
+        "only": "hard mode, level 24"
+      },
+      {
+        "name": "Mind Wrack",
+        "only": "hard mode, level 24"
+      },
+      {
+        "name": "Simple Thievery",
+        "only": "hard mode, level 24"
+      },
+      {
+        "name": "Spirit Shackles",
+        "only": "hard mode, level 24"
+      },
+      {
+        "name": "Wastrel's Demise",
+        "only": "hard mode, level 24"
+      },
+      {
+        "name": "Backfire",
+        "only": "Bonus Mission Pack, level 10"
+      },
+      {
+        "name": "Energy Burn",
+        "only": "Bonus Mission Pack, level 10"
+      },
+      {
+        "name": "Power Block",
+        "only": "Bonus Mission Pack, level 10"
+      },
+      {
+        "name": "Power Drain",
+        "only": "Bonus Mission Pack, level 10"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Corsair_Wizard"
+  }
+}

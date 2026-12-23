@@ -1,0 +1,97 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Stone Summit Crusher",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [10, 24],
+      [20, 26]
+    ],
+    "maps": [
+      "Anvil Rock",
+      "Attack on Jalis's Camp",
+      "Borlis Pass",
+      "Darkrime Delves",
+      "Drakkar Lake",
+      "Fronis Irontoe's Lair",
+      "Iron Horse Mine",
+      "Jaga Moraine",
+      "Lornar's Pass",
+      "Talus Chute",
+      "The Frost Gate",
+      "Traveler's Vale",
+      "Vloxen Excavations"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 99,
+      "cold": 79,
+      "earth": 79,
+      "fire": 79,
+      "lightning": 79,
+      "piercing": 99,
+      "slashing": 99
+    },
+    "creature": "Dwarf",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "note": "The armor is that at level 20.",
+    "skills": [
+      {
+        "name": "\"For Great Justice!\"",
+        "only": "Prophecies"
+      },
+      {
+        "name": "Dwarven Battle Stance",
+        "only": "Prophecies; hard mode"
+      },
+      {
+        "name": "Griffon's Sweep",
+        "only": "Prophecies"
+      },
+      {
+        "name": "Protector's Strike",
+        "only": "Prophecies"
+      },
+      {
+        "name": "Dwarven Battle Stance",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Endure Pain",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Enraging Charge",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Healing Signet",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Staggering Blow",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Counterattack",
+        "only": "Fronis Irontoe's Lair"
+      },
+      {
+        "name": "Forceful Blow",
+        "only": "Fronis Irontoe's Lair"
+      },
+      {
+        "name": "Power Attack",
+        "only": "Fronis Irontoe's Lair"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Stone_Summit_Crusher"
+  }
+}

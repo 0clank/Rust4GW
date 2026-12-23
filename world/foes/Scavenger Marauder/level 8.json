@@ -1,0 +1,156 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Scavenger Marauder",
+    "model": null,
+    "profession": "dervish",
+    "levels": [
+      [8, 23]
+    ],
+    "maps": [
+      "Haiju Lagoon (Winds of Change)",
+      "Minister Cho's Estate (Winds of Change)"
+    ],
+    "attributes": {
+      "Mysticism": 8
+    },
+    "hard_attributes": {},
+    "armor": {
+      "all": 34
+    },
+    "creature": "Human",
+    "note": "With the second profession monk or mesmer or necromancer or assassin.",
+    "skills": [
+      {
+        "name": "Dismiss Condition",
+        "only": "Pious Renewal"
+      },
+      {
+        "name": "Irresistible Sweep",
+        "only": "Pious Renewal"
+      },
+      {
+        "name": "Pious Assault",
+        "only": "Pious Renewal"
+      },
+      {
+        "name": "Pious Fury",
+        "only": "Pious Renewal"
+      },
+      {
+        "name": "Pious Renewal",
+        "only": "Pious Renewal"
+      },
+      {
+        "name": "Pious Restoration",
+        "only": "Pious Renewal"
+      },
+      {
+        "name": "Signet of Pious Restraint",
+        "only": "Pious Renewal"
+      },
+      {
+        "name": "Twin Moon Sweep",
+        "only": "Pious Renewal"
+      },
+      {
+        "name": "Drain Enchantment",
+        "only": "Avatar of Lyssa"
+      },
+      {
+        "name": "Avatar of Lyssa",
+        "only": "Avatar of Lyssa"
+      },
+      {
+        "name": "Grenth's Aura",
+        "only": "Avatar of Lyssa"
+      },
+      {
+        "name": "Lyssa's Assault",
+        "only": "Avatar of Lyssa"
+      },
+      {
+        "name": "Lyssa's Haste",
+        "only": "Avatar of Lyssa"
+      },
+      {
+        "name": "Rending Aura",
+        "only": "Avatar of Lyssa"
+      },
+      {
+        "name": "Rending Touch",
+        "only": "Avatar of Lyssa"
+      },
+      {
+        "name": "Winds of Disenchantment",
+        "only": "Avatar of Lyssa"
+      },
+      {
+        "name": "Mark of Pain",
+        "only": "Onslaught"
+      },
+      {
+        "name": "Aura of Thorns",
+        "only": "Onslaught"
+      },
+      {
+        "name": "Chilling Victory",
+        "only": "Onslaught"
+      },
+      {
+        "name": "Conviction",
+        "only": "Onslaught"
+      },
+      {
+        "name": "Eremite's Attack",
+        "only": "Onslaught"
+      },
+      {
+        "name": "Heart of Fury",
+        "only": "Onslaught"
+      },
+      {
+        "name": "Mystic Sweep",
+        "only": "Onslaught"
+      },
+      {
+        "name": "Onslaught",
+        "only": "Onslaught"
+      },
+      {
+        "name": "Unseen Fury",
+        "only": "Ebon Dust Aura"
+      },
+      {
+        "name": "Ebon Dust Aura",
+        "only": "Ebon Dust Aura"
+      },
+      {
+        "name": "Mystic Sandstorm",
+        "only": "Ebon Dust Aura"
+      },
+      {
+        "name": "Staggering Force",
+        "only": "Ebon Dust Aura"
+      },
+      {
+        "name": "Twin Moon Sweep",
+        "only": "Ebon Dust Aura"
+      },
+      {
+        "name": "Veil of Thorns",
+        "only": "Ebon Dust Aura"
+      },
+      {
+        "name": "Victorious Sweep",
+        "only": "Ebon Dust Aura"
+      },
+      {
+        "name": "Wearying Strike",
+        "only": "Ebon Dust Aura"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Scavenger_Marauder"
+  }
+}

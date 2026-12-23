@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Melandru's Cursed",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Perdition Rock"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Abomination",
+    "skills": [
+      {
+        "name": "Apply Poison"
+      },
+      {
+        "name": "Barbed Trap"
+      },
+      {
+        "name": "Crippling Shot"
+      },
+      {
+        "name": "Troll Unguent"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Melandru's_Cursed"
+  }
+}

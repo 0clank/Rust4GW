@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Sulmeng the Skull Staff",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [14, 28]
+    ],
+    "maps": [
+      "Kinya Province",
+      "Kinya Province (Winds of Change)"
+    ],
+    "attributes": {
+      "Illusion Magic": 12
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Accumulated Pain"
+      },
+      {
+        "name": "Conjure Phantasm"
+      },
+      {
+        "name": "Imagined Burden"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Sulmeng_the_Skull_Staff"
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Frigid Kuskale",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [21, 26]
+    ],
+    "maps": [
+      "Bahdok Caverns",
+      "Gandara, the Moon Fortress",
+      "Marga Coast",
+      "The Floodplain of Mahnkelon"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Water Magic": 20
+    },
+    "armor": {},
+    "creature": "Skale",
+    "skills": [
+      {
+        "name": "Deep Freeze"
+      },
+      {
+        "name": "Freezing Gust"
+      },
+      {
+        "name": "Icy Shackles"
+      },
+      {
+        "name": "Ice Spear"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Frigid_Kuskale"
+  }
+}

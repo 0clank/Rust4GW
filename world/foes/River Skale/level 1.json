@@ -1,0 +1,25 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "River Skale",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [1, null]
+    ],
+    "maps": [
+      "Lakeside County",
+      "Regent Valley (pre-Searing)",
+      "Wizard's Folly"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 4
+    },
+    "creature": "Skale",
+    "skills": [],
+    "source": "https://wiki.guildwars.com/wiki/River_Skale"
+  }
+}

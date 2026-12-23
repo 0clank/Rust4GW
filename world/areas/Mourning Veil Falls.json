@@ -1,0 +1,42 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Mourning Veil Falls",
+  "campaign": "Factions",
+  "region": "Echovald Forest",
+  "type": "Explorable area",
+  "vanquish": 215,
+  "exits": [
+    "Amatz Basin",
+    "Durheim Archives",
+    "The Eternal Grove"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Mourning_Veil_Falls",
+  "foes": [
+    {"name": "Oni", "levels": [[28, 30]], "file": "Oni/level 16.json"},
+    {"name": "Blood Drinker", "levels": [[20, 26]], "file": "Blood Drinker/level 20.json"},
+    {"name": "Skill Hungry Gaki", "levels": [[22, 26]], "file": "Skill Hungry Gaki/level 22.json"},
+    {"name": "Stone Scale Kirin", "levels": [[23, 26]], "file": "Stone Scale Kirin/level 23.json"},
+    {"name": "Mantis Dreamweaver", "levels": [[24, 26]], "file": "Mantis Dreamweaver/level 24.json"},
+    {"name": "Mantis Hunter", "levels": [[24, 26]], "file": "Mantis Hunter/level 24.json"},
+    {"name": "Mantis Mender", "levels": [[24, 26]], "file": "Mantis Mender/level 24.json"},
+    {"name": "Mantis Stormcaller", "levels": [[23, 26]], "file": "Mantis Stormcaller/level 23.json"},
+    {"name": "Dragon Moss", "levels": [[24, 26]], "file": "Dragon Moss/level 24.json"},
+    {"name": "Undergrowth", "levels": [[23, 26]], "file": "Undergrowth/level 23.json"},
+    {"name": "Fungal Wallow", "levels": [[24, 26]], "file": "Fungal Wallow/level 24.json"},
+    {"name": "Warden of the Spirit", "levels": [[20, 26]], "file": "Warden of the Spirit/level 20.json"},
+    {"name": "Warden of Earth", "levels": [[24, 26]], "file": "Warden of Earth/level 24.json"},
+    {"name": "Warden of Winds", "levels": [[24, 26]], "file": "Warden of Winds/level 24.json"},
+    {"name": "Warden of Forests", "levels": [[24, 26]], "file": "Warden of Forests/level 24.json"},
+    {"name": "Warden of Seasons", "levels": [[24, 26]], "file": "Warden of Seasons/level 24.json"},
+    {"name": "Rahse Windcatcher", "levels": [[28, 30]], "boss": true, "file": "Rahse Windcatcher/level 28.json"},
+    {"name": "Xisni Dream Haunt", "levels": [[28, 30]], "boss": true, "file": "Xisni Dream Haunt/level 28.json"},
+    {"name": "Bizzr Ironshell", "levels": [[28, 30]], "boss": true, "file": "Bizzr Ironshell/level 28.json"},
+    {"name": "Bazzr Dustwing", "levels": [[28, 30]], "boss": true, "file": "Bazzr Dustwing/level 28.json"},
+    {"name": "Chkkr Ironclaw", "levels": [[28, 30]], "boss": true, "file": "Chkkr Ironclaw/level 28.json"},
+    {"name": "Darkroot Entrop", "levels": [[27, 30]], "boss": true, "file": "Darkroot Entrop/level 27.json"},
+    {"name": "Deeproot Sorrow", "levels": [[28, 30]], "boss": true, "file": "Deeproot Sorrow/level 28.json"},
+    {"name": "Foalcrest Darkwish", "levels": [[28, 30]], "boss": true, "file": "Foalcrest Darkwish/level 24.json"},
+    {"name": "Milefaun Mindflayer", "levels": [[24, 30]], "boss": true, "file": "Milefaun Mindflayer/level 24.json"}
+  ]
+}

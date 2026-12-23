@@ -1,0 +1,77 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Margonite Bowmaster",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Depths of Madness",
+      "Domain of Pain",
+      "Domain of Secrets",
+      "Dzagonur Bastion",
+      "Forum Highlands",
+      "Gate of Desolation",
+      "Gate of Madness",
+      "Grand Court of Sebelkeh",
+      "Jennur's Horde",
+      "Joko's Domain",
+      "Nightfallen Garden",
+      "Nightfallen Jahai",
+      "Nundu Bay",
+      "Poisoned Outcrops",
+      "The Alkali Pan",
+      "The Mirror of Lyss",
+      "The Ruptured Heart",
+      "The Shadow Nexus",
+      "The Shattered Ravines",
+      "The Sulfurous Wastes",
+      "Vehtendi Valley",
+      "Yatendi Canyons"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 82,
+      "cold": 112,
+      "earth": 112,
+      "fire": 112,
+      "lightning": 112,
+      "piercing": 82,
+      "slashing": 82
+    },
+    "creature": "Demon",
+    "weak_to": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Barbed Arrows"
+      },
+      {
+        "name": "Crossfire"
+      },
+      {
+        "name": "Magebane Shot"
+      },
+      {
+        "name": "Storm's Embrace"
+      },
+      {
+        "name": "Troll Unguent"
+      },
+      {
+        "name": "Abaddon's Chosen"
+      },
+      {
+        "name": "Abaddon's Favor"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Margonite_Bowmaster"
+  }
+}

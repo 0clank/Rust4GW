@@ -1,0 +1,47 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Stonewolf",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Bjora Marches",
+      "Curse of the Nornbear",
+      "Fronis Irontoe's Lair",
+      "Grothmar Wardowns",
+      "Ice Cliff Chasms"
+    ],
+    "attributes": {
+      "Strength": 15
+    },
+    "hard_attributes": {
+      "Strength": 20
+    },
+    "armor": {
+      "all": 80
+    },
+    "creature": "Beast",
+    "skills": [
+      {
+        "name": "Enraging Charge"
+      },
+      {
+        "name": "Hamstring"
+      },
+      {
+        "name": "Power Attack"
+      },
+      {
+        "name": "Primal Rage"
+      },
+      {
+        "name": "Savage Slash"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Stonewolf"
+  }
+}

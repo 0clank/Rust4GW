@@ -1,0 +1,43 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Margonite Scout (ranger)",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "The Shattered Ravines"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Demon",
+    "skills": [
+      {
+        "name": "Barbed Arrows"
+      },
+      {
+        "name": "Crossfire"
+      },
+      {
+        "name": "Magebane Shot"
+      },
+      {
+        "name": "Storm's Embrace"
+      },
+      {
+        "name": "Troll Unguent"
+      },
+      {
+        "name": "Abaddon's Chosen"
+      },
+      {
+        "name": "Abaddon's Favor"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Margonite_Scout_(ranger)"
+  }
+}

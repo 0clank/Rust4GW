@@ -1,0 +1,185 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "White Mantle Priest",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Aurora Glade (Shadows in the Jungle)",
+      "Beetletun (Rise)",
+      "Cursed Lands (War in Kryta)",
+      "D'Alessio Seaboard",
+      "Divinity Coast",
+      "Ice Caves of Sorrow",
+      "Ice Floe",
+      "Iron Mines of Moladune",
+      "Kessex Peak (War in Kryta)",
+      "Majesty's Rest (A Vengeance of Blades)",
+      "Nebo Terrace (War in Kryta)",
+      "Perdition Rock",
+      "Riverside Province",
+      "Scoundrel's Rise (War in Kryta)",
+      "Sparkfly Swamp",
+      "The Battle for Lion's Arch",
+      "The Black Curtain (War in Kryta)",
+      "Thunderhead Keep",
+      "Twin Serpent Lakes (War in Kryta)",
+      "Watchtower Coast (Auspicious Beginnings)",
+      "Watchtower Coast (War in Kryta)"
+    ],
+    "attributes": {
+      "Communing": 11,
+      "Divine Favor": 11,
+      "Spawning Power": 0
+    },
+    "hard_attributes": {},
+    "armor": {
+      "all": 60
+    },
+    "creature": "Human",
+    "note": "With the second profession ritualist or warrior or mesmer or elementalist.",
+    "skills": [
+      {
+        "name": "Convert Hexes",
+        "only": "normal version"
+      },
+      {
+        "name": "Divine Intervention",
+        "only": "normal version"
+      },
+      {
+        "name": "Judge's Insight",
+        "only": "normal version"
+      },
+      {
+        "name": "Shielding Hands",
+        "only": "normal version"
+      },
+      {
+        "name": "Shield of Regeneration",
+        "only": "normal version; hard mode"
+      },
+      {
+        "name": "Healing Touch",
+        "only": "War in Kryta Word of Healing"
+      },
+      {
+        "name": "Patient Spirit",
+        "only": "War in Kryta Word of Healing"
+      },
+      {
+        "name": "Spotless Mind",
+        "only": "War in Kryta Word of Healing"
+      },
+      {
+        "name": "Word of Healing",
+        "only": "War in Kryta Word of Healing"
+      },
+      {
+        "name": "Recuperation",
+        "only": "War in Kryta Word of Healing"
+      },
+      {
+        "name": "Signet of Binding",
+        "only": "War in Kryta Word of Healing"
+      },
+      {
+        "name": "Union",
+        "only": "War in Kryta Word of Healing"
+      },
+      {
+        "name": "Balanced Stance",
+        "only": "War in Kryta Healing Burst"
+      },
+      {
+        "name": "Shield Bash",
+        "only": "War in Kryta Healing Burst"
+      },
+      {
+        "name": "Cure Hex",
+        "only": "War in Kryta Healing Burst"
+      },
+      {
+        "name": "Healing Burst",
+        "only": "War in Kryta Healing Burst"
+      },
+      {
+        "name": "Heal Other",
+        "only": "War in Kryta Healing Burst"
+      },
+      {
+        "name": "Holy Haste",
+        "only": "War in Kryta Healing Burst"
+      },
+      {
+        "name": "Signet of Rejuvenation",
+        "only": "War in Kryta Healing Burst"
+      },
+      {
+        "name": "Words of Comfort",
+        "only": "War in Kryta Healing Burst"
+      },
+      {
+        "name": "Ethereal Light",
+        "only": "War in Kryta Healer's Boon"
+      },
+      {
+        "name": "Heal Party",
+        "only": "War in Kryta Healer's Boon"
+      },
+      {
+        "name": "Healer's Boon",
+        "only": "War in Kryta Healer's Boon"
+      },
+      {
+        "name": "Healing Whisper",
+        "only": "War in Kryta Healer's Boon"
+      },
+      {
+        "name": "Orison of Healing",
+        "only": "War in Kryta Healer's Boon"
+      },
+      {
+        "name": "Ether Signet",
+        "only": "War in Kryta Healer's Boon"
+      },
+      {
+        "name": "Hex Eater Signet",
+        "only": "War in Kryta Healer's Boon"
+      },
+      {
+        "name": "Castigation Signet",
+        "only": "War in Kryta Ray of Judgment"
+      },
+      {
+        "name": "Ray of Judgment",
+        "only": "War in Kryta Ray of Judgment"
+      },
+      {
+        "name": "Scourge Healing",
+        "only": "War in Kryta Ray of Judgment"
+      },
+      {
+        "name": "Signet of Rage",
+        "only": "War in Kryta Ray of Judgment"
+      },
+      {
+        "name": "Smite",
+        "only": "War in Kryta Ray of Judgment"
+      },
+      {
+        "name": "Armor of Frost",
+        "only": "War in Kryta Ray of Judgment"
+      },
+      {
+        "name": "Steam",
+        "only": "War in Kryta Ray of Judgment"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/White_Mantle_Priest"
+  }
+}

@@ -1,0 +1,90 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Rotting Titan",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Domain of Fear",
+      "North Kryta Province",
+      "Tangle Root"
+    ],
+    "attributes": {
+      "Curses": 13,
+      "Death Magic": 16
+    },
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 123,
+      "cold": 103,
+      "earth": 103,
+      "fire": 83,
+      "lightning": 103,
+      "piercing": 123,
+      "slashing": 123
+    },
+    "weak_to": [
+      "fire"
+    ],
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "note": "With the second profession ritualist.",
+    "skills": [
+      {
+        "name": "Death Nova"
+      },
+      {
+        "name": "Lingering Curse"
+      },
+      {
+        "name": "Parasitic Bond"
+      },
+      {
+        "name": "Rotting Flesh"
+      },
+      {
+        "name": "Well of Suffering"
+      },
+      {
+        "name": "Animate Shambling Horror",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Death Nova",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Discord",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Putrid Bile",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Protective Was Kaolai",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Weapon of Warding",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Smash of the Titans",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Stun Immunity",
+        "only": "during hard mode Titan quests"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Rotting_Titan"
+  }
+}

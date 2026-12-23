@@ -1,0 +1,47 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Drake Broodmother",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [24, null]
+    ],
+    "maps": [
+      "Lakeside County: 1070 AE"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Dragon",
+    "note": "With the second profession monk.",
+    "skills": [
+      {
+        "name": "Light of Dwayna"
+      },
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Breath of Fire"
+      },
+      {
+        "name": "Elemental Attunement"
+      },
+      {
+        "name": "Fireball"
+      },
+      {
+        "name": "Glowing Ice"
+      },
+      {
+        "name": "Ice Spikes"
+      },
+      {
+        "name": "Immolate"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Drake_Broodmother"
+  }
+}

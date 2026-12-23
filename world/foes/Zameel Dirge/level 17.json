@@ -1,0 +1,39 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Zameel Dirge",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [17, 28]
+    ],
+    "maps": [
+      "Divinity Coast",
+      "Majesty's Rest"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Zombie",
+    "weak_to": [
+      "holy"
+    ],
+    "skills": [
+      {
+        "name": "\"I Will Survive!\""
+      },
+      {
+        "name": "Deflect Arrows"
+      },
+      {
+        "name": "Healing Signet"
+      },
+      {
+        "name": "Irresistible Blow"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Zameel_Dirge"
+  }
+}

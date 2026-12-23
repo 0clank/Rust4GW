@@ -1,0 +1,46 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Priest of Menzies",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Great Battle Field",
+      "The Fissure of Woe"
+    ],
+    "attributes": {
+      "Healing Prayers": 15,
+      "Smiting Prayers": 16
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Nightmare",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Heal Area"
+      },
+      {
+        "name": "Healing Breeze"
+      },
+      {
+        "name": "Orison of Healing"
+      },
+      {
+        "name": "Restore Life"
+      },
+      {
+        "name": "Word of Healing"
+      },
+      {
+        "name": "Zealot's Fire"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Priest_of_Menzies"
+  }
+}

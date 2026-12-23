@@ -1,0 +1,24 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Battledepths",
+  "campaign": "Eye of the North",
+  "region": "Depths of Tyria",
+  "type": "Explorable area",
+  "exits": [
+    "Heart of the Shiverpeaks",
+    "Ice Cliff Chasms",
+    "Varajar Fells",
+    "Central Transfer Chamber"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Battledepths",
+  "foes": [
+    {"name": "Chromatic Drake", "levels": [[20, 26]], "file": "Chromatic Drake/level 20.json"},
+    {"name": "Icy Stalagmite", "levels": [[20, 26]], "file": "Icy Stalagmite/level 20.json"},
+    {"name": "Frozen Elemental", "levels": [[24, 26]], "file": "Frozen Elemental/level 24.json"},
+    {"name": "Shattered Elemental", "levels": [[24, 26]], "file": "Shattered Elemental/level 20.json"},
+    {"name": "Avalanche", "levels": [[28, 30]], "file": "Avalanche/level 28.json"},
+    {"name": "Whirling Wisp", "levels": [[20, 26]], "file": "Whirling Wisp/level 20.json"},
+    {"name": "Chilling Wisp", "levels": [[24, 26]], "file": "Chilling Wisp/level 24.json"}
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "White Mantle Justiciar",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [18, 25],
+      [24, 26]
+    ],
+    "maps": [
+      "Kaineng Center",
+      "Perdition Rock",
+      "Riverside Province",
+      "Sanctum Cay",
+      "The Black Curtain",
+      "Thunderhead Keep"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 106,
+      "cold": 86,
+      "earth": 86,
+      "fire": 86,
+      "lightning": 86,
+      "piercing": 106,
+      "slashing": 106
+    },
+    "creature": "Human",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "note": "With the second profession elementalist.",
+    "skills": [
+      {
+        "name": "\"I Will Avenge You!\""
+      },
+      {
+        "name": "\"Watch Yourself!\""
+      },
+      {
+        "name": "Bull's Charge",
+        "only": "hard mode"
+      },
+      {
+        "name": "Executioner's Strike"
+      },
+      {
+        "name": "Galrath Slash"
+      },
+      {
+        "name": "Crude Swing",
+        "only": "during Winds of Change"
+      },
+      {
+        "name": "Lion's Comfort",
+        "only": "during Winds of Change"
+      },
+      {
+        "name": "Mokele Smash",
+        "only": "during Winds of Change"
+      },
+      {
+        "name": "Overbearing Smash",
+        "only": "during Winds of Change"
+      },
+      {
+        "name": "Whirlwind",
+        "only": "during Winds of Change"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/White_Mantle_Justiciar"
+  }
+}

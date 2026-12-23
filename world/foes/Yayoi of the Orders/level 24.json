@@ -1,0 +1,45 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Yayoi of the Orders",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [24, null]
+    ],
+    "maps": [
+      "Sunjiang District (Winds of Change)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "note": "With the second profession paragon.",
+    "skills": [
+      {
+        "name": "Blood of the Aggressor"
+      },
+      {
+        "name": "Mark of Fury"
+      },
+      {
+        "name": "Oppressive Gaze"
+      },
+      {
+        "name": "Order of the Vampire"
+      },
+      {
+        "name": "Merciless Spear"
+      },
+      {
+        "name": "Spear of Lightning"
+      },
+      {
+        "name": "Spear of Redemption"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Yayoi_of_the_Orders"
+  }
+}

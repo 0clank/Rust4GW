@@ -1,0 +1,45 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Smoke Walker",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Burning Forest",
+      "Lake of Fire",
+      "The Fissure of Woe"
+    ],
+    "attributes": {
+      "Healing Prayers": 15
+    },
+    "hard_attributes": {
+      "Healing Prayers": 15
+    },
+    "armor": {
+      "all": 71
+    },
+    "creature": "Rider",
+    "skills": [
+      {
+        "name": "Heal Area"
+      },
+      {
+        "name": "Healing Breeze"
+      },
+      {
+        "name": "Healing Seed"
+      },
+      {
+        "name": "Healing Touch"
+      },
+      {
+        "name": "Mend Condition"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Smoke_Walker"
+  }
+}

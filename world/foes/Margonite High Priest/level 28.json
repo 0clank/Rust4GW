@@ -1,0 +1,46 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Margonite High Priest",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Gate of Madness",
+      "Joko's Domain"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 83
+    },
+    "creature": "Demon",
+    "skills": [
+      {
+        "name": "Aegis"
+      },
+      {
+        "name": "Dismiss Condition"
+      },
+      {
+        "name": "Divine Intervention"
+      },
+      {
+        "name": "Spell Breaker"
+      },
+      {
+        "name": "Watchful Healing"
+      },
+      {
+        "name": "Abaddon's Chosen"
+      },
+      {
+        "name": "Abaddon's Favor"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Margonite_High_Priest"
+  }
+}

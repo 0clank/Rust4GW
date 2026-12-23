@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Enemy Ghostly Hero",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [20, 20]
+    ],
+    "maps": [
+      "Dunes of Despair"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 70
+    },
+    "creature": "Ghost",
+    "fleshy": false,
+    "weak_to": [
+      "holy"
+    ],
+    "note": "With the second profession ranger.",
+    "skills": [
+      {
+        "name": "Cyclone Axe"
+      },
+      {
+        "name": "Natural Resistance"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Enemy_Ghostly_Hero"
+  }
+}

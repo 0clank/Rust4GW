@@ -1,0 +1,73 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Icy Brute",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Mineral Springs",
+      "Tasca's Demise"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 83,
+      "cold": 123,
+      "earth": 83,
+      "fire": 63,
+      "lightning": 83,
+      "piercing": 83,
+      "slashing": 83
+    },
+    "weak_to": [
+      "fire"
+    ],
+    "resists": [
+      "cold"
+    ],
+    "skills": [
+      {
+        "name": "Irresistible Blow"
+      },
+      {
+        "name": "Thrill of Victory"
+      },
+      {
+        "name": "Wild Blow"
+      },
+      {
+        "name": "Backbreaker",
+        "only": "during Defend Droknar's Forge (hard mode)"
+      },
+      {
+        "name": "Bull's Strike",
+        "only": "during Defend Droknar's Forge (hard mode)"
+      },
+      {
+        "name": "Crushing Blow",
+        "only": "during Defend Droknar's Forge (hard mode)"
+      },
+      {
+        "name": "Endure Pain",
+        "only": "during Defend Droknar's Forge (hard mode)"
+      },
+      {
+        "name": "Lion's Comfort",
+        "only": "during Defend Droknar's Forge (hard mode)"
+      },
+      {
+        "name": "Renewing Smash",
+        "only": "during Defend Droknar's Forge (hard mode)"
+      },
+      {
+        "name": "Signet of Strength",
+        "only": "during Defend Droknar's Forge (hard mode)"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Icy_Brute"
+  }
+}

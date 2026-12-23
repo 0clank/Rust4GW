@@ -1,0 +1,25 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Rilohn Refuge",
+  "campaign": "Nightfall",
+  "region": "Kourna",
+  "type": "Cooperative",
+  "source": "https://wiki.guildwars.com/wiki/Rilohn_Refuge",
+  "foes": [
+    {"name": "Steelfang Drake", "levels": [[20, 26]], "file": "Steelfang Drake/level 20.json"},
+    {"name": "Droughtling", "levels": [[24, 26]], "file": "Droughtling/level 24.json"},
+    {"name": "Kournan Guard", "levels": [[20, 26]], "file": "Kournan Guard/level 16.json"},
+    {"name": "Kournan Bowman", "levels": [[20, 26]], "file": "Kournan Bowman/level 16.json"},
+    {"name": "Kournan Priest", "levels": [[20, 26]], "file": "Kournan Priest/level 16.json"},
+    {"name": "Kournan Oppressor", "levels": [[20, 26]], "file": "Kournan Oppressor/level 16.json"},
+    {"name": "Kournan Seer", "levels": [[20, 26]], "file": "Kournan Seer/level 16.json"},
+    {"name": "Kournan Scribe", "levels": [[20, 26]], "file": "Kournan Scribe/level 16.json"},
+    {"name": "Kournan Phalanx", "levels": [[20, 26]], "file": "Kournan Phalanx/level 16.json"},
+    {"name": "Kournan Zealot", "levels": [[20, 26]], "file": "Kournan Zealot/level 16.json"},
+    {"name": "Bladed Veldt Termite", "levels": [[20, 26]], "file": "Bladed Veldt Termite/level 16-20.json"},
+    {"name": "Veldt Beetle Queen", "levels": [[20, 26]], "file": "Veldt Beetle Queen/level 20.json"},
+    {"name": "Veldt Beetle Lance", "levels": [[20, 26]], "file": "Veldt Beetle Lance/level 20.json"},
+    {"name": "The Drought", "levels": [[28, 30]], "boss": true, "file": "The Drought/level 28.json"}
+  ]
+}

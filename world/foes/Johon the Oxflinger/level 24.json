@@ -1,0 +1,44 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Johon the Oxflinger",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Ice Cliff Chasms"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Norn",
+    "skills": [
+      {
+        "name": "Expert Focus"
+      },
+      {
+        "name": "Keen Arrow"
+      },
+      {
+        "name": "Penetrating Attack"
+      },
+      {
+        "name": "Power Shot"
+      },
+      {
+        "name": "Prepared Shot"
+      },
+      {
+        "name": "Rapid Fire"
+      },
+      {
+        "name": "Troll Unguent"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Johon_the_Oxflinger"
+  }
+}

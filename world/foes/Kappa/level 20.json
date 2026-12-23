@@ -1,0 +1,40 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Kappa",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "The Undercity",
+      "The Undercity (Winds of Change)"
+    ],
+    "attributes": {
+      "Water Magic": 14
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Kappa",
+    "skills": [
+      {
+        "name": "Conjure Frost"
+      },
+      {
+        "name": "Enervating Charge"
+      },
+      {
+        "name": "Mind Freeze"
+      },
+      {
+        "name": "Rust"
+      },
+      {
+        "name": "Turtle Shell"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Kappa_(level_20)"
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Wind Rider",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [12, 24],
+      [17, 25],
+      [20, 26]
+    ],
+    "maps": [
+      "Arbor Bay",
+      "Aurora Glade",
+      "Bloodstone Fen",
+      "Magus Stones",
+      "Mamnoon Lagoon",
+      "Sage Lands",
+      "Silverwood",
+      "Tangle Root",
+      "The Falls",
+      "The Wilds",
+      "Verdant Cascades"
+    ],
+    "attributes": {
+      "Domination Magic": 4,
+      "Illusion Magic": 10
+    },
+    "hard_attributes": {
+      "Domination Magic": 6,
+      "Illusion Magic": 13
+    },
+    "armor": {
+      "all": 60
+    },
+    "creature": "Rider",
+    "note": "The armor is that at level 20.",
+    "skills": [
+      {
+        "name": "Arcane Conundrum",
+        "only": "Prophecies; hard mode"
+      },
+      {
+        "name": "Conjure Phantasm",
+        "only": "Prophecies"
+      },
+      {
+        "name": "Cry of Frustration",
+        "only": "Prophecies"
+      },
+      {
+        "name": "Shatter Enchantment",
+        "only": "Prophecies"
+      },
+      {
+        "name": "Conjure Phantasm",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Crippling Anguish",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Cry of Frustration",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Power Spike",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Shame",
+        "only": "Eye of the North"
+      },
+      {
+        "name": "Soothing Images",
+        "only": "Eye of the North"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Wind_Rider"
+  }
+}

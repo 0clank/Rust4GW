@@ -1,0 +1,32 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Gedoss Windcutter",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [16, 28]
+    ],
+    "maps": [
+      "Fahranur, The First City"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Harpy",
+    "skills": [
+      {
+        "name": "\"Shields Up!\""
+      },
+      {
+        "name": "Hamstring"
+      },
+      {
+        "name": "Soldier's Strike"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Gedoss_Windcutter"
+  }
+}

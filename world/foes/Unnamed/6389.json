@@ -32,6 +32,9 @@
           "90": 3
         },
         "noticed_at": {},
+        "attacks": {},
+        "damage": {},
+        "critical_damage": {},
         "skills": {
           "91": {
             "name": "Well of Power",

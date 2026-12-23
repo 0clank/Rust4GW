@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Jonar Stonebender",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Ice Caves of Sorrow"
+    ],
+    "attributes": {
+      "Domination Magic": 14,
+      "Illusion Magic": 16
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Dwarf",
+    "skills": [
+      {
+        "name": "Conjure Phantasm"
+      },
+      {
+        "name": "Crippling Anguish"
+      },
+      {
+        "name": "Ether Feast"
+      },
+      {
+        "name": "Shatter Enchantment"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Jonar_Stonebender"
+  }
+}

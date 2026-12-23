@@ -1,0 +1,52 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Sapphire of Ahdashim",
+    "model": null,
+    "profession": "dervish",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Dasha Vestibule"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 82,
+      "cold": 102,
+      "earth": 82,
+      "fire": 62,
+      "lightning": 82,
+      "piercing": 82,
+      "slashing": 82
+    },
+    "creature": "Elemental",
+    "fleshy": false,
+    "weak_to": [
+      "fire"
+    ],
+    "resists": [
+      "cold"
+    ],
+    "skills": [
+      {
+        "name": "Heart of Holy Flame"
+      },
+      {
+        "name": "Mystic Vigor"
+      },
+      {
+        "name": "Mystic Sweep"
+      },
+      {
+        "name": "Whirling Charge"
+      },
+      {
+        "name": "Zealous Vow"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Sapphire_of_Ahdashim"
+  }
+}

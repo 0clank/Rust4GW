@@ -1,0 +1,53 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Jade Brotherhood Mage",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Bukdek Byway",
+      "Bukdek Byway (Winds of Change)",
+      "Nahpui Quarter",
+      "Pongmei Valley",
+      "Pongmei Valley (Winds of Change)",
+      "Shadow's Passage",
+      "Shadow's Passage (Winds of Change)",
+      "Tahnnakai Temple",
+      "The Undercity",
+      "Wajjun Bazaar",
+      "Xaquang Skyway"
+    ],
+    "attributes": {
+      "Earth Magic": 15
+    },
+    "hard_attributes": {
+      "Earth Magic": 20
+    },
+    "armor": {
+      "all": 60
+    },
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Conjure Flame"
+      },
+      {
+        "name": "Double Dragon"
+      },
+      {
+        "name": "Dragon's Stomp"
+      },
+      {
+        "name": "Ward Against Foes"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Jade_Brotherhood_Mage"
+  }
+}

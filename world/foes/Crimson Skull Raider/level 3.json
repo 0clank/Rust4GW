@@ -1,0 +1,45 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Crimson Skull Raider",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [3, 22]
+    ],
+    "maps": [
+      "Kinya Province",
+      "Kinya Province (Winds of Change)",
+      "Panjiang Peninsula",
+      "Sunqua Vale"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 19,
+      "cold": 49,
+      "earth": 49,
+      "fire": 49,
+      "lightning": 49,
+      "piercing": 19,
+      "slashing": 19
+    },
+    "creature": "Human",
+    "weak_to": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Called Shot"
+      },
+      {
+        "name": "Melandru's Shot",
+        "only": "hard mode"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Crimson_Skull_Raider"
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Hierophant Burntsoul",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Assault on the Stronghold"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Charr",
+    "note": "With the second profession monk.",
+    "skills": [
+      {
+        "name": "Ether Prodigy"
+      },
+      {
+        "name": "Fire Storm"
+      },
+      {
+        "name": "Flare"
+      },
+      {
+        "name": "Meteor Shower"
+      },
+      {
+        "name": "Aegis"
+      },
+      {
+        "name": "Extinguish"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Hierophant_Burntsoul"
+  }
+}

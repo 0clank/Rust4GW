@@ -1,0 +1,96 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Daeman",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [20, 30],
+      [24, 30]
+    ],
+    "maps": [
+      "Aspenwood Gate (Luxon)",
+      "Bai Paasu Reach",
+      "Boreas Seabed",
+      "Breaker Hollow",
+      "Cavalon",
+      "Divine Path",
+      "Eredon Terrace",
+      "Gyala Hatchery",
+      "Harvest Temple",
+      "Imperial Sanctum",
+      "Jade Flats (Luxon)",
+      "Leviathan Pits",
+      "Raisu Palace",
+      "Seafarer's Rest",
+      "The Aurios Mines",
+      "Unwaking Waters (Luxon)",
+      "Zos Shivros Channel"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Broad Head Arrow",
+        "only": "Henchman"
+      },
+      {
+        "name": "Determined Shot",
+        "only": "Henchman"
+      },
+      {
+        "name": "Distracting Shot",
+        "only": "Henchman"
+      },
+      {
+        "name": "Read the Wind",
+        "only": "Henchman"
+      },
+      {
+        "name": "Savage Shot",
+        "only": "Henchman"
+      },
+      {
+        "name": "Troll Unguent",
+        "only": "Henchman"
+      },
+      {
+        "name": "Resurrection Signet",
+        "only": "Henchman"
+      },
+      {
+        "name": "Celestial Stance",
+        "only": "Henchman; Raisu Palace and Imperial Sanctum missions only"
+      },
+      {
+        "name": "Broad Head Arrow",
+        "only": "Boss in Boreas Seabed mission"
+      },
+      {
+        "name": "Choking Gas",
+        "only": "Boss in Boreas Seabed mission"
+      },
+      {
+        "name": "Distracting Shot",
+        "only": "Boss in Boreas Seabed mission"
+      },
+      {
+        "name": "Savage Shot",
+        "only": "Boss in Boreas Seabed mission"
+      },
+      {
+        "name": "Troll Unguent",
+        "only": "Boss in Boreas Seabed mission"
+      },
+      {
+        "name": "Resurrection Signet",
+        "only": "Boss in Boreas Seabed mission"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Daeman"
+  }
+}

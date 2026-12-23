@@ -1,0 +1,58 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Word of Madness",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Depths of Madness",
+      "Domain of Fear",
+      "Domain of Pain",
+      "Domain of Secrets",
+      "Gate of Madness",
+      "Gate of Pain",
+      "Heart of Abaddon",
+      "Nightfallen Garden",
+      "Nightfallen Jahai",
+      "The Shadow Nexus"
+    ],
+    "attributes": {
+      "Smiting Prayers": 16
+    },
+    "hard_attributes": {
+      "Smiting Prayers": 20
+    },
+    "armor": {
+      "all": 83
+    },
+    "creature": "Demon",
+    "skills": [
+      {
+        "name": "Defender's Zeal"
+      },
+      {
+        "name": "Judge's Insight"
+      },
+      {
+        "name": "Reversal of Damage"
+      },
+      {
+        "name": "Scourge Enchantment"
+      },
+      {
+        "name": "Signet of Devotion"
+      },
+      {
+        "name": "Smite Hex"
+      },
+      {
+        "name": "Call to the Torment"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Word_of_Madness"
+  }
+}

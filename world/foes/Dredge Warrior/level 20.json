@@ -1,0 +1,56 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Dredge Warrior",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Raven's Point"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 115,
+      "cold": 95,
+      "earth": 95,
+      "fire": 95,
+      "lightning": 95,
+      "piercing": 115,
+      "slashing": 115
+    },
+    "creature": "Dredge",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Dismember"
+      },
+      {
+        "name": "Executioner's Strike"
+      },
+      {
+        "name": "Grapple"
+      },
+      {
+        "name": "Healing Signet"
+      },
+      {
+        "name": "Keen Chop"
+      },
+      {
+        "name": "Shove"
+      },
+      {
+        "name": "Ceiling Collapse"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Dredge_Warrior"
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Zalo Soulhaunch",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "The Scar"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Centaur",
+    "skills": [
+      {
+        "name": "Animate Bone Fiend"
+      },
+      {
+        "name": "Life Siphon"
+      },
+      {
+        "name": "Shadow Strike"
+      },
+      {
+        "name": "Signet of Agony"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Zalo_Soulhaunch"
+  }
+}

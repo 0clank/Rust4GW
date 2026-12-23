@@ -1,0 +1,43 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Lord Jadoth",
+    "model": null,
+    "profession": "paragon",
+    "levels": [
+      [30, 32]
+    ],
+    "maps": [
+      "City of Torc'qua"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 109
+    },
+    "boss": true,
+    "creature": "Demon",
+    "skills": [
+      {
+        "name": "\"Can't Touch This!\""
+      },
+      {
+        "name": "\"Go for the Eyes!\""
+      },
+      {
+        "name": "Anthem of Guidance"
+      },
+      {
+        "name": "Enraged"
+      },
+      {
+        "name": "Jadoth's Storm of Judgment"
+      },
+      {
+        "name": "Natural Resistance"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Lord_Jadoth"
+  }
+}

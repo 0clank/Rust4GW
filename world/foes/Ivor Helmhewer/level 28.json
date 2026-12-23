@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Ivor Helmhewer",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Sorrow's Furnace"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Dwarf",
+    "skills": [
+      {
+        "name": "Life Attunement"
+      },
+      {
+        "name": "Mark of Protection"
+      },
+      {
+        "name": "Mend Ailment"
+      },
+      {
+        "name": "Orison of Healing"
+      },
+      {
+        "name": "Resurrect"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Ivor_Helmhewer"
+  }
+}

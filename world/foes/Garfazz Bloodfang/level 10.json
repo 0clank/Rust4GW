@@ -1,0 +1,32 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Garfazz Bloodfang",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [10, 27]
+    ],
+    "maps": [
+      "Diessa Lowlands"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Charr",
+    "skills": [
+      {
+        "name": "Faintheartedness"
+      },
+      {
+        "name": "Life Siphon"
+      },
+      {
+        "name": "Mark of Pain"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Garfazz_Bloodfang"
+  }
+}

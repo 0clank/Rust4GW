@@ -1,0 +1,53 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Dune Burrower",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [22, 26]
+    ],
+    "maps": [
+      "Elona Reach",
+      "The Arid Sea",
+      "The Scar"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 76,
+      "cold": 106,
+      "earth": 106,
+      "fire": 106,
+      "lightning": 106,
+      "piercing": 76,
+      "slashing": 76
+    },
+    "creature": "Behemoth",
+    "weak_to": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Healing Spring"
+      },
+      {
+        "name": "Hunter's Shot"
+      },
+      {
+        "name": "Incendiary Arrows",
+        "only": "hard mode"
+      },
+      {
+        "name": "Precision Shot"
+      },
+      {
+        "name": "Serpent's Quickness"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Dune_Burrower"
+  }
+}

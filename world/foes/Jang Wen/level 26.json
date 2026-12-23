@@ -1,0 +1,45 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Jang Wen",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [26, 30]
+    ],
+    "maps": [
+      "Dragon's Throat"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "note": "With the second profession paragon.",
+    "skills": [
+      {
+        "name": "Dual Shot"
+      },
+      {
+        "name": "Glass Arrows"
+      },
+      {
+        "name": "Keen Arrow"
+      },
+      {
+        "name": "Sundering Attack"
+      },
+      {
+        "name": "Whirling Defense"
+      },
+      {
+        "name": "\"Find Their Weakness!\""
+      },
+      {
+        "name": "\"Go for the Eyes!\""
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Jang_Wen"
+  }
+}

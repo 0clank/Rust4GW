@@ -1,0 +1,180 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "White Mantle Enforcer",
+    "model": null,
+    "profession": "assassin",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Aurora Glade (Shadows in the Jungle)",
+      "Beetletun (Rise)",
+      "D'Alessio Seaboard",
+      "Divinity Coast",
+      "Kessex Peak (War in Kryta)",
+      "Majesty's Rest (A Vengeance of Blades)",
+      "Nebo Terrace (War in Kryta)",
+      "Riverside Province",
+      "Scoundrel's Rise (War in Kryta)",
+      "The Battle for Lion's Arch",
+      "The Black Curtain (War in Kryta)",
+      "Twin Serpent Lakes (War in Kryta)",
+      "Watchtower Coast (Auspicious Beginnings)",
+      "Watchtower Coast (War in Kryta)"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Deadly Arts": 16
+    },
+    "armor": {
+      "all": 70
+    },
+    "creature": "Human",
+    "note": "With the second profession warrior or elementalist.",
+    "skills": [
+      {
+        "name": "Plague Touch",
+        "only": "Temple Strike /"
+      },
+      {
+        "name": "Death's Charge",
+        "only": "Temple Strike /"
+      },
+      {
+        "name": "Leaping Mantis Sting",
+        "only": "Temple Strike /"
+      },
+      {
+        "name": "Shroud of Distress",
+        "only": "Temple Strike /"
+      },
+      {
+        "name": "Temple Strike",
+        "only": "Temple Strike /"
+      },
+      {
+        "name": "Twisting Fangs",
+        "only": "Temple Strike /"
+      },
+      {
+        "name": "\"Fear Me!\"",
+        "only": "Dark Apostasy /"
+      },
+      {
+        "name": "Critical Chop",
+        "only": "Dark Apostasy /"
+      },
+      {
+        "name": "Dismember",
+        "only": "Dark Apostasy /"
+      },
+      {
+        "name": "Critical Eye",
+        "only": "Dark Apostasy /"
+      },
+      {
+        "name": "Dark Apostasy",
+        "only": "Dark Apostasy /"
+      },
+      {
+        "name": "Heart of Shadow",
+        "only": "Dark Apostasy /"
+      },
+      {
+        "name": "Way of Perfection",
+        "only": "Dark Apostasy /"
+      },
+      {
+        "name": "Conjure Frost",
+        "only": "Shattering Assault /"
+      },
+      {
+        "name": "Dash",
+        "only": "Shattering Assault /"
+      },
+      {
+        "name": "Disrupting Dagger",
+        "only": "Shattering Assault /"
+      },
+      {
+        "name": "Fox Fangs",
+        "only": "Shattering Assault /"
+      },
+      {
+        "name": "Golden Fox Strike",
+        "only": "Shattering Assault /"
+      },
+      {
+        "name": "Impale",
+        "only": "Shattering Assault /"
+      },
+      {
+        "name": "Shattering Assault",
+        "only": "Shattering Assault /"
+      },
+      {
+        "name": "Epidemic",
+        "only": "Beguiling Haze /"
+      },
+      {
+        "name": "Beguiling Haze",
+        "only": "Beguiling Haze /"
+      },
+      {
+        "name": "Dancing Daggers",
+        "only": "Beguiling Haze /"
+      },
+      {
+        "name": "Entangling Asp",
+        "only": "Beguiling Haze /"
+      },
+      {
+        "name": "Fox Fangs",
+        "only": "Beguiling Haze /"
+      },
+      {
+        "name": "Mantis Touch",
+        "only": "Beguiling Haze /"
+      },
+      {
+        "name": "Signet of Toxic Shock",
+        "only": "Beguiling Haze /"
+      },
+      {
+        "name": "Vampiric Assault",
+        "only": "Beguiling Haze /"
+      },
+      {
+        "name": "Disrupting Accuracy",
+        "only": "Punishing Shot /"
+      },
+      {
+        "name": "Keen Arrow",
+        "only": "Punishing Shot /"
+      },
+      {
+        "name": "Punishing Shot",
+        "only": "Punishing Shot /"
+      },
+      {
+        "name": "Savage Shot",
+        "only": "Punishing Shot /"
+      },
+      {
+        "name": "Critical Eye",
+        "only": "Punishing Shot /"
+      },
+      {
+        "name": "Shadow Refuge",
+        "only": "Punishing Shot /"
+      },
+      {
+        "name": "Way of the Master",
+        "only": "Punishing Shot /"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/White_Mantle_Enforcer"
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Razorfin Fleshrend",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Rhea's Crater",
+      "Rhea's Crater (Winds of Change)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Fish",
+    "skills": [
+      {
+        "name": "Bull's Strike"
+      },
+      {
+        "name": "Cleave"
+      },
+      {
+        "name": "Disrupting Chop"
+      },
+      {
+        "name": "Lacerating Chop"
+      },
+      {
+        "name": "Penetrating Chop"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Razorfin_Fleshrend"
+  }
+}

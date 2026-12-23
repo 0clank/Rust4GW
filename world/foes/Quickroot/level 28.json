@@ -1,0 +1,34 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Quickroot",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Lornar's Pass"
+    ],
+    "attributes": {
+      "Protection Prayers": 16
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Plant",
+    "skills": [
+      {
+        "name": "Life Barrier"
+      },
+      {
+        "name": "Pacifism"
+      },
+      {
+        "name": "Reversal of Fortune"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Quickroot"
+  }
+}

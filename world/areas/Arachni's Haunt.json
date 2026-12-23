@@ -1,0 +1,43 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Arachni's Haunt",
+  "campaign": "Eye of the North",
+  "region": "Depths of Tyria",
+  "type": "Dungeon",
+  "exits": [
+    "Magus Stones"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Arachni's_Haunt",
+  "foes": [
+    {"name": "Spider", "levels": [[14, 24]], "file": "Spider/level 14.json"},
+    {"name": "Needling Lavastrider", "levels": [[20, 26], [24, 26]], "file": "Needling Lavastrider/level 20.json"},
+    {"name": "Venomweaver", "levels": [[24, 26]], "file": "Venomweaver/level 24.json"},
+    {"name": "Lifeweaver", "levels": [[24, 26]], "file": "Lifeweaver/level 24.json"},
+    {"name": "Painweaver", "levels": [[24, 26]], "file": "Painweaver/level 24.json"},
+    {"name": "Bloodweaver", "levels": [[24, 26]], "file": "Bloodweaver/level 24.json"},
+    {"name": "Flame Guardian", "levels": [[20, 26]], "file": "Flame Guardian/level 20.json"},
+    {"name": "Roaring Ether", "levels": [[20, 26]], "file": "Roaring Ether/level 20.json"},
+    {"name": "Burning Spirit", "levels": [[24, 26]], "file": "Burning Spirit/level 20.json"},
+    {"name": "Flowstone Elemental", "levels": [[24, 26]], "file": "Flowstone Elemental/level 20.json"},
+    {"name": "Forge Master", "levels": [[28, 30]], "file": "Forge Master/level 28.json"},
+    {"name": "Cryptwing Incubus", "levels": [[20, 26]], "file": "Cryptwing Incubus/level 20.json"},
+    {"name": "Bloodbath Incubus", "levels": [[20, 26]], "file": "Bloodbath Incubus/level 20.json"},
+    {"name": "Bloodthirst Incubus", "levels": [[20, 26]], "file": "Bloodthirst Incubus/level 20.json"},
+    {"name": "Thorn Beetle Queen", "levels": [[20, 26]], "file": "Thorn Beetle Queen/level 20.json"},
+    {"name": "Ghosteater Beetle", "levels": [[20, 26]], "file": "Ghosteater Beetle/level 20.json"},
+    {"name": "Thorn Beetle", "levels": [[20, 26]], "file": "Thorn Beetle/level 20.json"},
+    {"name": "Aggressive Ooze", "levels": [[20, 26]], "file": "Aggressive Ooze/level 20.json"},
+    {"name": "Ominous Ooze", "levels": [[20, 26]], "file": "Ominous Ooze/level 20.json"},
+    {"name": "Earthbound Ooze", "levels": [[20, 26]], "file": "Earthbound Ooze/level 20.json"},
+    {"name": "Parasitic Growth", "levels": [[15, 25]], "file": "Parasitic Growth/level 15.json"},
+    {"name": "Cave Aloe", "levels": [[20, 26]], "file": "Cave Aloe/level 20.json"},
+    {"name": "Corrupted Aloe", "levels": [[20, 26]], "file": "Corrupted Aloe/level 20.json"},
+    {"name": "Skelk Corrupter", "levels": [[24, 26]], "file": "Skelk Corrupter/level 24.json"},
+    {"name": "Skelk Slasher", "levels": [[24, 26]], "file": "Skelk Slasher/level 24.json"},
+    {"name": "Brood Warden", "levels": [[28, 30]], "boss": true, "file": "Brood Warden/level 28.json"},
+    {"name": "Spider Matriarch", "levels": [[26, 30]], "boss": true, "file": "Spider Matriarch/level 26.json"},
+    {"name": "Lok The Mischievous", "levels": [[28, 30]], "boss": true, "file": "Lok The Mischievous/level 28.json"},
+    {"name": "Arachni", "levels": [[29, 32]], "boss": true, "file": "Arachni/level 29.json"}
+  ]
+}

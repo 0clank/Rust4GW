@@ -1,0 +1,53 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Summit Axe Wielder",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [9, 23]
+    ],
+    "maps": [
+      "Anvil Rock",
+      "Borlis Pass",
+      "Iron Horse Mine",
+      "Lornar's Pass",
+      "The Frost Gate",
+      "Traveler's Vale"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 77,
+      "cold": 57,
+      "earth": 57,
+      "fire": 57,
+      "lightning": 57,
+      "piercing": 77,
+      "slashing": 77
+    },
+    "creature": "Dwarf",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "\"For Great Justice!\""
+      },
+      {
+        "name": "Cleave",
+        "only": "hard mode"
+      },
+      {
+        "name": "Disrupting Chop"
+      },
+      {
+        "name": "Penetrating Blow"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Summit_Axe_Wielder"
+  }
+}

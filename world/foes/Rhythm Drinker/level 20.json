@@ -1,0 +1,36 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Rhythm Drinker",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Melandru's Hope"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Blood Magic": 20
+    },
+    "armor": {},
+    "creature": "Drinker",
+    "skills": [
+      {
+        "name": "Blood Drinker"
+      },
+      {
+        "name": "Parasitic Bond"
+      },
+      {
+        "name": "Vampiric Spirit"
+      },
+      {
+        "name": "Vampiric Swarm"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Rhythm_Drinker"
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Jotun Mindbreaker",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [24, 26],
+      [24, 28],
+      [28, 30]
+    ],
+    "maps": [
+      "Bjora Marches",
+      "Curse of the Nornbear",
+      "Darkrime Delves",
+      "Drakkar Lake",
+      "Frostmaw's Burrows",
+      "Norrhart Domains",
+      "Varajar Fells"
+    ],
+    "attributes": {
+      "Domination Magic": 16,
+      "Inspiration Magic": 12
+    },
+    "hard_attributes": {
+      "Domination Magic": 20,
+      "Inspiration Magic": 16
+    },
+    "armor": {
+      "all": 94
+    },
+    "creature": "Ogre",
+    "note": "The armor is that at level 28.",
+    "skills": [
+      {
+        "name": "Backfire",
+        "only": "level 28"
+      },
+      {
+        "name": "Guilt",
+        "only": "level 28"
+      },
+      {
+        "name": "Hex Eater Signet",
+        "only": "level 28"
+      },
+      {
+        "name": "Power Drain",
+        "only": "level 28"
+      },
+      {
+        "name": "Shame",
+        "only": "level 28"
+      },
+      {
+        "name": "Spirit of Failure",
+        "only": "level 28"
+      },
+      {
+        "name": "Visions of Regret",
+        "only": "level 28"
+      },
+      {
+        "name": "Stun Immunity",
+        "only": "level 28"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Jotun_Mindbreaker"
+  }
+}

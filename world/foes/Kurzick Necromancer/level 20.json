@@ -1,0 +1,42 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Kurzick Necromancer",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Archipelagos",
+      "Fort Aspenwood",
+      "Gyala Hatchery",
+      "Maishang Hills",
+      "Mount Qinkai"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Death Nova",
+        "only": "not in Fort Aspenwood"
+      },
+      {
+        "name": "Defile Enchantments"
+      },
+      {
+        "name": "Plague Signet"
+      },
+      {
+        "name": "Reckless Haste"
+      },
+      {
+        "name": "Rising Bile"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Kurzick_Necromancer"
+  }
+}

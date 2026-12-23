@@ -1,0 +1,91 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Sensali Mesmer",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Jaya Bluffs",
+      "Shing Jea Monastery",
+      "Tsumei Village"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 72
+    },
+    "creature": "Tengu",
+    "note": "With the second profession necromancer.",
+    "skills": [
+      {
+        "name": "Accumulated Pain",
+        "only": "Fevered Dreams"
+      },
+      {
+        "name": "Fevered Dreams",
+        "only": "Fevered Dreams"
+      },
+      {
+        "name": "Fragility",
+        "only": "Fevered Dreams"
+      },
+      {
+        "name": "Shrinking Armor",
+        "only": "Fevered Dreams"
+      },
+      {
+        "name": "Wandering Eye",
+        "only": "Fevered Dreams"
+      },
+      {
+        "name": "Barbed Signet",
+        "only": "Fevered Dreams"
+      },
+      {
+        "name": "Blood of the Aggressor",
+        "only": "Fevered Dreams"
+      },
+      {
+        "name": "Oppressive Gaze",
+        "only": "Fevered Dreams"
+      },
+      {
+        "name": "Cry of Frustration",
+        "only": "Panic"
+      },
+      {
+        "name": "Mistrust",
+        "only": "Panic"
+      },
+      {
+        "name": "Panic",
+        "only": "Panic"
+      },
+      {
+        "name": "Power Drain",
+        "only": "Panic"
+      },
+      {
+        "name": "Shame",
+        "only": "Panic"
+      },
+      {
+        "name": "Unnatural Signet",
+        "only": "Panic"
+      },
+      {
+        "name": "Waste Not, Want Not",
+        "only": "Panic"
+      },
+      {
+        "name": "Wastrel's Worry",
+        "only": "Panic"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Sensali_Mesmer"
+  }
+}

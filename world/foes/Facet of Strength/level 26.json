@@ -1,0 +1,53 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Facet of Strength",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [26, 30]
+    ],
+    "maps": [
+      "The Dragon's Lair"
+    ],
+    "attributes": {
+      "Tactics": 13
+    },
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 117,
+      "cold": 97,
+      "earth": 97,
+      "fire": 97,
+      "lightning": 97,
+      "piercing": 117,
+      "slashing": 117
+    },
+    "boss": true,
+    "creature": "Facet",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Gladiator's Defense"
+      },
+      {
+        "name": "Healing Signet"
+      },
+      {
+        "name": "Power Attack"
+      },
+      {
+        "name": "Wild Blow"
+      },
+      {
+        "name": "Stun Immunity"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Facet_of_Strength"
+  }
+}

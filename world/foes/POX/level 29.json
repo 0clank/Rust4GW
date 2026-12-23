@@ -1,0 +1,47 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "P.O.X.",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [29, null]
+    ],
+    "maps": [
+      "Wajjun Bazaar"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 120
+    },
+    "boss": true,
+    "creature": "Golem",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Bloodstone Slash"
+      },
+      {
+        "name": "Golem Strike"
+      },
+      {
+        "name": "Internal Power Engaged"
+      },
+      {
+        "name": "Reactor Blast"
+      },
+      {
+        "name": "Reactor Blast Timer"
+      },
+      {
+        "name": "Stun Immunity"
+      },
+      {
+        "name": "Target Acquisition"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/P.O.X."
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Shiro'ken Assassin",
+    "model": null,
+    "profession": "assassin",
+    "levels": [
+      [24, 30],
+      [28, 30]
+    ],
+    "maps": [
+      "Domain of Fear",
+      "Domain of Secrets",
+      "Gate of Madness",
+      "Raisu Palace",
+      "Sunjiang District",
+      "Sunjiang District (Winds of Change)",
+      "Unwaking Waters",
+      "Vizunah Square"
+    ],
+    "attributes": {
+      "Deadly Arts": 3
+    },
+    "hard_attributes": {
+      "Deadly Arts": 18
+    },
+    "armor": {
+      "all": 94
+    },
+    "creature": "Shiro'ken",
+    "note": "The armor is that at level 28.",
+    "skills": [
+      {
+        "name": "Disrupting Stab",
+        "only": "Factions"
+      },
+      {
+        "name": "Shadow Refuge",
+        "only": "Factions"
+      },
+      {
+        "name": "Shroud of Silence",
+        "only": "Factions"
+      },
+      {
+        "name": "Twisting Fangs",
+        "only": "Factions"
+      },
+      {
+        "name": "Wild Strike",
+        "only": "Factions"
+      },
+      {
+        "name": "Song of the Mists",
+        "only": "Factions"
+      },
+      {
+        "name": "Jagged Strike",
+        "only": "Nightfall"
+      },
+      {
+        "name": "Malicious Strike",
+        "only": "Nightfall"
+      },
+      {
+        "name": "Shadow Refuge",
+        "only": "Nightfall"
+      },
+      {
+        "name": "Shattering Assault",
+        "only": "Nightfall"
+      },
+      {
+        "name": "Wild Strike",
+        "only": "Nightfall"
+      },
+      {
+        "name": "Song of the Mists",
+        "only": "Nightfall"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Shiro'ken_Assassin"
+  }
+}

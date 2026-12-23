@@ -1,0 +1,52 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "R.O.X.",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [29, 29]
+    ],
+    "maps": [
+      "Deactivating R.O.X."
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 121,
+      "cold": 80,
+      "earth": 80,
+      "fire": 80,
+      "lightning": 80,
+      "piercing": 121,
+      "slashing": 121
+    },
+    "boss": true,
+    "creature": "Golem",
+    "fleshy": false,
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Cyclone Axe"
+      },
+      {
+        "name": "Furious Axe"
+      },
+      {
+        "name": "Triple Chop"
+      },
+      {
+        "name": "Golem Strike"
+      },
+      {
+        "name": "Stun Immunity"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/R.O.X."
+  }
+}

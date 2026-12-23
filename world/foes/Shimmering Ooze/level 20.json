@@ -1,0 +1,68 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Shimmering Ooze",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Heart of the Shiverpeaks",
+      "Ooze Pit",
+      "Rragar's Menagerie",
+      "Sepulchre of Dragrimmar",
+      "Vloxen Excavations"
+    ],
+    "attributes": {
+      "Domination Magic": 15
+    },
+    "hard_attributes": {
+      "Domination Magic": 20
+    },
+    "armor": {
+      "blunt": 80,
+      "cold": 60,
+      "earth": 60,
+      "fire": 60,
+      "lightning": 60,
+      "piercing": 80,
+      "slashing": 80
+    },
+    "creature": "Jelly",
+    "fleshy": false,
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Auspicious Incantation"
+      },
+      {
+        "name": "Channeling"
+      },
+      {
+        "name": "Energy Burn"
+      },
+      {
+        "name": "Energy Surge"
+      },
+      {
+        "name": "Power Spike"
+      },
+      {
+        "name": "Spiritual Pain"
+      },
+      {
+        "name": "Ooze Combination"
+      },
+      {
+        "name": "Ooze Division"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Shimmering_Ooze"
+  }
+}

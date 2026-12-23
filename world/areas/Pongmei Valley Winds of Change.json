@@ -1,0 +1,43 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Pongmei Valley (Winds of Change)",
+  "region": "Factions : Kaineng City",
+  "type": "Explorable area",
+  "vanquish": 124,
+  "exits": [
+    "Boreas Seabed",
+    "Maatu Keep",
+    "Sunjiang District",
+    "Tanglewood Copse"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Pongmei_Valley_(Winds_of_Change)",
+  "foes": [
+    {"name": "Am Fah Warrior", "levels": [[24, 26]], "file": "Am Fah Warrior/level 24.json"},
+    {"name": "Am Fah Ranger", "levels": [[24, 26]], "file": "Am Fah Ranger/level 24.json"},
+    {"name": "Am Fah Monk", "levels": [[24, 26]], "file": "Am Fah Monk/level 24.json"},
+    {"name": "Am Fah Healer", "levels": [[24, 26]], "file": "Am Fah Healer/level 20.json"},
+    {"name": "Am Fah Necromancer", "levels": [[24, 26]], "file": "Am Fah Necromancer/level 20.json"},
+    {"name": "Am Fah Mesmer", "levels": [[24, 26]], "file": "Am Fah Mesmer/level 24.json"},
+    {"name": "Am Fah Elementalist", "levels": [[24, 26]], "file": "Am Fah Elementalist/level 24.json"},
+    {"name": "Am Fah Assassin", "levels": [[24, 26]], "file": "Am Fah Assassin/level 20.json"},
+    {"name": "Am Fah Ritualist", "levels": [[24, 26]], "file": "Am Fah Ritualist/level 24.json"},
+    {"name": "Jade Brotherhood Knight", "levels": [[20, 26]], "file": "Jade Brotherhood Knight/level 20.json"},
+    {"name": "Jade Brotherhood Mesmer", "levels": [[20, 26]], "file": "Jade Brotherhood Mesmer/level 20.json"},
+    {"name": "Jade Brotherhood Mage", "levels": [[20, 26]], "file": "Jade Brotherhood Mage/level 20.json"},
+    {"name": "Jade Brotherhood Ritualist", "levels": [[20, 26]], "file": "Jade Brotherhood Ritualist/level 20.json"},
+    {"name": "Stone Scale Kirin", "levels": [[23, 26]], "file": "Stone Scale Kirin/level 23.json"},
+    {"name": "Undergrowth", "levels": [[23, 26]], "file": "Undergrowth/level 23.json"},
+    {"name": "Island Guardian", "levels": [[28, 30]], "file": "Island Guardian/level 28.json"},
+    {"name": "Dragon Moss", "levels": [[24, 26]], "file": "Dragon Moss/level 24.json"},
+    {"name": "Rot Wallow", "levels": [[24, 26]], "file": "Rot Wallow/level 24.json"},
+    {"name": "Warden of the Leaf", "levels": [[19, 25]], "file": "Warden of the Leaf/level 19.json"},
+    {"name": "Yeti", "levels": [[24, 26]], "file": "Yeti/level 24 warrior.json"},
+    {"name": "Yeti", "levels": [[24, 26]], "file": "Yeti/level 24.json"},
+    {"name": "Yeti", "levels": [[24, 26]], "file": "Yeti/level 24 ritualist.json"},
+    {"name": "Meynsang the Sadistic", "levels": [[24, 30]], "boss": true, "file": "Meynsang the Sadistic/level 24.json"},
+    {"name": "Xuekao, the Deceptive", "levels": [[24, 30]], "boss": true, "file": "Xuekao the Deceptive/level 24.json"},
+    {"name": "Uris Tong of Ash", "levels": [[26, 30]], "boss": true, "file": "Uris Tong of Ash/level 26.json"},
+    {"name": "Arrahhsh Mountainclub", "levels": [[28, 30]], "boss": true, "file": "Arrahhsh Mountainclub/level 28.json"}
+  ]
+}

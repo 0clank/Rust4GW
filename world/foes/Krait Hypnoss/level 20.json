@@ -1,0 +1,51 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Krait Hypnoss",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [20, 26],
+      [21, 26],
+      [22, 26],
+      [23, 26]
+    ],
+    "maps": [
+      "Arbor Bay",
+      "Magus Stones"
+    ],
+    "attributes": {
+      "Illusion Magic": 20
+    },
+    "hard_attributes": {
+      "Illusion Magic": 20
+    },
+    "armor": {
+      "all": 60
+    },
+    "creature": "Krait",
+    "note": "The armor is that at level 20.",
+    "skills": [
+      {
+        "name": "Accumulated Pain"
+      },
+      {
+        "name": "Clumsiness"
+      },
+      {
+        "name": "Frustration"
+      },
+      {
+        "name": "Power Drain"
+      },
+      {
+        "name": "Power Leech"
+      },
+      {
+        "name": "Sum of All Fears"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Krait_Hypnoss"
+  }
+}

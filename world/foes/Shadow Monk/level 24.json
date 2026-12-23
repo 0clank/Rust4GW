@@ -1,0 +1,87 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Shadow Monk",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Depths of Madness",
+      "Domain of Pain",
+      "Domain of Secrets",
+      "Great Battle Field",
+      "Heart of Abaddon",
+      "Nightfallen Garden",
+      "Temple of War",
+      "The Fissure of Woe",
+      "Tower of Courage (landmark)",
+      "Tower of Strength (landmark)"
+    ],
+    "attributes": {
+      "Healing Prayers": 15,
+      "Smiting Prayers": 15
+    },
+    "hard_attributes": {
+      "Healing Prayers": 15
+    },
+    "armor": {
+      "all": 71
+    },
+    "creature": "Nightmare",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Heal Area",
+        "only": "Fissure of Woe"
+      },
+      {
+        "name": "Healing Breeze",
+        "only": "Fissure of Woe"
+      },
+      {
+        "name": "Orison of Healing",
+        "only": "Fissure of Woe"
+      },
+      {
+        "name": "Restore Life",
+        "only": "Fissure of Woe"
+      },
+      {
+        "name": "Word of Healing",
+        "only": "Fissure of Woe"
+      },
+      {
+        "name": "Zealot's Fire",
+        "only": "Fissure of Woe"
+      },
+      {
+        "name": "Healing Ring",
+        "only": "Realm of Torment"
+      },
+      {
+        "name": "Healing Breeze",
+        "only": "Realm of Torment"
+      },
+      {
+        "name": "Orison of Healing",
+        "only": "Realm of Torment"
+      },
+      {
+        "name": "Renew Life",
+        "only": "Realm of Torment"
+      },
+      {
+        "name": "Word of Healing",
+        "only": "Realm of Torment"
+      },
+      {
+        "name": "Zealot's Fire",
+        "only": "Realm of Torment"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Shadow_Monk"
+  }
+}

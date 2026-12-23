@@ -1,0 +1,191 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Afflicted Necromancer",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [14, 24],
+      [20, 26],
+      [24, 26],
+      [26, 26]
+    ],
+    "maps": [
+      "Bukdek Byway",
+      "Dragon's Throat",
+      "Gyala Hatchery",
+      "Haiju Lagoon",
+      "Jaya Bluffs",
+      "Minister Cho's Estate",
+      "Morostav Trail",
+      "Pongmei Valley",
+      "Rhea's Crater",
+      "Shadow's Passage",
+      "Shenzun Tunnels",
+      "Silent Surf",
+      "Sunjiang District",
+      "Tahnnakai Temple",
+      "The Eternal Grove",
+      "The Undercity",
+      "The Undercity (Winds of Change)",
+      "Unwaking Waters",
+      "Vizunah Square",
+      "Zen Daijun"
+    ],
+    "attributes": {
+      "Blood Magic": 12,
+      "Curses": 0,
+      "Death Magic": 15,
+      "Soul Reaping": 17
+    },
+    "hard_attributes": {
+      "Curses": 17,
+      "Death Magic": 20
+    },
+    "armor": {
+      "all": 60
+    },
+    "creature": "Afflicted",
+    "note": "With the second profession ritualist or monk. The armor is that at level 20.",
+    "skills": [
+      {
+        "name": "Bitter Chill",
+        "only": "level 14"
+      },
+      {
+        "name": "Blood Drinker",
+        "only": "level 14"
+      },
+      {
+        "name": "Order of Apostasy",
+        "only": "level 14; hard mode"
+      },
+      {
+        "name": "Vile Miasma",
+        "only": "level 14"
+      },
+      {
+        "name": "Afflicted Soul Explosion",
+        "only": "level 14"
+      },
+      {
+        "name": "Bitter Chill",
+        "only": "level 20"
+      },
+      {
+        "name": "Blood Drinker",
+        "only": "level 20"
+      },
+      {
+        "name": "Jaundiced Gaze",
+        "only": "level 20"
+      },
+      {
+        "name": "Order of Apostasy",
+        "only": "level 20"
+      },
+      {
+        "name": "Vile Miasma",
+        "only": "level 20"
+      },
+      {
+        "name": "Afflicted Soul Explosion",
+        "only": "level 20"
+      },
+      {
+        "name": "Bitter Chill",
+        "only": "level 24"
+      },
+      {
+        "name": "Blood Drinker",
+        "only": "level 24"
+      },
+      {
+        "name": "Jaundiced Gaze",
+        "only": "level 24"
+      },
+      {
+        "name": "Life Siphon",
+        "only": "level 24"
+      },
+      {
+        "name": "Order of Apostasy",
+        "only": "level 24"
+      },
+      {
+        "name": "Vile Miasma",
+        "only": "level 24"
+      },
+      {
+        "name": "Afflicted Soul Explosion",
+        "only": "level 24"
+      },
+      {
+        "name": "Aegis",
+        "only": "Aura of the Lich"
+      },
+      {
+        "name": "Protective Spirit",
+        "only": "Aura of the Lich"
+      },
+      {
+        "name": "Shield of Absorption",
+        "only": "Aura of the Lich"
+      },
+      {
+        "name": "Aura of the Lich",
+        "only": "Aura of the Lich"
+      },
+      {
+        "name": "Death Nova",
+        "only": "Aura of the Lich"
+      },
+      {
+        "name": "Masochism",
+        "only": "Aura of the Lich"
+      },
+      {
+        "name": "Putrid Bile",
+        "only": "Aura of the Lich"
+      },
+      {
+        "name": "Dark Soul Explosion",
+        "only": "Aura of the Lich"
+      },
+      {
+        "name": "Animate Shambling Horror",
+        "only": "Discord"
+      },
+      {
+        "name": "Death Nova",
+        "only": "Discord"
+      },
+      {
+        "name": "Discord",
+        "only": "Discord"
+      },
+      {
+        "name": "Soul Barbs",
+        "only": "Discord"
+      },
+      {
+        "name": "Verata's Aura",
+        "only": "Discord"
+      },
+      {
+        "name": "Weapon of Warding",
+        "only": "Discord"
+      },
+      {
+        "name": "Protective Was Kaolai",
+        "only": "Discord"
+      },
+      {
+        "name": "Dark Soul Explosion",
+        "only": "Discord"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Afflicted_Necromancer"
+  }
+}

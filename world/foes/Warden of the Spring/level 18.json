@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Warden of the Spring",
+    "model": null,
+    "profession": "ritualist",
+    "levels": [
+      [18, 25]
+    ],
+    "maps": [
+      "Arborstone",
+      "Ferndale"
+    ],
+    "attributes": {
+      "Channeling Magic": 8
+    },
+    "hard_attributes": {
+      "Channeling Magic": 18
+    },
+    "armor": {
+      "all": 54
+    },
+    "creature": "Warden",
+    "skills": [
+      {
+        "name": "Spirit Light"
+      },
+      {
+        "name": "Splinter Weapon"
+      },
+      {
+        "name": "Wielder's Boon"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Warden_of_the_Spring"
+  }
+}

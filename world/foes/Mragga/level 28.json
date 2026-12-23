@@ -1,0 +1,37 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Mragga",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Frozen Forest"
+    ],
+    "attributes": {
+      "Blood Magic": 15
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Demon",
+    "skills": [
+      {
+        "name": "Grenth's Balance"
+      },
+      {
+        "name": "Life Siphon"
+      },
+      {
+        "name": "Unholy Feast"
+      },
+      {
+        "name": "Vampiric Gaze"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Mragga"
+  }
+}

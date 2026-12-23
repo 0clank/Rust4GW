@@ -1,0 +1,84 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Fist of the Titans",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [24, 26],
+      [28, 30]
+    ],
+    "maps": [
+      "Dragon's Gullet",
+      "Eastern Frontier",
+      "Gate of Madness",
+      "Hell's Precipice"
+    ],
+    "attributes": {
+      "Tactics": 14
+    },
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 123,
+      "cold": 83,
+      "earth": 103,
+      "fire": 143,
+      "lightning": 103,
+      "piercing": 123,
+      "slashing": 123
+    },
+    "weak_to": [
+      "cold",
+      "earth",
+      "lightning"
+    ],
+    "resists": [
+      "fire"
+    ],
+    "note": "With the second profession assassin. The armor is that at level 28.",
+    "skills": [
+      {
+        "name": "Deadly Riposte"
+      },
+      {
+        "name": "Final Thrust"
+      },
+      {
+        "name": "Healing Signet"
+      },
+      {
+        "name": "Hundred Blades"
+      },
+      {
+        "name": "Barbarous Slice",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Galrath Slash",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Hundred Blades",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Silverwing Slash",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Sun and Moon Slash",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Death's Charge",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Shadow Refuge",
+        "only": "during hard mode Titan quests"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Fist_of_the_Titans"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Zen Daijun",
+  "campaign": "Factions",
+  "region": "Shing Jea Island",
+  "type": "Cooperative",
+  "source": "https://wiki.guildwars.com/wiki/Zen_Daijun",
+  "foes": [
+    {"name": "Afflicted Ravager", "levels": [[11, 24]], "file": "Afflicted Ravager/level 11.json"},
+    {"name": "Afflicted Warrior", "levels": [[14, 24]], "file": "Afflicted Warrior/level 14.json"},
+    {"name": "Afflicted Ranger", "levels": [[14, 24]], "file": "Afflicted Ranger/level 14.json"},
+    {"name": "Afflicted Bull", "levels": [[13, 24]], "file": "Afflicted Bull/level 13.json"},
+    {"name": "Afflicted Monk", "levels": [[14, 24]], "file": "Afflicted Monk/level 14.json"},
+    {"name": "Afflicted Necromancer", "levels": [[14, 24]], "file": "Afflicted Necromancer/level 14.json"},
+    {"name": "Afflicted Mesmer", "levels": [[10, 24]], "file": "Afflicted Mesmer/level 10.json"},
+    {"name": "Afflicted Elementalist", "levels": [[10, 24]], "file": "Afflicted Elementalist/level 10.json"},
+    {"name": "Afflicted Assassin", "levels": [[14, 24]], "file": "Afflicted Assassin/level 14.json"},
+    {"name": "Afflicted Ritualist", "levels": [[12, 24]], "file": "Afflicted Ritualist/level 12.json"},
+    {"name": "Mantid Queen", "levels": [[11, 24]], "file": "Mantid Queen/level 11.json"},
+    {"name": "Mantid Destroyer", "levels": [[11, 24]], "file": "Mantid Destroyer/level 11.json"},
+    {"name": "Afflicted Farmer Xeng Jo", "levels": [[16, 28]], "boss": true, "file": "Afflicted Farmer Xeng Jo/level 16.json"},
+    {"name": "The Afflicted Xai", "levels": [[16, 28]], "boss": true, "file": "The Afflicted Xai/level 16.json"},
+    {"name": "The Afflicted Kana", "levels": [[18, 28]], "boss": true, "file": "The Afflicted Kana/level 18.json"},
+    {"name": "Afflicted Yijo", "levels": [[18, 28]], "boss": true, "file": "Afflicted Yijo/level 18.json"}
+  ]
+}

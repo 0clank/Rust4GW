@@ -1,0 +1,31 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Corrupted Root",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Turai's Procession"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Plant",
+    "skills": [
+      {
+        "name": "Barrage"
+      },
+      {
+        "name": "Choking Gas"
+      },
+      {
+        "name": "Corrupted Strength"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Corrupted_Root"
+  }
+}

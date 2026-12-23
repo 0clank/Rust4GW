@@ -1,0 +1,52 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Losaru Windcaster",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Skyward Reach",
+      "The Scar"
+    ],
+    "attributes": {
+      "Domination Magic": 15
+    },
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 50,
+      "cold": 70,
+      "earth": 50,
+      "fire": 50,
+      "lightning": 50,
+      "piercing": 50,
+      "slashing": 50
+    },
+    "creature": "Centaur",
+    "resists": [
+      "cold"
+    ],
+    "skills": [
+      {
+        "name": "Backfire"
+      },
+      {
+        "name": "Chaos Storm"
+      },
+      {
+        "name": "Diversion"
+      },
+      {
+        "name": "Mantra of Lightning"
+      },
+      {
+        "name": "Panic",
+        "only": "hard mode"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Losaru_Windcaster"
+  }
+}

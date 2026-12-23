@@ -1,0 +1,46 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Charr Fire Caller",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [5, 23],
+      [6, 23],
+      [10, null],
+      [12, null],
+      [14, null]
+    ],
+    "maps": [
+      "Diessa Lowlands",
+      "Eastern Frontier",
+      "Forsaken Tunnels",
+      "Fort Ranik",
+      "Ruins of Surmia",
+      "The Breach"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 20
+    },
+    "note": "The armor is that at level 6.",
+    "skills": [
+      {
+        "name": "Conjure Flame"
+      },
+      {
+        "name": "Flare"
+      },
+      {
+        "name": "Lava Font"
+      },
+      {
+        "name": "Meteor Shower",
+        "only": "hard mode"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Charr_Fire_Caller"
+  }
+}

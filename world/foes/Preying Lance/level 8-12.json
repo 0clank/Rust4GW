@@ -13,16 +13,17 @@
       "Cliffs of Dohjok",
       "Fahranur, The First City",
       "Issnur Isles",
+      "Jokanur Diggings",
       "Lahtenda Bog",
       "Plains of Jarin",
-      "Zehlon Reach",
-      "Jokanur Diggings"
+      "Zehlon Reach"
     ],
     "attributes": {},
     "hard_attributes": {},
     "armor": {
       "all": 46
     },
+    "creature": "Insect",
     "skills": [
       {
         "name": "Anthem of Envy",

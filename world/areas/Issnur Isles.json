@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Issnur Isles",
+  "campaign": "Nightfall",
+  "region": "Istan",
+  "type": "Explorable area",
+  "vanquish": 350,
+  "exits": [
+    "Beknur Harbor",
+    "Kodlonu Hamlet"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Issnur_Isles",
+  "foes": [
+    {"name": "Stalking Nephila", "levels": [[15, 25]], "file": "Stalking Nephila/level 2.json"},
+    {"name": "Irontooth Drake", "levels": [[10, 24]], "file": "Irontooth Drake/level 10.json"},
+    {"name": "Corsair Thug", "levels": [[10, 24]], "file": "Corsair Thug/level 10.json"},
+    {"name": "Corsair Lookout", "levels": [[11, 24]], "file": "Corsair Lookout/level 11.json"},
+    {"name": "Corsair Medic", "levels": [[9, 23]], "file": "Corsair Medic/level 9.json"},
+    {"name": "Corsair Flogger", "levels": [[10, 24]], "file": "Corsair Flogger/level 10.json"},
+    {"name": "Corsair Seer", "levels": [[10, 24]], "file": "Corsair Seer/level 10.json"},
+    {"name": "Corsair Reef Finder", "levels": [[11, 24]], "file": "Corsair Reef Finder/level 11.json"},
+    {"name": "Corsair Captain", "levels": [[10, 24]], "file": "Corsair Captain/level 10.json"},
+    {"name": "Corsair Marauder", "levels": [[9, 23]], "file": "Corsair Marauder/level 9.json"},
+    {"name": "Bladed Termite", "levels": [[14, 24]], "file": "Bladed Termite/level 7-14.json"},
+    {"name": "Grub Lance", "levels": [[8, 23], [14, 23]], "file": "Grub Lance/level 8-12-14.json"},
+    {"name": "Preying Lance", "levels": [[8, 23]], "file": "Preying Lance/level 8-12.json"},
+    {"name": "Fanged Iboga", "levels": [[10, 24]], "file": "Fanged Iboga/level 1.json"},
+    {"name": "Stormseed Jacaranda", "levels": [[10, 24]], "file": "Stormseed Jacaranda/level 1.json"},
+    {"name": "Ridgeback Skale", "levels": [[13, 24]], "file": "Ridgeback Skale/level 2.json"},
+    {"name": "Skale Blighter", "levels": [[13, 24]], "file": "Skale Blighter/level 4.json"},
+    {"name": "Frigid Skale", "levels": [[14, 24]], "file": "Frigid Skale/level 6.json"},
+    {"name": "Skale Lasher", "levels": [[15, 25]], "file": "Skale Lasher/level 2.json"},
+    {"name": "Ensign Lumi", "levels": [[19, 29]], "boss": true, "file": "Ensign Lumi/level 19.json"},
+    {"name": "Ensign Charehli", "levels": [[14, 28]], "boss": true, "file": "Ensign Charehli/level 14.json"},
+    {"name": "Lonolun Waterwalker", "levels": [[17, 28]], "boss": true, "file": "Lonolun Waterwalker/level 17.json"}
+  ]
+}

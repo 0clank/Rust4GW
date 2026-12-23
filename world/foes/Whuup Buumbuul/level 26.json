@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Whuup Buumbuul",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [26, 30]
+    ],
+    "maps": [
+      "Snake Dance",
+      "Talus Chute"
+    ],
+    "attributes": {
+      "Wilderness Survival": 0
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Troll",
+    "skills": [
+      {
+        "name": "Escape"
+      },
+      {
+        "name": "Frozen Soil"
+      },
+      {
+        "name": "Troll Unguent"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Whuup_Buumbuul"
+  }
+}

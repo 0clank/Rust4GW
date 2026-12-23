@@ -1,0 +1,100 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Seaguard Hala",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [20, 30],
+      [24, 30]
+    ],
+    "maps": [
+      "Aspenwood Gate (Luxon)",
+      "Bai Paasu Reach",
+      "Boreas Seabed",
+      "Breaker Hollow",
+      "Cavalon",
+      "Divine Path",
+      "Eredon Terrace",
+      "Gyala Hatchery",
+      "Harvest Temple",
+      "Imperial Sanctum",
+      "Jade Flats (Luxon)",
+      "Leviathan Pits",
+      "Raisu Palace",
+      "Seafarer's Rest",
+      "The Aurios Mines",
+      "Unwaking Waters (Luxon)",
+      "Zos Shivros Channel"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Accumulated Pain",
+        "only": "Henchman"
+      },
+      {
+        "name": "Conjure Phantasm",
+        "only": "Henchman"
+      },
+      {
+        "name": "Ether Feast",
+        "only": "Henchman"
+      },
+      {
+        "name": "Images of Remorse",
+        "only": "Henchman"
+      },
+      {
+        "name": "Power Drain",
+        "only": "Henchman"
+      },
+      {
+        "name": "Shared Burden",
+        "only": "Henchman"
+      },
+      {
+        "name": "Celestial Haste",
+        "only": "Henchman; Raisu Palace and Imperial Sanctum missions only"
+      },
+      {
+        "name": "Resurrection Signet",
+        "only": "Henchman"
+      },
+      {
+        "name": "Accumulated Pain",
+        "only": "Boss in Boreas Seabed mission"
+      },
+      {
+        "name": "Clumsiness",
+        "only": "Boss in Boreas Seabed mission"
+      },
+      {
+        "name": "Conjure Phantasm",
+        "only": "Boss in Boreas Seabed mission"
+      },
+      {
+        "name": "Ether Feast",
+        "only": "Boss in Boreas Seabed mission"
+      },
+      {
+        "name": "Hex Eater Signet",
+        "only": "Boss in Boreas Seabed mission"
+      },
+      {
+        "name": "Power Leech",
+        "only": "Boss in Boreas Seabed mission"
+      },
+      {
+        "name": "Resurrection Signet",
+        "only": "Boss in Boreas Seabed mission"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Seaguard_Hala"
+  }
+}

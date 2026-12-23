@@ -1,0 +1,41 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Tonfor Copperblood",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Lornar's Pass"
+    ],
+    "attributes": {
+      "Blood Magic": 16,
+      "Death Magic": 12
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Dwarf",
+    "skills": [
+      {
+        "name": "Animate Bone Fiend"
+      },
+      {
+        "name": "Life Siphon"
+      },
+      {
+        "name": "Offering of Blood"
+      },
+      {
+        "name": "Plague Touch"
+      },
+      {
+        "name": "Taste of Death"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Tonfor_Copperblood"
+  }
+}

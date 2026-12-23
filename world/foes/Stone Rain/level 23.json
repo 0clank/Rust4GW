@@ -1,0 +1,49 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Stone Rain",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [23, 26]
+    ],
+    "maps": [
+      "Arborstone",
+      "Morostav Trail",
+      "Morostav Trail (Winds of Change)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 69,
+      "cold": 69,
+      "earth": 109,
+      "fire": 109,
+      "lightning": 109,
+      "piercing": 109,
+      "slashing": 109
+    },
+    "creature": "Elemental",
+    "fleshy": false,
+    "weak_to": [
+      "blunt",
+      "cold"
+    ],
+    "skills": [
+      {
+        "name": "Gale"
+      },
+      {
+        "name": "Shockwave"
+      },
+      {
+        "name": "Stone Daggers"
+      },
+      {
+        "name": "Teinai's Wind"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Stone_Rain"
+  }
+}

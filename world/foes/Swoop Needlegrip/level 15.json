@@ -1,0 +1,43 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Swoop Needlegrip",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [15, 28]
+    ],
+    "maps": [
+      "North Kryta Province"
+    ],
+    "attributes": {
+      "Smiting Prayers": 13
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Tengu",
+    "skills": [
+      {
+        "name": "Healing Breeze"
+      },
+      {
+        "name": "Holy Strike"
+      },
+      {
+        "name": "Mend Ailment"
+      },
+      {
+        "name": "Purge Conditions"
+      },
+      {
+        "name": "Smite"
+      },
+      {
+        "name": "Vigorous Spirit"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Swoop_Needlegrip"
+  }
+}

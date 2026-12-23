@@ -1,0 +1,27 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "The Blasphemy",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [27, 32]
+    ],
+    "maps": [
+      "Grand Court of Sebelkeh"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 78
+    },
+    "creature": "Demon",
+    "skills": [
+      {
+        "name": "Summon Torment"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/The_Blasphemy"
+  }
+}

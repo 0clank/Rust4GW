@@ -1,0 +1,71 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Kournan Phalanx",
+    "model": null,
+    "profession": "paragon",
+    "levels": [
+      [16, 25],
+      [20, 26]
+    ],
+    "maps": [
+      "Arkjok Ward",
+      "Bahdok Caverns",
+      "Cliffs of Dohjok",
+      "Consulate Docks",
+      "Dejarin Estate",
+      "Forum Highlands",
+      "Jahai Bluffs",
+      "Kilroy's Punchout Tournament",
+      "Kodonur Crossroads",
+      "Marga Coast",
+      "Pogahn Passage",
+      "Rilohn Refuge",
+      "Sunward Marches",
+      "The Floodplain of Mahnkelon",
+      "Turai's Procession",
+      "Vehtendi Valley",
+      "Venta Cemetery",
+      "Yatendi Canyons"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 95
+    },
+    "creature": "Human",
+    "note": "The armor is that at level 20.",
+    "skills": [
+      {
+        "name": "\"Stand Your Ground!\"",
+        "only": "level 16"
+      },
+      {
+        "name": "Mighty Throw",
+        "only": "level 16"
+      },
+      {
+        "name": "\"Never Surrender!\"",
+        "only": "level 20 and above"
+      },
+      {
+        "name": "\"Stand Your Ground!\"",
+        "only": "level 20 and above"
+      },
+      {
+        "name": "Cautery Signet",
+        "only": "level 20 and above"
+      },
+      {
+        "name": "Mighty Throw",
+        "only": "level 20 and above"
+      },
+      {
+        "name": "Wild Throw",
+        "only": "level 20 and above"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Kournan_Phalanx"
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Corsair Bosun",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [7, 23],
+      [15, 25]
+    ],
+    "maps": [
+      "Barbarous Shore",
+      "Blacktide Den",
+      "Cliffs of Dohjok",
+      "Lahtenda Bog",
+      "Mehtani Keys",
+      "Zehlon Reach"
+    ],
+    "attributes": {
+      "Smiting Prayers": 13
+    },
+    "hard_attributes": {
+      "Smiting Prayers": 20
+    },
+    "armor": {
+      "all": 46
+    },
+    "creature": "Human",
+    "note": "The armor is that at level 15.",
+    "skills": [
+      {
+        "name": "Balthazar's Pendulum",
+        "only": "level 7; hard mode"
+      },
+      {
+        "name": "Banish",
+        "only": "level 7"
+      },
+      {
+        "name": "Balthazar's Pendulum",
+        "only": "level 15; hard mode"
+      },
+      {
+        "name": "Banish",
+        "only": "level 15"
+      },
+      {
+        "name": "Divine Boon",
+        "only": "level 15; normal mode"
+      },
+      {
+        "name": "Reversal of Damage",
+        "only": "level 15"
+      },
+      {
+        "name": "Smite Hex",
+        "only": "level 15; hard mode"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Corsair_Bosun"
+  }
+}

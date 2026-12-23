@@ -1,0 +1,37 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Sly Dredge",
+    "model": null,
+    "profession": "assassin",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Melandru's Hope"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Dredge",
+    "skills": [
+      {
+        "name": "Aura of Displacement"
+      },
+      {
+        "name": "Disrupting Stab"
+      },
+      {
+        "name": "Jungle Strike"
+      },
+      {
+        "name": "Horns of the Ox"
+      },
+      {
+        "name": "Shadow Refuge"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Sly_Dredge"
+  }
+}

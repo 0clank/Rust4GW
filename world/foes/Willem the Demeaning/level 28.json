@@ -1,0 +1,45 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Willem the Demeaning",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Riverside Province"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Mursaat",
+    "note": "With the second profession necromancer.",
+    "skills": [
+      {
+        "name": "Energy Surge"
+      },
+      {
+        "name": "Ether Feast"
+      },
+      {
+        "name": "Physical Resistance"
+      },
+      {
+        "name": "Power Leak"
+      },
+      {
+        "name": "Spiritual Pain"
+      },
+      {
+        "name": "Gaze of Contempt"
+      },
+      {
+        "name": "Spectral Agony"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Willem_the_Demeaning"
+  }
+}

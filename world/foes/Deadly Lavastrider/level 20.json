@@ -20,6 +20,7 @@
     "armor": {
       "all": 70
     },
+    "creature": "Insect",
     "skills": [
       {
         "name": "Black Lotus Strike"

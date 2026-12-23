@@ -1,0 +1,56 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Ancient Blademaster",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Vloxen Excavations"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 139,
+      "cold": 119,
+      "earth": 119,
+      "fire": 119,
+      "lightning": 119,
+      "piercing": 139,
+      "slashing": 139
+    },
+    "creature": "Mummy",
+    "weak_to": [
+      "holy"
+    ],
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "\"For Great Justice!\""
+      },
+      {
+        "name": "Distracting Blow"
+      },
+      {
+        "name": "Final Thrust"
+      },
+      {
+        "name": "Soldier's Stance"
+      },
+      {
+        "name": "Soldier's Strike"
+      },
+      {
+        "name": "Sun and Moon Slash"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Ancient_Blademaster"
+  }
+}

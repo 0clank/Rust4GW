@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Emissary of Dhuum",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [28, null]
+    ],
+    "maps": [
+      "Nightfallen Jahai"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Demon",
+    "skills": [
+      {
+        "name": "Animate Shambling Horror"
+      },
+      {
+        "name": "Death Nova"
+      },
+      {
+        "name": "Jagged Bones"
+      },
+      {
+        "name": "Putrid Flesh"
+      },
+      {
+        "name": "Taste of Death"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Emissary_of_Dhuum_(necromancer)"
+  }
+}

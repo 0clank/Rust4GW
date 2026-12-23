@@ -1,0 +1,48 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Bonwor Fierceblade",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [20, null]
+    ],
+    "maps": [
+      "Assault on the Stronghold",
+      "Doomlore Shrine",
+      "Epilogue",
+      "Warband Training"
+    ],
+    "attributes": {
+      "Tactics": 15
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Charr",
+    "skills": [
+      {
+        "name": "\"Charge!\""
+      },
+      {
+        "name": "\"Retreat!\""
+      },
+      {
+        "name": "Barbarous Slice"
+      },
+      {
+        "name": "Final Thrust"
+      },
+      {
+        "name": "Gash"
+      },
+      {
+        "name": "Healing Signet"
+      },
+      {
+        "name": "Lion's Comfort"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Bonwor_Fierceblade"
+  }
+}

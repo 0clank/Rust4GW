@@ -47,6 +47,9 @@
           "90": 9
         },
         "noticed_at": {},
+        "attacks": {},
+        "damage": {},
+        "critical_damage": {},
         "skills": {
           "386": {
             "name": "Seeking Blade",

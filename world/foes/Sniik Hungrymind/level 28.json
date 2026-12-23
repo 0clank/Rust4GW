@@ -1,0 +1,45 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Sniik Hungrymind",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Spearhead Peak",
+      "Witman's Folly"
+    ],
+    "attributes": {
+      "Domination Magic": 14,
+      "Inspiration Magic": 16
+    },
+    "hard_attributes": {
+      "Domination Magic": 19,
+      "Inspiration Magic": 20
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Imp",
+    "skills": [
+      {
+        "name": "Diversion"
+      },
+      {
+        "name": "Energy Burn"
+      },
+      {
+        "name": "Energy Drain"
+      },
+      {
+        "name": "Ether Feast"
+      },
+      {
+        "name": "Spirit of Failure"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Sniik_Hungrymind"
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Selenas the Blunt",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Twin Serpent Lakes (War in Kryta)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "note": "With the second profession monk.",
+    "skills": [
+      {
+        "name": "Counter Blow"
+      },
+      {
+        "name": "Lion's Comfort"
+      },
+      {
+        "name": "Magehunter's Smash"
+      },
+      {
+        "name": "Mighty Blow"
+      },
+      {
+        "name": "Overbearing Smash"
+      },
+      {
+        "name": "Tiger Stance"
+      },
+      {
+        "name": "Mending Touch"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Selenas_the_Blunt"
+  }
+}

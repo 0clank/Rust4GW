@@ -1,0 +1,78 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Grasping Ghoul",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [11, 24],
+      [20, 26]
+    ],
+    "maps": [
+      "Beneath Lion's Arch",
+      "Cursed Lands",
+      "D'Alessio Seaboard",
+      "Divinity Coast",
+      "Gates of Kryta",
+      "Majesty's Rest",
+      "Nebo Terrace",
+      "Riverside Province",
+      "Sanctum Cay",
+      "Scoundrel's Rise",
+      "The Black Curtain",
+      "The Mausoleum",
+      "Watchtower Coast"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 74,
+      "cold": 54,
+      "earth": 54,
+      "fire": 54,
+      "lightning": 54,
+      "piercing": 74,
+      "slashing": 74
+    },
+    "creature": "Zombie",
+    "weak_to": [
+      "holy"
+    ],
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "note": "The armor is that at level 11.",
+    "skills": [
+      {
+        "name": "\"Victory Is Mine!\"",
+        "only": "hard mode"
+      },
+      {
+        "name": "Crippling Attack"
+      },
+      {
+        "name": "Nibble"
+      },
+      {
+        "name": "\"Coward!\"",
+        "only": "during Halloween quests"
+      },
+      {
+        "name": "Wild Blow",
+        "only": "during Halloween quests"
+      },
+      {
+        "name": "Crippling Attack",
+        "only": "during Halloween quests"
+      },
+      {
+        "name": "Nibble",
+        "only": "during Halloween quests"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Grasping_Ghoul"
+  }
+}

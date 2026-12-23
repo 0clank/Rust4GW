@@ -1,0 +1,57 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "The Darkness",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [30, 32]
+    ],
+    "maps": [
+      "The Hall of Heroes"
+    ],
+    "attributes": {
+      "Domination Magic": 16,
+      "Illusion Magic": 15
+    },
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 128,
+      "cold": 88,
+      "earth": 88,
+      "fire": 88,
+      "lightning": 88,
+      "piercing": 128,
+      "slashing": 128
+    },
+    "boss": true,
+    "creature": "Demon",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Backfire"
+      },
+      {
+        "name": "Diversion"
+      },
+      {
+        "name": "Energy Surge"
+      },
+      {
+        "name": "Ignorance"
+      },
+      {
+        "name": "Soothing Images"
+      },
+      {
+        "name": "Fingers of Chaos"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/The_Darkness_(boss)"
+  }
+}

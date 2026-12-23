@@ -1,0 +1,54 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Damned Cleric",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [11, 25],
+      [17, 25]
+    ],
+    "maps": [
+      "Cursed Lands",
+      "D'Alessio Seaboard",
+      "Divinity Coast",
+      "Gates of Kryta",
+      "Majesty's Rest",
+      "Nebo Terrace",
+      "Riverside Province",
+      "Sanctum Cay",
+      "The Black Curtain",
+      "Watchtower Coast"
+    ],
+    "attributes": {
+      "Smiting Prayers": 9
+    },
+    "hard_attributes": {
+      "Protection Prayers": 16,
+      "Smiting Prayers": 18
+    },
+    "armor": {
+      "all": 33
+    },
+    "creature": "Zombie",
+    "weak_to": [
+      "holy"
+    ],
+    "skills": [
+      {
+        "name": "Bane Signet"
+      },
+      {
+        "name": "Infuse Health"
+      },
+      {
+        "name": "Reversal of Fortune"
+      },
+      {
+        "name": "Zealot's Fire"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Damned_Cleric"
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Edred the Bruiser",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [20, 29]
+    ],
+    "maps": [
+      "Twin Serpent Lakes",
+      "Twin Serpent Lakes (War in Kryta)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Ether Feast"
+      },
+      {
+        "name": "Guilt"
+      },
+      {
+        "name": "Shame"
+      },
+      {
+        "name": "Shatter Enchantment"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Edred_the_Bruiser"
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Crimson Skull Ritualist",
+    "model": null,
+    "profession": "ritualist",
+    "levels": [
+      [3, 22]
+    ],
+    "maps": [
+      "Kinya Province",
+      "Kinya Province (Winds of Change)",
+      "Panjiang Peninsula",
+      "Sunqua Vale"
+    ],
+    "attributes": {
+      "Communing": 4
+    },
+    "hard_attributes": {
+      "Communing": 18
+    },
+    "armor": {
+      "all": 14
+    },
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Pain"
+      },
+      {
+        "name": "Wanderlust",
+        "only": "hard mode"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Crimson_Skull_Ritualist"
+  }
+}

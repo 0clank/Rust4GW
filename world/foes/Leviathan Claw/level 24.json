@@ -1,0 +1,55 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Leviathan Claw",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Boreas Seabed",
+      "Gyala Hatchery",
+      "Rhea's Crater",
+      "Rhea's Crater (Winds of Change)",
+      "Zos Shivros Channel"
+    ],
+    "attributes": {
+      "Strength": 15
+    },
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 72,
+      "cold": 92,
+      "earth": 92,
+      "fire": 92,
+      "lightning": 92,
+      "piercing": 152,
+      "slashing": 112
+    },
+    "creature": "Leviathan",
+    "weak_to": [
+      "blunt"
+    ],
+    "resists": [
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Distracting Blow"
+      },
+      {
+        "name": "Irresistible Blow"
+      },
+      {
+        "name": "Leviathan's Sweep"
+      },
+      {
+        "name": "Primal Rage"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Leviathan_Claw"
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Skelk Scourger",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Finding the Bloodstone",
+      "Verdant Cascades"
+    ],
+    "attributes": {
+      "Smiting Prayers": 15
+    },
+    "hard_attributes": {
+      "Smiting Prayers": 20
+    },
+    "armor": {
+      "blunt": 91,
+      "cold": 71,
+      "earth": 71,
+      "fire": 71,
+      "lightning": 71,
+      "piercing": 91,
+      "slashing": 91
+    },
+    "creature": "Skelk",
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "Balthazar's Aura"
+      },
+      {
+        "name": "Heaven's Delight"
+      },
+      {
+        "name": "Scourge Healing"
+      },
+      {
+        "name": "Symbol of Wrath"
+      },
+      {
+        "name": "Watchful Healing"
+      },
+      {
+        "name": "Withdraw Hexes"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Skelk_Scourger"
+  }
+}

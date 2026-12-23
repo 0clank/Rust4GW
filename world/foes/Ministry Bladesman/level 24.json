@@ -1,0 +1,140 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Ministry Bladesman",
+    "model": null,
+    "profession": "assassin",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Altrumm Ruins",
+      "Bukdek Byway (Winds of Change)",
+      "Jaya Bluffs",
+      "Kinya Province",
+      "Kinya Province (Winds of Change)",
+      "Morostav Trail",
+      "Mourning Veil Falls",
+      "Nahpui Quarter",
+      "Shadow's Passage (Winds of Change)",
+      "Shenzun Tunnels (Winds of Change)",
+      "Silent Surf",
+      "Sunjiang District (Winds of Change)",
+      "Tahnnakai Temple (Winds of Change)",
+      "The Final Confrontation",
+      "The Undercity (Winds of Change)",
+      "Tsumei Village",
+      "Wajjun Bazaar",
+      "Xaquang Skyway"
+    ],
+    "attributes": {
+      "Deadly Arts": 16
+    },
+    "hard_attributes": {},
+    "armor": {
+      "all": 82
+    },
+    "creature": "Human",
+    "note": "With the second profession warrior or mesmer or dervish.",
+    "skills": [
+      {
+        "name": "Lyssa's Aura",
+        "only": "Lyssa's Aura"
+      },
+      {
+        "name": "Augury of Death",
+        "only": "Lyssa's Aura"
+      },
+      {
+        "name": "Dancing Daggers",
+        "only": "Lyssa's Aura"
+      },
+      {
+        "name": "Deadly Paradox",
+        "only": "Lyssa's Aura"
+      },
+      {
+        "name": "Disrupting Dagger",
+        "only": "Lyssa's Aura"
+      },
+      {
+        "name": "Entangling Asp",
+        "only": "Lyssa's Aura"
+      },
+      {
+        "name": "Mark of Death",
+        "only": "Lyssa's Aura"
+      },
+      {
+        "name": "Signet of Toxic Shock",
+        "only": "Lyssa's Aura"
+      },
+      {
+        "name": "Flurry",
+        "only": "Palm Strike"
+      },
+      {
+        "name": "Rush",
+        "only": "Palm Strike"
+      },
+      {
+        "name": "Falling Lotus Strike",
+        "only": "Palm Strike"
+      },
+      {
+        "name": "Falling Spider",
+        "only": "Palm Strike"
+      },
+      {
+        "name": "Horns of the Ox",
+        "only": "Palm Strike"
+      },
+      {
+        "name": "Palm Strike",
+        "only": "Palm Strike"
+      },
+      {
+        "name": "Trampling Ox",
+        "only": "Palm Strike"
+      },
+      {
+        "name": "Twisting Fangs",
+        "only": "Palm Strike"
+      },
+      {
+        "name": "Assassin's Remedy",
+        "only": "Wounding Strike"
+      },
+      {
+        "name": "Dash",
+        "only": "Wounding Strike"
+      },
+      {
+        "name": "Death's Charge",
+        "only": "Wounding Strike"
+      },
+      {
+        "name": "Way of Perfection",
+        "only": "Wounding Strike"
+      },
+      {
+        "name": "Way of the Master",
+        "only": "Wounding Strike"
+      },
+      {
+        "name": "Eremite's Attack",
+        "only": "Wounding Strike"
+      },
+      {
+        "name": "Mystic Sweep",
+        "only": "Wounding Strike"
+      },
+      {
+        "name": "Wounding Strike",
+        "only": "Wounding Strike"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Ministry_Bladesman"
+  }
+}

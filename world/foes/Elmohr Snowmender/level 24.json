@@ -1,0 +1,42 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Elmohr Snowmender",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Blood Washes Blood"
+    ],
+    "attributes": {
+      "Healing Prayers": 15
+    },
+    "hard_attributes": {
+      "Healing Prayers": 16
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Charr",
+    "skills": [
+      {
+        "name": "Dwayna's Kiss"
+      },
+      {
+        "name": "Heal Area"
+      },
+      {
+        "name": "Healing Light"
+      },
+      {
+        "name": "Infuse Health"
+      },
+      {
+        "name": "Vigorous Spirit"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Elmohr_Snowmender"
+  }
+}

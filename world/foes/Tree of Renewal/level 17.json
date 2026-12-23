@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Tree of Renewal",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [17, 28]
+    ],
+    "maps": [
+      "D'Alessio Seaboard"
+    ],
+    "attributes": {
+      "Marksmanship": 0,
+      "Wilderness Survival": 12
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Plant",
+    "skills": [
+      {
+        "name": "Barbed Trap"
+      },
+      {
+        "name": "Energizing Wind"
+      },
+      {
+        "name": "Power Shot"
+      },
+      {
+        "name": "Troll Unguent"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Tree_of_Renewal"
+  }
+}

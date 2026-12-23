@@ -1,0 +1,39 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Jormungand",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [28, null]
+    ],
+    "maps": [
+      "Bjora Marches",
+      "Drakkar Lake",
+      "Norrhart Domains",
+      "Varajar Fells"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Wurm",
+    "note": "With the second profession warrior.",
+    "skills": [
+      {
+        "name": "Earth Shaker"
+      },
+      {
+        "name": "Flail"
+      },
+      {
+        "name": "Irresistible Blow"
+      },
+      {
+        "name": "Pulverizing Smash"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Jormungand"
+  }
+}

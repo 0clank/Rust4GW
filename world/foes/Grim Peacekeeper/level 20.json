@@ -1,0 +1,132 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Grim Peacekeeper",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Aurora Glade (Shadows in the Jungle)",
+      "Beetletun (Rise)",
+      "Cursed Lands (War in Kryta)",
+      "Divinity Coast",
+      "Kessex Peak (War in Kryta)",
+      "Majesty's Rest (A Vengeance of Blades)",
+      "Nebo Terrace (War in Kryta)",
+      "North Kryta Province (War in Kryta)",
+      "Scoundrel's Rise (War in Kryta)",
+      "The Black Curtain (War in Kryta)",
+      "Watchtower Coast (Auspicious Beginnings)",
+      "Watchtower Coast (War in Kryta)"
+    ],
+    "attributes": {
+      "Blood Magic": 15,
+      "Curses": 14,
+      "Deadly Arts": 13,
+      "Death Magic": 15
+    },
+    "hard_attributes": {
+      "Blood Magic": 18,
+      "Death Magic": 20
+    },
+    "armor": {
+      "all": 60
+    },
+    "creature": "Human",
+    "note": "With the second profession assassin or dervish.",
+    "skills": [
+      {
+        "name": "Barbed Signet",
+        "only": "Ravenous Gaze"
+      },
+      {
+        "name": "Life Siphon",
+        "only": "Ravenous Gaze"
+      },
+      {
+        "name": "Mark of Fury",
+        "only": "Ravenous Gaze"
+      },
+      {
+        "name": "Oppressive Gaze",
+        "only": "Ravenous Gaze"
+      },
+      {
+        "name": "Ravenous Gaze",
+        "only": "Ravenous Gaze"
+      },
+      {
+        "name": "Shadow Strike",
+        "only": "Ravenous Gaze"
+      },
+      {
+        "name": "Signet of Deadly Corruption",
+        "only": "Ravenous Gaze"
+      },
+      {
+        "name": "Defile Defenses",
+        "only": "Order of Apostasy"
+      },
+      {
+        "name": "Insidious Parasite",
+        "only": "Order of Apostasy"
+      },
+      {
+        "name": "Jaundiced Gaze",
+        "only": "Order of Apostasy"
+      },
+      {
+        "name": "Order of Apostasy",
+        "only": "Order of Apostasy"
+      },
+      {
+        "name": "Parasitic Bond",
+        "only": "Order of Apostasy"
+      },
+      {
+        "name": "Rip Enchantment",
+        "only": "Order of Apostasy"
+      },
+      {
+        "name": "Weaken Armor",
+        "only": "Order of Apostasy"
+      },
+      {
+        "name": "Vow of Piety",
+        "only": "Order of Apostasy"
+      },
+      {
+        "name": "Animate Vampiric Horror",
+        "only": "Aura of the Lich"
+      },
+      {
+        "name": "Aura of the Lich",
+        "only": "Aura of the Lich"
+      },
+      {
+        "name": "Blood Bond",
+        "only": "Aura of the Lich"
+      },
+      {
+        "name": "Dark Bond",
+        "only": "Aura of the Lich"
+      },
+      {
+        "name": "Death Nova",
+        "only": "Aura of the Lich"
+      },
+      {
+        "name": "Verata's Gaze",
+        "only": "Aura of the Lich"
+      },
+      {
+        "name": "Vile Miasma",
+        "only": "Aura of the Lich"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Grim_Peacekeeper"
+  }
+}

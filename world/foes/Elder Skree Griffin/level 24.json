@@ -1,0 +1,38 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Elder Skree Griffin",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [24, 26],
+      [28, 30]
+    ],
+    "maps": [
+      "Wilderness of Bahdza"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Harpy",
+    "skills": [
+      {
+        "name": "Healer's Boon"
+      },
+      {
+        "name": "Healing Touch"
+      },
+      {
+        "name": "Orison of Healing"
+      },
+      {
+        "name": "Renew Life"
+      },
+      {
+        "name": "Words of Comfort"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Elder_Skree_Griffin"
+  }
+}

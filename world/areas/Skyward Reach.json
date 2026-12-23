@@ -1,0 +1,33 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Skyward Reach",
+  "campaign": "Prophecies",
+  "region": "Crystal Desert",
+  "type": "Explorable area",
+  "vanquish": 162,
+  "exits": [
+    "Augury Rock",
+    "Destiny's Gorge",
+    "Diviner's Ascent",
+    "Salt Flats",
+    "The Arid Sea",
+    "The Scar",
+    "Vulture Drifts"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Skyward_Reach",
+  "foes": [
+    {"name": "Losaru Bladehand", "levels": [[20, 26]], "file": "Losaru Bladehand/level 20.json"},
+    {"name": "Losaru Bowmaster", "levels": [[20, 26]], "file": "Losaru Bowmaster/level 20.json"},
+    {"name": "Losaru Lifeband", "levels": [[20, 26]], "file": "Losaru Lifeband/level 20.json"},
+    {"name": "Losaru Windcaster", "levels": [[20, 26]], "file": "Losaru Windcaster/level 20.json"},
+    {"name": "Enchanted Hammer", "levels": [[20, 26]], "file": "Enchanted Hammer/level 20.json"},
+    {"name": "Enchanted Sword", "levels": [[20, 26]], "file": "Enchanted Sword/level 20.json"},
+    {"name": "Enchanted Bow", "levels": [[20, 26]], "file": "Enchanted Bow/level 20.json"},
+    {"name": "Rockshot Devourer", "levels": [[20, 26]], "file": "Rockshot Devourer/level 20.json"},
+    {"name": "Sand Drake", "levels": [[21, 26]], "file": "Sand Drake/level 21.json"},
+    {"name": "Desert Griffon", "levels": [[21, 26]], "file": "Desert Griffon/level 21.json"},
+    {"name": "Hydra", "levels": [[22, 26]], "file": "Hydra/level 22.json"},
+    {"name": "Storm Kin", "levels": [[20, 26]], "file": "Storm Kin/level 20.json"}
+  ]
+}

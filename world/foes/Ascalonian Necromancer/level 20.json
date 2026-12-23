@@ -1,0 +1,64 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Ascalonian Necromancer",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [20, null]
+    ],
+    "maps": [
+      "Regent Valley: 1059 AE"
+    ],
+    "attributes": {
+      "Blood Magic": 15
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Blood is Power",
+        "only": "Blood is Power"
+      },
+      {
+        "name": "Demonic Flesh",
+        "only": "Blood is Power"
+      },
+      {
+        "name": "Life Siphon",
+        "only": "Blood is Power"
+      },
+      {
+        "name": "Shadow Strike",
+        "only": "Blood is Power"
+      },
+      {
+        "name": "Vampiric Gaze",
+        "only": "Blood is Power"
+      },
+      {
+        "name": "Faintheartedness",
+        "only": "Spiteful Spirit"
+      },
+      {
+        "name": "Parasitic Bond",
+        "only": "Spiteful Spirit"
+      },
+      {
+        "name": "Rend Enchantments",
+        "only": "Spiteful Spirit"
+      },
+      {
+        "name": "Soul Barbs",
+        "only": "Spiteful Spirit"
+      },
+      {
+        "name": "Spiteful Spirit",
+        "only": "Spiteful Spirit"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Ascalonian_Necromancer"
+  }
+}

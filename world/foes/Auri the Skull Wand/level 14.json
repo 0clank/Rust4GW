@@ -1,0 +1,33 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Auri the Skull Wand",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [14, 28]
+    ],
+    "maps": [
+      "Kinya Province",
+      "Kinya Province (Winds of Change)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Armor of Earth"
+      },
+      {
+        "name": "Conjure Lightning"
+      },
+      {
+        "name": "Immolate"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Auri_the_Skull_Wand"
+  }
+}

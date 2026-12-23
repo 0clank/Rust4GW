@@ -1,0 +1,58 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Charr Wardkeeper",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Assault on the Stronghold",
+      "Blood Washes Blood",
+      "Dalada Uplands",
+      "Diessa Lowlands",
+      "Grothmar Wardowns",
+      "Ice Cliff Chasms",
+      "Norrhart Domains",
+      "Old Ascalon",
+      "Sacnoth Valley",
+      "Warband of Brothers"
+    ],
+    "attributes": {
+      "Water Magic": 15
+    },
+    "hard_attributes": {
+      "Water Magic": 20
+    },
+    "armor": {
+      "all": 60
+    },
+    "creature": "Charr",
+    "skills": [
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Blurred Vision"
+      },
+      {
+        "name": "Deep Freeze"
+      },
+      {
+        "name": "Ward Against Elements"
+      },
+      {
+        "name": "Ward Against Harm"
+      },
+      {
+        "name": "Ward Against Melee"
+      },
+      {
+        "name": "Gloat"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Charr_Wardkeeper"
+  }
+}

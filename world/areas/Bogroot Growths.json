@@ -1,0 +1,36 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Bogroot Growths",
+  "campaign": "Eye of the North",
+  "region": "Depths of Tyria",
+  "type": "Dungeon",
+  "exits": [
+    "Sparkfly Swamp",
+    "Heart of the Shiverpeaks"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Bogroot_Growths",
+  "foes": [
+    {"name": "Gokir Amini", "levels": [[20, 26], [21, 26], [22, 26], [23, 26], [24, 26]], "file": "Gokir Amini/level 20.json"},
+    {"name": "Gokir Tlamatini", "levels": [[20, 26], [21, 26], [22, 26], [23, 26], [24, 26]], "file": "Gokir Tlamatini/level 20.json"},
+    {"name": "Gokir Nahualli", "levels": [[20, 26], [21, 26], [22, 26], [23, 26], [24, 26]], "file": "Gokir Nahualli/level 20.json"},
+    {"name": "Gokir Cuicani", "levels": [[20, 26], [21, 26], [22, 26], [23, 26], [24, 26]], "file": "Gokir Cuicani/level 20.json"},
+    {"name": "Ophil Amini", "levels": [[20, 26], [21, 26], [22, 26], [23, 26], [24, 26]], "file": "Ophil Amini/level 20.json"},
+    {"name": "Ophil Tlamatini", "levels": [[20, 26], [21, 26], [22, 26], [23, 26], [24, 26]], "file": "Ophil Tlamatini/level 20.json"},
+    {"name": "Ophil Nahualli", "levels": [[20, 26], [21, 26], [22, 26], [23, 26], [24, 26]], "file": "Ophil Nahualli/level 20.json"},
+    {"name": "Ophil Cuicani", "levels": [[20, 26], [21, 26], [22, 26], [23, 26], [24, 26]], "file": "Ophil Cuicani/level 20.json"},
+    {"name": "Blooming Nettle", "levels": [[24, 26]], "file": "Blooming Nettle/level 24.json"},
+    {"name": "Nettle Seedling", "levels": [[20, 26]], "file": "Nettle Seedling/level 20.json"},
+    {"name": "Fanged Ayahuasca", "levels": [[20, 26]], "file": "Fanged Ayahuasca/level 20.json"},
+    {"name": "Parasitic Growth", "levels": [[15, 25]], "file": "Parasitic Growth/level 15.json"},
+    {"name": "Savage Oakheart", "levels": [[28, 30]], "file": "Savage Oakheart/level 28.json"},
+    {"name": "Stormcloud Incubus", "levels": [[20, 26]], "file": "Stormcloud Incubus/level 20.json"},
+    {"name": "Thorn Beetle Queen", "levels": [[20, 26]], "file": "Thorn Beetle Queen/level 20.json"},
+    {"name": "Ghosteater Beetle", "levels": [[20, 26]], "file": "Ghosteater Beetle/level 20.json"},
+    {"name": "Thorn Beetle", "levels": [[20, 26]], "file": "Thorn Beetle/level 20.json"},
+    {"name": "Gokir Patriarch", "levels": [[24, 30]], "boss": true, "file": "Gokir Patriarch/level 24.json"},
+    {"name": "Ophil Patriarch", "levels": [[24, 30]], "boss": true, "file": "Ophil Patriarch/level 24.json"},
+    {"name": "Khabuus", "levels": [[29, 32]], "boss": true, "file": "Khabuus/level 29.json"},
+    {"name": "Z'him Monns", "levels": [[29, 32]], "boss": true, "file": "Z'him Monns/level 29.json"}
+  ]
+}

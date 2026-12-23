@@ -1,0 +1,47 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Krait Devouss",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [20, 26],
+      [21, 26],
+      [22, 26],
+      [23, 26]
+    ],
+    "maps": [
+      "Arbor Bay",
+      "Magus Stones"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 60
+    },
+    "creature": "Krait",
+    "note": "The armor is that at level 20.",
+    "skills": [
+      {
+        "name": "Cure Hex"
+      },
+      {
+        "name": "Healing Ribbon"
+      },
+      {
+        "name": "Healing Touch"
+      },
+      {
+        "name": "Healing Whisper"
+      },
+      {
+        "name": "Light of Deliverance"
+      },
+      {
+        "name": "Orison of Healing"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Krait_Devouss"
+  }
+}

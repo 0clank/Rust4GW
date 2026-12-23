@@ -1,0 +1,21 @@
+{
+  "format": "Rust4GW area",
+  "version": 1,
+  "name": "Griffon's Mouth",
+  "campaign": "Prophecies",
+  "region": "Northern Shiverpeaks",
+  "type": "Explorable area",
+  "vanquish": 45,
+  "exits": [
+    "Deldrimor Bowl",
+    "Scoundrel's Rise"
+  ],
+  "source": "https://wiki.guildwars.com/wiki/Griffon's_Mouth",
+  "foes": [
+    {"name": "Ice Golem", "levels": [[10, 24]], "file": "Ice Golem/level 10.json"},
+    {"name": "Snow Ettin", "levels": [[11, 24]], "file": "Snow Ettin/level 11.json"},
+    {"name": "Whiskar Featherstorm", "levels": [[14, 28]], "boss": true, "file": "Whiskar Featherstorm/level 14.json"},
+    {"name": "Snow Ettin", "levels": [[12, 27]], "boss": true, "file": "Snow Ettin/level 12 warrior boss.json"},
+    {"name": "Snow Ettin", "levels": [[12, 27]], "boss": true, "file": "Snow Ettin/level 12.json"}
+  ]
+}

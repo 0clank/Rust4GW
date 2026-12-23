@@ -1,0 +1,54 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Caromi Tengu Fierce",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [17, 25]
+    ],
+    "maps": [
+      "Stingray Strand",
+      "Twin Serpent Lakes",
+      "Twin Serpent Lakes (War in Kryta)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 61,
+      "cold": 91,
+      "earth": 91,
+      "fire": 91,
+      "lightning": 51,
+      "piercing": 61,
+      "slashing": 61
+    },
+    "creature": "Tengu",
+    "weak_to": [
+      "lightning"
+    ],
+    "resists": [
+      "cold",
+      "earth",
+      "fire"
+    ],
+    "skills": [
+      {
+        "name": "Dual Shot",
+        "only": "hard mode"
+      },
+      {
+        "name": "Point Blank Shot"
+      },
+      {
+        "name": "Read the Wind"
+      },
+      {
+        "name": "Tiger's Fury",
+        "only": "normal mode"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Caromi_Tengu_Fierce"
+  }
+}

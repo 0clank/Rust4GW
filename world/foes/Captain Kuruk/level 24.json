@@ -1,0 +1,41 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Captain Kuruk",
+    "model": null,
+    "profession": "ranger",
+    "levels": [
+      [24, 30]
+    ],
+    "maps": [
+      "Turai's Procession"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Crossfire"
+      },
+      {
+        "name": "Infuriating Heat"
+      },
+      {
+        "name": "Pin Down"
+      },
+      {
+        "name": "Precision Shot"
+      },
+      {
+        "name": "Troll Unguent"
+      },
+      {
+        "name": "Whirling Defense"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Captain_Kuruk"
+  }
+}

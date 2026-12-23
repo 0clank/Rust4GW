@@ -1,0 +1,47 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Seacrash, Elder Guardian",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Maishang Hills"
+    ],
+    "attributes": {
+      "Earth Magic": 16,
+      "Fire Magic": 16
+    },
+    "hard_attributes": {
+      "Earth Magic": 20,
+      "Fire Magic": 20
+    },
+    "armor": {},
+    "boss": true,
+    "creature": "Plant",
+    "skills": [
+      {
+        "name": "Aftershock"
+      },
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Earth Attunement"
+      },
+      {
+        "name": "Smoldering Embers"
+      },
+      {
+        "name": "Unsteady Ground"
+      },
+      {
+        "name": "Stun Immunity"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Seacrash,_Elder_Guardian"
+  }
+}

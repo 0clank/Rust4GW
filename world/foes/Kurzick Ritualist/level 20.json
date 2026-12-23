@@ -1,0 +1,39 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Kurzick Ritualist",
+    "model": null,
+    "profession": "ritualist",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Archipelagos",
+      "Gyala Hatchery",
+      "Maishang Hills",
+      "Mount Qinkai"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Communing": 20
+    },
+    "armor": {},
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Disenchantment"
+      },
+      {
+        "name": "Pain"
+      },
+      {
+        "name": "Spirit Channeling"
+      },
+      {
+        "name": "Wanderlust"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Kurzick_Ritualist"
+  }
+}

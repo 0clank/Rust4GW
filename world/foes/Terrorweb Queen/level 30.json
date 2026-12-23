@@ -1,0 +1,43 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Terrorweb Queen",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [30, 32]
+    ],
+    "maps": [
+      "Spawning Pools",
+      "The Underworld"
+    ],
+    "attributes": {
+      "Fire Magic": 17
+    },
+    "hard_attributes": {},
+    "armor": {},
+    "creature": "Dryder",
+    "skills": [
+      {
+        "name": "Aura of Restoration"
+      },
+      {
+        "name": "Fireball"
+      },
+      {
+        "name": "Immolate"
+      },
+      {
+        "name": "Lava Font"
+      },
+      {
+        "name": "Mark of Rodgort"
+      },
+      {
+        "name": "Meteor Shower"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Terrorweb_Queen_(NPC)"
+  }
+}

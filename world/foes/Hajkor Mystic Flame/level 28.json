@@ -1,0 +1,39 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Hajkor, Mystic Flame",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "The Sulfurous Wastes"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Elemental",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Fire Attunement"
+      },
+      {
+        "name": "Glowing Gaze"
+      },
+      {
+        "name": "Immolate"
+      },
+      {
+        "name": "Liquid Flame"
+      },
+      {
+        "name": "Savannah Heat"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Hajkor,_Mystic_Flame"
+  }
+}

@@ -1,0 +1,113 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Ministry Medium",
+    "model": null,
+    "profession": "ritualist",
+    "levels": [
+      [24, 26]
+    ],
+    "maps": [
+      "Altrumm Ruins",
+      "Bukdek Byway (Winds of Change)",
+      "Jaya Bluffs",
+      "Kinya Province",
+      "Kinya Province (Winds of Change)",
+      "Morostav Trail",
+      "Mourning Veil Falls",
+      "Nahpui Quarter",
+      "Shadow's Passage (Winds of Change)",
+      "Shenzun Tunnels (Winds of Change)",
+      "Silent Surf",
+      "Sunjiang District (Winds of Change)",
+      "Tahnnakai Temple (Winds of Change)",
+      "The Final Confrontation",
+      "The Undercity (Winds of Change)",
+      "Tsumei Village",
+      "Wajjun Bazaar",
+      "Xaquang Skyway"
+    ],
+    "attributes": {
+      "Channeling Magic": 0,
+      "Restoration Magic": 16
+    },
+    "hard_attributes": {},
+    "armor": {
+      "all": 71
+    },
+    "creature": "Human",
+    "note": "With the second profession monk or necromancer.",
+    "skills": [
+      {
+        "name": "Purge Conditions",
+        "only": "Caretaker's Charge /"
+      },
+      {
+        "name": "Remove Hex",
+        "only": "Caretaker's Charge /"
+      },
+      {
+        "name": "Caretaker's Charge",
+        "only": "Caretaker's Charge /"
+      },
+      {
+        "name": "Life",
+        "only": "Caretaker's Charge /"
+      },
+      {
+        "name": "Protective Was Kaolai",
+        "only": "Caretaker's Charge /"
+      },
+      {
+        "name": "Resilient Weapon",
+        "only": "Caretaker's Charge /"
+      },
+      {
+        "name": "Weapon of Warding",
+        "only": "Caretaker's Charge /"
+      },
+      {
+        "name": "Animate Bone Minions",
+        "only": "Signet of Spirits /"
+      },
+      {
+        "name": "Death Nova",
+        "only": "Signet of Spirits /"
+      },
+      {
+        "name": "Boon of Creation",
+        "only": "Signet of Spirits /"
+      },
+      {
+        "name": "Explosive Growth",
+        "only": "Signet of Spirits /"
+      },
+      {
+        "name": "Ghostly Haste",
+        "only": "Signet of Spirits /"
+      },
+      {
+        "name": "Signet of Creation",
+        "only": "Signet of Spirits /"
+      },
+      {
+        "name": "Rupture Soul",
+        "only": "Signet of Spirits /"
+      },
+      {
+        "name": "Signet of Spirits",
+        "only": "Signet of Spirits /"
+      },
+      {
+        "name": "Shelter",
+        "only": "Soul Twisting (The Final Confrontation only)"
+      },
+      {
+        "name": "Soul Twisting",
+        "only": "Soul Twisting (The Final Confrontation only)"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Ministry_Medium"
+  }
+}

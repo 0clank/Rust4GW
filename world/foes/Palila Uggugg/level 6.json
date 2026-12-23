@@ -1,0 +1,35 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Palila Uggugg",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [6, 26]
+    ],
+    "maps": [
+      "Old Ascalon"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Grawl",
+    "skills": [
+      {
+        "name": "Deathly Swarm"
+      },
+      {
+        "name": "Life Siphon"
+      },
+      {
+        "name": "Shadow of Fear"
+      },
+      {
+        "name": "Soul Feast"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Palila_Uggugg"
+  }
+}

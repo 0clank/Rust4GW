@@ -1,0 +1,36 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Exuro Flatus",
+    "model": null,
+    "profession": "elementalist",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Domain of Secrets"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Titan",
+    "fleshy": false,
+    "skills": [
+      {
+        "name": "Fire Attunement"
+      },
+      {
+        "name": "Fireball"
+      },
+      {
+        "name": "Immolate"
+      },
+      {
+        "name": "Mind Blast"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Exuro_Flatus"
+  }
+}

@@ -1,0 +1,73 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Despair Titan",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "The Ebony Citadel of Mallyx",
+      "The Foundry of Failed Creations"
+    ],
+    "attributes": {
+      "Curses": 16,
+      "Death Magic": 16
+    },
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 123,
+      "cold": 103,
+      "earth": 103,
+      "fire": 143,
+      "lightning": 103,
+      "piercing": 123,
+      "slashing": 123
+    },
+    "creature": "Titan",
+    "fleshy": false,
+    "weak_to": [
+      "cold",
+      "earth",
+      "lightning"
+    ],
+    "resists": [
+      "fire"
+    ],
+    "skills": [
+      {
+        "name": "Chilblains"
+      },
+      {
+        "name": "Defile Enchantments"
+      },
+      {
+        "name": "Desecrate Enchantments"
+      },
+      {
+        "name": "Feast of Corruption"
+      },
+      {
+        "name": "Rotting Flesh"
+      },
+      {
+        "name": "Suffering"
+      },
+      {
+        "name": "Ulcerous Lungs"
+      },
+      {
+        "name": "Well of Suffering"
+      },
+      {
+        "name": "Enraged"
+      },
+      {
+        "name": "Stun Immunity"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Despair_Titan"
+  }
+}

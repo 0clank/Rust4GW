@@ -1,0 +1,59 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Kournan Oppressor",
+    "model": null,
+    "profession": "necromancer",
+    "levels": [
+      [16, 25],
+      [20, 26]
+    ],
+    "maps": [
+      "Arkjok Ward",
+      "Bahdok Caverns",
+      "Cliffs of Dohjok",
+      "Consulate Docks",
+      "Dejarin Estate",
+      "Dzagonur Bastion",
+      "Forum Highlands",
+      "Jahai Bluffs",
+      "Kodonur Crossroads",
+      "Marga Coast",
+      "Pogahn Passage",
+      "Rilohn Refuge",
+      "The Floodplain of Mahnkelon",
+      "Turai's Procession",
+      "Vehtendi Valley",
+      "Venta Cemetery",
+      "Yatendi Canyons"
+    ],
+    "attributes": {
+      "Blood Magic": 15
+    },
+    "hard_attributes": {
+      "Blood Magic": 20
+    },
+    "armor": {
+      "all": 60
+    },
+    "creature": "Human",
+    "note": "The armor is that at level 20.",
+    "skills": [
+      {
+        "name": "Blood is Power",
+        "only": "level 20 and above only"
+      },
+      {
+        "name": "Life Siphon"
+      },
+      {
+        "name": "Signet of Lost Souls"
+      },
+      {
+        "name": "Strip Enchantment"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Kournan_Oppressor"
+  }
+}

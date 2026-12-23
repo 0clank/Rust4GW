@@ -1,0 +1,39 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Strongroot Tanglebranch",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [28, 30]
+    ],
+    "maps": [
+      "Morostav Trail",
+      "Morostav Trail (Winds of Change)"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "boss": true,
+    "creature": "Plant",
+    "skills": [
+      {
+        "name": "Bull's Strike"
+      },
+      {
+        "name": "Healing Signet"
+      },
+      {
+        "name": "Lacerating Chop"
+      },
+      {
+        "name": "Primal Rage"
+      },
+      {
+        "name": "Swift Chop"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Strongroot_Tanglebranch"
+  }
+}

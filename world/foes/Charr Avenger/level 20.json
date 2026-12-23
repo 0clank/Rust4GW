@@ -1,0 +1,90 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Charr Avenger",
+    "model": null,
+    "profession": "ritualist",
+    "levels": [
+      [20, 26]
+    ],
+    "maps": [
+      "Assault on the Stronghold",
+      "Blood Washes Blood",
+      "Dragon's Gullet",
+      "Eastern Frontier",
+      "Flame Temple Corridor",
+      "Grothmar Wardowns",
+      "Ice Cliff Chasms",
+      "Norrhart Domains",
+      "Old Ascalon",
+      "Sacnoth Valley",
+      "Warband of Brothers"
+    ],
+    "attributes": {
+      "Communing": 15,
+      "Restoration Magic": 10
+    },
+    "hard_attributes": {
+      "Communing": 20
+    },
+    "armor": {
+      "all": 60
+    },
+    "creature": "Charr",
+    "note": "With the second profession necromancer.",
+    "skills": [
+      {
+        "name": "Flesh of My Flesh"
+      },
+      {
+        "name": "Mend Body and Soul"
+      },
+      {
+        "name": "Pain"
+      },
+      {
+        "name": "Shadowsong"
+      },
+      {
+        "name": "Vengeful Weapon"
+      },
+      {
+        "name": "Wanderlust"
+      },
+      {
+        "name": "Enfeeble",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Rend Enchantments",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Ancestors' Rage",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Caretaker's Charge",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Protective Was Kaolai",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Recovery",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Weapon of Warding",
+        "only": "during hard mode Titan quests"
+      },
+      {
+        "name": "Resurrection Signet",
+        "only": "during hard mode Titan quests"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Charr_Avenger"
+  }
+}

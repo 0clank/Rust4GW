@@ -1,0 +1,41 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Crimson Skull Ether Fiend",
+    "model": null,
+    "profession": "mesmer",
+    "levels": [
+      [8, 23]
+    ],
+    "maps": [
+      "Haiju Lagoon",
+      "Kinya Province",
+      "Kinya Province (Winds of Change)",
+      "Panjiang Peninsula"
+    ],
+    "attributes": {
+      "Illusion Magic": 8
+    },
+    "hard_attributes": {
+      "Illusion Magic": 20
+    },
+    "armor": {
+      "all": 33
+    },
+    "creature": "Human",
+    "skills": [
+      {
+        "name": "Accumulated Pain"
+      },
+      {
+        "name": "Crippling Anguish",
+        "only": "hard mode"
+      },
+      {
+        "name": "Imagined Burden"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Crimson_Skull_Ether_Fiend"
+  }
+}

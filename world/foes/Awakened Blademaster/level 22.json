@@ -1,0 +1,100 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Awakened Blademaster",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [22, 26],
+      [24, 26]
+    ],
+    "maps": [
+      "Gate of Desolation",
+      "Joko's Domain",
+      "Poisoned Outcrops",
+      "Scarred Psyche",
+      "The Alkali Pan",
+      "The Battle of Jahai",
+      "The Ruptured Heart",
+      "The Shattered Ravines",
+      "The Sulfurous Wastes",
+      "Turai's Procession"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "blunt": 127,
+      "cold": 107,
+      "earth": 107,
+      "fire": 107,
+      "lightning": 107,
+      "piercing": 127,
+      "slashing": 127
+    },
+    "creature": "Mummy",
+    "weak_to": [
+      "holy"
+    ],
+    "resists": [
+      "blunt",
+      "piercing",
+      "slashing"
+    ],
+    "skills": [
+      {
+        "name": "\"For Great Justice!\"",
+        "only": "Nightfall"
+      },
+      {
+        "name": "Distracting Blow",
+        "only": "Nightfall"
+      },
+      {
+        "name": "Final Thrust",
+        "only": "Nightfall"
+      },
+      {
+        "name": "Soldier's Stance",
+        "only": "Nightfall"
+      },
+      {
+        "name": "Soldier's Strike",
+        "only": "Nightfall"
+      },
+      {
+        "name": "Quivering Blade",
+        "only": "Bonus Mission Pack"
+      },
+      {
+        "name": "Signet of Strength",
+        "only": "Bonus Mission Pack"
+      },
+      {
+        "name": "\"Watch Yourself!\"",
+        "only": "Mad Little Pony and Scarred Psyche"
+      },
+      {
+        "name": "Barbarous Slice",
+        "only": "Mad Little Pony and Scarred Psyche"
+      },
+      {
+        "name": "Galrath Slash",
+        "only": "Mad Little Pony and Scarred Psyche"
+      },
+      {
+        "name": "Quivering Blade",
+        "only": "Mad Little Pony and Scarred Psyche"
+      },
+      {
+        "name": "Signet of Strength",
+        "only": "Mad Little Pony and Scarred Psyche"
+      },
+      {
+        "name": "Soldier's Strike",
+        "only": "Mad Little Pony and Scarred Psyche"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Awakened_Blademaster"
+  }
+}
