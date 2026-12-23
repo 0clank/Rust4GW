@@ -109,6 +109,20 @@ pub fn attributes(template: &Template) -> String {
     texts.collect::<Vec<_>>().join(", ")
 }
 
+/// What to wear and to hold, one text for each line.
+pub fn equipment(player: &Player) -> Vec<String> {
+    let mut lines = player
+        .equipment
+        .as_ref()
+        .map(|it| it.lines())
+        .unwrap_or_default();
+    let set = player
+        .weapon_set
+        .map(|set| format!("Starts with weapon set {set}"));
+    lines.extend(set);
+    lines
+}
+
 pub fn skill_name(id: SkillId) -> String {
     let info = skills::info(id);
     info.map_or_else(|| format!("Skill {id}"), |info| info.name.to_owned())

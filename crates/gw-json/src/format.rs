@@ -8,6 +8,7 @@ use gw_core::{
 };
 use gw_data::{Hero, TitleId};
 
+use crate::equipment::Equipment;
 use crate::template::Template;
 
 /// What is in a file.
@@ -125,8 +126,8 @@ pub struct Player {
     pub build: Option<Build>,
     /// 1 to 4.
     pub weapon_set: Option<u8>,
-    /// Only to be shown.
-    pub equipment: Option<String>,
+    /// Only to be shown, and for simulated fights.
+    pub equipment: Option<Equipment>,
 }
 
 /// A template code that can be read.
