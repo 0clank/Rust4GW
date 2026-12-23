@@ -33,6 +33,7 @@ MAYOR = (-12122, 968)
 LABYRINTH_REAPER = (-5694, 12772)
 VALE_REAPER = (-13211, 5322)
 WASTES_REAPER = (526, 18407)
+PLANES_REAPER = (11306, -17893)
 POOLS_REAPER = (-6962, -19505)
 PITS_REAPER = (8759, 6314)
 SERPENTS_REAPER = (-8208, -5241)
@@ -40,6 +41,7 @@ SERPENTS_REAPER = (-8208, -5241)
 # Back to the first questions of a Reaper
 MENU = 0x7F
 TO_LABYRINTH = [0x86, 0x8D]
+TO_CHAOS_PLANES = [0x84, 0x8B]
 TRAVEL_TRIES = 3
 
 # The original has no limit for these. It says that the quests take 5 to 15 minutes
@@ -51,6 +53,53 @@ GUESTS_LIMIT = 45 * 60
 AATXE_LIMIT = 5 * 60
 # Fights on one stretch of the way through traps
 MOST_FIGHTS = 20
+
+# The skills of the builds in the JSON file that need a certain place
+SIGNET_OF_SPIRITS = 2
+VAMPIRISM = 3
+BLOODSONG = 4
+PAIN = 5
+ARMOR_OF_UNFEELING = 6
+RECALL = 8
+# GWA2_ID_Skills.au3
+RECALL_ID = 925
+SPIRIT_BUILD = {
+    SIGNET_OF_SPIRITS: 1239,
+    VAMPIRISM: 2110,
+    BLOODSONG: 1253,
+    PAIN: 1247,
+    ARMOR_OF_UNFEELING: 1232,
+    RECALL: RECALL_ID,
+}
+# Ending Recall disables all skills for 10 seconds
+RECALL_LIMIT = 12
+# The hero that the player comes to with Recall
+RECALL_HERO = 5
+
+# The way in front of the Four Horsemen: where to, which skill there, and how long to stay
+KITE = [
+    ((7468, -19050), None, 3),
+    ((7468, -19050), None, 3),
+    ((7468, -19050), VAMPIRISM, 0),
+    ((7540, -19425), BLOODSONG, 0),
+    ((7890, -19275), PAIN, 0),
+    ((7770, -19742), SIGNET_OF_SPIRITS, 0),
+    ((7770, -19742), ARMOR_OF_UNFEELING, 0),
+    ((10480, -19800), None, 3),
+    ((10480, -19800), None, 3),
+    ((10480, -19800), None, 3),
+    ((10480, -19800), VAMPIRISM, 0),
+    ((10355, -19490), BLOODSONG, 0),
+    ((10770, -19690), PAIN, 0),
+    ((10660, -19330), SIGNET_OF_SPIRITS, 0),
+    ((10660, -19330), ARMOR_OF_UNFEELING, 0),
+    ((11306, -17893), None, 4),
+    ((11306, -17893), None, 4),
+]
+# With less health the player gives up kiting
+KITE_HEALTH = 0.3
+# The heroes hold the place at the Reaper for so long, and then the party looks for those that are left
+STAND_FOR = 4 * 60
 
 
 def run(gw):
@@ -65,7 +114,6 @@ def play(with_scroll=False):
     clear_chamber()
     clear_forgotten_vale()
     clear_frozen_wastes()
-    # The Four Horsemen would come after this one. The quest needs Recall to be ended, for which there is no command yet
     clear_chaos_planes()
     clear_spawning_pools()
     clear_bone_pits()
@@ -133,6 +181,42 @@ def loot_chest(way):
     gw.sleep(1)
     use_chest(way[-1])
     gw.party.call_all_back()
+
+
+# Recall
+
+
+def has_spirit_build():
+    bar = gw.skills.skillbar()
+    return all(bar[slot - 1].skill == skill for slot, skill in SPIRIT_BUILD.items())
+
+
+def cast_recall(on):
+    """Without it the player walks, so it is not needed."""
+    try:
+        if on is not None and gw.skills.use_when_recharged(RECALL, on, timeout=RECALL_LIMIT):
+            return
+        reason = "it was not used"
+    except gw.Error as error:
+        go_on_after(error)
+        reason = error
+    gw.warn(f"Recall did not work: {reason}. Going on")
+
+
+def end_recall():
+    """Brings the player back to whom Recall is on. False if it did not work."""
+    # It is not known whether the game lists it with that one or with the player, so any will do
+    try:
+        target = next((target for skill, target in gw.skills.maintained() if skill == RECALL_ID), None)
+        return target is not None and gw.skills.drop_enchantment(RECALL_ID, target)
+    except gw.Error as error:
+        go_on_after(error)
+        return False
+
+
+def npc_near(point):
+    npcs = [one for one in gw.agents.all() if one.allegiance == "npc"]
+    return min(npcs, key=lambda one: one.distance_to(point), default=None)
 
 
 # Walking
@@ -537,6 +621,125 @@ def clear_chaos_planes():
     gw.items.pick_up_items(1.5 * EARSHOT)
     fight_to((11160, -17710), range=1.5 * EARSHOT, loot=False)
     check_party()
+    the_four_horsemen()
+
+
+def the_four_horsemen():
+    if not has_spirit_build():
+        gw.info("The quest The Four Horsemen is left out: it needs the build for assassins or ritualists")
+        return
+    gw.info("Setting heroes & spirits up for quest")
+    post_heroes(
+        [
+            (13153, -12503),
+            (13795, -12084),
+            (13413, -12219),
+            (13414, -12808),
+            (13697, -12538),
+            (13689, -12910),
+            (13987, -12807),
+        ]
+    )
+    set_behaviours("fight")
+    reaper = npc_near(PLANES_REAPER)
+    cast_recall(reaper)
+    for place, skills in [
+        ((6768, -16996), [VAMPIRISM]),
+        ((7235, -17161), [BLOODSONG]),
+        ((7500, -17560), [PAIN]),
+        ((6855, -17622), [SIGNET_OF_SPIRITS, ARMOR_OF_UNFEELING]),
+    ]:
+        move_along([place])
+        for skill in skills:
+            gw.skills.use_skill(skill)
+    end_recall()
+    gw.sleep(5)
+    if not take_quest("THE_FOUR_HORSEMEN", PLANES_REAPER, ask=0x806A03):
+        set_behaviours("guard")
+        gw.party.call_all_back()
+        return
+    cast_recall(reaper)
+    gw.info("Time to kite the Four Horsemen")
+    if kite():
+        end_recall()
+        gather_at_reaper()
+    set_behaviours("guard")
+    stand_against_horsemen()
+
+    gw.info("Parking Heroes out of loot range for chest.")
+    gw.party.call_all_back()
+    gw.party.flag_party((13153, -12503))
+    move_along([(11210, -17560)])
+    gw.items.pick_up_items(2 * SPIRIT)
+    gw.info("Going to loot any drops on this side")
+    move_along([(7685, -19340)])
+    gw.items.pick_up_items(2 * SPIRIT)
+    gw.info("Going back to reaper.")
+    loot_chest([PLANES_REAPER])
+    take_reward("THE_FOUR_HORSEMEN", PLANES_REAPER)
+    to_labyrinth(PLANES_REAPER)
+    ask_reaper(LABYRINTH_REAPER, "the Chaos Planes", [MENU, *TO_CHAOS_PLANES])
+    check_party()
+
+
+def set_behaviours(behaviour):
+    for number in range(1, 8):
+        gw.party.set_behaviour(number, behaviour)
+
+
+def kite():
+    """Leads the Horsemen past the spirits. False if the player died on the way."""
+    for place, skill, pause in KITE:
+        me = gw.agents.player()
+        if not me.is_dead and me.health <= KITE_HEALTH:
+            gw.info("Too little health to kite on")
+            break
+        try:
+            gw.move.move_to(place)
+            if skill is not None:
+                gw.skills.use_skill(skill)
+            gw.sleep(pause)
+            gw.agents.check_alive()
+        except gw.Error as error:
+            if go_on_after(error):
+                return False
+    return True
+
+
+def gather_at_reaper():
+    """To the Labyrinth and back, as the heroes come along."""
+    try:
+        to_labyrinth(PLANES_REAPER, MENU)
+    except gw.Error as error:
+        go_on_after(error)
+        gw.party.call_all_back()
+        return
+    gw.party.call_all_back()
+    ask_reaper(LABYRINTH_REAPER, "the Chaos Planes", [MENU, *TO_CHAOS_PLANES])
+
+
+def stand_against_horsemen():
+    gw.info("Final stand against the Four Horsemen at the Reaper")
+    posts = [(11076, -17974), (11563, -17492), (11744, -17898), (10867, -17746), (11420, -17833), (11240, -17213)]
+    posts.append((10894, -17430))
+    post_heroes(posts)
+    until = gw.now() + STAND_FOR
+
+    def fight():
+        if gw.now() < until:
+            move_along([(11210, -17560)])
+            has_died = fight_here(range=1.5 * EARSHOT, loot=False)
+            gw.sleep_about(5)
+            if survive() or has_died:
+                post_heroes(posts)
+            return
+        gw.info("Quest still not complete. Roaming for the last Horseman")
+        gw.party.call_all_back()
+        fight_along([(11200, -17615), (10000, -19630), (13800, -15800), (13730, -12820)])
+        if not gw.quests.has_reward("THE_FOUR_HORSEMEN"):
+            fight_along([(11555, -13500), (13432, -10358)])
+
+    work_on("THE_FOUR_HORSEMEN", DEFENCE_LIMIT, fight)
 
 
 def clear_spawning_pools():
@@ -603,7 +806,7 @@ def terrorweb_queen():
 def clear_bone_pits():
     gw.step(7, STEPS, "Bone Pits")
     call_ally()
-    ask_reaper(LABYRINTH_REAPER, "the Chaos Planes", [MENU, 0x84, 0x8B])
+    ask_reaper(LABYRINTH_REAPER, "the Chaos Planes", [MENU, *TO_CHAOS_PLANES])
     fight_to((13653, -16965))
     gw.info("Let us make sure reaper is ok before proceeding.")
     fight_along([(12564, -17553), (11306, -17893)])
@@ -640,6 +843,10 @@ def clear_bone_pits():
 
 
 def imprisoned_spirits():
+    recalls = has_spirit_build()
+    if recalls:
+        heroes = [hero.agent for hero in gw.party.heroes() if hero.number == RECALL_HERO]
+        cast_recall(next(iter(heroes), None))
     gw.info("Setting heroes up for quest")
     posts = [(12691, 4865), (12520, 3880), (12658, 4351), (12209, 4104), (12233, 4590), (12851, 3908)]
     posts.append((13070, 4352))
@@ -647,9 +854,13 @@ def imprisoned_spirits():
     gw.sleep_about(30)
     if not take_quest("IMPRISONED_SPIRITS", PITS_REAPER, ask=0x806903):
         gw.party.call_all_back()
-        return to_labyrinth(PITS_REAPER, MENU)
-    # An assassin or ritualist of the original gets there with Recall. This is the way that it goes back later
-    move_along([(9233, 7416), (10058, 8105), (11228, 7159), (11964, 7474), (11763, 5315), (13136, 4753)])
+        to_labyrinth(PITS_REAPER, MENU)
+        end_recall()
+        return
+    if not (recalls and end_recall()):
+        # The original only gets there with Recall. This is the way that it goes back later
+        move_along([(9233, 7416), (10058, 8105), (11228, 7159), (11964, 7474), (11763, 5315)])
+    move_along([(13136, 4753)])
     gw.info("Killing waves of Dryders and Skeletons")
     defend("IMPRISONED_SPIRITS", posts, (13136, 4753), 5, range=EARSHOT, loot=False)
     gw.info("Picking up Loot")
@@ -773,8 +984,7 @@ def escort_of_souls():
     fight_to((-12610, 886))
     fight_to((-12122, 968))
     # Before the souls come, as they are NPCs too
-    npcs = [one for one in gw.agents.all() if one.allegiance == "npc"]
-    mayor = min(npcs, key=lambda one: one.distance_to(MAYOR), default=None)
+    mayor = npc_near(MAYOR)
     gw.info("Waiting for the souls to come to the Vale")
     work_on("ESCORT_OF_SOULS", ESCORT_LIMIT, lambda: gw.sleep_about(5))
     take_reward("ESCORT_OF_SOULS", (mayor and gw.agents.agent(mayor)) or MAYOR)

@@ -29,6 +29,8 @@ use pyo3::create_exception;
 use pyo3::exceptions::{PyBaseException, PyException, PyRuntimeError};
 use pyo3::prelude::*;
 
+pub use values::Map;
+
 /// Where everything a script says goes to. Also from its other threads.
 pub type Tell = Arc<dyn Fn(Said) + Send + Sync>;
 
@@ -79,8 +81,8 @@ create_exception!(gw, TimeUp, RunOver, "The run took too long.");
 /// The run of a script.
 pub struct Play {
     pub session: Session<'static>,
-    /// `None`: where the player stood.
-    pub start: Option<MapId>,
+    /// The outpost to go back to. `None`: the run began where the player stood, and ends where the script does.
+    pub start: Cell<Option<MapId>>,
     pub districts: Districts,
     /// Defaults for fights.
     fight: Fight,
@@ -105,7 +107,7 @@ impl Play {
     /// The time of the run counts from now.
     pub fn new(session: Session<'static>, bot: &Bot, setup: &Setup) -> Self {
         Self {
-            start: setup.start,
+            start: Cell::new(setup.start),
             districts: setup.districts,
             fight: bot.fight,
             began: session.now(),

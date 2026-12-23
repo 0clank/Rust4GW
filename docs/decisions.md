@@ -208,3 +208,11 @@ Decisions by Claude can be changed by the user at any time.
 | 193 | 2026-12-23 | Answers of the server are cut at 12,000 letters. Recordings come as an overview, a few seconds in detail, or a table | A whole recording would cost far too many tokens | Claude |
 | 194 | 2026-12-23 | `rmcp` for the MCP server, and `tokio` because it needs it | It is the official library | Claude |
 | 195 | 2026-12-23 | A fight in the summary of a run ends when no foe was hurt or died for 4 seconds, and health lost by the party does not count. Skills have two numbers, begun and recharged | With 8 seconds and the party counted, a whole run of several groups was one fight. Neither number has all uses | Claude |
+| 196 | 2026-12-23 | Glint's Challenge is ported with its outdated builds, and says so | No newer builds are in the original. An own team works too | Claude |
+| 197 | 2026-12-23 | Outcast Halcyon gives Rion the first answer that is offered, and logs all of them | The author did not know the number of the answer and clicked with the mouse at fixed places | Claude |
+| 198 | 2026-12-23 | Outcast Halcyon only warns when nothing happens after talking to Rion. The first wave decides | One of the signs of the original is the text of a quest, which cannot be read here | Claude |
+| 199 | 2026-12-23 | One run of Zodiac is one round, and begins in the Warren if the player is there. `STAY_IN` in a script names such an outpost | Otherwise each run would cost a scroll | Claude |
+| 200 | 2026-12-23 | Zodiac fails without any drinkers, and may take 10 minutes instead of 6 | As decision 155. Here the time counts clearing the bags too | Claude |
+| 201 | 2026-12-23 | Assassins and ritualists get the build of the original in the Underworld | The quest The Four Horsemen needs it. All others leave that quest out | Claude |
+| 202 | 2026-12-23 | The Four Horsemen is played, though a mistake in the original probably always skips it | What its check of the profession means is clear | Claude |
+| 203 | 2026-12-23 | Recall is ended on whichever target the game lists | It is not known whether that is the reaper or the player | Claude |

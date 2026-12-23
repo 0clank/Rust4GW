@@ -40,7 +40,7 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 | P14 Shards of Orr | merged, not tried in the game | `main` | |
 | P15 Fissure of Woe | merged, not tried in the game | `main` | |
 | S1 Fighting by rules of the skills (`skill-rules.md`), all ten professions with healing | assassin works in the game (user, 2026-12-23), the others not tried | `claude/project-thread-dxoclm` | |
-| P16 Underworld, without The Four Horsemen | merged, not tried in the game | `main` | |
+| P16 Underworld | merged, not tried in the game | `main` | |
 | P17 Siege Golems, Spirit Slaves with an assassin, Missing Daughter | merged, not tried in the game | `main` | |
 | P18 Varajar Berserkers, Warden, Focus of Hanaku | merged, not tried in the game | `main` | |
 | P19 Bukdek Byway, NF Q8, Pongmei with an assassin, Barbarous Shore (two), Rhea's Crater | merged, not tried in the game | `main` | |
@@ -48,9 +48,9 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 | P21 Enter a challenge, end an enchantment (injected code version 5) | merged, not tried in the game | `main` | |
 | P22 Feathers with an assassin (two), Brightclaw, Wingstorm | merged, not tried in the game | `main` | |
 | P23 Underworld Pantheon, Tower of Courage, Chamber Traps, Plains Trainer | merged, not tried in the game | `main` | |
-| P24 Kilroy, Glint's Challenge, Ministerial Commendations with an assassin | running | | |
-| P25 Outcast Halcyon | running | | |
-| P26 Zodiac, The Four Horsemen, enchantments in Am Fah | running | | |
+| P24 Kilroy, Glint's Challenge, Ministerial Commendations with an assassin | merged, not tried in the game | `main` | |
+| P25 Outcast Halcyon | merged, not tried in the game | `main` | |
+| P26 Zodiac, The Four Horsemen, enchantments in Am Fah | merged, not tried in the game | `main` | |
 | P27 Elite Tomes, Conset Buyer, Title Tour | open | | |
 | P1 Python module, farm Minotaurs | merged, not tried in the game or on Windows | `main` | |
 
@@ -312,7 +312,7 @@ For phase 4:
 - Fissure of Woe: whether the scroll takes the party in, and in a Pantheon week `/kneel` and the talk with the champion, whether the
   chests are found, whether Rastigan, the mage and the griffons arrive, and how long a run takes. Try a variant with a scroll first.
 - Underworld: the entry as for the Fissure, whether the Reapers move the party, whether the time limits of the quests are long enough,
-  whether Restoring Grenth's Monuments gets its reward without The Four Horsemen, and whether a party survives.
+  whether Restoring Grenth's Monuments gets its reward, and whether a party survives.
 - The user's own farms: whether the builds survive and the groups come together, whether `gw.skills.start_skill` queues a spell
   behind another one, and the ways out. Spirit Slaves with an assassin and Focus of Hanaku: whether the attack skills are used in
   time (decision 156). Siege Golems: whether the echo is timed right. Missing Daughter: the time from Earthquake to Aftershock.
@@ -325,6 +325,11 @@ For phase 4:
   are enough for the pull with the bow, and whether the heroes clear both groups of Wingstorm within 95 seconds.
 - P23: whether the builds survive, copies made by Echo, and whether the targets on the isle count as foes. The Plains Trainer
   calls model 2376 Banished Dream Rider, `GWA2_ID.au3` gives that name to 2377: the order of killing may be wrong.
+- P24: whether a player who was knocked down by Kilroy's foes has 0 energy and is not marked as dead, whether the dragon has
+  model 1816, whether Glint's old builds hold, and when the assassin has to place the spirits in Ministerial Commendations.
+- P25: which answers Rion offers (the log says so) and whether the first one starts the fight.
+- P26: whether the scroll works from House zu Heltzer, whether heroes and mode can be set in the outpost of the Warren,
+  whether resigning leads back there, and whether the jump back with Recall works.
 - Known and open: `farm::use_object` waits for a revival when the player dies far away from the object, though it promises an error.
   Shards of Orr gets around it. Froggy's door could be affected.
 - **Talking in campaign runs crashed the game** (2026-12-23), because the scan found the wrong function for the text of dialogs.

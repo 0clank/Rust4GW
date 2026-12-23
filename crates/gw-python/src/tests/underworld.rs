@@ -21,6 +21,7 @@ const SERVANTS: u32 = 102;
 const GUESTS: u32 = 103;
 const ASSASSIN: u32 = 104;
 const PRISONERS: u32 = 105;
+const HORSEMEN: u32 = 106;
 const QUEEN: u32 = 107;
 const ESCORT: u32 = 108;
 const MONUMENTS: u32 = 109;
@@ -30,6 +31,9 @@ const TO_LABYRINTH: u32 = 0x8D;
 const TO_PLANES: u32 = 0x8B;
 const TO_VALE: u32 = 0x91;
 const TO_SERPENTS: u32 = 0x8E;
+
+// GWA2_ID_Skills.au3: ID_RECALL
+const RECALL: u32 = 925;
 
 const VALE_REAPER: Position = Position::new(-13_211., 5_322.);
 /// Foes on the way.
@@ -109,6 +113,7 @@ impl Underworld {
         let vale = pays(reaper(VALE_REAPER, WRATHFUL, 60), WRATHFUL);
         let wastes = pays(reaper(at(526., 18_407.), SERVANTS, 30), SERVANTS);
         let pools = pays(reaper(at(-6_962., -19_505.), QUEEN, 9), QUEEN);
+        let planes = pays(reaper(at(11_306., -17_893.), HORSEMEN, 60), HORSEMEN);
         let pits = pays(reaper(at(8_759., 6_314.), PRISONERS, 30), PRISONERS);
         let soul = self.quest(Npc::at(246., 7_177.), CHAMBER, 30);
         let mayor = pays(Npc::at(-12_122., 968.), ESCORT);
@@ -137,12 +142,15 @@ impl Underworld {
             .end_chest(at(-13_704., 5_050.), [Stuff::gold(100)])
             .end_chest(at(646., 17_950.), [Stuff::gold(200)])
             .end_chest(at(-6_736., -18_950.), [Stuff::gold(300)])
+            .end_chest(at(11_306., -18_050.), [Stuff::gold(600)])
             .end_chest(at(8_759., 6_150.), [Stuff::gold(400)])
             .end_chest(at(-8_426., -5_800.), [Stuff::gold(500)]);
         if self.has_vale_reaper {
             map = map.npc(vale);
         }
-        for npc in [labyrinth, wastes, pools, pits, serpents, soul, mayor] {
+        for npc in [
+            labyrinth, wastes, planes, pools, pits, serpents, soul, mayor,
+        ] {
             map = map.npc(npc);
         }
         let hero = Character::new().health(3_000).damage(1);
@@ -417,8 +425,131 @@ fn underworld_ends_when_a_quest_is_lost() {
     assert!(error.contains(expected), "{error}");
 }
 
+/// Someone who gets the build with Recall.
+fn ritualist(underworld: Underworld) -> Scenario {
+    let player = Character::new()
+        .professions(Profession::Ritualist, Some(Profession::Assassin))
+        .health(5_000)
+        .energy(200);
+    let recall = at_once(RECALL).maintained().range(range::COMPASS);
+    let spirits = SimSkill::damage(1239, 200).recharge(ms(1_000));
+    let scenario = underworld.scenario().player(player);
+    scenario.knows(recall.recharge(ms(5_000))).knows(spirits)
+}
+
+/// Whether the player lets go of an enchantment, for each time that Recall was used.
+fn recalls(sim: &Sim) -> (usize, usize) {
+    let used = used(sim).into_iter().filter(|skill| *skill == RECALL);
+    let dropped = sim.commands().into_iter();
+    let dropped = dropped.filter(|(_, sent)| matches!(sent, Command::DropBuff(_)));
+    (used.count(), dropped.count())
+}
+
+#[test]
+fn underworld_does_the_four_horsemen_with_recall() {
+    // The fifth hero is the one with whom Recall is used
+    let hero = Character::new().health(3_000).damage(1);
+    let party = ritualist(GOOD).hero(HeroId(26), hero.clone());
+    let (run, sim) = run(party.hero(HeroId(27), hero));
+    assert_eq!(run.result, Ok(()), "after {:?}", now(&sim));
+    assert_eq!(run.messages(Level::Warning), [""; 0]);
+    // Twice for this quest, and once for Imprisoned Spirits
+    assert_eq!(recalls(&sim), (3, 3));
+    // Underworld.au3: TheFourHorsemen, and the first line of ClearSpawningPools
+    let expected = [
+        0x806A03, 0x806A01, 0x7F, 0x86, 0x8D, 0x7F, 0x84, 0x8B, // The final stand
+        0x806A07, 0x86, 0x8D, 0x7F, 0x84, 0x8B, // Terrorweb Queen
+        0x806B03,
+    ];
+    let answers = answers(&sim);
+    let begin = answers.iter().position(|dialog| *dialog == expected[0]);
+    let begin = begin.unwrap();
+    assert_eq!(answers[begin..][..expected.len()], expected);
+    assert_eq!(gold(&sim), 5_000 + 2_100 + 10);
+}
+
+#[test]
+fn underworld_goes_on_without_the_four_horsemen() {
+    // Nobody gives the quest, or it is never done
+    let without = Underworld {
+        without: Some(HORSEMEN),
+        ..GOOD
+    };
+    let (skipped, sim) = run(ritualist(without));
+    assert_eq!(skipped.result, Ok(()));
+    let warnings = skipped.messages(Level::Warning);
+    assert!(warnings[0].contains("The Four Horsemen"), "{warnings:?}");
+    assert_eq!(gold(&sim), 5_000 + 1_500 + 10);
+
+    let unfinished = Underworld {
+        unfinished: Some(HORSEMEN),
+        ..GOOD
+    };
+    let error = run(ritualist(unfinished)).0.error();
+    let expected = "the quest The Four Horsemen was not done after 20 minutes";
+    assert!(error.contains(expected), "{error}");
+}
+
+#[test]
+fn underworld_ends_recall_wherever_the_game_lists_it() {
+    // On the player, and on the hero
+    for target in ["None", "gw.party.heroes()[0].agent"] {
+        let lines = format!(
+            "    gw.skills.use_skill(1, {target})\n    print('first', underworld.end_recall())\n    \
+             print('again', underworld.end_recall())\n"
+        );
+        let player = Character::new().skill(at_once(RECALL).maintained());
+        let (run, sim) = play_part_as(player, field(), &lines);
+        assert_eq!(run.result, Ok(()));
+        let said = run.messages(Level::Info);
+        assert!(said.contains(&"first True"), "{target}: {said:?}");
+        assert!(said.contains(&"again False"), "{target}: {said:?}");
+        assert_eq!(recalls(&sim), (1, 1));
+    }
+}
+
+#[test]
+fn underworld_stops_kiting_with_little_health_or_after_dying() {
+    // Not in time for the last points
+    let hurt = |world: &mut World| {
+        if let Some(player) = world.player() {
+            world.set_health(player.id, 0.2);
+        }
+    };
+    let healer = Character::new()
+        .health(3_000)
+        .damage(1)
+        .skill(SimSkill::revive(306).recharge(ms(3_000)));
+    let place = at(7_468., -19_050.);
+    let kites = |happens: fn(&mut World)| {
+        let scenario = ritualist(GOOD).hero(HeroId(4), healer.clone());
+        let scenario = scenario.at(ms(0), move |world| {
+            wait_for_quest(world, place, happens);
+        });
+        run(scenario)
+    };
+    for happens in [hurt, World::kill_player] {
+        let (run, sim) = kites(happens);
+        assert_eq!(run.result, Ok(()));
+        assert_eq!(gold(&sim), 5_000 + 2_100 + 10);
+    }
+}
+
+/// Once the Horsemen are there and the player leads them away.
+fn wait_for_quest(world: &mut World, place: Position, happens: fn(&mut World)) {
+    if world.quests().contains(&QuestId(HORSEMEN)) {
+        when_at(world, REALM, place, happens);
+    } else {
+        world.after(ms(500), move |world| wait_for_quest(world, place, happens));
+    }
+}
+
 /// Plays these lines with the functions of the bot, on the field.
 fn play_part(field: Map, lines: &str) -> (Run, Sim) {
+    play_part_as(Character::new(), field, lines)
+}
+
+fn play_part_as(player: Character, field: Map, lines: &str) -> (Run, Sim) {
     let (folder, _) = in_week(UNDERWORLD, true);
     let script = format!(
         "{}import underworld
@@ -437,7 +568,10 @@ def run(gw):
         &text.replace(r#""max_duration": 1"#, r#""max_duration": 30"#),
     );
     let hero = Character::new().health(3_000).damage(1);
-    let sim = scenario(field).hero(HeroId(24), hero).start();
+    let sim = scenario(field)
+        .player(player)
+        .hero(HeroId(24), hero)
+        .start();
     (play_on(&bot, &sim), sim)
 }
 
