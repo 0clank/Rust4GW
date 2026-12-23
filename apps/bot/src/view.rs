@@ -7,8 +7,8 @@ use std::time::Duration;
 use async_channel::Receiver;
 use gpui::{
     AnyElement, App, Context, Div, Entity, FocusHandle, FollowMode, KeyBinding, KeyDownEvent,
-    ListAlignment, ListState, Role, ScrollHandle, SharedString, Window, actions, div, list,
-    prelude::*, px, rgb,
+    ListAlignment, ListState, Role, ScrollHandle, ScrollStrategy, SharedString,
+    UniformListScrollHandle, Window, actions, div, list, prelude::*, px, rgb,
 };
 use gw_core::{ClientId, Level};
 
@@ -45,12 +45,16 @@ pub enum Page {
     Statistics,
     Settings,
     Items,
+    Loot,
     Games,
 }
 
 impl Page {
     fn is_settings(self) -> bool {
-        matches!(self, Self::Settings | Self::Items | Self::Games)
+        matches!(
+            self,
+            Self::Settings | Self::Items | Self::Loot | Self::Games
+        )
     }
 }
 
@@ -67,6 +71,8 @@ pub struct HubView {
     bot_focus: HashMap<PathBuf, FocusHandle>,
     bots: BotList,
     search: Entity<Search>,
+    pub loot_search: Entity<Search>,
+    pub loot_scroll: UniformListScrollHandle,
     log: LogList,
     show_debug: bool,
     /// All districts, and not only the chosen one.
@@ -125,7 +131,15 @@ impl HubView {
                 .unwrap_or(true)
         });
 
-        let search = cx.new(Search::new);
+        let loot_search = cx.new(|cx| Search::new("Search loot settings", cx));
+        cx.observe(&loot_search, |this, search, cx| {
+            this.hub.loot_mut().search_for(search.read(cx).text());
+            this.loot_scroll.scroll_to_item(0, ScrollStrategy::Top);
+            cx.notify();
+        })
+        .detach();
+
+        let search = cx.new(|cx| Search::new("Search bots", cx));
         cx.observe(&search, |this, search, cx| {
             this.bots.search_for(search.read(cx).text());
             this.left.scroll_to_item(0);
@@ -146,6 +160,8 @@ impl HubView {
             bot_focus: HashMap::new(),
             bots: BotList::default(),
             search,
+            loot_search,
+            loot_scroll: UniformListScrollHandle::new(),
             log: LogList {
                 state: ListState::new(0, ListAlignment::Top, px(200.)),
                 client: None,
@@ -413,11 +429,22 @@ impl HubView {
 
     /// The log does this itself.
     fn turn_page(&self, down: bool, cx: &mut Context<Self>) {
-        let step = self.right.bounds().size.height * if down { -0.9 } else { 0.9 };
-        let mut offset = self.right.offset();
-        offset.y = (offset.y + step).clamp(-self.right.max_offset().y, px(0.));
-        self.right.set_offset(offset);
+        let page = match self.page {
+            Page::Loot => self.loot_scroll.0.borrow().base_handle.clone(),
+            _ => self.right.clone(),
+        };
+        let step = page.bounds().size.height * if down { -0.9 } else { 0.9 };
+        let mut offset = page.offset();
+        offset.y = (offset.y + step).clamp(-page.max_offset().y, px(0.));
+        page.set_offset(offset);
         cx.notify();
+    }
+
+    pub fn open_page(&mut self, page: Page) {
+        self.page = page;
+        if page == Page::Loot {
+            self.hub.read_loot();
+        }
     }
 
     fn leave_settings(&mut self) {
@@ -641,6 +668,7 @@ impl HubView {
             true => &[
                 ("page-settings", "Runs", Page::Settings),
                 ("page-items", "Items", Page::Items),
+                ("page-loot", "Loot", Page::Loot),
                 ("page-games", "Games", Page::Games),
             ],
             false => &[
@@ -653,7 +681,7 @@ impl HubView {
         };
         let tabs = tabs.iter().map(|&(id, label, page)| {
             style::tab(id, label, self.page == page)
-                .on_click(Self::on_view(cx, move |this| this.page = page))
+                .on_click(Self::on_view(cx, move |this| this.open_page(page)))
         });
         div()
             .flex_none()
@@ -671,6 +699,7 @@ impl HubView {
         };
         let (id, page) = match self.page {
             Page::Log => return self.log_page(cx).into_any_element(),
+            Page::Loot => return self.loot_page(cx).into_any_element(),
             Page::Bot => (format!("bot page {}", bot()), self.bot_page(cx)),
             Page::Build => (format!("build page {}", bot()), self.build_page(cx)),
             Page::Steps => {

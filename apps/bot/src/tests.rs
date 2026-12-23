@@ -1,6 +1,7 @@
 //! The window without its window: bots run on their workers and on the simulated game, and the clock of the simulated game
 //! decides when a button is pressed.
 
+mod loot;
 mod stats;
 
 use std::path::{Path, PathBuf};

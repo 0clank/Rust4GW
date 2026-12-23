@@ -9,6 +9,8 @@ mod builds_view;
 mod hub;
 mod list;
 mod log;
+mod loot_tree;
+mod loot_view;
 mod pages;
 mod player;
 mod recording;
