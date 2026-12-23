@@ -9,7 +9,7 @@ use gw_core::{
 use gw_data::skills;
 
 use super::decide::{Choice, Decision, Place, Scene, decide};
-use super::rules::{Combo, RuleBook, SkillRule};
+use super::rules::{Combo, Kind, RuleBook, SkillRule};
 use crate::combat::{Fighter, cast_time, is_living_foe};
 use crate::movement::approach;
 use crate::targets::{Leash, is_within};
@@ -31,6 +31,11 @@ const FLIGHT_LIMIT: Duration = Duration::from_millis(1_500);
 const BLOCKING_TIME: Duration = Duration::from_secs(8);
 /// A skill that did not work is left out for this time.
 const REST: Duration = Duration::from_secs(5);
+/// It is left out twice as long after each failure in a row, up to this one.
+const MOST_FAILURES: u32 = 4;
+/// Longest time for helping the party after a fight.
+const LONGEST_HELP: Duration = Duration::from_secs(20);
+const HELP_PAUSE: Duration = Duration::from_millis(250);
 const ATTACK_REST: Duration = Duration::from_secs(1);
 /// The reasons for using nothing are told again after this time at the earliest.
 const TELL_PAUSE: Duration = Duration::from_secs(3);
@@ -39,7 +44,10 @@ const TELL_PAUSE: Duration = Duration::from_secs(3);
 #[derive(Default)]
 pub(crate) struct Memory {
     used_at: HashMap<SkillId, Duration>,
+    used_on: HashMap<(SkillId, AgentId), Duration>,
     resting: HashMap<SkillId, Duration>,
+    /// How often in a row a skill did not work.
+    failures: HashMap<SkillId, u32>,
     blocking: HashMap<AgentId, Duration>,
     /// The last reasons for using nothing, and when they were told.
     told: Option<(Duration, String)>,
@@ -85,6 +93,11 @@ impl<'a> Skills<'a> {
         }
         Ok(Self { list })
     }
+
+    fn has_item_spell(&self) -> bool {
+        let mut rules = self.list.iter().map(|(.., rule)| rule.get());
+        rules.any(|rule| rule.kind == Kind::ItemSpell)
+    }
 }
 
 /// A line for each skill of the player: its rule, and what the game itself says about its combo. Empty if there are no rules for
@@ -129,6 +142,14 @@ pub fn overview(session: &Session, book: &RuleBook) -> Result<Vec<String>> {
     Ok(lines)
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Turn {
+    Used,
+    /// Somebody is in need, but no skill for it is ready.
+    Waiting,
+    Idle,
+}
+
 /// What became of a skill.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Used {
@@ -168,9 +189,12 @@ impl Fighter<'_> {
             if session.now() > end {
                 break;
             }
-            let is_due = attacked.is_none_or(|(id, at)| {
-                id != foe.id || session.now().saturating_sub(at) >= ATTACK_AGAIN
-            });
+            // Whoever holds the ashes of an item spell cannot attack
+            let is_holding = skills.has_item_spell() && watch.me()?.weapon_type == 0;
+            let is_due = !is_holding
+                && attacked.is_none_or(|(id, at)| {
+                    id != foe.id || session.now().saturating_sub(at) >= ATTACK_AGAIN
+                });
             if is_due {
                 watch.send(Command::Attack(foe.id))?;
                 session.sleep_with_ping(COMMAND_PAUSE)?;
@@ -193,8 +217,8 @@ impl Fighter<'_> {
                     skills = watch.read(|| Skills::read(session, book, &bar))?;
                     known = bar.clone();
                 }
-                let is_used = self.use_best(&skills, &bar, &view, foe)?;
-                if !is_used {
+                let turn = self.use_best(&skills, &bar, &view, Some(foe))?;
+                if turn != Turn::Used {
                     session.sleep_with_ping(COMMAND_PAUSE)?;
                 }
             }
@@ -215,14 +239,47 @@ impl Fighter<'_> {
         Ok(true)
     }
 
-    /// Decides and uses the skill. False if there is none to use.
+    /// Heals and revives the party after a fight, by the rules. Ends when nobody is in need, after some time, or when foes come.
+    pub(crate) fn help_party(
+        &mut self,
+        book: &RuleBook,
+        has_foes: &dyn Fn(&View) -> bool,
+    ) -> watch::Result<()> {
+        let watch = self.watch;
+        let session = watch.session;
+        let end = session.now() + LONGEST_HELP;
+        loop {
+            let view = watch.look()?;
+            if view.me.is_dead() || self.ends_early(&view) || has_foes(&view) {
+                return Ok(());
+            }
+            let bar = watch.read(|| session.skillbar(Member::Player))?;
+            if !book.is_for(&bar) {
+                return Ok(());
+            }
+            let mut skills = watch.read(|| Skills::read(session, book, &bar))?;
+            skills
+                .list
+                .retain(|(.., rule)| rule.get().helps_after_fights());
+            if skills.list.is_empty() || session.now() > end {
+                return Ok(());
+            }
+            match self.use_best(&skills, &bar, &view, None)? {
+                Turn::Used => {}
+                Turn::Waiting => session.sleep(HELP_PAUSE)?,
+                Turn::Idle => return Ok(()),
+            }
+        }
+    }
+
+    /// Decides and uses the skill. Without a foe it is only about helping the party.
     fn use_best(
         &mut self,
         skills: &Skills,
         bar: &Skillbar,
         view: &View,
-        foe: &Agent,
-    ) -> watch::Result<bool> {
+        foe: Option<&Agent>,
+    ) -> watch::Result<Turn> {
         let watch = self.watch;
         let now = watch.session.now();
         self.memory.blocking.retain(|_, until| *until > now);
@@ -248,15 +305,24 @@ impl Fighter<'_> {
             .collect();
         let scene = Scene {
             me: &view.me,
-            foe,
+            foe: foe.unwrap_or(&view.me),
             agents: &view.agents,
             effects: effects(watch)?,
             blocking: self.memory.blocking.keys().copied().collect(),
+            used_on: (self.memory.used_on.iter())
+                .map(|(key, at)| (*key, now.saturating_sub(*at)))
+                .collect(),
         };
         let decision = decide(&places, &scene);
         let Some(choice) = &decision.choice else {
+            let Some(foe) = foe else {
+                return Ok(match scene.is_help_needed(&places) {
+                    true => Turn::Waiting,
+                    false => Turn::Idle,
+                });
+            };
             self.tell_reasons(&places, &decision, foe);
-            return Ok(false);
+            return Ok(Turn::Idle);
         };
         self.memory.told = None;
         let place = &places[choice.index];
@@ -267,28 +333,35 @@ impl Fighter<'_> {
         let used = self.use_place(place, target)?;
         let now = watch.session.now();
         match used {
-            Used::Broken => return Ok(true),
+            Used::Broken => return Ok(Turn::Used),
             Used::Failed => {
                 let rest = match place.rule.kind.is_attack() {
                     true => ATTACK_REST,
-                    false => REST,
+                    // For example no corpse, or no pet: each time it is tried again later
+                    false => {
+                        let failures = self.memory.failures.entry(place.skill.id).or_default();
+                        *failures = (*failures + 1).min(MOST_FAILURES);
+                        REST * 2u32.pow(*failures - 1)
+                    }
                 };
                 self.memory.resting.insert(place.skill.id, now + rest);
                 watch.session.debug(format!(
                     "{} did not work: the game did not use it in time",
                     place.name
                 ));
-                return Ok(true);
+                return Ok(Turn::Used);
             }
             Used::Done => {
+                self.memory.failures.remove(&place.skill.id);
                 self.memory.used_at.insert(place.skill.id, now);
+                (self.memory.used_on).insert((place.skill.id, target.id), now);
             }
         }
         match place.rule.step() {
             Some(step) => self.see_hit(place, step, target)?,
             None => watch.session.sleep_with_ping(COMMAND_PAUSE)?,
         }
-        Ok(true)
+        Ok(Turn::Used)
     }
 
     /// Uses a skill and waits until it is done.

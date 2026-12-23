@@ -25,6 +25,25 @@ pub enum Kind {
     Stance,
     Signet,
     Shout,
+    Chant,
+    Echo,
+    /// Only one can be active at a time.
+    Preparation,
+    /// Only one can be active at a time.
+    Glyph,
+    /// Only one can be active at a time.
+    Form,
+    Trap,
+    Ward,
+    /// Uses up a corpse.
+    Well,
+    /// Binding rituals and nature rituals.
+    Spirit,
+    WeaponSpell,
+    /// The player holds something then, and cannot attack until it is dropped.
+    ItemSpell,
+    /// Done by the pet, so nothing that happens to the player's weapon matters.
+    PetAttack,
     Skill,
 }
 
@@ -32,6 +51,28 @@ impl Kind {
     /// It is done with the weapon, so it can miss and be blocked.
     pub fn is_attack(self) -> bool {
         matches!(self, Self::Lead | Self::OffHand | Self::Dual | Self::Attack)
+    }
+
+    /// A second one ends the first.
+    pub fn is_only_one(self) -> bool {
+        matches!(
+            self,
+            Self::Stance | Self::Preparation | Self::Glyph | Self::Form
+        )
+    }
+
+    /// Stays on the player for a while.
+    fn is_lasting(self) -> bool {
+        self.is_only_one()
+            || matches!(
+                self,
+                Self::Enchantment | Self::Chant | Self::Echo | Self::ItemSpell | Self::WeaponSpell
+            )
+    }
+
+    fn is_for_player(self) -> bool {
+        self.is_lasting() && self != Self::WeaponSpell
+            || matches!(self, Self::Trap | Self::Ward | Self::Well | Self::Spirit)
     }
 
     fn step(self) -> Option<Combo> {
@@ -92,6 +133,8 @@ pub enum Aim {
     Ally,
     /// The same without the player.
     OtherAlly,
+    /// The one of the party that is closest to the foe that is attacked, also the player.
+    FrontAlly,
     DeadAlly,
 }
 
@@ -140,13 +183,22 @@ states! {
     Disease "disease"
     /// Only for targets.
     Boss "boss"
+    /// Only for targets. Its first profession is one that casts spells.
+    Caster "caster"
+    /// Only for targets. Its first profession is one that fights with weapons.
+    Martial "martial"
+    /// Only seen on the player: something that is not a weapon, such as the ashes of an item spell.
+    Holding "holding"
     /// Only for targets. The game does not show it: an attack skill has just failed to hit, though the player was not blind.
     Blocking "blocking"
 }
 
 impl State {
     fn is_for_self(self) -> bool {
-        !matches!(self, Self::Boss | Self::Blocking)
+        !matches!(
+            self,
+            Self::Boss | Self::Blocking | Self::Caster | Self::Martial
+        )
     }
 
     fn is_for_target(self) -> bool {
@@ -158,6 +210,7 @@ impl State {
                 | Self::Weakness
                 | Self::Burning
                 | Self::Disease
+                | Self::Holding
         )
     }
 }
@@ -214,6 +267,23 @@ fn distance<'de, D: Deserializer<'de>>(from: D) -> Result<Option<f32>, D::Error>
     }
 }
 
+/// How many of the party are in need. The player counts too.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Allies {
+    /// At least so many.
+    pub count: usize,
+    /// Only those with less health. A part of 1.
+    #[serde(default)]
+    pub health_below: Option<f32>,
+    /// Only those that are, for example, conditioned.
+    #[serde(default)]
+    pub is: Option<State>,
+    /// Only those this close to the player. Left out: as far as a spell reaches.
+    #[serde(default, deserialize_with = "distance")]
+    pub range: Option<f32>,
+}
+
 /// What has to be true. Everything that is left out does not matter.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -246,6 +316,14 @@ pub struct Conditions {
     pub foes_near_self: Option<usize>,
     /// The same around the target, which counts too.
     pub foes_near_target: Option<usize>,
+    /// At least so many of the party are in need.
+    pub allies: Option<Allies>,
+    /// At least so many of the party are dead.
+    pub dead_allies: Option<usize>,
+    /// At least so many corpses are in earshot. It cannot be seen whether one was used already.
+    pub corpses_near: Option<usize>,
+    /// At least so many spirits of the party are in earshot.
+    pub spirits_near: Option<usize>,
 }
 
 impl Conditions {
@@ -264,7 +342,16 @@ impl Conditions {
             self.self_health_above,
             self.target_health_below,
             self.target_health_above,
+            self.allies.and_then(|allies| allies.health_below),
         ];
+        if let Some(state) = self.allies.and_then(|allies| allies.is)
+            && !state.is_for_target()
+        {
+            return Err(format!(
+                "\"{}\" cannot be seen on others, only on the player",
+                state.name()
+            ));
+        }
         if parts
             .into_iter()
             .flatten()
@@ -289,7 +376,8 @@ pub struct SkillRule {
     /// False: the engine never uses it.
     #[serde(rename = "use", default = "yes")]
     pub is_used: bool,
-    /// Left out: the player for enchantments and stances, otherwise the foe that is attacked.
+    /// Left out: the player for what stays on or around it, the ally in front for weapon spells, otherwise the foe that is
+    /// attacked.
     #[serde(default)]
     target: Option<Aim>,
     /// Of all skills that can be used now, the one with the highest priority is.
@@ -315,9 +403,12 @@ pub struct SkillRule {
     /// The combo point it gives without being such an attack.
     #[serde(default)]
     counts_as: Option<Combo>,
-    /// Not used while its effect is still on the player. Left out: yes for enchantments and stances on the player.
+    /// Not used while its effect is still on the player. Left out: yes for what stays on the player.
     #[serde(default)]
     keep_up: Option<bool>,
+    /// Not used again on the same target for so many seconds. For effects on others, which cannot be seen.
+    #[serde(default)]
+    pub again_after: f32,
     /// It is held back as long as a skill that needs the combo point which is there now is ready within so many seconds.
     #[serde(default)]
     pub waits_for_combo: f32,
@@ -360,6 +451,7 @@ impl SkillRule {
             unblockable: false,
             counts_as: None,
             keep_up: Some(false),
+            again_after: 0.0,
             waits_for_combo: 0.0,
             free_with: Vec::new(),
             note: None,
@@ -378,6 +470,9 @@ impl SkillRule {
         if self.kind.is_attack() && self.aim() != Aim::Foe {
             return Err("an attack always goes to \"foe\", or the combo would be lost".into());
         }
+        if !(0.0..=600.0).contains(&self.again_after) {
+            return Err("again_after is a number of seconds from 0 to 600".into());
+        }
         if !(0.0..=15.0).contains(&self.waits_for_combo) {
             // The game forgets the combo point after about that time
             return Err("waits_for_combo is a number of seconds from 0 to 15".into());
@@ -387,7 +482,8 @@ impl SkillRule {
 
     pub fn aim(&self) -> Aim {
         self.target.unwrap_or(match self.kind {
-            Kind::Enchantment | Kind::Stance => Aim::Myself,
+            Kind::WeaponSpell => Aim::FrontAlly,
+            kind if kind.is_for_player() => Aim::Myself,
             _ => Aim::Foe,
         })
     }
@@ -398,9 +494,28 @@ impl SkillRule {
     }
 
     pub fn is_kept_up(&self) -> bool {
-        let is_lasting = matches!(self.kind, Kind::Enchantment | Kind::Stance);
         self.keep_up
-            .unwrap_or(is_lasting && self.aim() == Aim::Myself)
+            .unwrap_or(self.kind.is_lasting() && self.aim() == Aim::Myself)
+    }
+
+    /// It is for somebody who is in need, so it can also be used when no foe is left. What only protects is not used then.
+    pub fn helps_after_fights(&self) -> bool {
+        if !matches!(
+            self.kind,
+            Kind::Spell | Kind::Signet | Kind::Shout | Kind::Skill
+        ) && self.aim() != Aim::DeadAlly
+        {
+            return false;
+        }
+        let needs = &self.requires;
+        match self.aim() {
+            Aim::DeadAlly => true,
+            Aim::Ally | Aim::OtherAlly | Aim::FrontAlly => {
+                needs.target_health_below.is_some() || !needs.target.is_empty()
+            }
+            Aim::Myself => needs.self_health_below.is_some() || needs.allies.is_some(),
+            Aim::Foe | Aim::AnyFoe | Aim::MostGroupedFoe => false,
+        }
     }
 }
 

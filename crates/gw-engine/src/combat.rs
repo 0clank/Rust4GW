@@ -181,6 +181,11 @@ impl<'a> Fighter<'a> {
             }
         }
 
+        if let (Some(rules), Ended::Done) = (&options.rules, ended) {
+            let has_foes =
+                |view: &View| count_foes(&view.agents, &view.me, options.range, leash) > 0;
+            self.help_party(rules, &has_foes)?;
+        }
         if !self.was_cut_short.get() {
             session.sleep_about(END_PAUSE)?;
         }

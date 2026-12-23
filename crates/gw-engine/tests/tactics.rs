@@ -451,3 +451,203 @@ fn rules_that_make_no_sense_are_found() {
     assert!(state.contains("tired"), "{state}");
     wrong(json!({"type": "lead", "target": "ally"}));
 }
+
+const ORISON: u32 = 281;
+const HEAL_PARTY: u32 = 287;
+const SMITE: u32 = 240;
+const PROTECTIVE_SPIRIT: u32 = 245;
+const SPLINTER_WEAPON: u32 = 792;
+const BONE_FIEND: u32 = 84;
+const SPIRIT_LIGHT: u32 = 915;
+const KAOLAI: u32 = 1219;
+
+fn monk() -> Value {
+    json!({
+        "Orison of Healing": {
+            "type": "spell", "target": "ally", "priority": 84, "requires": {"target_health_below": 0.8}
+        },
+        "Heal Party": {
+            "type": "spell", "target": "self", "priority": 86, "requires": {"allies": {"count": 3, "health_below": 0.7}}
+        },
+        "Smite": {"type": "spell", "priority": 48},
+        "Protective Spirit": {
+            "type": "enchantment", "target": "ally", "priority": 88,
+            "requires": {"target_health_below": 0.7}, "again_after": 18
+        },
+    })
+}
+
+fn heal(id: u32, points: u32) -> SimSkill {
+    SimSkill::heal(id, points)
+        .activation(ms(250))
+        .aftercast(ms(0))
+        .recharge(ms(1_000))
+}
+
+fn smite() -> SimSkill {
+    SimSkill::damage(SMITE, 5).recharge(ms(1_000))
+}
+
+fn hero(place: usize, sim: &Sim) -> AgentId {
+    sim.party().unwrap().heroes[place].agent.unwrap()
+}
+
+fn set_health(sim: &Sim, id: AgentId, health: f32) {
+    sim.world(|world| world.set_health(id, health));
+}
+
+/// The skills of the player, and on whom.
+fn used_on(sim: &Sim) -> Vec<(u32, AgentId)> {
+    let me = player(sim).id;
+    let log = sim.log().into_iter();
+    log.filter_map(|entry| match entry.what {
+        Happened::SkillUsed { by, skill, target } if by == me => Some((skill.0, target)),
+        _ => None,
+    })
+    .collect()
+}
+
+fn party_of(healer: Character, foe: Foe) -> Sim {
+    let idle = || Character::new().damage(0).health(1_000);
+    scenario(field().foe(foe))
+        .player(healer.energy(1_000).health(1_000))
+        .hero(HeroId(1), idle())
+        .hero(HeroId(2), idle())
+        .start()
+}
+
+#[test]
+fn the_one_with_the_lowest_health_is_healed_and_nobody_who_needs_none() {
+    let healer = Character::new().skill(smite()).skill(heal(ORISON, 600));
+    let sim = party_of(healer, dummy(500.0));
+    let (first, second) = (hero(0, &sim), hero(1, &sim));
+    set_health(&sim, first, 0.6);
+    set_health(&sim, second, 0.3);
+    fight_for(&sim, &by(monk()), 10);
+    let healed: Vec<_> = used_on(&sim)
+        .into_iter()
+        .filter(|(skill, _)| *skill == ORISON)
+        .map(|(_, target)| target)
+        .collect();
+    // Each one once: they are above 80 % then
+    assert_eq!(healed, [second, first]);
+    assert_eq!(used(&sim)[0], ORISON);
+    assert!(times(&sim, SMITE) > 0);
+}
+
+#[test]
+fn a_heal_for_the_party_waits_until_enough_are_hurt() {
+    let party_heals = |hurt: usize| {
+        let healer = Character::new().skill(heal(HEAL_PARTY, 0));
+        let sim = party_of(healer, dummy(500.0));
+        let everybody = [player(&sim).id, hero(0, &sim), hero(1, &sim)];
+        for id in &everybody[..hurt] {
+            set_health(&sim, *id, 0.5);
+        }
+        fight_for(&sim, &by(monk()), 2);
+        times(&sim, HEAL_PARTY)
+    };
+    assert_eq!(party_heals(2), 0);
+    assert!(party_heals(3) > 0);
+}
+
+#[test]
+fn protection_that_cannot_be_seen_is_not_given_twice() {
+    let healer = Character::new().skill(heal(PROTECTIVE_SPIRIT, 0));
+    let sim = party_of(healer, dummy(500.0));
+    let (first, second) = (hero(0, &sim), hero(1, &sim));
+    set_health(&sim, first, 0.4);
+    set_health(&sim, second, 0.5);
+    fight_for(&sim, &by(monk()), 12);
+    let expected = [(PROTECTIVE_SPIRIT, first), (PROTECTIVE_SPIRIT, second)];
+    assert_eq!(used_on(&sim), expected);
+}
+
+#[test]
+fn the_party_is_healed_after_the_fight_without_waiting_for_more() {
+    // The foe dies first
+    let smite = json!({"type": "spell", "priority": 99});
+    let options = by(with(monk(), "Smite", smite));
+    let end = |health: f32| {
+        let healer = Character::new()
+            .skill(SimSkill::damage(SMITE, 500))
+            .skill(heal(ORISON, 300));
+        let sim = party_of(healer, Foe::at(500.0, 0.0).damage(0).health(100));
+        set_health(&sim, hero(0, &sim), health);
+        let ended = kill_foes(&session(&sim), &options, None);
+        assert_eq!(ended, Ok(Ended::Done));
+        assert_eq!(used(&sim)[0], SMITE);
+        (times(&sim, ORISON), sim.now())
+    };
+    let (heals, _) = end(0.3);
+    assert_eq!(heals, 2);
+    let (heals, took) = end(1.0);
+    assert_eq!(heals, 0);
+    assert!(took < ms(10_000), "{took:?}");
+}
+
+#[test]
+fn helping_after_a_fight_ends_even_if_it_does_not_help() {
+    let healer = Character::new()
+        .skill(SimSkill::damage(SMITE, 500))
+        .skill(heal(ORISON, 0));
+    let sim = party_of(healer, Foe::at(500.0, 0.0).damage(0).health(100));
+    set_health(&sim, hero(0, &sim), 0.3);
+    let ended = kill_foes(&session(&sim), &by(monk()), None);
+    assert_eq!(ended, Ok(Ended::Done));
+    assert!(sim.now() < ms(60_000));
+}
+
+#[test]
+fn weapon_spells_go_to_the_ally_next_to_the_foe() {
+    let healer = Character::new().skill(heal(SPLINTER_WEAPON, 0));
+    let sim = party_of(healer, dummy(900.0));
+    let front = hero(1, &sim);
+    sim.world(|world| world.put(front, at(850.0, 0.0)));
+    let splinter = json!({"Splinter Weapon": {"type": "weapon_spell", "again_after": 20}});
+    fight_for(&sim, &by(splinter), 3);
+    assert_eq!(used_on(&sim)[0], (SPLINTER_WEAPON, front));
+}
+
+#[test]
+fn minions_need_a_corpse() {
+    let animate = json!({"Animate Bone Fiend": {"type": "spell", "target": "self", "requires": {"corpses_near": 1}}});
+    let animated = |has_corpse: bool| {
+        let skill = heal(BONE_FIEND, 0);
+        let map = field().foe(dummy(300.0)).foe(dummy(400.0));
+        let sim = scenario(map)
+            .player(Character::new().energy(1_000).skill(skill))
+            .start();
+        if has_corpse {
+            sim.world(|world| world.kill(world.foes()[1].id));
+        }
+        fight_for(&sim, &by(animate.clone()), 3);
+        times(&sim, BONE_FIEND) > 0
+    };
+    assert_eq!((animated(false), animated(true)), (false, true));
+}
+
+#[test]
+fn whoever_holds_ashes_heals_but_does_not_attack() {
+    let healer = || {
+        Character::new()
+            .skill(heal(KAOLAI, 0))
+            .skill(heal(SPIRIT_LIGHT, 0))
+    };
+    let rules = json!({
+        "Protective Was Kaolai": {"type": "item_spell", "forbids": {"self": "holding"}},
+        "Spirit Light": {"type": "spell", "target": "ally", "requires": {"target_health_below": 0.7}},
+    });
+    let attacks = |weapon: u32| {
+        let sim = party_of(healer(), dummy(500.0));
+        set_health(&sim, hero(0, &sim), 0.3);
+        let me = player(&sim).id;
+        sim.world(|world| world.change(me, |me| me.weapon_type = weapon));
+        fight_for(&sim, &by(rules.clone()), 3);
+        assert!(times(&sim, SPIRIT_LIGHT) > 0);
+        assert_eq!(times(&sim, KAOLAI) > 0, weapon != 0);
+        count(&sim, |command| matches!(command, Command::Attack(_)))
+    };
+    assert_eq!(attacks(0), 0);
+    assert!(attacks(1) > 0);
+}
