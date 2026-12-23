@@ -109,13 +109,13 @@ impl World {
 
     pub(crate) fn read_walkable_mark(&self) -> Result<WalkableMark> {
         self.map_with_ground()?;
-        Ok(WalkableMark(vec![self.map.id.0, self.ground_changes]))
+        Ok(WalkableMark(vec![self.place as u32, self.ground_changes]))
     }
 
     fn map_with_ground(&self) -> Result<(&Map, &Ground)> {
         self.check(Value::Walkable)?;
         self.check_loaded(None)?;
-        let map = self.find_map(self.map.id);
+        let map = self.here();
         map.and_then(|map| Some((map, map.ground.as_ref()?)))
             .ok_or_else(|| Error::Unreadable("the walkable ground: this map has none".to_owned()))
     }
