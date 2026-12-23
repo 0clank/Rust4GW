@@ -44,6 +44,27 @@ pub fn use_skill_with(
     here(session, |watch| use_here(watch, slot, target, None, other))
 }
 
+/// Tells the player to use a skill and does not wait, for bots that have to look after something else while it is cast.
+///
+/// False if nothing was sent: the place is empty, the skill is not recharged, there is not enough energy or the player is dead.
+/// Adrenaline is not looked at. Whether the skill was used shows only later, by its recharge or its effect.
+// Warden.au3: WardenUseSkillInstant
+pub fn start_skill(session: &Session, slot: SkillSlot, target: Option<AgentId>) -> Result<bool> {
+    here(session, |watch| {
+        let place = place(watch, Member::Player, slot)?;
+        let Some(id) = place.skill.filter(|_| place.recharged) else {
+            return Ok(false);
+        };
+        let me = watch.me()?;
+        let skill = watch.read(|| session.skill(id))?;
+        if me.is_dead() || me.energy_points() < skill.energy as f32 {
+            return Ok(false);
+        }
+        watch.send(Command::UseSkill { slot, target })?;
+        Ok(true)
+    })
+}
+
 /// Waits until a skill is recharged and uses it at once, as for an enchantment that must not end.
 ///
 /// False if it is empty or was not seen to be used. Fails if the player dies, and after `limit` if it does not recharge.

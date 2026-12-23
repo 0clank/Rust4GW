@@ -9,8 +9,8 @@ Of this list, only the vanquish of Ferndale has been played in the game with the
 | | Files |
 |---|---|
 | JSON, ported | 20 |
-| Script, ported | 32 |
-| Script, open | 31 |
+| Script, ported | 38 |
+| Script, open | 25 |
 | Part of the program, ported | 3 |
 | Part of the program, open | 1 |
 | Obsolete | 14 |
@@ -79,13 +79,13 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 | FeathersSin | Feathers with an assassin | script, variant of Feathers | yes | no: "prototype" | E C P B | medium |
 | FeathersSinFast | The same, faster | script, variant of Feathers | yes | no | E C P B | medium |
 | UWChamberTraps | Traps in the first room of the Underworld. Pantheon week | script | yes | own | P A | medium |
-| SpiritSlavesSin | Spirit slaves with an assassin | script, variant of SpiritSlaves | yes | own | E P O | large |
-| SiegeGolems | Siege golems in Ice Caves of Sorrow | script | yes | own | E H P | large |
-| MissingDaughter | Groups of the quest of the same name, as elementalist with 3 heroes | script | yes | own | H Q P | large |
-| VarajarBerserkers | Berserkers in Varajar Fells: horns | script | yes | own | H I P | large |
+| SpiritSlavesSin | Spirit slaves with an assassin | script, variant of SpiritSlaves | yes | own | - | ported, as `spirit_slaves_sin`. Shares `shattered_ravines.py` with SpiritSlaves |
+| SiegeGolems | Siege golems in Talus Chute, outside of Ice Caves of Sorrow | script | yes | own | - | ported |
+| MissingDaughter | The Jade Brotherhood of the quest of the same name, as elementalist with 3 heroes | script | yes | own | - | ported |
+| VarajarBerserkers | Berserkers in Varajar Fells: horns | script | yes | own | - | ported |
 | Wingstorm | One foe, by the pattern of Brightclaw | script | yes | own | H P | large |
-| Warden | Wardens in Arborstone | script | yes | own | E H P | large |
-| FocusHanaku | Focus of Hanaku in Rhea's Crater. Its file calls this version "chain-stable" | script | yes | own | E H P | large |
+| Warden | Wardens in Arborstone | script | yes | own | - | ported |
+| FocusHanaku | Focus of Hanaku in Rhea's Crater. Its file calls this version "chain-stable" | script | yes | own | - | ported |
 | Brightclaw | Chkkr Brightclaw in Jade Flats | script | yes | no: a switch for testing is still on | H P | large |
 | OutcastHalcyon | Outcasts in Boreas Seabed, by the quest Protect the Halcyon | script | yes | no: test mode is on, and the file says how to do the first test | Q P O | large |
 | Vanquish | Jokanur Diggings to Zehlon Reach, by looking for foes | obsolete | yes | own | | |
@@ -204,5 +204,6 @@ Not built:
    they are easier once those have been tested in the game. UnderworldPantheon and FoWTowerOfCourage only when a Pantheon
    week is near, as they cannot be tested otherwise.
 7. **The "own" bots,** in the order in which the user really uses them. Those that are variants go with their main bot.
+   SiegeGolems, SpiritSlavesSin, MissingDaughter, VarajarBerserkers, Warden and FocusHanaku are done.
 8. **Last, or not at all:** what is marked "no". Ask first whether the original works: Brightclaw, OutcastHalcyon,
    FeathersSin, FeathersSinFast, Kilroy, UnderworldPlainsTrainer, ConsetBuyer. GlintChallenge needs new builds first.

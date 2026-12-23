@@ -1,0 +1,23 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Siege Golems",
+	"category": "Farms",
+	"description": "Kills the siege golems in Talus Chute, outside of Ice Caves of Sorrow, with Shield of Judgment and its echo. For best results have 16 in Protection Prayers, much in Divine Favor, and Inspiration Magic for Mantra of Resolve. The second weapon set has to have a weapon with 5 energy and 20% longer enchantments. Needs Ogden and General Morgahn, or other heroes of the same professions.",
+	"duration": 8,
+	"free_slots": 5,
+	"start": "ICE_CAVES_OF_SORROW",
+	"mode": "hard",
+	"player": [
+		{"profession": "monk", "build": "OwUUMKX+UoS1D3VGELBRA0kAEyDA", "equipment": "Weapon with 5 energy and 20% longer enchantments in the second weapon set"}
+	],
+	"party": {
+		"team": "bot",
+		"required": true,
+		"heroes": [
+			{"hero": "Ogden", "profession": "monk", "build": "OwUSMOIHREgAAAAAAAAA", "disabled_skills": [1]},
+			{"hero": "General Morgahn", "profession": "paragon", "build": "OQijEamM6Om4bMPeHPsBAAAAAA", "disabled_skills": [1, 2]}
+		]
+	},
+	"script": "siege_golems.py"
+}
