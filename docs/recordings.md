@@ -59,8 +59,8 @@ To hear the server, a recording changes a table in the game, which stays so unti
 `message` says why, and the recording goes on without `hit` and `told`. Then each drop of `h` is a hit, but two within 0.1 s look
 like one.
 
-The walkable ground of a map is written 3 s after it has loaded, as `logs/ground/<number> <name>.json`, if there is no such file yet: the
-pieces, which of them are linked, and the ways out. To have it written again, delete the file and visit the map while recording.
+The walkable ground of a map is written 3 s after it has loaded, as `logs/ground/<number> <name>.json`, if there is no such file yet, also in
+towns and outposts. A mission with the number of its outpost takes the place of it, because its ground can be another. The file has the pieces, which of them are linked, and the ways out. To have it written again, delete the file and visit the map while recording.
 It goes into the database together with a recording of that map, by hand like everything. Then the file can go: the ground stays in
 the database, about 290 KB for a map like Wajjun Bazaar.
 
