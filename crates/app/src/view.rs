@@ -30,7 +30,7 @@ pub fn bind_keys(cx: &mut App) {
     ]);
 }
 
-/// How often the simulated game is looked at for clients that came or went.
+/// How often the window looks for clients that came or went.
 const LOOK_AGAIN: Duration = Duration::from_secs(2);
 /// A bot that does not stop does not keep the window open longer than this.
 const LAST_WAIT: Duration = Duration::from_secs(3);
@@ -307,9 +307,6 @@ impl HubView {
     }
 
     fn characters(&self, cx: &Context<Self>) -> Div {
-        let refresh = button("look", "Refresh", Look::Quiet, true)
-            .tooltip(hint("Looks for running games and their characters"))
-            .on_click(Self::on_press(cx, Hub::look_for_clients));
         // Only one place on the left is marked: the one that the right side shows
         let selected = self.hub.client().filter(|_| !self.page.is_settings());
         let selected = selected.map(|client| client.id);
@@ -331,7 +328,7 @@ impl HubView {
         });
         div()
             .flex_none()
-            .child(section("Characters", refresh))
+            .child(section("Characters", gpui::Empty))
             .child(
                 div()
                     .id("clients")
