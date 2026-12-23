@@ -1,8 +1,9 @@
 //! What is written into a slot for each command.
 
 use gw_core::{
-    AgentId, AttributeId, Command, DialogId, Difficulty, District, Error, HeroBehaviour, HeroId,
-    HeroIndex, MapId, Member, Position, Profession, SkillId, SkillSlot, TitleId, WeaponSet,
+    AgentId, AttributeId, Command, DialogId, Difficulty, District, Error, Faction, Gold,
+    HeroBehaviour, HeroId, HeroIndex, ItemId, MapId, Member, Position, Profession, SkillId,
+    SkillSlot, TitleId, WeaponSet,
 };
 
 use super::game::{FakeGame, QUEUE, entry};
@@ -185,4 +186,35 @@ fn titles_and_weapon_sets() {
         let command = Command::ChangeWeaponSet(WeaponSet::new(set).unwrap());
         check(&command, |hook| hook.handlers.action, &[action, 0x20, 0]);
     }
+}
+
+#[test]
+fn items_gold_and_chests() {
+    let item = ItemId(0x123);
+    let agent = AgentId(0x77);
+    check_packet(&Command::UseItem(item), 0x8, 0x7E, &[0x123]);
+    // The agent on the ground, not the item
+    check_packet(&Command::PickUp(agent), 0xC, 0x3F, &[0x77, 0]);
+    let drop = Command::DropItem { item, count: 250 };
+    check_packet(&drop, 0xC, 0x2C, &[0x123, 250]);
+    // The first slot is 0 for the game
+    for (slot, number) in [(1, 0), (25, 24)] {
+        let bag = 0x9;
+        let to = Command::MoveItem { item, bag, slot };
+        check_packet(&to, 0x10, 0x72, &[0x123, 9, number]);
+    }
+    check_packet(&Command::EquipItem(item), 0x8, 0x30, &[0x123]);
+    let gold = Command::ChangeGold(Gold {
+        carried: 150,
+        stored: 99_850,
+    });
+    check_packet(&gold, 0xC, 0x7C, &[150, 99_850]);
+    check_packet(&Command::GoToObject(agent), 0xC, 0x51, &[0x77, 0]);
+    check_packet(&Command::OpenChest, 0x8, 0x53, &[2]);
+    let kurzick = Command::DonateFaction(Faction::Kurzick);
+    check_packet(&kurzick, 0x10, 0x35, &[0, 0, 5_000]);
+    let luxon = Command::DonateFaction(Faction::Luxon);
+    check_packet(&luxon, 0x10, 0x35, &[0, 1, 5_000]);
+    let bundle = |hook: &Hook| hook.handlers.action;
+    check(&Command::DropBundle, bundle, &[0xCD, 0x20, 0]);
 }

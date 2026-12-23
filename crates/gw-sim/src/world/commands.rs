@@ -74,7 +74,7 @@ impl World {
                     .ok_or("no dialog is open")?;
                 let npc = self.units[index].id();
                 self.happened(Happened::Answered { npc, dialog });
-                if let Role::Npc { answers } = &self.units[index].role {
+                if let Role::Npc { answers, .. } = &self.units[index].role {
                     let answers = answers.iter().filter(|(id, _)| *id == dialog);
                     let changes: Vec<_> = answers.map(|(_, change)| change.clone()).collect();
                     for change in changes {
@@ -131,11 +131,21 @@ impl World {
             | Command::DecreaseAttribute { .. }
             | Command::ShowTitle(_)
             | Command::ChangeWeaponSet(_) => self.change_team(command)?,
+            Command::UseItem(_)
+            | Command::PickUp(_)
+            | Command::DropItem { .. }
+            | Command::MoveItem { .. }
+            | Command::EquipItem(_)
+            | Command::ChangeGold(_)
+            | Command::GoToObject(_)
+            | Command::OpenChest
+            | Command::DonateFaction(_)
+            | Command::DropBundle => self.change_items(command)?,
         }
         Ok(())
     }
 
-    fn living_player(&mut self) -> Result<&mut Unit, &'static str> {
+    pub(super) fn living_player(&mut self) -> Result<&mut Unit, &'static str> {
         self.units
             .first_mut()
             .filter(|player| player.is_up())

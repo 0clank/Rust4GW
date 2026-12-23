@@ -6,6 +6,7 @@ use gw_core::{Agent, Command, Error, Position, Result, Session, range};
 
 use crate::Ended;
 use crate::combat::{FightOptions, Fighter};
+use crate::loot::{Looter, visit_chest};
 use crate::stuck::{StuckDetector, UNSTUCK_LIMIT, get_unstuck};
 use crate::survival::{call_heroes_back, is_wiped};
 use crate::targets::{Path, nearest_enemy};
@@ -139,57 +140,84 @@ const WALK_PAUSE: Duration = Duration::from_millis(250);
 pub fn walk_and_fight(session: &Session, to: Position, options: &FightOptions) -> Result<Ended> {
     finish((|| {
         let watch = Watch::start(session)?;
-        let mut around = Around::new(session);
-        let mut fighter = Fighter::new(&watch, options);
-        let mut detector = StuckDetector::default();
-        let mut view = watch.look()?;
-        let mut path = Path::new(view.me.position, to);
-        let start = session.now();
+        walk_fighting(&watch, to, options, None, false)
+    })())
+}
 
-        // `NEARBY` is close enough
-        while view.me.position.distance_to(to) > range::NEARBY {
-            if session.now().saturating_sub(start) > options.timeout {
-                session.warn(format!(
-                    "Gave up the way to {}, {}: the time is over",
-                    to.x, to.y
-                ));
-                return Ok(Ended::TimeLimit);
+/// With a looter, items are picked up after each fight. Chests are only opened if `has_chests` is set too.
+pub(crate) fn walk_fighting(
+    watch: &Watch,
+    to: Position,
+    options: &FightOptions,
+    mut looter: Option<&mut Looter>,
+    has_chests: bool,
+) -> watch::Result<Ended> {
+    let session = watch.session;
+    let mut around = Around::new(session);
+    let mut fighter = Fighter::new(watch, options);
+    let mut detector = StuckDetector::default();
+    let mut view = watch.look()?;
+    let mut path = Path::new(view.me.position, to);
+    let start = session.now();
+
+    // `NEARBY` is close enough
+    while view.me.position.distance_to(to) > range::NEARBY {
+        if session.now().saturating_sub(start) > options.timeout {
+            session.warn(format!(
+                "Gave up the way to {}, {}: the time is over",
+                to.x, to.y
+            ));
+            return Ok(Ended::TimeLimit);
+        }
+
+        let leash = (!options.chase).then(|| path.leash(view.me.position, options.range));
+        let target = nearest_enemy(&view.agents, &view.me, leash)
+            .filter(|target| target.distance_to(&view.me) < options.range);
+        if let Some(target) = target {
+            if options.approach_first {
+                approach(watch, target, options.timeout, &mut around)?;
             }
-
-            let leash = (!options.chase).then(|| path.leash(view.me.position, options.range));
-            let target = nearest_enemy(&view.agents, &view.me, leash)
-                .filter(|target| target.distance_to(&view.me) < options.range);
-            if let Some(target) = target {
-                if options.approach_first {
-                    approach(&watch, target, options.timeout, &mut around)?;
-                }
-                match fighter.kill_foes(leash) {
-                    Ok(_) => {}
-                    // The original leaves the walk here as if it had arrived
-                    Err(Halt::Error(Error::PartyWiped)) => return Ok(Ended::PartyWiped),
-                    Err(halt) => return Err(halt),
-                }
-            }
-
-            watch.send(Command::Move(to))?;
-            session.sleep_about(WALK_PAUSE)?;
-
-            if detector.is_stuck(watch.me()?.position) {
-                if !get_unstuck(&watch, to, &mut around, UNSTUCK_LIMIT)? {
-                    return Err(stuck_on_the_way_to(to).into());
-                }
-                detector = StuckDetector::default();
-            }
-
-            view = watch.look()?;
-            if view.me.is_dead() {
-                // Flagged heroes would not come to revive the player
-                call_heroes_back(&watch)?;
-            }
-            if watch.read(|| is_wiped(session, &view))? {
-                return Err(Error::PartyWiped.into());
+            let fought = match looter.as_deref_mut() {
+                Some(looter) => looter.fight(&mut fighter, watch, options, leash),
+                None => fighter.kill_foes(leash),
+            };
+            match fought {
+                Ok(_) => {}
+                // The original leaves the walk here as if it had arrived
+                Err(Halt::Error(Error::PartyWiped)) => return Ok(Ended::PartyWiped),
+                Err(halt) => return Err(halt),
             }
         }
-        Ok(Ended::Done)
-    })())
+
+        watch.send(Command::Move(to))?;
+        session.sleep_about(WALK_PAUSE)?;
+
+        if detector.is_stuck(watch.me()?.position) {
+            if !get_unstuck(watch, to, &mut around, UNSTUCK_LIMIT)? {
+                return Err(stuck_on_the_way_to(to).into());
+            }
+            detector = StuckDetector::default();
+        }
+
+        view = watch.look()?;
+        if has_chests && let Some(looter) = looter.as_deref_mut() {
+            let me = &view.me;
+            let chest = looter.find_chest(watch, &view, |chest| Some(chest.distance_to(me)))?;
+            if let Some(chest) = chest {
+                if visit_chest(watch, looter, &chest, options)? == Ended::PartyWiped {
+                    return Ok(Ended::PartyWiped);
+                }
+                detector = StuckDetector::default();
+                view = watch.look()?;
+            }
+        }
+        if view.me.is_dead() {
+            // Flagged heroes would not come to revive the player
+            call_heroes_back(watch)?;
+        }
+        if watch.read(|| is_wiped(session, &view))? {
+            return Err(Error::PartyWiped.into());
+        }
+    }
+    Ok(Ended::Done)
 }

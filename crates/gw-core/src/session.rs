@@ -52,6 +52,12 @@ reads! {
     walkable_mark() -> Result<crate::WalkableMark>;
     build(of: crate::Member) -> Result<crate::Build>;
     party_limit(map: crate::MapId) -> Result<Option<u32>>;
+    bag(index: crate::BagIndex) -> Result<Option<crate::Bag>>;
+    item_on_ground(agent: crate::AgentId) -> Result<Option<crate::Item>>;
+    gold() -> Result<crate::Gold>;
+    effects(of: crate::Member) -> Result<Vec<crate::ActiveEffect>>;
+    morale(of: crate::Member) -> Result<i32>;
+    instance_time() -> Result<Duration>;
 }
 
 impl<'a> Deref for Session<'a> {

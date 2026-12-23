@@ -7,6 +7,8 @@ use gw_core::{
     Session, range,
 };
 
+pub use gw_core::Faction;
+
 use crate::wait::{has_left, read_patiently, try_send};
 
 /// Which NPC to talk to: the nearest one that fits.
@@ -176,17 +178,10 @@ pub fn talk(session: &Session, filter: &NpcFilter, dialogs: &[DialogId]) -> Resu
     answer(session, dialogs)
 }
 
-/// Side in the war of Cantha.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Faction {
-    Luxon,
-    Kurzick,
-}
-
 /// Takes the blessing of the shrine near this point, which has to be in sight or come into sight soon.
 ///
-/// A priest of the other side wants a bribe. Neither the gold nor the blessing can be read yet, so nothing tells whether the
-/// priest gave it.
+/// A priest of the other side wants a bribe: see [`get_gold_for_blessing`](crate::gold::get_gold_for_blessing). Nothing here
+/// checks whether the priest gave the blessing.
 // Utils.au3: TakeFactionBlessing
 pub fn take_blessing(session: &Session, at: Position, faction: Faction) -> Result<()> {
     let shrine = NpcFilter {
