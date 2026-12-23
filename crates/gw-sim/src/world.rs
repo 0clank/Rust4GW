@@ -684,6 +684,7 @@ impl World {
         self.is_vanquish = self.hard_mode && self.map.instance == Instance::Explorable;
         if self.map.instance == Instance::Outpost {
             self.outpost = Some(self.place);
+            self.send_surplus_away();
         }
 
         let mut player = Unit::character(self.new_id(), Role::Player, at, &self.character);

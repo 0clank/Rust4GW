@@ -172,6 +172,15 @@ impl World {
         Ok(())
     }
 
+    /// The last heroes leave if the outpost has no room for them. Only while nobody has arrived yet.
+    // TitleTour.au3: VANQUISHER_INFORMATIONS, "heroes kicked by a small outpost"
+    pub(super) fn send_surplus_away(&mut self) {
+        let limit = self.maps[self.place].party_limit as usize;
+        let room = limit.saturating_sub(1).min(self.hero_characters.len());
+        let surplus = self.hero_characters.split_off(room);
+        self.available_heroes.extend(surplus);
+    }
+
     /// `place` is counted from 0. The hero keeps its build.
     fn kick(&mut self, place: usize) {
         self.units.remove(place + 1);
