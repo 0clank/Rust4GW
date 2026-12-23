@@ -183,7 +183,7 @@ until its health has changed once in sight), `energy` (points), `max_energy`, `s
 | `leave_outpost(way, map, back, resign=True)` | Walks out of an outpost, and around what is in the way. If the way to the exit is long, it comes back once, so that later runs begin at the exit. After the script, the party then resigns instead of travelling back, unless `resign` is `False`. `map` can be the outpost itself, if the area behind it has the same ID |
 | `enter_mission(at, dialogs)` | Begins the mission of an outpost by talking to an NPC. After the script, the party resigns |
 | `enter_challenge(map, timeout=60)` | Presses the button of the outpost that enters its challenge or mission, and waits until `map` has loaded. That can have the ID of the outpost, as Urgoz's Warren. Raises `CommandLost` if nothing happens in time, and does not try again. After the script, the party resigns, and comes back to the outpost where this was called |
-| `find_exit(at, map)` | Finds the way out to the exit nearest to a point, for when only that is known. After the script, the party resigns |
+| `find_exit(at, map=None)` | Finds the way out to the exit nearest to a point, for when only that is known, and gives the ID of the map behind it. Without `map` it can lead anywhere. With it, the party resigns after the script |
 | `exit_to(at, map)` | Walks through an exit. The player should be close to it already |
 | `take_exit(at)` | The same without knowing where it leads. Gives the ID of the map behind it |
 | `resign_and_return()` | Gives up and returns to the outpost |
@@ -261,8 +261,8 @@ clients save the same note at the same time, the last one counts.
 | `take(quest)`, `take_reward(quest)` | From the NPC whose dialog is open, so after `gw.npc.talk`. `take` does nothing if the quest is in the log already. `take_reward` raises `Error` if there is no reward yet |
 | `abandon(quest)` | Works anywhere. `False` if the quest is not in the log |
 
-Not there yet: identifying, salvaging and selling items from inside a script. Writing into the chat is left out on purpose. The
-bags are cleared before a run, if the user permits it.
+Not there yet: identifying, salvaging and selling items from inside a script. Writing into the chat is left out on purpose.
+The bags are cleared before a run, if the user permits it.
 
 ## Exceptions
 

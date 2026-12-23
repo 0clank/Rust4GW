@@ -167,3 +167,46 @@ fn a_note_stays_in_its_folder_and_is_small() {
     assert_eq!(printed(&run), ["TypeError", "ValueError", "nothing"]);
     assert!(!folder.0.join("conf").exists());
 }
+
+#[test]
+fn a_script_finds_an_unknown_exit_around_a_corner() {
+    // The way out is to the east, behind the wall
+    let ground = Ground::drawn(&[
+        "###############",
+        "###############",
+        "######...######",
+        "######...######",
+        "######...######",
+        "######...######",
+    ]);
+    let exit = at(2_700., 100.);
+    let map = field().ground(ground).exit(exit, GATE, at(0., 0.));
+    let sim = Scenario::new(gate(at(300., 300.))).map(map).start();
+    let folder = Folder::new();
+    let bot = folder.bot(&[LEAVE, "print('>', gw.travel.find_exit((2700, 100)))"]);
+    assert_eq!(printed(&play_on(&bot, &sim)), ["389"]);
+}
+
+#[test]
+fn a_party_sent_home_on_the_way_has_not_taken_the_exit() {
+    let line = "#".repeat(50);
+    let ground = Ground::drawn(&[line.as_str(); 4]);
+    let exit = at(9_000., 400.);
+    let map = field().ground(ground).exit(exit, MapId(193), at(0., 0.));
+    let sim = Scenario::new(gate(at(300., 400.)))
+        .map(map)
+        .map(Map::outpost(MapId(193), at(0., 0.)))
+        .at(ms(12_000), |world| world.change_map(GATE))
+        .start();
+    let folder = Folder::new();
+    let bot = folder.bot(&[
+        LEAVE,
+        "try:",
+        "    gw.travel.find_exit((9000, 400))",
+        "except gw.Error as error:",
+        "    gw.map.wait_loaded()",
+        "    print('>', error, gw.map.id())",
+    ]);
+    let expected = "the player did not get to the exit at 9000, 400 389";
+    assert_eq!(printed(&play_on(&bot, &sim)), [expected]);
+}

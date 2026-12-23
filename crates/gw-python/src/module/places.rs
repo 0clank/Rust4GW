@@ -9,8 +9,9 @@ use gw_engine::{Ended, Walker};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
+use super::moves::looter;
 use super::values::{Map, Point, Seconds, Title};
-use super::{Play, read, with};
+use super::{Play, read, with, with_supplies};
 
 fn is_in(instance: Instance) -> PyResult<bool> {
     with(|play| {
@@ -153,16 +154,29 @@ pub mod travel {
         })
     }
 
-    /// Finds the way out of the map to the exit nearest to `at`, and waits until `map` has loaded. For exits whose way is not
-    /// known. After the script, the party then resigns instead of travelling.
+    /// Finds the way out of the map to the exit nearest to `at`, waits until the map behind it has loaded, and gives its ID. For
+    /// exits whose way is not known. With `map` it has to be that one, and after the script, the party then resigns instead of
+    /// travelling. On the way it fights, picks up items and opens chests.
     #[pyfunction]
-    fn find_exit(at: Point, map: Map) -> PyResult<()> {
-        with(|play| {
+    #[pyo3(signature = (at, map = None))]
+    fn find_exit(at: Point, map: Option<Map>) -> PyResult<u32> {
+        with_supplies(|play| {
+            let session = &play.session;
             forget_ground(play);
-            play.resigns.set(true);
-            let mut walker = Walker::start(&play.session)?;
-            match walker.exit(&play.session, at.0, map.0)? {
-                Ended::Done => Ok(()),
+            if map.is_some() {
+                play.resigns.set(true);
+            }
+            let mut walker = Walker::start(session)?;
+            walker.set_looter(looter(play));
+            let result = match map {
+                Some(map) => walker.exit(session, at.0, map.0),
+                None => walker.exit_anywhere(session, at.0),
+            };
+            if let Some(looter) = walker.take_looter() {
+                play.looter.replace(looter);
+            }
+            match result? {
+                Ended::Done => Ok(read(session, |session| session.map())?.id.0),
                 _ => Err(gw_core::Error::Failed(format!(
                     "the player did not get to the exit at {}, {}",
                     at.0.x, at.0.y
