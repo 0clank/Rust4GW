@@ -98,3 +98,11 @@ Decisions by Claude can be changed by the user at any time.
 | 83 | 2026-12-23 | An item wanted for both salvage and sale is not sold, even if the salvage failed. Kits are taken only from the bags, only simple salvage kits are used | Same reason | Claude |
 | 84 | 2026-12-23 | The 7-digit upgrade patterns: `STRUCT_MOD_HEAVY` gets the missing digit from its siblings, the 19 `STRUCT_INHERENT_OF_*` are searched without their last digit | The right digit does not follow from the source. This finds more than the original, so it only keeps more | Claude |
 | 85 | 2026-12-23 | The hooks for traders and for dialogs are only put into the game when a command needs them. The injected code is version 4 | Change as little of the game as possible | Claude |
+| 86 | 2026-12-23 | Identify, salvage, sell and store are off until the user switches them on. Before every clearing the plan is in the log, then there are 10 s to press stop, unless items are only stored | Sold and salvaged items are gone for good | Claude |
+| 87 | 2026-12-23 | A chosen loot file that is missing or broken sells, salvages and stores nothing. The dry run is allowed on the real game | A typing error must not sell anything, and the dry run only reads | Claude |
+| 88 | 2026-12-23 | "Sell" also covers buying what the settings want. With salvage off, an item ticked for salvage and sale stays. With storing off nothing is parked in the storage. Only gold still goes there to empty a full purse | Off means off | Claude |
+| 89 | 2026-12-23 | A campaign with full bags plays on after a warning, a bot is refused | As the original does for campaigns, decision 71 for bots | Claude |
+| 90 | 2026-12-23 | The run log is off by default, goes to `logs/`, which is not in git, and replaces the name of the character | Decision 40 | Claude |
+| 91 | 2026-12-23 | Heroes in scripts are numbered by their place in the bot file. Orders to a hero that did not join do nothing | The numbers do not move when a hero is missing | Claude |
+| 92 | 2026-12-23 | Scripts that use `leave_outpost` end a run by resigning instead of travelling | The party then stands at the exit for the next run, as in the original | Claude |
+| 93 | 2026-12-23 | Waits without an end in the farms got limits: 20 s for forced skills and aggro, 30 s for energy and adrenaline, 60 s for Shadow Form | Every wait has a limit | Claude |
