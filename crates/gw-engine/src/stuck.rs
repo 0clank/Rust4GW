@@ -33,7 +33,7 @@ impl StuckDetector {
     }
 }
 
-const UNSTUCK_LIMIT: Duration = Duration::from_secs(20);
+pub(crate) const UNSTUCK_LIMIT: Duration = Duration::from_secs(20);
 const UNSTUCK_PAUSE: Duration = Duration::from_millis(1_500);
 const UNSTUCK_STEP: f32 = 500.0;
 
@@ -43,12 +43,13 @@ pub(crate) fn get_unstuck(
     watch: &Watch,
     target: Position,
     around: &mut Around,
+    limit: Duration,
 ) -> watch::Result<bool> {
     let session = watch.session;
     let start = session.now();
     let stuck_at = watch.me()?.position;
     let mut at = stuck_at;
-    while session.now().saturating_sub(start) < UNSTUCK_LIMIT {
+    while session.now().saturating_sub(start) < limit {
         for center in [at, target] {
             watch.send(Command::Move(around.next(center, UNSTUCK_STEP)))?;
             session.sleep_about(UNSTUCK_PAUSE)?;

@@ -1,0 +1,406 @@
+//! Finding ways on small maps. Squares are 200 wide, so the center of the first is at (100, 100).
+
+// The rule against `unwrap` is for bots, and its exception does not reach the helpers of a test file
+#![allow(clippy::unwrap_used)]
+
+mod common;
+
+use common::*;
+use gw_core::*;
+use gw_engine::pathing::*;
+use gw_sim::*;
+
+fn map(ground: &Ground) -> WalkMap {
+    WalkMap::new(&ground.walkable())
+}
+
+fn with_exits(ground: &Ground, exits: &[Position]) -> WalkMap {
+    WalkMap::new(&Walkable {
+        exits: Some(exits.to_vec()),
+        ..ground.walkable()
+    })
+}
+
+fn cell(map: &WalkMap, x: f32, y: f32, plane: u32) -> CellId {
+    map.cell_at(at(x, y), plane).unwrap()
+}
+
+/// Number of steps between two points on the first plane.
+fn steps(map: &WalkMap, from: Position, to: Position) -> Option<usize> {
+    let search = map.search_from(map.cell_at(from, 0)?);
+    search.steps_to(map.cell_at(to, 0)?)
+}
+
+fn point(x: f32, y: f32, plane: u32) -> Waypoint {
+    Waypoint {
+        position: at(x, y),
+        plane,
+    }
+}
+
+/// Whether the straight legs of a way never leave the drawn ground.
+fn stays_on(lines: &[&str], from: Position, way: &[Waypoint]) -> bool {
+    let is_ground = |x: f32, y: f32| {
+        let line = lines[lines.len() - 1 - (y / 200.0) as usize].as_bytes();
+        line[(x / 200.0) as usize] == b'#'
+    };
+    let mut from = from;
+    way.iter().all(|to| {
+        let (start, to) = (from, to.position);
+        from = to;
+        (0..=100).all(|step| {
+            let part = step as f32 / 100.0;
+            is_ground(
+                start.x + (to.x - start.x) * part,
+                start.y + (to.y - start.y) * part,
+            )
+        })
+    })
+}
+
+#[test]
+fn a_way_goes_around_a_wall() {
+    let lines = ["#######", "###.###", "###.###", "###.###"];
+    let map = map(&Ground::drawn(&lines));
+    let from = at(300.0, 100.0);
+    let search = map.search_from(cell(&map, from.x, from.y, 0));
+    let to = cell(&map, 1_100.0, 100.0, 0);
+    // 4 to the right, 3 up and 3 down
+    assert_eq!(search.steps_to(to), Some(10));
+    let way = map.way_to(&search, to);
+    assert!(stays_on(&lines, from, &way), "{way:?}");
+    assert_eq!(way.last(), Some(&point(1_100.0, 100.0, 0)));
+    // Few legs, not one for each square
+    assert!(way.len() <= 4, "{way:?}");
+}
+
+#[test]
+fn ways_keep_off_walls() {
+    let map = map(&Ground::drawn(&["#########"; 5]));
+    // Along the lower wall it costs 8 * 4 = 32 with 8 steps. Through the middle, where a cell costs 1, it is
+    // 4 + 2 + 2 + 5 * 1 + 2 + 2 + 4 + 4 = 25 with 4 steps more
+    let (from, to) = (at(100.0, 100.0), at(1_700.0, 100.0));
+    assert_eq!(steps(&map, from, to), Some(12));
+}
+
+/// Two banks with a street between them, and a bridge from bank to bank.
+fn bridge() -> Ground {
+    Ground::drawn(&["#######", ".......", "#######", ".......", "#######"])
+        .plane(&[".......", "...#...", "...#...", "...#...", "......."])
+}
+
+fn joined_bridge() -> Ground {
+    bridge()
+        .joined((0, at(700.0, 150.0)), (1, at(700.0, 250.0)))
+        .joined((0, at(700.0, 850.0)), (1, at(700.0, 750.0)))
+}
+
+#[test]
+fn a_way_leads_over_a_bridge_or_under_it() {
+    let map = map(&joined_bridge());
+    let search = map.search_from(cell(&map, 700.0, 100.0, 0));
+    let way = map.way_to(&search, cell(&map, 700.0, 900.0, 0));
+    let over = [
+        point(700.0, 300.0, 1),
+        point(700.0, 700.0, 1),
+        point(700.0, 900.0, 0),
+    ];
+    assert_eq!(way, over);
+    // On the bridge, but not on the street below
+    assert!(search.is_reached(cell(&map, 700.0, 500.0, 1)));
+    assert!(!search.is_reached(cell(&map, 700.0, 500.0, 0)));
+
+    let search = map.search_from(cell(&map, 100.0, 500.0, 0));
+    let way = map.way_to(&search, cell(&map, 1_300.0, 500.0, 0));
+    assert_eq!(way, [point(1_300.0, 500.0, 0)]);
+}
+
+#[test]
+fn planes_without_a_portal_are_not_joined() {
+    let map = map(&bridge());
+    let search = map.search_from(cell(&map, 700.0, 100.0, 0));
+    assert!(!search.is_reached(cell(&map, 700.0, 300.0, 1)));
+    let north = cell(&map, 700.0, 900.0, 0);
+    assert_eq!(search.steps_to(north), None);
+    assert_eq!(map.way_to(&search, north), []);
+}
+
+#[test]
+fn planes_over_each_other_are_joined_only_near_their_portal() {
+    // Both go up from y = 0 to 1200, and the portal is in the lowest square
+    let ground = Ground::drawn(&["#"; 6]).plane(&["#"; 6]);
+    let map = map(&ground.joined((0, at(100.0, 100.0)), (1, at(100.0, 100.0))));
+    let search = map.search_from(cell(&map, 100.0, 1_100.0, 0));
+    // The portal reaches half a square further, so one gets to the other plane between the second and the third square: 3 down
+    // to the third, 1 to the second of the other plane, 4 up
+    let above = cell(&map, 100.0, 1_100.0, 1);
+    assert_eq!(search.steps_to(above), Some(8));
+}
+
+#[test]
+fn a_search_of_another_map_gives_a_useless_way_but_no_crash() {
+    let big = map(&Ground::drawn(&["#######"; 7]));
+    let far = cell(&big, 1_300.0, 1_300.0, 0);
+    let search = big.search_from(cell(&big, 100.0, 100.0, 0));
+    let mut small = map(&Ground::drawn(&["#"]));
+    small.way_to(&search, far);
+    small.block(far);
+    assert!(small.search_from(far).reached().is_empty());
+}
+
+/// Two rooms of 3 by 3 squares, 400 apart.
+fn rooms() -> Ground {
+    Ground::drawn(&["###", "###", "###", "...", "...", "###", "###", "###"])
+}
+
+#[test]
+fn a_passage_narrower_than_a_square_is_found() {
+    // Its squares have their centers at x = 500
+    let edge = |y| Edge {
+        y,
+        left: 410.0,
+        right: 450.0,
+    };
+    let passage = Trapezoid {
+        plane: 0,
+        top: edge(1_000.0),
+        bottom: edge(600.0),
+    };
+    let map = map(&rooms().trapezoid(passage));
+    let (from, to) = (at(500.0, 500.0), at(500.0, 1_100.0));
+    assert!(steps(&map, from, to).is_some());
+    // One walks to the middle of the passage, not into the wall
+    let search = map.search_from(cell(&map, 500.0, 500.0, 0));
+    let way = map.way_to(&search, cell(&map, 500.0, 900.0, 0));
+    assert_eq!(way.last(), Some(&point(430.0, 900.0, 0)));
+}
+
+#[test]
+fn squares_that_touch_only_at_their_corners_are_joined_if_the_ground_is() {
+    // Goes up by one square for each square to the right
+    let slope = Trapezoid {
+        plane: 0,
+        top: Edge {
+            y: 800.0,
+            left: 800.0,
+            right: 960.0,
+        },
+        bottom: Edge {
+            y: 0.0,
+            left: 0.0,
+            right: 160.0,
+        },
+    };
+    let map_of_slope = map(&Ground::drawn(&[]).trapezoid(slope));
+    let (from, to) = (at(100.0, 100.0), at(700.0, 700.0));
+    assert_eq!(steps(&map_of_slope, from, to), Some(3));
+
+    let two_rooms = map(&Ground::drawn(&[".#", "#."]));
+    assert_eq!(steps(&two_rooms, from, at(300.0, 300.0)), None);
+}
+
+#[test]
+fn a_real_gap_has_no_way() {
+    let map = map(&rooms());
+    let search = map.search_from(cell(&map, 500.0, 500.0, 0));
+    let beyond = cell(&map, 500.0, 1_100.0, 0);
+    assert!(!search.is_reached(beyond));
+    // The room and nothing else
+    assert_eq!(search.reached().len(), 9);
+    // The nearest place with a way to it, 600 before the point
+    let nearest = |range| map.nearest_reached(&search, at(500.0, 1_100.0), range);
+    assert_eq!(nearest(601.0), map.cell_at(at(500.0, 500.0), 0));
+    assert_eq!(nearest(600.0), None);
+}
+
+#[test]
+fn points_off_the_ground_are_led_to_the_nearest_place() {
+    let map = map(&joined_bridge());
+    // In the wall between street and bank, and left of the grid
+    let nearest = |x, y, plane| map.nearest_walkable(at(x, y), plane, 6);
+    assert_eq!(
+        nearest(150.0, 390.0, None),
+        map.cell_at(at(100.0, 500.0), 0)
+    );
+    assert_eq!(
+        nearest(-900.0, 100.0, None),
+        map.cell_at(at(100.0, 100.0), 0)
+    );
+    // 7 squares away
+    assert_eq!(nearest(-1_300.0, 100.0, None), None);
+
+    // Over the street: on the plane asked for, on any if it is nowhere near
+    assert_eq!(
+        nearest(700.0, 500.0, Some(1)),
+        map.cell_at(at(700.0, 500.0), 1)
+    );
+    assert_eq!(
+        nearest(700.0, 500.0, Some(7)),
+        map.cell_at(at(700.0, 500.0), 0)
+    );
+}
+
+#[test]
+fn exits_are_kept_away_from_until_one_is_opened() {
+    let ground = Ground::drawn(&["###############"; 5]);
+    let (west, east) = (at(100.0, 500.0), at(2_900.0, 500.0));
+    let mut map = with_exits(&ground, &[west, east]);
+    let is_open = |map: &WalkMap, x, y| map.is_walkable(cell(map, x, y, 0));
+    // 800 and 1000 away
+    assert!(!is_open(&map, 2_100.0, 500.0));
+    assert!(is_open(&map, 1_900.0, 500.0));
+    // 400 down it is only 693 to the side
+    assert!(!is_open(&map, 2_300.0, 100.0));
+    assert!(is_open(&map, 2_100.0, 100.0));
+    let middle = cell(&map, 1_500.0, 500.0, 0);
+    assert!(
+        !map.search_from(middle)
+            .is_reached(cell(&map, 2_900.0, 500.0, 0))
+    );
+    // The nearest place to the exit that one can walk to is 825 away, 800 to the side and 200 down
+    let nearest = map.nearest_walkable(east, None, 6);
+    assert_eq!(nearest, map.cell_at(at(2_100.0, 300.0), 0));
+
+    // A point close to the exit is enough
+    map.open_exit(at(2_900.0, 950.0));
+    assert!(
+        map.search_from(middle)
+            .is_reached(cell(&map, 2_900.0, 500.0, 0))
+    );
+    assert!(!is_open(&map, 100.0, 500.0));
+    assert_eq!(map.closed_exits(), [west]);
+}
+
+#[test]
+fn ways_go_around_blocked_cells() {
+    // The wall has a gap near and one far from the start
+    let lines = ["#########", ".#.....#.", "#########"];
+    let mut map = map(&Ground::drawn(&lines));
+    let (from, to) = (at(300.0, 100.0), at(300.0, 500.0));
+    assert_eq!(steps(&map, from, to), Some(2));
+    let gap = cell(&map, 300.0, 300.0, 0);
+    map.block(gap);
+    // 6 to the other gap, 2 through it and 6 back
+    assert_eq!(steps(&map, from, to), Some(14));
+    let search = map.search_from(cell(&map, from.x, from.y, 0));
+    let way = map.way_to(&search, cell(&map, to.x, to.y, 0));
+    assert!(stays_on(&lines, from, &way), "{way:?}");
+
+    map.block(cell(&map, 1_500.0, 300.0, 0));
+    assert_eq!(steps(&map, from, to), None);
+    assert!(map.search_from(gap).reached().is_empty());
+    assert_eq!(map.unblock_all(), 2);
+    assert_eq!(steps(&map, from, to), Some(2));
+}
+
+#[test]
+fn legs_are_not_longer_than_the_limit() {
+    let line = "#".repeat(25);
+    let map = map(&Ground::drawn(&[line.as_str(); 5]));
+    let search = map.search_from(cell(&map, 100.0, 500.0, 0));
+    let way = map.way_to(&search, cell(&map, 4_900.0, 500.0, 0));
+    let legs = [
+        point(2_100.0, 500.0, 0),
+        point(4_100.0, 500.0, 0),
+        point(4_900.0, 500.0, 0),
+    ];
+    assert_eq!(way, legs);
+}
+
+#[test]
+fn what_is_around_a_place_ends_at_walls() {
+    let map = map(&Ground::drawn(&["####", "....", "####"]));
+    let start = cell(&map, 100.0, 100.0, 0);
+    let around = |steps, distance| map.cells_within(start, steps, distance).len();
+    assert_eq!(around(6, 2_000.0), 4);
+    assert_eq!(around(2, 2_000.0), 3);
+    assert_eq!(around(6, 200.0), 2);
+}
+
+#[test]
+fn a_big_map_gets_bigger_squares() {
+    // 80000 wide: 321 squares of 250 on each side are too many, 291 of 275 are not
+    let edge = |y| Edge {
+        y,
+        left: 0.0,
+        right: 80_000.0,
+    };
+    let field = Trapezoid {
+        plane: 0,
+        top: edge(80_000.0),
+        bottom: edge(0.0),
+    };
+    let map = map(&Ground::drawn(&[]).trapezoid(field));
+    assert_eq!(map.square_size(), 275.0);
+}
+
+#[test]
+fn nonsense_coordinates_are_left_out() {
+    let mut walkable = Ground::drawn(&["##"]).walkable();
+    let good = walkable.trapezoids[0];
+    for bad in [f32::NAN, f32::INFINITY, -150_000.0] {
+        let mut trapezoid = good;
+        trapezoid.top.left = bad;
+        walkable.trapezoids.push(trapezoid);
+        walkable.links.push((0, walkable.trapezoids.len() - 1));
+    }
+    walkable.links.push((0, 99));
+    let map = WalkMap::new(&walkable);
+    assert_eq!(map.walkable_count(), 2);
+    assert_eq!(steps(&map, at(100.0, 100.0), at(300.0, 100.0)), Some(1));
+
+    let nothing = WalkMap::new(&Walkable::default());
+    assert_eq!(nothing.nearest_walkable(at(0.0, 0.0), None, 6), None);
+}
+
+/// Reads the ground of a map that changes, and returns how many cells it has and how long that took.
+fn read(play: &Play, scenario: Scenario) -> Result<(usize, std::time::Duration)> {
+    let sim = scenario.start();
+    let session = play.session(&sim);
+    let (map, mark) = WalkMap::read(&session)?;
+    assert_eq!(session.walkable_mark(), Ok(mark));
+    Ok((map.walkable_count(), session.now()))
+}
+
+fn on(ground: Ground) -> Scenario {
+    scenario(field().ground(ground))
+}
+
+#[test]
+fn the_ground_is_read_when_it_does_not_change_any_more() {
+    let (old, half, new) = (["#"], ["##"], ["###"]);
+    let loading = on(Ground::drawn(&old))
+        .at(ms(1_000), move |world| {
+            world.change_ground(Ground::drawn(&half).incomplete());
+        })
+        .at(ms(2_000), |world| {
+            world.unreadable(Value::Walkable, ms(500))
+        })
+        .at(ms(4_900), move |world| {
+            world.change_ground(Ground::drawn(&new))
+        });
+    let (cells, time) = read(&Play::new(), loading).unwrap();
+    assert_eq!(cells, 3);
+    // 1.5 s after the last change, looked at every 0.25 s
+    assert!(time >= ms(6_400) && time <= ms(6_900), "{time:?}");
+}
+
+#[test]
+fn ground_that_stays_incomplete_is_used_after_a_while() {
+    let play = Play::new();
+    let (cells, time) = read(&play, on(Ground::drawn(&["##"]).incomplete())).unwrap();
+    assert_eq!(cells, 2);
+    assert!(time >= ms(20_000) && time < ms(21_000), "{time:?}");
+    assert!(play.has_message("not complete"));
+}
+
+#[test]
+fn a_map_without_ground_is_an_error_and_stop_ends_the_wait() {
+    let error = read(&Play::new(), scenario(field())).unwrap_err();
+    assert!(matches!(error, Error::Unreadable(_)), "{error:?}");
+
+    let play = Play::new();
+    let control = play.control.clone();
+    let stopped = on(Ground::drawn(&["#"])).at(ms(1_000), move |_| control.stop());
+    assert_eq!(read(&play, stopped), Err(Error::Stopped));
+}
