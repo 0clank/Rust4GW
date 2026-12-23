@@ -8,6 +8,8 @@ use gw_json::format::Team;
 use gw_json::teams::Teams;
 use gw_json::{Campaign, Content, Mistake, StepFile, read_file};
 
+use crate::builds::Builds;
+
 /// A bot file, in whatever state it is, or a campaign.
 #[derive(Clone, Debug, PartialEq)]
 pub struct BotFile {
@@ -23,6 +25,8 @@ pub struct BotFile {
     pub has_own_team: bool,
     /// Names of its variants.
     pub variants: Vec<String>,
+    /// First those of the bot as it is, then those of each variant. Empty for a campaign.
+    pub builds: Vec<Builds>,
     pub campaign: Option<Campaign>,
     pub state: BotState,
     /// The reasons for the state, if it is not ready.
@@ -94,7 +98,7 @@ pub fn find(folder: &Path, now: SystemTime) -> Found {
                 left.push(path);
             } else if path.extension().is_some_and(|end| end == "json") {
                 match read(path, now) {
-                    Read::Bot(bot) => found.bots.push(bot),
+                    Read::Bot(bot) => found.bots.push(*bot),
                     Read::Step(path, problems) => steps.push((path, problems)),
                 }
             }
@@ -142,6 +146,7 @@ fn campaigns(steps: Vec<(PathBuf, Vec<Mistake>)>) -> Vec<BotFile> {
             // CampaignStory.au3: CampaignStoryPlayFile
             has_own_team: true,
             variants: Vec::new(),
+            builds: Vec::new(),
             state: match problems.is_empty() {
                 true => BotState::Ready,
                 false => BotState::Mistakes,
@@ -154,7 +159,7 @@ fn campaigns(steps: Vec<(PathBuf, Vec<Mistake>)>) -> Vec<BotFile> {
 }
 
 enum Read {
-    Bot(BotFile),
+    Bot(Box<BotFile>),
     /// A step of a campaign, with its mistakes.
     Step(PathBuf, Vec<Mistake>),
 }
@@ -169,6 +174,7 @@ fn read(path: PathBuf, now: SystemTime) -> Read {
         start: None,
         has_own_team: false,
         variants: Vec::new(),
+        builds: Vec::new(),
         campaign: None,
         state: BotState::Mistakes,
         problems: Vec::new(),
@@ -181,7 +187,7 @@ fn read(path: PathBuf, now: SystemTime) -> Read {
         }
         Err(mistakes) => {
             bot.problems = mistakes;
-            return Read::Bot(bot);
+            return Read::Bot(Box::new(bot));
         }
     };
     bot.problems = file.not_built_yet();
@@ -198,6 +204,13 @@ fn read(path: PathBuf, now: SystemTime) -> Read {
     let start = match file.content {
         Content::Bot(content) => {
             bot.has_own_team = content.party.team == Team::User;
+            let variants = content.variants.iter().map(|variant| &variant.bot);
+            bot.builds = [&content]
+                .into_iter()
+                .map(|bot| &**bot)
+                .chain(variants)
+                .map(Builds::of)
+                .collect();
             bot.name = content.name;
             let variants = content.variants.into_iter();
             bot.variants = variants.map(|variant| variant.name).collect();
@@ -219,9 +232,9 @@ fn read(path: PathBuf, now: SystemTime) -> Read {
                     0001_EotN_All_Name.json"
                     .into(),
             }];
-            return Read::Bot(bot);
+            return Read::Bot(Box::new(bot));
         }
     };
     bot.start = start.and_then(maps::display_name).map(str::to_owned);
-    Read::Bot(bot)
+    Read::Bot(Box::new(bot))
 }

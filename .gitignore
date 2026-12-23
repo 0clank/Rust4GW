@@ -1,6 +1,8 @@
 /target
 /tools/target
 __pycache__/
+# Pictures and descriptions of skills, from the wiki
+/data/
 # Logs of runs can show who plays
 logs/
 *.log

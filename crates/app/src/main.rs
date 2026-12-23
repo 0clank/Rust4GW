@@ -4,15 +4,21 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod bots;
+mod builds;
+mod builds_view;
 mod hub;
+mod list;
 mod log;
+mod pages;
 mod player;
 mod runlog;
+mod search;
 mod settings;
 mod style;
 #[cfg(test)]
 mod tests;
 mod view;
+mod wiki;
 mod worker;
 
 use std::sync::Arc;
@@ -29,13 +35,14 @@ fn main() {
         simulated: Arc::new(gw_sim::demo::clients()),
         real: Arc::new(GameClients),
         player: player::with_python(),
+        fetch: wiki::internet(),
     });
     gpui_platform::application().run(|cx: &mut App| {
         view::bind_keys(cx);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
                 None,
-                size(px(1040.), px(720.)),
+                size(px(1080.), px(760.)),
                 cx,
             ))),
             window_min_size: Some(size(px(760.), px(480.))),

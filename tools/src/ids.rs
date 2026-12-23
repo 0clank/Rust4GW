@@ -15,6 +15,8 @@ const QUESTS: &str = "GWA2_ID_Quests.au3";
 const GENERAL: &str = "GWA2_ID.au3";
 const MODS: &str = "Utils-Items_Modstructs.au3";
 pub const FESTIVALS: &str = "Utils.au3";
+/// Names, professions and elites of the skills.
+pub const SKILL_LIST: &str = "BotsHub-Skills.tsv";
 
 /// The files with IDs. All are in `lib`.
 pub const ID_FILES: [&str; 6] = [GENERAL, MAPS, SKILLS, ITEMS, QUESTS, MODS];
@@ -293,9 +295,17 @@ pub fn convert(sources: &HashMap<&'static str, String>) -> Result<Output, String
             if *table == Table::Quests {
                 text += &display_names(&constants, "QuestId", "QUEST_IDS", "QUEST_NAMES")?;
             }
+            if *table == Table::Attributes {
+                let list = "ATTRIBUTES_DOUBLE_ARRAY";
+                text += &display_names(&constants, "AttributeId", list, list)?;
+            }
             let path = format!("src/generated/{}.rs", name.to_ascii_lowercase());
             output.files.insert(path, text);
         }
+        let skills = skill_info(source(SKILL_LIST)?)?;
+        output
+            .files
+            .insert("src/generated/skill_info.rs".to_owned(), skills);
         Ok(())
     };
     if let Err(problem) = made() {
@@ -418,7 +428,8 @@ fn table_source(table: Table, entries: &[Entry]) -> String {
 }
 
 /// Lists that are read for display names and professions, and so are not left out.
-const DISPLAY_LISTS: [&str; 7] = [
+const DISPLAY_LISTS: [&str; 8] = [
+    "ATTRIBUTES_DOUBLE_ARRAY",
     "MAP_IDS",
     "MAP_NAMES",
     "QUEST_IDS",
@@ -496,6 +507,34 @@ fn heroes(constants: &Constants, entries: &[Entry]) -> Result<String, String> {
             "    Hero {{ id: HeroId({}), name: {:?}, display_name: {display:?}, profession: {profession} }},",
             entry.value, entry.name
         );
+    }
+    text += "];\n";
+    Ok(text)
+}
+
+/// BotsHub-Builds.au3: SkillDetails. Lines with an ID, a name, the ID of a profession or 0, and 1 for elites.
+fn skill_info(list: &str) -> Result<String, String> {
+    let mut found = BTreeMap::new();
+    for (number, line) in (1..).zip(list.lines()) {
+        if line.trim().is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let wrong = || format!("{SKILL_LIST}:{number}: cannot be read: {line}");
+        let fields: Vec<_> = line.split('\t').collect();
+        let [id, name, profession, elite] = fields[..] else {
+            return Err(wrong());
+        };
+        let id: u32 = id.parse().map_err(|_| wrong())?;
+        let profession: u32 = profession.parse().map_err(|_| wrong())?;
+        let is_elite = elite == "1";
+        if found.insert(id, (name, profession, is_elite)).is_some() {
+            return Err(format!("{SKILL_LIST}:{number}: skill {id} is there twice"));
+        }
+    }
+    let mut text = header();
+    text += "#[rustfmt::skip]\npub static SKILL_INFO: &[(u32, &str, u32, bool)] = &[\n";
+    for (id, (name, profession, is_elite)) in found {
+        let _ = writeln!(text, "    ({id}, {name:?}, {profession}, {is_elite}),");
     }
     text += "];\n";
     Ok(text)
@@ -613,6 +652,7 @@ mod tests {
     fn convert_one(file: &'static str, text: &str) -> Result<Output, String> {
         let mut sources: HashMap<_, _> = ID_FILES.map(|name| (name, String::new())).into();
         sources.insert(FESTIVALS, String::new());
+        sources.insert(SKILL_LIST, String::new());
         sources.insert(file, text.to_owned());
         convert(&sources)
     }
