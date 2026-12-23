@@ -1,4 +1,4 @@
-//! The bots in the folder `bots`: only what their JSON files say.
+//! The bots in the folder `bots` and those of the user: only what their JSON files say.
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
@@ -52,6 +52,8 @@ pub struct Found {
     pub bots: Vec<BotFile>,
     /// The user's own.
     pub teams: Teams,
+    /// Why their file cannot be used.
+    pub teams_problem: Option<String>,
     /// Names of the files with loot settings that the user has, sorted.
     pub loot_files: Vec<String>,
     pub problems: Vec<String>,
@@ -76,14 +78,18 @@ pub fn home_of(program: &Path, here: PathBuf) -> PathBuf {
         .map_or_else(|| here.clone(), Path::to_owned)
 }
 
-/// Reads all bots and campaigns below `folder`, also in folders inside. If it does not exist, there are none.
+/// [`find_in`] one folder.
+#[cfg(test)]
 pub fn find(folder: &Path, now: SystemTime) -> Found {
+    find_in(vec![folder.to_owned()], now)
+}
+
+/// Reads all bots and campaigns below these folders, also in folders inside. Those that do not exist are left out.
+pub fn find_in(folders: Vec<PathBuf>, now: SystemTime) -> Found {
     let mut found = Found::default();
-    if matches!(folder.try_exists(), Ok(false)) {
-        return found;
-    }
     let mut steps = Vec::new();
-    let mut left = vec![folder.to_owned()];
+    let mut left = folders;
+    left.retain(|folder| !matches!(folder.try_exists(), Ok(false)));
     while let Some(folder) = left.pop() {
         let entries = std::fs::read_dir(&folder).and_then(Iterator::collect::<Result<Vec<_>, _>>);
         let entries = match entries {

@@ -11,8 +11,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use async_channel::Sender;
 use gw_core::{
-    Bot, ClientId, ClientInfo, Clients, Control, Error, Event, Level, Login, MapId, Result,
-    Session, SkillId,
+    Bot, ClientId, ClientInfo, Clients, Command, Control, Error, Event, Level, Login, MapId,
+    Result, Session, SkillId,
 };
 use gw_json::format::Faction;
 use gw_json::setup::{LOOT_FOLDER, TEAMS_FILE};
@@ -23,11 +23,15 @@ use gw_json::{
 use gw_python::{Played, Said, Start};
 
 use crate::bots::{self, Found};
+use crate::by_hand::ByHand;
+use crate::import::{Imported, read_party};
 use crate::player::Player;
 use crate::recording::Recording;
 use crate::runlog::RunLog;
 use crate::settings::GameChoice;
+use crate::stats::{Counter, Gains};
 use crate::together::{ShowAgain, TeamBot, TeamJob};
+use crate::whispers::{Seen, Watcher};
 use crate::wiki::{self, Fetch, Loaded};
 
 /// One way to the game clients, used by several workers at once.
@@ -39,17 +43,30 @@ pub enum Message {
         game: GameChoice,
         found: Result<Vec<ClientInfo>>,
     },
-    Bots(Found),
+    Bots(Box<Found>),
     /// What would happen to the items of this client: a line for each.
     Items {
         client: ClientId,
         lines: Result<Vec<String>>,
+    },
+    /// The party of this client, to become a team of the user.
+    Party {
+        client: ClientId,
+        read: Result<Imported>,
     },
     /// A game was started by the user, or could not be.
     Started {
         program: PathBuf,
         result: Result<ClientId>,
     },
+    /// A command for which no bot is needed was handed over, or could not be.
+    Sent {
+        client: ClientId,
+        command: Command,
+        result: Result<()>,
+    },
+    /// Something about the recording of what the user plays.
+    ByHand(ByHand),
     /// Something about a skill.
     Skill(Loaded),
     /// All of one request are done, loaded or not.
@@ -73,6 +90,8 @@ pub enum News {
         result: Result<()>,
         /// False if the next run would only end in the same way at once.
         can_repeat: bool,
+        /// What the run has brought. `None` if it could not be read.
+        gains: Option<Gains>,
     },
 }
 
@@ -120,6 +139,7 @@ pub struct CampaignJob {
 #[derive(Clone)]
 pub struct Workers {
     pub messages: Sender<Message>,
+    pub whispers: Seen,
 }
 
 impl Workers {
@@ -140,21 +160,25 @@ impl Workers {
         });
     }
 
-    pub fn read_bots(&self, folder: PathBuf, conf: PathBuf) {
+    pub fn read_bots(&self, folders: Vec<PathBuf>, conf: PathBuf) {
         self.work("bots", move || {
-            let look = || {
-                let mut found = bots::find(&folder, SystemTime::now());
+            let look = move || {
+                let mut found = bots::find_in(folders, SystemTime::now());
                 match Teams::load(&conf.join(TEAMS_FILE)) {
                     Ok(teams) => found.teams = teams,
-                    Err(error) => found.problems.push(error.to_string()),
+                    Err(error) => {
+                        found.problems.push(error.to_string());
+                        found.teams_problem = Some(error.to_string());
+                    }
                 }
                 found.loot_files = bots::loot_files(&conf.join(LOOT_FOLDER));
                 found
             };
-            Message::Bots(catch_unwind(look).unwrap_or_else(|panic| Found {
+            Message::Bots(Box::new(catch_unwind(look).unwrap_or_else(|panic| Found {
                 problems: vec![crashed(&*panic).to_string()],
+                teams_problem: Some(crashed(&*panic).to_string()),
                 ..Found::default()
-            }))
+            })))
         });
     }
 
@@ -177,6 +201,34 @@ impl Workers {
             let lines = catch_unwind(AssertUnwindSafe(&mut look))
                 .unwrap_or_else(|panic| Err(crashed(&*panic)));
             Message::Items { client, lines }
+        });
+    }
+
+    /// Reads the player and as many heroes as there are places. Sends nothing to the game.
+    pub fn import_party(&self, client: ClientId, clients: SharedClients, places: usize) {
+        self.work("party", move || {
+            let look = || {
+                let game = clients.open(client)?;
+                let session = Session::new(&*game, Control::new(), 0, |_| {});
+                read_party(&session, places)
+            };
+            let read =
+                catch_unwind(AssertUnwindSafe(look)).unwrap_or_else(|panic| Err(crashed(&*panic)));
+            Message::Party { client, read }
+        });
+    }
+
+    /// Sends one command, without any bot.
+    pub fn send(&self, client: ClientId, clients: SharedClients, command: Command) {
+        self.work("command", move || {
+            let send = || clients.open(client)?.send(&command);
+            let result =
+                catch_unwind(AssertUnwindSafe(send)).unwrap_or_else(|panic| Err(crashed(&*panic)));
+            Message::Sent {
+                client,
+                command,
+                result,
+            }
         });
     }
 
@@ -215,18 +267,28 @@ impl Workers {
             let _ = messages.send_blocking(Message::Run { client, at, news });
         };
         let say_failed = say.clone();
+        let seen = self.whispers.clone();
         let name = format!("bot on client {}", client.0);
         let started = thread::Builder::new().name(name).spawn(move || {
             // `None` until the bot has begun
             let time = Cell::new(None);
             let log = RefCell::new(start_log(&job, &say));
             let recording = start_recording(&job, &say);
+            let watcher = start_watcher(&job, &seen, &say);
+            let counter = RefCell::new(None);
             let hears = |at, news| {
                 if let (Some(recording), News::Reported(event)) = (&recording, &news) {
                     recording.hears(event);
                 }
                 if let Some(log) = &mut *log.borrow_mut() {
                     log.hears(&news);
+                }
+                match (&news, &mut *counter.borrow_mut()) {
+                    (News::Began, counter) => {
+                        *counter = Counter::begin(&job.clients, job.client);
+                    }
+                    (News::Reported(event), Some(counter)) => counter.hears(event),
+                    _ => {}
                 }
                 say(at, news);
             };
@@ -244,6 +306,12 @@ impl Workers {
                 });
             let result = result.unwrap_or_else(|panic| Err(crashed(&*panic)));
             let at = time.get().unwrap_or_default();
+            if let Some(Err(error)) = watcher.map(Watcher::end) {
+                say(
+                    at,
+                    warning(format!("The taskbar cannot show whispers: {error}")),
+                );
+            }
             if let Some(recording) = recording {
                 let path = recording.path().to_owned();
                 if let Err(error) = recording.end(&result) {
@@ -256,7 +324,15 @@ impl Workers {
                     say(at, news);
                 }
             }
-            let news = News::Ended { result, can_repeat };
+            let counter = counter.take().filter(|_| result != Err(Error::GameClosed));
+            let gains = counter.and_then(|counter: Counter| {
+                catch_unwind(AssertUnwindSafe(|| counter.end(&job.control))).ok()?
+            });
+            let news = News::Ended {
+                result,
+                can_repeat,
+                gains,
+            };
             if let Some(log) = &mut *log.borrow_mut() {
                 log.hears(&news);
             }
@@ -267,6 +343,7 @@ impl Workers {
             let news = News::Ended {
                 result: Err(error),
                 can_repeat: false,
+                gains: None,
             };
             say_failed(Duration::ZERO, news);
         }
@@ -346,6 +423,23 @@ fn add_to_world(recording: &Path) -> Option<News> {
         Err(error) => Some(warning(format!(
             "The files about maps and foes were not changed: {error}"
         ))),
+    }
+}
+
+/// Without it the run is played all the same.
+fn start_watcher(job: &Job, seen: &Seen, say: &dyn Fn(Duration, News)) -> Option<Watcher> {
+    if !job.choices.general.flash_whispers || job.team.is_some() {
+        return None;
+    }
+    let start = || Watcher::start(&job.clients, job.client, seen, job.is_repeat);
+    let result = catch_unwind(AssertUnwindSafe(start));
+    match result.unwrap_or_else(|panic| Err(crashed(&*panic))) {
+        Ok(watcher) => Some(watcher),
+        Err(error) => {
+            let text = format!("The taskbar cannot show whispers: {error}");
+            say(Duration::ZERO, warning(text));
+            None
+        }
     }
 }
 
@@ -520,7 +614,7 @@ fn play_script(
     })
 }
 
-fn crashed(panic: &(dyn Any + Send)) -> Error {
+pub fn crashed(panic: &(dyn Any + Send)) -> Error {
     let text = panic.downcast_ref::<&str>().copied();
     let text = text.or_else(|| panic.downcast_ref::<String>().map(String::as_str));
     Error::Failed(format!("crashed: {}", text.unwrap_or("no reason given")))

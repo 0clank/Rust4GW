@@ -1,14 +1,15 @@
 //! Personal settings, in `conf/window.json`. Not in git.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use gw_api::travel::Districts;
-use gw_core::{Difficulty, District, Login};
+use gw_core::{District, Login};
 use gw_json::format::Faction;
-use gw_json::setup::LOOT_FILE;
-use gw_json::{Allowed, Choices, ItemChoices};
+use gw_json::{Allowed, GeneralOptions, ItemChoices};
 use serde::{Deserialize, Serialize};
+
+use crate::options::RunOptions;
 
 /// Which game the window looks at.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -77,7 +78,7 @@ impl DistrictChoice {
         (Self::Korea, "Korea"),
     ];
 
-    fn districts(self) -> Districts {
+    pub fn districts(self) -> Districts {
         Districts::One(match self {
             Self::TimeZone => {
                 return utc_offset().map_or(Districts::Any, Districts::for_utc_offset);
@@ -172,13 +173,24 @@ pub struct Settings {
     /// The consumables that bots may use.
     // BotsHub.au3: run.use_consets, run.use_legionnaire, run.consume_consumables
     pub allowed: Allowed,
+    /// What is done for every bot.
+    pub general: GeneralOptions,
     /// What may be done with the items in the bags.
     pub items: ItemChoices,
     /// The name of a file in `conf/loot`. `None`: the default one.
     // BotsHub.au3: main.loot_configuration
     pub loot_file: Option<String>,
+    /// The options that a bot has for itself, by its path from the folder `bots` on. They stay here when it goes back to
+    /// those above.
+    // BotsHub-GUI.au3: BotOptionsPath
+    pub own_options: BTreeMap<String, RunOptions>,
+    /// The bots that use theirs.
+    pub with_own_options: BTreeSet<String>,
     /// The variant chosen for a bot, by its path from the folder `bots` on.
     pub variants: BTreeMap<String, String>,
+    /// Bots that play with the user's own team in place of theirs, by their path from the folder `bots` on.
+    // BotsHub.au3: team.automatic_team_setup
+    pub own_teams: BTreeSet<String>,
     /// By the name of the campaign.
     pub campaigns: BTreeMap<String, CampaignSettings>,
     /// The programs of the game that can be started from here. Each is in a folder of its own.
@@ -192,28 +204,6 @@ pub struct Settings {
     pub run_log: bool,
     /// Record each run: where everybody is, and the skills they use.
     pub record: bool,
-}
-
-impl Settings {
-    /// For the next run, without the variant, the teams and what is in the file of the loot settings.
-    pub fn choices(&self) -> Choices {
-        let mode = match self.mode {
-            ModeChoice::Normal => Difficulty::Normal,
-            ModeChoice::Hard => Difficulty::Hard,
-        };
-        Choices {
-            allowed: self.allowed,
-            items: self.items,
-            loot_file: self.loot_file().to_owned(),
-            ..Choices::new(self.district.districts(), mode)
-        }
-    }
-}
-
-impl Settings {
-    pub fn loot_file(&self) -> &str {
-        self.loot_file.as_deref().unwrap_or(LOOT_FILE)
-    }
 }
 
 fn file(folder: &Path) -> PathBuf {
@@ -243,7 +233,36 @@ pub fn save(folder: &Path, settings: &Settings) -> Result<(), String> {
         if let Some(conf) = file.parent() {
             std::fs::create_dir_all(conf)?;
         }
+        // With a mistake in it, for example made by hand, it would be lost with everything in it
+        if let Ok(text) = std::fs::read_to_string(&file)
+            && serde_json::from_str::<Settings>(&text).is_err()
+        {
+            std::fs::copy(&file, file.with_file_name("window.broken.json"))?;
+        }
         std::fs::write(&file, serde_json::to_string_pretty(settings)?)
     };
     write().map_err(|error| format!("{} could not be written: {error}", file.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn settings_with_a_mistake_are_kept_aside_before_they_are_replaced() {
+        let folder = std::env::temp_dir().join(format!("rust4gw-settings-{}", std::process::id()));
+        let conf = folder.join("conf");
+        std::fs::create_dir_all(&conf).unwrap();
+        let broken = r#"{"repeat": true,}"#;
+        std::fs::write(conf.join("window.json"), broken).unwrap();
+        assert!(load(&folder).1.is_some());
+
+        let kept = || std::fs::read_to_string(conf.join("window.broken.json"));
+        for _ in 0..2 {
+            save(&folder, &Settings::default()).unwrap();
+            assert_eq!(kept().unwrap(), broken);
+        }
+        assert_eq!(load(&folder), (Settings::default(), None));
+        std::fs::remove_dir_all(folder).unwrap();
+    }
 }

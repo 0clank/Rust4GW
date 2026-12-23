@@ -56,6 +56,12 @@ const DROP_BUNDLE: u32 = 0xCD;
 // GWA2_Assembly.au3: CONTROL_TYPE_ACTIVATE
 const ACTIVATE: u32 = 0x20;
 
+// GWA2_Assembly.au3: UIMSG_SHOW_XUNLAI_CHEST
+const SHOW_STORAGE: u32 = 0x1000_0040;
+/// Two bytes that say that the panes for materials and for the anniversary are unlocked.
+// GWA2_Assembly.au3: OPEN_XUNLAI_STRUCT, InitializeCommandStructures
+const PANES: u32 = 0x0101;
+
 /// Length of the text in a chat packet, in UTF-16 units.
 // GWA2.au3: SendChat
 const CHAT_LENGTH: usize = 122;
@@ -75,6 +81,8 @@ pub(super) enum Handler {
     IncreaseAttribute,
     DecreaseAttribute,
     EnterMission,
+    PlayerStatus,
+    UiMessage,
     Trade(super::trade::Handler),
 }
 
@@ -91,6 +99,8 @@ impl Handler {
             Self::IncreaseAttribute => handlers.increase_attribute,
             Self::DecreaseAttribute => handlers.decrease_attribute,
             Self::EnterMission => handlers.enter_mission,
+            Self::PlayerStatus => handlers.player_status,
+            Self::UiMessage => handlers.ui_message,
             Self::Trade(handler) => handler.address(&handlers.trade),
         }
     }
@@ -182,8 +192,8 @@ impl Entry {
             }
             // GWA2.au3: DropBuff
             Command::DropBuff(buff) => packet(0x8, BUFF_DROP, &[buff.0]),
-            // See `DialogHook` and `Hook::draw`
-            Command::WatchDialogs | Command::SetRendering(_) => {
+            // See `DialogHook`, `WhisperHook` and `Hook::draw`
+            Command::WatchDialogs | Command::WatchWhispers | Command::SetRendering(_) => {
                 return Err(gw_core::Error::Failed(
                     "the queue has no such command".to_owned(),
                 ));
@@ -206,6 +216,13 @@ impl Entry {
             // GWA2.au3: EnterChallenge. It hands over only the handler, so the game gets whatever a command before has left
             // in the slot. ENTER_MISSION_STRUCT has a number there that is never set, so 0 is what was meant
             Command::EnterChallenge => Self::numbers(Handler::EnterMission, &[0]),
+            // GWA2.au3: SetPlayerStatus
+            Command::SetStatus(status) => Self::numbers(Handler::PlayerStatus, &[status as u32]),
+            // GWA2.au3: OpenXunlaiWindow, which does not look whether there is a character
+            Command::OpenStorage => {
+                player()?;
+                Self::numbers(Handler::UiMessage, &[SHOW_STORAGE, 0, PANES])
+            }
             // GWA2.au3: ReturnToOutpost
             Command::ReturnToOutpost => packet(0x4, PARTY_RETURN_TO_OUTPOST, &[]),
             // Utils.au3: Resign

@@ -10,7 +10,7 @@ use gw_engine::LootRules;
 use serde_json::{Map, Value};
 
 /// `Pick up items` of `conf/loot/Default Loot Configuration.json` of the original.
-const DEFAULTS: &str = include_str!("default_loot.json");
+pub(crate) const DEFAULTS: &str = include_str!("default_loot.json");
 
 const SECTION: &str = "Pick up items";
 

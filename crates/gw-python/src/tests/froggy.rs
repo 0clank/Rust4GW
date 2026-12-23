@@ -282,6 +282,7 @@ fn froggy_saves_its_consumables_for_the_dungeon_and_the_boss() {
         conset: true,
         summoning_stone: true,
         other: true,
+        ..Allowed::default()
     };
     let run = play_allowing(&hard, allowed, &sim);
     assert_eq!(run.result, Ok(()));

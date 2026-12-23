@@ -146,6 +146,7 @@ impl<W: Write> Recorder<W> {
                 name: name.clone(),
             },
             Event::DialogSent(id) => What::Dialog { id: id.0 },
+            Event::ChestOpened => What::Chest,
             Event::Waiting => What::User { plays: true },
             Event::GoingOn => What::User { plays: false },
         };
@@ -436,7 +437,7 @@ fn cannot_write(error: impl std::fmt::Display) -> Error {
 }
 
 /// `None` for what cannot be read just now.
-fn read<T>(result: Result<T>) -> Result<Option<T>> {
+pub(crate) fn read<T>(result: Result<T>) -> Result<Option<T>> {
     match result {
         Ok(value) => Ok(Some(value)),
         Err(Error::GameClosed) => Err(Error::GameClosed),

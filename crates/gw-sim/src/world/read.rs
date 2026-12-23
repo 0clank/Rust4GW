@@ -61,6 +61,13 @@ impl World {
         }
     }
 
+    pub(crate) fn read_whispers(&self) -> Result<Option<u32>> {
+        if self.closed {
+            return Err(Error::GameClosed);
+        }
+        Ok(self.whispers)
+    }
+
     pub(crate) fn read_party_id(&self) -> Result<u32> {
         self.check(Value::Party)?;
         self.check_loaded(None)?;
@@ -106,6 +113,11 @@ impl World {
     pub(crate) fn read_factions(&self) -> Result<Factions> {
         let late = self.late(Value::Factions)?;
         Ok(late.map_or(self.factions, |view| view.factions))
+    }
+
+    pub(crate) fn read_experience(&self) -> Result<u32> {
+        self.check(Value::Experience)?;
+        Ok(self.experience)
     }
 
     pub(crate) fn read_title_points(&self, title: TitleId) -> Result<u32> {

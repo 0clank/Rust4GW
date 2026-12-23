@@ -5,9 +5,9 @@ use std::time::Duration;
 
 use crate::{
     ActiveEffect, Agent, AgentId, AreaInfo, AttributeId, Bag, BagIndex, Build, Command, Completion,
-    DialogWindow, ExactDistrict, Explored, Gold, Item, Maintained, MapEdges, MapId, MapSet, Member,
-    ModelId, Party, Quest, QuestId, Quote, Result, Session, Skill, SkillId, Skillbar, TitleId,
-    Walkable, WalkableMark,
+    DialogAnswers, DialogWindow, ExactDistrict, Explored, Gold, Item, Maintained, MapEdges, MapId,
+    MapSet, Member, ModelId, Party, Quest, QuestId, Quote, Result, Session, Skill, SkillId,
+    Skillbar, TitleId, Walkable, WalkableMark,
 };
 
 /// One game client, real or simulated.
@@ -60,6 +60,9 @@ pub trait Game: Send {
     /// Points of the character in a title, whether or not it is shown.
     fn title_points(&self, title: TitleId) -> Result<u32>;
 
+    /// All experience of the character, also from after the last level.
+    fn experience(&self) -> Result<u32>;
+
     /// Whether the character has the last tier of a title.
     fn title_is_maxed(&self, title: TitleId) -> Result<bool>;
 
@@ -107,6 +110,12 @@ pub trait Game: Send {
     /// What NPCs offer. `None` until [`Command::WatchDialogs`] was sent.
     fn dialog(&self) -> Result<Option<DialogWindow>>;
 
+    /// What the user has answered. `None` until [`Command::WatchDialogs`] was sent. Those of a [`Command::Dialog`] do not count,
+    /// except in the simulated game, which has no user.
+    fn answers(&self) -> Result<Option<DialogAnswers>> {
+        Ok(None)
+    }
+
     /// What is in a bag. `None` if the character has no such bag.
     ///
     /// The original looks into the storage chest only in outposts.
@@ -144,6 +153,12 @@ pub trait Game: Send {
 
     /// Time since the player came to this map. Begins again with each one, also with the same.
     fn instance_time(&self) -> Result<Duration>;
+
+    /// How many whispers have come since somebody has sent [`Command::WatchWhispers`] to this client, which may have been
+    /// another program. `None` if nobody has. From whom they are and what they say is not kept anywhere.
+    fn whispers(&self) -> Result<Option<u32>> {
+        Ok(None)
+    }
 
     /// Hands a command to the game. `Ok` means that it was handed over, not that it happened.
     fn send(&self, command: &Command) -> Result<()>;
@@ -225,6 +240,12 @@ pub trait Clients: Send {
         Err(crate::Error::Refused(
             "only the real game can be started".into(),
         ))
+    }
+
+    /// Lets the button of the client in the taskbar blink until the user looks at the client. Nothing if that is so already, or if
+    /// there is no such button.
+    fn flash(&self, _id: ClientId) -> Result<()> {
+        Ok(())
     }
 }
 

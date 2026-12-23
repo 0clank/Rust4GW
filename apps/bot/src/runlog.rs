@@ -144,6 +144,7 @@ impl RunLog {
                 }
                 self.write("SENT", &text);
             }
+            Event::ChestOpened => self.write("CHEST", "opened"),
             Event::Waiting => self.write("INFO", "The user plays"),
             Event::GoingOn => self.write("INFO", "The bot goes on"),
         }
@@ -199,6 +200,7 @@ mod tests {
         log.hears(&News::Ended {
             result: Err(Error::PartyWiped),
             can_repeat: true,
+            gains: None,
         });
 
         let expected = "\

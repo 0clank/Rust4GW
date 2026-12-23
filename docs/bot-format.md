@@ -105,7 +105,7 @@ With no `player`, any profession and build will do. With a list that lacks the c
 |---|---|
 | `team` | `"user"` (default): your team for this party size. `"bot"`: the heroes below. `"none"`: alone. `"keep"`: the party as it is |
 | `size` | Party size needed. Left out: any size the outpost allows |
-| `required` | `true`: only works with these heroes. Otherwise you can choose your own team instead |
+| `required` | `true`: only works with these heroes. Otherwise your own team can play instead, also with `"keep"`: a switch on the page Build, for each bot. Orders to a hero then go to whoever has its place |
 | `heroes` | List, in party order |
 
 Each hero:
@@ -311,6 +311,43 @@ Values that the AutoIt bot does not state are made up here.
 	"script": "warden.py"
 }
 ```
+
+## Record a bot by playing
+
+The page "Record" of the window makes a bot of what you play by hand.
+
+1. Go to the outpost where the bot should start, choose the character in the window, and press "Record".
+2. Play. The page shows the steps so far.
+3. Press "Stop recording", give it a name, and press "Save". The bot is in the list below "My bots".
+
+The files are in `conf/bots`. Git ignores this folder, and it is kept when a new version is unpacked. To change a bot, open its file
+in a text editor and press "Reload". "Delete" is on its page "Bot". A recording without a name is kept as "Recording 1" when the
+window is closed.
+
+| You | The bot |
+|---|---|
+| Walk in an outpost, or past foes without killing any | `run`, with only the points that are needed for the way |
+| Walk in an area | `route` |
+| Kill foes | `clear`, with their number in `note` |
+| Go through an exit | `exit` |
+| Travel, or go back to the outpost after a defeat | `travel`, `resign` |
+| Talk to an NPC, take a quest, hand it in | `talk` with your answers. An answer that leads to another map is followed by `wait_map` |
+| Abandon a quest | `abandon` |
+| Use something that stands there, such as a lever | `use` |
+| Go to a chest | No step: chests stand somewhere else each time, and bots open those close to their way |
+| Kill all foes of an area in hard mode | `check_vanquished` |
+
+The bot fights with its own build and your team, and does not repeat your skills. Pauses are left out, and so is the way back
+from a shrine after a death. A recording that begins outside of an outpost has `"start": "here"`.
+
+A `note` that begins with `MISSING` marks a step that you have to look at. Until then the bot may wait there in vain. It is there for:
+
+- The button "Enter Mission", which bots cannot press
+- Something that you took in your hands
+- Quests, when your answers to NPCs could not be seen
+- A way that you began at a shrine and not where you died
+
+Not recorded at all: hero flags, items you use, weapon sets and titles. Names of characters and the chat are never written down.
 
 ## Checked before a run starts
 

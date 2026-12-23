@@ -4,7 +4,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use gw_api::consumables::{Consumables, Need};
-use gw_api::faction::{Exchange, hand_in_faction, has_to_hand_in};
+use gw_api::faction::{hand_in_faction, has_to_hand_in};
 use gw_api::gold::{Balance, carry_gold};
 use gw_api::inventory::ALL_BAGS;
 use gw_api::travel::{Districts, travel_to};
@@ -17,6 +17,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::clearing::{Cleaner, ItemChoices};
 use crate::format::{self, Bot, Mode, Permission};
+use crate::general::GeneralOptions;
+use crate::own_team::OwnTeam;
 use crate::play::party::{PartyPlan, Places};
 use crate::teams::Teams;
 use crate::{inventory, loot, skill_rules};
@@ -29,8 +31,12 @@ pub struct Choices {
     pub mode: Difficulty,
     /// What bots may use. What they need, they use in any case.
     pub allowed: Allowed,
+    /// What is done for every bot.
+    pub general: GeneralOptions,
     /// The user's own teams, for bots with the team `"user"`.
     pub teams: Teams,
+    /// They also play a bot that has a team of its own, or keeps the party, if it can do without: see [`OwnTeam`].
+    pub own_team: bool,
     /// Characters on other clients of the user, which follow this one. If there are any, they are invited instead of heroes.
     pub followers: Vec<String>,
     /// The name of the file with the loot settings, which are about what is picked up, sold and stored.
@@ -57,6 +63,31 @@ pub struct Allowed {
     pub summoning_stone: bool,
     /// Those that a bot names, such as food.
     pub other: bool,
+    // These are used in every bot, also those that do not name them
+    // BotsHub.au3: run.use_trifecta, run.use_feast, run.use_scouting_items
+    /// Heroes' Trifecta, in both modes.
+    pub trifecta: bool,
+    /// Empowering Feast.
+    pub feast: bool,
+    /// Bird's Eye Compass and Stalker's Ration.
+    pub scouting_items: bool,
+}
+
+impl Allowed {
+    /// Only with what the user wants in every bot.
+    pub(crate) fn consumables(self) -> Consumables {
+        let mut all = Consumables::new(ALL_BAGS);
+        if self.trifecta {
+            all = all.trifecta();
+        }
+        if self.feast {
+            all = all.feast();
+        }
+        if self.scouting_items {
+            all = all.scouting_items();
+        }
+        all
+    }
 }
 
 /// The files of the user in the folder `conf`. They have the format of the original.
@@ -74,7 +105,9 @@ impl Choices {
             districts,
             mode,
             allowed: Allowed::default(),
+            general: GeneralOptions::default(),
             teams: Teams::default(),
+            own_team: false,
             followers: Vec::new(),
             loot_file: LOOT_FILE.to_owned(),
             loot: loot::defaults().unwrap_or_default(),
@@ -142,6 +175,7 @@ pub struct Setup {
     free_slots: usize,
     needs: format::Consumables,
     allowed: Allowed,
+    general: GeneralOptions,
     loot: LootRules,
     pub(crate) skill_rules: Option<Arc<RuleBook>>,
     cleaner: Cleaner,
@@ -163,10 +197,13 @@ impl Setup {
             free_slots: bot.free_slots as usize,
             needs: bot.consumables.clone(),
             allowed: choices.allowed,
+            general: choices.general,
             cleaner: Cleaner::new(&choices),
             loot: choices.loot,
             skill_rules: choices.skill_rules,
-            party: PartyPlan::new(bot, choices.teams).with_followers(choices.followers),
+            party: PartyPlan::new(bot, choices.teams)
+                .with_team_of_user(choices.own_team && OwnTeam::of(bot) == OwnTeam::Possible)
+                .with_followers(choices.followers),
         }
     }
 
@@ -216,6 +253,11 @@ impl Setup {
         self.check_consumables(session)
     }
 
+    /// What the user wants for every bot. Once in each run, before [`Self::prepare`], so that the bot has the last word.
+    pub fn apply_general(&self, session: &Session) -> Result<()> {
+        self.general.apply(session)
+    }
+
     /// Hands in faction points if it is time, travels to the outpost of the bot, and gets everything ready there: mode, party,
     /// player, weapons, title and gold. Without an outpost, only what can be done anywhere. Gives where the heroes of the bot are.
     // LuxonMountQinkai.au3: LuxonMountQinkaiFarm, LuxonMountQinkaiSetup
@@ -223,7 +265,12 @@ impl Setup {
         if let Some(faction) = self.faction
             && has_to_hand_in(session, faction)?
         {
-            match hand_in_faction(session, faction, Exchange::Donation, self.districts) {
+            match hand_in_faction(
+                session,
+                faction,
+                self.general.faction_points.into(),
+                self.districts,
+            ) {
                 Err(error @ (Error::Stopped | Error::GameClosed)) => return Err(error),
                 // The run is still worth it, for as long as there is room for more points
                 Err(error) => {
@@ -265,7 +312,7 @@ impl Setup {
             _ => None,
         };
         let has_conset = self.allowed.conset && mode == Difficulty::Hard;
-        let mut all = Consumables::new(ALL_BAGS);
+        let mut all = self.allowed.consumables();
         if let Some(need) = need(self.needs.conset, has_conset) {
             all = all.conset(need);
         }
@@ -310,7 +357,16 @@ pub(crate) fn tell_skill_rules(session: &Session, rules: Option<&Arc<RuleBook>>)
 
 /// Uses what is due. An item that cannot be used does not end the run.
 pub fn keep_up(consumables: &mut Consumables, session: &Session) -> Result<()> {
-    match consumables.keep_up(session) {
+    unless_over(session, consumables.keep_up(session))
+}
+
+/// The same, but only for what the user wants in every bot.
+pub fn keep_up_always(consumables: &mut Consumables, session: &Session) -> Result<()> {
+    unless_over(session, consumables.keep_up_always(session))
+}
+
+fn unless_over(session: &Session, result: Result<()>) -> Result<()> {
+    match result {
         Err(error @ (Error::Stopped | Error::Interrupted | Error::GameClosed)) => Err(error),
         Err(error) => {
             session.warn(error.to_string());

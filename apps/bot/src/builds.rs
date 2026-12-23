@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 
 use gw_core::{Profession, SkillId};
 use gw_data::skills;
+use gw_json::OwnTeam;
 use gw_json::format::{Bot, HeroSetup, PartySetup, Player};
 use gw_json::template::Template;
 
@@ -13,6 +14,8 @@ pub struct Builds {
     /// What the character can be. Empty if any will do.
     pub player: Vec<Player>,
     pub party: PartySetup,
+    /// Whether the user's own team can play.
+    pub own_team: OwnTeam,
 }
 
 impl Builds {
@@ -20,6 +23,7 @@ impl Builds {
         Self {
             player: bot.player.clone(),
             party: bot.party.clone(),
+            own_team: OwnTeam::of(bot),
         }
     }
 

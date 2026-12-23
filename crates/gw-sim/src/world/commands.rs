@@ -88,6 +88,7 @@ impl World {
                     .filter(|&npc| self.units[0].distance_to(&self.units[npc]) <= TALK_RANGE)
                     .ok_or("no dialog is open")?;
                 let npc = self.units[index].id();
+                self.note_answer(dialog);
                 self.happened(Happened::Answered { npc, dialog });
                 if let Role::Npc { answers, .. } = &self.units[index].role {
                     let answers = answers.iter().filter(|(id, _)| *id == dialog);
@@ -148,6 +149,14 @@ impl World {
                 self.party_id = party;
             }
             Command::SetRendering(draws) => self.is_drawn = draws,
+            Command::SetStatus(status) => self.status = Some(status),
+            Command::OpenStorage => {
+                self.living_player()?;
+                self.shows_storage = true;
+            }
+            Command::WatchWhispers => {
+                self.whispers.get_or_insert(0);
+            }
             Command::DropBuff(id) => {
                 if !self.end_maintained(|_, buff| buff.id == id) {
                     return Err("nobody maintains this enchantment");

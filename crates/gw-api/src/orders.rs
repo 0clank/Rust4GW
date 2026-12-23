@@ -1,12 +1,12 @@
-//! Single orders to the player and the heroes: titles, weapon sets, flags, skills of heroes, ending enchantments.
+//! Single orders to the player and the heroes: status, titles, weapon sets, flags, skills of heroes, ending enchantments.
 //!
-//! Of titles, weapon sets and flags, the game does not let us read whether they took effect, so a lost command goes unnoticed.
+//! Of the status, titles, weapon sets and flags, the game does not let us read whether they took effect, so a lost command goes unnoticed.
 
 use std::time::Duration;
 
 use gw_core::{
-    AgentId, Command, Error, HeroIndex, Member, Position, Result, Session, SkillId, SkillSlot,
-    TitleId, WeaponSet,
+    AgentId, Command, Error, HeroIndex, Member, OnlineStatus, Position, Result, Session, SkillId,
+    SkillSlot, TitleId, WeaponSet,
 };
 
 use crate::builds::{comes_true, name};
@@ -27,6 +27,13 @@ fn send(session: &Session, command: &Command, what: &str) -> Result<()> {
         }
     }
     Err(Error::CommandLost(what.to_owned()))
+}
+
+/// Whether friends see the player as online. Counts until somebody changes it, or the player logs in again.
+// GWA2.au3: SetPlayerStatus
+pub fn set_status(session: &Session, status: OnlineStatus) -> Result<()> {
+    let what = "changing the status that friends see";
+    send(session, &Command::SetStatus(status), what)
 }
 
 /// Shows a title of the character, or none.
