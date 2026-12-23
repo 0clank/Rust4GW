@@ -1,0 +1,22 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "First try in Bukdek Byway",
+	"category": "Farms",
+	"description": "A short run to check the program in the game: leaves Kaineng Center, walks the first part of Bukdek Byway, kills the foes on the way and goes back. Before you start, put together a party with your heroes. Your own build should work when its skills are simply used from 1 to 8, without combos. The bot does not change your party or any build.",
+	"duration": 4,
+	"max_duration": 8,
+	"start": "KAINENG_CENTER",
+	"mode": "normal",
+	"party": {"team": "keep"},
+	"fight": {"range": 1500, "chests": false},
+	"actions": [
+		{"do": "run", "points": [[3050, -2104], [2905, -3261], [2803, -4247], [3082, -4674]]},
+		{"do": "exit", "at": [3200, -4805], "map": "BUKDEK_BYWAY"},
+		{"do": "clear", "at": [-4921, 17119]},
+		{"do": "clear", "at": [-2976, 16489]},
+		{"do": "clear", "at": [-900, 16661]},
+		{"do": "clear", "at": [1546, 17019]},
+		{"do": "clear", "at": [3083, 16945]}
+	]
+}

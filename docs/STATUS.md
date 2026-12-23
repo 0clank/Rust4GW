@@ -163,7 +163,11 @@ On 2026-12-23, commit 4b1546f, in an outpost:
 - The game stayed stable. Its memory went from about 355 to 364 MB in this time. Watch this in a longer run.
 
 Open: using a skill, map changes while commands are sent, starting the program again in the middle, and 30 minutes. The user
-chose to go straight to a first bot, `bots/farms/minotaurs_first_try.json`, which uses skills and changes the map twice.
+chose to go straight to a first bot, `bots/farms/first_try.json`, which uses skills and changes the map twice.
+
+First run of a bot, on b0496a9, with Augury Rock as its start: travelling there failed three times and the run ended with a message.
+Not yet known whether the outpost was not unlocked or the travel command does not work. The user also changed the character in
+the middle of the run, and **the bot went on with the other character. It has to stop there.**
 
 ## Only the game can show
 
