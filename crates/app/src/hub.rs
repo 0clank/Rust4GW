@@ -86,6 +86,10 @@ struct Run {
     step: Option<(usize, usize)>,
     /// The bot noticed that the user plays.
     waits: bool,
+    /// The first one seen while it runs. The one in the list can be from long before.
+    character: Option<String>,
+    /// It was stopped because the user went to another character.
+    lost_character: bool,
 }
 
 /// What to play on a client.
@@ -252,6 +256,18 @@ impl Client {
         }
     }
 
+    /// A bot must not go on with another character, whose items and outposts are not those it was started for.
+    fn sees_character(&mut self, character: Option<String>) {
+        if let (Some(run), Some(now)) = (&mut self.run, &character) {
+            let began_with = run.character.get_or_insert_with(|| now.clone());
+            if began_with != now {
+                run.lost_character = true;
+                run.control.stop();
+            }
+        }
+        self.character = character;
+    }
+
     /// The result is the run that would follow, if bots are repeated.
     fn hear(&mut self, at: Duration, news: News) -> Option<Next> {
         let run = self.run.as_mut()?;
@@ -285,6 +301,9 @@ impl Client {
                 // It was stopped only because the client is gone
                 let result = match result {
                     Err(Error::Stopped) if self.is_closed => Err(Error::GameClosed),
+                    Err(Error::Stopped) if run.lost_character => Err(Error::Failed(
+                        "another character was chosen in the game".into(),
+                    )),
                     result => result,
                 };
                 self.is_closed |= result == Err(Error::GameClosed);
@@ -438,7 +457,7 @@ impl Hub {
         for info in found {
             match self.client_mut(info.id) {
                 Some(client) => {
-                    client.character = info.character;
+                    client.sees_character(info.character);
                     client.is_closed = false;
                 }
                 None => self.clients.push(Client::new(info)),
@@ -952,6 +971,8 @@ impl Hub {
             began: false,
             step: None,
             waits: false,
+            character: None,
+            lost_character: false,
         });
         self.workers.play(job);
     }

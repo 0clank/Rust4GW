@@ -676,6 +676,82 @@ fn a_real_client_that_closes_while_a_bot_waits() {
     assert_eq!(window.status(), Status::Closed);
 }
 
+/// A client on which the user can go to another character.
+struct Changing {
+    character: Mutex<Option<String>>,
+    sim: Sim,
+}
+
+impl Changing {
+    fn choose(&self, character: Option<&str>) {
+        *self.character.lock().unwrap() = character.map(str::to_owned);
+    }
+}
+
+impl Clients for Changing {
+    fn list(&self) -> Result<Vec<ClientInfo>> {
+        Ok(vec![ClientInfo {
+            id: ONE,
+            character: self.character.lock().unwrap().clone(),
+        }])
+    }
+
+    fn open(&self, _: ClientId) -> Result<Box<dyn Game>> {
+        Ok(Box::new(self.sim.clone()))
+    }
+}
+
+/// Seen in the game: the bot went on with the other character.
+#[test]
+fn a_bot_ends_when_the_user_goes_to_another_character() {
+    let bot = plays(|session: &Session| {
+        loop {
+            session.sleep(ms(1_000))?;
+        }
+    });
+    let clients = Arc::new(Changing {
+        character: Mutex::new(Some("Long Ago".into())),
+        sim: field().start(),
+    });
+    let home = Home::new();
+    let (hub, messages) = Hub::new(Parts {
+        home: home.0.clone(),
+        simulated: clients.clone(),
+        real: Arc::new(RealGame::default()),
+        player: bot,
+    });
+    let mut window = Window {
+        hub,
+        messages,
+        real: Arc::default(),
+        home,
+    };
+    window.hear_until(|hub| hub.client().is_some() && !hub.bots().is_empty());
+    window.select_bot(READY_BOT);
+    window.hub.switch_repeat();
+
+    // The list can be old: a change before the start is none during the run
+    clients.choose(Some("First"));
+    window.hub.start();
+    window.hear_until(|hub| hub.client().unwrap().status() == Status::Running);
+    window.look_again();
+    // No name can be read for a moment
+    clients.choose(None);
+    window.look_again();
+    clients.choose(Some("First"));
+    window.look_again();
+    assert_eq!(window.status(), Status::Running);
+
+    clients.choose(Some("Second"));
+    window.look_again();
+    window.hear_until_end();
+    let last = window.log().last().unwrap().to_string();
+    assert!(
+        last.ends_with("failed: another character was chosen in the game"),
+        "{last}"
+    );
+}
+
 #[test]
 fn two_clients_at_once() {
     let (first, second) = (field().start(), field().start());
