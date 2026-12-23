@@ -245,6 +245,10 @@ impl<M: CodeMemory> Game for GameClient<M> {
         self.read_factions()
     }
 
+    fn experience(&self) -> Result<u32> {
+        self.read_experience()
+    }
+
     fn title_points(&self, title: TitleId) -> Result<u32> {
         self.read_title_points(title)
     }

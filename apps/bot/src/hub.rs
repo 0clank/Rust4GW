@@ -29,8 +29,11 @@ use crate::whispers::Seen;
 use crate::wiki::{Fetch, Skills};
 use crate::worker::{CampaignJob, Job, Message, News, SharedClients, Workers};
 
+mod options;
+mod presets;
 mod teams;
 
+pub use presets::Ask;
 pub use teams::{MemberRow, Place};
 
 /// What the window is made from.
@@ -60,6 +63,9 @@ pub struct Hub {
     /// The client whose items are being looked at.
     looks_at_items: Option<ClientId>,
     team_page: teams::Page,
+    /// The options of the selected bot are being changed, and not the shared ones.
+    changes_own: bool,
+    preset_page: presets::Page,
     /// The loot settings that are chosen, once their page was opened.
     loot: LootEditor,
     settings_problem: Option<String>,
@@ -449,6 +455,10 @@ impl Client {
                     (Kind::Step, format!("Step {number} of {total}: {name}"))
                 }
                 Event::DialogSent(id) => (Kind::Answer, format!("Answered 0x{:X}", id.0)),
+                Event::ChestOpened => {
+                    let kind = Kind::Message(Level::Info);
+                    (kind, "Opened a chest".into())
+                }
                 Event::Waiting => {
                     run.waits = true;
                     (Kind::Turn, "Your turn: the bot waits".into())
@@ -532,6 +542,8 @@ impl Hub {
             skills: Skills::default(),
             looks_at_items: None,
             team_page: teams::Page::default(),
+            changes_own: false,
+            preset_page: presets::Page::default(),
             loot: LootEditor::default(),
             settings_problem,
             progress: Progress::default(),
@@ -756,45 +768,56 @@ impl Hub {
     }
 
     pub fn mode(&self) -> ModeChoice {
-        self.settings.mode
+        self.options().mode
     }
 
     /// From the next run on.
     pub fn choose_mode(&mut self, mode: ModeChoice) {
-        self.settings.mode = mode;
-        self.save();
+        self.change_options(|options| options.mode = mode);
     }
 
     pub fn district(&self) -> DistrictChoice {
-        self.settings.district
+        self.options().district
     }
 
     /// From the next run on.
     pub fn choose_district(&mut self, district: DistrictChoice) {
-        self.settings.district = district;
-        self.save();
+        self.change_options(|options| options.district = district);
     }
 
     /// The consumables that bots may use.
     pub fn allowed(&self) -> Allowed {
-        self.settings.allowed
+        self.options().allowed
     }
 
     /// From the next run on.
     pub fn change_allowed(&mut self, change: impl FnOnce(&mut Allowed)) {
-        change(&mut self.settings.allowed);
-        self.save();
+        self.change_options(|options| change(&mut options.allowed));
     }
 
-    /// What is done for every bot.
+    /// What is done for every bot. A bot can have its own weapon set and use of faction points, but nothing else of these.
     pub fn general(&self) -> GeneralOptions {
-        self.settings.general
+        let options = self.options();
+        GeneralOptions {
+            weapon_set: options.weapon_set,
+            faction_points: options.faction_points,
+            ..self.settings.general
+        }
     }
 
     /// From the next run on, and the status from the next start on.
     pub fn change_general(&mut self, change: impl FnOnce(&mut GeneralOptions)) {
-        change(&mut self.settings.general);
-        self.save();
+        let mut general = self.general();
+        change(&mut general);
+        self.settings.general = GeneralOptions {
+            weapon_set: self.settings.general.weapon_set,
+            faction_points: self.settings.general.faction_points,
+            ..general
+        };
+        self.change_options(|options| {
+            options.weapon_set = general.weapon_set;
+            options.faction_points = general.faction_points;
+        });
     }
 
     // The selected client, without a bot
@@ -856,20 +879,19 @@ impl Hub {
 
     /// What may be done with the items in the bags.
     pub fn items(&self) -> ItemChoices {
-        self.settings.items
+        self.options().items
     }
 
     /// From the next run on.
     pub fn change_items(&mut self, change: impl FnOnce(&mut ItemChoices)) {
-        change(&mut self.settings.items);
-        self.save();
+        self.change_options(|options| change(&mut options.items));
     }
 
     /// The names of the files that can be chosen, and which one is. It is in the list even if it is not there any more.
     pub fn loot_files(&self) -> Vec<(String, bool)> {
-        let chosen = self.settings.loot_file();
+        let chosen = self.loot_file();
         let mut names = self.bots.loot_files.clone();
-        if !names.iter().any(|name| name == chosen) {
+        if !names.contains(&chosen) {
             names.insert(0, chosen.to_owned());
         }
         if !names.iter().any(|name| name == LOOT_FILE) {
@@ -884,13 +906,13 @@ impl Hub {
 
     /// From the next run on.
     pub fn choose_loot_file(&mut self, name: &str) {
-        self.settings.loot_file = (name != LOOT_FILE).then(|| name.to_owned());
-        self.save();
+        let file = (name != LOOT_FILE).then(|| name.to_owned());
+        self.change_options(|options| options.loot_file = file);
     }
 
     /// The name of the file that is chosen.
-    pub fn loot_file(&self) -> &str {
-        self.settings.loot_file()
+    pub fn loot_file(&self) -> String {
+        self.options().loot_file().to_owned()
     }
 
     /// What is in it. Has to be [read](Self::read_loot) first.
@@ -905,13 +927,13 @@ impl Hub {
 
     /// When its page is opened. The user can change the file in other ways too.
     pub fn read_loot(&mut self) {
-        self.loot.read(&self.conf(), self.settings.loot_file());
+        self.loot.read(&self.conf(), &self.loot_file());
     }
 
     /// Switches a setting or a whole group, and saves it. Counts from the next run on.
     pub fn switch_loot(&mut self, path: &Names) {
-        let (conf, name) = (self.conf(), self.settings.loot_file());
-        let Some(saved) = self.loot.switch(path, &conf, name) else {
+        let (conf, name) = (self.conf(), self.loot_file());
+        let Some(saved) = self.loot.switch(path, &conf, &name) else {
             return;
         };
         if saved != name {
@@ -935,7 +957,8 @@ impl Hub {
             return;
         };
         self.looks_at_items = Some(client);
-        let (game, choices) = (self.game(), self.settings.choices());
+        let choices = self.settings.choices_for(self.changed_key().as_deref());
+        let game = self.game();
         self.workers.show_items(client, game, choices, self.conf());
     }
 
@@ -980,6 +1003,7 @@ impl Hub {
     pub fn select_bot(&mut self, path: &Path) {
         self.bot = Some(path.into());
         self.asks_to_clear = false;
+        self.change_own_options(false);
         self.read_progress();
         self.load_skills();
     }
@@ -1359,7 +1383,11 @@ impl Hub {
             control.take_over();
         }
         let campaign = self.campaign_job(id, &next.path);
-        let mut general = self.settings.general;
+        // Also for Repeat, whichever bot is selected then
+        let options = self
+            .settings
+            .choices_for(self.key_of(&next.path).as_deref());
+        let mut general = options.general;
         if next.number > 1 {
             // Only when the user starts a bot, so that a change by hand stays
             general.status = None;
@@ -1369,7 +1397,7 @@ impl Hub {
             variant: next.variant.clone(),
             followers: self.followers_of(id),
             own_team: self.wants_own_team(&next.path),
-            ..self.settings.choices()
+            ..options
         };
         let client = self.clients.iter().find(|client| client.id == id);
         let folder = self.parts.home.join(runlog::FOLDER);

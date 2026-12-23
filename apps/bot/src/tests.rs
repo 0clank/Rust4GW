@@ -35,6 +35,8 @@ use crate::wiki::Fetch;
 use crate::worker::Message;
 
 mod options;
+mod own_options;
+mod presets;
 mod teams;
 
 const ONE: ClientId = ClientId(1);
@@ -1381,6 +1383,8 @@ fn pretends_to_be_gw_python() {
     };
     let is_right = start.game == Played::Simulated
         && start.client == 2
+        // Its own options, and not the shared ones
+        && (start.mode, start.items.permitted.store) == (Difficulty::Normal, true)
         && start.bot.ends_with("bots/farms/warden.json");
     let end = match is_right {
         true => End::Finished,
@@ -1405,6 +1409,12 @@ fn a_python_bot_is_played_by_its_program() {
     let sims = [field().start(), field().start()];
     let mut window = Window::open(player, &[&sims[0], &sims[1]]);
     window.select_bot("farms/warden.json");
+    window.hub.choose_own_options(true);
+    window.hub.change_own_options(true);
+    window.hub.choose_mode(ModeChoice::Normal);
+    window
+        .hub
+        .change_items(|items| items.permitted.store = true);
     window.hub.select_client(TWO);
     assert_eq!(window.hub.why_not_start(), None);
     window.hub.start();

@@ -52,6 +52,7 @@ reads! {
     vanquish() -> Result<crate::Vanquish>;
     factions() -> Result<crate::Factions>;
     title_points(title: crate::TitleId) -> Result<u32>;
+    experience() -> Result<u32>;
     title_is_maxed(title: crate::TitleId) -> Result<bool>;
     area(map: crate::MapId) -> Result<crate::AreaInfo>;
     completion(what: crate::Completion) -> Result<crate::MapSet>;

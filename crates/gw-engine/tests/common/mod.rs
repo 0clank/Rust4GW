@@ -3,7 +3,7 @@
 // Each test file uses only some of these
 #![allow(dead_code, clippy::unwrap_used)]
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -37,6 +37,7 @@ pub fn healer() -> Character {
 pub struct Play {
     pub control: Control,
     messages: Rc<RefCell<Vec<String>>>,
+    chests: Rc<Cell<u32>>,
 }
 
 impl Play {
@@ -44,16 +45,22 @@ impl Play {
         Self {
             control: Control::new(),
             messages: Rc::default(),
+            chests: Rc::default(),
         }
     }
 
     pub fn session<'a>(&self, sim: &'a Sim) -> Session<'a> {
-        let messages = self.messages.clone();
-        Session::new(sim, self.control.clone(), 1, move |event| {
-            if let Event::Message { text, .. } = event {
-                messages.borrow_mut().push(text);
-            }
+        let (messages, chests) = (self.messages.clone(), self.chests.clone());
+        Session::new(sim, self.control.clone(), 1, move |event| match event {
+            Event::Message { text, .. } => messages.borrow_mut().push(text),
+            Event::ChestOpened => chests.set(chests.get() + 1),
+            _ => {}
         })
+    }
+
+    /// How many opened chests were reported.
+    pub fn chests(&self) -> u32 {
+        self.chests.get()
     }
 
     pub fn messages_with(&self, part: &str) -> Vec<String> {

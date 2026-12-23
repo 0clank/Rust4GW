@@ -47,6 +47,7 @@ pub enum Page {
     Teams,
     Items,
     Loot,
+    Presets,
     Games,
 }
 
@@ -54,7 +55,7 @@ impl Page {
     fn is_settings(self) -> bool {
         matches!(
             self,
-            Self::Settings | Self::Teams | Self::Items | Self::Loot | Self::Games
+            Self::Settings | Self::Teams | Self::Items | Self::Loot | Self::Presets | Self::Games
         )
     }
 }
@@ -85,6 +86,7 @@ pub struct HubView {
     /// A hero is being chosen: in place of this one, or for the next free place.
     pub chooses_hero: Option<Option<usize>>,
     pub hero_search: Entity<Search>,
+    pub preset_name: Entity<Search>,
     is_closing: bool,
 }
 
@@ -138,6 +140,7 @@ impl HubView {
         let search = cx.new(|cx| Search::new("search", "Search bots", cx));
         let hero_search = cx.new(|cx| Search::new("search-heroes", "Search heroes", cx));
         cx.observe(&hero_search, |_, _, cx| cx.notify()).detach();
+        let preset_name = cx.new(|cx| Search::new("preset-name", "Name of the new preset", cx));
         let loot_search = cx.new(|cx| Search::new("search-loot", "Search loot settings", cx));
         cx.observe(&loot_search, |this, search, cx| {
             this.hub.loot_mut().search_for(search.read(cx).text());
@@ -179,6 +182,7 @@ impl HubView {
             copied: None,
             chooses_hero: None,
             hero_search,
+            preset_name,
             is_closing: false,
         }
     }
@@ -301,11 +305,11 @@ impl HubView {
                     .border_t_1()
                     .border_color(rgb(style::LINE))
                     .child(
-                        row("settings", self.page.is_settings())
+                        row("settings", self.shows_shared_settings())
                             .child("Settings")
                             .on_click(Self::on_view(cx, |this| {
-                                if !this.page.is_settings() {
-                                    this.page = Page::Settings;
+                                if !this.shows_shared_settings() {
+                                    this.open_options(false);
                                 }
                             })),
                     ),
@@ -370,7 +374,7 @@ impl HubView {
 
     fn bot_list(&mut self, cx: &Context<Self>) -> Vec<AnyElement> {
         let selected = self.hub.bot();
-        let is_marked = !self.page.is_settings();
+        let is_marked = !self.shows_shared_settings();
         let groups = self.bots.groups(self.hub.bots(), selected);
         let mut rows: Vec<AnyElement> = Vec::new();
         self.bot_rows.clear();
@@ -453,13 +457,20 @@ impl HubView {
         match page {
             Page::Loot => self.hub.read_loot(),
             Page::Teams => self.show_teams(),
+            Page::Presets => self.hub.read_presets(),
             _ => {}
         }
+    }
+
+    /// And not the options of one bot.
+    fn shows_shared_settings(&self) -> bool {
+        self.page.is_settings() && !self.hub.changes_own_options()
     }
 
     fn leave_settings(&mut self) {
         if self.page.is_settings() {
             self.page = Page::Bot;
+            self.hub.change_own_options(false);
         }
     }
 
@@ -553,7 +564,10 @@ impl HubView {
             // The status says it already
             _ if can(Client::is_running) => None,
             (Some(why), _) => Some(why.to_owned()),
-            (None, Some(bot)) => Some(format!("Start plays {}", bot.name)),
+            (None, Some(bot)) => Some(match self.hub.has_own_options() {
+                true => format!("Start plays {} with its own options", bot.name),
+                false => format!("Start plays {}", bot.name),
+            }),
             (None, None) => None,
         };
         let next = next.map(|next| div().text_color(rgb(style::MUTED)).child(next));
@@ -650,6 +664,23 @@ impl HubView {
 
     /// The settings have the right side for themselves, as they count for all characters.
     fn settings_header(&self, cx: &Context<Self>) -> Div {
+        let bot = self.hub.bot().filter(|_| self.hub.changes_own_options());
+        let (title, about) = match (bot, self.hub.bots_with_own_options()) {
+            (Some(bot), _) => (
+                format!("Options of {}", bot.name),
+                "Only for this bot, from the next run on.".to_owned(),
+            ),
+            (None, 0) => (
+                "Settings".into(),
+                "For all characters and bots, from the next run on.".into(),
+            ),
+            (None, count) => (
+                "Settings".into(),
+                format!(
+                    "For all characters and bots, from the next run on. Bots with options of their own: {count}."
+                ),
+            ),
+        };
         let back = button("back", "Back to the bot", Look::Plain, true)
             .on_click(Self::on_view(cx, Self::leave_settings));
         div()
@@ -660,26 +691,37 @@ impl HubView {
             .flex()
             .items_center()
             .justify_between()
+            .gap_4()
             .child(
                 div()
+                    .flex_1()
+                    .min_w_0()
                     .child(
                         div()
+                            .truncate()
                             .text_xl()
                             .text_color(rgb(style::STRONG))
-                            .child("Settings"),
+                            .child(title),
                     )
-                    .child(small("For all characters and bots, from the next run on.")),
+                    .child(small(about)),
             )
             .child(back)
     }
 
     fn tabs(&self, cx: &Context<Self>) -> Div {
         let tabs: &[_] = match self.page.is_settings() {
+            true if self.hub.changes_own_options() => &[
+                ("page-settings", "Runs", Page::Settings),
+                ("page-items", "Items", Page::Items),
+                ("page-loot", "Loot", Page::Loot),
+                ("page-presets", "Presets", Page::Presets),
+            ],
             true => &[
                 ("page-settings", "Runs", Page::Settings),
                 ("page-teams", "Teams", Page::Teams),
                 ("page-items", "Items", Page::Items),
                 ("page-loot", "Loot", Page::Loot),
+                ("page-presets", "Presets", Page::Presets),
                 ("page-games", "Games", Page::Games),
             ],
             false => &[
@@ -698,6 +740,7 @@ impl HubView {
             .flex_none()
             .px_2()
             .flex()
+            .flex_wrap()
             .border_b_1()
             .border_color(rgb(style::LINE))
             .children(tabs)
@@ -722,6 +765,7 @@ impl HubView {
             Page::Settings => ("settings page".into(), self.settings_page(cx)),
             Page::Teams => ("teams page".into(), self.teams_page(cx)),
             Page::Items => ("items page".into(), self.items_page(cx)),
+            Page::Presets => ("presets page".into(), self.presets_page(cx)),
             Page::Games => ("games page".into(), self.games_page(cx)),
         };
         // Another page or bot is shown from its beginning

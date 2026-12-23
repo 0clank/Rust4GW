@@ -103,6 +103,8 @@ pub enum What {
     Dialog {
         id: u32,
     },
+    /// The bot has opened a chest.
+    Chest,
     /// The user has taken over from the bot, or given back.
     User {
         plays: bool,

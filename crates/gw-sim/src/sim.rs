@@ -128,6 +128,10 @@ impl Game for Sim {
         self.lock().read_factions()
     }
 
+    fn experience(&self) -> Result<u32> {
+        self.lock().read_experience()
+    }
+
     fn title_points(&self, title: TitleId) -> Result<u32> {
         self.lock().read_title_points(title)
     }

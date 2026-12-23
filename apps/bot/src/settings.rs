@@ -4,11 +4,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use gw_api::travel::Districts;
-use gw_core::{Difficulty, District, Login};
+use gw_core::{District, Login};
 use gw_json::format::Faction;
-use gw_json::setup::LOOT_FILE;
-use gw_json::{Allowed, Choices, GeneralOptions, ItemChoices};
+use gw_json::{Allowed, GeneralOptions, ItemChoices};
 use serde::{Deserialize, Serialize};
+
+use crate::options::RunOptions;
 
 /// Which game the window looks at.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -77,7 +78,7 @@ impl DistrictChoice {
         (Self::Korea, "Korea"),
     ];
 
-    fn districts(self) -> Districts {
+    pub fn districts(self) -> Districts {
         Districts::One(match self {
             Self::TimeZone => {
                 return utc_offset().map_or(Districts::Any, Districts::for_utc_offset);
@@ -179,6 +180,12 @@ pub struct Settings {
     /// The name of a file in `conf/loot`. `None`: the default one.
     // BotsHub.au3: main.loot_configuration
     pub loot_file: Option<String>,
+    /// The options that a bot has for itself, by its path from the folder `bots` on. They stay here when it goes back to
+    /// those above.
+    // BotsHub-GUI.au3: BotOptionsPath
+    pub own_options: BTreeMap<String, RunOptions>,
+    /// The bots that use theirs.
+    pub with_own_options: BTreeSet<String>,
     /// The variant chosen for a bot, by its path from the folder `bots` on.
     pub variants: BTreeMap<String, String>,
     /// Bots that play with the user's own team in place of theirs, by their path from the folder `bots` on.
@@ -197,29 +204,6 @@ pub struct Settings {
     pub run_log: bool,
     /// Record each run: where everybody is, and the skills they use.
     pub record: bool,
-}
-
-impl Settings {
-    /// For the next run, without the variant, whose team plays, the teams and what is in the file of the loot settings.
-    pub fn choices(&self) -> Choices {
-        let mode = match self.mode {
-            ModeChoice::Normal => Difficulty::Normal,
-            ModeChoice::Hard => Difficulty::Hard,
-        };
-        Choices {
-            allowed: self.allowed,
-            general: self.general,
-            items: self.items,
-            loot_file: self.loot_file().to_owned(),
-            ..Choices::new(self.district.districts(), mode)
-        }
-    }
-}
-
-impl Settings {
-    pub fn loot_file(&self) -> &str {
-        self.loot_file.as_deref().unwrap_or(LOOT_FILE)
-    }
 }
 
 fn file(folder: &Path) -> PathBuf {
