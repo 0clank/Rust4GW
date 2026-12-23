@@ -38,8 +38,10 @@
 //! - **Walls:** a map can have a [`Ground`]. Then the player walks only on it and stands still at its walls, as at an obstacle.
 //!   It changes planes at portals. Off the ground, as after a bad [`World::put_player`], it can walk anywhere until it is back.
 //!   Without a `Ground`, all is open and there is nothing to read.
-//! - **Fighting:** attacks and skills walk up to their target, then hit. Skills have activation, aftercast, recharge and energy.
+//! - **Fighting:** attacks and skills walk up to their target, then hit. Skills have activation, aftercast, recharge, energy
+//!   and adrenaline.
 //!   Moving or cancelling ends a skill that is being used; the energy is gone. Skills do damage, heal or revive.
+//!   They can hit all foes around, leave a hex or an effect, and bring the player to the target.
 //! - **Foes** notice the party within their range, or when hit, and wake their group. They attack whoever is nearest, and give
 //!   up when everyone is far away. They can heal themselves and run away.
 //! - **Heroes** follow, attack the called target, then that of the player, then the nearest foe that is awake. They heal and
@@ -70,8 +72,7 @@
 //!
 //! - The real numbers. Damage, health and all times except the speed of walking are made up and can be set.
 //! - Finding a way, hills, and heroes or foes getting stuck: they walk through walls. Sliding along an obstacle or a wall.
-//! - Conditions, hexes, enchantments, knock-downs, interrupts, adrenaline, weapon ranges by type, skills that hit
-//!   several.
+//! - What hexes and enchantments do: they are only there. Conditions, knock-downs, interrupts, weapon ranges by type.
 //! - Spirits, minions, pets, henchmen, other players, and what is in a quest. What effects and morale change.
 //! - What items can be equipped, and which bag takes them.
 //! - Death penalty: a shrine always works, also after many deaths in hard mode.

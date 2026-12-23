@@ -169,7 +169,7 @@ pub struct World {
     hero_characters: Vec<(HeroId, Character)>,
     /// Unlocked, but not in the party.
     available_heroes: Vec<(HeroId, Character)>,
-    /// Those that somebody had at the start. All others do nothing.
+    /// Those that somebody had at the start, and those of the scenario. All others do nothing.
     known_skills: Vec<SimSkill>,
     title: Option<TitleId>,
     weapon_set: Option<WeaponSet>,
@@ -399,6 +399,7 @@ impl World {
         let known_skills = std::iter::once(&scenario.player)
             .chain(heroes.map(|(_, hero)| hero))
             .flat_map(|character| character.skills.iter().cloned())
+            .chain(scenario.known_skills)
             .collect();
         let mut world = Self {
             now: Duration::ZERO,

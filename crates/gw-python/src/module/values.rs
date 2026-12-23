@@ -1,13 +1,16 @@
 //! What scripts give to the functions, checked before it reaches the game.
 
+use std::cell::RefCell;
 use std::time::{Duration, SystemTime};
 
-use gw_core::{AgentId, HeroIndex, MapId, Member, SkillSlot};
+use gw_core::{AgentId, HeroIndex, MapId, ModelId, SkillId, SkillSlot};
+use gw_data::{ITEMS, SKILLS};
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyIterator, PyTuple};
 
 use super::agents::Agent;
+use super::{Play, with};
 
 /// A point on the current map. Wherever one is needed, a pair (x, y) will do too.
 #[pyclass(frozen, module = "gw")]
@@ -120,6 +123,43 @@ impl FromPyObject<'_, '_> for Map {
     }
 }
 
+/// An item: its model ID, or its name as in the bot files.
+pub struct Item(pub ModelId);
+
+impl FromPyObject<'_, '_> for Item {
+    type Error = PyErr;
+
+    fn extract(value: Borrowed<'_, '_, PyAny>) -> PyResult<Self> {
+        id_or_name(value, "item", |name| ITEMS.id(name).map(|id| id.0)).map(|id| Self(ModelId(id)))
+    }
+}
+
+/// A skill: its ID, or its name.
+pub struct Skill(pub SkillId);
+
+impl FromPyObject<'_, '_> for Skill {
+    type Error = PyErr;
+
+    fn extract(value: Borrowed<'_, '_, PyAny>) -> PyResult<Self> {
+        id_or_name(value, "skill", |name| SKILLS.id(name).map(|id| id.0))
+            .map(|id| Self(SkillId(id)))
+    }
+}
+
+fn id_or_name(
+    value: Borrowed<'_, '_, PyAny>,
+    what: &str,
+    find: impl Fn(&str) -> Option<u32>,
+) -> PyResult<u32> {
+    if let Ok(id) = value.extract() {
+        return Ok(id);
+    }
+    let name: String = value
+        .extract()
+        .map_err(|_| PyTypeError::new_err(format!("{what}: this has to be a name or an ID")))?;
+    find(&name).ok_or_else(|| PyValueError::new_err(format!("there is no {what} {name:?}")))
+}
+
 /// Place on a skill bar, 1 to 8.
 pub struct SlotNumber(pub SkillSlot);
 
@@ -133,7 +173,7 @@ impl FromPyObject<'_, '_> for SlotNumber {
     }
 }
 
-/// Place of a hero in the party, 1 to 7.
+/// Number of a hero, 1 to 7. See [`Play::hero`].
 pub struct HeroNumber(pub HeroIndex);
 
 impl FromPyObject<'_, '_> for HeroNumber {
@@ -144,11 +184,6 @@ impl FromPyObject<'_, '_> for HeroNumber {
         hero.map(Self)
             .ok_or_else(|| PyValueError::new_err("heroes are numbers from 1 to 7"))
     }
-}
-
-/// The player without a hero.
-pub fn member(hero: Option<HeroNumber>) -> Member {
-    hero.map_or(Member::Player, |hero| Member::Hero(hero.0))
 }
 
 /// A time that can be waited for.
@@ -163,6 +198,42 @@ impl FromPyObject<'_, '_> for Seconds {
         Duration::try_from_secs_f64(seconds)
             .map(Self)
             .map_err(|_| PyValueError::new_err(format!("{seconds} is not a time in seconds")))
+    }
+}
+
+/// A function of the script that is called while one of ours works. What it raises comes out as it is.
+pub struct Callback {
+    function: Option<Py<PyAny>>,
+    raised: RefCell<Option<PyErr>>,
+}
+
+impl Callback {
+    pub fn new(function: Option<Py<PyAny>>) -> Self {
+        Self {
+            function,
+            raised: RefCell::default(),
+        }
+    }
+
+    /// Fails if the script has raised something. The work has to end then.
+    pub fn call(&self) -> gw_core::Result<()> {
+        let Some(function) = &self.function else {
+            return Ok(());
+        };
+        Python::attach(|py| function.call0(py)).map_err(|error| {
+            self.raised.replace(Some(error));
+            gw_core::Error::Failed(String::new())
+        })?;
+        Ok(())
+    }
+
+    /// Does the work in which it is called.
+    pub fn run<T>(&self, work: impl FnOnce(&Play) -> gw_core::Result<T>) -> PyResult<T> {
+        let result = with(work);
+        match self.raised.take() {
+            Some(error) => Err(error),
+            None => result,
+        }
     }
 }
 

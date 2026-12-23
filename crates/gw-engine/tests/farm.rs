@@ -1,0 +1,381 @@
+//! The single steps that scripts of farms are made of.
+
+// clippy.toml allows it only inside of the test functions
+#![allow(clippy::unwrap_used)]
+
+mod common;
+
+use std::cell::Cell;
+use std::time::Duration;
+
+use common::*;
+use gw_core::*;
+use gw_engine::farm::*;
+use gw_engine::{LootRules, Looter, MoveOptions};
+use gw_sim::*;
+
+const OUTPOST: MapId = MapId(4);
+
+fn slot(number: u8) -> SkillSlot {
+    SkillSlot::new(number).unwrap()
+}
+
+fn first() -> HeroIndex {
+    HeroIndex::new(1).unwrap()
+}
+
+/// One foe that never notices anyone, also not somebody who stands on it.
+fn quiet_foe(x: f32) -> Foe {
+    Foe::at(x, 0.0).health(9_000).notices(-1.0)
+}
+
+fn play_with(skill: SimSkill, map: Map) -> Sim {
+    let player = Character::new().health(9_000).skill(skill);
+    scenario(map).player(player).start()
+}
+
+fn id_of_foe(sim: &Sim) -> AgentId {
+    sim.world(|world| world.foes())[0].id
+}
+
+fn is_skill(command: &Command) -> bool {
+    matches!(command, Command::UseSkill { .. })
+}
+
+fn is_move(command: &Command) -> bool {
+    matches!(command, Command::Move(_))
+}
+
+// Skills
+
+#[test]
+fn a_skill_is_done_when_it_recharges() {
+    let sim = play_with(SimSkill::damage(39, 1), field().foe(quiet_foe(900.0)));
+    let (session, foe) = (session(&sim), id_of_foe(&sim));
+    assert_eq!(use_skill(&session, slot(1), Some(foe), None), Ok(true));
+    // It takes a second, and the way of the command
+    assert!(session.now() >= ms(1_000) && session.now() < ms(1_300));
+    // Not recharged, and empty
+    assert_eq!(use_skill(&session, slot(1), Some(foe), None), Ok(false));
+    assert_eq!(use_skill(&session, slot(2), Some(foe), None), Ok(false));
+    assert_eq!(count(&sim, is_skill), 1);
+}
+
+#[test]
+fn an_adrenaline_skill_without_recharge_is_seen_to_be_used() {
+    let whirlwind = SimSkill::damage(107, 1)
+        .activation(ms(0))
+        .weapon(128)
+        .recharge(ms(0))
+        .energy(0)
+        .adrenaline(130);
+    let sim = play_with(whirlwind, field().foe(Foe::at(100.0, 0.0).health(9_000)));
+    let (session, foe) = (session(&sim), id_of_foe(&sim));
+    // Without adrenaline nothing happens, although it counts as recharged
+    assert_eq!(use_skill(&session, slot(1), Some(foe), None), Ok(false));
+    let adrenaline = || session.skillbar(Member::Player).unwrap().slots[0].adrenaline;
+    let full = || Ok(adrenaline() == 130);
+    let limit = Duration::from_secs(20);
+    session
+        .wait_until("adrenaline", limit, ms(50), full)
+        .unwrap();
+
+    let start = session.now();
+    assert_eq!(use_skill(&session, slot(1), Some(foe), None), Ok(true));
+    // One attack, not the whole time limit
+    assert!(session.now() - start < ms(1_500));
+}
+
+#[test]
+fn a_forced_skill_is_used_although_commands_are_lost() {
+    let sim = play_with(SimSkill::damage(39, 1), field().foe(quiet_foe(900.0)));
+    sim.world(|world| world.lose_next_of(2, is_skill));
+    let (session, foe) = (session(&sim), id_of_foe(&sim));
+    let force = || force_skill(&session, slot(1), Some(foe), ms(20_000));
+    assert_eq!(force(), Ok(true));
+    assert_eq!(count(&sim, is_skill), 3);
+    // It has only just been used
+    assert_eq!(force(), Ok(false));
+}
+
+#[test]
+fn a_forced_skill_ends_with_the_limit_the_player_and_the_foe() {
+    let start = || play_with(SimSkill::damage(39, 1), field().foe(quiet_foe(900.0)));
+    let force = |sim: &Sim| {
+        let foe = id_of_foe(sim);
+        sim.world(|world| world.lose_next_of(u32::MAX, is_skill));
+        force_skill(&session(sim), slot(1), Some(foe), ms(20_000))
+    };
+    let sim = start();
+    assert!(matches!(force(&sim), Err(Error::CommandLost(_))));
+    assert!(sim.now() < ms(23_000));
+
+    let sim = start();
+    sim.world(|world| world.after(ms(5_000), |world| world.kill_player()));
+    assert_eq!(force(&sim), Err(Error::Failed("the player died".into())));
+    assert!(sim.now() < ms(8_000));
+
+    let sim = start();
+    let foe = id_of_foe(&sim);
+    sim.world(|world| world.after(ms(5_000), move |world| world.kill(foe)));
+    assert_eq!(force(&sim), Ok(false));
+    assert!(sim.now() < ms(8_000));
+}
+
+#[test]
+fn a_hero_uses_a_skill_once_or_says_that_it_did_not() {
+    // GWA2_ID_Skills.au3: any will do
+    let shout = SimSkill::new(1, gw_sim::Effect::Nothing).activation(ms(0));
+    let sim = scenario(field())
+        .hero(HeroId(6), Character::new().skill(shout))
+        .start();
+    let session = session(&sim);
+    let me = session.player_id().unwrap();
+    let shout = |hero, place| use_hero_skill(&session, hero, slot(place), Some(me));
+    assert_eq!(shout(first(), 1), Ok(true));
+    // Not recharged, empty, no such hero
+    assert_eq!(shout(first(), 1), Ok(false));
+    assert_eq!(shout(first(), 2), Ok(false));
+    assert_eq!(shout(HeroIndex::new(2).unwrap(), 1), Ok(false));
+    let is_hero_skill = |command: &Command| matches!(command, Command::UseHeroSkill { .. });
+    assert_eq!(count(&sim, is_hero_skill), 1);
+
+    session.sleep(ms(10_000)).unwrap();
+    sim.world(|world| world.lose_next(1));
+    assert_eq!(shout(first(), 1), Ok(false));
+    let hero = sim.world(|world| world.heroes())[0].id;
+    sim.world(|world| world.kill(hero));
+    session.sleep(ms(1_000)).unwrap();
+    assert_eq!(shout(first(), 1), Ok(false));
+    assert_eq!(count(&sim, is_hero_skill), 2);
+}
+
+// Foes
+
+#[test]
+fn only_living_foes_in_range_count_the_nearest_first() {
+    let map = field()
+        .foe(quiet_foe(900.0))
+        .foe(quiet_foe(300.0))
+        .foe(quiet_foe(1_500.0))
+        .foe(quiet_foe(200.0))
+        .npc(Npc::at(100.0, 0.0));
+    let sim = scenario(map).start();
+    let session = session(&sim);
+    let dead = sim.world(|world| world.foes())[3].id;
+    sim.world(|world| world.kill(dead));
+    let places = |range, around| -> Vec<f32> {
+        let foes = foes(&session, range, around).unwrap();
+        foes.iter().map(|foe| foe.position.x).collect()
+    };
+    assert_eq!(places(Some(1_000.0), None), [300.0, 900.0]);
+    assert_eq!(
+        places(None, Some(at(1_400.0, 0.0))),
+        [1_500.0, 900.0, 300.0]
+    );
+}
+
+#[test]
+fn the_middle_is_that_of_the_group_nearest_to_the_point() {
+    let map = field()
+        .foe(quiet_foe(1_000.0))
+        .foe(quiet_foe(1_300.0))
+        // Too far from the first one
+        .foe(quiet_foe(1_400.0));
+    let sim = scenario(map).start();
+    let middle = |x| middle_of_foes(&session(&sim), at(x, 0.0), range::AREA);
+    assert_eq!(middle(900.0), Ok(Some(at(1_150.0, 0.0))));
+
+    // The original gives 0, 0 here
+    let sim = scenario(field()).start();
+    assert_eq!(
+        middle_of_foes(&session(&sim), at(0.0, 0.0), 312.0),
+        Ok(None)
+    );
+}
+
+// Running
+
+#[test]
+fn something_else_is_done_while_running_and_its_error_ends_it() {
+    let sim = scenario(field()).start();
+    let session = session(&sim);
+    let steps = Cell::new(0);
+    let mut count_steps = || {
+        steps.set(steps.get() + 1);
+        Ok(())
+    };
+    let options = MoveOptions::default();
+    assert_eq!(
+        run_to(&session, at(600.0, 0.0), &options, &mut count_steps),
+        Ok(true)
+    );
+    // 500 at 290 per second, with a step every 150 ms
+    assert!((8..=14).contains(&steps.get()), "{}", steps.get());
+
+    let mut fail = || Err(Error::Failed("no".into()));
+    let result = run_to(&session, at(9_000.0, 0.0), &options, &mut fail);
+    assert_eq!(result, Err(Error::Failed("no".into())));
+}
+
+#[test]
+fn a_blocked_way_is_no_error_but_dying_is() {
+    let walled = field().obstacle(at(3_000.0, 0.0), 1_500.0);
+    let sim = scenario(walled).start();
+    let options = MoveOptions::default();
+    let to = at(3_000.0, 0.0);
+    assert_eq!(
+        run_to(&session(&sim), to, &options, &mut || Ok(())),
+        Ok(false)
+    );
+    assert!(sim.now() < ms(60_000));
+
+    let sim = scenario(field())
+        .at(ms(3_000), |world| world.kill_player())
+        .start();
+    let result = run_to(&session(&sim), to, &options, &mut || Ok(()));
+    assert!(matches!(result, Err(Error::Failed(_))), "{result:?}");
+    assert!(sim.now() < ms(3_500));
+}
+
+#[test]
+fn stops_at_a_distance() {
+    let sim = scenario(field().foe(quiet_foe(3_000.0))).start();
+    let foe = sim.world(|world| world.foes())[0].clone();
+    assert_eq!(approach(&session(&sim), &foe, 1_185.0), Ok(true));
+    let distance = player(&sim).distance_to(&foe);
+    assert!((1_185.0..=1_290.0).contains(&distance), "{distance}");
+}
+
+#[test]
+fn runs_at_a_foe_until_it_has_noticed_the_player() {
+    let sim = scenario(field().foe(Foe::at(4_000.0, 0.0).damage(0))).start();
+    let foe = id_of_foe(&sim);
+    assert_eq!(aggro(&session(&sim), foe, ms(20_000)), Ok(true));
+    let x = player(&sim).position.x;
+    assert!((2_900.0..3_300.0).contains(&x), "{x}");
+
+    // One that does not care, and one that is dead
+    let sim = scenario(field().foe(quiet_foe(1_000.0))).start();
+    let foe = id_of_foe(&sim);
+    assert_eq!(aggro(&session(&sim), foe, ms(20_000)), Ok(false));
+    assert!(sim.now() < ms(21_000));
+    sim.world(|world| world.kill(foe));
+    assert_eq!(aggro(&session(&sim), foe, ms(20_000)), Ok(false));
+    assert!(sim.now() < ms(21_500));
+}
+
+/// An outpost with its exit at 5000, and an area that is left at -300.
+fn outpost(entry: Position) -> Sim {
+    let outpost = Map::outpost(OUTPOST, entry).exit(at(5_000.0, 0.0), FIELD, at(0.0, 0.0));
+    let area = field().exit(at(-300.0, 0.0), OUTPOST, at(4_700.0, 0.0));
+    Scenario::new(outpost)
+        .map(area)
+        .at(ms(900_000), |world| world.close_client())
+        .start()
+}
+
+#[test]
+fn the_outpost_is_left_twice_if_the_exit_is_far_away() {
+    let way = [at(4_600.0, 0.0), at(5_000.0, 0.0)];
+    let back = [at(-150.0, 0.0), at(-300.0, 0.0)];
+    let leave = |entry: f32, back: &[Position]| {
+        let sim = outpost(at(entry, 0.0));
+        let out = WayOut {
+            way: &way,
+            map: FIELD,
+            back,
+        };
+        leave_outpost(&session(&sim), &out).unwrap();
+        assert_eq!(sim.map().unwrap().id, FIELD);
+        let log = sim.log().into_iter();
+        log.filter(|entry| matches!(entry.what, Happened::Left(OUTPOST)))
+            .count()
+    };
+    assert_eq!(leave(0.0, &back), 2);
+    assert_eq!(leave(4_700.0, &back), 1);
+    assert_eq!(leave(0.0, &[]), 1);
+}
+
+// Items and chests
+
+const IRIS: ModelId = ModelId(2994);
+
+#[test]
+fn one_item_is_found_and_picked_up_whatever_the_loot_settings_say() {
+    let map = field()
+        .item(at(300.0, 0.0), Stuff::new(ModelId(7)))
+        .item(at(2_000.0, 0.0), Stuff::new(IRIS))
+        .item(at(900.0, 0.0), Stuff::new(IRIS))
+        .item_of(AgentId(99), at(100.0, 0.0), Stuff::new(IRIS));
+    let sim = scenario(map).start();
+    let session = session(&sim);
+    let found = items_on_ground(&session, Some(IRIS)).unwrap();
+    let places: Vec<_> = found.iter().map(|item| item.position.x).collect();
+    // Not that of somebody else
+    assert_eq!(places, [900.0, 2_000.0]);
+    assert_eq!(items_on_ground(&session, None).unwrap().len(), 3);
+
+    let is_pick_up = |command: &Command| matches!(command, Command::PickUp(_));
+    sim.world(move |world| world.lose_next_of(1, is_pick_up));
+    assert_eq!(pick_up(&session, found[0].id, ms(20_000)), Ok(true));
+    assert_eq!(sim.world(|world| world.carried(IRIS)), 1);
+
+    sim.world(move |world| world.lose_next_of(u32::MAX, is_pick_up));
+    let start = session.now();
+    assert_eq!(pick_up(&session, found[1].id, ms(20_000)), Ok(false));
+    assert!(session.now() - start < ms(21_000));
+}
+
+/// Two chests, and an item in each.
+fn chests() -> Sim {
+    // GWA2_ID.au3: any chest will do
+    let (_, gadget) = gw_data::CHESTS.iter().next().unwrap();
+    let inside = || [Stuff::new(IRIS)];
+    let map = field().chest(at(700.0, 0.0), gadget.0, inside()).chest(
+        at(2_000.0, 0.0),
+        gadget.0,
+        inside(),
+    );
+    scenario(map).carries(Stuff::lockpicks(5)).start()
+}
+
+#[test]
+fn chests_in_range_are_opened_while_something_else_is_done() {
+    let sim = chests();
+    let session = session(&sim);
+    let mut looter = Looter::new(LootRules::default());
+    let steps = Cell::new(0);
+    let mut count_steps = || {
+        steps.set(steps.get() + 1);
+        Ok(())
+    };
+    let opened = open_chests(&mut looter, &session, range::EARSHOT, &mut count_steps);
+    assert_eq!(opened, Ok(1));
+    assert!(steps.get() > 5);
+    // The first one is done with
+    let opened = open_chests(&mut looter, &session, range::COMPASS, &mut count_steps);
+    assert_eq!(opened, Ok(1));
+    assert_eq!(sim.world(|world| world.items_on_ground()).len(), 2);
+}
+
+#[test]
+fn an_error_on_the_way_to_a_chest_ends_it() {
+    let sim = chests();
+    let mut looter = Looter::new(LootRules::default());
+    let mut fail = || Err(Error::Failed("no".into()));
+    let opened = open_chests(&mut looter, &session(&sim), 1_000.0, &mut fail);
+    assert_eq!(opened, Err(Error::Failed("no".into())));
+    assert_eq!(count(&sim, |command| *command == Command::OpenChest), 0);
+    assert!(count(&sim, is_move) <= 1);
+}
+
+#[test]
+fn another_map_ends_every_step() {
+    let sim = scenario(field().foe(quiet_foe(900.0)))
+        .at(ms(2_000), |world| world.change_map(ELSEWHERE))
+        .start();
+    let options = MoveOptions::default();
+    let result = run_to(&session(&sim), at(9_000.0, 0.0), &options, &mut || Ok(()));
+    assert_eq!(result, Err(Error::NotLoaded));
+}

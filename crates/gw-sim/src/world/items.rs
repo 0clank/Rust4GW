@@ -319,7 +319,7 @@ impl World {
         Ok(())
     }
 
-    fn affect(&mut self, index: usize, skill: SkillId, time: Duration) {
+    pub(super) fn affect(&mut self, index: usize, skill: SkillId, time: Duration) {
         let began = self.now - self.arrived_at;
         if let Some(unit) = self.units.get_mut(index) {
             unit.effects.retain(|effect| effect.skill != skill);
