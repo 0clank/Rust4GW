@@ -1,207 +1,218 @@
-//! What runes and insignias do. The game only has it as text, so it is from the wiki:
-//! <https://wiki.guildwars.com/wiki/Rune> and <https://wiki.guildwars.com/wiki/Insignia>.
+//! What runes, insignias and weapon mods do, from `world/gears`. The game only has it as text, so the files are from the wiki.
 
 use std::collections::BTreeMap;
+use std::sync::LazyLock;
 
 use gw_core::Profession;
+use serde::Deserialize;
 
-use crate::{AttributeId, MODS, skills};
+use crate::{AttributeId, skills};
 
-/// Something that an upgrade gives.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Gives {
-    /// Ranks of an attribute. Of several runes for the same one, only the best counts.
-    Ranks(AttributeId, u32),
-    /// Each one counts, also those of several runes for the same attribute.
-    Health(i32),
-    /// Only the best counts.
-    HealthOnce(u32),
-    Energy(u32),
-    /// On the chest, on the legs, and on each other piece.
-    HealthByPiece([u32; 3]),
-    EnergyByPiece([u32; 3]),
-    /// Armor of the piece it is on, and when. Empty for always.
-    Armor(i32, &'static str),
-    /// Points less from each hit of physical damage. Of runes, only the best counts.
-    LessPhysical(u32),
-    /// These conditions end 20% sooner.
-    Shorter([&'static str; 2]),
-    /// What has no number here.
-    Other(&'static str),
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum What {
+    Armor,
+    Health,
+    Energy,
+    Ranks,
+    EnergyRegeneration,
+    HealthRegeneration,
+    DamagePercent,
+    LessPhysicalDamage,
+    MoreDamageTaken,
+    DamageType,
+    ArmorPenetration,
+    LifeStealing,
+    EnergyOnHit,
+    DoubleAdrenaline,
+    LongerCondition,
+    ShorterCondition,
+    LongerEnchantments,
+    ShorterHexes,
+    FasterCasting,
+    FasterRecharge,
+    Other,
 }
 
-use Gives::{Armor, EnergyByPiece, HealthByPiece, HealthOnce, LessPhysical, Other, Shorter};
+/// Something that an upgrade gives. The notes in the files say what the fields mean.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Gives {
+    pub what: What,
+    #[serde(default)]
+    pub amount: i32,
+    /// Instead of `amount`.
+    pub by_piece: Option<ByPiece>,
+    #[serde(default)]
+    pub of: Vec<String>,
+    pub against: Option<String>,
+    pub when: Option<String>,
+    pub chance: Option<u32>,
+    #[serde(default)]
+    pub once: bool,
+    pub text: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ByPiece {
+    pub head: i32,
+    pub chest: i32,
+    pub hands: i32,
+    pub legs: i32,
+    pub feet: i32,
+}
 
 /// A rune or an insignia.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Upgrade {
-    pub is_rune: bool,
+    pub name: String,
     /// `None`: for all.
+    #[serde(deserialize_with = "profession")]
     pub profession: Option<Profession>,
+    /// The name in [`MODS`](crate::MODS) without `STRUCT_`.
+    #[serde(rename = "mod")]
+    pub id: String,
     pub gives: Vec<Gives>,
 }
 
-const RUNES: [(&str, &[Gives]); 12] = [
-    ("MINOR_VIGOR", &[HealthOnce(30)]),
-    ("MAJOR_VIGOR", &[HealthOnce(41)]),
-    ("SUPERIOR_VIGOR", &[HealthOnce(50)]),
-    ("VITAE", &[Gives::Health(10)]),
-    ("ATTUNEMENT", &[Gives::Energy(2)]),
-    ("CLARITY", &[Shorter(["Blind", "Weakness"])]),
-    ("PURITY", &[Shorter(["Disease", "Poison"])]),
-    ("RECOVERY", &[Shorter(["Dazed", "Deep Wound"])]),
-    ("RESTORATION", &[Shorter(["Bleeding", "Crippled"])]),
-    ("MINOR_ABSORPTION", &[LessPhysical(1)]),
-    ("MAJOR_ABSORPTION", &[LessPhysical(2)]),
-    ("SUPERIOR_ABSORPTION", &[LessPhysical(3)]),
-];
+/// For a weapon, a shield or a focus.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WeaponMod {
+    pub name: String,
+    pub fits: Vec<String>,
+    /// As in [`Upgrade`].
+    #[serde(rename = "mod")]
+    pub id: String,
+    pub gives: Vec<Gives>,
+}
 
-const ELEMENTAL: &str = "against elemental damage";
-const PHYSICAL: &str = "against physical damage";
+#[derive(Default, Deserialize)]
+struct Runes {
+    runes: Vec<Upgrade>,
+    insignias: Vec<Upgrade>,
+}
 
-#[rustfmt::skip]
-const INSIGNIAS: [(&str, &[Gives]); 45] = [
-    ("SURVIVOR", &[HealthByPiece([15, 10, 5])]),
-    ("RADIANT", &[EnergyByPiece([3, 2, 1])]),
-    ("STALWART", &[Armor(10, PHYSICAL)]),
-    ("BRAWLERS", &[Armor(10, "while attacking")]),
-    ("BLESSED", &[Armor(10, "while enchanted")]),
-    ("HERALDS", &[Armor(10, "while holding an item")]),
-    ("SENTRYS", &[Armor(10, "in a stance")]),
-    ("DREADNOUGHT", &[Armor(10, ELEMENTAL)]),
-    ("KNIGHTS", &[LessPhysical(3)]),
-    ("LIEUTENANTS", &[Armor(-20, ""), Other("hexes end 20% sooner, 5% less damage dealt")]),
-    ("SENTINELS", &[Armor(20, "against elemental damage, with 13 Strength")]),
-    ("STONEFIST", &[Other("foes stay knocked down 1 second longer, up to 3 seconds")]),
-    ("FROSTBOUND", &[Armor(15, "against cold damage")]),
-    ("PYREBOUND", &[Armor(15, "against fire damage")]),
-    ("SCOUTS", &[Armor(10, "with a preparation")]),
-    ("STORMBOUND", &[Armor(15, "against lightning damage")]),
-    ("EARTHBOUND", &[Armor(15, "against earth damage")]),
-    ("BEASTMASTERS", &[Armor(10, "while the pet is alive")]),
-    ("WANDERERS", &[Armor(10, ELEMENTAL)]),
-    ("DISCIPLES", &[Armor(15, "with a condition")]),
-    ("ANCHORITES", &[Armor(5, "with 1 skill recharging"), Armor(5, "with 3 skills recharging"), Armor(5, "with 5 skills recharging")]),
-    ("BLIGHTERS", &[Armor(20, "while hexed")]),
-    ("BLOODSTAINED", &[Other("spells that use corpses are cast 25% faster")]),
-    ("BONELACE", &[Armor(15, "against piercing damage")]),
-    ("MINION_MASTERS", &[Armor(5, "with 1 minion"), Armor(5, "with 3 minions"), Armor(5, "with 5 minions")]),
-    ("TORMENTORS", &[Armor(10, ""), Other("more holy damage taken: 6 on the chest, 4 on the legs, 2 on others")]),
-    ("UNDERTAKERS", &[Armor(5, "below 80% health"), Armor(5, "below 60% health"), Armor(5, "below 40% health"), Armor(5, "below 20% health")]),
-    ("VIRTUOSOS", &[Armor(15, "while using a skill")]),
-    ("ARTIFICERS", &[Armor(3, "for each signet on the skill bar")]),
-    ("PRODIGYS", &[Armor(5, "with 1 skill recharging"), Armor(5, "with 3 skills recharging"), Armor(5, "with 5 skills recharging")]),
-    ("AEROMANCER", &[Armor(10, ELEMENTAL), Armor(10, "against lightning damage")]),
-    ("GEOMANCER", &[Armor(10, ELEMENTAL), Armor(10, "against earth damage")]),
-    ("HYDROMANCER", &[Armor(10, ELEMENTAL), Armor(10, "against cold damage")]),
-    ("PYROMANCER", &[Armor(10, ELEMENTAL), Armor(10, "against fire damage")]),
-    ("PRISMATIC", &[Armor(5, "with 9 Air Magic"), Armor(5, "with 9 Earth Magic"), Armor(5, "with 9 Fire Magic"), Armor(5, "with 9 Water Magic")]),
-    ("INFILTRATORS", &[Armor(10, PHYSICAL), Armor(10, "against piercing damage")]),
-    ("NIGHTSTALKERS", &[Armor(15, "while attacking")]),
-    ("SABOTEURS", &[Armor(10, PHYSICAL), Armor(10, "against slashing damage")]),
-    ("VANGUARDS", &[Armor(10, PHYSICAL), Armor(10, "against blunt damage")]),
-    ("GHOST_FORGE", &[Armor(15, "with a weapon spell")]),
-    ("MYSTICS", &[Armor(15, "while using a skill")]),
-    ("SHAMANS", &[Armor(5, "with 1 spirit"), Armor(5, "with 2 spirits"), Armor(5, "with 3 spirits")]),
-    ("CENTURIONS", &[Armor(10, "with a shout, echo or chant")]),
-    ("FORSAKEN", &[Armor(10, "while not enchanted")]),
-    ("WINDWALKER", &[Armor(5, "with 1 enchantment"), Armor(5, "with 2 enchantments"), Armor(5, "with 3 enchantments"), Armor(5, "with 4 enchantments")]),
-];
+#[derive(Default, Deserialize)]
+struct Mods {
+    prefixes: Vec<WeaponMod>,
+    suffixes: Vec<WeaponMod>,
+    inscriptions: Vec<WeaponMod>,
+    inherent: Vec<WeaponMod>,
+}
+
+// Both are part of the program, and a test reads them: they are never empty
+static RUNES: LazyLock<Runes> = LazyLock::new(|| read(crate::gears::RUNES));
+static MODS: LazyLock<Mods> = LazyLock::new(|| read(crate::gears::MODS));
+
+fn read<T: for<'a> Deserialize<'a> + Default>(text: &str) -> T {
+    serde_json::from_str(text).unwrap_or_default()
+}
+
+fn profession<'a, D: serde::Deserializer<'a>>(from: D) -> Result<Option<Profession>, D::Error> {
+    let Some(name) = Option::<String>::deserialize(from)? else {
+        return Ok(None);
+    };
+    let mut all = Profession::ALL.into_iter();
+    let known = all.find(|it| it.name().eq_ignore_ascii_case(&name));
+    let wrong = || serde::de::Error::custom(format!("{name:?} is not a profession"));
+    known.map(Some).ok_or_else(wrong)
+}
 
 /// By the name as people write it: `Superior Vigor`, `Minor Shadow Arts`.
 pub fn rune(name: &str) -> Option<Upgrade> {
-    find("RUNES", name)
+    find(&RUNES.runes, name)
 }
 
 /// Such as `Sentry's` or `Blessed`.
 pub fn insignia(name: &str) -> Option<Upgrade> {
-    find("INSIGNIAS", name)
+    find(&RUNES.insignias, name)
 }
 
-/// By the name in [`MODS`], with or without `STRUCT_`, as recordings have it.
+fn find(all: &[Upgrade], name: &str) -> Option<Upgrade> {
+    let simple = |name: &str| name.replace(['\'', '’'], "").to_lowercase();
+    let name = simple(name);
+    all.iter().find(|it| simple(&it.name) == name).cloned()
+}
+
+/// A rune or an insignia by the name in [`MODS`](crate::MODS), with or without `STRUCT_`, as recordings have it.
 pub fn of_mod(name: &str) -> Option<Upgrade> {
-    let name = name.strip_prefix("STRUCT_").unwrap_or(name);
-    let (owner, rest) = name.split_once('_')?;
-    let profession = Profession::ALL
-        .into_iter()
-        .find(|it| it.name().eq_ignore_ascii_case(owner));
-    if profession.is_none() && owner != "ALL" {
-        return None;
-    }
-    let (is_rune, name) = match rest.strip_prefix("RUNES_") {
-        Some(name) => (true, name),
-        None => (false, rest.strip_prefix("INSIGNIAS_")?),
-    };
-    let table: &[(&str, &[Gives])] = if is_rune { &RUNES } else { &INSIGNIAS };
-    let known = table.iter().find(|(other, _)| *other == name);
-    let gives = match known {
-        Some((_, gives)) => gives.to_vec(),
-        None if is_rune => of_attribute(name)?,
-        None => return None,
-    };
-    Some(Upgrade {
-        is_rune,
-        profession,
-        gives,
-    })
+    let id = name.strip_prefix("STRUCT_").unwrap_or(name);
+    let mut all = RUNES.runes.iter().chain(&RUNES.insignias);
+    all.find(|it| it.id == id).cloned()
 }
 
-fn find(kind: &str, name: &str) -> Option<Upgrade> {
-    let name = name.replace(['\'', '’'], "").replace(' ', "_");
-    let end = format!("_{kind}_{}", name.to_uppercase());
-    let (name, _) = MODS.iter().find(|(other, _)| other.ends_with(&end))?;
-    of_mod(name)
-}
-
-fn of_attribute(name: &str) -> Option<Vec<Gives>> {
-    let (size, attribute) = name.split_once('_')?;
-    let attribute = attribute.replace('_', " ");
-    let attribute = skills::attribute(&attribute)?;
-    Some(match size {
-        "MINOR" => vec![Gives::Ranks(attribute, 1)],
-        "MAJOR" => vec![Gives::Ranks(attribute, 2), Gives::Health(-35)],
-        "SUPERIOR" => vec![Gives::Ranks(attribute, 3), Gives::Health(-75)],
-        _ => return None,
-    })
+/// As [`of_mod`], for what is on weapons, shields and focus items.
+pub fn weapon_mod(name: &str) -> Option<&'static WeaponMod> {
+    let id = name.strip_prefix("STRUCT_").unwrap_or(name);
+    let mods = &*MODS;
+    let kinds = [
+        &mods.prefixes,
+        &mods.suffixes,
+        &mods.inscriptions,
+        &mods.inherent,
+    ];
+    kinds.into_iter().flatten().find(|it| it.id == id)
 }
 
 /// What all upgrades of a character give together, without what depends on the fight.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Total {
     pub health: i32,
-    pub energy: u32,
-    pub ranks: BTreeMap<AttributeId, u32>,
+    pub energy: i32,
+    pub ranks: BTreeMap<AttributeId, i32>,
 }
 
 /// `insignias` are in the order head, chest, hands, legs, feet.
 pub fn total(runes: &[Upgrade], insignias: &[Upgrade]) -> Total {
     let mut total = Total::default();
     let mut best = 0;
-    let pieces = insignias.iter().enumerate();
-    let pieces = pieces.map(|(place, it)| (it, [2, 0, 2, 1, 2].get(place).copied().unwrap_or(2)));
-    for (upgrade, piece) in pieces.chain(runes.iter().map(|it| (it, 2))) {
+    // No rune depends on the piece it is on
+    let runes = runes.iter().map(|it| (0, it));
+    for (piece, upgrade) in insignias.iter().enumerate().chain(runes) {
         for gives in &upgrade.gives {
-            match *gives {
-                Gives::Ranks(attribute, ranks) => {
-                    let old = total.ranks.entry(attribute).or_default();
-                    *old = ranks.max(*old);
+            let amount = gives.by_piece.map_or(gives.amount, |all| {
+                let all = [all.head, all.chest, all.hands, all.legs, all.feet];
+                all.get(piece).copied().unwrap_or_default()
+            });
+            match gives.what {
+                What::Ranks => {
+                    for attribute in gives.of.iter().filter_map(|name| skills::attribute(name)) {
+                        let old = total.ranks.entry(attribute).or_default();
+                        *old = amount.max(*old);
+                    }
                 }
-                Gives::Health(points) => total.health += points,
-                HealthOnce(points) => best = points.max(best),
-                Gives::Energy(points) => total.energy += points,
-                HealthByPiece(points) => total.health += points[piece] as i32,
-                EnergyByPiece(points) => total.energy += points[piece],
-                Armor(..) | LessPhysical(_) | Shorter(_) | Other(_) => {}
+                What::Health if gives.once => best = amount.max(best),
+                What::Health => total.health += amount,
+                What::Energy => total.energy += amount,
+                _ => {}
             }
         }
     }
-    total.health += best as i32;
+    total.health += best;
     total
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::MODS;
+
+    /// Names of attributes and professions in the files are read by their name, so a wrong one would be lost without a word.
+    fn is_complete(gives: &[Gives]) -> bool {
+        let ranks = gives.iter().filter(|it| it.what == What::Ranks);
+        let mut names = ranks.flat_map(|it| &it.of);
+        let general = |name: &str| name.contains("attribute of the");
+        !gives.is_empty() && names.all(|it| general(it) || skills::attribute(it).is_some())
+    }
+
+    #[test]
+    fn the_files_can_be_read() {
+        serde_json::from_str::<Runes>(crate::gears::RUNES).unwrap_or_else(|it| panic!("{it}"));
+        serde_json::from_str::<Mods>(crate::gears::MODS).unwrap_or_else(|it| panic!("{it}"));
+    }
 
     #[test]
     fn every_rune_and_insignia_of_the_game_does_something() {
@@ -211,10 +222,33 @@ mod tests {
         assert_eq!(ours.len(), 183);
         for name in ours {
             assert!(
-                of_mod(name).is_some_and(|it| !it.gives.is_empty()),
+                of_mod(name).is_some_and(|it| is_complete(&it.gives)),
                 "{name}"
             );
         }
+    }
+
+    #[test]
+    fn every_mod_of_a_weapon_does_something() {
+        // Parts that several mods are made of
+        let parts = ["MOD_HCT_", "MOD_HSR_", "INHERENT_HCT_ID", "INHERENT_HSR_ID"];
+        let mods = MODS
+            .iter()
+            .filter_map(|(name, _)| name.strip_prefix("STRUCT_"));
+        let kinds = ["MOD_", "INSCRIPTION_", "INHERENT_"];
+        let ours = mods.filter(|name| kinds.iter().any(|kind| name.starts_with(kind)));
+        let ours = ours.filter(|name| !parts.iter().any(|part| name.starts_with(part)));
+        let ours: Vec<_> = ours.collect();
+        assert!(ours.len() > 150, "{}", ours.len());
+        for name in ours {
+            assert!(
+                weapon_mod(name).is_some_and(|it| is_complete(&it.gives)),
+                "{name}"
+            );
+        }
+        let zealous = weapon_mod("STRUCT_MOD_ZEALOUS").unwrap();
+        assert_eq!(zealous.gives[1].what, What::EnergyRegeneration);
+        assert_eq!(zealous.gives[1].amount, -1);
     }
 
     #[test]

@@ -2194,6 +2194,8 @@ name = "gw-data"
 version = "0.1.0"
 dependencies = [
  "gw-core",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

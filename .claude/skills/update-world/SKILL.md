@@ -24,6 +24,7 @@ Never start the game. Never read the files in `world/` or `logs/recordings` whol
    cargo run --release -q -p mcp -- facts                          # overview
    cargo run --release -q -p mcp -- facts --map Wajjun --hard      # groups, places, patrols, one line for each foe
    cargo run --release -q -p mcp -- facts --foe "Mantid Drone"     # all numbers and skills of a foe
+   cargo run --release -q -p mcp -- facts --gear vampiric          # what a mod, rune, weapon or armor gives
    ```
 
    With the MCP server, `world_facts` does the same, and `run_overview` and `run_detail` show a single run.
