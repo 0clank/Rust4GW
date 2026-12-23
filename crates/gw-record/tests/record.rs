@@ -233,3 +233,35 @@ fn what_the_bot_says_is_in_it_without_the_name_of_the_character() {
     };
     assert_eq!((entry.t, entry.what), (500, expected));
 }
+
+#[test]
+fn what_the_player_wears_is_written_with_its_numbers_and_runes() {
+    // A sword of 15 to 22 that needs 9, and armor with a superior rune.
+    // Utils-Items_Modstructs.au3: STRUCT_ASSASSIN_RUNES_SUPERIOR_SHADOW_ARTS
+    let sword = [[9, 20, 0x98, 0x27], [15, 22, 0xA8, 0xA7]].concat();
+    let armor = [[1, 2, 3, 4], [3, 0x1F, 0xE8, 0x21], [0x7B, 2, 0, 0]].concat();
+    let worn =
+        |model, kind, mods: &[u8]| Stuff::new(ModelId(model)).kind(kind).mods(mods).equipped();
+    let sim = Scenario::new(field())
+        .carries(worn(1, 27, &sword))
+        .carries(worn(2, 5, &armor))
+        .carries(Stuff::new(ModelId(3)))
+        .start();
+    let (mut recorder, paper) = start(&sim);
+    watch(&mut recorder, &sim, ms(3_000));
+    let worn = paper.find(|what| match what {
+        What::Worn { items } => Some(items.clone()),
+        _ => None,
+    });
+    // Once on each map is enough
+    assert_eq!(worn.len(), 1);
+    let [sword, armor] = &worn[0][..] else {
+        panic!("{worn:?}")
+    };
+    assert_eq!(
+        (sword.damage, sword.needs, sword.shield),
+        (Some((15, 22)), 9, None)
+    );
+    assert_eq!(armor.upgrades, ["ASSASSIN_RUNES_SUPERIOR_SHADOW_ARTS"]);
+    assert_eq!(armor.damage, None);
+}
