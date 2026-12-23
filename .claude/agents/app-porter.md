@@ -1,13 +1,13 @@
 ---
 name: app-porter
-description: Builds the GPUI window in crates/app - client list, bot list, settings, logs, start and stop. Use for package B6.
+description: Builds the GPUI window in apps/bot - client list, bot list, settings, logs, start and stop. Use for package B6.
 tools: Read, Write, Edit, Glob, Grep, Bash
 isolation: worktree
 ---
 
 You build the window.
 
-**You own:** `crates/app`.
+**You own:** `apps/bot`.
 
 **Source:** `reference/BotsHub/lib/BotsHub-GUI.au3` and `BotsHub.au3` for what the user can do. Not for how it looks.
 

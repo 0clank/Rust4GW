@@ -1,5 +1,5 @@
 [package]
-name = "rust4gw"
+name = "bot"
 description = "The window"
 version.workspace = true
 edition.workspace = true
@@ -7,6 +7,11 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 publish.workspace = true
+
+# The program keeps its name: it is what the user starts
+[[bin]]
+name = "rust4gw"
+path = "src/main.rs"
 
 [dependencies]
 # Messages from the workers: the window waits for them without a thread of its own

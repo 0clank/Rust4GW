@@ -57,7 +57,7 @@ A marker, `GWA2RAPI`, records that a client already has the code, so that a rest
 | `gw-engine` | Rust | Pathing, combat, looting, take over, run log |
 | `gw-json` | Rust | Reads and plays JSON bots |
 | `gw-python` | Rust | Add-on: runs Python bots, using the same API |
-| `app` | Rust | GPUI window: bot list, settings, logs, start and stop |
+| `apps/bot` | Rust | GPUI window: bot list, settings, logs, start and stop |
 | `bots` | JSON, Python | All bots |
 
 Rules:
@@ -110,7 +110,9 @@ def run(gw):
 ```text
 Rust4GW/
   Cargo.toml
-  crates/
+  apps/            programs the user starts
+    bot/           the window
+  crates/          what the apps share
     gw-core/
     gw-memory/
     gw-data/
@@ -119,7 +121,6 @@ Rust4GW/
     gw-json/
     gw-python/
     gw-sim/        simulated game, for tests and the window
-    app/
   bots/
     campaign/      JSON
     vanquishes/    JSON
