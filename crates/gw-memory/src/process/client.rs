@@ -86,6 +86,16 @@ impl Process {
         Self::open_program(id, PROGRAM)
     }
 
+    /// Opens a process that has not run yet. Its programs cannot be listed, so it does not say where the game was loaded.
+    pub(super) fn open_new(id: u32) -> Result<Self, MemoryError> {
+        Ok(Self {
+            handle: open_process(id, TO_READ)?,
+            writable: OnceLock::new(),
+            id,
+            module_base: 0,
+        })
+    }
+
     fn open_program(id: u32, program: &str) -> Result<Self, MemoryError> {
         let handle = open_process(id, TO_READ)?;
         // While the handle is open, the system does not give the ID to another process
