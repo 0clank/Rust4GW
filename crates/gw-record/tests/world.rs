@@ -589,6 +589,52 @@ fn reading_all_again_forgets_nothing_that_cannot_be_read_again() {
 }
 
 #[test]
+fn the_walk_of_the_player_is_in_the_logs_and_not_in_the_database() {
+    let home = Home::new("walks");
+    let goes = |x: i32| {
+        format!(r#"{{"t":1000,"is":"places","all":[{{"a":1,"x":{x},"y":7,"hp":100}}]}}"#) + "\n"
+    };
+    let there = |x: i32| foe(1_000, 7, 5, &format!(r#""x":{x},"y":0"#));
+    let file = home
+        .0
+        .join(gw_record::WALKS_FOLDER)
+        .join("239 Wajjun Bazaar.json");
+    let walks = || {
+        let walks: serde_json::Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+        let visits = walks["visits"].as_array().unwrap().clone();
+        let way = |it: &serde_json::Value| it["way"].to_string();
+        visits.iter().map(way).collect::<Vec<_>>()
+    };
+    // One visit near it without a foe there, one far away, and then one with it
+    home.add(1, &(ARRIVED.to_owned() + &goes(2_000)));
+    home.add(2, &(ARRIVED.to_owned() + &goes(9_000)));
+    let first = walks();
+    assert_eq!(first.len(), 2);
+    assert!(first[0].ends_with("[2000,7]]"), "{first:?}");
+    assert!(first[1].ends_with("[9000,7]]"), "{first:?}");
+
+    home.add(3, &(ARRIVED.to_owned() + &goes(9_000) + &there(12_900)));
+    let spawn = home.map().foes[0].clone();
+    assert_eq!((spawn.seen, spawn.of), (1, 2));
+
+    // Without the files it is still known how often it was there
+    fs::remove_file(&file).unwrap();
+    home.add(4, &(ARRIVED.to_owned() + &goes(9_500)));
+    let spawn = home.map().foes[0].clone();
+    assert_eq!((spawn.seen, spawn.of), (1, 3));
+    assert_eq!(walks().len(), 1);
+
+    // The recordings have them all, and no visit counts again
+    let all = world::recordings(&home.0).unwrap();
+    assert_eq!(world::add_all(&home.0, &all).unwrap().visits, 0);
+    assert_eq!(walks().len(), 4);
+    let spawn = home.map().foes[0].clone();
+    assert_eq!((spawn.seen, spawn.of), (1, 3));
+    let tables = home.sql("SELECT group_concat(name) FROM sqlite_master WHERE type = 'table'");
+    assert!(!tables.contains("visit_point"), "{tables}");
+}
+
+#[test]
 fn a_question_gets_only_what_was_asked_for() {
     let home = Home::new("facts");
     let hurt = r#"{"t":0,"is":"stats","agent":7,"max_health":680}

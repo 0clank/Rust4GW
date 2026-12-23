@@ -464,15 +464,6 @@ CREATE TABLE visit (
 ) STRICT;
 CREATE INDEX visit_by_map ON visit (map);
 
-CREATE TABLE visit_point (
-    -- where the player went
-    visit INTEGER NOT NULL REFERENCES visit ON DELETE CASCADE,
-    place INTEGER NOT NULL,
-    x INTEGER NOT NULL,
-    y INTEGER NOT NULL,
-    PRIMARY KEY (visit, place)
-) STRICT, WITHOUT ROWID;
-
 CREATE TABLE seen_foe (
     -- Recorded: a kind of foe
     model INTEGER PRIMARY KEY, -- its number in the game

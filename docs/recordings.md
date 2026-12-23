@@ -85,10 +85,10 @@ that a simulation needs, and grows with every run. The tables are linked, and ea
 
 | Tables | Content |
 |---|---|
-| `spawn`, `spawn_point` | Each place where a foe was first seen: kind, position, direction, group, and the way it walked until a fight began. `spawn` also says in how many visits it was there, of those that came close |
+| `spawn`, `spawn_point` | Each place where a foe was first seen: kind, position, direction, group, and the way it walked until a fight began. Nothing after the pull is kept. `spawn` also says in how many visits it was there, of those that came close |
 | `seen_foe`, `seen_stats`, `seen_value`, `seen_skill` | What was measured of a foe, with its own numbers for each map, mode and level, because the same foe can be stronger elsewhere: maximum health, attack time, speed in a fight and on patrol, the distance at which it notices the party, how its attacks ended and how much they took from the player, and its skills with how often and how soon again. `measure` explains each number |
 | `ground_piece`, `ground_link`, `ground_exit` | The walkable ground of a map, as pieces with walls on their left and right. From the file in `logs/ground` |
-| `visit`, `visit_point`, `npc_visit` | Which stays on a map are in already |
+| `visit`, `npc_visit` | Which stays on a map are in already, so that none counts twice. Where the player went is not in the database: it is in `logs/walks`, one file for each map, made from the recordings and made again if it is deleted while they are still there |
 | `npc`, `npc_page`, `npc_offer`, `npc_ware`, `quest` | All NPCs, also in outposts: name, model, level, place, each page of the dialog that somebody has opened, with the numbers that a bot sends as answers and the quests they are about, and what they sell. The prices are the lowest and the highest gold that was asked for `pieces` of it. Merchants sell for twice the value. Collectors and crafters want items and materials, which the game does not tell here, so they have no price: look at the text |
 | `foe` and those that begin with `foe_` | What the wiki says about a foe: levels, armor, attributes, skills, weaknesses and where it is. `seen_foe.foe` leads to it |
 | `boss_place` | Where 857 bosses stand on the map of the world, their German name and their elite skill, from [gw1-database](https://github.com/build-wars/gw1-database) of 2019 (MIT). These are not the X and Y of a bot, and the way from one to the other is not worked out yet. The map is in `area_foe` |

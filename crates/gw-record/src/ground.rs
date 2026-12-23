@@ -52,12 +52,6 @@ pub(crate) fn write(
     name: Option<&str>,
     ground: Ground,
 ) -> std::io::Result<()> {
-    fs::create_dir_all(folder)?;
-    let is_bad = |letter: char| letter.is_control() || "\\/:*?\"<>|".contains(letter);
-    let path = folder.join(match name {
-        Some(name) => format!("{id} {}.json", name.replace(is_bad, "")),
-        None => format!("{id}.json"),
-    });
     let file = GroundFile {
         format: FORMAT.into(),
         version: 1,
@@ -65,8 +59,27 @@ pub(crate) fn write(
         name: name.map(str::to_owned),
         ground,
     };
+    write_file(folder, id, name, &file)
+}
+
+/// A file about a map, which [`find`] finds again.
+pub(crate) fn write_file(
+    folder: &Path,
+    id: u32,
+    name: Option<&str>,
+    content: &impl Serialize,
+) -> std::io::Result<()> {
+    fs::create_dir_all(folder)?;
+    let is_bad = |letter: char| letter.is_control() || "\\/:*?\"<>|".contains(letter);
+    let path = match find(folder, id) {
+        Some(path) => path,
+        None => folder.join(match name {
+            Some(name) => format!("{id} {}.json", name.replace(is_bad, "")),
+            None => format!("{id}.json"),
+        }),
+    };
     // Several clients can be on the same map, and none may read a half file
     let new = path.with_extension(format!("{}.new", std::process::id()));
-    fs::write(&new, serde_json::to_vec(&file)?)?;
+    fs::write(&new, serde_json::to_vec(content)?)?;
     fs::rename(new, path)
 }
