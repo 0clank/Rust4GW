@@ -55,6 +55,11 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 | P27 Elite Tomes, buying materials for consets | merged, not tried in the game | `main` | |
 | P28 Reading the world map, what is vanquished and explored, and exits | merged, not tried in the game | `main` | |
 | P29 Title Tour | merged, not tried in the game | `main` | |
+| P30 Teams in the window | merged, not tried in the game | `main` | |
+| P31 General options, whispers, storage, drawing (injected code version 7) | merged, not tried in the game | `main` | |
+| P32 Statistics, changing the loot settings | merged, not tried in the game | `main` | |
+| P33 Options per bot and presets, chests and experience | running | | |
+| P34 Record a bot by playing | running | | |
 | P1 Python module, farm Minotaurs | merged, not tried in the game or on Windows | `main` | |
 
 ## Gates
@@ -362,6 +367,10 @@ For phase 4:
   square the player is in. Whether walking uncovers the 8 squares around, and how soon a new vanquish shows up.
 - P29: whether the listed exits are real ones and lead where the bot thinks, whether small outposts send heroes away and they
   can be added again, and how long planning takes with all maps. First try: Vanquisher with one campaign, next to an area that is left.
+- P30: whether heroes and builds of a real party are read correctly, also mercenaries, and whether codes copied in the game can be pasted.
+- P31: whether whispers are counted and the taskbar flashes, whether the status arrives at friends, whether the storage window
+  opens, whether drawing goes off and on, and whether the effects of the Trifecta, the feast and the scouting items show up.
+- P32: whether bags, gold and titles can be read right after a run, and whether Kurzick and Luxon are titles 5 and 6.
 - Known and open: `farm::use_object` waits for a revival when the player dies far away from the object, though it promises an error.
   Shards of Orr gets around it. Froggy's door could be affected.
 - **Talking in campaign runs crashed the game** (2026-12-23), because the scan found the wrong function for the text of dialogs.

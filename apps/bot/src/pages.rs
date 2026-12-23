@@ -585,6 +585,8 @@ impl HubView {
                 this.page = Page::Log;
             }
         }));
+        let change = button("change-loot", "Change them", Look::Plain, true)
+            .on_click(Self::on_view(cx, |this| this.open_page(Page::Loot)));
         page()
             .child(
                 settings("When the bags are too full, bots may").children(uses),
@@ -595,6 +597,11 @@ impl HubView {
                         "They say what is picked up, and what is done with each kind of item. The files are in conf/loot.",
                     ))
                     .child(choices().py_2().children(files))
+                    .child(setting(
+                        "What is on in this file",
+                        "All kinds of items, to pick up, salvage, sell, buy and store.",
+                        change,
+                    ))
                     .child(setting(
                         "Try it first",
                         "Says what would happen to each item in your bags, without changing anything.",
