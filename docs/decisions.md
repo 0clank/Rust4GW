@@ -166,3 +166,6 @@ Decisions by Claude can be changed by the user at any time.
 | 151 | 2026-12-23 | The Underworld is entered like the Fissure of Woe (decision 146), and both share `bots/missions/realm.py` | The same reasons | Claude |
 | 152 | 2026-12-23 | The quest The Four Horsemen is left out | It ends an enchantment to teleport. That needs a new command and reading the enchantments of the player. The original leaves it out for most professions | Claude |
 | 153 | 2026-12-23 | The Underworld ends when one of its first two quests cannot be taken. Other quests are skipped with a warning, and each has a time limit | The later areas most likely stay closed. The original goes on, or waits for ever. The limits are guesses from its times | Claude |
+| 154 | 2026-12-23 | Every new tag builds a zip and makes a release of the same name on GitHub, whatever the tag is called | Asked for by the user | User |
+| 155 | 2026-12-23 | The zip has every program in `apps/`, found by its folder, next to `gw-python`, Python and `bots` | The MCP server and the launcher get in without changing the pipeline | Claude |
+| 156 | 2026-12-23 | The zip brings Python 3.13.17, checked by its checksum | The version the port is written for, and the last 3.13 that python.org has built for Windows. Newer security fixes need a change to 3.14 | Claude |
