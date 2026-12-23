@@ -234,3 +234,7 @@ Decisions by Claude can be changed by the user at any time.
 | 219 | 2026-12-23 | What scripts learn is kept in `conf/notes`, for all characters together | It holds facts about maps, as in the original. The folder is not in the repository, and no name is in it | Claude |
 | 220 | 2026-12-23 | A note that cannot be read is an error and is not overwritten | The user may have edited it by hand | Claude |
 | 221 | 2026-12-23 | `NOTICE.md` names the work of others, and is in the zip | The data of the world map is from GWToolboxpp under the MIT licence, which asks for it | Claude |
+| 222 | 2026-12-23 | Title Tour is three bots (Vanquisher, Cartographer, both), with the campaigns as variants | 15 entries in one list would be hard to read | Claude |
+| 223 | 2026-12-23 | Title Tour begins where the player is, and prepares each town with `gw.travel.prepare_town`: bags, mode and the user's team | The original does so too. It passes many outposts in one run | Claude |
+| 224 | 2026-12-23 | When nothing is left to do, Title Tour is refused and not repeated | The original pauses there | Claude |
+| 225 | 2026-12-23 | Recorded missions are not played by the Cartographer, only listed | The original has the player for them, but no recordings | Claude |

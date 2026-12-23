@@ -54,7 +54,7 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 | P26 Zodiac, The Four Horsemen, enchantments in Am Fah | merged, not tried in the game | `main` | |
 | P27 Elite Tomes, buying materials for consets | merged, not tried in the game | `main` | |
 | P28 Reading the world map, what is vanquished and explored, and exits | merged, not tried in the game | `main` | |
-| P29 Title Tour | running | | |
+| P29 Title Tour | merged, not tried in the game | `main` | |
 | P1 Python module, farm Minotaurs | merged, not tried in the game or on Windows | `main` | |
 
 ## Gates
@@ -360,6 +360,8 @@ For phase 4:
 - P27: whether the bosses are where the routes lead, and whether the profession that is read for them is right (in the log).
 - P28: compare `cargo run -p gw-api --example read_game` with the world map (key M): vanquished areas, unlocked outposts, missions, and the
   square the player is in. Whether walking uncovers the 8 squares around, and how soon a new vanquish shows up.
+- P29: whether the listed exits are real ones and lead where the bot thinks, whether small outposts send heroes away and they
+  can be added again, and how long planning takes with all maps. First try: Vanquisher with one campaign, next to an area that is left.
 - Known and open: `farm::use_object` waits for a revival when the player dies far away from the object, though it promises an error.
   Shards of Orr gets around it. Froggy's door could be affected.
 - **Talking in campaign runs crashed the game** (2026-12-23), because the scan found the wrong function for the text of dialogs.

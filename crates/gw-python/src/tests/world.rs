@@ -167,3 +167,98 @@ fn a_note_stays_in_its_folder_and_is_small() {
     assert_eq!(printed(&run), ["TypeError", "ValueError", "nothing"]);
     assert!(!folder.0.join("conf").exists());
 }
+
+#[test]
+fn a_script_finds_an_unknown_exit_around_a_corner() {
+    // The way out is to the east, behind the wall
+    let ground = Ground::drawn(&[
+        "###############",
+        "###############",
+        "######...######",
+        "######...######",
+        "######...######",
+        "######...######",
+    ]);
+    let exit = at(2_700., 100.);
+    let map = field().ground(ground).exit(exit, GATE, at(0., 0.));
+    let sim = Scenario::new(gate(at(300., 300.))).map(map).start();
+    let folder = Folder::new();
+    let bot = folder.bot(&[LEAVE, "print('>', gw.travel.find_exit((2700, 100)))"]);
+    assert_eq!(printed(&play_on(&bot, &sim)), ["389"]);
+}
+
+#[test]
+fn a_party_sent_home_on_the_way_has_not_taken_the_exit() {
+    let line = "#".repeat(50);
+    let ground = Ground::drawn(&[line.as_str(); 4]);
+    let exit = at(9_000., 400.);
+    let map = field().ground(ground).exit(exit, MapId(193), at(0., 0.));
+    let sim = Scenario::new(gate(at(300., 400.)))
+        .map(map)
+        .map(Map::outpost(MapId(193), at(0., 0.)))
+        .at(ms(12_000), |world| world.change_map(GATE))
+        .start();
+    let folder = Folder::new();
+    let bot = folder.bot(&[
+        LEAVE,
+        "try:",
+        "    gw.travel.find_exit((9000, 400))",
+        "except gw.Error as error:",
+        "    gw.map.wait_loaded()",
+        "    print('>', error, gw.map.id())",
+    ]);
+    let expected = "the player did not get to the exit at 9000, 400 389";
+    assert_eq!(printed(&play_on(&bot, &sim)), [expected]);
+}
+
+// GWA2_ID.au3: the heroes Koss, Dunkoro and Melonni
+const HEROES: [HeroId; 3] = [HeroId(6), HeroId(7), HeroId(9)];
+// Cavalon and House zu Heltzer
+const SMALL: MapId = MapId(193);
+const LARGE: MapId = MapId(77);
+
+fn towns() -> Scenario {
+    let towns = Scenario::new(gate(at(0., 0.)))
+        .map(Map::outpost(SMALL, at(0., 0.)).party_limit(2))
+        .map(Map::outpost(LARGE, at(0., 0.)));
+    let hero = |towns: Scenario, id| towns.hero(id, Character::new());
+    HEROES.into_iter().fold(towns, hero)
+}
+
+#[test]
+fn a_new_town_gets_the_mode_and_the_heroes_of_the_beginning() {
+    let folder = Folder::new();
+    let bot = folder.bot(&[
+        "def show():",
+        "    gw.travel.prepare_town(hard_mode=True)",
+        "    print('>', gw.party.is_hard_mode(), len(gw.party.heroes()))",
+        "gw.travel.travel_to(193)",
+        "show()",
+        "gw.travel.travel_to(77)",
+        "show()",
+    ]);
+    let sim = towns().start();
+    assert_eq!(printed(&play_on(&bot, &sim)), ["True 1", "True 3"]);
+}
+
+#[test]
+fn a_new_town_gets_the_team_of_the_user_that_fits() {
+    let folder = Folder::new();
+    let bot = folder.bot(&["gw.travel.travel_to(77)", "gw.travel.prepare_town()"]);
+    fs::create_dir(folder.0.join("conf")).unwrap();
+    let team = r#"{"team_8": {"hero_1": "Melonni", "hero_2": "Koss"}}"#;
+    fs::write(folder.0.join("conf/teams.json"), team).unwrap();
+    let sim = towns().start();
+    assert_eq!(play_on(&bot, &sim).result, Ok(()));
+    let party = sim.party().unwrap();
+    let heroes: Vec<_> = party.heroes.iter().map(|hero| hero.hero).collect();
+    assert_eq!(heroes, [HEROES[2], HEROES[0]]);
+}
+
+#[test]
+fn full_bags_that_nobody_may_clear_end_the_run() {
+    let folder = Folder::new();
+    let bot = folder.bot(&["gw.travel.prepare_town(free_slots=21)"]);
+    let run = play_on(&bot, &scenario(field()).start());
+    assert!(matches!(run.result, Err(Error::Refused(_))), "{run:?}");
+}

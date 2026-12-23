@@ -558,6 +558,14 @@ class _Travel:
     @staticmethod
     def travel_to(outpost: _MapName) -> None: ...
     @staticmethod
+    def prepare_town(hard_mode: bool | None = None, free_slots: int | None = None) -> None:
+        """Gets ready in the middle of a run, as before it. With fewer than `free_slots` empty slots in the bags they are cleared
+        first, as far as the user permits it, which can lead to another town. Then, in an outpost, this sets the mode, and the
+        party: the team of the user for a party of this size, or without one the heroes that were there when the run began. A bot
+        with heroes of its own gets those. Outside of an outpost this only looks after the bags. What is left out is as in the JSON
+        file. Raises Refused if there still are too few empty slots, and Error if the mode cannot be set."""
+
+    @staticmethod
     def leave_outpost(
         way: Sequence[_Point], map: _MapName, back: Sequence[_Point] = (), resign: bool = True
     ) -> None:
@@ -580,9 +588,11 @@ class _Travel:
         where this was called."""
 
     @staticmethod
-    def find_exit(at: _Point, map: _MapName) -> None:
-        """Finds the way out of the map to the exit nearest to `at`, for when only that is known, and waits until `map` has loaded.
-        After the script, the party resigns instead of travelling. Raises Error if there is no way."""
+    def find_exit(at: _Point, map: _MapName | None = None) -> int:
+        """Finds the way out of the map to the exit nearest to `at`, for when only that is known, waits until the map behind it
+        has loaded, and gives its ID. Fights, picks up items and opens chests on the way. With `map` it has to be that one, and
+        after the script, the party then resigns instead of travelling. Raises Error if the player does not get out, or was sent
+        to another map before it was near the exit."""
 
     @staticmethod
     def exit_to(at: _Point, map: _MapName) -> None:

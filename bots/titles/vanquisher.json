@@ -1,0 +1,21 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Vanquisher",
+	"category": "Titles",
+	"description": "Works on the Vanquisher titles: goes from one area that is not vanquished yet to the next, and vanquishes it. Always in hard mode, which the character must have unlocked. \"Standard\" is all campaigns without Eye of the North, which has no such title. Choose a campaign as the variant.\n\nWhich exit leads where is not in the game, so the bot tries exits close to what is left, and remembers in conf/notes where they lead. Only outposts that you have unlocked are used. What it finds no way to is listed at the end.\n\nYou need heroes and builds that clear hard mode, with a build of your own that can be played from skill 1 to 8 or by the rules in the folder skills. Outposts have places for 4, 6 or 8: make a team for each on the page Teams, and the bot uses the one that fits. Without teams, heroes that a small outpost has sent away are added again in the next one.\n\nA run takes many hours, up to two days. You can press Stop at any time: nothing that was learned is lost, and the next run goes on from there. A map that has failed twice is always skipped from then on. To try it again, remove it from conf/notes/title_skipped.json.\n\nThe original was new, and nothing says that it was ever tested.",
+	"duration": 240,
+	"max_duration": 2880,
+	"free_slots": 0,
+	"start": "here",
+	"party": {"team": "keep"},
+	"use": {"conset": "allowed", "summoning_stone": "allowed"},
+	"fight": {"timeout": 180, "chase": true},
+	"variants": [
+		{"name": "Prophecies"},
+		{"name": "Factions"},
+		{"name": "Nightfall"},
+		{"name": "Eye of the North"}
+	],
+	"script": "vanquisher.py"
+}
