@@ -41,6 +41,7 @@ fn packets() {
     check_packet(&Command::CallTarget(agent), 0xC, 0x23, &[0xA, 0x77]);
     check_packet(&Command::Attack(agent), 0xC, 0x26, &[0x77, 0]);
     check_packet(&Command::TalkTo(agent), 0xC, 0x39, &[0x77]);
+    check_packet(&Command::FollowPlayer(agent), 0x8, 0x33, &[0x77]);
     check_packet(&Command::Dialog(DialogId(0x84)), 0x8, 0x3B, &[0x84]);
     // QUEST_MISSING_DAUGHTER is 457
     check_packet(&Command::AbandonQuest(QuestId(457)), 0x8, 0x11, &[0x1C9]);
@@ -109,9 +110,10 @@ fn commands_with_their_own_handler() {
 }
 
 #[test]
-fn resigning_and_getting_unstuck_are_chat_messages() {
+fn some_commands_are_chat_messages() {
     check_chat(&Command::Resign, b"/\0r\0e\0s\0i\0g\0n\0");
     check_chat(&Command::Stuck, b"/\0s\0t\0u\0c\0k\0");
+    check_chat(&Command::BonusItems, b"/\0b\0o\0n\0u\0s\0");
 }
 
 fn check_chat(command: &Command, text: &[u8]) {

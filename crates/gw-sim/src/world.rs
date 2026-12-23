@@ -219,6 +219,7 @@ pub struct World {
     bags: Vec<items::SimBag>,
     next_item: u32,
     trade: trade::Trade,
+    bonus: Vec<crate::Stuff>,
     /// The chest the player has walked up to.
     in_front_of: Option<AgentId>,
     /// When the current map had loaded.
@@ -319,6 +320,35 @@ impl World {
     pub fn play_cinematic(&mut self, time: Duration) {
         if self.map.loaded {
             self.cinematic = Some((self.now, self.now + time));
+        }
+    }
+
+    /// The player gets to this level, as by killing foes.
+    pub fn set_level(&mut self, level: u8) {
+        self.character.level = level;
+        if let Some(player) = self.units.first_mut() {
+            player.agent.level = level;
+        }
+    }
+
+    /// The other players of the party, those out of sight too.
+    pub fn companions(&self) -> Vec<Agent> {
+        self.shown(Unit::is_companion)
+    }
+
+    /// Another player of the party goes somewhere else, or is gone from the map without a point.
+    pub fn send_companion(&mut self, id: AgentId, to: Option<Position>) {
+        let Some(index) = self
+            .find(id)
+            .filter(|&index| self.units[index].is_companion())
+        else {
+            return;
+        };
+        match to {
+            Some(to) => self.units[index].doing = crate::unit::Doing::Walk(to),
+            None => {
+                self.units.remove(index);
+            }
         }
     }
 
@@ -466,6 +496,7 @@ impl World {
                 .collect(),
             next_item: 0,
             trade: trade::Trade::default(),
+            bonus: scenario.bonus,
             in_front_of: None,
             arrived_at: Duration::ZERO,
             ping: scenario.ping,
@@ -609,12 +640,17 @@ impl World {
         let map = self.here();
         let (npcs, foes) =
             map.map_or_else(Default::default, |map| (map.npcs.clone(), map.foes.clone()));
+        let companions = map.map_or_else(Vec::new, |map| map.companions.clone());
         let (items, chests) = map.map_or_else(Default::default, |map| {
             (map.items.clone(), map.chests.clone())
         });
         for npc in npcs {
             let id = self.new_id();
             self.units.push(Unit::npc(id, &npc));
+        }
+        for (number, way) in (2..).zip(companions) {
+            let id = self.new_id();
+            self.units.push(Unit::companion(id, number, &way));
         }
         for foe in foes {
             let id = self.new_id();
@@ -680,8 +716,10 @@ impl World {
         if self.defeated || self.map.instance != Instance::Explorable || !self.map.loaded {
             return;
         }
-        let party = &self.units[..self.party_size()];
-        if self.defeat_at.is_none() && party.iter().all(|unit| unit.agent.is_dead()) {
+        let mut party = self.units.iter();
+        let is_wiped =
+            party.all(|unit| unit.agent.is_dead() || !(unit.is_party() || unit.is_companion()));
+        if self.defeat_at.is_none() && is_wiped {
             match self.here().and_then(|map| map.shrine) {
                 Some(shrine) => self.wait_at_shrine(shrine),
                 None => self.defeat_at = Some(self.now + DEFEAT_TIME),

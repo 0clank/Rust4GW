@@ -60,6 +60,12 @@ pub mod map {
         with(|play| gw_api::travel::wait_for_map(&play.session, map.0, timeout.0))
     }
 
+    /// Waits until the map has loaded, and skips cinematics. Returns at once if there is nothing to wait for.
+    #[pyfunction]
+    fn wait_loaded() -> PyResult<()> {
+        with(|play| gw_engine::cinematics::wait_loaded(&play.session).map(|_| ()))
+    }
+
     /// Foes killed and foes left on this map. Only counted in hard mode.
     #[pyfunction]
     fn vanquish() -> PyResult<(u32, u32)> {
@@ -142,7 +148,11 @@ pub mod travel {
     fn resign_and_return(outpost: Option<Map>) -> PyResult<()> {
         with(|play| {
             forget_ground(play);
-            let outpost = outpost.map_or(play.start, |outpost| outpost.0);
+            let outpost = outpost.map(|outpost| outpost.0).or(play.start);
+            let outpost = outpost.ok_or_else(|| {
+                let why = "this bot has no outpost to go back to, so the script has to name one";
+                gw_core::Error::Failed(why.into())
+            })?;
             gw_api::travel::resign_and_return(&play.session, outpost)
         })
     }

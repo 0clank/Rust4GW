@@ -1,0 +1,15 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "LDOA",
+	"category": "Titles",
+	"description": "Levels a character before the Searing up to 20, for the title Legendary Defender of Ascalon. Level 1: gets the bonus weapons of the account, does the first quests and kills worms outside Ashford Abbey. Levels 2 to 9: the quest Charr at the Gate again and again. Levels 10 to 19: the quest Farmer Hamnet, which is only offered on some days. Switch on Repeat, and allow summoning stones: the Igneous Summoning Stone does much of the fighting. Below a third of its health, the character travels to safety and the run counts as failed. Dying is still possible, so this is not safe for the Survivor title.",
+	"duration": 3,
+	"max_duration": 30,
+	"free_slots": 0,
+	"start": "ASCALON_CITY_PRESEARING",
+	"mode": "normal",
+	"use": {"summoning_stone": "allowed"},
+	"party": {"team": "none"},
+	"script": "ldoa.py"
+}

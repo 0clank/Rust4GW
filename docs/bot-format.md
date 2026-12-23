@@ -67,9 +67,9 @@ A bot file never holds personal choices, so it can be shared. The user settings 
 For bots that work on any map. The bot begins where the player stands, in the mode that is set there, and leaves the player there
 at the end. It never travels, not even to clear the bags: with too few `free_slots` it does not begin.
 
-What needs an outpost is therefore a mistake in the file: a `mode` other than `"user"`, `faction`, `gold`, a `script`, the action
-`resign`, and any `party.team` but `"keep"`, which has to be written down. A `build` or a party `size` is only checked, not
-changed.
+What needs an outpost is therefore a mistake in the file: a `mode` other than `"user"`, `faction`, `gold`, the action `resign`, and any `party.team` but `"keep"`, which has to be written down. A `build` or a party `size` is only checked, not
+changed. A `script` is possible. It begins and ends where the player is, and `gw.travel.resign_and_return` needs the name of an
+outpost there.
 
 ### `player`: what the character plays
 

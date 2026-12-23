@@ -114,7 +114,6 @@ impl Reader<'_> {
                 ("faction", faction.is_some()),
                 ("gold", gold.is_some()),
                 ("party.team", team != Team::Keep),
-                ("script", matches!(play, Some(Play::Script(_)))),
             ];
             for (name, _) in needs.into_iter().filter(|(_, is_there)| *is_there) {
                 let place = field(&f.place, name);

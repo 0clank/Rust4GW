@@ -129,4 +129,8 @@ Decisions by Claude can be changed by the user at any time.
 | 114 | 2026-12-23 | Tasca eats a Birthday Cupcake only if the user allows consumables | The original forces it. The user's setting decides in all other bots | Claude |
 | 115 | 2026-12-23 | Dying always ends a run of Boreal and Tasca as failed | The same as in Pongmei. The original counts Tasca as a success if a chest was opened before | Claude |
 | 116 | 2026-12-23 | Tasca has time limits: 120 seconds per point, 30 for energy, 60 for Shadow Form, 15 minutes in all. Boreal has 10 minutes in all | The original has none, and every wait needs one | Claude |
-| 117 | 2026-12-23 | `ValidateAsyncDecodeStr` is found by the text "resultFunc" instead of "codedString" | The original's text finds another function first, which crashes the game at the first dialog of an NPC. Checked in the `Gw.exe` of the user, not yet tried in the game | Claude |
+| 117 | 2026-12-23 | A script may begin with `"start": "here"`. Nobody travels before or after it then | Follower begins wherever the player stands. Adds to decision 108 | Claude |
+| 118 | 2026-12-23 | Follower ends after 10 minutes with nobody to follow, 30 minutes in an outpost, or 8 hours | The original waits for ever, and every wait needs a limit | Claude |
+| 119 | 2026-12-23 | LDOA does not destroy the bonus items it does not need | It cannot be undone, and would also hit older items of the same kind. They fill about 10 slots | Claude |
+| 120 | 2026-12-23 | Zodiac waits. It needs a new command in the injected code, and uses up a scroll in each run | Clients changed by the old version would have to be restarted | Claude |
+| 121 | 2026-12-23 | `ValidateAsyncDecodeStr` is found by the text "resultFunc" instead of "codedString" | The original's text finds another function first, which crashes the game at the first dialog of an NPC. Checked in the `Gw.exe` of the user, not yet tried in the game | Claude |
