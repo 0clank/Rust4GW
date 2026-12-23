@@ -93,7 +93,7 @@ pub mod items {
         with(|play| farm::pick_up(&play.session, agent.0, timeout.0.min(play.time_left())))
     }
 
-    /// Opens the chests this far away, 2500 at most, and picks up what falls out. Gives their number. `while_walking()` is
+    /// Opens the chests this far away, and picks up what falls out. Gives their number. `while_walking()` is
     /// called before each step. `leave` and `also` are as for `pick_up_items`.
     #[pyfunction]
     #[pyo3(signature = (range = range::EARSHOT, while_walking = None, leave = Vec::new(), also = Vec::new()))]

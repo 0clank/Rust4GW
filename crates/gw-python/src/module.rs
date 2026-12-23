@@ -66,6 +66,12 @@ create_exception!(
     PyBaseException,
     "The run is over: the user pressed stop, the game was closed, or the time is up. Do not catch it."
 );
+create_exception!(
+    gw,
+    Refused,
+    RunOver,
+    "For scripts to raise: the bot cannot play before the user has done something, so it is not repeated."
+);
 create_exception!(gw, Stopped, RunOver, "The user pressed stop.");
 create_exception!(gw, GameClosed, RunOver, "The game client was closed.");
 create_exception!(gw, TimeUp, RunOver, "The run took too long.");
@@ -253,8 +259,8 @@ pub mod gw {
 
     #[pymodule_export]
     use super::{
-        CommandLost, Error, GameClosed, Interrupted, NotLoaded, PartyWiped, RunOver, Stopped,
-        TimeUp, Timeout, Unreadable,
+        CommandLost, Error, GameClosed, Interrupted, NotLoaded, PartyWiped, Refused, RunOver,
+        Stopped, TimeUp, Timeout, Unreadable,
     };
     #[pymodule_export]
     use super::{
