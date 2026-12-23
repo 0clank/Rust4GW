@@ -193,7 +193,7 @@ export class World {
     ).map((r) => ({
       ...point(r),
       id: Number(r.id),
-      name: text(r.name) ?? `Unnamed foe (model ${r.seen_foe})`,
+      name: text(r.name) ?? `Unnamed foe ${r.seen_foe}`,
       level: Number(r.level),
       profession: text(r.profession),
       boss: r.boss === 1,
