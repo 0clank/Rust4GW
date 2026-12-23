@@ -30,8 +30,10 @@ pub mod walker;
 mod watch;
 
 pub use combat::{FightOptions, kill_foes};
-pub use inventory_rules::InventoryRules;
-pub use inventory_run::{Clearing, InventoryOptions, manage_before_run, manage_mid_run, plan};
+pub use inventory_rules::{InventoryRules, Permitted};
+pub use inventory_run::{
+    Clearing, InventoryOptions, manage_before_run, manage_mid_run, needs_kits, plan,
+};
 pub use loot::Looter;
 pub use loot_rules::LootRules;
 pub use movement::{MoveOptions, move_to, walk_and_fight};

@@ -122,12 +122,9 @@ pub fn manage_before_run(
     run.finish()
 }
 
-/// Makes room in the middle of a run: identifies and salvages where the player is.
-///
-/// Without a kit for either, it travels to town, clears the bags as with [`Clearing::Full`] and buys kits for the next runs.
-/// [`Report::has_travelled`] tells.
+/// Whether [`manage_mid_run`] would travel for new kits. Only what is permitted needs one.
 // Utils-Storage.au3: InventoryManagementMidRun
-pub fn manage_mid_run(session: &Session, options: &InventoryOptions) -> Result<Report> {
+pub fn needs_kits(session: &Session, options: &InventoryOptions) -> Result<bool> {
     // The original only counts these kits
     let has = |name: &str| -> Result<bool> {
         let model = ITEMS.id(name);
@@ -136,7 +133,18 @@ pub fn manage_mid_run(session: &Session, options: &InventoryOptions) -> Result<R
             None => false,
         })
     };
-    if !has("SUPERIOR_IDENTIFICATION_KIT")? || !(has("SALVAGE_KIT")? || has("SALVAGE_KIT_2")?) {
+    let permitted = options.rules.permitted();
+    Ok(permitted.identify && !has("SUPERIOR_IDENTIFICATION_KIT")?
+        || permitted.salvage && !(has("SALVAGE_KIT")? || has("SALVAGE_KIT_2")?))
+}
+
+/// Makes room in the middle of a run: identifies and salvages where the player is.
+///
+/// Without a kit for either, it travels to town, clears the bags as with [`Clearing::Full`] and buys kits for the next runs.
+/// [`Report::has_travelled`] tells.
+// Utils-Storage.au3: InventoryManagementMidRun
+pub fn manage_mid_run(session: &Session, options: &InventoryOptions) -> Result<Report> {
+    if needs_kits(session, options)? {
         session.info("Going to town for new kits");
         let mut run = Run::new(session, options, Identified::All, true)?;
         run.clear_bags(Clearing::Full)?;
@@ -649,10 +657,18 @@ impl<'a, 'g> Run<'a, 'g> {
 
     // Utils-Storage.au3: BuyKitsForMidRun
     fn buy_kits(&mut self) -> Result<()> {
+        let permitted = self.rules().permitted();
         for (ware, what_for, uses, per_kit) in [
             (SALVAGE_KIT, KitUse::Salvage, SALVAGE_USES, 25),
             (IDENTIFICATION_KIT, KitUse::Identify, IDENTIFY_USES, 100),
         ] {
+            let is_needed = match what_for {
+                KitUse::Salvage => permitted.salvage,
+                KitUse::Identify => permitted.identify,
+            };
+            if !is_needed {
+                continue;
+            }
             let kits = find_kits(self.session, what_for)?;
             let kits = kits
                 .iter()
@@ -671,15 +687,16 @@ impl<'a, 'g> Run<'a, 'g> {
         Ok(())
     }
 
-    /// Puts items into the storage chest until so many slots in the bags are empty. Not outside of town. False if there is no
-    /// way.
+    /// Puts items into the storage chest until so many slots in the bags are empty. Not outside of town, and only if storing is
+    /// permitted. False if there is no way.
     // Utils-Storage.au3: SalvageItems and BuyInTown. The original takes any item, also a kit, and BuyInTown leaves it there
     fn make_room(&mut self, slots: usize) -> Result<bool> {
         loop {
             if free_slots(self.session, BAGS)? >= slots {
                 return Ok(true);
             }
-            if !self.is_in_town || self.map()?.instance != Instance::Outpost {
+            let may_store = self.is_in_town && self.rules().permitted().store;
+            if !may_store || self.map()?.instance != Instance::Outpost {
                 return Ok(false);
             }
             let rules = self.rules();
