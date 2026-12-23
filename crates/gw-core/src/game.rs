@@ -1,5 +1,6 @@
 //! The interface to a game client.
 
+use std::path::Path;
 use std::time::Duration;
 
 use crate::{
@@ -181,6 +182,13 @@ pub trait Clients: Send {
 
     /// Fails for a client that the AutoIt version has modified.
     fn open(&self, id: ClientId) -> Result<Box<dyn Game>>;
+
+    /// Starts the game with this program, next to the clients that run. Takes a few seconds. Nobody is logged in then.
+    fn start(&self, _program: &Path) -> Result<ClientId> {
+        Err(crate::Error::Refused(
+            "only the real game can be started".into(),
+        ))
+    }
 }
 
 /// Something that can be played. It gets a client in any state, and brings the character to where it starts itself.

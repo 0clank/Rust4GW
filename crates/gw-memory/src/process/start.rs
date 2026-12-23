@@ -1,0 +1,156 @@
+//! Starts a game client on Windows.
+
+use std::ffi::OsStr;
+use std::io;
+use std::os::windows::ffi::OsStrExt;
+use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+use std::path::Path;
+
+use windows_sys::Win32::Foundation::{ERROR_ELEVATION_REQUIRED, WAIT_OBJECT_0};
+use windows_sys::Win32::System::Threading::{
+    CREATE_SUSPENDED, CreateProcessW, PROCESS_INFORMATION, ResumeThread, STARTUPINFOW,
+    TerminateProcess, WaitForSingleObject,
+};
+
+use super::client::{Process, failed, is};
+use super::second::allow_second;
+use crate::MemoryError;
+
+/// A copy that finds another one ends within 4 seconds.
+const LOOK: u32 = 8_000;
+
+/// Starts the game with this program, next to other clients that run. Gives its process ID.
+///
+/// Waits a few seconds to see whether the game stays open. If something goes wrong before the game has run, the new process is
+/// ended. Other clients are never touched.
+pub fn start(program: &Path) -> Result<u32, MemoryError> {
+    let folder = program
+        .parent()
+        .filter(|_| program.is_file())
+        .ok_or_else(|| MemoryError::Other(format!("there is no program {}", program.display())))?;
+    let new = NewProcess::create(program, folder)?;
+    let process = Process::open_new(new.id)?;
+    allow_second(&process)?;
+    new.run()
+}
+
+/// A process that has not run yet. It is ended if it is dropped before it runs.
+struct NewProcess {
+    process: OwnedHandle,
+    thread: OwnedHandle,
+    id: u32,
+    runs: bool,
+}
+
+impl NewProcess {
+    fn create(program: &Path, folder: &Path) -> Result<Self, MemoryError> {
+        let name = wide(program.as_os_str());
+        let folder = wide(folder.as_os_str());
+        // The first word is the program itself. Windows may write into this text
+        let mut line = Vec::from([u16::from(b'"')]);
+        line.extend(program.as_os_str().encode_wide());
+        line.extend([u16::from(b'"'), 0]);
+        let startup = STARTUPINFOW {
+            cb: size_of::<STARTUPINFOW>() as u32,
+            ..Default::default()
+        };
+        let mut new = PROCESS_INFORMATION::default();
+        // SAFETY: all texts end with 0 and live until the call is over, the line can be written, `startup` states its size, and
+        // `new` is valid for the answer. The others may be null.
+        let done = unsafe {
+            CreateProcessW(
+                name.as_ptr(),
+                line.as_mut_ptr(),
+                std::ptr::null(),
+                std::ptr::null(),
+                0,
+                CREATE_SUSPENDED,
+                std::ptr::null(),
+                folder.as_ptr(),
+                &raw const startup,
+                &raw mut new,
+            )
+        };
+        if done == 0 {
+            let error = io::Error::last_os_error();
+            return Err(match is(&error, ERROR_ELEVATION_REQUIRED) {
+                true => MemoryError::Other(
+                    "Windows only starts this game with administrator rights: start Rust4GW as administrator"
+                        .to_owned(),
+                ),
+                false => failed("could not start the game", &error),
+            });
+        }
+        // SAFETY: both handles were just opened and belong to nobody else.
+        let (process, thread) = unsafe {
+            (
+                OwnedHandle::from_raw_handle(new.hProcess),
+                OwnedHandle::from_raw_handle(new.hThread),
+            )
+        };
+        Ok(Self {
+            process,
+            thread,
+            id: new.dwProcessId,
+            runs: false,
+        })
+    }
+
+    fn run(mut self) -> Result<u32, MemoryError> {
+        // SAFETY: the handle is that of the first thread, with all rights.
+        if unsafe { ResumeThread(self.thread.as_raw_handle()) } == u32::MAX {
+            let error = io::Error::last_os_error();
+            return Err(failed("could not let the game run", &error));
+        }
+        self.runs = true;
+        // SAFETY: the handle is open with all rights.
+        let ended = unsafe { WaitForSingleObject(self.process.as_raw_handle(), LOOK) };
+        if ended == WAIT_OBJECT_0 {
+            return Err(MemoryError::Other(
+                "the game has closed itself again. It may have updated itself: wait for that, and start it once more"
+                    .to_owned(),
+            ));
+        }
+        Ok(self.id)
+    }
+}
+
+impl Drop for NewProcess {
+    fn drop(&mut self) {
+        if !self.runs {
+            // SAFETY: the handle is that of the process made here, with all rights. Nothing of it has run.
+            unsafe { TerminateProcess(self.process.as_raw_handle(), 1) };
+        }
+    }
+}
+
+fn wide(text: &OsStr) -> Vec<u16> {
+    text.encode_wide().chain([0]).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_program_that_is_not_the_game_never_runs() {
+        let folder = std::env::var("SystemRoot").unwrap();
+        let program = Path::new(&folder).join("SysWOW64\\cmd.exe");
+        let new = NewProcess::create(&program, Path::new(&folder)).unwrap();
+        let process = Process::open_new(new.id).unwrap();
+        assert!(allow_second(&process).is_err());
+        drop(new);
+        // Windows needs a moment to end it
+        let start = std::time::Instant::now();
+        while process.is_running() {
+            assert!(start.elapsed().as_secs() < 10, "it is still there");
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+    }
+
+    #[test]
+    fn a_missing_program_is_named() {
+        let error = super::start(Path::new("C:\\nowhere\\Gw.exe")).unwrap_err();
+        assert!(error.to_string().contains("nowhere"), "{error}");
+    }
+}
