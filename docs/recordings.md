@@ -30,6 +30,11 @@ A file has one JSON object for each line. `t` is the time in milliseconds since 
 | `hero_worn` | Once for each own hero on each map: the items it wears and holds, like `worn`, and the numbers of those in its hands. In a real run it had all five pieces of armor |
 | `hit` | The server says that `agent` lost or got health and who did it (`by`): `name` such as `damage`, `critical` or `armor_ignoring`, `part` of the most health (below 0 is damage), the same in `points` if the most health is known. It came `ago` ms before `t`. In a real run the hits on the player added up exactly to the lost health |
 | `told` | Another message of the server about a fight: `agent`, `target` if there is one, `name` such as `attack_started`, `attack_failed` (blocked or missed), `interrupted`, `knocked_down` or `effect_added`, and its `value`. Without `name` it is not known what `id` means |
+| `projectile` | An arrow, a spear, or what a skill or a wand throws has left `agent` for `x`, `y`. `attack` says whether it comes from an attack with the weapon. The third number of `kind` seems to go with the skill |
+| `effect_at` | Something is shown at a place, such as where a skill for an area lands: `agent`, `x`, `y`, `p` level of the ground, `effect` (not the number of a skill) |
+| `dropped` | An item lies on the ground: `model`, `kind`, `rarity`, `quantity`, place, `owner`, `mods` |
+| `vanquish` | Foes that are dead and those left on the whole map, when that changes |
+| `adrenaline` | Of the eight skills of a member of the party, when it changes |
 | `missed` | So many of these messages were lost |
 | `morale` | Death penalty or bonus of a member of the party |
 | `casts` | Somebody begins to use a skill |
@@ -56,13 +61,15 @@ like one.
 
 The walkable ground of a map is written 3 s after it has loaded, as `logs/ground/<number> <name>.json`, if there is no such file yet: the
 pieces, which of them are linked, and the ways out. To have it written again, delete the file and visit the map while recording.
-The database takes over the new one.
+The database takes over the new one. Once it is in there, the file can go: the ground stays in the database, about 290 KB for a map
+like Wajjun Bazaar.
 
 While a map loads, the game already gives its number, but still the agents and the clock of the last one. Such a moment is left
 out when a recording is added to the database.
 
-Not in it: whether an attack was blocked or missed (`attack_failed` has the values 0, 1 and 4, and nobody knows yet which is which), which hex or enchantment a foe has, the energy of foes, adrenaline
-skills without recharge, and items picked up while the user plays by hand.
+Not in it: whether an attack was blocked or missed (`attack_failed` has the values 0, 1 and 4, and nobody knows yet which is
+which), which hex or enchantment a foe has, the energy and the attributes of foes, skills without recharge, and items picked up
+while the user plays by hand.
 
 How often a skill was used cannot be told from one kind of line. A skill without recharge has no `recharges`, and one without
 casting time mostly has no `casts`. In a real run Death Blossom had 20 `casts` and 1 `recharges`, and nobody knows why yet. So

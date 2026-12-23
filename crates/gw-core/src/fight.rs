@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use crate::AgentId;
+use crate::{AgentId, Position};
 
 /// Messages that have come since the last question.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -19,7 +19,7 @@ pub struct FightNews {
 pub struct FightMessage {
     /// How long ago it has come.
     pub ago: Duration,
-    /// What it is about. Numbers mean the same in all messages, see [`FightMessage::name`].
+    /// What it is about, see [`FightMessage::name`]. 0 for those that are always about the same.
     pub id: u32,
     pub what: Told,
 }
@@ -43,6 +43,26 @@ pub enum Told {
     },
     /// Such as seconds on the ground.
     Number { agent: AgentId, value: f32 },
+    /// An arrow, a spear, or what a skill or a wand throws has left somebody. It is only a hit if a hit comes later.
+    Projectile {
+        agent: AgentId,
+        /// Where it flies to.
+        to: Position,
+        /// As the game has it. The second one changes with the look of the projectile, and the third one with the skill.
+        kind: [u32; 4],
+        /// Thrown by an attack with the weapon, and not by a skill.
+        is_attack: bool,
+    },
+    /// Something is shown at a place, such as where a skill for an area lands.
+    EffectAt {
+        agent: AgentId,
+        at: Position,
+        plane: u32,
+        /// Not the number of a skill.
+        effect: u32,
+        /// As the game has it. Not known what it means.
+        more: [u32; 2],
+    },
 }
 
 impl FightMessage {

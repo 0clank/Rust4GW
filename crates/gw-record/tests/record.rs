@@ -590,3 +590,110 @@ fn a_shop_is_recorded_with_its_wares_and_the_prices_a_trader_names() {
     });
     assert_eq!(prices, [(item.0, 7_000)]);
 }
+
+#[test]
+fn projectiles_and_what_lands_at_a_place_are_written() {
+    let sim = Scenario::new(field().foe(Foe::at(500.0, 0.0)))
+        .player(Character::new())
+        .start();
+    let foe = sim.world(|world| world.foes()[0].id);
+    let (mut recorder, paper) = start(&sim);
+    watch(&mut recorder, &sim, ms(1_000));
+    let arrow = Told::Projectile {
+        agent: foe,
+        to: at(3.4, -8.0),
+        kind: [0, 9, 143, 1],
+        is_attack: true,
+    };
+    let fire = Told::EffectAt {
+        agent: foe,
+        at: at(100.0, 200.0),
+        plane: 1,
+        effect: 77,
+        more: [6, 7],
+    };
+    sim.world(|world| {
+        world.tells(0, arrow);
+        world.tells(0, fire);
+    });
+    watch(&mut recorder, &sim, ms(100));
+    let found = paper.find(|what| match what {
+        What::Projectile { .. } | What::EffectAt { .. } => Some(what.clone()),
+        _ => None,
+    });
+    let expected = [
+        What::Projectile {
+            agent: foe.0,
+            x: 3,
+            y: -8,
+            kind: [0, 9, 143, 1],
+            attack: true,
+            ago: 0,
+        },
+        What::EffectAt {
+            agent: foe.0,
+            x: 100,
+            y: 200,
+            p: 1,
+            effect: 77,
+            more: [6, 7],
+            ago: 0,
+        },
+    ];
+    assert_eq!(found, expected);
+}
+
+#[test]
+fn a_dropped_item_is_written_once_and_a_vanquish_when_its_count_changes() {
+    let map = field()
+        .foe(Foe::at(500.0, 0.0))
+        .foe(Foe::at(900.0, 0.0))
+        .item(at(50.0, 60.0), Stuff::new(ModelId(77)));
+    let sim = Scenario::new(map)
+        .player(Character::new())
+        .hard_mode()
+        .start();
+    let foe = sim.world(|world| world.foes()[0].id);
+    let (mut recorder, paper) = start(&sim);
+    watch(&mut recorder, &sim, ms(3_000));
+    sim.world(|world| world.kill(foe));
+    watch(&mut recorder, &sim, ms(3_000));
+    let drops = paper.find(|what| match what {
+        What::Dropped { model, x, y, .. } => Some((*model, *x, *y)),
+        _ => None,
+    });
+    assert_eq!(drops, [(77, 50, 60)]);
+    let counts = paper.find(|what| match what {
+        What::Vanquish { killed, left } => Some((*killed, *left)),
+        _ => None,
+    });
+    assert_eq!(counts, [(0, 2), (1, 1)]);
+}
+
+#[test]
+fn adrenaline_is_written_when_it_changes() {
+    let sim = Scenario::new(field().foe(Foe::at(500.0, 0.0).health(1_000)))
+        .player(
+            Character::new()
+                .professions(Profession::Warrior, None)
+                .skill(flare())
+                .skill(flare().adrenaline(100)),
+        )
+        .start();
+    let foe = sim.world(|world| world.foes()[0].id);
+    let (mut recorder, paper) = start(&sim);
+    watch(&mut recorder, &sim, ms(1_000));
+    let lines = || {
+        paper.find(|what| match what {
+            What::Adrenaline { member, points } => Some((*member, *points)),
+            _ => None,
+        })
+    };
+    // Nothing before the first hit
+    assert_eq!(lines(), []);
+    use_skill(&sim, foe);
+    watch(&mut recorder, &sim, ms(4_000));
+    let first = lines()[0];
+    assert_eq!((first.0, first.1[0]), (0, 0));
+    assert!(first.1[1] > 0, "{first:?}");
+}
