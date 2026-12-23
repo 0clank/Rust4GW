@@ -11,7 +11,7 @@ use std::{env, fs, process, thread};
 use async_channel::{Receiver, TryRecvError};
 use gw_core::{
     Bot, ClientId, ClientInfo, Clients, Command, Difficulty, District, Error, Event, Game, Level,
-    MapId, Position, Profession, Result, Session,
+    Login, MapId, Position, Profession, Result, Session,
 };
 use gw_sim::{Character, Ground, Happened, Map, Scenario, Sim, SimClients, Stuff, demo, ms};
 
@@ -26,7 +26,7 @@ use crate::bots::{self, BotState};
 use crate::hub::{GameState, Hub, Parts, Status};
 use crate::log::{Kind, Log};
 use crate::player::{self, Player};
-use crate::settings::{DistrictChoice, GameChoice, ModeChoice, Side};
+use crate::settings::{DistrictChoice, GameChoice, LoginChoice, ModeChoice, Side};
 use crate::steps::State;
 use crate::wiki::Fetch;
 use crate::worker::Message;
@@ -74,7 +74,7 @@ fn samples() -> PathBuf {
 struct RealGame {
     looked: AtomicUsize,
     /// The programs that were started, one client each.
-    started: Mutex<Vec<PathBuf>>,
+    started: Mutex<Vec<(PathBuf, Login)>>,
 }
 
 impl Clients for RealGame {
@@ -90,11 +90,11 @@ impl Clients for RealGame {
         panic!("a test opened the real game")
     }
 
-    fn start(&self, program: &Path) -> Result<ClientId> {
+    fn start(&self, program: &Path, login: Login) -> Result<ClientId> {
         if program.starts_with("broken") {
             return Err(Error::Failed("on purpose".into()));
         }
-        self.started.lock().unwrap().push(program.into());
+        self.started.lock().unwrap().push((program.into(), login));
         // The one in the list
         Ok(ClientId(4242))
     }
@@ -1537,6 +1537,7 @@ fn a_game_is_started_once_and_shows_up_in_the_list() {
     window.hear_until(|hub| hub.start_problem().is_some());
     assert_eq!(window.hub.game_state(&bad), GameState::Closed);
 
+    window.hub.choose_login(&good, LoginChoice::Portal);
     window.hub.start_game(&good);
     // One after the other
     assert!(!window.hub.can_start_game(&bad));
@@ -1545,7 +1546,14 @@ fn a_game_is_started_once_and_shows_up_in_the_list() {
     assert_eq!(window.hub.game_choice(), GameChoice::Real);
     window.hub.start_game(&good);
     window.look_again();
-    assert_eq!(*window.real.started.lock().unwrap(), [good]);
+    assert_eq!(
+        *window.real.started.lock().unwrap(),
+        [(good.clone(), Login::Portal)]
+    );
+
+    let window = Window::open_in(window.home, player::json(), &[&sim]);
+    assert_eq!(window.hub.login(&good), LoginChoice::Portal);
+    assert_eq!(window.hub.login(&bad), LoginChoice::Normal);
 }
 
 #[test]

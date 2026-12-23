@@ -179,6 +179,17 @@ pub struct ClientInfo {
     pub character: Option<String>,
 }
 
+/// How the user logs in to a game that is started from here.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Login {
+    /// As the game does it by itself.
+    Normal,
+    /// With an ArenaNet account, also in a copy of the game from Steam.
+    Portal,
+    /// With the account that is signed in to Steam, which has to run.
+    Steam,
+}
+
 /// Finds and opens game clients. The window uses this for the real and for the simulated game.
 pub trait Clients: Send {
     fn list(&self) -> Result<Vec<ClientInfo>>;
@@ -187,7 +198,7 @@ pub trait Clients: Send {
     fn open(&self, id: ClientId) -> Result<Box<dyn Game>>;
 
     /// Starts the game with this program, next to the clients that run. Takes a few seconds. Nobody is logged in then.
-    fn start(&self, _program: &Path) -> Result<ClientId> {
+    fn start(&self, _program: &Path, _login: Login) -> Result<ClientId> {
         Err(crate::Error::Refused(
             "only the real game can be started".into(),
         ))

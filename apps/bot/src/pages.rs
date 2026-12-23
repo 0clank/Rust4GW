@@ -8,7 +8,7 @@ use gw_json::{ItemChoices, Mistake};
 use crate::bots::{BotFile, BotState};
 use crate::hub::{GameState, Hub, Status, StepRow};
 use crate::log::clock;
-use crate::settings::{DistrictChoice, GameChoice, ModeChoice, Side};
+use crate::settings::{DistrictChoice, GameChoice, LoginChoice, ModeChoice, Side};
 use crate::steps::{self, State};
 use crate::style::{self, Look, button, choice, choices, heading, row, setting, small, switch};
 use crate::view::{HubView, Page};
@@ -304,12 +304,27 @@ impl HubView {
                 .on_click(Self::on_press(cx, move |hub| hub.start_game(&to_start)));
             let remove = button(("remove-game", place), "Remove", Look::Quiet, true)
                 .on_click(Self::on_press(cx, move |hub| hub.remove_game(&to_remove)));
+            let logins = [
+                (0, "Normal", LoginChoice::Normal),
+                (1, "Portal", LoginChoice::Portal),
+                (2, "Steam", LoginChoice::Steam),
+            ];
+            let chosen = self.hub.login(program);
+            let logins = logins.into_iter().map(|(number, label, login)| {
+                let program = program.clone();
+                choice(("login", place * 3 + number), label, chosen == login, true)
+                    .aria_label(format!("Login: {label}"))
+                    .on_click(Self::on_press(cx, move |hub| {
+                        hub.choose_login(&program, login);
+                    }))
+            });
             div()
                 .py_2()
                 .flex()
                 .items_center()
                 .gap_2()
                 .child(div().flex_1().min_w_0().truncate().child(folder))
+                .child(choices().flex_none().children(logins))
                 .child(start)
                 .child(remove)
         });
@@ -328,6 +343,10 @@ impl HubView {
                     .child(small(
                         "Each client that runs at the same time needs its own copy of the whole game folder. You log in \
                          yourself: nothing is stored here.",
+                    ))
+                    .child(small(
+                        "Login: \"Portal\" starts the game with \"-provider Portal\", for an ArenaNet account in a copy from \
+                         Steam. \"Steam\" uses the account that is signed in to Steam, which has to run.",
                     ))
                     .children(games)
                     .children(problem)

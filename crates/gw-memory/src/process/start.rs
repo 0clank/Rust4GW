@@ -12,9 +12,14 @@ use windows_sys::Win32::System::Threading::{
     TerminateProcess, WaitForSingleObject,
 };
 
-use super::client::{Process, failed, is};
+use gw_core::Login;
+
+use super::client::{Process, failed, is, running};
+use super::login::{arguments, prepare};
 use super::second::allow_second;
 use crate::MemoryError;
+
+const STEAM: &str = "steam.exe";
 
 /// A copy that finds another one ends within 4 seconds.
 const LOOK: u32 = 8_000;
@@ -23,12 +28,23 @@ const LOOK: u32 = 8_000;
 ///
 /// Waits a few seconds to see whether the game stays open. If something goes wrong before the game has run, the new process is
 /// ended. Other clients are never touched.
-pub fn start(program: &Path) -> Result<u32, MemoryError> {
+pub fn start(program: &Path, login: Login) -> Result<u32, MemoryError> {
     let folder = program
         .parent()
         .filter(|_| program.is_file())
         .ok_or_else(|| MemoryError::Other(format!("there is no program {}", program.display())))?;
-    let new = NewProcess::create(program, folder)?;
+    if login == Login::Steam && running(STEAM)?.is_empty() {
+        return Err(MemoryError::Other(
+            "Steam is not running. Start it and sign in with the account of this game".to_owned(),
+        ));
+    }
+    prepare(folder, login).map_err(|error| {
+        failed(
+            "the file steam_appid.txt in the folder of the game could not be changed",
+            &error,
+        )
+    })?;
+    let new = NewProcess::create(program, folder, arguments(login))?;
     let process = Process::open_new(new.id)?;
     allow_second(&process)?;
     new.run()
@@ -43,13 +59,14 @@ struct NewProcess {
 }
 
 impl NewProcess {
-    fn create(program: &Path, folder: &Path) -> Result<Self, MemoryError> {
+    fn create(program: &Path, folder: &Path, arguments: &str) -> Result<Self, MemoryError> {
         let name = wide(program.as_os_str());
         let folder = wide(folder.as_os_str());
         // The first word is the program itself. Windows may write into this text
         let mut line = Vec::from([u16::from(b'"')]);
         line.extend(program.as_os_str().encode_wide());
-        line.extend([u16::from(b'"'), 0]);
+        line.push(u16::from(b'"'));
+        line.extend(arguments.encode_utf16().chain([0]));
         let startup = STARTUPINFOW {
             cb: size_of::<STARTUPINFOW>() as u32,
             ..Default::default()
@@ -136,7 +153,7 @@ mod tests {
     fn a_program_that_is_not_the_game_never_runs() {
         let folder = std::env::var("SystemRoot").unwrap();
         let program = Path::new(&folder).join("SysWOW64\\cmd.exe");
-        let new = NewProcess::create(&program, Path::new(&folder)).unwrap();
+        let new = NewProcess::create(&program, Path::new(&folder), "").unwrap();
         let process = Process::open_new(new.id).unwrap();
         assert!(allow_second(&process).is_err());
         drop(new);
@@ -150,7 +167,7 @@ mod tests {
 
     #[test]
     fn a_missing_program_is_named() {
-        let error = super::start(Path::new("C:\\nowhere\\Gw.exe")).unwrap_err();
+        let error = super::start(Path::new("C:\\nowhere\\Gw.exe"), Login::Normal).unwrap_err();
         assert!(error.to_string().contains("nowhere"), "{error}");
     }
 }
