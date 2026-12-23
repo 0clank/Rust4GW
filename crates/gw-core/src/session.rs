@@ -60,6 +60,7 @@ reads! {
     dialog() -> Result<Option<crate::DialogWindow>>;
     bag(index: crate::BagIndex) -> Result<Option<crate::Bag>>;
     item_on_ground(agent: crate::AgentId) -> Result<Option<crate::Item>>;
+    equipped_item(model: crate::ModelId) -> Result<Option<crate::Item>>;
     gold() -> Result<crate::Gold>;
     wares() -> Result<Vec<crate::Item>>;
     trader_ware(model: crate::ModelId) -> Result<Option<crate::Item>>;

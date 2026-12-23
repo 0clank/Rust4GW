@@ -9,8 +9,8 @@ Nothing in this list has been played in the game with the new program.
 | | Files |
 |---|---|
 | JSON, ported | 20 |
-| Script, ported | 16 |
-| Script, open | 47 |
+| Script, ported | 17 |
+| Script, open | 46 |
 | Part of the program, not a bot | 4 |
 | Obsolete | 14 |
 | **All** | **101** |
@@ -103,7 +103,7 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 | Voltaic | Voltaic spear in Slavers' Exile | JSON | 5 | yes in normal mode, "not tested" in hard mode | M; for the team of the original also switching skills of heroes | ported for your own team, with the three variants. The fifth entry, with the fixed team, is left out |
 | UnderworldPantheon | First room of the Underworld. Only in a Pantheon week | script | yes | yes | P A | small |
 | GlintChallenge | Defends the baby dragon: Brotherhood armor. Its file says that the builds are outdated | script | yes | yes | P B O | small |
-| WarSupplyKeiran | War supplies, as Keiran | script | yes | yes | I | medium |
+| WarSupplyKeiran | War supplies, as Keiran | script | yes | yes | - | ported, in `bots/missions` |
 | Kilroy | Kilroy's dungeon, with the fists | script | yes | no: "not proven survival safe" | C Q P B O | medium |
 | FoW | The whole Fissure of Woe | script | yes | yes | E C Q P O A | medium |
 | MinisterialCommendations | Commendations in A Chance Encounter | script | yes | yes | E H C P | medium |

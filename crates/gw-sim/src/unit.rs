@@ -299,6 +299,12 @@ impl Unit {
         if self.is_awake_foe() {
             agent.type_map |= Agent::TYPE_ATTACK_STANCE;
         }
+        if let Role::Foe { kind, awake: true } = &self.role
+            && self.is_up()
+            && kind.uses.is_some()
+        {
+            agent.skill = kind.uses;
+        }
         agent
     }
 

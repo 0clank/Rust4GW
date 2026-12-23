@@ -494,6 +494,11 @@ class _Items:
         """Uses one piece of an item. False if there is none. Raises CommandLost if nothing came of it."""
 
     @staticmethod
+    def equip(item: _ItemName, set: int) -> bool:
+        """Changes to weapon set 1 to 4 and puts an item into it, if it is not there yet. False if the character has none. Raises
+        CommandLost if nothing came of it."""
+
+    @staticmethod
     def pick_up_items(
         range: float = 5000.0,
         while_walking: Callable[[], Any] | None = None,

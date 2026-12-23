@@ -165,6 +165,7 @@ until its health has changed once in sight), `energy` (points), `skill`, `is_dea
 |---|---|
 | `count_carried(item)`, `free_slots()` | In the bags of the character |
 | `use_item(item)` | Uses one piece. `False` if there is none |
+| `equip(item, set)` | Changes to weapon set 1 to 4 and puts an item into it, if it is not there yet. `False` if there is none |
 | `pick_up_items(range, while_walking, leave, also)` | Picks up now what the user's loot settings want, whatever `loot` says in the JSON file. Calls your function before each step, for example to stay alive. `leave=["green"]` leaves items of a rarity, `also=["MAP_PIECE_TL"]` picks them up in any case |
 | `on_ground(item)`, `pick_up(agent)` | Items on the ground, and pick up one of them whatever the settings say |
 | `open_chests(range, while_walking, leave, also)` | Opens the chests this far away. One that is behind something is tried again the next time, three times at most |

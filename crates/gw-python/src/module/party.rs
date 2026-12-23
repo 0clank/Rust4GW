@@ -1,10 +1,10 @@
 //! `gw.party`: heroes and the state of the party.
 
-use gw_core::{Command, HeroBehaviour, HeroIndex, PartyHero, Position, WeaponSet};
+use gw_core::{Command, HeroBehaviour, HeroIndex, PartyHero, Position};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
-use super::values::{HeroNumber, Point, SlotNumber, Title};
+use super::values::{HeroNumber, Point, SlotNumber, Title, weapon_set};
 use super::{Play, read, with};
 
 /// A hero in the party.
@@ -160,8 +160,7 @@ pub mod party {
     /// Changes to weapon set 1 to 4. A lost command goes unnoticed, as the game does not tell.
     #[pyfunction]
     fn change_weapon_set(set: u8) -> PyResult<()> {
-        let set = WeaponSet::new(set)
-            .ok_or_else(|| PyValueError::new_err("weapon sets are numbers from 1 to 4"))?;
+        let set = weapon_set(set)?;
         with(|play| play.session.send(Command::ChangeWeaponSet(set)))
     }
 }

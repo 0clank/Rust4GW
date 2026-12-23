@@ -162,6 +162,10 @@ impl Game for Sim {
         self.lock().read_item_on_ground(agent)
     }
 
+    fn equipped_item(&self, model: ModelId) -> Result<Option<Item>> {
+        self.lock().read_equipped_item(model)
+    }
+
     fn gold(&self) -> Result<Gold> {
         self.lock().read_gold()
     }
