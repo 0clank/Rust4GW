@@ -132,7 +132,7 @@ All are scripts: they time skills while running, and nearly all count lockpicks 
 | BarbarousShore | One chest on Barbarous Shore | yes | own | - | ported, in `bots/runs` |
 | BarbarousShoreFull | The same, the whole map. Variant | yes | own | - | ported, as `barbarous_shore_full`. Shares its code with BarbarousShore |
 | OutcastRheasCrater | Chests in Rhea's Crater | yes | own | - | ported, as `rheas_crater` |
-| AmFah600SpiritBond | Am Fah with the 600 and spirit bond builds | yes | own | - | ported, in `bots/runs` as `am_fah_spirit_bond`, with up to 4 rounds in a run. It does not end the three lasting enchantments when only healers are left: that needs the same command as The Four Horsemen |
+| AmFah600SpiritBond | Am Fah with the 600 and spirit bond builds | yes | own | - | ported, in `bots/runs` as `am_fah_spirit_bond`, with up to 4 rounds in a run |
 
 ## Titles (2 files)
 
@@ -196,8 +196,7 @@ Not built:
 4. **The area search,** as a part of the program. Done, with Auto Vanquish and Auto Explore. It replaces the two old vanquish
    bots, and is needed by EliteTomes and TitleTour.
 5. **The other proven chest runs and farms:** Boreal, Tasca, Lightbringer-Sunspear, LDOA, Follower and the four gemstone farms
-   are done.
-   Zodiac is done too, with the command that enters a challenge.
+   are done, and Zodiac too, with the command that enters a challenge.
 6. **The large proven ones:** MinisterialCommendations, Froggy, SoO, FoW and Underworld are done. They need nearly every function, so
    they are easier once those have been tested in the game. UnderworldPantheon and FoWTowerOfCourage are done. Outside of a
    Pantheon week, they can only be tested with a scroll.
