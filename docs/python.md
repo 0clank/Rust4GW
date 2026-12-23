@@ -92,6 +92,7 @@ join. An order to a hero that is not there does nothing, its skills are never re
 | `sleep(seconds)`, `sleep_about(seconds)` | Wait. The second one takes up to 20 % more or less |
 | `wait_until(what, timeout, done, alive=False)` | Asks `done()` until it says yes. Raises `Timeout`, and with `alive=True` `Error` if the player dies |
 | `now()`, `time_left()` | Clock of the game, and time until the run is given up |
+| `variant()` | Name of the variant that the user has chosen in the window, `None` for the bot as it is. For variants that only differ in the script |
 | `check_stop()` | Only raises `Stopped` if the user has pressed stop |
 | `step(number, total, name)` | Shows how far the run is |
 | `debug(text)`, `info(text)`, `warn(text)`, `error(text)` | Write to the log |
@@ -103,7 +104,7 @@ join. An order to a hero that is not there does nothing, its skills are never re
 | `move_to(to)` | Walks to a point in a straight line, without fighting |
 | `follow(path)` | The same for several points. Ends early at the first one that is not reached |
 | `walk_and_fight(to)` | Walks in a straight line and kills the foes that come close, with the skills from 1 to 8. Picks up items and opens chests |
-| `go_to(to, fight=True)` | Finds the way to a far point around walls |
+| `go_to(to, fight=True, until=None)` | Finds the way to a far point around walls |
 | `run_to(to, while_running=None)` | Runs past all foes. Calls your function before each step, for example to keep a skill for speed up. `False` if something is in the way. Raises `Error` if the player dies |
 | `run_through(to, while_running, free_with, charge_with)` | The same through a crowd of foes, as close as 240. When they are in the way it tries other directions, then `unstick()`, and then a skill: `free_with` on the player, such as Heart of Shadow, or `charge_with` on the foe furthest away, such as Death's Charge |
 | `unstick()` | Sends `/stuck`, but only if the player stands still, no foe is nearer than 240 and the last one is more than 10 seconds ago. Too many of them can get an account banned. The first call only starts to count the seconds |
@@ -114,11 +115,12 @@ join. An order to a hero that is not there does nothing, its skills are never re
 | `gw.fight` | |
 |---|---|
 | `kill_foes()` | Kills the foes around the player, with the skills from 1 to 8, and picks up items |
+| `sweep(first=(), hunt=True, cover=None)` | Searches the whole map as the action `sweep` does, see `bot-format.md`, but goes to the points of `first` before that. Ground closer than `cover` counts as seen. If `until` has ended it, the next call on this map goes on from there: it remembers what was seen and what is left of `first` |
 
-`walk_and_fight` and `kill_foes` take the options of `fight` in the JSON file: `range`, `timeout`, `chase`, `call_target`,
+`walk_and_fight`, `kill_foes` and `sweep` take the options of `fight` in the JSON file: `range`, `timeout`, `chase`, `call_target`,
 `flag_heroes`, `approach_first`, `loot` and `chests`. What you leave out is as in that file. `leave` and `also` are as for
 `gw.items.pick_up_items`. With `until=` they also take a
-function of yours that is asked during and after each skill, and on a walk before each step: once it says yes, they end at once as
+function of yours that is asked during and after each skill, and again and again on the way: once it says yes, they end at once as
 `DONE`. All functions for walking and fighting give back a
 `gw.Ended`: `DONE`, `TIME_LIMIT`, `MAP_CHANGED` or `PARTY_WIPED`.
 
@@ -180,6 +182,7 @@ until its health has changed once in sight), `energy` (points), `max_energy`, `s
 | `leave_outpost(way, map, back, resign=True)` | Walks out of an outpost, and around what is in the way. If the way to the exit is long, it comes back once, so that later runs begin at the exit. After the script, the party then resigns instead of travelling back, unless `resign` is `False`. `map` can be the outpost itself, if the area behind it has the same ID |
 | `enter_mission(at, dialogs)` | Begins the mission of an outpost by talking to an NPC. After the script, the party resigns |
 | `enter_challenge(map, timeout=60)` | Presses the button of the outpost that enters its challenge or mission, and waits until `map` has loaded. That can have the ID of the outpost, as Urgoz's Warren. Raises `CommandLost` if nothing happens in time, and does not try again. After the script, the party resigns, and comes back to the outpost where this was called |
+| `find_exit(at, map)` | Finds the way out to the exit nearest to a point, for when only that is known. After the script, the party resigns |
 | `exit_to(at, map)` | Walks through an exit. The player should be close to it already |
 | `resign_and_return()` | Gives up and returns to the outpost |
 
@@ -187,6 +190,9 @@ until its health has changed once in sight), `energy` (points), `max_energy`, `s
 |---|---|
 | `count_carried(item)`, `free_slots()` | In the bags of the character |
 | `gold()` | Gold that the character carries, without the storage chest |
+| `stored_gold()` | Gold in the storage chest |
+| `buy_material(material, amount, gold)` | **Spends the user's gold**, as the action `buy` does: buys from the trader of the town until the character has `amount` pieces, for `gold` at most. Gives how many were bought. Raises `Refused` if only the user can help |
+| `take_from_storage(material, amount)` | Takes a material out of the storage chest until the character has this many. They come in stacks, so there can be some more. Gives how many came |
 | `use_item(item)` | Uses one piece. `False` if there is none |
 | `ask_for_bonus_items()` | Sends `/bonus`, and does not wait. Nothing comes if the account has none |
 | `use_consumables()` | Uses the consumables of `use` that are due. Only needed if the script walks with `gw.move.start` alone |

@@ -32,7 +32,8 @@ use crate::watch::{self, Halt, Watch};
 fn here<T>(session: &Session, work: impl FnOnce(&Watch) -> watch::Result<T>) -> Result<T> {
     let result = Watch::start(session).and_then(|watch| work(&watch));
     result.map_err(|halt| match halt {
-        Halt::MapChanged => Error::NotLoaded,
+        // Only a walker is cut short
+        Halt::MapChanged | Halt::CutShort => Error::NotLoaded,
         Halt::Error(error) => error,
     })
 }

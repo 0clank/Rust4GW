@@ -5,11 +5,11 @@
 use std::time::Duration;
 
 use gw_api::gold::{deposit_gold, withdraw_gold};
-use gw_api::inventory::{ALL_BAGS, carried_bags, count_carried};
+use gw_api::inventory::{ALL_BAGS, bags, carried_bags, count_carried};
 use gw_api::storage::FULL_STACK;
 use gw_api::trade::{Traded, buy_from_trader};
 use gw_api::travel::Districts;
-use gw_core::{Error, Gold, ModelId, Result, Session};
+use gw_core::{BagIndex, Command, Error, Gold, ModelId, Result, Session};
 use gw_data::item_kinds::BASIC_MATERIALS;
 
 use crate::trade_town::{Shop, TradeTown};
@@ -146,6 +146,60 @@ fn purse(session: &Session) -> Result<Gold> {
         Ok(true)
     })?;
     Ok(gold)
+}
+
+const MOVE_LIMIT: Duration = Duration::from_secs(2);
+const MOVE_TRIES: u32 = 3;
+
+/// Takes a material out of the storage chest until the character has this many pieces, with those it had before. Gives how many
+/// came. They come in stacks, so there can be some more in the end. Ends early if the chest has no more, or the bags are full.
+// ConsetBuyer.au3: WithdrawMaterialFromStorage, which does not check whether a stack came
+pub fn take_from_storage(session: &Session, material: ModelId, amount: u32) -> Result<u32> {
+    let count = || count_carried(session, material, ALL_BAGS);
+    let before = count()?;
+    let mut now = before;
+    let mut lost = 0;
+    while now < amount {
+        // At most one stack comes out of the slot for a material, whatever it holds
+        let panes = [BagIndex::MATERIALS].into_iter().chain(BagIndex::storage());
+        let panes = bags(session, panes)?;
+        let mut stored = panes.iter().flat_map(|pane| &pane.items);
+        let Some((_, item)) = stored.find(|(_, item)| item.model == material) else {
+            break;
+        };
+        let own = carried_bags(session, MATERIAL_BAGS)?;
+        let mut free = own
+            .iter()
+            .filter_map(|bag| Some((bag.id, *bag.free.first()?)));
+        let Some((bag, slot)) = free.next() else {
+            session.warn("The bags have no room for more out of the storage chest");
+            break;
+        };
+        let command = Command::MoveItem {
+            item: item.id,
+            bag,
+            slot,
+        };
+        match session.send(command) {
+            Err(error) if !error.is_passing() && !matches!(error, Error::CommandLost(_)) => {
+                return Err(error);
+            }
+            _ => {}
+        }
+        let limit = MOVE_LIMIT + 2 * session.ping().unwrap_or_default();
+        let has_come = || Ok(count()? > now);
+        match session.wait_until("a stack", limit, LOOK_AGAIN, has_come) {
+            Ok(()) => lost = 0,
+            Err(Error::Timeout { .. }) => lost += 1,
+            Err(error) => return Err(error),
+        }
+        if lost == MOVE_TRIES {
+            let what = "taking materials out of the storage chest";
+            return Err(Error::CommandLost(what.into()));
+        }
+        now = count()?;
+    }
+    Ok(now.saturating_sub(before))
 }
 
 /// The next price is compared with the gold that is left, so that has to be right.

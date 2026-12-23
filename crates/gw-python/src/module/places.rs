@@ -5,6 +5,7 @@ use std::time::Duration;
 use gw_api::npc::{Faction, NpcFilter};
 use gw_core::{Command, DialogId, Instance, ModelId};
 use gw_engine::farm::{self, WayOut};
+use gw_engine::{Ended, Walker};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
@@ -149,6 +150,24 @@ pub mod travel {
             play.resigns.set(true);
             let limit = timeout.0.min(play.time_left());
             gw_api::travel::enter_challenge(&play.session, map.0, limit)
+        })
+    }
+
+    /// Finds the way out of the map to the exit nearest to `at`, and waits until `map` has loaded. For exits whose way is not
+    /// known. After the script, the party then resigns instead of travelling.
+    #[pyfunction]
+    fn find_exit(at: Point, map: Map) -> PyResult<()> {
+        with(|play| {
+            forget_ground(play);
+            play.resigns.set(true);
+            let mut walker = Walker::start(&play.session)?;
+            match walker.exit(&play.session, at.0, map.0)? {
+                Ended::Done => Ok(()),
+                _ => Err(gw_core::Error::Failed(format!(
+                    "the player did not get to the exit at {}, {}",
+                    at.0.x, at.0.y
+                ))),
+            }
         })
     }
 
