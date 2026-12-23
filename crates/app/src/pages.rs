@@ -49,7 +49,7 @@ impl HubView {
                  left."
             }
             GameChoice::Real => {
-                "Start Guild Wars and enter it with a character. Then press \"Refresh\" at the top left."
+                "Start Guild Wars and enter it with a character. It shows up at the top left after a few seconds."
             }
         };
         let steps = [

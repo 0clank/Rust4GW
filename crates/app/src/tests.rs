@@ -767,7 +767,7 @@ fn a_client_that_closes_while_a_bot_waits() {
     assert_eq!(window.status(), Status::Closed);
 }
 
-/// The real game is not looked at on its own, but it has to be while a bot plays on it.
+/// A bot that waits would not notice it itself.
 #[test]
 fn a_real_client_that_closes_while_a_bot_waits() {
     let sim = field().start();
@@ -793,7 +793,6 @@ fn a_real_client_that_closes_while_a_bot_waits() {
     window.hear_until(|hub| !hub.bots().is_empty());
     window.select_bot(READY_BOT);
     window.hub.choose_game(GameChoice::Real);
-    window.hub.look_for_clients();
     window.hear_until(|hub| hub.client().is_some());
 
     window.hub.start();
@@ -1009,27 +1008,23 @@ fn a_file_that_was_broken_after_the_list_was_made() {
 }
 
 #[test]
-fn the_real_game_is_only_touched_on_request() {
+fn a_running_game_is_found_without_asking_for_it() {
     let sim = field().start();
     let mut window = Window::open(player::json(), &[&sim]);
-    window.hub.choose_game(GameChoice::Real);
-    assert!(window.hub.clients().is_empty());
-    window.hub.tick();
-
-    // Neither does the program look at it when it starts the next time
-    let Window { real, home, .. } = window;
-    assert_eq!(real.looked.load(Ordering::SeqCst), 0);
-    let mut window = Window::open_in(home, player::json(), &[&sim]);
-    assert_eq!(window.hub.game_choice(), GameChoice::Real);
-    window.hear_until(|hub| !hub.bots().is_empty());
-    window.hub.tick();
     assert_eq!(window.real.looked.load(Ordering::SeqCst), 0);
-
-    window.hub.look_for_clients();
+    window.hub.choose_game(GameChoice::Real);
     window.hear_until(|hub| hub.client().is_some());
     assert_eq!(window.hub.clients()[0].name(), "Real One");
+
+    // Also when the program starts the next time, and again later
+    let mut window = Window::open_in(window.home, player::json(), &[&sim]);
+    assert_eq!(window.hub.game_choice(), GameChoice::Real);
+    window.hear_until(|hub| !hub.bots().is_empty() && hub.client().is_some());
+    window.look_again();
+    assert_eq!(window.real.looked.load(Ordering::SeqCst), 2);
     window.select_bot(READY_BOT);
     assert_eq!(window.hub.why_not_start(), None);
+    // Looking only reads
     assert!(sim.commands().is_empty());
 }
 
@@ -1294,7 +1289,6 @@ fn what_would_happen_to_the_items_is_shown_and_nothing_is_done() {
     };
     assert!(!window.hub.can_show_items());
     window.hub.choose_game(GameChoice::Real);
-    window.hub.look_for_clients();
     window.hear_until(|hub| hub.client().is_some());
     window.hub.show_items();
     assert!(!window.hub.can_show_items());

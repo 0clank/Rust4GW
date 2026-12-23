@@ -410,10 +410,7 @@ impl Hub {
             asks_to_clear: false,
         };
         hub.read_bots();
-        // The real game is only touched when the user asks for it
-        if hub.settings.game == GameChoice::Simulated {
-            hub.look_for_clients();
-        }
+        hub.look_for_clients();
         (hub, received)
     }
 
@@ -485,7 +482,7 @@ impl Hub {
         self.read_progress();
     }
 
-    pub fn look_for_clients(&mut self) {
+    fn look_for_clients(&mut self) {
         if !self.is_looking {
             self.is_looking = true;
             let game = self.settings.game;
@@ -493,12 +490,9 @@ impl Hub {
         }
     }
 
-    /// To be called every few seconds. The real game is not looked at on its own, except while a bot plays on it: one that
-    /// waits would not notice that its client is gone.
+    /// To be called every few seconds. Finds games that were started or closed, and other characters.
     pub fn tick(&mut self) {
-        if self.settings.game == GameChoice::Simulated || self.is_anything_running() {
-            self.look_for_clients();
-        }
+        self.look_for_clients();
     }
 
     /// Clients that are gone stay in the list as long as there is something to read about them.
@@ -548,8 +542,7 @@ impl Hub {
             Some(Err(error)) => Some(format!("Looking for clients failed: {error}")),
             _ if !self.clients.is_empty() => None,
             Some(Ok(())) => Some("No game client is running.".into()),
-            None if self.is_looking => Some("Looking for clients...".into()),
-            None => Some("Nothing was read from the game yet. Press \"Refresh\".".into()),
+            None => Some("Looking for clients...".into()),
         }
     }
 
