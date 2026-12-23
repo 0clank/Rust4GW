@@ -3,14 +3,14 @@
 	"version": 1,
 	"name": "Skrees",
 	"category": "Farms",
-	"description": "Kills the skrees in Forum Highlands. Needs the quest Desperate Measures: without it, there are no skrees. For best results have 16 in Expertise, 12 in Shadow Arts, a shield with 30 health and 10 armor against piercing damage, a sword with 5 energy and either 7 armor against physical damage or 20% longer enchantments, Sentry's or Blessed insignias on all armor, and a rune of superior Vigor. Needs a ranger and a paragon hero.",
+	"description": "Kills the skrees in Forum Highlands. Needs the quest Desperate Measures: without it, there are no skrees. Needs a ranger and a paragon hero.",
 	"duration": 2,
 	"max_duration": 6,
 	"free_slots": 10,
 	"start": "TIHARK_ORCHARD",
 	"mode": "hard",
 	"player": [
-		{"profession": "ranger", "build": "OgcTcZ88Z6AiV8uMuE4Q4A3BBCA", "equipment": "Sword and shield"}
+		{"profession": "ranger", "build": "OgcTcZ88Z6AiV8uMuE4Q4A3BBCA", "equipment": {"items": [{"item": "sword", "energy": 5, "armor_against": {"physical damage": 7}}, {"item": "shield", "health": 30, "armor_against": {"piercing damage": 10}}], "insignias": "Blessed", "runes": ["Superior Expertise", "Superior Vigor"], "ranks": {"Expertise": 16, "Shadow Arts": 12}, "note": "20% longer enchantments on the sword are as good as the armor, and Sentry's insignias as Blessed"}}
 	],
 	"party": {
 		"team": "bot",

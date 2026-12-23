@@ -3,7 +3,7 @@
 	"version": 1,
 	"name": "Raptors",
 	"category": "Farms",
-	"description": "Kills the raptors in the cave of Riven Earth with one strike, for their loot and points of the Asura title. For best results have 12 in Curses, 12 or more in Tactics, 9 or more in Swordsmanship (enough for your sword), a tactics shield with 10 armor against piercing damage, a sword of Shelter, Knight's insignias on all armor, and runes of superior Vigor and superior Absorption. The hero should have 16 in Command, 10 in Restoration Magic and the rest in Leadership. Instead of General Morgahn, any other paragon will do.",
+	"description": "Kills the raptors in the cave of Riven Earth with one strike, for their loot and points of the Asura title. The hero should have 16 in Command, 10 in Restoration Magic and the rest in Leadership. Instead of General Morgahn, any other paragon will do.",
 	"duration": 1.33,
 	"max_duration": 6,
 	"free_slots": 5,
@@ -11,7 +11,7 @@
 	"mode": "hard",
 	"title": "asura",
 	"player": [
-		{"profession": "warrior", "build": "OQQUc4oQt6SWC0kqM5F9Fja7grFA", "equipment": "Sword and shield"}
+		{"profession": "warrior", "build": "OQQUc4oQt6SWC0kqM5F9Fja7grFA", "equipment": {"items": [{"item": "sword", "armor_against": {"physical damage": 7}, "mods": ["of Shelter"]}, {"item": "shield", "armor_against": {"piercing damage": 10}}], "insignias": "Knight's", "runes": ["Superior Vigor", "Superior Absorption"], "ranks": {"Curses": 12, "Tactics": 12, "Swordsmanship": 9}, "note": "More in Tactics is good too. Swordsmanship has to be enough for the sword. The shield has to be for Tactics"}}
 	],
 	"party": {
 		"team": "bot",

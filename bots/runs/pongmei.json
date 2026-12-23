@@ -3,14 +3,14 @@
 	"version": 1,
 	"name": "Pongmei",
 	"category": "Runs",
-	"description": "Runs through Pongmei Valley as a dervish and opens the chests on the way. Needs lockpicks. For best results have 16 in Mysticism, 12 in Shadow Arts, 3 in Deadly Arts, a shield with 30 or 45 health while enchanted or in a stance, a spear with 5 energy and 20% longer enchantments, Windwalker insignias on all armor, and a rune of superior Vigor. Any heroes will do: they do not fight, but Heart of Shadow can lead away from one who stands behind the player. In hard mode the Am Fah often end the run.",
+	"description": "Runs through Pongmei Valley as a dervish and opens the chests on the way. Needs lockpicks. Any heroes will do: they do not fight, but Heart of Shadow can lead away from one who stands behind the player. In hard mode the Am Fah often end the run.",
 	"duration": 4.33,
 	"max_duration": 15,
 	"free_slots": 5,
 	"start": "BOREAS_SEABED",
 	"mode": "user",
 	"player": [
-		{"profession": "dervish", "build": "Ogej4NfMLT3ljbHY4OIQ0k8I6MA", "equipment": "Spear and shield"}
+		{"profession": "dervish", "build": "Ogej4NfMLT3ljbHY4OIQ0k8I6MA", "equipment": {"items": [{"item": "spear", "energy": 5, "longer_enchantments": 20}, {"item": "shield", "enchanted_health": 45}], "insignias": "Windwalker", "runes": ["Superior Mysticism", "Superior Vigor"], "ranks": {"Mysticism": 16, "Shadow Arts": 12, "Deadly Arts": 3}, "note": "A shield with 30 health, or 45 in a stance, is as good"}}
 	],
 	"party": {
 		"team": "bot",
