@@ -363,7 +363,7 @@ mod tests {
         let sim = Scenario::new(map).start();
         let error = talk(&play(&sim), &near(2_000.0), &[DialogId(0x84)]).unwrap_err();
         assert!(why(error).contains("does not get to the NPC"));
-        assert_eq!(answers(&sim), []);
+        assert_eq!(answers(&sim), Vec::<u32>::new());
         assert!(play(&sim).now() < ms(60_000));
     }
 
@@ -445,6 +445,6 @@ mod tests {
         let near = Position::new(1_000.0, 0.0);
         let error = take_blessing(&play(&sim), near, Faction::Luxon).unwrap_err();
         assert!(error.is_passing());
-        assert_eq!(answers(&sim), []);
+        assert_eq!(answers(&sim), Vec::<u32>::new());
     }
 }
