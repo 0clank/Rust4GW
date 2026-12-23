@@ -115,7 +115,7 @@ Work that needs no game may go on while a gate is open. Work that depends on it 
 5. If they pass, update `docs/STATUS.md`, commit, and start what has become possible. If not, send the errors back to the agent.
 6. At a gate, stop what depends on it and give the user the steps for the test.
 
-There is no separate review, pull request or release step for now. The checks in step 4 decide.
+There is no separate review or pull request for now. The checks in step 4 decide. A release is a tag: see `release.md`.
 
 Work that is quicker to do than to explain, do yourself.
 

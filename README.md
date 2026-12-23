@@ -18,7 +18,13 @@ Nothing can be used yet. See [docs/STATUS.md](docs/STATUS.md) for what is built.
 | [docs/bot-example.json](docs/bot-example.json) | One JSON with every field and action |
 | [docs/mcp.md](docs/mcp.md) | The MCP server, with which an AI looks at runs, bots and builds |
 | [docs/recordings.md](docs/recordings.md) | Recording runs, and saving the skills of the game |
+| [docs/release.md](docs/release.md) | How a version is released, and what is in the zip |
 | [docs/orchestrator.md](docs/orchestrator.md) | Work packages, test gates, how the port is run |
+
+## Download
+
+The zip of each version is on the [releases page](https://github.com/0clank/Rust4GW/releases), for Windows with 64 bit. Unpack it
+anywhere and start `rust4gw.exe`. Python is in it, nothing has to be installed.
 
 ## Get the code
 
