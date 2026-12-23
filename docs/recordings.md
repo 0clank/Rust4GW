@@ -19,18 +19,23 @@ A file has one JSON object for each line. `t` is the time in milliseconds since 
 | `start` | Bot and file, and `clock`: milliseconds since 1970, to lay the recordings of several clients next to each other |
 | `map` | Name, and whether it is an explorable area. Agents have new numbers after it |
 | `party` | The player and the own heroes with professions, attributes and skills. Again whenever something of it changes |
-| `seen`, `gone` | Somebody comes into sight or leaves it: side, model, level, profession |
-| `places` | Those who changed: `a` agent, `x`, `y`, `hp` and `en` in percent, `fx` effect bits, `kd` knocked down |
+| `seen`, `gone` | Somebody comes into sight or leaves it: side, model, level, professions |
+| `stats` | Whenever one changes: maximum health and energy, seconds between two attacks, what that is multiplied with, weapon, regeneration. 0 is not known yet |
+| `places` | Those who changed: `a` agent, `x`, `y`, `hp` and `en` in percent, `fx` effect bits, `kd` knocked down, `h` points of health, `v` speed, `r` direction in degrees, `p` level of the ground, `f` fights |
+| `moves` | Somebody who fights, or one of the party, changes the state or animation of the body, such as for an attack |
+| `worn` | Once on each map: what the player wears, with the bytes for damage and armor |
+| `morale` | Death penalty or bonus of a member of the party |
 | `casts` | Somebody begins to use a skill |
 | `recharges` | A skill of the party has been used and recharges |
-| `effect` | An effect on somebody of the party begins or ends |
+| `effect` | An effect on somebody of the party begins or ends, and how long it lasts in all |
 | `target`, `died`, `revived` | |
 | `step`, `message`, `dialog`, `user` | What the bot reports |
 | `end` | Why the run has failed, or `null` |
 
-The party is written up to 5 times in a second, all others once. In outposts only the own party is recorded.
+The party is written up to 5 times in a second, and so is everybody who fights or is within 1500 of the player. All others
+once. In outposts only the own party is recorded.
 
-Not in it: damage numbers, what blocks or misses, casts shorter than 0.2 s, skills without casting time of foes, adrenaline
+Not in it: what a foe aims at (its direction gives a hint), damage numbers, what blocks or misses, casts shorter than 0.2 s, skills without casting time of foes, adrenaline
 skills without recharge, dialogs and items picked up while the user plays by hand.
 
 How often a skill was used cannot be told from one kind of line. A skill without recharge has no `recharges`, and one without
@@ -38,6 +43,31 @@ casting time mostly has no `casts`. In a real run Death Blossom had 20 `casts` a
 the overview shows both numbers. A foe with `died` at the same `t` as its `seen` was dead before, and is no kill.
 
 The energy of heroes of other players cannot be read. For several accounts, record each client.
+
+## Maps and foes
+
+After each recorded run, the window and `mcp record` add what the run tells to the folder `world`. It grows with every run:
+
+| File | Content |
+|---|---|
+| `world/maps/239 Wajjun Bazaar.json`, one for each map | Each place where a foe was first seen: kind, position, direction, group, and the way it walked until a fight began. `seen` and `of` say in how many visits it was there, of those that came close |
+| `world/foes.json` | Each kind of foe, with its own numbers for each map, mode and level, because the same foe can be stronger elsewhere: maximum health, attack time, speed in a fight and on patrol, the distance at which it notices the party, and its skills with how often and how soon again |
+| `world/party.json` | Each build that was played, of the player and the heroes: attributes without and with runes, health, energy, armor pieces, weapons, upgrades and titles |
+| `world/levels.json` | What the wiki says about each level: health, armor and damage. Written by hand, the program only reads it |
+
+`cargo run -p mcp --release -- world` adds all recordings that are not in yet, also old ones, and shows what is known and what is
+missing for each foe. The game does not have to run.
+
+- Each value has a count of how often it was seen, because slowed, hasted or weakened foes show other ones.
+- `known` in the files of maps and foes is for what other sources say, such as the wiki. The program never changes it. A foe
+  gets its name from there if map, profession and level fit only one entry. Such numbers are where to start, measured ones win:
+  the report shows both.
+- Recordings from before 2026-12-23 have no health and no attack times. Of speeds, only that of patrols can be worked out from
+  the places.
+- No names of players and no times are in these files, so they can go into the repository.
+- Groups are a guess: foes that stand within 400 of each other. A patrol has only the part that was seen.
+- Of the most health of a foe, the game knows nothing until the foe was hurt.
+- Several clients on the same map at the same time count as several visits.
 
 ## Save the skills
 
