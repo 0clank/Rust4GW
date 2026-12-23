@@ -639,6 +639,7 @@ dependencies = [
  "gw-engine",
  "gw-json",
  "gw-python",
+ "gw-record",
  "gw-sim",
  "jiff",
  "md-5",
@@ -2198,6 +2199,17 @@ dependencies = [
  "gw-json",
  "gw-sim",
  "pyo3",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "gw-record"
+version = "0.1.0"
+dependencies = [
+ "gw-core",
+ "gw-data",
+ "gw-sim",
  "serde",
  "serde_json",
 ]
@@ -4244,6 +4256,16 @@ dependencies = [
  "once_cell",
  "smallvec",
  "yoke",
+]
+
+[[package]]
+name = "record"
+version = "0.1.0"
+dependencies = [
+ "gw-api",
+ "gw-core",
+ "gw-record",
+ "jiff",
 ]
 
 [[package]]
