@@ -954,6 +954,14 @@ fn vaettirs_are_killed_again_and_again_until_the_bags_are_full() {
 }
 
 #[test]
+fn vaettirs_leave_out_the_blessing_once_the_title_is_complete() {
+    let sim = play_farm("vaettirs", vaettirs().title(TitleId(41), 160_000));
+    assert_eq!(is_dead(&sim), 13);
+    let answered = |entry: &Entry| matches!(entry.what, Happened::Answered { .. });
+    assert!(!sim.log().iter().any(answered));
+}
+
+#[test]
 fn vaettirs_shadow_form_never_ends_while_foes_are_near() {
     let sim = play_farm("vaettirs", vaettirs());
     let arrived = |entry: &Entry| entry.what == Happened::Arrived(JAGA_MORAINE);
