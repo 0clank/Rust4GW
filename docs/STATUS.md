@@ -13,10 +13,16 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 | B5 Simulated game | merged | `main` | |
 | B6 Window | merged | `main` | |
 | C1 Attach and read | merged | `main` | gate 1 |
-| C2 Hook and first commands | running | | gate 2 |
-| D1 Travel, NPCs, vanquish state | waiting | | gate 2, B3, B5 |
+| C2 Hook and first commands | merged, not tried in the game | `main` | gate 2 |
+| D1 Travel, NPCs, vanquish state | merged, not tried in the game | `main` | gate 3 |
 | D2 Moving and fighting | merged | `main` | |
-| D3 Mount Qinkai | waiting | | B4, D1, D2 |
+| D3a The seven vanquishes as JSON | merged | `main` | |
+| D3b Player for JSON bots | running | | gate 3 |
+| E1 Pathfinding | running | | |
+| E2 Teams and builds | waiting | | interfaces |
+| E3 Items, loot, storage | waiting | | interfaces |
+| E4 Campaign steps | waiting | | D3b, E1, E3 |
+| P1 Python module | waiting | | D3b |
 
 ## Gates
 
@@ -93,6 +99,23 @@ Still open:
 
 This needs the user's PC: a session in the cloud cannot test it.
 
+## Gate 2: how to test
+
+Only the user does this, on a character that may lose a fight, without AutoIt on that client. First in an outpost, then in an
+explorable area:
+
+```powershell
+cargo run -p gw-api --example first_commands -- --check
+cargo run -p gw-api --example first_commands -- --step
+cargo run -p gw-api --example first_commands -- --target
+cargo run -p gw-api --example first_commands -- --skill 1
+cargo run -p gw-api --example first_commands -- --repeat 30
+```
+
+`--check` changes nothing. It must say "Main loop: as expected". If not, stop there and send the output. Everything after it puts
+code into the running game. Start the program again in the middle of the last one, and change the map a few times.
+Send back the output (it holds no names) and whether the game stayed stable.
+
 ## Only the game can show
 
 For gate 1:
@@ -109,6 +132,19 @@ For later gates, `gw-sim` assumes these:
 - A skill used out of range makes the player walk to the target first.
 - The vanquish counts are 0 in normal mode. So check hard mode too, or a run in normal mode looks finished (D1).
 - A party whose only way to revive is a Resurrection Signet counts as wiped for the bot but not for the game (D2).
+
+For gate 2:
+
+- Whether MainStart holds `8B EC D9 45 08`, whether the five injected functions take their arguments as the original assumes,
+  and whether stopping the threads for the moment of the change works.
+- Which maps throw commands away. Talking and dialogs cannot be checked by reading: a lost one goes unnoticed.
+
+For gate 3:
+
+- Whether the push through the exit works at the real portal, and the shrine of Mount Qinkai is in sight from the entry.
+- Whether the dialogs of the blessing are still right. The character must carry 150 gold.
+- Whether the defeated state is set after resigning.
+- Whether a cast is seen as finished, attack times fit, and hero agents stay readable when far away.
 
 ## Open questions
 

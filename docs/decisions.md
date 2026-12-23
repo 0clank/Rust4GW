@@ -57,3 +57,8 @@ Decisions by Claude can be changed by the user at any time.
 | 42 | 2026-12-23 | `gw-engine` says how a walk or fight ended (`Ended`): done, time limit, map changed, party wiped. The original counts all as success | A time limit is visible without changing what the bot does | Claude |
 | 43 | 2026-12-23 | Hard mode is set with the packet, not the `SetDifficulty` function | The original does the same, and the pattern is not found in the current game | Claude |
 | 44 | 2026-12-23 | The window refuses to start bots on the real game until the commands were tried there | A bot must not be the first test of injected code | Claude |
+| 45 | 2026-12-23 | The five bytes at MainStart are changed while all threads of the game are paused, and only if none stands inside them. The right to write is asked for by the first command, not when a client is opened | The original changes them while the game runs, which can crash it. A client that is only read is never changed | Claude |
+| 46 | 2026-12-23 | Travel, exits, talks and resigning have time limits and more tries than the original, and NPCs must be near the given point | The original waits for ever if there is no NPC or a portal does not open | Claude |
+| 47 | 2026-12-23 | Being in a mission with the map ID of its outpost does not count as being in the outpost | The original does nothing then and stays in the mission | Claude |
+| 48 | 2026-12-23 | An area counts as vanquished only in hard mode, with at least one kill and no foes left | Counts are 0 in normal mode and could be 0 right after entering | Claude |
+| 49 | 2026-12-23 | The vanquish files are made by `gw-tools vanquishes` from the AutoIt files | No point is typed by hand | Claude |
