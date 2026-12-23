@@ -26,6 +26,7 @@ mod gemstones;
 mod ldoa;
 mod missions;
 mod runs;
+mod soo;
 mod spirit_slaves;
 mod zodiac;
 

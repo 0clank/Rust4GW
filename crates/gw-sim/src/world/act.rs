@@ -528,11 +528,19 @@ impl World {
                 _ => Vec::new(),
             };
             let at = unit.agent.position;
+            // SoO.au3: PickUpTorch "again in case of death"
+            let bundle = unit.bundle.take();
+            if bundle.is_some() {
+                unit.agent.weapon_type = 1;
+            }
             self.worsen_morale(index);
             self.happened(Happened::Died(id));
             let me = self.units[0].id();
             for stuff in drops {
                 self.drop_stuff(at, stuff, Some(me));
+            }
+            if let Some(bundle) = bundle {
+                self.drop_stuff(at, bundle, None);
             }
         }
         self.units

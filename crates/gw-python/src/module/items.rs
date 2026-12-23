@@ -39,6 +39,17 @@ pub(super) fn exceptions(leave: Vec<Rarity>, also: Vec<Item>) -> Exceptions {
     }
 }
 
+/// As for all consumables: the run goes on if one cannot be used.
+fn go_on_without(play: &Play, used: gw_core::Result<bool>) -> gw_core::Result<bool> {
+    match used {
+        Err(error @ (Error::Failed(_) | Error::CommandLost(_))) => {
+            play.session.warn(error.to_string());
+            Ok(false)
+        }
+        result => result,
+    }
+}
+
 /// Items in the bags and on the ground, and chests.
 #[pymodule(submodule)]
 pub mod items {
@@ -97,16 +108,20 @@ pub mod items {
     /// somebody still has one.
     #[pyfunction]
     fn raise_morale() -> PyResult<bool> {
-        with(
-            |play| match play.consumables.borrow().raise_morale(&play.session) {
-                // As for all consumables: the run goes on without them
-                Err(error @ (Error::Failed(_) | Error::CommandLost(_))) => {
-                    play.session.warn(error.to_string());
-                    Ok(false)
-                }
-                result => result,
-            },
-        )
+        with(|play| {
+            let result = play.consumables.borrow().raise_morale(&play.session);
+            go_on_without(play, result)
+        })
+    }
+
+    /// Uses a Powerstone of Courage, which revives the party and takes away its death penalty, if `use` has `morale` and the
+    /// user permits it. False if not, if there is none, or if nothing came of it.
+    #[pyfunction]
+    fn use_powerstone() -> PyResult<bool> {
+        with(|play| {
+            let result = play.consumables.borrow().use_powerstone(&play.session);
+            go_on_without(play, result)
+        })
     }
 
     /// Picks up the keys in sight, whatever the user's loot settings say. Whether the character carries one then that is no
@@ -116,10 +131,12 @@ pub mod items {
         with(|play| farm::pick_up_dungeon_keys(&play.session))
     }
 
-    /// Goes to the lever, door or anything else nearest to a point, and uses it. Raises Error if nothing is there.
+    /// Goes to the lever, door or anything else nearest to a point, and uses it `times` times, a second apart. Raises Error if
+    /// nothing is there.
     #[pyfunction]
-    fn use_object(at: Point) -> PyResult<()> {
-        with(|play| farm::use_object(&play.session, at.0))
+    #[pyo3(signature = (at, times = 1))]
+    fn use_object(at: Point, times: u32) -> PyResult<()> {
+        with(|play| farm::use_object(&play.session, at.0, times))
     }
 
     /// Puts down what the player carries in both hands. Raises CommandLost if it still seems to carry something.
