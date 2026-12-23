@@ -69,6 +69,8 @@ pub(crate) struct Fighter<'a> {
     // GWA2.au3: CallTargetOnce
     called: Option<AgentId>,
     around: Around,
+    /// Ends the fight early, although there are foes left.
+    is_over: Option<&'a dyn Fn(&View) -> bool>,
 }
 
 impl<'a> Fighter<'a> {
@@ -78,7 +80,15 @@ impl<'a> Fighter<'a> {
             options,
             called: None,
             around: Around::new(watch.session),
+            is_over: None,
         }
+    }
+
+    /// Also ends the fight, as done, once this is true. Asked after each skill.
+    // Utils.au3: abortCondition of KillFoesInArea and UseSkillSequentially
+    pub fn until(mut self, is_over: &'a dyn Fn(&View) -> bool) -> Self {
+        self.is_over = Some(is_over);
+        self
     }
 
     pub fn kill_foes(&mut self, leash: Option<Leash>) -> watch::Result<Ended> {
@@ -119,6 +129,9 @@ impl<'a> Fighter<'a> {
             }
             if watch.read(|| is_wiped(session, &view))? {
                 return Err(Error::PartyWiped.into());
+            }
+            if self.is_over.is_some_and(|is_over| is_over(&view)) {
+                break;
             }
         }
 
@@ -174,6 +187,11 @@ impl<'a> Fighter<'a> {
             target = self.current_target()?;
             is_chosen = true;
             if watch.me()?.is_dead() {
+                return Ok(());
+            }
+            if let Some(is_over) = self.is_over
+                && is_over(&watch.look()?)
+            {
                 return Ok(());
             }
             if let Some(foe) = &target

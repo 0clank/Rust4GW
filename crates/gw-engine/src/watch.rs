@@ -53,7 +53,7 @@ impl View {
 /// A session, and the map on which the walk or fight began.
 pub(crate) struct Watch<'a> {
     pub session: &'a Session<'a>,
-    map: MapId,
+    pub map: MapId,
 }
 
 impl<'a> Watch<'a> {
