@@ -6,14 +6,8 @@
     "model": null,
     "profession": "warrior",
     "levels": [
-      [
-        7,
-        23
-      ],
-      [
-        14,
-        24
-      ]
+      [7, 23],
+      [14, 24]
     ],
     "maps": [
       "Fahranur, The First City",
