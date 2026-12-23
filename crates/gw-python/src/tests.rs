@@ -18,6 +18,7 @@ use gw_sim::*;
 use crate::play::play;
 use crate::simulated::{self, AUGURY_ROCK, PROPHETS_PATH};
 
+mod challenge;
 mod commendations;
 mod farms;
 mod fow;
