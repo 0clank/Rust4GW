@@ -202,6 +202,27 @@ pub mod npc {
         with(|play| gw_api::npc::answer(&play.session, &dialogs))
     }
 
+    /// From now on `offers` tells what NPCs offer. To be called before talking to them. Raises Error if that cannot be read.
+    #[pyfunction]
+    fn watch_dialogs() -> PyResult<()> {
+        with(|play| play.session.send(Command::WatchDialogs))
+    }
+
+    /// The answers that the open dialog offers now, each with its number and its text. The text is None if it is not known, and
+    /// the list is empty without a dialog. Raises Error without `watch_dialogs`.
+    #[pyfunction]
+    fn offers() -> PyResult<Vec<(u32, Option<String>)>> {
+        with(|play| {
+            let window = read(&play.session, |session| session.dialog())?;
+            let window = window.ok_or_else(|| {
+                let why = "what NPCs offer is only known after gw.npc.watch_dialogs()";
+                gw_core::Error::Failed(why.into())
+            })?;
+            let offers = window.offers.into_iter();
+            Ok(offers.map(|offer| (offer.id.0, offer.text)).collect())
+        })
+    }
+
     /// Takes the blessing for a title such as "norn" or "asura" from the NPC near this point. False if the title has 160,000
     /// points: then it does nothing.
     #[pyfunction]
