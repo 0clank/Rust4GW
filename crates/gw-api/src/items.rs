@@ -16,6 +16,7 @@ use crate::structures::Raw;
 const MOST_SLOTS: u32 = 100;
 const MOST_ITEMS: u32 = 0x10000;
 const MOST_MODS: u32 = 1_000;
+const MOST_WARES: u32 = 1_000;
 const MOST_EFFECTS: u32 = 1_000;
 
 // GWA2_Assembly.au3: $BAG_STRUCT_TEMPLATE
@@ -30,16 +31,21 @@ mod bag {
 mod item {
     pub const ID: usize = 0;
     pub const AGENT_ID: usize = 4;
+    pub const BAG: usize = 12;
     pub const MOD_STRUCT: usize = 16;
     pub const MOD_STRUCT_SIZE: usize = 20;
+    pub const CUSTOMIZED: usize = 24;
     pub const TYPE: usize = 32;
     pub const DYE_COLOR: usize = 34;
+    pub const VALUE: usize = 36;
     pub const INTERACTION: usize = 40;
     pub const MODEL_ID: usize = 44;
     pub const NAME_STRING: usize = 56;
+    pub const IS_MATERIAL_SALVAGEABLE: usize = 74;
     pub const QUANTITY: usize = 76;
+    pub const EQUIPPED: usize = 78;
     /// Up to the last field used.
-    pub const SIZE_USED: usize = QUANTITY + 2;
+    pub const SIZE_USED: usize = EQUIPPED + 1;
 }
 
 // GWA2_Assembly.au3: $EFFECT_STRUCT_TEMPLATE
@@ -124,6 +130,10 @@ impl<M: Memory> GameClient<M> {
         result.dye = u32::from(raw.u16(item::DYE_COLOR));
         result.interaction = raw.u32(item::INTERACTION);
         result.quantity = u32::from(raw.u16(item::QUANTITY));
+        result.value = u32::from(raw.u16(item::VALUE));
+        result.equipped = u32::from(raw.u8(item::EQUIPPED));
+        result.is_customised = raw.u32(item::CUSTOMIZED) != 0;
+        result.has_materials = raw.u8(item::IS_MATERIAL_SALVAGEABLE) != 0;
         // GWA2.au3: GetRarity
         let name = raw.u32(item::NAME_STRING);
         if name != 0 {
@@ -142,41 +152,96 @@ impl<M: Memory> GameClient<M> {
         Ok(result)
     }
 
-    // GWA2.au3: GetItemByAgentID, GetItemByFilter
+    /// The first of all items that fits, whether in a bag, on the ground or at a trader. What cannot be read is passed over.
+    // GWA2.au3: GetItemByFilter
+    fn find_item(
+        &self,
+        fits: impl Fn(&Raw<{ item::SIZE_USED }>) -> bool,
+    ) -> MemoryResult<Option<Item>> {
+        let count = self.read_chain(&[0, 0x18, 0x40, 0xC0])?;
+        let array = self.read_chain(&[0, 0x18, 0x40, 0xB8])?;
+        if count == 0 || array == 0 {
+            return Ok(None);
+        }
+        let count = at_most(count, MOST_ITEMS, array)?;
+        // The place of ID 0 is never used
+        let mut pointers = vec![0; 4 * count as usize];
+        self.memory.read(array.wrapping_add(4), &mut pointers)?;
+        for pointer in pointers.as_chunks::<4>().0 {
+            let pointer = u32::from_le_bytes(*pointer);
+            if pointer == 0 {
+                continue;
+            }
+            match self.read_raw(pointer) {
+                Ok(raw) if fits(&raw) => return self.item_at(pointer).map(Some),
+                Err(MemoryError::ProcessClosed) => return Err(MemoryError::ProcessClosed),
+                // Another item, or a bad one
+                _ => {}
+            }
+        }
+        Ok(None)
+    }
+
+    // GWA2.au3: GetItemByAgentID
     pub(crate) fn read_item_on_ground(&self, agent: AgentId) -> Result<Option<Item>> {
         self.check_loaded()?;
-        let read = || -> MemoryResult<_> {
-            let count = self.read_chain(&[0, 0x18, 0x40, 0xC0])?;
-            let array = self.read_chain(&[0, 0x18, 0x40, 0xB8])?;
-            if count == 0 || array == 0 {
-                return Ok(None);
-            }
-            let count = at_most(count, MOST_ITEMS, array)?;
-            // The place of ID 0 is never used
-            let mut pointers = vec![0; 4 * count as usize];
-            self.memory.read(array.wrapping_add(4), &mut pointers)?;
-            for pointer in pointers.as_chunks::<4>().0 {
-                let pointer = u32::from_le_bytes(*pointer);
-                if pointer == 0 {
-                    continue;
-                }
-                match self
-                    .memory
-                    .read_u32(pointer.wrapping_add(item::AGENT_ID as u32))
-                {
-                    Ok(id) if id == agent.0 => return self.item_at(pointer).map(Some),
-                    Err(MemoryError::ProcessClosed) => return Err(MemoryError::ProcessClosed),
-                    // Another item, or a bad one
-                    _ => {}
-                }
-            }
-            Ok(None)
-        };
         // Items that are not on the ground have no agent either
         if agent.0 == 0 {
             return Ok(None);
         }
-        read().map_err(unreadable(format!("the item of agent {agent}")))
+        self.find_item(|raw| raw.u32(item::AGENT_ID) == agent.0)
+            .map_err(unreadable(format!("the item of agent {agent}")))
+    }
+
+    /// The items a trader has are in no bag and not on the ground.
+    // GWA2.au3: TraderRequest
+    pub(crate) fn read_trader_ware(&self, model: ModelId) -> Result<Option<Item>> {
+        self.check_loaded()?;
+        self.find_item(|raw| {
+            raw.u32(item::MODEL_ID) == model.0
+                && raw.u32(item::BAG) == 0
+                && raw.u32(item::AGENT_ID) == 0
+        })
+        .map_err(unreadable("the wares of the trader"))
+    }
+
+    // GWA2.au3: GetMerchantItemsBase, GetMerchantItemsSize, GetMerchantItemPtrByModelID
+    pub(crate) fn read_wares(&self) -> Result<Vec<Item>> {
+        self.check_loaded()?;
+        let read = || -> MemoryResult<_> {
+            let base = self.read_chain(&[0, 0x18, 0x2C, 0x24])?;
+            let count = self.read_chain(&[0, 0x18, 0x2C, 0x28])?;
+            if base == 0 || count == 0 {
+                return Ok(Vec::new());
+            }
+            let mut ids = vec![0; 4 * at_most(count, MOST_WARES, base)? as usize];
+            self.memory.read(base, &mut ids)?;
+            let mut wares = Vec::new();
+            for id in ids.as_chunks::<4>().0 {
+                let id = at_most(u32::from_le_bytes(*id), MOST_ITEMS, base)?;
+                if id == 0 {
+                    continue;
+                }
+                let item = self
+                    .read_chain(&[0, 0x18, 0x40, 0xB8, 4 * id])
+                    .and_then(|pointer| self.item_at(pointer));
+                match item {
+                    Ok(item) => wares.push(item),
+                    Err(MemoryError::ProcessClosed) => return Err(MemoryError::ProcessClosed),
+                    // One bad item is left out
+                    Err(_) => {}
+                }
+            }
+            Ok(wares)
+        };
+        read().map_err(unreadable("the wares of the merchant"))
+    }
+
+    // GWA2.au3: StartSalvageWithKit
+    pub(crate) fn read_salvage_session(&self) -> Result<u32> {
+        self.check_loaded()?;
+        let session = self.read_chain(&[0, 0x18, 0x2C, 0x690]);
+        session.map_err(unreadable("the number for the salvage"))
     }
 
     // GWA2.au3: GetGoldCharacter, GetGoldStorage
@@ -306,6 +371,11 @@ mod tests {
                 ("AgentID", item::AGENT_ID),
                 ("ModStruct", item::MOD_STRUCT),
                 ("ModStructSize", item::MOD_STRUCT_SIZE),
+                ("Bag", item::BAG),
+                ("Customized", item::CUSTOMIZED),
+                ("Value", item::VALUE),
+                ("IsMaterialSalvageable", item::IS_MATERIAL_SALVAGEABLE),
+                ("Equipped", item::EQUIPPED),
                 ("Type", item::TYPE),
                 ("DyeColor", item::DYE_COLOR),
                 ("Interaction", item::INTERACTION),
@@ -352,11 +422,15 @@ mod tests {
         number(&mut dye, 4, 0);
         number(&mut dye, 16, TEXTS + 0x10);
         number(&mut dye, 20, 2);
+        number(&mut dye, 24, 0);
         put(&mut dye, 32, [10, 0xEE, 12, 0]);
         number(&mut dye, 40, 0x80001);
         number(&mut dye, 44, 146);
         number(&mut dye, 56, TEXTS);
+        put(&mut dye, 36, 40u16.to_le_bytes());
+        put(&mut dye, 74, [1]);
         put(&mut dye, 76, 250u16.to_le_bytes());
+        put(&mut dye, 78, [3]);
         dye
     }
 
@@ -396,6 +470,10 @@ mod tests {
             interaction: 0x80001,
             quantity: 250,
             mods: vec![9, 1, 0x98, 0x27, 1, 2, 3, 4],
+            value: 40,
+            equipped: 3,
+            is_customised: false,
+            has_materials: true,
         };
         assert_eq!((read.index, read.id), (index, 77));
         assert_eq!(read.free, [1, 4]);
@@ -453,6 +531,50 @@ mod tests {
         assert_eq!((item.rarity, item.mods), (None, vec![]));
         assert_eq!(client.item_on_ground(AgentId(7)), Ok(None));
         assert_eq!(client.item_on_ground(AgentId(0)), Ok(None));
+    }
+
+    #[test]
+    fn wares_are_found_by_their_ids_and_not_mixed_up_with_items_in_bags() {
+        const WARES: u32 = 0x38_0000;
+        let game = with_inventory();
+        let client = game.client();
+        assert_eq!(client.wares(), Ok(vec![]));
+        assert_eq!(client.trader_ware(ModelId(146)), Ok(None));
+
+        // GWA2_Assembly.au3: $ITEM_STRUCT_TEMPLATE. Four items of one model: in a bag, on the ground, customised at the
+        // merchant, and one that cannot be read
+        let mut list = vec![0; 20];
+        for (id, bag, agent) in [(1, 0x99, 0), (2, 0, 5), (3, 0, 0)] {
+            let mut item = vec![0; 81];
+            number(&mut item, 0, id);
+            number(&mut item, 4, agent);
+            number(&mut item, 12, bag);
+            number(&mut item, 24, u32::from(id == 3));
+            number(&mut item, 44, 146);
+            game.add(ITEMS + 0x100 * id, &item);
+            number(&mut list, 4 * id as usize, ITEMS + 0x100 * id);
+        }
+        number(&mut list, 16, 0x6666_0000);
+        game.add(SLOTS, &list);
+        game.set(INVENTORY + 0xB8, SLOTS);
+        game.set(INVENTORY + 0xC0, 4);
+        let ware = client.trader_ware(ModelId(146)).unwrap().unwrap();
+        assert_eq!((ware.id, ware.is_customised), (ItemId(3), true));
+
+        // GWA2.au3: GetMerchantItemsBase, GetMerchantItemsSize. The list of a merchant: 3, nothing, 4, 1
+        let mut wares = vec![0; 16];
+        for (place, id) in [(0, 3), (2, 4), (3, 1)] {
+            number(&mut wares, 4 * place, id);
+        }
+        game.add(WARES, &wares);
+        game.set(FakeGame::WORLD + 0x24, WARES);
+        game.set(FakeGame::WORLD + 0x28, 4);
+        let ids: Vec<_> = client.wares().unwrap().iter().map(|ware| ware.id).collect();
+        assert_eq!(ids, [ItemId(3), ItemId(1)]);
+
+        game.set(FakeGame::INSTANCE_INFO + 4, 2);
+        assert_eq!(client.wares(), Err(Error::NotLoaded));
+        assert_eq!(client.trader_ware(ModelId(146)), Err(Error::NotLoaded));
     }
 
     #[test]

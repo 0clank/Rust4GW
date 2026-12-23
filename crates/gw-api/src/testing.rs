@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use gw_core::{AgentId, HeroId};
 use gw_memory::fake::FakeMemory;
-use gw_memory::inject::{CodeMemory, DialogAddresses, HookAddresses, Paused};
+use gw_memory::inject::{CodeMemory, DialogAddresses, HookAddresses, Paused, TradeAddresses};
 use gw_memory::process::Regions;
 use gw_memory::scan::ReadingAddresses;
 use gw_memory::{Memory, MemoryError};
@@ -39,7 +39,10 @@ impl FakeGame {
     const MODULE: u32 = 0x0040_0000;
     pub const MAIN_START: u32 = 0x0045_6700;
     /// The function that brings messages to the interface.
-    pub const UI_MESSAGE: u32 = 0x0050_9000;
+    pub const UI_MESSAGE: u32 = 0x0050_B000;
+    pub const TRADER_START: u32 = 0x0046_0000;
+    /// The last answer of a trader in the block: its number, item and price.
+    pub const QUOTE: u32 = FakeMemory::CODE + 0x1008;
     /// Begin of the queue in the code that is put into the game, 0x1100 behind the begin of the block.
     const QUEUE: u32 = FakeMemory::CODE + 0x1100;
 
@@ -74,6 +77,9 @@ impl FakeGame {
         // GWA2_Assembly.au3: AssemblerCreateMain. `mov ebp,esp` and `fld dword[ebp+8]`
         let main_loop = [0x8B, 0xEC, 0xD9, 0x45, 0x08];
         memory.memory.add(Self::MAIN_START, main_loop);
+        // GWA2_Assembly.au3: AssemblerCreateTrader. `mov ebx,dword[ebp+C]` and `mov esi,eax`
+        let trader = [0x8B, 0x5D, 0x0C, 0x8B, 0xF0];
+        memory.memory.add(Self::TRADER_START, trader);
         let game = Self { memory };
         for (address, value) in [
             (0x1000, Self::CONTEXT),
@@ -132,7 +138,7 @@ impl FakeGame {
             packet_location: Ok(0x00B0_0020).into(),
             packet_send: Ok(0x0050_1000).into(),
             use_skill: Ok(0x0050_2000).into(),
-            use_hero_skill: Ok(0x0050_8000).into(),
+            use_hero_skill: Ok(0x0050_D000).into(),
             change_target: Ok(0x0050_3000).into(),
             move_to: Ok(0x0050_4000).into(),
             action: Ok(0x0050_5000).into(),
@@ -141,7 +147,15 @@ impl FakeGame {
             decrease_attribute: Ok(0x0050_7000).into(),
             dialogs: DialogAddresses {
                 ui_message: Ok(Self::UI_MESSAGE).into(),
-                validate_async_decode_str: Ok(0x0050_A000).into(),
+                validate_async_decode_str: Ok(0x0050_C000).into(),
+            },
+            trade: TradeAddresses {
+                transaction: Ok(0x0050_8000).into(),
+                request_quote: Ok(0x0050_9000).into(),
+                salvage: Ok(0x0050_A000).into(),
+                salvage_global: Ok(0x00B0_0018).into(),
+                trader_start: Ok(Self::TRADER_START).into(),
+                trader_return: Ok(Self::TRADER_START + 5).into(),
             },
         };
         change(&mut for_commands);

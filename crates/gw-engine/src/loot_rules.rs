@@ -145,7 +145,7 @@ impl LootRules {
 
 // Utils-Storage.au3: IsConsumable, without the kinds that were asked before. No item is an everlasting tonic there, as the
 // list EL_TONIC_ARRAY is empty
-fn is_consumable(model: ModelId) -> bool {
+pub(crate) fn is_consumable(model: ModelId) -> bool {
     [
         &SWEETS,
         &TEAM_MORALE,
@@ -159,7 +159,7 @@ fn is_consumable(model: ModelId) -> bool {
 
 /// Such as `Gold`. `None` if it could not be read, or if it is one that the original does not know.
 // GWA2_ID_Items.au3: RARITY_NAMES
-fn rarity_name(item: &Item) -> Option<&'static str> {
+pub(crate) fn rarity_name(item: &Item) -> Option<&'static str> {
     const NAMES: [(&str, &str); 7] = [
         ("RARITY_WHITE", "White"),
         ("RARITY_GRAY", "Gray"),
@@ -177,7 +177,7 @@ fn rarity_name(item: &Item) -> Option<&'static str> {
 }
 
 // GWA2_ID_Items.au3: DYES_NAMES_ARRAY
-fn dye_name(item: &Item) -> Option<&'static str> {
+pub(crate) fn dye_name(item: &Item) -> Option<&'static str> {
     const NAMES: [(&str, &str); 12] = [
         ("BLUE_DYE", "Blue"),
         ("GREEN_DYE", "Green"),

@@ -130,6 +130,15 @@ impl Game for Clockwork {
     fn gold(&self) -> Result<Gold> {
         unused()
     }
+    fn wares(&self) -> Result<Vec<Item>> {
+        unused()
+    }
+    fn trader_ware(&self, _: ModelId) -> Result<Option<Item>> {
+        unused()
+    }
+    fn quote(&self) -> Result<Option<Quote>> {
+        unused()
+    }
     fn effects(&self, _: Member) -> Result<Vec<ActiveEffect>> {
         unused()
     }

@@ -1,7 +1,7 @@
 //! Which items the user wants to pick up, in the files that BotsHub uses too: `conf/loot/<name>.json`.
 //!
-//! These files are personal and never part of the repository. Only `Pick up items` is read: the rest is about storing and
-//! selling.
+//! These files are personal and never part of the repository. Only `Pick up items` is read here: the rest is about storing and
+//! selling, see [`inventory`](crate::inventory).
 
 use std::path::Path;
 use std::{fs, io};
@@ -36,10 +36,9 @@ pub enum LootError {
 /// Reads the file of the user. Without one, these are the defaults of the original.
 // BotsHub.au3: LoadLootConfiguration
 pub fn load(path: &Path) -> Result<LootRules, LootError> {
-    match fs::read_to_string(path) {
-        Ok(text) => read(&text),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => defaults(),
-        Err(error) => Err(error.into()),
+    match text_of(path)? {
+        Some(text) => read(&text),
+        None => defaults(),
     }
 }
 
@@ -49,15 +48,35 @@ pub fn defaults() -> Result<LootRules, LootError> {
 }
 
 fn read(text: &str) -> Result<LootRules, LootError> {
+    let settings = settings(text, &[SECTION])?.into_iter();
+    let below = SECTION.len() + 1;
+    Ok(LootRules::new(settings.map(|(name, is_ticked)| {
+        (name[below..].to_owned(), is_ticked)
+    })))
+}
+
+/// The text of a file, or `None` if there is no such file.
+pub(crate) fn text_of(path: &Path) -> Result<Option<String>, LootError> {
+    match fs::read_to_string(path) {
+        Ok(text) => Ok(Some(text)),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error.into()),
+    }
+}
+
+/// All settings of these sections, with dots between the levels. A section that is missing has none.
+pub(crate) fn settings(text: &str, sections: &[&str]) -> Result<Vec<(String, bool)>, LootError> {
     let file: Map<String, Value> =
         serde_json::from_str(text.strip_prefix('\u{feff}').unwrap_or(text))?;
     let mut settings = Vec::new();
-    match file.get(SECTION) {
-        None => {}
-        Some(Value::Object(section)) => flatten("", section, &mut settings)?,
-        Some(_) => return Err(LootError::WrongType(SECTION.to_owned())),
+    for name in sections {
+        match file.get(*name) {
+            None => {}
+            Some(Value::Object(section)) => flatten(name, section, &mut settings)?,
+            Some(_) => return Err(LootError::WrongType((*name).to_owned())),
+        }
     }
-    Ok(LootRules::new(settings))
+    Ok(settings)
 }
 
 fn flatten(
@@ -67,13 +86,13 @@ fn flatten(
 ) -> Result<(), LootError> {
     for (name, value) in section {
         match value {
-            Value::Object(inner) => flatten(&format!("{above}{name}."), inner, settings)?,
+            Value::Object(inner) => flatten(&format!("{above}.{name}"), inner, settings)?,
             Value::Bool(is_ticked) => {
                 let old = OLD_NAMES.iter().find(|(old, _)| old == name);
                 let name = old.map_or(name.as_str(), |(_, new)| new);
-                settings.push((format!("{above}{name}"), *is_ticked));
+                settings.push((format!("{above}.{name}"), *is_ticked));
             }
-            _ => return Err(LootError::WrongType(format!("{SECTION}.{above}{name}"))),
+            _ => return Err(LootError::WrongType(format!("{above}.{name}"))),
         }
     }
     Ok(())

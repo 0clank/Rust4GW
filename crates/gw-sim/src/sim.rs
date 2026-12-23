@@ -5,8 +5,8 @@ use std::time::{Duration, Instant};
 
 use gw_core::{
     ActiveEffect, Agent, AgentId, Bag, BagIndex, Build, Command, DialogWindow, Factions, Game,
-    Gold, Item, MapId, MapState, Member, Party, QuestId, Result, Skill, SkillId, Skillbar,
-    Vanquish, Walkable, WalkableMark,
+    Gold, Item, MapId, MapState, Member, ModelId, Party, QuestId, Quote, Result, Skill, SkillId,
+    Skillbar, Vanquish, Walkable, WalkableMark,
 };
 
 use crate::world::{Entry, Happened, World};
@@ -160,6 +160,18 @@ impl Game for Sim {
 
     fn gold(&self) -> Result<Gold> {
         self.lock().read_gold()
+    }
+
+    fn wares(&self) -> Result<Vec<Item>> {
+        self.lock().read_wares()
+    }
+
+    fn trader_ware(&self, model: ModelId) -> Result<Option<Item>> {
+        self.lock().read_trader_ware(model)
+    }
+
+    fn quote(&self) -> Result<Option<Quote>> {
+        self.lock().read_quote()
     }
 
     fn effects(&self, of: Member) -> Result<Vec<ActiveEffect>> {

@@ -4,7 +4,10 @@ use iced_x86::{
     CC_e, CC_ne, Decoder, DecoderOptions, Formatter, IntelFormatter, MemorySizeOptions, OpKind,
 };
 
-use super::game::{ADDRESSES, BLOCK, COUNTER, FakeGame, QUEUE, SAVED_INDEX, addresses};
+use super::game::{
+    ADDRESSES, BLOCK, COUNTER, FakeGame, QUEUE, QUOTE_ITEM, QUOTE_NUMBER, QUOTE_PRICE, SAVED_INDEX,
+    addresses,
+};
 use crate::inject::Hook;
 use crate::inject::code::{Places, assemble};
 
@@ -186,6 +189,160 @@ add esp,8
 ljmp CommandReturn
 ";
 
+/// From AssemblerCreateSellItemCommand, AssemblerCreateBuyItemCommand, AssemblerCreateRequestQuoteCommand,
+/// AssemblerCreateRequestQuoteSellCommand, AssemblerCreateTraderBuyCommand, AssemblerCreateTraderSellCommand,
+/// AssemblerCreateSalvageCommand and AssemblerCreateTrader. Where the original gives only `[eax]`, here is `dword[eax]`,
+/// and all digits are capital letters.
+const TRADE: &str = "
+CommandSellItem:
+push 0
+push 0
+push 0
+push dword[eax+C]
+add eax,4
+mov ecx,dword[eax]
+test ecx,ecx
+jz SellItemAll
+push eax
+jmp SellItemContinue
+SellItemAll:
+push 0
+SellItemContinue:
+add eax,4
+push eax
+push 1
+push 0
+push B
+call Transaction
+add esp,24
+ljmp CommandReturn
+CommandBuyItem:
+mov esi,eax
+add esi,10
+mov ecx,eax
+add ecx,4
+push ecx
+mov edx,eax
+add edx,8
+push edx
+push 1
+push 0
+push 0
+push 0
+push 0
+mov eax,dword[eax+C]
+push eax
+push 1
+call Transaction
+add esp,24
+ljmp CommandReturn
+CommandRequestQuote:
+mov dword[TraderCostID],0
+mov dword[TraderCostValue],0
+mov esi,eax
+add esi,4
+push esi
+push 1
+push 0
+push 0
+push 0
+push 0
+push 0
+push C
+mov ecx,0
+mov edx,2
+call RequestQuote
+add esp,20
+ljmp CommandReturn
+CommandRequestQuoteSell:
+mov dword[TraderCostID],0
+mov dword[TraderCostValue],0
+push 0
+push 0
+push 0
+add eax,4
+push eax
+push 1
+push 0
+push 0
+push D
+xor edx,edx
+call RequestQuote
+add esp,20
+ljmp CommandReturn
+CommandTraderBuy:
+push 0
+push TraderCostID
+push 1
+push 0
+push 0
+push 0
+push 0
+mov edx,dword[TraderCostValue]
+push edx
+push C
+mov ecx,C
+call Transaction
+add esp,24
+mov dword[TraderCostID],0
+mov dword[TraderCostValue],0
+ljmp CommandReturn
+CommandTraderSell:
+push 0
+push 0
+push 0
+push dword[TraderCostValue]
+push 0
+push TraderCostID
+push 1
+push 0
+push D
+mov ecx,D
+xor edx,edx
+call Transaction
+add esp,24
+mov dword[TraderCostID],0
+mov dword[TraderCostValue],0
+ljmp CommandReturn
+CommandSalvage:
+mov ebx,SalvageGlobal
+mov ecx,dword[eax+4]
+mov dword[ebx],ecx
+add ebx,4
+mov ecx,dword[eax+8]
+mov dword[ebx],ecx
+mov ebx,dword[eax+4]
+push ebx
+mov ebx,dword[eax+8]
+push ebx
+mov ebx,dword[eax+C]
+push ebx
+call Salvage
+add esp,C
+ljmp CommandReturn
+TraderProc:
+push eax
+mov eax,dword[ebx+28]
+mov eax,dword[eax]
+mov dword[TraderCostID],eax
+mov eax,dword[ebx+28]
+mov eax,dword[eax+4]
+mov dword[TraderCostValue],eax
+pop eax
+mov ebx,dword[ebp+C]
+mov esi,eax
+push eax
+mov eax,dword[TraderQuoteID]
+inc eax
+cmp eax,200
+jnz TraderSkipReset
+xor eax,eax
+TraderSkipReset:
+mov dword[TraderQuoteID],eax
+pop eax
+ljmp TraderReturn
+";
+
 /// Address and text of each instruction, in the notation of the original with all names as numbers.
 fn disassemble(code: &[u8], address: u32) -> Vec<(u32, String)> {
     let mut formatter = IntelFormatter::new();
@@ -234,6 +391,14 @@ fn original(listing: &str, code: &[(u32, String)], hook: &Hook) -> Vec<String> {
         ("QueueCounter", COUNTER),
         ("QueueBase", QUEUE),
         ("QueueSize", 0x40),
+        ("Transaction", ADDRESSES.transaction),
+        ("RequestQuote", ADDRESSES.request_quote),
+        ("Salvage", ADDRESSES.salvage),
+        ("SalvageGlobal", ADDRESSES.salvage_global),
+        ("TraderReturn", ADDRESSES.trader_return),
+        ("TraderQuoteID", QUOTE_NUMBER),
+        ("TraderCostID", QUOTE_ITEM),
+        ("TraderCostValue", QUOTE_PRICE),
     ];
     let mut lines = Vec::new();
     for line in listing.lines().filter(|line| !line.is_empty()) {
@@ -256,6 +421,15 @@ fn original(listing: &str, code: &[(u32, String)], hook: &Hook) -> Vec<String> {
     assert_eq!(address("CommandIncreaseAttribute"), raise);
     let lower = hook.handlers.decrease_attribute;
     assert_eq!(address("CommandDecreaseAttribute"), lower);
+    let trade = &hook.handlers.trade;
+    assert_eq!(address("CommandSellItem"), trade.sell);
+    assert_eq!(address("CommandBuyItem"), trade.buy);
+    assert_eq!(address("CommandRequestQuote"), trade.ask_to_buy);
+    assert_eq!(address("CommandRequestQuoteSell"), trade.ask_to_sell);
+    assert_eq!(address("CommandTraderBuy"), trade.buy_from_trader);
+    assert_eq!(address("CommandTraderSell"), trade.sell_to_trader);
+    assert_eq!(address("CommandSalvage"), trade.salvage);
+    assert_eq!(address("TraderProc"), trade.trader);
 
     lines
         .into_iter()
@@ -295,7 +469,7 @@ fn the_code_is_that_of_the_original() {
     let size = bytes.iter().rposition(|byte| *byte != 0).unwrap() + 1;
     // The last jump goes back, so its highest byte is FF and not cut off
     let code = disassemble(&bytes[..size], BLOCK + 0x20);
-    let expected = original(&format!("{MAIN}{HANDLERS}"), &code, &hook);
+    let expected = original(&format!("{MAIN}{HANDLERS}{TRADE}"), &code, &hook);
 
     let code: Vec<_> = code.into_iter().map(|(_, text)| text).collect();
     assert_eq!(code, expected);
@@ -320,12 +494,7 @@ fn the_bytes_at_both_ends_of_the_hook() {
 
 #[test]
 fn calls_and_jumps_reach_the_game_from_the_upper_half_of_memory() {
-    let places = Places {
-        code: 0xE000_0020,
-        saved_index: 0xE000_1000,
-        queue_counter: 0xE000_1004,
-        queue: 0xE000_1100,
-    };
+    let places = Places::of(0xE000_0000);
     let (code, _) = assemble(&places, &addresses()).unwrap();
     let mut targets: Vec<u32> =
         Decoder::with_ip(32, &code, u64::from(places.code), DecoderOptions::NONE)
@@ -335,9 +504,10 @@ fn calls_and_jumps_reach_the_game_from_the_upper_half_of_memory() {
             .filter(|target| *target < places.code)
             .collect();
     targets.sort_unstable();
-    // The end of the hook, then two handlers for packets, and the seven others
+    // The end of the hooks, two handlers for packets, the six others, then merchants, traders and salvage, and hero skills
     let expected = [
         0x0045_6705,
+        0x0046_0005,
         0x0050_1000,
         0x0050_1000,
         0x0050_2000,
@@ -347,6 +517,13 @@ fn calls_and_jumps_reach_the_game_from_the_upper_half_of_memory() {
         0x0050_6000,
         0x0050_7000,
         0x0050_8000,
+        0x0050_8000,
+        0x0050_8000,
+        0x0050_8000,
+        0x0050_9000,
+        0x0050_9000,
+        0x0050_A000,
+        0x0050_D000,
     ];
     assert_eq!(targets, expected);
 }

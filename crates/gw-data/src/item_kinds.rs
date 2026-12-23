@@ -3,6 +3,8 @@
 //! Some items share an ID, so a model can be of several kinds: a caller asks for them in the order of the original.
 // GWA2_ID_Items.au3: the arrays named above each list
 
+pub mod worth;
+
 use gw_core::ModelId;
 
 use crate::ITEMS;
