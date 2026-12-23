@@ -106,3 +106,8 @@ Decisions by Claude can be changed by the user at any time.
 | 91 | 2026-12-23 | Heroes in scripts are numbered by their place in the bot file. Orders to a hero that did not join do nothing | The numbers do not move when a hero is missing | Claude |
 | 92 | 2026-12-23 | Scripts that use `leave_outpost` end a run by resigning instead of travelling | The party then stands at the exit for the next run, as in the original | Claude |
 | 93 | 2026-12-23 | Waits without an end in the farms got limits: 20 s for forced skills and aggro, 30 s for energy and adrenaline, 60 s for Shadow Form | Every wait has a limit | Claude |
+| 94 | 2026-12-23 | `buy` names what the character carries afterwards and the most gold to spend. Each purchase is checked, and a purchase that is refused ends repeating | A second run must not buy twice, and gold is gone for good | Claude |
+| 95 | 2026-12-23 | Buy All splits its 120,000 gold as iron 48,000, bones 24,000, dust 48,000 | The original has no split. This is the ratio of its single buyers | Claude |
+| 96 | 2026-12-23 | Voltaic is only there for the user's own team, and Tunnels Custom is ported although its source calls it a prototype | The fixed team switches hero skills in the middle of a run, which the format cannot say | Claude |
+| 97 | 2026-12-23 | One run of Vaettirs is the way there and up to 10 rounds, and dying ends it | The original never leaves the area. Our scripts begin anew at the outpost | Claude |
+| 98 | 2026-12-23 | Farms that wait for foes or a quest that is missing fail with a message that names the quest | The original goes on without foes | Claude |
