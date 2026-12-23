@@ -4,7 +4,7 @@ use super::farms::{bot, is_dead};
 use super::*;
 
 /// Level ground from one corner to the other.
-fn plain(from: (f32, f32), to: (f32, f32)) -> Ground {
+pub fn plain(from: (f32, f32), to: (f32, f32)) -> Ground {
     let edge = |y| Edge {
         y,
         left: from.0,

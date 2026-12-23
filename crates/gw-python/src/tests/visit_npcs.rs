@@ -1,0 +1,139 @@
+//! The bot that vanquishes an area and opens the dialogs of its NPCs.
+
+use super::buyers::plain;
+use super::farms;
+use super::*;
+
+const TOWN: MapId = MapId(1);
+const ASK: DialogId = DialogId(0x90);
+const MORE: DialogId = DialogId(0x91);
+const OTHER: DialogId = DialogId(0x92);
+const RISKY: DialogId = DialogId(0x93);
+// 0x8QQQKK, see CampaignStoryQuestKind in CampaignStory.au3: ask, take, and take the reward
+const QUEST_ASK: DialogId = DialogId(0x83_3E03);
+const QUEST_TAKE: DialogId = DialogId(0x83_3E01);
+const QUEST_REWARD: DialogId = DialogId(0x83_3E07);
+
+/// Its notes are saved next to it.
+fn bot(folder: &Folder) -> PathBuf {
+    let from = farms::bot("utilities/visit_npcs");
+    let script = fs::read_to_string(from.with_extension("py")).unwrap();
+    folder.write("visit_npcs.py", &script);
+    folder.write("visit_npcs.json", &fs::read_to_string(from).unwrap())
+}
+
+fn town() -> Map {
+    Map::outpost(TOWN, at(0., 0.)).ground(plain((-500., -500.), (9_000., 1_500.)))
+}
+
+fn answers(sim: &Sim) -> Vec<DialogId> {
+    let commands = sim.commands();
+    let answers = commands.iter().filter_map(|(_, command)| match command {
+        Command::Dialog(id) => Some(*id),
+        _ => None,
+    });
+    answers.collect()
+}
+
+#[test]
+fn every_page_is_opened_once_and_what_could_do_harm_is_left_alone() {
+    let npc = Npc::at(1_000., 0.)
+        .says("What is it?")
+        .text(ASK, "Tell me about this place")
+        .answer(ASK, |world| {
+            world.say("Well.", &[(MORE, "And then?"), (RISKY, "Travel there")])
+        })
+        .answer(MORE, |world| world.say("Nothing.", &[]))
+        .text(OTHER, "Wer bist du?")
+        .answer(OTHER, |world| world.say("A guard.", &[]))
+        .text(QUEST_ASK, "The lost sword")
+        .answer(QUEST_ASK, |world| {
+            world.say("Find it.", &[(QUEST_TAKE, "Fine"), (QUEST_REWARD, "Fine")])
+        })
+        .text(RISKY, "Bring mich nach Löwenstein")
+        .answer(RISKY, |world| world.change_map(FIELD));
+    // Without a text nobody knows what it does
+    let silent = Npc::at(7_500., 500.).answer(RISKY, |world| world.change_map(FIELD));
+    let folder = Folder::new();
+    let map = town().npc(npc).npc(silent);
+    let sim = Scenario::new(map).map(field()).start();
+    let run = play_on(&bot(&folder), &sim);
+    assert_eq!(run.result, Ok(()), "{:?}", run.messages(Level::Warning));
+    let mut chosen = answers(&sim);
+    assert!(!chosen.contains(&RISKY), "{chosen:?}");
+    assert!(!chosen.contains(&QUEST_TAKE) && !chosen.contains(&QUEST_REWARD));
+    chosen.sort();
+    chosen.dedup();
+    assert_eq!(chosen, [ASK, MORE, OTHER, QUEST_ASK]);
+    let infos = run.messages(Level::Info).join("\n");
+    assert!(infos.contains("2 NPCs visited"), "{infos}");
+    assert_eq!(map_of(&sim), TOWN);
+}
+
+#[test]
+fn an_answer_that_travels_after_all_is_chosen_only_once() {
+    let folder = Folder::new();
+    let bot = bot(&folder);
+    let play = || {
+        let ferry = Npc::at(1_000., 0.)
+            .says("Hello")
+            .model(ModelId(5))
+            .text(ASK, "Hm")
+            .answer(ASK, |world| world.change_map(FIELD))
+            .text(OTHER, "And?")
+            .answer(OTHER, |world| world.say("Nothing.", &[]));
+        let sim = Scenario::new(town().npc(ferry)).map(field()).start();
+        let run = play_on(&bot, &sim);
+        assert_eq!(run.result, Ok(()), "{:?}", run.messages(Level::Warning));
+        assert_eq!(map_of(&sim), TOWN);
+        answers(&sim)
+    };
+    assert_eq!(play(), [ASK, OTHER]);
+    // In the next run too
+    assert_eq!(play(), [OTHER]);
+}
+
+#[test]
+fn a_trader_is_asked_for_prices_and_nothing_is_bought() {
+    let trader = Npc::at(1_000., 0.).trader([(ModelId(930), 7_000), (ModelId(948), 90)]);
+    let folder = Folder::new();
+    let sim = Scenario::new(town().npc(trader)).start();
+    let run = play_on(&bot(&folder), &sim);
+    assert_eq!(run.result, Ok(()));
+    let asked = |command: &Command| matches!(command, Command::AskPrice { .. });
+    let commands = sim.commands();
+    let asked = commands.iter().filter(|(_, command)| asked(command));
+    assert_eq!(asked.count(), 2);
+    let news = sim.shop_news(0).unwrap().unwrap();
+    let price = |event: &&ShopEvent| matches!(event, ShopEvent::Price { .. });
+    assert_eq!(news.all.iter().filter(price).count(), 2);
+}
+
+#[test]
+fn outside_all_foes_die_before_the_first_answer() {
+    let npc = Npc::at(1_000., 0.)
+        .says("Hello")
+        .text(ASK, "Hm")
+        .answer(ASK, |world| world.say("Bye", &[]));
+    let foe = Foe::at(7_000., 0.).health(100).damage(1);
+    let map = Map::explorable(FIELD, at(0., 0.))
+        .ground(plain((-500., -500.), (9_000., 1_500.)))
+        .npc(npc)
+        .group(3, foe);
+    let fighter = Character::new()
+        .health(3_000)
+        .skill(SimSkill::damage(39, 100));
+    let folder = Folder::new();
+    let sim = Scenario::new(map).player(fighter).hard_mode().start();
+    let run = play_on(&bot(&folder), &sim);
+    assert_eq!(run.result, Ok(()), "{:?}", run.messages(Level::Warning));
+    let log = sim.log();
+    let deaths = log.iter().filter(|it| matches!(it.what, Happened::Died(_)));
+    let last = deaths.map(|it| it.at).max().unwrap();
+    let commands = sim.commands();
+    let talked = |command: &Command| matches!(command, Command::TalkTo(_));
+    let first = commands.iter().find(|(_, one)| talked(one)).unwrap().0;
+    assert!(first > last, "{first:?} {last:?}");
+    assert_eq!(answers(&sim), [ASK]);
+    assert!(sim.world(|world| world.foes().iter().all(|foe| foe.is_dead())));
+}
