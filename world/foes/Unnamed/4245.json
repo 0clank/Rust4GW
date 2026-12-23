@@ -1,0 +1,40 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "seen": {
+    "model": 4245,
+    "name": null,
+    "profession": "ranger",
+    "boss": false,
+    "stats": [
+      {
+        "map": 239,
+        "map_name": "Wajjun Bazaar",
+        "hard": true,
+        "level": 26,
+        "seen": 8,
+        "died": 0,
+        "max_health": {},
+        "attack_time": {},
+        "attack_factor": {
+          "1": 8
+        },
+        "weapon": {
+          "1": 8
+        },
+        "speed": {},
+        "patrol_speed": {
+          "130": 80
+        },
+        "noticed_at": {},
+        "skills": {
+          "435": {
+            "name": "Apply Poison",
+            "times": 5,
+            "again_after": null
+          }
+        }
+      }
+    ]
+  }
+}

@@ -6,10 +6,7 @@
     "model": null,
     "profession": "assassin",
     "levels": [
-      [
-        20,
-        26
-      ]
+      [20, 26]
     ],
     "maps": [
       "Catacombs of Kathandrax"

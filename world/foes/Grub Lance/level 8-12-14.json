@@ -6,18 +6,9 @@
     "model": null,
     "profession": "monk",
     "levels": [
-      [
-        8,
-        23
-      ],
-      [
-        12,
-        24
-      ],
-      [
-        14,
-        24
-      ]
+      [8, 23],
+      [12, 24],
+      [14, 24]
     ],
     "maps": [
       "Cliffs of Dohjok",
