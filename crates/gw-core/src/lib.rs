@@ -26,7 +26,7 @@ pub mod walkable;
 
 pub use agent::{Agent, AgentKind, Allegiance, Strike};
 pub use build::{Build, HeroBehaviour, WeaponSet};
-pub use command::{Command, Deal, Difficulty, District, Language, Region};
+pub use command::{Command, Deal, Difficulty, District, ExactDistrict, Language, Region};
 pub use control::Control;
 pub use dialog::{DialogOffer, DialogWindow};
 pub use error::{Error, Result};

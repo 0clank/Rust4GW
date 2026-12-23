@@ -4,9 +4,9 @@ use std::cell::RefCell;
 use std::time::{Duration, Instant};
 
 use gw_core::{
-    ActiveEffect, Agent, AgentId, Bag, BagIndex, Build, Command, DialogWindow, Error, Factions,
-    Game, Gold, HeroIndex, Item, MapId, MapState, Member, ModelId, Party, Quest, Quote, Result,
-    Skill, SkillId, Skillbar, TitleId, Vanquish, Walkable, WalkableMark,
+    ActiveEffect, Agent, AgentId, Bag, BagIndex, Build, Command, DialogWindow, Error,
+    ExactDistrict, Factions, Game, Gold, HeroIndex, Item, MapId, MapState, Member, ModelId, Party,
+    Quest, Quote, Result, Skill, SkillId, Skillbar, TitleId, Vanquish, Walkable, WalkableMark,
 };
 use gw_memory::inject::{
     CodeMemory, DialogHook, DialogMessages, Entry, Hook, HookAddresses, InjectError,
@@ -220,6 +220,14 @@ impl<M: CodeMemory> Game for GameClient<M> {
         self.read_party()
     }
 
+    fn party_id(&self) -> Result<u32> {
+        self.read_party_id()
+    }
+
+    fn district(&self) -> Result<ExactDistrict> {
+        self.read_district()
+    }
+
     fn skillbar(&self, of: Member) -> Result<Skillbar> {
         self.read_skillbar(of)
     }
@@ -315,6 +323,9 @@ impl<M: CodeMemory> Game for GameClient<M> {
         // Nothing the game does itself
         if *command == Command::WatchDialogs {
             return self.watch_dialogs();
+        }
+        if let Command::SetRendering(draws) = *command {
+            return self.with_hook(|hook| hook.draw(&self.memory, draws));
         }
         // What the command itself lacks comes first, so that nothing is put into the game for one that cannot be sent
         let entry = match *command {
@@ -432,6 +443,7 @@ mod tests {
                 Command::Travel {
                     map: MapId(449),
                     region: District::German.region(),
+                    number: 0,
                     language: District::German.language(),
                 },
                 &[0x18, 0xB1, 449, 2, 0, 3],
@@ -487,6 +499,20 @@ mod tests {
             price,
         };
         assert_eq!(client.quote(), Ok(Some(quote)));
+    }
+
+    #[test]
+    fn the_drawing_is_only_touched_when_it_is_stopped() {
+        let game = FakeGame::new();
+        let client = game.client();
+        let begin = || client.memory.read_u32(FakeGame::DRAWING_START).unwrap();
+        let unchanged = begin();
+        client.send(&Command::SetRendering(true)).unwrap();
+        assert_eq!(begin(), unchanged);
+        client.send(&Command::SetRendering(false)).unwrap();
+        assert_ne!(begin(), unchanged);
+        // Nothing goes through the queue
+        assert_eq!(client.waiting_commands(), Ok(0));
     }
 
     #[test]

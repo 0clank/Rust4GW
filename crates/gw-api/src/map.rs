@@ -1,10 +1,18 @@
 //! Map, travelling, difficulty and the state of a vanquish.
 
-use gw_core::{Error, Factions, Instance, MapId, MapState, Result, TitleId, Vanquish};
+use gw_core::{
+    Error, ExactDistrict, Factions, Instance, Language, MapId, MapState, Region, Result, TitleId,
+    Vanquish,
+};
 use gw_memory::Memory;
 
 use crate::GameClient;
 use crate::client::{MemoryResult, unreadable};
+
+/// More than any outpost has.
+const MAX_DISTRICT: u32 = 1_000;
+// GWA2_ID.au3: ID_RUSSIAN is 10, the highest one there. The game may have some that it does not name
+const MAX_LANGUAGE: u32 = 20;
 
 impl<M: Memory> GameClient<M> {
     pub(crate) fn read_map(&self) -> Result<MapState> {
@@ -39,6 +47,31 @@ impl<M: Memory> GameClient<M> {
                 "the kind of the map: {other} is unknown"
             ))),
         }
+    }
+
+    // GWA2.au3: GetRegion. Its GetDistrict reads 0x220, and only the recorder uses it. By the public headers of GWToolbox,
+    // CharContext, the number is at 0x22C and the language behind it, with the map at 0x198 where the original has it too
+    pub(crate) fn read_district(&self) -> Result<ExactDistrict> {
+        self.check_loaded()?;
+        let read = || -> MemoryResult<_> {
+            let region = self.memory.read_u32(self.addresses.region)?;
+            let number = self.read_chain(&[0, 0x18, 0x44, 0x22C])?;
+            let language = self.read_chain(&[0, 0x18, 0x44, 0x230])?;
+            Ok((region.cast_signed(), number, language))
+        };
+        let (region, number, language) = read().map_err(unreadable("the district"))?;
+        // Something else is at these places: travelling there would go wrong
+        // GWA2_ID.au3: region Districts and Regions
+        if !(-2..=4).contains(&region) || number > MAX_DISTRICT || language > MAX_LANGUAGE {
+            return Err(Error::Unreadable(format!(
+                "the district: region {region}, number {number} and language {language} cannot be right"
+            )));
+        }
+        Ok(ExactDistrict {
+            region: Region(region),
+            number,
+            language: Language(language),
+        })
     }
 
     // GWA2.au3: GetFoesKilled, GetFoesToKill
@@ -125,6 +158,26 @@ mod tests {
             };
             assert_eq!(game.client().map(), Ok(map), "{address:#x}");
         }
+    }
+
+    #[test]
+    fn a_district_that_cannot_be_right_is_not_shown() {
+        let game = FakeGame::new();
+        for (address, value) in [
+            (FakeGame::REGION, 0xFFFF_FFFE),
+            (FakeGame::CHARACTER + 0x22C, 3),
+            (FakeGame::CHARACTER + 0x230, 9),
+        ] {
+            game.set(address, value);
+        }
+        let district = ExactDistrict {
+            region: Region(-2),
+            number: 3,
+            language: Language(9),
+        };
+        assert_eq!(game.client().district(), Ok(district));
+        game.set(FakeGame::CHARACTER + 0x22C, 0x1234_5678);
+        assert!(game.client().district().unwrap_err().is_passing());
     }
 
     #[test]

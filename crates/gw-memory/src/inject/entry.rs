@@ -34,6 +34,7 @@ const ITEM_MOVE: u32 = 0x72;
 const CHANGE_GOLD: u32 = 0x7C;
 const ITEM_USE: u32 = 0x7E;
 const SET_DIFFICULTY: u32 = 0x9B;
+const PARTY_ACCEPT_INVITE: u32 = 0x9C;
 const PARTY_LEAVE: u32 = 0xA2;
 const PARTY_RETURN_TO_OUTPOST: u32 = 0xA7;
 const MAP_TRAVEL: u32 = 0xB1;
@@ -57,6 +58,8 @@ const ACTIVATE: u32 = 0x20;
 /// Length of the text in a chat packet, in UTF-16 units.
 // GWA2.au3: SendChat
 const CHAT_LENGTH: usize = 122;
+/// The longest name the game allows for a character is 19.
+const NAME_LENGTH: usize = 19;
 
 /// Which code of the hook carries out a command.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -174,8 +177,8 @@ impl Entry {
                     &[hero.0, target.0, slot.index() as u32],
                 )
             }
-            // See `DialogHook`
-            Command::WatchDialogs => {
+            // See `DialogHook` and `Hook::draw`
+            Command::WatchDialogs | Command::SetRendering(_) => {
                 return Err(gw_core::Error::Failed(
                     "the queue has no such command".to_owned(),
                 ));
@@ -184,15 +187,16 @@ impl Entry {
             Command::SkipCinematic => packet(0x4, CINEMATIC_SKIP, &[]),
             // GWA2.au3: SwitchMode
             Command::SetDifficulty(difficulty) => packet(0x8, SET_DIFFICULTY, &[difficulty as u32]),
-            // GWA2.au3: MoveMap. Everything in the original travels to district 0
+            // GWA2.au3: MoveMap
             Command::Travel {
                 map,
                 region,
+                number,
                 language,
             } => packet(
                 0x18,
                 MAP_TRAVEL,
-                &[map.0, region.0.cast_unsigned(), 0, language.0, 0],
+                &[map.0, region.0.cast_unsigned(), number, language.0, 0],
             ),
             // GWA2.au3: ReturnToOutpost
             Command::ReturnToOutpost => packet(0x4, PARTY_RETURN_TO_OUTPOST, &[]),
@@ -212,6 +216,18 @@ impl Entry {
             Command::KickAllHeroes => packet(0x8, HERO_KICK, &[ALL_HEROES]),
             // GWA2.au3: LeaveParty, without kicking the heroes
             Command::LeaveParty => packet(0x4, PARTY_LEAVE, &[]),
+            // Utils.au3: InvitePlayer
+            Command::Invite(ref name) => {
+                if name.is_empty() || name.encode_utf16().count() > NAME_LENGTH {
+                    return Err(gw_core::Error::Failed(format!(
+                        "\"{name}\" is not the name of a character"
+                    )));
+                }
+                chat(&format!("/invite {name}"))
+            }
+            // GWA2_Headers.au3: HEADER_PARTY_ACCEPT_INVITE. The original has no function that sends it, and does not say what
+            // comes with it. That it is the ID of the party that invited comes from the public headers of GWToolbox
+            Command::AcceptInvite(party) => packet(0x8, PARTY_ACCEPT_INVITE, &[party]),
             // GWA2.au3: SetHeroBehaviour
             Command::SetHeroBehaviour {
                 hero: index,

@@ -53,16 +53,17 @@ fn packets() {
 }
 
 #[test]
-fn travel_goes_to_district_0() {
-    let travel = |district: District| Command::Travel {
+fn travel_goes_to_the_district_with_this_number() {
+    let travel = |district: District, number| Command::Travel {
         map: MapId(0x1C1),
         region: district.region(),
+        number,
         language: district.language(),
     };
-    let german = travel(District::German);
+    let german = travel(District::German, 0);
     check_packet(&german, 0x18, 0xB1, &[0x1C1, 2, 0, 3, 0]);
-    let international = travel(District::International);
-    check_packet(&international, 0x18, 0xB1, &[0x1C1, 0xFFFF_FFFE, 0, 0, 0]);
+    let international = travel(District::International, 3);
+    check_packet(&international, 0x18, 0xB1, &[0x1C1, 0xFFFF_FFFE, 3, 0, 0]);
 }
 
 #[test]
@@ -112,6 +113,10 @@ fn commands_with_their_own_handler() {
 #[test]
 fn some_commands_are_chat_messages() {
     check_chat(&Command::Resign, b"/\0r\0e\0s\0i\0g\0n\0");
+    check_chat(
+        &Command::Invite("Al B".into()),
+        b"/\0i\0n\0v\0i\0t\0e\0 \0A\0l\0 \0B\0",
+    );
     check_chat(&Command::Stuck, b"/\0s\0t\0u\0c\0k\0");
     check_chat(&Command::Kneel, b"/\0k\0n\0e\0e\0l\0");
     check_chat(&Command::BonusItems, b"/\0b\0o\0n\0u\0s\0");
@@ -166,6 +171,7 @@ fn packets_for_heroes() {
     check_packet(&Command::KickHero(HeroId(11)), 0x8, 0x1F, &[11]);
     check_packet(&Command::KickAllHeroes, 0x8, 0x1F, &[0x28]);
     check_packet(&Command::LeaveParty, 0x4, 0xA2, &[]);
+    check_packet(&Command::AcceptInvite(7), 0x8, 0x9C, &[7]);
     for (behaviour, number) in [
         (HeroBehaviour::Fight, 0),
         (HeroBehaviour::Guard, 1),

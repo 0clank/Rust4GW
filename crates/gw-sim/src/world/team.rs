@@ -65,8 +65,12 @@ impl World {
                 }
                 Ok(())
             }
-            // There are no other players and no henchmen
-            Command::LeaveParty => in_outpost(),
+            // There are no henchmen
+            Command::LeaveParty => {
+                in_outpost()?;
+                self.units.retain(|unit| !unit.is_companion());
+                Ok(())
+            }
             Command::SetHeroBehaviour { hero, behaviour } => {
                 self.changed(Member::Hero(hero))?.0.behaviour = Some(behaviour);
                 Ok(())

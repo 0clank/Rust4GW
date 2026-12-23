@@ -3,9 +3,9 @@
 use std::time::Duration;
 
 use crate::{
-    ActiveEffect, Agent, AgentId, Bag, BagIndex, Build, Command, DialogWindow, Gold, Item, MapId,
-    Member, ModelId, Party, Quest, QuestId, Quote, Result, Session, Skill, SkillId, Skillbar,
-    TitleId, Walkable, WalkableMark,
+    ActiveEffect, Agent, AgentId, Bag, BagIndex, Build, Command, DialogWindow, ExactDistrict, Gold,
+    Item, MapId, Member, ModelId, Party, Quest, QuestId, Quote, Result, Session, Skill, SkillId,
+    Skillbar, TitleId, Walkable, WalkableMark,
 };
 
 /// One game client, real or simulated.
@@ -38,6 +38,12 @@ pub trait Game: Send {
     fn target(&self) -> Result<Option<AgentId>>;
 
     fn party(&self) -> Result<Party>;
+
+    /// The same for everyone in a party, and different for each party of an outpost.
+    fn party_id(&self) -> Result<u32>;
+
+    /// Only means something in outposts.
+    fn district(&self) -> Result<ExactDistrict>;
 
     /// Heroes of other players have none that can be read.
     fn skillbar(&self, of: Member) -> Result<Skillbar>;
