@@ -6,17 +6,17 @@ use std::time::Duration;
 use super::*;
 
 /// The outpost and the area of a farm, with the way there and back. Both exits are close to where the player arrives.
-struct Area {
-    outpost: (MapId, Position),
+pub struct Area {
+    pub outpost: (MapId, Position),
     /// Exit of the outpost.
-    out: Position,
-    area: (MapId, Position),
+    pub out: Position,
+    pub area: (MapId, Position),
     /// Exit of the area.
-    back: Position,
+    pub back: Position,
 }
 
 impl Area {
-    fn scenario(&self, fill: impl FnOnce(Map) -> Map) -> Scenario {
+    pub fn scenario(&self, fill: impl FnOnce(Map) -> Map) -> Scenario {
         let (outpost, area) = (self.outpost.0, self.area.0);
         let arrive = at(self.out.x, self.out.y - 1_000.);
         let field = Map::explorable(area, self.area.1).exit(self.back, outpost, arrive);
@@ -25,18 +25,20 @@ impl Area {
     }
 }
 
-fn bot(name: &str) -> PathBuf {
-    let bots = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bots/farms");
-    bots.join(name).with_extension("json")
+/// A farm, or a bot of another folder such as `runs/pongmei`.
+pub fn bot(name: &str) -> PathBuf {
+    let bots = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bots");
+    let folder = if name.contains('/') { "" } else { "farms" };
+    bots.join(folder).join(name).with_extension("json")
 }
 
-fn is_dead(sim: &Sim) -> usize {
+pub fn is_dead(sim: &Sim) -> usize {
     let died = |entry: &Entry| matches!(entry.what, Happened::Died(_));
     sim.log().iter().filter(|entry| died(entry)).count()
 }
 
 /// The skills that the player and the heroes used, in order. Foes have none.
-fn used(sim: &Sim) -> Vec<u32> {
+pub fn used(sim: &Sim) -> Vec<u32> {
     let used = sim.log().into_iter().filter_map(|entry| match entry.what {
         Happened::SkillUsed { skill, .. } => Some(skill.0),
         _ => None,
@@ -44,7 +46,7 @@ fn used(sim: &Sim) -> Vec<u32> {
     used.collect()
 }
 
-fn play_farm(name: &str, scenario: Scenario) -> Sim {
+pub fn play_farm(name: &str, scenario: Scenario) -> Sim {
     let sim = scenario.start();
     let run = play_on(&bot(name), &sim);
     assert_eq!(run.result, Ok(()), "after {:?}", now(&sim));
@@ -53,7 +55,7 @@ fn play_farm(name: &str, scenario: Scenario) -> Sim {
 }
 
 /// Dies and presses stop at many moments of the run, once each.
-fn ends_well_whenever(name: &str, start: MapId, scenario: impl Fn() -> Scenario) {
+pub fn ends_well_whenever(name: &str, start: MapId, scenario: impl Fn() -> Scenario) {
     let sim = play_farm(name, scenario());
     let length = now(&sim);
     let mut deaths = 0;
@@ -86,7 +88,7 @@ fn ends_well_whenever(name: &str, start: MapId, scenario: impl Fn() -> Scenario)
 }
 
 /// A skill without casting time.
-fn at_once(id: u32) -> SimSkill {
+pub fn at_once(id: u32) -> SimSkill {
     SimSkill::new(id, Effect::Nothing)
         .activation(ms(0))
         .aftercast(ms(0))
@@ -459,7 +461,7 @@ fn brotherhood(count: u32) -> Scenario {
         .knows(SimSkill::damage(EREMITES_ATTACK, 200).around(range::AREA))
 }
 
-fn when_used(sim: &Sim, id: u32) -> Vec<Duration> {
+pub fn when_used(sim: &Sim, id: u32) -> Vec<Duration> {
     let is_it =
         |entry: &Entry| matches!(entry.what, Happened::SkillUsed { skill, .. } if skill.0 == id);
     let log = sim.log().into_iter();
@@ -681,7 +683,7 @@ fn corsairs_ends_well_when_it_is_interrupted() {
 const TIHARK_ORCHARD: MapId = MapId(428);
 
 /// An effect that has to be renewed: skill, duration and recharge in seconds.
-fn upkept(id: u32, lasts: u32, recharge: u32) -> SimSkill {
+pub fn upkept(id: u32, lasts: u32, recharge: u32) -> SimSkill {
     at_once(id)
         .lasts(ms(1_000 * u64::from(lasts)))
         .recharge(ms(1_000 * u64::from(recharge)))
@@ -1055,7 +1057,7 @@ fn raptors() -> Scenario {
     raptors_with(6)
 }
 
-fn answered(sim: &Sim, id: u32) -> usize {
+pub fn answered(sim: &Sim, id: u32) -> usize {
     let is_it =
         |entry: &&Entry| matches!(entry.what, Happened::Answered { dialog, .. } if dialog.0 == id);
     sim.log().iter().filter(is_it).count()
@@ -1233,7 +1235,7 @@ fn undead_and_dervish() -> Scenario {
     undead_with(Profession::Dervish, 500., 6)
 }
 
-fn arrivals(sim: &Sim, map: MapId) -> usize {
+pub fn arrivals(sim: &Sim, map: MapId) -> usize {
     let is_it = |entry: &&Entry| entry.what == Happened::Arrived(map);
     sim.log().iter().filter(is_it).count()
 }

@@ -96,10 +96,11 @@ pub mod travel {
     }
 
     /// Leaves an outpost on foot. The last point of `way` is the exit to `map`. If the player begins far away from it, this
-    /// goes back once, along the points of `back`, and out again: then every later run begins at the exit.
+    /// goes back once, along the points of `back`, and out again: then every later run begins at the exit. After the script, the
+    /// party resigns, or travels without `resign`.
     #[pyfunction]
-    #[pyo3(signature = (way, map, back = Vec::new()))]
-    fn leave_outpost(way: Vec<Point>, map: Map, back: Vec<Point>) -> PyResult<()> {
+    #[pyo3(signature = (way, map, back = Vec::new(), resign = true))]
+    fn leave_outpost(way: Vec<Point>, map: Map, back: Vec<Point>, resign: bool) -> PyResult<()> {
         let positions = |points: Vec<Point>| -> Vec<_> { points.iter().map(|at| at.0).collect() };
         let (way, back) = (positions(way), positions(back));
         with(|play| {
@@ -109,7 +110,7 @@ pub mod travel {
                 map: map.0,
                 back: &back,
             };
-            play.resigns.set(true);
+            play.resigns.set(resign);
             farm::leave_outpost(&play.session, &out)
         })
     }

@@ -92,6 +92,8 @@ pub(crate) enum Looted {
     /// Foes have come. Nothing is lost: it can go on after the fight.
     Foes,
     Dead,
+    /// The chest could not be reached. Only when opening one.
+    TooFar,
 }
 
 /// Whether a fight would begin now.
@@ -326,13 +328,24 @@ impl Looter {
         view: &View,
         cost: impl Fn(&Agent) -> Option<f32>,
     ) -> watch::Result<Option<Agent>> {
+        self.find_chest_within(watch, view, CHEST_RANGE, cost)
+    }
+
+    /// [`Looter::find_chest`] with another range.
+    pub(crate) fn find_chest_within(
+        &mut self,
+        watch: &Watch,
+        view: &View,
+        range: f32,
+        cost: impl Fn(&Agent) -> Option<f32>,
+    ) -> watch::Result<Option<Agent>> {
         if !self.chests || view.me.is_dead() {
             return Ok(None);
         }
         let chests = view.agents.iter().filter(|agent| {
             agent.kind == AgentKind::Static
                 && CHESTS.names(GadgetId(agent.gadget)).next().is_some()
-                && agent.distance_to(&view.me) <= CHEST_RANGE
+                && agent.distance_to(&view.me) <= range
                 && self.failures.get(&agent.id).copied().unwrap_or(0) < MOST_FAILURES
         });
         let costs = chests.filter_map(|chest| Some((chest, cost(chest)?)));
@@ -373,8 +386,22 @@ impl Looter {
 
     /// The last steps to a chest, opening it, and picking up what falls out. After that it is done with, whether that worked or
     /// not, unless foes came or the player died.
-    // Utils.au3: FindAndOpenChests and GoToSignpostSafely, AutoSweep.au3: AutoSweepOpenChest
     pub(crate) fn open_chest(
+        &mut self,
+        watch: &Watch,
+        chest: &Agent,
+        place: &Place,
+    ) -> watch::Result<Looted> {
+        let looted = self.try_chest(watch, chest, place)?;
+        if looted == Looted::TooFar {
+            self.done_with(chest.id);
+        }
+        Ok(looted)
+    }
+
+    /// [`Looter::open_chest`], but one that could not be reached is not done with.
+    // Utils.au3: FindAndOpenChests and GoToSignpostSafely, AutoSweep.au3: AutoSweepOpenChest
+    pub(crate) fn try_chest(
         &mut self,
         watch: &Watch,
         chest: &Agent,
@@ -402,8 +429,7 @@ impl Looter {
         }
         if view.me.distance_to(chest) > CHEST_TOO_FAR {
             session.warn("The chest could not be reached, leaving it closed");
-            self.done_with(chest.id);
-            return Ok(Looted::Done);
+            return Ok(Looted::TooFar);
         }
 
         let before = self.lockpicks(watch)?;

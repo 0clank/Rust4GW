@@ -1,0 +1,14 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "War Supply Keiran",
+	"category": "Missions",
+	"description": "Plays Auspicious Beginnings as Keiran Thackeray for war supplies, festival items, platinum and points of the Ebon Vanguard. Any character can enter it, also without progress in Guild Wars Beyond, and needs no build. Weapon set 4 is for Keiran's Bow, which is fetched from Gwen if it is missing. Put a shortbow into weapon set 3, best with 15 damage more, vampiric and 5 armor. Health, energy and attributes are always the same there, but armor counts: best is a warrior with 5 Knight's insignias, a superior rune of Absorption and 4 runes each of Restoration, Recovery, Clarity and Purity.",
+	"duration": 8,
+	"max_duration": 16,
+	"free_slots": 10,
+	"start": "EYE_OF_THE_NORTH",
+	"mode": "normal",
+	"party": {"team": "keep"},
+	"script": "war_supply_keiran.py"
+}

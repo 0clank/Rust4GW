@@ -111,6 +111,9 @@ impl Script {
         if error.is_instance_of::<PySystemExit>(py) {
             return Error::Failed(format!("the script ended itself: {error}"));
         }
+        if error.is_instance_of::<module::Refused>(py) {
+            return Error::Refused(error.value(py).to_string());
+        }
         let mut reason = match is_from_game {
             true => error.value(py).to_string(),
             false => error.to_string(),

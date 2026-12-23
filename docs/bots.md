@@ -9,8 +9,8 @@ Nothing in this list has been played in the game with the new program.
 | | Files |
 |---|---|
 | JSON, ported | 20 |
-| Script, ported | 15 |
-| Script, open | 48 |
+| Script, ported | 18 |
+| Script, open | 45 |
 | Part of the program, ported | 3 |
 | Part of the program, open | 1 |
 | Obsolete | 14 |
@@ -67,7 +67,7 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 | Lightbringer-Sunspear | Both titles, with a junundu | script | yes | yes | H P B O D | small |
 | FoWTowerOfCourage | Obsidian shards in one part of the Fissure of Woe. Pantheon week | script | yes | yes | E H P A | small |
 | CoF | Cathedral of Flames: bones, relics. Has a second, own build as assassin | script | yes | yes | - | ported with both builds, as `cathedral_of_flames` |
-| SpiritSlaves | Spirit slaves in the Shattered Ravines: dust, bones | script | yes | yes | E P O | medium |
+| SpiritSlaves | Spirit slaves in the Shattered Ravines: dust, bones | script | yes | yes | - | ported |
 | Zodiac | Zodiac weapons in Urgoz' Warren | script | yes | yes | H C P B A | medium |
 | Kappa | Kappas in the Undercity: shields, celestial weapons | script | yes | yes | - | ported |
 | Vaettirs | Vaettirs in Jaga Moraine: loot and Norn points | script | yes | yes | - | ported |
@@ -104,7 +104,7 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 | Voltaic | Voltaic spear in Slavers' Exile | JSON | 5 | yes in normal mode, "not tested" in hard mode | M; for the team of the original also switching skills of heroes | ported for your own team, with the three variants. The fifth entry, with the fixed team, is left out |
 | UnderworldPantheon | First room of the Underworld. Only in a Pantheon week | script | yes | yes | P A | small |
 | GlintChallenge | Defends the baby dragon: Brotherhood armor. Its file says that the builds are outdated | script | yes | yes | P B O | small |
-| WarSupplyKeiran | War supplies, as Keiran | script | yes | yes | I | medium |
+| WarSupplyKeiran | War supplies, as Keiran | script | yes | yes | - | ported, in `bots/missions` |
 | Kilroy | Kilroy's dungeon, with the fists | script | yes | no: "not proven survival safe" | C Q P B O | medium |
 | FoW | The whole Fissure of Woe | script | yes | yes | E C Q P O A | medium |
 | MinisterialCommendations | Commendations in A Chance Encounter | script | yes | yes | E H C P | medium |
@@ -122,7 +122,7 @@ All are scripts: they time skills while running, and nearly all count lockpicks 
 
 | Bot | What it does | Registered | Proven | Missing | Size |
 |---|---|---|---|---|---|
-| Pongmei | Chests in Pongmei Valley | yes | yes | E I B | small |
+| Pongmei | Chests in Pongmei Valley | yes | yes | - | ported, in `bots/runs` |
 | Boreal | Chests from Boreal Station | yes | yes | E H I B | medium |
 | Tasca | Chest run Tasca | yes | yes | H I C B | medium |
 | BukdekByway | One chest in Bukdek Byway | yes | own | I B | small |
@@ -191,7 +191,7 @@ Not built:
 
 1. **Test the ported scripts in the game.** All later scripts build on the same functions.
 2. **Deldrimor, both Tunnels, Voltaic and the buyers.** Done.
-3. **Small and medium scripts that are proven:** Pongmei, WarSupplyKeiran, SpiritSlaves. Raptors, Feathers, Corsairs,
+3. **Small and medium scripts that are proven.** Pongmei, WarSupplyKeiran, SpiritSlaves, Raptors, Feathers, Corsairs,
    Skrees, Vaettirs, Kappa and CoF are done. The others need at most Q, O and C in addition.
 4. **The area search,** as a part of the program. Done, with Auto Vanquish and Auto Explore. It replaces the two old vanquish
    bots, and is needed by EliteTomes and TitleTour.

@@ -88,6 +88,10 @@ pub trait Game: Send {
     /// The item that an agent on the ground stands for. `None` if there is none (any more).
     fn item_on_ground(&self, agent: AgentId) -> Result<Option<Item>>;
 
+    /// An item of this model that is in a weapon set or worn. [`Item::equipped`] tells which sets. It may be in none of the bags
+    /// that can be read.
+    fn equipped_item(&self, model: ModelId) -> Result<Option<Item>>;
+
     fn gold(&self) -> Result<Gold>;
 
     /// What the merchant offers whose window is open, in its order. Empty without one.
