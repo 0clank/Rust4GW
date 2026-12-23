@@ -1,6 +1,6 @@
 //! Map, travelling, difficulty and the state of a vanquish.
 
-use gw_core::{Error, Factions, Instance, MapId, MapState, Result, Vanquish};
+use gw_core::{Error, Factions, Instance, MapId, MapState, Result, TitleId, Vanquish};
 use gw_memory::Memory;
 
 use crate::GameClient;
@@ -77,6 +77,21 @@ impl<M: Memory> GameClient<M> {
             })
         };
         read().map_err(unreadable("the faction points"))
+    }
+
+    // GWA2.au3: GetTitleByIndex, GetTitleProgress. The index is the ID of the title: GetNornTitle, GetAsuraTitle and others
+    // GWA2_Assembly.au3: TITLE_STRUCT_TEMPLATE, CurrentPoints
+    pub(crate) fn read_title_points(&self, title: TitleId) -> Result<u32> {
+        const SIZE: u32 = 0x2C;
+        const POINTS: u32 = 0x4;
+        let what = || format!("the points of title {title}");
+        let place = title
+            .0
+            .checked_mul(SIZE)
+            .and_then(|at| at.checked_add(POINTS));
+        let place = place.ok_or_else(|| Error::Unreadable(what()))?;
+        let points = self.read_chain(&[0, 0x18, 0x2C, 0x81C, place]);
+        points.map_err(unreadable(what()))
     }
 }
 
@@ -162,6 +177,27 @@ mod tests {
             luxon_max: 40000,
         };
         assert_eq!(FakeGame::new().client().factions(), Ok(factions));
+    }
+
+    #[test]
+    fn title_points_are_those_of_the_title_and_never_made_up() {
+        const TITLES: u32 = 0x9_0000;
+        let game = FakeGame::new();
+        // GWA2_ID.au3: ID_ASURA_TITLE, ID_NORN_TITLE
+        let (asura, norn) = (TitleId(0x26), TitleId(0x29));
+        let points = |title| game.client().title_points(title);
+        // No list yet
+        assert!(matches!(points(norn), Err(Error::Unreadable(what)) if what.contains("title 41")));
+
+        game.add(TITLES, &[0; 48 * 0x2C]);
+        game.set(FakeGame::WORLD + 0x81C, TITLES);
+        game.set(TITLES + 41 * 0x2C + 4, 159_999);
+        game.set(TITLES + 38 * 0x2C + 4, 12);
+        assert_eq!((points(norn), points(asura)), (Ok(159_999), Ok(12)));
+        assert!(matches!(
+            points(TitleId(u32::MAX)),
+            Err(Error::Unreadable(_))
+        ));
     }
 
     #[test]

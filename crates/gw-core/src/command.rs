@@ -57,6 +57,9 @@ pub enum Command {
     ReturnToOutpost,
     /// Give up. The party is defeated once everyone has done so.
     Resign,
+    /// Ask the server where the player really is, with `/stuck`. It frees one that hangs somewhere. Too many of them can get
+    /// an account banned, so only `gw_engine::farm::Unstuck` sends it.
+    Stuck,
 
     // Teams and builds. Most only work in outposts
     AddHero(HeroId),

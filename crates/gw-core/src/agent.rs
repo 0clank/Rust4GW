@@ -111,6 +111,7 @@ impl Agent {
     // Utils-Agents.au3: GetIsBoss
     pub const TYPE_BOSS: u32 = 0x400;
     // GWA2_ID.au3: region Agents TypeMap Values
+    pub const TYPE_ATTACK_STANCE: u32 = 0x1;
     pub const TYPE_PARTY: u32 = 0x20000;
     pub const TYPE_IDLE_MINION: u32 = 0x40000;
     // Utils.au3: SPIRIT_TYPES_ARRAY
@@ -162,6 +163,11 @@ impl Agent {
 
     pub fn is_boss(&self) -> bool {
         self.type_map & Self::TYPE_BOSS != 0
+    }
+
+    /// It is attacking, or ready to. A foe does so once it has noticed somebody.
+    pub fn is_fighting(&self) -> bool {
+        self.type_map & Self::TYPE_ATTACK_STANCE != 0
     }
 
     pub fn is_spirit(&self) -> bool {

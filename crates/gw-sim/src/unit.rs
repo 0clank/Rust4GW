@@ -296,6 +296,9 @@ impl Unit {
         if self.max_energy > 0 {
             agent.energy = self.energy / self.max_energy as f32;
         }
+        if self.is_awake_foe() {
+            agent.type_map |= Agent::TYPE_ATTACK_STANCE;
+        }
         agent
     }
 

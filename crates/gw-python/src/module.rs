@@ -82,6 +82,7 @@ pub struct Play {
     /// Of the last map on which the script has gone to a far point.
     ground: RefCell<Option<moves::Ground>>,
     looter: RefCell<Looter>,
+    unstuck: gw_engine::farm::Unstuck,
     consumables: RefCell<Consumables>,
     /// Where the heroes of the file are.
     pub places: RefCell<Places>,
@@ -104,6 +105,7 @@ impl Play {
             limit: bot.max_duration,
             ground: RefCell::default(),
             looter: RefCell::new(setup.looter()),
+            unstuck: gw_engine::farm::Unstuck::default(),
             consumables: RefCell::new(setup.consumables()),
             places: RefCell::default(),
             resigns: Cell::default(),

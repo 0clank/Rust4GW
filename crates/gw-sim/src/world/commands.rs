@@ -155,6 +155,11 @@ impl World {
                 }
                 self.defeat_at.get_or_insert(self.now + DEFEAT_TIME);
             }
+            // Takes away what holds only this player, not a real obstacle
+            Command::Stuck => {
+                self.living_player()?;
+                self.block = None;
+            }
             Command::AddHero(_)
             | Command::KickHero(_)
             | Command::KickAllHeroes

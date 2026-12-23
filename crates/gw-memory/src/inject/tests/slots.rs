@@ -109,20 +109,25 @@ fn commands_with_their_own_handler() {
 }
 
 #[test]
-fn resigning_is_a_chat_message() {
+fn resigning_and_getting_unstuck_are_chat_messages() {
+    check_chat(&Command::Resign, b"/\0r\0e\0s\0i\0g\0n\0");
+    check_chat(&Command::Stuck, b"/\0s\0t\0u\0c\0k\0");
+}
+
+fn check_chat(command: &Command, text: &[u8]) {
     let game = FakeGame::new();
     let mut hook = game.install().unwrap();
     for offset in (4..256).step_by(4) {
         game.set(QUEUE + offset, 0xEEEE_EEEE);
     }
-    hook.send(&game, &entry(&Command::Resign)).unwrap();
+    hook.send(&game, &entry(command)).unwrap();
 
     assert_eq!(game.number(QUEUE), hook.handlers.send_chat);
     assert_eq!(game.number(QUEUE + 4), 0x64);
     // The original does not write here
     assert_eq!(game.number(QUEUE + 8), 0xEEEE_EEEE);
     // 122 UTF-16 units fill the slot
-    let mut text = b"/\0r\0e\0s\0i\0g\0n\0".to_vec();
+    let mut text = text.to_vec();
     text.resize(244, 0);
     assert_eq!(game.bytes(QUEUE + 12, 244), text);
     assert_eq!(game.number(QUEUE + 256), 0);

@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use gw_core::{
     AgentId, AttributeId, BagIndex, DialogId, Faction, Factions, Gold, HeroBehaviour, HeroId,
-    Instance, MapId, ModelId, Position, Profession, Skill, SkillId, range,
+    Instance, MapId, ModelId, Position, Profession, Skill, SkillId, TitleId, range,
 };
 
 use crate::unit::WALKING_SPEED;
@@ -25,6 +25,7 @@ pub struct Scenario {
     pub(crate) known_skills: Vec<SimSkill>,
     pub(crate) hard_mode: bool,
     pub(crate) factions: Factions,
+    pub(crate) titles: Vec<(TitleId, u32)>,
     pub(crate) ping: Duration,
     pub(crate) loading: Duration,
     pub(crate) plans: Vec<Plan>,
@@ -46,6 +47,7 @@ impl Scenario {
             known_skills: Vec::new(),
             hard_mode: false,
             factions: Factions::default(),
+            titles: Vec::new(),
             ping: ms(50),
             loading: ms(3_000),
             plans: Vec::new(),
@@ -98,6 +100,12 @@ impl Scenario {
 
     pub fn factions(mut self, factions: Factions) -> Self {
         self.factions = factions;
+        self
+    }
+
+    /// Points in a title. 0 in all others.
+    pub fn title(mut self, title: TitleId, points: u32) -> Self {
+        self.titles.push((title, points));
         self
     }
 
