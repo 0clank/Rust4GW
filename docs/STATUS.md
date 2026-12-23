@@ -39,6 +39,7 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 | P13 Froggy | merged, not tried in the game | `main` | |
 | P14 Shards of Orr | merged, not tried in the game | `main` | |
 | P15 Fissure of Woe | merged, not tried in the game | `main` | |
+| P16 Underworld, without The Four Horsemen | merged, not tried in the game | `main` | |
 | P1 Python module, farm Minotaurs | merged, not tried in the game or on Windows | `main` | |
 
 ## Gates
@@ -288,6 +289,8 @@ For phase 4:
   three doors open, whether shrines and Powerstones work, and the same points as for Froggy.
 - Fissure of Woe: whether the scroll takes the party in, and in a Pantheon week `/kneel` and the talk with the champion, whether the
   chests are found, whether Rastigan, the mage and the griffons arrive, and how long a run takes. Try a variant with a scroll first.
+- Underworld: the entry as for the Fissure, whether the Reapers move the party, whether the time limits of the quests are long enough,
+  whether Restoring Grenth's Monuments gets its reward without The Four Horsemen, and whether a party survives.
 - Known and open: `farm::use_object` waits for a revival when the player dies far away from the object, though it promises an error.
   Shards of Orr gets around it. Froggy's door could be affected.
 - **Talking in campaign runs crashed the game** (2026-12-23), because the scan found the wrong function for the text of dialogs.

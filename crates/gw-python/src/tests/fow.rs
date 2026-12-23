@@ -51,16 +51,16 @@ const GOOD: Fissure = Fissure {
     door_opens: true,
 };
 
-fn take(quest: u32) -> u32 {
+pub fn take(quest: u32) -> u32 {
     0x80_0001 | quest << 8
 }
 
-fn reward(quest: u32) -> u32 {
+pub fn reward(quest: u32) -> u32 {
     0x80_0007 | quest << 8
 }
 
 /// Gives a quest that is done after some time, or not by itself.
-fn gives(npc: Npc, quest: u32, done_after: Option<u64>, without: Option<u32>) -> Npc {
+pub fn gives(npc: Npc, quest: u32, done_after: Option<u64>, without: Option<u32>) -> Npc {
     let id = QuestId(quest);
     npc.answer(DialogId(take(quest)), move |world| {
         if without == Some(quest) {
@@ -73,7 +73,7 @@ fn gives(npc: Npc, quest: u32, done_after: Option<u64>, without: Option<u32>) ->
     })
 }
 
-fn pays(npc: Npc, quest: u32) -> Npc {
+pub fn pays(npc: Npc, quest: u32) -> Npc {
     npc.answer(DialogId(reward(quest)), move |world| {
         world.end_quest(QuestId(quest));
     })
@@ -179,18 +179,30 @@ fn wait_for_wolf(world: &mut World) {
     }
 }
 
-/// The bot in a week that is one of the Pantheon, or is not.
-fn in_week(is_pantheon: bool) -> (Folder, PathBuf) {
+/// Python keeps what it has imported, and the next test has files of its own.
+pub fn forget(module: &str) -> String {
+    format!("import sys\n\nsys.modules.pop('{module}', None)\n")
+}
+
+/// A bot that is entered at a statue or with a scroll, in a week that is one of the Pantheon, or is not.
+pub fn in_week(name: &str, is_pantheon: bool) -> (Folder, PathBuf) {
     let folder = Folder::new();
-    let source = bot(FOW);
+    let source = bot(name);
     let read = |name: &str| fs::read_to_string(source.with_file_name(name)).unwrap();
     let today = "is_pantheon_week(datetime.now(timezone.utc))";
-    let script = read("fow.py");
-    assert!(script.contains(today));
+    let realm = read("realm.py");
+    assert!(realm.contains(today));
     let answer = if is_pantheon { "True" } else { "False" };
-    folder.write("fow.py", &script.replace(today, answer));
-    folder.write("fow_scroll.py", &read("fow_scroll.py"));
-    let bot = folder.write("fow.json", &read("fow.json"));
+    folder.write("realm.py", &realm.replace(today, answer));
+    let stem = source.file_stem().unwrap().to_str().unwrap();
+    for (file, imported) in [
+        (format!("{stem}.py"), "realm"),
+        (format!("{stem}_scroll.py"), stem),
+    ] {
+        folder.write(&file, &(forget(imported) + &read(&file)));
+    }
+    let file = format!("{stem}.json");
+    let bot = folder.write(&file, &read(&file));
     (folder, bot)
 }
 
@@ -199,12 +211,12 @@ fn run(scenario: Scenario) -> (Run, Sim) {
 }
 
 fn run_with(scenario: Scenario, control: Control) -> (Run, Sim) {
-    let (_folder, bot) = in_week(true);
+    let (_folder, bot) = in_week(FOW, true);
     let sim = scenario.start();
     (play_with(&bot, &sim, control), sim)
 }
 
-fn gold(sim: &Sim) -> u32 {
+pub fn gold(sim: &Sim) -> u32 {
     sim.world(|world| world.gold().carried)
 }
 
@@ -236,17 +248,20 @@ fn fow_does_all_quests_and_opens_the_chests() {
 #[test]
 fn fow_knows_the_pantheon_weeks() {
     let folder = Folder::new();
-    let script = fs::read_to_string(bot(FOW).with_extension("py")).unwrap();
-    folder.write("fow.py", &script);
+    let script = fs::read_to_string(bot(FOW).with_file_name("realm.py")).unwrap();
+    folder.write("realm.py", &script);
     // Utils.au3: IsPantheonBonusWeek. One week from 2026-08-03 15:00 UTC, and again every nine weeks
     let script = "from datetime import datetime, timezone
-import fow
+import realm
 
 def run(gw):
     for day in [(8, 3, 14), (8, 3, 15), (8, 10, 14), (8, 10, 15), (10, 5, 14), (10, 5, 15), (6, 1, 15), (6, 8, 15)]:
-        print(fow.is_pantheon_week(datetime(2026, *day, tzinfo=timezone.utc)))
+        print(realm.is_pantheon_week(datetime(2026, *day, tzinfo=timezone.utc)))
 ";
-    let run = play_on(&folder.bot_with("", script), &scenario(field()).start());
+    let run = play_on(
+        &folder.bot_with("", &(forget("realm") + script)),
+        &scenario(field()).start(),
+    );
     assert_eq!(run.result, Ok(()));
     let expected = [
         "False", "True", "True", "False", "False", "True", "True", "False",
@@ -268,7 +283,7 @@ fn fow_spends_nothing_when_it_refuses_to_start() {
         (false, true, Some(WITH_SCROLL), "no Passage Scroll"),
     ];
     for (is_pantheon, has_champion, variant, why) in cases {
-        let (_folder, bot) = in_week(is_pantheon);
+        let (_folder, bot) = in_week(FOW, is_pantheon);
         let fissure = Fissure {
             has_champion,
             fee: 1_000,
@@ -361,7 +376,7 @@ fn fow_uses_one_scroll_in_any_week_and_from_both_outposts() {
                     wait_for_scroll(world);
                     when_at(world, FISSURE, at(-21_000., 1_500.), move |_| button.stop());
                 });
-        let (_folder, bot) = in_week(false);
+        let (_folder, bot) = in_week(FOW, false);
         let sim = scenario.start();
         let run = play_variant(&bot, Some(variant), &sim, control);
         assert_eq!(run.result, Err(Error::Stopped));
@@ -387,7 +402,7 @@ fn fow_enters_from_the_temple_of_the_ages_too() {
     let scenario = GOOD.scenario().at(ms(0), move |world| {
         when_at(world, FISSURE, at(-21_000., 1_500.), move |_| button.stop());
     });
-    let (_folder, bot) = in_week(true);
+    let (_folder, bot) = in_week(FOW, true);
     let sim = scenario.start();
     let run = play_variant(&bot, Some("From the Temple of the Ages"), &sim, control);
     assert_eq!(run.result, Err(Error::Stopped));
@@ -423,7 +438,7 @@ fn fow_uses_its_consumables_only_if_the_user_permits_them() {
                     button.stop();
                 });
             });
-        let (_folder, bot) = in_week(true);
+        let (_folder, bot) = in_week(FOW, true);
         let sim = scenario.start();
         let allowed = Allowed {
             conset: is_allowed,
