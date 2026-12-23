@@ -1,10 +1,13 @@
 //! `gw.skills`: the skill bars.
 
-use gw_core::{Member, SkillSlot, SkillbarSlot};
+use std::time::Duration;
+
+use gw_api::consumables::effect_time_left as time_left;
+use gw_core::{Command, Error, Member, SkillSlot, SkillbarSlot};
 use gw_engine::farm;
 use pyo3::prelude::*;
 
-use super::values::{AgentArgument, HeroNumber, Seconds, SlotNumber, member};
+use super::values::{AgentArgument, HeroNumber, Seconds, Skill, SlotNumber};
 use super::{Play, read, with};
 
 /// One place on a skill bar, as it was when it was read.
@@ -67,19 +70,98 @@ pub mod skills {
         with(|play| farm::use_skill(&play.session, slot.0, target, limit))
     }
 
-    /// Whether a skill of the player, or of the hero with this place in the party, can be used again.
+    /// Uses a skill again and again until it worked, also while there is not enough energy. False if it was not recharged at the
+    /// beginning, or if the foe it is for is dead. Raises Error if the player dies, and CommandLost after `timeout` seconds.
+    #[pyfunction]
+    #[pyo3(signature = (slot, target = None, timeout = Seconds(Duration::from_secs(20))))]
+    fn force_skill(
+        slot: SlotNumber,
+        target: Option<AgentArgument>,
+        timeout: Seconds,
+    ) -> PyResult<bool> {
+        let target = target.map(|target| target.0);
+        with(|play| {
+            let limit = timeout.0.min(play.time_left());
+            farm::force_skill(&play.session, slot.0, target, limit)
+        })
+    }
+
+    /// Makes a hero use a skill and waits until it is done. False if it was not ready, or was not seen to be used in the time
+    /// it needs. Without a target the hero is the target.
+    #[pyfunction]
+    #[pyo3(signature = (hero, slot, target = None))]
+    fn use_hero_skill(
+        hero: HeroNumber,
+        slot: SlotNumber,
+        target: Option<AgentArgument>,
+    ) -> PyResult<bool> {
+        let target = target.map(|target| target.0);
+        with(|play| match play.hero(hero.0)? {
+            Some(hero) => farm::use_hero_skill(&play.session, hero, slot.0, target),
+            None => Ok(false),
+        })
+    }
+
+    /// Tells a hero to use a skill, and does not wait or look whether it does.
+    #[pyfunction]
+    #[pyo3(signature = (hero, slot, target = None))]
+    fn start_hero_skill(
+        hero: HeroNumber,
+        slot: SlotNumber,
+        target: Option<AgentArgument>,
+    ) -> PyResult<()> {
+        let (slot, target) = (slot.0, target.map(|target| target.0));
+        with(|play| match play.hero(hero.0)? {
+            Some(hero) => play
+                .session
+                .send(Command::UseHeroSkill { hero, slot, target }),
+            None => Ok(()),
+        })
+    }
+
+    /// Whether the player or a hero has the effect of a skill, given by its name or ID.
+    #[pyfunction]
+    #[pyo3(signature = (skill, hero = None))]
+    fn has_effect(skill: Skill, hero: Option<HeroNumber>) -> PyResult<bool> {
+        with(|play| {
+            let Some(of) = play.member(hero.map(|hero| hero.0))? else {
+                return Ok(false);
+            };
+            let effects = read(&play.session, |session| session.effects(of))?;
+            Ok(effects.iter().any(|effect| effect.skill == skill.0))
+        })
+    }
+
+    /// Seconds that the effect of a skill still lasts, 0 if it is not there.
+    #[pyfunction]
+    #[pyo3(signature = (skill, hero = None))]
+    fn effect_time_left(skill: Skill, hero: Option<HeroNumber>) -> PyResult<f64> {
+        with(|play| {
+            let Some(of) = play.member(hero.map(|hero| hero.0))? else {
+                return Ok(0.0);
+            };
+            let left = read(&play.session, |session| time_left(session, of, skill.0))?;
+            Ok(left.unwrap_or_default().as_secs_f64())
+        })
+    }
+
+    /// Whether a skill of the player or of a hero can be used again.
     #[pyfunction]
     #[pyo3(signature = (slot, hero = None))]
     fn is_recharged(slot: SlotNumber, hero: Option<HeroNumber>) -> PyResult<bool> {
-        with(|play| Ok(Slot(slot_of(play, member(hero), slot.0)?).is_recharged()))
+        with(|play| match play.member(hero.map(|hero| hero.0))? {
+            Some(of) => Ok(Slot(slot_of(play, of, slot.0)?).is_recharged()),
+            None => Ok(false),
+        })
     }
 
-    /// The 8 places of the player, or of the hero with this place in the party. Slot 1 is the first in the list.
+    /// The 8 places of the player or of a hero. Slot 1 is the first in the list.
     #[pyfunction]
     #[pyo3(signature = (hero = None))]
     fn skillbar(hero: Option<HeroNumber>) -> PyResult<Vec<Slot>> {
-        let of = member(hero);
         with(|play| {
+            let of = play.member(hero.map(|hero| hero.0))?;
+            let of = of.ok_or_else(|| Error::Failed("this hero did not join".into()))?;
             let bar = read(&play.session, |session| session.skillbar(of))?;
             Ok(bar.slots.into_iter().map(Slot).collect())
         })

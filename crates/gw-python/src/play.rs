@@ -71,7 +71,7 @@ pub fn play(
     // Before anything happens in the game, so that a mistake in it is found at once
     let run = script.load(&path)?;
     say(Said::Began);
-    let result = begin(session, &setup).and_then(|()| script.call(&path, &run));
+    let result = begin(&play, &setup).and_then(|()| script.call(&path, &run));
     match &result {
         Err(Error::Stopped | Error::GameClosed | Error::Refused(_)) => return result,
         Err(error) => session.warn(format!("The run failed: {error}")),
@@ -88,10 +88,12 @@ pub fn play(
     }
 }
 
-/// The same as for a JSON bot. Scripts name heroes by their place in the party, so they do not need the result.
-fn begin(session: &Session, setup: &Setup) -> Result<()> {
-    setup.check(session)?;
-    setup.prepare(session).map(|_| ())
+/// The same as for a JSON bot.
+fn begin(play: &Play, setup: &Setup) -> Result<()> {
+    setup.check(&play.session)?;
+    let places = setup.prepare(&play.session)?;
+    play.places.replace(places);
+    Ok(())
 }
 
 /// As a JSON bot does, see docs/decisions.md, 52.
