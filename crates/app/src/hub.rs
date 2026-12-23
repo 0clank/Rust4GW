@@ -1,22 +1,26 @@
 //! What the window knows and what can be done in it. No GPUI in here: `view` only shows this and passes on what is pressed.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
 use async_channel::Receiver;
-use gw_core::{ClientId, ClientInfo, Control, Error, Event, Level, Result};
+use gw_core::{ClientId, ClientInfo, Control, Error, Event, Level, Result, SkillId};
+use gw_json::format::Team;
 use gw_json::setup::LOOT_FILE;
 use gw_json::teams::Teams;
-use gw_json::{Allowed, Campaign, Choices, ItemChoices, Progress, ProgressFile};
+use gw_json::{Allowed, Campaign, Choices, ItemChoices, Progress, ProgressFile, template};
 
 use crate::bots::{BotFile, BotState, Found};
+use crate::builds::Builds;
 use crate::log::Log;
 use crate::player::Player;
 use crate::runlog;
 use crate::settings::{
     self, CampaignSettings, DistrictChoice, GameChoice, ModeChoice, Settings, Side,
 };
+use crate::wiki::{Fetch, Skills};
 use crate::worker::{CampaignJob, Job, Message, News, SharedClients, Workers};
 
 /// What the window is made from.
@@ -26,6 +30,8 @@ pub struct Parts {
     pub simulated: SharedClients,
     pub real: SharedClients,
     pub player: Player,
+    /// For the pictures and descriptions of skills.
+    pub fetch: Arc<Fetch>,
 }
 
 pub struct Hub {
@@ -40,6 +46,7 @@ pub struct Hub {
     bots: Found,
     bot: Option<PathBuf>,
     is_reading: bool,
+    skills: Skills,
     /// The client whose items are being looked at.
     looks_at_items: Option<ClientId>,
     settings_problem: Option<String>,
@@ -124,7 +131,7 @@ pub enum Status {
 impl Status {
     pub fn label(&self) -> &'static str {
         match self {
-            Self::Free => "Free",
+            Self::Free => "Ready",
             Self::Starting => "Starting",
             Self::Running => "Running",
             Self::TakingOver => "Taking over",
@@ -203,6 +210,22 @@ impl Client {
             Some((bot, Err(error))) => format!("{bot}: {error}"),
             None => "Nothing played yet".into(),
         }
+    }
+
+    /// How much of the run is done, from 0 to 1. `None` if the bot does not say.
+    pub fn progress(&self) -> Option<f32> {
+        let (number, total) = self.run.as_ref()?.step?;
+        // The step with this number is only beginning
+        (total > 0).then(|| number.saturating_sub(1) as f32 / total as f32)
+    }
+
+    /// Something was played on it before.
+    pub fn has_played(&self) -> bool {
+        self.last.is_some()
+    }
+
+    pub fn has_failed(&self) -> bool {
+        self.status() == Status::Failed
     }
 
     pub fn is_running(&self) -> bool {
@@ -352,6 +375,7 @@ impl Hub {
             is_looking: false,
             bots: Found::default(),
             is_reading: false,
+            skills: Skills::default(),
             looks_at_items: None,
             settings_problem,
             progress: Progress::default(),
@@ -387,6 +411,7 @@ impl Hub {
                 }
                 self.bots = found;
                 self.read_progress();
+                self.load_skills();
             }
             Message::Items { client, lines } => {
                 self.looks_at_items = None;
@@ -394,6 +419,8 @@ impl Hub {
                     client.show_items(lines);
                 }
             }
+            Message::Skill(loaded) => self.skills.add(loaded),
+            Message::SkillsEnded => self.skills.loading = self.skills.loading.saturating_sub(1),
             Message::Run { client, at, news } => {
                 // Progress is saved with each action
                 let is_saved = !matches!(news, News::Reported(Event::Message { .. }));
@@ -495,7 +522,7 @@ impl Hub {
             _ if !self.clients.is_empty() => None,
             Some(Ok(())) => Some("No game client is running.".into()),
             None if self.is_looking => Some("Looking for clients...".into()),
-            None => Some("Nothing was read from the game yet. Press \"Look\".".into()),
+            None => Some("Nothing was read from the game yet. Press \"Refresh\".".into()),
         }
     }
 
@@ -662,6 +689,7 @@ impl Hub {
         self.bot = Some(path.into());
         self.asks_to_clear = false;
         self.read_progress();
+        self.load_skills();
     }
 
     /// The bot as the settings call it.
@@ -693,6 +721,63 @@ impl Hub {
             None => self.settings.variants.remove(&key),
         };
         self.save();
+    }
+
+    /// The builds for the selected bot and its variant. `None` for a campaign, and if the file has mistakes.
+    pub fn builds(&self) -> Option<&Builds> {
+        let bot = self.bot()?;
+        let place = self.variant().and_then(|variant| {
+            let place = bot.variants.iter().position(|name| name == variant)?;
+            Some(place + 1)
+        });
+        bot.builds.get(place.unwrap_or(0))
+    }
+
+    /// Whether the user's own team plays the selected bot.
+    pub fn brings_own_team(&self) -> bool {
+        match self.builds() {
+            Some(builds) => builds.party.team == Team::User,
+            None => self.bot().is_some_and(|bot| bot.has_own_team),
+        }
+    }
+
+    // Skills
+
+    pub fn skills(&self) -> &Skills {
+        &self.skills
+    }
+
+    /// All that can be seen on the page with the builds of the selected bot, also after a click on another profession or variant.
+    fn shown_skills(&self) -> BTreeSet<SkillId> {
+        let builds = self.bot().map_or(&[][..], |bot| &bot.builds);
+        let mut skills: BTreeSet<_> = builds.iter().flat_map(Builds::skills).collect();
+        if self.bot().is_some_and(|bot| bot.has_own_team) {
+            let teams = self.bots.teams.all().iter();
+            let heroes = teams.flat_map(|team| team.heroes());
+            let templates = heroes.filter_map(|hero| template::read(hero.build.trim()).ok());
+            skills.extend(templates.flat_map(|template| template.skills).flatten());
+        }
+        skills
+    }
+
+    /// Only once for each: what cannot be loaded is not asked for again and again.
+    fn load_skills(&mut self) {
+        let ids = self.skills.ask(self.shown_skills());
+        if !ids.is_empty() {
+            self.skills.loading += 1;
+            let (data, fetch) = (self.parts.home.join("data"), Arc::clone(&self.parts.fetch));
+            self.workers.load_skills(ids, data, fetch);
+        }
+    }
+
+    /// Some pictures or descriptions for the selected bot could not be loaded.
+    pub fn misses_skills(&self) -> bool {
+        self.skills.have_failed(&self.shown_skills())
+    }
+
+    pub fn load_skills_again(&mut self) {
+        self.skills.forget_failed();
+        self.load_skills();
     }
 
     fn bots_folder(&self) -> PathBuf {

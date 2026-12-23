@@ -23,8 +23,12 @@ gw-python.workspace = true
 gw-sim.workspace = true
 # The time zone. GPUI uses it too
 jiff = "0.2"
+# Where the wiki keeps its pictures
+md-5 = "0.11"
 serde.workspace = true
 serde_json.workspace = true
+# Loads pictures and descriptions of skills
+ureq = "3"
 
 [lints]
 workspace = true
