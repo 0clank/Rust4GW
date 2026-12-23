@@ -90,8 +90,8 @@ fld st(0),dword[ebp+8]
 ljmp MainReturn
 ";
 
-/// From AssemblerCreateCommands, AssemblerCreateSkillCommands, AssemblerCreateAgentCommands, AssemblerCreateMapCommands and
-/// AssemblerCreateAttributeCommands.
+/// From AssemblerCreateCommands, AssemblerCreateSkillCommands, AssemblerCreateAgentCommands, AssemblerCreateMapCommands,
+/// AssemblerCreateAttributeCommands and AssemblerCreateUICommands.
 const HANDLERS: &str = "
 CommandPacketSend:
 lea edx,dword[eax+8]
@@ -186,6 +186,11 @@ mov ecx,dword[eax+8]
 push ecx
 call DecreaseAttribute
 add esp,8
+ljmp CommandReturn
+CommandEnterMission:
+push dword[eax+4]
+call EnterMission
+add esp,4
 ljmp CommandReturn
 ";
 
@@ -386,6 +391,7 @@ fn original(listing: &str, code: &[(u32, String)], hook: &Hook) -> Vec<String> {
         ("ActionBase", ADDRESSES.action_base),
         ("IncreaseAttribute", ADDRESSES.increase_attribute),
         ("DecreaseAttribute", ADDRESSES.decrease_attribute),
+        ("EnterMission", ADDRESSES.enter_mission),
         ("MainReturn", ADDRESSES.main_return),
         ("SavedIndex", SAVED_INDEX),
         ("QueueCounter", COUNTER),
@@ -421,6 +427,8 @@ fn original(listing: &str, code: &[(u32, String)], hook: &Hook) -> Vec<String> {
     assert_eq!(address("CommandIncreaseAttribute"), raise);
     let lower = hook.handlers.decrease_attribute;
     assert_eq!(address("CommandDecreaseAttribute"), lower);
+    let enter = hook.handlers.enter_mission;
+    assert_eq!(address("CommandEnterMission"), enter);
     let trade = &hook.handlers.trade;
     assert_eq!(address("CommandSellItem"), trade.sell);
     assert_eq!(address("CommandBuyItem"), trade.buy);
@@ -504,7 +512,8 @@ fn calls_and_jumps_reach_the_game_from_the_upper_half_of_memory() {
             .filter(|target| *target < places.code)
             .collect();
     targets.sort_unstable();
-    // The end of the hooks, two handlers for packets, the six others, then merchants, traders and salvage, and hero skills
+    // The end of the hooks, two handlers for packets, the six others, then merchants, traders and salvage, hero skills and
+    // missions
     let expected = [
         0x0045_6705,
         0x0046_0005,
@@ -524,6 +533,7 @@ fn calls_and_jumps_reach_the_game_from_the_upper_half_of_memory() {
         0x0050_9000,
         0x0050_A000,
         0x0050_D000,
+        0x0050_E000,
     ];
     assert_eq!(targets, expected);
 }

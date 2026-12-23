@@ -1,8 +1,8 @@
 //! What a bot can tell the game to do.
 
 use crate::{
-    AgentId, AttributeId, DialogId, Faction, Gold, HeroBehaviour, HeroId, HeroIndex, ItemId, MapId,
-    Member, Position, Profession, QuestId, SkillId, SkillSlot, TitleId, WeaponSet,
+    AgentId, AttributeId, BuffId, DialogId, Faction, Gold, HeroBehaviour, HeroId, HeroIndex,
+    ItemId, MapId, Member, Position, Profession, QuestId, SkillId, SkillSlot, TitleId, WeaponSet,
 };
 
 /// One command to the game. Grows with what the bots need.
@@ -45,6 +45,8 @@ pub enum Command {
         /// `None`: the hero itself.
         target: Option<AgentId>,
     },
+    /// Stop maintaining an enchantment, one of [`crate::Game::maintained`].
+    DropBuff(BuffId),
     /// From now on [`crate::Game::dialog`] tells what NPCs offer. This changes the game, so only bots that need it ask for it.
     WatchDialogs,
     /// The game ignores it in the first moments of a cinematic.
@@ -55,6 +57,8 @@ pub enum Command {
         region: Region,
         language: Language,
     },
+    /// Enter the challenge or mission of the outpost the player is in, as its button does.
+    EnterChallenge,
     /// Go back to the outpost after the party was defeated.
     ReturnToOutpost,
     /// Give up. The party is defeated once everyone has done so.
