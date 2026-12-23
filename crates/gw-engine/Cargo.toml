@@ -13,6 +13,7 @@ gw-api.workspace = true
 gw-core.workspace = true
 gw-data.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 
 [dev-dependencies]
 gw-sim.workspace = true

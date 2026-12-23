@@ -28,6 +28,22 @@ pub fn info(id: SkillId) -> Option<SkillInfo> {
     })
 }
 
+/// Every skill with this name, such as `Shadow Form`. A few names belong to several skills.
+pub fn by_name(name: &str) -> impl Iterator<Item = SkillId> {
+    let named = SKILL_INFO
+        .iter()
+        .filter(move |(_, other, ..)| *other == name);
+    named.map(|(id, ..)| SkillId(*id))
+}
+
+/// All skills of a profession, with those that only exist in PvP.
+pub fn of_profession(profession: Profession) -> impl Iterator<Item = (SkillId, &'static str)> {
+    SKILL_INFO
+        .iter()
+        .filter(move |(_, _, of, _)| Profession::from_id(*of) == Some(profession))
+        .map(|(id, name, ..)| (SkillId(*id), *name))
+}
+
 /// Such as `Shadow Arts`.
 pub fn attribute_name(id: AttributeId) -> Option<&'static str> {
     let place = DISPLAY_NAMES

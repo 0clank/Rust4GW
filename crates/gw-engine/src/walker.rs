@@ -6,6 +6,7 @@ mod stay;
 mod sweep;
 
 use std::collections::HashSet;
+use std::sync::Arc;
 use std::time::Duration;
 
 pub use special::{GolemBomb, KegBoss};
@@ -24,6 +25,7 @@ use crate::loot::{CHEST_RANGE, Looter, Place, item_of};
 use crate::pathing::{CellId, EXIT_RADIUS, Search, WalkMap, Waypoint};
 use crate::stuck::get_unstuck;
 use crate::survival::is_wiped;
+use crate::tactics::RuleBook;
 use crate::targets::foes_around;
 use crate::watch::{self, Around, Halt, View, Watch, finish};
 
@@ -96,6 +98,7 @@ const FIGHT: FightOptions = FightOptions {
     call_target: true,
     flag_heroes: false,
     approach_first: false,
+    rules: None,
 };
 /// Foes this close on the player's plane are fought even if no way to them is known.
 const CLOSE: f32 = 600.0;
@@ -163,6 +166,11 @@ impl Walker {
     /// From now on, foes are fought like this. The original always chases them, and gives a fight up after 3 minutes.
     pub fn set_fight(&mut self, fights: FightOptions) {
         self.fights = fights;
+    }
+
+    /// From now on, the skills of the player are used by these rules.
+    pub fn set_rules(&mut self, rules: Option<Arc<RuleBook>>) {
+        self.fights.rules = rules;
     }
 
     /// From now on, items are picked up after each fight, and [`Walker::go_to`] opens the chests close to the way that it can
@@ -524,7 +532,7 @@ impl Walker {
         if !self.has_foes(&watch.look()?, search) {
             return Ok(false);
         }
-        let fights = self.fights;
+        let fights = self.fights.clone();
         let mut looter = self.looter.take();
         let is_over = |view: &View| !self.has_foes(view, search);
         let mut fighter = Fighter::new(watch, &fights).until(&is_over);
