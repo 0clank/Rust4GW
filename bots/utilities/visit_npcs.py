@@ -65,6 +65,9 @@ class Tour:
         self.visits = {}
         self.done = set()
         self.left_out = 0
+        # What was found: pages of dialogs, and traders with prices
+        self.pages = 0
+        self.traders = 0
         self.travelling = {tuple(pair) for pair in gw.notes.load(NOTES, [])}
 
     def run(self):
@@ -148,8 +151,9 @@ class Tour:
         if gw.agents.foes_in_range(gw.EARSHOT) > 0:
             gw.fight.kill_foes()
         gw.npc.open(npc)
-        self.explore(npc)
+        self.pages += self.explore(npc)
         if gw.npc.ask_prices(npc):
+            self.traders += 1
             gw.info(f"{self.name(npc)} has named the prices")
             # The recording waits for the names of the wares
             gw.sleep(4)
@@ -158,7 +162,7 @@ class Tour:
         return self.gw.agents.player().distance_to(self.gw.agents.agent(npc) or npc) < NEAR
 
     def explore(self, npc):
-        """Opens each page once. Pages are told apart by their text and options."""
+        """Opens each page once, and gives their number. Pages are told apart by their text and options."""
         gw = self.gw
         # How to get to each page, and what is still to be chosen there
         pages = {}
@@ -194,6 +198,7 @@ class Tour:
             answers += 1
             way = way + [answer]
             page = gw.npc.dialog()
+        return len(pages)
 
     def worth_choosing(self, npc, offers):
         chosen = []
