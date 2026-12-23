@@ -60,7 +60,9 @@ pub fn scenario() -> Scenario {
     );
 
     // LuxonMountQinkai.au3: VanquishMountQinkai
-    let mut area = Map::explorable(MOUNT_QINKAI, entry).npc(Npc::at(-8_394.0, -9_801.0));
+    let mut area = Map::explorable(MOUNT_QINKAI, entry)
+        .npc(Npc::at(-8_394.0, -9_801.0))
+        .shrine(entry);
     for (x, y) in GROUPS {
         area = area.group(3, Foe::at(x, y));
     }
