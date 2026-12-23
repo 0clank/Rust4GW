@@ -1,9 +1,11 @@
 //! The tables about maps: their ground, the visits, and the places of foes.
 
+use std::collections::BTreeMap;
+
 use rusqlite::{Connection, Params};
 
 use super::db::{self, Sql, all, one, put};
-use super::{KnownPlace, MapSeen, Point, Spawn, Visit};
+use super::{Group, GroupKind, KnownPlace, MapSeen, Point, Spawn, Visit};
 use crate::entry::Ground;
 
 fn point(row: &rusqlite::Row<'_>) -> Sql<Point> {
@@ -35,7 +37,7 @@ pub(super) fn read(db: &Connection, which: &str, values: impl Params) -> Sql<Vec
                 source: row.get("source")?,
             })
         })?;
-        map.foes = spawns(db, map.id)?;
+        map.groups = groups(db, map.id)?;
         let sql = "SELECT recording, hard FROM visit WHERE map = ? ORDER BY id";
         map.visits = all(db, sql, [map.id], |row| {
             Ok(Visit {
@@ -47,33 +49,53 @@ pub(super) fn read(db: &Connection, which: &str, values: impl Params) -> Sql<Vec
     Ok(maps)
 }
 
-fn spawns(db: &Connection, map: u32) -> Sql<Vec<Spawn>> {
-    let sql = "SELECT id, seen_foe, name, level, hard, x, y, plane, looks, group_number, seen, visits, walking, appeared \
-               FROM spawn JOIN seen_foe ON model = seen_foe WHERE map = ? ORDER BY place";
-    let mut spawns = all(db, sql, [map], |row| {
-        let spawn = Spawn {
-            model: row.get("seen_foe")?,
-            name: row.get("name")?,
-            level: row.get("level")?,
+fn groups(db: &Connection, map: u32) -> Sql<Vec<Group>> {
+    let sql = "SELECT * FROM spawn_group WHERE map = ? ORDER BY number";
+    let mut groups = all(db, sql, [map], |row| {
+        let group = Group {
+            number: row.get("number")?,
             hard: row.get("hard")?,
             x: row.get("x")?,
             y: row.get("y")?,
-            plane: row.get("plane")?,
-            looks: row.get("looks")?,
-            group: row.get("group_number")?,
+            varies: row.get("varies")?,
             seen: row.get("seen")?,
             of: row.get("visits")?,
+            sizes: BTreeMap::new(),
+            kinds: BTreeMap::new(),
             way: Vec::new(),
-            walking: row.get("walking")?,
-            appeared: row.get("appeared")?,
+            foes: Vec::new(),
         };
-        Ok((row.get::<_, i64>("id")?, spawn))
+        Ok((row.get::<_, i64>("id")?, group))
     })?;
-    for (id, spawn) in &mut spawns {
-        let sql = "SELECT x, y FROM spawn_point WHERE spawn = ? ORDER BY place";
-        spawn.way = all(db, sql, [*id], point)?;
+    for (id, group) in &mut groups {
+        let sql = "SELECT foes, visits FROM spawn_size WHERE spawn_group = ?";
+        let sizes = all(db, sql, [*id], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        group.sizes = sizes.into_iter().collect();
+        let sql = "SELECT seen_foe, level, name, count FROM spawn_kind JOIN seen_foe ON model = seen_foe WHERE spawn_group = ?";
+        let kinds = all(db, sql, [*id], |row| {
+            let (name, count) = (row.get("name")?, row.get("count")?);
+            let kind = (row.get("seen_foe")?, row.get("level")?);
+            Ok((kind, GroupKind { name, count }))
+        })?;
+        group.kinds = kinds.into_iter().collect();
+        let sql = "SELECT x, y FROM spawn_point WHERE spawn_group = ? ORDER BY place";
+        group.way = all(db, sql, [*id], point)?;
+        let sql = "SELECT spawn.*, name FROM spawn JOIN seen_foe ON model = seen_foe WHERE spawn_group = ? ORDER BY id";
+        group.foes = all(db, sql, [*id], |row| {
+            Ok(Spawn {
+                model: row.get("seen_foe")?,
+                name: row.get("name")?,
+                level: row.get("level")?,
+                x: row.get("x")?,
+                y: row.get("y")?,
+                plane: row.get("plane")?,
+                looks: row.get("looks")?,
+                walking: row.get("walking")?,
+                appeared: row.get("appeared")?,
+            })
+        })?;
     }
-    Ok(spawns.into_iter().map(|(_, spawn)| spawn).collect())
+    Ok(groups.into_iter().map(|(_, group)| group).collect())
 }
 
 /// The foes have to be there already.
@@ -87,31 +109,49 @@ pub(super) fn write(db: &Connection, map: &MapSeen) -> Sql<()> {
         let sql = "INSERT INTO visit (recording, map, hard) VALUES (?, ?, ?)";
         put(db, sql, (&visit.id, map.id, visit.hard))?;
     }
-    // Their groups and counts can all be other ones now
-    put(db, "DELETE FROM spawn WHERE map = ?", [map.id])?;
-    for (place, spawn) in map.foes.iter().enumerate() {
-        let sql = "INSERT INTO spawn (map, place, seen_foe, level, hard, x, y, plane, looks, group_number, seen, visits, \
-                   walking, appeared) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+    // Two groups can have become one
+    put(db, "DELETE FROM spawn_group WHERE map = ?", [map.id])?;
+    for group in &map.groups {
+        let sql = "INSERT INTO spawn_group (map, number, hard, x, y, varies, seen, visits) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
         let values = (
             map.id,
-            place,
-            spawn.model,
-            spawn.level,
-            spawn.hard,
-            spawn.x,
-            spawn.y,
-            spawn.plane,
-            spawn.looks,
-            spawn.group,
-            spawn.seen,
-            spawn.of,
-            spawn.walking,
-            spawn.appeared,
+            group.number,
+            group.hard,
+            group.x,
+            group.y,
+            group.varies,
+            group.seen,
+            group.of,
         );
         let id = put(db, sql, values)?;
-        for (place, (x, y)) in spawn.way.iter().enumerate() {
-            let sql = "INSERT INTO spawn_point (spawn, place, x, y) VALUES (?, ?, ?, ?)";
+        for (size, visits) in &group.sizes {
+            let sql = "INSERT INTO spawn_size (spawn_group, foes, visits) VALUES (?, ?, ?)";
+            put(db, sql, (id, size, visits))?;
+        }
+        for ((model, level), kind) in &group.kinds {
+            let sql =
+                "INSERT INTO spawn_kind (spawn_group, seen_foe, level, count) VALUES (?, ?, ?, ?)";
+            put(db, sql, (id, model, level, kind.count))?;
+        }
+        for (place, (x, y)) in group.way.iter().enumerate() {
+            let sql = "INSERT INTO spawn_point (spawn_group, place, x, y) VALUES (?, ?, ?, ?)";
             put(db, sql, (id, place, x, y))?;
+        }
+        for foe in &group.foes {
+            let sql = "INSERT INTO spawn (spawn_group, seen_foe, level, x, y, plane, looks, walking, appeared) \
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+            let values = (
+                id,
+                foe.model,
+                foe.level,
+                foe.x,
+                foe.y,
+                foe.plane,
+                foe.looks,
+                foe.walking,
+                foe.appeared,
+            );
+            put(db, sql, values)?;
         }
     }
     Ok(())

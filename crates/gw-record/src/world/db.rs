@@ -11,7 +11,7 @@ use super::{Answer, FOLDER};
 const FILE: &str = "world.db";
 const TABLES: &str = include_str!("schema.sql");
 /// Goes up when the tables change.
-const VERSION: i64 = 1;
+const VERSION: i64 = 2;
 /// Several clients can end their runs at the same time.
 const WAIT: Duration = Duration::from_secs(60);
 /// So many different questions are kept ready.

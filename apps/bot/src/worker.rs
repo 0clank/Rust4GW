@@ -312,17 +312,13 @@ impl Workers {
                     warning(format!("The taskbar cannot show whispers: {error}")),
                 );
             }
-            if let Some(recording) = recording {
-                let path = recording.path().to_owned();
-                if let Err(error) = recording.end(&result) {
-                    say(
-                        at,
-                        warning(format!("The recording is not complete: {error}")),
-                    );
-                }
-                if let Some(news) = add_to_world(&path) {
-                    say(at, news);
-                }
+            if let Some(recording) = recording
+                && let Err(error) = recording.end(&result)
+            {
+                say(
+                    at,
+                    warning(format!("The recording is not complete: {error}")),
+                );
             }
             let counter = counter.take().filter(|_| result != Err(Error::GameClosed));
             let gains = counter.and_then(|counter: Counter| {
@@ -421,21 +417,6 @@ fn home_of(recording: &Path) -> Option<&Path> {
     recording
         .ancestors()
         .nth(1 + Path::new(gw_record::FOLDER).iter().count())
-}
-
-/// What the recording tells about the map, its foes and its NPCs.
-fn add_to_world(recording: &Path) -> Option<News> {
-    let home = home_of(recording)?;
-    match gw_record::world::add(home, recording) {
-        Ok(added) if added.visits == 0 && added.npcs == 0 => None,
-        Ok(added) => Some(News::Reported(Event::Message {
-            level: Level::Info,
-            text: added.to_string(),
-        })),
-        Err(error) => Some(warning(format!(
-            "The database about maps, foes and NPCs was not changed: {error}"
-        ))),
-    }
 }
 
 /// Without it the run is played all the same.

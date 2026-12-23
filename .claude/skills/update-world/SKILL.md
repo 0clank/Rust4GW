@@ -10,11 +10,15 @@ Never start the game. Never read a file in `logs/recordings` whole: they are lon
 
 1. **Find out where the recordings are.** They are in `logs/recordings` on the PC of the user and are never in git, because they show
    who plays. If that folder is missing here, say so and stop: this has to run on that PC.
-2. **Add them.** The window does this after each run, but older or missed ones are added with:
+2. **Show what would change.** Nothing gets into the database by itself. Take the files that the user names, or all new ones:
 
    ```bash
-   cargo run --release -q -p mcp -- world
+   cargo run --release -q -p mcp -- world "logs/recordings/NAME.jsonl"   # these files, several can be named
+   cargo run --release -q -p mcp -- world --all                         # all that are not in yet
    ```
+
+   Look at the number of foes before and after. A map that was there before should hardly get more of them. If it does, find out why
+   first. Then do the same with `--save`.
 
    Has the reading of recordings changed since they were added (`crates/gw-record/src/world.rs`)? Then use `world --again`. It works
    out everything anew, keeps what is from the wiki, and changes nothing if a recording is gone.
@@ -39,10 +43,10 @@ Never start the game. Never read a file in `logs/recordings` whole: they are lon
 
    With the MCP server, `world_facts` and `world_sql` do the same, and `run_overview` and `run_detail` show a single run.
 4. **Check it.** Look for `MISSING`, for `IS NOT WHAT THE WIKI SAYS`, for foes without a name, and for values that cannot be right:
-   patrols faster than 250, groups of only a part of a visit, health that is not the one of the level.
+   patrols faster than 250, a group twice at the same place, health that is not the one of the level.
    A measured number wins over the wiki. Never correct a measured number by hand: find the mistake in the recorder and fix it with a test.
 5. **Name foes.** A foe without a name is `model 1234`. Only if it is certain which one it is, enter the model at that foe of the
-   wiki, and say from what you know it. Do not guess. Then run step 2 with `--again`.
+   wiki, and say from what you know it. Do not guess. Then run step 2 with `--again --save`.
 
    ```bash
    cargo run --release -q -p mcp -- sql "SELECT id, normal, hard, source FROM foe JOIN foe_level ON foe = id WHERE name = 'Mantid Drone'"

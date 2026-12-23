@@ -23,7 +23,7 @@ use gw_record::{
 const USAGE: &str = "mcp serve [FOLDER]
 mcp record [CLIENT] [--minutes N]
 mcp skills [CLIENT]
-mcp world [FOLDER] [--again]
+mcp world [RECORDING... | --all | --again] [--save] [FOLDER]
 mcp facts [--map MAP] [--foe FOE] [--hard | --normal] [FOLDER]
 mcp facts --npc NAME [--map MAP]
 mcp facts --gear NAME
@@ -35,9 +35,10 @@ mcp sql TEXT [--change] [FOLDER]
                The current one if you do not say
   record       records until you press Ctrl+C, or for N minutes. 120 if you do not say
   skills       saves all skills of the game to data/skills.json
-  world        adds all recordings to the database world/world.db, and shows what is known and what is
-               missing. FOLDER as above. The game is not needed. With --again it forgets what it knew from recordings and
-               reads all of them again, for after an update
+  world        shows what these recordings from logs/recordings would add to the database world/world.db, and with --save
+               adds it. --all takes all that are not in yet. --again forgets what it knew from recordings and reads all of
+               them again, for after an update. Without any of them it shows what is known and what is missing.
+               Nothing else ever writes recordings to the database. The game is not needed. FOLDER as above
   facts        shows only what is asked for from the database: a map or a foe, by a part of the name or by the number.
                Without any of them, an overview. With --npc, NPCs with this name, or who sell something with it. With --gear, what armor, a weapon, a mod, a rune or an insignia gives.
                With --skill, what a skill does. With --against, the skills that are strong against something, such as fire or burning.
@@ -52,11 +53,20 @@ enum Task {
     Serve(PathBuf),
     Record(Options),
     Skills(Options),
-    /// Whether to read all recordings again.
-    World(PathBuf, bool),
+    World(PathBuf, Which, bool),
     Facts(PathBuf, Question),
     /// Whether it may change something.
     Sql(PathBuf, String, bool),
+}
+
+/// Recordings for the database.
+enum Which {
+    None,
+    These(Vec<PathBuf>),
+    /// All that are not in yet.
+    New,
+    /// All, and what they told before is forgotten.
+    Again,
 }
 
 struct Options {
@@ -67,13 +77,7 @@ struct Options {
 fn task(mut arguments: impl Iterator<Item = String>) -> Option<Task> {
     let name = arguments.next()?;
     if name == "world" {
-        let mut arguments: Vec<_> = arguments.collect();
-        let again = arguments.iter().position(|argument| argument == "--again");
-        let is_again = again.map(|place| arguments.remove(place)).is_some();
-        let folder = PathBuf::from(arguments.pop().unwrap_or(".".into()));
-        return arguments
-            .is_empty()
-            .then_some(Task::World(folder, is_again));
+        return world_task(arguments);
     }
     if name == "facts" {
         return facts_task(arguments);
@@ -110,6 +114,28 @@ fn task(mut arguments: impl Iterator<Item = String>) -> Option<Task> {
         "skills" => Some(Task::Skills(options)),
         _ => None,
     }
+}
+
+fn world_task(arguments: impl Iterator<Item = String>) -> Option<Task> {
+    let (mut files, mut folder, mut is_saved) = (Vec::new(), None, false);
+    let mut all = None;
+    for argument in arguments {
+        match argument.as_str() {
+            "--save" => is_saved = true,
+            "--all" if all.is_none() => all = Some(Which::New),
+            "--again" if all.is_none() => all = Some(Which::Again),
+            text if text.ends_with(".jsonl") => files.push(PathBuf::from(text)),
+            text if text.starts_with("--") || folder.is_some() => return None,
+            text => folder = Some(PathBuf::from(text)),
+        }
+    }
+    let which = match (all, files.is_empty()) {
+        (Some(all), true) => all,
+        (None, false) => Which::These(files),
+        (None, true) if !is_saved => Which::None,
+        _ => return None,
+    };
+    Some(Task::World(folder.unwrap_or(".".into()), which, is_saved))
 }
 
 fn facts_task(mut arguments: impl Iterator<Item = String>) -> Option<Task> {
@@ -151,7 +177,9 @@ fn main() -> ExitCode {
         Task::Sql(folder, text, is_change) => world::sql(&folder, &text, is_change)
             .map(|text| println!("{text}"))
             .map_err(Error::Failed),
-        Task::World(folder, is_again) => gather(&folder, is_again).map_err(Error::Failed),
+        Task::World(folder, which, is_saved) => {
+            gather(&folder, which, is_saved).map_err(Error::Failed)
+        }
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -192,25 +220,22 @@ fn create(path: &Path) -> Result<File> {
     create().map_err(|error| Error::Failed(format!("{}: {error}", path.display())))
 }
 
-fn gather(home: &Path, is_again: bool) -> std::result::Result<(), String> {
-    if is_again {
-        println!("{}\n\n{}", world::add_again(home)?, world::report(home)?);
-        return Ok(());
-    }
-    let mut added = world::Added::default();
-    // One bad recording does not keep the others out
-    for recording in world::recordings(home)? {
-        match world::add(home, &recording) {
-            Ok(new) => {
-                added.visits += new.visits;
-                added.new_places += new.new_places;
-                added.new_kinds += new.new_kinds;
-                added.npcs += new.npcs;
-            }
-            Err(error) => println!("Left out: {error}"),
+fn gather(home: &Path, which: Which, is_saved: bool) -> std::result::Result<(), String> {
+    let added = match which {
+        Which::None => {
+            println!("{}", world::report(home)?);
+            return Ok(());
+        }
+        Which::These(files) => world::add(home, &files, is_saved)?,
+        Which::New => world::add(home, &world::recordings(home)?, is_saved)?,
+        Which::Again => world::add_again(home, is_saved)?,
+    };
+    match is_saved {
+        true => println!("Added to world/world.db: {added}"),
+        false => {
+            println!("Would be added: {added}\nNothing is saved yet. Do the same with --save.")
         }
     }
-    println!("{added}\n\n{}", world::report(home)?);
     Ok(())
 }
 
@@ -270,10 +295,6 @@ fn record(options: &Options) -> Result<()> {
     };
     println!("Ended after {looks} looks");
     recorder.end(game.now(), &result)?;
-    match world::add(Path::new("."), &path) {
-        Ok(added) => println!("{added}"),
-        Err(error) => println!("The database about maps, foes and NPCs was not changed: {error}"),
-    }
     match result {
         Err(Error::GameClosed) => Ok(()),
         result => result,

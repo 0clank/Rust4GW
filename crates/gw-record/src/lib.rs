@@ -10,10 +10,10 @@ mod ground;
 mod recorder;
 pub mod route;
 pub mod skills;
-mod walks;
+mod visits;
 pub mod world;
 
 pub use entry::{Entry, Ground, Offer, Place, Playing, Side, Stats, Ware, What, Worn};
 pub use ground::GROUND_FOLDER;
 pub use recorder::{EVERY, FOLDER, Recorder};
-pub use walks::WALKS_FOLDER;
+pub use visits::VISITS_FOLDER;
