@@ -111,3 +111,7 @@ Decisions by Claude can be changed by the user at any time.
 | 96 | 2026-12-23 | Voltaic is only there for the user's own team, and Tunnels Custom is ported although its source calls it a prototype | The fixed team switches hero skills in the middle of a run, which the format cannot say | Claude |
 | 97 | 2026-12-23 | One run of Vaettirs is the way there and up to 10 rounds, and dying ends it | The original never leaves the area. Our scripts begin anew at the outpost | Claude |
 | 98 | 2026-12-23 | Farms that wait for foes or a quest that is missing fail with a message that names the quest | The original goes on without foes | Claude |
+| 99 | 2026-12-23 | `/stuck` is a command of its own, and there is none for free text in the chat. The engine sends it at most every 10 s, and never for a dead player | The original warns that too many can get an account banned, and a bot must not write what others can read | Claude |
+| 100 | 2026-12-23 | Title points that cannot be read are an error, not 0. The blessing of a title is then taken | 0 would look like a real value | Claude |
+| 101 | 2026-12-23 | Cathedral of Flames goes in and out once if the player begins far from Gron | The original does this in its first run only, but our scripts remember nothing between runs | Claude |
+| 102 | 2026-12-23 | Dying at the last group of Feathers is a failure | The original calls it a success, although the player is dead | Claude |
