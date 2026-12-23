@@ -199,6 +199,7 @@ mod tests {
         log.hears(&News::Ended {
             result: Err(Error::PartyWiped),
             can_repeat: true,
+            gains: None,
         });
 
         let expected = "\

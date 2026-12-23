@@ -15,6 +15,8 @@ mod recording;
 mod runlog;
 mod search;
 mod settings;
+mod stats;
+mod stats_view;
 mod steps;
 mod style;
 #[cfg(test)]

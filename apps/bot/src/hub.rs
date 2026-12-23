@@ -20,6 +20,7 @@ use crate::runlog;
 use crate::settings::{
     self, CampaignSettings, DistrictChoice, GameChoice, LoginChoice, ModeChoice, Settings, Side,
 };
+use crate::stats::{Gains, Stats};
 use crate::steps::{Plan, Walk};
 use crate::together::TeamJob;
 use crate::wiki::{Fetch, Skills};
@@ -87,6 +88,8 @@ pub struct Client {
     /// How the last run ended.
     last: Option<(String, Result<()>)>,
     is_closed: bool,
+    /// Of each character that played here.
+    stats: Vec<(Option<String>, Stats)>,
 }
 
 /// How far a bot came.
@@ -114,6 +117,8 @@ struct Run {
     lost_character: bool,
     /// It follows the character on this client, and plays no bot.
     leader: Option<ClientId>,
+    /// It is no bot.
+    is_team_job: bool,
 }
 
 /// Whether a game was started from here.
@@ -183,6 +188,37 @@ impl Client {
             played: None,
             last: None,
             is_closed: false,
+            stats: Vec::new(),
+        }
+    }
+
+    /// What the runs of this character on this client have brought so far.
+    pub fn stats(&self) -> Option<&Stats> {
+        let mut stats = self.stats.iter();
+        let (_, stats) = stats.find(|(character, _)| *character == self.character)?;
+        Some(stats).filter(|stats| !stats.is_empty())
+    }
+
+    /// Of the character that played the run.
+    fn count_run(&mut self, run: &Run, at: Duration, result: &Result<()>, gains: Option<Gains>) {
+        let character = run.character.as_ref().or(self.character.as_ref()).cloned();
+        let place = self.stats.iter().position(|(name, _)| *name == character);
+        let place = place.unwrap_or_else(|| {
+            self.stats.push((character, Stats::default()));
+            self.stats.len() - 1
+        });
+        let stats = &mut self.stats[place].1;
+        // BotsHub.au3: $PAUSE counts as no run, but what was found is counted
+        let is_run = match result {
+            Ok(()) => true,
+            Err(Error::Stopped | Error::GameClosed | Error::Refused(_)) => false,
+            Err(_) => !run.lost_character,
+        };
+        if run.began && is_run && !run.is_team_job {
+            stats.add_run(result.is_ok(), at);
+        }
+        if let Some(gains) = gains.filter(|_| !run.lost_character) {
+            stats.add_gains(&gains);
         }
     }
 
@@ -360,7 +396,11 @@ impl Client {
                     (Kind::Turn, "The bot goes on".into())
                 }
             },
-            News::Ended { result, can_repeat } => {
+            News::Ended {
+                result,
+                can_repeat,
+                gains,
+            } => {
                 // It was stopped only because the client is gone
                 let result = match result {
                     Err(Error::Stopped) if self.is_closed => Err(Error::GameClosed),
@@ -393,8 +433,10 @@ impl Client {
                 if let Some(played) = self.played.as_mut().filter(|_| result.is_ok()) {
                     played.walk.finish(at);
                 }
+                if let Some(run) = self.run.take() {
+                    self.count_run(&run, at, &result, gains);
+                }
                 self.last = Some((bot, result));
-                self.run = None;
                 line
             }
         };
@@ -571,6 +613,14 @@ impl Hub {
             _ if !self.clients.is_empty() => None,
             Some(Ok(())) => Some("No game client is running.".into()),
             None => Some("Looking for clients...".into()),
+        }
+    }
+
+    /// Counts the runs of the character on the selected client from 0 again.
+    pub fn clear_stats(&mut self) {
+        if let Some(client) = self.client.and_then(|id| self.client_mut(id)) {
+            let character = client.character.clone();
+            client.stats.retain(|(name, _)| *name != character);
         }
     }
 
@@ -1174,6 +1224,7 @@ impl Hub {
             character: None,
             lost_character: false,
             leader: next.team.as_ref().and_then(TeamJob::leader),
+            is_team_job: next.team.is_some(),
         });
         self.workers.play(job);
     }

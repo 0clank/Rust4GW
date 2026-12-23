@@ -35,13 +35,14 @@ const LOOK_AGAIN: Duration = Duration::from_secs(2);
 /// A bot that does not stop does not keep the window open longer than this.
 const LAST_WAIT: Duration = Duration::from_secs(3);
 
-/// What the right side shows. The first four belong to the selected character, the others are for all of them.
+/// What the right side shows. The first five belong to the selected character, the others are for all of them.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Page {
     Bot,
     Build,
     Steps,
     Log,
+    Statistics,
     Settings,
     Items,
     Games,
@@ -647,6 +648,7 @@ impl HubView {
                 ("page-build", "Build", Page::Build),
                 ("page-steps", "Steps", Page::Steps),
                 ("page-log", "Log", Page::Log),
+                ("page-statistics", "Statistics", Page::Statistics),
             ],
         };
         let tabs = tabs.iter().map(|&(id, label, page)| {
@@ -676,6 +678,7 @@ impl HubView {
                 let bot = bot.map_or(String::new(), |bot| bot.path.display().to_string());
                 (format!("steps page {bot}"), self.steps_page(cx))
             }
+            Page::Statistics => ("statistics page".into(), self.stats_page(cx)),
             Page::Settings => ("settings page".into(), self.settings_page(cx)),
             Page::Items => ("items page".into(), self.items_page(cx)),
             Page::Games => ("games page".into(), self.games_page(cx)),
