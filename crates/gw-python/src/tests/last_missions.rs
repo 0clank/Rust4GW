@@ -1,8 +1,13 @@
 //! The missions that were unfinished, outdated or variants in the original, each on a made-up piece of its map. As in
 //! [`super::farms`], they cannot show that the build survives, or that real foes behave like this.
 
-use super::farms::{CHEST, answered, arrivals, at_once, bot, is_dead, play_farm, when_used};
-use super::froggy::{answers, ground, visits};
+use super::commendations::{
+    HUNDRED_BLADES, KILL_SPOT, MISSION, STANDARD_OF_HONOR, WHIRLWIND, encounter, kaineng,
+};
+use super::farms::{
+    CHEST, answered, arrivals, at_once, bot, is_dead, play_farm, upkept, when_used,
+};
+use super::froggy::{answers, ground, visits, when_at};
 use super::own_farms_2::ends_well;
 use super::*;
 
@@ -361,4 +366,124 @@ fn glint_ends_well_when_it_is_interrupted() {
     let wiped = glint().at(length.mul_f64(0.4), World::kill_party);
     let (error, _) = error_in(GLINT, CHAMBER, wiped);
     assert!(error.contains("the party was wiped"), "{error}");
+}
+
+// Ministerial Commendations with an assassin, in the same made-up mission as in `commendations`
+
+const COMMENDATIONS_SIN: &str = "missions/ministerial_commendations_sin";
+const GREAT_DWARF_ARMOR: u32 = 2220;
+const SHADOW_REFUGE: u32 = 814;
+const HEALING_SIGNET: u32 = 1;
+const SOLDIERS_SPEED: u32 = 2196;
+
+fn assassin(health: u32) -> Character {
+    Character::new()
+        .professions(Profession::Assassin, Some(Profession::Warrior))
+        .health(health)
+        .energy(100)
+}
+
+fn encounter_as_assassin() -> Scenario {
+    encounter(5, 8)
+        .player(assassin(2_000))
+        // Zhed Shadowhoof and Ogden
+        .available(
+            HeroId(10),
+            Character::new().professions(Profession::Elementalist, None),
+        )
+        .available(
+            HeroId(27),
+            Character::new().professions(Profession::Monk, None),
+        )
+        .knows(upkept(GREAT_DWARF_ARMOR, 40, 30))
+        .knows(upkept(SOLDIERS_SPEED, 15, 20))
+        .knows(at_once(SHADOW_REFUGE).recharge(ms(8_000)))
+        .knows(SimSkill::heal(HEALING_SIGNET, 50).recharge(ms(4_000)))
+}
+
+/// The orders to heroes to use a skill: number and slot.
+fn orders(sim: &Sim) -> Vec<(u8, u8)> {
+    let orders = sim.commands().into_iter();
+    let orders = orders.filter_map(|(_, command)| match command {
+        Command::UseHeroSkill { hero, slot, .. } => Some((hero.number(), slot.number())),
+        _ => None,
+    });
+    orders.collect()
+}
+
+#[test]
+fn commendations_sin_kills_both_groups() {
+    let sim = play_farm(COMMENDATIONS_SIN, encounter_as_assassin());
+    assert_eq!(map_of(&sim), kaineng());
+    assert_eq!((is_dead(&sim), arrivals(&sim, MISSION)), (13, 1));
+    assert_eq!(sim.world(|world| world.gold().carried), 80);
+    // The spirits of Xandra, and the ward of Zhed
+    let expected = [(7, 1), (7, 2), (7, 3), (7, 4), (7, 5), (4, 7)];
+    assert_eq!(orders(&sim), expected);
+    // Armor before the foes come, and then standard and Hundred Blades before the strike
+    let strike = when_used(&sim, WHIRLWIND).pop().unwrap();
+    let last = |skill| {
+        let mut before = when_used(&sim, skill);
+        before.retain(|at| *at < strike);
+        before.pop().unwrap()
+    };
+    let times = [GREAT_DWARF_ARMOR, STANDARD_OF_HONOR, HUNDRED_BLADES].map(last);
+    assert!(times.is_sorted(), "{times:?}");
+    assert!(when_used(&sim, SOLDIERS_SPEED).len() >= 2);
+}
+
+#[test]
+fn commendations_sin_strikes_early_when_it_is_in_danger() {
+    // Those from behind never come, so it would wait for 22 seconds
+    let straggler = |world: &mut World| world.add_foe(Foe::at(1_000., -1_500.).notices(0.));
+    let waits = |scenario: Scenario| {
+        let comes = move |world: &mut World| when_at(world, MISSION, KILL_SPOT, straggler);
+        let sim = scenario.at(ms(0), comes).start();
+        let run = play_on(&bot(COMMENDATIONS_SIN), &sim);
+        assert_eq!(run.result, Ok(()));
+        let said = run.messages(Level::Info).join("\n");
+        (said, sim)
+    };
+    let (said, _) = waits(encounter_as_assassin().player(assassin(20_000)));
+    assert!(said.contains("but the time is over"), "{said}");
+
+    let (said, sim) = waits(encounter_as_assassin().player(assassin(900)));
+    assert!(said.contains("Striking at once"), "{said}");
+    assert!(!when_used(&sim, SHADOW_REFUGE).is_empty());
+}
+
+#[test]
+fn commendations_sin_fails_with_the_reason() {
+    let nobody = encounter(0, 0).player(assassin(2_000));
+    let (error, _) = error_in(COMMENDATIONS_SIN, kaineng(), nobody);
+    assert!(error.contains("the first group did not come"), "{error}");
+
+    let guard = Npc::at(2_240., -1_264.);
+    let refused = Scenario::new(Map::outpost(kaineng(), at(1_000., -1_300.)).npc(guard));
+    let refused = refused.player(assassin(500));
+    let (error, _) = error_in(COMMENDATIONS_SIN, kaineng(), refused);
+    assert!(error.contains("the mission did not begin"), "{error}");
+}
+
+#[test]
+fn commendations_sin_waits_for_a_revival_only_while_somebody_can_revive() {
+    // Unyielding Aura, which Ogden has
+    let reviver = SimSkill::revive(268).activation(ms(3_000));
+    let in_first_fight = ms(87_000);
+    let revived = encounter_as_assassin().knows(reviver);
+    let revived = revived.at(in_first_fight, World::kill_player);
+    let sim = play_farm(COMMENDATIONS_SIN, revived);
+    let is_revived = |entry: &Entry| matches!(entry.what, Happened::Revived(_));
+    assert!(sim.log().iter().any(is_revived));
+
+    let wiped = encounter_as_assassin().at(in_first_fight, World::kill_party);
+    let (error, sim) = error_in(COMMENDATIONS_SIN, kaineng(), wiped);
+    assert!(error.contains("the player died"), "{error}");
+    assert!(now(&sim) < in_first_fight + ms(15_000));
+}
+
+#[test]
+fn commendations_sin_ends_well_when_it_is_interrupted() {
+    let parts = [0.3, 0.6, 0.9];
+    ends_well(COMMENDATIONS_SIN, kaineng(), encounter_as_assassin, &parts);
 }
