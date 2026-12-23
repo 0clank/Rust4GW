@@ -138,6 +138,12 @@ pub trait Game: Send {
     /// Time since the player came to this map. Begins again with each one, also with the same.
     fn instance_time(&self) -> Result<Duration>;
 
+    /// How many whispers have come since somebody has sent [`Command::WatchWhispers`] to this client, which may have been
+    /// another program. `None` if nobody has. From whom they are and what they say is not kept anywhere.
+    fn whispers(&self) -> Result<Option<u32>> {
+        Ok(None)
+    }
+
     /// Hands a command to the game. `Ok` means that it was handed over, not that it happened.
     fn send(&self, command: &Command) -> Result<()>;
 }
@@ -218,6 +224,12 @@ pub trait Clients: Send {
         Err(crate::Error::Refused(
             "only the real game can be started".into(),
         ))
+    }
+
+    /// Lets the button of the client in the taskbar blink until the user looks at the client. Nothing if that is so already, or if
+    /// there is no such button.
+    fn flash(&self, _id: ClientId) -> Result<()> {
+        Ok(())
     }
 }
 

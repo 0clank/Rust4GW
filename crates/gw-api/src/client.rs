@@ -10,7 +10,7 @@ use gw_core::{
     Skill, SkillId, Skillbar, TitleId, Vanquish, Walkable, WalkableMark,
 };
 use gw_memory::inject::{
-    CodeMemory, DialogHook, DialogMessages, Entry, Hook, HookAddresses, InjectError,
+    CodeMemory, DialogHook, DialogMessages, Entry, Hook, HookAddresses, InjectError, WhisperHook,
 };
 use gw_memory::scan::ReadingAddresses;
 use gw_memory::{Memory, MemoryError};
@@ -344,10 +344,22 @@ impl<M: CodeMemory> Game for GameClient<M> {
         self.read_instance_time()
     }
 
+    fn whispers(&self) -> Result<Option<u32>> {
+        let count = WhisperHook::find(&self.memory, &self.for_commands.chat_log)
+            .and_then(|hook| Ok(hook.map(|hook| hook.count(&self.memory)).transpose()?));
+        Ok(count?)
+    }
+
     fn send(&self, command: &Command) -> Result<()> {
         // Nothing the game does itself
         if *command == Command::WatchDialogs {
             return self.watch_dialogs();
+        }
+        if *command == Command::WatchWhispers {
+            // GWA2_Assembly_Chatlog.au3: ChatLogSetEventCallback
+            return self.with_hook(|_| {
+                WhisperHook::install(&self.memory, &self.for_commands.chat_log).map(|_| ())
+            });
         }
         if let Command::SetRendering(draws) = *command {
             return self.with_hook(|hook| hook.draw(&self.memory, draws));
@@ -378,7 +390,8 @@ mod tests {
     use super::*;
     use crate::testing::FakeGame;
     use gw_core::{
-        BuffId, Deal, DialogId, Difficulty, District, HeroId, ItemId, Position, SkillSlot,
+        BuffId, Deal, DialogId, Difficulty, District, HeroId, ItemId, OnlineStatus, Position,
+        SkillSlot,
     };
 
     #[test]
@@ -442,7 +455,7 @@ mod tests {
         let (one, minus_two) = (0x3F80_0000, 0xC000_0000);
         let slot = SkillSlot::new(8).unwrap();
         // GWA2.au3 and Utils.au3: the values behind the handler, without the zeros after them. The player is agent 2
-        let commands: [(Command, &[u32]); 16] = [
+        let commands: [(Command, &[u32]); 18] = [
             (Command::Move(at), &[one, minus_two]),
             (Command::CancelAction, &[0x4, 0x28]),
             (target(7), &[7]),
@@ -478,6 +491,8 @@ mod tests {
             (Command::ReturnToOutpost, &[0x4, 0xA7]),
             (Command::EnterChallenge, &[]),
             (Command::DropBuff(BuffId(9)), &[0x8, 0x29, 9]),
+            (Command::SetStatus(OnlineStatus::Online), &[1]),
+            (Command::OpenStorage, &[0x1000_0040, 0, 0x0101]),
             // Header, 4 bytes that are never set, then "/resign" in UTF-16
             (
                 Command::Resign,
@@ -491,7 +506,23 @@ mod tests {
             assert_eq!(slot[1..=values.len()], *values, "{command:?}");
             assert!(slot[values.len() + 1..].iter().all(|value| *value == 0));
         }
-        assert_eq!(client.waiting_commands(), Ok(16));
+        assert_eq!(client.waiting_commands(), Ok(18));
+    }
+
+    #[test]
+    fn whispers_are_counted_from_the_request_on_and_every_program_can_ask() {
+        let game = FakeGame::new();
+        let bot = game.client();
+        assert_eq!(bot.whispers(), Ok(None));
+        assert_eq!(game.writes(), 0);
+        bot.send(&Command::WatchWhispers).unwrap();
+        assert_eq!(bot.whispers(), Ok(Some(0)));
+        let window = game.client();
+        assert_eq!(window.whispers(), Ok(Some(0)));
+        // Nothing twice
+        let writes = game.writes();
+        window.send(&Command::WatchWhispers).unwrap();
+        assert_eq!(game.writes(), writes);
     }
 
     #[test]

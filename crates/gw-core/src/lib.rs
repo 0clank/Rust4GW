@@ -28,7 +28,9 @@ pub mod world_map;
 
 pub use agent::{Agent, AgentKind, Allegiance, Strike};
 pub use build::{Build, HeroBehaviour, WeaponSet};
-pub use command::{Command, Deal, Difficulty, District, ExactDistrict, Language, Region};
+pub use command::{
+    Command, Deal, Difficulty, District, ExactDistrict, Language, OnlineStatus, Region,
+};
 pub use control::Control;
 pub use dialog::{DialogOffer, DialogWindow};
 pub use error::{Error, Result};

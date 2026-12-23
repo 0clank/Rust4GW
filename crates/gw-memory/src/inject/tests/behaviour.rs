@@ -587,3 +587,19 @@ fn commands_wait_until_the_main_loop_takes_them() {
     round(&game);
     assert_eq!(hook.waiting(&game), Ok(1));
 }
+
+#[test]
+fn a_program_that_installs_the_code_at_the_same_time_can_be_faster() {
+    let game = game();
+    // The window, while a script gets ready
+    *game.before_pause.lock().unwrap() = Some(Box::new(|game| {
+        game.install().unwrap();
+    }));
+    let mut hook = game.install().unwrap();
+    // The second block that was taken is the one in use
+    assert_eq!(game.allocated.lock().unwrap().len(), 2);
+    let second = BLOCK + 0x0010_0000;
+    hook.send(&game, &entry(&target(7))).unwrap();
+    assert_ne!(game.number(second + 0x1100), 0);
+    assert_eq!(game.number(QUEUE), 0);
+}
