@@ -47,6 +47,7 @@ pub enum Page {
     Teams,
     Items,
     Loot,
+    Presets,
     Games,
 }
 
@@ -54,7 +55,7 @@ impl Page {
     fn is_settings(self) -> bool {
         matches!(
             self,
-            Self::Settings | Self::Teams | Self::Items | Self::Loot | Self::Games
+            Self::Settings | Self::Teams | Self::Items | Self::Loot | Self::Presets | Self::Games
         )
     }
 }
@@ -85,6 +86,7 @@ pub struct HubView {
     /// A hero is being chosen: in place of this one, or for the next free place.
     pub chooses_hero: Option<Option<usize>>,
     pub hero_search: Entity<Search>,
+    pub preset_name: Entity<Search>,
     is_closing: bool,
 }
 
@@ -138,6 +140,7 @@ impl HubView {
         let search = cx.new(|cx| Search::new("search", "Search bots", cx));
         let hero_search = cx.new(|cx| Search::new("search-heroes", "Search heroes", cx));
         cx.observe(&hero_search, |_, _, cx| cx.notify()).detach();
+        let preset_name = cx.new(|cx| Search::new("preset-name", "Name of the new preset", cx));
         let loot_search = cx.new(|cx| Search::new("search-loot", "Search loot settings", cx));
         cx.observe(&loot_search, |this, search, cx| {
             this.hub.loot_mut().search_for(search.read(cx).text());
@@ -179,6 +182,7 @@ impl HubView {
             copied: None,
             chooses_hero: None,
             hero_search,
+            preset_name,
             is_closing: false,
         }
     }
@@ -453,6 +457,7 @@ impl HubView {
         match page {
             Page::Loot => self.hub.read_loot(),
             Page::Teams => self.show_teams(),
+            Page::Presets => self.hub.read_presets(),
             _ => {}
         }
     }
@@ -709,12 +714,14 @@ impl HubView {
                 ("page-settings", "Runs", Page::Settings),
                 ("page-items", "Items", Page::Items),
                 ("page-loot", "Loot", Page::Loot),
+                ("page-presets", "Presets", Page::Presets),
             ],
             true => &[
                 ("page-settings", "Runs", Page::Settings),
                 ("page-teams", "Teams", Page::Teams),
                 ("page-items", "Items", Page::Items),
                 ("page-loot", "Loot", Page::Loot),
+                ("page-presets", "Presets", Page::Presets),
                 ("page-games", "Games", Page::Games),
             ],
             false => &[
@@ -757,6 +764,7 @@ impl HubView {
             Page::Settings => ("settings page".into(), self.settings_page(cx)),
             Page::Teams => ("teams page".into(), self.teams_page(cx)),
             Page::Items => ("items page".into(), self.items_page(cx)),
+            Page::Presets => ("presets page".into(), self.presets_page(cx)),
             Page::Games => ("games page".into(), self.games_page(cx)),
         };
         // Another page or bot is shown from its beginning

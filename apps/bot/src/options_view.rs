@@ -47,7 +47,7 @@ impl HubView {
             .child(div().child(self.hub.options_in_words()))
     }
 
-    /// The pages Runs, Items and Loot, for the selected bot alone or for all.
+    /// The pages Runs, Items, Loot and Presets, for the selected bot alone or for all.
     pub fn open_options(&mut self, own: bool) {
         self.hub.change_own_options(own);
         self.open_page(Page::Settings);
