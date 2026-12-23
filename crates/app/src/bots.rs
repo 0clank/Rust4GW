@@ -4,7 +4,6 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use gw_data::maps;
-use gw_json::format::Play;
 use gw_json::{Content, Mistake, read_file};
 
 /// A bot file, in whatever state it is.
@@ -27,7 +26,7 @@ pub enum BotState {
     Ready,
     /// Valid, but this version of the program cannot play all of it.
     NotBuiltYet,
-    /// Needs the Python module.
+    /// Needs the program for Python bots, which is not there.
     Python,
     Mistakes,
 }
@@ -118,11 +117,14 @@ fn read(path: PathBuf, now: SystemTime) -> BotFile {
         true => BotState::Ready,
         false => BotState::NotBuiltYet,
     };
+    if gw_python::script(&file).is_some() {
+        bot.problems = gw_python::not_built_yet(&file);
+        if bot.problems.is_empty() {
+            bot.state = BotState::Python;
+        }
+    }
     let start = match file.content {
         Content::Bot(content) => {
-            if matches!(content.play, Play::Script(_)) {
-                bot.state = BotState::Python;
-            }
             bot.name = content.name;
             bot.category = content.category;
             bot.description = content.description;

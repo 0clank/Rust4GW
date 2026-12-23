@@ -17,6 +17,8 @@ use gw_sim::{Happened, Map, Scenario, Sim, SimClients, demo, ms};
 
 use gw_api::travel::Districts;
 use gw_json::Choices;
+use gw_python::lines::End;
+use gw_python::{Played, Program, Said, Told};
 
 use crate::bots::{self, BotState};
 use crate::hub::{Hub, Parts, Status};
@@ -95,6 +97,7 @@ where
     Player {
         make: Arc::new(move |_, _| Ok(Box::new(Plays(run.clone())))),
         plays_real_game: false,
+        python: None,
     }
 }
 
@@ -395,6 +398,7 @@ fn the_choices_of_the_user_reach_the_bot_and_are_kept() {
             Ok(Box::new(Plays(|_: &Session| Ok(()))))
         }),
         plays_real_game: false,
+        python: None,
     };
     let mut window = Window::open(bot.clone(), &[&sim]);
     window.hub.choose_mode(ModeChoice::Normal);
@@ -444,6 +448,7 @@ fn stop_before_the_client_is_open() {
             Ok(Box::new(Plays(|_: &Session| panic!("the bot was played"))))
         }),
         plays_real_game: false,
+        python: None,
     };
     let mut window = Window::open(bot, &[&sim]);
 
@@ -717,7 +722,10 @@ fn only_a_ready_bot_can_be_started() {
             "vanquishes/mount_qinkai.json",
             "The bot uses parts that are not built yet.",
         ),
-        ("farms/warden.json", "Python bots are not available yet."),
+        (
+            "farms/warden.json",
+            "Python bots need the program gw-python next to this one.",
+        ),
         ("gone.json", "Choose a bot."),
     ] {
         window.select_bot(bot);
@@ -824,4 +832,58 @@ fn a_long_log_drops_its_oldest_lines() {
     }
     assert_eq!((log.len(), log.dropped()), (5_000, 3));
     assert_eq!(log.get(0).unwrap().text, "3");
+}
+
+/// Another program than this one: the test below starts it as if it was `gw-python`.
+#[test]
+#[ignore = "only started by another test"]
+fn pretends_to_be_gw_python() {
+    let mut line = String::new();
+    std::io::stdin().read_line(&mut line).unwrap();
+    let Told::Start(start) = serde_json::from_str(&line).unwrap() else {
+        panic!("no start: {line}");
+    };
+    println!();
+    let step = Said::Step {
+        number: 1,
+        total: 2,
+        name: "Boss".into(),
+    };
+    let is_right = start.game == Played::Simulated
+        && start.client == 2
+        && start.bot.ends_with("bots/farms/warden.json");
+    let end = match is_right {
+        true => End::Finished,
+        false => End::Failed { reason: line },
+    };
+    for said in [Said::Began, step, Said::Ended(end)] {
+        println!("{}", serde_json::to_string(&said).unwrap());
+    }
+    process::exit(0);
+}
+
+#[test]
+fn a_python_bot_is_played_by_its_program() {
+    let mut python = Program::new(env::current_exe().unwrap());
+    let name = "tests::pretends_to_be_gw_python";
+    let arguments = ["--ignored", "--exact", name, "--nocapture"];
+    python.arguments = arguments.map(Into::into).to_vec();
+    let player = Player {
+        python: Some(python),
+        ..player::json()
+    };
+    let sims = [field().start(), field().start()];
+    let mut window = Window::open(player, &[&sims[0], &sims[1]]);
+    window.select_bot("farms/warden.json");
+    window.hub.select_client(TWO);
+    assert_eq!(window.hub.why_not_start(), None);
+    window.hub.start();
+    window.hear_until_end();
+    let log = window.log();
+    let begins = log.iter().position(|line| *line == "Warden begins");
+    assert_eq!(
+        log[begins.unwrap()..],
+        ["Warden begins", "Step 1 of 2: Boss", "Warden finished"]
+    );
+    assert_eq!(window.status(), Status::Finished);
 }

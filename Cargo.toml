@@ -18,6 +18,7 @@ gw-data = { path = "crates/gw-data" }
 gw-api = { path = "crates/gw-api" }
 gw-engine = { path = "crates/gw-engine" }
 gw-json = { path = "crates/gw-json" }
+gw-python = { path = "crates/gw-python" }
 gw-sim = { path = "crates/gw-sim" }
 gpui = "0.3"
 # x11 only counts on Linux, for trying the window there

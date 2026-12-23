@@ -7,13 +7,14 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::thread;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use async_channel::Sender;
 use gw_core::{
     ClientId, ClientInfo, Clients, Control, Error, Event, Level, MapId, Result, Session,
 };
 use gw_json::{Choices, Mistake, read_file};
+use gw_python::{Played, Said, Start};
 
 use crate::bots::{self, Found};
 use crate::player::Player;
@@ -55,6 +56,8 @@ pub enum News {
 pub struct Job {
     pub client: ClientId,
     pub clients: SharedClients,
+    /// The one that `clients` belongs to.
+    pub game: GameChoice,
     pub bot: PathBuf,
     pub player: Player,
     pub choices: Choices,
@@ -150,6 +153,9 @@ fn play(job: &Job, time: &Cell<Option<Duration>>, say: &dyn Fn(Duration, News)) 
     // Again, because it can have changed since the list was made. And towns change with the festivals
     let now = SystemTime::now();
     let file = read_file(&job.bot, now).map_err(refuse)?;
+    if gw_python::script(&file).is_some() {
+        return play_script(job, time, say);
+    }
     let bot = (job.player.make)(&file, job.choices).map_err(refuse)?;
     let game = job.clients.open(job.client)?;
     if job.control.is_stopped() {
@@ -181,6 +187,42 @@ fn play(job: &Job, time: &Cell<Option<Duration>>, say: &dyn Fn(Duration, News)) 
     let result = bot.run(&session);
     tick();
     result
+}
+
+/// A run of a Python bot. Its program opens the client itself.
+fn play_script(
+    job: &Job,
+    time: &Cell<Option<Duration>>,
+    say: &dyn Fn(Duration, News),
+) -> Result<()> {
+    let Some(program) = &job.player.python else {
+        return Err(Error::Failed("the program gw-python is not there".into()));
+    };
+    let rest = Instant::now();
+    while job.is_repeat && rest.elapsed() < REST {
+        if job.control.is_stopped() {
+            return Err(Error::Stopped);
+        }
+        thread::sleep(Duration::from_millis(50));
+    }
+    let game = match job.game {
+        GameChoice::Real => Played::Real,
+        GameChoice::Simulated => Played::Simulated,
+    };
+    let start = Start::new(job.bot.clone(), game, job.client, job.choices);
+    let mut began: Option<Instant> = None;
+    program.play(&start, &job.control, |said| {
+        if said == Said::Began {
+            began = Some(Instant::now());
+        }
+        time.set(began.map(|began| began.elapsed()));
+        let at = time.get().unwrap_or_default();
+        match said.event() {
+            Some(event) => say(at, News::Reported(event)),
+            // The end is the result
+            None => say(at, News::Began),
+        }
+    })
 }
 
 fn crashed(panic: &(dyn Any + Send)) -> Error {
