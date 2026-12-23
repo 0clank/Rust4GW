@@ -10,6 +10,8 @@ use crate::visits::FoeLog;
 const NEIGHBOURS: f32 = 600.0;
 /// The middle of a group, or its patrol, is this close to the middle of another visit. Seen with the same mantids: 200 to 550.
 const SAME_GROUP: f32 = 800.0;
+/// The ways of a patrol in two visits come this close to each other. A guess.
+const SAME_WAY: f32 = 300.0;
 /// A group this close to the way of the player was in sight.
 const IN_SIGHT: f32 = 4_000.0;
 
@@ -134,13 +136,41 @@ impl Group {
         if self.hard != hard || !foes.iter().any(is_known) {
             return None;
         }
+        // A patrol can be met anywhere on its way, also where nobody was in the other visits
+        if self.has_same_kinds(foes) && self.crosses(foes) {
+            return Some(SAME_WAY);
+        }
         let (x, y) = middle(foes);
-        // A patrol can be met anywhere on its way
         let way = self.way.iter().map(|&(x, y)| (x as f32, y as f32));
         let places = way.chain([(self.x, self.y)]);
         let away = places.map(|(at_x, at_y)| (at_x - x).hypot(at_y - y));
         away.min_by(f32::total_cmp)
             .filter(|away| *away <= SAME_GROUP)
+    }
+
+    fn has_same_kinds(&self, foes: &[FoeLog]) -> bool {
+        let sorted = |mut kinds: Vec<(u32, u8)>| {
+            kinds.sort_unstable();
+            kinds
+        };
+        let old = self.foes.iter().map(|foe| (foe.model, foe.level));
+        let new = foes.iter().map(|foe| (foe.first.model, foe.first.level));
+        sorted(old.collect()) == sorted(new.collect())
+    }
+
+    fn crosses(&self, foes: &[FoeLog]) -> bool {
+        let mut points = foes.iter().flat_map(|foe| &foe.way);
+        points.any(|&point| self.way.iter().any(|&it| distance(it, point) <= SAME_WAY))
+    }
+
+    /// Whether these can be some of its foes that stand further away than the others.
+    fn has_part(&self, foes: &[FoeLog]) -> bool {
+        let is_near = |foe: &FoeLog| {
+            let place = (foe.first.x, foe.first.y);
+            let mut old = self.foes.iter();
+            old.any(|old| distance((old.x, old.y), place) <= NEIGHBOURS)
+        };
+        foes.iter().any(is_near)
     }
 
     fn was_in_sight(&self, way: &[Point]) -> bool {
@@ -179,14 +209,13 @@ impl MapSeen {
             }
         }
         // A part of a group can stand further away from the others than usual
-        for &(_, new, old) in &pairs {
-            let most = self.groups[old].most();
-            if let Some(foes) = found.get_mut(&old)
-                && met[new]
-                    .as_ref()
-                    .is_some_and(|part| foes.len() + part.len() <= most)
-            {
-                foes.extend(met[new].take().unwrap_or_default());
+        for part in &mut met {
+            for (&old, foes) in &mut found {
+                let group = &self.groups[old];
+                let fits = |part: &mut Vec<FoeLog>| {
+                    foes.len() + part.len() <= group.most() && group.has_part(part)
+                };
+                foes.extend(part.take_if(fits).unwrap_or_default());
             }
         }
         // Or two that were taken for two groups are one
@@ -197,7 +226,8 @@ impl MapSeen {
                 if !found.contains_key(&other)
                     && !gone.contains(&other)
                     && foes.len() >= size as usize
-                    && self.groups[other].away(hard, foes).is_some()
+                    && self.groups[other].hard == hard
+                    && self.groups[other].has_part(foes)
                 {
                     gone.push(other);
                     let part = self.groups[other].clone();
