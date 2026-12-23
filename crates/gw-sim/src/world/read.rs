@@ -238,6 +238,7 @@ impl World {
             bags: super::items::shown_bags(&self.bags),
             gold: self.gold,
             effects: party.iter().map(|unit| unit.effects.clone()).collect(),
+            maintained: party.iter().map(|unit| unit.maintained.clone()).collect(),
         }
     }
 

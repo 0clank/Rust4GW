@@ -129,6 +129,7 @@ fn each_handler_calls_its_function_and_leaves_the_stack_as_it_was() {
         target: Some(AgentId(0x77)),
     };
     send(&game, &mut hook, &of_hero);
+    send(&game, &mut hook, &Command::EnterChallenge);
 
     let run = |function: u32, arguments: &[u32]| {
         let calls = round(&game);
@@ -148,6 +149,7 @@ fn each_handler_calls_its_function_and_leaves_the_stack_as_it_was() {
     run(ADDRESSES.decrease_attribute, &[0x51, 0x2C]);
     // Hero, skill from 0, target
     run(ADDRESSES.use_hero_skill, &[0x62, 2, 0x77]);
+    run(ADDRESSES.enter_mission, &[0]);
     assert_eq!(round(&game), []);
 }
 
@@ -537,6 +539,22 @@ fn a_missing_function_for_builds_stops_only_its_own_commands() {
     send(&game, &mut hook, &lower);
     let calls = round(&game);
     assert_eq!(calls[0].function, ADDRESSES.decrease_attribute);
+}
+
+#[test]
+fn without_the_function_for_missions_only_they_cannot_be_entered() {
+    let game = game();
+    let missing = MemoryError::PatternNotFound("EnterMission".to_owned());
+    let addresses = HookAddresses {
+        enter_mission: Err(missing.clone()).into(),
+        ..addresses()
+    };
+    assert_eq!(addresses.missing(), std::slice::from_ref(&missing));
+    let mut hook = Hook::install(&game, MODULE, &addresses).unwrap();
+    let enter = entry(&Command::EnterChallenge);
+    assert_eq!(hook.send(&game, &enter), Err(missing.into()));
+    send(&game, &mut hook, &target(7));
+    assert_eq!(targets(&round(&game)), [7]);
 }
 
 #[test]
