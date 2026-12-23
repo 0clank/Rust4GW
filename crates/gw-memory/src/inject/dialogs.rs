@@ -5,6 +5,10 @@
 //!
 //! It also notes the numbers of the answers that the user clicks, for recording. Answers sent as commands from here do not come
 //! this way. Nothing else of what the user does is noted.
+//!
+//! It notes too which shop an NPC opens, and the prices that traders name, because the game tells its interface that in the same way.
+//!
+//! With the same hook the game is asked for the readable text of other names, such as those of NPCs: see [`DialogHook::ask`].
 // Utils-DialogCapture.au3
 
 use iced_x86::code_asm::{
@@ -26,7 +30,7 @@ pub struct DialogAddresses {
 
 const MARKER: [u8; 8] = *b"RUST4GWD";
 /// Change it with every change of the code or of the block.
-const VERSION: u32 = 2;
+const VERSION: u32 = 3;
 
 // The block: marker, version, its own address, how many bytes of the game were replaced, these bytes, then the code
 const REPLACED: u32 = 0x10;
@@ -36,13 +40,24 @@ const CALLBACK: u32 = 0x0400;
 const COUNT: u32 = 0x0800;
 /// Number of answers of the user so far, and the last of them. Apart from the messages, which they do not change.
 const ANSWERS: u32 = 0x0804;
+/// The slot of [`DialogHook::ask`] whose text the game shall be asked for, 0 for none.
+const ASKED: u32 = 0x0808;
+/// Number of messages about shops so far, and the last of them: the message and its first three fields.
+const SHOPS: u32 = 0x080C;
 const ANSWER_IDS: u32 = 0x0840;
+const SHOP_SLOTS: u32 = 0x0900;
+/// A power of 2, as is the size of each. Somebody who looks 10 times in a second misses none.
+const KEPT_SHOPS: u32 = 64;
+const SHOP_SLOT_SIZE: u32 = 16;
 const KEPT_ANSWERS: u32 = 16;
 const SLOTS_BEGIN: u32 = 0x1000;
 // Utils-DialogCapture.au3: DIALOG_CAPTURE_SLOT_COUNT, DIALOG_CAPTURE_SLOT_SIZE
 const SLOTS: u32 = 64;
 const SLOT_SIZE: u32 = 0x1000;
-const BLOCK_SIZE: u32 = SLOTS_BEGIN + SLOTS * SLOT_SIZE;
+/// Behind the messages, like their slots but only with the state and the texts. Several, because the game may never answer to one.
+const NAMES_BEGIN: u32 = SLOTS_BEGIN + SLOTS * SLOT_SIZE;
+const NAME_SLOTS: u32 = 16;
+const BLOCK_SIZE: u32 = NAMES_BEGIN + NAME_SLOTS * SLOT_SIZE;
 
 // A slot: the message, its first three fields, then these
 const STATE: i32 = 0x10;
@@ -61,6 +76,13 @@ const BODY: u32 = 0x1000_00A6;
 // Utils-DialogCapture.au3: UI_MESSAGE_SEND_DIALOG
 const ANSWER: u32 = 0x3000_0016;
 
+/// An NPC opens a shop: kind of the shop, something unknown, agent of the NPC.
+// Py4GW_Reforged_Native: include/GW/common/constants/ui.h kVendorWindow, include/GW/context/ui.h VendorWindowPacket
+const SHOP_WINDOW: u32 = 0x1000_00B5;
+/// A trader names a price: item, price.
+// The same files: kVendorQuote, VendorQuotePacket
+const SHOP_PRICE: u32 = 0x1000_00BD;
+
 /// More bytes than ever have to be replaced.
 pub(super) const LOOKED_AT: usize = 16;
 pub(super) const JUMP_SIZE: usize = 5;
@@ -75,7 +97,11 @@ pub struct DialogMessage {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DialogPart {
     /// The window was opened with a new text. All options before are gone.
-    Opened,
+    Opened {
+        /// The agent that speaks.
+        // Utils-DialogCapture.au3: DialogCaptureRead, `agent`
+        agent: u32,
+    },
     Closed,
     Option {
         id: u32,
@@ -107,10 +133,34 @@ pub struct ClickedAnswers {
     pub last: Vec<u32>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ShopMessage {
+    /// `kind` as the game has it.
+    Opened {
+        agent: u32,
+        kind: u32,
+    },
+    Price {
+        item: u32,
+        price: u32,
+    },
+}
+
+/// What was told about shops.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ShopMessages {
+    /// How many there were since the hook is there.
+    pub count: u32,
+    /// The oldest first. Never more than 64.
+    pub last: Vec<ShopMessage>,
+}
+
 /// The hook in the function that brings messages to the interface.
 #[derive(Debug)]
 pub struct DialogHook {
     block: u32,
+    /// The function of the game for texts was found.
+    can_ask: bool,
 }
 
 impl DialogHook {
@@ -141,7 +191,10 @@ impl DialogHook {
         // `nop`, so that no half instruction is left
         jump.resize(length, 0x90);
         redirect(game, target, replaced, &jump)?;
-        Ok(Self { block })
+        Ok(Self {
+            block,
+            can_ask: decode.is_some(),
+        })
     }
 
     /// `None` if the hook of this program is not there. A jump of another program is fine: the new hook goes on with it.
@@ -170,7 +223,10 @@ impl DialogHook {
         if read < present.len() || present != expected {
             return Err(InjectError::OtherVersion);
         }
-        Ok(Some(Self { block }))
+        Ok(Some(Self {
+            block,
+            can_ask: decode.is_some(),
+        }))
     }
 
     // Utils-DialogCapture.au3: DialogCaptureRead, DialogCaptureText
@@ -204,28 +260,124 @@ impl DialogHook {
         })
     }
 
+    /// The messages about shops behind the first `after`.
+    pub fn shops(&self, memory: &dyn Memory, after: u32) -> Result<ShopMessages, MemoryError> {
+        let count = memory.read_u32(self.block + SHOPS)?;
+        let new = count.wrapping_sub(after).min(KEPT_SHOPS).min(count);
+        let mut last = Vec::new();
+        for number in count - new..count {
+            let slot = self.block + SHOP_SLOTS + number % KEPT_SHOPS * SHOP_SLOT_SIZE;
+            let field = |field: u32| memory.read_u32(slot + 4 * field);
+            last.push(match field(0)? {
+                SHOP_WINDOW => ShopMessage::Opened {
+                    kind: field(1)?,
+                    agent: field(3)?,
+                },
+                _ => ShopMessage::Price {
+                    item: field(1)?,
+                    price: field(2)?,
+                },
+            });
+        }
+        Ok(ShopMessages { count, last })
+    }
+
     fn message(&self, memory: &dyn Memory, number: u32) -> Result<DialogMessage, MemoryError> {
         let slot = self.block + SLOTS_BEGIN + number * SLOT_SIZE;
         let third = memory.read_u32(slot + 12)?;
         let what = match memory.read_u32(slot)? {
             BUTTON => DialogPart::Option { id: third },
             _ if third == 0 => DialogPart::Closed,
-            _ => DialogPart::Opened,
+            _ => DialogPart::Opened {
+                agent: memory.read_u32(slot + 8)?,
+            },
         };
-        let text = match memory.read_u32(slot + STATE as u32)? {
-            TEXT_READY => {
-                let mut bytes = vec![0; 2 * TEXT_LENGTH as usize];
-                memory.read(slot + TEXT as u32, &mut bytes)?;
-                let (units, _) = bytes.as_chunks::<2>();
-                let units = units.iter().map(|unit| u16::from_le_bytes(*unit));
-                let units: Vec<u16> = units.take_while(|unit| *unit != 0).collect();
-                DialogText::Known(String::from_utf16_lossy(&units))
-            }
-            TEXT_PENDING => DialogText::Pending,
-            _ => DialogText::Unknown,
-        };
+        let text = text_of(memory, slot)?;
         Ok(DialogMessage { what, text })
     }
+
+    /// Asks the game for the readable text of a name that it has in its own code, such as that of an NPC. The game answers at one
+    /// of its next messages to the interface, and [`Self::answer`] then has the text. `None` if the hook cannot ask, the name is
+    /// too long, or there is no free place now: then ask again later.
+    // GWA2.au3: DecodeEncStringAsync, which does the same through the queue of commands. That has room for only one program
+    pub fn ask(
+        &self,
+        memory: &dyn Memory,
+        name: &EncodedName,
+    ) -> Result<Option<AskedName>, MemoryError> {
+        if !self.can_ask || memory.read_u32(self.block + ASKED)? != 0 {
+            return Ok(None);
+        }
+        for number in 0..NAME_SLOTS {
+            let slot = self.block + NAMES_BEGIN + number * SLOT_SIZE;
+            if memory.read_u32(slot + STATE as u32)? == TEXT_PENDING {
+                continue;
+            }
+            let bytes: Vec<u8> = name.0.iter().flat_map(|unit| unit.to_le_bytes()).collect();
+            memory.write(slot + ENCODED as u32, &bytes)?;
+            memory.write_u32(slot + STATE as u32, TEXT_PENDING)?;
+            // From here on the game can take it
+            memory.write_u32(self.block + ASKED, slot)?;
+            return Ok(Some(AskedName(slot)));
+        }
+        Ok(None)
+    }
+
+    /// What the game says to [`Self::ask`]. Unknown if somebody else has used the place meanwhile.
+    pub fn answer(
+        &self,
+        memory: &dyn Memory,
+        name: &EncodedName,
+        asked: AskedName,
+    ) -> Result<DialogText, MemoryError> {
+        let text = text_of(memory, asked.0)?;
+        // Behind the text, so that it belongs to this name
+        let mut bytes = vec![0; 2 * name.0.len()];
+        memory.read(asked.0 + ENCODED as u32, &mut bytes)?;
+        let is_same = name.0.iter().flat_map(|unit| unit.to_le_bytes()).eq(bytes);
+        Ok(if is_same { text } else { DialogText::Unknown })
+    }
+}
+
+/// A name in the code of the game, with the 0 at its end.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct EncodedName(Vec<u16>);
+
+impl EncodedName {
+    /// `None` if there is no name, or it is too long to ask for.
+    pub fn read(memory: &dyn Memory, address: u32) -> Result<Option<Self>, MemoryError> {
+        let mut bytes = [0; 2 * ENCODED_LENGTH as usize];
+        // It can be close to the end of what can be read
+        let size = memory.read_some(address, &mut bytes)?;
+        let (units, _) = bytes[..size].as_chunks::<2>();
+        let units = units.iter().map(|unit| u16::from_le_bytes(*unit));
+        let mut name: Vec<u16> = units.take_while(|unit| *unit != 0).collect();
+        // Without the 0, it was cut
+        if name.is_empty() || name.len() >= size / 2 {
+            return Ok(None);
+        }
+        name.push(0);
+        Ok(Some(Self(name)))
+    }
+}
+
+/// The place for the answer to [`DialogHook::ask`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AskedName(u32);
+
+fn text_of(memory: &dyn Memory, slot: u32) -> Result<DialogText, MemoryError> {
+    Ok(match memory.read_u32(slot + STATE as u32)? {
+        TEXT_READY => {
+            let mut bytes = vec![0; 2 * TEXT_LENGTH as usize];
+            memory.read(slot + TEXT as u32, &mut bytes)?;
+            let (units, _) = bytes.as_chunks::<2>();
+            let units = units.iter().map(|unit| u16::from_le_bytes(*unit));
+            let units: Vec<u16> = units.take_while(|unit| *unit != 0).collect();
+            DialogText::Known(String::from_utf16_lossy(&units))
+        }
+        TEXT_PENDING => DialogText::Pending,
+        _ => DialogText::Unknown,
+    })
 }
 
 /// Everything in the block that never changes.
@@ -271,10 +423,22 @@ fn detour(
     let mut copy = a.create_label();
     let mut count = a.create_label();
     let mut done = a.create_label();
+    let mut shop = a.create_label();
+    let mut no_shop = a.create_label();
+    let mut nothing_asked = a.create_label();
 
-    // The message and its structure are the two arguments
     a.pushfd()?;
     a.pushad()?;
+    if let Some(decode) = decode {
+        a.mov(ebp, dword_ptr(block + ASKED))?;
+        a.test(ebp, ebp)?;
+        a.je(nothing_asked)?;
+        // First, in case the game sends a message while it looks for the text
+        a.mov(dword_ptr(block + ASKED), 0)?;
+        ask_for_text(&mut a, block, decode)?;
+        a.set_label(&mut nothing_asked)?;
+    }
+    // The message and its structure are the two arguments
     a.mov(eax, dword_ptr(esp + 0x28))?;
     a.mov(esi, dword_ptr(esp + 0x2C))?;
     a.cmp(eax, ANSWER as i32)?;
@@ -287,6 +451,25 @@ fn detour(
     a.jmp(done)?;
 
     a.set_label(&mut other)?;
+    a.cmp(eax, SHOP_WINDOW as i32)?;
+    a.je(shop)?;
+    a.cmp(eax, SHOP_PRICE as i32)?;
+    a.jne(no_shop)?;
+    a.set_label(&mut shop)?;
+    a.test(esi, esi)?;
+    a.je(done)?;
+    a.mov(edi, dword_ptr(block + SHOPS))?;
+    a.and(edi, (KEPT_SHOPS - 1) as i32)?;
+    a.imul_3(edi, edi, SHOP_SLOT_SIZE as i32)?;
+    a.mov(dword_ptr(edi + (block + SHOP_SLOTS)), eax)?;
+    for field in [0, 4, 8] {
+        a.mov(ecx, dword_ptr(esi + field))?;
+        a.mov(dword_ptr(edi + (block + SHOP_SLOTS + 4 + field)), ecx)?;
+    }
+    a.inc(dword_ptr(block + SHOPS))?;
+    a.jmp(done)?;
+
+    a.set_label(&mut no_shop)?;
     // edx: where in the structure the pointer to the text is
     a.mov(edx, 4)?;
     a.cmp(eax, BUTTON as i32)?;
@@ -335,14 +518,7 @@ fn detour(
         a.test(edx, edx)?;
         a.je(done)?;
         a.mov(dword_ptr(ebp + STATE), TEXT_PENDING)?;
-        a.push(ebp)?;
-        a.mov(eax, block + CALLBACK)?;
-        a.push(eax)?;
-        a.lea(eax, dword_ptr(ebp + ENCODED))?;
-        a.push(eax)?;
-        a.mov(eax, decode)?;
-        a.call(eax)?;
-        a.add(esp, 12)?;
+        ask_for_text(&mut a, block, decode)?;
     }
     a.set_label(&mut done)?;
     a.popad()?;
@@ -357,6 +533,18 @@ fn detour(
 
     let code = a.assemble_options(u64::from(block + CODE), BlockEncoderOptions::NONE)?;
     Ok(code.inner.code_buffer)
+}
+
+/// For the slot in `ebp`.
+fn ask_for_text(a: &mut CodeAssembler, block: u32, decode: u32) -> Result<(), IcedError> {
+    a.push(ebp)?;
+    a.mov(eax, block + CALLBACK)?;
+    a.push(eax)?;
+    a.lea(eax, dword_ptr(ebp + ENCODED))?;
+    a.push(eax)?;
+    a.mov(eax, decode)?;
+    a.call(eax)?;
+    a.add(esp, 12)
 }
 
 /// The game calls it with a slot and its readable text.

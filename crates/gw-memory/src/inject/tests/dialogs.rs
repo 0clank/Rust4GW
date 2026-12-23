@@ -4,7 +4,8 @@ use super::cpu::{Call, Cpu, ESP};
 use super::game::{ADDRESSES, BLOCK, FakeGame, addresses};
 use crate::Memory;
 use crate::inject::{
-    DialogAddresses, DialogHook, DialogMessage, DialogPart, DialogText, InjectError,
+    DialogAddresses, DialogHook, DialogMessage, DialogPart, DialogText, EncodedName, InjectError,
+    ShopMessage,
 };
 
 const FUNCTION: u32 = ADDRESSES.ui_message;
@@ -123,7 +124,7 @@ fn a_window_and_its_options_are_read_with_their_texts() {
     assert_eq!(
         hook.read(&game).unwrap().last,
         [DialogMessage {
-            what: DialogPart::Opened,
+            what: DialogPart::Opened { agent: 0x51 },
             text: DialogText::Pending
         }]
     );
@@ -136,7 +137,7 @@ fn a_window_and_its_options_are_read_with_their_texts() {
     let read = hook.read(&game).unwrap();
     assert_eq!(read.count, 2);
     let body = DialogMessage {
-        what: DialogPart::Opened,
+        what: DialogPart::Opened { agent: 0x51 },
         text: DialogText::Known("Will you help?".into()),
     };
     assert_eq!(read.last, [body, option(0x0083_3E01, "Gewiß!")]);
@@ -310,4 +311,118 @@ fn the_answers_of_the_user_are_noted_apart_from_the_window() {
     assert_eq!(answers.count, 23);
     assert_eq!(answers.last, (104..120).collect::<Vec<_>>());
     assert_eq!(hook.read(&game).unwrap().count, 1);
+}
+
+/// A message that has nothing to do with dialogs.
+fn send_other(game: &FakeGame) -> Vec<Call> {
+    send(game, 0x1000_00A4, [1, 2, 3])
+}
+
+#[test]
+fn a_name_is_asked_for_at_the_next_message_and_only_once() {
+    let game = game();
+    let hook = install(&game);
+    write_text(&game, ENCODED, "code");
+    let name = EncodedName::read(&game, ENCODED).unwrap().unwrap();
+    let asked = hook.ask(&game, &name).unwrap().unwrap();
+    // The game has not taken the first one yet
+    assert_eq!(hook.ask(&game, &name).unwrap(), None);
+    assert_eq!(
+        hook.answer(&game, &name, asked).unwrap(),
+        DialogText::Pending
+    );
+
+    let calls = send_other(&game);
+    assert_eq!(calls.len(), 1);
+    assert_eq!(calls[0].function, ADDRESSES.decode);
+    assert_eq!(game.bytes(calls[0].stack[0], 10), game.bytes(ENCODED, 10));
+    assert_eq!(send_other(&game), []);
+    give_text(&game, &calls[0], "Hai Jii");
+    let known = DialogText::Known("Hai Jii".into());
+    assert_eq!(hook.answer(&game, &name, asked).unwrap(), known);
+    // It is no message about a dialog
+    assert_eq!(hook.read(&game).unwrap().count, 0);
+}
+
+#[test]
+fn a_name_and_a_dialog_can_come_with_the_same_message() {
+    let game = game();
+    let hook = install(&game);
+    write_text(&game, ENCODED, "code");
+    let name = EncodedName::read(&game, ENCODED).unwrap().unwrap();
+    let asked = hook.ask(&game, &name).unwrap().unwrap();
+    write_text(&game, ENCODED, "body");
+    let calls = send(&game, BODY, [7, 0x51, ENCODED]);
+    assert_eq!(calls.len(), 2);
+    give_text(&game, &calls[1], "Hello");
+    give_text(&game, &calls[0], "Hai Jii");
+    let text = DialogText::Known("Hello".into());
+    assert_eq!(hook.read(&game).unwrap().last[0].text, text);
+    let text = DialogText::Known("Hai Jii".into());
+    assert_eq!(hook.answer(&game, &name, asked).unwrap(), text);
+}
+
+#[test]
+fn names_that_the_game_never_answers_do_not_block_the_others() {
+    let game = game();
+    let hook = install(&game);
+    let mut first = None;
+    for number in 0..16 {
+        write_text(&game, ENCODED, &format!("name {number}"));
+        let name = EncodedName::read(&game, ENCODED).unwrap().unwrap();
+        let asked = hook.ask(&game, &name).unwrap().unwrap();
+        let calls = send_other(&game);
+        first.get_or_insert((name, asked, calls));
+    }
+    write_text(&game, ENCODED, "one more");
+    let name = EncodedName::read(&game, ENCODED).unwrap().unwrap();
+    assert_eq!(hook.ask(&game, &name).unwrap(), None);
+    // The first answer comes at last, and its place is free for another name
+    let (old, asked, calls) = first.unwrap();
+    give_text(&game, &calls[0], "Zero");
+    assert_eq!(hook.ask(&game, &name).unwrap(), Some(asked));
+    let text = hook.answer(&game, &old, asked).unwrap();
+    assert_eq!(text, DialogText::Unknown);
+}
+
+#[test]
+fn nothing_is_asked_without_a_whole_name_or_the_function_for_texts() {
+    let game = game();
+    write_text(&game, ENCODED, "");
+    assert_eq!(EncodedName::read(&game, ENCODED).unwrap(), None);
+    write_text(&game, ENCODED, &"x".repeat(250));
+    assert_eq!(EncodedName::read(&game, ENCODED).unwrap(), None);
+    write_text(&game, ENCODED, &"x".repeat(249));
+    let name = EncodedName::read(&game, ENCODED).unwrap().unwrap();
+    let addresses = DialogAddresses {
+        validate_async_decode_str: Err(crate::MemoryError::Other("not found".into())).into(),
+        ..addresses().dialogs
+    };
+    let hook = DialogHook::install(&game, &addresses).unwrap();
+    assert_eq!(hook.ask(&game, &name).unwrap(), None);
+}
+
+#[test]
+fn shops_and_prices_are_noted_apart_from_the_dialogs() {
+    let game = game();
+    let hook = install(&game);
+    // include/GW/context/ui.h of Py4GW_Reforged_Native: TransactionType::TraderBuy, then the agent as the third field
+    assert_eq!(send(&game, 0x1000_00B5, [0xC, 1, 0x51]), []);
+    let first = hook.shops(&game, 0).unwrap();
+    let opened = ShopMessage::Opened {
+        agent: 0x51,
+        kind: 0xC,
+    };
+    assert_eq!((first.count, first.last), (1, vec![opened]));
+    for price in 0..70 {
+        send(&game, 0x1000_00BD, [9, price, 0]);
+    }
+    let price = |price| ShopMessage::Price { item: 9, price };
+    let all = hook.shops(&game, 1).unwrap();
+    assert_eq!((all.count, all.last.len()), (71, 64));
+    assert_eq!(all.last[0], price(6));
+    let last = hook.shops(&game, 70).unwrap();
+    assert_eq!(last.last, [price(69)]);
+    assert_eq!(hook.shops(&game, 71).unwrap().last, []);
+    assert_eq!(hook.read(&game).unwrap().count, 0);
 }

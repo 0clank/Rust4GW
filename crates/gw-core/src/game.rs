@@ -6,8 +6,8 @@ use std::time::Duration;
 use crate::{
     ActiveEffect, Agent, AgentId, AreaInfo, AttributeId, Bag, BagIndex, Build, Command, Completion,
     DialogAnswers, DialogWindow, ExactDistrict, Explored, FightNews, Gold, HeroIndex, HeroItems,
-    Item, Maintained, MapEdges, MapId, MapSet, Member, ModelId, Party, Quest, QuestId, Quote,
-    Result, Session, Skill, SkillId, Skillbar, TitleId, Walkable, WalkableMark,
+    Item, Maintained, MapEdges, MapId, MapSet, Member, ModelId, Named, Party, Quest, QuestId,
+    Quote, Result, Session, ShopNews, Skill, SkillId, Skillbar, TitleId, Walkable, WalkableMark,
 };
 
 /// One game client, real or simulated.
@@ -113,6 +113,18 @@ pub trait Game: Send {
     /// What the user has answered. `None` until [`Command::WatchDialogs`] was sent. Those of a [`Command::Dialog`] do not count,
     /// except in the simulated game, which has no user.
     fn answers(&self) -> Result<Option<DialogAnswers>> {
+        Ok(None)
+    }
+
+    /// A name in the language of the game. The game is asked for it at the first call and gives it a moment later, so `None` can
+    /// mean "not yet" or "it has none". Always `None` until [`Command::WatchDialogs`] was sent.
+    fn name(&self, _of: Named) -> Result<Option<String>> {
+        Ok(None)
+    }
+
+    /// The shops that were opened and the prices that traders have named, behind the first `after`. `None` until
+    /// [`Command::WatchDialogs`] was sent.
+    fn shop_news(&self, _after: u32) -> Result<Option<ShopNews>> {
         Ok(None)
     }
 

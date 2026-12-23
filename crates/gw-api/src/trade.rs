@@ -5,7 +5,10 @@
 
 use std::time::Duration;
 
-use gw_core::{Command, Deal, Error, Gold, Item, ItemId, ModelId, Quote, Result, Session};
+use gw_core::{
+    AgentId, Command, Deal, Error, Gold, Item, ItemId, ModelId, Quote, Result, Session, ShopEvent,
+    ShopKind,
+};
 
 use crate::inventory::{carried_bags, count_carried, free_slots};
 use crate::kits::BAGS;
@@ -95,6 +98,32 @@ fn ask(session: &Session, item: ItemId, deal: Deal) -> Result<Option<Quote>> {
         Ok(answer.is_some())
     })?;
     Ok(answer.filter(|quote| quote.price > 0))
+}
+
+/// Asks the trader whose window is open for the price of each of its wares, and buys nothing. False if it is no trader. The
+/// answers are in [`gw_core::Game::shop_news`] too. Needs [`Command::WatchDialogs`], or nobody knows whether it is a trader.
+pub fn ask_for_prices(session: &Session, npc: AgentId) -> Result<bool> {
+    let news = read_patiently(session, || session.shop_news(0))?.unwrap_or_default();
+    let mut shops = news.all.iter().rev().filter_map(|event| match event {
+        ShopEvent::Opened { npc, kind } => Some((*npc, *kind)),
+        ShopEvent::Price { .. } => None,
+    });
+    // Others are never asked: nobody knows what the game does then
+    if shops.next() != Some((npc, ShopKind::Trader)) {
+        return Ok(false);
+    }
+    let mut silent = 0;
+    for ware in read_patiently(session, || session.wares())? {
+        // Each time limit takes seconds
+        if silent >= TRIES {
+            return Err(Error::Failed("the trader names no prices".to_owned()));
+        }
+        silent = match ask(session, ware.id, Deal::Buy)? {
+            Some(_) => 0,
+            None => silent + 1,
+        };
+    }
+    Ok(true)
 }
 
 /// What came of a deal with a trader.
@@ -261,7 +290,7 @@ mod tests {
     use crate::npc::{NpcFilter, find_npc, go_to_npc};
     use crate::place::places;
     use crate::wait::tests::{count, play};
-    use gw_core::{BagIndex, Control, MapId, Position};
+    use gw_core::{BagIndex, Control, Game, MapId, Position};
     use gw_sim::{Map, Npc, Scenario, Sim, Stuff, ms};
 
     const SWORD: ModelId = ModelId(399);
@@ -457,5 +486,32 @@ mod tests {
         sim.world(|world| world.after(ms(500), move |_| button.stop()));
         let session = Session::new(&sim, control, 1, |_| {});
         assert_eq!(buy(&session, KIT, 1, 100), Err(Error::Stopped));
+    }
+
+    #[test]
+    fn a_trader_is_asked_for_all_its_prices_and_nothing_is_bought() {
+        let ask = |npc: Npc, lost| {
+            let town = Map::outpost(MapId(1), Position::default()).npc(npc);
+            let sim = Scenario::new(town).start();
+            let session = play(&sim);
+            session.send(Command::WatchDialogs).unwrap();
+            let npc = find_npc(&session, &NpcFilter::default()).unwrap().unwrap();
+            go_to_npc(&session, npc.id).unwrap();
+            sim.world(|world| world.lose_next(lost));
+            let asked = ask_for_prices(&session, npc.id);
+            assert_eq!(count(&sim, is_deal), 0);
+            let news = sim.shop_news(0).unwrap().unwrap();
+            let prices = news.all.iter().filter_map(|event| match event {
+                ShopEvent::Price { price, .. } => Some(*price),
+                ShopEvent::Opened { .. } => None,
+            });
+            (asked, prices.collect::<Vec<_>>())
+        };
+        let with_two = || Npc::at(50.0, 0.0).trader([(IRON, 90), (ECTO, 7_000)]);
+        assert_eq!(ask(with_two(), 0), (Ok(true), vec![90, 7_000]));
+        // One without an answer is left out
+        assert_eq!(ask(with_two(), 1), (Ok(true), vec![7_000]));
+        assert_eq!(ask(merchant(), 0), (Ok(false), vec![]));
+        assert_eq!(ask(Npc::at(50.0, 0.0), 0), (Ok(false), vec![]));
     }
 }
