@@ -20,14 +20,15 @@ use gw_record::{EVERY, FOLDER, Recorder, skills, world};
 const USAGE: &str = "mcp serve [FOLDER]
 mcp record [CLIENT] [--minutes N]
 mcp skills [CLIENT]
-mcp world [FOLDER]
+mcp world [FOLDER] [--again]
 
   serve        the MCP server, for an AI program to start. FOLDER is that of Rust4GW, with bots, data and logs in it.
                The current one if you do not say
   record       records until you press Ctrl+C, or for N minutes. 120 if you do not say
   skills       saves all skills of the game to data/skills.json
   world        adds all recordings to the files about maps and foes in the folder world, and shows what is known and what is
-               missing. FOLDER as above. The game is not needed
+               missing. FOLDER as above. The game is not needed. With --again it forgets what it knew from recordings and
+               reads all of them again, for after an update
   CLIENT       process ID of the game client, needed if several are running";
 
 /// What to do.
@@ -35,7 +36,8 @@ enum Task {
     Serve(PathBuf),
     Record(Options),
     Skills(Options),
-    World(PathBuf),
+    /// Whether to read all recordings again.
+    World(PathBuf, bool),
 }
 
 struct Options {
@@ -45,12 +47,18 @@ struct Options {
 
 fn task(mut arguments: impl Iterator<Item = String>) -> Option<Task> {
     let name = arguments.next()?;
-    if name == "serve" || name == "world" {
+    if name == "world" {
+        let mut arguments: Vec<_> = arguments.collect();
+        let again = arguments.iter().position(|argument| argument == "--again");
+        let is_again = again.map(|place| arguments.remove(place)).is_some();
+        let folder = PathBuf::from(arguments.pop().unwrap_or(".".into()));
+        return arguments
+            .is_empty()
+            .then_some(Task::World(folder, is_again));
+    }
+    if name == "serve" {
         let folder = PathBuf::from(arguments.next().unwrap_or(".".into()));
-        return arguments.next().is_none().then_some(match name.as_str() {
-            "serve" => Task::Serve(folder),
-            _ => Task::World(folder),
-        });
+        return arguments.next().is_none().then_some(Task::Serve(folder));
     }
     let mut options = Options {
         client: None,
@@ -83,7 +91,7 @@ fn main() -> ExitCode {
         Task::Serve(folder) => server::serve(&folder),
         Task::Record(options) => record(&options),
         Task::Skills(options) => save_skills(&options),
-        Task::World(folder) => gather(&folder).map_err(Error::Failed),
+        Task::World(folder, is_again) => gather(&folder, is_again).map_err(Error::Failed),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -124,7 +132,11 @@ fn create(path: &Path) -> Result<File> {
     create().map_err(|error| Error::Failed(format!("{}: {error}", path.display())))
 }
 
-fn gather(home: &Path) -> std::result::Result<(), String> {
+fn gather(home: &Path, is_again: bool) -> std::result::Result<(), String> {
+    if is_again {
+        println!("{}\n\n{}", world::add_again(home)?, world::report(home)?);
+        return Ok(());
+    }
     let mut added = world::Added::default();
     // One bad recording does not keep the others out
     for recording in world::recordings(home)? {

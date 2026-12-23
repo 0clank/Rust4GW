@@ -291,6 +291,10 @@ fn what_was_written_by_hand_stays_and_a_file_with_a_mistake_is_not_overwritten()
     for file in ["foes.json", "levels.json", "maps/239 Wajjun Bazaar.json"] {
         fs::copy(ours.join(file), folder.join(file)).unwrap();
     }
+    // Without the models, a foe has to be found by where it is, its profession and its level
+    let text = fs::read_to_string(folder.join("foes.json")).unwrap();
+    let text = text.replace("\"model\": 4219", "\"model\": null");
+    fs::write(folder.join("foes.json"), text).unwrap();
     let (kinds, places) = (home.foes().known, home.map().known);
     assert!(!kinds.is_empty() && !places.is_empty());
     let lines = ARRIVED.to_owned() + &foe(0, 7, 5, r#""x":1000,"y":0"#);
@@ -359,7 +363,11 @@ fn a_patrol_is_followed_until_the_fight_and_met_again_on_its_way() {
         points.iter().enumerate().map(line).collect::<String>()
     };
     let far = |x: i32| foe(0, 7, 5, &format!(r#""x":{x},"y":0,"v":250"#));
+    // The player comes near enough to fight
+    let near = r#"{"t":3500,"is":"places","all":[{"a":1,"x":1500,"y":0,"hp":100}]}
+"#;
     let lines = ARRIVED.to_owned()
+        + near
         + &far(4_000)
         + &walks(7, &[(3_750, ""), (3_650, ""), (3_500, ""), (3_200, r#","f":true"#), (2_000, "")])
         // This one only stands around
@@ -468,4 +476,113 @@ fn the_builds_of_the_party_are_kept_with_runes_and_what_is_worn() {
         (build.worn[0].damage, build.titles["NORN_TITLE"]),
         (Some((15, 22)), 500)
     );
+}
+
+/// As recorded in the game: ranger foes of level 26 stand next to the mantids, which have level 25.
+#[test]
+fn a_foe_is_not_compared_with_one_whose_model_is_known_to_be_another() {
+    let home = Home::new("model");
+    let ours = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../world/foes.json");
+    fs::create_dir_all(home.0.join("world")).unwrap();
+    fs::copy(ours, home.0.join("world/foes.json")).unwrap();
+    let other = foe(0, 8, 4243, r#""x":3000,"y":0"#).replace("\"level\":25", "\"level\":26");
+    let drone = foe(0, 7, 4219, r#""x":1000,"y":0"#);
+    home.add(1, &(ARRIVED.to_owned() + &drone + &other));
+    let foes = home.foes().foes;
+    let name = |model| {
+        foes.iter()
+            .find(|it| it.model == model)
+            .unwrap()
+            .name
+            .clone()
+    };
+    assert_eq!(
+        (name(4219).as_deref(), name(4243)),
+        (Some("Mantid Drone"), None)
+    );
+    let report = world::report(&home.0).unwrap();
+    assert!(!report.contains("IS NOT WHAT THE WIKI SAYS"), "{report}");
+}
+
+/// As recorded in the game: one of a group ran along without fighting, and another used a skill while nobody was near.
+#[test]
+fn running_is_no_patrol_and_a_skill_far_away_is_no_fight() {
+    let home = Home::new("running");
+    let runs = r#"{"t":1000,"is":"places","all":[{"a":7,"x":1000,"y":0,"hp":100,"v":380}]}
+{"t":1200,"is":"places","all":[{"a":7,"x":900,"y":0,"hp":100,"v":130}]}
+"#;
+    let far = r#"{"t":1000,"is":"places","all":[{"a":8,"x":4650,"y":0,"hp":100,"v":130,"f":true}]}
+"#;
+    let lines = ARRIVED.to_owned()
+        + &foe(0, 7, 5, r#""x":1400,"y":0,"v":130"#)
+        + &foe(0, 8, 6, r#""x":4650,"y":0,"v":130"#)
+        + runs
+        + far;
+    home.add(1, &lines);
+    let foes = home.foes();
+    let (near, away) = (&foes.foes[0].stats[0], &foes.foes[1].stats[0]);
+    assert!(near.patrol_speed.keys().eq(["130"]), "{near:?}");
+    assert!(near.speed.contains_key("380"), "{near:?}");
+    // It noticed the player when it began to run
+    assert!(near.noticed_at.keys().eq(["1000"]), "{near:?}");
+    assert!(away.noticed_at.is_empty(), "{away:?}");
+    assert!(away.speed.is_empty(), "{away:?}");
+}
+
+/// As recorded in the game: at the end the regeneration of energy was 0, and the hero had lost a bonus.
+#[test]
+fn a_build_has_the_numbers_of_most_of_the_time() {
+    let home = Home::new("usual");
+    let party = r#"{"t":0,"is":"party","hard_mode":true,"members":[{"member":0,"agent":1,"hero":null,"professions":["ranger"],"attributes":{},"with_runes":{},"skills":[],"skill_names":[]}]}
+"#;
+    let stats = |t: u32, health: u32, energy: f32| {
+        format!(
+            r#"{{"t":{t},"is":"stats","agent":1,"max_health":{health},"energy_regeneration":{energy}}}{}"#,
+            "\n"
+        )
+    };
+    let lines = ARRIVED.to_owned()
+        + party
+        + &stats(0, 505, 0.028)
+        + &stats(40_000, 505, 0.018)
+        + &stats(50_000, 480, 0.028)
+        + &stats(60_000, 480, 0.0)
+        + r#"{"t":62000,"is":"places","all":[{"a":1,"x":5,"y":0,"hp":0}]}"#;
+    home.add(1, &lines);
+    let text = fs::read_to_string(home.0.join("world/party.json")).unwrap();
+    let party: world::Party = serde_json::from_str(&text).unwrap();
+    let stats = party.builds[0].stats;
+    assert_eq!((stats.max_health, stats.energy_regeneration), (505, 0.028));
+}
+
+#[test]
+fn reading_all_again_forgets_nothing_that_cannot_be_read_again() {
+    let home = Home::new("again");
+    let folder = home.0.join("world");
+    let ours = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../world/foes.json");
+    fs::create_dir_all(&folder).unwrap();
+    fs::copy(ours, folder.join("foes.json")).unwrap();
+    let known = home.foes().known;
+    home.add(
+        1,
+        &(ARRIVED.to_owned() + &foe(0, 7, 5, r#""x":1000,"y":0"#)),
+    );
+    // Numbers that an older version has worked out wrongly
+    let text = fs::read_to_string(folder.join("foes.json")).unwrap();
+    let wrong = text.replace("\"seen\": 1,", "\"seen\": 9,");
+    assert_ne!(text, wrong);
+    fs::write(folder.join("foes.json"), wrong).unwrap();
+    let added = world::add_again(&home.0).unwrap();
+    assert_eq!((added.visits, added.new_places), (1, 1));
+    assert_eq!(home.foes().foes[0].stats[0].seen, 1);
+    assert_eq!((home.foes().known, home.map().visits.len()), (known, 1));
+
+    fs::remove_file(home.path(1)).unwrap();
+    home.add(
+        2,
+        &(ARRIVED.to_owned() + &foe(0, 7, 5, r#""x":1000,"y":0"#)),
+    );
+    let error = world::add_again(&home.0).unwrap_err();
+    assert!(error.contains("1 visits of Wajjun Bazaar"), "{error}");
+    assert_eq!(home.map().visits.len(), 2);
 }
