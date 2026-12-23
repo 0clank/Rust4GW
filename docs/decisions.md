@@ -62,3 +62,4 @@ Decisions by Claude can be changed by the user at any time.
 | 47 | 2026-12-23 | Being in a mission with the map ID of its outpost does not count as being in the outpost | The original does nothing then and stays in the mission | Claude |
 | 48 | 2026-12-23 | An area counts as vanquished only in hard mode, with at least one kill and no foes left | Counts are 0 in normal mode and could be 0 right after entering | Claude |
 | 49 | 2026-12-23 | The vanquish files are made by `gw-tools vanquishes` from the AutoIt files | No point is typed by hand | Claude |
+| 50 | 2026-12-23 | From phase 3 on an agent builds a whole slice: the types and commands in `gw-core`, reading and sending, the simulated game and the functions on top. Changes to `gw-core` only add | The interfaces of these parts follow from the same source the agent has to read anyway | Claude |
