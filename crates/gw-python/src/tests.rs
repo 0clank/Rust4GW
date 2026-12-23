@@ -129,6 +129,21 @@ fn play_with(bot: &Path, sim: &Sim, control: Control) -> Run {
 }
 
 fn play_variant(bot: &Path, variant: Option<&str>, sim: &Sim, control: Control) -> Run {
+    play_choosing(bot, variant, Allowed::default(), sim, control)
+}
+
+/// With these consumables permitted by the user.
+fn play_allowing(bot: &Path, allowed: Allowed, sim: &Sim) -> Run {
+    play_choosing(bot, None, allowed, sim, Control::new())
+}
+
+fn play_choosing(
+    bot: &Path,
+    variant: Option<&str>,
+    allowed: Allowed,
+    sim: &Sim,
+    control: Control,
+) -> Run {
     let _turn = one_at_a_time();
     // A script without end fails instead of running for ever
     sim.world(|world| world.after(ms(3 * 3_600_000), |world| world.close_client()));
@@ -139,7 +154,7 @@ fn play_variant(bot: &Path, variant: Option<&str>, sim: &Sim, control: Control) 
         districts: Districts::Any,
         mode: Difficulty::Normal,
         conf: bot.with_file_name("conf"),
-        allowed: Allowed::default(),
+        allowed,
         items: ItemChoices::default(),
         loot_file: LOOT_FILE.into(),
         variant: variant.map(str::to_owned),

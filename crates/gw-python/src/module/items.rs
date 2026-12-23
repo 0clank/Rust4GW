@@ -9,7 +9,7 @@ use pyo3::prelude::*;
 
 use super::agents::Agent;
 use super::values::{AgentArgument, Callback, Item, Point, Rarity, Seconds, weapon_set};
-use super::{Play, with};
+use super::{Play, with, with_supplies};
 
 /// Does something with the [`gw_engine::Looter`] of the run, which picks up and opens chests now, whatever the file says.
 /// The script may use it too in the meantime.
@@ -56,6 +56,13 @@ pub mod items {
     #[pyfunction]
     fn use_item(item: Item) -> PyResult<bool> {
         with(|play| gw_api::consumables::use_item(&play.session, item.0, ALL_BAGS))
+    }
+
+    /// Uses the consumables of `use` that are due, as the functions that walk or fight do. For scripts that only use
+    /// `gw.move.start`.
+    #[pyfunction]
+    fn use_consumables() -> PyResult<()> {
+        with_supplies(|_| Ok(()))
     }
 
     /// Goes to the lever, door or anything else nearest to a point, and uses it. Raises Error if nothing is there.
@@ -122,6 +129,20 @@ pub mod items {
             with_looter(play, exceptions(leave, also), |looter| {
                 farm::open_chests(looter, &play.session, range, &mut || call.call())
             })
+        })
+    }
+
+    /// Chests this far away from the player or from `around` that are still closed, the nearest first. Without those that
+    /// `open_chests` has given up.
+    #[pyfunction]
+    #[pyo3(signature = (range = range::COMPASS, around = None))]
+    fn chests(range: f32, around: Option<Point>) -> PyResult<Vec<Agent>> {
+        with(|play| {
+            let around = around.map(|at| at.0);
+            let chests = with_looter(play, Exceptions::default(), |looter| {
+                farm::closed_chests(looter, &play.session, range, around)
+            })?;
+            Ok(chests.into_iter().map(Agent).collect())
         })
     }
 }

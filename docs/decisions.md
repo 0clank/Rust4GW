@@ -126,3 +126,6 @@ Decisions by Claude can be changed by the user at any time.
 | 111 | 2026-12-23 | The way out of an outpost goes around walls in Python bots too | The same as decision 107 | Claude |
 | 112 | 2026-12-23 | One run of Spirit Slaves is the way there and up to 4 rounds. Keiran begins each run in Eye of the North | The same as decision 97: a run begins and ends in an outpost | Claude |
 | 113 | 2026-12-23 | Python is started before the thread that listens to the window | On Windows every Python bot hung at the start otherwise | Claude |
+| 114 | 2026-12-23 | Tasca eats a Birthday Cupcake only if the user allows consumables | The original forces it. The user's setting decides in all other bots | Claude |
+| 115 | 2026-12-23 | Dying always ends a run of Boreal and Tasca as failed | The same as in Pongmei. The original counts Tasca as a success if a chest was opened before | Claude |
+| 116 | 2026-12-23 | Tasca has time limits: 120 seconds per point, 30 for energy, 60 for Shadow Form, 15 minutes in all. Boreal has 10 minutes in all | The original has none, and every wait needs one | Claude |

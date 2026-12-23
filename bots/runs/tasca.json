@@ -1,0 +1,35 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Tasca",
+	"category": "Runs",
+	"description": "Runs through Tasca's Demise and opens the chests on the way. Needs lockpicks, and eats a Birthday Cupcake if you allow consumables. For best results have 12 in Shadow Arts, 3 in Deadly Arts, 16 in Mysticism as a dervish, a staff with 20 energy and 20% longer enchantments, caster weapons on all heroes, Windwalker insignias on all armor, and a rune of superior Vigor. The heroes stay at the entrance and heal from there.",
+	"duration": 3,
+	"max_duration": 15,
+	"free_slots": 5,
+	"start": "THE_GRANITE_CITADEL",
+	"mode": "user",
+	"use": {"items": {"BIRTHDAY_CUPCAKE": "allowed"}},
+	"player": [
+		{"profession": "dervish", "build": "OgejwyezHT8I6MHQ3l0kNQ4OIQ", "equipment": "Staff"},
+		{"profession": "assassin", "build": "OwBj4xf84Q8I6MHQ3l0kNQ4OIQ", "equipment": "Staff"},
+		{"profession": "mesmer", "build": "OQdTAmP7ZiHRn5A6ukmsBC3BBC", "equipment": "Staff"},
+		{"profession": "elementalist", "build": "OgdTw4P7HiHRn5A6ukmsBC3BBC", "equipment": "Staff"},
+		{"profession": "monk", "build": "OwcTAnP7ZiHRn5A6ukmsBC3BBC", "equipment": "Staff"},
+		{"profession": "necromancer", "build": "OAdT8Z/YYiHRn5A6ukmsBC3BBC", "equipment": "Staff"},
+		{"profession": "ritualist", "build": "OAej8xeM5Q8I6MHQ3l0kNQ4OIQ", "equipment": "Staff"}
+	],
+	"party": {
+		"team": "bot",
+		"heroes": [
+			{"hero": "Kahmu", "build": "OgChoyz9FAAAAAAAAAAAAA", "disabled_skills": [2, 3, 4, 5, 6, 7, 8]},
+			{"hero": "Melonni", "build": "OgChoyz9FAAAAAAAAAAAAA", "disabled_skills": [2, 3, 4, 5, 6, 7, 8]},
+			{"hero": "MOX", "build": "OgChoyz9FAAAAAAAAAAAAA", "disabled_skills": [2, 3, 4, 5, 6, 7, 8]},
+			{"hero": "Tahlkora", "build": "Owohoyz9FAAAAAAAAAAAAA", "disabled_skills": [2, 3, 4, 5, 6, 7, 8]},
+			{"hero": "General Morgahn", "build": "OQijEqmMKO0YAAAAAAAAAAAAAA", "disabled_skills": [2, 3, 4, 5, 6, 7, 8]},
+			{"hero": "Master of Whispers", "build": "OAlkUwG4RZmDNGAAAAAAAAAAAAA", "disabled_skills": [2, 3, 4, 5, 6, 7, 8]},
+			{"hero": "Olias", "build": "OAlkUwG4RZmDNGAAAAAAAAAAAAA", "disabled_skills": [2, 3, 4, 5, 6, 7, 8]}
+		]
+	},
+	"script": "tasca.py"
+}
