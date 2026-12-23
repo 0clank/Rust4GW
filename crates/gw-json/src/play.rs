@@ -12,6 +12,7 @@ mod talk;
 use std::time::Duration;
 
 use gw_api::travel::travel_to;
+use gw_api::vanquish::{VanquishState, vanquish_state};
 use gw_core::{Difficulty, Error, Event, Instance, MapId, Result, Session};
 use gw_engine::{Ended, RunLimit, is_party_wiped};
 
@@ -90,7 +91,9 @@ impl<'a> Run<'a> {
             looter: setup.looter(),
             consumables: setup.consumables(),
         };
-        let mut stage = Stage::new(session, setup.districts, setup.start, supplies);
+        // Without an outpost, no action asks for it
+        let outpost = setup.start.unwrap_or(MapId(0));
+        let mut stage = Stage::new(session, setup.districts, outpost, supplies);
         stage.limit = Some((session.now(), bot.max_duration));
         Self {
             bot,
@@ -129,11 +132,38 @@ impl<'a> Run<'a> {
         // Nobody should travel for nothing
         self.bot.setup.check(self.session)?;
         self.bot.setup.make_room(self.session)?;
+        if self.bot.setup.start.is_none() {
+            self.begin_as_it_is()?;
+            return Ok(0);
+        }
         if let Some(index) = self.begin_here()? {
             return Ok(index);
         }
         self.stage.places = self.bot.setup.prepare(self.session)?;
         Ok(0)
+    }
+
+    /// The bot is about the map where the player is, in the mode it is in.
+    // AutoVanquish.au3: AutoVanquishFarm
+    fn begin_as_it_is(&mut self) -> Result<()> {
+        let session = self.session;
+        let actions = &self.bot.actions;
+        let hunts = |action: &Action| matches!(action.kind, ActionKind::Sweep { hunt: true });
+        if actions.first().is_some_and(hunts) {
+            let look = || vanquish_state(session);
+            if self.stage.read("the count of foes", look)? == VanquishState::Vanquished {
+                // Repeating the bot ends here
+                return Err(Error::Refused(
+                    "this area is vanquished already, so go to another one first".into(),
+                ));
+            }
+        }
+        self.stage.places = self.bot.setup.prepare(session)?;
+        let party = self.stage.read("reading the party", || session.party())?;
+        if party.hard_mode {
+            self.stage.consumables = self.bot.setup.consumables_in(Difficulty::Hard);
+        }
+        Ok(())
     }
 
     /// The action to begin with where the player is, if there is one.
@@ -195,7 +225,9 @@ impl<'a> Run<'a> {
             };
 
             let mut is_revived = false;
-            if self.stage.loaded_map()? == before && error.is_some() {
+            // A search has waited for that itself, and its end is the end
+            let has_waited = matches!(action.kind, ActionKind::Sweep { .. });
+            if self.stage.loaded_map()? == before && error.is_some() && !has_waited {
                 let is_wiped = error == Some(Error::PartyWiped);
                 if is_wiped || self.stage.is_dead()? {
                     self.wait_for_revival(&place, is_wiped)?;
@@ -302,10 +334,13 @@ impl<'a> Run<'a> {
 
     /// The original leaves the player where the run ended, and travels when the next one begins.
     fn go_back(&self) -> Result<()> {
+        let Some(start) = self.bot.setup.start else {
+            return Ok(());
+        };
         if self.stage.loaded_map()?.instance == Instance::Outpost {
             return Ok(());
         }
-        travel_to(self.session, self.bot.setup.start, self.bot.setup.districts)
+        travel_to(self.session, start, self.bot.setup.districts)
     }
 }
 

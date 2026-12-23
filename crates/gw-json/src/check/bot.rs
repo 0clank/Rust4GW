@@ -2,15 +2,15 @@
 
 use std::collections::HashSet;
 
-use gw_core::{ModelId, Profession, SkillSlot};
+use gw_core::{MapId, ModelId, Profession, SkillSlot};
 use gw_data::{Hero, ITEMS, TITLES, TitleId, heroes};
 use serde_json::{Map, Value};
 
 use super::action::{BEHAVIOURS, FACTIONS};
 use super::reader::{Fields, Node, Reader};
 use crate::format::{
-    Bot, Build, Consumables, Fight, HeroSetup, Mode, PartySetup, Permission, Play, Player, Team,
-    Variant,
+    Action, ActionKind, Bot, Build, Consumables, Fight, HeroSetup, Mode, PartySetup, Permission,
+    Play, Player, Team, Variant,
 };
 use crate::mistake::field;
 use crate::template;
@@ -83,7 +83,7 @@ impl Reader<'_> {
         }
         let free_slots = self.maybe(f, "free_slots", |r, node| r.whole(node, 0, u32::MAX));
 
-        let start = self.need(f, "start", Self::map);
+        let start = self.need(f, "start", Self::start);
         let mode = self.maybe(f, "mode", |r, node| {
             let modes = [
                 ("hard", Mode::Hard),
@@ -107,6 +107,27 @@ impl Reader<'_> {
         });
         let fight = fight.unwrap_or_default();
         let play = self.play(f, fight);
+        if start == Some(None) {
+            let team = party.as_ref().map(|party| party.team).unwrap_or_default();
+            let needs = [
+                ("mode", !matches!(mode, None | Some(Mode::User))),
+                ("faction", faction.is_some()),
+                ("gold", gold.is_some()),
+                ("party.team", team != Team::Keep),
+                ("script", matches!(play, Some(Play::Script(_)))),
+            ];
+            for (name, _) in needs.into_iter().filter(|(_, is_there)| *is_there) {
+                let place = field(&f.place, name);
+                self.report(&place, needs_outpost(name));
+            }
+            if let Some(Play::Actions(actions)) = &play {
+                let resigns = |action: &Action| action.kind == ActionKind::Resign;
+                for index in (0..actions.len()).filter(|&index| resigns(&actions[index])) {
+                    let place = field(&f.place, &format!("actions[{index}].do"));
+                    self.report(&place, "needs a bot that starts in an outpost");
+                }
+            }
+        }
         self.finish(fields);
         Some(Bot {
             name: name?,
@@ -127,6 +148,14 @@ impl Reader<'_> {
             variants: Vec::new(),
             play: play?,
         })
+    }
+
+    /// The inner `None` is where the player stands.
+    fn start(&mut self, node: Node) -> Option<Option<MapId>> {
+        if node.value == "here" {
+            return Some(None);
+        }
+        self.map(node).map(Some)
     }
 
     fn play(&mut self, fields: &mut Fields, fight: Fight) -> Option<Play> {
@@ -378,6 +407,16 @@ impl Reader<'_> {
             self.report(&place, format!("there is no hero {name:?}"));
         }
         hero
+    }
+}
+
+/// Why a field cannot be in a bot that starts where the player stands.
+fn needs_outpost(name: &str) -> &'static str {
+    match name {
+        "party.team" => {
+            "must be \"keep\" if `start` is \"here\": heroes can only join in an outpost"
+        }
+        _ => "is only possible with an outpost as `start`",
     }
 }
 

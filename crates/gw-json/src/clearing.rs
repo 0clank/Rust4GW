@@ -96,6 +96,11 @@ impl Cleaner {
             }
             wait_loaded(session)?;
         }
+        self.free(session)
+    }
+
+    /// How many slots are free now.
+    pub fn free(&self, session: &Session) -> Result<usize> {
         free_slots(session, self.options.bags)
     }
 

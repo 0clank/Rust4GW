@@ -96,9 +96,9 @@ pub struct Play {
 
 impl Play {
     /// The time of the run counts from now.
-    pub fn new(session: Session<'static>, bot: &Bot, setup: &Setup) -> Self {
+    pub fn new(session: Session<'static>, bot: &Bot, setup: &Setup, start: MapId) -> Self {
         Self {
-            start: setup.start,
+            start,
             districts: setup.districts,
             fight: bot.fight,
             began: session.now(),

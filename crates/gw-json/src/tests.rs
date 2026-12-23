@@ -378,6 +378,59 @@ fn a_missing_field_is_a_mistake() {
     assert_eq!(places, expected);
 }
 
+/// A bot that begins where the player stands, with nothing wrong but what is in `more`.
+fn bot_from_here(more: &str, action: &str) -> String {
+    let start = r#""start": "here", "party": {"team": "keep"}"#;
+    let text = bot(&format!(
+        r#""actions": [{{"do": "sweep"}}, {action}]{more}"#
+    ));
+    text.replace(r#""start": "CAVALON""#, start)
+}
+
+#[test]
+fn a_bot_can_start_where_the_player_stands() {
+    let explore = r#"{"do": "sweep", "hunt": false, "chests": false}"#;
+    let bot = read_bot(&bot_from_here("", explore));
+    assert_eq!(bot.start, None);
+    let Play::Actions(actions) = bot.play else {
+        panic!("it has no script");
+    };
+    assert_eq!(actions[0].kind, ActionKind::Sweep { hunt: true });
+    assert_eq!(actions[1].kind, ActionKind::Sweep { hunt: false });
+    assert!(actions[0].fight.chests && !actions[1].fight.chests);
+}
+
+#[test]
+fn what_needs_an_outpost_is_a_mistake_without_one() {
+    let wait = r#"{"do": "wait", "seconds": 1}"#;
+    for (field, place) in [
+        (r#", "mode": "hard""#, "mode"),
+        (r#", "faction": "luxon""#, "faction"),
+        (r#", "gold": 150"#, "gold"),
+    ] {
+        assert_mistake(&bot_from_here(field, wait), place, "outpost");
+    }
+    let resign = r#"{"do": "resign"}"#;
+    assert_mistake(&bot_from_here("", resign), "actions[1].do", "outpost");
+    let text = bot_from_here("", wait).replace("keep", "user");
+    assert_mistake(&text, "party.team", "\"keep\"");
+
+    // A word that is not "here" is still the name of a map, and a start that was forgotten is still found
+    let text = bot_from_here("", wait).replace(r#""here""#, r#""hier""#);
+    assert_mistake(&text, "start", "there is no map");
+    let text = bot_from_here("", wait).replace(r#""start": "here","#, "");
+    assert_mistake(&text, "start", "is missing");
+    // Not for campaign steps
+    let step = step_with_action(r#"{"do": "wait", "seconds": 1}"#);
+    assert_mistake(
+        &step.replace("642", r#""here""#),
+        "start",
+        "there is no map",
+    );
+    let step = step_with_action(r#"{"do": "sweep"}"#);
+    assert_mistake(&step, "actions[0].do", "not for this kind of file");
+}
+
 #[test]
 fn an_unknown_field_is_a_mistake() {
     let action = r#"{"do": "clear", "at": [0, 0], "rang": 1500}"#;
