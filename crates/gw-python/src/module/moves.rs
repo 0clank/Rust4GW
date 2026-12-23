@@ -368,6 +368,7 @@ pub mod fight {
             looter.kill_foes_until(&play.session, options, leash, until)
         })
     }
+
     /// Searches the whole map. Goes to the points of `first` before that, as far as a way leads there. With `hunt` it goes to
     /// every foe that the compass shows, and otherwise only fights those that come close. Ground closer than `cover` counts as
     /// seen. The other options are those of `fight` in the JSON file.
