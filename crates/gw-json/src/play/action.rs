@@ -406,15 +406,26 @@ impl Stage<'_> {
         session.sleep_about(Duration::from_millis(300))
     }
 
-    // CampaignStory.au3: CampaignStoryRun. A failed MoveTo is ignored in LuxonMountQinkai.au3: GoToMountQinkai
-    fn run_to(&self, points: &[Position]) -> Result<Ended> {
+    /// Goes to the points in straight lines, as the original does. Where the player gets stuck, it goes around.
+    // CampaignStory.au3: CampaignStoryRun. A failed MoveTo is ignored in LuxonMountQinkai.au3: GoToMountQinkai, which begins
+    // again until the player is outside
+    fn run_to(&mut self, points: &[Position]) -> Result<Ended> {
         for point in points {
             let options = MoveOptions::default();
             let options = MoveOptions {
                 timeout: self.at_most(options.timeout),
                 ..options
             };
-            match move_to(self.session, *point, &options)? {
+            let moved = match move_to(self.session, *point, &options) {
+                // Seen in House zu Heltzer, where the way depends on where the player arrives
+                Err(Error::Failed(reason)) if !self.is_dead()? => {
+                    self.session
+                        .info(format!("{reason}. Looking for a way around"));
+                    self.run_around(&[*point], false)?
+                }
+                moved => moved?,
+            };
+            match moved {
                 Ended::Done => {}
                 Ended::TimeLimit => {
                     return Err(Error::Timeout {

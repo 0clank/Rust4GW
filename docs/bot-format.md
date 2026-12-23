@@ -146,6 +146,8 @@ Already used by the campaign steps, and kept: `route`, `run`, `exit`, `wait_map`
 `wait`, `hold`, `flag`, `unflag`, `follow`. The special EotN actions (`skill`, `bear`, `blast`, `golem_bomb`, `keg_boss`)
 stay for the existing files; new special cases are written in Python.
 
+`run` goes to its points in straight lines, without fighting. Where the player gets stuck, it looks for a way around.
+
 New:
 
 | `do` | What it does | Keys |

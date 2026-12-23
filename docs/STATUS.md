@@ -38,7 +38,7 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 | Gate | State | Result |
 |---|---|---|
 | 1 Reading | partly tested | Works in outposts. Explorable areas and target are open, see below |
-| 2 First commands | partly tested | Walking, target, travel and map changes work. Skills and 30 minutes are open, see below |
+| 2 First commands | partly tested | Walking, target, travel, map changes, skills and a first fight work. 30 minutes are open, see below |
 | 3 First vanquish | not tested | |
 
 Decisions are in `decisions.md`.
@@ -173,6 +173,15 @@ Second run, from Kaineng Center through Bukdek Byway, without heroes: **finished
 to a city, travelling back from an explorable area, the exit, reading the walkable ground and finding the way work, and the game
 stayed stable over three map changes. So the travel command is right, and Augury Rock was most likely not unlocked. No foes were
 met: skills, fighting and heroes are open. For that there are `bots/farms/first_fight_*.json`.
+
+First fight, from House zu Heltzer into Ferndale in normal mode with 7 heroes: **three groups of mantises killed in 2:03, nobody
+died, and the bot came back by itself.** The player's own skills and the heroes worked, and the game stayed stable. Found:
+
+- At the first start the player got stuck inside the city, on the straight way of `run`. Corrected with decision 107, not yet
+  tried in the game. The Ferndale vanquish begins with the same way.
+- Not known whether items were picked up. The log now says so in its details.
+- Skills 6 and 8 of the player were never seen recharging. To be looked at.
+- The vanquish counter reads 0 killed and 0 left in normal mode, as expected (see D1 below). To be checked in hard mode.
 
 ## Only the game can show
 
