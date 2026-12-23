@@ -51,6 +51,10 @@ impl Home {
                 fs::copy(file.path(), to.join(file.file_name())).unwrap();
             }
         }
+        // As in the program, but without any rules
+        fs::create_dir_all(home.join("skills")).unwrap();
+        let no_rules = r#"{"format": "Rust4GW skills", "version": 1}"#;
+        fs::write(home.join("skills/common.json"), no_rules).unwrap();
         Self(home)
     }
 }
