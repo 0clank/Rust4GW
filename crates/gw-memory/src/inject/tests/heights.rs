@@ -42,11 +42,11 @@ fn the_game_is_asked_for_many_heights_at_once_and_notices_nothing() {
     let heights = [Some(-10.0), Some(20.0)];
     assert_eq!(asker.answer(&game).unwrap().unwrap(), heights);
 
-    let many = vec![(3.0, 7.0, 0); 300];
+    let many = vec![(3.0, 7.0, 0); 600];
     asker.ask(&game, &mut hook, &many).unwrap();
     assert_eq!(asker.answer(&game).unwrap(), None);
-    assert_eq!(play(&game), 256);
-    assert_eq!(asker.answer(&game).unwrap().unwrap(), [Some(-30.0); 256]);
+    assert_eq!(play(&game), 512);
+    assert_eq!(asker.answer(&game).unwrap().unwrap(), [Some(-30.0); 512]);
 }
 
 #[test]

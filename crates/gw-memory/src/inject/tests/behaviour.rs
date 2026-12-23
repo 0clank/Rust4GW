@@ -9,7 +9,7 @@ use super::game::{
     ADDRESSES, BLOCK, COUNTER, FakeGame, MAIN_START, MODULE, QUEUE, SAVED_INDEX, UNCHANGED,
     addresses, entry,
 };
-use crate::inject::{Hook, HookAddresses, InjectError};
+use crate::inject::{Hook, HookAddresses, InjectError, NEXT};
 use crate::{Memory, MemoryError};
 
 const STACK: u32 = 0x0010_0000;
@@ -310,12 +310,12 @@ fn the_handler_is_written_last_and_alone() {
         send(&game, &mut hook, command);
         let slot = QUEUE + 256 * number as u32;
         let writes = game.writes.lock().unwrap();
-        assert_eq!(writes.last(), Some(&(slot, 4)));
-        assert!(
-            writes[..writes.len() - 1]
-                .iter()
-                .all(|(a, _)| *a >= slot + 4)
-        );
+        // After it only which slot is next, which the game does not read
+        let [values @ .., handler, next] = &writes[..] else {
+            panic!("{writes:?}");
+        };
+        assert_eq!((*handler, *next), ((slot, 4), (BLOCK + NEXT, 4)));
+        assert!(values.iter().all(|(a, _)| *a >= slot + 4));
     }
 }
 
@@ -374,6 +374,53 @@ fn a_restarted_program_uses_the_code_that_is_there() {
         assert_eq!(targets(&round(&game)), [id]);
     }
     assert_eq!(round(&game), []);
+}
+
+/// The bot, its recording and the window each have their own way to the game.
+#[test]
+fn commands_of_several_programs_run_in_their_order_without_a_gap() {
+    let game = game();
+    let mut hooks = [game.install().unwrap(), game.install().unwrap()];
+    for id in 1..=200 {
+        let number = usize::from(id % 3 == 0);
+        send(&game, &mut hooks[number], &target(id));
+        assert_eq!(targets(&round(&game)), [id]);
+    }
+    for id in 201..=204 {
+        send(&game, &mut hooks[id as usize % 2], &target(id));
+    }
+    for id in 201..=204 {
+        assert_eq!(targets(&round(&game)), [id]);
+    }
+}
+
+/// The game empties a slot before it runs the command, and counts on only after it.
+#[test]
+fn a_command_that_is_sent_while_another_one_runs_comes_after_it() {
+    let game = game();
+    let mut hook = game.install().unwrap();
+    let mut other = game.install().unwrap();
+    send(&game, &mut hook, &target(1));
+    let calls = round_with(&game, |_| send(&game, &mut other, &target(2)));
+    assert_eq!(targets(&calls), [1]);
+    assert_eq!(targets(&round(&game)), [2]);
+}
+
+/// An older version of this program sends commands without writing down which slot is next.
+#[test]
+fn after_an_older_version_the_next_command_runs_at_once() {
+    let game = game();
+    let mut hook = game.install().unwrap();
+    send(&game, &mut hook, &target(1));
+    round(&game);
+    let noted = game.number(BLOCK + NEXT);
+    for id in 2..=6 {
+        send(&game, &mut hook, &target(id));
+        round(&game);
+    }
+    game.set(BLOCK + NEXT, noted);
+    send(&game, &mut hook, &target(7));
+    assert_eq!(targets(&round(&game)), [7]);
 }
 
 #[test]

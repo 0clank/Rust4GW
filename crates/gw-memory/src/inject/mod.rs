@@ -63,6 +63,9 @@ const QUOTE_ITEM: u32 = 0x100C;
 const QUOTE_PRICE: u32 = 0x1010;
 /// 1: the game does not draw.
 const STOP_DRAWING: u32 = 0x1014;
+/// Number of the slot for the next command, plus 1. 0 before the first one. The code in the game does not use it: it is there
+/// for all who send commands, such as the bot, its recording and the window, so that they do not leave gaps in the queue.
+const NEXT: u32 = 0x1018;
 const QUEUE: u32 = 0x1100;
 /// A chat packet in the last slot is read 32 bytes past its end, so something has to follow.
 const BLOCK_SIZE: u32 = QUEUE + SLOTS * SLOT_SIZE + 0x100;
@@ -288,14 +291,12 @@ impl HookAddresses {
     }
 }
 
-/// The code in the game, ready to take commands. There must be only one for each client.
+/// The code in the game, ready to take commands. Several can be used for one client, also by several programs.
 #[derive(Debug)]
 pub struct Hook {
     addresses: HookAddresses,
     block: u32,
     handlers: Handlers,
-    /// Number of the slot for the next command.
-    next: u32,
 }
 
 impl Hook {
@@ -350,7 +351,6 @@ impl Hook {
             addresses: addresses.clone(),
             block,
             handlers,
-            next: 0,
         })
     }
 
@@ -384,12 +384,12 @@ impl Hook {
         if read < present.len() || present != expected {
             return Err(InjectError::OtherVersion);
         }
-        let next = next_slot(game, block)?;
+        // Fails if the values of the queue make no sense
+        next_slot(game, block)?;
         Ok(Self {
             addresses: addresses.clone(),
             block,
             handlers,
-            next,
         })
     }
 
@@ -398,7 +398,9 @@ impl Hook {
     // GWA2_Assembly.au3: Enqueue
     pub fn send(&mut self, memory: &dyn Memory, entry: &Entry) -> Result<(), InjectError> {
         self.addresses.check(entry)?;
-        let slot = slot(self.block, self.next);
+        let _turn = memory.take_turn()?;
+        let next = next_slot(memory, self.block)?;
+        let slot = slot(self.block, next);
         if memory.read_u32(slot)? != 0 {
             return Err(InjectError::QueueFull);
         }
@@ -407,8 +409,8 @@ impl Hook {
         }
         // From here on the game can take the command
         memory.write_u32(slot, entry.handler.address(&self.handlers))?;
-        self.next = (self.next + 1) % SLOTS;
-        Ok(())
+        let after = (next + 1) % SLOTS;
+        Ok(memory.write_u32(self.block + NEXT, after + 1)?)
     }
 
     /// How many commands the game has not taken yet. It takes one in each round of its main loop, so a number that stays says
@@ -517,11 +519,40 @@ fn slot(block: u32, number: u32) -> u32 {
     block + QUEUE + number * SLOT_SIZE
 }
 
+/// Where the next command belongs.
+///
+/// The game goes on to the next slot only after it has run a command, so its counter alone does not tell: the slot there can
+/// be empty because its command is running just now.
+fn next_slot(memory: &dyn Memory, block: u32) -> Result<u32, MemoryError> {
+    let counter = memory.read_u32(block + QUEUE_COUNTER)?;
+    let noted = memory.read_u32(block + NEXT)?;
+    let next = match noted.checked_sub(1) {
+        Some(next) if next < SLOTS && counter < SLOTS => next,
+        _ => return first_free_slot(memory, block),
+    };
+    // A version of this program that does not write the number down has sent commands: then the game would never come to it.
+    // One empty slot before it is right, its command is running
+    let between = (next + SLOTS - counter) % SLOTS;
+    if between < 2 {
+        return Ok(next);
+    }
+    for number in 0..between {
+        if memory.read_u32(slot(block, (counter + number) % SLOTS))? != 0 {
+            return Ok(next);
+        }
+    }
+    if memory.read_u32(block + QUEUE_COUNTER)? == counter {
+        first_free_slot(memory, block)
+    } else {
+        Ok(next)
+    }
+}
+
 /// Where a restarted program goes on: at the counter of the game, or after the commands that still wait there.
 ///
 /// The original always goes on at the counter and so overwrites what still waits.
 // GWA2_Assembly.au3: InitializeCommandStructures
-fn next_slot(memory: &dyn Memory, block: u32) -> Result<u32, MemoryError> {
+fn first_free_slot(memory: &dyn Memory, block: u32) -> Result<u32, MemoryError> {
     let counter = || memory.read_u32(block + QUEUE_COUNTER);
     let mut first = counter()?;
     // The game can take commands meanwhile, but not more than there are slots
