@@ -119,9 +119,8 @@ impl Game for Clockwork {
         unused()
     }
     fn experience(&self) -> Result<u32> {
-        unimplemented!()
+        unused()
     }
-
     fn title_points(&self, _: TitleId) -> Result<u32> {
         unused()
     }
