@@ -39,6 +39,7 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 | P13 Froggy | merged, not tried in the game | `main` | |
 | P14 Shards of Orr | merged, not tried in the game | `main` | |
 | P15 Fissure of Woe | merged, not tried in the game | `main` | |
+| S1 Fighting by rules of the skills (`skill-rules.md`), all assassin skills | not tried in the game | `claude/project-thread-dxoclm` | |
 | P1 Python module, farm Minotaurs | merged, not tried in the game or on Windows | `main` | |
 
 ## Gates
@@ -280,6 +281,8 @@ For phase 4:
 - Gemstone farms: whether the exits lead to the right area and resigning works there, whether Zhellix has model 5272, whether the
   builds survive, foes gather as planned, and traps and visages kill, whether the two quests leave the log after a run, and
   whether the maximum energy is right after changing weapons.
+- Rules for skills: whether the combo point of a foe is read right (1 lead, 2 off-hand, 3 dual), how soon after a hit it shows, whether
+  blind stops the attacks, and what the combo numbers of the skills mean. The log with details shows all of it.
 - Ministerial Commendations: whether dialog 0x84 enters the mission and Miku has the agent ID 58, when the foes turn hostile, and
   whether the build survives.
 - Froggy: whether the straight ways work, also after a wipe, whether the door opens and which type the boss key has, whether the
