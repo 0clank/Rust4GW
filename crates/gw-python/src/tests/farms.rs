@@ -1,6 +1,8 @@
 //! The farms of bots/farms, each on a made-up piece of its area. They show that the script does its steps in order and ends
 //! well. They cannot show that the build survives, or that real foes come together as they should.
 
+use std::time::Duration;
+
 use super::*;
 
 /// The outpost and the area of a farm, with the way there and back. Both exits are close to where the player arrives.
@@ -411,4 +413,191 @@ fn eden_iris_fails_without_a_flower() {
 #[test]
 fn eden_iris_ends_well_when_it_is_interrupted() {
     ends_well_whenever("eden_iris", ASHFORD_ABBEY, iris_far_away);
+}
+
+// Jade Brotherhood
+
+const THE_MARKETPLACE: MapId = MapId(303);
+// GWA2_ID_Quests.au3: ID_QUEST_MISSING_DAUGHTER
+const MISSING_DAUGHTER: QuestId = QuestId(457);
+const EREMITES_ATTACK: u32 = 1485;
+
+fn dervish(damage: u32) -> Character {
+    Character::new()
+        .professions(Profession::Dervish, Some(Profession::Assassin))
+        .health(3_000)
+        .energy(200)
+        .damage(damage)
+}
+
+/// Taking the quest of Aiko brings these foes to the meeting place. She is the last who lives there.
+fn brotherhood(count: u32) -> Scenario {
+    let area = Area {
+        outpost: (THE_MARKETPLACE, at(16_000., 16_000.)),
+        out: at(16_551., 19_860.),
+        area: (MapId(240), at(-14_000., -10_500.)),
+        back: at(-14_000., -11_700.),
+    };
+    // GWA2.au3: AcceptQuest, for 457
+    let take = DialogId(0x81_C901);
+    let aiko = Npc::at(-13_923., -5_098.).answer(take, move |world| {
+        world.take_quest(MISSING_DAUGHTER);
+        for number in 0..count {
+            let foe = Foe::at(-13_262. + 10. * number as f32, -5_486.);
+            // They fight the peasants, not the player who runs past
+            world.add_foe(foe.damage(2).notices(-1.).drops(Stuff::gold(10)));
+        }
+    });
+    area.scenario(|map| map.npc(aiko))
+        .player(dervish(100))
+        .available(HeroId(11), hero_like(Profession::Paragon))
+        .knows(
+            SimSkill::damage(DEATHS_CHARGE, 1)
+                .jumps()
+                .recharge(ms(30_000)),
+        )
+        .knows(SimSkill::damage(EREMITES_ATTACK, 200).around(range::AREA))
+}
+
+fn when_used(sim: &Sim, id: u32) -> Vec<Duration> {
+    let is_it =
+        |entry: &Entry| matches!(entry.what, Happened::SkillUsed { skill, .. } if skill.0 == id);
+    let log = sim.log().into_iter();
+    log.filter(is_it).map(|entry| entry.at).collect()
+}
+
+fn abandoned(sim: &Sim, quest: QuestId) -> usize {
+    let is_it = |(_, command): &&(Duration, Command)| *command == Command::AbandonQuest(quest);
+    sim.commands().iter().filter(is_it).count()
+}
+
+#[test]
+fn jade_brotherhood_comes_for_the_quest_and_is_killed() {
+    let sim = play_farm("jade_brotherhood", brotherhood(8));
+    assert_eq!(map_of(&sim), THE_MARKETPLACE);
+    let gold = sim.world(|world| world.gold().carried);
+    assert_eq!((is_dead(&sim), gold), (8, 80));
+    // Nothing to abandon the first time
+    assert_eq!(abandoned(&sim, MISSING_DAUGHTER), 0);
+
+    // With seven it waits for the eighth, until the number was the same three times: 4.5 s each, and up to 20 % less
+    let fewer = play_farm("jade_brotherhood", brotherhood(7));
+    assert_eq!(is_dead(&fewer), 7);
+    let strike = |sim: &Sim| when_used(sim, DEATHS_CHARGE)[0];
+    let longer = strike(&fewer) - strike(&sim);
+    assert!(longer > ms(9_000) && longer < ms(18_000), "{longer:?}");
+}
+
+#[test]
+fn jade_brotherhood_abandons_the_quest_of_the_last_run() {
+    let scenario = brotherhood(8).at(ms(0), |world| world.take_quest(MISSING_DAUGHTER));
+    let sim = play_farm("jade_brotherhood", scenario);
+    assert_eq!((abandoned(&sim, MISSING_DAUGHTER), is_dead(&sim)), (1, 8));
+}
+
+#[test]
+fn jade_brotherhood_gives_up_the_rest_after_two_minutes() {
+    let sim = brotherhood(8).player(dervish(1)).start();
+    let run = play_on(&bot("jade_brotherhood"), &sim);
+    assert_eq!(run.result, Ok(()));
+    let warnings = run.messages(Level::Warning);
+    assert_eq!(warnings, ["Some of them still live, but the time is over"]);
+    assert!(is_dead(&sim) < 8);
+    assert_eq!(map_of(&sim), THE_MARKETPLACE);
+}
+
+#[test]
+fn jade_brotherhood_fails_when_nobody_comes() {
+    let sim = brotherhood(0).start();
+    let run = play_on(&bot("jade_brotherhood"), &sim);
+    let error = run.error();
+    assert!(
+        error.contains("the Jade Brotherhood did not come"),
+        "{error}"
+    );
+    assert_eq!(map_of(&sim), THE_MARKETPLACE);
+}
+
+#[test]
+fn jade_brotherhood_ends_well_when_it_is_interrupted() {
+    ends_well_whenever("jade_brotherhood", THE_MARKETPLACE, || brotherhood(8));
+}
+
+// Kournans
+
+const SUNSPEAR_SANCTUARY: MapId = MapId(387);
+const COMMAND_POST: MapId = MapId(436);
+const SUNWARD_MARCHES: MapId = MapId(373);
+// GWA2_ID_Quests.au3: ID_QUEST_FISH_IN_A_BARREL
+const FISH_IN_A_BARREL: QuestId = QuestId(574);
+const SHOCKWAVE: u32 = 937;
+
+fn kournans(count: u32) -> Scenario {
+    let area = Area {
+        outpost: (SUNSPEAR_SANCTUARY, at(-1_500., 1_500.)),
+        out: at(0., 5_000.),
+        area: (COMMAND_POST, at(0., 5_000.)),
+        back: at(-500., 3_500.),
+    };
+    // GWA2.au3: AcceptQuest, for 574
+    let take = DialogId(0x82_3E01);
+    let margrid = Npc::at(1_250., 7_400.).answer(take, |world| world.take_quest(FISH_IN_A_BARREL));
+    let player = Character::new()
+        .professions(Profession::Elementalist, Some(Profession::Assassin))
+        .health(3_000)
+        .energy(200);
+    let kournan = Foe::at(9_600., -650.)
+        .damage(2)
+        .notices(900.)
+        .drops(Stuff::gold(10));
+    let begin = at(14_000., -4_500.);
+    let marches = Map::explorable(SUNWARD_MARCHES, begin).group(count, kournan);
+    area.scenario(|map| {
+        map.npc(margrid)
+            .exit(at(-4_000., 10_000.), SUNWARD_MARCHES, begin)
+    })
+    .map(marches)
+    .player(player)
+    .available(HeroId(12), hero_like(Profession::Ranger))
+    .available(HeroId(25), hero_like(Profession::Ritualist))
+    .available(HeroId(11), hero_like(Profession::Paragon))
+    .knows(
+        SimSkill::damage(DEATHS_CHARGE, 1)
+            .jumps()
+            .recharge(ms(30_000)),
+    )
+    .knows(SimSkill::damage(SHOCKWAVE, 1_000).around(range::EARSHOT))
+}
+
+#[test]
+fn kournans_are_killed_between_the_spirits() {
+    let sim = play_farm("kournans", kournans(8));
+    assert_eq!(map_of(&sim), SUNSPEAR_SANCTUARY);
+    let gold = sim.world(|world| world.gold().carried);
+    assert_eq!((is_dead(&sim), gold), (8, 80));
+
+    // Edge of Extinction, Brambles, Lacerate, Nature's Renewal, Pestilence: about 4 s after each other
+    let spirits = [464, 947, 961, 476, 870].map(|id| when_used(&sim, id));
+    for pair in spirits.windows(2) {
+        assert_eq!((pair[0].len(), pair[1].len()), (1, 1), "{spirits:?}");
+        let later = pair[1][0] - pair[0][0];
+        assert!(later > ms(3_000) && later < ms(5_000), "{spirits:?}");
+    }
+    // Intensity again while Dragon's Stomp is being cast, and Shockwave as the last
+    assert_eq!(when_used(&sim, 2104).len(), 2);
+    assert_eq!(used(&sim).last(), Some(&SHOCKWAVE));
+}
+
+#[test]
+fn kournans_fails_when_they_are_not_there() {
+    let sim = kournans(0).start();
+    let run = play_on(&bot("kournans"), &sim);
+    let error = run.error();
+    assert!(error.contains("there are no Kournans"), "{error}");
+    assert_eq!(map_of(&sim), SUNSPEAR_SANCTUARY);
+}
+
+#[test]
+fn kournans_ends_well_when_it_is_interrupted() {
+    ends_well_whenever("kournans", SUNSPEAR_SANCTUARY, || kournans(8));
 }
