@@ -65,6 +65,7 @@ pub(super) enum Handler {
     Action,
     IncreaseAttribute,
     DecreaseAttribute,
+    Trade(super::trade::Handler),
 }
 
 impl Handler {
@@ -78,6 +79,7 @@ impl Handler {
             Self::Action => handlers.action,
             Self::IncreaseAttribute => handlers.increase_attribute,
             Self::DecreaseAttribute => handlers.decrease_attribute,
+            Self::Trade(handler) => handler.address(&handlers.trade),
         }
     }
 }
@@ -91,8 +93,14 @@ pub struct Entry {
 }
 
 impl Entry {
+    /// Whether it needs [`super::Hook::watch_trader`] before.
+    pub fn needs_trader(&self) -> bool {
+        matches!(self.handler, Handler::Trade(handler) if handler.needs_trader())
+    }
+
     /// Some commands need more than they say: `player` gives the agent of the player, `hero` that of a hero. They are only
-    /// asked if the command needs them, and their errors are passed on.
+    /// asked if the command needs them, and their errors are passed on. For [`Command::StartSalvage`] there is
+    /// [`Entry::start_salvage`].
     ///
     /// `player` has to fail while there is no player, as while a map loads: the original does not move then.
     pub fn new(
@@ -232,11 +240,18 @@ impl Entry {
                 player()?;
                 Self::numbers(Handler::Action, &[DROP_BUNDLE, ACTIVATE, 0])
             }
+            Command::IdentifyItem { .. }
+            | Command::StartSalvage { .. }
+            | Command::SalvageMaterials
+            | Command::SellItem { .. }
+            | Command::BuyItem { .. }
+            | Command::AskPrice { .. }
+            | Command::AcceptPrice(_) => super::trade::entry(command)?,
         })
     }
 
     /// Numbers of 4 bytes, one after the other.
-    fn numbers(handler: Handler, numbers: &[u32]) -> Self {
+    pub(super) fn numbers(handler: Handler, numbers: &[u32]) -> Self {
         let bytes = numbers.iter().flat_map(|number| number.to_le_bytes());
         Self {
             handler,
@@ -247,7 +262,7 @@ impl Entry {
 
 /// Like the original, always writes places for ten values. `size` says how much of it is sent: the header and the values.
 // GWA2_Assembly.au3: SendPacket
-fn packet(size: u32, header: u32, values: &[u32]) -> Entry {
+pub(super) fn packet(size: u32, header: u32, values: &[u32]) -> Entry {
     let mut numbers = vec![size, header];
     numbers.extend(values);
     numbers.resize(12, 0);

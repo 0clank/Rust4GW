@@ -5,8 +5,8 @@ use std::time::{Duration, Instant};
 
 use gw_core::{
     ActiveEffect, Agent, AgentId, Bag, BagIndex, Build, Command, Error, Factions, Game, Gold,
-    HeroIndex, Item, MapId, MapState, Member, Party, Result, Skill, SkillId, Skillbar, Vanquish,
-    Walkable, WalkableMark,
+    HeroIndex, Item, MapId, MapState, Member, ModelId, Party, Quote, Result, Skill, SkillId,
+    Skillbar, Vanquish, Walkable, WalkableMark,
 };
 use gw_memory::inject::{CodeMemory, Entry, Hook, HookAddresses, InjectError};
 use gw_memory::scan::ReadingAddresses;
@@ -240,6 +240,21 @@ impl<M: CodeMemory> Game for GameClient<M> {
         self.read_gold()
     }
 
+    fn wares(&self) -> Result<Vec<Item>> {
+        self.read_wares()
+    }
+
+    fn trader_ware(&self, model: ModelId) -> Result<Option<Item>> {
+        self.read_trader_ware(model)
+    }
+
+    fn quote(&self) -> Result<Option<Quote>> {
+        match &*self.hook.borrow() {
+            HookState::Ready(hook) => hook.quote(&self.memory).map_err(unreadable("the price")),
+            HookState::Unused | HookState::Failed(_) => Ok(None),
+        }
+    }
+
     fn effects(&self, of: Member) -> Result<Vec<ActiveEffect>> {
         self.read_effects(of)
     }
@@ -254,13 +269,23 @@ impl<M: CodeMemory> Game for GameClient<M> {
 
     fn send(&self, command: &Command) -> Result<()> {
         // What the command itself lacks comes first, so that nothing is put into the game for one that cannot be sent
-        let entry = Entry::new(
-            command,
-            || self.acting_player(),
-            |hero| self.commanded_hero(hero),
-        )?;
+        let entry = match *command {
+            Command::StartSalvage { item, kit } => {
+                Entry::start_salvage(item, kit, self.read_salvage_session()?)
+            }
+            _ => Entry::new(
+                command,
+                || self.acting_player(),
+                |hero| self.commanded_hero(hero),
+            )?,
+        };
         self.for_commands.check(&entry)?;
-        self.with_hook(|hook| hook.send(&self.memory, &entry))
+        self.with_hook(|hook| {
+            if entry.needs_trader() {
+                hook.watch_trader(&self.memory)?;
+            }
+            hook.send(&self.memory, &entry)
+        })
     }
 }
 
@@ -268,7 +293,7 @@ impl<M: CodeMemory> Game for GameClient<M> {
 mod tests {
     use super::*;
     use crate::testing::FakeGame;
-    use gw_core::{DialogId, Difficulty, District, HeroId, Position, SkillSlot};
+    use gw_core::{Deal, DialogId, Difficulty, District, HeroId, ItemId, Position, SkillSlot};
 
     #[test]
     fn a_ping_is_at_least_10_ms() {
@@ -378,6 +403,57 @@ mod tests {
             assert!(slot[values.len() + 1..].iter().all(|value| *value == 0));
         }
         assert_eq!(client.waiting_commands(), Ok(14));
+    }
+
+    #[test]
+    fn a_trader_is_only_watched_from_the_first_question_on() {
+        let game = FakeGame::new();
+        let client = game.client();
+        let begin = || client.memory.read_u32(FakeGame::TRADER_START).unwrap();
+        let item = ItemId(0x77);
+        let unchanged = begin();
+        let sell = Command::SellItem {
+            item,
+            count: 2,
+            price: 30,
+        };
+        assert_eq!(client.quote(), Ok(None));
+        client.send(&sell).unwrap();
+        // GWA2.au3: SellItem
+        assert_eq!(game.slot(0)[1..=3], [2, 0x77, 30]);
+        assert_eq!(begin(), unchanged);
+
+        let deal = Deal::Sell;
+        client.send(&Command::AskPrice { item, deal }).unwrap();
+        assert_eq!(game.slot(1)[1], 0x77);
+        assert_ne!(begin(), unchanged);
+        assert_eq!(client.quote(), Ok(None));
+        for (place, value) in [(0, 1), (4, 0x77), (8, 250)] {
+            game.set(FakeGame::QUOTE + place, value);
+        }
+        let price = 250;
+        let number = 1;
+        let quote = Quote {
+            number,
+            item,
+            price,
+        };
+        assert_eq!(client.quote(), Ok(Some(quote)));
+    }
+
+    #[test]
+    fn a_salvage_names_the_session_of_the_game() {
+        let game = FakeGame::new();
+        let client = game.client();
+        // GWA2.au3: StartSalvageWithKit
+        game.set(FakeGame::WORLD + 0x690, 0x1234);
+        let (item, kit) = (ItemId(7), ItemId(8));
+        client.send(&Command::StartSalvage { item, kit }).unwrap();
+        assert_eq!(game.slot(0)[1..=3], [7, 8, 0x1234]);
+
+        game.set(FakeGame::INSTANCE_INFO + 4, 2);
+        let sent = client.send(&Command::StartSalvage { item, kit });
+        assert_eq!(sent, Err(Error::NotLoaded));
     }
 
     #[test]

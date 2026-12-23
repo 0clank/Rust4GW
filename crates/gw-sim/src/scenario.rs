@@ -567,6 +567,17 @@ pub struct Npc {
     pub(crate) model: ModelId,
     pub(crate) answers: Vec<(DialogId, Answer)>,
     pub(crate) takes: Option<Faction>,
+    pub(crate) shop: Shop,
+}
+
+/// What an NPC buys and sells.
+#[derive(Clone, Default)]
+pub(crate) enum Shop {
+    #[default]
+    None,
+    Merchant(Vec<Stuff>),
+    /// The price of one piece, or of ten of a basic material, by its model.
+    Trader(Vec<(ModelId, u32)>),
 }
 
 impl Npc {
@@ -576,6 +587,7 @@ impl Npc {
             model: ModelId(0),
             answers: Vec::new(),
             takes: None,
+            shop: Shop::None,
         }
     }
 
@@ -587,6 +599,18 @@ impl Npc {
     /// Faction points of this side can be handed in here.
     pub fn takes(mut self, faction: Faction) -> Self {
         self.takes = Some(faction);
+        self
+    }
+
+    /// Buys all that has a value, and sells this at twice its value, in this order.
+    pub fn merchant(mut self, wares: impl IntoIterator<Item = Stuff>) -> Self {
+        self.shop = Shop::Merchant(wares.into_iter().collect());
+        self
+    }
+
+    /// Buys and sells these at this price: one piece, or ten of a basic material.
+    pub fn trader(mut self, prices: impl IntoIterator<Item = (ModelId, u32)>) -> Self {
+        self.shop = Shop::Trader(prices.into_iter().collect());
         self
     }
 

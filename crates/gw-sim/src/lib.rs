@@ -59,6 +59,8 @@
 //! - **Chests** need a lockpick, which is always used up. What falls out belongs to the player. The storage chest is open in
 //!   every outpost.
 //! - **Gold** can be moved in outposts, up to the most that the character and the storage chest hold.
+//! - **Merchants and traders** trade while the player stands in front of them, and only at the right price. Kits wear out, and
+//!   salvaging takes one piece.
 //! - **Effects** end after their time and on another map. Each death costs morale.
 //! - **Faction points** are taken by an NPC with [`Npc::takes`], 5000 at a time.
 //! - **Sight:** foes and NPCs further away than the compass shows are not in the list of agents.
@@ -69,7 +71,7 @@
 //! - Finding a way, hills, and heroes or foes getting stuck: they walk through walls. Sliding along an obstacle or a wall.
 //! - Conditions, hexes, enchantments, knock-downs, interrupts, adrenaline, weapon ranges by type, skills that hit
 //!   several.
-//! - Spirits, minions, pets, henchmen, other players, traders, quests. What effects and morale change.
+//! - Spirits, minions, pets, henchmen, other players, quests. What effects and morale change.
 //! - What items can be equipped, and which bag takes them.
 //! - Death penalty: a shrine always works, also after many deaths in hard mode.
 //! - What a title, a weapon set and the behaviour of a hero change. [`World`] only tells what was chosen.

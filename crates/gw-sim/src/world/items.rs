@@ -13,7 +13,7 @@ use crate::unit::{Doing, Role, Unit};
 
 /// Close enough to pick something up. Made up.
 pub(super) const PICK_UP_RANGE: f32 = 100.0;
-const BIGGEST_STACK: u32 = 250;
+pub(super) const BIGGEST_STACK: u32 = 250;
 /// Morale that is lost with each death, and the lowest.
 const DEATH_PENALTY: i32 = 15;
 const WORST_MORALE: i32 = -60;
@@ -65,6 +65,28 @@ impl World {
             .filter(|stuff| stuff.item.model == model)
             .map(|stuff| stuff.item.quantity)
             .sum()
+    }
+
+    /// How many pieces of a model are in the storage chest, also among the materials.
+    pub fn stored(&self, model: gw_core::ModelId) -> u32 {
+        let stored = self.bags.iter().filter(|(index, _)| index.number() > 5);
+        let stuff = stored.flat_map(|(_, slots)| slots.iter().flatten());
+        stuff
+            .filter(|stuff| stuff.item.model == model)
+            .map(|stuff| 256 * stuff.item.equipped + stuff.item.quantity)
+            .sum()
+    }
+
+    /// Puts something else into the slot of an item, as if the player had done it. False if there is no such item.
+    pub fn replace_item(&mut self, old: ItemId, mut new: Stuff) -> bool {
+        new.item.id = self.new_item();
+        match self.slot_of(old) {
+            Ok(slot) => {
+                *slot = Some(new);
+                true
+            }
+            Err(_) => false,
+        }
     }
 
     /// Puts something on the ground. With an owner, nobody else can pick it up. Nothing happens while a map loads.
@@ -153,15 +175,23 @@ pub(super) fn member_place(of: Member) -> usize {
 
 /// Commands and what comes of them.
 impl World {
-    fn new_item(&mut self) -> ItemId {
+    pub(super) fn new_item(&mut self) -> ItemId {
         self.next_item += 1;
         ItemId(self.next_item)
     }
 
-    fn slot_of(&mut self, item: ItemId) -> Result<&mut Option<Stuff>, &'static str> {
+    pub(super) fn slot_of(&mut self, item: ItemId) -> Result<&mut Option<Stuff>, &'static str> {
         let mut slots = self.bags.iter_mut().flat_map(|(_, slots)| slots);
         slots
             .find(|slot| slot.as_ref().is_some_and(|stuff| stuff.item.id == item))
+            .ok_or("there is no such item in the bags")
+    }
+
+    /// The place of its bag, and that of its slot.
+    fn place_of(&self, item: ItemId) -> Result<(usize, usize), &'static str> {
+        let is_it = |slot: &Option<Stuff>| slot.as_ref().is_some_and(|stuff| stuff.item.id == item);
+        let mut bags = self.bags.iter().enumerate();
+        bags.find_map(|(bag, (_, slots))| Some((bag, slots.iter().position(is_it)?)))
             .ok_or("there is no such item in the bags")
     }
 
@@ -204,12 +234,7 @@ impl World {
                 if slot >= self.bags[to].1.len() {
                     return Err("there is no such slot");
                 }
-                let stuff = self.slot_of(item)?.take();
-                let other = std::mem::replace(&mut self.bags[to].1[slot], stuff);
-                if let Some(other) = other {
-                    self.put_away(other, false);
-                }
-                Ok(())
+                self.move_item(item, to, slot)
             }
             Command::EquipItem(item) => self.slot_of(item).map(|_| ()),
             Command::ChangeGold(gold) => {
@@ -236,6 +261,40 @@ impl World {
             }
             _ => Err("it is not about items"),
         }
+    }
+
+    /// Stacks of the same go together as far as they can. All else changes places.
+    fn move_item(&mut self, item: ItemId, to: usize, slot: usize) -> Result<(), &'static str> {
+        let is_for_materials = self.bags[to].0 == BagIndex::MATERIALS;
+        let there = self.bags[to].1[slot].clone();
+        let from = self.place_of(item)?;
+        let Some(mut stuff) = self.bags[from.0].1[from.1].take() else {
+            return Err("there is no such item in the bags");
+        };
+        let is_same = |other: &Stuff| {
+            let (a, b) = (&other.item, &stuff.item);
+            a.id != b.id && a.is_stackable() && (a.model, a.dye) == (b.model, b.dye)
+        };
+        let left = match there {
+            Some(mut other) if is_same(&other) => {
+                // The game splits a number of materials in two
+                let count = 256 * other.item.equipped + other.item.quantity;
+                let moved = stuff.item.quantity.min(BIGGEST_STACK.saturating_sub(count));
+                stuff.item.quantity -= moved;
+                other.item.quantity += moved;
+                self.bags[to].1[slot] = Some(other);
+                (stuff.item.quantity > 0).then_some(stuff)
+            }
+            Some(_) if is_for_materials => Some(stuff),
+            other => {
+                self.bags[to].1[slot] = Some(stuff);
+                other.filter(|other| other.item.id != item)
+            }
+        };
+        if (to, slot) != from {
+            self.bags[from.0].1[from.1] = left;
+        }
+        Ok(())
     }
 
     fn use_item(&mut self, item: ItemId) -> Result<(), &'static str> {
@@ -385,7 +444,7 @@ impl World {
 }
 
 /// Takes some pieces off a stack. `None` if there are not that many.
-fn take(slot: &mut Option<Stuff>, count: u32) -> Option<Stuff> {
+pub(super) fn take(slot: &mut Option<Stuff>, count: u32) -> Option<Stuff> {
     let stuff = slot.as_mut()?;
     let left = stuff.item.quantity.checked_sub(count)?;
     if left == 0 {
