@@ -140,6 +140,10 @@ class Agent:
         """Points of energy. Only of the player and the own heroes, 0 for others."""
 
     @property
+    def max_energy(self) -> int:
+        """The most points of energy it can have, with the weapons it holds. 0 as for `energy`."""
+
+    @property
     def skill(self) -> int | None:
         """The skill being used."""
 
@@ -302,9 +306,11 @@ class _Move:
         free_with: int | None = None,
         timeout: float = 300.0,
         spread: float = 50.0,
+        charge_with: int | None = None,
     ) -> bool:
         """Goes up to 240 close to a point through a crowd of foes. When they are in the way it tries other directions, and then
-        `/stuck` as `unstick` and the skill `free_with` on the player, such as Heart of Shadow. `while_running()` is called before
+        `/stuck` as `unstick` and the skill `free_with` on the player, such as Heart of Shadow, or `charge_with` on the foe
+        furthest away within casting range, such as Death's Charge. `while_running()` is called before
         each step. It walks to points up to `spread` around the one it was told. False if the time is over. Raises Error if the
         player dies."""
 
@@ -432,6 +438,11 @@ class _Party:
         """Sends all heroes to a point."""
 
     @staticmethod
+    def spread_heroes(distance: float = 260.0) -> None:
+        """Sends the heroes to places beside and behind the player, turned towards the nearest foe, and leaves them there. The
+        first ones stand `distance` away."""
+
+    @staticmethod
     def call_all_back() -> None:
         """Calls all heroes back, also those with a flag of their own."""
 
@@ -488,7 +499,7 @@ class _Travel:
         exit to `map`. If the player begins far away from it, this
         goes back once, along the points of `back`, and out again: then every later run begins at the exit. After the script,
         the party resigns instead of travelling, so that it comes back to the exit. Not with `resign=False`, for runs that end
-        in a place where that does not work."""
+        in a place where that does not work. `map` can be the outpost itself, if the area behind it has the same ID."""
 
     @staticmethod
     def enter_mission(at: _Point, dialogs: Sequence[int]) -> None:

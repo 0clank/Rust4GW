@@ -1,0 +1,26 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Gemstone Stygian",
+	"category": "Farms",
+	"description": "Kills the stygians in Stygian Veil for stygian gemstones: alone as an assassin or a mesmer, or as a ranger with traps and a ranger hero. Needs access to the Gate of Anguish, and the quest Breaching the Stygian Veil must not be in your log. For best results have runes with skills, health and energy, 5 Blessed insignias, and a weapon with 20% longer enchantments, so that Shadow Form never ends. Hard mode has better loot. If it fails too often, use normal mode. Best with the full Lightbringer title, and good for raising it. As an assassin or a mesmer it stands where foes do not find a way to the player.",
+	"duration": 8,
+	"max_duration": 16,
+	"free_slots": 10,
+	"start": "GATE_OF_ANGUISH",
+	"mode": "user",
+	"title": "lightbringer",
+	"player": [
+		{"profession": "assassin", "build": "OwVT8ZBPGiHRn5mat0E4uM0ZCC", "equipment": "Weapon with 20% longer enchantments"},
+		{"profession": "mesmer", "build": "OQdTI4x8ZiHRn5mat0E4uM0ZCC", "equipment": "Weapon with 20% longer enchantments"},
+		{"profession": "ranger", "build": "OgQTcybiZK5o5Y5wSIXc465o7AA"}
+	],
+	"party": {
+		"team": "bot",
+		"required": true,
+		"heroes": [
+			{"hero": "Acolyte Jin", "profession": "ranger", "with": "ranger", "build": "OgMTY5LjHhmgugf2BAAAAkJA", "behaviour": "avoid", "disabled_skills": "all"}
+		]
+	},
+	"script": "gemstone_stygian.py"
+}

@@ -97,7 +97,7 @@ join. An order to a hero that is not there does nothing, its skills are never re
 | `walk_and_fight(to)` | Walks in a straight line and kills the foes that come close, with the skills from 1 to 8. Picks up items and opens chests |
 | `go_to(to, fight=True)` | Finds the way to a far point around walls |
 | `run_to(to, while_running=None)` | Runs past all foes. Calls your function before each step, for example to keep a skill for speed up. `False` if something is in the way. Raises `Error` if the player dies |
-| `run_through(to, while_running, free_with)` | The same through a crowd of foes, as close as 240. When they are in the way it tries other directions, then `unstick()`, and then a skill such as Heart of Shadow |
+| `run_through(to, while_running, free_with, charge_with)` | The same through a crowd of foes, as close as 240. When they are in the way it tries other directions, then `unstick()`, and then a skill: `free_with` on the player, such as Heart of Shadow, or `charge_with` on the foe furthest away, such as Death's Charge |
 | `unstick()` | Sends `/stuck`, but only if the player stands still, no foe is nearer than 240 and the last one is more than 10 seconds ago. Too many of them can get an account banned. The first call only starts to count the seconds |
 | `approach(agent, distance)`, `aggro(foe)` | Go close to an agent, and run towards a foe until it has noticed the player |
 | `follow_player(player)` | Walks behind another player of the party until the next command. Does not wait |
@@ -123,7 +123,7 @@ function of yours that is asked during and after each skill, and on a walk befor
 | `call_target(agent)`, `attack(agent)` | Show a target to the heroes, and attack it |
 
 An `Agent` has `id`, `kind`, `allegiance`, `model`, `profession`, `level`, `position`, `health` (0 to 1), `health_points` (`None`
-until its health has changed once in sight), `energy` (points), `skill`, `is_dead`, `is_moving`, `is_casting`,
+until its health has changed once in sight), `energy` (points), `max_energy`, `skill`, `is_dead`, `is_moving`, `is_casting`,
 `is_knocked_down`, `is_hexed`, `is_enchanted`, `has_condition`, `is_boss`, `is_fighting` (a foe that has noticed somebody),
 `is_spirit` and `distance_to(point)`.
 
@@ -147,6 +147,7 @@ until its health has changed once in sight), `energy` (points), `skill`, `is_dea
 | `is_hard_mode()`, `is_party_wiped()` | |
 | `flag_hero(hero, at)`, `unflag_hero(hero)` | Send a hero to a point, and call it back |
 | `flag_party(at)`, `call_all_back()` | The same for all heroes |
+| `spread_heroes(distance)` | Sends each hero to a place of its own beside or behind the player, 260 away if left out |
 | `set_behaviour(hero, behaviour)` | `"fight"`, `"guard"` or `"avoid"` |
 | `switch_skills(hero, slots, on)` | Whether a hero uses skills by itself |
 | `change_weapon_set(set)` | 1 to 4 |
@@ -163,7 +164,7 @@ until its health has changed once in sight), `energy` (points), `skill`, `is_dea
 | `gw.travel` | |
 |---|---|
 | `travel_to(outpost)` | In the district that the user has chosen |
-| `leave_outpost(way, map, back, resign=True)` | Walks out of an outpost, and around what is in the way. If the way to the exit is long, it comes back once, so that later runs begin at the exit. After the script, the party then resigns instead of travelling back, unless `resign` is `False` |
+| `leave_outpost(way, map, back, resign=True)` | Walks out of an outpost, and around what is in the way. If the way to the exit is long, it comes back once, so that later runs begin at the exit. After the script, the party then resigns instead of travelling back, unless `resign` is `False`. `map` can be the outpost itself, if the area behind it has the same ID |
 | `enter_mission(at, dialogs)` | Begins the mission of an outpost by talking to an NPC. After the script, the party resigns |
 | `exit_to(at, map)` | Walks through an exit. The player should be close to it already |
 | `resign_and_return()` | Gives up and returns to the outpost |

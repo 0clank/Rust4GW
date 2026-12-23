@@ -1,0 +1,43 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Gemstones",
+	"category": "Farms",
+	"description": "Defends Zhellix against the 19 waves in The Ebony Citadel of Mallyx, for all four kinds of gemstones. Needs access to Mallyx, so all four parts of the Domain of Anguish done in his quest. Do not kill Mallyx: that ends the quest, and you would have to do all four parts again. This bot leaves him alone. The build is for an elementalist, others play with the build they have. Razah has to be a mesmer. For best results have the full Lightbringer title, 5 Artificer insignias, a rune of superior Vigor, 2 runes of Vitae and a 40/40 set for Domination Magic. For your own team: two ritualists with Soul Twisting and Signet of Spirits, two necromancers with Blood is Power and a minion master, and three mesmers with Energy Surge, in this order.",
+	"duration": 12.5,
+	"max_duration": 18,
+	"free_slots": 10,
+	"start": "GATE_OF_ANGUISH",
+	"mode": "normal",
+	"title": "lightbringer",
+	"use": {"summoning_stone": "allowed"},
+	"player": [
+		{"profession": "elementalist", "build": "OghiwwiMtLeNVNVO5DyM540WCA", "equipment": "40/40 set for Domination Magic"},
+		{"profession": "any"}
+	],
+	"party": {
+		"team": "bot",
+		"required": true,
+		"size": 8,
+		"heroes": [
+			{"hero": "Razah", "build": "OQNEAqwD2yQDwpmupXOIDMEKqA"},
+			{"hero": "Gwen", "build": "OQNEAawD2C9CgAyBlnRCMBQE0TB"},
+			{"hero": "Xandra", "build": "OAOjEqkK4OYTr3jLcCNdmVuLG"},
+			{"hero": "Master of Whispers", "build": "OAhkUsG4xGOUeAVwRlQDewWYZgdA"},
+			{"hero": "Dunkoro", "build": "Owkj0oQrpOMkLSXc6vRub+4aM"},
+			{"hero": "Olias", "build": "OAhkQoG4hEy0dQCowj00kzwU1z4E"},
+			{"hero": "Norgu", "build": "OQNEAqwD2iUAcQOQ6eQGMEuA"}
+		]
+	},
+	"variants": [
+		{"name": "Own party and builds", "player": [{"profession": "any"}], "party": {"team": "keep", "required": false}},
+		{"name": "Hard mode", "mode": "hard", "use": {"conset": "allowed"}},
+		{"name": "Hard mode, only Grail of Might", "mode": "hard", "use": {"items": {"GRAIL_OF_MIGHT": "allowed"}}},
+		{"name": "Hard mode, only Armor of Salvation", "mode": "hard", "use": {"items": {"ARMOR_OF_SALVATION": "allowed"}}},
+		{"name": "Hard mode, only Essence of Celerity", "mode": "hard", "use": {"items": {"ESSENCE_OF_CELERITY": "allowed"}}},
+		{"name": "Hard mode, own party, only Grail of Might", "mode": "hard", "use": {"items": {"GRAIL_OF_MIGHT": "allowed"}}, "player": [{"profession": "any"}], "party": {"team": "keep", "required": false}},
+		{"name": "Hard mode, own party, only Armor of Salvation", "mode": "hard", "use": {"items": {"ARMOR_OF_SALVATION": "allowed"}}, "player": [{"profession": "any"}], "party": {"team": "keep", "required": false}},
+		{"name": "Hard mode, own party, only Essence of Celerity", "mode": "hard", "use": {"items": {"ESSENCE_OF_CELERITY": "allowed"}}, "player": [{"profession": "any"}], "party": {"team": "keep", "required": false}}
+	],
+	"script": "gemstones.py"
+}

@@ -33,7 +33,7 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 | P7 Pongmei, WarSupplyKeiran, SpiritSlaves | merged, not tried in the game | `main` | |
 | P8 Boreal, Tasca | merged, not tried in the game | `main` | |
 | P9 Lightbringer-Sunspear | merged, not tried in the game | `main` | |
-| P10 Gemstones | next | | |
+| P10 Gemstones, GemstoneTorment, GemstoneStygian, GemstoneMargonite | merged, not tried in the game | `main` | |
 | P11 Follower, LDOA | merged, not tried in the game | `main` | |
 | P1 Python module, farm Minotaurs | merged, not tried in the game or on Windows | `main` | |
 
@@ -273,6 +273,9 @@ For phase 4:
   whether the tome and the boss item are the nearest things on the ground, and `gw.items.drop_bundle` on a wurm.
 - Follower: whether header 0x33 follows a player, also around walls, and whether other players of the party are seen outside.
 - LDOA: `/bonus` and its weapons, the dialogs of the first quests, all routes, and whether fleeing at low health is fast enough.
+- Gemstone farms: whether the exits lead to the right area and resigning works there, whether Zhellix has model 5272, whether the
+  builds survive, foes gather as planned, and traps and visages kill, whether the two quests leave the log after a run, and
+  whether the maximum energy is right after changing weapons.
 - **Talking in campaign runs crashed the game** (2026-12-23), because the scan found the wrong function for the text of dialogs.
   Corrected with decision 121. The user tried it in the game on 674fe6f: "Seems to work". A game that an older version has changed
   has to be restarted once, or it still crashes at any NPC.
