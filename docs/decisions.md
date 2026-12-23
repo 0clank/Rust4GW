@@ -171,7 +171,11 @@ Decisions by Claude can be changed by the user at any time.
 | 156 | 2026-12-23 | Spirit Slaves with an assassin and Focus of Hanaku look for 5 and 6 adrenaline, as the original does | It most likely means strikes, which the game counts as 25 each. Ported as it is and to be looked at in the first try | Claude |
 | 157 | 2026-12-23 | Skills are used by rules in JSON, one file per profession. There are no combos: each skill says what it needs, and the combo point is read from the game | A fixed order breaks as soon as an attack misses, for example while blind | User |
 | 158 | 2026-12-23 | The numbers of the combo point are 1 lead, 2 off-hand, 3 dual, as an idea to be checked in the game. The log shows them, and the numbers of each skill | `LastStrike` in `GWA2_Assembly.au3` has no explanation | Claude |
-| 159 | 2026-12-23 | A bar for which no profession file has a rule is used from 1 to 8, as before | Only the assassin has a file so far | Claude |
+| 159 | 2026-12-23 | A bar for which no profession file has a rule is used from 1 to 8, as before | Only the assassin had a file at first | Claude |
 | 160 | 2026-12-23 | Whether a foe blocks is concluded from an attack that gave no combo point | No source is known for reading it | Claude |
 | 161 | 2026-12-23 | Skills that move the player somewhere else, and those for running, have `"use": false` | They break off the fight or lead into other groups | Claude |
 | 162 | 2026-12-23 | Python bots keep the order of their scripts | Their fights are written for certain builds | Claude |
+| 163 | 2026-12-23 | All ten professions have rules, with healing. Heals come before damage, and nobody who needs none is healed | The user tried the assassin in the game and wanted the rest too | User |
+| 164 | 2026-12-23 | After a fight the party is healed and revived for up to 20 seconds, or until foes come | The fight ends with the last foe, when the party is often still hurt | Claude |
+| 165 | 2026-12-23 | Enchantments on others that cost energy all the time are switched off | It cannot be seen who has them, so they would be given again and again | Claude |
+| 166 | 2026-12-23 | Rules for skills of the necromancer whose wiki page could not be read are from memory | They can be corrected in the JSON. The file says so | Claude |

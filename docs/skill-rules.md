@@ -10,12 +10,35 @@ bot, so a change needs no new program.
 | `skills/assassin.json` | The skills of one profession. One file for each |
 | `skills/builds/*.json` | Your own changes for skill bars with certain skills. Can be left out |
 
-The files are used if a skill of a profession on the bar has a rule. Otherwise the skills are used from 1 to 8, as before. So far
-only the assassin has a file. Skills without a rule on a bar that has some are used on the foe when nothing else can be used.
+All ten professions have a file. It is used if a skill of a profession on the bar has a rule. Otherwise the skills are used from 1
+to 8, as before. Skills without a rule on a bar that has some are used on the foe when nothing else can be used.
 Python bots do not use the rules yet.
 
 There are no combos in the files. Each attack says which combo point it needs, and the engine reads from the game which one is on
 the foe. An attack that missed gives none, so the attack that needs it simply does not come.
+
+## Healing
+
+A healing spell is a skill whose target is an `ally`, and that needs somebody with little health:
+
+```json
+"Word of Healing": {
+	"type": "spell", "target": "ally", "priority": 86,
+	"requires": {"target_health_below": 0.8}, "prefer_when": {"target_health_below": 0.5}, "prefer_by": 8
+},
+"Heal Party": {
+	"type": "spell", "target": "self", "priority": 86,
+	"requires": {"allies": {"count": 3, "health_below": 0.7, "range": "compass"}}
+}
+```
+
+- The one with the lowest health that fits is healed. Nobody who needs nothing is, so with `target_health_below` you choose how much
+  is wasted: lower for large heals, higher for small ones.
+- Heals have a priority from 80 to 97, damage about 50 to 70. So damage is only done when nobody needs help.
+- Effects on others cannot be seen. `again_after` keeps an enchantment from being given twice.
+- After a fight the party is healed, freed of hexes and conditions, and revived for up to 20 seconds, or until foes come. Enchantments
+  and weapon spells are not used for that. Between two fights, while the player walks, nothing is done.
+- What the heroes are about to heal cannot be seen, so sometimes two heal the same one.
 
 ## A file
 
@@ -43,9 +66,9 @@ A mistake is shown in the log at the start of a bot. It only leaves out the rule
 
 | Field | Meaning | Left out |
 |---|---|---|
-| `type` | `lead`, `off_hand`, `dual`, `attack`, `spell`, `hex`, `enchantment`, `stance`, `signet`, `shout`, `skill` | needed |
+| `type` | `lead`, `off_hand`, `dual`, `attack`, `spell`, `hex`, `enchantment`, `stance`, `signet`, `shout`, `chant`, `echo`, `preparation`, `glyph`, `form`, `trap`, `ward`, `well`, `spirit` (rituals), `weapon_spell`, `item_spell`, `pet_attack`, `skill`. Only one stance, preparation, glyph and form is active at a time | needed |
 | `use` | `false`: never used by the engine | `true` |
-| `target` | `foe` (the one attacked), `any_foe` (the nearest that fits), `most_grouped_foe`, `self`, `ally` (lowest health), `other_ally`, `dead_ally` | `self` for enchantments and stances, otherwise `foe` |
+| `target` | `foe` (the one attacked), `any_foe` (the nearest that fits), `most_grouped_foe`, `self`, `ally` (lowest health), `other_ally`, `front_ally` (closest to the foe), `dead_ally` | `self` for what stays on or around the player, `front_ally` for weapon spells, otherwise `foe` |
 | `priority` | The highest one is used. If equal: the one not used for longest | from `types`, or 50 |
 | `requires` | All of these conditions have to be true | nothing |
 | `forbids` | None of these may be true | nothing |
@@ -53,7 +76,8 @@ A mistake is shown in the log at the start of a bot. It only leaves out the rule
 | `range` | Only on targets this close: a number, `half`, or a name such as `earshot`. Without it the player walks up | |
 | `unblockable` | A foe cannot block it | `false` |
 | `counts_as` | The combo point it gives, if its type does not give one | |
-| `keep_up` | Not used again while its effect is on the player | `true` for enchantments and stances on the player |
+| `keep_up` | Not used again while its effect is on the player | `true` for what stays on the player |
+| `again_after` | Not used again on the same target for so many seconds | 0, for spirits 25 |
 | `waits_for_combo` | Seconds. It is held back if a skill that needs the combo point on the foe is ready within that time | 0 |
 | `free_with` | Costs no energy while these effects are on the player | |
 | `note` | For you | |
@@ -64,17 +88,22 @@ A mistake is shown in the log at the start of a bot. It only leaves out the rule
 |---|---|
 | `combo` | The combo point on the target: `none`, `lead`, `off_hand`, `dual`, or a list of them |
 | `self`, `target` | One state or a list. For both: `enchanted`, `hexed`, `conditioned`, `bleeding`, `poisoned`, `deep_wound`, `knocked_down`, `moving`, `casting` |
-| | Only `self`: `blind`, `crippled`, `dazed`, `weakness`, `burning`, `disease` |
-| | Only `target`: `boss`, `blocking` |
+| | Only `self`: `blind`, `crippled`, `dazed`, `weakness`, `burning`, `disease`, `holding` (the ashes of an item spell) |
+| | Only `target`: `boss`, `blocking`, `caster` and `martial` (by its first profession) |
 | `self_has` | Effects of these skills are on the player |
 | `self_health_below`, `self_health_above`, `target_health_below`, `target_health_above` | Parts of 1 |
 | `self_energy_below`, `self_energy_above` | Points |
 | `target_farther_than`, `target_closer_than` | Distances, as in `range` |
 | `foes_near_self`, `foes_near_target` | At least so many foes are nearby |
+| `allies` | At least `count` of the party, with the player, are in need: `health_below`, `is` (a state) and `range` |
+| `dead_allies` | At least so many of the party are dead |
+| `corpses_near`, `spirits_near` | At least so many are in earshot |
 
 What cannot be seen:
 
 - Which hex or enchantment a foe has, only that it has one. The same for conditions without a name above.
+- The energy of others, and the health of minions and the pet.
+- Whether a corpse was used already. A skill that did not work is tried again after 5 seconds, then 10, 20 and 40.
 - Whether a foe is blocking. The engine takes it to be `blocking` for 8 seconds after an attack that can be blocked gave no combo
   point although the player was not blind. Attacks that can be blocked then count 25 less.
 
@@ -103,5 +132,9 @@ player. If only the weapon is used, a line says why each skill was not.
 
 ## Where the rules come from
 
-The types and requirements of the assassin skills are from the lists of skills in the
-[Guild Wars Wiki](https://wiki.guildwars.com/wiki/Assassin_attack_chaining). The priorities are a first guess.
+The types and requirements are from the lists of skills in the [Guild Wars Wiki](https://wiki.guildwars.com/wiki/List_of_skills).
+Its page of the core skills of the necromancer could not be read: those rules are from memory, and so are those of the few skills
+with the note "Not looked up". All priorities are a first guess.
+
+Switched off are skills for running, those that move the player out of the fight, and those that cost energy for as long as they are
+on somebody else. Each says why in its `note`.
