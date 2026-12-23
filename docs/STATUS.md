@@ -311,11 +311,12 @@ For phase 4:
 - Cathedral of Flames: where the player stands after resigning. If that is more than 1500 from Gron, every run goes in twice.
 - Entering Nexus Challenge and Sunspear Armor: outpost and mission share one map ID, which `gw-sim` cannot show.
 
-For recordings (`recordings.md`), not tried in the game yet:
+For recordings (`recordings.md`), tried on 2026-12-23 with 1263f7f, by hand in an outpost: a look took at most 4 ms, no errors in
+301 looks. 2989 skills were saved. The areas are all distances, and Healing Signet has 82 to 172, so scaling is read from the right
+place. Overcast was wrong for most skills and is corrected. Still open:
 
-- How long one look takes. `mcp record` prints the longest. It should stay far below 200 ms.
-- Whether skills of foes and heroes show up in `casts`, and whether agents have the same numbers in all clients of a party.
-- Whether `mcp skills` finds the scaling, and whether it fits the descriptions of a few skills.
+- A recording outside: whether skills of foes and heroes show up in `casts`, and `recharges`, `effect`, `died`.
+- Whether agents have the same numbers in all clients of a party.
 
 ## Open questions
 

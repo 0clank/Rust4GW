@@ -36,6 +36,10 @@ mod details {
     pub const BONUS_SCALE_15: usize = 112 - TOO_LONG;
     pub const AOE_RANGE: usize = 116 - TOO_LONG;
 
+    /// In `Special`: the overcast is one. Seen in the game: 25 skills have this bit and an overcast of 5 or 10. Most others have
+    /// 99 there, also those that cause none.
+    pub const SPECIAL_OVERCAST: u32 = 1;
+
     /// Up to the last field used.
     pub const SIZE: usize = AOE_RANGE + 4;
 }
@@ -72,11 +76,12 @@ impl<M: Memory> GameClient<M> {
             .read(address, &mut raw.0)
             .map_err(unreadable(format!("skill {id}")))?;
         let both = |at_0, at_15| (raw.u32(at_0), raw.u32(at_15));
+        let special = raw.u32(details::SPECIAL);
         Ok(SkillDetails {
             skill: known,
             campaign: raw.u32(details::CAMPAIGN),
             kind: raw.u32(details::TYPE),
-            special: raw.u32(details::SPECIAL),
+            special,
             combo: raw.u8(details::COMBO),
             combo_needs: raw.u32(details::COMBO_REQ),
             inflicts: raw.u32(details::INFLICTS_CONDITION),
@@ -86,7 +91,10 @@ impl<M: Memory> GameClient<M> {
             title: raw.u16(details::TITLE),
             pvp: raw.u32(details::PVP_ID),
             target: raw.u8(details::TARGET),
-            overcast: raw.u8(details::OVERCAST),
+            overcast: match special & details::SPECIAL_OVERCAST {
+                0 => 0,
+                _ => raw.u8(details::OVERCAST),
+            },
             sacrifice: raw.u8(details::HEALTH_COST),
             duration: both(details::DURATION_0, details::DURATION_15),
             scaling: Some(SkillScaling {
@@ -199,6 +207,17 @@ mod tests {
         assert_eq!(fire.duration, (3, 8));
         let scaling = fire.scaling.unwrap();
         assert_eq!((scaling.scale, scaling.area), ((20, 95), 240.0));
+    }
+
+    #[test]
+    fn overcast_only_counts_if_the_skill_causes_some() {
+        let game = FakeGame::new();
+        // As read in the game: Flare, and a skill with overcast
+        let flare = [(52, [99, 5, 0, 0])];
+        let other = [(16, 1u32.to_le_bytes()), (52, [10, 5, 0, 0])];
+        game.set_skills(&table(&[&[], &flare, &other]));
+        let table = game.client().skill_table([1, 2].map(SkillId)).unwrap();
+        assert_eq!([table[0].overcast, table[1].overcast], [0, 10]);
     }
 
     #[test]
