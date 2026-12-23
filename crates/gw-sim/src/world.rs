@@ -703,6 +703,7 @@ impl World {
             self.units[index].agent.position = shrine;
             self.revive(index);
         }
+        self.find_footing();
     }
 
     fn happened(&mut self, what: Happened) {

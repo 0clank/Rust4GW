@@ -3,6 +3,7 @@
 //! - [`move_to`] goes to a point without fighting, [`walk_and_fight`] kills the foes on the way, and [`kill_foes`] those around
 //!   the player. [`FightOptions`] says how, with the defaults of the original.
 //! - [`Walker`] goes to far points around walls and over bridges. It finds the way on a [`pathing::WalkMap`].
+//!   [`Walker::sweep`] searches the whole map for foes, without a list of points.
 //! - [`Looter`] does the same as these, and also picks up what [`LootRules`] want and opens chests.
 //! - [`manage_before_run`] and [`manage_mid_run`] identify, salvage, sell, buy and store what [`InventoryRules`] say, and
 //!   [`plan`] only tells what would happen.
@@ -46,7 +47,7 @@ pub use survival::{WipeTracker, is_party_wiped};
 pub use talk::{Expect, Talk, Talked};
 pub use targets::Leash;
 pub use trade_town::TradeTown;
-pub use walker::{Follow, GoOptions, GolemBomb, Hold, KegBoss, Walker};
+pub use walker::{Follow, GoOptions, GolemBomb, Hold, KegBoss, Sweep, Walker};
 
 /// How a walk or a fight ended without failing.
 ///

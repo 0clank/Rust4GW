@@ -3,12 +3,15 @@
 mod objects;
 mod special;
 mod stay;
+mod sweep;
 
 use std::collections::HashSet;
 use std::time::Duration;
 
 pub use special::{GolemBomb, KegBoss};
 pub use stay::{Follow, Hold};
+pub use sweep::Sweep;
+use sweep::Swept;
 
 use gw_core::{
     Agent, AgentId, AgentKind, Command, Error, Instance, MapState, ModelId, Position, Result,
@@ -66,6 +69,23 @@ pub struct Walker {
     /// Where the player was last.
     last_seen: Position,
     looter: Option<Looter>,
+    /// What was seen of the map while it is searched.
+    swept: Swept,
+    /// Where the last walk got stuck, and the waypoint it was going to.
+    stuck_at: Option<(Position, Waypoint)>,
+}
+
+/// What ends a walk before its end.
+#[derive(Clone, Copy, Default)]
+struct Stops {
+    /// Foes to fight, and while the map is searched for foes, those to go to.
+    foes: bool,
+    /// Chests to open.
+    chests: bool,
+    /// The walk is over once this cell was seen.
+    seen: Option<CellId>,
+    /// The walk leads to this foe, and is over once it is dead or gone. Others do not end it.
+    hunted: Option<AgentId>,
 }
 
 // AutoSweep.au3: the AUTO_SWEEP constants with the same meaning
@@ -126,6 +146,8 @@ impl Walker {
             is_wiped: false,
             last_seen: Position::new(0.0, 0.0),
             looter: None,
+            swept: Swept::default(),
+            stuck_at: None,
         })
     }
 
@@ -225,7 +247,7 @@ impl Walker {
             let walked = match &search {
                 Some(search) => self.walk(watch, search, to, options, options.fight)?,
                 None => {
-                    step_off(watch, me.position, &mut around)?;
+                    step_off(watch, me.position, &mut around, STEP_OFF_LIMIT)?;
                     Walked::Stuck
                 }
             };
@@ -256,7 +278,7 @@ impl Walker {
         match self.search_from(&me) {
             Some(search) => self.walk(watch, &search, to, &GoOptions::default(), false),
             None => {
-                step_off(watch, me.position, around)?;
+                step_off(watch, me.position, around, STEP_OFF_LIMIT)?;
                 Ok(Walked::Stuck)
             }
         }
@@ -303,19 +325,41 @@ impl Walker {
             self.wait_here(watch, Duration::from_secs(3))?;
             return Ok(Walked::Stuck);
         };
-        self.walk_way(watch, search, target, options.fight, for_chests)
+        let stops = Stops {
+            foes: options.fight,
+            chests: for_chests,
+            ..Stops::default()
+        };
+        self.walk_way(watch, search, target, stops)
     }
 
+    /// Walks to a reached cell. Where the player gets stuck, the ground ahead is blocked for the next search.
     fn walk_way(
         &mut self,
         watch: &Watch,
         search: &Search,
         target: CellId,
-        fight: bool,
-        for_chests: bool,
+        stops: Stops,
     ) -> watch::Result<Walked> {
-        for waypoint in self.ground.way_to(search, target) {
-            match self.walk_leg(watch, search, waypoint, fight, for_chests)? {
+        let way = self.ground.way_to(search, target);
+        let walked = self.walk_legs(watch, search, &way, stops)?;
+        if walked == Walked::Stuck
+            && let Some((at, to)) = self.stuck_at.take()
+        {
+            self.block_ahead(watch.session, at, to);
+        }
+        Ok(walked)
+    }
+
+    fn walk_legs(
+        &mut self,
+        watch: &Watch,
+        search: &Search,
+        way: &[Waypoint],
+        stops: Stops,
+    ) -> watch::Result<Walked> {
+        for waypoint in way {
+            match self.walk_leg(watch, search, *waypoint, stops)? {
                 Walked::Arrived => {}
                 walked => return Ok(walked),
             }
@@ -350,15 +394,14 @@ impl Walker {
         watch: &Watch,
         search: &Search,
         waypoint: Waypoint,
-        fight: bool,
-        for_chests: bool,
+        stops: Stops,
     ) -> watch::Result<Walked> {
         let session = watch.session;
         let to = waypoint.position;
         let mut me = watch.me()?;
         let start = session.now();
         // The original has no limit without fights
-        let limit = fight.then(|| {
+        let limit = stops.foes.then(|| {
             Duration::from_secs(5) + Duration::from_millis(8).mul_f32(me.position.distance_to(to))
         });
         let mut looked_at = start;
@@ -373,16 +416,20 @@ impl Walker {
             session.sleep(WALK_PAUSE)?;
             me = watch.me()?;
             self.last_seen = me.position;
+            self.mark_seen(&me);
             let now = session.now();
-            if fight && now.saturating_sub(looked_at) >= LOOK_PAUSE {
+            if stops.foes && now.saturating_sub(looked_at) >= LOOK_PAUSE {
                 looked_at = now;
                 let view = watch.look()?;
-                if self.has_foes(&view, Some(search)) {
+                if self.has_foes(&view, Some(search)) || self.is_hunt_due(&view, search, stops) {
                     return Ok(Walked::Interrupted);
                 }
-                if for_chests && self.find_chest(watch, search, &view)?.is_some() {
+                if stops.chests && self.find_chest(watch, search, &view)?.is_some() {
                     return Ok(Walked::Interrupted);
                 }
+            }
+            if stops.seen.is_some_and(|cell| self.has_seen(cell)) {
+                return Ok(Walked::Interrupted);
             }
             let is_late = limit.is_some_and(|limit| now.saturating_sub(start) > limit);
             if me.position.distance_to(last) > 50.0 {
@@ -399,7 +446,7 @@ impl Walker {
                 }
             }
             if is_late || sidesteps > SIDESTEPS {
-                self.block_ahead(session, me.position, waypoint);
+                self.stuck_at = Some((me.position, waypoint));
                 return Ok(Walked::Stuck);
             }
         }
@@ -588,7 +635,11 @@ impl Walker {
             "Going to a chest at {:.0}, {:.0}",
             chest.position.x, chest.position.y
         ));
-        let walked = self.walk_way(watch, search, cell, true, false)?;
+        let stops = Stops {
+            foes: true,
+            ..Stops::default()
+        };
+        let walked = self.walk_way(watch, search, cell, stops)?;
         let Some(mut looter) = self.looter.take() else {
             return Ok(false);
         };
@@ -733,10 +784,17 @@ fn ask_for(watch: &Watch, item: AgentId) -> watch::Result<bool> {
     }
 }
 
-/// The player is somewhere without ground, so any other place is better.
 // CampaignStory.au3: CampaignStoryWalk, TryToGetUnstuck with 6000
-fn step_off(watch: &Watch, at: Position, around: &mut Around) -> watch::Result<()> {
-    match get_unstuck(watch, at, around, Duration::from_secs(6)) {
+const STEP_OFF_LIMIT: Duration = Duration::from_secs(6);
+
+/// The player is somewhere without ground or cannot get on, so any other place is better.
+fn step_off(
+    watch: &Watch,
+    at: Position,
+    around: &mut Around,
+    limit: Duration,
+) -> watch::Result<()> {
+    match get_unstuck(watch, at, around, limit) {
         // Is counted while waiting to be revived
         Ok(_) | Err(Halt::Error(Error::PartyWiped)) => Ok(()),
         Err(halt) => Err(halt),

@@ -7,7 +7,7 @@ use gw_api::consumables::Consumables;
 use gw_api::travel::Districts;
 use gw_core::{DialogId, Error, Instance, MapId, MapState, ModelId, Result, Session};
 use gw_engine::cinematics::wait_loaded;
-use gw_engine::{Looter, Walker};
+use gw_engine::{Ended, Looter, Sweep, Walker};
 
 use super::party::{PartyPlan, Places};
 use super::{READ_LIMIT, read};
@@ -32,7 +32,7 @@ pub(crate) struct Stage<'a> {
     walker: Option<(MapState, Walker)>,
     /// Here while there is no walker, which has it otherwise.
     looter: Option<Looter>,
-    consumables: Consumables,
+    pub consumables: Consumables,
 }
 
 /// What picks up and uses items in a run.
@@ -112,6 +112,22 @@ impl<'a> Stage<'a> {
             walker.set_fight(options);
         }
         Ok(walker)
+    }
+
+    /// Searches the whole map, and uses consumables on the way.
+    pub fn sweep(&mut self, hunt: bool, fight: &Fight) -> Result<Ended> {
+        let session = self.session;
+        let sweep = if hunt { Sweep::HUNT } else { Sweep::EXPLORE };
+        let sweep = Sweep {
+            timeout: self.at_most(sweep.timeout),
+            ..sweep
+        };
+        self.walker_for(fight)?;
+        let Some((_, walker)) = &mut self.walker else {
+            return Err(Error::NotLoaded);
+        };
+        let consumables = &mut self.consumables;
+        walker.sweep(session, &sweep, &mut || keep_up(consumables, session))
     }
 
     /// The player has left the map. Exits and doors may be open when it comes back.

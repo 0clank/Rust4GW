@@ -29,7 +29,8 @@ pub struct Bot {
     pub max_duration: Duration,
     /// Empty inventory slots needed to start.
     pub free_slots: u32,
-    pub start: MapId,
+    /// `None`: the bot begins where the player stands, and stays there at the end.
+    pub start: Option<MapId>,
     pub mode: Mode,
     pub title: Option<TitleId>,
     /// Points of this faction are handed in before they reach the limit.
@@ -342,6 +343,11 @@ pub enum ActionKind {
 
     /// Go to a point and kill the foes within the fight range around it. Only in bots, as everything below.
     Clear { at: Position },
+    /// Search the whole map, without a list of points.
+    Sweep {
+        /// For foes. Otherwise only to see all of it.
+        hunt: bool,
+    },
     /// Take the blessing of a shrine.
     Blessing { at: Position, faction: Faction },
     /// Fail if foes are left.
@@ -396,6 +402,7 @@ impl ActionKind {
             Self::GolemBomb { .. } => "golem_bomb",
             Self::KegBoss { .. } => "keg_boss",
             Self::Clear { .. } => "clear",
+            Self::Sweep { .. } => "sweep",
             Self::Blessing { .. } => "blessing",
             Self::CheckVanquished => "check_vanquished",
             Self::Weapon { .. } => "weapon",

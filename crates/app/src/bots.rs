@@ -222,6 +222,6 @@ fn read(path: PathBuf, now: SystemTime) -> Read {
             return Read::Bot(bot);
         }
     };
-    bot.start = maps::display_name(start).map(str::to_owned);
+    bot.start = start.and_then(maps::display_name).map(str::to_owned);
     Read::Bot(bot)
 }

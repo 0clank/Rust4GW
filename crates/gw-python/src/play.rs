@@ -42,6 +42,13 @@ pub fn play(
         format::Play::Actions(_) => return Err(Error::Failed("this is no Python bot".into())),
     };
 
+    // The check of the file finds this already
+    let Some(outpost) = bot.start else {
+        return Err(Error::Failed(
+            "a script needs an outpost to start in".into(),
+        ));
+    };
+
     // BotsHub.au3: RunFarmLoop. The login and character screens have the map 0
     if game.map().is_ok_and(|map| map.id == MapId(0)) {
         return Err(Error::Failed("no character is in the game".into()));
@@ -59,7 +66,7 @@ pub fn play(
         session.warn(problem);
     }
     let setup = Setup::new(bot, choices);
-    let play = Rc::new(Play::new(session, bot, &setup));
+    let play = Rc::new(Play::new(session, bot, &setup, outpost));
     let session = &play.session;
 
     let script = Script::enter(Rc::clone(&play), Arc::clone(&say))?;
