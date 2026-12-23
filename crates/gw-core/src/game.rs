@@ -3,9 +3,10 @@
 use std::time::Duration;
 
 use crate::{
-    ActiveEffect, Agent, AgentId, Area, Bag, BagIndex, Build, Command, Completion, DialogWindow,
-    Explored, Gold, Item, Maintained, MapEdges, MapId, MapSet, Member, ModelId, Party, Quest,
-    QuestId, Quote, Result, Session, Skill, SkillId, Skillbar, TitleId, Walkable, WalkableMark,
+    ActiveEffect, Agent, AgentId, AreaInfo, Bag, BagIndex, Build, Command, Completion,
+    DialogWindow, Explored, Gold, Item, Maintained, MapEdges, MapId, MapSet, Member, ModelId,
+    Party, Quest, QuestId, Quote, Result, Session, Skill, SkillId, Skillbar, TitleId, Walkable,
+    WalkableMark,
 };
 
 /// One game client, real or simulated.
@@ -56,7 +57,7 @@ pub trait Game: Send {
     fn title_is_maxed(&self, title: TitleId) -> Result<bool>;
 
     /// What the game knows about a map, whether or not the player is there.
-    fn area(&self, map: MapId) -> Result<Area>;
+    fn area(&self, map: MapId) -> Result<AreaInfo>;
 
     /// The maps with which the character has done something. Those the game does not know are not in it.
     fn completion(&self, what: Completion) -> Result<MapSet>;

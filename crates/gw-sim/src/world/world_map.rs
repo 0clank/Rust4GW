@@ -3,8 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use gw_core::{
-    Anchor, Area, AreaFlags, AreaKind, Campaign, Completion, Continent, Error, Explored, Instance,
-    MAP_COUNT, MapEdges, MapId, MapSet, Result, Square, TitleId,
+    Anchor, AreaFlags, AreaInfo, AreaKind, Campaign, Completion, Continent, Error, Explored,
+    Instance, MAP_COUNT, MapEdges, MapId, MapSet, Result, Square, TitleId,
 };
 
 use super::{Value, World};
@@ -74,12 +74,12 @@ impl World {
         }
     }
 
-    pub(crate) fn read_area(&self, map: MapId) -> Result<Area> {
+    pub(crate) fn read_area(&self, map: MapId) -> Result<AreaInfo> {
         self.check(Value::Area)?;
         if map.0 == 0 || map.0 >= MAP_COUNT {
             return Err(Error::Unreadable(format!("there is no map {map}")));
         }
-        Ok(self.find_map(map).map_or_else(nowhere, |map| Area {
+        Ok(self.find_map(map).map_or_else(nowhere, |map| AreaInfo {
             party_limit: Some(map.party_limit),
             ..map.area
         }))
@@ -131,12 +131,12 @@ impl World {
 }
 
 /// What a map is if the scenario says nothing more about it.
-pub(crate) fn plain(instance: Instance) -> Area {
+pub(crate) fn plain(instance: Instance) -> AreaInfo {
     let (kind, flags) = match instance {
         Instance::Explorable => (AreaKind::EXPLORABLE, AreaFlags::VANQUISHABLE),
         Instance::Outpost | Instance::Loading => (AreaKind::OUTPOST, 0),
     };
-    Area {
+    AreaInfo {
         campaign: Campaign::CORE,
         continent: Continent::KRYTA,
         region: 0,
@@ -148,8 +148,8 @@ pub(crate) fn plain(instance: Instance) -> Area {
 }
 
 /// A map that is not in the scenario.
-fn nowhere() -> Area {
-    Area {
+fn nowhere() -> AreaInfo {
+    AreaInfo {
         kind: AreaKind::UNKNOWN,
         flags: AreaFlags(AreaFlags::NOT_ON_WORLD_MAP),
         ..plain(Instance::Loading)

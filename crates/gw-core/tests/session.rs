@@ -118,7 +118,7 @@ impl Game for Clockwork {
     fn title_is_maxed(&self, _: TitleId) -> Result<bool> {
         unused()
     }
-    fn area(&self, _: MapId) -> Result<Area> {
+    fn area(&self, _: MapId) -> Result<AreaInfo> {
         unused()
     }
     fn completion(&self, _: Completion) -> Result<MapSet> {

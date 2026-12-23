@@ -51,7 +51,7 @@ reads! {
     factions() -> Result<crate::Factions>;
     title_points(title: crate::TitleId) -> Result<u32>;
     title_is_maxed(title: crate::TitleId) -> Result<bool>;
-    area(map: crate::MapId) -> Result<crate::Area>;
+    area(map: crate::MapId) -> Result<crate::AreaInfo>;
     completion(what: crate::Completion) -> Result<crate::MapSet>;
     explored() -> Result<crate::Explored>;
     map_edges() -> Result<crate::MapEdges>;

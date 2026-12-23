@@ -4,10 +4,10 @@ use std::cell::RefCell;
 use std::time::{Duration, Instant};
 
 use gw_core::{
-    ActiveEffect, Agent, AgentId, Area, Bag, BagIndex, Build, Command, Completion, DialogWindow,
-    Error, Explored, Factions, Game, Gold, HeroIndex, Item, Maintained, MapEdges, MapId, MapSet,
-    MapState, Member, ModelId, Party, Quest, Quote, Result, Skill, SkillId, Skillbar, TitleId,
-    Vanquish, Walkable, WalkableMark,
+    ActiveEffect, Agent, AgentId, AreaInfo, Bag, BagIndex, Build, Command, Completion,
+    DialogWindow, Error, Explored, Factions, Game, Gold, HeroIndex, Item, Maintained, MapEdges,
+    MapId, MapSet, MapState, Member, ModelId, Party, Quest, Quote, Result, Skill, SkillId,
+    Skillbar, TitleId, Vanquish, Walkable, WalkableMark,
 };
 use gw_memory::inject::{
     CodeMemory, DialogHook, DialogMessages, Entry, Hook, HookAddresses, InjectError,
@@ -245,7 +245,7 @@ impl<M: CodeMemory> Game for GameClient<M> {
         self.read_title_is_maxed(title)
     }
 
-    fn area(&self, map: MapId) -> Result<Area> {
+    fn area(&self, map: MapId) -> Result<AreaInfo> {
         self.read_area(map)
     }
 
