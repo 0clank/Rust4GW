@@ -70,10 +70,9 @@ export class Relief {
     const there = this.heightAt(x, y, plane);
     if (there !== undefined) return there;
     let [least, height] = [Infinity, 0];
-    for (const s of this.shapes) {
-      const px = Math.max(Math.min(s.topLeft, s.bottomLeft), Math.min(x, Math.max(s.topRight, s.bottomRight)));
-      const away = Math.hypot(px - x, Math.max(s.bottom, Math.min(y, s.top)) - y);
-      if (away < least) [least, height] = [away, average(s.heights)];
+    for (const shape of this.shapes) {
+      const [away, there] = nearest(shape, x, y);
+      if (away < least) [least, height] = [away, there];
     }
     return height;
   }
@@ -108,35 +107,95 @@ export class Relief {
 
 const average = (all: number[]) => all.reduce((sum, one) => sum + one, 0) / Math.max(1, all.length);
 
-/** Where the game knew no height, that of the rest of the piece stands for it, or else that of the pieces beside it. */
+/**
+ * Where the game knew no height, that of the rest of the piece stands for it. Of some bridges it knows none at all: they get
+ * an even way between the places where they meet pieces with heights.
+ */
 function shapes(pieces: ReadonlyMap<number, Piece>, links: [number, number][], heights: ReadonlyMap<number, Heights>): Shape[] {
-  const known = (place: number) => heights.get(place)?.all.filter((height) => height !== null) ?? [];
-  const means = new Map<number, number>();
-  for (const place of pieces.keys()) if (known(place).length > 0) means.set(place, average(known(place)));
   const beside = new Map<number, number[]>();
   for (const [one, other] of links) {
     beside.set(one, [...(beside.get(one) ?? []), other]);
     beside.set(other, [...(beside.get(other) ?? []), one]);
   }
-  const reached = [...means.keys()];
-  for (const place of reached) {
-    for (const other of beside.get(place) ?? []) {
-      if (means.has(other)) continue;
-      means.set(other, means.get(place)!);
-      reached.push(other);
-    }
-  }
-  const all = average([...means.values()]);
-  return [...pieces].map(([place, piece]) => {
+  const settled = new Map<number, Shape>();
+  const missing = new Map<number, Shape>();
+  for (const [place, piece] of pieces) {
     const found = heights.get(place);
-    const mean = means.get(place) ?? all;
+    const known = found?.all.filter((height) => height !== null) ?? [];
     const columns = found?.columns ?? 0;
     const rows = columns > 0 ? found!.all.length / columns : 0;
-    if (columns < 2 || rows < 2 || !Number.isInteger(rows)) {
-      return { ...piece, columns: 2, rows: 2, heights: [mean, mean, mean, mean] };
+    const fits = columns >= 2 && rows >= 2 && Number.isInteger(rows);
+    if (fits && known.length > 0) {
+      const mean = average(known);
+      settled.set(place, { ...piece, columns, rows, heights: found!.all.map((height) => height ?? mean) });
+    } else {
+      const size = fits ? { columns, rows } : { columns: 2, rows: 2 };
+      missing.set(place, { ...piece, ...size, heights: [] });
     }
-    return { ...piece, columns, rows, heights: found!.all.map((height) => height ?? mean) };
+  }
+  const mean = average([...settled.values()].map((shape) => average(shape.heights)));
+  const seen = new Set<number>();
+  for (const first of missing.keys()) {
+    if (seen.has(first)) continue;
+    seen.add(first);
+    // All that are linked to each other, such as the parts of one bridge
+    const together = [first];
+    const ends: [number, number, number][] = [];
+    for (const place of together) {
+      for (const other of beside.get(place) ?? []) {
+        const known = settled.get(other);
+        if (known) ends.push(...meeting(missing.get(place)!, known));
+        else if (missing.has(other) && !seen.has(other)) {
+          seen.add(other);
+          together.push(other);
+        }
+      }
+    }
+    for (const place of together) {
+      const shape = missing.get(place)!;
+      for (let i = 0; i < shape.rows * shape.columns; i++) {
+        const [x, y] = spot(shape, Math.floor(i / shape.columns), i % shape.columns);
+        let [sum, weights] = [0, 0];
+        for (const [ex, ey, height] of ends) {
+          const weight = 1 / (Math.hypot(ex - x, ey - y) + 1);
+          sum += height * weight;
+          weights += weight;
+        }
+        shape.heights.push(weights > 0 ? sum / weights : mean);
+      }
+    }
+  }
+  return [...pieces.keys()].map((place) => (settled.get(place) ?? missing.get(place))!);
+}
+
+/** The points where a piece touches one with heights, and how high that is there. */
+function meeting(piece: Shape, known: Shape): [number, number, number][] {
+  const edge = { ...piece, rows: 3, columns: 3 };
+  const points = [0, 1, 2, 3, 5, 6, 7, 8].map((i) => {
+    const [x, y] = spot(edge, Math.floor(i / 3), i % 3);
+    const [away, height] = nearest(known, x, y);
+    return { x, y, away, height };
   });
+  const least = Math.min(...points.map((point) => point.away));
+  return points.filter((point) => point.away <= least + 1).map((point) => [point.x, point.y, point.height]);
+}
+
+/** Where a recorded point of a piece is. */
+function spot(s: Piece & { rows: number; columns: number }, row: number, column: number): [number, number] {
+  const down = row / (s.rows - 1);
+  const left = s.topLeft + (s.bottomLeft - s.topLeft) * down;
+  const right = s.topRight + (s.bottomRight - s.topRight) * down;
+  return [left + ((right - left) * column) / (s.columns - 1), s.top + (s.bottom - s.top) * down];
+}
+
+/** How far a piece is from a point, and its height where it is nearest, looked for at the same `y` if it has it. */
+function nearest(s: Shape, x: number, y: number): [number, number] {
+  const py = Math.max(s.bottom, Math.min(y, s.top));
+  const down = s.top > s.bottom ? (s.top - py) / (s.top - s.bottom) : 0;
+  const left = s.topLeft + (s.bottomLeft - s.topLeft) * down;
+  const right = s.topRight + (s.bottomRight - s.topRight) * down;
+  const px = Math.max(left, Math.min(x, right));
+  return [Math.hypot(px - x, py - y), on(s, px, py) ?? average(s.heights)];
 }
 
 /** The height of a piece at a point, undefined beside it. */
@@ -157,12 +216,7 @@ function on(s: Shape, x: number, y: number): number | undefined {
 }
 
 function surface(s: Shape, triangles: number[]) {
-  const at = (row: number, column: number) => {
-    const down = row / (s.rows - 1);
-    const left = s.topLeft + (s.bottomLeft - s.topLeft) * down;
-    const right = s.topRight + (s.bottomRight - s.topRight) * down;
-    return [left + ((right - left) * column) / (s.columns - 1), s.top + (s.bottom - s.top) * down, s.heights[row * s.columns + column]!] as const;
-  };
+  const at = (row: number, column: number) => [...spot(s, row, column), s.heights[row * s.columns + column]!] as const;
   type Corner = ReturnType<typeof at>;
   const upper = s.plane === 0 ? 0 : 1;
   const add = (a: Corner, b: Corner, c: Corner) => {
