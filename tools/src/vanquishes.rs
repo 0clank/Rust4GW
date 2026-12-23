@@ -1,6 +1,6 @@
-//! Turns the fixed vanquishes of BotsHub into bots.
+//! Turns the fixed vanquishes of BotsHub into bots, and the other bots that only walk a route and kill what is on it.
 //!
-//! Everything but name and description comes from the source: the functions of a vanquish are gone through statement by
+//! Everything but name and description comes from the source: the functions of a bot are gone through statement by
 //! statement. A statement that is not known here is an error, so that nothing of the original is lost without notice.
 
 use std::collections::{BTreeMap, HashMap};
@@ -9,90 +9,181 @@ use serde_json::{Value, json};
 
 use crate::autoit::{self, Statement};
 
-struct Vanquish {
-    /// In `src/vanquishes`.
+struct Original {
+    /// In `src`.
     source: &'static str,
     /// The function that BotsHub starts.
     function: &'static str,
+    /// In `bots`.
     file: &'static str,
     name: &'static str,
+    category: &'static str,
     description: &'static str,
+    /// Function, statement in it, and why it has no action. For what only makes sense in the original.
+    left_out: &'static [(&'static str, &'static str, &'static str)],
 }
 
-const VANQUISHES: [Vanquish; 7] = [
-    Vanquish {
-        source: "LuxonMountQinkai.au3",
-        function: "LuxonMountQinkaiFarm",
-        file: "mount_qinkai.json",
-        name: "Mount Qinkai",
-        description: "Vanquishes Mount Qinkai for Luxon points. Needs a full hero team that clears hard mode easily. Your own \
-            build should work when its skills are simply used from 1 to 8, without combos.",
+const RETURN_WITH_THE_PORTAL: &str = "walks through the exit and back once, so that the next runs begin next to it. This player travels to the outpost each time";
+
+/// Bots that have no foes to vanquish, but a route.
+const ROUTES: [Original; 3] = [
+    Original {
+        source: "farms/Lightbringer.au3",
+        function: "LightbringerFarm",
+        file: "titles/lightbringer.json",
+        name: "Lightbringer",
+        category: "Farms",
+        description: "Clears a part of The Mirror of Lyss for the Lightbringer title, taking the blessing first. Needs a full \
+            hero team that clears hard mode easily. Your own build should work when its skills are simply used from 1 to 8, \
+            without combos.",
+        left_out: &[
+            (
+                "LightbringerFarmSetup",
+                "GoToMirrorOfLyss()",
+                RETURN_WITH_THE_PORTAL,
+            ),
+            (
+                "LightbringerFarmSetup",
+                "Move(-19350, -16900)",
+                RETURN_WITH_THE_PORTAL,
+            ),
+            (
+                "LightbringerFarmSetup",
+                "RandomSleep(5000)",
+                RETURN_WITH_THE_PORTAL,
+            ),
+        ],
     },
-    Vanquish {
-        source: "LuxonSilentSurf.au3",
-        function: "LuxonSilentSurfFarm",
-        file: "silent_surf.json",
-        name: "Silent Surf",
-        description: "Vanquishes Silent Surf for Luxon points. Needs a full hero team that clears hard mode easily. Your own \
-            build should work when its skills are simply used from 1 to 8, without combos.",
+    Original {
+        source: "missions/NexusChallenge.au3",
+        function: "NexusChallengeFarm",
+        file: "missions/nexus_challenge.json",
+        name: "Nexus Challenge",
+        category: "Missions",
+        description: "Plays the challenge mission The Shadow Nexus in normal mode for the mysterious armor pieces: two rounds \
+            around its nine groups. Before you start, put together a party of 4. Your own build should work when its skills are \
+            simply used from 1 to 8, without combos.",
+        left_out: &[],
     },
-    Vanquish {
-        source: "KurzickDrazach.au3",
-        function: "KurzickDrazachFarm",
-        file: "drazach_thicket.json",
-        name: "Drazach Thicket",
-        description: "Vanquishes Drazach Thicket for Kurzick points, as a shorter alternative to Ferndale. Needs a full hero \
-            team that clears hard mode easily. Your own build should work when its skills are simply used from 1 to 8, without \
-            combos. Now and then a few foes are missed, and the run counts as failed.",
-    },
-    Vanquish {
-        source: "KurzickFerndale.au3",
-        function: "KurzickFerndaleFarm",
-        file: "ferndale.json",
-        name: "Ferndale",
-        description: "Vanquishes Ferndale for Kurzick points. Needs a full hero team that clears hard mode easily. Your own \
-            build should work when its skills are simply used from 1 to 8, without combos. Always walks the whole route, even if \
-            the last foe dies earlier. Now and then a few foes are missed, and the run counts as failed.",
-    },
-    Vanquish {
-        source: "Asuran.au3",
-        function: "AsuranTitleFarm",
-        file: "magus_stones.json",
-        name: "Magus Stones",
-        description: "Vanquishes Magus Stones for the Asura title, taking the blessings on the way. Needs a strong hero team.",
-    },
-    Vanquish {
-        source: "Norn.au3",
-        function: "NornTitleFarm",
-        file: "varajar_fells.json",
-        name: "Varajar Fells",
-        description: "Vanquishes Varajar Fells for the Norn title, taking the blessings on the way. Needs a strong hero team.",
-    },
-    Vanquish {
-        source: "Vanguard.au3",
-        function: "VanguardTitleFarm",
-        file: "dalada_uplands.json",
-        name: "Dalada Uplands",
-        description: "Vanquishes Dalada Uplands for the Ebon Vanguard title, taking the blessings on the way. Needs a strong \
-            hero team.",
+    Original {
+        source: "missions/SunspearArmor.au3",
+        function: "SunspearArmorFarm",
+        file: "missions/sunspear_armor.json",
+        name: "Sunspear Armor",
+        category: "Missions",
+        description: "Plays the challenge mission Dajkah Inlet for the sunspear armor pieces: kills its five lords. Needs a \
+            full hero team. Your own build should work when its skills are simply used from 1 to 8, without combos.",
+        left_out: &[(
+            "SunspearArmorClean",
+            "RandomSleep(500)",
+            "a pause at the very end",
+        )],
     },
 ];
 
-/// The bots by their file name. `read` gives a file of BotsHub.
+const VANQUISHES: [Original; 7] = [
+    Original {
+        source: "vanquishes/LuxonMountQinkai.au3",
+        function: "LuxonMountQinkaiFarm",
+        file: "vanquishes/mount_qinkai.json",
+        name: "Mount Qinkai",
+        category: "Vanquish",
+        description: "Vanquishes Mount Qinkai for Luxon points. Needs a full hero team that clears hard mode easily. Your own \
+            build should work when its skills are simply used from 1 to 8, without combos.",
+        left_out: &[],
+    },
+    Original {
+        source: "vanquishes/LuxonSilentSurf.au3",
+        function: "LuxonSilentSurfFarm",
+        file: "vanquishes/silent_surf.json",
+        name: "Silent Surf",
+        category: "Vanquish",
+        description: "Vanquishes Silent Surf for Luxon points. Needs a full hero team that clears hard mode easily. Your own \
+            build should work when its skills are simply used from 1 to 8, without combos.",
+        left_out: &[],
+    },
+    Original {
+        source: "vanquishes/KurzickDrazach.au3",
+        function: "KurzickDrazachFarm",
+        file: "vanquishes/drazach_thicket.json",
+        name: "Drazach Thicket",
+        category: "Vanquish",
+        description: "Vanquishes Drazach Thicket for Kurzick points, as a shorter alternative to Ferndale. Needs a full hero \
+            team that clears hard mode easily. Your own build should work when its skills are simply used from 1 to 8, without \
+            combos. Now and then a few foes are missed, and the run counts as failed.",
+        left_out: &[],
+    },
+    Original {
+        source: "vanquishes/KurzickFerndale.au3",
+        function: "KurzickFerndaleFarm",
+        file: "vanquishes/ferndale.json",
+        name: "Ferndale",
+        category: "Vanquish",
+        description: "Vanquishes Ferndale for Kurzick points. Needs a full hero team that clears hard mode easily. Your own \
+            build should work when its skills are simply used from 1 to 8, without combos. Always walks the whole route, even if \
+            the last foe dies earlier. Now and then a few foes are missed, and the run counts as failed.",
+        left_out: &[],
+    },
+    Original {
+        source: "vanquishes/Asuran.au3",
+        function: "AsuranTitleFarm",
+        file: "vanquishes/magus_stones.json",
+        name: "Magus Stones",
+        category: "Vanquish",
+        description: "Vanquishes Magus Stones for the Asura title, taking the blessings on the way. Needs a strong hero team.",
+        left_out: &[],
+    },
+    Original {
+        source: "vanquishes/Norn.au3",
+        function: "NornTitleFarm",
+        file: "vanquishes/varajar_fells.json",
+        name: "Varajar Fells",
+        category: "Vanquish",
+        description: "Vanquishes Varajar Fells for the Norn title, taking the blessings on the way. Needs a strong hero team.",
+        left_out: &[],
+    },
+    Original {
+        source: "vanquishes/Vanguard.au3",
+        function: "VanguardTitleFarm",
+        file: "vanquishes/dalada_uplands.json",
+        name: "Dalada Uplands",
+        category: "Vanquish",
+        description: "Vanquishes Dalada Uplands for the Ebon Vanguard title, taking the blessings on the way. Needs a strong \
+            hero team.",
+        left_out: &[],
+    },
+];
+
+/// The vanquishes by their path in `bots`. `read` gives a file of BotsHub.
 pub fn convert(
     read: impl Fn(&str) -> Result<String, String>,
 ) -> Result<BTreeMap<String, String>, String> {
+    convert_all(&VANQUISHES, read)
+}
+
+/// The other bots by their path in `bots`.
+pub fn convert_routes(
+    read: impl Fn(&str) -> Result<String, String>,
+) -> Result<BTreeMap<String, String>, String> {
+    convert_all(&ROUTES, read)
+}
+
+fn convert_all(
+    originals: &[Original],
+    read: impl Fn(&str) -> Result<String, String>,
+) -> Result<BTreeMap<String, String>, String> {
     let mut constants = HashMap::new();
+    add_constants(&mut constants, &read("lib/GWA2_ID.au3")?);
     add_constants(&mut constants, &read("lib/Utils.au3")?);
     let hub = read("BotsHub.au3")?;
     let mut files = BTreeMap::new();
-    for vanquish in &VANQUISHES {
-        let source = read(&format!("src/vanquishes/{}", vanquish.source))?;
+    for original in originals {
+        let source = read(&format!("src/{}", original.source))?;
         let mut constants = constants.clone();
         add_constants(&mut constants, &source);
-        let text = bot(vanquish, &source, &hub, &constants)
-            .map_err(|problem| format!("{}: {problem}", vanquish.source))?;
-        files.insert(vanquish.file.to_owned(), text);
+        let text = bot(original, &source, &hub, &constants)
+            .map_err(|problem| format!("{}: {problem}", original.source))?;
+        files.insert(original.file.to_owned(), text);
     }
     Ok(files)
 }
@@ -133,7 +224,7 @@ fn calculate(text: &str, constants: &Constants) -> Result<f64, String> {
 }
 
 fn bot(
-    vanquish: &Vanquish,
+    original: &Original,
     source: &str,
     hub: &str,
     constants: &Constants,
@@ -144,31 +235,37 @@ fn bot(
         .filter_map(|line| autoit::call(line.trim()))
         .find_map(|(name, arguments)| match arguments[..] {
             [_, function, free_slots, duration]
-                if name == "AddFarmToFarmMap" && function == vanquish.function =>
+                if name == "AddFarmToFarmMap" && function == original.function =>
             {
                 Some((free_slots, duration))
             }
             _ => None,
         });
     let (free_slots, duration) =
-        registered.ok_or_else(|| format!("{} is not in BotsHub.au3", vanquish.function))?;
+        registered.ok_or_else(|| format!("{} is not in BotsHub.au3", original.function))?;
     let mut run = Run::new(source, constants);
-    run.function(vanquish.function)?;
+    run.left_out = original.left_out;
+    run.function(original.function)?;
     run.finish_pending();
     run.check()?;
 
     let mut lines = vec![
         field("format", "BotsHub bot"),
         field("version", 1),
-        field("name", vanquish.name),
-        field("category", "Vanquish"),
-        field("description", vanquish.description),
+        field("name", original.name),
+        field("category", original.category),
+        field("description", original.description),
         field("duration", number(calculate(duration, constants)? / MINUTE)),
-        field("max_duration", number(run.max_duration / MINUTE)),
+    ];
+    lines.extend(
+        run.max_duration
+            .map(|time| field("max_duration", number(time / MINUTE))),
+    );
+    lines.extend([
         field("free_slots", number(calculate(free_slots, constants)?)),
         field("start", run.start),
         field("mode", run.mode),
-    ];
+    ]);
     lines.extend(run.title.map(|title| field("title", title)));
     lines.extend(run.faction.map(|faction| field("faction", faction)));
     lines.extend(run.gold.map(|gold| field("gold", gold)));
@@ -176,20 +273,22 @@ fn bot(
     if !uses.is_empty() {
         lines.push(format!("\"use\": {{{}}}", uses.join(", ")));
     }
-    // No vanquish does anything about the party
-    lines.push(format!("\"party\": {{{}}}", field("team", "keep")));
-    // Utils.au3: VanquishMoveAggroAndKillInRange
-    let fight = [
-        field("range", number(calculate(DEFAULT_RANGE, constants)?)),
-        field("chase", true),
-    ];
+    // None of these bots does anything about the party. Some look at its size
+    let mut party = vec![field("team", "keep")];
+    party.extend(run.party_size.map(|size| field("size", number(size))));
+    lines.push(format!("\"party\": {{{}}}", party.join(", ")));
+    // Utils.au3: VanquishMoveAggroAndKillInRange, MoveAggroAndKillInRange
+    let mut fight = vec![field("range", number(calculate(DEFAULT_RANGE, constants)?))];
+    if run.chases {
+        fight.push(field("chase", true));
+    }
     lines.push(format!("\"fight\": {{{}}}", fight.join(", ")));
     let actions = run.actions.join(",\n\t\t");
     lines.push(format!("\"actions\": [\n\t\t{actions}\n\t]"));
     Ok(format!("{{\n\t{}\n}}\n", lines.join(",\n\t")))
 }
 
-/// Of VanquishMoveAggroAndKillInRange in Utils.au3, when it is called without a range.
+/// Of the functions for fighting in Utils.au3, when they are called without a range.
 const DEFAULT_RANGE: &str = "$WIDE_PLAYER_AGGRO_RANGE";
 const MINUTE: f64 = 60_000.0;
 const SECOND: f64 = 1000.0;
@@ -213,6 +312,7 @@ struct Point(String);
 struct Npc {
     at: Point,
     dialogs: Vec<String>,
+    note: &'static str,
     /// The original goes on without having reached it.
     optional: bool,
 }
@@ -233,12 +333,18 @@ struct Run<'a> {
     faction: Option<&'static str>,
     gold: Option<u32>,
     uses: Vec<&'static str>,
-    /// In milliseconds.
-    max_duration: f64,
+    /// In milliseconds. `None` if the original has no limit.
+    max_duration: Option<f64>,
+    party_size: Option<f64>,
+    /// Foes that run away are followed: the vanquishes do that.
+    chases: bool,
+    left_out: &'static [(&'static str, &'static str, &'static str)],
     actions: Vec<String>,
 
     /// Inside the loop that leaves the outpost: the map it leads to.
     leaving_to: Option<String>,
+    /// Inside the loop that enters a mission with the map ID of its outpost.
+    is_entering: bool,
     foes: Vec<Foe>,
     /// Foes that have an action.
     done: usize,
@@ -252,7 +358,7 @@ struct Run<'a> {
 }
 
 /// Calls that need no action.
-const LEFT_OUT: [&str; 6] = [
+const LEFT_OUT: [&str; 7] = [
     // Messages
     "Info",
     // Watching for a wiped party is part of every bot
@@ -261,6 +367,8 @@ const LEFT_OUT: [&str; 6] = [
     "AdlibUnRegister",
     // Part of `exit`
     "WaitMapLoading",
+    // Every run ends in the outpost
+    "ResignAndReturnToOutpost",
     // SupportTeam.au3: opens the hero panels of the game window, which nothing here needs
     "SupportTeamOpenHeroPanels",
 ];
@@ -276,9 +384,13 @@ impl<'a> Run<'a> {
             faction: None,
             gold: None,
             uses: Vec::new(),
-            max_duration: 0.0,
+            max_duration: None,
+            party_size: None,
+            chases: false,
+            left_out: &[],
             actions: Vec::new(),
             leaving_to: None,
+            is_entering: false,
             foes: Vec::new(),
             done: 0,
             checked: false,
@@ -288,7 +400,7 @@ impl<'a> Run<'a> {
         }
     }
 
-    /// What every vanquish has.
+    /// What every bot has.
     fn check(&self) -> Result<(), String> {
         let problem = if self.start.is_empty() {
             "has no outpost"
@@ -296,7 +408,7 @@ impl<'a> Run<'a> {
             "sets no mode"
         } else if self.foes.is_empty() || self.done != self.foes.len() {
             "does not go to all foes"
-        } else if !self.checked {
+        } else if self.chases && !self.checked {
             "does not check that the area is vanquished"
         } else {
             return Ok(());
@@ -309,6 +421,13 @@ impl<'a> Run<'a> {
             .ok_or_else(|| format!("there is no function {name}"))?;
         let mut rest = &statements[..];
         while let [statement, after @ ..] = rest {
+            let is_left_out = |(function, text, _): &(&str, &str, &str)| {
+                *function == name && *text == statement.text
+            };
+            if self.left_out.iter().any(is_left_out) {
+                rest = after;
+                continue;
+            }
             let used = self.statement(&statement.text, after);
             let used = used.map_err(|problem| format!("line {}: {problem}", statement.line))?;
             rest = after.get(used..).unwrap_or_default();
@@ -322,8 +441,19 @@ impl<'a> Run<'a> {
             self.leaving_to = Some(id(map)?);
             return Ok(0);
         }
+        // The player is close to where the mission begins: only that shows that it has left the outpost
+        if text.starts_with("While Not IsAgentInRange(GetMyAgent(), $startX, $startY, ") {
+            self.is_entering = true;
+            return Ok(0);
+        }
         if text == "WEnd" {
             self.leaving_to = None;
+            if std::mem::take(&mut self.is_entering) {
+                self.finish_pending();
+                // Goes on as soon as the mission has loaded during the pause before it, or the talk
+                let start = self.start.clone();
+                self.act("wait_map", [field("map", start)]);
+            }
             return Ok(0);
         }
         if let Some((_, table)) = text
@@ -346,6 +476,18 @@ impl<'a> Run<'a> {
             self.check_vanquished();
             return Ok(0);
         }
+        if let Some(size) = text
+            .strip_prefix("If GetPartySize() <> ")
+            .and_then(|text| text.strip_suffix(" Then"))
+        {
+            self.party_size = Some(calculate(size, self.constants)?);
+            let end = after.iter().position(|statement| statement.text == "EndIf");
+            return end.map(|end| end + 1).ok_or("EndIf is missing".into());
+        }
+        // Of the check whether the player is in the outpost, the only one with these
+        if text == "Else" || text == "EndIf" || text.starts_with("Local Static $start") {
+            return Ok(0);
+        }
         let is_wrong_map_check = text.starts_with("If GetMapID() <> $ID_");
         let is_setup_note = text.starts_with('$') && text.ends_with("_setup = True");
         if is_wrong_map_check || is_setup_note || text.starts_with("Return") {
@@ -354,9 +496,24 @@ impl<'a> Run<'a> {
         // Hard mode is always on, and the setup is part of every run
         let text = match text.split_once(" Then ") {
             Some(("If IsHardmodeEnabled()", then)) => then,
-            Some((condition, then)) if condition.starts_with("If Not $") => then,
+            Some((condition, then)) if condition.starts_with("If Not $") => {
+                match condition.split_once(" And ") {
+                    Some((_, setup)) => setup.strip_suffix(" == $FAIL").unwrap_or(setup),
+                    None => then,
+                }
+            }
             _ => text.strip_prefix("Local $result = ").unwrap_or(text),
         };
+        // One foe of the table on its own
+        if let Some(index) = text.strip_prefix("If MoveAggroAndKillInRange($foes[") {
+            let index = index.split(']').next().and_then(|index| index.parse().ok());
+            let index: usize = index.ok_or("a foe that is not known")?;
+            if text.replace(&format!("$foes[{index}]"), "$foes[$i]") != ONE_WITHOUT_CHASE {
+                return Err(format!("unknown statement: {text}"));
+            }
+            self.go_to_foes(index, index + 1, false)?;
+            return Ok(0);
+        }
         let unknown = || format!("unknown statement: {text}");
         let (name, arguments) = autoit::call(text).ok_or_else(unknown)?;
         self.call(name, &arguments)?.ok_or_else(unknown)?;
@@ -374,6 +531,8 @@ impl<'a> Run<'a> {
                 self.start = map;
             }
             ("SwitchMode", ["$ID_HARD_MODE"]) => self.mode = "hard".into(),
+            ("SwitchMode", ["$ID_NORMAL_MODE"]) => self.mode = "normal".into(),
+            ("SwitchToHardModeIfEnabled", []) => self.mode = "user".into(),
             ("SetDisplayedTitle", [title]) => {
                 let title = id(title)?.to_ascii_lowercase();
                 self.title = Some(title.trim_end_matches("_title").into());
@@ -401,6 +560,15 @@ impl<'a> Run<'a> {
             // Time for the map to change, part of `exit`
             ("Sleep" | "RandomSleep", [_]) if self.leaving_to.is_some() => {}
             ("Sleep" | "RandomSleep", [time]) => self.pause += calculate(time, self.constants)?,
+
+            ("MoveAggroAndKill", [x, y, note]) => {
+                let fields = [
+                    field("note", autoit::texts(note).concat()),
+                    format!("\"at\": {}", self.point(x, y)?.0),
+                ];
+                self.finish_pending();
+                self.act("clear", fields);
+            }
 
             ("GoNearestNPCToCoords", [x, y]) => self.go_to_npc(x, y, false)?,
             ("GoToNPC", [npc]) => match autoit::call(npc) {
@@ -435,7 +603,13 @@ impl<'a> Run<'a> {
         self.npc = Some(Npc {
             at,
             dialogs: Vec::new(),
-            optional,
+            note: if self.is_entering {
+                "Entering the mission"
+            } else {
+                "Blessing"
+            },
+            // The original stays in the loop until it is in the mission
+            optional: optional && !self.is_entering,
         });
         Ok(())
     }
@@ -453,7 +627,7 @@ impl<'a> Run<'a> {
             self.act("run", [format!("\"points\": [{}]", points.join(", "))]);
         }
         if let Some(npc) = self.npc.take() {
-            let mut fields = vec![field("note", "Blessing"), format!("\"at\": {}", npc.at.0)];
+            let mut fields = vec![field("note", npc.note), format!("\"at\": {}", npc.at.0)];
             if !npc.dialogs.is_empty() {
                 let dialogs: Vec<_> = npc.dialogs.iter().map(|d| json!(d).to_string()).collect();
                 fields.push(format!("\"dialogs\": [{}]", dialogs.join(", ")));
@@ -487,25 +661,28 @@ impl<'a> Run<'a> {
                     + 1
             }
         };
-        if first != self.done || end <= first || end > self.foes.len() {
-            return Err(format!(
-                "goes to foes {first} to {last} after {}",
-                self.done
-            ));
-        }
         let inside = after.iter().position(|statement| statement.text == "Next");
         let inside = inside.ok_or("Next is missing")?;
-        let mut statements = after[..inside].iter().map(|statement| &*statement.text);
-        self.max_duration = statements
-            .next()
-            .and_then(|text| text.strip_prefix("If CheckStuck("))
-            .and_then(|text| text.strip_suffix(") == $FAIL Then Return $FAIL"))
-            .and_then(|arguments| autoit::split(arguments).last().copied())
-            .ok_or("the loop has no time limit")
-            .map(|limit| calculate(limit, self.constants))??;
+        let statements = after[..inside].iter().map(|statement| &*statement.text);
+        let mut statements = statements.peekable();
+        if let Some(text) = statements.next_if(|text| text.starts_with("If CheckStuck(")) {
+            let limit = text
+                .strip_prefix("If CheckStuck(")
+                .and_then(|text| text.strip_suffix(") == $FAIL Then Return $FAIL"))
+                .and_then(|arguments| autoit::split(arguments).last().copied())
+                .ok_or("a time limit that is not known")?;
+            self.max_duration = Some(calculate(limit, self.constants)?);
+        }
         let has_range = match statements.next() {
-            Some(WITHOUT_RANGE) => false,
-            Some(WITH_RANGE) => true,
+            Some(WITHOUT_RANGE) => {
+                self.chases = true;
+                false
+            }
+            Some(WITH_RANGE) => {
+                self.chases = true;
+                true
+            }
+            Some(ONE_WITHOUT_CHASE) => false,
             _ => return Err("the loop does not go to the foes".into()),
         };
         match statements.next() {
@@ -513,7 +690,19 @@ impl<'a> Run<'a> {
             None | Some("If GetAreaVanquished() Then Return $SUCCESS") => {}
             Some(text) => return Err(format!("unknown statement in the loop: {text}")),
         }
+        self.go_to_foes(first, end, has_range)?;
+        Ok(inside + 1)
+    }
 
+    /// `first` and `end` are places in the table, which has to be gone through from the beginning.
+    fn go_to_foes(&mut self, first: usize, end: usize, has_range: bool) -> Result<(), String> {
+        if first != self.done || end <= first || end > self.foes.len() {
+            return Err(format!(
+                "goes to foes {first} to {} after {}",
+                end.saturating_sub(1),
+                self.done
+            ));
+        }
         self.finish_pending();
         let default = calculate(DEFAULT_RANGE, self.constants)?;
         let mut actions = Vec::new();
@@ -535,7 +724,7 @@ impl<'a> Run<'a> {
             self.act("clear", fields);
         }
         self.done = end;
-        Ok(inside + 1)
+        Ok(())
     }
 
     /// The foes in `[][] = [[x, y, 'note', range], ...]`.
@@ -567,6 +756,8 @@ impl<'a> Run<'a> {
 
 const WITHOUT_RANGE: &str = "If VanquishMoveAggroAndKillInRange($foes[$i][0], $foes[$i][1], $foes[$i][2]) == $FAIL Then Return $FAIL";
 const WITH_RANGE: &str = "If VanquishMoveAggroAndKillInRange($foes[$i][0], $foes[$i][1], $foes[$i][2], $foes[$i][3]) == $FAIL Then Return $FAIL";
+
+const ONE_WITHOUT_CHASE: &str = "If MoveAggroAndKillInRange($foes[$i][0], $foes[$i][1], $foes[$i][2]) == $FAIL Then Return $FAIL";
 
 fn inside_brackets(text: &str) -> Option<&str> {
     text.trim().strip_prefix('[')?.strip_suffix(']')
@@ -612,7 +803,7 @@ Global Const $DURATION = 20 * 60 * 1000";
         let mut run = Run::new(&source, &constants);
         run.function("Farm")?;
         run.check()?;
-        assert_eq!(run.max_duration, 30.0 * MINUTE);
+        assert_eq!(run.max_duration, Some(30.0 * MINUTE));
         Ok(run.actions)
     }
 
@@ -638,6 +829,53 @@ Global Const $DURATION = 20 * 60 * 1000";
             r#"{"do": "wait", "seconds": 1.5}"#,
         ];
         assert_eq!(found.unwrap(), [&expected[..], &FOES].concat());
+    }
+
+    #[test]
+    fn entering_a_mission_ends_with_waiting_for_it() {
+        let found = actions(
+            "Local Static $startX = -391
+	While Not IsAgentInRange(GetMyAgent(), $startX, $startY, $RANGE_EARSHOT)
+	GoToNPC(GetNearestNPCToCoords(7, 9))
+	Dialog(0x88)
+	Sleep(8000)
+	WEnd",
+        );
+        let expected = [
+            r#"{"do": "talk", "note": "Entering the mission", "at": [7, 9], "dialogs": ["0x88"]}"#,
+            r#"{"do": "wait", "seconds": 8}"#,
+            r#"{"do": "wait_map", "map": "CAVALON"}"#,
+        ];
+        assert_eq!(found.unwrap(), [&expected[..], &FOES].concat());
+    }
+
+    #[test]
+    fn foes_are_only_chased_in_vanquishes_and_none_is_passed_over() {
+        let route = |body: &str| {
+            let source = format!(
+                "Func Farm()
+	TravelToOutpost($ID_Cavalon, $district_name)
+	SwitchToHardModeIfEnabled()
+	Local Static $foes[][] = [[1, 2, 'A'], [3, 4, 'B'], [5, 6, 'C']]
+	{body}
+EndFunc"
+            );
+            let mut constants = Constants::new();
+            constants.insert("WIDE_PLAYER_AGGRO_RANGE".into(), 1500.0);
+            let mut run = Run::new(&source, &constants);
+            run.function("Farm")?;
+            run.check()?;
+            Ok::<_, String>((run.chases, run.actions.len()))
+        };
+        let on_its_own = |index| ONE_WITHOUT_CHASE.replace("$i", index);
+        let rest = format!("For $i = 1 To 2\n{ONE_WITHOUT_CHASE}\nNext");
+        let all = format!("{}\n{rest}", on_its_own("0"));
+        assert_eq!(route(&all), Ok((false, 3)));
+        assert!(route(&rest).is_err());
+        assert!(route(&on_its_own("0")).is_err());
+        // x of one foe and y of another
+        let mixed = on_its_own("0").replace("$foes[0][1]", "$foes[1][1]");
+        assert!(route(&format!("{mixed}\n{rest}")).is_err());
     }
 
     #[test]
