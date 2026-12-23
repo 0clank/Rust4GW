@@ -131,10 +131,17 @@ impl World {
         self.affect(0, skill, time);
     }
 
-    /// Changes what can be read about somebody, for example its combo point, or that it lies on the ground.
+    /// Changes what can be read about somebody, for example its combo point, or that it lies on the ground. Not its health.
     pub fn change(&mut self, id: AgentId, how: impl FnOnce(&mut Agent)) {
         if let Some(unit) = self.units.iter_mut().find(|unit| unit.id() == id) {
             how(&mut unit.agent);
+        }
+    }
+
+    /// From 0 to 1.
+    pub fn set_health(&mut self, id: AgentId, health: f32) {
+        if let Some(unit) = self.units.iter_mut().find(|unit| unit.id() == id) {
+            unit.health = health * unit.max_health as f32;
         }
     }
 
