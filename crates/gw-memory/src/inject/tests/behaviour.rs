@@ -423,6 +423,31 @@ fn after_an_older_version_the_next_command_runs_at_once() {
     assert_eq!(targets(&round(&game)), [7]);
 }
 
+/// As it was left by a version whose recording and bot counted for themselves.
+#[test]
+fn commands_that_never_ran_are_thrown_away_and_those_that_wait_are_not() {
+    let game = game();
+    let mut hook = game.install().unwrap();
+    for id in 1..=20 {
+        send(&game, &mut hook, &target(id));
+    }
+    // The game has come to slot 2. In 2 and 3 are commands that still wait, and 4 to 9 are a gap
+    round(&game);
+    round(&game);
+    for slot in 4..10 {
+        game.set(QUEUE + 256 * slot, 0);
+    }
+    game.set(BLOCK + NEXT, 0);
+    let mut hook = game.install().unwrap();
+    for id in 101..=110 {
+        send(&game, &mut hook, &target(id));
+    }
+    for id in [3, 4].into_iter().chain(101..=110) {
+        assert_eq!(targets(&round(&game)), [id]);
+    }
+    assert_eq!(round(&game), []);
+}
+
 #[test]
 fn a_restarted_program_finds_the_place_behind_the_last_slot() {
     let game = game();

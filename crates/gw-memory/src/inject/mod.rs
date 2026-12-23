@@ -385,7 +385,7 @@ impl Hook {
             return Err(InjectError::OtherVersion);
         }
         // Fails if the values of the queue make no sense
-        next_slot(game, block)?;
+        first_free_slot(game, block)?;
         Ok(Self {
             addresses: addresses.clone(),
             block,
@@ -528,7 +528,7 @@ fn next_slot(memory: &dyn Memory, block: u32) -> Result<u32, MemoryError> {
     let noted = memory.read_u32(block + NEXT)?;
     let next = match noted.checked_sub(1) {
         Some(next) if next < SLOTS && counter < SLOTS => next,
-        _ => return first_free_slot(memory, block),
+        _ => return tidy(memory, block),
     };
     // A version of this program that does not write the number down has sent commands: then the game would never come to it.
     // One empty slot before it is right, its command is running
@@ -542,10 +542,28 @@ fn next_slot(memory: &dyn Memory, block: u32) -> Result<u32, MemoryError> {
         }
     }
     if memory.read_u32(block + QUEUE_COUNTER)? == counter {
-        first_free_slot(memory, block)
+        tidy(memory, block)
     } else {
         Ok(next)
     }
+}
+
+/// Finds the next slot after an older version of this program. That left gaps in the queue when several sent commands, so
+/// behind the first gap there can be commands that never ran. They would run in the middle of the new ones, and the player
+/// would go back to where they led, so they are thrown away.
+fn tidy(memory: &dyn Memory, block: u32) -> Result<u32, MemoryError> {
+    let next = first_free_slot(memory, block)?;
+    let counter = memory.read_u32(block + QUEUE_COUNTER)?;
+    for number in (1..SLOTS).map(|further| (next + further) % SLOTS) {
+        if number == counter {
+            break;
+        }
+        let slot = slot(block, number);
+        if memory.read_u32(slot)? != 0 {
+            memory.write_u32(slot, 0)?;
+        }
+    }
+    Ok(next)
 }
 
 /// Where a restarted program goes on: at the counter of the game, or after the commands that still wait there.
