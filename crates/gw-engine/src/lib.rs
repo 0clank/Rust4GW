@@ -13,6 +13,7 @@
 
 pub mod cinematics;
 pub mod combat;
+pub mod farm;
 pub mod inventory_rules;
 pub mod inventory_run;
 pub mod loot;

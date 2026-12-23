@@ -74,6 +74,7 @@ pub(crate) enum Role {
 pub(crate) struct Slot {
     pub skill: SimSkill,
     pub ready_at: Duration,
+    pub adrenaline: u32,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -149,6 +150,7 @@ impl Unit {
         let skills = skills.iter().map(|skill| Slot {
             skill: skill.clone(),
             ready_at: Duration::ZERO,
+            adrenaline: 0,
         });
         self.skills = skills.collect();
     }
@@ -246,8 +248,17 @@ impl Unit {
     /// Whether the skill can be used now, apart from its target.
     pub fn is_ready(&self, slot: usize, now: Duration) -> bool {
         self.skills.get(slot).is_some_and(|slot| {
-            slot.ready_at <= now && self.energy >= slot.skill.data.energy as f32
+            slot.ready_at <= now
+                && slot.adrenaline >= slot.skill.data.adrenaline
+                && self.energy >= slot.skill.data.energy as f32
         })
+    }
+
+    /// It has hit or was hit.
+    pub fn gain_adrenaline(&mut self) {
+        for slot in &mut self.skills {
+            slot.adrenaline = slot.skill.data.adrenaline.min(slot.adrenaline + 25);
+        }
     }
 
     /// First skill with such an effect that can be used now.
@@ -287,7 +298,7 @@ impl Unit {
             *shown = SkillbarSlot {
                 skill: Some(slot.skill.data.id).filter(|id| id.0 != 0),
                 recharged: slot.ready_at <= now,
-                adrenaline: 0,
+                adrenaline: slot.adrenaline,
                 disabled,
             };
         }

@@ -109,7 +109,7 @@ An `Agent` has `id`, `kind`, `allegiance`, `model`, `position`, `health` (0 to 1
 
 | `gw.skills` | |
 |---|---|
-| `use_skill(slot, target)` | Uses a skill of the player and waits until it is done. `False` if it was not ready, or was not seen to be used. That cannot be seen for skills without a recharge time |
+| `use_skill(slot, target)` | Uses a skill of the player and waits until it is done. `False` if it was not ready, or was not seen to be used in the time it needs |
 | `is_recharged(slot, hero)`, `skillbar(hero)` | Of the player, or of a hero. A `Slot` has `skill`, `is_recharged`, `adrenaline` and `is_disabled` |
 
 | `gw.party` | |

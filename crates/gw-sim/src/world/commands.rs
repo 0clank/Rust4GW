@@ -4,7 +4,7 @@ use std::result::Result;
 
 use gw_core::{AgentId, Command, Difficulty, Instance};
 
-use super::act::fits;
+use super::act::works_on;
 use super::{CINEMATIC_START, DEFEAT_TIME, Happened, TALK_RANGE, World};
 use crate::unit::{Doing, Role, Unit};
 
@@ -45,16 +45,19 @@ impl World {
                     .get(slot.index())
                     .filter(|used| used.skill.data.id.0 != 0)
                     .ok_or("the place is empty")?;
-                let effect = used.skill.effect;
+                let skill = used.skill.clone();
                 if used.ready_at > now {
                     return Err("the skill is not recharged");
+                }
+                if used.adrenaline < skill.data.adrenaline {
+                    return Err("there is not enough adrenaline");
                 }
                 if !player.is_ready(slot.index(), now) {
                     return Err("there is not enough energy");
                 }
                 let target = target.unwrap_or(player.id());
                 let index = self.find(target).ok_or("there is no such agent")?;
-                if !fits(effect, &self.units[index]) {
+                if !works_on(&skill, &self.units[index]) {
                     return Err("the skill does not work on this target");
                 }
                 self.units[0].doing = Doing::Use(slot.index(), target);
@@ -193,7 +196,7 @@ impl World {
         let id = target.unwrap_or(hero.id());
         let target = &self.units[self.find(id).ok_or("there is no such agent")?];
         let skill = &hero.skills[slot].skill;
-        if !fits(skill.effect, target) || hero.distance_to(target) > skill.range {
+        if !works_on(skill, target) || hero.distance_to(target) > skill.range {
             return Err("the skill does not work on this target");
         }
         self.begin_cast(index, slot, id);

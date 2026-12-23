@@ -1,0 +1,54 @@
+//! Who is around.
+
+use gw_core::{Agent, AgentKind, Position, Result, Session};
+
+use super::here;
+
+/// Living foes this close to a point, the nearest first. Without a range all that the compass shows, and without a point
+/// those around the player.
+///
+/// The original has two filters: one counts spirits but not idle minions, the other one the reverse. Neither counts here.
+// Utils-Agents.au3: GetFoesInRangeOfAgent, CountFoesInRangeOfAgent, GetNearestEnemyToAgent
+pub fn foes(session: &Session, range: Option<f32>, around: Option<Position>) -> Result<Vec<Agent>> {
+    here(session, |watch| {
+        let view = watch.look()?;
+        let center = around.unwrap_or(view.me.position);
+        Ok(foes_among(view.agents, range, center))
+    })
+}
+
+fn foes_among(mut agents: Vec<Agent>, range: Option<f32>, center: Position) -> Vec<Agent> {
+    let distance = |agent: &Agent| agent.position.distance_to(center);
+    let range = range.unwrap_or(f32::INFINITY);
+    agents.retain(|agent| {
+        agent.kind == AgentKind::Living
+            && agent.is_enemy()
+            && !agent.is_spirit()
+            && distance(agent) <= range
+    });
+    agents.sort_by(|a, b| distance(a).total_cmp(&distance(b)));
+    agents
+}
+
+/// The middle of a group: of the foe that is nearest to a point, and of all within this range of it. `None` without foes.
+// Utils-Agents.au3: FindMiddleOfFoes. Without foes it gives 0, 0, and the bots then walk there
+pub fn middle_of_foes(session: &Session, around: Position, range: f32) -> Result<Option<Position>> {
+    let agents = foes(session, None, Some(around))?;
+    let Some(nearest) = agents.first().map(|foe| foe.position) else {
+        return Ok(None);
+    };
+    let group = foes_among(agents, Some(range), nearest);
+    let sum = group.iter().fold((0.0, 0.0), |(x, y), foe| {
+        (x + foe.position.x, y + foe.position.y)
+    });
+    let count = group.len() as f32;
+    Ok(Some(Position::new(sum.0 / count, sum.1 / count)))
+}
+
+// Utils-Agents.au3: GetHasHex
+const EFFECT_HEX: u32 = 0x800;
+
+/// Whether there is a hex on it.
+pub fn is_hexed(agent: &Agent) -> bool {
+    agent.effects & EFFECT_HEX != 0
+}
