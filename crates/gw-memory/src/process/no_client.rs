@@ -4,6 +4,7 @@ use std::convert::Infallible;
 use std::ops::Range;
 
 use super::Regions;
+use crate::inject::{CodeMemory, Paused};
 use crate::{Memory, MemoryError};
 
 /// Only means something next to a game client, and there is none here.
@@ -53,6 +54,24 @@ impl Memory for Process {
 
 impl Regions for Process {
     fn regions(&self) -> Result<Vec<Range<u32>>, MemoryError> {
+        match self.never {}
+    }
+}
+
+impl CodeMemory for Process {
+    fn allocate_code(&self, _size: u32) -> Result<u32, MemoryError> {
+        match self.never {}
+    }
+
+    fn pause(&self) -> Result<Box<dyn Paused + '_>, MemoryError> {
+        match self.never {}
+    }
+
+    fn let_run(&self) {
+        match self.never {}
+    }
+
+    fn flush_code(&self, _address: u32, _size: u32) -> Result<(), MemoryError> {
         match self.never {}
     }
 }

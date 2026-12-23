@@ -4,7 +4,7 @@ use iced_x86::{
     CC_e, CC_ne, Decoder, DecoderOptions, Formatter, IntelFormatter, MemorySizeOptions, OpKind,
 };
 
-use super::game::{ADDRESSES, BLOCK, COUNTER, FakeGame, QUEUE, SAVED_INDEX};
+use super::game::{ADDRESSES, BLOCK, COUNTER, FakeGame, QUEUE, SAVED_INDEX, addresses};
 use crate::inject::Hook;
 use crate::inject::code::{Places, assemble};
 
@@ -269,7 +269,7 @@ fn calls_and_jumps_reach_the_game_from_the_upper_half_of_memory() {
         queue_counter: 0xE000_1004,
         queue: 0xE000_1100,
     };
-    let (code, _) = assemble(&places, &ADDRESSES).unwrap();
+    let (code, _) = assemble(&places, &addresses()).unwrap();
     let mut targets: Vec<u32> =
         Decoder::with_ip(32, &code, u64::from(places.code), DecoderOptions::NONE)
             .iter()

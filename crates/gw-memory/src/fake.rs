@@ -1,8 +1,11 @@
 //! Made-up memory, for the tests of this crate and of `gw-api`.
 
 use std::collections::BTreeMap;
+use std::ops::Range;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use crate::inject::{CodeMemory, Paused};
+use crate::process::Regions;
 use crate::{Memory, MemoryError};
 
 /// Memory made of blocks. Everything outside of them cannot be read or written, as in a real process.
@@ -12,6 +15,9 @@ pub struct FakeMemory {
 }
 
 impl FakeMemory {
+    /// Where the first code is put.
+    pub const CODE: u32 = 0x7000_0000;
+
     pub fn new() -> Self {
         Self::default()
     }
@@ -66,6 +72,47 @@ impl Memory for FakeMemory {
             }
         }
         Ok(())
+    }
+}
+
+impl Regions for FakeMemory {
+    fn regions(&self) -> Result<Vec<Range<u32>>, MemoryError> {
+        let blocks = self.blocks();
+        let regions = blocks
+            .iter()
+            .map(|(start, block)| *start..start.saturating_add(block.len() as u32));
+        Ok(regions.collect())
+    }
+}
+
+/// A game without threads, so nothing is ever in the way of a change.
+impl CodeMemory for FakeMemory {
+    /// The first block is at [`FakeMemory::CODE`], each further one 0x10_0000 behind the last.
+    fn allocate_code(&self, size: u32) -> Result<u32, MemoryError> {
+        let mut address = Self::CODE;
+        while self.blocks().contains_key(&address) {
+            address += 0x10_0000;
+        }
+        self.add(address, vec![0; size as usize]);
+        Ok(address)
+    }
+
+    fn pause(&self) -> Result<Box<dyn Paused + '_>, MemoryError> {
+        Ok(Box::new(NoThreads))
+    }
+
+    fn let_run(&self) {}
+
+    fn flush_code(&self, _address: u32, _size: u32) -> Result<(), MemoryError> {
+        Ok(())
+    }
+}
+
+struct NoThreads;
+
+impl Paused for NoThreads {
+    fn instruction_pointers(&self) -> Result<Vec<u32>, MemoryError> {
+        Ok(Vec::new())
     }
 }
 
