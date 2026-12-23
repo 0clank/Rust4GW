@@ -36,9 +36,19 @@ A healing spell is a skill whose target is an `ally`, and that needs somebody wi
   is wasted: lower for large heals, higher for small ones.
 - Heals have a priority from 80 to 97, damage about 50 to 70. So damage is only done when nobody needs help.
 - Effects on others cannot be seen. `again_after` keeps an enchantment from being given twice.
-- After a fight the party is healed, freed of hexes and conditions, and revived for up to 20 seconds, or until foes come. Enchantments
-  and weapon spells are not used for that. Between two fights, while the player walks, nothing is done.
+- After a fight the party is healed and freed of hexes and conditions for up to 20 seconds, or until foes come. Enchantments and
+  weapon spells are not used for that. Between two fights, while the player walks, nobody is healed.
 - What the heroes are about to heal cannot be seen, so sometimes two heal the same one.
+
+## Reviving
+
+A skill whose target is a `dead_ally` revives. In a fight it is used by its priority on the nearest dead within the range of spells.
+When no foe is near, in a fight just won or on the way:
+
+- The player goes back to dead allies up to 2500 away, revives them, and then returns to where it was.
+- If it has no such skill, it still goes there and waits, so that a hero or a henchman can do it. The skills of henchmen cannot be
+  read, so they are taken to be able to.
+- If nobody was revived for 30 seconds, the party goes on without the dead. If nobody has a skill for it, nobody waits.
 
 ## A file
 

@@ -8,6 +8,7 @@ use gw_core::{Command, Error, MapId, Position, Result, Session, range};
 
 use super::{GoOptions, Walked, Walker};
 use crate::Ended;
+use crate::tactics::fallen;
 use crate::targets::{foes_around, nearest_enemy};
 use crate::watch::{self, Around, Halt, Watch, finish};
 
@@ -79,7 +80,9 @@ impl Walker {
         let view = watch.look()?;
         let mut foes = foes_around(&view.agents, &view.me, self.fights.range, None);
         // Most of the time there are none, and looking for the ways takes a while
-        if foes.all(|foe| self.given_up.contains(&foe.id)) {
+        if foes.all(|foe| self.given_up.contains(&foe.id))
+            && fallen(&view, &self.left_dead).is_empty()
+        {
             return Ok(false);
         }
         let search = self.search_from(&view.me);

@@ -33,9 +33,6 @@ const BLOCKING_TIME: Duration = Duration::from_secs(8);
 const REST: Duration = Duration::from_secs(5);
 /// It is left out twice as long after each failure in a row, up to this one.
 const MOST_FAILURES: u32 = 4;
-/// Longest time for helping the party after a fight.
-const LONGEST_HELP: Duration = Duration::from_secs(20);
-const HELP_PAUSE: Duration = Duration::from_millis(250);
 const ATTACK_REST: Duration = Duration::from_secs(1);
 /// The reasons for using nothing are told again after this time at the earliest.
 const TELL_PAUSE: Duration = Duration::from_secs(3);
@@ -54,18 +51,18 @@ pub(crate) struct Memory {
 }
 
 /// The skills of a bar with their rules.
-struct Skills<'a> {
-    list: Vec<(SkillSlot, SkillId, &'static str, Skill, Rule<'a>)>,
+pub(super) struct Skills<'a> {
+    pub(super) list: Vec<(SkillSlot, SkillId, &'static str, Skill, Rule<'a>)>,
 }
 
 /// A rule from a file, or the one for skills without any.
-enum Rule<'a> {
+pub(super) enum Rule<'a> {
     File(&'a SkillRule),
     None(Box<SkillRule>),
 }
 
 impl Rule<'_> {
-    fn get(&self) -> &SkillRule {
+    pub(super) fn get(&self) -> &SkillRule {
         match self {
             Self::File(rule) => rule,
             Self::None(rule) => rule,
@@ -78,7 +75,7 @@ fn name_of(id: SkillId) -> &'static str {
 }
 
 impl<'a> Skills<'a> {
-    fn read(session: &Session, book: &'a RuleBook, bar: &Skillbar) -> Result<Self> {
+    pub(super) fn read(session: &Session, book: &'a RuleBook, bar: &Skillbar) -> Result<Self> {
         let build = book.build_for(bar);
         let mut list = Vec::new();
         for slot in SkillSlot::all() {
@@ -143,7 +140,7 @@ pub fn overview(session: &Session, book: &RuleBook) -> Result<Vec<String>> {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Turn {
+pub(super) enum Turn {
     Used,
     /// Somebody is in need, but no skill for it is ready.
     Waiting,
@@ -239,41 +236,8 @@ impl Fighter<'_> {
         Ok(true)
     }
 
-    /// Heals and revives the party after a fight, by the rules. Ends when nobody is in need, after some time, or when foes come.
-    pub(crate) fn help_party(
-        &mut self,
-        book: &RuleBook,
-        has_foes: &dyn Fn(&View) -> bool,
-    ) -> watch::Result<()> {
-        let watch = self.watch;
-        let session = watch.session;
-        let end = session.now() + LONGEST_HELP;
-        loop {
-            let view = watch.look()?;
-            if view.me.is_dead() || self.ends_early(&view) || has_foes(&view) {
-                return Ok(());
-            }
-            let bar = watch.read(|| session.skillbar(Member::Player))?;
-            if !book.is_for(&bar) {
-                return Ok(());
-            }
-            let mut skills = watch.read(|| Skills::read(session, book, &bar))?;
-            skills
-                .list
-                .retain(|(.., rule)| rule.get().helps_after_fights());
-            if skills.list.is_empty() || session.now() > end {
-                return Ok(());
-            }
-            match self.use_best(&skills, &bar, &view, None)? {
-                Turn::Used => {}
-                Turn::Waiting => session.sleep(HELP_PAUSE)?,
-                Turn::Idle => return Ok(()),
-            }
-        }
-    }
-
     /// Decides and uses the skill. Without a foe it is only about helping the party.
-    fn use_best(
+    pub(super) fn use_best(
         &mut self,
         skills: &Skills,
         bar: &Skillbar,

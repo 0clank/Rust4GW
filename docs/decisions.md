@@ -183,6 +183,7 @@ Decisions by Claude can be changed by the user at any time.
 | 168 | 2026-12-23 | Skills that move the player somewhere else, and those for running, have `"use": false` | They break off the fight or lead into other groups | Claude |
 | 169 | 2026-12-23 | Python bots keep the order of their scripts | Their fights are written for certain builds | Claude |
 | 170 | 2026-12-23 | All ten professions have rules, with healing. Heals come before damage, and nobody who needs none is healed | The user tried the assassin in the game and wanted the rest too | User |
-| 171 | 2026-12-23 | After a fight the party is healed and revived for up to 20 seconds, or until foes come | The fight ends with the last foe, when the party is often still hurt | Claude |
+| 171 | 2026-12-23 | After a fight the party is healed for up to 20 seconds, or until foes come | The fight ends with the last foe, when the party is often still hurt | Claude |
 | 172 | 2026-12-23 | Enchantments on others that cost energy all the time are switched off | It cannot be seen who has them, so they would be given again and again | Claude |
 | 173 | 2026-12-23 | Rules for skills of the necromancer whose wiki page could not be read are from memory | They can be corrected in the JSON. The file says so | Claude |
+| 174 | 2026-12-23 | Whoever is dead is revived, by the player or the heroes. When no foe is near, the player goes back to the dead for that, up to 2500 away, and waits at most 30 seconds for the next to be revived | Asked for by the user. The numbers are by Claude: a hero without energy must not stop the bot | User |
