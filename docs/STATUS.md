@@ -28,6 +28,9 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 | F1 List of all bots (`bots.md`); Lightbringer, Nexus Challenge, Sunspear Armor as JSON | merged, not tried in the game | `main` | |
 | P3 Quests, additions to the format, Jade Brotherhood, Kournans, Deldrimor, Tunnels, Voltaic, buyers | merged, not tried in the game | `main` | |
 | P4 Corsairs, Skrees, Kappa, Vaettirs | merged, not tried in the game | `main` | |
+| P5 `/stuck`, title points, Raptors, Feathers, Cathedral of Flames | merged, not tried in the game | `main` | |
+| P6 Area search, Auto Vanquish, Auto Explore | running | `p6-sweep` | |
+| P7 Pongmei, WarSupplyKeiran, SpiritSlaves | running | `p7-scripts` | |
 | P1 Python module, farm Minotaurs | merged, not tried in the game or on Windows | `main` | |
 
 ## Gates
@@ -84,6 +87,10 @@ Ported as it is, unless noted.
 - `FeatherBuyer` and `BuyAll` withdraw 160,000 and 120,000 gold, but `WithdrawGold` stops at 100,000.
 - `Skrees.au3`: the names of the first three hero skills do not fit the build, so the spirits come in another order.
 - `Vaettirs.au3`: the time of Shadow Form is set even if the cast failed.
+- `Feathers.au3`: with no sensali left it walks towards the point 0, 0. Ours goes on instead.
+- `Feathers.au3`: after the 8th try of Eremite's Attack it leaves without picking up loot, even if that try worked. Ported as it is.
+- `Raptors.au3`: if all foes are hexed it can look for a target forever. Ours has a limit.
+- `CoF.au3`, assassin: if Shadow Form is ready but Deadly Paradox is not, nothing else is renewed. Ported as it is.
 - A run of `JadeBrotherhood.au3` that reaches its time limit counts as a success.
 - `unflag` in campaign steps ignores `heroes` and calls everyone back (D3).
 
@@ -200,6 +207,9 @@ For phase 4:
 - Buying from traders: try it with a small `amount` and `gold` first.
 - Quest states, abandoning and taking a quest again, dungeon doors and keys, the other part of Slavers' Exile.
 - Vaettirs: Arcane Echo turning into another skill, getting free with Heart of Shadow, the dialog of the Norn.
+- `/stuck`: whether it frees the player. Title points: whether the offsets are right.
+- Raptors: whether they come together, whether the boss shows the attack stance, which NPC gives the Asura blessing.
+- Cathedral of Flames: where the player stands after resigning. If that is more than 1500 from Gron, every run goes in twice.
 - Entering Nexus Challenge and Sunspear Armor: outpost and mission share one map ID, which `gw-sim` cannot show.
 
 ## Open questions
