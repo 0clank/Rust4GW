@@ -3,6 +3,7 @@
 //! - [`move_to`] goes to a point without fighting, [`walk_and_fight`] kills the foes on the way, and [`kill_foes`] those around
 //!   the player. [`FightOptions`] says how, with the defaults of the original.
 //! - [`Walker`] goes to far points around walls and over bridges. It finds the way on a [`pathing::WalkMap`].
+//! - [`Looter`] does the same as these, and also picks up what [`LootRules`] want and opens chests.
 //! - [`RunLimit`] and [`WipeTracker`] are asked by the caller between two walks.
 //!
 //! What the original counts as a failure is an [`Error`](gw_core::Error). Everything else is an [`Ended`]: it says how it really
@@ -10,6 +11,8 @@
 
 pub mod cinematics;
 pub mod combat;
+pub mod loot;
+pub mod loot_rules;
 pub mod movement;
 pub mod pathing;
 pub mod stuck;
@@ -20,6 +23,8 @@ pub mod walker;
 mod watch;
 
 pub use combat::{FightOptions, kill_foes};
+pub use loot::Looter;
+pub use loot_rules::LootRules;
 pub use movement::{MoveOptions, move_to, walk_and_fight};
 pub use stuck::RunLimit;
 pub use survival::{WipeTracker, is_party_wiped};

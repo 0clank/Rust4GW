@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use gw_core::{Agent, AgentId, Position, range};
 
+use super::items::PICK_UP_RANGE;
 use super::{Happened, TALK_RANGE, THINK, TICK, World};
 use crate::ms;
 use crate::scenario::Effect;
@@ -205,7 +206,10 @@ impl World {
 
     pub(super) fn act(&mut self, index: usize) {
         let now = self.now;
-        let unit = &mut self.units[index];
+        // One fewer once the player has picked something up
+        let Some(unit) = self.units.get_mut(index) else {
+            return;
+        };
         unit.agent.velocity = (0.0, 0.0);
         if !unit.is_up() {
             return;
@@ -264,6 +268,24 @@ impl World {
                     self.talking_to = Some(id);
                     self.open_dialog(npc);
                     self.happened(Happened::DialogOpened(id));
+                }
+            }
+            Doing::PickUp(id) | Doing::GoTo(id) => {
+                let doing = self.units[index].doing;
+                let Some(object) = self.find(id) else {
+                    self.units[index].doing = Doing::Nothing;
+                    return;
+                };
+                let (at, range) = match doing {
+                    Doing::PickUp(_) => (self.units[object].agent.position, PICK_UP_RANGE),
+                    _ => (self.units[object].agent.position, TALK_RANGE),
+                };
+                if self.walk(index, at, range) {
+                    self.units[index].doing = Doing::Nothing;
+                    match doing {
+                        Doing::PickUp(_) => self.pick_up(id),
+                        _ => self.in_front_of = Some(id),
+                    }
                 }
             }
         }
@@ -441,7 +463,17 @@ impl World {
             if unit.is_foe() && self.is_vanquish {
                 self.killed += 1;
             }
+            let drops = match &mut unit.role {
+                Role::Foe { kind, .. } => std::mem::take(&mut kind.drops),
+                _ => Vec::new(),
+            };
+            let at = unit.agent.position;
+            self.worsen_morale(index);
             self.happened(Happened::Died(id));
+            let me = self.units[0].id();
+            for stuff in drops {
+                self.drop_stuff(at, stuff, Some(me));
+            }
         }
         self.units
             .retain(|unit| unit.is_party() || unit.fell_at.is_none_or(|at| now - at < CORPSE_TIME));

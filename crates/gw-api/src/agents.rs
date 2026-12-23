@@ -165,6 +165,7 @@ mod tests {
         put(&mut foe, 160, 10f32.to_le_bytes());
         put(&mut foe, 164, (-20f32).to_le_bytes());
         // Fields that mean nothing for a foe
+        put(&mut foe, 196, 76u32.to_le_bytes());
         put(&mut foe, 200, 77u32.to_le_bytes());
         put(&mut foe, 208, 78u32.to_le_bytes());
         put(&mut foe, 244, 0x9001u16.to_le_bytes());
@@ -179,7 +180,7 @@ mod tests {
         put(&mut foe, 388, 9u32.to_le_bytes());
         put(&mut foe, 400, 1234u32.to_le_bytes());
         put(&mut foe, 437, [3]);
-        put(&mut foe, 438, 2u16.to_le_bytes());
+        put(&mut foe, 438, 7u16.to_le_bytes());
         put(&mut foe, 440, 3431u16.to_le_bytes());
         game.place(FOE, foe);
 
@@ -205,40 +206,19 @@ mod tests {
             skill: Some(SkillId(3431)),
             animation: 1234,
             item: None,
+            owner: None,
             gadget: 0,
-            bundle: false,
             login_number: 9,
+            weapon_type: 7,
         };
         assert_eq!(game.client().agent(FOE), Ok(Some(expected)));
-    }
-
-    #[test]
-    fn something_in_both_hands_leaves_no_weapon() {
-        let game = FakeGame::new();
-        let mut player = FakeGame::agent(FakeGame::PLAYER, 0xDB, (0.0, 0.0));
-        assert!(
-            game.client()
-                .agent(FakeGame::PLAYER)
-                .unwrap()
-                .unwrap()
-                .bundle
-        );
-        put(&mut player, 438, 1u16.to_le_bytes());
-        game.place(FakeGame::PLAYER, player);
-        assert!(
-            !game
-                .client()
-                .agent(FakeGame::PLAYER)
-                .unwrap()
-                .unwrap()
-                .bundle
-        );
     }
 
     #[test]
     fn items_and_chests_need_only_their_part_of_the_structure() {
         let game = FakeGame::new();
         let mut item = FakeGame::agent(AgentId(6), 0x400, (1.0, 2.0));
+        put(&mut item, 196, 2u32.to_le_bytes());
         put(&mut item, 200, 77u32.to_le_bytes());
         item.truncate(212);
         game.place(AgentId(6), item);
@@ -252,6 +232,7 @@ mod tests {
         let client = game.client();
         let item = client.agent(AgentId(6)).unwrap().unwrap();
         assert_eq!((item.kind, item.item), (AgentKind::Item, Some(ItemId(77))));
+        assert_eq!(item.owner, Some(FakeGame::PLAYER));
         let chest = client.agent(AgentId(7)).unwrap().unwrap();
         assert_eq!((chest.kind, chest.gadget), (AgentKind::Static, 8141));
         assert_eq!(chest.item, None);

@@ -1,0 +1,156 @@
+//! `gw.map`, `gw.travel` and `gw.npc`: where the player is, how it gets elsewhere, and who it talks to.
+
+use std::time::Duration;
+
+use gw_api::npc::{Faction, NpcFilter};
+use gw_core::{DialogId, Instance, ModelId};
+use pyo3::exceptions::PyValueError;
+use pyo3::prelude::*;
+
+use super::values::{Map, Point, Seconds};
+use super::{Play, read, with};
+
+fn is_in(instance: Instance) -> PyResult<bool> {
+    with(|play| {
+        let map = read(&play.session, |session| session.map())?;
+        Ok(map.instance == instance)
+    })
+}
+
+/// The current map.
+#[pymodule(submodule)]
+pub mod map {
+    use super::*;
+
+    #[pyfunction]
+    fn id() -> PyResult<u32> {
+        with(|play| Ok(read(&play.session, |session| session.map())?.id.0))
+    }
+
+    /// Such as "Mount Qinkai". None if it is not known.
+    #[pyfunction]
+    fn name() -> PyResult<Option<&'static str>> {
+        with(|play| {
+            let map = read(&play.session, |session| session.map())?;
+            Ok(gw_data::maps::display_name(map.id))
+        })
+    }
+
+    /// Whether the player is on this map, given by its name as in the bot files or by its ID.
+    #[pyfunction]
+    fn is_on(map: Map) -> PyResult<bool> {
+        with(|play| Ok(read(&play.session, |session| session.map())?.id == map.0))
+    }
+
+    #[pyfunction]
+    fn is_outpost() -> PyResult<bool> {
+        is_in(Instance::Outpost)
+    }
+
+    #[pyfunction]
+    fn is_explorable() -> PyResult<bool> {
+        is_in(Instance::Explorable)
+    }
+
+    /// Waits until the player is on this map and everything has loaded.
+    #[pyfunction]
+    #[pyo3(signature = (map, timeout = Seconds(Duration::from_secs(30))))]
+    fn wait_for_map(map: Map, timeout: Seconds) -> PyResult<()> {
+        with(|play| gw_api::travel::wait_for_map(&play.session, map.0, timeout.0))
+    }
+
+    /// Foes killed and foes left on this map. Only counted in hard mode.
+    #[pyfunction]
+    fn vanquish() -> PyResult<(u32, u32)> {
+        with(|play| {
+            let foes = read(&play.session, |session| session.vanquish())?;
+            Ok((foes.killed, foes.left))
+        })
+    }
+
+    /// Raises Error if foes are left.
+    #[pyfunction]
+    fn check_vanquished() -> PyResult<()> {
+        with(|play| gw_api::vanquish::check_vanquished(&play.session))
+    }
+}
+
+/// The ground of the map before is of no use, nor are the foes on it.
+fn forget_ground(play: &Play) {
+    play.ground.take();
+}
+
+/// Getting to other maps.
+#[pymodule(submodule)]
+pub mod travel {
+    use super::*;
+
+    /// Travels to an outpost, in the district the user has chosen. Does nothing if the player is there already.
+    #[pyfunction]
+    fn travel_to(outpost: Map) -> PyResult<()> {
+        with(|play| {
+            forget_ground(play);
+            gw_api::travel::travel_to(&play.session, outpost.0, play.districts)
+        })
+    }
+
+    /// Walks straight through an exit into another map. The player should be close to it already.
+    #[pyfunction]
+    fn exit_to(at: Point, map: Map) -> PyResult<()> {
+        with(|play| {
+            forget_ground(play);
+            gw_api::travel::exit_to(&play.session, at.0, map.0)
+        })
+    }
+
+    /// Gives up and goes back to the outpost the party came from: the `start` of the JSON file if left out.
+    #[pyfunction]
+    #[pyo3(signature = (outpost = None))]
+    fn resign_and_return(outpost: Option<Map>) -> PyResult<()> {
+        with(|play| {
+            forget_ground(play);
+            let outpost = outpost.map_or(play.start, |outpost| outpost.0);
+            gw_api::travel::resign_and_return(&play.session, outpost)
+        })
+    }
+}
+
+/// Talking.
+#[pymodule(submodule)]
+pub mod npc {
+    use super::*;
+
+    /// Goes to the nearest NPC, near the point `at` or of this model, and gives these answers one after the other.
+    #[pyfunction]
+    #[pyo3(signature = (at = None, model = None, dialogs = Vec::new()))]
+    fn talk(at: Option<Point>, model: Option<u32>, dialogs: Vec<u32>) -> PyResult<()> {
+        let filter = NpcFilter {
+            at: at.map(|at| at.0),
+            model: model.map(ModelId),
+        };
+        let dialogs: Vec<_> = dialogs.into_iter().map(DialogId).collect();
+        with(|play| gw_api::npc::talk(&play.session, &filter, &dialogs))
+    }
+
+    /// Gives these answers in the open dialog.
+    #[pyfunction]
+    fn answer(dialogs: Vec<u32>) -> PyResult<()> {
+        let dialogs: Vec<_> = dialogs.into_iter().map(DialogId).collect();
+        with(|play| gw_api::npc::answer(&play.session, &dialogs))
+    }
+
+    /// Takes the blessing of the shrine near this point: "luxon" or "kurzick".
+    #[pyfunction]
+    fn take_blessing(at: Point, faction: &str) -> PyResult<()> {
+        let faction = match faction {
+            "luxon" => Faction::Luxon,
+            "kurzick" => Faction::Kurzick,
+            other => {
+                return Err(PyValueError::new_err(format!(
+                    "a faction is \"luxon\" or \"kurzick\", not {other:?}"
+                )));
+            }
+        };
+        with(|play| gw_api::npc::take_blessing(&play.session, at.0, faction))
+    }
+}

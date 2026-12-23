@@ -155,6 +155,16 @@ impl World {
             | Command::DecreaseAttribute { .. }
             | Command::ShowTitle(_)
             | Command::ChangeWeaponSet(_) => self.change_team(command)?,
+            Command::UseItem(_)
+            | Command::PickUp(_)
+            | Command::DropItem { .. }
+            | Command::MoveItem { .. }
+            | Command::EquipItem(_)
+            | Command::ChangeGold(_)
+            | Command::GoToObject(_)
+            | Command::OpenChest
+            | Command::DonateFaction(_)
+            | Command::DropBundle => self.change_items(command)?,
         }
         Ok(())
     }
@@ -183,7 +193,7 @@ impl World {
         Ok(())
     }
 
-    fn living_player(&mut self) -> Result<&mut Unit, &'static str> {
+    pub(super) fn living_player(&mut self) -> Result<&mut Unit, &'static str> {
         self.units
             .first_mut()
             .filter(|player| player.is_up())

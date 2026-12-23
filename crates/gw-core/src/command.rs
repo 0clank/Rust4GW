@@ -1,8 +1,8 @@
 //! What a bot can tell the game to do.
 
 use crate::{
-    AgentId, AttributeId, DialogId, HeroBehaviour, HeroId, HeroIndex, MapId, Member, Position,
-    Profession, SkillId, SkillSlot, TitleId, WeaponSet,
+    AgentId, AttributeId, DialogId, Faction, Gold, HeroBehaviour, HeroId, HeroIndex, ItemId, MapId,
+    Member, Position, Profession, SkillId, SkillSlot, TitleId, WeaponSet,
 };
 
 /// One command to the game. Grows with what the bots need.
@@ -93,6 +93,39 @@ pub enum Command {
     /// `None` hides the title.
     ShowTitle(Option<TitleId>),
     ChangeWeaponSet(WeaponSet),
+
+    // Items, gold and chests
+    /// As a double click does.
+    UseItem(ItemId),
+    /// Walk to an item on the ground and pick it up.
+    PickUp(AgentId),
+    DropItem {
+        item: ItemId,
+        count: u32,
+    },
+    MoveItem {
+        item: ItemId,
+        /// See [`crate::Bag::id`].
+        bag: u32,
+        /// Counted from 1.
+        slot: u8,
+    },
+    EquipItem(ItemId),
+    /// Move gold between the character and the storage chest. Both are what there should be afterwards.
+    ChangeGold(Gold),
+    /// Walk to a chest or signpost and use it.
+    GoToObject(AgentId),
+    /// Open the chest in front of the player, with a lockpick.
+    OpenChest,
+    /// Hand in [`Command::DONATION`] faction points. An NPC of that side has to be there, with its dialog open.
+    DonateFaction(Faction),
+    /// Put down what the player carries in both hands.
+    DropBundle,
+}
+
+impl Command {
+    // GWA2.au3: DonateFaction
+    pub const DONATION: u32 = 5_000;
 }
 
 // GWA2_ID.au3: region Modes

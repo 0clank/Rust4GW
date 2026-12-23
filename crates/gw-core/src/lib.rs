@@ -15,6 +15,7 @@ pub mod error;
 pub mod event;
 pub mod game;
 pub mod ids;
+pub mod item;
 pub mod party;
 pub mod position;
 pub mod range;
@@ -29,11 +30,14 @@ pub use control::Control;
 pub use dialog::{DialogOffer, DialogWindow};
 pub use error::{Error, Result};
 pub use event::{Event, Level};
-pub use game::{Bot, ClientId, ClientInfo, Clients, Factions, Game, Instance, MapState, Vanquish};
+pub use game::{
+    Bot, ClientId, ClientInfo, Clients, Faction, Factions, Game, Instance, MapState, Vanquish,
+};
 pub use ids::{
     AgentId, AttributeId, DialogId, HeroId, HeroIndex, ItemId, MapId, ModelId, Profession, QuestId,
     SkillId, SkillSlot, TitleId,
 };
+pub use item::{ActiveEffect, Bag, BagIndex, Gold, Item};
 pub use party::{Member, Party, PartyHero};
 pub use position::Position;
 pub use session::Session;

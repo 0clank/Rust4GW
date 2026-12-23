@@ -121,6 +121,24 @@ impl Game for Clockwork {
     fn walkable_mark(&self) -> Result<WalkableMark> {
         unused()
     }
+    fn bag(&self, _: BagIndex) -> Result<Option<Bag>> {
+        unused()
+    }
+    fn item_on_ground(&self, _: AgentId) -> Result<Option<Item>> {
+        unused()
+    }
+    fn gold(&self) -> Result<Gold> {
+        unused()
+    }
+    fn effects(&self, _: Member) -> Result<Vec<ActiveEffect>> {
+        unused()
+    }
+    fn morale(&self, _: Member) -> Result<i32> {
+        unused()
+    }
+    fn instance_time(&self) -> Result<Duration> {
+        unused()
+    }
 }
 
 fn at(time: Duration, happen: impl Fn(&mut State) + Send + 'static) -> Plan {

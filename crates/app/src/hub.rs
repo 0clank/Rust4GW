@@ -308,8 +308,15 @@ impl Hub {
                     self.clients_found = Some(found.map(|found| self.update_clients(found)));
                 }
             }
-            Message::Bots(found) => {
+            Message::Bots(mut found) => {
                 self.is_reading = false;
+                if self.parts.player.python.is_some() {
+                    for bot in &mut found.bots {
+                        if bot.state == BotState::Python {
+                            bot.state = BotState::Ready;
+                        }
+                    }
+                }
                 self.bots = found;
             }
             Message::Run { client, at, news } => {
@@ -541,7 +548,9 @@ impl Hub {
         };
         match bot.state {
             BotState::Mistakes => return Some("The bot file has mistakes."),
-            BotState::Python => return Some("Python bots are not available yet."),
+            BotState::Python => {
+                return Some("Python bots need the program gw-python next to this one.");
+            }
             BotState::NotBuiltYet => return Some("The bot uses parts that are not built yet."),
             BotState::Ready => {}
         }
@@ -585,6 +594,7 @@ impl Hub {
         let job = Job {
             client: id,
             clients: self.game(),
+            game: self.settings.game,
             bot: next.path.clone(),
             player: self.parts.player.clone(),
             choices: self.settings.choices(),

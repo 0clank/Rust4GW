@@ -1,6 +1,6 @@
 //! What goes into a slot of the queue for each command.
 
-use gw_core::{AgentId, Command, HeroIndex, Member, Position, Result};
+use gw_core::{AgentId, Command, Faction, HeroIndex, Member, Position, Result};
 
 use super::code::Handlers;
 
@@ -14,14 +14,23 @@ const HERO_KICK: u32 = 0x1F;
 const CALL_TARGET: u32 = 0x23;
 const ACTION_ATTACK: u32 = 0x26;
 const ACTION_CANCEL: u32 = 0x28;
+const DROP_ITEM: u32 = 0x2C;
+const ITEM_EQUIP: u32 = 0x30;
+const FACTION_DEPOSIT: u32 = 0x35;
 const INTERACT_NPC: u32 = 0x39;
 const DIALOG_SEND: u32 = 0x3B;
+const ITEM_INTERACT: u32 = 0x3F;
 const PROFESSION_CHANGE: u32 = 0x41;
+const SIGNPOST_RUN: u32 = 0x51;
+const OPEN_CHEST: u32 = 0x53;
 const TITLE_DISPLAY: u32 = 0x58;
 const TITLE_HIDE: u32 = 0x59;
 const LOAD_SKILLBAR: u32 = 0x5D;
 const CINEMATIC_SKIP: u32 = 0x63;
 const SEND_CHAT: u32 = 0x64;
+const ITEM_MOVE: u32 = 0x72;
+const CHANGE_GOLD: u32 = 0x7C;
+const ITEM_USE: u32 = 0x7E;
 const SET_DIFFICULTY: u32 = 0x9B;
 const PARTY_LEAVE: u32 = 0xA2;
 const PARTY_RETURN_TO_OUTPOST: u32 = 0xA7;
@@ -38,6 +47,8 @@ const ALL_HEROES: u32 = 0x28;
 /// The action of weapon set 1 is one more.
 // GWA2.au3: ChangeWeaponSet
 const WEAPON_SETS: u32 = 0x80;
+// GWA2.au3: DropBundle
+const DROP_BUNDLE: u32 = 0xCD;
 // GWA2_Assembly.au3: CONTROL_TYPE_ACTIVATE
 const ACTIVATE: u32 = 0x20;
 
@@ -218,6 +229,38 @@ impl Entry {
                 player()?;
                 let action = WEAPON_SETS + u32::from(set.number());
                 Self::numbers(Handler::Action, &[action, ACTIVATE, 0])
+            }
+            // GWA2.au3: UseItem
+            Command::UseItem(item) => packet(0x8, ITEM_USE, &[item.0]),
+            // GWA2.au3: PickUpItem
+            Command::PickUp(agent) => packet(0xC, ITEM_INTERACT, &[agent.0, 0]),
+            // GWA2.au3: DropItem
+            Command::DropItem { item, count } => packet(0xC, DROP_ITEM, &[item.0, count]),
+            // GWA2.au3: MoveItem
+            Command::MoveItem { item, bag, slot } => {
+                let slot = u32::from(slot).saturating_sub(1);
+                packet(0x10, ITEM_MOVE, &[item.0, bag, slot])
+            }
+            // GWA2.au3: EquipItem
+            Command::EquipItem(item) => packet(0x8, ITEM_EQUIP, &[item.0]),
+            // GWA2.au3: ChangeGold
+            Command::ChangeGold(gold) => packet(0xC, CHANGE_GOLD, &[gold.carried, gold.stored]),
+            // GWA2.au3: GoSignpost
+            Command::GoToObject(object) => packet(0xC, SIGNPOST_RUN, &[object.0, 0]),
+            // GWA2.au3: OpenChest
+            Command::OpenChest => packet(0x8, OPEN_CHEST, &[2]),
+            // GWA2.au3: DonateFaction
+            Command::DonateFaction(faction) => {
+                let side = match faction {
+                    Faction::Kurzick => 0,
+                    Faction::Luxon => 1,
+                };
+                packet(0x10, FACTION_DEPOSIT, &[0, side, Command::DONATION])
+            }
+            // GWA2.au3: DropBundle with GWA2_Assembly.au3: PerformAction
+            Command::DropBundle => {
+                player()?;
+                Self::numbers(Handler::Action, &[DROP_BUNDLE, ACTIVATE, 0])
             }
         })
     }

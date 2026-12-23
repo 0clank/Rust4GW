@@ -55,15 +55,23 @@
 //!   Ranks cost attribute points, and a new second profession clears the attributes of the old one. Heroes do not use skills
 //!   by themselves that are switched off. A skill that nobody had at the start does nothing.
 //! - **Cinematics** stop everyone on the map until they end or are skipped. They cannot be skipped at once.
+//! - **Items** lie on the ground, or in the slots of bags. Picking one up walks to it, and works only if it belongs to nobody
+//!   else and there is room. Stacks go together. Using an item takes one piece away, and can give effects and morale.
+//! - **Chests** need a lockpick, which is always used up. What falls out belongs to the player. The storage chest is open in
+//!   every outpost.
+//! - **Gold** can be moved in outposts, up to the most that the character and the storage chest hold.
+//! - **Effects** end after their time and on another map. Each death costs morale.
+//! - **Faction points** are taken by an NPC with [`Npc::takes`], 5000 at a time.
 //! - **Sight:** foes and NPCs further away than the compass shows are not in the list of agents.
 //!
 //! # What is not
 //!
 //! - The real numbers. Damage, health and all times except the speed of walking are made up and can be set.
 //! - Finding a way, hills, and heroes or foes getting stuck: they walk through walls. Sliding along an obstacle or a wall.
-//! - Conditions, hexes, enchantments, knock-downs, interrupts, adrenaline, morale, weapon ranges by type, skills that hit
+//! - Conditions, hexes, enchantments, knock-downs, interrupts, adrenaline, weapon ranges by type, skills that hit
 //!   several.
-//! - Spirits, minions, pets, henchmen, other players, items, chests, gold, and what is in a quest.
+//! - Spirits, minions, pets, henchmen, other players, traders, and what is in a quest. What effects and morale change.
+//! - What items can be equipped, and which bag takes them.
 //! - Death penalty: a shrine always works, also after many deaths in hard mode.
 //! - What a title, a weapon set and the behaviour of a hero change. [`World`] only tells what was chosen.
 //! - Which skills and second professions are unlocked: all are.
@@ -74,6 +82,7 @@ pub mod demo;
 mod ground;
 mod scenario;
 mod sim;
+mod stuff;
 mod unit;
 mod world;
 
@@ -81,6 +90,7 @@ pub use clients::SimClients;
 pub use ground::Ground;
 pub use scenario::{Character, Effect, Foe, Map, Npc, Scenario, SimSkill};
 pub use sim::Sim;
+pub use stuff::Stuff;
 pub use world::{Entry, Happened, TICK, Value, World};
 
 use std::time::Duration;

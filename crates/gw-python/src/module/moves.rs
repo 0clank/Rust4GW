@@ -1,0 +1,220 @@
+//! `gw.move` and `gw.fight`: walking and fighting.
+
+use std::time::Duration;
+
+use gw_core::{Command, MapId, WalkableMark};
+use gw_engine::{FightOptions, GoOptions, Leash, MoveOptions, Walker};
+use pyo3::exceptions::PyTypeError;
+use pyo3::prelude::*;
+use pyo3::types::PyDict;
+
+use super::values::{Point, Seconds};
+use super::{Play, read, with};
+
+/// How a walk or a fight ended without failing.
+#[pyclass(eq, frozen, hash, module = "gw", rename_all = "SCREAMING_SNAKE_CASE")]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Ended {
+    /// The point was reached, or no foe is left.
+    Done,
+    /// Given up after the time limit.
+    TimeLimit,
+    /// The player is on another map.
+    MapChanged,
+    /// The party was wiped in a fight on the way.
+    PartyWiped,
+}
+
+impl From<gw_engine::Ended> for Ended {
+    fn from(ended: gw_engine::Ended) -> Self {
+        match ended {
+            gw_engine::Ended::Done => Self::Done,
+            gw_engine::Ended::TimeLimit => Self::TimeLimit,
+            gw_engine::Ended::MapChanged => Self::MapChanged,
+            gw_engine::Ended::PartyWiped => Self::PartyWiped,
+        }
+    }
+}
+
+/// What a script says about a fight. The rest is as in the `fight` of the JSON file.
+#[derive(Default)]
+struct FightChanges {
+    range: Option<f32>,
+    timeout: Option<Duration>,
+    chase: Option<bool>,
+    call_target: Option<bool>,
+    flag_heroes: Option<bool>,
+    approach_first: Option<bool>,
+}
+
+impl FightChanges {
+    fn read(options: Option<&Bound<PyDict>>) -> PyResult<Self> {
+        let mut changes = Self::default();
+        for (name, value) in options.into_iter().flatten() {
+            match &*name.extract::<String>()? {
+                "range" => changes.range = Some(value.extract()?),
+                "timeout" => changes.timeout = Some(value.extract::<Seconds>()?.0),
+                "chase" => changes.chase = Some(value.extract()?),
+                "call_target" => changes.call_target = Some(value.extract()?),
+                "flag_heroes" => changes.flag_heroes = Some(value.extract()?),
+                "approach_first" => changes.approach_first = Some(value.extract()?),
+                other => {
+                    return Err(PyTypeError::new_err(format!(
+                        "there is no option {other:?} for fights"
+                    )));
+                }
+            }
+        }
+        Ok(changes)
+    }
+
+    fn options(&self, play: &Play) -> FightOptions {
+        let fight = &play.fight;
+        FightOptions {
+            range: self.range.unwrap_or(fight.range),
+            // No longer than the run may take
+            timeout: self.timeout.unwrap_or(fight.timeout).min(play.time_left()),
+            chase: self.chase.unwrap_or(fight.chase),
+            call_target: self.call_target.unwrap_or(fight.call_target),
+            flag_heroes: self.flag_heroes.unwrap_or(fight.flag_heroes),
+            approach_first: self.approach_first.unwrap_or(fight.approach_first),
+        }
+    }
+}
+
+const MOVE_LIMIT: Seconds = Seconds(Duration::from_secs(5 * 60));
+
+fn move_to(
+    play: &Play,
+    to: &Point,
+    precision: f32,
+    timeout: Seconds,
+) -> gw_core::Result<gw_engine::Ended> {
+    let options = MoveOptions {
+        precision,
+        timeout: timeout.0.min(play.time_left()),
+    };
+    gw_engine::move_to(&play.session, to.0, &options)
+}
+
+/// Knows the ground of one map, as long as that stays the same.
+pub struct Ground {
+    map: MapId,
+    mark: WalkableMark,
+    walker: Walker,
+}
+
+/// The one of the last walk, if it still fits. Travelling throws it away, see `places`.
+fn ground(play: &Play) -> gw_core::Result<Ground> {
+    let session = &play.session;
+    let look = || {
+        read(session, |session| {
+            Ok((session.map()?.id, session.walkable_mark()?))
+        })
+    };
+    let known = play.ground.take();
+    let (map, mark) = look()?;
+    if let Some(known) = known.filter(|known| known.map == map && known.mark == mark) {
+        return Ok(known);
+    }
+    let walker = Walker::start(session)?;
+    // It waits until everything has loaded
+    let (map, mark) = look()?;
+    Ok(Ground { map, mark, walker })
+}
+
+/// Walking.
+#[pymodule(submodule, name = "move")]
+pub mod moves {
+    use super::*;
+
+    /// Goes to a point in a straight line without fighting.
+    #[pyfunction(name = "move_to")]
+    #[pyo3(signature = (to, precision = 100.0, timeout = MOVE_LIMIT))]
+    fn move_to_point(to: Point, precision: f32, timeout: Seconds) -> PyResult<Ended> {
+        with(|play| move_to(play, &to, precision, timeout).map(Ended::from))
+    }
+
+    /// Goes to several points one after the other without fighting. Ends early at the first one it does not reach.
+    #[pyfunction]
+    #[pyo3(signature = (path, precision = 100.0, timeout = MOVE_LIMIT))]
+    fn follow(path: Vec<Point>, precision: f32, timeout: Seconds) -> PyResult<Ended> {
+        with(|play| {
+            for to in &path {
+                match move_to(play, to, precision, timeout)? {
+                    gw_engine::Ended::Done => {}
+                    ended => return Ok(ended.into()),
+                }
+            }
+            Ok(Ended::Done)
+        })
+    }
+
+    /// Goes to a point in a straight line and kills the foes that come close on the way. The options are those of `fight` in
+    /// the JSON file.
+    #[pyfunction]
+    #[pyo3(signature = (to, **options))]
+    fn walk_and_fight(to: Point, options: Option<&Bound<PyDict>>) -> PyResult<Ended> {
+        let changes = FightChanges::read(options)?;
+        with(|play| {
+            let options = changes.options(play);
+            gw_engine::walk_and_fight(&play.session, to.0, &options).map(Ended::from)
+        })
+    }
+
+    /// Goes to a far point and finds the way around walls.
+    #[pyfunction]
+    #[pyo3(signature = (to, fight = true, failures = 6, timeout = Seconds(Duration::from_secs(20 * 60))))]
+    fn go_to(to: Point, fight: bool, failures: u32, timeout: Seconds) -> PyResult<Ended> {
+        with(|play| {
+            let options = GoOptions {
+                fight,
+                failures,
+                timeout: timeout.0.min(play.time_left()),
+                ..GoOptions::default()
+            };
+            let mut ground = ground(play)?;
+            let result = ground.walker.go_to(&play.session, to.0, &options);
+            play.ground.replace(Some(ground));
+            result.map(Ended::from)
+        })
+    }
+
+    /// Starts to walk to a point, as a click on the ground does, and does not wait.
+    #[pyfunction]
+    fn start(to: Point) -> PyResult<()> {
+        with(|play| play.session.send(Command::Move(to.0)))
+    }
+
+    /// Stops walking, attacking or using a skill.
+    #[pyfunction]
+    fn cancel() -> PyResult<()> {
+        with(|play| play.session.send(Command::CancelAction))
+    }
+}
+
+/// Fighting.
+#[pymodule(submodule)]
+pub mod fight {
+    use super::*;
+
+    /// Kills the foes around the player, with the skills from 1 to 8. Foes further than `leash_range` from `leash` are left
+    /// alone. The options are those of `fight` in the JSON file.
+    #[pyfunction]
+    #[pyo3(signature = (leash = None, leash_range = 2_000.0, **options))]
+    fn kill_foes(
+        leash: Option<Point>,
+        leash_range: f32,
+        options: Option<&Bound<PyDict>>,
+    ) -> PyResult<Ended> {
+        let changes = FightChanges::read(options)?;
+        with(|play| {
+            let leash = leash.map(|center| Leash {
+                center: center.0,
+                range: leash_range,
+            });
+            let options = changes.options(play);
+            gw_engine::kill_foes(&play.session, &options, leash).map(Ended::from)
+        })
+    }
+}

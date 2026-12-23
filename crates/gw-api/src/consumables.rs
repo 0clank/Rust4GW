@@ -1,0 +1,739 @@
+//! Consumables: consets, summoning stones, food and what raises the morale.
+
+use std::collections::HashSet;
+use std::time::Duration;
+
+use gw_core::{
+    ActiveEffect, BagIndex, Command, Error, HeroIndex, Instance, Item, MapId, Member, ModelId,
+    Result, Session, SkillId,
+};
+use gw_data::item_kinds::{CONSETS, OWN_MORALE, SUMMONING_STONES, TEAM_MORALE};
+use gw_data::{ITEMS, SKILLS};
+
+use crate::inventory::{bags, carried_bags, find_carried, last_of, send_until};
+use crate::wait::read_patiently;
+
+/// Items and the effects they give to the player.
+// GWA2_ID_Skills.au3: the comments and names of the effects. Utils-Storage.au3: MaintainOptionalBoosts, UseConset,
+// UseCitySpeedBoost. FoW.au3: the candy apple and the pie
+const EFFECTS: [(&str, &[&str]); 23] = [
+    ("ARMOR_OF_SALVATION", &["ARMOR_OF_SALVATION_EFFECT"]),
+    ("ESSENCE_OF_CELERITY", &["ESSENCE_OF_CELERITY_EFFECT"]),
+    ("GRAIL_OF_MIGHT", &["GRAIL_OF_MIGHT_EFFECT"]),
+    (
+        "HEROES_TRIFECTA",
+        &[
+            "ARMOR_OF_SALVATION_EFFECT",
+            "GRAIL_OF_MIGHT_EFFECT",
+            "ESSENCE_OF_CELERITY_EFFECT",
+        ],
+    ),
+    (
+        "EMPOWERING_FEAST",
+        &[
+            "WELL_SUPPLIED",
+            "CANDY_APPLE_EFFECT",
+            "CANDY_CORN_EFFECT",
+            "PIE_INDUCED_ECSTASY",
+            "GOLDEN_EGG_EFFECT",
+            "BIRTHDAY_CUPCAKE_EFFECT",
+        ],
+    ),
+    ("DRAKE_KABOB", &["DRAKE_SKIN"]),
+    ("BOWL_OF_SKALEFIN_SOUP", &["SKALE_VIGOR"]),
+    ("PAHNAI_SALAD", &["PAHNAI_SALAD_ITEM_EFFECT"]),
+    ("BIRTHDAY_CUPCAKE", &["BIRTHDAY_CUPCAKE_EFFECT"]),
+    ("GOLDEN_EGG", &["GOLDEN_EGG_EFFECT"]),
+    ("CANDY_APPLE", &["CANDY_APPLE_EFFECT"]),
+    ("CANDY_CORN", &["CANDY_CORN_EFFECT"]),
+    ("SLICE_OF_PUMPKIN_PIE", &["PIE_INDUCED_ECSTASY"]),
+    ("BLUE_ROCK_CANDY", &["BLUE_ROCK_CANDY_RUSH"]),
+    ("GREEN_ROCK_CANDY", &["GREEN_ROCK_CANDY_RUSH"]),
+    ("RED_ROCK_CANDY", &["RED_ROCK_CANDY_RUSH"]),
+    ("WAR_SUPPLIES", &["WELL_SUPPLIED"]),
+    ("INFINITE_BIRDS_EYE_COMPASS", &["BIRDS_EYE_VIEW"]),
+    ("BIRDS_EYE_COMPASS", &["BIRDS_EYE_VIEW"]),
+    ("INFINITE_STALKERS_RATION", &["SEEK_AND_DESTROY"]),
+    ("STALKERS_RATION", &["SEEK_AND_DESTROY"]),
+    ("SUGARY_BLUE_DRINK", &["SUGAR_JOLT_SHORT"]),
+    ("CHOCOLATE_BUNNY", &["SUGAR_JOLT_LONG"]),
+];
+
+fn effects_of(item: ModelId) -> Vec<SkillId> {
+    let names = EFFECTS
+        .iter()
+        .find(|(name, _)| ITEMS.id(name) == Some(item));
+    let names = match names {
+        Some((_, effects)) => effects,
+        // Utils-Storage.au3: UseSummoningStone
+        None if SUMMONING_STONES.holds(item) => &["SUMMONING_SICKNESS"][..],
+        None => &[],
+    };
+    names.iter().filter_map(|name| SKILLS.id(name)).collect()
+}
+
+/// Whether the player has an effect now.
+// GWA2.au3: GetEffect
+pub fn has_effect(session: &Session, effect: SkillId) -> Result<bool> {
+    let effects = session.effects(Member::Player)?;
+    Ok(effects.iter().any(|active| active.skill == effect))
+}
+
+/// How long an effect still lasts. `None` if it is not there. While it is, never 0: the original found the times of the game
+/// not to be exact.
+// GWA2.au3: GetEffectTimeRemaining
+pub fn effect_time_left(
+    session: &Session,
+    of: Member,
+    effect: SkillId,
+) -> Result<Option<Duration>> {
+    let effects = session.effects(of)?;
+    let Some(active) = effects.iter().find(|active| active.skill == effect) else {
+        return Ok(None);
+    };
+    let skill = session.skill(effect)?;
+    let duration = active.duration.unwrap_or_default();
+    let end = active.began + skill.activation + skill.aftercast + session.ping()? + duration;
+    let left = end.saturating_sub(session.instance_time()?);
+    Ok(Some(left.max(Duration::from_millis(1))))
+}
+
+/// An item to use, from the first bags. In outposts also from the storage chest, which comes first.
+// Utils-Storage.au3: UseItemFromInventory
+fn find_to_use(session: &Session, model: ModelId, count: u8) -> Result<Option<Item>> {
+    let map = read_patiently(session, || session.map())?;
+    if map.instance == Instance::Outpost {
+        let all = (1..=21).filter_map(BagIndex::new);
+        return Ok(last_of(bags(session, all)?, model));
+    }
+    find_carried(session, model, count)
+}
+
+/// Uses one item of this model. False if there is none in the bags a bot may use, or in the storage chest while in an outpost.
+///
+/// Checks that one is gone or that an effect began, and sends the command again if not.
+// Utils-Storage.au3: UseItemFromInventory, UseItemBySlot, UseConsumable, UseScroll
+pub fn use_item(session: &Session, model: ModelId, bag_count: u8) -> Result<bool> {
+    let me = read_patiently(session, || session.player())?;
+    if me.is_dead() || me.has_no_health() {
+        return Err(Error::Failed("a dead player cannot use items".to_owned()));
+    }
+    let Some(item) = find_to_use(session, model, bag_count)? else {
+        return Ok(false);
+    };
+    let effects = || session.effects(Member::Player);
+    let before = read_patiently(session, effects)?;
+    // Those of skills come and go all the time and say nothing about the item
+    let own = effects_of(model);
+    let is_new = |active: &ActiveEffect| {
+        let mut old = before.iter();
+        own.contains(&active.skill)
+            && !old.any(|old| old.skill == active.skill && old.began == active.began)
+    };
+    let what = format!("using {}", name_of(model));
+    send_until(session, &what, &Command::UseItem(item.id), || {
+        // Items that can be used without end only show it by their effect
+        Ok(effects()?.iter().any(is_new) || has_fewer(session, &item)?)
+    })?;
+    Ok(true)
+}
+
+/// Whether there are fewer pieces of an item than there were. It counts as there while its bag cannot be read.
+fn has_fewer(session: &Session, item: &Item) -> Result<bool> {
+    let mut is_complete = true;
+    for index in (1..=21).filter_map(BagIndex::new) {
+        let Some(bag) = session.bag(index)? else {
+            continue;
+        };
+        if let Some((_, now)) = bag.items.iter().find(|(_, now)| now.id == item.id) {
+            return Ok(now.quantity < item.quantity);
+        }
+        is_complete &= bag.is_complete();
+    }
+    Ok(is_complete)
+}
+
+fn name_of(model: ModelId) -> String {
+    let name = ITEMS.names(model).next();
+    name.map_or_else(|| format!("item {}", model.0), str::to_owned)
+}
+
+/// Whether a bot can do without something.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Need {
+    /// Used if it is there.
+    Allowed,
+    /// The bot does not start without it.
+    Required,
+}
+
+/// One effect to keep up, and what gives it.
+#[derive(Debug)]
+struct Boost {
+    name: String,
+    need: Need,
+    /// The first one that is there is used.
+    items: Vec<ModelId>,
+    /// Empty if they are not known. Then it is used once on each map.
+    effects: Vec<SkillId>,
+    /// Works on the whole party, so it waits until everyone is alive.
+    for_party: bool,
+    /// Since its effects were last seen on this map.
+    uses: u32,
+}
+
+/// The consumables of a run. Uses them again when their effects end.
+#[derive(Debug)]
+pub struct Consumables {
+    boosts: Vec<Boost>,
+    bag_count: u8,
+    looked_at: Option<Duration>,
+    /// The map and how long the player was there at the last look.
+    on_map: Option<(MapId, Duration)>,
+}
+
+/// An item whose effects never show up is not used more often than this on one map.
+// Utils-Storage.au3: MaintainItemEffects
+const MOST_USES: u32 = 3;
+// Utils-Storage.au3: MaintainOptionalBoosts
+const INTERVAL: Duration = Duration::from_secs(5);
+
+impl Consumables {
+    /// Nothing is used until it is added. `bag_count` is how many of the bags the bot may use.
+    pub fn new(bag_count: u8) -> Self {
+        Self {
+            boosts: Vec::new(),
+            bag_count,
+            looked_at: None,
+            on_map: None,
+        }
+    }
+
+    /// Armor of Salvation, Essence of Celerity and Grail of Might.
+    // Utils-Storage.au3: UseConset
+    pub fn conset(self, need: Need) -> Self {
+        CONSETS
+            .models()
+            .fold(self, |all, item| all.item(item, need))
+    }
+
+    /// The Legionnaire Summoning Crystal, or else any other stone but the one that calls a merchant.
+    // Utils-Storage.au3: UseSummoningStone
+    pub fn summoning_stone(mut self, need: Need) -> Self {
+        let is_named = |model, name| ITEMS.id(name) == Some(model);
+        let mut items: Vec<_> = SUMMONING_STONES
+            .models()
+            .filter(|&model| !is_named(model, "MERCHANT_SUMMON"))
+            .collect();
+        items.sort_by_key(|&model| !is_named(model, "LEGIONNAIRE_SUMMONING_CRYSTAL"));
+        self.boosts.push(Boost {
+            name: "a summoning stone".to_owned(),
+            need,
+            items,
+            effects: SKILLS.id("SUMMONING_SICKNESS").into_iter().collect(),
+            for_party: false,
+            uses: 0,
+        });
+        self
+    }
+
+    /// Any other consumable. One whose effect is not known is used once on each map.
+    pub fn item(mut self, item: ModelId, need: Need) -> Self {
+        let is_trifecta = ITEMS.id("HEROES_TRIFECTA") == Some(item);
+        self.boosts.push(Boost {
+            name: name_of(item),
+            need,
+            items: vec![item],
+            effects: effects_of(item),
+            for_party: CONSETS.holds(item) || is_trifecta,
+            uses: 0,
+        });
+        self
+    }
+
+    /// What a bot needs and the character does not have. Ask before a run.
+    ///
+    /// Only the bags count: what is in the storage chest is not there in the field.
+    pub fn missing(&self, session: &Session) -> Result<Vec<String>> {
+        let bags = carried_bags(session, self.bag_count)?;
+        let items = bags.iter().flat_map(|bag| &bag.items);
+        let there: HashSet<_> = items.map(|(_, item)| item.model).collect();
+        let required = self
+            .boosts
+            .iter()
+            .filter(|boost| boost.need == Need::Required);
+        Ok(required
+            .filter(|boost| !boost.items.iter().any(|item| there.contains(item)))
+            .map(|boost| boost.name.clone())
+            .collect())
+    }
+
+    /// Uses everything whose effect is not there. Call it at the start and between the steps of a run: it looks at most every 5
+    /// seconds, and only in explorable areas while the player is alive.
+    ///
+    /// What has run out is only a warning, also if it was required at the start.
+    // Utils-Storage.au3: MaintainOptionalBoosts, MaintainItemEffects
+    pub fn keep_up(&mut self, session: &Session) -> Result<()> {
+        let now = session.now();
+        let is_early = |at| now.saturating_sub(at) < INTERVAL;
+        if self.boosts.is_empty() || self.looked_at.is_some_and(is_early) {
+            return Ok(());
+        }
+        let Some((on_map, is_party_alive)) = passing(look_around(session))?.flatten() else {
+            return Ok(());
+        };
+        self.looked_at = Some(now);
+        let is_new = |(map, time)| map != on_map.0 || time > on_map.1;
+        if self.on_map.is_none_or(is_new) {
+            for boost in &mut self.boosts {
+                boost.uses = 0;
+            }
+        }
+        self.on_map = Some(on_map);
+        for boost in &mut self.boosts {
+            if !boost.for_party || is_party_alive {
+                boost.keep_up(session, self.bag_count)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// `None` for something that cannot be read at the moment. The next look comes soon.
+fn passing<T>(result: Result<T>) -> Result<Option<T>> {
+    match result {
+        Err(error) if error.is_passing() => Ok(None),
+        result => result.map(Some),
+    }
+}
+
+/// The map, the time spent there, and whether everyone is alive. `None` where nothing should be used.
+fn look_around(session: &Session) -> Result<Option<((MapId, Duration), bool)>> {
+    let map = session.map()?;
+    let me = session.player()?;
+    if map.instance != Instance::Explorable || me.is_dead() || me.has_no_health() {
+        return Ok(None);
+    }
+    let agents = session.agents()?;
+    // Utils-Agents.au3: CountAliveHeroes, compared with GetHeroCount
+    let is_alive = session.party()?.heroes.iter().all(|hero| {
+        let mut agents = agents.iter();
+        agents.any(|agent| Some(agent.id) == hero.agent && !agent.is_dead())
+    });
+    Ok(Some(((map.id, session.instance_time()?), is_alive)))
+}
+
+impl Boost {
+    fn keep_up(&mut self, session: &Session, bag_count: u8) -> Result<()> {
+        if self.uses >= MOST_USES {
+            return Ok(());
+        }
+        if self.effects.is_empty() && self.uses > 0 {
+            return Ok(());
+        }
+        let Some(there) = passing(session.effects(Member::Player))? else {
+            return Ok(());
+        };
+        let is_there = |effect: &&SkillId| there.iter().any(|active| active.skill == **effect);
+        let count = self.effects.iter().filter(is_there).count();
+        if count == self.effects.len() && count > 0 {
+            self.uses = 0;
+            return Ok(());
+        }
+        // Used already, and some of the effects are there: another one would be wasted before they end
+        if self.uses > 0 && count > 0 {
+            self.uses = 1;
+            return Ok(());
+        }
+        for item in &self.items {
+            match use_item(session, *item, bag_count) {
+                Ok(false) => {}
+                Ok(true) => {
+                    session.info(format!("Used {}", name_of(*item)));
+                    self.uses += 1;
+                    return Ok(());
+                }
+                // Tried again at the next look, but not for ever
+                Err(Error::CommandLost(what)) => {
+                    session.warn(format!("Nothing came of {what}"));
+                    self.uses += 1;
+                    return Ok(());
+                }
+                Err(error) => return passing(Err(error)).map(|_: Option<()>| ()),
+            }
+        }
+        session.warn(format!("There is no {} in the bags", self.name));
+        self.uses = MOST_USES;
+        Ok(())
+    }
+}
+
+/// Uses items against the death penalty until nobody has one: heroes first, then the player. False if there are none left, or
+/// if one did not help.
+///
+/// For the player, those that work only on itself are used first.
+// Utils-Storage.au3: UseMoraleConsumableIfNeeded. Utils-Agents.au3: GetTeamMemberWithTooMuchMalus
+pub fn raise_morale(session: &Session, bag_count: u8) -> Result<bool> {
+    while let Some((member, morale)) = lowest(session)? {
+        let own = OWN_MORALE.models().filter(|_| member == Member::Player);
+        let mut is_used = false;
+        for item in own.chain(TEAM_MORALE.models()) {
+            if use_item(session, item, bag_count)? {
+                is_used = true;
+                break;
+            }
+        }
+        if !is_used {
+            return Ok(false);
+        }
+        let look = || Ok(session.morale(member)? > morale);
+        let limit = Duration::from_secs(2);
+        match session.wait_until("morale", limit, Duration::from_millis(100), look) {
+            // The original would use up all of them
+            Err(Error::Timeout { .. }) => return Ok(false),
+            result => result?,
+        }
+    }
+    Ok(true)
+}
+
+/// The last one of the party with a death penalty.
+fn lowest(session: &Session) -> Result<Option<(Member, i32)>> {
+    let (party, agents) = read_patiently(session, || Ok((session.party()?, session.agents()?)))?;
+    let heroes = (1..=7).filter_map(HeroIndex::new).zip(&party.heroes);
+    // Those of other players cannot be read
+    let mine = heroes.filter(|(_, hero)| {
+        let mut agents = agents.iter();
+        agents.any(|agent| Some(agent.id) == hero.agent && agent.is_mine())
+    });
+    let mine: Vec<_> = mine.map(|(index, _)| Member::Hero(index)).collect();
+    for member in mine.into_iter().rev().chain([Member::Player]) {
+        let morale = read_patiently(session, || session.morale(member))?;
+        if morale < 0 {
+            return Ok(Some((member, morale)));
+        }
+    }
+    Ok(None)
+}
+
+/// Eats something that makes faster in towns, if the player is in one and has it. False if there is none.
+// Utils-Storage.au3: UseCitySpeedBoost
+pub fn use_speed_boost(session: &Session, bag_count: u8) -> Result<bool> {
+    let map = read_patiently(session, || session.map())?;
+    if map.instance != Instance::Outpost {
+        return Ok(false);
+    }
+    let items = ["SUGARY_BLUE_DRINK", "CHOCOLATE_BUNNY"].map(|name| ITEMS.id(name));
+    let active = read_patiently(session, || session.effects(Member::Player))?;
+    for item in items.iter().flatten() {
+        let effects = effects_of(*item);
+        if active.iter().any(|active| effects.contains(&active.skill)) {
+            return Ok(true);
+        }
+    }
+    for item in items.iter().flatten() {
+        if use_item(session, *item, bag_count)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::inventory::ALL_BAGS;
+    use crate::wait::tests::{count, play};
+    use gw_core::{HeroId, Position};
+    use gw_sim::{Character, Map, Scenario, Sim, SimSkill, Stuff, ms};
+
+    // GWA2_ID_Items.au3 and GWA2_ID_Skills.au3
+    const CUPCAKE: ModelId = ModelId(22269);
+    const CUPCAKE_EFFECT: SkillId = SkillId(1945);
+    const FEAST: ModelId = ModelId(38618);
+    const FEAST_EFFECTS: [u32; 6] = [3174, 2605, 2604, 2649, 1934, 1945];
+    const LEGIONNAIRE: ModelId = ModelId(37810);
+    const TENGU: ModelId = ModelId(30209);
+    const SICKNESS: SkillId = SkillId(2886);
+
+    const FIELD: MapId = MapId(200);
+    const TOWN: MapId = MapId(1);
+
+    fn start() -> Position {
+        Position::new(0.0, 0.0)
+    }
+
+    fn in_the_field() -> Scenario {
+        Scenario::new(Map::explorable(FIELD, start())).map(Map::outpost(TOWN, start()))
+    }
+
+    fn cupcakes(number: u32, time: Duration) -> Stuff {
+        Stuff::new(CUPCAKE)
+            .stack(number)
+            .effect(CUPCAKE_EFFECT, time)
+    }
+
+    fn left(sim: &Sim, item: ModelId) -> u32 {
+        sim.world(|world| world.carried(item))
+    }
+
+    fn uses(sim: &Sim) -> usize {
+        count(sim, |command| matches!(command, Command::UseItem(_)))
+    }
+
+    /// Calls it often for this long, as a bot between its steps.
+    fn keep_up_for(consumables: &mut Consumables, session: &Session, time: Duration) {
+        let end = session.now() + time;
+        while session.now() < end {
+            consumables.keep_up(session).unwrap();
+            session.sleep(ms(200)).unwrap();
+        }
+    }
+
+    #[test]
+    fn is_used_again_only_when_the_effect_has_ended() {
+        let sim = in_the_field().carries(cupcakes(5, ms(60_000))).start();
+        let session = play(&sim);
+        let mut all = Consumables::new(ALL_BAGS).item(CUPCAKE, Need::Allowed);
+        keep_up_for(&mut all, &session, ms(55_000));
+        assert_eq!(left(&sim, CUPCAKE), 4);
+        keep_up_for(&mut all, &session, ms(20_000));
+        assert_eq!(left(&sim, CUPCAKE), 3);
+        assert_eq!(uses(&sim), 2);
+    }
+
+    #[test]
+    fn a_lost_use_is_sent_again_and_only_one_piece_is_gone() {
+        let sim = in_the_field().carries(cupcakes(5, ms(60_000))).start();
+        sim.world(|world| world.lose_next(1));
+        assert_eq!(use_item(&play(&sim), CUPCAKE, ALL_BAGS), Ok(true));
+        assert_eq!((left(&sim, CUPCAKE), uses(&sim)), (4, 2));
+
+        sim.world(|world| world.lose_next(99));
+        let lost = use_item(&play(&sim), CUPCAKE, ALL_BAGS);
+        assert!(matches!(lost, Err(Error::CommandLost(_))), "{lost:?}");
+    }
+
+    #[test]
+    fn the_effect_of_a_skill_does_not_hide_a_lost_use() {
+        let sim = in_the_field().carries(cupcakes(5, ms(60_000))).start();
+        sim.world(|world| {
+            world.lose_next(1);
+            world.after(ms(200), |world| world.give_effect(SkillId(100), ms(5_000)));
+        });
+        assert_eq!(use_item(&play(&sim), CUPCAKE, ALL_BAGS), Ok(true));
+        assert_eq!((left(&sim, CUPCAKE), uses(&sim)), (4, 2));
+    }
+
+    #[test]
+    fn what_never_gives_its_effect_is_used_three_times_on_a_map() {
+        let sim = in_the_field().carries(Stuff::new(CUPCAKE).stack(9)).start();
+        let session = play(&sim);
+        let mut all = Consumables::new(ALL_BAGS).item(CUPCAKE, Need::Allowed);
+        keep_up_for(&mut all, &session, ms(60_000));
+        assert_eq!(left(&sim, CUPCAKE), 6);
+        // The same map entered again
+        sim.world(|world| world.change_map(FIELD));
+        keep_up_for(&mut all, &session, ms(60_000));
+        assert_eq!(left(&sim, CUPCAKE), 3);
+    }
+
+    // As in the original, which uses another feast as soon as one of its effects has ended
+    #[test]
+    fn a_feast_is_used_again_when_one_effect_ends_but_not_when_one_never_came() {
+        for (effects, uses_in_all) in [(6, 2), (5, 1)] {
+            let mut feast = Stuff::new(FEAST).stack(5);
+            let times = [20, 40, 40, 40, 40, 40];
+            for (effect, time) in FEAST_EFFECTS.into_iter().zip(times).take(effects) {
+                feast = feast.effect(SkillId(effect), Duration::from_secs(time));
+            }
+            let sim = in_the_field().carries(feast).start();
+            let session = play(&sim);
+            let mut all = Consumables::new(ALL_BAGS).item(FEAST, Need::Allowed);
+            keep_up_for(&mut all, &session, ms(18_000));
+            assert_eq!(left(&sim, FEAST), 4);
+            keep_up_for(&mut all, &session, ms(15_000));
+            assert_eq!(uses(&sim), uses_in_all, "{effects} effects");
+        }
+    }
+
+    #[test]
+    fn required_items_are_missing_until_they_are_carried() {
+        let wanted = || {
+            Consumables::new(ALL_BAGS)
+                .conset(Need::Required)
+                .summoning_stone(Need::Allowed)
+                .item(CUPCAKE, Need::Required)
+        };
+        let grail = ITEMS.id("GRAIL_OF_MIGHT").unwrap();
+        // The storage chest does not count
+        let town = Scenario::new(Map::outpost(TOWN, start()))
+            .carries(Stuff::new(grail))
+            .stores(cupcakes(1, ms(1_000)));
+        let sim = town.start();
+        let missing = wanted().missing(&play(&sim)).unwrap();
+        let expected = [
+            "ESSENCE_OF_CELERITY",
+            "ARMOR_OF_SALVATION",
+            "BIRTHDAY_CUPCAKE",
+        ];
+        assert_eq!(missing, expected);
+    }
+
+    #[test]
+    fn without_the_item_nothing_happens() {
+        let sim = in_the_field().start();
+        let session = play(&sim);
+        assert_eq!(use_item(&session, CUPCAKE, ALL_BAGS), Ok(false));
+        let mut all = Consumables::new(ALL_BAGS).conset(Need::Allowed);
+        keep_up_for(&mut all, &session, ms(20_000));
+        assert_eq!(uses(&sim), 0);
+    }
+
+    #[test]
+    fn nothing_is_used_in_towns_or_by_the_dead() {
+        let sim = in_the_field()
+            .carries(cupcakes(5, ms(60_000)))
+            .at(ms(0), |world| world.kill_player())
+            .start();
+        let session = play(&sim);
+        let mut all = Consumables::new(ALL_BAGS).item(CUPCAKE, Need::Allowed);
+        keep_up_for(&mut all, &session, ms(10_000));
+        let dead = use_item(&session, CUPCAKE, ALL_BAGS);
+        assert!(matches!(dead, Err(Error::Failed(_))), "{dead:?}");
+        sim.world(|world| world.change_map(TOWN));
+        keep_up_for(&mut all, &session, ms(20_000));
+        assert_eq!(uses(&sim), 0);
+    }
+
+    #[test]
+    fn a_conset_waits_until_everyone_is_alive() {
+        let grail = ITEMS.id("GRAIL_OF_MIGHT").unwrap();
+        let grails = Stuff::new(grail)
+            .stack(2)
+            .effect(SkillId(2521), ms(600_000));
+        let sim = in_the_field()
+            .hero(HeroId(25), Character::new())
+            .hero(
+                HeroId(24),
+                Character::new().skill(SimSkill::revive(791).range(200.0)),
+            )
+            .carries(grails)
+            .start();
+        let session = play(&sim);
+        let hero = sim.world(|world| world.heroes())[0].id;
+        sim.world(|world| world.kill(hero));
+        session.sleep(ms(500)).unwrap();
+        let mut all = Consumables::new(ALL_BAGS).conset(Need::Allowed);
+        all.keep_up(&session).unwrap();
+        assert_eq!(uses(&sim), 0);
+        keep_up_for(&mut all, &session, ms(15_000));
+        assert_eq!(left(&sim, grail), 1);
+    }
+
+    #[test]
+    fn the_crystal_comes_before_other_stones_and_never_during_the_sickness() {
+        let sickness = |stuff: Stuff| stuff.effect(SICKNESS, ms(30_000));
+        let sim = in_the_field()
+            .carries(sickness(Stuff::new(TENGU).stack(3)))
+            .carries(sickness(Stuff::new(LEGIONNAIRE)).lasting())
+            .start();
+        let session = play(&sim);
+        let mut all = Consumables::new(ALL_BAGS).summoning_stone(Need::Allowed);
+        keep_up_for(&mut all, &session, ms(25_000));
+        assert_eq!((left(&sim, TENGU), uses(&sim)), (3, 1));
+
+        let sim = in_the_field()
+            .carries(sickness(Stuff::new(TENGU).stack(3)))
+            .start();
+        let mut all = Consumables::new(ALL_BAGS).summoning_stone(Need::Allowed);
+        keep_up_for(&mut all, &play(&sim), ms(25_000));
+        assert_eq!(left(&sim, TENGU), 2);
+    }
+
+    #[test]
+    fn stop_ends_the_wait_for_an_effect() {
+        let control = gw_core::Control::new();
+        let button = control.clone();
+        let sim = in_the_field()
+            .carries(cupcakes(5, ms(60_000)))
+            .at(ms(1_000), move |_| button.stop())
+            .start();
+        sim.world(|world| world.lose_next(99));
+        let session = Session::new(&sim, control, 1, |_| {});
+        assert_eq!(use_item(&session, CUPCAKE, ALL_BAGS), Err(Error::Stopped));
+        assert!(session.now() < ms(1_100));
+    }
+
+    #[test]
+    fn morale_is_raised_for_heroes_first() {
+        let named = |name| ITEMS.id(name).unwrap();
+        let (clover, jelly) = (named("FOUR_LEAF_CLOVER"), named("REFINED_JELLY"));
+        let sim = in_the_field()
+            .hero(HeroId(25), Character::new())
+            .carries(Stuff::new(clover).stack(5).raises_morale(5, true))
+            .carries(Stuff::new(jelly).stack(5).raises_morale(5, false))
+            .start();
+        let hero = Member::Hero(HeroIndex::new(1).unwrap());
+        sim.world(|world| {
+            world.set_morale(Member::Player, -15);
+            world.set_morale(hero, -10);
+        });
+        let session = play(&sim);
+        assert_eq!(raise_morale(&session, ALL_BAGS), Ok(true));
+        // Two for everyone, then one more for the player alone
+        assert_eq!((left(&sim, clover), left(&sim, jelly)), (3, 4));
+
+        // Not enough for the heroes, who cannot use the other ones
+        sim.world(|world| world.set_morale(hero, -60));
+        assert_eq!(raise_morale(&session, ALL_BAGS), Ok(false));
+        assert_eq!((left(&sim, clover), left(&sim, jelly)), (0, 4));
+    }
+
+    #[test]
+    fn what_does_not_help_is_not_used_up() {
+        let clover = ITEMS.id("FOUR_LEAF_CLOVER").unwrap();
+        let sim = in_the_field().carries(Stuff::new(clover).stack(5)).start();
+        sim.world(|world| world.set_morale(Member::Player, -15));
+        assert_eq!(raise_morale(&play(&sim), ALL_BAGS), Ok(false));
+        assert_eq!(left(&sim, clover), 4);
+    }
+
+    #[test]
+    fn a_speed_boost_comes_from_the_storage_chest_too() {
+        let drink = ITEMS.id("SUGARY_BLUE_DRINK").unwrap();
+        let jolt = SKILLS.id("SUGAR_JOLT_SHORT").unwrap();
+        let drinks = Stuff::new(drink).stack(5).effect(jolt, ms(60_000));
+        let sim = Scenario::new(Map::outpost(TOWN, start()))
+            .stores(drinks)
+            .start();
+        let session = play(&sim);
+        assert_eq!(use_speed_boost(&session, ALL_BAGS), Ok(true));
+        assert_eq!(use_speed_boost(&session, ALL_BAGS), Ok(true));
+        assert_eq!(uses(&sim), 1);
+    }
+
+    #[test]
+    fn the_time_left_is_never_0_while_the_effect_is_there() {
+        let sim = in_the_field()
+            .player(
+                Character::new().skill(
+                    SimSkill::heal(CUPCAKE_EFFECT.0, 1)
+                        .activation(ms(1_000))
+                        .aftercast(ms(750)),
+                ),
+            )
+            .carries(cupcakes(1, ms(60_000)))
+            .start();
+        let session = play(&sim);
+        let left = || effect_time_left(&session, Member::Player, CUPCAKE_EFFECT);
+        assert_eq!(left(), Ok(None));
+        session.sleep(ms(10_000)).unwrap();
+        let item = find_carried(&session, CUPCAKE, ALL_BAGS).unwrap().unwrap();
+        session.send(Command::UseItem(item.id)).unwrap();
+        session.sleep(ms(20_050)).unwrap();
+        // 60 s less 20 s, and the 1.75 s of the skill and 50 ms of the ping that the original adds
+        let time = left().unwrap().unwrap();
+        assert!((ms(41_790)..=ms(41_810)).contains(&time), "{time:?}");
+    }
+}

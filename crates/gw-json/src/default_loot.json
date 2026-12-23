@@ -1,0 +1,94 @@
+{
+  "Pick up items": {
+    "Gold": true,
+    "Consumables": true,
+    "Alcohols": true,
+    "Party": true,
+    "Sweets": true,
+    "Weapons and offhands": {
+      "White": {
+        "Axe": { "Req 0": false, "Req 1": false, "Req 2": false, "Req 3": false, "Req 4": false, "Req 5": false, "Req 6": false, "Req 7": false, "Req 8": false, "Req 9": false, "Req 10": false, "Req 11": false, "Req 12": false, "Req 13": false },
+        "Bow": { "Req 0": false, "Req 1": false, "Req 2": false, "Req 3": false, "Req 4": false, "Req 5": false, "Req 6": false, "Req 7": false, "Req 8": false, "Req 9": false, "Req 10": false, "Req 11": false, "Req 12": false, "Req 13": false },
+        "Dagger": { "Req 0": false, "Req 1": false, "Req 2": false, "Req 3": false, "Req 4": false, "Req 5": false, "Req 6": false, "Req 7": false, "Req 8": false, "Req 9": false, "Req 10": false, "Req 11": false, "Req 12": false, "Req 13": false },
+        "Focus": { "Req 0": false, "Req 1": false, "Req 2": false, "Req 3": false, "Req 4": false, "Req 5": false, "Req 6": false, "Req 7": false, "Req 8": false, "Req 9": false, "Req 10": false, "Req 11": false, "Req 12": false, "Req 13": false },
+        "Hammer": { "Req 0": false, "Req 1": false, "Req 2": false, "Req 3": false, "Req 4": false, "Req 5": false, "Req 6": false, "Req 7": false, "Req 8": false, "Req 9": false, "Req 10": false, "Req 11": false, "Req 12": false, "Req 13": false },
+        "Scythe": { "Req 0": false, "Req 1": false, "Req 2": false, "Req 3": false, "Req 4": false, "Req 5": false, "Req 6": false, "Req 7": false, "Req 8": false, "Req 9": false, "Req 10": false, "Req 11": false, "Req 12": false, "Req 13": false },
+        "Shield": { "Req 0": false, "Req 1": false, "Req 2": false, "Req 3": false, "Req 4": false, "Req 5": false, "Req 6": false, "Req 7": false, "Req 8": false, "Req 9": false, "Req 10": false, "Req 11": false, "Req 12": false, "Req 13": false },
+        "Spear": { "Req 0": false, "Req 1": false, "Req 2": false, "Req 3": false, "Req 4": false, "Req 5": false, "Req 6": false, "Req 7": false, "Req 8": false, "Req 9": false, "Req 10": false, "Req 11": false, "Req 12": false, "Req 13": false },
+        "Staff": { "Req 0": false, "Req 1": false, "Req 2": false, "Req 3": false, "Req 4": false, "Req 5": false, "Req 6": false, "Req 7": false, "Req 8": false, "Req 9": false, "Req 10": false, "Req 11": false, "Req 12": false, "Req 13": false },
+        "Sword": { "Req 0": false, "Req 1": false, "Req 2": false, "Req 3": false, "Req 4": false, "Req 5": false, "Req 6": false, "Req 7": false, "Req 8": false, "Req 9": false, "Req 10": false, "Req 11": false, "Req 12": false, "Req 13": false },
+        "Wand": { "Req 0": false, "Req 1": false, "Req 2": false, "Req 3": false, "Req 4": false, "Req 5": false, "Req 6": false, "Req 7": false, "Req 8": false, "Req 9": false, "Req 10": false, "Req 11": false, "Req 12": false, "Req 13": false }
+      },
+      "Blue": {
+        "Axe": { "Req 0": false, "Req 1": false, "Req 2": false, "Req 3": false, "Req 4": false, "Req 5": false, "Req 6": false, "Req 7": false, "Req 8": false, "Req 9": false, "Req 10": false, "Req 11": false, "Req 12": false, "Req 13": false },
+        "Bow": { "Req 0": false, "Req 1": false, "Req 2": false, "Req 3": false, "Req 4": false, "Req 5": false, "Req 6": false, "Req 7": false, "Req 8": false, "Req 9": false, "Req 10": false, "Req 11": false, "Req 12": false, "Req 13": false },
+        "Dagger": { "Req 0": false, "Req 1": false, "Req 2": false, "Req 3": false, "Req 4": false, "Req 5": false, "Req 6": false, "Req 7": false, "Req 8": false, "Req 9": false, "Req 10": false, "Req 11": false, "Req 12": false, "Req 13": false },
+        "Focus": { "Req 0": false, "Req 1": false, "Req 2": false, "Req 3": false, "Req 4": false, "Req 5": false, "Req 6": false, "Req 7": false, "Req 8": false, "Req 9": false, "Req 10": false, "Req 11": false, "Req 12": false, "Req 13": false },
+        "Hammer": { "Req 0": false, "Req 1": false, "Req 2": false, "Req 3": false, "Req 4": false, "Req 5": false, "Req 6": false, "Req 7": false, "Req 8": false, "Req 9": false, "Req 10": false, "Req 11": false, "Req 12": false, "Req 13": false },
+        "Scythe": { "Req 0": false, "Req 1": false, "Req 2": false, "Req 3": false, "Req 4": false, "Req 5": false, "Req 6": false, "Req 7": false, "Req 8": false, "Req 9": false, "Req 10": false, "Req 11": false, "Req 12": false, "Req 13": false },
+        "Shield": { "Req 0": false, "Req 1": false, "Req 2": false, "Req 3": false, "Req 4": false, "Req 5": false, "Req 6": false, "Req 7": false, "Req 8": false, "Req 9": false, "Req 10": false, "Req 11": false, "Req 12": false, "Req 13": false },
+        "Spear": { "Req 0": false, "Req 1": false, "Req 2": false, "Req 3": false, "Req 4": false, "Req 5": false, "Req 6": false, "Req 7": false, "Req 8": false, "Req 9": false, "Req 10": false, "Req 11": false, "Req 12": false, "Req 13": false },
+        "Staff": { "Req 0": false, "Req 1": false, "Req 2": false, "Req 3": false, "Req 4": false, "Req 5": false, "Req 6": false, "Req 7": false, "Req 8": false, "Req 9": false, "Req 10": false, "Req 11": false, "Req 12": false, "Req 13": false },
+        "Sword": { "Req 0": false, "Req 1": false, "Req 2": false, "Req 3": false, "Req 4": false, "Req 5": false, "Req 6": false, "Req 7": false, "Req 8": false, "Req 9": false, "Req 10": false, "Req 11": false, "Req 12": false, "Req 13": false },
+        "Wand": { "Req 0": false, "Req 1": false, "Req 2": false, "Req 3": false, "Req 4": false, "Req 5": false, "Req 6": false, "Req 7": false, "Req 8": false, "Req 9": false, "Req 10": false, "Req 11": false, "Req 12": false, "Req 13": false }
+      },
+      "Purple": {
+        "Axe": { "Req 0": true, "Req 1": true, "Req 2": true, "Req 3": true, "Req 4": true, "Req 5": true, "Req 6": true, "Req 7": true, "Req 8": true, "Req 9": true, "Req 10": true, "Req 11": true, "Req 12": true, "Req 13": true },
+        "Bow": { "Req 0": true, "Req 1": true, "Req 2": true, "Req 3": true, "Req 4": true, "Req 5": true, "Req 6": true, "Req 7": true, "Req 8": true, "Req 9": true, "Req 10": true, "Req 11": true, "Req 12": true, "Req 13": true },
+        "Dagger": { "Req 0": true, "Req 1": true, "Req 2": true, "Req 3": true, "Req 4": true, "Req 5": true, "Req 6": true, "Req 7": true, "Req 8": true, "Req 9": true, "Req 10": true, "Req 11": true, "Req 12": true, "Req 13": true },
+        "Focus": { "Req 0": true, "Req 1": true, "Req 2": true, "Req 3": true, "Req 4": true, "Req 5": true, "Req 6": true, "Req 7": true, "Req 8": true, "Req 9": true, "Req 10": true, "Req 11": true, "Req 12": true, "Req 13": true },
+        "Hammer": { "Req 0": true, "Req 1": true, "Req 2": true, "Req 3": true, "Req 4": true, "Req 5": true, "Req 6": true, "Req 7": true, "Req 8": true, "Req 9": true, "Req 10": true, "Req 11": true, "Req 12": true, "Req 13": true },
+        "Scythe": { "Req 0": true, "Req 1": true, "Req 2": true, "Req 3": true, "Req 4": true, "Req 5": true, "Req 6": true, "Req 7": true, "Req 8": true, "Req 9": true, "Req 10": true, "Req 11": true, "Req 12": true, "Req 13": true },
+        "Shield": { "Req 0": true, "Req 1": true, "Req 2": true, "Req 3": true, "Req 4": true, "Req 5": true, "Req 6": true, "Req 7": true, "Req 8": true, "Req 9": true, "Req 10": true, "Req 11": true, "Req 12": true, "Req 13": true },
+        "Spear": { "Req 0": true, "Req 1": true, "Req 2": true, "Req 3": true, "Req 4": true, "Req 5": true, "Req 6": true, "Req 7": true, "Req 8": true, "Req 9": true, "Req 10": true, "Req 11": true, "Req 12": true, "Req 13": true },
+        "Staff": { "Req 0": true, "Req 1": true, "Req 2": true, "Req 3": true, "Req 4": true, "Req 5": true, "Req 6": true, "Req 7": true, "Req 8": true, "Req 9": true, "Req 10": true, "Req 11": true, "Req 12": true, "Req 13": true },
+        "Sword": { "Req 0": true, "Req 1": true, "Req 2": true, "Req 3": true, "Req 4": true, "Req 5": true, "Req 6": true, "Req 7": true, "Req 8": true, "Req 9": true, "Req 10": true, "Req 11": true, "Req 12": true, "Req 13": true },
+        "Wand": { "Req 0": true, "Req 1": true, "Req 2": true, "Req 3": true, "Req 4": true, "Req 5": true, "Req 6": true, "Req 7": true, "Req 8": true, "Req 9": true, "Req 10": true, "Req 11": true, "Req 12": true, "Req 13": true }
+      },
+      "Gold": {
+        "Axe": { "Req 0": true, "Req 1": true, "Req 2": true, "Req 3": true, "Req 4": true, "Req 5": true, "Req 6": true, "Req 7": true, "Req 8": true, "Req 9": true, "Req 10": true, "Req 11": true, "Req 12": true, "Req 13": true },
+        "Bow": { "Req 0": true, "Req 1": true, "Req 2": true, "Req 3": true, "Req 4": true, "Req 5": true, "Req 6": true, "Req 7": true, "Req 8": true, "Req 9": true, "Req 10": true, "Req 11": true, "Req 12": true, "Req 13": true },
+        "Dagger": { "Req 0": true, "Req 1": true, "Req 2": true, "Req 3": true, "Req 4": true, "Req 5": true, "Req 6": true, "Req 7": true, "Req 8": true, "Req 9": true, "Req 10": true, "Req 11": true, "Req 12": true, "Req 13": true },
+        "Focus": { "Req 0": true, "Req 1": true, "Req 2": true, "Req 3": true, "Req 4": true, "Req 5": true, "Req 6": true, "Req 7": true, "Req 8": true, "Req 9": true, "Req 10": true, "Req 11": true, "Req 12": true, "Req 13": true },
+        "Hammer": { "Req 0": true, "Req 1": true, "Req 2": true, "Req 3": true, "Req 4": true, "Req 5": true, "Req 6": true, "Req 7": true, "Req 8": true, "Req 9": true, "Req 10": true, "Req 11": true, "Req 12": true, "Req 13": true },
+        "Scythe": { "Req 0": true, "Req 1": true, "Req 2": true, "Req 3": true, "Req 4": true, "Req 5": true, "Req 6": true, "Req 7": true, "Req 8": true, "Req 9": true, "Req 10": true, "Req 11": true, "Req 12": true, "Req 13": true },
+        "Shield": { "Req 0": true, "Req 1": true, "Req 2": true, "Req 3": true, "Req 4": true, "Req 5": true, "Req 6": true, "Req 7": true, "Req 8": true, "Req 9": true, "Req 10": true, "Req 11": true, "Req 12": true, "Req 13": true },
+        "Spear": { "Req 0": true, "Req 1": true, "Req 2": true, "Req 3": true, "Req 4": true, "Req 5": true, "Req 6": true, "Req 7": true, "Req 8": true, "Req 9": true, "Req 10": true, "Req 11": true, "Req 12": true, "Req 13": true },
+        "Staff": { "Req 0": true, "Req 1": true, "Req 2": true, "Req 3": true, "Req 4": true, "Req 5": true, "Req 6": true, "Req 7": true, "Req 8": true, "Req 9": true, "Req 10": true, "Req 11": true, "Req 12": true, "Req 13": true },
+        "Sword": { "Req 0": true, "Req 1": true, "Req 2": true, "Req 3": true, "Req 4": true, "Req 5": true, "Req 6": true, "Req 7": true, "Req 8": true, "Req 9": true, "Req 10": true, "Req 11": true, "Req 12": true, "Req 13": true },
+        "Wand": { "Req 0": true, "Req 1": true, "Req 2": true, "Req 3": true, "Req 4": true, "Req 5": true, "Req 6": true, "Req 7": true, "Req 8": true, "Req 9": true, "Req 10": true, "Req 11": true, "Req 12": true, "Req 13": true }
+      },
+      "Green": {
+        "Axe": { "Req 0": true, "Req 1": true, "Req 2": true, "Req 3": true, "Req 4": true, "Req 5": true, "Req 6": true, "Req 7": true, "Req 8": true, "Req 9": true, "Req 10": true, "Req 11": true, "Req 12": true, "Req 13": true },
+        "Bow": { "Req 0": true, "Req 1": true, "Req 2": true, "Req 3": true, "Req 4": true, "Req 5": true, "Req 6": true, "Req 7": true, "Req 8": true, "Req 9": true, "Req 10": true, "Req 11": true, "Req 12": true, "Req 13": true },
+        "Dagger": { "Req 0": true, "Req 1": true, "Req 2": true, "Req 3": true, "Req 4": true, "Req 5": true, "Req 6": true, "Req 7": true, "Req 8": true, "Req 9": true, "Req 10": true, "Req 11": true, "Req 12": true, "Req 13": true },
+        "Focus": { "Req 0": true, "Req 1": true, "Req 2": true, "Req 3": true, "Req 4": true, "Req 5": true, "Req 6": true, "Req 7": true, "Req 8": true, "Req 9": true, "Req 10": true, "Req 11": true, "Req 12": true, "Req 13": true },
+        "Hammer": { "Req 0": true, "Req 1": true, "Req 2": true, "Req 3": true, "Req 4": true, "Req 5": true, "Req 6": true, "Req 7": true, "Req 8": true, "Req 9": true, "Req 10": true, "Req 11": true, "Req 12": true, "Req 13": true },
+        "Scythe": { "Req 0": false, "Req 1": false, "Req 2": false, "Req 3": false, "Req 4": false, "Req 5": false, "Req 6": false, "Req 7": false, "Req 8": false, "Req 9": false, "Req 10": false, "Req 11": false, "Req 12": false, "Req 13": false },
+        "Shield": { "Req 0": true, "Req 1": true, "Req 2": true, "Req 3": true, "Req 4": true, "Req 5": true, "Req 6": true, "Req 7": true, "Req 8": true, "Req 9": true, "Req 10": true, "Req 11": true, "Req 12": true, "Req 13": true },
+        "Spear": { "Req 0": true, "Req 1": true, "Req 2": true, "Req 3": true, "Req 4": true, "Req 5": true, "Req 6": true, "Req 7": true, "Req 8": true, "Req 9": true, "Req 10": true, "Req 11": true, "Req 12": true, "Req 13": true },
+        "Staff": { "Req 0": true, "Req 1": true, "Req 2": true, "Req 3": true, "Req 4": true, "Req 5": true, "Req 6": true, "Req 7": true, "Req 8": true, "Req 9": true, "Req 10": true, "Req 11": true, "Req 12": true, "Req 13": true },
+        "Sword": { "Req 0": true, "Req 1": true, "Req 2": true, "Req 3": true, "Req 4": true, "Req 5": true, "Req 6": true, "Req 7": true, "Req 8": true, "Req 9": true, "Req 10": true, "Req 11": true, "Req 12": true, "Req 13": true },
+        "Wand": { "Req 0": true, "Req 1": true, "Req 2": true, "Req 3": true, "Req 4": true, "Req 5": true, "Req 6": true, "Req 7": true, "Req 8": true, "Req 9": true, "Req 10": true, "Req 11": true, "Req 12": true, "Req 13": true }
+      }
+    },
+    "Armor salvageables": { "Blue": true, "Purple": true, "Gold": true },
+    "Basic Materials": { "Bone": true, "Bolt of Cloth": true, "Chitin Fragment": true, "Feather": true, "Granite Slab": true, "Iron Ingot": true, "Pile of Glittering Dust": true, "Plant Fiber": true, "Scale": true, "Tanned Hide Square": true, "Wood Plank": true },
+    "Rare Materials": { "Fur Square": true, "Bolt of Linen": true, "Bolt of Damask": true, "Bolt of Silk": true, "Glob of Ectoplasm": true, "Steel Ingot": true, "Deldrimor Steel Ingot": true, "Monstrous Claw": true, "Monstrous Eye": true, "Monstrous Fang": true, "Ruby": true, "Sapphire": true, "Diamond": true, "Obsidian Shard": true, "Tempered Glass Vial": true, "Elonian Leather Square": true, "Vial of Ink": true, "Roll of Parchment": true, "Roll of Vellum": true, "Spiritwood Plank": true, "Amber Chunk": true, "Jadeite Shard": true, "Onyx Gemstone": true, "Lump of Charcoal": true, "Leather Square": true },
+    "Trophies": { "Margonite Gemstone": true, "Stygian Gemstone": true, "Titan Gemstone": true, "Torment Gemstone": true, "Diessa Chalice": true, "Golden Rin Relic": true, "Chunk of Drake Flesh": true, "Skale Fin": true, "Iboga Petal": true, "Destroyer Core": true, "Glacial Stone": true, "Saurian Bone": true, "Jade Bracelet": true, "Dark Remains": true, "Demonic Remains": true, "Ancient Kappa Shell": true, "Other trophies": true },
+    "Tomes": {
+      "Normal": { "Warrior Tome": false, "Ranger Tome": false, "Monk Tome": false, "Necromancer Tome": false, "Mesmer Tome": false, "Elementalist Tome": false, "Assassin Tome": false, "Ritualist Tome": false, "Paragon Tome": false, "Dervish Tome": false },
+      "Elite": { "Elite Warrior Tome": true, "Elite Ranger Tome": true, "Elite Monk Tome": true, "Elite Necromancer Tome": true, "Elite Mesmer Tome": true, "Elite Elementalist Tome": true, "Elite Assassin Tome": true, "Elite Ritualist Tome": true, "Elite Paragon Tome": true, "Elite Dervish Tome": true }
+    },
+    "Scrolls": {
+      "Blue": true,
+      "Gold": { "Passage Scroll to the Fissure of Woe": true, "Passage Scroll to the Underworld": true, "Passage Scroll to the Deep": true, "Passage Scroll to Urgozs Warren": true, "Other gold scrolls": true }
+    },
+    "Dyes": { "Black": true, "Blue": false, "Brown": false, "Gray": false, "Green": false, "Orange": false, "Pink": false, "Purple": false, "Red": false, "Silver": false, "White": true, "Yellow": false },
+    "Festival Items": { "Wintersday Gift": true, "Trick-or-Treat Bag": true, "Lunar Token": true, "Victory Token": true, "Candy Cane Shard": true, "Jade Wind Orb": true, "Wayfarer Mark": true },
+    "Quest items": { "Map pieces": false },
+    "Lockpicks": true,
+    "Keys": true,
+    "Miniatures": true
+  }
+}
