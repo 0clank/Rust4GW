@@ -163,9 +163,12 @@ Decisions by Claude can be changed by the user at any time.
 | 148 | 2026-12-23 | The test bots `farms/first_fight_*.json` are removed. This ends decision 106 | Real bots work in the game now, so they are not needed | User |
 | 149 | 2026-12-23 | Programs are in `apps/`, one folder each, and `crates/` holds only what they share. `crates/app` is now `apps/bot`, package `bot` | More programs are planned, such as a launcher and an MCP server | User |
 | 150 | 2026-12-23 | The program built from `apps/bot` is still called `rust4gw.exe` | Shortcuts and the instructions for Python bots go on working | Claude |
-| 151 | 2026-12-23 | Skills are used by rules in JSON, one file per profession. There are no combos: each skill says what it needs, and the combo point is read from the game | A fixed order breaks as soon as an attack misses, for example while blind | User |
-| 152 | 2026-12-23 | The numbers of the combo point are 1 lead, 2 off-hand, 3 dual, as an idea to be checked in the game. The log shows them, and the numbers of each skill | `LastStrike` in `GWA2_Assembly.au3` has no explanation | Claude |
-| 153 | 2026-12-23 | A bar for which no profession file has a rule is used from 1 to 8, as before | Only the assassin has a file so far | Claude |
-| 154 | 2026-12-23 | Whether a foe blocks is concluded from an attack that gave no combo point | No source is known for reading it | Claude |
-| 155 | 2026-12-23 | Skills that move the player somewhere else, and those for running, have `"use": false` | They break off the fight or lead into other groups | Claude |
-| 156 | 2026-12-23 | Python bots keep the order of their scripts | Their fights are written for certain builds | Claude |
+| 151 | 2026-12-23 | The Underworld is entered like the Fissure of Woe (decision 146), and both share `bots/missions/realm.py` | The same reasons | Claude |
+| 152 | 2026-12-23 | The quest The Four Horsemen is left out | It ends an enchantment to teleport. That needs a new command and reading the enchantments of the player. The original leaves it out for most professions | Claude |
+| 153 | 2026-12-23 | The Underworld ends when one of its first two quests cannot be taken. Other quests are skipped with a warning, and each has a time limit | The later areas most likely stay closed. The original goes on, or waits for ever. The limits are guesses from its times | Claude |
+| 154 | 2026-12-23 | Skills are used by rules in JSON, one file per profession. There are no combos: each skill says what it needs, and the combo point is read from the game | A fixed order breaks as soon as an attack misses, for example while blind | User |
+| 155 | 2026-12-23 | The numbers of the combo point are 1 lead, 2 off-hand, 3 dual, as an idea to be checked in the game. The log shows them, and the numbers of each skill | `LastStrike` in `GWA2_Assembly.au3` has no explanation | Claude |
+| 156 | 2026-12-23 | A bar for which no profession file has a rule is used from 1 to 8, as before | Only the assassin has a file so far | Claude |
+| 157 | 2026-12-23 | Whether a foe blocks is concluded from an attack that gave no combo point | No source is known for reading it | Claude |
+| 158 | 2026-12-23 | Skills that move the player somewhere else, and those for running, have `"use": false` | They break off the fight or lead into other groups | Claude |
+| 159 | 2026-12-23 | Python bots keep the order of their scripts | Their fights are written for certain builds | Claude |
