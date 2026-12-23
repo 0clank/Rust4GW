@@ -1,0 +1,18 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Spirit Slaves",
+	"category": "Farms",
+	"description": "Kills the spirit slaves in The Shattered Ravines for dust and bones, alone, in 4 rounds or until the bags are nearly full. Rides a wurm through Joko's Domain. The quest Destroy the Ungrateful Slaves must not be completed. For best results have 16 in Restoration Magic, 12 in Inspiration Magic, Herald's insignias, a rune of superior Vigor and 3 runes of Attunement.",
+	"duration": 45,
+	"max_duration": 90,
+	"free_slots": 5,
+	"start": "BONE_PALACE",
+	"mode": "hard",
+	"title": "lightbringer",
+	"player": [
+		{"profession": "ritualist", "build": "OAWjMwhM5QRAmAsiLBWMEP0krlA"}
+	],
+	"party": {"team": "none"},
+	"script": "spirit_slaves.py"
+}

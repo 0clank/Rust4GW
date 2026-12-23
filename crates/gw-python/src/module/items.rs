@@ -8,7 +8,7 @@ use gw_engine::{Exceptions, farm};
 use pyo3::prelude::*;
 
 use super::agents::Agent;
-use super::values::{AgentArgument, Callback, Item, Rarity, Seconds, weapon_set};
+use super::values::{AgentArgument, Callback, Item, Point, Rarity, Seconds, weapon_set};
 use super::{Play, with};
 
 /// Does something with the [`gw_engine::Looter`] of the run, which picks up and opens chests now, whatever the file says.
@@ -56,6 +56,12 @@ pub mod items {
     #[pyfunction]
     fn use_item(item: Item) -> PyResult<bool> {
         with(|play| gw_api::consumables::use_item(&play.session, item.0, ALL_BAGS))
+    }
+
+    /// Goes to the lever, door or anything else nearest to a point, and uses it. Raises Error if nothing is there.
+    #[pyfunction]
+    fn use_object(at: Point) -> PyResult<()> {
+        with(|play| farm::use_object(&play.session, at.0))
     }
 
     /// Changes to weapon set 1 to 4 and puts an item into it, if it is not there yet. False if the character has none. Raises

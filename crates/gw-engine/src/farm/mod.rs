@@ -13,6 +13,7 @@ pub use foes::{foes, has_condition, is_enchanted, is_hexed, middle_of_foes};
 pub use picking::{items_on_ground, open_chests, pick_up, pick_up_items};
 pub use running::{
     ThroughOptions, WayOut, aggro, approach, enter_mission, leave_outpost, run_through, run_to,
+    use_object,
 };
 pub use skills::{force_skill, use_hero_skill, use_skill, use_skill_with, use_when_recharged};
 pub use unstuck::Unstuck;
