@@ -23,6 +23,8 @@ pub enum Event {
     },
     /// An answer was sent to an NPC.
     DialogSent(DialogId),
+    /// A chest was opened with a lockpick.
+    ChestOpened,
     /// The bot waits because the user plays.
     Waiting,
     /// The bot goes on after the user played.

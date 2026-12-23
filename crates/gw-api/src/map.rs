@@ -112,6 +112,12 @@ impl<M: Memory> GameClient<M> {
         read().map_err(unreadable("the faction points"))
     }
 
+    // GWA2.au3: GetExperience
+    pub(crate) fn read_experience(&self) -> Result<u32> {
+        self.read_chain(&[0, 0x18, 0x2C, 0x740])
+            .map_err(unreadable("the experience"))
+    }
+
     // GWA2.au3: GetTitleByIndex, GetTitleProgress. The index is the ID of the title: GetNornTitle, GetAsuraTitle and others
     // GWA2_Assembly.au3: TITLE_STRUCT_TEMPLATE, CurrentPoints
     pub(crate) fn read_title_points(&self, title: TitleId) -> Result<u32> {
@@ -235,6 +241,16 @@ mod tests {
             luxon_max: 40000,
         };
         assert_eq!(FakeGame::new().client().factions(), Ok(factions));
+    }
+
+    #[test]
+    fn experience_is_that_of_the_character_and_never_made_up() {
+        let game = FakeGame::new();
+        game.set(FakeGame::WORLD + 0x740, 1_234_567);
+        assert_eq!(game.client().experience(), Ok(1_234_567));
+        game.set(FakeGame::GAME_CONTEXT + 0x2C, 0);
+        let error = game.client().experience().unwrap_err();
+        assert!(matches!(error, Error::Unreadable(what) if what.contains("the experience")));
     }
 
     #[test]

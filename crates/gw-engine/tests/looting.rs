@@ -289,6 +289,7 @@ fn chests_near_the_way_are_opened_once_and_emptied() {
         assert_eq!(ended, Ok(Ended::Done));
     }
     assert_eq!((opened(&sim), looter.opened_chests()), (1, 1));
+    assert_eq!(play.chests(), 1);
     assert_eq!(count(&sim, |c| *c == Command::OpenChest), 1);
     assert_eq!(sim.world(|world| world.gold().carried), 80);
     assert_eq!(sim.world(|world| world.carried(LOCKPICK)), 5);
@@ -326,7 +327,7 @@ fn a_chest_that_does_not_open_is_not_tried_for_ever() {
     let ended = walk(&play, &sim, &mut looter, at(2_000.0, 0.0));
     assert_eq!(ended, Ok(Ended::Done));
     assert_eq!(count(&sim, |c| *c == Command::OpenChest), 3);
-    assert_eq!(looter.opened_chests(), 0);
+    assert_eq!((looter.opened_chests(), play.chests()), (0, 0));
     assert!(play.has_message("did not open"));
 }
 

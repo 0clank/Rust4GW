@@ -25,7 +25,7 @@ A file has one JSON object for each line. `t` is the time in milliseconds since 
 | `recharges` | A skill of the party has been used and recharges |
 | `effect` | An effect on somebody of the party begins or ends |
 | `target`, `died`, `revived` | |
-| `step`, `message`, `dialog`, `user` | What the bot reports |
+| `step`, `message`, `dialog`, `chest`, `user` | What the bot reports |
 | `end` | Why the run has failed, or `null` |
 
 The party is written up to 5 times in a second, all others once. In outposts only the own party is recorded.

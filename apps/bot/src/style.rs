@@ -319,14 +319,17 @@ pub fn setting(
         .flex_none()
         .py_2()
         .flex()
+        // In a narrow window, a wide control goes below the text instead of squeezing it
+        .flex_wrap()
         .items_center()
-        .gap_4()
+        .gap_x_4()
+        .gap_y_2()
         .border_b_1()
         .border_color(rgb(LINE))
         .child(
             div()
                 .flex_1()
-                .min_w_0()
+                .min_w(px(220.))
                 .child(div().text_color(rgb(STRONG)).child(name))
                 .child(small(help)),
         )

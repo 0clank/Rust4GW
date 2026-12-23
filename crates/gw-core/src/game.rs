@@ -60,6 +60,9 @@ pub trait Game: Send {
     /// Points of the character in a title, whether or not it is shown.
     fn title_points(&self, title: TitleId) -> Result<u32>;
 
+    /// All experience of the character, also from after the last level.
+    fn experience(&self) -> Result<u32>;
+
     /// Whether the character has the last tier of a title.
     fn title_is_maxed(&self, title: TitleId) -> Result<bool>;
 

@@ -4,9 +4,6 @@
 //! Items count from the moment the bags were cleared, so that what is stored, sold, salvaged or bought before a run is neither
 //! gained nor lost. The original compares the bags after each run and after each clearing: there, what was bought counts as
 //! found, and lockpicks that were stored count as broken.
-//!
-//! Without the opened chests and the experience of the original: a bot does not report the first, and [`Game`] cannot read
-//! the second.
 // BotsHub-GUI.au3: UpdateStats, UpdateItemStats
 
 use std::time::Duration;
@@ -98,6 +95,7 @@ impl Items {
 struct Snapshot {
     items: Option<Items>,
     gold: Option<i64>,
+    experience: Option<u32>,
     titles: [Option<u32>; TITLES.len()],
 }
 
@@ -110,6 +108,7 @@ impl Snapshot {
                 .gold()
                 .ok()
                 .map(|gold| i64::from(gold.carried) + i64::from(gold.stored)),
+            experience: game.experience().ok(),
             titles: TITLES.map(|(title, _)| game.title_points(title).ok()),
         }
     }
@@ -134,6 +133,8 @@ fn items(game: &dyn Game) -> Option<Items> {
 pub struct Gains {
     found: Items,
     lockpicks_broken: u32,
+    chests: u32,
+    experience: u32,
     /// Found and earned, less what was spent.
     gold: i64,
     titles: [u32; TITLES.len()],
@@ -154,6 +155,8 @@ impl Gains {
         self.add_found(&Items::default(), &other.found);
         self.lockpicks_broken += other.lockpicks_broken;
         self.gold += other.gold;
+        self.chests += other.chests;
+        self.experience += other.experience;
         for (sum, points) in self.titles.iter_mut().zip(other.titles) {
             *sum += points;
         }
@@ -218,6 +221,7 @@ impl Counter {
                 }
                 (self.has_steps, self.is_clearing) = (true, false);
             }
+            Event::ChestOpened => self.gains.chests += 1,
             _ => {}
         }
     }
@@ -256,6 +260,9 @@ impl Counter {
         }
         if let (Some(before), Some(after)) = (self.start.gold, end.gold) {
             self.gains.gold = after - before;
+        }
+        if let (Some(before), Some(after)) = (self.start.experience, end.experience) {
+            self.gains.experience = after.saturating_sub(before);
         }
         let titles = self.start.titles.iter().zip(end.titles);
         for (gained, titles) in self.gains.titles.iter_mut().zip(titles) {
@@ -322,6 +329,8 @@ impl Stats {
         let count = |name, count: u32| (count > 0).then(|| (name, number(count.into())));
         let mut items = Vec::new();
         items.extend((gains.gold != 0).then(|| ("Gold", number(gains.gold))));
+        items.extend(count("Experience", gains.experience));
+        items.extend(count("Chests opened", gains.chests));
         items.extend(count("Gold items", gains.found.gold));
         items.extend(count("Green items", gains.found.green));
         for ((model, name), found) in KINDS.into_iter().zip(gains.found.kinds) {
