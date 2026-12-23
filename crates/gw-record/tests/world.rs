@@ -1132,6 +1132,23 @@ fn heights_are_kept_when_an_older_file_has_none() {
     assert!(!heights().contains("30"));
 }
 
+/// The game does not sort the links.
+#[test]
+fn ground_that_is_known_already_is_not_new() {
+    let home = Home::new("same-ground");
+    let folder = home.0.join("logs/ground");
+    fs::create_dir_all(&folder).unwrap();
+    let file = r#"{"format":"Rust4GW ground","version":1,"id":239,"name":"Wajjun Bazaar",
+        "pieces":[[0,[200,0,9],[100,0,9]],[0,[100,0,9],[50,0,9]],[0,[50,0,9],[0,0,9]]],
+        "links":[[1,2],[0,1]],"exits":[],
+        "heights":[{"columns":2,"all":[1,2,3,4]},{"columns":2,"all":[1,2,3,4]},{"columns":2,"all":[1,2,3,4]}]}"#;
+    fs::write(folder.join("239 Wajjun Bazaar.json"), file).unwrap();
+    let first = home.add(1, ARRIVED).to_string();
+    assert!(first.contains("new ground"), "{first}");
+    let second = home.add(2, ARRIVED).to_string();
+    assert!(!second.contains("new ground"), "{second}");
+}
+
 /// The next bot begins where the last one was stopped, and leaves at once.
 #[test]
 fn the_last_moment_of_a_stay_is_no_second_visit() {

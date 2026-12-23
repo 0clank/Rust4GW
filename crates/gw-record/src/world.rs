@@ -561,12 +561,19 @@ impl World {
             Some((ground, _)) => Some(ground),
             None => old.filter(|_| known.is_none()),
         };
+        // The database has the links in another order than the game
+        let sorted = |ground: &Ground| {
+            let mut links = ground.links.clone();
+            links.sort_unstable();
+            links
+        };
         // A file from before there were heights says nothing new
-        let is_new = |new: &&Ground| match &known {
-            Some(known) if new.heights.is_empty() => {
-                (&new.pieces, &new.links, &new.exits) != (&known.pieces, &known.links, &known.exits)
-            }
-            known => known.as_ref() != Some(*new),
+        let is_new = |new: &&Ground| {
+            known.as_ref().is_none_or(|known| {
+                (&new.pieces, sorted(new), &new.exits)
+                    != (&known.pieces, sorted(known), &known.exits)
+                    || (!new.heights.is_empty() && new.heights != known.heights)
+            })
         };
         if let Some(ground) = new.filter(is_new) {
             maps::write_ground(&self.db, map, name, ground).said()?;
@@ -658,9 +665,10 @@ impl World {
             if !ground && !self.changed_maps.contains(id) {
                 continue;
             }
+            let known = gw_data::maps::display_name(MapId(*id));
             added.maps.push(format!(
                 "{} ({id}): before {}, then {}{}",
-                map.name.as_deref().unwrap_or("?"),
+                map.name.as_deref().or(known).unwrap_or("?"),
                 foes(self.before.get(id)),
                 foes(Some(map)),
                 if ground { ", new ground" } else { "" }
