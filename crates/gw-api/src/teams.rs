@@ -22,7 +22,7 @@ mod area {
 }
 
 /// More than any party has.
-const MAX_LIMIT: u32 = 100;
+pub(crate) const MAX_LIMIT: u32 = 100;
 
 impl<M: Memory> GameClient<M> {
     // Utils-Party.au3: MapPartySize

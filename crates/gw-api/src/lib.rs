@@ -27,6 +27,7 @@ pub mod trade;
 pub mod travel;
 pub mod vanquish;
 mod wait;
+pub mod world_map;
 
 #[cfg(test)]
 mod testing;

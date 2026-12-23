@@ -180,6 +180,16 @@ pub mod travel {
         })
     }
 
+    /// Walks straight through an exit, wherever it leads, and gives the ID of the map behind it. The player should be close to it
+    /// already.
+    #[pyfunction]
+    fn take_exit(at: Point) -> PyResult<u32> {
+        with(|play| {
+            forget_ground(play);
+            Ok(gw_api::travel::take_exit(&play.session, at.0)?.0)
+        })
+    }
+
     /// Gives up and goes back to the outpost the party came from: the `start` of the JSON file if left out.
     #[pyfunction]
     #[pyo3(signature = (outpost = None))]

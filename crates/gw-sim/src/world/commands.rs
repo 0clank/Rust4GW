@@ -176,6 +176,9 @@ impl World {
                 let is_it = |to: &Map| to.id == map && to.instance == Instance::Outpost;
                 let to = self.maps.iter().position(is_it);
                 let to = to.ok_or("there is no such outpost to travel to")?;
+                if self.is_locked(map) {
+                    return Err("the outpost is not unlocked");
+                }
                 self.district = ExactDistrict {
                     region,
                     number: number.max(1),

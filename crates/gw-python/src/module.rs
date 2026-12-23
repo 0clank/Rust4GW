@@ -6,13 +6,16 @@
 mod agents;
 mod items;
 mod moves;
+pub mod notes;
 mod party;
 mod places;
 mod quests;
 mod skills;
 mod values;
+mod world;
 
 use std::cell::{Cell, RefCell};
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
@@ -84,6 +87,8 @@ pub struct Play {
     /// The outpost to go back to. `None`: the run began where the player stood, and ends where the script does.
     pub start: Cell<Option<MapId>>,
     pub districts: Districts,
+    /// The folder with what scripts have learned.
+    notes: PathBuf,
     /// Defaults for fights.
     fight: Fight,
     began: Duration,
@@ -112,10 +117,12 @@ impl Play {
         bot: &Bot,
         variant: Option<String>,
         setup: &Setup,
+        notes: PathBuf,
     ) -> Self {
         Self {
             start: Cell::new(setup.start),
             districts: setup.districts,
+            notes,
             fight: bot.fight,
             began: session.now(),
             limit: bot.max_duration,
@@ -278,11 +285,13 @@ pub mod gw {
         agents::{Agent, agents},
         items::items,
         moves::{Ended, fight, moves},
+        notes::notes,
         party::{Hero, party},
         places::{map, npc, travel},
         quests::quests,
         skills::{Slot, skills},
         values::Position,
+        world::{Area, world},
     };
 
     #[pymodule_export]

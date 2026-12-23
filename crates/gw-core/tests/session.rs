@@ -121,6 +121,21 @@ impl Game for Clockwork {
     fn title_points(&self, _: TitleId) -> Result<u32> {
         unused()
     }
+    fn title_is_maxed(&self, _: TitleId) -> Result<bool> {
+        unused()
+    }
+    fn area(&self, _: MapId) -> Result<AreaInfo> {
+        unused()
+    }
+    fn completion(&self, _: Completion) -> Result<MapSet> {
+        unused()
+    }
+    fn explored(&self) -> Result<Explored> {
+        unused()
+    }
+    fn map_edges(&self) -> Result<MapEdges> {
+        unused()
+    }
     fn factions(&self) -> Result<Factions> {
         unused()
     }

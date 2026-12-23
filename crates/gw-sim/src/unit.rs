@@ -184,6 +184,7 @@ impl Unit {
 
     pub fn foe(id: AgentId, foe: Foe) -> Self {
         let mut agent = Agent::new(id, AgentKind::Living, Allegiance::Foe, foe.position);
+        agent.primary = foe.profession;
         agent.model = foe.model;
         agent.plane = foe.plane;
         agent.level = 20;
