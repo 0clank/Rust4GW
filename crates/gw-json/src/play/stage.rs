@@ -25,6 +25,8 @@ pub(crate) struct Stage<'a> {
     pub previous: Option<Action>,
     /// The time a run began and may take. `None`: only its actions have limits.
     pub limit: Option<(Duration, Duration)>,
+    /// Pieces that the bot has bought. `None` if it did not try to.
+    pub bought: Option<u32>,
     /// `None` for a bot.
     pub step: Option<StepStage<'a>>,
     walker: Option<(MapState, Walker)>,
@@ -73,6 +75,7 @@ impl<'a> Stage<'a> {
             places: Places::default(),
             previous: None,
             limit: None,
+            bought: None,
             step: None,
             walker: None,
             looter: Some(supplies.looter),
