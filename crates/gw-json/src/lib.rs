@@ -25,7 +25,7 @@ pub use check::{File, read_file, read_text};
 pub use clearing::{ItemChoices, dry_run};
 pub use format::{Action, ActionKind, Bot, Content, Fight, Step};
 pub use mistake::Mistake;
-pub use play::JsonBot;
 pub use play::party::Places;
+pub use play::{JsonBot, step_name};
 pub use progress::{Progress, ProgressFile};
 pub use setup::{Allowed, Choices, Setup};

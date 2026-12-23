@@ -8,6 +8,7 @@ use gw_core::{Level, Profession};
 
 use crate::bots::BotState;
 use crate::hub::Status;
+use crate::log::Kind;
 
 // Slate blue with the brass of the title tracks in the game. Brass is for what is chosen or pressed next, nothing else
 pub const BACK: u32 = 0x1a1e29;
@@ -27,7 +28,8 @@ pub const ELITE: u32 = 0xf2c94c;
 const DISABLED: u32 = 0x757e95;
 pub const FOCUS: u32 = 0x8fbcff;
 
-const BLUE: u32 = 0x8fbcff;
+pub const BLUE: u32 = 0x8fbcff;
+const VIOLET: u32 = 0xc3a6ee;
 pub const GREEN: u32 = 0x7fd19b;
 pub const AMBER: u32 = 0xf5a867;
 pub const RED: u32 = 0xf5918c;
@@ -54,12 +56,17 @@ pub fn bot_label(state: BotState) -> Option<(&'static str, u32)> {
 }
 
 /// The word in front of a log line, so that the colour is not needed to notice a problem.
-pub fn level(level: Level) -> (&'static str, u32) {
-    match level {
-        Level::Debug => ("", MUTED),
-        Level::Info => ("", TEXT),
-        Level::Warning => ("Warning", AMBER),
-        Level::Error => ("Error", RED),
+pub fn log_kind(kind: Kind) -> (&'static str, u32) {
+    match kind {
+        Kind::Message(Level::Debug) => ("", DISABLED),
+        Kind::Message(Level::Info) => ("", TEXT),
+        Kind::Message(Level::Warning) => ("Warning", AMBER),
+        Kind::Message(Level::Error) => ("Error", RED),
+        Kind::Begin => ("", STRONG),
+        Kind::Step => ("", BLUE),
+        Kind::Answer => ("", VIOLET),
+        Kind::Turn | Kind::Stopped => ("", AMBER),
+        Kind::Finished => ("", GREEN),
     }
 }
 

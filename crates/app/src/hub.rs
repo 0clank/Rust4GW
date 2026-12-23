@@ -14,12 +14,13 @@ use gw_json::{Allowed, Campaign, Choices, ItemChoices, Progress, ProgressFile, t
 
 use crate::bots::{BotFile, BotState, Found};
 use crate::builds::Builds;
-use crate::log::Log;
+use crate::log::{Kind, Log};
 use crate::player::Player;
 use crate::runlog;
 use crate::settings::{
     self, CampaignSettings, DistrictChoice, GameChoice, ModeChoice, Settings, Side,
 };
+use crate::steps::{Plan, Walk};
 use crate::wiki::{Fetch, Skills};
 use crate::worker::{CampaignJob, Job, Message, News, SharedClients, Workers};
 
@@ -75,9 +76,18 @@ pub struct Client {
     pub character: Option<String>,
     pub log: Log,
     run: Option<Run>,
+    /// The steps of the run, or of the last one.
+    played: Option<Played>,
     /// How the last run ended.
     last: Option<(String, Result<()>)>,
     is_closed: bool,
+}
+
+/// How far a bot came.
+struct Played {
+    path: PathBuf,
+    variant: Option<String>,
+    walk: Walk,
 }
 
 struct Run {
@@ -90,7 +100,6 @@ struct Run {
     is_last: bool,
     control: Control,
     began: bool,
-    step: Option<(usize, usize)>,
     /// The bot noticed that the user plays.
     waits: bool,
     /// The first one seen while it runs. The one in the list can be from long before.
@@ -152,6 +161,7 @@ impl Client {
             character: info.character,
             log: Log::default(),
             run: None,
+            played: None,
             last: None,
             is_closed: false,
         }
@@ -190,8 +200,8 @@ impl Client {
     /// One line that explains the status.
     pub fn details(&self) -> String {
         if let Some(run) = &self.run {
-            let step = match run.step {
-                Some((number, total)) => format!(", step {number} of {total}"),
+            let step = match self.step() {
+                Some((number, total, name)) => format!(", step {number} of {total}: {name}"),
                 None => String::new(),
             };
             let number = match run.number {
@@ -212,9 +222,15 @@ impl Client {
         }
     }
 
+    /// The one a running bot is at: number, how many there are, and name.
+    fn step(&self) -> Option<(usize, usize, String)> {
+        self.run.as_ref()?;
+        self.played.as_ref()?.walk.now()
+    }
+
     /// How much of the run is done, from 0 to 1. `None` if the bot does not say.
     pub fn progress(&self) -> Option<f32> {
-        let (number, total) = self.run.as_ref()?.step?;
+        let (number, total, _) = self.step()?;
         // The step with this number is only beginning
         (total > 0).then(|| number.saturating_sub(1) as f32 / total as f32)
     }
@@ -257,7 +273,10 @@ impl Client {
     }
 
     fn show_items(&mut self, lines: Result<Vec<String>>) {
-        let mut add = |level, text: String| self.log.add(Duration::ZERO, level, text);
+        let mut add = |level, text: String| {
+            let kind = Kind::Message(level);
+            self.log.add(Duration::ZERO, kind, text);
+        };
         match lines {
             Ok(lines) => {
                 let title = "If the bags were too full for a run now. Nothing was changed:";
@@ -295,29 +314,31 @@ impl Client {
     fn hear(&mut self, at: Duration, news: News) -> Option<Next> {
         let run = self.run.as_mut()?;
         let mut next = None;
-        let (level, text) = match news {
+        let (kind, text) = match news {
             News::Began => {
                 run.began = true;
-                (Level::Info, format!("{} begins", run.bot))
+                (Kind::Begin, format!("{} begins", run.bot))
             }
             News::Reported(event) => match event {
-                Event::Message { level, text } => (level, text),
+                Event::Message { level, text } => (Kind::Message(level), text),
                 Event::Step {
                     number,
                     total,
                     name,
                 } => {
-                    run.step = Some((number, total));
-                    (Level::Info, format!("Step {number} of {total}: {name}"))
+                    if let Some(played) = &mut self.played {
+                        played.walk.begin(number, total, &name, at);
+                    }
+                    (Kind::Step, format!("Step {number} of {total}: {name}"))
                 }
-                Event::DialogSent(id) => (Level::Info, format!("Answered 0x{:X}", id.0)),
+                Event::DialogSent(id) => (Kind::Answer, format!("Answered 0x{:X}", id.0)),
                 Event::Waiting => {
                     run.waits = true;
-                    (Level::Info, "Your turn: the bot waits".into())
+                    (Kind::Turn, "Your turn: the bot waits".into())
                 }
                 Event::GoingOn => {
                     run.waits = false;
-                    (Level::Info, "The bot goes on".into())
+                    (Kind::Turn, "The bot goes on".into())
                 }
             },
             News::Ended { result, can_repeat } => {
@@ -342,16 +363,22 @@ impl Client {
                     });
                 }
                 let line = match &result {
-                    Ok(()) => (Level::Info, format!("{bot} finished")),
-                    Err(Error::Stopped) => (Level::Info, format!("{bot} stopped")),
-                    Err(error) => (Level::Error, format!("{bot} failed: {error}")),
+                    Ok(()) => (Kind::Finished, format!("{bot} finished")),
+                    Err(Error::Stopped) => (Kind::Stopped, format!("{bot} stopped")),
+                    Err(error) => (
+                        Kind::Message(Level::Error),
+                        format!("{bot} failed: {error}"),
+                    ),
                 };
+                if let Some(played) = self.played.as_mut().filter(|_| result.is_ok()) {
+                    played.walk.finish(at);
+                }
                 self.last = Some((bot, result));
                 self.run = None;
                 line
             }
         };
-        self.log.add(at, level, text);
+        self.log.add(at, kind, text);
         next
     }
 }
@@ -859,6 +886,45 @@ impl Hub {
         steps.iter().map(row).collect()
     }
 
+    /// The bot whose steps are shown: the one that plays on the selected client, otherwise the selected one.
+    pub fn stepping(&self) -> Option<&BotFile> {
+        let playing = self.client().and_then(|client| client.run.as_ref());
+        match playing {
+            Some(run) => self.bots().iter().find(|bot| bot.path == run.path),
+            None => self.bot(),
+        }
+    }
+
+    /// Its steps, with those done if it played last on the selected client. `None` for the campaign that is selected,
+    /// which has [`Hub::steps`].
+    pub fn walk(&self) -> Option<Walk> {
+        let bot = self.stepping()?;
+        let is_selected = self.bot().is_some_and(|selected| selected.path == bot.path);
+        if bot.campaign.is_some() && is_selected {
+            return None;
+        }
+        let client = self.client();
+        let is_running = client.is_some_and(Client::is_running);
+        let variant = self.variant_of(&bot.path);
+        let played = client.and_then(|client| client.played.as_ref());
+        let played = played.filter(|played| {
+            is_running || (played.path == bot.path && played.variant.as_deref() == variant)
+        });
+        Some(match played {
+            Some(played) => played.walk.clone(),
+            None => Walk::new(self.plan_of(&bot.path, variant)),
+        })
+    }
+
+    fn plan_of(&self, bot: &Path, variant: Option<&str>) -> Plan {
+        let Some(bot) = self.bots().iter().find(|one| one.path == bot) else {
+            return Plan::default();
+        };
+        let place = variant.and_then(|variant| bot.variants.iter().position(|one| one == variant));
+        let plan = bot.plans.get(place.map_or(0, |place| place + 1));
+        plan.cloned().unwrap_or_default()
+    }
+
     /// How the selected campaign is played.
     fn campaign_settings(&self) -> CampaignSettings {
         let campaign = self.bot().and_then(|bot| bot.campaign.as_ref());
@@ -1043,9 +1109,19 @@ impl Hub {
             control: control.clone(),
             is_repeat: next.number > 1,
         };
+        let plan = self.plan_of(&next.path, next.variant.as_deref());
         let Some(client) = self.client_mut(id) else {
             return;
         };
+        let is_same = |played: &Played| played.path == next.path && played.variant == next.variant;
+        client.played = Some(Played {
+            walk: match client.played.take().filter(is_same) {
+                Some(played) if next.number > 1 => played.walk.again(),
+                _ => Walk::new(plan),
+            },
+            path: next.path.clone(),
+            variant: next.variant.clone(),
+        });
         client.run = Some(Run {
             bot: next.bot,
             path: next.path,
@@ -1054,7 +1130,6 @@ impl Hub {
             is_last: false,
             control,
             began: false,
-            step: None,
             waits: false,
             character: None,
             lost_character: false,
