@@ -1,12 +1,14 @@
 //! What the actions need to know of the run they are part of. Bots and campaign steps share it.
 
 use std::collections::HashSet;
+use std::sync::Arc;
 use std::time::Duration;
 
 use gw_api::consumables::Consumables;
 use gw_api::travel::Districts;
 use gw_core::{DialogId, Error, Instance, MapId, MapState, ModelId, Result, Session};
 use gw_engine::cinematics::wait_loaded;
+use gw_engine::tactics::RuleBook;
 use gw_engine::{Ended, Looter, Sweep, Walker};
 
 use super::party::{PartyPlan, Places};
@@ -33,12 +35,14 @@ pub(crate) struct Stage<'a> {
     /// Here while there is no walker, which has it otherwise.
     looter: Option<Looter>,
     pub consumables: Consumables,
+    pub skill_rules: Option<Arc<RuleBook>>,
 }
 
 /// What picks up and uses items in a run.
 pub(crate) struct Supplies {
     pub looter: Looter,
     pub consumables: Consumables,
+    pub skill_rules: Option<Arc<RuleBook>>,
 }
 
 /// What is only there in a campaign step.
@@ -80,6 +84,7 @@ impl<'a> Stage<'a> {
             walker: None,
             looter: Some(supplies.looter),
             consumables: supplies.consumables,
+            skill_rules: supplies.skill_rules,
         }
     }
 
@@ -90,6 +95,7 @@ impl<'a> Stage<'a> {
         if !self.walker.as_ref().is_some_and(|(of, _)| *of == map) {
             self.forget_map();
             let mut walker = Walker::start(self.session)?;
+            walker.set_rules(self.skill_rules.clone());
             if let Some(looter) = self.looter.take() {
                 walker.set_looter(looter);
             }
