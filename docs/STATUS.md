@@ -108,6 +108,8 @@ Ported as it is, unless noted.
   is.
 - `CoF.au3`, assassin: if Shadow Form is ready but Deadly Paradox is not, nothing else is renewed. Ported as it is.
 - A run of `JadeBrotherhood.au3` that reaches its time limit counts as a success.
+- `$SKILL_STRUCT_TEMPLATE` (`GWA2_Assembly.au3`) is 172 bytes long, but skills are 164 bytes apart. The original uses nothing behind
+  the field that is too long. **Not ported as it is**, see decision 159.
 - `unflag` in campaign steps ignores `heroes` and calls everyone back (D3).
 
 ## For the user to confirm
@@ -308,6 +310,12 @@ For phase 4:
 - Raptors: whether they come together, whether the boss shows the attack stance, which NPC gives the Asura blessing.
 - Cathedral of Flames: where the player stands after resigning. If that is more than 1500 from Gron, every run goes in twice.
 - Entering Nexus Challenge and Sunspear Armor: outpost and mission share one map ID, which `gw-sim` cannot show.
+
+For recordings (`recordings.md`), not tried in the game yet:
+
+- How long one look takes. `record run` prints the longest. It should stay far below 200 ms.
+- Whether skills of foes and heroes show up in `casts`, and whether agents have the same numbers in all clients of a party.
+- Whether `record skills` finds the scaling, and whether it fits the descriptions of a few skills.
 
 ## Open questions
 

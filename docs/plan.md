@@ -120,6 +120,7 @@ Rust4GW/
     gw-engine/
     gw-json/
     gw-python/
+    gw-record/     recordings of runs, and the skill file
     gw-sim/        simulated game, for tests and the window
   bots/
     campaign/      JSON
