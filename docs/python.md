@@ -62,6 +62,7 @@ def run(gw):
   faction points have to be handed in, or when the bags had to be cleared in another town. `bots/farms/zodiac.py` is an example.
 - Each run starts the script anew. Nothing is kept from the last one, except what it saves with `gw.notes`.
 - Consumables of `use` are used and renewed by the functions of `gw.move` and `gw.fight`, outside of outposts.
+  So are Heroes' Trifectas, feasts and scouting items that the user permits in the settings: the script need not ask for them.
 - What the script prints goes to the log.
 
 ## Rules
