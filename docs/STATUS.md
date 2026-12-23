@@ -29,8 +29,8 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 | P3 Quests, additions to the format, Jade Brotherhood, Kournans, Deldrimor, Tunnels, Voltaic, buyers | merged, not tried in the game | `main` | |
 | P4 Corsairs, Skrees, Kappa, Vaettirs | merged, not tried in the game | `main` | |
 | P5 `/stuck`, title points, Raptors, Feathers, Cathedral of Flames | merged, not tried in the game | `main` | |
-| P6 Area search, Auto Vanquish, Auto Explore | running | | |
-| P7 Pongmei, WarSupplyKeiran, SpiritSlaves | running | | |
+| P6 Area search, Auto Vanquish, Auto Explore | merged, not tried in the game | `main` | |
+| P7 Pongmei, WarSupplyKeiran, SpiritSlaves | merged, not tried in the game | `main` | |
 | P1 Python module, farm Minotaurs | merged, not tried in the game or on Windows | `main` | |
 
 ## Gates
@@ -90,6 +90,11 @@ Ported as it is, unless noted.
 - `Feathers.au3`: with no sensali left it walks towards the point 0, 0. Ours goes on instead.
 - `Feathers.au3`: after the 8th try of Eremite's Attack it leaves without picking up loot, even if that try worked. Ported as it is.
 - `Raptors.au3`: if all foes are hexed it can look for a target forever. Ours has a limit.
+- `WarSupplyKeiran.au3`: since 9fb6ea8 important foes are looked for in the whole compass range, and one out of fight range can
+  make the bot stand still for up to 3 minutes. **Not ported as it is:** ours looks only within fight range, as before.
+- `SpiritSlaves.au3`: after 60 s dead it travels to the outpost but still takes the setup as done.
+- `AutoSweep.au3`: a foe that could not be reached once is ignored for the whole pass, even if it comes and attacks. Ported as it
+  is.
 - `CoF.au3`, assassin: if Shadow Form is ready but Deadly Paradox is not, nothing else is renewed. Ported as it is.
 - A run of `JadeBrotherhood.au3` that reaches its time limit counts as a success.
 - `unflag` in campaign steps ignores `heroes` and calls everyone back (D3).
@@ -247,6 +252,11 @@ For phase 4:
 - Buying from traders: try it with a small `amount` and `gold` first.
 - Quest states, abandoning and taking a quest again, dungeon doors and keys, the other part of Slavers' Exile.
 - Vaettirs: Arcane Echo turning into another skill, getting free with Heart of Shadow, the dialog of the Norn.
+- Auto Vanquish and Auto Explore: large maps with several levels, narrow doors, going on after a shrine, how long an area takes.
+  Try Auto Explore in a town first, then Auto Vanquish in a small area.
+- Pongmei: whether the build survives. Real chests up to 5000 away, also for Skale Fins and Skrees, which now look that far too.
+- Keiran: equipping the bow, the two dialogs, finding Miku and moving behind her.
+- Spirit Slaves: **whether the wurm can be entered** (least certain), its slot 5, when the slaves come together.
 - `/stuck`: whether it frees the player. Title points: whether the offsets are right.
 - Raptors: whether they come together, whether the boss shows the attack stance, which NPC gives the Asura blessing.
 - Cathedral of Flames: where the player stands after resigning. If that is more than 1500 from Gron, every run goes in twice.
