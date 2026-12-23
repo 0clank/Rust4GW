@@ -169,6 +169,15 @@ struct WorldFacts {
     offset: Option<usize>,
 }
 
+#[derive(Deserialize, JsonSchema)]
+struct WorldSql {
+    /// One or more statements in the SQL of SQLite, or ".schema" for all tables with their notes, or ".schema foe" for one.
+    sql: String,
+    /// true if it may change something. Only when the user asked for that. All of it is done, or nothing.
+    change: Option<bool>,
+    offset: Option<usize>,
+}
+
 #[tool_router]
 impl Server {
     pub fn new(home: &Path) -> Self {
@@ -306,7 +315,7 @@ impl Server {
 
     #[tool(
         description = "What all recorded runs together tell about maps, NPCs and foes: where NPCs stand, what they say and sell, where foes stand and walk, health, \
-        attack times, speeds, skills and weaknesses, and what armor, weapons, mods and runes give, and what skills do. Without arguments, an overview. Use this instead of reading the files in world"
+        attack times, speeds, skills and weaknesses, and what armor, weapons, mods and runes give, and what skills do. Without arguments, an overview. For anything else, use world_sql"
     )]
     fn world_facts(&self, Parameters(it): Parameters<WorldFacts>) -> Answer {
         let question = Question {
@@ -319,6 +328,16 @@ impl Server {
             hard: it.hard,
         };
         part(&world::facts(&self.home, &question)?, it.offset)
+    }
+
+    #[tool(
+        description = "Ask the database world/world.db anything with SQL: foes, areas, maps with their ground, recorded numbers and \
+        places, skills with their effects, gear and NPCs. Read the tables with .schema first. What was recorded is in the tables \
+        seen_, spawn, visit and npc, and is written by recordings only"
+    )]
+    fn world_sql(&self, Parameters(it): Parameters<WorldSql>) -> Answer {
+        let answer = world::sql(&self.home, &it.sql, it.change.unwrap_or(false))?;
+        part(&answer, it.offset)
     }
 
     #[tool(

@@ -4,7 +4,6 @@
 //! Names are those of AutoIt without `$ID_`: `$ID_MOUNT_QINKAI` is `MOUNT_QINKAI`. An unknown name gives `None`.
 
 pub mod cartography;
-pub mod gears;
 mod generated;
 pub mod heroes;
 pub mod item_kinds;

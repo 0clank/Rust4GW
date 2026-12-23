@@ -29,18 +29,22 @@ mcp facts --npc NAME [--map MAP]
 mcp facts --gear NAME
 mcp facts --skill NAME
 mcp facts --against WORD
+mcp sql TEXT [--change] [FOLDER]
 
   serve        the MCP server, for an AI program to start. FOLDER is that of Rust4GW, with bots, data and logs in it.
                The current one if you do not say
   record       records until you press Ctrl+C, or for N minutes. 120 if you do not say
   skills       saves all skills of the game to data/skills.json
-  world        adds all recordings to the files about maps, foes and NPCs in the folder world, and shows what is known and what is
+  world        adds all recordings to the database world/world.db, and shows what is known and what is
                missing. FOLDER as above. The game is not needed. With --again it forgets what it knew from recordings and
                reads all of them again, for after an update
-  facts        shows only what is asked for from the folder world: a map or a foe, by a part of the name or by the number.
+  facts        shows only what is asked for from the database: a map or a foe, by a part of the name or by the number.
                Without any of them, an overview. With --npc, NPCs with this name, or who sell something with it. With --gear, what armor, a weapon, a mod, a rune or an insignia gives.
                With --skill, what a skill does. With --against, the skills that are strong against something, such as fire or burning.
                The game is not needed
+  sql          asks the database world/world.db anything, in the SQL of SQLite. TEXT can be \".schema\" for all tables with
+               their notes, or \".schema foe\" for one. Only with --change it can change something, and then all of TEXT or
+               nothing is done
   CLIENT       process ID of the game client, needed if several are running";
 
 /// What to do.
@@ -51,6 +55,8 @@ enum Task {
     /// Whether to read all recordings again.
     World(PathBuf, bool),
     Facts(PathBuf, Question),
+    /// Whether it may change something.
+    Sql(PathBuf, String, bool),
 }
 
 struct Options {
@@ -71,6 +77,18 @@ fn task(mut arguments: impl Iterator<Item = String>) -> Option<Task> {
     }
     if name == "facts" {
         return facts_task(arguments);
+    }
+    if name == "sql" {
+        let mut arguments: Vec<_> = arguments.collect();
+        let change = arguments.iter().position(|argument| argument == "--change");
+        let is_change = change.map(|place| arguments.remove(place)).is_some();
+        let mut arguments = arguments.into_iter();
+        let text = arguments.next()?;
+        let folder = PathBuf::from(arguments.next().unwrap_or(".".into()));
+        return arguments
+            .next()
+            .is_none()
+            .then_some(Task::Sql(folder, text, is_change));
     }
     if name == "serve" {
         let folder = PathBuf::from(arguments.next().unwrap_or(".".into()));
@@ -128,6 +146,9 @@ fn main() -> ExitCode {
         Task::Record(options) => record(&options),
         Task::Skills(options) => save_skills(&options),
         Task::Facts(folder, question) => world::facts(&folder, &question)
+            .map(|text| println!("{text}"))
+            .map_err(Error::Failed),
+        Task::Sql(folder, text, is_change) => world::sql(&folder, &text, is_change)
             .map(|text| println!("{text}"))
             .map_err(Error::Failed),
         Task::World(folder, is_again) => gather(&folder, is_again).map_err(Error::Failed),
