@@ -3,7 +3,7 @@
 	"version": 1,
 	"name": "Drazach Thicket",
 	"category": "Vanquish",
-	"description": "Vanquishes Drazach Thicket for Kurzick points, as a shorter alternative to Ferndale. Needs a full hero team that clears hard mode easily. Your own build should work when its skills are simply used from 1 to 8, without combos. Now and then a few foes are missed, and the run counts as failed.",
+	"description": "Vanquishes Drazach Thicket for Kurzick points, as a shorter alternative to Ferndale. Needs a full hero team that clears hard mode easily. Your skills are used by the rules in the folder skills. Now and then a few foes are missed, and the run counts as failed.",
 	"duration": 30,
 	"max_duration": 60,
 	"free_slots": 10,

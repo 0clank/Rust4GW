@@ -39,7 +39,7 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 | P13 Froggy | merged, not tried in the game | `main` | |
 | P14 Shards of Orr | merged, not tried in the game | `main` | |
 | P15 Fissure of Woe | merged, not tried in the game | `main` | |
-| S1 Fighting by rules of the skills (`skill-rules.md`), all assassin skills | not tried in the game | `claude/project-thread-dxoclm` | |
+| S1 Fighting by rules of the skills (`skill-rules.md`), all ten professions with healing | assassin works in the game (user, 2026-12-23), the others not tried | `claude/project-thread-dxoclm` | |
 | P16 Underworld, without The Four Horsemen | merged, not tried in the game | `main` | |
 | P17 Siege Golems, Spirit Slaves with an assassin, Missing Daughter | merged, not tried in the game | `main` | |
 | P18 Varajar Berserkers, Warden, Focus of Hanaku | merged, not tried in the game | `main` | |
@@ -286,6 +286,8 @@ For phase 4:
   whether the maximum energy is right after changing weapons.
 - Rules for skills: whether the combo point of a foe is read right (1 lead, 2 off-hand, 3 dual), how soon after a hit it shows, whether
   blind stops the attacks, and what the combo numbers of the skills mean. The log with details shows all of it.
+- Healing by rules: whether health, hexes and conditions of heroes are read right, whether spells reach them, and whether ashes of item
+  spells are recognized (weapon type 0). Whether corpses and spirits are counted right.
 - Ministerial Commendations: whether dialog 0x84 enters the mission and Miku has the agent ID 58, when the foes turn hostile, and
   whether the build survives.
 - Froggy: whether the straight ways work, also after a wipe, whether the door opens and which type the boss key has, whether the
