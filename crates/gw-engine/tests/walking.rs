@@ -103,6 +103,19 @@ fn walking_fails_when_the_player_dies() {
 }
 
 #[test]
+fn a_dead_player_who_is_revived_slowly_is_not_stuck() {
+    // Longer than the 1.5 s in which it notices being stuck, and the 20 s it then tries to get free
+    let slow = SimSkill::revive(791).activation(ms(40_000));
+    let sim = scenario(field())
+        .hero(HeroId(3), Character::new().skill(slow))
+        .at(ms(2_000), |world| world.kill_player())
+        .start();
+    let ended = walk_and_fight(&session(&sim), at(3_000.0, 0.0), &FightOptions::default());
+    assert_eq!(ended, Ok(Ended::Done));
+    assert!(session(&sim).now() > ms(40_000));
+}
+
+#[test]
 fn an_exit_on_the_way_ends_the_walk() {
     let through_the_exit = || scenario(field().exit(at(1_000.0, 0.0), ELSEWHERE, at(0.0, 0.0)));
     let sim = through_the_exit().start();

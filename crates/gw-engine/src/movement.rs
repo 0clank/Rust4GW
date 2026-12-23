@@ -174,7 +174,11 @@ pub fn walk_and_fight(session: &Session, to: Position, options: &FightOptions) -
             watch.send(Command::Move(to))?;
             session.sleep_about(WALK_PAUSE)?;
 
-            if detector.is_stuck(watch.me()?.position) {
+            // The dead do not move, and are not stuck. A hero may need long to revive the player
+            let me = watch.me()?;
+            if me.is_dead() || me.has_no_health() {
+                detector = StuckDetector::default();
+            } else if detector.is_stuck(me.position) {
                 if !get_unstuck(&watch, to, &mut around, UNSTUCK_LIMIT)? {
                     return Err(stuck_on_the_way_to(to).into());
                 }
