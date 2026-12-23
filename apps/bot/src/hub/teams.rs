@@ -28,7 +28,7 @@ pub(super) struct Page {
     asks: bool,
     /// What the last import or change has led to, and whether that is a problem.
     said: Option<(bool, String)>,
-    /// What was pasted for this member is no template code, and why.
+    /// Why what was pasted for this member was not taken.
     wrong: Option<(Place, String)>,
 }
 
@@ -91,9 +91,7 @@ impl Hub {
             let hero = by_name(name);
             let wrong = self.team_page.wrong.as_ref().filter(|(at, _)| *at == place);
             let problem = match (wrong, &read) {
-                (Some((_, reason)), _) => Some(format!(
-                    "What you pasted is not a template code: {reason}. Nothing was changed"
-                )),
+                (Some((_, reason)), _) => Some(format!("{reason}. Nothing was changed")),
                 _ if hero.is_none() && place != Place::Player => {
                     Some("There is no hero with this name".into())
                 }
@@ -275,8 +273,9 @@ impl Hub {
     pub fn paste_build(&mut self, place: Place, pasted: &str) {
         let code = pasted.trim();
         let read = match code {
-            "" => Err("there is no text to paste".into()),
-            _ => template::read(code),
+            "" => Err("There is no text to paste. Copy a template code first".into()),
+            _ => template::read(code)
+                .map_err(|reason| format!("What you pasted is not a template code: {reason}")),
         };
         match read {
             Ok(_) => self.set_build(place, code, true),
@@ -385,7 +384,13 @@ impl Hub {
                 return;
             }
         };
-        let text = said_about(&party, size);
+        let mut text = said_about(&party, size);
+        if self
+            .shown_team()
+            .is_some_and(|team| !team.load_player_build)
+        {
+            text += " Your own build is loaded only if you switch that on.";
+        }
         let changed = self.change_team(size, |team| fill(team, &party));
         if changed {
             self.team_page.said = Some((false, text));

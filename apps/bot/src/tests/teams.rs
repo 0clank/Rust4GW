@@ -233,7 +233,7 @@ fn the_party_in_the_game_becomes_a_team() {
     assert_eq!(team.player().unwrap(), None);
     assert_eq!(sim.commands(), []);
     let said = |window: &Window| window.hub.said_about_team().unwrap().1.to_owned();
-    assert!(!said(&window).contains("only"));
+    assert!(!said(&window).contains("fit"));
 
     window.hub.show_team(4);
     window.import();
