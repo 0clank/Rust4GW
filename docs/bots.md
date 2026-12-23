@@ -9,8 +9,8 @@ Of this list, the vanquish of Ferndale and the farm Mantids have been played in 
 | | Files |
 |---|---|
 | JSON, ported | 20 |
-| Script, ported | 56 |
-| Script, open | 7 |
+| Script, ported | 59 |
+| Script, open | 4 |
 | Part of the program, ported | 3 |
 | Part of the program, open | 1 |
 | Obsolete | 14 |
@@ -103,12 +103,12 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 | TunnelsOfTheForsakenCustom | The same with another team, and one point instead of four on floor 2 | JSON | yes | own, and its file calls it a prototype | - | ported, without M |
 | Voltaic | Voltaic spear in Slavers' Exile | JSON | 5 | yes in normal mode, "not tested" in hard mode | M; for the team of the original also switching skills of heroes | ported for your own team, with the three variants. The fifth entry, with the fixed team, is left out |
 | UnderworldPantheon | First room of the Underworld. Only in a Pantheon week | script | yes | yes | - | ported, in `bots/missions` as `underworld_pantheon`. Free in a Pantheon week, or with a scroll as a variant. The other outpost is a variant too |
-| GlintChallenge | Defends the baby dragon: Brotherhood armor. Its file says that the builds are outdated | script | yes | yes | P B O | small |
+| GlintChallenge | Defends the baby dragon: Brotherhood armor. Its file says that the builds are outdated | script | yes | yes | - | ported, in `bots/missions` as `glint_challenge`, with the outdated builds |
 | WarSupplyKeiran | War supplies, as Keiran | script | yes | yes | - | ported, in `bots/missions` |
-| Kilroy | Kilroy's dungeon, with the fists | script | yes | no: "not proven survival safe" | C Q P B O | medium |
+| Kilroy | Kilroy's dungeon, with the fists | script | yes | no: "not proven survival safe" | - | ported, in `bots/missions` |
 | FoW | The whole Fissure of Woe | script | yes | yes | - | ported, in `bots/missions`, for your own team. Free in a Pantheon week, or with a scroll as a variant. The other outpost is a variant too |
 | MinisterialCommendations | Commendations in A Chance Encounter | script | yes | yes | - | ported, in `bots/missions`, without the drink for walking faster in the town |
-| MinisterialCommendationsSin | The same with an assassin | script, variant | 2 | own | H I C P | large |
+| MinisterialCommendationsSin | The same with an assassin | script, variant | 2 | own | - | ported, in `bots/missions` as `ministerial_commendations_sin`. Shares its code with the one above. The second entry, without builds, is your own team |
 | Froggy | Bogroot Growths | script | 2, and one test | yes | - | ported, in `bots/missions`, for your own team, with the fixed team as a variant. Without the test entry, which only opened the panels of the heroes |
 | SoO | Shards of Orr | script | 8 | yes | - | ported, in `bots/missions`, for your own team, with the fixed team as a variant. The six entries that only differ in which part of a conset or which summoning stone they use are left out |
 | Underworld | The whole Underworld | script | yes | yes in normal mode, "not tested" in hard mode | for The Four Horsemen: ending an enchantment | ported, in `bots/missions`, for your own team, without the quest The Four Horsemen. Free in a Pantheon week, or with a scroll as a variant. The other outpost is a variant too |
@@ -204,6 +204,6 @@ Not built:
    they are easier once those have been tested in the game. UnderworldPantheon and FoWTowerOfCourage are done. Outside of a
    Pantheon week, they can only be tested with a scroll.
 7. **The "own" bots,** in the order in which the user really uses them. Those that are variants go with their main bot.
-   All are done but MinisterialCommendationsSin.
-8. **Last, or not at all:** what is marked "no". Brightclaw, FeathersSin, FeathersSinFast and UnderworldPlainsTrainer are done.
-   Open are OutcastHalcyon, Kilroy, GlintChallenge and ConsetBuyer. The user wants them all; some may be removed later.
+   All are done.
+8. **Last, or not at all:** what is marked "no". Brightclaw, FeathersSin, FeathersSinFast, UnderworldPlainsTrainer,
+   Kilroy and GlintChallenge are done. Open are OutcastHalcyon and ConsetBuyer. The user wants them all; some may be removed later.
