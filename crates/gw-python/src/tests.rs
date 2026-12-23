@@ -11,7 +11,7 @@ use std::{env, fs, process};
 use gw_api::travel::Districts;
 use gw_core::*;
 use gw_json::setup::LOOT_FILE;
-use gw_json::{Allowed, ItemChoices};
+use gw_json::{Allowed, GeneralOptions, ItemChoices};
 use gw_python::lines::{PATIENCE, Played, Said, Start};
 use gw_sim::*;
 
@@ -175,6 +175,7 @@ fn play_choosing(
         mode: Difficulty::Normal,
         conf: bot.with_file_name("conf"),
         allowed,
+        general: GeneralOptions::default(),
         items: ItemChoices::default(),
         loot_file: LOOT_FILE.into(),
         variant: variant.map(str::to_owned),
