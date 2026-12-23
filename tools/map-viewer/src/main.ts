@@ -1,0 +1,334 @@
+import "@fontsource/zen-kaku-gothic-new/latin-400.css";
+import "@fontsource/zen-kaku-gothic-new/latin-500.css";
+import "@fontsource/zen-kaku-gothic-new/latin-700.css";
+import "./style.css";
+import { planesAt } from "./ground";
+import { COLORS, groupName, groups, View, type Layer, type Place } from "./view";
+import { World, type Foe, type GameMap, type Point } from "./world";
+
+const get = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const canvas = get<HTMLCanvasElement>("view");
+const choice = get<HTMLSelectElement>("map");
+const tip = get("tip");
+const details = get("details");
+
+let world: World | undefined;
+let map: GameMap | undefined;
+
+/** Text from the database is only ever set as text, never as HTML. */
+function element(tag: string, text = "", name = ""): HTMLElement {
+  const made = document.createElement(tag);
+  made.textContent = text;
+  made.className = name;
+  return made;
+}
+
+const LENGTHS = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
+const view = new View(canvas, (zoom) => {
+  const length = LENGTHS.findLast((l) => l * zoom <= 150) ?? 10;
+  const bar = get("bar");
+  bar.style.width = `${length * zoom}px`;
+  bar.textContent = `${length}`;
+});
+
+// Opening the database
+
+async function open(read: () => Promise<ArrayBuffer>) {
+  try {
+    world = await World.open(new Uint8Array(await read()));
+    const maps = world.maps();
+    if (maps.length === 0) throw new Error("There is no map in this database yet.");
+    const group = (label: string, hasGround: boolean) => {
+      const made = document.createElement("optgroup");
+      made.label = label;
+      for (const m of maps.filter((m) => m.hasGround === hasGround)) made.append(new Option(`${m.name} (${m.id})`, String(m.id)));
+      return made;
+    };
+    choice.replaceChildren(...[group("With ground", true), group("Only places", false)].filter((g) => g.children.length > 0));
+    const wanted = Number(location.hash.slice(1));
+    show(maps.some((m) => m.id === wanted) ? wanted : maps[0]!.id);
+    get("open").hidden = true;
+  } catch (error) {
+    ask(error instanceof Error ? error.message : String(error));
+  }
+}
+
+function ask(why: string) {
+  get("open-why").textContent = why;
+  get("open").hidden = false;
+}
+
+// Showing a map
+
+function show(id: number) {
+  if (!world) return;
+  map = world.load(id);
+  choice.value = String(id);
+  history.replaceState(null, "", `#${id}`);
+  view.show(map);
+  const about = [map.region ? `${map.region}.` : ""];
+  if (map.pieces.size === 0) about.push("The ground of this map is not recorded, so only places are drawn.");
+  get("about").textContent = about.join(" ").trim();
+  choose(undefined);
+  listLayers(map);
+  listPlaces(map);
+}
+
+function listLayers(map: GameMap) {
+  const hard = map.foes.filter((f) => f.hard).length;
+  const rows: [Layer, string, number, string][] = [
+    ["exits", "Exits", map.exits.length, "exit"],
+    ["npcs", "NPCs", map.npcs.length, "npc"],
+    ["foesHard", "Foes in hard mode", hard, "foe"],
+    ["foesNormal", "Foes in normal mode", map.foes.length - hard, "foe"],
+    ["patrols", "Ways foes walked", map.foes.filter((f) => f.way.length > 0).length, "patrol"],
+    ["runs", "Ways you went", map.runs.filter((r) => r.length > 1).length, "run"],
+    ["notes", "Notes", map.notes.length, "note"],
+  ];
+  get("layers").replaceChildren(
+    ...rows.filter(([, , count]) => count > 0).map(([layer, name, count, sign]) => {
+      const row = element("label", "", "layer");
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = view.shown.has(layer);
+      box.addEventListener("change", () => {
+        if (box.checked) view.shown.add(layer);
+        else view.shown.delete(layer);
+        view.redraw();
+      });
+      row.append(box, element("i", "", `sign ${sign}`), element("span", name), element("b", String(count)));
+      return row;
+    }),
+  );
+}
+
+function listPlaces(map: GameMap) {
+  const list = (title: string, places: Place[], after?: string) => {
+    if (places.length === 0) return [];
+    const items = element("ul");
+    for (const place of places) {
+      const button = element("button", titleOf(place)) as HTMLButtonElement;
+      button.type = "button";
+      button.addEventListener("click", () => {
+        view.goTo(place.at);
+        choose(place);
+      });
+      const item = element("li");
+      item.append(button);
+      items.append(item);
+    }
+    return [element("h2", title), ...(after ? [element("p", after)] : []), items];
+  };
+  const leads = map.neighbours.length > 0
+    ? `Which exit leads where is not recorded. By the wiki, this map borders on ${sentence(map.neighbours)}.`
+    : undefined;
+  get("places").replaceChildren(
+    ...list("Exits", map.exits.map((at) => ({ kind: "exit", at })), leads),
+    ...list("Groups of foes", groups(map.foes)),
+    ...list("NPCs", map.npcs.map((at) => ({ kind: "npc", at }))),
+    ...list("Notes", map.notes.map((at) => ({ kind: "note", at }))),
+  );
+  get("places").scrollTop = 0;
+}
+
+const sentence = (names: string[]) => new Intl.ListFormat("en").format(names);
+
+// One place
+
+function titleOf(place: Place): string {
+  switch (place.kind) {
+    case "exit": return `Exit ${place.at.number}`;
+    case "npc": return place.at.name ?? `Unnamed (model ${place.at.model})`;
+    case "foe": return place.at.name;
+    case "group": return groupName(place.foes);
+    case "note": return place.at.what[0]!.toUpperCase() + place.at.what.slice(1);
+    case "point": return "Point on the map";
+  }
+}
+
+const mode = (foe: Foe) => (foe.hard ? "hard mode" : "normal mode");
+const times = (count: number, what: string) => `${count} ${what}${count === 1 ? "" : "s"}`;
+
+function factsOf(place: Place): [string, string][] {
+  switch (place.kind) {
+    case "exit": return [];
+    case "npc": {
+      const n = place.at;
+      return [
+        ["Level", `${n.level}${n.profession ? ` ${n.profession}` : ""}`],
+        ["Seen", `in ${times(n.seen, "visit")}`],
+        ...(n.shop ? [["Shop", n.shop] as [string, string]] : []),
+        ...(n.wares.length > 0 ? [["Sells", n.wares.join(", ")] as [string, string]] : []),
+        ...(n.says ? [["Says", n.says] as [string, string]] : []),
+      ];
+    }
+    case "foe": {
+      const f = place.at;
+      return [
+        ["Level", `${f.level}${f.profession ? ` ${f.profession}` : ""}${f.boss ? ", boss" : ""}, ${mode(f)}`],
+        ["Seen", `in ${f.seen} of ${times(f.visits, "visit")}`],
+        ...(f.appeared ? [["Spawn", "Appeared while you were near"] as [string, string]] : []),
+        ...(f.walking ? [["Moving", "Was walking when first seen"] as [string, string]] : []),
+      ];
+    }
+    case "group": {
+      const levels = [...new Set(place.foes.map((f) => f.level))].sort((a, b) => a - b);
+      return [
+        ["Level", `${levels.join(", ")}, ${mode(place.foes[0]!)}`],
+        ...[...Map.groupBy(place.foes, (f) => f.name)].map(([name, of]): [string, string] => [name, times(of.length, "spawn point")]),
+      ];
+    }
+    case "note": {
+      const n = place.at;
+      return [
+        ...(n.normalLevel === null ? [] : [["Level", `${n.normalLevel}${n.hardLevel === null ? "" : `, ${n.hardLevel} in hard mode`}`] as [string, string]]),
+        ["Source", n.source],
+      ];
+    }
+    case "point": {
+      const planes = map ? planesAt(map.pieces.values(), place.at.x, place.at.y) : [];
+      return [["Ground", planes.length > 0 ? `Walkable, level ${planes.join(" and ")}` : "Not walkable"]];
+    }
+  }
+}
+
+function choose(place: Place | undefined) {
+  view.chosen = place;
+  view.redraw();
+  details.hidden = !place;
+  if (!place) return;
+  const facts = element("dl");
+  for (const [name, value] of factsOf(place)) facts.append(element("dt", name), element("dd", value));
+  const position = written(place.at);
+  const copy = element("button", `Copy ${position}`, "button") as HTMLButtonElement;
+  copy.type = "button";
+  copy.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(position);
+      copy.textContent = `Copied ${position}`;
+    } catch {
+      copy.textContent = `Could not copy ${position}`;
+    }
+  });
+  details.replaceChildren(element("h2", titleOf(place)), facts, copy);
+}
+
+/** As the JSON bots write a point. */
+const written = (at: Point) => `[${Math.round(at.x)}, ${Math.round(at.y)}]`;
+
+// Mouse, touch and keys
+
+const fingers = new Map<number, { x: number; y: number }>();
+let moved = 0;
+
+const onCanvas = (event: MouseEvent) => {
+  const box = canvas.getBoundingClientRect();
+  return { x: event.clientX - box.left, y: event.clientY - box.top };
+};
+
+canvas.addEventListener("pointerdown", (event) => {
+  canvas.setPointerCapture(event.pointerId);
+  if (fingers.size === 0) moved = 0;
+  fingers.set(event.pointerId, onCanvas(event));
+  tip.hidden = true;
+});
+
+canvas.addEventListener("pointermove", (event) => {
+  const now = onCanvas(event);
+  const before = fingers.get(event.pointerId);
+  if (!before) return point(now);
+  const other = [...fingers].find(([id]) => id !== event.pointerId)?.[1];
+  moved += Math.hypot(now.x - before.x, now.y - before.y);
+  if (other) {
+    const apart = (p: { x: number; y: number }) => Math.max(1, Math.hypot(p.x - other.x, p.y - other.y));
+    view.move((now.x - before.x) / 2, (now.y - before.y) / 2);
+    view.zoomBy(apart(now) / apart(before), (now.x + other.x) / 2, (now.y + other.y) / 2);
+  } else {
+    view.move(now.x - before.x, now.y - before.y);
+  }
+  fingers.set(event.pointerId, now);
+});
+
+canvas.addEventListener("pointerup", (event) => {
+  const at = onCanvas(event);
+  // A hand is never quite still
+  if (fingers.delete(event.pointerId) && fingers.size === 0 && moved < 5 && map) {
+    choose(view.placeAt(at.x, at.y) ?? { kind: "point", at: view.toMap(at.x, at.y) });
+  }
+});
+canvas.addEventListener("pointercancel", (event) => fingers.delete(event.pointerId));
+canvas.addEventListener("pointerleave", () => {
+  tip.hidden = true;
+  get("cursor").textContent = "";
+});
+
+function point(at: { x: number; y: number }) {
+  if (!map) return;
+  get("cursor").textContent = written(view.toMap(at.x, at.y));
+  const place = view.placeAt(at.x, at.y);
+  canvas.style.cursor = place ? "pointer" : "";
+  tip.hidden = !place;
+  if (!place) return;
+  const level = place.kind === "foe" || place.kind === "npc" ? `, level ${place.at.level}` : "";
+  tip.textContent = titleOf(place) + level;
+  const left = Math.min(at.x + 14, canvas.clientWidth - tip.offsetWidth - 8);
+  tip.style.transform = `translate(${left}px, ${Math.max(8, at.y - 38)}px)`;
+}
+
+canvas.addEventListener("wheel", (event) => {
+  event.preventDefault();
+  const { x, y } = onCanvas(event);
+  // Some mice count in lines and not in pixels
+  const pixels = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? event.deltaY : event.deltaY * 33;
+  view.zoomBy(Math.exp(-Math.max(-300, Math.min(300, pixels)) * 0.002), x, y);
+}, { passive: false });
+
+const KEYS: Record<string, () => void> = {
+  ArrowLeft: () => view.move(80, 0),
+  ArrowRight: () => view.move(-80, 0),
+  ArrowUp: () => view.move(0, 80),
+  ArrowDown: () => view.move(0, -80),
+  "+": () => view.zoomBy(1.4),
+  "=": () => view.zoomBy(1.4),
+  "-": () => view.zoomBy(1 / 1.4),
+  "0": () => view.fit(),
+  Escape: () => choose(undefined),
+};
+canvas.addEventListener("keydown", (event) => {
+  const act = event.ctrlKey || event.metaKey || event.altKey ? undefined : KEYS[event.key];
+  if (!act) return;
+  event.preventDefault();
+  act();
+});
+
+get("zoom").addEventListener("click", (event) => {
+  const which = (event.target as HTMLElement).dataset.zoom;
+  if (which === "in") view.zoomBy(1.6);
+  if (which === "out") view.zoomBy(1 / 1.6);
+  if (which === "all") view.fit();
+});
+
+choice.addEventListener("change", () => show(Number(choice.value)));
+window.addEventListener("hashchange", () => {
+  const id = Number(location.hash.slice(1));
+  if (world?.maps().some((m) => m.id === id)) show(id);
+});
+
+get<HTMLInputElement>("file").addEventListener("change", (event) => {
+  const file = (event.target as HTMLInputElement).files?.[0];
+  if (file) void open(() => file.arrayBuffer());
+});
+window.addEventListener("dragover", (event) => event.preventDefault());
+window.addEventListener("drop", (event) => {
+  event.preventDefault();
+  const file = event.dataTransfer?.files[0];
+  if (file) void open(() => file.arrayBuffer());
+});
+
+for (const [name, color] of Object.entries(COLORS)) document.documentElement.style.setProperty(`--${name}`, color);
+void document.fonts.ready.then(() => view.redraw());
+void open(async () => {
+  const answer = await fetch("world.db");
+  if (!answer.ok) throw new Error("There is no world.db in the folder public.");
+  return answer.arrayBuffer();
+});
