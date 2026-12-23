@@ -1,9 +1,11 @@
 //! Converters that make tables and routes from the AutoIt files.
 //!
-//! `cargo run -p gw-tools -- ids` writes the ID tables of `gw-data`, and the others those bots in `bots`
+//! `cargo run -p gw-tools -- ids` writes the ID tables of `gw-data`, `cartography` its squares of the
+//! world map, and the others those bots in `bots`
 //! that are a route and nothing else: `vanquishes`, `routes`, `dungeons` and `buyers`. With `--check` nothing is changed, and it fails if the files are out of date.
 
 mod autoit;
+mod cartography;
 mod dungeons;
 mod ids;
 mod vanquishes;
@@ -23,6 +25,8 @@ fn main() -> ExitCode {
     };
     let result = match name {
         "ids" => run_ids(check),
+        "cartography" => convert_bots(convert_cartography)
+            .and_then(|files| write_or_check(&data_folder(), &files, check)),
         "vanquishes" => convert_bots(vanquishes::convert)
             .and_then(|files| write_or_check(&bot_folder(), &files, check)),
         "routes" => convert_bots(vanquishes::convert_routes)
@@ -31,7 +35,9 @@ fn main() -> ExitCode {
             .and_then(|files| write_or_check(&bot_folder(), &files, check)),
         "buyers" => convert_bots(dungeons::convert_buyers)
             .and_then(|files| write_or_check(&bot_folder(), &files, check)),
-        _ => Err("Usage: gw-tools ids|vanquishes|routes|dungeons|buyers [--check]".into()),
+        _ => Err(
+            "Usage: gw-tools ids|cartography|vanquishes|routes|dungeons|buyers [--check]".into(),
+        ),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -60,6 +66,11 @@ fn convert_bots(convert: impl Fn(Reader) -> Result<Files, String>) -> Result<Fil
     convert(Box::new(move |name| {
         read(&original.join(name)).map_err(no_source)
     }))
+}
+
+fn convert_cartography(read: Reader) -> Result<Files, String> {
+    let text = cartography::convert(&read(cartography::SOURCE)?)?;
+    Ok([(cartography::TARGET.to_owned(), text)].into())
 }
 
 fn no_source(error: io::Error) -> String {
@@ -168,6 +179,8 @@ mod tests {
         let Some(sources) = sources() else { return };
         let output = ids::convert(&sources).unwrap();
         assert_eq!(outdated(&data_folder(), &output.files), [""; 0]);
+        let squares = convert_bots(convert_cartography).unwrap();
+        assert_eq!(outdated(&data_folder(), &squares), [""; 0]);
         let vanquishes = convert_bots(vanquishes::convert).unwrap();
         assert_eq!(vanquishes.len(), 7);
         assert_eq!(outdated(&bot_folder(), &vanquishes), [""; 0]);
