@@ -6,7 +6,7 @@ use gw_api::npc::{NpcFilter, find_npc};
 use gw_api::travel::{push_out, wait_for_exit};
 use gw_core::{Command, Error, MapId, Position, Result, Session, range};
 
-use super::{FIGHT, GoOptions, Walked, Walker};
+use super::{GoOptions, Walked, Walker};
 use crate::Ended;
 use crate::targets::{foes_around, nearest_enemy};
 use crate::watch::{self, Around, Halt, Watch, finish};
@@ -77,7 +77,7 @@ impl Walker {
     /// Kills the foes that come close, wherever the player stands. False if there are none.
     pub(crate) fn fight_here(&mut self, watch: &Watch) -> watch::Result<bool> {
         let view = watch.look()?;
-        let mut foes = foes_around(&view.agents, &view.me, FIGHT.range, None);
+        let mut foes = foes_around(&view.agents, &view.me, self.fights.range, None);
         // Most of the time there are none, and looking for the ways takes a while
         if foes.all(|foe| self.given_up.contains(&foe.id)) {
             return Ok(false);

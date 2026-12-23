@@ -1,0 +1,18 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Travel to Rata Sum",
+	"note": "Plaxx and Lork, then on foot through Arbor Bay, Alcazia Tangle and Magus Stones",
+	"start": 624,
+	"actions": [
+		{"do": "talk", "note": "Plaxx: A Little Help", "at": [16517, 16089], "dialogs": ["0x833401"]},
+		{"do": "talk", "note": "Lork: Lab Space", "at": [16202, 16092], "dialogs": ["0x832C01"]},
+		{"do": "exit", "at": [15360, 12015], "map": 485},
+		{"do": "route", "note": "Through Arbor Bay", "points": [[13856, 11004], [6067, -95], [-4525, -4292], [-5923, -7830], [-2872, -11614], [-6080, -13317], [-12623, -14600], [-17826, -14505]]},
+		{"do": "exit", "at": [-20751, -20094], "map": 572},
+		{"do": "route", "note": "Through Alcazia Tangle", "points": [[16143, 13302], [11572, 13967], [4551, 15089], [-1219, 14737], [-6124, 15859], [-11606, 14416], [-17312, 12108], [-20647, 9415], [-23916, 9351], [-25863, 10650]]},
+		{"do": "exit", "at": [-26394, 10028], "map": 569},
+		{"do": "route", "note": "Through Magus Stones", "points": [[17610, -6862], [17279, -1470], [17874, 7038], [16322, 13060]]},
+		{"do": "exit", "at": [16411, 14405], "map": 640}
+	]
+}

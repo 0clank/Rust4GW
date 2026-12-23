@@ -666,9 +666,9 @@ fn names_what_cannot_be_played_yet() {
         .collect();
     assert_eq!(places, ["fight.loot", "fight.chests", "script"]);
 
-    let ahead = r#"{"do": "run", "points": [[0, 0]], "flag": true}"#;
-    let found = not_built_yet(&bot_with_action(ahead));
-    assert!(found.iter().any(|(place, _)| place == "actions[0].flag"));
+    let to_loot = r#"{"do": "route", "points": [[0, 0]], "loot": 5}"#;
+    let found = not_built_yet(&step_with_action(to_loot));
+    assert_eq!(found[0].0, "actions[0].loot");
 
     assert!(!not_built_yet(&step_with_action(r#"{"do": "drop"}"#)).is_empty());
 }

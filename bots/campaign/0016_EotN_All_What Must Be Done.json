@@ -1,0 +1,20 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "What Must Be Done",
+	"note": "Scouts in Dalada Uplands, then the warband training",
+	"start": 648,
+	"actions": [
+		{"do": "talk", "note": "Bonwor: What Must Be Done", "at": [-14185, 17040], "dialogs": ["0x838D01"]},
+		{"do": "exit", "at": [-15479, 13484], "map": 647},
+		{"do": "route", "note": "To the Shaman scouts", "points": [[-12085, 8447], [-9360, -298], [-6856, -7620], [-7908, -7825]], "clear": 2000},
+		{"do": "hold", "note": "Destroy the scout patrol", "at": [-7908, -7825], "radius": 2500, "quiet": 20, "seconds": 300},
+		{"do": "travel", "map": 648},
+		{"do": "talk", "note": "Start the training", "at": [-14185, 17040], "dialogs": ["0x84"]},
+		{"do": "wait_map", "map": 674},
+		{"do": "route", "note": "Training fight", "points": [[-16946, 17319]]},
+		{"do": "hold", "note": "Training fight", "at": [-16946, 17319], "radius": 2500, "seconds": 240},
+		{"do": "wait_map", "map": 648, "seconds": 60},
+		{"do": "talk", "note": "Bonwor: reward", "at": [-14185, 17040], "dialogs": ["0x838D07"]}
+	]
+}

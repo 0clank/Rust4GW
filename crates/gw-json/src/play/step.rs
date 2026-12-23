@@ -1,0 +1,208 @@
+//! Plays one campaign step: it starts over when an action fails or the party is sent back to town, and goes on from the last
+//! outpost it got to.
+
+use std::collections::HashSet;
+use std::time::Duration;
+
+use gw_api::orders::call_all_back;
+use gw_api::travel::Districts;
+use gw_core::{Error, Event, Instance, MapId, Result, Session};
+use gw_engine::Ended;
+
+use super::party::PartyPlan;
+use super::stage::{Stage, StepStage};
+use super::{map_name, text};
+use crate::format::{Action, Step};
+
+// CampaignStory.au3: CAMPAIGN_STORY_ATTEMPTS
+const ATTEMPTS: u32 = 3;
+/// Nobody can travel there, so a step cannot go on from it.
+// GWA2_ID_Maps.au3: ID_HALL_OF_MONUMENTS
+const HALL_OF_MONUMENTS: MapId = MapId(646);
+
+/// The action with which a step goes on, and the outpost where that is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Checkpoint {
+    /// From 0.
+    pub action: usize,
+    pub map: MapId,
+}
+
+/// Plays the steps of a campaign, one after the other.
+pub(crate) struct StepPlayer<'a> {
+    stage: Stage<'a>,
+}
+
+impl<'a> StepPlayer<'a> {
+    pub fn new(session: &'a Session<'a>, districts: Districts, team: &'a PartyPlan) -> Self {
+        let mut stage = Stage::new(session, districts, MapId(0));
+        stage.step = Some(StepStage {
+            team,
+            talked: HashSet::new(),
+            is_cancelled: false,
+        });
+        Self { stage }
+    }
+
+    /// Plays a step to its end. `save` gets every new checkpoint.
+    // CampaignStory.au3: CampaignStoryPlayFile
+    pub fn play(
+        &mut self,
+        step: &Step,
+        mut from: Option<Checkpoint>,
+        save: &dyn Fn(Checkpoint),
+    ) -> Result<()> {
+        let session = self.stage.session;
+        if let Some(note) = &step.note {
+            session.info(note);
+        }
+        let mut attempt = 1;
+        loop {
+            let error = match self.attempt(step, &mut from, save) {
+                Ok(()) => return Ok(()),
+                Err(error) if is_end(&error) => return Err(error),
+                Err(error) => error,
+            };
+            if attempt == ATTEMPTS || self.stage.is_cancelled() {
+                return Err(error);
+            }
+            attempt += 1;
+            session.warn(format!(
+                "{error}. Starting the step over ({attempt}/{ATTEMPTS})"
+            ));
+            self.stage.forget_map();
+            if self.stage.loaded_map()?.instance == Instance::Explorable {
+                call_all_back(session)?;
+            }
+        }
+    }
+
+    // CampaignStory.au3: CampaignStoryPlay
+    fn attempt(
+        &mut self,
+        step: &Step,
+        from: &mut Option<Checkpoint>,
+        save: &dyn Fn(Checkpoint),
+    ) -> Result<()> {
+        let session = self.stage.session;
+        let count = step.actions.len();
+        let mut index = self.begin(step, *from)?;
+        self.stage.previous = index
+            .checked_sub(1)
+            .map(|before| step.actions[before].clone());
+        while let Some(action) = step.actions.get(index) {
+            let take_overs = session.take_overs();
+            // As soon as the player is there, so that a map without ground is noticed first
+            self.stage.walker()?;
+            let before = self.stage.loaded_map()?;
+            session.report(Event::Step {
+                number: index + 1,
+                total: count,
+                name: text(action),
+            });
+            let mut result = match self.stage.act(action) {
+                Ok(Ended::PartyWiped) => Err(Error::PartyWiped),
+                Ok(_) => Ok(()),
+                Err(error) if is_end(&error) => return Err(error),
+                Err(error) => Err(error),
+            };
+            let now = self.stage.loaded_map()?;
+            let has_left = now != before;
+            if has_left && action.kind.leads_to() != Some(now.id) {
+                // Missions lead to the same town when they are done and when they are lost
+                if self.stage.was_wiped() {
+                    let name = map_name(now.id);
+                    let why = format!("the party was wiped and sent back to {name}");
+                    return Err(Error::Failed(why));
+                }
+                index = next_arrival(&step.actions, index, now.id).ok_or_else(|| {
+                    Error::Failed(format!("the player was sent back to {}", map_name(now.id)))
+                })?;
+                result = Ok(());
+            }
+            if let Err(error) = result {
+                // Not where the bot left things, or out of time: that says nothing about the action
+                let was_disturbed = session.take_overs() != take_overs;
+                if was_disturbed && !has_left && !self.stage.is_cancelled() {
+                    session.info("You took over during that action: doing it again");
+                    continue;
+                }
+                let place = format!("action {} ({})", index + 1, text(action));
+                if !action.optional {
+                    return Err(Error::Failed(format!("{place} failed: {error}")));
+                }
+                session.info(format!("{place} failed, but is optional: {error}"));
+            }
+            self.stage.previous = step.actions.get(index).cloned();
+            index += 1;
+            if has_left {
+                self.stage.forget_map();
+                let is_town = now.instance == Instance::Outpost && now.id != HALL_OF_MONUMENTS;
+                if is_town && index < count {
+                    let reached = Checkpoint {
+                        action: index,
+                        map: now.id,
+                    };
+                    save(reached);
+                    *from = Some(reached);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Goes to where the step starts, and gives the index of the first action: after the last outpost it got to, or the one
+    /// made for the area in which the player is.
+    // CampaignStory.au3: CampaignStoryBegin
+    fn begin(&mut self, step: &Step, from: Option<Checkpoint>) -> Result<usize> {
+        let session = self.stage.session;
+        let from = from.filter(|from| from.action < step.actions.len());
+        let first = from.map_or(0, |from| from.action);
+        let map = self.stage.loaded_map()?;
+        let is_here = |action: &Action| action.here == Some(map.id);
+        let here = (first..step.actions.len()).find(|index| is_here(&step.actions[*index]));
+        if let Some(index) = here.filter(|_| map.instance == Instance::Explorable)
+            && self.is_alive_here()?
+        {
+            let name = map_name(map.id);
+            session.info(format!("Already in {name}, going on from there"));
+            return Ok(index);
+        }
+        if let Some(from) = from {
+            session.info(format!("Going on from {}", map_name(from.map)));
+        }
+        self.stage
+            .arrive_at(from.map_or(step.start, |from| from.map))?;
+        Ok(first)
+    }
+
+    /// Waits to be revived first. False if the player ends up somewhere else, or stays dead.
+    fn is_alive_here(&mut self) -> Result<bool> {
+        let session = self.stage.session;
+        if !self.stage.is_dead()? {
+            return Ok(true);
+        }
+        match self.stage.walker()?.wait(session, Duration::ZERO) {
+            Ok(ended) => Ok(ended == Ended::Done),
+            Err(error) if is_end(&error) => Err(error),
+            Err(error) => {
+                session.warn(error.to_string());
+                Ok(false)
+            }
+        }
+    }
+}
+
+/// The next action that leads to another map, if that is the one where the player is now. Any later one would leave out a
+/// part of the step.
+// CampaignStory.au3: CampaignStoryNextArrival
+fn next_arrival(actions: &[Action], index: usize, map: MapId) -> Option<usize> {
+    let mut rest = actions.iter().enumerate().skip(index);
+    let (next, to) = rest.find_map(|(index, action)| Some((index, action.kind.leads_to()?)))?;
+    (to == map).then_some(next)
+}
+
+/// The user or the game ended it. A take over that led to another map is not among them: the step may go there next.
+fn is_end(error: &Error) -> bool {
+    matches!(error, Error::Stopped | Error::GameClosed)
+}

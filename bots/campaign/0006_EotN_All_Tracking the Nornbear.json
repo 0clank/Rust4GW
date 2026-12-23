@@ -1,0 +1,18 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Tracking the Nornbear",
+	"note": "Meet Sif and find the Nornbear",
+	"start": 643,
+	"actions": [
+		{"do": "talk", "note": "Talk to Sif", "at": [14353, 23905], "dialogs": ["0x84"]},
+		{"do": "wait_map", "map": 678},
+		{"do": "wait", "here": 678, "seconds": 5},
+		{"do": "talk", "note": "Talk to Sif in the mission", "at": [13457, 23302], "model": 6399, "dialogs": [], "optional": true},
+		{"do": "route", "note": "To the attack", "points": [[10388, 23888]]},
+		{"do": "talk", "note": "Talk to Sif again, the attack does not start without it", "at": [13457, 23302], "model": 6399, "dialogs": [], "optional": true},
+		{"do": "route", "note": "Back to the attack", "points": [[11138, 23650]]},
+		{"do": "wait_map", "note": "End of the attack", "map": 643, "seconds": 300},
+		{"do": "talk", "note": "Sif: reward", "at": [14353, 23905], "dialogs": ["0x832807"]}
+	]
+}

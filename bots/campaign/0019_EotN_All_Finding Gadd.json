@@ -1,0 +1,24 @@
+{
+	"format": "BotsHub campaign step",
+	"version": 1,
+	"name": "Finding Gadd",
+	"note": "Quest of Livia: through the Shards of Orr to Gadd's Encampment, then the inscribed ettins",
+	"start": 624,
+	"actions": [
+		{"do": "talk", "note": "Livia: Finding Gadd", "at": [16363, 15909], "dialogs": ["0x833301"]},
+		{"do": "exit", "at": [15360, 12015], "map": 485},
+		{"do": "route", "note": "Through Arbor Bay", "points": [[13455, 10678], [9850, 5025], [11207, 1872], [10452, 178], [10783, -3321], [8361, -6550], [10383, -12342], [10080, -13995], [10667, -16116], [10747, -17546], [11156, -17802]]},
+		{"do": "exit", "at": [9240, -20261], "map": 581},
+		{"do": "route", "note": "Through the Shards of Orr", "points": [[-10109, 9330], [-1896, 13284], [3117, 15816], [5902, 13035], [11314, 13724], [16086, 17089], [16926, 13169], [15907, 11619]]},
+		{"do": "exit", "at": [14224, 11771], "map": 638},
+		{"do": "talk", "note": "Talk to Bartholos", "at": [-8295, -23572], "dialogs": ["0x833304"]},
+		{"do": "exit", "at": [-9604, -20187], "map": 558},
+		{"do": "route", "note": "To Livia", "points": [[-8113, -17955], [-2808, -22064], [6115, -22309], [11604, -23291]]},
+		{"do": "talk", "note": "Talk to Livia", "model": 5999, "dialogs": ["0x833304"]},
+		{"do": "route", "note": "Kill the three inscribed ettins", "points": [[8018, -20124], [11185, -14189], [-5740, -13723], [2417, -25445], [12056, -24133]], "clear": 1500},
+		{"do": "wait", "seconds": 10},
+		{"do": "talk", "note": "Talk to Gadd", "model": 6772, "dialogs": ["0x833304"]},
+		{"do": "wait", "seconds": 10},
+		{"do": "talk", "note": "Inscription stone: reward", "at": [11795, -24125], "dialogs": ["0x833307"]}
+	]
+}
