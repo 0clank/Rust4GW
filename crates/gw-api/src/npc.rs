@@ -34,6 +34,11 @@ pub fn find_npc(session: &Session, filter: &NpcFilter) -> Result<Option<Agent>> 
     find_within(session, filter, find_range(filter))
 }
 
+/// All NPCs that fit, the nearest first.
+pub fn find_npcs(session: &Session, filter: &NpcFilter) -> Result<Vec<Agent>> {
+    all_within(session, filter, find_range(filter))
+}
+
 /// How far from its point an NPC may be.
 fn find_range(filter: &NpcFilter) -> f32 {
     match filter.model {
@@ -43,6 +48,10 @@ fn find_range(filter: &NpcFilter) -> f32 {
 }
 
 fn find_within(session: &Session, filter: &NpcFilter, within: f32) -> Result<Option<Agent>> {
+    Ok(all_within(session, filter, within)?.into_iter().next())
+}
+
+fn all_within(session: &Session, filter: &NpcFilter, within: f32) -> Result<Vec<Agent>> {
     let at = match filter.at {
         Some(at) => at,
         None => session.player()?.position,
@@ -59,11 +68,12 @@ fn find_within(session: &Session, filter: &NpcFilter, within: f32) -> Result<Opt
         is_right && agent.kind == AgentKind::Living
     };
     let agents = session.agents()?.into_iter().filter(fits);
-    Ok(agents
+    let mut found: Vec<_> = agents
         .map(|agent| (agent.position.distance_to(at), agent))
         .filter(|(distance, _)| *distance < within)
-        .min_by(|(a, _), (b, _)| a.total_cmp(b))
-        .map(|(_, agent)| agent))
+        .collect();
+    found.sort_by(|(a, _), (b, _)| a.total_cmp(b));
+    Ok(found.into_iter().map(|(_, agent)| agent).collect())
 }
 
 /// Waits for the NPC to come into sight.

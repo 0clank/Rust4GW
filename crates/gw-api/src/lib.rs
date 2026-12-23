@@ -9,6 +9,7 @@ pub mod npc;
 pub mod orders;
 pub mod party;
 pub mod pathing;
+pub mod quests;
 pub mod skills;
 pub mod structures;
 pub mod teams;

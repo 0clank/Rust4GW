@@ -41,6 +41,8 @@ pub enum Command {
         /// `None`: the hero itself.
         target: Option<AgentId>,
     },
+    /// From now on [`crate::Game::dialog`] tells what NPCs offer. This changes the game, so only bots that need it ask for it.
+    WatchDialogs,
     /// The game ignores it in the first moments of a cinematic.
     SkipCinematic,
     SetDifficulty(Difficulty),

@@ -1,0 +1,82 @@
+//! Quests, what NPCs offer, and what the player carries.
+
+use gw_core::{DialogId, DialogOffer, DialogWindow, QuestId, Result};
+
+use super::{Value, World};
+use crate::unit::Role;
+
+/// The dialog window, as a client sees it that was told to watch it.
+#[derive(Default)]
+pub(super) struct Talk {
+    watched: bool,
+    messages: u32,
+    offers: Vec<DialogOffer>,
+}
+
+/// For the scenario and for tests.
+impl World {
+    /// The player gets a quest.
+    pub fn take_quest(&mut self, quest: QuestId) {
+        if !self.quests.contains(&quest) {
+            self.quests.push(quest);
+        }
+    }
+
+    /// The quest leaves the log, as after its reward.
+    pub fn end_quest(&mut self, quest: QuestId) {
+        self.quests.retain(|one| *one != quest);
+    }
+
+    pub fn quests(&self) -> &[QuestId] {
+        &self.quests
+    }
+
+    /// The player gets something to carry, or loses it. Another map takes it away.
+    pub fn carry(&mut self, something: bool) {
+        if let Some(player) = self.units.first_mut() {
+            player.agent.bundle = something;
+        }
+    }
+}
+
+impl World {
+    pub(super) fn watch_dialogs(&mut self) {
+        self.talk.watched = true;
+    }
+
+    /// Everything the NPC answers to is offered.
+    pub(super) fn open_dialog(&mut self, npc: usize) {
+        let Role::Npc { answers, texts } = &self.units[npc].role else {
+            return;
+        };
+        let offer = |id: &DialogId| DialogOffer {
+            id: *id,
+            text: texts
+                .iter()
+                .find(|(named, _)| named == id)
+                .map(|(_, text)| text.clone()),
+        };
+        self.talk.offers = answers.iter().map(|(id, _)| offer(id)).collect();
+        self.talk.messages += 1 + self.talk.offers.len() as u32;
+    }
+
+    pub(super) fn close_dialog(&mut self) {
+        self.talk.offers.clear();
+        self.talk.messages += 1;
+    }
+
+    pub(crate) fn read_quests(&self) -> Result<Vec<QuestId>> {
+        self.check(Value::Quests)?;
+        self.check_loaded(None)?;
+        Ok(self.quests.clone())
+    }
+
+    pub(crate) fn read_dialog(&self) -> Result<Option<DialogWindow>> {
+        self.check(Value::Dialog)?;
+        Ok(self.talk.watched.then(|| DialogWindow {
+            messages: self.talk.messages,
+            offers: self.talk.offers.clone(),
+            complete: true,
+        }))
+    }
+}

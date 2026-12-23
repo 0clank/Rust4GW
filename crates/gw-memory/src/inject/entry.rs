@@ -149,6 +149,12 @@ impl Entry {
                     &[hero.0, target.0, slot.index() as u32],
                 )
             }
+            // See `DialogHook`
+            Command::WatchDialogs => {
+                return Err(gw_core::Error::Failed(
+                    "the queue has no such command".to_owned(),
+                ));
+            }
             // GWA2.au3: SkipCinematic
             Command::SkipCinematic => packet(0x4, CINEMATIC_SKIP, &[]),
             // GWA2.au3: SwitchMode

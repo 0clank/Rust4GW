@@ -63,7 +63,7 @@
 //! - Finding a way, hills, and heroes or foes getting stuck: they walk through walls. Sliding along an obstacle or a wall.
 //! - Conditions, hexes, enchantments, knock-downs, interrupts, adrenaline, morale, weapon ranges by type, skills that hit
 //!   several.
-//! - Spirits, minions, pets, henchmen, other players, items, chests, gold, quests.
+//! - Spirits, minions, pets, henchmen, other players, items, chests, gold, and what is in a quest.
 //! - Death penalty: a shrine always works, also after many deaths in hard mode.
 //! - What a title, a weapon set and the behaviour of a hero change. [`World`] only tells what was chosen.
 //! - Which skills and second professions are unlocked: all are.

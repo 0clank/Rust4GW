@@ -179,6 +179,7 @@ mod tests {
         put(&mut foe, 388, 9u32.to_le_bytes());
         put(&mut foe, 400, 1234u32.to_le_bytes());
         put(&mut foe, 437, [3]);
+        put(&mut foe, 438, 2u16.to_le_bytes());
         put(&mut foe, 440, 3431u16.to_le_bytes());
         game.place(FOE, foe);
 
@@ -205,9 +206,33 @@ mod tests {
             animation: 1234,
             item: None,
             gadget: 0,
+            bundle: false,
             login_number: 9,
         };
         assert_eq!(game.client().agent(FOE), Ok(Some(expected)));
+    }
+
+    #[test]
+    fn something_in_both_hands_leaves_no_weapon() {
+        let game = FakeGame::new();
+        let mut player = FakeGame::agent(FakeGame::PLAYER, 0xDB, (0.0, 0.0));
+        assert!(
+            game.client()
+                .agent(FakeGame::PLAYER)
+                .unwrap()
+                .unwrap()
+                .bundle
+        );
+        put(&mut player, 438, 1u16.to_le_bytes());
+        game.place(FakeGame::PLAYER, player);
+        assert!(
+            !game
+                .client()
+                .agent(FakeGame::PLAYER)
+                .unwrap()
+                .unwrap()
+                .bundle
+        );
     }
 
     #[test]
