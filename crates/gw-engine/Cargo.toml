@@ -12,6 +12,7 @@ publish.workspace = true
 gw-api.workspace = true
 gw-core.workspace = true
 gw-data.workspace = true
+serde.workspace = true
 
 [dev-dependencies]
 gw-sim.workspace = true
