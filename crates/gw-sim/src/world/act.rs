@@ -259,6 +259,8 @@ impl World {
                 let at = self.units[target].agent.position;
                 if self.walk(index, at, reach) && self.units[index].next_hit <= now {
                     self.units[index].next_hit = now + ATTACK_TIME;
+                    self.units[index].agent.attack_time = ATTACK_TIME.as_secs_f32();
+                    self.units[index].agent.attack_factor = 1.0;
                     self.units[index].gain_adrenaline();
                     self.hurt(target, damage);
                 }

@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use gw_core::{
-    ActiveEffect, Agent, AgentId, AreaInfo, Bag, BagIndex, Build, Command, Completion,
+    ActiveEffect, Agent, AgentId, AreaInfo, AttributeId, Bag, BagIndex, Build, Command, Completion,
     DialogWindow, ExactDistrict, Explored, Factions, Game, Gold, Item, Maintained, MapEdges, MapId,
     MapSet, MapState, Member, ModelId, Party, Quest, Quote, Result, Skill, SkillId, Skillbar,
     TitleId, Vanquish, Walkable, WalkableMark,
@@ -160,6 +160,11 @@ impl Game for Sim {
         self.lock().read_walkable_mark()
     }
 
+    /// Nothing raises an attribute here.
+    fn full_ranks(&self, of: Member) -> Result<Vec<(AttributeId, u32)>> {
+        Ok(self.build(of)?.attributes)
+    }
+
     fn build(&self, of: Member) -> Result<Build> {
         self.lock().read_build(match of {
             Member::Player => 0,
@@ -193,6 +198,10 @@ impl Game for Sim {
 
     fn equipped_item(&self, model: ModelId) -> Result<Option<Item>> {
         self.lock().read_equipped_item(model)
+    }
+
+    fn worn_items(&self) -> Result<Vec<Item>> {
+        self.lock().read_worn_items()
     }
 
     fn gold(&self) -> Result<Gold> {

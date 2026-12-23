@@ -4,7 +4,7 @@ use std::cell::RefCell;
 use std::time::{Duration, Instant};
 
 use gw_core::{
-    ActiveEffect, Agent, AgentId, AreaInfo, Bag, BagIndex, Build, Command, Completion,
+    ActiveEffect, Agent, AgentId, AreaInfo, AttributeId, Bag, BagIndex, Build, Command, Completion,
     DialogWindow, Error, ExactDistrict, Explored, Factions, Game, Gold, HeroIndex, Item,
     Maintained, MapEdges, MapId, MapSet, MapState, Member, ModelId, Party, Quest, Quote, Result,
     Skill, SkillId, Skillbar, TitleId, Vanquish, Walkable, WalkableMark,
@@ -281,6 +281,10 @@ impl<M: CodeMemory> Game for GameClient<M> {
         self.read_build(of)
     }
 
+    fn full_ranks(&self, of: Member) -> Result<Vec<(AttributeId, u32)>> {
+        self.read_full_ranks(of)
+    }
+
     fn party_limit(&self, map: MapId) -> Result<Option<u32>> {
         self.read_party_limit(map)
     }
@@ -307,6 +311,10 @@ impl<M: CodeMemory> Game for GameClient<M> {
 
     fn equipped_item(&self, model: ModelId) -> Result<Option<Item>> {
         self.read_equipped_item(model)
+    }
+
+    fn worn_items(&self) -> Result<Vec<Item>> {
+        self.read_worn_items()
     }
 
     fn gold(&self) -> Result<Gold> {

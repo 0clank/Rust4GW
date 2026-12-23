@@ -596,13 +596,18 @@ impl World {
     }
 
     pub(crate) fn read_equipped_item(&self, model: ModelId) -> gw_core::Result<Option<Item>> {
+        let worn = self.read_worn_items()?;
+        Ok(worn.into_iter().find(|item| item.model == model))
+    }
+
+    pub(crate) fn read_worn_items(&self) -> gw_core::Result<Vec<Item>> {
         let late = self.late(Value::Bags)?;
         self.check_loaded(late)?;
         let bags = late.map_or_else(|| shown_bags(&self.bags), |view| view.bags.clone());
         // In the material storage the same number means something else
         let carried = bags.into_iter().filter(|bag| bag.index.number() <= 5);
-        let mut items = carried.flat_map(|bag| bag.items).map(|(_, item)| item);
-        Ok(items.find(|item| item.model == model && item.equipped > 0))
+        let items = carried.flat_map(|bag| bag.items).map(|(_, item)| item);
+        Ok(items.filter(|item| item.equipped > 0).collect())
     }
 
     pub(crate) fn read_gold(&self) -> gw_core::Result<Gold> {

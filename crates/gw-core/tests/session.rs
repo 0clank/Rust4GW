@@ -115,6 +115,9 @@ impl Game for Clockwork {
     fn build(&self, _: Member) -> Result<Build> {
         unused()
     }
+    fn full_ranks(&self, _: Member) -> Result<Vec<(AttributeId, u32)>> {
+        unused()
+    }
     fn party_limit(&self, _: MapId) -> Result<Option<u32>> {
         unused()
     }
@@ -152,6 +155,9 @@ impl Game for Clockwork {
         unused()
     }
     fn equipped_item(&self, _: ModelId) -> Result<Option<Item>> {
+        unused()
+    }
+    fn worn_items(&self) -> Result<Vec<Item>> {
         unused()
     }
     fn gold(&self) -> Result<Gold> {
