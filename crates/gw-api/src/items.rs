@@ -233,19 +233,38 @@ impl<M: Memory> GameClient<M> {
 
     pub(crate) fn read_worn_items(&self) -> Result<Vec<Item>> {
         self.check_loaded()?;
-        let mut worn = Vec::new();
-        let all = self.each_item(|pointer, raw| {
-            // In the material storage the same field counts pieces
-            if raw.u8(item::EQUIPPED) != 0 && raw.u8(item::TYPE) != MATERIAL {
-                match self.item_at(pointer) {
-                    Err(MemoryError::ProcessClosed) => return Err(MemoryError::ProcessClosed),
-                    item => worn.extend(item.ok()),
+        let read = || -> MemoryResult<_> {
+            let mut known_bags = Vec::new();
+            for index in 1..=21 {
+                known_bags.push(self.read_chain(&[0, 0x18, 0x40, 0xF8, 4 * index])?);
+            }
+            // Of each: where it is, its bag, and whether it is in a weapon set
+            let mut all = Vec::new();
+            self.each_item(|pointer, raw| {
+                // In the material storage the same field counts pieces
+                let in_set = raw.u8(item::EQUIPPED) != 0 && raw.u8(item::TYPE) != MATERIAL;
+                all.push((pointer, raw.u32(item::BAG), in_set));
+                Ok(true)
+            })?;
+            // Armor is in no weapon set. It lies with the weapon in use, in a bag that is not one of those to look into
+            let is_body = |bag: u32| bag != 0 && !known_bags.contains(&bag);
+            let body: Vec<_> = all
+                .iter()
+                .filter(|(_, bag, in_set)| *in_set && is_body(*bag))
+                .map(|(_, bag, _)| *bag)
+                .collect();
+            let mut worn = Vec::new();
+            for (pointer, bag, in_set) in all {
+                if in_set || body.contains(&bag) {
+                    match self.item_at(pointer) {
+                        Err(MemoryError::ProcessClosed) => return Err(MemoryError::ProcessClosed),
+                        item => worn.extend(item.ok()),
+                    }
                 }
             }
-            Ok(true)
-        });
-        all.map_err(unreadable("the items that are worn"))?;
-        Ok(worn)
+            Ok(worn)
+        };
+        read().map_err(unreadable("the items that are worn"))
     }
 
     /// The items a trader has are in no bag and not on the ground.
@@ -701,6 +720,39 @@ mod tests {
         assert_eq!((bow.id, bow.equipped), (ItemId(2), 8));
         assert_eq!(client.equipped_item(ModelId(146)), Ok(None));
         assert_eq!(client.worn_items(), Ok(vec![bow]));
+    }
+
+    #[test]
+    fn armor_is_worn_if_it_lies_with_the_weapon_in_use() {
+        const BACKPACK: u32 = 0x1000;
+        const BODY: u32 = 0x2000;
+        const HERO: u32 = 0x3000;
+        let game = with_inventory();
+        game.set(BAGS + 4, BACKPACK);
+        let mut list = vec![0; 28];
+        // The weapon in use, one of another set, armor on the body, in the backpack, and of a hero
+        let items = [
+            (1, 1, BODY),
+            (2, 2, BACKPACK),
+            (3, 0, BODY),
+            (4, 0, BACKPACK),
+            (5, 0, HERO),
+            (6, 0, 0),
+        ];
+        for (id, equipped, bag) in items {
+            let mut item = vec![0; 81];
+            number(&mut item, 0, id);
+            number(&mut item, 12, bag);
+            item[78] = equipped;
+            game.add(ITEMS + 0x100 * id, &item);
+            number(&mut list, 4 * id as usize, ITEMS + 0x100 * id);
+        }
+        game.add(SLOTS, &list);
+        game.set(INVENTORY + 0xB8, SLOTS);
+        game.set(INVENTORY + 0xC0, 6);
+        let worn = game.client().worn_items().unwrap();
+        let ids: Vec<_> = worn.iter().map(|item| item.id.0).collect();
+        assert_eq!(ids, [1, 2, 3]);
     }
 
     #[test]
