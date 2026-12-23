@@ -9,8 +9,8 @@ Of this list, only the vanquish of Ferndale has been played in the game with the
 | | Files |
 |---|---|
 | JSON, ported | 20 |
-| Script, ported | 50 |
-| Script, open | 13 |
+| Script, ported | 51 |
+| Script, open | 12 |
 | Part of the program, ported | 3 |
 | Part of the program, open | 1 |
 | Obsolete | 14 |
@@ -78,7 +78,7 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 | EliteTomes | Elite tome of a profession, from a boss in hard mode | script | one per profession | no: in the README, but new, and nothing says it was tested | I P, area search for scripts | medium |
 | FeathersSin | Feathers with an assassin | script, variant of Feathers | yes | no: "prototype" | E C P B | medium |
 | FeathersSinFast | The same, faster | script, variant of Feathers | yes | no | E C P B | medium |
-| UWChamberTraps | Traps in the first room of the Underworld. Pantheon week | script | yes | own | P A | medium |
+| UWChamberTraps | Traps in the first room of the Underworld. Pantheon week | script | yes | own | - | ported, in `bots/missions` as `uw_chamber_traps`, next to the other bots of the Underworld. Free in a Pantheon week, or with a scroll as a variant. The other outpost is a variant too |
 | SpiritSlavesSin | Spirit slaves with an assassin | script, variant of SpiritSlaves | yes | own | - | ported, as `spirit_slaves_sin`. Shares `shattered_ravines.py` with SpiritSlaves |
 | SiegeGolems | Siege golems in Talus Chute, outside of Ice Caves of Sorrow | script | yes | own | - | ported |
 | MissingDaughter | The Jade Brotherhood of the quest of the same name, as elementalist with 3 heroes | script | yes | own | - | ported |

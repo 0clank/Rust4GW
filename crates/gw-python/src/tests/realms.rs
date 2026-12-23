@@ -324,3 +324,99 @@ fn tower_of_courage_is_entered_for_free_or_with_a_scroll() {
 fn tower_of_courage_ends_well_when_it_is_interrupted() {
     ends_well(TOWER, tower, &[0.3, 0.5, 0.7, 0.9]);
 }
+
+// UW Chamber Traps
+
+const TRAPS: &str = "missions/uw_chamber_traps";
+// GWA2_ID_Skills.au3
+const TRAPPERS_SPEED: u32 = 1475;
+const ARCANE_ECHO: u32 = 75;
+const ECHO: u32 = 74;
+const DUST_TRAP: u32 = 457;
+const BARBED_TRAP: u32 = 458;
+const FLAME_TRAP: u32 = 459;
+const ETHER_SIGNET: u32 = 881;
+// UWChamberTraps.au3: UWCT_DYING_NIGHTMARE_MODEL_ID
+const NIGHTMARE: ModelId = ModelId(2318);
+
+/// Copies of skills do not exist here, so Echo and Arcane Echo stay what they are.
+fn chamber(first: Option<Foe>) -> Scenario {
+    let inside = Map::explorable(UNDERWORLD, at(900., 7_000.));
+    let mut inside = inside.group(2, aatxe(-1_900., 6_900.));
+    if let Some(first) = first {
+        inside = inside.group(2, first);
+    }
+    let trap = |id, recharge| {
+        let trap = SimSkill::damage(id, 1_000).around(range::NEARBY);
+        trap.recharge(ms(recharge))
+    };
+    let player = fights_alone(Profession::Ranger).damage(1).energy(300);
+    underworld(inside, player)
+        .knows(at_once(TRAPPERS_SPEED).recharge(ms(30_000)))
+        .knows(at_once(ARCANE_ECHO).recharge(ms(20_000)))
+        .knows(at_once(ECHO).recharge(ms(20_000)))
+        .knows(at_once(ETHER_SIGNET).recharge(ms(45_000)).energy(0))
+        .knows(at_once(WHIRLING_DEFENSE).recharge(ms(60_000)))
+        .knows(trap(DUST_TRAP, 30_000))
+        .knows(trap(BARBED_TRAP, 20_000))
+        .knows(trap(FLAME_TRAP, 20_000))
+}
+
+fn two_groups() -> Scenario {
+    chamber(Some(aatxe(-150., 8_600.)))
+}
+
+#[test]
+fn chamber_traps_kills_both_groups_on_its_traps() {
+    let sim = good_run(TRAPS, two_groups());
+    assert_eq!((is_dead(&sim), gold(&sim)), (4, 5_040));
+    assert_eq!(map_of(&sim), TEMPLE_OF_THE_AGES);
+    assert_eq!(when_used(&sim, WHIRLING_DEFENSE).len(), 2);
+    let used = used(&sim);
+    let expected = [
+        TRAPPERS_SPEED,
+        ARCANE_ECHO,
+        ECHO,
+        DUST_TRAP,
+        BARBED_TRAP,
+        FLAME_TRAP,
+    ];
+    assert_eq!(used[..6], expected);
+    let set = sim.world(|world| world.weapon_set());
+    assert_eq!(set, WeaponSet::new(3));
+}
+
+#[test]
+fn chamber_traps_kills_a_nightmare_that_comes_first() {
+    let comes = |world: &mut World| {
+        let nightmare = Foe::at(1_300., 7_600.).model(NIGHTMARE).damage(1);
+        world.add_foe(nightmare.health(3));
+    };
+    let sim = good_run(TRAPS, two_groups().at(ms(50_000), comes));
+    assert_eq!(is_dead(&sim), 5);
+}
+
+#[test]
+fn chamber_traps_turns_back_when_an_aatxe_fights_already() {
+    let near = aatxe(1_000., 8_600.);
+    let sim = good_run(TRAPS, chamber(Some(near)));
+    assert_eq!(is_dead(&sim), 4);
+}
+
+#[test]
+fn chamber_traps_goes_on_when_the_first_group_is_not_there() {
+    let (run, sim) = play_in_week(TRAPS, chamber(None), Control::new());
+    assert_eq!(run.result, Ok(()));
+    assert_eq!(is_dead(&sim), 2);
+}
+
+#[test]
+fn chamber_traps_is_entered_for_free_or_with_a_scroll() {
+    refuses_for_free(TRAPS, two_groups);
+    enters_with_scroll(TRAPS, WITH_SCROLL, UW_SCROLL, two_groups());
+}
+
+#[test]
+fn chamber_traps_ends_well_when_it_is_interrupted() {
+    ends_well(TRAPS, two_groups, &[0.2, 0.45, 0.65, 0.9]);
+}
