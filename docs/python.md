@@ -54,7 +54,8 @@ def run(gw):
   wipe, and for quests, keys and doors. `realm.py` there has the way into the Fissure of Woe and the Underworld, for free or
   with a scroll, and what both need for quests and for staying alive. `bots/farms/spirit_boss.py` has what Brightclaw and Wingstorm share: the
   way with a hero who makes faster, and finding a boss and his loot. `bots/runs/support.py` has what chest runs share: looking for lockpicks, heroes who heal
-  from the entrance, and getting free.
+  from the entrance, and getting free. `bots/titles/title_tour.py` goes from map to map by itself: it reads what is left to do,
+  learns where exits lead, and keeps that in notes.
 - **`STAY_IN = "URGOZS_WARREN"`** at the top of a script is for an outpost to which nobody can travel, so that the script has to
   get there from `start`, for example with a scroll. If the player is in that outpost already, or in the area behind it with the same ID,
   the run begins there instead of at `start`, and party, mode and build are set up there. It begins at `start` all the same when
