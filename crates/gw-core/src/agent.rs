@@ -66,6 +66,8 @@ pub struct Agent {
     pub allegiance: Allegiance,
     pub model: ModelId,
     pub position: Position,
+    /// The level it stands on: see [`crate::Trapezoid::plane`].
+    pub plane: u32,
     /// Speed in both directions, 0 when standing.
     pub velocity: (f32, f32),
     /// Cosine and sine of the direction it looks in.
@@ -121,6 +123,7 @@ impl Agent {
             allegiance,
             model: ModelId(0),
             position,
+            plane: 0,
             velocity: (0.0, 0.0),
             rotation: (1.0, 0.0),
             primary: None,

@@ -12,9 +12,9 @@ use gw_core::{
     SkillId, Skillbar, Vanquish, range,
 };
 
-use crate::ms;
 use crate::scenario::{Character, Foe, Map, Obstacle, Scenario};
 use crate::unit::{Role, Unit};
+use crate::{Ground, ms};
 use act::follow_distance;
 
 /// Time passes in steps of this length.
@@ -51,7 +51,7 @@ pub enum Happened {
         command: Command,
         reason: &'static str,
     },
-    /// The player walked into an obstacle.
+    /// The player walked into an obstacle or a wall.
     Blocked(Position),
     SkillUsed {
         by: AgentId,
@@ -86,6 +86,8 @@ pub enum Value {
     Skill,
     Vanquish,
     Factions,
+    /// The walkable ground and its mark.
+    Walkable,
 }
 
 /// Something that happens at a given time.
@@ -147,6 +149,10 @@ pub struct World {
     /// Made by [`World::block_player`], and gone once the player is away from the place.
     block: Option<(Obstacle, Position)>,
     is_blocked: bool,
+    /// The piece of ground the player stands on. `None` off the ground, or without one.
+    footing: Option<usize>,
+    /// Counts the changes of the ground, for its mark.
+    ground_changes: u32,
     target: Option<AgentId>,
     called: Option<AgentId>,
     talking_to: Option<AgentId>,
@@ -217,7 +223,7 @@ impl World {
 
     /// From now on this value is read as it was this long ago. 0 ends it.
     ///
-    /// Has no effect on the ping and on [`Value::Skill`], which do not change.
+    /// Has no effect on the ping and [`Value::Skill`], which do not change, and on [`Value::Walkable`].
     pub fn delay(&mut self, value: Value, by: Duration) {
         self.late.retain(|(late, _)| *late != value);
         if !by.is_zero() {
@@ -282,11 +288,22 @@ impl World {
         }
     }
 
-    /// Puts the player somewhere else on the map at once.
+    /// Puts the player somewhere else on the map at once, on the lowest plane that is there.
     pub fn put_player(&mut self, at: Position) {
         if let Some(player) = self.units.first_mut() {
             player.agent.position = at;
         }
+        self.find_footing();
+    }
+
+    /// Changes the ground of the current map: a door opens, or the map has loaded only now.
+    pub fn change_ground(&mut self, ground: Ground) {
+        let id = self.map.id;
+        if let Some(map) = self.maps.iter_mut().find(|map| map.id == id) {
+            map.ground = Some(ground);
+        }
+        self.ground_changes += 1;
+        self.find_footing();
     }
 
     /// A foe that was not there before, as in an ambush.
@@ -328,6 +345,8 @@ impl World {
             next_id: 1,
             block: None,
             is_blocked: false,
+            footing: None,
+            ground_changes: 0,
             target: None,
             called: None,
             talking_to: None,
@@ -451,6 +470,7 @@ impl World {
 
         let player = Unit::character(self.new_id(), Role::Player, at, &self.character);
         self.units.push(player);
+        self.find_footing();
         for index in 0..self.hero_characters.len() {
             let id = self.new_id();
             let place = at.towards(index as f32, follow_distance(index + 1));
@@ -470,6 +490,22 @@ impl World {
             self.units.push(Unit::foe(id, foe));
         }
         self.happened(Happened::Arrived(id));
+    }
+
+    fn find_footing(&mut self) {
+        let Some(player) = self.units.first() else {
+            return;
+        };
+        let at = player.agent.position;
+        let ground = self
+            .find_map(self.map.id)
+            .and_then(|map| map.ground.as_ref());
+        let footing = ground.and_then(|ground| ground.find(at, |_| true));
+        let plane = ground
+            .zip(footing)
+            .map(|(ground, place)| ground.plane_of(place));
+        self.footing = footing;
+        self.units[0].agent.plane = plane.unwrap_or(0);
     }
 
     fn use_exits(&mut self) {

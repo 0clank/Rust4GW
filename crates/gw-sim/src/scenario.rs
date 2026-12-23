@@ -11,7 +11,7 @@ use gw_core::{
 
 use crate::unit::WALKING_SPEED;
 use crate::world::{Plan, World};
-use crate::{Sim, ms};
+use crate::{Ground, Sim, ms};
 
 /// Something an answer to an NPC changes.
 pub(crate) type Answer = Arc<dyn Fn(&mut World) + Send + Sync>;
@@ -109,6 +109,7 @@ pub struct Map {
     pub(crate) foes: Vec<Foe>,
     pub(crate) npcs: Vec<Npc>,
     pub(crate) obstacles: Vec<Obstacle>,
+    pub(crate) ground: Option<Ground>,
     groups: u32,
 }
 
@@ -144,6 +145,7 @@ impl Map {
             foes: Vec::new(),
             npcs: Vec::new(),
             obstacles: Vec::new(),
+            ground: None,
             groups: 0,
         }
     }
@@ -178,7 +180,13 @@ impl Map {
         self
     }
 
-    /// A circle the player cannot walk into.
+    /// The walls and planes. Without it, all is open ground.
+    pub fn ground(mut self, ground: Ground) -> Self {
+        self.ground = Some(ground);
+        self
+    }
+
+    /// A circle the player cannot walk into. The walkable ground does not know of it.
     pub fn obstacle(mut self, center: Position, radius: f32) -> Self {
         self.obstacles.push(Obstacle { center, radius });
         self
@@ -340,6 +348,7 @@ impl SimSkill {
 #[derive(Clone)]
 pub struct Foe {
     pub(crate) position: Position,
+    pub(crate) plane: u32,
     pub(crate) model: ModelId,
     pub(crate) boss: bool,
     pub(crate) health: u32,
@@ -356,6 +365,7 @@ impl Foe {
     pub fn at(x: f32, y: f32) -> Self {
         Self {
             position: Position::new(x, y),
+            plane: 0,
             model: ModelId(0),
             boss: false,
             health: 300,
@@ -371,6 +381,12 @@ impl Foe {
 
     pub fn model(mut self, model: ModelId) -> Self {
         self.model = model;
+        self
+    }
+
+    /// The plane it stands on, and stays on wherever it goes. 0 if not set.
+    pub fn plane(mut self, plane: u32) -> Self {
+        self.plane = plane;
         self
     }
 
