@@ -1210,6 +1210,58 @@ fn npcs_of_several_visits_are_put_together_with_their_dialogs_and_prices() {
     assert_eq!(home.npcs().npcs, file.npcs);
 }
 
+/// As recorded in a town: the list keeps the room of the longest shop, and the page for selling comes behind each shop.
+#[test]
+fn a_shop_gets_only_its_own_wares() {
+    let home = Home::new("own-wares");
+    let line = |kind: &str, counts: &str, wares: &[(u32, u32, &str)]| {
+        let wares = wares.iter().map(|(item, model, name)| {
+            format!(
+                r#"{{"item":{item},"model":{model},"name":{name},"kind":11,"value":4,"pieces":1}}"#
+            )
+        });
+        let wares = wares.collect::<Vec<_>>().join(",");
+        format!(
+            "{{\"t\":10,\"is\":\"shop\",\"agent\":7,\"kind\":\"{kind}\"{counts},\"wares\":[{wares}]}}\n"
+        )
+    };
+    let shop = || {
+        let npc = home.npcs().npcs.remove(0);
+        let wares = npc
+            .wares
+            .into_iter()
+            .map(|it| (it.model, it.name, it.price));
+        (npc.shop.unwrap(), wares.collect::<Vec<_>>())
+    };
+    // One of the player is in front, and one of the shop before behind them
+    let all = [
+        (60, 6532, r#""Amber""#),
+        (70, 927, r#""Damask""#),
+        (71, 6532, r#""Amber""#),
+        (50, 938, r#""Sapphire""#),
+    ];
+    let trader = line("trader", "", &[]) + &line("trader", r#","counts":[3,1]"#, &all);
+    let price = "{\"t\":11,\"is\":\"price\",\"item\":71,\"price\":2300}\n";
+    home.add(1, &town(100, &(trader + price)));
+    let amber = (6532, Some("Amber".to_owned()), Some((2300, 2300)));
+    let damask = (927, Some("Damask".to_owned()), None);
+    assert_eq!(shop(), ("trader".to_owned(), vec![damask, amber]));
+
+    let home = Home::new("own-wares-crafter");
+    let first =
+        line("crafter", "", &[]) + &line("merchant", "", &[(80, 1, "null"), (71, 2, "null")]);
+    let later = line("merchant", "", &[(90, 3, "null"), (80, 1, r#""Cleaver""#)]);
+    let later = later.replace("\"agent\":7", "\"agent\":8");
+    home.add(1, &town(100, &(first + &later)));
+    let npc = &home.npcs().npcs[0];
+    let wares: Vec<_> = npc.wares.iter().map(|it| (it.model, it.price)).collect();
+    assert_eq!(
+        (npc.shop.as_deref(), wares),
+        (Some("crafter"), vec![(1, None)])
+    );
+    assert_eq!(npc.wares[0].name.as_deref(), Some("Cleaver"));
+}
+
 #[test]
 fn a_merchant_sells_for_twice_the_value_and_a_crafter_says_no_price() {
     // GWA2.au3: BuyItem

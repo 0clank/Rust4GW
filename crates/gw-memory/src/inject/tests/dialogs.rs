@@ -417,7 +417,11 @@ fn shops_and_prices_are_noted_apart_from_the_dialogs() {
     // 25 wares
     send(&game, 0x1000_00B9, [0xC, 25, STRUCTURE]);
     let wares = hook.shops(&game, 1).unwrap();
-    assert_eq!(wares.last, [ShopMessage::Wares { count: 25 }]);
+    let told = ShopMessage::Wares {
+        count: 25,
+        kind: 0xC,
+    };
+    assert_eq!(wares.last, [told]);
     for price in 0..70 {
         send(&game, 0x1000_00BD, [9, price, 0]);
     }

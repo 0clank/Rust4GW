@@ -143,8 +143,10 @@ pub enum ShopMessage {
         agent: u32,
         kind: u32,
     },
+    /// The wares, or those of the player that the shop would buy: see `kind`.
     Wares {
         count: u32,
+        kind: u32,
     },
     Price {
         item: u32,
@@ -279,7 +281,10 @@ impl DialogHook {
                     kind: field(1)?,
                     agent: field(3)?,
                 },
-                SHOP_WARES => ShopMessage::Wares { count: field(2)? },
+                SHOP_WARES => ShopMessage::Wares {
+                    kind: field(1)?,
+                    count: field(2)?,
+                },
                 _ => ShopMessage::Price {
                     item: field(1)?,
                     price: field(2)?,
