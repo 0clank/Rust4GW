@@ -238,3 +238,16 @@ Decisions by Claude can be changed by the user at any time.
 | 223 | 2026-12-23 | Title Tour begins where the player is, and prepares each town with `gw.travel.prepare_town`: bags, mode and the user's team | The original does so too. It passes many outposts in one run | Claude |
 | 224 | 2026-12-23 | When nothing is left to do, Title Tour is refused and not repeated | The original pauses there | Claude |
 | 225 | 2026-12-23 | Recorded missions are not played by the Cartographer, only listed | The original has the player for them, but no recordings | Claude |
+| 226 | 2026-12-23 | Teams are set up on a page in the settings, for 4, 6 and 8, and can be imported from the party in the game | As in the original. The user missed it most | User |
+| 227 | 2026-12-23 | "Play with your team" is chosen per bot. A bot whose file says `required` keeps its own heroes, and the window says so | Its script commands certain heroes. The original offers the switch for every bot | Claude |
+| 228 | 2026-12-23 | Teams cannot be changed while a bot that may use them runs | The next run could take a half-made team | Claude |
+| 229 | 2026-12-23 | A wrong template code is refused when it is pasted | The original saves any text, and the build is missing later | Claude |
+| 230 | 2026-12-23 | The program does not go offline by itself between 22 and 12 o'clock. Offline and Online are switches, and by default nothing is sent | The original does it behind the user's back | Claude |
+| 231 | 2026-12-23 | Online sends the status 1 | The original sends 3, which means Away by its own comment | Claude |
+| 232 | 2026-12-23 | The code in the game only counts whispers. Neither text nor sender is read, kept or logged | It is enough to flash the taskbar, and the rest is private | Claude |
+| 233 | 2026-12-23 | The injected code has version 7 | It has the counter of whispers, the status and opening the storage. Clients changed by an older version have to be restarted | Claude |
+| 234 | 2026-12-23 | Drawing turned off is not stored, and is turned on again after the last run and when the window closes | Otherwise the user finds a black game later | Claude |
+| 235 | 2026-12-23 | Statistics count from the first step of a run, after the bags were cleared. Gold is the net change, with the chest | In the original, bought items count as found, stored lockpicks as broken, and gold taken out of the chest as income | Claude |
+| 236 | 2026-12-23 | Statistics are kept per character on a client, only as long as the program runs. Stopped and refused runs are not counted as runs | As in the original for pauses | Claude |
+| 237 | 2026-12-23 | The first change of the default loot settings makes a copy, "My loot settings" | The file that comes with the program stays as it is, for everybody | Claude |
+| 238 | 2026-12-23 | Collecting data into SQLite and the field for single AutoIt commands are not ported | Both are for developers. Scripts and recordings of runs cover the need | Claude |

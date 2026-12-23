@@ -12,6 +12,7 @@ pub mod format;
 pub mod general;
 pub mod inventory;
 pub mod loot;
+pub mod loot_file;
 mod mistake;
 mod own_team;
 mod play;

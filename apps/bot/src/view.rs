@@ -7,8 +7,8 @@ use std::time::Duration;
 use async_channel::Receiver;
 use gpui::{
     AnyElement, App, Context, Div, Entity, FocusHandle, FollowMode, KeyBinding, KeyDownEvent,
-    ListAlignment, ListState, Role, ScrollHandle, SharedString, Window, actions, div, list,
-    prelude::*, px, rgb,
+    ListAlignment, ListState, Role, ScrollHandle, ScrollStrategy, SharedString,
+    UniformListScrollHandle, Window, actions, div, list, prelude::*, px, rgb,
 };
 use gw_core::{ClientId, Level};
 
@@ -35,16 +35,18 @@ const LOOK_AGAIN: Duration = Duration::from_secs(2);
 /// A bot that does not stop does not keep the window open longer than this.
 const LAST_WAIT: Duration = Duration::from_secs(3);
 
-/// What the right side shows. The first four belong to the selected character, the others are for all of them.
+/// What the right side shows. The first five belong to the selected character, the others are for all of them.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Page {
     Bot,
     Build,
     Steps,
     Log,
+    Statistics,
     Settings,
     Teams,
     Items,
+    Loot,
     Games,
 }
 
@@ -52,7 +54,7 @@ impl Page {
     fn is_settings(self) -> bool {
         matches!(
             self,
-            Self::Settings | Self::Teams | Self::Items | Self::Games
+            Self::Settings | Self::Teams | Self::Items | Self::Loot | Self::Games
         )
     }
 }
@@ -70,6 +72,8 @@ pub struct HubView {
     bot_focus: HashMap<PathBuf, FocusHandle>,
     bots: BotList,
     search: Entity<Search>,
+    pub loot_search: Entity<Search>,
+    pub loot_scroll: UniformListScrollHandle,
     log: LogList,
     show_debug: bool,
     /// All districts, and not only the chosen one.
@@ -134,6 +138,14 @@ impl HubView {
         let search = cx.new(|cx| Search::new("search", "Search bots", cx));
         let hero_search = cx.new(|cx| Search::new("search-heroes", "Search heroes", cx));
         cx.observe(&hero_search, |_, _, cx| cx.notify()).detach();
+        let loot_search = cx.new(|cx| Search::new("search-loot", "Search loot settings", cx));
+        cx.observe(&loot_search, |this, search, cx| {
+            this.hub.loot_mut().search_for(search.read(cx).text());
+            this.loot_scroll.scroll_to_item(0, ScrollStrategy::Top);
+            cx.notify();
+        })
+        .detach();
+
         cx.observe(&search, |this, search, cx| {
             this.bots.search_for(search.read(cx).text());
             this.left.scroll_to_item(0);
@@ -154,6 +166,8 @@ impl HubView {
             bot_focus: HashMap::new(),
             bots: BotList::default(),
             search,
+            loot_search,
+            loot_scroll: UniformListScrollHandle::new(),
             log: LogList {
                 state: ListState::new(0, ListAlignment::Top, px(200.)),
                 client: None,
@@ -423,11 +437,24 @@ impl HubView {
 
     /// The log does this itself.
     fn turn_page(&self, down: bool, cx: &mut Context<Self>) {
-        let step = self.right.bounds().size.height * if down { -0.9 } else { 0.9 };
-        let mut offset = self.right.offset();
-        offset.y = (offset.y + step).clamp(-self.right.max_offset().y, px(0.));
-        self.right.set_offset(offset);
+        let page = match self.page {
+            Page::Loot => self.loot_scroll.0.borrow().base_handle.clone(),
+            _ => self.right.clone(),
+        };
+        let step = page.bounds().size.height * if down { -0.9 } else { 0.9 };
+        let mut offset = page.offset();
+        offset.y = (offset.y + step).clamp(-page.max_offset().y, px(0.));
+        page.set_offset(offset);
         cx.notify();
+    }
+
+    pub fn open_page(&mut self, page: Page) {
+        self.page = page;
+        match page {
+            Page::Loot => self.hub.read_loot(),
+            Page::Teams => self.show_teams(),
+            _ => {}
+        }
     }
 
     fn leave_settings(&mut self) {
@@ -652,6 +679,7 @@ impl HubView {
                 ("page-settings", "Runs", Page::Settings),
                 ("page-teams", "Teams", Page::Teams),
                 ("page-items", "Items", Page::Items),
+                ("page-loot", "Loot", Page::Loot),
                 ("page-games", "Games", Page::Games),
             ],
             false => &[
@@ -659,15 +687,12 @@ impl HubView {
                 ("page-build", "Build", Page::Build),
                 ("page-steps", "Steps", Page::Steps),
                 ("page-log", "Log", Page::Log),
+                ("page-statistics", "Statistics", Page::Statistics),
             ],
         };
         let tabs = tabs.iter().map(|&(id, label, page)| {
-            style::tab(id, label, self.page == page).on_click(Self::on_view(cx, move |this| {
-                match page {
-                    Page::Teams => this.show_teams(),
-                    _ => this.page = page,
-                }
-            }))
+            style::tab(id, label, self.page == page)
+                .on_click(Self::on_view(cx, move |this| this.open_page(page)))
         });
         div()
             .flex_none()
@@ -685,6 +710,7 @@ impl HubView {
         };
         let (id, page) = match self.page {
             Page::Log => return self.log_page(cx).into_any_element(),
+            Page::Loot => return self.loot_page(cx).into_any_element(),
             Page::Bot => (format!("bot page {}", bot()), self.bot_page(cx)),
             Page::Build => (format!("build page {}", bot()), self.build_page(cx)),
             Page::Steps => {
@@ -692,6 +718,7 @@ impl HubView {
                 let bot = bot.map_or(String::new(), |bot| bot.path.display().to_string());
                 (format!("steps page {bot}"), self.steps_page(cx))
             }
+            Page::Statistics => ("statistics page".into(), self.stats_page(cx)),
             Page::Settings => ("settings page".into(), self.settings_page(cx)),
             Page::Teams => ("teams page".into(), self.teams_page(cx)),
             Page::Items => ("items page".into(), self.items_page(cx)),

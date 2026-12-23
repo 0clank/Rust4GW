@@ -16,11 +16,13 @@ use gw_json::{
 use crate::bots::{BotFile, BotState, Found};
 use crate::builds::Builds;
 use crate::log::{Kind, Log};
+use crate::loot_tree::{LootEditor, Names};
 use crate::player::Player;
 use crate::runlog;
 use crate::settings::{
     self, CampaignSettings, DistrictChoice, GameChoice, LoginChoice, ModeChoice, Settings, Side,
 };
+use crate::stats::{Gains, Stats};
 use crate::steps::{Plan, Walk};
 use crate::together::TeamJob;
 use crate::whispers::Seen;
@@ -58,6 +60,8 @@ pub struct Hub {
     /// The client whose items are being looked at.
     looks_at_items: Option<ClientId>,
     team_page: teams::Page,
+    /// The loot settings that are chosen, once their page was opened.
+    loot: LootEditor,
     settings_problem: Option<String>,
     /// Of the selected character in the selected campaign.
     progress: Progress,
@@ -95,6 +99,8 @@ pub struct Client {
     last: Option<(String, Result<()>)>,
     is_closed: bool,
     drawing: Drawing,
+    /// Of each character that played here.
+    stats: Vec<(Option<String>, Stats)>,
 }
 
 /// Whether a client shows its game. Followers that are hidden are not known here: their job takes care of itself.
@@ -142,6 +148,8 @@ struct Run {
     leader: Option<ClientId>,
     /// The user's own teams can be in it.
     uses_teams: bool,
+    /// It is no bot.
+    is_team_job: bool,
 }
 
 /// Whether a game was started from here.
@@ -212,6 +220,37 @@ impl Client {
             last: None,
             is_closed: false,
             drawing: Drawing::SHOWN,
+            stats: Vec::new(),
+        }
+    }
+
+    /// What the runs of this character on this client have brought so far.
+    pub fn stats(&self) -> Option<&Stats> {
+        let mut stats = self.stats.iter();
+        let (_, stats) = stats.find(|(character, _)| *character == self.character)?;
+        Some(stats).filter(|stats| !stats.is_empty())
+    }
+
+    /// Of the character that played the run.
+    fn count_run(&mut self, run: &Run, at: Duration, result: &Result<()>, gains: Option<Gains>) {
+        let character = run.character.as_ref().or(self.character.as_ref()).cloned();
+        let place = self.stats.iter().position(|(name, _)| *name == character);
+        let place = place.unwrap_or_else(|| {
+            self.stats.push((character, Stats::default()));
+            self.stats.len() - 1
+        });
+        let stats = &mut self.stats[place].1;
+        // BotsHub.au3: $PAUSE counts as no run, but what was found is counted
+        let is_run = match result {
+            Ok(()) => true,
+            Err(Error::Stopped | Error::GameClosed | Error::Refused(_)) => false,
+            Err(_) => !run.lost_character,
+        };
+        if run.began && is_run && !run.is_team_job {
+            stats.add_run(result.is_ok(), at);
+        }
+        if let Some(gains) = gains.filter(|_| !run.lost_character) {
+            stats.add_gains(&gains);
         }
     }
 
@@ -419,7 +458,11 @@ impl Client {
                     (Kind::Turn, "The bot goes on".into())
                 }
             },
-            News::Ended { result, can_repeat } => {
+            News::Ended {
+                result,
+                can_repeat,
+                gains,
+            } => {
                 // It was stopped only because the client is gone
                 let result = match result {
                     Err(Error::Stopped) if self.is_closed => Err(Error::GameClosed),
@@ -452,8 +495,10 @@ impl Client {
                 if let Some(played) = self.played.as_mut().filter(|_| result.is_ok()) {
                     played.walk.finish(at);
                 }
+                if let Some(run) = self.run.take() {
+                    self.count_run(&run, at, &result, gains);
+                }
                 self.last = Some((bot, result));
-                self.run = None;
                 line
             }
         };
@@ -487,6 +532,7 @@ impl Hub {
             skills: Skills::default(),
             looks_at_items: None,
             team_page: teams::Page::default(),
+            loot: LootEditor::default(),
             settings_problem,
             progress: Progress::default(),
             progress_problem: None,
@@ -649,6 +695,14 @@ impl Hub {
             _ if !self.clients.is_empty() => None,
             Some(Ok(())) => Some("No game client is running.".into()),
             None => Some("Looking for clients...".into()),
+        }
+    }
+
+    /// Counts the runs of the character on the selected client from 0 again.
+    pub fn clear_stats(&mut self) {
+        if let Some(client) = self.client.and_then(|id| self.client_mut(id)) {
+            let character = client.character.clone();
+            client.stats.retain(|(name, _)| *name != character);
         }
     }
 
@@ -832,6 +886,40 @@ impl Hub {
     pub fn choose_loot_file(&mut self, name: &str) {
         self.settings.loot_file = (name != LOOT_FILE).then(|| name.to_owned());
         self.save();
+    }
+
+    /// The name of the file that is chosen.
+    pub fn loot_file(&self) -> &str {
+        self.settings.loot_file()
+    }
+
+    /// What is in it. Has to be [read](Self::read_loot) first.
+    pub fn loot(&self) -> &LootEditor {
+        &self.loot
+    }
+
+    /// To open groups and to search. Settings are changed with [`Hub::switch_loot`].
+    pub fn loot_mut(&mut self) -> &mut LootEditor {
+        &mut self.loot
+    }
+
+    /// When its page is opened. The user can change the file in other ways too.
+    pub fn read_loot(&mut self) {
+        self.loot.read(&self.conf(), self.settings.loot_file());
+    }
+
+    /// Switches a setting or a whole group, and saves it. Counts from the next run on.
+    pub fn switch_loot(&mut self, path: &Names) {
+        let (conf, name) = (self.conf(), self.settings.loot_file());
+        let Some(saved) = self.loot.switch(path, &conf, name) else {
+            return;
+        };
+        if saved != name {
+            self.choose_loot_file(&saved);
+            // As if the folder was read again
+            self.bots.loot_files.push(saved);
+            self.bots.loot_files.sort_by_key(|name| name.to_lowercase());
+        }
     }
 
     /// Not while a bot plays there, which may be changing them.
@@ -1333,6 +1421,7 @@ impl Hub {
             lost_character: false,
             leader: next.team.as_ref().and_then(TeamJob::leader),
             uses_teams,
+            is_team_job: next.team.is_some(),
         });
         self.workers.play(job);
     }
