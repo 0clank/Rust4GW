@@ -11,7 +11,7 @@
 	"mode": "hard",
 	"title": "ebon_vanguard",
 	"use": {"conset": "allowed", "summoning_stone": "allowed"},
-	"party": {"team": "user"},
+	"party": {"team": "keep"},
 	"fight": {"range": 1500, "chase": true},
 	"actions": [
 		{"do": "exit", "at": [-15231, 13608], "map": "DALADA_UPLANDS"},

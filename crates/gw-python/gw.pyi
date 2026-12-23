@@ -226,8 +226,11 @@ class _Move:
         call_target: bool = ...,
         flag_heroes: bool = ...,
         approach_first: bool = ...,
+        loot: bool = ...,
+        chests: bool = ...,
     ) -> Ended:
-        """Goes to a point in a straight line and kills the foes that come close. What is left out is as in the JSON file."""
+        """Goes to a point in a straight line, kills the foes that come close, picks up items and opens chests. What is left out
+        is as in the JSON file."""
 
     @staticmethod
     def go_to(to: _Point, fight: bool = True, failures: int = 6, timeout: float = 1200.0) -> Ended:
@@ -253,6 +256,8 @@ class _Fight:
         call_target: bool = ...,
         flag_heroes: bool = ...,
         approach_first: bool = ...,
+        loot: bool = ...,
+        chests: bool = ...,
     ) -> Ended:
         """Kills the foes around the player. Those further than `leash_range` from `leash` are left alone."""
 

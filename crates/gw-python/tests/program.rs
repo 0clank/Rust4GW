@@ -33,12 +33,9 @@ impl Bot {
     }
 
     fn start(&self) -> Start {
-        let choices = Choices {
-            districts: Districts::Any,
-            mode: Difficulty::Normal,
-        };
-        let bot = self.0.join("test.json");
-        Start::new(bot, Played::Simulated, ClientId(1), choices)
+        let choices = Choices::new(Districts::Any, Difficulty::Normal);
+        let (bot, conf) = (self.0.join("test.json"), self.0.join("conf"));
+        Start::new(bot, Played::Simulated, ClientId(1), conf, &choices)
     }
 }
 

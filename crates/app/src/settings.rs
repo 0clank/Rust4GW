@@ -4,8 +4,7 @@ use std::path::{Path, PathBuf};
 
 use gw_api::travel::Districts;
 use gw_core::{Difficulty, District};
-use gw_json::Choices;
-use gw_json::teams::Teams;
+use gw_json::{Allowed, Choices};
 use serde::{Deserialize, Serialize};
 
 /// Which game the window looks at.
@@ -119,18 +118,21 @@ pub struct Settings {
     pub repeat: bool,
     pub mode: ModeChoice,
     pub district: DistrictChoice,
+    /// The consumables that bots may use.
+    // BotsHub.au3: run.use_consets, run.use_legionnaire, run.consume_consumables
+    pub allowed: Allowed,
 }
 
 impl Settings {
-    /// For the next run, without the teams: they have a file of their own.
+    /// For the next run, without the teams and loot settings: they have files of their own.
     pub fn choices(&self) -> Choices {
+        let mode = match self.mode {
+            ModeChoice::Normal => Difficulty::Normal,
+            ModeChoice::Hard => Difficulty::Hard,
+        };
         Choices {
-            districts: self.district.districts(),
-            mode: match self.mode {
-                ModeChoice::Normal => Difficulty::Normal,
-                ModeChoice::Hard => Difficulty::Hard,
-            },
-            teams: Teams::default(),
+            allowed: self.allowed,
+            ..Choices::new(self.district.districts(), mode)
         }
     }
 }

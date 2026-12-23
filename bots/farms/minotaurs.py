@@ -2,8 +2,6 @@
 
 Ported from src/farms/Minotaurs.au3 of BotsHub, by JackLinesMatthews and Gahais, Copyright 2025 caustic-kronos,
 Apache License 2.0. Changed: written in Python for Rust4GW.
-
-Not built yet, and left out: picking up items, opening chests, the conset in hard mode and the summoning stone.
 """
 
 import gw

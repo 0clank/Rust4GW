@@ -235,6 +235,7 @@ mod tests {
     use crate::lines::{End, Played};
     use gw_api::travel::Districts;
     use gw_core::Difficulty;
+    use gw_json::Allowed;
 
     /// The other side: [`Program`] starts this test program again with only this "test" in it. What it does is in the name
     /// of the bot.
@@ -301,6 +302,8 @@ mod tests {
             client: 1,
             districts: Districts::Any,
             mode: Difficulty::Normal,
+            conf: "conf".into(),
+            allowed: Allowed::default(),
             is_taken_over: false,
             patience: PATIENCE,
         }

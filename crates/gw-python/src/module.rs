@@ -15,9 +15,12 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
+use gw_api::consumables::Consumables;
 use gw_api::travel::Districts;
 use gw_core::{MapId, Session};
-use gw_json::{Bot, Fight};
+use gw_engine::Looter;
+use gw_json::setup::keep_up;
+use gw_json::{Bot, Fight, Setup};
 use gw_python::lines::Said;
 use pyo3::create_exception;
 use pyo3::exceptions::{PyBaseException, PyException, PyRuntimeError};
@@ -75,20 +78,24 @@ pub struct Play {
     limit: Duration,
     /// Of the last map on which the script has gone to a far point.
     ground: RefCell<Option<moves::Ground>>,
+    looter: RefCell<Looter>,
+    consumables: RefCell<Consumables>,
     /// Why the run is over, once the script was told.
     over: RefCell<Option<gw_core::Error>>,
 }
 
 impl Play {
     /// The time of the run counts from now.
-    pub fn new(session: Session<'static>, bot: &Bot, districts: Districts) -> Self {
+    pub fn new(session: Session<'static>, bot: &Bot, setup: &Setup) -> Self {
         Self {
-            start: bot.start,
-            districts,
+            start: setup.start,
+            districts: setup.districts,
             fight: bot.fight,
             began: session.now(),
             limit: bot.max_duration,
             ground: RefCell::default(),
+            looter: RefCell::new(setup.looter()),
+            consumables: RefCell::new(setup.consumables()),
             over: RefCell::default(),
             session,
         }
@@ -143,7 +150,7 @@ impl Play {
             Core::NotLoaded => NotLoaded::new_err(text),
             Core::Unreadable(_) => Unreadable::new_err(text),
             Core::Interrupted => Interrupted::new_err(text),
-            Core::Failed(_) => Error::new_err(text),
+            Core::Failed(_) | Core::Refused(_) => Error::new_err(text),
         }
     }
 }
@@ -172,6 +179,14 @@ fn enter() -> PyResult<Rc<Play>> {
 fn with<T>(work: impl FnOnce(&Play) -> gw_core::Result<T>) -> PyResult<T> {
     let play = enter()?;
     work(&play).map_err(|error| play.raise(error))
+}
+
+/// The same for functions that walk or fight. A JSON bot looks at its consumables before each action too.
+fn with_supplies<T>(work: impl FnOnce(&Play) -> gw_core::Result<T>) -> PyResult<T> {
+    with(|play| {
+        keep_up(&mut play.consumables.borrow_mut(), &play.session)?;
+        work(play)
+    })
 }
 
 const READ_LIMIT: Duration = Duration::from_secs(10);

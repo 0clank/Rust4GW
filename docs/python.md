@@ -19,7 +19,8 @@ see `bot-format.md`. The first one is `bots/farms/minotaurs.py`.
 	"start": "ASPENWOOD_GATE_LUXON",
 	"mode": "user",
 	"party": {"team": "keep"},
-	"fight": {"range": 1500, "loot": false, "chests": false},
+	"fight": {"range": 1500, "chests": false},
+	"use": {"summoning_stone": "allowed"},
 	"script": "example.py"
 }
 ```
@@ -42,12 +43,14 @@ def run(gw):
             gw.sleep(0.25)
 ```
 
-- Before `run`, the player travels to `start` and the mode is set. After it, the player goes back to `start`, also when the run
+- Before `run`, everything in the JSON file is done as for a JSON bot: travel to `start`, mode, party, build, title, gold,
+  faction points. The run does not begin if the profession is wrong, or if required items or free slots are missing. After it, the player goes back to `start`, also when the run
   has failed.
 - The run has failed if an exception leaves `run`. The log then names the file and the line.
 - `max_duration` in the JSON file ends a run that takes too long. Without it, that is twice `duration`.
 - Other Python files next to the script can be imported.
 - Each run starts the script anew. Nothing is kept from the last one.
+- Consumables of `use` are used and renewed by the functions of `gw.move` and `gw.fight`, outside of outposts.
 - What the script prints goes to the log.
 
 ## Rules
@@ -82,16 +85,16 @@ Times are in seconds. A point is a `Position`, an `Agent` or a pair `(x, y)`. A 
 |---|---|
 | `move_to(to)` | Walks to a point in a straight line, without fighting |
 | `follow(path)` | The same for several points. Ends early at the first one that is not reached |
-| `walk_and_fight(to)` | Walks in a straight line and kills the foes that come close, with the skills from 1 to 8 |
+| `walk_and_fight(to)` | Walks in a straight line and kills the foes that come close, with the skills from 1 to 8. Picks up items and opens chests |
 | `go_to(to, fight=True)` | Finds the way to a far point around walls |
 | `start(to)`, `cancel()` | Start to walk, and stop walking or using a skill. Do not wait |
 
 | `gw.fight` | |
 |---|---|
-| `kill_foes()` | Kills the foes around the player, with the skills from 1 to 8 |
+| `kill_foes()` | Kills the foes around the player, with the skills from 1 to 8, and picks up items |
 
 `walk_and_fight` and `kill_foes` take the options of `fight` in the JSON file: `range`, `timeout`, `chase`, `call_target`,
-`flag_heroes` and `approach_first`. What you leave out is as in that file. All functions for walking and fighting give back a
+`flag_heroes`, `approach_first`, `loot` and `chests`. What you leave out is as in that file. All functions for walking and fighting give back a
 `gw.Ended`: `DONE`, `TIME_LIMIT`, `MAP_CHANGED` or `PARTY_WIPED`.
 
 | `gw.agents` | |
@@ -137,8 +140,10 @@ An `Agent` has `id`, `kind`, `allegiance`, `model`, `position`, `health` (0 to 1
 | `answer(dialogs)` | Gives answers in the open dialog |
 | `take_blessing(at, faction)` | `"luxon"` or `"kurzick"` |
 
-Not there yet: picking up items, chests, inventory and consumables, enchantments and other effects, using skills of heroes,
-and builds and heroes from the JSON file. A bot file that needs such a part is not started.
+If a hero of the JSON file does not join, the ones after it move up: ask `heroes()` who is where.
+
+Not there yet: reading the inventory, enchantments and other effects, and using skills of heroes. A bot file with `variants` is
+not started.
 
 ## Exceptions
 

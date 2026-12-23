@@ -3,13 +3,14 @@
 	"version": 1,
 	"name": "Minotaurs",
 	"category": "Farms",
-	"description": "Kills the minotaurs of Prophet's Path for their horns, which can be salvaged for materials or given to Nicholas the Traveler. Before you start, put together a party of 6 with a solid hero team. Your own build should work when its skills are simply used from 1 to 8, without combos. The bot does not change your party or any build. It does not yet pick up items, open chests, or use consets and summoning stones: until then it is only good for testing.",
+	"description": "Kills the minotaurs of Prophet's Path for their horns, which can be salvaged for materials or given to Nicholas the Traveler. Before you start, put together a party of 6 with a solid hero team. Your own build should work when its skills are simply used from 1 to 8, without combos. The bot does not change your party or any build.",
 	"duration": 8,
 	"max_duration": 16,
 	"free_slots": 5,
 	"start": "AUGURY_ROCK",
 	"mode": "user",
+	"use": {"conset": "allowed", "summoning_stone": "allowed"},
 	"party": {"team": "keep"},
-	"fight": {"range": 1500, "loot": false, "chests": false},
+	"fight": {"range": 1500},
 	"script": "minotaurs.py"
 }
