@@ -9,8 +9,8 @@ Of this list, only the vanquish of Ferndale has been played in the game with the
 | | Files |
 |---|---|
 | JSON, ported | 20 |
-| Script, ported | 51 |
-| Script, open | 12 |
+| Script, ported | 52 |
+| Script, open | 11 |
 | Part of the program, ported | 3 |
 | Part of the program, open | 1 |
 | Obsolete | 14 |
@@ -112,7 +112,7 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 | Froggy | Bogroot Growths | script | 2, and one test | yes | - | ported, in `bots/missions`, for your own team, with the fixed team as a variant. Without the test entry, which only opened the panels of the heroes |
 | SoO | Shards of Orr | script | 8 | yes | - | ported, in `bots/missions`, for your own team, with the fixed team as a variant. The six entries that only differ in which part of a conset or which summoning stone they use are left out |
 | Underworld | The whole Underworld | script | yes | yes in normal mode, "not tested" in hard mode | for The Four Horsemen: ending an enchantment | ported, in `bots/missions`, for your own team, without the quest The Four Horsemen. Free in a Pantheon week, or with a scroll as a variant. The other outpost is a variant too |
-| UnderworldPlainsTrainer | Practises a part of the Underworld on the Isle of the Nameless | script | yes | no | E Q A | large |
+| UnderworldPlainsTrainer | Practises a part of the Underworld on the Isle of the Nameless | script | yes | no | - | ported, in `bots/missions` as `underworld_plains_trainer`. The original is not finished. The bot practises on the isle, and what it does in the Underworld is a variant, free in a Pantheon week or with a scroll |
 | VSF Perma Tank | Voltaic spear with an assassin as tank | script | yes | own | - | ported, in `bots/missions`. Like the original, it ends once the foes at the wall are dead, without the chest |
 | VSF Perma Tank Thommis | Starts the one above at its second part | script, goes with it | yes | own | - | ported, as a variant of the one above |
 
@@ -201,9 +201,9 @@ Not built:
    code needs a new version, and clients changed by the old one have to be restarted.
 6. **The large proven ones:** MinisterialCommendations, Froggy, SoO, FoW and Underworld are done. Of the last one, The Four
    Horsemen is open: it needs a command that ends Recall. They need nearly every function, so
-   they are easier once those have been tested in the game. UnderworldPantheon and FoWTowerOfCourage only when a Pantheon
-   week is near, as they cannot be tested otherwise.
+   they are easier once those have been tested in the game. UnderworldPantheon and FoWTowerOfCourage are done. Outside of a
+   Pantheon week, they can only be tested with a scroll.
 7. **The "own" bots,** in the order in which the user really uses them. Those that are variants go with their main bot.
-   All are done but Wingstorm, MinisterialCommendationsSin and UWChamberTraps, which needs a Pantheon week.
+   All are done but Wingstorm and MinisterialCommendationsSin.
 8. **Last, or not at all:** what is marked "no". Ask first whether the original works: Brightclaw, OutcastHalcyon,
-   FeathersSin, FeathersSinFast, Kilroy, UnderworldPlainsTrainer, ConsetBuyer. GlintChallenge needs new builds first.
+   FeathersSin, FeathersSinFast, Kilroy, ConsetBuyer. UnderworldPlainsTrainer is done. GlintChallenge needs new builds first.
