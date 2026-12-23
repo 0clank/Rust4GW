@@ -15,6 +15,7 @@ Nothing can be used yet. See [docs/STATUS.md](docs/STATUS.md) for what is built.
 | [docs/plan.md](docs/plan.md) | Goal, architecture, decisions, phases |
 | [docs/decisions.md](docs/decisions.md) | Every decision made for the port, and why |
 | [docs/bot-format.md](docs/bot-format.md) | The JSON format of all bots |
+| [docs/skill-rules.md](docs/skill-rules.md) | The JSON rules for using skills in a fight |
 | [docs/bot-example.json](docs/bot-example.json) | One JSON with every field and action |
 | [docs/orchestrator.md](docs/orchestrator.md) | Work packages, test gates, how the port is run |
 
