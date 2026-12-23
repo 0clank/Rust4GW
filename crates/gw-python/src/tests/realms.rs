@@ -10,33 +10,42 @@ use super::*;
 const TEMPLE_OF_THE_AGES: MapId = MapId(138);
 const CHANTRY_OF_SECRETS: MapId = MapId(393);
 const UNDERWORLD: MapId = MapId(72);
+const FISSURE: MapId = MapId(34);
 const WITH_SCROLL: &str = "With a scroll";
-// GWA2_ID_Items.au3: ID_UW_SCROLL
+// GWA2_ID_Items.au3: ID_UW_SCROLL, ID_FOW_SCROLL
 const UW_SCROLL: ModelId = ModelId(3746);
+const FOW_SCROLL: ModelId = ModelId(22280);
 // GWA2_ID.au3: ID_BLADED_AATXE
 const AATXE: ModelId = ModelId(2389);
 
-/// Who appears at the statue and lets the party in.
-fn servant(place: Position, fee: u32, realm: MapId) -> Npc {
-    Npc::at(place.x, place.y).answer(DialogId(0x86), move |world| {
-        let mut gold = world.gold();
-        gold.carried -= fee;
-        world.set_gold(gold);
-        world.change_map(realm);
-    })
+const PURSE: Gold = Gold {
+    carried: 5_000,
+    stored: 0,
+};
+
+/// Who appears at the statue and lets the party in for free.
+fn servant(place: Position, realm: MapId) -> Npc {
+    Npc::at(place.x, place.y).answer(DialogId(0x86), move |world| world.change_map(realm))
 }
 
-fn underworld(fee: u32, inside: Map, player: Character) -> Scenario {
+fn underworld(inside: Map, player: Character) -> Scenario {
     let temple = Map::outpost(TEMPLE_OF_THE_AGES, at(-4_000., 19_000.));
     let chantry = Map::outpost(CHANTRY_OF_SECRETS, at(-9_500., 3_500.));
-    Scenario::new(temple.npc(servant(at(-4_100., 19_800.), fee, UNDERWORLD)))
-        .map(chantry.npc(servant(at(-9_000., 3_900.), fee, UNDERWORLD)))
+    Scenario::new(temple.npc(servant(at(-4_100., 19_800.), UNDERWORLD)))
+        .map(chantry.npc(servant(at(-9_000., 3_900.), UNDERWORLD)))
         .map(inside)
         .player(player)
-        .gold(Gold {
-            carried: 5_000,
-            stored: 0,
-        })
+        .gold(PURSE)
+}
+
+fn fissure(inside: Map, player: Character) -> Scenario {
+    let chantry = Map::outpost(CHANTRY_OF_SECRETS, at(-9_500., 1_500.));
+    let temple = Map::outpost(TEMPLE_OF_THE_AGES, at(-3_000., 18_000.));
+    Scenario::new(chantry.npc(servant(at(-9_900., 1_000.), FISSURE)))
+        .map(temple.npc(servant(at(-2_400., 18_750.), FISSURE)))
+        .map(inside)
+        .player(player)
+        .gold(PURSE)
 }
 
 fn play_in_week(name: &str, scenario: Scenario, control: Control) -> (Run, Sim) {
@@ -92,13 +101,17 @@ fn refuses_for_free(name: &str, scenario: impl Fn() -> Scenario) {
         };
         assert!(text.contains(why), "{text}");
         assert_eq!((gold(&sim), answers(&sim)), (5_000, vec![]));
-        assert_eq!(map_of(&sim), TEMPLE_OF_THE_AGES);
+        assert_eq!(visits(&sim).len(), 1);
     }
 }
 
 /// With a scroll in any week, and from the other outpost.
 fn enters_with_scroll(name: &str, variant: &str, scroll: ModelId, scenario: Scenario) -> Sim {
-    let realm = UNDERWORLD;
+    let realm = if scroll == UW_SCROLL {
+        UNDERWORLD
+    } else {
+        FISSURE
+    };
     fn wait_for_scroll(world: &mut World, scroll: ModelId, realm: MapId) {
         if world.carried(scroll) < 2 {
             world.change_map(realm);
@@ -144,7 +157,7 @@ fn two_aatxes_and(more: impl FnOnce(Map) -> Map) -> Scenario {
     let inside = more(inside.group(2, aatxe(800., 8_950.)));
     let player = fights_alone(Profession::Warrior);
     let player = player.professions(Profession::Warrior, Some(Profession::Ritualist));
-    underworld(0, inside, player)
+    underworld(inside, player)
 }
 
 fn two_aatxes() -> Scenario {
@@ -203,4 +216,111 @@ fn underworld_pantheon_is_entered_for_free_or_with_a_scroll() {
 #[test]
 fn underworld_pantheon_ends_well_when_it_is_interrupted() {
     ends_well(PANTHEON, two_aatxes, &[0.35, 0.6, 0.8]);
+}
+
+// Tower of Courage
+
+const TOWER: &str = "missions/fow_tower_of_courage";
+// GWA2_ID_Skills.au3
+const WHIRLING_DEFENSE: u32 = 450;
+const DEATHS_CHARGE: u32 = 952;
+const HEART_OF_SHADOW: u32 = 1032;
+const SHROUD_OF_DISTRESS: u32 = 1031;
+const DWARVEN_STABILITY: u32 = 2423;
+const MENTAL_BLOCK: u32 = 2417;
+// FoWTowerOfCourage.au3: FOW_TOC_MODELID_ABYSSAL, FOW_TOC_MODELID_SHADOW_RANGER
+const ABYSSAL: u32 = 2861;
+const RANGER: u32 = 2859;
+
+fn abyssals_and(rangers: u32) -> Scenario {
+    let foe = |x, y, model| {
+        let foe = Foe::at(x, y).model(ModelId(model)).health(900).damage(2);
+        foe.drops(Stuff::gold(10))
+    };
+    let mut inside = Map::explorable(FISSURE, at(-22_500., -1_500.));
+    inside = inside.group(4, foe(-13_600., -1_700., ABYSSAL).speed(320.));
+    if rangers > 0 {
+        // They stay where they are
+        inside = inside.group(rangers, foe(-14_275., -1_900., RANGER).notices(0.));
+    }
+    let whirling = SimSkill::damage(WHIRLING_DEFENSE, 1_000)
+        .activation(ms(0))
+        .around(range::NEARBY)
+        .recharge(ms(60_000));
+    let charge = SimSkill::damage(DEATHS_CHARGE, 1).jumps();
+    fissure(inside, fights_alone(Profession::Ranger))
+        .available(
+            HeroId(27),
+            Character::new().professions(Profession::Monk, None),
+        )
+        .available(
+            HeroId(11),
+            Character::new().professions(Profession::Paragon, None),
+        )
+        .knows(whirling)
+        .knows(charge.recharge(ms(30_000)))
+        .knows(at_once(2356).recharge(ms(30_000)))
+        .knows(upkept(DWARVEN_STABILITY, 25, 30))
+        .knows(upkept(MENTAL_BLOCK, 11, 60))
+        .knows(upkept(SHROUD_OF_DISTRESS, 60, 45))
+}
+
+fn tower() -> Scenario {
+    abyssals_and(4)
+}
+
+#[test]
+fn tower_of_courage_kills_abyssals_and_rangers_with_whirling_defense() {
+    let sim = good_run(TOWER, tower());
+    assert_eq!((is_dead(&sim), gold(&sim)), (8, 5_080));
+    let visited = [CHANTRY_OF_SECRETS, FISSURE, CHANTRY_OF_SECRETS];
+    assert_eq!(visits(&sim), visited);
+    // Once for each group
+    let whirls = when_used(&sim, WHIRLING_DEFENSE);
+    assert_eq!(whirls.len(), 2, "{whirls:?}");
+    assert!(whirls[1] - whirls[0] >= ms(60_000), "{whirls:?}");
+    assert_eq!(when_used(&sim, DEATHS_CHARGE).len(), 1);
+    assert!(when_used(&sim, HEART_OF_SHADOW).is_empty());
+    let commands = sim.commands().into_iter().map(|(_, command)| command);
+    let told: Vec<_> = commands
+        .filter_map(|command| match command {
+            Command::UseHeroSkill { hero, slot, .. } => Some((hero.number(), slot.number())),
+            _ => None,
+        })
+        .collect();
+    // FoWTowerOfCourage.au3: HeroesCastFoWToCBuffs
+    let expected = [
+        (1, 1),
+        (2, 1),
+        (2, 5),
+        (1, 2),
+        (1, 6),
+        (2, 6),
+        (2, 7),
+        (2, 2),
+        (2, 8),
+    ];
+    assert_eq!(told, expected);
+}
+
+#[test]
+fn tower_of_courage_fails_without_rangers() {
+    let (run, sim) = play_in_week(TOWER, abyssals_and(0), Control::new());
+    let error = run.error();
+    assert!(error.contains("there are no rangers"), "{error}");
+    // What fell before is kept
+    assert_eq!((is_dead(&sim), gold(&sim)), (4, 5_040));
+}
+
+#[test]
+fn tower_of_courage_is_entered_for_free_or_with_a_scroll() {
+    refuses_for_free(TOWER, tower);
+    let both = "With a scroll, from the Temple of the Ages";
+    let sim = enters_with_scroll(TOWER, both, FOW_SCROLL, tower());
+    assert_eq!(map_of(&sim), TEMPLE_OF_THE_AGES);
+}
+
+#[test]
+fn tower_of_courage_ends_well_when_it_is_interrupted() {
+    ends_well(TOWER, tower, &[0.3, 0.5, 0.7, 0.9]);
 }
