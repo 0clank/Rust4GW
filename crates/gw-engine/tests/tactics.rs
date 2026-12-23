@@ -651,3 +651,118 @@ fn whoever_holds_ashes_heals_but_does_not_attack() {
     assert_eq!(attacks(0), 0);
     assert!(attacks(1) > 0);
 }
+
+fn signet() -> SimSkill {
+    SimSkill::revive(RESURRECTION_SIGNET).energy(0)
+}
+
+fn reviving() -> FightOptions {
+    let rule = json!({"type": "signet", "target": "dead_ally", "priority": 90});
+    by(json!({"Resurrection Signet": rule}))
+}
+
+fn was_revived(sim: &Sim, id: AgentId) -> bool {
+    when(sim, |what| *what == Happened::Revived(id)).is_some()
+}
+
+#[test]
+fn the_player_goes_back_to_the_dead_and_then_goes_on() {
+    let sim = scenario(field())
+        .player(Character::new().skill(signet()))
+        .hero(HeroId(1), Character::new())
+        .start();
+    let hero = hero(0, &sim);
+    sim.world(|world| {
+        world.put(hero, at(-2_000.0, 0.0));
+        world.kill(hero);
+    });
+    let ended = walk_and_fight(&session(&sim), at(4_000.0, 0.0), &reviving());
+    assert_eq!(ended, Ok(Ended::Done));
+    assert!(was_revived(&sim, hero));
+    assert!(player(&sim).position.x > 3_500.0);
+}
+
+#[test]
+fn a_hero_gets_the_time_to_revive_another_one() {
+    // The player has no skill for it, and the dead one is too far away for the hero until the player goes there
+    let sim = scenario(field())
+        .hero(HeroId(25), healer())
+        .hero(HeroId(24), Character::new())
+        .start();
+    let dead = hero(1, &sim);
+    sim.world(|world| {
+        world.put(dead, at(-2_300.0, 0.0));
+        world.kill(dead);
+    });
+    let ended = walk_and_fight(&session(&sim), at(1_500.0, 0.0), &by(monk()));
+    assert_eq!(ended, Ok(Ended::Done));
+    assert!(was_revived(&sim, dead));
+}
+
+#[test]
+fn nobody_waits_for_the_dead_if_nobody_can_revive_them() {
+    let time = |hero_dies: bool| {
+        let sim = scenario(field()).hero(HeroId(1), Character::new()).start();
+        if hero_dies {
+            let hero = hero(0, &sim);
+            sim.world(|world| world.kill(hero));
+        }
+        let ended = walk_and_fight(&session(&sim), at(3_000.0, 0.0), &reviving());
+        assert_eq!(ended, Ok(Ended::Done));
+        sim.now()
+    };
+    assert_eq!(time(true), time(false));
+}
+
+#[test]
+fn the_dead_are_given_up_once_if_reviving_them_fails() {
+    let sim = scenario(field())
+        .player(Character::new().skill(signet()))
+        .hero(HeroId(1), Character::new())
+        .start();
+    let hero = hero(0, &sim);
+    sim.world(|world| {
+        world.kill(hero);
+        world.lose_next_of(1_000, |command| matches!(command, Command::UseSkill { .. }));
+    });
+    let play = Play::new();
+    let ended = walk_and_fight(&play.session(&sim), at(3_000.0, 0.0), &reviving());
+    assert_eq!(ended, Ok(Ended::Done));
+    assert_eq!(play.messages_with("Going on without the dead").len(), 1);
+    assert!(sim.now() < ms(70_000), "{:?}", sim.now());
+}
+
+#[test]
+fn auto_vanquish_heals_and_revives_after_its_fights() {
+    let smite = json!({"type": "spell", "priority": 99});
+    let mut rules = with(monk(), "Smite", smite);
+    rules["Resurrection Signet"] = json!({"type": "signet", "target": "dead_ally", "priority": 90});
+    let healer = Character::new()
+        .energy(1_000)
+        .skill(SimSkill::damage(SMITE, 500))
+        .skill(heal(ORISON, 300))
+        .skill(signet());
+    let ground = Ground::drawn(&["###############"; 5]);
+    let foe = Foe::at(2_900.0, 500.0).damage(0).health(100);
+    let map = Map::explorable(FIELD, at(2_500.0, 500.0))
+        .ground(ground)
+        .foe(foe);
+    let sim = scenario(map)
+        .player(healer)
+        .hero(HeroId(1), Character::new().damage(0))
+        .hero(HeroId(2), Character::new().damage(0))
+        .start();
+    let (hurt, dead) = (hero(0, &sim), hero(1, &sim));
+    set_health(&sim, hurt, 0.3);
+    sim.world(|world| {
+        world.put(dead, at(700.0, 500.0));
+        world.kill(dead);
+    });
+    let session = session(&sim);
+    let mut walker = Walker::start(&session).unwrap();
+    walker.set_rules(by(rules).rules);
+    assert_eq!(walker.wait(&session, ms(3_000)), Ok(Ended::Done));
+    assert_eq!(living_foes(&sim), 0);
+    assert!(times(&sim, ORISON) > 0);
+    assert!(was_revived(&sim, dead));
+}

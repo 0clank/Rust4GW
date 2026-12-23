@@ -1,6 +1,7 @@
 //! Fighting: skills in order, until the foes around are dead.
 
 use std::cell::Cell;
+use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -71,13 +72,15 @@ const CAST_PAUSE: Duration = Duration::from_millis(50);
 /// The fights of one walk.
 pub(crate) struct Fighter<'a> {
     pub(crate) watch: &'a Watch<'a>,
-    options: &'a FightOptions,
+    pub(crate) options: &'a FightOptions,
     /// The last target shown to the heroes.
     // GWA2.au3: CallTargetOnce
     called: Option<AgentId>,
     pub(crate) around: Around,
     /// For fighting by rules.
     pub(crate) memory: Memory,
+    /// The dead that nobody could revive in time. They are not waited for again, until they were alive in between.
+    pub(crate) left_dead: HashSet<AgentId>,
     /// Ends the fight early, although there are foes left.
     is_over: Option<&'a dyn Fn(&View) -> bool>,
     /// The same, and nothing is picked up after it either.
@@ -93,6 +96,7 @@ impl<'a> Fighter<'a> {
             called: None,
             around: Around::new(watch.session),
             memory: Memory::default(),
+            left_dead: HashSet::new(),
             is_over: None,
             is_cut_short: None,
             was_cut_short: Cell::new(false),
@@ -129,6 +133,14 @@ impl<'a> Fighter<'a> {
 
     pub(crate) fn ends_early(&self, view: &View) -> bool {
         self.is_to_cut_short() || self.is_over.is_some_and(|is_over| is_over(view))
+    }
+
+    /// Whether there are foes to fight, as the caller of the fight sees it.
+    pub(crate) fn has_foes(&self, view: &View, leash: Option<Leash>) -> bool {
+        match self.is_over {
+            Some(is_over) => !is_over(view),
+            None => count_foes(&view.agents, &view.me, self.options.range, leash) > 0,
+        }
     }
 
     pub fn kill_foes(&mut self, leash: Option<Leash>) -> watch::Result<Ended> {
@@ -181,16 +193,15 @@ impl<'a> Fighter<'a> {
             }
         }
 
-        if let (Some(rules), Ended::Done) = (&options.rules, ended) {
-            let has_foes =
-                |view: &View| count_foes(&view.agents, &view.me, options.range, leash) > 0;
-            self.help_party(rules, &has_foes)?;
-        }
         if !self.was_cut_short.get() {
             session.sleep_about(END_PAUSE)?;
         }
         if options.flag_heroes {
+            // Before helping, because at their flags they would not come to revive somebody
             call_heroes_back(watch)?;
+        }
+        if ended == Ended::Done {
+            self.help_party(leash)?;
         }
         // While a map loads there are no foes either
         watch.check_map()?;

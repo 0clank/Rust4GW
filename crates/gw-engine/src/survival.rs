@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use gw_core::{Command, HeroIndex, Member, Party, Result, Session, SkillId};
+use gw_core::{Command, HeroIndex, Member, Party, Result, Session, SkillId, SkillbarSlot};
 use gw_data::SKILLS;
 
 use crate::watch::{self, View, Watch};
@@ -28,6 +28,8 @@ const REVIVING: [&str; 17] = [
     "UNYIELDING_AURA",
     "VENGEANCE",
 ];
+
+const REVIVING_ONCE: [&str; 2] = ["RESURRECTION_SIGNET", "SUNSPEAR_REBIRTH_SIGNET"];
 
 fn is_reviving(skill: SkillId) -> bool {
     SKILLS.names(skill).any(|name| REVIVING.contains(&name))
@@ -56,6 +58,38 @@ fn can_a_hero_revive(session: &Session, view: &View) -> Result<bool> {
         }
         let bar = session.skillbar(Member::Hero(index))?;
         if bar.slots.iter().filter_map(|s| s.skill).any(is_reviving) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// Somebody else in the party is alive and has a skill to revive. Unlike above, signets that work only once count too, as long as
+/// they are charged. The skills of henchmen cannot be read, so they are taken to have one.
+pub(crate) fn can_hero_or_henchman_revive(session: &Session, view: &View) -> Result<bool> {
+    let party = session.party()?;
+    if party.henchmen > 0 {
+        return Ok(true);
+    }
+    for (index, hero) in hero_places(&party).zip(&party.heroes) {
+        let is_able = view
+            .agents
+            .iter()
+            .any(|agent| Some(agent.id) == hero.agent && agent.is_mine() && !agent.is_dead());
+        if !is_able {
+            continue;
+        }
+        let bar = session.skillbar(Member::Hero(index))?;
+        let can_revive = |slot: &SkillbarSlot| {
+            slot.skill.is_some_and(|skill| {
+                is_reviving(skill)
+                    || slot.recharged
+                        && SKILLS
+                            .names(skill)
+                            .any(|name| REVIVING_ONCE.contains(&name))
+            })
+        };
+        if bar.slots.iter().any(can_revive) {
             return Ok(true);
         }
     }
@@ -131,7 +165,7 @@ mod tests {
 
     #[test]
     fn every_reviving_skill_has_an_id() {
-        for name in REVIVING {
+        for name in REVIVING.iter().chain(&REVIVING_ONCE) {
             assert!(SKILLS.id(name).is_some(), "{name}");
         }
     }

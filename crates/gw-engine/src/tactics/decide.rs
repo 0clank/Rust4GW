@@ -210,8 +210,12 @@ impl Scene<'_> {
                 allies
             }
             Aim::DeadAlly => {
+                // The game walks up to them for skills with a short range
                 let dead = self.allies().filter(|ally| ally.is_dead());
-                dead.filter(is_in_reach).collect()
+                let is_near = |ally: &&Agent| ally.distance_to(me) <= reach.max(range::SPELLCAST);
+                let mut dead: Vec<_> = dead.filter(is_near).collect();
+                dead.sort_by(|a, b| a.distance_to(me).total_cmp(&b.distance_to(me)));
+                dead
             }
         }
     }
@@ -406,7 +410,12 @@ impl Scene<'_> {
     /// Somebody is in need of one of the skills that help, whether it can be used at the moment or not.
     pub fn is_help_needed(&self, places: &[Place]) -> bool {
         let mut helping = places.iter().filter(|place| {
-            place.rule.is_used && place.rule.helps_after_fights() && !place.is_resting
+            // Such a signet works only once
+            let is_used_up = !place.recharged && place.skill.recharge.is_zero();
+            place.rule.is_used
+                && place.rule.helps_after_fights()
+                && !place.is_resting
+                && !is_used_up
         });
         helping.any(|place| {
             let mut targets = self.targets(place.rule).into_iter();
