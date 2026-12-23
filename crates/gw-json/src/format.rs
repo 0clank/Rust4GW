@@ -103,6 +103,8 @@ pub enum Permission {
 pub struct Consumables {
     pub conset: Option<Permission>,
     pub summoning_stone: Option<Permission>,
+    /// Items against the death penalty. Only scripts use them, at a moment they choose.
+    pub morale: Option<Permission>,
     pub items: Vec<(ModelId, Permission)>,
 }
 

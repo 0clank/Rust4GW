@@ -1,17 +1,19 @@
 //! `gw.move` and `gw.fight`: walking and fighting.
 
 use std::cell::RefMut;
+use std::mem::take;
 use std::time::Duration;
 
 use gw_core::{Command, MapId, WalkableMark, range};
 use gw_engine::farm::{self, ThroughOptions};
-use gw_engine::{FightOptions, GoOptions, Leash, Looter, MoveOptions, Walker};
+use gw_engine::{Exceptions, FightOptions, GoOptions, Leash, Looter, MoveOptions, Walker};
 use gw_json::setup::keep_up;
 use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 
-use super::values::{AgentArgument, Callback, Point, Seconds, SlotNumber};
+use super::items::exceptions;
+use super::values::{AgentArgument, Callback, Item, Point, Rarity, Seconds, SlotNumber};
 use super::{Play, read, with, with_supplies};
 
 /// How a walk or a fight ended without failing.
@@ -50,6 +52,9 @@ struct FightChanges {
     approach_first: Option<bool>,
     loot: Option<bool>,
     chests: Option<bool>,
+    /// What is picked up or left whatever the user's settings say.
+    leave: Vec<Rarity>,
+    also: Vec<Item>,
     /// Breaks off when it says yes.
     until: Option<Py<PyAny>>,
 }
@@ -67,6 +72,8 @@ impl FightChanges {
                 "approach_first" => changes.approach_first = Some(value.extract()?),
                 "loot" => changes.loot = Some(value.extract()?),
                 "chests" => changes.chests = Some(value.extract()?),
+                "leave" => changes.leave = value.extract()?,
+                "also" => changes.also = value.extract()?,
                 "until" => changes.until = Some(value.unbind()),
                 other => {
                     return Err(PyTypeError::new_err(format!(
@@ -97,15 +104,18 @@ impl FightChanges {
         ) -> gw_core::Result<gw_engine::Ended>,
     ) -> PyResult<Ended> {
         let until = self.until.take();
+        let exceptions = exceptions(take(&mut self.leave), take(&mut self.also));
         let asks = until.is_some();
         let call = Callback::new(until);
         call.run(|play| {
             keep_up(&mut play.consumables.borrow_mut(), &play.session)?;
             let options = self.options(play);
             let mut looter = self.looter(play).clone();
+            looter.exceptions = exceptions;
             let ask = || call.says_yes();
             let until = asks.then_some(&ask as &dyn Fn() -> bool);
             let ended = work(play, &mut looter, &options, until);
+            looter.exceptions = Exceptions::default();
             play.looter.replace(looter);
             ended.map(Ended::from)
         })

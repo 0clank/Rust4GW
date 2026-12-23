@@ -9,8 +9,8 @@ Of this list, only the vanquish of Ferndale has been played in the game with the
 | | Files |
 |---|---|
 | JSON, ported | 20 |
-| Script, ported | 28 |
-| Script, open | 35 |
+| Script, ported | 29 |
+| Script, open | 34 |
 | Part of the program, ported | 3 |
 | Part of the program, open | 1 |
 | Obsolete | 14 |
@@ -109,7 +109,7 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 | FoW | The whole Fissure of Woe | script | yes | yes | E C Q P O A | medium |
 | MinisterialCommendations | Commendations in A Chance Encounter | script | yes | yes | - | ported, in `bots/missions`, without the drink for walking faster in the town |
 | MinisterialCommendationsSin | The same with an assassin | script, variant | 2 | own | H I C P | large |
-| Froggy | Bogroot Growths | script | 2, and one test | yes | E I C Q P O M | large |
+| Froggy | Bogroot Growths | script | 2, and one test | yes | - | ported, in `bots/missions`, for your own team, with the fixed team as a variant. Without the test entry, which only opened the panels of the heroes |
 | SoO | Shards of Orr | script | 8 | yes | E I C Q P O D M | large |
 | Underworld | The whole Underworld | script | yes | yes in normal mode, "not tested" in hard mode | C Q P O A | large |
 | UnderworldPlainsTrainer | Practises a part of the Underworld on the Isle of the Nameless | script | yes | no | E Q A | large |
@@ -184,8 +184,8 @@ Not built:
 
 - **Switch skills of heroes off and on in the middle of a run.** Only Voltaic needs it, for its fixed team: one hero must not
   use Frozen Soil before the dungeon.
-- **Consumables against the death penalty (M).** Both Tunnels and Voltaic use them after a wipe, if the user permits
-  consumables. Without them they go on with the penalty.
+- **Consumables against the death penalty (M) in JSON bots.** Both Tunnels and Voltaic use them after a wipe, if the user permits
+  consumables. Without them they go on with the penalty. Scripts have them: `"morale"` in `use` and `gw.items.raise_morale`.
 
 ## Proposed order
 
@@ -199,7 +199,7 @@ Not built:
    are done.
    Zodiac waits for the command that enters a challenge (`EnterChallenge`). It calls a function of the game, so the injected
    code needs a new version, and clients changed by the old one have to be restarted.
-6. **The large proven ones:** MinisterialCommendations is done. Froggy, SoO, FoW, Underworld. They need nearly every function, so
+6. **The large proven ones:** MinisterialCommendations and Froggy are done. SoO, FoW, Underworld. They need nearly every function, so
    they are easier once those have been tested in the game. UnderworldPantheon and FoWTowerOfCourage only when a Pantheon
    week is near, as they cannot be tested otherwise.
 7. **The "own" bots,** in the order in which the user really uses them. Those that are variants go with their main bot.
