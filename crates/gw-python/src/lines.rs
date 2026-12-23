@@ -162,6 +162,8 @@ pub enum Said {
     DialogSent {
         id: u32,
     },
+    /// A chest was opened.
+    ChestOpened,
     /// The script waits because the user plays.
     Waiting,
     GoingOn,
@@ -199,6 +201,7 @@ impl From<Event> for Said {
                 name,
             },
             Event::DialogSent(id) => Self::DialogSent { id: id.0 },
+            Event::ChestOpened => Self::ChestOpened,
             Event::Waiting => Self::Waiting,
             Event::GoingOn => Self::GoingOn,
         }
@@ -220,6 +223,7 @@ impl Said {
                 name,
             },
             Self::DialogSent { id } => Event::DialogSent(DialogId(id)),
+            Self::ChestOpened => Event::ChestOpened,
             Self::Waiting => Event::Waiting,
             Self::GoingOn => Event::GoingOn,
             Self::Began | Self::Ended(_) => return None,
@@ -357,6 +361,7 @@ mod tests {
                 name: "Group 2".into(),
             },
             Event::DialogSent(DialogId(0x85)),
+            Event::ChestOpened,
             Event::Waiting,
             Event::GoingOn,
         ];

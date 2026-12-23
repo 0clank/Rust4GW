@@ -27,6 +27,7 @@ pub struct Scenario {
     pub(crate) known_skills: Vec<SimSkill>,
     pub(crate) hard_mode: bool,
     pub(crate) factions: Factions,
+    pub(crate) experience: u32,
     pub(crate) titles: Vec<(TitleId, u32)>,
     pub(crate) deeds: Deeds,
     pub(crate) ping: Duration,
@@ -56,6 +57,7 @@ impl Scenario {
             known_skills: Vec::new(),
             hard_mode: false,
             factions: Factions::default(),
+            experience: 0,
             titles: Vec::new(),
             deeds: Deeds::default(),
             ping: ms(50),
@@ -120,6 +122,12 @@ impl Scenario {
 
     pub fn factions(mut self, factions: Factions) -> Self {
         self.factions = factions;
+        self
+    }
+
+    /// What the character has at first. Foes give none: see [`World::gain_experience`](crate::World::gain_experience).
+    pub fn experience(mut self, points: u32) -> Self {
+        self.experience = points;
         self
     }
 

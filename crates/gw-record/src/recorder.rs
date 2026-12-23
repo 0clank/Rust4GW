@@ -133,6 +133,7 @@ impl<W: Write> Recorder<W> {
                 name: name.clone(),
             },
             Event::DialogSent(id) => What::Dialog { id: id.0 },
+            Event::ChestOpened => What::Chest,
             Event::Waiting => What::User { plays: true },
             Event::GoingOn => What::User { plays: false },
         };

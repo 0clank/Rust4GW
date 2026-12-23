@@ -144,6 +144,7 @@ impl RunLog {
                 }
                 self.write("SENT", &text);
             }
+            Event::ChestOpened => self.write("CHEST", "opened"),
             Event::Waiting => self.write("INFO", "The user plays"),
             Event::GoingOn => self.write("INFO", "The bot goes on"),
         }

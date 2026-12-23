@@ -115,6 +115,11 @@ impl World {
         Ok(late.map_or(self.factions, |view| view.factions))
     }
 
+    pub(crate) fn read_experience(&self) -> Result<u32> {
+        self.check(Value::Experience)?;
+        Ok(self.experience)
+    }
+
     pub(crate) fn read_title_points(&self, title: TitleId) -> Result<u32> {
         self.check(Value::Titles)?;
         let points = self.title_points.iter().find(|(id, _)| *id == title);
