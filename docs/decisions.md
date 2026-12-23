@@ -163,3 +163,6 @@ Decisions by Claude can be changed by the user at any time.
 | 148 | 2026-12-23 | The test bots `farms/first_fight_*.json` are removed. This ends decision 106 | Real bots work in the game now, so they are not needed | User |
 | 149 | 2026-12-23 | Programs are in `apps/`, one folder each, and `crates/` holds only what they share. `crates/app` is now `apps/bot`, package `bot` | More programs are planned, such as a launcher and an MCP server | User |
 | 150 | 2026-12-23 | The program built from `apps/bot` is still called `rust4gw.exe` | Shortcuts and the instructions for Python bots go on working | Claude |
+| 151 | 2026-12-23 | The Underworld is entered like the Fissure of Woe (decision 146), and both share `bots/missions/realm.py` | The same reasons | Claude |
+| 152 | 2026-12-23 | The quest The Four Horsemen is left out | It ends an enchantment to teleport. That needs a new command and reading the enchantments of the player. The original leaves it out for most professions | Claude |
+| 153 | 2026-12-23 | The Underworld ends when one of its first two quests cannot be taken. Other quests are skipped with a warning, and each has a time limit | The later areas most likely stay closed. The original goes on, or waits for ever. The limits are guesses from its times | Claude |
