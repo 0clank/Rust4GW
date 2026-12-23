@@ -208,6 +208,10 @@ All 8 skills of the player were used. Several runs in a row with Repeat went
 through too, and the user confirms that **picking up items and Repeat work.** A white weapon was left before, as the default loot
 settings say.
 
+**Auto Vanquish in Verdant Cascades,** normal mode, on 2026-12-23: stopped by the user after 5:32. At least 43 foes killed, 13 % of the
+map seen. The player died twice and was revived within about 5 seconds, no wipe, no errors. It went after one foe three times with
+other places in between, most likely because the foe walks around. Open: a run to the end, and in hard mode.
+
 **Ferndale vanquished in hard mode at the first try,** on 2026-12-23 with 7eae497 and 7 heroes: 242 killed, 0 left, in 43:11. All 121
 steps went through, the bot travelled back, and nobody was seen dead. The counter follows in hard mode, and its total grew from 233
 to 242 during the run. The memory of the game stayed between 466 and 496 MB. Not yet known: whether the blessing was taken, and
