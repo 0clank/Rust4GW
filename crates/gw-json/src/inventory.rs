@@ -10,7 +10,7 @@ use gw_engine::InventoryRules;
 use crate::loot::{LootError, settings, text_of};
 
 /// The other sections of `conf/loot/Default Loot Configuration.json` of the original.
-const DEFAULTS: &str = include_str!("default_inventory.json");
+pub(crate) const DEFAULTS: &str = include_str!("default_inventory.json");
 
 const SECTIONS: [&str; 6] = [
     "Identify items",

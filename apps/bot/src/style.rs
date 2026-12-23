@@ -220,6 +220,43 @@ pub fn switch(id: impl Into<ElementId>, name: &'static str, is_on: bool) -> Stat
         )
 }
 
+/// A box to tick. `None`: only a part of what is in the group is on. What cannot be undone has another colour.
+pub fn tick(
+    id: impl Into<ElementId>,
+    name: impl Into<SharedString>,
+    state: Option<bool>,
+    is_final: bool,
+) -> Stateful<Div> {
+    let color = if is_final { AMBER } else { BRASS };
+    let mark = match state {
+        Some(true) => div().size(px(10.)).rounded_xs().bg(rgb(color)),
+        Some(false) => div(),
+        None => div().w(px(10.)).h(px(3.)).bg(rgb(color)),
+    };
+    let is_off = state == Some(false);
+    let field = div()
+        .size(px(16.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded_xs()
+        .border_1()
+        .border_color(rgb(if is_off { MUTED } else { color }))
+        .child(mark);
+    pressable(id, Role::CheckBox)
+        .aria_label(name)
+        .aria_toggled(state.map_or(Toggled::Mixed, toggled))
+        .flex_none()
+        .size(px(28.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .border_color(gpui::transparent_black())
+        .cursor_pointer()
+        .hover(|style| style.bg(rgb(RAISED)))
+        .child(field)
+}
+
 /// One of the pages.
 pub fn tab(id: &'static str, label: &'static str, is_open: bool) -> Stateful<Div> {
     let color = if is_open { STRONG } else { MUTED };
@@ -282,14 +319,17 @@ pub fn setting(
         .flex_none()
         .py_2()
         .flex()
+        // In a narrow window, a wide control goes below the text instead of squeezing it
+        .flex_wrap()
         .items_center()
-        .gap_4()
+        .gap_x_4()
+        .gap_y_2()
         .border_b_1()
         .border_color(rgb(LINE))
         .child(
             div()
                 .flex_1()
-                .min_w_0()
+                .min_w(px(220.))
                 .child(div().text_color(rgb(STRONG)).child(name))
                 .child(small(help)),
         )

@@ -15,7 +15,7 @@ use std::time::Duration;
 use gw_api::travel::Districts;
 use gw_core::{ClientId, DialogId, Difficulty, District, Error, Event, Level, Result};
 use gw_json::setup::LOOT_FILE;
-use gw_json::{Allowed, Choices, ItemChoices};
+use gw_json::{Allowed, Choices, GeneralOptions, ItemChoices};
 use serde::{Deserialize, Serialize};
 
 /// From the window to the program.
@@ -47,6 +47,9 @@ pub struct Start {
     pub conf: PathBuf,
     #[serde(default)]
     pub allowed: Allowed,
+    /// What is done for every bot.
+    #[serde(default)]
+    pub general: GeneralOptions,
     /// What may be done with the items in the bags.
     #[serde(default)]
     pub items: ItemChoices,
@@ -55,6 +58,9 @@ pub struct Start {
     pub loot_file: String,
     #[serde(default)]
     pub variant: Option<String>,
+    /// The user's own team plays, if the bot can do without its own.
+    #[serde(default)]
+    pub own_team: bool,
     /// The user plays already.
     #[serde(default)]
     pub is_taken_over: bool,
@@ -80,9 +86,11 @@ impl Start {
             mode: choices.mode,
             conf,
             allowed: choices.allowed,
+            general: choices.general,
             items: choices.items,
             loot_file: choices.loot_file.clone(),
             variant: choices.variant.clone(),
+            own_team: choices.own_team,
             is_taken_over: false,
             patience: PATIENCE,
         }
@@ -92,9 +100,11 @@ impl Start {
     pub fn choices(&self) -> Choices {
         Choices {
             allowed: self.allowed,
+            general: self.general,
             items: self.items,
             loot_file: self.loot_file.clone(),
             variant: self.variant.clone(),
+            own_team: self.own_team,
             ..Choices::new(self.districts, self.mode)
         }
     }
@@ -152,6 +162,8 @@ pub enum Said {
     DialogSent {
         id: u32,
     },
+    /// A chest was opened.
+    ChestOpened,
     /// The script waits because the user plays.
     Waiting,
     GoingOn,
@@ -189,6 +201,7 @@ impl From<Event> for Said {
                 name,
             },
             Event::DialogSent(id) => Self::DialogSent { id: id.0 },
+            Event::ChestOpened => Self::ChestOpened,
             Event::Waiting => Self::Waiting,
             Event::GoingOn => Self::GoingOn,
         }
@@ -210,6 +223,7 @@ impl Said {
                 name,
             },
             Self::DialogSent { id } => Event::DialogSent(DialogId(id)),
+            Self::ChestOpened => Event::ChestOpened,
             Self::Waiting => Event::Waiting,
             Self::GoingOn => Event::GoingOn,
             Self::Began | Self::Ended(_) => return None,
@@ -317,8 +331,13 @@ mod tests {
                 bags: 3,
                 ..ItemChoices::default()
             },
+            general: GeneralOptions {
+                weapon_set: Some(2),
+                ..GeneralOptions::default()
+            },
             loot_file: "Mine".into(),
             variant: Some("Süß".into()),
+            own_team: true,
             ..Choices::new(Districts::One(District::Polish), Difficulty::Hard)
         };
         let bot = "a b/ü.json".into();
@@ -342,6 +361,7 @@ mod tests {
                 name: "Group 2".into(),
             },
             Event::DialogSent(DialogId(0x85)),
+            Event::ChestOpened,
             Event::Waiting,
             Event::GoingOn,
         ];

@@ -6,21 +6,34 @@
 mod bots;
 mod builds;
 mod builds_view;
+mod by_hand;
 mod hub;
+mod import;
 mod list;
 mod log;
+mod loot_tree;
+mod loot_view;
+mod options;
+mod options_view;
 mod pages;
 mod player;
+mod presets;
+mod presets_view;
+mod record_view;
 mod recording;
 mod runlog;
 mod search;
 mod settings;
+mod stats;
+mod stats_view;
 mod steps;
 mod style;
+mod teams_view;
 #[cfg(test)]
 mod tests;
 mod together;
 mod view;
+mod whispers;
 mod wiki;
 mod worker;
 

@@ -5,9 +5,9 @@ use std::time::{Duration, Instant};
 
 use gw_core::{
     ActiveEffect, Agent, AgentId, AreaInfo, AttributeId, Bag, BagIndex, Build, Command, Completion,
-    DialogWindow, ExactDistrict, Explored, Factions, Game, Gold, Item, Maintained, MapEdges, MapId,
-    MapSet, MapState, Member, ModelId, Party, Quest, Quote, Result, Skill, SkillId, Skillbar,
-    TitleId, Vanquish, Walkable, WalkableMark,
+    DialogAnswers, DialogWindow, ExactDistrict, Explored, Factions, Game, Gold, Item, Maintained,
+    MapEdges, MapId, MapSet, MapState, Member, ModelId, Party, Quest, Quote, Result, Skill,
+    SkillId, Skillbar, TitleId, Vanquish, Walkable, WalkableMark,
 };
 
 use crate::world::{Entry, Happened, World};
@@ -128,6 +128,10 @@ impl Game for Sim {
         self.lock().read_factions()
     }
 
+    fn experience(&self) -> Result<u32> {
+        self.lock().read_experience()
+    }
+
     fn title_points(&self, title: TitleId) -> Result<u32> {
         self.lock().read_title_points(title)
     }
@@ -188,6 +192,10 @@ impl Game for Sim {
         self.lock().read_dialog()
     }
 
+    fn answers(&self) -> Result<Option<DialogAnswers>> {
+        self.lock().read_answers()
+    }
+
     fn bag(&self, index: BagIndex) -> Result<Option<Bag>> {
         self.lock().read_bag(index)
     }
@@ -234,6 +242,10 @@ impl Game for Sim {
 
     fn instance_time(&self) -> Result<Duration> {
         self.lock().read_instance_time()
+    }
+
+    fn whispers(&self) -> Result<Option<u32>> {
+        self.lock().read_whispers()
     }
 
     fn send(&self, command: &Command) -> Result<()> {

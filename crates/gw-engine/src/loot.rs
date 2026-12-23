@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use gw_api::inventory::{ALL_BAGS, carried_bags, count_carried, fill_equipment_pack, free_slots};
 use gw_core::{
-    Agent, AgentId, AgentKind, Command, Error, Item, MapId, ModelId, Position, Result, Session,
-    range,
+    Agent, AgentId, AgentKind, Command, Error, Event, Item, MapId, ModelId, Position, Result,
+    Session, range,
 };
 use gw_data::{CHESTS, GadgetId, ITEMS, Rarity};
 
@@ -486,6 +486,7 @@ impl Looter {
         self.done_with(chest.id);
         if is_open {
             self.opened += 1;
+            session.report(Event::ChestOpened);
         } else {
             session.warn("The chest did not open, leaving it");
         }

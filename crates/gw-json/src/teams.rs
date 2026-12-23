@@ -221,6 +221,20 @@ impl From<&Template> for Build {
     }
 }
 
+impl From<&Build> for Template {
+    fn from(build: &Build) -> Self {
+        let attributes = build.attributes.iter();
+        Self {
+            primary: build.primary,
+            secondary: build.secondary,
+            attributes: attributes
+                .map(|(id, rank)| (gw_data::AttributeId(id.0), *rank))
+                .collect(),
+            skills: build.skills,
+        }
+    }
+}
+
 /// A hero from the file of a bot. [`HeroSetup::with`] is left to the caller.
 impl From<&HeroSetup> for HeroPlan {
     fn from(hero: &HeroSetup) -> Self {

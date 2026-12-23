@@ -67,6 +67,7 @@ impl HubView {
             .child(self.player(player, cx));
         let heroes = part()
             .child(heading("Heroes"))
+            .children(self.own_team(cx))
             .children(self.heroes(builds, player, cx));
         Some(div().flex().flex_col().gap_5().child(mine).child(heroes))
     }
@@ -213,14 +214,22 @@ impl HubView {
                 place += 1;
             }
         }
-        if rows.is_empty() {
-            let text = "You have not set up a team, so the party stays as it is. Teams are in conf/teams.json.";
-            rows.push(muted(text).into_any_element());
-        }
+        let label = match rows.is_empty() {
+            true => {
+                let text = "You have not set up a team, so the party stays as it is.";
+                rows.push(muted(text).into_any_element());
+                "Set up a team"
+            }
+            false => "Change your teams",
+        };
+        let link = button("to-teams", label, Look::Plain, true)
+            .on_click(Self::on_view(cx, Self::show_teams));
+        rows.push(div().flex().child(link).into_any_element());
         rows
     }
 
-    fn hero(
+    /// Name, skills and attributes. The places only tell apart what is on the same page.
+    pub fn hero(
         &self,
         place: usize,
         name: String,

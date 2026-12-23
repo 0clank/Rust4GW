@@ -6,24 +6,38 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_channel::Receiver;
-use gw_core::{ClientId, ClientInfo, Control, Error, Event, Level, Result, SkillId};
-use gw_json::format::Team;
+use gw_core::{ClientId, ClientInfo, Command, Control, Error, Event, Level, Result, SkillId};
 use gw_json::setup::LOOT_FILE;
 use gw_json::teams::Teams;
-use gw_json::{Allowed, Campaign, Choices, ItemChoices, Progress, ProgressFile, template};
+use gw_json::{
+    Allowed, Campaign, Choices, GeneralOptions, ItemChoices, Progress, ProgressFile, template,
+};
+use gw_record::route::OWN_BOTS;
 
 use crate::bots::{BotFile, BotState, Found};
 use crate::builds::Builds;
 use crate::log::{Kind, Log};
+use crate::loot_tree::{LootEditor, Names};
 use crate::player::Player;
 use crate::runlog;
 use crate::settings::{
     self, CampaignSettings, DistrictChoice, GameChoice, LoginChoice, ModeChoice, Settings, Side,
 };
+use crate::stats::{Gains, Stats};
 use crate::steps::{Plan, Walk};
 use crate::together::TeamJob;
+use crate::whispers::Seen;
 use crate::wiki::{Fetch, Skills};
 use crate::worker::{CampaignJob, Job, Message, News, SharedClients, Workers};
+
+mod by_hand;
+mod options;
+mod presets;
+mod teams;
+
+pub use by_hand::{Question, Stage};
+pub use presets::Ask;
+pub use teams::{MemberRow, Place};
 
 /// What the window is made from.
 pub struct Parts {
@@ -51,6 +65,13 @@ pub struct Hub {
     skills: Skills,
     /// The client whose items are being looked at.
     looks_at_items: Option<ClientId>,
+    team_page: teams::Page,
+    /// The options of the selected bot are being changed, and not the shared ones.
+    changes_own: bool,
+    preset_page: presets::Page,
+    by_hand: by_hand::Page,
+    /// The loot settings that are chosen, once their page was opened.
+    loot: LootEditor,
     settings_problem: Option<String>,
     /// Of the selected character in the selected campaign.
     progress: Progress,
@@ -87,6 +108,27 @@ pub struct Client {
     /// How the last run ended.
     last: Option<(String, Result<()>)>,
     is_closed: bool,
+    drawing: Drawing,
+    /// Of each character that played here.
+    stats: Vec<(Option<String>, Stats)>,
+}
+
+/// Whether a client shows its game. Followers that are hidden are not known here: their job takes care of itself.
+#[derive(Clone, Copy)]
+struct Drawing {
+    is_wanted: bool,
+    /// What the client was told last.
+    told: bool,
+    /// It is just being told.
+    is_sending: bool,
+}
+
+impl Drawing {
+    const SHOWN: Self = Self {
+        is_wanted: true,
+        told: true,
+        is_sending: false,
+    };
 }
 
 /// How far a bot came.
@@ -114,6 +156,10 @@ struct Run {
     lost_character: bool,
     /// It follows the character on this client, and plays no bot.
     leader: Option<ClientId>,
+    /// The user's own teams can be in it.
+    uses_teams: bool,
+    /// It is no bot.
+    is_team_job: bool,
 }
 
 /// Whether a game was started from here.
@@ -183,6 +229,38 @@ impl Client {
             played: None,
             last: None,
             is_closed: false,
+            drawing: Drawing::SHOWN,
+            stats: Vec::new(),
+        }
+    }
+
+    /// What the runs of this character on this client have brought so far.
+    pub fn stats(&self) -> Option<&Stats> {
+        let mut stats = self.stats.iter();
+        let (_, stats) = stats.find(|(character, _)| *character == self.character)?;
+        Some(stats).filter(|stats| !stats.is_empty())
+    }
+
+    /// Of the character that played the run.
+    fn count_run(&mut self, run: &Run, at: Duration, result: &Result<()>, gains: Option<Gains>) {
+        let character = run.character.as_ref().or(self.character.as_ref()).cloned();
+        let place = self.stats.iter().position(|(name, _)| *name == character);
+        let place = place.unwrap_or_else(|| {
+            self.stats.push((character, Stats::default()));
+            self.stats.len() - 1
+        });
+        let stats = &mut self.stats[place].1;
+        // BotsHub.au3: $PAUSE counts as no run, but what was found is counted
+        let is_run = match result {
+            Ok(()) => true,
+            Err(Error::Stopped | Error::GameClosed | Error::Refused(_)) => false,
+            Err(_) => !run.lost_character,
+        };
+        if run.began && is_run && !run.is_team_job {
+            stats.add_run(result.is_ok(), at);
+        }
+        if let Some(gains) = gains.filter(|_| !run.lost_character) {
+            stats.add_gains(&gains);
         }
     }
 
@@ -291,6 +369,35 @@ impl Client {
         (!control.is_stopped()).then_some(control)
     }
 
+    /// Whether it was told not to draw its game, or is just being told something.
+    fn needs_drawing(&self) -> bool {
+        !self.is_closed && (self.drawing.is_sending || !self.drawing.told)
+    }
+
+    /// After a command without a bot.
+    fn sent(&mut self, command: &Command, result: Result<()>) {
+        let failed = match command {
+            Command::SetRendering(draws) => {
+                self.drawing.is_sending = false;
+                if !draws && result.is_err() {
+                    self.drawing = Drawing::SHOWN;
+                }
+                match draws {
+                    true => {
+                        "The game could not be shown again. Restart the client if it stays like this"
+                    }
+                    false => "Drawing could not be turned off",
+                }
+            }
+            _ => "The storage could not be opened",
+        };
+        if let Err(error) = result {
+            let kind = Kind::Message(Level::Error);
+            self.log
+                .add(Duration::ZERO, kind, format!("{failed}: {error}"));
+        }
+    }
+
     fn show_items(&mut self, lines: Result<Vec<String>>) {
         let mut add = |level, text: String| {
             let kind = Kind::Message(level);
@@ -311,6 +418,7 @@ impl Client {
 
     fn close(&mut self) {
         self.is_closed = true;
+        self.drawing = Drawing::SHOWN;
         // A bot that only waits would not notice
         if let Some(run) = &self.run {
             run.control.stop();
@@ -351,6 +459,10 @@ impl Client {
                     (Kind::Step, format!("Step {number} of {total}: {name}"))
                 }
                 Event::DialogSent(id) => (Kind::Answer, format!("Answered 0x{:X}", id.0)),
+                Event::ChestOpened => {
+                    let kind = Kind::Message(Level::Info);
+                    (kind, "Opened a chest".into())
+                }
                 Event::Waiting => {
                     run.waits = true;
                     (Kind::Turn, "Your turn: the bot waits".into())
@@ -360,7 +472,11 @@ impl Client {
                     (Kind::Turn, "The bot goes on".into())
                 }
             },
-            News::Ended { result, can_repeat } => {
+            News::Ended {
+                result,
+                can_repeat,
+                gains,
+            } => {
                 // It was stopped only because the client is gone
                 let result = match result {
                     Err(Error::Stopped) if self.is_closed => Err(Error::GameClosed),
@@ -393,8 +509,10 @@ impl Client {
                 if let Some(played) = self.played.as_mut().filter(|_| result.is_ok()) {
                     played.walk.finish(at);
                 }
+                if let Some(run) = self.run.take() {
+                    self.count_run(&run, at, &result, gains);
+                }
                 self.last = Some((bot, result));
-                self.run = None;
                 line
             }
         };
@@ -409,12 +527,19 @@ impl Hub {
         let (messages, received) = async_channel::unbounded();
         let (settings, settings_problem) = settings::load(&parts.home);
         let mut hub = Self {
-            bot: settings
-                .last_bot
-                .as_ref()
-                .map(|bot| parts.home.join("bots").join(bot)),
+            bot: settings.last_bot.as_ref().map(|bot| {
+                // See `key_of`
+                let folder = match bot.starts_with(OWN_BOTS) {
+                    true => parts.home.clone(),
+                    false => parts.home.join("bots"),
+                };
+                folder.join(bot)
+            }),
             parts,
-            workers: Workers { messages },
+            workers: Workers {
+                messages,
+                whispers: Seen::default(),
+            },
             settings,
             clients: Vec::new(),
             client: None,
@@ -424,6 +549,11 @@ impl Hub {
             is_reading: false,
             skills: Skills::default(),
             looks_at_items: None,
+            team_page: teams::Page::default(),
+            changes_own: false,
+            preset_page: presets::Page::default(),
+            by_hand: by_hand::Page::default(),
+            loot: LootEditor::default(),
             settings_problem,
             progress: Progress::default(),
             progress_problem: None,
@@ -460,15 +590,31 @@ impl Hub {
                         }
                     }
                 }
-                self.bots = found;
+                let old = std::mem::replace(&mut self.bots, *found);
+                self.teams_read(old.teams);
                 self.read_progress();
                 self.load_skills();
+                if std::mem::take(&mut self.by_hand.read_again) {
+                    self.read_bots();
+                }
             }
+            Message::ByHand(news) => self.hear_by_hand(news),
             Message::Items { client, lines } => {
                 self.looks_at_items = None;
                 if let Some(client) = self.client_mut(client) {
                     client.show_items(lines);
                 }
+            }
+            Message::Party { client, read } => self.party_read(client, read),
+            Message::Sent {
+                client,
+                command,
+                result,
+            } => {
+                if let Some(client) = self.client_mut(client) {
+                    client.sent(&command, result);
+                }
+                self.tell_drawing(client);
             }
             Message::Started { program, result } => self.game_started(program, result),
             Message::Skill(loaded) => self.skills.add(loaded),
@@ -476,10 +622,13 @@ impl Hub {
             Message::Run { client, at, news } => {
                 // Progress is saved with each action
                 let is_saved = !matches!(news, News::Reported(Event::Message { .. }));
+                let is_end = matches!(news, News::Ended { .. });
                 let hears = self.client_mut(client);
                 let next = hears.and_then(|client| client.hear(at, news));
                 if let Some(next) = next.filter(|_| self.settings.repeat) {
                     self.play(client, next);
+                } else if is_end {
+                    self.draw(client, true);
                 }
                 if is_saved {
                     self.read_progress();
@@ -574,6 +723,14 @@ impl Hub {
         }
     }
 
+    /// Counts the runs of the character on the selected client from 0 again.
+    pub fn clear_stats(&mut self) {
+        if let Some(client) = self.client.and_then(|id| self.client_mut(id)) {
+            let character = client.character.clone();
+            client.stats.retain(|(name, _)| *name != character);
+        }
+    }
+
     // Which game
 
     pub fn game_choice(&self) -> GameChoice {
@@ -596,6 +753,7 @@ impl Hub {
         if game == self.settings.game || !self.can_choose_game() {
             return;
         }
+        self.show_all();
         self.settings.game = game;
         self.save();
         self.clients.clear();
@@ -623,54 +781,130 @@ impl Hub {
     }
 
     pub fn mode(&self) -> ModeChoice {
-        self.settings.mode
+        self.options().mode
     }
 
     /// From the next run on.
     pub fn choose_mode(&mut self, mode: ModeChoice) {
-        self.settings.mode = mode;
-        self.save();
+        self.change_options(|options| options.mode = mode);
     }
 
     pub fn district(&self) -> DistrictChoice {
-        self.settings.district
+        self.options().district
     }
 
     /// From the next run on.
     pub fn choose_district(&mut self, district: DistrictChoice) {
-        self.settings.district = district;
-        self.save();
+        self.change_options(|options| options.district = district);
     }
 
     /// The consumables that bots may use.
     pub fn allowed(&self) -> Allowed {
-        self.settings.allowed
+        self.options().allowed
     }
 
     /// From the next run on.
     pub fn change_allowed(&mut self, change: impl FnOnce(&mut Allowed)) {
-        change(&mut self.settings.allowed);
-        self.save();
+        self.change_options(|options| change(&mut options.allowed));
+    }
+
+    /// What is done for every bot. A bot can have its own weapon set and use of faction points, but nothing else of these.
+    pub fn general(&self) -> GeneralOptions {
+        let options = self.options();
+        GeneralOptions {
+            weapon_set: options.weapon_set,
+            faction_points: options.faction_points,
+            ..self.settings.general
+        }
+    }
+
+    /// From the next run on, and the status from the next start on.
+    pub fn change_general(&mut self, change: impl FnOnce(&mut GeneralOptions)) {
+        let mut general = self.general();
+        change(&mut general);
+        self.settings.general = GeneralOptions {
+            weapon_set: self.settings.general.weapon_set,
+            faction_points: self.settings.general.faction_points,
+            ..general
+        };
+        self.change_options(|options| {
+            options.weapon_set = general.weapon_set;
+            options.faction_points = general.faction_points;
+        });
+    }
+
+    // The selected client, without a bot
+
+    /// Not while a bot sends commands there.
+    pub fn can_open_storage(&self) -> bool {
+        let is_free = |client: &Client| !client.is_running() && !client.is_closed;
+        self.client().is_some_and(is_free)
+    }
+
+    // BotsHub-GUI.au3: the button for the storage
+    pub fn open_storage(&self) {
+        if let Some(client) = self.client.filter(|_| self.can_open_storage()) {
+            self.workers.send(client, self.game(), Command::OpenStorage);
+        }
+    }
+
+    /// Whether the selected client shows its game, as the user wants it. `None` if there is no open client.
+    pub fn draws(&self) -> Option<bool> {
+        let client = self.client().filter(|client| !client.is_closed)?;
+        Some(client.drawing.is_wanted)
+    }
+
+    /// Until the end of the bot, or until this program closes.
+    // GWA2.au3: EnableRendering, DisableRendering
+    pub fn switch_drawing(&mut self) {
+        if let (Some(client), Some(draws)) = (self.client, self.draws()) {
+            self.draw(client, !draws);
+        }
+    }
+
+    fn draw(&mut self, id: ClientId, draws: bool) {
+        if let Some(client) = self.client_mut(id).filter(|client| !client.is_closed) {
+            client.drawing.is_wanted = draws;
+            self.tell_drawing(id);
+        }
+    }
+
+    /// One command after the other, so that the last one counts.
+    fn tell_drawing(&mut self, id: ClientId) {
+        let Some(client) = self.client_mut(id) else {
+            return;
+        };
+        let drawing = &mut client.drawing;
+        if !client.is_closed && !drawing.is_sending && drawing.is_wanted != drawing.told {
+            drawing.told = drawing.is_wanted;
+            drawing.is_sending = true;
+            let command = Command::SetRendering(drawing.told);
+            self.workers.send(id, self.game(), command);
+        }
+    }
+
+    fn show_all(&mut self) {
+        let ids: Vec<_> = self.clients.iter().map(|client| client.id).collect();
+        ids.into_iter().for_each(|id| self.draw(id, true));
     }
 
     // Items
 
     /// What may be done with the items in the bags.
     pub fn items(&self) -> ItemChoices {
-        self.settings.items
+        self.options().items
     }
 
     /// From the next run on.
     pub fn change_items(&mut self, change: impl FnOnce(&mut ItemChoices)) {
-        change(&mut self.settings.items);
-        self.save();
+        self.change_options(|options| change(&mut options.items));
     }
 
     /// The names of the files that can be chosen, and which one is. It is in the list even if it is not there any more.
     pub fn loot_files(&self) -> Vec<(String, bool)> {
-        let chosen = self.settings.loot_file();
+        let chosen = self.loot_file();
         let mut names = self.bots.loot_files.clone();
-        if !names.iter().any(|name| name == chosen) {
+        if !names.contains(&chosen) {
             names.insert(0, chosen.to_owned());
         }
         if !names.iter().any(|name| name == LOOT_FILE) {
@@ -685,8 +919,42 @@ impl Hub {
 
     /// From the next run on.
     pub fn choose_loot_file(&mut self, name: &str) {
-        self.settings.loot_file = (name != LOOT_FILE).then(|| name.to_owned());
-        self.save();
+        let file = (name != LOOT_FILE).then(|| name.to_owned());
+        self.change_options(|options| options.loot_file = file);
+    }
+
+    /// The name of the file that is chosen.
+    pub fn loot_file(&self) -> String {
+        self.options().loot_file().to_owned()
+    }
+
+    /// What is in it. Has to be [read](Self::read_loot) first.
+    pub fn loot(&self) -> &LootEditor {
+        &self.loot
+    }
+
+    /// To open groups and to search. Settings are changed with [`Hub::switch_loot`].
+    pub fn loot_mut(&mut self) -> &mut LootEditor {
+        &mut self.loot
+    }
+
+    /// When its page is opened. The user can change the file in other ways too.
+    pub fn read_loot(&mut self) {
+        self.loot.read(&self.conf(), &self.loot_file());
+    }
+
+    /// Switches a setting or a whole group, and saves it. Counts from the next run on.
+    pub fn switch_loot(&mut self, path: &Names) {
+        let (conf, name) = (self.conf(), self.loot_file());
+        let Some(saved) = self.loot.switch(path, &conf, &name) else {
+            return;
+        };
+        if saved != name {
+            self.choose_loot_file(&saved);
+            // As if the folder was read again
+            self.bots.loot_files.push(saved);
+            self.bots.loot_files.sort_by_key(|name| name.to_lowercase());
+        }
     }
 
     /// Not while a bot plays there, which may be changing them.
@@ -702,7 +970,8 @@ impl Hub {
             return;
         };
         self.looks_at_items = Some(client);
-        let (game, choices) = (self.game(), self.settings.choices());
+        let choices = self.settings.choices_for(self.changed_key().as_deref());
+        let game = self.game();
         self.workers.show_items(client, game, choices, self.conf());
     }
 
@@ -747,13 +1016,18 @@ impl Hub {
     pub fn select_bot(&mut self, path: &Path) {
         self.bot = Some(path.into());
         self.asks_to_clear = false;
+        self.change_own_options(false);
+        self.answer_no();
         self.read_progress();
         self.load_skills();
     }
 
-    /// The bot as the settings call it.
+    /// The bot as the settings call it. Those of the user are named with their folder.
     fn key_of(&self, bot: &Path) -> Option<String> {
-        let path = bot.strip_prefix(self.bots_folder()).ok()?;
+        let path = match bot.starts_with(self.own_bots()) {
+            true => bot.strip_prefix(&self.parts.home).ok()?,
+            false => bot.strip_prefix(self.bots_folder()).ok()?,
+        };
         let parts = path.iter().map(|part| part.to_str());
         Some(parts.collect::<Option<Vec<_>>>()?.join("/"))
     }
@@ -792,14 +1066,6 @@ impl Hub {
         bot.builds.get(place.unwrap_or(0))
     }
 
-    /// Whether the user's own team plays the selected bot.
-    pub fn brings_own_team(&self) -> bool {
-        match self.builds() {
-            Some(builds) => builds.party.team == Team::User,
-            None => self.bot().is_some_and(|bot| bot.has_own_team),
-        }
-    }
-
     // Skills
 
     pub fn skills(&self) -> &Skills {
@@ -810,18 +1076,31 @@ impl Hub {
     fn shown_skills(&self) -> BTreeSet<SkillId> {
         let builds = self.bot().map_or(&[][..], |bot| &bot.builds);
         let mut skills: BTreeSet<_> = builds.iter().flat_map(Builds::skills).collect();
-        if self.bot().is_some_and(|bot| bot.has_own_team) {
-            let teams = self.bots.teams.all().iter();
-            let heroes = teams.flat_map(|team| team.heroes());
-            let templates = heroes.filter_map(|hero| template::read(hero.build.trim()).ok());
-            skills.extend(templates.flat_map(|template| template.skills).flatten());
+        if self.brings_own_team() {
+            skills.extend(self.skills_of_teams());
         }
         skills
     }
 
+    fn skills_of_teams(&self) -> BTreeSet<SkillId> {
+        let teams = self.bots.teams.all().iter();
+        let heroes = teams.clone().flat_map(|team| team.heroes());
+        let codes = teams.map(|team| &team.player_build);
+        let codes = codes.chain(heroes.map(|hero| &hero.build));
+        let templates = codes.filter_map(|code| template::read(code.trim()).ok());
+        templates
+            .flat_map(|template| template.skills)
+            .flatten()
+            .collect()
+    }
+
     /// Only once for each: what cannot be loaded is not asked for again and again.
     fn load_skills(&mut self) {
-        let ids = self.skills.ask(self.shown_skills());
+        self.ask_for_skills(self.shown_skills());
+    }
+
+    fn ask_for_skills(&mut self, skills: BTreeSet<SkillId>) {
+        let ids = self.skills.ask(skills);
         if !ids.is_empty() {
             self.skills.loading += 1;
             let (data, fetch) = (self.parts.home.join("data"), Arc::clone(&self.parts.fetch));
@@ -855,7 +1134,8 @@ impl Hub {
     pub fn read_bots(&mut self) {
         if !self.is_reading {
             self.is_reading = true;
-            self.workers.read_bots(self.bots_folder(), self.conf());
+            let folders = vec![self.bots_folder(), self.own_bots()];
+            self.workers.read_bots(folders, self.conf());
         }
     }
 
@@ -1048,6 +1328,9 @@ impl Hub {
         if client.is_running() {
             return Some("A bot is running on this client.");
         }
+        if self.is_recorded(client.id) {
+            return Some("You are recording on this client.");
+        }
         if client.is_closed {
             return Some("This game client was closed.");
         }
@@ -1093,9 +1376,9 @@ impl Hub {
         };
         self.play(client, next);
 
-        let last = path.strip_prefix(self.bots_folder()).ok();
-        if self.settings.last_bot.as_deref() != last {
-            self.settings.last_bot = last.map(Path::to_owned);
+        let last = self.key_of(&path).map(PathBuf::from);
+        if self.settings.last_bot != last {
+            self.settings.last_bot = last;
             self.save();
         }
     }
@@ -1116,15 +1399,29 @@ impl Hub {
     }
 
     fn play(&mut self, id: ClientId, next: Next) {
+        if self.is_recorded(id) {
+            return;
+        }
         let control = Control::new();
         if next.is_taken_over {
             control.take_over();
         }
         let campaign = self.campaign_job(id, &next.path);
+        // Also for Repeat, whichever bot is selected then
+        let options = self
+            .settings
+            .choices_for(self.key_of(&next.path).as_deref());
+        let mut general = options.general;
+        if next.number > 1 {
+            // Only when the user starts a bot, so that a change by hand stays
+            general.status = None;
+        }
         let choices = Choices {
+            general,
             variant: next.variant.clone(),
             followers: self.followers_of(id),
-            ..self.settings.choices()
+            own_team: self.wants_own_team(&next.path),
+            ..options
         };
         let client = self.clients.iter().find(|client| client.id == id);
         let folder = self.parts.home.join(runlog::FOLDER);
@@ -1150,6 +1447,7 @@ impl Hub {
             is_repeat: next.number > 1,
         };
         let plan = self.plan_of(&next.path, next.variant.as_deref());
+        let uses_teams = self.uses_teams(&next.path, next.variant.as_deref());
         let Some(client) = self.client_mut(id) else {
             return;
         };
@@ -1174,6 +1472,8 @@ impl Hub {
             character: None,
             lost_character: false,
             leader: next.team.as_ref().and_then(TeamJob::leader),
+            uses_teams,
+            is_team_job: next.team.is_some(),
         });
         self.workers.play(job);
     }
@@ -1208,7 +1508,7 @@ impl Hub {
             self.play_team(TeamJob::Follow {
                 leader,
                 name,
-                draws: !self.settings.hide_followers,
+                draws: !self.settings.hide_followers && self.draws() == Some(true),
             });
         }
     }
@@ -1397,11 +1697,20 @@ impl Hub {
     }
 
     pub fn is_anything_running(&self) -> bool {
-        self.clients.iter().any(Client::is_running)
+        self.clients.iter().any(Client::is_running) || self.is_recording()
+    }
+
+    /// Whether the window should wait before it closes: a bot is running, a recording is not saved, or a client does not draw its game yet.
+    pub fn is_busy(&self) -> bool {
+        self.is_anything_running()
+            || self.has_unsaved_recording()
+            || self.clients.iter().any(Client::needs_drawing)
     }
 
     /// Before the window closes.
-    pub fn stop_all(&self) {
+    pub fn stop_all(&mut self) {
+        self.show_all();
+        self.close_recording();
         for control in self.clients.iter().filter_map(Client::active) {
             control.stop();
         }

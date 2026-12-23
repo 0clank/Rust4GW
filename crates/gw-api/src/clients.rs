@@ -41,6 +41,10 @@ impl Clients for GameClients {
     fn start(&self, program: &Path, login: Login) -> Result<ClientId> {
         Ok(ClientId(process::start(program, login)?))
     }
+
+    fn flash(&self, id: ClientId) -> Result<()> {
+        Ok(process::flash(id.0)?)
+    }
 }
 
 /// A client that was opened, and what the scan could not find in it.

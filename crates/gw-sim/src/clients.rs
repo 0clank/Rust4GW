@@ -43,4 +43,13 @@ impl Clients for SimClients {
             .map(|(_, sim)| Box::new(sim.clone()) as Box<dyn Game>)
             .ok_or(Error::GameClosed)
     }
+
+    fn flash(&self, id: ClientId) -> Result<()> {
+        let (_, sim) = self
+            .running()
+            .find(|(info, _)| info.id == id)
+            .ok_or(Error::GameClosed)?;
+        sim.world(|world| world.flash());
+        Ok(())
+    }
 }

@@ -138,7 +138,7 @@ fn announce(session: &Session, planned: &[Planned]) -> Result<()> {
     for Planned { place, decision } in planned {
         if let Decision::Do(action) = decision {
             session.info(format!(
-                "Bag {}, slot {}: {} will be {}",
+                "{ITEM_PLANNED}{}, slot {}: {} will be {}",
                 place.bag.number(),
                 place.slot,
                 describe(&place.item),
@@ -157,6 +157,13 @@ fn announce(session: &Session, planned: &[Planned]) -> Result<()> {
     }
     Ok(())
 }
+
+/// How each message begins that says what will be done with an item. When the first one comes, nothing is done yet.
+pub const ITEM_PLANNED: &str = "Bag ";
+
+/// How the message begins that says what was done with the items. By then all of it is done, so whoever counts items can count
+/// from there.
+pub const ITEMS_DONE: &str = "Items: ";
 
 /// What did not work was said at once.
 fn tell(session: &Session, report: &Report) {
@@ -177,7 +184,7 @@ fn tell(session: &Session, report: &Report) {
         format!("{count} {} bought", name.map_or("items".into(), readable))
     }));
     if !parts.is_empty() {
-        session.info(format!("Items: {}", parts.join(", ")));
+        session.info(format!("{ITEMS_DONE}{}", parts.join(", ")));
     }
     match report.problems.len() {
         0 => {}

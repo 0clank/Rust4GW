@@ -236,7 +236,7 @@ mod tests {
     use gw_api::travel::Districts;
     use gw_core::Difficulty;
     use gw_json::setup::LOOT_FILE;
-    use gw_json::{Allowed, ItemChoices};
+    use gw_json::{Allowed, GeneralOptions, ItemChoices};
 
     /// The other side: [`Program`] starts this test program again with only this "test" in it. What it does is in the name
     /// of the bot.
@@ -305,9 +305,11 @@ mod tests {
             mode: Difficulty::Normal,
             conf: "conf".into(),
             allowed: Allowed::default(),
+            general: GeneralOptions::default(),
             items: ItemChoices::default(),
             loot_file: LOOT_FILE.into(),
             variant: None,
+            own_team: false,
             is_taken_over: false,
             patience: PATIENCE,
         }

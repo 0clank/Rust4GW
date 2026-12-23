@@ -7,8 +7,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use gw_api::consumables::{Consumables, Need};
-use gw_api::inventory::ALL_BAGS;
+use gw_api::consumables::Need;
 use gw_core::{Command, Error, Profession, Result, Session};
 use gw_engine::Looter;
 
@@ -295,7 +294,8 @@ impl gw_core::Bot for CampaignBot {
 
         watch_dialogs(session)?;
         let user = &self.choices.user;
-        let mut consumables = Consumables::new(ALL_BAGS);
+        user.general.apply(session)?;
+        let mut consumables = user.allowed.consumables();
         // CampaignStory.au3: CampaignStoryEnterMap
         if user.allowed.summoning_stone {
             consumables = consumables.summoning_stone(Need::Allowed);

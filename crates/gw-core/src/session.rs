@@ -52,6 +52,7 @@ reads! {
     vanquish() -> Result<crate::Vanquish>;
     factions() -> Result<crate::Factions>;
     title_points(title: crate::TitleId) -> Result<u32>;
+    experience() -> Result<u32>;
     title_is_maxed(title: crate::TitleId) -> Result<bool>;
     area(map: crate::MapId) -> Result<crate::AreaInfo>;
     completion(what: crate::Completion) -> Result<crate::MapSet>;
@@ -78,6 +79,7 @@ reads! {
     maintained(of: crate::Member) -> Result<Vec<crate::Maintained>>;
     morale(of: crate::Member) -> Result<i32>;
     instance_time() -> Result<Duration>;
+    whispers() -> Result<Option<u32>>;
 }
 
 impl<'a> Deref for Session<'a> {

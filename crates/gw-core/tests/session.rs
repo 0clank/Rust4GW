@@ -121,6 +121,9 @@ impl Game for Clockwork {
     fn party_limit(&self, _: MapId) -> Result<Option<u32>> {
         unused()
     }
+    fn experience(&self) -> Result<u32> {
+        unused()
+    }
     fn title_points(&self, _: TitleId) -> Result<u32> {
         unused()
     }
