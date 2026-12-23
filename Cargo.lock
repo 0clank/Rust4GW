@@ -2251,8 +2251,10 @@ dependencies = [
 name = "gw-record"
 version = "0.1.0"
 dependencies = [
+ "gw-api",
  "gw-core",
  "gw-data",
+ "gw-json",
  "gw-sim",
  "serde",
  "serde_json",

@@ -58,8 +58,8 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 | P30 Teams in the window | merged, not tried in the game | `main` | |
 | P31 General options, whispers, storage, drawing (injected code version 7) | merged, not tried in the game | `main` | |
 | P32 Statistics, changing the loot settings | merged, not tried in the game | `main` | |
-| P33 Options per bot and presets, chests and experience | running | | |
-| P34 Record a bot by playing | running | | |
+| P33 Options per bot and presets, chests and experience | merged, not tried in the game | `main` | |
+| P34 Record a bot by playing | merged, not tried in the game | `main` | |
 | P1 Python module, farm Minotaurs | merged, not tried in the game or on Windows | `main` | |
 
 ## Gates
@@ -371,6 +371,9 @@ For phase 4:
 - P31: whether whispers are counted and the taskbar flashes, whether the status arrives at friends, whether the storage window
   opens, whether drawing goes off and on, and whether the effects of the Trifecta, the feast and the scouting items show up.
 - P32: whether bags, gold and titles can be read right after a run, and whether Kurzick and Luxon are titles 5 and 6.
+- P33: whether experience is read correctly and still grows at level 20, and whether every opened chest is counted.
+- P34: whether the clicked answer is seen, whether exits are recognised and lead out again when played, and whether levers show up
+  as targets. The limits of 1500 units for a kill and 60 units for thinning the path are guesses.
 - Known and open: `farm::use_object` waits for a revival when the player dies far away from the object, though it promises an error.
   Shards of Orr gets around it. Froggy's door could be affected.
 - **Talking in campaign runs crashed the game** (2026-12-23), because the scan found the wrong function for the text of dialogs.

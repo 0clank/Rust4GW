@@ -5,9 +5,9 @@ use std::time::Duration;
 
 use crate::{
     ActiveEffect, Agent, AgentId, AreaInfo, Bag, BagIndex, Build, Command, Completion,
-    DialogWindow, ExactDistrict, Explored, Gold, Item, Maintained, MapEdges, MapId, MapSet, Member,
-    ModelId, Party, Quest, QuestId, Quote, Result, Session, Skill, SkillId, Skillbar, TitleId,
-    Walkable, WalkableMark,
+    DialogAnswers, DialogWindow, ExactDistrict, Explored, Gold, Item, Maintained, MapEdges, MapId,
+    MapSet, Member, ModelId, Party, Quest, QuestId, Quote, Result, Session, Skill, SkillId,
+    Skillbar, TitleId, Walkable, WalkableMark,
 };
 
 /// One game client, real or simulated.
@@ -105,6 +105,12 @@ pub trait Game: Send {
 
     /// What NPCs offer. `None` until [`Command::WatchDialogs`] was sent.
     fn dialog(&self) -> Result<Option<DialogWindow>>;
+
+    /// What the user has answered. `None` until [`Command::WatchDialogs`] was sent. Those of a [`Command::Dialog`] do not count,
+    /// except in the simulated game, which has no user.
+    fn answers(&self) -> Result<Option<DialogAnswers>> {
+        Ok(None)
+    }
 
     /// What is in a bag. `None` if the character has no such bag.
     ///

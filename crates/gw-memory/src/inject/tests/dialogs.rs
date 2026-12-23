@@ -277,3 +277,37 @@ fn without_the_function_for_texts_the_options_are_still_read() {
     assert_eq!(last[0].what, DialogPart::Option { id: 5 });
     assert_eq!(last[0].text, DialogText::Unknown);
 }
+
+/// The user clicks an answer. The message has its number where others have a structure.
+fn click(game: &FakeGame, id: u32) {
+    // Utils-DialogCapture.au3: UI_MESSAGE_SEND_DIALOG
+    game.set(TOP + 4, 0x3000_0016);
+    game.set(TOP + 8, id);
+    assert_eq!(run(game, FUNCTION, replaced_code(game)), []);
+}
+
+#[test]
+fn the_answers_of_the_user_are_noted_apart_from_the_window() {
+    let game = game();
+    let hook = install(&game);
+    assert_eq!(hook.answers(&game).unwrap().count, 0);
+    send(&game, BUTTON, [0, 0, 0x84]);
+    // 0 is a number like any other
+    for id in [0x0083_3E01, 0, 0x84] {
+        click(&game, id);
+    }
+    let answers = hook.answers(&game).unwrap();
+    assert_eq!(answers.count, 3);
+    assert_eq!(answers.last, [0x0083_3E01, 0, 0x84]);
+    // What is offered is still there
+    let read = hook.read(&game).unwrap();
+    assert_eq!((read.count, read.last.len()), (1, 1));
+
+    for id in 100..120 {
+        click(&game, id);
+    }
+    let answers = hook.answers(&game).unwrap();
+    assert_eq!(answers.count, 23);
+    assert_eq!(answers.last, (104..120).collect::<Vec<_>>());
+    assert_eq!(hook.read(&game).unwrap().count, 1);
+}

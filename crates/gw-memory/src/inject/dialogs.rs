@@ -3,7 +3,8 @@
 //!
 //! It is only put into the game when somebody asks for it, and then stays, as the hook of the main loop does.
 //!
-//! The original also notes the answers that the user clicks. Nothing uses that yet.
+//! It also notes the numbers of the answers that the user clicks, for recording. Answers sent as commands from here do not come
+//! this way. Nothing else of what the user does is noted.
 // Utils-DialogCapture.au3
 
 use iced_x86::code_asm::{
@@ -25,7 +26,7 @@ pub struct DialogAddresses {
 
 const MARKER: [u8; 8] = *b"RUST4GWD";
 /// Change it with every change of the code or of the block.
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 
 // The block: marker, version, its own address, how many bytes of the game were replaced, these bytes, then the code
 const REPLACED: u32 = 0x10;
@@ -33,6 +34,10 @@ const CODE: u32 = 0x40;
 const CALLBACK: u32 = 0x0400;
 /// Number of messages so far. The values that change begin here, away from the code.
 const COUNT: u32 = 0x0800;
+/// Number of answers of the user so far, and the last of them. Apart from the messages, which they do not change.
+const ANSWERS: u32 = 0x0804;
+const ANSWER_IDS: u32 = 0x0840;
+const KEPT_ANSWERS: u32 = 16;
 const SLOTS_BEGIN: u32 = 0x1000;
 // Utils-DialogCapture.au3: DIALOG_CAPTURE_SLOT_COUNT, DIALOG_CAPTURE_SLOT_SIZE
 const SLOTS: u32 = 64;
@@ -52,6 +57,9 @@ const TEXT_READY: u32 = 2;
 // Utils-DialogCapture.au3: UI_MESSAGE_DIALOG_BUTTON, UI_MESSAGE_DIALOG_BODY
 const BUTTON: u32 = 0x1000_00A3;
 const BODY: u32 = 0x1000_00A6;
+/// The user has clicked an answer. Comes with its number, and not with a structure.
+// Utils-DialogCapture.au3: UI_MESSAGE_SEND_DIALOG
+const ANSWER: u32 = 0x3000_0016;
 
 /// More bytes than ever have to be replaced.
 pub(super) const LOOKED_AT: usize = 16;
@@ -89,6 +97,14 @@ pub struct DialogMessages {
     pub count: u32,
     /// The last [`DialogPart::Opened`] or [`DialogPart::Closed`] and all after it, the oldest first.
     pub last: Vec<DialogMessage>,
+}
+
+/// What the user has clicked since the hook is there.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ClickedAnswers {
+    pub count: u32,
+    /// The numbers of the last 16, the oldest first.
+    pub last: Vec<u32>,
 }
 
 /// The hook in the function that brings messages to the interface.
@@ -174,6 +190,20 @@ impl DialogHook {
         Ok(DialogMessages { count, last })
     }
 
+    // Utils-DialogCapture.au3: DialogCaptureRead, `SENT`
+    pub fn answers(&self, memory: &dyn Memory) -> Result<ClickedAnswers, MemoryError> {
+        let count = memory.read_u32(self.block + ANSWERS)?;
+        let first = count.saturating_sub(KEPT_ANSWERS);
+        let last = (first..count).map(|number| {
+            let place = number % KEPT_ANSWERS;
+            memory.read_u32(self.block + ANSWER_IDS + 4 * place)
+        });
+        Ok(ClickedAnswers {
+            count,
+            last: last.collect::<Result<_, _>>()?,
+        })
+    }
+
     fn message(&self, memory: &dyn Memory, number: u32) -> Result<DialogMessage, MemoryError> {
         let slot = self.block + SLOTS_BEGIN + number * SLOT_SIZE;
         let third = memory.read_u32(slot + 12)?;
@@ -236,6 +266,7 @@ fn detour(
 ) -> Result<Vec<u8>, IcedError> {
     let mut a = CodeAssembler::new(32)?;
     let mut button = a.create_label();
+    let mut other = a.create_label();
     let mut check = a.create_label();
     let mut copy = a.create_label();
     let mut count = a.create_label();
@@ -246,6 +277,16 @@ fn detour(
     a.pushad()?;
     a.mov(eax, dword_ptr(esp + 0x28))?;
     a.mov(esi, dword_ptr(esp + 0x2C))?;
+    a.cmp(eax, ANSWER as i32)?;
+    a.jne(other)?;
+    a.mov(ecx, dword_ptr(block + ANSWERS))?;
+    a.and(ecx, (KEPT_ANSWERS - 1) as i32)?;
+    a.imul_3(ecx, ecx, 4)?;
+    a.mov(dword_ptr(ecx + (block + ANSWER_IDS)), esi)?;
+    a.inc(dword_ptr(block + ANSWERS))?;
+    a.jmp(done)?;
+
+    a.set_label(&mut other)?;
     // edx: where in the structure the pointer to the text is
     a.mov(edx, 4)?;
     a.cmp(eax, BUTTON as i32)?;

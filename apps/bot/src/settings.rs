@@ -233,7 +233,36 @@ pub fn save(folder: &Path, settings: &Settings) -> Result<(), String> {
         if let Some(conf) = file.parent() {
             std::fs::create_dir_all(conf)?;
         }
+        // With a mistake in it, for example made by hand, it would be lost with everything in it
+        if let Ok(text) = std::fs::read_to_string(&file)
+            && serde_json::from_str::<Settings>(&text).is_err()
+        {
+            std::fs::copy(&file, file.with_file_name("window.broken.json"))?;
+        }
         std::fs::write(&file, serde_json::to_string_pretty(settings)?)
     };
     write().map_err(|error| format!("{} could not be written: {error}", file.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn settings_with_a_mistake_are_kept_aside_before_they_are_replaced() {
+        let folder = std::env::temp_dir().join(format!("rust4gw-settings-{}", std::process::id()));
+        let conf = folder.join("conf");
+        std::fs::create_dir_all(&conf).unwrap();
+        let broken = r#"{"repeat": true,}"#;
+        std::fs::write(conf.join("window.json"), broken).unwrap();
+        assert!(load(&folder).1.is_some());
+
+        let kept = || std::fs::read_to_string(conf.join("window.broken.json"));
+        for _ in 0..2 {
+            save(&folder, &Settings::default()).unwrap();
+            assert_eq!(kept().unwrap(), broken);
+        }
+        assert_eq!(load(&folder), (Settings::default(), None));
+        std::fs::remove_dir_all(folder).unwrap();
+    }
 }

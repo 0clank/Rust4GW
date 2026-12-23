@@ -1,7 +1,8 @@
 //! The quest log, and what the NPC offers that the player talks to.
 
 use gw_core::{
-    Command, DialogId, DialogOffer, DialogWindow, Error, Quest, QuestId, Result, Session,
+    Command, DialogAnswers, DialogId, DialogOffer, DialogWindow, Error, Quest, QuestId, Result,
+    Session,
 };
 use gw_memory::Memory;
 use gw_memory::inject::{DialogPart, DialogText};
@@ -41,6 +42,15 @@ impl<M: Memory> GameClient<M> {
             quests.collect()
         };
         read().map_err(failed)
+    }
+
+    /// `None` as with [`Self::read_dialog`].
+    pub(crate) fn read_answers(&self) -> Result<Option<DialogAnswers>> {
+        let answers = self.clicked_answers()?;
+        Ok(answers.map(|answers| DialogAnswers {
+            count: answers.count,
+            last: answers.last.into_iter().map(DialogId).collect(),
+        }))
     }
 
     /// `None` if nobody has asked for it with [`gw_core::Command::WatchDialogs`].
@@ -351,6 +361,7 @@ mod tests {
         );
         let client = game.client();
         assert_eq!(client.dialog(), Ok(None));
+        assert_eq!(client.answers(), Ok(None));
         assert_eq!(game.installed(), 0);
         for _ in 0..2 {
             client.send(&Command::WatchDialogs).unwrap();
@@ -359,6 +370,7 @@ mod tests {
                 ..DialogWindow::default()
             };
             assert_eq!(client.dialog(), Ok(Some(empty)));
+            assert_eq!(client.answers(), Ok(Some(DialogAnswers::default())));
             // Not the main loop, which only commands need
             assert_eq!(game.installed(), 1);
         }
