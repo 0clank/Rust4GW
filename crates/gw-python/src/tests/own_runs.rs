@@ -412,3 +412,47 @@ fn barbarous_shore_does_not_begin_without_lockpicks() {
 fn barbarous_shore_ends_well_when_it_is_interrupted() {
     ends_well(BARBAROUS, CAMP_HOJANU, single_chest, &[0.6, 0.75, 0.85]);
 }
+
+// Barbarous Shore, Whole Map
+
+const BARBAROUS_FULL: &str = "runs/barbarous_shore_full";
+
+/// Two chests, one of them past some points of the way, and something on another point.
+fn whole_shore() -> Scenario {
+    let scenario = shore(|map| {
+        map.group(2, Foe::at(-14_600., 7_000.).damage(2))
+            .chest(at(-15_600., 5_800.), CHEST, [Stuff::gold(100)])
+            .chest(at(9_500., 6_000.), CHEST, [Stuff::gold(200)])
+            .obstacle(at(-4_602., -3_268.), 300.)
+    });
+    with_support(scenario).carries(Stuff::lockpicks(10))
+}
+
+#[test]
+fn the_whole_barbarous_shore_opens_all_chests_and_leaves_out_what_it_cannot_reach() {
+    let sim = whole_shore().start();
+    let run = play_on(&bot(BARBAROUS_FULL), &sim);
+    assert_eq!(run.result, Ok(()));
+    assert_eq!((map_of(&sim), gold(&sim)), (CAMP_HOJANU, 300));
+    let warnings = run.messages(Level::Warning);
+    let left_out = "Did not get to (-4602, -3268) in 45 seconds";
+    assert_eq!(warnings, [left_out]);
+    // After a chest it goes on at the nearest point, and never back
+    let points: Vec<_> = run.steps().iter().map(|step| step.0).collect();
+    assert!(points.is_sorted_by(|one, next| one < next), "{points:?}");
+    assert_eq!(points.last(), Some(&133));
+    assert!(points.len() < 133);
+    check_perma_shadow_form(&sim);
+}
+
+#[test]
+fn the_whole_barbarous_shore_does_not_begin_without_lockpicks() {
+    let without = with_support(shore(|map| map));
+    refuses_without_lockpicks(BARBAROUS_FULL, without, BARBAROUS_SHORE);
+}
+
+#[test]
+fn the_whole_barbarous_shore_ends_well_without_a_chest_and_when_it_is_interrupted() {
+    let empty = || with_support(shore(|map| map)).carries(Stuff::lockpicks(1));
+    ends_well(BARBAROUS_FULL, CAMP_HOJANU, empty, &[0.25, 0.6]);
+}

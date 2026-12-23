@@ -155,6 +155,10 @@ class Runner:
             self.paradox_at = gw.now()
         gw.skills.start_skill(SHADOW_FORM)
         self.shadow_form_at = gw.now()
+        # Until the casting can be seen, or the next step would end it
+        until = gw.now() + 0.3
+        while not gw.agents.player().is_casting and gw.now() < until:
+            gw.sleep(0.02)
 
 
 def go_to_loot():
