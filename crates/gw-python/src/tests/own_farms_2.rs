@@ -175,3 +175,184 @@ fn varajar_berserkers_ends_well_when_it_is_interrupted() {
     let parts = [0.3, 0.55, 0.8, 0.93];
     ends_well("varajar_berserkers", OLAFSTEAD, || berserkers(20), &parts);
 }
+/// When a skill was used.
+fn uses(sim: &Sim, id: u32) -> Vec<std::time::Duration> {
+    let used = sim.log().into_iter().filter_map(|entry| match entry.what {
+        Happened::SkillUsed { skill, .. } if skill.0 == id => Some(entry.at),
+        _ => None,
+    });
+    used.collect()
+}
+
+// Warden
+
+const ALTRUMM_RUINS: MapId = MapId(272);
+const ARBORSTONE_EXPLORABLE: MapId = MapId(244);
+const PROTECTIVE_SPIRIT: u32 = 245;
+const SHIELD_OF_ABSORPTION: u32 = 1399;
+const SHIELDING_HANDS: u32 = 299;
+const BALTHAZARS_SPIRIT: u32 = 242;
+
+fn warden(x: f32, y: f32) -> Foe {
+    let warden = Foe::at(x, y).health(900).damage(2).speed(320.);
+    warden.drops(Stuff::gold(10))
+}
+
+/// Two groups near the point where the bot waits for them, and a third one further on. How long skills last is made up, but
+/// close to what the script expects.
+fn wardens_with(count: u32) -> Scenario {
+    let arrive = at(9_600., -19_700.);
+    let town = Map::outpost(ALTRUMM_RUINS, at(5_000., 6_500.)).exit(
+        at(5_994., 7_232.),
+        ARBORSTONE_EXPLORABLE,
+        arrive,
+    );
+    let arborstone = Map::explorable(ARBORSTONE_EXPLORABLE, arrive);
+    let arborstone = match count {
+        0 => arborstone,
+        count => arborstone
+            .group(count, warden(11_600., -16_100.))
+            .group(count, warden(11_700., -16_900.))
+            .group(count, warden(13_300., -14_500.)),
+    };
+    let player = Character::new()
+        .professions(Profession::Warrior, Some(Profession::Monk))
+        .health(9_000)
+        .energy(900);
+    let whirlwind = SimSkill::damage(WHIRLWIND_ATTACK, 300)
+        .adrenaline(130)
+        .around(range::NEARBY)
+        .range(range::ADJACENT);
+    let enchantment = |id, cast, lasts, recharge| {
+        let skill = SimSkill::new(id, Effect::Nothing).activation(ms(cast));
+        skill.lasts(ms(lasts)).recharge(ms(recharge))
+    };
+    Scenario::new(town)
+        .map(arborstone)
+        .player(player)
+        .available(MORGAHN, hero_like(Profession::Paragon))
+        .knows(whirlwind)
+        .knows(at_once(I_AM_UNSTOPPABLE).recharge(ms(30_000)))
+        .knows(at_once(HUNDRED_BLADES).recharge(ms(8_000)))
+        .knows(enchantment(PROTECTIVE_SPIRIT, 250, 23_000, 5_000))
+        .knows(enchantment(SHIELD_OF_ABSORPTION, 1_000, 7_200, 5_000))
+        .knows(enchantment(SHIELDING_HANDS, 250, 9_600, 5_000))
+        .knows(enchantment(BALTHAZARS_SPIRIT, 2_000, 900_000, 0))
+}
+
+fn wardens() -> Scenario {
+    wardens_with(4)
+}
+
+#[test]
+fn wardens_are_gathered_and_killed_under_enchantments() {
+    let sim = play_farm("warden", wardens());
+    assert_eq!(map_of(&sim), ALTRUMM_RUINS);
+    let gold = sim.world(|world| world.gold().carried);
+    assert_eq!((is_dead(&sim), gold), (12, 120));
+    let used = used(&sim);
+    // Enduring Harmony first. "Incoming!" is told in time, but heroes do nothing at once here
+    let first = [
+        1574,
+        BALTHAZARS_SPIRIT,
+        PROTECTIVE_SPIRIT,
+        SHIELD_OF_ABSORPTION,
+    ];
+    assert_eq!(used[..4], first);
+    let commands = sim.commands().into_iter().map(|(_, command)| command);
+    let shouts: Vec<_> = commands
+        .filter_map(|command| match command {
+            Command::UseHeroSkill { slot, .. } => Some(slot.number()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(shouts, [4, 2]);
+    // The two shields in turns, one always before the other ends
+    let shields: Vec<_> = used
+        .iter()
+        .filter(|id| [SHIELD_OF_ABSORPTION, SHIELDING_HANDS].contains(id))
+        .collect();
+    assert!(shields.len() >= 5, "{used:?}");
+    assert!(
+        shields.windows(2).all(|pair| pair[0] != pair[1]),
+        "{shields:?}"
+    );
+    let mut times = [
+        uses(&sim, SHIELD_OF_ABSORPTION),
+        uses(&sim, SHIELDING_HANDS),
+    ]
+    .concat();
+    times.sort();
+    for (pair, lasts) in times.windows(2).zip([7_200, 9_600].into_iter().cycle()) {
+        assert!(pair[1] - pair[0] < ms(lasts), "{times:?}");
+    }
+    for pair in uses(&sim, PROTECTIVE_SPIRIT).windows(2) {
+        let pause = pair[1] - pair[0];
+        assert!(pause > ms(21_000) && pause < ms(23_000), "{pause:?}");
+    }
+}
+
+#[test]
+fn warden_goes_on_as_soon_as_the_third_group_is_there() {
+    let sim = play_farm("warden", wardens());
+    let early = |world: &mut World| {
+        for number in 0..3 {
+            world.add_foe(warden(11_900., -16_500. + 40. * number as f32));
+        }
+    };
+    let arrives = sim.log().into_iter();
+    let arrives = arrives.filter(|entry| matches!(&entry.what, Happened::SkillUsed { skill, .. } if skill.0 == SHIELD_OF_ABSORPTION));
+    let began = arrives.map(|entry| entry.at).next().unwrap();
+    let sim = wardens().at(began + ms(5_000), early).start();
+    let run = play_on(&bot("warden"), &sim);
+    assert_eq!(run.result, Ok(()));
+    let infos = run.messages(Level::Info);
+    assert!(
+        !infos.contains(&"The third group did not come"),
+        "{infos:?}"
+    );
+    assert_eq!(is_dead(&sim), 15);
+}
+
+#[test]
+fn warden_uses_protective_spirit_again_when_the_command_was_lost() {
+    // The second time, as the first one is used without anything else going on
+    let sim = wardens().start();
+    let count = AtomicUsize::new(0);
+    sim.world(|world| {
+        let slot = SkillSlot::new(1).unwrap();
+        world.lose_next_of(1, move |command| {
+            matches!(command, Command::UseSkill { slot: used, .. } if *used == slot)
+                && count.fetch_add(1, Ordering::Relaxed) == 1
+        });
+    });
+    assert_eq!(play_on(&bot("warden"), &sim).result, Ok(()));
+    let times = uses(&sim, PROTECTIVE_SPIRIT);
+    // It is used 1 s before the last one ends, and tried again a second later
+    assert!(times[1] - times[0] < ms(24_500), "{times:?}");
+}
+
+#[test]
+fn warden_fails_without_wardens_and_without_its_first_enchantment() {
+    let sim = wardens_with(0).start();
+    let run = play_on(&bot("warden"), &sim);
+    let error = run.error();
+    assert!(error.contains("no warden came close"), "{error}");
+    assert_eq!(map_of(&sim), ALTRUMM_RUINS);
+
+    let sim = wardens().start();
+    sim.world(|world| {
+        world.lose_next_of(u32::MAX, |command| {
+            matches!(command, Command::UseSkill { .. })
+        });
+    });
+    let run = play_on(&bot("warden"), &sim);
+    let error = run.error();
+    assert!(error.contains("Balthazar's Spirit did not work"), "{error}");
+    assert_eq!(map_of(&sim), ALTRUMM_RUINS);
+}
+
+#[test]
+fn warden_ends_well_when_it_is_interrupted() {
+    ends_well("warden", ALTRUMM_RUINS, wardens, &[0.3, 0.5, 0.7, 0.85]);
+}

@@ -9,8 +9,8 @@ Of this list, only the vanquish of Ferndale has been played in the game with the
 | | Files |
 |---|---|
 | JSON, ported | 20 |
-| Script, ported | 33 |
-| Script, open | 30 |
+| Script, ported | 34 |
+| Script, open | 29 |
 | Part of the program, ported | 3 |
 | Part of the program, open | 1 |
 | Obsolete | 14 |
@@ -84,7 +84,7 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 | MissingDaughter | Groups of the quest of the same name, as elementalist with 3 heroes | script | yes | own | H Q P | large |
 | VarajarBerserkers | Berserkers in Varajar Fells: horns | script | yes | own | - | ported |
 | Wingstorm | One foe, by the pattern of Brightclaw | script | yes | own | H P | large |
-| Warden | Wardens in Arborstone | script | yes | own | E H P | large |
+| Warden | Wardens in Arborstone | script | yes | own | - | ported |
 | FocusHanaku | Focus of Hanaku in Rhea's Crater. Its file calls this version "chain-stable" | script | yes | own | E H P | large |
 | Brightclaw | Chkkr Brightclaw in Jade Flats | script | yes | no: a switch for testing is still on | H P | large |
 | OutcastHalcyon | Outcasts in Boreas Seabed, by the quest Protect the Halcyon | script | yes | no: test mode is on, and the file says how to do the first test | Q P O | large |
