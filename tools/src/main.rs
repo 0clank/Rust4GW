@@ -1,7 +1,7 @@
 //! Converters that make tables and routes from the AutoIt files.
 //!
-//! `cargo run -p gw-tools -- ids` writes the ID tables of `gw-data`, and `vanquishes` the bots in `bots/vanquishes`. With
-//! `--check` nothing is changed, and it fails if the files are out of date.
+//! `cargo run -p gw-tools -- ids` writes the ID tables of `gw-data`, and `vanquishes` and `routes` those bots in `bots`
+//! that are a route and nothing else. With `--check` nothing is changed, and it fails if the files are out of date.
 
 mod autoit;
 mod ids;
@@ -22,8 +22,11 @@ fn main() -> ExitCode {
     };
     let result = match name {
         "ids" => run_ids(check),
-        "vanquishes" => run_vanquishes(check),
-        _ => Err("Usage: gw-tools ids|vanquishes [--check]".into()),
+        "vanquishes" => convert_bots(vanquishes::convert)
+            .and_then(|files| write_or_check(&bot_folder(), &files, check)),
+        "routes" => convert_bots(vanquishes::convert_routes)
+            .and_then(|files| write_or_check(&bot_folder(), &files, check)),
+        _ => Err("Usage: gw-tools ids|vanquishes|routes [--check]".into()),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -44,13 +47,14 @@ fn run_ids(check: bool) -> Result<(), String> {
     write_or_check(&data_folder(), &output.files, check)
 }
 
-fn run_vanquishes(check: bool) -> Result<(), String> {
-    write_or_check(&vanquish_folder(), &convert_vanquishes()?, check)
-}
+type Files = BTreeMap<String, String>;
+type Reader = Box<dyn Fn(&str) -> Result<String, String>>;
 
-fn convert_vanquishes() -> Result<BTreeMap<String, String>, String> {
+fn convert_bots(convert: impl Fn(Reader) -> Result<Files, String>) -> Result<Files, String> {
     let original = repository().join("reference/BotsHub");
-    vanquishes::convert(|name| read(&original.join(name)).map_err(no_source))
+    convert(Box::new(move |name| {
+        read(&original.join(name)).map_err(no_source)
+    }))
 }
 
 fn no_source(error: io::Error) -> String {
@@ -99,8 +103,8 @@ fn data_folder() -> PathBuf {
     repository().join("crates/gw-data")
 }
 
-fn vanquish_folder() -> PathBuf {
-    repository().join("bots/vanquishes")
+fn bot_folder() -> PathBuf {
+    repository().join("bots")
 }
 
 fn read_sources() -> io::Result<HashMap<&'static str, String>> {
@@ -159,9 +163,12 @@ mod tests {
         let Some(sources) = sources() else { return };
         let output = ids::convert(&sources).unwrap();
         assert_eq!(outdated(&data_folder(), &output.files), [""; 0]);
-        let vanquishes = convert_vanquishes().unwrap();
+        let vanquishes = convert_bots(vanquishes::convert).unwrap();
         assert_eq!(vanquishes.len(), 7);
-        assert_eq!(outdated(&vanquish_folder(), &vanquishes), [""; 0]);
+        assert_eq!(outdated(&bot_folder(), &vanquishes), [""; 0]);
+        let routes = convert_bots(vanquishes::convert_routes).unwrap();
+        assert_eq!(routes.len(), 3);
+        assert_eq!(outdated(&bot_folder(), &routes), [""; 0]);
     }
 
     /// Name and value of everything in the tables, the value as it would be written in the source.
