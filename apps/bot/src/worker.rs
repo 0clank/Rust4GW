@@ -4,7 +4,7 @@
 use std::any::Any;
 use std::cell::{Cell, RefCell};
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -244,11 +244,17 @@ impl Workers {
                 });
             let result = result.unwrap_or_else(|panic| Err(crashed(&*panic)));
             let at = time.get().unwrap_or_default();
-            if let Some(Err(error)) = recording.map(|recording| recording.end(&result)) {
-                say(
-                    at,
-                    warning(format!("The recording is not complete: {error}")),
-                );
+            if let Some(recording) = recording {
+                let path = recording.path().to_owned();
+                if let Err(error) = recording.end(&result) {
+                    say(
+                        at,
+                        warning(format!("The recording is not complete: {error}")),
+                    );
+                }
+                if let Some(news) = add_to_world(&path) {
+                    say(at, news);
+                }
             }
             let news = News::Ended { result, can_repeat };
             if let Some(log) = &mut *log.borrow_mut() {
@@ -322,6 +328,24 @@ fn start_recording(job: &Job, say: &dyn Fn(Duration, News)) -> Option<Recording>
             say(Duration::ZERO, warning(text));
             None
         }
+    }
+}
+
+/// What the recording tells about the map and its foes.
+fn add_to_world(recording: &Path) -> Option<News> {
+    // The recordings are in two folders below that of the program
+    let home = recording
+        .ancestors()
+        .nth(1 + Path::new(gw_record::FOLDER).iter().count())?;
+    match gw_record::world::add(home, recording) {
+        Ok(added) if added.visits == 0 => None,
+        Ok(added) => Some(News::Reported(Event::Message {
+            level: Level::Info,
+            text: added.to_string(),
+        })),
+        Err(error) => Some(warning(format!(
+            "The files about maps and foes were not changed: {error}"
+        ))),
     }
 }
 
