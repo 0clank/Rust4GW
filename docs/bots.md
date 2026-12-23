@@ -1,7 +1,7 @@
 # Bots of the original
 
 Every file in `reference/BotsHub/src`, how it can be ported, and what is still missing for it. The last part proposes an
-order. The user decides.
+order. The user decides. Everything that is not obsolete is ported now. Most of it still has to be tested in the game.
 
 As of 2026-12-23.
 Of this list, the vanquish of Ferndale and the farm Mantids have been played in the game with the new program. Both worked.
@@ -9,10 +9,10 @@ Of this list, the vanquish of Ferndale and the farm Mantids have been played in 
 | | Files |
 |---|---|
 | JSON, ported | 20 |
-| Script, ported | 63 |
+| Script, ported | 64 |
 | Script, open | 0 |
 | Part of the program, ported | 3 |
-| Part of the program, open | 1 |
+| Part of the program, open | 0 |
 | Obsolete | 14 |
 | **All** | **101** |
 
@@ -139,7 +139,7 @@ All are scripts: they time skills while running, and nearly all count lockpicks 
 | Bot | What it does | Kind | Registered | Proven | Missing | Size |
 |---|---|---|---|---|---|---|
 | LDOA | Legendary Defender of Ascalon, in pre-Searing | script | yes | yes | - | ported, in `bots/titles`. It does not destroy the bonus weapons that it does not need |
-| TitleTour | Vanquisher and Cartographer, 15 entries. Reads the world map and uses the auto bots | program | several | no: new, nothing says it was tested | world map | large |
+| TitleTour | Vanquisher and Cartographer, 15 entries. Reads the world map and searches one map after the other | script | several | no: new, nothing says it was tested | - | ported, as `vanquisher`, `cartographer` and `cartographer_vanquish`, each with the campaigns as variants, which share `title_tour.py`. It does not play recorded missions, as the original brings none, and lists those that have something left |
 
 ## Vanquishes (7 files)
 
@@ -154,7 +154,7 @@ and in the README of the original.
 | ConsetBuyer | Buys the materials for consets. Crafting never worked | script | yes | no | - | ported, in `bots/utilities` as `buy_conset_materials`, with a limit for the gold. Without the crafting, as nothing in the original shows how it should be |
 | Follower | Follows another player and fights | script | yes | yes | - | ported, in `bots/utilities` |
 | AutoVanquish, AutoExplore | Clear or walk through any area without a list of points | JSON | yes | own | - | ported, in `bots/auto` |
-| AutoSweep | The area search that the two above, EliteTomes and TitleTour use | program | only its map dump | own | - | ported, as the action `sweep`. Scripts have it as `gw.fight.sweep`, which can be ended early. Open: uncovering the world map for TitleTour, and its text pictures of the map |
+| AutoSweep | The area search that the two above, EliteTomes and TitleTour use | program | only its map dump | own | - | ported, as the action `sweep`. Scripts have it as `gw.fight.sweep`, which can be ended early. Uncovering the world map is a loop in `title_tour.py` with `gw.world.place_to_uncover`. Without its text pictures of the map |
 | ActionRecorder, ActionPlayback, PathActionRecorder, CampaignRecorder, CampaignStory, CampaignTests, RecordedBots, OmniFarmer, SharedLootFilter, SupportTeam, TestSuite | see below | obsolete | | | | |
 
 The original also registers entries without a file of their own in `src`: Tonic Spammer (a small script that needs C and the
@@ -203,4 +203,4 @@ Not built:
 7. **The "own" bots,** in the order in which the user really uses them. Those that are variants go with their main bot.
    All are done.
 8. **Last, or not at all:** what is marked "no". Brightclaw, FeathersSin, FeathersSinFast, UnderworldPlainsTrainer,
-   OutcastHalcyon, Kilroy, GlintChallenge, EliteTomes and ConsetBuyer are done. The user wants them all; some may be removed later.
+   OutcastHalcyon, Kilroy, GlintChallenge, EliteTomes, ConsetBuyer and TitleTour are done, so nothing is left. The user wants them all; some may be removed later.
