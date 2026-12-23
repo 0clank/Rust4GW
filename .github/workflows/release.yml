@@ -1,0 +1,53 @@
+# Builds the zip for users. A new tag puts it into a release of the same name. A pull request that changes how the zip is
+# made, or a start by hand, only builds and tries it: the zip is then with the run, under "Artifacts".
+name: Release
+
+on:
+  push:
+    tags: ["*"]
+  pull_request:
+    paths: [".github/workflows/release.yml", "tools/*.ps1"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Update Rust
+        run: rustup update stable --no-self-update
+      - name: Build the zip
+        run: ./tools/package.ps1 -Name $env:NAME
+        env:
+          NAME: ${{ github.ref_type == 'tag' && github.ref_name || 'test' }}
+      - name: Try the zip
+        run: ./tools/try-package.ps1 -Zip (Get-Item target/package/*.zip).FullName
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package
+          path: target/package/*.zip
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: package
+      - name: Make the release
+        run: gh release create "$TAG" ./*.zip --verify-tag --generate-notes --title "Rust4GW $TAG"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}

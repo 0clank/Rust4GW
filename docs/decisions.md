@@ -169,3 +169,6 @@ Decisions by Claude can be changed by the user at any time.
 | 154 | 2026-12-23 | Warden waits until each skill is cast, and only counts foes that fight, move or cast as awake | In the simulated game the original's order kept breaking off its shields. It leaves out idle foes too | Claude |
 | 155 | 2026-12-23 | A run of Siege Golems without golems, and one of Focus of Hanaku without Hanaku, has failed | The original counts both as a success, so nobody would notice | Claude |
 | 156 | 2026-12-23 | Spirit Slaves with an assassin and Focus of Hanaku look for 5 and 6 adrenaline, as the original does | It most likely means strikes, which the game counts as 25 each. Ported as it is and to be looked at in the first try | Claude |
+| 157 | 2026-12-23 | Every new tag builds a zip and makes a release of the same name on GitHub, whatever the tag is called | Asked for by the user | User |
+| 158 | 2026-12-23 | The zip has every program in `apps/`, found by its folder, next to `gw-python`, Python and `bots` | The MCP server and the launcher get in without changing the pipeline | Claude |
+| 159 | 2026-12-23 | The zip brings Python 3.13.17, checked by its checksum | The version the port is written for, and the last 3.13 that python.org has built for Windows. Newer security fixes need a change to 3.14 | Claude |
