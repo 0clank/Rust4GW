@@ -301,11 +301,11 @@ impl HubView {
                     .border_t_1()
                     .border_color(rgb(style::LINE))
                     .child(
-                        row("settings", self.page.is_settings())
+                        row("settings", self.shows_shared_settings())
                             .child("Settings")
                             .on_click(Self::on_view(cx, |this| {
-                                if !this.page.is_settings() {
-                                    this.page = Page::Settings;
+                                if !this.shows_shared_settings() {
+                                    this.open_options(false);
                                 }
                             })),
                     ),
@@ -370,7 +370,7 @@ impl HubView {
 
     fn bot_list(&mut self, cx: &Context<Self>) -> Vec<AnyElement> {
         let selected = self.hub.bot();
-        let is_marked = !self.page.is_settings();
+        let is_marked = !self.shows_shared_settings();
         let groups = self.bots.groups(self.hub.bots(), selected);
         let mut rows: Vec<AnyElement> = Vec::new();
         self.bot_rows.clear();
@@ -457,9 +457,15 @@ impl HubView {
         }
     }
 
+    /// And not the options of one bot.
+    fn shows_shared_settings(&self) -> bool {
+        self.page.is_settings() && !self.hub.changes_own_options()
+    }
+
     fn leave_settings(&mut self) {
         if self.page.is_settings() {
             self.page = Page::Bot;
+            self.hub.change_own_options(false);
         }
     }
 
@@ -553,7 +559,10 @@ impl HubView {
             // The status says it already
             _ if can(Client::is_running) => None,
             (Some(why), _) => Some(why.to_owned()),
-            (None, Some(bot)) => Some(format!("Start plays {}", bot.name)),
+            (None, Some(bot)) => Some(match self.hub.has_own_options() {
+                true => format!("Start plays {} with its own options", bot.name),
+                false => format!("Start plays {}", bot.name),
+            }),
             (None, None) => None,
         };
         let next = next.map(|next| div().text_color(rgb(style::MUTED)).child(next));
@@ -650,6 +659,23 @@ impl HubView {
 
     /// The settings have the right side for themselves, as they count for all characters.
     fn settings_header(&self, cx: &Context<Self>) -> Div {
+        let bot = self.hub.bot().filter(|_| self.hub.changes_own_options());
+        let (title, about) = match (bot, self.hub.bots_with_own_options()) {
+            (Some(bot), _) => (
+                format!("Options of {}", bot.name),
+                "Only for this bot, from the next run on.".to_owned(),
+            ),
+            (None, 0) => (
+                "Settings".into(),
+                "For all characters and bots, from the next run on.".into(),
+            ),
+            (None, count) => (
+                "Settings".into(),
+                format!(
+                    "For all characters and bots, from the next run on. Bots with options of their own: {count}."
+                ),
+            ),
+        };
         let back = button("back", "Back to the bot", Look::Plain, true)
             .on_click(Self::on_view(cx, Self::leave_settings));
         div()
@@ -660,21 +686,30 @@ impl HubView {
             .flex()
             .items_center()
             .justify_between()
+            .gap_4()
             .child(
                 div()
+                    .flex_1()
+                    .min_w_0()
                     .child(
                         div()
+                            .truncate()
                             .text_xl()
                             .text_color(rgb(style::STRONG))
-                            .child("Settings"),
+                            .child(title),
                     )
-                    .child(small("For all characters and bots, from the next run on.")),
+                    .child(small(about)),
             )
             .child(back)
     }
 
     fn tabs(&self, cx: &Context<Self>) -> Div {
         let tabs: &[_] = match self.page.is_settings() {
+            true if self.hub.changes_own_options() => &[
+                ("page-settings", "Runs", Page::Settings),
+                ("page-items", "Items", Page::Items),
+                ("page-loot", "Loot", Page::Loot),
+            ],
             true => &[
                 ("page-settings", "Runs", Page::Settings),
                 ("page-teams", "Teams", Page::Teams),

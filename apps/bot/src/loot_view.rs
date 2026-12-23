@@ -23,7 +23,8 @@ impl HubView {
                 "These come with the program. The first change makes a copy, \"My loot settings\", and uses it from then on."
             }
             false => {
-                "Each change is saved at once, and counts from the next run on. Another file can be chosen on the page Items."
+                "Each change is saved at once, and counts from the next run on for everything that uses this file. Another file \
+                 can be chosen on the page Items."
             }
         };
         let problem = loot
