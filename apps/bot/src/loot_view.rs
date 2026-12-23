@@ -102,6 +102,11 @@ impl HubView {
         let to_switch = row.path.clone();
         let tick = style::tick(id("tick"), row.path.join(", "), state, row.is_final())
             .on_click(Self::on_press(cx, move |hub| hub.switch_loot(&to_switch)));
+        // Only one, as there is little room. Nothing can get lost by what is not allowed
+        let note = match row.is_forbidden(self.hub.items().permitted) {
+            true => Some(("Not allowed, see page Items", style::MUTED)),
+            false => row.warning().map(|warning| (warning, style::AMBER)),
+        };
         let line = div()
             .h_full()
             .flex_1()
@@ -115,17 +120,9 @@ impl HubView {
                     .child(SharedString::from(row.name().to_owned())),
             )
             .children(count.map(|count| small(count).flex_none()))
-            .children(row.warning().map(|warning| {
-                small(warning)
-                    .min_w_0()
-                    .truncate()
-                    .text_color(rgb(style::AMBER))
-            }))
-            .children(row.is_forbidden(self.hub.items().permitted).then(|| {
-                small("Not allowed now, see the page Items")
-                    .min_w_0()
-                    .truncate()
-            }));
+            .children(
+                note.map(|(note, color)| small(note).min_w_0().truncate().text_color(rgb(color))),
+            );
         // A group is opened by its name, and a setting is switched by it
         let path = row.path.clone();
         let line = match row.kind {

@@ -75,7 +75,6 @@ impl HubView {
         let presets = presets.iter().enumerate();
         let presets = presets.map(|(place, preset)| self.preset(place, preset, cx));
         page()
-            .children(said)
             .child(
                 part()
                     .child(heading("Save as a preset"))
@@ -84,7 +83,13 @@ impl HubView {
                          name of the loot settings. The files are in conf/presets."
                     )))
                     .child(name)
-                    .children(replace),
+                    // The presets below must not move, or a second click hits another one
+                    .child(
+                        div()
+                            .min_h(px(40.))
+                            .children(replace)
+                            .children(said),
+                    ),
             )
             .child(
                 settings("Presets")

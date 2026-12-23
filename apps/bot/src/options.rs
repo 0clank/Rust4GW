@@ -65,7 +65,7 @@ impl RunOptions {
         ];
         parts.extend(self.weapon_set.map(|set| format!("Weapon set {set}")));
         parts.push(format!(
-            "Full bags: {}",
+            "When the bags are full: {}",
             list(&[
                 (permitted.identify, "identify"),
                 (permitted.salvage, "salvage"),
