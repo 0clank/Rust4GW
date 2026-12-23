@@ -120,6 +120,8 @@ Ported as it is, unless noted.
   is.
 - `CoF.au3`, assassin: if Shadow Form is ready but Deadly Paradox is not, nothing else is renewed. Ported as it is.
 - A run of `JadeBrotherhood.au3` that reaches its time limit counts as a success.
+- `$SKILL_STRUCT_TEMPLATE` (`GWA2_Assembly.au3`) is 172 bytes long, but skills are 164 bytes apart. The original uses nothing behind
+  the field that is too long. **Not ported as it is**, see decision 189.
 - `unflag` in campaign steps ignores `heroes` and calls everyone back (D3).
 
 ## For the user to confirm
@@ -340,6 +342,15 @@ For phase 4:
 - Raptors: whether they come together, whether the boss shows the attack stance, which NPC gives the Asura blessing.
 - Cathedral of Flames: where the player stands after resigning. If that is more than 1500 from Gron, every run goes in twice.
 - Entering Nexus Challenge and Sunspear Armor: outpost and mission share one map ID, which `gw-sim` cannot show.
+
+For recordings (`recordings.md`), tried on 2026-12-23 with 1263f7f, by hand in an outpost: a look took at most 4 ms, no errors in
+301 looks. 2989 skills were saved. The areas are all distances, and Healing Signet has 82 to 172, so scaling is read from the right
+place. Overcast was wrong for most skills and is corrected. Then 60 s and 168 s of Auto Vanquish in Verdant Cascades were recorded next to
+the running bot, without errors: places, `died`, `casts` and `recharges` are there. The summary counted corpses as kills and made
+one fight of many, which is corrected. Still open:
+
+- Why Death Blossom and Fox Fangs begin far more often than they recharge (20 to 1, 14 to 5), while Jagged Strike has 8 to 8.
+- Whether agents have the same numbers in all clients of a party.
 
 ## Open questions
 
