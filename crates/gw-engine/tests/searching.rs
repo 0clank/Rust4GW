@@ -1,0 +1,298 @@
+//! Searching a whole map for foes, or only to see all of it.
+
+mod common;
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
+
+use common::*;
+use gw_core::*;
+use gw_engine::*;
+use gw_sim::*;
+
+/// Three rooms side by side, each 4000 wide and 3000 high. The first two are joined at the top, the others at the bottom.
+/// Behind the last one is a small room without a door.
+fn rooms() -> Vec<String> {
+    let line = |first: char, second: char| {
+        let room = "#".repeat(20);
+        format!("{room}{first}{room}{second}{room}.{}", "#".repeat(8))
+    };
+    let mut lines = vec![line('#', '.'); 2];
+    lines.extend(vec![line('.', '.'); 11]);
+    lines.extend(vec![line('.', '#'); 2]);
+    lines
+}
+
+/// The middle of the rooms with a door.
+const FIRST: Position = Position::new(2_000.0, 1_500.0);
+const SECOND: Position = Position::new(6_200.0, 1_500.0);
+const THIRD: Position = Position::new(10_400.0, 1_500.0);
+/// In the middle of the room without a door.
+const CLOSED: Position = Position::new(13_500.0, 1_500.0);
+
+/// A chest in normal mode.
+const CHEST: u32 = 4582;
+
+fn ground(lines: &[String]) -> Ground {
+    let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+    Ground::drawn(&lines)
+}
+
+fn area() -> Map {
+    Map::explorable(FIELD, FIRST).ground(ground(&rooms()))
+}
+
+fn foe(at: Position) -> Foe {
+    Foe::at(at.x, at.y).damage(1)
+}
+
+fn fighter() -> Character {
+    Character::new().skill(SimSkill::damage(100, 250))
+}
+
+fn sweep(play: &Play, sim: &Sim, how: Sweep) -> Result<Ended> {
+    let session = play.session(sim);
+    Walker::start(&session)?.sweep(&session, &how, &mut || Ok(()))
+}
+
+#[test]
+fn hard_mode_ends_as_soon_as_nothing_is_left() {
+    let map = area()
+        .group(2, foe(SECOND))
+        .foe(foe(at(6_500.0, 400.0)))
+        .foe(foe(at(9_000.0, 2_500.0)));
+    let sim = scenario(map).player(fighter()).hard_mode().start();
+    let play = Play::new();
+    assert_eq!(sweep(&play, &sim, Sweep::HUNT), Ok(Ended::Done));
+    assert_eq!(living_foes(&sim), 0);
+    assert!(play.has_message("vanquished"));
+    // The right half of the last room was not looked at any more
+    assert!(player(&sim).position.x < 10_400.0);
+    assert!(!play.has_message("does not get on"));
+}
+
+#[test]
+fn normal_mode_ends_only_when_everything_was_seen() {
+    // The game counts no foes there, so that nobody seems to be left from the beginning
+    let map = area().foe(foe(at(3_000.0, 1_500.0))).foe(foe(SECOND));
+    // How far the player got to the right, looked at every half second
+    let furthest = Arc::new(AtomicU32::new(0));
+    let mut scenario = scenario(map).player(fighter());
+    for step in 0..1_000 {
+        let furthest = furthest.clone();
+        scenario = scenario.at(ms(step * 500), move |world| {
+            let x = world.player().map_or(0.0, |player| player.position.x);
+            furthest.fetch_max(x as u32, Relaxed);
+        });
+    }
+    let sim = scenario.start();
+    let play = Play::new();
+    assert_eq!(sweep(&play, &sim, Sweep::HUNT), Ok(Ended::Done));
+    assert_eq!(living_foes(&sim), 0);
+    assert!(play.has_message("In normal mode foes are not counted"));
+    // The far end of the last room is 12400
+    let furthest = furthest.load(Relaxed);
+    assert!(furthest > 10_400, "{furthest}");
+}
+
+#[test]
+fn exploring_leaves_foes_alone_that_are_far_away() {
+    // 1900 above the way through the bottom of the hall
+    let hall = vec!["#".repeat(20); 14];
+    let still = |x| foe(at(x, 2_700.0)).notices(0.0);
+    let map = || {
+        Map::explorable(FIELD, at(300.0, 300.0))
+            .ground(ground(&hall))
+            .foe(still(3_900.0))
+    };
+    let attacks = |sim: &Sim| count(sim, |c| matches!(c, Command::Attack(_)));
+    let only_near = Sweep {
+        cover: 3_000.0,
+        ..Sweep::EXPLORE
+    };
+    let sim = scenario(map()).player(fighter()).start();
+    assert_eq!(sweep(&Play::new(), &sim, only_near), Ok(Ended::Done));
+    assert_eq!((living_foes(&sim), attacks(&sim)), (1, 0));
+
+    let hunting = Sweep {
+        hunt: true,
+        ..only_near
+    };
+    let sim = scenario(map()).player(fighter()).start();
+    assert_eq!(sweep(&Play::new(), &sim, hunting), Ok(Ended::Done));
+    assert_eq!(living_foes(&sim), 0);
+}
+
+#[test]
+fn exploring_works_in_a_town_and_hunting_is_refused_there() {
+    let town = || Map::outpost(FIELD, FIRST).ground(ground(&rooms()));
+    let sim = scenario(town()).start();
+    let play = Play::new();
+    assert_eq!(sweep(&play, &sim, Sweep::EXPLORE), Ok(Ended::Done));
+    assert!(play.has_message("The search is over: "));
+
+    let sim = scenario(town()).start();
+    let ended = sweep(&Play::new(), &sim, Sweep::HUNT);
+    assert!(matches!(ended, Err(Error::Refused(_))), "{ended:?}");
+}
+
+#[test]
+fn foes_behind_a_wall_do_not_keep_it_going() {
+    // Seen by the compass from the last room, but nobody can go there
+    let map = area().foe(foe(SECOND)).foe(foe(CLOSED).notices(0.0));
+    let sim = scenario(map).player(fighter()).start();
+    assert_eq!(sweep(&Play::new(), &sim, Sweep::HUNT), Ok(Ended::Done));
+    assert_eq!(living_foes(&sim), 1);
+    assert!(session(&sim).now() < ms(300_000));
+
+    // Hard mode tells that one is left, and the map is searched three times for it
+    let map = area().foe(foe(SECOND)).foe(foe(CLOSED).notices(0.0));
+    let sim = scenario(map).player(fighter()).hard_mode().start();
+    let ended = sweep(&Play::new(), &sim, Sweep::HUNT);
+    let is_told = |why: &String| why.contains("3 times") && why.contains("1 foes killed, 1 left");
+    assert!(
+        matches!(&ended, Err(Error::Failed(why)) if is_told(why)),
+        "{ended:?}"
+    );
+}
+
+#[test]
+fn a_foe_that_comes_to_a_place_already_seen_is_found_in_the_next_pass() {
+    let street = vec!["#".repeat(60); 3];
+    let map = Map::explorable(FIELD, at(300.0, 300.0))
+        .ground(ground(&street))
+        .foe(foe(at(11_800.0, 300.0)));
+    let sim = scenario(map)
+        .player(fighter())
+        .hard_mode()
+        // Behind the player, too far away for the compass
+        .at(ms(30_000), |world| world.add_foe(foe(at(300.0, 300.0))))
+        .start();
+    let play = Play::new();
+    assert_eq!(sweep(&play, &sim, Sweep::HUNT), Ok(Ended::Done));
+    assert_eq!(living_foes(&sim), 0);
+    assert!(play.has_message("Searching the map again (2/3)"));
+}
+
+#[test]
+fn a_door_that_the_ground_does_not_know_is_closed_is_given_up() {
+    // Something stands in the only door to the second room. It is 400 wide
+    let map = area().obstacle(at(4_100.0, 2_800.0), 450.0);
+    let sim = scenario(map).player(fighter()).start();
+    let play = Play::new();
+    assert_eq!(sweep(&play, &sim, Sweep::HUNT), Ok(Ended::Done));
+    assert!(play.has_message("looking for another way"));
+    assert_eq!(play.messages_with("Trying the places again").len(), 2);
+    assert!(player(&sim).position.x < 4_100.0);
+}
+
+#[test]
+fn a_player_who_cannot_move_tries_everything_and_then_ends() {
+    let sim = scenario(area()).player(fighter()).start();
+    sim.world(|world| world.lose_next_of(u32::MAX, |c| matches!(c, Command::Move(_))));
+    let play = Play::new();
+    let ended = sweep(&play, &sim, Sweep::HUNT);
+    assert_eq!(ended, Ok(Ended::Done));
+    assert!(play.has_message("getting free"));
+    assert!(play.has_message("% of the map seen"));
+    // Many of them can get an account banned
+    let stuck = count(&sim, |c| matches!(c, Command::Stuck));
+    assert!((1..=5).contains(&stuck), "{stuck}");
+}
+
+#[test]
+fn exits_are_not_walked_to() {
+    let map = area().exit(at(12_300.0, 300.0), ELSEWHERE, at(0.0, 0.0));
+    let sim = scenario(map).start();
+    assert_eq!(sweep(&Play::new(), &sim, Sweep::EXPLORE), Ok(Ended::Done));
+    assert_eq!(session(&sim).map().unwrap().id, FIELD);
+}
+
+#[test]
+fn stop_ends_the_search_at_any_moment() {
+    // Reading the ground, walking, fighting, after a death
+    for time in [500, 4_000, 9_010, 15_020, 26_000, 40_000] {
+        let play = Play::new();
+        let control = play.control.clone();
+        let map = area().shrine(FIRST).group(3, foe(SECOND).health(3_000));
+        let sim = scenario(map)
+            .player(fighter())
+            .at(ms(24_000), |world| world.kill_party())
+            .at(ms(time), move |_| control.stop())
+            .start();
+        assert_eq!(sweep(&play, &sim, Sweep::HUNT), Err(Error::Stopped));
+        let late = session(&sim).now().saturating_sub(ms(time));
+        assert!(late <= ms(60), "{time}: {late:?}");
+    }
+}
+
+#[test]
+fn a_wiped_party_goes_on_from_the_shrine() {
+    let map = area().shrine(FIRST).foe(foe(THIRD));
+    let sim = scenario(map)
+        .player(fighter())
+        .hard_mode()
+        .at(ms(20_000), |world| world.kill_party())
+        .start();
+    let play = Play::new();
+    assert_eq!(sweep(&play, &sim, Sweep::HUNT), Ok(Ended::Done));
+    assert_eq!(living_foes(&sim), 0);
+    assert!(play.has_message("The party was wiped, count 1"));
+}
+
+#[test]
+fn a_party_that_is_not_revived_or_wiped_too_often_ends_the_search() {
+    let sim = scenario(area())
+        .at(ms(10_000), |world| world.kill_party())
+        .start();
+    let ended = sweep(&Play::new(), &sim, Sweep::HUNT);
+    assert_eq!(ended, Err(Error::PartyWiped));
+    assert!(session(&sim).now() < ms(132_000));
+
+    let mut sim = scenario(area().shrine(FIRST));
+    for time in 1..=6 {
+        sim = sim.at(ms(time * 13_000), |world| world.kill_party());
+    }
+    let sim = sim.start();
+    let play = Play::new();
+    let ended = sweep(&play, &sim, Sweep::HUNT);
+    assert_eq!(ended, Err(Error::PartyWiped));
+    assert!(play.has_message("count 6"));
+}
+
+#[test]
+fn the_search_ends_at_its_time_limit_and_on_another_map() {
+    let sim = scenario(area()).start();
+    let how = Sweep {
+        timeout: ms(10_000),
+        ..Sweep::EXPLORE
+    };
+    let ended = sweep(&Play::new(), &sim, how);
+    assert!(
+        matches!(&ended, Err(Error::Timeout { what, .. }) if what.contains("% of the map seen"))
+    );
+
+    let sim = scenario(area())
+        .at(ms(8_000), |world| world.change_map(ELSEWHERE))
+        .start();
+    let ended = sweep(&Play::new(), &sim, Sweep::EXPLORE);
+    assert_eq!(ended, Ok(Ended::MapChanged));
+}
+
+#[test]
+fn chests_are_opened_if_the_looter_wants_to() {
+    for wants in [true, false] {
+        let map = area().chest(at(6_200.0, 400.0), CHEST, [Stuff::gold(80)]);
+        let sim = scenario(map).carries(Stuff::lockpicks(3)).start();
+        let play = Play::new();
+        let session = play.session(&sim);
+        let mut walker = Walker::start(&session).unwrap();
+        let mut looter = Looter::new(LootRules::default());
+        looter.chests = wants;
+        walker.set_looter(looter);
+        let ended = walker.sweep(&session, &Sweep::HUNT, &mut || Ok(()));
+        assert_eq!(ended, Ok(Ended::Done));
+        let opened = when(&sim, |what| matches!(what, Happened::ChestOpened(_)));
+        assert_eq!(opened.is_some(), wants);
+    }
+}

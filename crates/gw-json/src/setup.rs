@@ -118,7 +118,8 @@ impl Choices {
 /// Everything a bot file and the user say about the start of a run.
 #[derive(Clone, Debug)]
 pub struct Setup {
-    pub start: MapId,
+    /// `None`: where the player stands. Then nothing is done that needs an outpost.
+    pub start: Option<MapId>,
     pub mode: Difficulty,
     pub districts: Districts,
     faction: Option<Faction>,
@@ -176,9 +177,16 @@ impl Setup {
     /// The player can be in another town afterwards. [`Self::prepare`] travels back and sets everything up again.
     // BotsHub.au3: RunFarmLoop. With full bags it still plays, and pauses after that run
     pub fn make_room(&self, session: &Session) -> Result<()> {
-        let free = self.cleaner.clear(session, self.free_slots)?;
+        // Clearing them travels, and the bot is about the map where the player is
+        // AutoExplore.au3: AutoExploreFarm fails if that has happened
+        let can_travel = self.start.is_some();
+        let free = match can_travel {
+            true => self.cleaner.clear(session, self.free_slots)?,
+            false => self.cleaner.free(session)?,
+        };
         if free < self.free_slots {
             let advice = match self.cleaner.may_do_anything() {
+                _ if !can_travel => ". Sell or store something first",
                 true => "",
                 false => ". In the settings you can permit to sell and store items",
             };
@@ -192,7 +200,7 @@ impl Setup {
     }
 
     /// Hands in faction points if it is time, travels to the outpost of the bot, and gets everything ready there: mode, party,
-    /// player, weapons, title and gold. Gives where the heroes of the bot are.
+    /// player, weapons, title and gold. Without an outpost, only what can be done anywhere. Gives where the heroes of the bot are.
     // LuxonMountQinkai.au3: LuxonMountQinkaiFarm, LuxonMountQinkaiSetup
     pub fn prepare(&self, session: &Session) -> Result<Places> {
         if let Some(faction) = self.faction
@@ -207,7 +215,12 @@ impl Setup {
                 Ok(_) => {}
             }
         }
-        travel_to(session, self.start, self.districts)?;
+        let Some(start) = self.start else {
+            let places = self.party.take_over(session)?;
+            let why = "the build or the size of the party is not what the bot needs, and can only be changed in an outpost";
+            return places.ok_or_else(|| Error::Refused(why.into()));
+        };
+        travel_to(session, start, self.districts)?;
         set_difficulty(session, self.mode)?;
         let places = self.party.set_up(session)?;
         if let Some(gold) = self.gold {
@@ -224,12 +237,17 @@ impl Setup {
     /// What the bot uses, as far as the user permits it.
     // Minotaurs.au3, LuxonMountQinkai.au3 and most others: If IsHardmodeEnabled() Then UseConset()
     pub fn consumables(&self) -> Consumables {
+        self.consumables_in(self.mode)
+    }
+
+    /// The same for a run in this mode.
+    pub(crate) fn consumables_in(&self, mode: Difficulty) -> Consumables {
         let need = |permission, is_allowed| match permission {
             Some(Permission::Required) => Some(Need::Required),
             Some(Permission::Allowed) if is_allowed => Some(Need::Allowed),
             _ => None,
         };
-        let has_conset = self.allowed.conset && self.mode == Difficulty::Hard;
+        let has_conset = self.allowed.conset && mode == Difficulty::Hard;
         let mut all = Consumables::new(ALL_BAGS);
         if let Some(need) = need(self.needs.conset, has_conset) {
             all = all.conset(need);
