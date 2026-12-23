@@ -291,3 +291,115 @@ fn boreal_gives_up_a_point_it_cannot_reach() {
 fn boreal_ends_well_when_it_is_interrupted() {
     ends_well_whenever(BOREAL, BOREAL_STATION, three_chests);
 }
+
+// Tasca
+
+const GRANITE_CITADEL: MapId = MapId(156);
+const TASCAS_DEMISE: MapId = MapId(92);
+const DARK_ESCAPE: u32 = 1037;
+const TASCA: &str = "runs/tasca";
+
+fn demise(fill: impl FnOnce(Map) -> Map) -> Scenario {
+    let area = Area {
+        outpost: (GRANITE_CITADEL, at(-12_500., 17_500.)),
+        out: at(-9_250., 19_850.),
+        area: (TASCAS_DEMISE, at(-9_100., 19_900.)),
+        back: at(-10_000., 18_875.),
+    };
+    let scenario = area.scenario(|map| {
+        let foe = |x, y| Foe::at(x, y).damage(2);
+        let map = map
+            .group(3, foe(2_000., 15_800.))
+            .group(3, foe(12_800., 22_500.));
+        fill(map)
+    });
+    let hero = |primary| Character::new().professions(primary, None);
+    with_support(scenario, Profession::Mesmer)
+        .available(HeroId(16), hero(Profession::Dervish))
+        .available(HeroId(3), hero(Profession::Monk))
+        .available(HeroId(4), hero(Profession::Necromancer))
+        .available(HeroId(14), hero(Profession::Necromancer))
+        .knows(upkept(SHADOW_FORM, 21, 30).activation(ms(1_000)))
+        .knows(at_once(DEADLY_PARADOX).recharge(ms(10_000)))
+        .knows(upkept(DARK_ESCAPE, 11, 20))
+}
+
+/// One near the way, one at the northern end, and the bonus chest, which only the way back comes close to.
+fn chests_of_tasca() -> Scenario {
+    demise(|map| {
+        map.chest(at(1_500., 17_500.), CHEST, [Stuff::gold(100)])
+            .chest(at(5_000., 30_800.), CHEST, [Stuff::gold(200)])
+            .chest(at(5_800., 19_500.), CHEST, [Stuff::gold(400)])
+    })
+    .carries(Stuff::lockpicks(10))
+}
+
+#[test]
+fn tasca_opens_the_chests_and_the_one_off_the_way() {
+    let sim = play_farm(TASCA, chests_of_tasca());
+    assert_eq!((map_of(&sim), gold(&sim)), (GRANITE_CITADEL, 700));
+    let (forms, paradoxes) = (
+        when_used(&sim, SHADOW_FORM),
+        when_used(&sim, DEADLY_PARADOX),
+    );
+    assert!(!forms.is_empty());
+    assert_eq!(forms.len(), paradoxes.len());
+    assert!(!when_used(&sim, DARK_ESCAPE).is_empty());
+    // Nothing was in the way
+    assert!(when_used(&sim, HEART_OF_SHADOW).is_empty());
+    // At the beginning, and then once a minute
+    let shrouds = when_used(&sim, SHROUD_OF_DISTRESS);
+    assert!(shrouds.len() > 1);
+    assert!(
+        shrouds
+            .windows(2)
+            .all(|pair| pair[1] - pair[0] > ms(62_000))
+    );
+    // Four heroes heal, and three cure
+    let casts = sim.commands().into_iter();
+    let casts: Vec<_> = casts
+        .filter_map(|(_, command)| match command {
+            Command::UseHeroSkill { hero, .. } => Some(hero.number()),
+            _ => None,
+        })
+        .collect();
+    let (healers, curers): (Vec<u8>, Vec<u8>) = casts.into_iter().partition(|hero| *hero < 5);
+    assert_eq!(healers[..4], [2, 1, 3, 4]);
+    assert_eq!(curers[..4], [5, 6, 7, 5]);
+}
+
+#[test]
+fn tasca_eats_a_cupcake_if_there_is_one() {
+    let cupcake = ModelId(22269);
+    let sim = play_farm(
+        TASCA,
+        chests_of_tasca().carries(Stuff::new(cupcake).stack(3)),
+    );
+    let uses = sim.commands().into_iter();
+    let uses = uses.filter(|(_, command)| matches!(command, Command::UseItem(_)));
+    assert_eq!(uses.count(), 1);
+}
+
+#[test]
+fn tasca_gets_free_and_goes_on() {
+    let blocked = chests_of_tasca().at(ms(75_000), World::block_player);
+    let sim = play_farm(TASCA, blocked);
+    assert_eq!(gold(&sim), 700);
+    assert!(!when_used(&sim, HEART_OF_SHADOW).is_empty());
+}
+
+#[test]
+fn tasca_ends_well_without_a_chest() {
+    let sim = play_farm(TASCA, demise(|map| map).carries(Stuff::lockpicks(1)));
+    assert_eq!((map_of(&sim), gold(&sim)), (GRANITE_CITADEL, 0));
+}
+
+#[test]
+fn tasca_does_not_begin_without_lockpicks() {
+    refuses_without_lockpicks(TASCA, demise(|map| map), TASCAS_DEMISE);
+}
+
+#[test]
+fn tasca_ends_well_when_it_is_interrupted() {
+    ends_well_whenever(TASCA, GRANITE_CITADEL, chests_of_tasca);
+}

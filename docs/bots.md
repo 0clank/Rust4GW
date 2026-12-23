@@ -9,8 +9,8 @@ Of this list, only the vanquish of Ferndale has been played in the game with the
 | | Files |
 |---|---|
 | JSON, ported | 20 |
-| Script, ported | 19 |
-| Script, open | 44 |
+| Script, ported | 20 |
+| Script, open | 43 |
 | Part of the program, ported | 3 |
 | Part of the program, open | 1 |
 | Obsolete | 14 |
@@ -124,7 +124,7 @@ All are scripts: they time skills while running, and nearly all count lockpicks 
 |---|---|---|---|---|---|
 | Pongmei | Chests in Pongmei Valley | yes | yes | - | ported, in `bots/runs` |
 | Boreal | Chests from Boreal Station | yes | yes | - | ported, in `bots/runs` |
-| Tasca | Chest run Tasca | yes | yes | H I C B | medium |
+| Tasca | Chest run Tasca | yes | yes | - | ported, in `bots/runs` |
 | BukdekByway | One chest in Bukdek Byway | yes | own | I B | small |
 | NfQ8ChestRun | Chests on Barbarous Shore, solo | yes | own | E I B | small |
 | WajjunBazar | Farm in Wajjun Bazaar, not a chest run | yes | own | E P | small |
@@ -195,7 +195,7 @@ Not built:
    Skrees, Vaettirs, Kappa and CoF are done. The others need at most Q, O and C in addition.
 4. **The area search,** as a part of the program. Done, with Auto Vanquish and Auto Explore. It replaces the two old vanquish
    bots, and is needed by EliteTomes and TitleTour.
-5. **The other proven chest runs and farms:** Boreal is done. Tasca, Zodiac, the gemstones, Lightbringer-Sunspear, LDOA, Follower.
+5. **The other proven chest runs and farms:** Boreal and Tasca are done. Zodiac, the gemstones, Lightbringer-Sunspear, LDOA, Follower.
 6. **The large proven ones:** MinisterialCommendations, Froggy, SoO, FoW, Underworld. They need nearly every function, so
    they are easier once those have been tested in the game. UnderworldPantheon and FoWTowerOfCourage only when a Pantheon
    week is near, as they cannot be tested otherwise.
