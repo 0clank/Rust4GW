@@ -10,8 +10,8 @@ use std::{env, fs, process, thread};
 
 use async_channel::{Receiver, TryRecvError};
 use gw_core::{
-    Bot, ClientId, ClientInfo, Clients, Command, Difficulty, District, Error, Game, Level, MapId,
-    Position, Profession, Result, Session,
+    Bot, ClientId, ClientInfo, Clients, Command, Difficulty, District, Error, Event, Game, Level,
+    MapId, Position, Profession, Result, Session,
 };
 use gw_sim::{Character, Ground, Happened, Map, Scenario, Sim, SimClients, Stuff, demo, ms};
 
@@ -261,6 +261,31 @@ fn a_bot_runs_to_its_end_and_can_be_started_again() {
     window.hub.start();
     window.hear_until_end();
     assert_eq!(window.status(), Status::Finished);
+}
+
+#[test]
+fn a_step_counts_as_done_only_when_the_next_one_begins() {
+    let sim = field().start();
+    let bot = plays(|session: &Session| {
+        for number in 1..=4 {
+            session.report(Event::Step {
+                number,
+                total: 4,
+                name: "walk".into(),
+            });
+        }
+        Ok(())
+    });
+    let mut window = Window::open(bot, &[&sim]);
+    window.hub.start();
+    assert_eq!(window.hub.client().unwrap().progress(), None);
+    let mut seen = Vec::new();
+    while window.hub.is_anything_running() {
+        let message = window.next_message();
+        window.hub.receive(message);
+        seen.extend(window.hub.client().unwrap().progress());
+    }
+    assert_eq!(seen, [0.0, 0.25, 0.5, 0.75]);
 }
 
 fn begun(hub: &Hub) -> usize {

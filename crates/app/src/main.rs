@@ -5,9 +5,12 @@
 
 mod bots;
 mod hub;
+mod list;
 mod log;
+mod pages;
 mod player;
 mod runlog;
+mod search;
 mod settings;
 mod style;
 #[cfg(test)]
@@ -35,7 +38,7 @@ fn main() {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
                 None,
-                size(px(1040.), px(720.)),
+                size(px(1080.), px(760.)),
                 cx,
             ))),
             window_min_size: Some(size(px(760.), px(480.))),
