@@ -1,0 +1,768 @@
+//! Fights by rules. The rules are those of the wiki, the skills those of the game.
+
+// clippy.toml allows it only inside of the test functions
+#![allow(clippy::unwrap_used)]
+
+mod common;
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use common::*;
+use gw_core::*;
+use gw_engine::tactics::{BuildRules, RuleBook, SkillRule};
+use gw_engine::*;
+use gw_sim::*;
+use serde_json::{Value, json};
+
+const JAGGED_STRIKE: u32 = 782;
+const FOX_FANGS: u32 = 780;
+const DEATH_BLOSSOM: u32 = 775;
+const MOEBIUS_STRIKE: u32 = 781;
+const FALLING_SPIDER: u32 = 778;
+const BLACK_SPIDER_STRIKE: u32 = 1636;
+const GOLDEN_LOTUS_STRIKE: u32 = 1026;
+const CRITICAL_EYE: u32 = 1018;
+const DISRUPTING_DAGGER: u32 = 571;
+const SIGNET_OF_MALICE: u32 = 1036;
+const RESURRECTION_SIGNET: u32 = 2;
+const HEALING_SIGNET: u32 = 1;
+const BLIND: SkillId = SkillId(479);
+
+fn rule(rule: Value) -> SkillRule {
+    let rule: SkillRule = serde_json::from_value(rule).unwrap();
+    rule.check().unwrap();
+    rule
+}
+
+fn rules(rules: Value) -> HashMap<SkillId, SkillRule> {
+    let rules = rules.as_object().unwrap().clone().into_iter();
+    let ids = rules.map(|(name, text)| {
+        let id = gw_data::skills::by_name(&name).next().unwrap();
+        (id, rule(text))
+    });
+    ids.collect()
+}
+
+/// Leads, off-hands and duals with the priorities of `common.json`.
+fn daggers() -> Value {
+    let blind = json!({"self": "blind"});
+    json!({
+        "Jagged Strike": {"type": "lead", "priority": 50, "waits_for_combo": 3, "forbids": blind},
+        "Fox Fangs": {
+            "type": "off_hand", "priority": 60, "requires": {"combo": "lead"}, "forbids": blind, "unblockable": true
+        },
+        "Death Blossom": {"type": "dual", "priority": 70, "requires": {"combo": "off_hand"}, "forbids": blind},
+        "Moebius Strike": {"type": "off_hand", "priority": 60, "requires": {"combo": "dual"}, "forbids": blind},
+    })
+}
+
+fn with(mut all: Value, name: &str, rule: Value) -> Value {
+    all[name] = rule;
+    all
+}
+
+fn by(rules_of_class: Value) -> FightOptions {
+    let book = RuleBook::new(HashMap::new(), rules(rules_of_class), Vec::new());
+    FightOptions {
+        rules: Some(Arc::new(book)),
+        ..FightOptions::default()
+    }
+}
+
+fn lead(id: u32, seconds: u64) -> SimSkill {
+    SimSkill::damage(id, 10)
+        .strike(Strike::Lead, None)
+        .recharge(ms(seconds * 1_000))
+}
+
+fn off_hand(id: u32, needs: Option<Strike>, seconds: u64) -> SimSkill {
+    SimSkill::damage(id, 20)
+        .strike(Strike::OffHand, needs)
+        .recharge(ms(seconds * 1_000))
+}
+
+fn dual(id: u32, seconds: u64) -> SimSkill {
+    SimSkill::damage(id, 30)
+        .strike(Strike::Dual, Some(Strike::OffHand))
+        .recharge(ms(seconds * 1_000))
+}
+
+/// Dual first, so that using them from 1 to 8 would be wrong.
+fn assassin() -> Character {
+    Character::new()
+        .energy(1_000)
+        .skill(dual(DEATH_BLOSSOM, 2))
+        .skill(off_hand(FOX_FANGS, Some(Strike::Lead), 3))
+        .skill(lead(JAGGED_STRIKE, 1))
+}
+
+/// Lives long enough to see what the player does.
+fn dummy(x: f32) -> Foe {
+    Foe::at(x, 0.0).health(100_000).damage(0)
+}
+
+fn fight_for(sim: &Sim, options: &FightOptions, seconds: u64) -> Play {
+    let options = FightOptions {
+        timeout: ms(seconds * 1_000),
+        ..options.clone()
+    };
+    let play = Play::new();
+    let ended = kill_foes(&play.session(sim), &options, None);
+    assert_eq!(ended, Ok(Ended::TimeLimit));
+    play
+}
+
+/// The skills that the player has used, in order.
+fn used(sim: &Sim) -> Vec<u32> {
+    let me = player(sim).id;
+    let log = sim.log().into_iter();
+    log.filter_map(|entry| match entry.what {
+        Happened::SkillUsed { by, skill, .. } if by == me => Some(skill.0),
+        _ => None,
+    })
+    .collect()
+}
+
+fn times(sim: &Sim, id: u32) -> usize {
+    used(sim).iter().filter(|used| **used == id).count()
+}
+
+#[test]
+fn each_attack_follows_the_combo_point_on_the_foe() {
+    let sim = scenario(field().foe(dummy(300.0)))
+        .player(assassin())
+        .start();
+    fight_for(&sim, &by(daggers()), 15);
+    let used = used(&sim);
+    let chain = [JAGGED_STRIKE, FOX_FANGS, DEATH_BLOSSOM];
+    assert!(used.len() >= 6, "{used:?}");
+    assert_eq!(used[..6], [chain, chain].concat(), "{used:?}");
+}
+
+#[test]
+fn a_foe_that_already_has_a_lead_on_it_gets_the_off_hand_first() {
+    let sim = scenario(field().foe(dummy(300.0)))
+        .player(assassin())
+        .start();
+    sim.world(|world| {
+        let foe = world.foes()[0].id;
+        world.change(foe, |foe| foe.last_strike = Some(Strike::Lead));
+    });
+    fight_for(&sim, &by(daggers()), 5);
+    assert_eq!(used(&sim)[..2], [FOX_FANGS, DEATH_BLOSSOM]);
+}
+
+#[test]
+fn moebius_strike_goes_on_after_a_dual() {
+    let player = Character::new()
+        .energy(1_000)
+        .skill(lead(JAGGED_STRIKE, 1))
+        .skill(off_hand(FOX_FANGS, Some(Strike::Lead), 60))
+        .skill(dual(DEATH_BLOSSOM, 1))
+        .skill(off_hand(MOEBIUS_STRIKE, Some(Strike::Dual), 1));
+    let sim = scenario(field().foe(dummy(300.0))).player(player).start();
+    fight_for(&sim, &by(daggers()), 14);
+    let expected = [
+        JAGGED_STRIKE,
+        FOX_FANGS,
+        DEATH_BLOSSOM,
+        MOEBIUS_STRIKE,
+        DEATH_BLOSSOM,
+        MOEBIUS_STRIKE,
+    ];
+    assert_eq!(used(&sim)[..6], expected);
+}
+
+#[test]
+fn a_blind_player_attacks_with_no_skill_but_uses_others_and_goes_on_afterwards() {
+    let player = assassin().skill(
+        SimSkill::new(SIGNET_OF_MALICE, Effect::Nothing)
+            .energy(0)
+            .recharge(ms(60_000)),
+    );
+    let sim = scenario(field().foe(dummy(300.0))).player(player).start();
+    sim.world(|world| world.give_effect(BLIND, ms(8_000)));
+    let signet = json!({"type": "signet", "requires": {"self": "blind"}});
+    let options = by(with(daggers(), "Signet of Malice", signet));
+    fight_for(&sim, &options, 14);
+    assert_eq!(used(&sim)[..2], [SIGNET_OF_MALICE, JAGGED_STRIKE]);
+    let first_attack = when(
+        &sim,
+        |what| matches!(what, Happened::SkillUsed { skill, .. } if skill.0 == JAGGED_STRIKE),
+    );
+    assert!(first_attack.unwrap() >= ms(8_000));
+}
+
+#[test]
+fn a_blocked_lead_gives_no_combo_point_and_the_off_hand_waits() {
+    let sim = scenario(field().foe(dummy(300.0).blocks()))
+        .player(assassin())
+        .start();
+    let play = fight_for(&sim, &by(daggers()), 10);
+    assert!(times(&sim, JAGGED_STRIKE) >= 2);
+    assert_eq!(times(&sim, FOX_FANGS) + times(&sim, DEATH_BLOSSOM), 0);
+    assert!(play.has_message("Jagged Strike did not land"));
+}
+
+#[test]
+fn what_cannot_be_blocked_is_preferred_on_a_foe_that_blocks() {
+    let player = Character::new()
+        .energy(1_000)
+        .skill(lead(JAGGED_STRIKE, 1))
+        .skill(lead(GOLDEN_LOTUS_STRIKE, 1));
+    let sim = scenario(field().foe(dummy(300.0).blocks()))
+        .player(player)
+        .start();
+    let sure = json!({"type": "lead", "priority": 40, "unblockable": true});
+    let options = by(with(daggers(), "Golden Lotus Strike", sure));
+    fight_for(&sim, &options, 6);
+    assert_eq!(used(&sim)[..2], [JAGGED_STRIKE, GOLDEN_LOTUS_STRIKE]);
+}
+
+#[test]
+fn a_lead_does_not_replace_the_combo_point_that_a_dual_needs_soon() {
+    // After the off-hand the dual needs 2 more seconds, and the lead is ready at once
+    let player = |seconds| {
+        Character::new()
+            .energy(1_000)
+            .skill(dual(DEATH_BLOSSOM, seconds))
+            .skill(off_hand(BLACK_SPIDER_STRIKE, None, 1))
+            .skill(lead(JAGGED_STRIKE, 0))
+    };
+    let spider = json!({"type": "off_hand", "priority": 60});
+    let options = by(with(daggers(), "Black Spider Strike", spider));
+    let leads_after = |seconds| {
+        let sim = scenario(field().foe(dummy(300.0)))
+            .player(player(seconds))
+            .start();
+        fight_for(&sim, &options, 12);
+        times(&sim, JAGGED_STRIKE)
+    };
+    assert_eq!(leads_after(4), 0);
+    // With such a long wait nothing is held back
+    assert!(leads_after(60) > 0);
+}
+
+#[test]
+fn skills_wait_for_what_they_need_on_the_foe() {
+    let player = || {
+        Character::new()
+            .energy(1_000)
+            .skill(off_hand(FALLING_SPIDER, None, 1))
+            .skill(off_hand(BLACK_SPIDER_STRIKE, None, 1))
+    };
+    let options = by(json!({
+        "Falling Spider": {"type": "off_hand", "requires": {"target": "knocked_down"}},
+        "Black Spider Strike": {"type": "off_hand", "requires": {"target": "hexed"}},
+    }));
+    let fight = |state: u32, effects: u32| {
+        let sim = scenario(field().foe(dummy(300.0))).player(player()).start();
+        sim.world(|world| {
+            let foe = world.foes()[0].id;
+            world.change(foe, |foe| {
+                foe.model_state = state;
+                foe.effects = effects;
+            });
+        });
+        fight_for(&sim, &options, 4);
+        (
+            times(&sim, FALLING_SPIDER) > 0,
+            times(&sim, BLACK_SPIDER_STRIKE) > 0,
+        )
+    };
+    // Utils-Agents.au3: GetIsKnocked and GetHasHex
+    assert_eq!(fight(0, 0), (false, false));
+    assert_eq!(fight(0x450, 0), (true, false));
+    assert_eq!(fight(0, 0x800), (false, true));
+}
+
+#[test]
+fn an_effect_on_the_player_is_only_renewed_when_it_ends() {
+    let eye = SimSkill::new(CRITICAL_EYE, Effect::Nothing)
+        .activation(ms(0))
+        .aftercast(ms(0))
+        .recharge(ms(1_000))
+        .lasts(ms(10_000));
+    let sim = scenario(field().foe(dummy(300.0)))
+        .player(Character::new().energy(1_000).skill(eye))
+        .start();
+    let eye = json!({"type": "skill", "target": "self", "keep_up": true});
+    fight_for(&sim, &by(json!({"Critical Eye": eye})), 15);
+    assert_eq!(times(&sim, CRITICAL_EYE), 2);
+}
+
+#[test]
+fn an_interrupt_goes_to_the_foe_that_uses_a_skill() {
+    let dagger = SimSkill::damage(DISRUPTING_DAGGER, 5).activation(ms(250));
+    let caster = dummy(500.0).uses(SkillId(HEALING_SIGNET));
+    let sim = scenario(field().foe(dummy(100.0)).foe(caster))
+        .player(Character::new().energy(1_000).skill(dagger))
+        .start();
+    let caster = sim.world(|world| world.foes()[1].id);
+    let rule = json!({"type": "spell", "target": "any_foe", "requires": {"target": "casting"}});
+    fight_for(&sim, &by(json!({"Disrupting Dagger": rule})), 5);
+    let targets = |command: &Command| match command {
+        Command::UseSkill { target, .. } => *target,
+        _ => None,
+    };
+    let commands = sim.commands();
+    let targets: Vec<_> = commands
+        .iter()
+        .filter_map(|(_, one)| targets(one))
+        .collect();
+    assert!(!targets.is_empty() && targets.iter().all(|target| *target == caster));
+}
+
+#[test]
+fn a_dead_hero_is_revived_in_the_fight() {
+    let signet = SimSkill::revive(RESURRECTION_SIGNET).energy(0);
+    let sim = scenario(field().foe(dummy(300.0)))
+        .player(assassin().skill(signet))
+        .hero(HeroId(1), Character::new())
+        .start();
+    let hero = sim.party().unwrap().heroes[0].agent.unwrap();
+    sim.world(|world| world.kill(hero));
+    let signet = json!({"type": "signet", "target": "dead_ally", "priority": 90});
+    fight_for(
+        &sim,
+        &by(with(daggers(), "Resurrection Signet", signet)),
+        12,
+    );
+    assert_eq!(times(&sim, RESURRECTION_SIGNET), 1);
+    assert!(!sim.agent(hero).unwrap().unwrap().is_dead());
+}
+
+#[test]
+fn a_skill_without_energy_is_left_out_until_there_is_enough() {
+    let player = Character::new()
+        .energy(20)
+        .skill(lead(JAGGED_STRIKE, 0).energy(15));
+    let sim = scenario(field().foe(dummy(300.0))).player(player).start();
+    fight_for(&sim, &by(daggers()), 15);
+    assert!(times(&sim, JAGGED_STRIKE) >= 1);
+    assert_eq!(refusals(&sim, "there is not enough energy"), 0);
+}
+
+#[test]
+fn a_skill_without_a_rule_is_used_when_nothing_else_is_ready() {
+    let other = SimSkill::damage(100, 5).recharge(ms(1_000));
+    let sim = scenario(field().foe(dummy(300.0)))
+        .player(
+            Character::new()
+                .energy(1_000)
+                .skill(other)
+                .skill(lead(JAGGED_STRIKE, 5)),
+        )
+        .start();
+    fight_for(&sim, &by(daggers()), 10);
+    assert_eq!(used(&sim)[..2], [JAGGED_STRIKE, 100]);
+}
+
+#[test]
+fn a_bar_without_rules_is_used_from_1_to_8_as_before() {
+    let skill = |id| SimSkill::damage(id, 10).recharge(ms(500));
+    let player = Character::new()
+        .energy(1_000)
+        .skill(skill(101))
+        .skill(skill(102));
+    let sim = scenario(field().foe(Foe::at(300.0, 0.0)))
+        .player(player)
+        .start();
+    let ended = kill_foes(&session(&sim), &by(daggers()), None);
+    assert_eq!(ended, Ok(Ended::Done));
+    assert_eq!(used_slots(&sim)[..3], [1, 2, 1]);
+}
+
+#[test]
+fn a_build_changes_rules_only_for_its_own_bar() {
+    let build = BuildRules {
+        name: "Two leads".into(),
+        needs: vec![vec![SkillId(GOLDEN_LOTUS_STRIKE)]],
+        rules: rules(json!({"Jagged Strike": {"type": "lead", "priority": 10}})),
+    };
+    let all = with(
+        daggers(),
+        "Golden Lotus Strike",
+        json!({"type": "lead", "priority": 40}),
+    );
+    let options = |builds| FightOptions {
+        rules: Some(Arc::new(RuleBook::new(
+            HashMap::new(),
+            rules(all.clone()),
+            builds,
+        ))),
+        ..FightOptions::default()
+    };
+    let first = |builds| {
+        let player = Character::new()
+            .energy(1_000)
+            .skill(lead(JAGGED_STRIKE, 1))
+            .skill(lead(GOLDEN_LOTUS_STRIKE, 1));
+        let sim = scenario(field().foe(dummy(300.0))).player(player).start();
+        fight_for(&sim, &options(builds), 3);
+        used(&sim)[0]
+    };
+    assert_eq!(first(Vec::new()), JAGGED_STRIKE);
+    assert_eq!(first(vec![build]), GOLDEN_LOTUS_STRIKE);
+}
+
+#[test]
+fn a_lost_command_is_noticed_and_the_skill_used_later() {
+    let sim = scenario(field().foe(dummy(300.0)))
+        .player(assassin())
+        .start();
+    sim.world(|world| {
+        world.lose_next_of(1, |command| matches!(command, Command::UseSkill { .. }));
+    });
+    let play = fight_for(&sim, &by(daggers()), 15);
+    assert!(play.has_message("Jagged Strike did not work"));
+    assert_eq!(used(&sim)[..2], [JAGGED_STRIKE, FOX_FANGS]);
+}
+
+#[test]
+fn stop_ends_a_fight_by_rules_soon() {
+    let play = Play::new();
+    let control = play.control.clone();
+    let sim = scenario(field().foe(dummy(300.0)))
+        .player(assassin())
+        .at(ms(5_000), move |_| control.stop())
+        .start();
+    let ended = kill_foes(&play.session(&sim), &by(daggers()), None);
+    assert_eq!(ended, Err(Error::Stopped));
+    assert!(sim.now() < ms(5_200));
+}
+
+#[test]
+fn rules_that_make_no_sense_are_found() {
+    let wrong = |text: Value| {
+        serde_json::from_value::<SkillRule>(text)
+            .map_err(|error| error.to_string())
+            .and_then(|rule| rule.check())
+            .unwrap_err()
+    };
+    let crippled = wrong(json!({"type": "dual", "requires": {"target": "crippled"}}));
+    assert!(crippled.contains("cannot be seen on others"), "{crippled}");
+    let name = wrong(json!({"type": "dual", "free_with": "Way of the Emtpy Palm"}));
+    assert!(name.contains("Emtpy"), "{name}");
+    let field = wrong(json!({"type": "dual", "require": {}}));
+    assert!(field.contains("require"), "{field}");
+    let state = wrong(json!({"type": "dual", "requires": {"target": ["hexed", "tired"]}}));
+    assert!(state.contains("tired"), "{state}");
+    wrong(json!({"type": "lead", "target": "ally"}));
+}
+
+const ORISON: u32 = 281;
+const HEAL_PARTY: u32 = 287;
+const SMITE: u32 = 240;
+const PROTECTIVE_SPIRIT: u32 = 245;
+const SPLINTER_WEAPON: u32 = 792;
+const BONE_FIEND: u32 = 84;
+const SPIRIT_LIGHT: u32 = 915;
+const KAOLAI: u32 = 1219;
+
+fn monk() -> Value {
+    json!({
+        "Orison of Healing": {
+            "type": "spell", "target": "ally", "priority": 84, "requires": {"target_health_below": 0.8}
+        },
+        "Heal Party": {
+            "type": "spell", "target": "self", "priority": 86, "requires": {"allies": {"count": 3, "health_below": 0.7}}
+        },
+        "Smite": {"type": "spell", "priority": 48},
+        "Protective Spirit": {
+            "type": "enchantment", "target": "ally", "priority": 88,
+            "requires": {"target_health_below": 0.7}, "again_after": 18
+        },
+    })
+}
+
+fn heal(id: u32, points: u32) -> SimSkill {
+    SimSkill::heal(id, points)
+        .activation(ms(250))
+        .aftercast(ms(0))
+        .recharge(ms(1_000))
+}
+
+fn smite() -> SimSkill {
+    SimSkill::damage(SMITE, 5).recharge(ms(1_000))
+}
+
+fn hero(place: usize, sim: &Sim) -> AgentId {
+    sim.party().unwrap().heroes[place].agent.unwrap()
+}
+
+fn set_health(sim: &Sim, id: AgentId, health: f32) {
+    sim.world(|world| world.set_health(id, health));
+}
+
+/// The skills of the player, and on whom.
+fn used_on(sim: &Sim) -> Vec<(u32, AgentId)> {
+    let me = player(sim).id;
+    let log = sim.log().into_iter();
+    log.filter_map(|entry| match entry.what {
+        Happened::SkillUsed { by, skill, target } if by == me => Some((skill.0, target)),
+        _ => None,
+    })
+    .collect()
+}
+
+fn party_of(healer: Character, foe: Foe) -> Sim {
+    let idle = || Character::new().damage(0).health(1_000);
+    scenario(field().foe(foe))
+        .player(healer.energy(1_000).health(1_000))
+        .hero(HeroId(1), idle())
+        .hero(HeroId(2), idle())
+        .start()
+}
+
+#[test]
+fn the_one_with_the_lowest_health_is_healed_and_nobody_who_needs_none() {
+    let healer = Character::new().skill(smite()).skill(heal(ORISON, 600));
+    let sim = party_of(healer, dummy(500.0));
+    let (first, second) = (hero(0, &sim), hero(1, &sim));
+    set_health(&sim, first, 0.6);
+    set_health(&sim, second, 0.3);
+    fight_for(&sim, &by(monk()), 10);
+    let healed: Vec<_> = used_on(&sim)
+        .into_iter()
+        .filter(|(skill, _)| *skill == ORISON)
+        .map(|(_, target)| target)
+        .collect();
+    // Each one once: they are above 80 % then
+    assert_eq!(healed, [second, first]);
+    assert_eq!(used(&sim)[0], ORISON);
+    assert!(times(&sim, SMITE) > 0);
+}
+
+#[test]
+fn a_heal_for_the_party_waits_until_enough_are_hurt() {
+    let party_heals = |hurt: usize| {
+        let healer = Character::new().skill(heal(HEAL_PARTY, 0));
+        let sim = party_of(healer, dummy(500.0));
+        let everybody = [player(&sim).id, hero(0, &sim), hero(1, &sim)];
+        for id in &everybody[..hurt] {
+            set_health(&sim, *id, 0.5);
+        }
+        fight_for(&sim, &by(monk()), 2);
+        times(&sim, HEAL_PARTY)
+    };
+    assert_eq!(party_heals(2), 0);
+    assert!(party_heals(3) > 0);
+}
+
+#[test]
+fn protection_that_cannot_be_seen_is_not_given_twice() {
+    let healer = Character::new().skill(heal(PROTECTIVE_SPIRIT, 0));
+    let sim = party_of(healer, dummy(500.0));
+    let (first, second) = (hero(0, &sim), hero(1, &sim));
+    set_health(&sim, first, 0.4);
+    set_health(&sim, second, 0.5);
+    fight_for(&sim, &by(monk()), 12);
+    let expected = [(PROTECTIVE_SPIRIT, first), (PROTECTIVE_SPIRIT, second)];
+    assert_eq!(used_on(&sim), expected);
+}
+
+#[test]
+fn the_party_is_healed_after_the_fight_without_waiting_for_more() {
+    // The foe dies first
+    let smite = json!({"type": "spell", "priority": 99});
+    let options = by(with(monk(), "Smite", smite));
+    let end = |health: f32| {
+        let healer = Character::new()
+            .skill(SimSkill::damage(SMITE, 500))
+            .skill(heal(ORISON, 300));
+        let sim = party_of(healer, Foe::at(500.0, 0.0).damage(0).health(100));
+        set_health(&sim, hero(0, &sim), health);
+        let ended = kill_foes(&session(&sim), &options, None);
+        assert_eq!(ended, Ok(Ended::Done));
+        assert_eq!(used(&sim)[0], SMITE);
+        (times(&sim, ORISON), sim.now())
+    };
+    let (heals, _) = end(0.3);
+    assert_eq!(heals, 2);
+    let (heals, took) = end(1.0);
+    assert_eq!(heals, 0);
+    assert!(took < ms(10_000), "{took:?}");
+}
+
+#[test]
+fn helping_after_a_fight_ends_even_if_it_does_not_help() {
+    let healer = Character::new()
+        .skill(SimSkill::damage(SMITE, 500))
+        .skill(heal(ORISON, 0));
+    let sim = party_of(healer, Foe::at(500.0, 0.0).damage(0).health(100));
+    set_health(&sim, hero(0, &sim), 0.3);
+    let ended = kill_foes(&session(&sim), &by(monk()), None);
+    assert_eq!(ended, Ok(Ended::Done));
+    assert!(sim.now() < ms(60_000));
+}
+
+#[test]
+fn weapon_spells_go_to_the_ally_next_to_the_foe() {
+    let healer = Character::new().skill(heal(SPLINTER_WEAPON, 0));
+    let sim = party_of(healer, dummy(900.0));
+    let front = hero(1, &sim);
+    sim.world(|world| world.put(front, at(850.0, 0.0)));
+    let splinter = json!({"Splinter Weapon": {"type": "weapon_spell", "again_after": 20}});
+    fight_for(&sim, &by(splinter), 3);
+    assert_eq!(used_on(&sim)[0], (SPLINTER_WEAPON, front));
+}
+
+#[test]
+fn minions_need_a_corpse() {
+    let animate = json!({"Animate Bone Fiend": {"type": "spell", "target": "self", "requires": {"corpses_near": 1}}});
+    let animated = |has_corpse: bool| {
+        let skill = heal(BONE_FIEND, 0);
+        let map = field().foe(dummy(300.0)).foe(dummy(400.0));
+        let sim = scenario(map)
+            .player(Character::new().energy(1_000).skill(skill))
+            .start();
+        if has_corpse {
+            sim.world(|world| world.kill(world.foes()[1].id));
+        }
+        fight_for(&sim, &by(animate.clone()), 3);
+        times(&sim, BONE_FIEND) > 0
+    };
+    assert_eq!((animated(false), animated(true)), (false, true));
+}
+
+#[test]
+fn whoever_holds_ashes_heals_but_does_not_attack() {
+    let healer = || {
+        Character::new()
+            .skill(heal(KAOLAI, 0))
+            .skill(heal(SPIRIT_LIGHT, 0))
+    };
+    let rules = json!({
+        "Protective Was Kaolai": {"type": "item_spell", "forbids": {"self": "holding"}},
+        "Spirit Light": {"type": "spell", "target": "ally", "requires": {"target_health_below": 0.7}},
+    });
+    let attacks = |weapon: u32| {
+        let sim = party_of(healer(), dummy(500.0));
+        set_health(&sim, hero(0, &sim), 0.3);
+        let me = player(&sim).id;
+        sim.world(|world| world.change(me, |me| me.weapon_type = weapon));
+        fight_for(&sim, &by(rules.clone()), 3);
+        assert!(times(&sim, SPIRIT_LIGHT) > 0);
+        assert_eq!(times(&sim, KAOLAI) > 0, weapon != 0);
+        count(&sim, |command| matches!(command, Command::Attack(_)))
+    };
+    assert_eq!(attacks(0), 0);
+    assert!(attacks(1) > 0);
+}
+
+fn signet() -> SimSkill {
+    SimSkill::revive(RESURRECTION_SIGNET).energy(0)
+}
+
+fn reviving() -> FightOptions {
+    let rule = json!({"type": "signet", "target": "dead_ally", "priority": 90});
+    by(json!({"Resurrection Signet": rule}))
+}
+
+fn was_revived(sim: &Sim, id: AgentId) -> bool {
+    when(sim, |what| *what == Happened::Revived(id)).is_some()
+}
+
+#[test]
+fn the_player_goes_back_to_the_dead_and_then_goes_on() {
+    let sim = scenario(field())
+        .player(Character::new().skill(signet()))
+        .hero(HeroId(1), Character::new())
+        .start();
+    let hero = hero(0, &sim);
+    sim.world(|world| {
+        world.put(hero, at(-2_000.0, 0.0));
+        world.kill(hero);
+    });
+    let ended = walk_and_fight(&session(&sim), at(4_000.0, 0.0), &reviving());
+    assert_eq!(ended, Ok(Ended::Done));
+    assert!(was_revived(&sim, hero));
+    assert!(player(&sim).position.x > 3_500.0);
+}
+
+#[test]
+fn a_hero_gets_the_time_to_revive_another_one() {
+    // The player has no skill for it, and the dead one is too far away for the hero until the player goes there
+    let sim = scenario(field())
+        .hero(HeroId(25), healer())
+        .hero(HeroId(24), Character::new())
+        .start();
+    let dead = hero(1, &sim);
+    sim.world(|world| {
+        world.put(dead, at(-2_300.0, 0.0));
+        world.kill(dead);
+    });
+    let ended = walk_and_fight(&session(&sim), at(1_500.0, 0.0), &by(monk()));
+    assert_eq!(ended, Ok(Ended::Done));
+    assert!(was_revived(&sim, dead));
+}
+
+#[test]
+fn nobody_waits_for_the_dead_if_nobody_can_revive_them() {
+    let time = |hero_dies: bool| {
+        let sim = scenario(field()).hero(HeroId(1), Character::new()).start();
+        if hero_dies {
+            let hero = hero(0, &sim);
+            sim.world(|world| world.kill(hero));
+        }
+        let ended = walk_and_fight(&session(&sim), at(3_000.0, 0.0), &reviving());
+        assert_eq!(ended, Ok(Ended::Done));
+        sim.now()
+    };
+    assert_eq!(time(true), time(false));
+}
+
+#[test]
+fn the_dead_are_given_up_once_if_reviving_them_fails() {
+    let sim = scenario(field())
+        .player(Character::new().skill(signet()))
+        .hero(HeroId(1), Character::new())
+        .start();
+    let hero = hero(0, &sim);
+    sim.world(|world| {
+        world.kill(hero);
+        world.lose_next_of(1_000, |command| matches!(command, Command::UseSkill { .. }));
+    });
+    let play = Play::new();
+    let ended = walk_and_fight(&play.session(&sim), at(3_000.0, 0.0), &reviving());
+    assert_eq!(ended, Ok(Ended::Done));
+    assert_eq!(play.messages_with("Going on without the dead").len(), 1);
+    assert!(sim.now() < ms(70_000), "{:?}", sim.now());
+}
+
+#[test]
+fn auto_vanquish_heals_and_revives_after_its_fights() {
+    let smite = json!({"type": "spell", "priority": 99});
+    let mut rules = with(monk(), "Smite", smite);
+    rules["Resurrection Signet"] = json!({"type": "signet", "target": "dead_ally", "priority": 90});
+    let healer = Character::new()
+        .energy(1_000)
+        .skill(SimSkill::damage(SMITE, 500))
+        .skill(heal(ORISON, 300))
+        .skill(signet());
+    let ground = Ground::drawn(&["###############"; 5]);
+    let foe = Foe::at(2_900.0, 500.0).damage(0).health(100);
+    let map = Map::explorable(FIELD, at(2_500.0, 500.0))
+        .ground(ground)
+        .foe(foe);
+    let sim = scenario(map)
+        .player(healer)
+        .hero(HeroId(1), Character::new().damage(0))
+        .hero(HeroId(2), Character::new().damage(0))
+        .start();
+    let (hurt, dead) = (hero(0, &sim), hero(1, &sim));
+    set_health(&sim, hurt, 0.3);
+    sim.world(|world| {
+        world.put(dead, at(700.0, 500.0));
+        world.kill(dead);
+    });
+    let session = session(&sim);
+    let mut walker = Walker::start(&session).unwrap();
+    walker.set_rules(by(rules).rules);
+    assert_eq!(walker.wait(&session, ms(3_000)), Ok(Ended::Done));
+    assert_eq!(living_foes(&sim), 0);
+    assert!(times(&sim, ORISON) > 0);
+    assert!(was_revived(&sim, dead));
+}

@@ -5,6 +5,7 @@ Port of the AutoIt program [0clank/BotsHub](https://github.com/0clank/BotsHub) (
 
 - Plan and architecture: `docs/plan.md`
 - JSON format of the bots: `docs/bot-format.md`
+- JSON rules for using skills: `docs/skill-rules.md`
 - Decisions and their reasons: `docs/decisions.md`. Add every new one there
 - Work packages and gates: `docs/orchestrator.md`, state in `docs/STATUS.md`
 

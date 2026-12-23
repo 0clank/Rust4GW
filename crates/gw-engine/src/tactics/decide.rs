@@ -1,0 +1,494 @@
+//! Chooses the next skill. Nothing is read or sent here.
+
+use std::cmp::Reverse;
+use std::collections::HashMap;
+use std::time::Duration;
+
+use gw_core::{
+    Agent, AgentId, AgentKind, Allegiance, Profession, Skill, SkillId, SkillSlot, range,
+};
+
+use super::rules::{Aim, Allies, Combo, Conditions, SkillRule, State};
+
+/// Energy that comes back in a second, as most professions have it. Only for guessing when a skill can be paid.
+const ENERGY_PER_SECOND: f32 = 4.0 / 3.0;
+/// An effect that ends sooner is renewed, on top of the time that the skill takes.
+const RENEW_BEFORE: Duration = Duration::from_millis(500);
+/// How much less an attack counts on a foe that blocks.
+const BLOCKED_LESS: i32 = 25;
+
+// GWA2_ID.au3: region Conditions
+pub(super) const BLIND: SkillId = SkillId(479);
+const BURNING: SkillId = SkillId(480);
+const CRIPPLED: SkillId = SkillId(481);
+const DISEASE: SkillId = SkillId(483);
+const DAZED: SkillId = SkillId(485);
+const WEAKNESS: SkillId = SkillId(486);
+
+/// One skill of the bar, with everything about it that matters now.
+pub(super) struct Place<'a> {
+    pub slot: SkillSlot,
+    pub name: &'a str,
+    pub rule: &'a SkillRule,
+    pub skill: &'a Skill,
+    pub recharged: bool,
+    pub adrenaline: u32,
+    /// If it recharges: about how long still. `None` if that is not known.
+    pub ready_in: Option<Duration>,
+    /// It did not work a moment ago, so others have their turn.
+    pub is_resting: bool,
+    pub used_at: Option<Duration>,
+}
+
+/// What the player sees.
+pub(super) struct Scene<'a> {
+    pub me: &'a Agent,
+    /// The foe that is attacked.
+    pub foe: &'a Agent,
+    pub agents: &'a [Agent],
+    /// Effects on the player, and how long they still last. `None`: not known, or without an end.
+    pub effects: Vec<(SkillId, Option<Duration>)>,
+    /// Foes that have just blocked something.
+    pub blocking: Vec<AgentId>,
+    /// On whom a skill was used, and how long ago.
+    pub used_on: HashMap<(SkillId, AgentId), Duration>,
+}
+
+#[derive(Debug, PartialEq)]
+pub(super) struct Choice {
+    /// Of the place.
+    pub index: usize,
+    pub target: AgentId,
+    pub priority: i32,
+}
+
+#[derive(Debug, PartialEq)]
+pub(super) struct Decision {
+    pub choice: Option<Choice>,
+    /// Why the others cannot be used, by their index.
+    pub others: Vec<(usize, String)>,
+}
+
+fn is_caster(profession: Profession) -> bool {
+    matches!(
+        profession,
+        Profession::Monk
+            | Profession::Necromancer
+            | Profession::Mesmer
+            | Profession::Elementalist
+            | Profession::Ritualist
+    )
+}
+
+fn is_up(agent: &Agent) -> bool {
+    !agent.is_dead() && !agent.has_no_health()
+}
+
+impl Scene<'_> {
+    fn has(&self, id: SkillId) -> bool {
+        self.effects.iter().any(|(effect, _)| *effect == id)
+    }
+
+    pub fn is_blind(&self) -> bool {
+        self.has(BLIND)
+    }
+
+    fn is(&self, of: &Agent, state: State) -> bool {
+        let is_me = of.id == self.me.id;
+        match state {
+            State::Enchanted => of.has_effect(Agent::EFFECT_ENCHANTED),
+            State::Hexed => of.has_effect(Agent::EFFECT_HEX),
+            State::Conditioned => of.has_effect(Agent::EFFECT_CONDITION),
+            State::Bleeding => of.has_effect(Agent::EFFECT_BLEEDING),
+            State::Poisoned => of.has_effect(Agent::EFFECT_POISONED),
+            State::DeepWound => of.has_effect(Agent::EFFECT_DEEP_WOUND),
+            State::KnockedDown => of.is_knocked_down(),
+            State::Moving => of.is_moving(),
+            State::Casting => of.is_casting(),
+            State::Boss => of.is_boss(),
+            State::Caster => of.primary.is_some_and(is_caster),
+            State::Martial => of.primary.is_some_and(|primary| !is_caster(primary)),
+            // CampaignStory.au3: CampaignStoryHasBundle
+            State::Holding => is_me && of.weapon_type == 0,
+            State::Blocking => self.blocking.contains(&of.id),
+            State::Blind => is_me && self.has(BLIND),
+            State::Crippled => is_me && self.has(CRIPPLED),
+            State::Dazed => is_me && self.has(DAZED),
+            State::Weakness => is_me && self.has(WEAKNESS),
+            State::Burning => is_me && self.has(BURNING),
+            State::Disease => is_me && self.has(DISEASE),
+        }
+    }
+
+    fn foes_near(&self, center: &Agent) -> usize {
+        self.foes()
+            .filter(|foe| foe.distance_to(center) <= range::NEARBY)
+            .count()
+    }
+
+    fn foes(&self) -> impl Iterator<Item = &Agent> {
+        let living = |agent: &&Agent| agent.kind == AgentKind::Living && agent.is_enemy();
+        self.agents.iter().filter(living)
+    }
+
+    fn allies(&self) -> impl Iterator<Item = &Agent> {
+        self.agents
+            .iter()
+            .filter(|agent| agent.kind == AgentKind::Living && agent.allegiance == Allegiance::Team)
+    }
+
+    fn allies_in_need(&self, wanted: &Allies) -> usize {
+        let reach = wanted.range.unwrap_or(range::SPELLCAST);
+        let is_wanted = |ally: &&Agent| {
+            is_up(ally)
+                && ally.distance_to(self.me) <= reach
+                && wanted.health_below.is_none_or(|limit| ally.health < limit)
+                && wanted.is.is_none_or(|state| self.is(ally, state))
+        };
+        self.allies().filter(is_wanted).count()
+    }
+
+    fn is_heard(&self, agent: &Agent) -> bool {
+        agent.kind == AgentKind::Living && agent.distance_to(self.me) <= range::EARSHOT
+    }
+
+    fn corpses(&self) -> usize {
+        // Spirits and minions leave none
+        let leaves_one = |agent: &Agent| {
+            !agent.is_spirit()
+                && !matches!(agent.allegiance, Allegiance::Spirit | Allegiance::Minion)
+        };
+        let corpses = self.agents.iter().filter(|agent| agent.is_dead());
+        corpses
+            .filter(|agent| self.is_heard(agent) && leaves_one(agent))
+            .count()
+    }
+
+    fn spirits(&self) -> usize {
+        let spirits = self.agents.iter().filter(|agent| {
+            agent.allegiance == Allegiance::Spirit && agent.is_spirit() && !agent.is_dead()
+        });
+        spirits.filter(|agent| self.is_heard(agent)).count()
+    }
+
+    /// Those that the skill could be used on, the best first.
+    fn targets<'b>(&'b self, rule: &SkillRule) -> Vec<&'b Agent> {
+        let me = self.me;
+        let reach = rule.range.unwrap_or(range::SPELLCAST);
+        let is_in_reach = |agent: &&Agent| agent.distance_to(me) <= reach;
+        let by_health = |a: &&Agent, b: &&Agent| a.health.total_cmp(&b.health);
+        match rule.aim() {
+            Aim::Myself => vec![me],
+            Aim::Foe => {
+                let is_reached = rule.range.is_none() || is_in_reach(&self.foe);
+                Vec::from_iter(is_reached.then_some(self.foe))
+            }
+            Aim::AnyFoe => {
+                let mut foes: Vec<_> = self.foes().filter(is_in_reach).collect();
+                foes.sort_by(|a, b| a.distance_to(me).total_cmp(&b.distance_to(me)));
+                foes
+            }
+            Aim::MostGroupedFoe => {
+                let mut foes: Vec<_> = self.foes().filter(is_in_reach).collect();
+                // The one that is attacked, if others are not better
+                foes.sort_by_key(|foe| (Reverse(self.foes_near(foe)), foe.id != self.foe.id));
+                foes
+            }
+            Aim::Ally | Aim::OtherAlly => {
+                let allies = self.allies().filter(|ally| is_up(ally)).filter(is_in_reach);
+                let mut allies: Vec<_> = allies
+                    .filter(|ally| rule.aim() == Aim::Ally || ally.id != me.id)
+                    .collect();
+                allies.sort_by(by_health);
+                allies
+            }
+            Aim::FrontAlly => {
+                let allies = self.allies().filter(|ally| is_up(ally));
+                let mut allies: Vec<_> = allies.filter(is_in_reach).collect();
+                let away = |ally: &Agent| ally.distance_to(self.foe);
+                allies.sort_by(|a, b| away(a).total_cmp(&away(b)));
+                allies
+            }
+            Aim::DeadAlly => {
+                // The game walks up to them for skills with a short range
+                let dead = self.allies().filter(|ally| ally.is_dead());
+                let is_near = |ally: &&Agent| ally.distance_to(me) <= reach.max(range::SPELLCAST);
+                let mut dead: Vec<_> = dead.filter(is_near).collect();
+                dead.sort_by(|a, b| a.distance_to(me).total_cmp(&b.distance_to(me)));
+                dead
+            }
+        }
+    }
+
+    /// Everything that the conditions name, and whether it is true.
+    fn facts(&self, conditions: &Conditions, target: &Agent) -> Vec<(String, bool)> {
+        let mut facts = Vec::new();
+        let mut add = |what: String, is_true: bool| facts.push((what, is_true));
+        if !conditions.combo.is_empty() {
+            let names: Vec<_> = conditions.combo.iter().map(|combo| combo.name()).collect();
+            let combo = Combo::of(target.last_strike);
+            let is_there = combo.is_some_and(|combo| conditions.combo.contains(&combo));
+            add(format!("combo {}", names.join(" or ")), is_there);
+        }
+        for state in &conditions.myself {
+            add(format!("self {}", state.name()), self.is(self.me, *state));
+        }
+        for state in &conditions.target {
+            add(format!("target {}", state.name()), self.is(target, *state));
+        }
+        for id in &conditions.self_has {
+            let name = gw_data::skills::info(*id).map_or("an effect", |skill| skill.name);
+            add(format!("self has {name}"), self.has(*id));
+        }
+        let energy = self.me.energy_points();
+        let away = target.distance_to(self.me);
+        let below = |value: f32, limit: f32| value < limit;
+        let above = |value: f32, limit: f32| value > limit;
+        type Compare = fn(f32, f32) -> bool;
+        let numbers: [(&str, Option<f32>, f32, Compare); 8] = [
+            (
+                "self_health_below",
+                conditions.self_health_below,
+                self.me.health,
+                below,
+            ),
+            (
+                "self_health_above",
+                conditions.self_health_above,
+                self.me.health,
+                above,
+            ),
+            (
+                "self_energy_below",
+                conditions.self_energy_below,
+                energy,
+                below,
+            ),
+            (
+                "self_energy_above",
+                conditions.self_energy_above,
+                energy,
+                above,
+            ),
+            (
+                "target_health_below",
+                conditions.target_health_below,
+                target.health,
+                below,
+            ),
+            (
+                "target_health_above",
+                conditions.target_health_above,
+                target.health,
+                above,
+            ),
+            (
+                "target_farther_than",
+                conditions.target_farther_than,
+                away,
+                above,
+            ),
+            (
+                "target_closer_than",
+                conditions.target_closer_than,
+                away,
+                below,
+            ),
+        ];
+        for (name, limit, value, compare) in numbers {
+            if let Some(limit) = limit {
+                add(format!("{name} {limit}"), compare(value, limit));
+            }
+        }
+        if let Some(count) = conditions.foes_near_self {
+            let is_true = self.foes_near(self.me) >= count;
+            add(format!("foes_near_self {count}"), is_true);
+        }
+        if let Some(count) = conditions.foes_near_target {
+            let is_true = self.foes_near(target) >= count;
+            add(format!("foes_near_target {count}"), is_true);
+        }
+        if let Some(allies) = conditions.allies {
+            let is_true = self.allies_in_need(&allies) >= allies.count;
+            add(format!("{} allies in need", allies.count), is_true);
+        }
+        if let Some(count) = conditions.dead_allies {
+            let dead = self.allies().filter(|ally| ally.is_dead()).count();
+            add(format!("dead_allies {count}"), dead >= count);
+        }
+        if let Some(count) = conditions.corpses_near {
+            add(format!("corpses_near {count}"), self.corpses() >= count);
+        }
+        if let Some(count) = conditions.spirits_near {
+            add(format!("spirits_near {count}"), self.spirits() >= count);
+        }
+        facts
+    }
+
+    /// What keeps the rule from being used on this target.
+    fn obstacle(&self, rule: &SkillRule, target: &Agent) -> Option<String> {
+        let mut missing = self.facts(&rule.requires, target).into_iter();
+        if let Some((what, _)) = missing.find(|(_, is_true)| !is_true) {
+            return Some(format!("needs {what}"));
+        }
+        let mut unwanted = self.facts(&rule.forbids, target).into_iter();
+        let (what, _) = unwanted.find(|(_, is_true)| *is_true)?;
+        Some(format!("not while {what}"))
+    }
+
+    fn priority(&self, rule: &SkillRule, target: &Agent) -> i32 {
+        let mut priority = rule.priority;
+        let is_preferred = !rule.prefer_when.is_empty()
+            && self
+                .facts(&rule.prefer_when, target)
+                .iter()
+                .all(|(_, is_true)| *is_true);
+        if is_preferred {
+            priority += rule.prefer_by;
+        }
+        if rule.kind.is_attack() && !rule.unblockable && self.blocking.contains(&target.id) {
+            priority -= BLOCKED_LESS;
+        }
+        priority
+    }
+
+    /// Points of energy that are missing for a skill.
+    fn missing_energy(&self, place: &Place) -> f32 {
+        if place.rule.free_with.iter().any(|id| self.has(*id)) {
+            return 0.0;
+        }
+        (place.skill.energy as f32 - self.me.energy_points()).max(0.0)
+    }
+
+    /// Why it cannot be used at the moment, whatever the target.
+    fn not_ready(&self, place: &Place, places: &[Place]) -> Option<String> {
+        let rule = place.rule;
+        if !rule.is_used {
+            return Some("switched off in its rule".into());
+        }
+        if !place.recharged {
+            return Some("recharging".into());
+        }
+        if place.adrenaline < place.skill.adrenaline {
+            return Some("not enough adrenaline".into());
+        }
+        if self.missing_energy(place) > 0.0 {
+            return Some("not enough energy".into());
+        }
+        if place.is_resting {
+            return Some("did not work a moment ago".into());
+        }
+        if rule.is_kept_up() {
+            let soon = place.skill.activation + RENEW_BEFORE;
+            let is_there = self.effects.iter().any(|(effect, left)| {
+                *effect == place.skill.id && left.is_none_or(|left| left > soon)
+            });
+            if is_there {
+                return Some("still active".into());
+            }
+        }
+        if rule.kind.is_only_one() {
+            // A second one would end it
+            let mut others = places.iter().filter(|other| {
+                other.rule.kind == rule.kind
+                    && other.skill.id != place.skill.id
+                    && self.has(other.skill.id)
+            });
+            if let Some(other) = others.next() {
+                return Some(format!("{} is active", other.name));
+            }
+        }
+        None
+    }
+
+    /// It was used on the target a short time ago, and its effect cannot be seen there.
+    fn is_too_soon(&self, place: &Place, target: &Agent) -> bool {
+        let used = self.used_on.get(&(place.skill.id, target.id));
+        used.is_some_and(|ago| ago.as_secs_f32() < place.rule.again_after)
+    }
+
+    /// Somebody is in need of one of the skills that help, whether it can be used at the moment or not.
+    pub fn is_help_needed(&self, places: &[Place]) -> bool {
+        let mut helping = places.iter().filter(|place| {
+            // Such a signet works only once
+            let is_used_up = !place.recharged && place.skill.recharge.is_zero();
+            place.rule.is_used
+                && place.rule.helps_after_fights()
+                && !place.is_resting
+                && !is_used_up
+        });
+        helping.any(|place| {
+            let mut targets = self.targets(place.rule).into_iter();
+            targets.any(|target| {
+                self.obstacle(place.rule, target).is_none() && !self.is_too_soon(place, target)
+            })
+        })
+    }
+
+    /// The skill that needs the combo point on the foe, if this one would replace it and that one is ready soon.
+    fn holds_combo<'b>(&self, place: &Place, places: &'b [Place]) -> Option<&'b str> {
+        let limit = place.rule.waits_for_combo;
+        let combo = Combo::of(self.foe.last_strike)?;
+        let gives = place.rule.step()?;
+        let builds_on_it = |rule: &SkillRule| rule.requires.combo.contains(&combo);
+        if limit <= 0.0 || combo == Combo::None || gives == combo {
+            return None;
+        }
+        if builds_on_it(place.rule) {
+            return None;
+        }
+        let mut waiting = places.iter().filter(|other| {
+            let recharge = match other.recharged {
+                true => Some(0.0),
+                false => other.ready_in.map(|time| time.as_secs_f32()),
+            };
+            let energy = self.missing_energy(other) / ENERGY_PER_SECOND;
+            other.rule.is_used
+                && !other.is_resting
+                && builds_on_it(other.rule)
+                && other.rule.step().is_some()
+                && recharge.is_some_and(|recharge| recharge.max(energy) <= limit)
+                && self.obstacle(other.rule, self.foe).is_none()
+        });
+        waiting.next().map(|other| other.name)
+    }
+}
+
+/// The skill to use now: that with the highest priority, and of several the one that was not used for the longest time.
+pub(super) fn decide(places: &[Place], scene: &Scene) -> Decision {
+    let mut others = Vec::new();
+    let mut choices = Vec::new();
+    for (index, place) in places.iter().enumerate() {
+        if let Some(why) = scene.not_ready(place, places) {
+            others.push((index, why));
+            continue;
+        }
+        if let Some(other) = scene.holds_combo(place, places) {
+            others.push((index, format!("keeps the combo point for {other}")));
+            continue;
+        }
+        let mut why = None;
+        let target = scene.targets(place.rule).into_iter().find(|target| {
+            let obstacle = match scene.is_too_soon(place, target) {
+                true => Some("used on the same target a short time ago".into()),
+                false => scene.obstacle(place.rule, target),
+            };
+            let fits = obstacle.is_none();
+            why = why.take().or(obstacle);
+            fits
+        });
+        match target {
+            Some(target) => choices.push(Choice {
+                index,
+                target: target.id,
+                priority: scene.priority(place.rule, target),
+            }),
+            None => others.push((index, why.unwrap_or_else(|| "nobody in range".into()))),
+        }
+    }
+    let choice = choices.into_iter().min_by_key(|choice| {
+        let used_at = places[choice.index].used_at;
+        (Reverse(choice.priority), used_at, choice.index)
+    });
+    Decision { choice, others }
+}

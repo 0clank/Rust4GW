@@ -17,7 +17,7 @@ use gw_core::{Difficulty, Error, Event, Instance, MapId, Result, Session};
 use gw_engine::{Ended, RunLimit, is_party_wiped};
 
 use crate::format::{Action, ActionKind, Play};
-use crate::setup::{Choices, Setup};
+use crate::setup::{Choices, Setup, tell_skill_rules};
 use crate::{File, Mistake};
 use stage::{Stage, Supplies};
 
@@ -90,6 +90,7 @@ impl<'a> Run<'a> {
         let supplies = Supplies {
             looter: setup.looter(),
             consumables: setup.consumables(),
+            skill_rules: setup.skill_rules.clone(),
         };
         // Without an outpost, no action asks for it
         let outpost = setup.start.unwrap_or(MapId(0));
@@ -107,6 +108,7 @@ impl<'a> Run<'a> {
     // CampaignStory.au3: CampaignStoryPlay
     fn play(&mut self) -> Result<()> {
         let mut index = self.begin()?;
+        tell_skill_rules(self.session, self.bot.setup.skill_rules.as_ref())?;
         while let Some(action) = self.bot.actions.get(index) {
             self.session.report(Event::Step {
                 number: index + 1,

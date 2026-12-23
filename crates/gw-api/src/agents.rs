@@ -146,7 +146,9 @@ impl<M: Memory> GameClient<M> {
 mod tests {
     use super::*;
     use crate::testing::{FakeGame, put};
-    use gw_core::{AgentKind, Allegiance, Game, ItemId, ModelId, Position, Profession, SkillId};
+    use gw_core::{
+        AgentKind, Allegiance, Game, ItemId, ModelId, Position, Profession, SkillId, Strike,
+    };
 
     const FOE: AgentId = AgentId(5);
 
@@ -179,7 +181,7 @@ mod tests {
         put(&mut foe, 348, 0x2001u32.to_le_bytes());
         put(&mut foe, 388, 9u32.to_le_bytes());
         put(&mut foe, 400, 1234u32.to_le_bytes());
-        put(&mut foe, 437, [3]);
+        put(&mut foe, 436, [2, 3]);
         put(&mut foe, 438, 7u16.to_le_bytes());
         put(&mut foe, 440, 3431u16.to_le_bytes());
         game.place(FOE, foe);
@@ -210,6 +212,7 @@ mod tests {
             gadget: 0,
             login_number: 9,
             weapon_type: 7,
+            last_strike: Some(Strike::OffHand),
         };
         assert_eq!(game.client().agent(FOE), Ok(Some(expected)));
     }

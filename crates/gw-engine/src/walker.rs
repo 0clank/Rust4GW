@@ -6,6 +6,7 @@ mod stay;
 mod sweep;
 
 use std::collections::HashSet;
+use std::sync::Arc;
 use std::time::Duration;
 
 pub use special::{GolemBomb, KegBoss};
@@ -24,6 +25,7 @@ use crate::loot::{CHEST_RANGE, Looter, Place, item_of};
 use crate::pathing::{CellId, EXIT_RADIUS, Search, WalkMap, Waypoint};
 use crate::stuck::get_unstuck;
 use crate::survival::is_wiped;
+use crate::tactics::RuleBook;
 use crate::targets::foes_around;
 use crate::watch::{self, Around, Halt, View, Watch, finish};
 
@@ -61,6 +63,8 @@ pub struct Walker {
     map: MapState,
     /// Foes that a fight did not kill in time. They start no more fights.
     given_up: HashSet<AgentId>,
+    /// The dead of the party that nobody revived in time.
+    left_dead: HashSet<AgentId>,
     /// How to fight on this map.
     fights: FightOptions,
     wipes: u32,
@@ -96,6 +100,7 @@ const FIGHT: FightOptions = FightOptions {
     call_target: true,
     flag_heroes: false,
     approach_first: false,
+    rules: None,
 };
 /// Foes this close on the player's plane are fought even if no way to them is known.
 const CLOSE: f32 = 600.0;
@@ -141,6 +146,7 @@ impl Walker {
             mark,
             map: session.map()?,
             given_up: HashSet::new(),
+            left_dead: HashSet::new(),
             fights: FIGHT,
             wipes: 0,
             is_wiped: false,
@@ -163,6 +169,11 @@ impl Walker {
     /// From now on, foes are fought like this. The original always chases them, and gives a fight up after 3 minutes.
     pub fn set_fight(&mut self, fights: FightOptions) {
         self.fights = fights;
+    }
+
+    /// From now on, the skills of the player are used by these rules.
+    pub fn set_rules(&mut self, rules: Option<Arc<RuleBook>>) {
+        self.fights.rules = rules;
     }
 
     /// From now on, items are picked up after each fight, and [`Walker::go_to`] opens the chests close to the way that it can
@@ -501,6 +512,23 @@ impl Walker {
         }
     }
 
+    fn revive_fallen(
+        &mut self,
+        watch: &Watch,
+        view: &View,
+        search: Option<&Search>,
+    ) -> watch::Result<bool> {
+        if self.map.instance != Instance::Explorable {
+            return Ok(false);
+        }
+        let is_over = |view: &View| !self.has_foes(view, search);
+        let mut fighter = Fighter::new(watch, &self.fights).until(&is_over);
+        fighter.left_dead = self.left_dead.clone();
+        let has_tried = fighter.revive_fallen(view, None)?;
+        self.left_dead = fighter.left_dead;
+        Ok(has_tried)
+    }
+
     /// Whether there are foes worth a fight: not given up, and where the player can walk to.
     // AutoSweep.au3: AutoSweepFoesInFightRange and AutoSweepFightFilter
     fn has_foes(&self, view: &View, search: Option<&Search>) -> bool {
@@ -518,16 +546,18 @@ impl Walker {
         })
     }
 
-    /// Fights until no foe is left that can be reached. False if there was none.
+    /// Fights until no foe is left that can be reached. Without foes, revives the dead. False if there was neither.
     // AutoSweep.au3: AutoSweepFight and AutoSweepFightOver
     fn fight(&mut self, watch: &Watch, search: Option<&Search>) -> watch::Result<bool> {
-        if !self.has_foes(&watch.look()?, search) {
-            return Ok(false);
+        let view = watch.look()?;
+        if !self.has_foes(&view, search) {
+            return self.revive_fallen(watch, &view, search);
         }
-        let fights = self.fights;
+        let fights = self.fights.clone();
         let mut looter = self.looter.take();
         let is_over = |view: &View| !self.has_foes(view, search);
         let mut fighter = Fighter::new(watch, &fights).until(&is_over);
+        fighter.left_dead = self.left_dead.clone();
         let fought = match &mut looter {
             Some(looter) => {
                 let place = Place {
@@ -539,7 +569,9 @@ impl Walker {
             }
             None => fighter.kill_foes(None),
         };
+        let left_dead = fighter.left_dead;
         self.looter = looter;
+        self.left_dead = left_dead;
         match fought {
             Ok(Ended::TimeLimit) => {
                 let view = watch.look()?;

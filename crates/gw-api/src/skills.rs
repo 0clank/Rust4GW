@@ -164,6 +164,8 @@ mod tests {
     fn skill(id: u32, energy: u8) -> Vec<u8> {
         let mut skill = vec![0; 0xA4];
         put(&mut skill, 0, id.to_le_bytes());
+        put(&mut skill, 20, 2u32.to_le_bytes());
+        put(&mut skill, 48, [3]);
         put(&mut skill, 36, 8u32.to_le_bytes());
         put(&mut skill, 40, [5, 0]);
         put(&mut skill, 53, [energy]);
@@ -187,6 +189,8 @@ mod tests {
             energy: 10,
             adrenaline: 100,
             weapon: 8,
+            combo: 3,
+            combo_needed: 2,
         };
         assert_eq!(game.client().skill(SkillId(2)), Ok(expected));
     }

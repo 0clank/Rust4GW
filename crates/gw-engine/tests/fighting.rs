@@ -95,7 +95,7 @@ fn no_skill_is_used_on_a_foe_that_has_just_died() {
         .start();
     assert_eq!(fight(&sim, &FightOptions::default()), Ok(Ended::Done));
     assert_eq!(count(&sim, |c| matches!(c, Command::Attack(_))), 1);
-    assert_eq!(used_slots(&sim), []);
+    assert!(used_slots(&sim).is_empty());
 }
 
 #[test]
