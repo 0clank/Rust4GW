@@ -3,7 +3,8 @@
 use std::time::Duration;
 
 use gw_core::{
-    Command, District, Error, Instance, MapId, MapState, Position, Result, Session, range,
+    Command, District, Error, ExactDistrict, Instance, MapId, MapState, Position, Result, Session,
+    range,
 };
 
 use crate::wait::{has_left, map_name, read_patiently, try_send};
@@ -83,6 +84,7 @@ pub fn travel_to(session: &Session, outpost: MapId, districts: Districts) -> Res
             let travel = Command::Travel {
                 map: outpost,
                 region: district.region(),
+                number: 0,
                 language: district.language(),
             };
             try_send(session, travel)?;
@@ -102,6 +104,63 @@ pub fn travel_to(session: &Session, outpost: MapId, districts: Districts) -> Res
         None => still_loading(&name, TRAVEL_LIMIT),
     })
 }
+
+const EXACT_TRIES: u32 = 3;
+
+/// Travels to exactly this district of an outpost, to meet somebody there. Does nothing if the player is there already.
+///
+/// It is an error if the player does not get there: the character may not have unlocked the outpost, or the district is full.
+// GWA2.au3: MoveMap. Nothing in the original travels to a district by its number
+pub fn travel_to_district(
+    session: &Session,
+    outpost: MapId,
+    district: ExactDistrict,
+) -> Result<()> {
+    let is_there = |map: &MapState| map.id == outpost && map.instance == Instance::Outpost;
+    let is_exactly_there = |session: &Session| -> Result<bool> {
+        let map = loaded_map(session)?;
+        Ok(is_there(&map) && read_patiently(session, || session.district())? == district)
+    };
+    let name = format!("{}, district {}", map_name(outpost), district.number);
+    for number in 0..EXACT_TRIES {
+        if is_exactly_there(session)? {
+            return Ok(());
+        }
+        match number {
+            0 => session.info(format!("Travelling to {name}")),
+            _ => session.warn(format!("Travel to {name} did not work yet, trying again")),
+        }
+        try_send(session, Command::CancelAction)?;
+        session.sleep_about(Duration::from_millis(300))?;
+        let travel = Command::Travel {
+            map: outpost,
+            region: district.region,
+            number: district.number,
+            language: district.language,
+        };
+        try_send(session, travel)?;
+        // The outpost can be the same, so leaving it comes first
+        let leaves = || Ok(!session.map()?.loaded);
+        match session.wait_until("leaving", LEAVE_LIMIT, LOOK_AGAIN, leaves) {
+            Ok(()) => {}
+            Err(Error::Timeout { .. }) => continue,
+            Err(error) => return Err(error),
+        }
+        match arrive(session, &name, TRAVEL_LIMIT, SETTLE, is_there) {
+            Ok(()) | Err(Error::Timeout { .. }) => {}
+            Err(error) => return Err(error),
+        }
+    }
+    if is_exactly_there(session)? {
+        return Ok(());
+    }
+    Err(Error::Failed(format!(
+        "could not travel to {name}: this character may not have unlocked the outpost, or the district is full"
+    )))
+}
+
+/// How long the game may take to begin loading after the command to travel.
+const LEAVE_LIMIT: Duration = Duration::from_secs(10);
 
 /// Longest time a map may take to load when it is not said otherwise.
 // CampaignStory.au3: CampaignStoryExit. WaitMapLoading has 10 s, but its callers then try again without end
@@ -407,9 +466,38 @@ mod tests {
         let expected = Command::Travel {
             map: GATE,
             region: gw_core::Region(2),
+            number: 0,
             language: gw_core::Language(9),
         };
         assert_eq!(travels, [expected]);
+    }
+
+    fn third_polish() -> ExactDistrict {
+        ExactDistrict {
+            region: District::Polish.region(),
+            number: 3,
+            language: District::Polish.language(),
+        }
+    }
+
+    #[test]
+    fn meets_somebody_in_another_district_of_the_same_outpost() {
+        let sim = Scenario::new(gate()).start();
+        sim.world(|world| world.lose_next_of(1, is_travel));
+        travel_to_district(&play(&sim), GATE, third_polish()).unwrap();
+        assert_eq!(play(&sim).district(), Ok(third_polish()));
+        assert_eq!(count(&sim, is_travel), 2);
+        // And stays there
+        travel_to_district(&play(&sim), GATE, third_polish()).unwrap();
+        assert_eq!(count(&sim, is_travel), 2);
+    }
+
+    #[test]
+    fn an_outpost_that_cannot_be_reached_is_an_error() {
+        let sim = Scenario::new(Map::outpost(TOWN, origin())).start();
+        let failed = travel_to_district(&play(&sim), GATE, third_polish());
+        assert!(matches!(failed, Err(Error::Failed(_))), "{failed:?}");
+        assert_eq!(count(&sim, is_travel), 3);
     }
 
     #[test]

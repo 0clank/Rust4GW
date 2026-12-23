@@ -5,8 +5,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use gw_core::{
-    AgentId, AttributeId, BagIndex, DialogId, Faction, Factions, Gold, HeroBehaviour, HeroId,
-    Instance, MapId, ModelId, Position, Profession, Skill, SkillId, Strike, TitleId, range,
+    AgentId, AttributeId, BagIndex, DialogId, District, ExactDistrict, Faction, Factions, Gold,
+    HeroBehaviour, HeroId, Instance, MapId, ModelId, Position, Profession, Skill, SkillId, Strike,
+    TitleId, range,
 };
 
 use crate::unit::WALKING_SPEED;
@@ -35,6 +36,11 @@ pub struct Scenario {
     pub(crate) carried: Vec<Stuff>,
     pub(crate) stored: Vec<Stuff>,
     pub(crate) bonus: Vec<Stuff>,
+    pub(crate) login_number: u32,
+    pub(crate) district: ExactDistrict,
+    pub(crate) party_id: u32,
+    pub(crate) invited_by: Option<u32>,
+    pub(crate) friends: Vec<String>,
 }
 
 impl Scenario {
@@ -60,6 +66,15 @@ impl Scenario {
             carried: Vec::new(),
             stored: Vec::new(),
             bonus: Vec::new(),
+            login_number: 1,
+            district: ExactDistrict {
+                region: District::English.region(),
+                number: 1,
+                language: District::English.language(),
+            },
+            party_id: 1,
+            invited_by: None,
+            friends: Vec::new(),
         }
     }
 
@@ -139,6 +154,36 @@ impl Scenario {
     /// What the account gets with [`gw_core::Command::BonusItems`]. Without any, nothing.
     pub fn bonus(mut self, items: impl IntoIterator<Item = Stuff>) -> Self {
         self.bonus.extend(items);
+        self
+    }
+
+    /// The number that tells the player from the others in the party. 1 if not set.
+    pub fn login_number(mut self, number: u32) -> Self {
+        self.login_number = number;
+        self
+    }
+
+    /// Where the player is at the start. The first English district if not set.
+    pub fn district(mut self, district: ExactDistrict) -> Self {
+        self.district = district;
+        self
+    }
+
+    /// The ID of the party of the player. 1 if not set.
+    pub fn party_id(mut self, id: u32) -> Self {
+        self.party_id = id;
+        self
+    }
+
+    /// The party with this ID invites the player, over and over.
+    pub fn invited_by(mut self, party: u32) -> Self {
+        self.invited_by = Some(party);
+        self
+    }
+
+    /// Another player in the same outpost, who joins the party when invited.
+    pub fn friend(mut self, name: &str) -> Self {
+        self.friends.push(name.to_owned());
         self
     }
 

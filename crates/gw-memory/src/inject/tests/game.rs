@@ -24,6 +24,8 @@ pub const QUOTE_NUMBER: u32 = BLOCK + 0x1008;
 pub const QUOTE_ITEM: u32 = BLOCK + 0x100C;
 pub const QUOTE_PRICE: u32 = BLOCK + 0x1010;
 pub const TRADER_START: u32 = 0x0046_0000;
+pub const DRAWING_START: u32 = 0x0047_0000;
+pub const STOP_DRAWING: u32 = BLOCK + 0x1014;
 
 pub struct Addresses {
     pub base_pointer: u32,
@@ -100,6 +102,8 @@ pub fn addresses() -> HookAddresses {
             trader_start: Ok(TRADER_START).into(),
             trader_return: Ok(ADDRESSES.trader_return).into(),
         },
+        drawing_start: Ok(DRAWING_START).into(),
+        drawing_return: Ok(DRAWING_START + 0xA).into(),
     }
 }
 
@@ -108,6 +112,9 @@ pub const UNCHANGED: [u8; 5] = [0x8B, 0xEC, 0xD9, 0x45, 0x08];
 
 /// `mov ebx,dword[ebp+C]` and `mov esi,eax`, from the comments in AssemblerCreateTrader
 pub const TRADER_UNCHANGED: [u8; 5] = [0x8B, 0x5D, 0x0C, 0x8B, 0xF0];
+
+/// `add esp,4` and `cmp dword[00B00020],0`, then a `ret` for the test
+pub const DRAWING_UNCHANGED: [u8; 11] = [0x83, 0xC4, 0x04, 0x83, 0x3D, 0x20, 0, 0xB0, 0, 0, 0xC3];
 
 pub const PLAYER: AgentId = AgentId(0x51);
 
@@ -143,6 +150,7 @@ impl FakeGame {
         });
         game.add(ADDRESSES.base_pointer, &[0; 0x30]);
         game.add(TRADER_START, &TRADER_UNCHANGED);
+        game.add(DRAWING_START, &DRAWING_UNCHANGED);
         game
     }
 
@@ -184,7 +192,7 @@ impl Memory for FakeGame {
     }
 
     fn write(&self, address: u32, data: &[u8]) -> Result<(), MemoryError> {
-        if [MAIN_START, TRADER_START].contains(&address) {
+        if [MAIN_START, TRADER_START, DRAWING_START].contains(&address) {
             assert_eq!(self.stopped.load(Ordering::SeqCst), 1, "the game runs");
         }
         let mut writes = self.writes.lock().unwrap();
