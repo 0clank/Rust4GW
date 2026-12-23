@@ -18,3 +18,8 @@ gw-sim.workspace = true
 
 [lints]
 workspace = true
+
+# Its tests run on the simulated game
+[[example]]
+name = "first_commands"
+test = true
