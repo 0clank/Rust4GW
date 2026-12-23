@@ -63,3 +63,9 @@ Decisions by Claude can be changed by the user at any time.
 | 48 | 2026-12-23 | An area counts as vanquished only in hard mode, with at least one kill and no foes left | Counts are 0 in normal mode and could be 0 right after entering | Claude |
 | 49 | 2026-12-23 | The vanquish files are made by `gw-tools vanquishes` from the AutoIt files | No point is typed by hand | Claude |
 | 50 | 2026-12-23 | From phase 3 on an agent builds a whole slice: the types and commands in `gw-core`, reading and sending, the simulated game and the functions on top. Changes to `gw-core` only add | The interfaces of these parts follow from the same source the agent has to read anyway | Claude |
+| 51 | 2026-12-23 | After a wipe a JSON bot waits up to 120 s for a shrine and does the same action again. The sixth wipe ends the run | `AutoSweep.au3` does this. The vanquishes of the original run on through the remaining points and call it a success | Claude |
+| 52 | 2026-12-23 | A run ends with travelling back to the outpost, after success and failure, but not after stop. Repeat is off by default and goes on after a failed run | As the original, except for the default: an unasked second run is the worse surprise | Claude |
+| 53 | 2026-12-23 | Moves are sent without a plane | `AutoSweep.au3` notes that planes made the player walk into walls | Claude |
+| 54 | 2026-12-23 | Attributes are read, only the missing steps are sent, and the result is checked. Points that are missing are an error after the skills were loaded | The original sends 12 down and 12 up blindly and says nothing | Claude |
+| 55 | 2026-12-23 | A party that is already right is left alone, and only missing heroes are added | Saves time and commands | Claude |
+| 56 | 2026-12-23 | The layout of the injected code is version 2. A client changed by version 1 has to be restarted | New functions were added | Claude |

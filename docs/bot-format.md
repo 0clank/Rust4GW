@@ -242,7 +242,7 @@ Each problem is shown with the field it comes from. Nothing in the party is chan
 
 | Phase | Fields |
 |---|---|
-| 2 | About the bot, `start`, `mode`, `fight` without loot and chests, `party.team: "keep"`, the actions of Mount Qinkai |
+| 2 | About the bot, `start`, `mode`, `fight` without loot and chests, `party.team: "keep"`, the actions of Mount Qinkai, `resign`, `wait`, `travel` |
 | 3 | `player`, `party`, `use`, `faction`, `gold`, `title`, loot, chests, campaign actions |
 | 4 | `script`, `hero_skill`, `behaviour`, `weapon` |
 | 5 | `variants`, and whatever the remaining bots turn out to need |
