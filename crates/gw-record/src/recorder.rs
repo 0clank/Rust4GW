@@ -13,6 +13,10 @@ use gw_data::{MODS, TITLES, heroes, maps};
 
 use crate::entry::{Entry, Ground, Place, Playing, Side, Stats, What, Worn};
 
+mod talks;
+
+use talks::Talks;
+
 /// Time between two looks. Short, so that two hits are seldom seen as one.
 pub const EVERY: Duration = Duration::from_millis(100);
 /// Time between two places of somebody who only walks.
@@ -55,6 +59,7 @@ pub struct Recorder<W: Write> {
     ground_tries: u32,
     arrived: Duration,
     fights: Fights,
+    talks: Talks,
 }
 
 /// Whether the server tells about fights.
@@ -107,6 +112,7 @@ impl<W: Write> Recorder<W> {
             ground_tries: 0,
             arrived: now,
             fights: Fights::default(),
+            talks: Talks::default(),
         };
         let start = What::Start {
             format: "Rust4GW recording".into(),
@@ -155,7 +161,7 @@ impl<W: Write> Recorder<W> {
             self.seldom = Some(now);
             self.look_at_party(game, now)?;
         }
-        // In a town there are many strangers, and nothing that matters
+        // In a town there are many strangers, and only the NPCs matter
         self.look_at_agents(game, now, map.instance == Instance::Explorable, is_seldom)?;
         if map.instance == Instance::Explorable {
             self.look_at_skills(game, now)?;
@@ -165,7 +171,23 @@ impl<W: Write> Recorder<W> {
                 self.look_at_ground(game, now, map.id)?;
             }
         }
+        self.look_at_talks(game, now, is_seldom)?;
         self.flush()
+    }
+
+    /// Names and dialogs of NPCs, and what they sell.
+    fn look_at_talks(&mut self, game: &dyn Game, now: Duration, is_seldom: bool) -> Result<()> {
+        for mut what in self.talks.look(game, now, is_seldom)? {
+            // An NPC can call the player by name
+            if let What::Talk { text, offers, .. } = &mut what {
+                let offers = offers.iter_mut().filter_map(|offer| offer.text.as_mut());
+                for text in offers.chain(text) {
+                    *text = self.without_name(text);
+                }
+            }
+            self.write(now, what)?;
+        }
+        Ok(())
     }
 
     /// Something that the bot reports.
@@ -190,7 +212,10 @@ impl<W: Write> Recorder<W> {
                 total: *total,
                 name: name.clone(),
             },
-            Event::DialogSent(id) => What::Dialog { id: id.0 },
+            Event::DialogSent(id) => {
+                self.talks.answered(now, *id);
+                What::Dialog { id: id.0 }
+            }
             Event::ChestOpened => What::Chest,
             Event::Waiting => What::User { plays: true },
             Event::GoingOn => What::User { plays: false },
@@ -225,6 +250,7 @@ impl<W: Write> Recorder<W> {
         self.worn = false;
         self.hero_tries.clear();
         self.ground_tries = 0;
+        self.talks.forget();
     }
 
     fn look_at_party(&mut self, game: &dyn Game, now: Duration) -> Result<()> {
@@ -296,13 +322,16 @@ impl<W: Write> Recorder<W> {
                 continue;
             };
             let is_own = matches!(side, Side::Me | Side::Hero);
-            if !is_own && !with_others {
+            if !is_own && !with_others && side != Side::Npc {
                 continue;
             }
             in_sight.insert(agent.id);
             let place = place(&agent);
             let is_new = !self.known.contains_key(&agent.id);
             if is_new {
+                if side == Side::Npc {
+                    self.talks.meets(agent.id);
+                }
                 let seen = What::Seen {
                     agent: agent.id.0,
                     side,
@@ -735,8 +764,12 @@ fn ground(walkable: &Walkable) -> Ground {
     }
 }
 
+fn digits(mods: &[u8]) -> String {
+    mods.iter().map(|byte| format!("{byte:02X}")).collect()
+}
+
 fn worn(item: &Item) -> Worn {
-    let digits: String = item.mods.iter().map(|byte| format!("{byte:02X}")).collect();
+    let digits = digits(&item.mods);
     // The numbers come before the two bytes that say what they are.
     // Utils-Storage.au3: GetItemMaxDmg, GetItemMinDmg, GWA2.au3: GetItemReq
     let (mods, _) = item.mods.as_chunks::<4>();

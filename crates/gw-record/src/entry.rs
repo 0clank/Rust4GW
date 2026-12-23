@@ -183,6 +183,33 @@ pub enum What {
     Dialog {
         id: u32,
     },
+    /// The name of an NPC, in the language of the game.
+    Name {
+        agent: u32,
+        name: String,
+    },
+    /// An NPC has opened its dialog window, or shows another page of it.
+    Talk {
+        agent: u32,
+        /// The answer that led here. `None`: it is the first page.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        after: Option<u32>,
+        /// `None` if it is not known.
+        text: Option<String>,
+        offers: Vec<Offer>,
+    },
+    /// An NPC has opened its shop, and this is in it.
+    Shop {
+        agent: u32,
+        /// Such as `merchant` or `trader`.
+        kind: String,
+        wares: Vec<Ware>,
+    },
+    /// A trader has named the price of one of its wares, to the player or a bot.
+    Price {
+        item: u32,
+        price: u32,
+    },
     /// The bot has opened a chest.
     Chest,
     /// The user has taken over from the bot, or given back.
@@ -210,6 +237,31 @@ pub enum Side {
     Spirit,
     Minion,
     Npc,
+}
+
+/// What the player can choose in a dialog.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Offer {
+    pub id: u32,
+    pub text: Option<String>,
+}
+
+/// What an NPC sells or trades.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Ware {
+    /// Its number until the map changes.
+    pub item: u32,
+    pub model: u32,
+    pub name: Option<String>,
+    /// Sword, material and so on, as the game has it.
+    pub kind: u32,
+    /// What a merchant pays for one.
+    pub value: u32,
+    /// So many are sold at once: ten of a basic material.
+    pub pieces: u32,
+    /// Damage, armor and upgrades, as in [`Worn`].
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub mods: String,
 }
 
 /// Somebody at one moment. Short names, because there are very many of them.
