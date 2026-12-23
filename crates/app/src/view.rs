@@ -298,11 +298,18 @@ impl HubView {
                 .on_click(Self::on_press(cx, Hub::remove_client))
         });
 
-        let repeat = switch("repeat", "Repeat", self.hub.repeats())
-            .on_click(Self::on_press(cx, Hub::switch_repeat));
+        // Said in words too, as the colour of a button that is on is easy to miss
+        let repeats = self.hub.repeats();
+        let label = if repeats { "Repeat: on" } else { "Repeat: off" };
+        let repeat =
+            switch("repeat", label, repeats).on_click(Self::on_press(cx, Hub::switch_repeat));
         let last = self.hub.can_end_after_run().then(|| {
-            switch("last", "Stop after this run", can(Client::is_last_run))
-                .on_click(Self::on_press(cx, Hub::switch_last_run))
+            let is_last = can(Client::is_last_run);
+            let label = match is_last {
+                true => "Stops after this run",
+                false => "Stop after this run",
+            };
+            switch("last", label, is_last).on_click(Self::on_press(cx, Hub::switch_last_run))
         });
         let settings = switch("settings", "Settings", self.show_settings).on_click(cx.listener(
             |this, _, _, cx| {
@@ -343,8 +350,9 @@ impl HubView {
                     .child(take_over)
                     .child(stop)
                     .child(repeat)
-                    .children(last)
                     .child(settings)
+                    // At the end, so that the others stay where they are
+                    .children(last)
                     .children(remove)
                     .children(reason.map(|why| div().text_color(rgb(style::MUTED)).child(why))),
             )
