@@ -39,12 +39,13 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 | P13 Froggy | merged, not tried in the game | `main` | |
 | P14 Shards of Orr | merged, not tried in the game | `main` | |
 | P15 Fissure of Woe | merged, not tried in the game | `main` | |
-| S1 Fighting by rules of the skills (`skill-rules.md`), all ten professions with healing | assassin works in the game (user, 2026-12-23), the others not tried | `claude/project-thread-dxoclm` | |
+| S1 Fighting by rules of the skills (`skill-rules.md`), all ten professions with healing | assassin works in the game (user, 2026-12-23), the others not tried | `main` | |
 | P16 Underworld, without The Four Horsemen | merged, not tried in the game | `main` | |
 | P17 Siege Golems, Spirit Slaves with an assassin, Missing Daughter | merged, not tried in the game | `main` | |
 | P18 Varajar Berserkers, Warden, Focus of Hanaku | merged, not tried in the game | `main` | |
 | P19 Bukdek Byway, NF Q8, Pongmei with an assassin, Barbarous Shore (two), Rhea's Crater | merged, not tried in the game | `main` | |
 | P20 Wajjun Bazaar, Voltaic Spear Farm with a tank, Am Fah 600 | merged, not tried in the game | `main` | |
+| M1 Several clients: start, invite, follow, no drawing | built, not tried in the game or on Windows | `claude/project-thread-hoctdd` | test with 2 clients |
 | P1 Python module, farm Minotaurs | merged, not tried in the game or on Windows | `main` | |
 
 ## Gates
@@ -113,12 +114,36 @@ Ported as it is, unless noted.
   is.
 - `CoF.au3`, assassin: if Shadow Form is ready but Deadly Paradox is not, nothing else is renewed. Ported as it is.
 - A run of `JadeBrotherhood.au3` that reaches its time limit counts as a success.
+- `GetPartyPlayerLoginNumber` takes 4 bytes for each player, where an entry has 12. Not used here.
+- `GetDistrict` most likely reads an old place. **Not ported as it is**, see decision 183.
 - `unflag` in campaign steps ignores `heroes` and calls everyone back (D3).
 
 ## For the user to confirm
 
 - The example of Mount Qinkai in `bot-format.md` uses fields of phase 3, so it cannot be played in phase 2 as it is written.
 - Without a name in `gw-data`, the map IDs 192, 451, 592 and 877 to 879 count as mistakes in bot files.
+
+## Test with 2 clients: how to test
+
+Only the user does this. Close all clients first: the code put into the game is a new version.
+
+1. With the game closed, copy the whole game folder, so that there are two.
+2. In the window: Settings, Games, "Add Gw.exe" for both folders, start both, and log in to one account in each.
+3. Select the second character and press "Follow" with the name of the first. Then select the first and press "Invite followers".
+4. Travel with the first character, go outside, fight, and come back.
+5. Start a bot in JSON on the first character while the second follows.
+6. Stop following, switch on "Do not draw them", and follow again. After Stop the picture must come back.
+
+Only the game can show:
+
+- That a second client starts, and what happens after an update, when the game starts itself again and loses the change.
+- The packet for accepting, and that accepting without an invitation does nothing.
+- That both clients give the same number for one party, and that the district is read from the right place.
+- That the game goes on while it is not drawn, or while its window is in the background. `ForceGwWindowActive` in the original
+  says that a game in the background stops.
+- Going back to an outpost with several players.
+
+Not built: followers do not go for the target of the leader, and several of them may heal or revive the same player.
 
 ## Gate 1: how to test
 
