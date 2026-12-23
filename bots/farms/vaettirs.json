@@ -1,0 +1,22 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Vaettirs",
+	"category": "Farms",
+	"description": "Kills the vaettirs in Jaga Moraine, in 10 rounds or until the bags are nearly full. As an assassin, a mesmer, an elementalist, or a monk with 55 health. Runs alone from Longeye's Ledge through Bjora Marches. For best results have 4 more ranks in Shadow Arts from headgear and rune, runes with health and 5 Blessed or Prodigy's insignias, a shield with 10 armor against earth damage and 45 health while enchanted, a one-handed weapon with 5 energy and 20% longer enchantments, and cupcakes. All of these weapons belong in weapon set 3. A monk needs a grim cesta with 50 less health and 5 runes with 75 less health each instead, and an elementalist best has geomancer's armor. Best with the full Norn title, and good for raising it. The Norn in Jaga Moraine should have been defeated already, so that he gives his blessing.",
+	"duration": 40,
+	"max_duration": 80,
+	"free_slots": 5,
+	"start": "LONGEYES_LEDGE",
+	"mode": "hard",
+	"title": "norn",
+	"use": {"items": {"BIRTHDAY_CUPCAKE": "allowed"}},
+	"player": [
+		{"profession": "assassin", "build": "OwVU4lPL2hN8Id2BEBSANBLhbK", "weapon_set": 3, "equipment": "One-handed weapon and shield"},
+		{"profession": "mesmer", "build": "OQdUAMhOsPP8Id2BEBSANBLhbK", "weapon_set": 3, "equipment": "One-handed weapon and shield"},
+		{"profession": "monk", "build": "OwcU8UH6lPP8IdW9ABCRyi3D5B", "weapon_set": 3, "equipment": "One-handed weapon and grim cesta, armor for 55 health"},
+		{"profession": "elementalist", "build": "OgVFwDKJL7Uk0n2wXlLoBgJwSwNF", "weapon_set": 3, "equipment": "One-handed weapon and shield"}
+	],
+	"party": {"team": "none"},
+	"script": "vaettirs.py"
+}

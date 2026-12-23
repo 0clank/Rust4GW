@@ -9,10 +9,10 @@ Nothing in this list has been played in the game with the new program.
 | | Files |
 |---|---|
 | JSON, ported | 10 |
-| Script, ported | 4 |
+| Script, ported | 5 |
 | JSON, after a small addition to the format | 10 |
 | Script, in work | 9 |
-| Script, open | 50 |
+| Script, open | 49 |
 | Part of the program, not a bot | 4 |
 | Obsolete | 14 |
 | **All** | **101** |
@@ -71,7 +71,7 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 | SpiritSlaves | Spirit slaves in the Shattered Ravines: dust, bones | script | yes | yes | E P O | medium |
 | Zodiac | Zodiac weapons in Urgoz' Warren | script | yes | yes | H C P B A | medium |
 | Kappa | Kappas in the Undercity: shields, celestial weapons | script | yes | yes | - | ported |
-| Vaettirs | Vaettirs in Jaga Moraine: loot and Norn points | script | yes | yes | E C P | medium |
+| Vaettirs | Vaettirs in Jaga Moraine: loot and Norn points | script | yes | yes | - | ported |
 | Gemstones | The 19 waves at the Gate of Anguish. Watches an NPC | script | 9 | yes | E I C P | medium |
 | GemstoneStygian | Stygian gemstones | script | yes | yes | H I Q P | medium |
 | GemstoneTorment | Torment gemstones | script | yes | yes | E I P | medium |
