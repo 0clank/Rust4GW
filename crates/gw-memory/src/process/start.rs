@@ -1,12 +1,16 @@
 //! Starts a game client on Windows.
 
 use std::ffi::OsStr;
+use std::fs::OpenOptions;
 use std::io;
 use std::os::windows::ffi::OsStrExt;
+use std::os::windows::fs::OpenOptionsExt;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::path::Path;
 
-use windows_sys::Win32::Foundation::{ERROR_ELEVATION_REQUIRED, WAIT_OBJECT_0};
+use windows_sys::Win32::Foundation::{
+    ERROR_ELEVATION_REQUIRED, ERROR_SHARING_VIOLATION, WAIT_OBJECT_0,
+};
 use windows_sys::Win32::System::Threading::{
     CREATE_SUSPENDED, CreateProcessW, PROCESS_INFORMATION, ResumeThread, STARTUPINFOW,
     TerminateProcess, WaitForSingleObject,
@@ -33,6 +37,12 @@ pub fn start(program: &Path, login: Login) -> Result<u32, MemoryError> {
         .parent()
         .filter(|_| program.is_file())
         .ok_or_else(|| MemoryError::Other(format!("there is no program {}", program.display())))?;
+    if is_in_use(&folder.join("Gw.dat")) {
+        return Err(MemoryError::Other(format!(
+            "a client from {} is open already, and each one needs a folder of its own",
+            folder.display()
+        )));
+    }
     if login == Login::Steam && running(STEAM)?.is_empty() {
         return Err(MemoryError::Other(
             "Steam is not running. Start it and sign in with the account of this game".to_owned(),
@@ -48,6 +58,12 @@ pub fn start(program: &Path, login: Login) -> Result<u32, MemoryError> {
     let process = Process::open_new(new.id)?;
     allow_second(&process)?;
     new.run()
+}
+
+/// Whether another program has this file open. Closes it again at once.
+fn is_in_use(file: &Path) -> bool {
+    let opened = OpenOptions::new().read(true).share_mode(0).open(file);
+    opened.is_err_and(|error| is(&error, ERROR_SHARING_VIOLATION))
 }
 
 /// A process that has not run yet. It is ended if it is dropped before it runs.
@@ -164,6 +180,23 @@ mod tests {
             assert!(start.elapsed().as_secs() < 10, "it is still there");
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
+    }
+
+    #[test]
+    fn a_folder_that_is_used_by_another_client_is_refused() {
+        let folder = std::env::temp_dir().join(format!("rust4gw-start-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        // No program that could run, so that nothing is started in any case
+        let program = folder.join("Gw.exe");
+        std::fs::write(&program, "").unwrap();
+        let data = folder.join("Gw.dat");
+        std::fs::write(&data, "").unwrap();
+        assert!(!is_in_use(&data));
+        let open = std::fs::File::open(&data).unwrap();
+        let error = super::start(&program, Login::Normal).unwrap_err();
+        assert!(error.to_string().contains("open already"), "{error}");
+        drop(open);
+        std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]
