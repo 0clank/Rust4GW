@@ -5,9 +5,9 @@ use std::time::Duration;
 
 use crate::{
     ActiveEffect, Agent, AgentId, AreaInfo, AttributeId, Bag, BagIndex, Build, Command, Completion,
-    DialogAnswers, DialogWindow, ExactDistrict, Explored, Gold, Item, Maintained, MapEdges, MapId,
-    MapSet, Member, ModelId, Party, Quest, QuestId, Quote, Result, Session, Skill, SkillId,
-    Skillbar, TitleId, Walkable, WalkableMark,
+    DialogAnswers, DialogWindow, ExactDistrict, Explored, Gold, HeroIndex, HeroItems, Item,
+    Maintained, MapEdges, MapId, MapSet, Member, ModelId, Party, Quest, QuestId, Quote, Result,
+    Session, Skill, SkillId, Skillbar, TitleId, Walkable, WalkableMark,
 };
 
 /// One game client, real or simulated.
@@ -130,6 +130,9 @@ pub trait Game: Send {
 
     /// All that is in a weapon set or worn. [`Item::mods`] has the damage and the armor.
     fn worn_items(&self) -> Result<Vec<Item>>;
+
+    /// What an own hero wears and holds. The original never reads this, so it can be less than all.
+    fn hero_items(&self, hero: HeroIndex) -> Result<HeroItems>;
 
     fn gold(&self) -> Result<Gold>;
 

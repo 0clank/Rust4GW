@@ -61,7 +61,7 @@ impl FakeGame {
     pub const PARTY: u32 = 0x7000;
     const HEROES: u32 = 0x8000;
     const SKILLBARS: u32 = 0x9000;
-    const AGENTS: u32 = 0xA000;
+    pub const AGENTS: u32 = 0xA000;
     const SKILLS: u32 = 0x10_0000;
     /// The table of maps. Nothing is there yet.
     pub const MAPS: u32 = 0x20_0000;

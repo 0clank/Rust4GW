@@ -73,6 +73,8 @@ pub(crate) mod agent {
     pub const ALLEGIANCE: usize = 437;
     pub const WEAPON_TYPE: usize = 438;
     pub const SKILL: usize = 440;
+    pub const WEAPON_ITEM_ID: usize = 446;
+    pub const OFFHAND_ITEM_ID: usize = 448;
 
     /// Up to the last field that every kind of agent has here.
     pub const SIZE_ANY: usize = GADGET_ID + 4;
@@ -358,6 +360,8 @@ pub(crate) mod tests {
                 ("Allegiance", agent::ALLEGIANCE),
                 ("WeaponType", agent::WEAPON_TYPE),
                 ("Skill", agent::SKILL),
+                ("WeaponItemID", agent::WEAPON_ITEM_ID),
+                ("OffhandItemID", agent::OFFHAND_ITEM_ID),
             ],
         );
         // The names of the unknown fields are their offsets, which checks the way of counting. Only `unknown008` is at 4

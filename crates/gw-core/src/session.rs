@@ -71,6 +71,7 @@ reads! {
     item_on_ground(agent: crate::AgentId) -> Result<Option<crate::Item>>;
     equipped_item(model: crate::ModelId) -> Result<Option<crate::Item>>;
     worn_items() -> Result<Vec<crate::Item>>;
+    hero_items(hero: crate::HeroIndex) -> Result<crate::HeroItems>;
     gold() -> Result<crate::Gold>;
     wares() -> Result<Vec<crate::Item>>;
     trader_ware(model: crate::ModelId) -> Result<Option<crate::Item>>;

@@ -43,7 +43,7 @@ pub use ids::{
     AgentId, AttributeId, BuffId, DialogId, HeroId, HeroIndex, ItemId, MapId, ModelId, Profession,
     QuestId, SkillId, SkillSlot, TitleId,
 };
-pub use item::{ActiveEffect, Bag, BagIndex, Gold, Item, Quote};
+pub use item::{ActiveEffect, Bag, BagIndex, Gold, HeroItems, Item, Quote};
 pub use party::{Member, Party, PartyHero};
 pub use position::Position;
 pub use quest::Quest;

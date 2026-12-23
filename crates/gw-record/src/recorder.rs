@@ -47,6 +47,8 @@ pub struct Recorder<W: Write> {
     target: Option<AgentId>,
     morale: BTreeMap<usize, i32>,
     worn: bool,
+    /// How often the items of each hero were looked for.
+    hero_tries: BTreeMap<usize, u32>,
     /// Maps whose ground is known already.
     grounds: BTreeSet<u32>,
     /// How often the ground of this map was read, and since when the player is seen here.
@@ -87,6 +89,7 @@ impl<W: Write> Recorder<W> {
             target: None,
             morale: BTreeMap::new(),
             worn: false,
+            hero_tries: BTreeMap::new(),
             grounds: BTreeSet::new(),
             ground_tries: 0,
             arrived: now,
@@ -205,6 +208,7 @@ impl<W: Write> Recorder<W> {
         self.target = None;
         self.morale.clear();
         self.worn = false;
+        self.hero_tries.clear();
         self.ground_tries = 0;
     }
 
@@ -446,12 +450,15 @@ impl<W: Write> Recorder<W> {
     fn look_at_worn(&mut self, game: &dyn Game, now: Duration) -> Result<()> {
         let members = self.party.iter().flat_map(|(_, members)| members);
         let members: Vec<_> = members.map(|it| it.member).collect();
-        for member in members {
+        for &member in &members {
             if let Some(percent) = read(game.morale(who(member)))?
                 && self.morale.insert(member, percent) != Some(percent)
             {
                 self.write(now, What::Morale { member, percent })?;
             }
+        }
+        for member in members.into_iter().filter(|member| *member > 0) {
+            self.look_at_hero(game, now, member)?;
         }
         // All items have to be looked at, so only once on each map
         if !self.worn
@@ -469,6 +476,30 @@ impl<W: Write> Recorder<W> {
             self.write(now, What::Titles { points })?;
         }
         Ok(())
+    }
+
+    /// Once for each hero on a map. If nothing is found, that is written after some tries.
+    fn look_at_hero(&mut self, game: &dyn Game, now: Duration, member: usize) -> Result<()> {
+        let tries = self.hero_tries.entry(member).or_default();
+        let Member::Hero(hero) = who(member) else {
+            return Ok(());
+        };
+        if *tries >= TRIES {
+            return Ok(());
+        }
+        *tries += 1;
+        let found = read(game.hero_items(hero))?.unwrap_or_default();
+        if found.items.is_empty() && *tries < TRIES {
+            return Ok(());
+        }
+        *tries = TRIES;
+        let what = What::HeroWorn {
+            member,
+            weapon: found.weapon.map(|id| id.0),
+            offhand: found.offhand.map(|id| id.0),
+            items: found.items.iter().map(worn).collect(),
+        };
+        self.write(now, what)
     }
 
     /// Once for each map, and only what is complete.

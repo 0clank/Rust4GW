@@ -3,8 +3,8 @@
 use std::time::Duration;
 
 use gw_core::{
-    ActiveEffect, Agent, AgentId, Bag, BagIndex, BuffId, Command, Error, Faction, Gold, Instance,
-    Item, ItemId, Maintained, Member, ModelId, Position, SkillId, range,
+    ActiveEffect, Agent, AgentId, Bag, BagIndex, BuffId, Command, Error, Faction, Gold, HeroIndex,
+    HeroItems, Instance, Item, ItemId, Maintained, Member, ModelId, Position, SkillId, range,
 };
 
 use super::{Happened, TALK_RANGE, Value, World};
@@ -608,6 +608,17 @@ impl World {
         let carried = bags.into_iter().filter(|bag| bag.index.number() <= 5);
         let items = carried.flat_map(|bag| bag.items).map(|(_, item)| item);
         Ok(items.filter(|item| item.equipped > 0).collect())
+    }
+
+    pub(crate) fn read_hero_items(&self, hero: HeroIndex) -> gw_core::Result<HeroItems> {
+        self.check_loaded(None)?;
+        let hero = self.hero_characters.get(hero.index());
+        let (_, hero) = hero.ok_or_else(|| Error::Unreadable("a hero that is not there".into()))?;
+        Ok(HeroItems {
+            weapon: hero.wears.first().map(|item| item.id),
+            offhand: None,
+            items: hero.wears.clone(),
+        })
     }
 
     pub(crate) fn read_gold(&self) -> gw_core::Result<Gold> {

@@ -27,6 +27,7 @@ A file has one JSON object for each line. `t` is the time in milliseconds since 
 | `moves` | Somebody who fights, or one of the party, changes the state or animation of the body, such as for an attack |
 | `ground` | Once on a map whose ground is not in `world/ground` yet, 3 s after it has loaded: the walkable pieces, which of them are linked, and the ways out |
 | `worn` | Once on each map: what the player wears, with the bytes for damage and armor |
+| `hero_worn` | Once for each own hero on each map: the items it wears and holds, like `worn`, and the numbers of those in its hands. Not tried in the game yet, it can be less than all |
 | `morale` | Death penalty or bonus of a member of the party |
 | `casts` | Somebody begins to use a skill |
 | `recharges` | A skill of the party has been used and recharges |

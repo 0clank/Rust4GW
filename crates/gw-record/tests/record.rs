@@ -353,3 +353,32 @@ fn two_hits_a_tenth_of_a_second_apart_are_seen_as_two() {
     });
     assert_eq!(health, [100, 90, 70]);
 }
+
+/// The one without items is written after some tries, so that one can see it.
+#[test]
+fn what_heroes_wear_is_written_once_on_a_map() {
+    let item = |id, model| Item::new(ItemId(id), ModelId(model));
+    let monk = || Character::new().professions(Profession::Monk, None);
+    let dressed = monk().wears(vec![item(5, 300), item(6, 400)]);
+    let sim = Scenario::new(field())
+        .player(Character::new())
+        .hero(HeroId(7), dressed)
+        .hero(HeroId(4), monk())
+        .start();
+    let (mut recorder, paper) = start(&sim);
+    watch(&mut recorder, &sim, ms(10_000));
+    let worn = paper.find(|what| match what {
+        What::HeroWorn {
+            member,
+            weapon,
+            items,
+            ..
+        } => Some((
+            *member,
+            *weapon,
+            items.iter().map(|it| it.model).collect::<Vec<_>>(),
+        )),
+        _ => None,
+    });
+    assert_eq!(worn, [(1, Some(5), vec![300, 400]), (2, None, vec![])]);
+}

@@ -73,6 +73,14 @@ pub enum What {
     Worn {
         items: Vec<Worn>,
     },
+    /// What a hero wears and holds, as far as the game tells. `weapon` and `offhand` are the numbers of the items in its hands,
+    /// which can be missing in `items`.
+    HeroWorn {
+        member: usize,
+        weapon: Option<u32>,
+        offhand: Option<u32>,
+        items: Vec<Worn>,
+    },
     /// Points of the character in the titles that make skills or fights stronger. Without those at 0.
     Titles {
         points: BTreeMap<String, u32>,

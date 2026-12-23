@@ -6,8 +6,8 @@ use std::time::{Duration, Instant};
 use gw_core::{
     ActiveEffect, Agent, AgentId, AreaInfo, AttributeId, Bag, BagIndex, Build, Command, Completion,
     DialogAnswers, DialogWindow, Error, ExactDistrict, Explored, Factions, Game, Gold, HeroIndex,
-    Item, Maintained, MapEdges, MapId, MapSet, MapState, Member, ModelId, Party, Quest, Quote,
-    Result, Skill, SkillId, Skillbar, TitleId, Vanquish, Walkable, WalkableMark,
+    HeroItems, Item, Maintained, MapEdges, MapId, MapSet, MapState, Member, ModelId, Party, Quest,
+    Quote, Result, Skill, SkillId, Skillbar, TitleId, Vanquish, Walkable, WalkableMark,
 };
 use gw_memory::inject::{
     ClickedAnswers, CodeMemory, DialogHook, DialogMessages, Entry, Hook, HookAddresses,
@@ -334,6 +334,10 @@ impl<M: CodeMemory> Game for GameClient<M> {
 
     fn worn_items(&self) -> Result<Vec<Item>> {
         self.read_worn_items()
+    }
+
+    fn hero_items(&self, hero: HeroIndex) -> Result<HeroItems> {
+        self.read_hero_items(hero)
     }
 
     fn gold(&self) -> Result<Gold> {

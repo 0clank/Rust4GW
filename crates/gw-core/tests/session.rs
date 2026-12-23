@@ -163,6 +163,9 @@ impl Game for Clockwork {
     fn worn_items(&self) -> Result<Vec<Item>> {
         unused()
     }
+    fn hero_items(&self, _: HeroIndex) -> Result<HeroItems> {
+        unused()
+    }
     fn gold(&self) -> Result<Gold> {
         unused()
     }
