@@ -55,12 +55,21 @@ A bot file never holds personal choices, so it can be shared. The user settings 
 
 | Field | Needed | Meaning |
 |---|---|---|
-| `start` | yes | Outpost, by name or map ID |
+| `start` | yes | Outpost, by name or map ID. `"here"`: where the player stands, see below |
 | `mode` | no | `"hard"`, `"normal"`, or `"user"` (default) |
 | `title` | no | Title to show, such as `"norn"` or `"lightbringer"` |
 | `faction` | no | `"luxon"` or `"kurzick"`: hand in points before they reach the limit |
 | `gold` | no | Gold to carry, for example for a blessing |
 | `use` | no | Consumables, see below |
+
+#### `"start": "here"`
+
+For bots that work on any map. The bot begins where the player stands, in the mode that is set there, and leaves the player there
+at the end. It never travels, not even to clear the bags: with too few `free_slots` it does not begin.
+
+What needs an outpost is therefore a mistake in the file: a `mode` other than `"user"`, `faction`, `gold`, a `script`, the action
+`resign`, and any `party.team` but `"keep"`, which has to be written down. A `build` or a party `size` is only checked, not
+changed.
 
 ### `player`: what the character plays
 
@@ -153,6 +162,7 @@ New:
 | `do` | What it does | Keys |
 |---|---|---|
 | `clear` | Go to a point and kill the foes around it | `at`, `range` |
+| `sweep` | Search the whole map without a list of points, see below | `hunt` |
 | `blessing` | Take the blessing of a shrine | `at`, `faction` |
 | `check_vanquished` | The run fails if foes are left | |
 | `weapon` | Change weapon set | `set` |
@@ -172,6 +182,26 @@ Changed for bots, but not in campaign steps:
 | `wait_map` | `mission: true` | Waits for the mission, not for the outpost with the same ID. Put it right after the talk that enters the mission: if nothing happens, that talk is had again |
 
 A quest is a name such as `"MISSING_DAUGHTER"`, or an ID.
+
+### `sweep`
+
+```
+{"do": "sweep"}
+{"do": "sweep", "hunt": false, "chests": false}
+```
+
+The bot finds its way on the walkable ground of the map. It goes to the nearest ground that it has not seen until nothing is left.
+
+- `hunt: true` (default): foes that the compass shows are gone to first. Only in explorable areas. In hard mode it is done as soon
+  as the area is vanquished, and searches the map up to three times for the foes that are left. After that it fails.
+  In normal mode the game does not count foes, so it is done once the whole map was seen.
+- `hunt: false`: only foes that come close are fought, and the map is walked through more thoroughly. Also in towns.
+- The keys of `fight` count here too, such as `chests` and `loot`.
+- Ground that cannot be reached is tried again twice and then left. That is no failure.
+- After a wipe it waits for the shrine and goes on. It fails if that takes more than two minutes, and at the sixth wipe.
+- It fails after three hours, or when `max_duration` of the bot is over.
+
+It is not for campaign steps.
 
 ### `buy`
 

@@ -10,6 +10,8 @@ cargo run -p gw-tools -- dungeons
 cargo run -p gw-tools -- buyers
 ```
 
+The two in `auto` are written by hand: they search any map, and begin where the player stands.
+
 `routes` and `dungeons` make those in `titles` and `missions`, and `buyers` those in `utilities`. **The buyers spend your gold.**
 With `--check` they only say whether the files are up to date.
 
