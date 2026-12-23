@@ -221,3 +221,99 @@ fn slaves_with_a_scythe_fail_with_the_reason_if_none_come() {
     let error = run.error();
     assert!(error.contains("Destroy the Ungrateful Slaves"), "{error}");
 }
+
+// Missing Daughter. The quest, Aiko and the foes are those of Jade Brotherhood
+
+const DAUGHTER: &str = "missing_daughter";
+const INTENSITY: u32 = 2104;
+const EARTHQUAKE: u32 = 170;
+const DRAGONS_STOMP: u32 = 1086;
+const RIDE_THE_LIGHTNING: u32 = 836;
+const AFTERSHOCK: u32 = 174;
+const RITUAL_LORD: u32 = 1217;
+const EARTHBIND: u32 = 1252;
+const VITAL_WEAPON: u32 = 1267;
+
+/// Alone, no spell kills them.
+fn daughter(foes: u32) -> Scenario {
+    let spell = |id| {
+        SimSkill::damage(id, 90)
+            .activation(ms(3_000))
+            .around(range::AREA)
+    };
+    brotherhood(foes)
+        .player(a(Profession::Elementalist).energy(100))
+        .available(HeroId(19), a(Profession::Ranger))
+        .available(HeroId(25), a(Profession::Ritualist))
+        .available(HeroId(11), a(Profession::Paragon))
+        .knows(spell(EARTHQUAKE).recharge(ms(15_000)))
+        .knows(spell(DRAGONS_STOMP).recharge(ms(15_000)))
+        .knows(spell(RIDE_THE_LIGHTNING).activation(ms(1_000)).jumps())
+        .knows(spell(AFTERSHOCK).activation(ms(750)))
+        .knows(upkept(INTENSITY, 10, 10))
+        .knows(enchantment(RITUAL_LORD, 10, 1))
+        .knows(upkept(MANTRA_OF_RESOLVE, 50, 20))
+}
+
+/// The skills used by the player, who is number 0, or by a hero.
+fn by(sim: &Sim, number: u32) -> Vec<u32> {
+    let log = sim.log().into_iter();
+    let used = log.filter_map(|entry| match entry.what {
+        Happened::SkillUsed { by, skill, .. } => Some((by.0, skill.0)),
+        _ => None,
+    });
+    let used: Vec<_> = used.collect();
+    let me = used.iter().find(|(_, skill)| *skill == EARTHQUAKE);
+    let who = me.unwrap().0 + number;
+    let of_them = used.into_iter().filter(|(by, _)| *by == who);
+    of_them.map(|(_, skill)| skill).collect()
+}
+
+#[test]
+fn missing_daughter_is_killed_by_spells_one_right_after_the_other() {
+    let sim = play_farm(DAUGHTER, daughter(8));
+    assert_eq!(map_of(&sim), THE_MARKETPLACE);
+    assert_eq!((is_dead(&sim), gold(&sim)), (8, 80));
+    let mine = by(&sim, 0);
+    let expected = [
+        INTENSITY,
+        EARTHQUAKE,
+        INTENSITY,
+        DRAGONS_STOMP,
+        RIDE_THE_LIGHTNING,
+        AFTERSHOCK,
+    ];
+    assert!(mine.ends_with(&expected), "{mine:?}");
+    // 3 s each, and 0.75 s after a spell
+    let stomp = when_used(&sim, DRAGONS_STOMP)[0] - when_used(&sim, EARTHQUAKE)[0];
+    assert!(stomp < ms(4_000), "{stomp:?}");
+    // Pyre has used all six, and Xandra each one after Ritual Lord
+    assert_eq!(by(&sim, 1).len(), 6);
+    assert_eq!(
+        by(&sim, 2),
+        [RITUAL_LORD, EARTHBIND, RITUAL_LORD, VITAL_WEAPON]
+    );
+}
+
+#[test]
+fn missing_daughter_begins_with_seven_after_a_while() {
+    let sim = play_farm(DAUGHTER, daughter(7));
+    assert_eq!(is_dead(&sim), 7);
+}
+
+#[test]
+fn missing_daughter_fails_when_nobody_comes() {
+    let sim = daughter(0).start();
+    let run = play_on(&bot(DAUGHTER), &sim);
+    let error = run.error();
+    assert!(
+        error.contains("the Jade Brotherhood did not come"),
+        "{error}"
+    );
+    assert_eq!(map_of(&sim), THE_MARKETPLACE);
+}
+
+#[test]
+fn missing_daughter_ends_well_when_it_is_interrupted() {
+    ends_well_whenever(DAUGHTER, THE_MARKETPLACE, || daughter(8));
+}
