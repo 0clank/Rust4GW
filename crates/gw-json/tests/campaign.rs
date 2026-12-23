@@ -10,8 +10,7 @@ use std::path::{Path, PathBuf};
 use common::*;
 use gw_api::travel::Districts;
 use gw_core::*;
-use gw_json::teams::Teams;
-use gw_json::{Campaign, CampaignBot, CampaignChoices, ProgressFile, read_file};
+use gw_json::{Campaign, CampaignBot, CampaignChoices, Choices, ProgressFile, read_file};
 use gw_sim::*;
 
 // GWA2_ID_Maps.au3: ID_CAVALON, ID_ASPENWOOD_GATE_LUXON, ID_MOUNT_QINKAI
@@ -69,18 +68,27 @@ impl Folder {
     }
 
     fn bot_until(&self, last: Option<u32>) -> CampaignBot {
+        self.bot_with(CampaignChoices {
+            last,
+            ..self.choices()
+        })
+    }
+
+    fn bot_with(&self, choices: CampaignChoices) -> CampaignBot {
         let files = std::fs::read_dir(self.0.join("campaign")).unwrap();
         let mut campaigns = Campaign::all_of(files.map(|file| file.unwrap().path()));
-        let choices = CampaignChoices {
+        CampaignBot::new(campaigns.remove(0), choices, june()).unwrap()
+    }
+
+    fn choices(&self) -> CampaignChoices {
+        CampaignChoices {
+            user: Choices::new(Districts::Europe, Difficulty::Normal),
             character: WHO.into(),
             side: None,
-            last,
-            districts: Districts::Europe,
-            teams: Teams::default(),
+            last: None,
             progress: self.progress(),
             local_time: || "2026-12-23 20:15".into(),
-        };
-        CampaignBot::new(campaigns.remove(0), choices, june()).unwrap()
+        }
     }
 }
 
@@ -446,11 +454,10 @@ fn mistakes_in_the_files_are_all_found_before_the_run() {
     let files = ["0001_EotN_All_First", "0002_EotN_All_Second"].map(|name| folder.step(name));
     let campaign = Campaign::all_of(files).remove(0);
     let choices = CampaignChoices {
+        user: Choices::new(Districts::Any, Difficulty::Normal),
         character: WHO.into(),
         side: None,
         last: None,
-        districts: Districts::Any,
-        teams: Teams::default(),
         progress: folder.progress(),
         local_time: String::new,
     };
@@ -481,16 +488,81 @@ fn the_steps_of_the_original_say_what_they_still_miss() {
         .map(|(reason, times)| (reason.trim_start_matches("not built yet: "), *times))
         .collect();
     let expected = [
-        ("picking up items", 6),
         ("the action \"bear\"", 4),
         ("the action \"blast\"", 4),
-        ("the action \"drop\"", 2),
         ("the action \"golem_bomb\"", 1),
         ("the action \"keg_boss\"", 1),
-        ("the action \"loot\"", 1),
         ("the action \"skill\"", 1),
-        ("the action \"use\"", 12),
     ];
     assert_eq!(missing, expected);
-    assert_eq!(complete, 22);
+    assert_eq!(complete, 26);
+}
+
+// GWA2_ID.au3: CHESTS_ARRAY
+const CHEST: u32 = 8141;
+const KEY: ModelId = ModelId(123);
+
+#[test]
+fn uses_what_stands_at_a_point_and_carries_things() {
+    let actions = [
+        EXIT,
+        r#"{"do": "use", "note": "Lever", "at": [900, 900]}"#,
+        r#"{"do": "loot", "model": 123, "seconds": 5}"#,
+        r#"{"do": "drop"}"#,
+        r#"{"do": "use", "note": "Nothing there", "at": [2500, 500], "optional": true}"#,
+    ];
+    let folder = Folder::new("use", &[("0001_EotN_All_First", &actions)]);
+    let field = field()
+        .chest(at(900.0, 900.0), CHEST, [])
+        .item(at(1_500.0, 500.0), Stuff::new(KEY).bundle());
+    let sim = scenario(field).start();
+    let played = play(&folder.bot(), &sim);
+    assert_eq!(played.result, Ok(()));
+    assert_eq!(played.numbers(), [1, 2, 3, 4, 5]);
+    assert_eq!(count(&sim, |c| matches!(c, Command::GoToObject(_))), 1);
+    assert_eq!(count(&sim, |c| *c == Command::DropBundle), 1);
+    let on_ground = sim.world(|world| world.items_on_ground());
+    assert_eq!(on_ground[0].model, KEY);
+}
+
+#[test]
+fn an_item_that_does_not_drop_fails_the_step_but_not_a_way() {
+    let way = r#"{"do": "route", "points": [[1500, 500], [2100, 500]], "loot": 123}"#;
+    let item = r#"{"do": "loot", "model": 123, "seconds": 5}"#;
+    let folder = Folder::new("loot", &[("0001_EotN_All_First", &[EXIT, way, item])]);
+    let field = field().item(at(2_100.0, 500.0), Stuff::new(KEY));
+    let sim = scenario(field).start();
+    let played = play(&folder.bot(), &sim);
+    // The way has taken the only one, at each of the three tries
+    assert_eq!(sim.world(|world| world.carried(KEY)), 3);
+    assert!(played.error().contains("action 3 (loot)"));
+    assert_eq!(played.warnings_with("action 2"), 0);
+}
+
+#[test]
+fn steps_pick_up_what_foes_drop_and_leave_chests_closed() {
+    let folder = Folder::new("drops", &[("0001_EotN_All_First", &[EXIT, ROUTE])]);
+    let field = field()
+        .foe(Foe::at(1_500.0, 500.0).drops(Stuff::gold(20)))
+        .chest(at(1_500.0, 700.0), CHEST, [Stuff::gold(10)]);
+    let sim = scenario(field).carries(Stuff::lockpicks(1)).start();
+    assert_eq!(play(&folder.bot(), &sim).result, Ok(()));
+    assert_eq!(sim.world(|world| world.gold().carried), 20);
+}
+
+#[test]
+fn a_summoning_stone_is_used_once_in_each_area_if_the_user_permits_it() {
+    let folder = Folder::new("stone", &[("0001_EotN_All_First", &[EXIT, ROUTE, BACK])]);
+    // GWA2_ID_Items.au3 and GWA2_ID_Skills.au3
+    let stones = Stuff::new(ModelId(30209))
+        .stack(3)
+        .effect(SkillId(2886), ms(1_000));
+    for (is_allowed, left) in [(false, 3), (true, 2)] {
+        std::fs::remove_dir_all(folder.0.join("conf")).ok();
+        let sim = scenario(field()).carries(stones.clone()).start();
+        let mut choices = folder.choices();
+        choices.user.allowed.summoning_stone = is_allowed;
+        assert_eq!(play(&folder.bot_with(choices), &sim).result, Ok(()));
+        assert_eq!(sim.world(|world| world.carried(ModelId(30209))), left);
+    }
 }

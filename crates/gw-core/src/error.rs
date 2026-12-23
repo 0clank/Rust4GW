@@ -30,6 +30,9 @@ pub enum Error {
     /// The player is dead and nobody left can revive.
     #[error("the party was wiped")]
     PartyWiped,
+    /// The bot does not begin, for the reason given: the user has to do something first, and another try would end the same.
+    #[error("{0}")]
+    Refused(String),
     /// The bot cannot go on, for the reason given.
     #[error("{0}")]
     Failed(String),

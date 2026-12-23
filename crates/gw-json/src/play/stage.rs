@@ -3,17 +3,19 @@
 use std::collections::HashSet;
 use std::time::Duration;
 
+use gw_api::consumables::Consumables;
 use gw_api::travel::Districts;
 use gw_core::{DialogId, Error, Instance, MapId, MapState, ModelId, Result, Session};
-use gw_engine::Walker;
 use gw_engine::cinematics::wait_loaded;
+use gw_engine::{Looter, Walker};
 
 use super::party::{PartyPlan, Places};
 use super::{READ_LIMIT, read};
 use crate::format::{Action, Fight};
+use crate::setup::keep_up;
 
 /// Where a run is, and what it has found out about the map.
-pub(super) struct Stage<'a> {
+pub(crate) struct Stage<'a> {
     pub session: &'a Session<'a>,
     pub districts: Districts,
     /// The last outpost the player was in: resigning leads there.
@@ -26,10 +28,19 @@ pub(super) struct Stage<'a> {
     /// `None` for a bot.
     pub step: Option<StepStage<'a>>,
     walker: Option<(MapState, Walker)>,
+    /// Here while there is no walker, which has it otherwise.
+    looter: Option<Looter>,
+    consumables: Consumables,
+}
+
+/// What picks up and uses items in a run.
+pub(crate) struct Supplies {
+    pub looter: Looter,
+    pub consumables: Consumables,
 }
 
 /// What is only there in a campaign step.
-pub(super) struct StepStage<'a> {
+pub(crate) struct StepStage<'a> {
     /// Set up in every outpost.
     pub team: &'a PartyPlan,
     /// Talks that have worked: a step that starts over finds them done.
@@ -41,7 +52,7 @@ pub(super) struct StepStage<'a> {
 /// A talk, wherever it is in a file.
 // CampaignStory.au3: CampaignStoryTalkKey
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub(super) struct TalkKey {
+pub(crate) struct TalkKey {
     pub map: MapId,
     pub model: Option<ModelId>,
     pub at: Option<(u32, u32)>,
@@ -49,7 +60,12 @@ pub(super) struct TalkKey {
 }
 
 impl<'a> Stage<'a> {
-    pub fn new(session: &'a Session<'a>, districts: Districts, outpost: MapId) -> Self {
+    pub fn new(
+        session: &'a Session<'a>,
+        districts: Districts,
+        outpost: MapId,
+        supplies: Supplies,
+    ) -> Self {
         Self {
             session,
             districts,
@@ -59,6 +75,8 @@ impl<'a> Stage<'a> {
             limit: None,
             step: None,
             walker: None,
+            looter: Some(supplies.looter),
+            consumables: supplies.consumables,
         }
     }
 
@@ -67,7 +85,17 @@ impl<'a> Stage<'a> {
     pub fn walker(&mut self) -> Result<&mut Walker> {
         let map = self.loaded_map()?;
         if !self.walker.as_ref().is_some_and(|(of, _)| *of == map) {
-            self.walker = Some((map, Walker::start(self.session)?));
+            self.forget_map();
+            let mut walker = Walker::start(self.session)?;
+            if let Some(looter) = self.looter.take() {
+                walker.set_looter(looter);
+            }
+            self.walker = Some((map, walker));
+            // Once on each map. A bot looks at its consumables before each action
+            // CampaignStory.au3: CampaignStoryEnterMap
+            if self.step.is_some() {
+                self.keep_up()?;
+            }
         }
         let walker = self.walker.as_mut().map(|(_, walker)| walker);
         walker.ok_or(Error::NotLoaded)
@@ -85,7 +113,32 @@ impl<'a> Stage<'a> {
 
     /// The player has left the map. Exits and doors may be open when it comes back.
     pub fn forget_map(&mut self) {
-        self.walker = None;
+        if let Some((_, mut walker)) = self.walker.take() {
+            self.looter = walker.take_looter();
+        }
+    }
+
+    /// Uses the consumables that are due.
+    pub fn keep_up(&mut self) -> Result<()> {
+        keep_up(&mut self.consumables, self.session)
+    }
+
+    /// The one of the run, wherever it is.
+    pub fn looter(&mut self) -> Option<&mut Looter> {
+        match &mut self.walker {
+            Some((_, walker)) => walker.looter(),
+            None => self.looter.as_mut(),
+        }
+    }
+
+    /// From now on, items and chests are treated as an action wants it.
+    pub fn set_looting(&mut self, fight: &Fight) {
+        // CampaignStory.au3: CampaignStoryGoTo picks up items, but leaves chests closed
+        let has_chests = fight.chests && self.step.is_none();
+        if let Some(looter) = self.looter() {
+            looter.loot = fight.loot;
+            looter.chests = has_chests;
+        }
     }
 
     /// The party was wiped, and the player was not seen alive any more.

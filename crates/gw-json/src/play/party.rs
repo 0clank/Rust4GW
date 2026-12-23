@@ -20,7 +20,7 @@ pub(crate) struct PartyPlan {
 
 /// Where the heroes really are that a bot names by their place in its file.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Places {
+pub struct Places {
     /// One for each hero of the bot, `None` if it did not join. Without a list the bot means the party as it is.
     of_bot: Option<Vec<Option<HeroIndex>>>,
 }
@@ -71,7 +71,7 @@ impl PartyPlan {
         named.or_else(any).map(Some).ok_or_else(|| {
             let wanted = self.player.iter().filter_map(|one| one.profession);
             let wanted: Vec<_> = wanted.map(Profession::name).collect();
-            Error::Failed(format!(
+            Error::Refused(format!(
                 "this bot does not support the profession of the character, {}. It supports: {}",
                 is.name(),
                 wanted.join(", ")

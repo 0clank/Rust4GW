@@ -7,16 +7,19 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use gw_api::travel::Districts;
+use gw_api::consumables::{Consumables, Need};
+use gw_api::inventory::ALL_BAGS;
 use gw_core::{Command, Error, Profession, Result, Session};
+use gw_engine::Looter;
 
 use crate::check::{File, read_file};
 use crate::format::{Content, Faction, Step};
 use crate::mistake::Mistake;
 use crate::play::party::PartyPlan;
+use crate::play::stage::Supplies;
 use crate::play::step::StepPlayer;
 use crate::progress::{self, Progress, ProgressFile};
-use crate::teams::Teams;
+use crate::setup::Choices;
 
 /// A step file, with what its name says.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -42,14 +45,13 @@ pub struct Campaign {
 /// Who plays, and how. The name of the character is only used for its progress.
 #[derive(Clone, Debug)]
 pub struct CampaignChoices {
+    /// Steps have no teams of their own, and are always played in normal mode.
+    pub user: Choices,
     /// As the game has it.
     pub character: String,
     pub side: Option<Faction>,
     /// The campaign is stopped after this index.
     pub last: Option<u32>,
-    pub districts: Districts,
-    /// The user's own teams, as steps have none.
-    pub teams: Teams,
     pub progress: ProgressFile,
     /// The time to be noted for a step that is done: `2026-12-23 20:15`.
     pub local_time: fn() -> String,
@@ -217,7 +219,7 @@ impl CampaignBot {
         if !mistakes.is_empty() {
             return Err(mistakes);
         }
-        let party = PartyPlan::of_user(choices.teams.clone());
+        let party = PartyPlan::of_user(choices.user.teams.clone());
         Ok(Self {
             campaign,
             files,
@@ -276,7 +278,7 @@ impl gw_core::Bot for CampaignBot {
     // RecordedBots.au3: CampaignPlay
     fn run(&self, session: &Session) -> Result<()> {
         if let Some(last) = self.choices.last.filter(|last| *last < self.start) {
-            return Err(Error::Failed(format!(
+            return Err(Error::Refused(format!(
                 "the step to stop after, {last}, comes before the one to go on with, {}",
                 self.start
             )));
@@ -288,10 +290,20 @@ impl gw_core::Bot for CampaignBot {
         self.check_built(session, &left)?;
 
         watch_dialogs(session)?;
-        let mut player = StepPlayer::new(session, self.choices.districts, &self.party);
+        let user = &self.choices.user;
+        let mut consumables = Consumables::new(ALL_BAGS);
+        // CampaignStory.au3: CampaignStoryEnterMap
+        if user.allowed.summoning_stone {
+            consumables = consumables.summoning_stone(Need::Allowed);
+        }
+        let supplies = Supplies {
+            looter: Looter::new(user.loot.clone()),
+            consumables,
+        };
+        let mut player = StepPlayer::new(session, user.districts, &self.party, supplies);
         for (step, file, content) in left {
             if !file.not_built_yet().is_empty() {
-                return Err(Error::Failed(format!(
+                return Err(Error::Refused(format!(
                     "the campaign cannot go on: step {} is not built yet. Play it by hand, then choose the next one",
                     step.label()
                 )));
@@ -312,6 +324,9 @@ impl gw_core::Bot for CampaignBot {
                 .play(content, from, &save)
                 .map_err(|error| match error {
                     Error::Stopped | Error::GameClosed => error,
+                    Error::Refused(why) => {
+                        Error::Refused(format!("step {} failed: {why}", step.label()))
+                    }
                     error => Error::Failed(format!("step {} failed: {error}", step.label())),
                 })?;
             let next = self.next_index(step.index).to_string();
@@ -355,7 +370,7 @@ impl CampaignBot {
             .first()
             .is_some_and(|(first, ..)| first.path == step.path)
         {
-            return Err(Error::Failed(format!(
+            return Err(Error::Refused(format!(
                 "step {} is not built yet. Play it by hand, then choose the next one",
                 step.label()
             )));

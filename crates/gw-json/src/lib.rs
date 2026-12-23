@@ -12,6 +12,7 @@ pub mod loot;
 mod mistake;
 mod play;
 pub mod progress;
+pub mod setup;
 pub mod teams;
 pub mod template;
 #[cfg(test)]
@@ -21,5 +22,7 @@ pub use campaign::{Campaign, CampaignBot, CampaignChoices, StepFile};
 pub use check::{File, read_file, read_text};
 pub use format::{Action, ActionKind, Bot, Content, Fight, Step};
 pub use mistake::Mistake;
-pub use play::{Choices, JsonBot};
+pub use play::JsonBot;
+pub use play::party::Places;
 pub use progress::{Progress, ProgressFile};
+pub use setup::{Allowed, Choices, Setup};

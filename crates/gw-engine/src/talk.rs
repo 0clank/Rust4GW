@@ -50,7 +50,7 @@ const TALKS_FOR_BUNDLE: u32 = 6;
 const APPROACH: f32 = 600.0;
 /// This far from the point is close enough to do something there.
 // CampaignStory.au3: CAMPAIGN_STORY_FIND_RANGE
-const REACHED: f32 = 1_200.0;
+pub(crate) const REACHED: f32 = 1_200.0;
 /// Time for the quest log to change.
 const LOG_LIMIT: Duration = Duration::from_secs(3);
 // CampaignStory.au3: CampaignStoryTalkQuest
@@ -83,7 +83,7 @@ impl Walker {
             && watch.me()?.position.distance_to(at) > APPROACH
         {
             // NPCs far away cannot be seen
-            self.reach(watch, at)?;
+            self.reach(watch, at, true)?;
         }
         let wants_bundle = talk.expect == Some(Expect::Bundle);
         let mut tried = HashSet::new();
@@ -242,8 +242,12 @@ impl Walker {
 
     /// Goes to a point to do something there. Fails if the player is still too far away for that.
     // CampaignStory.au3: CampaignStoryReach
-    fn reach(&mut self, watch: &Watch, to: Position) -> watch::Result<()> {
-        match self.go(watch, to, &GoOptions::default()) {
+    pub(crate) fn reach(&mut self, watch: &Watch, to: Position, fight: bool) -> watch::Result<()> {
+        let options = GoOptions {
+            fight,
+            ..GoOptions::default()
+        };
+        match self.go(watch, to, &options) {
             Ok(_) | Err(Halt::Error(Error::Failed(_) | Error::PartyWiped)) => {}
             Err(halt) => return Err(halt),
         }
@@ -263,7 +267,7 @@ impl Walker {
         let gone = || Error::Failed("the NPC is gone".into());
         let agent = watch.read(|| session.agent(npc))?.ok_or_else(gone)?;
         if watch.me()?.distance_to(&agent) >= APPROACH {
-            self.reach(watch, agent.position)?;
+            self.reach(watch, agent.position, true)?;
         }
         let result = go_to_npc(session, npc);
         watch.check_map_only()?;
