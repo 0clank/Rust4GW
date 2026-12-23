@@ -274,8 +274,8 @@ For phase 4:
 - Follower: whether header 0x33 follows a player, also around walls, and whether other players of the party are seen outside.
 - LDOA: `/bonus` and its weapons, the dialogs of the first quests, all routes, and whether fleeing at low health is fast enough.
 - **Talking in campaign runs crashed the game** (2026-12-23), because the scan found the wrong function for the text of dialogs.
-  Corrected with decision 121, not yet tried in the game: does a campaign run get past its first talk? Restart Guild Wars before,
-  because a game that the old version has changed still crashes at any NPC.
+  Corrected with decision 121. The user tried it in the game on 674fe6f: "Seems to work". A game that an older version has changed
+  has to be restarted once, or it still crashes at any NPC.
 - Python bots on the user's PC: Minotaurs started, stopped and played to the end on the simulated game, without the window.
   Starting one from the window is still to be tried.
 - Keiran: equipping the bow, the two dialogs, finding Miku and moving behind her.
