@@ -161,7 +161,15 @@ pub(crate) fn is_consumable(model: ModelId) -> bool {
 pub(crate) fn describe(item: &Item) -> String {
     let model = item.model;
     let name = weapon_name(item).or_else(|| ITEMS.names(model).next());
-    let name = name.map_or_else(|| "unknown item".into(), str::to_lowercase);
+    let name = if ITEMS.id("DYES") == Some(model) {
+        // Its rarity can be white, which without the colour reads like a white dye
+        dye_name(item).map_or_else(
+            || format!("dye with colour {}", item.dye),
+            |colour| format!("{} dye", colour.to_lowercase()),
+        )
+    } else {
+        name.map_or_else(|| "unknown item".into(), str::to_lowercase)
+    };
     let rarity = rarity_name(item).unwrap_or("no rarity");
     format!("{name}, {rarity}, model {}", model.0)
 }
@@ -261,6 +269,17 @@ mod tests {
             // With only another one ticked
             assert!(!rules(&["Miniatures"]).wants(&item(name), 0), "{name}");
         }
+    }
+
+    #[test]
+    fn a_dye_is_described_with_its_colour() {
+        let mut dye = item("DYES");
+        dye.rarity = Some(WHITE);
+        // GWA2_ID_Items.au3: ID_BLUE_DYE
+        dye.dye = 2;
+        assert_eq!(describe(&dye), "blue dye, White, model 146");
+        dye.dye = 99;
+        assert_eq!(describe(&dye), "dye with colour 99, White, model 146");
     }
 
     #[test]
