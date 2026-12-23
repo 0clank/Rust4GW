@@ -9,8 +9,8 @@ Of this list, only the vanquish of Ferndale has been played in the game with the
 | | Files |
 |---|---|
 | JSON, ported | 20 |
-| Script, ported | 49 |
-| Script, open | 14 |
+| Script, ported | 50 |
+| Script, open | 13 |
 | Part of the program, ported | 3 |
 | Part of the program, open | 1 |
 | Obsolete | 14 |
@@ -65,7 +65,7 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 | Corsairs | Corsairs in the mission Moddok Crevice | script | yes | yes | - | ported |
 | Skrees | Skrees in Forum Highlands: spears, feathers | script | yes | yes | - | ported |
 | Lightbringer-Sunspear | Both titles, with a junundu | script | yes | yes | - | ported, as `lightbringer_sunspear` |
-| FoWTowerOfCourage | Obsidian shards in one part of the Fissure of Woe. Pantheon week | script | yes | yes | E H P A | small |
+| FoWTowerOfCourage | Obsidian shards in one part of the Fissure of Woe. Pantheon week | script | yes | yes | - | ported, in `bots/missions` as `fow_tower_of_courage`, next to the other bots of the Fissure. Free in a Pantheon week, or with a scroll as a variant. The other outpost is a variant too |
 | CoF | Cathedral of Flames: bones, relics. Has a second, own build as assassin | script | yes | yes | - | ported with both builds, as `cathedral_of_flames` |
 | SpiritSlaves | Spirit slaves in the Shattered Ravines: dust, bones | script | yes | yes | - | ported |
 | Zodiac | Zodiac weapons in Urgoz' Warren | script | yes | yes | A: a new command in the injected code, and using a scroll | medium |
