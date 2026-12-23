@@ -4,12 +4,14 @@ use std::collections::HashSet;
 use std::time::Duration;
 
 use gw_core::{
-    AgentId, Command, Error, Instance, MapState, Position, Result, Session, WalkableMark, range,
+    Agent, AgentId, AgentKind, Command, Error, Instance, MapState, ModelId, Position, Result,
+    Session, WalkableMark, range,
 };
 
 use crate::Ended;
 use crate::combat::{FightOptions, Fighter};
-use crate::pathing::{EXIT_RADIUS, Search, WalkMap, Waypoint};
+use crate::loot::{CHEST_RANGE, Looter, Place, item_of};
+use crate::pathing::{CellId, EXIT_RADIUS, Search, WalkMap, Waypoint};
 use crate::stuck::get_unstuck;
 use crate::survival::is_wiped;
 use crate::targets::foes_around;
@@ -62,6 +64,12 @@ const FIGHT: FightOptions = FightOptions {
 const CLOSE: f32 = 600.0;
 /// This close to a waypoint is there.
 const PRECISION: f32 = 150.0;
+/// Longest way to a chest.
+// AutoSweep.au3: AUTO_SWEEP_CHEST_WALK
+const CHEST_WALK: f32 = 1.5 * CHEST_RANGE;
+/// An item this close is picked up without going there first.
+// CampaignStory.au3: CampaignStoryLoot
+const ITEM_REACH: f32 = 400.0;
 const MOST_WIPES: u32 = 5;
 const REVIVE_LIMIT: Duration = Duration::from_secs(120);
 /// Without getting on for this long, the player steps aside, and after so many times it is stuck.
@@ -124,8 +132,35 @@ impl Walker {
     /// if that takes longer than two minutes, or at the sixth wipe on this map. Fails too if there is no way.
     // CampaignStory.au3: CampaignStoryGoTo
     pub fn go_to(&mut self, session: &Session, to: Position, options: &GoOptions) -> Result<Ended> {
+        self.go(session, to, options, None)
+    }
+
+    /// The same, and also picks up items after each fight and opens the chests close to the way that it can walk to. Without
+    /// [`GoOptions::fight`] it does neither.
+    // CampaignStory.au3: CampaignStoryGoTo picks up items, but opens no chests. That is from AutoSweep.au3: AutoSweepRun
+    pub fn go_to_and_loot(
+        &mut self,
+        session: &Session,
+        to: Position,
+        options: &GoOptions,
+        looter: &mut Looter,
+    ) -> Result<Ended> {
+        self.go(session, to, options, Some(looter))
+    }
+
+    fn go(
+        &mut self,
+        session: &Session,
+        to: Position,
+        options: &GoOptions,
+        looter: Option<&mut Looter>,
+    ) -> Result<Ended> {
+        let mut looter = looter.filter(|_| options.fight);
         finish((|| {
             let watch = Watch::start(session)?;
+            if let Some(looter) = looter.as_deref_mut() {
+                looter.enter(&watch)?;
+            }
             let map = watch.read(|| session.map())?;
             if (map.id, map.instance) != (self.map.id, self.map.instance) {
                 return Ok(Ended::MapChanged);
@@ -140,11 +175,19 @@ impl Walker {
                     .ground
                     .nearest_walkable(me.position, Some(me.plane), NEAR);
                 let search = from.map(|cell| self.ground.search_from(cell));
-                if options.fight && self.fight(&watch, search.as_ref())? {
+                if options.fight && self.fight(&watch, search.as_ref(), looter.as_deref_mut())? {
+                    continue;
+                }
+                if let (Some(search), Some(looter)) = (&search, looter.as_deref_mut())
+                    && self.open_chest(&watch, search, looter)?
+                {
                     continue;
                 }
                 let walked = match &search {
-                    Some(search) => self.walk(&watch, search, to, options.fight)?,
+                    Some(search) => {
+                        let looter = looter.as_deref_mut();
+                        self.walk(&watch, search, to, options.fight, looter)?
+                    }
                     None => {
                         step_off(&watch, me.position, &mut around)?;
                         Walked::Stuck
@@ -175,6 +218,7 @@ impl Walker {
         search: &Search,
         to: Position,
         fight: bool,
+        looter: Option<&mut Looter>,
     ) -> watch::Result<Walked> {
         // Places near an exit are not walked to, so the nearest one can be further away
         let far = ((EXIT_RADIUS as f32 + 200.0) / self.ground.square_size()).ceil() as u32;
@@ -194,12 +238,22 @@ impl Walker {
         }
         let Some(target) = target else {
             // A door may be about to open
-            self.wait(watch, search)?;
+            self.wait(watch, search, looter)?;
             return Ok(Walked::Stuck);
         };
-        let way = self.ground.way_to(search, target);
-        for waypoint in way {
-            match self.walk_leg(watch, search, waypoint, fight)? {
+        self.walk_way(watch, search, target, fight, looter)
+    }
+
+    fn walk_way(
+        &mut self,
+        watch: &Watch,
+        search: &Search,
+        target: CellId,
+        fight: bool,
+        mut looter: Option<&mut Looter>,
+    ) -> watch::Result<Walked> {
+        for waypoint in self.ground.way_to(search, target) {
+            match self.walk_leg(watch, search, waypoint, fight, looter.as_deref_mut())? {
                 Walked::Arrived => {}
                 walked => return Ok(walked),
             }
@@ -235,6 +289,7 @@ impl Walker {
         search: &Search,
         waypoint: Waypoint,
         fight: bool,
+        mut looter: Option<&mut Looter>,
     ) -> watch::Result<Walked> {
         let session = watch.session;
         let to = waypoint.position;
@@ -258,7 +313,13 @@ impl Walker {
             let now = session.now();
             if fight && now.saturating_sub(looked_at) >= LOOK_PAUSE {
                 looked_at = now;
-                if self.has_foes(&watch.look()?, Some(search)) {
+                let view = watch.look()?;
+                if self.has_foes(&view, Some(search)) {
+                    return Ok(Walked::Interrupted);
+                }
+                if let Some(looter) = looter.as_deref_mut()
+                    && self.find_chest(watch, search, &view, looter)?.is_some()
+                {
                     return Ok(Walked::Interrupted);
                 }
             }
@@ -286,7 +347,7 @@ impl Walker {
 
     /// A place 300 to 700 away, not at a wall if there is another. Somewhere 400 away if the ground is not known there.
     // AutoSweep.au3: AutoSweepSidestep
-    fn beside(&self, session: &Session, me: &gw_core::Agent) -> Position {
+    fn beside(&self, session: &Session, me: &Agent) -> Position {
         let ground = &self.ground;
         let start = ground.nearest_walkable(me.position, Some(me.plane), 2);
         let mut places = start.map_or_else(Vec::new, |start| ground.cells_within(start, 6, 700.0));
@@ -345,24 +406,34 @@ impl Walker {
                 return false;
             }
             let is_close = foe.plane == me.plane && foe.distance_to(me) < CLOSE;
-            is_close
-                || search.is_some_and(|search| {
-                    let cell = self
-                        .ground
-                        .nearest_walkable(foe.position, Some(foe.plane), 3);
-                    cell.is_some_and(|cell| search.is_reached(cell))
-                })
+            is_close || search.is_some_and(|search| self.cell_near(search, foe).is_some())
         })
     }
 
     /// Fights until no foe is left that can be reached. False if there was none.
     // AutoSweep.au3: AutoSweepFight and AutoSweepFightOver
-    fn fight(&mut self, watch: &Watch, search: Option<&Search>) -> watch::Result<bool> {
+    fn fight(
+        &mut self,
+        watch: &Watch,
+        search: Option<&Search>,
+        looter: Option<&mut Looter>,
+    ) -> watch::Result<bool> {
         if !self.has_foes(&watch.look()?, search) {
             return Ok(false);
         }
         let is_over = |view: &View| !self.has_foes(view, search);
-        let fought = Fighter::new(watch, &FIGHT).until(&is_over).kill_foes(None);
+        let mut fighter = Fighter::new(watch, &FIGHT).until(&is_over);
+        let fought = match looter {
+            Some(looter) => {
+                let place = Place {
+                    range: FIGHT.range,
+                    has_foes: &|view| self.has_foes(view, search),
+                    is_reached: &|me, item| self.can_pick_up(search, me, item),
+                };
+                looter.fight_at(&mut fighter, watch, &place, None)
+            }
+            None => fighter.kill_foes(None),
+        };
         match fought {
             Ok(Ended::TimeLimit) => {
                 let view = watch.look()?;
@@ -380,6 +451,145 @@ impl Walker {
             Err(halt) => return Err(halt),
         }
         Ok(true)
+    }
+
+    /// Whether the player can walk to an item, and in a straight line without leaving the map.
+    // AutoSweep.au3: AutoSweepShouldPickItem and AutoSweepCanReach
+    fn can_pick_up(&self, search: Option<&Search>, me: &Agent, item: &Agent) -> bool {
+        search.is_some_and(|search| self.cell_near(search, item).is_some())
+            && !self.leads_past_exit(me.position, item.position)
+    }
+
+    /// The square of an agent, if the search has a way to it.
+    // AutoSweep.au3: AutoSweepAgentCell, called with 3
+    fn cell_near(&self, search: &Search, agent: &Agent) -> Option<CellId> {
+        let cell = self
+            .ground
+            .nearest_walkable(agent.position, Some(agent.plane), 3);
+        cell.filter(|&cell| search.is_reached(cell))
+    }
+
+    // Utils-Pathing.au3: PathingSegmentNearExit
+    fn leads_past_exit(&self, from: Position, to: Position) -> bool {
+        let (x, y) = (to.x - from.x, to.y - from.y);
+        let squared_length = x * x + y * y;
+        self.ground.closed_exits().iter().any(|exit| {
+            let part = if squared_length > 0.0 {
+                let along = (exit.x - from.x) * x + (exit.y - from.y) * y;
+                (along / squared_length).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            let nearest = Position::new(from.x + x * part, from.y + y * part);
+            exit.distance_to(nearest) < EXIT_RADIUS as f32
+        })
+    }
+
+    /// The chest with the shortest way to it.
+    // AutoSweep.au3: AutoSweepChestTarget
+    fn find_chest(
+        &self,
+        watch: &Watch,
+        search: &Search,
+        view: &View,
+        looter: &mut Looter,
+    ) -> watch::Result<Option<(Agent, CellId)>> {
+        if self.map.instance != Instance::Explorable {
+            return Ok(None);
+        }
+        let way = |chest: &Agent| {
+            let cell = self.cell_near(search, chest)?;
+            let length = search.steps_to(cell)? as f32 * self.ground.square_size();
+            // The last steps are in a straight line
+            let is_good = length <= CHEST_WALK
+                && !self.leads_past_exit(self.ground.center(cell), chest.position);
+            is_good.then_some(length)
+        };
+        let chest = looter.find_chest(watch, view, way)?;
+        Ok(chest.and_then(|chest| {
+            let cell = self.cell_near(search, &chest)?;
+            Some((chest, cell))
+        }))
+    }
+
+    /// Goes to a chest and opens it. False if there is none. When foes come, it is found again after the fight.
+    // AutoSweep.au3: AutoSweepOpenChest
+    fn open_chest(
+        &mut self,
+        watch: &Watch,
+        search: &Search,
+        looter: &mut Looter,
+    ) -> watch::Result<bool> {
+        let Some((chest, cell)) = self.find_chest(watch, search, &watch.look()?, looter)? else {
+            return Ok(false);
+        };
+        watch.session.info(format!(
+            "Going to a chest at {:.0}, {:.0}",
+            chest.position.x, chest.position.y
+        ));
+        match self.walk_way(watch, search, cell, true, None)? {
+            Walked::Arrived => {
+                // Here it stands somewhere else
+                let me = watch.me()?;
+                let from = self
+                    .ground
+                    .nearest_walkable(me.position, Some(me.plane), NEAR);
+                let search = from.map(|cell| self.ground.search_from(cell));
+                let place = Place {
+                    range: FIGHT.range,
+                    has_foes: &|view| self.has_foes(view, search.as_ref()),
+                    is_reached: &|me, item| self.can_pick_up(search.as_ref(), me, item),
+                };
+                looter.open_chest(watch, &chest, &place)?;
+            }
+            Walked::Stuck => looter.chest_failed(watch.session, chest.id),
+            Walked::Interrupted => {}
+        }
+        Ok(true)
+    }
+
+    /// Picks up an item of this kind, whether the user wants it or not. Waits for it, and goes there if it is far away.
+    ///
+    /// Fails with [`Error::Timeout`] if none was picked up in time.
+    // CampaignStory.au3: CampaignStoryLoot and CampaignStoryFindItem
+    pub fn pick_up_model(
+        &mut self,
+        session: &Session,
+        model: ModelId,
+        limit: Duration,
+        options: &GoOptions,
+    ) -> Result<Ended> {
+        let start = session.now();
+        finish((|| {
+            loop {
+                let watch = Watch::start(session)?;
+                if watch.map != self.map.id {
+                    return Ok(Ended::MapChanged);
+                }
+                if let Some(item) = find_model(&watch, model)? {
+                    if watch.me()?.distance_to(&item) > ITEM_REACH {
+                        match self.go_to(session, item.position, options) {
+                            Ok(Ended::MapChanged) => return Ok(Ended::MapChanged),
+                            // It is tried from here
+                            Ok(_) | Err(Error::Failed(_)) => {}
+                            Err(error) => return Err(error.into()),
+                        }
+                    }
+                    if ask_for(&watch, item.id)? {
+                        session.info("Picked up the item");
+                        return Ok(Ended::Done);
+                    }
+                }
+                session.sleep(Duration::from_millis(300))?;
+                if session.now().saturating_sub(start) >= limit {
+                    return Err(Error::Timeout {
+                        what: format!("picking up an item of model {}", model.0),
+                        limit,
+                    }
+                    .into());
+                }
+            }
+        })())
     }
 
     /// Heroes can revive the player. After a wipe, the party comes back at a shrine.
@@ -411,15 +621,51 @@ impl Walker {
 
     /// Waits a while and fights the foes that come.
     // CampaignStory.au3: CampaignStoryWait, called with 3000. It fights even if the walk should not
-    fn wait(&mut self, watch: &Watch, search: &Search) -> watch::Result<()> {
+    fn wait(
+        &mut self,
+        watch: &Watch,
+        search: &Search,
+        mut looter: Option<&mut Looter>,
+    ) -> watch::Result<()> {
         let session = watch.session;
         let start = session.now();
         while session.now().saturating_sub(start) < Duration::from_secs(3) {
             self.wait_while_dead(watch)?;
-            self.fight(watch, Some(search))?;
+            self.fight(watch, Some(search), looter.as_deref_mut())?;
             session.sleep(Duration::from_millis(250))?;
         }
         Ok(())
+    }
+}
+
+/// An item of this kind that the player may pick up.
+fn find_model(watch: &Watch, model: ModelId) -> watch::Result<Option<Agent>> {
+    let view = watch.look()?;
+    for agent in view.agents {
+        let is_free = agent.owner.is_none_or(|owner| owner == view.me.id);
+        if agent.kind == AgentKind::Item
+            && is_free
+            && item_of(watch, agent.id)?.is_some_and(|item| item.model == model)
+        {
+            return Ok(Some(agent));
+        }
+    }
+    Ok(None)
+}
+
+/// Asks for an item until it is gone from the ground. False if it is still there after 8 seconds.
+fn ask_for(watch: &Watch, item: AgentId) -> watch::Result<bool> {
+    let session = watch.session;
+    let start = session.now();
+    loop {
+        if !watch.look()?.agents.iter().any(|agent| agent.id == item) {
+            return Ok(true);
+        }
+        if session.now().saturating_sub(start) >= Duration::from_secs(8) {
+            return Ok(false);
+        }
+        watch.send(Command::PickUp(item))?;
+        session.sleep(Duration::from_millis(700))?;
     }
 }
 
