@@ -10,6 +10,7 @@
 //! went. Values that cannot be read for a moment and lost commands end nothing, a map change always does.
 
 pub mod combat;
+pub mod inventory_rules;
 pub mod loot;
 pub mod loot_rules;
 pub mod movement;
@@ -17,6 +18,7 @@ pub mod pathing;
 pub mod stuck;
 pub mod survival;
 pub mod targets;
+pub mod upgrades;
 pub mod walker;
 mod watch;
 
