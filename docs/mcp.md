@@ -26,7 +26,7 @@ The folder holds `bots`, `data` and `logs`. Save the skills and record runs in t
 | `list_runs`, `run_overview` | Recordings: result, maps, each fight, deaths, skills used |
 | `run_detail` | A few seconds: skills, deaths, health, energy, distances |
 | `compare_runs` | A table of several runs |
-| `world_facts` | What all runs together tell about a map or a foe, instead of the long files in `world`. Also what a piece of gear gives |
+| `world_facts` | What all runs together tell about a map, a foe or an NPC, instead of the long files in `world`. Also what a piece of gear gives |
 
 No answer is longer than 12,000 letters, about 3000 tokens.
 

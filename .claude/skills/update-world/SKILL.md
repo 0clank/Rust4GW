@@ -1,6 +1,6 @@
 ---
 name: update-world
-description: Bring new recordings into the files about maps and foes in world/, check what they tell, and commit them. Use after recorded runs, when the user says that they recorded something, or before a map or foe is simulated.
+description: Bring new recordings into the files about maps, foes and NPCs in world/, check what they tell, and commit them. Use after recorded runs, when the user says that they recorded something, or before a map or foe is simulated.
 argument-hint: "[map or bot]"
 ---
 
@@ -24,6 +24,7 @@ Never start the game. Never read the files in `world/` or `logs/recordings` whol
    cargo run --release -q -p mcp -- facts                          # overview
    cargo run --release -q -p mcp -- facts --map Wajjun --hard      # groups, places, patrols, one line for each foe
    cargo run --release -q -p mcp -- facts --foe "Mantid Drone"     # all numbers and skills of a foe
+   cargo run --release -q -p mcp -- facts --npc merchant           # places, dialogs, wares and prices of NPCs
    cargo run --release -q -p mcp -- facts --gear vampiric          # what a mod, rune, weapon or armor gives
    cargo run --release -q -p mcp -- facts --skill "shadow form"     # what a skill costs and does
    cargo run --release -q -p mcp -- facts --against burning        # the skills that are strong against something
@@ -36,5 +37,5 @@ Never start the game. Never read the files in `world/` or `logs/recordings` whol
 5. **Name foes.** A foe without a name is `model 1234`. Only if it is certain which one it is, enter its `model` under `known` in
    its file, such as `world/foes/Mantid Drone/level 17.json`, rename the file to the model, and say from what you know it. Do not guess. Then run step 2 with `--again`.
 6. **Commit** the changed files in `world/` by name, for example `world: three runs of Mantids in hard mode`. Check in the diff that
-   no name of a player is in it.
+   no name of a player is in it, also not in the texts of dialogs in `world/npcs`.
 7. **Report** in a few sentences: what is new, what does not fit, what is still missing and which run would show it.
