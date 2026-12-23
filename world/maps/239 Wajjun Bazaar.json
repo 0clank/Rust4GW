@@ -34,6 +34,19 @@
   ],
   "foes": [
     {
+      "model": 4220,
+      "name": "Mantid Monitor",
+      "level": 25,
+      "hard": true,
+      "x": -2027,
+      "y": -14330,
+      "plane": 0,
+      "looks": 154,
+      "group": 1,
+      "seen": 1,
+      "of": 7
+    },
+    {
       "model": 4219,
       "name": "Mantid Drone",
       "level": 25,
@@ -43,12 +56,30 @@
       "plane": 0,
       "looks": 163,
       "group": 1,
-      "seen": 1,
-      "of": 6,
+      "seen": 2,
+      "of": 7,
       "way": [
         [-1833, -14576],
         [-1639, -14490],
         [-1448, -14562]
+      ]
+    },
+    {
+      "model": 4220,
+      "name": "Mantid Monitor",
+      "level": 25,
+      "hard": true,
+      "x": -2011,
+      "y": -14483,
+      "plane": 0,
+      "looks": -127,
+      "group": 1,
+      "seen": 1,
+      "of": 7,
+      "way": [
+        [-1772, -14674],
+        [-1562, -14842],
+        [-1695, -14691]
       ]
     },
     {
@@ -61,8 +92,8 @@
       "plane": 0,
       "looks": -32,
       "group": 1,
-      "seen": 1,
-      "of": 6,
+      "seen": 2,
+      "of": 7,
       "way": [
         [-1693, -14124],
         [-1641, -13920],
@@ -81,8 +112,8 @@
       "plane": 0,
       "looks": -109,
       "group": 1,
-      "seen": 2,
-      "of": 6,
+      "seen": 3,
+      "of": 7,
       "way": [
         [-1686, -14617],
         [-1418, -14629],
@@ -104,7 +135,7 @@
       "looks": -76,
       "group": 1,
       "seen": 2,
-      "of": 6,
+      "of": 7,
       "way": [
         [-1198, -14341],
         [-949, -14418],
@@ -125,7 +156,7 @@
       "looks": -95,
       "group": 1,
       "seen": 3,
-      "of": 6,
+      "of": 7,
       "way": [
         [-1298, -14411],
         [-1058, -14326],
@@ -146,7 +177,7 @@
       "looks": 3,
       "group": 1,
       "seen": 4,
-      "of": 6,
+      "of": 7,
       "way": [
         [-1284, -14505],
         [-1545, -14494],
@@ -168,7 +199,7 @@
       "looks": -9,
       "group": 1,
       "seen": 5,
-      "of": 6,
+      "of": 7,
       "way": [
         [-1192, -14603],
         [-934, -14615],
@@ -189,7 +220,7 @@
       "looks": 0,
       "group": 1,
       "seen": 3,
-      "of": 6,
+      "of": 7,
       "way": [
         [-1333, -14206],
         [-1193, -14394],
@@ -209,7 +240,7 @@
       "looks": -64,
       "group": 1,
       "seen": 3,
-      "of": 6,
+      "of": 7,
       "way": [
         [-1223, -14304],
         [-1293, -14559],
@@ -228,7 +259,7 @@
       "looks": 0,
       "group": 1,
       "seen": 4,
-      "of": 6,
+      "of": 7,
       "way": [
         [-1299, -14347],
         [-1239, -14093],
@@ -250,7 +281,7 @@
       "looks": 0,
       "group": 1,
       "seen": 2,
-      "of": 6,
+      "of": 7,
       "way": [
         [-1048, -14467],
         [-1207, -14678],
@@ -272,7 +303,7 @@
       "looks": 0,
       "group": 2,
       "seen": 1,
-      "of": 6
+      "of": 7
     },
     {
       "model": 4219,
@@ -285,7 +316,7 @@
       "looks": 0,
       "group": 2,
       "seen": 2,
-      "of": 6,
+      "of": 7,
       "way": [
         [-1534, -16197],
         [-1330, -16174],
@@ -304,7 +335,7 @@
       "looks": 0,
       "group": 2,
       "seen": 1,
-      "of": 6
+      "of": 7
     },
     {
       "model": 4219,
@@ -317,7 +348,7 @@
       "looks": 0,
       "group": 2,
       "seen": 2,
-      "of": 6,
+      "of": 7,
       "way": [
         [-1824, -16521],
         [-1718, -16276],
@@ -335,8 +366,8 @@
       "plane": 0,
       "looks": 0,
       "group": 2,
-      "seen": 3,
-      "of": 6,
+      "seen": 4,
+      "of": 7,
       "way": [
         [-1791, -16027],
         [-1703, -15802],
@@ -356,7 +387,7 @@
       "looks": 0,
       "group": 2,
       "seen": 1,
-      "of": 6
+      "of": 7
     },
     {
       "model": 4220,
@@ -368,8 +399,8 @@
       "plane": 0,
       "looks": 0,
       "group": 2,
-      "seen": 3,
-      "of": 6,
+      "seen": 4,
+      "of": 7,
       "way": [
         [-1150, -16649],
         [-1243, -16398],
@@ -388,7 +419,7 @@
       "looks": 0,
       "group": 2,
       "seen": 1,
-      "of": 6
+      "of": 7
     },
     {
       "model": 4219,
@@ -400,8 +431,8 @@
       "plane": 0,
       "looks": 0,
       "group": 2,
-      "seen": 5,
-      "of": 6,
+      "seen": 6,
+      "of": 7,
       "way": [
         [-1512, -15979],
         [-1677, -16172],
@@ -422,8 +453,8 @@
       "plane": 0,
       "looks": 0,
       "group": 2,
-      "seen": 2,
-      "of": 6,
+      "seen": 3,
+      "of": 7,
       "way": [
         [-1186, -16571],
         [-1358, -16400],
@@ -444,7 +475,7 @@
       "looks": 0,
       "group": 2,
       "seen": 3,
-      "of": 6,
+      "of": 7,
       "way": [
         [-1550, -16259],
         [-1595, -15977],
@@ -463,8 +494,8 @@
       "plane": 0,
       "looks": 0,
       "group": 2,
-      "seen": 6,
-      "of": 6,
+      "seen": 7,
+      "of": 7,
       "way": [
         [-1524, -16553],
         [-1509, -16295],
@@ -485,7 +516,7 @@
       "looks": 0,
       "group": 3,
       "seen": 5,
-      "of": 6,
+      "of": 7,
       "way": [
         [47, -16746],
         [-212, -16772],
@@ -505,8 +536,8 @@
       "plane": 0,
       "looks": 0,
       "group": 3,
-      "seen": 3,
-      "of": 6
+      "seen": 4,
+      "of": 7
     },
     {
       "model": 4220,
@@ -518,8 +549,8 @@
       "plane": 0,
       "looks": 0,
       "group": 3,
-      "seen": 5,
-      "of": 6,
+      "seen": 6,
+      "of": 7,
       "way": [
         [593, -17174],
         [406, -16988],
@@ -538,8 +569,8 @@
       "plane": 0,
       "looks": 0,
       "group": 3,
-      "seen": 5,
-      "of": 6,
+      "seen": 6,
+      "of": 7,
       "way": [
         [82, -17251],
         [190, -17003],
@@ -559,7 +590,7 @@
       "looks": 0,
       "group": 3,
       "seen": 1,
-      "of": 7,
+      "of": 8,
       "appeared": true
     },
     {
@@ -572,8 +603,8 @@
       "plane": 0,
       "looks": 0,
       "group": 3,
-      "seen": 3,
-      "of": 7,
+      "seen": 4,
+      "of": 8,
       "way": [
         [500, -16992],
         [397, -17214],
@@ -592,8 +623,8 @@
       "plane": 0,
       "looks": 0,
       "group": 3,
-      "seen": 4,
-      "of": 7,
+      "seen": 5,
+      "of": 8,
       "way": [
         [511, -16922],
         [419, -17167],
@@ -613,7 +644,7 @@
       "looks": 0,
       "group": 3,
       "seen": 4,
-      "of": 7,
+      "of": 8,
       "way": [
         [1127, -16952],
         [1294, -16747],
@@ -632,8 +663,8 @@
       "plane": 0,
       "looks": 0,
       "group": 3,
-      "seen": 6,
-      "of": 7,
+      "seen": 7,
+      "of": 8,
       "way": [
         [614, -17118],
         [597, -17364],
@@ -652,7 +683,7 @@
       "looks": 0,
       "group": 3,
       "seen": 5,
-      "of": 7,
+      "of": 8,
       "way": [
         [1056, -16739],
         [1147, -16486],
@@ -673,8 +704,8 @@
       "plane": 0,
       "looks": 0,
       "group": 3,
-      "seen": 6,
-      "of": 7,
+      "seen": 7,
+      "of": 8,
       "way": [
         [848, -17128],
         [657, -17210],
@@ -693,7 +724,7 @@
       "looks": 0,
       "group": 3,
       "seen": 2,
-      "of": 7,
+      "of": 8,
       "way": [
         [1034, -16658],
         [1231, -16507],
@@ -712,8 +743,13 @@
       "plane": 0,
       "looks": 0,
       "group": 3,
-      "seen": 2,
-      "of": 7
+      "seen": 3,
+      "of": 8,
+      "way": [
+        [1244, -16874],
+        [1114, -16642],
+        [982, -16408]
+      ]
     },
     {
       "model": 4219,
@@ -726,7 +762,7 @@
       "looks": 0,
       "group": 3,
       "seen": 3,
-      "of": 7,
+      "of": 8,
       "way": [
         [1376, -16967],
         [1185, -16827],
@@ -746,7 +782,7 @@
       "looks": 0,
       "group": 3,
       "seen": 2,
-      "of": 7
+      "of": 8
     },
     {
       "model": 4219,
@@ -758,8 +794,8 @@
       "plane": 0,
       "looks": 0,
       "group": 3,
-      "seen": 4,
-      "of": 7,
+      "seen": 5,
+      "of": 8,
       "way": [
         [1135, -17221],
         [1054, -16970],
@@ -780,7 +816,7 @@
       "looks": 0,
       "group": 3,
       "seen": 1,
-      "of": 7
+      "of": 8
     },
     {
       "model": 4220,
@@ -792,8 +828,8 @@
       "plane": 0,
       "looks": 0,
       "group": 3,
-      "seen": 4,
-      "of": 7,
+      "seen": 5,
+      "of": 8,
       "way": [
         [1400, -16878],
         [1158, -17046],
@@ -813,7 +849,7 @@
       "looks": 0,
       "group": 4,
       "seen": 2,
-      "of": 6,
+      "of": 7,
       "way": [
         [256, -16580],
         [408, -16796],
@@ -833,7 +869,7 @@
       "looks": 0,
       "group": 4,
       "seen": 3,
-      "of": 6,
+      "of": 7,
       "way": [
         [188, -16559],
         [228, -16802],
@@ -846,7 +882,7 @@
     },
     {
       "model": 4242,
-      "name": null,
+      "name": "Am Fah Assassin",
       "level": 26,
       "hard": true,
       "x": 7070,
@@ -854,8 +890,8 @@
       "plane": 0,
       "looks": 0,
       "group": 5,
-      "seen": 6,
-      "of": 7,
+      "seen": 7,
+      "of": 8,
       "way": [
         [7178, -14797],
         [7406, -14760],
@@ -866,7 +902,7 @@
     },
     {
       "model": 4243,
-      "name": null,
+      "name": "Am Fah Necromancer",
       "level": 26,
       "hard": true,
       "x": 7109,
@@ -874,8 +910,8 @@
       "plane": 0,
       "looks": 0,
       "group": 5,
-      "seen": 4,
-      "of": 7,
+      "seen": 5,
+      "of": 8,
       "way": [
         [7404, -14777],
         [7614, -14892]
@@ -883,7 +919,7 @@
     },
     {
       "model": 4243,
-      "name": null,
+      "name": "Am Fah Necromancer",
       "level": 26,
       "hard": true,
       "x": 7135,
@@ -891,12 +927,20 @@
       "plane": 0,
       "looks": 0,
       "group": 5,
-      "seen": 4,
-      "of": 7
+      "seen": 5,
+      "of": 8,
+      "way": [
+        [7242, -14663],
+        [7252, -14930],
+        [7027, -14704],
+        [7243, -14871],
+        [7446, -14782],
+        [7630, -14861]
+      ]
     },
     {
       "model": 4243,
-      "name": null,
+      "name": "Am Fah Necromancer",
       "level": 26,
       "hard": true,
       "x": 7255,
@@ -905,11 +949,11 @@
       "looks": 0,
       "group": 5,
       "seen": 1,
-      "of": 7
+      "of": 8
     },
     {
       "model": 4242,
-      "name": null,
+      "name": "Am Fah Assassin",
       "level": 26,
       "hard": true,
       "x": 7336,
@@ -917,8 +961,8 @@
       "plane": 0,
       "looks": -27,
       "group": 5,
-      "seen": 7,
-      "of": 7,
+      "seen": 8,
+      "of": 8,
       "way": [
         [7529, -14676],
         [7748, -14826],
@@ -932,7 +976,7 @@
     },
     {
       "model": 4243,
-      "name": null,
+      "name": "Am Fah Necromancer",
       "level": 26,
       "hard": true,
       "x": 7489,
@@ -941,7 +985,7 @@
       "looks": 0,
       "group": 5,
       "seen": 4,
-      "of": 7,
+      "of": 8,
       "way": [
         [7718, -14800],
         [7972, -14731],
@@ -950,7 +994,7 @@
     },
     {
       "model": 4243,
-      "name": null,
+      "name": "Am Fah Necromancer",
       "level": 26,
       "hard": true,
       "x": 7534,
@@ -959,11 +1003,11 @@
       "looks": 0,
       "group": 5,
       "seen": 3,
-      "of": 7
+      "of": 8
     },
     {
       "model": 4242,
-      "name": null,
+      "name": "Am Fah Assassin",
       "level": 26,
       "hard": true,
       "x": 7537,
@@ -972,11 +1016,11 @@
       "looks": 0,
       "group": 5,
       "seen": 3,
-      "of": 7
+      "of": 8
     },
     {
       "model": 4242,
-      "name": null,
+      "name": "Am Fah Assassin",
       "level": 26,
       "hard": true,
       "x": 7625,
@@ -985,11 +1029,11 @@
       "looks": 0,
       "group": 5,
       "seen": 1,
-      "of": 7
+      "of": 8
     },
     {
       "model": 4242,
-      "name": null,
+      "name": "Am Fah Assassin",
       "level": 26,
       "hard": true,
       "x": 7941,
@@ -998,7 +1042,7 @@
       "looks": 0,
       "group": 5,
       "seen": 3,
-      "of": 7,
+      "of": 8,
       "way": [
         [8191, -14897],
         [8429, -14779],
@@ -1006,8 +1050,38 @@
       ]
     },
     {
+      "model": 4245,
+      "name": "Am Fah Marksman",
+      "level": 26,
+      "hard": true,
+      "x": 7956,
+      "y": -14880,
+      "plane": 0,
+      "looks": 0,
+      "group": 5,
+      "seen": 1,
+      "of": 8
+    },
+    {
       "model": 4244,
-      "name": null,
+      "name": "Am Fah Healer",
+      "level": 26,
+      "hard": true,
+      "x": 7971,
+      "y": -15079,
+      "plane": 0,
+      "looks": 0,
+      "group": 5,
+      "seen": 1,
+      "of": 8,
+      "way": [
+        [8099, -14862],
+        [8306, -14711]
+      ]
+    },
+    {
+      "model": 4244,
+      "name": "Am Fah Healer",
       "level": 26,
       "hard": true,
       "x": 7993,
@@ -1015,8 +1089,8 @@
       "plane": 0,
       "looks": 0,
       "group": 5,
-      "seen": 1,
-      "of": 7,
+      "seen": 3,
+      "of": 8,
       "way": [
         [8255, -14940],
         [8505, -14850],
@@ -1025,7 +1099,7 @@
     },
     {
       "model": 4242,
-      "name": null,
+      "name": "Am Fah Assassin",
       "level": 26,
       "hard": true,
       "x": 8007,
@@ -1034,7 +1108,7 @@
       "looks": 0,
       "group": 5,
       "seen": 3,
-      "of": 7,
+      "of": 8,
       "way": [
         [8282, -14671],
         [8528, -14608],
@@ -1043,7 +1117,7 @@
     },
     {
       "model": 4245,
-      "name": null,
+      "name": "Am Fah Marksman",
       "level": 26,
       "hard": true,
       "x": 8075,
@@ -1051,8 +1125,8 @@
       "plane": 0,
       "looks": 0,
       "group": 5,
-      "seen": 5,
-      "of": 7,
+      "seen": 7,
+      "of": 8,
       "way": [
         [8170, -14871],
         [8422, -14676],
@@ -1060,8 +1134,25 @@
       ]
     },
     {
+      "model": 4245,
+      "name": "Am Fah Marksman",
+      "level": 26,
+      "hard": true,
+      "x": 8130,
+      "y": -14987,
+      "plane": 0,
+      "looks": 0,
+      "group": 5,
+      "seen": 1,
+      "of": 8,
+      "way": [
+        [8247, -14807],
+        [8364, -14627]
+      ]
+    },
+    {
       "model": 4244,
-      "name": null,
+      "name": "Am Fah Healer",
       "level": 26,
       "hard": true,
       "x": 8359,
@@ -1078,7 +1169,7 @@
     },
     {
       "model": 4242,
-      "name": null,
+      "name": "Am Fah Assassin",
       "level": 26,
       "hard": true,
       "x": 8363,
@@ -1087,7 +1178,7 @@
       "looks": 0,
       "group": 5,
       "seen": 4,
-      "of": 7,
+      "of": 8,
       "way": [
         [8363, -14636],
         [8575, -14474]
@@ -1095,7 +1186,7 @@
     },
     {
       "model": 4244,
-      "name": null,
+      "name": "Am Fah Healer",
       "level": 26,
       "hard": true,
       "x": 8388,
@@ -1104,7 +1195,7 @@
       "looks": 0,
       "group": 5,
       "seen": 6,
-      "of": 7,
+      "of": 8,
       "way": [
         [8434, -14791],
         [8700, -14712]
@@ -1112,7 +1203,7 @@
     },
     {
       "model": 4244,
-      "name": null,
+      "name": "Am Fah Healer",
       "level": 26,
       "hard": true,
       "x": 8401,
@@ -1120,8 +1211,8 @@
       "plane": 0,
       "looks": 0,
       "group": 5,
-      "seen": 3,
-      "of": 7,
+      "seen": 4,
+      "of": 8,
       "way": [
         [8541, -14692],
         [8766, -14711]
@@ -1129,7 +1220,7 @@
     },
     {
       "model": 4242,
-      "name": null,
+      "name": "Am Fah Assassin",
       "level": 26,
       "hard": true,
       "x": 8509,
@@ -1146,7 +1237,7 @@
     },
     {
       "model": 4245,
-      "name": null,
+      "name": "Am Fah Marksman",
       "level": 26,
       "hard": true,
       "x": 8513,
@@ -1154,12 +1245,12 @@
       "plane": 0,
       "looks": 0,
       "group": 5,
-      "seen": 3,
-      "of": 7
+      "seen": 4,
+      "of": 8
     },
     {
       "model": 4242,
-      "name": null,
+      "name": "Am Fah Assassin",
       "level": 26,
       "hard": true,
       "x": 8656,
@@ -1168,11 +1259,24 @@
       "looks": 0,
       "group": 5,
       "seen": 1,
-      "of": 7
+      "of": 8
+    },
+    {
+      "model": 4245,
+      "name": "Am Fah Marksman",
+      "level": 26,
+      "hard": true,
+      "x": 8719,
+      "y": -14880,
+      "plane": 0,
+      "looks": 0,
+      "group": 5,
+      "seen": 1,
+      "of": 8
     },
     {
       "model": 4243,
-      "name": null,
+      "name": "Am Fah Necromancer",
       "level": 26,
       "hard": true,
       "x": 11077,
@@ -1185,7 +1289,7 @@
     },
     {
       "model": 4242,
-      "name": null,
+      "name": "Am Fah Assassin",
       "level": 26,
       "hard": true,
       "x": 11091,
@@ -1199,16 +1303,43 @@
     },
     {
       "model": 4243,
-      "name": null,
+      "name": "Am Fah Necromancer",
       "level": 26,
       "hard": true,
       "x": 11337,
       "y": -14988,
       "plane": 0,
       "looks": 0,
-      "group": 7,
-      "seen": 2,
-      "of": 2
+      "group": 6,
+      "seen": 3,
+      "of": 3
+    },
+    {
+      "model": 4243,
+      "name": "Am Fah Necromancer",
+      "level": 26,
+      "hard": true,
+      "x": 11374,
+      "y": -14879,
+      "plane": 0,
+      "looks": 0,
+      "group": 6,
+      "seen": 1,
+      "of": 1
+    },
+    {
+      "model": 4242,
+      "name": "Am Fah Assassin",
+      "level": 26,
+      "hard": true,
+      "x": 11442,
+      "y": -14855,
+      "plane": 0,
+      "looks": -163,
+      "group": 6,
+      "seen": 1,
+      "of": 1,
+      "walking": true
     }
   ],
   "visits": [
@@ -1361,6 +1492,34 @@
         [6381, -17819],
         [5386, -17689],
         [4520, -17176]
+      ]
+    },
+    {
+      "id": "762f6e840b9c69e4",
+      "hard": true,
+      "way": [
+        [9032, -19395]
+      ]
+    },
+    {
+      "id": "287174188fd13f89",
+      "hard": true,
+      "way": [
+        [9032, -19395],
+        [8222, -18685],
+        [7394, -17995],
+        [6342, -17814],
+        [5342, -17675],
+        [4480, -17154],
+        [3562, -16599],
+        [2538, -16373],
+        [1464, -16284],
+        [483, -16075],
+        [-495, -15865],
+        [-744, -14846],
+        [171, -14405],
+        [1024, -14934],
+        [-352, -14324]
       ]
     }
   ]
