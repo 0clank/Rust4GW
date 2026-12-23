@@ -8,6 +8,7 @@ type _Point = Position | Agent | tuple[float, float] | Sequence[float]
 # A name as in the bot files, or an ID
 type _MapName = str | int
 type _ItemName = str | int
+type _QuestName = str | int
 type _SkillName = str | int
 type _Behaviour = Literal["fight", "guard", "avoid"]
 
@@ -453,6 +454,25 @@ class _Npc:
     @staticmethod
     def take_blessing(at: _Point, faction: Literal["luxon", "kurzick"]) -> None: ...
 
+class _Quests:
+    @staticmethod
+    def is_in_log(quest: _QuestName) -> bool: ...
+    @staticmethod
+    def has_reward(quest: _QuestName) -> bool:
+        """Whether a quest is done and its reward can be taken."""
+
+    @staticmethod
+    def take(quest: _QuestName) -> None:
+        """Takes a quest from the NPC whose dialog is open. Does nothing if it is in the log already."""
+
+    @staticmethod
+    def take_reward(quest: _QuestName) -> None:
+        """Takes the reward of a quest from the NPC whose dialog is open. Raises Error if there is none yet."""
+
+    @staticmethod
+    def abandon(quest: _QuestName) -> bool:
+        """Takes a quest out of the log, wherever the player is. False if it is not there."""
+
 agents: _Agents
 move: _Move
 fight: _Fight
@@ -462,3 +482,4 @@ map: _Map
 travel: _Travel
 npc: _Npc
 items: _Items
+quests: _Quests

@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use gw_core::{
     ActiveEffect, Agent, AgentId, Bag, Build, Command, Factions, Gold, HeroId, Instance, MapId,
-    MapState, Party, Position, QuestId, Result, SkillId, Skillbar, TitleId, Vanquish, WeaponSet,
+    MapState, Party, Position, Quest, Result, SkillId, Skillbar, TitleId, Vanquish, WeaponSet,
     range,
 };
 
@@ -196,7 +196,7 @@ pub struct World {
     called: Option<AgentId>,
     talking_to: Option<AgentId>,
     talk: talk::Talk,
-    quests: Vec<QuestId>,
+    quests: Vec<Quest>,
 
     hard_mode: bool,
     /// Killed foes are counted here.

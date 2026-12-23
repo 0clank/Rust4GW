@@ -76,7 +76,7 @@ impl Game for Clockwork {
     fn cinematic(&self) -> Result<bool> {
         unused()
     }
-    fn quests(&self) -> Result<Vec<QuestId>> {
+    fn quest_log(&self) -> Result<Vec<Quest>> {
         unused()
     }
     fn dialog(&self) -> Result<Option<DialogWindow>> {

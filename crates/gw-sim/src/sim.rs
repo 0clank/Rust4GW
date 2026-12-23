@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use gw_core::{
     ActiveEffect, Agent, AgentId, Bag, BagIndex, Build, Command, DialogWindow, Factions, Game,
-    Gold, Item, MapId, MapState, Member, ModelId, Party, QuestId, Quote, Result, Skill, SkillId,
+    Gold, Item, MapId, MapState, Member, ModelId, Party, Quest, Quote, Result, Skill, SkillId,
     Skillbar, Vanquish, Walkable, WalkableMark,
 };
 
@@ -142,7 +142,7 @@ impl Game for Sim {
         self.lock().read_cinematic()
     }
 
-    fn quests(&self) -> Result<Vec<QuestId>> {
+    fn quest_log(&self) -> Result<Vec<Quest>> {
         self.lock().read_quests()
     }
 
