@@ -1,0 +1,240 @@
+//! What NPCs are called, say and sell. For this the game is asked to tell about its dialogs.
+
+use std::collections::BTreeMap;
+use std::time::Duration;
+
+use gw_api::trade::batch;
+use gw_core::{
+    AgentId, Command, DialogId, Error, Game, Item, ItemId, Named, Result, ShopEvent, ShopKind,
+};
+
+use super::{digits, read};
+use crate::entry::{Offer, Ware, What};
+
+/// A page that changes no more is written. The game gives its options one after the other.
+const SETTLED: Duration = Duration::from_millis(200);
+/// Texts that have not come by now do not come any more.
+const TEXTS: Duration = Duration::from_secs(2);
+/// A page this long after an answer has nothing to do with it.
+const ANSWERED: Duration = Duration::from_secs(4);
+/// The wares come after the window. Those of the shop before can still be there until then.
+const WARES: Duration = Duration::from_secs(1);
+/// There can be many wares, and the game tells few names at a time.
+const WARE_NAMES: Duration = Duration::from_secs(6);
+/// Once in a second. Some have no name.
+const NAME_TRIES: u32 = 30;
+
+#[derive(Default)]
+pub(super) struct Talks {
+    asked: bool,
+    failed: bool,
+    /// NPCs whose name is not known yet, and how often the game was asked.
+    nameless: BTreeMap<AgentId, u32>,
+    page: Page,
+    /// The last answer.
+    answer: Option<(Duration, DialogId)>,
+    /// So many clicks and messages about shops have been read.
+    clicks: Option<u32>,
+    news: Option<u32>,
+    shop: Option<Shop>,
+}
+
+/// The page of the dialog window that is open.
+#[derive(Default)]
+struct Page {
+    messages: u32,
+    since: Duration,
+    is_written: bool,
+    /// Who spoke last.
+    npc: Option<AgentId>,
+}
+
+/// A shop that was just opened.
+struct Shop {
+    npc: AgentId,
+    kind: ShopKind,
+    since: Duration,
+    wares: Vec<Item>,
+    names: BTreeMap<ItemId, String>,
+}
+
+impl Talks {
+    /// The map has changed.
+    pub fn forget(&mut self) {
+        self.nameless.clear();
+        self.answer = None;
+        self.shop = None;
+        self.page.npc = None;
+        self.page.is_written = true;
+    }
+
+    /// An NPC came into sight.
+    pub fn meets(&mut self, npc: AgentId) {
+        self.nameless.insert(npc, 0);
+    }
+
+    pub fn answered(&mut self, now: Duration, answer: DialogId) {
+        self.answer = Some((now, answer));
+    }
+
+    /// What is new. Says once if the game does not tell about dialogs, and then the recording goes on without them.
+    pub fn look(&mut self, game: &dyn Game, now: Duration, is_seldom: bool) -> Result<Vec<What>> {
+        let mut news = Vec::new();
+        if self.failed {
+            return Ok(news);
+        }
+        if !self.asked {
+            match game.send(&Command::WatchDialogs) {
+                Ok(()) => self.asked = true,
+                Err(Error::GameClosed) => return Err(Error::GameClosed),
+                // The map may still be loading
+                Err(error) if error.is_passing() => return Ok(news),
+                Err(error) => {
+                    self.failed = true;
+                    let level = "warning".into();
+                    let text = format!("NPCs are recorded without names and dialogs: {error}");
+                    return Ok(vec![What::Message { level, text }]);
+                }
+            }
+        }
+        if is_seldom {
+            self.look_at_names(game, &mut news)?;
+        }
+        self.look_at_page(game, now, &mut news)?;
+        self.look_at_shop(game, now, &mut news)?;
+        Ok(news)
+    }
+
+    fn look_at_names(&mut self, game: &dyn Game, news: &mut Vec<What>) -> Result<()> {
+        let mut named = Vec::new();
+        for (npc, tries) in &mut self.nameless {
+            *tries += 1;
+            if let Some(name) = read(game.name(Named::Agent(*npc)))?.flatten() {
+                named.push(*npc);
+                news.push(What::Name { agent: npc.0, name });
+            }
+        }
+        self.nameless
+            .retain(|npc, tries| *tries < NAME_TRIES && !named.contains(npc));
+        Ok(())
+    }
+
+    fn look_at_page(&mut self, game: &dyn Game, now: Duration, news: &mut Vec<What>) -> Result<()> {
+        // First, because the page can be the result of one
+        if let Some(answers) = read(game.answers())?.flatten() {
+            let is_new = self.clicks.is_some_and(|before| answers.count > before);
+            if let Some(answer) = answers.last.last().filter(|_| is_new) {
+                self.answered(now, *answer);
+            }
+            self.clicks = Some(answers.count);
+        }
+        let Some(window) = read(game.dialog())?.flatten() else {
+            return Ok(());
+        };
+        let page = &mut self.page;
+        if window.messages != page.messages {
+            page.messages = window.messages;
+            page.since = now;
+            page.is_written = false;
+        }
+        let Some(npc) = window.npc else {
+            return Ok(());
+        };
+        let wait = if window.complete { SETTLED } else { TEXTS };
+        if page.is_written || now < page.since + wait {
+            return Ok(());
+        }
+        page.is_written = true;
+        let led_here = |(at, _): &mut (Duration, DialogId)| *at <= page.since;
+        let answer = self.answer.take_if(led_here);
+        let is_recent = |(at, _): &(Duration, DialogId)| page.since < *at + ANSWERED;
+        let after = answer.filter(|answer| is_recent(answer) && page.npc == Some(npc));
+        page.npc = Some(npc);
+        let offers = window.offers.into_iter().map(|offer| Offer {
+            id: offer.id.0,
+            text: offer.text,
+        });
+        news.push(What::Talk {
+            agent: npc.0,
+            after: after.map(|(_, answer)| answer.0),
+            text: window.text,
+            offers: offers.collect(),
+        });
+        Ok(())
+    }
+
+    fn look_at_shop(&mut self, game: &dyn Game, now: Duration, news: &mut Vec<What>) -> Result<()> {
+        let told = read(game.shop_news(self.news.unwrap_or_default()))?.flatten();
+        let told = told.unwrap_or_default();
+        // What was told before the recording began is over
+        let is_first = self.news.replace(told.count).is_none();
+        for event in told.all.into_iter().filter(|_| !is_first) {
+            match event {
+                ShopEvent::Opened { npc, kind } => {
+                    news.extend(self.shop.take().and_then(Shop::close));
+                    self.shop = Some(Shop {
+                        npc,
+                        kind,
+                        since: now,
+                        wares: Vec::new(),
+                        names: BTreeMap::new(),
+                    });
+                }
+                ShopEvent::Price { item, price } => news.push(What::Price {
+                    item: item.0,
+                    price,
+                }),
+            }
+        }
+        let Some(shop) = &mut self.shop else {
+            return Ok(());
+        };
+        if now < shop.since + WARES {
+            return Ok(());
+        }
+        if let Some(wares) = read(game.wares())?.filter(|wares| !wares.is_empty()) {
+            shop.wares = wares;
+        }
+        for ware in &shop.wares {
+            if !shop.names.contains_key(&ware.id)
+                && let Some(name) = read(game.name(Named::Item(ware.id)))?.flatten()
+            {
+                shop.names.insert(ware.id, name);
+            }
+        }
+        let is_known = |ware: &Item| shop.names.contains_key(&ware.id);
+        let is_done = !shop.wares.is_empty() && shop.wares.iter().all(is_known);
+        if is_done || now >= shop.since + WARE_NAMES {
+            news.extend(self.shop.take().and_then(Shop::close));
+        }
+        Ok(())
+    }
+}
+
+impl Shop {
+    fn close(mut self) -> Option<What> {
+        let ware = |ware: &Item| Ware {
+            item: ware.id.0,
+            model: ware.model.0,
+            name: self.names.remove(&ware.id),
+            kind: ware.kind,
+            value: ware.value,
+            pieces: batch(ware),
+            mods: digits(&ware.mods),
+        };
+        let wares: Vec<_> = self.wares.iter().map(ware).collect();
+        let kind = match self.kind {
+            ShopKind::Merchant => "merchant".into(),
+            ShopKind::Collector => "collector".into(),
+            ShopKind::Crafter => "crafter".into(),
+            ShopKind::Weaponsmith => "weaponsmith".into(),
+            ShopKind::Trader => "trader".into(),
+            ShopKind::Other(number) => format!("other {number}"),
+        };
+        (!wares.is_empty()).then_some(What::Shop {
+            agent: self.npc.0,
+            kind,
+            wares,
+        })
+    }
+}

@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use gw_core::*;
-use gw_record::{EVERY, Entry, Ground, Recorder, Side, What};
+use gw_record::{EVERY, Entry, Ground, Offer, Recorder, Side, What};
 use gw_sim::*;
 
 const FIELD: MapId = MapId(200);
@@ -457,4 +457,81 @@ fn what_heroes_wear_is_written_once_on_a_map() {
         _ => None,
     });
     assert_eq!(worn, [(1, Some(5), vec![300, 400]), (2, None, vec![])]);
+}
+
+const FIRST: DialogId = DialogId(0x84);
+const SECOND: DialogId = DialogId(0x85);
+
+#[test]
+fn an_npc_in_a_town_is_recorded_with_its_name_and_each_page_of_its_dialog() {
+    let npc = Npc::at(100.0, 0.0)
+        .name("Kwat [Guide]")
+        .says("Hello, Tester One.")
+        .text(FIRST, "Tell Tester One more")
+        .answer(FIRST, |world| world.say("The end.", &[(SECOND, "Bye")]));
+    let town = Map::outpost(MapId(1), at(0.0, 0.0)).npc(npc);
+    let sim = Scenario::new(town).start();
+    let npc = sim.agents().unwrap()[1].id;
+    let (mut recorder, paper) = start(&sim);
+    watch(&mut recorder, &sim, ms(2_500));
+    sim.send(&Command::TalkTo(npc)).unwrap();
+    watch(&mut recorder, &sim, ms(2_000));
+    sim.send(&Command::Dialog(FIRST)).unwrap();
+    watch(&mut recorder, &sim, ms(2_000));
+    // Nothing leads to the first page again, also not the answer before
+    sim.send(&Command::Dialog(SECOND)).unwrap();
+    watch(&mut recorder, &sim, ms(6_000));
+    sim.send(&Command::TalkTo(npc)).unwrap();
+    watch(&mut recorder, &sim, ms(2_000));
+
+    let names = paper.find(|what| match what {
+        What::Name { agent, name } => Some((*agent, name.clone())),
+        _ => None,
+    });
+    assert_eq!(names, [(npc.0, "Kwat [Guide]".to_owned())]);
+    let talks = paper.find(|what| matches!(what, What::Talk { .. }).then(|| what.clone()));
+    let page = |after: Option<DialogId>, says: &str, offer: DialogId, text: &str| What::Talk {
+        agent: npc.0,
+        after: after.map(|id| id.0),
+        text: Some(says.into()),
+        offers: vec![Offer {
+            id: offer.0,
+            text: Some(text.into()),
+        }],
+    };
+    let first = page(None, "Hello, <character>.", FIRST, "Tell <character> more");
+    let second = page(Some(FIRST), "The end.", SECOND, "Bye");
+    assert_eq!(talks, [first.clone(), second, first]);
+}
+
+#[test]
+fn a_shop_is_recorded_with_its_wares_and_the_prices_a_trader_names() {
+    let trader = Npc::at(100.0, 0.0).trader([(ModelId(930), 7_000), (ModelId(948), 90)]);
+    let sim = Scenario::new(Map::outpost(MapId(1), at(0.0, 0.0)).npc(trader)).start();
+    let npc = sim.agents().unwrap()[1].id;
+    let (mut recorder, paper) = start(&sim);
+    watch(&mut recorder, &sim, ms(300));
+    sim.send(&Command::TalkTo(npc)).unwrap();
+    watch(&mut recorder, &sim, ms(3_000));
+    let shops = paper.find(|what| match what {
+        What::Shop { agent, kind, wares } => Some((*agent, kind.clone(), wares.clone())),
+        _ => None,
+    });
+    let [(agent, kind, wares)] = &shops[..] else {
+        panic!("{shops:?}");
+    };
+    assert_eq!((*agent, kind.as_str()), (npc.0, "trader"));
+    let models: Vec<_> = wares.iter().map(|ware| ware.model).collect();
+    assert_eq!(models, [930, 948]);
+    assert!(wares.iter().all(|ware| ware.name.is_some()), "{wares:?}");
+
+    let item = ItemId(wares[0].item);
+    let deal = Deal::Buy;
+    sim.send(&Command::AskPrice { item, deal }).unwrap();
+    watch(&mut recorder, &sim, ms(1_000));
+    let prices = paper.find(|what| match what {
+        What::Price { item, price } => Some((*item, *price)),
+        _ => None,
+    });
+    assert_eq!(prices, [(item.0, 7_000)]);
 }

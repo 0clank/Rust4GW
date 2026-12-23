@@ -1,4 +1,5 @@
-//! Records what can be seen in a game client, for looking at a run later. It only reads and never sends anything.
+//! Records what can be seen in a game client, for looking at a run later. It only reads: the only commands it sends ask the
+//! game to tell what happens in fights and dialogs.
 //!
 //! [`Recorder`] writes a file with one JSON object for each line, see [`Entry`]. Whoever owns it calls [`Recorder::look`] every
 //! [`EVERY`]. [`route`] makes a bot of what somebody plays by hand. [`skills`] writes the skills of the game to a file, and
@@ -10,5 +11,5 @@ pub mod route;
 pub mod skills;
 pub mod world;
 
-pub use entry::{Entry, Ground, Place, Playing, Side, Stats, What, Worn};
+pub use entry::{Entry, Ground, Offer, Place, Playing, Side, Stats, Ware, What, Worn};
 pub use recorder::{EVERY, FOLDER, Recorder};
