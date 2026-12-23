@@ -4,4 +4,4 @@ import fow
 
 
 def run(gw):
-    fow.play(fow.enter_with_scroll)
+    fow.play(with_scroll=True)

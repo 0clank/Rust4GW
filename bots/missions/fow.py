@@ -4,38 +4,46 @@ Ported from src/missions/FoW.au3 of BotsHub, by TDawg, with Gahais, Copyright 20
 Changed: written in Python for Rust4GW.
 """
 
-from datetime import datetime, timedelta, timezone
-
 import gw
 from gw import ADJACENT, COMPASS, EARSHOT, LONGBOW, NEARBY
+from realm import (
+    Realm,
+    ask_about,
+    call_ally,
+    check_party,
+    enter,
+    fight_along,
+    fight_here,
+    fight_to,
+    move_along,
+    survive,
+    take_quest,
+    take_reward,
+    use_chest,
+    work_on,
+)
 
-FISSURE = "THE_FISSURE_OF_WOE"
+FISSURE = Realm(
+    map="THE_FISSURE_OF_WOE",
+    name="the Fissure of Woe",
+    god="Balthazar",
+    servant="the champion of Balthazar",
+    scroll="FOW_SCROLL",
+    statues={
+        "CHANTRY_OF_SECRETS": ([(-9900, 1000)], [(-10400, 770), (-9900, 1000)], (-9900, 1000)),
+        "TEMPLE_OF_THE_AGES": (
+            [(-2500, 18700)],
+            [(-4650, 18700), (-3600, 18700), (-3100, 18000), (-2400, 18750)],
+            (-2400, 18750),
+        ),
+    },
+)
 STEPS = 11
-
-# The way in. The Pantheon bonus week comes back every nine weeks, and this one began on a Monday
-SCROLL = "FOW_SCROLL"
-PANTHEON_WEEK = datetime(2026, 8, 3, 15, tzinfo=timezone.utc)
-ROTATION = timedelta(weeks=9)
-ENTRY_FEE = 1000
-ENTER = [0x85, 0x86]
-KNEEL_TRIES = 3
-KNEEL_PAUSE = 3
-# For each outpost: the way to the statue, another one if the first is blocked, and where Balthazar's champion appears
-STATUES = {
-    "CHANTRY_OF_SECRETS": ((-9900, 1000), [(-10400, 770), (-9900, 1000)], (-9900, 1000)),
-    "TEMPLE_OF_THE_AGES": (
-        (-2500, 18700),
-        [(-4650, 18700), (-3600, 18700), (-3100, 18000), (-2400, 18750)],
-        (-2400, 18750),
-    ),
-}
 
 SHARD_WOLF = 2835
 UNHOLY_TEXTS = 2619
 HONEYCOMB = "HONEYCOMB"
 
-TALK_LIMIT = 60
-REVIVE_LIMIT = 120
 # The original has no limit for these
 DOOR_LIMIT = 15 * 60
 FORGE_LIMIT = 10 * 60
@@ -51,14 +59,14 @@ SLAVES_NPC = (12050, 6500)
 
 
 def run(gw):
-    play(enter_at_statue)
+    play()
 
 
-def play(enter):
+def play(with_scroll=False):
     # The original looks for them at the beginning of a part, not in the middle of it
     gw.items.save_consumables(["summoning_stone"])
     gw.step(1, STEPS, "Entering the Fissure of Woe")
-    enter()
+    enter(FISSURE, with_scroll)
     eat_honeycombs()
     tower_of_courage()
     great_battlefield()
@@ -70,71 +78,6 @@ def play(enter):
     forest_of_the_wailing_lord()
     griffons()
     temple_loot()
-
-
-# The way in
-
-
-def is_pantheon_week(now):
-    return (now - PANTHEON_WEEK) % ROTATION < timedelta(weeks=1)
-
-
-def enter_with_scroll():
-    gw.info("Using a scroll to enter the Fissure of Woe")
-    try:
-        if not gw.items.use_item(SCROLL):
-            raise gw.Refused("there is no Passage Scroll to the Fissure of Woe in the bags or in the storage chest")
-    except gw.CommandLost as error:
-        # Perhaps it was only slow. Another try could cost another scroll
-        gw.warn(f"{error}")
-    try:
-        gw.map.wait_for_map(FISSURE)
-    except gw.Timeout:
-        raise gw.Refused("the scroll did not lead into the Fissure of Woe. Look whether it is used up") from None
-
-
-def enter_at_statue():
-    if not is_pantheon_week(datetime.now(timezone.utc)):
-        raise gw.Refused(
-            "this is no Pantheon bonus week, so entering would cost 1 platinum. Nothing was spent. "
-            "The variant with a scroll works in every week"
-        )
-    way, other_way, champion = next(places for outpost, places in STATUES.items() if gw.map.is_on(outpost))
-    gw.info("Going to the statue of Balthazar")
-    try:
-        gw.move.move_to(way)
-    except gw.Interrupted:
-        raise
-    except gw.Error as error:
-        gw.info(f"{error}. Trying another way")
-    if gw.agents.player().distance_to(way) > ADJACENT:
-        gw.move.follow(other_way)
-    wait_for_champion(champion)
-    gold = gw.items.gold()
-    gw.npc.talk(champion, dialogs=ENTER)
-    try:
-        gw.map.wait_for_map(FISSURE)
-    except gw.Timeout:
-        raise gw.Error("could not enter the Fissure of Woe. Perhaps this is no Pantheon bonus week") from None
-    if gold - gw.items.gold() >= ENTRY_FEE:
-        raise gw.Refused("entering has cost 1 platinum, so this is no Pantheon bonus week. No more gold is spent")
-
-
-def wait_for_champion(at):
-    def is_there():
-        return any(one.allegiance == "npc" and one.distance_to(at) <= ADJACENT for one in gw.agents.all())
-
-    if is_there():
-        return
-    # The original kneels once. The command can be lost
-    for _ in range(KNEEL_TRIES):
-        gw.npc.kneel()
-        try:
-            gw.wait_until("the champion of Balthazar", KNEEL_PAUSE, is_there)
-            return
-        except gw.Timeout:
-            pass
-    raise gw.Refused("the champion of Balthazar did not appear. Nothing was spent")
 
 
 # Consumables
@@ -152,96 +95,6 @@ def eat_honeycombs():
             gw.warn(f"{error}")
 
 
-def call_ally():
-    gw.items.save_consumables([])
-    gw.items.use_consumables()
-    gw.items.save_consumables(["summoning_stone"])
-
-
-# Staying alive. There is no shrine here: once the party is wiped, the run is over
-
-
-def is_down():
-    player = gw.agents.player()
-    return player.is_dead or player.health <= 0
-
-
-def check_party():
-    """Raises what ends the run."""
-    if not gw.map.is_on(FISSURE):
-        raise gw.Error("the party is no longer in the Fissure of Woe")
-    if gw.party.is_party_wiped():
-        raise gw.PartyWiped("the party was wiped, and the Fissure of Woe has no shrine to come back from")
-
-
-def survive():
-    """Waits until the heroes have revived the player. False if there was no need."""
-    check_party()
-    if not is_down():
-        return False
-
-    def is_up():
-        check_party()
-        return not is_down()
-
-    gw.info("Waiting for the player to be revived")
-    # From their flags they would not come
-    gw.party.call_all_back()
-    try:
-        gw.wait_until("the revival", REVIVE_LIMIT, is_up)
-    except gw.Timeout:
-        raise gw.Error("the player died and was not revived") from None
-    return True
-
-
-def go_on_after(error):
-    """As the original, the bot goes on when it was stuck or did not find something. Not after a wipe."""
-    if isinstance(error, gw.Interrupted):
-        raise error
-    if isinstance(error, gw.PartyWiped):
-        check_party()
-        raise error
-    has_died = survive()
-    if not has_died:
-        gw.warn(f"{error}. Going on")
-    return has_died
-
-
-# Walking and fighting
-
-
-def fight_to(point, **options):
-    try:
-        if gw.move.walk_and_fight(point, **options) == gw.Ended.PARTY_WIPED:
-            check_party()
-        survive()
-    except gw.Error as error:
-        go_on_after(error)
-
-
-def fight_along(points, **options):
-    for point in points:
-        fight_to(point, **options)
-
-
-def move_along(points):
-    for point in points:
-        try:
-            gw.move.move_to(point)
-            check_party()
-        except gw.Error as error:
-            if go_on_after(error):
-                fight_to(point)
-
-
-def fight_here():
-    try:
-        gw.fight.kill_foes()
-        survive()
-    except gw.Error as error:
-        go_on_after(error)
-
-
 def kill_shard_wolf():
     until = gw.now() + WOLF_LIMIT
     while wolves := [foe for foe in gw.agents.foes(COMPASS) if foe.model == SHARD_WOLF]:
@@ -249,84 +102,6 @@ def kill_shard_wolf():
             gw.warn("A shard wolf is in sight, but the party does not get to it. Going on")
             return
         fight_to(wolves[0], range=COMPASS)
-
-
-def use_chest(at):
-    try:
-        gw.items.use_object(at)
-    except gw.Error as error:
-        go_on_after(error)
-    gw.sleep(2.5)
-    gw.items.pick_up_items()
-
-
-# Quests
-
-
-def name_of(quest):
-    return quest.replace("_", " ").title()
-
-
-def talk_until(what, npc, answer, is_done):
-    """False if it did not work in a minute. The original goes on then too."""
-    until = gw.now() + TALK_LIMIT
-    reason = "nothing came of it"
-    while not is_done():
-        if gw.now() > until:
-            gw.warn(f"Could not {what}: {reason}. Going on")
-            return False
-        try:
-            gw.npc.talk(npc)
-            answer()
-        except gw.Error as error:
-            if isinstance(error, gw.Interrupted):
-                raise
-            reason = error
-            survive()
-    return True
-
-
-def ask_about(npc, dialog):
-    if dialog is not None:
-        try:
-            gw.npc.talk(npc, dialogs=[dialog])
-        except gw.Error as error:
-            go_on_after(error)
-
-
-def take_quest(quest, npc, ask=None):
-    if gw.quests.is_in_log(quest):
-        gw.info(f"The quest {name_of(quest)} is in the log already")
-        return
-    ask_about(npc, ask)
-    talk_until(
-        f"take the quest {name_of(quest)}", npc, lambda: gw.quests.take(quest), lambda: gw.quests.is_in_log(quest)
-    )
-
-
-def take_reward(quest, npc, ask=None):
-    if not gw.quests.has_reward(quest):
-        gw.warn(f"There is no reward for the quest {name_of(quest)}")
-        return
-    ask_about(npc, ask)
-    talk_until(
-        f"take the reward of {name_of(quest)}",
-        npc,
-        lambda: gw.quests.take_reward(quest),
-        lambda: not gw.quests.has_reward(quest),
-    )
-
-
-def work_on(quest, limit, work):
-    """Does something again and again until the quest is done. Without it, the rest of the run is not possible."""
-    until = gw.now() + limit
-    while not gw.quests.has_reward(quest):
-        if not gw.quests.is_in_log(quest):
-            raise gw.Error(f"the quest {name_of(quest)} is not in the log, so the run cannot go on")
-        if gw.now() > until:
-            raise gw.Error(f"the quest {name_of(quest)} was not done after {limit // 60} minutes")
-        work()
-        survive()
 
 
 # The parts
