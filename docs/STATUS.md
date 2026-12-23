@@ -392,6 +392,15 @@ For phase 4:
 - Cathedral of Flames: where the player stands after resigning. If that is more than 1500 from Gron, every run goes in twice.
 - Entering Nexus Challenge and Sunspear Armor: outpost and mission share one map ID, which `gw-sim` cannot show.
 
+For maps and foes (`recordings.md`), checked with three recorded runs of Mantids in hard mode by the user on 2026-12-23, with 1572b7c:
+
+- Attack time and factor are there: 1.75 s times 0.67 for the mantids. Health is 680 at level 25, as the wiki says. The three groups
+  stand at the same places in all runs, up to 556 apart. All 20 mantids died each time.
+- Wrong and corrected since, to be checked with the next recording: the armor was missing from `worn`, running counted as patrol, and an effect that was renewed was not written.
+- Armor is found by a guess: it lies in the bag of the weapon in use, which none of the bags of the original is.
+- Still open: whether attributes with runes, overcast and titles are what the game shows, and how long a look takes now.
+- Shadow Form was off for up to 0.6 s in one run, because the bot asks only every 0.5 s whether it is ready, as the original does.
+
 For recordings (`recordings.md`), tried on 2026-12-23 with 1263f7f, by hand in an outpost: a look took at most 4 ms, no errors in
 301 looks. 2989 skills were saved. The areas are all distances, and Healing Signet has 82 to 172, so scaling is read from the right
 place. Overcast was wrong for most skills and is corrected. Then 60 s and 168 s of Auto Vanquish in Verdant Cascades were recorded next to

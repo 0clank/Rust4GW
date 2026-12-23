@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use windows_sys::Win32::Foundation::{
     ERROR_ACCESS_DENIED, ERROR_BAD_LENGTH, ERROR_INVALID_PARAMETER, ERROR_NO_MORE_FILES, HANDLE,
-    INVALID_HANDLE_VALUE, WAIT_TIMEOUT,
+    INVALID_HANDLE_VALUE, WAIT_ABANDONED, WAIT_OBJECT_0, WAIT_TIMEOUT,
 };
 use windows_sys::Win32::System::Diagnostics::Debug::{
     FlushInstructionCache, ReadProcessMemory, WriteProcessMemory,
@@ -23,14 +23,15 @@ use windows_sys::Win32::System::Memory::{
 };
 use windows_sys::Win32::System::SystemInformation::GetTickCount;
 use windows_sys::Win32::System::Threading::{
-    OpenProcess, PROCESS_QUERY_INFORMATION, PROCESS_SYNCHRONIZE, PROCESS_VM_OPERATION,
-    PROCESS_VM_READ, PROCESS_VM_WRITE, WaitForSingleObject,
+    CreateMutexW, OpenProcess, PROCESS_QUERY_INFORMATION, PROCESS_SYNCHRONIZE,
+    PROCESS_VM_OPERATION, PROCESS_VM_READ, PROCESS_VM_WRITE, ReleaseMutex, WaitForSingleObject,
 };
 
 use super::Regions;
 use super::regions::{Region, readable_regions, readable_size};
 use super::threads::PausedThreads;
 use crate::inject::{CodeMemory, Paused};
+use crate::memory::Turn;
 use crate::{Memory, MemoryError};
 
 /// The file name of the game, in any case.
@@ -208,6 +209,10 @@ impl Memory for Process {
         }
     }
 
+    fn take_turn(&self) -> Result<Box<dyn Turn>, MemoryError> {
+        Ok(Box::new(take_turn(self.id)?))
+    }
+
     // Windows makes code writable for the moment of the write, as the original relies on too
     // Utils.au3: WriteBinary, MemoryWrite
     fn write(&self, address: u32, data: &[u8]) -> Result<(), MemoryError> {
@@ -230,6 +235,49 @@ impl Memory for Process {
             let size = data.len();
             Err(self.unless_closed(MemoryError::Write { address, size }))
         }
+    }
+}
+
+/// A mutex of Windows, so that it also counts for other programs. It belongs to the thread that has waited for it, and the
+/// raw pointer keeps this from being sent to another one.
+struct Mutex {
+    handle: OwnedHandle,
+    of_this_thread: std::marker::PhantomData<*const ()>,
+}
+
+impl Turn for Mutex {}
+
+impl Drop for Mutex {
+    fn drop(&mut self) {
+        // SAFETY: the handle is open, and this thread has the mutex: it was given to it when this was made.
+        unsafe { ReleaseMutex(self.handle.as_raw_handle()) };
+    }
+}
+
+/// Sending a command takes far less.
+const TURN: u32 = 1000;
+
+fn take_turn(id: u32) -> Result<Mutex, MemoryError> {
+    let name = format!("Local\\Rust4GW commands {id}\0");
+    let name: Vec<u16> = name.encode_utf16().collect();
+    // SAFETY: the name ends with 0, and the usual rights are taken.
+    let handle = unsafe { CreateMutexW(std::ptr::null(), 0, name.as_ptr()) };
+    if handle.is_null() {
+        let error = io::Error::last_os_error();
+        return Err(failed("could not wait for the other commands", &error));
+    }
+    // SAFETY: the handle was just opened and belongs to nobody else.
+    let handle = unsafe { OwnedHandle::from_raw_handle(handle) };
+    // SAFETY: the handle is open with all rights. After the time this returns in any case.
+    match unsafe { WaitForSingleObject(handle.as_raw_handle(), TURN) } {
+        // Abandoned: the other program has ended meanwhile. Now it is ours too
+        WAIT_OBJECT_0 | WAIT_ABANDONED => Ok(Mutex {
+            handle,
+            of_this_thread: std::marker::PhantomData,
+        }),
+        _ => Err(MemoryError::Other(
+            "another program keeps the commands of the game to itself".to_owned(),
+        )),
     }
 }
 

@@ -70,7 +70,7 @@ impl<'a> Reader<'a> {
         self.mistakes.push((place.into(), reason.into()));
     }
 
-    fn must_be<T>(&mut self, node: &Node, what: &str) -> Option<T> {
+    pub fn must_be<T>(&mut self, node: &Node, what: &str) -> Option<T> {
         let mut found = node.value.to_string();
         if found.chars().count() > 40 {
             found = found.chars().take(40).chain("...".chars()).collect();

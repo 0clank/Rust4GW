@@ -1,0 +1,532 @@
+//! The tables about NPCs: where they stand, what they say, and what they sell for which price.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use gw_api::quests::quest_of;
+use gw_core::DialogId;
+use rusqlite::{Connection, Params};
+
+use super::db::{self, Sql, all, put};
+use super::distance;
+use crate::entry::{Side, Ware as Seen, What};
+
+/// NPCs of one kind this close together, in different runs, are the same one.
+const SAME_PLACE: f32 = 300.0;
+
+/// Those of a map.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct NpcsOfMap {
+    pub id: u32,
+    pub name: Option<String>,
+    /// Sorted by name.
+    pub npcs: Vec<Npc>,
+    /// As in the visits of the map: no recording counts twice.
+    pub visits: BTreeSet<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Npc {
+    /// In the language of the game. What it does is mostly in brackets, such as `[Merchant]`.
+    pub name: Option<String>,
+    pub model: u32,
+    pub level: u8,
+    pub profession: Option<String>,
+    pub secondary: Option<String>,
+    /// Where it was first seen.
+    pub x: i32,
+    pub y: i32,
+    /// The level it stands on.
+    pub plane: u32,
+    /// Degrees.
+    pub looks: i32,
+    /// In so many visits.
+    pub seen: u32,
+    /// All pages of its dialog that somebody has opened. They can depend on the quests of the character.
+    pub pages: Vec<Page>,
+    /// `merchant`, `trader`, `collector`, `crafter` or `weaponsmith`.
+    pub shop: Option<String>,
+    pub wares: Vec<Ware>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Page {
+    /// The answer that leads here. `None`: it comes first.
+    pub after: Option<u32>,
+    pub text: Option<String>,
+    pub offers: Vec<Offer>,
+}
+
+/// What can be chosen on a page.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Offer {
+    /// What a bot sends as the dialog.
+    pub id: u32,
+    pub text: Option<String>,
+    /// The quest it is about.
+    pub quest: Option<u32>,
+    pub quest_name: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Ware {
+    pub name: Option<String>,
+    pub model: u32,
+    /// As the game has it.
+    pub kind: u32,
+    /// What a merchant pays for one.
+    pub value: u32,
+    /// So many are sold at once.
+    pub pieces: u32,
+    /// Lowest and highest gold that was asked for them. `None`: not known, or it is no matter of gold alone, as with collectors
+    /// and crafters.
+    pub price: Option<(u32, u32)>,
+    /// Damage, armor and upgrades, as the game has them.
+    pub mods: String,
+}
+
+/// The NPCs of one stay on a map, as a recording has it.
+pub(super) struct Met {
+    pub map: u32,
+    pub name: Option<String>,
+    pub visit: String,
+    npcs: BTreeMap<u32, Person>,
+    gone: Vec<Person>,
+    /// By the number of the item.
+    prices: BTreeMap<u32, (u32, u32)>,
+    /// Of wares, by their number.
+    names: BTreeMap<u32, String>,
+}
+
+#[derive(Default)]
+struct Person {
+    npc: Npc,
+    is_placed: bool,
+    /// The numbers of its wares, in their order.
+    items: Vec<u32>,
+}
+
+impl Met {
+    pub fn new(map: u32, name: Option<String>, visit: String) -> Self {
+        Self {
+            map,
+            name,
+            visit,
+            npcs: BTreeMap::new(),
+            gone: Vec::new(),
+            prices: BTreeMap::new(),
+            names: BTreeMap::new(),
+        }
+    }
+
+    pub fn hears(&mut self, what: &What) {
+        match what {
+            What::Seen {
+                agent,
+                side,
+                model,
+                level,
+                profession,
+                secondary,
+                ..
+            } => {
+                let is_npc = *side == Side::Npc;
+                let is_other = |it: &mut Person| !is_npc || it.npc.model != *model;
+                // Its number belongs to somebody else now
+                if self.npcs.get_mut(agent).is_some_and(is_other) {
+                    self.gone.extend(self.npcs.remove(agent));
+                }
+                if !is_npc {
+                    return;
+                }
+                let npc = &mut self.npcs.entry(*agent).or_default().npc;
+                npc.model = *model;
+                npc.level = *level;
+                npc.profession.clone_from(profession);
+                npc.secondary.clone_from(secondary);
+                npc.seen = 1;
+            }
+            What::Places { all } => {
+                for place in all {
+                    let person = self.npcs.get_mut(&place.a);
+                    if let Some(person) = person.filter(|person| !person.is_placed) {
+                        person.is_placed = true;
+                        let npc = &mut person.npc;
+                        (npc.x, npc.y) = (place.x, place.y);
+                        (npc.plane, npc.looks) = (place.p, place.r);
+                    }
+                }
+            }
+            What::Name { agent, name } => {
+                if let Some(person) = self.npcs.get_mut(agent) {
+                    person.npc.name = Some(name.clone());
+                }
+            }
+            What::Talk {
+                agent,
+                after,
+                text,
+                offers,
+            } => {
+                let offers = offers.iter().map(|offer| {
+                    let quest = quest_of(DialogId(offer.id)).map(|(quest, _)| quest);
+                    let name = quest
+                        .and_then(|quest| gw_data::quests::display_name(gw_data::QuestId(quest.0)));
+                    Offer {
+                        id: offer.id,
+                        text: offer.text.clone(),
+                        quest: quest.map(|quest| quest.0),
+                        quest_name: name.map(str::to_owned),
+                    }
+                });
+                let page = Page {
+                    after: *after,
+                    text: text.clone(),
+                    offers: offers.collect(),
+                };
+                if let Some(person) = self.npcs.get_mut(agent) {
+                    person.npc.add_page(page);
+                }
+            }
+            What::Shop {
+                agent,
+                kind,
+                counts,
+                wares,
+            } => {
+                for ware in wares {
+                    if let Some(name) = &ware.name {
+                        self.names.insert(ware.item, name.clone());
+                    }
+                }
+                if let Some(person) = self.npcs.get_mut(agent) {
+                    // Older recordings have the page for selling too, which is that of a merchant for all shops
+                    let is_page = kind == "merchant" && person.npc.shop.is_some();
+                    let kind = person
+                        .npc
+                        .shop
+                        .take()
+                        .filter(|_| is_page)
+                        .unwrap_or(kind.clone());
+                    let wares = own_wares(counts, wares);
+                    // They could not be read
+                    if !wares.is_empty() {
+                        person.items = wares.iter().map(|ware| ware.item).collect();
+                        person.npc.wares = wares.iter().map(|it| ware(it, &kind)).collect();
+                    }
+                    person.npc.shop = Some(kind);
+                }
+            }
+            What::Price { item, price } => {
+                let known = self.prices.entry(*item).or_insert((*price, *price));
+                *known = both(*known, (*price, *price));
+            }
+            _ => {}
+        }
+    }
+
+    fn npcs(self) -> impl Iterator<Item = Npc> {
+        let (prices, names) = (self.prices, self.names);
+        let people = self.npcs.into_values().chain(self.gone);
+        let people = people.filter(|person| person.is_placed);
+        people.map(move |mut person| {
+            for (ware, item) in person.npc.wares.iter_mut().zip(&person.items) {
+                ware.price = prices.get(item).copied().or(ware.price);
+                // The game can name one later, when another shop is open
+                ware.name = ware.name.take().or_else(|| names.get(item).cloned());
+            }
+            person.npc
+        })
+    }
+}
+
+/// Older recordings have more in the list of a shop. A trader's begins with what the player could sell there, and the second
+/// number says how many. Behind the wares there can be those of the shop before, which have lower numbers.
+fn own_wares<'a>(counts: &[u32], wares: &'a [Seen]) -> &'a [Seen] {
+    let (all, of_the_player) = match counts {
+        [] => {
+            let falls = wares.windows(2).position(|two| two[1].item < two[0].item);
+            return &wares[..falls.map_or(wares.len(), |place| place + 1)];
+        }
+        [all] => (*all, 0),
+        [all, of_the_player, ..] => (*all, *of_the_player),
+    };
+    let wares = &wares[..wares.len().min(all as usize)];
+    wares.get(of_the_player as usize..).unwrap_or_default()
+}
+
+fn ware(ware: &Seen, shop: &str) -> Ware {
+    // The original: a merchant sells for twice what it pays. GWA2.au3: BuyItem
+    let price = 2 * ware.value * ware.pieces;
+    Ware {
+        name: ware.name.clone(),
+        model: ware.model,
+        kind: ware.kind,
+        value: ware.value,
+        pieces: ware.pieces,
+        price: (shop == "merchant" && price > 0).then_some((price, price)),
+        mods: ware.mods.clone(),
+    }
+}
+
+fn both(one: (u32, u32), other: (u32, u32)) -> (u32, u32) {
+    (one.0.min(other.0), one.1.max(other.1))
+}
+
+impl Npc {
+    /// Whether something about it is new.
+    fn add(&mut self, new: Npc) -> bool {
+        self.seen += 1;
+        let mut is_new = false;
+        if new.name.is_some() && new.name != self.name {
+            self.name = new.name;
+            is_new = true;
+        }
+        for page in new.pages {
+            is_new |= self.add_page(page);
+        }
+        self.shop = new.shop.or(self.shop.take());
+        for ware in new.wares {
+            is_new |= self.add_ware(ware);
+        }
+        is_new
+    }
+
+    fn add_page(&mut self, new: Page) -> bool {
+        let is_same = |old: &&mut Page| (old.after, &old.text) == (new.after, &new.text);
+        let Some(old) = self.pages.iter_mut().find(is_same) else {
+            self.pages.push(new);
+            return true;
+        };
+        let count = old.offers.len();
+        for offer in new.offers {
+            let same = old.offers.iter_mut().find(|old| old.id == offer.id);
+            match same {
+                Some(old) if offer.text.is_some() => *old = offer,
+                Some(_) => {}
+                None => old.offers.push(offer),
+            }
+        }
+        old.offers.len() > count
+    }
+
+    fn add_ware(&mut self, new: Ware) -> bool {
+        let is_same = |old: &&mut Ware| {
+            let same_name = old.name.is_none() || new.name.is_none() || old.name == new.name;
+            (old.model, &old.mods) == (new.model, &new.mods) && same_name
+        };
+        let Some(old) = self.wares.iter_mut().find(is_same) else {
+            self.wares.push(new);
+            return true;
+        };
+        let before = old.clone();
+        old.price = match (old.price, new.price) {
+            (Some(one), Some(other)) => Some(both(one, other)),
+            (one, other) => one.or(other),
+        };
+        old.name = new.name.or(old.name.take());
+        *old != before
+    }
+}
+
+/// The maps with changes.
+#[derive(Default)]
+pub(super) struct Npcs(BTreeMap<u32, NpcsOfMap>);
+
+impl Npcs {
+    /// Gives how many NPCs are new, or have something new. A stay that is in already is not added again.
+    pub fn add(&mut self, db: &Connection, met: Met) -> Sql<usize> {
+        let (id, name, visit) = (met.map, met.name.clone(), met.visit.clone());
+        let mut npcs = met.npcs().peekable();
+        if npcs.peek().is_none() {
+            return Ok(0);
+        }
+        let mut map = match self.0.remove(&id) {
+            Some(open) => open,
+            None => {
+                let found = read(db, "map.id = ?", [id])?.into_iter().next();
+                found.unwrap_or(NpcsOfMap {
+                    id,
+                    name,
+                    ..NpcsOfMap::default()
+                })
+            }
+        };
+        let mut added = 0;
+        if map.visits.insert(visit) {
+            for npc in npcs {
+                added += usize::from(map.add(npc));
+            }
+            self.0.insert(id, map);
+        }
+        Ok(added)
+    }
+
+    pub fn write(&self, db: &Connection) -> Sql<()> {
+        self.0.values().try_for_each(|map| write(db, map))
+    }
+}
+
+/// Those of the maps for which `which` is true.
+pub(super) fn read(db: &Connection, which: &str, values: impl Params) -> Sql<Vec<NpcsOfMap>> {
+    let sql = format!(
+        "SELECT map.id, name FROM map LEFT JOIN location ON location.id = location \
+         WHERE map.id IN (SELECT map FROM npc_visit) AND {which} ORDER BY map.id"
+    );
+    let mut maps = all(db, &sql, values, |row| {
+        Ok(NpcsOfMap {
+            id: row.get(0)?,
+            name: row.get(1)?,
+            ..NpcsOfMap::default()
+        })
+    })?;
+    for map in &mut maps {
+        let sql = "SELECT recording FROM npc_visit WHERE map = ?";
+        map.visits = all(db, sql, [map.id], |row| row.get(0))?
+            .into_iter()
+            .collect();
+        let sql = "SELECT * FROM npc WHERE map = ? ORDER BY id";
+        let npcs = all(db, sql, [map.id], |row| {
+            let npc = Npc {
+                name: row.get("name")?,
+                model: row.get("model")?,
+                level: row.get("level")?,
+                profession: row.get("profession")?,
+                secondary: row.get("secondary")?,
+                x: row.get("x")?,
+                y: row.get("y")?,
+                plane: row.get("plane")?,
+                looks: row.get("looks")?,
+                seen: row.get("seen")?,
+                pages: Vec::new(),
+                shop: row.get("shop")?,
+                wares: Vec::new(),
+            };
+            Ok((row.get::<_, i64>("id")?, npc))
+        })?;
+        for (id, mut npc) in npcs {
+            npc.pages = pages(db, id)?;
+            let sql = "SELECT * FROM npc_ware WHERE npc = ? ORDER BY place";
+            npc.wares = all(db, sql, [id], |row| {
+                let least: Option<u32> = row.get("least_price")?;
+                let most: Option<u32> = row.get("most_price")?;
+                Ok(Ware {
+                    name: row.get("name")?,
+                    model: row.get("model")?,
+                    kind: row.get("kind")?,
+                    value: row.get("value")?,
+                    pieces: row.get("pieces")?,
+                    price: least.zip(most),
+                    mods: row.get("mods")?,
+                })
+            })?;
+            map.npcs.push(npc);
+        }
+    }
+    Ok(maps)
+}
+
+fn pages(db: &Connection, npc: i64) -> Sql<Vec<Page>> {
+    let sql = "SELECT id, after, text FROM npc_page WHERE npc = ? ORDER BY place";
+    let mut pages = all(db, sql, [npc], |row| {
+        let page = Page {
+            after: row.get(1)?,
+            text: row.get(2)?,
+            offers: Vec::new(),
+        };
+        Ok((row.get::<_, i64>(0)?, page))
+    })?;
+    for (id, page) in &mut pages {
+        let sql = "SELECT dialog, text, quest, name FROM npc_offer LEFT JOIN quest ON quest.id = quest \
+                   WHERE page = ? ORDER BY place";
+        page.offers = all(db, sql, [*id], |row| {
+            Ok(Offer {
+                id: row.get(0)?,
+                text: row.get(1)?,
+                quest: row.get(2)?,
+                quest_name: row.get(3)?,
+            })
+        })?;
+    }
+    Ok(pages.into_iter().map(|(_, page)| page).collect())
+}
+
+fn write(db: &Connection, map: &NpcsOfMap) -> Sql<()> {
+    db::map(db, map.id, map.name.as_deref())?;
+    for visit in &map.visits {
+        let sql = "INSERT INTO npc_visit (recording, map) VALUES (?, ?) ON CONFLICT DO NOTHING";
+        put(db, sql, (visit, map.id))?;
+    }
+    put(db, "DELETE FROM npc WHERE map = ?", [map.id])?;
+    for npc in &map.npcs {
+        let sql = "INSERT INTO npc (map, name, model, level, profession, secondary, x, y, plane, looks, seen, shop) \
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        let values = (
+            map.id,
+            &npc.name,
+            npc.model,
+            npc.level,
+            &npc.profession,
+            &npc.secondary,
+            npc.x,
+            npc.y,
+            npc.plane,
+            &npc.looks,
+            npc.seen,
+            &npc.shop,
+        );
+        let id = put(db, sql, values)?;
+        for (place, page) in npc.pages.iter().enumerate() {
+            let sql = "INSERT INTO npc_page (npc, place, after, text) VALUES (?, ?, ?, ?)";
+            let page_id = put(db, sql, (id, place, page.after, &page.text))?;
+            for (place, offer) in page.offers.iter().enumerate() {
+                if let Some(quest) = offer.quest {
+                    let sql = "INSERT INTO quest (id, name) VALUES (?, ?) ON CONFLICT DO NOTHING";
+                    put(db, sql, (quest, &offer.quest_name))?;
+                }
+                let sql = "INSERT INTO npc_offer (page, place, dialog, text, quest) VALUES (?, ?, ?, ?, ?)";
+                put(
+                    db,
+                    sql,
+                    (page_id, place, offer.id, &offer.text, offer.quest),
+                )?;
+            }
+        }
+        for (place, ware) in npc.wares.iter().enumerate() {
+            let sql = "INSERT INTO npc_ware \
+                       (npc, place, name, model, kind, value, pieces, least_price, most_price, mods) \
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+            let values = (
+                id,
+                place,
+                &ware.name,
+                ware.model,
+                &ware.kind,
+                ware.value,
+                ware.pieces,
+                ware.price.map(|(least, _)| least),
+                ware.price.map(|(_, most)| most),
+                &ware.mods,
+            );
+            put(db, sql, values)?;
+        }
+    }
+    Ok(())
+}
+
+impl NpcsOfMap {
+    fn add(&mut self, new: Npc) -> bool {
+        let away = |npc: &Npc| distance((npc.x, npc.y), (new.x, new.y));
+        let same = self.npcs.iter_mut().filter(|npc| npc.model == new.model);
+        let nearest = same.min_by(|one, other| away(one).total_cmp(&away(other)));
+        let is_new = match nearest.filter(|npc| away(npc) <= SAME_PLACE) {
+            Some(npc) => npc.add(new),
+            None => {
+                self.npcs.push(new);
+                true
+            }
+        };
+        let place = |npc: &Npc| (npc.name.clone(), npc.model, npc.x, npc.y);
+        self.npcs.sort_by_key(place);
+        is_new
+    }
+}

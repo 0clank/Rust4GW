@@ -4,10 +4,11 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use gw_core::{
-    ActiveEffect, Agent, AgentId, AreaInfo, Bag, BagIndex, Build, Command, Completion,
-    DialogAnswers, DialogWindow, ExactDistrict, Explored, Factions, Game, Gold, Item, Maintained,
-    MapEdges, MapId, MapSet, MapState, Member, ModelId, Party, Quest, Quote, Result, Skill,
-    SkillId, Skillbar, TitleId, Vanquish, Walkable, WalkableMark,
+    ActiveEffect, Agent, AgentId, AreaInfo, AttributeId, Bag, BagIndex, Build, Command, Completion,
+    DialogAnswers, DialogWindow, ExactDistrict, Explored, Factions, FightNews, Game, Gold,
+    HeroIndex, HeroItems, Item, Maintained, MapEdges, MapId, MapSet, MapState, Member, ModelId,
+    Named, Party, Quest, Quote, Result, ShopNews, Skill, SkillId, Skillbar, TitleId, Vanquish,
+    Walkable, WalkableMark,
 };
 
 use crate::world::{Entry, Happened, World};
@@ -164,6 +165,19 @@ impl Game for Sim {
         self.lock().read_walkable_mark()
     }
 
+    fn ask_heights(&self, points: &[(gw_core::Position, u32)]) -> Result<()> {
+        self.lock().note_heights(points)
+    }
+
+    fn heights(&self) -> Result<Option<Vec<Option<f32>>>> {
+        self.lock().read_heights()
+    }
+
+    /// Nothing raises an attribute here.
+    fn full_ranks(&self, of: Member) -> Result<Vec<(AttributeId, u32)>> {
+        Ok(self.build(of)?.attributes)
+    }
+
     fn build(&self, of: Member) -> Result<Build> {
         self.lock().read_build(match of {
             Member::Player => 0,
@@ -191,6 +205,14 @@ impl Game for Sim {
         self.lock().read_answers()
     }
 
+    fn name(&self, of: Named) -> Result<Option<String>> {
+        self.lock().read_name(of)
+    }
+
+    fn shop_news(&self, after: u32) -> Result<Option<ShopNews>> {
+        self.lock().read_shop_news(after)
+    }
+
     fn bag(&self, index: BagIndex) -> Result<Option<Bag>> {
         self.lock().read_bag(index)
     }
@@ -201,6 +223,14 @@ impl Game for Sim {
 
     fn equipped_item(&self, model: ModelId) -> Result<Option<Item>> {
         self.lock().read_equipped_item(model)
+    }
+
+    fn worn_items(&self) -> Result<Vec<Item>> {
+        self.lock().read_worn_items()
+    }
+
+    fn hero_items(&self, hero: HeroIndex) -> Result<HeroItems> {
+        self.lock().read_hero_items(hero)
     }
 
     fn gold(&self) -> Result<Gold> {
@@ -237,6 +267,10 @@ impl Game for Sim {
 
     fn whispers(&self) -> Result<Option<u32>> {
         self.lock().read_whispers()
+    }
+
+    fn fight_news(&self, after: Option<u32>) -> Result<Option<FightNews>> {
+        self.lock().read_fight_news(after)
     }
 
     fn send(&self, command: &Command) -> Result<()> {

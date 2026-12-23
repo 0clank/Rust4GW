@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use gw_core::Error;
 use gw_data::{FOES, ITEMS, heroes, maps, quests};
+use gw_record::world::{self, Question};
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::transport::stdio;
 use rmcp::{ServiceExt, tool, tool_handler, tool_router};
@@ -149,6 +150,34 @@ struct CompareRuns {
     runs: Vec<String>,
 }
 
+#[derive(Deserialize, JsonSchema)]
+struct WorldFacts {
+    /// Part of the name of a map, or its ID. Shows its groups of foes with their places and patrols, and each kind in one line.
+    map: Option<String>,
+    /// Part of the name of a foe, or its model. Shows all its numbers and skills. With map, only those from there.
+    foe: Option<String>,
+    /// Part of the name of an NPC or of something it sells, or its model. Shows where it is, its dialogs with their numbers, and what it sells for which price. With map, only those from there.
+    npc: Option<String>,
+    /// Part of the name of armor, a weapon, a mod, a rune, an insignia or a profession. Shows what it gives, and nothing else.
+    gear: Option<String>,
+    /// Part of the name of a skill, or its ID. Shows its costs, what it does and what it is strong against, and nothing else.
+    skill: Option<String>,
+    /// A kind of damage, a creature or a state, such as fire, undead or burning. Shows the skills that are strong against it, and nothing else.
+    against: Option<String>,
+    /// true for hard mode only, false for normal mode only.
+    hard: Option<bool>,
+    offset: Option<usize>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct WorldSql {
+    /// One or more statements in the SQL of SQLite, or ".schema" for all tables with their notes, or ".schema foe" for one.
+    sql: String,
+    /// true if it may change something. Only when the user asked for that. All of it is done, or nothing.
+    change: Option<bool>,
+    offset: Option<usize>,
+}
+
 #[tool_router]
 impl Server {
     pub fn new(home: &Path) -> Self {
@@ -282,6 +311,33 @@ impl Server {
             &self.runs.detail(&it.run, it.from, it.to, every, &only)?,
             None,
         )
+    }
+
+    #[tool(
+        description = "What all recorded runs together tell about maps, NPCs and foes: where NPCs stand, what they say and sell, where foes stand and walk, health, \
+        attack times, speeds, skills and weaknesses, and what armor, weapons, mods and runes give, and what skills do. Without arguments, an overview. For anything else, use world_sql"
+    )]
+    fn world_facts(&self, Parameters(it): Parameters<WorldFacts>) -> Answer {
+        let question = Question {
+            map: it.map,
+            foe: it.foe,
+            npc: it.npc,
+            gear: it.gear,
+            skill: it.skill,
+            against: it.against,
+            hard: it.hard,
+        };
+        part(&world::facts(&self.home, &question)?, it.offset)
+    }
+
+    #[tool(
+        description = "Ask the database world/world.db anything with SQL: foes, areas, maps with their ground, recorded numbers and \
+        places, skills with their effects, gear and NPCs. Read the tables with .schema first. What was recorded is in the tables \
+        seen_, spawn_, visit and npc, and is only changed by adding recordings. foe_on_map has the foes of a map, each once"
+    )]
+    fn world_sql(&self, Parameters(it): Parameters<WorldSql>) -> Answer {
+        let answer = world::sql(&self.home, &it.sql, it.change.unwrap_or(false))?;
+        part(&answer, it.offset)
     }
 
     #[tool(

@@ -4,10 +4,11 @@ use std::path::Path;
 use std::time::Duration;
 
 use crate::{
-    ActiveEffect, Agent, AgentId, AreaInfo, Bag, BagIndex, Build, Command, Completion,
-    DialogAnswers, DialogWindow, ExactDistrict, Explored, Gold, Item, Maintained, MapEdges, MapId,
-    MapSet, Member, ModelId, Party, Quest, QuestId, Quote, Result, Session, Skill, SkillId,
-    Skillbar, TitleId, Walkable, WalkableMark,
+    ActiveEffect, Agent, AgentId, AreaInfo, AttributeId, Bag, BagIndex, Build, Command, Completion,
+    DialogAnswers, DialogWindow, ExactDistrict, Explored, FightNews, Gold, HeroIndex, HeroItems,
+    Item, Maintained, MapEdges, MapId, MapSet, Member, ModelId, Named, Party, Position, Quest,
+    QuestId, Quote, Result, Session, ShopNews, Skill, SkillId, Skillbar, TitleId, Walkable,
+    WalkableMark,
 };
 
 /// One game client, real or simulated.
@@ -86,8 +87,20 @@ pub trait Game: Send {
     /// Another one means that the walkable ground has changed: another map, or a door that opened.
     fn walkable_mark(&self) -> Result<WalkableMark>;
 
+    /// Asks how high the ground is at some points, each on its plane: at most [`crate::MOST_HEIGHTS`]. For recording. The answer
+    /// comes a moment later, see [`Game::heights`], and not at all if a map loads meanwhile.
+    fn ask_heights(&self, points: &[(Position, u32)]) -> Result<()>;
+
+    /// The answer to the last [`Game::ask_heights`], in the order of the points. More is higher. `None` if it has not come yet.
+    /// Where the plane has no ground, there is no height.
+    fn heights(&self) -> Result<Option<Vec<Option<f32>>>>;
+
     /// Professions, attribute points and skills. Heroes of other players have none that can be read.
     fn build(&self, of: Member) -> Result<Build>;
+
+    /// Attributes of the player or an own hero and their ranks with runes, headgear and whatever else raises them just now. One that
+    /// is not in here has rank 0.
+    fn full_ranks(&self, of: Member) -> Result<Vec<(AttributeId, u32)>>;
 
     /// How many can be in a party on this map. `None` if the game does not say.
     fn party_limit(&self, map: MapId) -> Result<Option<u32>>;
@@ -112,6 +125,18 @@ pub trait Game: Send {
         Ok(None)
     }
 
+    /// A name in the language of the game. The game is asked for it at the first call and gives it a moment later, so `None` can
+    /// mean "not yet" or "it has none". Always `None` until [`Command::WatchDialogs`] was sent.
+    fn name(&self, _of: Named) -> Result<Option<String>> {
+        Ok(None)
+    }
+
+    /// The shops that were opened and the prices that traders have named, behind the first `after`. `None` until
+    /// [`Command::WatchDialogs`] was sent.
+    fn shop_news(&self, _after: u32) -> Result<Option<ShopNews>> {
+        Ok(None)
+    }
+
     /// What is in a bag. `None` if the character has no such bag.
     ///
     /// The original looks into the storage chest only in outposts.
@@ -123,6 +148,12 @@ pub trait Game: Send {
     /// An item of this model that is in a weapon set or worn. [`Item::equipped`] tells which sets. It may be in none of the bags
     /// that can be read.
     fn equipped_item(&self, model: ModelId) -> Result<Option<Item>>;
+
+    /// All that is in a weapon set or worn. [`Item::mods`] has the damage and the armor.
+    fn worn_items(&self) -> Result<Vec<Item>>;
+
+    /// What an own hero wears and holds. The original never reads this, so it can be less than all.
+    fn hero_items(&self, hero: HeroIndex) -> Result<HeroItems>;
 
     fn gold(&self) -> Result<Gold>;
 
@@ -150,6 +181,12 @@ pub trait Game: Send {
     /// How many whispers have come since somebody has sent [`Command::WatchWhispers`] to this client, which may have been
     /// another program. `None` if nobody has. From whom they are and what they say is not kept anywhere.
     fn whispers(&self) -> Result<Option<u32>> {
+        Ok(None)
+    }
+
+    /// What the server has said about fights behind the first `after` messages. Without a number only how many there were, to
+    /// begin with. `None` if nobody has sent [`Command::WatchFights`] to this client, or another program has undone it.
+    fn fight_news(&self, _after: Option<u32>) -> Result<Option<FightNews>> {
         Ok(None)
     }
 

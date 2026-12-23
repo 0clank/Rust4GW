@@ -49,6 +49,7 @@ A bot file never holds personal choices, so it can be shared. The user settings 
 | `description` | no | Advice for the user |
 | `duration` | yes | Average minutes for a run. Also used to notice a stuck run |
 | `max_duration` | no | Minutes before the run is given up. Default: twice `duration` |
+| `record` | no | `true`: each run is recorded, also if the user has switched "Record each run" off. For bots whose result is the recording |
 | `free_slots` | no | Empty inventory slots needed to start. Default: 5. With fewer, the bags are cleared first, as far as the user permits it. `0`: the bags are left alone |
 
 ### Before the run
@@ -80,7 +81,22 @@ A list, because one bot can support several professions. The entry for the chara
 | `profession` | Primary profession, or `"any"` |
 | `build` | Skill template code. Left out: the build the character has |
 | `weapon_set` | Weapon set 1 to 4 to start with |
-| `equipment` | Free text: weapons, armour, runes. Shown only, the bot cannot check it |
+| `equipment` | What to wear and hold, see below. Shown only, the bot cannot check it |
+
+`equipment` is a text, or an object, which can be used for simulated fights too:
+
+| Field | Meaning |
+|---|---|
+| `items` | List of weapons, shields and focuses, see below |
+| `insignias` | One name for all armour, such as `"Blessed"`, or 5 for head, chest, hands, legs and feet |
+| `runes` | Up to 5 names, such as `["Superior Vigor", "Minor Expertise"]` |
+| `ranks` | Attributes to reach with runes and headgear: `{"Expertise": 14}`. The `build` has them without |
+| `note` | Text for the rest |
+
+Each of `items` has an `item`: `"weapon"`, `"one-handed weapon"`, `"axe"`, `"bow"`, `"daggers"`, `"hammer"`, `"scythe"`, `"spear"`,
+`"staff"`, `"sword"`, `"wand"`, `"shield"`, `"focus"` or `"grim cesta"`. All else can be left out: `set` (weapon set 1 to 4), `energy`, `health`,
+`enchanted_health` (while enchanted), `armor`, `armor_against` such as `{"piercing damage": 10}`, `longer_enchantments` in
+percent, and `mods`, a list of texts such as `"zealous"`. Names of runes and insignias are checked, also whether the profession can wear them.
 
 With no `player`, any profession and build will do. With a list that lacks the character's profession, the bot does not start.
 

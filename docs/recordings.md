@@ -21,19 +21,56 @@ A file has one JSON object for each line. `t` is the time in milliseconds since 
 | `start` | Bot and file, and `clock`: milliseconds since 1970, to lay the recordings of several clients next to each other |
 | `map` | Name, and whether it is an explorable area. Agents have new numbers after it |
 | `party` | The player and the own heroes with professions, attributes and skills. Again whenever something of it changes |
-| `seen`, `gone` | Somebody comes into sight or leaves it: side, model, level, profession |
-| `places` | Those who changed: `a` agent, `x`, `y`, `hp` and `en` in percent, `fx` effect bits, `kd` knocked down |
+| `seen`, `gone` | Somebody comes into sight or leaves it: side, model, level, professions |
+| `stats` | Whenever one changes: maximum health and energy, seconds between two attacks, what that is multiplied with, weapon, regeneration. 0 is not known yet |
+| `places` | Those who changed: `a` agent, `x`, `y`, `hp` and `en` in percent, `fx` effect bits, `kd` knocked down, `h` points of health, `v` speed, `r` direction in degrees, `p` level of the ground, `f` fights |
+| `moves` | Somebody who fights, or one of the party, changes the state or animation of the body, such as for an attack |
+| `ground` | Only in older recordings: the walkable ground of the map. Now it has a file of its own, see below |
+| `worn` | Once on each map: what the player wears, with the bytes for damage and armor |
+| `hero_worn` | Once for each own hero on each map: the items it wears and holds, like `worn`, and the numbers of those in its hands. In a real run it had all five pieces of armor |
+| `hit` | The server says that `agent` lost or got health and who did it (`by`): `name` such as `damage`, `critical` or `armor_ignoring`, `part` of the most health (below 0 is damage), the same in `points` if the most health is known. It came `ago` ms before `t`. In a real run the hits on the player added up exactly to the lost health |
+| `told` | Another message of the server about a fight: `agent`, `target` if there is one, `name` such as `attack_started`, `attack_failed` (blocked or missed), `interrupted`, `knocked_down` or `effect_added`, and its `value`. Without `name` it is not known what `id` means |
+| `projectile` | An arrow, a spear, or what a skill or a wand throws has left `agent` for `x`, `y`. `attack` says whether it comes from an attack with the weapon. The second number of `kind` is the time of the flight in seconds, as the bits of an f32, and the third one seems to go with the skill or weapon |
+| `effect_at` | Something is shown at a place, such as where a skill for an area lands: `agent`, `x`, `y`, `p` level of the ground, `effect` (not the number of a skill) |
+| `dropped` | An item lies on the ground: `model`, `kind`, `rarity`, `quantity`, place, `owner`, `mods` |
+| `vanquish` | Foes that are dead and those left, when that changes. The game counts only foes that it has already met: `left` begins small and grows on the way |
+| `adrenaline` | Of the eight skills of a member of the party, when it changes |
+| `missed` | So many of these messages were lost |
+| `morale` | Death penalty or bonus of a member of the party |
 | `casts` | Somebody begins to use a skill |
 | `recharges` | A skill of the party has been used and recharges |
-| `effect` | An effect on somebody of the party begins or ends |
+| `effect` | An effect on somebody of the party begins, begins again while it is on, or ends, and how long it lasts in all |
 | `target`, `died`, `revived` | |
+| `name` | The name of an NPC, in the language of the game |
+| `talk` | An NPC shows a page of its dialog: its `text`, the `offers` with number and text, and `after`, the answer that led there |
+| `shop` | An NPC has opened its shop: `kind` such as `merchant`, `trader`, `collector` or `crafter`, and its `wares` with name, model, value and number of pieces. `counts` is what the game has said about their number. Without wares they could not be read |
+| `price` | A trader has named the price of one of its wares, by the number of the item |
 | `step`, `message`, `dialog`, `chest`, `user` | What the bot reports |
 | `end` | Why the run has failed, or `null` |
 
-The party is written up to 5 times in a second, all others once. In outposts only the own party is recorded.
+The game is looked at 10 times in a second. For the party, and everybody who fights or is within 1500 of the player, a change of
+effects is written at once, and steps 5 times in a second. Health is written at once too, until the first `hit` shows that the
+server is heard: then once in a second, but the first loss and death still at once. All others are written once in a second. In outposts only the own party and the NPCs are recorded.
 
-Not in it: damage numbers, what blocks or misses, casts shorter than 0.2 s, skills without casting time of foes, adrenaline
-skills without recharge, dialogs and items picked up while the user plays by hand.
+Names, dialogs and shops come from the messages of the game to its own window, so an NPC has only the pages and wares that were
+opened. Not yet right in the game: shops and prices.
+
+To hear the server, a recording changes a table in the game, which stays so until the game is closed. If that is not possible, a
+`message` says why, and the recording goes on without `hit` and `told`. Then each drop of `h` is a hit, but two within 0.1 s look
+like one.
+
+The walkable ground of a map is written 3 s after it has loaded, as `logs/ground/<number> <name>.json`, if there is no such file yet, also in
+towns and outposts. A mission with the number of its outpost takes the place of it, because its ground can be another. The file has the pieces, which of them are linked, and the ways out. A few seconds later it is written again with
+`heights`: for each piece, points in rows at most 150 apart, from its upper side to the lower one and from left to right. More is higher, and `null` is a place where the game knows no height. A file without heights gets them at the next visit. To have it written again, delete the file and visit the map while recording.
+It goes into the database together with a recording of that map, by hand like everything. Then the file can go: the ground stays in
+the database, about 290 KB for a map like Wajjun Bazaar.
+
+While a map loads, the game already gives its number, but still the agents and the clock of the last one. Such a moment is left
+out when a recording is added to the database.
+
+Not in it: whether an attack was blocked or missed (`attack_failed` has the values 0, 1 and 4, and nobody knows yet which is
+which), which hex or enchantment a foe has, the energy and the attributes of foes, skills without recharge, and items picked up
+while the user plays by hand.
 
 How often a skill was used cannot be told from one kind of line. A skill without recharge has no `recharges`, and one without
 casting time mostly has no `casts`. In a real run Death Blossom had 20 `casts` and 1 `recharges`, and nobody knows why yet. So
@@ -41,7 +78,106 @@ the overview shows both numbers. A foe with `died` at the same `t` as its `seen`
 
 The energy of heroes of other players cannot be read. For several accounts, record each client.
 
+## Maps, foes and NPCs
+
+`world/world.db`, one SQLite file, has everything that a simulation needs, and each thing only once. A run never changes it: runs
+only write to `logs`, and somebody adds a recording by hand, see below. The tables are linked, and each has a note on what it is for
+(`crates/gw-record/src/world/schema.sql`):
+
+| Tables | Content |
+|---|---|
+| `spawn_group` | Foes that stand together, found again in each visit: the middle on average, how far it varies, and in how many visits it was there, of those that came close |
+| `spawn` | Each foe of a group once, as they stood in one visit with the usual number of them. The view `foe_on_map` has them with map, group and name |
+| `spawn_kind`, `spawn_size`, `spawn_point` | How many of each kind a group had, because the game can choose others each time, how many foes in how many visits, and its patrol until a fight begins. Nothing after the pull is kept |
+| `seen_foe`, `seen_stats`, `seen_value`, `seen_skill` | What was measured of a foe, with its own numbers for each map, mode and level, because the same foe can be stronger elsewhere: maximum health, attack time, speed in a fight and on patrol, the distance at which it notices the party, how its attacks ended and how much they took from the player, and its skills with how often and how soon again. `measure` explains each number |
+| `ground_piece`, `ground_link`, `ground_exit` | The walkable ground of a map, as pieces with walls on their left and right. From the file in `logs/ground` |
+| `ground_height` | How high each piece is, as in `heights` of the file. Empty for maps that were recorded before there were heights |
+| `visit`, `npc_visit` | Which stays on a map are in already, so that none counts twice. What each visit was like is in `logs/visits`, see below |
+| `npc`, `npc_page`, `npc_offer`, `npc_ware`, `quest` | All NPCs, also in outposts: name, model, level, place, each page of the dialog that somebody has opened, with the numbers that a bot sends as answers and the quests they are about, and what they sell. The prices are the lowest and the highest gold that was asked for `pieces` of it. Merchants sell for twice the value. Collectors and crafters want items and materials, which the game does not tell here, so they have no price: look at the text |
+| `foe` and those that begin with `foe_` | What the wiki says about a foe: levels, armor, attributes, skills, weaknesses and where it is. `seen_foe.foe` leads to it |
+| `boss_place` | Where 857 bosses stand on the map of the world, their German name and their elite skill, from [gw1-database](https://github.com/build-wars/gw1-database) of 2019 (MIT). These are not the X and Y of a bot, and the way from one to the other is not worked out yet. The map is in `area_foe` |
+| `area` and those that begin with `area_` | What the wiki says about each area, mission and dungeon: the foes, which are bosses or only there for a quest, about how many have to die for a vanquish, and the ways out |
+| `skill` and those that begin with `skill_` | What each skill costs and does (`skill_effect`, in fixed words), its numbers for each rank (`skill_scale_value`), and what it is good against (`skill_strong_against`): foes weak to a kind of damage, kinds of creatures, or states such as `burning`. From the wiki. `game_skill` has the numbers of the game |
+| `weapon`, `armor_piece`, `armor_against`, `upgrade` and those that begin with `upgrade_` | What gear, mods, runes and insignias give |
+| `level`, `rule`, `profession`, `body_part` | Health, armor and damage by level, and the formulas of a fight |
+| `skill_number`, `area_foes`, `seen_usual`, `skill_against_foe` | Views: ready-made questions that join the others |
+
+Recordings are added by hand, and first you see what would change:
+
+```bash
+cargo run -p mcp --release -- world "logs/recordings/2026-12-23_21-54-00.806_Mantids_10828.jsonl"
+cargo run -p mcp --release -- world "logs/recordings/2026-12-23_21-54-00.806_Mantids_10828.jsonl" --save
+```
+
+Several files can be named. `--all` takes all that are not in yet, and `--again` works out everything anew, for after an update that
+reads recordings better: what is from the wiki stays, and nothing is changed if a recording is gone. Without any of them, `world`
+shows what is known and what is missing for each foe. The game does not have to run.
+
+With `--save` it also writes `logs/visits/<number> <name>.json`: each visit of the map by itself, with the way of the player, and the
+first place and the way of each foe until the fight. It is for drawing maps, and is made again from the recordings if it is deleted.
+
+`cargo run -p mcp --release -- facts` answers the usual questions:
+
+| Call | Shows |
+|---|---|
+| `facts` | All maps with their visits and groups |
+| `facts --map Wajjun --hard` | Its groups with places and patrols, and each foe in one line |
+| `facts --npc merchant`, `facts --npc "iron ingot"` | NPCs with this in their name, or who sell something with it: place, dialogs, wares and prices. With `--map` only those from there |
+| `facts --gear vampiric` | What armor, weapons, mods, runes and insignias with this name give |
+| `facts --skill "shadow form"` | What a skill costs and does, and what it is strong against |
+| `facts --against burning` | The skills that are strong against foes weak to a kind of damage (`fire`), a creature (`undead`) or a state (`burning`) |
+| `facts --foe "Mantid Drone"` | All numbers and skills of a foe, and what the wiki says |
+
+For everything else there is SQL. `sql ".schema"` shows all tables with their notes, `sql ".schema foe"` one of them:
+
+```bash
+cargo run -p mcp --release -- sql "SELECT name, creature FROM foe JOIN foe_weakness ON foe = foe.id WHERE damage_type = 'fire' AND NOT resists"
+cargo run -p mcp --release -- sql "UPDATE foe SET model = 4219 WHERE id = 1234" --change
+```
+
+Without `--change`, nothing can be changed. With it, all of the text is done or nothing, and a row that belongs to nothing is
+refused. Any program for SQLite can open the file too.
+
+The MCP server has the same as `world_facts` and `world_sql`. The skill `/update-world` tells Claude Code how to keep the
+database up to date.
+
+Git cannot merge two versions of the database. If two branches changed it, take one of them whole (`git checkout --theirs
+world/world.db`) and add the recordings again with `world --all --save`: those that are in already do not count twice. What was changed by
+hand on the other side has to be done again. Each commit of it is a full copy, about 1.5 MB, so commit it only when there is
+something new. A run that brings nothing new does not touch the file.
+
+- Each value has a count of how often it was seen, because slowed, hasted or weakened foes show other ones.
+- What other sources say, such as the wiki, is in tables of its own. The program never changes them. A foe
+  gets its name from there if map, profession and level fit only one entry. Those that `area_foe` lists for the map go first. Such numbers are where to start, measured ones win:
+  the report shows both, and says so if the level is not that of the wiki.
+- Recordings from before 2026-12-23 have no health and no attack times. Of speeds, only that of patrols can be worked out from
+  the places.
+- No names of players and no times are in the database, so it can go into the repository.
+- A name can have several foes, because the same mob has several models and levels.
+- For foes, `foe_weakness` is about kinds of damage, `creature` is for skills that are strong against one, and
+  `fleshy = 0` means no bleeding, no poison, no disease, and no corpse. Numbers in `foe_armor` can be below 0.
+- Builds are not in here, they are in the bots. What the player wore and had is in each recording.
+- A foe faster than 250 is after somebody, so that is no patrol. One that uses a skill further away than 2500 does not fight.
+- Groups are a guess: foes that stand within 400 of each other. A patrol has only the part that was seen.
+- Of the most health of a foe, the game knows nothing until the foe was hurt.
+- Several clients on the same map at the same time count as several visits.
+
+### Visit all NPCs of a map
+
+The bot "Vanquish and Visit NPCs" in `bots/utilities` begins where the player stands. Outside it kills all foes first and then goes
+to the NPCs it has seen, in an outpost it only visits them. It opens their dialogs and asks traders for the prices of all wares. It is
+always recorded. Its rules for answers:
+
+- It opens everything once, except answers that take or end a quest, whose text is not known, or whose text has an English or German
+  word for travelling, missions, fights, agreeing, or giving gold and items. Those are written down without choosing them.
+- A text that gives no sign of a journey can still lead to another map. Then it goes back to the outpost and never chooses that
+  answer of that NPC again. Outside it stops, and says so.
+- What is offered depends on the character and its quests, so another character can bring more.
+
 ## Save the skills
 
 `cargo run -p mcp --release -- skills` writes `data/skills.json` with all skills: costs, times, attribute, and the values at
 the ranks 0 and 15. Fields that end in `_id` or `_bits` are numbers as the game has them. Descriptions are not in it.
+
+`cargo run -p gw-tools -- skills` puts these numbers into `gw-sim`, so that it has them without the file. Run it again after a
+change of the game.

@@ -23,12 +23,13 @@ pub struct Recording {
 }
 
 impl Recording {
-    /// `bot` is its name and its file.
+    /// `bot` is its name and its file. The ground of maps goes to the folder `ground`.
     pub fn start(
         game: Box<dyn Game>,
         path: PathBuf,
         bot: (&str, &str),
         character: Option<&str>,
+        ground: Option<PathBuf>,
     ) -> Result<Self> {
         let create = || {
             if let Some(folder) = path.parent() {
@@ -40,6 +41,9 @@ impl Recording {
         let clock = SystemTime::now().duration_since(UNIX_EPOCH);
         let clock = clock.unwrap_or_default();
         let mut recorder = Recorder::start(file, game.now(), clock, Some(bot), character)?;
+        if let Some(folder) = ground {
+            recorder = recorder.with_ground_in(folder);
+        }
         recorder.look(&*game)?;
         let (tell, told) = mpsc::channel();
         let record = move || {

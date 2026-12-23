@@ -3,7 +3,7 @@
 	"version": 1,
 	"name": "Gemstones",
 	"category": "Farms",
-	"description": "Defends Zhellix against the 19 waves in The Ebony Citadel of Mallyx, for all four kinds of gemstones. Needs access to Mallyx, so all four parts of the Domain of Anguish done in his quest. Do not kill Mallyx: that ends the quest, and you would have to do all four parts again. This bot leaves him alone. The build is for an elementalist, others play with the build they have. Razah has to be a mesmer. For best results have the full Lightbringer title, 5 Artificer insignias, a rune of superior Vigor, 2 runes of Vitae and a 40/40 set for Domination Magic. For your own team: two ritualists with Soul Twisting and Signet of Spirits, two necromancers with Blood is Power and a minion master, and three mesmers with Energy Surge, in this order.",
+	"description": "Defends Zhellix against the 19 waves in The Ebony Citadel of Mallyx, for all four kinds of gemstones. Needs access to Mallyx, so all four parts of the Domain of Anguish done in his quest. Do not kill Mallyx: that ends the quest, and you would have to do all four parts again. This bot leaves him alone. The build is for an elementalist, others play with the build they have. Razah has to be a mesmer. For best results have the full Lightbringer title. For your own team: two ritualists with Soul Twisting and Signet of Spirits, two necromancers with Blood is Power and a minion master, and three mesmers with Energy Surge, in this order.",
 	"duration": 12.5,
 	"max_duration": 18,
 	"free_slots": 10,
@@ -12,7 +12,7 @@
 	"title": "lightbringer",
 	"use": {"summoning_stone": "allowed"},
 	"player": [
-		{"profession": "elementalist", "build": "OghiwwiMtLeNVNVO5DyM540WCA", "equipment": "40/40 set for Domination Magic"},
+		{"profession": "elementalist", "build": "OghiwwiMtLeNVNVO5DyM540WCA", "equipment": {"items": [{"item": "weapon", "mods": ["40/40 set for Domination Magic"]}], "runes": ["Superior Vigor", "Vitae", "Vitae"], "note": "The original also names 5 Artificer's insignias, which only a mesmer can wear"}},
 		{"profession": "any"}
 	],
 	"party": {

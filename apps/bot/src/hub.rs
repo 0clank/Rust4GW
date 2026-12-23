@@ -1428,13 +1428,13 @@ impl Hub {
         };
         let client = self.clients.iter().find(|client| client.id == id);
         let folder = self.parts.home.join(runlog::FOLDER);
+        let mut bots = self.bots().iter();
+        let has_to_record = bots.any(|bot| bot.path == next.path && bot.record);
         let job = Job {
             name: next.bot.clone(),
             character: client.and_then(|client| client.character.clone()),
             log_folder: self.settings.run_log.then_some(folder),
-            recordings: self
-                .settings
-                .record
+            recordings: (self.settings.record || has_to_record)
                 .then(|| self.parts.home.join(gw_record::FOLDER)),
             client: id,
             clients: self.game(),

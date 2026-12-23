@@ -6,14 +6,14 @@ use std::time::Duration;
 
 use gw_core::{
     AgentId, AreaInfo, AttributeId, BagIndex, Completion, Continent, DialogId, District,
-    ExactDistrict, Faction, Factions, Gold, HeroBehaviour, HeroId, Instance, MapEdges, MapId,
+    ExactDistrict, Faction, Factions, Gold, HeroBehaviour, HeroId, Instance, Item, MapEdges, MapId,
     ModelId, Position, Profession, Skill, SkillId, Square, Strike, TitleId, WorldRectangle, range,
 };
 
 use crate::unit::WALKING_SPEED;
 use crate::world::world_map::{Deeds, plain};
 use crate::world::{Plan, World};
-use crate::{Ground, Sim, Stuff, ms};
+use crate::{Ground, Sim, Stuff, ms, skills};
 
 /// Something an answer to an NPC changes.
 pub(crate) type Answer = Arc<dyn Fn(&mut World) + Send + Sync>;
@@ -484,6 +484,7 @@ pub struct Character {
     pub(crate) points: u32,
     pub(crate) disabled: [bool; 8],
     pub(crate) behaviour: Option<HeroBehaviour>,
+    pub(crate) wears: Vec<Item>,
 }
 
 impl Default for Character {
@@ -506,6 +507,7 @@ impl Character {
             attributes: Vec::new(),
             points: 200,
             disabled: [false; 8],
+            wears: Vec::new(),
             behaviour: None,
         }
     }
@@ -553,6 +555,12 @@ impl Character {
     /// Attacks from this far away.
     pub fn reach(mut self, reach: f32) -> Self {
         self.reach = reach;
+        self
+    }
+
+    /// What a hero wears, the weapon first. It changes nothing in a fight.
+    pub fn wears(mut self, items: Vec<Item>) -> Self {
+        self.wears = items;
         self
     }
 
@@ -617,6 +625,33 @@ impl SimSkill {
             maintained: false,
             summons: false,
         }
+    }
+
+    /// With the costs, times and area of the game, at this rank of its attribute. `None` if the game has no such skill. What it
+    /// does and how far it reaches is not in the game's numbers.
+    pub fn real(id: SkillId, rank: u32, effect: Effect) -> Option<Self> {
+        let numbers = skills::numbers(id)?;
+        let mut skill = Self::new(id.0, effect);
+        skill.data = Skill {
+            id,
+            profession: numbers.profession,
+            activation: ms(numbers.activation),
+            aftercast: ms(numbers.aftercast),
+            recharge: Duration::from_secs(numbers.recharge),
+            energy: numbers.energy,
+            adrenaline: numbers.adrenaline,
+            weapon: numbers.weapon,
+            combo: numbers.combo,
+            combo_needed: numbers.combo_needed,
+        };
+        if matches!(effect, Effect::Damage(_)) {
+            skill.around = numbers.area;
+        }
+        let duration = skills::at_rank(numbers.duration, rank);
+        if numbers.target == 0 && duration > 0 {
+            skill.lasts = Some(Duration::from_secs(duration.into()));
+        }
+        Some(skill)
     }
 
     pub fn damage(id: u32, points: u32) -> Self {
@@ -860,6 +895,8 @@ pub struct Npc {
     pub(crate) model: ModelId,
     pub(crate) answers: Vec<(DialogId, Answer)>,
     pub(crate) texts: Vec<(DialogId, String)>,
+    pub(crate) name: Option<String>,
+    pub(crate) says: Option<String>,
     pub(crate) takes: Option<Faction>,
     pub(crate) gives: Option<Stuff>,
     pub(crate) shop: Shop,
@@ -884,6 +921,8 @@ impl Npc {
             model: ModelId(0),
             answers: Vec::new(),
             texts: Vec::new(),
+            name: None,
+            says: None,
             takes: None,
             gives: None,
             shop: Shop::None,
@@ -892,6 +931,17 @@ impl Npc {
 
     pub fn model(mut self, model: ModelId) -> Self {
         self.model = model;
+        self
+    }
+
+    pub fn name(mut self, name: &str) -> Self {
+        self.name = Some(name.to_owned());
+        self
+    }
+
+    /// The text of its first dialog window.
+    pub fn says(mut self, text: &str) -> Self {
+        self.says = Some(text.to_owned());
         self
     }
 

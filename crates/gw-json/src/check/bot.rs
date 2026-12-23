@@ -106,6 +106,7 @@ impl Reader<'_> {
             Some(fight)
         });
         let fight = fight.unwrap_or_default();
+        let record = self.maybe(f, "record", Self::flag);
         let play = self.play(f, fight);
         if start == Some(None) {
             let team = party.as_ref().map(|party| party.team).unwrap_or_default();
@@ -144,6 +145,7 @@ impl Reader<'_> {
             player: player.unwrap_or_default(),
             party: party.unwrap_or_default(),
             fight,
+            record: record.unwrap_or_default(),
             variants: Vec::new(),
             play: play?,
         })
@@ -255,7 +257,9 @@ impl Reader<'_> {
         let build_place = field(&fields.place, "build");
         let build = self.maybe(&mut fields, "build", Self::build);
         let weapon_set = self.maybe(&mut fields, "weapon_set", |r, node| r.small(node, 1, 4));
-        let equipment = self.maybe(&mut fields, "equipment", Self::text);
+        let equipment = self.maybe(&mut fields, "equipment", |r, node| {
+            r.equipment(node, profession.flatten())
+        });
         self.finish(fields);
         match (profession, &build) {
             (Some(Some(profession)), Some(build)) => {

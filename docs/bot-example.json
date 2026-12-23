@@ -29,7 +29,16 @@
 			"profession": "warrior",
 			"build": "OQMT844QZqe4ualIXsvgmcHUeAA",
 			"weapon_set": 1,
-			"equipment": "Sword and shield"
+			"equipment": {
+				"items": [
+					{"set": 1, "item": "sword", "energy": 5, "longer_enchantments": 20},
+					{"set": 1, "item": "shield", "health": 30, "armor_against": {"piercing damage": 10}}
+				],
+				"insignias": "Blessed",
+				"runes": ["Superior Vigor", "Vitae"],
+				"ranks": {"Tactics": 12},
+				"note": "Any shield will do"
+			}
 		},
 		{
 			"profession": "elementalist",

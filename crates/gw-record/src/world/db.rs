@@ -1,0 +1,151 @@
+//! `world/world.db`, one SQLite file with everything that is known about the game. The tables are in `schema.sql`.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use rusqlite::{Connection, OpenFlags, OptionalExtension, Params, Row};
+
+use super::{Answer, FOLDER};
+
+const FILE: &str = "world.db";
+const TABLES: &str = include_str!("schema.sql");
+const HEIGHTS: &str = include_str!("heights.sql");
+/// Goes up when the tables change.
+const VERSION: i64 = 3;
+/// Without the heights of the ground.
+const VERSION_BEFORE: i64 = 2;
+/// Several clients can end their runs at the same time.
+const WAIT: Duration = Duration::from_secs(60);
+/// So many different questions are kept ready.
+const STATEMENTS: usize = 128;
+
+pub(super) type Sql<T> = rusqlite::Result<T>;
+
+/// Turns an error of the database into words.
+pub(super) trait Said<T> {
+    fn said(self) -> Answer<T>;
+}
+
+impl<T> Said<T> for Sql<T> {
+    fn said(self) -> Answer<T> {
+        self.map_err(|error| format!("{FOLDER}/{FILE}: {error}"))
+    }
+}
+
+fn path(home: &Path) -> PathBuf {
+    home.join(FOLDER).join(FILE)
+}
+
+/// Only for questions. Without a file, all tables are empty.
+pub(super) fn read(home: &Path) -> Answer<Connection> {
+    let path = path(home);
+    let db = if path.exists() {
+        // Not read only: after a crash the first one who opens it has to put it in order
+        let flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+        let db = Connection::open_with_flags(path, flags).said()?;
+        prepare(&db).said()?;
+        check(&db)?;
+        db
+    } else {
+        let db = Connection::open_in_memory().said()?;
+        db.execute_batch(TABLES).said()?;
+        prepare(&db).said()?;
+        db
+    };
+    db.pragma_update(None, "query_only", true).said()?;
+    Ok(db)
+}
+
+/// Makes the file if there is none. Nobody else can change it until this is closed, and without [`keep`] nothing is changed.
+pub(super) fn change(home: &Path) -> Answer<Connection> {
+    let path = path(home);
+    let folder = home.join(FOLDER);
+    fs::create_dir_all(&folder).map_err(|error| format!("{}: {error}", folder.display()))?;
+    let db = Connection::open(path).said()?;
+    prepare(&db).said()?;
+    db.execute_batch("BEGIN IMMEDIATE").said()?;
+    let tables: i64 = one(&db, "SELECT count(*) FROM sqlite_master", [])
+        .said()?
+        .unwrap_or_default();
+    if tables == 0 {
+        db.execute_batch(TABLES).said()?;
+        db.execute_batch(HEIGHTS).said()?;
+        db.pragma_update(None, "user_version", VERSION).said()?;
+    } else if version(&db)? == VERSION_BEFORE {
+        db.execute_batch(HEIGHTS).said()?;
+        db.pragma_update(None, "user_version", VERSION).said()?;
+    }
+    check(&db)?;
+    Ok(db)
+}
+
+/// Writes all changes at once.
+pub(super) fn keep(db: &Connection) -> Answer<()> {
+    db.execute_batch("COMMIT").said()
+}
+
+fn prepare(db: &Connection) -> Sql<()> {
+    db.busy_timeout(WAIT)?;
+    db.set_prepared_statement_cache_capacity(STATEMENTS);
+    // SQLite only looks at the relations if it is told so each time
+    db.pragma_update(None, "foreign_keys", true)
+}
+
+fn version(db: &Connection) -> Answer<i64> {
+    let version = db.pragma_query_value(None, "user_version", |row| row.get(0));
+    version.said()
+}
+
+fn check(db: &Connection) -> Answer<()> {
+    match version(db)? {
+        VERSION => Ok(()),
+        _ => Err(format!(
+            "{FOLDER}/{FILE} is of another version of this program"
+        )),
+    }
+}
+
+/// All rows.
+pub(super) fn all<T>(
+    db: &Connection,
+    sql: &str,
+    values: impl Params,
+    read: impl FnMut(&Row<'_>) -> Sql<T>,
+) -> Sql<Vec<T>> {
+    db.prepare_cached(sql)?.query_map(values, read)?.collect()
+}
+
+/// The first value of the first row.
+pub(super) fn one<T: rusqlite::types::FromSql>(
+    db: &Connection,
+    sql: &str,
+    values: impl Params,
+) -> Sql<Option<T>> {
+    let mut statement = db.prepare_cached(sql)?;
+    statement.query_row(values, |row| row.get(0)).optional()
+}
+
+/// Changes something and gives the number of the new row.
+pub(super) fn put(db: &Connection, sql: &str, values: impl Params) -> Sql<i64> {
+    db.prepare_cached(sql)?.execute(values)?;
+    Ok(db.last_insert_rowid())
+}
+
+/// The number of a location, which is new if nothing was known about it.
+pub(super) fn location(db: &Connection, name: &str) -> Sql<i64> {
+    match one(db, "SELECT id FROM location WHERE name = ?", [name])? {
+        Some(id) => Ok(id),
+        None => put(db, "INSERT INTO location (name) VALUES (?)", [name]),
+    }
+}
+
+/// Makes sure that a map is there.
+pub(super) fn map(db: &Connection, id: u32, name: Option<&str>) -> Sql<()> {
+    if one::<i64>(db, "SELECT id FROM map WHERE id = ?", [id])?.is_none() {
+        let location = name.map(|name| location(db, name)).transpose()?;
+        let sql = "INSERT INTO map (id, location) VALUES (?, ?)";
+        put(db, sql, (id, location))?;
+    }
+    Ok(())
+}

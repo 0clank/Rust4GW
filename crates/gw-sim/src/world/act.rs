@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use gw_core::{Agent, AgentId, Position, SkillId, range};
+use gw_core::{Agent, AgentId, FightMessage, Position, SkillId, Told, range};
 
 use super::items::PICK_UP_RANGE;
 use super::{Happened, TALK_RANGE, THINK, TICK, World};
@@ -259,8 +259,10 @@ impl World {
                 let at = self.units[target].agent.position;
                 if self.walk(index, at, reach) && self.units[index].next_hit <= now {
                     self.units[index].next_hit = now + ATTACK_TIME;
+                    self.units[index].agent.attack_time = ATTACK_TIME.as_secs_f32();
+                    self.units[index].agent.attack_factor = 1.0;
                     self.units[index].gain_adrenaline();
-                    self.hurt(target, damage);
+                    self.hurt(target, index, damage);
                 }
             }
             Doing::Use(slot, id) => {
@@ -418,12 +420,12 @@ impl World {
                     let unit = &self.units[other];
                     let is_near = unit.agent.position.distance_to(at) <= used.around;
                     if is_near && fits(effect, unit) {
-                        self.hurt(other, points);
+                        self.hurt(other, index, points);
                     }
                 }
             }
             Effect::Nothing => {}
-            Effect::Damage(points) => self.hurt(target, points),
+            Effect::Damage(points) => self.hurt(target, index, points),
             Effect::Heal(points) => {
                 let unit = &mut self.units[target];
                 unit.health = (unit.max_health as f32).min(unit.health + points as f32);
@@ -509,9 +511,26 @@ impl World {
             })
     }
 
-    fn hurt(&mut self, index: usize, points: u32) {
+    /// The server says something about a fight, if somebody listens.
+    pub fn tells(&mut self, id: u32, what: Told) {
         let now = self.now;
+        if let Some(fights) = &mut self.fights {
+            fights.push((now, id, what));
+        }
+    }
+
+    fn hurt(&mut self, index: usize, by: usize, points: u32) {
+        let now = self.now;
+        let by = self.units[by].id();
         let unit = &mut self.units[index];
+        if let Some(fights) = &mut self.fights {
+            let what = Told::Hit {
+                target: unit.id(),
+                by,
+                part: -(points as f32) / unit.max_health as f32,
+            };
+            fights.push((now, FightMessage::DAMAGE, what));
+        }
         unit.health -= points as f32;
         unit.hurt_at = Some(now);
         unit.gain_adrenaline();

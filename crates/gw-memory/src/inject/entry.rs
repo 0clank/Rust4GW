@@ -84,6 +84,8 @@ pub(super) enum Handler {
     PlayerStatus,
     UiMessage,
     Trade(super::trade::Handler),
+    /// Code of its own, which ends at [`Handlers::end`].
+    Own(u32),
 }
 
 impl Handler {
@@ -102,6 +104,7 @@ impl Handler {
             Self::PlayerStatus => handlers.player_status,
             Self::UiMessage => handlers.ui_message,
             Self::Trade(handler) => handler.address(&handlers.trade),
+            Self::Own(address) => address,
         }
     }
 }
@@ -192,8 +195,11 @@ impl Entry {
             }
             // GWA2.au3: DropBuff
             Command::DropBuff(buff) => packet(0x8, BUFF_DROP, &[buff.0]),
-            // See `DialogHook`, `WhisperHook` and `Hook::draw`
-            Command::WatchDialogs | Command::WatchWhispers | Command::SetRendering(_) => {
+            // See `DialogHook`, `WhisperHook`, `FightHook` and `Hook::draw`
+            Command::WatchDialogs
+            | Command::WatchWhispers
+            | Command::WatchFights
+            | Command::SetRendering(_) => {
                 return Err(gw_core::Error::Failed(
                     "the queue has no such command".to_owned(),
                 ));

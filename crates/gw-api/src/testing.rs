@@ -45,6 +45,14 @@ impl FakeGame {
     pub const DRAWING_START: u32 = 0x0047_0000;
     /// The function that writes a line into the chat.
     pub const CHAT_LOG: u32 = 0x0048_0000;
+    /// The variable that leads to the functions for the messages of the server.
+    pub const SERVER: u32 = 0x00B1_0000;
+    /// The function that tells how high the ground is.
+    pub const HEIGHT: u32 = 0x004A_0000;
+    /// The table of these functions.
+    const MESSAGES: u32 = 0x00B2_0000;
+    /// The clock of Windows that each process can read.
+    pub const CLOCK: u32 = 0x7FFE_0008;
     /// The last answer of a trader in the block: its number, item and price.
     pub const QUOTE: u32 = FakeMemory::CODE + 0x1008;
     /// Of the code that was put into the game.
@@ -61,7 +69,7 @@ impl FakeGame {
     pub const PARTY: u32 = 0x7000;
     const HEROES: u32 = 0x8000;
     const SKILLBARS: u32 = 0x9000;
-    const AGENTS: u32 = 0xA000;
+    pub const AGENTS: u32 = 0xA000;
     const SKILLS: u32 = 0x10_0000;
     /// The table of maps. Nothing is there yet.
     pub const MAPS: u32 = 0x20_0000;
@@ -93,7 +101,26 @@ impl FakeGame {
         let mut chat_log = [0x90; 0x40];
         put(&mut chat_log, 0, [0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x10]);
         memory.memory.add(Self::CHAT_LOG, chat_log);
+        // `push ebp`, `mov ebp,esp`: one function for all messages
+        let mut function = [0x90; 0x20];
+        put(&mut function, 0, [0x55, 0x8B, 0xEC]);
+        memory.memory.add(0x0049_0000, function);
+        memory.memory.add(Self::SERVER, [0; 0x40]);
+        memory.memory.add(Self::MESSAGES, [0; 0x1E8 * 12]);
+        memory.memory.add(Self::CLOCK, [0; 4]);
         let game = Self { memory };
+        for (address, value) in [
+            // Py4GW_Reforged_Native, stoc.cpp: GameServer. All in one place here
+            (Self::SERVER, Self::SERVER),
+            (Self::SERVER + 0x8, Self::SERVER),
+            (Self::SERVER + 0x2C, Self::MESSAGES),
+            (Self::SERVER + 0x34, 0x1E8),
+        ] {
+            game.set(address, value);
+        }
+        for header in [0x9F, 0xA0, 0xA2, 0xA3] {
+            game.set(Self::MESSAGES + header * 12 + 8, 0x0049_0000);
+        }
         for (address, value) in [
             (0x1000, Self::CONTEXT),
             (Self::CONTEXT + 0x18, Self::GAME_CONTEXT),
@@ -119,6 +146,15 @@ impl FakeGame {
         }
         game.place(Self::PLAYER, Self::agent(Self::PLAYER, 0xDB, (0.0, 0.0)));
         game
+    }
+
+    /// What the code in the game does when a message about a fight comes.
+    pub fn get_fight_message(&self, number: u32, slot: &[u32]) {
+        let block = FakeMemory::CODE;
+        for (index, value) in slot.iter().enumerate() {
+            self.set(block + 0x1000 + number * 64 + 4 * index as u32, *value);
+        }
+        self.set(block + 0x800, number + 1);
     }
 
     /// Sees every later change. The tick count is always 0xFFFF_FF00.
@@ -175,6 +211,8 @@ impl FakeGame {
             drawing_start: Ok(Self::DRAWING_START).into(),
             drawing_return: Ok(Self::DRAWING_START + 0xA).into(),
             chat_log: Ok(Self::CHAT_LOG).into(),
+            server: Ok(Self::SERVER).into(),
+            height: Ok(Self::HEIGHT).into(),
         };
         change(&mut for_commands);
         let memory = self.memory.clone();

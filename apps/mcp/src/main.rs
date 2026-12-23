@@ -15,16 +15,37 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use gw_api::clients::{self, GameClients};
 use gw_core::{ClientId, ClientInfo, Clients, Error, Game, Result};
-use gw_record::{EVERY, FOLDER, Recorder, skills};
+use gw_record::{
+    EVERY, FOLDER, GROUND_FOLDER, Recorder, skills,
+    world::{self, Question},
+};
 
 const USAGE: &str = "mcp serve [FOLDER]
 mcp record [CLIENT] [--minutes N]
 mcp skills [CLIENT]
+mcp world [RECORDING... | --all | --again] [--save] [FOLDER]
+mcp facts [--map MAP] [--foe FOE] [--hard | --normal] [FOLDER]
+mcp facts --npc NAME [--map MAP]
+mcp facts --gear NAME
+mcp facts --skill NAME
+mcp facts --against WORD
+mcp sql TEXT [--change] [FOLDER]
 
   serve        the MCP server, for an AI program to start. FOLDER is that of Rust4GW, with bots, data and logs in it.
                The current one if you do not say
   record       records until you press Ctrl+C, or for N minutes. 120 if you do not say
   skills       saves all skills of the game to data/skills.json
+  world        shows what these recordings from logs/recordings would add to the database world/world.db, and with --save
+               adds it. --all takes all that are not in yet. --again forgets what it knew from recordings and reads all of
+               them again, for after an update. Without any of them it shows what is known and what is missing.
+               Nothing else ever writes recordings to the database. The game is not needed. FOLDER as above
+  facts        shows only what is asked for from the database: a map or a foe, by a part of the name or by the number.
+               Without any of them, an overview. With --npc, NPCs with this name, or who sell something with it. With --gear, what armor, a weapon, a mod, a rune or an insignia gives.
+               With --skill, what a skill does. With --against, the skills that are strong against something, such as fire or burning.
+               The game is not needed
+  sql          asks the database world/world.db anything, in the SQL of SQLite. TEXT can be \".schema\" for all tables with
+               their notes, or \".schema foe\" for one. Only with --change it can change something, and then all of TEXT or
+               nothing is done
   CLIENT       process ID of the game client, needed if several are running";
 
 /// What to do.
@@ -32,6 +53,20 @@ enum Task {
     Serve(PathBuf),
     Record(Options),
     Skills(Options),
+    World(PathBuf, Which, bool),
+    Facts(PathBuf, Question),
+    /// Whether it may change something.
+    Sql(PathBuf, String, bool),
+}
+
+/// Recordings for the database.
+enum Which {
+    None,
+    These(Vec<PathBuf>),
+    /// All that are not in yet.
+    New,
+    /// All, and what they told before is forgotten.
+    Again,
 }
 
 struct Options {
@@ -41,12 +76,27 @@ struct Options {
 
 fn task(mut arguments: impl Iterator<Item = String>) -> Option<Task> {
     let name = arguments.next()?;
-    if name == "serve" {
-        let folder = arguments.next().unwrap_or(".".into());
+    if name == "world" {
+        return world_task(arguments);
+    }
+    if name == "facts" {
+        return facts_task(arguments);
+    }
+    if name == "sql" {
+        let mut arguments: Vec<_> = arguments.collect();
+        let change = arguments.iter().position(|argument| argument == "--change");
+        let is_change = change.map(|place| arguments.remove(place)).is_some();
+        let mut arguments = arguments.into_iter();
+        let text = arguments.next()?;
+        let folder = PathBuf::from(arguments.next().unwrap_or(".".into()));
         return arguments
             .next()
             .is_none()
-            .then(|| Task::Serve(folder.into()));
+            .then_some(Task::Sql(folder, text, is_change));
+    }
+    if name == "serve" {
+        let folder = PathBuf::from(arguments.next().unwrap_or(".".into()));
+        return arguments.next().is_none().then_some(Task::Serve(folder));
     }
     let mut options = Options {
         client: None,
@@ -66,6 +116,48 @@ fn task(mut arguments: impl Iterator<Item = String>) -> Option<Task> {
     }
 }
 
+fn world_task(arguments: impl Iterator<Item = String>) -> Option<Task> {
+    let (mut files, mut folder, mut is_saved) = (Vec::new(), None, false);
+    let mut all = None;
+    for argument in arguments {
+        match argument.as_str() {
+            "--save" => is_saved = true,
+            "--all" if all.is_none() => all = Some(Which::New),
+            "--again" if all.is_none() => all = Some(Which::Again),
+            text if text.ends_with(".jsonl") => files.push(PathBuf::from(text)),
+            text if text.starts_with("--") || folder.is_some() => return None,
+            text => folder = Some(PathBuf::from(text)),
+        }
+    }
+    let which = match (all, files.is_empty()) {
+        (Some(all), true) => all,
+        (None, false) => Which::These(files),
+        (None, true) if !is_saved => Which::None,
+        _ => return None,
+    };
+    Some(Task::World(folder.unwrap_or(".".into()), which, is_saved))
+}
+
+fn facts_task(mut arguments: impl Iterator<Item = String>) -> Option<Task> {
+    let mut question = Question::default();
+    let mut folder = None;
+    while let Some(argument) = arguments.next() {
+        match argument.as_str() {
+            "--map" => question.map = Some(arguments.next()?),
+            "--npc" => question.npc = Some(arguments.next()?),
+            "--foe" => question.foe = Some(arguments.next()?),
+            "--gear" => question.gear = Some(arguments.next()?),
+            "--skill" => question.skill = Some(arguments.next()?),
+            "--against" => question.against = Some(arguments.next()?),
+            "--hard" => question.hard = Some(true),
+            "--normal" => question.hard = Some(false),
+            text if text.starts_with("--") || folder.is_some() => return None,
+            text => folder = Some(PathBuf::from(text)),
+        }
+    }
+    Some(Task::Facts(folder.unwrap_or(".".into()), question))
+}
+
 fn main() -> ExitCode {
     let Some(task) = task(std::env::args().skip(1)) else {
         eprintln!("{USAGE}");
@@ -79,6 +171,15 @@ fn main() -> ExitCode {
         Task::Serve(folder) => server::serve(&folder),
         Task::Record(options) => record(&options),
         Task::Skills(options) => save_skills(&options),
+        Task::Facts(folder, question) => world::facts(&folder, &question)
+            .map(|text| println!("{text}"))
+            .map_err(Error::Failed),
+        Task::Sql(folder, text, is_change) => world::sql(&folder, &text, is_change)
+            .map(|text| println!("{text}"))
+            .map_err(Error::Failed),
+        Task::World(folder, which, is_saved) => {
+            gather(&folder, which, is_saved).map_err(Error::Failed)
+        }
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -119,6 +220,25 @@ fn create(path: &Path) -> Result<File> {
     create().map_err(|error| Error::Failed(format!("{}: {error}", path.display())))
 }
 
+fn gather(home: &Path, which: Which, is_saved: bool) -> std::result::Result<(), String> {
+    let added = match which {
+        Which::None => {
+            println!("{}", world::report(home)?);
+            return Ok(());
+        }
+        Which::These(files) => world::add(home, &files, is_saved)?,
+        Which::New => world::add(home, &world::recordings(home)?, is_saved)?,
+        Which::Again => world::add_again(home, is_saved)?,
+    };
+    match is_saved {
+        true => println!("Added to world/world.db: {added}"),
+        false => {
+            println!("Would be added: {added}\nNothing is saved yet. Do the same with --save.")
+        }
+    }
+    Ok(())
+}
+
 fn save_skills(options: &Options) -> Result<()> {
     let game = clients::open(choose(options.client)?.id)?.client?;
     let table = game.skill_table(skills::known())?;
@@ -146,7 +266,8 @@ fn record(options: &Options) -> Result<()> {
         clock.unwrap_or_default(),
         None,
         client.character.as_deref(),
-    )?;
+    )?
+    .with_ground_in(PathBuf::from(GROUND_FOLDER));
     println!("Recording to {}. Ctrl+C ends it.", path.display());
 
     let start = Instant::now();

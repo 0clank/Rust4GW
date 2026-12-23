@@ -51,6 +51,9 @@ pub enum Command {
     WatchDialogs,
     /// From now on [`crate::Game::whispers`] counts them. This changes the game, so it is only sent if the user wants it.
     WatchWhispers,
+    /// From now on [`crate::Game::fight_news`] tells what the server says about fights. This changes the game, so it is only
+    /// sent for a recording.
+    WatchFights,
     /// What the friends of the player see. Nothing tells whether it worked.
     SetStatus(OnlineStatus),
     /// Open the window of the storage chest, wherever the player is. In explorable areas it can only be looked at.

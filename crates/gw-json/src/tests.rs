@@ -796,3 +796,73 @@ fn only_what_the_quest_log_shows_can_be_left_out() {
     let wait = r#"{"do": "loot", "seconds": 5}"#;
     assert_mistake(&bot_with_action(wait), "actions[0].seconds", "`model`");
 }
+
+/// Mantids, with a mistake or without.
+fn equipment(text: &str) -> String {
+    bot(&format!(
+        r#""actions": [{{"do": "resign"}}], "player": [{{"profession": "ranger", "equipment": {text}}}]"#
+    ))
+}
+
+#[test]
+fn equipment_is_shown_with_what_runes_and_insignias_give_together() {
+    let text = equipment(
+        r#"{"items": [
+            {"set": 3, "item": "one-handed weapon", "energy": 5, "longer_enchantments": 20},
+            {"item": "shield", "health": -50, "armor_against": {"piercing damage": 10}, "mods": ["for Tactics"]}],
+          "insignias": "Survivor", "runes": ["Superior Vigor", "Major Expertise", "Attunement"],
+          "ranks": {"Beast Mastery": 8, "Expertise": 14}, "note": "Eat well"}"#,
+    );
+    let player = &read_bot(&text).player[0];
+    let lines = player.equipment.as_ref().unwrap().lines();
+    // 40 of the insignias, 50 - 35 of the runes
+    assert_eq!(
+        lines,
+        [
+            "Set 3: one-handed weapon (+5 energy, 20% longer enchantments)",
+            "Shield (for Tactics, -50 health, +10 armor against piercing damage)",
+            "Armor: Survivor insignias; runes Superior Vigor, Major Expertise, Attunement",
+            "Runes and insignias: +55 health, +2 energy",
+            "With runes and headgear: 14 Expertise, 8 Beast Mastery",
+            "Eat well",
+        ]
+    );
+    // Bots of others may still have a plain text
+    let player = &read_bot(&equipment(r#""A staff""#)).player[0];
+    assert_eq!(player.equipment.as_ref().unwrap().lines(), ["A staff"]);
+}
+
+#[test]
+fn equipment_that_the_profession_cannot_wear_is_a_mistake() {
+    let place = |rest: &str| format!("player[0].equipment.{rest}");
+    for (text, at, reason) in [
+        (
+            r#"{"insignias": "Sentrie"}"#,
+            "insignias[0]",
+            "\"Sentrie\" is not an insignia",
+        ),
+        (
+            r#"{"insignias": "Knight's"}"#,
+            "insignias[0]",
+            "\"Knight's\" is only for a warrior",
+        ),
+        (
+            r#"{"insignias": ["Blessed"]}"#,
+            "insignias",
+            "must be one name, or 5 for head, chest, hands, legs and feet",
+        ),
+        (
+            r#"{"runes": ["Superior Curses"]}"#,
+            "runes[0]",
+            "\"Superior Curses\" is only for a necromancer",
+        ),
+        (
+            r#"{"ranks": {"Cooking": 3}}"#,
+            "ranks.Cooking",
+            "is not an attribute",
+        ),
+        (r#"{"rune": "Vitae"}"#, "rune", ""),
+    ] {
+        assert_mistake(&equipment(text), &place(at), reason);
+    }
+}

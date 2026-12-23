@@ -1,0 +1,1281 @@
+//! What all recordings together tell, and what the wiki says, in one database: where foes were first seen and with which numbers,
+//! the ground of the maps, NPCs, skills and gear. It grows with each recording that is added. The builds of the party are in
+//! the bots.
+//!
+//! No name, date or time of a player gets into it, so it can be shared.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
+use std::fs::{self, File};
+use std::io::{BufRead, BufReader};
+use std::path::{Path, PathBuf};
+
+use gw_core::{FightMessage, MapId, ModelId, range};
+use gw_data::FOES;
+use rusqlite::{Connection, params_from_iter};
+use serde::{Deserialize, Serialize};
+
+use crate::entry::{Entry, Ground, Place, Side, Stats, What};
+use crate::visits::{self, FoeLog, VisitLog, Visits};
+use crate::{GROUND_FOLDER, VISITS_FOLDER, ground};
+
+mod areas;
+mod db;
+mod facts;
+mod foes;
+mod gears;
+mod groups;
+mod maps;
+mod npcs;
+mod skills;
+mod sql;
+
+use db::Said;
+pub use facts::{Question, facts};
+pub use groups::{Group, GroupKind};
+use npcs::{Met, Npcs};
+pub use npcs::{Npc, NpcsOfMap, Offer, Page, Ware};
+pub use skills::{Amount, Effect, Skill};
+pub use sql::sql;
+
+/// In the folder of the program.
+pub const FOLDER: &str = "world";
+/// A foe first seen closer than this, some time after the player came, was not there before.
+const EDGE_OF_SIGHT: f32 = 4_500.0;
+/// Milliseconds after the player came to a map in which the foes of the surroundings appear.
+const ARRIVING: u64 = 5_000;
+/// Shorter than this, a recording shows only the end of a stay.
+const MOMENT: u64 = 2_000;
+/// Between two points of the way of a foe, and how far it has to get from its first place. Less is standing around.
+const STEP: f32 = 200.0;
+/// A foe faster than this is after somebody. On patrol they were seen with 130 to 150, and chasing with 290 to 380.
+const WALKING: u32 = 250;
+const PATROL: f32 = 400.0;
+/// Milliseconds by which the clock of a map can differ from that of the recording.
+const SAME_CLOCK: u64 = 1_000;
+/// Most points of the way of a foe.
+const MOST_POINTS: usize = 100;
+/// Between two points of the way of the player.
+const WAY_POINT: f32 = 1_000.0;
+
+type Answer<T> = Result<T, String>;
+pub(crate) type Point = (i32, i32);
+/// Model and level.
+type KindId = (u32, u8);
+
+/// What a source such as the wiki says about a kind of foe.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct KnownKind {
+    /// Only in the database.
+    pub id: i64,
+    pub name: String,
+    /// The number of the kind in the game, if it is known.
+    pub model: Option<u32>,
+    pub profession: Option<String>,
+    /// In normal and in hard mode. Several if it is not the same everywhere.
+    pub levels: Vec<(u8, Option<u8>)>,
+    /// The names of the maps.
+    pub maps: Vec<String>,
+    /// Ranks in normal mode, as far as the source has them.
+    pub attributes: BTreeMap<String, u32>,
+    pub hard_attributes: BTreeMap<String, u32>,
+    /// By kind of damage, or `all`.
+    /// Below 0 is worse than none.
+    pub armor: BTreeMap<String, i32>,
+    /// Bosses of most campaigns hit twice as hard and are twice as fast with their skills.
+    pub boss: bool,
+    /// Such as `Undead`. Weapon mods for slaying and some skills go by it.
+    pub creature: Option<String>,
+    /// `false` if it cannot bleed, be poisoned or be diseased, and leaves no corpse that can be used. Left out otherwise.
+    pub fleshy: Option<bool>,
+    /// Kinds of damage that hurt it more, and less, than others.
+    pub weak_to: Vec<String>,
+    pub resists: Vec<String>,
+    pub note: Option<String>,
+    pub skills: Vec<KnownSkill>,
+    pub source: String,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct KnownSkill {
+    pub name: String,
+    /// When it has it, if not always.
+    pub only: Option<String>,
+}
+
+/// A kind of foe.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Kind {
+    pub model: u32,
+    pub name: Option<String>,
+    pub profession: Option<String>,
+    pub secondary: Option<String>,
+    pub boss: bool,
+    /// The [`KnownKind`] that it is, if only one fits.
+    pub foe: Option<i64>,
+    /// Apart for each map, mode and level, because the same kind can be stronger elsewhere.
+    pub stats: Vec<Numbers>,
+}
+
+/// How often each value was seen. The values are text, because some are words.
+pub type Counts = BTreeMap<String, u32>;
+
+/// What was seen of a kind of foe with one level, on one map and in one mode. Counts are how many foes had the value.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Numbers {
+    pub map: u32,
+    pub map_name: Option<String>,
+    pub hard: bool,
+    pub level: u8,
+    pub seen: u32,
+    pub died: u32,
+    pub max_health: Counts,
+    /// Seconds between two attacks, without anything that makes them faster.
+    pub attack_time: Counts,
+    /// What the attack time was multiplied with.
+    pub attack_factor: Counts,
+    /// Kind of the weapon, as the game has it.
+    pub weapon: Counts,
+    /// Way per second in a fight, in steps of 10. Here each look counts, so the usual speed has the highest count.
+    pub speed: Counts,
+    /// The same before it fights or is hurt. Patrols walk, they do not run.
+    pub patrol_speed: Counts,
+    /// Distance to the nearest of the party when the first foe around began to fight without being hurt, in steps of 50.
+    pub noticed_at: Counts,
+    /// How its attacks on anybody ended: `hit`, `critical`, `failed` or `stopped`. Failed are those that were blocked or missed.
+    pub attacks: Counts,
+    /// Points that the player lost by its normal hits. They depend on the armor and the effects at that moment.
+    pub damage: Counts,
+    pub critical_damage: Counts,
+    /// By ID.
+    pub skills: BTreeMap<u32, Used>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Used {
+    pub name: Option<String>,
+    /// Those without casting time are often missed.
+    pub times: u32,
+    /// Shortest time in seconds between two uses by the same foe.
+    pub again_after: Option<f32>,
+}
+
+/// A map as it was seen.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MapSeen {
+    pub id: u32,
+    pub name: Option<String>,
+    /// Written by hand and never changed by the program: what other sources say.
+    pub known: Vec<KnownPlace>,
+    pub groups: Vec<Group>,
+    pub visits: Vec<Visit>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct KnownPlace {
+    pub what: String,
+    pub x: i32,
+    pub y: i32,
+    /// Of the foes there, in normal and in hard mode, by the wiki.
+    pub level: Option<u8>,
+    pub hard_level: Option<u8>,
+    pub source: String,
+}
+
+/// A place where a foe was first seen.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Spawn {
+    pub model: u32,
+    pub name: Option<String>,
+    pub level: u8,
+    pub x: i32,
+    pub y: i32,
+    /// The level it stands on.
+    pub plane: u32,
+    /// Degrees.
+    pub looks: i32,
+    /// It was walking when it was first seen.
+    pub walking: bool,
+    /// It came into being while the player was near.
+    pub appeared: bool,
+}
+
+/// One stay on the map.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Visit {
+    /// Made from the time, so that no recording counts twice. The time cannot be read from it.
+    pub id: String,
+    pub hard: bool,
+}
+
+/// What came of adding recordings, or would come of it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Added {
+    pub visits: usize,
+    pub new_groups: usize,
+    pub new_kinds: usize,
+    /// NPCs that are new, or of which something is new, such as a page of the dialog.
+    pub npcs: usize,
+    /// One line for each map with new visits or new ground: what it had before and has then.
+    pub maps: Vec<String>,
+    /// Recordings that cannot be read, and why.
+    pub left_out: Vec<String>,
+}
+
+impl std::fmt::Display for Added {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            out,
+            "{} visits, {} new groups of foes, {} new kinds of foes, {} NPCs with something new",
+            self.visits, self.new_groups, self.new_kinds, self.npcs
+        )?;
+        for map in &self.maps {
+            write!(out, "\n  {map}")?;
+        }
+        for error in &self.left_out {
+            write!(out, "\n  Left out: {error}")?;
+        }
+        Ok(())
+    }
+}
+
+/// One stay on a map, as a recording has it.
+struct Stay {
+    map: u32,
+    name: Option<String>,
+    visit: Visit,
+    /// Where the player went.
+    way: Vec<Point>,
+    is_hard: Option<bool>,
+    began: u64,
+    /// Its last line.
+    ended: u64,
+    /// How long the player was there before the recording began.
+    since: u64,
+    me: Option<u32>,
+    party: BTreeSet<u32>,
+    places: BTreeMap<u32, Place>,
+    /// Those in sight now, by agent.
+    in_sight: BTreeMap<u32, Seen>,
+    /// Whether the recording has the numbers of everybody. Older ones do not.
+    has_stats: bool,
+    /// Agent and model of all foes so far: one that comes back into sight is not a new one.
+    all: BTreeSet<(u32, u32)>,
+    spawns: Vec<FoeLog>,
+    kinds: BTreeMap<u32, Kind>,
+    ground: Option<Ground>,
+}
+
+/// A foe in sight.
+#[derive(Default)]
+struct Seen {
+    /// When and where it was seen last.
+    last_look: Option<(u64, Point)>,
+    kind: KindId,
+    is_new: bool,
+    /// Its first place was looked at.
+    is_placed: bool,
+    is_dead: bool,
+    /// It was hurt or began to fight, so it does not go its usual way any more.
+    is_disturbed: bool,
+    /// Its place in the list.
+    spawn: Option<usize>,
+    /// What was counted already, so that each foe counts once.
+    counted: BTreeSet<String>,
+    used: BTreeMap<u32, u64>,
+}
+
+/// Adds recordings to the database in `home`. What is in it already is not added again. Without `save` nothing is written: it
+/// only tells what would change.
+pub fn add(home: &Path, recordings: &[PathBuf], save: bool) -> Answer<Added> {
+    let mut world = World::open(home)?;
+    let mut added = Added::default();
+    for recording in recordings {
+        let (stays, met) = match stays(recording) {
+            Ok(found) => found,
+            // One bad recording does not keep the others out
+            Err(error) => {
+                added.left_out.push(error);
+                continue;
+            }
+        };
+        for stay in stays {
+            world.add(stay, &mut added)?;
+        }
+        for met in met {
+            world.take_ground(met.map, met.name.as_deref(), None)?;
+            added.npcs += world.npcs.add(&world.db, met).said()?;
+        }
+    }
+    world.finish(added, save)
+}
+
+/// Reads all recordings again, after a change in how they are understood. What was written by hand stays. Fails, and changes
+/// nothing, if a visit would be lost because its recording is gone or cannot be read. `save` as in [`add`].
+pub fn add_again(home: &Path, save: bool) -> Answer<Added> {
+    let mut world = World::open(home)?;
+    let (mut all, mut all_met) = (Vec::new(), Vec::new());
+    for recording in recordings(home)? {
+        // Some have only the first line, or none
+        let (stays, met) = stays(&recording).unwrap_or_default();
+        all.extend(stays);
+        all_met.extend(met);
+    }
+    for file in npcs::read(&world.db, "true", []).said()? {
+        let is_there = |id: &String| all_met.iter().any(|met: &Met| met.visit == *id);
+        let lost = file.visits.iter().filter(|id| !is_there(id)).count();
+        refuse_to_lose(lost, &file.name)?;
+    }
+    for mut map in maps::read(&world.db, "true", []).said()? {
+        let lost = map
+            .visits
+            .iter()
+            .filter(|visit| all.iter().all(|stay| stay.visit.id != visit.id))
+            .count();
+        refuse_to_lose(lost, &map.name)?;
+        map.groups.clear();
+        map.visits.clear();
+        world.maps.insert(map.id, map);
+    }
+    world.kinds.clear();
+    world
+        .db
+        .execute_batch("DELETE FROM visit; DELETE FROM spawn_group; DELETE FROM seen_foe; DELETE FROM npc; DELETE FROM npc_visit;")
+        .said()?;
+    let mut added = Added::default();
+    for stay in all {
+        world.add(stay, &mut added)?;
+    }
+    for met in all_met {
+        world.take_ground(met.map, met.name.as_deref(), None)?;
+        added.npcs += world.npcs.add(&world.db, met).said()?;
+    }
+    world.finish(added, save)
+}
+
+fn refuse_to_lose(visits: usize, map: &Option<String>) -> Answer<()> {
+    if visits == 0 {
+        return Ok(());
+    }
+    let map = map.as_deref().unwrap_or("?");
+    Err(format!(
+        "the recordings of {visits} visits of {map} are not there any more, so nothing was changed"
+    ))
+}
+
+/// All recordings in the folder for them.
+pub fn recordings(home: &Path) -> Answer<Vec<PathBuf>> {
+    let folder = home.join(crate::FOLDER);
+    let entries = fs::read_dir(&folder).map_err(|error| at(&folder, error))?;
+    let paths = entries.filter_map(|entry| Some(entry.ok()?.path()));
+    let mut paths: Vec<_> = paths
+        .filter(|path| path.extension().is_some_and(|it| it == "jsonl"))
+        .collect();
+    paths.sort();
+    Ok(paths)
+}
+
+/// The walkable ground of a map, if a recording had it.
+pub fn ground(home: &Path, map: u32) -> Answer<Option<Ground>> {
+    maps::ground(&db::read(home)?, map).said()
+}
+
+/// All kinds of foes that were recorded, sorted by model.
+pub fn kinds(home: &Path) -> Answer<Vec<Kind>> {
+    foes::seen(&db::read(home)?, "true", []).said()
+}
+
+/// The foes that the wiki has with this name.
+pub fn known_foes(home: &Path, name: &str) -> Answer<Vec<KnownKind>> {
+    foes::known(&db::read(home)?, "name = ?", [name]).said()
+}
+
+/// What was seen on a map. `None` if nobody was there.
+pub fn map(home: &Path, id: u32) -> Answer<Option<MapSeen>> {
+    let found = maps::read(&db::read(home)?, "map.id = ?", [id]).said()?;
+    Ok(found.into_iter().next())
+}
+
+/// The NPCs of a map. `None` if none were met.
+pub fn npcs(home: &Path, map: u32) -> Answer<Option<NpcsOfMap>> {
+    let found = npcs::read(&db::read(home)?, "map.id = ?", [map]).said()?;
+    Ok(found.into_iter().next())
+}
+
+/// What is known, and what is still missing for a simulation.
+pub fn report(home: &Path) -> Answer<String> {
+    let db = db::read(home)?;
+    let kinds = foes::seen(&db, "true", []).said()?;
+    let mut out = String::new();
+    for map in maps::read(&db, "true", []).said()? {
+        let (id, name) = (map.id, map.name.as_deref().unwrap_or("?"));
+        let _ = writeln!(out, "\n{name} ({id}), {} visits", map.visits.len());
+        for (mode, is_hard) in [("normal", false), ("hard", true)] {
+            let groups: Vec<_> = map.groups.iter().filter(|it| it.hard == is_hard).collect();
+            if groups.is_empty() {
+                continue;
+            }
+            let count: usize = groups.iter().map(|it| it.foes.len()).sum();
+            let _ = writeln!(
+                out,
+                "  {mode} mode: {count} foes in {} groups",
+                groups.len()
+            );
+            let models = groups.iter().flat_map(|it| it.kinds.keys());
+            let models: BTreeSet<_> = models.map(|(model, _)| *model).collect();
+            for kind in kinds.iter().filter(|it| models.contains(&it.model)) {
+                let of_map = |it: &&Numbers| (it.map, it.hard) == (map.id, is_hard);
+                for numbers in kind.stats.iter().filter(of_map) {
+                    let usual = foes::usual_health(&db, numbers).said()?;
+                    let usual = usual.filter(|_| !kind.boss);
+                    let _ = writeln!(out, "    {}", numbers.line(kind, usual));
+                    if let Some(compared) = compare_level(&db, kind, numbers).said()? {
+                        let _ = writeln!(out, "      {compared}");
+                    }
+                }
+            }
+        }
+    }
+    if out.is_empty() {
+        out += "Nothing is known yet.";
+    }
+    Ok(out.trim_start().to_owned())
+}
+
+impl Numbers {
+    /// `usual` is the health that the level should give.
+    fn line(&self, kind: &Kind, usual_health: Option<u32>) -> String {
+        let name = kind.name.clone().unwrap_or("model".into());
+        let mut line = format!(
+            "{name} {}, level {}: {} seen",
+            kind.model, self.level, self.seen
+        );
+        let mut missing = Vec::new();
+        let from_level = usual_health.map_or(String::new(), |it| format!(" (by its level {it})"));
+        let mut show = |what: &str, counts: &Counts| match usual(counts) {
+            Some(value) if what == "health" => {
+                line += &format!(", health {value}{from_level}");
+            }
+            Some(value) => line += &format!(", {what} {value}"),
+            None => missing.push(what.to_owned()),
+        };
+        show("health", &self.max_health);
+        show("attack time", &self.attack_time);
+        show("speed in a fight", &self.speed);
+        // Many foes never walk around, so nothing is missing without it
+        if !self.patrol_speed.is_empty() {
+            show("speed on patrol", &self.patrol_speed);
+        }
+        show("notices at", &self.noticed_at);
+        if self.skills.is_empty() {
+            missing.push("skills".into());
+        } else {
+            let names = self.skills.iter().map(|(id, used)| {
+                let name = used.name.clone().unwrap_or(format!("skill {id}"));
+                format!("{name} ({})", used.times)
+            });
+            line += &format!(", uses {}", names.collect::<Vec<_>>().join(", "));
+        }
+        if !missing.is_empty() {
+            line += &format!(". MISSING: {}", missing.join(", "));
+        }
+        line
+    }
+}
+
+/// The value with the highest count.
+fn usual(counts: &Counts) -> Option<&str> {
+    let most = counts.iter().max_by_key(|(_, count)| **count);
+    most.map(|(value, _)| value.as_str())
+}
+
+fn count(counts: &mut Counts, value: impl ToString) {
+    *counts.entry(value.to_string()).or_default() += 1;
+}
+
+fn at(path: &Path, error: impl std::fmt::Display) -> String {
+    format!("{}: {error}", path.display())
+}
+
+/// The database, for as long as this program may change it.
+struct World {
+    db: Connection,
+    ground_folder: PathBuf,
+    visits_folder: PathBuf,
+    /// Those that were read so far, and whether something is new.
+    logs: BTreeMap<u32, (Visits, bool)>,
+    /// All that were recorded, sorted by model.
+    kinds: Vec<Kind>,
+    /// Those of which something is new.
+    changed: BTreeSet<u32>,
+    npcs: Npcs,
+    /// Those that were read so far.
+    maps: BTreeMap<u32, MapSeen>,
+    changed_maps: BTreeSet<u32>,
+    new_ground: BTreeSet<u32>,
+    /// The maps as they were.
+    before: BTreeMap<u32, MapSeen>,
+}
+
+impl World {
+    fn open(home: &Path) -> Answer<Self> {
+        let db = db::change(home)?;
+        let before = maps::read(&db, "true", []).said()?;
+        Ok(Self {
+            kinds: foes::seen(&db, "true", []).said()?,
+            db,
+            ground_folder: home.join(GROUND_FOLDER),
+            visits_folder: home.join(VISITS_FOLDER),
+            logs: BTreeMap::new(),
+            changed: BTreeSet::new(),
+            npcs: Npcs::default(),
+            maps: BTreeMap::new(),
+            changed_maps: BTreeSet::new(),
+            new_ground: BTreeSet::new(),
+            before: before.into_iter().map(|map| (map.id, map)).collect(),
+        })
+    }
+
+    fn map(&mut self, id: u32, name: &Option<String>) -> Answer<&mut MapSeen> {
+        if !self.maps.contains_key(&id) {
+            let found = maps::read(&self.db, "map.id = ?", [id]).said()?;
+            let map = found.into_iter().next().unwrap_or(MapSeen {
+                id,
+                name: name.clone(),
+                ..MapSeen::default()
+            });
+            self.maps.insert(id, map);
+        }
+        let map = self.maps.get_mut(&id);
+        map.ok_or_else(|| "a map was lost".into())
+    }
+
+    /// From the file of the map. Older recordings have it in themselves: several can, and it is always the same.
+    fn take_ground(&mut self, map: u32, name: Option<&str>, old: Option<&Ground>) -> Answer<()> {
+        let file = ground::find(&self.ground_folder, map);
+        let file = file.map(|path| ground::read(&path)).transpose()?;
+        let known = maps::ground(&self.db, map).said()?;
+        let new = match &file {
+            // Where somebody has fought, it is not that of the outpost
+            Some((_, true)) if known.is_some() && !self.map(map, &None)?.visits.is_empty() => None,
+            Some((ground, _)) => Some(ground),
+            None => old.filter(|_| known.is_none()),
+        };
+        // The database has the links in another order than the game
+        let sorted = |ground: &Ground| {
+            let mut links = ground.links.clone();
+            links.sort_unstable();
+            links
+        };
+        // A file from before there were heights says nothing new
+        let is_new = |new: &&Ground| {
+            known.as_ref().is_none_or(|known| {
+                (&new.pieces, sorted(new), &new.exits)
+                    != (&known.pieces, sorted(known), &known.exits)
+                    || (!new.heights.is_empty() && new.heights != known.heights)
+            })
+        };
+        if let Some(ground) = new.filter(is_new) {
+            maps::write_ground(&self.db, map, name, ground).said()?;
+            self.new_ground.insert(map);
+            // So that it is told, also of a town without foes
+            self.map(map, &name.map(str::to_owned))?;
+        }
+        Ok(())
+    }
+
+    fn add(&mut self, stay: Stay, added: &mut Added) -> Answer<()> {
+        self.take_ground(stay.map, stay.name.as_deref(), stay.ground.as_ref())?;
+        let name = stay.name.as_deref();
+        if !self.logs.contains_key(&stay.map) {
+            let found = visits::read(&self.visits_folder, stay.map, name)?;
+            self.logs.insert(stay.map, (found, false));
+        }
+        let (id, hard) = (stay.visit.id.as_str(), stay.visit.hard);
+        // Also of a visit that is in the database: its file can have been deleted
+        if let Some((log, is_new)) = self.logs.get_mut(&stay.map)
+            && log.visits.iter().all(|visit| visit.recording != id)
+        {
+            *is_new = true;
+            log.visits.push(VisitLog {
+                recording: id.to_owned(),
+                hard,
+                way: stay.way.clone(),
+                foes: stay.spawns.clone(),
+            });
+        }
+        let map = self.map(stay.map, &stay.name)?;
+        if map.visits.iter().any(|visit| visit.id == id) {
+            return Ok(());
+        }
+        let is_known: BTreeSet<_> = map.visits.iter().map(|visit| visit.id.clone()).collect();
+        let before: Vec<_> = self
+            .logs
+            .get(&stay.map)
+            .into_iter()
+            .flat_map(|(log, _)| &log.visits)
+            .filter(|visit| visit.hard == hard && is_known.contains(&visit.recording))
+            .map(|visit| visit.way.clone())
+            .collect();
+        added.visits += 1;
+        let map = self.map(stay.map, &stay.name)?;
+        added.new_groups += map.add_foes(hard, &stay.way, &before, stay.spawns);
+        map.visits.push(stay.visit);
+        self.changed_maps.insert(stay.map);
+        for (model, new) in stay.kinds {
+            self.changed.insert(model);
+            match self.kinds.iter_mut().find(|kind| kind.model == model) {
+                Some(kind) => kind.add(new),
+                None => {
+                    added.new_kinds += 1;
+                    self.kinds.push(new);
+                }
+            }
+        }
+        self.kinds.sort_by_key(|kind| kind.model);
+        for kind in self.kinds.iter_mut().filter(|kind| kind.foe.is_none()) {
+            let fitting = fitting(&self.db, kind).said()?;
+            let Some(first) = fitting.first() else {
+                continue;
+            };
+            if fitting.iter().all(|it| it.name == first.name) && kind.name.is_none() {
+                kind.name = Some(first.name.clone());
+                self.changed.insert(kind.model);
+            }
+            if fitting.len() == 1 {
+                kind.foe = Some(first.id);
+                self.changed.insert(kind.model);
+            }
+        }
+        Ok(())
+    }
+
+    fn finish(&self, mut added: Added, save: bool) -> Answer<Added> {
+        let foes = |map: Option<&MapSeen>| {
+            let groups = map.map_or(&[][..], |map| &map.groups);
+            let foes: usize = groups.iter().map(|group| group.foes.len()).sum();
+            let visits = map.map_or(0, |map| map.visits.len());
+            format!(
+                "{foes} foes in {} groups from {visits} visits",
+                groups.len()
+            )
+        };
+        for (id, map) in &self.maps {
+            let ground = self.new_ground.contains(id);
+            if !ground && !self.changed_maps.contains(id) {
+                continue;
+            }
+            let known = gw_data::maps::display_name(MapId(*id));
+            added.maps.push(format!(
+                "{} ({id}): before {}, then {}{}",
+                map.name.as_deref().or(known).unwrap_or("?"),
+                foes(self.before.get(id)),
+                foes(Some(map)),
+                if ground { ", new ground" } else { "" }
+            ));
+        }
+        if save {
+            self.save()?;
+        }
+        Ok(added)
+    }
+
+    /// The maps last: their places belong to the foes.
+    fn save(&self) -> Answer<()> {
+        for (log, _) in self.logs.values().filter(|(_, is_new)| *is_new) {
+            visits::write(&self.visits_folder, log)
+                .map_err(|error| format!("{}: {error}", self.visits_folder.display()))?;
+        }
+        self.npcs.write(&self.db).said()?;
+        for kind in self
+            .kinds
+            .iter()
+            .filter(|it| self.changed.contains(&it.model))
+        {
+            foes::write_seen(&self.db, kind).said()?;
+        }
+        for map in self
+            .maps
+            .values()
+            .filter(|it| self.changed_maps.contains(&it.id))
+        {
+            maps::write(&self.db, map).said()?;
+        }
+        // Without a change the file stays as it is
+        match self.db.total_changes() {
+            0 => Ok(()),
+            _ => db::keep(&self.db),
+        }
+    }
+}
+
+/// `?, ?, ?`, one for each value.
+fn places(count: usize) -> String {
+    vec!["?"; count].join(", ")
+}
+
+/// What the wiki has that can be this kind.
+fn fitting(db: &Connection, kind: &Kind) -> db::Sql<Vec<KnownKind>> {
+    let maps: BTreeSet<_> = kind
+        .stats
+        .iter()
+        .filter_map(|it| it.map_name.as_ref())
+        .collect();
+    let mut found = foes::known(db, "model = ?", [kind.model])?;
+    if found.is_empty() && !maps.is_empty() {
+        let which = format!(
+            "model IS NULL AND profession IS ? AND id IN (SELECT foe FROM foe_location \
+             JOIN location ON location.id = location WHERE location.name IN ({}))",
+            places(maps.len())
+        );
+        let values =
+            std::iter::once(kind.profession.as_ref()).chain(maps.iter().map(|it| Some(*it)));
+        found = foes::known(db, &which, params_from_iter(values))?;
+        found.retain(|known| known.is(kind));
+    }
+    // Some pages name an area although the foe is only there for a quest, so those that the area lists count more
+    let sql = format!(
+        "SELECT foe FROM area_foe JOIN area ON area.id = area JOIN location ON location.id = location \
+         WHERE location.name IN ({})",
+        places(maps.len())
+    );
+    let listed: Vec<i64> = db::all(db, &sql, params_from_iter(maps), |row| row.get(0))?;
+    if found.iter().any(|known| listed.contains(&known.id)) {
+        found.retain(|known| listed.contains(&known.id));
+    }
+    if let Some(name) = &kind.name
+        && found.iter().any(|known| known.name == *name)
+    {
+        found.retain(|known| known.name == *name);
+    }
+    Ok(found)
+}
+
+/// Whether the wiki has the level that was seen, among the foes of this map and profession.
+fn compare_level(db: &Connection, kind: &Kind, seen: &Numbers) -> db::Sql<Option<String>> {
+    let sql = "SELECT DISTINCT foe.name, iif(?1, hard, normal) FROM foe JOIN foe_level ON foe_level.foe = foe.id \
+               JOIN foe_location ON foe_location.foe = foe.id JOIN location ON location.id = location \
+               WHERE location.name = ?2 AND iif(?1, hard, normal) IS NOT NULL AND CASE \
+               WHEN model IS NOT NULL THEN model = ?3 WHEN ?4 IS NOT NULL THEN foe.name = ?4 ELSE profession = ?5 END \
+               ORDER BY 1, 2";
+    let values = (
+        seen.hard,
+        &seen.map_name,
+        kind.model,
+        &kind.name,
+        &kind.profession,
+    );
+    let levels = db::all(db, sql, values, |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, u8>(1)?))
+    })?;
+    if levels.is_empty() {
+        return Ok(None);
+    }
+    if levels.iter().any(|(_, level)| *level == seen.level) {
+        return Ok(Some(format!("Level {} is what the wiki says", seen.level)));
+    }
+    let texts = levels
+        .iter()
+        .map(|(name, level)| format!("{name} level {level}"));
+    let texts = texts.collect::<Vec<_>>().join(", ");
+    Ok(Some(format!(
+        "LEVEL {} IS NOT WHAT THE WIKI SAYS: {texts}",
+        seen.level
+    )))
+}
+
+fn distance(one: Point, other: Point) -> f32 {
+    ((one.0 - other.0) as f32).hypot((one.1 - other.1) as f32)
+}
+
+impl KnownKind {
+    /// Whether this can be the kind that was seen.
+    fn is(&self, kind: &Kind) -> bool {
+        if let Some(model) = self.model {
+            return model == kind.model;
+        }
+        // A foe without a profession fits nothing, or whatever has the level would fit
+        self.profession.is_some()
+            && self.profession == kind.profession
+            && !kind.stats.is_empty()
+            && kind.stats.iter().all(|seen| {
+                let is_here = seen
+                    .map_name
+                    .as_ref()
+                    .is_some_and(|map| self.maps.iter().any(|it| it.eq_ignore_ascii_case(map)));
+                let is_level = self.levels.iter().any(|(normal, hard)| match seen.hard {
+                    true => *hard == Some(seen.level),
+                    false => *normal == seen.level,
+                });
+                is_here && is_level
+            })
+    }
+}
+
+impl Kind {
+    fn new(model: u32) -> Self {
+        Self {
+            model,
+            name: name_of(model),
+            profession: None,
+            secondary: None,
+            boss: false,
+            foe: None,
+            stats: Vec::new(),
+        }
+    }
+
+    fn add(&mut self, new: Self) {
+        self.name = self.name.take().or(new.name);
+        self.profession = self.profession.take().or(new.profession);
+        self.secondary = self.secondary.take().or(new.secondary);
+        self.boss |= new.boss;
+        for new in new.stats {
+            self.of(new.key(), &new.map_name).add(new);
+        }
+        self.stats.sort_by_key(Numbers::key);
+    }
+
+    /// The numbers for a map, a mode and a level.
+    fn of(&mut self, key: (u32, bool, u8), map_name: &Option<String>) -> &mut Numbers {
+        let place = self.stats.iter().position(|it| it.key() == key);
+        let place = place.unwrap_or_else(|| {
+            let (map, hard, level) = key;
+            self.stats.push(Numbers {
+                map,
+                map_name: map_name.clone(),
+                hard,
+                level,
+                ..Numbers::default()
+            });
+            self.stats.len() - 1
+        });
+        &mut self.stats[place]
+    }
+}
+
+impl Numbers {
+    fn key(&self) -> (u32, bool, u8) {
+        (self.map, self.hard, self.level)
+    }
+
+    fn add(&mut self, mut new: Self) {
+        self.seen += new.seen;
+        self.died += new.died;
+        let new_counts = new.measures_mut().map(|(_, counts)| std::mem::take(counts));
+        let counts = self.measures_mut().map(|(_, counts)| counts);
+        for (old, new) in counts.into_iter().zip(new_counts) {
+            for (value, count) in new {
+                *old.entry(value).or_default() += count;
+            }
+        }
+        for (skill, new) in new.skills {
+            let old = self.skills.entry(skill).or_default();
+            old.name = old.name.take().or(new.name);
+            old.times += new.times;
+            old.again_after = match (old.again_after, new.again_after) {
+                (Some(one), Some(other)) => Some(one.min(other)),
+                (one, other) => one.or(other),
+            };
+        }
+    }
+}
+
+fn name_of(model: u32) -> Option<String> {
+    FOES.names(ModelId(model)).next().map(str::to_owned)
+}
+
+/// FNV-1a, which stays the same in every version of Rust.
+fn hash(text: &str) -> String {
+    let hash = text.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
+    });
+    format!("{hash:016x}")
+}
+
+/// The stays in explorable areas of which the mode is known, and the NPCs of all stays. Lines that cannot be read are left out: the last one can be cut off.
+fn stays(recording: &Path) -> Answer<(Vec<Stay>, Vec<Met>)> {
+    let file = File::open(recording).map_err(|error| at(recording, error))?;
+    let mut lines = BufReader::new(file).lines();
+    let first = lines.next().and_then(Result::ok).unwrap_or_default();
+    let Ok(What::Start {
+        version: 1, clock, ..
+    }) = serde_json::from_str::<Entry>(&first).map(|entry| entry.what)
+    else {
+        return Err(at(recording, "it is no recording of this version"));
+    };
+    let mut done = Vec::new();
+    let mut open: Option<Stay> = None;
+    let mut met: Vec<Met> = Vec::new();
+    let mut clock_of_map = None;
+    let mut is_between = false;
+    for line in lines {
+        let line = line.map_err(|error| at(recording, error))?;
+        let Ok(Entry { t, what }) = serde_json::from_str::<Entry>(&line) else {
+            continue;
+        };
+        if let What::Map {
+            id,
+            name,
+            explorable,
+            since,
+        } = what
+        {
+            done.extend(open.take());
+            is_between = is_loading(clock_of_map, t, since);
+            clock_of_map = since.map(|since| (t, since));
+            if is_between {
+                continue;
+            }
+            let name = name.or_else(|| gw_data::maps::display_name(MapId(id)).map(str::to_owned));
+            // Older recordings do not say it
+            let since = since.unwrap_or_default();
+            let visit = hash(&format!("{clock} {t}"));
+            met.push(Met::new(id, name.clone(), visit.clone()));
+            open = explorable.then(|| Stay::new(id, name, visit, t, since));
+            continue;
+        }
+        if is_between {
+            continue;
+        }
+        if let Some(met) = met.last_mut() {
+            met.hears(&what);
+        }
+        if let Some(stay) = &mut open {
+            stay.ended = t;
+            stay.hears(t, what);
+        }
+    }
+    done.extend(open);
+    done.retain_mut(Stay::close);
+    Ok((done, met))
+}
+
+/// While a map loads, the game already has its number, but still the clock and everybody of the map before. That one began at
+/// `before`, with the time in the recording and how long the map had been there.
+fn is_loading(before: Option<(u64, u64)>, t: u64, since: Option<u64>) -> bool {
+    let (Some((began, was)), Some(since)) = (before, since) else {
+        return false;
+    };
+    since.abs_diff(was + t.saturating_sub(began)) <= SAME_CLOCK
+}
+
+impl Stay {
+    fn new(map: u32, name: Option<String>, id: String, began: u64, since: u64) -> Self {
+        Self {
+            map,
+            name,
+            visit: Visit { id, hard: false },
+            way: Vec::new(),
+            is_hard: None,
+            began,
+            ended: began,
+            since,
+            me: None,
+            party: BTreeSet::new(),
+            places: BTreeMap::new(),
+            in_sight: BTreeMap::new(),
+            has_stats: false,
+            all: BTreeSet::new(),
+            spawns: Vec::new(),
+            kinds: BTreeMap::new(),
+            ground: None,
+        }
+    }
+
+    /// Whether it is good for anything. The last moment of a stay that began before the recording is
+    /// not: the recording before has that stay already.
+    fn close(&mut self) -> bool {
+        if self.since > ARRIVING && self.ended - self.began < MOMENT {
+            return false;
+        }
+        let Some(is_hard) = self.is_hard else {
+            return false;
+        };
+        self.visit.hard = is_hard;
+        for kind in self.kinds.values_mut() {
+            for numbers in &mut kind.stats {
+                numbers.hard = is_hard;
+            }
+        }
+        !self.way.is_empty()
+    }
+
+    /// Which mode it is comes in at the end.
+    fn numbers(&mut self, (model, level): KindId) -> &mut Numbers {
+        let kind = self.kinds.entry(model).or_insert_with(|| Kind::new(model));
+        kind.of((self.map, false, level), &self.name)
+    }
+
+    fn hears(&mut self, t: u64, what: What) {
+        match what {
+            What::Party { hard_mode, .. } => self.is_hard = Some(hard_mode),
+            What::Seen {
+                agent,
+                side,
+                model,
+                level,
+                profession,
+                secondary,
+                boss,
+            } => {
+                self.places.remove(&agent);
+                self.in_sight.remove(&agent);
+                self.party.remove(&agent);
+                match side {
+                    Side::Me => {
+                        self.me = Some(agent);
+                        self.party.insert(agent);
+                    }
+                    Side::Hero | Side::Party => {
+                        self.party.insert(agent);
+                    }
+                    Side::Foe => {
+                        let is_new = self.all.insert((agent, model));
+                        let foe = Seen {
+                            kind: (model, level),
+                            is_new,
+                            ..Seen::default()
+                        };
+                        self.in_sight.insert(agent, foe);
+                        let numbers = self.numbers((model, level));
+                        if is_new {
+                            numbers.seen += 1;
+                        }
+                        if let Some(kind) = self.kinds.get_mut(&model) {
+                            kind.profession = kind.profession.take().or(profession);
+                            kind.secondary = kind.secondary.take().or(secondary);
+                            kind.boss |= boss;
+                        }
+                    }
+                    Side::Spirit | Side::Minion | Side::Npc => {}
+                }
+            }
+            What::Stats { agent, stats } => self.hears_stats(agent, stats),
+            What::Hit {
+                agent,
+                by,
+                id,
+                points,
+                ..
+            } => self.hears_hit(agent, by, id, points),
+            What::Told {
+                agent, target, id, ..
+            } => match id {
+                // Older recordings have the one who was attacked first
+                FightMessage::ATTACK_FAILED => {
+                    let both = [Some(agent), target];
+                    let foe = both.into_iter().flatten();
+                    let mut foe = foe.filter(|it| self.in_sight.contains_key(it));
+                    if let Some(foe) = foe.next() {
+                        self.ends_attack(foe, "failed");
+                    }
+                }
+                FightMessage::ATTACK_STOPPED => self.ends_attack(agent, "stopped"),
+                _ => {}
+            },
+            What::Ground(ground) => self.ground = Some(ground),
+            What::Casts { agent, skill, name } => self.hears_cast(t, agent, skill, name),
+            What::Died { agent } => {
+                if let Some(foe) = self.in_sight.get_mut(&agent)
+                    && !foe.is_dead
+                {
+                    foe.is_dead = true;
+                    // One that was dead when it came into sight has no place yet
+                    let (kind, was_alive) = (foe.kind, foe.is_placed);
+                    if was_alive {
+                        self.numbers(kind).died += 1;
+                    }
+                }
+            }
+            What::Places { all } => self.hears_places(t, all),
+            What::Gone { agents } => {
+                for agent in agents {
+                    self.places.remove(&agent);
+                    self.in_sight.remove(&agent);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn hears_stats(&mut self, agent: u32, stats: Stats) {
+        self.has_stats = true;
+        let Some(foe) = self.in_sight.get_mut(&agent) else {
+            return;
+        };
+        let mut is_first = |what: &str, value: String| {
+            let is_known = value.parse() != Ok(0.0_f32);
+            is_known && foe.counted.insert(format!("{what} {value}"))
+        };
+        let is_first = [
+            is_first("health", stats.max_health.to_string()),
+            is_first("time", stats.attack_time.to_string()),
+            is_first("factor", stats.attack_factor.to_string()),
+            is_first("weapon", stats.weapon.to_string()),
+        ];
+        let kind = foe.kind;
+        let numbers = self.numbers(kind);
+        let counts = [
+            (&mut numbers.max_health, stats.max_health.to_string()),
+            (&mut numbers.attack_time, stats.attack_time.to_string()),
+            (&mut numbers.attack_factor, stats.attack_factor.to_string()),
+            (&mut numbers.weapon, stats.weapon.to_string()),
+        ];
+        for ((counts, value), is_first) in counts.into_iter().zip(is_first) {
+            if is_first {
+                count(counts, value);
+            }
+        }
+    }
+
+    /// Only what weapons do. Skills that ignore armor are told in another way.
+    fn hears_hit(&mut self, agent: u32, by: u32, id: u32, points: Option<i32>) {
+        let is_critical = id == FightMessage::CRITICAL;
+        if !is_critical && id != FightMessage::DAMAGE {
+            return;
+        }
+        self.ends_attack(by, if is_critical { "critical" } else { "hit" });
+        let is_me = self.me == Some(agent);
+        if let Some(foe) = self.in_sight.get(&by).filter(|_| is_me)
+            && let Some(points) = points
+        {
+            let numbers = self.numbers(foe.kind);
+            let damage = match is_critical {
+                true => &mut numbers.critical_damage,
+                false => &mut numbers.damage,
+            };
+            count(damage, -points);
+        }
+    }
+
+    fn ends_attack(&mut self, foe: u32, how: &str) {
+        if let Some(foe) = self.in_sight.get(&foe) {
+            count(&mut self.numbers(foe.kind).attacks, how);
+        }
+    }
+
+    fn hears_cast(&mut self, t: u64, agent: u32, skill: u32, name: Option<String>) {
+        let Some(foe) = self.in_sight.get_mut(&agent) else {
+            return;
+        };
+        let before = foe.used.insert(skill, t);
+        let kind = foe.kind;
+        let used = self.numbers(kind).skills.entry(skill).or_default();
+        used.name = used.name.take().or(name);
+        used.times += 1;
+        if let Some(before) = before {
+            let pause = (t - before) as f32 / 1000.0;
+            used.again_after = Some(used.again_after.map_or(pause, |least| least.min(pause)));
+        }
+    }
+
+    fn hears_places(&mut self, t: u64, all: Vec<Place>) {
+        // The party first: distances to it are needed for the foes
+        let (party, others): (Vec<_>, Vec<_>) = all
+            .into_iter()
+            .partition(|place| self.party.contains(&place.a));
+        for place in party {
+            if Some(place.a) == self.me {
+                let point = (place.x, place.y);
+                let last = self.way.last();
+                if last.is_none_or(|last| distance(*last, point) >= WAY_POINT) {
+                    self.way.push(point);
+                }
+            }
+            self.places.insert(place.a, place);
+        }
+        let me = self.me.and_then(|me| self.places.get(&me)).copied();
+        let mut noticed: Vec<(f32, KindId, Point)> = Vec::new();
+        for place in others {
+            let Some(foe) = self.in_sight.get_mut(&place.a) else {
+                continue;
+            };
+            let kind = foe.kind;
+            let here = (place.x, place.y);
+            let before = self.places.insert(place.a, place);
+            if place.hp == 0 {
+                continue;
+            }
+            let party = self.party.iter().filter_map(|agent| self.places.get(agent));
+            let party = party.filter(|place| place.hp > 0);
+            let away = party.map(|other| distance((other.x, other.y), here));
+            let away = away.min_by(f32::total_cmp).unwrap_or(f32::MAX);
+            // Some use a skill while nobody is near, which looks like fighting
+            let is_after_us = (place.f && away <= range::SPIRIT) || place.v > WALKING;
+            if !std::mem::replace(&mut foe.is_placed, true) && foe.is_new {
+                let is_arriving = self.since + (t - self.began) <= ARRIVING;
+                let is_far = me.is_none_or(|me| distance((me.x, me.y), here) >= EDGE_OF_SIGHT);
+                // Without the beginning nobody knows whether it was here before
+                let appeared = !is_arriving && !is_far && t - self.began > ARRIVING;
+                // One that comes running to a fight says nothing about its place
+                if (!place.f && !is_after_us && place.hp == 100) || appeared {
+                    foe.spawn = Some(self.spawns.len());
+                    let first = Spawn {
+                        model: kind.0,
+                        name: name_of(kind.0),
+                        level: kind.1,
+                        x: place.x,
+                        y: place.y,
+                        plane: place.p,
+                        looks: place.r,
+                        walking: place.v > 0,
+                        appeared,
+                    };
+                    let way = Vec::new();
+                    self.spawns.push(FoeLog { first, way });
+                }
+            }
+            if is_after_us
+                && !foe.is_disturbed
+                && place.hp == 100
+                && before.is_some()
+                && away <= range::SPIRIT
+            {
+                noticed.push((away, kind, here));
+            }
+            foe.is_disturbed |= is_after_us || place.hp < 100;
+            if !foe.is_disturbed
+                && let Some(spawn) = foe.spawn.and_then(|index| self.spawns.get_mut(index))
+            {
+                let last = spawn.way.last().copied();
+                let last = last.unwrap_or((spawn.first.x, spawn.first.y));
+                if distance(last, here) >= STEP && spawn.way.len() < MOST_POINTS {
+                    spawn.way.push(here);
+                }
+            }
+            let is_disturbed = foe.is_disturbed;
+            let last = foe.last_look.replace((t, here));
+            // Older recordings do not tell the speed. In a fight foes stop too often to work it out
+            let speed = match last {
+                _ if place.v > 0 => place.v,
+                Some((before, from))
+                    if !self.has_stats && !is_disturbed && t.abs_diff(before + 1_000) <= 100 =>
+                {
+                    (distance(from, here) * 1_000.0 / (t - before) as f32) as u32
+                }
+                _ => 0,
+            };
+            if speed > 0 {
+                let numbers = self.numbers(kind);
+                let speeds = match is_disturbed {
+                    true => &mut numbers.speed,
+                    false => &mut numbers.patrol_speed,
+                };
+                count(speeds, (speed + 5) / 10 * 10);
+            }
+        }
+        // The others of a group begin to fight because of the first one
+        noticed.sort_by(|one, other| one.0.total_cmp(&other.0));
+        let mut first: Vec<Point> = Vec::new();
+        for (away, kind, here) in noticed {
+            if first.iter().all(|&it| distance(it, here) > range::EARSHOT) {
+                first.push(here);
+                count(
+                    &mut self.numbers(kind).noticed_at,
+                    (away as u32 + 25) / 50 * 50,
+                );
+            }
+        }
+    }
+}

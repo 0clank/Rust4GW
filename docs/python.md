@@ -255,6 +255,8 @@ clients save the same note at the same time, the last one counts.
 | `kneel()` | Kneels, so that the champion of a god appears in front of its statue |
 | `answer(dialogs)` | Gives answers in the open dialog |
 | `watch_dialogs()`, `offers()` | After the first one, the second one gives the answers that the open dialog offers, as pairs of number and text, for when the source does not name the number. The text is `None` if it is not known |
+| `open(npc)`, `dialog()` | Goes to an NPC given as an agent. Then the ID of the NPC, its text and what it offers, once all of it is there. `None` without a dialog |
+| `name(npc)`, `ask_prices(npc)` | The name, `None` until the game has told it. The prices of all wares of a trader, for the recording: it buys nothing, and says `False` if it is no trader. Both need `watch_dialogs()` first |
 | `take_blessing(at, faction)` | `"luxon"` or `"kurzick"` |
 | `take_title_blessing(at, title)` | The blessing that brings points for a title such as `"norn"`. Does nothing from 160,000 points on |
 

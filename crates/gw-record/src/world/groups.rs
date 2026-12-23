@@ -1,0 +1,289 @@
+//! Which foes stand together. A group is the same in each visit, but its foes walk about, and which of them are of which kind
+//! can be another each time. So a group is found again as a whole, and the database has each of its foes once.
+
+use std::collections::BTreeMap;
+
+use super::{MapSeen, PATROL, Point, Spawn, distance};
+use crate::visits::FoeLog;
+
+/// Neighbours in a group stand this close together. In ten visits of the mantids of Wajjun Bazaar it was up to 560.
+const NEIGHBOURS: f32 = 600.0;
+/// The middle of a group, or its patrol, is this close to the middle of another visit. Seen with the same mantids: 200 to 550.
+const SAME_GROUP: f32 = 800.0;
+/// The ways of a patrol in two visits come this close to each other. A guess.
+const SAME_WAY: f32 = 300.0;
+/// A group this close to the way of the player was in sight.
+const IN_SIGHT: f32 = 4_000.0;
+
+/// Foes that stand together.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Group {
+    /// Begins with 1 on each map. Never changes, unless all is read again.
+    pub number: u32,
+    pub hard: bool,
+    /// The middle, on average.
+    pub x: f32,
+    pub y: f32,
+    /// How far the middle of a visit is from there, on average.
+    pub varies: f32,
+    /// In so many visits it was there.
+    pub seen: u32,
+    /// Of so many visits in this mode that came close enough.
+    pub of: u32,
+    /// How many foes were seen of it, and in how many visits so many. Less can mean that not all came into sight in peace.
+    pub sizes: BTreeMap<u32, u32>,
+    /// By model and level.
+    pub kinds: BTreeMap<(u32, u8), GroupKind>,
+    /// Where one of its foes went until a fight began, so the patrol or a part of it. The longest of all visits. Empty if they stayed.
+    pub way: Vec<Point>,
+    /// Each foe once, as they stood in one of the visits with the usual number of them.
+    pub foes: Vec<Spawn>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct GroupKind {
+    pub name: Option<String>,
+    /// Of all visits together.
+    pub count: u32,
+}
+
+impl Group {
+    fn new(number: u32, hard: bool, foes: Vec<FoeLog>) -> Self {
+        let mut group = Self {
+            number,
+            hard,
+            x: 0.0,
+            y: 0.0,
+            varies: 0.0,
+            seen: 0,
+            of: 0,
+            sizes: BTreeMap::new(),
+            kinds: BTreeMap::new(),
+            way: Vec::new(),
+            foes: Vec::new(),
+        };
+        (group.x, group.y) = middle(&foes);
+        group.add(foes);
+        group
+    }
+
+    /// How many it mostly has. The higher one if it is not clear.
+    pub fn usual_size(&self) -> u32 {
+        let sizes = self.sizes.iter();
+        let usual = sizes.max_by_key(|&(size, visits)| (*visits, *size));
+        usual.map_or(0, |(size, _)| *size)
+    }
+
+    fn most(&self) -> usize {
+        self.sizes.keys().max().map_or(0, |most| *most as usize)
+    }
+
+    fn add(&mut self, foes: Vec<FoeLog>) {
+        self.seen += 1;
+        self.of += 1;
+        let count = self.seen as f32;
+        let (x, y) = middle(&foes);
+        let away = (x - self.x).hypot(y - self.y);
+        self.varies += (away - self.varies) / count;
+        self.x += (x - self.x) / count;
+        self.y += (y - self.y) / count;
+        let size = foes.len() as u32;
+        *self.sizes.entry(size).or_default() += 1;
+        for FoeLog { first, way } in &foes {
+            let kind = self.kinds.entry((first.model, first.level)).or_default();
+            kind.count += 1;
+            kind.name = kind.name.take().or_else(|| first.name.clone());
+            let place = (first.x, first.y);
+            let is_patrol = way.iter().any(|&point| distance(place, point) >= PATROL);
+            if is_patrol && way.len() + 1 > self.way.len() {
+                self.way = [&[place], &way[..]].concat();
+            }
+        }
+        // If another number is the usual one now, then because of this visit
+        let usual = self.usual_size();
+        if self.foes.len() != usual as usize && size == usual {
+            self.foes = foes.into_iter().map(|foe| foe.first).collect();
+            let place = |foe: &Spawn| (foe.x, foe.y, foe.model);
+            self.foes.sort_by_key(place);
+        }
+    }
+
+    /// Both are one, which was not clear in the visits before.
+    fn take(&mut self, other: Self) {
+        let size = self.usual_size() + other.usual_size();
+        self.seen = self.seen.max(other.seen);
+        self.of = self.of.max(other.of);
+        self.sizes = BTreeMap::from([(size, self.seen)]);
+        for (kind, new) in other.kinds {
+            let old = self.kinds.entry(kind).or_default();
+            old.count += new.count;
+            old.name = old.name.take().or(new.name);
+        }
+        self.x = f32::midpoint(self.x, other.x);
+        self.y = f32::midpoint(self.y, other.y);
+        if other.way.len() > self.way.len() {
+            self.way = other.way;
+        }
+        self.foes.extend(other.foes);
+    }
+
+    /// How far these foes are from it. `None` if they cannot be the same.
+    fn away(&self, hard: bool, foes: &[FoeLog]) -> Option<f32> {
+        let is_known = |foe: &FoeLog| {
+            let kind = (foe.first.model, foe.first.level);
+            self.kinds.contains_key(&kind)
+        };
+        if self.hard != hard || !foes.iter().any(is_known) {
+            return None;
+        }
+        // A patrol can be met anywhere on its way, also where nobody was in the other visits
+        if self.has_same_kinds(foes) && self.crosses(foes) {
+            return Some(SAME_WAY);
+        }
+        let (x, y) = middle(foes);
+        let way = self.way.iter().map(|&(x, y)| (x as f32, y as f32));
+        let places = way.chain([(self.x, self.y)]);
+        let away = places.map(|(at_x, at_y)| (at_x - x).hypot(at_y - y));
+        away.min_by(f32::total_cmp)
+            .filter(|away| *away <= SAME_GROUP)
+    }
+
+    fn has_same_kinds(&self, foes: &[FoeLog]) -> bool {
+        let sorted = |mut kinds: Vec<(u32, u8)>| {
+            kinds.sort_unstable();
+            kinds
+        };
+        let old = self.foes.iter().map(|foe| (foe.model, foe.level));
+        let new = foes.iter().map(|foe| (foe.first.model, foe.first.level));
+        sorted(old.collect()) == sorted(new.collect())
+    }
+
+    fn crosses(&self, foes: &[FoeLog]) -> bool {
+        let mut points = foes.iter().flat_map(|foe| &foe.way);
+        points.any(|&point| self.way.iter().any(|&it| distance(it, point) <= SAME_WAY))
+    }
+
+    /// Whether these can be some of its foes that stand further away than the others.
+    fn has_part(&self, foes: &[FoeLog]) -> bool {
+        let is_near = |foe: &FoeLog| {
+            let place = (foe.first.x, foe.first.y);
+            let mut old = self.foes.iter();
+            old.any(|old| distance((old.x, old.y), place) <= NEIGHBOURS)
+        };
+        foes.iter().any(is_near)
+    }
+
+    fn was_in_sight(&self, way: &[Point]) -> bool {
+        let is_near = |&(x, y): &Point| (x as f32 - self.x).hypot(y as f32 - self.y) <= IN_SIGHT;
+        way.iter().any(is_near)
+    }
+}
+
+impl MapSeen {
+    /// `way` is where the player went, and `before` the same for the other visits in this mode, as far as it is still known.
+    /// Returns how many groups are new.
+    pub(super) fn add_foes(
+        &mut self,
+        hard: bool,
+        way: &[Point],
+        before: &[Vec<Point>],
+        foes: Vec<FoeLog>,
+    ) -> usize {
+        let met: Vec<_> = split(foes).into_iter().map(Some).collect();
+        let mut met: Vec<Option<Vec<FoeLog>>> = met;
+        let mut pairs = Vec::new();
+        for (new, foes) in met.iter().enumerate() {
+            for (old, group) in self.groups.iter().enumerate() {
+                let away = foes.as_ref().and_then(|foes| group.away(hard, foes));
+                pairs.extend(away.map(|away| (away, new, old)));
+            }
+        }
+        pairs.sort_by(|one, other| one.0.total_cmp(&other.0));
+        // The nearest first, and each group only once
+        let mut found: BTreeMap<usize, Vec<FoeLog>> = BTreeMap::new();
+        for &(_, new, old) in &pairs {
+            if !found.contains_key(&old)
+                && let Some(foes) = met[new].take()
+            {
+                found.insert(old, foes);
+            }
+        }
+        // A part of a group can stand further away from the others than usual
+        for part in &mut met {
+            for (&old, foes) in &mut found {
+                let group = &self.groups[old];
+                let fits = |part: &mut Vec<FoeLog>| {
+                    foes.len() + part.len() <= group.most() && group.has_part(part)
+                };
+                foes.extend(part.take_if(fits).unwrap_or_default());
+            }
+        }
+        // Or two that were taken for two groups are one
+        let mut gone = Vec::new();
+        for (&old, foes) in &found {
+            for other in 0..self.groups.len() {
+                let size = self.groups[old].usual_size() + self.groups[other].usual_size();
+                if !found.contains_key(&other)
+                    && !gone.contains(&other)
+                    && foes.len() >= size as usize
+                    && self.groups[other].hard == hard
+                    && self.groups[other].has_part(foes)
+                {
+                    gone.push(other);
+                    let part = self.groups[other].clone();
+                    self.groups[old].take(part);
+                }
+            }
+        }
+        for (index, group) in self.groups.iter_mut().enumerate() {
+            match found.remove(&index) {
+                Some(foes) => group.add(foes),
+                None if group.hard == hard && group.was_in_sight(way) => group.of += 1,
+                None => {}
+            }
+        }
+        let mut index = 0;
+        self.groups.retain(|_| {
+            index += 1;
+            !gone.contains(&(index - 1))
+        });
+        let mut count = 0;
+        for foes in met.into_iter().flatten() {
+            let last = self.groups.iter().map(|group| group.number).max();
+            let mut group = Group::new(last.unwrap_or_default() + 1, hard, foes);
+            let missed = before.iter().filter(|way| group.was_in_sight(way)).count();
+            group.of += missed as u32;
+            self.groups.push(group);
+            count += 1;
+        }
+        count
+    }
+}
+
+fn middle(foes: &[FoeLog]) -> (f32, f32) {
+    let count = foes.len().max(1) as f32;
+    let sum = |read: fn(&Spawn) -> i32| foes.iter().map(|foe| read(&foe.first) as f32).sum::<f32>();
+    (sum(|it| it.x) / count, sum(|it| it.y) / count)
+}
+
+/// Those that stand together in one visit.
+fn split(mut foes: Vec<FoeLog>) -> Vec<Vec<FoeLog>> {
+    let mut groups = Vec::new();
+    foes.sort_by_key(|foe| (foe.first.x, foe.first.y, foe.first.model));
+    while let Some(first) = foes.pop() {
+        let mut group = vec![first];
+        let mut next = 0;
+        while let Some(foe) = group.get(next) {
+            let place = (foe.first.x, foe.first.y);
+            let is_near =
+                |other: &FoeLog| distance((other.first.x, other.first.y), place) <= NEIGHBOURS;
+            let (near, far) = foes.into_iter().partition(is_near);
+            group.extend::<Vec<_>>(near);
+            foes = far;
+            next += 1;
+        }
+        groups.push(group);
+    }
+    groups.reverse();
+    groups
+}
