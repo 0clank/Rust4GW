@@ -38,6 +38,19 @@ test("pieces without a height take that of the pieces they are linked to", () =>
   expect(relief.triangles.every(Number.isFinite)).toBe(true);
 });
 
+test("a bridge without heights leads from one side to the other", () => {
+  // The bridge is two pieces, from ground at 0 up to ground at 400
+  const pieces = new Map([[0, box(0, 100, 0, 100)], [1, box(100, 300, 0, 100, 2)], [2, box(300, 500, 0, 100, 2)], [3, box(500, 600, 0, 100)]]);
+  const flat = (height: number | null) => ({ columns: 2, all: [height, height, height, height] });
+  const relief = new Relief(pieces, [[0, 1], [1, 2], [2, 3]], new Map([[0, flat(0)], [1, flat(null)], [2, flat(null)], [3, flat(400)]]));
+  const way = [105, 200, 300, 400, 495].map((x) => relief.heightAt(x, 50)!);
+  expect(way).toEqual([...way].sort((a, b) => a - b));
+  expect(way[0]).toBeLessThan(40);
+  expect(way[2]).toBeGreaterThan(150);
+  expect(way[2]).toBeLessThan(250);
+  expect(way[4]).toBeGreaterThan(360);
+});
+
 test("a slope is lit differently than flat ground", () => {
   const light = (all: number[]) => new Relief(new Map([[0, box(0, 100, 0, 100)]]), [], new Map([[0, { columns: 2, all }]])).triangles[CORNER - 2];
   expect(light([0, 80, 0, 80])).toBeGreaterThan(light([0, 0, 0, 0])!);
