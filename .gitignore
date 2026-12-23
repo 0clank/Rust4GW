@@ -18,3 +18,5 @@ conf/
 
 # Only there while a program changes the database
 /world/world.db-journal
+# Left over from older versions
+/world/.lock
