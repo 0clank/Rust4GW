@@ -9,7 +9,8 @@ use gw_core::*;
 use gw_engine::inventory_rules::{Action, Decision, Reason};
 use gw_engine::inventory_run::Report;
 use gw_engine::{
-    Clearing, InventoryOptions, InventoryRules, TradeTown, manage_before_run, manage_mid_run, plan,
+    Clearing, InventoryOptions, InventoryRules, Permitted, TradeTown, manage_before_run,
+    manage_mid_run, plan,
 };
 use gw_sim::*;
 
@@ -535,4 +536,90 @@ fn sorting_puts_each_kind_in_its_place() {
         (6, SWORD, Some(GOLD)),
     ];
     assert_eq!(order, expected);
+}
+
+/// Everything the settings want, in full bags, with only some of it permitted.
+fn clear_with(permitted: Permitted) -> (Sim, Report) {
+    let sim = scenario(town(), 20_000)
+        .carries(kit(SALVAGE_KIT, 10))
+        .carries(kit(IDENTIFICATION_KIT, 10))
+        .carries(sword(BLUE))
+        .carries(sword(BLUE).interaction(Item::IDENTIFIED))
+        .carries(sword(WHITE))
+        .carries(cloth(5))
+        .start();
+    let sell_white = "Sell items.Weapons and offhands.White.Sword.Req 9";
+    let mut options = options(&[
+        IDENTIFY,
+        SELL,
+        sell_white,
+        SALVAGE,
+        STORE_CLOTH,
+        "Store items.Gold",
+        "Buy items.Lockpicks",
+    ]);
+    options.rules = options.rules.permit(permitted);
+    let play = Play::new();
+    let report = manage_before_run(&play.session(&sim), &options, Clearing::Full).unwrap();
+    (sim, report)
+}
+
+#[test]
+fn what_is_not_permitted_is_not_done_whatever_the_settings_say() {
+    let nothing = Permitted::default();
+    let (sim, report) = clear_with(nothing);
+    assert_eq!(report, Report::default());
+    assert_eq!((carried(&sim, SWORD), gold(&sim)), (3, 20_000));
+
+    let sell = Permitted {
+        sell: true,
+        ..nothing
+    };
+    let (sim, report) = clear_with(sell);
+    assert_eq!((report.identified, report.salvaged), (0, 0));
+    assert_eq!((report.sold, report.stored), (1, 0));
+    // The white one is wanted for its materials too, and the other is not identified
+    assert_eq!(carried(&sim, SWORD), 2);
+    assert_eq!(carried(&sim, LOCKPICK), 6);
+
+    let store = Permitted {
+        store: true,
+        ..nothing
+    };
+    let (sim, report) = clear_with(store);
+    assert_eq!((report.stored, report.sold), (1, 0));
+    assert_eq!((gold(&sim), carried(&sim, LOCKPICK)), (10_000, 0));
+}
+
+#[test]
+fn full_bags_stay_as_they_are_if_nothing_may_be_stored() {
+    let sim = scenario(town(), 1_000)
+        .bag(BagIndex::new(1).unwrap(), 3)
+        .carries(kit(SALVAGE_KIT, 10))
+        .carries(sword(WHITE))
+        .carries(sword(GOLD))
+        .start();
+    let mut options = options(&[SALVAGE]);
+    options.rules = options.rules.permit(Permitted {
+        store: false,
+        ..Permitted::ALL
+    });
+    let play = Play::new();
+    let report = manage_before_run(&play.session(&sim), &options, Clearing::Usual).unwrap();
+    assert_eq!((report.salvaged, report.problems.len()), (0, 1));
+    assert_eq!(count(&sim, |c| matches!(c, Command::MoveItem { .. })), 0);
+}
+
+#[test]
+fn a_material_that_could_not_be_salvaged_is_not_sold_instead() {
+    let ecto = Stuff::new(ECTO).kind(MATERIAL).rarity(WHITE);
+    let sim = scenario(town(), 0)
+        .carries(ecto.salvages_into(IRON, 1))
+        .start();
+    let name = "items.Rare Materials.Glob of Ectoplasm";
+    let ticked = [&*format!("Salvage {name}"), &*format!("Sell {name}")];
+    // No kit, and no gold for one
+    let report = before_run(&sim, &ticked, Clearing::Usual).unwrap();
+    assert_eq!((report.salvaged, report.traded), (0, 0));
+    assert_eq!(carried(&sim, ECTO), 1);
 }

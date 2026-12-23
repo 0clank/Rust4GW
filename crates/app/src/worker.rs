@@ -2,7 +2,7 @@
 //! come back as messages.
 
 use std::any::Any;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -13,13 +13,17 @@ use async_channel::Sender;
 use gw_core::{
     Bot, ClientId, ClientInfo, Clients, Control, Error, Event, Level, MapId, Result, Session,
 };
-use gw_json::setup::TEAMS_FILE;
+use gw_json::format::Faction;
+use gw_json::setup::{LOOT_FOLDER, TEAMS_FILE};
 use gw_json::teams::Teams;
-use gw_json::{Campaign, CampaignBot, CampaignChoices, Choices, Mistake, ProgressFile, read_file};
+use gw_json::{
+    Campaign, CampaignBot, CampaignChoices, Choices, Mistake, ProgressFile, dry_run, read_file,
+};
 use gw_python::{Played, Said, Start};
 
 use crate::bots::{self, Found};
 use crate::player::Player;
+use crate::runlog::RunLog;
 use crate::settings::GameChoice;
 
 /// One way to the game clients, used by several workers at once.
@@ -32,6 +36,11 @@ pub enum Message {
         found: Result<Vec<ClientInfo>>,
     },
     Bots(Found),
+    /// What would happen to the items of this client: a line for each.
+    Items {
+        client: ClientId,
+        lines: Result<Vec<String>>,
+    },
     Run {
         client: ClientId,
         /// Time since the bot began.
@@ -61,6 +70,12 @@ pub struct Job {
     /// The one that `clients` belongs to.
     pub game: GameChoice,
     pub bot: PathBuf,
+    /// Its name, for the log.
+    pub name: String,
+    /// The character that plays, if one is in the game.
+    pub character: Option<String>,
+    /// The folder for the file of this run, if the user wants one.
+    pub log_folder: Option<PathBuf>,
     /// Instead of the file.
     pub campaign: Option<CampaignJob>,
     pub player: Player,
@@ -77,6 +92,9 @@ pub struct Job {
 pub struct CampaignJob {
     pub campaign: Campaign,
     pub character: String,
+    pub side: Option<Faction>,
+    /// Stop after this step.
+    pub last: Option<u32>,
     pub progress: ProgressFile,
 }
 
@@ -102,12 +120,35 @@ impl Workers {
                     Ok(teams) => found.teams = teams,
                     Err(error) => found.problems.push(error.to_string()),
                 }
+                found.loot_files = bots::loot_files(&conf.join(LOOT_FOLDER));
                 found
             };
             Message::Bots(catch_unwind(look).unwrap_or_else(|panic| Found {
                 problems: vec![crashed(&*panic).to_string()],
                 ..Found::default()
             }))
+        });
+    }
+
+    /// Finds out what would happen to the items in the bags. Sends nothing to the game.
+    pub fn show_items(
+        &self,
+        client: ClientId,
+        clients: SharedClients,
+        mut choices: Choices,
+        conf: PathBuf,
+    ) {
+        self.work("items", move || {
+            let mut look = || {
+                let mut lines = choices.read_files(&conf);
+                let game = clients.open(client)?;
+                let session = Session::new(&*game, Control::new(), 0, |_| {});
+                lines.extend(dry_run(&session, &choices)?);
+                Ok(lines)
+            };
+            let lines = catch_unwind(AssertUnwindSafe(&mut look))
+                .unwrap_or_else(|panic| Err(crashed(&*panic)));
+            Message::Items { client, lines }
         });
     }
 
@@ -135,7 +176,14 @@ impl Workers {
         let started = thread::Builder::new().name(name).spawn(move || {
             // `None` until the bot has begun
             let time = Cell::new(None);
-            let result = catch_unwind(AssertUnwindSafe(|| play(&job, &time, &say)));
+            let log = RefCell::new(start_log(&job, &say));
+            let hears = |at, news| {
+                if let Some(log) = &mut *log.borrow_mut() {
+                    log.hears(&news);
+                }
+                say(at, news);
+            };
+            let result = catch_unwind(AssertUnwindSafe(|| play(&job, &time, &log, &hears)));
             let can_repeat = time.get().is_some()
                 // RecordedBots.au3: CampaignFarm. It would begin again with the first step
                 && (job.campaign.is_none() || !matches!(result, Ok(Ok(()))))
@@ -148,7 +196,7 @@ impl Workers {
                 });
             let result = result.unwrap_or_else(|panic| Err(crashed(&*panic)));
             let news = News::Ended { result, can_repeat };
-            say(time.get().unwrap_or_default(), news);
+            hears(time.get().unwrap_or_default(), news);
         });
         if let Err(error) = started {
             let error = Error::Failed(format!("there is no thread for the bot: {error}"));
@@ -161,11 +209,40 @@ impl Workers {
     }
 }
 
+/// Without a file the run is played all the same.
+fn start_log(job: &Job, say: &dyn Fn(Duration, News)) -> Option<RunLog> {
+    let folder = job.log_folder.as_ref()?;
+    let format = |format| jiff::Zoned::now().strftime(format).to_string();
+    let (day, name) = (format("%Y-%m-%d_%H-%M-%S"), job.character.as_deref());
+    let clock = || jiff::Zoned::now().strftime("%H:%M:%S%.3f").to_string();
+    let log = RunLog::start(folder, &job.name, name, &day, clock);
+    let (level, text) = match &log {
+        Ok(log) => (
+            Level::Info,
+            format!("The run is written to {}", log.path().display()),
+        ),
+        Err(error) => (
+            Level::Warning,
+            format!("The run cannot be written to a file: {error}"),
+        ),
+    };
+    say(
+        Duration::ZERO,
+        News::Reported(Event::Message { level, text }),
+    );
+    log.ok()
+}
+
 /// Between two runs.
 // BotsHub.au3: BotHubLoop
 const REST: Duration = Duration::from_secs(1);
 
-fn play(job: &Job, time: &Cell<Option<Duration>>, say: &dyn Fn(Duration, News)) -> Result<()> {
+fn play(
+    job: &Job,
+    time: &Cell<Option<Duration>>,
+    log: &RefCell<Option<RunLog>>,
+    say: &dyn Fn(Duration, News),
+) -> Result<()> {
     let refuse = |reasons: Vec<Mistake>| {
         for reason in reasons {
             let event = Event::Message {
@@ -196,8 +273,8 @@ fn play(job: &Job, time: &Cell<Option<Duration>>, say: &dyn Fn(Duration, News)) 
             let choices = CampaignChoices {
                 user: choices,
                 character: played.character.clone(),
-                side: None,
-                last: None,
+                side: played.side,
+                last: played.last,
                 progress: played.progress.clone(),
                 local_time,
             };
@@ -227,7 +304,18 @@ fn play(job: &Job, time: &Cell<Option<Duration>>, say: &dyn Fn(Duration, News)) 
         &*game,
         job.control.clone(),
         seed.as_nanos() as u64,
-        |event| say(tick(), News::Reported(event)),
+        |event| {
+            if let Some(log) = &mut *log.borrow_mut() {
+                if let Ok(map) = game.map() {
+                    log.is_on(map);
+                }
+                if matches!(event, Event::DialogSent(_)) {
+                    // Only there if something has begun to watch the dialogs
+                    log.sees(game.dialog().ok().flatten());
+                }
+            }
+            say(tick(), News::Reported(event));
+        },
     );
     if job.is_repeat {
         session.sleep(REST)?;

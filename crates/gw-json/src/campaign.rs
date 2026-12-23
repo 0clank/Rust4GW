@@ -13,6 +13,7 @@ use gw_core::{Command, Error, Profession, Result, Session};
 use gw_engine::Looter;
 
 use crate::check::read_file;
+use crate::clearing::Cleaner;
 use crate::format::{Content, Faction, Step};
 use crate::mistake::Mistake;
 use crate::play::party::PartyPlan;
@@ -178,6 +179,9 @@ impl Campaign {
     }
 }
 
+// BotsHub.au3: FillFarmMap, for CampaignFarm
+const FREE_SLOTS: usize = 5;
+
 /// Plays a campaign from the step to go on with to its end.
 pub struct CampaignBot {
     campaign: Campaign,
@@ -282,6 +286,11 @@ impl gw_core::Bot for CampaignBot {
         let number = (profession as u32).to_string();
         self.note(session, &[(progress::PROFESSION, &number)]);
         let left = self.left_for(profession);
+        // A step can go on without room, only nothing is picked up then
+        let free = Cleaner::new(&self.choices.user).clear(session, FREE_SLOTS)?;
+        if free < FREE_SLOTS {
+            session.warn(format!("Only {free} inventory slots are free"));
+        }
 
         watch_dialogs(session)?;
         let user = &self.choices.user;

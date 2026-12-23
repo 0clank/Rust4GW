@@ -142,8 +142,7 @@ An `Agent` has `id`, `kind`, `allegiance`, `model`, `position`, `health` (0 to 1
 
 If a hero of the JSON file does not join, the ones after it move up: ask `heroes()` who is where.
 
-Not there yet: reading the inventory, enchantments and other effects, and using skills of heroes. A bot file with `variants` is
-not started.
+Not there yet: reading the inventory, enchantments and other effects, and using skills of heroes.
 
 ## Exceptions
 

@@ -7,9 +7,9 @@ use std::time::SystemTime;
 
 use gw_api::travel::travel_to;
 use gw_core::{Control, Error, Event, Game, Instance, Level, MapId, Result, Session};
-use gw_json::{Choices, Content, Mistake, Setup, read_file};
+use gw_json::{Mistake, Setup, format, read_file};
 use gw_python::lines::{Said, Start};
-use gw_python::{not_built_yet, script};
+use gw_python::not_built_yet;
 
 use crate::module::{Play, Tell, read};
 use crate::script::Script;
@@ -36,12 +36,10 @@ pub fn play(
     if !missing.is_empty() {
         return Err(refuse(missing));
     }
-    let path = match script(&file) {
-        Some(name) => start.bot.parent().unwrap_or(Path::new("")).join(name),
-        None => return Err(Error::Failed("this is no Python bot".into())),
-    };
-    let Content::Bot(bot) = file.content else {
-        return Err(Error::Failed("this is no Python bot".into()));
+    let bot = file.bot(start.variant.as_deref()).map_err(refuse)?;
+    let path = match &bot.play {
+        format::Play::Script(name) => start.bot.parent().unwrap_or(Path::new("")).join(name),
+        format::Play::Actions(_) => return Err(Error::Failed("this is no Python bot".into())),
     };
 
     // BotsHub.au3: RunFarmLoop. The login and character screens have the map 0
@@ -56,15 +54,12 @@ pub fn play(
         seed,
         move |event: Event| report(event.into()),
     );
-    let mut choices = Choices {
-        allowed: start.allowed,
-        ..Choices::new(start.districts, start.mode)
-    };
+    let mut choices = start.choices();
     for problem in choices.read_files(&start.conf) {
         session.warn(problem);
     }
-    let setup = Setup::new(&bot, choices);
-    let play = Rc::new(Play::new(session, &bot, &setup));
+    let setup = Setup::new(bot, choices);
+    let play = Rc::new(Play::new(session, bot, &setup));
     let session = &play.session;
 
     let script = Script::enter(Rc::clone(&play), Arc::clone(&say))?;
@@ -91,6 +86,7 @@ pub fn play(
 /// The same as for a JSON bot. Scripts name heroes by their place in the party, so they do not need the result.
 fn begin(session: &Session, setup: &Setup) -> Result<()> {
     setup.check(session)?;
+    setup.make_room(session)?;
     setup.prepare(session).map(|_| ())
 }
 

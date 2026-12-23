@@ -1,8 +1,15 @@
 /target
 /tools/target
 __pycache__/
-/logs
+# Logs of runs can show who plays
+logs/
+*.log
 # Personal settings and Claude's own worktrees
-/conf
+conf/
+# Pictures of the game that lie next to the program
+/*.png
+/*.jpg
+/*.jpeg
+/*.bmp
 .claude/settings.local.json
 .claude/worktrees/

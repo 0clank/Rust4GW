@@ -21,6 +21,7 @@ use gw_data::item_kinds::{
     GOLD_SCROLLS, KEYS, NamedKind, RARE_MATERIALS, REWARD_TROPHIES, TOMES, TROPHIES,
 };
 use gw_data::{ITEM_TYPES, ITEMS};
+use serde::{Deserialize, Serialize};
 
 use crate::loot_rules::{dye_name, is_consumable, rarity_name};
 use crate::upgrades::{KeptUpgrades, Worth, has_perfect_mods};
@@ -98,6 +99,42 @@ pub enum Decision {
     Leave,
 }
 
+/// What may be done with items at all, whatever the settings say.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Permitted {
+    /// Kits for it are bought if none is left.
+    pub identify: bool,
+    /// Same here.
+    pub salvage: bool,
+    /// Also to buy what the settings want.
+    pub sell: bool,
+    /// Items and gold.
+    pub store: bool,
+}
+
+impl Permitted {
+    pub const ALL: Self = Self {
+        identify: true,
+        salvage: true,
+        sell: true,
+        store: true,
+    };
+
+    pub fn is_anything(self) -> bool {
+        self != Self::default()
+    }
+
+    /// The names of the settings that are about something permitted.
+    fn covers(self, setting: &str) -> bool {
+        let starts = |section: &str| setting.starts_with(section);
+        !(starts("Identify ") && !self.identify
+            || starts("Salvage ") && !self.salvage
+            || (starts("Sell ") || starts("Buy ")) && !self.sell
+            || starts("Store ") && !self.store)
+    }
+}
+
 /// The settings of the user, by the names of the original.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct InventoryRules {
@@ -105,6 +142,7 @@ pub struct InventoryRules {
     /// All names there are, ticked or not.
     known: HashSet<String>,
     kept: KeptUpgrades,
+    permitted: Permitted,
 }
 
 const KEEP: &str = "Keep components.";
@@ -168,7 +206,10 @@ impl InventoryRules {
     /// Each name is what the original has, with dots between the levels: `Sell items.Keys`,
     /// `Keep components.Armor upgrades.All.Runes.Vitae`. What is missing is not done.
     pub fn new(settings: impl IntoIterator<Item = (String, bool)>) -> Self {
-        let mut rules = Self::default();
+        let mut rules = Self {
+            permitted: Permitted::ALL,
+            ..Self::default()
+        };
         let mut unticked = HashSet::new();
         for (name, is_ticked) in settings {
             if is_ticked {
@@ -187,6 +228,25 @@ impl InventoryRules {
         let kept = kept.into_iter().filter_map(|name| name.strip_prefix(KEEP));
         rules.kept = KeptUpgrades::new(kept);
         rules
+    }
+
+    /// The same settings, without what is not permitted.
+    pub fn permit(mut self, permitted: Permitted) -> Self {
+        if !permitted.salvage {
+            // It stays: someone who wants its materials does not want it sold instead
+            let salvaged = self.ticked.iter();
+            let salvaged: HashSet<_> = salvaged
+                .filter_map(|name| Some(format!("Sell {}", name.strip_prefix("Salvage ")?)))
+                .collect();
+            self.ticked.retain(|name| !salvaged.contains(name));
+        }
+        self.ticked.retain(|name| permitted.covers(name));
+        self.permitted = permitted;
+        self
+    }
+
+    pub fn permitted(&self) -> Permitted {
+        self.permitted
     }
 
     /// Whether this very setting is ticked.
@@ -257,7 +317,7 @@ impl InventoryRules {
     pub fn identifies(&self, item: &Item, which: Identified) -> bool {
         let is_armour = is_type(item, &["TYPE_ARMOR_SALVAGE"]);
         let can_be = is_armour || weapon_name(item).is_some();
-        if !can_be || item.is_identified() || never(item).is_some() {
+        if !self.permitted.identify || !can_be || item.is_identified() || never(item).is_some() {
             return false;
         }
         let Some(rarity) = rarity_name(item) else {
@@ -331,14 +391,14 @@ impl InventoryRules {
             && gives_much.iter().any(|kind| kind.holds(model))
     }
 
-    /// Materials for a trader, if there are enough for one portion.
+    /// Materials for a trader, if there are enough for one portion. None that are to be salvaged.
     // Utils-Storage.au3: DefaultShouldSellBasicMaterial, DefaultShouldSellRareMaterial
     pub fn trades(&self, item: &Item) -> Answer {
         let Some((group, name)) = material(item) else {
             return Answer::No;
         };
         let is_wanted = self.has_in(&format!("Sell items.{group}"), Some(name));
-        if !is_wanted || item.quantity < batch(item) {
+        if !is_wanted || item.quantity < batch(item) || self.salvages(item) == Answer::Yes {
             return Answer::No;
         }
         never(item).map_or(Answer::Yes, Answer::Keep)
