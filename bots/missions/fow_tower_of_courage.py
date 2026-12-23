@@ -12,7 +12,8 @@ from realm import FISSURE, enter
 # The skills of the builds in the JSON file
 SHROUD_OF_DISTRESS = 1
 I_AM_UNSTOPPABLE = 2
-UNSEEN_FURY = 3
+# The original calls it Unseen Fury, but this is what its build has
+LIGHTNING_REFLEXES = 3
 HEART_OF_SHADOW = 4
 DEATHS_CHARGE = 5
 DWARVEN_STABILITY = 6
@@ -70,7 +71,7 @@ class Farmer:
         self.go_along([(-21100, -2400), (-17500, -2800)])
         gw.skills.use_skill(MENTAL_BLOCK)
         self.go_along([(-16500, -3100)])
-        gw.skills.use_skill(UNSEEN_FURY)
+        gw.skills.use_skill(LIGHTNING_REFLEXES)
         self.go_along([(-15250, -3600), (-14450, -3500), (-14150, -2950), (-13600, -1800)])
         gw.skills.use_skill(WHIRLING_DEFENSE)
         whirling_at = gw.now()
