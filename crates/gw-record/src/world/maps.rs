@@ -123,13 +123,6 @@ pub(super) fn write(db: &Connection, map: &MapSeen) -> Sql<()> {
     Ok(())
 }
 
-/// The maps whose ground is known.
-pub(super) fn grounds(db: &Connection) -> Sql<Vec<u32>> {
-    // Not all pieces: there are thousands for each map
-    let sql = "SELECT id FROM map WHERE EXISTS (SELECT 1 FROM ground_piece WHERE map = map.id)";
-    all(db, sql, [], |row| row.get(0))
-}
-
 pub(super) fn ground(db: &Connection, map: u32) -> Sql<Option<Ground>> {
     let sql = "SELECT * FROM ground_piece WHERE map = ? ORDER BY place";
     let pieces = all(db, sql, [map], |row| {
@@ -155,18 +148,17 @@ pub(super) fn ground(db: &Connection, map: u32) -> Sql<Option<Ground>> {
     }))
 }
 
-/// It is always the same, so the first one stays.
-pub(super) fn keep_ground(
+/// Instead of the one that was there.
+pub(super) fn write_ground(
     db: &Connection,
     map: u32,
     name: Option<&str>,
     ground: &Ground,
 ) -> Sql<()> {
-    let sql = "SELECT place FROM ground_piece WHERE map = ? LIMIT 1";
-    if one::<i64>(db, sql, [map])?.is_some() {
-        return Ok(());
-    }
     db::map(db, map, name)?;
+    for table in ["ground_link", "ground_exit", "ground_piece"] {
+        put(db, &format!("DELETE FROM {table} WHERE map = ?"), [map])?;
+    }
     for (place, (plane, top, bottom)) in ground.pieces.iter().enumerate() {
         let sql = "INSERT INTO ground_piece VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
         let values = (

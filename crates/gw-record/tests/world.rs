@@ -858,9 +858,7 @@ fn the_first_ground_of_a_map_stays() {
             r#"{{"t":4000,"is":"ground","pieces":[[0,[200,0,{right}],[0,0,{right}]]],"links":[],"exits":[[5,6]]}}"#
         ) + "\n"
     };
-    assert!(world::grounds(&home.0).is_empty());
     home.add(1, &(ARRIVED.to_owned() + &ground(400)));
-    assert!(world::grounds(&home.0).contains(&239));
     let first = world::ground(&home.0, 239).unwrap().unwrap();
     assert_eq!(first.pieces.len(), 1);
     assert_eq!(first.exits, [(5, 6)]);
@@ -870,6 +868,46 @@ fn the_first_ground_of_a_map_stays() {
     // A door can be open the next time, but the first one stays
     home.add(2, &(ARRIVED.to_owned() + &ground(600)));
     assert!(home.sql(most).ends_with("\n400"));
+
+    // But a file counts more, because somebody can have deleted the old one
+    let folder = home.0.join("logs/ground");
+    fs::create_dir_all(&folder).unwrap();
+    let file = r#"{"format":"Rust4GW ground","version":1,"id":239,"name":"Wajjun Bazaar",
+        "pieces":[[0,[200,0,800],[0,0,800]]],"links":[],"exits":[]}"#;
+    fs::write(folder.join("239 Wajjun Bazaar.json"), file).unwrap();
+    home.add(3, ARRIVED);
+    assert!(home.sql(most).ends_with("\n800"));
+    assert!(
+        world::ground(&home.0, 239)
+            .unwrap()
+            .unwrap()
+            .exits
+            .is_empty()
+    );
+}
+
+/// As recorded in the game: while the next map loads, its number is there already, but still with everybody of the last one.
+#[test]
+fn nobody_of_the_last_map_is_counted_to_the_next_one() {
+    let home = Home::new("loading");
+    let first = foe(0, 7, 5, r#""x":1000,"y":0"#);
+    let between = ARRIVED
+        .replace("\"t\":0", "\"t\":60000")
+        .replace(
+            "239,\"name\":\"Wajjun Bazaar\"",
+            "200,\"name\":\"Mount Qinkai\"",
+        )
+        .replace("\"since\":500", "\"since\":60510")
+        + &foe(60_000, 7, 5, r#""x":1000,"y":0"#);
+    let next = between
+        .replace("\"t\":60000", "\"t\":61000")
+        .replace("60510", "700")
+        .replace("\"model\":5", "\"model\":6");
+    let added = home.add(1, &(ARRIVED.to_owned() + &first + &between + &next));
+    assert_eq!((added.visits, added.new_places), (2, 2));
+    let map = world::map(&home.0, 200).unwrap().unwrap();
+    let models: Vec<_> = map.foes.iter().map(|it| it.model).collect();
+    assert_eq!(models, [6]);
 }
 
 /// In a town, with a trader as agent 7 there, and what it does.

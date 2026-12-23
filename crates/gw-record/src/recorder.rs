@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{BufWriter, Write};
+use std::path::PathBuf;
 use std::time::Duration;
 
 use gw_core::{
@@ -12,6 +13,7 @@ use gw_core::{
 use gw_data::{MODS, TITLES, heroes, maps};
 
 use crate::entry::{Entry, Ground, Place, Playing, Side, Stats, What, Worn};
+use crate::ground;
 
 mod talks;
 
@@ -53,8 +55,8 @@ pub struct Recorder<W: Write> {
     worn: bool,
     /// How often the items of each hero were looked for.
     hero_tries: BTreeMap<usize, u32>,
-    /// Maps whose ground is known already.
-    grounds: BTreeSet<u32>,
+    /// Where the ground of each map is written, if that is wanted.
+    ground_folder: Option<PathBuf>,
     /// How often the ground of this map was read, and since when the player is seen here.
     ground_tries: u32,
     arrived: Duration,
@@ -108,7 +110,7 @@ impl<W: Write> Recorder<W> {
             morale: BTreeMap::new(),
             worn: false,
             hero_tries: BTreeMap::new(),
-            grounds: BTreeSet::new(),
+            ground_folder: None,
             ground_tries: 0,
             arrived: now,
             fights: Fights::default(),
@@ -126,9 +128,9 @@ impl<W: Write> Recorder<W> {
         Ok(recorder)
     }
 
-    /// The ground of these maps is not written.
-    pub fn without_ground_of(mut self, maps: BTreeSet<u32>) -> Self {
-        self.grounds = maps;
+    /// Writes the ground of each map that has no file in this folder yet.
+    pub fn with_ground_in(mut self, folder: PathBuf) -> Self {
+        self.ground_folder = Some(folder);
         self
     }
 
@@ -636,11 +638,17 @@ impl<W: Write> Recorder<W> {
 
     /// Once for each map, and only what is complete.
     fn look_at_ground(&mut self, game: &dyn Game, now: Duration, map: MapId) -> Result<()> {
-        let id = map.0;
-        if self.grounds.contains(&id) || self.ground_tries >= TRIES || now < self.arrived + LOADED {
+        let Some(folder) = &self.ground_folder else {
+            return Ok(());
+        };
+        if self.ground_tries >= TRIES || now < self.arrived + LOADED {
             return Ok(());
         }
         self.ground_tries += 1;
+        if ground::find(folder, map.0).is_some() {
+            self.ground_tries = TRIES;
+            return Ok(());
+        }
         let Some(player) = read(game.player_id())? else {
             return Ok(());
         };
@@ -653,8 +661,13 @@ impl<W: Write> Recorder<W> {
         // Ground without the player is that of another map
         let is_here = |it: &Trapezoid| it.plane == player.plane && holds(it, player.position);
         if walkable.complete && walkable.trapezoids.iter().any(is_here) {
-            self.grounds.insert(id);
-            self.write(now, What::Ground(ground(&walkable)))?;
+            self.ground_tries = TRIES;
+            let name = maps::display_name(map);
+            if let Err(error) = ground::write(folder, map.0, name, rounded(&walkable)) {
+                let text = format!("The ground of the map cannot be written: {error}");
+                let level = "warning".into();
+                self.write(now, What::Message { level, text })?;
+            }
         }
         Ok(())
     }
@@ -753,7 +766,7 @@ fn holds(piece: &Trapezoid, at: Position) -> bool {
             .contains(&at.x)
 }
 
-fn ground(walkable: &Walkable) -> Ground {
+fn rounded(walkable: &Walkable) -> Ground {
     let edge = |it: Edge| [it.y, it.left, it.right].map(|it| it.round() as i32);
     let pieces = walkable.trapezoids.iter();
     let exits = walkable.exits.iter().flatten();
