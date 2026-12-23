@@ -4309,6 +4309,7 @@ dependencies = [
  "gw-data",
  "gw-engine",
  "gw-json",
+ "gw-python",
  "gw-sim",
  "jiff",
  "serde",
