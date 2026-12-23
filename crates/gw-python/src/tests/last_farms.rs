@@ -146,3 +146,137 @@ fn feathers_with_an_assassin_end_well_when_they_are_interrupted() {
     ends_well("feathers_sin", SEITUNG_HARBOR, sensali, &parts);
     ends_well("feathers_sin_fast", SEITUNG_HARBOR, sensali, &[0.3, 0.6]);
 }
+
+// Brightclaw and Wingstorm. The skills are those of their builds, from GWA2_ID_Skills.au3
+
+const PAINFUL_BOND: u32 = 1237;
+const SIGNET_OF_SPIRITS: u32 = 1239;
+const BLOODSONG: u32 = 1253;
+const SHADOWSONG: u32 = 871;
+const PAIN: u32 = 1247;
+const VAMPIRISM: u32 = 2110;
+const DARK_ESCAPE: u32 = 1037;
+const PAIN_INVERTER: u32 = 2418;
+const MORGAHN: HeroId = HeroId(11);
+
+/// Both hexes hurt him here, as the spirits do nothing.
+fn spirit_caller(scenario: Scenario) -> Scenario {
+    let player = Character::new()
+        .professions(Profession::Assassin, Some(Profession::Ritualist))
+        .health(3_000)
+        .energy(300)
+        .reach(range::LONGBOW);
+    let mut scenario = scenario
+        .player(player)
+        .knows(SimSkill::damage(PAINFUL_BOND, 100).energy(15).hexes())
+        .knows(SimSkill::damage(PAIN_INVERTER, 100).energy(10).hexes());
+    for id in [SIGNET_OF_SPIRITS, BLOODSONG, SHADOWSONG, PAIN, VAMPIRISM] {
+        scenario = scenario.knows(SimSkill::new(id, Effect::Nothing).summons());
+    }
+    scenario
+}
+
+// Brightclaw
+
+const JADE_FLATS: MapId = MapId(390);
+const MELANDRUS_HOPE: MapId = MapId(201);
+
+fn brightclaw() -> Foe {
+    let brightclaw = Foe::at(2_600., 18_500.).model(ModelId(2038)).boss();
+    brightclaw.health(900).damage(2).drops(Stuff::gold(100))
+}
+
+fn melandrus_hope(foes: &[Foe]) -> Scenario {
+    let arrive = at(14_700., 21_000.);
+    let town = Map::outpost(JADE_FLATS, at(-3_800., -9_400.)).exit(
+        at(-7_200., -10_600.),
+        MELANDRUS_HOPE,
+        arrive,
+    );
+    let hope = Map::explorable(MELANDRUS_HOPE, arrive);
+    let hope = foes.iter().fold(hope, |map, foe| map.foe(foe.clone()));
+    let morgahn = Character::new().professions(Profession::Paragon, None);
+    spirit_caller(Scenario::new(town).map(hope)).available(MORGAHN, morgahn)
+}
+
+#[test]
+fn brightclaw_is_pulled_to_the_nest_and_killed_between_spirits() {
+    let sim = play_farm("brightclaw", melandrus_hope(&[brightclaw()]));
+    assert_eq!(map_of(&sim), JADE_FLATS);
+    let state = sim.world(|world| (world.gold().carried, world.weapon_set()));
+    assert_eq!((is_dead(&sim), state), (1, (100, WeaponSet::new(4))));
+
+    let used = used(&sim);
+    let spirits = [
+        SIGNET_OF_SPIRITS,
+        BLOODSONG,
+        SHADOWSONG,
+        PAIN,
+        VAMPIRISM,
+        PAINFUL_BOND,
+        PAIN_INVERTER,
+    ];
+    let first = used.iter().position(|id| *id == SIGNET_OF_SPIRITS).unwrap();
+    assert_eq!(used[first..first + 7], spirits);
+    assert_eq!(used.last(), Some(&DARK_ESCAPE));
+    // Again and again, and the hero helps on the way
+    assert!(uses(&sim, PAINFUL_BOND).len() > 2);
+    let shouts: Vec<_> = sim
+        .commands()
+        .into_iter()
+        .filter_map(|(_, command)| match command {
+            Command::UseHeroSkill { slot, .. } => Some(slot.number()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(shouts, [1, 2, 2]);
+
+    // The arrow comes from the pull spot, and the player is in the nest when he calls the spirits
+    let commands = sim.commands();
+    let shot = commands
+        .iter()
+        .position(|(_, command)| matches!(command, Command::Attack { .. }));
+    let after = &commands[shot.unwrap()..];
+    let next = after
+        .iter()
+        .find(|(_, command)| matches!(command, Command::Move(_)));
+    assert_eq!(
+        next.map(|(_, command)| command),
+        Some(&Command::Move(at(3_115., 18_499.)))
+    );
+}
+
+#[test]
+fn brightclaw_is_not_pulled_when_he_comes_by_himself() {
+    let far = brightclaw().notices(5_000.);
+    let sim = play_farm("brightclaw", melandrus_hope(&[far]));
+    assert_eq!(is_dead(&sim), 1);
+    let commands = sim.commands();
+    let first = |wanted: fn(&Command) -> bool| {
+        let found = commands.iter().find(|(_, command)| wanted(command));
+        found.unwrap().0
+    };
+    let attacks = first(|command| matches!(command, Command::Attack { .. }));
+    assert!(attacks > uses(&sim, SIGNET_OF_SPIRITS)[0]);
+}
+
+#[test]
+fn brightclaw_fails_without_him_and_when_he_does_not_die() {
+    // Someone else there is left alone
+    let other = Foe::at(2_600., 18_500.).model(ModelId(1)).notices(-1.);
+    for (foe, why) in [
+        (other, "Brightclaw is not there"),
+        (brightclaw().health(900_000), "Brightclaw still lives"),
+    ] {
+        let sim = melandrus_hope(&[foe]).start();
+        let run = play_on(&bot("brightclaw"), &sim);
+        assert!(run.error().contains(why), "{}", run.error());
+        assert_eq!((map_of(&sim), is_dead(&sim)), (JADE_FLATS, 0));
+    }
+}
+
+#[test]
+fn brightclaw_ends_well_when_it_is_interrupted() {
+    let scenario = || melandrus_hope(&[brightclaw()]);
+    ends_well("brightclaw", JADE_FLATS, scenario, &[0.4, 0.65, 0.8, 0.9]);
+}

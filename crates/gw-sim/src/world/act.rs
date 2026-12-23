@@ -377,6 +377,11 @@ impl World {
         if let Some(time) = used.lasts {
             self.affect(index, skill, time);
         }
+        if used.summons {
+            let at = self.units[index].agent.position;
+            let id = self.new_id();
+            self.units.push(Unit::spirit(id, at));
+        }
         let target = self.find(cast.target);
         let Some(target) = target.filter(|&target| works_on(&used, &self.units[target])) else {
             return;
