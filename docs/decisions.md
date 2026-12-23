@@ -91,3 +91,4 @@ Decisions by Claude can be changed by the user at any time.
 | 76 | 2026-12-23 | An allowed conset is only used in hard mode | Most bots of the original ask for hard mode first, and consets are expensive | Claude |
 | 77 | 2026-12-23 | The vanquishes and the Minotaurs keep the party as it is | The bots of the original do nothing about it. Only its automatic team setup does, which is off by default | Claude |
 | 78 | 2026-12-23 | Files of the user that cannot be read are replaced by the defaults, after a warning. Loot settings are read from `conf/loot/Default Loot Configuration.json` | As the original. Its choice of another file is not offered yet | Claude |
+| 79 | 2026-12-23 | While waiting for the user to equip Ursan Aura there is a warning in the log, but no sound | The window has no sounds yet. The original beeps every 30 s | Claude |

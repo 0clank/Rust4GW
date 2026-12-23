@@ -55,6 +55,7 @@ pub(crate) enum Role {
         texts: Vec<(gw_core::DialogId, String)>,
         /// The points that can be handed in here.
         takes: Option<Faction>,
+        gives: Option<Stuff>,
     },
     Foe {
         kind: Foe,
@@ -184,6 +185,7 @@ impl Unit {
             answers,
             texts,
             takes,
+            gives: npc.gives.clone(),
         };
         Self::new(agent, role, 480)
     }

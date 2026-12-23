@@ -47,7 +47,7 @@ pub enum Talked {
 const TALKS: u32 = 3;
 const TALKS_FOR_BUNDLE: u32 = 6;
 /// Closer than this, the player goes straight to the NPC.
-const APPROACH: f32 = 600.0;
+pub(crate) const APPROACH: f32 = 600.0;
 /// This far from the point is close enough to do something there.
 // CampaignStory.au3: CAMPAIGN_STORY_FIND_RANGE
 pub(crate) const REACHED: f32 = 1_200.0;
@@ -276,7 +276,7 @@ impl Walker {
 
     /// Waits for an NPC to come into sight, fighting meanwhile.
     // CampaignStory.au3: CampaignStoryWaitNPC
-    fn wait_for_npc(
+    pub(crate) fn wait_for_npc(
         &mut self,
         watch: &Watch,
         filter: &NpcFilter,
@@ -426,7 +426,7 @@ fn is_log_done(watch: &Watch, talk: &Talk) -> watch::Result<bool> {
 }
 
 // CampaignStory.au3: CampaignStoryWaitBundle
-fn wait_for_bundle(watch: &Watch, limit: Duration) -> watch::Result<bool> {
+pub(crate) fn wait_for_bundle(watch: &Watch, limit: Duration) -> watch::Result<bool> {
     let session = watch.session;
     let start = session.now();
     loop {

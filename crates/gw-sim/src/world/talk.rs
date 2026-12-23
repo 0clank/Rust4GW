@@ -46,9 +46,16 @@ impl World {
 
     /// Everything the NPC answers to is offered.
     pub(super) fn open_dialog(&mut self, npc: usize) {
-        let Role::Npc { answers, texts, .. } = &self.units[npc].role else {
+        let Role::Npc {
+            answers,
+            texts,
+            gives,
+            ..
+        } = &self.units[npc].role
+        else {
             return;
         };
+        let gift = gives.clone();
         let offer = |id: &DialogId| DialogOffer {
             id: *id,
             text: texts
@@ -58,6 +65,10 @@ impl World {
         };
         self.talk.offers = answers.iter().map(|(id, _)| offer(id)).collect();
         self.talk.messages += 1 + self.talk.offers.len() as u32;
+        if gift.is_some() && self.units[0].bundle.is_none() {
+            self.units[0].agent.weapon_type = 0;
+            self.units[0].bundle = gift;
+        }
     }
 
     pub(super) fn close_dialog(&mut self) {

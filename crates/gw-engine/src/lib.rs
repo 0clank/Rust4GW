@@ -30,7 +30,7 @@ pub use stuck::RunLimit;
 pub use survival::{WipeTracker, is_party_wiped};
 pub use talk::{Expect, Talk, Talked};
 pub use targets::Leash;
-pub use walker::{Follow, GoOptions, Hold, Walker};
+pub use walker::{Follow, GoOptions, GolemBomb, Hold, KegBoss, Walker};
 
 /// How a walk or a fight ended without failing.
 ///

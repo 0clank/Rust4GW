@@ -12,7 +12,7 @@ use gw_api::inventory::ALL_BAGS;
 use gw_core::{Command, Error, Profession, Result, Session};
 use gw_engine::Looter;
 
-use crate::check::{File, read_file};
+use crate::check::read_file;
 use crate::format::{Content, Faction, Step};
 use crate::mistake::Mistake;
 use crate::play::party::PartyPlan;
@@ -182,7 +182,7 @@ impl Campaign {
 pub struct CampaignBot {
     campaign: Campaign,
     /// One for each step of the campaign. `None` before the one to go on with.
-    files: Vec<Option<File>>,
+    contents: Vec<Option<Step>>,
     choices: CampaignChoices,
     party: PartyPlan,
     start: u32,
@@ -198,16 +198,16 @@ impl CampaignBot {
         let progress = read_progress(&campaign, &choices).map_err(|problem| vec![problem])?;
         let start = progress.start();
         let mut mistakes = Vec::new();
-        let mut files = Vec::new();
+        let mut contents = Vec::new();
         for step in &campaign.steps {
             let is_left = step.index >= start && choices.last.is_none_or(|last| step.index <= last);
             if !is_left {
-                files.push(None);
+                contents.push(None);
                 continue;
             }
-            match read_file(&step.path, now) {
-                Ok(file) if matches!(file.content, Content::Step(_)) => files.push(Some(file)),
-                Ok(_) => mistakes.push(Mistake {
+            match read_file(&step.path, now).map(|file| file.content) {
+                Ok(Content::Step(content)) => contents.push(Some(content)),
+                Ok(Content::Bot(_)) => mistakes.push(Mistake {
                     file: step.path.clone(),
                     line: None,
                     place: "format".into(),
@@ -222,7 +222,7 @@ impl CampaignBot {
         let party = PartyPlan::of_user(choices.user.teams.clone());
         Ok(Self {
             campaign,
-            files,
+            contents,
             choices,
             party,
             start,
@@ -230,16 +230,11 @@ impl CampaignBot {
     }
 
     /// The steps left for this character, with what is in their files.
-    fn left_for(&self, profession: Profession) -> Vec<(&StepFile, &File, &Step)> {
+    fn left_for(&self, profession: Profession) -> Vec<(&StepFile, &Step)> {
         let chosen = self.campaign.steps_for(profession, self.choices.side);
-        let all = self.campaign.steps.iter().zip(&self.files);
+        let all = self.campaign.steps.iter().zip(&self.contents);
         all.filter(|(step, _)| chosen.contains(step))
-            .filter_map(
-                |(step, file)| match file.as_ref().map(|file| (file, &file.content)) {
-                    Some((file, Content::Step(content))) => Some((step, file, content)),
-                    _ => None,
-                },
-            )
+            .filter_map(|(step, content)| Some((step, content.as_ref()?)))
             .collect()
     }
 
@@ -287,7 +282,6 @@ impl gw_core::Bot for CampaignBot {
         let number = (profession as u32).to_string();
         self.note(session, &[(progress::PROFESSION, &number)]);
         let left = self.left_for(profession);
-        self.check_built(session, &left)?;
 
         watch_dialogs(session)?;
         let user = &self.choices.user;
@@ -301,13 +295,7 @@ impl gw_core::Bot for CampaignBot {
             consumables,
         };
         let mut player = StepPlayer::new(session, user.districts, &self.party, supplies);
-        for (step, file, content) in left {
-            if !file.not_built_yet().is_empty() {
-                return Err(Error::Refused(format!(
-                    "the campaign cannot go on: step {} is not built yet. Play it by hand, then choose the next one",
-                    step.label()
-                )));
-            }
+        for (step, content) in left {
             session.info(format!("Step {}", step.label()));
             let count = content.actions.len();
             // Read now, as a step can end where the next one goes on
@@ -348,37 +336,6 @@ impl gw_core::Bot for CampaignBot {
             }
             None => format!("The campaign {} is complete", self.campaign.name),
         });
-        Ok(())
-    }
-}
-
-impl CampaignBot {
-    /// Says at the beginning where the campaign will have to stop. Fails if that is at once.
-    fn check_built(&self, session: &Session, left: &[(&StepFile, &File, &Step)]) -> Result<()> {
-        let mut missing = left
-            .iter()
-            .map(|(step, file, _)| (step, file.not_built_yet()))
-            .filter(|(_, missing)| !missing.is_empty());
-        let Some((step, reasons)) = missing.next() else {
-            return Ok(());
-        };
-        for reason in reasons {
-            session.warn(reason.to_string());
-        }
-        let others = missing.count();
-        if left
-            .first()
-            .is_some_and(|(first, ..)| first.path == step.path)
-        {
-            return Err(Error::Refused(format!(
-                "step {} is not built yet. Play it by hand, then choose the next one",
-                step.label()
-            )));
-        }
-        session.warn(format!(
-            "The campaign will stop before step {}, which is not built yet, as {others} after it",
-            step.label()
-        ));
         Ok(())
     }
 }
