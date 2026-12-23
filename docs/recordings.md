@@ -25,6 +25,7 @@ A file has one JSON object for each line. `t` is the time in milliseconds since 
 | `stats` | Whenever one changes: maximum health and energy, seconds between two attacks, what that is multiplied with, weapon, regeneration. 0 is not known yet |
 | `places` | Those who changed: `a` agent, `x`, `y`, `hp` and `en` in percent, `fx` effect bits, `kd` knocked down, `h` points of health, `v` speed, `r` direction in degrees, `p` level of the ground, `f` fights |
 | `moves` | Somebody who fights, or one of the party, changes the state or animation of the body, such as for an attack |
+| `ground` | Once on a map whose ground is not in `world/ground` yet, 3 s after it has loaded: the walkable pieces, which of them are linked, and the ways out |
 | `worn` | Once on each map: what the player wears, with the bytes for damage and armor |
 | `morale` | Death penalty or bonus of a member of the party |
 | `casts` | Somebody begins to use a skill |
@@ -34,10 +35,10 @@ A file has one JSON object for each line. `t` is the time in milliseconds since 
 | `step`, `message`, `dialog`, `chest`, `user` | What the bot reports |
 | `end` | Why the run has failed, or `null` |
 
-The party is written up to 5 times in a second, and so is everybody who fights or is within 1500 of the player. All others
-once. In outposts only the own party is recorded.
+The game is looked at 10 times in a second. For the party, and everybody who fights or is within 1500 of the player, a change of
+health or effects is written at once, and steps 5 times in a second. All others are written once in a second. In outposts only the own party is recorded.
 
-Not in it: what a foe aims at (its direction gives a hint), damage numbers, what blocks or misses, casts shorter than 0.2 s, skills without casting time of foes, adrenaline
+Not in it: what a foe aims at (its direction gives a hint), damage numbers (each drop of `h` is one, but two hits within 0.1 s look like one), what blocks or misses, casts shorter than 0.1 s, skills without casting time of foes, adrenaline
 skills without recharge, dialogs and items picked up while the user plays by hand.
 
 How often a skill was used cannot be told from one kind of line. A skill without recharge has no `recharges`, and one without
@@ -55,6 +56,7 @@ After each recorded run, the window and `mcp record` add what the run tells to t
 | `world/maps/239 Wajjun Bazaar.json`, one for each map | Each place where a foe was first seen: kind, position, direction, group, and the way it walked until a fight began. `seen` and `of` say in how many visits it was there, of those that came close |
 | `world/foes/Mantid Drone/4219.json`, one for each kind of foe | `known` is what the wiki says, `seen` what the recordings say, with its own numbers for each map, mode and level, because the same foe can be stronger elsewhere: maximum health, attack time, speed in a fight and on patrol, the distance at which it notices the party, and its skills with how often and how soon again |
 | `world/skills/monk.json`, one for each profession, `common` and `monster` | What each skill costs and does (`does`, in fixed words), its numbers for each rank (`values`), and what it is good against (`strong_against`): foes `weak to` a kind of damage, kinds of creatures, or states such as `burning`. From the wiki, the program only reads it |
+| `world/ground/239 Wajjun Bazaar.json`, one for each map | The walkable ground, as pieces with walls on their left and right. In one line, for programs. The first recording that has it writes it, and it never changes |
 | `world/levels.json` | What the wiki says about each level: health, armor and damage. Written by hand, the program only reads it |
 
 `cargo run -p mcp --release -- world` adds all recordings that are not in yet, also old ones, and shows what is known and what is

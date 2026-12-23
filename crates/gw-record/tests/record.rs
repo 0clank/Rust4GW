@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use gw_core::*;
-use gw_record::{EVERY, Entry, Recorder, Side, What};
+use gw_record::{EVERY, Entry, Ground, Recorder, Side, What};
 use gw_sim::*;
 
 const FIELD: MapId = MapId(200);
@@ -285,4 +285,71 @@ fn an_effect_that_is_renewed_while_it_is_on_is_written_again() {
         _ => None,
     });
     assert_eq!(effects, [(826, true), (826, true), (826, false)]);
+}
+
+fn grounds(paper: &Paper) -> Vec<(Duration, Ground)> {
+    let entries = paper.entries();
+    let grounds = entries.iter().filter_map(|it| match &it.what {
+        What::Ground(ground) => Some((ms(it.t), ground.clone())),
+        _ => None,
+    });
+    grounds.collect()
+}
+
+/// Two squares of 200 beside each other are one piece, and the one over the left of them is linked to it.
+#[test]
+fn the_ground_of_a_map_is_written_once_when_it_has_loaded() {
+    let ground = gw_sim::Ground::drawn(&["#.", "##"]);
+    let map = Map::explorable(FIELD, at(100.0, 100.0)).ground(ground);
+    let sim = Scenario::new(map).player(Character::new()).start();
+    let (mut recorder, paper) = start(&sim);
+    watch(&mut recorder, &sim, ms(10_000));
+    let grounds = grounds(&paper);
+    assert_eq!(grounds.len(), 1);
+    let (when, ground) = &grounds[0];
+    assert!((3_000..=4_100).contains(&when.as_millis()), "{when:?}");
+    let pieces = [
+        (0, [200, 0, 400], [0, 0, 400]),
+        (0, [400, 0, 200], [200, 0, 200]),
+    ];
+    assert_eq!(ground.pieces, pieces);
+    assert_eq!(ground.links, [(0, 1)]);
+}
+
+/// While a map loads, the game can still have the ground of the one before, or a half of it.
+#[test]
+fn ground_that_is_known_or_wrong_is_not_written() {
+    let square = || gw_sim::Ground::drawn(&["##", "##"]);
+    let written = |start_at: Position, ground, known: &[u32]| {
+        let map = Map::explorable(FIELD, start_at).ground(ground);
+        let sim = Scenario::new(map).player(Character::new()).start();
+        let (recorder, paper) = start(&sim);
+        let mut recorder = recorder.without_ground_of(known.iter().copied().collect());
+        watch(&mut recorder, &sim, ms(8_000));
+        grounds(&paper).len()
+    };
+    assert_eq!(written(at(100.0, 100.0), square(), &[]), 1);
+    assert_eq!(written(at(100.0, 100.0), square(), &[200]), 0);
+    assert_eq!(written(at(5_000.0, 100.0), square(), &[]), 0);
+    assert_eq!(written(at(100.0, 100.0), square().incomplete(), &[]), 0);
+}
+
+/// Somebody who only walks is written every 0.2 s, but a hit cannot wait for that.
+#[test]
+fn two_hits_a_tenth_of_a_second_apart_are_seen_as_two() {
+    let sim = Scenario::new(field().foe(Foe::at(500.0, 0.0).health(100)))
+        .player(Character::new())
+        .start();
+    let foe = sim.world(|world| world.foes()[0].id);
+    let (mut recorder, paper) = start(&sim);
+    watch(&mut recorder, &sim, ms(100));
+    for health in [0.9, 0.7] {
+        sim.world(|world| world.set_health(foe, health));
+        watch(&mut recorder, &sim, ms(100));
+    }
+    let health = paper.find(|what| match what {
+        What::Places { all } => all.iter().find(|it| it.a == foe.0).map(|it| it.hp),
+        _ => None,
+    });
+    assert_eq!(health, [100, 90, 70]);
 }

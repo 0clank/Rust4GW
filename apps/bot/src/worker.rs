@@ -388,7 +388,10 @@ fn start_recording(job: &Job, say: &dyn Fn(Duration, News)) -> Option<Recording>
     let start = || {
         let game = job.clients.open(job.client)?;
         let bot = (job.name.as_str(), &*file);
-        Recording::start(game, folder.join(name), bot, job.character.as_deref())
+        let path = folder.join(name);
+        let grounds = home_of(&path).map(gw_record::world::grounds);
+        let character = job.character.as_deref();
+        Recording::start(game, path, bot, character, grounds.unwrap_or_default())
     };
     let result = catch_unwind(AssertUnwindSafe(start));
     match result.unwrap_or_else(|panic| Err(crashed(&*panic))) {
@@ -408,12 +411,16 @@ fn start_recording(job: &Job, say: &dyn Fn(Duration, News)) -> Option<Recording>
     }
 }
 
+/// The folder of the program. The recordings are in two folders below it.
+fn home_of(recording: &Path) -> Option<&Path> {
+    recording
+        .ancestors()
+        .nth(1 + Path::new(gw_record::FOLDER).iter().count())
+}
+
 /// What the recording tells about the map and its foes.
 fn add_to_world(recording: &Path) -> Option<News> {
-    // The recordings are in two folders below that of the program
-    let home = recording
-        .ancestors()
-        .nth(1 + Path::new(gw_record::FOLDER).iter().count())?;
+    let home = home_of(recording)?;
     match gw_record::world::add(home, recording) {
         Ok(added) if added.visits == 0 => None,
         Ok(added) => Some(News::Reported(Event::Message {

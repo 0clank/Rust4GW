@@ -743,3 +743,23 @@ fn a_question_about_a_skill_tells_what_it_does_and_against_whom() {
     let mistake = against("teapot").unwrap_err();
     assert!(mistake.contains("summoned"), "{mistake}");
 }
+
+#[test]
+fn the_ground_of_a_map_gets_its_own_file_and_stays() {
+    let home = Home::new("ground");
+    let ground = |right: i32| {
+        format!(
+            r#"{{"t":4000,"is":"ground","pieces":[[0,[200,0,{right}],[0,0,{right}]]],"links":[],"exits":[[5,6]]}}"#
+        ) + "\n"
+    };
+    assert!(world::grounds(&home.0).is_empty());
+    home.add(1, &(ARRIVED.to_owned() + &ground(400)));
+    assert!(world::grounds(&home.0).contains(&239));
+    let path = home.0.join("world/ground/239 Wajjun Bazaar.json");
+    let first = fs::read_to_string(&path).unwrap();
+    assert!(first.contains("[[0,[200,0,400],[0,0,400]]]"), "{first}");
+
+    // A door can be open the next time, but the first one stays
+    home.add(2, &(ARRIVED.to_owned() + &ground(600)));
+    assert_eq!(fs::read_to_string(&path).unwrap(), first);
+}

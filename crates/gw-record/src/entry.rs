@@ -67,6 +67,8 @@ pub enum What {
         state: u32,
         animation: u32,
     },
+    /// The walkable ground of the map. Only if it is not known yet, because it is long.
+    Ground(Ground),
     /// What the player wears and has in the weapon sets.
     Worn {
         items: Vec<Worn>,
@@ -225,6 +227,18 @@ pub struct Stats {
     pub health_regeneration: f32,
     pub energy_regeneration: f32,
     pub overcast: f32,
+}
+
+/// Walkable ground, as the game has it: pieces with walls on their left and right.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Ground {
+    /// Plane, then y, left and right of the upper side, then those of the lower side.
+    pub pieces: Vec<(u32, [i32; 3], [i32; 3])>,
+    /// Pieces between which one can walk, by their place in the list.
+    pub links: Vec<(usize, usize)>,
+    /// Ways to other maps.
+    pub exits: Vec<(i32, i32)>,
 }
 
 /// An item that the player wears.

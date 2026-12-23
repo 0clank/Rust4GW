@@ -14,7 +14,7 @@ use gw_data::{FOES, maps};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
-use crate::entry::{Entry, Place, Side, Stats, What};
+use crate::entry::{Entry, Ground, Place, Side, Stats, What};
 
 mod facts;
 mod skills;
@@ -33,6 +33,9 @@ const LEVELS_FILE: &str = "levels.json";
 const LEVELS_FORMAT: &str = "Rust4GW levels";
 const FOE_FORMAT: &str = "Rust4GW foe";
 const MAP_FORMAT: &str = "Rust4GW map";
+const GROUND_FORMAT: &str = "Rust4GW ground";
+/// Of the grounds, because they are much longer than the maps.
+const GROUND_FOLDER: &str = "ground";
 
 /// Foes of one kind this close together, in different runs, have the same place.
 const SAME_PLACE: f32 = 300.0;
@@ -334,6 +337,17 @@ pub struct KnownPlace {
     pub source: String,
 }
 
+/// The walkable ground of a map, as the game has it.
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct GroundFile {
+    format: String,
+    version: u32,
+    pub id: u32,
+    pub name: Option<String>,
+    pub ground: Ground,
+}
+
 /// A place where a foe was first seen.
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 pub struct Spawn {
@@ -418,6 +432,7 @@ struct Stay {
     all: BTreeSet<(u32, u32)>,
     spawns: Vec<Spawn>,
     kinds: BTreeMap<u32, Kind>,
+    ground: Option<Ground>,
 }
 
 /// A foe in sight.
@@ -505,6 +520,19 @@ pub fn recordings(home: &Path) -> Answer<Vec<PathBuf>> {
         .collect();
     paths.sort();
     Ok(paths)
+}
+
+/// The maps whose ground is known. None if the folder cannot be read, because then it is only recorded once more.
+pub fn grounds(home: &Path) -> BTreeSet<u32> {
+    let entries = fs::read_dir(home.join(FOLDER).join(GROUND_FOLDER));
+    let names = entries
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+        .filter(|name| name.ends_with(".json"));
+    names
+        .filter_map(|name| name.split(' ').next()?.parse().ok())
+        .collect()
 }
 
 /// What is known, and what is still missing for a simulation.
@@ -653,6 +681,30 @@ impl World {
         self.folder.join("maps").join(format!("{id} {short}.json"))
     }
 
+    /// It is always the same, so the first one stays.
+    fn keep_ground(&self, stay: &Stay) -> Answer<()> {
+        let Some(ground) = &stay.ground else {
+            return Ok(());
+        };
+        let short = file_name(stay.name.as_deref().unwrap_or_default());
+        let folder = self.folder.join(GROUND_FOLDER);
+        let path = folder.join(format!("{} {short}.json", stay.map));
+        if path.exists() {
+            return Ok(());
+        }
+        fs::create_dir_all(&folder).map_err(|error| at(&folder, error))?;
+        let file = GroundFile {
+            format: GROUND_FORMAT.into(),
+            version: 1,
+            id: stay.map,
+            name: stay.name.clone(),
+            ground: ground.clone(),
+        };
+        // In one line: nobody reads it, and it is long
+        let text = serde_json::to_string(&file).map_err(|error| at(&path, error))?;
+        write_text(&path, &(text + "\n"))
+    }
+
     fn map(&mut self, id: u32, name: &Option<String>) -> Answer<&mut MapFile> {
         if !self.maps.contains_key(&id) {
             let path = self.path_of(id, name);
@@ -672,6 +724,7 @@ impl World {
     }
 
     fn add(&mut self, stay: Stay, added: &mut Added) -> Answer<()> {
+        self.keep_ground(&stay)?;
         let map = self.map(stay.map, &stay.name)?;
         if map.visits.iter().any(|visit| visit.id == stay.visit.id) {
             return Ok(());
@@ -802,6 +855,10 @@ fn write(path: &Path, what: &impl Serialize) -> Answer<()> {
     let mut text = serde_json::to_string_pretty(what).map_err(|error| at(path, error))?;
     text = short_lists(&text);
     text.push('\n');
+    write_text(path, &text)
+}
+
+fn write_text(path: &Path, text: &str) -> Answer<()> {
     let new = path.with_extension("new");
     fs::write(&new, text).map_err(|error| at(&new, error))?;
     fs::rename(&new, path).map_err(|error| at(path, error))
@@ -1083,6 +1140,7 @@ impl Stay {
             all: BTreeSet::new(),
             spawns: Vec::new(),
             kinds: BTreeMap::new(),
+            ground: None,
         }
     }
 
@@ -1162,6 +1220,7 @@ impl Stay {
                 }
             }
             What::Stats { agent, stats } => self.hears_stats(agent, stats),
+            What::Ground(ground) => self.ground = Some(ground),
             What::Casts { agent, skill, name } => self.hears_cast(t, agent, skill, name),
             What::Died { agent } => {
                 if let Some(foe) = self.in_sight.get_mut(&agent)
