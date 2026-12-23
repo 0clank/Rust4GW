@@ -9,8 +9,8 @@ Of this list, only the vanquish of Ferndale has been played in the game with the
 | | Files |
 |---|---|
 | JSON, ported | 20 |
-| Script, ported | 25 |
-| Script, open | 38 |
+| Script, ported | 26 |
+| Script, open | 37 |
 | Part of the program, ported | 3 |
 | Part of the program, open | 1 |
 | Obsolete | 14 |
@@ -72,7 +72,7 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 | Kappa | Kappas in the Undercity: shields, celestial weapons | script | yes | yes | - | ported |
 | Vaettirs | Vaettirs in Jaga Moraine: loot and Norn points | script | yes | yes | - | ported |
 | Gemstones | The 19 waves at the Gate of Anguish. Watches an NPC | script | 9 | yes | - | ported, with the nine entries as variants |
-| GemstoneStygian | Stygian gemstones | script | yes | yes | H I Q P | medium |
+| GemstoneStygian | Stygian gemstones | script | yes | yes | - | ported, with all three professions |
 | GemstoneTorment | Torment gemstones | script | yes | yes | - | ported |
 | GemstoneMargonite | Margonite gemstones, with four professions | script | yes | yes | E H I Q P | large |
 | EliteTomes | Elite tome of a profession, from a boss in hard mode | script | one per profession | no: in the README, but new, and nothing says it was tested | I P, area search for scripts | medium |

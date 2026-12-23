@@ -358,3 +358,153 @@ fn torment_ends_well_when_it_is_interrupted() {
     let deaths = interrupt(TORMENT, gloom);
     assert!(deaths >= 6, "{deaths}");
 }
+
+/// Does this as soon as the player is at a point, and then the same with the next one.
+fn at_points(world: &mut World, points: &'static [Position], then: fn(&mut World)) {
+    let Some((next, rest)) = points.split_first() else {
+        return;
+    };
+    let me = world.player();
+    let is_there = me.is_some_and(|me| me.position.distance_to(*next) < 150.);
+    if is_there {
+        then(world);
+    }
+    let points = if is_there { rest } else { points };
+    world.after(ms(200), move |world| at_points(world, points, then));
+}
+
+// Gemstone Stygian
+
+const STYGIAN: &str = "gemstone_stygian";
+const STYGIAN_VEIL: Position = at_(-364., -10_445.);
+// GWA2_ID_Quests.au3: ID_QUEST_BREACHING_THE_STYGIAN_VEIL
+const BREACHING: QuestId = QuestId(742);
+const WASTRELS_DEMISE: u32 = 1335;
+const CHANNELING: u32 = 38;
+const DUST_TRAP: u32 = 457;
+const EDGE_OF_EXTINCTION: u32 = 464;
+const MARK_OF_PAIN: u32 = 150;
+const EBON_STANDARD: u32 = 2233;
+
+/// The stygians run past while the player hides, and stop on the other side.
+fn stygians_come(world: &mut World) {
+    // Closer to where a ranger lays traps, so that all of them notice the player there
+    let is_ranger = world.player().and_then(|me| me.primary) == Some(Profession::Ranger);
+    let middle = if is_ranger {
+        at(7_700., -10_200.)
+    } else {
+        at(7_600., -9_050.)
+    };
+    for number in 0..5 {
+        let place = middle.towards(number as f32, 100.);
+        let foe = Foe::at(place.x, place.y).damage(1).notices(1_300.);
+        world.add_foe(foe.drops(Stuff::gold(10)));
+    }
+}
+
+fn veil_of(primary: Profession, places: &'static [Position]) -> Scenario {
+    let giver = Npc::at(7_188., -9_108.).answer(DialogId(0x82_E601), |world: &mut World| {
+        world.take_quest(BREACHING);
+    });
+    behind_the_gate(at_(-1_100., -20_000.), STYGIAN_VEIL, |map| {
+        map.npc(giver).npc(Npc::at(7_309., -8_902.))
+    })
+    .player(a(primary))
+    .available(HeroId(5), a(Profession::Ranger))
+    .knows(
+        SimSkill::damage(WASTRELS_DEMISE, 1_000)
+            .hexes()
+            .recharge(ms(4_000)),
+    )
+    .knows(
+        SimSkill::damage(MARK_OF_PAIN, 1)
+            .hexes()
+            .recharge(ms(20_000)),
+    )
+    // Used last, when they have come close: it stands for the traps, which the simulated game does not have
+    .knows(SimSkill::damage(EBON_STANDARD, 1_000).around(range::LONGBOW))
+    .at(ms(0), move |world| at_points(world, places, stygians_come))
+}
+
+const HIDING_SPOT: Position = at_(10_871., -7_842.);
+const TANK_SPOTS: &[Position] = &[HIDING_SPOT, HIDING_SPOT];
+const TRAPPER_SPOTS: &[Position] = &[HIDING_SPOT, at_(9_900., -5_200.)];
+
+fn veil() -> Scenario {
+    veil_of(Profession::Mesmer, TANK_SPOTS)
+}
+
+/// The second ones come while it waits for the hero.
+fn veil_with_traps() -> Scenario {
+    veil_of(Profession::Ranger, TRAPPER_SPOTS)
+}
+
+#[test]
+fn stygians_follow_a_mesmer_or_an_assassin_and_are_killed() {
+    for primary in [Profession::Mesmer, Profession::Assassin] {
+        let sim = play_farm(STYGIAN, veil_of(primary, TANK_SPOTS));
+        assert!(is_in_outpost(&sim));
+        assert_eq!(is_dead(&sim), 10);
+        assert_eq!(sim.world(|world| world.gold().carried), 100);
+        assert_eq!(answered(&sim, BLESSING), 1);
+        assert_eq!(when_used(&sim, WASTRELS_DEMISE).len(), 10);
+        // Shadow Form comes first in each fight
+        let form = when_used(&sim, SHADOW_FORM);
+        assert!(form[0] < when_used(&sim, WASTRELS_DEMISE)[0]);
+        assert!(form[0] < when_used(&sim, CHANNELING)[0]);
+    }
+}
+
+#[test]
+fn stygians_are_killed_by_a_ranger_with_traps_and_a_hero() {
+    let sim = play_farm(STYGIAN, veil_with_traps());
+    assert!(is_in_outpost(&sim));
+    assert_eq!(is_dead(&sim), 10);
+    assert_eq!(sim.world(|world| world.gold().carried), 100);
+    assert_eq!(when_used(&sim, EDGE_OF_EXTINCTION).len(), 2);
+    let marks = when_used(&sim, MARK_OF_PAIN);
+    assert_eq!(marks.len(), 2);
+    // About 70 seconds for the traps before each fight
+    for mark in marks {
+        let traps = when_used(&sim, DUST_TRAP);
+        let recent = traps
+            .iter()
+            .filter(|at| **at < mark && mark - **at < ms(90_000));
+        assert!(recent.count() >= 6, "{traps:?} {mark:?}");
+    }
+}
+
+#[test]
+fn stygian_fails_when_no_foes_come() {
+    for primary in [Profession::Mesmer, Profession::Ranger] {
+        let sim = veil_of(primary, &[]).start();
+        let run = play_on(&bot(STYGIAN), &sim);
+        assert!(run.error().contains("no stygians"), "{run:?}");
+        assert!(is_in_outpost(&sim));
+    }
+}
+
+#[test]
+fn stygian_fails_when_the_quest_is_there_already_or_not_given() {
+    let sim = veil()
+        .at(ms(0), |world| world.take_quest(BREACHING))
+        .start();
+    let run = play_on(&bot(STYGIAN), &sim);
+    assert!(run.error().contains("in the log already"), "{run:?}");
+
+    let sim = veil().start();
+    sim.world(|world| {
+        world.lose_next_of(u32::MAX, |command| {
+            *command == Command::Dialog(DialogId(0x82_E601))
+        });
+    });
+    let run = play_on(&bot(STYGIAN), &sim);
+    assert!(run.result.is_err());
+    assert!(is_in_outpost(&sim));
+}
+
+#[test]
+fn stygian_ends_well_when_it_is_interrupted() {
+    assert!(interrupt(STYGIAN, veil) >= 6);
+    assert!(interrupt(STYGIAN, veil_with_traps) >= 6);
+}
