@@ -130,6 +130,7 @@ impl FakeGame {
             packet_location: Ok(0x00B0_0020).into(),
             packet_send: Ok(0x0050_1000).into(),
             use_skill: Ok(0x0050_2000).into(),
+            use_hero_skill: Ok(0x0050_8000).into(),
             change_target: Ok(0x0050_3000).into(),
             move_to: Ok(0x0050_4000).into(),
             action: Ok(0x0050_5000).into(),

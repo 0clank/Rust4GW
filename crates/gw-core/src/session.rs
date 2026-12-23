@@ -52,6 +52,7 @@ reads! {
     walkable_mark() -> Result<crate::WalkableMark>;
     build(of: crate::Member) -> Result<crate::Build>;
     party_limit(map: crate::MapId) -> Result<Option<u32>>;
+    cinematic() -> Result<bool>;
 }
 
 impl<'a> Deref for Session<'a> {

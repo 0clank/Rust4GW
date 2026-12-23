@@ -73,6 +73,9 @@ impl Game for Clockwork {
     fn ping(&self) -> Result<Duration> {
         unused()
     }
+    fn cinematic(&self) -> Result<bool> {
+        unused()
+    }
     fn player_id(&self) -> Result<AgentId> {
         unused()
     }

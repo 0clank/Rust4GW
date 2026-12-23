@@ -30,6 +30,7 @@ pub(super) struct Handlers {
     pub packet_send: u32,
     pub send_chat: u32,
     pub use_skill: u32,
+    pub use_hero_skill: u32,
     pub change_target: u32,
     pub move_to: u32,
     pub action: u32,
@@ -45,6 +46,7 @@ struct Game {
     main_return: u32,
     packets: Option<Packets>,
     use_skill: Option<u32>,
+    use_hero_skill: Option<u32>,
     change_target: Option<u32>,
     move_to: Option<u32>,
     action: Option<Action>,
@@ -87,6 +89,7 @@ pub(super) fn assemble(
         main_return: addresses.main_return.get()?,
         packets: packets(),
         use_skill: addresses.use_skill.get().ok(),
+        use_hero_skill: addresses.use_hero_skill.get().ok(),
         change_target: addresses.change_target.get().ok(),
         move_to: addresses.move_to.get().ok(),
         action: action(),
@@ -111,6 +114,9 @@ fn build(places: &Places, game: &Game) -> Result<(Vec<u8>, Handlers), IcedError>
     let mut use_skill = a.create_label();
     a.set_label(&mut use_skill)?;
     call_use_skill(&mut a, game, command_return)?;
+    let mut use_hero_skill = a.create_label();
+    a.set_label(&mut use_hero_skill)?;
+    call_use_hero_skill(&mut a, game, command_return)?;
     let mut change_target = a.create_label();
     a.set_label(&mut change_target)?;
     call_change_target(&mut a, game, command_return)?;
@@ -135,6 +141,7 @@ fn build(places: &Places, game: &Game) -> Result<(Vec<u8>, Handlers), IcedError>
         packet_send: code.label_ip(&packet_send)? as u32,
         send_chat: code.label_ip(&send_chat)? as u32,
         use_skill: code.label_ip(&use_skill)? as u32,
+        use_hero_skill: code.label_ip(&use_hero_skill)? as u32,
         change_target: code.label_ip(&change_target)? as u32,
         move_to: code.label_ip(&move_to)? as u32,
         action: code.label_ip(&action)? as u32,
@@ -301,6 +308,25 @@ fn call_use_skill(a: &mut CodeAssembler, game: &Game, end: CodeLabel) -> Result<
     a.push(ecx)?;
     a.call(u64::from(use_skill))?;
     a.add(esp, 0x10)?;
+    a.jmp(end)
+}
+
+/// Slot: `+4` agent of the hero, `+8` target, `+0xC` slot of the skill from 0.
+// GWA2_Assembly.au3: AssemblerCreateSkillCommands, CommandUseHeroSkill
+fn call_use_hero_skill(
+    a: &mut CodeAssembler,
+    game: &Game,
+    end: CodeLabel,
+) -> Result<(), IcedError> {
+    let Some(use_hero_skill) = game.use_hero_skill else {
+        return a.jmp(end);
+    };
+    for offset in [8, 0xC, 4] {
+        a.mov(ecx, dword_ptr(eax + offset))?;
+        a.push(ecx)?;
+    }
+    a.call(u64::from(use_hero_skill))?;
+    a.add(esp, 0xC)?;
     a.jmp(end)
 }
 

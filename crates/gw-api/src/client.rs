@@ -227,6 +227,10 @@ impl<M: CodeMemory> Game for GameClient<M> {
         self.read_party_limit(map)
     }
 
+    fn cinematic(&self) -> Result<bool> {
+        self.read_cinematic()
+    }
+
     fn send(&self, command: &Command) -> Result<()> {
         // What the command itself lacks comes first, so that nothing is put into the game for one that cannot be sent
         let entry = Entry::new(

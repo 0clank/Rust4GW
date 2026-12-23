@@ -32,6 +32,17 @@ pub enum Command {
         hero: HeroIndex,
         at: Option<Position>,
     },
+    /// Send all heroes to a point, or take this flag back with `None`. The flags of single heroes stay.
+    FlagParty(Option<Position>),
+    /// Tell a hero to use a skill now.
+    UseHeroSkill {
+        hero: HeroIndex,
+        slot: SkillSlot,
+        /// `None`: the hero itself.
+        target: Option<AgentId>,
+    },
+    /// The game ignores it in the first moments of a cinematic.
+    SkipCinematic,
     SetDifficulty(Difficulty),
     Travel {
         map: MapId,
