@@ -6,8 +6,7 @@ Ported from src/runs/Tasca.au3 of BotsHub, by caustic-kronos, with Gahais, Copyr
 
 import gw
 from gw import SPELLCAST, SPIRIT
-from pongmei import somebody_behind
-from support import ChestWalk, Support
+from support import ChestWalk, Support, check_lockpicks, somebody_behind
 
 WAY_OUT = [(-10000, 18875), (-9250, 19850)]
 WAY_BACK = [(-9250, 19850), (-10000, 18875)]
@@ -22,9 +21,6 @@ DARK_ESCAPE = 6
 DEATHS_CHARGE = 7
 HEART_OF_SHADOW = 8
 
-# Places in the list of heroes: Melonni, Kahmu, MOX and Tahlkora, then General Morgahn, Master of Whispers and Olias
-HEALERS = [2, 1, 3, 4]
-CURERS = [5, 6, 7]
 HEROES_AT = (-11300, 21389)
 
 NEAR = 1.5 * SPELLCAST
@@ -75,16 +71,14 @@ SHADOW_FORM_LIMIT = 60
 
 
 def run(gw):
-    # The original only looks once it is outside
-    if gw.items.count_carried("LOCKPICK") == 0:
-        raise gw.Refused("there are no lockpicks to open chests")
+    check_lockpicks()
     gw.travel.leave_outpost(WAY_OUT, "TASCAS_DEMISE", WAY_BACK)
     Runner().run()
 
 
 class Runner:
     def __init__(self):
-        self.support = Support(HEALERS, CURERS)
+        self.support = Support()
         # When these were used last
         self.shadow_form = None
         self.dwarven_stability = None

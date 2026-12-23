@@ -1,0 +1,17 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Wajjun Bazaar",
+	"category": "Runs",
+	"description": "Draws the foes of the quay in Wajjun Bazaar behind you, coming from The Marketplace, and kills them alone with a scythe. Escape and Lightning Reflexes take turns, and Mental Block and Dwarven Stability are kept up. The weapons belong in weapon set 3.",
+	"duration": 4,
+	"max_duration": 12,
+	"free_slots": 5,
+	"start": "THE_MARKETPLACE",
+	"mode": "hard",
+	"player": [
+		{"profession": "ranger", "build": "Ogojchpr6SAHFH3kdfjhOXxl3lA", "weapon_set": 3, "equipment": "Scythe"}
+	],
+	"party": {"team": "none"},
+	"script": "wajjun_bazaar.py"
+}

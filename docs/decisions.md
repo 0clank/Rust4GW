@@ -172,13 +172,17 @@ Decisions by Claude can be changed by the user at any time.
 | 157 | 2026-12-23 | Every new tag builds a zip and makes a release of the same name on GitHub, whatever the tag is called | Asked for by the user | User |
 | 158 | 2026-12-23 | The zip has every program in `apps/`, found by its folder, next to `gw-python`, Python and `bots` | The MCP server and the launcher get in without changing the pipeline | Claude |
 | 159 | 2026-12-23 | The zip brings Python 3.13.17, checked by its checksum | The version the port is written for, and the last 3.13 that python.org has built for Windows. Newer security fixes need a change to 3.14 | Claude |
-| 160 | 2026-12-23 | Skills are used by rules in JSON, one file per profession. There are no combos: each skill says what it needs, and the combo point is read from the game | A fixed order breaks as soon as an attack misses, for example while blind | User |
-| 161 | 2026-12-23 | The numbers of the combo point are 1 lead, 2 off-hand, 3 dual, as an idea to be checked in the game. The log shows them, and the numbers of each skill | `LastStrike` in `GWA2_Assembly.au3` has no explanation | Claude |
-| 162 | 2026-12-23 | A bar for which no profession file has a rule is used from 1 to 8, as before | Only the assassin had a file at first | Claude |
-| 163 | 2026-12-23 | Whether a foe blocks is concluded from an attack that gave no combo point | No source is known for reading it | Claude |
-| 164 | 2026-12-23 | Skills that move the player somewhere else, and those for running, have `"use": false` | They break off the fight or lead into other groups | Claude |
-| 165 | 2026-12-23 | Python bots keep the order of their scripts | Their fights are written for certain builds | Claude |
-| 166 | 2026-12-23 | All ten professions have rules, with healing. Heals come before damage, and nobody who needs none is healed | The user tried the assassin in the game and wanted the rest too | User |
-| 167 | 2026-12-23 | After a fight the party is healed and revived for up to 20 seconds, or until foes come | The fight ends with the last foe, when the party is often still hurt | Claude |
-| 168 | 2026-12-23 | Enchantments on others that cost energy all the time are switched off | It cannot be seen who has them, so they would be given again and again | Claude |
-| 169 | 2026-12-23 | Rules for skills of the necromancer whose wiki page could not be read are from memory | They can be corrected in the JSON. The file says so | Claude |
+| 160 | 2026-12-23 | Barbarous Shore has failed if it does not get to its chest, Wajjun Bazaar if no foe follows, and NF Q8 if the player dies | The original counts these as a success, so nobody would notice. The same as decision 155 | Claude |
+| 161 | 2026-12-23 | Barbarous Shore waits until its skills are cast | The same as decision 154 | Claude |
+| 162 | 2026-12-23 | If the tank of the Voltaic Spear Farm dies in the wing of Thommis, the run ends without a repeat and the player stays there | The original waits for ever, so that the user can go on by hand | Claude |
+| 163 | 2026-12-23 | One run of Am Fah has up to 4 rounds. It does not end its lasting enchantments when only healers are left | The same as decision 97. Ending an enchantment needs a new command, as in decision 152 | Claude |
+| 164 | 2026-12-23 | Skills are used by rules in JSON, one file per profession. There are no combos: each skill says what it needs, and the combo point is read from the game | A fixed order breaks as soon as an attack misses, for example while blind | User |
+| 165 | 2026-12-23 | The numbers of the combo point are 1 lead, 2 off-hand, 3 dual, as an idea to be checked in the game. The log shows them, and the numbers of each skill | `LastStrike` in `GWA2_Assembly.au3` has no explanation | Claude |
+| 166 | 2026-12-23 | A bar for which no profession file has a rule is used from 1 to 8, as before | Only the assassin had a file at first | Claude |
+| 167 | 2026-12-23 | Whether a foe blocks is concluded from an attack that gave no combo point | No source is known for reading it | Claude |
+| 168 | 2026-12-23 | Skills that move the player somewhere else, and those for running, have `"use": false` | They break off the fight or lead into other groups | Claude |
+| 169 | 2026-12-23 | Python bots keep the order of their scripts | Their fights are written for certain builds | Claude |
+| 170 | 2026-12-23 | All ten professions have rules, with healing. Heals come before damage, and nobody who needs none is healed | The user tried the assassin in the game and wanted the rest too | User |
+| 171 | 2026-12-23 | After a fight the party is healed and revived for up to 20 seconds, or until foes come | The fight ends with the last foe, when the party is often still hurt | Claude |
+| 172 | 2026-12-23 | Enchantments on others that cost energy all the time are switched off | It cannot be seen who has them, so they would be given again and again | Claude |
+| 173 | 2026-12-23 | Rules for skills of the necromancer whose wiki page could not be read are from memory | They can be corrected in the JSON. The file says so | Claude |
