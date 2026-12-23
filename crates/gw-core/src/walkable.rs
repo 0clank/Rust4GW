@@ -34,7 +34,7 @@ pub struct Edge {
 }
 
 /// So many points can be asked for with one [`crate::Game::ask_heights`].
-pub const MOST_HEIGHTS: usize = 256;
+pub const MOST_HEIGHTS: usize = 512;
 
 /// Tells whether the walkable ground in memory is still the same, without reading all of it.
 #[derive(Clone, Debug, PartialEq, Eq)]

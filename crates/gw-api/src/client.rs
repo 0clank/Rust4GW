@@ -27,8 +27,8 @@ const TARGET_FIRST: [u32; 2] = [20, FightMessage::ATTACK_FAILED];
 
 /// One game client. What it reads is in the files `agents`, `map`, `party` and `skills`.
 ///
-/// The first command puts code into the game. Until then nothing in it changes. Use only one `GameClient` to send commands to
-/// the same game at a time.
+/// The first command puts code into the game. Until then nothing in it changes. Several can send
+/// commands to the same game.
 pub struct GameClient<M> {
     pub(crate) memory: M,
     pub(crate) addresses: ReadingAddresses,

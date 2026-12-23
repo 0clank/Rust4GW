@@ -2,6 +2,12 @@
 
 use crate::MemoryError;
 
+/// Of [`Memory::take_turn`].
+pub trait Turn {}
+
+/// For a game that nobody else uses.
+impl Turn for () {}
+
 /// The memory of a 32-bit game client. Addresses and pointers are 4 bytes, whatever this program is built for.
 pub trait Memory: Send {
     /// Fills as much of `buffer` as can be read and returns how much that is. Less than all is no error: the end of a
@@ -21,6 +27,12 @@ pub trait Memory: Send {
                 size: buffer.len(),
             })
         }
+    }
+
+    /// Waits until nobody else puts a command into this game, also no other program of ours, and keeps them away until the
+    /// result is dropped.
+    fn take_turn(&self) -> Result<Box<dyn Turn>, MemoryError> {
+        Ok(Box::new(()))
     }
 
     fn read_u32(&self, address: u32) -> Result<u32, MemoryError> {
