@@ -68,6 +68,7 @@ pub(crate) enum Role {
     Chest {
         /// `None` once it is open.
         inside: Option<Vec<Stuff>>,
+        is_locked: bool,
     },
 }
 
@@ -213,7 +214,8 @@ impl Unit {
         let mut agent = Agent::new(id, AgentKind::Static, Allegiance::Other(0), chest.at);
         agent.gadget = chest.gadget;
         let inside = Some(chest.inside.clone());
-        Self::new(agent, Role::Chest { inside }, 1)
+        let is_locked = chest.is_locked;
+        Self::new(agent, Role::Chest { inside, is_locked }, 1)
     }
 
     pub fn id(&self) -> AgentId {

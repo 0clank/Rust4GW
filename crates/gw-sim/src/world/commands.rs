@@ -6,6 +6,7 @@ use gw_core::{AgentId, Command, Difficulty, Instance};
 
 use super::act::works_on;
 use super::{CINEMATIC_START, DEFEAT_TIME, Happened, TALK_RANGE, World};
+use crate::scenario::Map;
 use crate::unit::{Doing, Role, Unit};
 
 impl World {
@@ -132,19 +133,17 @@ impl World {
                 self.hard_mode = difficulty == Difficulty::Hard;
             }
             Command::Travel { map, .. } => {
-                let to = self
-                    .find_map(map)
-                    .filter(|map| map.instance == Instance::Outpost)
-                    .ok_or("there is no such outpost to travel to")?;
-                let entry = to.entry;
-                self.leave(map, entry);
+                let is_it = |to: &Map| to.id == map && to.instance == Instance::Outpost;
+                let to = self.maps.iter().position(is_it);
+                let to = to.ok_or("there is no such outpost to travel to")?;
+                self.leave(to, self.maps[to].entry);
             }
             Command::ReturnToOutpost => {
                 if !self.defeated {
                     return Err("the party is not defeated");
                 }
                 let outpost = self.outpost.ok_or("the party came from no outpost")?;
-                self.change_map(outpost);
+                self.leave(outpost, self.maps[outpost].entry);
             }
             Command::Resign => {
                 if !explorable {

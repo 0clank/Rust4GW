@@ -290,7 +290,10 @@ impl World {
                     self.units[index].doing = Doing::Nothing;
                     match doing {
                         Doing::PickUp(_) => self.pick_up(id),
-                        _ => self.in_front_of = Some(id),
+                        _ => {
+                            self.in_front_of = Some(id);
+                            self.open_unlocked();
+                        }
                     }
                 }
             }
@@ -432,7 +435,7 @@ impl World {
 
     /// The piece of ground, with its plane, on which a step of the player ends. `None` off the ground, an error at a wall.
     fn next_footing(&self, next: Position) -> Result<Option<(usize, u32)>, AtWall> {
-        let map = self.find_map(self.map.id);
+        let map = self.here();
         let Some(ground) = map.and_then(|map| map.ground.as_ref()) else {
             return Ok(None);
         };
@@ -445,7 +448,7 @@ impl World {
 
     /// Whether an obstacle keeps the player from this step. Walking out of one is always possible.
     fn is_in_the_way(&self, from: Position, next: Position) -> bool {
-        let obstacles = self.find_map(self.map.id).map(|map| &map.obstacles);
+        let obstacles = self.here().map(|map| &map.obstacles);
         obstacles
             .into_iter()
             .flatten()

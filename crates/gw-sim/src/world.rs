@@ -137,7 +137,8 @@ struct Loss {
 }
 
 struct Loading {
-    to: MapId,
+    /// Its place in the list of maps.
+    to: usize,
     arrive: Position,
     began: Duration,
 }
@@ -165,6 +166,8 @@ pub struct World {
     next_tick: Duration,
 
     maps: Vec<Map>,
+    /// Place of the current map in this list. Several can have the same ID, such as an outpost and its mission.
+    place: usize,
     character: Character,
     hero_characters: Vec<(HeroId, Character)>,
     /// Unlocked, but not in the party.
@@ -177,7 +180,8 @@ pub struct World {
 
     map: MapState,
     loading: Option<Loading>,
-    outpost: Option<MapId>,
+    /// The last one, by its place in the list of maps.
+    outpost: Option<usize>,
     /// While a map is loaded: the player, the heroes, then all others.
     units: Vec<Unit>,
     next_id: u32,
@@ -367,8 +371,7 @@ impl World {
 
     /// Changes the ground of the current map: a door opens, or the map has loaded only now.
     pub fn change_ground(&mut self, ground: Ground) {
-        let id = self.map.id;
-        if let Some(map) = self.maps.iter_mut().find(|map| map.id == id) {
+        if let Some(map) = self.maps.get_mut(self.place) {
             map.ground = Some(ground);
         }
         self.ground_changes += 1;
@@ -383,11 +386,12 @@ impl World {
         }
     }
 
-    /// Loads another map, for example after an answer to an NPC. Nothing happens if the scenario has no such map.
+    /// Loads another map, for example after an answer to an NPC. Nothing happens if the scenario has no such map. With the ID
+    /// of the current one, it is another one with this ID if there is one: from an outpost into its mission, or into another
+    /// part of a dungeon.
     pub fn change_map(&mut self, to: MapId) {
-        if let Some(map) = self.find_map(to) {
-            let entry = map.entry;
-            self.leave(to, entry);
+        if let Some(place) = self.next_map(to) {
+            self.leave(place, self.maps[place].entry);
         }
     }
 }
@@ -411,6 +415,7 @@ impl World {
                 loaded: false,
             },
             maps: scenario.maps,
+            place: 0,
             character: scenario.player,
             hero_characters: scenario.heroes,
             available_heroes: scenario.available,
@@ -521,7 +526,7 @@ impl World {
         }
     }
 
-    fn leave(&mut self, to: MapId, arrive: Position) {
+    fn leave(&mut self, to: usize, arrive: Position) {
         if self.loading.is_some() {
             return;
         }
@@ -554,14 +559,13 @@ impl World {
         let (to, arrive) = (loading.to, loading.arrive);
         let passed = self.now - loading.began;
         if passed >= self.loading_time / 2 {
-            self.map.id = to;
+            self.map.id = self.maps[to].id;
         }
-        if passed >= self.loading_time
-            && let Some(map) = self.find_map(to)
-        {
-            self.map.instance = map.instance;
+        if passed >= self.loading_time {
+            self.map.instance = self.maps[to].instance;
         }
         if passed >= self.loading_time + SETTLE_TIME {
+            self.place = to;
             self.loading = None;
             self.arrive(arrive);
         }
@@ -576,7 +580,7 @@ impl World {
         self.killed = 0;
         self.is_vanquish = self.hard_mode && self.map.instance == Instance::Explorable;
         if self.map.instance == Instance::Outpost {
-            self.outpost = Some(id);
+            self.outpost = Some(self.place);
         }
 
         let player = Unit::character(self.new_id(), Role::Player, at, &self.character);
@@ -589,7 +593,7 @@ impl World {
             let hero = Unit::character(id, Role::Hero { flag: None }, place, hero);
             self.units.push(hero);
         }
-        let map = self.find_map(id);
+        let map = self.here();
         let (npcs, foes) =
             map.map_or_else(Default::default, |map| (map.npcs.clone(), map.foes.clone()));
         let (items, chests) = map.map_or_else(Default::default, |map| {
@@ -618,9 +622,7 @@ impl World {
             return;
         };
         let at = player.agent.position;
-        let ground = self
-            .find_map(self.map.id)
-            .and_then(|map| map.ground.as_ref());
+        let ground = self.here().and_then(|map| map.ground.as_ref());
         let footing = ground.and_then(|ground| ground.find(at, |_| true));
         let plane = ground
             .zip(footing)
@@ -637,12 +639,12 @@ impl World {
             return;
         }
         let at = player.agent.position;
-        let exit = self.find_map(self.map.id).and_then(|map| {
+        let exit = self.here().and_then(|map| {
             let mut exits = map.exits.iter();
             exits.find(|exit| exit.at.distance_to(at) <= EXIT_SIZE)
         });
         if let Some((to, arrive)) = exit.map(|exit| (exit.to, exit.arrive))
-            && self.find_map(to).is_some()
+            && let Some(to) = self.next_map(to)
         {
             self.leave(to, arrive);
         }
@@ -667,7 +669,7 @@ impl World {
         }
         let party = &self.units[..self.party_size()];
         if self.defeat_at.is_none() && party.iter().all(|unit| unit.agent.is_dead()) {
-            match self.find_map(self.map.id).and_then(|map| map.shrine) {
+            match self.here().and_then(|map| map.shrine) {
                 Some(shrine) => self.wait_at_shrine(shrine),
                 None => self.defeat_at = Some(self.now + DEFEAT_TIME),
             }
@@ -704,8 +706,20 @@ impl World {
         self.units.iter().position(|unit| unit.id() == id)
     }
 
+    /// The current map, or the last one while the next loads.
+    fn here(&self) -> Option<&Map> {
+        self.maps.get(self.place)
+    }
+
     fn find_map(&self, id: MapId) -> Option<&Map> {
         self.maps.iter().find(|map| map.id == id)
+    }
+
+    /// See [`World::change_map`].
+    fn next_map(&self, id: MapId) -> Option<usize> {
+        let places = || (0..self.maps.len()).filter(|&place| self.maps[place].id == id);
+        let other = places().find(|&place| place != self.place && id == self.map.id);
+        other.or_else(|| places().next())
     }
 
     /// The player and the heroes, 0 while a map loads.

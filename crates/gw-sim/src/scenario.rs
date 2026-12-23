@@ -175,6 +175,7 @@ pub(crate) struct SimChest {
     pub at: Position,
     pub gadget: u32,
     pub inside: Vec<Stuff>,
+    pub is_locked: bool,
 }
 
 pub(crate) struct Exit {
@@ -268,7 +269,23 @@ impl Map {
         inside: impl IntoIterator<Item = Stuff>,
     ) -> Self {
         let inside = inside.into_iter().collect();
-        self.chests.push(SimChest { at, gadget, inside });
+        self.chests.push(SimChest {
+            at,
+            gadget,
+            inside,
+            is_locked: true,
+        });
+        self
+    }
+
+    /// The chest at the end of a dungeon. It opens when somebody uses it.
+    pub fn end_chest(mut self, at: Position, inside: impl IntoIterator<Item = Stuff>) -> Self {
+        self.chests.push(SimChest {
+            at,
+            gadget: 0,
+            inside: inside.into_iter().collect(),
+            is_locked: false,
+        });
         self
     }
 
@@ -626,6 +643,8 @@ pub(crate) enum Shop {
     Merchant(Vec<Stuff>),
     /// The price of one piece, or of ten of a basic material, by its model.
     Trader(Vec<(ModelId, u32)>),
+    /// The price of ten pieces of a basic material.
+    MaterialTrader(Vec<(ModelId, u32)>),
 }
 
 impl Npc {
@@ -673,6 +692,12 @@ impl Npc {
     /// Buys and sells these at this price: one piece, or ten of a basic material.
     pub fn trader(mut self, prices: impl IntoIterator<Item = (ModelId, u32)>) -> Self {
         self.shop = Shop::Trader(prices.into_iter().collect());
+        self
+    }
+
+    /// Buys and sells ten of each of these basic materials at this price.
+    pub fn material_trader(mut self, prices: impl IntoIterator<Item = (ModelId, u32)>) -> Self {
+        self.shop = Shop::MaterialTrader(prices.into_iter().collect());
         self
     }
 
