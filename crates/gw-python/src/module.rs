@@ -23,7 +23,7 @@ use std::time::Duration;
 
 use gw_api::consumables::Consumables;
 use gw_api::travel::Districts;
-use gw_core::{HeroIndex, MapId, Member, Session};
+use gw_core::{AgentId, HeroIndex, MapId, Member, Session};
 use gw_engine::Looter;
 use gw_json::format::Team;
 use gw_json::setup::keep_up;
@@ -88,6 +88,8 @@ pub struct Play {
     pub session: Session<'static>,
     /// The outpost to go back to. `None`: the run began where the player stood, and ends where the script does.
     pub start: Cell<Option<MapId>>,
+    /// The NPC the script has talked to last, and the count of the news about shops before that.
+    pub talked_to: Cell<Option<(AgentId, u32)>>,
     pub districts: Districts,
     /// The folder with what scripts have learned.
     notes: PathBuf,
@@ -125,6 +127,7 @@ impl Play {
     ) -> Self {
         Self {
             start: Cell::new(setup.start),
+            talked_to: Cell::new(None),
             districts: setup.districts,
             notes,
             town: Town::new(bot, choices),

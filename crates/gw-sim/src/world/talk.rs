@@ -95,7 +95,8 @@ impl World {
             Shop::Trader(_) | Shop::MaterialTrader(_) => Some(ShopKind::Trader),
         };
         if let Some(kind) = kind.filter(|_| self.talk.watched) {
-            let npc = self.units[npc].id();
+            // As in the game, which does not say whose shop it is
+            let npc = None;
             self.talk.shops.push(ShopEvent::Opened { npc, kind });
         }
         let gift = gives.clone();

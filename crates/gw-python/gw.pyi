@@ -844,8 +844,8 @@ class _Npc:
 
     @staticmethod
     def ask_prices(npc: int | Agent) -> bool:
-        """Asks the trader whose dialog is open for the price of all its wares, for the recording, and buys nothing. False if it
-        is no trader. Needs `watch_dialogs` before it was opened."""
+        """After `open`: asks the trader whose dialog is open for the price of all its wares, for the recording, and buys nothing.
+        False if it is no trader. Needs `watch_dialogs` before it was opened."""
 
     @staticmethod
     def take_blessing(at: _Point, faction: Literal["luxon", "kurzick"]) -> None: ...

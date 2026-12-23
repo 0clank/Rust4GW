@@ -566,6 +566,7 @@ fn a_shop_is_recorded_with_its_wares_and_the_prices_a_trader_names() {
     let npc = sim.agents().unwrap()[1].id;
     let (mut recorder, paper) = start(&sim);
     watch(&mut recorder, &sim, ms(300));
+    sim.send(&Command::ChangeTarget(npc)).unwrap();
     sim.send(&Command::TalkTo(npc)).unwrap();
     watch(&mut recorder, &sim, ms(3_000));
     let shops = paper.find(|what| match what {

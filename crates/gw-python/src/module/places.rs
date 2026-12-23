@@ -293,7 +293,15 @@ pub mod npc {
     /// Goes to this NPC, an agent or its number, in a straight line, and talks to it.
     #[pyfunction]
     fn open(npc: AgentArgument) -> PyResult<()> {
-        with(|play| gw_api::npc::go_to_npc(&play.session, npc.0))
+        with(|play| {
+            // The same NPC can have opened its shop the first time already
+            if play.talked_to.get().map(|(before, _)| before) != Some(npc.0) {
+                let news = read(&play.session, |session| session.shop_news(0))?;
+                let count = news.map_or(0, |news| news.count);
+                play.talked_to.set(Some((npc.0, count)));
+            }
+            gw_api::npc::go_to_npc(&play.session, npc.0)
+        })
     }
 
     /// The open dialog once all of it is there: number of the NPC, its text, and the same as `offers`. None if there is none.
@@ -318,11 +326,17 @@ pub mod npc {
         with(|play| read(&play.session, |session| session.name(Named::Agent(npc.0))))
     }
 
-    /// Asks the trader whose dialog is open for the price of all its wares, for the recording, and buys nothing. False if it is
+    /// After `open`: asks the trader whose dialog is open for the price of all its wares, for the recording, and buys nothing. False if it is
     /// no trader. Needs `watch_dialogs` before it was opened.
     #[pyfunction]
     fn ask_prices(npc: AgentArgument) -> PyResult<bool> {
-        with(|play| gw_api::trade::ask_for_prices(&play.session, npc.0))
+        with(|play| {
+            let talked_to = play.talked_to.get().filter(|(whom, _)| *whom == npc.0);
+            match talked_to {
+                Some((_, before)) => gw_api::trade::ask_for_prices(&play.session, npc.0, before),
+                None => Ok(false),
+            }
+        })
     }
 
     /// Takes the blessing for a title such as "norn" or "asura" from the NPC near this point. False if the title has 160,000

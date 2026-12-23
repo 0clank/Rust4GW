@@ -353,12 +353,14 @@ impl<M: Memory> GameClient<M> {
         .map_err(unreadable("the wares of the trader"))
     }
 
-    // GWA2.au3: GetMerchantItemsBase, GetMerchantItemsSize, GetMerchantItemPtrByModelID
+    // GWA2.au3: GetMerchantItemsBase, GetMerchantItemsSize, GetMerchantItemPtrByModelID. The original takes the room of the list
+    // for its size, so the wares of shops before are at its end. The size is behind it.
+    // Py4GW_Reforged_Native: include/GW/common/gw_array.h, include/GW/context/world.h merch_items
     pub(crate) fn read_wares(&self) -> Result<Vec<Item>> {
         self.check_loaded()?;
         let read = || -> MemoryResult<_> {
             let base = self.read_chain(&[0, 0x18, 0x2C, 0x24])?;
-            let count = self.read_chain(&[0, 0x18, 0x2C, 0x28])?;
+            let count = self.read_chain(&[0, 0x18, 0x2C, 0x2C])?;
             if base == 0 || count == 0 {
                 return Ok(Vec::new());
             }
@@ -754,14 +756,16 @@ mod tests {
         let ware = client.trader_ware(ModelId(146)).unwrap().unwrap();
         assert_eq!((ware.id, ware.is_customised), (ItemId(3), true));
 
-        // GWA2.au3: GetMerchantItemsBase, GetMerchantItemsSize. The list of a merchant: 3, nothing, 4, 1
-        let mut wares = vec![0; 16];
-        for (place, id) in [(0, 3), (2, 4), (3, 1)] {
+        // GWA2.au3: GetMerchantItemsBase, GetMerchantItemsSize. The list of a merchant: 3, nothing, 4, 1. It has
+        // room for two more, with something old and with no number of an item
+        let mut wares = vec![0; 24];
+        for (place, id) in [(0, 3), (2, 4), (3, 1), (4, 2), (5, 0x7777_7777)] {
             number(&mut wares, 4 * place, id);
         }
         game.add(WARES, &wares);
         game.set(FakeGame::WORLD + 0x24, WARES);
-        game.set(FakeGame::WORLD + 0x28, 4);
+        game.set(FakeGame::WORLD + 0x28, 6);
+        game.set(FakeGame::WORLD + 0x2C, 4);
         let ids: Vec<_> = client.wares().unwrap().iter().map(|ware| ware.id).collect();
         assert_eq!(ids, [ItemId(3), ItemId(1)]);
 
