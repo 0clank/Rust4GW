@@ -38,6 +38,7 @@ use crate::worker::Message;
 mod options;
 mod own_options;
 mod presets;
+mod reset;
 mod teams;
 
 const ONE: ClientId = ClientId(1);
