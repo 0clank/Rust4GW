@@ -9,8 +9,8 @@ Of this list, only the vanquish of Ferndale has been played in the game with the
 | | Files |
 |---|---|
 | JSON, ported | 20 |
-| Script, ported | 38 |
-| Script, open | 25 |
+| Script, ported | 39 |
+| Script, open | 24 |
 | Part of the program, ported | 3 |
 | Part of the program, open | 1 |
 | Obsolete | 14 |
@@ -127,7 +127,7 @@ All are scripts: they time skills while running, and nearly all count lockpicks 
 | Tasca | Chest run Tasca | yes | yes | - | ported, in `bots/runs` |
 | BukdekByway | One chest in Bukdek Byway | yes | own | I B | small |
 | NfQ8ChestRun | Chests on Barbarous Shore, solo | yes | own | E I B | small |
-| WajjunBazar | Farm in Wajjun Bazaar, not a chest run | yes | own | E P | small |
+| WajjunBazar | Farm in Wajjun Bazaar, not a chest run | yes | own | - | ported, in `bots/runs` as `wajjun_bazaar` |
 | PongmeiSin | Pongmei with an assassin. Variant of Pongmei | yes | own | E H I B | medium |
 | BarbarousShore | Chests on Barbarous Shore | yes | own | E H I P B | large |
 | BarbarousShoreFull | The same, the whole map. Variant | yes | own | E H I P B | large |
