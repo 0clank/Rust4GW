@@ -25,7 +25,7 @@ A file has one JSON object for each line. `t` is the time in milliseconds since 
 | `stats` | Whenever one changes: maximum health and energy, seconds between two attacks, what that is multiplied with, weapon, regeneration. 0 is not known yet |
 | `places` | Those who changed: `a` agent, `x`, `y`, `hp` and `en` in percent, `fx` effect bits, `kd` knocked down, `h` points of health, `v` speed, `r` direction in degrees, `p` level of the ground, `f` fights |
 | `moves` | Somebody who fights, or one of the party, changes the state or animation of the body, such as for an attack |
-| `ground` | Once on a map whose ground is not in the database yet, 3 s after it has loaded: the walkable pieces, which of them are linked, and the ways out |
+| `ground` | Only in older recordings: the walkable ground of the map. Now it has a file of its own, see below |
 | `worn` | Once on each map: what the player wears, with the bytes for damage and armor |
 | `hero_worn` | Once for each own hero on each map: the items it wears and holds, like `worn`, and the numbers of those in its hands. In a real run it had all five pieces of armor |
 | `hit` | The server says that `agent` lost or got health and who did it (`by`): `name` such as `damage`, `critical` or `armor_ignoring`, `part` of the most health (below 0 is damage), the same in `points` if the most health is known. It came `ago` ms before `t`. In a real run the hits on the player added up exactly to the lost health |
@@ -54,6 +54,13 @@ To hear the server, a recording changes a table in the game, which stays so unti
 `message` says why, and the recording goes on without `hit` and `told`. Then each drop of `h` is a hit, but two within 0.1 s look
 like one.
 
+The walkable ground of a map is written 3 s after it has loaded, as `logs/ground/<number> <name>.json`, if there is no such file yet: the
+pieces, which of them are linked, and the ways out. To have it written again, delete the file and visit the map while recording.
+The database takes over the new one.
+
+While a map loads, the game already gives its number, but still the agents and the clock of the last one. Such a moment is left
+out when a recording is added to the database.
+
 Not in it: whether an attack was blocked or missed (`attack_failed` has the values 0, 1 and 4, and nobody knows yet which is which), which hex or enchantment a foe has, the energy of foes, adrenaline
 skills without recharge, and items picked up while the user plays by hand.
 
@@ -73,7 +80,7 @@ that a simulation needs, and grows with every run. The tables are linked, and ea
 |---|---|
 | `spawn`, `spawn_point` | Each place where a foe was first seen: kind, position, direction, group, and the way it walked until a fight began. `spawn` also says in how many visits it was there, of those that came close |
 | `seen_foe`, `seen_stats`, `seen_value`, `seen_skill` | What was measured of a foe, with its own numbers for each map, mode and level, because the same foe can be stronger elsewhere: maximum health, attack time, speed in a fight and on patrol, the distance at which it notices the party, how its attacks ended and how much they took from the player, and its skills with how often and how soon again. `measure` explains each number |
-| `ground_piece`, `ground_link`, `ground_exit` | The walkable ground of a map, as pieces with walls on their left and right. The first recording that has it writes it, and it never changes |
+| `ground_piece`, `ground_link`, `ground_exit` | The walkable ground of a map, as pieces with walls on their left and right. From the file in `logs/ground` |
 | `visit`, `visit_point`, `npc_visit` | Which stays on a map are in already |
 | `npc`, `npc_page`, `npc_offer`, `npc_ware`, `quest` | All NPCs, also in outposts: name, model, level, place, each page of the dialog that somebody has opened, with the numbers that a bot sends as answers and the quests they are about, and what they sell. The prices are the lowest and the highest gold that was asked for `pieces` of it. Merchants sell for twice the value. Collectors and crafters want items and materials, which the game does not tell here, so they have no price: look at the text |
 | `foe` and those that begin with `foe_` | What the wiki says about a foe: levels, armor, attributes, skills, weaknesses and where it is. `seen_foe.foe` leads to it |

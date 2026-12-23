@@ -2,12 +2,14 @@
 
 #![allow(clippy::unwrap_used)]
 
+use std::fs;
 use std::io::Write;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use gw_core::*;
-use gw_record::{EVERY, Entry, Ground, Offer, Recorder, Side, What};
+use gw_record::{EVERY, Entry, Offer, Recorder, Side, What};
 use gw_sim::*;
 
 const FIELD: MapId = MapId(200);
@@ -318,51 +320,73 @@ fn an_effect_that_is_renewed_while_it_is_on_is_written_again() {
     assert_eq!(effects, [(826, true), (826, true), (826, false)]);
 }
 
-fn grounds(paper: &Paper) -> Vec<(Duration, Ground)> {
-    let entries = paper.entries();
-    let grounds = entries.iter().filter_map(|it| match &it.what {
-        What::Ground(ground) => Some((ms(it.t), ground.clone())),
-        _ => None,
-    });
-    grounds.collect()
+/// A folder that is gone after the test.
+struct Folder(PathBuf);
+
+impl Folder {
+    fn new(name: &str) -> Self {
+        let name = format!("rust4gw-record-{name}-{}", std::process::id());
+        let folder = std::env::temp_dir().join(name);
+        let _ = fs::remove_dir_all(&folder);
+        Self(folder)
+    }
+
+    fn files(&self) -> Vec<PathBuf> {
+        let files = fs::read_dir(&self.0).into_iter().flatten();
+        files.map(|file| file.unwrap().path()).collect()
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
 }
 
 /// Two squares of 200 beside each other are one piece, and the one over the left of them is linked to it.
 #[test]
-fn the_ground_of_a_map_is_written_once_when_it_has_loaded() {
+fn the_ground_of_a_map_gets_a_file_when_it_has_loaded() {
+    let folder = Folder::new("loaded");
     let ground = gw_sim::Ground::drawn(&["#.", "##"]);
     let map = Map::explorable(FIELD, at(100.0, 100.0)).ground(ground);
     let sim = Scenario::new(map).player(Character::new()).start();
-    let (mut recorder, paper) = start(&sim);
-    watch(&mut recorder, &sim, ms(10_000));
-    let grounds = grounds(&paper);
-    assert_eq!(grounds.len(), 1);
-    let (when, ground) = &grounds[0];
-    assert!((3_000..=4_100).contains(&when.as_millis()), "{when:?}");
-    let pieces = [
-        (0, [200, 0, 400], [0, 0, 400]),
-        (0, [400, 0, 200], [200, 0, 200]),
-    ];
-    assert_eq!(ground.pieces, pieces);
-    assert_eq!(ground.links, [(0, 1)]);
+    let (recorder, _) = start(&sim);
+    let mut recorder = recorder.with_ground_in(folder.0.clone());
+    watch(&mut recorder, &sim, ms(2_900));
+    assert!(folder.files().is_empty());
+    watch(&mut recorder, &sim, ms(1_200));
+    let files = folder.files();
+    assert_eq!(files.len(), 1);
+    let file: serde_json::Value = serde_json::from_slice(&fs::read(&files[0]).unwrap()).unwrap();
+    assert_eq!(file["id"], 200);
+    let pieces = "[[0,[200,0,400],[0,0,400]],[0,[400,0,200],[200,0,200]]]";
+    assert_eq!(file["pieces"].to_string(), pieces);
+    assert_eq!(file["links"].to_string(), "[[0,1]]");
 }
 
 /// While a map loads, the game can still have the ground of the one before, or a half of it.
 #[test]
 fn ground_that_is_known_or_wrong_is_not_written() {
+    let folder = Folder::new("known");
     let square = || gw_sim::Ground::drawn(&["##", "##"]);
-    let written = |start_at: Position, ground, known: &[u32]| {
+    let go = |start_at: Position, ground| {
         let map = Map::explorable(FIELD, start_at).ground(ground);
         let sim = Scenario::new(map).player(Character::new()).start();
-        let (recorder, paper) = start(&sim);
-        let mut recorder = recorder.without_ground_of(known.iter().copied().collect());
+        let (recorder, _) = start(&sim);
+        let mut recorder = recorder.with_ground_in(folder.0.clone());
         watch(&mut recorder, &sim, ms(8_000));
-        grounds(&paper).len()
+        folder.files().len()
     };
-    assert_eq!(written(at(100.0, 100.0), square(), &[]), 1);
-    assert_eq!(written(at(100.0, 100.0), square(), &[200]), 0);
-    assert_eq!(written(at(5_000.0, 100.0), square(), &[]), 0);
-    assert_eq!(written(at(100.0, 100.0), square().incomplete(), &[]), 0);
+    assert_eq!(go(at(5_000.0, 100.0), square()), 0);
+    assert_eq!(go(at(100.0, 100.0), square().incomplete()), 0);
+    assert_eq!(go(at(100.0, 100.0), square()), 1);
+    // One that is there stays, and after it was deleted there is a new one
+    let file = &folder.files()[0];
+    fs::write(file, "mine").unwrap();
+    assert_eq!(go(at(100.0, 100.0), square()), 1);
+    assert_eq!(fs::read(file).unwrap(), b"mine");
+    fs::remove_file(file).unwrap();
+    assert_eq!(go(at(100.0, 100.0), square()), 1);
 }
 
 /// Somebody who only walks is written every 0.2 s, but a hit cannot wait for that.

@@ -15,6 +15,7 @@ use gw_data::FOES;
 use rusqlite::{Connection, params_from_iter};
 
 use crate::entry::{Entry, Ground, Place, Side, Stats, What};
+use crate::{GROUND_FOLDER, ground};
 
 mod areas;
 mod db;
@@ -50,6 +51,8 @@ const STEP: f32 = 200.0;
 /// A foe faster than this is after somebody. On patrol they were seen with 130 to 150, and chasing with 290 to 380.
 const WALKING: u32 = 250;
 const PATROL: f32 = 400.0;
+/// Milliseconds by which the clock of a map can differ from that of the recording.
+const SAME_CLOCK: u64 = 1_000;
 /// Most points of the way of a foe.
 const MOST_POINTS: usize = 100;
 /// Between two points of the way of the player.
@@ -373,12 +376,6 @@ pub fn recordings(home: &Path) -> Answer<Vec<PathBuf>> {
     Ok(paths)
 }
 
-/// The maps whose ground is known. None if the database cannot be read, because then it is only recorded once more.
-pub fn grounds(home: &Path) -> BTreeSet<u32> {
-    let known = db::read(home).and_then(|db| maps::grounds(&db).said());
-    known.unwrap_or_default().into_iter().collect()
-}
-
 /// The walkable ground of a map, if a recording had it.
 pub fn ground(home: &Path, map: u32) -> Answer<Option<Ground>> {
     maps::ground(&db::read(home)?, map).said()
@@ -500,6 +497,7 @@ fn at(path: &Path, error: impl std::fmt::Display) -> String {
 /// The database, for as long as this program may change it.
 struct World {
     db: Connection,
+    ground_folder: PathBuf,
     /// All that were recorded, sorted by model.
     kinds: Vec<Kind>,
     /// Those of which something is new.
@@ -516,6 +514,7 @@ impl World {
         Ok(Self {
             kinds: foes::seen(&db, "true", []).said()?,
             db,
+            ground_folder: home.join(GROUND_FOLDER),
             changed: BTreeSet::new(),
             npcs: Npcs::default(),
             maps: BTreeMap::new(),
@@ -538,8 +537,17 @@ impl World {
     }
 
     fn add(&mut self, stay: Stay, added: &mut Added) -> Answer<()> {
-        if let Some(ground) = &stay.ground {
-            maps::keep_ground(&self.db, stay.map, stay.name.as_deref(), ground).said()?;
+        // Older recordings have it in themselves. Several can, and it is always the same, but the file can be a new one
+        let name = stay.name.as_deref();
+        let file = ground::find(&self.ground_folder, stay.map);
+        if let Some(ground) = file.map(|path| ground::read(&path)).transpose()? {
+            if maps::ground(&self.db, stay.map).said()?.as_ref() != Some(&ground) {
+                maps::write_ground(&self.db, stay.map, name, &ground).said()?;
+            }
+        } else if let Some(ground) = &stay.ground
+            && maps::ground(&self.db, stay.map).said()?.is_none()
+        {
+            maps::write_ground(&self.db, stay.map, name, ground).said()?;
         }
         let map = self.map(stay.map, &stay.name)?;
         if map.visits.iter().any(|visit| visit.id == stay.visit.id) {
@@ -878,6 +886,8 @@ fn stays(recording: &Path) -> Answer<(Vec<Stay>, Vec<Met>)> {
     let mut done = Vec::new();
     let mut open: Option<Stay> = None;
     let mut met: Vec<Met> = Vec::new();
+    let mut clock_of_map = None;
+    let mut is_between = false;
     for line in lines {
         let line = line.map_err(|error| at(recording, error))?;
         let Ok(Entry { t, what }) = serde_json::from_str::<Entry>(&line) else {
@@ -891,12 +901,20 @@ fn stays(recording: &Path) -> Answer<(Vec<Stay>, Vec<Met>)> {
         } = what
         {
             done.extend(open.take());
+            is_between = is_loading(clock_of_map, t, since);
+            clock_of_map = since.map(|since| (t, since));
+            if is_between {
+                continue;
+            }
             let name = name.or_else(|| gw_data::maps::display_name(MapId(id)).map(str::to_owned));
             // Older recordings do not say it
             let since = since.unwrap_or_default();
             let visit = hash(&format!("{clock} {t}"));
             met.push(Met::new(id, name.clone(), visit.clone()));
             open = explorable.then(|| Stay::new(id, name, visit, t, since));
+            continue;
+        }
+        if is_between {
             continue;
         }
         if let Some(met) = met.last_mut() {
@@ -909,6 +927,15 @@ fn stays(recording: &Path) -> Answer<(Vec<Stay>, Vec<Met>)> {
     done.extend(open);
     done.retain_mut(Stay::close);
     Ok((done, met))
+}
+
+/// While a map loads, the game already has its number, but still the clock and everybody of the map before. That one began at
+/// `before`, with the time in the recording and how long the map had been there.
+fn is_loading(before: Option<(u64, u64)>, t: u64, since: Option<u64>) -> bool {
+    let (Some((began, was)), Some(since)) = (before, since) else {
+        return false;
+    };
+    since.abs_diff(was + t.saturating_sub(began)) <= SAME_CLOCK
 }
 
 impl Stay {

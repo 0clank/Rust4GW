@@ -389,9 +389,9 @@ fn start_recording(job: &Job, say: &dyn Fn(Duration, News)) -> Option<Recording>
         let game = job.clients.open(job.client)?;
         let bot = (job.name.as_str(), &*file);
         let path = folder.join(name);
-        let grounds = home_of(&path).map(gw_record::world::grounds);
+        let ground = home_of(&path).map(|home| home.join(gw_record::GROUND_FOLDER));
         let character = job.character.as_deref();
-        Recording::start(game, path, bot, character, grounds.unwrap_or_default())
+        Recording::start(game, path, bot, character, ground)
     };
     let result = catch_unwind(AssertUnwindSafe(start));
     match result.unwrap_or_else(|panic| Err(crashed(&*panic))) {
@@ -428,7 +428,7 @@ fn add_to_world(recording: &Path) -> Option<News> {
             text: added.to_string(),
         })),
         Err(error) => Some(warning(format!(
-            "The files about maps, foes and NPCs were not changed: {error}"
+            "The database about maps, foes and NPCs was not changed: {error}"
         ))),
     }
 }

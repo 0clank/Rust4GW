@@ -16,7 +16,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use gw_api::clients::{self, GameClients};
 use gw_core::{ClientId, ClientInfo, Clients, Error, Game, Result};
 use gw_record::{
-    EVERY, FOLDER, Recorder, skills,
+    EVERY, FOLDER, GROUND_FOLDER, Recorder, skills,
     world::{self, Question},
 };
 
@@ -242,7 +242,7 @@ fn record(options: &Options) -> Result<()> {
         None,
         client.character.as_deref(),
     )?
-    .without_ground_of(world::grounds(Path::new(".")));
+    .with_ground_in(PathBuf::from(GROUND_FOLDER));
     println!("Recording to {}. Ctrl+C ends it.", path.display());
 
     let start = Instant::now();
@@ -272,7 +272,7 @@ fn record(options: &Options) -> Result<()> {
     recorder.end(game.now(), &result)?;
     match world::add(Path::new("."), &path) {
         Ok(added) => println!("{added}"),
-        Err(error) => println!("The files about maps, foes and NPCs were not changed: {error}"),
+        Err(error) => println!("The database about maps, foes and NPCs was not changed: {error}"),
     }
     match result {
         Err(Error::GameClosed) => Ok(()),

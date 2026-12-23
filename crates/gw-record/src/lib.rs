@@ -6,10 +6,12 @@
 //! [`world`] puts together what recordings tell about foes.
 
 mod entry;
+mod ground;
 mod recorder;
 pub mod route;
 pub mod skills;
 pub mod world;
 
 pub use entry::{Entry, Ground, Offer, Place, Playing, Side, Stats, Ware, What, Worn};
+pub use ground::GROUND_FOLDER;
 pub use recorder::{EVERY, FOLDER, Recorder};
