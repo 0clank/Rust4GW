@@ -1,0 +1,49 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Bladed Termite",
+    "model": null,
+    "profession": "warrior",
+    "levels": [
+      [
+        7,
+        23
+      ],
+      [
+        14,
+        24
+      ]
+    ],
+    "maps": [
+      "Fahranur, The First City",
+      "Issnur Isles",
+      "Lahtenda Bog",
+      "Plains of Jarin",
+      "Zehlon Reach"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 22
+    },
+    "skills": [
+      {
+        "name": "Cleave",
+        "only": "hard mode"
+      },
+      {
+        "name": "Frenzy",
+        "only": "level 14 (24)"
+      },
+      {
+        "name": "Power Attack"
+      },
+      {
+        "name": "Swift Chop",
+        "only": "level 14 (24)"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Bladed_Termite"
+  }
+}

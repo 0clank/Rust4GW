@@ -1,0 +1,25 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Mantid Hatchling",
+    "model": null,
+    "profession": null,
+    "levels": [
+      [
+        0,
+        22
+      ]
+    ],
+    "maps": [
+      "Monastery Overlook",
+      "Sunqua Vale",
+      "Saoshang Trail"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {},
+    "skills": [],
+    "source": "https://wiki.guildwars.com/wiki/Mantid_Hatchling"
+  }
+}

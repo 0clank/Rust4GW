@@ -1,0 +1,44 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Veldt Beetle Queen",
+    "model": null,
+    "profession": "monk",
+    "levels": [
+      [
+        20,
+        26
+      ]
+    ],
+    "maps": [
+      "Arkjok Ward",
+      "Jahai Bluffs",
+      "Marga Coast",
+      "Secure the Refuge",
+      "Sunward Marches",
+      "Moddok Crevice",
+      "Rilohn Refuge"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 60
+    },
+    "skills": [
+      {
+        "name": "Light of Deliverance"
+      },
+      {
+        "name": "Orison of Healing"
+      },
+      {
+        "name": "Signet of Devotion"
+      },
+      {
+        "name": "Words of Comfort"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Veldt_Beetle_Queen"
+  }
+}

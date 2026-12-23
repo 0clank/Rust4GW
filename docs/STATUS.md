@@ -396,8 +396,7 @@ For maps and foes (`recordings.md`), checked with three recorded runs of Mantids
 
 - Attack time and factor are there: 1.75 s times 0.67 for the mantids. Health is 680 at level 25, as the wiki says. The three groups
   stand at the same places in all runs, up to 556 apart. All 20 mantids died each time.
-- Wrong and corrected since, to be checked with the next recording: the armor was missing from `worn`, builds had the numbers after the
-  fight, running counted as patrol, and an effect that was renewed was not written.
+- Wrong and corrected since, to be checked with the next recording: the armor was missing from `worn`, running counted as patrol, and an effect that was renewed was not written.
 - Armor is found by a guess: it lies in the bag of the weapon in use, which none of the bags of the original is.
 - Still open: whether attributes with runes, overcast and titles are what the game shows, and how long a look takes now.
 - Shadow Form was off for up to 0.6 s in one run, because the bot asks only every 0.5 s whether it is ready, as the original does.

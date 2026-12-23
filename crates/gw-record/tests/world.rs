@@ -7,9 +7,15 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use gw_core::*;
-use gw_record::world::{self, Added, Foes, MapFile, Question};
+use gw_record::world::{self, Added, FoeFile, Kind, KnownKind, MapFile, Question};
 use gw_record::{EVERY, Recorder};
 use gw_sim::*;
+
+/// All files of foes together.
+struct Foes {
+    known: Vec<KnownKind>,
+    foes: Vec<Kind>,
+}
 
 /// A folder of the program that is gone after the test.
 struct Home(PathBuf);
@@ -40,8 +46,53 @@ impl Home {
     }
 
     fn foes(&self) -> Foes {
-        let text = fs::read_to_string(self.0.join("world/foes.json")).unwrap();
-        serde_json::from_str(&text).unwrap()
+        let mut all = Foes {
+            known: Vec::new(),
+            foes: Vec::new(),
+        };
+        for path in self.foe_files() {
+            let text = fs::read_to_string(self.0.join("world/foes").join(path)).unwrap();
+            let file: FoeFile = serde_json::from_str(&text).unwrap();
+            all.known.extend(file.known);
+            all.foes.extend(file.seen);
+        }
+        all.foes.sort_by_key(|kind| kind.model);
+        all
+    }
+
+    /// Folder and file of each, sorted.
+    fn foe_files(&self) -> Vec<String> {
+        let mut files = Vec::new();
+        for folder in fs::read_dir(self.0.join("world/foes")).unwrap() {
+            let folder = folder.unwrap();
+            for file in fs::read_dir(folder.path()).unwrap() {
+                let (folder, file) = (folder.file_name(), file.unwrap().file_name());
+                files.push(format!("{}/{}", folder.display(), file.display()));
+            }
+        }
+        files.sort();
+        files
+    }
+
+    /// What the wiki says, without the numbers that were recorded: those grow, and the tests have their own.
+    fn with_our_foes(self) -> Self {
+        let ours = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../world/foes");
+        for folder in fs::read_dir(ours).unwrap() {
+            let folder = folder.unwrap();
+            let to = self.0.join("world/foes").join(folder.file_name());
+            for file in fs::read_dir(folder.path()).unwrap() {
+                let file = file.unwrap();
+                let text = fs::read_to_string(file.path()).unwrap();
+                let mut foe: FoeFile = serde_json::from_str(&text).unwrap();
+                foe.seen = None;
+                if foe.known.is_some() {
+                    fs::create_dir_all(&to).unwrap();
+                    let text = serde_json::to_string_pretty(&foe).unwrap();
+                    fs::write(to.join(file.file_name()), text).unwrap();
+                }
+            }
+        }
+        self
     }
 
     fn map(&self) -> MapFile {
@@ -283,18 +334,25 @@ fn skills_have_how_often_and_how_soon_they_came_again() {
 
 #[test]
 fn what_was_written_by_hand_stays_and_a_file_with_a_mistake_is_not_overwritten() {
-    let home = Home::new("hand");
+    let home = Home::new("hand").with_our_foes();
     let folder = home.0.join("world");
     // The files of the repository
     let ours = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../world");
     fs::create_dir_all(folder.join("maps")).unwrap();
-    for file in ["foes.json", "levels.json", "maps/239 Wajjun Bazaar.json"] {
+    for file in ["levels.json", "maps/239 Wajjun Bazaar.json"] {
         fs::copy(ours.join(file), folder.join(file)).unwrap();
     }
     // Without the models, a foe has to be found by where it is, its profession and its level
-    let text = fs::read_to_string(folder.join("foes.json")).unwrap();
+    let drone = folder.join("foes/Mantid Drone/4219.json");
+    let text = fs::read_to_string(&drone).unwrap();
     let text = text.replace("\"model\": 4219", "\"model\": null");
-    fs::write(folder.join("foes.json"), text).unwrap();
+    fs::write(&drone, text).unwrap();
+    // Those that were recorded are not of this test
+    let map = folder.join("maps/239 Wajjun Bazaar.json");
+    let mut empty = home.map();
+    empty.foes.clear();
+    empty.visits.clear();
+    fs::write(&map, serde_json::to_string(&empty).unwrap()).unwrap();
     let (kinds, places) = (home.foes().known, home.map().known);
     assert!(!kinds.is_empty() && !places.is_empty());
     let lines = ARRIVED.to_owned() + &foe(0, 7, 5, r#""x":1000,"y":0"#);
@@ -305,6 +363,8 @@ fn what_was_written_by_hand_stays_and_a_file_with_a_mistake_is_not_overwritten()
 
     // The only necromancer of level 25 there, by the wiki
     assert_eq!(home.foes().foes[0].name.as_deref(), Some("Mantid Drone"));
+    let files = home.foe_files();
+    assert!(files.contains(&"Mantid Drone/5.json".into()), "{files:?}");
     assert_eq!(home.map().foes[0].name.as_deref(), Some("Mantid Drone"));
     let report = world::report(&home.0).unwrap();
     assert!(report.contains("health 680 (by its level 680)"), "{report}");
@@ -320,18 +380,15 @@ fn what_was_written_by_hand_stays_and_a_file_with_a_mistake_is_not_overwritten()
     let wrong = "LEVEL 26 IS NOT WHAT THE WIKI SAYS: Mantid Drone level 25";
     assert!(report.contains(wrong), "{report}");
 
-    fs::write(folder.join("foes.json"), "{ \"format\": ").unwrap();
+    fs::write(&drone, "{ \"format\": ").unwrap();
     let path = home.path(78);
     fs::copy(home.path(77), &path).unwrap();
     assert!(
         world::add(&home.0, &path)
             .unwrap_err()
-            .contains("foes.json")
+            .contains("4219.json")
     );
-    assert_eq!(
-        fs::read_to_string(folder.join("foes.json")).unwrap(),
-        "{ \"format\": "
-    );
+    assert_eq!(fs::read_to_string(&drone).unwrap(), "{ \"format\": ");
 }
 
 #[test]
@@ -436,55 +493,10 @@ fn the_same_kind_has_its_own_numbers_on_each_map_and_for_each_level_and_mode() {
     );
 }
 
-#[test]
-fn the_builds_of_the_party_are_kept_with_runes_and_what_is_worn() {
-    let home = Home::new("party");
-    let party = |rank: u32| {
-        format!(
-            r#"{{"t":0,"is":"party","hard_mode":true,"members":[{{"member":0,"agent":1,"hero":null,"professions":["ranger"],"attributes":{{"Expertise":12}},"with_runes":{{"Expertise":{rank}}},"skills":[5],"skill_names":["Power Block"]}},{{"member":1,"agent":2,"hero":"Koss","professions":["warrior"],"attributes":{{}},"skills":[],"skill_names":[]}}]}}{}"#,
-            "\n"
-        )
-    };
-    let numbers = |health: u32| {
-        format!(
-            r#"{{"t":0,"is":"stats","agent":1,"max_health":{health},"max_energy":40}}{}"#,
-            "\n"
-        )
-    };
-    let worn = r#"{"t":0,"is":"worn","items":[{"model":9,"kind":27,"sets":1,"damage":[15,22],"needs":9,"upgrades":[],"mods":""}]}
-{"t":0,"is":"titles","points":{"NORN_TITLE":500}}
-{"t":0,"is":"morale","member":0,"percent":-15}
-"#;
-    home.add(1, &(ARRIVED.to_owned() + &party(14) + &numbers(500) + worn));
-    // The same build with better runes replaces it
-    home.add(2, &(ARRIVED.to_owned() + &party(16) + &numbers(545) + worn));
-    let text = fs::read_to_string(home.0.join("world/party.json")).unwrap();
-    let party: world::Party = serde_json::from_str(&text).unwrap();
-    // Of Koss there are no numbers
-    assert_eq!(party.builds.len(), 1);
-    let build = &party.builds[0];
-    assert_eq!(
-        (build.who.as_str(), build.level, build.morale),
-        ("player", 20, -15)
-    );
-    assert_eq!(
-        (build.attributes["Expertise"], build.with_runes["Expertise"]),
-        (12, 16)
-    );
-    assert_eq!((build.stats.max_health, build.stats.max_energy), (545, 40));
-    assert_eq!(
-        (build.worn[0].damage, build.titles["NORN_TITLE"]),
-        (Some((15, 22)), 500)
-    );
-}
-
 /// As recorded in the game: ranger foes of level 26 stand next to the mantids, which have level 25.
 #[test]
 fn a_foe_is_not_compared_with_one_whose_model_is_known_to_be_another() {
-    let home = Home::new("model");
-    let ours = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../world/foes.json");
-    fs::create_dir_all(home.0.join("world")).unwrap();
-    fs::copy(ours, home.0.join("world/foes.json")).unwrap();
+    let home = Home::new("model").with_our_foes();
     let other = foe(0, 8, 4243, r#""x":3000,"y":0"#).replace("\"level\":25", "\"level\":26");
     let drone = foe(0, 7, 4219, r#""x":1000,"y":0"#);
     home.add(1, &(ARRIVED.to_owned() + &drone + &other));
@@ -529,49 +541,21 @@ fn running_is_no_patrol_and_a_skill_far_away_is_no_fight() {
     assert!(away.speed.is_empty(), "{away:?}");
 }
 
-/// As recorded in the game: at the end the regeneration of energy was 0, and the hero had lost a bonus.
-#[test]
-fn a_build_has_the_numbers_of_most_of_the_time() {
-    let home = Home::new("usual");
-    let party = r#"{"t":0,"is":"party","hard_mode":true,"members":[{"member":0,"agent":1,"hero":null,"professions":["ranger"],"attributes":{},"with_runes":{},"skills":[],"skill_names":[]}]}
-"#;
-    let stats = |t: u32, health: u32, energy: f32| {
-        format!(
-            r#"{{"t":{t},"is":"stats","agent":1,"max_health":{health},"energy_regeneration":{energy}}}{}"#,
-            "\n"
-        )
-    };
-    let lines = ARRIVED.to_owned()
-        + party
-        + &stats(0, 505, 0.028)
-        + &stats(40_000, 505, 0.018)
-        + &stats(50_000, 480, 0.028)
-        + &stats(60_000, 480, 0.0)
-        + r#"{"t":62000,"is":"places","all":[{"a":1,"x":5,"y":0,"hp":0}]}"#;
-    home.add(1, &lines);
-    let text = fs::read_to_string(home.0.join("world/party.json")).unwrap();
-    let party: world::Party = serde_json::from_str(&text).unwrap();
-    let stats = party.builds[0].stats;
-    assert_eq!((stats.max_health, stats.energy_regeneration), (505, 0.028));
-}
-
 #[test]
 fn reading_all_again_forgets_nothing_that_cannot_be_read_again() {
-    let home = Home::new("again");
+    let home = Home::new("anew").with_our_foes();
     let folder = home.0.join("world");
-    let ours = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../world/foes.json");
-    fs::create_dir_all(&folder).unwrap();
-    fs::copy(ours, folder.join("foes.json")).unwrap();
     let known = home.foes().known;
     home.add(
         1,
         &(ARRIVED.to_owned() + &foe(0, 7, 5, r#""x":1000,"y":0"#)),
     );
     // Numbers that an older version has worked out wrongly
-    let text = fs::read_to_string(folder.join("foes.json")).unwrap();
+    let file = folder.join("foes/Unnamed/5.json");
+    let text = fs::read_to_string(&file).unwrap();
     let wrong = text.replace("\"seen\": 1,", "\"seen\": 9,");
     assert_ne!(text, wrong);
-    fs::write(folder.join("foes.json"), wrong).unwrap();
+    fs::write(&file, wrong).unwrap();
     let added = world::add_again(&home.0).unwrap();
     assert_eq!((added.visits, added.new_places), (1, 1));
     assert_eq!(home.foes().foes[0].stats[0].seen, 1);
@@ -606,15 +590,7 @@ fn a_question_gets_only_what_was_asked_for() {
     home.add(3, &there);
     let ask = |map: Option<&str>, foe: Option<&str>, hard| {
         let (map, foe) = (map.map(str::to_owned), foe.map(str::to_owned));
-        world::facts(
-            &home.0,
-            &Question {
-                map,
-                foe,
-                who: None,
-                hard,
-            },
-        )
+        world::facts(&home.0, &Question { map, foe, hard })
     };
 
     let all = ask(None, None, None).unwrap();
@@ -645,4 +621,26 @@ fn a_question_gets_only_what_was_asked_for() {
     );
     assert!(ask(Some("Qinkai"), Some("5"), None).is_err());
     assert!(ask(Some("Nowhere"), None, None).is_err());
+}
+
+#[test]
+fn a_foe_moves_to_the_folder_of_its_name_when_that_becomes_known() {
+    let home = Home::new("named");
+    home.add(
+        1,
+        &(ARRIVED.to_owned() + &foe(0, 7, 4219, r#""x":1000,"y":0"#)),
+    );
+    assert_eq!(home.foe_files(), ["Unnamed/4219.json"]);
+
+    // The file of the repository has the model by hand, so the numbers go into it
+    let home = home.with_our_foes();
+    let hands = home.foes().known;
+    world::add_again(&home.0).unwrap();
+    let files = home.foe_files();
+    assert!(!files.contains(&"Unnamed/4219.json".into()), "{files:?}");
+    let text = fs::read_to_string(home.0.join("world/foes/Mantid Drone/4219.json")).unwrap();
+    let file: FoeFile = serde_json::from_str(&text).unwrap();
+    assert_eq!(file.known.unwrap().model, Some(4219));
+    assert_eq!(file.seen.unwrap().stats[0].seen, 1);
+    assert_eq!(home.foes().known, hands);
 }

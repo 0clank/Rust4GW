@@ -1,0 +1,59 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Ghosteater Beetle",
+    "model": null,
+    "profession": "ritualist",
+    "levels": [
+      [
+        20,
+        26
+      ]
+    ],
+    "maps": [
+      "Arachni's Haunt",
+      "Bogroot Growths",
+      "Heart of the Shiverpeaks",
+      "Oola's Lab"
+    ],
+    "attributes": {
+      "Channeling Magic": 14,
+      "Communing": 15
+    },
+    "hard_attributes": {
+      "Channeling Magic": 20,
+      "Communing": 20
+    },
+    "armor": {
+      "all": 60
+    },
+    "skills": [
+      {
+        "name": "Bloodsong"
+      },
+      {
+        "name": "Consume Soul"
+      },
+      {
+        "name": "Disenchantment"
+      },
+      {
+        "name": "Doom"
+      },
+      {
+        "name": "Pain"
+      },
+      {
+        "name": "Painful Bond"
+      },
+      {
+        "name": "Shadowsong"
+      },
+      {
+        "name": "Spirit's Gift"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Ghosteater_Beetle"
+  }
+}

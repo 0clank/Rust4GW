@@ -1,5 +1,5 @@
-//! What all recordings together tell: one file for each map with the places where foes were first seen, one with the numbers of
-//! each kind of foe, and one with the builds of the player and the heroes. They grow with each recording that is added.
+//! What all recordings together tell: one file for each map with the places where foes were first seen, and one for each kind of
+//! foe with its numbers. They grow with each recording that is added. The builds of the party are in the bots.
 //!
 //! No name, date or time of a player gets into them, so they can be shared.
 
@@ -14,7 +14,7 @@ use gw_data::{FOES, maps};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
-use crate::entry::{Entry, Place, Playing, Side, Stats, What, Worn};
+use crate::entry::{Entry, Place, Side, Stats, What};
 
 mod facts;
 
@@ -22,13 +22,14 @@ pub use facts::{Question, facts};
 
 /// In the folder of the program.
 pub const FOLDER: &str = "world";
-const FOES_FILE: &str = "foes.json";
-const PARTY_FILE: &str = "party.json";
-const PARTY_FORMAT: &str = "Rust4GW party";
+/// With a folder for each name of a foe.
+const FOES_FOLDER: &str = "foes";
+/// The folder of foes whose name is not known.
+const NO_NAME: &str = "Unnamed";
 /// Written by hand, from the wiki.
 const LEVELS_FILE: &str = "levels.json";
 const LEVELS_FORMAT: &str = "Rust4GW levels";
-const FOES_FORMAT: &str = "Rust4GW foes";
+const FOE_FORMAT: &str = "Rust4GW foe";
 const MAP_FORMAT: &str = "Rust4GW map";
 
 /// Foes of one kind this close together, in different runs, have the same place.
@@ -56,15 +57,132 @@ type Point = (i32, i32);
 /// Model and level.
 type KindId = (u32, u8);
 
-/// `foes.json`.
+/// A file in the folder `foes`: one kind of foe.
 #[derive(Debug, Deserialize, Serialize)]
-pub struct Foes {
+#[serde(deny_unknown_fields)]
+pub struct FoeFile {
     format: String,
     version: u32,
     /// Written by hand and never changed by the program: what other sources say.
-    #[serde(default)]
-    pub known: Vec<KnownKind>,
-    pub foes: Vec<Kind>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub known: Option<KnownKind>,
+    /// What the recordings say. It goes with `known` if that has the model.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seen: Option<Kind>,
+}
+
+/// All files of foes together.
+#[derive(Default)]
+struct Foes {
+    known: Vec<KnownKind>,
+    /// Where each of `known` was read from.
+    known_paths: Vec<PathBuf>,
+    /// Sorted by model.
+    foes: Vec<Kind>,
+    /// All files that were read.
+    paths: BTreeSet<PathBuf>,
+}
+
+impl Foes {
+    fn read(folder: &Path) -> Answer<Self> {
+        let mut all = Self::default();
+        for path in json_files(folder)? {
+            let Some(file) = read::<FoeFile>(&path)? else {
+                continue;
+            };
+            check(&path, (&file.format, file.version), FOE_FORMAT)?;
+            if let Some(kind) = file.seen {
+                if all.foes.iter().any(|other| other.model == kind.model) {
+                    let twice = format!(
+                        "the numbers of model {} are in another file too",
+                        kind.model
+                    );
+                    return Err(at(&path, twice));
+                }
+                all.foes.push(kind);
+            }
+            if let Some(known) = file.known {
+                all.known.push(known);
+                all.known_paths.push(path.clone());
+            }
+            all.paths.insert(path);
+        }
+        all.foes.sort_by_key(|kind| kind.model);
+        Ok(all)
+    }
+
+    /// Each kind goes to the file that has its model by hand, or else to one with its number in the folder of its name.
+    fn write(&self, folder: &Path) -> Answer<()> {
+        let mut files: BTreeMap<PathBuf, FoeFile> = BTreeMap::new();
+        let mut left: Vec<_> = self.foes.iter().collect();
+        for (known, path) in self.known.iter().zip(&self.known_paths) {
+            let same = left.iter().position(|kind| known.model == Some(kind.model));
+            let seen = same.map(|index| left.remove(index).clone());
+            files.insert(path.clone(), FoeFile::new(Some(known.clone()), seen));
+        }
+        for kind in left {
+            let name = kind.name.as_deref().map(file_name);
+            let name = name.filter(|name| !name.is_empty());
+            let folder = folder.join(name.as_deref().unwrap_or(NO_NAME));
+            let mut path = folder.join(format!("{}.json", kind.model));
+            if files.contains_key(&path) {
+                path = folder.join(format!("{} seen.json", kind.model));
+            }
+            files.insert(path, FoeFile::new(None, Some(kind.clone())));
+        }
+        for (path, file) in &files {
+            if let Some(folder) = path.parent() {
+                fs::create_dir_all(folder).map_err(|error| at(folder, error))?;
+            }
+            write(path, file)?;
+        }
+        // Those whose name became known are in another folder now
+        for path in self.paths.iter().filter(|path| !files.contains_key(*path)) {
+            fs::remove_file(path).map_err(|error| at(path, error))?;
+            if let Some(folder) = path.parent() {
+                // Fails if something else is in it, and then it stays
+                let _ = fs::remove_dir(folder);
+            }
+        }
+        Ok(())
+    }
+}
+
+impl FoeFile {
+    fn new(known: Option<KnownKind>, seen: Option<Kind>) -> Self {
+        Self {
+            format: FOE_FORMAT.into(),
+            version: 1,
+            known,
+            seen,
+        }
+    }
+}
+
+/// Those in the folders of this folder. None if it is not there.
+fn json_files(folder: &Path) -> Answer<Vec<PathBuf>> {
+    let list = |folder: &Path| -> Answer<Vec<PathBuf>> {
+        let entries = match fs::read_dir(folder) {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+            entries => entries.map_err(|error| at(folder, error))?,
+        };
+        let paths = entries.map(|entry| Ok(entry.map_err(|error| at(folder, error))?.path()));
+        paths.collect()
+    };
+    let mut files = Vec::new();
+    for folder in list(folder)?.into_iter().filter(|path| path.is_dir()) {
+        files.extend(list(&folder)?);
+    }
+    files.retain(|path| path.extension().is_some_and(|it| it == "json"));
+    files.sort();
+    Ok(files)
+}
+
+/// Only what every system allows in the name of a file.
+fn file_name(name: &str) -> String {
+    let kept = |letter: &char| letter.is_ascii_alphanumeric() || " -'".contains(*letter);
+    let name: String = name.chars().filter(kept).collect();
+    name.trim().to_owned()
 }
 
 /// What a source such as the wiki says about a kind of foe.
@@ -123,54 +241,6 @@ struct Level {
     /// What damage that armor lowers is multiplied with, for a target of level 20.
     #[serde(rename = "damage")]
     _damage: f32,
-}
-
-/// `party.json`.
-#[derive(Debug, Deserialize, Serialize)]
-pub struct Party {
-    format: String,
-    version: u32,
-    pub builds: Vec<PartyBuild>,
-}
-
-/// A build that was played, with the newest numbers of whoever played it.
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
-pub struct PartyBuild {
-    /// The name of the hero, or `player`.
-    pub who: String,
-    pub level: u8,
-    pub professions: Vec<String>,
-    /// Ranks without runes.
-    pub attributes: BTreeMap<String, u32>,
-    /// Ranks with runes, headgear and whatever else raised them at that moment.
-    pub with_runes: BTreeMap<String, u32>,
-    pub skills: Vec<Option<String>>,
-    pub skill_ids: Vec<u32>,
-    pub stats: Stats,
-    /// In percent, when the numbers were read. It changes the most health and energy.
-    pub morale: i32,
-    /// Only for the player: heroes do not show it.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub worn: Vec<Worn>,
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub titles: BTreeMap<String, u32>,
-}
-
-impl PartyBuild {
-    /// Whether another one is the same build.
-    fn is_like(&self, other: &Self) -> bool {
-        (
-            &self.who,
-            &self.professions,
-            &self.attributes,
-            &self.skill_ids,
-        ) == (
-            &other.who,
-            &other.professions,
-            &other.attributes,
-            &other.skill_ids,
-        )
-    }
 }
 
 /// A kind of foe.
@@ -336,19 +406,6 @@ struct Stay {
     all: BTreeSet<(u32, u32)>,
     spawns: Vec<Spawn>,
     kinds: BTreeMap<u32, Kind>,
-    /// By place in the party.
-    members: BTreeMap<usize, PartyBuild>,
-    /// Those that were changed for others during the stay.
-    builds: Vec<PartyBuild>,
-    levels: BTreeMap<u32, u8>,
-    /// With the time since when they were so.
-    stats: BTreeMap<u32, Vec<(u64, Stats)>>,
-    /// The time of the last line.
-    now: u64,
-    agents: BTreeMap<usize, u32>,
-    morale: BTreeMap<usize, i32>,
-    worn: Vec<Worn>,
-    titles: BTreeMap<String, u32>,
 }
 
 /// A foe in sight.
@@ -418,7 +475,6 @@ pub fn add_again(home: &Path) -> Answer<Added> {
         world.maps.insert(map.id, (path, map));
     }
     world.foes.foes.clear();
-    world.party.builds.clear();
     let mut added = Added::default();
     for stay in all {
         world.add(stay, &mut added)?;
@@ -472,24 +528,6 @@ pub fn report(home: &Path) -> Answer<String> {
             }
         }
     }
-    for build in &world.party.builds {
-        let ranks = build
-            .with_runes
-            .iter()
-            .map(|(name, rank)| format!("{name} {rank}"));
-        let _ = writeln!(
-            out,
-            "\n{}, level {} {}: health {}, energy {}, morale {}\n  with runes: {}\n  wears {} items",
-            build.who,
-            build.level,
-            build.professions.join("/"),
-            build.stats.max_health,
-            build.stats.max_energy,
-            build.morale,
-            ranks.collect::<Vec<_>>().join(", "),
-            build.worn.len(),
-        );
-    }
     if out.is_empty() {
         out += "Nothing is known yet.";
     }
@@ -537,38 +575,6 @@ impl Numbers {
     }
 }
 
-/// Each number as it was for the longest time: in a fight, or dead at the end, they are others for a while.
-fn usual_stats(all: &[(u64, Stats)], end: u64) -> Stats {
-    fn longest<T: PartialEq + Copy + Default>(
-        all: &[(u64, Stats)],
-        end: u64,
-        read: impl Fn(&Stats) -> T,
-    ) -> T {
-        let mut times: Vec<(T, u64)> = Vec::new();
-        for (index, (since, stats)) in all.iter().enumerate() {
-            let until = all.get(index + 1).map_or(end, |(next, _)| *next);
-            let time = until.saturating_sub(*since);
-            let value = read(stats);
-            match times.iter_mut().find(|(other, _)| *other == value) {
-                Some((_, sum)) => *sum += time,
-                None => times.push((value, time)),
-            }
-        }
-        let longest = times.into_iter().max_by_key(|(_, time)| *time);
-        longest.map(|(value, _)| value).unwrap_or_default()
-    }
-    Stats {
-        max_health: longest(all, end, |it| it.max_health),
-        max_energy: longest(all, end, |it| it.max_energy),
-        attack_time: longest(all, end, |it| it.attack_time),
-        attack_factor: longest(all, end, |it| it.attack_factor),
-        weapon: longest(all, end, |it| it.weapon),
-        health_regeneration: longest(all, end, |it| it.health_regeneration),
-        energy_regeneration: longest(all, end, |it| it.energy_regeneration),
-        overcast: longest(all, end, |it| it.overcast),
-    }
-}
-
 /// The value with the highest count.
 fn usual(counts: &Counts) -> Option<&str> {
     let most = counts.iter().max_by_key(|(_, count)| **count);
@@ -587,7 +593,6 @@ fn at(path: &Path, error: impl std::fmt::Display) -> String {
 struct World {
     folder: PathBuf,
     foes: Foes,
-    party: Party,
     levels: Vec<Level>,
     /// Those that were changed.
     maps: BTreeMap<u32, (PathBuf, MapFile)>,
@@ -602,23 +607,7 @@ impl World {
         let path = folder.join(".lock");
         let lock = File::create(&path).map_err(|error| at(&path, error))?;
         lock.lock().map_err(|error| at(&path, error))?;
-        let path = folder.join(FOES_FILE);
-        let foes: Option<Foes> = read(&path)?;
-        let foes = foes.unwrap_or(Foes {
-            format: FOES_FORMAT.into(),
-            version: 1,
-            known: Vec::new(),
-            foes: Vec::new(),
-        });
-        check(&path, (&foes.format, foes.version), FOES_FORMAT)?;
-        let path = folder.join(PARTY_FILE);
-        let party: Option<Party> = read(&path)?;
-        let party = party.unwrap_or(Party {
-            format: PARTY_FORMAT.into(),
-            version: 1,
-            builds: Vec::new(),
-        });
-        check(&path, (&party.format, party.version), PARTY_FORMAT)?;
+        let foes = Foes::read(&folder.join(FOES_FOLDER))?;
         let path = folder.join(LEVELS_FILE);
         let levels: Option<Levels> = read(&path)?;
         if let Some(levels) = &levels {
@@ -627,7 +616,6 @@ impl World {
         Ok(Self {
             folder: folder.into(),
             foes,
-            party,
             levels: levels.map_or(Vec::new(), |levels| levels.levels),
             maps: BTreeMap::new(),
             _lock: lock,
@@ -649,13 +637,7 @@ impl World {
     }
 
     fn path_of(&self, id: u32, name: &Option<String>) -> PathBuf {
-        // Only what every system allows in the name of a file
-        let kept = |letter: char| letter.is_ascii_alphanumeric() || " -'".contains(letter);
-        let short: String = name
-            .iter()
-            .flat_map(|it| it.chars())
-            .filter(|it| kept(*it))
-            .collect();
+        let short = file_name(name.as_deref().unwrap_or_default());
         self.folder.join("maps").join(format!("{id} {short}.json"))
     }
 
@@ -684,15 +666,6 @@ impl World {
         }
         added.visits += 1;
         added.new_places += map.add(stay.visit, stay.spawns);
-        for build in stay.builds {
-            self.party.builds.retain(|other| !other.is_like(&build));
-            self.party.builds.push(build);
-        }
-        self.party.builds.sort_by(|one, other| {
-            // The player first
-            let key = |it: &PartyBuild| (it.who != "player", it.who.clone(), it.skill_ids.clone());
-            key(one).cmp(&key(other))
-        });
         for (model, new) in stay.kinds {
             match self.foes.foes.iter_mut().find(|kind| kind.model == model) {
                 Some(kind) => kind.add(new),
@@ -773,8 +746,7 @@ impl World {
 
     /// The maps last: they say which visits were added.
     fn save(&self) -> Answer<()> {
-        write(&self.folder.join(FOES_FILE), &self.foes)?;
-        write(&self.folder.join(PARTY_FILE), &self.party)?;
+        self.foes.write(&self.folder.join(FOES_FOLDER))?;
         for (path, map) in self.maps.values() {
             write(path, map)?;
         }
@@ -1099,15 +1071,6 @@ impl Stay {
             all: BTreeSet::new(),
             spawns: Vec::new(),
             kinds: BTreeMap::new(),
-            members: BTreeMap::new(),
-            builds: Vec::new(),
-            levels: BTreeMap::new(),
-            stats: BTreeMap::new(),
-            now: began,
-            agents: BTreeMap::new(),
-            morale: BTreeMap::new(),
-            worn: Vec::new(),
-            titles: BTreeMap::new(),
         }
     }
 
@@ -1116,7 +1079,6 @@ impl Stay {
         let Some(is_hard) = self.is_hard else {
             return false;
         };
-        self.keep_builds();
         self.visit.hard = is_hard;
         for spawn in &mut self.spawns {
             spawn.hard = is_hard;
@@ -1144,20 +1106,8 @@ impl Stay {
     }
 
     fn hears(&mut self, t: u64, what: What) {
-        self.now = t;
         match what {
-            What::Party { hard_mode, members } => {
-                self.is_hard = Some(hard_mode);
-                self.keep_builds();
-                for playing in members {
-                    self.plays(playing);
-                }
-            }
-            What::Morale { member, percent } => {
-                self.morale.insert(member, percent);
-            }
-            What::Worn { items } => self.worn = items,
-            What::Titles { points } => self.titles = points,
+            What::Party { hard_mode, .. } => self.is_hard = Some(hard_mode),
             What::Seen {
                 agent,
                 side,
@@ -1173,11 +1123,9 @@ impl Stay {
                 match side {
                     Side::Me => {
                         self.me = Some(agent);
-                        self.levels.insert(agent, level);
                         self.party.insert(agent);
                     }
                     Side::Hero | Side::Party => {
-                        self.levels.insert(agent, level);
                         self.party.insert(agent);
                     }
                     Side::Foe => {
@@ -1226,55 +1174,8 @@ impl Stay {
         }
     }
 
-    fn plays(&mut self, playing: Playing) {
-        if let Some(agent) = playing.agent {
-            self.agents.insert(playing.member, agent);
-        }
-        let build = PartyBuild {
-            who: playing.hero.unwrap_or("player".into()),
-            level: 0,
-            professions: playing.professions,
-            attributes: playing.attributes,
-            with_runes: playing.with_runes,
-            skills: playing.skill_names,
-            skill_ids: playing.skills,
-            stats: Stats::default(),
-            morale: 0,
-            worn: Vec::new(),
-            titles: BTreeMap::new(),
-        };
-        self.members.insert(playing.member, build);
-    }
-
-    /// Before the builds change, or at the end: with the numbers up to now.
-    fn keep_builds(&mut self) {
-        for (member, mut build) in std::mem::take(&mut self.members) {
-            // Without its numbers the build says too little
-            let agent = self.agents.get(&member);
-            let Some(stats) = agent.and_then(|agent| self.stats.get(agent)) else {
-                continue;
-            };
-            build.stats = usual_stats(stats, self.now);
-            build.level = agent
-                .and_then(|it| self.levels.get(it))
-                .copied()
-                .unwrap_or(0);
-            build.morale = self.morale.get(&member).copied().unwrap_or(0);
-            if member == 0 {
-                build.worn = self.worn.clone();
-                build.titles = self.titles.clone();
-            }
-            self.builds.retain(|other| !other.is_like(&build));
-            self.builds.push(build);
-        }
-    }
-
     fn hears_stats(&mut self, agent: u32, stats: Stats) {
         self.has_stats = true;
-        if self.levels.contains_key(&agent) {
-            let now = self.now;
-            self.stats.entry(agent).or_default().push((now, stats));
-        }
         let Some(foe) = self.in_sight.get_mut(&agent) else {
             return;
         };

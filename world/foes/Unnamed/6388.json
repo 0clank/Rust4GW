@@ -1,0 +1,72 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "seen": {
+    "model": 6388,
+    "name": null,
+    "profession": null,
+    "boss": false,
+    "stats": [
+      {
+        "map": 566,
+        "map_name": "Verdant Cascades",
+        "hard": false,
+        "level": 20,
+        "seen": 26,
+        "died": 10,
+        "max_health": {},
+        "attack_time": {},
+        "attack_factor": {},
+        "weapon": {},
+        "speed": {},
+        "patrol_speed": {
+          "100": 1,
+          "110": 4,
+          "120": 10,
+          "130": 10,
+          "140": 21,
+          "150": 435,
+          "30": 2,
+          "40": 4,
+          "50": 2,
+          "60": 3,
+          "80": 1,
+          "90": 3
+        },
+        "noticed_at": {},
+        "skills": {
+          "40": {
+            "name": "Ether Feast",
+            "times": 6,
+            "again_after": null
+          },
+          "47": {
+            "name": "Ineptitude",
+            "times": 10,
+            "again_after": 11.815
+          },
+          "48": {
+            "name": "Spirit of Failure",
+            "times": 6,
+            "again_after": null
+          },
+          "1341": {
+            "name": "Frustration",
+            "times": 6,
+            "again_after": 4.206
+          },
+          "1995": {
+            "name": "Waste Not, Want Not",
+            "times": 5,
+            "again_after": null
+          },
+          "2056": {
+            "name": "Wandering Eye",
+            "times": 10,
+            "again_after": 6.21
+          }
+        }
+      }
+    ]
+  }
+}

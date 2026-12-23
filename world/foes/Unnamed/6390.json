@@ -1,0 +1,70 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "seen": {
+    "model": 6390,
+    "name": null,
+    "profession": null,
+    "boss": false,
+    "stats": [
+      {
+        "map": 566,
+        "map_name": "Verdant Cascades",
+        "hard": false,
+        "level": 20,
+        "seen": 33,
+        "died": 16,
+        "max_health": {},
+        "attack_time": {},
+        "attack_factor": {},
+        "weapon": {},
+        "speed": {},
+        "patrol_speed": {
+          "100": 8,
+          "110": 6,
+          "120": 13,
+          "130": 14,
+          "140": 19,
+          "150": 409,
+          "170": 1,
+          "190": 1,
+          "20": 1,
+          "210": 1,
+          "270": 6,
+          "300": 3,
+          "320": 1,
+          "340": 5,
+          "350": 2,
+          "360": 1,
+          "370": 2,
+          "380": 1,
+          "390": 7,
+          "40": 4,
+          "50": 1,
+          "60": 1,
+          "70": 1,
+          "80": 3,
+          "90": 9
+        },
+        "noticed_at": {},
+        "skills": {
+          "386": {
+            "name": "Seeking Blade",
+            "times": 18,
+            "again_after": 6.008
+          },
+          "892": {
+            "name": "Quivering Blade",
+            "times": 3,
+            "again_after": null
+          },
+          "1144": {
+            "name": "Silverwing Slash",
+            "times": 1,
+            "again_after": null
+          }
+        }
+      }
+    ]
+  }
+}

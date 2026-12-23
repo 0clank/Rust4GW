@@ -1,0 +1,51 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Preying Lance",
+    "model": null,
+    "profession": "paragon",
+    "levels": [
+      [
+        8,
+        23
+      ],
+      [
+        12,
+        24
+      ]
+    ],
+    "maps": [
+      "Cliffs of Dohjok",
+      "Fahranur, The First City",
+      "Issnur Isles",
+      "Lahtenda Bog",
+      "Plains of Jarin",
+      "Zehlon Reach",
+      "Jokanur Diggings"
+    ],
+    "attributes": {},
+    "hard_attributes": {},
+    "armor": {
+      "all": 46
+    },
+    "skills": [
+      {
+        "name": "Anthem of Envy",
+        "only": "levels 12 and 24"
+      },
+      {
+        "name": "Cruel Spear",
+        "only": "hard mode"
+      },
+      {
+        "name": "Harrier's Toss",
+        "only": "levels 8, 12 and 24"
+      },
+      {
+        "name": "Vicious Attack"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Preying_Lance"
+  }
+}

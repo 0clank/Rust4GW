@@ -1,0 +1,51 @@
+{
+  "format": "Rust4GW foe",
+  "version": 1,
+  "known": {
+    "name": "Mantid Digger",
+    "model": null,
+    "profession": "dervish",
+    "levels": [
+      [
+        20,
+        26
+      ]
+    ],
+    "maps": [
+      "Dalada Uplands",
+      "Grothmar Wardowns",
+      "Against the Charr"
+    ],
+    "attributes": {},
+    "hard_attributes": {
+      "Earth Prayers": 20
+    },
+    "armor": {
+      "all": 70
+    },
+    "skills": [
+      {
+        "name": "Aura of Thorns"
+      },
+      {
+        "name": "Dust Cloak"
+      },
+      {
+        "name": "Irresistible Sweep"
+      },
+      {
+        "name": "Pious Renewal"
+      },
+      {
+        "name": "Twin Moon Sweep"
+      },
+      {
+        "name": "False Death"
+      },
+      {
+        "name": "Parasitic Bite"
+      }
+    ],
+    "source": "https://wiki.guildwars.com/wiki/Mantid_Digger"
+  }
+}
