@@ -2,6 +2,7 @@
 
 mod act;
 mod commands;
+mod items;
 mod read;
 mod team;
 
@@ -9,8 +10,8 @@ use std::collections::VecDeque;
 use std::time::Duration;
 
 use gw_core::{
-    Agent, AgentId, Build, Command, Factions, HeroId, Instance, MapId, MapState, Party, Position,
-    Result, SkillId, Skillbar, TitleId, Vanquish, WeaponSet, range,
+    ActiveEffect, Agent, AgentId, Bag, Build, Command, Factions, Gold, HeroId, Instance, MapId,
+    MapState, Party, Position, Result, SkillId, Skillbar, TitleId, Vanquish, WeaponSet, range,
 };
 
 use crate::scenario::{Character, Foe, Map, Obstacle, Scenario, SimSkill};
@@ -70,6 +71,8 @@ pub enum Happened {
         npc: AgentId,
         dialog: gw_core::DialogId,
     },
+    PickedUp(AgentId),
+    ChestOpened(AgentId),
     Defeated,
     Left(MapId),
     Arrived(MapId),
@@ -93,6 +96,11 @@ pub enum Value {
     Walkable,
     Build,
     PartyLimit,
+    Bags,
+    ItemOnGround,
+    Gold,
+    Effects,
+    Morale,
 }
 
 /// Something that happens at a given time.
@@ -134,6 +142,9 @@ struct View {
     builds: Vec<Result<Build>>,
     vanquish: Result<Vanquish>,
     factions: Factions,
+    bags: Vec<Bag>,
+    gold: Gold,
+    effects: Vec<Vec<ActiveEffect>>,
 }
 
 /// The inside of a [`crate::Sim`]: what scenarios and tests look at and change.
@@ -178,6 +189,14 @@ pub struct World {
     revival_at: Option<Duration>,
     defeated: bool,
     factions: Factions,
+
+    gold: Gold,
+    bags: Vec<items::SimBag>,
+    next_item: u32,
+    /// The chest the player has walked up to.
+    in_front_of: Option<AgentId>,
+    /// When the current map had loaded.
+    arrived_at: Duration,
 
     ping: Duration,
     /// Commands on their way, with the time they take effect.
@@ -238,7 +257,7 @@ impl World {
     /// From now on this value is read as it was this long ago. 0 ends it.
     ///
     /// Has no effect on the ping, on [`Value::Skill`] and [`Value::PartyLimit`], which do not change, and on
-    /// [`Value::Walkable`].
+    /// [`Value::Walkable`], [`Value::ItemOnGround`] and [`Value::Morale`].
     pub fn delay(&mut self, value: Value, by: Duration) {
         self.late.retain(|(late, _)| *late != value);
         if !by.is_zero() {
@@ -381,6 +400,15 @@ impl World {
             revival_at: None,
             defeated: false,
             factions: scenario.factions,
+            gold: scenario.gold,
+            bags: scenario
+                .bags
+                .into_iter()
+                .map(|(bag, slots)| (bag, vec![None; slots]))
+                .collect(),
+            next_item: 0,
+            in_front_of: None,
+            arrived_at: Duration::ZERO,
             ping: scenario.ping,
             commands: VecDeque::new(),
             plans: scenario.plans,
@@ -391,6 +419,12 @@ impl World {
             history: VecDeque::new(),
             log: Vec::new(),
         };
+        for stuff in scenario.carried {
+            world.put_away(stuff, false);
+        }
+        for stuff in scenario.stored {
+            world.put_away(stuff, true);
+        }
         world.map.instance = world.maps[0].instance;
         world.arrive(world.maps[0].entry);
         world.run_plans();
@@ -425,6 +459,7 @@ impl World {
             self.act(index);
         }
         self.bury();
+        self.end_old_effects();
         self.check_defeat();
         self.use_exits();
         self.remember();
@@ -452,6 +487,7 @@ impl World {
         self.target = None;
         self.called = None;
         self.talking_to = None;
+        self.in_front_of = None;
         self.defeat_at = None;
         self.revival_at = None;
         self.loading = Some(Loading {
@@ -486,6 +522,7 @@ impl World {
     fn arrive(&mut self, at: Position) {
         let id = self.map.id;
         self.map.loaded = true;
+        self.arrived_at = self.now;
         self.is_blocked = false;
         self.defeated = false;
         self.killed = 0;
@@ -507,6 +544,9 @@ impl World {
         let map = self.find_map(id);
         let (npcs, foes) =
             map.map_or_else(Default::default, |map| (map.npcs.clone(), map.foes.clone()));
+        let (items, chests) = map.map_or_else(Default::default, |map| {
+            (map.items.clone(), map.chests.clone())
+        });
         for npc in npcs {
             let id = self.new_id();
             self.units.push(Unit::npc(id, &npc));
@@ -514,6 +554,13 @@ impl World {
         for foe in foes {
             let id = self.new_id();
             self.units.push(Unit::foe(id, foe));
+        }
+        for chest in chests {
+            let id = self.new_id();
+            self.units.push(Unit::chest(id, &chest));
+        }
+        for (at, stuff, owner) in items {
+            self.drop_stuff(at, stuff, owner);
         }
         self.happened(Happened::Arrived(id));
     }

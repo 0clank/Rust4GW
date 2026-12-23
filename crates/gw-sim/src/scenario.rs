@@ -5,13 +5,13 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use gw_core::{
-    AttributeId, DialogId, Factions, HeroBehaviour, HeroId, Instance, MapId, ModelId, Position,
-    Profession, Skill, SkillId, range,
+    AgentId, AttributeId, BagIndex, DialogId, Faction, Factions, Gold, HeroBehaviour, HeroId,
+    Instance, MapId, ModelId, Position, Profession, Skill, SkillId, range,
 };
 
 use crate::unit::WALKING_SPEED;
 use crate::world::{Plan, World};
-use crate::{Ground, Sim, ms};
+use crate::{Ground, Sim, Stuff, ms};
 
 /// Something an answer to an NPC changes.
 pub(crate) type Answer = Arc<dyn Fn(&mut World) + Send + Sync>;
@@ -27,6 +27,11 @@ pub struct Scenario {
     pub(crate) ping: Duration,
     pub(crate) loading: Duration,
     pub(crate) plans: Vec<Plan>,
+    pub(crate) gold: Gold,
+    /// Number of slots by bag.
+    pub(crate) bags: Vec<(BagIndex, usize)>,
+    pub(crate) carried: Vec<Stuff>,
+    pub(crate) stored: Vec<Stuff>,
 }
 
 impl Scenario {
@@ -42,6 +47,13 @@ impl Scenario {
             ping: ms(50),
             loading: ms(3_000),
             plans: Vec::new(),
+            gold: Gold::default(),
+            bags: [(1, 20), (8, 25)]
+                .into_iter()
+                .filter_map(|(bag, slots)| Some((BagIndex::new(bag)?, slots)))
+                .collect(),
+            carried: Vec::new(),
+            stored: Vec::new(),
         }
     }
 
@@ -81,6 +93,31 @@ impl Scenario {
         self
     }
 
+    pub fn gold(mut self, gold: Gold) -> Self {
+        self.gold = gold;
+        self
+    }
+
+    /// A bag with this many slots. Without any, there is a backpack with 20 and a storage pane with 25.
+    pub fn bag(mut self, bag: BagIndex, slots: usize) -> Self {
+        self.bags.retain(|(other, _)| *other != bag);
+        self.bags.push((bag, slots));
+        self.bags.sort();
+        self
+    }
+
+    /// Something in the bags of the character. What does not fit is left out.
+    pub fn carries(mut self, stuff: Stuff) -> Self {
+        self.carried.push(stuff);
+        self
+    }
+
+    /// Something in the storage chest. What does not fit is left out.
+    pub fn stores(mut self, stuff: Stuff) -> Self {
+        self.stored.push(stuff);
+        self
+    }
+
     /// Time until a command takes effect. 50 ms if not set.
     pub fn ping(mut self, ping: Duration) -> Self {
         self.ping = ping;
@@ -116,11 +153,20 @@ pub struct Map {
     pub(crate) exits: Vec<Exit>,
     pub(crate) foes: Vec<Foe>,
     pub(crate) npcs: Vec<Npc>,
+    pub(crate) items: Vec<(Position, Stuff, Option<AgentId>)>,
+    pub(crate) chests: Vec<SimChest>,
     pub(crate) obstacles: Vec<Obstacle>,
     pub(crate) shrine: Option<Position>,
     pub(crate) ground: Option<Ground>,
     pub(crate) party_limit: u32,
     groups: u32,
+}
+
+#[derive(Clone)]
+pub(crate) struct SimChest {
+    pub at: Position,
+    pub gadget: u32,
+    pub inside: Vec<Stuff>,
 }
 
 pub(crate) struct Exit {
@@ -154,6 +200,8 @@ impl Map {
             exits: Vec::new(),
             foes: Vec::new(),
             npcs: Vec::new(),
+            items: Vec::new(),
+            chests: Vec::new(),
             obstacles: Vec::new(),
             shrine: None,
             ground: None,
@@ -189,6 +237,30 @@ impl Map {
 
     pub fn npc(mut self, npc: Npc) -> Self {
         self.npcs.push(npc);
+        self
+    }
+
+    /// Something on the ground that everyone can pick up.
+    pub fn item(mut self, at: Position, stuff: Stuff) -> Self {
+        self.items.push((at, stuff, None));
+        self
+    }
+
+    /// Something on the ground that belongs to this agent.
+    pub fn item_of(mut self, owner: AgentId, at: Position, stuff: Stuff) -> Self {
+        self.items.push((at, stuff, Some(owner)));
+        self
+    }
+
+    /// A locked chest and what falls out of it. `gadget` is its kind, as the game has it.
+    pub fn chest(
+        mut self,
+        at: Position,
+        gadget: u32,
+        inside: impl IntoIterator<Item = Stuff>,
+    ) -> Self {
+        let inside = inside.into_iter().collect();
+        self.chests.push(SimChest { at, gadget, inside });
         self
     }
 
@@ -403,6 +475,7 @@ pub struct Foe {
     pub(crate) heals: f32,
     pub(crate) flees_below: f32,
     pub(crate) group: Option<u32>,
+    pub(crate) drops: Vec<Stuff>,
 }
 
 impl Foe {
@@ -420,6 +493,7 @@ impl Foe {
             heals: 0.0,
             flees_below: 0.0,
             group: None,
+            drops: Vec::new(),
         }
     }
 
@@ -474,6 +548,12 @@ impl Foe {
         self
     }
 
+    /// Leaves this on the ground when it dies, for the player.
+    pub fn drops(mut self, stuff: Stuff) -> Self {
+        self.drops.push(stuff);
+        self
+    }
+
     /// Runs away while its health is below this part of 1. With more than 1 it never fights.
     pub fn flees_below(mut self, health: f32) -> Self {
         self.flees_below = health;
@@ -486,6 +566,7 @@ pub struct Npc {
     pub(crate) position: Position,
     pub(crate) model: ModelId,
     pub(crate) answers: Vec<(DialogId, Answer)>,
+    pub(crate) takes: Option<Faction>,
 }
 
 impl Npc {
@@ -494,11 +575,18 @@ impl Npc {
             position: Position::new(x, y),
             model: ModelId(0),
             answers: Vec::new(),
+            takes: None,
         }
     }
 
     pub fn model(mut self, model: ModelId) -> Self {
         self.model = model;
+        self
+    }
+
+    /// Faction points of this side can be handed in here.
+    pub fn takes(mut self, faction: Faction) -> Self {
+        self.takes = Some(faction);
         self
     }
 

@@ -7,6 +7,8 @@ use gw_core::{
     Session, range,
 };
 
+pub use gw_core::Faction;
+
 use crate::wait::{has_left, read_patiently, try_send};
 
 /// Which NPC to talk to: the nearest one that fits.
@@ -174,13 +176,6 @@ pub fn talk(session: &Session, filter: &NpcFilter, dialogs: &[DialogId]) -> Resu
     let npc = wait_for_npc(session, filter, find_range(filter))?;
     go_to_npc(session, npc.id)?;
     answer(session, dialogs)
-}
-
-/// Side in the war of Cantha.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Faction {
-    Luxon,
-    Kurzick,
 }
 
 /// Takes the blessing of the shrine near this point, which has to be in sight or come into sight soon.

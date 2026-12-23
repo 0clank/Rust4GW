@@ -1,11 +1,15 @@
-//! One living agent: the player, a hero, a foe or an NPC.
+//! One agent: the player, a hero, a foe, an NPC, an item on the ground or a chest.
 
 use std::time::Duration;
 
-use gw_core::{Agent, AgentId, AgentKind, Allegiance, Position, Skillbar, SkillbarSlot};
+use gw_core::{
+    ActiveEffect, Agent, AgentId, AgentKind, Allegiance, Faction, ItemId, Position, Skillbar,
+    SkillbarSlot,
+};
 
+use crate::Stuff;
 use crate::ms;
-use crate::scenario::{Answer, Character, Effect, Foe, Npc, SimSkill};
+use crate::scenario::{Answer, Character, Effect, Foe, Npc, SimChest, SimSkill};
 
 /// Way per second.
 pub(crate) const WALKING_SPEED: f32 = 290.0;
@@ -35,6 +39,10 @@ pub(crate) struct Unit {
     pub hurt_at: Option<Duration>,
     /// When its health reached 0. The game calls it dead a moment later.
     pub fell_at: Option<Duration>,
+    pub effects: Vec<ActiveEffect>,
+    pub morale: i32,
+    /// What it carries in both hands.
+    pub bundle: Option<Stuff>,
 }
 
 pub(crate) enum Role {
@@ -44,10 +52,19 @@ pub(crate) enum Role {
     },
     Npc {
         answers: Vec<(gw_core::DialogId, Answer)>,
+        /// The points that can be handed in here.
+        takes: Option<Faction>,
     },
     Foe {
         kind: Foe,
         awake: bool,
+    },
+    Item {
+        stuff: Stuff,
+    },
+    Chest {
+        /// `None` once it is open.
+        inside: Option<Vec<Stuff>>,
     },
 }
 
@@ -64,6 +81,9 @@ pub(crate) enum Doing {
     /// Walk up to the target and use a skill, given by its index.
     Use(usize, AgentId),
     TalkTo(AgentId),
+    PickUp(AgentId),
+    /// Walk up to a chest.
+    GoTo(AgentId),
 }
 
 /// A skill being used.
@@ -94,6 +114,9 @@ impl Unit {
             next_hit: Duration::ZERO,
             hurt_at: None,
             fell_at: None,
+            effects: Vec::new(),
+            morale: 0,
+            bundle: None,
         }
     }
 
@@ -106,6 +129,7 @@ impl Unit {
         agent.max_energy = character.energy;
         agent.type_map = Agent::TYPE_PARTY;
         agent.login_number = u32::from(matches!(role, Role::Player));
+        agent.weapon_type = 1;
         let mut unit = Self {
             damage: character.damage,
             reach: character.reach,
@@ -154,7 +178,36 @@ impl Unit {
         agent.model = npc.model;
         agent.level = 20;
         let answers = npc.answers.clone();
-        Self::new(agent, Role::Npc { answers }, 480)
+        Self::new(
+            agent,
+            Role::Npc {
+                answers,
+                takes: npc.takes,
+            },
+            480,
+        )
+    }
+
+    pub fn item(
+        id: AgentId,
+        item: ItemId,
+        at: Position,
+        mut stuff: Stuff,
+        owner: Option<AgentId>,
+    ) -> Self {
+        let mut agent = Agent::new(id, AgentKind::Item, Allegiance::Other(0), at);
+        stuff.item.id = item;
+        stuff.item.agent = Some(id);
+        agent.item = Some(item);
+        agent.owner = owner;
+        Self::new(agent, Role::Item { stuff }, 1)
+    }
+
+    pub fn chest(id: AgentId, chest: &SimChest) -> Self {
+        let mut agent = Agent::new(id, AgentKind::Static, Allegiance::Other(0), chest.at);
+        agent.gadget = chest.gadget;
+        let inside = Some(chest.inside.clone());
+        Self::new(agent, Role::Chest { inside }, 1)
     }
 
     pub fn id(&self) -> AgentId {
