@@ -30,7 +30,7 @@ pub struct GameClient<M> {
 enum HookState {
     /// No command was sent yet.
     Unused,
-    Ready(Hook),
+    Ready(Box<Hook>),
     /// Not tried again: each try could leave memory in the game, and what is wrong does not pass by itself.
     Failed(Error),
 }
@@ -136,7 +136,7 @@ impl<M: CodeMemory> GameClient<M> {
         if let HookState::Unused = *state {
             let hook = Hook::install(&self.memory, self.module_base, &self.for_commands);
             *state = match hook {
-                Ok(hook) => HookState::Ready(hook),
+                Ok(hook) => HookState::Ready(Box::new(hook)),
                 Err(error) => HookState::Failed(match Error::from(error) {
                     Error::GameClosed => Error::GameClosed,
                     // Whatever it was, it must not look as if it could pass
