@@ -259,3 +259,5 @@ Decisions by Claude can be changed by the user at any time.
 | 244 | 2026-12-23 | Recorded bots are in `conf/bots` | `bots` is replaced by each new version, and `conf` is not in the repository | Claude |
 | 245 | 2026-12-23 | The hook for dialogs also notes which answer was clicked, only its number. That code has version 2 | The steps need it. The original captures all packets for that | Claude |
 | 246 | 2026-12-23 | What the recorder cannot turn into a step is marked as missing | The user sees where the bot needs help, for example Enter Mission | Claude |
+| 247 | 2026-12-23 | Resetting all settings also takes back what was chosen for single bots. Teams, presets, loot files, recorded bots, the progress of campaigns, the selected bot, the chosen game and the list of games with their logins stay | The user made those by hand, or would have to look for them again | Claude |
+| 248 | 2026-12-23 | A reset asks first, copies the old settings to `conf/window.before-reset.json`, and is not possible while a bot runs | The options of all bots are in that one file, so a mistake would be costly | Claude |
