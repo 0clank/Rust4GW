@@ -48,6 +48,14 @@ pub fn middle_of_foes(session: &Session, around: Position, range: f32) -> Result
 // Utils-Agents.au3: GetHasHex
 const EFFECT_HEX: u32 = 0x800;
 
+// Utils-Agents.au3: GetHasCondition
+const EFFECT_CONDITION: u32 = 0x2;
+
+/// Whether it suffers from a condition, such as bleeding.
+pub fn has_condition(agent: &Agent) -> bool {
+    agent.effects & EFFECT_CONDITION != 0
+}
+
 /// Whether there is a hex on it.
 pub fn is_hexed(agent: &Agent) -> bool {
     agent.effects & EFFECT_HEX != 0

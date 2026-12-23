@@ -138,6 +138,7 @@ struct Loss {
 
 struct Loading {
     to: MapId,
+    instance: Instance,
     arrive: Position,
     began: Duration,
 }
@@ -390,6 +391,17 @@ impl World {
             self.leave(to, entry);
         }
     }
+
+    /// Begins the mission of the current outpost: the explorable map with the same ID. Nothing happens if the scenario has none.
+    pub fn begin_mission(&mut self) {
+        let id = self.map.id;
+        let missions = self.maps.iter();
+        let mut missions =
+            missions.filter(|map| map.id == id && map.instance == Instance::Explorable);
+        if let Some(entry) = missions.next().map(|map| map.entry) {
+            self.leave_for(id, Instance::Explorable, entry);
+        }
+    }
 }
 
 /// Time and map changes.
@@ -522,6 +534,12 @@ impl World {
     }
 
     fn leave(&mut self, to: MapId, arrive: Position) {
+        if let Some(instance) = self.find_map(to).map(|map| map.instance) {
+            self.leave_for(to, instance, arrive);
+        }
+    }
+
+    fn leave_for(&mut self, to: MapId, instance: Instance, arrive: Position) {
         if self.loading.is_some() {
             return;
         }
@@ -540,6 +558,7 @@ impl World {
         self.revival_at = None;
         self.loading = Some(Loading {
             to,
+            instance,
             arrive,
             began: self.now,
         });
@@ -551,15 +570,13 @@ impl World {
         let Some(loading) = &self.loading else {
             return;
         };
-        let (to, arrive) = (loading.to, loading.arrive);
+        let (to, instance, arrive) = (loading.to, loading.instance, loading.arrive);
         let passed = self.now - loading.began;
         if passed >= self.loading_time / 2 {
             self.map.id = to;
         }
-        if passed >= self.loading_time
-            && let Some(map) = self.find_map(to)
-        {
-            self.map.instance = map.instance;
+        if passed >= self.loading_time {
+            self.map.instance = instance;
         }
         if passed >= self.loading_time + SETTLE_TIME {
             self.loading = None;
@@ -589,7 +606,7 @@ impl World {
             let hero = Unit::character(id, Role::Hero { flag: None }, place, hero);
             self.units.push(hero);
         }
-        let map = self.find_map(id);
+        let map = self.current_map();
         let (npcs, foes) =
             map.map_or_else(Default::default, |map| (map.npcs.clone(), map.foes.clone()));
         let (items, chests) = map.map_or_else(Default::default, |map| {
@@ -618,9 +635,7 @@ impl World {
             return;
         };
         let at = player.agent.position;
-        let ground = self
-            .find_map(self.map.id)
-            .and_then(|map| map.ground.as_ref());
+        let ground = self.current_map().and_then(|map| map.ground.as_ref());
         let footing = ground.and_then(|ground| ground.find(at, |_| true));
         let plane = ground
             .zip(footing)
@@ -637,7 +652,7 @@ impl World {
             return;
         }
         let at = player.agent.position;
-        let exit = self.find_map(self.map.id).and_then(|map| {
+        let exit = self.current_map().and_then(|map| {
             let mut exits = map.exits.iter();
             exits.find(|exit| exit.at.distance_to(at) <= EXIT_SIZE)
         });
@@ -667,7 +682,7 @@ impl World {
         }
         let party = &self.units[..self.party_size()];
         if self.defeat_at.is_none() && party.iter().all(|unit| unit.agent.is_dead()) {
-            match self.find_map(self.map.id).and_then(|map| map.shrine) {
+            match self.current_map().and_then(|map| map.shrine) {
                 Some(shrine) => self.wait_at_shrine(shrine),
                 None => self.defeat_at = Some(self.now + DEFEAT_TIME),
             }
@@ -702,6 +717,13 @@ impl World {
 
     fn find(&self, id: AgentId) -> Option<usize> {
         self.units.iter().position(|unit| unit.id() == id)
+    }
+
+    /// An outpost and its mission can have the same ID.
+    fn current_map(&self) -> Option<&Map> {
+        let is_it = |map: &&Map| map.id == self.map.id && map.instance == self.map.instance;
+        let mut maps = self.maps.iter();
+        maps.find(is_it).or_else(|| self.find_map(self.map.id))
     }
 
     fn find_map(&self, id: MapId) -> Option<&Map> {

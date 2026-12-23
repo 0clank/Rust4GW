@@ -9,6 +9,7 @@ type _Point = Position | Agent | tuple[float, float] | Sequence[float]
 type _MapName = str | int
 type _ItemName = str | int
 type _SkillName = str | int
+type _Rarity = Literal["white", "gray", "blue", "purple", "gold", "green", "red"]
 type _Behaviour = Literal["fight", "guard", "avoid"]
 
 # Distances
@@ -142,6 +143,10 @@ class Agent:
     @property
     def is_hexed(self) -> bool:
         """There is a hex on it."""
+
+    @property
+    def has_condition(self) -> bool:
+        """It suffers from a condition, such as bleeding."""
 
     @property
     def is_boss(self) -> bool: ...
@@ -406,6 +411,11 @@ class _Travel:
         the party resigns instead of travelling, so that it comes back to the exit."""
 
     @staticmethod
+    def enter_mission(at: _Point, dialogs: Sequence[int]) -> None:
+        """Enters the mission of the outpost: goes to the NPC near a point and gives these answers. After the script, the party
+        resigns instead of travelling."""
+
+    @staticmethod
     def exit_to(at: _Point, map: _MapName) -> None:
         """Walks straight through an exit into another map. The player should be close to it already."""
 
@@ -427,8 +437,15 @@ class _Items:
         """Uses one piece of an item. False if there is none. Raises CommandLost if nothing came of it."""
 
     @staticmethod
-    def pick_up_items(range: float = 5000.0) -> None:
-        """Picks up what the user's loot settings want, this far away. Foes do not interrupt it."""
+    def pick_up_items(
+        range: float = 5000.0,
+        while_walking: Callable[[], Any] | None = None,
+        leave: Sequence[_Rarity] = (),
+        also: Sequence[_ItemName] = (),
+    ) -> None:
+        """Picks up what the user's loot settings want, this far away. Foes do not interrupt it. `while_walking()` is called
+        before each step, for example to stay alive. Items of the rarities in `leave` stay there, and those in `also` are
+        picked up in any case."""
 
     @staticmethod
     def on_ground(item: _ItemName | None = None) -> list[Agent]:
@@ -439,9 +456,14 @@ class _Items:
         """Picks up one item from the ground, whatever the user's loot settings say. False if it still lies there in the end."""
 
     @staticmethod
-    def open_chests(range: float = 1000.0, while_walking: Callable[[], Any] | None = None) -> int:
+    def open_chests(
+        range: float = 1000.0,
+        while_walking: Callable[[], Any] | None = None,
+        leave: Sequence[_Rarity] = (),
+        also: Sequence[_ItemName] = (),
+    ) -> int:
         """Opens the chests this far away, 2500 at most, and picks up what falls out. Gives their number. `while_walking()` is
-        called before each step."""
+        called before each step. `leave` and `also` are as for `pick_up_items`."""
 
 class _Npc:
     @staticmethod

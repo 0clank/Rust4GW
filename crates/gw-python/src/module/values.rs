@@ -4,7 +4,7 @@ use std::cell::RefCell;
 use std::time::{Duration, SystemTime};
 
 use gw_core::{AgentId, HeroIndex, MapId, ModelId, SkillId, SkillSlot};
-use gw_data::{ITEMS, SKILLS};
+use gw_data::{ITEMS, RARITIES, SKILLS};
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyIterator, PyTuple};
@@ -131,6 +131,21 @@ impl FromPyObject<'_, '_> for Item {
 
     fn extract(value: Borrowed<'_, '_, PyAny>) -> PyResult<Self> {
         id_or_name(value, "item", |name| ITEMS.id(name).map(|id| id.0)).map(|id| Self(ModelId(id)))
+    }
+}
+
+/// How rare an item is, by its colour: "white", "gray", "blue", "purple", "gold", "green" or "red".
+pub struct Rarity(pub gw_data::Rarity);
+
+impl FromPyObject<'_, '_> for Rarity {
+    type Error = PyErr;
+
+    fn extract(value: Borrowed<'_, '_, PyAny>) -> PyResult<Self> {
+        let name = value.extract::<String>()?;
+        let rarity = RARITIES.id(&format!("RARITY_{}", name.to_uppercase()));
+        rarity
+            .map(Self)
+            .ok_or_else(|| PyValueError::new_err(format!("there is no rarity {name:?}")))
     }
 }
 

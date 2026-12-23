@@ -105,6 +105,12 @@ impl Agent {
         farm::is_hexed(&self.0)
     }
 
+    /// It suffers from a condition, such as bleeding.
+    #[getter]
+    fn has_condition(&self) -> bool {
+        farm::has_condition(&self.0)
+    }
+
     #[getter]
     fn is_boss(&self) -> bool {
         self.0.is_boss()
