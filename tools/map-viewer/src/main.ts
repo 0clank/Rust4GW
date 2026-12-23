@@ -4,6 +4,7 @@ import "@fontsource/zen-kaku-gothic-new/latin-700.css";
 import "./style.css";
 import { planesAt } from "./ground";
 import { COLORS, groupName, View, type Layer, type Place } from "./view";
+import { waresOf } from "./wares";
 import { World, type GameMap, type Group, type Point } from "./world";
 
 const get = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -24,7 +25,7 @@ function element(tag: string, text = "", name = ""): HTMLElement {
 }
 
 const LENGTHS = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
-const view = new View(canvas, (zoom) => {
+const view = new View(canvas, get<HTMLCanvasElement>("scene"), (zoom) => {
   const length = LENGTHS.findLast((l) => l * zoom <= 150) ?? 10;
   const bar = get("bar");
   bar.style.width = `${length * zoom}px`;
@@ -68,10 +69,21 @@ function show(id: number) {
   view.show(map);
   const about = [map.region ? `${map.region}.` : ""];
   if (map.pieces.size === 0) about.push("The ground of this map is not recorded, so only places are drawn.");
+  else if (map.heights.size === 0) about.push("Its heights are not recorded, so there is no 3D view. Go there once with Record on.");
   get("about").textContent = about.join(" ").trim();
+  listViews();
   choose(undefined);
   listLayers(map);
   listPlaces(map);
+}
+
+/** The button says what it changes to. */
+function listViews() {
+  const button = get<HTMLButtonElement>("deep");
+  button.disabled = !view.hasHeights;
+  button.textContent = view.isDeep ? "2D" : "3D";
+  button.setAttribute("aria-label", view.isDeep ? "Show the map from above" : "Show the map in 3D");
+  get("turning").hidden = !view.isDeep;
 }
 
 function listLayers(map: GameMap) {
@@ -158,7 +170,6 @@ function factsOf(place: Place): [string, string][] {
         ["Level", `${n.level}${n.profession ? ` ${n.profession}` : ""}`],
         ["Seen", `in ${times(n.seen, "visit")}`],
         ...(n.shop ? [["Shop", n.shop] as [string, string]] : []),
-        ...(n.wares.length > 0 ? [["Sells", n.wares.join(", ")] as [string, string]] : []),
         ...(n.says ? [["Says", n.says] as [string, string]] : []),
       ];
     }
@@ -214,7 +225,17 @@ function choose(place: Place | undefined) {
       copy.textContent = `Could not copy ${position}`;
     }
   });
-  details.replaceChildren(element("h2", titleOf(place)), facts, copy);
+  const wares = place.kind === "npc" ? waresOf(place.at).flatMap(({ title, rows, note }) => {
+    const table = element("table");
+    for (const { name, price } of rows) {
+      const row = element("tr");
+      row.append(element("td", name), element("td", price));
+      table.append(row);
+    }
+    return [element("h3", rows.length > 1 ? `${title} (${rows.length})` : title), table, ...(note ? [element("p", note)] : [])];
+  }) : [];
+  details.replaceChildren(element("h2", titleOf(place)), facts, copy, ...wares);
+  details.scrollTop = 0;
 }
 
 /** As the JSON bots write a point. */
@@ -224,6 +245,8 @@ const written = (at: Point) => `[${Math.round(at.x)}, ${Math.round(at.y)}]`;
 
 const fingers = new Map<number, { x: number; y: number }>();
 let moved = 0;
+/** The right button turns the map, and so does the left one with Shift. */
+let turns = false;
 
 const onCanvas = (event: MouseEvent) => {
   const box = canvas.getBoundingClientRect();
@@ -232,7 +255,10 @@ const onCanvas = (event: MouseEvent) => {
 
 canvas.addEventListener("pointerdown", (event) => {
   canvas.setPointerCapture(event.pointerId);
-  if (fingers.size === 0) moved = 0;
+  if (fingers.size === 0) {
+    moved = 0;
+    turns = event.button === 2 || event.shiftKey;
+  }
   fingers.set(event.pointerId, onCanvas(event));
   tip.hidden = true;
 });
@@ -247,6 +273,11 @@ canvas.addEventListener("pointermove", (event) => {
     const apart = (p: { x: number; y: number }) => Math.max(1, Math.hypot(p.x - other.x, p.y - other.y));
     view.move((now.x - before.x) / 2, (now.y - before.y) / 2);
     view.zoomBy(apart(now) / apart(before), (now.x + other.x) / 2, (now.y + other.y) / 2);
+    const angle = (p: { x: number; y: number }) => Math.atan2(p.y - other.y, p.x - other.x);
+    const turned = angle(now) - angle(before);
+    if (view.isDeep) view.turn(-Math.atan2(Math.sin(turned), Math.cos(turned)), 0);
+  } else if (turns && view.isDeep) {
+    view.turn((now.x - before.x) * 0.006, (now.y - before.y) * 0.005);
   } else {
     view.move(now.x - before.x, now.y - before.y);
   }
@@ -256,9 +287,12 @@ canvas.addEventListener("pointermove", (event) => {
 canvas.addEventListener("pointerup", (event) => {
   const at = onCanvas(event);
   // A hand is never quite still
-  if (fingers.delete(event.pointerId) && fingers.size === 0 && moved < 5 && map) {
+  if (fingers.delete(event.pointerId) && fingers.size === 0 && moved < 5 && map && !turns) {
     choose(view.placeAt(at.x, at.y) ?? { kind: "point", at: view.toMap(at.x, at.y) });
   }
+});
+canvas.addEventListener("contextmenu", (event) => {
+  if (view.isDeep) event.preventDefault();
 });
 canvas.addEventListener("pointercancel", (event) => fingers.delete(event.pointerId));
 canvas.addEventListener("pointerleave", () => {
@@ -296,6 +330,10 @@ const KEYS: Record<string, () => void> = {
   "=": () => view.zoomBy(1.4),
   "-": () => view.zoomBy(1 / 1.4),
   "0": () => view.fit(),
+  q: () => view.turn(-0.2, 0),
+  e: () => view.turn(0.2, 0),
+  r: () => view.turn(0, 0.1),
+  f: () => view.turn(0, -0.1),
   Escape: () => choose(undefined),
 };
 canvas.addEventListener("keydown", (event) => {
@@ -310,6 +348,14 @@ get("zoom").addEventListener("click", (event) => {
   if (which === "in") view.zoomBy(1.6);
   if (which === "out") view.zoomBy(1 / 1.6);
   if (which === "all") view.fit();
+  if (which === "deep") {
+    try {
+      view.setDeep(!view.isDeep);
+    } catch (error) {
+      get("about").textContent = error instanceof Error ? error.message : String(error);
+    }
+    listViews();
+  }
 });
 
 choice.addEventListener("change", () => show(Number(choice.value)));
