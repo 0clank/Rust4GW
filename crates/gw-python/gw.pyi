@@ -160,6 +160,10 @@ class Agent:
     @property
     def is_boss(self) -> bool: ...
     @property
+    def is_fighting(self) -> bool:
+        """It is attacking, or ready to. A foe does so once it has noticed somebody."""
+
+    @property
     def is_spirit(self) -> bool: ...
     def distance_to(self, other: _Point) -> float: ...
 
@@ -289,10 +293,12 @@ class _Move:
         while_running: Callable[[], Any] | None = None,
         free_with: int | None = None,
         timeout: float = 300.0,
+        spread: float = 50.0,
     ) -> bool:
         """Goes up to 240 close to a point through a crowd of foes. When they are in the way it tries other directions, and then
-        the skill `free_with` on the player, such as Heart of Shadow. `while_running()` is called before each step. False if the
-        time is over. Raises Error if the player dies."""
+        `/stuck` as `unstick` and the skill `free_with` on the player, such as Heart of Shadow. `while_running()` is called before
+        each step. It walks to points up to `spread` around the one it was told. False if the time is over. Raises Error if the
+        player dies."""
 
     @staticmethod
     def approach(agent: int | Agent, distance: float = 1185.0) -> bool:
@@ -306,6 +312,11 @@ class _Move:
     @staticmethod
     def start(to: _Point) -> None:
         """Starts to walk to a point, as a click on the ground does, and does not wait."""
+
+    @staticmethod
+    def unstick() -> bool:
+        """Sends `/stuck` if the player stands still, no foe is nearer than 240 and the last one is more than 10 seconds ago:
+        too many of them can get an account banned. The first call only starts to count the seconds. True if it was sent."""
 
     @staticmethod
     def cancel() -> None:
@@ -412,6 +423,10 @@ class _Party:
         """Shows a title of the character, by its name as in the bot files, or none."""
 
     @staticmethod
+    def title_points(title: str) -> int:
+        """Points of the character in a title, by its name as in the bot files. It need not be shown."""
+
+    @staticmethod
     def change_weapon_set(set: int) -> None: ...
 
 class _Map:
@@ -508,6 +523,11 @@ class _Npc:
     def answer(dialogs: Sequence[int]) -> None: ...
     @staticmethod
     def take_blessing(at: _Point, faction: Literal["luxon", "kurzick"]) -> None: ...
+    @staticmethod
+    def take_title_blessing(at: _Point, title: str) -> bool:
+        """Takes the blessing for a title such as "norn" or "asura" from the NPC near a point. False if the title has 160,000
+        points: then it does nothing. If the points cannot be read, it takes the blessing."""
+
 
 class _Quests:
     @staticmethod

@@ -49,6 +49,7 @@ reads! {
     skill(id: crate::SkillId) -> Result<crate::Skill>;
     vanquish() -> Result<crate::Vanquish>;
     factions() -> Result<crate::Factions>;
+    title_points(title: crate::TitleId) -> Result<u32>;
     walkable() -> Result<crate::Walkable>;
     walkable_mark() -> Result<crate::WalkableMark>;
     build(of: crate::Member) -> Result<crate::Build>;

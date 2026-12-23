@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use gw_core::{
     Agent, AgentId, AgentKind, Allegiance, Command, DialogId, Error, ModelId, Position, Result,
-    Session, range,
+    Session, TitleId, range,
 };
 
 pub use gw_core::Faction;
@@ -215,6 +215,28 @@ pub fn take_blessing(session: &Session, at: Position, faction: Faction) -> Resul
     answer(session, &dialogs)
 }
 
+/// Points with which a title is complete.
+// Vaettirs.au3: GetVaettirsNornBlessing, Raptors.au3: GetRaptorsAsuraBlessing
+const FULL_TITLE: u32 = 160_000;
+
+/// Takes the blessing with which foes bring points for a title such as that of the Norn, from the NPC near this point. False
+/// if the title is complete: then nothing happens. If its points cannot be read, the blessing is taken.
+// The same two functions. Nothing there checks whether the blessing was given
+pub fn take_title_blessing(session: &Session, at: Position, title: TitleId) -> Result<bool> {
+    match read_patiently(session, || session.title_points(title)) {
+        Ok(points) if points >= FULL_TITLE => return Ok(false),
+        Err(error) if !error.is_passing() => return Err(error),
+        _ => {}
+    }
+    session.info("Taking the blessing for the title");
+    let npc = NpcFilter {
+        at: Some(at),
+        model: None,
+    };
+    talk(session, &npc, &[DialogId(0x84)])?;
+    Ok(true)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -262,6 +284,27 @@ mod tests {
         let dialogs = [DialogId(0x85), DialogId(0x86)];
         talk(&play(&sim), &near(3_900.0), &dialogs).unwrap();
         assert_eq!(answers(&sim), [0x85, 0x86]);
+    }
+
+    #[test]
+    fn the_blessing_for_a_title_is_left_out_once_it_is_complete() {
+        // GWA2_ID.au3: ID_NORN_TITLE, ID_ASURA_TITLE
+        let (norn, asura) = (TitleId(41), TitleId(38));
+        let take = |points, is_unreadable: bool| {
+            let map = field().npc(Npc::at(1_000.0, 0.0));
+            let sim = Scenario::new(map)
+                .title(norn, points)
+                .title(asura, 160_000)
+                .start();
+            if is_unreadable {
+                sim.world(|world| world.unreadable(Value::Titles, ms(60_000)));
+            }
+            let taken = take_title_blessing(&play(&sim), Position::new(1_000.0, 0.0), norn);
+            (taken, answers(&sim))
+        };
+        assert_eq!(take(159_999, false), (Ok(true), vec![0x84]));
+        assert_eq!(take(160_000, false), (Ok(false), vec![]));
+        assert_eq!(take(160_000, true), (Ok(true), vec![0x84]));
     }
 
     #[test]

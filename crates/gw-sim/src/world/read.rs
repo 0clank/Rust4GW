@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use gw_core::{
     Agent, AgentId, Command, Error, Factions, MapState, Party, PartyHero, Result, Skill, SkillId,
-    Skillbar, Vanquish, Walkable, WalkableMark, range,
+    Skillbar, TitleId, Vanquish, Walkable, WalkableMark, range,
 };
 
 use super::{Happened, Value, View, World};
@@ -93,6 +93,12 @@ impl World {
     pub(crate) fn read_factions(&self) -> Result<Factions> {
         let late = self.late(Value::Factions)?;
         Ok(late.map_or(self.factions, |view| view.factions))
+    }
+
+    pub(crate) fn read_title_points(&self, title: TitleId) -> Result<u32> {
+        self.check(Value::Titles)?;
+        let points = self.title_points.iter().find(|(id, _)| *id == title);
+        Ok(points.map_or(0, |(_, points)| *points))
     }
 
     pub(crate) fn read_cinematic(&self) -> Result<bool> {

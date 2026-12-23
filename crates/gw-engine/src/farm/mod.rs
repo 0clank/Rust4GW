@@ -7,11 +7,17 @@ mod foes;
 mod picking;
 mod running;
 mod skills;
+mod unstuck;
 
 pub use foes::{foes, has_condition, is_enchanted, is_hexed, middle_of_foes};
 pub use picking::{items_on_ground, open_chests, pick_up, pick_up_items};
-pub use running::{WayOut, aggro, approach, enter_mission, leave_outpost, run_through, run_to};
+pub use running::{
+    ThroughOptions, WayOut, aggro, approach, enter_mission, leave_outpost, run_through, run_to,
+};
 pub use skills::{force_skill, use_hero_skill, use_skill, use_skill_with, use_when_recharged};
+pub use unstuck::Unstuck;
+
+use foes::foes_among;
 
 use gw_core::{Error, Result, Session};
 

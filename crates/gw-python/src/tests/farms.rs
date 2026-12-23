@@ -954,6 +954,14 @@ fn vaettirs_are_killed_again_and_again_until_the_bags_are_full() {
 }
 
 #[test]
+fn vaettirs_leave_out_the_blessing_once_the_title_is_complete() {
+    let sim = play_farm("vaettirs", vaettirs().title(TitleId(41), 160_000));
+    assert_eq!(is_dead(&sim), 13);
+    let answered = |entry: &Entry| matches!(entry.what, Happened::Answered { .. });
+    assert!(!sim.log().iter().any(answered));
+}
+
+#[test]
 fn vaettirs_shadow_form_never_ends_while_foes_are_near() {
     let sim = play_farm("vaettirs", vaettirs());
     let arrived = |entry: &Entry| entry.what == Happened::Arrived(JAGA_MORAINE);
@@ -993,4 +1001,312 @@ fn vaettirs_are_killed_by_a_monk_and_an_elementalist() {
 #[test]
 fn vaettirs_ends_well_when_it_is_interrupted() {
     ends_well_whenever("vaettirs", LONGEYES_LEDGE, vaettirs);
+}
+
+// Raptors
+
+const RATA_SUM: MapId = MapId(640);
+const ASURA: TitleId = TitleId(0x26);
+
+/// Raptors along the way of the bot, and their boss at its end. The Asura stands near the entrance, where the player sees her.
+fn raptors_with(count: u32) -> Scenario {
+    let area = Area {
+        outpost: (RATA_SUM, at(17_000., 16_800.)),
+        out: at(20_084., 16_854.),
+        area: (MapId(501), at(-25_800., -4_300.)),
+        back: at(-26_309., -4_112.),
+    };
+    let raptor = |x, y| {
+        let raptor = Foe::at(x, y).damage(2).speed(320.);
+        raptor.drops(Stuff::gold(10))
+    };
+    let player = Character::new()
+        .professions(Profession::Warrior, Some(Profession::Necromancer))
+        .health(3_000)
+        .energy(500);
+    let whirlwind = SimSkill::damage(WHIRLWIND_ATTACK, 1_000)
+        .adrenaline(130)
+        .around(range::EARSHOT)
+        .range(range::ADJACENT);
+    // "I Am Unstoppable!", Shield Bash, Soldier's Defense, Wary Stance: stances and the like
+    let quick = [2356, 363, 1699, 377].map(|id| at_once(id).recharge(ms(15_000)));
+    let scenario = area.scenario(|map| {
+        let map = map.npc(Npc::at(-24_500., -3_500.));
+        if count == 0 {
+            return map;
+        }
+        map.group(count, raptor(-19_800., -10_900.))
+            .group(count, raptor(-21_000., -12_700.))
+            .foe(raptor(-22_900., -12_100.).boss())
+    });
+    let scenario = quick.into_iter().fold(scenario, Scenario::knows);
+    scenario
+        .player(player)
+        .available(HeroId(11), hero_like(Profession::Paragon))
+        .knows(whirlwind)
+        .knows(
+            SimSkill::damage(MARK_OF_PAIN, 1)
+                .hexes()
+                .recharge(ms(20_000)),
+        )
+}
+
+fn raptors() -> Scenario {
+    raptors_with(6)
+}
+
+fn answered(sim: &Sim, id: u32) -> usize {
+    let is_it =
+        |entry: &&Entry| matches!(entry.what, Happened::Answered { dialog, .. } if dialog.0 == id);
+    sim.log().iter().filter(is_it).count()
+}
+
+#[test]
+fn raptors_are_gathered_and_killed_with_one_strike() {
+    let sim = play_farm("raptors", raptors());
+    assert_eq!(map_of(&sim), RATA_SUM);
+    let state = sim.world(|world| (world.gold().carried, world.title()));
+    assert_eq!((is_dead(&sim), state), (13, (130, Some(ASURA))));
+    let used = used(&sim);
+    // Morgahn: "Vocal was Sogolon", "Incoming!", "Fall Back!"
+    let shouts = [1731, 1596, FALL_BACK].map(|id| when_used(&sim, id));
+    assert!(
+        shouts.is_sorted() && shouts.iter().all(|times| times.len() == 1),
+        "{shouts:?}"
+    );
+    let count = |id| used.iter().filter(|used| **used == id).count();
+    assert_eq!((count(MARK_OF_PAIN), count(WHIRLWIND_ATTACK)), (2, 1));
+    let first = |id| when_used(&sim, id)[0];
+    // Hundred Blades, and Soldier's Defense after the second Mark of Pain
+    assert!(first(381) < when_used(&sim, MARK_OF_PAIN)[1]);
+    assert!(when_used(&sim, MARK_OF_PAIN)[1] < first(1699));
+    assert!(first(1699) < first(WHIRLWIND_ATTACK));
+    assert_eq!(answered(&sim, 0x84), 1);
+}
+
+#[test]
+fn raptors_leaves_out_the_blessing_once_the_title_is_complete() {
+    let sim = play_farm("raptors", raptors().title(ASURA, 160_000));
+    assert_eq!((is_dead(&sim), answered(&sim, 0x84)), (13, 0));
+}
+
+#[test]
+fn raptors_fails_when_there_are_none_or_too_many_survive() {
+    // Up to ten are not worth a strike, and more than four survivors are a failure
+    for (count, why) in [(0, "there are no raptors"), (4, "9 raptors survived")] {
+        let sim = raptors_with(count).start();
+        let run = play_on(&bot("raptors"), &sim);
+        assert!(run.error().contains(why), "{}", run.error());
+        assert_eq!(map_of(&sim), RATA_SUM);
+    }
+}
+
+#[test]
+fn raptors_ends_well_when_it_is_interrupted() {
+    ends_well_whenever("raptors", RATA_SUM, raptors);
+}
+
+// Feathers
+
+const SEITUNG_HARBOR: MapId = MapId(250);
+
+/// Four groups of sensali near places where the bot goes, one of them casters, and a yeti that minds its own business.
+fn sensali_with(damage: u32) -> Scenario {
+    let area = Area {
+        outpost: (SEITUNG_HARBOR, at(16_500., 11_500.)),
+        out: at(16_800., 17_550.),
+        area: (MapId(196), at(10_300., -13_000.)),
+        back: at(10_970., -13_360.),
+    };
+    let sensali = |x, y, model| {
+        let sensali = Foe::at(x, y).model(ModelId(model)).damage(2);
+        sensali.drops(Stuff::gold(10))
+    };
+    area.scenario(|map| {
+        map.group(3, sensali(0., -5_000., 3995))
+            .group(2, sensali(-7_000., -2_500., 3997).reach(range::SPELLCAST))
+            .group(3, sensali(-10_000., -9_000., 3999))
+            .group(3, sensali(-14_500., -2_500., 3995))
+            .foe(sensali(-9_500., 2_500., 1).notices(-1.))
+    })
+    .player(dervish(damage))
+    // Mystic Regeneration, Eremite's Attack
+    .knows(at_once(1516).recharge(ms(12_000)))
+    .knows(
+        SimSkill::damage(EREMITES_ATTACK, 100)
+            .around(range::AREA)
+            .range(range::ADJACENT),
+    )
+}
+
+fn sensali() -> Scenario {
+    sensali_with(100)
+}
+
+#[test]
+fn feathers_kills_every_group_of_sensali_but_nobody_else() {
+    let sim = play_farm("feathers", sensali());
+    assert_eq!(map_of(&sim), SEITUNG_HARBOR);
+    let gold = sim.world(|world| world.gold().carried);
+    assert_eq!((is_dead(&sim), gold), (11, 110));
+    // One strike for each group
+    assert_eq!(when_used(&sim, EREMITES_ATTACK).len(), 4);
+    let regenerated = when_used(&sim, 1516);
+    for pair in regenerated.windows(2) {
+        assert!(pair[1] - pair[0] > ms(24_000), "{regenerated:?}");
+    }
+}
+
+#[test]
+fn feathers_goes_on_when_some_sensali_do_not_die() {
+    let sim = sensali_with(1).start();
+    let run = play_on(&bot("feathers"), &sim);
+    let warnings = run.messages(Level::Warning);
+    let given_up = "Some sensali still live, but the time is over";
+    assert!(warnings.contains(&given_up), "{warnings:?}");
+    assert_eq!(map_of(&sim), SEITUNG_HARBOR);
+}
+
+#[test]
+fn feathers_ends_well_when_it_is_interrupted() {
+    ends_well_whenever("feathers", SEITUNG_HARBOR, sensali);
+}
+
+// Cathedral of Flames
+
+const DOOMLORE_SHRINE: MapId = MapId(648);
+const CATHEDRAL_OF_FLAMES: MapId = MapId(560);
+// GWA2_ID_Quests.au3: ID_QUEST_TEMPLE_OF_THE_DAMNED
+const TEMPLE_OF_THE_DAMNED: QuestId = QuestId(801);
+const GRENTHS_AURA: u32 = 2013;
+const VOW_OF_SILENCE: u32 = 1517;
+const CRIPPLING_VICTORY: u32 = 2147;
+const REAP_IMPURITIES: u32 = 1486;
+
+/// The player begins `far` from Gron. He only lets those in who have the quest.
+fn undead_with(primary: Profession, far: f32, count: u32) -> Scenario {
+    let gron = Npc::at(-19_150., 17_950.)
+        .answer(DialogId(0x83_2101), |world| {
+            world.take_quest(TEMPLE_OF_THE_DAMNED);
+        })
+        .answer(DialogId(0x88), |world| {
+            if world.quests().contains(&TEMPLE_OF_THE_DAMNED) {
+                world.change_map(CATHEDRAL_OF_FLAMES);
+            }
+        });
+    let town = Map::outpost(DOOMLORE_SHRINE, at(-19_166. + far, 17_980.)).npc(gron);
+    let undead = Foe::at(-14_600., -8_950.)
+        .model(ModelId(7075))
+        .health(900)
+        .damage(2)
+        .drops(Stuff::gold(10));
+    let cathedral = Map::explorable(CATHEDRAL_OF_FLAMES, at(-18_800., -8_400.))
+        .exit(
+            at(-19_300., -8_250.),
+            DOOMLORE_SHRINE,
+            at(-19_000., 17_700.),
+        )
+        .npc(Npc::at(-18_250., -8_595.))
+        .group(count, undead);
+    let player = Character::new()
+        .professions(primary, None)
+        .health(3_000)
+        .energy(500)
+        .damage(60);
+    let attack = |id, adrenaline| {
+        let attack = SimSkill::damage(id, 100).adrenaline(adrenaline);
+        attack.around(range::NEARBY).range(range::ADJACENT)
+    };
+    Scenario::new(town)
+        .map(cathedral)
+        .player(player)
+        .knows(attack(CRIPPLING_VICTORY, 150))
+        .knows(attack(REAP_IMPURITIES, 120))
+        .knows(upkept(GRENTHS_AURA, 10, 8))
+        .knows(upkept(VOW_OF_SILENCE, 12, 9))
+        .knows(upkept(SHADOW_FORM, 21, 15))
+        .knows(at_once(DEADLY_PARADOX).recharge(ms(10_000)))
+        .knows(upkept(SHROUD_OF_DISTRESS, 30, 20))
+}
+
+fn undead_and_dervish() -> Scenario {
+    undead_with(Profession::Dervish, 500., 6)
+}
+
+fn arrivals(sim: &Sim, map: MapId) -> usize {
+    let is_it = |entry: &&Entry| entry.what == Happened::Arrived(map);
+    sim.log().iter().filter(is_it).count()
+}
+
+/// The two attacks come in turns, and Crippling Victory is the first.
+fn check_turns(sim: &Sim) {
+    let attacks = used(sim).into_iter();
+    let attacks: Vec<_> = attacks
+        .filter(|id| [CRIPPLING_VICTORY, REAP_IMPURITIES].contains(id))
+        .collect();
+    assert!(attacks.len() >= 3, "{attacks:?}");
+    for pair in attacks.chunks(2) {
+        assert_eq!(pair, &[CRIPPLING_VICTORY, REAP_IMPURITIES][..pair.len()]);
+    }
+}
+
+#[test]
+fn undead_are_killed_by_a_dervish_under_vow_of_silence() {
+    let sim = play_farm("cathedral_of_flames", undead_and_dervish());
+    assert_eq!(map_of(&sim), DOOMLORE_SHRINE);
+    let gold = sim.world(|world| world.gold().carried);
+    assert_eq!((is_dead(&sim), gold), (6, 60));
+    // It began beside Gron, so it went in only once. The blessing is one answer
+    assert_eq!(arrivals(&sim, CATHEDRAL_OF_FLAMES), 1);
+    assert_eq!(answered(&sim, 0x84), 1);
+    check_turns(&sim);
+
+    // Grenth's Aura right before each vow, and both again every 10 s
+    let (auras, vows) = (
+        when_used(&sim, GRENTHS_AURA),
+        when_used(&sim, VOW_OF_SILENCE),
+    );
+    assert!(vows.len() >= 2 && auras.len() == vows.len(), "{vows:?}");
+    for pair in vows.windows(2) {
+        let pause = pair[1] - pair[0];
+        assert!(pause >= ms(10_000) && pause < ms(13_000), "{vows:?}");
+    }
+    assert!(auras.iter().zip(&vows).all(|(aura, vow)| aura < vow));
+}
+
+#[test]
+fn cathedral_of_flames_begins_beside_gron_after_the_first_run() {
+    let far = undead_with(Profession::Dervish, 3_000., 6)
+        .at(ms(0), |world| world.take_quest(TEMPLE_OF_THE_DAMNED));
+    let sim = play_farm("cathedral_of_flames", far);
+    assert_eq!(arrivals(&sim, CATHEDRAL_OF_FLAMES), 2);
+    // The quest was there already
+    assert_eq!((answered(&sim, 0x83_2103), is_dead(&sim)), (0, 6));
+}
+
+#[test]
+fn undead_are_killed_by_an_assassin_under_shadow_form() {
+    let assassin = undead_with(Profession::Assassin, 500., 12);
+    let sim = play_farm("cathedral_of_flames", assassin);
+    assert_eq!(is_dead(&sim), 12);
+    check_turns(&sim);
+    let forms = when_used(&sim, SHADOW_FORM);
+    assert!(forms.len() >= 2, "{forms:?}");
+    for pair in forms.windows(2) {
+        assert!(pair[1] - pair[0] < ms(21_000), "{forms:?}");
+    }
+    assert_eq!(when_used(&sim, DEADLY_PARADOX).len(), forms.len());
+}
+
+#[test]
+fn cathedral_of_flames_fails_without_undead() {
+    let sim = undead_with(Profession::Dervish, 500., 0).start();
+    let run = play_on(&bot("cathedral_of_flames"), &sim);
+    assert!(run.error().contains("there are no undead"));
+    assert_eq!(map_of(&sim), DOOMLORE_SHRINE);
+}
+
+#[test]
+fn cathedral_of_flames_ends_well_when_it_is_interrupted() {
+    ends_well_whenever("cathedral_of_flames", DOOMLORE_SHRINE, undead_and_dervish);
 }

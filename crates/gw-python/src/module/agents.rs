@@ -129,6 +129,12 @@ impl Agent {
         self.0.is_boss()
     }
 
+    /// It is attacking, or ready to. A foe does so once it has noticed somebody.
+    #[getter]
+    fn is_fighting(&self) -> bool {
+        self.0.is_fighting()
+    }
+
     #[getter]
     fn is_spirit(&self) -> bool {
         self.0.is_spirit()

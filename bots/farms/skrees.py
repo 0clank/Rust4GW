@@ -147,6 +147,8 @@ def go_on_to(spot):
         keep_up()
         gw.move.start(spot)
         gw.sleep(0.25)
+        if me.health < 0.4:
+            gw.move.unstick()
         if tries == 12:
             gw.skills.use_skill(HEART_OF_SHADOW)
         gw.agents.check_alive()

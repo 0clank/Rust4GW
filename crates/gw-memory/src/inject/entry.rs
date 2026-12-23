@@ -195,6 +195,8 @@ impl Entry {
             Command::ReturnToOutpost => packet(0x4, PARTY_RETURN_TO_OUTPOST, &[]),
             // Utils.au3: Resign
             Command::Resign => chat("/resign"),
+            // Utils.au3: CheckAndSendStuckCommand
+            Command::Stuck => chat("/stuck"),
             // GWA2.au3: AddHero
             Command::AddHero(id) => packet(0x8, HERO_ADD, &[id.0]),
             // GWA2.au3: KickHero

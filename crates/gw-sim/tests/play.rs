@@ -141,6 +141,22 @@ fn a_blocked_player_gets_free_by_going_elsewhere_first() -> Result<()> {
 }
 
 #[test]
+fn stuck_frees_a_blocked_player_but_not_from_a_real_obstacle() -> Result<()> {
+    let real = field().obstacle(at(500.0, 0.0), 200.0);
+    for (map, end) in [(field(), 1_000.0), (real, 300.0)] {
+        let sim = Scenario::new(map).start();
+        let session = play(&sim);
+        sim.world(|world| world.block_player());
+        session.send(Command::Stuck)?;
+        session.sleep(ms(100))?;
+        session.send(walk(1_000.0, 0.0))?;
+        session.sleep(ms(5_000))?;
+        assert_near(session.player()?.position, end, 0.0);
+    }
+    Ok(())
+}
+
+#[test]
 fn an_attacked_foe_dies_lies_there_and_is_counted() -> Result<()> {
     // 3 hits of 30 kill the first foe. The second is too far away to notice
     let map = field()

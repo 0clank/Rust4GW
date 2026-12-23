@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use gw_core::{
     ActiveEffect, Agent, AgentId, Bag, BagIndex, Build, Command, DialogWindow, Error, Factions,
     Game, Gold, HeroIndex, Item, MapId, MapState, Member, ModelId, Party, Quest, Quote, Result,
-    Skill, SkillId, Skillbar, Vanquish, Walkable, WalkableMark,
+    Skill, SkillId, Skillbar, TitleId, Vanquish, Walkable, WalkableMark,
 };
 use gw_memory::inject::{
     CodeMemory, DialogHook, DialogMessages, Entry, Hook, HookAddresses, InjectError,
@@ -234,6 +234,10 @@ impl<M: CodeMemory> Game for GameClient<M> {
 
     fn factions(&self) -> Result<Factions> {
         self.read_factions()
+    }
+
+    fn title_points(&self, title: TitleId) -> Result<u32> {
+        self.read_title_points(title)
     }
 
     fn walkable(&self) -> Result<Walkable> {
