@@ -44,6 +44,16 @@ impl Game {
         address
     }
 
+    /// Where a text is, after adding it if it is not there yet.
+    fn text_address(&mut self, text: &str) -> u32 {
+        let wanted = [text.as_bytes(), &[0]].concat();
+        let mut places = self.constants.windows(wanted.len());
+        match places.position(|bytes| bytes == wanted) {
+            Some(offset) => CONSTANTS + offset as u32,
+            None => self.text(text),
+        }
+    }
+
     /// Puts a pattern into the code, with another value wherever anything is allowed.
     fn plant(&mut self, name: &str, address: u32) {
         let pattern = PATTERNS.iter().find(|p| p.name == name).unwrap();
@@ -282,6 +292,29 @@ fn a_function_begins_at_the_nearest_start_before() {
         commands.validate_async_decode_str.get(),
         Ok(assertion - 0x40)
     );
+}
+
+/// Seen in Gw.exe: other functions of the same file check their text too, and come first. Calling one of them instead crashed
+/// the game when an NPC opened a dialog.
+#[test]
+fn the_decoder_is_not_another_function_that_checks_its_text() {
+    let mut game = complete_game(&[]);
+    let file = game.text_address(r"P:\Code\Engine\Text\TextApi.cpp");
+    let coded_string = game.text_address("codedString");
+    let check = [
+        &[0xBA][..],
+        &file.to_le_bytes(),
+        &[0xB9],
+        &coded_string.to_le_bytes(),
+    ]
+    .concat();
+    game.put(CODE + 0x300, &[0x55, 0x8B, 0xEC]);
+    game.put(CODE + 0x340, &check);
+    let decoder = place_of("ValidateAsyncDecodeStr") - 0x40;
+    game.put(decoder + 0x10, &check);
+
+    let commands = game.scan().commands;
+    assert_eq!(commands.validate_async_decode_str.get(), Ok(decoder));
 }
 
 #[test]

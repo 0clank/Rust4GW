@@ -118,10 +118,12 @@ pub(super) const PATTERNS: &[Pattern] = &[
     bytes("LoadFinished", "2BD9C1E303", 0xA0),
     bytes("Trader", "8D4DFC51576A5650", -0x3C),
     bytes("TradePartner", "6A008D45F8C745F801000000", -0xC),
+    // Not as in the original, which looks for "codedString": three functions check that, and the first one is another
+    // function, which crashes the game. Only the right one also checks "resultFunc"
     assertion(
         "ValidateAsyncDecodeStr",
         r"P:\Code\Engine\Text\TextApi.cpp",
-        "codedString",
+        "resultFunc",
     ),
     bytes("ChatLog", "8B4508837D0C07", -0x20),
 ];
