@@ -32,6 +32,7 @@ pub(super) fn shown_bags(bags: &[SimBag]) -> Vec<Bag> {
         let mut bag = Bag {
             index: *index,
             id: bag_id(*index),
+            size: slots.len(),
             free: Vec::new(),
             items: Vec::new(),
         };
