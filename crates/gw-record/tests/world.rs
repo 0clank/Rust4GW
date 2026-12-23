@@ -884,6 +884,11 @@ fn the_first_ground_of_a_map_stays() {
             .exits
             .is_empty()
     );
+
+    // The user deletes the files when they were read
+    fs::remove_dir_all(&folder).unwrap();
+    home.add(4, ARRIVED);
+    assert!(home.sql(most).ends_with("\n800"));
 }
 
 /// As recorded in the game: while the next map loads, its number is there already, but still with everybody of the last one.
