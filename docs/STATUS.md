@@ -45,6 +45,13 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 | P18 Varajar Berserkers, Warden, Focus of Hanaku | merged, not tried in the game | `main` | |
 | P19 Bukdek Byway, NF Q8, Pongmei with an assassin, Barbarous Shore (two), Rhea's Crater | merged, not tried in the game | `main` | |
 | P20 Wajjun Bazaar, Voltaic Spear Farm with a tank, Am Fah 600 | merged, not tried in the game | `main` | |
+| P21 Enter a challenge, end an enchantment (injected code version 5) | merged, not tried in the game | `main` | |
+| P22 Feathers with an assassin (two), Brightclaw, Wingstorm | merged, not tried in the game | `main` | |
+| P23 Underworld Pantheon, Tower of Courage, Chamber Traps, Plains Trainer | merged, not tried in the game | `main` | |
+| P24 Kilroy, Glint's Challenge, Ministerial Commendations with an assassin | running | | |
+| P25 Outcast Halcyon | running | | |
+| P26 Zodiac, The Four Horsemen, enchantments in Am Fah | running | | |
+| P27 Elite Tomes, Conset Buyer, Title Tour | open | | |
 | P1 Python module, farm Minotaurs | merged, not tried in the game or on Windows | `main` | |
 
 ## Gates
@@ -310,6 +317,12 @@ For phase 4:
 - The user's own chest runs: whether the builds survive, whether the chest of Bukdek Byway is at its place after entering twice, and
   in Rhea's Crater whether the player comes back at the shrine while the heroes still live. The same question for Am Fah.
 - Voltaic Spear Farm with a tank: the ID of the wing of Thommis. This original says 620, that of Voltaic 577, so one is wrong.
+- P21: whether the challenge starts with the number 0 and how long loading takes, and which target Recall has in the list of
+  maintained enchantments (`gw.skills.maintained()` shows it). Guild Wars has to be restarted once before this version.
+- P22: whether the four builds survive, whether models 2038 (Brightclaw) and 3714 (Wingstorm) are right, whether 2.5 seconds
+  are enough for the pull with the bow, and whether the heroes clear both groups of Wingstorm within 95 seconds.
+- P23: whether the builds survive, copies made by Echo, and whether the targets on the isle count as foes. The Plains Trainer
+  calls model 2376 Banished Dream Rider, `GWA2_ID.au3` gives that name to 2377: the order of killing may be wrong.
 - Known and open: `farm::use_object` waits for a revival when the player dies far away from the object, though it promises an error.
   Shards of Orr gets around it. Froggy's door could be affected.
 - **Talking in campaign runs crashed the game** (2026-12-23), because the scan found the wrong function for the text of dialogs.

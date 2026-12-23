@@ -1,0 +1,22 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "UW Chamber Traps",
+	"category": "Farms",
+	"description": "Kills two groups of Aatxes in the first room of the Underworld with traps, alone, for ectoplasm. Nothing in the original says that it was proven to work. Needs a rune with 3 in Wilderness Survival on the head and one with 3 in Expertise, so that you have 16 in Wilderness Survival and 15 in Expertise. Take a staff with 20 energy, Radiant insignias on all armor and a rune of Attunement: 55 energy in all.\n\nGetting in: without a scroll, the bot only starts in the Pantheon bonus week, one week out of nine, when it is free. In all other weeks it would cost 1 platinum, so it refuses to start and nothing is spent. If the game takes 1 platinum all the same, the bot stops at once and does not repeat.\n\nThe variants with a scroll work in every week. EACH RUN USES UP ONE Passage Scroll to the Underworld, out of your bags or your storage chest.\n\nBegins in the Temple of the Ages. If you cannot travel there, choose a variant from the Chantry of Secrets.",
+	"duration": 5,
+	"max_duration": 10,
+	"free_slots": 5,
+	"start": "TEMPLE_OF_THE_AGES",
+	"mode": "normal",
+	"player": [
+		{"profession": "ranger", "build": "OgUTMmLj5Z4uEUCJHlzyR4E3AA", "weapon_set": 3, "equipment": "A staff in weapon set 3"}
+	],
+	"party": {"team": "none"},
+	"variants": [
+		{"name": "From the Chantry of Secrets", "start": "CHANTRY_OF_SECRETS"},
+		{"name": "With a scroll", "script": "uw_chamber_traps_scroll.py"},
+		{"name": "With a scroll, from the Chantry of Secrets", "start": "CHANTRY_OF_SECRETS", "script": "uw_chamber_traps_scroll.py"}
+	],
+	"script": "uw_chamber_traps.py"
+}

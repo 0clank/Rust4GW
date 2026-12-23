@@ -187,3 +187,12 @@ Decisions by Claude can be changed by the user at any time.
 | 172 | 2026-12-23 | Enchantments on others that cost energy all the time are switched off | It cannot be seen who has them, so they would be given again and again | Claude |
 | 173 | 2026-12-23 | Rules for skills of the necromancer whose wiki page could not be read are from memory | They can be corrected in the JSON. The file says so | Claude |
 | 174 | 2026-12-23 | Whoever is dead is revived, by the player or the heroes. When no foe is near, the player goes back to the dead for that, up to 2500 away, and waits at most 30 seconds for the next to be revived | Asked for by the user. The numbers are by Claude: a hero without energy must not stop the bot | User |
+| 175 | 2026-12-23 | All 16 bot files that were still open are ported, also those that their authors never finished. Their descriptions say so | The user wants all of them, and may remove some later | User |
+| 176 | 2026-12-23 | The injected code has version 5, with a command that enters a challenge. Its second number is always 0 | The original leaves whatever an earlier command wrote there, and never sets it | Claude |
+| 177 | 2026-12-23 | Entering a challenge is sent once, not again | It is not known what a second one does while the first is pending, and Zodiac pays a scroll per run | Claude |
+| 178 | 2026-12-23 | `gw.skills.drop_enchantment` looks whether the enchantment is gone, and tries three times | The original never looks | Claude |
+| 179 | 2026-12-23 | Pantheon farms have a variant with a scroll | The original refuses outside of a Pantheon week, but inside it makes no difference | Claude |
+| 180 | 2026-12-23 | The Plains Trainer plays on the Isle of the Nameless by default, the Underworld is a variant | The isle is free and can be tried at any time. The original has both, switched to the Underworld | Claude |
+| 181 | 2026-12-23 | Tower of Courage fails when there are no rangers, and both Feathers with an assassin when there are no sensali | As decision 155 | Claude |
+| 182 | 2026-12-23 | Only model 2038 counts as Brightclaw | The original falls back to the nearest foe and may call that a success | Claude |
+| 183 | 2026-12-23 | Feathers with an assassin stops resting when sensali come close | The original rests on for up to 30 seconds while being hit | Claude |
