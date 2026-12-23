@@ -39,8 +39,6 @@ LIMIT = 30
 
 
 def run(gw):
-    if len(gw.party.heroes()) < 2:
-        raise gw.Error("this farm needs Koss and Tahlkora")
     gw.travel.leave_outpost(WAY_OUT, "THE_FLOODPLAIN_OF_MAHNKELON", WAY_BACK)
     gw.step(1, 4, "First group")
     get_faster()
