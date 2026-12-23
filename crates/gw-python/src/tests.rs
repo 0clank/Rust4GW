@@ -10,7 +10,8 @@ use std::{env, fs, process};
 
 use gw_api::travel::Districts;
 use gw_core::*;
-use gw_json::Allowed;
+use gw_json::setup::LOOT_FILE;
+use gw_json::{Allowed, ItemChoices};
 use gw_python::lines::{PATIENCE, Played, Said, Start};
 use gw_sim::*;
 
@@ -118,6 +119,10 @@ impl Run {
 }
 
 fn play_with(bot: &Path, sim: &Sim, control: Control) -> Run {
+    play_variant(bot, None, sim, control)
+}
+
+fn play_variant(bot: &Path, variant: Option<&str>, sim: &Sim, control: Control) -> Run {
     let _turn = one_at_a_time();
     // A script without end fails instead of running for ever
     sim.world(|world| world.after(ms(3 * 3_600_000), |world| world.close_client()));
@@ -129,6 +134,9 @@ fn play_with(bot: &Path, sim: &Sim, control: Control) -> Run {
         mode: Difficulty::Normal,
         conf: bot.with_file_name("conf"),
         allowed: Allowed::default(),
+        items: ItemChoices::default(),
+        loot_file: LOOT_FILE.into(),
+        variant: variant.map(str::to_owned),
         is_taken_over: false,
         patience: PATIENCE,
     };
@@ -219,6 +227,25 @@ fn the_farm_fails_when_the_party_is_wiped() {
 // Before the script
 
 #[test]
+fn a_variant_can_have_a_script_of_its_own() {
+    let folder = Folder::new();
+    folder.write(
+        "other.py",
+        "def run(gw):\n    print('other', gw.party.is_hard_mode())\n",
+    );
+    let variants = r#", "variants": [{"name": "Other", "mode": "hard", "script": "other.py"}]"#;
+    let bot = folder.bot_with(variants, "def run(gw):\n    print('first')\n");
+    let sim = scenario(field()).start();
+    for (variant, said) in [(None, "first"), (Some("Other"), "other True")] {
+        let run = play_variant(&bot, variant, &sim, Control::new());
+        assert_eq!(run.result, Ok(()));
+        assert!(run.messages(Level::Info).contains(&said), "{:?}", run.said);
+    }
+    let run = play_variant(&bot, Some("Gone"), &sim, Control::new());
+    assert_eq!(run.error(), "the bot file cannot be played");
+}
+
+#[test]
 fn travels_and_sets_the_mode_before_the_script_and_goes_back_after_it() {
     let folder = Folder::new();
     let script =
@@ -244,21 +271,6 @@ fn travels_and_sets_the_mode_before_the_script_and_goes_back_after_it() {
         visits[1..],
         [&arrived(GATE), &arrived(FIELD), &arrived(GATE)]
     );
-}
-
-#[test]
-fn a_file_with_parts_that_are_not_built_yet_is_refused() {
-    let folder = Folder::new();
-    let bot = folder.bot_with(r#", "variants": [{"name": "Other"}]"#, "def run(gw): pass");
-    let sim = scenario(field()).start();
-    let run = play_on(&bot, &sim);
-    assert_eq!(run.error(), "the bot file cannot be played");
-    let errors = run.messages(Level::Error);
-    assert!(
-        errors.len() == 1 && errors[0].contains("variants"),
-        "{errors:?}"
-    );
-    assert_eq!(sim.commands(), []);
 }
 
 // GWA2_ID_Items.au3 and GWA2_ID_Skills.au3

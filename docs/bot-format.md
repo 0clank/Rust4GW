@@ -49,7 +49,7 @@ A bot file never holds personal choices, so it can be shared. The user settings 
 | `description` | no | Advice for the user |
 | `duration` | yes | Average minutes for a run. Also used to notice a stuck run |
 | `max_duration` | no | Minutes before the run is given up. Default: twice `duration` |
-| `free_slots` | no | Empty inventory slots needed to start. Default: 5 |
+| `free_slots` | no | Empty inventory slots needed to start. Default: 5. With fewer, the bags are cleared first, as far as the user permits it. `0`: the bags are left alone |
 
 ### Before the run
 
@@ -126,6 +126,9 @@ Any action can set these for itself.
 
 Changes to a few fields, shown as a choice in the window. Today, Gemstones has 12 entries and SoO 8, mostly for
 "no builds" or for the consumables used. "No builds" needs no variant any more: that is the team setting `"keep"`.
+
+Fields inside of others are changed one by one, and lists are replaced as a whole. `format`, `version`, `category` and `variants`
+cannot be changed. The window remembers the choice for each bot.
 
 ```json
 "variants": [

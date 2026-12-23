@@ -7,6 +7,7 @@ mod bots;
 mod hub;
 mod log;
 mod player;
+mod runlog;
 mod settings;
 mod style;
 #[cfg(test)]

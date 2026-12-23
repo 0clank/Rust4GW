@@ -2108,6 +2108,7 @@ dependencies = [
  "gw-core",
  "gw-data",
  "gw-sim",
+ "serde",
 ]
 
 [[package]]

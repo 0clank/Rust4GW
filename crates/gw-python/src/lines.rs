@@ -14,7 +14,8 @@ use std::time::Duration;
 
 use gw_api::travel::Districts;
 use gw_core::{ClientId, DialogId, Difficulty, District, Error, Event, Level, Result};
-use gw_json::{Allowed, Choices};
+use gw_json::setup::LOOT_FILE;
+use gw_json::{Allowed, Choices, ItemChoices};
 use serde::{Deserialize, Serialize};
 
 /// From the window to the program.
@@ -46,6 +47,14 @@ pub struct Start {
     pub conf: PathBuf,
     #[serde(default)]
     pub allowed: Allowed,
+    /// What may be done with the items in the bags.
+    #[serde(default)]
+    pub items: ItemChoices,
+    /// The name of the file with the loot settings in `conf`.
+    #[serde(default = "loot_file")]
+    pub loot_file: String,
+    #[serde(default)]
+    pub variant: Option<String>,
     /// The user plays already.
     #[serde(default)]
     pub is_taken_over: bool,
@@ -71,10 +80,28 @@ impl Start {
             mode: choices.mode,
             conf,
             allowed: choices.allowed,
+            items: choices.items,
+            loot_file: choices.loot_file.clone(),
+            variant: choices.variant.clone(),
             is_taken_over: false,
             patience: PATIENCE,
         }
     }
+
+    /// The choices of the user as they were sent, still without the files in `conf`.
+    pub fn choices(&self) -> Choices {
+        Choices {
+            allowed: self.allowed,
+            items: self.items,
+            loot_file: self.loot_file.clone(),
+            variant: self.variant.clone(),
+            ..Choices::new(self.districts, self.mode)
+        }
+    }
+}
+
+fn loot_file() -> String {
+    LOOT_FILE.to_owned()
 }
 
 fn patience() -> Duration {
@@ -285,11 +312,19 @@ mod tests {
                 summoning_stone: true,
                 ..Allowed::default()
             },
+            items: ItemChoices {
+                sort: true,
+                bags: 3,
+                ..ItemChoices::default()
+            },
+            loot_file: "Mine".into(),
+            variant: Some("Süß".into()),
             ..Choices::new(Districts::One(District::Polish), Difficulty::Hard)
         };
         let bot = "a b/ü.json".into();
         let mut start = Start::new(bot, Played::Real, ClientId(77), "conf".into(), &choices);
         start.is_taken_over = true;
+        assert_eq!(start.choices(), choices);
         let told = Told::Start(start);
         assert_eq!(there_and_back(&told), told);
     }
@@ -344,7 +379,8 @@ mod tests {
     fn the_lines_look_as_described() {
         let line = r#"{"do":"start","bot":"x.json","game":"simulated","client":1,"districts":"any","mode":"normal","conf":"conf"}"#;
         let told: Told = serde_json::from_str(line).unwrap();
-        assert!(matches!(told, Told::Start(start) if start.game == Played::Simulated));
+        assert!(matches!(told, Told::Start(start)
+            if start.game == Played::Simulated && !start.items.permitted.is_anything()));
         let ended = Said::Ended(End::Stopped);
         let line = serde_json::to_string(&ended).unwrap();
         assert_eq!(line, r#"{"say":"ended","how":"stopped"}"#);
