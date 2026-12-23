@@ -71,7 +71,7 @@ impl Home {
         fs::create_dir_all(self.0.join("world")).unwrap();
         fs::copy(ours, self.0.join("world/world.db")).unwrap();
         self.change(
-            "DELETE FROM visit; DELETE FROM spawn; DELETE FROM seen_foe; DELETE FROM npc; DELETE FROM npc_visit;",
+            "DELETE FROM visit; DELETE FROM spawn_group; DELETE FROM seen_foe; DELETE FROM npc; DELETE FROM npc_visit;",
         );
         self
     }
@@ -283,8 +283,7 @@ fn a_look_at_what_would_change_changes_nothing() {
         (would.visits, would.new_groups, would.left_out.len()),
         (1, 1, 1)
     );
-    let line =
-        "Wajjun Bazaar (239): 1 more visits, before 1 foes in 1 groups, then 2 foes in 2 groups";
+    let line = "Wajjun Bazaar (239): before 1 foes in 1 groups from 1 visits, then 2 foes in 2 groups from 2 visits";
     assert_eq!(would.maps, [line]);
     assert_eq!((fs::read(&file).unwrap(), fs::read(&logs).unwrap()), before);
 
@@ -315,6 +314,50 @@ fn two_halves_of_a_group_are_not_counted_twice() {
     // More than it ever had: another one beside it
     home.add(4, &stand(&[1_000, 1_300, 1_700, 2_000, 2_700]));
     assert_eq!(groups(), [(4, 4, 4), (1, 1, 1)]);
+}
+
+#[test]
+fn a_part_that_stands_far_from_the_middle_of_its_group_is_no_new_group() {
+    let home = Home::new("part");
+    let stand = |places: &[i32]| {
+        let line =
+            |(agent, x): (usize, &i32)| foe(0, 10 + agent as u32, 5, &format!(r#""x":{x},"y":0"#));
+        ARRIVED.to_owned() + &places.iter().enumerate().map(line).collect::<String>()
+    };
+    // The middle is at 2000. Then the first two have walked on, to 900 on average
+    home.add(1, &stand(&[1_000, 1_500, 2_000, 2_500, 3_000]));
+    home.add(2, &stand(&[800, 1_000, 2_000, 2_500, 3_000]));
+    let map = home.map();
+    assert_eq!(map.groups.len(), 1);
+    assert_eq!(map.groups[0].sizes, BTreeMap::from([(5, 2)]));
+}
+
+#[test]
+fn a_patrol_that_is_met_at_the_other_end_of_its_way_is_the_same() {
+    let home = Home::new("ends");
+    let walks = |model: u32, from: i32, to: i32| {
+        let step = (to - from) / 4;
+        let line = |second: i32| {
+            let (t, x) = (1_000 * second, from + step * second);
+            format!(r#"{{"t":{t},"is":"places","all":[{{"a":7,"x":{x},"y":0,"hp":100,"v":130}}]}}"#)
+                + "\n"
+        };
+        let first = foe(0, 7, model, &format!(r#""x":{from},"y":0,"v":130"#));
+        ARRIVED.to_owned() + &first + &(1..5).map(line).collect::<String>()
+    };
+    home.add(1, &walks(5, 1_000, 2_200));
+    home.add(2, &walks(5, 3_400, 2_200));
+    let groups = || {
+        home.map()
+            .groups
+            .iter()
+            .map(|it| it.seen)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(groups(), [2]);
+    // Another one that only comes by
+    home.add(3, &walks(6, 3_400, 2_200));
+    assert_eq!(groups(), [2, 1]);
 }
 
 #[test]

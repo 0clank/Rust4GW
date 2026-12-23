@@ -626,22 +626,21 @@ impl World {
         let foes = |map: Option<&MapSeen>| {
             let groups = map.map_or(&[][..], |map| &map.groups);
             let foes: usize = groups.iter().map(|group| group.foes.len()).sum();
-            format!("{foes} foes in {} groups", groups.len())
+            let visits = map.map_or(0, |map| map.visits.len());
+            format!(
+                "{foes} foes in {} groups from {visits} visits",
+                groups.len()
+            )
         };
         for (id, map) in &self.maps {
             let ground = self.new_ground.contains(id);
             if !ground && !self.changed_maps.contains(id) {
                 continue;
             }
-            let before = self.before.get(id);
-            let visits = map.visits.len()
-                - before
-                    .map_or(0, |map| map.visits.len())
-                    .min(map.visits.len());
             added.maps.push(format!(
-                "{} ({id}): {visits} more visits, before {}, then {}{}",
+                "{} ({id}): before {}, then {}{}",
                 map.name.as_deref().unwrap_or("?"),
-                foes(before),
+                foes(self.before.get(id)),
                 foes(Some(map)),
                 if ground { ", new ground" } else { "" }
             ));
