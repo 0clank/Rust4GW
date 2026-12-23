@@ -11,7 +11,7 @@ use gw_engine::Ended;
 
 use super::party::PartyPlan;
 use super::stage::{Stage, StepStage, Supplies};
-use super::{map_name, text};
+use super::{map_name, step_name};
 use crate::format::{Action, Step};
 
 // CampaignStory.au3: CAMPAIGN_STORY_ATTEMPTS
@@ -103,7 +103,7 @@ impl<'a> StepPlayer<'a> {
             session.report(Event::Step {
                 number: index + 1,
                 total: count,
-                name: text(action),
+                name: step_name(action),
             });
             let mut result = match self.stage.act(action) {
                 Ok(Ended::PartyWiped) => Err(Error::PartyWiped),
@@ -132,7 +132,7 @@ impl<'a> StepPlayer<'a> {
                     session.info("You took over during that action: doing it again");
                     continue;
                 }
-                let place = format!("action {} ({})", index + 1, text(action));
+                let place = format!("action {} ({})", index + 1, step_name(action));
                 if !action.optional {
                     return Err(Error::Failed(format!("{place} failed: {error}")));
                 }
