@@ -1,24 +1,43 @@
 //! What goes into a slot of the queue for each command.
 
-use gw_core::{AgentId, Command, HeroIndex, Position, Result};
+use gw_core::{AgentId, Command, HeroIndex, Member, Position, Result};
 
 use super::code::Handlers;
 
 // GWA2_Headers.au3
+const HERO_BEHAVIOR: u32 = 0x15;
+const HERO_SKILL_TOGGLE: u32 = 0x19;
 const HERO_FLAG_SINGLE: u32 = 0x1A;
+const HERO_ADD: u32 = 0x1E;
+const HERO_KICK: u32 = 0x1F;
 const CALL_TARGET: u32 = 0x23;
 const ACTION_ATTACK: u32 = 0x26;
 const ACTION_CANCEL: u32 = 0x28;
 const INTERACT_NPC: u32 = 0x39;
 const DIALOG_SEND: u32 = 0x3B;
+const PROFESSION_CHANGE: u32 = 0x41;
+const TITLE_DISPLAY: u32 = 0x58;
+const TITLE_HIDE: u32 = 0x59;
+const LOAD_SKILLBAR: u32 = 0x5D;
 const SEND_CHAT: u32 = 0x64;
 const SET_DIFFICULTY: u32 = 0x9B;
+const PARTY_LEAVE: u32 = 0xA2;
 const PARTY_RETURN_TO_OUTPOST: u32 = 0xA7;
 const MAP_TRAVEL: u32 = 0xB1;
 
 /// Coordinate of a flag that calls the hero back: infinity as a float.
 // GWA2.au3: CancelHero
 const NO_FLAG: u32 = 0x7F80_0000;
+
+/// Stands for all heroes when they are kicked.
+// GWA2.au3: KickAllHeroes
+const ALL_HEROES: u32 = 0x28;
+
+/// The action of weapon set 1 is one more.
+// GWA2.au3: ChangeWeaponSet
+const WEAPON_SETS: u32 = 0x80;
+// GWA2_Assembly.au3: CONTROL_TYPE_ACTIVATE
+const ACTIVATE: u32 = 0x20;
 
 /// Length of the text in a chat packet, in UTF-16 units.
 // GWA2.au3: SendChat
@@ -32,6 +51,9 @@ pub(super) enum Handler {
     UseSkill,
     ChangeTarget,
     MoveTo,
+    Action,
+    IncreaseAttribute,
+    DecreaseAttribute,
 }
 
 impl Handler {
@@ -42,6 +64,9 @@ impl Handler {
             Self::UseSkill => handlers.use_skill,
             Self::ChangeTarget => handlers.change_target,
             Self::MoveTo => handlers.move_to,
+            Self::Action => handlers.action,
+            Self::IncreaseAttribute => handlers.increase_attribute,
+            Self::DecreaseAttribute => handlers.decrease_attribute,
         }
     }
 }
@@ -61,9 +86,14 @@ impl Entry {
     /// `player` has to fail while there is no player, as while a map loads: the original does not move then.
     pub fn new(
         command: &Command,
-        player: impl FnOnce() -> Result<AgentId>,
-        hero: impl FnOnce(HeroIndex) -> Result<AgentId>,
+        player: impl Fn() -> Result<AgentId>,
+        hero: impl Fn(HeroIndex) -> Result<AgentId>,
     ) -> Result<Self> {
+        // GWA2.au3: GetHeroID, where 0 is the player
+        let member = |of| match of {
+            Member::Player => player(),
+            Member::Hero(index) => hero(index),
+        };
         Ok(match *command {
             // GWA2.au3: Move. MOVE_STRUCT has a third coordinate that is never set
             Command::Move(Position { x, y }) => {
@@ -113,6 +143,52 @@ impl Entry {
             Command::ReturnToOutpost => packet(0x4, PARTY_RETURN_TO_OUTPOST, &[]),
             // Utils.au3: Resign
             Command::Resign => chat("/resign"),
+            // GWA2.au3: AddHero
+            Command::AddHero(id) => packet(0x8, HERO_ADD, &[id.0]),
+            // GWA2.au3: KickHero
+            Command::KickHero(id) => packet(0x8, HERO_KICK, &[id.0]),
+            // GWA2.au3: KickAllHeroes
+            Command::KickAllHeroes => packet(0x8, HERO_KICK, &[ALL_HEROES]),
+            // GWA2.au3: LeaveParty, without kicking the heroes
+            Command::LeaveParty => packet(0x4, PARTY_LEAVE, &[]),
+            // GWA2.au3: SetHeroBehaviour
+            Command::SetHeroBehaviour {
+                hero: index,
+                behaviour,
+            } => packet(0xC, HERO_BEHAVIOR, &[hero(index)?.0, behaviour as u32]),
+            // GWA2.au3: ToggleHeroSkillSlot
+            Command::ToggleHeroSkill { hero: index, slot } => packet(
+                0xC,
+                HERO_SKILL_TOGGLE,
+                &[hero(index)?.0, slot.index() as u32],
+            ),
+            // GWA2.au3: LoadSkillBar
+            Command::LoadSkillbar { of, skills } => {
+                let mut values = vec![member(of)?.0, 8];
+                values.extend(skills.map(|skill| skill.map_or(0, |id| id.0)));
+                packet(0x2C, LOAD_SKILLBAR, &values)
+            }
+            // GWA2.au3: ChangeSecondProfession
+            Command::ChangeSecondProfession { of, to } => {
+                packet(0xC, PROFESSION_CHANGE, &[member(of)?.0, to as u32])
+            }
+            // GWA2.au3: IncreaseAttribute
+            Command::IncreaseAttribute { of, attribute } => {
+                Self::numbers(Handler::IncreaseAttribute, &[attribute.0, member(of)?.0])
+            }
+            // GWA2.au3: DecreaseAttribute
+            Command::DecreaseAttribute { of, attribute } => {
+                Self::numbers(Handler::DecreaseAttribute, &[attribute.0, member(of)?.0])
+            }
+            // GWA2.au3: SetDisplayedTitle
+            Command::ShowTitle(Some(title)) => packet(0x8, TITLE_DISPLAY, &[title.0]),
+            Command::ShowTitle(None) => packet(0x4, TITLE_HIDE, &[]),
+            // GWA2.au3: ChangeWeaponSet with GWA2_Assembly.au3: PerformAction
+            Command::ChangeWeaponSet(set) => {
+                player()?;
+                let action = WEAPON_SETS + u32::from(set.number());
+                Self::numbers(Handler::Action, &[action, ACTIVATE, 0])
+            }
         })
     }
 

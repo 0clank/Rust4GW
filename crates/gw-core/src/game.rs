@@ -3,8 +3,8 @@
 use std::time::Duration;
 
 use crate::{
-    Agent, AgentId, Command, MapId, Member, Party, Result, Session, Skill, SkillId, Skillbar,
-    Walkable, WalkableMark,
+    Agent, AgentId, Build, Command, MapId, Member, Party, Result, Session, Skill, SkillId,
+    Skillbar, Walkable, WalkableMark,
 };
 
 /// One game client, real or simulated.
@@ -55,6 +55,12 @@ pub trait Game: Send {
 
     /// Another one means that the walkable ground has changed: another map, or a door that opened.
     fn walkable_mark(&self) -> Result<WalkableMark>;
+
+    /// Professions, attribute points and skills. Heroes of other players have none that can be read.
+    fn build(&self, of: Member) -> Result<Build>;
+
+    /// How many can be in a party on this map. `None` if the game does not say.
+    fn party_limit(&self, map: MapId) -> Result<Option<u32>>;
 
     /// Hands a command to the game. `Ok` means that it was handed over, not that it happened.
     fn send(&self, command: &Command) -> Result<()>;

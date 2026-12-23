@@ -5,8 +5,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use gw_core::{
-    DialogId, Factions, HeroId, Instance, MapId, ModelId, Position, Profession, Skill, SkillId,
-    range,
+    AttributeId, DialogId, Factions, HeroBehaviour, HeroId, Instance, MapId, ModelId, Position,
+    Profession, Skill, SkillId, range,
 };
 
 use crate::unit::WALKING_SPEED;
@@ -21,6 +21,7 @@ pub struct Scenario {
     pub(crate) maps: Vec<Map>,
     pub(crate) player: Character,
     pub(crate) heroes: Vec<(HeroId, Character)>,
+    pub(crate) available: Vec<(HeroId, Character)>,
     pub(crate) hard_mode: bool,
     pub(crate) factions: Factions,
     pub(crate) ping: Duration,
@@ -35,6 +36,7 @@ impl Scenario {
             maps: vec![first],
             player: Character::new(),
             heroes: Vec::new(),
+            available: Vec::new(),
             hard_mode: false,
             factions: Factions::default(),
             ping: ms(50),
@@ -59,6 +61,12 @@ impl Scenario {
         if self.heroes.len() < 7 {
             self.heroes.push((id, hero));
         }
+        self
+    }
+
+    /// A hero that is unlocked, but not in the party yet. All others cannot be added.
+    pub fn available(mut self, id: HeroId, hero: Character) -> Self {
+        self.available.push((id, hero));
         self
     }
 
@@ -111,6 +119,7 @@ pub struct Map {
     pub(crate) obstacles: Vec<Obstacle>,
     pub(crate) shrine: Option<Position>,
     pub(crate) ground: Option<Ground>,
+    pub(crate) party_limit: u32,
     groups: u32,
 }
 
@@ -148,6 +157,7 @@ impl Map {
             obstacles: Vec::new(),
             shrine: None,
             ground: None,
+            party_limit: 8,
             groups: 0,
         }
     }
@@ -194,6 +204,12 @@ impl Map {
         self
     }
 
+    /// How many can be in a party, with the player. 8 if not set.
+    pub fn party_limit(mut self, limit: u32) -> Self {
+        self.party_limit = limit;
+        self
+    }
+
     /// A circle the player cannot walk into. The walkable ground does not know of it.
     pub fn obstacle(mut self, center: Position, radius: f32) -> Self {
         self.obstacles.push(Obstacle { center, radius });
@@ -211,6 +227,10 @@ pub struct Character {
     pub(crate) damage: u32,
     pub(crate) reach: f32,
     pub(crate) skills: Vec<SimSkill>,
+    pub(crate) attributes: Vec<(AttributeId, u32)>,
+    pub(crate) points: u32,
+    pub(crate) disabled: [bool; 8],
+    pub(crate) behaviour: Option<HeroBehaviour>,
 }
 
 impl Default for Character {
@@ -229,12 +249,28 @@ impl Character {
             damage: 30,
             reach: range::ADJACENT,
             skills: Vec::new(),
+            attributes: Vec::new(),
+            points: 200,
+            disabled: [false; 8],
+            behaviour: None,
         }
     }
 
     pub fn professions(mut self, primary: Profession, secondary: Option<Profession>) -> Self {
         self.primary = Some(primary);
         self.secondary = secondary;
+        self
+    }
+
+    /// Rank of an attribute at the start.
+    pub fn attribute(mut self, attribute: AttributeId, rank: u32) -> Self {
+        self.attributes.push((attribute, rank));
+        self
+    }
+
+    /// Attribute points, with those that are spent. 200 if not set.
+    pub fn points(mut self, points: u32) -> Self {
+        self.points = points;
         self
     }
 

@@ -1,6 +1,9 @@
 //! What a bot can tell the game to do.
 
-use crate::{AgentId, DialogId, HeroIndex, MapId, Position, SkillSlot};
+use crate::{
+    AgentId, AttributeId, DialogId, HeroBehaviour, HeroId, HeroIndex, MapId, Member, Position,
+    Profession, SkillId, SkillSlot, TitleId, WeaponSet,
+};
 
 /// One command to the game. Grows with what the bots need.
 ///
@@ -39,6 +42,44 @@ pub enum Command {
     ReturnToOutpost,
     /// Give up. The party is defeated once everyone has done so.
     Resign,
+
+    // Teams and builds. Most only work in outposts
+    AddHero(HeroId),
+    KickHero(HeroId),
+    KickAllHeroes,
+    /// Leave the other players and the henchmen.
+    LeaveParty,
+    SetHeroBehaviour {
+        hero: HeroIndex,
+        behaviour: HeroBehaviour,
+    },
+    /// Switch a skill off if the hero uses it by itself, and on if not. See [`crate::SkillbarSlot::disabled`].
+    ToggleHeroSkill {
+        hero: HeroIndex,
+        slot: SkillSlot,
+    },
+    LoadSkillbar {
+        of: Member,
+        /// `None` leaves the slot empty.
+        skills: [Option<SkillId>; 8],
+    },
+    ChangeSecondProfession {
+        of: Member,
+        to: Profession,
+    },
+    /// Raise an attribute by one rank.
+    IncreaseAttribute {
+        of: Member,
+        attribute: AttributeId,
+    },
+    /// Lower an attribute by one rank.
+    DecreaseAttribute {
+        of: Member,
+        attribute: AttributeId,
+    },
+    /// `None` hides the title.
+    ShowTitle(Option<TitleId>),
+    ChangeWeaponSet(WeaponSet),
 }
 
 // GWA2_ID.au3: region Modes

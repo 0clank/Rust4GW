@@ -78,7 +78,7 @@ impl World {
         std::iter::once(&self.character)
             .chain(self.hero_characters.iter().map(|(_, hero)| hero))
             .flat_map(|character| &character.skills)
-            .find(|skill| skill.data.id == id)
+            .find(|skill| skill.data.id == id && id.0 != 0)
             .map(|skill| skill.data.clone())
             .ok_or_else(|| Error::Unreadable(format!("skill {id}")))
     }
@@ -137,7 +137,7 @@ impl World {
         Ok(())
     }
 
-    fn check(&self, value: Value) -> Result<()> {
+    pub(super) fn check(&self, value: Value) -> Result<()> {
         if self.closed {
             return Err(Error::GameClosed);
         }
@@ -152,7 +152,7 @@ impl World {
     }
 
     /// The view to take the value from if it is late.
-    fn late(&self, value: Value) -> Result<Option<&View>> {
+    pub(super) fn late(&self, value: Value) -> Result<Option<&View>> {
         self.check(value)?;
         let Some((_, by)) = self.late.iter().find(|(late, _)| *late == value) else {
             return Ok(None);
@@ -219,6 +219,7 @@ impl World {
             target: self.target,
             party: self.party(),
             skillbars: party.iter().map(|unit| unit.skillbar(self.now)).collect(),
+            builds: self.builds().collect(),
             vanquish: self.vanquish(),
             factions: self.factions,
         }

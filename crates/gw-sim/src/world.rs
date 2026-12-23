@@ -3,16 +3,17 @@
 mod act;
 mod commands;
 mod read;
+mod team;
 
 use std::collections::VecDeque;
 use std::time::Duration;
 
 use gw_core::{
-    Agent, AgentId, Command, Factions, HeroId, Instance, MapId, MapState, Party, Position, Result,
-    SkillId, Skillbar, Vanquish, range,
+    Agent, AgentId, Build, Command, Factions, HeroId, Instance, MapId, MapState, Party, Position,
+    Result, SkillId, Skillbar, TitleId, Vanquish, WeaponSet, range,
 };
 
-use crate::scenario::{Character, Foe, Map, Obstacle, Scenario};
+use crate::scenario::{Character, Foe, Map, Obstacle, Scenario, SimSkill};
 use crate::unit::{Role, Unit};
 use crate::{Ground, ms};
 use act::follow_distance;
@@ -90,6 +91,8 @@ pub enum Value {
     Factions,
     /// The walkable ground and its mark.
     Walkable,
+    Build,
+    PartyLimit,
 }
 
 /// Something that happens at a given time.
@@ -128,6 +131,7 @@ struct View {
     target: Option<AgentId>,
     party: Result<Party>,
     skillbars: Vec<Skillbar>,
+    builds: Vec<Result<Build>>,
     vanquish: Result<Vanquish>,
     factions: Factions,
 }
@@ -140,6 +144,12 @@ pub struct World {
     maps: Vec<Map>,
     character: Character,
     hero_characters: Vec<(HeroId, Character)>,
+    /// Unlocked, but not in the party.
+    available_heroes: Vec<(HeroId, Character)>,
+    /// Those that somebody had at the start. All others do nothing.
+    known_skills: Vec<SimSkill>,
+    title: Option<TitleId>,
+    weapon_set: Option<WeaponSet>,
     loading_time: Duration,
 
     map: MapState,
@@ -227,7 +237,8 @@ impl World {
 
     /// From now on this value is read as it was this long ago. 0 ends it.
     ///
-    /// Has no effect on the ping and [`Value::Skill`], which do not change, and on [`Value::Walkable`].
+    /// Has no effect on the ping, on [`Value::Skill`] and [`Value::PartyLimit`], which do not change, and on
+    /// [`Value::Walkable`].
     pub fn delay(&mut self, value: Value, by: Duration) {
         self.late.retain(|(late, _)| *late != value);
         if !by.is_zero() {
@@ -330,6 +341,11 @@ impl World {
 /// Time and map changes.
 impl World {
     pub(crate) fn new(scenario: Scenario) -> Self {
+        let heroes = scenario.heroes.iter().chain(&scenario.available);
+        let known_skills = std::iter::once(&scenario.player)
+            .chain(heroes.map(|(_, hero)| hero))
+            .flat_map(|character| character.skills.iter().cloned())
+            .collect();
         let mut world = Self {
             now: Duration::ZERO,
             next_tick: TICK,
@@ -342,6 +358,10 @@ impl World {
             maps: scenario.maps,
             character: scenario.player,
             hero_characters: scenario.heroes,
+            available_heroes: scenario.available,
+            known_skills,
+            title: None,
+            weapon_set: None,
             loading_time: scenario.loading,
             loading: None,
             outpost: None,
