@@ -17,12 +17,13 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 | D1 Travel, NPCs, vanquish state | merged, not tried in the game | `main` | gate 3 |
 | D2 Moving and fighting | merged | `main` | |
 | D3a The seven vanquishes as JSON | merged | `main` | |
-| D3b Player for JSON bots | running | | gate 3 |
-| E1 Pathfinding | running | | |
-| E2 Teams and builds | running | | |
-| E3 Items, loot, storage | waiting | | E2 |
-| E4 Campaign steps | waiting | | D3b, E1, E3 |
-| P1 Python module | waiting | | D3b |
+| D3b Player for JSON bots | merged, not tried in the game | `main` | gate 3 |
+| E1 Pathfinding | merged, not tried in the game | `main` | |
+| E2 Teams and builds | merged, not tried in the game | `main` | |
+| E3a Items: reading, loot, chests, consumables, gold | running | | |
+| E3b Storage, selling, salvage | waiting | | E3a |
+| E4 Campaign steps, party in bot files | running | | part of it E3a |
+| P1 Python module | running | | |
 
 ## Gates
 
@@ -57,6 +58,12 @@ Ported as it is, unless noted.
 - `ScanForCharname`, second pattern: 6 bytes long, but the pointer is read at +4. If the character name is missing, look here first.
 - `ScanMemoryForPattern` ignores upper and lower case in bytes, so it can find a wrong place.
 - `IsSkillRecharged` counts a skill as ready only at 0 or exactly now, not when the time has passed.
+- The vanquishes start `TrackPartyStatus` but never ask `IsRunFailed`, so the limit of 5 wipes has no effect there.
+- `fightTimeout` in `MoveAggroAndKill` starts once for a whole walk, so a long fight uses up the time of the walk.
+- `GetGoldForShrineBenediction` wants 150 gold but withdraws only 100.
+- `SendChat` drops everything after 120 characters.
+- A fight on a found way goes for the nearest foe even if it is out of reach, while another could be reached (`AutoSweep.au3`).
+- `LoadAttributes` sends profession 0 for up to 8 s if the change to Monk is lost. `AddHeroByProfession` counts one hero twice.
 - `unflag` in campaign steps ignores `heroes` and calls everyone back (D3).
 
 ## For the user to confirm
@@ -145,6 +152,14 @@ For gate 3:
 - Whether the dialogs of the blessing are still right. The character must carry 150 gold.
 - Whether the defeated state is set after resigning.
 - Whether a cast is seen as finished, attack times fit, and hero agents stay readable when far away.
+
+For phase 3 (`read_game` shows builds and the party limit without changing anything, so try that first):
+
+- Whether attribute ranks are read without runes. If not, builds get too few points on characters with runes.
+- Whether the three new injected functions (raise and lower attributes, weapon set) are called correctly: a mistake there crashes
+  the game. Behaviour, title and weapon set cannot be read back.
+- Whether the walkable ground, its planes and the exits are read correctly, and 1.5 s without a change is enough after loading.
+- Whether a shrine revives within 120 s, and the way back from it can be walked.
 
 ## Open questions
 
