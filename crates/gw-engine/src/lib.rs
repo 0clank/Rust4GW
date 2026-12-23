@@ -8,6 +8,7 @@
 //! - [`Looter`] does the same as these, and also picks up what [`LootRules`] want and opens chests.
 //! - [`manage_before_run`] and [`manage_mid_run`] identify, salvage, sell, buy and store what [`InventoryRules`] say, and
 //!   [`plan`] only tells what would happen.
+//! - [`follow`] plays a client at the side of another one of the user, and [`gather`] invites them into one party.
 //! - [`RunLimit`] and [`WipeTracker`] are asked by the caller between two walks.
 //!
 //! What the original counts as a failure is an [`Error`](gw_core::Error). Everything else is an [`Ended`]: it says how it really
@@ -29,6 +30,7 @@ pub mod survival;
 pub mod tactics;
 pub mod talk;
 pub mod targets;
+pub mod together;
 pub mod trade_town;
 pub mod upgrades;
 pub mod walker;
@@ -48,6 +50,7 @@ pub use stuck::RunLimit;
 pub use survival::{WipeTracker, is_party_wiped};
 pub use talk::{Expect, Talk, Talked};
 pub use targets::Leash;
+pub use together::{Following, follow, gather};
 pub use trade_town::TradeTown;
 pub use walker::{Follow, GoOptions, GolemBomb, Hold, KegBoss, Sweep, Walker};
 

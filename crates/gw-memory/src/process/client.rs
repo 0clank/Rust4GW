@@ -46,6 +46,11 @@ pub fn tick_count() -> u32 {
 
 /// The process IDs of all running game clients.
 pub fn list() -> Result<Vec<u32>, MemoryError> {
+    running(PROGRAM)
+}
+
+/// The process IDs of everything that runs with this file name.
+pub(super) fn running(program: &str) -> Result<Vec<u32>, MemoryError> {
     let snapshot = snapshot(TH32CS_SNAPPROCESS, 0)
         .map_err(|error| failed("could not list the running programs", &error))?;
     let mut entry = PROCESSENTRY32W {
@@ -56,7 +61,7 @@ pub fn list() -> Result<Vec<u32>, MemoryError> {
     // SAFETY: the snapshot is open, and `entry` is a valid entry that states its size.
     let mut more = unsafe { Process32FirstW(snapshot.as_raw_handle(), &raw mut entry) };
     while more != 0 {
-        if is_program(&entry.szExeFile, PROGRAM) {
+        if is_program(&entry.szExeFile, program) {
             clients.push(entry.th32ProcessID);
         }
         // SAFETY: as above.
@@ -84,6 +89,16 @@ impl Process {
     /// Opens the client with this process ID, with the right to read only.
     pub fn open(id: u32) -> Result<Self, MemoryError> {
         Self::open_program(id, PROGRAM)
+    }
+
+    /// Opens a process that has not run yet. Its programs cannot be listed, so it does not say where the game was loaded.
+    pub(super) fn open_new(id: u32) -> Result<Self, MemoryError> {
+        Ok(Self {
+            handle: open_process(id, TO_READ)?,
+            writable: OnceLock::new(),
+            id,
+            module_base: 0,
+        })
     }
 
     fn open_program(id: u32, program: &str) -> Result<Self, MemoryError> {

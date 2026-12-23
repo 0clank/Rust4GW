@@ -31,6 +31,8 @@ pub struct Choices {
     pub allowed: Allowed,
     /// The user's own teams, for bots with the team `"user"`.
     pub teams: Teams,
+    /// Characters on other clients of the user, which follow this one. If there are any, they are invited instead of heroes.
+    pub followers: Vec<String>,
     /// The name of the file with the loot settings, which are about what is picked up, sold and stored.
     pub loot_file: String,
     /// Which items are picked up.
@@ -73,6 +75,7 @@ impl Choices {
             mode,
             allowed: Allowed::default(),
             teams: Teams::default(),
+            followers: Vec::new(),
             loot_file: LOOT_FILE.to_owned(),
             loot: loot::defaults().unwrap_or_default(),
             items: ItemChoices::default(),
@@ -163,7 +166,7 @@ impl Setup {
             cleaner: Cleaner::new(&choices),
             loot: choices.loot,
             skill_rules: choices.skill_rules,
-            party: PartyPlan::new(bot, choices.teams),
+            party: PartyPlan::new(bot, choices.teams).with_followers(choices.followers),
         }
     }
 

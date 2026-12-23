@@ -1,8 +1,9 @@
 //! Who is around.
 
-use gw_core::{Agent, AgentKind, Allegiance, Instance, Position, Result, Session};
+use gw_core::{Agent, AgentKind, Instance, Position, Result, Session};
 
 use super::here;
+use crate::survival::is_other_player;
 use crate::watch::View;
 
 /// Living foes this close to a point, the nearest first. Without a range all that the compass shows, and without a point
@@ -45,13 +46,7 @@ pub fn other_players(session: &Session) -> Result<Vec<Agent>> {
             return Ok(Vec::new());
         }
         let View { me, mut agents } = watch.look()?;
-        agents.retain(|agent| {
-            agent.kind == AgentKind::Living
-                && agent.allegiance == Allegiance::Team
-                && agent.type_map & Agent::TYPE_PARTY != 0
-                && agent.login_number > 0
-                && agent.login_number != me.login_number
-        });
+        agents.retain(|agent| is_other_player(agent, &me));
         Ok(agents)
     })
 }

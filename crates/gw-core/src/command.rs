@@ -49,12 +49,16 @@ pub enum Command {
     DropBuff(BuffId),
     /// From now on [`crate::Game::dialog`] tells what NPCs offer. This changes the game, so only bots that need it ask for it.
     WatchDialogs,
+    /// Draw the game or not. It goes on without drawing, for clients that nobody looks at.
+    SetRendering(bool),
     /// The game ignores it in the first moments of a cinematic.
     SkipCinematic,
     SetDifficulty(Difficulty),
     Travel {
         map: MapId,
         region: Region,
+        /// Of the district among those with this region and language. 0: the game chooses.
+        number: u32,
         language: Language,
     },
     /// Enter the challenge or mission of the outpost the player is in, as its button does.
@@ -75,6 +79,10 @@ pub enum Command {
     KickAllHeroes,
     /// Leave the other players and the henchmen.
     LeaveParty,
+    /// Ask the player with this name to join the party, with `/invite`. Both have to be in the same outpost and district.
+    Invite(String),
+    /// Join the party with this ID, after an invitation from there. See [`crate::Game::party_id`].
+    AcceptInvite(u32),
     SetHeroBehaviour {
         hero: HeroIndex,
         behaviour: HeroBehaviour,
@@ -198,6 +206,14 @@ pub struct Region(pub i32);
 /// Language of a district, as the game has it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Language(pub u32);
+
+/// The district a player is in, among all of its outpost.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ExactDistrict {
+    pub region: Region,
+    pub number: u32,
+    pub language: Language,
+}
 
 /// District the user wants to travel to.
 // GWA2_ID.au3: DISTRICT_NAMES and DISTRICT_AND_REGION_IDS

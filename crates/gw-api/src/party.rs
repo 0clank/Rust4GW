@@ -45,6 +45,14 @@ impl<M: Memory> GameClient<M> {
         read().map_err(unreadable("the party"))
     }
 
+    /// The first value of what the own party is read from.
+    // Not in the original. From the public headers of GWToolbox: PartyInfo, party_id
+    pub(crate) fn read_party_id(&self) -> Result<u32> {
+        self.check_loaded()?;
+        let id = self.read_chain(&[0, 0x18, 0x4C, 0x54, 0]);
+        id.map_err(unreadable("the ID of the party"))
+    }
+
     /// Heroes of all players.
     // GWA2.au3: GetHeroCount
     pub(crate) fn hero_count(&self) -> MemoryResult<u32> {
@@ -99,6 +107,15 @@ mod tests {
         assert_eq!(party.heroes, [hero(4, Some(AgentId(3))), hero(11, None)]);
         // One player and one henchman besides
         assert_eq!((party.players, party.henchmen, party.size()), (1, 1, 4));
+    }
+
+    #[test]
+    fn the_id_is_that_of_the_own_party() {
+        let game = FakeGame::new();
+        game.set(FakeGame::PARTY, 42);
+        assert_eq!(game.client().party_id(), Ok(42));
+        game.set(FakeGame::INSTANCE_INFO + 4, 2);
+        assert_eq!(game.client().party_id(), Err(Error::NotLoaded));
     }
 
     #[test]

@@ -8,7 +8,7 @@ use iced_x86::{BlockEncoderOptions, IcedError};
 
 use super::{
     CODE, HookAddresses, ORIGINAL, QUEUE, QUEUE_COUNTER, QUOTE_ITEM, QUOTE_NUMBER, QUOTE_PRICE,
-    SAVED_INDEX, SLOTS, TradeAddresses, trade,
+    SAVED_INDEX, SLOTS, STOP_DRAWING, TradeAddresses, drawing, trade,
 };
 use crate::MemoryError;
 
@@ -29,6 +29,8 @@ pub(super) struct Places {
     pub quote_number: u32,
     pub quote_item: u32,
     pub quote_price: u32,
+    /// 1: the game does not draw.
+    pub stop_drawing: u32,
 }
 
 impl Places {
@@ -41,6 +43,7 @@ impl Places {
             quote_number: block + QUOTE_NUMBER,
             quote_item: block + QUOTE_ITEM,
             quote_price: block + QUOTE_PRICE,
+            stop_drawing: block + STOP_DRAWING,
         }
     }
 }
@@ -59,6 +62,8 @@ pub(super) struct Handlers {
     pub decrease_attribute: u32,
     pub enter_mission: u32,
     pub trade: trade::Handlers,
+    /// Not a handler: the hook of the drawing leads here.
+    pub drawing: u32,
 }
 
 /// What the code needs of the game. Without the address of its function, a handler does nothing: no command goes there, see
@@ -77,6 +82,7 @@ struct Game<'a> {
     decrease_attribute: Option<u32>,
     enter_mission: Option<u32>,
     trade: &'a TradeAddresses,
+    drawing_return: Option<u32>,
 }
 
 #[derive(Clone, Copy)]
@@ -122,6 +128,7 @@ pub(super) fn assemble(
         decrease_attribute: addresses.decrease_attribute.get().ok(),
         enter_mission: addresses.enter_mission.get().ok(),
         trade: &addresses.trade,
+        drawing_return: addresses.drawing_return.get().ok(),
     };
     build(places, &game)
         .map_err(|error| MemoryError::Other(format!("could not make the code: {error}")))
@@ -163,6 +170,9 @@ fn build(places: &Places, game: &Game) -> Result<(Vec<u8>, Handlers), IcedError>
     a.set_label(&mut enter_mission)?;
     call_enter_mission(&mut a, game, command_return)?;
     let trade = trade::assemble(&mut a, places, game.trade, command_return)?;
+    let mut drawing = a.create_label();
+    a.set_label(&mut drawing)?;
+    drawing::assemble(&mut a, places, game.drawing_return, command_return)?;
 
     let code = a.assemble_options(
         u64::from(places.code),
@@ -200,6 +210,7 @@ fn build(places: &Places, game: &Game) -> Result<(Vec<u8>, Handlers), IcedError>
         decrease_attribute: code.label_ip(&decrease_attribute)? as u32,
         enter_mission: code.label_ip(&enter_mission)? as u32,
         trade,
+        drawing: code.label_ip(&drawing)? as u32,
     };
     Ok((code.inner.code_buffer, handlers))
 }

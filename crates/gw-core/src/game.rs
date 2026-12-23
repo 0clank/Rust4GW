@@ -1,10 +1,11 @@
 //! The interface to a game client.
 
+use std::path::Path;
 use std::time::Duration;
 
 use crate::{
-    ActiveEffect, Agent, AgentId, Bag, BagIndex, Build, Command, DialogWindow, Gold, Item,
-    Maintained, MapId, Member, ModelId, Party, Quest, QuestId, Quote, Result, Session, Skill,
+    ActiveEffect, Agent, AgentId, Bag, BagIndex, Build, Command, DialogWindow, ExactDistrict, Gold,
+    Item, Maintained, MapId, Member, ModelId, Party, Quest, QuestId, Quote, Result, Session, Skill,
     SkillId, Skillbar, TitleId, Walkable, WalkableMark,
 };
 
@@ -38,6 +39,12 @@ pub trait Game: Send {
     fn target(&self) -> Result<Option<AgentId>>;
 
     fn party(&self) -> Result<Party>;
+
+    /// The same for everyone in a party, and different for each party of an outpost.
+    fn party_id(&self) -> Result<u32>;
+
+    /// Only means something in outposts.
+    fn district(&self) -> Result<ExactDistrict>;
 
     /// Heroes of other players have none that can be read.
     fn skillbar(&self, of: Member) -> Result<Skillbar>;
@@ -172,12 +179,30 @@ pub struct ClientInfo {
     pub character: Option<String>,
 }
 
+/// How the user logs in to a game that is started from here.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Login {
+    /// As the game does it by itself.
+    Normal,
+    /// With an ArenaNet account, also in a copy of the game from Steam.
+    Portal,
+    /// With the account that is signed in to Steam, which has to run.
+    Steam,
+}
+
 /// Finds and opens game clients. The window uses this for the real and for the simulated game.
 pub trait Clients: Send {
     fn list(&self) -> Result<Vec<ClientInfo>>;
 
     /// Fails for a client that the AutoIt version has modified.
     fn open(&self, id: ClientId) -> Result<Box<dyn Game>>;
+
+    /// Starts the game with this program, next to the clients that run. Takes a few seconds. Nobody is logged in then.
+    fn start(&self, _program: &Path, _login: Login) -> Result<ClientId> {
+        Err(crate::Error::Refused(
+            "only the real game can be started".into(),
+        ))
+    }
 }
 
 /// Something that can be played. It gets a client in any state, and brings the character to where it starts itself.

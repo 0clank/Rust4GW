@@ -5,8 +5,8 @@ use iced_x86::{
 };
 
 use super::game::{
-    ADDRESSES, BLOCK, COUNTER, FakeGame, QUEUE, QUOTE_ITEM, QUOTE_NUMBER, QUOTE_PRICE, SAVED_INDEX,
-    addresses,
+    ADDRESSES, BLOCK, COUNTER, DRAWING_START, FakeGame, QUEUE, QUOTE_ITEM, QUOTE_NUMBER,
+    QUOTE_PRICE, SAVED_INDEX, STOP_DRAWING, addresses,
 };
 use crate::inject::Hook;
 use crate::inject::code::{Places, assemble};
@@ -348,6 +348,14 @@ pop eax
 ljmp TraderReturn
 ";
 
+// GWA2_Assembly.au3: AssemblerCreateRenderingMod
+const DRAWING: &str = "
+RenderingModProc:
+add esp,4
+cmp dword[DisableRendering],1
+ljmp RenderingModReturn
+";
+
 /// Address and text of each instruction, in the notation of the original with all names as numbers.
 fn disassemble(code: &[u8], address: u32) -> Vec<(u32, String)> {
     let mut formatter = IntelFormatter::new();
@@ -405,6 +413,8 @@ fn original(listing: &str, code: &[(u32, String)], hook: &Hook) -> Vec<String> {
         ("TraderQuoteID", QUOTE_NUMBER),
         ("TraderCostID", QUOTE_ITEM),
         ("TraderCostValue", QUOTE_PRICE),
+        ("DisableRendering", STOP_DRAWING),
+        ("RenderingModReturn", DRAWING_START + 0xA),
     ];
     let mut lines = Vec::new();
     for line in listing.lines().filter(|line| !line.is_empty()) {
@@ -438,6 +448,7 @@ fn original(listing: &str, code: &[(u32, String)], hook: &Hook) -> Vec<String> {
     assert_eq!(address("CommandTraderSell"), trade.sell_to_trader);
     assert_eq!(address("CommandSalvage"), trade.salvage);
     assert_eq!(address("TraderProc"), trade.trader);
+    assert_eq!(address("RenderingModProc"), hook.handlers.drawing);
 
     lines
         .into_iter()
@@ -477,7 +488,7 @@ fn the_code_is_that_of_the_original() {
     let size = bytes.iter().rposition(|byte| *byte != 0).unwrap() + 1;
     // The last jump goes back, so its highest byte is FF and not cut off
     let code = disassemble(&bytes[..size], BLOCK + 0x20);
-    let expected = original(&format!("{MAIN}{HANDLERS}{TRADE}"), &code, &hook);
+    let expected = original(&format!("{MAIN}{HANDLERS}{TRADE}{DRAWING}"), &code, &hook);
 
     let code: Vec<_> = code.into_iter().map(|(_, text)| text).collect();
     assert_eq!(code, expected);
@@ -517,6 +528,7 @@ fn calls_and_jumps_reach_the_game_from_the_upper_half_of_memory() {
     let expected = [
         0x0045_6705,
         0x0046_0005,
+        0x0047_000A,
         0x0050_1000,
         0x0050_1000,
         0x0050_2000,

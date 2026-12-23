@@ -3,8 +3,8 @@
 use std::time::Duration;
 
 use gw_core::{
-    Agent, AgentId, Command, Error, Factions, MapState, Party, PartyHero, Result, Skill, SkillId,
-    Skillbar, TitleId, Vanquish, Walkable, WalkableMark, range,
+    Agent, AgentId, Command, Error, ExactDistrict, Factions, MapState, Party, PartyHero, Result,
+    Skill, SkillId, Skillbar, TitleId, Vanquish, Walkable, WalkableMark, range,
 };
 
 use super::{Happened, Value, View, World};
@@ -59,6 +59,17 @@ impl World {
             Some(view) => view.party.clone(),
             None => self.party(),
         }
+    }
+
+    pub(crate) fn read_party_id(&self) -> Result<u32> {
+        self.check(Value::Party)?;
+        self.check_loaded(None)?;
+        Ok(self.party_id)
+    }
+
+    pub(crate) fn read_district(&self) -> Result<ExactDistrict> {
+        self.check_loaded(None)?;
+        Ok(self.district)
     }
 
     /// `index` is 0 for the player.
