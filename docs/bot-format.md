@@ -117,7 +117,8 @@ does not join, the others keep their numbers.
 it, and uses it in any case.
 
 `"morale": "allowed"` is for items against the death penalty, such as four-leaf clovers. The user permits them with all other
-consumables. They are only for scripts, which use them with `gw.items.raise_morale`. In a bot with `actions` it is a mistake.
+consumables. They are only for scripts, which use them with `gw.items.raise_morale`, and Powerstones of Courage with
+`gw.items.use_powerstone`. In a bot with `actions` it is a mistake.
 
 ### `fight`: defaults for all actions
 

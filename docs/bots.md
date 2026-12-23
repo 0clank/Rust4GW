@@ -9,8 +9,8 @@ Of this list, only the vanquish of Ferndale has been played in the game with the
 | | Files |
 |---|---|
 | JSON, ported | 20 |
-| Script, ported | 29 |
-| Script, open | 34 |
+| Script, ported | 30 |
+| Script, open | 33 |
 | Part of the program, ported | 3 |
 | Part of the program, open | 1 |
 | Obsolete | 14 |
@@ -110,7 +110,7 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 | MinisterialCommendations | Commendations in A Chance Encounter | script | yes | yes | - | ported, in `bots/missions`, without the drink for walking faster in the town |
 | MinisterialCommendationsSin | The same with an assassin | script, variant | 2 | own | H I C P | large |
 | Froggy | Bogroot Growths | script | 2, and one test | yes | - | ported, in `bots/missions`, for your own team, with the fixed team as a variant. Without the test entry, which only opened the panels of the heroes |
-| SoO | Shards of Orr | script | 8 | yes | E I C Q P O D M | large |
+| SoO | Shards of Orr | script | 8 | yes | - | ported, in `bots/missions`, for your own team, with the fixed team as a variant. The six entries that only differ in which part of a conset or which summoning stone they use are left out |
 | Underworld | The whole Underworld | script | yes | yes in normal mode, "not tested" in hard mode | C Q P O A | large |
 | UnderworldPlainsTrainer | Practises a part of the Underworld on the Isle of the Nameless | script | yes | no | E Q A | large |
 | VSF Perma Tank | Voltaic spear with an assassin as tank | script | yes | own | E H C | large |
@@ -199,7 +199,7 @@ Not built:
    are done.
    Zodiac waits for the command that enters a challenge (`EnterChallenge`). It calls a function of the game, so the injected
    code needs a new version, and clients changed by the old one have to be restarted.
-6. **The large proven ones:** MinisterialCommendations and Froggy are done. SoO, FoW, Underworld. They need nearly every function, so
+6. **The large proven ones:** MinisterialCommendations, Froggy and SoO are done. FoW, Underworld. They need nearly every function, so
    they are easier once those have been tested in the game. UnderworldPantheon and FoWTowerOfCourage only when a Pantheon
    week is near, as they cannot be tested otherwise.
 7. **The "own" bots,** in the order in which the user really uses them. Those that are variants go with their main bot.

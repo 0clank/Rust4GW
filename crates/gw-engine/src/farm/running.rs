@@ -11,7 +11,7 @@ use gw_core::{
 
 use super::{Unstuck, foes, here, use_skill};
 use crate::movement::{MoveOptions, move_to};
-use crate::watch::Around;
+use crate::watch::{Around, finish};
 use crate::{Ended, GoOptions, Walker, cinematics::wait_loaded};
 
 const STEP_PAUSE: Duration = Duration::from_millis(100);
@@ -63,8 +63,16 @@ pub fn run_to(
 
 /// Uses the lever, gate or anything else nearest to a point. Whether that did something cannot be read. Dying is an error, and
 /// so is it if nothing is there.
-pub fn use_object(session: &Session, at: Position) -> Result<()> {
-    let ended = Walker::start(session)?.use_object(session, at, false)?;
+///
+/// Where time counts and a lost command would spoil the run, `times` uses it several times, a second apart.
+// SoO.au3: InteractWithTorchOrBrazierAt
+pub fn use_object(session: &Session, at: Position, times: u32) -> Result<()> {
+    let mut walker = Walker::start(session)?;
+    let ended = finish((|| {
+        let watch = walker.on_map(session)?;
+        walker.use_here(&watch, at, false, times)?;
+        Ok(Ended::Done)
+    })())?;
     if ended == Ended::MapChanged {
         return Err(Error::NotLoaded);
     }

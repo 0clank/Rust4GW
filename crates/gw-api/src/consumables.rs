@@ -285,6 +285,16 @@ impl Consumables {
         }
     }
 
+    /// Uses a Powerstone of Courage, if items against the death penalty were added. It revives the party and takes away its
+    /// death penalty. False if there is none, or if they are not wanted.
+    // SoO.au3: SoOUsePowerstoneOfCourage, which counts it as used even if nothing came of it
+    pub fn use_powerstone(&self, session: &Session) -> Result<bool> {
+        match ITEMS.id("POWERSTONE_OF_COURAGE") {
+            Some(stone) if self.morale.is_some() => use_item(session, stone, self.bag_count),
+            _ => Ok(false),
+        }
+    }
+
     /// What a bot needs and the character does not have. Ask before a run.
     ///
     /// Only the bags count: what is in the storage chest is not there in the field.
@@ -735,6 +745,15 @@ mod tests {
         assert_eq!(left(&sim, clover), 5);
         assert_eq!(all.morale(Need::Allowed).raise_morale(&session), Ok(true));
         assert_eq!(left(&sim, clover), 3);
+
+        let stone = ITEMS.id("POWERSTONE_OF_COURAGE").unwrap();
+        let stones = Stuff::new(stone).stack(2).raises_morale(100, true);
+        let with_stones = in_the_field().carries(stones).start();
+        let all = Consumables::new(ALL_BAGS);
+        assert_eq!(all.use_powerstone(&play(&with_stones)), Ok(false));
+        let all = all.morale(Need::Allowed);
+        assert_eq!(all.use_powerstone(&play(&with_stones)), Ok(true));
+        assert_eq!(left(&with_stones, stone), 1);
 
         let all = Consumables::new(ALL_BAGS).morale(Need::Required);
         assert_eq!(all.missing(&session).unwrap(), [""; 0]);

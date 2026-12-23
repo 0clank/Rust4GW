@@ -556,14 +556,20 @@ class _Items:
         somebody still has one."""
 
     @staticmethod
+    def use_powerstone() -> bool:
+        """Uses a Powerstone of Courage, which revives the party and takes away its death penalty, if `use` has `morale` and the
+        user permits it. False if not, if there is none, or if nothing came of it."""
+
+    @staticmethod
     def pick_up_dungeon_keys() -> bool:
         """Picks up the keys in sight, whatever the user's loot settings say. Whether the character carries a key then that is no
         lockpick."""
 
     @staticmethod
-    def use_object(at: _Point) -> None:
+    def use_object(at: _Point, times: int = 1) -> None:
         """Goes to the lever, door or anything else nearest to a point, and uses it. Raises Error if nothing is there. Whether it
-        did something cannot be read."""
+        did something cannot be read. With `times` it is used more often, a second apart, so that a lost command does not
+        matter."""
 
     @staticmethod
     def drop_bundle() -> None:
