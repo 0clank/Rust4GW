@@ -69,6 +69,41 @@ pub enum What {
     },
     /// The walkable ground of the map. Only if it is not known yet, because it is long.
     Ground(Ground),
+    /// The server says that health was taken or given.
+    Hit {
+        /// Whose health it is, and who has done it.
+        agent: u32,
+        by: u32,
+        /// Such as `damage`, `critical` or `armor_ignoring`, which can be a heal too. `None`: not known, only `id`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        name: Option<String>,
+        id: u32,
+        /// Of the most health of the one it belongs to. Below 0 is damage.
+        part: f32,
+        /// The same in points, if the most health is known.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        points: Option<i32>,
+        /// Milliseconds between the hit and this line.
+        ago: u64,
+    },
+    /// Another message of the server about a fight, as it came.
+    Told {
+        agent: u32,
+        /// Whom it was done to.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        target: Option<u32>,
+        /// Such as `attack_started`, `interrupted` or `knocked_down`. `None`: not known, only `id`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        name: Option<String>,
+        id: u32,
+        /// Such as a skill, or seconds. What it means depends on the message.
+        value: f64,
+        ago: u64,
+    },
+    /// So many messages about fights were lost.
+    Missed {
+        messages: u32,
+    },
     /// What the player wears and has in the weapon sets.
     Worn {
         items: Vec<Worn>,

@@ -13,6 +13,7 @@ pub mod control;
 pub mod dialog;
 pub mod error;
 pub mod event;
+pub mod fight;
 pub mod game;
 pub mod ids;
 pub mod item;
@@ -35,6 +36,7 @@ pub use control::Control;
 pub use dialog::{DialogAnswers, DialogOffer, DialogWindow};
 pub use error::{Error, Result};
 pub use event::{Event, Level};
+pub use fight::{FightMessage, FightNews, Told};
 pub use game::{
     Bot, ClientId, ClientInfo, Clients, Faction, Factions, Game, Instance, Login, MapState,
     Vanquish,

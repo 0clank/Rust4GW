@@ -5,9 +5,9 @@ use std::io::{BufWriter, Write};
 use std::time::Duration;
 
 use gw_core::{
-    Agent, AgentId, AgentKind, Allegiance, AttributeId, Edge, Error, Event, Game, HeroIndex,
-    Instance, Item, Level, MapId, Member, Position, Result, SkillId, SkillSlot, Skillbar, TitleId,
-    Trapezoid, Walkable, range,
+    Agent, AgentId, AgentKind, Allegiance, AttributeId, Command, Edge, Error, Event, FightMessage,
+    FightNews, Game, HeroIndex, Instance, Item, Level, MapId, Member, Position, Result, SkillId,
+    SkillSlot, Skillbar, TitleId, Told, Trapezoid, Walkable, range,
 };
 use gw_data::{MODS, TITLES, heroes, maps};
 
@@ -54,6 +54,19 @@ pub struct Recorder<W: Write> {
     /// How often the ground of this map was read, and since when the player is seen here.
     ground_tries: u32,
     arrived: Duration,
+    fights: Fights,
+}
+
+/// Whether the server tells about fights.
+#[derive(Default)]
+struct Fights {
+    asked: bool,
+    /// So many messages have been read.
+    count: Option<u32>,
+    /// There was a hit among them.
+    works: bool,
+    /// One after the other. With [`TRIES`] it is given up.
+    failures: u32,
 }
 
 /// An agent as it was written last.
@@ -93,6 +106,7 @@ impl<W: Write> Recorder<W> {
             grounds: BTreeSet::new(),
             ground_tries: 0,
             arrived: now,
+            fights: Fights::default(),
         };
         let start = What::Start {
             format: "Rust4GW recording".into(),
@@ -145,6 +159,7 @@ impl<W: Write> Recorder<W> {
         self.look_at_agents(game, now, map.instance == Instance::Explorable, is_seldom)?;
         if map.instance == Instance::Explorable {
             self.look_at_skills(game, now)?;
+            self.look_at_fights(game, now)?;
             if is_seldom {
                 self.look_at_worn(game, now)?;
                 self.look_at_ground(game, now, map.id)?;
@@ -273,6 +288,7 @@ impl<W: Write> Recorder<W> {
         };
         let me = agents.iter().find(|agent| agent.id == player);
         let me = me.map(|me| me.position);
+        let hits_are_told = self.fights.works;
         let mut places = Vec::new();
         let mut in_sight = BTreeSet::new();
         for agent in agents {
@@ -310,16 +326,24 @@ impl<W: Write> Recorder<W> {
             // What matters in a fight can be over within a second
             let is_close = me.is_some_and(|me| me.distance_to(agent.position) <= CLOSE);
             let is_in_fight = place.f || known.place.f || is_close;
-            // Damage at once, but a step can wait for the next look
-            let only_walks = (place.h, place.hp, place.fx, place.kd, place.f)
-                == (
-                    known.place.h,
-                    known.place.hp,
-                    known.place.fx,
-                    known.place.kd,
-                    known.place.f,
-                );
-            let is_due = !only_walks || now >= known.written + WALKING;
+            // At once, but a step can wait for the next look. So can health, if the server tells about each hit
+            let is_change = (place.fx, place.kd, place.f)
+                != (known.place.fx, known.place.kd, known.place.f)
+                || !hits_are_told && (place.h, place.hp) != (known.place.h, known.place.hp);
+            let only_health = place
+                == Place {
+                    h: place.h,
+                    hp: place.hp,
+                    ..known.place
+                };
+            // The first hit and the last one matter at once
+            let is_turn = (place.hp == 100) != (known.place.hp == 100)
+                || (place.hp == 0) != (known.place.hp == 0);
+            let pause = match hits_are_told && only_health {
+                true => SELDOM,
+                false => WALKING,
+            };
+            let is_due = is_change || is_turn || now >= known.written + pause;
             if known.place != place && is_due && (is_own || is_seldom || is_in_fight) {
                 known.place = place;
                 known.written = now;
@@ -445,6 +469,81 @@ impl<W: Write> Recorder<W> {
             }
         }
         Ok(())
+    }
+
+    /// What the server says about fights. If that does not work, the recording goes on without it and says so once.
+    fn look_at_fights(&mut self, game: &dyn Game, now: Duration) -> Result<()> {
+        if self.fights.failures >= TRIES {
+            return Ok(());
+        }
+        let news = match self.fight_news(game) {
+            Ok(news) => news,
+            Err(Error::GameClosed) => return Err(Error::GameClosed),
+            Err(error) => {
+                self.fights.failures += 1;
+                if self.fights.failures < TRIES {
+                    return Ok(());
+                }
+                self.fights.works = false;
+                let text = format!("hits are only seen by the health: {error}");
+                let level = "warning".into();
+                return self.write(now, What::Message { level, text });
+            }
+        };
+        let has_hit = |it: &FightMessage| matches!(it.what, Told::Hit { .. });
+        self.fights.failures = 0;
+        self.fights.count = Some(news.count);
+        self.fights.works |= news.all.iter().any(has_hit);
+        if news.missed > 0 {
+            let messages = news.missed;
+            self.write(now, What::Missed { messages })?;
+        }
+        for message in news.all {
+            let id = message.id;
+            let name = message.name().map(str::to_owned);
+            let ago = message.ago.as_millis() as u64;
+            let told = |agent: AgentId, target: Option<AgentId>, value| What::Told {
+                agent: agent.0,
+                target: target.map(|target| target.0),
+                name: name.clone(),
+                id,
+                value,
+                ago,
+            };
+            let what = match message.what {
+                Told::Hit { target, by, part } => {
+                    let stats = self.known.get(&target).and_then(|known| known.stats);
+                    let most = stats.map(|stats| stats.max_health).filter(|most| *most > 0);
+                    What::Hit {
+                        agent: target.0,
+                        by: by.0,
+                        name,
+                        id,
+                        part,
+                        points: most.map(|most| (part * most as f32).round() as i32),
+                        ago,
+                    }
+                }
+                Told::Did { agent, value } => told(agent, None, value.into()),
+                Told::DidTo {
+                    agent,
+                    target,
+                    value,
+                } => told(agent, Some(target), value.into()),
+                Told::Number { agent, value } => told(agent, None, value.into()),
+            };
+            self.write(now, what)?;
+        }
+        Ok(())
+    }
+
+    fn fight_news(&mut self, game: &dyn Game) -> Result<FightNews> {
+        if !self.fights.asked {
+            game.send(&Command::WatchFights)?;
+            self.fights.asked = true;
+        }
+        let news = game.fight_news(self.fights.count)?;
+        news.ok_or_else(|| Error::Failed("the messages of the server do not arrive".into()))
     }
 
     fn look_at_worn(&mut self, game: &dyn Game, now: Duration) -> Result<()> {

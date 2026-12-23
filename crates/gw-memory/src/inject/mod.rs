@@ -10,6 +10,7 @@ mod code;
 mod dialogs;
 mod drawing;
 mod entry;
+mod fights;
 #[cfg(test)]
 mod tests;
 mod trade;
@@ -20,6 +21,7 @@ pub use dialogs::{
     DialogText,
 };
 pub use entry::Entry;
+pub use fights::{FightHook, FightPacket, FightPackets};
 pub use trade::TradeAddresses;
 pub use whispers::WhisperHook;
 
@@ -101,6 +103,11 @@ pub enum InjectError {
         "the function of the game for its messages at {address:#010x} is not known ({found:02x?})"
     )]
     UnknownFunction { address: u32, found: [u8; 16] },
+    /// The number of kinds of messages is another one, so their numbers are not known.
+    #[error(
+        "the game has {size} kinds of messages, which is not known: an update may have changed them"
+    )]
+    UnknownTable { size: u32 },
     #[error("another version of this program has modified this client: restart Guild Wars first")]
     OtherVersion,
     #[error("the code of the game was in use each time it should be changed")]
@@ -151,6 +158,8 @@ pub struct HookAddresses {
     pub drawing_return: Address,
     /// Only to count whispers: the function that writes a line into the chat.
     pub chat_log: Address,
+    /// Only to record fights: the variable that leads to the functions for the messages of the server.
+    pub server: Address,
 }
 
 impl HookAddresses {
@@ -180,6 +189,7 @@ impl HookAddresses {
             drawing_start: commands.rendering_mod.clone(),
             drawing_return: commands.rendering_mod_return.clone(),
             chat_log: commands.chat_log_start.clone(),
+            server: commands.server.clone(),
         }
     }
 
@@ -201,6 +211,7 @@ impl HookAddresses {
             &self.drawing_start,
             &self.drawing_return,
             &self.chat_log,
+            &self.server,
         ];
         let all = self.for_all().into_iter().chain(self.for_packets());
         all.chain(functions)

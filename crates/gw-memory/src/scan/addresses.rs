@@ -158,6 +158,9 @@ pub struct CommandAddresses {
     pub trade_partner_return: Address,
     pub chat_log_start: Address,
     pub chat_log_return: Address,
+
+    /// The variable that leads to the functions for the messages of the server.
+    pub server: Address,
 }
 
 /// Turns found places into addresses and notes what is missing.
@@ -389,6 +392,8 @@ impl<'a> Resolver<'a> {
             trade_partner_return: self.place("TradePartnerReturn", "TradePartner", 0x5),
             chat_log_start: self.place("ChatLogStart", "ChatLog", 0),
             chat_log_return: self.place("ChatLogReturn", "ChatLog", 0x5),
+
+            server: self.pointer("ServerMessages", "ServerMessages", 0),
         }
     }
 }

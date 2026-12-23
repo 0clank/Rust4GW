@@ -157,6 +157,9 @@ impl World {
             Command::WatchWhispers => {
                 self.whispers.get_or_insert(0);
             }
+            Command::WatchFights => {
+                self.fights.get_or_insert_default();
+            }
             Command::DropBuff(id) => {
                 if !self.end_maintained(|_, buff| buff.id == id) {
                     return Err("nobody maintains this enchantment");
