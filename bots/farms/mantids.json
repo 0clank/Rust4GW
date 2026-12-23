@@ -1,0 +1,23 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Mantids",
+	"category": "Farms",
+	"description": "Kills three groups of mantids in Wajjun Bazaar at once. For best results have 14 in Expertise, 12 in Shadow Arts and 8 in Beast Mastery, a one-handed weapon with 5 energy and 20% longer enchantments, a shield with 10 armor against piercing damage, Sentry's or Blessed insignias on all armor, and a rune of superior Vigor. Needs General Morgahn or another paragon hero.",
+	"duration": 1.5,
+	"max_duration": 6,
+	"free_slots": 5,
+	"start": "NAHPUI_QUARTER",
+	"mode": "hard",
+	"player": [
+		{"profession": "ranger", "build": "OgcTYxr+5B5ozOgFHCIuT4AdAA", "equipment": "One-handed weapon and shield"}
+	],
+	"party": {
+		"team": "bot",
+		"required": true,
+		"heroes": [
+			{"hero": "General Morgahn", "profession": "paragon", "build": "OQijEqmMKODbe8OmEbi7x3YWMA", "disabled_skills": "all"}
+		]
+	},
+	"script": "mantids.py"
+}

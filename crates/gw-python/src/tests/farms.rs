@@ -307,3 +307,59 @@ fn dragon_moss_is_farmed_without_the_hero_too() {
 fn dragon_moss_ends_well_when_it_is_interrupted() {
     ends_well_whenever("dragon_moss", SAINT_ANJEKAS_SHRINE, dragon_moss);
 }
+
+// Mantids
+
+const NAHPUI_QUARTER: MapId = MapId(216);
+const FALL_BACK: u32 = 1595;
+
+fn mantids() -> Scenario {
+    let area = Area {
+        outpost: (NAHPUI_QUARTER, at(-22_000., 10_000.)),
+        out: at(-21_750., 14_500.),
+        area: (MapId(239), at(9_100., -19_400.)),
+        back: at(9_100., -20_500.),
+    };
+    let mantid = |x, y| Foe::at(x, y).damage(2).drops(Stuff::gold(10));
+    let player = Character::new()
+        .professions(Profession::Ranger, Some(Profession::Assassin))
+        .health(3_000)
+        .energy(200);
+    area.scenario(|map| {
+        map.group(3, mantid(700., -16_700.))
+            .group(3, mantid(-1_350., -16_250.))
+            .group(3, mantid(-1_600., -14_500.))
+    })
+    .player(player)
+    .available(HeroId(11), hero_like(Profession::Paragon))
+    .knows(
+        SimSkill::damage(DEATHS_CHARGE, 1)
+            .jumps()
+            .recharge(ms(30_000)),
+    )
+    .knows(SimSkill::damage(WHIRLING_DEFENSE, 1_000).around(range::EARSHOT))
+}
+
+#[test]
+fn mantids_are_pulled_together_and_killed() {
+    let sim = play_farm("mantids", mantids());
+    assert_eq!(map_of(&sim), NAHPUI_QUARTER);
+    let gold = sim.world(|world| world.gold().carried);
+    assert_eq!((is_dead(&sim), gold), (9, 90));
+
+    // The hero uses "Incoming!", and "Fall Back!" 8 s later
+    let log = sim.log();
+    let when = |id| {
+        let is_it = |entry: &&Entry| matches!(entry.what, Happened::SkillUsed { skill, .. } if skill.0 == id);
+        let times: Vec<_> = log.iter().filter(is_it).map(|entry| entry.at).collect();
+        assert_eq!(times.len(), 1, "skill {id}");
+        times[0]
+    };
+    let later = when(FALL_BACK) - when(1596);
+    assert!(later > ms(7_900) && later < ms(8_500), "{later:?}");
+}
+
+#[test]
+fn mantids_ends_well_when_it_is_interrupted() {
+    ends_well_whenever("mantids", NAHPUI_QUARTER, mantids);
+}
