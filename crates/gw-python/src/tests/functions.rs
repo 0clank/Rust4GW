@@ -219,3 +219,39 @@ fn an_agent_tells_its_hexes_and_points_of_health() {
     assert!(printed[0].starts_with("False"), "{printed:?}");
     assert_eq!(printed[1..], ["True 300.0", "900.0 1400.0"]);
 }
+
+#[test]
+fn quests_are_taken_finished_and_abandoned() {
+    let folder = Folder::new();
+    let bot = folder.bot(&[
+        LEAVE,
+        "print('begin')",
+        "print(gw.quests.is_in_log('MISSING_DAUGHTER'), gw.quests.abandon('MISSING_DAUGHTER'))",
+        "gw.npc.talk((300, 0))",
+        "gw.quests.take('MISSING_DAUGHTER')",
+        "print(gw.quests.is_in_log(457), gw.quests.has_reward(457))",
+        "try:",
+        "    gw.quests.take_reward(457)",
+        "except gw.Error as error:",
+        "    print(str(error)[:18])",
+        "print(gw.quests.abandon(457), gw.quests.is_in_log(457))",
+        "try:",
+        "    gw.quests.take('MISSING_DOG')",
+        "except ValueError as error:",
+        "    print(error)",
+    ]);
+    // GWA2.au3: AcceptQuest, for 457
+    let take = DialogId(0x81_C901);
+    let npc = Npc::at(300., 0.).answer(take, |world| world.take_quest(QuestId(457)));
+    let run = play_on(&bot, &scenario(field().npc(npc)).start());
+    assert_eq!(
+        printed(&run),
+        [
+            "False False",
+            "True False",
+            "there is no reward",
+            "True False",
+            "there is no quest \"MISSING_DOG\"",
+        ]
+    );
+}

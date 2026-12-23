@@ -8,13 +8,16 @@ use std::time::Duration;
 use gw_api::inventory::drop_bundle;
 use gw_api::npc::{Faction, NpcFilter, take_blessing};
 use gw_api::orders::{call_all_back, change_weapon_set, flag_hero, flag_party, use_hero_skill};
+use gw_api::quests::abandon_quest;
 use gw_api::teams::set_behaviour;
-use gw_api::travel::{exit_to, resign_and_return, travel_to};
+use gw_api::travel::{exit_to, exit_to_part, resign_and_return, travel_to};
 use gw_api::vanquish::check_vanquished;
-use gw_core::{Error, HeroIndex, Instance, MapId, ModelId, Position, Result, WeaponSet};
+use gw_core::{
+    Error, HeroIndex, Instance, MapId, MapState, ModelId, Position, Result, WeaponSet, range,
+};
 use gw_engine::{
-    Ended, FightOptions, Follow, GoOptions, GolemBomb, Hold, KegBoss, MoveOptions, Talked,
-    kill_foes, move_to, walk_and_fight,
+    Ended, FightOptions, Follow, GoOptions, GolemBomb, Hold, KegBoss, MoveOptions, Purchase,
+    Talked, buy_material, kill_foes, move_to, walk_and_fight,
 };
 
 use super::stage::Stage;
@@ -24,6 +27,19 @@ use crate::format::{self, Action, ActionKind, Fight, HeroTarget, Heroes};
 // CampaignStory.au3: CampaignStoryWaitMap, CAMPAIGN_STORY_TALKS
 const TALK_AGAIN: Duration = Duration::from_secs(25);
 const TALKS: u32 = 3;
+
+/// The map that `wait_map` waits for.
+struct MapAhead {
+    map: MapId,
+    /// The outpost with the same ID is not it.
+    is_mission: bool,
+}
+
+impl MapAhead {
+    fn is(&self, now: &MapState) -> bool {
+        now.id == self.map && (!self.is_mission || now.instance == Instance::Explorable)
+    }
+}
 
 impl Stage<'_> {
     pub fn act(&mut self, action: &Action) -> Result<Ended> {
@@ -40,8 +56,16 @@ impl Stage<'_> {
                 return self.run_around(points, *flag);
             }
             ActionKind::Run { points, .. } => return self.run_to(points),
-            ActionKind::WaitMap { map, timeout } => {
-                return self.wait_for_map(*map, *timeout, &action.fight);
+            ActionKind::WaitMap {
+                map,
+                timeout,
+                mission,
+            } => {
+                let to = MapAhead {
+                    map: *map,
+                    is_mission: *mission,
+                };
+                return self.wait_for_map(&to, *timeout, &action.fight);
             }
             ActionKind::Talk { .. } => return self.talk(action),
             ActionKind::Hold {
@@ -89,6 +113,13 @@ impl Stage<'_> {
                 let walker = self.walker_for(&action.fight)?;
                 return walker.pick_up_model(session, *model, limit, &options);
             }
+            ActionKind::LootAll => {
+                if let Some(looter) = self.looter() {
+                    // Whatever the bot says about the loot of its fights
+                    looter.loot = true;
+                    return looter.pick_up_items(session, range::COMPASS);
+                }
+            }
             ActionKind::Drop => {
                 drop_bundle(session)?;
                 session.sleep_about(Duration::from_secs(1))?;
@@ -106,12 +137,17 @@ impl Stage<'_> {
                 return self.walker()?.wait(session, *time);
             }
             ActionKind::Wait { time } => return self.wait(*time, &action.fight),
-            ActionKind::Exit { at, map } if self.step.is_some() => {
+            ActionKind::Exit { at, map, .. } if self.step.is_some() => {
                 if self.loaded_map()?.id != *map {
                     return self.walker()?.exit(session, *at, *map);
                 }
             }
-            ActionKind::Exit { at, map } => exit_to(session, *at, *map)?,
+            ActionKind::Exit { at, part: true, .. } => {
+                exit_to_part(session, *at)?;
+                // The ID of the map does not tell
+                self.forget_map();
+            }
+            ActionKind::Exit { at, map, .. } => exit_to(session, *at, *map)?,
             ActionKind::Travel { map } if self.step.is_some() => self.arrive_at(*map)?,
             ActionKind::Travel { map } => travel_to(session, *map, self.districts)?,
             ActionKind::Resign => resign_and_return(session, self.outpost)?,
@@ -131,6 +167,22 @@ impl Stage<'_> {
                 for hero in self.heroes_there(heroes)? {
                     set_behaviour(session, hero, (*behaviour).into())?;
                 }
+            }
+            ActionKind::Abandon { quest } => {
+                abandon_quest(session, *quest)?;
+            }
+            ActionKind::Buy {
+                material,
+                amount,
+                gold,
+            } => {
+                let purchase = Purchase {
+                    material: *material,
+                    amount: *amount,
+                    gold: *gold,
+                };
+                let bought = buy_material(session, &purchase)?;
+                self.bought = Some(self.bought.unwrap_or(0) + bought);
             }
             ActionKind::HeroSkill { hero, slot, target } => {
                 let missing = || Error::Failed(format!("hero {} is not there", hero.number()));
@@ -260,19 +312,19 @@ impl Stage<'_> {
 
     /// Waits to be in a map. If the action before was a talk that seems to have done nothing, it is had again.
     // CampaignStory.au3: CampaignStoryWaitMap
-    fn wait_for_map(&mut self, map: MapId, limit: Duration, fight: &Fight) -> Result<Ended> {
+    fn wait_for_map(&mut self, to: &MapAhead, limit: Duration, fight: &Fight) -> Result<Ended> {
         let session = self.session;
         let talk = self.previous.clone();
         let talk = talk.filter(|action| matches!(action.kind, ActionKind::Talk { .. }));
         let began = session.now();
         let mut talks = 1;
         let mut has_looked = false;
-        while self.loaded_map()?.id != map {
+        while !to.is(&self.loaded_map()?) {
             let left = limit.saturating_sub(session.now().saturating_sub(began));
             let left = self.at_most(left);
             if left.is_zero() {
                 return Err(Error::Timeout {
-                    what: format!("getting to {}", map_name(map)),
+                    what: format!("getting to {}", map_name(to.map)),
                     limit,
                 });
             }

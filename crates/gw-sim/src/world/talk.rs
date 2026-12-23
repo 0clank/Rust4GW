@@ -1,6 +1,6 @@
 //! Quests, what NPCs offer, and what the player carries.
 
-use gw_core::{DialogId, DialogOffer, DialogWindow, QuestId, Result};
+use gw_core::{DialogId, DialogOffer, DialogWindow, Quest, QuestId, Result};
 
 use super::{Value, World};
 use crate::unit::Role;
@@ -17,18 +17,26 @@ pub(super) struct Talk {
 impl World {
     /// The player gets a quest.
     pub fn take_quest(&mut self, quest: QuestId) {
-        if !self.quests.contains(&quest) {
-            self.quests.push(quest);
+        if !self.quests().contains(&quest) {
+            let state = Quest::ACTIVE;
+            self.quests.push(Quest { id: quest, state });
+        }
+    }
+
+    /// Everything for the quest is done, and its reward can be had.
+    pub fn finish_quest(&mut self, quest: QuestId) {
+        for one in self.quests.iter_mut().filter(|one| one.id == quest) {
+            one.state |= Quest::REWARD;
         }
     }
 
     /// The quest leaves the log, as after its reward.
     pub fn end_quest(&mut self, quest: QuestId) {
-        self.quests.retain(|one| *one != quest);
+        self.quests.retain(|one| one.id != quest);
     }
 
-    pub fn quests(&self) -> &[QuestId] {
-        &self.quests
+    pub fn quests(&self) -> Vec<QuestId> {
+        self.quests.iter().map(|quest| quest.id).collect()
     }
 
     /// The player gets something to carry, or loses it. Another map takes it away.
@@ -76,7 +84,7 @@ impl World {
         self.talk.messages += 1;
     }
 
-    pub(crate) fn read_quests(&self) -> Result<Vec<QuestId>> {
+    pub(crate) fn read_quests(&self) -> Result<Vec<Quest>> {
         self.check(Value::Quests)?;
         self.check_loaded(None)?;
         Ok(self.quests.clone())

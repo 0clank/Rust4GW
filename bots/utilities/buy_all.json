@@ -1,0 +1,16 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Buy Iron, Bones and Dust",
+	"category": "Utilities",
+	"description": "SPENDS YOUR GOLD. Buys iron ingots, bones and piles of glittering dust in Eye of the North until you carry 2000 of each. Takes up to 120000 gold out of your storage chest, and puts back what is left. Needs 24 free inventory slots. The iron ingots, bones and piles of glittering dust stay in your bags. Stops when the gold is spent or the bags are full, and buys nothing if you have them already.",
+	"duration": 40,
+	"free_slots": 0,
+	"start": "EYE_OF_THE_NORTH",
+	"party": {"team": "keep"},
+	"actions": [
+		{"do": "buy", "material": "IRON_INGOT", "amount": 2000, "gold": 48000},
+		{"do": "buy", "material": "BONE", "amount": 2000, "gold": 24000},
+		{"do": "buy", "material": "PILE_OF_GLITTERING_DUST", "amount": 2000, "gold": 48000}
+	]
+}

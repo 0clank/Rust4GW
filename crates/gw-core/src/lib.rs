@@ -18,6 +18,7 @@ pub mod ids;
 pub mod item;
 pub mod party;
 pub mod position;
+pub mod quest;
 pub mod range;
 pub mod session;
 pub mod skill;
@@ -40,6 +41,7 @@ pub use ids::{
 pub use item::{ActiveEffect, Bag, BagIndex, Gold, Item, Quote};
 pub use party::{Member, Party, PartyHero};
 pub use position::Position;
+pub use quest::Quest;
 pub use session::Session;
 pub use skill::{Skill, Skillbar, SkillbarSlot};
 pub use walkable::{Edge, Trapezoid, Walkable, WalkableMark};

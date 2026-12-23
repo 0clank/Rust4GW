@@ -1,9 +1,10 @@
 //! Converters that make tables and routes from the AutoIt files.
 //!
-//! `cargo run -p gw-tools -- ids` writes the ID tables of `gw-data`, and `vanquishes` and `routes` those bots in `bots`
-//! that are a route and nothing else. With `--check` nothing is changed, and it fails if the files are out of date.
+//! `cargo run -p gw-tools -- ids` writes the ID tables of `gw-data`, and the others those bots in `bots`
+//! that are a route and nothing else: `vanquishes`, `routes`, `dungeons` and `buyers`. With `--check` nothing is changed, and it fails if the files are out of date.
 
 mod autoit;
+mod dungeons;
 mod ids;
 mod vanquishes;
 
@@ -26,7 +27,11 @@ fn main() -> ExitCode {
             .and_then(|files| write_or_check(&bot_folder(), &files, check)),
         "routes" => convert_bots(vanquishes::convert_routes)
             .and_then(|files| write_or_check(&bot_folder(), &files, check)),
-        _ => Err("Usage: gw-tools ids|vanquishes|routes [--check]".into()),
+        "dungeons" => convert_bots(dungeons::convert)
+            .and_then(|files| write_or_check(&bot_folder(), &files, check)),
+        "buyers" => convert_bots(dungeons::convert_buyers)
+            .and_then(|files| write_or_check(&bot_folder(), &files, check)),
+        _ => Err("Usage: gw-tools ids|vanquishes|routes|dungeons|buyers [--check]".into()),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -169,6 +174,12 @@ mod tests {
         let routes = convert_bots(vanquishes::convert_routes).unwrap();
         assert_eq!(routes.len(), 3);
         assert_eq!(outdated(&bot_folder(), &routes), [""; 0]);
+        let dungeons = convert_bots(dungeons::convert).unwrap();
+        assert_eq!(dungeons.len(), 4);
+        assert_eq!(outdated(&bot_folder(), &dungeons), [""; 0]);
+        let buyers = convert_bots(dungeons::convert_buyers).unwrap();
+        assert_eq!(buyers.len(), 6);
+        assert_eq!(outdated(&bot_folder(), &buyers), [""; 0]);
     }
 
     /// Name and value of everything in the tables, the value as it would be written in the source.

@@ -167,7 +167,13 @@ until its health has changed once in sight), `energy` (points), `skill`, `is_dea
 | `answer(dialogs)` | Gives answers in the open dialog |
 | `take_blessing(at, faction)` | `"luxon"` or `"kurzick"` |
 
-Not there yet: quests, chat commands such as `/stuck`, and identifying, salvaging and selling items from inside a script. The bags
+| `gw.quests` | |
+|---|---|
+| `is_in_log(quest)`, `has_reward(quest)` | A quest is a name such as `"MISSING_DAUGHTER"`, or an ID |
+| `take(quest)`, `take_reward(quest)` | From the NPC whose dialog is open, so after `gw.npc.talk`. `take` does nothing if the quest is in the log already. `take_reward` raises `Error` if there is no reward yet |
+| `abandon(quest)` | Works anywhere. `False` if the quest is not in the log |
+
+Not there yet: chat commands such as `/stuck`, and identifying, salvaging and selling items from inside a script. The bags
 are cleared before a run, if the user permits it.
 
 ## Exceptions

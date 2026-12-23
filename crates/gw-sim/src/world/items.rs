@@ -380,23 +380,42 @@ impl World {
         let index = index
             .filter(|&index| self.units[0].distance_to(&self.units[index]) <= TALK_RANGE)
             .ok_or("the player is not in front of a chest")?;
-        let Role::Chest { inside } = &mut self.units[index].role else {
-            return Err("it is not a chest");
-        };
-        let Some(content) = inside.take() else {
-            return Err("the chest is open already");
-        };
+        match self.units[index].role {
+            Role::Chest { inside: None, .. } => return Err("the chest is open already"),
+            Role::Chest { .. } => {}
+            _ => return Err("it is not a chest"),
+        }
         let mut slots = self.bags.iter_mut().flat_map(|(_, slots)| slots);
         let picks = slots.find(|slot| {
             slot.as_ref()
                 .is_some_and(|stuff| stuff.item.model == Stuff::LOCKPICK)
         });
         if picks.and_then(|slot| take(slot, 1)).is_none() {
-            self.units[index].role = Role::Chest {
-                inside: Some(content),
-            };
             return Err("there is no lockpick");
         }
+        self.empty_chest(index);
+        Ok(())
+    }
+
+    /// The one in front of the player, if it needs no lockpick.
+    pub(super) fn open_unlocked(&mut self) {
+        let Some(index) = self.in_front_of.and_then(|id| self.find(id)) else {
+            return;
+        };
+        if let Role::Chest {
+            inside: Some(_),
+            is_locked: false,
+        } = self.units[index].role
+        {
+            self.empty_chest(index);
+        }
+    }
+
+    fn empty_chest(&mut self, index: usize) {
+        let Role::Chest { inside, .. } = &mut self.units[index].role else {
+            return;
+        };
+        let content = inside.take().unwrap_or_default();
         let id = self.units[index].id();
         let at = self.units[index].agent.position;
         for (number, stuff) in content.into_iter().enumerate() {
@@ -405,7 +424,6 @@ impl World {
             self.drop_stuff(at, stuff, Some(me));
         }
         self.happened(Happened::ChestOpened(id));
-        Ok(())
     }
 
     fn take_donation(&mut self, faction: Faction) -> Result<(), &'static str> {

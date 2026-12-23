@@ -3,9 +3,10 @@
 use std::time::Duration;
 
 use gw_api::npc::NpcFilter;
+use gw_api::quests::{QuestStep, is_needless, quest_of};
 use gw_api::travel::travel_to;
 use gw_api::vanquish::set_difficulty;
-use gw_core::{DialogId, Difficulty, Error, MapId, Result};
+use gw_core::{DialogId, Difficulty, Error, MapId, Result, Session};
 use gw_engine::talk::offer_text;
 use gw_engine::{Ended, Talk, Talked};
 
@@ -26,6 +27,16 @@ impl Stage<'_> {
         let (Some(talk), Some(key)) = (talk_of(action), self.key(action)?) else {
             return Err(Error::Failed("this is not a talk".into()));
         };
+        if let ActionKind::Talk {
+            skip_if_done: true,
+            dialogs,
+            ..
+        } = &action.kind
+            && is_done(session, dialogs)?
+        {
+            session.info("The quest log shows that this talk is not needed");
+            return Ok(Ended::Done);
+        }
         let take_overs = session.take_overs();
         match self.walker()?.talk(session, &talk)? {
             Talked::Done => {
@@ -129,6 +140,20 @@ impl Stage<'_> {
     }
 }
 
+/// Whether all quests and rewards of a talk are taken, or are not there to be taken.
+fn is_done(session: &Session, dialogs: &[DialogId]) -> Result<bool> {
+    for dialog in dialogs {
+        let changes_log = matches!(
+            quest_of(*dialog),
+            Some((_, QuestStep::Take | QuestStep::TakeReward))
+        );
+        if changes_log && !is_needless(session, *dialog)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 /// `None` for any other action.
 fn talk_of(action: &Action) -> Option<Talk<'_>> {
     let ActionKind::Talk {
@@ -136,6 +161,7 @@ fn talk_of(action: &Action) -> Option<Talk<'_>> {
         model,
         dialogs,
         expect,
+        ..
     } = &action.kind
     else {
         return None;

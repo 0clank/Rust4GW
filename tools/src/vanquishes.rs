@@ -188,10 +188,10 @@ fn convert_all(
     Ok(files)
 }
 
-type Constants = HashMap<String, f64>;
+pub(crate) type Constants = HashMap<String, f64>;
 
 /// Those whose value can be worked out. A line may declare several.
-fn add_constants(constants: &mut Constants, source: &str) {
+pub(crate) fn add_constants(constants: &mut Constants, source: &str) {
     for statement in autoit::statements(source) {
         let Some(list) = statement.text.strip_prefix("Global Const ") else {
             continue;
@@ -208,7 +208,7 @@ fn add_constants(constants: &mut Constants, source: &str) {
 }
 
 /// Works out sums of products, such as `2 * $RANGE_COMPASS` or `$RANGE_SPIRIT + 500`.
-fn calculate(text: &str, constants: &Constants) -> Result<f64, String> {
+pub(crate) fn calculate(text: &str, constants: &Constants) -> Result<f64, String> {
     let factor = |text: &str| {
         let text = text.trim();
         let value = match text.strip_prefix('$') {
@@ -229,20 +229,7 @@ fn bot(
     hub: &str,
     constants: &Constants,
 ) -> Result<String, String> {
-    // BotsHub.au3: AddFarmToFarmMap(name, function, free slots, duration)
-    let registered = hub
-        .lines()
-        .filter_map(|line| autoit::call(line.trim()))
-        .find_map(|(name, arguments)| match arguments[..] {
-            [_, function, free_slots, duration]
-                if name == "AddFarmToFarmMap" && function == original.function =>
-            {
-                Some((free_slots, duration))
-            }
-            _ => None,
-        });
-    let (free_slots, duration) =
-        registered.ok_or_else(|| format!("{} is not in BotsHub.au3", original.function))?;
+    let (free_slots, duration) = registered(original.function, hub)?;
     let mut run = Run::new(source, constants);
     run.left_out = original.left_out;
     run.function(original.function)?;
@@ -288,17 +275,33 @@ fn bot(
     Ok(format!("{{\n\t{}\n}}\n", lines.join(",\n\t")))
 }
 
+/// The free slots and the duration of a bot, as they are written there.
+// BotsHub.au3: AddFarmToFarmMap(name, function, free slots, duration)
+pub(crate) fn registered<'a>(farm: &str, hub: &'a str) -> Result<(&'a str, &'a str), String> {
+    hub.lines()
+        .filter_map(|line| autoit::call(line.trim()))
+        .find_map(|(name, arguments)| match arguments[..] {
+            [_, function, free_slots, duration]
+                if name == "AddFarmToFarmMap" && function == farm =>
+            {
+                Some((free_slots, duration))
+            }
+            _ => None,
+        })
+        .ok_or_else(|| format!("{farm} is not in BotsHub.au3"))
+}
+
 /// Of the functions for fighting in Utils.au3, when they are called without a range.
 const DEFAULT_RANGE: &str = "$WIDE_PLAYER_AGGRO_RANGE";
-const MINUTE: f64 = 60_000.0;
-const SECOND: f64 = 1000.0;
+pub(crate) const MINUTE: f64 = 60_000.0;
+pub(crate) const SECOND: f64 = 1000.0;
 
-fn field(name: &str, value: impl Into<Value>) -> String {
+pub(crate) fn field(name: &str, value: impl Into<Value>) -> String {
     format!("\"{name}\": {}", value.into())
 }
 
 /// Without `.0` for whole numbers.
-fn number(value: f64) -> Value {
+pub(crate) fn number(value: f64) -> Value {
     if value.fract() == 0.0 {
         json!(value as i64)
     } else {
@@ -449,10 +452,11 @@ impl<'a> Run<'a> {
         if text == "WEnd" {
             self.leaving_to = None;
             if std::mem::take(&mut self.is_entering) {
+                // Time for the mission to load. `wait_map` waits for that, and talks again if it comes right after the talk
+                self.pause = 0.0;
                 self.finish_pending();
-                // Goes on as soon as the mission has loaded during the pause before it, or the talk
                 let start = self.start.clone();
-                self.act("wait_map", [field("map", start)]);
+                self.act("wait_map", [field("map", start), field("mission", true)]);
             }
             return Ok(0);
         }
@@ -764,7 +768,7 @@ fn inside_brackets(text: &str) -> Option<&str> {
 }
 
 /// `$ID_Leviathan_Pits` is `LEVIATHAN_PITS` in the tables.
-fn id(constant: &str) -> Result<String, String> {
+pub(crate) fn id(constant: &str) -> Result<String, String> {
     let name = constant.to_ascii_uppercase();
     let name = name.strip_prefix("$ID_").map(str::to_owned);
     name.ok_or_else(|| format!("not an ID: {constant}"))
@@ -843,8 +847,7 @@ Global Const $DURATION = 20 * 60 * 1000";
         );
         let expected = [
             r#"{"do": "talk", "note": "Entering the mission", "at": [7, 9], "dialogs": ["0x88"]}"#,
-            r#"{"do": "wait", "seconds": 8}"#,
-            r#"{"do": "wait_map", "map": "CAVALON"}"#,
+            r#"{"do": "wait_map", "map": "CAVALON", "mission": true}"#,
         ];
         assert_eq!(found.unwrap(), [&expected[..], &FOES].concat());
     }

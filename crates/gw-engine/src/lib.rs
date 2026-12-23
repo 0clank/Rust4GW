@@ -11,6 +11,7 @@
 //! What the original counts as a failure is an [`Error`](gw_core::Error). Everything else is an [`Ended`]: it says how it really
 //! went. Values that cannot be read for a moment and lost commands end nothing, a map change always does.
 
+pub mod buying;
 pub mod cinematics;
 pub mod combat;
 pub mod farm;
@@ -30,6 +31,7 @@ pub mod upgrades;
 pub mod walker;
 mod watch;
 
+pub use buying::{Purchase, buy_material};
 pub use combat::{FightOptions, kill_foes};
 pub use inventory_rules::{InventoryRules, Permitted};
 pub use inventory_run::{

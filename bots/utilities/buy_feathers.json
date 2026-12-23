@@ -1,0 +1,14 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Buy Feathers",
+	"category": "Utilities",
+	"description": "SPENDS YOUR GOLD. Buys feathers in Eye of the North until you carry 2000. Takes up to 160000 gold out of your storage chest, and puts back what is left. Needs 8 free inventory slots. The feathers stay in your bags. Stops when the gold is spent or the bags are full, and buys nothing if you have them already.",
+	"duration": 20,
+	"free_slots": 0,
+	"start": "EYE_OF_THE_NORTH",
+	"party": {"team": "keep"},
+	"actions": [
+		{"do": "buy", "material": "FEATHER", "amount": 2000, "gold": 160000}
+	]
+}

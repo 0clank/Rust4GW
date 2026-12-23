@@ -2,7 +2,9 @@
 
 use std::time::Duration;
 
-use gw_core::{Command, District, Error, Instance, MapId, MapState, Position, Result, Session};
+use gw_core::{
+    Command, District, Error, Instance, MapId, MapState, Position, Result, Session, range,
+};
 
 use crate::wait::{has_left, map_name, read_patiently, try_send};
 
@@ -184,6 +186,51 @@ pub fn exit_to(session: &Session, at: Position, map: MapId) -> Result<()> {
     )))
 }
 
+/// The player is in another part of the map once it is farther than this from the exit. Walking through does not get it there.
+// Voltaic.au3: VoltaicFarmLoop, with $RANGE_SPIRIT
+const OTHER_PART: f32 = range::SPIRIT;
+
+/// The same as [`exit_to`] for an exit into another part of the map with the same ID, such as in a dungeon. Only where the
+/// player is shows that it has got there. The player has to be close to the exit.
+// Voltaic.au3: VoltaicFarmLoop
+pub fn exit_to_part(session: &Session, at: Position) -> Result<()> {
+    let map = loaded_map(session)?;
+    let name = map_name(map.id);
+    let me = read_patiently(session, || session.player())?.position;
+    if me.distance_to(at) > OTHER_PART {
+        return Err(Error::Failed(format!(
+            "the player is too far away from the exit at {}, {}",
+            at.x, at.y
+        )));
+    }
+    // While it loads, the player cannot be read
+    let is_there = || {
+        let now = session.map()?;
+        Ok(now.loaded
+            && now.id == map.id
+            && session.player()?.position.distance_to(at) > OTHER_PART)
+    };
+    let is_out = || match session.map() {
+        Ok(now) if !now.loaded || now.id != map.id => Ok(true),
+        Ok(_) => is_there(),
+        Err(error) => Err(error),
+    };
+    session.info(format!("Leaving for another part of {name}"));
+    for _ in 0..PUSHES {
+        let me = read_patiently(session, || session.player())?.position;
+        if walk_into(session, me, at, "leaving this part of the map", is_out)? {
+            let what = format!("getting to another part of {name}");
+            session.wait_until(&what, LOADING_LIMIT, LOOK_AGAIN, is_there)?;
+            session.sleep_with_ping(SETTLE)?;
+            return session.wait_until(&what, LOADING_LIMIT, LOOK_AGAIN, is_there);
+        }
+    }
+    Err(Error::Failed(format!(
+        "the player did not get out through the exit at {}, {}",
+        at.x, at.y
+    )))
+}
+
 /// Waits for the map behind an exit, after the player has left through it.
 // CampaignStory.au3: CampaignStoryExit
 pub fn wait_for_exit(session: &Session, at: Position, map: MapId) -> Result<()> {
@@ -211,6 +258,19 @@ pub fn push_out(session: &Session, at: Position, from: &MapState) -> Result<bool
         Err(error) if error.is_passing() => return has_left(session, from),
         Err(error) => return Err(error),
     };
+    walk_into(session, me, at, "leaving the map", || {
+        has_left(session, from)
+    })
+}
+
+/// Walks to a point and beyond it, until the player is out. False if it never was.
+fn walk_into(
+    session: &Session,
+    me: Position,
+    at: Position,
+    what: &str,
+    is_out: impl Fn() -> Result<bool>,
+) -> Result<bool> {
     let distance = me.distance_to(at).max(1.0);
     for behind in BEHIND_EXIT {
         try_send(
@@ -220,10 +280,7 @@ pub fn push_out(session: &Session, at: Position, from: &MapState) -> Result<bool
                 at.y + (at.y - me.y) / distance * behind,
             )),
         )?;
-        let left = session.wait_until("leaving the map", PUSH_TIME, READ_LEFT, || {
-            has_left(session, from)
-        });
-        match left {
+        match session.wait_until(what, PUSH_TIME, READ_LEFT, &is_out) {
             Ok(()) => return Ok(true),
             Err(Error::Timeout { .. }) => {}
             Err(error) => return Err(error),
@@ -547,6 +604,33 @@ mod tests {
         let sim = from_town().start();
         resign_and_return(&play(&sim), TOWN).unwrap();
         assert!(resign_and_return(&play(&sim), GATE).is_err());
+        assert_eq!(sim.commands(), []);
+    }
+
+    /// Two parts of a dungeon with one ID, and the player in the first of them.
+    fn dungeon(exit_leads_to: Position) -> Scenario {
+        let first = Map::explorable(FIELD, origin()).exit(EXIT, FIELD, exit_leads_to);
+        Scenario::new(first).map(Map::explorable(FIELD, exit_leads_to))
+    }
+
+    #[test]
+    fn gets_into_another_part_with_the_same_id() {
+        let sim = dungeon(Position::new(9_000.0, 0.0)).start();
+        exit_to_part(&play(&sim), EXIT).unwrap();
+        let me = play(&sim).player().unwrap().position;
+        assert!(me.distance_to(Position::new(9_000.0, 0.0)) < 500.0);
+        assert!(where_is(&sim).1);
+    }
+
+    #[test]
+    fn an_exit_into_another_part_that_is_closed_is_an_error() {
+        let sim = Scenario::new(field()).start();
+        let error = exit_to_part(&play(&sim), EXIT).unwrap_err();
+        assert!(matches!(error, Error::Failed(_)), "{error}");
+        // From far away it would seem to have worked
+        let sim = Scenario::new(field()).start();
+        let far = Position::new(5_000.0, 0.0);
+        assert!(exit_to_part(&play(&sim), far).is_err());
         assert_eq!(sim.commands(), []);
     }
 }
