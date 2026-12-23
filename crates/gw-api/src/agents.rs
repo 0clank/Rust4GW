@@ -1,6 +1,6 @@
 //! Reads the agents.
 
-use gw_core::{Agent, AgentId, Error, Instance, Result};
+use gw_core::{Agent, AgentId, AgentKind, Error, Instance, Profession, Result};
 use gw_memory::{Memory, MemoryError};
 
 use crate::GameClient;
@@ -67,7 +67,27 @@ impl<M: Memory> GameClient<M> {
             address: pointer,
             size: raw.0.len(),
         })?;
-        Ok(Some(agent).filter(|agent| agent.id == id))
+        Ok(Some(agent).filter(|agent| agent.id == id).map(|mut agent| {
+            // Without it, the agent is still worth having
+            if agent.primary.is_none() && agent.kind == AgentKind::Living {
+                agent.primary = self.profession_of_kind(agent.model.0).ok().flatten();
+            }
+            agent
+        }))
+    }
+
+    /// The game leaves the profession empty for foes. The list of all kinds of them on this map has it.
+    // Utils-Agents.au3: GetAgentProfession
+    fn profession_of_kind(&self, model: u32) -> MemoryResult<Option<Profession>> {
+        const SIZE: u32 = 0x30;
+        const PROFESSION: u32 = 0x14;
+        let index = model & 0xFFFF;
+        if index == 0 || index >= self.read_chain(&[0, 0x18, 0x2C, 0x804])? {
+            return Ok(None);
+        }
+        let place = SIZE * index + PROFESSION;
+        let profession = self.read_chain(&[0, 0x18, 0x2C, 0x7FC, place])?;
+        Ok(Profession::from_id(profession))
     }
 
     // GWA2.au3: GetAgentByID
@@ -215,6 +235,32 @@ mod tests {
             last_strike: Some(Strike::OffHand),
         };
         assert_eq!(game.client().agent(FOE), Ok(Some(expected)));
+    }
+
+    #[test]
+    fn a_foe_has_the_profession_of_its_kind() {
+        const KINDS: u32 = 0x31_0000;
+        let game = FakeGame::new();
+        let mut foe = FakeGame::agent(FOE, 0xDB, (0.0, 0.0));
+        put(&mut foe, 244, 3u16.to_le_bytes());
+        game.place(FOE, foe);
+        let read = || game.client().agent(FOE).unwrap().unwrap().primary;
+        // No list
+        assert_eq!(read(), None);
+
+        game.add(KINDS, &[0; 4 * 0x30]);
+        game.set(FakeGame::WORLD + 0x7FC, KINDS);
+        game.set(FakeGame::WORLD + 0x804, 4);
+        assert_eq!(read(), None);
+        game.set(KINDS + 3 * 0x30 + 0x14, 6);
+        assert_eq!(read(), Some(Profession::Elementalist));
+        game.set(KINDS + 3 * 0x30 + 0x14, 11);
+        assert_eq!(read(), None);
+
+        // The kind is not in the list
+        game.set(KINDS + 3 * 0x30 + 0x14, 6);
+        game.set(FakeGame::WORLD + 0x804, 3);
+        assert_eq!(read(), None);
     }
 
     #[test]

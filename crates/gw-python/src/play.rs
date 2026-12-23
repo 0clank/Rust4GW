@@ -9,10 +9,10 @@ use gw_api::faction::has_to_hand_in;
 use gw_api::travel::{resign_and_return, travel_to};
 use gw_core::{Control, Error, Event, Faction, Game, Instance, Level, MapId, Result, Session};
 use gw_json::{Mistake, Setup, format, read_file};
-use gw_python::lines::{Said, Start};
+use gw_python::lines::{Played, Said, Start};
 use gw_python::not_built_yet;
 
-use crate::module::{Play, Tell, read};
+use crate::module::{Play, Tell, notes, read};
 use crate::script::{Loaded, Script};
 
 /// Plays the bot on this game, and says everything but how it ended. `seed` makes the random numbers.
@@ -60,7 +60,14 @@ pub fn play(
         session.warn(problem);
     }
     let mut setup = Setup::new(bot, choices);
-    let play = Rc::new(Play::new(session, bot, start.variant.clone(), &setup));
+    let notes = notes::folder(&start.conf, start.game == Played::Simulated);
+    let play = Rc::new(Play::new(
+        session,
+        bot,
+        start.variant.clone(),
+        &setup,
+        notes,
+    ));
     let session = &play.session;
 
     let script = Script::enter(Rc::clone(&play), Arc::clone(&say))?;

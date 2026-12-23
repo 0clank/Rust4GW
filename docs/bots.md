@@ -75,7 +75,7 @@ The table counted 64 files when it was made: the 62 scripts open then except Con
 | GemstoneStygian | Stygian gemstones | script | yes | yes | - | ported, with all three professions |
 | GemstoneTorment | Torment gemstones | script | yes | yes | - | ported |
 | GemstoneMargonite | Margonite gemstones, with four professions | script | yes | yes | - | ported, with all four professions |
-| EliteTomes | Elite tome of a profession, from a boss in hard mode | script | one per profession | no: in the README, but new, and nothing says it was tested | reading the profession of a foe | ported, as `elite_tomes`, with the professions as variants. The program does not read the profession of a foe yet, so it goes for every boss. It does not remember where it has killed one |
+| EliteTomes | Elite tome of a profession, from a boss in hard mode | script | one per profession | no: in the README, but new, and nothing says it was tested | - | ported, as `elite_tomes`, with the professions as variants. It does not remember where it has killed one |
 | FeathersSin | Feathers with an assassin | script, variant of Feathers | yes | no: "prototype" | - | ported, as `feathers_sin` |
 | FeathersSinFast | The same, faster | script, variant of Feathers | yes | no | - | ported, as `feathers_sin_fast`. It is the one above without the rest between two groups |
 | UWChamberTraps | Traps in the first room of the Underworld. Pantheon week | script | yes | own | - | ported, in `bots/missions` as `uw_chamber_traps`, next to the other bots of the Underworld. Free in a Pantheon week, or with a scroll as a variant. The other outpost is a variant too |

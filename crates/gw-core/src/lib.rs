@@ -24,6 +24,7 @@ pub mod session;
 pub mod skill;
 pub mod skill_details;
 pub mod walkable;
+pub mod world_map;
 
 pub use agent::{Agent, AgentKind, Allegiance, Strike};
 pub use build::{Build, HeroBehaviour, WeaponSet};
@@ -48,3 +49,7 @@ pub use session::Session;
 pub use skill::{Maintained, Skill, Skillbar, SkillbarSlot};
 pub use skill_details::{SkillDetails, SkillScaling};
 pub use walkable::{Edge, Trapezoid, Walkable, WalkableMark};
+pub use world_map::{
+    Anchor, AreaFlags, AreaInfo, AreaKind, Campaign, Completion, Continent, Explored, MAP_COUNT,
+    MapEdges, MapSet, Square, WorldPoint, WorldRectangle,
+};

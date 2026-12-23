@@ -141,6 +141,27 @@ fn the_search_ends_as_soon_as_the_boss_is_found_and_not_with_the_map() {
 }
 
 #[test]
+fn a_boss_of_another_profession_is_not_the_one() {
+    let other = boss(EXPECTED).profession(Profession::Monk);
+    let right = boss(ELSEWHERE).profession(Profession::Warrior);
+    let sim = seabed(|map| map.foe(other.clone()).foe(right)).start();
+    let run = play_on(&bot(TOMES), &sim);
+    assert_eq!(run.result, Ok(()));
+    let bosses = infos(&run);
+    assert!(
+        bosses.contains("monk\n") && bosses.contains("warrior, going for him"),
+        "{bosses}"
+    );
+
+    let sim = seabed(|map| map.foe(other)).start();
+    let run = play_on(&bot(TOMES), &sim);
+    assert!(
+        run.error().contains("no boss of this profession"),
+        "{run:?}"
+    );
+}
+
+#[test]
 fn a_run_without_the_boss_has_failed() {
     let foe = Foe::at(EXPECTED.0, EXPECTED.1).health(100);
     let sim = seabed(|map| map.foe(foe)).start();

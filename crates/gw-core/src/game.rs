@@ -4,9 +4,10 @@ use std::path::Path;
 use std::time::Duration;
 
 use crate::{
-    ActiveEffect, Agent, AgentId, Bag, BagIndex, Build, Command, DialogWindow, ExactDistrict, Gold,
-    Item, Maintained, MapId, Member, ModelId, Party, Quest, QuestId, Quote, Result, Session, Skill,
-    SkillId, Skillbar, TitleId, Walkable, WalkableMark,
+    ActiveEffect, Agent, AgentId, AreaInfo, Bag, BagIndex, Build, Command, Completion,
+    DialogWindow, ExactDistrict, Explored, Gold, Item, Maintained, MapEdges, MapId, MapSet, Member,
+    ModelId, Party, Quest, QuestId, Quote, Result, Session, Skill, SkillId, Skillbar, TitleId,
+    Walkable, WalkableMark,
 };
 
 /// One game client, real or simulated.
@@ -58,6 +59,21 @@ pub trait Game: Send {
 
     /// Points of the character in a title, whether or not it is shown.
     fn title_points(&self, title: TitleId) -> Result<u32>;
+
+    /// Whether the character has the last tier of a title.
+    fn title_is_maxed(&self, title: TitleId) -> Result<bool>;
+
+    /// What the game knows about a map, whether or not the player is there.
+    fn area(&self, map: MapId) -> Result<AreaInfo>;
+
+    /// The maps with which the character has done something. Those the game does not know are not in it.
+    fn completion(&self, what: Completion) -> Result<MapSet>;
+
+    /// The uncovered part of the world map of the continent the player is on. The game holds no other one.
+    fn explored(&self) -> Result<Explored>;
+
+    /// With the rectangle of [`Game::area`], this tells where the player is on the world map. See [`crate::Anchor`].
+    fn map_edges(&self) -> Result<MapEdges>;
 
     /// All the walkable ground of the current map. Takes a while, so read it once and compare [`Game::walkable_mark`].
     ///

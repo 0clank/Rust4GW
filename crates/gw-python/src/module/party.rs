@@ -193,6 +193,12 @@ pub mod party {
         with(|play| read(&play.session, |session| session.title_points(title.0)))
     }
 
+    /// Whether the character has the last tier of a title.
+    #[pyfunction]
+    fn is_title_maxed(title: Title) -> PyResult<bool> {
+        with(|play| read(&play.session, |session| session.title_is_maxed(title.0)))
+    }
+
     /// Changes to weapon set 1 to 4. A lost command goes unnoticed, as the game does not tell.
     #[pyfunction]
     fn change_weapon_set(set: u8) -> PyResult<()> {

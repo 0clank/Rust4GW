@@ -1,6 +1,6 @@
 """Type hints for the module `gw` of Rust4GW, for the editor. Described in docs/python.md."""
 
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from typing import Any, Final, Literal
 
 # Wherever a point is needed
@@ -10,6 +10,8 @@ type _MapName = str | int
 type _ItemName = str | int
 type _QuestName = str | int
 type _SkillName = str | int
+# A square of the world map: column and row
+type _Square = tuple[int, int]
 type _Rarity = Literal["white", "gray", "blue", "purple", "gold", "green", "red"]
 type _Behaviour = Literal["fight", "guard", "avoid"]
 
@@ -520,6 +522,11 @@ class _Party:
         """Points of the character in a title, by its name as in the bot files. It need not be shown."""
 
     @staticmethod
+    def is_title_maxed(title: str | int) -> bool:
+        """Whether the character has the last tier of a title. The cartographer titles have no name here: they are 1 for
+        Prophecies, 2 for Factions and 18 for Nightfall."""
+
+    @staticmethod
     def change_weapon_set(set: int) -> None: ...
 
 class _Map:
@@ -582,9 +589,103 @@ class _Travel:
         """Walks straight through an exit into another map. The player should be close to it already."""
 
     @staticmethod
+    def take_exit(at: _Point) -> int:
+        """The same without knowing where the exit leads. Gives the ID of the map behind it. Raises Error if the player does
+        not get out."""
+
+    @staticmethod
     def resign_and_return(outpost: _MapName | None = None) -> None:
         """Gives up and goes back to the outpost the party came from: the `start` of the JSON file if left out. A
         bot with `"start": "here"` has to name it."""
+
+class Area:
+    """What the game knows about a map, whether or not the character was ever there."""
+
+    @property
+    def id(self) -> int: ...
+    @property
+    def name(self) -> str | None: ...
+    @property
+    def kind(self) -> str | None:
+        """Such as "explorable", "outpost", "city", "mission_outpost", "cooperative_mission" or "dungeon"."""
+
+    @property
+    def campaign(self) -> str | None:
+        """"core", "prophecies", "factions", "nightfall", "eye_of_the_north" or "bonus_pack"."""
+
+    @property
+    def continent(self) -> str | None:
+        """"kryta" with Prophecies and Eye of the North, "cantha", "elona", "battle_isles", "realm_of_torment" or
+        "developers"."""
+
+    @property
+    def party_limit(self) -> int | None: ...
+    @property
+    def is_vanquishable(self) -> bool: ...
+    @property
+    def is_on_world_map(self) -> bool: ...
+    @property
+    def is_pvp(self) -> bool: ...
+    @property
+    def rectangle(self) -> tuple[int, int, int, int] | None:
+        """Left, top, right and bottom on the world map. None if it has no place there."""
+
+    def squares(self) -> set[_Square]:
+        """The squares of the world map in its rectangle, whether or not they can be uncovered."""
+
+class _World:
+    @staticmethod
+    def area(map: _MapName) -> Area: ...
+    @staticmethod
+    def areas() -> list[Area]:
+        """All maps of the game. They never change, so once is enough."""
+
+    @staticmethod
+    def vanquished() -> set[int]:
+        """IDs of the areas that the character has vanquished. A new one can be missing for a moment."""
+
+    @staticmethod
+    def unlocked() -> set[int]:
+        """IDs of the outposts that the character can travel to."""
+
+    @staticmethod
+    def missions(hard_mode: bool = False, bonus: bool = False) -> set[int]:
+        """IDs of the missions that the character has done, or with `bonus` of those whose bonus it has."""
+
+    @staticmethod
+    def to_uncover() -> set[_Square]:
+        """The squares that can still be uncovered on the continent the player is on: the game holds no other one. Raises
+        Error on a continent without a cartographer title."""
+
+    @staticmethod
+    def squares_from_here() -> set[_Square]:
+        """The squares that can be uncovered from the ground of the current map, also those that are already."""
+
+    @staticmethod
+    def place_to_uncover(skip: Iterable[Sequence[int]] = ()) -> tuple[Position, _Square] | None:
+        """The nearest place on the current map from which something is left to uncover, for `gw.move.go_to`, and the square
+        it is in. None if there is none or no way to it. Places in the squares of `skip` are left out."""
+
+    @staticmethod
+    def exits() -> list[Position]:
+        """Where the exits of the current map are. Where they lead is not known before one is taken."""
+
+    @staticmethod
+    def on_world_map(at: _Point) -> tuple[float, float] | None:
+        """A point of the current map as (x, y) on the world map, in the units of `Area.rectangle`. None if the map has no
+        place there."""
+
+class _Notes:
+    @staticmethod
+    def load(name: str, default: Any = None) -> Any:
+        """What was saved under this name, by any script. `default` if there is nothing yet. Raises Error if the file has a
+        mistake in it."""
+
+    @staticmethod
+    def save(name: str, value: Any) -> None:
+        """Saves lists, dicts, texts, numbers, True, False and None for later runs, in place of what was there. A name has
+        up to 40 of the letters a to z, digits and _. As in all JSON, the keys of a dict come back as texts, and tuples as
+        lists. Never put the name of a character into it."""
 
 class _Items:
     @staticmethod
@@ -754,3 +855,5 @@ travel: _Travel
 npc: _Npc
 items: _Items
 quests: _Quests
+world: _World
+notes: _Notes

@@ -242,7 +242,7 @@ impl<M: Memory> GameClient<M> {
     }
 
     /// One structure, as numbers of 4 bytes.
-    fn read_numbers<const N: usize>(&self, address: u32) -> MemoryResult<[u32; N]> {
+    pub(crate) fn read_numbers<const N: usize>(&self, address: u32) -> MemoryResult<[u32; N]> {
         let list = self.read_list(address, 1)?;
         list.first().copied().ok_or(MemoryError::Read {
             address,
@@ -251,7 +251,11 @@ impl<M: Memory> GameClient<M> {
     }
 
     /// Structures that lie one after the other, as numbers of 4 bytes.
-    fn read_list<const N: usize>(&self, address: u32, count: usize) -> MemoryResult<Vec<[u32; N]>> {
+    pub(crate) fn read_list<const N: usize>(
+        &self,
+        address: u32,
+        count: usize,
+    ) -> MemoryResult<Vec<[u32; N]>> {
         if count == 0 {
             return Ok(Vec::new());
         }
