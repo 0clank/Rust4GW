@@ -1,6 +1,9 @@
 //! Siege Golems, Spirit Slaves with an assassin and Missing Daughter of bots/farms, as in `farms`.
 
 use super::farms::*;
+use super::spirit_slaves::{
+    BONE_PALACE, RAVINES, interrupt_slaves, ravines, ravines_where, slaves,
+};
 use super::*;
 
 // GWA2_ID_Skills.au3
@@ -160,4 +163,61 @@ fn siege_golems_fails_without_golems() {
 #[test]
 fn siege_golems_ends_well_when_it_is_interrupted() {
     ends_well_whenever("siege_golems", ICE_CAVES_OF_SORROW, two_groups);
+}
+
+// Spirit Slaves with an assassin
+
+const SLAVES: &str = "spirit_slaves_sin";
+const CRIPPLING_VICTORY: u32 = 2147;
+const REAP_IMPURITIES: u32 = 1486;
+const SHROUD_OF_DISTRESS: u32 = 1031;
+
+fn with_a_scythe(scenario: Scenario) -> Scenario {
+    let attack = |id, strikes: u32| {
+        SimSkill::damage(id, 100)
+            .activation(ms(0))
+            .weapon(32)
+            .energy(0)
+            .recharge(ms(0))
+            .adrenaline(25 * strikes)
+            .range(range::ADJACENT)
+            .around(range::ADJACENT)
+    };
+    let player = a(Profession::Assassin).damage(20).energy(50);
+    scenario
+        .player(player)
+        .knows(attack(CRIPPLING_VICTORY, 6))
+        .knows(attack(REAP_IMPURITIES, 5))
+        .knows(upkept(SHROUD_OF_DISTRESS, 60, 45))
+        // "You Are All Weaklings!", "I Am Unstoppable!", Critical Agility, Vow of Strength
+        .knows(upkept(2359, 10, 10))
+        .knows(upkept(I_AM_UNSTOPPABLE, 16, 20))
+        .knows(upkept(2101, 30, 30))
+        .knows(upkept(1759, 15, 20))
+}
+
+#[test]
+fn slaves_are_killed_with_a_scythe_too() {
+    let sim = play_farm(SLAVES, with_a_scythe(ravines_where(slaves, false)));
+    assert_eq!(map_of(&sim), BONE_PALACE);
+    assert_eq!(arrivals(&sim, RAVINES), 4);
+    // 8 in the first wave of a round, and then 16, 16 and 8
+    assert_eq!((is_dead(&sim), gold(&sim)), (4 * 48, 4 * 48));
+    assert!(count(&sim, CRIPPLING_VICTORY) > 0 && count(&sim, REAP_IMPURITIES) > 0);
+    // Before each fight, and one that ends in it
+    assert!(count(&sim, SHROUD_OF_DISTRESS) >= 4);
+    assert_eq!(sim.world(|world| world.weapon_set()), WeaponSet::new(4));
+}
+
+#[test]
+fn slaves_with_a_scythe_end_well_when_it_is_interrupted() {
+    interrupt_slaves(SLAVES, with_a_scythe);
+}
+
+#[test]
+fn slaves_with_a_scythe_fail_with_the_reason_if_none_come() {
+    let sim = with_a_scythe(ravines(|map| map)).start();
+    let run = play_on(&bot(SLAVES), &sim);
+    let error = run.error();
+    assert!(error.contains("Destroy the Ungrateful Slaves"), "{error}");
 }

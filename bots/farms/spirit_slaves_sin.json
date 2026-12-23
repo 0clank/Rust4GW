@@ -1,0 +1,18 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Spirit Slaves (Assassin)",
+	"category": "Farms",
+	"description": "Kills the spirit slaves in The Shattered Ravines for dust and bones as an assassin with a scythe, alone, in 4 rounds or until the bags are nearly full. Rides a wurm through Joko's Domain. The quest Destroy the Ungrateful Slaves must not be completed. The fourth weapon set has to have a zealous scythe with 20% longer enchantments. For best results have runes of superior Scythe Mastery, minor Critical Strikes, minor Shadow Arts, Vigor and Attunement, and Windwalker or Blessed insignias.",
+	"duration": 45,
+	"max_duration": 90,
+	"free_slots": 5,
+	"start": "BONE_PALACE",
+	"mode": "hard",
+	"title": "lightbringer",
+	"player": [
+		{"profession": "assassin", "build": "Owpl8djVaqqrJdTOG6c9t19dARTWDC", "equipment": "Zealous scythe with 20% longer enchantments in the fourth weapon set"}
+	],
+	"party": {"team": "none"},
+	"script": "spirit_slaves_sin.py"
+}
