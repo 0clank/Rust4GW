@@ -5,8 +5,10 @@ use std::sync::LazyLock;
 
 use gw_core::Profession;
 use serde::Deserialize;
+use serde::de::DeserializeOwned;
+use serde_json::Value;
 
-use crate::{AttributeId, skills};
+use crate::{AttributeId, gears, skills};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -89,26 +91,28 @@ pub struct WeaponMod {
     pub gives: Vec<Gives>,
 }
 
-#[derive(Default, Deserialize)]
-struct Runes {
-    runes: Vec<Upgrade>,
-    insignias: Vec<Upgrade>,
+// The files are part of the program, and a test reads them: the lists are never empty
+static RUNES: LazyLock<Vec<Upgrade>> = LazyLock::new(|| read(gears::RUNES, "runes"));
+static INSIGNIAS: LazyLock<Vec<Upgrade>> = LazyLock::new(|| read(gears::INSIGNIAS, "insignias"));
+static WEAPON_MODS: LazyLock<Vec<WeaponMod>> = LazyLock::new(|| {
+    let files = MOD_FILES.iter();
+    files.flat_map(|(text, kind)| read(text, kind)).collect()
+});
+
+const MOD_FILES: [(&str, &str); 4] = [
+    (gears::PREFIXES, "prefixes"),
+    (gears::SUFFIXES, "suffixes"),
+    (gears::INSCRIPTIONS, "inscriptions"),
+    (gears::INHERENT, "inherent"),
+];
+
+fn read<T: DeserializeOwned>(text: &str, kind: &str) -> Vec<T> {
+    try_read(text, kind).unwrap_or_default()
 }
 
-#[derive(Default, Deserialize)]
-struct Mods {
-    prefixes: Vec<WeaponMod>,
-    suffixes: Vec<WeaponMod>,
-    inscriptions: Vec<WeaponMod>,
-    inherent: Vec<WeaponMod>,
-}
-
-// Both are part of the program, and a test reads them: they are never empty
-static RUNES: LazyLock<Runes> = LazyLock::new(|| read(crate::gears::RUNES));
-static MODS: LazyLock<Mods> = LazyLock::new(|| read(crate::gears::MODS));
-
-fn read<T: for<'a> Deserialize<'a> + Default>(text: &str) -> T {
-    serde_json::from_str(text).unwrap_or_default()
+fn try_read<T: DeserializeOwned>(text: &str, kind: &str) -> serde_json::Result<Vec<T>> {
+    let mut file: Value = serde_json::from_str(text)?;
+    serde_json::from_value(file[kind].take())
 }
 
 fn profession<'a, D: serde::Deserializer<'a>>(from: D) -> Result<Option<Profession>, D::Error> {
@@ -123,12 +127,12 @@ fn profession<'a, D: serde::Deserializer<'a>>(from: D) -> Result<Option<Professi
 
 /// By the name as people write it: `Superior Vigor`, `Minor Shadow Arts`.
 pub fn rune(name: &str) -> Option<Upgrade> {
-    find(&RUNES.runes, name)
+    find(&RUNES, name)
 }
 
 /// Such as `Sentry's` or `Blessed`.
 pub fn insignia(name: &str) -> Option<Upgrade> {
-    find(&RUNES.insignias, name)
+    find(&INSIGNIAS, name)
 }
 
 fn find(all: &[Upgrade], name: &str) -> Option<Upgrade> {
@@ -140,21 +144,14 @@ fn find(all: &[Upgrade], name: &str) -> Option<Upgrade> {
 /// A rune or an insignia by the name in [`MODS`](crate::MODS), with or without `STRUCT_`, as recordings have it.
 pub fn of_mod(name: &str) -> Option<Upgrade> {
     let id = name.strip_prefix("STRUCT_").unwrap_or(name);
-    let mut all = RUNES.runes.iter().chain(&RUNES.insignias);
+    let mut all = RUNES.iter().chain(&*INSIGNIAS);
     all.find(|it| it.id == id).cloned()
 }
 
 /// As [`of_mod`], for what is on weapons, shields and focus items.
 pub fn weapon_mod(name: &str) -> Option<&'static WeaponMod> {
     let id = name.strip_prefix("STRUCT_").unwrap_or(name);
-    let mods = &*MODS;
-    let kinds = [
-        &mods.prefixes,
-        &mods.suffixes,
-        &mods.inscriptions,
-        &mods.inherent,
-    ];
-    kinds.into_iter().flatten().find(|it| it.id == id)
+    WEAPON_MODS.iter().find(|it| it.id == id)
 }
 
 /// What all upgrades of a character give together, without what depends on the fight.
@@ -210,8 +207,15 @@ mod tests {
 
     #[test]
     fn the_files_can_be_read() {
-        serde_json::from_str::<Runes>(crate::gears::RUNES).unwrap_or_else(|it| panic!("{it}"));
-        serde_json::from_str::<Mods>(crate::gears::MODS).unwrap_or_else(|it| panic!("{it}"));
+        let upgrades = [(gears::RUNES, "runes"), (gears::INSIGNIAS, "insignias")];
+        for (text, kind) in upgrades {
+            let all = try_read::<Upgrade>(text, kind);
+            assert!(all.is_ok_and(|it| !it.is_empty()), "{kind}");
+        }
+        for (text, kind) in MOD_FILES {
+            let all = try_read::<WeaponMod>(text, kind);
+            assert!(all.is_ok_and(|it| !it.is_empty()), "{kind}");
+        }
     }
 
     #[test]
