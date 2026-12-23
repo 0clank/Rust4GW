@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use gw_api::travel::Districts;
 use gw_core::{Difficulty, District};
 use gw_json::Choices;
+use gw_json::teams::Teams;
 use serde::{Deserialize, Serialize};
 
 /// Which game the window looks at.
@@ -121,7 +122,7 @@ pub struct Settings {
 }
 
 impl Settings {
-    /// For the next run.
+    /// For the next run, without the teams: they have a file of their own.
     pub fn choices(&self) -> Choices {
         Choices {
             districts: self.district.districts(),
@@ -129,6 +130,7 @@ impl Settings {
                 ModeChoice::Normal => Difficulty::Normal,
                 ModeChoice::Hard => Difficulty::Hard,
             },
+            teams: Teams::default(),
         }
     }
 }

@@ -17,6 +17,7 @@ use gw_sim::{Happened, Map, Scenario, Sim, SimClients, demo, ms};
 
 use gw_api::travel::Districts;
 use gw_json::Choices;
+use gw_json::teams::Teams;
 
 use crate::bots::{self, BotState};
 use crate::hub::{Hub, Parts, Status};
@@ -397,6 +398,9 @@ fn the_choices_of_the_user_reach_the_bot_and_are_kept() {
         plays_real_game: false,
     };
     let mut window = Window::open(bot.clone(), &[&sim]);
+    let mut teams = Teams::default();
+    teams.team_mut(4).unwrap().heroes_mut()[0].name = "Koss".into();
+    teams.save(&window.home.0.join("conf/teams.json")).unwrap();
     window.hub.choose_mode(ModeChoice::Normal);
     window.hub.choose_district(DistrictChoice::Polish);
     window.hub.start();
@@ -404,6 +408,7 @@ fn the_choices_of_the_user_reach_the_bot_and_are_kept() {
     let expected = Choices {
         districts: Districts::One(District::Polish),
         mode: Difficulty::Normal,
+        teams,
     };
     assert_eq!(*made.lock().unwrap(), [expected]);
 

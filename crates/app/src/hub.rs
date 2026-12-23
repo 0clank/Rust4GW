@@ -588,6 +588,7 @@ impl Hub {
             bot: next.path.clone(),
             player: self.parts.player.clone(),
             choices: self.settings.choices(),
+            teams: self.parts.home.join("conf").join("teams.json"),
             control: control.clone(),
             is_repeat: next.number > 1,
         };

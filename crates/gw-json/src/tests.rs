@@ -664,10 +664,7 @@ fn names_what_cannot_be_played_yet() {
         .into_iter()
         .map(|(place, _)| place)
         .collect();
-    assert_eq!(
-        places,
-        ["party.team", "fight.loot", "fight.chests", "script"]
-    );
+    assert_eq!(places, ["fight.loot", "fight.chests", "script"]);
 
     let ahead = r#"{"do": "run", "points": [[0, 0]], "flag": true}"#;
     let found = not_built_yet(&bot_with_action(ahead));

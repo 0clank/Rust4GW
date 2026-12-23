@@ -95,7 +95,8 @@ Each hero:
 | `disabled_skills` | Skill slots the hero must not use by itself: `[1, 5]` or `"all"` |
 | `with` | Only when the player has this profession |
 
-The order matters: actions refer to heroes by their place, starting at 1.
+The order matters: actions refer to heroes by their place, starting at 1. Heroes that `with` leaves out do not count. If a hero
+does not join, the others keep their numbers.
 
 ### `use`: consumables
 
@@ -243,6 +244,6 @@ Each problem is shown with the field it comes from. Nothing in the party is chan
 | Phase | Fields |
 |---|---|
 | 2 | About the bot, `start`, `mode`, `fight` without loot and chests, `party.team: "keep"`, the actions of Mount Qinkai, `resign`, `wait`, `travel` |
-| 3 | `player`, `party`, `use`, `faction`, `gold`, `title`, loot, chests, campaign actions |
-| 4 | `script`, `hero_skill`, `behaviour`, `weapon` |
+| 3 | `player`, `party`, `title`, `hero_skill`, `behaviour`, `weapon` (built), `use`, `faction`, `gold`, loot, chests, campaign actions |
+| 4 | `script` |
 | 5 | `variants`, and whatever the remaining bots turn out to need |
