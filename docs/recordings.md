@@ -29,7 +29,7 @@ A file has one JSON object for each line. `t` is the time in milliseconds since 
 | `morale` | Death penalty or bonus of a member of the party |
 | `casts` | Somebody begins to use a skill |
 | `recharges` | A skill of the party has been used and recharges |
-| `effect` | An effect on somebody of the party begins or ends, and how long it lasts in all |
+| `effect` | An effect on somebody of the party begins, begins again while it is on, or ends, and how long it lasts in all |
 | `target`, `died`, `revived` | |
 | `step`, `message`, `dialog`, `chest`, `user` | What the bot reports |
 | `end` | Why the run has failed, or `null` |
@@ -58,7 +58,19 @@ After each recorded run, the window and `mcp record` add what the run tells to t
 | `world/levels.json` | What the wiki says about each level: health, armor and damage. Written by hand, the program only reads it |
 
 `cargo run -p mcp --release -- world` adds all recordings that are not in yet, also old ones, and shows what is known and what is
-missing for each foe. The game does not have to run.
+missing for each foe. The game does not have to run. With `--again` it works out everything anew, for after an update that reads
+recordings better. What is under `known` stays, and nothing is changed if a recording is gone.
+
+The files get long. `cargo run -p mcp --release -- facts` shows only what is asked for:
+
+| Call | Shows |
+|---|---|
+| `facts` | All maps with their visits and groups, and all builds |
+| `facts --map Wajjun --hard` | Its groups with places and patrols, and each foe in one line |
+| `facts --foe "Mantid Drone"` | All numbers and skills of a foe, and what the wiki says |
+| `facts --who player` | A build: ranks, runes, health, skills and what is worn |
+
+The MCP server has the same as `world_facts`. The skill `/update-world` tells Claude Code how to keep the files up to date.
 
 - Each value has a count of how often it was seen, because slowed, hasted or weakened foes show other ones.
 - `known` in the files of maps and foes is for what other sources say, such as the wiki. The program never changes it. A foe
@@ -67,6 +79,8 @@ missing for each foe. The game does not have to run.
 - Recordings from before 2026-12-23 have no health and no attack times. Of speeds, only that of patrols can be worked out from
   the places.
 - No names of players and no times are in these files, so they can go into the repository.
+- The numbers of a build are those that it had for the longest time on the map, not the last ones.
+- A foe faster than 250 is after somebody, so that is no patrol. One that uses a skill further away than 2500 does not fight.
 - Groups are a guess: foes that stand within 400 of each other. A patrol has only the part that was seen.
 - Of the most health of a foe, the game knows nothing until the foe was hurt.
 - Several clients on the same map at the same time count as several visits.
