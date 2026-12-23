@@ -97,6 +97,8 @@ pub struct Play {
     pub places: RefCell<Places>,
     /// Go back by resigning, so that the party stands at the exit of the outpost for the next run.
     pub resigns: Cell<bool>,
+    /// The variant that the user has chosen.
+    variant: Option<String>,
     /// How many heroes the file has, if it brings its own.
     hero_count: Option<usize>,
     /// Why the run is over, once the script was told.
@@ -105,7 +107,12 @@ pub struct Play {
 
 impl Play {
     /// The time of the run counts from now.
-    pub fn new(session: Session<'static>, bot: &Bot, setup: &Setup) -> Self {
+    pub fn new(
+        session: Session<'static>,
+        bot: &Bot,
+        variant: Option<String>,
+        setup: &Setup,
+    ) -> Self {
         Self {
             start: Cell::new(setup.start),
             districts: setup.districts,
@@ -118,6 +125,7 @@ impl Play {
             consumables: RefCell::new(setup.consumables()),
             places: RefCell::default(),
             resigns: Cell::default(),
+            variant,
             hero_count: (bot.party.team == Team::Bot).then_some(bot.party.heroes.len()),
             over: RefCell::default(),
             session,
@@ -354,6 +362,12 @@ pub mod gw {
     #[pyfunction]
     fn time_left() -> PyResult<f64> {
         with(|play| Ok(play.time_left().as_secs_f64()))
+    }
+
+    /// Name of the variant that the user has chosen in the window. None for the bot as it is.
+    #[pyfunction]
+    fn variant() -> PyResult<Option<String>> {
+        with(|play| Ok(play.variant.clone()))
     }
 
     /// Raises Stopped if the user has pressed stop. For long calculations, as all other functions do it too.

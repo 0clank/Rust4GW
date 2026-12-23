@@ -36,7 +36,7 @@ pub mod upgrades;
 pub mod walker;
 mod watch;
 
-pub use buying::{Purchase, buy_material};
+pub use buying::{Purchase, buy_material, take_from_storage};
 pub use combat::{FightOptions, kill_foes, spread_heroes};
 pub use inventory_rules::{InventoryRules, Permitted};
 pub use inventory_run::{
