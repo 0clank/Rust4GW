@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use gw_api::travel::Districts;
 use gw_core::{ClientId, DialogId, Difficulty, District, Error, Event, Level, Result};
-use gw_json::Choices;
+use gw_json::{Allowed, Choices};
 use serde::{Deserialize, Serialize};
 
 /// From the window to the program.
@@ -42,6 +42,10 @@ pub struct Start {
     pub districts: Districts,
     #[serde(with = "DifficultyForm")]
     pub mode: Difficulty,
+    /// The user's folder `conf`, for the teams and the loot settings.
+    pub conf: PathBuf,
+    #[serde(default)]
+    pub allowed: Allowed,
     /// The user plays already.
     #[serde(default)]
     pub is_taken_over: bool,
@@ -51,13 +55,22 @@ pub struct Start {
 }
 
 impl Start {
-    pub fn new(bot: PathBuf, game: Played, client: ClientId, choices: Choices) -> Self {
+    /// The teams and loot settings in `choices` are not passed on: the program reads them from `conf`.
+    pub fn new(
+        bot: PathBuf,
+        game: Played,
+        client: ClientId,
+        conf: PathBuf,
+        choices: &Choices,
+    ) -> Self {
         Self {
             bot,
             game,
             client: client.0,
             districts: choices.districts,
             mode: choices.mode,
+            conf,
+            allowed: choices.allowed,
             is_taken_over: false,
             patience: PATIENCE,
         }
@@ -126,7 +139,13 @@ pub enum End {
     Finished,
     Stopped,
     GameClosed,
-    Failed { reason: String },
+    /// It did not begin, and would not the next time either.
+    Refused {
+        reason: String,
+    },
+    Failed {
+        reason: String,
+    },
 }
 
 impl From<Event> for Said {
@@ -177,6 +196,7 @@ impl From<Result<()>> for End {
             Ok(()) => Self::Finished,
             Err(Error::Stopped) => Self::Stopped,
             Err(Error::GameClosed) => Self::GameClosed,
+            Err(Error::Refused(reason)) => Self::Refused { reason },
             Err(error) => Self::Failed {
                 reason: error.to_string(),
             },
@@ -190,6 +210,7 @@ impl From<End> for Result<()> {
             End::Finished => Ok(()),
             End::Stopped => Err(Error::Stopped),
             End::GameClosed => Err(Error::GameClosed),
+            End::Refused { reason } => Err(Error::Refused(reason)),
             End::Failed { reason } => Err(Error::Failed(reason)),
         }
     }
@@ -247,7 +268,6 @@ enum DistrictForm {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gw_json::teams::Teams;
 
     fn there_and_back<T>(value: &T) -> T
     where
@@ -261,11 +281,14 @@ mod tests {
     #[test]
     fn a_start_arrives_as_it_was_sent() {
         let choices = Choices {
-            districts: Districts::One(District::Polish),
-            mode: Difficulty::Hard,
-            teams: Teams::default(),
+            allowed: Allowed {
+                summoning_stone: true,
+                ..Allowed::default()
+            },
+            ..Choices::new(Districts::One(District::Polish), Difficulty::Hard)
         };
-        let mut start = Start::new("a b/ü.json".into(), Played::Real, ClientId(77), choices);
+        let bot = "a b/ü.json".into();
+        let mut start = Start::new(bot, Played::Real, ClientId(77), "conf".into(), &choices);
         start.is_taken_over = true;
         let told = Told::Start(start);
         assert_eq!(there_and_back(&told), told);
@@ -300,6 +323,10 @@ mod tests {
             (Err(Error::Stopped), Err(Error::Stopped)),
             (Err(Error::GameClosed), Err(Error::GameClosed)),
             (
+                Err(Error::Refused("no room".into())),
+                Err(Error::Refused("no room".into())),
+            ),
+            (
                 Err(Error::PartyWiped),
                 Err(Error::Failed("the party was wiped".into())),
             ),
@@ -315,7 +342,7 @@ mod tests {
     /// Written by hand, as in the description above: both sides may be of different versions one day.
     #[test]
     fn the_lines_look_as_described() {
-        let line = r#"{"do":"start","bot":"x.json","game":"simulated","client":1,"districts":"any","mode":"normal"}"#;
+        let line = r#"{"do":"start","bot":"x.json","game":"simulated","client":1,"districts":"any","mode":"normal","conf":"conf"}"#;
         let told: Told = serde_json::from_str(line).unwrap();
         assert!(matches!(told, Told::Start(start) if start.game == Played::Simulated));
         let ended = Said::Ended(End::Stopped);

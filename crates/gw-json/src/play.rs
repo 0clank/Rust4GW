@@ -121,7 +121,6 @@ impl<'a> Run<'a> {
     /// Goes to where the bot starts, and gives the index of the first action.
     // CampaignStory.au3: CampaignStoryBegin, LuxonMountQinkai.au3: LuxonMountQinkaiSetup
     fn begin(&mut self) -> Result<usize> {
-        self.stage.loaded_map()?;
         // Nobody should travel for nothing
         self.bot.setup.check(self.session)?;
         if let Some(index) = self.begin_here()? {

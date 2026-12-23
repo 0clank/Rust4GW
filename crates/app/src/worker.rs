@@ -13,7 +13,6 @@ use async_channel::Sender;
 use gw_core::{
     ClientId, ClientInfo, Clients, Control, Error, Event, Level, MapId, Result, Session,
 };
-use gw_json::teams::Teams;
 use gw_json::{Choices, Mistake, read_file};
 use gw_python::{Played, Said, Start};
 
@@ -61,10 +60,10 @@ pub struct Job {
     pub game: GameChoice,
     pub bot: PathBuf,
     pub player: Player,
-    /// Without the teams, which are read when the run begins.
+    /// Without the files of the user, which are read when the run begins.
     pub choices: Choices,
-    /// The file of the user's own teams.
-    pub teams: PathBuf,
+    /// The folder with these files.
+    pub conf: PathBuf,
     pub control: Control,
     /// It follows another run.
     pub is_repeat: bool,
@@ -121,8 +120,11 @@ impl Workers {
             let result = catch_unwind(AssertUnwindSafe(|| play(&job, &time, &say)));
             let can_repeat = time.get().is_some()
                 && result.as_ref().is_ok_and(|result| {
-                    // BotsHub.au3: BotHubLoop goes on after a failed run too
-                    !matches!(result, Err(Error::Stopped | Error::GameClosed))
+                    // BotsHub.au3: BotHubLoop goes on after a failed run too, but pauses when the user has to do something
+                    !matches!(
+                        result,
+                        Err(Error::Stopped | Error::GameClosed | Error::Refused(_))
+                    )
                 });
             let result = result.unwrap_or_else(|panic| Err(crashed(&*panic)));
             let news = News::Ended { result, can_repeat };
@@ -161,14 +163,11 @@ fn play(job: &Job, time: &Cell<Option<Duration>>, say: &dyn Fn(Duration, News)) 
         return play_script(job, time, say);
     }
     let mut choices = job.choices.clone();
-    choices.teams = Teams::load(&job.teams).unwrap_or_else(|error| {
-        let event = Event::Message {
-            level: Level::Warning,
-            text: format!("Your own teams are not used: {error}"),
-        };
+    for text in choices.read_files(&job.conf) {
+        let level = Level::Warning;
+        let event = Event::Message { level, text };
         say(Duration::ZERO, News::Reported(event));
-        Teams::default()
-    });
+    }
     let bot = (job.player.make)(&file, choices).map_err(refuse)?;
     let game = job.clients.open(job.client)?;
     if job.control.is_stopped() {
@@ -222,7 +221,13 @@ fn play_script(
         GameChoice::Real => Played::Real,
         GameChoice::Simulated => Played::Simulated,
     };
-    let start = Start::new(job.bot.clone(), game, job.client, job.choices.clone());
+    let start = Start::new(
+        job.bot.clone(),
+        game,
+        job.client,
+        job.conf.clone(),
+        &job.choices,
+    );
     let mut began: Option<Instant> = None;
     program.play(&start, &job.control, |said| {
         if said == Said::Began {

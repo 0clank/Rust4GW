@@ -117,6 +117,38 @@ fn what_is_only_allowed_needs_the_permission_of_the_user() {
 }
 
 #[test]
+fn an_allowed_conset_is_saved_for_hard_mode() {
+    const ITEMS: [&str; 3] = [
+        "ARMOR_OF_SALVATION",
+        "ESSENCE_OF_CELERITY",
+        "GRAIL_OF_MIGHT",
+    ];
+    let models = ITEMS.map(|name| gw_data::ITEMS.id(name).unwrap());
+    for (mode, left) in [(Difficulty::Normal, 2), (Difficulty::Hard, 1)] {
+        let allowed = Allowed {
+            conset: true,
+            ..Allowed::default()
+        };
+        let choices = Choices {
+            allowed,
+            mode,
+            ..choices()
+        };
+        let mut scenario = scenario(field());
+        for (name, model) in ITEMS.iter().zip(models) {
+            let effect = gw_data::SKILLS.id(&format!("{name}_EFFECT")).unwrap();
+            let item = Stuff::new(model).stack(2);
+            scenario = scenario.carries(item.effect(effect, ms(30 * 60_000)));
+        }
+        let sim = scenario.start();
+        let bot = bot(choices, r#""use": {"conset": "allowed"},"#, "");
+        assert_eq!(play(&bot, &sim).result, Ok(()));
+        let carried = models.map(|model| sim.world(|world| world.carried(model)));
+        assert_eq!(carried, [left; 3], "{mode:?}");
+    }
+}
+
+#[test]
 fn full_bags_refuse_the_run() {
     let sim = scenario(field())
         .bag(BagIndex::new(1).unwrap(), 8)

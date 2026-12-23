@@ -9,7 +9,10 @@ use gw_api::inventory::{ALL_BAGS, free_slots};
 use gw_api::travel::{Districts, travel_to};
 use gw_api::vanquish::set_difficulty;
 use gw_core::{Difficulty, Error, Faction, MapId, Result, Session};
+use gw_engine::cinematics::wait_loaded;
 use gw_engine::{LootRules, Looter};
+
+use serde::{Deserialize, Serialize};
 
 use crate::format::{self, Bot, Mode, Permission};
 use crate::loot;
@@ -32,8 +35,10 @@ pub struct Choices {
 
 /// The consumables that the user permits. All are off at first, as in the original.
 // BotsHub.au3: run.use_consets, run.use_legionnaire, run.consume_consumables
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Allowed {
+    /// Only in hard mode.
     pub conset: bool,
     pub summoning_stone: bool,
     /// Those that a bot names, such as food.
@@ -113,9 +118,10 @@ impl Setup {
     }
 
     /// [`Error::Refused`] if the character cannot play the bot: another profession, a required consumable that is missing, or
-    /// full bags. Nothing happens in the game.
+    /// full bags. Waits until the map has loaded, but does nothing in the game.
     // BotsHub.au3: RunFarmLoop, for the bags. It makes room first, and pauses if there still is none
     pub fn check(&self, session: &Session) -> Result<()> {
+        wait_loaded(session)?;
         self.party.check_character(session)?;
         let missing = self.consumables().missing(session)?;
         if !missing.is_empty() {
@@ -165,14 +171,16 @@ impl Setup {
     }
 
     /// What the bot uses, as far as the user permits it.
+    // Minotaurs.au3, LuxonMountQinkai.au3 and most others: If IsHardmodeEnabled() Then UseConset()
     pub fn consumables(&self) -> Consumables {
         let need = |permission, is_allowed| match permission {
             Some(Permission::Required) => Some(Need::Required),
             Some(Permission::Allowed) if is_allowed => Some(Need::Allowed),
             _ => None,
         };
+        let has_conset = self.allowed.conset && self.mode == Difficulty::Hard;
         let mut all = Consumables::new(ALL_BAGS);
-        if let Some(need) = need(self.needs.conset, self.allowed.conset) {
+        if let Some(need) = need(self.needs.conset, has_conset) {
             all = all.conset(need);
         }
         if let Some(need) = need(self.needs.summoning_stone, self.allowed.summoning_stone) {

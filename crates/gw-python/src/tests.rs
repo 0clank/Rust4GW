@@ -10,6 +10,7 @@ use std::{env, fs, process};
 
 use gw_api::travel::Districts;
 use gw_core::*;
+use gw_json::Allowed;
 use gw_python::lines::{PATIENCE, Played, Said, Start};
 use gw_sim::*;
 
@@ -88,6 +89,7 @@ fn one_at_a_time() -> MutexGuard<'static, ()> {
     TURN.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+#[derive(Debug)]
 struct Run {
     result: Result<()>,
     said: Vec<Said>,
@@ -125,6 +127,8 @@ fn play_with(bot: &Path, sim: &Sim, control: Control) -> Run {
         client: 1,
         districts: Districts::Any,
         mode: Difficulty::Normal,
+        conf: bot.with_file_name("conf"),
+        allowed: Allowed::default(),
         is_taken_over: false,
         patience: PATIENCE,
     };
@@ -245,16 +249,65 @@ fn travels_and_sets_the_mode_before_the_script_and_goes_back_after_it() {
 #[test]
 fn a_file_with_parts_that_are_not_built_yet_is_refused() {
     let folder = Folder::new();
-    let bot = folder.bot_with(r#", "gold": 100"#, "def run(gw): pass");
+    let bot = folder.bot_with(r#", "variants": [{"name": "Other"}]"#, "def run(gw): pass");
     let sim = scenario(field()).start();
     let run = play_on(&bot, &sim);
     assert_eq!(run.error(), "the bot file cannot be played");
     let errors = run.messages(Level::Error);
     assert!(
-        errors.len() == 1 && errors[0].contains("gold"),
+        errors.len() == 1 && errors[0].contains("variants"),
         "{errors:?}"
     );
     assert_eq!(sim.commands(), []);
+}
+
+// GWA2_ID_Items.au3 and GWA2_ID_Skills.au3
+const CUPCAKE: ModelId = ModelId(22269);
+const CUPCAKE_EFFECT: SkillId = SkillId(1945);
+
+#[test]
+fn everything_in_the_file_is_done_for_a_script_too() {
+    let folder = Folder::new();
+    let script = format!("def run(gw):\n    {LEAVE}\n    gw.move.walk_and_fight((1500, 0))\n");
+    let bot = folder.bot_with(
+        r#", "gold": 150, "use": {"items": {"BIRTHDAY_CUPCAKE": "required"}}"#,
+        &script,
+    );
+    // Without it, the run does not begin
+    let sim = scenario(field()).start();
+    let run = play_on(&bot, &sim);
+    assert!(matches!(run.result, Err(Error::Refused(_))), "{run:?}");
+    assert_eq!(sim.commands(), []);
+
+    let food = Stuff::new(CUPCAKE).stack(3);
+    let gold = Gold {
+        carried: 0,
+        stored: 1_000,
+    };
+    let food = food.effect(CUPCAKE_EFFECT, ms(10 * 60_000));
+    let sim = scenario(field()).carries(food).gold(gold).start();
+    assert_eq!(play_on(&bot, &sim).result, Ok(()));
+    let left = sim.world(|world| (world.carried(CUPCAKE), world.gold().carried));
+    assert_eq!(left, (2, 150));
+}
+
+#[test]
+fn items_are_picked_up_as_file_and_script_say() {
+    for (options, gold) in [("", 0), (", loot=True", 20)] {
+        for walk in [
+            format!("gw.move.walk_and_fight((1500, 0){options})"),
+            format!("gw.move.move_to((1000, 0)); gw.fight.kill_foes(None{options})"),
+        ] {
+            let foe = Foe::at(1_500., 0.).health(60).drops(Stuff::gold(20));
+            let fighter = Character::new().skill(SimSkill::damage(39, 100));
+            let sim = scenario(field().foe(foe)).player(fighter).start();
+            let folder = Folder::new();
+            // The bot has `"loot": false`
+            let run = play_on(&folder.bot(&[LEAVE, &walk]), &sim);
+            assert_eq!(run.result, Ok(()));
+            assert_eq!(sim.world(|world| world.gold().carried), gold, "{walk}");
+        }
+    }
 }
 
 #[test]

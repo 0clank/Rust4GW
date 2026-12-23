@@ -329,10 +329,17 @@ fn does_not_repeat_what_was_stopped_or_would_only_fail_again() {
     let login = || Scenario::new(Map::outpost(MapId(0), Position::new(0.0, 0.0)));
 
     type Act<'a> = &'a dyn Fn(&mut Window);
-    let cases: [(Player, Scenario, Act, Option<usize>, Status); 4] = [
+    let cases: [(Player, Scenario, Act, Option<usize>, Status); 5] = [
         (plays(forever), field(), &stopped, Some(1), Status::Stopped),
         (
             plays(|_: &Session| panic!("on purpose")),
+            field(),
+            &nothing,
+            Some(1),
+            Status::Failed,
+        ),
+        (
+            plays(|_: &Session| Err(Error::Refused("no room".into()))),
             field(),
             &nothing,
             Some(1),
@@ -410,9 +417,8 @@ fn the_choices_of_the_user_reach_the_bot_and_are_kept() {
     window.hub.start();
     window.hear_until_end();
     let expected = Choices {
-        districts: Districts::One(District::Polish),
-        mode: Difficulty::Normal,
         teams,
+        ..Choices::new(Districts::One(District::Polish), Difficulty::Normal)
     };
     assert_eq!(*made.lock().unwrap(), [expected]);
 
@@ -681,7 +687,7 @@ fn bot_files_in_every_state() {
         let places = problems.map(|problem| (problem.line, problem.place.as_str()));
         places.collect::<Vec<_>>()
     };
-    assert_eq!(places(1), [(Some(11), "faction"), (Some(13), "fight.loot")]);
+    assert_eq!(places(1), [(Some(14), "variants")]);
     assert_eq!(places(3), [(Some(7), "start"), (Some(10), "actions[0].at")]);
 }
 

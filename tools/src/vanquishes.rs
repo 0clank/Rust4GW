@@ -17,8 +17,6 @@ struct Vanquish {
     file: &'static str,
     name: &'static str,
     description: &'static str,
-    /// Leaves out what phase 2 cannot play, see `File::not_built_yet` in `gw-json`.
-    only_phase_2: bool,
 }
 
 const VANQUISHES: [Vanquish; 7] = [
@@ -27,11 +25,8 @@ const VANQUISHES: [Vanquish; 7] = [
         function: "LuxonMountQinkaiFarm",
         file: "mount_qinkai.json",
         name: "Mount Qinkai",
-        description: "Vanquishes Mount Qinkai for Luxon points. Before you start, put together a full hero team that clears \
-            hard mode easily, and carry 150 gold for the blessing. Your own build should work when its skills are simply used \
-            from 1 to 8, without combos. The bot does not change your party or any build. It does not yet pick up items, open \
-            chests, use consumables or hand in faction points.",
-        only_phase_2: true,
+        description: "Vanquishes Mount Qinkai for Luxon points. Needs a full hero team that clears hard mode easily. Your own \
+            build should work when its skills are simply used from 1 to 8, without combos.",
     },
     Vanquish {
         source: "LuxonSilentSurf.au3",
@@ -40,7 +35,6 @@ const VANQUISHES: [Vanquish; 7] = [
         name: "Silent Surf",
         description: "Vanquishes Silent Surf for Luxon points. Needs a full hero team that clears hard mode easily. Your own \
             build should work when its skills are simply used from 1 to 8, without combos.",
-        only_phase_2: false,
     },
     Vanquish {
         source: "KurzickDrazach.au3",
@@ -50,7 +44,6 @@ const VANQUISHES: [Vanquish; 7] = [
         description: "Vanquishes Drazach Thicket for Kurzick points, as a shorter alternative to Ferndale. Needs a full hero \
             team that clears hard mode easily. Your own build should work when its skills are simply used from 1 to 8, without \
             combos. Now and then a few foes are missed, and the run counts as failed.",
-        only_phase_2: false,
     },
     Vanquish {
         source: "KurzickFerndale.au3",
@@ -60,7 +53,6 @@ const VANQUISHES: [Vanquish; 7] = [
         description: "Vanquishes Ferndale for Kurzick points. Needs a full hero team that clears hard mode easily. Your own \
             build should work when its skills are simply used from 1 to 8, without combos. Always walks the whole route, even if \
             the last foe dies earlier. Now and then a few foes are missed, and the run counts as failed.",
-        only_phase_2: false,
     },
     Vanquish {
         source: "Asuran.au3",
@@ -68,7 +60,6 @@ const VANQUISHES: [Vanquish; 7] = [
         file: "magus_stones.json",
         name: "Magus Stones",
         description: "Vanquishes Magus Stones for the Asura title, taking the blessings on the way. Needs a strong hero team.",
-        only_phase_2: false,
     },
     Vanquish {
         source: "Norn.au3",
@@ -76,7 +67,6 @@ const VANQUISHES: [Vanquish; 7] = [
         file: "varajar_fells.json",
         name: "Varajar Fells",
         description: "Vanquishes Varajar Fells for the Norn title, taking the blessings on the way. Needs a strong hero team.",
-        only_phase_2: false,
     },
     Vanquish {
         source: "Vanguard.au3",
@@ -85,7 +75,6 @@ const VANQUISHES: [Vanquish; 7] = [
         name: "Dalada Uplands",
         description: "Vanquishes Dalada Uplands for the Ebon Vanguard title, taking the blessings on the way. Needs a strong \
             hero team.",
-        only_phase_2: false,
     },
 ];
 
@@ -180,29 +169,20 @@ fn bot(
         field("start", run.start),
         field("mode", run.mode),
     ];
-    if !vanquish.only_phase_2 {
-        lines.extend(run.title.map(|title| field("title", title)));
-        lines.extend(run.faction.map(|faction| field("faction", faction)));
-        lines.extend(run.gold.map(|gold| field("gold", gold)));
-        let uses: Vec<_> = run.uses.iter().map(|name| field(name, "allowed")).collect();
-        if !uses.is_empty() {
-            lines.push(format!("\"use\": {{{}}}", uses.join(", ")));
-        }
+    lines.extend(run.title.map(|title| field("title", title)));
+    lines.extend(run.faction.map(|faction| field("faction", faction)));
+    lines.extend(run.gold.map(|gold| field("gold", gold)));
+    let uses: Vec<_> = run.uses.iter().map(|name| field(name, "allowed")).collect();
+    if !uses.is_empty() {
+        lines.push(format!("\"use\": {{{}}}", uses.join(", ")));
     }
-    let team = if vanquish.only_phase_2 {
-        "keep"
-    } else {
-        "user"
-    };
-    lines.push(format!("\"party\": {{{}}}", field("team", team)));
+    // No vanquish does anything about the party
+    lines.push(format!("\"party\": {{{}}}", field("team", "keep")));
     // Utils.au3: VanquishMoveAggroAndKillInRange
-    let mut fight = vec![
+    let fight = [
         field("range", number(calculate(DEFAULT_RANGE, constants)?)),
         field("chase", true),
     ];
-    if vanquish.only_phase_2 {
-        fight.extend([field("loot", false), field("chests", false)]);
-    }
     lines.push(format!("\"fight\": {{{}}}", fight.join(", ")));
     let actions = run.actions.join(",\n\t\t");
     lines.push(format!("\"actions\": [\n\t\t{actions}\n\t]"));
