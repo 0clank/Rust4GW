@@ -217,7 +217,8 @@ fn record(options: &Options) -> Result<()> {
         clock.unwrap_or_default(),
         None,
         client.character.as_deref(),
-    )?;
+    )?
+    .without_ground_of(world::grounds(Path::new(".")));
     println!("Recording to {}. Ctrl+C ends it.", path.display());
 
     let start = Instant::now();

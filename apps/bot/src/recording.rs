@@ -1,6 +1,7 @@
 //! Records a run while a bot plays, on a thread of its own with its own way to the game. So it works for scripts too, and the
 //! bot does not wait for it.
 
+use std::collections::BTreeSet;
 use std::fs::File;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
@@ -23,12 +24,13 @@ pub struct Recording {
 }
 
 impl Recording {
-    /// `bot` is its name and its file.
+    /// `bot` is its name and its file. `grounds` are the maps whose ground is known.
     pub fn start(
         game: Box<dyn Game>,
         path: PathBuf,
         bot: (&str, &str),
         character: Option<&str>,
+        grounds: BTreeSet<u32>,
     ) -> Result<Self> {
         let create = || {
             if let Some(folder) = path.parent() {
@@ -39,7 +41,8 @@ impl Recording {
         let file = create().map_err(|error| Error::Failed(error.to_string()))?;
         let clock = SystemTime::now().duration_since(UNIX_EPOCH);
         let clock = clock.unwrap_or_default();
-        let mut recorder = Recorder::start(file, game.now(), clock, Some(bot), character)?;
+        let mut recorder = Recorder::start(file, game.now(), clock, Some(bot), character)?
+            .without_ground_of(grounds);
         recorder.look(&*game)?;
         let (tell, told) = mpsc::channel();
         let record = move || {

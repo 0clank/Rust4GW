@@ -10,5 +10,5 @@ pub mod route;
 pub mod skills;
 pub mod world;
 
-pub use entry::{Entry, Place, Playing, Side, Stats, What, Worn};
+pub use entry::{Entry, Ground, Place, Playing, Side, Stats, What, Worn};
 pub use recorder::{EVERY, FOLDER, Recorder};

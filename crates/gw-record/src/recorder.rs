@@ -5,17 +5,26 @@ use std::io::{BufWriter, Write};
 use std::time::Duration;
 
 use gw_core::{
-    Agent, AgentId, AgentKind, Allegiance, AttributeId, Error, Event, Game, HeroIndex, Instance,
-    Item, Level, MapId, Member, Result, SkillId, SkillSlot, Skillbar, TitleId, range,
+    Agent, AgentId, AgentKind, Allegiance, AttributeId, Edge, Error, Event, Game, HeroIndex,
+    Instance, Item, Level, MapId, Member, Position, Result, SkillId, SkillSlot, Skillbar, TitleId,
+    Trapezoid, Walkable, range,
 };
 use gw_data::{MODS, TITLES, heroes, maps};
 
-use crate::entry::{Entry, Place, Playing, Side, Stats, What, Worn};
+use crate::entry::{Entry, Ground, Place, Playing, Side, Stats, What, Worn};
 
-/// Time between two looks.
-pub const EVERY: Duration = Duration::from_millis(200);
+/// Time between two looks. Short, so that two hits are seldom seen as one.
+pub const EVERY: Duration = Duration::from_millis(100);
+/// Time between two places of somebody who only walks.
+const WALKING: Duration = Duration::from_millis(200);
+/// An effect that began this much later was used again.
+const RENEWED: Duration = Duration::from_millis(200);
 /// Time between two looks at what changes seldom or matters less.
 const SELDOM: Duration = Duration::from_secs(1);
+/// For a moment after a map has loaded, the ground can still be that of the map before.
+const LOADED: Duration = Duration::from_secs(3);
+/// How often the ground is read if something is wrong with it. That takes a while.
+const TRIES: u32 = 5;
 /// Others this close to the player are written at each look.
 const CLOSE: f32 = range::WIDE_PLAYER_AGGRO;
 
@@ -38,11 +47,17 @@ pub struct Recorder<W: Write> {
     target: Option<AgentId>,
     morale: BTreeMap<usize, i32>,
     worn: bool,
+    /// Maps whose ground is known already.
+    grounds: BTreeSet<u32>,
+    /// How often the ground of this map was read, and since when the player is seen here.
+    ground_tries: u32,
+    arrived: Duration,
 }
 
 /// An agent as it was written last.
 struct Known {
     place: Place,
+    written: Duration,
     is_dead: bool,
     skill: Option<SkillId>,
     stats: Option<Stats>,
@@ -72,6 +87,9 @@ impl<W: Write> Recorder<W> {
             target: None,
             morale: BTreeMap::new(),
             worn: false,
+            grounds: BTreeSet::new(),
+            ground_tries: 0,
+            arrived: now,
         };
         let start = What::Start {
             format: "Rust4GW recording".into(),
@@ -83,6 +101,12 @@ impl<W: Write> Recorder<W> {
         recorder.write(now, start)?;
         recorder.flush()?;
         Ok(recorder)
+    }
+
+    /// The ground of these maps is not written.
+    pub fn without_ground_of(mut self, maps: BTreeSet<u32>) -> Self {
+        self.grounds = maps;
+        self
     }
 
     /// Writes what is new. What cannot be read just now is left out until the next look. Fails only if the game was closed or
@@ -100,6 +124,7 @@ impl<W: Write> Recorder<W> {
         if self.map != Some(map.id) {
             self.forget();
             self.map = Some(map.id);
+            self.arrived = now;
             let what = What::Map {
                 id: map.id.0,
                 name: maps::display_name(map.id).map(str::to_owned),
@@ -119,6 +144,7 @@ impl<W: Write> Recorder<W> {
             self.look_at_skills(game, now)?;
             if is_seldom {
                 self.look_at_worn(game, now)?;
+                self.look_at_ground(game, now, map.id)?;
             }
         }
         self.flush()
@@ -179,6 +205,7 @@ impl<W: Write> Recorder<W> {
         self.target = None;
         self.morale.clear();
         self.worn = false;
+        self.ground_tries = 0;
     }
 
     fn look_at_party(&mut self, game: &dyn Game, now: Duration) -> Result<()> {
@@ -270,6 +297,7 @@ impl<W: Write> Recorder<W> {
             }
             let known = self.known.entry(agent.id).or_insert(Known {
                 place,
+                written: now,
                 is_dead: false,
                 skill: None,
                 stats: None,
@@ -278,8 +306,19 @@ impl<W: Write> Recorder<W> {
             // What matters in a fight can be over within a second
             let is_close = me.is_some_and(|me| me.distance_to(agent.position) <= CLOSE);
             let is_in_fight = place.f || known.place.f || is_close;
-            if known.place != place && (is_own || is_seldom || is_in_fight) {
+            // Damage at once, but a step can wait for the next look
+            let only_walks = (place.h, place.hp, place.fx, place.kd, place.f)
+                == (
+                    known.place.h,
+                    known.place.hp,
+                    known.place.fx,
+                    known.place.kd,
+                    known.place.f,
+                );
+            let is_due = !only_walks || now >= known.written + WALKING;
+            if known.place != place && is_due && (is_own || is_seldom || is_in_fight) {
                 known.place = place;
+                known.written = now;
                 places.push(place);
             }
             let id = agent.id.0;
@@ -384,7 +423,7 @@ impl<W: Write> Recorder<W> {
                 let skills: BTreeSet<_> = before.keys().chain(effects.keys()).collect();
                 for skill in skills {
                     let was_renewed = match (before.get(skill), effects.get(skill)) {
-                        (Some(before), Some(now)) => *now > *before + EVERY,
+                        (Some(before), Some(now)) => *now > *before + RENEWED,
                         _ => true,
                     };
                     if !was_renewed {
@@ -428,6 +467,31 @@ impl<W: Write> Recorder<W> {
                 }
             }
             self.write(now, What::Titles { points })?;
+        }
+        Ok(())
+    }
+
+    /// Once for each map, and only what is complete.
+    fn look_at_ground(&mut self, game: &dyn Game, now: Duration, map: MapId) -> Result<()> {
+        let id = map.0;
+        if self.grounds.contains(&id) || self.ground_tries >= TRIES || now < self.arrived + LOADED {
+            return Ok(());
+        }
+        self.ground_tries += 1;
+        let Some(player) = read(game.player_id())? else {
+            return Ok(());
+        };
+        let Some(player) = read(game.agent(player))?.flatten() else {
+            return Ok(());
+        };
+        let Some(walkable) = read(game.walkable())? else {
+            return Ok(());
+        };
+        // Ground without the player is that of another map
+        let is_here = |it: &Trapezoid| it.plane == player.plane && holds(it, player.position);
+        if walkable.complete && walkable.trapezoids.iter().any(is_here) {
+            self.grounds.insert(id);
+            self.write(now, What::Ground(ground(&walkable)))?;
         }
         Ok(())
     }
@@ -513,6 +577,32 @@ fn ranks(ranks: &[(AttributeId, u32)]) -> BTreeMap<String, u32> {
         (name.map_or(id.to_string(), str::to_owned), *rank)
     });
     named.collect()
+}
+
+/// Whether a point is on the piece, or within a step of it.
+fn holds(piece: &Trapezoid, at: Position) -> bool {
+    const STEP: f32 = 50.0;
+    let (top, bottom) = (piece.top, piece.bottom);
+    let part = ((at.y - bottom.y) / (top.y - bottom.y).max(1.0)).clamp(0.0, 1.0);
+    let side = |bottom: f32, top: f32| bottom + (top - bottom) * part;
+    (bottom.y - STEP..=top.y + STEP).contains(&at.y)
+        && (side(bottom.left, top.left) - STEP..=side(bottom.right, top.right) + STEP)
+            .contains(&at.x)
+}
+
+fn ground(walkable: &Walkable) -> Ground {
+    let edge = |it: Edge| [it.y, it.left, it.right].map(|it| it.round() as i32);
+    let pieces = walkable.trapezoids.iter();
+    let exits = walkable.exits.iter().flatten();
+    Ground {
+        pieces: pieces
+            .map(|it| (it.plane, edge(it.top), edge(it.bottom)))
+            .collect(),
+        links: walkable.links.clone(),
+        exits: exits
+            .map(|it| (it.x.round() as i32, it.y.round() as i32))
+            .collect(),
+    }
 }
 
 fn worn(item: &Item) -> Worn {
