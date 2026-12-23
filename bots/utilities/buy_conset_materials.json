@@ -1,0 +1,14 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Buy Materials for Consets",
+	"category": "Utilities",
+	"description": "SPENDS YOUR GOLD. Gets the materials for 10 consets: 1000 iron ingots, 1000 piles of glittering dust, 500 feathers and 500 bones. Takes what you have in your storage chest, buys the rest in Eye of the North, and if something is still missing there, in Embark Beach. A run spends 92500 gold at most, and never the last 7500, which the crafting costs. You carry those at the end.\n\nCRAFTS NOTHING. At the end you stand in front of Eyja in Embark Beach with the materials in your bags. Craft 10 Grails of Might there, 10 Essences of Celerity at Kwat and 10 Armors of Salvation at Alcus Nailbiter, both a few steps away. The original could not craft either: its author tried, and the game refused or crashed.\n\nNeeds up to 12 free inventory slots, not counting the equipment pack, and a few more if your storage chest has stacks that are not full. Stops when the gold is spent or a price is too high, and buys nothing if you have everything already. The original was not proven.",
+	"duration": 10,
+	"max_duration": 60,
+	"free_slots": 0,
+	"start": "EMBARK_BEACH",
+	"gold": 7500,
+	"party": {"team": "keep"},
+	"script": "buy_conset_materials.py"
+}
