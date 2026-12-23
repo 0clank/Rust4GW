@@ -84,12 +84,21 @@ pub(crate) fn nearest_enemy<'a>(
 /// Not quite those of [`nearest_enemy`]: spirits do not count here, but idle minions do.
 // Utils-Agents.au3: CountNPCsInRangeOfCoords
 pub(crate) fn count_foes(agents: &[Agent], me: &Agent, range: f32, leash: Option<Leash>) -> usize {
+    foes_around(agents, me, range, leash).count()
+}
+
+/// Those that [`count_foes`] counts.
+pub(crate) fn foes_around<'a>(
+    agents: &'a [Agent],
+    me: &Agent,
+    range: f32,
+    leash: Option<Leash>,
+) -> impl Iterator<Item = &'a Agent> {
     agents
         .iter()
         .filter(|agent| agent.kind == AgentKind::Living && agent.allegiance == Allegiance::Foe)
         .filter(|agent| !agent.has_no_health() && !agent.is_dead() && !agent.is_spirit())
-        .filter(|agent| is_within(leash, agent) && agent.distance_to(me) <= range)
-        .count()
+        .filter(move |agent| is_within(leash, agent) && agent.distance_to(me) <= range)
 }
 
 #[cfg(test)]

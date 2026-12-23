@@ -4,12 +4,13 @@ use std::time::Duration;
 
 use gw_core::{
     Agent, AgentId, Command, Error, Factions, MapState, Party, PartyHero, Result, Skill, SkillId,
-    Skillbar, Vanquish, range,
+    Skillbar, Vanquish, Walkable, WalkableMark, range,
 };
 
 use super::{Happened, Value, View, World};
-use crate::ms;
+use crate::scenario::Map;
 use crate::unit::Unit;
+use crate::{Ground, ms};
 
 impl World {
     pub(crate) fn read_ping(&self) -> Result<Duration> {
@@ -92,6 +93,26 @@ impl World {
     pub(crate) fn read_factions(&self) -> Result<Factions> {
         let late = self.late(Value::Factions)?;
         Ok(late.map_or(self.factions, |view| view.factions))
+    }
+
+    pub(crate) fn read_walkable(&self) -> Result<Walkable> {
+        let map = self.map_with_ground()?;
+        let mut walkable = map.1.walkable();
+        walkable.exits = Some(map.0.exits.iter().map(|exit| exit.at).collect());
+        Ok(walkable)
+    }
+
+    pub(crate) fn read_walkable_mark(&self) -> Result<WalkableMark> {
+        self.map_with_ground()?;
+        Ok(WalkableMark(vec![self.map.id.0, self.ground_changes]))
+    }
+
+    fn map_with_ground(&self) -> Result<(&Map, &Ground)> {
+        self.check(Value::Walkable)?;
+        self.check_loaded(None)?;
+        let map = self.find_map(self.map.id);
+        map.and_then(|map| Some((map, map.ground.as_ref()?)))
+            .ok_or_else(|| Error::Unreadable("the walkable ground: this map has none".to_owned()))
     }
 
     pub(crate) fn receive(&mut self, command: &Command) -> Result<()> {

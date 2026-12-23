@@ -44,6 +44,7 @@ pub(crate) mod agent {
     pub const ROTATION_SIN: usize = 84;
     pub const X: usize = 116;
     pub const Y: usize = 120;
+    pub const PLANE: usize = 124;
     pub const TYPE: usize = 156;
     pub const MOVE_X: usize = 160;
     pub const MOVE_Y: usize = 164;
@@ -87,6 +88,7 @@ impl Raw<{ agent::SIZE_LIVING }> {
             Allegiance::Other(0),
             position,
         );
+        result.plane = self.u32(agent::PLANE);
         result.velocity = (self.f32(agent::MOVE_X), self.f32(agent::MOVE_Y));
         result.rotation = (self.f32(agent::ROTATION_COS), self.f32(agent::ROTATION_SIN));
         match kind {
@@ -302,6 +304,7 @@ mod tests {
                 ("RotationSin", agent::ROTATION_SIN),
                 ("X", agent::X),
                 ("Y", agent::Y),
+                ("Plane", agent::PLANE),
                 ("Type", agent::TYPE),
                 ("MoveX", agent::MOVE_X),
                 ("MoveY", agent::MOVE_Y),

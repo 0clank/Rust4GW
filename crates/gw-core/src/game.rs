@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use crate::{
     Agent, AgentId, Command, MapId, Member, Party, Result, Session, Skill, SkillId, Skillbar,
+    Walkable, WalkableMark,
 };
 
 /// One game client, real or simulated.
@@ -46,6 +47,14 @@ pub trait Game: Send {
     fn vanquish(&self) -> Result<Vanquish>;
 
     fn factions(&self) -> Result<Factions>;
+
+    /// All the walkable ground of the current map. Takes a while, so read it once and compare [`Game::walkable_mark`].
+    ///
+    /// For a moment after a map has loaded, this can still be the ground of the map before, or half of it.
+    fn walkable(&self) -> Result<Walkable>;
+
+    /// Another one means that the walkable ground has changed: another map, or a door that opened.
+    fn walkable_mark(&self) -> Result<WalkableMark>;
 
     /// Hands a command to the game. `Ok` means that it was handed over, not that it happened.
     fn send(&self, command: &Command) -> Result<()>;

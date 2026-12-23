@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use gw_core::{
     Agent, AgentId, Command, Error, Factions, Game, HeroIndex, MapState, Member, Party, Result,
-    Skill, SkillId, Skillbar, Vanquish,
+    Skill, SkillId, Skillbar, Vanquish, Walkable, WalkableMark,
 };
 use gw_memory::inject::{CodeMemory, Entry, Hook, HookAddresses, InjectError};
 use gw_memory::scan::ReadingAddresses;
@@ -209,6 +209,14 @@ impl<M: CodeMemory> Game for GameClient<M> {
 
     fn factions(&self) -> Result<Factions> {
         self.read_factions()
+    }
+
+    fn walkable(&self) -> Result<Walkable> {
+        self.read_walkable()
+    }
+
+    fn walkable_mark(&self) -> Result<WalkableMark> {
+        self.read_walkable_mark()
     }
 
     fn send(&self, command: &Command) -> Result<()> {
