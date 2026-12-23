@@ -176,7 +176,7 @@ const JOKANUR_DIGGINGS: MapId = MapId(491);
 const FRIGID_SKALE: ModelId = ModelId(4422);
 const DEATHS_CHARGE: u32 = 952;
 // GWA2_ID.au3: GADGETID_NM_CHEST
-const CHEST: u32 = 4582;
+pub const CHEST: u32 = 4582;
 
 /// Four groups and the boss, and a chest.
 fn skales() -> Scenario {
