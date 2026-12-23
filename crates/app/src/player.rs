@@ -14,8 +14,6 @@ pub type MakeBot = dyn Fn(&File, Choices) -> Result<Box<dyn Bot>, Vec<Mistake>> 
 pub struct Player {
     /// Called on the worker, for a file without mistakes.
     pub make: Arc<MakeBot>,
-    /// False: it may only be used on the simulated game.
-    pub plays_real_game: bool,
     /// Plays Python bots. `None` if it is not there: everything else works without it.
     pub python: Option<Program>,
 }
@@ -33,8 +31,6 @@ pub fn with_python() -> Player {
 pub fn json() -> Player {
     Player {
         make: Arc::new(|file, choices| Ok(Box::new(JsonBot::new(file, choices)?))),
-        // docs/decisions.md, 44: not before the commands were tried there
-        plays_real_game: false,
         python: None,
     }
 }

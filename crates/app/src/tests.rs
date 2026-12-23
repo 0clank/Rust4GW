@@ -98,7 +98,6 @@ where
 {
     Player {
         make: Arc::new(move |_, _| Ok(Box::new(Plays(run.clone())))),
-        plays_real_game: false,
         python: None,
     }
 }
@@ -406,7 +405,6 @@ fn the_choices_of_the_user_reach_the_bot_and_are_kept() {
             seen.lock().unwrap().push(choices);
             Ok(Box::new(Plays(|_: &Session| Ok(()))))
         }),
-        plays_real_game: false,
         python: None,
     };
     let mut window = Window::open(bot.clone(), &[&sim]);
@@ -502,7 +500,6 @@ fn stop_before_the_client_is_open() {
             wait.lock().unwrap().recv().unwrap();
             Ok(Box::new(Plays(|_: &Session| panic!("the bot was played"))))
         }),
-        plays_real_game: false,
         python: None,
     };
     let mut window = Window::open(bot, &[&sim]);
@@ -646,12 +643,11 @@ fn a_client_that_closes_while_a_bot_waits() {
 #[test]
 fn a_real_client_that_closes_while_a_bot_waits() {
     let sim = field().start();
-    let mut bot = plays(|session: &Session| {
+    let bot = plays(|session: &Session| {
         loop {
             session.sleep(ms(1_000))?;
         }
     });
-    bot.plays_real_game = true;
     let home = Home::new();
     let (hub, messages) = Hub::new(Parts {
         home: home.0.clone(),
@@ -827,10 +823,8 @@ fn the_real_game_is_only_touched_on_request() {
     window.hear_until(|hub| hub.client().is_some());
     assert_eq!(window.hub.clients()[0].name(), "Real One");
     window.select_bot(READY_BOT);
-    assert_eq!(
-        window.hub.why_not_start(),
-        Some("This version plays bots only on the simulated game.")
-    );
+    assert_eq!(window.hub.why_not_start(), None);
+    assert!(sim.commands().is_empty());
 }
 
 #[test]

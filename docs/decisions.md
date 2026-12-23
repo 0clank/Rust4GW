@@ -115,3 +115,5 @@ Decisions by Claude can be changed by the user at any time.
 | 100 | 2026-12-23 | Title points that cannot be read are an error, not 0. The blessing of a title is then taken | 0 would look like a real value | Claude |
 | 101 | 2026-12-23 | Cathedral of Flames goes in and out once if the player begins far from Gron | The original does this in its first run only, but our scripts remember nothing between runs | Claude |
 | 102 | 2026-12-23 | Dying at the last group of Feathers is a failure | The original calls it a success, although the player is dead | Claude |
+| 103 | 2026-12-23 | The window may start bots on the real game. This ends decision 44. The test of skills and map changes by itself is skipped | Walking and targets worked in an outpost, and the user wants to go straight to a bot | User |
+| 104 | 2026-12-23 | The first bot in the game is `farms/minotaurs_first_try.json`: three groups in normal mode, in JSON | It is short, needs no Python, spends no gold and touches no items | Claude |
