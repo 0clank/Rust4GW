@@ -1558,7 +1558,7 @@ fn a_game_is_started_once_and_shows_up_in_the_list() {
 
 #[test]
 fn a_run_is_recorded_only_if_the_user_wants_it() {
-    let sim = field().start();
+    let sim = Scenario::new(Map::explorable(MapId(1), Position::new(0.0, 0.0))).start();
     let bot = plays(|session: &Session| {
         session.info("Tester 0 has arrived");
         session.sleep(ms(1_000))
@@ -1592,4 +1592,9 @@ fn a_run_is_recorded_only_if_the_user_wants_it() {
         (&last["is"], &last["error"]),
         (&"end".into(), &serde_json::Value::Null)
     );
+    // What it tells about the map is kept too
+    let maps: Vec<_> = fs::read_dir(window.home.0.join("world/maps"))
+        .unwrap()
+        .collect();
+    assert_eq!(maps.len(), 1);
 }
