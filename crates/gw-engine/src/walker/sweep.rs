@@ -476,7 +476,9 @@ impl Walker {
         let session = watch.session;
         let at = self.ground.center(target);
         let length = self.way_length(search, target);
-        if length > LONG_WAY {
+        // What is just out of sight is no long way
+        let cover = self.swept.sweep.map_or(0.0, |sweep| sweep.cover);
+        if length > LONG_WAY.max(1.5 * cover) {
             session.info(format!(
                 "Everything near was seen: going to {:.0}, {:.0}, a way of {length:.0}",
                 at.x, at.y
