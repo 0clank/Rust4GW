@@ -11,6 +11,7 @@ pub mod maps;
 pub mod quests;
 pub mod skills;
 mod table;
+pub mod upgrades;
 
 pub use generated::attributes::ATTRIBUTES;
 pub use generated::chests::CHESTS;
