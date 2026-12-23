@@ -1132,6 +1132,22 @@ fn heights_are_kept_when_an_older_file_has_none() {
     assert!(!heights().contains("30"));
 }
 
+/// The next bot begins where the last one was stopped, and leaves at once.
+#[test]
+fn the_last_moment_of_a_stay_is_no_second_visit() {
+    let home = Home::new("moment");
+    let far = foe(0, 7, 5, r#""x":1000,"y":0"#);
+    let stay = ARRIVED.to_owned() + &far;
+    home.add(1, &stay);
+    let of_a_stay = |since: &str, end: &str| {
+        ARRIVED.replace("\"since\":500", &format!("\"since\":{since}"))
+            + &format!("{{\"t\":{end},\"is\":\"end\",\"error\":null}}\n")
+    };
+    assert_eq!(home.add(2, &of_a_stay("61154", "600")).visits, 0);
+    assert_eq!(home.add(3, &of_a_stay("61154", "9000")).visits, 1);
+    assert_eq!(home.add(4, &of_a_stay("500", "600")).visits, 1);
+}
+
 /// As recorded in the game: while the next map loads, its number is there already, but still with everybody of the last one.
 #[test]
 fn nobody_of_the_last_map_is_counted_to_the_next_one() {

@@ -44,6 +44,8 @@ pub const FOLDER: &str = "world";
 const EDGE_OF_SIGHT: f32 = 4_500.0;
 /// Milliseconds after the player came to a map in which the foes of the surroundings appear.
 const ARRIVING: u64 = 5_000;
+/// Shorter than this, a recording shows only the end of a stay.
+const MOMENT: u64 = 2_000;
 /// Between two points of the way of a foe, and how far it has to get from its first place. Less is standing around.
 const STEP: f32 = 200.0;
 /// A foe faster than this is after somebody. On patrol they were seen with 130 to 150, and chasing with 290 to 380.
@@ -246,6 +248,8 @@ struct Stay {
     way: Vec<Point>,
     is_hard: Option<bool>,
     began: u64,
+    /// Its last line.
+    ended: u64,
     /// How long the player was there before the recording began.
     since: u64,
     me: Option<u32>,
@@ -930,6 +934,7 @@ fn stays(recording: &Path) -> Answer<(Vec<Stay>, Vec<Met>)> {
             met.hears(&what);
         }
         if let Some(stay) = &mut open {
+            stay.ended = t;
             stay.hears(t, what);
         }
     }
@@ -956,6 +961,7 @@ impl Stay {
             way: Vec::new(),
             is_hard: None,
             began,
+            ended: began,
             since,
             me: None,
             party: BTreeSet::new(),
@@ -969,8 +975,12 @@ impl Stay {
         }
     }
 
-    /// Whether it is good for anything.
+    /// Whether it is good for anything. The last moment of a stay that began before the recording is
+    /// not: the recording before has that stay already.
     fn close(&mut self) -> bool {
+        if self.since > ARRIVING && self.ended - self.began < MOMENT {
+            return false;
+        }
         let Some(is_hard) = self.is_hard else {
             return false;
         };
