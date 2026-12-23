@@ -5,19 +5,19 @@ use std::path::Path;
 use gw_api::consumables::{Consumables, Need};
 use gw_api::faction::{Exchange, hand_in_faction, has_to_hand_in};
 use gw_api::gold::{Balance, carry_gold};
-use gw_api::inventory::{ALL_BAGS, free_slots};
+use gw_api::inventory::ALL_BAGS;
 use gw_api::travel::{Districts, travel_to};
 use gw_api::vanquish::set_difficulty;
 use gw_core::{Difficulty, Error, Faction, MapId, Result, Session};
 use gw_engine::cinematics::wait_loaded;
-use gw_engine::{LootRules, Looter};
-
+use gw_engine::{InventoryRules, LootRules, Looter};
 use serde::{Deserialize, Serialize};
 
+use crate::clearing::{Cleaner, ItemChoices};
 use crate::format::{self, Bot, Mode, Permission};
-use crate::loot;
 use crate::play::party::{PartyPlan, Places};
 use crate::teams::Teams;
+use crate::{inventory, loot};
 
 /// What the user has chosen and a bot file leaves open.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -29,8 +29,14 @@ pub struct Choices {
     pub allowed: Allowed,
     /// The user's own teams, for bots with the team `"user"`.
     pub teams: Teams,
+    /// The name of the file with the loot settings, which are about what is picked up, sold and stored.
+    pub loot_file: String,
     /// Which items are picked up.
     pub loot: LootRules,
+    /// What may be done with the items in the bags.
+    pub items: ItemChoices,
+    /// What is done with each kind of item, if it is permitted.
+    pub item_rules: InventoryRules,
 }
 
 /// The consumables that the user permits. All are off at first, as in the original.
@@ -47,8 +53,11 @@ pub struct Allowed {
 
 /// The files of the user in the folder `conf`. They have the format of the original.
 pub const TEAMS_FILE: &str = "teams.json";
+/// In it are the files with loot settings.
+pub const LOOT_FOLDER: &str = "loot";
+/// The one that is used at first, without its ending.
 // BotsHub.au3: LoadDefaultLootConfiguration
-pub const LOOT_FILE: &str = "loot/Default Loot Configuration.json";
+pub const LOOT_FILE: &str = "Default Loot Configuration";
 
 impl Choices {
     /// Without teams and consumables, and with the loot settings of the original.
@@ -58,25 +67,46 @@ impl Choices {
             mode,
             allowed: Allowed::default(),
             teams: Teams::default(),
+            loot_file: LOOT_FILE.to_owned(),
             loot: loot::defaults().unwrap_or_default(),
+            items: ItemChoices::default(),
+            item_rules: inventory::defaults().unwrap_or_default(),
         }
     }
 
     /// Reads the teams and the loot settings from the folder `conf`. Without a file, or with one that cannot be read, they are
     /// the defaults: no team, and the loot settings of the original. The result says what could not be read.
+    ///
+    /// Nothing is sold, salvaged or stored by a file that cannot be read, or that the user chose and that is not there.
     pub fn read_files(&mut self, conf: &Path) -> Vec<String> {
         let mut problems = Vec::new();
         self.teams = Teams::load(&conf.join(TEAMS_FILE)).unwrap_or_else(|error| {
             problems.push(format!("Your own teams are not used: {error}"));
             Teams::default()
         });
-        let rules = loot::load(&conf.join(LOOT_FILE)).or_else(|error| {
+        let file = conf.join(LOOT_FOLDER);
+        let file = file.join(format!("{}.json", self.loot_file));
+        if self.loot_file != LOOT_FILE && !file.exists() {
+            problems.push(format!(
+                "The loot settings \"{}\" are not there: nothing is picked up, sold or stored",
+                self.loot_file
+            ));
+            (self.loot, self.item_rules) = Default::default();
+            return problems;
+        }
+        let rules = loot::load(&file).or_else(|error| {
             problems.push(format!("Your own loot settings are not used: {error}"));
             loot::defaults()
         });
         self.loot = rules.unwrap_or_else(|error| {
             problems.push(format!("Nothing is picked up: {error}"));
             LootRules::default()
+        });
+        self.item_rules = inventory::load(&file).unwrap_or_else(|error| {
+            problems.push(format!(
+                "Nothing is done with the items in the bags: {error}"
+            ));
+            InventoryRules::default()
         });
         problems
     }
@@ -94,6 +124,7 @@ pub struct Setup {
     needs: format::Consumables,
     allowed: Allowed,
     loot: LootRules,
+    cleaner: Cleaner,
     pub(crate) party: PartyPlan,
 }
 
@@ -112,32 +143,49 @@ impl Setup {
             free_slots: bot.free_slots as usize,
             needs: bot.consumables.clone(),
             allowed: choices.allowed,
+            cleaner: Cleaner::new(&choices),
             loot: choices.loot,
             party: PartyPlan::new(bot, choices.teams),
         }
     }
 
-    /// [`Error::Refused`] if the character cannot play the bot: another profession, a required consumable that is missing, or
-    /// full bags. Waits until the map has loaded, but does nothing in the game.
-    // BotsHub.au3: RunFarmLoop, for the bags. It makes room first, and pauses if there still is none
+    /// [`Error::Refused`] if the character cannot play the bot: another profession, or a required consumable that is missing.
+    /// Waits until the map has loaded, but does nothing in the game.
     pub fn check(&self, session: &Session) -> Result<()> {
         wait_loaded(session)?;
         self.party.check_character(session)?;
+        self.check_consumables(session)
+    }
+
+    fn check_consumables(&self, session: &Session) -> Result<()> {
         let missing = self.consumables().missing(session)?;
-        if !missing.is_empty() {
-            return Err(Error::Refused(format!(
-                "the bot needs items that are not in the bags: {}",
-                missing.join(", ")
-            )));
+        if missing.is_empty() {
+            return Ok(());
         }
-        let free = free_slots(session, ALL_BAGS)?;
+        Err(Error::Refused(format!(
+            "the bot needs items that are not in the bags: {}",
+            missing.join(", ")
+        )))
+    }
+
+    /// Clears the bags if they are too full and the user permits it. [`Error::Refused`] if there still is not enough room.
+    ///
+    /// The player can be in another town afterwards. [`Self::prepare`] travels back and sets everything up again.
+    // BotsHub.au3: RunFarmLoop. With full bags it still plays, and pauses after that run
+    pub fn make_room(&self, session: &Session) -> Result<()> {
+        let free = self.cleaner.clear(session, self.free_slots)?;
         if free < self.free_slots {
+            let advice = match self.cleaner.may_do_anything() {
+                true => "",
+                false => ". In the settings you can permit to sell and store items",
+            };
             return Err(Error::Refused(format!(
-                "the bot needs {} free inventory slots, and there are {free}",
+                "the bot needs {} free inventory slots, and there are {free}{advice}",
                 self.free_slots
             )));
         }
-        Ok(())
+        // The settings can say that they are stored
+        self.check_consumables(session)
     }
 
     /// Hands in faction points if it is time, travels to the outpost of the bot, and gets everything ready there: mode, party,

@@ -7,6 +7,7 @@
 mod built;
 pub mod campaign;
 mod check;
+pub mod clearing;
 pub mod format;
 pub mod inventory;
 pub mod loot;
@@ -21,6 +22,7 @@ mod tests;
 
 pub use campaign::{Campaign, CampaignBot, CampaignChoices, StepFile};
 pub use check::{File, read_file, read_text};
+pub use clearing::{ItemChoices, dry_run};
 pub use format::{Action, ActionKind, Bot, Content, Fight, Step};
 pub use mistake::Mistake;
 pub use play::JsonBot;
