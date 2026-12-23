@@ -1,0 +1,14 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Test NPC Recording",
+	"category": "Utilities",
+	"description": "A short test of what recordings write down about NPCs, before you use Vanquish and Visit NPCs. It travels to Shing Jea Monastery, looks for shops for up to two minutes, and visits up to 8 NPCs, one of each kind: merchants, traders and crafters first. At the end the log says whether names, dialogs and prices arrived. It leaves out the same options as the other bot, buys nothing, and is always recorded. Set the game to English or German. Restart the game once after an update of this program.",
+	"duration": 6,
+	"max_duration": 15,
+	"free_slots": 0,
+	"start": "SHING_JEA_MONASTERY",
+	"party": {"team": "keep"},
+	"record": true,
+	"script": "test_npcs.py"
+}
