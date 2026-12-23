@@ -8,6 +8,7 @@ use gw_api::travel::{Districts, travel_to};
 use gw_core::{Error, MapId, Position, Result, Session};
 use gw_data::maps;
 
+use crate::cinematics::wait_loaded;
 use crate::{Ended, MoveOptions, move_to};
 
 /// Where to buy and sell.
@@ -40,6 +41,13 @@ impl TradeTown {
         };
         let map = maps::by_name(name, SystemTime::now());
         map.ok_or_else(|| Error::Failed(format!("there is no map {name}")))
+    }
+
+    /// The one in which the player is, if it has material traders.
+    pub(crate) fn with_traders_here(session: &Session) -> Result<Option<Self>> {
+        let map = wait_loaded(session)?.id;
+        let mut towns = [Self::EyeOfTheNorth, Self::EmbarkBeach, Self::WizardsIsle].into_iter();
+        Ok(towns.find(|town| town.map().is_ok_and(|other| other == map)))
     }
 
     // Utils.au3: NPCCoordinatesInTown

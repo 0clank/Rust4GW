@@ -117,7 +117,7 @@ impl World {
     }
 
     fn price(&self, model: ModelId) -> Option<u32> {
-        let Shop::Trader(prices) = self.shop() else {
+        let (Shop::Trader(prices) | Shop::MaterialTrader(prices)) = self.shop() else {
             return None;
         };
         let price = prices.iter().find(|(traded, _)| *traded == model);
@@ -137,10 +137,15 @@ impl World {
             Deal::Buy => {
                 self.pay(quote.price)?;
                 let model = ModelId(quote.item.0 - FIRST_WARE);
-                self.hand_over(Stuff::new(model).stack(1), 1)
-                    .inspect_err(|_| {
-                        self.gold.carried += quote.price;
-                    })
+                let (stuff, count) = match self.shop() {
+                    Shop::MaterialTrader(_) => {
+                        (Stuff::new(model).interaction(Item::BASIC_MATERIAL), 10)
+                    }
+                    _ => (Stuff::new(model), 1),
+                };
+                self.hand_over(stuff.stack(1), count).inspect_err(|_| {
+                    self.gold.carried += quote.price;
+                })
             }
         }
     }

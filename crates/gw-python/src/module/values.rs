@@ -3,7 +3,8 @@
 use std::cell::RefCell;
 use std::time::{Duration, SystemTime};
 
-use gw_core::{AgentId, HeroIndex, MapId, ModelId, SkillId, SkillSlot};
+use gw_core::{AgentId, HeroIndex, MapId, ModelId, QuestId, SkillId, SkillSlot};
+use gw_data::quests::QUESTS;
 use gw_data::{ITEMS, SKILLS};
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
@@ -143,6 +144,20 @@ impl FromPyObject<'_, '_> for Skill {
     fn extract(value: Borrowed<'_, '_, PyAny>) -> PyResult<Self> {
         id_or_name(value, "skill", |name| SKILLS.id(name).map(|id| id.0))
             .map(|id| Self(SkillId(id)))
+    }
+}
+
+/// A quest: its ID, or its name as in the bot files.
+pub struct Quest(pub QuestId);
+
+impl FromPyObject<'_, '_> for Quest {
+    type Error = PyErr;
+
+    fn extract(value: Borrowed<'_, '_, PyAny>) -> PyResult<Self> {
+        id_or_name(value, "quest", |name| {
+            QUESTS.id(&format!("QUEST_{name}")).map(|id| id.0)
+        })
+        .map(|id| Self(QuestId(id)))
     }
 }
 

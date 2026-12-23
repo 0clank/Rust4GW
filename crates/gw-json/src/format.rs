@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use gw_core::{
-    DialogId, HeroIndex, MapId, ModelId, Position, Profession, SkillId, SkillSlot, range,
+    DialogId, HeroIndex, MapId, ModelId, Position, Profession, QuestId, SkillId, SkillSlot, range,
 };
 use gw_data::{Hero, TitleId};
 
@@ -248,9 +248,19 @@ pub enum ActionKind {
         flag: bool,
     },
     /// Leave the map.
-    Exit { at: Position, map: MapId },
+    Exit {
+        at: Position,
+        map: MapId,
+        /// It leads into another part of the map, with the same ID.
+        part: bool,
+    },
     /// Wait to be in a map.
-    WaitMap { map: MapId, timeout: Duration },
+    WaitMap {
+        map: MapId,
+        timeout: Duration,
+        /// Not in the outpost with the same ID.
+        mission: bool,
+    },
     /// Travel to an outpost.
     Travel { map: MapId },
     /// Talk to an NPC. At least one of `at` and `model` is there.
@@ -259,6 +269,8 @@ pub enum ActionKind {
         model: Option<ModelId>,
         dialogs: Vec<DialogId>,
         expect: Option<Expect>,
+        /// Left out if the quest log shows that the quest is taken, or that there is no reward for it.
+        skip_if_done: bool,
     },
     /// Use a lever, gate or chest.
     Use {
@@ -268,6 +280,8 @@ pub enum ActionKind {
     },
     /// Pick up an item, waiting for it to drop.
     Loot { model: ModelId, timeout: Duration },
+    /// Pick up everything around that the user wants. Only in bots.
+    LootAll,
     /// Drop what is carried.
     Drop,
     /// Wait, fighting back.
@@ -340,6 +354,16 @@ pub enum ActionKind {
         slot: SkillSlot,
         target: HeroTarget,
     },
+    /// Take a quest out of the log, if it is there.
+    Abandon { quest: QuestId },
+    /// Buy a basic material from the trader of the town.
+    Buy {
+        material: ModelId,
+        /// The character has this many after it.
+        amount: u32,
+        /// The most gold to spend, taken out of the storage chest.
+        gold: u32,
+    },
     Behaviour {
         heroes: Vec<HeroIndex>,
         behaviour: Behaviour,
@@ -359,7 +383,7 @@ impl ActionKind {
             Self::Travel { .. } => "travel",
             Self::Talk { .. } => "talk",
             Self::Use { .. } => "use",
-            Self::Loot { .. } => "loot",
+            Self::Loot { .. } | Self::LootAll => "loot",
             Self::Drop => "drop",
             Self::Wait { .. } => "wait",
             Self::Hold { .. } => "hold",
@@ -376,6 +400,8 @@ impl ActionKind {
             Self::CheckVanquished => "check_vanquished",
             Self::Weapon { .. } => "weapon",
             Self::HeroSkill { .. } => "hero_skill",
+            Self::Abandon { .. } => "abandon",
+            Self::Buy { .. } => "buy",
             Self::Behaviour { .. } => "behaviour",
             Self::Resign => "resign",
         }

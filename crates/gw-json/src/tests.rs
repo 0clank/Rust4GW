@@ -234,6 +234,7 @@ fn dialogs_are_hexadecimal() {
         model: Some(ModelId(5)),
         dialogs: vec![DialogId(0x831801), DialogId(0x84)],
         expect: Some(Expect::Cinematic),
+        skip_if_done: false,
     };
     assert_eq!(read_action(&step_with_action(talk)).kind, expected);
     let talk = r#"{"do": "talk", "model": 5, "dialogs": ["84"]}"#;
@@ -652,4 +653,82 @@ fn what_mount_qinkai_needs_can_be_played() {
 fn names_what_cannot_be_played_yet() {
     let found = not_built_yet(&bot(r#""script": "test.py""#));
     assert_eq!(found[0].0, "script");
+}
+
+#[test]
+fn what_only_bots_have_is_a_mistake_in_a_campaign_step() {
+    for (action, place) in [
+        (
+            r#"{"do": "exit", "at": [0, 0], "map": 55, "part": true}"#,
+            "part",
+        ),
+        (
+            r#"{"do": "wait_map", "map": 55, "mission": true}"#,
+            "mission",
+        ),
+        (
+            r#"{"do": "talk", "at": [0, 0], "dialogs": ["0x838201"], "skip_if_done": true}"#,
+            "skip_if_done",
+        ),
+        (r#"{"do": "loot"}"#, "model"),
+        (r#"{"do": "abandon", "quest": "MISSING_DAUGHTER"}"#, "do"),
+        (
+            r#"{"do": "buy", "material": "BONE", "amount": 10, "gold": 1}"#,
+            "do",
+        ),
+    ] {
+        assert_eq!(read(&bot_with_action(action)).err(), None, "{action}");
+        let found = mistakes(&step_with_action(action));
+        assert_eq!(found[0].0, format!("actions[0].{place}"), "{action}");
+    }
+}
+
+#[test]
+fn what_is_bought_has_limits_that_make_sense() {
+    let buy = |fields: &str| bot_with_action(&format!(r#"{{"do": "buy", {fields}}}"#));
+    // GWA2_ID_Items.au3: ID_BONE is 921
+    let action = read_action(&buy(r#""material": "BONE", "amount": 2000, "gold": 40000"#));
+    let expected = ActionKind::Buy {
+        material: ModelId(921),
+        amount: 2000,
+        gold: 40_000,
+    };
+    assert_eq!(action.kind, expected);
+    for (fields, place, reason) in [
+        // It belongs to another trader
+        (
+            r#""material": "RUBY", "amount": 10, "gold": 1"#,
+            "material",
+            "no basic material \"RUBY\"",
+        ),
+        (
+            r#""material": "BONE", "amount": 15, "gold": 1"#,
+            "amount",
+            "multiple of 10",
+        ),
+        (
+            r#""material": "BONE", "amount": 10, "gold": 0"#,
+            "gold",
+            "from 1 to 1000000",
+        ),
+        (r#""material": "BONE", "amount": 10"#, "gold", "is missing"),
+        (
+            r#""material": "BONE", "amount": 10, "gold": 1, "optional": true"#,
+            "optional",
+            "spends gold",
+        ),
+    ] {
+        assert_mistake(&buy(fields), &format!("actions[0].{place}"), reason);
+    }
+}
+
+#[test]
+fn only_what_the_quest_log_shows_can_be_left_out() {
+    let talk = r#"{"do": "talk", "at": [0, 0], "dialogs": ["0x84"], "skip_if_done": true}"#;
+    let place = "actions[0].skip_if_done";
+    assert_mistake(&bot_with_action(talk), place, "takes a quest");
+    let quest = r#"{"do": "abandon", "quest": "MISSING_SON"}"#;
+    assert_mistake(&bot_with_action(quest), "actions[0].quest", "no quest");
+    let wait = r#"{"do": "loot", "seconds": 5}"#;
+    assert_mistake(&bot_with_action(wait), "actions[0].seconds", "`model`");
 }

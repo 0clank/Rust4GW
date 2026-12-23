@@ -1,0 +1,23 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Jade Brotherhood",
+	"category": "Farms",
+	"description": "Kills the Jade Brotherhood of the quest The Missing Daughter in Bukdek Byway, for jade bracelets and items with requirement 8. The quest must not be completed; the bot abandons it and takes it again in each run. For best results have 16 in Earth Prayers, 11 or more in Mysticism and 9 or more in Scythe Mastery, a scythe Guided by Fate with 20% longer enchantments, Windwalker insignias on all armor, and a rune of superior Vigor. Needs General Morgahn or another paragon hero, with 16 in Command, 10 in Restoration Magic and the rest in Leadership.",
+	"duration": 3.2,
+	"max_duration": 8,
+	"free_slots": 5,
+	"start": "THE_MARKETPLACE",
+	"mode": "hard",
+	"player": [
+		{"profession": "dervish", "build": "OgejkirMrSqimXfXfbrXaXNX4OA", "equipment": "Scythe"}
+	],
+	"party": {
+		"team": "bot",
+		"required": true,
+		"heroes": [
+			{"hero": "General Morgahn", "profession": "paragon", "build": "OQijEqmMKODbe8O2Efjrx0bWMA", "disabled_skills": "all"}
+		]
+	},
+	"script": "jade_brotherhood.py"
+}

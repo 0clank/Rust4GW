@@ -13,8 +13,7 @@
 	"fight": {"range": 1500},
 	"actions": [
 		{"do": "talk", "note": "Entering the mission", "at": [-2884, -2572], "dialogs": ["0x87"]},
-		{"do": "wait", "seconds": 8},
-		{"do": "wait_map", "map": "DAJKAH_INLET"},
+		{"do": "wait_map", "map": "DAJKAH_INLET", "mission": true},
 		{"do": "run", "points": [[25750, -3140]]},
 		{"do": "wait", "seconds": 62},
 		{"do": "clear", "note": "Moving and aggroing", "at": [22595, -484]},

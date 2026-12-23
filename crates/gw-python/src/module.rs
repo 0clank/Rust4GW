@@ -8,6 +8,7 @@ mod items;
 mod moves;
 mod party;
 mod places;
+mod quests;
 mod skills;
 mod values;
 
@@ -260,6 +261,7 @@ pub mod gw {
         moves::{Ended, fight, moves},
         party::{Hero, party},
         places::{map, npc, travel},
+        quests::quests,
         skills::{Slot, skills},
         values::Position,
     };

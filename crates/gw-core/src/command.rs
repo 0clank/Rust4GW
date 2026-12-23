@@ -2,7 +2,7 @@
 
 use crate::{
     AgentId, AttributeId, DialogId, Faction, Gold, HeroBehaviour, HeroId, HeroIndex, ItemId, MapId,
-    Member, Position, Profession, SkillId, SkillSlot, TitleId, WeaponSet,
+    Member, Position, Profession, QuestId, SkillId, SkillSlot, TitleId, WeaponSet,
 };
 
 /// One command to the game. Grows with what the bots need.
@@ -27,6 +27,8 @@ pub enum Command {
     TalkTo(AgentId),
     /// Choose an answer in the open dialog.
     Dialog(DialogId),
+    /// Take a quest out of the log, wherever the player is.
+    AbandonQuest(QuestId),
     /// Send a hero to a point, or call it back with `None`.
     FlagHero {
         hero: HeroIndex,

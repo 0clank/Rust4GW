@@ -2,8 +2,8 @@
 
 use gw_core::{
     AgentId, AttributeId, Command, DialogId, Difficulty, District, Error, Faction, Gold,
-    HeroBehaviour, HeroId, HeroIndex, ItemId, MapId, Member, Position, Profession, SkillId,
-    SkillSlot, TitleId, WeaponSet,
+    HeroBehaviour, HeroId, HeroIndex, ItemId, MapId, Member, Position, Profession, QuestId,
+    SkillId, SkillSlot, TitleId, WeaponSet,
 };
 
 use super::game::{FakeGame, QUEUE, entry};
@@ -42,6 +42,8 @@ fn packets() {
     check_packet(&Command::Attack(agent), 0xC, 0x26, &[0x77, 0]);
     check_packet(&Command::TalkTo(agent), 0xC, 0x39, &[0x77]);
     check_packet(&Command::Dialog(DialogId(0x84)), 0x8, 0x3B, &[0x84]);
+    // QUEST_MISSING_DAUGHTER is 457
+    check_packet(&Command::AbandonQuest(QuestId(457)), 0x8, 0x11, &[0x1C9]);
     check_packet(&Command::ReturnToOutpost, 0x4, 0xA7, &[]);
     check_packet(&Command::SkipCinematic, 0x4, 0x63, &[]);
     let mode = Command::SetDifficulty;
