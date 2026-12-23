@@ -30,8 +30,10 @@ use crate::wiki::{Fetch, Skills};
 use crate::worker::{CampaignJob, Job, Message, News, SharedClients, Workers};
 
 mod options;
+mod presets;
 mod teams;
 
+pub use presets::Ask;
 pub use teams::{MemberRow, Place};
 
 /// What the window is made from.
@@ -63,6 +65,7 @@ pub struct Hub {
     team_page: teams::Page,
     /// The options of the selected bot are being changed, and not the shared ones.
     changes_own: bool,
+    preset_page: presets::Page,
     /// The loot settings that are chosen, once their page was opened.
     loot: LootEditor,
     settings_problem: Option<String>,
@@ -540,6 +543,7 @@ impl Hub {
             looks_at_items: None,
             team_page: teams::Page::default(),
             changes_own: false,
+            preset_page: presets::Page::default(),
             loot: LootEditor::default(),
             settings_problem,
             progress: Progress::default(),

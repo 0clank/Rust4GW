@@ -16,6 +16,8 @@ mod options;
 mod options_view;
 mod pages;
 mod player;
+mod presets;
+mod presets_view;
 mod recording;
 mod runlog;
 mod search;
