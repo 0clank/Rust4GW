@@ -27,6 +27,7 @@ use crate::player::Player;
 use crate::recording::Recording;
 use crate::runlog::RunLog;
 use crate::settings::GameChoice;
+use crate::stats::{Counter, Gains};
 use crate::together::{ShowAgain, TeamBot, TeamJob};
 use crate::wiki::{self, Fetch, Loaded};
 
@@ -73,6 +74,8 @@ pub enum News {
         result: Result<()>,
         /// False if the next run would only end in the same way at once.
         can_repeat: bool,
+        /// What the run has brought. `None` if it could not be read.
+        gains: Option<Gains>,
     },
 }
 
@@ -221,12 +224,20 @@ impl Workers {
             let time = Cell::new(None);
             let log = RefCell::new(start_log(&job, &say));
             let recording = start_recording(&job, &say);
+            let counter = RefCell::new(None);
             let hears = |at, news| {
                 if let (Some(recording), News::Reported(event)) = (&recording, &news) {
                     recording.hears(event);
                 }
                 if let Some(log) = &mut *log.borrow_mut() {
                     log.hears(&news);
+                }
+                match (&news, &mut *counter.borrow_mut()) {
+                    (News::Began, counter) => {
+                        *counter = Counter::begin(&job.clients, job.client);
+                    }
+                    (News::Reported(event), Some(counter)) => counter.hears(event),
+                    _ => {}
                 }
                 say(at, news);
             };
@@ -250,7 +261,15 @@ impl Workers {
                     warning(format!("The recording is not complete: {error}")),
                 );
             }
-            let news = News::Ended { result, can_repeat };
+            let counter = counter.take().filter(|_| result != Err(Error::GameClosed));
+            let gains = counter.and_then(|counter: Counter| {
+                catch_unwind(AssertUnwindSafe(|| counter.end(&job.control))).ok()?
+            });
+            let news = News::Ended {
+                result,
+                can_repeat,
+                gains,
+            };
             if let Some(log) = &mut *log.borrow_mut() {
                 log.hears(&news);
             }
@@ -261,6 +280,7 @@ impl Workers {
             let news = News::Ended {
                 result: Err(error),
                 can_repeat: false,
+                gains: None,
             };
             say_failed(Duration::ZERO, news);
         }
