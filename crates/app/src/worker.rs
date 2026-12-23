@@ -10,8 +10,10 @@ use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use async_channel::Sender;
-use gw_core::{ClientId, ClientInfo, Clients, Control, Error, Event, Level, Result, Session};
-use gw_json::{Mistake, read_file};
+use gw_core::{
+    ClientId, ClientInfo, Clients, Control, Error, Event, Level, MapId, Result, Session,
+};
+use gw_json::{Choices, Mistake, read_file};
 
 use crate::bots::{self, Found};
 use crate::player::Player;
@@ -42,7 +44,11 @@ pub enum News {
     Began,
     Reported(Event),
     /// Always the last one, whatever happened.
-    Ended(Result<()>),
+    Ended {
+        result: Result<()>,
+        /// False if the next run would only end in the same way at once.
+        can_repeat: bool,
+    },
 }
 
 /// One run of a bot on a client.
@@ -51,7 +57,10 @@ pub struct Job {
     pub clients: SharedClients,
     pub bot: PathBuf,
     pub player: Player,
+    pub choices: Choices,
     pub control: Control,
+    /// It follows another run.
+    pub is_repeat: bool,
 }
 
 #[derive(Clone)]
@@ -90,7 +99,7 @@ impl Workers {
         }
     }
 
-    /// [`News::Ended`] comes in any case, also when the bot crashes.
+    /// Plays one run. [`News::Ended`] comes in any case, also when the bot crashes.
     pub fn play(&self, job: Job) {
         let client = job.client;
         let messages = self.messages.clone();
@@ -100,19 +109,34 @@ impl Workers {
         let say_failed = say.clone();
         let name = format!("bot on client {}", client.0);
         let started = thread::Builder::new().name(name).spawn(move || {
-            let time = Cell::new(Duration::ZERO);
+            // `None` until the bot has begun
+            let time = Cell::new(None);
             let result = catch_unwind(AssertUnwindSafe(|| play(&job, &time, &say)));
+            let can_repeat = time.get().is_some()
+                && result.as_ref().is_ok_and(|result| {
+                    // BotsHub.au3: BotHubLoop goes on after a failed run too
+                    !matches!(result, Err(Error::Stopped | Error::GameClosed))
+                });
             let result = result.unwrap_or_else(|panic| Err(crashed(&*panic)));
-            say(time.get(), News::Ended(result));
+            let news = News::Ended { result, can_repeat };
+            say(time.get().unwrap_or_default(), news);
         });
         if let Err(error) = started {
             let error = Error::Failed(format!("there is no thread for the bot: {error}"));
-            say_failed(Duration::ZERO, News::Ended(Err(error)));
+            let news = News::Ended {
+                result: Err(error),
+                can_repeat: false,
+            };
+            say_failed(Duration::ZERO, news);
         }
     }
 }
 
-fn play(job: &Job, time: &Cell<Duration>, say: &dyn Fn(Duration, News)) -> Result<()> {
+/// Between two runs.
+// BotsHub.au3: BotHubLoop
+const REST: Duration = Duration::from_secs(1);
+
+fn play(job: &Job, time: &Cell<Option<Duration>>, say: &dyn Fn(Duration, News)) -> Result<()> {
     let refuse = |reasons: Vec<Mistake>| {
         for reason in reasons {
             let event = Event::Message {
@@ -126,22 +150,22 @@ fn play(job: &Job, time: &Cell<Duration>, say: &dyn Fn(Duration, News)) -> Resul
     // Again, because it can have changed since the list was made. And towns change with the festivals
     let now = SystemTime::now();
     let file = read_file(&job.bot, now).map_err(refuse)?;
-    let missing = file.not_built_yet();
-    if !missing.is_empty() {
-        return Err(refuse(missing));
-    }
-    let bot = (job.player.make)(&file)?;
+    let bot = (job.player.make)(&file, job.choices).map_err(refuse)?;
     let game = job.clients.open(job.client)?;
     if job.control.is_stopped() {
         return Err(Error::Stopped);
     }
+    // BotsHub.au3: RunFarmLoop. The login and character screens have the map 0
+    if game.map().is_ok_and(|map| map.id == MapId(0)) {
+        return Err(Error::Failed("no character is in the game".into()));
+    }
 
-    let began = game.now();
+    let began = Cell::new(game.now());
     let tick = || {
-        time.set(game.now().saturating_sub(began));
-        time.get()
+        let passed = game.now().saturating_sub(began.get());
+        time.set(Some(passed));
+        passed
     };
-    say(Duration::ZERO, News::Began);
     let seed = now.duration_since(UNIX_EPOCH).unwrap_or_default();
     let session = Session::new(
         &*game,
@@ -149,6 +173,11 @@ fn play(job: &Job, time: &Cell<Duration>, say: &dyn Fn(Duration, News)) -> Resul
         seed.as_nanos() as u64,
         |event| say(tick(), News::Reported(event)),
     );
+    if job.is_repeat {
+        session.sleep(REST)?;
+        began.set(game.now());
+    }
+    say(tick(), News::Began);
     let result = bot.run(&session);
     tick();
     result

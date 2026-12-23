@@ -7,7 +7,8 @@ use std::time::Duration;
 use async_channel::Receiver;
 use gpui::{
     AnyElement, App, Context, Div, FocusHandle, FollowMode, KeyBinding, KeyDownEvent,
-    ListAlignment, ListState, Role, ScrollHandle, Window, actions, div, list, prelude::*, px, rgb,
+    ListAlignment, ListState, Role, ScrollHandle, Stateful, Window, actions, div, list, prelude::*,
+    px, rgb,
 };
 use gw_core::{ClientId, Level};
 use gw_json::Mistake;
@@ -15,7 +16,7 @@ use gw_json::Mistake;
 use crate::bots::{BotFile, BotState};
 use crate::hub::{Client, Hub};
 use crate::log::{Line, clock};
-use crate::settings::GameChoice;
+use crate::settings::{DistrictChoice, GameChoice, ModeChoice};
 use crate::style::{self, Look, button, heading, pressable, row};
 use crate::worker::Message;
 
@@ -42,6 +43,7 @@ pub struct HubView {
     bot_focus: HashMap<PathBuf, FocusHandle>,
     log: LogList,
     show_debug: bool,
+    show_settings: bool,
     is_closing: bool,
 }
 
@@ -106,6 +108,7 @@ impl HubView {
                 seen: (0, 0),
             },
             show_debug: false,
+            show_settings: false,
             is_closing: false,
         }
     }
@@ -295,6 +298,26 @@ impl HubView {
                 .on_click(Self::on_press(cx, Hub::remove_client))
         });
 
+        // Said in words too, as the colour of a button that is on is easy to miss
+        let repeats = self.hub.repeats();
+        let label = if repeats { "Repeat: on" } else { "Repeat: off" };
+        let repeat =
+            switch("repeat", label, repeats).on_click(Self::on_press(cx, Hub::switch_repeat));
+        let last = self.hub.can_end_after_run().then(|| {
+            let is_last = can(Client::is_last_run);
+            let label = match is_last {
+                true => "Stops after this run",
+                false => "Stop after this run",
+            };
+            switch("last", label, is_last).on_click(Self::on_press(cx, Hub::switch_last_run))
+        });
+        let settings = switch("settings", "Settings", self.show_settings).on_click(cx.listener(
+            |this, _, _, cx| {
+                this.show_settings = !this.show_settings;
+                cx.notify();
+            },
+        ));
+
         let name = client.map_or_else(|| "No game client".into(), Client::name);
         let details = client.map(Client::details);
         panel()
@@ -326,9 +349,35 @@ impl HubView {
                     .child(start)
                     .child(take_over)
                     .child(stop)
+                    .child(repeat)
+                    .child(settings)
+                    // At the end, so that the others stay where they are
+                    .children(last)
                     .children(remove)
                     .children(reason.map(|why| div().text_color(rgb(style::MUTED)).child(why))),
             )
+    }
+
+    fn settings_panel(&self, cx: &Context<Self>) -> Div {
+        let modes = [(ModeChoice::Normal, "Normal"), (ModeChoice::Hard, "Hard")];
+        let modes = modes.into_iter().map(|(mode, label)| {
+            switch(label, label, self.hub.mode() == mode)
+                .on_click(Self::on_press(cx, move |hub| hub.choose_mode(mode)))
+        });
+        let districts = DistrictChoice::ALL.into_iter().map(|(district, label)| {
+            switch(label, label, self.hub.district() == district)
+                .on_click(Self::on_press(cx, move |hub| hub.choose_district(district)))
+        });
+        let choices = || div().flex().flex_wrap().gap_1();
+        panel()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(heading("For the next run"))
+            .child("Mode, if the bot leaves it open")
+            .child(choices().children(modes))
+            .child("District")
+            .child(choices().children(districts))
     }
 
     fn log_panel(&mut self, cx: &mut Context<Self>) -> Div {
@@ -450,10 +499,17 @@ impl Render for HubView {
                     .flex_col()
                     .children(problem)
                     .child(self.client_header(cx))
+                    .children(self.show_settings.then(|| self.settings_panel(cx)))
                     .children(self.hub.bot().map(bot_panel))
                     .child(self.log_panel(cx)),
             )
     }
+}
+
+/// A button for something that is on or off.
+fn switch(id: &'static str, label: &'static str, is_on: bool) -> Stateful<Div> {
+    let look = if is_on { Look::On } else { Look::Plain };
+    button(id, label, look, true).aria_selected(is_on)
 }
 
 fn panel() -> Div {

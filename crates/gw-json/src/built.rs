@@ -80,8 +80,12 @@ const CHESTS: &str = "opening chests. It is the default, so set it to false";
 
 fn action_parts(bot: &Bot, action: &Action, place: &str) -> Vec<Part> {
     let mut found = Vec::new();
-    if let Some(name) = unbuilt(&action.kind) {
+    if !is_built(&action.kind) {
+        let name = action.kind.name();
         found.push((format!("{place}.do"), format!("the action {name:?}")));
+    }
+    if matches!(action.kind, ActionKind::Run { flag: true, .. }) {
+        found.push((format!("{place}.flag"), "sending the heroes ahead".into()));
     }
     // Said once for the whole bot already if it is the default
     if action.fight.loot && !bot.fight.loot {
@@ -93,34 +97,17 @@ fn action_parts(bot: &Bot, action: &Action, place: &str) -> Vec<Part> {
     found
 }
 
-/// The name of an action that cannot be played yet.
-fn unbuilt(kind: &ActionKind) -> Option<&'static str> {
-    Some(match kind {
+/// Whether [`crate::JsonBot`] can play it.
+fn is_built(kind: &ActionKind) -> bool {
+    matches!(
+        kind,
         ActionKind::Run { .. }
-        | ActionKind::Exit { .. }
-        | ActionKind::Blessing { .. }
-        | ActionKind::Clear { .. }
-        | ActionKind::CheckVanquished => return None,
-        ActionKind::Route { .. } => "route",
-        ActionKind::WaitMap { .. } => "wait_map",
-        ActionKind::Travel { .. } => "travel",
-        ActionKind::Talk { .. } => "talk",
-        ActionKind::Use { .. } => "use",
-        ActionKind::Loot { .. } => "loot",
-        ActionKind::Drop => "drop",
-        ActionKind::Wait { .. } => "wait",
-        ActionKind::Hold { .. } => "hold",
-        ActionKind::Flag { .. } => "flag",
-        ActionKind::Unflag { .. } => "unflag",
-        ActionKind::Follow { .. } => "follow",
-        ActionKind::Skill { .. } => "skill",
-        ActionKind::Bear { .. } => "bear",
-        ActionKind::Blast { .. } => "blast",
-        ActionKind::GolemBomb { .. } => "golem_bomb",
-        ActionKind::KegBoss { .. } => "keg_boss",
-        ActionKind::Weapon { .. } => "weapon",
-        ActionKind::HeroSkill { .. } => "hero_skill",
-        ActionKind::Behaviour { .. } => "behaviour",
-        ActionKind::Resign => "resign",
-    })
+            | ActionKind::Exit { .. }
+            | ActionKind::Travel { .. }
+            | ActionKind::Wait { .. }
+            | ActionKind::Blessing { .. }
+            | ActionKind::Clear { .. }
+            | ActionKind::CheckVanquished
+            | ActionKind::Resign
+    )
 }

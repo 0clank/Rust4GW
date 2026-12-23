@@ -39,15 +39,23 @@ pub struct Found {
     pub problems: Vec<String>,
 }
 
-/// The folder that has `bots` in it, and gets `conf`: the one of the program or the working directory.
+/// The folder that has `bots` in it, and gets `conf`.
 pub fn home() -> PathBuf {
-    let program = std::env::current_exe().ok();
-    let program = program.as_deref().and_then(Path::parent);
-    let here = std::env::current_dir().unwrap_or_default();
-    match program {
-        Some(program) if program.join("bots").is_dir() => program.into(),
-        _ => here,
-    }
+    let program = std::env::current_exe().unwrap_or_default();
+    home_of(&program, std::env::current_dir().unwrap_or_default())
+}
+
+/// The folder of the program, the working directory, or one that the program is inside of: when it was built in the
+/// repository, it lies in `target/debug` or `target/release`.
+pub fn home_of(program: &Path, here: PathBuf) -> PathBuf {
+    let has_bots = |folder: &&Path| folder.join("bots").is_dir();
+    let folder = program.parent().unwrap_or(Path::new(""));
+    let mut folders = [folder, &here]
+        .into_iter()
+        .chain(folder.ancestors().skip(1));
+    folders
+        .find(has_bots)
+        .map_or_else(|| here.clone(), Path::to_owned)
 }
 
 /// Reads all bots below `folder`, also in folders inside. If it does not exist, there are none.

@@ -323,15 +323,18 @@ impl World {
                 let unit = &mut self.units[target];
                 unit.health = (unit.max_health as f32).min(unit.health + points as f32);
             }
-            Effect::Revive => {
-                let unit = &mut self.units[target];
-                unit.fell_at = None;
-                unit.agent.effects &= !Agent::EFFECT_DEAD;
-                unit.health = unit.max_health as f32 / 2.0;
-                unit.energy = unit.max_energy as f32 / 2.0;
-                self.happened(Happened::Revived(cast.target));
-            }
+            Effect::Revive => self.revive(target),
         }
+    }
+
+    pub(super) fn revive(&mut self, index: usize) {
+        let unit = &mut self.units[index];
+        unit.fell_at = None;
+        unit.agent.effects &= !Agent::EFFECT_DEAD;
+        unit.health = unit.max_health as f32 / 2.0;
+        unit.energy = unit.max_energy as f32 / 2.0;
+        let id = unit.id();
+        self.happened(Happened::Revived(id));
     }
 
     /// One step towards a point. True if it is not further away than `within`.
