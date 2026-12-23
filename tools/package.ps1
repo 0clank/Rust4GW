@@ -47,7 +47,7 @@ try {
     Expand-Archive $python $package
     Remove-Item $python
 
-    Copy-Item bots, skills, LICENSE, NOTICE.md $package -Recurse
+    Copy-Item bots, skills, world, LICENSE, NOTICE.md $package -Recurse
 
     $zip = Join-Path $output "Rust4GW-$Name.zip"
     Add-Type -AssemblyName System.IO.Compression.FileSystem
