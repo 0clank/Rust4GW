@@ -75,7 +75,8 @@
 //!
 //! # What is not
 //!
-//! - The real numbers. Damage, health and all times except the speed of walking are made up and can be set.
+//! - The real numbers. Damage, health and all times except the speed of walking are made up and can be set. Skills made with
+//!   [`SimSkill::real`] have the costs and times of the game, see [`skills`], but only do what they are told here.
 //! - Finding a way, hills, and heroes or foes getting stuck: they walk through walls. Sliding along an obstacle or a wall.
 //! - What hexes and enchantments do: they are only there. Conditions, knock-downs, interrupts, weapon ranges by type.
 //! - Spirits, minions, pets, henchmen, other players, and what is in a quest. What effects and morale change.
@@ -87,9 +88,11 @@
 
 mod clients;
 pub mod demo;
+mod generated;
 mod ground;
 mod scenario;
 mod sim;
+pub mod skills;
 mod stuff;
 mod unit;
 mod world;

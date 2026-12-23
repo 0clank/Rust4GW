@@ -242,3 +242,4 @@ Decisions by Claude can be changed by the user at any time.
 | 227 | 2026-12-23 | Numbers of the wiki are in `known` and `levels.json`, apart from what recordings show. If there is a measured number, it is used | Asked for by the user: start with the wiki, use real numbers as soon as there are some | User |
 | 228 | 2026-12-23 | Builds of the player and the heroes are kept in `world/party.json`, with attributes with runes and what the player wears | The simulation needs both sides of a fight | User |
 | 229 | 2026-12-23 | Record can be switched on the main page too, next to Repeat | Asked for by the user | User |
+| 230 | 2026-12-23 | The numbers of all 2989 skills are built into `gw-sim`, made from `data/skills.json` | Asked for by the user. They are from the game itself, so no other source is needed. What each skill does still has to be written, skill by skill | User |
