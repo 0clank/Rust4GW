@@ -1,5 +1,6 @@
 //! Makes short texts out of recordings, which are far too long for an AI.
 
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::fs;
@@ -11,8 +12,11 @@ use gw_record::{Entry, FOLDER, Place, Side, What};
 
 type Answer = Result<String, String>;
 
-/// A fight is over when nobody was hurt and no foe died for this long.
-const PAUSE: u64 = 8_000;
+/// A fight is over when no foe was hurt or died for this long. Losses of the party do not count: it also bleeds and
+/// sacrifices health between two groups.
+const PAUSE: u64 = 4_000;
+/// What the party does this long before the first foe is hurt belongs to the fight.
+const LEAD: u64 = 3_000;
 /// Most runs that are listed.
 const NEWEST: usize = 30;
 
@@ -25,13 +29,29 @@ pub struct Runs {
 struct Person {
     side: Side,
     name: String,
+    model: u32,
+    /// When they came into sight.
+    seen: u64,
+}
+
+/// Agent and model, because the game gives the number of a foe that is gone to another one.
+type Foe = (u32, u32);
+
+/// By member and name of the skill.
+type Skills = BTreeMap<(usize, String), Count>;
+
+/// Neither number has all uses: skills without casting time are not seen to begin, and very short recharges are missed.
+#[derive(Clone, Copy, Default)]
+struct Count {
+    begun: usize,
+    recharged: usize,
 }
 
 struct Fight {
     from: u64,
     to: u64,
-    foes: BTreeSet<u32>,
-    killed: usize,
+    foes: BTreeSet<Foe>,
+    killed: BTreeSet<Foe>,
     party_deaths: Vec<String>,
     lowest: u8,
     used: usize,
@@ -46,11 +66,10 @@ struct Summary {
     time: u64,
     maps: Vec<(u64, String, bool)>,
     fights: Vec<Fight>,
-    killed: usize,
     deaths: Vec<(u64, String)>,
-    lowest: u8,
-    /// By member and name of the skill.
-    used: BTreeMap<(usize, String), usize>,
+    /// Of the player, and when.
+    lowest: (u8, u64),
+    skills: Skills,
     members: BTreeMap<usize, String>,
     warnings: Vec<(u64, String)>,
     steps: Vec<(u64, String)>,
@@ -123,10 +142,10 @@ impl Runs {
                 clock(run.time),
                 run.fights.len(),
                 clock(in_fights),
-                run.killed,
+                run.killed(),
                 run.deaths.len(),
-                run.lowest,
-                run.used.values().sum::<usize>(),
+                run.lowest.0,
+                uses(&run.skills),
             );
         }
         out += "One run says little: foes move differently each time.";
@@ -158,16 +177,24 @@ fn clock(time: u64) -> String {
     format!("{}:{:02}", seconds / 60, seconds % 60)
 }
 
+/// At least this many skills were used.
+fn uses(skills: &Skills) -> usize {
+    let each = skills.values();
+    each.map(|count| count.begun.max(count.recharged)).sum()
+}
+
 /// Who is who, as far as the lines before tell. Agents have other numbers on each map.
 #[derive(Default)]
 struct People {
     by_agent: BTreeMap<u32, Person>,
     /// From the last line about the party, which can come before or after somebody is seen.
     heroes: BTreeMap<u32, String>,
+    /// Places in the party.
+    members: BTreeMap<u32, usize>,
 }
 
 impl People {
-    fn learn(&mut self, what: &What) {
+    fn learn(&mut self, t: u64, what: &What) {
         match what {
             What::Map { .. } => *self = Self::default(),
             What::Party { members, .. } => {
@@ -175,6 +202,8 @@ impl People {
                     .iter()
                     .filter_map(|it| Some((it.agent?, it.hero.clone()?)));
                 self.heroes = heroes.collect();
+                let members = members.iter().filter_map(|it| Some((it.agent?, it.member)));
+                self.members = members.collect();
             }
             What::Seen {
                 agent,
@@ -201,7 +230,13 @@ impl People {
                         None => format!("{kind} {agent} (model {model})"),
                     },
                 };
-                self.by_agent.insert(*agent, Person { side: *side, name });
+                let person = Person {
+                    side: *side,
+                    name,
+                    model: *model,
+                    seen: t,
+                };
+                self.by_agent.insert(*agent, person);
             }
             _ => {}
         }
@@ -224,6 +259,18 @@ impl People {
     fn is_foe(&self, agent: u32) -> bool {
         self.side(agent) == Some(Side::Foe)
     }
+
+    fn foe(&self, agent: u32) -> Option<Foe> {
+        let person = self.by_agent.get(&agent)?;
+        (person.side == Side::Foe).then_some((agent, person.model))
+    }
+
+    /// Dead when it came into sight, so nobody knows who killed it.
+    fn is_corpse(&self, agent: u32, died: u64) -> bool {
+        self.by_agent
+            .get(&agent)
+            .is_some_and(|person| person.seen == died)
+    }
 }
 
 impl Summary {
@@ -234,10 +281,9 @@ impl Summary {
             time: entries.last().map_or(0, |entry| entry.t),
             maps: Vec::new(),
             fights: Vec::new(),
-            killed: 0,
             deaths: Vec::new(),
-            lowest: 100,
-            used: BTreeMap::new(),
+            lowest: (100, 0),
+            skills: BTreeMap::new(),
             members: BTreeMap::new(),
             warnings: Vec::new(),
             steps: Vec::new(),
@@ -245,8 +291,11 @@ impl Summary {
         let mut people = People::default();
         let mut health = BTreeMap::new();
         let mut me = None;
+        // The start of a fight is only known afterwards
+        let mut healths = Vec::new();
+        let mut skills = Vec::new();
         for Entry { t, what } in entries {
-            people.learn(what);
+            people.learn(*t, what);
             match what {
                 What::Start { bot, .. } => run.bot = bot.clone().unwrap_or(run.bot),
                 What::Map {
@@ -270,31 +319,40 @@ impl Summary {
                         let is_me = people.side(place.a) == Some(Side::Me);
                         if is_me {
                             me = Some((place.x, place.y));
-                            run.lowest = run.lowest.min(place.hp);
+                            healths.push((*t, place.hp));
+                            if place.hp < run.lowest.0 {
+                                run.lowest = (place.hp, *t);
+                            }
                         }
                         let before = health.insert(place.a, place.hp);
                         let is_hurt = before.is_some_and(|before| place.hp < before);
-                        // A party that loses health on its own, such as by a sacrifice, is no fight without a foe
-                        if is_hurt && people.is_foe(place.a) {
-                            run.fight(*t, me).foes.insert(place.a);
-                        } else if is_hurt && people.is_party(place.a) {
-                            run.fight(*t, me);
-                        }
-                        if is_me && let Some(fight) = run.open_fight(*t) {
-                            fight.lowest = fight.lowest.min(place.hp);
+                        if is_hurt && let Some(foe) = people.foe(place.a) {
+                            run.fight(*t, me).foes.insert(foe);
                         }
                     }
                 }
-                What::Died { agent } if people.is_foe(*agent) => {
-                    run.killed += 1;
-                    let fight = run.fight(*t, me);
-                    fight.foes.insert(*agent);
-                    fight.killed += 1;
+                // Another one can have the number now
+                What::Seen { agent, .. } => {
+                    health.remove(agent);
                 }
                 What::Died { agent } if people.is_party(*agent) => {
                     let name = people.name(*agent);
                     run.deaths.push((*t, name.clone()));
                     run.fight(*t, me).party_deaths.push(name);
+                }
+                What::Died { agent } if !people.is_corpse(*agent, *t) => {
+                    if let Some(foe) = people.foe(*agent) {
+                        let fight = run.fight(*t, me);
+                        fight.foes.insert(foe);
+                        fight.killed.insert(foe);
+                    }
+                }
+                What::Casts { agent, skill, name } => {
+                    let is_outside = run.maps.last().is_some_and(|(_, _, outside)| *outside);
+                    if let Some(member) = people.members.get(agent).filter(|_| is_outside) {
+                        let name = name.clone().unwrap_or(format!("skill {skill}"));
+                        skills.push((*t, (*member, name), true));
+                    }
                 }
                 What::Recharges {
                     member,
@@ -303,10 +361,7 @@ impl Summary {
                     ..
                 } => {
                     let name = name.clone().unwrap_or(format!("skill {skill}"));
-                    *run.used.entry((*member, name)).or_default() += 1;
-                    if let Some(fight) = run.open_fight(*t) {
-                        fight.used += 1;
-                    }
+                    skills.push((*t, (*member, name), false));
                 }
                 What::Step {
                     number,
@@ -322,9 +377,20 @@ impl Summary {
                 _ => {}
             }
         }
-        run.fights
-            .retain(|fight| !fight.foes.is_empty() || !fight.party_deaths.is_empty());
+        run.skills = count(&skills, 0, u64::MAX);
+        for fight in &mut run.fights {
+            let from = fight.from.saturating_sub(LEAD);
+            fight.used = uses(&count(&skills, from, fight.to));
+            let during = healths
+                .iter()
+                .filter(|(t, _)| (from..=fight.to).contains(t));
+            fight.lowest = during.map(|(_, health)| *health).min().unwrap_or(100);
+        }
         run
+    }
+
+    fn killed(&self) -> usize {
+        self.fights.iter().map(|fight| fight.killed.len()).sum()
     }
 
     fn open_fight(&mut self, now: u64) -> Option<&mut Fight> {
@@ -341,7 +407,7 @@ impl Summary {
                 from: now,
                 to: now,
                 foes: BTreeSet::new(),
-                killed: 0,
+                killed: BTreeSet::new(),
                 party_deaths: Vec::new(),
                 lowest: 100,
                 used: 0,
@@ -368,7 +434,7 @@ impl Summary {
             self.bot,
             self.result(),
             clock(self.time),
-            self.killed,
+            self.killed(),
             self.deaths.len()
         )
     }
@@ -397,30 +463,51 @@ impl Summary {
                 number + 1,
                 clock(fight.from),
                 clock(fight.to),
-                fight.killed,
+                fight.killed.len(),
                 fight.foes.len(),
                 fight.used,
                 fight.lowest,
             )
         });
         section("Fights", fights.collect());
+        let (lowest, t) = self.lowest;
+        section(
+            "Lowest health of the player",
+            vec![format!("{} {lowest}%", clock(t))],
+        );
         let used = self.members.iter().filter_map(|(member, name)| {
-            let of_member = self.used.iter().filter(|((of, _), _)| of == member);
-            let mut skills: Vec<_> = of_member
-                .map(|((_, skill), count)| (count, skill))
-                .collect();
-            skills.sort_by(|one, other| other.cmp(one));
+            let of_member = self.skills.iter().filter(|((of, _), _)| of == member);
+            let mut skills: Vec<_> = of_member.collect();
+            skills.sort_by_key(|(_, it)| Reverse(it.begun.max(it.recharged)));
             let skills: Vec<_> = skills
                 .iter()
-                .map(|(count, it)| format!("{it} {count}x"))
+                .map(|((_, skill), it)| format!("{skill} {}/{}", it.begun, it.recharged))
                 .collect();
             (!skills.is_empty()).then(|| format!("{name}: {}", skills.join(", ")))
         });
-        section("Skills used outside of outposts", used.collect());
+        section(
+            "Skills outside of outposts: times begun / times seen to recharge. Begun ones can have been interrupted. Skills \
+             without casting time are often only in the second number, those with a very short recharge only in the first",
+            used.collect(),
+        );
         section("Steps of the bot", self.steps.iter().map(at).collect());
         section("Warnings", self.warnings.iter().map(at).collect());
         out
     }
+}
+
+fn count(skills: &[(u64, (usize, String), bool)], from: u64, to: u64) -> Skills {
+    let mut counts = Skills::new();
+    for (t, skill, is_begun) in skills {
+        if (from..=to).contains(t) {
+            let count = counts.entry(skill.clone()).or_default();
+            match is_begun {
+                true => count.begun += 1,
+                false => count.recharged += 1,
+            }
+        }
+    }
+    counts
 }
 
 fn detail(entries: &[Entry], from: u64, to: u64, every: u64, only: &[String]) -> String {
@@ -444,7 +531,7 @@ fn detail(entries: &[Entry], from: u64, to: u64, every: u64, only: &[String]) ->
             show_places(&mut out, &tenths(next), &people, &places, &is_wanted);
             next += (*t - next) / every * every + every;
         }
-        people.learn(what);
+        people.learn(*t, what);
         match what {
             What::Map { .. } => places.clear(),
             What::Places { all } => places.extend(all.iter().map(|place| (place.a, *place))),
@@ -459,6 +546,10 @@ fn detail(entries: &[Entry], from: u64, to: u64, every: u64, only: &[String]) ->
             What::Map { id, name, .. } => (
                 None,
                 format!("map {}", name.clone().unwrap_or(id.to_string())),
+            ),
+            What::Died { agent } if people.is_corpse(*agent, *t) => (
+                Some(*agent),
+                "was already dead when it came into sight".into(),
             ),
             What::Died { agent } => (Some(*agent), "DIED".into()),
             What::Revived { agent } => (Some(*agent), "is revived".into()),
@@ -598,9 +689,10 @@ mod tests {
         let expected = [
             "Test, failed: the party was wiped, 1:01, 1 foes killed, 1 party deaths",
             "0:00 Mount Qinkai",
-            "1. 0:05 to 0:15 at 0, 0: 1 of 2 foes killed, 1 skills used, player down to 60%",
+            "1. 0:11 to 0:15 at 0, 0: 1 of 2 foes killed, 1 skills used, player down to 60%",
             "2. 1:00 to 1:00 at 0, 0: 0 of 0 foes killed, 0 skills used, player down to 0%, DIED: player",
-            "player: Flare 1x",
+            "player: Flare 1/1",
+            "1:00 0%",
             "1:00 warning: all is lost",
         ];
         for line in expected {
@@ -611,6 +703,46 @@ mod tests {
         }
         // Koss was hurt at 0:40, but by no foe
         assert!(!text.contains("0:40"), "{text}");
+    }
+
+    /// The mistakes that the first recording of real fights has shown.
+    #[test]
+    fn corpses_are_no_kills_and_a_bleeding_party_is_no_fight() {
+        let home = Home::new("corpses");
+        let start: Vec<_> = RUN.lines().take(5).collect();
+        let rest = r#"{"t":0,"is":"seen","agent":44,"side":"foe","model":6388,"level":20,"profession":null,"boss":false}
+{"t":0,"is":"died","agent":44}
+{"t":0,"is":"seen","agent":51,"side":"foe","model":6388,"level":20,"profession":null,"boss":false}
+{"t":0,"is":"places","all":[{"a":1,"x":0,"y":0,"hp":100},{"a":44,"x":0,"y":0,"hp":0},{"a":51,"x":0,"y":0,"hp":100}]}
+{"t":1000,"is":"casts","agent":2,"skill":2,"name":"Blood is Power"}
+{"t":2000,"is":"recharges","agent":1,"member":0,"slot":1,"skill":3,"name":"Critical Eye"}
+{"t":3000,"is":"places","all":[{"a":51,"x":0,"y":0,"hp":40}]}
+{"t":4000,"is":"died","agent":51}
+{"t":5000,"is":"gone","agents":[44]}
+{"t":6000,"is":"places","all":[{"a":1,"x":0,"y":0,"hp":80}]}
+{"t":8000,"is":"seen","agent":44,"side":"foe","model":6390,"level":20,"profession":null,"boss":false}
+{"t":8000,"is":"places","all":[{"a":1,"x":0,"y":0,"hp":70},{"a":44,"x":0,"y":0,"hp":90}]}
+{"t":10000,"is":"places","all":[{"a":1,"x":0,"y":0,"hp":60},{"a":44,"x":0,"y":0,"hp":50}]}
+{"t":11000,"is":"died","agent":44}
+{"t":12000,"is":"end","error":null}"#;
+        let text = format!("{}\n{rest}", start.join("\n"));
+        fs::write(home.0.join(FOLDER).join("b.jsonl"), text).unwrap();
+        let runs = Runs::new(&home.0);
+        let text = runs.overview("b.jsonl").unwrap();
+        for line in [
+            "Test, finished, 0:12, 2 foes killed, 0 party deaths",
+            "1. 0:03 to 0:04 at 0, 0: 1 of 1 foes killed, 2 skills used, player down to 100%",
+            "2. 0:10 to 0:11 at 0, 0: 1 of 1 foes killed, 0 skills used, player down to 60%",
+            "player: Critical Eye 0/1",
+            "Koss: Blood is Power 1/0",
+        ] {
+            assert!(
+                text.lines().any(|it| it == line),
+                "{line}\nis not in\n{text}"
+            );
+        }
+        let detail = runs.detail("b.jsonl", 0.0, 1.0, 1.0, &[]).unwrap();
+        assert!(!detail.contains("DIED"), "{detail}");
     }
 
     #[test]

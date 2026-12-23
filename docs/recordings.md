@@ -33,6 +33,10 @@ The party is written up to 5 times in a second, all others once. In outposts onl
 Not in it: damage numbers, what blocks or misses, casts shorter than 0.2 s, skills without casting time of foes, adrenaline
 skills without recharge, dialogs and items picked up while the user plays by hand.
 
+How often a skill was used cannot be told from one kind of line. A skill without recharge has no `recharges`, and one without
+casting time mostly has no `casts`. In a real run Death Blossom had 20 `casts` and 1 `recharges`, and nobody knows why yet. So
+the overview shows both numbers. A foe with `died` at the same `t` as its `seen` was dead before, and is no kill.
+
 The energy of heroes of other players cannot be read. For several accounts, record each client.
 
 ## Save the skills
