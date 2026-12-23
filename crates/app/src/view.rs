@@ -35,13 +35,19 @@ const LOOK_AGAIN: Duration = Duration::from_secs(2);
 /// A bot that does not stop does not keep the window open longer than this.
 const LAST_WAIT: Duration = Duration::from_secs(3);
 
-/// What the right side shows below the character.
+/// What the right side shows. The first two belong to the selected character, the others are for all of them.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Page {
     Bot,
     Log,
     Settings,
     Items,
+}
+
+impl Page {
+    fn is_settings(self) -> bool {
+        matches!(self, Self::Settings | Self::Items)
+    }
 }
 
 pub struct HubView {
@@ -61,6 +67,10 @@ pub struct HubView {
     show_debug: bool,
     /// All districts, and not only the chosen one.
     pub show_districts: bool,
+    /// Which of its builds is shown for each bot, if not the first.
+    pub shown_build: HashMap<PathBuf, usize>,
+    /// The template code that was just copied.
+    pub copied: Option<String>,
     is_closing: bool,
 }
 
@@ -139,6 +149,8 @@ impl HubView {
             },
             show_debug: false,
             show_districts: false,
+            shown_build: HashMap::new(),
+            copied: None,
             is_closing: false,
         }
     }
@@ -254,6 +266,22 @@ impl HubView {
                     .track_scroll(&self.left)
                     .children(bots),
             )
+            .child(
+                div()
+                    .flex_none()
+                    .p_2()
+                    .border_t_1()
+                    .border_color(rgb(style::LINE))
+                    .child(
+                        row("settings", self.page.is_settings())
+                            .child("Settings")
+                            .on_click(Self::on_view(cx, |this| {
+                                if !this.page.is_settings() {
+                                    this.page = Page::Settings;
+                                }
+                            })),
+                    ),
+            )
     }
 
     fn games(&self, cx: &Context<Self>) -> Div {
@@ -280,7 +308,9 @@ impl HubView {
         let refresh = button("look", "Refresh", Look::Quiet, true)
             .tooltip(hint("Looks for running games and their characters"))
             .on_click(Self::on_press(cx, Hub::look_for_clients));
-        let selected = self.hub.client().map(|client| client.id);
+        // Only one place on the left is marked: the one that the right side shows
+        let selected = self.hub.client().filter(|_| !self.page.is_settings());
+        let selected = selected.map(|client| client.id);
         let rows = self.hub.clients().iter().map(|client| {
             let id = client.id;
             let name = div().truncate().child(client.name());
@@ -292,7 +322,10 @@ impl HubView {
                 .py_1()
                 .child(div().flex_1().min_w_0().child(name).children(played))
                 .child(style::status(&client.status()))
-                .on_click(Self::on_press(cx, move |hub| hub.select_client(id)))
+                .on_click(Self::on_view(cx, move |this| {
+                    this.hub.select_client(id);
+                    this.leave_settings();
+                }))
         });
         div()
             .flex_none()
@@ -312,6 +345,7 @@ impl HubView {
 
     fn bot_list(&mut self, cx: &Context<Self>) -> Vec<AnyElement> {
         let selected = self.hub.bot();
+        let is_marked = !self.page.is_settings();
         let groups = self.bots.groups(self.hub.bots(), selected);
         let mut rows: Vec<AnyElement> = Vec::new();
         self.bot_rows.clear();
@@ -356,16 +390,19 @@ impl HubView {
                     label.text_color(rgb(color))
                 });
                 rows.push(
-                    row(id, selected.is_some_and(|one| one.path == bot.path))
-                        .pl_6()
-                        .track_focus(focus)
-                        .child(div().flex_1().min_w_0().truncate().child(bot.name.clone()))
-                        .children(label)
-                        .on_click(Self::on_view(cx, move |this| {
-                            this.hub.select_bot(&path);
-                            this.page = Page::Bot;
-                        }))
-                        .into_any_element(),
+                    row(
+                        id,
+                        is_marked && selected.is_some_and(|one| one.path == bot.path),
+                    )
+                    .pl_6()
+                    .track_focus(focus)
+                    .child(div().flex_1().min_w_0().truncate().child(bot.name.clone()))
+                    .children(label)
+                    .on_click(Self::on_view(cx, move |this| {
+                        this.hub.select_bot(&path);
+                        this.page = Page::Bot;
+                    }))
+                    .into_any_element(),
                 );
             }
         }
@@ -380,6 +417,12 @@ impl HubView {
         offset.y = (offset.y + step).clamp(-self.right.max_offset().y, px(0.));
         self.right.set_offset(offset);
         cx.notify();
+    }
+
+    fn leave_settings(&mut self) {
+        if self.page.is_settings() {
+            self.page = Page::Bot;
+        }
     }
 
     fn select_first_hit(&mut self) {
@@ -522,13 +565,42 @@ impl HubView {
             .child(progress)
     }
 
+    /// The settings have the right side for themselves, as they count for all characters.
+    fn settings_header(&self, cx: &Context<Self>) -> Div {
+        let back = button("back", "Back to the bot", Look::Plain, true)
+            .on_click(Self::on_view(cx, Self::leave_settings));
+        div()
+            .flex_none()
+            .px_4()
+            .pt_3()
+            .pb_2()
+            .flex()
+            .items_center()
+            .justify_between()
+            .child(
+                div()
+                    .child(
+                        div()
+                            .text_xl()
+                            .text_color(rgb(style::STRONG))
+                            .child("Settings"),
+                    )
+                    .child(small("For all characters and bots, from the next run on.")),
+            )
+            .child(back)
+    }
+
     fn tabs(&self, cx: &Context<Self>) -> Div {
-        let tabs = [
-            ("page-bot", "Bot", Page::Bot),
-            ("page-log", "Log", Page::Log),
-            ("page-settings", "Run settings", Page::Settings),
-            ("page-items", "Items", Page::Items),
-        ];
+        let tabs = match self.page.is_settings() {
+            true => [
+                ("page-settings", "Runs", Page::Settings),
+                ("page-items", "Items", Page::Items),
+            ],
+            false => [
+                ("page-bot", "Bot", Page::Bot),
+                ("page-log", "Log", Page::Log),
+            ],
+        };
         let tabs = tabs.into_iter().map(|(id, label, page)| {
             style::tab(id, label, self.page == page)
                 .on_click(Self::on_view(cx, move |this| this.page = page))
@@ -705,7 +777,10 @@ impl Render for HubView {
                     .flex()
                     .flex_col()
                     .children(problem)
-                    .child(self.client_header(cx))
+                    .child(match self.page.is_settings() {
+                        true => self.settings_header(cx),
+                        false => self.client_header(cx),
+                    })
                     .child(self.tabs(cx))
                     .child(self.page(cx)),
             )
