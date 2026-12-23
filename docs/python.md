@@ -170,6 +170,7 @@ until its health has changed once in sight), `energy` (points), `skill`, `is_dea
 | `pick_up_items(range, while_walking, leave, also)` | Picks up now what the user's loot settings want, whatever `loot` says in the JSON file. Calls your function before each step, for example to stay alive. `leave=["green"]` leaves items of a rarity, `also=["MAP_PIECE_TL"]` picks them up in any case |
 | `on_ground(item)`, `pick_up(agent)` | Items on the ground, and pick up one of them whatever the settings say |
 | `open_chests(range, while_walking, leave, also)` | Opens the chests this far away. One that is behind something is tried again the next time, three times at most |
+| `chests(range, around)` | The chests this far away that are still closed, the nearest first |
 
 | `gw.npc` | |
 |---|---|

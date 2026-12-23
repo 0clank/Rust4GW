@@ -532,6 +532,11 @@ class _Items:
         """Opens the chests this far away, and picks up what falls out. Gives their number. One that is behind something is
         tried again the next time, three times at most. `while_walking()` is called before each step. `leave` and `also` are as for `pick_up_items`."""
 
+    @staticmethod
+    def chests(range: float = 5000.0, around: _Point | None = None) -> list[Agent]:
+        """Chests this far away from the player or from a point that are still closed, the nearest first. Without those that
+        `open_chests` has given up."""
+
 class _Npc:
     @staticmethod
     def talk(at: _Point | None = None, model: int | None = None, dialogs: Sequence[int] = ()) -> None:

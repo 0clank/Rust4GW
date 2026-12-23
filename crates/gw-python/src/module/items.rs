@@ -124,4 +124,18 @@ pub mod items {
             })
         })
     }
+
+    /// Chests this far away from the player or from `around` that are still closed, the nearest first. Without those that
+    /// `open_chests` has given up.
+    #[pyfunction]
+    #[pyo3(signature = (range = range::COMPASS, around = None))]
+    fn chests(range: f32, around: Option<Point>) -> PyResult<Vec<Agent>> {
+        with(|play| {
+            let around = around.map(|at| at.0);
+            let chests = with_looter(play, Exceptions::default(), |looter| {
+                farm::closed_chests(looter, &play.session, range, around)
+            })?;
+            Ok(chests.into_iter().map(Agent).collect())
+        })
+    }
 }
