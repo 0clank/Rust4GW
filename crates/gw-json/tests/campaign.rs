@@ -420,29 +420,6 @@ fn stop_ends_the_campaign_and_keeps_the_place() {
 }
 
 #[test]
-fn a_step_with_parts_that_are_not_built_is_named_before_anything_happens() {
-    let missing = r#"{"do": "keg_boss", "boss": 1, "keeper": 2}"#;
-    let folder = Folder::new(
-        "missing",
-        &[
-            ("0001_EotN_All_First", &[ROUTE]),
-            ("0002_EotN_All_Second", &[EXIT, missing]),
-        ],
-    );
-    let sim = scenario(field()).start();
-    let played = play(&folder.bot(), &sim);
-    assert_eq!(played.warnings_with("keg_boss"), 1);
-    assert_eq!(played.warnings_with("will stop before step 0002"), 1);
-    assert!(played.error().contains("0002 · Second"));
-    assert_eq!(arrivals(&sim, FIELD), []);
-
-    // Now it is the first one left
-    let sim = scenario(field()).start();
-    assert!(play(&folder.bot(), &sim).result.is_err());
-    assert_eq!(sim.commands(), []);
-}
-
-#[test]
 fn mistakes_in_the_files_are_all_found_before_the_run() {
     let folder = Folder::new(
         "mistakes",
@@ -465,37 +442,45 @@ fn mistakes_in_the_files_are_all_found_before_the_run() {
     assert_eq!(mistakes.len(), 2, "{mistakes:?}");
 }
 
-/// What the steps of the original still need. Counted with a search in the files, not with this program.
 #[test]
-fn the_steps_of_the_original_say_what_they_still_miss() {
+fn all_steps_of_the_original_are_there_and_can_be_played() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bots/campaign");
     let files = std::fs::read_dir(folder).unwrap();
     let campaigns = Campaign::all_of(files.map(|file| file.unwrap().path()));
     assert_eq!(campaigns.len(), 1);
     assert_eq!(campaigns[0].name, "EotN");
     assert_eq!(campaigns[0].steps.len(), 29);
-    let mut missing = std::collections::BTreeMap::new();
-    let mut complete = 0;
     for step in &campaigns[0].steps {
-        let parts = read_file(&step.path, june()).unwrap().not_built_yet();
-        complete += usize::from(parts.is_empty());
-        for part in parts {
-            *missing.entry(part.reason).or_insert(0) += 1;
-        }
+        assert_eq!(read_file(&step.path, june()).unwrap().not_built_yet(), []);
     }
-    let missing: Vec<_> = missing
-        .iter()
-        .map(|(reason, times)| (reason.trim_start_matches("not built yet: "), *times))
-        .collect();
-    let expected = [
-        ("the action \"bear\"", 4),
-        ("the action \"blast\"", 4),
-        ("the action \"golem_bomb\"", 1),
-        ("the action \"keg_boss\"", 1),
-        ("the action \"skill\"", 1),
+}
+
+#[test]
+fn plays_the_actions_that_only_single_steps_have() {
+    // Each of them finds its work done
+    let actions = [
+        EXIT,
+        r#"{"do": "skill", "skills": [2397, 100]}"#,
+        r#"{"do": "bear", "at": [600, 500]}"#,
+        r#"{"do": "blast", "keeper": 1, "at": [1000, 500], "past": [900, 500]}"#,
+        r#"{"do": "golem_bomb", "golem": 2, "item": 3, "charger": [1000, 500]}"#,
+        r#"{"do": "keg_boss", "boss": 4, "keeper": 1, "at": [1000, 500]}"#,
     ];
-    assert_eq!(missing, expected);
-    assert_eq!(complete, 26);
+    let folder = Folder::new("special", &[("0001_EotN_All_First", &actions)]);
+    let dead = |model| Foe::at(1_200.0, 700.0).model(ModelId(model)).notices(0.0);
+    let field = field().foe(dead(2)).foe(dead(4));
+    let sim = scenario(field).start();
+    sim.world(|world| {
+        // Once the player is in the field
+        world.after(ms(30_000), |world| {
+            for foe in world.foes() {
+                world.kill(foe.id);
+            }
+        });
+    });
+    let played = play(&folder.bot(), &sim);
+    assert_eq!(played.result, Ok(()));
+    assert_eq!(played.numbers(), [1, 2, 3, 4, 5, 6]);
 }
 
 // GWA2_ID.au3: CHESTS_ARRAY

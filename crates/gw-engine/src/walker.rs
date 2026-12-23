@@ -1,11 +1,13 @@
 //! Going to far points around walls and over bridges, with or without fighting on the way.
 
 mod objects;
+mod special;
 mod stay;
 
 use std::collections::HashSet;
 use std::time::Duration;
 
+pub use special::{GolemBomb, KegBoss};
 pub use stay::{Follow, Hold};
 
 use gw_core::{
@@ -628,33 +630,45 @@ impl Walker {
         limit: Duration,
         options: &GoOptions,
     ) -> Result<Ended> {
-        let start = session.now();
         finish((|| {
-            loop {
-                let watch = self.on_map(session)?;
-                if let Some(item) = find_model(&watch, model)? {
-                    if watch.me()?.distance_to(&item) > ITEM_REACH {
-                        match self.go(&watch, item.position, options) {
-                            // It is tried from here
-                            Ok(_) | Err(Halt::Error(Error::Failed(_))) => {}
-                            Err(halt) => return Err(halt),
-                        }
-                    }
-                    if ask_for(&watch, item.id)? {
-                        session.info("Picked up the item");
-                        return Ok(Ended::Done);
+            let watch = self.on_map(session)?;
+            self.pick_up_here(&watch, model, limit, options)?;
+            Ok(Ended::Done)
+        })())
+    }
+
+    fn pick_up_here(
+        &mut self,
+        watch: &Watch,
+        model: ModelId,
+        limit: Duration,
+        options: &GoOptions,
+    ) -> watch::Result<()> {
+        let session = watch.session;
+        let start = session.now();
+        loop {
+            if let Some(item) = find_model(watch, model)? {
+                if watch.me()?.distance_to(&item) > ITEM_REACH {
+                    match self.go(watch, item.position, options) {
+                        // It is tried from here
+                        Ok(_) | Err(Halt::Error(Error::Failed(_))) => {}
+                        Err(halt) => return Err(halt),
                     }
                 }
-                session.sleep(Duration::from_millis(300))?;
-                if session.now().saturating_sub(start) >= limit {
-                    return Err(Error::Timeout {
-                        what: format!("picking up an item of model {}", model.0),
-                        limit,
-                    }
-                    .into());
+                if ask_for(watch, item.id)? {
+                    session.info("Picked up the item");
+                    return Ok(());
                 }
             }
-        })())
+            session.sleep(Duration::from_millis(300))?;
+            if session.now().saturating_sub(start) >= limit {
+                return Err(Error::Timeout {
+                    what: format!("picking up an item of model {}", model.0),
+                    limit,
+                }
+                .into());
+            }
+        }
     }
 
     /// Heroes can revive the player. After a wipe, the party comes back at a shrine.

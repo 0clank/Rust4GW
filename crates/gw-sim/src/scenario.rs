@@ -568,6 +568,7 @@ pub struct Npc {
     pub(crate) answers: Vec<(DialogId, Answer)>,
     pub(crate) texts: Vec<(DialogId, String)>,
     pub(crate) takes: Option<Faction>,
+    pub(crate) gives: Option<Stuff>,
 }
 
 impl Npc {
@@ -578,6 +579,7 @@ impl Npc {
             answers: Vec::new(),
             texts: Vec::new(),
             takes: None,
+            gives: None,
         }
     }
 
@@ -595,6 +597,12 @@ impl Npc {
     /// Faction points of this side can be handed in here.
     pub fn takes(mut self, faction: Faction) -> Self {
         self.takes = Some(faction);
+        self
+    }
+
+    /// Hands this to everyone who talks to it and carries nothing yet, such as a powder keg.
+    pub fn gives(mut self, bundle: Stuff) -> Self {
+        self.gives = Some(bundle);
         self
     }
 

@@ -353,6 +353,14 @@ impl World {
         self.find_footing();
     }
 
+    /// Gives the player another skill bar, as a transformation does.
+    pub fn change_skills(&mut self, skills: &[SimSkill]) {
+        self.known_skills.extend_from_slice(skills);
+        if let Some(player) = self.units.first_mut() {
+            player.set_skills(skills);
+        }
+    }
+
     /// Changes the ground of the current map: a door opens, or the map has loaded only now.
     pub fn change_ground(&mut self, ground: Ground) {
         let id = self.map.id;

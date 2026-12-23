@@ -1,6 +1,6 @@
 //! What each action does. All of it is done by `gw-api` and `gw-engine`.
 //!
-//! To add one: a branch in [`Stage::act`], and the action in `built.rs`. Return errors as they are: the run adds which action it
+//! To add one: a branch in [`Stage::act`]. Return errors as they are: the run adds which action it
 //! was, and handles `optional`, deaths and map changes.
 
 use std::time::Duration;
@@ -13,8 +13,8 @@ use gw_api::travel::{exit_to, resign_and_return, travel_to};
 use gw_api::vanquish::check_vanquished;
 use gw_core::{Error, HeroIndex, Instance, MapId, ModelId, Position, Result, WeaponSet};
 use gw_engine::{
-    Ended, FightOptions, Follow, GoOptions, Hold, MoveOptions, Talked, kill_foes, move_to,
-    walk_and_fight,
+    Ended, FightOptions, Follow, GoOptions, GolemBomb, Hold, KegBoss, MoveOptions, Talked,
+    kill_foes, move_to, walk_and_fight,
 };
 
 use super::stage::Stage;
@@ -141,12 +141,46 @@ impl Stage<'_> {
                 let hero = self.places.find(session, *hero)?.ok_or_else(missing)?;
                 use_hero_skill(session, hero, *slot, target)?;
             }
-            // Found before the run, see `built.rs`
-            other => {
-                return Err(Error::Failed(format!(
-                    "the action {:?} is not built yet",
-                    other.name()
-                )));
+            ActionKind::Skill { skills } => return self.walker()?.wait_for_skill(session, skills),
+            ActionKind::Bear { at, timeout } => {
+                let limit = self.at_most(*timeout);
+                return self.walker()?.break_through(session, *at, limit);
+            }
+            ActionKind::Blast { keeper, at, past } => {
+                return self.walker()?.blast(session, *keeper, *at, *past);
+            }
+            // The golem has to be seen in any case
+            ActionKind::GolemBomb {
+                golem,
+                item,
+                charger,
+                at: _,
+                timeout,
+            } => {
+                let bomb = GolemBomb {
+                    golem: *golem,
+                    item: *item,
+                    charger: *charger,
+                    limit: self.at_most(*timeout),
+                };
+                return self.walker()?.bomb_golem(session, &bomb);
+            }
+            ActionKind::KegBoss {
+                boss,
+                keeper,
+                kegs,
+                at,
+                timeout,
+            } => {
+                let plan = KegBoss {
+                    boss: *boss,
+                    keeper: *keeper,
+                    kegs: *kegs,
+                    // CampaignStory.au3: CampaignStoryNewBoss
+                    at: at.unwrap_or(Position::new(0.0, 0.0)),
+                    limit: self.at_most(*timeout),
+                };
+                return self.walker()?.kill_with_kegs(session, &plan);
             }
         }
         Ok(Ended::Done)
