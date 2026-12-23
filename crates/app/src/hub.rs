@@ -747,7 +747,7 @@ impl Hub {
         &self.skills
     }
 
-    /// All that can be seen on the page of the selected bot, also after a click on another profession or variant.
+    /// All that can be seen on the page with the builds of the selected bot, also after a click on another profession or variant.
     fn shown_skills(&self) -> BTreeSet<SkillId> {
         let builds = self.bot().map_or(&[][..], |bot| &bot.builds);
         let mut skills: BTreeSet<_> = builds.iter().flat_map(Builds::skills).collect();

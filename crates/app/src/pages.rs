@@ -21,8 +21,22 @@ impl HubView {
         page()
             .child(about(bot))
             .children(self.variants(bot, cx))
-            .children(self.builds(cx))
             .when(bot.campaign.is_some(), |page| page.child(self.campaign(cx)))
+    }
+
+    pub fn build_page(&self, cx: &Context<Self>) -> Div {
+        let Some(bot) = self.hub.bot() else {
+            return page().child(small("Choose a bot in the list to see its builds."));
+        };
+        let builds = self.builds(cx);
+        let none = builds
+            .is_none()
+            .then(|| small("No builds are known for this bot."));
+        page()
+            .child(title(&bot.name))
+            .children(self.variants(bot, cx))
+            .children(builds)
+            .children(none)
     }
 
     /// Shown until a bot is chosen.

@@ -35,10 +35,11 @@ const LOOK_AGAIN: Duration = Duration::from_secs(2);
 /// A bot that does not stop does not keep the window open longer than this.
 const LAST_WAIT: Duration = Duration::from_secs(3);
 
-/// What the right side shows. The first two belong to the selected character, the others are for all of them.
+/// What the right side shows. The first three belong to the selected character, the others are for all of them.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Page {
     Bot,
+    Build,
     Log,
     Settings,
     Items,
@@ -400,7 +401,7 @@ impl HubView {
                     .children(label)
                     .on_click(Self::on_view(cx, move |this| {
                         this.hub.select_bot(&path);
-                        this.page = Page::Bot;
+                        this.show_bot();
                     }))
                     .into_any_element(),
                 );
@@ -425,12 +426,19 @@ impl HubView {
         }
     }
 
+    /// The builds stay open, so that those of several bots can be looked through.
+    fn show_bot(&mut self) {
+        if self.page != Page::Build {
+            self.page = Page::Bot;
+        }
+    }
+
     fn select_first_hit(&mut self) {
         let groups = self.bots.groups(self.hub.bots(), self.hub.bot());
         let first = groups.first().and_then(|group| group.bots.first());
         if let Some(path) = first.map(|bot| bot.path.clone()) {
             self.hub.select_bot(&path);
-            self.page = Page::Bot;
+            self.show_bot();
         }
     }
 
@@ -591,17 +599,18 @@ impl HubView {
     }
 
     fn tabs(&self, cx: &Context<Self>) -> Div {
-        let tabs = match self.page.is_settings() {
-            true => [
+        let tabs: &[_] = match self.page.is_settings() {
+            true => &[
                 ("page-settings", "Runs", Page::Settings),
                 ("page-items", "Items", Page::Items),
             ],
-            false => [
+            false => &[
                 ("page-bot", "Bot", Page::Bot),
+                ("page-build", "Build", Page::Build),
                 ("page-log", "Log", Page::Log),
             ],
         };
-        let tabs = tabs.into_iter().map(|(id, label, page)| {
+        let tabs = tabs.iter().map(|&(id, label, page)| {
             style::tab(id, label, self.page == page)
                 .on_click(Self::on_view(cx, move |this| this.page = page))
         });
@@ -615,15 +624,14 @@ impl HubView {
     }
 
     fn page(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        let bot = || {
+            let bot = self.hub.bot();
+            bot.map_or(String::new(), |bot| bot.path.display().to_string())
+        };
         let (id, page) = match self.page {
             Page::Log => return self.log_page(cx).into_any_element(),
-            Page::Bot => {
-                let path = self.hub.bot().map(|bot| bot.path.display().to_string());
-                (
-                    format!("bot page {}", path.unwrap_or_default()),
-                    self.bot_page(cx),
-                )
-            }
+            Page::Bot => (format!("bot page {}", bot()), self.bot_page(cx)),
+            Page::Build => (format!("build page {}", bot()), self.build_page(cx)),
             Page::Settings => ("settings page".into(), self.settings_page(cx)),
             Page::Items => ("items page".into(), self.items_page(cx)),
         };
