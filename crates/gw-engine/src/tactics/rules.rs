@@ -1,0 +1,480 @@
+//! What the rule files say about skills.
+
+use std::collections::{HashMap, HashSet};
+
+use gw_core::{SkillId, Skillbar, Strike, range};
+use gw_data::skills;
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer};
+use serde_json::Value;
+
+/// What sort of skill it is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Kind {
+    /// The three dagger attacks. Each gives its combo point when it hits.
+    Lead,
+    OffHand,
+    Dual,
+    /// Any other attack.
+    Attack,
+    Spell,
+    Hex,
+    Enchantment,
+    /// Only one can be active at a time.
+    Stance,
+    Signet,
+    Shout,
+    Skill,
+}
+
+impl Kind {
+    /// It is done with the weapon, so it can miss and be blocked.
+    pub fn is_attack(self) -> bool {
+        matches!(self, Self::Lead | Self::OffHand | Self::Dual | Self::Attack)
+    }
+
+    fn step(self) -> Option<Combo> {
+        match self {
+            Self::Lead => Some(Combo::Lead),
+            Self::OffHand => Some(Combo::OffHand),
+            Self::Dual => Some(Combo::Dual),
+            _ => None,
+        }
+    }
+}
+
+/// The combo point on a foe.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Combo {
+    None,
+    Lead,
+    OffHand,
+    Dual,
+}
+
+impl Combo {
+    /// `None` for a number that is not known.
+    pub fn of(strike: Option<Strike>) -> Option<Self> {
+        match strike {
+            None => Some(Self::None),
+            Some(Strike::Lead) => Some(Self::Lead),
+            Some(Strike::OffHand) => Some(Self::OffHand),
+            Some(Strike::Dual) => Some(Self::Dual),
+            Some(Strike::Other(_)) => None,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Lead => "lead",
+            Self::OffHand => "off_hand",
+            Self::Dual => "dual",
+        }
+    }
+}
+
+/// Whom a skill is used on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Aim {
+    /// The foe that is being attacked.
+    Foe,
+    /// The nearest foe for which everything fits.
+    AnyFoe,
+    /// The foe with the most others next to it.
+    MostGroupedFoe,
+    #[serde(rename = "self")]
+    Myself,
+    /// The one of the party with the lowest health, also the player.
+    Ally,
+    /// The same without the player.
+    OtherAlly,
+    DeadAlly,
+}
+
+macro_rules! states {
+    ($($(#[$doc:meta])* $state:ident $name:literal)*) => {
+        /// Something that is true or not about the player or a target.
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+        #[serde(rename_all = "snake_case")]
+        pub enum State {
+            $($(#[$doc])* $state,)*
+        }
+
+        impl State {
+            pub fn name(self) -> &'static str {
+                match self {
+                    $(Self::$state => $name,)*
+                }
+            }
+        }
+    };
+}
+
+states! {
+    Enchanted "enchanted"
+    Hexed "hexed"
+    /// Has any condition.
+    Conditioned "conditioned"
+    Bleeding "bleeding"
+    Poisoned "poisoned"
+    DeepWound "deep_wound"
+    KnockedDown "knocked_down"
+    Moving "moving"
+    /// Uses a skill.
+    Casting "casting"
+    /// Only seen on the player.
+    Blind "blind"
+    /// Only seen on the player.
+    Crippled "crippled"
+    /// Only seen on the player.
+    Dazed "dazed"
+    /// Only seen on the player.
+    Weakness "weakness"
+    /// Only seen on the player.
+    Burning "burning"
+    /// Only seen on the player.
+    Disease "disease"
+    /// Only for targets.
+    Boss "boss"
+    /// Only for targets. The game does not show it: an attack skill has just failed to hit, though the player was not blind.
+    Blocking "blocking"
+}
+
+impl State {
+    fn is_for_self(self) -> bool {
+        !matches!(self, Self::Boss | Self::Blocking)
+    }
+
+    fn is_for_target(self) -> bool {
+        !matches!(
+            self,
+            Self::Blind
+                | Self::Crippled
+                | Self::Dazed
+                | Self::Weakness
+                | Self::Burning
+                | Self::Disease
+        )
+    }
+}
+
+/// One or several of them.
+fn one_or_many<'de, D, T>(from: D) -> Result<Vec<T>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    let value = Value::deserialize(from)?;
+    let values = match value {
+        Value::Array(values) => values,
+        value => vec![value],
+    };
+    let read = |value| T::deserialize(value).map_err(D::Error::custom);
+    values.into_iter().map(read).collect()
+}
+
+/// The skills with these names.
+fn skill_names<'de, D: Deserializer<'de>>(from: D) -> Result<Vec<SkillId>, D::Error> {
+    let names: Vec<String> = one_or_many(from)?;
+    let mut ids = Vec::new();
+    for name in names {
+        let before = ids.len();
+        ids.extend(skills::by_name(&name));
+        if ids.len() == before {
+            return Err(D::Error::custom(format!(
+                "there is no skill named \"{name}\""
+            )));
+        }
+    }
+    Ok(ids)
+}
+
+/// A number, or a name such as `"earshot"`. `"half"` is that of half range spells.
+fn distance<'de, D: Deserializer<'de>>(from: D) -> Result<Option<f32>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Distance {
+        Number(f32),
+        Name(String),
+    }
+    match Distance::deserialize(from)? {
+        Distance::Number(number) if number > 0.0 => Ok(Some(number)),
+        Distance::Number(_) => Err(D::Error::custom("a distance has to be more than 0")),
+        Distance::Name(name) if name == "half" => Ok(Some(range::SPELLCAST / 2.0)),
+        Distance::Name(name) => match range::by_name(&name) {
+            Some(range) => Ok(Some(range)),
+            None => Err(D::Error::custom(format!(
+                "there is no range named \"{name}\""
+            ))),
+        },
+    }
+}
+
+/// What has to be true. Everything that is left out does not matter.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Conditions {
+    /// The combo point on the target is one of these.
+    #[serde(deserialize_with = "one_or_many")]
+    pub combo: Vec<Combo>,
+    /// About the player.
+    #[serde(rename = "self", deserialize_with = "one_or_many")]
+    pub myself: Vec<State>,
+    #[serde(deserialize_with = "one_or_many")]
+    pub target: Vec<State>,
+    /// An effect of these skills is on the player.
+    #[serde(deserialize_with = "skill_names")]
+    pub self_has: Vec<SkillId>,
+    /// Parts of 1.
+    pub self_health_below: Option<f32>,
+    pub self_health_above: Option<f32>,
+    /// Points.
+    pub self_energy_below: Option<f32>,
+    pub self_energy_above: Option<f32>,
+    /// Parts of 1.
+    pub target_health_below: Option<f32>,
+    pub target_health_above: Option<f32>,
+    #[serde(deserialize_with = "distance")]
+    pub target_farther_than: Option<f32>,
+    #[serde(deserialize_with = "distance")]
+    pub target_closer_than: Option<f32>,
+    /// At least so many foes are nearby.
+    pub foes_near_self: Option<usize>,
+    /// The same around the target, which counts too.
+    pub foes_near_target: Option<usize>,
+}
+
+impl Conditions {
+    fn check(&self) -> Result<(), String> {
+        if let Some(state) = self.myself.iter().find(|state| !state.is_for_self()) {
+            return Err(format!("\"{}\" is only known of targets", state.name()));
+        }
+        if let Some(state) = self.target.iter().find(|state| !state.is_for_target()) {
+            return Err(format!(
+                "\"{}\" cannot be seen on others, only on the player",
+                state.name()
+            ));
+        }
+        let parts = [
+            self.self_health_below,
+            self.self_health_above,
+            self.target_health_below,
+            self.target_health_above,
+        ];
+        if parts
+            .into_iter()
+            .flatten()
+            .any(|part| !(0.0..=1.0).contains(&part))
+        {
+            return Err("health is a part of 1, such as 0.5".into());
+        }
+        Ok(())
+    }
+
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+/// All that is known about using one skill.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SkillRule {
+    #[serde(rename = "type")]
+    pub kind: Kind,
+    /// False: the engine never uses it.
+    #[serde(rename = "use", default = "yes")]
+    pub is_used: bool,
+    /// Left out: the player for enchantments and stances, otherwise the foe that is attacked.
+    #[serde(default)]
+    target: Option<Aim>,
+    /// Of all skills that can be used now, the one with the highest priority is.
+    #[serde(default = "default_priority")]
+    pub priority: i32,
+    /// All of it has to be true.
+    #[serde(default)]
+    pub requires: Conditions,
+    /// None of it may be true.
+    #[serde(default)]
+    pub forbids: Conditions,
+    /// If all of it is true, the priority is higher by `prefer_by`.
+    #[serde(default)]
+    pub prefer_when: Conditions,
+    #[serde(default = "default_prefer_by")]
+    pub prefer_by: i32,
+    /// Only used on targets this close. Left out: the player walks up to the target.
+    #[serde(default, deserialize_with = "distance")]
+    pub range: Option<f32>,
+    /// An attack that a foe cannot block.
+    #[serde(default)]
+    pub unblockable: bool,
+    /// The combo point it gives without being such an attack.
+    #[serde(default)]
+    counts_as: Option<Combo>,
+    /// Not used while its effect is still on the player. Left out: yes for enchantments and stances on the player.
+    #[serde(default)]
+    keep_up: Option<bool>,
+    /// It is held back as long as a skill that needs the combo point which is there now is ready within so many seconds.
+    #[serde(default)]
+    pub waits_for_combo: f32,
+    /// Costs no energy while an effect of these skills is on the player.
+    #[serde(default, deserialize_with = "skill_names")]
+    pub free_with: Vec<SkillId>,
+    /// For whoever reads the file.
+    #[serde(default)]
+    pub note: Option<String>,
+}
+
+fn yes() -> bool {
+    true
+}
+
+fn default_priority() -> i32 {
+    50
+}
+
+fn default_prefer_by() -> i32 {
+    25
+}
+
+/// Below all skills with rules.
+const WITHOUT_RULE: i32 = 20;
+
+impl SkillRule {
+    /// For a skill that no file says anything about: on the foe, whenever it is ready, as without rules.
+    pub(super) fn without_file() -> Self {
+        Self {
+            kind: Kind::Skill,
+            is_used: true,
+            target: None,
+            priority: WITHOUT_RULE,
+            requires: Conditions::default(),
+            forbids: Conditions::default(),
+            prefer_when: Conditions::default(),
+            prefer_by: 0,
+            range: None,
+            unblockable: false,
+            counts_as: None,
+            keep_up: Some(false),
+            waits_for_combo: 0.0,
+            free_with: Vec::new(),
+            note: None,
+        }
+    }
+
+    /// What a file says that makes no sense.
+    pub fn check(&self) -> Result<(), String> {
+        for (name, conditions) in [
+            ("requires", &self.requires),
+            ("forbids", &self.forbids),
+            ("prefer_when", &self.prefer_when),
+        ] {
+            conditions.check().map_err(|why| format!("{name}: {why}"))?;
+        }
+        if self.kind.is_attack() && self.aim() != Aim::Foe {
+            return Err("an attack always goes to \"foe\", or the combo would be lost".into());
+        }
+        if !(0.0..=15.0).contains(&self.waits_for_combo) {
+            // The game forgets the combo point after about that time
+            return Err("waits_for_combo is a number of seconds from 0 to 15".into());
+        }
+        Ok(())
+    }
+
+    pub fn aim(&self) -> Aim {
+        self.target.unwrap_or(match self.kind {
+            Kind::Enchantment | Kind::Stance => Aim::Myself,
+            _ => Aim::Foe,
+        })
+    }
+
+    /// The combo point that is there after it has hit.
+    pub fn step(&self) -> Option<Combo> {
+        self.counts_as.or(self.kind.step())
+    }
+
+    pub fn is_kept_up(&self) -> bool {
+        let is_lasting = matches!(self.kind, Kind::Enchantment | Kind::Stance);
+        self.keep_up
+            .unwrap_or(is_lasting && self.aim() == Aim::Myself)
+    }
+}
+
+/// Other rules for a skill bar with certain skills.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BuildRules {
+    pub name: String,
+    /// Used when all of these are on the bar. A name can stand for several skills: one of each group is enough.
+    pub needs: Vec<Vec<SkillId>>,
+    pub rules: HashMap<SkillId, SkillRule>,
+}
+
+impl BuildRules {
+    fn fits(&self, bar: &Skillbar) -> bool {
+        self.needs
+            .iter()
+            .all(|ids| ids.iter().any(|id| has(bar, *id)))
+    }
+}
+
+fn has(bar: &Skillbar, id: SkillId) -> bool {
+    bar.slots.iter().any(|slot| slot.skill == Some(id))
+}
+
+/// The rules of all skills.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct RuleBook {
+    rules: HashMap<SkillId, SkillRule>,
+    /// Those that belong to a profession.
+    of_classes: HashSet<SkillId>,
+    builds: Vec<BuildRules>,
+}
+
+impl RuleBook {
+    /// `common` are the rules of skills without a profession.
+    pub fn new(
+        common: HashMap<SkillId, SkillRule>,
+        classes: HashMap<SkillId, SkillRule>,
+        builds: Vec<BuildRules>,
+    ) -> Self {
+        let of_classes = classes.keys().copied().collect();
+        let mut rules = common;
+        rules.extend(classes);
+        Self {
+            rules,
+            of_classes,
+            builds,
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.rules.is_empty()
+    }
+
+    pub fn has_rule(&self, id: SkillId) -> bool {
+        self.rules.contains_key(&id)
+    }
+
+    /// Whether to fight by rules with this bar: only if there are some for a skill of a profession on it. Otherwise its skills
+    /// are used from 1 to 8, so that a profession without a file fights as before.
+    pub fn is_for(&self, bar: &Skillbar) -> bool {
+        self.of_classes.iter().any(|id| has(bar, *id))
+    }
+
+    pub fn build_for(&self, bar: &Skillbar) -> Option<&BuildRules> {
+        // The one that says most about the bar
+        let fitting = self.builds.iter().filter(|build| build.fits(bar));
+        fitting.max_by_key(|build| build.needs.len())
+    }
+
+    /// `None` without a rule.
+    pub fn rule<'a>(&'a self, id: SkillId, build: Option<&'a BuildRules>) -> Option<&'a SkillRule> {
+        build
+            .and_then(|build| build.rules.get(&id))
+            .or_else(|| self.rules.get(&id))
+    }
+}

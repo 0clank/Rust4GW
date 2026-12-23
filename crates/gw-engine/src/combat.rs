@@ -1,6 +1,7 @@
 //! Fighting: skills in order, until the foes around are dead.
 
 use std::cell::Cell;
+use std::sync::Arc;
 use std::time::Duration;
 
 use gw_core::{
@@ -11,11 +12,12 @@ use gw_core::{
 use crate::Ended;
 use crate::movement::approach;
 use crate::survival::{call_heroes_back, is_wiped};
+use crate::tactics::{Memory, RuleBook};
 use crate::targets::{Leash, count_foes, is_within, nearest_enemy};
 use crate::watch::{self, Around, View, Watch, finish};
 
 /// How to fight.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct FightOptions {
     /// Foes this close are fought.
     pub range: f32,
@@ -29,6 +31,9 @@ pub struct FightOptions {
     pub flag_heroes: bool,
     /// Stop at the edge of the group before the heroes are spread and the fight begins.
     pub approach_first: bool,
+    /// Rules for the skills of the player. `None`, or without a rule for a skill of the player's profession: the skills are used
+    /// from 1 to 8.
+    pub rules: Option<Arc<RuleBook>>,
 }
 
 impl Default for FightOptions {
@@ -41,11 +46,12 @@ impl Default for FightOptions {
             call_target: true,
             flag_heroes: false,
             approach_first: false,
+            rules: None,
         }
     }
 }
 
-/// Kills the foes around the player, the nearest first, with the skills from 1 to 8. Foes outside the leash are left alone.
+/// Kills the foes around the player, the nearest first, with the skills from 1 to 8 or by the rules of the options. Foes outside the leash are left alone.
 ///
 /// While the player is dead, this waits for the heroes to revive it. Fails with [`Error::PartyWiped`] if none can.
 // Utils.au3: KillFoesInArea
@@ -64,12 +70,14 @@ const CAST_PAUSE: Duration = Duration::from_millis(50);
 
 /// The fights of one walk.
 pub(crate) struct Fighter<'a> {
-    watch: &'a Watch<'a>,
+    pub(crate) watch: &'a Watch<'a>,
     options: &'a FightOptions,
     /// The last target shown to the heroes.
     // GWA2.au3: CallTargetOnce
     called: Option<AgentId>,
-    around: Around,
+    pub(crate) around: Around,
+    /// For fighting by rules.
+    pub(crate) memory: Memory,
     /// Ends the fight early, although there are foes left.
     is_over: Option<&'a dyn Fn(&View) -> bool>,
     /// The same, and nothing is picked up after it either.
@@ -84,6 +92,7 @@ impl<'a> Fighter<'a> {
             options,
             called: None,
             around: Around::new(watch.session),
+            memory: Memory::default(),
             is_over: None,
             is_cut_short: None,
             was_cut_short: Cell::new(false),
@@ -111,14 +120,14 @@ impl<'a> Fighter<'a> {
     }
 
     /// Asks whether to break off, but not again after a yes.
-    fn is_to_cut_short(&self) -> bool {
+    pub(crate) fn is_to_cut_short(&self) -> bool {
         if !self.was_cut_short.get() && self.is_cut_short.is_some_and(|until| until()) {
             self.was_cut_short.set(true);
         }
         self.was_cut_short.get()
     }
 
-    fn ends_early(&self, view: &View) -> bool {
+    pub(crate) fn ends_early(&self, view: &View) -> bool {
         self.is_to_cut_short() || self.is_over.is_some_and(|is_over| is_over(view))
     }
 
@@ -148,7 +157,13 @@ impl<'a> Fighter<'a> {
                         self.called = Some(target.id);
                     }
                     session.sleep_with_ping(COMMAND_PAUSE)?;
-                    self.use_skills(target, leash, end)?;
+                    let has_rules = match &options.rules {
+                        Some(rules) => self.use_rules(rules, target, leash, end)?,
+                        None => false,
+                    };
+                    if !has_rules {
+                        self.use_skills(target, leash, end)?;
+                    }
                 }
                 _ => session.sleep(IDLE_PAUSE)?,
             }
@@ -278,12 +293,12 @@ impl<'a> Fighter<'a> {
         Ok(true)
     }
 
-    fn agent(&self, id: AgentId) -> watch::Result<Option<Agent>> {
+    pub(crate) fn agent(&self, id: AgentId) -> watch::Result<Option<Agent>> {
         self.watch.read(|| self.watch.session.agent(id))
     }
 
     // GWA2.au3: GetCurrentTarget
-    fn current_target(&self) -> watch::Result<Option<Agent>> {
+    pub(crate) fn current_target(&self) -> watch::Result<Option<Agent>> {
         match self.watch.read(|| self.watch.session.target())? {
             Some(id) => self.agent(id),
             None => Ok(None),
@@ -324,13 +339,13 @@ fn send_around(watch: &Watch, view: &View, spread: f32) -> watch::Result<()> {
     Ok(())
 }
 
-fn is_living_foe(agent: &Agent) -> bool {
+pub(crate) fn is_living_foe(agent: &Agent) -> bool {
     agent.allegiance == Allegiance::Foe && !agent.is_dead() && agent.health > 0.0
 }
 
 /// Time to use a skill. For attacks that of the weapon.
 // Utils.au3: UseSkillEx and GetWeaponAttackTime
-fn cast_time(session: &Session, skill: &Skill) -> Duration {
+pub(crate) fn cast_time(session: &Session, skill: &Skill) -> Duration {
     if !skill.activation.is_zero() {
         return skill.activation;
     }

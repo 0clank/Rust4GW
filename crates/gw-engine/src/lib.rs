@@ -2,6 +2,7 @@
 //!
 //! - [`move_to`] goes to a point without fighting, [`walk_and_fight`] kills the foes on the way, and [`kill_foes`] those around
 //!   the player. [`FightOptions`] says how, with the defaults of the original.
+//! - [`tactics`] chooses the skills in a fight by rules, if [`FightOptions::rules`] has some for the player.
 //! - [`Walker`] goes to far points around walls and over bridges. It finds the way on a [`pathing::WalkMap`].
 //!   [`Walker::sweep`] searches the whole map for foes, without a list of points.
 //! - [`Looter`] does the same as these, and also picks up what [`LootRules`] want and opens chests.
@@ -25,6 +26,7 @@ pub mod pathing;
 pub mod sorting;
 pub mod stuck;
 pub mod survival;
+pub mod tactics;
 pub mod talk;
 pub mod targets;
 pub mod trade_town;

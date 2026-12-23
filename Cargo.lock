@@ -2161,6 +2161,7 @@ dependencies = [
  "gw-data",
  "gw-sim",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
