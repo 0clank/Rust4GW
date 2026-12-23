@@ -13,7 +13,7 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 | B5 Simulated game | merged | `main` | |
 | B6 Window | merged | `main` | |
 | C1 Attach and read | merged | `main` | gate 1 |
-| C2 Hook and first commands | merged, not tried in the game | `main` | gate 2 |
+| C2 Hook and first commands | merged, walking and target tried in an outpost | `main` | gate 2 |
 | D1 Travel, NPCs, vanquish state | merged, not tried in the game | `main` | gate 3 |
 | D2 Moving and fighting | merged | `main` | |
 | D3a The seven vanquishes as JSON | merged | `main` | |
@@ -38,7 +38,7 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 | Gate | State | Result |
 |---|---|---|
 | 1 Reading | partly tested | Works in outposts. Explorable areas and target are open, see below |
-| 2 First commands | not tested | |
+| 2 First commands | partly tested | Walking and target work in an outpost. Skill, map changes and 30 minutes are open, see below |
 | 3 First vanquish | not tested | |
 
 Decisions are in `decisions.md`.
@@ -150,6 +150,19 @@ cargo run -p gw-api --example first_commands -- --repeat 30
 `--check` changes nothing. It must say "Main loop: as expected". If not, stop there and send the output. Everything after it puts
 code into the running game. Start the program again in the middle of the last one, and change the map a few times.
 Send back the output (it holds no names) and whether the game stayed stable.
+
+## Gate 2: result so far
+
+On 2026-12-23, commit 4b1546f, in an outpost:
+
+- `--check`: main loop as expected, not changed yet.
+- `--step`: walked 200 units and back. This put the code into the game.
+- `--target`: the target changed.
+- `--step` with the program started again: it found its own code and worked.
+- `--repeat 5`: 198 actions worked, 0 failed.
+- The game stayed stable. Its memory went from about 355 to 364 MB in this time. Watch this in a longer run.
+
+Open: using a skill, map changes while commands are sent, starting the program again in the middle, and 30 minutes.
 
 ## Only the game can show
 
