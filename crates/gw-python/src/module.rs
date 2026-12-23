@@ -79,7 +79,8 @@ create_exception!(gw, TimeUp, RunOver, "The run took too long.");
 /// The run of a script.
 pub struct Play {
     pub session: Session<'static>,
-    pub start: MapId,
+    /// `None`: where the player stood.
+    pub start: Option<MapId>,
     pub districts: Districts,
     /// Defaults for fights.
     fight: Fight,
@@ -102,9 +103,9 @@ pub struct Play {
 
 impl Play {
     /// The time of the run counts from now.
-    pub fn new(session: Session<'static>, bot: &Bot, setup: &Setup, start: MapId) -> Self {
+    pub fn new(session: Session<'static>, bot: &Bot, setup: &Setup) -> Self {
         Self {
-            start,
+            start: setup.start,
             districts: setup.districts,
             fight: bot.fight,
             began: session.now(),

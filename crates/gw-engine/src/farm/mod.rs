@@ -9,7 +9,7 @@ mod running;
 mod skills;
 mod unstuck;
 
-pub use foes::{foes, has_condition, is_enchanted, is_hexed, middle_of_foes};
+pub use foes::{foes, has_condition, is_enchanted, is_hexed, middle_of_foes, other_players};
 pub use picking::{closed_chests, items_on_ground, open_chests, pick_up, pick_up_items};
 pub use running::{
     ThroughOptions, WayOut, aggro, approach, enter_mission, leave_outpost, run_through, run_to,

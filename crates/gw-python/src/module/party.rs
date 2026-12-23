@@ -1,9 +1,11 @@
 //! `gw.party`: heroes and the state of the party.
 
 use gw_core::{Command, HeroBehaviour, HeroIndex, PartyHero, Position};
+use gw_engine::farm;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
+use super::agents::Agent;
 use super::values::{HeroNumber, Point, SlotNumber, Title, weapon_set};
 use super::{Play, read, with};
 
@@ -77,6 +79,22 @@ pub mod party {
             }
             Ok(heroes)
         })
+    }
+
+    /// The other players of the party that are in sight. Only in explorable areas: in outposts there is nobody, because the
+    /// game does not tell there who is in the party.
+    #[pyfunction]
+    fn other_players() -> PyResult<Vec<Agent>> {
+        with(|play| {
+            let players = farm::other_players(&play.session)?;
+            Ok(players.into_iter().map(Agent).collect())
+        })
+    }
+
+    /// Gives up, and does not wait. With other players, the party is defeated once all have done so.
+    #[pyfunction]
+    fn resign() -> PyResult<()> {
+        with(|play| play.session.send(Command::Resign))
     }
 
     #[pyfunction]

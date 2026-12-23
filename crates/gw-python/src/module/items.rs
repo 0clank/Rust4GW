@@ -60,6 +60,12 @@ pub mod items {
         with(|play| gw_api::consumables::use_item(&play.session, item.0, ALL_BAGS))
     }
 
+    /// Asks for the bonus items of the account with `/bonus`, and does not wait. Nothing comes if the account has none.
+    #[pyfunction]
+    fn ask_for_bonus_items() -> PyResult<()> {
+        with(|play| play.session.send(Command::BonusItems))
+    }
+
     /// Uses the consumables of `use` that are due, as the functions that walk or fight do. For scripts that only use
     /// `gw.move.start`.
     #[pyfunction]

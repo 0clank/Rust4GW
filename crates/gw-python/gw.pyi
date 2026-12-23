@@ -124,6 +124,8 @@ class Agent:
         """The primary profession, such as "monk"."""
 
     @property
+    def level(self) -> int: ...
+    @property
     def position(self) -> Position: ...
     @property
     def health(self) -> float:
@@ -273,9 +275,11 @@ class _Move:
         approach_first: bool = ...,
         loot: bool = ...,
         chests: bool = ...,
+        until: Callable[[], Any] = ...,
     ) -> Ended:
         """Goes to a point in a straight line, kills the foes that come close, picks up items and opens chests. What is left out
-        is as in the JSON file."""
+        is as in the JSON file. `until()` is asked before each step, and during and after each skill: once it says yes, this ends at once as
+        `DONE`."""
 
     @staticmethod
     def go_to(to: _Point, fight: bool = True, failures: int = 6, timeout: float = 1200.0) -> Ended:
@@ -318,6 +322,10 @@ class _Move:
         """Starts to walk to a point, as a click on the ground does, and does not wait."""
 
     @staticmethod
+    def follow_player(player: int | Agent) -> None:
+        """Walks behind another player of the party until the next command, and does not wait."""
+
+    @staticmethod
     def unstick() -> bool:
         """Sends `/stuck` if the player stands still, no foe is nearer than 240 and the last one is more than 10 seconds ago:
         too many of them can get an account banned. The first call only starts to count the seconds. True if it was sent."""
@@ -340,8 +348,10 @@ class _Fight:
         approach_first: bool = ...,
         loot: bool = ...,
         chests: bool = ...,
+        until: Callable[[], Any] = ...,
     ) -> Ended:
-        """Kills the foes around the player. Those further than `leash_range` from `leash` are left alone."""
+        """Kills the foes around the player. Those further than `leash_range` from `leash` are left alone. `until()`
+        is asked during and after each skill: once it says yes, this ends at once as `DONE`, and picks up nothing."""
 
 class _Skills:
     @staticmethod
@@ -399,6 +409,15 @@ class _Party:
     @staticmethod
     def heroes() -> list[Hero]: ...
     @staticmethod
+    def other_players() -> list[Agent]:
+        """The other players of the party that are in sight. Only in explorable areas: in outposts nobody, because the game does
+        not tell there who is in the party."""
+
+    @staticmethod
+    def resign() -> None:
+        """Gives up, and does not wait. With other players, the party is defeated once all have done so."""
+
+    @staticmethod
     def is_hard_mode() -> bool: ...
     @staticmethod
     def is_party_wiped() -> bool:
@@ -447,6 +466,10 @@ class _Map:
     @staticmethod
     def wait_for_map(map: _MapName, timeout: float = 30.0) -> None: ...
     @staticmethod
+    def wait_loaded() -> None:
+        """Waits until the map has loaded, and skips cinematics. Returns at once if there is nothing to wait for."""
+
+    @staticmethod
     def vanquish() -> tuple[int, int]:
         """Foes killed and foes left. Only counted in hard mode."""
 
@@ -478,7 +501,8 @@ class _Travel:
 
     @staticmethod
     def resign_and_return(outpost: _MapName | None = None) -> None:
-        """Gives up and goes back to the outpost the party came from: the `start` of the JSON file if left out."""
+        """Gives up and goes back to the outpost the party came from: the `start` of the JSON file if left out. A
+        bot with `"start": "here"` has to name it."""
 
 class _Items:
     @staticmethod
@@ -492,6 +516,10 @@ class _Items:
     @staticmethod
     def use_item(item: _ItemName) -> bool:
         """Uses one piece of an item. False if there is none. Raises CommandLost if nothing came of it."""
+
+    @staticmethod
+    def ask_for_bonus_items() -> None:
+        """Asks for the bonus items of the account with `/bonus`, and does not wait. Nothing comes if the account has none."""
 
     @staticmethod
     def use_consumables() -> None:

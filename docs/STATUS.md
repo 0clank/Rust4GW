@@ -32,6 +32,9 @@ Kept up to date by the orchestrator. Packages are described in `orchestrator.md`
 | P6 Area search, Auto Vanquish, Auto Explore | merged, not tried in the game | `main` | |
 | P7 Pongmei, WarSupplyKeiran, SpiritSlaves | merged, not tried in the game | `main` | |
 | P8 Boreal, Tasca | merged, not tried in the game | `main` | |
+| P9 Lightbringer-Sunspear | merged, not tried in the game | `main` | |
+| P10 Gemstones | next | | |
+| P11 Follower, LDOA | merged, not tried in the game | `main` | |
 | P1 Python module, farm Minotaurs | merged, not tried in the game or on Windows | `main` | |
 
 ## Gates
@@ -264,6 +267,14 @@ For phase 4:
 - Boreal and Tasca: whether the builds survive, whether all points can be walked in a straight line, whether the heroes at the
   entrance reach the player with their skills, and in Tasca which flag wins, that of each hero or that of the party.
 - Boreal: whether it loads for a character without Shroud of Distress, Heart of Shadow or Death's Charge.
+- Lightbringer-Sunspear: whether the wurm is found and the skill bar that is read changes on it, whether the heroes enter theirs,
+  whether the tome and the boss item are the nearest things on the ground, and `gw.items.drop_bundle` on a wurm.
+- Follower: whether header 0x33 follows a player, also around walls, and whether other players of the party are seen outside.
+- LDOA: `/bonus` and its weapons, the dialogs of the first quests, all routes, and whether fleeing at low health is fast enough.
+- **Talking in campaign runs crashes the game** (2026-12-23). Most likely the scan finds the wrong function for the text of
+  dialogs. The changed game crashes at any NPC until it is restarted. Start no campaign run until this is fixed.
+- Python bots on the user's PC: Minotaurs started, stopped and played to the end on the simulated game, without the window.
+  Starting one from the window is still to be tried.
 - Keiran: equipping the bow, the two dialogs, finding Miku and moving behind her.
 - Spirit Slaves: **whether the wurm can be entered** (least certain), its slot 5, when the slaves come together.
 - `/stuck`: whether it frees the player. Title points: whether the offsets are right.

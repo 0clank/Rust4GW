@@ -1,5 +1,6 @@
 //! Fighting: skills in order, until the foes around are dead.
 
+use std::cell::Cell;
 use std::time::Duration;
 
 use gw_core::{
@@ -71,6 +72,9 @@ pub(crate) struct Fighter<'a> {
     around: Around,
     /// Ends the fight early, although there are foes left.
     is_over: Option<&'a dyn Fn(&View) -> bool>,
+    /// The same, and nothing is picked up after it either.
+    is_cut_short: Option<&'a dyn Fn() -> bool>,
+    was_cut_short: Cell<bool>,
 }
 
 impl<'a> Fighter<'a> {
@@ -81,6 +85,8 @@ impl<'a> Fighter<'a> {
             called: None,
             around: Around::new(watch.session),
             is_over: None,
+            is_cut_short: None,
+            was_cut_short: Cell::new(false),
         }
     }
 
@@ -89,6 +95,31 @@ impl<'a> Fighter<'a> {
     pub fn until(mut self, is_over: &'a dyn Fn(&View) -> bool) -> Self {
         self.is_over = Some(is_over);
         self
+    }
+
+    /// Breaks the fight off at once, as done, once this is true. Asked after each skill and while one
+    /// is being used.
+    // Utils.au3: abortCondition, after which KillFoesInArea does not pick up anything
+    pub fn cut_short(mut self, until: Option<&'a dyn Fn() -> bool>) -> Self {
+        self.is_cut_short = until;
+        self
+    }
+
+    /// The last fight was broken off.
+    pub fn was_cut_short(&self) -> bool {
+        self.was_cut_short.get()
+    }
+
+    /// Asks whether to break off, but not again after a yes.
+    fn is_to_cut_short(&self) -> bool {
+        if !self.was_cut_short.get() && self.is_cut_short.is_some_and(|until| until()) {
+            self.was_cut_short.set(true);
+        }
+        self.was_cut_short.get()
+    }
+
+    fn ends_early(&self, view: &View) -> bool {
+        self.is_to_cut_short() || self.is_over.is_some_and(|is_over| is_over(view))
     }
 
     pub fn kill_foes(&mut self, leash: Option<Leash>) -> watch::Result<Ended> {
@@ -130,12 +161,14 @@ impl<'a> Fighter<'a> {
             if watch.read(|| is_wiped(session, &view))? {
                 return Err(Error::PartyWiped.into());
             }
-            if self.is_over.is_some_and(|is_over| is_over(&view)) {
+            if self.ends_early(&view) {
                 break;
             }
         }
 
-        session.sleep_about(END_PAUSE)?;
+        if !self.was_cut_short.get() {
+            session.sleep_about(END_PAUSE)?;
+        }
         if options.flag_heroes {
             call_heroes_back(watch)?;
         }
@@ -189,8 +222,8 @@ impl<'a> Fighter<'a> {
             if watch.me()?.is_dead() {
                 return Ok(());
             }
-            if let Some(is_over) = self.is_over
-                && is_over(&watch.look()?)
+            if (self.is_over.is_some() || self.is_cut_short.is_some())
+                && self.ends_early(&watch.look()?)
             {
                 return Ok(());
             }
@@ -238,7 +271,7 @@ impl<'a> Fighter<'a> {
         // Done when it is no longer being used and has begun to recharge
         while watch.me()?.is_casting() || watch.read(read_slot)?.recharged {
             session.sleep(CAST_PAUSE)?;
-            if session.now().saturating_sub(start) > limit {
+            if self.is_to_cut_short() || session.now().saturating_sub(start) > limit {
                 break;
             }
         }

@@ -1,0 +1,14 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Follower",
+	"category": "Utilities",
+	"description": "Follows the first other player of your party, fights the foes that come close, picks up what you want and opens chests if you carry lockpicks. Join the party yourself, and then press Start, in the outpost or outside. In outposts it only waits until the party leaves. In each area it resigns at once, so that the party can go back as soon as the others resign. It uses the skills from 1 to 8 without combos, and goes on after dying. It ends when there was nobody to follow for 10 minutes, or for 30 minutes in an outpost.",
+	"duration": 30,
+	"max_duration": 480,
+	"free_slots": 5,
+	"start": "here",
+	"party": {"team": "keep"},
+	"fight": {"range": 1010, "call_target": false, "chests": false},
+	"script": "follower.py"
+}
