@@ -1,0 +1,29 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Varajar Berserkers",
+	"category": "Farms",
+	"description": "Gathers the Norn berserkers in Varajar Fells and kills them with one Whirlwind Attack, for Berserker Horns. Margrid the Sly plants Edge of Extinction and Winnowing, General Morgahn makes you faster, and five more heroes draw a dangerous group away from them on the way. The run ends early if Margrid or Morgahn dies.",
+	"duration": 4,
+	"max_duration": 12,
+	"free_slots": 5,
+	"start": "OLAFSTEAD",
+	"mode": "hard",
+	"player": [
+		{"profession": "assassin", "build": "OwFTQ56+NimUlZULXsvYHMC6ACA", "weapon_set": 2, "equipment": "A sword in weapon set 2"}
+	],
+	"party": {
+		"team": "bot",
+		"required": true,
+		"heroes": [
+			{"hero": "Margrid the Sly", "build": "OgkjYxYjJPQHe8O+5AAAAAAAAA", "behaviour": "avoid", "disabled_skills": [1, 4]},
+			{"hero": "General Morgahn", "build": "OQijEamLKPm4bMLuCzj3xDbAAA", "behaviour": "avoid", "disabled_skills": [1, 2, 3, 4]},
+			{"hero": "Koss", "build": "OQkiUxm8wj3xAAAAAAAAAAAA", "behaviour": "guard"},
+			{"hero": "MOX", "build": "OgmiYynywjBAAAAAAAAAAAAA", "behaviour": "guard"},
+			{"hero": "Melonni", "build": "OgmiYynywjBAAAAAAAAAAAAA", "behaviour": "guard"},
+			{"hero": "Kahmu", "build": "OgmiYynywjBAAAAAAAAAAAAA", "behaviour": "guard"},
+			{"hero": "Jora", "build": "OQkiUxm8wj3xAAAAAAAAAAAA", "behaviour": "guard"}
+		]
+	},
+	"script": "varajar_berserkers.py"
+}

@@ -9,8 +9,8 @@ Of this list, only the vanquish of Ferndale has been played in the game with the
 | | Files |
 |---|---|
 | JSON, ported | 20 |
-| Script, ported | 32 |
-| Script, open | 31 |
+| Script, ported | 33 |
+| Script, open | 30 |
 | Part of the program, ported | 3 |
 | Part of the program, open | 1 |
 | Obsolete | 14 |
@@ -82,7 +82,7 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 | SpiritSlavesSin | Spirit slaves with an assassin | script, variant of SpiritSlaves | yes | own | E P O | large |
 | SiegeGolems | Siege golems in Ice Caves of Sorrow | script | yes | own | E H P | large |
 | MissingDaughter | Groups of the quest of the same name, as elementalist with 3 heroes | script | yes | own | H Q P | large |
-| VarajarBerserkers | Berserkers in Varajar Fells: horns | script | yes | own | H I P | large |
+| VarajarBerserkers | Berserkers in Varajar Fells: horns | script | yes | own | - | ported |
 | Wingstorm | One foe, by the pattern of Brightclaw | script | yes | own | H P | large |
 | Warden | Wardens in Arborstone | script | yes | own | E H P | large |
 | FocusHanaku | Focus of Hanaku in Rhea's Crater. Its file calls this version "chain-stable" | script | yes | own | E H P | large |
