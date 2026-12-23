@@ -114,6 +114,18 @@ pub mod travel {
         })
     }
 
+    /// Enters the mission of the outpost: goes to the NPC near the point `at` and gives these answers. After the script, the
+    /// party then resigns instead of travelling.
+    #[pyfunction]
+    fn enter_mission(at: Point, dialogs: Vec<u32>) -> PyResult<()> {
+        let dialogs: Vec<_> = dialogs.into_iter().map(DialogId).collect();
+        with(|play| {
+            forget_ground(play);
+            play.resigns.set(true);
+            farm::enter_mission(&play.session, at.0, &dialogs)
+        })
+    }
+
     /// Walks straight through an exit into another map. The player should be close to it already.
     #[pyfunction]
     fn exit_to(at: Point, map: Map) -> PyResult<()> {

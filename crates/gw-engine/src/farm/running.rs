@@ -2,8 +2,11 @@
 
 use std::time::Duration;
 
+use gw_api::npc::{NpcFilter, talk};
 use gw_api::travel::exit_to;
-use gw_core::{Agent, AgentId, Command, Error, MapId, Position, Result, Session, range};
+use gw_core::{
+    Agent, AgentId, Command, DialogId, Error, Instance, MapId, Position, Result, Session, range,
+};
 
 use super::here;
 use crate::movement::{MoveOptions, move_to};
@@ -139,6 +142,42 @@ pub fn leave_outpost(session: &Session, out: &WayOut) -> Result<()> {
         walk_out(session, out.way, out.map)?;
     }
     Ok(())
+}
+
+// Corsairs.au3: EnterCorsairsModdokCreviceMission waits 8 s and then talks again, without end
+const MISSION_LIMIT: Duration = Duration::from_secs(30);
+const MISSION_TRIES: u32 = 3;
+const LOOK_AGAIN: Duration = Duration::from_millis(250);
+/// The game needs a moment after loading.
+// GWA2.au3: WaitMapLoading
+const SETTLE: Duration = Duration::from_millis(2_750);
+
+/// Enters the mission of an outpost by talking to an NPC near a point. Does nothing if the player is in a mission or another
+/// area already.
+///
+/// The mission may have the map ID of the outpost, so the kind of map tells whether it has begun.
+pub fn enter_mission(session: &Session, npc: Position, answers: &[DialogId]) -> Result<()> {
+    wait_loaded(session)?;
+    let is_there = || {
+        let map = session.map()?;
+        Ok(map.loaded && map.instance == Instance::Explorable)
+    };
+    let npc = NpcFilter {
+        at: Some(npc),
+        model: None,
+    };
+    for _ in 0..MISSION_TRIES {
+        if is_there()? {
+            return Ok(());
+        }
+        talk(session, &npc, answers)?;
+        match session.wait_until("the mission", MISSION_LIMIT, LOOK_AGAIN, is_there) {
+            Ok(()) => return session.sleep_with_ping(SETTLE),
+            Err(Error::Timeout { .. }) => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Err(Error::Failed("the mission did not begin".into()))
 }
 
 fn walk_out(session: &Session, way: &[Position], map: MapId) -> Result<()> {

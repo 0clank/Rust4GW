@@ -115,7 +115,7 @@ impl World {
     fn map_with_ground(&self) -> Result<(&Map, &Ground)> {
         self.check(Value::Walkable)?;
         self.check_loaded(None)?;
-        let map = self.find_map(self.map.id);
+        let map = self.current_map();
         map.and_then(|map| Some((map, map.ground.as_ref()?)))
             .ok_or_else(|| Error::Unreadable("the walkable ground: this map has none".to_owned()))
     }

@@ -149,7 +149,7 @@ impl World {
         if self.hero_characters.iter().any(|(id, _)| *id == hero) {
             return Err("the hero is in the party already");
         }
-        let limit = self.find_map(self.map.id).map_or(0, |map| map.party_limit);
+        let limit = self.current_map().map_or(0, |map| map.party_limit);
         if self.party_size() >= limit as usize {
             return Err("the party is full");
         }

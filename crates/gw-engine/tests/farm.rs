@@ -11,7 +11,7 @@ use std::time::Duration;
 use common::*;
 use gw_core::*;
 use gw_engine::farm::*;
-use gw_engine::{LootRules, Looter, MoveOptions};
+use gw_engine::{Exceptions, LootRules, Looter, MoveOptions};
 use gw_sim::*;
 
 const OUTPOST: MapId = MapId(4);
@@ -297,6 +297,40 @@ fn the_outpost_is_left_twice_if_the_exit_is_far_away() {
     assert_eq!(leave(0.0, &[]), 1);
 }
 
+fn mission(answers: impl Fn(&mut World) + Send + Sync + 'static) -> Sim {
+    let guard = Npc::at(1_000.0, 0.0).answer(DialogId(0x84), answers);
+    // The mission has the map ID of the outpost
+    Scenario::new(Map::outpost(OUTPOST, at(0.0, 0.0)).npc(guard))
+        .map(Map::explorable(OUTPOST, at(5_000.0, 0.0)))
+        .start()
+}
+
+#[test]
+fn a_mission_is_entered_by_talking_even_if_an_answer_is_lost() {
+    let sim = mission(World::begin_mission);
+    sim.world(|world| world.lose_next_of(1, |command| matches!(command, Command::Dialog(_))));
+    let session = session(&sim);
+    let enter = || enter_mission(&session, at(1_000.0, 0.0), &[DialogId(0x84)]);
+    enter().unwrap();
+    assert_eq!(session.map().unwrap().instance, Instance::Explorable);
+    assert_eq!(session.player().unwrap().position, at(5_000.0, 0.0));
+    // Already there
+    let before = sim.commands().len();
+    enter().unwrap();
+    assert_eq!(sim.commands().len(), before);
+}
+
+#[test]
+fn a_mission_that_does_not_begin_is_an_error() {
+    let sim = mission(|_| {});
+    let result = enter_mission(&session(&sim), at(1_000.0, 0.0), &[DialogId(0x84)]);
+    assert_eq!(
+        result,
+        Err(Error::Failed("the mission did not begin".into()))
+    );
+    assert!(sim.now() < ms(120_000));
+}
+
 // Items and chests
 
 const IRIS: ModelId = ModelId(2994);
@@ -325,6 +359,64 @@ fn one_item_is_found_and_picked_up_whatever_the_loot_settings_say() {
     let start = session.now();
     assert_eq!(pick_up(&session, found[1].id, ms(20_000)), Ok(false));
     assert!(session.now() - start < ms(21_000));
+}
+
+/// Wants gold and all that stacks.
+fn looter() -> Looter {
+    Looter::new(LootRules::new([("Gold".to_owned(), true)]))
+}
+
+#[test]
+fn a_bot_can_stay_alive_while_it_picks_up_items() {
+    let map = field()
+        .item(at(1_500.0, 0.0), Stuff::gold(20))
+        .item(at(-500.0, 0.0), Stuff::gold(20));
+    // Using the skill stops the player on its way
+    let skill = SimSkill::new(1, gw_sim::Effect::Nothing).recharge(ms(4_000));
+    let sim = play_with(skill, map);
+    let session = session(&sim);
+    let mut stay_alive = || use_skill(&session, slot(1), None, None).map(|_| ());
+    pick_up_items(&mut looter(), &session, range::COMPASS, &mut stay_alive).unwrap();
+    assert_eq!(sim.world(|world| world.gold().carried), 40);
+    assert!(count(&sim, is_skill) >= 3);
+    // 3500 at 290 per second, and 1.75 s for each skill, but no 3 s of standing still after it
+    assert!(session.now() < ms(20_000), "{:?}", session.now());
+
+    let sim = play_with(
+        SimSkill::damage(39, 1),
+        field().item(at(900.0, 0.0), Stuff::gold(20)),
+    );
+    let mut fail = || Err(Error::Failed("no".into()));
+    let result = pick_up_items(&mut looter(), &common::session(&sim), 5_000.0, &mut fail);
+    assert_eq!(result, Err(Error::Failed("no".into())));
+}
+
+#[test]
+fn a_bot_can_leave_a_rarity_and_want_an_item_whatever_the_settings_say() {
+    // GWA2_ID_Items.au3: RARITY_GREEN
+    const GREEN: u32 = 2627;
+    let map = || {
+        field()
+            .item(
+                at(300.0, 0.0),
+                Stuff::new(ModelId(7)).kind(9).stack(1).rarity(GREEN),
+            )
+            .item(at(400.0, 0.0), Stuff::new(ModelId(8)).kind(9).stack(1))
+            .item(at(500.0, 0.0), Stuff::new(IRIS))
+    };
+    let carried = |exceptions| {
+        let sim = scenario(map()).start();
+        let mut looter = looter();
+        looter.exceptions = exceptions;
+        pick_up_items(&mut looter, &session(&sim), 5_000.0, &mut || Ok(())).unwrap();
+        [ModelId(7), ModelId(8), IRIS].map(|model| sim.world(|world| world.carried(model)))
+    };
+    assert_eq!(carried(Exceptions::default()), [1, 1, 0]);
+    let exceptions = Exceptions {
+        leave: vec![gw_data::Rarity(GREEN)],
+        also: vec![IRIS],
+    };
+    assert_eq!(carried(exceptions), [0, 1, 1]);
 }
 
 /// Two chests, and an item in each.
