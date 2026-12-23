@@ -61,6 +61,19 @@ pub fn run_to(
     })
 }
 
+/// Uses the lever, gate or anything else nearest to a point. Whether that did something cannot be read. Dying is an error, and
+/// so is it if nothing is there.
+pub fn use_object(session: &Session, at: Position) -> Result<()> {
+    let ended = Walker::start(session)?.use_object(session, at, false)?;
+    if ended == Ended::MapChanged {
+        return Err(Error::NotLoaded);
+    }
+    match is_dead(session)? {
+        true => Err(Error::Failed("the player died on the way".into())),
+        false => Ok(()),
+    }
+}
+
 /// How often it stood still before each step to get free.
 const THROUGH_DETOUR: u32 = 6;
 const THROUGH_STUCK: u32 = 8;

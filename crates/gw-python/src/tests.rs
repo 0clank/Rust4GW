@@ -22,6 +22,7 @@ mod farms;
 mod functions;
 mod missions;
 mod runs;
+mod spirit_slaves;
 
 // GWA2_ID_Maps.au3: ID_ASPENWOOD_GATE_LUXON, ID_MOUNT_QINKAI
 const GATE: MapId = MapId(389);

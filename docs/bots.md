@@ -9,8 +9,8 @@ Nothing in this list has been played in the game with the new program.
 | | Files |
 |---|---|
 | JSON, ported | 20 |
-| Script, ported | 17 |
-| Script, open | 46 |
+| Script, ported | 18 |
+| Script, open | 45 |
 | Part of the program, not a bot | 4 |
 | Obsolete | 14 |
 | **All** | **101** |
@@ -66,7 +66,7 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 | Lightbringer-Sunspear | Both titles, with a junundu | script | yes | yes | H P B O D | small |
 | FoWTowerOfCourage | Obsidian shards in one part of the Fissure of Woe. Pantheon week | script | yes | yes | E H P A | small |
 | CoF | Cathedral of Flames: bones, relics. Has a second, own build as assassin | script | yes | yes | - | ported with both builds, as `cathedral_of_flames` |
-| SpiritSlaves | Spirit slaves in the Shattered Ravines: dust, bones | script | yes | yes | E P O | medium |
+| SpiritSlaves | Spirit slaves in the Shattered Ravines: dust, bones | script | yes | yes | - | ported |
 | Zodiac | Zodiac weapons in Urgoz' Warren | script | yes | yes | H C P B A | medium |
 | Kappa | Kappas in the Undercity: shields, celestial weapons | script | yes | yes | - | ported |
 | Vaettirs | Vaettirs in Jaga Moraine: loot and Norn points | script | yes | yes | - | ported |
@@ -190,7 +190,7 @@ Not built:
 
 1. **Test the ported scripts in the game.** All later scripts build on the same functions.
 2. **Deldrimor, both Tunnels, Voltaic and the buyers.** Done.
-3. **Small and medium scripts that are proven:** Pongmei, WarSupplyKeiran, SpiritSlaves. Raptors, Feathers, Corsairs,
+3. **Small and medium scripts that are proven.** Pongmei, WarSupplyKeiran, SpiritSlaves, Raptors, Feathers, Corsairs,
    Skrees, Vaettirs, Kappa and CoF are done. The others need at most Q, O and C in addition.
 4. **The area search,** as a part of the program. It gives Auto Vanquish and Auto Explore for every area, replaces the two
    old vanquish bots, and is needed by EliteTomes and TitleTour.

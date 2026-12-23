@@ -292,7 +292,7 @@ impl World {
                         Doing::PickUp(_) => self.pick_up(id),
                         _ => {
                             self.in_front_of = Some(id);
-                            self.open_unlocked();
+                            self.use_in_front();
                         }
                     }
                 }

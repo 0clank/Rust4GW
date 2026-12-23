@@ -112,10 +112,14 @@ impl World {
         stuff.collect()
     }
 
-    /// Takes away an item or a chest, as if someone else had taken it.
+    /// Takes away an item, a chest or an object, as if someone else had taken it.
     pub fn take_away(&mut self, id: AgentId) {
         self.units.retain(|unit| {
-            unit.id() != id || !matches!(unit.role, Role::Item { .. } | Role::Chest { .. })
+            unit.id() != id
+                || !matches!(
+                    unit.role,
+                    Role::Item { .. } | Role::Chest { .. } | Role::Object(_)
+                )
         });
     }
 
@@ -214,7 +218,7 @@ impl World {
             }
             Command::GoToObject(id) => {
                 let unit = self.find(id).ok_or("there is no such agent")?;
-                if !matches!(self.units[unit].role, Role::Chest { .. }) {
+                if !matches!(self.units[unit].role, Role::Chest { .. } | Role::Object(_)) {
                     return Err("it cannot be used");
                 }
                 self.living_player()?.doing = Doing::GoTo(id);
@@ -415,8 +419,8 @@ impl World {
         Ok(())
     }
 
-    /// The one in front of the player, if it needs no lockpick.
-    pub(super) fn open_unlocked(&mut self) {
+    /// Uses what is in front of the player: a chest that needs no lockpick opens.
+    pub(super) fn use_in_front(&mut self) {
         let Some(index) = self.in_front_of.and_then(|id| self.find(id)) else {
             return;
         };
@@ -426,6 +430,9 @@ impl World {
         } = self.units[index].role
         {
             self.empty_chest(index);
+        } else if let Role::Object(changes) = &self.units[index].role {
+            let changes = changes.clone();
+            changes(self);
         }
     }
 

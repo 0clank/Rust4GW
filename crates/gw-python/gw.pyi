@@ -494,6 +494,11 @@ class _Items:
         """Uses one piece of an item. False if there is none. Raises CommandLost if nothing came of it."""
 
     @staticmethod
+    def use_object(at: _Point) -> None:
+        """Goes to the lever, door or anything else nearest to a point, and uses it. Raises Error if nothing is there. Whether it
+        did something cannot be read."""
+
+    @staticmethod
     def equip(item: _ItemName, set: int) -> bool:
         """Changes to weapon set 1 to 4 and puts an item into it, if it is not there yet. False if the character has none. Raises
         CommandLost if nothing came of it."""
