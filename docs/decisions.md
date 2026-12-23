@@ -137,3 +137,4 @@ Decisions by Claude can be changed by the user at any time.
 | 122 | 2026-12-23 | A bot file may give Razah a build of any profession | The original loads a mesmer build on him for Gemstones | Claude |
 | 123 | 2026-12-23 | If the quest of Gemstone Stygian or Margonite is in the log already, the run ends with an error. It is not abandoned | As the original. Abandoning it could cost the user progress in the Domain of Anguish | Claude |
 | 124 | 2026-12-23 | Gemstones ends as soon as Zhellix is dead | The run is lost then. The original notices it only after the fight | Claude |
+| 130 | 2026-12-23 | Foes with the type 0x40000 count as foes everywhere, and idle foes of the simulated game have it | Read in the game: all idle mantids of Wajjun Bazaar have it, so the bot did not see them. `EnemyAgentFilter` of the original leaves them out as spirits of rangers. Such spirits can now be attacked too. 125 to 129 are taken by the new layout of the window | Claude |

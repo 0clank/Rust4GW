@@ -8,7 +8,8 @@ use crate::watch::View;
 /// Living foes this close to a point, the nearest first. Without a range all that the compass shows, and without a point
 /// those around the player.
 ///
-/// The original has two filters: one counts spirits but not idle minions, the other one the reverse. Neither counts here.
+/// The original has two filters: one counts spirits but not idle minions, the other one the reverse. Here spirits do not
+/// count. Idle minions do, because idle foes have the same type.
 // Utils-Agents.au3: GetFoesInRangeOfAgent, CountFoesInRangeOfAgent, GetNearestEnemyToAgent
 pub fn foes(session: &Session, range: Option<f32>, around: Option<Position>) -> Result<Vec<Agent>> {
     here(session, |watch| {

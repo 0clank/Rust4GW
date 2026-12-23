@@ -110,7 +110,7 @@ impl Agent {
     pub const EFFECT_DEAD: u32 = 0x10;
     // Utils-Agents.au3: GetIsBoss
     pub const TYPE_BOSS: u32 = 0x400;
-    // GWA2_ID.au3: region Agents TypeMap Values
+    // GWA2_ID.au3: region Agents TypeMap Values. The game gives the last one to idle foes too, not only to spirits of rangers
     pub const TYPE_ATTACK_STANCE: u32 = 0x1;
     pub const TYPE_PARTY: u32 = 0x20000;
     pub const TYPE_IDLE_MINION: u32 = 0x40000;
@@ -189,12 +189,12 @@ impl Agent {
     }
 
     /// A living foe worth fighting.
+    ///
+    /// The original leaves out [`Self::TYPE_IDLE_MINION`], to leave alone the spirits of rangers. Whole groups of idle foes have
+    /// this type too, such as the mantids of Wajjun Bazaar, so it counts here.
     // Utils-Agents.au3: EnemyAgentFilter
     pub fn is_enemy(&self) -> bool {
-        self.allegiance == Allegiance::Foe
-            && !self.has_no_health()
-            && !self.is_dead()
-            && self.type_map != Self::TYPE_IDLE_MINION
+        self.allegiance == Allegiance::Foe && !self.has_no_health() && !self.is_dead()
     }
 
     /// A living NPC one could talk to.
@@ -247,9 +247,10 @@ mod tests {
         dying.health = 0.0;
         assert!(!dying.is_enemy());
 
-        let mut nature_spirit = foe();
-        nature_spirit.type_map = 0x40000;
-        assert!(!nature_spirit.is_enemy());
+        // As read in the game from the mantids of Wajjun Bazaar
+        let mut idle = foe();
+        idle.type_map = 0x40000;
+        assert!(idle.is_enemy());
 
         let mut npc = foe();
         npc.allegiance = Allegiance::Npc;
