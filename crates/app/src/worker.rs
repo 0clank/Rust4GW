@@ -12,6 +12,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use async_channel::Sender;
 use gw_core::{
     Bot, ClientId, ClientInfo, Clients, Control, Error, Event, Level, MapId, Result, Session,
+    SkillId,
 };
 use gw_json::format::Faction;
 use gw_json::setup::{LOOT_FOLDER, TEAMS_FILE};
@@ -25,6 +26,7 @@ use crate::bots::{self, Found};
 use crate::player::Player;
 use crate::runlog::RunLog;
 use crate::settings::GameChoice;
+use crate::wiki::{self, Fetch, Loaded};
 
 /// One way to the game clients, used by several workers at once.
 pub type SharedClients = Arc<dyn Clients + Sync>;
@@ -41,6 +43,10 @@ pub enum Message {
         client: ClientId,
         lines: Result<Vec<String>>,
     },
+    /// Something about a skill.
+    Skill(Loaded),
+    /// All of one request are done, loaded or not.
+    SkillsEnded,
     Run {
         client: ClientId,
         /// Time since the bot began.
@@ -149,6 +155,21 @@ impl Workers {
             let lines = catch_unwind(AssertUnwindSafe(&mut look))
                 .unwrap_or_else(|panic| Err(crashed(&*panic)));
             Message::Items { client, lines }
+        });
+    }
+
+    /// Loads pictures and descriptions of skills into this folder.
+    pub fn load_skills(&self, ids: Vec<SkillId>, data: PathBuf, fetch: Arc<Fetch>) {
+        let messages = self.messages.clone();
+        self.work("skills", move || {
+            let say = |loaded| {
+                let _ = messages.send_blocking(Message::Skill(loaded));
+            };
+            let load = || wiki::load(&ids, &data, &*fetch, &say);
+            if let Err(panic) = catch_unwind(AssertUnwindSafe(load)) {
+                eprintln!("Loading skills: {}", crashed(&*panic));
+            }
+            Message::SkillsEnded
         });
     }
 

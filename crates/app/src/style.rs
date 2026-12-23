@@ -4,7 +4,7 @@ use gpui::{
     AnyView, App, Div, ElementId, PathBuilder, Role, SharedString, Stateful, Toggled, Window,
     canvas, div, point, prelude::*, px, relative, rgb,
 };
-use gw_core::Level;
+use gw_core::{Level, Profession};
 
 use crate::bots::BotState;
 use crate::hub::Status;
@@ -21,6 +21,9 @@ pub const BRASS: u32 = 0xe0bd74;
 /// Behind something chosen.
 const BRASS_DARK: u32 = 0x453d2d;
 const ON_BRASS: u32 = 0x231c0d;
+/// The border of an elite skill, as in the game.
+// BotsHub-Builds.au3: BUILDS_ELITE_COLOUR
+pub const ELITE: u32 = 0xf2c94c;
 const DISABLED: u32 = 0x757e95;
 pub const FOCUS: u32 = 0x8fbcff;
 
@@ -144,6 +147,24 @@ pub fn choice(
             this.cursor_pointer().hover(|style| style.bg(rgb(RAISED)))
         })
         .child(label)
+}
+
+/// The colour of a profession, for its builds.
+// BotsHub-Builds.au3: BUILDS_PROFESSION_COLOURS
+pub fn profession(profession: Option<Profession>) -> u32 {
+    match profession {
+        None => 0x8a909a,
+        Some(Profession::Warrior) => 0xe3b341,
+        Some(Profession::Ranger) => 0x8bc34a,
+        Some(Profession::Monk) => 0x7fa8e8,
+        Some(Profession::Necromancer) => 0x3fa77a,
+        Some(Profession::Mesmer) => 0xb56fd0,
+        Some(Profession::Elementalist) => 0xe0605a,
+        Some(Profession::Assassin) => 0xd9518b,
+        Some(Profession::Ritualist) => 0x3fb8b0,
+        Some(Profession::Paragon) => 0xd08a3c,
+        Some(Profession::Dervish) => 0x8c86d9,
+    }
 }
 
 pub fn choices() -> Div {

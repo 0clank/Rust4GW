@@ -4,6 +4,8 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod bots;
+mod builds;
+mod builds_view;
 mod hub;
 mod list;
 mod log;
@@ -16,6 +18,7 @@ mod style;
 #[cfg(test)]
 mod tests;
 mod view;
+mod wiki;
 mod worker;
 
 use std::sync::Arc;
@@ -32,6 +35,7 @@ fn main() {
         simulated: Arc::new(gw_sim::demo::clients()),
         real: Arc::new(GameClients),
         player: player::with_python(),
+        fetch: wiki::internet(),
     });
     gpui_platform::application().run(|cx: &mut App| {
         view::bind_keys(cx);

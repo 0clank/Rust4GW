@@ -3,7 +3,6 @@
 use std::path::Path;
 
 use gpui::{Context, Div, div, prelude::*, px, rgb};
-use gw_json::teams::Teams;
 use gw_json::{ItemChoices, Mistake};
 
 use crate::bots::{BotFile, BotState};
@@ -22,7 +21,7 @@ impl HubView {
         page()
             .child(about(bot))
             .children(self.variants(bot, cx))
-            .children(bot.has_own_team.then(|| teams(self.hub.teams())))
+            .children(self.builds(cx))
             .when(bot.campaign.is_some(), |page| page.child(self.campaign(cx)))
     }
 
@@ -216,7 +215,6 @@ impl HubView {
         .on_click(Self::on_press(cx, Hub::switch_run_log));
 
         page()
-            .child(small("Changes count from the next run on."))
             .child(
                 settings("Travelling")
                     .child(setting(
@@ -329,7 +327,6 @@ impl HubView {
             }
         }));
         page()
-            .child(small("Changes count from the next run on."))
             .child(
                 settings("When the bags are too full, bots may").children(uses),
             )
@@ -357,13 +354,13 @@ impl HubView {
     }
 }
 
-fn page() -> Div {
+pub fn page() -> Div {
     // Longer lines are hard to read
     div().max_w(px(720.)).p_4().flex().flex_col().gap_5()
 }
 
 /// Of a page.
-fn part() -> Div {
+pub fn part() -> Div {
     div().flex_none().flex().flex_col().gap_2()
 }
 
@@ -389,6 +386,7 @@ fn about(bot: &BotFile) -> Div {
         0 => "less than a minute per run".into(),
         minutes => format!("about {minutes} min per run"),
     }));
+    let is_file_wrong = matches!(bot.state, BotState::Mistakes | BotState::NotBuiltYet);
     let reason = match bot.state {
         BotState::Ready => None,
         BotState::NotBuiltYet => Some(("Not built yet, so it cannot be started:", style::AMBER)),
@@ -412,28 +410,9 @@ fn about(bot: &BotFile) -> Div {
         )
         .children(reason.map(|(reason, color)| div().mt_1().text_color(rgb(color)).child(reason)))
         .children(problems)
-        .when(bot.state != BotState::Ready, |this| {
+        .when(is_file_wrong, |this| {
             this.child(small(bot.path.display().to_string()))
         })
-}
-
-/// The user's own teams: one line for each that has somebody in it.
-fn teams(teams: &Teams) -> Div {
-    let lines = [4, 6, 8].into_iter().filter_map(|size| {
-        let team = teams.team(size)?;
-        let names = team.heroes().iter().map(|hero| hero.name.as_str());
-        let names: Vec<_> = names.filter(|name| !name.is_empty()).collect();
-        (!names.is_empty()).then(|| format!("Party of {size}: {}", names.join(", ")))
-    });
-    let mut lines: Vec<_> = lines.collect();
-    if lines.is_empty() {
-        lines.push(
-            "You have not set up a team, so the party stays as it is. Teams are in conf/teams.json."
-                .into(),
-        );
-    }
-    let lines = lines.into_iter().map(|line| div().child(line));
-    part().child(heading("Your team")).children(lines)
 }
 
 /// The file is named where there are several.

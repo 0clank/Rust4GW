@@ -27,6 +27,7 @@ use crate::hub::{Hub, Parts, Status};
 use crate::log::Log;
 use crate::player::{self, Player};
 use crate::settings::{DistrictChoice, GameChoice, ModeChoice, Side};
+use crate::wiki::Fetch;
 use crate::worker::Message;
 
 const ONE: ClientId = ClientId(1);
@@ -92,6 +93,11 @@ impl<F: Fn(&Session) -> Result<()> + Send> Bot for Plays<F> {
     }
 }
 
+/// Tests stay off the internet.
+fn offline() -> Arc<Fetch> {
+    Arc::new(|_| Err("no internet".into()))
+}
+
 fn plays<F>(run: F) -> Player
 where
     F: Fn(&Session) -> Result<()> + Clone + Send + Sync + 'static,
@@ -129,6 +135,7 @@ impl Window {
             simulated: Arc::new(simulated),
             real: real.clone(),
             player,
+            fetch: offline(),
         });
         Self {
             hub,
@@ -286,6 +293,50 @@ fn a_step_counts_as_done_only_when_the_next_one_begins() {
         seen.extend(window.hub.client().unwrap().progress());
     }
     assert_eq!(seen, [0.0, 0.25, 0.5, 0.75]);
+}
+
+#[test]
+fn a_selected_bot_shows_its_builds_and_loads_their_skills_once() {
+    let home = Home::new();
+    // JadeBrotherhood.au3: JB_HERO_SKILLBAR
+    let code = "OQijEqmMKODbe8O2Efjrx0bWMA";
+    let hero = |with: &str| {
+        format!(r#"{{"hero": "General Morgahn", "with": "{with}", "build": "{code}"}}"#)
+    };
+    let bot = format!(
+        r#"{{"format": "BotsHub bot", "version": 1, "name": "Test", "category": "Farms", "duration": 1,
+            "start": "ASPENWOOD_GATE_LUXON", "mode": "normal",
+            "player": [{{"profession": "warrior"}}, {{"profession": "paragon", "build": "{code}"}}],
+            "party": {{"team": "bot", "heroes": [{}, {}]}},
+            "variants": [{{"name": "Monk", "party": {{"team": "bot", "heroes": [{}]}}}}],
+            "actions": [{{"do": "wait", "seconds": 1}}]}}"#,
+        hero("warrior"),
+        hero("monk"),
+        hero("monk"),
+    );
+    fs::write(home.0.join("bots/farms/builds.json"), bot).unwrap();
+    let sim = field().start();
+    let mut window = Window::open_in(home, player::json(), &[&sim]);
+    window.hear_until(|hub| !hub.bots().is_empty());
+    window.select_bot("farms/builds.json");
+    let bot = window.hub.bot().unwrap();
+    assert_eq!(bot.problems, []);
+
+    let builds = window.hub.builds().unwrap();
+    let heroes = |player| builds.heroes(builds.player.get(player)).count();
+    assert_eq!((heroes(0), heroes(1)), (1, 0));
+    window.hub.choose_variant(Some("Monk"));
+    assert_eq!(window.hub.builds().unwrap().party.heroes.len(), 1);
+
+    // There is no internet in the tests
+    assert_eq!(window.hub.skills().loading, 1);
+    assert!(!window.hub.misses_skills());
+    window.hear_until(|hub| hub.skills().loading == 0);
+    assert!(window.hub.misses_skills());
+    window.select_bot("farms/builds.json");
+    assert_eq!(window.hub.skills().loading, 0);
+    window.hub.load_skills_again();
+    assert_eq!(window.hub.skills().loading, 1);
 }
 
 fn begun(hub: &Hub) -> usize {
@@ -679,6 +730,7 @@ fn a_real_client_that_closes_while_a_bot_waits() {
         simulated: Arc::new(SimClients::new()),
         real: Arc::new(SimClients::new().with(Some("Tester"), sim.clone())),
         player: bot,
+        fetch: offline(),
     });
     let mut window = Window {
         hub,
@@ -744,6 +796,7 @@ fn a_bot_ends_when_the_user_goes_to_another_character() {
         simulated: clients.clone(),
         real: Arc::new(RealGame::default()),
         player: bot,
+        fetch: offline(),
     });
     let mut window = Window {
         hub,
@@ -1094,6 +1147,7 @@ fn a_campaign_needs_a_character() {
         simulated: Arc::new(nobody),
         real: Arc::new(RealGame::default()),
         player: player::json(),
+        fetch: offline(),
     });
     let mut window = Window {
         hub,
@@ -1178,6 +1232,7 @@ fn what_would_happen_to_the_items_is_shown_and_nothing_is_done() {
         // It only reads, so it is allowed there before bots are
         real: Arc::new(SimClients::new().with(Some("Tester"), sim.clone())),
         player: player::json(),
+        fetch: offline(),
     });
     let mut window = Window {
         hub,
