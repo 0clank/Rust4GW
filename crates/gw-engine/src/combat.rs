@@ -127,7 +127,7 @@ impl<'a> Fighter<'a> {
         let session = watch.session;
         let mut view = watch.look()?;
         if options.flag_heroes {
-            self.spread_heroes(&view)?;
+            send_around(watch, &view, SPREAD)?;
         }
 
         let end = session.now() + options.timeout;
@@ -278,28 +278,6 @@ impl<'a> Fighter<'a> {
         Ok(true)
     }
 
-    /// Sends the heroes to places around the player, turned towards the nearest foe.
-    // Utils.au3: FanFlagHeroes, called with 260
-    fn spread_heroes(&self, view: &View) -> watch::Result<()> {
-        let watch = self.watch;
-        let party = watch.read(|| watch.session.party())?;
-        let me = &view.me;
-        let mut facing = me.rotation;
-        if let Some(foe) = nearest_enemy(&view.agents, me, None) {
-            let distance = foe.distance_to(me);
-            if distance > 0.0 {
-                facing = (
-                    (foe.position.x - me.position.x) / distance,
-                    (foe.position.y - me.position.y) / distance,
-                );
-            }
-        }
-        for (hero, at) in formation(me.position, facing, party.heroes.len()) {
-            watch.send(Command::FlagHero { hero, at: Some(at) })?;
-        }
-        Ok(())
-    }
-
     fn agent(&self, id: AgentId) -> watch::Result<Option<Agent>> {
         self.watch.read(|| self.watch.session.agent(id))
     }
@@ -311,6 +289,39 @@ impl<'a> Fighter<'a> {
             None => Ok(None),
         }
     }
+}
+
+/// Sends the heroes to places around the player, and leaves them there. The first ones stand `distance` away.
+// Utils.au3: FanFlagHeroes, which adds 10 to its $range
+pub fn spread_heroes(session: &Session, distance: f32) -> Result<()> {
+    let sent = Watch::start(session).and_then(|watch| {
+        let view = watch.look()?;
+        send_around(&watch, &view, distance)
+    });
+    sent.map_err(|halt| match halt {
+        watch::Halt::MapChanged => Error::NotLoaded,
+        watch::Halt::Error(error) => error,
+    })
+}
+
+/// Turned towards the nearest foe.
+fn send_around(watch: &Watch, view: &View, spread: f32) -> watch::Result<()> {
+    let party = watch.read(|| watch.session.party())?;
+    let me = &view.me;
+    let mut facing = me.rotation;
+    if let Some(foe) = nearest_enemy(&view.agents, me, None) {
+        let distance = foe.distance_to(me);
+        if distance > 0.0 {
+            facing = (
+                (foe.position.x - me.position.x) / distance,
+                (foe.position.y - me.position.y) / distance,
+            );
+        }
+    }
+    for (hero, at) in formation(me.position, facing, party.heroes.len(), spread) {
+        watch.send(Command::FlagHero { hero, at: Some(at) })?;
+    }
+    Ok(())
 }
 
 fn is_living_foe(agent: &Agent) -> bool {
@@ -345,6 +356,7 @@ fn cast_time(session: &Session, skill: &Skill) -> Duration {
 }
 
 /// Distance of the first places from the player. Outside `NEARBY`, so that no spell hits several.
+// Utils.au3: KillFoesInArea calls FanFlagHeroes with 260
 const SPREAD: f32 = 260.0 + 10.0;
 
 /// Places of the heroes: how far ahead of the player and how far to its right.
@@ -364,6 +376,7 @@ fn formation(
     me: Position,
     (cos, sin): (f32, f32),
     heroes: usize,
+    spread: f32,
 ) -> impl Iterator<Item = (HeroIndex, Position)> {
     let order: &[u8] = match heroes {
         1..=5 => &[1, 2, 3, 4, 5],
@@ -376,8 +389,8 @@ fn formation(
         .take(heroes)
         .filter_map(move |(hero, (ahead, right))| {
             let at = Position::new(
-                me.x + (ahead * cos + right * sin) * SPREAD,
-                me.y + (ahead * sin - right * cos) * SPREAD,
+                me.x + (ahead * cos + right * sin) * spread,
+                me.y + (ahead * sin - right * cos) * spread,
             );
             Some((HeroIndex::new(*hero)?, at))
         })
@@ -389,7 +402,7 @@ mod tests {
 
     fn places(heroes: usize) -> Vec<(u8, f32, f32)> {
         // Looking along x, so the right side is where y is negative
-        formation(Position::new(100.0, 0.0), (1.0, 0.0), heroes)
+        formation(Position::new(100.0, 0.0), (1.0, 0.0), heroes, SPREAD)
             .map(|(hero, at)| (hero.number(), at.x, at.y))
             .collect()
     }

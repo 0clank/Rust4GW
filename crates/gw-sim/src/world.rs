@@ -394,6 +394,13 @@ impl World {
         self.find_footing();
     }
 
+    /// Puts anyone but the player somewhere else at once, such as an NPC that has walked on.
+    pub fn put(&mut self, id: AgentId, at: Position) {
+        if let Some(index) = self.find(id).filter(|index| *index > 0) {
+            self.units[index].agent.position = at;
+        }
+    }
+
     /// Gives the player another skill bar, as a transformation does.
     pub fn change_skills(&mut self, skills: &[SimSkill]) {
         self.known_skills.extend_from_slice(skills);

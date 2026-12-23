@@ -9,8 +9,8 @@ Of this list, only the vanquish of Ferndale has been played in the game with the
 | | Files |
 |---|---|
 | JSON, ported | 20 |
-| Script, ported | 23 |
-| Script, open | 40 |
+| Script, ported | 24 |
+| Script, open | 39 |
 | Part of the program, ported | 3 |
 | Part of the program, open | 1 |
 | Obsolete | 14 |
@@ -71,7 +71,7 @@ The table counts 64 files: the 62 open scripts except Conset Buyer and Thommis, 
 | Zodiac | Zodiac weapons in Urgoz' Warren | script | yes | yes | A: a new command in the injected code, and using a scroll | medium |
 | Kappa | Kappas in the Undercity: shields, celestial weapons | script | yes | yes | - | ported |
 | Vaettirs | Vaettirs in Jaga Moraine: loot and Norn points | script | yes | yes | - | ported |
-| Gemstones | The 19 waves at the Gate of Anguish. Watches an NPC | script | 9 | yes | E I C P | medium |
+| Gemstones | The 19 waves at the Gate of Anguish. Watches an NPC | script | 9 | yes | - | ported, with the nine entries as variants |
 | GemstoneStygian | Stygian gemstones | script | yes | yes | H I Q P | medium |
 | GemstoneTorment | Torment gemstones | script | yes | yes | E I P | medium |
 | GemstoneMargonite | Margonite gemstones, with four professions | script | yes | yes | E H I Q P | large |
