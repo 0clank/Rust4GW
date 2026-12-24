@@ -3,13 +3,14 @@
 	"version": 1,
 	"name": "Auto Explore",
 	"category": "Auto",
-	"description": "Walks through the whole map you are in: an explorable area, a town or an outpost. Go there yourself, and then press Start. Only foes that come close are fought, and chests stay closed. Your skills are used by the rules in the folder skills. Places on another level or behind a closed gate may stay out of reach. The bot stays on the map at the end.",
+	"description": "Walks through the whole town or outpost you are in. Go there yourself, and then press Start. Each run is recorded, so that the places of the NPCs, the ground and closed doors can go into world/world.db. It talks to nobody: place, name, level and professions of the NPCs are recorded in passing. Places on another level or behind a closed gate may stay out of reach. The bot stays on the map at the end.\n\nIt works in an explorable area too, where it only fights foes that come close and leaves chests closed. To clear an area, use Auto Vanquish.",
 	"duration": 60,
 	"max_duration": 180,
-	"free_slots": 5,
+	"free_slots": 0,
 	"start": "here",
 	"party": {"team": "keep"},
 	"fight": {"timeout": 180, "chase": true, "chests": false},
+	"record": true,
 	"actions": [
 		{"do": "sweep", "hunt": false}
 	]

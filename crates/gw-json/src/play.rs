@@ -151,7 +151,7 @@ impl<'a> Run<'a> {
     fn begin_as_it_is(&mut self) -> Result<()> {
         let session = self.session;
         let actions = &self.bot.actions;
-        let hunts = |action: &Action| matches!(action.kind, ActionKind::Sweep { hunt: true });
+        let hunts = |action: &Action| matches!(action.kind, ActionKind::Sweep { hunt: true, .. });
         if actions.first().is_some_and(hunts) {
             let look = || vanquish_state(session);
             if self.stage.read("the count of foes", look)? == VanquishState::Vanquished {

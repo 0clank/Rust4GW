@@ -361,6 +361,7 @@ impl Reader<'_> {
             },
             "sweep" => ActionKind::Sweep {
                 hunt: self.maybe(fields, "hunt", Self::flag).unwrap_or(true),
+                whole_map: self.maybe(fields, "whole_map", Self::flag).unwrap_or(false),
             },
             "blessing" => {
                 let at = self.need(fields, "at", Self::point);

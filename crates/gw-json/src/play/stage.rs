@@ -121,9 +121,8 @@ impl<'a> Stage<'a> {
     }
 
     /// Searches the whole map, and uses consumables on the way.
-    pub fn sweep(&mut self, hunt: bool, fight: &Fight) -> Result<Ended> {
+    pub fn sweep(&mut self, sweep: Sweep, fight: &Fight) -> Result<Ended> {
         let session = self.session;
-        let sweep = if hunt { Sweep::HUNT } else { Sweep::EXPLORE };
         let sweep = Sweep {
             timeout: self.at_most(sweep.timeout),
             ..sweep

@@ -377,8 +377,12 @@ fn a_bot_can_start_where_the_player_stands() {
     let Play::Actions(actions) = bot.play else {
         panic!("it has no script");
     };
-    assert_eq!(actions[0].kind, ActionKind::Sweep { hunt: true });
-    assert_eq!(actions[1].kind, ActionKind::Sweep { hunt: false });
+    let sweep = |hunt| ActionKind::Sweep {
+        hunt,
+        whole_map: false,
+    };
+    assert_eq!(actions[0].kind, sweep(true));
+    assert_eq!(actions[1].kind, sweep(false));
     assert!(actions[0].fight.chests && !actions[1].fight.chests);
 }
 

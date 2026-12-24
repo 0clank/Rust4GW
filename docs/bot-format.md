@@ -183,7 +183,7 @@ New:
 |---|---|---|
 | `walk_to` | Walk to another map, through all that lie between, see below. Also for campaign steps | `map` |
 | `clear` | Go to a point and kill the foes around it | `at`, `range` |
-| `sweep` | Search the whole map without a list of points, see below | `hunt` |
+| `sweep` | Search the whole map without a list of points, see below | `hunt`, `whole_map` |
 | `blessing` | Take the blessing of a shrine | `at`, `faction` |
 | `check_vanquished` | The run fails if foes are left | |
 | `weapon` | Change weapon set | `set` |
@@ -219,6 +219,7 @@ way that is planned.
 
 ```
 {"do": "sweep"}
+{"do": "sweep", "whole_map": true}
 {"do": "sweep", "hunt": false, "chests": false}
 ```
 
@@ -227,11 +228,13 @@ The bot finds its way on the walkable ground of the map. It goes to the nearest 
 - `hunt: true` (default): foes that the compass shows are gone to first. Only in explorable areas. In hard mode it is done as soon
   as the area is vanquished, and searches the map up to three times for the foes that are left. After that it fails.
   In normal mode the game does not count foes, so it is done once the whole map was seen.
+- `whole_map: true`: goes near enough to all ground for foes that appear only when somebody comes, and does not end before that, also
+  if the game says that no foe is left. Takes longer, up to five hours. Without `hunt` it changes nothing.
 - `hunt: false`: only foes that come close are fought, and the map is walked through more thoroughly. Also in towns.
 - The keys of `fight` count here too, such as `chests` and `loot`.
 - Ground that cannot be reached is tried again twice and then left. That is no failure.
 - After a wipe it waits for the shrine and goes on. It fails if that takes more than two minutes, and at the sixth wipe.
-- It fails after three hours, or when `max_duration` of the bot is over.
+- It fails after three hours, or five with `whole_map`, or when `max_duration` of the bot is over.
 
 It is not for campaign steps.
 

@@ -16,7 +16,7 @@ use gw_core::{
     Error, HeroIndex, Instance, MapId, MapState, ModelId, Position, Result, WeaponSet, range,
 };
 use gw_engine::{
-    Ended, FightOptions, Follow, GoOptions, GolemBomb, Hold, KegBoss, MoveOptions, Purchase,
+    Ended, FightOptions, Follow, GoOptions, GolemBomb, Hold, KegBoss, MoveOptions, Purchase, Sweep,
     Talked, buy_material, kill_foes, move_to, walk_and_fight,
 };
 
@@ -133,7 +133,14 @@ impl Stage<'_> {
                     None => walk_and_fight(session, *at, &options),
                 };
             }
-            ActionKind::Sweep { hunt } => return self.sweep(*hunt, &action.fight),
+            ActionKind::Sweep { hunt, whole_map } => {
+                let sweep = match (hunt, whole_map) {
+                    (true, true) => Sweep::HUNT_ALL,
+                    (true, false) => Sweep::HUNT,
+                    (false, _) => Sweep::EXPLORE,
+                };
+                return self.sweep(sweep, &action.fight);
+            }
             ActionKind::Wait { time } if self.step.is_some() => {
                 return self.walker()?.wait(session, *time);
             }
