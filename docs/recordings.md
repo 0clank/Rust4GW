@@ -190,18 +190,17 @@ Recorded ground stays as it is and counts more. Do it again after an update of t
   missing.
 - It says nothing about foes and NPCs. The server decides about them, so they only come from recordings.
 
-### Visit all NPCs of a map
+### Record a whole map
 
-The bot "Vanquish and Visit NPCs" in `bots/utilities` begins where the player stands. Outside it kills all foes first and then goes
-to the NPCs it has seen, in an outpost it only visits them. In hard mode it sees the whole map before it believes that no foe is
-left, because the game counts only those it has met. It opens their dialogs and asks traders for the prices of all wares. It is
-always recorded. Its rules for answers:
+Go to the map and start one of two bots of `bots/auto`. Both are always recorded, begin where the player stands, and talk to nobody:
+place, name, level and professions of the NPCs are recorded in passing.
 
-- It opens everything once, except answers that take or end a quest, whose text is not known, or whose text has an English or German
-  word for travelling, missions, fights, agreeing, or giving gold and items. Those are written down without choosing them.
-- A text that gives no sign of a journey can still lead to another map. Then it goes back to the outpost and never chooses that
-  answer of that NPC again. Outside it stops, and says so.
-- What is offered depends on the character and its quests, so another character can bring more.
+- **Auto Vanquish** for areas: it walks through all of it and kills all foes. Some foes appear only when somebody comes within
+  about 1,100, and the game does not count them before that. So it goes within 800 of all ground, and does not believe that no foe
+  is left before that is done.
+- **Auto Explore** for towns and outposts.
+
+Dialogs, wares and prices get into a recording only if somebody opens them while it runs.
 
 ## Save the skills
 

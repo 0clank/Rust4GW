@@ -42,7 +42,6 @@ mod soo;
 mod spirit_slaves;
 mod title_tour;
 mod underworld;
-mod visit_npcs;
 mod world;
 mod zodiac;
 

@@ -296,3 +296,46 @@ fn full_bags_that_nobody_may_clear_end_the_run() {
     let run = play_on(&bot, &scenario(field()).start());
     assert!(matches!(run.result, Err(Error::Refused(_))), "{run:?}");
 }
+
+#[test]
+fn a_script_opens_an_npc_and_hears_its_name_dialog_and_prices() {
+    let (ask, more) = (DialogId(0x90), DialogId(0x91));
+    let guard = Npc::at(500., 0.)
+        .name("Bo [Guard]")
+        .says("What is it?")
+        .text(ask, "Tell me about this place")
+        .answer(ask, move |world| world.say("Well.", &[(more, "And then?")]));
+    let trader = Npc::at(1_500., 0.)
+        .name("Zin [Material Trader]")
+        .trader([(ModelId(930), 7_000), (ModelId(948), 90)]);
+    let ground = super::buyers::plain((-500., -500.), (2_000., 500.));
+    let town = gate(at(0., 0.)).ground(ground).npc(guard).npc(trader);
+    let sim = Scenario::new(town).start();
+    let folder = Folder::new();
+    let bot = folder.bot(&[
+        "gw.npc.watch_dialogs()",
+        "npcs = [agent for agent in gw.agents.all() if agent.allegiance == 'npc']",
+        "guard, trader = sorted(npcs, key=lambda npc: npc.position.x)",
+        "for npc in guard, trader:",
+        "    gw.wait_until('its name', 5, lambda: gw.npc.name(npc))",
+        "    print('>', gw.npc.name(npc))",
+        "    gw.npc.open(npc)",
+        "    if npc is guard:",
+        "        print('>', gw.npc.dialog()[1:])",
+        "        gw.npc.answer([0x90])",
+        "        print('>', gw.npc.dialog()[1:])",
+        "    print('>', gw.npc.ask_prices(npc))",
+    ]);
+    let expected = [
+        "Bo [Guard]",
+        "('What is it?', [(144, 'Tell me about this place')])",
+        "('Well.', [(145, 'And then?')])",
+        "False",
+        "Zin [Material Trader]",
+        "True",
+    ];
+    assert_eq!(printed(&play_on(&bot, &sim)), expected);
+    let asked = |command: &Command| matches!(command, Command::AskPrice { .. });
+    let commands = sim.commands();
+    assert_eq!(commands.iter().filter(|(_, one)| asked(one)).count(), 2);
+}

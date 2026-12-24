@@ -19,6 +19,9 @@ pub struct Sweep {
     /// Go to every foe that the compass shows. In hard mode, the search then ends once no foe is left. Otherwise only the foes
     /// that come close are fought, and the search ends once everything was seen.
     pub hunt: bool,
+    /// Do not believe that no foe is left before everything was seen: some appear only when the player comes near, and the game
+    /// does not count them before that.
+    pub whole: bool,
     /// Ground this close to the player counts as seen, if it is not behind a wall.
     pub cover: f32,
     /// Given up after this time.
@@ -29,12 +32,22 @@ impl Sweep {
     // AutoVanquish.au3: AUTO_VANQUISH_COVER_RANGE. Foes that close are on the compass
     pub const HUNT: Self = Self {
         hunt: true,
+        whole: false,
         cover: 2_000.0,
         timeout: LONGEST,
+    };
+    /// Goes near enough to all ground for foes that wait until somebody comes. In a recording of Panjang Peninsula they
+    /// appeared up to 1,100 away from the player, mostly less.
+    pub const HUNT_ALL: Self = Self {
+        hunt: true,
+        whole: true,
+        cover: 800.0,
+        timeout: LONGEST_ALL,
     };
     // AutoExplore.au3: AUTO_EXPLORE_COVER_RANGE
     pub const EXPLORE: Self = Self {
         hunt: false,
+        whole: false,
         cover: 1_000.0,
         timeout: LONGEST,
     };
@@ -42,6 +55,7 @@ impl Sweep {
 
 // AutoSweep.au3: the AUTO_SWEEP constants with the same meaning
 const LONGEST: Duration = Duration::from_secs(3 * 60 * 60);
+const LONGEST_ALL: Duration = Duration::from_secs(5 * 60 * 60);
 /// Longest way to a foe. One that is near in a straight line can be a long way round.
 const HUNT_WALK: f32 = 1.5 * range::COMPASS;
 /// Ground without a way to it is left if it has fewer cells than this, or is further away in a straight line.
@@ -195,6 +209,7 @@ impl Walker {
         let unstuck = Unstuck::default();
         let total = self.ground.walkable_count();
         let (mut pass, mut retries, mut off_ground) = (1, 0, 0);
+        let mut is_all_seen = !sweep.whole;
         self.note_progress(watch)?;
         // The first time only begins to count
         send_stuck(&unstuck, session)?;
@@ -204,7 +219,7 @@ impl Walker {
             if watch.read(|| session.map())?.instance != self.map.instance {
                 return Err(Halt::MapChanged);
             }
-            if self.is_vanquished(watch)? {
+            if is_all_seen && self.is_vanquished(watch)? {
                 session.info(format!(
                     "The area is vanquished: {}",
                     self.seen_so_far(watch, total)?
@@ -292,6 +307,12 @@ impl Walker {
                     self.seen_so_far(watch, total)?
                 ));
                 return Ok(Ended::Done);
+            }
+            if !is_all_seen {
+                is_all_seen = true;
+                if self.is_vanquished(watch)? {
+                    continue;
+                }
             }
             if pass >= PASSES {
                 return Err(Error::Failed(format!(

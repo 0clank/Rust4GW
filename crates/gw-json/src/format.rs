@@ -352,6 +352,8 @@ pub enum ActionKind {
     Sweep {
         /// For foes. Otherwise only to see all of it.
         hunt: bool,
+        /// See all of it, from near, even if no foe seems to be left.
+        whole_map: bool,
     },
     /// Take the blessing of a shrine.
     Blessing { at: Position, faction: Faction },

@@ -405,6 +405,7 @@ pub mod fight {
                 hunt,
                 cover: cover.unwrap_or(usual.cover),
                 timeout: usual.timeout.min(play.time_left()),
+                ..usual
             };
             let mut ground = ground(play)?;
             let walker = &mut ground.walker;

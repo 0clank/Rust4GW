@@ -71,6 +71,36 @@ fn hard_mode_ends_as_soon_as_nothing_is_left() {
     assert!(!play.has_message("does not get on"));
 }
 
+/// This foe appears once the player is so close to its place, and nobody knows of it before.
+fn hide(world: &mut World, foe: Position, range: f32) {
+    let me = world.player();
+    if me.is_some_and(|me| me.position.distance_to(foe) < range) {
+        world.add_foe(Foe::at(foe.x, foe.y).damage(1));
+    } else {
+        world.after(ms(100), move |world| hide(world, foe, range));
+    }
+}
+
+#[test]
+fn the_whole_map_is_walked_through_from_near_before_no_foe_left_is_believed() {
+    // In the corners furthest from the doors
+    let hidden = [at(300.0, 300.0), at(12_200.0, 2_700.0)];
+    for is_hard in [true, false] {
+        let mut scenario = scenario(area().foe(foe(SECOND))).player(fighter());
+        for place in hidden {
+            scenario = scenario.at(ms(0), move |world| hide(world, place, 1_000.0));
+        }
+        if is_hard {
+            scenario = scenario.hard_mode();
+        }
+        let sim = scenario.start();
+        assert_eq!(sweep(&Play::new(), &sim, Sweep::HUNT_ALL), Ok(Ended::Done));
+        let died = |entry: &&Entry| matches!(entry.what, Happened::Died(_));
+        let deaths = sim.log().iter().filter(died).count();
+        assert_eq!(deaths, 3, "hard mode: {is_hard}");
+    }
+}
+
 #[test]
 fn normal_mode_ends_only_when_everything_was_seen() {
     // The game counts no foes there, so that nobody seems to be left from the beginning
