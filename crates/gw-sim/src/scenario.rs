@@ -621,6 +621,7 @@ pub struct SimSkill {
     pub(crate) aim: Aim,
     pub(crate) casts_in: Option<f32>,
     pub(crate) recharges_in: Option<f32>,
+    pub(crate) flies: bool,
 }
 
 impl SimSkill {
@@ -652,6 +653,7 @@ impl SimSkill {
             aim: Aim::Own,
             casts_in: None,
             recharges_in: None,
+            flies: false,
         }
     }
 
@@ -788,6 +790,12 @@ impl SimSkill {
     ) -> Self {
         (self.kind, self.aim) = (kind, aim);
         self.deeds = deeds.into_iter().collect();
+        self
+    }
+
+    /// A projectile, which stops at what blocks the view. Attack skills always do.
+    pub fn flies(mut self) -> Self {
+        self.flies = true;
         self
     }
 

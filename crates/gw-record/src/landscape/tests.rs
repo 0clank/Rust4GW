@@ -250,6 +250,7 @@ fn map_file() -> Vec<u8> {
         (0x2000_0002, terrain),
         (0x2100_0004, files),
         (0x2000_0004, things),
+        (0x2000_0011, sight()),
         (0x2000_0008, ground),
     ];
     let chunks = chunks
@@ -257,6 +258,36 @@ fn map_file() -> Vec<u8> {
         .flat_map(|(kind, content)| [words(&[*kind, content.len() as u32]), content.clone()])
         .flatten();
     [b"ffna\x03".to_vec(), chunks.collect()].concat()
+}
+
+/// One block, 200 wide in each direction, that stands twice on the map: at 0, and turned by a quarter at (1000, 500), 300 high.
+fn sight() -> Vec<u8> {
+    let side = |a: f32, b: f32, c: f32| floats(&[a, b, c, -100.0]);
+    let shapes = [
+        words(&[1, 8, 12, 3]),
+        side(1.0, 0.0, 0.0),
+        side(0.0, 1.0, 0.0),
+        side(0.0, 0.0, -1.0),
+    ]
+    .concat();
+    let thing = |rows: [f32; 12]| [words(&[0]), floats(&rows), words(&[u32::MAX])].concat();
+    let things = [
+        thing([1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0]),
+        // In the game, less is higher
+        thing([
+            0.0, 1.0, 0.0, -500.0, -1.0, 0.0, 0.0, 1000.0, 0.0, 0.0, 1.0, 300.0,
+        ]),
+    ]
+    .concat();
+    [
+        b"THGS".to_vec(),
+        words(&[2]),
+        tagged(0, &[1, 2, 3]),
+        tagged(1, &things),
+        tagged(2, &shapes),
+        tagged(255, &[]),
+    ]
+    .concat()
 }
 
 /// With one file in it, as the second of its linked parts.
@@ -471,4 +502,29 @@ fn the_points_where_a_player_comes_in_are_shown() {
     // Ascalon City is in another file, and nothing is on map 9999
     assert!(show(&map_file(), 81).is_err());
     assert!(show(&map_file(), 9999).is_err());
+}
+
+#[test]
+fn what_blocks_the_view_is_read_where_it_stands() {
+    let home = Home::new("props");
+    let archive = Archive::new(Cursor::new(archive(WAJJUN, &packed(&map_file()), true))).unwrap();
+    assert_eq!(world::props(&home.0, 239).unwrap(), None);
+    let said = load_props_from(&home.0, archive).unwrap();
+    assert!(said.contains("2 blocks on 1 landscapes"), "{said}");
+
+    let blocks = world::props(&home.0, 239).unwrap().unwrap();
+    // East, north and top
+    let first = [
+        [1.0, 0.0, 0.0, -100.0],
+        [0.0, 1.0, 0.0, -100.0],
+        [0.0, 0.0, 1.0, -100.0],
+    ];
+    // Its east is in the north, and its north in the west
+    let second = [
+        [0.0, 1.0, 0.0, -600.0],
+        [-1.0, 0.0, 0.0, 900.0],
+        [0.0, 0.0, 1.0, -400.0],
+    ];
+    assert_eq!(blocks, [first, second]);
+    assert_eq!(world::props(&home.0, 81).unwrap(), None);
 }

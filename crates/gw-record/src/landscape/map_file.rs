@@ -290,7 +290,7 @@ impl<'a> Bytes<'a> {
         self.array().map(u32::from_le_bytes)
     }
 
-    fn f32(&mut self) -> Answer<f32> {
+    pub(super) fn f32(&mut self) -> Answer<f32> {
         self.array().map(f32::from_le_bytes)
     }
 
@@ -302,7 +302,7 @@ impl<'a> Bytes<'a> {
         }
     }
 
-    fn tag(&mut self, tag: u8) -> Answer<&'a [u8]> {
+    pub(super) fn tag(&mut self, tag: u8) -> Answer<&'a [u8]> {
         let size = self.begin(tag)?;
         self.take(size)
     }

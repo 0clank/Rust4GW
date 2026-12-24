@@ -1,7 +1,7 @@
 //! The ground of all maps, from `Gw.dat`: the file of the game with everything in it. Nobody has to visit the maps, and the
 //! game does not have to run.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
 use std::fs::File;
 use std::io::{Read, Seek};
@@ -16,9 +16,11 @@ mod archive;
 mod arrivals;
 mod inflate;
 mod map_file;
+mod props;
 mod store;
 
 use archive::Archive;
+pub use props::Side;
 
 type Answer<T> = Result<T, String>;
 
@@ -141,6 +143,48 @@ pub(crate) fn heights(home: &Path, map: u32) -> Answer<Option<Heights>> {
         Some(placed) => store::heights(home, &placed),
         None => Ok(None),
     }
+}
+
+/// What blocks the view on a map, from `world/props.db`. `None` if it is not in there.
+pub(crate) fn props(home: &Path, map: u32) -> Answer<Option<Vec<Vec<Side>>>> {
+    match maps().find(|placed| placed.map.0 == map) {
+        Some(placed) => store::props(home, &placed),
+        None => Ok(None),
+    }
+}
+
+/// Reads what blocks the view on all maps from `Gw.dat`, and writes it to `world/props.db`.
+pub fn load_props(home: &Path, archive: &Path) -> Answer<String> {
+    load_props_from(home, Archive::<File>::open(archive)?)
+}
+
+fn load_props_from<R: Read + Seek>(home: &Path, mut archive: Archive<R>) -> Answer<String> {
+    let files: BTreeSet<u32> = maps().map(|placed| placed.landscape).collect();
+    let mut props = Vec::new();
+    let mut out = String::new();
+    for file in files {
+        let content = archive.file(file, STREAM);
+        match content.and_then(|content| props::read(&content)) {
+            Ok(blocks) => props.push((file, blocks)),
+            Err(error) => {
+                let names = maps().filter(|placed| placed.landscape == file);
+                let names: Vec<_> = names.map(|placed| name(placed.map)).collect();
+                let _ = writeln!(out, "Left out: {}, because {error}", names.join(", "));
+            }
+        }
+    }
+    if props.is_empty() {
+        return Err(format!("{out}Nothing could be read"));
+    }
+    let size = store::write_props(home, &props)?;
+    let _ = writeln!(
+        out,
+        "{} blocks on {} landscapes. world/props.db has {} KB",
+        props.iter().map(|(_, blocks)| blocks.len()).sum::<usize>(),
+        props.len(),
+        size / 1024
+    );
+    Ok(out)
 }
 
 /// The points at which the player can come into a map, from `Gw.dat`. Nothing is saved.

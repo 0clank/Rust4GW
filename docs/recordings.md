@@ -232,10 +232,17 @@ Guessed are the weapons and the energy of foes, the ranks that nobody knows (18)
 Heroes use Empathy too often. Panjiang Peninsula is still too easy: its healers die about 10 seconds after they join a fight, and
 lived for about 30 seconds in the recording, some for minutes.
 
-Attacks from afar stop at hills, as the heights in `world/ground.db` have them. Those of spirits do not, because no recording
-shows it. Walls and bridges that are models do not stop anything: the map data has only the land. The rule was compared with the
-three recordings: it finds 81% of the attacks that something stood in the way of, and is wrong for 7% of those that hit. On Sunqua
-Vale it finds only 23%.
+Projectiles need a clear line of sight, 83 above the ground: attacks from afar, and the spells that the wiki lists as projectiles.
+Hills are in `world/ground.db`. Walls, bridges, rocks and other props are in `world/props.db`, as simple blocks
+without names. They come from `Gw.dat`:
+
+```bash
+cargo run -p mcp --release -- props "C:\Program Files (x86)\Guild Wars\Gw.dat"
+```
+
+That writes the file anew. Do it again after an update of the game that changed a map. Without it only hills count. Compared
+with 7,467 attacks from afar in recordings, hills and props together are in the way of 410 of the 412 that the game stopped,
+and of 6% of those that hit. Attacks of spirits are not stopped, because no recording shows whether they are.
 
 ## Save the skills
 

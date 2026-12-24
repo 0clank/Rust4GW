@@ -16,7 +16,7 @@ use rusqlite::{Connection, params_from_iter};
 use serde::{Deserialize, Serialize};
 
 use crate::entry::{Entry, Ground, Place, Side, Stats, What};
-use crate::landscape::{self, Heights};
+use crate::landscape::{self, Heights, Side as BlockSide};
 use crate::visits::{self, FoeLog, VisitLog, Visits};
 use crate::{GROUND_FOLDER, VISITS_FOLDER, ground};
 
@@ -442,6 +442,11 @@ pub fn ground(home: &Path, map: u32) -> Answer<Option<Ground>> {
 /// How high the terrain of a map is. `None` if nobody knows.
 pub fn heights(home: &Path, map: u32) -> Answer<Option<Heights>> {
     landscape::heights(home, map)
+}
+
+/// The blocks that stand in the way of the view on a map. `None` if nobody has read them with `mcp props` yet.
+pub fn props(home: &Path, map: u32) -> Answer<Option<Vec<Vec<BlockSide>>>> {
+    landscape::props(home, map)
 }
 
 /// All maps with recorded ground.

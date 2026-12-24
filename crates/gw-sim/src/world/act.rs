@@ -455,6 +455,9 @@ impl World {
         let Some(target) = target.filter(|&target| self.works(index, &used, target)) else {
             return;
         };
+        if used.flies && self.is_hidden(index, target) {
+            return;
+        }
         if !used.deeds.is_empty() {
             self.perform(index, target, &used);
             return;

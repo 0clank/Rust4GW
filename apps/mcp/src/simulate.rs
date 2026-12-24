@@ -369,6 +369,14 @@ impl<'a> Loader<'a> {
                 heights: it.points,
             });
         }
+        match world::props(self.home, id.0)? {
+            Some(blocks) => ground = ground.props(blocks),
+            None => {
+                let what = "walls and other props that stop projectiles, see mcp props".to_owned();
+                let missing = self.missing.entry("The map".into()).or_default();
+                missing.insert(what);
+            }
+        }
         let mut foes = Vec::new();
 
         let groups: Vec<_> = seen.groups.iter().filter(|group| group.hard).collect();
