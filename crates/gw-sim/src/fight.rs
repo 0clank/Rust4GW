@@ -160,7 +160,8 @@ impl Fighter {
         self
     }
 
-    /// How strong its attacks are against armor. Three times its level if not set, as with wands and staves.
+    /// How strong its attacks are against armor. Three times its level if not set, as with wands and staves. Heroes take whoever
+    /// has it for somebody who fights with weapons.
     pub fn strike_level(mut self, points: u32) -> Self {
         self.strike_level = Some(points);
         self
@@ -190,7 +191,8 @@ impl Fighter {
         self
     }
 
-    pub(crate) fn armor_of(&self, kind: DamageKind) -> i32 {
+    /// Its own armor against this kind of damage, without skills.
+    pub fn armor_of(&self, kind: DamageKind) -> i32 {
         let against = self.armor_against.iter().find(|(it, _)| *it == kind);
         against.map_or(self.armor, |(_, points)| *points)
     }

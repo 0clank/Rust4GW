@@ -223,26 +223,27 @@ to adjust anything, except that its foes are among those whose attack and rechar
 
 | | Sunqua Vale | simulated | Panjiang Peninsula | simulated | Kinya Province | simulated |
 |---|---|---|---|---|---|---|
-| Seconds in fights | 1,315 | 1,047 | 2,270 | 1,427 | 1,161 | 973 |
-| Health that the party lost | 7,246 | 6,214 | 34,450 | 18,515 | 12,948 | 11,246 |
-| Health that its spirits lost | 8,305 | 7,664 | 25,643 | 14,477 | 5,555 | 7,350 |
+| Seconds in fights | 1,315 | 1,247 | 2,270 | 1,687 | 1,161 | 1,217 |
+| Health that the party lost | 7,246 | 8,149 | 34,450 | 20,799 | 12,948 | 13,505 |
+| Health that its spirits lost | 8,305 | 8,240 | 25,643 | 15,076 | 5,555 | 6,827 |
 | Deaths in the party | 0 | 0 | 4 | 0 | 0 | 0 |
 
 Guessed are the weapons and the energy of foes, the ranks that nobody knows (18), and when heroes and foes choose which skill.
-Heroes use Empathy too often. Panjiang Peninsula is still too easy: its healers die about 10 seconds after they join a fight, and
-lived for about 30 seconds in the recording, some for minutes.
+Panjiang Peninsula is still too easy: healers there heal for about 11 seconds, and did for about 30 in the recording, some for
+minutes. In the table it has the 7 runs that ended. In the other one the party was wiped, as it was once in the recording.
 
 Projectiles need a clear line of sight, 83 above the ground: attacks from afar, and the spells that the wiki lists as projectiles.
 Hills are in `world/ground.db`. Walls, bridges, rocks and other props are in `world/props.db`, as an estimate made of simple
-boxes. So far it has Sunqua Vale, Panjiang Peninsula and Kinya Province. All maps are read from `Gw.dat` while the game is closed:
+boxes. It has all maps. They are read from `Gw.dat` while the game is closed:
 
 ```bash
 cargo run -p mcp --release -- props "C:\Program Files (x86)\Guild Wars\Gw.dat"
 ```
 
-That writes the file anew. Do it again after an update of the game that changed a map. On a map that is not in it, only hills count. Compared
+That writes the file anew. Do it again after an update of the game that changed a map. It takes some minutes. Compared
 with 7,467 attacks from afar in recordings, hills and props together are in the way of 410 of the 412 that the game stopped,
-and of 7% of those that hit. Attacks of spirits are not stopped, because no recording shows whether they are.
+and of 7% of those that hit. The game does not say when an attack of a spirit is stopped,
+but with something in the way only 243 of 1,989 hit, and with a clear view 3,838 of 4,379. So they are stopped too.
 
 ## Save the skills
 

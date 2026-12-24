@@ -475,10 +475,9 @@ fn a_foe_on_patrol_walks_from_point_to_point() {
     assert!(turned_back);
 }
 
-/// The land is 0 high, with something between the player at (50, 100) and the foe at (900, 0). Gives the points of all hits in 4
-/// seconds: a skill with 70 at first, then attacks with 40.
-fn hits_behind(hill: f32, wall: Option<f32>, skill: SimSkill) -> Vec<f32> {
-    // Points 300 apart, from (-300, 300) on. The hill is at x = 600
+/// Land that is 0 high, with a hill at x = 600 and a wall from x = 400 to 410.
+fn land(hill: f32, wall: Option<f32>) -> Ground {
+    // Points 300 apart, from (-300, 300) on
     let row = [0.0, 0.0, 0.0, hill, 0.0, 0.0];
     let terrain = Terrain {
         west: -300.0,
@@ -487,7 +486,6 @@ fn hits_behind(hill: f32, wall: Option<f32>, skill: SimSkill) -> Vec<f32> {
         columns: row.len(),
         heights: row.repeat(3),
     };
-    // From x = 400 to 410
     let wall = wall.map(|top| {
         vec![
             [-1.0, 0.0, 0.0, 400.0],
@@ -497,11 +495,16 @@ fn hits_behind(hill: f32, wall: Option<f32>, skill: SimSkill) -> Vec<f32> {
             [0.0, 0.0, 1.0, -top],
         ]
     });
-    let ground = Ground::drawn(&["#######", "#######"])
+    Ground::drawn(&["#######", "#######"])
         .terrain(terrain)
-        .props(wall.into_iter().collect());
+        .props(wall.into_iter().collect())
+}
+
+/// With something between the player at (50, 100) and the foe at (900, 0). Gives the points of all hits in 4 seconds: a skill with
+/// 70 at first, then attacks with 40.
+fn hits_behind(hill: f32, wall: Option<f32>, skill: SimSkill) -> Vec<f32> {
     let map = Map::explorable(MapId(1), Position::new(50.0, 100.0))
-        .ground(ground)
+        .ground(land(hill, wall))
         .foe(target(Fighter::new(20).armor(60).speed(0.0)));
     let weapon = Fighter::new(20).weapon((40, 40), DamageKind::Physical, ms(1_750));
     let character = Character::new()
@@ -526,4 +529,41 @@ fn hills_and_walls_stop_attacks_and_projectiles_but_no_other_spells() {
     }
     let hits = hits_behind(50.0, Some(80.0), spell().flies());
     assert_eq!(hits[..2], [70.0, 40.0]);
+}
+
+#[test]
+fn walls_stop_the_attacks_of_spirits_too() {
+    let hits = |wall| {
+        let spirit = Spirit::new(10, LONG).attacks(Does::Damage(24, None));
+        let foe = target(Fighter::new(20).speed(0.0)).notices(5_000.0);
+        let map = Map::explorable(MapId(1), Position::new(50.0, 100.0))
+            .ground(land(0.0, Some(wall)))
+            .foe(foe.reach(100.0));
+        let sim = Scenario::new(map).player(mage([ritual(1, spirit)])).start();
+        use_skill(&sim, 1);
+        wait(&sim, 6_000);
+        hurt(&sim, Who::Foe).len()
+    };
+    assert!(hits(80.0) >= 2);
+    assert_eq!(hits(100.0), 0);
+}
+
+#[test]
+fn heroes_use_hexes_that_wait_for_attacks_only_on_those_who_fight_with_weapons() {
+    let used = |fighter: Fighter| {
+        let harm = Deed::new(Does::Damage(30, None), To::Target);
+        let stay = Stay::new(LONG).on(When::Attacks, harm);
+        let hex = at_foe(1, SkillKind::Hex, Does::Leaves(stay));
+        let foe = target(fighter.speed(0.0)).notices(5_000.0);
+        let sim = Scenario::new(field().foe(foe))
+            .player(mage([]))
+            .hero(HeroId(1), mage([hex]))
+            .start();
+        wait(&sim, 5_000);
+        let log = sim.log();
+        let mut all = log.iter();
+        all.any(|it| matches!(it.what, Happened::SkillUsed { .. }))
+    };
+    assert!(used(Fighter::new(20).strike_level(60)));
+    assert!(!used(Fighter::new(20)));
 }

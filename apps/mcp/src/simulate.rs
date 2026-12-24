@@ -660,7 +660,13 @@ fn energy_of(profession: Option<Profession>) -> (u32, f32) {
     }
 }
 
+/// From this level on, more levels do not give more armor.
+const MOST_LEVELS_OF_ARMOR: u8 = 20;
+
 /// From the wiki if it has it, or else what a foe of its level and profession has.
+///
+/// The wiki has the armor of normal mode, where the same foe can have 20 levels less. Compared with what Channeled Strike did to
+/// foes in recordings: 100 for a Crimson Skull Raider at level 22, with 49 against lightning at level 3 in the wiki.
 fn armor_of_foe(
     fighter: Fighter,
     level: u8,
@@ -673,10 +679,19 @@ fn armor_of_foe(
         Some(Profession::Ranger | Profession::Assassin | Profession::Dervish) => 10,
         _ => 0,
     };
-    let usual = 3 * i32::from(level) + more;
+    let of_levels = |level: u8| 3 * i32::from(level.min(MOST_LEVELS_OF_ARMOR));
+    let usual = of_levels(level) + more;
     let given = known.map(|known| &known.armor);
+    let levels = known
+        .map(|known| known.levels.as_slice())
+        .unwrap_or_default();
+    let normal = levels.iter().find(|(_, hard)| *hard == Some(level));
+    let normal = normal
+        .or(levels.first())
+        .map_or(level, |(normal, _)| *normal);
+    let harder = of_levels(level) - of_levels(normal);
     let all = given.and_then(|armor| armor.get("all").copied());
-    let mut fighter = fighter.armor(all.unwrap_or(usual));
+    let mut fighter = fighter.armor(all.map_or(usual, |all| all + harder));
     let kinds = [
         ("cold", DamageKind::Cold),
         ("earth", DamageKind::Earth),
@@ -686,7 +701,7 @@ fn armor_of_foe(
     ];
     for (name, kind) in kinds {
         if let Some(points) = given.and_then(|armor| armor.get(name)) {
-            fighter = fighter.armor_against(kind, *points);
+            fighter = fighter.armor_against(kind, *points + harder);
         }
     }
     fighter
@@ -708,6 +723,30 @@ mod tests {
         let (_, heroes) = loader.party().unwrap();
         assert_eq!(heroes.len(), HEROES);
         assert!(loader.map(MapId(9_999)).is_err());
+    }
+
+    #[test]
+    fn foes_have_the_armor_of_hard_mode_but_only_of_20_levels() {
+        let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let named = |name: &str, level| {
+            let mut kinds = world::known_foes(&home, name).unwrap().into_iter();
+            kinds.find(|it| it.levels.contains(&level))
+        };
+        let armor = |fighter: Fighter| {
+            [DamageKind::Physical, DamageKind::Lightning].map(|kind| fighter.armor_of(kind))
+        };
+        // Level 3 in normal mode, with 19, and 49 against lightning
+        let raider = named("Crimson Skull Raider", (3, Some(22))).unwrap();
+        let fighter = armor_of_foe(
+            Fighter::new(22),
+            22,
+            Some(Profession::Ranger),
+            Some(&raider),
+        );
+        assert_eq!(armor(fighter), [70, 100]);
+        // Nothing is known about it
+        let fighter = armor_of_foe(Fighter::new(28), 28, Some(Profession::Warrior), None);
+        assert_eq!(armor(fighter), [80, 80]);
     }
 
     #[test]
