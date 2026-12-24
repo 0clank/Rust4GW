@@ -69,7 +69,7 @@ pub struct Walker {
     unkilled: HashMap<AgentId, Position>,
     /// How often in a row a fight went on although its time was over.
     overtimes: u32,
-    /// How often in a row the player got stuck on the way to a foe.
+    /// How often the player went to a foe and did not get to it.
     stuck_on: HashMap<AgentId, u32>,
     /// How often the player went nearer to a foe that it did not get at.
     went_near: HashMap<AgentId, usize>,
@@ -98,8 +98,8 @@ struct Stops {
     foes: bool,
     /// Chests to open.
     chests: bool,
-    /// The walk is over once this cell was seen.
-    seen: Option<CellId>,
+    /// The walk is over once everything was seen that is looked for, see [`Walker::has_seen_goal`].
+    seen: bool,
     /// The walk leads to this foe, and is over once it is dead or gone. Others do not end it.
     hunted: Option<AgentId>,
 }
@@ -116,6 +116,10 @@ const FIGHT: FightOptions = FightOptions {
 };
 /// Foes this close on the player's plane are fought even if no way to them is known.
 const CLOSE: f32 = 600.0;
+/// A foe that was given up and is further than this from where it was then can be reached now, or is another one.
+const MOVED_ON: f32 = 1_500.0;
+/// After so many tries to get to a foe, it is left alone wherever it goes.
+const MOST_TRIES: u32 = 9;
 /// So near the player goes to a foe that it does not get at, the first time and the second time.
 const NEAR_FOE: [f32; 2] = [600.0, 300.0];
 /// So many ways are tried for that.
@@ -439,6 +443,7 @@ impl Walker {
         // Another map would be the reason why it cannot be read, and its ground is of no use here
         watch.check_map()?;
         (self.ground, self.mark) = read?;
+        self.forget_tour();
         self.forget_foes();
         Ok(())
     }
@@ -493,7 +498,7 @@ impl Walker {
                     continue;
                 }
             }
-            if stops.seen.is_some_and(|cell| self.has_seen(cell)) {
+            if stops.seen && self.has_seen_goal() {
                 return Ok(Walked::Interrupted);
             }
             let is_late = limit.is_some_and(|limit| now.saturating_sub(start) > limit);
@@ -652,6 +657,28 @@ impl Walker {
         self.given_up.contains_key(&foe.id) || self.unkilled.contains_key(&foe.id)
     }
 
+    /// The game gives the number of a foe that is dead or far away to another one. That one was not given up.
+    ///
+    /// In a recording of Jaya Bluffs, the last foe of the map had the number of one that was given up and then killed. The bot saw
+    /// it three times and left it alone for 5 minutes.
+    fn forget_numbers_of_others(&mut self, view: &View) {
+        for agent in &view.agents {
+            if agent.is_dead() || agent.has_no_health() {
+                self.stuck_on.remove(&agent.id);
+                self.went_near.remove(&agent.id);
+                self.given_up.remove(&agent.id);
+                self.unkilled.remove(&agent.id);
+                continue;
+            }
+            let tries = self.stuck_on.get(&agent.id).copied().unwrap_or(0);
+            let given_up = self.given_up.get(&agent.id);
+            let has_moved = given_up.is_some_and(|at| at.distance_to(agent.position) > MOVED_ON);
+            if has_moved && tries < MOST_TRIES {
+                self.given_up.remove(&agent.id);
+            }
+        }
+    }
+
     /// Whether there are foes worth a fight: not given up, and where the player can walk to.
     // AutoSweep.au3: AutoSweepFoesInFightRange and AutoSweepFightFilter
     fn has_foes(&self, view: &View, search: Option<&Search>) -> bool {
@@ -673,10 +700,7 @@ impl Walker {
     // AutoSweep.au3: AutoSweepFight and AutoSweepFightOver
     fn fight(&mut self, watch: &Watch, search: Option<&Search>) -> watch::Result<bool> {
         let view = watch.look()?;
-        // The game gives the number of a dead foe to another one later
-        for dead in view.agents.iter().filter(|agent| agent.is_dead()) {
-            self.unkilled.remove(&dead.id);
-        }
+        self.forget_numbers_of_others(&view);
         if !self.has_foes(&view, search) {
             return self.revive_fallen(watch, &view, search);
         }

@@ -1,5 +1,7 @@
 //! The walkable ground as a grid of squares.
 
+use std::collections::HashSet;
+
 use gw_core::{Position, Walkable};
 
 use super::pieces::{Area, Piece, Pieces};
@@ -27,7 +29,7 @@ const COST_OPEN: u8 = 1;
 pub(super) const MAX_COST: u8 = COST_EDGE;
 
 /// One place on one plane of a [`WalkMap`], and only of this one.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct CellId(u32);
 
 impl CellId {
@@ -118,6 +120,8 @@ pub struct WalkMap {
     /// The links while all doors are open.
     all_links: Vec<Links>,
     exits: Vec<Position>,
+    /// How often something was closed or opened since the ground was read.
+    changes: u32,
 }
 
 impl WalkMap {
@@ -160,6 +164,7 @@ impl WalkMap {
             links: Vec::new(),
             all_links: Vec::new(),
             exits: walkable.exits.clone().unwrap_or_default(),
+            changes: 0,
             pieces,
         };
         for index in 0..walkable.trapezoids.len() {
@@ -401,6 +406,7 @@ impl WalkMap {
     /// Lets the player walk to the exit at this point, to leave the map through it. The others stay closed.
     // Utils-Pathing.au3: PathingOpenExit
     pub fn open_exit(&mut self, at: Position) {
+        self.changes += 1;
         self.exits
             .retain(|exit| exit.distance_to(at) >= SAME_EXIT as f32);
         for cell in &mut self.cells {
@@ -418,6 +424,7 @@ impl WalkMap {
             return false;
         }
         self.pieces.closed = planes;
+        self.changes += 1;
         for index in 0..self.links.len() {
             let Cell { square, piece, .. } = self.cells[index];
             let mut links = Links::NONE;
@@ -445,6 +452,7 @@ impl WalkMap {
             && cell.state == State::Open
         {
             cell.state = State::Blocked;
+            self.changes += 1;
         }
     }
 
@@ -453,7 +461,14 @@ impl WalkMap {
     pub fn unblock_all(&mut self) -> usize {
         let blocked = self.cells.iter_mut();
         let blocked = blocked.filter(|cell| cell.state == State::Blocked);
-        blocked.map(|cell| cell.state = State::Open).count()
+        let count = blocked.map(|cell| cell.state = State::Open).count();
+        self.changes += u32::from(count > 0);
+        count
+    }
+
+    /// Another number than before means that ways can lead elsewhere now.
+    pub(super) fn changes(&self) -> u32 {
+        self.changes
     }
 
     /// Width of the squares.
@@ -531,9 +546,32 @@ impl WalkMap {
     /// what is around it, but not behind walls or on other levels. Begins with the cell itself.
     // Utils-Pathing.au3: PathingCellsWithin
     pub fn cells_within(&self, start: CellId, steps: u32, distance: f32) -> Vec<CellId> {
+        let mut met = HashSet::new();
+        self.spread(start, steps, distance, |cell| met.insert(cell))
+    }
+
+    /// What a player on a cell sees who sees so far.
+    pub(crate) fn cells_seen_from(&self, cell: CellId, cover: f32) -> Vec<CellId> {
+        self.cells_within(cell, self.steps_in_sight(cover), cover)
+    }
+
+    /// Ways on the squares are up to 1.4 times longer than straight lines.
+    pub(super) fn steps_in_sight(&self, cover: f32) -> u32 {
+        (1.4 * cover / self.square_size()).ceil() as u32
+    }
+
+    /// As [`WalkMap::cells_within`]. `is_new` says whether it is asked for the first time about a cell.
+    pub(super) fn spread(
+        &self,
+        start: CellId,
+        steps: u32,
+        distance: f32,
+        mut is_new: impl FnMut(CellId) -> bool,
+    ) -> Vec<CellId> {
         if !self.is_walkable(start) {
             return Vec::new();
         }
+        is_new(start);
         let radius = f64::from(distance) / self.size;
         let mut met = vec![start];
         let mut from = 0;
@@ -543,7 +581,7 @@ impl WalkMap {
                 for &next in self.links(met[index]) {
                     if self.is_walkable(next)
                         && self.squares_between(start, next) <= radius
-                        && !met.contains(&next)
+                        && is_new(next)
                     {
                         met.push(next);
                     }

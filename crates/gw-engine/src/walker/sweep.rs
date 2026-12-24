@@ -1,6 +1,6 @@
 //! Searching a whole map: for foes, or only to see all of it. No list of points is needed, only the walkable ground.
 
-use std::collections::{HashSet, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::Duration;
 
 use gw_api::vanquish::{VanquishState, vanquish_state};
@@ -9,7 +9,7 @@ use gw_core::{Agent, Error, Instance, Position, Result, Session, range};
 use super::{NEAR, STEP_OFF_LIMIT, Stops, Walked, Walker, step_off};
 use crate::Ended;
 use crate::farm::Unstuck;
-use crate::pathing::{CellId, MAX_LEG, Search, Waypoint};
+use crate::pathing::{CellId, MAX_LEG, Search, Tour, Waypoint};
 use crate::targets::foes_around;
 use crate::watch::{self, Around, Halt, View, Watch, finish};
 
@@ -19,9 +19,11 @@ pub struct Sweep {
     /// Go to every foe that the compass shows. In hard mode, the search then ends once no foe is left. Otherwise only the foes
     /// that come close are fought, and the search ends once everything was seen.
     pub hunt: bool,
-    /// Do not believe that no foe is left before everything was seen: some appear only when the player comes near, and the game
-    /// does not count them before that.
+    /// Go on after the last foe until everything was seen.
     pub whole: bool,
+    /// If the game says that foes are left once everything was seen, go this near to all ground. Some appear only when the player
+    /// comes near.
+    pub closer: Option<f32>,
     /// Ground this close to the player counts as seen, if it is not behind a wall.
     pub cover: f32,
     /// Given up after this time.
@@ -33,26 +35,31 @@ impl Sweep {
     pub const HUNT: Self = Self {
         hunt: true,
         whole: false,
+        closer: Some(NEAR_ENOUGH),
         cover: 2_000.0,
         timeout: LONGEST,
     };
-    /// Goes near enough to all ground for foes that wait until somebody comes. In a recording of Panjang Peninsula they
-    /// appeared up to 1,100 away from the player, mostly less.
+    /// Goes near to all ground, also after the last foe.
     pub const HUNT_ALL: Self = Self {
         hunt: true,
         whole: true,
-        cover: 800.0,
+        closer: None,
+        cover: NEAR_ENOUGH,
         timeout: LONGEST_ALL,
     };
     // AutoExplore.au3: AUTO_EXPLORE_COVER_RANGE
     pub const EXPLORE: Self = Self {
         hunt: false,
         whole: false,
+        closer: None,
         cover: 1_000.0,
         timeout: LONGEST,
     };
 }
 
+/// Near enough for foes that wait until somebody comes. In a recording of Panjang Peninsula they appeared up to 1,100 away from
+/// the player, mostly less.
+const NEAR_ENOUGH: f32 = 800.0;
 // AutoSweep.au3: the AUTO_SWEEP constants with the same meaning
 const LONGEST: Duration = Duration::from_secs(3 * 60 * 60);
 const LONGEST_ALL: Duration = Duration::from_secs(5 * 60 * 60);
@@ -97,10 +104,16 @@ pub(super) struct Swept {
     /// The game counts the foes, as this is hard mode.
     is_counted: bool,
     seen: HashSet<CellId>,
+    /// What was seen from as near as [`Sweep::closer`] says, until that is all that counts.
+    seen_closer: HashSet<CellId>,
     /// Could not be reached. Tried again at the end.
     skipped: HashSet<CellId>,
-    /// The target that failed last, and how often in a row.
-    failed: Option<(CellId, u32)>,
+    /// The plan for what was not seen yet.
+    tour: Tour,
+    /// What the player goes to see now, without what it has seen on the way there.
+    goal: Vec<CellId>,
+    /// How often the player got stuck on the way to each target.
+    failed: HashMap<CellId, u32>,
     marked_at: Option<Position>,
     /// Where the player was, the newest last.
     trail: VecDeque<Waypoint>,
@@ -118,16 +131,18 @@ impl Swept {
     // AutoSweep.au3: AutoSweepReset
     fn forget(&mut self) {
         self.seen.clear();
+        self.seen_closer.clear();
         self.skipped.clear();
-        self.failed = None;
+        self.tour.forget();
+        self.failed.clear();
         self.marked_at = None;
         self.trail.clear();
     }
 }
 
 impl Walker {
-    /// Searches the whole map: goes to the foes that the compass shows, to chests, and otherwise to the nearest ground that was
-    /// not seen yet. `between` is called before each of these steps, to use consumables for example.
+    /// Searches the whole map: goes to the foes that the compass shows, to chests, and otherwise on a short way through all
+    /// ground that was not seen yet. `between` is called before each of these steps, to use consumables for example.
     ///
     /// [`Ended::Done`] if no foe is left in hard mode, or else if everything was seen that can be reached. Normal mode has no
     /// count of foes.
@@ -298,7 +313,7 @@ impl Walker {
                         self.seen_so_far(watch, total)?
                     ));
                     self.swept.skipped.clear();
-                    self.swept.failed = None;
+                    self.swept.failed.clear();
                     continue;
                 }
             }
@@ -314,6 +329,14 @@ impl Walker {
                 if self.is_vanquished(watch)? {
                     continue;
                 }
+            }
+            if self.look_closer() {
+                session.info(format!(
+                    "{}. Going closer to all ground for foes that hide",
+                    self.seen_so_far(watch, total)?
+                ));
+                retries = 0;
+                continue;
             }
             if pass >= PASSES {
                 return Err(Error::Failed(format!(
@@ -332,6 +355,22 @@ impl Walker {
             self.forget_foes();
             self.note_progress(watch)?;
         }
+    }
+
+    /// From now on only what was seen from near counts as seen. False if it is so already, or not wanted.
+    fn look_closer(&mut self) -> bool {
+        let Some(sweep) = &mut self.swept.sweep else {
+            return false;
+        };
+        let Some(closer) = sweep.closer.take() else {
+            return false;
+        };
+        sweep.cover = closer;
+        self.swept.seen = std::mem::take(&mut self.swept.seen_closer);
+        self.swept.skipped.clear();
+        self.swept.failed.clear();
+        self.swept.tour.forget();
+        true
     }
 
     /// Foes that were given up are hunted once more: where they were counts as not seen.
@@ -396,14 +435,22 @@ impl Walker {
         let Some(from) = self.ground.nearest_walkable(at, Some(me.plane), 4) else {
             return;
         };
-        // Ways on the squares are up to 1.4 times longer than straight lines
-        let steps = (1.4 * sweep.cover / size).ceil() as u32;
-        let cells = self.ground.cells_within(from, steps, sweep.cover);
+        let cells = self.ground.cells_seen_from(from, sweep.cover);
+        self.swept.goal.retain(|cell| !cells.contains(cell));
         self.swept.seen.extend(cells);
+        if let Some(closer) = sweep.closer {
+            let cells = self.ground.cells_seen_from(from, closer);
+            self.swept.seen_closer.extend(cells);
+        }
     }
 
-    pub(super) fn has_seen(&self, cell: CellId) -> bool {
-        self.swept.seen.contains(&cell)
+    /// The plan is for the ground as it was.
+    pub(super) fn forget_tour(&mut self) {
+        self.swept.tour.forget();
+    }
+
+    pub(super) fn has_seen_goal(&self) -> bool {
+        self.swept.goal.is_empty()
     }
 
     /// The map is searched for foes to kill.
@@ -447,6 +494,7 @@ impl Walker {
     // AutoSweep.au3: AutoSweepHunt
     fn hunt(&mut self, watch: &Watch, search: &Search) -> watch::Result<bool> {
         let view = watch.look()?;
+        self.forget_numbers_of_others(&view);
         let Some((foe, cell)) = self.find_prey(&view, search) else {
             return Ok(false);
         };
@@ -462,17 +510,15 @@ impl Walker {
         };
         let why = match self.walk_way(watch, search, cell, stops)? {
             Walked::Interrupted => return Ok(true),
-            Walked::Stuck => {
-                // What is in the way is known now, so the next way may lead around it
-                let count = self.stuck_on.entry(foe.id).or_default();
-                *count += 1;
-                if *count < FAILURES {
-                    return Ok(true);
-                }
-                "could not reach it"
-            }
+            Walked::Stuck => "could not reach it",
             Walked::Arrived => "it is not where it was",
         };
+        // What is in the way is known now, so the next way may lead around it. One on patrol has only gone on
+        let count = self.stuck_on.entry(foe.id).or_default();
+        *count += 1;
+        if !count.is_multiple_of(FAILURES) {
+            return Ok(true);
+        }
         session.info(format!(
             "Giving up foe {} (model {}): {why}",
             foe.id, foe.model.0
@@ -519,48 +565,68 @@ impl Walker {
         self.swept.first_failures = 0;
     }
 
-    /// Goes to the nearest ground that was not seen. False if no way leads to any.
-    // AutoSweep.au3: AutoSweepNearestUnseenReachedCell and AutoSweepTargetFailed
-    fn go_to_unseen(&mut self, watch: &Watch, search: &Search) -> watch::Result<bool> {
-        let mut reached = search.reached().iter().copied();
-        let Some(target) = reached.find(|&cell| self.swept.is_open(cell)) else {
+    /// Goes to the next stop on a short way through all ground that was not seen. False if no way leads to any.
+    ///
+    /// The original goes to the nearest unseen ground. That leaves small rests behind everywhere, and it walked across the whole
+    /// map for each of them at the end.
+    // AutoSweep.au3: AutoSweepTargetFailed
+    fn go_to_unseen(&mut self, watch: &Watch, search_here: &Search) -> watch::Result<bool> {
+        let cover = self.swept.sweep.map_or(0.0, |sweep| sweep.cover);
+        let mut tour = std::mem::take(&mut self.swept.tour);
+        let is_open = |cell| self.swept.is_open(cell);
+        let next = tour.next(&self.ground, search_here, is_open, cover);
+        self.swept.tour = tour;
+        let Some(stop) = next else {
             return Ok(false);
         };
+        let target = stop.at;
+        self.swept.goal = stop.sees;
         let session = watch.session;
         let at = self.ground.center(target);
-        let length = self.way_length(search, target);
+        let length = self.way_length(search_here, target);
         // What is just out of sight is no long way
-        let cover = self.swept.sweep.map_or(0.0, |sweep| sweep.cover);
         if length > LONG_WAY.max(1.5 * cover) {
             session.info(format!(
-                "Everything near was seen: going to {:.0}, {:.0}, a way of {length:.0}",
+                "Everything around was seen: going to {:.0}, {:.0}, a way of {length:.0}",
                 at.x, at.y
             ));
         }
         let stops = Stops {
             foes: true,
             chests: true,
-            seen: Some(target),
+            seen: true,
             hunted: None,
         };
-        match self.walk_way(watch, search, target, stops)? {
+        let mut walked = Walked::Arrived;
+        let mut from = None;
+        for to in stop.via.into_iter().chain([target]) {
+            let search = from.map(|from| self.ground.search_from(from));
+            walked = self.walk_way(watch, search.as_ref().unwrap_or(search_here), to, stops)?;
+            if walked != Walked::Arrived {
+                break;
+            }
+            from = Some(to);
+        }
+        match walked {
             Walked::Interrupted => {}
             // Whoever is there has seen it. Otherwise it would be the next target again
             Walked::Arrived => {
-                self.swept.seen.insert(target);
+                let goal = std::mem::take(&mut self.swept.goal);
+                self.swept.seen.extend(goal);
             }
             Walked::Stuck => {
-                let before = self.swept.failed.filter(|(failed, _)| *failed == target);
-                let count = before.map_or(0, |(_, count)| count) + 1;
-                self.swept.failed = Some((target, count));
-                if count >= FAILURES {
+                let count = self.swept.failed.entry(target).or_default();
+                *count += 1;
+                if *count >= FAILURES {
                     session.info(format!(
                         "Could not reach {:.0}, {:.0}, leaving it for later",
                         at.x, at.y
                     ));
-                    self.swept.failed = None;
+                    self.swept.failed.remove(&target);
                     let around = self.ground.cells_around(target, SKIP_RADIUS);
                     self.swept.skipped.extend(around);
+                    let goal = std::mem::take(&mut self.swept.goal);
+                    self.swept.skipped.extend(goal);
                 }
             }
         }
@@ -601,10 +667,11 @@ impl Walker {
             session.info(format!(
                 "No way is known to {place}, trying a straight line"
             ));
+            self.swept.goal = vec![target];
             let stops = Stops {
                 foes: true,
                 chests: true,
-                seen: Some(target),
+                seen: true,
                 hunted: None,
             };
             let way = self.straight_way(me, to);
