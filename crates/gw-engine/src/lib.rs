@@ -52,7 +52,7 @@ pub use talk::{Expect, Talk, Talked};
 pub use targets::Leash;
 pub use together::{Following, follow, gather};
 pub use trade_town::TradeTown;
-pub use walker::{Follow, GoOptions, GolemBomb, Hold, KegBoss, Sweep, Walker};
+pub use walker::{Follow, GoOptions, GolemBomb, Hold, Journey, KegBoss, Sweep, Walker};
 
 /// How a walk or a fight ended without failing.
 ///
