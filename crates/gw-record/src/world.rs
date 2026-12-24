@@ -291,8 +291,10 @@ struct Stay {
     animals: BTreeSet<(u32, u32)>,
     /// Agent and model of all foes so far: one that comes back into sight is not a new one.
     all: BTreeSet<(u32, u32)>,
+    /// Agent and model of those that died. The game gives the number of one that is gone to another foe, often of the same kind.
+    dead: BTreeSet<(u32, u32)>,
     spawns: Vec<FoeLog>,
-    /// The place of each foe in the list, by agent and model.
+    /// The place of the last foe with this agent and model in the list.
     spawn_of: BTreeMap<(u32, u32), usize>,
     /// Agent and model of all foes that were seen from near.
     near: BTreeSet<(u32, u32)>,
@@ -321,6 +323,23 @@ struct Seen {
     /// What was counted already, so that each foe counts once.
     counted: BTreeSet<String>,
     used: BTreeMap<u32, u64>,
+}
+
+/// Kinds that the game shows as foes, but that carry the name of a skill which another foe used, such as "Spirit of Recuperation".
+fn spirits_by_name(kinds: &BTreeMap<u32, Kind>) -> Vec<u32> {
+    let used = |skill: &str| {
+        let mut skills = kinds.values().flat_map(|kind| &kind.stats);
+        skills.any(|numbers| {
+            let mut skills = numbers.skills.values();
+            skills.any(|used| used.name.as_deref() == Some(skill))
+        })
+    };
+    let spirits = kinds.iter().filter(|(_, kind)| {
+        let name = kind.name.as_deref();
+        let skill = name.and_then(|name| name.strip_prefix("Spirit of "));
+        skill.is_some_and(used)
+    });
+    spirits.map(|(model, _)| *model).collect()
 }
 
 /// Adds recordings to the database in `home`. What is in it already is not added again. Without `save` nothing is written: it
@@ -1128,6 +1147,7 @@ impl Stay {
             has_stats: false,
             animals: BTreeSet::new(),
             all: BTreeSet::new(),
+            dead: BTreeSet::new(),
             spawns: Vec::new(),
             spawn_of: BTreeMap::new(),
             near: BTreeSet::new(),
@@ -1149,6 +1169,7 @@ impl Stay {
         };
         self.visit.hard = is_hard;
         // A ritualist makes them in a fight, so they have no place on the map
+        self.spirits.extend(spirits_by_name(&self.kinds));
         self.kinds.retain(|model, _| !self.spirits.contains(model));
         self.spawns
             .retain(|foe| !self.spirits.contains(&foe.first.model));
@@ -1255,6 +1276,7 @@ impl Stay {
                     && !foe.is_dead
                 {
                     foe.is_dead = true;
+                    self.dead.insert((agent, foe.kind.0));
                     // One that was dead when it came into sight has no place yet
                     let (kind, was_alive) = (foe.kind, foe.is_placed);
                     if was_alive {
@@ -1392,6 +1414,12 @@ impl Stay {
             let is_after_us = (place.f && away <= range::SPIRIT) || place.v > WALKING;
             let is_far = me.is_none_or(|me| distance((me.x, me.y), here) >= EDGE_OF_SIGHT);
             let who = (place.a, kind.0);
+            // Alive again after it was out of sight: another one with the same number
+            let is_other = !foe.is_placed && self.dead.remove(&who) && !foe.is_new;
+            if is_other {
+                foe.is_new = true;
+                self.near.remove(&who);
+            }
             if !std::mem::replace(&mut foe.is_placed, true) {
                 let has_jumped = self.jumped.is_some_and(|jump| t - jump <= ARRIVING);
                 let is_arriving = self.since + (t - self.began) <= ARRIVING || has_jumped;
@@ -1455,6 +1483,9 @@ impl Stay {
             }
             let is_disturbed = foe.is_disturbed;
             let last = foe.last_look.replace((t, here));
+            if is_other {
+                self.numbers(kind).seen += 1;
+            }
             // Older recordings do not tell the speed. In a fight foes stop too often to work it out
             let speed = match last {
                 _ if place.v > 0 => place.v,

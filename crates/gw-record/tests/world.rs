@@ -1039,6 +1039,50 @@ fn spirits_of_the_foes_are_no_foes() {
     );
 }
 
+/// From the vanquish of Minister Cho's Estate: 9 of 212 foes had the number and the model of one that had died before.
+#[test]
+fn another_foe_with_the_number_of_a_dead_one_is_a_foe_too() {
+    let home = Home::new("number-again");
+    let gone = |t| format!("{{\"t\":{t},\"is\":\"gone\",\"agents\":[9]}}\n");
+    let died = |t| format!("{{\"t\":{t},\"is\":\"died\",\"agent\":9}}\n");
+    let body = foe(5000, 9, 77, r#""x":1000,"y":0"#).replace(r#""hp":100"#, r#""hp":0"#);
+    let lines = ARRIVED.to_owned()
+        + &foe(1000, 9, 77, r#""x":1000,"y":0"#)
+        + &died(3000)
+        + &gone(4000)
+        + &body
+        + &died(5000)
+        + &gone(6000)
+        + &foe(60_000, 9, 77, r#""x":9000,"y":0"#)
+        // Out of sight and back is still the same one
+        + &gone(61_000)
+        + &foe(62_000, 9, 77, r#""x":9000,"y":400"#);
+    home.add(1, &lines);
+    let places = home.sql("SELECT x, y FROM spawn_group ORDER BY x");
+    assert!(places.ends_with("\n1000\t0\n9000\t0"), "{places}");
+    assert_eq!(home.foes()[0].stats[0].seen, 2);
+}
+
+/// From the vanquish of Minister Cho's Estate: the game told this one as a foe.
+#[test]
+fn a_spirit_that_the_game_shows_as_a_foe_is_none() {
+    let home = Home::new("spirit-as-foe");
+    let name = |agent, name| {
+        format!("{{\"t\":2000,\"is\":\"name\",\"agent\":{agent},\"name\":\"{name}\"}}\n")
+    };
+    let lines = ARRIVED.to_owned()
+        + &foe(1000, 8, 3925, r#""x":1000,"y":0"#)
+        + &name(8, "Afflicted Ritualist")
+        + r#"{"t":1500,"is":"casts","agent":8,"skill":981,"name":"Recuperation"}
+"# + &foe(2000, 9, 4271, r#""x":1100,"y":0"#)
+        + &name(9, "Spirit of Recuperation")
+        + &foe(2000, 10, 5000, r#""x":1200,"y":0"#)
+        + &name(10, "Spirit of the Woods");
+    home.add(1, &lines);
+    let models: Vec<_> = home.foes().iter().map(|kind| kind.model).collect();
+    assert_eq!(models, [3925, 5000]);
+}
+
 #[test]
 fn a_foe_gets_its_name_when_that_becomes_known() {
     let home = Home::new("named");
