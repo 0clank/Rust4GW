@@ -42,6 +42,17 @@ export interface Npc extends Point {
   says: string | null;
 }
 
+/** One that nobody owns. `x` and `y` are where it was first seen. It walks around. */
+export interface Animal extends Point {
+  name: string | null;
+  model: number;
+  level: number;
+  /** Whether the wiki lists it as one that can be tamed */
+  tameable: boolean;
+  seen: number;
+  visits: number;
+}
+
 /** Something a shop has. */
 export interface Ware {
   name: string | null;
@@ -123,6 +134,9 @@ export interface GameMap {
   groups: Group[];
   notes: Note[];
   bosses: Boss[];
+  animals: Animal[];
+  /** Kinds that can be tamed here, with their level. By the wiki, which does not say where they stand */
+  tameable: string[];
   /** The ground of a continent. Empty for a map */
   areas: Area[];
   /** Whether the ground was recorded, or comes from the files of the game */
@@ -215,12 +229,14 @@ export class World {
     const npcs: Npc[] = [];
     const groups: Group[] = [];
     const notes: Note[] = [];
+    const animals: Animal[] = [];
     for (const area of areas) {
       const move = <T extends Point>(at: T): T => ({ ...at, x: at.x + area.east, y: at.y + area.north });
       for (const { id } of area.maps) {
         const standing = this.npcs(id);
         npcs.push(...standing.map(move));
         notes.push(...this.notes(id).map(move));
+        animals.push(...this.animals(id).map(move));
         for (const old of this.groups(id)) {
           const group: Group = { ...move(old), patrol: old.patrol.map(move) };
           group.foes = old.foes.map((foe) => ({ ...move(foe), group }));
@@ -230,7 +246,7 @@ export class World {
     }
     return {
       id: null, name, region: null, neighbours: [], pieces: new Map(), links: [], beyond: new Set(), heights: new Map(), exits: [],
-      doors: [], npcs, groups, notes, areas, recorded: false,
+      doors: [], npcs, groups, notes, animals, tameable: [], areas, recorded: false,
       bosses: this.bosses("p.continent = ?", bosses).filter((boss) => areas.some((area) => isIn(area, boss))),
     };
   }
@@ -343,6 +359,8 @@ export class World {
       notes: this.notes(id),
       doors: [],
       bosses: this.bossesOf(id),
+      animals: this.animals(id),
+      tameable: this.tameable(id),
       areas: [],
       recorded: true,
     };
@@ -383,6 +401,29 @@ export class World {
       const at = middle(of.map(([, piece]) => piece));
       return at ? [{ ...at, plane, beyond: of.every(([place]) => beyond.has(place)) }] : [];
     });
+  }
+
+  private animals(map: number): Animal[] {
+    // A database from before there were animals
+    if (this.rows("SELECT 1 FROM sqlite_master WHERE name = 'animal_on_map'").length === 0) return [];
+    return this.rows("SELECT * FROM animal_on_map WHERE map = ? ORDER BY name IS NULL, name, id", map).map((r) => ({
+      ...point(r),
+      name: text(r.name),
+      model: Number(r.model),
+      level: Number(r.level),
+      tameable: r.tameable !== null,
+      seen: Number(r.seen),
+      visits: Number(r.visits),
+    }));
+  }
+
+  private tameable(map: number): string[] {
+    if (has(this.db, "area_animal") === 0) return [];
+    return this.rows(
+      `SELECT DISTINCT a.name, w.level FROM area_animal w JOIN animal a ON a.id = w.animal JOIN area ON area.id = w.area
+       JOIN map m ON m.location = area.location WHERE m.id = ? ORDER BY a.name, w.level`,
+      map,
+    ).map((r) => `${r.name} (level ${r.level})`);
   }
 
   private notes(map: number): Note[] {

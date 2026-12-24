@@ -134,6 +134,7 @@ function listLayers(map: GameMap) {
     ["foesNormal", "Foes in normal mode", foes(false), "foe"],
     ["patrols", "Patrols", map.groups.filter((g) => g.patrol.length > 1).length, "patrol"],
     ["bosses", "Bosses with an elite skill", map.bosses.length, "boss"],
+    ["animals", "Animals", map.animals.length, "animal"],
     ["notes", "Notes", map.notes.length, "note"],
     ["beyond", "Ground out of reach", map.beyond.size, "beyond", `${Math.round(100 * shareBeyond(map))} %`],
   ];
@@ -191,12 +192,15 @@ function listPlaces(map: GameMap) {
   const leads = map.neighbours.length > 0
     ? `Which exit leads where is not recorded. By the wiki, this map borders on ${sentence(map.neighbours)}.`
     : undefined;
+  const tamed = map.tameable.length > 0 ? `By the wiki, these can be tamed here: ${sentence(map.tameable)}.` : undefined;
   get("places").replaceChildren(
     ...list("Exits", map.exits.map((at) => ({ kind: "exit", at })), leads),
     ...list("Doors", map.doors.map((at) => ({ kind: "door", at })), "Each was closed when somebody recorded it. It can be open at another time."),
     ...(map.groups.length === 0 && map.pieces.size > 0 ? [element("h2", "Groups of foes"), element("p", "No foes are stored for this map.")] : []),
     ...list("Groups of foes", map.groups.map((at) => ({ kind: "group", at }))),
     ...list("Bosses with an elite skill", map.bosses.map((at) => ({ kind: "boss", at }))),
+    ...(map.animals.length === 0 && map.tameable.length > 0 ? [element("h2", "Animals"), element("p", `${tamed} Nobody has recorded where they stand.`)] : []),
+    ...list("Animals", map.animals.map((at) => ({ kind: "animal", at })), tamed),
     ...list("NPCs", map.npcs.map((at) => ({ kind: "npc", at }))),
     ...list("Notes", map.notes.map((at) => ({ kind: "note", at }))),
   );
@@ -212,6 +216,8 @@ function titleOf(place: Place): string {
     case "exit": return `Exit ${place.at.number}`;
     case "door": return map && map.doors.length > 1 ? `Door ${map.doors.indexOf(place.at) + 1}` : "Door";
     case "npc": return place.at.name ?? `Unnamed (model ${place.at.model})`;
+    case "animal":
+      return place.at.name ?? `Unnamed animal (model ${place.at.model})`;
     case "foe": return place.at.name;
     case "group": return groupName(place.at);
     case "boss": return place.at.name;
@@ -235,6 +241,15 @@ function factsOf(place: Place): [string, string][] {
         ["Seen", `in ${times(n.seen, "visit")}`],
         ...(n.shop ? [["Shop", n.shop] as [string, string]] : []),
         ...(n.says ? [["Says", n.says] as [string, string]] : []),
+      ];
+    }
+    case "animal": {
+      const a = place.at;
+      return [
+        ["Level", String(a.level)],
+        ["Tameable", a.tameable ? "Yes" : a.name ? "Not in the list of the wiki" : "Not known without its name"],
+        ["Seen", `in ${a.seen} of ${times(a.visits, "visit")}`],
+        ["Place", "Where it was first seen. It walks around."],
       ];
     }
     case "foe": {
@@ -413,7 +428,7 @@ function point(at: { x: number; y: number }) {
   canvas.style.cursor = place ? "pointer" : "";
   tip.hidden = !place;
   if (!place) return;
-  const level = place.kind === "foe" || place.kind === "npc" ? `, level ${place.at.level}` : "";
+  const level = place.kind === "foe" || place.kind === "npc" || place.kind === "animal" ? `, level ${place.at.level}` : "";
   tip.textContent = titleOf(place) + level;
   const left = Math.min(at.x + 14, canvas.clientWidth - tip.offsetWidth - 8);
   tip.style.transform = `translate(${left}px, ${Math.max(8, at.y - 38)}px)`;
