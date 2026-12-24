@@ -332,6 +332,12 @@ impl Unit {
         self.agent.id
     }
 
+    /// Whether it fights with weapons rather than spells.
+    pub fn has_mastery(&self) -> bool {
+        let fighter = self.fighter.as_ref();
+        fighter.is_some_and(|it| it.strike_level.is_some())
+    }
+
     pub fn is_party(&self) -> bool {
         matches!(self.role, Role::Player | Role::Hero { .. })
     }

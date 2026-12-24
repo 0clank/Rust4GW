@@ -5,7 +5,7 @@ use std::time::Duration;
 use gw_core::range;
 
 use super::{THINK, World};
-use crate::fight::{Aim, Deed, Does, Gives, SkillKind, To};
+use crate::fight::{Aim, Deed, Does, Gives, SkillKind, To, When};
 use crate::ms;
 use crate::scenario::SimSkill;
 use crate::unit::{Doing, Unit};
@@ -246,6 +246,16 @@ impl World {
                     return is_enchanted.then_some((5, aim));
                 }
                 if skill.kind == SkillKind::Hex && has_it(target) {
+                    return None;
+                }
+                // In recordings heroes used Empathy 116 times, and only on warriors, rangers and assassins
+                let waits_for_attacks = does(|does| {
+                    let Does::Leaves(stay) = does else {
+                        return false;
+                    };
+                    stay.on.iter().any(|(when, _)| *when == When::Attacks)
+                });
+                if waits_for_attacks && own.is_party() && !target.has_mastery() {
                     return None;
                 }
                 Some((5, aim))
