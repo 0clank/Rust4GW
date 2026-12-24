@@ -29,6 +29,7 @@ mod gears;
 mod groups;
 mod maps;
 mod npcs;
+mod party;
 mod skills;
 mod sql;
 
@@ -233,6 +234,8 @@ pub struct Added {
     /// Levels of the ground that were never seen closed before.
     pub new_doors: usize,
     pub new_animals: usize,
+    /// Stays of which the numbers of the party are new.
+    pub parties: usize,
     /// One line for each map with new visits or new ground: what it had before and has then.
     pub maps: Vec<String>,
     /// Recordings that cannot be read, and why.
@@ -243,13 +246,14 @@ impl std::fmt::Display for Added {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             out,
-            "{} visits, {} new groups of foes, {} new kinds of foes, {} NPCs with something new, {} new doors, {} new animals",
+            "{} visits, {} new groups of foes, {} new kinds of foes, {} NPCs with something new, {} new doors, {} new animals, the party of {} visits",
             self.visits,
             self.new_groups,
             self.new_kinds,
             self.npcs,
             self.new_doors,
-            self.new_animals
+            self.new_animals,
+            self.parties
         )?;
         for map in &self.maps {
             write!(out, "\n  {map}")?;
@@ -340,6 +344,11 @@ pub fn add(home: &Path, recordings: &[PathBuf], save: bool) -> Answer<Added> {
             added.new_animals += std::mem::take(&mut met.animals)
                 .add(&world.db, met.map, met.name.as_deref(), &met.visit)
                 .said()?;
+            added.parties += usize::from(
+                std::mem::take(&mut met.party)
+                    .add(&world.db, met.map, met.name.as_deref(), &met.visit)
+                    .said()?,
+            );
             added.npcs += world.npcs.add(&world.db, met).said()?;
         }
     }
@@ -376,7 +385,7 @@ pub fn add_again(home: &Path, save: bool) -> Answer<Added> {
     world.kinds.clear();
     world
         .db
-        .execute_batch("DELETE FROM visit; DELETE FROM spawn_group; DELETE FROM seen_foe; DELETE FROM npc; DELETE FROM npc_visit; DELETE FROM door; DELETE FROM animal_visit; DELETE FROM seen_animal;")
+        .execute_batch("DELETE FROM visit; DELETE FROM spawn_group; DELETE FROM seen_foe; DELETE FROM npc; DELETE FROM npc_visit; DELETE FROM door; DELETE FROM animal_visit; DELETE FROM seen_animal; DELETE FROM party_visit; DELETE FROM seen_build; DELETE FROM seen_party_speed; DELETE FROM seen_party_effect; DELETE FROM seen_spirit;")
         .said()?;
     let mut added = Added::default();
     for stay in all {
@@ -388,6 +397,11 @@ pub fn add_again(home: &Path, save: bool) -> Answer<Added> {
         added.new_animals += std::mem::take(&mut met.animals)
             .add(&world.db, met.map, met.name.as_deref(), &met.visit)
             .said()?;
+        added.parties += usize::from(
+            std::mem::take(&mut met.party)
+                .add(&world.db, met.map, met.name.as_deref(), &met.visit)
+                .said()?,
+        );
         added.npcs += world.npcs.add(&world.db, met).said()?;
     }
     world.finish(added, save)
@@ -1022,7 +1036,7 @@ fn stays(recording: &Path) -> Answer<(Vec<Stay>, Vec<Met>)> {
             continue;
         }
         if let Some(met) = met.last_mut() {
-            met.hears(&what);
+            met.hears(t, &what);
         }
         if let Some(stay) = &mut open {
             stay.ended = t;

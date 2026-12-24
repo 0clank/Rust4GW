@@ -1,0 +1,448 @@
+//! The tables about the own side of a fight: how the party walked, stood and used its skills.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use rusqlite::Connection;
+
+use super::db::{self, Sql, all, one, put};
+use super::{Point, SPIRIT_ATTACK, distance};
+use crate::entry::{Place, Playing, Side, What};
+
+/// The names of hits that take health.
+const HARMS: [&str; 3] = ["damage", "critical", "armor_ignoring"];
+/// Milliseconds without a hit after which a fight is over.
+const CALM: u64 = 8_000;
+/// Milliseconds after a hit in which the places of the heroes are those of a fight.
+const JUST_NOW: u64 = 2_000;
+/// Milliseconds between the beginning of a skill and its recharge. After more, it was used another time.
+const LONGEST_USE: u64 = 10_000;
+/// Milliseconds. The game gives 10,000 s to effects that end with something else, such as with the spirit of Displacement.
+const NO_END: u64 = 10_000_000;
+
+/// What a member of the party plays: whether it is a hero, its professions, and its skills.
+type Bar = (bool, Option<String>, Option<String>, Vec<u32>);
+
+/// The party in one stay on a map.
+#[derive(Default)]
+pub(super) struct Party {
+    is_hard: bool,
+    /// By the place in the party.
+    members: BTreeMap<usize, Member>,
+    /// Those of the party by agent.
+    agents: BTreeMap<u32, usize>,
+    foes: BTreeSet<u32>,
+    /// Spirits of the party that are alive.
+    spirits: BTreeMap<u32, (u32, u8)>,
+    last_hit: Option<u64>,
+    builds: BTreeMap<Bar, Build>,
+    speeds: BTreeMap<(bool, BTreeSet<u32>, u32), u32>,
+    effects: BTreeMap<(u32, u64), u32>,
+    seen_spirits: BTreeMap<(u32, u8), Spirit>,
+    names: BTreeMap<u32, String>,
+}
+
+struct Member {
+    bar: Bar,
+    energy: Option<u8>,
+    effects: BTreeSet<u32>,
+    at: Option<Point>,
+    /// When it began to use each skill last.
+    began: BTreeMap<u32, u64>,
+    /// Since the last hit. They belong to the fight only if it goes on.
+    skills: Vec<u32>,
+    attacks: u32,
+}
+
+#[derive(Default)]
+struct Build {
+    fight: u64,
+    attacks: u32,
+    /// In fights and outside.
+    skills: BTreeMap<u32, (u32, u32)>,
+    /// The lowest and the highest of each attribute.
+    ranks: BTreeMap<String, (u32, u32)>,
+    max_health: BTreeMap<u32, u32>,
+    energy: BTreeMap<u32, u32>,
+    from_player: BTreeMap<u32, u32>,
+}
+
+#[derive(Default)]
+struct Spirit {
+    max_health: u32,
+    attack: Option<u32>,
+    attacks: u32,
+    /// Since the last hit.
+    waiting: u32,
+    fight: u64,
+}
+
+impl Party {
+    pub fn hears(&mut self, t: u64, what: &What) {
+        match what {
+            What::Party { hard_mode, members } => {
+                self.is_hard = *hard_mode;
+                self.has(members);
+            }
+            What::Seen {
+                agent,
+                side,
+                model,
+                level,
+                ..
+            } => {
+                // Its number can have belonged to somebody else
+                self.foes.remove(agent);
+                self.spirits.remove(agent);
+                match side {
+                    Side::Foe => {
+                        self.foes.insert(*agent);
+                    }
+                    Side::Spirit => {
+                        self.spirits.insert(*agent, (*model, *level));
+                        self.seen_spirits.entry((*model, *level)).or_default();
+                    }
+                    _ => {}
+                }
+            }
+            What::Gone { agents } => {
+                for agent in agents {
+                    self.foes.remove(agent);
+                    self.spirits.remove(agent);
+                }
+            }
+            What::Died { agent } => {
+                self.spirits.remove(agent);
+            }
+            What::Stats { agent, stats } => {
+                if let Some(spirit) = self.spirit(*agent) {
+                    spirit.max_health = spirit.max_health.max(stats.max_health);
+                }
+                let bar = self.member(*agent).map(|it| it.bar.clone());
+                if let Some(bar) = bar.filter(|_| stats.max_health > 0) {
+                    let build = self.builds.entry(bar).or_default();
+                    *build.max_health.entry(stats.max_health).or_default() += 1;
+                }
+            }
+            // Others tell of heals, energy or casting times, and are no fight
+            What::Hit {
+                agent,
+                by,
+                name,
+                part,
+                ..
+            } if *part < 0.0
+                && name.as_ref().is_some_and(|it| HARMS.contains(&it.as_str()))
+                && self.foes.contains(agent) != self.foes.contains(by) =>
+            {
+                self.hears_hit(t);
+            }
+            What::Told { agent, name, .. } if name.as_deref() == Some("attack_started") => {
+                if let Some(member) = self.member(*agent) {
+                    member.attacks += 1;
+                }
+            }
+            What::Casts { agent, skill, name } => {
+                if let Some(name) = name {
+                    self.names.insert(*skill, name.clone());
+                }
+                let is_attack = name.as_ref().is_some_and(|it| it.contains(SPIRIT_ATTACK));
+                if let Some(spirit) = self.spirit(*agent).filter(|_| is_attack) {
+                    spirit.attack = Some(*skill);
+                    spirit.waiting += 1;
+                }
+                if let Some(place) = self.agents.get(agent) {
+                    self.uses(*place, t, *skill);
+                }
+            }
+            // Those without a casting time are only seen here
+            What::Recharges {
+                member,
+                skill,
+                name,
+                ..
+            } => {
+                if let Some(name) = name {
+                    self.names.insert(*skill, name.clone());
+                }
+                let began = self.members.get(member).and_then(|it| it.began.get(skill));
+                if began.is_none_or(|began| t.saturating_sub(*began) > LONGEST_USE) {
+                    self.uses(*member, t, *skill);
+                }
+            }
+            What::Effect {
+                member,
+                skill,
+                name,
+                on,
+                lasts,
+            } => {
+                if let Some(name) = name {
+                    self.names.insert(*skill, name.clone());
+                }
+                if let Some(member) = self.members.get_mut(member) {
+                    match on {
+                        true => member.effects.insert(*skill),
+                        false => member.effects.remove(skill),
+                    };
+                }
+                if let Some(lasts) = lasts.filter(|it| *on && (1..NO_END).contains(it)) {
+                    let seconds = (lasts + 500) / 1_000;
+                    *self.effects.entry((*skill, seconds)).or_default() += 1;
+                }
+            }
+            What::Places { all } => self.hears_places(t, all),
+            _ => {}
+        }
+    }
+
+    fn has(&mut self, playing: &[Playing]) {
+        self.agents.clear();
+        for one in playing {
+            if let Some(agent) = one.agent {
+                self.agents.insert(agent, one.member);
+            }
+            let mut professions = one.professions.iter().cloned();
+            let bar = (
+                one.hero.is_some(),
+                professions.next(),
+                professions.next(),
+                one.skills.clone(),
+            );
+            let build = self.builds.entry(bar.clone()).or_default();
+            for (attribute, rank) in &one.with_runes {
+                let (lowest, highest) = build
+                    .ranks
+                    .entry(attribute.clone())
+                    .or_insert((*rank, *rank));
+                *lowest = (*lowest).min(*rank);
+                *highest = (*highest).max(*rank);
+            }
+            match self.members.get_mut(&one.member) {
+                Some(member) => member.bar = bar,
+                None => {
+                    self.members.insert(one.member, Member::new(bar));
+                }
+            }
+        }
+        self.members
+            .retain(|place, _| playing.iter().any(|one| one.member == *place));
+    }
+
+    fn member(&mut self, agent: u32) -> Option<&mut Member> {
+        self.members.get_mut(self.agents.get(&agent)?)
+    }
+
+    fn spirit(&mut self, agent: u32) -> Option<&mut Spirit> {
+        self.seen_spirits.get_mut(self.spirits.get(&agent)?)
+    }
+
+    fn uses(&mut self, place: usize, t: u64, skill: u32) {
+        let Some(member) = self.members.get_mut(&place) else {
+            return;
+        };
+        member.began.insert(skill, t);
+        member.skills.push(skill);
+        if let Some(energy) = member.energy {
+            let build = self.builds.entry(member.bar.clone()).or_default();
+            *build.energy.entry(u32::from(energy) / 10 * 10).or_default() += 1;
+        }
+    }
+
+    fn hears_hit(&mut self, t: u64) {
+        let last = self.last_hit.replace(t);
+        let time = last.map(|last| t.saturating_sub(last));
+        // What was done before the first hit led to the fight, but nobody knows when it began
+        self.count_uses(time.filter(|time| *time <= CALM));
+    }
+
+    /// Gives the skills and attacks since the last hit to the fight, which has gone on for so long, or to the time outside.
+    fn count_uses(&mut self, fight: Option<u64>) {
+        for member in self.members.values_mut() {
+            let build = self.builds.entry(member.bar.clone()).or_default();
+            build.fight += fight.unwrap_or_default();
+            for skill in member.skills.drain(..) {
+                let (inside, outside) = build.skills.entry(skill).or_default();
+                match fight {
+                    Some(_) => *inside += 1,
+                    None => *outside += 1,
+                }
+            }
+            let attacks = std::mem::take(&mut member.attacks);
+            build.attacks += if fight.is_some() { attacks } else { 0 };
+        }
+        for spirit in self.seen_spirits.values_mut() {
+            let attacks = std::mem::take(&mut spirit.waiting);
+            spirit.attacks += if fight.is_some() { attacks } else { 0 };
+        }
+        for kind in self.spirits.values() {
+            if let Some(spirit) = self.seen_spirits.get_mut(kind) {
+                spirit.fight += fight.unwrap_or_default();
+            }
+        }
+    }
+
+    fn hears_places(&mut self, t: u64, places: &[Place]) {
+        for place in places {
+            let Some(member) = self.member(place.a) else {
+                continue;
+            };
+            member.energy = place.en.or(member.energy);
+            member.at = Some((place.x, place.y));
+            if place.v > 0 {
+                let key = (member.bar.0, member.effects.clone(), place.v);
+                *self.speeds.entry(key).or_default() += 1;
+            }
+        }
+        if self
+            .last_hit
+            .is_none_or(|last| t.saturating_sub(last) > JUST_NOW)
+        {
+            return;
+        }
+        let Some(me) = self.members.get(&0).and_then(|me| me.at) else {
+            return;
+        };
+        for member in self.members.values().filter(|it| it.bar.0) {
+            if let Some(at) = member.at {
+                let build = self.builds.entry(member.bar.clone()).or_default();
+                let away = distance(at, me) as u32 / 50 * 50;
+                *build.from_player.entry(away).or_default() += 1;
+            }
+        }
+    }
+
+    /// Whether something is new. A stay that is in already is not added again.
+    pub fn add(mut self, db: &Connection, map: u32, name: Option<&str>, visit: &str) -> Sql<bool> {
+        self.count_uses(None);
+        let sql = "SELECT 1 FROM party_visit WHERE recording = ?";
+        if self.members.is_empty() || one::<i64>(db, sql, [visit])?.is_some() {
+            return Ok(false);
+        }
+        db::map(db, map, name)?;
+        put(db, "INSERT INTO party_visit VALUES (?, ?)", (visit, map))?;
+        for (skill, name) in &self.names {
+            let sql = "INSERT INTO game_skill VALUES (?, ?) ON CONFLICT (id) DO NOTHING";
+            put(db, sql, (skill, name))?;
+        }
+        for (bar, build) in self.builds {
+            // Without a fight it says nothing, as in towns
+            if build.fight > 0 {
+                add_build(db, bar, build)?;
+            }
+        }
+        self.effects
+            .retain(|(skill, _), _| self.names.contains_key(skill));
+        for ((skill, seconds), begun) in self.effects {
+            let sql = "INSERT INTO seen_party_effect VALUES (?, ?, ?, ?, ?) \
+                       ON CONFLICT DO UPDATE SET begun = begun + excluded.begun";
+            put(db, sql, (map, self.is_hard, skill, seconds, begun))?;
+        }
+        let walks = changes_speed(db)?;
+        for ((is_hero, effects, speed), count) in self.speeds {
+            let names = effects.iter().filter(|it| walks.contains(it));
+            let names = names.filter_map(|it| self.names.get(it).map(String::as_str));
+            let names: BTreeSet<_> = names.collect();
+            let names = names.into_iter().collect::<Vec<_>>().join(", ");
+            let sql = "INSERT INTO seen_party_speed VALUES (?, ?, ?, ?) \
+                       ON CONFLICT DO UPDATE SET count = count + excluded.count";
+            put(db, sql, (is_hero, names, speed, count))?;
+        }
+        for ((model, level), spirit) in self.seen_spirits {
+            if spirit.fight == 0 {
+                continue;
+            }
+            let sql = "INSERT INTO seen_spirit VALUES (?, ?, nullif(?, 0), ?, ?, ?) ON CONFLICT DO UPDATE SET \
+                       max_health = nullif(max(coalesce(max_health, 0), coalesce(excluded.max_health, 0)), 0), \
+                       attack = coalesce(attack, excluded.attack), attacks = attacks + excluded.attacks, \
+                       fight_seconds = fight_seconds + excluded.fight_seconds";
+            let attack = spirit.attack.filter(|it| self.names.contains_key(it));
+            let values = (
+                model,
+                level,
+                spirit.max_health,
+                attack,
+                spirit.attacks,
+                seconds(spirit.fight),
+            );
+            put(db, sql, values)?;
+        }
+        Ok(true)
+    }
+}
+
+impl Member {
+    fn new(bar: Bar) -> Self {
+        Self {
+            bar,
+            energy: None,
+            effects: BTreeSet::new(),
+            at: None,
+            began: BTreeMap::new(),
+            skills: Vec::new(),
+            attacks: 0,
+        }
+    }
+}
+
+fn add_build(db: &Connection, bar: Bar, build: Build) -> Sql<()> {
+    let (is_hero, profession, secondary, skills) = bar;
+    let skills: Vec<_> = skills.iter().map(u32::to_string).collect();
+    let skills = skills.join(" ");
+    let key = (is_hero, profession, secondary, skills);
+    let sql = "SELECT id FROM seen_build WHERE is_hero = ? AND profession IS ? AND secondary IS ? AND skills = ?";
+    let id = match one(db, sql, (&key.0, &key.1, &key.2, &key.3))? {
+        Some(id) => id,
+        None => {
+            let sql = "INSERT INTO seen_build (is_hero, profession, secondary, skills, fight_seconds, attacks) \
+                       VALUES (?, ?, ?, ?, 0, 0)";
+            put(db, sql, (&key.0, &key.1, &key.2, &key.3))?
+        }
+    };
+    let sql = "UPDATE seen_build SET fight_seconds = fight_seconds + ?, attacks = attacks + ? WHERE id = ?";
+    put(db, sql, (seconds(build.fight), build.attacks, id))?;
+    for (skill, (inside, outside)) in build.skills {
+        put(
+            db,
+            "INSERT OR IGNORE INTO game_skill (id) VALUES (?)",
+            [skill],
+        )?;
+        let sql = "INSERT INTO seen_build_skill VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET \
+                   in_fights = in_fights + excluded.in_fights, outside = outside + excluded.outside";
+        put(db, sql, (id, skill, inside, outside))?;
+    }
+    for (attribute, (lowest, highest)) in build.ranks {
+        put(
+            db,
+            "INSERT OR IGNORE INTO attribute (name) VALUES (?)",
+            [&attribute],
+        )?;
+        let sql = "INSERT INTO seen_build_rank VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET \
+                   lowest = min(lowest, excluded.lowest), highest = max(highest, excluded.highest)";
+        put(db, sql, (id, attribute, lowest, highest))?;
+    }
+    let values = [
+        ("max_health", build.max_health),
+        ("energy", build.energy),
+        ("from_player", build.from_player),
+    ];
+    for (measure, counts) in values {
+        for (value, count) in counts {
+            let sql = "INSERT INTO seen_build_value VALUES (?, ?, ?, ?) \
+                       ON CONFLICT DO UPDATE SET count = count + excluded.count";
+            put(db, sql, (id, measure, value, count))?;
+        }
+    }
+    Ok(())
+}
+
+/// The effects that make somebody faster or slower.
+fn changes_speed(db: &Connection) -> Sql<BTreeSet<u32>> {
+    let sql = "SELECT game_skill FROM consumable_effect WHERE what = 'faster_move' UNION \
+               SELECT game_skill FROM skill_game_id JOIN skill_effect USING (skill) \
+               WHERE what IN ('faster_move', 'slower_move') UNION SELECT id FROM game_skill WHERE name = 'Crippled'";
+    Ok(all(db, sql, [], |row| row.get(0))?.into_iter().collect())
+}
+
+fn seconds(milliseconds: u64) -> f64 {
+    milliseconds as f64 / 1_000.0
+}
