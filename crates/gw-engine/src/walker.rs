@@ -481,6 +481,11 @@ impl Walker {
                 if stops.chests && self.find_chest(watch, search, &view)?.is_some() {
                     return Ok(Walked::Interrupted);
                 }
+                if self.bring_spirits(watch, &view)? {
+                    watch.send(Command::Move(to))?;
+                    moved_at = session.now();
+                    continue;
+                }
             }
             if stops.seen.is_some_and(|cell| self.has_seen(cell)) {
                 return Ok(Walked::Interrupted);
@@ -618,6 +623,15 @@ impl Walker {
         self.left_dead = left_dead;
         self.memory = memory;
         has_tried
+    }
+
+    /// So that they are there for the next fight and need not be made again.
+    fn bring_spirits(&mut self, watch: &Watch, view: &View) -> watch::Result<bool> {
+        let mut fighter = Fighter::new(watch, &self.fights);
+        fighter.memory = std::mem::take(&mut self.memory);
+        let has_called = fighter.bring_spirits(view);
+        self.memory = fighter.memory;
+        has_called
     }
 
     fn forget_foes(&mut self) {

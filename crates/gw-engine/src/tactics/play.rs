@@ -51,7 +51,7 @@ pub(crate) struct Memory {
     failures: HashMap<SkillId, u32>,
     blocking: HashMap<AgentId, Duration>,
     /// The spirits that the player has made.
-    spirits: Spirits,
+    pub(super) spirits: Spirits,
     /// The last reasons for using nothing, and when they were told.
     told: Option<(Duration, String)>,
 }

@@ -679,15 +679,23 @@ fn calling() -> Value {
 
 /// Fights for 12 seconds. After 6, something happens to the spirit of the player.
 fn fight_with_spirit(happens: fn(&mut World, AgentId)) -> Vec<u32> {
+    fight_with_spirit_against(dummy(300.0), &calling(), happens)
+}
+
+fn fight_with_spirit_against(
+    foe: Foe,
+    rules: &Value,
+    happens: fn(&mut World, AgentId),
+) -> Vec<u32> {
     let start = |spirit: Option<AgentId>| {
-        let scenario = scenario(field().foe(dummy(300.0))).player(caller());
+        let scenario = scenario(field().foe(foe.clone())).player(caller());
         let scenario = scenario.at(ms(6_000), move |world| {
             if let Some(spirit) = spirit {
                 happens(world, spirit);
             }
         });
         let sim = scenario.start();
-        fight_for(&sim, &by(calling()), 12);
+        fight_for(&sim, &by(rules.clone()), 12);
         sim
     };
     // The same fight without it shows which number the spirit gets
@@ -708,6 +716,60 @@ fn a_spirit_is_only_made_again_when_it_is_dead_or_nearly() {
 fn spirits_left_behind_are_called_and_not_made_again() {
     let used = fight_with_spirit(|world, spirit| world.put(spirit, at(-2_000.0, 0.0)));
     assert_eq!(used[..2], [BLOODSONG, SUMMON_SPIRITS]);
+    // Not even while the skill that calls them recharges
+    assert!(!used[2..].contains(&BLOODSONG), "{used:?}");
+}
+
+#[test]
+fn spirits_left_behind_are_made_again_if_nothing_calls_them() {
+    let rules = json!({
+        "Bloodsong": {"type": "spirit", "priority": 70},
+        "Summon Spirits": {"type": "spell", "use": false},
+    });
+    let used = fight_with_spirit_against(dummy(300.0), &rules, |world, spirit| {
+        world.put(spirit, at(-2_000.0, 0.0));
+    });
+    assert_eq!(used[..2], [BLOODSONG, BLOODSONG]);
+}
+
+#[test]
+fn spirits_out_of_range_of_the_call_are_made_again() {
+    let used = fight_with_spirit(|world, spirit| world.put(spirit, at(-5_200.0, 0.0)));
+    assert_eq!(used, [BLOODSONG, BLOODSONG]);
+}
+
+/// Kills a foe, and then walks so far.
+fn walk_from_spirit(distance: f32) -> Vec<u32> {
+    let ground = Ground::drawn(&["#".repeat(80).as_str(); 5]);
+    let map = Map::explorable(FIELD, at(500.0, 500.0))
+        .ground(ground)
+        .foe(Foe::at(900.0, 500.0).damage(0).health(200));
+    let sim = scenario(map).player(caller()).start();
+    let session = session(&sim);
+    let mut walker = Walker::start(&session).unwrap();
+    walker.set_rules(by(calling()).rules);
+    assert_eq!(walker.wait(&session, ms(3_000)), Ok(Ended::Done));
+    assert_eq!(living_foes(&sim), 0);
+    let to = at(500.0 + distance, 500.0);
+    let went = walker.go_to(&session, to, &GoOptions::default());
+    assert_eq!(went, Ok(Ended::Done));
+    used(&sim)
+}
+
+#[test]
+fn spirits_are_called_on_the_way_before_they_are_out_of_range() {
+    assert_eq!(walk_from_spirit(3_500.0), [BLOODSONG]);
+    let far = walk_from_spirit(6_500.0);
+    assert_eq!(far[..2], [BLOODSONG, SUMMON_SPIRITS]);
+}
+
+#[test]
+fn spirits_next_to_the_player_are_not_called() {
+    // Too far away from the foe, but calling them would change nothing
+    let used = fight_with_spirit_against(dummy(1_200.0), &calling(), |world, spirit| {
+        world.put(spirit, at(-150.0, 0.0));
+    });
+    assert_eq!(used, [BLOODSONG]);
 }
 
 #[test]
