@@ -188,6 +188,40 @@ fn a_script_finds_an_unknown_exit_around_a_corner() {
 }
 
 #[test]
+fn a_script_walks_to_another_map_and_hears_if_there_is_no_way() {
+    // From connections.txt of gw-data: Aspenwood Gate has this exit to Mount Qinkai
+    let exit = at(-5_478., 13_710.);
+    let edge = |y| Edge {
+        y,
+        left: -8_000.,
+        right: -2_000.,
+    };
+    let ground = Ground::drawn(&[]).trapezoid(Trapezoid {
+        plane: 0,
+        top: edge(15_000.),
+        bottom: edge(11_000.),
+    });
+    let line = "#".repeat(10);
+    let map = field().ground(Ground::drawn(&[line.as_str(); 10]));
+    let start = gate(at(-4_000., 13_000.)).ground(ground);
+    let sim = Scenario::new(start.exit(exit, FIELD, at(500., 500.)))
+        .map(map)
+        .start();
+    let folder = Folder::new();
+    let bot = folder.bot(&[
+        "print('>', gw.travel.walk_to('MOUNT_QINKAI'))",
+        "try:",
+        "    gw.travel.walk_to('ASCALON_CITY')",
+        "except gw.Error as error:",
+        "    print('>', error)",
+    ]);
+    let run = play_on(&bot, &sim);
+    let there = printed(&run);
+    assert_eq!(there[0], "200");
+    assert!(there[1].contains("no way on foot is known"), "{there:?}");
+}
+
+#[test]
 fn a_party_sent_home_on_the_way_has_not_taken_the_exit() {
     let line = "#".repeat(50);
     let ground = Ground::drawn(&[line.as_str(); 4]);

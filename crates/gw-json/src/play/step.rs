@@ -12,7 +12,7 @@ use gw_engine::Ended;
 use super::party::PartyPlan;
 use super::stage::{Stage, StepStage, Supplies};
 use super::{map_name, step_name};
-use crate::format::{Action, Step};
+use crate::format::{Action, ActionKind, Step};
 
 // CampaignStory.au3: CAMPAIGN_STORY_ATTEMPTS
 const ATTEMPTS: u32 = 3;
@@ -114,7 +114,10 @@ impl<'a> StepPlayer<'a> {
                 Err(error) => Err(error),
             };
             let now = self.stage.loaded_map()?;
-            let has_left = now != before;
+            // It goes through several maps, so what stopped it says more than where the player is
+            let has_failed_on_the_way =
+                result.is_err() && matches!(action.kind, ActionKind::WalkTo { .. });
+            let has_left = now != before && !has_failed_on_the_way;
             if has_left && action.kind.leads_to() != Some(now.id) {
                 // Missions lead to the same town when they are done and when they are lost
                 if self.stage.was_wiped() {

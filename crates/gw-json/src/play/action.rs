@@ -149,6 +149,7 @@ impl Stage<'_> {
                 self.forget_map();
             }
             ActionKind::Exit { at, map, .. } => exit_to(session, *at, *map)?,
+            ActionKind::WalkTo { map } => return self.walk_to(*map, &action.fight),
             ActionKind::Travel { map } if self.step.is_some() => self.arrive_at(*map)?,
             ActionKind::Travel { map } => travel_to(session, *map, self.districts)?,
             ActionKind::Resign => resign_and_return(session, self.outpost)?,

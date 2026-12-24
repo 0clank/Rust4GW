@@ -181,6 +181,7 @@ New:
 
 | `do` | What it does | Keys |
 |---|---|---|
+| `walk_to` | Walk to another map, through all that lie between, see below. Also for campaign steps | `map` |
 | `clear` | Go to a point and kill the foes around it | `at`, `range` |
 | `sweep` | Search the whole map without a list of points, see below | `hunt` |
 | `blessing` | Take the blessing of a shrine | `at`, `faction` |
@@ -202,6 +203,17 @@ Changed for bots, but not in campaign steps:
 | `wait_map` | `mission: true` | Waits for the mission, not for the outpost with the same ID. Put it right after the talk that enters the mission: if nothing happens, that talk is had again |
 
 A quest is a name such as `"MISSING_DAUGHTER"`, or an ID.
+
+### `walk_to`
+
+```
+{"do": "walk_to", "map": "BUKDEK_BYWAY"}
+```
+
+Goes through as few maps as possible, and fights on the way with the keys for fighting. Which exit leads where comes from
+`crates/gw-data/src/connections.txt`: some 370 pairs of exits. NPCs that take the player along are not in it, so there is no way
+from one continent to another. If an exit is closed or leads elsewhere, it looks for a way without it. `mcp way FROM TO` shows the
+way that is planned.
 
 ### `sweep`
 
