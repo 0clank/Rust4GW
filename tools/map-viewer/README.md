@@ -9,11 +9,22 @@ npm install
 npm run dev
 ```
 
-It shows `world/world.db` of the repository. Another one can be chosen on the page or dropped on it.
+It shows `world/world.db` of the repository, and the ground of the maps nobody recorded from `world/ground.db`. Other
+files can be chosen on the page or dropped on it.
+
+"Whole continents" at the top of the list shows all maps of a continent beside each other, with mountains, recorded foes
+and the bosses with an elite skill:
+
+- `#cantha` at the end of the address opens Cantha. The others are `#tyria`, `#elona`, `#torment` and `#mists`.
+- A click shows which map is there, its own X and Y for a bot, and buttons that open the map.
+- White ground can be walked on. The faint one is probably out of reach: it is worked out as on a single map, and where
+  nobody is recorded, all but the largest connected part is faint.
+- Bosses come from a list, and their places are only about right. Those in dungeons are missing.
 
 - Drag to move, scroll to zoom. The keys are the arrows, `+`, `-`, `0` for the whole map and Escape.
 - "3D" shows slopes, stairs and bridges with their real height. The right mouse button (or Shift and the left one)
-  turns the map, as do Q, E, R and F. It needs recorded heights: go there once with Record on.
+  turns the map, as do Q, E, R and F. Without recorded
+  heights, those of `ground.db` are used, in which bridges and stairs have none.
 - A click on a trader, crafter or collector also shows its wares, with prices where they are recorded.
 - A click on a mark shows what is known about it. A click anywhere else shows whether one can stand there.
 - "Copy" copies the position as the JSON bots write it, such as `[4950, -16310]`.
