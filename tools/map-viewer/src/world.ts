@@ -2,7 +2,7 @@
 
 import initSqlJs, { type Database, type SqlValue } from "sql.js";
 import wasm from "sql.js/dist/sql-wasm.wasm?url";
-import { CONTINENTS, areaOf, isIn, onContinent, type Area, type Continent, type Placed } from "./continent";
+import { CONTINENTS, areaOf, inMap, isIn, onContinent, type Area, type Continent, type Placed } from "./continent";
 import { middle, type Piece } from "./ground";
 import { heightsOf, unpack, type Landscape } from "./landscape";
 import portals from "./portals.json";
@@ -93,8 +93,14 @@ export interface Note extends Point {
 /** From the list of the bosses with an elite skill. */
 export interface Boss extends Point {
   name: string;
-  profession: string;
+  profession: string | null;
   elite: string | null;
+  /** It does not come each time */
+  seldom: boolean;
+  patrols: boolean;
+  hardOnly: boolean;
+  /** Such as `during Cold as Ice`. Always if there is nothing */
+  when: string[];
 }
 
 /** A map, or a whole continent with the marks of all its maps. */
@@ -115,7 +121,6 @@ export interface GameMap {
   npcs: Npc[];
   groups: Group[];
   notes: Note[];
-  /** Only on a continent so far */
   bosses: Boss[];
   /** The ground of a continent. Empty for a map */
   areas: Area[];
@@ -217,7 +222,7 @@ export class World {
     return {
       id: null, name, region: null, neighbours: [], pieces: new Map(), links: [], beyond: new Set(), heights: new Map(), exits: [],
       doors: [], npcs, groups, notes, areas, recorded: false,
-      bosses: this.bosses(bosses).filter((boss) => areas.some((area) => isIn(area, boss))),
+      bosses: this.bosses("p.continent = ?", bosses).filter((boss) => areas.some((area) => isIn(area, boss))),
     };
   }
 
@@ -249,20 +254,33 @@ export class World {
     return beyondOf(maps, land.pieces, land.links, land.exits);
   }
 
-  private bosses(continent: string): Boss[] {
-    if (has(this.db, "boss_place") === 0) return [];
-    // Those under the ground are in dungeons, which have no place on the map
+  /** `which` picks the places. Their X and Y are those of the continent. */
+  private bosses(which: string, value: SqlValue): Boss[] {
+    // A database from before each boss was stored once
+    if (has(this.db, "boss_spawn") === 0) return [];
+    const when = Map.groupBy(this.rows("SELECT * FROM boss_spawn_when ORDER BY spawn, place"), (r) => Number(r.spawn));
     return this.rows(
-      `SELECT b.*, s.name AS skill FROM boss_place b LEFT JOIN skill s ON s.id = b.elite
-       WHERE b.continent = ? AND b.region NOT LIKE '%underground%' ORDER BY b.name`,
-      continent,
+      `SELECT p.x, p.y, w.*, b.name, b.profession, s.name AS skill FROM boss_spawn_point p JOIN boss_spawn w ON w.id = p.spawn
+       JOIN boss b ON b.id = w.boss LEFT JOIN skill s ON s.id = w.elite WHERE ${which} ORDER BY b.name, w.id, p.place`,
+      value,
     ).map((r) => ({
-      // The list counts in quarters of a unit
-      ...onContinent(Number(r.x) / 4, Number(r.y) / 4),
+      ...onContinent(Number(r.x), Number(r.y)),
       name: String(r.name),
-      profession: String(r.profession),
+      profession: text(r.profession),
       elite: text(r.skill),
+      seldom: r.seldom === 1,
+      patrols: r.patrols === 1,
+      hardOnly: r.hard_only === 1,
+      when: (when.get(Number(r.id)) ?? []).map((w) => `${w.relation} ${w.quest}`),
     }));
+  }
+
+  /** Those of one map, with its own X and Y. A map without a place on a continent has none. */
+  private bossesOf(map: number): Boss[] {
+    const [place] = this.placed ? this.rows("SELECT * FROM map_place WHERE map = ?", map) : [];
+    if (!place) return [];
+    const area = areaOf(Number(place.landscape), [], place as Row & Placed);
+    return this.bosses("w.map = ?", map).filter((boss) => isIn(area, boss)).map((boss) => ({ ...boss, ...inMap(area, boss) }));
   }
 
   /** Those with ground come first. */
@@ -314,7 +332,7 @@ export class World {
       groups: this.groups(id),
       notes: this.notes(id),
       doors: [],
-      bosses: [],
+      bosses: this.bossesOf(id),
       areas: [],
       recorded: true,
     };

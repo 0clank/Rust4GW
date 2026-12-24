@@ -196,6 +196,7 @@ function listPlaces(map: GameMap) {
     ...list("Doors", map.doors.map((at) => ({ kind: "door", at })), "Each was closed when somebody recorded it. It can be open at another time."),
     ...(map.groups.length === 0 && map.pieces.size > 0 ? [element("h2", "Groups of foes"), element("p", "No foes are stored for this map.")] : []),
     ...list("Groups of foes", map.groups.map((at) => ({ kind: "group", at }))),
+    ...list("Bosses with an elite skill", map.bosses.map((at) => ({ kind: "boss", at }))),
     ...list("NPCs", map.npcs.map((at) => ({ kind: "npc", at }))),
     ...list("Notes", map.notes.map((at) => ({ kind: "note", at }))),
   );
@@ -259,9 +260,14 @@ function factsOf(place: Place): [string, string][] {
     case "boss": {
       const b = place.at;
       return [
-        ["Profession", b.profession],
+        ...(b.profession ? [["Profession", b.profession] as [string, string]] : []),
         ...(b.elite ? [["Elite skill", b.elite] as [string, string]] : []),
-        ["Source", "gw1-database by build-wars. The place is only about right."],
+        ...(b.when.length > 0 || b.hardOnly
+          ? [["Only", [...b.when, ...(b.hardOnly ? ["in hard mode"] : [])].join(", ")] as [string, string]]
+          : []),
+        ...(b.seldom ? [["Seldom", "Does not come each time"] as [string, string]] : []),
+        ...(b.patrols ? [["Moving", "Patrols from there"] as [string, string]] : []),
+        ["Source", "GWToolbox++ and gw1-database. The place is only about right."],
       ];
     }
     case "area": return [];
