@@ -76,6 +76,19 @@ fn bone_fiend(level: u32, death_magic: u32) -> Minion {
         .most(2 + death_magic as usize / 2)
 }
 
+/// As Afflicted do when they die. The numbers of the game are for a rank, and half the level fits the damage that
+/// https://wiki.guildwars.com/wiki/Afflicted_Soul_Explosion has for each level: 90 at 24 and 105 at 28.
+pub fn explodes(fighter: Fighter, level: u8) -> Fighter {
+    const AFFLICTED_SOUL_EXPLOSION: SkillId = SkillId(1176);
+    match skills::numbers(AFFLICTED_SOUL_EXPLOSION) {
+        Some(it) => {
+            let points = skills::at_rank(it.scale, u32::from(level) / 2);
+            fighter.explodes(points, it.area)
+        }
+        None => fighter,
+    }
+}
+
 /// A skill for the simulation, and what of it is not simulated.
 pub struct Read {
     pub skill: SimSkill,
@@ -739,6 +752,19 @@ mod tests {
         assert_has(39, 12, &["range: 1240.0, effect"]);
         let enfeebling_touch = 1079;
         assert_has(enfeebling_touch, 12, &["range: 156.0, effect"]);
+    }
+
+    /// https://wiki.guildwars.com/wiki/Afflicted_Soul_Explosion
+    #[test]
+    fn afflicted_explode_by_their_level() {
+        for (level, points) in [(20, 75), (24, 90), (28, 105)] {
+            let fighter = || Fighter::new(level.into());
+            let expected = fighter().explodes(points, 240.0);
+            assert_eq!(
+                format!("{:?}", explodes(fighter(), level)),
+                format!("{expected:?}")
+            );
+        }
     }
 
     /// Called Shot does nothing that is simulated, but it is an attack.

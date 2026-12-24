@@ -848,6 +848,7 @@ impl World {
             self.worsen_morale(index);
             self.end_maintained(|by, buff| by == id || buff.target == id);
             self.happened(Happened::Died(id));
+            self.explode(index);
             self.reap(index);
             let me = self.units[0].id();
             for stuff in drops {

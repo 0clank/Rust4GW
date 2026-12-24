@@ -316,6 +316,24 @@ impl World {
         self.wake(target);
     }
 
+    /// What some foes do to those around them when they die.
+    pub(super) fn explode(&mut self, index: usize) {
+        let own = &self.units[index];
+        let explodes = own.fighter.as_ref().and_then(|it| it.explodes);
+        let Some((points, range)) = explodes else {
+            return;
+        };
+        let around = To::FoesAround {
+            range,
+            with_target: false,
+            most: None,
+        };
+        let at = own.agent.position;
+        for target in self.those(index, None, at, around) {
+            self.harm(target, index, points as f32, Way::Damage(None));
+        }
+    }
+
     fn log_hurt(&mut self, target: usize, by: usize, points: f32) {
         let unit = &self.units[target];
         let who = match (unit.is_hostile(), unit.spirit.is_some()) {
