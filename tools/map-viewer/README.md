@@ -17,8 +17,8 @@ and the bosses with an elite skill:
 
 - `#cantha` at the end of the address opens Cantha. The others are `#tyria`, `#elona`, `#torment` and `#mists`.
 - A click shows which map is there, its own X and Y for a bot, and buttons that open the map.
-- White ground can be walked on. The faint one is probably out of reach: it is worked out as on a single map, and where
-  nobody is recorded, all but the largest connected part is faint.
+- White ground can be walked on. The faint one is out of reach on all maps with this ground, worked out as on a
+  single map.
 - Bosses come from a list, and their places are only about right. Those in dungeons are missing.
 
 - Drag to move, scroll to zoom. The keys are the arrows, `+`, `-`, `0` for the whole map and Escape.
@@ -32,6 +32,8 @@ and the bosses with an elite skill:
 - A dashed line is the patrol of a group, or the part of it that was seen.
 - Dark red ground is out of reach: the game keeps ground behind the exits that one cannot get to on this map. It is worked
   out from where NPCs and foes stand, and can be hidden under "Ground out of reach". Doors that are closed are not known.
+  Where nobody is recorded, it is worked out from the known exits of the map (`src/portals.json`). If these do not tell which
+  side is the right one, as in missions, only ground behind an exit is red.
 - Blue ground is a level above or below the main one, such as a bridge.
 
 Tests: `npm test`.

@@ -37,8 +37,6 @@ export interface Area extends Point {
   north: number;
   width: number;
   height: number;
-  /** Who stands on one of these maps, by its own X and Y. The marks of a neighbour can lie in this area too */
-  people: (Point & { plane: number })[];
   /** Missing until it is unpacked */
   land?: Landscape;
   /** The pieces that one probably cannot reach */
@@ -67,7 +65,6 @@ export function areaOf(landscape: number, maps: Area["maps"], at: Placed): Area 
     y: north + (at.south + at.north) / 2,
     width: at.east - at.west,
     height: at.north - at.south,
-    people: [],
     beyond: new Set(),
   };
 }
