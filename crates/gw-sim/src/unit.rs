@@ -58,6 +58,9 @@ pub(crate) struct Unit {
     pub fighter: Option<Fighter>,
     pub staying: Vec<Staying>,
     pub spirit: Option<SpiritState>,
+    pub minion: Option<MinionState>,
+    /// Dead, and its corpse can still be used.
+    pub leaves_corpse: bool,
     /// An attack that has begun and not landed yet.
     pub swing: Option<Swing>,
     /// Whom a foe has chosen.
@@ -84,6 +87,11 @@ pub(crate) struct SpiritState {
     /// It came from this one.
     pub skill: SkillId,
     pub until: Duration,
+}
+
+pub(crate) struct MinionState {
+    pub master: AgentId,
+    pub born: Duration,
 }
 
 #[derive(Clone, Copy)]
@@ -189,6 +197,8 @@ impl Unit {
             fighter: None,
             staying: Vec::new(),
             spirit: None,
+            minion: None,
+            leaves_corpse: false,
             swing: None,
             aim: None,
             way: None,
@@ -261,6 +271,7 @@ impl Unit {
             max_energy: energy,
             damage: foe.damage,
             reach: foe.reach,
+            leaves_corpse: foe.leaves_corpse,
             ..Self::new(
                 agent,
                 Role::Foe {
@@ -321,6 +332,24 @@ impl Unit {
         unit.agent.type_map = Agent::TYPES_SPIRIT[0];
         (unit.health, unit.max_health) = (health as f32, health);
         (unit.fighter, unit.spirit) = (Some(fighter), Some(state));
+        unit
+    }
+
+    pub fn minion(
+        id: AgentId,
+        at: Position,
+        state: MinionState,
+        minion: &crate::fight::Minion,
+        health: u32,
+    ) -> Self {
+        let mut unit = Self::npc(id, &Npc::at(at.x, at.y));
+        unit.agent.allegiance = Allegiance::Minion;
+        unit.agent.model = gw_core::ModelId(minion.model);
+        let fighter = Some(minion.fighter.clone());
+        unit.agent.level = level_of(&fighter);
+        (unit.health, unit.max_health) = (health as f32, health);
+        (unit.speed, unit.reach) = (speed_of(&fighter, unit.speed), minion.reach);
+        (unit.fighter, unit.minion) = (fighter, Some(state));
         unit
     }
 

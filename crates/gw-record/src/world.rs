@@ -527,6 +527,16 @@ pub fn builds(home: &Path) -> Answer<Vec<SeenBuild>> {
     party::builds(&db::read(home)?).said()
 }
 
+/// The party of a recording, with the player first, on the map where it fought longest. The database is not needed for it.
+pub fn team(recording: &Path) -> Answer<Vec<SeenBuild>> {
+    let (_, met) = stays(recording)?;
+    let teams = met.into_iter().map(|met| met.party.team());
+    let longest = teams.max_by(|(a, _), (b, _)| a.total_cmp(b));
+    let team = longest.filter(|(fought, _)| *fought > 0.0);
+    let team = team.map(|(_, team)| team);
+    team.ok_or_else(|| at(recording, "nobody fought in it"))
+}
+
 pub fn consumables(home: &Path) -> Answer<Vec<Consumable>> {
     party::consumables(&db::read(home)?).said()
 }

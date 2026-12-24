@@ -6,12 +6,12 @@ use gw_core::{Agent, AgentId, FightMessage, Position, Told, range};
 
 use super::{Happened, THINK, Who, World};
 use crate::fight::{
-    Condition, DamageKind, Deed, Does, Fighter, Gives, Guard, OnlyIf, Pending, SkillKind, Spirit,
-    Stay, Staying, To, When,
+    Against, Condition, DamageKind, Deed, Does, Fighter, Gives, Guard, Minion, OnlyIf, Pending,
+    SkillKind, Spirit, Stay, Staying, To, When,
 };
 use crate::ms;
 use crate::scenario::SimSkill;
-use crate::unit::{Doing, Role, SpiritState, Swing, Unit};
+use crate::unit::{Doing, MinionState, Role, SpiritState, Swing, Unit};
 
 /// Between two attacks of a spirit.
 // Measured in recordings of Sunqua Vale and Panjiang Peninsula
@@ -310,6 +310,7 @@ impl World {
     fn log_hurt(&mut self, target: usize, by: usize, points: f32) {
         let unit = &self.units[target];
         let who = match (unit.is_hostile(), unit.spirit.is_some()) {
+            _ if unit.minion.is_some() => Who::Minion,
             (false, false) => Who::Party,
             (false, true) => Who::Spirit,
             (true, false) => Who::Foe,
@@ -372,7 +373,8 @@ impl World {
         if skill.kind == SkillKind::Attack {
             let more = skill.deeds.iter().filter_map(|deed| match deed.what {
                 Does::StrikeHarder(points)
-                    if self.applies(by, Some(target), deed, &Done::default()) =>
+                    if self.applies(by, Some(target), deed, &Done::default())
+                        && self.suits(index, target, deed) =>
                 {
                     Some(points)
                 }
@@ -431,6 +433,29 @@ impl World {
         }
     }
 
+    /// Whether somebody is one of those that a deed is against.
+    fn suits(&self, own: usize, target: usize, deed: &Deed) -> bool {
+        let (own, unit) = (&self.units[own], &self.units[target]);
+        let has_kind = |kind| unit.staying.iter().any(|it| it.kind == kind);
+        let is = |against: &Against| match *against {
+            Against::Casting => unit.cast.is_some(),
+            Against::Attacking => {
+                matches!(unit.doing, Doing::Attack(_)) && unit.next_hit > self.now
+            }
+            Against::Moving => unit.agent.velocity != (0.0, 0.0),
+            Against::Hexed => has_kind(SkillKind::Hex),
+            Against::Enchanted => unit.is_enchanted(),
+            Against::AnyCondition => unit.staying.iter().any(|it| it.stay.condition.is_some()),
+            Against::Condition(condition) => unit.has(condition),
+            Against::Summoned => unit.spirit.is_some() || unit.minion.is_some(),
+            Against::HealthBelow(percent) => unit.health_part() * 100.0 < percent as f32,
+            Against::HealthAbove(percent) => unit.health_part() * 100.0 > percent as f32,
+            Against::MoreHealth => unit.health > own.health,
+            Against::LessHealth => unit.health < own.health,
+        };
+        deed.against.is_empty() || deed.against.iter().any(is)
+    }
+
     fn nearest_spirit(&self, index: usize) -> Option<usize> {
         let own = &self.units[index];
         let spirits = self.units.iter().enumerate().filter(|(_, unit)| {
@@ -443,10 +468,23 @@ impl World {
 
     fn perform_all(&mut self, by: By, target: Option<usize>, at: Position, deeds: &[Deed]) {
         let mut done = Done::default();
-        for deed in deeds {
+        // As it was before the skill interrupted or removed anything
+        let suited: Vec<Option<Vec<usize>>> = deeds
+            .iter()
+            .map(|deed| {
+                let all = (0..self.units.len()).filter(|&one| self.suits(by.index, one, deed));
+                (!deed.against.is_empty()).then(|| all.collect())
+            })
+            .collect();
+        for (deed, suited) in deeds.iter().zip(suited) {
             if !self.applies(by, target, deed, &done) {
                 continue;
             }
+            let suits = |one: usize| match (&suited, deed.to, target) {
+                (None, ..) => true,
+                (Some(suited), To::Own, Some(target)) => suited.contains(&target),
+                (Some(suited), ..) => suited.contains(&one),
+            };
             match &deed.what {
                 Does::Summon(spirit) => self.summon(by, spirit),
                 Does::Later(time, deeds) => self.pending.push(Pending {
@@ -457,8 +495,16 @@ impl World {
                     deeds: deeds.clone(),
                 }),
                 Does::CallSpirits => self.call_spirits(by.index),
+                Does::Raise(minion) => self.raise(by.index, minion),
+                Does::HealMinions(points) => {
+                    for one in self.minions_of(by.index) {
+                        self.heal(one, *points as f32);
+                    }
+                }
                 _ => {
-                    for one in self.those(by.index, target, at, deed.to) {
+                    let mut those = self.those(by.index, target, at, deed.to);
+                    those.retain(|&one| suits(one));
+                    for one in those {
                         self.perform_one(by, one, &deed.what, &mut done);
                     }
                 }
@@ -585,7 +631,12 @@ impl World {
                 }
             }
             // The attack has counted it, and the others are not for single ones
-            Does::StrikeHarder(_) | Does::Later(..) | Does::Summon(_) | Does::CallSpirits => {}
+            Does::StrikeHarder(_)
+            | Does::Later(..)
+            | Does::Summon(_)
+            | Does::CallSpirits
+            | Does::Raise(_)
+            | Does::HealMinions(_) => {}
         }
     }
 
@@ -733,6 +784,83 @@ impl World {
         }
     }
 
+    /// Living ones, the oldest first.
+    fn minions_of(&self, index: usize) -> Vec<usize> {
+        let me = self.units[index].id();
+        let mine = |unit: &Unit| unit.minion.as_ref().is_some_and(|it| it.master == me);
+        let units = self.units.iter().enumerate();
+        let own = units.filter(|(_, unit)| mine(unit) && unit.is_up());
+        own.map(|(index, _)| index).collect()
+    }
+
+    /// The nearest corpse of a foe that somebody of the party can use.
+    pub(super) fn corpse_for(&self, index: usize) -> Option<usize> {
+        let own = &self.units[index];
+        let corpses = self.units.iter().enumerate().filter(|(_, unit)| {
+            unit.agent.is_dead() && unit.leaves_corpse && unit.distance_to(own) <= range::SPELLCAST
+        });
+        let nearest =
+            corpses.min_by(|(_, a), (_, b)| a.distance_to(own).total_cmp(&b.distance_to(own)));
+        nearest
+            .map(|(index, _)| index)
+            .filter(|_| !own.is_hostile())
+    }
+
+    fn raise(&mut self, index: usize, minion: &Minion) {
+        let Some(corpse) = self.corpse_for(index) else {
+            return;
+        };
+        self.units[corpse].leaves_corpse = false;
+        let mine = self.minions_of(index);
+        let too_many = (mine.len() + 1).saturating_sub(minion.most);
+        for oldest in mine.into_iter().take(too_many) {
+            self.fell(oldest);
+        }
+        let own = &self.units[index];
+        let more = own.fighter.as_ref().map_or(0, |it| it.spirits_stronger);
+        let health = minion.health * (100 + more) / 100;
+        let state = MinionState {
+            master: own.id(),
+            born: self.now,
+        };
+        let (at, plane) = (
+            self.units[corpse].agent.position,
+            self.units[corpse].agent.plane,
+        );
+        let id = self.new_id();
+        let mut unit = Unit::minion(id, at, state, minion, health);
+        unit.agent.plane = plane;
+        self.units.push(unit);
+    }
+
+    /// Whether a hex lets this spell fail, and what comes of it.
+    pub(super) fn fails_spell(&mut self, index: usize, target: usize) -> bool {
+        let is_for_other_side = |world: &Self| world.are_foes(index, target);
+        let gives = |it: &Staying| it.stay.gives.contains(&Gives::SpellFails);
+        let hex = self.units[index].staying.iter().position(gives);
+        let Some(hex) = hex.filter(|_| is_for_other_side(self)) else {
+            return false;
+        };
+        let staying = self.units[index].staying.remove(hex);
+        self.units[index].show_staying();
+        let by = By {
+            index: self.find(staying.by).unwrap_or(index),
+            cause: (staying.skill, staying.kind),
+        };
+        let at = self.units[index].agent.position;
+        for (when, deed) in &staying.stay.on {
+            if *when == When::SpellFailed {
+                self.perform_all(by, Some(index), at, std::slice::from_ref(deed));
+            }
+        }
+        true
+    }
+
+    /// Hexes that wait for a skill to be used.
+    pub(super) fn after_skill(&mut self, index: usize) {
+        self.react(index, index, When::UsesSkill);
+    }
+
     fn act_as_spirit(&mut self, index: usize) {
         let now = self.now;
         let unit = &self.units[index];
@@ -801,14 +929,20 @@ impl World {
             });
             it.stay.condition.map_or(0.0, Condition::pips) + gives.sum::<f32>()
         });
-        let pips = own_pips + pips.sum::<f32>();
+        // One arrow more every 20 seconds. https://wiki.guildwars.com/wiki/Minion
+        let ages = unit.minion.as_ref().map_or(0.0, |it| {
+            1.0 + ((now - it.born).as_secs_f32() / 20.0).floor()
+        });
+        let pips = own_pips + pips.sum::<f32>() - ages;
         if pips < 0.0 {
             unit.hurt_at = Some(now);
         }
         // Another arrow every 2 seconds without being hurt, up to 7. https://wiki.guildwars.com/wiki/Health_regeneration
         let rested = unit.hurt_at.map_or(ms(60_000), |at| now - at);
         let rest = match unit.spirit {
-            None if rested >= calm => (1.0 + (rested - calm).as_secs_f32() / 2.0).floor().min(7.0),
+            None if rested >= calm && unit.minion.is_none() => {
+                (1.0 + (rested - calm).as_secs_f32() / 2.0).floor().min(7.0)
+            }
             _ => 0.0,
         };
         let pips = (pips + rest).clamp(-MOST_PIPS, MOST_PIPS);
@@ -855,9 +989,10 @@ impl Unit {
         self.is_foe() || self.spirit.is_some() && self.agent.allegiance == gw_core::Allegiance::Foe
     }
 
-    /// Of the party, a foe or a spirit, and alive.
+    /// Of the party, a foe, a spirit or a minion, and alive.
     pub fn can_be_hurt(&self) -> bool {
-        self.is_up() && (self.is_party() || self.is_foe() || self.spirit.is_some())
+        let others = self.spirit.is_some() || self.minion.is_some();
+        self.is_up() && (self.is_party() || self.is_foe() || others)
     }
 
     fn is_enchanted(&self) -> bool {

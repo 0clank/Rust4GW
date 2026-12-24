@@ -311,6 +311,34 @@ impl Party {
         }
     }
 
+    /// What everybody played last, the player first and the heroes in their order, and how many seconds they fought.
+    pub fn team(mut self) -> (f64, Vec<SeenBuild>) {
+        self.count_uses(None);
+        let mut longest: f64 = 0.0;
+        let team = self.members.values().map(|member| {
+            let (is_hero, profession, secondary, skills) = member.bar.clone();
+            let empty = Build::default();
+            let build = self.builds.get(&member.bar).unwrap_or(&empty);
+            longest = longest.max(seconds(build.fight));
+            let ranks = build.ranks.iter();
+            let most = build.max_health.iter().max_by_key(|(_, count)| **count);
+            SeenBuild {
+                is_hero,
+                profession,
+                secondary,
+                skills,
+                fight_seconds: seconds(build.fight),
+                ranks: ranks
+                    .map(|(name, (_, highest))| (name.clone(), *highest))
+                    .collect(),
+                max_health: most.map(|(health, _)| *health),
+                used: build.skills.iter().map(|(id, it)| (*id, it.0)).collect(),
+            }
+        });
+        let team = team.collect();
+        (longest, team)
+    }
+
     /// Whether something is new. A stay that is in already is not added again.
     pub fn add(mut self, db: &Connection, map: u32, name: Option<&str>, visit: &str) -> Sql<bool> {
         self.count_uses(None);

@@ -1386,6 +1386,34 @@ fn the_uses_of_a_skill_are_counted_for_the_time_of_the_fights() {
     assert!(!home.sql("SELECT * FROM seen_build").contains("A Hero"));
 }
 
+/// The party of a recording can be played without adding it to the database.
+#[test]
+fn the_team_of_a_recording_is_known_only_if_it_fought() {
+    let home = Home::new("team");
+    let quiet = PARTY.to_owned() + &casts(1000, 2, 39, "Energy Surge");
+    let fight = quiet.clone()
+        + &hit(2000, 9, 1, "damage", -0.1)
+        + &casts(3000, 2, 39, "Energy Surge")
+        + &hit(7000, 9, 1, "damage", -0.1)
+        + &hit(12000, 9, 1, "damage", -0.1);
+    home.add(1, &quiet);
+    home.add(2, &fight);
+    assert!(world::team(&home.path(1)).is_err());
+    let team = world::team(&home.path(2)).unwrap();
+    let who: Vec<_> = team
+        .iter()
+        .map(|it| (it.is_hero, it.profession.as_deref(), it.fight_seconds))
+        .collect();
+    assert_eq!(
+        who,
+        [
+            (false, Some("ritualist"), 10.0),
+            (true, Some("mesmer"), 10.0)
+        ]
+    );
+    assert_eq!(team[1].used.get(&39), Some(&1));
+}
+
 #[test]
 fn speeds_and_ranks_are_kept_with_what_changes_them() {
     let home = Home::new("party-speed");

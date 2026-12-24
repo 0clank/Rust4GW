@@ -845,6 +845,7 @@ pub struct Foe {
     /// The next point comes first.
     pub(crate) patrol: VecDeque<Position>,
     pub(crate) patrol_speed: f32,
+    pub(crate) leaves_corpse: bool,
 }
 
 impl Foe {
@@ -871,6 +872,7 @@ impl Foe {
             skills: Vec::new(),
             patrol: VecDeque::new(),
             patrol_speed: WALKING_SPEED,
+            leaves_corpse: true,
         }
     }
 
@@ -933,6 +935,12 @@ impl Foe {
     /// Notices the party this close.
     pub fn notices(mut self, range: f32) -> Self {
         self.notices = range;
+        self
+    }
+
+    /// No minion can be made of it.
+    pub fn no_corpse(mut self) -> Self {
+        self.leaves_corpse = false;
         self
     }
 

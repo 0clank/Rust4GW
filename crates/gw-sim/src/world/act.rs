@@ -36,6 +36,8 @@ const HERO_RANGE: f32 = range::WIDE_PLAYER_AGGRO;
 /// Heroes that guard the player stop fighting when it is further away, and follow it. In recordings of four maps they used a skill
 /// every 5 seconds up to here, and hardly any from further away.
 const GUARDED: f32 = 1_300.0;
+/// A minion without a foe stays this close to its master. Made up.
+const MINION_FOLLOWS: f32 = 200.0;
 
 impl World {
     /// Heroes and foes decide what to do next.
@@ -63,6 +65,7 @@ impl World {
                         unit.doing = Doing::Walk(to);
                     }
                 }
+                _ if unit.minion.is_some() => self.minion_decision(index),
                 _ => {}
             }
             self.recover(index);
@@ -70,9 +73,10 @@ impl World {
     }
 
     fn wake_foes(&mut self) {
-        let party_at: Vec<Position> = self.units[..self.party_size()]
+        let party_at: Vec<Position> = self
+            .units
             .iter()
-            .filter(|unit| unit.is_up())
+            .filter(|unit| unit.is_up() && (unit.is_party() || unit.minion.is_some()))
             .map(|unit| unit.agent.position)
             .collect();
         for index in 0..self.units.len() {
@@ -108,6 +112,46 @@ impl World {
                 unit.agent.animation += 1;
             }
         }
+    }
+
+    /// Attacks the same foe until it is dead, then the one its master attacks or the nearest one, and else follows its master.
+    // https://wiki.guildwars.com/wiki/Minion
+    fn minion_decision(&mut self, index: usize) {
+        let unit = &self.units[index];
+        let Some(state) = &unit.minion else {
+            return;
+        };
+        let Some(master) = self.find(state.master).filter(|it| self.units[*it].is_up()) else {
+            // In the game it would turn against everybody
+            self.fell(index);
+            return;
+        };
+        let is_close =
+            |foe: &Unit, far: f32| foe.is_foe() && foe.is_up() && foe.distance_to(unit) <= far;
+        let same = match unit.doing {
+            Doing::Attack(id) => Some(id),
+            _ => None,
+        };
+        let of_master = match self.units[master].doing {
+            Doing::Attack(id) => Some(id),
+            _ => None,
+        };
+        let known = [same, of_master].into_iter().flatten().find(|id| {
+            let foe = self.find(*id);
+            foe.is_some_and(|foe| is_close(&self.units[foe], range::SPIRIT))
+        });
+        let target = known.or_else(|| {
+            self.nearest_to(index, |foe| is_close(foe, range::EARSHOT))
+                .map(|(_, id, _)| id)
+        });
+        let doing = match target {
+            Some(id) => Doing::Attack(id),
+            None if self.units[master].distance_to(unit) > MINION_FOLLOWS => {
+                Doing::Walk(self.units[master].agent.position)
+            }
+            None => Doing::Nothing,
+        };
+        self.units[index].doing = doing;
     }
 
     /// What a foe does as long as it has not noticed the party.
@@ -447,6 +491,11 @@ impl World {
         unit.free_at = now + slot.skill.data.aftercast;
         let used = slot.skill.clone();
         let (skill, effect) = (used.data.id, used.effect);
+        let fails = used.kind.is_spell()
+            && self
+                .find(cast.target)
+                .is_some_and(|target| self.fails_spell(index, target));
+        let unit = &mut self.units[index];
         // Unless it was told to do something else in the meantime
         if unit.doing == Doing::Use(cast.slot, cast.target) {
             unit.doing = match effect {
@@ -464,6 +513,10 @@ impl World {
             target: cast.target,
         });
 
+        if fails {
+            return;
+        }
+        self.after_skill(index);
         if let Some(time) = used.lasts {
             self.affect(index, skill, time);
         }
@@ -804,9 +857,9 @@ impl World {
                 self.drop_stuff(at, bundle, None);
             }
         }
-        // Spirits leave nothing behind
+        // Spirits and minions leave nothing behind
         self.units
-            .retain(|unit| unit.spirit.is_none() || !unit.agent.is_dead());
+            .retain(|unit| unit.spirit.is_none() && unit.minion.is_none() || !unit.agent.is_dead());
         self.units
             .retain(|unit| unit.is_party() || unit.fell_at.is_none_or(|at| now - at < CORPSE_TIME));
         if self.target.is_some_and(|id| self.find(id).is_none()) {

@@ -5,7 +5,7 @@ mod effects;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use gw_api::travel::Districts;
@@ -15,7 +15,9 @@ use gw_core::{
 };
 use gw_data::connections;
 use gw_json::{Choices, JsonBot, read_file};
-use gw_record::world::{self, Consumable, Counts, Kind, KnownKind, Numbers, SeenBuild, Skill};
+use gw_record::world::{
+    self, Amount, Consumable, Counts, Kind, KnownKind, Numbers, SeenBuild, Skill,
+};
 use gw_sim::fight::{DamageKind, Fighter};
 use gw_sim::{Character, Foe, Ground, Happened, Map, Scenario, SimSkill, Terrain, Who, skills};
 
@@ -63,6 +65,8 @@ pub struct Options {
     map: String,
     runs: u64,
     seed: u64,
+    /// A recording whose party plays.
+    team: Option<PathBuf>,
 }
 
 impl Options {
@@ -71,8 +75,13 @@ impl Options {
             map: arguments.next()?,
             runs: 1,
             seed: 0,
+            team: None,
         };
         while let Some(argument) = arguments.next() {
+            if argument == "--team" {
+                options.team = Some(arguments.next()?.into());
+                continue;
+            }
             let number = arguments.next()?.parse().ok()?;
             match argument.as_str() {
                 "--runs" if number > 0 => options.runs = number,
@@ -88,7 +97,8 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
     let id = crate::way::map(&options.map)?;
     let mut loader = Loader::new(home)?;
     let map = loader.map(id)?;
-    let party = loader.party()?;
+    let party = loader.party(options.team.as_deref())?;
+    let size = 1 + party.1.len() as u32;
     let file = read_file(&home.join(BOT), SystemTime::now()).map_err(|it| format!("{it:?}"))?;
 
     let play = |seed: u64| -> Answer<(Run, Option<String>)> {
@@ -102,7 +112,7 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         sim.world(|world| world.after(LONGEST, |world| world.close_client()));
         let session = Session::new(&sim, Control::new(), 1, |_| {});
         let ended = bot.run(&session);
-        let mut run = Run::read(&sim.log());
+        let mut run = Run::read(&sim.log(), size);
         let left = sim.world(|world| world.foes());
         run.left = left.iter().filter(|foe| !foe.is_dead()).count() as u32;
         Ok((run, ended.err().map(|error| error.to_string())))
@@ -136,7 +146,7 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
     if let Some(last) = runs.last() {
         for (by, points) in &last.dealt {
             let who = match by {
-                0 => "spirits".to_owned(),
+                0 => "spirits and minions".to_owned(),
                 1 => "the player".to_owned(),
                 hero => format!("hero {}", hero - 1),
             };
@@ -169,6 +179,7 @@ struct Run {
     in_fights: Duration,
     party_lost: f32,
     spirits_lost: f32,
+    minions_lost: f32,
     party_died: f32,
     foes_died: u32,
     left: u32,
@@ -179,7 +190,9 @@ struct Run {
 }
 
 impl Run {
-    fn read(log: &[gw_sim::Entry]) -> Self {
+    /// The party has the first numbers, up to `size`.
+    fn read(log: &[gw_sim::Entry], size: u32) -> Self {
+        let is_of_party = |id: AgentId| id.0 <= size;
         let mut run = Self::default();
         let (mut party, mut foes) = (BTreeSet::new(), BTreeSet::new());
         let mut fight: Option<(Duration, Duration)> = None;
@@ -201,6 +214,7 @@ impl Run {
                     match who {
                         Who::Party => run.party_lost += points,
                         Who::Spirit => run.spirits_lost += points,
+                        Who::Minion => run.minions_lost += points,
                         Who::Foe => {
                             let by = if is_of_party(*by) { by.0 } else { 0 };
                             *run.dealt.entry(by).or_default() += points;
@@ -247,6 +261,7 @@ impl Run {
             in_fights: runs.iter().map(|run| run.in_fights).sum::<Duration>() / count,
             party_lost: runs.iter().map(|run| run.party_lost).sum::<f32>() / count as f32,
             spirits_lost: runs.iter().map(|run| run.spirits_lost).sum::<f32>() / count as f32,
+            minions_lost: runs.iter().map(|run| run.minions_lost).sum::<f32>() / count as f32,
             party_died: runs.iter().map(|run| run.party_died).sum::<f32>() / count as f32,
             foes_died: mean(|run| run.foes_died),
             left: mean(|run| run.left),
@@ -256,22 +271,18 @@ impl Run {
     }
 }
 
-/// The player and the heroes come first.
-fn is_of_party(id: AgentId) -> bool {
-    id.0 <= 1 + HEROES as u32
-}
-
 impl std::fmt::Display for Run {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             out,
-            "{} foes killed, {} left, {} fights in {} s, the party lost {:.0} health, its spirits {:.0}, {} of the party died",
+            "{} foes killed, {} left, {} fights in {} s, the party lost {:.0} health, its spirits {:.0}, its minions {:.0}, {} of the party died",
             self.foes_died,
             self.left,
             self.fights,
             self.in_fights.as_secs(),
             self.party_lost,
             self.spirits_lost,
+            self.minions_lost,
             self.party_died
         )
     }
@@ -492,6 +503,9 @@ impl<'a> Loader<'a> {
         if is_boss {
             foe = foe.boss();
         }
+        if known.as_ref().is_some_and(|it| it.fleshy == Some(false)) {
+            foe = foe.no_corpse();
+        }
         if let Some(profession) = profession {
             foe = foe.profession(profession);
         }
@@ -559,9 +573,12 @@ impl<'a> Loader<'a> {
         }))
     }
 
-    /// The player and the heroes, with the builds that were seen most in the recordings.
-    fn party(&mut self) -> Answer<(Character, Vec<(HeroId, Character)>)> {
-        let builds = world::builds(self.home)?;
+    /// The player and the heroes of a recording, or without one those with the builds that were seen most in all recordings.
+    fn party(&mut self, team: Option<&Path>) -> Answer<(Character, Vec<(HeroId, Character)>)> {
+        let (builds, heroes) = match team {
+            Some(recording) => (world::team(recording)?, usize::MAX),
+            None => (world::builds(self.home)?, HEROES),
+        };
         let consumables = world::consumables(self.home)?;
         let consumables: Vec<_> = consumables
             .into_iter()
@@ -569,7 +586,7 @@ impl<'a> Loader<'a> {
             .collect();
         let player = builds.iter().find(|build| !build.is_hero);
         let player = player.ok_or("no party was recorded yet")?;
-        let heroes = builds.iter().filter(|build| build.is_hero).take(HEROES);
+        let heroes = builds.iter().filter(|build| build.is_hero).take(heroes);
         let mut party = Vec::new();
         for (number, build) in heroes.enumerate() {
             let hero = self.character(build, &consumables)?;
@@ -579,8 +596,37 @@ impl<'a> Loader<'a> {
         Ok((self.character(player, &consumables)?, party))
     }
 
+    /// Some enchantments, such as Masochism, raise attributes as long as they are kept up, and heroes always do that.
+    fn with_more_ranks(&self, build: &SeenBuild) -> SeenBuild {
+        let mut build = build.clone();
+        let used = build.skills.iter().filter(|id| !is_seldom(&build, id));
+        let used: Vec<_> = used.filter_map(|id| self.skills.get(id)).collect();
+        for skill in used {
+            let kept_up = skill.does.iter().filter(|it| {
+                it.what == "ranks"
+                    && !it.less
+                    && it.lasts.is_some()
+                    && it.only_if.is_none()
+                    && it.to.as_deref() == Some("self")
+            });
+            for effect in kept_up {
+                let Some(Amount::Number(more)) = effect.amount else {
+                    continue;
+                };
+                let names = effect.of.iter().flat_map(|of| of.split(" and "));
+                for name in names {
+                    if let Some(rank) = build.ranks.get_mut(name) {
+                        *rank += more as u32;
+                    }
+                }
+            }
+        }
+        build
+    }
+
     fn character(&mut self, build: &SeenBuild, consumables: &[Consumable]) -> Answer<Character> {
         self.learn(&build.skills)?;
+        let build = &self.with_more_ranks(build);
         let own = |what: &str| {
             let used = consumables
                 .iter()
@@ -634,16 +680,19 @@ impl<'a> Loader<'a> {
                 continue;
             };
             let known = &self.skills[id];
-            let used = build.used.get(id).copied().unwrap_or(0);
-            let is_seldom = f64::from(used) * SELDOM < build.fight_seconds;
             let is_revival = known.does.iter().any(|it| it.what == "resurrect");
             // Out of the bar, and not only switched off: the bot switches skills on
-            if !(build.is_hero && is_seldom && !is_revival) {
+            if !(build.is_hero && is_seldom(build, id) && !is_revival) {
                 character = character.skill(skill);
             }
         }
         Ok(character)
     }
+}
+
+fn is_seldom(build: &SeenBuild, skill: &u32) -> bool {
+    let used = build.used.get(skill).copied().unwrap_or(0);
+    f64::from(used) * SELDOM < build.fight_seconds
 }
 
 fn most_frequent(counts: &Counts) -> Option<f32> {
@@ -791,7 +840,7 @@ mod tests {
         let mut loader = Loader::new(&home).unwrap();
         let place = loader.map(MapId(238)).unwrap();
         assert!(place.foes.len() >= 130, "{}", place.foes.len());
-        let (_, heroes) = loader.party().unwrap();
+        let (_, heroes) = loader.party(None).unwrap();
         assert_eq!(heroes.len(), HEROES);
         assert!(loader.map(MapId(9_999)).is_err());
     }
@@ -881,7 +930,7 @@ mod tests {
             },
             hurt(30, 7, Who::Spirit),
         ];
-        let run = Run::read(&log);
+        let run = Run::read(&log, 4);
         assert_eq!((run.fights, run.in_fights.as_secs()), (2, 8 + 3));
         assert_eq!((run.party_lost, run.spirits_lost), (10.0, 10.0));
         assert_eq!((run.foes_died, run.party_died), (1, 0.0));
@@ -893,6 +942,10 @@ mod tests {
         let read = |text: &str| Options::read(text.split(' ').map(str::to_owned));
         let options = read("238 --runs 5 --seed 7").unwrap();
         assert_eq!((options.runs, options.seed), (5, 7));
+        let options = read("196 --team logs/a.jsonl --runs 2").unwrap();
+        assert_eq!(options.team, Some(PathBuf::from("logs/a.jsonl")));
+        assert_eq!(options.runs, 2);
+        assert!(read("238 --team").is_none());
         assert!(read("238 --runs 0").is_none());
         assert!(read("238 --run 5").is_none());
         assert!(read("238 --runs").is_none());

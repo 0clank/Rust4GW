@@ -6,7 +6,8 @@ use gw_core::{SkillId, range};
 use gw_record::world::{Amount, Effect, Skill};
 use gw_sim::SimSkill;
 use gw_sim::fight::{
-    Aim, Condition, DamageKind, Deed, Does, Gives, Guard, OnlyIf, SkillKind, Spirit, Stay, To, When,
+    Against, Aim, Condition, DamageKind, Deed, Does, Fighter, Gives, Guard, Minion, OnlyIf,
+    SkillKind, Spirit, Stay, To, When,
 };
 use gw_sim::skills;
 
@@ -44,6 +45,37 @@ const PROJECTILES: [&str; 23] = [
     "Water Trident",
 ];
 
+/// Lowest and highest damage of a bone fiend by its level. https://wiki.guildwars.com/wiki/Bone_Fiend
+const DAMAGE_OF_FIENDS: [(f32, f32, f32); 5] = [
+    (1.0, 1.0, 1.0),
+    (5.0, 3.0, 9.0),
+    (10.0, 8.0, 22.0),
+    (15.0, 13.0, 36.0),
+    (23.0, 23.0, 69.0),
+];
+const DEATH_MAGIC: &str = "Death Magic";
+
+/// The one minion of which the wiki has all numbers. https://wiki.guildwars.com/wiki/Bone_Fiend
+fn bone_fiend(level: u32, death_magic: u32) -> Minion {
+    let at = level as f32;
+    let steps = || DAMAGE_OF_FIENDS.iter().zip(&DAMAGE_OF_FIENDS[1..]);
+    let step = steps().find(|(_, to)| at <= to.0).or(steps().next_back());
+    let damage = step.map_or((0.0, 0.0), |(from, to)| {
+        let part = (at - from.0) / (to.0 - from.0);
+        let between = |low: f32, high: f32| low + (high - low) * part;
+        (between(from.1, to.1), between(from.2, to.2))
+    });
+    let damage = (damage.0.round() as u32, damage.1.round() as u32);
+    // Faster by itself already: one attack every 1.86 s
+    let fighter = Fighter::new(level)
+        .armor((2.84 * at + 3.1).round() as i32)
+        .weapon(damage, DamageKind::Physical, Duration::from_millis(1_860));
+    // https://wiki.guildwars.com/wiki/Minion: two, and one more for each two ranks
+    Minion::new(fighter, 20 * level + 80, range::LONGBOW / 2.0)
+        .model(2281)
+        .most(2 + death_magic as usize / 2)
+}
+
 /// A skill for the simulation, and what of it is not simulated.
 pub struct Read {
     pub skill: SimSkill,
@@ -66,6 +98,7 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
     let mut reader = Reader {
         skill,
         rank,
+        death_magic: rank_of(DEATH_MAGIC),
         // https://wiki.guildwars.com/wiki/Primary_attribute: 3.2 for each rank, rounded down
         favor: rank_of(DIVINE_FAVOR) * 16 / 5,
         longer: match kind {
@@ -141,6 +174,7 @@ fn describe(effect: &Effect) -> String {
 struct Reader<'a> {
     skill: &'a Skill,
     rank: u32,
+    death_magic: u32,
     /// What Divine Favor adds to the healing of a spell of a monk.
     favor: u32,
     /// How much longer than usual everything stays.
@@ -250,6 +284,22 @@ impl Reader<'_> {
     /// `None` if it cannot be simulated.
     fn effect(&mut self, effect: &Effect) -> Option<()> {
         let what = effect.what.as_str();
+        if what == "summon" && effect.of.as_deref() == Some("bone fiend") {
+            let level = self.number(&effect.level)? as u32;
+            let minion = bone_fiend(level, self.death_magic);
+            self.deeds.push(Deed::new(Does::Raise(minion), To::Own));
+            return Some(());
+        }
+        let raises = |deed: &Deed| matches!(deed.what, Does::Raise(_));
+        if effect.text.as_deref() == Some("exploits a fresh corpse") {
+            return self.deeds.iter().any(raises).then_some(());
+        }
+        if what == "heal" && effect.to.as_deref() == Some("minions") {
+            let points = self.points(effect)?;
+            self.deeds
+                .push(Deed::new(Does::HealMinions(points), To::Own));
+            return Some(());
+        }
         if what == "summon" {
             let mut spirit = Spirit::new(
                 self.number(&effect.level)? as u32,
@@ -275,6 +325,15 @@ impl Reader<'_> {
         let only_if = self.only_if(effect)?;
         match what {
             "ends" => return self.ends(effect),
+            "fail" if effect.on.as_deref() == Some("next spell on your ally") => {
+                let stay = self.stay(To::Target, self.lasts(effect)?);
+                *stay = stay.clone().gives(Gives::SpellFails);
+                return Some(());
+            }
+            // The effect before it has put the hex on all of them
+            "other" if effect.text.as_deref() == Some("foes near the target are hexed too") => {
+                return (!self.stays.is_empty()).then_some(());
+            }
             "cheaper_skills" => {
                 let stay = self.stay(To::Own, self.lasts(effect)?);
                 *stay = stay.clone().gives(Gives::EasyRituals);
@@ -292,6 +351,9 @@ impl Reader<'_> {
             && let Some(lasts) = self.lasts(effect)
             && effect.on.is_none()
         {
+            if !effect.against.is_empty() {
+                return None;
+            }
             let stay = self.stay(self.to(effect)?, lasts);
             *stay = stay.clone().gives(gives);
             return (only_if == OnlyIf::Always).then_some(());
@@ -299,11 +361,35 @@ impl Reader<'_> {
         if what == "damage_percent" && effect.against == ["enchanted"] {
             return self.other_damage_if_enchanted(self.number(&effect.amount)?);
         }
+        let against: Option<Vec<_>> = effect.against.iter().map(|it| against(it)).collect();
+        let against = against?;
+        if !against.is_empty() && !matches!(effect.on.as_deref(), None | Some("hit")) {
+            return None;
+        }
         let does = self.does(effect)?;
         let to = self.to(effect)?;
         match effect.on.as_deref() {
-            None | Some("hit") => self.deeds.push(Deed::new(does, to).only_if(only_if)),
+            None | Some("hit") => {
+                let deed = Deed::new(does, to).only_if(only_if);
+                self.deeds.push(deed.against(against));
+            }
             Some("attack") => self.when(effect, To::Target, When::Attacks, does, To::Target)?,
+            Some("that spell failing") => {
+                // The one with the hex gets its own damage
+                let to = match to {
+                    To::FoesAround { range, most, .. } => To::FoesAround {
+                        range,
+                        most,
+                        with_target: false,
+                    },
+                    to => to,
+                };
+                self.when(effect, To::Target, When::SpellFailed, does, to)?;
+            }
+            // Around whoever used it, and it is not on others alone
+            Some("a hexed foe successfully uses a skill") => {
+                self.when(effect, to, When::UsesSkill, does, to)?;
+            }
             Some("struck by a spirit's attack") => {
                 self.when(effect, to, When::StruckBySpirit, does, To::Target)?;
             }
@@ -492,6 +578,33 @@ impl Reader<'_> {
     }
 }
 
+/// `None` for what is not simulated, such as lying on the ground.
+fn against(name: &str) -> Option<Against> {
+    Some(match name {
+        "casting" | "using a skill" => Against::Casting,
+        "attacking" => Against::Attacking,
+        "moving" => Against::Moving,
+        "hexed" => Against::Hexed,
+        "enchanted" => Against::Enchanted,
+        "any condition" => Against::AnyCondition,
+        "summoned" => Against::Summoned,
+        "below 50% health" => Against::HealthBelow(50),
+        "above 50% health" => Against::HealthAbove(50),
+        "above 90% health" => Against::HealthAbove(90),
+        "more health than you" => Against::MoreHealth,
+        "less health than you" => Against::LessHealth,
+        "weakness" => Against::Condition(Condition::Weakness),
+        "bleeding" => Against::Condition(Condition::Bleeding),
+        "blind" => Against::Condition(Condition::Blind),
+        "burning" => Against::Condition(Condition::Burning),
+        "cracked armor" => Against::Condition(Condition::CrackedArmor),
+        "crippled" => Against::Condition(Condition::Crippled),
+        "deep wound" => Against::Condition(Condition::DeepWound),
+        "poisoned" => Against::Condition(Condition::Poison),
+        _ => return None,
+    })
+}
+
 fn damage_kind(name: &str) -> DamageKind {
     match name {
         "cold" => DamageKind::Cold,
@@ -624,5 +737,43 @@ mod tests {
     #[test]
     fn an_attack_skill_always_strikes() {
         assert_has(403, 12, &["StrikeHarder(0)", "Attack"]);
+    }
+
+    /// At Domination Magic 12: Spiritual Pain has 63 for the target, and 105 only for spirits and minions around it. Cry of
+    /// Frustration does nothing at all to a foe that uses no skill, nor to those around it.
+    #[test]
+    fn some_damage_is_only_against_some() {
+        let pain = [
+            "Damage(63, None), to: Target, only_if: Always, against: []",
+            "Damage(105, None), to: FoesAround { range: 312.0, with_target: true, most: None }, only_if: Always, against: [Summoned]",
+        ];
+        assert_has(1336, 12, &pain);
+        let cry = [
+            "Interrupt { only_spells: false }, to: Target, only_if: Always, against: [Casting]",
+            "Damage(63, None), to: Target, only_if: Always, against: [Casting]",
+            "with_target: false, most: None }, only_if: Interrupted",
+        ];
+        assert_has(57, 12, &cry);
+    }
+
+    /// Mistrust takes 66 from the target and 50 from those nearby when a spell fails. Panic is on all nearby.
+    #[test]
+    fn some_hexes_wait_for_spells_and_skills() {
+        let mistrust = [
+            "gives: [SpellFails]",
+            "(SpellFailed, Deed { what: Damage(66, None), to: Target",
+            "(SpellFailed, Deed { what: Damage(50, None), to: FoesAround { range: 240.0, with_target: false",
+        ];
+        assert_has(979, 12, &mistrust);
+        let panic = deeds(52, 12);
+        assert!(panic.contains("UsesSkill, Deed { what: Interrupt { only_spells: false }"));
+        let on_all = "times: None }), to: FoesAround { range: 240.0, with_target: true";
+        assert!(panic.contains(on_all), "{panic}");
+    }
+
+    /// Death Magic 12 raises level 14: 20 x 14 + 80 health, 2.84 x 14 + 3.1 armor, and 2 + 12 / 2 can be there.
+    #[test]
+    fn a_bone_fiend_has_the_numbers_of_the_wiki() {
+        assert_has(84, 12, &["level: 14, armor: 43", "health: 360", "most: 8"]);
     }
 }

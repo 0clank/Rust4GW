@@ -245,18 +245,49 @@ pub struct Deed {
     pub what: Does,
     pub to: To,
     pub only_if: OnlyIf,
+    /// Only for those who are one of these when the skill arrives. What whoever does it gets goes by the target instead.
+    pub against: Vec<Against>,
 }
 
 impl Deed {
     pub fn new(what: Does, to: To) -> Self {
-        let only_if = OnlyIf::Always;
-        Self { what, to, only_if }
+        Self {
+            what,
+            to,
+            only_if: OnlyIf::Always,
+            against: Vec::new(),
+        }
     }
 
     pub fn only_if(mut self, only_if: OnlyIf) -> Self {
         self.only_if = only_if;
         self
     }
+
+    pub fn against(mut self, against: impl IntoIterator<Item = Against>) -> Self {
+        self.against.extend(against);
+        self
+    }
+}
+
+/// What somebody has to be or do.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Against {
+    Casting,
+    Attacking,
+    Moving,
+    Hexed,
+    Enchanted,
+    AnyCondition,
+    Condition(Condition),
+    /// A spirit or a minion.
+    Summoned,
+    /// Percent of its health.
+    HealthBelow(u32),
+    HealthAbove(u32),
+    /// Than whoever does it.
+    MoreHealth,
+    LessHealth,
 }
 
 #[derive(Clone, Debug)]
@@ -288,6 +319,10 @@ pub enum Does {
     /// This happens at the same place, later.
     Later(Duration, Vec<Deed>),
     Summon(Spirit),
+    /// Takes the nearest corpse of a foe for it. Only the party can.
+    Raise(Minion),
+    /// Whoever does it: all own minions get the health.
+    HealMinions(u32),
     /// All own spirits come here.
     CallSpirits,
     /// Comes back with this health of whoever does it, and with this percent of its energy.
@@ -415,6 +450,8 @@ pub enum Gives {
     StrikeTwice(u32),
     /// Binding rituals cost 15 less but at least 5, and can be used again at once.
     EasyRituals,
+    /// Its next spell on somebody of the other side fails.
+    SpellFails,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -426,6 +463,10 @@ pub enum When {
     /// Somebody attacks it.
     Struck,
     StruckBySpirit,
+    /// It has used a skill, and nothing stopped it.
+    UsesSkill,
+    /// Its spell failed because of this.
+    SpellFailed,
     Ends,
 }
 
@@ -526,6 +567,42 @@ impl Spirit {
     // Worked out from three kinds in recordings: 492 at level 15 with Spawning Power 16, 459 at 14 with 16, 395 at 13 with 13
     pub(crate) fn health(&self, more_percent: u32) -> u32 {
         20 * self.level * (100 + more_percent) / 100
+    }
+}
+
+/// Follows whoever made it, attacks foes that come near, and loses health faster and faster.
+// https://wiki.guildwars.com/wiki/Minion
+#[derive(Clone, Debug)]
+pub struct Minion {
+    pub(crate) model: u32,
+    pub(crate) fighter: Fighter,
+    pub(crate) health: u32,
+    pub(crate) reach: f32,
+    pub(crate) most: usize,
+}
+
+impl Minion {
+    /// With a health to which Spawning Power still adds, and how far its attacks reach.
+    pub fn new(fighter: Fighter, health: u32, reach: f32) -> Self {
+        Self {
+            model: 0,
+            fighter,
+            health,
+            reach,
+            most: 2,
+        }
+    }
+
+    /// Its number in the game.
+    pub fn model(mut self, model: u32) -> Self {
+        self.model = model;
+        self
+    }
+
+    /// So many can be there at once. The oldest one dies for another one.
+    pub fn most(mut self, count: usize) -> Self {
+        self.most = count;
+        self
     }
 }
 
