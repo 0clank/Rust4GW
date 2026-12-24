@@ -22,10 +22,13 @@ const GROUND = [
   void main() { gl_Position = place(at, 0.0); seen = look; }`,
   `#version 300 es
   precision mediump float;
-  uniform vec3 ground, upper;
+  uniform vec3 ground, upper, beyond;
   in vec2 seen;
   out vec4 color;
-  void main() { color = vec4(min(vec3(1.0), mix(ground, upper, seen.y) * seen.x), 1.0); }`,
+  void main() {
+    vec3 own = seen.y < 0.5 ? ground : seen.y < 1.5 ? upper : beyond;
+    color = vec4(min(vec3(1.0), own * seen.x), 1.0);
+  }`,
 ];
 
 const EDGES = [
@@ -52,12 +55,11 @@ export class Scene {
   private readonly groundShape: WebGLVertexArrayObject;
   private readonly edgeShape: WebGLVertexArrayObject;
   private readonly buffers: [WebGLBuffer, WebGLBuffer];
-  private corners = 0;
-  private ends = 0;
+  private relief: Relief | undefined;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
-    private readonly colors: { solid: string; ground: string; upper: string; edge: string },
+    private readonly colors: { solid: string; ground: string; upper: string; beyond: string; edge: string },
   ) {
     const gl = canvas.getContext("webgl2", { antialias: true });
     if (!gl) throw new Error("This browser cannot draw in 3D.");
@@ -87,27 +89,29 @@ export class Scene {
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
     }
-    this.corners = relief.triangles.length / CORNER;
-    this.ends = relief.edges.length / 3;
+    this.relief = relief;
   }
 
-  draw(camera: Camera, width: number, height: number) {
-    const { gl, canvas } = this;
+  /** `all` also draws the ground that cannot be reached. */
+  draw(camera: Camera, width: number, height: number, all: boolean) {
+    const { gl, canvas, relief } = this;
+    if (!relief) return;
+    const numbers = all ? { triangles: relief.triangles.length, edges: relief.edges.length } : relief.reachable;
     const [w, h] = [Math.round(width * devicePixelRatio), Math.round(height * devicePixelRatio)];
     if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
     gl.viewport(0, 0, w, h);
     gl.clearColor(...parts(this.colors.solid), 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     for (const [program, shape, kind, count] of [
-      [this.ground, this.groundShape, gl.TRIANGLES, this.corners],
-      [this.edges, this.edgeShape, gl.LINES, this.ends],
+      [this.ground, this.groundShape, gl.TRIANGLES, numbers.triangles / CORNER],
+      [this.edges, this.edgeShape, gl.LINES, numbers.edges / 3],
     ] as const) {
       gl.useProgram(program);
       const at = (name: string) => gl.getUniformLocation(program, name);
       for (const name of ["eye", "right", "up", "forward"] as const) gl.uniform3f(at(name), ...camera[name]);
       const lens = 2 * camera.focus;
       gl.uniform4f(at("lens"), lens / Math.max(1, width), lens / Math.max(1, height), camera.distance / 20, camera.distance * 20 + 50_000);
-      for (const name of ["ground", "upper", "edge"] as const) gl.uniform3f(at(name), ...parts(this.colors[name]));
+      for (const name of ["ground", "upper", "beyond", "edge"] as const) gl.uniform3f(at(name), ...parts(this.colors[name]));
       gl.bindVertexArray(shape);
       gl.drawArrays(kind, 0, count);
     }

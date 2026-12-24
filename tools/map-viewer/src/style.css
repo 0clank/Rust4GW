@@ -56,6 +56,7 @@ select {
 .sign.npc { background: var(--npcs); border-radius: 50%; }
 .sign.foe { background: var(--foes); border-radius: 50%; }
 .sign.note { background: var(--notes); transform: rotate(45deg) scale(0.8); }
+.sign.beyond { background: var(--beyond); }
 .sign.patrol { height: 0; border-top: 2px dashed var(--foes); }
 
 h1, h2 { margin: 0; font-weight: 700; line-height: 1.25; }

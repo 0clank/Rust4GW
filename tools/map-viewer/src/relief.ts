@@ -1,6 +1,6 @@
 // The ground with its heights: triangles to draw, and how high it is at a point.
 
-import { walls, type Piece } from "./ground";
+import { walls, type Line, type Piece } from "./ground";
 
 /** Of a piece: points in rows with the same distances, from the upper side to the lower one, each from left to right. */
 export interface Heights {
@@ -8,8 +8,11 @@ export interface Heights {
   all: (number | null)[];
 }
 
-/** Numbers for each corner of a triangle: x, y, z, how light it is, and whether it is on an upper level. */
+/** Numbers for each corner of a triangle: x, y, z, how light it is, and which ground it is on: see `Ground`. */
 export const CORNER = 5;
+
+/** The main level, one above or below it, and what cannot be reached. */
+const enum Ground { Main, Upper, Beyond }
 
 /** So deep the sides under the edge of the ground go. */
 const DEPTH = 120;
@@ -21,6 +24,7 @@ const STEEPER = 2;
 const SQUARE = 500;
 
 interface Shape extends Piece {
+  ground: Ground;
   columns: number;
   rows: number;
   heights: number[];
@@ -29,11 +33,18 @@ interface Shape extends Piece {
 export class Relief {
   readonly triangles: Float32Array;
   readonly edges: Float32Array;
+  /** So many numbers of both come first and are of ground that can be reached. */
+  readonly reachable: { triangles: number; edges: number };
   private readonly squares = new Map<string, Shape[]>();
   private readonly shapes: Shape[];
 
-  constructor(pieces: ReadonlyMap<number, Piece>, links: [number, number][], heights: ReadonlyMap<number, Heights>) {
-    this.shapes = shapes(pieces, links, heights);
+  constructor(
+    pieces: ReadonlyMap<number, Piece>,
+    links: [number, number][],
+    heights: ReadonlyMap<number, Heights>,
+    beyond: ReadonlySet<number> = new Set(),
+  ) {
+    this.shapes = shapes(pieces, links, heights, beyond);
     for (const shape of this.shapes) {
       const [left, right] = [Math.min(shape.topLeft, shape.bottomLeft), Math.max(shape.topRight, shape.bottomRight)];
       for (let x = Math.floor(left / SQUARE); x <= Math.floor(right / SQUARE); x++) {
@@ -46,9 +57,17 @@ export class Relief {
       }
     }
     const triangles: number[] = [];
-    for (const shape of this.shapes) surface(shape, triangles);
     const edges: number[] = [];
-    for (const wall of walls(pieces, links)) this.side(wall, triangles, edges);
+    const add = (isBeyond: boolean) => {
+      for (const shape of this.shapes) if ((shape.ground === Ground.Beyond) === isBeyond) surface(shape, triangles);
+      const some = new Map([...pieces].filter(([place]) => beyond.has(place) === isBeyond));
+      for (const wall of walls(some, links)) {
+        this.side(wall, isBeyond ? Ground.Beyond : levelOf(wall), triangles, edges);
+      }
+    };
+    add(false);
+    this.reachable = { triangles: triangles.length, edges: edges.length };
+    add(true);
     this.triangles = new Float32Array(triangles);
     this.edges = new Float32Array(edges);
   }
@@ -78,7 +97,7 @@ export class Relief {
   }
 
   /** A wall under the edge of the ground, so that one sees which part is higher. */
-  private side(wall: { plane: number; x1: number; y1: number; x2: number; y2: number }, triangles: number[], edges: number[]) {
+  private side(wall: Line, ground: Ground, triangles: number[], edges: number[]) {
     const length = Math.hypot(wall.x2 - wall.x1, wall.y2 - wall.y1);
     const steps = Math.max(1, Math.ceil(length / 150));
     const at = (step: number) => {
@@ -86,13 +105,12 @@ export class Relief {
       const y = wall.y1 + ((wall.y2 - wall.y1) * step) / steps;
       return [x, y, this.heightNear(x, y, wall.plane)] as const;
     };
-    const upper = wall.plane === 0 ? 0 : 1;
     // Sides to the north and south are a little lighter than those to the east and west
     const light = 0.45 + (0.15 * Math.abs(wall.x2 - wall.x1)) / Math.max(1, length);
     let [ax, ay, az] = at(0);
     for (let step = 1; step <= steps; step++) {
       const [bx, by, bz] = at(step);
-      const corner = (x: number, y: number, z: number) => triangles.push(x, y, z, light, upper);
+      const corner = (x: number, y: number, z: number) => triangles.push(x, y, z, light, ground);
       corner(ax, ay, az);
       corner(bx, by, bz);
       corner(ax, ay, az - DEPTH);
@@ -105,13 +123,20 @@ export class Relief {
   }
 }
 
+const levelOf = (at: { plane: number }) => (at.plane === 0 ? Ground.Main : Ground.Upper);
+
 const average = (all: number[]) => all.reduce((sum, one) => sum + one, 0) / Math.max(1, all.length);
 
 /**
  * Where the game knew no height, that of the rest of the piece stands for it. Of some bridges it knows none at all: they get
  * an even way between the places where they meet pieces with heights.
  */
-function shapes(pieces: ReadonlyMap<number, Piece>, links: [number, number][], heights: ReadonlyMap<number, Heights>): Shape[] {
+function shapes(
+  pieces: ReadonlyMap<number, Piece>,
+  links: [number, number][],
+  heights: ReadonlyMap<number, Heights>,
+  beyond: ReadonlySet<number>,
+): Shape[] {
   const beside = new Map<number, number[]>();
   for (const [one, other] of links) {
     beside.set(one, [...(beside.get(one) ?? []), other]);
@@ -121,16 +146,17 @@ function shapes(pieces: ReadonlyMap<number, Piece>, links: [number, number][], h
   const missing = new Map<number, Shape>();
   for (const [place, piece] of pieces) {
     const found = heights.get(place);
+    const ground = beyond.has(place) ? Ground.Beyond : levelOf(piece);
     const known = found?.all.filter((height) => height !== null) ?? [];
     const columns = found?.columns ?? 0;
     const rows = columns > 0 ? found!.all.length / columns : 0;
     const fits = columns >= 2 && rows >= 2 && Number.isInteger(rows);
     if (fits && known.length > 0) {
       const mean = average(known);
-      settled.set(place, { ...piece, columns, rows, heights: found!.all.map((height) => height ?? mean) });
+      settled.set(place, { ...piece, ground, columns, rows, heights: found!.all.map((height) => height ?? mean) });
     } else {
       const size = fits ? { columns, rows } : { columns: 2, rows: 2 };
-      missing.set(place, { ...piece, ...size, heights: [] });
+      missing.set(place, { ...piece, ground, ...size, heights: [] });
     }
   }
   const mean = average([...settled.values()].map((shape) => average(shape.heights)));
@@ -218,7 +244,6 @@ function on(s: Shape, x: number, y: number): number | undefined {
 function surface(s: Shape, triangles: number[]) {
   const at = (row: number, column: number) => [...spot(s, row, column), s.heights[row * s.columns + column]!] as const;
   type Corner = ReturnType<typeof at>;
-  const upper = s.plane === 0 ? 0 : 1;
   const add = (a: Corner, b: Corner, c: Corner) => {
     const [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], (b[2] - a[2]) * STEEPER];
     const [vx, vy, vz] = [c[0] - a[0], c[1] - a[1], (c[2] - a[2]) * STEEPER];
@@ -229,7 +254,7 @@ function surface(s: Shape, triangles: number[]) {
     if (nz < 0) [nx, ny, nz] = [-nx, -ny, -nz];
     // The light comes from the north west, as on most maps
     const light = Math.max(0, (-0.5 * nx + 0.5 * ny + 0.707 * nz) / length);
-    for (const [x, y, z] of [a, b, c]) triangles.push(x, y, z, 0.4 + 0.85 * light, upper);
+    for (const [x, y, z] of [a, b, c]) triangles.push(x, y, z, 0.4 + 0.85 * light, s.ground);
   };
   for (let row = 0; row + 1 < s.rows; row++) {
     for (let column = 0; column + 1 < s.columns; column++) {
@@ -240,7 +265,7 @@ function surface(s: Shape, triangles: number[]) {
   }
   const hem = (a: Corner, b: Corner) => {
     const under = (c: Corner) => [c[0], c[1], c[2] - HEM] as const;
-    for (const [x, y, z] of [a, b, under(a), b, under(b), under(a)]) triangles.push(x!, y!, z!, 0.95, upper);
+    for (const [x, y, z] of [a, b, under(a), b, under(b), under(a)]) triangles.push(x!, y!, z!, 0.95, s.ground);
   };
   for (let column = 0; column + 1 < s.columns; column++) {
     hem(at(0, column), at(0, column + 1));

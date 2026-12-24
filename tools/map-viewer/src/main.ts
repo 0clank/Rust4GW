@@ -88,29 +88,37 @@ function listViews() {
 
 function listLayers(map: GameMap) {
   const foes = (hard: boolean) => map.groups.filter((g) => g.hard === hard).reduce((sum, g) => sum + g.foes.length, 0);
-  const rows: [Layer, string, number, string][] = [
+  const rows: [Layer, string, number, string, string?][] = [
     ["exits", "Exits", map.exits.length, "exit"],
     ["npcs", "NPCs", map.npcs.length, "npc"],
     ["foesHard", "Foes in hard mode", foes(true), "foe"],
     ["foesNormal", "Foes in normal mode", foes(false), "foe"],
     ["patrols", "Patrols", map.groups.filter((g) => g.patrol.length > 1).length, "patrol"],
     ["notes", "Notes", map.notes.length, "note"],
+    ["beyond", "Ground out of reach", map.beyond.size, "beyond", `${Math.round(100 * shareBeyond(map))} %`],
   ];
   get("layers").replaceChildren(
-    ...rows.filter(([, , count]) => count > 0).map(([layer, name, count, sign]) => {
+    ...rows.filter(([, , count]) => count > 0).map(([layer, name, count, sign, written]) => {
       const row = element("label", "", "layer");
       const box = document.createElement("input");
       box.type = "checkbox";
       box.checked = view.shown.has(layer);
-      box.addEventListener("change", () => {
-        if (box.checked) view.shown.add(layer);
-        else view.shown.delete(layer);
-        view.redraw();
-      });
-      row.append(box, element("i", "", `sign ${sign}`), element("span", name), element("b", String(count)));
+      box.addEventListener("change", () => view.setShown(layer, box.checked));
+      row.append(box, element("i", "", `sign ${sign}`), element("span", name), element("b", written ?? String(count)));
       return row;
     }),
   );
+}
+
+/** How much of the ground cannot be reached, from 0 to 1. */
+function shareBeyond({ pieces, beyond }: GameMap): number {
+  let [all, out] = [0, 0];
+  for (const [place, p] of pieces) {
+    const area = ((p.top - p.bottom) * (p.topRight - p.topLeft + p.bottomRight - p.bottomLeft)) / 2;
+    all += area;
+    if (beyond.has(place)) out += area;
+  }
+  return all > 0 ? out / all : 0;
 }
 
 function listPlaces(map: GameMap) {
@@ -201,8 +209,13 @@ function factsOf(place: Place): [string, string][] {
       ];
     }
     case "point": {
-      const planes = map ? planesAt(map.pieces.values(), place.at.x, place.at.y) : [];
-      return [["Ground", planes.length > 0 ? `Walkable, level ${planes.join(" and ")}` : "Not walkable"]];
+      const planes = (isBeyond: boolean) => {
+        const some = [...(map?.pieces ?? [])].filter(([number]) => map?.beyond.has(number) === isBeyond);
+        return planesAt(some.map(([, piece]) => piece), place.at.x, place.at.y).join(" and ");
+      };
+      const [near, out] = [planes(false), planes(true)];
+      const parts = [...(near ? [`Walkable, level ${near}`] : []), ...(out ? [`Out of reach, level ${out}`] : [])];
+      return [["Ground", parts.join(". ") || "Not walkable"]];
     }
   }
 }

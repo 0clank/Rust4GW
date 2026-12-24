@@ -3,6 +3,7 @@
 import initSqlJs, { type Database, type SqlValue } from "sql.js";
 import wasm from "sql.js/dist/sql-wasm.wasm?url";
 import type { Piece } from "./ground";
+import { isNear, unreachable } from "./reach";
 import type { Heights } from "./relief";
 
 export interface Point {
@@ -12,6 +13,8 @@ export interface Point {
 
 export interface Exit extends Point {
   number: number;
+  /** It stands in ground that cannot be reached */
+  beyond: boolean;
 }
 
 export interface Npc extends Point {
@@ -82,6 +85,8 @@ export interface GameMap {
   neighbours: string[];
   pieces: Map<number, Piece>;
   links: [number, number][];
+  /** The pieces that cannot be reached, such as those behind an exit */
+  beyond: Set<number>;
   /** Of the pieces. Empty if they were not recorded */
   heights: Map<number, Heights>;
   exits: Exit[];
@@ -140,7 +145,7 @@ export class World {
       id,
     );
     if (!about) throw new Error(`Map ${id} is not in this database.`);
-    return {
+    const map = {
       id,
       name: mapName(about),
       region: text(about.region),
@@ -163,7 +168,7 @@ export class World {
           },
         ]),
       ),
-      links: this.rows("SELECT piece, other FROM ground_link WHERE map = ?", id).map((r) => [Number(r.piece), Number(r.other)]),
+      links: this.rows("SELECT piece, other FROM ground_link WHERE map = ?", id).map((r): [number, number] => [Number(r.piece), Number(r.other)]),
       heights: this.heights(id),
       exits: this.rows("SELECT * FROM ground_exit WHERE map = ? ORDER BY place", id).map((r) => ({
         ...point(r),
@@ -179,6 +184,10 @@ export class World {
         source: String(r.source),
       })),
     };
+    const from = [...map.npcs, ...map.groups.flatMap((group) => group.foes)];
+    const beyond = unreachable(map.pieces, map.links, map.exits, from);
+    const near = [...map.pieces].filter(([place]) => !beyond.has(place)).map(([, piece]) => piece);
+    return { ...map, beyond, exits: map.exits.map((exit) => ({ ...exit, beyond: beyond.size > 0 && !isNear(near, exit) })) };
   }
 
   private heights(map: number): Map<number, Heights> {

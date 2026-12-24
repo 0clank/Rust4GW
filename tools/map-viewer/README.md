@@ -19,6 +19,8 @@ It shows `world/world.db` of the repository. Another one can be chosen on the pa
 - "Copy" copies the position as the JSON bots write it, such as `[4950, -16310]`.
 - `#239` at the end of the address opens that map.
 - A dashed line is the patrol of a group, or the part of it that was seen.
+- Dark red ground is out of reach: the game keeps ground behind the exits that one cannot get to on this map. It is worked
+  out from where NPCs and foes stand, and can be hidden under "Ground out of reach". Doors that are closed are not known.
 - Blue ground is a level above or below the main one, such as a bridge.
 
 Tests: `npm test`.
