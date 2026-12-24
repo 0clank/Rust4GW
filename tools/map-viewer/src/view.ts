@@ -17,9 +17,14 @@ export const COLORS = {
 };
 
 const SOLID = "#4d5f68";
-const GROUND = "#f4f6f4";
+const GROUND = "#ffffff";
 const UPPER = "#cddde3";
 const EDGE = "#26343b";
+/** Where the ground ends. */
+const RIM = "#0f171b";
+
+/** How wide the edge of the ground is drawn, in pixels: wider from closer, and never too thin to see. */
+export const edgeWidth = (zoom: number) => Math.min(8, Math.max(2, zoom * 60));
 
 /** What can be pointed at or chosen. `at` is where it stands on the map. */
 export type Place =
@@ -108,7 +113,7 @@ export class View {
   setDeep(deep: boolean) {
     const map = this.map;
     if (deep && map) {
-      this.scene ??= new Scene(this.back, { solid: SOLID, ground: GROUND, upper: UPPER, beyond: COLORS.beyond, edge: EDGE });
+      this.scene ??= new Scene(this.back, { solid: SOLID, ground: GROUND, upper: UPPER, beyond: COLORS.beyond, edge: RIM });
       if (!this.relief) {
         this.relief = new Relief(map.pieces, map.links, map.heights, map.beyond);
         this.scene.show(this.relief);
@@ -319,8 +324,8 @@ export class View {
     pen.translate(this.width / 2, this.height / 2);
     pen.scale(zoom, -zoom);
     pen.translate(-this.center.x, -this.center.y);
-    pen.strokeStyle = EDGE;
-    pen.lineWidth = Math.min(1.5, Math.max(0.6, zoom * 14)) / zoom;
+    pen.strokeStyle = RIM;
+    pen.lineWidth = edgeWidth(zoom) / zoom;
     for (const [area, edge, color] of [
       ...(this.shown.has("beyond") ? [[drawing.beyond, drawing.beyondEdge, COLORS.beyond] as const] : []),
       [drawing.ground, drawing.groundEdge, GROUND],
