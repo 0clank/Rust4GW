@@ -327,13 +327,18 @@ impl World {
                     return None;
                 }
                 // In recordings heroes used Empathy 116 times, and only on warriors, rangers and assassins
-                let waits_for_attacks = does(|does| {
-                    let Does::Leaves(stay) = does else {
-                        return false;
-                    };
-                    stay.on.iter().any(|(when, _)| *when == When::Attacks)
+                let mut stays = skill.deeds.iter().filter_map(|deed| match &deed.what {
+                    Does::Leaves(stay) => Some(stay),
+                    _ => None,
                 });
-                if waits_for_attacks && own.is_party() && !target.has_mastery() {
+                let mut waits = stays.by_ref().flat_map(|stay| &stay.on);
+                // And Mistrust 366 times, and never on those
+                let is_wrong = waits.any(|(when, _)| match when {
+                    When::Attacks => !target.has_mastery(),
+                    When::SpellFailed => target.has_mastery(),
+                    _ => false,
+                });
+                if is_wrong && own.is_party() {
                     return None;
                 }
                 Some((5, aim))

@@ -54,13 +54,17 @@ const RANK_OF_TITLE: u32 = 5;
 /// Attunement and Vapor Blade again after about 0.67 of the time that the wiki says.
 const ATTACKS_FASTER_IN_HARD_MODE: u32 = 50;
 const RECHARGES_IN_HARD_MODE: f32 = 0.67;
+/// So much more damage do weapons of fighters among the foes in hard mode, also from that page, which tested axes, daggers and
+/// hammers. With it the attacks of six of seven kinds of warriors and rangers come closer to those in recordings. Wands and
+/// staves stay as they are: those of elementalists and monks fit without it, those of ritualists and mesmers are still too weak.
+const WEAPONS_HARDER_IN_HARD_MODE: u32 = 5;
 /// Foes in hard mode get energy back so many times as fast as characters. Measured with what 140 of them used on four maps: with
 /// the usual speed a monk would have needed 138 points at first, and with this one, 8. That is the first whole number that fits nearly
 /// all of them.
 const ENERGY_IN_HARD_MODE: f32 = 2.0;
 /// Attacks of foes count so much of the armor less. Found by a player: https://wiki.guildwars.com/wiki/User:Praise/Hostile_NPC_Damage
 /// In recordings of four maps, attacks of elementalists with wands and without Union took mostly 9 to 14 from the player. With this it
-/// is 10 to 14, and without it 7 to 10. The same page has 5 more damage for weapons in hard mode, which would be too much here.
+/// is 10 to 14, and without it 7 to 10. See also [`WEAPONS_HARDER_IN_HARD_MODE`].
 const ARMOR_IGNORED_BY_FOES: u32 = 20;
 /// A hero who used a skill less than once in so many seconds of fights had it switched off most of the time.
 const SELDOM: f64 = 200.0;
@@ -456,7 +460,7 @@ impl<'a> Loader<'a> {
         let profession = profession.or(known.as_ref().and_then(|it| it.profession.clone()));
         let profession = profession.as_deref().and_then(profession_of);
         let is_boss = kind.as_ref().is_some_and(|it| it.boss);
-        let weapon = weapon_of(profession);
+        let weapon = in_hard_mode(weapon_of(profession), profession);
         let health = match usual(|it| &it.max_health) {
             Some(health) => health as u32,
             None => world::hard_health(self.home, level)?.unwrap_or(20 * u32::from(level) + 80),
@@ -822,6 +826,20 @@ fn weapon_of(profession: Option<Profession>) -> Weapon {
     }
 }
 
+fn in_hard_mode(weapon: Weapon, profession: Option<Profession>) -> Weapon {
+    if profession.and_then(bonuses::mastery_of).is_none() {
+        return weapon;
+    }
+    let (least, most) = weapon.damage;
+    Weapon {
+        damage: (
+            least + WEAPONS_HARDER_IN_HARD_MODE,
+            most + WEAPONS_HARDER_IN_HARD_MODE,
+        ),
+        ..weapon
+    }
+}
+
 /// Points and arrows of energy that a character of the profession has without anything else. That of foes is not known.
 fn energy_of(profession: Option<Profession>) -> (u32, f32) {
     // https://wiki.guildwars.com/wiki/Energy
@@ -931,6 +949,14 @@ mod tests {
         let (_, heroes) = loader.party(None).unwrap();
         assert_eq!(heroes.len(), HEROES);
         assert!(loader.map(MapId(9_999)).is_err());
+    }
+
+    #[test]
+    fn only_weapons_of_fighters_do_more_damage_in_hard_mode() {
+        let damage = |of| in_hard_mode(weapon_of(Some(of)), Some(of)).damage;
+        // Swords do 15 to 22 and wands 11 to 22: https://wiki.guildwars.com/wiki/Weapon
+        assert_eq!(damage(Profession::Warrior), (20, 27));
+        assert_eq!(damage(Profession::Elementalist), (11, 22));
     }
 
     #[test]
