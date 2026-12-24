@@ -711,7 +711,8 @@ impl<'a> Loader<'a> {
         let speed = 288.0 * (1.0 + sum("faster_move") as f32 / 100.0).min(1.34);
         let profession = build.profession.as_deref().and_then(profession_of);
         let fighter = Fighter::new(20)
-            .armor(armor_of_character(profession) + sum("armor"))
+            .armor(armor_of_character(profession))
+            .lent_armor(sum("armor"))
             .less_damage(sum("less_damage_taken").max(0) as u32)
             .health_pips(sum("health_regeneration") as f32)
             // https://wiki.guildwars.com/wiki/Attack_speed: 33% at most

@@ -17,6 +17,9 @@ use crate::unit::{ATTACK_TIME, Cast, Doing, Role, Unit, Way};
 const FALL_TIME: Duration = ms(100);
 /// A foe that begins to fight brings those so close to it.
 const ALERTS: f32 = range::EARSHOT;
+/// Foes wait up to so long before they do something after a skill. In 957 cases of seven recordings the next skill began at once in
+/// 37%, about 0.25 s later in 43%, and up to 0.5 s later in 14%. That is 0.17 s on average.
+const PAUSE_OF_FOES: Duration = ms(350);
 /// Dead foes are gone after this time.
 const CORPSE_TIME: Duration = ms(30_000);
 /// The party recovers when nobody has hit it for this long.
@@ -517,9 +520,13 @@ impl World {
         let unit = &mut self.units[index];
         unit.stop_cast();
         let recharge = unit.recharge_of(cast.slot) / if is_half { 2 } else { 1 };
+        let is_foe = unit.is_foe();
         let slot = &mut unit.skills[cast.slot];
         slot.ready_at = now + recharge;
         unit.free_at = now + slot.skill.data.aftercast;
+        if is_foe && slot.skill.data.aftercast > Duration::ZERO {
+            unit.free_at += PAUSE_OF_FOES.mul_f32(self.dice.roll());
+        }
         let mut used = slot.skill.clone();
         if let Some((percent, deeds)) = used.sometimes.take()
             && self.happens(percent)

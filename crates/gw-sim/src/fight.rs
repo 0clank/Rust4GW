@@ -37,6 +37,7 @@ pub struct Fighter {
     pub(crate) critical_energy: u32,
     pub(crate) energy_of_dead: u32,
     pub(crate) more_armor: Vec<MoreArmor>,
+    pub(crate) lent_armor: i32,
     pub(crate) less_from: Vec<LessDamage>,
     pub(crate) creature: Option<String>,
     pub(crate) more_health: Vec<(While, u32)>,
@@ -157,6 +158,7 @@ impl Fighter {
             creature: None,
             more_health: Vec::new(),
             more_energy: Vec::new(),
+            lent_armor: 0,
             shorter_conditions: Vec::new(),
             shorter_hexes: 0,
             upgrades: WeaponUpgrades::default(),
@@ -285,6 +287,13 @@ impl Fighter {
     /// Can be called several times. All of it is added.
     pub fn more_armor(mut self, more: MoreArmor) -> Self {
         self.more_armor.push(more);
+        self
+    }
+
+    /// Armor from something it does not wear, such as consumables. It counts together with that of skills, which has a limit.
+    // https://wiki.guildwars.com/wiki/Armor_calculation
+    pub fn lent_armor(mut self, points: i32) -> Self {
+        self.lent_armor = points;
         self
     }
 

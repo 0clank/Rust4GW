@@ -25,7 +25,7 @@ const SPIRIT_SHOT_SPEED: f32 = 2_100.0;
 const MOST_PIPS: f32 = 10.0;
 /// Cracked Armor does not go below this.
 const LEAST_CRACKED: i32 = 60;
-/// However many skills give armor.
+/// However many skills and consumables give armor.
 const MOST_ARMOR_FROM_SKILLS: i32 = 25;
 
 /// What a skill has done so far while it does its deeds.
@@ -1243,12 +1243,14 @@ impl Unit {
             Gives::ArmorStanding(points) if !self.is_moving() => Some(points),
             _ => None,
         };
-        // One skill can give more than all together
+        // https://wiki.guildwars.com/wiki/Armor_calculation: one skill can give more than all together
         let most = self.all_given().filter_map(given).max().unwrap_or(0);
-        let armor = own + more + self.sum(given).min(MOST_ARMOR_FROM_SKILLS.max(most));
-        // https://wiki.guildwars.com/wiki/Cracked_Armor
+        let most = MOST_ARMOR_FROM_SKILLS.max(most);
+        let lent = self.fighter.as_ref().map_or(0, |it| it.lent_armor) + self.sum(given);
+        let armor = own + more + lent.min(most);
+        // https://wiki.guildwars.com/wiki/Cracked_Armor. It is taken off before the limit counts
         if self.has(Condition::CrackedArmor) && armor > LEAST_CRACKED {
-            (armor - 20).max(LEAST_CRACKED)
+            (own + more + (lent - 20).min(most)).max(LEAST_CRACKED)
         } else {
             armor
         }

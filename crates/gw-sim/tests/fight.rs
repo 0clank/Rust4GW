@@ -1519,3 +1519,46 @@ fn a_foe_that_begins_to_fight_brings_the_group_next_to_it_but_not_the_one_behind
     });
     assert_eq!(moved, [true, true, false, false]);
 }
+
+/// 10 points let through 84 of 100 and 25 points 65, but 34 would only let through 55.
+#[test]
+fn consumables_and_skills_together_give_at_most_25_armor() {
+    let hit = |lent, own| {
+        let stay = Stay::new(LONG).gives(Gives::Armor(own));
+        let shout = SimSkill::new(1, Effect::Nothing).does(
+            SkillKind::Other,
+            Aim::Own,
+            [Deed::new(Does::Leaves(stay), To::Own)],
+        );
+        let sim = Scenario::new(field().foe(caster(spell(2, fire(100)).recharge(LONG))))
+            .player(mage([shout]).fighter(unarmed().armor(60).lent_armor(lent)))
+            .start();
+        use_skill(&sim, 1);
+        wait(&sim, 6_000);
+        hurt(&sim, Who::Party)
+    };
+    assert_eq!(hit(10, 0), [84.0]);
+    assert_eq!(hit(10, 24), [65.0]);
+}
+
+/// A spell takes 1 second and what comes after it 0.75. Then a foe waits up to 0.35 more.
+#[test]
+fn foes_wait_a_moment_between_two_skills() {
+    let foe = Foe::at(900.0, 0.0).health(100_000);
+    let fighter = unarmed().energy(1_000);
+    let skills = (1..=20).map(|id| spell(id, fire(1)).activation(ms(1_000)).recharge(LONG));
+    let foe = skills.fold(foe.fighter(fighter), Foe::skill);
+    let sim = Scenario::new(field().foe(foe))
+        .player(mage([]).health(100_000))
+        .start();
+    wait(&sim, 120_000);
+    let log = sim.log().into_iter();
+    let used = log.filter(|it| matches!(it.what, Happened::SkillUsed { .. }));
+    let at: Vec<Duration> = used.map(|it| it.at).collect();
+    let gaps = at.windows(2).map(|two| (two[1] - two[0]).as_millis());
+    // The others have an attack in between
+    let gaps: Vec<u128> = gaps.filter(|it| *it <= 2_150).collect();
+    assert!(gaps.len() >= 5, "{gaps:?}");
+    assert!(gaps.iter().all(|it| *it >= 1_750), "{gaps:?}");
+    assert!(gaps.iter().any(|it| *it >= 1_950), "{gaps:?}");
+}
