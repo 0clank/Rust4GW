@@ -1828,6 +1828,35 @@ fn an_npc_is_not_lost_when_a_foe_gets_its_number() {
 }
 
 /// The game writes the name of a map without the signs that the wiki has, and what an NPC does behind its name.
+/// From Zen Daijun and Minister Cho's Estate, which got locations of their own beside those of the wiki.
+#[test]
+fn an_explorable_map_is_the_location_of_the_wiki() {
+    let home = Home::new("explorable-location");
+    home.add(1, &town(100, NAME));
+    home.change(
+        "INSERT INTO location (id, name) VALUES (901, 'Minister Cho''s Estate'), (902, 'Droknar''s Forge'),
+         (903, 'Droknar''s Forge (explorable area)');",
+    );
+    let maps = [
+        (245, "Minister Chos Estate Explorable"),
+        (783, "Droknars Forge Explorable"),
+        (362, "Jade Explorable"),
+    ];
+    for (clock, (id, name)) in (2..).zip(maps) {
+        let town = town(100, NAME).replace("Ascalon City", name);
+        home.add(clock, &town.replace("\"id\":81", &format!("\"id\":{id}")));
+    }
+    let of = |id| {
+        home.sql(&format!(
+            "SELECT name FROM map JOIN location ON location.id = location WHERE map.id = {id}"
+        ))
+    };
+    assert!(of(245).ends_with("\nMinister Cho's Estate"), "{}", of(245));
+    assert!(of(783).ends_with("(explorable area)"), "{}", of(783));
+    // The wiki has nothing with this name
+    assert!(of(362).ends_with("\nJade Explorable"), "{}", of(362));
+}
+
 #[test]
 fn npcs_are_found_in_the_wiki_by_name_and_map() {
     let home = Home::new("wiki-npcs");

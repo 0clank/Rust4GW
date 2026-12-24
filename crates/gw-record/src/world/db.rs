@@ -155,10 +155,26 @@ pub(super) fn location(db: &Connection, name: &str) -> Sql<i64> {
     }
 }
 
+/// The game's list has names such as "Minister Chos Estate Explorable" for what the wiki calls "Minister Cho's Estate".
+fn location_of_map(db: &Connection, name: &str) -> Sql<i64> {
+    let known = "SELECT id FROM location WHERE name = ?1";
+    if let Some(id) = one(db, known, [name])? {
+        return Ok(id);
+    }
+    if let Some(name) = name.strip_suffix(" Explorable") {
+        let same = "SELECT id FROM location WHERE replace(name, '''', '') IN (?1, ?1 || ' (explorable area)') \
+                    ORDER BY length(name) DESC LIMIT 1";
+        if let Some(id) = one(db, same, [name])? {
+            return Ok(id);
+        }
+    }
+    location(db, name)
+}
+
 /// Makes sure that a map is there.
 pub(super) fn map(db: &Connection, id: u32, name: Option<&str>) -> Sql<()> {
     if one::<i64>(db, "SELECT id FROM map WHERE id = ?", [id])?.is_none() {
-        let location = name.map(|name| location(db, name)).transpose()?;
+        let location = name.map(|name| location_of_map(db, name)).transpose()?;
         let sql = "INSERT INTO map (id, location) VALUES (?, ?)";
         put(db, sql, (id, location))?;
     }
