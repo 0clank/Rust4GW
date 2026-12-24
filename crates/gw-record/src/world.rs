@@ -48,6 +48,10 @@ const EDGE_OF_SIGHT: f32 = 4_500.0;
 const SPIRIT_ATTACK: &str = "(attack)";
 /// Milliseconds after the player came to a map in which the foes of the surroundings appear.
 const ARRIVING: u64 = 5_000;
+/// Nobody goes this far between two looks: the player was moved, as after a defeat, and comes to other surroundings.
+const JUMP: f32 = 2_500.0;
+/// The game gives numbers beyond this for somebody who has no place yet.
+const FAR_OUTSIDE: i32 = 1_000_000;
 /// Shorter than this, a recording shows only the end of a stay.
 const MOMENT: u64 = 2_000;
 /// Between two points of the way of a foe, and how far it has to get from its first place. Less is standing around.
@@ -200,8 +204,11 @@ pub struct Spawn {
     pub looks: i32,
     /// It was walking when it was first seen.
     pub walking: bool,
-    /// It came into being while the player was near.
+    /// It came into being while the player was near, or came out of hiding.
     pub appeared: bool,
+    /// Where the player stood then. `None` if it was there before, or in older files.
+    #[serde(default)]
+    pub player: Option<Point>,
 }
 
 /// One stay on the map.
@@ -276,6 +283,12 @@ struct Stay {
     /// Agent and model of all foes so far: one that comes back into sight is not a new one.
     all: BTreeSet<(u32, u32)>,
     spawns: Vec<FoeLog>,
+    /// The place of each foe in the list, by agent and model.
+    spawn_of: BTreeMap<(u32, u32), usize>,
+    /// Agent and model of all foes that were seen from near.
+    near: BTreeSet<(u32, u32)>,
+    /// When the player was last moved far away at once.
+    jumped: Option<u64>,
     kinds: BTreeMap<u32, Kind>,
     /// Models that are spirits of the foes. Older recordings have them as foes.
     spirits: BTreeSet<u32>,
@@ -1024,6 +1037,9 @@ impl Stay {
             animals: BTreeSet::new(),
             all: BTreeSet::new(),
             spawns: Vec::new(),
+            spawn_of: BTreeMap::new(),
+            near: BTreeSet::new(),
+            jumped: None,
             kinds: BTreeMap::new(),
             spirits: BTreeSet::new(),
             ground: None,
@@ -1239,6 +1255,10 @@ impl Stay {
         for place in party {
             if Some(place.a) == self.me {
                 let point = (place.x, place.y);
+                let before = self.places.get(&place.a);
+                if before.is_some_and(|before| distance((before.x, before.y), point) >= JUMP) {
+                    self.jumped = Some(t);
+                }
                 let last = self.way.last();
                 if last.is_none_or(|last| distance(*last, point) >= WAY_POINT) {
                     self.way.push(point);
@@ -1252,6 +1272,9 @@ impl Stay {
             let Some(foe) = self.in_sight.get_mut(&place.a) else {
                 continue;
             };
+            if place.x.saturating_abs().max(place.y.saturating_abs()) > FAR_OUTSIDE {
+                continue;
+            }
             let kind = foe.kind;
             let here = (place.x, place.y);
             let before = self.places.insert(place.a, place);
@@ -1264,14 +1287,21 @@ impl Stay {
             let away = away.min_by(f32::total_cmp).unwrap_or(f32::MAX);
             // Some use a skill while nobody is near, which looks like fighting
             let is_after_us = (place.f && away <= range::SPIRIT) || place.v > WALKING;
-            if !std::mem::replace(&mut foe.is_placed, true) && foe.is_new {
-                let is_arriving = self.since + (t - self.began) <= ARRIVING;
-                let is_far = me.is_none_or(|me| distance((me.x, me.y), here) >= EDGE_OF_SIGHT);
-                // Without the beginning nobody knows whether it was here before
-                let appeared = !is_arriving && !is_far && t - self.began > ARRIVING;
+            let is_far = me.is_none_or(|me| distance((me.x, me.y), here) >= EDGE_OF_SIGHT);
+            let who = (place.a, kind.0);
+            if !std::mem::replace(&mut foe.is_placed, true) {
+                let has_jumped = self.jumped.is_some_and(|jump| t - jump <= ARRIVING);
+                let is_arriving = self.since + (t - self.began) <= ARRIVING || has_jumped;
+                // Without the beginning nobody knows whether it was here before. Some are seen for a moment from far away, and
+                // then hide until somebody comes near
+                let appeared = !is_arriving
+                    && !is_far
+                    && t - self.began > ARRIVING
+                    && !self.near.contains(&who);
                 // One that comes running to a fight says nothing about its place
-                if (!place.f && !is_after_us && place.hp == 100) || appeared {
-                    foe.spawn = Some(self.spawns.len());
+                let is_at_home = !place.f && !is_after_us && place.hp == 100;
+                foe.spawn = self.spawn_of.get(&who).copied().filter(|_| !foe.is_new);
+                if appeared || (foe.is_new && is_at_home) {
                     let first = Spawn {
                         model: kind.0,
                         name: name_of(kind.0),
@@ -1282,10 +1312,25 @@ impl Stay {
                         looks: place.r,
                         walking: place.v > 0,
                         appeared,
+                        player: me.filter(|_| appeared).map(|me| (me.x, me.y)),
                     };
                     let way = Vec::new();
-                    self.spawns.push(FoeLog { first, way });
+                    let log = FoeLog { first, way };
+                    match foe.spawn.and_then(|index| self.spawns.get_mut(index)) {
+                        Some(before) => *before = log,
+                        None => {
+                            foe.spawn = Some(self.spawns.len());
+                            self.spawn_of.insert(who, self.spawns.len());
+                            self.spawns.push(log);
+                        }
+                    }
+                } else if !foe.is_new {
+                    // Only its first way counts
+                    foe.spawn = None;
                 }
+            }
+            if !is_far {
+                self.near.insert(who);
             }
             if is_after_us
                 && !foe.is_disturbed

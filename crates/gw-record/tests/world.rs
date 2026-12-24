@@ -397,11 +397,62 @@ fn only_the_first_place_of_a_foe_counts() {
         .groups
         .iter()
         .flat_map(|it| &it.foes)
-        .map(|it| (it.x, it.walking, it.appeared))
+        .map(|it| (it.x, it.walking, it.appeared, it.player))
         .collect();
-    assert_eq!(places, [(500, false, true), (4_000, true, false)]);
+    assert_eq!(
+        places,
+        [(500, false, true, Some((0, 0))), (4_000, true, false, None)]
+    );
     let foes = home.foes();
     assert_eq!(foes[0].stats[0].died, 0);
+}
+
+/// As on Panjiang Peninsula: seen for a moment from the edge of sight, then hidden until the player stands close.
+#[test]
+fn a_foe_that_hides_is_stored_where_it_came_out() {
+    let home = Home::new("hides");
+    let me = |t: u64, x: i32| {
+        format!(
+            r#"{{"t":{t},"is":"places","all":[{{"a":1,"x":{x},"y":0,"hp":100}}]}}{}"#,
+            "\n"
+        )
+    };
+    let gone =
+        |t: u64, agent: u32| format!(r#"{{"t":{t},"is":"gone","agents":[{agent}]}}{}"#, "\n");
+    let lines = ARRIVED.to_owned()
+        + &foe(20_000, 7, 5, r#""x":4900,"y":0"#)
+        + &gone(22_000, 7)
+        // Walks out of sight, and is met again there
+        + &foe(20_000, 8, 5, r#""x":0,"y":4900"#)
+        + &gone(22_000, 8)
+        + &foe(23_000, 8, 5, r#""x":0,"y":4950"#)
+        // Comes out at once, so the second time is not where it hides
+        + &foe(24_000, 9, 5, r#""x":-4000,"y":0"#)
+        + &gone(25_000, 9)
+        + &foe(26_000, 9, 5, r#""x":-3000,"y":0"#)
+        + &me(60_000, 2_000)
+        + &me(70_000, 4_000)
+        + &foe(70_000, 7, 5, r#""x":4700,"y":100,"f":true"#)
+        // The game does not know the place yet
+        + &foe(71_000, 10, 5, r#""x":2147483647,"y":2147483647"#)
+        // A defeat: these were there all the time
+        + &me(80_000, 30_000)
+        + &foe(81_000, 11, 5, r#""x":31000,"y":0"#);
+    home.add(1, &lines);
+    let groups = home.map().groups;
+    let foes = groups.iter().flat_map(|it| &it.foes);
+    let mut places: Vec<_> = foes.map(|it| (it.x, it.y, it.player)).collect();
+    places.sort_unstable();
+    let came_out = (4_700, 100, Some((4_000, 0)));
+    assert_eq!(
+        places,
+        [
+            (-4_000, 0, Some((0, 0))),
+            (0, 4_900, None),
+            came_out,
+            (31_000, 0, None)
+        ]
+    );
 }
 
 #[test]
@@ -1257,7 +1308,7 @@ fn heights_are_kept_when_an_older_file_has_none() {
     write(400, "");
     home.add(1, ARRIVED);
     let db = rusqlite::Connection::open(home.0.join("world/world.db")).unwrap();
-    db.execute_batch("DROP VIEW animal_on_map; DROP TABLE seen_animal; DROP TABLE animal_visit; DROP TABLE area_animal; DROP TABLE animal; DROP TABLE ground_height; DROP TABLE door; DROP VIEW ware_exactly; DROP TABLE dye; ALTER TABLE upgrade DROP COLUMN digits; DROP TABLE boss_spawn_when; DROP TABLE boss_spawn_point; DROP TABLE boss_spawn; DROP TABLE boss; CREATE TABLE boss_place (id INTEGER); PRAGMA user_version = 2")
+    db.execute_batch("DROP VIEW late_foe; ALTER TABLE spawn DROP COLUMN player_x; ALTER TABLE spawn DROP COLUMN player_y; DROP VIEW animal_on_map; DROP TABLE seen_animal; DROP TABLE animal_visit; DROP TABLE area_animal; DROP TABLE animal; DROP TABLE ground_height; DROP TABLE door; DROP VIEW ware_exactly; DROP TABLE dye; ALTER TABLE upgrade DROP COLUMN digits; DROP TABLE boss_spawn_when; DROP TABLE boss_spawn_point; DROP TABLE boss_spawn; DROP TABLE boss; CREATE TABLE boss_place (id INTEGER); PRAGMA user_version = 2")
         .unwrap();
     drop(db);
 

@@ -7,7 +7,7 @@ import { planesAt } from "./ground";
 import { areaAt } from "./picture";
 import { COLORS, areaName, groupName, View, type Layer, type Place } from "./view";
 import { waresOf } from "./wares";
-import { World, type GameMap, type Group, type Point } from "./world";
+import { World, type Foe, type GameMap, type Group, type Point } from "./world";
 
 const get = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = get<HTMLCanvasElement>("view");
@@ -151,6 +151,13 @@ function listLayers(map: GameMap) {
   );
 }
 
+/** How a foe came that was not there from the beginning. */
+function late({ x, y, player }: Foe): string {
+  if (!player) return "Only appeared when you were near";
+  const away = Math.round(Math.hypot(player.x - x, player.y - y));
+  return `Only appeared when you stood at ${player.x}, ${player.y}, ${away} away`;
+}
+
 /** How much of the ground cannot be reached, from 0 to 1. */
 function shareBeyond({ pieces, beyond }: GameMap): number {
   let [all, out] = [0, 0];
@@ -257,7 +264,7 @@ function factsOf(place: Place): [string, string][] {
       return [
         ["Level", `${f.level}${f.profession ? ` ${f.profession}` : ""}${f.boss ? ", boss" : ""}, ${mode(f.group)}`],
         ["Group", String(f.group.number)],
-        ...(f.appeared ? [["Spawn", "Appeared while you were near"] as [string, string]] : []),
+        ...(f.appeared ? [["Spawn", late(f)] as [string, string]] : []),
         ...(f.walking ? [["Moving", "Was walking when first seen"] as [string, string]] : []),
       ];
     }
@@ -270,6 +277,9 @@ function factsOf(place: Place): [string, string][] {
         ...(sizes.length > 0 ? [["Foes", sizes.join(", ")] as [string, string]] : []),
         ...g.kinds.map((k): [string, string] => [k.name, `level ${k.level}, ${Number(k.average.toFixed(1))} on average`]),
         ["Place", `varies by about ${Math.round(g.varies)}`],
+        ...(g.foes.some((f) => f.appeared)
+          ? [["Spawn", `${g.foes.filter((f) => f.appeared).length} of ${g.foes.length} only appeared when you were near`] as [string, string]]
+          : []),
       ];
     }
     case "boss": {

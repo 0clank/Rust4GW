@@ -383,6 +383,7 @@ export class View {
     const marks = this.marks();
     for (const place of marks) this.mark(place);
     if (this.chosen) this.ring(this.chosen);
+    if (this.chosen?.kind === "foe" || this.chosen?.kind === "group") this.cameFrom(this.chosen);
     this.labels(marks.filter(({ at }) => this.isSeen(at)), together.filter((group) => this.isSeen(group)));
     this.drawn(zoom);
   }
@@ -403,6 +404,27 @@ export class View {
       pen.beginPath();
       for (const at of patrol) pen.lineTo(...this.toScreen(at));
       pen.stroke();
+    }
+    pen.restore();
+  }
+
+  /** Lines from where the player stood to the foes that only appeared then. */
+  private cameFrom(place: Place & { kind: "foe" | "group" }) {
+    const { pen } = this;
+    pen.save();
+    pen.strokeStyle = EDGE;
+    pen.lineWidth = 2;
+    pen.setLineDash([2, 4]);
+    for (const foe of place.kind === "foe" ? [place.at] : place.at.foes) {
+      if (!foe.player) continue;
+      const [x, y] = this.toScreen(foe.player);
+      pen.beginPath();
+      pen.moveTo(...this.toScreen(foe));
+      pen.lineTo(x, y);
+      pen.stroke();
+      pen.fillStyle = "#fff";
+      pen.fillRect(x - 5, y - 5, 10, 10);
+      pen.strokeRect(x - 5, y - 5, 10, 10);
     }
     pen.restore();
   }
@@ -502,7 +524,13 @@ export class View {
       pen.arc(0, 0, half, 0, 2 * Math.PI);
       pen.fill();
       pen.stroke();
-      if (half >= 8 && profession) this.letters(PROFESSIONS[profession] ?? "", half, "#fff");
+      // Hollow: it is not there until somebody comes near
+      if (place.kind === "foe" && place.at.appeared) {
+        pen.fillStyle = "#fff";
+        pen.beginPath();
+        pen.arc(0, 0, half * 0.5, 0, 2 * Math.PI);
+        pen.fill();
+      } else if (half >= 8 && profession) this.letters(PROFESSIONS[profession] ?? "", half, "#fff");
     }
     pen.restore();
   }
