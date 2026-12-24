@@ -142,6 +142,17 @@ impl Pieces {
         list.filter_map(|(index, piece)| Some((index, piece.as_ref()?)))
     }
 
+    /// Whether another plane has ground at this point too.
+    pub fn has_other_plane(&self, x: f64, y: f64, plane: u32) -> bool {
+        self.iter().any(|(_, piece)| {
+            if piece.plane == plane || piece.is_flat() || y < piece.low.y || y > piece.high.y {
+                return false;
+            }
+            let (left, right) = piece.ends_at(y);
+            (left..=right).contains(&x)
+        })
+    }
+
     /// Whether one can walk from a piece to another without leaving the area: each step goes over the side that two linked
     /// pieces share, which has to reach into the area.
     // Utils-Pathing.au3: PathingTrapezoidChain

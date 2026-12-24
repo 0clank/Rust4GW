@@ -93,6 +93,11 @@ fn commands_with_their_own_handler() {
         &[0x3F80_0000, 0xC000_0000, 0],
     );
     check(
+        &Command::MoveOnPlane(Position::new(1.0, -2.0), 2),
+        |hook| hook.handlers.move_to,
+        &[0x3F80_0000, 0xC000_0000, 0x4000_0000],
+    );
+    check(
         &Command::ChangeTarget(AgentId(0x77)),
         |hook| hook.handlers.change_target,
         &[0x77],
