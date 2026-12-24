@@ -672,7 +672,7 @@ impl<'a> Loader<'a> {
         let mut character = Character::new()
             .health(build.max_health.unwrap_or(480))
             .energy(ENERGY_OF_PARTY)
-            .reach(range::SPELLCAST)
+            .reach(range::SPELL_REACH)
             .fighter(fighter);
         if let Some(profession) = profession {
             let secondary = build.secondary.as_deref().and_then(profession_of);
@@ -684,7 +684,7 @@ impl<'a> Loader<'a> {
                 None if name.ends_with(" rank") => RANK_OF_TITLE,
                 None => 0,
             };
-            let Some(skill) = self.skill(*id, rank, (casts, recharges), range::SPELLCAST) else {
+            let Some(skill) = self.skill(*id, rank, (casts, recharges), range::SPELL_REACH) else {
                 continue;
             };
             let known = &self.skills[id];
@@ -734,6 +734,7 @@ struct Weapon {
 }
 
 /// What foes of a profession mostly hold. Which weapon a foe has is not known.
+/// Wands and staffs reach as far as spells: of 7,205 attacks of such foes in seven recordings about half began beyond 1,085.
 fn weapon_of(profession: Option<Profession>) -> Weapon {
     // https://wiki.guildwars.com/wiki/Weapon
     let (damage, time, reach) = match profession {
@@ -742,7 +743,7 @@ fn weapon_of(profession: Option<Profession>) -> Weapon {
         Some(Profession::Dervish) => ((9, 41), 1.75, range::ADJACENT),
         Some(Profession::Ranger) => ((15, 28), 2.4, range::LONGBOW),
         Some(Profession::Paragon) => ((14, 27), 1.5, range::SPELLCAST),
-        _ => ((11, 22), 1.75, range::SPELLCAST),
+        _ => ((11, 22), 1.75, range::SPELL_REACH),
     };
     Weapon {
         damage,

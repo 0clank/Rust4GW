@@ -221,20 +221,22 @@ fight ends after 8 seconds without a hit. `--seed` gives other luck.
 With `--team logs/recordings/NAME.jsonl` the party of that recording plays, with all its heroes, their skills and ranks. The
 recording does not have to be in the database, but it has to be unpacked.
 
-Compared with one recording each, on 2026-12-24 and with 8 runs and
-the party of each recording. In one of those of Minister Cho's Estate the party was wiped, and it is left out. All others ended
-with every foe killed. No number was made for a
-single map, but the rules for foes in hard mode were measured in the recordings of these maps and of Minister Cho's Estate:
+Compared with one recording each, on 2026-12-24, with 3 runs of the party of each recording. In one run on Panjiang Peninsula the
+party was wiped, and it is left out. All others ended with every foe killed. No number was made for a single map, but the rules
+were measured in these recordings. In each field the recorded number comes first, then the simulated one:
 
-| | Sunqua Vale | simulated | Panjiang Peninsula | simulated | Kinya Province | simulated | Minister Cho's Estate | simulated |
-|---|---|---|---|---|---|---|---|---|
-| Seconds in fights | 1,315 | 1,354 | 2,270 | 2,025 | 1,161 | 1,307 | 1,427 | 1,765 |
-| Health that the party lost | 7,246 | 8,180 | 34,450 | 24,256 | 12,948 | 14,808 | 21,000 | 14,824 |
-| Health that its spirits lost | 8,305 | 4,818 | 25,643 | 10,709 | 5,555 | 6,168 | 32,700 | 15,955 |
-| Deaths in the party | 0 | 0 | 4 | 0 | 0 | 0 | 0 | 0 |
+| | Seconds in fights | Health that the party lost | its spirits | its minions, about | Deaths in the party |
+|---|---|---|---|---|---|
+| Sunqua Vale | 1,315, 1,322 | 7,246, 6,342 | 8,305, 3,968 | | 0, 0 |
+| Panjiang Peninsula | 2,270, 1,911 | 34,450, 18,631 | 25,643, 9,134 | | 4, 0 |
+| Kinya Province | 1,161, 1,376 | 12,948, 13,350 | 5,555, 5,472 | | 0, 0 |
+| Minister Cho's Estate | 1,427, 1,792 | 21,000, 13,265 | 32,700, 13,835 | | 0, 0.7 |
+| Jaya Bluffs | 631, 609 | 5,110, 4,354 | 8,357, 514 | 9,000, 791 | 0, 0 |
+| Haiju Lagoon | 844, 908 | 11,071, 9,946 | 15,192, 6,481 | 10,400, 4,814 | 0, 0 |
+| Saoshang Trail | 176, 201 | 455, 870 | 305, 173 | 1,150, 999 | 0, 0 |
 
 The seconds in fights count short ways between two fights too, and the simulated bot is quicker at the next group. So compare also
-the damage that foes take in each second in which anybody hurts them, here of one run. Kinya Province, Minister Cho's Estate and
+the damage that foes take in each second in which anybody hurts them, here of one run before the skill rules and the reach of spells were right. Kinya Province, Minister Cho's Estate and
 Jaya Bluffs were recorded while the player hardly ever used Painful Bond and Spirit Siphon, and the simulated one uses them.
 
 | | Sunqua Vale | Panjiang Peninsula | Kinya Province | Minister Cho's Estate | Jaya Bluffs |
