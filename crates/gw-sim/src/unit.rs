@@ -162,6 +162,8 @@ pub(crate) struct Cast {
     pub slot: usize,
     pub target: AgentId,
     pub done_at: Duration,
+    /// From then on others interrupt it.
+    pub noticed_at: Duration,
 }
 
 // Utils-Agents.au3: GetIsEnchanted
