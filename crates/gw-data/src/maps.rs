@@ -34,6 +34,15 @@ pub fn display_name(id: MapId) -> Option<&'static str> {
     index.ok().map(|index| DISPLAY_NAMES[index].1)
 }
 
+/// The map that a town is when no festival is on. Any other map is itself.
+pub fn without_festival(id: MapId) -> MapId {
+    let town = SEASONAL.iter().find(|town| {
+        let mut decorated = town.festivals.iter();
+        decorated.any(|(_, map)| *map == id)
+    });
+    town.map_or(id, |town| town.otherwise)
+}
+
 /// Month, day, hour and minute in UTC.
 type Date = [u8; 4];
 

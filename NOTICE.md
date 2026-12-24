@@ -19,6 +19,7 @@ The squares of the world map that can be uncovered (`crates/gw-data/src/generate
 [GWToolboxpp](https://github.com/gwdevhub/GWToolboxpp), by way of BotsHub. How `Gw.dat` and the ground of the maps in it are
 read (`crates/gw-record/src/landscape`), and the list of the maps there (`maps.txt`), are ported from it directly.
 So is the list of the exits of each map in the map viewer (`tools/map-viewer/src/portals.json`), from its `portal_connections.json`.
+Which exit leads to which map (`crates/gw-data/src/connections.txt`) is from its `portal_connections.json`.
 
 MIT License, Copyright (c) 2024 Guild Wars Dev Hub
 
