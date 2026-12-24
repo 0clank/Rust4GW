@@ -228,14 +228,19 @@ one:
 
 | | Seconds in fights | Health that the party lost | its spirits | its minions, about | Deaths in the party |
 |---|---|---|---|---|---|
-| Sunqua Vale | 1,315, 1,308 | 7,246, 6,706 | 8,305, 7,846 | | 0, 0 |
-| Panjiang Peninsula | 2,270, 2,026 | 34,450, 19,726 | 25,643, 16,074 | | 4, 0 |
-| Kinya Province | 1,161, 1,254 | 12,948, 10,883 | 5,555, 10,057 | | 0, 0 |
-| Minister Cho's Estate | 1,427, 1,824 | 21,000, 15,001 | 32,700, 19,807 | | 0, 0 |
-| Jaya Bluffs | 631, 601 | 5,110, 2,773 | 8,357, 1,167 | 9,000, 1,052 | 0, 0 |
-| Haiju Lagoon | 844, 774 | 11,071, 5,236 | 15,192, 5,460 | 10,400, 11,863 | 0, 0 |
-| Saoshang Trail | 176, 180 | 455, 597 | 305, 102 | 1,150, 2,370 | 0, 0 |
-| Zen Daijun, mission | 712, 704 | 17,345, 17,589 | 34,838, 41,555 | 30,461, 29,035 | 0, 0.7 |
+| Sunqua Vale | 1,315, 1,124 | 7,246, 4,351 | 8,305, 4,956 | | 0, 0 |
+| Panjiang Peninsula | 2,270, 1,752 | 34,450, 16,308 | 25,643, 14,484 | | 4, 0 |
+| Kinya Province | 1,161, 1,232 | 12,948, 12,356 | 5,555, 8,445 | | 0, 0 |
+| Minister Cho's Estate | 1,427, 1,435 | 21,000, 11,217 | 32,700, 15,755 | | 0, 0 |
+| Jaya Bluffs | 631, 566 | 5,110, 3,122 | 8,357, 1,608 | 9,000, 1,001 | 0, 0 |
+| Haiju Lagoon | 844, 694 | 11,071, 5,206 | 15,192, 4,279 | 10,400, 5,285 | 0, 0 |
+| Saoshang Trail | 176, 255 | 455, 1,902 | 305, 2,896 | 1,150, 1,752 | 0, 0 |
+| Zen Daijun, mission | 712, 682 | 17,345, 15,985 | 34,838, 37,913 | 30,461, 26,860 | 0, 0 |
+
+With `--team`, everybody wears and holds what the recording shows, and insignias, runes and parts of weapons do what the database
+says, each on its piece of armor and with its condition. Without it, all wear the usual insignias of their profession. Not
+simulated are armor against only blunt, piercing or slashing damage, longer knock-downs, insignias for pets and for held items, and
+the condition disease. What the party wears and none of this can do is named at the end of a run.
 
 The seconds in fights count short ways between two fights too, and the simulated bot is quicker at the next group. So compare also
 the damage that foes take in each second in which anybody hurts them, here of one run before the skill rules and the reach of spells were right. Kinya Province, Minister Cho's Estate and
