@@ -100,9 +100,17 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
     let party = loader.party(options.team.as_deref())?;
     let size = 1 + party.1.len() as u32;
     let file = read_file(&home.join(BOT), SystemTime::now()).map_err(|it| format!("{it:?}"))?;
+    // As in the window. Without them, the skills would be used from 1 to 8
+    let mut choices = Choices::new(Districts::Europe, Difficulty::Hard);
+    let problems = choices.read_skill_rules(&home.join("skills"));
+    if !problems.is_empty() {
+        return Err(problems.join("\n"));
+    }
+    let rules = choices.skill_rules;
 
     let play = |seed: u64| -> Answer<(Run, Option<String>)> {
-        let choices = Choices::new(Districts::Europe, Difficulty::Hard);
+        let mut choices = Choices::new(Districts::Europe, Difficulty::Hard);
+        choices.skill_rules = rules.clone();
         let bot = JsonBot::new(&file, choices).map_err(|it| format!("{it:?}"))?;
         let mut scenario = Scenario::new(map.build()).player(party.0.clone());
         for (hero, character) in &party.1 {
