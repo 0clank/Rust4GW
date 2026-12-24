@@ -509,6 +509,25 @@ fn foes_can_ignore_some_armor_with_attacks_but_not_with_spells() {
     assert_eq!(hits, [40, 57]);
 }
 
+/// 10 energy buys two, and the recharge lets both through in 20 seconds.
+#[test]
+fn foes_spend_energy_on_skills_of_which_nothing_is_simulated() {
+    let unknown = SimSkill::new(1, Effect::Nothing)
+        .activation(ms(500))
+        .energy(5)
+        .recharge(ms(3_000))
+        .does(SkillKind::Enchantment, Aim::Own, []);
+    let foe = Foe::at(900.0, 0.0)
+        .fighter(unarmed().energy(10).energy_pips(0.0))
+        .reach(1_000.0)
+        .skill(unknown);
+    let sim = Scenario::new(field().foe(foe)).player(mage([])).start();
+    wait(&sim, 60_000);
+    let log = sim.log();
+    let used = |it: &&Entry| matches!(it.what, Happened::SkillUsed { .. });
+    assert_eq!(log.iter().filter(used).count(), 2);
+}
+
 /// Four die at the same time, but only three of them give energy.
 #[test]
 fn energy_of_the_dead_comes_three_times_in_15_seconds() {

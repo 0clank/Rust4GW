@@ -127,7 +127,9 @@ impl World {
             }
             let skill = unit.skills[slot].skill.clone();
             let heals = |deed: &Deed| matches!(deed.what, Does::Heal(_)) && skill.aim == Aim::Ally;
-            if skill.deeds.is_empty() || heals_only && !skill.deeds.iter().any(heals) {
+            // Foes spend time and energy on a skill too if nothing of what it does is simulated
+            let is_idle = skill.deeds.is_empty() && !unit.is_foe();
+            if is_idle || heals_only && !skill.deeds.iter().any(heals) {
                 continue;
             }
             if let Some((urgency, target)) = self.use_for(index, &skill, aim)
@@ -256,7 +258,7 @@ impl World {
         let mut deeds = skill.deeds.iter();
         let only_energy =
             deeds.all(|deed| deed.to == To::Own && matches!(deed.what, Does::GainEnergy(_)));
-        if only_energy {
+        if only_energy && !skill.deeds.is_empty() {
             let part = own.energy / own.max_energy.max(1) as f32;
             let target = if skill.aim == Aim::Foe { aim } else { index };
             return (part < LITTLE_ENERGY).then_some((5, target));
