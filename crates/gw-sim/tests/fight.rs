@@ -274,8 +274,25 @@ fn a_spirit_attacks_a_foe_that_fights_until_its_time_is_over() {
     wait(&sim, 500);
     use_skill(&sim, 1);
     wait(&sim, 30_000);
-    // One every 2 s: at 0, 2, 4 and 6
-    assert_eq!(hurt(&sim, Who::Foe), [24.0; 4]);
+    // It begins an attack after 2.2 s and then every 2 s. Each aims for 0.9 s and flies 0.4 s, so the one of 6.2 s comes too late
+    assert_eq!(hurt(&sim, Who::Foe), [24.0; 2]);
+}
+
+/// The spirit is there after 1 s, shoots at the first foe at 4.1 s, and that arrives at 4.5 s.
+#[test]
+fn what_a_spirit_shoots_is_lost_when_the_foe_dies_first() {
+    let spirit = Spirit::new(10, LONG).attacks(Does::Damage(24, None));
+    let foe = |x| Foe::at(x, 0.0).reach(1_100.0).fighter(unarmed());
+    let map = field().foe(foe(900.0)).foe(foe(1_000.0));
+    let sim = Scenario::new(map).player(mage([ritual(1, spirit)])).start();
+    wait(&sim, 500);
+    use_skill(&sim, 1);
+    wait(&sim, 3_700);
+    kill(&sim, 0..1);
+    wait(&sim, 900);
+    assert!(hurt(&sim, Who::Foe).is_empty());
+    wait(&sim, 2_000);
+    assert_eq!(hurt(&sim, Who::Foe), [24.0]);
 }
 
 #[test]
@@ -642,7 +659,7 @@ fn walls_stop_the_attacks_of_spirits_too() {
             .foe(foe.reach(100.0));
         let sim = Scenario::new(map).player(mage([ritual(1, spirit)])).start();
         use_skill(&sim, 1);
-        wait(&sim, 6_000);
+        wait(&sim, 9_000);
         hurt(&sim, Who::Foe).len()
     };
     assert!(hits(80.0) >= 2);

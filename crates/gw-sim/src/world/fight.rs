@@ -13,9 +13,14 @@ use crate::ms;
 use crate::scenario::SimSkill;
 use crate::unit::{Doing, MinionState, Role, SpiritState, Swing, Unit};
 
-/// Between two attacks of a spirit.
-// Measured in recordings of Sunqua Vale and Panjiang Peninsula
+/// Between two attacks of a spirit, how long after it was made the first one begins, how long it aims, and how far what it shoots
+/// flies in a second.
+// Measured with 11,911 attacks in recordings of five maps. All five gave nearly the same: 2.0 s, 2.1 to 2.4 s, 0.89 to 0.9 s, and
+// 2,026 to 2,219
 const SPIRIT_ATTACK_TIME: Duration = ms(2_000);
+const SPIRIT_WAITS: Duration = ms(2_200);
+const SPIRIT_AIMS: Duration = ms(900);
+const SPIRIT_SHOT_SPEED: f32 = 2_100.0;
 /// More arrows than this do not count.
 const MOST_PIPS: f32 = 10.0;
 /// Cracked Armor does not go below this.
@@ -86,6 +91,10 @@ impl World {
                 && let Some(target) = self.find(swing.target)
                 && self.units[target].is_up()
             {
+                if self.units[index].spirit.is_some() {
+                    self.spirit_hits(index, target);
+                    continue;
+                }
                 let twice = self.units[index].most(|gives| match gives {
                     Gives::StrikeTwice(percent) => Some(percent),
                     _ => None,
@@ -767,6 +776,7 @@ impl World {
             let health = spirit.health(more);
             let mut spirit = Unit::fighting_spirit(id, place, is_hostile, state, fighter, health);
             spirit.agent.plane = plane;
+            spirit.next_hit = self.now + SPIRIT_WAITS;
             self.units.push(spirit);
         }
     }
@@ -874,12 +884,27 @@ impl World {
         if state.is.attacks.is_empty() || unit.next_hit > now {
             return;
         }
-        let (attacks, heals) = (state.is.attacks.clone(), state.is.heals_master);
-        let (master, skill) = (state.master, state.skill);
         let Some(target) = self.spirits_target(index) else {
             return;
         };
-        self.units[index].next_hit = now + SPIRIT_ATTACK_TIME;
+        let away = self.units[target].distance_to(&self.units[index]);
+        let flies = Duration::from_secs_f32(away / SPIRIT_SHOT_SPEED);
+        let target = self.units[target].id();
+        let unit = &mut self.units[index];
+        unit.next_hit = now + SPIRIT_ATTACK_TIME;
+        unit.swing = Some(Swing {
+            target,
+            lands: now + SPIRIT_AIMS + flies,
+        });
+    }
+
+    /// What a spirit has shot arrives, at somebody who is still alive.
+    fn spirit_hits(&mut self, index: usize, target: usize) {
+        let Some(state) = &self.units[index].spirit else {
+            return;
+        };
+        let (attacks, heals) = (state.is.attacks.clone(), state.is.heals_master);
+        let (master, skill) = (state.master, state.skill);
         // It goes on all the same. Of 1,989 such attacks in recordings only 243 hit, and 3,838 of 4,379 with a clear view
         if self.is_hidden(index, target) || self.is_blocked(target) {
             return;
