@@ -1,4 +1,5 @@
-//! What stands on a map and blocks the view, such as walls, bridges and rocks. The game keeps it as simple shapes.
+//! What stands on a map and blocks the view, such as walls, bridges and rocks. The game keeps it as simple shapes, and
+//! `boxes.rs` makes boxes of them.
 //!
 //! No source describes this part of the file. It was worked out from the files of Panjiang Peninsula, Sunqua Vale and Kinya
 //! Province, and tested with 7,467 attacks from afar in recordings: with the terrain it is in the way of 410 of the 412 that the

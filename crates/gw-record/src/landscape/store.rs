@@ -10,7 +10,7 @@ use flate2::read::ZlibDecoder;
 use flate2::write::ZlibEncoder;
 use rusqlite::{Connection, OpenFlags, OptionalExtension};
 
-use super::map_file::Bytes;
+use super::boxes::{self, NUMBERS, Numbers};
 use super::props::Side;
 use super::{Heights, Landscape, MapPlace, Placed, Terrain, UNIT, name_of};
 use crate::Ground;
@@ -27,9 +27,10 @@ const PROPS_FILE: &str = "props.db";
 const PROPS_TABLE: &str = "CREATE TABLE props (
     -- what blocks the view on a map, read from Gw.dat with `mcp props`. Packed with zlib, all numbers with the low byte first
     file INTEGER PRIMARY KEY, -- the landscape, as in ground.db
-    -- for each block how many sides it has, in 4 bytes, and then 4 numbers of 4 bytes for each side: x, y and height of its
-    -- normal, and its distance
-    blocks BLOB NOT NULL
+    -- simple boxes, not the shapes of the game. For each 9 numbers of 2 bytes: x, y and height of its middle and half of its
+    -- length, width and height, all in steps of 10 units, and then how it is turned in degrees: around the height, up or
+    -- down, and around itself
+    boxes BLOB NOT NULL
 ) STRICT;";
 /// Numbers for each piece.
 const COLUMNS: usize = 7;
@@ -147,7 +148,7 @@ pub(super) fn heights(home: &Path, placed: &Placed) -> Answer<Option<Heights>> {
 }
 
 /// Writes what blocks the view on all landscapes anew, and gives the size of the file in bytes.
-pub(super) fn write_props(home: &Path, props: &[(u32, Vec<Vec<Side>>)]) -> Answer<u64> {
+pub(super) fn write_props(home: &Path, props: &[(u32, Vec<Numbers>)]) -> Answer<u64> {
     let path = home.join(FOLDER).join(PROPS_FILE);
     let new = path.with_extension("db.new");
     let failed = |error: &dyn std::fmt::Display| format!("{}: {error}", new.display());
@@ -157,12 +158,8 @@ pub(super) fn write_props(home: &Path, props: &[(u32, Vec<Vec<Side>>)]) -> Answe
         let mut db = Connection::open(&new)?;
         let changes = db.transaction()?;
         changes.execute_batch(PROPS_TABLE)?;
-        for (file, blocks) in props {
-            let bytes = blocks.iter().flat_map(|sides| {
-                let count = (sides.len() as u32).to_le_bytes();
-                let numbers = sides.iter().flatten().flat_map(|it| it.to_le_bytes());
-                count.into_iter().chain(numbers)
-            });
+        for (file, boxes) in props {
+            let bytes = boxes.iter().flatten().flat_map(|it| it.to_le_bytes());
             let sql = "INSERT INTO props VALUES (?, ?)";
             changes.execute(sql, (file, pack(bytes)))?;
         }
@@ -183,7 +180,7 @@ pub(super) fn props(home: &Path, placed: &Placed) -> Answer<Option<Vec<Vec<Side>
     let failed = |error: String| format!("{}: {error}", path.display());
     let find = || -> rusqlite::Result<Option<Vec<u8>>> {
         let db = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-        let sql = "SELECT blocks FROM props WHERE file = ?";
+        let sql = "SELECT boxes FROM props WHERE file = ?";
         db.query_row(sql, [placed.landscape], |row| row.get(0))
             .optional()
     };
@@ -194,15 +191,14 @@ pub(super) fn props(home: &Path, placed: &Placed) -> Answer<Option<Vec<Vec<Side>
     ZlibDecoder::new(&packed[..])
         .read_to_end(&mut bytes)
         .map_err(|error| failed(error.to_string()))?;
-    let mut bytes = Bytes(&bytes);
-    let mut blocks = Vec::new();
-    while !bytes.0.is_empty() {
-        let count = bytes.u32().map_err(failed)?;
-        let sides =
-            (0..count).map(|_| Ok([bytes.f32()?, bytes.f32()?, bytes.f32()?, bytes.f32()?]));
-        blocks.push(sides.collect::<Answer<_>>().map_err(failed)?);
+    let (numbers, rest) = bytes.as_chunks::<2>();
+    let numbers: Vec<i16> = numbers.iter().map(|it| i16::from_le_bytes(*it)).collect();
+    let (all, incomplete) = numbers.as_chunks::<NUMBERS>();
+    if !rest.is_empty() || !incomplete.is_empty() {
+        return Err(failed("a box is not complete".into()));
     }
-    Ok(Some(blocks))
+    let blocks = all.iter().map(|numbers| boxes::sides(*numbers));
+    Ok(Some(blocks.collect()))
 }
 
 /// As `ground.sql` says.

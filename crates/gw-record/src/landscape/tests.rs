@@ -260,16 +260,17 @@ fn map_file() -> Vec<u8> {
     [b"ffna\x03".to_vec(), chunks.collect()].concat()
 }
 
-/// One block, 200 wide in each direction, that stands twice on the map: at 0, and turned by a quarter at (1000, 500), 300 high.
+/// One block, 600 long, 200 wide and 100 high, that stands twice on the map: at 0, and turned by a quarter at (1000, 500), 300 up.
 fn sight() -> Vec<u8> {
-    let side = |a: f32, b: f32, c: f32| floats(&[a, b, c, -100.0]);
-    let shapes = [
-        words(&[1, 8, 12, 3]),
-        side(1.0, 0.0, 0.0),
-        side(0.0, 1.0, 0.0),
-        side(0.0, 0.0, -1.0),
-    ]
-    .concat();
+    let sides = [
+        [1.0, 0.0, 0.0, -300.0],
+        [-1.0, 0.0, 0.0, -300.0],
+        [0.0, 1.0, 0.0, -100.0],
+        [0.0, -1.0, 0.0, -100.0],
+        [0.0, 0.0, 1.0, -50.0],
+        [0.0, 0.0, -1.0, -50.0],
+    ];
+    let shapes = [words(&[1, 8, 12, 6]), floats(sides.as_flattened())].concat();
     let thing = |rows: [f32; 12]| [words(&[0]), floats(&rows), words(&[u32::MAX])].concat();
     let things = [
         thing([1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0]),
@@ -510,21 +511,30 @@ fn what_blocks_the_view_is_read_where_it_stands() {
     let archive = Archive::new(Cursor::new(archive(WAJJUN, &packed(&map_file()), true))).unwrap();
     assert_eq!(world::props(&home.0, 239).unwrap(), None);
     let said = load_props_from(&home.0, archive).unwrap();
-    assert!(said.contains("2 blocks on 1 landscapes"), "{said}");
+    assert!(said.contains("2 boxes on 1 landscapes"), "{said}");
 
-    let blocks = world::props(&home.0, 239).unwrap().unwrap();
-    // East, north and top
-    let first = [
-        [1.0, 0.0, 0.0, -100.0],
-        [0.0, 1.0, 0.0, -100.0],
-        [0.0, 0.0, 1.0, -100.0],
-    ];
-    // Its east is in the north, and its north in the west
-    let second = [
-        [0.0, 1.0, 0.0, -600.0],
-        [-1.0, 0.0, 0.0, 900.0],
-        [0.0, 0.0, 1.0, -400.0],
-    ];
-    assert_eq!(blocks, [first, second]);
+    let boxes = world::props(&home.0, 239).unwrap().unwrap();
+    let is_in = |[x, y, height]: [f32; 3]| {
+        let is_in = |sides: &Vec<Side>| {
+            let mut sides = sides.iter();
+            sides.all(|[a, b, c, d]| a * x + b * y + c * height + d < 0.0)
+        };
+        boxes.iter().map(is_in).collect::<Vec<_>>()
+    };
+    assert_eq!(is_in([290.0, 90.0, 40.0]), [true, false]);
+    assert_eq!(is_in([-290.0, -90.0, -40.0]), [true, false]);
+    // The second one is long to the north
+    assert_eq!(is_in([1090.0, 790.0, 340.0]), [false, true]);
+    assert_eq!(is_in([910.0, 210.0, 260.0]), [false, true]);
+    for outside in [
+        [310.0, 0.0, 0.0],
+        [0.0, 110.0, 0.0],
+        [0.0, 0.0, 60.0],
+        [1110.0, 500.0, 300.0],
+        [1000.0, 810.0, 300.0],
+        [1000.0, 500.0, 360.0],
+    ] {
+        assert_eq!(is_in(outside), [false, false], "{outside:?}");
+    }
     assert_eq!(world::props(&home.0, 81).unwrap(), None);
 }

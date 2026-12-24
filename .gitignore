@@ -22,5 +22,4 @@ conf/
 /world/ground.db.new*
 # Left over from older versions
 /world/.lock
-# From Gw.dat. Not public until the user has decided, see decision 346
-/world/props.db*
+/world/props.db.new*

@@ -223,9 +223,9 @@ to adjust anything, except that its foes are among those whose attack and rechar
 
 | | Sunqua Vale | simulated | Panjiang Peninsula | simulated | Kinya Province | simulated |
 |---|---|---|---|---|---|---|
-| Seconds in fights | 1,315 | 1,060 | 2,270 | 1,368 | 1,161 | 970 |
-| Health that the party lost | 7,246 | 6,532 | 34,450 | 17,572 | 12,948 | 12,105 |
-| Health that its spirits lost | 8,305 | 6,785 | 25,643 | 13,277 | 5,555 | 8,044 |
+| Seconds in fights | 1,315 | 1,047 | 2,270 | 1,427 | 1,161 | 973 |
+| Health that the party lost | 7,246 | 6,214 | 34,450 | 18,515 | 12,948 | 11,246 |
+| Health that its spirits lost | 8,305 | 7,664 | 25,643 | 14,477 | 5,555 | 7,350 |
 | Deaths in the party | 0 | 0 | 4 | 0 | 0 | 0 |
 
 Guessed are the weapons and the energy of foes, the ranks that nobody knows (18), and when heroes and foes choose which skill.
@@ -233,16 +233,16 @@ Heroes use Empathy too often. Panjiang Peninsula is still too easy: its healers 
 lived for about 30 seconds in the recording, some for minutes.
 
 Projectiles need a clear line of sight, 83 above the ground: attacks from afar, and the spells that the wiki lists as projectiles.
-Hills are in `world/ground.db`. Walls, bridges, rocks and other props are in `world/props.db`, as simple blocks
-without names. That file is not in git. It is read from `Gw.dat` while the game is closed:
+Hills are in `world/ground.db`. Walls, bridges, rocks and other props are in `world/props.db`, as an estimate made of simple
+boxes. So far it has Sunqua Vale, Panjiang Peninsula and Kinya Province. All maps are read from `Gw.dat` while the game is closed:
 
 ```bash
 cargo run -p mcp --release -- props "C:\Program Files (x86)\Guild Wars\Gw.dat"
 ```
 
-That writes the file anew. Do it again after an update of the game that changed a map. Without it only hills count. Compared
+That writes the file anew. Do it again after an update of the game that changed a map. On a map that is not in it, only hills count. Compared
 with 7,467 attacks from afar in recordings, hills and props together are in the way of 410 of the 412 that the game stopped,
-and of 6% of those that hit. Attacks of spirits are not stopped, because no recording shows whether they are.
+and of 7% of those that hit. Attacks of spirits are not stopped, because no recording shows whether they are.
 
 ## Save the skills
 
