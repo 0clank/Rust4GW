@@ -40,6 +40,28 @@ export interface Npc extends Point {
   shop: string | null;
   wares: Ware[];
   says: string | null;
+  /** Missing if it has no name yet, or if the wiki has nobody of its name on this map */
+  wiki: WikiNpc | null;
+}
+
+/** What the wiki says about an NPC. */
+export interface WikiNpc {
+  /** What it does, such as `weaponsmith` */
+  services: string[];
+  wares: WikiWare[];
+  /** `gives` if one gets the quest from it */
+  quests: { name: string; gives: boolean }[];
+  /** Address of its page */
+  source: string;
+}
+
+export interface WikiWare {
+  kind: "sells" | "collector" | "crafts" | "armor" | "skill";
+  name: string;
+  details: string | null;
+  gold: number | null;
+  /** Items and materials it takes */
+  costs: { item: string; amount: number }[];
 }
 
 /** One that nobody owns. `x` and `y` are where it was first seen. It walks around. */
@@ -167,10 +189,13 @@ interface SplitLand extends Landscape {
 export class World {
   private readonly landscapes = new Map<number, Promise<SplitLand | undefined>>();
   private readonly placed: boolean;
+  /** By the number of the recorded NPC */
+  private readonly wiki: Map<number, WikiNpc>;
 
   private constructor(private readonly db: Database, private readonly ground: Database | undefined) {
     this.placed = ground !== undefined && has(ground, "map_place") === 1;
     if (ground && this.placed) addPlaces(db, ground);
+    this.wiki = wikiNpcs(db);
   }
 
   /** Opens world.db and, if it is among the files, ground.db with the ground of all maps. The last one of each kind counts. */
@@ -490,6 +515,7 @@ export class World {
         };
       }),
       says: text(r.says),
+      wiki: this.wiki.get(Number(r.id)) ?? null,
     }));
   }
 
@@ -570,6 +596,40 @@ function addPlaces(db: Database, ground: Database) {
     ]);
   }
   db.run("COMMIT");
+}
+
+/** What the wiki says about each recorded NPC. */
+function wikiNpcs(db: Database): Map<number, WikiNpc> {
+  // A database from before it had anything about NPCs from the wiki
+  if (has(db, "wiki_npc") === 0) return new Map();
+  const matched = rowsOf(db, "SELECT npc, wiki_npc FROM npc_of_wiki");
+  const of = (table: string, order: string) => Map.groupBy(
+    rowsOf(db, `SELECT * FROM ${table} WHERE npc IN (SELECT wiki_npc FROM npc_of_wiki) ORDER BY ${order}`),
+    (r) => Number(r.npc),
+  );
+  const [services, wares, costs, quests] = [
+    of("wiki_npc_service", "service"), of("wiki_npc_ware", "place"), of("wiki_npc_ware_cost", "place, item"), of("wiki_npc_quest", "quest"),
+  ];
+  const known = new Map(rowsOf(db, "SELECT id, source FROM wiki_npc WHERE id IN (SELECT wiki_npc FROM npc_of_wiki)").map((r) => {
+    const id = Number(r.id);
+    const taken = Map.groupBy(costs.get(id) ?? [], (cost) => Number(cost.place));
+    return [id, {
+      services: (services.get(id) ?? []).map((s) => String(s.service)),
+      wares: (wares.get(id) ?? []).map((w) => ({
+        kind: w.kind as WikiWare["kind"],
+        name: String(w.name),
+        details: text(w.details),
+        gold: number(w.gold),
+        costs: (taken.get(Number(w.place)) ?? []).map((cost) => ({ item: String(cost.item), amount: Number(cost.amount) })),
+      })),
+      quests: (quests.get(id) ?? []).map((quest) => ({ name: String(quest.quest), gives: quest.gives === 1 })),
+      source: String(r.source),
+    }];
+  }));
+  return new Map(matched.flatMap((r) => {
+    const wiki = known.get(Number(r.wiki_npc));
+    return wiki ? [[Number(r.npc), wiki] as const] : [];
+  }));
 }
 
 /** How many of the tables a database has. */

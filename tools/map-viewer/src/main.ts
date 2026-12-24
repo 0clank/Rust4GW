@@ -6,7 +6,7 @@ import { inMap, isIn, type Area } from "./continent";
 import { planesAt } from "./ground";
 import { areaAt } from "./picture";
 import { COLORS, areaName, groupName, View, type Layer, type Place } from "./view";
-import { waresOf } from "./wares";
+import { waresOf, type List } from "./wares";
 import { World, type Foe, type GameMap, type Group, type Point } from "./world";
 
 const get = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -246,7 +246,9 @@ function factsOf(place: Place): [string, string][] {
       return [
         ["Level", `${n.level}${n.profession ? ` ${n.profession}` : ""}`],
         ["Seen", `in ${times(n.seen, "visit")}`],
-        ...(n.shop ? [["Shop", n.shop] as [string, string]] : []),
+        ...(n.shop
+          ? [["Shop", n.shop] as [string, string]]
+          : n.wiki && n.wiki.services.length > 0 ? [["Does", n.wiki.services.join(", ")] as [string, string]] : []),
         ...(n.says ? [["Says", n.says] as [string, string]] : []),
       ];
     }
@@ -337,19 +339,43 @@ function choose(place: Place | undefined) {
       copy.textContent = `Could not copy ${position}`;
     }
   });
-  const wares = place.kind === "npc" ? waresOf(place.at).flatMap(({ title, rows, note }) => {
-    const table = element("table");
-    for (const { name, price } of rows) {
-      const row = element("tr");
-      row.append(element("td", name), element("td", price));
-      table.append(row);
-    }
-    return [element("h3", rows.length > 1 ? `${title} (${rows.length})` : title), table, ...(note ? [element("p", note)] : [])];
-  }) : [];
+  const wares = place.kind === "npc" ? [...waresOf(place.at).map(listOf), ...(place.at.wiki ? [pageOf(place.at.wiki.source)] : [])] : [];
   const title = place.kind === "point" && area ? areaName(area) : titleOf(place);
   const isOutside = place.kind === "area" || (!area && (map?.areas.length ?? 0) > 0);
-  details.replaceChildren(element("h2", title), facts, ...(isOutside ? [] : [copy]), ...(area ? opens(area) : []), ...wares);
+  details.replaceChildren(element("h2", title), facts, ...(isOutside ? [] : [copy]), ...wares, ...(area ? opens(area) : []));
   details.scrollTop = 0;
+}
+
+/** More rows than this are only shown after a click. */
+const SHORT = 4;
+
+function listOf({ title, rows, note }: List): HTMLElement {
+  const list = element("details") as HTMLDetailsElement;
+  list.open = rows.length <= SHORT;
+  const table = element("table");
+  for (const { name, price, more = [] } of rows) {
+    const what = element("td", name);
+    what.append(...more.map((line) => element("small", line)));
+    const row = element("tr");
+    if (price) row.append(what, element("td", price));
+    else {
+      (what as HTMLTableCellElement).colSpan = 2;
+      row.append(what);
+    }
+    table.append(row);
+  }
+  list.append(element("summary", rows.length > 1 ? `${title} (${rows.length})` : title), table, ...(note ? [element("p", note)] : []));
+  return list;
+}
+
+function pageOf(source: string): HTMLElement {
+  const link = element("a", "Its page in the wiki") as HTMLAnchorElement;
+  link.href = source;
+  link.target = "_blank";
+  link.rel = "noreferrer";
+  const line = element("p");
+  line.append(link);
+  return line;
 }
 
 /** On a continent, the map that a place belongs to. */
