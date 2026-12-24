@@ -2,7 +2,9 @@
 
 Written 2026-12-22. What is built so far is in `STATUS.md`.
 
-Ports [0clank/BotsHub](https://github.com/0clank/BotsHub), which is in `reference/BotsHub` as a submodule.
+Ports [0clank/BotsHub](https://github.com/0clank/BotsHub), in version
+[`6d2bd23`](https://github.com/0clank/BotsHub/tree/6d2bd2388df2aa90d4429269bd73f565a3af6933). It was a
+submodule until everything was ported.
 
 ## Goal
 
@@ -28,12 +30,12 @@ The AutoIt code is about 97,000 lines in 135 files:
 
 | Part | Size | Plan |
 |---|---|---|
-| ID tables: quests, skills, maps, items, mods (`reference/BotsHub/lib/GWA2_ID_*.au3`, `reference/BotsHub/lib/Utils-Items_Modstructs.au3`) | ~14k lines | Convert with a script |
-| Memory scan and injected code (`reference/BotsHub/lib/GWA2_Assembly.au3`) | ~4k lines | Rewrite in Rust by hand, first |
-| Game functions (`reference/BotsHub/lib/GWA2.au3`) | ~3k lines | Port to Rust as needed |
-| Shared behaviour (rest of `reference/BotsHub/lib/`) | varies | Port to Rust as needed, into the engine |
-| Window (`reference/BotsHub/lib/BotsHub-GUI.au3`) | ~3k lines | Redesign in GPUI |
-| Bots (`reference/BotsHub/src/`) | ~55k lines | JSON or Python, one at a time |
+| ID tables: quests, skills, maps, items, mods (`lib/GWA2_ID_*.au3`, `lib/Utils-Items_Modstructs.au3`) | ~14k lines | Convert with a script |
+| Memory scan and injected code (`lib/GWA2_Assembly.au3`) | ~4k lines | Rewrite in Rust by hand, first |
+| Game functions (`lib/GWA2.au3`) | ~3k lines | Port to Rust as needed |
+| Shared behaviour (rest of `lib/`) | varies | Port to Rust as needed, into the engine |
+| Window (`lib/BotsHub-GUI.au3`) | ~3k lines | Redesign in GPUI |
+| Bots (`src/`) | ~55k lines | JSON or Python, one at a time |
 
 How it reaches the game today, and how the Rust core should start:
 
@@ -129,10 +131,8 @@ Rust4GW/
     runs/          JSON or Python
     farms/         JSON or Python
     missions/      mostly Python
-  tools/           converters for the ID tables and routes
+  tools/           the numbers of the skills for gw-sim, the map viewer, and the release
   docs/
-  reference/
-    BotsHub/       the AutoIt original, never changed here
 ```
 
 Bots are sorted by what they do, not by language. A Python bot is a JSON file with its script next to it.
@@ -177,7 +177,7 @@ and the game stays stable for 30 minutes, including map changes and a restart of
 
 ### Phase 2: first JSON bot, a fixed vanquish
 
-The first bot is Mount Qinkai (`reference/BotsHub/src/vanquishes/LuxonMountQinkai.au3`). It is the shortest of the seven fixed vanquishes, takes
+The first bot is Mount Qinkai (`src/vanquishes/LuxonMountQinkai.au3`). It is the shortest of the seven fixed vanquishes, takes
 about 20 minutes, and has one blessing and a list of 45 points. It walks straight from point to point, so no pathing is needed
 yet. The user sets up the party and builds, as today.
 
@@ -201,7 +201,7 @@ AutoIt version. Test single stretches of the route, then a full run in normal mo
 
 - [ ] The other six fixed vanquishes as JSON. Asuran, Norn and Vanguard take several blessings on the way
 - [ ] Pathing on the walkable area of the map
-- [ ] Player builds, heroes, hero behaviour, and party teams for 4, 6 and 8 players (`conf/teams.json`, format in `reference/BotsHub/lib/Utils-Party.au3`)
+- [ ] Player builds, heroes, hero behaviour, and party teams for 4, 6 and 8 players (`conf/teams.json`, format in `lib/Utils-Party.au3`)
 - [ ] Looting, chests, inventory, storage, selling, salvage and loot settings
 - [ ] Consets, summoning stones, and handing in faction points
 - [ ] Take over: the user plays while the bot waits
@@ -215,7 +215,7 @@ AutoIt version. Test single stretches of the route, then a full run in normal mo
 - [ ] Program that runs one script on one game client
 - [ ] Expose the API and engine functions that already exist
 - [ ] Start, stop, take over and log messages between it and the app
-- [ ] Port one farm with its own logic. Suggested: `reference/BotsHub/src/farms/Minotaurs.au3`, one of the shortest at 108 lines
+- [ ] Port one farm with its own logic. Suggested: `src/farms/Minotaurs.au3`, one of the shortest at 108 lines
 - [ ] Short description of the functions
 
 **Done when** the farm finishes 20 runs in a row close to the AutoIt version, and the app and all JSON bots still work with the
@@ -246,7 +246,7 @@ Bots not yet proven in AutoIt come last. Otherwise a bug could be old or come fr
 |---|---|
 | A mistake in injected code crashes the game | Few commands at first, each tested alone |
 | A game patch moves addresses | Patterns in one place, and a startup report naming those not found |
-| Upstream fixes no longer merge | Watch 0clank/BotsHub and phiwi/BotsHub after each game patch, move the submodule, and port what matters by hand |
+| Upstream fixes no longer merge | Watch 0clank/BotsHub and phiwi/BotsHub after each game patch, and port what matters by hand |
 | JSON slowly turns into a programming language | No variables, loops or conditions: such a bot is written in Python |
 | Mistakes in Python bots only show while running | Check scripts at startup, and ship type hints for the API |
 | Python reacts too slowly for tight skill timing | Move that piece into `gw-engine` and call it from Python |

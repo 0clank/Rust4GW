@@ -29,10 +29,8 @@ anywhere and start `rust4gw.exe`. Python is in it, nothing has to be installed.
 
 ## Get the code
 
-The AutoIt original is included as a submodule in `reference/BotsHub`, fixed to the version being ported:
-
 ```powershell
-git clone --recurse-submodules https://github.com/0clank/Rust4GW.git
+git clone https://github.com/0clank/Rust4GW.git
 ```
 
 Building needs Rust 1.100 or newer: `rustup update stable`.

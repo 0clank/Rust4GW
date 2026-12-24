@@ -18,7 +18,7 @@ Decisions by Claude can be changed by the user at any time.
 | 8 | Injected code is built with `iced-x86` | Replaces the homemade assembler | Plan |
 | 9 | One bot worker per game client | A stuck bot must not stop the others | Plan |
 | 10 | The existing campaign files and `conf/teams.json` stay readable | The 29 EotN steps and personal teams carry over | Plan |
-| 11 | The AutoIt code is not changed. It is a submodule fixed to one version | It keeps working until each replacement is proven | Plan |
+| 11 | The AutoIt code is not changed. It is a submodule fixed to one version. Replaced by 327 | It keeps working until each replacement is proven | Plan |
 | 12 | The first bot is the vanquish of Mount Qinkai | The shortest fixed vanquish, and needs no pathing | Plan |
 | 13 | AutoIt and Rust never modify the same client. A client with the marker `GWA2RAPI` is refused | Both redirect the same places in the game | Plan |
 | 14 | No code from Py4GW or GWCA | Their licences have not been checked | Plan |
@@ -331,3 +331,4 @@ Decisions by Claude can be changed by the user at any time.
 | 309 | 2026-12-24 | Animals that nobody owns are recorded with name, level and place, and stored apart from foes, also if somebody attacks them and they turn hostile. The wiki says which can be tamed | Asked for by the user. The game has them on a side of their own. They count for a vanquish, so the count of the game can be higher than the foes in the database | User |
 | 325 | 2026-12-24 | The loot settings have a "Reset to default" button. It puts the defaults into the chosen file, and keeps the old content in a new file, "... before reset" | A click by mistake must not lose settings. Bots that use the same file get the defaults too | User |
 | 326 | 2026-12-24 | If the chosen loot file is gone, items are picked up by the defaults. Selling, salvaging and storing stay off as in 87 | A lost file left 59 drops lying in one run. Picking up loses nothing, selling could | Claude |
+| 327 | 2026-12-24 | The submodule `reference/BotsHub` is gone, with the converters and tests that read it. The version that was ported is named in `CLAUDE.md` and stays on GitHub | Everything is ported. Before, all converters and comparisons ran once more against it without a difference | User |

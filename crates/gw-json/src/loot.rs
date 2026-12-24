@@ -131,19 +131,6 @@ mod tests {
     }
 
     #[test]
-    fn the_defaults_are_those_of_the_original() {
-        let reference = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../reference/BotsHub/conf/loot/Default Loot Configuration.json");
-        let Ok(text) = fs::read_to_string(reference) else {
-            eprintln!(
-                "SKIPPED: reference/BotsHub is empty, run git submodule update --init reference/BotsHub"
-            );
-            return;
-        };
-        assert_eq!(read(&text).unwrap(), defaults().unwrap());
-    }
-
-    #[test]
     fn what_the_defaults_want() {
         let rules = load(Path::new("/there/is/no/such/file.json")).unwrap();
         for name in [

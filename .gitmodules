@@ -1,4 +1,0 @@
-[submodule "reference/BotsHub"]
-	path = reference/BotsHub
-	url = https://github.com/0clank/BotsHub.git
-	branch = master

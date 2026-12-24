@@ -1,4 +1,4 @@
-Made by `cargo run -p gw-tools -- ids`. Do not edit.
+Made when the tables were converted from the AutoIt files.
 
 Constants and other statements of the ID files that are in no table, with the reason.
 

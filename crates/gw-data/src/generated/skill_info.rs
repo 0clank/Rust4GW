@@ -1,4 +1,4 @@
-// Made by `cargo run -p gw-tools -- ids`. Do not edit.
+// From the ID files of BotsHub. The program that made this is gone, so change it by hand.
 
 #[rustfmt::skip]
 pub static SKILL_INFO: &[(u32, &str, u32, bool)] = &[

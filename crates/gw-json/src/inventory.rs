@@ -54,19 +54,6 @@ mod tests {
     const GOLD: u32 = 2624;
     const PURPLE: u32 = 2626;
 
-    #[test]
-    fn the_defaults_are_those_of_the_original() {
-        let reference = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../reference/BotsHub/conf/loot/Default Loot Configuration.json");
-        let Ok(text) = std::fs::read_to_string(reference) else {
-            eprintln!(
-                "SKIPPED: reference/BotsHub is empty, run git submodule update --init reference/BotsHub"
-            );
-            return;
-        };
-        assert_eq!(read(&text).unwrap(), defaults().unwrap());
-    }
-
     fn equipment(kind: u32, rarity: u32) -> Item {
         let mut item = Item::new(ItemId(1), ModelId(1));
         (item.kind, item.rarity, item.value) = (kind, Some(rarity), 100);
