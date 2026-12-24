@@ -30,7 +30,7 @@ const UNIT: f32 = 96.0;
 
 /// A map that has a place on the map of its continent.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct Placed {
+struct Placed {
     pub map: MapId,
     pub continent: Continent,
     pub rectangle: WorldRectangle,
@@ -39,7 +39,7 @@ pub(crate) struct Placed {
 }
 
 /// The same with its edges in the west, south, east and north, in units of the game.
-pub(crate) struct MapPlace {
+struct MapPlace {
     pub placed: Placed,
     pub edges: [f32; 4],
 }
@@ -121,7 +121,7 @@ pub(crate) fn ground(home: &Path, map: u32) -> Answer<Option<Ground>> {
 }
 
 /// Reads the ground of all maps from `Gw.dat`, and says how it fits to that which was recorded. Only if `is_saved`, it is
-/// written to `world/ground.db` and the places of the maps to `world/world.db`. What was recorded stays as it is.
+/// written to `world/ground.db`. What was recorded stays as it is.
 pub fn load(home: &Path, archive: &Path, is_saved: bool) -> Answer<String> {
     load_from(home, Archive::<File>::open(archive)?, is_saved)
 }
@@ -205,8 +205,7 @@ fn load_from<R: Read + Seek>(
     }
     if is_saved {
         let landscapes: Vec<_> = landscapes.into_iter().collect();
-        let size = store::write(home, &landscapes)?;
-        world::write_places(home, &places)?;
+        let size = store::write(home, &landscapes, &places)?;
         let _ = writeln!(out, "Saved. world/ground.db has {} KB", size / 1024);
     } else {
         let _ = writeln!(out, "Nothing is saved yet. Do the same with --save.");
@@ -214,9 +213,12 @@ fn load_from<R: Read + Seek>(
     Ok(out)
 }
 
+fn name_of(map: MapId) -> &'static str {
+    gw_data::maps::display_name(map).unwrap_or("Map")
+}
+
 fn name(map: MapId) -> String {
-    let name = gw_data::maps::display_name(map).unwrap_or("Map");
-    format!("{name} ({})", map.0)
+    format!("{} ({})", name_of(map), map.0)
 }
 
 /// How much of the recorded ground is also in the file, and how far the heights are apart.

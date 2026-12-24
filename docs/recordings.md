@@ -92,7 +92,6 @@ only write to `logs`, and somebody adds a recording by hand, see below. The tabl
 | `spawn_kind`, `spawn_size`, `spawn_point` | How many of each kind a group had, because the game can choose others each time, how many foes in how many visits, and its patrol until a fight begins. Nothing after the pull is kept |
 | `seen_foe`, `seen_stats`, `seen_value`, `seen_skill` | What was measured of a foe, with its own numbers for each map, mode and level, because the same foe can be stronger elsewhere: maximum health, attack time, speed in a fight and on patrol, the distance at which it notices the party, how its attacks ended and how much they took from the player, and its skills with how often and how soon again. `measure` explains each number |
 | `ground_piece`, `ground_link`, `ground_exit` | The walkable ground of a map, as pieces with walls on their left and right. From the file in `logs/ground` |
-| `map_place` | Where each of 331 maps is on the map of its continent, its edges, and which landscape it has. From `Gw.dat`, see below |
 | `ground_height` | How high each piece is, as in `heights` of the file. Empty for maps that were recorded before there were heights |
 | `visit`, `npc_visit` | Which stays on a map are in already, so that none counts twice. What each visit was like is in `logs/visits`, see below |
 | `npc`, `npc_page`, `npc_offer`, `npc_ware`, `quest` | All NPCs, also in outposts: name, model, level, place, each page of the dialog that somebody has opened, with the numbers that a bot sends as answers and the quests they are about, and what they sell. The prices are the lowest and the highest gold that was asked for `pieces` of it. Merchants sell for twice the value. Collectors and crafters want items and materials, which the game does not tell here, so they have no price: look at the text |
@@ -175,11 +174,13 @@ cargo run -p mcp --release -- ground "C:\Program Files (x86)\Guild Wars\Gw.dat" 
 ```
 
 The first one only shows how well it fits to the maps that were recorded: how many pieces are the same, and how far the heights
-are apart. With `--save` the ground goes to `world/ground.db`, and the places of the maps to `map_place` in `world/world.db`.
+are apart. With `--save` the ground and the places of the maps go to `world/ground.db`.
 Recorded ground stays as it is and counts more. Do it again after an update of the game that changed a map.
 
-- `ground.db` has one table, `landscape`, described in `crates/gw-record/src/landscape/ground.sql`. Its ground is packed, so it
-  cannot be asked with SQL.
+- `Gw.dat` only has the maps that the game has downloaded so far. `Gw.exe -image` downloads all of them and closes by itself.
+- Only numbers are taken from the file, no pictures or models.
+- It has two tables, `landscape` and `map_place`, described in `crates/gw-record/src/landscape/ground.sql`. The ground is
+  packed, so it cannot be asked with SQL.
 - Maps can share a landscape, such as Tsumei Village and Sunqua Vale. It is in there once.
 - The heights are those of the terrain, also of mountains. Bridges and stairs are models that stand on it, so their height is
   missing.

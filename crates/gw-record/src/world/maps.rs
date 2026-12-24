@@ -7,7 +7,6 @@ use rusqlite::{Connection, Params};
 use super::db::{self, Sql, all, one, put};
 use super::{Group, GroupKind, KnownPlace, MapSeen, Point, Spawn, Visit};
 use crate::entry::{Ground, Heights};
-use crate::landscape::MapPlace;
 
 fn point(row: &rusqlite::Row<'_>) -> Sql<Point> {
     Ok((row.get("x")?, row.get("y")?))
@@ -226,32 +225,6 @@ pub(super) fn write_ground(
             "INSERT INTO ground_exit VALUES (?, ?, ?, ?)",
             (map, place, x, y),
         )?;
-    }
-    Ok(())
-}
-
-pub(super) fn write_places(db: &Connection, places: &[MapPlace]) -> Sql<()> {
-    put(db, "DELETE FROM map_place", [])?;
-    for MapPlace { placed, edges } in places {
-        let name = gw_data::maps::display_name(placed.map);
-        db::map(db, placed.map.0, name)?;
-        let sql = "INSERT INTO map_place VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
-        let at = placed.rectangle;
-        let [west, south, east, north] = edges;
-        let values = (
-            placed.map.0,
-            placed.landscape,
-            placed.continent.0,
-            at.left,
-            at.top,
-            at.right,
-            at.bottom,
-            west,
-            south,
-            east,
-            north,
-        );
-        put(db, sql, values)?;
     }
     Ok(())
 }

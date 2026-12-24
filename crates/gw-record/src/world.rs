@@ -16,7 +16,7 @@ use rusqlite::{Connection, params_from_iter};
 use serde::{Deserialize, Serialize};
 
 use crate::entry::{Entry, Ground, Place, Side, Stats, What};
-use crate::landscape::{self, MapPlace};
+use crate::landscape;
 use crate::visits::{self, FoeLog, VisitLog, Visits};
 use crate::{GROUND_FOLDER, VISITS_FOLDER, ground};
 
@@ -394,13 +394,6 @@ pub(crate) fn recorded_ground(home: &Path) -> Answer<Vec<(u32, Ground)>> {
         Ok((map, ground.unwrap_or_default()))
     });
     grounds.collect()
-}
-
-/// Writes where the maps are, instead of what was there.
-pub(crate) fn write_places(home: &Path, places: &[MapPlace]) -> Answer<()> {
-    let db = db::change(home)?;
-    maps::write_places(&db, places).said()?;
-    db::keep(&db)
 }
 
 /// All kinds of foes that were recorded, sorted by model.

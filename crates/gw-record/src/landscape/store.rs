@@ -10,7 +10,7 @@ use flate2::read::ZlibDecoder;
 use flate2::write::ZlibEncoder;
 use rusqlite::{Connection, OpenFlags, OptionalExtension};
 
-use super::{Landscape, Placed, Terrain};
+use super::{Landscape, MapPlace, Placed, Terrain, name_of};
 use crate::Ground;
 use crate::world::FOLDER;
 
@@ -28,7 +28,11 @@ fn path(home: &Path) -> PathBuf {
 }
 
 /// Writes the file anew, and gives its size in bytes.
-pub(super) fn write(home: &Path, landscapes: &[(u32, Landscape)]) -> Answer<u64> {
+pub(super) fn write(
+    home: &Path,
+    landscapes: &[(u32, Landscape)],
+    places: &[MapPlace],
+) -> Answer<u64> {
     let path = path(home);
     let new = path.with_extension("db.new");
     let failed = |error: &dyn std::fmt::Display| format!("{}: {error}", new.display());
@@ -50,6 +54,26 @@ pub(super) fn write(home: &Path, landscapes: &[(u32, Landscape)]) -> Answer<u64>
                 pack_ground(&it.ground),
                 columns,
                 heights,
+            );
+            changes.execute(sql, values)?;
+        }
+        for MapPlace { placed, edges } in places {
+            let sql = "INSERT INTO map_place VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+            let at = placed.rectangle;
+            let [west, south, east, north] = edges;
+            let values = (
+                placed.map.0,
+                name_of(placed.map),
+                placed.landscape,
+                placed.continent.0,
+                at.left,
+                at.top,
+                at.right,
+                at.bottom,
+                west,
+                south,
+                east,
+                north,
             );
             changes.execute(sql, values)?;
         }

@@ -1,7 +1,9 @@
 // Draws the ground of a continent: pictures of the mountains and of what one can walk on, made once for each landscape.
 
 import { isIn, type Area } from "./continent";
+import { walls } from "./ground";
 import { STEP, type Landscape, type Terrain } from "./landscape";
+import { RIM, edgeWidth } from "./view";
 import type { Point } from "./world";
 
 /** Heights and their colors from the lowest to the highest, in between they mix. Most ground lies between 0 and 4500. */
@@ -16,7 +18,7 @@ const TINTS: [number, number, number, number][] = [
 /** Slopes are shaded as if they were this much steeper. */
 const STEEPER = 1.6;
 /** The ground one can walk on is laid over the mountains, so that they shine through. */
-const WALKABLE = "rgba(244, 246, 244, 0.62)";
+const WALKABLE = "rgba(255, 255, 255, 0.72)";
 const UPPER = "rgba(190, 220, 232, 0.8)";
 const BEYOND = "rgba(244, 246, 244, 0.13)";
 /** So many pixels for one unit of the game has a picture. Seen from closer, the ground is drawn anew. */
@@ -26,6 +28,7 @@ interface Picture {
   terrain: OffscreenCanvas;
   walkable: OffscreenCanvas;
   paths: [Path2D, string][];
+  edges: Path2D;
 }
 
 export class Pictures {
@@ -53,7 +56,7 @@ export class Pictures {
       pen.save();
       pen.translate(x, y);
       pen.scale(zoom, zoom);
-      paint(pen, picture.paths);
+      paint(pen, picture, edgeWidth(zoom) / zoom);
       pen.restore();
     }
     pen.restore();
@@ -62,23 +65,38 @@ export class Pictures {
   private of(area: Area, land: Landscape): Picture {
     let picture = this.made.get(land);
     if (!picture) {
-      const paths = pathsOf(area, land);
+      const drawn = { paths: pathsOf(area, land), edges: edgesOf(area, land) };
       const walkable = new OffscreenCanvas(Math.max(1, Math.round(area.width * FINE)), Math.max(1, Math.round(area.height * FINE)));
       const pen = walkable.getContext("2d");
       pen?.scale(FINE, FINE);
-      if (pen) paint(pen, paths);
-      picture = { terrain: mountains(land.terrain), walkable, paths };
+      // One pixel, so that narrow ways stay light when the picture gets small
+      if (pen) paint(pen, drawn, 1 / FINE);
+      picture = { terrain: mountains(land.terrain), walkable, ...drawn };
       this.made.set(land, picture);
     }
     return picture;
   }
 }
 
-function paint(pen: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, paths: [Path2D, string][]) {
+function paint(pen: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, { paths, edges }: Pick<Picture, "paths" | "edges">, edge: number) {
   for (const [path, color] of paths) {
     pen.fillStyle = color;
     pen.fill(path);
   }
+  pen.lineJoin = pen.lineCap = "round";
+  pen.strokeStyle = RIM;
+  pen.lineWidth = edge;
+  pen.stroke(edges);
+}
+
+/** Where the ground that can be reached ends. */
+function edgesOf(area: Area, { west, north, pieces, links }: Landscape): Path2D {
+  const path = new Path2D();
+  for (const { x1, y1, x2, y2 } of walls(new Map([...pieces].filter(([place]) => !area.beyond.has(place))), links)) {
+    path.moveTo(x1 - west, north - y1);
+    path.lineTo(x2 - west, north - y2);
+  }
+  return path;
 }
 
 /** The pieces, counted from the north-west corner with y to the south. */
