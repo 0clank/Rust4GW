@@ -372,7 +372,11 @@ fn holds(trapezoid: &Trapezoid, at: Position) -> bool {
 /// Where the left and the right side of a piece are at this height of the map.
 fn edges_at(trapezoid: &Trapezoid, y: f32) -> (f32, f32) {
     let (top, bottom) = (&trapezoid.top, &trapezoid.bottom);
-    let part = (y - bottom.y) / (top.y - bottom.y).max(ROUNDING);
+    // Rounded numbers make slivers flat, with a side that can be a single point. Bridges are joined to the ground by them
+    if top.y - bottom.y <= ROUNDING {
+        return (top.left.min(bottom.left), top.right.max(bottom.right));
+    }
+    let part = (y - bottom.y) / (top.y - bottom.y);
     let left = bottom.left + (top.left - bottom.left) * part;
     let right = bottom.right + (top.right - bottom.right) * part;
     (left, right)
