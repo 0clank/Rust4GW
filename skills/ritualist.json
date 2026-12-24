@@ -41,8 +41,8 @@
 		"Weapon of Renewal": {"type": "weapon_spell", "priority": 56, "again_after": 10},
 		"Weapon of Quickening": {"type": "weapon_spell", "target": "self", "priority": 74, "keep_up": true, "again_after": 15},
 		"Weapons of Three Forges": {"type": "weapon_spell", "target": "self", "priority": 76, "again_after": 15, "note": "Not looked up"},
-		"Dulled Weapon": {"type": "hex", "target": "most_grouped_foe", "priority": 53, "forbids": {"target": "hexed"}, "prefer_when": {"foes_near_target": 2}, "prefer_by": 10},
-		"Signet of Spirits": {"type": "signet", "target": "self", "priority": 80, "note": "Three spirits"},
+		"Dulled Weapon": {"type": "hex", "target": "most_grouped_foe", "priority": 53, "again_after": 17, "prefer_when": {"foes_near_target": 2}, "prefer_by": 10},
+		"Signet of Spirits": {"type": "signet", "target": "self", "priority": 80, "makes_spirits": true, "note": "Three spirits"},
 		"Bloodsong": {"type": "spirit", "priority": 76},
 		"Vampirism": {"type": "spirit", "priority": 76},
 		"Pain": {"type": "spirit", "priority": 74},
@@ -74,7 +74,7 @@
 		"Boon of Creation": {"type": "enchantment", "priority": 81},
 		"Explosive Growth": {"type": "enchantment", "priority": 81},
 		"Spirit's Gift": {"type": "enchantment", "priority": 81},
-		"Summon Spirits": {"type": "spell", "target": "self", "priority": 79, "forbids": {"spirits_near": 1}, "again_after": 15, "note": "Brings the spirits after the player. If one is near, they do not need it"},
+		"Summon Spirits": {"type": "spell", "target": "self", "priority": 81, "requires_any": [{"own_spirits": {"count": 1, "out_of_reach": true}}, {"own_spirits": {"count": 2, "health_below": 0.5}}], "note": "Brings the spirits after the player and heals them. Cheaper than making them again"},
 		"Draw Spirit": {"type": "spell", "use": false, "note": "Needs a spirit as target"},
 		"Rupture Soul": {"type": "spell", "use": false, "note": "Destroys a spirit"},
 		"Reclaim Essence": {"type": "spell", "use": false, "note": "Destroys all spirits"},
@@ -113,9 +113,9 @@
 		"Spirit Burn": {"type": "spell", "priority": 55, "prefer_when": {"spirits_near": 1}, "prefer_by": 4},
 		"Spirit Rift": {"type": "spell", "target": "most_grouped_foe", "priority": 58, "prefer_when": {"foes_near_target": 2}, "prefer_by": 10},
 		"Wielder's Strike": {"type": "spell", "priority": 52},
-		"Renewing Surge": {"type": "hex", "priority": 50, "forbids": {"target": "hexed"}},
-		"Lamentation": {"type": "hex", "target": "most_grouped_foe", "priority": 54, "forbids": {"target": "hexed"}, "prefer_when": {"foes_near_target": 2}, "prefer_by": 10},
-		"Painful Bond": {"type": "hex", "target": "most_grouped_foe", "priority": 70, "requires": {"spirits_near": 1}, "forbids": {"target": "hexed"}, "prefer_when": {"foes_near_target": 2}, "prefer_by": 10},
-		"Binding Chains": {"type": "hex", "target": "most_grouped_foe", "priority": 50, "requires": {"target": "moving"}, "forbids": {"target": "hexed"}, "prefer_when": {"foes_near_target": 2}, "prefer_by": 10}
+		"Renewing Surge": {"type": "hex", "priority": 50, "again_after": 8},
+		"Lamentation": {"type": "hex", "target": "most_grouped_foe", "priority": 54, "again_after": 17, "prefer_when": {"foes_near_target": 2}, "prefer_by": 10},
+		"Painful Bond": {"type": "hex", "target": "most_grouped_foe", "priority": 70, "requires": {"spirits_near": 1, "target_health_above": 0.3}, "again_after": 18, "spreads": "nearby", "prefer_when": {"foes_near_target": 2}, "prefer_by": 10},
+		"Binding Chains": {"type": "hex", "target": "most_grouped_foe", "priority": 50, "requires": {"target": "moving"}, "again_after": 3, "prefer_when": {"foes_near_target": 2}, "prefer_by": 10}
 	}
 }

@@ -651,6 +651,194 @@ fn a_skill_that_needs_spirits_is_used_once_one_stands_there_and_fights() {
     assert_eq!((bonded(false), bonded(true)), (false, true));
 }
 
+const SUMMON_SPIRITS: u32 = 2051;
+const CHANNELED_STRIKE: u32 = 1225;
+
+fn caller() -> Character {
+    let ready_soon = |skill: SimSkill| skill.aftercast(ms(0)).recharge(ms(2_000));
+    Character::new()
+        .energy(1_000)
+        .skill(ready_soon(
+            SimSkill::new(BLOODSONG, Effect::Nothing).summons(),
+        ))
+        .skill(ready_soon(SimSkill::new(SUMMON_SPIRITS, Effect::Nothing)))
+}
+
+fn calling() -> Value {
+    json!({
+        "Bloodsong": {"type": "spirit", "priority": 70},
+        "Summon Spirits": {
+            "type": "spell", "target": "self", "priority": 80,
+            "requires_any": [
+                {"own_spirits": {"count": 1, "out_of_reach": true}},
+                {"own_spirits": {"count": 1, "health_below": 0.5}},
+            ],
+        },
+    })
+}
+
+/// Fights for 12 seconds. After 6, something happens to the spirit of the player.
+fn fight_with_spirit(happens: fn(&mut World, AgentId)) -> Vec<u32> {
+    let start = |spirit: Option<AgentId>| {
+        let scenario = scenario(field().foe(dummy(300.0))).player(caller());
+        let scenario = scenario.at(ms(6_000), move |world| {
+            if let Some(spirit) = spirit {
+                happens(world, spirit);
+            }
+        });
+        let sim = scenario.start();
+        fight_for(&sim, &by(calling()), 12);
+        sim
+    };
+    // The same fight without it shows which number the spirit gets
+    let agents = start(None).agents().unwrap();
+    let is_spirit = |agent: &&Agent| agent.allegiance == Allegiance::Spirit;
+    let spirit = agents.iter().find(is_spirit).unwrap().id;
+    used(&start(Some(spirit)))
+}
+
+#[test]
+fn a_spirit_is_only_made_again_when_it_is_dead_or_nearly() {
+    assert_eq!(fight_with_spirit(|_, _| {}), [BLOODSONG]);
+    let after_death = fight_with_spirit(|world, spirit| world.kill(spirit));
+    assert_eq!(after_death, [BLOODSONG, BLOODSONG]);
+}
+
+#[test]
+fn spirits_left_behind_are_called_and_not_made_again() {
+    let used = fight_with_spirit(|world, spirit| world.put(spirit, at(-2_000.0, 0.0)));
+    assert_eq!(used[..2], [BLOODSONG, SUMMON_SPIRITS]);
+}
+
+#[test]
+fn hurt_spirits_are_healed() {
+    let used = fight_with_spirit(|world, spirit| world.set_health(spirit, 0.45));
+    assert_eq!(used[..2], [BLOODSONG, SUMMON_SPIRITS]);
+}
+
+#[test]
+fn spirits_of_others_are_not_those_of_the_player() {
+    let hero = Character::new()
+        .energy(1_000)
+        .skill(SimSkill::new(BLOODSONG, Effect::Nothing).summons());
+    let sim = scenario(field().foe(dummy(300.0)))
+        .player(caller())
+        .hero(HeroId(1), hero)
+        .start();
+    let slot = SkillSlot::new(1).unwrap();
+    let hero = HeroIndex::new(1).unwrap();
+    let session = Play::new().session(&sim);
+    let target = Some(player(&sim).id);
+    session
+        .send(Command::UseHeroSkill { hero, slot, target })
+        .unwrap();
+    session.sleep(ms(3_000)).unwrap();
+    let spirits = sim.agents().unwrap().into_iter();
+    let spirits = spirits.filter(|agent| agent.allegiance == Allegiance::Spirit);
+    assert_eq!(spirits.count(), 1);
+    fight_for(&sim, &by(calling()), 5);
+    assert_eq!(used(&sim), [BLOODSONG]);
+}
+
+fn strike(seconds: u64) -> Character {
+    let strike = SimSkill::damage(CHANNELED_STRIKE, 1).activation(ms(seconds * 1_000));
+    Character::new().energy(1_000).damage(0).skill(strike)
+}
+
+#[test]
+fn a_slow_spell_goes_to_a_foe_that_lives_long_enough() {
+    let targets = |rule: Value| {
+        let map = field().foe(dummy(300.0)).foe(dummy(500.0));
+        let sim = scenario(map).player(strike(2)).start();
+        let foes = sim.world(|world| world.foes());
+        set_health(&sim, foes[0].id, 0.2);
+        fight_for(&sim, &by(json!({"Channeled Strike": rule})), 4);
+        let is_first = |id: AgentId| id == foes[0].id;
+        used_on(&sim)
+            .into_iter()
+            .map(|(_, id)| is_first(id))
+            .collect::<Vec<_>>()
+    };
+    assert!(!targets(json!({"type": "spell"}))[0]);
+    // Whoever writes a health into the rule has decided it
+    let finisher = json!({"type": "spell", "requires": {"target_health_below": 0.5}});
+    assert!(targets(finisher)[0]);
+}
+
+#[test]
+fn a_spell_that_stops_because_its_target_died_is_not_waited_for() {
+    let map = field().foe(dummy(300.0)).foe(dummy(500.0));
+    let sim = scenario(map).player(strike(6)).start();
+    let me = player(&sim).id;
+    let foes = sim.world(|world| world.foes());
+    let dies = foes[0].id;
+    sim.world(|world| {
+        world.after(ms(2_000), move |world| {
+            world.kill(dies);
+            world.change(me, |me| {
+                me.skill = None;
+                me.model_state = 0;
+            });
+        });
+    });
+    let play = fight_for(&sim, &by(json!({"Channeled Strike": {"type": "spell"}})), 5);
+    assert!(!play.has_message("did not work"));
+    let next = sim.commands().into_iter().find(|(_, command)| {
+        matches!(command, Command::UseSkill { target: Some(id), .. } if *id == foes[1].id)
+    });
+    assert!(next.unwrap().0 < ms(4_000));
+}
+
+#[test]
+fn a_hex_that_spreads_is_not_given_to_those_next_to_its_target() {
+    let hexed = |spreads: bool| {
+        let near = |y| Foe::at(400.0, y).health(100_000).damage(0);
+        let map = field().foe(near(0.0)).foe(near(100.0)).foe(near(200.0));
+        let bond = SimSkill::damage(PAINFUL_BOND, 0).recharge(ms(1_000));
+        let sim = scenario(map)
+            .player(Character::new().energy(1_000).skill(bond))
+            .start();
+        let mut rule = json!({"type": "hex", "target": "most_grouped_foe", "again_after": 60});
+        if spreads {
+            rule["spreads"] = json!("nearby");
+        }
+        fight_for(&sim, &by(json!({"Painful Bond": rule})), 12);
+        times(&sim, PAINFUL_BOND)
+    };
+    assert_eq!((hexed(true), hexed(false)), (1, 3));
+}
+
+#[test]
+fn spells_reach_as_far_as_in_the_game() {
+    // Further than SPELLCAST, but within the reach of the spells in recordings
+    let map = field().foe(dummy(300.0)).foe(dummy(1_200.0));
+    let sim = scenario(map).player(strike(1)).start();
+    let far = sim.world(|world| world.foes()[1].id);
+    let rule =
+        json!({"type": "spell", "target": "any_foe", "requires": {"target_farther_than": 900}});
+    fight_for(&sim, &by(json!({"Channeled Strike": rule})), 4);
+    assert_eq!(used_on(&sim)[0], (CHANNELED_STRIKE, far));
+}
+
+#[test]
+fn one_of_several_conditions_is_enough() {
+    let used_on_foe = |effects: u32| {
+        let sim = scenario(field().foe(dummy(300.0)))
+            .player(strike(1))
+            .start();
+        sim.world(|world| {
+            let foe = world.foes()[0].id;
+            world.change(foe, |foe| foe.effects = effects);
+        });
+        let rule = json!({"type": "spell", "requires_any": [{"target": "hexed"}, {"target": "enchanted"}]});
+        fight_for(&sim, &by(json!({"Channeled Strike": rule})), 3);
+        times(&sim, CHANNELED_STRIKE) > 0
+    };
+    assert!(used_on_foe(Agent::EFFECT_HEX));
+    assert!(used_on_foe(Agent::EFFECT_ENCHANTED));
+    assert!(!used_on_foe(Agent::EFFECT_CONDITION));
+}
+
 #[test]
 fn whoever_holds_ashes_heals_but_does_not_attack() {
     let healer = || {
