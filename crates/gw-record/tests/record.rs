@@ -777,3 +777,36 @@ fn adrenaline_is_written_when_it_changes() {
     assert_eq!((first.0, first.1[0]), (0, 0));
     assert!(first.1[1] > 0, "{first:?}");
 }
+
+#[test]
+fn doors_are_written_when_one_opens_or_closes_and_anew_on_each_map() {
+    let town = MapId(1);
+    let ground = gw_sim::Ground::drawn(&["#####"]);
+    let ground = ground.plane(&["#...."]).plane(&["....#"]).door(1);
+    let sim = Scenario::new(Map::outpost(town, at(500.0, 100.0)).ground(ground))
+        .at(ms(8_000), |world| world.close_door(2))
+        .at(ms(30_000), |world| {
+            world.open_door(1);
+            world.open_door(2);
+        })
+        .start();
+    let (mut recorder, paper) = start(&sim);
+    let doors = || {
+        paper.find(|what| match what {
+            What::Doors { closed } => Some(closed.clone()),
+            _ => None,
+        })
+    };
+    watch(&mut recorder, &sim, ms(12_000));
+    assert_eq!(doors(), [vec![1], vec![1, 2]]);
+    let district = District::English;
+    let travel = Command::Travel {
+        map: town,
+        region: district.region(),
+        number: 0,
+        language: district.language(),
+    };
+    sim.send(&travel).unwrap();
+    watch(&mut recorder, &sim, ms(25_000));
+    assert_eq!(doors(), [vec![1], vec![1, 2], vec![1, 2], vec![]]);
+}
