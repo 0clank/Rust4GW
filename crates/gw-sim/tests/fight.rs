@@ -567,3 +567,147 @@ fn heroes_use_hexes_that_wait_for_attacks_only_on_those_who_fight_with_weapons()
     assert!(used(Fighter::new(20).strike_level(60)));
     assert!(!used(Fighter::new(20)));
 }
+
+/// The two streets are joined by a bridge at x = 600 to 800, which is another plane.
+#[test]
+fn foes_walk_around_walls_and_over_bridges() {
+    let ground = Ground::drawn(&["####", "....", "####"])
+        .plane(&["....", "...#", "...."])
+        .joined(
+            (0, Position::new(700.0, 200.0)),
+            (1, Position::new(700.0, 200.0)),
+        )
+        .joined(
+            (0, Position::new(700.0, 400.0)),
+            (1, Position::new(700.0, 400.0)),
+        );
+    let weapon = Fighter::new(20).weapon((40, 40), DamageKind::Physical, ms(1_750));
+    let foe = Foe::at(100.0, 500.0).reach(100.0).fighter(weapon);
+    let map = Map::explorable(MapId(1), Position::new(100.0, 100.0))
+        .ground(ground)
+        .foe(foe);
+    let sim = Scenario::new(map).player(mage([])).start();
+    let mut was_on_bridge = false;
+    for _ in 0..80 {
+        wait(&sim, 100);
+        let foe = sim.world(|world| world.foes()[0].clone());
+        let Position { x, y } = foe.position;
+        if y > 201.0 && y < 399.0 {
+            assert!((600.0..=800.0).contains(&x), "{x}, {y}");
+            assert_eq!(foe.plane, 1);
+            was_on_bridge = true;
+        } else {
+            assert_eq!(foe.plane, 0, "{x}, {y}");
+        }
+    }
+    assert!(was_on_bridge);
+    assert!(!hurt(&sim, Who::Party).is_empty());
+}
+
+/// The foe is 1,490 from the player, which is near enough to fight it, but too far for a hero who has to stand beside it.
+#[test]
+fn heroes_go_back_to_a_player_who_is_too_far_away() {
+    let foe = target(Fighter::new(20).speed(0.0)).notices(5_000.0);
+    let map = Map::explorable(MapId(1), Position::new(-590.0, 0.0)).foe(foe);
+    let sim = Scenario::new(map)
+        .player(mage([]))
+        .hero(HeroId(1), mage([]).reach(100.0))
+        .start();
+    let session = Session::new(&sim, Control::new(), 1, |_| {});
+    let mut furthest = 0.0_f32;
+    for _ in 0..200 {
+        session.sleep(ms(100)).unwrap();
+        let agents = session.agents().unwrap();
+        let hero = agents.iter().filter(|it| it.allegiance == Allegiance::Team);
+        let x = hero.map(|it| it.position.x).fold(f32::MIN, f32::max);
+        furthest = furthest.max(x + 590.0);
+    }
+    // It walks 290 in a second, and thinks several times in it
+    assert!((1_200.0..1_400.0).contains(&furthest), "{furthest}");
+}
+
+/// Level 20 against armor 100: half of the 100. Only the spirits of whoever uses the skill get half of that.
+#[test]
+fn spirits_have_armor_100_and_only_ones_own_are_protected() {
+    let hits = |is_of_player: bool| {
+        let stay = Stay::new(LONG).gives(Gives::LessDamage(50));
+        let protect = SimSkill::new(3, Effect::Nothing).activation(ms(500)).does(
+            SkillKind::Other,
+            Aim::Own,
+            [Deed::new(Does::Leaves(stay), To::Spirits(1_000.0))],
+        );
+        let around = To::FoesAround {
+            range: 2_000.0,
+            with_target: true,
+            most: None,
+        };
+        let storm = SimSkill::new(2, Effect::Nothing)
+            .range(1_000.0)
+            .activation(ms(4_000))
+            .recharge(LONG)
+            .does(SkillKind::Spell, Aim::Foe, [Deed::new(fire(100), around)]);
+        let foe = Foe::at(900.0, 0.0)
+            .reach(1_000.0)
+            .fighter(unarmed().energy(50))
+            .skill(storm);
+        let ritual = ritual(1, Spirit::new(10, LONG));
+        let (own, of_hero) = match is_of_player {
+            true => (vec![ritual, protect], vec![]),
+            false => (vec![ritual], vec![protect]),
+        };
+        let sim = Scenario::new(field().foe(foe))
+            .player(mage(own))
+            .hero(HeroId(1), mage(of_hero))
+            .start();
+        use_skill(&sim, 1);
+        wait(&sim, 2_000);
+        if is_of_player {
+            use_skill(&sim, 2);
+        }
+        wait(&sim, 4_000);
+        let hits = hurt(&sim, Who::Spirit);
+        hits.into_iter()
+            .filter(|points| *points > 0.0)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(hits(true), [25.0]);
+    assert_eq!(hits(false), [50.0]);
+}
+
+/// Vapor Blade costs 5 points of Overcast, which are gone after 15 seconds.
+#[test]
+fn some_skills_do_more_while_overcast() {
+    let more = [Deed::new(Does::Damage(70, None), To::Target).only_if(OnlyIf::Overcast)];
+    let overcasts = SimSkill::real(SkillId(866), 12, Effect::Nothing).unwrap();
+    let overcasts = overcasts.does(SkillKind::Spell, Aim::Foe, []);
+    let other = spell(1, fire(0)).does(SkillKind::Spell, Aim::Foe, more);
+    let hits = |waits| {
+        let sim = Scenario::new(field().foe(target(unarmed())))
+            .player(mage([overcasts.clone(), other.clone()]))
+            .start();
+        use_skill(&sim, 1);
+        wait(&sim, waits);
+        use_skill(&sim, 2);
+        wait(&sim, 2_000);
+        hurt(&sim, Who::Foe).contains(&70.0)
+    };
+    assert!(hits(6_000));
+    assert!(!hits(20_000));
+}
+
+#[test]
+fn some_skills_do_more_with_more_energy_than_the_foe() {
+    let hits = |energy| {
+        let more = [Deed::new(Does::Damage(70, None), To::Target).only_if(OnlyIf::MoreEnergy)];
+        let skill = spell(1, fire(0)).does(SkillKind::Spell, Aim::Foe, more);
+        let foe = target(unarmed().energy(energy));
+        let sim = Scenario::new(field().foe(foe))
+            .player(mage([skill]))
+            .start();
+        use_skill(&sim, 1);
+        wait(&sim, 2_000);
+        hurt(&sim, Who::Foe).contains(&70.0)
+    };
+    assert!(hits(50));
+    assert!(!hits(200));
+}

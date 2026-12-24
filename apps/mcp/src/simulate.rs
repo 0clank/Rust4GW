@@ -44,6 +44,10 @@ const RANK_OF_TITLE: u32 = 5;
 /// Attunement and Vapor Blade again after about 0.67 of the time that the wiki says.
 const ATTACKS_FASTER_IN_HARD_MODE: u32 = 50;
 const RECHARGES_IN_HARD_MODE: f32 = 0.67;
+/// Foes in hard mode get energy back so many times as fast as characters. Measured with what 140 of them used on four maps: with
+/// the usual speed a monk would have needed 138 points at first, and with this one, 8. That is the first whole number that fits nearly
+/// all of them.
+const ENERGY_IN_HARD_MODE: f32 = 2.0;
 /// A hero who used a skill less than once in so many seconds of fights had it switched off most of the time.
 const SELDOM: f64 = 200.0;
 
@@ -448,17 +452,15 @@ impl<'a> Loader<'a> {
         let energy = energy_of(profession);
         // https://wiki.guildwars.com/wiki/Primary_attribute
         let stored = 3 * rank(bonuses::ENERGY_STORAGE);
-        // https://wiki.guildwars.com/wiki/Boss
-        let casts = if is_boss { 0.5 } else { 1.0 };
         let mut fighter = Fighter::new(level.into())
             .weapon(weapon.damage, DamageKind::Physical, attack_time)
             .speed(speed.unwrap_or(380.0))
             .energy(energy.0 + stored)
-            .energy_pips(energy.1)
+            .energy_pips(energy.1 * ENERGY_IN_HARD_MODE)
             .attacks_faster(ATTACKS_FASTER_IN_HARD_MODE)
             .recharges_in(RECHARGES_IN_HARD_MODE);
         if is_boss {
-            fighter = fighter.deals(2.0).casts_in(casts);
+            fighter = fighter.deals(2.0);
         }
         if let Some(mastery) = profession.and_then(bonuses::mastery_of) {
             fighter = fighter.strike_level(bonuses::strike_level(rank(mastery)));
@@ -493,7 +495,7 @@ impl<'a> Loader<'a> {
             // Spirits of foes use skills too, such as "Pain (attack)"
             if !skill_name(SkillId(id)).contains("(attack)")
                 && let Some(skill) =
-                    self.skill(id, rank, (casts, RECHARGES_IN_HARD_MODE), weapon.reach)
+                    self.skill(id, rank, (1.0, RECHARGES_IN_HARD_MODE), weapon.reach)
             {
                 foe = foe.skill(skill);
             }

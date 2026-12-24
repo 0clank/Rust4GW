@@ -48,6 +48,10 @@ struct By {
     cause: (gw_core::SkillId, SkillKind),
 }
 
+/// Of any level and against everything. Worked out from eight spells of foes in recordings of four maps, each of which did the same
+/// damage to each spirit of level 14 and 15.
+const ARMOR_OF_SPIRITS: i32 = 100;
+
 impl World {
     /// Whether the two would fight each other.
     pub(super) fn are_foes(&self, one: usize, other: usize) -> bool {
@@ -413,6 +417,10 @@ impl World {
             OnlyIf::SpiritNear => self
                 .nearest_spirit(by.index)
                 .is_some_and(|it| self.units[it].distance_to(own) <= range::EARSHOT),
+            OnlyIf::Overcast => own.overcast > 0.0,
+            OnlyIf::MoreEnergy => target.is_some_and(|it| own.energy > self.units[it].energy),
+            OnlyIf::Enchanted => target.is_some_and(|it| self.units[it].is_enchanted()),
+            OnlyIf::NotEnchanted => target.is_some_and(|it| !self.units[it].is_enchanted()),
         }
     }
 
@@ -460,9 +468,9 @@ impl World {
             To::Spirits(range) => {
                 let me = &self.units[own];
                 let near = self.units.iter().enumerate().filter(|(_, unit)| {
-                    unit.spirit.is_some()
+                    let state = unit.spirit.as_ref();
+                    state.is_some_and(|it| it.master == me.id())
                         && unit.is_up()
-                        && unit.is_hostile() == me.is_hostile()
                         && unit.distance_to(me) <= range
                 });
                 near.map(|(index, _)| index).collect()
@@ -687,6 +695,7 @@ impl World {
         let own = &self.units[by.index];
         let more = own.fighter.as_ref().map_or(0, |it| it.spirits_stronger);
         let (at, is_hostile) = (own.agent.position, own.is_hostile());
+        let plane = own.agent.plane;
         for number in 0..spirit.count {
             let id = self.new_id();
             let place = at.towards(number as f32 * 2.0, 60.0 * (number + 1) as f32);
@@ -696,20 +705,22 @@ impl World {
                 skill: by.cause.0,
                 until: self.now + spirit.lasts,
             };
-            let fighter = Fighter::new(spirit.level);
+            let fighter = Fighter::new(spirit.level).armor(ARMOR_OF_SPIRITS);
             let health = spirit.health(more);
-            self.units.push(Unit::fighting_spirit(
-                id, place, is_hostile, state, fighter, health,
-            ));
+            let mut spirit = Unit::fighting_spirit(id, place, is_hostile, state, fighter, health);
+            spirit.agent.plane = plane;
+            self.units.push(spirit);
         }
     }
 
     fn call_spirits(&mut self, index: usize) {
         let (master, at) = (self.units[index].id(), self.units[index].agent.position);
+        let plane = self.units[index].agent.plane;
         let mut number = 0.0;
         for unit in &mut self.units {
             if unit.spirit.as_ref().is_some_and(|it| it.master == master) && unit.is_up() {
                 unit.agent.position = at.towards(number, 80.0);
+                unit.agent.plane = plane;
                 number += 1.0;
             }
         }
@@ -796,6 +807,8 @@ impl World {
         let pips = (pips + rest).clamp(-MOST_PIPS, MOST_PIPS);
         unit.health = unit.most_health().min(unit.health + 2.0 * pips * seconds);
         unit.energy = (unit.max_energy as f32).min(unit.energy + energy / 3.0 * seconds);
+        // https://wiki.guildwars.com/wiki/Overcast: a point every 3 seconds
+        unit.overcast = (unit.overcast - seconds / 3.0).max(0.0);
         if unit.health <= 0.0 {
             self.fell(index);
         }
@@ -838,6 +851,11 @@ impl Unit {
     /// Of the party, a foe or a spirit, and alive.
     pub fn can_be_hurt(&self) -> bool {
         self.is_up() && (self.is_party() || self.is_foe() || self.spirit.is_some())
+    }
+
+    fn is_enchanted(&self) -> bool {
+        let mut staying = self.staying.iter();
+        staying.any(|it| it.kind == SkillKind::Enchantment)
     }
 
     pub fn level(&self) -> u32 {

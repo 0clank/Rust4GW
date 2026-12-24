@@ -4,6 +4,10 @@ use std::collections::BTreeSet;
 
 use gw_core::{Edge, Position, Trapezoid, Walkable};
 
+pub(crate) use way::Place;
+
+mod way;
+
 /// How far beside a trapezoid still counts as on it, for rounding.
 const ROUNDING: f32 = 0.01;
 
@@ -34,6 +38,8 @@ pub struct Ground {
     terrain: Option<Terrain>,
     props: Vec<Vec<[f32; 4]>>,
     walkable: Walkable,
+    /// The pieces linked to each piece.
+    near: Vec<Vec<usize>>,
     planes: u32,
     closed: BTreeSet<u32>,
 }
@@ -127,6 +133,7 @@ impl Ground {
                 complete: true,
                 ..Walkable::default()
             },
+            near: Vec::new(),
             planes: 0,
             closed: BTreeSet::new(),
         };
@@ -136,10 +143,18 @@ impl Ground {
     /// The ground of a real map.
     pub fn real(walkable: Walkable) -> Self {
         let planes = walkable.trapezoids.iter().map(|it| it.plane + 1).max();
+        let mut near = vec![Vec::new(); walkable.trapezoids.len()];
+        for &(one, other) in &walkable.links {
+            if one < near.len() && other < near.len() {
+                near[one].push(other);
+                near[other].push(one);
+            }
+        }
         Self {
             terrain: None,
             props: Vec::new(),
             walkable,
+            near,
             planes: planes.unwrap_or(0),
             closed: BTreeSet::new(),
         }
@@ -203,6 +218,7 @@ impl Ground {
     // Utils-Pathing.au3: PathingLinkTrapezoids
     pub fn trapezoid(mut self, new: Trapezoid) -> Self {
         let place = self.walkable.trapezoids.len();
+        let mut found = Vec::new();
         let touch = |low: &Edge, high: &Edge| {
             (low.y - high.y).abs() <= 0.5
                 && low.left.max(high.left) < low.right.min(high.right) - 1.0
@@ -211,10 +227,14 @@ impl Ground {
             if trapezoid.plane == new.plane
                 && (touch(&trapezoid.top, &new.bottom) || touch(&new.top, &trapezoid.bottom))
             {
-                self.walkable.links.push((other, place));
+                found.push(other);
             }
         }
         self.walkable.trapezoids.push(new);
+        self.near.push(Vec::new());
+        for other in found {
+            self.link(other, place);
+        }
         self.planes = self.planes.max(new.plane + 1);
         self
     }
@@ -223,9 +243,15 @@ impl Ground {
     pub fn joined(mut self, one: (u32, Position), other: (u32, Position)) -> Self {
         let find = |(plane, at)| self.find(at, |trapezoid| trapezoid.plane == plane);
         if let (Some(one), Some(other)) = (find(one), find(other)) {
-            self.walkable.links.push((one, other));
+            self.link(one, other);
         }
         self
+    }
+
+    fn link(&mut self, one: usize, other: usize) {
+        self.walkable.links.push((one, other));
+        self.near[one].push(other);
+        self.near[other].push(one);
     }
 
     /// Nobody can step on this plane until [`crate::World::open_door`]: it is a closed door.
@@ -263,6 +289,12 @@ impl Ground {
     pub(crate) fn find(&self, at: Position, which: impl Fn(&Trapezoid) -> bool) -> Option<usize> {
         let mut all = self.walkable.trapezoids.iter();
         all.position(|trapezoid| which(trapezoid) && holds(trapezoid, at))
+    }
+
+    /// Whether a point is on this piece.
+    pub(crate) fn is_on(&self, place: usize, at: Position) -> bool {
+        let piece = self.walkable.trapezoids.get(place);
+        piece.is_some_and(|piece| holds(piece, at))
     }
 
     pub(crate) fn plane_of(&self, place: usize) -> u32 {
@@ -306,14 +338,7 @@ impl Ground {
     }
 
     fn linked(&self, to: usize) -> impl Iterator<Item = usize> {
-        let links = self.walkable.links.iter().filter_map(move |&(a, b)| {
-            if a == to {
-                Some(b)
-            } else {
-                (b == to).then_some(a)
-            }
-        });
-        links.filter(move |&place| {
+        self.near[to].iter().copied().filter(move |&place| {
             let plane = self.plane_of(place);
             plane == self.plane_of(to) || !self.closed.contains(&plane)
         })
@@ -336,12 +361,19 @@ fn touches(trapezoid: &Trapezoid, start: Position, to: Position) -> bool {
 }
 
 fn holds(trapezoid: &Trapezoid, at: Position) -> bool {
+    let (left, right) = edges_at(trapezoid, at.y);
     let (top, bottom) = (&trapezoid.top, &trapezoid.bottom);
     if at.y < bottom.y - ROUNDING || at.y > top.y + ROUNDING {
         return false;
     }
-    let part = (at.y - bottom.y) / (top.y - bottom.y).max(ROUNDING);
+    at.x >= left - ROUNDING && at.x <= right + ROUNDING
+}
+
+/// Where the left and the right side of a piece are at this height of the map.
+fn edges_at(trapezoid: &Trapezoid, y: f32) -> (f32, f32) {
+    let (top, bottom) = (&trapezoid.top, &trapezoid.bottom);
+    let part = (y - bottom.y) / (top.y - bottom.y).max(ROUNDING);
     let left = bottom.left + (top.left - bottom.left) * part;
     let right = bottom.right + (top.right - bottom.right) * part;
-    at.x >= left - ROUNDING && at.x <= right + ROUNDING
+    (left, right)
 }

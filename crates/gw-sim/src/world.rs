@@ -523,6 +523,7 @@ impl World {
     pub fn put(&mut self, id: AgentId, at: Position) {
         if let Some(index) = self.find(id).filter(|index| *index > 0) {
             self.units[index].agent.position = at;
+            self.units[index].way = None;
         }
     }
 
@@ -937,6 +938,8 @@ impl World {
         self.revival_at = None;
         for index in 0..self.party_size() {
             self.units[index].agent.position = shrine;
+            self.units[index].way = None;
+            self.units[index].way = None;
             self.revive(index);
         }
         self.find_footing();

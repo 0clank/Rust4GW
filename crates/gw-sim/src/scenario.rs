@@ -622,6 +622,7 @@ pub struct SimSkill {
     pub(crate) casts_in: Option<f32>,
     pub(crate) recharges_in: Option<f32>,
     pub(crate) flies: bool,
+    pub(crate) overcast: u32,
 }
 
 impl SimSkill {
@@ -654,6 +655,7 @@ impl SimSkill {
             casts_in: None,
             recharges_in: None,
             flies: false,
+            overcast: 0,
         }
     }
 
@@ -677,6 +679,7 @@ impl SimSkill {
         if matches!(effect, Effect::Damage(_)) {
             skill.around = numbers.area;
         }
+        skill.overcast = numbers.overcast;
         let duration = skills::at_rank(numbers.duration, rank);
         if numbers.target == 0 && duration > 0 {
             skill.lasts = Some(Duration::from_secs(duration.into()));
