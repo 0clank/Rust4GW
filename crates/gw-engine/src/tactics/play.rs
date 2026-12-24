@@ -59,6 +59,7 @@ pub(crate) struct Memory {
 /// The skills of a bar with their rules.
 pub(super) struct Skills<'a> {
     pub(super) list: Vec<(SkillSlot, SkillId, &'static str, Skill, Rule<'a>)>,
+    book: &'a RuleBook,
 }
 
 /// A rule from a file, or the one for skills without any.
@@ -94,7 +95,7 @@ impl<'a> Skills<'a> {
             };
             list.push((slot, id, name_of(id), session.skill(id)?, rule));
         }
-        Ok(Self { list })
+        Ok(Self { list, book })
     }
 
     fn has_item_spell(&self) -> bool {
@@ -284,6 +285,7 @@ impl Fighter<'_> {
                 .map(|(key, at)| (*key, now.saturating_sub(*at)))
                 .collect(),
             made: self.memory.spirits.made(),
+            book: skills.book,
         };
         let decision = decide(&places, &scene);
         let Some(choice) = &decision.choice else {
@@ -306,7 +308,8 @@ impl Fighter<'_> {
         let used = self.use_place(place, target)?;
         let now = watch.session.now();
         if is_calling && used == Used::Done {
-            (self.memory.spirits).called(place.skill.id, &view.me, &view.agents, now);
+            let reach = place.rule.spirit_reach.unwrap_or(range::SPELL_REACH);
+            (self.memory.spirits).called(place.skill.id, reach, &view.me, &view.agents, now);
         }
         match used {
             Used::Broken => return Ok(Turn::Used),

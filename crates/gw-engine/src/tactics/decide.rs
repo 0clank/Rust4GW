@@ -8,7 +8,7 @@ use gw_core::{
     Agent, AgentId, AgentKind, Allegiance, Profession, Skill, SkillId, SkillSlot, range,
 };
 
-use super::rules::{Aim, Allies, Combo, Conditions, OwnSpirits, SkillRule, State};
+use super::rules::{Aim, Allies, Combo, Conditions, Kind, OwnSpirits, RuleBook, SkillRule, State};
 use super::spirits::Made;
 
 /// Energy that comes back in a second, as most professions have it. Only for guessing when a skill can be paid.
@@ -23,6 +23,8 @@ const SLOW: Duration = Duration::from_millis(1_500);
 /// Below this part of its health, a foe that the party attacks is about to die. In eight recorded vanquishes, 52% of those with
 /// 20 to 30% health were dead 1.8 s later, and 9% of those with 40 to 50%.
 const DYING: f32 = 0.3;
+/// A hex that is not given again for so many seconds needs about that long to do its work.
+const LASTING: f32 = 8.0;
 /// Spirits with less health are replaced as if they were dead.
 const WORN_OUT: f32 = 0.4;
 /// Spirits that are too far away are not made again if the skill that calls them is ready this soon.
@@ -65,6 +67,8 @@ pub(super) struct Scene<'a> {
     pub used_on: HashMap<(SkillId, AgentId), Duration>,
     /// The spirits that the player has made, by the skill.
     pub made: &'a HashMap<SkillId, Made>,
+    /// Tells what sort of skill others use.
+    pub book: &'a RuleBook,
 }
 
 #[derive(Debug, PartialEq)]
@@ -118,6 +122,11 @@ impl Scene<'_> {
             State::KnockedDown => of.is_knocked_down(),
             State::Moving => of.is_moving(),
             State::Casting => of.is_casting(),
+            State::CastingSpell => {
+                let rule = of.skill.and_then(|id| self.book.rule(id, None));
+                of.is_casting() && rule.is_none_or(|rule| rule.kind.is_spell())
+            }
+            State::Attacking => of.is_attacking(),
             State::Boss => of.is_boss(),
             State::Caster => of.primary.is_some_and(is_caster),
             State::Martial => of.primary.is_some_and(|primary| !is_caster(primary)),
@@ -203,9 +212,9 @@ impl Scene<'_> {
     }
 
     /// It is too far away from the foe, and would not be where the player stands, to which it can be brought.
-    fn is_left_behind(&self, spirit: &Agent) -> bool {
+    fn is_left_behind(&self, spirit: &Agent, reach: f32) -> bool {
         !self.is_lost(spirit)
-            && spirit.distance_to(self.foe) > range::SPELL_REACH
+            && spirit.distance_to(self.foe) > reach
             && self.me.distance_to(self.foe) <= range::SPELL_REACH
             && spirit.distance_to(self.me) > range::AREA
     }
@@ -222,14 +231,17 @@ impl Scene<'_> {
     }
 
     fn own_spirits(&self, wanted: &OwnSpirits) -> usize {
-        let own = self.made.values().flat_map(|made| &made.ids);
-        let own = own.filter_map(|id| self.agents.iter().find(|agent| agent.id == *id));
-        own.filter(|spirit| {
+        let own = (self.made.values()).flat_map(|made| made.ids.iter().map(|id| (*id, made.reach)));
+        let own = own.filter_map(|(id, reach)| {
+            let spirit = self.agents.iter().find(|agent| agent.id == id)?;
+            Some((spirit, reach))
+        });
+        own.filter(|(spirit, reach)| {
             is_up(spirit)
                 && wanted
                     .health_below
                     .is_none_or(|limit| spirit.health < limit)
-                && (!wanted.out_of_reach || self.is_left_behind(spirit))
+                && (!wanted.out_of_reach || self.is_left_behind(spirit, *reach))
         })
         .count()
     }
@@ -246,16 +258,18 @@ impl Scene<'_> {
                         is_up(spirit)
                             && spirit.health >= WORN_OUT
                             && !self.is_lost(spirit)
-                            && (can_call || !self.is_left_behind(spirit))
+                            && (can_call || !self.is_left_behind(spirit, made.reach))
                     })
                 })
         })
     }
 
-    /// It would hardly be done before the foe is dead. Rules that name a health for the target have decided that themselves.
+    /// It would hardly be done, or a hex hardly do anything, before the foe is dead. Rules that name a health for the target have decided that themselves.
     fn is_too_slow(&self, place: &Place, target: &Agent) -> bool {
         let needs = &place.rule.requires;
-        place.skill.activation >= SLOW
+        let is_lasting_hex =
+            place.rule.kind == Kind::Hex && place.rule.again_after >= LASTING && !target.is_boss();
+        (place.skill.activation >= SLOW || is_lasting_hex)
             && matches!(
                 place.rule.aim(),
                 Aim::Foe | Aim::AnyFoe | Aim::MostGroupedFoe
@@ -320,8 +334,18 @@ impl Scene<'_> {
         }
     }
 
-    /// Everything that the conditions name, and whether it is true.
-    fn facts(&self, conditions: &Conditions, target: &Agent) -> Vec<(String, bool)> {
+    /// Everything that the conditions name, and whether it is true. What they say about the target is about the foe that is attacked if
+    /// the skill is for the player.
+    fn facts(
+        &self,
+        rule: &SkillRule,
+        conditions: &Conditions,
+        aimed_at: &Agent,
+    ) -> Vec<(String, bool)> {
+        let target = match rule.aim() {
+            Aim::Myself => self.foe,
+            _ => aimed_at,
+        };
         let mut facts = Vec::new();
         let mut add = |what: String, is_true: bool| facts.push((what, is_true));
         if !conditions.combo.is_empty() {
@@ -423,7 +447,7 @@ impl Scene<'_> {
             );
         }
         if let Some(count) = conditions.foes_near_corpse {
-            let is_true = self.foes_near_corpse(target) >= count;
+            let is_true = self.foes_near_corpse(aimed_at) >= count;
             add(format!("foes_near_corpse {count}"), is_true);
         }
         if let Some(count) = conditions.spirits_near {
@@ -438,18 +462,18 @@ impl Scene<'_> {
 
     /// What keeps the rule from being used on this target.
     fn obstacle(&self, rule: &SkillRule, target: &Agent) -> Option<String> {
-        let mut missing = self.facts(&rule.requires, target).into_iter();
+        let mut missing = self.facts(rule, &rule.requires, target).into_iter();
         if let Some((what, _)) = missing.find(|(_, is_true)| !is_true) {
             return Some(format!("needs {what}"));
         }
         let holds = |conditions: &Conditions| {
-            let facts = self.facts(conditions, target);
+            let facts = self.facts(rule, conditions, target);
             facts.iter().all(|(_, is_true)| *is_true)
         };
         if !rule.requires_any.is_empty() && !rule.requires_any.iter().any(holds) {
             return Some("needs one of several things".into());
         }
-        let mut unwanted = self.facts(&rule.forbids, target).into_iter();
+        let mut unwanted = self.facts(rule, &rule.forbids, target).into_iter();
         let (what, _) = unwanted.find(|(_, is_true)| *is_true)?;
         Some(format!("not while {what}"))
     }
@@ -458,7 +482,7 @@ impl Scene<'_> {
         let mut priority = rule.priority;
         let is_preferred = !rule.prefer_when.is_empty()
             && self
-                .facts(&rule.prefer_when, target)
+                .facts(rule, &rule.prefer_when, target)
                 .iter()
                 .all(|(_, is_true)| *is_true);
         if is_preferred {
@@ -509,9 +533,11 @@ impl Scene<'_> {
             }
         }
         if rule.kind.is_only_one() {
-            // A second one would end it
+            // A second one would end it. One that saves the player may do so
+            let saves = |rule: &SkillRule| rule.requires.self_health_below.is_some();
             let mut others = places.iter().filter(|other| {
                 other.rule.kind == rule.kind
+                    && (!saves(rule) || saves(other.rule))
                     && other.skill.id != place.skill.id
                     && self.has(other.skill.id)
             });
@@ -526,6 +552,23 @@ impl Scene<'_> {
     fn is_too_soon(&self, place: &Place, target: &Agent) -> bool {
         let used = self.used_on.get(&(place.skill.id, target.id));
         used.is_some_and(|ago| ago.as_secs_f32() < place.rule.again_after)
+    }
+
+    /// Another weapon spell of the player that the ally still has, and that this one would end. One for somebody who is hurt does.
+    fn weapon_spell_on<'b>(
+        &self,
+        place: &Place,
+        places: &'b [Place],
+        target: &Agent,
+    ) -> Option<&'b str> {
+        let is_one = |place: &Place| place.rule.kind == Kind::WeaponSpell;
+        if !is_one(place) || place.rule.requires.target_health_below.is_some() {
+            return None;
+        }
+        let mut others = places.iter().filter(|other| {
+            is_one(other) && other.skill.id != place.skill.id && self.is_too_soon(other, target)
+        });
+        others.next().map(|other| other.name)
     }
 
     /// Somebody is in need of one of the skills that help, whether it can be used at the moment or not.
@@ -595,7 +638,10 @@ pub(super) fn decide(places: &[Place], scene: &Scene) -> Decision {
                 false if scene.is_too_slow(place, target) => {
                     Some("the foe will be dead before it is done".into())
                 }
-                false => scene.obstacle(place.rule, target),
+                false => match scene.weapon_spell_on(place, places, target) {
+                    Some(other) => Some(format!("would end {other} on the ally")),
+                    None => scene.obstacle(place.rule, target),
+                },
             };
             let fits = obstacle.is_none();
             why = why.take().or(obstacle);

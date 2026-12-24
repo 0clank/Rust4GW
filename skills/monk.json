@@ -58,7 +58,7 @@
 		"Draw Conditions": {"type": "spell", "target": "other_ally", "priority": 76, "requires": {"target": "conditioned"}, "forbids": {"self": "conditioned"}},
 		"Martyr": {"type": "spell", "target": "self", "priority": 83, "requires": {"allies": {"count": 2, "is": "conditioned"}}, "note": "Takes all conditions of the party"},
 		"Extinguish": {"type": "spell", "target": "self", "priority": 82, "requires": {"allies": {"count": 2, "is": "conditioned"}}},
-		"Empathic Removal": {"type": "spell", "target": "other_ally", "priority": 84, "requires": {"target": "conditioned"}},
+		"Empathic Removal": {"type": "spell", "target": "other_ally", "priority": 84, "requires_any": [{"target": "conditioned"}, {"target": "hexed"}]},
 		"Smite Condition": {"type": "spell", "target": "ally", "priority": 81, "requires": {"target": "conditioned"}, "prefer_when": {"foes_near_target": 1}, "prefer_by": 4},
 		"Purifying Veil": {"type": "enchantment", "use": false, "note": "Costs energy for as long as it is on somebody, which cannot be seen"},
 		"Spotless Soul": {"type": "enchantment", "target": "other_ally", "priority": 75, "requires": {"target": "conditioned"}, "again_after": 15},
@@ -142,10 +142,10 @@
 		"Strength of Honor": {"type": "enchantment", "use": false, "note": "Costs energy for as long as it is on somebody, which cannot be seen"},
 		"Judge's Insight": {"type": "enchantment", "target": "front_ally", "priority": 60, "requires": {"target": "martial"}, "again_after": 18},
 		"Balthazar's Pendulum": {"type": "enchantment", "target": "front_ally", "priority": 55, "again_after": 15},
-		"Defender's Zeal": {"type": "hex", "priority": 56, "requires": {"target": "martial"}, "again_after": 26},
-		"Scourge Healing": {"type": "hex", "priority": 40, "requires": {"target": "caster"}, "again_after": 30},
-		"Scourge Enchantment": {"type": "hex", "priority": 42, "requires": {"target": "caster"}, "again_after": 30},
-		"Scourge Sacrifice": {"type": "hex", "priority": 30, "requires": {"target": "caster"}, "again_after": 18},
+		"Defender's Zeal": {"type": "hex", "target": "any_foe", "priority": 56, "requires": {"target": "martial"}, "again_after": 26},
+		"Scourge Healing": {"type": "hex", "target": "any_foe", "priority": 40, "requires": {"target": "caster"}, "again_after": 30},
+		"Scourge Enchantment": {"type": "hex", "target": "any_foe", "priority": 42, "requires": {"target": "caster"}, "again_after": 30},
+		"Scourge Sacrifice": {"type": "hex", "target": "any_foe", "priority": 30, "requires": {"target": "caster"}, "again_after": 18},
 		"Pacifism": {"type": "hex", "use": false, "note": "Ends with the first damage"},
 		"Amity": {"type": "hex", "use": false, "note": "Ends with the first damage"}
 	}
