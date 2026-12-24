@@ -450,6 +450,7 @@ fn rules_that_make_no_sense_are_found() {
     let state = wrong(json!({"type": "dual", "requires": {"target": ["hexed", "tired"]}}));
     assert!(state.contains("tired"), "{state}");
     wrong(json!({"type": "lead", "target": "ally"}));
+    wrong(json!({"type": "lead", "target": "any_foe"}));
 }
 
 const ORISON: u32 = 281;
@@ -627,6 +628,110 @@ fn minions_need_a_corpse() {
         times(&sim, BONE_FIEND) > 0
     };
     assert_eq!((animated(false), animated(true)), (false, true));
+}
+
+const PUTRID_EXPLOSION: u32 = 95;
+const BARRAGE: u32 = 395;
+const INSPIRATIONAL_SPEECH: u32 = 2207;
+
+#[test]
+fn a_corpse_explodes_only_where_foes_stand() {
+    let explode =
+        json!({"Putrid Explosion": {"type": "spell", "requires": {"foes_near_corpse": 2}}});
+    // The living foes run to the player
+    let explodes = |corpse: f32| {
+        let map = field()
+            .foe(dummy(150.0))
+            .foe(dummy(corpse))
+            .foe(dummy(180.0));
+        let player = Character::new()
+            .energy(1_000)
+            .skill(SimSkill::damage(PUTRID_EXPLOSION, 1));
+        let sim = scenario(map).player(player).start();
+        sim.world(|world| world.kill(world.foes()[1].id));
+        fight_for(&sim, &by(explode.clone()), 3);
+        times(&sim, PUTRID_EXPLOSION) > 0
+    };
+    assert_eq!((explodes(100.0), explodes(900.0)), (true, false));
+}
+
+#[test]
+fn an_attack_on_several_goes_to_where_most_foes_stand() {
+    let map = field()
+        .foe(dummy(300.0))
+        .foe(dummy(900.0))
+        .foe(dummy(950.0));
+    let sim = scenario(map)
+        .player(
+            Character::new()
+                .energy(1_000)
+                .skill(SimSkill::damage(BARRAGE, 10)),
+        )
+        .start();
+    let group: Vec<_> = sim.world(|world| world.foes()[1..].iter().map(|foe| foe.id).collect());
+    let barrage = json!({"Barrage": {"type": "attack", "target": "most_grouped_foe"}});
+    fight_for(&sim, &by(barrage), 4);
+    assert!(group.contains(&used_on(&sim)[0].1));
+}
+
+#[test]
+fn of_several_foes_the_preferred_one_is_taken() {
+    let map = field()
+        .foe(dummy(300.0))
+        .foe(dummy(800.0))
+        .foe(dummy(850.0));
+    let sim = scenario(map)
+        .player(
+            Character::new()
+                .energy(1_000)
+                .skill(SimSkill::damage(SMITE, 1)),
+        )
+        .start();
+    let attacked = sim.world(|world| world.foes()[0].id);
+    let smite = json!({"Smite": {
+        "type": "spell", "target": "any_foe", "prefer_when": {"foes_near_target": 2}, "prefer_by": 5,
+    }});
+    fight_for(&sim, &by(smite), 3);
+    assert_ne!(used_on(&sim)[0].1, attacked);
+}
+
+#[test]
+fn a_shout_for_fighters_goes_to_one_and_is_kept_for_the_fight() {
+    let shout = heal(INSPIRATIONAL_SPEECH, 0).recharge(ms(500));
+    let healer = Character::new()
+        .energy(1_000)
+        .skill(shout)
+        .skill(SimSkill::damage(SMITE, 500));
+    let foe = Foe::at(500.0, 0.0).damage(0).health(100);
+    let sim = scenario(field().foe(foe))
+        .player(healer)
+        .hero(
+            HeroId(1),
+            Character::new()
+                .damage(0)
+                .professions(Profession::Monk, None),
+        )
+        .hero(
+            HeroId(2),
+            Character::new()
+                .damage(0)
+                .professions(Profession::Warrior, None),
+        )
+        .start();
+    let warrior = hero(1, &sim);
+    let rules = json!({
+        "Inspirational Speech": {
+            "type": "skill", "target": "other_ally", "priority": 90, "requires": {"target": "martial"},
+            "again_after": 2,
+        },
+        "Smite": {"type": "spell", "priority": 50},
+    });
+    let ended = kill_foes(&session(&sim), &by(rules), None);
+    assert_eq!(ended, Ok(Ended::Done));
+    let used_on = used_on(&sim);
+    assert_eq!(used_on[0], (INSPIRATIONAL_SPEECH, warrior));
+    // It helps nobody once the foe is dead
+    assert_eq!(times(&sim, INSPIRATIONAL_SPEECH), 1, "{used_on:?}");
 }
 
 #[test]

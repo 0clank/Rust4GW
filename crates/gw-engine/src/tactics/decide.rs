@@ -172,16 +172,21 @@ impl Scene<'_> {
         agent.kind == AgentKind::Living && agent.distance_to(self.me) <= range::EARSHOT
     }
 
-    fn corpses(&self) -> usize {
+    fn corpses(&self) -> impl Iterator<Item = &Agent> {
         // Spirits and minions leave none
         let leaves_one = |agent: &Agent| {
             !agent.is_spirit()
                 && !matches!(agent.allegiance, Allegiance::Spirit | Allegiance::Minion)
         };
         let corpses = self.agents.iter().filter(|agent| agent.is_dead());
-        corpses
-            .filter(|agent| self.is_heard(agent) && leaves_one(agent))
-            .count()
+        corpses.filter(move |agent| self.is_heard(agent) && leaves_one(agent))
+    }
+
+    /// Around the corpse that the skill would use, which is the nearest one to the target.
+    fn foes_near_corpse(&self, target: &Agent) -> usize {
+        let away = |corpse: &Agent| corpse.distance_to(target);
+        let corpse = self.corpses().min_by(|a, b| away(a).total_cmp(&away(b)));
+        corpse.map_or(0, |corpse| self.foes_near(corpse))
     }
 
     /// Pets count too, because nothing is known that tells them apart. Not [`Agent::is_spirit`]: spirits that fight have other
@@ -412,7 +417,14 @@ impl Scene<'_> {
             add(format!("dead_allies {count}"), dead >= count);
         }
         if let Some(count) = conditions.corpses_near {
-            add(format!("corpses_near {count}"), self.corpses() >= count);
+            add(
+                format!("corpses_near {count}"),
+                self.corpses().count() >= count,
+            );
+        }
+        if let Some(count) = conditions.foes_near_corpse {
+            let is_true = self.foes_near_corpse(target) >= count;
+            add(format!("foes_near_corpse {count}"), is_true);
         }
         if let Some(count) = conditions.spirits_near {
             add(format!("spirits_near {count}"), self.spirits() >= count);
@@ -577,7 +589,7 @@ pub(super) fn decide(places: &[Place], scene: &Scene) -> Decision {
             continue;
         }
         let mut why = None;
-        let target = scene.targets(place).into_iter().find(|target| {
+        let mut fitting = scene.targets(place).into_iter().filter(|target| {
             let obstacle = match scene.is_too_soon(place, target) {
                 true => Some("used on the same target a short time ago".into()),
                 false if scene.is_too_slow(place, target) => {
@@ -589,6 +601,11 @@ pub(super) fn decide(places: &[Place], scene: &Scene) -> Decision {
             why = why.take().or(obstacle);
             fits
         });
+        let target = match place.rule.takes_first_target() {
+            true => fitting.next(),
+            // Of several that are equally good, the first
+            false => fitting.min_by_key(|target| Reverse(scene.priority(place.rule, target))),
+        };
         match target {
             Some(target) => choices.push(Choice {
                 index,

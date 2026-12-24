@@ -201,6 +201,14 @@ impl State {
         )
     }
 
+    /// Something that others can take away.
+    fn is_harm(self) -> bool {
+        matches!(
+            self,
+            Self::Hexed | Self::Conditioned | Self::Bleeding | Self::Poisoned | Self::DeepWound
+        )
+    }
+
     fn is_for_target(self) -> bool {
         !matches!(
             self,
@@ -336,6 +344,8 @@ pub struct Conditions {
     pub dead_allies: Option<usize>,
     /// At least so many corpses are in earshot. It cannot be seen whether one was used already.
     pub corpses_near: Option<usize>,
+    /// At least so many foes are nearby the corpse that is the nearest one to the target.
+    pub foes_near_corpse: Option<usize>,
     /// At least so many spirits of the party are in earshot.
     pub spirits_near: Option<usize>,
     /// At least so many of the spirits that the player has made are in need.
@@ -500,8 +510,12 @@ impl SkillRule {
             let checked = conditions.check();
             checked.map_err(|why| format!("requires_any: {why}"))?;
         }
-        if self.kind.is_attack() && self.aim() != Aim::Foe {
-            return Err("an attack always goes to \"foe\", or the combo would be lost".into());
+        let is_for_foe = matches!(self.aim(), Aim::Foe | Aim::AnyFoe | Aim::MostGroupedFoe);
+        if self.kind.is_attack() && !is_for_foe {
+            return Err("an attack is for a foe".into());
+        }
+        if self.kind.step().is_some() && self.aim() != Aim::Foe {
+            return Err("this attack always goes to \"foe\", or the combo would be lost".into());
         }
         if !(0.0..=600.0).contains(&self.again_after) {
             return Err("again_after is a number of seconds from 0 to 600".into());
@@ -519,6 +533,12 @@ impl SkillRule {
             kind if kind.is_for_player() => Aim::Myself,
             _ => Aim::Foe,
         })
+    }
+
+    /// It takes the first target that fits, and not the one for which its priority is the highest. Heals do, as the first one has the
+    /// least health, and so does what is for the attacked foe.
+    pub(super) fn takes_first_target(&self) -> bool {
+        self.requires.target_health_below.is_some() || self.aim() == Aim::Foe
     }
 
     /// The combo point that is there after it has hit.
@@ -555,7 +575,8 @@ impl SkillRule {
         match self.aim() {
             Aim::DeadAlly => true,
             Aim::Ally | Aim::OtherAlly | Aim::FrontAlly => {
-                needs.target_health_below.is_some() || !needs.target.is_empty()
+                let is_harm = |state: &State| state.is_harm();
+                needs.target_health_below.is_some() || needs.target.iter().any(is_harm)
             }
             Aim::Myself => needs.self_health_below.is_some() || needs.allies.is_some(),
             Aim::Foe | Aim::AnyFoe | Aim::MostGroupedFoe => false,
