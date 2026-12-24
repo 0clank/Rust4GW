@@ -16,8 +16,10 @@ use crate::unit::{Doing, Unit};
 const ATTACKED: (f32, f32, f32, f32) = (3157.0, 293.0, 329.0, 5085.0);
 /// The part of the health below which others heal somebody. Tried out so that healers use their skills as often as in recordings.
 const HURT: f32 = 0.9;
-/// Made up. Chance to notice in one look that somebody uses a skill that can be interrupted.
-const NOTICES_SKILL: f32 = 0.25;
+/// The longest time until heroes react to a skill that can be interrupted. All of them do so at the same moment, and one of them for
+/// nothing: in recordings of seven maps 109 of 971 skills were interrupted by two heroes, nearly all within the same millisecond.
+/// They began after 0 to 0.9 s, about equally often.
+pub(super) const NOTICES_WITHIN: Duration = ms(900);
 /// Less than this of a skill is left: too late to interrupt it.
 const TOO_LATE: Duration = ms(300);
 /// The part of the energy below which it uses skills that only give energy.
@@ -318,7 +320,7 @@ impl World {
         }
     }
 
-    fn whom_to_interrupt(&mut self, index: usize, skill: &SimSkill) -> Option<usize> {
+    fn whom_to_interrupt(&self, index: usize, skill: &SimSkill) -> Option<usize> {
         let now = self.now;
         let own = &self.units[index];
         let only_spells = skill
@@ -326,16 +328,18 @@ impl World {
             .iter()
             .any(|deed| matches!(deed.what, Does::Interrupt { only_spells: true }));
         let time = own.activation_of(skill) + TOO_LATE;
-        let target = self.units.iter().position(|unit| {
-            let Some(cast) = unit.cast.filter(|cast| cast.done_at > now + time) else {
+        self.units.iter().position(|unit| {
+            let Some(cast) = unit
+                .cast
+                .filter(|cast| cast.done_at > now + time && cast.noticed_at <= now)
+            else {
                 return false;
             };
             let kind = unit.skills.get(cast.slot).map(|slot| slot.skill.kind);
             unit.is_hostile() != own.is_hostile()
                 && unit.distance_to(own) <= skill.range + range::ADJACENT
                 && kind.is_some_and(|kind| kind.is_spell() || !only_spells)
-        })?;
-        (self.dice.roll() < NOTICES_SKILL).then_some(target)
+        })
     }
 
     /// Whether a skill that goes by the rules can be used on this one.

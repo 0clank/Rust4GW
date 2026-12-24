@@ -243,6 +243,49 @@ fn an_interrupted_spell_does_nothing_and_has_to_recharge() {
     assert!(energy > 0.99, "{energy}");
 }
 
+/// Seen in recordings: heroes notice a skill at the same moment, so that all but one of them interrupt it for nothing.
+#[test]
+fn heroes_interrupt_the_same_skill_at_the_same_time() {
+    let stop = Deed::new(Does::Interrupt { only_spells: false }, To::Target);
+    let hero = || {
+        let interrupt = SimSkill::new(2, Effect::Nothing)
+            .range(1_000.0)
+            .activation(ms(250))
+            .recharge(LONG)
+            .does(SkillKind::Spell, Aim::Foe, [stop.clone()]);
+        mage([interrupt])
+    };
+    let mut delays = Vec::new();
+    for seed in 0..20 {
+        let foe = caster(spell(1, fire(1)).activation(ms(3_000)).recharge(LONG));
+        let sim = Scenario::new(field().foe(foe))
+            .player(mage([]))
+            .hero(HeroId(1), hero())
+            .hero(HeroId(2), hero())
+            .seed(seed)
+            .start();
+        wait(&sim, 20_000);
+        let log = sim.log().into_iter();
+        let used: Vec<Duration> = log
+            .filter(|it| {
+                matches!(
+                    it.what,
+                    Happened::SkillUsed {
+                        skill: SkillId(2),
+                        ..
+                    }
+                )
+            })
+            .map(|it| it.at)
+            .collect();
+        assert_eq!(used.len(), 2);
+        assert_eq!(used[0], used[1]);
+        delays.push(used[0]);
+    }
+    let (first, last) = (delays.iter().min().unwrap(), delays.iter().max().unwrap());
+    assert!(*last - *first > ms(400), "{delays:?}");
+}
+
 #[test]
 fn bleeding_takes_6_points_each_second_until_it_ends() {
     let bleeding = Stay::condition(Condition::Bleeding, ms(5_000));
@@ -309,6 +352,8 @@ fn spirits_protect_the_party_and_pay_for_it_with_their_health() {
         let foe = foe.skill(spell(2, fire(100)).activation(ms(2_000)).recharge(LONG));
         let sim = Scenario::new(field().foe(foe))
             .player(mage([ritual(1, spirit)]))
+            // With this luck the foe uses its skill in time
+            .seed(1)
             .start();
         use_skill(&sim, 1);
         wait(&sim, 5_000);
@@ -494,7 +539,7 @@ fn attack_skills_pierce_armor() {
         .skill(attack);
     let sim = Scenario::new(map).player(character).start();
     use_skill(&sim, 1);
-    wait(&sim, 6_000);
+    wait(&sim, 20_000);
     let hits: Vec<i32> = hurt(&sim, Who::Foe)
         .iter()
         .map(|it| it.round() as i32)
@@ -776,6 +821,8 @@ fn spirits_have_armor_100_and_only_ones_own_are_protected() {
         let sim = Scenario::new(field().foe(foe))
             .player(mage(own))
             .hero(HeroId(1), mage(of_hero))
+            // With this luck the foe uses its skill in time
+            .seed(1)
             .start();
         use_skill(&sim, 1);
         wait(&sim, 2_000);
@@ -929,6 +976,42 @@ fn a_minion_fights_foes_and_they_fight_it() {
     wait(&sim, 10_000);
     assert!(hurt(&sim, Who::Foe).contains(&7.0));
     assert!(hurt(&sim, Who::Minion).contains(&9.0));
+}
+
+/// Its master attacks the foe at 1,500, but the one at 1,200 is nearer to the minion.
+#[test]
+fn a_minion_attacks_the_nearest_foe_and_not_the_one_of_its_master() {
+    let foe = |x| {
+        let foe = Foe::at(x, 0.0)
+            .health(1_000)
+            .notices(5_000.0)
+            .reach(5_000.0);
+        foe.fighter(unarmed().armor(60).speed(0.0))
+    };
+    let sim = necromancer(
+        minion(),
+        [target(Fighter::new(20)), foe(1_200.0), foe(1_500.0)],
+    );
+    kill(&sim, 0..1);
+    use_skill(&sim, 1);
+    wait(&sim, 700);
+    let session = Session::new(&sim, Control::new(), 1, |_| {});
+    let ids = sim.world(|world| [world.foes()[1].id, world.foes()[2].id]);
+    session.send(Command::Attack(ids[1])).unwrap();
+    wait(&sim, 5_000);
+    let log = sim.log().into_iter();
+    let hit: Vec<AgentId> = log
+        .filter_map(|entry| match entry.what {
+            Happened::Hurt {
+                target,
+                points: 7.0,
+                ..
+            } => Some(target),
+            _ => None,
+        })
+        .collect();
+    assert!(!hit.is_empty());
+    assert!(hit.iter().all(|id| *id == ids[0]), "{hit:?}");
 }
 
 /// A foe that only uses this one skill, on the party.

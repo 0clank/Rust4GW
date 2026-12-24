@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use gw_core::{Agent, AgentId, FightMessage, Position, SkillId, Told, range};
 
+use super::choose::NOTICES_WITHIN;
 use super::items::PICK_UP_RANGE;
 use super::{Happened, TALK_RANGE, THINK, TICK, World};
 use crate::fight::Aim;
@@ -114,8 +115,9 @@ impl World {
         }
     }
 
-    /// Attacks the same foe until it is dead, then the one its master attacks or the nearest one, and else follows its master.
-    // https://wiki.guildwars.com/wiki/Minion
+    /// Attacks the same foe until it is dead, then the nearest one, and else follows its master.
+    // https://wiki.guildwars.com/wiki/Minion. In recordings of three maps 1,739 of 2,607 new targets were the nearest foe, and 545
+    // the second nearest
     fn minion_decision(&mut self, index: usize) {
         let unit = &self.units[index];
         let Some(state) = &unit.minion else {
@@ -132,11 +134,7 @@ impl World {
             Doing::Attack(id) => Some(id),
             _ => None,
         };
-        let of_master = match self.units[master].doing {
-            Doing::Attack(id) => Some(id),
-            _ => None,
-        };
-        let known = [same, of_master].into_iter().flatten().find(|id| {
+        let known = same.filter(|id| {
             let foe = self.find(*id);
             foe.is_some_and(|foe| is_close(&self.units[foe], range::SPIRIT))
         });
@@ -440,6 +438,7 @@ impl World {
     }
 
     pub(super) fn begin_cast(&mut self, index: usize, slot: usize, target: AgentId) {
+        let noticed_at = self.now + NOTICES_WITHIN.mul_f32(self.dice.roll());
         let unit = &mut self.units[index];
         let cost = unit.cost_of(slot);
         // An attack that has not landed yet is lost
@@ -457,6 +456,7 @@ impl World {
             slot,
             target,
             done_at: self.now + time,
+            noticed_at,
         };
         let id = skill.id;
         unit.energy -= cost as f32;
