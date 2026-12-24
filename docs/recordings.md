@@ -94,7 +94,9 @@ only write to `logs`, and somebody adds a recording by hand, see below. The tabl
 | `ground_piece`, `ground_link`, `ground_exit` | The walkable ground of a map, as pieces with walls on their left and right. From the file in `logs/ground` |
 | `ground_height` | How high each piece is, as in `heights` of the file. Empty for maps that were recorded before there were heights |
 | `door` | Levels of the ground that were closed at some time, from the `doors` lines of recordings. They can be open at another time |
-| `visit`, `npc_visit` | Which stays on a map are in already, so that none counts twice. What each visit was like is in `logs/visits`, see below |
+| `animal`, `area_animal` | From the wiki: the kinds of animals that can be tamed, and which of them an area has with their level. It does not say where they stand |
+| `seen_animal` | Recorded: each animal of a map once, with the place where it was first seen. They walk around, so one of the same kind within 1000 is the same. Pets of the party are not in here. The view `animal_on_map` tells which can be tamed |
+| `visit`, `npc_visit`, `animal_visit` | Which stays on a map are in already, so that none counts twice. What each visit was like is in `logs/visits`, see below |
 | `npc`, `npc_page`, `npc_offer`, `npc_ware`, `quest` | All NPCs, also in outposts: name, model, level, place, each page of the dialog that somebody has opened, with the numbers that a bot sends as answers and the quests they are about, and what they sell. The prices are the lowest and the highest gold that was asked for `pieces` of it. Merchants sell for twice the value. Collectors and crafters want items and materials, which the game does not tell here, so they have no price: look at the text |
 | `ware_exactly`, `dye` | Which rune, insignia or color a ware is, because the game calls all runes of a profession the same. It is found by the digits in `upgrade.digits` |
 | `foe` and those that begin with `foe_` | What the wiki says about a foe: levels, armor, attributes, skills, weaknesses and where it is. `seen_foe.foe` leads to it |

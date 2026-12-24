@@ -355,7 +355,7 @@ impl<W: Write> Recorder<W> {
             let place = place(&agent);
             let is_new = !self.known.contains_key(&agent.id);
             if is_new {
-                if side == Side::Npc {
+                if matches!(side, Side::Npc | Side::Animal) {
                     self.talks.meets(agent.id);
                 }
                 let seen = What::Seen {
@@ -862,7 +862,7 @@ fn name(skill: SkillId) -> Option<String> {
     gw_data::skills::info(skill).map(|skill| skill.name.into())
 }
 
-/// `None` for what does not matter in a recording, such as items and animals.
+/// `None` for what does not matter in a recording, such as items.
 fn side(agent: &Agent, player: AgentId) -> Option<Side> {
     if agent.kind != AgentKind::Living {
         return None;
@@ -875,7 +875,8 @@ fn side(agent: &Agent, player: AgentId) -> Option<Side> {
         Allegiance::Spirit => Some(Side::Spirit),
         Allegiance::Minion => Some(Side::Minion),
         Allegiance::Npc => Some(Side::Npc),
-        Allegiance::Animal | Allegiance::Other(_) => None,
+        Allegiance::Animal => Some(Side::Animal),
+        Allegiance::Other(_) => None,
     }
 }
 

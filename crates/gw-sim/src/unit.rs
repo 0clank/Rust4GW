@@ -214,7 +214,11 @@ impl Unit {
     }
 
     pub fn npc(id: AgentId, npc: &Npc) -> Self {
-        let mut agent = Agent::new(id, AgentKind::Living, Allegiance::Npc, npc.position);
+        let side = match npc.is_animal {
+            true => Allegiance::Animal,
+            false => Allegiance::Npc,
+        };
+        let mut agent = Agent::new(id, AgentKind::Living, side, npc.position);
         agent.model = npc.model;
         agent.level = 20;
         let (answers, texts) = (npc.answers.clone(), npc.texts.clone());

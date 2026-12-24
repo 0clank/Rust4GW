@@ -221,6 +221,7 @@ impl People {
                     Side::Spirit => "spirit",
                     Side::Minion => "minion",
                     Side::Npc => "NPC",
+                    Side::Animal => "animal",
                 };
                 let name = match side {
                     Side::Me => kind.into(),

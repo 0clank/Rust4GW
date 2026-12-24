@@ -6,6 +6,7 @@ use gw_api::quests::quest_of;
 use gw_core::DialogId;
 use rusqlite::{Connection, Params};
 
+use super::animals::Animals;
 use super::db::{self, Sql, all, put};
 use super::distance;
 use crate::entry::{Side, Ware as Seen, What};
@@ -91,6 +92,7 @@ pub(super) struct Met {
     pub visit: String,
     /// All levels of the ground that were closed at some time.
     pub doors: BTreeSet<u32>,
+    pub animals: Animals,
     npcs: BTreeMap<u32, Person>,
     gone: Vec<Person>,
     /// By the number of the item.
@@ -114,6 +116,7 @@ impl Met {
             name,
             visit,
             doors: BTreeSet::new(),
+            animals: Animals::default(),
             npcs: BTreeMap::new(),
             gone: Vec::new(),
             prices: BTreeMap::new(),
@@ -122,6 +125,7 @@ impl Met {
     }
 
     pub fn hears(&mut self, what: &What) {
+        self.animals.hears(what);
         match what {
             What::Seen {
                 agent,

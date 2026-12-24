@@ -574,6 +574,30 @@ const FIRST: DialogId = DialogId(0x84);
 const SECOND: DialogId = DialogId(0x85);
 
 #[test]
+fn an_animal_is_recorded_with_its_name_and_is_no_foe() {
+    let field = Map::explorable(MapId(2), at(0.0, 0.0));
+    let field = field.npc(
+        Npc::at(500.0, 0.0)
+            .model(ModelId(41))
+            .name("Tiger")
+            .animal(),
+    );
+    let sim = Scenario::new(field).start();
+    let (mut recorder, paper) = start(&sim);
+    watch(&mut recorder, &sim, ms(2_500));
+    let seen = paper.find(|what| match what {
+        What::Seen { side, model, .. } if *side != Side::Me => Some((*side, *model)),
+        _ => None,
+    });
+    assert_eq!(seen, [(Side::Animal, 41)]);
+    let names = paper.find(|what| match what {
+        What::Name { name, .. } => Some(name.clone()),
+        _ => None,
+    });
+    assert_eq!(names, ["Tiger"]);
+}
+
+#[test]
 fn an_npc_in_a_town_is_recorded_with_its_name_and_each_page_of_its_dialog() {
     let npc = Npc::at(100.0, 0.0)
         .name("Kwat [Guide]")

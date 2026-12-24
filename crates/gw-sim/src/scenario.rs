@@ -900,6 +900,7 @@ pub struct Npc {
     pub(crate) takes: Option<Faction>,
     pub(crate) gives: Option<Stuff>,
     pub(crate) shop: Shop,
+    pub(crate) is_animal: bool,
 }
 
 /// What an NPC buys and sells.
@@ -926,11 +927,18 @@ impl Npc {
             takes: None,
             gives: None,
             shop: Shop::None,
+            is_animal: false,
         }
     }
 
     pub fn model(mut self, model: ModelId) -> Self {
         self.model = model;
+        self
+    }
+
+    /// An animal that somebody can tame, instead of a person.
+    pub fn animal(mut self) -> Self {
+        self.is_animal = true;
         self
     }
 
