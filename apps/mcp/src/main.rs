@@ -41,7 +41,7 @@ mcp sql TEXT [--change] [FOLDER]
                them again, for after an update. Without any of them it shows what is known and what is missing.
                Nothing else ever writes recordings to the database. The game is not needed. FOLDER as above
   ground       reads the ground and the heights of all maps from the file Gw.dat of the game, and shows how it fits to what was
-               recorded. With --save it writes them to world/ground.db, and the places of the maps to world/world.db. Recorded
+               recorded. With --save it writes them to world/ground.db, with the places of the maps. Recorded
                ground stays. For the first time, and after the game has changed. FOLDER as above
   facts        shows only what is asked for from the database: a map or a foe, by a part of the name or by the number.
                Without any of them, an overview. With --npc, NPCs with this name, or who sell something with it. With --gear, what armor, a weapon, a mod, a rune or an insignia gives.

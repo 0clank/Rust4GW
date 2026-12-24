@@ -18,5 +18,7 @@ conf/
 
 # Only there while a program changes the database
 /world/world.db-journal
+# Only there while `mcp ground` writes
+/world/ground.db.new*
 # Left over from older versions
 /world/.lock

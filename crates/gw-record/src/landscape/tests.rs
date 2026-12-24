@@ -309,10 +309,6 @@ impl Home {
     fn load(&self, archive: Vec<u8>, is_saved: bool) -> Answer<String> {
         load_from(&self.0, Archive::new(Cursor::new(archive))?, is_saved)
     }
-
-    fn sql(&self, sql: &str) -> String {
-        world::sql(&self.0, sql, false).unwrap()
-    }
 }
 
 impl Drop for Home {
@@ -349,9 +345,14 @@ fn the_ground_of_a_map_comes_from_the_file_of_the_game() {
     assert_eq!(world::ground(&home.0, 81).unwrap(), None);
 
     let place = "SELECT map, landscape, continent, left, top, right, bottom, west, north FROM map_place WHERE map = 239";
-    let place = home.sql(place);
-    let expected = "239\t157167\t2\t2560\t1152\t3008\t1696\t-9600\t26112";
-    assert!(place.replace(".0", "").ends_with(expected), "{place}");
+    let db = rusqlite::Connection::open(home.0.join("world/ground.db")).unwrap();
+    let place: Vec<f64> = db
+        .query_row(place, [], |row| (0..9).map(|at| row.get(at)).collect())
+        .unwrap();
+    let expected = [
+        239.0, 157167.0, 2.0, 2560.0, 1152.0, 3008.0, 1696.0, -9600.0, 26112.0,
+    ];
+    assert_eq!(place, expected);
 }
 
 #[test]
@@ -372,7 +373,6 @@ fn recorded_ground_stays_and_is_compared() {
     );
     assert!(said.contains("half of 4 differ by less than 0"), "{said}");
     assert!(!home.0.join("world/ground.db").exists());
-    assert_eq!(home.sql("SELECT count(*) FROM map_place"), "count(*)\n0");
 
     home.load(archive.clone(), true).unwrap();
     // A second time changes nothing

@@ -125,7 +125,8 @@ export class World {
   private readonly placed: boolean;
 
   private constructor(private readonly db: Database, private readonly ground: Database | undefined) {
-    this.placed = has(db, "map_place") === 1;
+    this.placed = ground !== undefined && has(ground, "map_place") === 1;
+    if (ground && this.placed) addPlaces(db, ground);
   }
 
   /** Opens world.db and, if it is among the files, ground.db with the ground of all maps. The last one of each kind counts. */
@@ -168,7 +169,7 @@ export class World {
 
   /** Those of which some map can be drawn. */
   continents(): Continent[] {
-    if (!this.placed || !this.ground) return [];
+    if (!this.placed) return [];
     const known = new Set(this.rows("SELECT DISTINCT continent FROM map_place").map((r) => Number(r.continent)));
     return CONTINENTS.filter(({ number }) => known.has(number));
   }
@@ -245,7 +246,7 @@ export class World {
   maps(): MapEntry[] {
     return this.rows(
       `SELECT m.id, l.name, EXISTS (SELECT 1 FROM ground_piece WHERE map = m.id)
-         ${this.placed && this.ground ? "OR EXISTS (SELECT 1 FROM map_place WHERE map = m.id)" : ""} AS ground
+         ${this.placed ? "OR EXISTS (SELECT 1 FROM map_place WHERE map = m.id)" : ""} AS ground
        FROM map m LEFT JOIN location l ON l.id = m.location ORDER BY ground DESC, l.name`,
     ).map((r) => ({ id: Number(r.id), name: mapName(r), hasGround: r.ground === 1 }));
   }
@@ -417,6 +418,19 @@ function rowsOf(db: Database, query: string, ...values: SqlValue[]): Row[] {
   } finally {
     statement.free();
   }
+}
+
+/** Brings the places of the maps into the copy of world.db in the browser, with the maps that it does not know. */
+function addPlaces(db: Database, ground: Database) {
+  db.run("BEGIN; CREATE TABLE map_place (map INTEGER PRIMARY KEY, landscape, continent, left, top, west, south, east, north)");
+  for (const r of rowsOf(ground, "SELECT * FROM map_place")) {
+    db.run("INSERT OR IGNORE INTO location (name) VALUES (?)", [r.name!]);
+    db.run("INSERT OR IGNORE INTO map (id, location) SELECT ?, id FROM location WHERE name = ?", [r.map!, r.name!]);
+    db.run("INSERT INTO map_place VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", [
+      r.map!, r.landscape!, r.continent!, r.left!, r.top!, r.west!, r.south!, r.east!, r.north!,
+    ]);
+  }
+  db.run("COMMIT");
 }
 
 /** How many of the tables a database has. */

@@ -24,7 +24,7 @@ const GROUND = "#ffffff";
 const UPPER = "#cddde3";
 const EDGE = "#26343b";
 /** Where the ground ends. */
-const RIM = "#0f171b";
+export const RIM = "#0f171b";
 
 /** How wide the edge of the ground is drawn, in pixels: wider from closer, and never too thin to see. */
 export const edgeWidth = (zoom: number) => Math.min(8, Math.max(2, zoom * 60));
