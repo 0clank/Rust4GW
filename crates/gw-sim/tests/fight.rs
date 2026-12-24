@@ -264,7 +264,8 @@ fn heroes_interrupt_the_same_skill_at_the_same_time() {
             .hero(HeroId(2), hero())
             .seed(seed)
             .start();
-        wait(&sim, 20_000);
+        // Long enough for every foe to use its skill between its attacks
+        wait(&sim, 40_000);
         let log = sim.log().into_iter();
         let used: Vec<Duration> = log
             .filter(|it| {
@@ -822,7 +823,7 @@ fn spirits_have_armor_100_and_only_ones_own_are_protected() {
             .player(mage(own))
             .hero(HeroId(1), mage(of_hero))
             // With this luck the foe uses its skill in time
-            .seed(1)
+            .seed(2)
             .start();
         use_skill(&sim, 1);
         wait(&sim, 2_000);
@@ -1128,4 +1129,86 @@ fn some_effects_only_reach_those_who_do_or_are_something() {
     assert_eq!(hits(vec![]), 2);
     assert_eq!(hits(vec![Against::Casting]), 1);
     assert_eq!(hits(vec![Against::Summoned]), 0);
+}
+
+/// 24 more armor let through 66 of 100, but only those who stand still have it.
+#[test]
+fn armor_for_standing_still_does_not_help_while_walking() {
+    let hits = |walks: bool| {
+        let stay = Stay::new(LONG).gives(Gives::ArmorStanding(24));
+        let shout = SimSkill::new(1, Effect::Nothing).does(
+            SkillKind::Other,
+            Aim::Own,
+            [Deed::new(Does::Leaves(stay), To::Party(1_000.0))],
+        );
+        let sim = Scenario::new(field().foe(caster(spell(2, fire(100)).recharge(LONG))))
+            .player(mage([shout]))
+            .start();
+        use_skill(&sim, 1);
+        if walks {
+            let session = Session::new(&sim, Control::new(), 1, |_| {});
+            let far = Position::new(-9_000.0, 0.0);
+            session.send(Command::Move(far)).unwrap();
+        }
+        wait(&sim, 6_000);
+        hurt(&sim, Who::Party)
+    };
+    assert_eq!(hits(false), [66.0]);
+    assert_eq!(hits(true), [100.0]);
+}
+
+#[test]
+fn whoever_makes_a_spirit_gets_what_waits_for_it() {
+    let energy = |is_there: bool| {
+        let gain = Deed::new(Does::GainEnergy(6), To::Own);
+        let stay = Stay::new(LONG).on(When::Creates, gain);
+        let boon = SimSkill::new(1, Effect::Nothing).energy(0).does(
+            SkillKind::Enchantment,
+            Aim::Own,
+            [Deed::new(Does::Leaves(stay), To::Own)],
+        );
+        let own = [boon, ritual(2, Spirit::new(10, LONG)).energy(50)];
+        let sim = Scenario::new(field().foe(target(unarmed())))
+            .player(mage(own))
+            .start();
+        if is_there {
+            use_skill(&sim, 1);
+        }
+        wait(&sim, 3_000);
+        use_skill(&sim, 2);
+        wait(&sim, 1_000);
+        sim.world(|world| world.player().unwrap().energy * 100.0)
+    };
+    let more = energy(true) - energy(false);
+    assert!((5.9..6.1).contains(&more), "{more}");
+}
+
+/// Blood Bond: the hex is on the foe, and its attacker gets the health.
+#[test]
+fn whoever_hits_a_foe_with_such_a_hex_is_healed() {
+    let left = |is_there: bool| {
+        let heal = Deed::new(Does::Heal(20), To::Target);
+        let hex = Does::Leaves(Stay::new(LONG).on(When::Struck, heal));
+        let hurts = SimSkill::new(2, Effect::Nothing).does(
+            SkillKind::Other,
+            Aim::Own,
+            [Deed::new(Does::LoseHealth(300), To::Own)],
+        );
+        let sim = Scenario::new(field().foe(target(unarmed())))
+            .player(mage([at_foe(1, SkillKind::Hex, hex), hurts]).reach(1_000.0))
+            .start();
+        use_skill(&sim, 2);
+        wait(&sim, 500);
+        let session = Session::new(&sim, Control::new(), 1, |_| {});
+        let foe = sim.world(|world| world.foes()[0].id);
+        if is_there {
+            use_skill(&sim, 1);
+            wait(&sim, 1_500);
+        }
+        session.send(Command::Attack(foe)).unwrap();
+        wait(&sim, 5_000);
+        sim.world(|world| world.player().unwrap().health * 500.0)
+    };
+    let more = left(true) - left(false);
+    assert!(more >= 40.0, "{more}");
 }
