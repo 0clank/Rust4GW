@@ -439,7 +439,9 @@ fn what_the_wiki_says_stays_and_is_compared_with_what_was_seen() {
     // In hard mode a foe of level 25 has 680
     let hurt = r#"{"t":0,"is":"stats","agent":7,"max_health":680}"#;
     // The other necromancers of the map
-    home.change("DELETE FROM area_foe; DELETE FROM boss_place; DELETE FROM foe WHERE name NOT LIKE 'Mantid%'");
+    home.change(
+        "DELETE FROM area_foe; DELETE FROM boss; DELETE FROM foe WHERE name NOT LIKE 'Mantid%'",
+    );
     home.add(77, &(lines + hurt));
     assert_eq!(home.drones(), drones);
     assert_eq!(home.sql("SELECT * FROM map_note"), places);
@@ -645,7 +647,9 @@ fn the_same_kind_has_its_own_numbers_on_each_map_and_for_each_level_and_mode() {
 #[test]
 fn a_foe_is_not_compared_with_one_whose_model_is_known_to_be_another() {
     let home = Home::new("model").with_our_database();
-    home.change("DELETE FROM area_foe; DELETE FROM boss_place; DELETE FROM foe WHERE name NOT LIKE 'Mantid%'");
+    home.change(
+        "DELETE FROM area_foe; DELETE FROM boss; DELETE FROM foe WHERE name NOT LIKE 'Mantid%'",
+    );
     let other = foe(0, 8, 4243, r#""x":3000,"y":0"#).replace("\"level\":25", "\"level\":26");
     let drone = foe(0, 7, 4219, r#""x":1000,"y":0"#);
     home.add(1, &(ARRIVED.to_owned() + &drone + &other));
@@ -987,7 +991,7 @@ fn a_foe_gets_its_name_when_that_becomes_known() {
 fn a_question_about_a_skill_tells_what_it_does_and_against_whom() {
     let home = Home::new("ask_skills").with_our_database();
     home.change(
-        "DELETE FROM area_foe; DELETE FROM boss_place; DELETE FROM foe;
+        "DELETE FROM area_foe; DELETE FROM boss; DELETE FROM foe;
          INSERT INTO foe (id, name, source) VALUES (1, 'Bone Horror', 'a test');
          INSERT INTO foe_weakness (foe, damage_type, resists) VALUES (1, 'holy', 0)",
     );
@@ -1167,7 +1171,7 @@ fn heights_are_kept_when_an_older_file_has_none() {
     write(400, "");
     home.add(1, ARRIVED);
     let db = rusqlite::Connection::open(home.0.join("world/world.db")).unwrap();
-    db.execute_batch("DROP TABLE ground_height; DROP TABLE door; DROP VIEW ware_exactly; DROP TABLE dye; ALTER TABLE upgrade DROP COLUMN digits; PRAGMA user_version = 2")
+    db.execute_batch("DROP TABLE ground_height; DROP TABLE door; DROP VIEW ware_exactly; DROP TABLE dye; ALTER TABLE upgrade DROP COLUMN digits; DROP TABLE boss_spawn_when; DROP TABLE boss_spawn_point; DROP TABLE boss_spawn; DROP TABLE boss; CREATE TABLE boss_place (id INTEGER); PRAGMA user_version = 2")
         .unwrap();
     drop(db);
 
