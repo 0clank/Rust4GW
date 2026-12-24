@@ -2,6 +2,7 @@
 
 mod bonuses;
 mod effects;
+mod gear;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -15,11 +16,14 @@ use gw_core::{
 };
 use gw_data::connections;
 use gw_json::{Choices, JsonBot, read_file};
+use gw_record::Worn;
 use gw_record::world::{
     self, Amount, Consumable, Counts, Kind, KnownKind, Numbers, SeenBuild, Skill,
 };
-use gw_sim::fight::{DamageKind, Fighter};
+use gw_sim::fight::{DamageKind, Fighter, SkillKind};
 use gw_sim::{Character, Foe, Ground, Happened, Map, Scenario, SimSkill, Terrain, Who, skills};
+
+use gear::{Gear, Wearer};
 
 type Answer<T> = Result<T, String>;
 
@@ -494,10 +498,13 @@ impl<'a> Loader<'a> {
             fighter = fighter.deals(2.0);
         }
         if let Some(mastery) = profession.and_then(bonuses::mastery_of) {
-            fighter = fighter.strike_level(bonuses::strike_level(rank(mastery)));
+            fighter = fighter.strike_level(bonuses::strike_level(level.into(), rank(mastery)));
         }
         fighter = bonuses::of_fighter(fighter, rank);
         fighter = armor_of_foe(fighter, level, profession, known.as_ref());
+        if let Some(creature) = known.as_ref().and_then(|it| it.creature.as_deref()) {
+            fighter = fighter.creature(creature);
+        }
         if let Some(foe) = &known
             && self.has_shell(foe)?
         {
@@ -613,6 +620,46 @@ impl<'a> Loader<'a> {
         Ok((self.character(player, &consumables)?, party))
     }
 
+    /// What it wears and holds. Without a recording of that, it is the insignias that its profession wore in all of them.
+    fn gear(&mut self, build: &SeenBuild) -> Answer<Gear> {
+        let usual = match build.profession.as_deref() {
+            Some("ritualist") => "RITUALIST_INSIGNIAS_SHAMANS",
+            Some("mesmer") => "MESMER_INSIGNIAS_PRODIGYS",
+            Some("necromancer") => "NECROMANCER_INSIGNIAS_MINION_MASTERS",
+            _ => "",
+        };
+        let pieces = gear::PIECES.iter().map(|(kind, _)| Worn {
+            kind: *kind,
+            model: 0,
+            sets: 0,
+            damage: None,
+            shield: None,
+            needs: 0,
+            upgrades: vec![usual.to_owned()],
+            mods: String::new(),
+        });
+        let usual: Vec<_> = pieces.collect();
+        let worn = if build.worn.is_empty() {
+            &usual
+        } else {
+            &build.worn
+        };
+        let on_bar = build.skills.iter().filter_map(|id| self.skills.get(id));
+        let signets = on_bar.filter(|it| effects::kind_of(&it.skill_type) == SkillKind::Signet);
+        let wearer = Wearer {
+            ranks: &build.ranks,
+            signets: signets.count(),
+        };
+        let upgrades = world::upgrades(self.home)?;
+        let hits = world::hit_percents(self.home)?;
+        let gear = Gear::read(worn, &upgrades, &hits, &wearer);
+        for (name, what) in &gear.missing {
+            let missing = self.missing.entry(name.clone()).or_default();
+            missing.insert(what.clone());
+        }
+        Ok(gear)
+    }
+
     /// Some enchantments, such as Masochism, raise attributes as long as they are kept up, and heroes always do that.
     fn with_more_ranks(&self, build: &SeenBuild) -> SeenBuild {
         let mut build = build.clone();
@@ -666,10 +713,8 @@ impl<'a> Loader<'a> {
         // rules in world.db: move_speed and fastest_move_percent
         let speed = 288.0 * (1.0 + sum("faster_move") as f32 / 100.0).min(1.34);
         let profession = build.profession.as_deref().and_then(profession_of);
-        // Armor for casters with an insignia
-        let armor = 75 + sum("armor");
         let fighter = Fighter::new(20)
-            .armor(armor)
+            .armor(armor_of_character(profession) + sum("armor"))
             .less_damage(sum("less_damage_taken").max(0) as u32)
             .health_pips(sum("health_regeneration") as f32)
             // https://wiki.guildwars.com/wiki/Attack_speed: 33% at most
@@ -678,6 +723,8 @@ impl<'a> Loader<'a> {
             .recharges_in(recharges)
             .speed(speed);
         let fighter = bonuses::of_fighter(fighter, rank);
+        let gear = self.gear(build)?;
+        let fighter = gear.of_fighter(fighter);
         let mut character = Character::new()
             .health(build.max_health.unwrap_or(480))
             .energy(ENERGY_OF_PARTY)
@@ -693,10 +740,26 @@ impl<'a> Loader<'a> {
                 None if name.ends_with(" rank") => RANK_OF_TITLE,
                 None => 0,
             };
-            let Some(skill) = self.skill(*id, rank, (casts, recharges), range::SPELL_REACH) else {
+            let times = (casts, recharges);
+            let Some(mut skill) = self.skill(*id, rank, times, range::SPELL_REACH) else {
                 continue;
             };
+            let of = self.skills[id].attribute.clone().unwrap_or_default();
+            let luck = gear.luck(&of);
+            if luck > 0 {
+                let more = |name: &str| rank(name) + u32::from(name == of);
+                if let Some(other) = self.skill(*id, more, times, range::SPELL_REACH) {
+                    skill = skill.sometimes(luck, other);
+                }
+            }
             let known = &self.skills[id];
+            let kind = effects::kind_of(&known.skill_type);
+            let of = known.attribute.as_deref();
+            let uses_corpse = known
+                .does
+                .iter()
+                .any(|it| it.text.as_deref() == Some("exploits a fresh corpse"));
+            let skill = gear.of_skill(skill, kind, of, uses_corpse);
             let is_revival = known.does.iter().any(|it| it.what == "resurrect");
             // Out of the bar, and not only switched off: the bot switches skills on
             if !(build.is_hero && is_seldom(build, id) && !is_revival) {
@@ -770,6 +833,15 @@ fn energy_of(profession: Option<Profession>) -> (u32, f32) {
         Some(Profession::Ranger) => (25, 3.0),
         Some(Profession::Assassin | Profession::Dervish) => (25, 4.0),
         _ => (30, 4.0),
+    }
+}
+
+/// Of the best armor, without insignias. https://wiki.guildwars.com/wiki/Armor_rating
+fn armor_of_character(profession: Option<Profession>) -> i32 {
+    match profession {
+        Some(Profession::Warrior | Profession::Paragon) => 80,
+        Some(Profession::Ranger | Profession::Assassin | Profession::Dervish) => 70,
+        _ => 60,
     }
 }
 

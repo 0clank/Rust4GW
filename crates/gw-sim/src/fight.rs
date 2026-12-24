@@ -36,7 +36,80 @@ pub struct Fighter {
     pub(crate) criticals: u32,
     pub(crate) critical_energy: u32,
     pub(crate) energy_of_dead: u32,
-    pub(crate) enchanted_armor: i32,
+    pub(crate) more_armor: Vec<MoreArmor>,
+    pub(crate) less_from: Vec<LessDamage>,
+    pub(crate) creature: Option<String>,
+    pub(crate) more_health: Vec<(While, u32)>,
+    pub(crate) more_energy: Vec<(While, u32)>,
+    pub(crate) shorter_conditions: Vec<Condition>,
+    pub(crate) shorter_hexes: u32,
+    pub(crate) upgrades: WeaponUpgrades,
+}
+
+/// Armor that only counts at times, as that of most insignias.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MoreArmor {
+    pub when: While,
+    /// Only against these kinds of damage. Empty: against all.
+    pub against: Vec<DamageKind>,
+    /// Only against such creatures, for example `Charr`. Empty: against all.
+    pub from: Vec<String>,
+    pub points: i32,
+}
+
+/// Takes something off each hit, as runes of absorption do.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LessDamage {
+    pub when: While,
+    /// Only from this kind of damage.
+    pub from: DamageKind,
+    /// Below 0 it is more damage instead.
+    pub points: i32,
+    /// In percent, how often it works.
+    pub chance: u32,
+}
+
+/// What upgrades of a weapon add to its attacks.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct WeaponUpgrades {
+    /// So many percent more damage while something is so.
+    pub stronger: Vec<(While, i32)>,
+    /// The same against such creatures.
+    pub slays: Vec<(Vec<String>, i32)>,
+    /// And against somebody with a hex.
+    pub against_hexed: i32,
+    pub steals_health: u32,
+    pub gains_energy: u32,
+    /// So many percent of the attacks count so many percent of the armor less.
+    pub pierces: (u32, u32),
+    /// So many percent of the hits give twice the adrenaline.
+    pub doubles_adrenaline: u32,
+    /// These last 33% longer on others. Twice is no better than once.
+    pub longer_conditions: Vec<Condition>,
+}
+
+/// With a number, it has to be at least so many.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum While {
+    Always,
+    Never,
+    Enchanted(usize),
+    NotEnchanted,
+    Hexed,
+    /// It has any condition.
+    Suffering,
+    /// It has a stance, weapon spell, preparation, or a shout, echo or chant on it.
+    Has(SkillKind),
+    Attacking,
+    UsingSkill,
+    /// Of its own.
+    Spirits(usize),
+    Minions(usize),
+    /// So many of its skills are recharging.
+    Recharging(usize),
+    /// Less than so many percent of its health are left.
+    HealthBelow(u32),
+    HealthAbove(u32),
 }
 
 /// `Physical` is blunt, piercing or slashing.
@@ -47,7 +120,8 @@ pub enum DamageKind {
     Earth,
     Fire,
     Lightning,
-    /// Such as chaos, shadow and holy damage. Armor protects from it all the same.
+    Holy,
+    /// Such as chaos and shadow damage. Armor protects from it all the same.
     Other,
 }
 
@@ -78,7 +152,14 @@ impl Fighter {
             criticals: 0,
             critical_energy: 0,
             energy_of_dead: 0,
-            enchanted_armor: 0,
+            more_armor: Vec::new(),
+            less_from: Vec::new(),
+            creature: None,
+            more_health: Vec::new(),
+            more_energy: Vec::new(),
+            shorter_conditions: Vec::new(),
+            shorter_hexes: 0,
+            upgrades: WeaponUpgrades::default(),
         }
     }
 
@@ -201,9 +282,58 @@ impl Fighter {
         self
     }
 
-    /// More armor as long as an enchantment is on it.
-    pub fn enchanted_armor(mut self, points: i32) -> Self {
-        self.enchanted_armor = points;
+    /// Can be called several times. All of it is added.
+    pub fn more_armor(mut self, more: MoreArmor) -> Self {
+        self.more_armor.push(more);
+        self
+    }
+
+    /// What it is, for example `Charr`.
+    pub fn creature(mut self, creature: &str) -> Self {
+        self.creature = Some(creature.to_owned());
+        self
+    }
+
+    /// More health and energy at most, as long as something is so. Can be called several times.
+    pub fn more_at_most(mut self, when: While, health: u32, energy: u32) -> Self {
+        self.more_health.push((when, health));
+        self.more_energy.push((when, energy));
+        self
+    }
+
+    /// Can be called several times.
+    pub fn less_from(mut self, less: LessDamage) -> Self {
+        self.less_from.push(less);
+        self
+    }
+
+    /// This condition stays on it 20% shorter. Twice is no better than once.
+    pub fn shorter_condition(mut self, condition: Condition) -> Self {
+        self.shorter_conditions.push(condition);
+        self
+    }
+
+    /// In percent.
+    pub fn shorter_hexes(mut self, percent: u32) -> Self {
+        self.shorter_hexes = percent.min(100);
+        self
+    }
+
+    /// Of its attacks.
+    pub fn weapon_damage_kind(mut self, kind: DamageKind) -> Self {
+        self.weapon_kind = kind;
+        self
+    }
+
+    /// Arrows of health and of energy besides those that it has.
+    pub fn more_pips(mut self, health: f32, energy: f32) -> Self {
+        self.health_pips += health;
+        self.energy_pips += energy;
+        self
+    }
+
+    pub fn weapon_upgrades(mut self, upgrades: WeaponUpgrades) -> Self {
+        self.upgrades = upgrades;
         self
     }
 
@@ -226,6 +356,10 @@ pub enum SkillKind {
     Signet,
     Attack,
     Ritual,
+    Stance,
+    Preparation,
+    /// Or an echo or a chant.
+    Shout,
 }
 
 impl SkillKind {
@@ -589,7 +723,7 @@ impl Spirit {
 #[derive(Clone, Debug)]
 pub struct Minion {
     pub(crate) model: u32,
-    pub(crate) fighter: Fighter,
+    pub(crate) fighter: Box<Fighter>,
     pub(crate) health: u32,
     pub(crate) reach: f32,
     pub(crate) most: usize,
@@ -600,7 +734,7 @@ impl Minion {
     pub fn new(fighter: Fighter, health: u32, reach: f32) -> Self {
         Self {
             model: 0,
-            fighter,
+            fighter: Box::new(fighter),
             health,
             reach,
             most: 2,

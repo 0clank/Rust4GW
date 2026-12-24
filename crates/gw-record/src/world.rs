@@ -39,7 +39,7 @@ pub use facts::{Question, facts};
 pub use groups::{Group, GroupKind};
 use npcs::{Met, Npcs};
 pub use npcs::{Npc, NpcsOfMap, Offer, Page, Ware};
-pub use party::{Consumable, SeenBuild};
+pub use party::{Consumable, GivenByUpgrade, SeenBuild, Upgrade};
 pub use skills::{Amount, Effect, Skill};
 pub use sql::sql;
 
@@ -546,6 +546,16 @@ pub fn team(recording: &Path) -> Answer<Vec<SeenBuild>> {
     let team = longest.filter(|(fought, _)| *fought > 0.0);
     let team = team.map(|(_, team)| team);
     team.ok_or_else(|| at(recording, "nobody fought in it"))
+}
+
+/// Insignias, runes and parts of weapons, by their names in the original.
+pub fn upgrades(home: &Path) -> Answer<BTreeMap<String, Upgrade>> {
+    party::upgrades(&db::read(home)?).said()
+}
+
+/// How often a hit strikes the head, the chest and so on, in percent.
+pub fn hit_percents(home: &Path) -> Answer<BTreeMap<String, f32>> {
+    party::hit_percents(&db::read(home)?).said()
 }
 
 pub fn consumables(home: &Path) -> Answer<Vec<Consumable>> {

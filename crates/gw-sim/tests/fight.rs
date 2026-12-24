@@ -1212,3 +1212,282 @@ fn whoever_hits_a_foe_with_such_a_hex_is_healed() {
     let more = left(true) - left(false);
     assert!(more >= 40.0, "{more}");
 }
+
+fn worn(when: While, points: i32) -> MoreArmor {
+    MoreArmor {
+        when,
+        against: Vec::new(),
+        from: Vec::new(),
+        points,
+    }
+}
+
+/// 40 points of armor halve the damage. Each of these counts only while something is so, and nothing is so here.
+#[test]
+fn armor_of_insignias_counts_only_while_its_condition_is_met() {
+    let hit = |when| {
+        let fighter = Fighter::new(20).armor(60).more_armor(worn(when, 40));
+        hit_on(fighter, fire(100))
+    };
+    for when in [While::Always, While::NotEnchanted, While::HealthAbove(50)] {
+        assert_eq!(hit(when), [50.0], "{when:?}");
+    }
+    for when in [
+        While::Enchanted(1),
+        While::Hexed,
+        While::Suffering,
+        While::Spirits(1),
+        While::Minions(1),
+        While::Recharging(1),
+        While::UsingSkill,
+        While::Attacking,
+        While::HealthBelow(50),
+        While::Has(SkillKind::Stance),
+    ] {
+        assert_eq!(hit(when), [100.0], "{when:?}");
+    }
+    let only_cold = MoreArmor {
+        against: vec![DamageKind::Cold],
+        ..worn(While::Always, 40)
+    };
+    let fighter = Fighter::new(20).armor(60).more_armor(only_cold);
+    assert_eq!(hit_on(fighter, fire(100)), [100.0]);
+}
+
+/// What the player takes from the first spell for 100 after using its own skill.
+fn hit_after(own: SimSkill, when: While) -> f32 {
+    let foe = Foe::at(900.0, 0.0)
+        .fighter(unarmed().energy(50))
+        .skill(spell(9, fire(100)).recharge(LONG));
+    let mut player = mage([own.recharge(LONG)]);
+    player = player.health(1_000).fighter(
+        unarmed()
+            .armor(60)
+            .more_armor(worn(when, 40))
+            .more_armor(worn(when, 40)),
+    );
+    let sim = Scenario::new(field().foe(foe)).player(player).start();
+    use_skill(&sim, 1);
+    wait(&sim, 20_000);
+    hurt(&sim, Who::Party)[0]
+}
+
+/// Shaman's insignias need a spirit, Prodigy's a skill that recharges. Two times 40 points leave a quarter.
+#[test]
+fn a_spirit_or_a_recharging_skill_gives_armor_for_insignias() {
+    let quick = |skill: SimSkill| skill.activation(ms(50));
+    let binds = || quick(ritual(1, Spirit::new(10, LONG)));
+    assert_eq!(hit_after(binds(), While::Spirits(1)), 25.0);
+    assert_eq!(hit_after(binds(), While::Spirits(2)), 100.0);
+    assert_eq!(hit_after(binds(), While::Recharging(1)), 25.0);
+    assert_eq!(hit_after(binds(), While::Recharging(2)), 100.0);
+}
+
+#[test]
+fn a_rune_of_absorption_takes_points_off_physical_damage_only() {
+    let absorbs = |chance| {
+        Fighter::new(20).armor(60).less_from(LessDamage {
+            when: While::Always,
+            from: DamageKind::Physical,
+            points: 3,
+            chance,
+        })
+    };
+    let blade = || Does::Damage(100, Some(DamageKind::Physical));
+    assert_eq!(hit_on(absorbs(100), blade()), [97.0]);
+    assert_eq!(hit_on(absorbs(0), blade()), [100.0]);
+    assert_eq!(hit_on(absorbs(100), fire(100)), [100.0]);
+}
+
+/// How many milliseconds something stays on a foe.
+fn stays_on(fighter: Fighter, kind: SkillKind, stay: Stay, sign: u32) -> u64 {
+    let skill = at_foe(1, kind, Does::Leaves(stay)).activation(ms(50));
+    let sim = Scenario::new(field().foe(target(fighter)))
+        .player(mage([skill]))
+        .start();
+    use_skill(&sim, 1);
+    let is_on = || sim.world(|world| world.foes()[0].effects & sign != 0);
+    let mut lasted = 0;
+    for _ in 0..200 {
+        wait(&sim, 100);
+        lasted += if is_on() { 100 } else { 0 };
+    }
+    lasted
+}
+
+/// Of 10 seconds, 20% less are 8.
+#[test]
+fn a_rune_of_clarity_shortens_only_its_own_conditions() {
+    let bleeds = || Stay::condition(Condition::Bleeding, Duration::from_secs(10));
+    let with = |condition| {
+        let fighter = Fighter::new(20).shorter_condition(condition);
+        stays_on(fighter, SkillKind::Spell, bleeds(), Agent::EFFECT_BLEEDING)
+    };
+    let other = with(Condition::Blind);
+    let own = with(Condition::Bleeding);
+    assert!((9_800..=10_200).contains(&other), "{other}");
+    assert!((7_800..=8_200).contains(&own), "{own}");
+}
+
+#[test]
+fn hexes_stay_shorter_on_somebody_with_such_insignias() {
+    let fighter = Fighter::new(20).shorter_hexes(20);
+    let hex = Stay::new(Duration::from_secs(10));
+    let lasted = stays_on(fighter, SkillKind::Hex, hex, Agent::EFFECT_HEX);
+    assert!((7_800..=8_200).contains(&lasted), "{lasted}");
+}
+
+/// A spell of 2 s that recharges in 8 s, used again as soon as possible.
+#[test]
+fn an_upgrade_can_halve_the_casting_and_the_recharge() {
+    let second_hit = |casting, recharge| {
+        let slow = spell(1, fire(10)).activation(ms(2_000));
+        let slow = slow.recharge(ms(8_000)).halves(casting, recharge);
+        let sim = Scenario::new(field().foe(target(Fighter::new(20))))
+            .player(mage([slow]))
+            .start();
+        for _ in 0..200 {
+            use_skill(&sim, 1);
+            wait(&sim, 100);
+        }
+        let log = sim.log().into_iter();
+        let hits = log.filter(
+            |it| matches!(it.what, Happened::Hurt { who: Who::Foe, points, .. } if points > 0.0),
+        );
+        let at: Vec<_> = hits.map(|it| it.at.as_secs_f32()).collect();
+        (at[0], at[1] - at[0])
+    };
+    let plain = second_hit(0, 0);
+    let saves = |(cast, again): (f32, f32)| {
+        let round = |seconds: f32| (seconds * 2.0).round() / 2.0;
+        (round(plain.0 - cast), round(plain.1 - again))
+    };
+    // One second of the casting is in the time until the next hit too
+    assert_eq!(saves(second_hit(100, 0)), (1.0, 1.0));
+    assert_eq!(saves(second_hit(0, 100)), (0.0, 4.0));
+}
+
+/// The first hits of a weapon for 40 at strike level 60 against armor 60, and the health that is stolen.
+fn first_hits(upgrades: WeaponUpgrades) -> Vec<f32> {
+    hits_on(Fighter::new(20).armor(60), upgrades)
+}
+
+fn first_hit_on(fighter: Fighter, upgrades: WeaponUpgrades) -> f32 {
+    hits_on(fighter, upgrades)[0]
+}
+
+fn hits_on(fighter: Fighter, upgrades: WeaponUpgrades) -> Vec<f32> {
+    let weapon = Fighter::new(20).weapon((40, 40), DamageKind::Physical, ms(1_750));
+    let character = Character::new()
+        .health(500)
+        .energy(100)
+        .reach(1_000.0)
+        .fighter(weapon.weapon_upgrades(upgrades))
+        .skill(at_foe(1, SkillKind::Attack, Does::StrikeHarder(0)));
+    let map = field().foe(target(fighter));
+    let sim = Scenario::new(map).player(character).start();
+    use_skill(&sim, 1);
+    wait(&sim, 3_000);
+    let mut hits = hurt(&sim, Who::Foe);
+    hits.truncate(2);
+    hits
+}
+
+#[test]
+fn parts_of_a_weapon_make_its_attacks_stronger() {
+    let plain = WeaponUpgrades::default;
+    assert_eq!(first_hits(plain())[0], 40.0);
+    // 15% more, but not while enchanted, because nothing is
+    let stronger = WeaponUpgrades {
+        stronger: vec![(While::Always, 15), (While::Enchanted(1), 15)],
+        ..plain()
+    };
+    assert_eq!(first_hits(stronger)[0], 46.0);
+    // 20% less armor are 12 points: 40 x 2^(12 / 40) = 49.2
+    let sundering = |chance| WeaponUpgrades {
+        pierces: (chance, 20),
+        ..plain()
+    };
+    assert_eq!(first_hits(sundering(100))[0], 49.0);
+    assert_eq!(first_hits(sundering(0))[0], 40.0);
+    let vampiric = WeaponUpgrades {
+        steals_health: 5,
+        ..plain()
+    };
+    assert_eq!(first_hits(vampiric), [40.0, 5.0]);
+}
+
+/// 40 points against Charr only halve what a Charr does, and slaying works the other way round.
+#[test]
+fn some_mods_count_only_against_one_creature() {
+    let only_charr = MoreArmor {
+        from: vec!["Charr".into()],
+        ..worn(While::Always, 40)
+    };
+    let hit_by = |creature: &str| {
+        let foe = Foe::at(900.0, 0.0)
+            .fighter(unarmed().energy(50).creature(creature))
+            .skill(spell(9, fire(100)).recharge(LONG));
+        let player = mage([]).fighter(unarmed().armor(60).more_armor(only_charr.clone()));
+        let sim = Scenario::new(field().foe(foe)).player(player).start();
+        wait(&sim, 20_000);
+        hurt(&sim, Who::Party)[0]
+    };
+    assert_eq!(hit_by("Charr"), 50.0);
+    assert_eq!(hit_by("Tengu"), 100.0);
+}
+
+#[test]
+fn slaying_mods_hit_only_their_creature_harder() {
+    let hit_on = |creature: &str| {
+        let slaying = WeaponUpgrades {
+            slays: vec![(vec!["Charr".into()], 20)],
+            ..WeaponUpgrades::default()
+        };
+        first_hit_on(Fighter::new(20).armor(60).creature(creature), slaying)
+    };
+    assert_eq!(hit_on("Charr"), 48.0);
+    assert_eq!(hit_on("Tengu"), 40.0);
+}
+
+/// "of Devotion": 45 more health while enchanted. The enchantment stays 3 s.
+#[test]
+fn health_of_a_mod_is_there_only_while_its_condition_is_met() {
+    let stay = Stay::new(ms(3_000));
+    let blessing = SimSkill::new(1, Effect::Nothing).activation(ms(500)).does(
+        SkillKind::Enchantment,
+        Aim::Own,
+        [Deed::new(Does::Leaves(stay), To::Own)],
+    );
+    let fighter = unarmed().armor(60).more_at_most(While::Enchanted(1), 45, 5);
+    let sim = Scenario::new(field().foe(target(unarmed())))
+        .player(mage([blessing]).fighter(fighter))
+        .start();
+    let most = || {
+        sim.world(|world| {
+            let player = world.player().unwrap();
+            (player.max_health, player.max_energy)
+        })
+    };
+    assert_eq!(most(), (500, 100));
+    use_skill(&sim, 1);
+    wait(&sim, 1_500);
+    assert_eq!(most(), (545, 105));
+    wait(&sim, 4_000);
+    assert_eq!(most(), (500, 100));
+}
+
+#[test]
+fn a_skill_can_sometimes_work_with_one_rank_more() {
+    let hit = |percent| {
+        let lucky = spell(1, fire(100)).sometimes(percent, spell(1, fire(110)));
+        let sim = Scenario::new(field().foe(target(Fighter::new(20).armor(60))))
+            .player(mage([lucky]))
+            .start();
+        use_skill(&sim, 1);
+        wait(&sim, 1_000);
+        hurt(&sim, Who::Foe)
+    };
+    assert_eq!(hit(100), [110.0]);
+    assert_eq!(hit(0), [100.0]);
+}

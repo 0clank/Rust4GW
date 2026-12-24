@@ -2,7 +2,7 @@
 
 use gw_core::{Profession, SkillId};
 use gw_record::world::Skill;
-use gw_sim::fight::{Deed, Does, Fighter, SkillKind, To};
+use gw_sim::fight::{Deed, Does, Fighter, MoreArmor, SkillKind, To, While};
 use gw_sim::{SimSkill, skills};
 
 use super::effects::kind_of;
@@ -54,9 +54,11 @@ pub fn mastery_of(profession: Profession) -> Option<&'static str> {
     })
 }
 
-/// 5 for each rank up to 12, and 2 for each above. https://wiki.guildwars.com/wiki/Damage_calculation
-pub fn strike_level(mastery: u32) -> u32 {
-    5 * mastery.min(12) + 2 * mastery.saturating_sub(12)
+/// 5 for each rank up to a limit, and 2 for each above. The limit is half of the level and 2, so 12 at level 20.
+/// https://wiki.guildwars.com/wiki/Damage_calculation
+pub fn strike_level(level: u32, mastery: u32) -> u32 {
+    let limit = level / 2 + 2;
+    5 * mastery.min(limit) + 2 * mastery.saturating_sub(limit)
 }
 
 pub fn of_fighter(fighter: Fighter, rank: impl Fn(&str) -> u32) -> Fighter {
@@ -71,7 +73,12 @@ pub fn of_fighter(fighter: Fighter, rank: impl Fn(&str) -> u32) -> Fighter {
         .pierces(rank(STRENGTH))
         .criticals(CRITICALS + critical, critical_energy)
         .energy_of_dead(rank(SOUL_REAPING))
-        .enchanted_armor(rank(MYSTICISM) as i32)
+        .more_armor(MoreArmor {
+            when: While::Enchanted(1),
+            against: Vec::new(),
+            from: Vec::new(),
+            points: rank(MYSTICISM) as i32,
+        })
         .spirits_stronger(4 * rank(SPAWNING_POWER))
 }
 
@@ -163,7 +170,9 @@ mod tests {
     /// The example of the wiki: 64 with 14 Hammer Mastery.
     #[test]
     fn ranks_above_12_make_attacks_less_stronger() {
-        assert_eq!(strike_level(14), 64);
-        assert_eq!(strike_level(12), 60);
+        assert_eq!(strike_level(20, 14), 64);
+        assert_eq!(strike_level(20, 12), 60);
+        // 14 ranks count fully at level 24: 5 x 14 + 2 x 4
+        assert_eq!(strike_level(24, 18), 78);
     }
 }

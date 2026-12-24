@@ -11,7 +11,7 @@ use gw_core::{
     ModelId, Position, Profession, Skill, SkillId, Square, Strike, TitleId, WorldRectangle, range,
 };
 
-use crate::fight::{Aim, Deed, Fighter, SkillKind};
+use crate::fight::{Aim, Deed, Does, Fighter, SkillKind};
 use crate::unit::WALKING_SPEED;
 use crate::world::world_map::{Deeds, plain};
 use crate::world::{Plan, World};
@@ -621,6 +621,8 @@ pub struct SimSkill {
     pub(crate) aim: Aim,
     pub(crate) casts_in: Option<f32>,
     pub(crate) recharges_in: Option<f32>,
+    pub(crate) halves: (u32, u32),
+    pub(crate) sometimes: Option<(u32, Vec<Deed>)>,
     pub(crate) flies: bool,
     pub(crate) overcast: u32,
 }
@@ -654,6 +656,8 @@ impl SimSkill {
             aim: Aim::Own,
             casts_in: None,
             recharges_in: None,
+            halves: (0, 0),
+            sometimes: None,
             flies: false,
             overcast: 0,
         }
@@ -811,6 +815,35 @@ impl SimSkill {
     /// The parts of the usual times for casting and recharging that this one takes, instead of those of the [`Fighter`].
     pub fn takes(mut self, casts_in: f32, recharges_in: f32) -> Self {
         (self.casts_in, self.recharges_in) = (Some(casts_in), Some(recharges_in));
+        self
+    }
+
+    /// How often its casting takes only half of the time, and how often its recharge does, in percent.
+    pub fn halves(mut self, casting: u32, recharge: u32) -> Self {
+        self.halves = (casting, recharge);
+        self
+    }
+
+    /// So many percent of the times it does what `other` does instead, as with one rank more.
+    pub fn sometimes(mut self, percent: u32, other: SimSkill) -> Self {
+        self.sometimes = Some((percent, other.deeds));
+        self
+    }
+
+    /// Casting it takes so many times as long.
+    pub fn slower_by(mut self, times: f32) -> Self {
+        self.data.activation = self.data.activation.mul_f32(times);
+        self
+    }
+
+    /// What it leaves on somebody stays so many times as long. For enchantments.
+    pub fn leaves_longer(mut self, times: f32) -> Self {
+        let others = self.sometimes.iter_mut().flat_map(|(_, deeds)| deeds);
+        for deed in self.deeds.iter_mut().chain(others) {
+            if let Does::Leaves(stay) = &mut deed.what {
+                *stay = stay.clone().longer(times);
+            }
+        }
         self
     }
 

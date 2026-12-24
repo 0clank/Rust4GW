@@ -31,6 +31,8 @@ pub(crate) struct Unit {
     pub max_health: u32,
     pub energy: f32,
     pub max_energy: u32,
+    /// Of the most health and energy, what is only there for now.
+    pub for_now: (u32, u32),
     /// Points of Overcast that are left.
     pub overcast: f32,
     pub skills: Vec<Slot>,
@@ -120,7 +122,7 @@ pub(crate) enum Role {
         shop: Shop,
     },
     Foe {
-        kind: Foe,
+        kind: Box<Foe>,
         awake: bool,
     },
     Item {
@@ -181,6 +183,7 @@ impl Unit {
             max_health: health,
             energy: 0.0,
             max_energy: 0,
+            for_now: (0, 0),
             overcast: 0.0,
             skills: Vec::new(),
             disabled: [false; 8],
@@ -277,7 +280,7 @@ impl Unit {
             ..Self::new(
                 agent,
                 Role::Foe {
-                    kind: foe.clone(),
+                    kind: Box::new(foe.clone()),
                     awake: false,
                 },
                 foe.health,
@@ -349,7 +352,7 @@ impl Unit {
         let mut unit = Self::npc(id, &Npc::at(at.x, at.y));
         unit.agent.allegiance = Allegiance::Minion;
         unit.agent.model = gw_core::ModelId(minion.model);
-        let fighter = Some(minion.fighter.clone());
+        let fighter = Some((*minion.fighter).clone());
         unit.agent.level = level_of(&fighter);
         (unit.health, unit.max_health) = (health as f32, health);
         (unit.speed, unit.reach) = (speed_of(&fighter, unit.speed), minion.reach);
