@@ -450,6 +450,8 @@ impl World {
         // Unless it was told to do something else in the meantime
         if unit.doing == Doing::Use(cast.slot, cast.target) {
             unit.doing = match effect {
+                // A foe decides anew, and perhaps uses the next skill without an attack before it
+                _ if unit.is_foe() && unit.fighter.is_some() => Doing::Nothing,
                 Effect::Damage(_) => Doing::Attack(cast.target),
                 _ if used.aim == Aim::Foe => Doing::Attack(cast.target),
                 _ => Doing::Nothing,

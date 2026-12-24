@@ -164,7 +164,7 @@ fn foes_keep_skills_without_a_recharge_for_when_nothing_else_is_ready() {
                 .skill(spell(2, fire(2)).recharge(LONG));
             let scenario = Scenario::new(field().foe(foe)).player(mage([]));
             let sim = scenario.seed(*seed).start();
-            wait(&sim, 5_000);
+            wait(&sim, 20_000);
             hurt(&sim, Who::Party).iter().find(|points| **points > 0.0) == Some(&1.0)
         });
         first_ones.count() as f32 / 400.0
@@ -173,6 +173,40 @@ fn foes_keep_skills_without_a_recharge_for_when_nothing_else_is_ready() {
     assert!((0.22..0.36).contains(&without), "{without}");
     let with = part_of_first(ms(8_000));
     assert!((0.43..0.57).contains(&with), "{with}");
+}
+
+/// In recordings, foes with a skill that is always ready used one in 64% of all cases right after a skill, and in 35% after an
+/// attack. One second for the skill, three quarters after it, and one for each attack: a skill every 1.75 + 0.36 / 0.35 = 2.78 s.
+#[test]
+fn foes_attack_between_their_skills_but_not_always() {
+    let foe = Foe::at(900.0, 0.0)
+        .fighter(
+            Fighter::new(20)
+                .energy(1_000)
+                .weapon((0, 0), DamageKind::Physical, ms(1_000)),
+        )
+        .reach(1_000.0)
+        .skill(
+            spell(1, fire(1))
+                .activation(ms(1_000))
+                .energy(0)
+                .recharge(Duration::ZERO),
+        );
+    let player = mage([]).health(100_000);
+    let sim = Scenario::new(field().foe(foe)).player(player).start();
+    wait(&sim, 1_000_000);
+    let log = sim.log();
+    let uses: Vec<Duration> = log
+        .iter()
+        .filter(|it| matches!(it.what, Happened::SkillUsed { .. }))
+        .map(|it| it.at)
+        .collect();
+    let between = uses.windows(2).map(|two| two[1] - two[0]);
+    let at_once = between.filter(|time| *time < ms(2_300)).count() as f32;
+    let part = at_once / uses.len() as f32;
+    assert!((0.57..0.71).contains(&part), "{part}");
+    // A tenth of a second more than worked out for each time that it thinks
+    assert!((330..=380).contains(&uses.len()), "{}", uses.len());
 }
 
 #[test]
@@ -337,7 +371,7 @@ fn soul_twisting_makes_rituals_cheap_and_ready_again_for_a_few_times() {
 fn battle(seed: u64) -> Vec<Entry> {
     let foes = (0..2).map(|number| {
         Foe::at(1_100.0, 100.0 * number as f32)
-            .health(600)
+            .health(1_000)
             .reach(1_000.0)
             .in_group(1)
             .fighter(Fighter::new(22).energy(40))

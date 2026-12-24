@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use gw_core::range;
 
-use super::{THINK, World};
+use super::World;
 use crate::fight::{Aim, Deed, Does, Gives, SkillKind, To, When};
 use crate::ms;
 use crate::scenario::SimSkill;
@@ -27,6 +27,11 @@ const SOON_READY: Duration = ms(3_000);
 /// How often foes used such a skill for each time that they used another one while both were ready. Counted on Sunqua Vale and
 /// Panjiang Peninsula: 147 to 367. On Kinya Province and Minister Cho's Estate it was the same: 135 to 336.
 const FALLS_BACK: f32 = 0.4;
+
+/// Chance that a foe uses a skill next and does not attack, right after a skill and after an attack. Counted for foes with a skill
+/// that is always ready, on Sunqua Vale and Panjiang Peninsula: 460 of 724, and 187 of 540. On Kinya Province and Minister Cho's
+/// Estate it was about the same: 187 of 299, and 82 of 211.
+const USES_SKILL: (f32, f32) = (0.64, 0.35);
 
 impl World {
     /// Chooses among those in range, as often as foes did in recordings.
@@ -85,10 +90,24 @@ impl World {
         };
         let id = self.units[aim].id();
         self.units[index].aim = Some(id);
-        // Healing does not wait. About everything else it makes up its mind once for each attack, in the last look before the next one
-        let heals_only = self.units[index].next_hit > now + THINK;
-        self.wished_skill(index, Some(aim), heals_only, |_, _| true)
-            .unwrap_or(Doing::Attack(id))
+        // Healing does not wait. About everything else it makes up its mind after each skill and after each attack
+        let unit = &self.units[index];
+        let decides = now >= unit.attacks_until;
+        let (after_skill, after_attack) = USES_SKILL;
+        let chance = if unit.attacks_until > unit.free_at {
+            after_attack
+        } else {
+            after_skill
+        };
+        let heals_only = !decides || self.dice.roll() >= chance;
+        if let Some(skill) = self.wished_skill(index, Some(aim), heals_only, |_, _| true) {
+            return skill;
+        }
+        if decides {
+            let unit = &mut self.units[index];
+            unit.attacks_until = now + unit.attack_time();
+        }
+        Doing::Attack(id)
     }
 
     /// A skill that would be of use now, with those that cannot wait before all others.
