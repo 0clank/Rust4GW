@@ -87,6 +87,7 @@ only write to `logs`, and somebody adds a recording by hand, see below. The tabl
 
 | Tables | Content |
 |---|---|
+| `foe_guess` | Which foe of the wiki a model probably is, and why. `seen_foe.is_guess` tells whether a name is a guess. A recording with the name from the game replaces it |
 | `spawn_group` | Foes that stand together, found again in each visit: the middle on average, how far it varies, and in how many visits it was there, of those that came close |
 | `spawn` | Each foe of a group once, as they stood in one visit with the usual number of them. The view `foe_on_map` has them with map, group and name. With `appeared`, it only came into being when the player was near, and `player_x`, `player_y` is where the player stood then: the view `late_foe` lists these |
 | `spawn_kind`, `spawn_size`, `spawn_point` | How many of each kind a group had, because the game can choose others each time, how many foes in how many visits, and its patrol until a fight begins. Nothing after the pull is kept |

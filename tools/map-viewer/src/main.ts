@@ -264,6 +264,7 @@ function factsOf(place: Place): [string, string][] {
       return [
         ["Level", `${f.level}${f.profession ? ` ${f.profession}` : ""}${f.boss ? ", boss" : ""}, ${mode(f.group)}`],
         ["Group", String(f.group.number)],
+        ...(f.guessed ? [["Name", "A guess from the wiki, until a recording has it"] as [string, string]] : []),
         ...(f.appeared ? [["Spawn", late(f)] as [string, string]] : []),
         ...(f.walking ? [["Moving", "Was walking when first seen"] as [string, string]] : []),
       ];
