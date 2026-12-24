@@ -186,6 +186,51 @@ fn foes_behind_a_wall_do_not_keep_it_going() {
     );
 }
 
+/// Two halls beside each other with a wall in between, joined at the far right.
+fn halls() -> Vec<String> {
+    let mut lines = vec!["#".repeat(20); 3];
+    lines.extend(vec![format!("{}###", ".".repeat(17)); 2]);
+    lines.extend(vec!["#".repeat(20); 3]);
+    lines
+}
+
+#[test]
+fn a_foe_behind_a_wall_is_reached_around_it() {
+    for is_hard in [true, false] {
+        // In the hall above, 1000 from the player in a straight line, and it waits there
+        let map = Map::explorable(FIELD, at(500.0, 300.0))
+            .ground(ground(&halls()))
+            .foe(foe(at(500.0, 1_300.0)).notices(0.0));
+        let near = SimSkill::damage(100, 250).range(range::ADJACENT);
+        let mut scenario = scenario(map).player(Character::new().skill(near));
+        if is_hard {
+            scenario = scenario.hard_mode();
+        }
+        let sim = scenario.start();
+        let play = Play::new();
+        assert_eq!(sweep(&play, &sim, Sweep::HUNT), Ok(Ended::Done));
+        assert_eq!(living_foes(&sim), 0, "hard mode: {is_hard}");
+        // Without waiting for the time limit of a fight
+        assert!(!play.has_message("Gave up the fight"));
+        assert!(session(&sim).now() < ms(120_000));
+    }
+}
+
+#[test]
+fn a_foe_that_was_given_up_is_hunted_again_before_the_end() {
+    // Heals itself faster than it is hurt, until the player gets better skills after the first fight with it
+    let map = area().foe(foe(SECOND).notices(0.0).health(2_000).heals(500.0));
+    let better = [SimSkill::damage(100, 5_000)];
+    let sim = scenario(map)
+        .player(fighter())
+        .at(ms(230_000), move |world| world.change_skills(&better))
+        .start();
+    let play = Play::new();
+    assert_eq!(sweep(&play, &sim, Sweep::HUNT), Ok(Ended::Done));
+    assert_eq!(play.messages_with("could not kill it").len(), 1);
+    assert_eq!(living_foes(&sim), 0);
+}
+
 #[test]
 fn a_foe_that_comes_to_a_place_already_seen_is_found_in_the_next_pass() {
     let street = vec!["#".repeat(60); 3];

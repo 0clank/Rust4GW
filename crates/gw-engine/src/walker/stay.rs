@@ -81,7 +81,7 @@ impl Walker {
         let view = watch.look()?;
         let mut foes = foes_around(&view.agents, &view.me, self.fights.range, None);
         // Most of the time there are none, and looking for the ways takes a while
-        if foes.all(|foe| self.given_up.contains(&foe.id))
+        if foes.all(|foe| self.given_up.contains_key(&foe.id))
             && fallen(&view, &self.left_dead).is_empty()
         {
             return Ok(false);
@@ -108,7 +108,7 @@ impl Walker {
                 let view = watch.look()?;
                 let foes = view.agents.iter().filter(|agent| {
                     agent.is_enemy()
-                        && !self.given_up.contains(&agent.id)
+                        && !self.given_up.contains_key(&agent.id)
                         && agent.position.distance_to(hold.at) < hold.radius
                 });
                 let distance = |agent: &gw_core::Agent| agent.position.distance_to(hold.at);
@@ -117,7 +117,7 @@ impl Walker {
                     match self.walk_once(&watch, foe.position, &mut around)? {
                         Walked::Stuck => {
                             session.info(format!("Giving up foe {}: no way to it", foe.id));
-                            self.given_up.insert(foe.id);
+                            self.given_up.insert(foe.id, foe.position);
                         }
                         _ => quiet_since = session.now(),
                     }
