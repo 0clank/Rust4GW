@@ -6,13 +6,14 @@ import { Relief } from "./relief";
 import { Scene } from "./scene";
 import type { Foe, GameMap, Group, Point } from "./world";
 
-export type Layer = "exits" | "npcs" | "foesHard" | "foesNormal" | "patrols" | "notes";
+export type Layer = "exits" | "npcs" | "foesHard" | "foesNormal" | "patrols" | "notes" | "beyond";
 
 export const COLORS = {
   exits: "#d99a00",
   npcs: "#00796b",
   foes: "#c22f3d",
   notes: "#7b3fa0",
+  beyond: "#7d2b2f",
 };
 
 const SOLID = "#4d5f68";
@@ -47,12 +48,14 @@ export function groupName({ number, kinds, foes }: Group): string {
 interface Drawing {
   ground: Path2D;
   upper: Path2D;
+  beyond: Path2D;
   groundEdge: Path2D;
   upperEdge: Path2D;
+  beyondEdge: Path2D;
 }
 
 export class View {
-  readonly shown = new Set<Layer>(["exits", "npcs", "foesHard", "foesNormal", "patrols", "notes"]);
+  readonly shown = new Set<Layer>(["exits", "npcs", "foesHard", "foesNormal", "patrols", "notes", "beyond"]);
   chosen: Place | undefined;
 
   private readonly pen: CanvasRenderingContext2D;
@@ -105,15 +108,24 @@ export class View {
   setDeep(deep: boolean) {
     const map = this.map;
     if (deep && map) {
-      this.scene ??= new Scene(this.back, { solid: SOLID, ground: GROUND, upper: UPPER, edge: EDGE });
+      this.scene ??= new Scene(this.back, { solid: SOLID, ground: GROUND, upper: UPPER, beyond: COLORS.beyond, edge: EDGE });
       if (!this.relief) {
-        this.relief = new Relief(map.pieces, map.links, map.heights);
+        this.relief = new Relief(map.pieces, map.links, map.heights, map.beyond);
         this.scene.show(this.relief);
       }
     }
     this.deep = deep && map !== undefined;
     this.back.hidden = !this.deep;
     this.aim();
+    this.redraw();
+  }
+
+  /** Draws a layer or hides it. */
+  setShown(layer: Layer, on: boolean) {
+    if (on) this.shown.add(layer);
+    else this.shown.delete(layer);
+    // The part one can get to is often much smaller
+    if (layer === "beyond" && this.whole) this.fit();
     this.redraw();
   }
 
@@ -153,11 +165,12 @@ export class View {
       bottom = Math.min(bottom, y);
       top = Math.max(top, y);
     };
-    for (const p of map.pieces.values()) {
+    for (const [place, p] of map.pieces) {
+      if (map.beyond.has(place) && !this.shown.has("beyond")) continue;
       add(Math.min(p.topLeft, p.bottomLeft), p.bottom);
       add(Math.max(p.topRight, p.bottomRight), p.top);
     }
-    for (const p of [...map.exits, ...map.npcs, ...map.groups.flatMap((g) => [g, ...g.foes, ...g.patrol]), ...map.notes]) add(p.x, p.y);
+    for (const p of [...this.exits(), ...map.npcs, ...map.groups.flatMap((g) => [g, ...g.foes, ...g.patrol]), ...map.notes]) add(p.x, p.y);
     if (left > right) [left, right, bottom, top] = [-1000, 1000, -1000, 1000];
     this.center = { x: (left + right) / 2, y: (bottom + top) / 2 };
     const space = Math.min(48, this.width / 8);
@@ -265,6 +278,10 @@ export class View {
     else this.redraw();
   }
 
+  private exits() {
+    return (this.map?.exits ?? []).filter((exit) => !exit.beyond || this.shown.has("beyond"));
+  }
+
   private groups(): Group[] {
     return (this.map?.groups ?? []).filter((g) => this.shown.has(g.hard ? "foesHard" : "foesNormal"));
   }
@@ -278,7 +295,7 @@ export class View {
       ...on("notes", map.notes).map((at) => ({ kind: "note", at }) as const),
       ...this.groups().flatMap((g) => g.foes).map((at) => ({ kind: "foe", at }) as const),
       ...on("npcs", map.npcs).map((at) => ({ kind: "npc", at }) as const),
-      ...on("exits", map.exits).map((at) => ({ kind: "exit", at }) as const),
+      ...on("exits", this.exits()).map((at) => ({ kind: "exit", at }) as const),
     ];
   }
 
@@ -289,7 +306,7 @@ export class View {
     pen.lineJoin = pen.lineCap = "round";
     if (this.deep && map) {
       pen.clearRect(0, 0, this.width, this.height);
-      this.scene?.draw(this.camera, this.width, this.height);
+      this.scene?.draw(this.camera, this.width, this.height, this.shown.has("beyond"));
       this.drawMarks(zoom);
       return;
     }
@@ -305,6 +322,7 @@ export class View {
     pen.strokeStyle = EDGE;
     pen.lineWidth = Math.min(1.5, Math.max(0.6, zoom * 14)) / zoom;
     for (const [area, edge, color] of [
+      ...(this.shown.has("beyond") ? [[drawing.beyond, drawing.beyondEdge, COLORS.beyond] as const] : []),
       [drawing.ground, drawing.groundEdge, GROUND],
       [drawing.upper, drawing.upperEdge, UPPER],
     ] as const) {
@@ -503,21 +521,25 @@ export class View {
 const highest = (all: Point[]) => all.reduce((a, b) => (b.y > a.y ? b : a));
 
 function prepare(map: GameMap): Drawing {
-  const drawing = { ground: new Path2D(), upper: new Path2D(), groundEdge: new Path2D(), upperEdge: new Path2D() };
-  for (const p of map.pieces.values()) {
-    const path = p.plane === 0 ? drawing.ground : drawing.upper;
+  const drawing = {
+    ground: new Path2D(), upper: new Path2D(), beyond: new Path2D(),
+    groundEdge: new Path2D(), upperEdge: new Path2D(), beyondEdge: new Path2D(),
+  };
+  for (const [place, p] of map.pieces) {
+    const path = map.beyond.has(place) ? drawing.beyond : p.plane === 0 ? drawing.ground : drawing.upper;
     path.moveTo(p.topLeft, p.top);
     path.lineTo(p.topRight, p.top);
     path.lineTo(p.bottomRight, p.bottom);
     path.lineTo(p.bottomLeft, p.bottom);
     path.closePath();
   }
-  const add = (line: Line) => {
-    const path = line.plane === 0 ? drawing.groundEdge : drawing.upperEdge;
+  const add = (path: Path2D, line: Line) => {
     path.moveTo(line.x1, line.y1);
     path.lineTo(line.x2, line.y2);
   };
-  walls(map.pieces, map.links).forEach(add);
+  const part = (isBeyond: boolean) => new Map([...map.pieces].filter(([place]) => map.beyond.has(place) === isBeyond));
+  for (const line of walls(part(false), map.links)) add(line.plane === 0 ? drawing.groundEdge : drawing.upperEdge, line);
+  for (const line of walls(part(true), map.links)) add(drawing.beyondEdge, line);
   return drawing;
 }
 

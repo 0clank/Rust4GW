@@ -82,3 +82,15 @@ test("north is up until the map is turned, and higher points are drawn higher", 
   camera.look([0, 0, 0], 0.2, 800, 600);
   expect(camera.toMap(400, -300, 0)).toBeUndefined();
 });
+
+test("ground out of reach comes last, so that it can be left out", () => {
+  const pieces = new Map([[0, box(0, 100, 0, 100)], [1, box(100, 200, 0, 100)]]);
+  const flat = { columns: 2, all: [0, 0, 0, 0] };
+  const relief = new Relief(pieces, [[0, 1]], new Map([[0, flat], [1, flat]]), new Set([0]));
+  const xs = (all: Float32Array, size: number) => Array.from(all).filter((_, i) => i % size === 0);
+  const { triangles, edges } = relief.reachable;
+  expect(Math.min(...xs(relief.triangles.subarray(0, triangles), CORNER))).toBe(100);
+  expect(Math.max(...xs(relief.triangles.subarray(triangles), CORNER))).toBe(100);
+  expect(Math.min(...xs(relief.edges.subarray(0, edges), 3))).toBe(100);
+  expect(Math.max(...xs(relief.edges.subarray(edges), 3))).toBe(100);
+});
