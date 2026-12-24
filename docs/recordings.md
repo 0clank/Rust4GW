@@ -302,7 +302,8 @@ choose which skill.
 
 Projectiles need a clear line of sight, 83 above the ground: attacks from afar, and the spells that the wiki lists as projectiles.
 Hills are in `world/ground.db`. Walls, bridges, rocks and other props are in `world/props.db`, as an estimate made of simple
-boxes. It has all maps. They are read from `Gw.dat` while the game is closed:
+boxes. Table `props` has one row for each box, with its position, scale and rotation, and comments that explain the columns.
+It has all maps. They are read from `Gw.dat` while the game is closed:
 
 ```bash
 cargo run -p mcp --release -- props "C:\Program Files (x86)\Guild Wars\Gw.dat"
