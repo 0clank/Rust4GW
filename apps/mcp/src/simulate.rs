@@ -36,6 +36,10 @@ const ENERGY_OF_PARTY: u32 = 70;
 const RANK_OF_FOE: u32 = 18;
 /// Rank of its primary attribute, if nobody knows it. Measured for the Divine Favor of one monk: Healing Burst gave those around its target 34 to 50 health on Panjiang Peninsula, and Orison of Healing mostly about 120.
 const PRIMARY_RANK_OF_FOE: u32 = 12;
+/// So many of a kind have to die in the recordings before a skill that none of them used counts as one they do not use. Of
+/// the 19 kinds with more in the database, 15 had shown everything that the wiki lists, apart from Turtle Shell, which is no
+/// skill to use. The others keep some to themselves, such as Frenzy.
+const WELL_KNOWN: u32 = 10;
 /// The usual speed of foes on patrol in the database.
 const PATROL_SPEED: f32 = 130.0;
 /// Rank of a title, such as Sunspear. Unknown, so it is the one with which recorded hits of Vampirism fit.
@@ -491,11 +495,17 @@ impl<'a> Loader<'a> {
         if let Some(profession) = profession {
             foe = foe.profession(profession);
         }
-        let used: BTreeSet<u32> = stats
+        let mut used: BTreeSet<u32> = stats
             .iter()
             .flat_map(|it| it.skills.keys())
             .copied()
             .collect();
+        let died: u32 = stats.iter().map(|it| it.died).sum();
+        if let Some(foe) = &known
+            && died < WELL_KNOWN
+        {
+            used.extend(self.unseen_skills(foe, level, &used)?);
+        }
         for id in used {
             // Spirits of foes use skills too, such as "Pain (attack)"
             if !skill_name(SkillId(id)).contains("(attack)")
@@ -506,6 +516,35 @@ impl<'a> Loader<'a> {
             }
         }
         Ok(foe.fighter(fighter))
+    }
+
+    /// The skills that the wiki gives a foe in hard mode and that no recording shows. A foe that was hardly met has them all
+    /// the same.
+    fn unseen_skills(
+        &mut self,
+        foe: &KnownKind,
+        level: u8,
+        seen: &BTreeSet<u32>,
+    ) -> Answer<Vec<u32>> {
+        let mut unseen = Vec::new();
+        for skill in world::skills_of_foe(self.home, foe.id)? {
+            let has = foe.skills.iter().any(|it| {
+                it.name.eq_ignore_ascii_case(&skill.name)
+                    && has_in_hard_mode(it.only.as_deref(), level)
+            });
+            // The game can have several with this name, and another one was seen
+            let mut names = seen.iter().map(|id| skill_name(SkillId(*id)));
+            let was_seen = names.any(|name| name.eq_ignore_ascii_case(&skill.name));
+            let id = skill.ids.first().or(skill.maybe_ids.first()).copied();
+            if let Some(id) = id
+                && has
+                && !was_seen
+            {
+                self.skills.entry(id).or_insert(skill);
+                unseen.push(id);
+            }
+        }
+        Ok(unseen)
     }
 
     /// Takes the points of its level off each hit, as Kappas do.
@@ -714,6 +753,31 @@ fn armor_of_foe(
     fighter
 }
 
+/// Whether a foe of this level always has a skill in hard mode, by the words of the wiki about when it has it.
+/// Skills only for a quest, a campaign or an event are left out.
+fn has_in_hard_mode(only: Option<&str>, level: u8) -> bool {
+    let Some(only) = only else {
+        return true;
+    };
+    let words = only.split(|it: char| !it.is_alphanumeric());
+    let mut levels = Vec::new();
+    for word in words.filter(|word| !word.is_empty()) {
+        match word.parse::<u8>() {
+            Ok(number) => levels.push(number),
+            Err(_) => {
+                let word = word.to_lowercase();
+                let plain = [
+                    "in", "hard", "mode", "elite", "level", "levels", "and", "only",
+                ];
+                if !plain.contains(&word.as_str()) {
+                    return false;
+                }
+            }
+        }
+    }
+    levels.is_empty() || levels.contains(&level)
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used)]
@@ -730,6 +794,46 @@ mod tests {
         let (_, heroes) = loader.party().unwrap();
         assert_eq!(heroes.len(), HEROES);
         assert!(loader.map(MapId(9_999)).is_err());
+    }
+
+    #[test]
+    fn a_foe_has_the_skills_of_the_wiki_that_fit_its_level_and_hard_mode() {
+        for only in [None, Some("hard mode"), Some("elite; hard mode")] {
+            assert!(has_in_hard_mode(only, 24), "{only:?}");
+        }
+        let of_levels = Some("levels 25, 28, and 30 only");
+        assert!(has_in_hard_mode(of_levels, 28));
+        assert!(!has_in_hard_mode(of_levels, 24));
+        for only in [
+            "during A Favor Returned",
+            "during hard mode Titan quests",
+            "Nightfall",
+        ] {
+            assert!(!has_in_hard_mode(Some(only), 24), "{only}");
+        }
+    }
+
+    #[test]
+    fn a_foe_gets_skills_that_no_recording_shows() {
+        let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut loader = Loader::new(&home).unwrap();
+        let claw = world::known_foes(&home, "Sensali Claw").unwrap().remove(0);
+        let names = |ids: Vec<u32>| -> BTreeSet<_> {
+            ids.into_iter().map(|id| skill_name(SkillId(id))).collect()
+        };
+        // https://wiki.guildwars.com/wiki/Sensali_Claw
+        let all = [
+            "Crippling Dagger",
+            "Desperate Strike",
+            "Fox Fangs",
+            "Locust's Fury",
+            "Repeating Strike",
+        ];
+        let unseen = loader.unseen_skills(&claw, 24, &BTreeSet::new()).unwrap();
+        assert_eq!(names(unseen.clone()), BTreeSet::from(all));
+        let seen = BTreeSet::from([unseen[0]]);
+        let left = loader.unseen_skills(&claw, 24, &seen).unwrap();
+        assert_eq!(left, unseen[1..]);
     }
 
     #[test]
