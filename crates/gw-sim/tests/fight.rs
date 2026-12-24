@@ -151,6 +151,30 @@ fn a_foe_uses_its_skill_on_the_party_only_with_enough_energy() {
     assert_eq!(damage_with(5), (0, true));
 }
 
+/// In recordings, foes with both ready used the one without a recharge 0.4 times for each time that they used the other one: 0.4 of
+/// 1.4 is 29%. Two that both have a recharge come equally often.
+#[test]
+fn foes_keep_skills_without_a_recharge_for_when_nothing_else_is_ready() {
+    let part_of_first = |recharge| {
+        let first_ones = (0..400).filter(|seed| {
+            let foe = Foe::at(900.0, 0.0)
+                .fighter(unarmed().energy(50))
+                .reach(1_000.0)
+                .skill(spell(1, fire(1)).recharge(recharge))
+                .skill(spell(2, fire(2)).recharge(LONG));
+            let scenario = Scenario::new(field().foe(foe)).player(mage([]));
+            let sim = scenario.seed(*seed).start();
+            wait(&sim, 5_000);
+            hurt(&sim, Who::Party).iter().find(|points| **points > 0.0) == Some(&1.0)
+        });
+        first_ones.count() as f32 / 400.0
+    };
+    let without = part_of_first(Duration::ZERO);
+    assert!((0.22..0.36).contains(&without), "{without}");
+    let with = part_of_first(ms(8_000));
+    assert!((0.43..0.57).contains(&with), "{with}");
+}
+
 #[test]
 fn an_interrupted_spell_does_nothing_and_has_to_recharge() {
     let slow = spell(1, fire(100)).activation(ms(3_000)).recharge(LONG);
