@@ -43,6 +43,8 @@ pub use sql::sql;
 pub const FOLDER: &str = "world";
 /// A foe first seen closer than this, some time after the player came, was not there before.
 const EDGE_OF_SIGHT: f32 = 4_500.0;
+/// Only spirits attack with skills of such names, as "Pain (attack)".
+const SPIRIT_ATTACK: &str = "(attack)";
 /// Milliseconds after the player came to a map in which the foes of the surroundings appear.
 const ARRIVING: u64 = 5_000;
 /// Shorter than this, a recording shows only the end of a stay.
@@ -266,6 +268,8 @@ struct Stay {
     all: BTreeSet<(u32, u32)>,
     spawns: Vec<FoeLog>,
     kinds: BTreeMap<u32, Kind>,
+    /// Models that are spirits of the foes. Older recordings have them as foes.
+    spirits: BTreeSet<u32>,
     ground: Option<Ground>,
 }
 
@@ -1005,6 +1009,7 @@ impl Stay {
             all: BTreeSet::new(),
             spawns: Vec::new(),
             kinds: BTreeMap::new(),
+            spirits: BTreeSet::new(),
             ground: None,
         }
     }
@@ -1019,6 +1024,10 @@ impl Stay {
             return false;
         };
         self.visit.hard = is_hard;
+        // A ritualist makes them in a fight, so they have no place on the map
+        self.kinds.retain(|model, _| !self.spirits.contains(model));
+        self.spawns
+            .retain(|foe| !self.spirits.contains(&foe.first.model));
         for kind in self.kinds.values_mut() {
             for numbers in &mut kind.stats {
                 numbers.hard = is_hard;
@@ -1187,6 +1196,12 @@ impl Stay {
         };
         let before = foe.used.insert(skill, t);
         let kind = foe.kind;
+        if name
+            .as_deref()
+            .is_some_and(|name| name.contains(SPIRIT_ATTACK))
+        {
+            self.spirits.insert(kind.0);
+        }
         let used = self.numbers(kind).skills.entry(skill).or_default();
         used.name = used.name.take().or(name);
         used.times += 1;
