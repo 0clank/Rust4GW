@@ -151,6 +151,9 @@ impl Game for Clockwork {
     fn walkable_mark(&self) -> Result<WalkableMark> {
         unused()
     }
+    fn closed_planes(&self) -> Result<Vec<u32>> {
+        unused()
+    }
     fn ask_heights(&self, _: &[(Position, u32)]) -> Result<()> {
         unused()
     }

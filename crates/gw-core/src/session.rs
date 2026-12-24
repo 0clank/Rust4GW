@@ -60,6 +60,7 @@ reads! {
     map_edges() -> Result<crate::MapEdges>;
     walkable() -> Result<crate::Walkable>;
     walkable_mark() -> Result<crate::WalkableMark>;
+    closed_planes() -> Result<Vec<u32>>;
     build(of: crate::Member) -> Result<crate::Build>;
     full_ranks(of: crate::Member) -> Result<Vec<(crate::AttributeId, u32)>>;
     party_limit(map: crate::MapId) -> Result<Option<u32>>;

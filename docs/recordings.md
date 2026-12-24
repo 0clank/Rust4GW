@@ -34,6 +34,7 @@ A file has one JSON object for each line. `t` is the time in milliseconds since 
 | `effect_at` | Something is shown at a place, such as where a skill for an area lands: `agent`, `x`, `y`, `p` level of the ground, `effect` (not the number of a skill) |
 | `dropped` | An item lies on the ground: `model`, `kind`, `rarity`, `quantity`, place, `owner`, `mods` |
 | `vanquish` | Foes that are dead and those left, when that changes. The game counts only foes that it has already met: `left` begins small and grows on the way |
+| `doors` | Levels of the ground that nobody can step on, such as closed doors: all of them, whenever that changes. No line means that none is closed |
 | `adrenaline` | Of the eight skills of a member of the party, when it changes |
 | `missed` | So many of these messages were lost |
 | `morale` | Death penalty or bonus of a member of the party |

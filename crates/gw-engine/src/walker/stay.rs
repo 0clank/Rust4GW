@@ -86,6 +86,7 @@ impl Walker {
         {
             return Ok(false);
         }
+        self.ground.look_at_doors(watch.session)?;
         let search = self.search_from(&view.me);
         self.fight(watch, search.as_ref())
     }

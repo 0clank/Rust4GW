@@ -347,3 +347,42 @@ fn a_foe_that_cannot_be_killed_is_given_up() {
     // Three minutes once, and not again
     assert!(session(&sim).now() < ms(220_000));
 }
+
+/// A wall with a gap at y = 500, and in it a door on a plane of its own.
+fn with_a_door(wall: &[&str; 9]) -> Ground {
+    let none = "...............";
+    Ground::drawn(wall)
+        .plane(&[".......#.......", none, none])
+        .joined((0, at(1_390.0, 500.0)), (1, at(1_410.0, 500.0)))
+        .joined((1, at(1_590.0, 500.0)), (0, at(1_610.0, 500.0)))
+}
+
+#[test]
+fn goes_around_a_closed_door_instead_of_running_into_it() {
+    let start = |ground: Ground| {
+        let map = Map::explorable(FIELD, at(500.0, 500.0)).ground(ground);
+        let sim = scenario(map).start();
+        let ended = go(&Play::new(), &sim, BEHIND, &GoOptions::default());
+        assert_eq!(ended, Ok(Ended::Done));
+        assert_eq!(blocked(&sim), 0);
+        session(&sim).now()
+    };
+    let (open, closed) = (start(with_a_door(&WALL)), start(with_a_door(&WALL).door(1)));
+    // 2000 straight on, and over 2700 around the wall
+    assert!(closed > open + ms(2_000), "{open:?} {closed:?}");
+}
+
+#[test]
+fn waits_at_a_closed_door_and_goes_through_once_it_opens() {
+    let mut wall = WALL;
+    wall[..3].fill(WALL[8]);
+    let ground = with_a_door(&wall).door(1);
+    let map = Map::explorable(FIELD, at(500.0, 500.0)).ground(ground);
+    let sim = scenario(map)
+        .at(ms(9_000), |world| world.open_door(1))
+        .start();
+    let ended = go(&Play::new(), &sim, BEHIND, &GoOptions::default());
+    assert_eq!(ended, Ok(Ended::Done));
+    assert!(is_near(&sim, BEHIND));
+    assert_eq!(blocked(&sim), 0);
+}

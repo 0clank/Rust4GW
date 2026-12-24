@@ -483,6 +483,23 @@ impl World {
         self.find_footing();
     }
 
+    /// Opens a [`Ground::door`] of the current map.
+    pub fn open_door(&mut self, plane: u32) {
+        self.set_door(plane, false);
+    }
+
+    /// Closes the plane of a door. Who stands on it can still leave it.
+    pub fn close_door(&mut self, plane: u32) {
+        self.set_door(plane, true);
+    }
+
+    fn set_door(&mut self, plane: u32, is_closed: bool) {
+        let map = self.maps.get_mut(self.place);
+        if let Some(ground) = map.and_then(|map| map.ground.as_mut()) {
+            ground.set_closed(plane, is_closed);
+        }
+    }
+
     /// A foe that was not there before, as in an ambush.
     pub fn add_foe(&mut self, foe: Foe) {
         if self.map.loaded {

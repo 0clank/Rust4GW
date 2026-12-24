@@ -1,5 +1,7 @@
 //! The trapezoids of the walkable ground, and how one leads to another.
 
+use std::collections::BTreeSet;
+
 use gw_core::{Trapezoid, Walkable};
 
 /// Trapezoids further out than this are nonsense.
@@ -109,6 +111,8 @@ pub(super) struct Pieces {
     /// In the order of [`Walkable::trapezoids`].
     list: Vec<Option<Piece>>,
     links: Vec<Vec<usize>>,
+    /// Planes with a closed door: one can leave them, but not enter them.
+    pub closed: BTreeSet<u32>,
 }
 
 impl Pieces {
@@ -125,6 +129,7 @@ impl Pieces {
         Self {
             list: walkable.trapezoids.iter().map(Piece::new).collect(),
             links,
+            closed: BTreeSet::new(),
         }
     }
 
@@ -154,6 +159,9 @@ impl Pieces {
                 let Some(other) = self.get(link) else {
                     continue;
                 };
+                if other.plane != piece.plane && self.closed.contains(&other.plane) {
+                    continue;
+                }
                 let shared = bounds.overlap(other.bounds());
                 let is_shared =
                     shared.left <= shared.right + 1.0 && shared.low <= shared.high + 1.0;
