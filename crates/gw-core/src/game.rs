@@ -87,6 +87,9 @@ pub trait Game: Send {
     /// Another one means that the walkable ground has changed: another map, or a door that opened.
     fn walkable_mark(&self) -> Result<WalkableMark>;
 
+    /// Planes of the walkable ground that nobody can step on just now, such as the one in a closed door. In order.
+    fn closed_planes(&self) -> Result<Vec<u32>>;
+
     /// Asks how high the ground is at some points, each on its plane: at most [`crate::MOST_HEIGHTS`]. For recording. The answer
     /// comes a moment later, see [`Game::heights`], and not at all if a map loads meanwhile.
     fn ask_heights(&self, points: &[(Position, u32)]) -> Result<()>;

@@ -455,6 +455,10 @@ impl<M: CodeMemory> Game for GameClient<M> {
         self.read_walkable_mark()
     }
 
+    fn closed_planes(&self) -> Result<Vec<u32>> {
+        self.read_closed_planes()
+    }
+
     fn ask_heights(&self, points: &[(Position, u32)]) -> Result<()> {
         // There the game has no ground to ask for
         self.check_loaded()?;

@@ -19,6 +19,10 @@ const MAX_PROPS: usize = 100_000;
 // Utils-Pathing.au3: PathingReadMap
 const PLANES: [u32; 6] = [0, 0x18, 0x14, 0x74, 0, 0x18];
 const PLANE_COUNT: [u32; 6] = [0, 0x18, 0x14, 0x74, 0, 0x20];
+/// From the base pointer to the list with a number for each plane, and to its length.
+// GWToolbox++, GWCA/Context/MapContext.h: PathContext
+const PLANE_STATES: [u32; 5] = [0, 0x18, 0x14, 0x74, 0x4];
+const PLANE_STATE_COUNT: [u32; 5] = [0, 0x18, 0x14, 0x74, 0xC];
 /// From the base pointer to the list of the things that stand on the map, and to their number.
 // Utils-Pathing.au3: PathingReadExits
 const PROPS: [u32; 5] = [0, 0x18, 0x14, 0x7C, 0x194];
@@ -38,6 +42,10 @@ type Prop = [u32; 22];
 /// Flag of a portal that is not for walking.
 const PORTAL_CLOSED: u32 = 0x4;
 
+/// Bit of a plane that nobody can step on just now.
+// GWToolbox++, Pathing.cpp: FindReachableTrapezoids
+const PLANE_CLOSED: u32 = 0x1;
+
 /// Files of the models of travel portals.
 // Utils-Pathing.au3: PATHING_TRAVEL_PORTAL_MODELS
 const TRAVEL_PORTALS: [u32; 8] = [
@@ -55,6 +63,26 @@ impl<M: Memory> GameClient<M> {
             mark.extend([plane[5], plane[6], plane[15], plane[16]]);
         }
         Ok(WalkableMark(mark))
+    }
+
+    // GWToolbox++, Pathing.cpp: CopyBlockedPlanes. The original does not know closed doors
+    pub(crate) fn read_closed_planes(&self) -> Result<Vec<u32>> {
+        self.check_loaded()?;
+        let nothing = unreadable("the closed doors");
+        let count = self.read_chain(&PLANE_STATE_COUNT).map_err(&nothing)? as usize;
+        if count > MAX_PLANES {
+            return Err(Error::Unreadable(format!(
+                "the closed doors: {count} planes"
+            )));
+        }
+        if count == 0 {
+            return Ok(Vec::new());
+        }
+        let states = self.read_chain(&PLANE_STATES);
+        let states = states.and_then(|list| self.read_list::<1>(list, count));
+        let states = (0..).zip(states.map_err(&nothing)?);
+        let closed = states.filter(|(_, [state])| state & PLANE_CLOSED != 0);
+        Ok(closed.map(|(plane, _)| plane).collect())
     }
 
     // Utils-Pathing.au3: PathingReadMap and PathingReadExits
@@ -391,7 +419,7 @@ mod tests {
     fn game() -> FakeGame {
         let game = FakeGame::new();
         game.add(MAP_CONTEXT, &[0; 0x80]);
-        game.add(PATH_CONTEXT, &bytes(&[STATIC_DATA]));
+        game.add(PATH_CONTEXT, &bytes(&[STATIC_DATA, 0, 0xEEEE, 0]));
         game.add(STATIC_DATA, &[0; 0x24]);
         game.set(FakeGame::GAME_CONTEXT + 0x14, MAP_CONTEXT);
         game.set(MAP_CONTEXT + 0x74, PATH_CONTEXT);
@@ -536,6 +564,28 @@ mod tests {
         game.set(FakeGame::INSTANCE_INFO + 4, 2);
         assert_eq!(game.client().walkable(), Err(Error::NotLoaded));
         assert_eq!(game.client().walkable_mark(), Err(Error::NotLoaded));
+    }
+
+    #[test]
+    fn a_plane_is_closed_while_its_first_bit_is_set() {
+        const STATES: u32 = 0x27_0000;
+        let game = game();
+        let closed = || game.client().closed_planes();
+        assert_eq!(closed(), Ok(vec![]));
+        game.add(STATES, &bytes(&[0, 1, 2, 3]));
+        game.set(PATH_CONTEXT + 4, STATES);
+        game.set(PATH_CONTEXT + 0xC, 4);
+        assert_eq!(closed(), Ok(vec![1, 3]));
+        game.set(STATES + 4, 0);
+        assert_eq!(closed(), Ok(vec![3]));
+        // No such number of planes, and a list that is not there
+        game.set(PATH_CONTEXT + 0xC, 513);
+        assert!(closed().unwrap_err().is_passing());
+        game.set(PATH_CONTEXT + 0xC, 4);
+        game.set(PATH_CONTEXT + 4, 0);
+        assert!(closed().unwrap_err().is_passing());
+        game.set(FakeGame::INSTANCE_INFO + 4, 2);
+        assert_eq!(closed(), Err(Error::NotLoaded));
     }
 
     /// Things on the map by the name of their model: each thing is at (its number, 5).
