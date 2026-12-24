@@ -89,8 +89,9 @@ test("ground out of reach comes last, so that it can be left out", () => {
   const relief = new Relief(pieces, [[0, 1]], new Map([[0, flat], [1, flat]]), new Set([0]));
   const xs = (all: Float32Array, size: number) => Array.from(all).filter((_, i) => i % size === 0);
   const { triangles, edges } = relief.reachable;
-  expect(Math.min(...xs(relief.triangles.subarray(0, triangles), CORNER))).toBe(100);
-  expect(Math.max(...xs(relief.triangles.subarray(triangles), CORNER))).toBe(100);
+  // The strip along the edge reaches 35 over it
+  expect(Math.min(...xs(relief.triangles.subarray(0, triangles), CORNER))).toBe(65);
+  expect(Math.max(...xs(relief.triangles.subarray(triangles), CORNER))).toBe(135);
   expect(Math.min(...xs(relief.edges.subarray(0, edges), 3))).toBe(100);
   expect(Math.max(...xs(relief.edges.subarray(edges), 3))).toBe(100);
 });

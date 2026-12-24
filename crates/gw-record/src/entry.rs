@@ -199,6 +199,11 @@ pub enum What {
         killed: u32,
         left: u32,
     },
+    /// The planes of the ground that nobody can step on, such as closed doors: all of them, whenever that changes. Without this
+    /// line, none is closed.
+    Doors {
+        closed: Vec<u32>,
+    },
     /// Adrenaline of the eight skills of somebody of the party, as the game counts it.
     Adrenaline {
         member: usize,

@@ -33,7 +33,8 @@ impl WalkMap {
         let mut reads = 1;
         loop {
             let (walkable, mark) = read_when_stable(session)?;
-            let map = Self::new(&walkable);
+            let mut map = Self::new(&walkable);
+            map.look_at_doors(session)?;
             let is_same = match session.walkable_mark() {
                 Ok(now) => now == mark,
                 Err(error) if error.is_passing() => false,
@@ -55,6 +56,20 @@ impl WalkMap {
                 map.closed_exits().len()
             ));
             return Ok((map, mark));
+        }
+    }
+
+    /// Learns which doors are closed right now. Without an answer from the game, those closed before stay closed.
+    pub fn look_at_doors(&mut self, session: &Session) -> Result<()> {
+        match session.closed_planes() {
+            Ok(planes) => {
+                if self.set_closed_planes(&planes) {
+                    session.debug(format!("Closed doors are on the planes {planes:?}"));
+                }
+                Ok(())
+            }
+            Err(error) if error.is_passing() => Ok(()),
+            Err(error) => Err(error),
         }
     }
 }

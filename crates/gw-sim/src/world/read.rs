@@ -166,6 +166,10 @@ impl World {
         Ok(WalkableMark(vec![self.place as u32, self.ground_changes]))
     }
 
+    pub(crate) fn read_closed_planes(&self) -> Result<Vec<u32>> {
+        Ok(self.map_with_ground()?.1.closed().collect())
+    }
+
     /// Each plane lies 100 over the one before and rises by 1 for each 10 to the east.
     pub(crate) fn note_heights(&mut self, points: &[(gw_core::Position, u32)]) -> Result<()> {
         self.map_with_ground()?;

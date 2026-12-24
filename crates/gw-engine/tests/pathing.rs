@@ -404,3 +404,68 @@ fn a_map_without_ground_is_an_error_and_stop_ends_the_wait() {
     let stopped = on(Ground::drawn(&["#"])).at(ms(1_000), move |_| control.stop());
     assert_eq!(read(&play, stopped), Err(Error::Stopped));
 }
+
+/// Two rooms with a door between them on a plane of its own, only 40 deep so that it has no center of a square.
+fn rooms_with_a_door() -> Ground {
+    let edge = |y| Edge {
+        y,
+        left: 200.0,
+        right: 400.0,
+    };
+    let room = |plane, bottom, top| Trapezoid {
+        plane,
+        top: Edge {
+            y: top,
+            left: 0.0,
+            right: 600.0,
+        },
+        bottom: Edge {
+            y: bottom,
+            left: 0.0,
+            right: 600.0,
+        },
+    };
+    let door = Trapezoid {
+        plane: 1,
+        top: edge(640.0),
+        bottom: edge(600.0),
+    };
+    Ground::drawn(&[])
+        .trapezoid(room(0, 0.0, 600.0))
+        .trapezoid(door)
+        .trapezoid(room(0, 640.0, 1_240.0))
+        .joined((0, at(300.0, 590.0)), (1, at(300.0, 610.0)))
+        .joined((1, at(300.0, 630.0)), (0, at(300.0, 650.0)))
+}
+
+#[test]
+fn no_way_leads_through_a_door_while_it_is_closed() {
+    let mut map = map(&rooms_with_a_door());
+    let (below, above) = (at(300.0, 100.0), at(300.0, 1_100.0));
+    let open = steps(&map, below, above);
+    assert!(open.is_some());
+    assert!(map.set_closed_planes(&[1]));
+    assert_eq!(steps(&map, below, above), None);
+    assert_eq!(steps(&map, above, below), None);
+    // The room itself is as open as before
+    assert_eq!(steps(&map, below, at(500.0, 500.0)), Some(3));
+    assert!(!map.set_closed_planes(&[1]));
+    // Another door, and this one open again
+    assert!(map.set_closed_planes(&[7]));
+    assert_eq!(steps(&map, below, above), open);
+}
+
+#[test]
+fn who_stands_in_a_door_that_closes_can_still_leave_it() {
+    let ground = Ground::drawn(&["###", "...", "###"])
+        .plane(&["...", ".#.", "..."])
+        .joined((0, at(300.0, 190.0)), (1, at(300.0, 210.0)))
+        .joined((1, at(300.0, 390.0)), (0, at(300.0, 410.0)));
+    let mut map = map(&ground);
+    map.set_closed_planes(&[1]);
+    let door = cell(&map, 300.0, 300.0, 1);
+    let search = map.search_from(door);
+    assert!(search.is_reached(cell(&map, 300.0, 100.0, 0)));
+    let search = map.search_from(cell(&map, 300.0, 100.0, 0));
+    assert!(!search.is_reached(door));
+}

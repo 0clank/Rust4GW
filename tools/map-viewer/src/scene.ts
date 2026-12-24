@@ -22,11 +22,11 @@ const GROUND = [
   void main() { gl_Position = place(at, 0.0); seen = look; }`,
   `#version 300 es
   precision mediump float;
-  uniform vec3 ground, upper, beyond;
+  uniform vec3 ground, upper, beyond, edge;
   in vec2 seen;
   out vec4 color;
   void main() {
-    vec3 own = seen.y < 0.5 ? ground : seen.y < 1.5 ? upper : beyond;
+    vec3 own = seen.y < 0.5 ? ground : seen.y < 1.5 ? upper : seen.y < 2.5 ? beyond : edge;
     color = vec4(min(vec3(1.0), own * seen.x), 1.0);
   }`,
 ];

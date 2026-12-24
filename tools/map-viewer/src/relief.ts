@@ -11,13 +11,16 @@ export interface Heights {
 /** Numbers for each corner of a triangle: x, y, z, how light it is, and which ground it is on: see `Ground`. */
 export const CORNER = 5;
 
-/** The main level, one above or below it, and what cannot be reached. */
-const enum Ground { Main, Upper, Beyond }
+/** The main level, one above or below it, what cannot be reached, and the edge of all of them. */
+const enum Ground { Main, Upper, Beyond, Edge }
 
 /** So deep the sides under the edge of the ground go. */
 const DEPTH = 120;
 /** Pieces beside each other have their points at other places, so tiny gaps stay between them. This much under each piece hides them. */
 const HEM = 20;
+/** The edge of the ground is a strip as wide as this on both sides of the wall, a little above the ground. */
+const RIM = 35;
+const RIM_HEIGHT = 6;
 /** Slopes are lit as if they were this much steeper, so that gentle ones can be seen too. */
 const STEEPER = 2;
 /** Pieces are looked up by squares of this size. */
@@ -107,6 +110,12 @@ export class Relief {
     };
     // Sides to the north and south are a little lighter than those to the east and west
     const light = 0.45 + (0.15 * Math.abs(wall.x2 - wall.x1)) / Math.max(1, length);
+    const [sx, sy] = [(-(wall.y2 - wall.y1) / Math.max(1, length)) * RIM, ((wall.x2 - wall.x1) / Math.max(1, length)) * RIM];
+    // Beside the ground it is as high as at the wall
+    const rim = ([x, y, z]: readonly [number, number, number], side: number) => {
+      const [rx, ry] = [x + sx * side, y + sy * side];
+      return [rx, ry, Math.max(z, this.heightAt(rx, ry, wall.plane) ?? z) + RIM_HEIGHT] as const;
+    };
     let [ax, ay, az] = at(0);
     for (let step = 1; step <= steps; step++) {
       const [bx, by, bz] = at(step);
@@ -118,6 +127,10 @@ export class Relief {
       corner(bx, by, bz - DEPTH);
       corner(ax, ay, az - DEPTH);
       edges.push(ax, ay, az, bx, by, bz);
+      const [a, b] = [[ax, ay, az] as const, [bx, by, bz] as const];
+      const [a1, a2, b1, b2] = [rim(a, -1), rim(a, 1), rim(b, -1), rim(b, 1)];
+      const [am, bm] = [rim(a, 0), rim(b, 0)];
+      for (const [x, y, z] of [a1, b1, am, b1, bm, am, am, bm, a2, bm, b2, a2]) triangles.push(x, y, z, 1, Ground.Edge);
       [ax, ay, az] = [bx, by, bz];
     }
   }

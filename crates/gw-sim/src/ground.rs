@@ -1,5 +1,7 @@
 //! Walkable ground with walls, bridges and gaps.
 
+use std::collections::BTreeSet;
+
 use gw_core::{Edge, Position, Trapezoid, Walkable};
 
 /// How far beside a trapezoid still counts as on it, for rounding.
@@ -31,6 +33,7 @@ const ROUNDING: f32 = 0.01;
 pub struct Ground {
     walkable: Walkable,
     planes: u32,
+    closed: BTreeSet<u32>,
 }
 
 impl Ground {
@@ -46,6 +49,7 @@ impl Ground {
                 ..Walkable::default()
             },
             planes: 0,
+            closed: BTreeSet::new(),
         };
         empty.plane(lines)
     }
@@ -105,6 +109,24 @@ impl Ground {
         self
     }
 
+    /// Nobody can step on this plane until [`crate::World::open_door`]: it is a closed door.
+    pub fn door(mut self, plane: u32) -> Self {
+        self.set_closed(plane, true);
+        self
+    }
+
+    pub(crate) fn set_closed(&mut self, plane: u32, is_closed: bool) {
+        if is_closed {
+            self.closed.insert(plane);
+        } else {
+            self.closed.remove(&plane);
+        }
+    }
+
+    pub(crate) fn closed(&self) -> impl Iterator<Item = u32> {
+        self.closed.iter().copied()
+    }
+
     /// A part of it cannot be read, as while a map loads.
     pub fn incomplete(mut self) -> Self {
         self.walkable.complete = false;
@@ -144,12 +166,16 @@ impl Ground {
     }
 
     fn linked(&self, to: usize) -> impl Iterator<Item = usize> {
-        self.walkable.links.iter().filter_map(move |&(a, b)| {
+        let links = self.walkable.links.iter().filter_map(move |&(a, b)| {
             if a == to {
                 Some(b)
             } else {
                 (b == to).then_some(a)
             }
+        });
+        links.filter(move |&place| {
+            let plane = self.plane_of(place);
+            plane == self.plane_of(to) || !self.closed.contains(&plane)
         })
     }
 }
