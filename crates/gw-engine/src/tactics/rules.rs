@@ -40,7 +40,7 @@ pub enum Kind {
     /// Binding rituals and nature rituals.
     Spirit,
     WeaponSpell,
-    /// The player holds something then, and cannot attack until it is dropped.
+    /// The player holds something then, and cannot attack until it is dropped. Only one can be held at a time.
     ItemSpell,
     /// Done by the pet, so nothing that happens to the player's weapon matters.
     PetAttack,
@@ -57,7 +57,22 @@ impl Kind {
     pub fn is_only_one(self) -> bool {
         matches!(
             self,
-            Self::Stance | Self::Preparation | Self::Glyph | Self::Form
+            Self::Stance | Self::Preparation | Self::Glyph | Self::Form | Self::ItemSpell
+        )
+    }
+
+    /// What an interrupt for spells and chants stops.
+    pub fn is_spell(self) -> bool {
+        matches!(
+            self,
+            Self::Spell
+                | Self::Hex
+                | Self::Enchantment
+                | Self::Chant
+                | Self::Ward
+                | Self::Well
+                | Self::WeaponSpell
+                | Self::ItemSpell
         )
     }
 
@@ -169,6 +184,10 @@ states! {
     Moving "moving"
     /// Uses a skill.
     Casting "casting"
+    /// Uses a spell or a chant. Skills without a rule, such as those of monsters, count as spells.
+    CastingSpell "casting_spell"
+    /// Strikes or shoots with its weapon, so its target is in reach.
+    Attacking "attacking"
     /// Only seen on the player.
     Blind "blind"
     /// Only seen on the player.
@@ -445,6 +464,9 @@ pub struct SkillRule {
     /// It makes spirits, and is not used again while they stand. Left out: yes for rituals.
     #[serde(default)]
     makes_spirits: Option<bool>,
+    /// How far the spirits that it makes reach. Left out: as far as a spell. Those further away from the foe are of no use.
+    #[serde(default, deserialize_with = "distance")]
+    pub spirit_reach: Option<f32>,
     /// It is held back as long as a skill that needs the combo point which is there now is ready within so many seconds.
     #[serde(default)]
     pub waits_for_combo: f32,
@@ -491,6 +513,7 @@ impl SkillRule {
             again_after: 0.0,
             spreads: None,
             makes_spirits: None,
+            spirit_reach: None,
             waits_for_combo: 0.0,
             free_with: Vec::new(),
             note: None,
@@ -571,14 +594,21 @@ impl SkillRule {
         {
             return false;
         }
-        let needs = &self.requires;
+        let mut needs = std::iter::once(&self.requires).chain(&self.requires_any);
         match self.aim() {
             Aim::DeadAlly => true,
-            Aim::Ally | Aim::OtherAlly | Aim::FrontAlly => {
+            Aim::Ally | Aim::OtherAlly | Aim::FrontAlly => needs.any(|needs| {
                 let is_harm = |state: &State| state.is_harm();
                 needs.target_health_below.is_some() || needs.target.iter().any(is_harm)
+            }),
+            Aim::Myself => {
+                let are_hurt = |allies: Allies| {
+                    allies.health_below.is_some() || allies.is.is_some_and(State::is_harm)
+                };
+                needs.any(|needs| {
+                    needs.self_health_below.is_some() || needs.allies.is_some_and(are_hurt)
+                })
             }
-            Aim::Myself => needs.self_health_below.is_some() || needs.allies.is_some(),
             Aim::Foe | Aim::AnyFoe | Aim::MostGroupedFoe => false,
         }
     }

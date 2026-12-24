@@ -121,7 +121,7 @@
 		"Icy Shackles": {"type": "hex", "priority": 58, "requires": {"target": "moving"}, "again_after": 8},
 		"Maelstrom": {"type": "spell", "target": "most_grouped_foe", "priority": 66, "prefer_when": {"foes_near_target": 2, "target": "caster"}, "prefer_by": 10},
 		"Mind Freeze": {"type": "hex", "priority": 62},
-		"Mirror of Ice": {"type": "hex", "target": "most_grouped_foe", "priority": 66, "prefer_when": {"foes_near_target": 2}, "prefer_by": 10},
+		"Mirror of Ice": {"type": "hex", "target": "front_ally", "priority": 66, "requires": {"foes_near_target": 1}, "prefer_when": {"foes_near_target": 2}, "prefer_by": 10},
 		"Rust": {"type": "hex", "target": "most_grouped_foe", "priority": 50, "again_after": 17, "prefer_when": {"foes_near_target": 2}, "prefer_by": 10},
 		"Shard Storm": {"type": "hex", "priority": 54},
 		"Shatterstone": {"type": "hex", "priority": 64},

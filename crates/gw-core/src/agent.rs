@@ -164,6 +164,8 @@ impl Agent {
     pub const TYPES_SPIRIT: [u32; 2] = [0x44000, 0x4C000];
     // Utils-Agents.au3: GetIsKnocked
     pub const STATE_KNOCKED_DOWN: u32 = 0x450;
+    // Utils-Agents.au3: GetIsAttacking
+    pub const STATES_ATTACKING: [u32; 3] = [0x60, 0x440, 0x460];
     // GWA2.au3: IsCasting
     pub const STATES_CASTING: [u32; 2] = [0x41, 0x245];
 
@@ -238,6 +240,11 @@ impl Agent {
 
     pub fn is_knocked_down(&self) -> bool {
         self.model_state == Self::STATE_KNOCKED_DOWN
+    }
+
+    /// It strikes or shoots with its weapon, so its target is in reach. Not while it walks up to it.
+    pub fn is_attacking(&self) -> bool {
+        Self::STATES_ATTACKING.contains(&self.model_state)
     }
 
     pub fn is_casting(&self) -> bool {

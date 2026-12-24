@@ -1145,3 +1145,158 @@ fn auto_vanquish_heals_and_revives_after_its_fights() {
     assert!(times(&sim, ORISON) > 0);
     assert!(was_revived(&sim, dead));
 }
+
+/// Times that the player uses a stance on itself, with one foe so far away.
+fn uses_on_itself(rule: Value, foe: Foe, change: fn(&mut World)) -> usize {
+    let eye = SimSkill::new(CRITICAL_EYE, Effect::Nothing).activation(ms(0));
+    let sim = scenario(field().foe(foe))
+        .player(
+            Character::new()
+                .energy(1_000)
+                .reach(range::LONGBOW)
+                .skill(eye),
+        )
+        .start();
+    sim.world(change);
+    fight_for(&sim, &by(json!({"Critical Eye": rule})), 2);
+    times(&sim, CRITICAL_EYE)
+}
+
+#[test]
+fn what_a_skill_for_the_player_needs_of_its_target_is_about_the_foe() {
+    let farther =
+        json!({"type": "skill", "target": "self", "requires": {"target_farther_than": 100}});
+    assert!(uses_on_itself(farther, dummy(1_000.0), |_| {}) > 0);
+    let poisoned = json!({"type": "skill", "target": "self", "forbids": {"target": "poisoned"}});
+    let poison = |world: &mut World| {
+        let foe = world.foes()[0].id;
+        world.change(foe, |foe| foe.effects = Agent::EFFECT_POISONED);
+    };
+    assert_eq!(uses_on_itself(poisoned.clone(), dummy(100.0), poison), 0);
+    assert!(uses_on_itself(poisoned, dummy(100.0), |_| {}) > 0);
+}
+
+#[test]
+fn whoever_shoots_from_afar_counts_as_attacking() {
+    let rule = json!({
+        "type": "skill", "target": "self", "requires_any": [{"foes_near_self": 1}, {"self": "attacking"}],
+    });
+    // In reach of a bow
+    let foe = || dummy(1_000.0);
+    assert_eq!(uses_on_itself(rule.clone(), foe(), |_| {}), 0);
+    let shoots = |world: &mut World| {
+        let me = world.player().unwrap().id;
+        // Utils-Agents.au3: GetIsAttacking
+        world.change(me, |me| me.model_state = 0x460);
+    };
+    assert!(uses_on_itself(rule, foe(), shoots) > 0);
+}
+
+#[test]
+fn an_interrupt_for_spells_is_kept_from_other_skills() {
+    let interrupts = |used_by_foe: u32| {
+        let dagger = SimSkill::damage(DISRUPTING_DAGGER, 5).activation(ms(250));
+        let sim = scenario(field().foe(dummy(300.0)))
+            .player(Character::new().energy(1_000).skill(dagger))
+            .start();
+        sim.world(|world| {
+            let foe = world.foes()[0].id;
+            world.change(foe, |foe| foe.skill = Some(SkillId(used_by_foe)));
+        });
+        let rules = json!({
+            "Disrupting Dagger": {"type": "spell", "requires": {"target": "casting_spell"}},
+            "Smite": {"type": "spell"},
+            "Healing Signet": {"type": "signet", "target": "self"},
+        });
+        fight_for(&sim, &by(rules), 2);
+        times(&sim, DISRUPTING_DAGGER) > 0
+    };
+    assert!(interrupts(SMITE));
+    assert!(!interrupts(HEALING_SIGNET));
+    // Nothing is known about it, so it may be a spell
+    assert!(interrupts(RESURRECTION_SIGNET));
+}
+
+#[test]
+fn a_lasting_hex_goes_to_a_foe_that_lives_long_enough() {
+    let first_target_is_dying = |again_after: u32, is_boss: bool| {
+        let bond = SimSkill::damage(PAINFUL_BOND, 0);
+        let sim = scenario(field().foe(dummy(300.0)).foe(dummy(500.0)))
+            .player(Character::new().energy(1_000).damage(0).skill(bond))
+            .start();
+        let dying = sim.world(|world| world.foes()[0].id);
+        set_health(&sim, dying, 0.2);
+        if is_boss {
+            sim.world(|world| world.change(dying, |foe| foe.type_map |= Agent::TYPE_BOSS));
+        }
+        let rule = json!({"type": "hex", "again_after": again_after});
+        fight_for(&sim, &by(json!({"Painful Bond": rule})), 3);
+        used_on(&sim)[0].1 == dying
+    };
+    assert!(!first_target_is_dying(20, false));
+    assert!(first_target_is_dying(3, false));
+    // A boss has enough left
+    assert!(first_target_is_dying(20, true));
+}
+
+#[test]
+fn a_weapon_spell_does_not_end_another_one() {
+    const NIGHTMARE_WEAPON: u32 = 795;
+    let quick = |id: u32| heal(id, 0).recharge(ms(500));
+    let healer = Character::new()
+        .skill(quick(SPLINTER_WEAPON))
+        .skill(quick(NIGHTMARE_WEAPON));
+    let sim = party_of(healer, dummy(300.0));
+    let rule = json!({"type": "weapon_spell", "again_after": 60});
+    let rules = json!({"Splinter Weapon": rule, "Nightmare Weapon": rule});
+    fight_for(&sim, &by(rules), 20);
+    let mut allies: Vec<_> = used_on(&sim).into_iter().map(|(_, ally)| ally).collect();
+    allies.sort();
+    let all = allies.len();
+    allies.dedup();
+    assert_eq!((all, allies.len()), (3, 3));
+}
+
+#[test]
+fn spirits_that_reach_far_are_of_use_from_afar() {
+    let rules = with(
+        calling(),
+        "Bloodsong",
+        json!({"type": "spirit", "priority": 70, "spirit_reach": "spirit"}),
+    );
+    let used = fight_with_spirit_against(dummy(300.0), &rules, |world, spirit| {
+        world.put(spirit, at(-2_000.0, 0.0));
+    });
+    assert_eq!(used, [BLOODSONG]);
+}
+
+#[test]
+fn a_stance_that_saves_the_player_ends_another_one() {
+    const FRENZY: u32 = 346;
+    const SHIELD_STANCE: u32 = 378;
+    let stance = |id: u32| {
+        SimSkill::new(id, Effect::Nothing)
+            .activation(ms(0))
+            .recharge(ms(1_000))
+            .lasts(ms(60_000))
+    };
+    let used_at = |health: f32| {
+        let player = Character::new().energy(1_000).health(1_000);
+        let player = player.skill(stance(FRENZY)).skill(stance(SHIELD_STANCE));
+        let sim = scenario(field().foe(dummy(100.0))).player(player).start();
+        let me = common::player(&sim).id;
+        sim.world(|world| {
+            world.after(ms(2_000), move |world| {
+                world.set_health(me, health);
+            })
+        });
+        let rules = json!({
+            "Frenzy": {"type": "stance", "priority": 70},
+            "Shield Stance": {"type": "stance", "priority": 60, "requires": {"self_health_below": 0.6}},
+        });
+        fight_for(&sim, &by(rules), 5);
+        used(&sim)
+    };
+    assert_eq!(used_at(1.0), [FRENZY]);
+    assert_eq!(used_at(0.4)[..2], [FRENZY, SHIELD_STANCE]);
+}

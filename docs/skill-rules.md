@@ -76,7 +76,7 @@ A mistake is shown in the log at the start of a bot. It only leaves out the rule
 
 | Field | Meaning | Left out |
 |---|---|---|
-| `type` | `lead`, `off_hand`, `dual`, `attack`, `spell`, `hex`, `enchantment`, `stance`, `signet`, `shout`, `chant`, `echo`, `preparation`, `glyph`, `form`, `trap`, `ward`, `well`, `spirit` (rituals), `weapon_spell`, `item_spell`, `pet_attack`, `skill`. Only one stance, preparation, glyph and form is active at a time | needed |
+| `type` | `lead`, `off_hand`, `dual`, `attack`, `spell`, `hex`, `enchantment`, `stance`, `signet`, `shout`, `chant`, `echo`, `preparation`, `glyph`, `form`, `trap`, `ward`, `well`, `spirit` (rituals), `weapon_spell`, `item_spell`, `pet_attack`, `skill`. Only one stance, preparation, glyph, form and item spell is active at a time, but one that needs a `self_health_below` ends one that does not | needed |
 | `use` | `false`: never used by the engine | `true` |
 | `target` | `foe` (the one attacked), `any_foe` (the one attacked, or else the nearest that fits), `most_grouped_foe`, `self`, `ally` (lowest health), `other_ally`, `front_ally` (closest to the foe), `dead_ally` | `self` for what stays on or around the player, `front_ally` for weapon spells, otherwise `foe` |
 | `priority` | The highest one is used. If equal: the one not used for longest | from `types`, or 50 |
@@ -91,6 +91,7 @@ A mistake is shown in the log at the start of a bot. It only leaves out the rule
 | `again_after` | Not used again on the same target for so many seconds | 0, for spirits 25 |
 | `spreads` | It reaches foes this close to the target too, so `again_after` counts for them as well: a number or a name such as `nearby` | only the target |
 | `makes_spirits` | It makes spirits, and is not used again while they stand: see below | `true` for `spirit` |
+| `spirit_reach` | How far its spirits help or attack: a number or a name such as `spirit`. Those further away from the foe are called or made again | 1240 |
 | `waits_for_combo` | Seconds. It is held back if a skill that needs the combo point on the foe is ready within that time | 0 |
 | `free_with` | Costs no energy while these effects are on the player | |
 | `note` | For you | |
@@ -100,7 +101,7 @@ A mistake is shown in the log at the start of a bot. It only leaves out the rule
 | Condition | Meaning |
 |---|---|
 | `combo` | The combo point on the target: `none`, `lead`, `off_hand`, `dual`, or a list of them |
-| `self`, `target` | One state or a list. For both: `enchanted`, `hexed`, `conditioned`, `bleeding`, `poisoned`, `deep_wound`, `knocked_down`, `moving`, `casting` |
+| `self`, `target` | One state or a list. For both: `enchanted`, `hexed`, `conditioned`, `bleeding`, `poisoned`, `deep_wound`, `knocked_down`, `moving`, `casting`, `casting_spell` (a spell or a chant, for interrupts that stop nothing else), `attacking` (strikes or shoots, so also from afar) |
 | | Only `self`: `blind`, `crippled`, `dazed`, `weakness`, `burning`, `disease`, `holding` (the ashes of an item spell) |
 | | Only `target`: `boss`, `blocking`, `caster` and `martial` (by its first profession) |
 | `self_has` | Effects of these skills are on the player |
@@ -113,6 +114,9 @@ A mistake is shown in the log at the start of a bot. It only leaves out the rule
 | `own_spirits` | At least `count` of the spirits that the player has made: `health_below`, and `out_of_reach: true` for those more than 1240 away from the foe, while the player is closer and not next to them |
 | `foes_near_corpse` | At least so many foes are nearby the corpse that is the nearest one to the target. For what explodes there |
 | `corpses_near`, `spirits_near` | At least so many are in earshot. Pets count as spirits, because the game has them on the same side |
+
+For a skill whose target is `self`, everything about the target (`target`, `target_health_below`, `foes_near_target` and so on) is about the
+foe that is attacked. Only `foes_near_corpse` stays with the corpse nearest to the player.
 
 Of several targets that fit, a skill takes the one with the highest priority, so `prefer_when` also chooses between them. Heals with
 `target_health_below` take the one with the least health, and `foe` is always the one attacked. Attacks of the type `attack` can go
@@ -130,7 +134,7 @@ What cannot be seen:
 ## Spirits
 
 The engine remembers which spirits the player has made, from one fight to the next. A skill is not used again as long as all of its
-spirits live, have at least 40% health, and are within 1240 of the foe. Before, Bloodsong and Vampirism were made again every 30
+spirits live, have at least 40% health, and are within 1240 of the foe, or within their `spirit_reach`. Before, Bloodsong and Vampirism were made again every 30
 seconds, in four of five cases while the old ones stood next to the player with full health. Spirits that are too
 far away are brought with `Summon Spirits`, as soon as the player has a foe in range. While it recharges, they are not made again
 either. That only happens if no skill with `out_of_reach` is on the bar, if it did not work, or if they are more than 5000 away, which is as
@@ -140,7 +144,12 @@ far as `Summon Spirits` reaches. On the way to the next foes, spirits that are 4
 
 A skill for a foe that takes 1.5 seconds or longer is not used on one with less than 30% health, but on the nearest other one. The
 party kills such a foe first in about half of the cases, and then the energy and the time are lost. A rule that names a health of
-the target decides this itself.
+the target decides this itself. The same holds for hexes with an `again_after` of 8 seconds or longer, except on bosses.
+
+## Weapon spells
+
+An ally can only have one weapon spell. So one is not used on an ally that still has another one of the player, by its `again_after`.
+Those that need an ally with little health are used all the same.
 
 ## A build
 

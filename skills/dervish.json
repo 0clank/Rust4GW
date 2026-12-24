@@ -35,7 +35,7 @@
 		"Onslaught": {"type": "enchantment", "priority": 84},
 		"Pious Renewal": {"type": "enchantment", "priority": 78},
 		"Vow of Revolution": {"type": "enchantment", "priority": 80},
-		"Vow of Silence": {"type": "enchantment", "priority": 82, "note": "No spells can be used while it lasts"},
+		"Vow of Silence": {"type": "enchantment", "priority": 66, "note": "No spells can be used while it lasts"},
 		"Vow of Strength": {"type": "enchantment", "priority": 84, "requires": {"foes_near_self": 1}},
 		"Zealous Vow": {"type": "enchantment", "priority": 80},
 		"Aura of Holy Might": {"type": "enchantment", "priority": 78},

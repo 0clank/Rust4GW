@@ -17,6 +17,8 @@ const CALLED_FROM: f32 = 4_000.0;
 pub(super) struct Made {
     /// Empty as long as none was seen.
     pub ids: Vec<AgentId>,
+    /// How far they attack or help.
+    pub reach: f32,
     at: Duration,
     /// Where the player stood.
     place: Position,
@@ -39,10 +41,18 @@ impl Spirits {
     }
 
     /// The player has just used a skill that makes spirits. `me` and `agents` are from before that.
-    pub fn called(&mut self, skill: SkillId, me: &Agent, agents: &[Agent], now: Duration) {
+    pub fn called(
+        &mut self,
+        skill: SkillId,
+        reach: f32,
+        me: &Agent,
+        agents: &[Agent],
+        now: Duration,
+    ) {
         let spirits = agents.iter().filter(|agent| is_spirit(agent));
         let made = Made {
             ids: Vec::new(),
+            reach,
             at: now,
             place: me.position,
             others: spirits.map(|agent| agent.id).collect(),
