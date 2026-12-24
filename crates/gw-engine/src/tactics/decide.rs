@@ -8,7 +8,8 @@ use gw_core::{
     Agent, AgentId, AgentKind, Allegiance, Profession, Skill, SkillId, SkillSlot, range,
 };
 
-use super::rules::{Aim, Allies, Combo, Conditions, SkillRule, State};
+use super::rules::{Aim, Allies, Combo, Conditions, OwnSpirits, SkillRule, State};
+use super::spirits::Made;
 
 /// Energy that comes back in a second, as most professions have it. Only for guessing when a skill can be paid.
 const ENERGY_PER_SECOND: f32 = 4.0 / 3.0;
@@ -16,6 +17,14 @@ const ENERGY_PER_SECOND: f32 = 4.0 / 3.0;
 const RENEW_BEFORE: Duration = Duration::from_millis(500);
 /// How much less an attack counts on a foe that blocks.
 const BLOCKED_LESS: i32 = 25;
+
+/// Whatever takes this long to use is wasted on a foe that is about to die.
+const SLOW: Duration = Duration::from_millis(1_500);
+/// Below this part of its health, a foe that the party attacks is about to die. In eight recorded vanquishes, 52% of those with
+/// 20 to 30% health were dead 1.8 s later, and 9% of those with 40 to 50%.
+const DYING: f32 = 0.3;
+/// Spirits with less health are replaced as if they were dead.
+const WORN_OUT: f32 = 0.4;
 
 // GWA2_ID.au3: region Conditions
 pub(super) const BLIND: SkillId = SkillId(479);
@@ -52,6 +61,8 @@ pub(super) struct Scene<'a> {
     pub blocking: Vec<AgentId>,
     /// On whom a skill was used, and how long ago.
     pub used_on: HashMap<(SkillId, AgentId), Duration>,
+    /// The spirits that the player has made, by the skill.
+    pub made: &'a HashMap<SkillId, Made>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -131,6 +142,13 @@ impl Scene<'_> {
         self.agents.iter().filter(living)
     }
 
+    fn foes_by_distance(&self, reach: f32) -> Vec<&Agent> {
+        let away = |foe: &Agent| foe.distance_to(self.me);
+        let mut foes: Vec<_> = self.foes().filter(|foe| away(foe) <= reach).collect();
+        foes.sort_by(|a, b| away(a).total_cmp(&away(b)));
+        foes
+    }
+
     fn allies(&self) -> impl Iterator<Item = &Agent> {
         self.agents
             .iter()
@@ -138,7 +156,7 @@ impl Scene<'_> {
     }
 
     fn allies_in_need(&self, wanted: &Allies) -> usize {
-        let reach = wanted.range.unwrap_or(range::SPELLCAST);
+        let reach = wanted.range.unwrap_or(range::SPELL_REACH);
         let is_wanted = |ally: &&Agent| {
             is_up(ally)
                 && ally.distance_to(self.me) <= reach
@@ -172,21 +190,70 @@ impl Scene<'_> {
         spirits.filter(|agent| self.is_heard(agent)).count()
     }
 
+    fn is_out_of_reach(&self, spirit: &Agent) -> bool {
+        spirit.distance_to(self.foe) > range::SPELL_REACH
+    }
+
+    fn own_spirits(&self, wanted: &OwnSpirits) -> usize {
+        let own = self.made.values().flat_map(|made| &made.ids);
+        let own = own.filter_map(|id| self.agents.iter().find(|agent| agent.id == *id));
+        own.filter(|spirit| {
+            is_up(spirit)
+                && wanted
+                    .health_below
+                    .is_none_or(|limit| spirit.health < limit)
+                && (!wanted.out_of_reach || self.is_out_of_reach(spirit))
+        })
+        .count()
+    }
+
+    /// All spirits that the skill has made are still of use, so making them again would only replace them.
+    fn still_stand(&self, skill: SkillId) -> bool {
+        self.made.get(&skill).is_some_and(|made| {
+            !made.ids.is_empty()
+                && made.ids.iter().all(|id| {
+                    let spirit = self.agents.iter().find(|agent| agent.id == *id);
+                    spirit.is_some_and(|spirit| {
+                        is_up(spirit) && spirit.health >= WORN_OUT && !self.is_out_of_reach(spirit)
+                    })
+                })
+        })
+    }
+
+    /// It would hardly be done before the foe is dead. Rules that name a health for the target have decided that themselves.
+    fn is_too_slow(&self, place: &Place, target: &Agent) -> bool {
+        let needs = &place.rule.requires;
+        place.skill.activation >= SLOW
+            && matches!(
+                place.rule.aim(),
+                Aim::Foe | Aim::AnyFoe | Aim::MostGroupedFoe
+            )
+            && needs.target_health_below.is_none()
+            && needs.target_health_above.is_none()
+            && target.health < DYING
+    }
+
     /// Those that the skill could be used on, the best first.
-    fn targets<'b>(&'b self, rule: &SkillRule) -> Vec<&'b Agent> {
+    fn targets<'b>(&'b self, place: &Place) -> Vec<&'b Agent> {
         let me = self.me;
-        let reach = rule.range.unwrap_or(range::SPELLCAST);
+        let rule = place.rule;
+        let reach = rule.range.unwrap_or(range::SPELL_REACH);
         let is_in_reach = |agent: &&Agent| agent.distance_to(me) <= reach;
         let by_health = |a: &&Agent, b: &&Agent| a.health.total_cmp(&b.health);
         match rule.aim() {
             Aim::Myself => vec![me],
             Aim::Foe => {
                 let is_reached = rule.range.is_none() || is_in_reach(&self.foe);
-                Vec::from_iter(is_reached.then_some(self.foe))
+                let mut foes = Vec::from_iter(is_reached.then_some(self.foe));
+                if self.is_too_slow(place, self.foe) {
+                    foes.extend(self.foes_by_distance(reach));
+                }
+                foes
             }
             Aim::AnyFoe => {
-                let mut foes: Vec<_> = self.foes().filter(is_in_reach).collect();
-                foes.sort_by(|a, b| a.distance_to(me).total_cmp(&b.distance_to(me)));
+                let mut foes = self.foes_by_distance(reach);
+                // The heroes attack the same one, so a stable sort puts it first
+                foes.sort_by_key(|foe| foe.id != self.foe.id);
                 foes
             }
             Aim::MostGroupedFoe => {
@@ -213,7 +280,7 @@ impl Scene<'_> {
             Aim::DeadAlly => {
                 // The game walks up to them for skills with a short range
                 let dead = self.allies().filter(|ally| ally.is_dead());
-                let is_near = |ally: &&Agent| ally.distance_to(me) <= reach.max(range::SPELLCAST);
+                let is_near = |ally: &&Agent| ally.distance_to(me) <= reach.max(range::SPELL_REACH);
                 let mut dead: Vec<_> = dead.filter(is_near).collect();
                 dead.sort_by(|a, b| a.distance_to(me).total_cmp(&b.distance_to(me)));
                 dead
@@ -323,6 +390,10 @@ impl Scene<'_> {
         if let Some(count) = conditions.spirits_near {
             add(format!("spirits_near {count}"), self.spirits() >= count);
         }
+        if let Some(spirits) = conditions.own_spirits {
+            let is_true = self.own_spirits(&spirits) >= spirits.count;
+            add(format!("{} own spirits in need", spirits.count), is_true);
+        }
         facts
     }
 
@@ -331,6 +402,13 @@ impl Scene<'_> {
         let mut missing = self.facts(&rule.requires, target).into_iter();
         if let Some((what, _)) = missing.find(|(_, is_true)| !is_true) {
             return Some(format!("needs {what}"));
+        }
+        let holds = |conditions: &Conditions| {
+            let facts = self.facts(conditions, target);
+            facts.iter().all(|(_, is_true)| *is_true)
+        };
+        if !rule.requires_any.is_empty() && !rule.requires_any.iter().any(holds) {
+            return Some("needs one of several things".into());
         }
         let mut unwanted = self.facts(&rule.forbids, target).into_iter();
         let (what, _) = unwanted.find(|(_, is_true)| *is_true)?;
@@ -379,6 +457,9 @@ impl Scene<'_> {
         if place.is_resting {
             return Some("did not work a moment ago".into());
         }
+        if rule.makes_spirits() && self.still_stand(place.skill.id) {
+            return Some("its spirits still stand".into());
+        }
         if rule.is_kept_up() {
             let soon = place.skill.activation + RENEW_BEFORE;
             let is_there = self.effects.iter().any(|(effect, left)| {
@@ -419,7 +500,7 @@ impl Scene<'_> {
                 && !is_used_up
         });
         helping.any(|place| {
-            let mut targets = self.targets(place.rule).into_iter();
+            let mut targets = self.targets(place).into_iter();
             targets.any(|target| {
                 self.obstacle(place.rule, target).is_none() && !self.is_too_soon(place, target)
             })
@@ -469,9 +550,12 @@ pub(super) fn decide(places: &[Place], scene: &Scene) -> Decision {
             continue;
         }
         let mut why = None;
-        let target = scene.targets(place.rule).into_iter().find(|target| {
+        let target = scene.targets(place).into_iter().find(|target| {
             let obstacle = match scene.is_too_soon(place, target) {
                 true => Some("used on the same target a short time ago".into()),
+                false if scene.is_too_slow(place, target) => {
+                    Some("the foe will be dead before it is done".into())
+                }
                 false => scene.obstacle(place.rule, target),
             };
             let fits = obstacle.is_none();

@@ -284,6 +284,20 @@ pub struct Allies {
     pub range: Option<f32>,
 }
 
+/// How many of the spirits that the player has made itself are in need. Those of heroes do not count.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OwnSpirits {
+    /// At least so many.
+    pub count: usize,
+    /// Only those with less health. A part of 1.
+    #[serde(default)]
+    pub health_below: Option<f32>,
+    /// Only those too far away from the foe to attack it.
+    #[serde(default)]
+    pub out_of_reach: bool,
+}
+
 /// What has to be true. Everything that is left out does not matter.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -324,6 +338,8 @@ pub struct Conditions {
     pub corpses_near: Option<usize>,
     /// At least so many spirits of the party are in earshot.
     pub spirits_near: Option<usize>,
+    /// At least so many of the spirits that the player has made are in need.
+    pub own_spirits: Option<OwnSpirits>,
 }
 
 impl Conditions {
@@ -343,6 +359,7 @@ impl Conditions {
             self.target_health_below,
             self.target_health_above,
             self.allies.and_then(|allies| allies.health_below),
+            self.own_spirits.and_then(|spirits| spirits.health_below),
         ];
         if let Some(state) = self.allies.and_then(|allies| allies.is)
             && !state.is_for_target()
@@ -386,6 +403,9 @@ pub struct SkillRule {
     /// All of it has to be true.
     #[serde(default)]
     pub requires: Conditions,
+    /// All of at least one of these has to be true, on top of `requires`.
+    #[serde(default)]
+    pub requires_any: Vec<Conditions>,
     /// None of it may be true.
     #[serde(default)]
     pub forbids: Conditions,
@@ -409,6 +429,12 @@ pub struct SkillRule {
     /// Not used again on the same target for so many seconds. For effects on others, which cannot be seen.
     #[serde(default)]
     pub again_after: f32,
+    /// It reaches foes this close to the target too, so `again_after` counts for them as well.
+    #[serde(default, deserialize_with = "distance")]
+    pub spreads: Option<f32>,
+    /// It makes spirits, and is not used again while they stand. Left out: yes for rituals.
+    #[serde(default)]
+    makes_spirits: Option<bool>,
     /// It is held back as long as a skill that needs the combo point which is there now is ready within so many seconds.
     #[serde(default)]
     pub waits_for_combo: f32,
@@ -444,6 +470,7 @@ impl SkillRule {
             target: None,
             priority: WITHOUT_RULE,
             requires: Conditions::default(),
+            requires_any: Vec::new(),
             forbids: Conditions::default(),
             prefer_when: Conditions::default(),
             prefer_by: 0,
@@ -452,6 +479,8 @@ impl SkillRule {
             counts_as: None,
             keep_up: Some(false),
             again_after: 0.0,
+            spreads: None,
+            makes_spirits: None,
             waits_for_combo: 0.0,
             free_with: Vec::new(),
             note: None,
@@ -466,6 +495,10 @@ impl SkillRule {
             ("prefer_when", &self.prefer_when),
         ] {
             conditions.check().map_err(|why| format!("{name}: {why}"))?;
+        }
+        for conditions in &self.requires_any {
+            let checked = conditions.check();
+            checked.map_err(|why| format!("requires_any: {why}"))?;
         }
         if self.kind.is_attack() && self.aim() != Aim::Foe {
             return Err("an attack always goes to \"foe\", or the combo would be lost".into());
@@ -496,6 +529,10 @@ impl SkillRule {
     pub fn is_kept_up(&self) -> bool {
         self.keep_up
             .unwrap_or(self.kind.is_lasting() && self.aim() == Aim::Myself)
+    }
+
+    pub fn makes_spirits(&self) -> bool {
+        self.makes_spirits.unwrap_or(self.kind == Kind::Spirit)
     }
 
     /// It is for somebody who is in need, so it can also be used when no foe is left. What only protects is not used then.

@@ -1,0 +1,66 @@
+//! Which spirits the player has made. The game does not tell them apart from those of the heroes.
+
+use std::collections::{HashMap, HashSet};
+use std::time::Duration;
+
+use gw_core::{Agent, AgentId, Allegiance, Position, SkillId, range};
+
+/// A spirit is there so long after its skill at the latest.
+const APPEARS_WITHIN: Duration = Duration::from_millis(1_500);
+
+/// The spirits of one skill.
+#[derive(Debug)]
+pub(super) struct Made {
+    /// Empty as long as none was seen.
+    pub ids: Vec<AgentId>,
+    at: Duration,
+    /// Where the player stood.
+    place: Position,
+    /// Spirits that were there before.
+    others: HashSet<AgentId>,
+}
+
+#[derive(Debug, Default)]
+pub(super) struct Spirits {
+    made: HashMap<SkillId, Made>,
+}
+
+fn is_spirit(agent: &Agent) -> bool {
+    agent.allegiance == Allegiance::Spirit && !agent.is_dead()
+}
+
+impl Spirits {
+    pub fn made(&self) -> &HashMap<SkillId, Made> {
+        &self.made
+    }
+
+    /// The player has just used a skill that makes spirits. `me` and `agents` are from before that.
+    pub fn called(&mut self, skill: SkillId, me: &Agent, agents: &[Agent], now: Duration) {
+        let spirits = agents.iter().filter(|agent| is_spirit(agent));
+        let made = Made {
+            ids: Vec::new(),
+            at: now,
+            place: me.position,
+            others: spirits.map(|agent| agent.id).collect(),
+        };
+        self.made.insert(skill, made);
+    }
+
+    /// Finds those that have appeared where the player stood. Dead ones stay in the list, so that it can be seen that one is missing.
+    pub fn look(&mut self, agents: &[Agent], now: Duration) {
+        let known = self.made.values().flat_map(|made| &made.ids);
+        let known: HashSet<AgentId> = known.copied().collect();
+        for made in self.made.values_mut() {
+            if !made.ids.is_empty() || now.saturating_sub(made.at) > APPEARS_WITHIN {
+                continue;
+            }
+            let new = agents.iter().filter(|agent| {
+                is_spirit(agent)
+                    && !made.others.contains(&agent.id)
+                    && !known.contains(&agent.id)
+                    && agent.position.distance_to(made.place) <= range::NEARBY
+            });
+            made.ids = new.map(|agent| agent.id).collect();
+        }
+    }
+}

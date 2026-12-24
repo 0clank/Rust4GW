@@ -6,12 +6,14 @@
 //! - [`rules`] is what the files say.
 //! - `decide` chooses the next skill. It only looks at values that it is given.
 //! - `play` reads these values, uses the skill, and looks whether it worked.
+//! - `spirits` knows which spirits the player has made.
 //! - `help` heals and revives the party when no foe is near.
 
 mod decide;
 mod help;
 mod play;
 pub mod rules;
+mod spirits;
 
 pub(crate) use help::fallen;
 pub(crate) use play::Memory;

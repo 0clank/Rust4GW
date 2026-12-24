@@ -27,7 +27,7 @@ use crate::loot::{CHEST_RANGE, Looter, Place, item_of};
 use crate::pathing::{CellId, EXIT_RADIUS, Search, WalkMap, Waypoint};
 use crate::stuck::get_unstuck;
 use crate::survival::is_wiped;
-use crate::tactics::RuleBook;
+use crate::tactics::{Memory, RuleBook};
 use crate::targets::foes_around;
 use crate::watch::{self, Around, Halt, View, Watch, finish};
 
@@ -73,6 +73,8 @@ pub struct Walker {
     went_near: HashMap<AgentId, usize>,
     /// The dead of the party that nobody revived in time.
     left_dead: HashSet<AgentId>,
+    /// What the fights remember, such as which spirits the player has made.
+    memory: Memory,
     /// How to fight on this map.
     fights: FightOptions,
     wipes: u32,
@@ -166,6 +168,7 @@ impl Walker {
             stuck_on: HashMap::new(),
             went_near: HashMap::new(),
             left_dead: HashSet::new(),
+            memory: Memory::default(),
             fights: FIGHT,
             wipes: 0,
             is_wiped: false,
@@ -605,12 +608,16 @@ impl Walker {
         if self.map.instance != Instance::Explorable {
             return Ok(false);
         }
+        let memory = std::mem::take(&mut self.memory);
         let is_over = |view: &View| !self.has_foes(view, search);
         let mut fighter = Fighter::new(watch, &self.fights).until(&is_over);
         fighter.left_dead = self.left_dead.clone();
-        let has_tried = fighter.revive_fallen(view, None)?;
-        self.left_dead = fighter.left_dead;
-        Ok(has_tried)
+        fighter.memory = memory;
+        let has_tried = fighter.revive_fallen(view, None);
+        let (left_dead, memory) = (fighter.left_dead, fighter.memory);
+        self.left_dead = left_dead;
+        self.memory = memory;
+        has_tried
     }
 
     fn forget_foes(&mut self) {
@@ -651,6 +658,7 @@ impl Walker {
         }
         let fights = self.fights.clone();
         let mut looter = self.looter.take();
+        let memory = std::mem::take(&mut self.memory);
         let is_over = |view: &View| !self.has_foes(view, search);
         let is_far = |view: &View, foe: &Agent| self.could_go_nearer(view, search, foe);
         let mut fighter = Fighter::new(watch, &fights)
@@ -658,6 +666,7 @@ impl Walker {
             .cut_short(watch.until)
             .unless_far(&is_far);
         fighter.left_dead = self.left_dead.clone();
+        fighter.memory = memory;
         let fought = match &mut looter {
             Some(looter) => {
                 let place = Place {
@@ -671,7 +680,8 @@ impl Walker {
         };
         let was_cut_short = fighter.was_cut_short();
         let out_of_reach = fighter.out_of_reach();
-        let left_dead = fighter.left_dead;
+        let (left_dead, memory) = (fighter.left_dead, fighter.memory);
+        self.memory = memory;
         self.looter = looter;
         self.left_dead = left_dead;
         if let Some(foe) = out_of_reach

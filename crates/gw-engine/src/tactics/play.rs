@@ -9,7 +9,8 @@ use gw_core::{
 use gw_data::skills;
 
 use super::decide::{Choice, Decision, Place, Scene, decide};
-use super::rules::{Combo, Kind, RuleBook, SkillRule};
+use super::rules::{Aim, Combo, Kind, RuleBook, SkillRule};
+use super::spirits::Spirits;
 use crate::combat::{Fighter, cast_time, is_living_foe};
 use crate::movement::approach;
 use crate::targets::{Leash, is_within};
@@ -37,8 +38,11 @@ const ATTACK_REST: Duration = Duration::from_secs(1);
 /// The reasons for using nothing are told again after this time at the earliest.
 const TELL_PAUSE: Duration = Duration::from_secs(3);
 
-/// What a fight remembers from one decision to the next.
-#[derive(Default)]
+/// After a skill was used, the game shows so much later at the latest that it recharges.
+const SHOWN_LATE: Duration = Duration::from_millis(400);
+
+/// What is remembered from one decision to the next, and from one fight to the next.
+#[derive(Debug, Default)]
 pub(crate) struct Memory {
     used_at: HashMap<SkillId, Duration>,
     used_on: HashMap<(SkillId, AgentId), Duration>,
@@ -46,6 +50,8 @@ pub(crate) struct Memory {
     /// How often in a row a skill did not work.
     failures: HashMap<SkillId, u32>,
     blocking: HashMap<AgentId, Duration>,
+    /// The spirits that the player has made.
+    spirits: Spirits,
     /// The last reasons for using nothing, and when they were told.
     told: Option<(Duration, String)>,
 }
@@ -248,6 +254,7 @@ impl Fighter<'_> {
         let now = watch.session.now();
         self.memory.blocking.retain(|_, until| *until > now);
         self.memory.resting.retain(|_, until| *until > now);
+        self.memory.spirits.look(&view.agents, now);
         let places: Vec<_> = skills
             .list
             .iter()
@@ -276,6 +283,7 @@ impl Fighter<'_> {
             used_on: (self.memory.used_on.iter())
                 .map(|(key, at)| (*key, now.saturating_sub(*at)))
                 .collect(),
+            made: self.memory.spirits.made(),
         };
         let decision = decide(&places, &scene);
         let Some(choice) = &decision.choice else {
@@ -294,8 +302,12 @@ impl Fighter<'_> {
         let target = target.unwrap_or(&view.me);
         self.tell_choice(place, choice, &scene, target);
 
+        let is_calling = place.rule.makes_spirits();
         let used = self.use_place(place, target)?;
         let now = watch.session.now();
+        if is_calling && used == Used::Done {
+            (self.memory.spirits).called(place.skill.id, &view.me, &view.agents, now);
+        }
         match used {
             Used::Broken => return Ok(Turn::Used),
             Used::Failed => {
@@ -319,6 +331,12 @@ impl Fighter<'_> {
                 self.memory.failures.remove(&place.skill.id);
                 self.memory.used_at.insert(place.skill.id, now);
                 (self.memory.used_on).insert((place.skill.id, target.id), now);
+                if let Some(spreads) = place.rule.spreads {
+                    let foes = view.agents.iter().filter(|agent| is_living_foe(agent));
+                    let reached = foes.filter(|foe| foe.distance_to(target) <= spreads);
+                    let reached = reached.map(|foe| ((place.skill.id, foe.id), now));
+                    self.memory.used_on.extend(reached);
+                }
             }
         }
         match place.rule.step() {
@@ -337,7 +355,7 @@ impl Fighter<'_> {
         let ping = session.ping().unwrap_or_default();
         let reach = match place.rule.kind.is_attack() {
             true => range::ADJACENT,
-            false => place.rule.range.unwrap_or(range::SPELLCAST),
+            false => place.rule.range.unwrap_or(range::SPELL_REACH),
         };
         let away = (target.distance_to(&me) - reach).max(0.0);
         let walk = Duration::from_secs_f32(away / WALKING_SPEED).min(LONGEST_WALK);
@@ -350,6 +368,8 @@ impl Fighter<'_> {
         })?;
         let start = session.now();
         let mut has_begun = false;
+        // Since when the player does nothing any more, though the skill does not recharge
+        let mut stopped_at = None;
         loop {
             session.sleep(LOOK_PAUSE)?;
             let me = watch.me()?;
@@ -363,6 +383,21 @@ impl Fighter<'_> {
             let is_over = is_recharging || place.skill.recharge.is_zero();
             if has_begun && is_over && !me.is_casting() {
                 return Ok(Used::Done);
+            }
+            if has_begun && !me.is_casting() {
+                let since = *stopped_at.get_or_insert(session.now());
+                if session.now().saturating_sub(since) > 2 * ping + SHOWN_LATE {
+                    // The game stops it if the target dies, and then it does not recharge
+                    let is_for_foe = matches!(
+                        place.rule.aim(),
+                        Aim::Foe | Aim::AnyFoe | Aim::MostGroupedFoe
+                    );
+                    let target = self.agent(target.id)?;
+                    let is_dead = is_for_foe && target.is_none_or(|agent| agent.is_dead());
+                    return Ok(if is_dead { Used::Broken } else { Used::Failed });
+                }
+            } else {
+                stopped_at = None;
             }
             let is_gone = |agent: Option<Agent>| agent.is_none_or(|agent| agent.is_dead());
             if !has_begun && !target.is_dead() && is_gone(self.agent(target.id)?) {

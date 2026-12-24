@@ -78,9 +78,10 @@ A mistake is shown in the log at the start of a bot. It only leaves out the rule
 |---|---|---|
 | `type` | `lead`, `off_hand`, `dual`, `attack`, `spell`, `hex`, `enchantment`, `stance`, `signet`, `shout`, `chant`, `echo`, `preparation`, `glyph`, `form`, `trap`, `ward`, `well`, `spirit` (rituals), `weapon_spell`, `item_spell`, `pet_attack`, `skill`. Only one stance, preparation, glyph and form is active at a time | needed |
 | `use` | `false`: never used by the engine | `true` |
-| `target` | `foe` (the one attacked), `any_foe` (the nearest that fits), `most_grouped_foe`, `self`, `ally` (lowest health), `other_ally`, `front_ally` (closest to the foe), `dead_ally` | `self` for what stays on or around the player, `front_ally` for weapon spells, otherwise `foe` |
+| `target` | `foe` (the one attacked), `any_foe` (the one attacked, or else the nearest that fits), `most_grouped_foe`, `self`, `ally` (lowest health), `other_ally`, `front_ally` (closest to the foe), `dead_ally` | `self` for what stays on or around the player, `front_ally` for weapon spells, otherwise `foe` |
 | `priority` | The highest one is used. If equal: the one not used for longest | from `types`, or 50 |
 | `requires` | All of these conditions have to be true | nothing |
+| `requires_any` | A list of conditions. All of at least one of them have to be true, on top of `requires` | nothing |
 | `forbids` | None of these may be true | nothing |
 | `prefer_when`, `prefer_by` | If all are true, the priority is so much higher | 25 |
 | `range` | Only on targets this close: a number, `half`, or a name such as `earshot`. Without it the player walks up | |
@@ -88,6 +89,8 @@ A mistake is shown in the log at the start of a bot. It only leaves out the rule
 | `counts_as` | The combo point it gives, if its type does not give one | |
 | `keep_up` | Not used again while its effect is on the player | `true` for what stays on the player |
 | `again_after` | Not used again on the same target for so many seconds | 0, for spirits 25 |
+| `spreads` | It reaches foes this close to the target too, so `again_after` counts for them as well: a number or a name such as `nearby` | only the target |
+| `makes_spirits` | It makes spirits, and is not used again while they stand: see below | `true` for `spirit` |
 | `waits_for_combo` | Seconds. It is held back if a skill that needs the combo point on the foe is ready within that time | 0 |
 | `free_with` | Costs no energy while these effects are on the player | |
 | `note` | For you | |
@@ -107,15 +110,30 @@ A mistake is shown in the log at the start of a bot. It only leaves out the rule
 | `foes_near_self`, `foes_near_target` | At least so many foes are nearby |
 | `allies` | At least `count` of the party, with the player, are in need: `health_below`, `is` (a state) and `range` |
 | `dead_allies` | At least so many of the party are dead |
+| `own_spirits` | At least `count` of the spirits that the player has made: `health_below`, and `out_of_reach: true` for those more than 1240 away from the foe |
 | `corpses_near`, `spirits_near` | At least so many are in earshot. Pets count as spirits, because the game has them on the same side |
 
 What cannot be seen:
 
-- Which hex or enchantment a foe has, only that it has one. The same for conditions without a name above.
+- Which hex or enchantment a foe has, only that it has one. So hexes do not ask whether a foe is hexed, because the heroes put theirs
+  on it too. They have `again_after`, with the time they last at rank 12. The same for conditions without a name above.
 - The energy of others, and the health of minions and the pet.
 - Whether a corpse was used already. A skill that did not work is tried again after 5 seconds, then 10, 20 and 40.
 - Whether a foe is blocking. The engine takes it to be `blocking` for 8 seconds after an attack that can be blocked gave no combo
   point although the player was not blind. Attacks that can be blocked then count 25 less.
+
+## Spirits
+
+The engine remembers which spirits the player has made, from one fight to the next. A skill is not used again as long as all of its
+spirits live, have at least 40% health, and are within 1240 of the foe. Before, Bloodsong and Vampirism were made again every 30
+seconds, in four of five cases while the old ones stood next to the player with full health. For spirits that are too far away,
+`Summon Spirits` comes first.
+
+## Foes that are about to die
+
+A skill for a foe that takes 1.5 seconds or longer is not used on one with less than 30% health, but on the nearest other one. The
+party kills such a foe first in about half of the cases, and then the energy and the time are lost. A rule that names a health of
+the target decides this itself.
 
 ## A build
 
