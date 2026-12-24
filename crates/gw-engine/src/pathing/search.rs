@@ -2,13 +2,15 @@
 
 use std::collections::VecDeque;
 
-use gw_core::{Command, Position};
+use gw_core::Position;
 
 use super::grid::{CellId, MAX_COST, WalkMap};
 
 /// Longest straight leg of a way.
 // Utils-Pathing.au3: PATHING_MAX_LEG
 pub const MAX_LEG: f32 = 2_000.0;
+/// So far apart are the points of a line that are looked up.
+const LINE_STEP: f32 = 20.0;
 
 /// All cells that can be reached from one, with the way there. Valid until the [`WalkMap`] changes.
 #[derive(Clone, Debug)]
@@ -153,20 +155,61 @@ impl WalkMap {
             way.push(waypoint(chain[furthest]));
             from = furthest;
         }
-        way
+        self.without_doubtful(chain[0], way)
     }
 
-    /// Walks to a waypoint. The game looks for the point on the first plane, and only finds another one by itself if there is no
-    /// ground at the point of the first. So the plane is only told where it matters.
-    // AutoSweep.au3: AUTO_SWEEP_SEND_PLANE is off, because planes made the player walk into walls
-    pub(crate) fn move_to(&self, waypoint: Waypoint) -> Command {
-        let Waypoint { position, plane } = waypoint;
-        let (x, y) = (f64::from(position.x), f64::from(position.y));
-        if plane != 0 && self.pieces.has_other_plane(x, y, plane) {
-            Command::MoveOnPlane(position, plane)
-        } else {
-            Command::Move(position)
+    /// Leaves out waypoints with ground of another plane at the same point: the game would go to the lower one. They stay where
+    /// the straight line past them leaves the plane or is longer than [`MAX_LEG`], and at the end of the way.
+    fn without_doubtful(&self, from: CellId, way: Vec<Waypoint>) -> Vec<Waypoint> {
+        let mut last = Waypoint {
+            position: self.point(from),
+            plane: self.plane(from),
+        };
+        let mut clear = Vec::new();
+        for (index, waypoint) in way.iter().enumerate() {
+            if self.is_doubtful(waypoint.position, waypoint.plane)
+                && let Some(next) = way.get(index + 1)
+                && last.position.distance_to(next.position) <= MAX_LEG
+                && self.is_straight(last, *next, waypoint.plane)
+            {
+                continue;
+            }
+            last = *waypoint;
+            clear.push(*waypoint);
         }
+        clear
+    }
+
+    /// Whether a straight line goes over a plane without leaving it. If it begins or ends on another one, it crosses that ground
+    /// before or after.
+    fn is_straight(&self, from: Waypoint, to: Waypoint, plane: u32) -> bool {
+        let (start, end) = (from.position, to.position);
+        let steps = (start.distance_to(end) / LINE_STEP).ceil().max(1.0);
+        let points = (0..=steps as u32).map(|step| {
+            let part = step as f32 / steps;
+            let x = f64::from(start.x + (end.x - start.x) * part);
+            let y = f64::from(start.y + (end.y - start.y) * part);
+            let is_ground = self.pieces.has_other_plane(x, y, plane);
+            (self.pieces.has_plane(x, y, plane), is_ground)
+        });
+        let points: Vec<(bool, bool)> = points.collect();
+        let first = points.iter().position(|(is_on, _)| *is_on);
+        let last = points.iter().rposition(|(is_on, _)| *is_on);
+        let (Some(first), Some(last)) = (first, last) else {
+            return false;
+        };
+        (first == 0 || from.plane != plane)
+            && (last + 1 == points.len() || to.plane != plane)
+            && points[first..=last].iter().all(|(is_on, _)| *is_on)
+            && points.iter().all(|(is_on, is_ground)| *is_on || *is_ground)
+    }
+
+    /// Whether the game would go to another plane, if it is told to walk to this point.
+    pub(crate) fn is_doubtful(&self, at: Position, plane: u32) -> bool {
+        plane != 0
+            && self
+                .pieces
+                .has_other_plane(f64::from(at.x), f64::from(at.y), plane)
     }
 
     /// Whether the straight line between two cells stays on linked walkable cells of one plane. Cells at a wall only count if

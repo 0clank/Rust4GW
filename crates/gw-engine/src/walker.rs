@@ -446,8 +446,7 @@ impl Walker {
         let mut moved_at = start;
         let mut last = me.position;
         let mut sidesteps = 0;
-        let walk = self.ground.move_to(waypoint);
-        watch.send(walk.clone())?;
+        watch.send(Command::Move(to))?;
         while me.position.distance_to(to) > PRECISION {
             if me.is_dead() {
                 return Ok(Walked::Interrupted);
@@ -481,9 +480,9 @@ impl Walker {
                 sidesteps += 1;
                 if sidesteps <= SIDESTEPS && !is_late {
                     // To open ground nearby first, then to the waypoint again
-                    watch.send(self.walk_beside(session, &me))?;
+                    watch.send(Command::Move(self.beside(session, &me)))?;
                     session.sleep(Duration::from_millis(700))?;
-                    watch.send(walk.clone())?;
+                    watch.send(Command::Move(to))?;
                     moved_at = session.now();
                 }
             }
@@ -495,23 +494,24 @@ impl Walker {
         Ok(Walked::Arrived)
     }
 
-    /// Walks to a place 300 to 700 away, not at a wall if there is another. Somewhere 400 away if the ground is not known there.
+    /// A place 300 to 700 away, not at a wall if there is another. Somewhere 400 away if the ground is not known there.
     // AutoSweep.au3: AutoSweepSidestep
-    fn walk_beside(&self, session: &Session, me: &Agent) -> Command {
+    fn beside(&self, session: &Session, me: &Agent) -> Position {
         let ground = &self.ground;
         let start = ground.nearest_walkable(me.position, Some(me.plane), 2);
         let mut places = start.map_or_else(Vec::new, |start| ground.cells_within(start, 6, 700.0));
-        places.retain(|&cell| ground.center(cell).distance_to(me.position) >= 300.0);
+        places.retain(|&cell| {
+            let center = ground.center(cell);
+            let is_doubtful = ground.is_doubtful(center, ground.plane(cell));
+            center.distance_to(me.position) >= 300.0 && !is_doubtful
+        });
         if places.iter().any(|&cell| !ground.is_at_wall(cell)) {
             places.retain(|&cell| !ground.is_at_wall(cell));
         }
         let random = session.random();
         match places.get((random * places.len() as f32) as usize) {
-            Some(&cell) => ground.move_to(Waypoint {
-                position: ground.center(cell),
-                plane: ground.plane(cell),
-            }),
-            None => Command::Move(me.position.towards(random * std::f32::consts::TAU, 400.0)),
+            Some(&cell) => ground.center(cell),
+            None => me.position.towards(random * std::f32::consts::TAU, 400.0),
         }
     }
 

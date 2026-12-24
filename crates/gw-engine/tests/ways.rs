@@ -66,37 +66,44 @@ fn walks_over_a_bridge() {
     let sim = scenario(Map::explorable(FIELD, at(700.0, 100.0)).ground(ground)).start();
     let to = at(700.0, 900.0);
     let ended = go(&Play::new(), &sim, to, &GoOptions::default());
-    println!("DBG {:?}", sim.log().iter().take(30).collect::<Vec<_>>());
     assert_eq!(ended, Ok(Ended::Done));
     assert!(is_near(&sim, to));
 }
 
-/// The bridge near -8500, 4400 in Sunqua Vale: the player turned round on it again and again, on its way to the ground below.
+/// The bridge near -8500, 4400 in Sunqua Vale: told to walk to a point of it that has ground below, the player turned round
+/// again and again, on its way to the lower one. With the plane, the server ended the connection.
 #[test]
-fn on_a_bridge_over_other_ground_the_game_is_told_the_plane() {
-    // Too long for one leg, so that a point to walk to lies over the street
-    let mut street = ["###"; 17];
-    let mut bridge = [".#."; 17];
-    (street[1], street[15]) = ("...", "...");
-    (bridge[0], bridge[16]) = ("...", "...");
+fn never_walks_to_a_point_of_a_bridge_that_lies_over_other_ground() {
+    let street = [
+        "######", "......", "######", "######", "######", "######", "######", "######", "######",
+        "......", "######",
+    ];
+    // Slanting, so that the way over it has corners, but wide enough for a straight line
+    let bridge = [
+        "......", "###...", "###...", ".###..", ".###..", "..###.", "..###.", "...###", "...###",
+        "...###", "......",
+    ];
     let ground = Ground::drawn(&street)
         .plane(&bridge)
-        .joined((0, at(300.0, 150.0)), (1, at(300.0, 250.0)))
-        .joined((0, at(300.0, 3_250.0)), (1, at(300.0, 3_150.0)));
-    let sim = scenario(Map::explorable(FIELD, at(300.0, 100.0)).ground(ground)).start();
-    let to = at(300.0, 3_300.0);
+        .joined((0, at(900.0, 150.0)), (1, at(900.0, 250.0)))
+        .joined((0, at(300.0, 2_050.0)), (1, at(300.0, 1_950.0)));
+    let sim = scenario(Map::explorable(FIELD, at(900.0, 100.0)).ground(ground)).start();
+    let to = at(300.0, 2_100.0);
     let ended = go(&Play::new(), &sim, to, &GoOptions::default());
     assert_eq!(ended, Ok(Ended::Done));
-    let is_over_street = |at: Position| (400.0..=3_000.0).contains(&at.y);
-    let commands = sim.commands();
-    let mut told = commands.iter().filter_map(|(_, command)| match *command {
-        Command::Move(at) => Some((at, None)),
-        Command::MoveOnPlane(at, plane) => Some((at, Some(plane))),
-        _ => None,
-    });
-    assert!(told.clone().any(|(at, _)| is_over_street(at)));
-    // Everywhere else the game finds the plane by itself
-    assert!(told.all(|(at, plane)| plane == is_over_street(at).then_some(1)));
+    let told: Vec<Position> = sim
+        .commands()
+        .iter()
+        .filter_map(|(_, command)| match *command {
+            Command::Move(at) => Some(at),
+            _ => None,
+        })
+        .collect();
+    let is_over_street = |at: &Position| (400.0..=1_800.0).contains(&at.y);
+    assert!(
+        !told.is_empty() && !told.iter().any(is_over_street),
+        "{told:?}"
+    );
 }
 
 #[test]

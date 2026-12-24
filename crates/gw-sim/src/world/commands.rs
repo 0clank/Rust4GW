@@ -17,7 +17,7 @@ impl World {
         }
         let explorable = self.map.instance == Instance::Explorable;
         match *command {
-            Command::Move(to) | Command::MoveOnPlane(to, _) => {
+            Command::Move(to) => {
                 let player = self.living_player()?;
                 // Walking ends a skill, but not its aftercast
                 player.stop_cast();

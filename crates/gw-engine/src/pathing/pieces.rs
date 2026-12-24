@@ -142,15 +142,27 @@ impl Pieces {
         list.filter_map(|(index, piece)| Some((index, piece.as_ref()?)))
     }
 
+    /// Whether a plane has ground at a point.
+    pub fn has_plane(&self, x: f64, y: f64, plane: u32) -> bool {
+        self.planes_at(x, y).any(|found| found == plane)
+    }
+
     /// Whether another plane has ground at this point too.
     pub fn has_other_plane(&self, x: f64, y: f64, plane: u32) -> bool {
-        self.iter().any(|(_, piece)| {
-            if piece.plane == plane || piece.is_flat() || y < piece.low.y || y > piece.high.y {
+        self.planes_at(x, y).any(|found| found != plane)
+    }
+
+    fn planes_at(&self, x: f64, y: f64) -> impl Iterator<Item = u32> {
+        let has = move |piece: &Piece| {
+            if piece.is_flat() || y < piece.low.y || y > piece.high.y {
                 return false;
             }
             let (left, right) = piece.ends_at(y);
             (left..=right).contains(&x)
-        })
+        };
+        self.iter()
+            .filter(move |(_, piece)| has(piece))
+            .map(|(_, piece)| piece.plane)
     }
 
     /// Whether one can walk from a piece to another without leaving the area: each step goes over the side that two linked

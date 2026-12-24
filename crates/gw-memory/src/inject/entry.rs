@@ -139,17 +139,11 @@ impl Entry {
             Member::Hero(index) => hero(index),
         };
         Ok(match *command {
-            // GWA2.au3: Move. MOVE_STRUCT has a third coordinate that is never set
+            // GWA2.au3: Move. MOVE_STRUCT has a third number, the plane, that is never set. With one, the server ended the
+            // connection
             Command::Move(Position { x, y }) => {
                 player()?;
                 Self::numbers(Handler::MoveTo, &[x.to_bits(), y.to_bits(), 0])
-            }
-            // Utils-Pathing.au3: PathingMove, which writes the plane as a whole number. The function takes three `f32`: Move of
-            // GWCA's AgentMgr
-            Command::MoveOnPlane(Position { x, y }, plane) => {
-                player()?;
-                let plane = plane as f32;
-                Self::numbers(Handler::MoveTo, &[x, y, plane].map(f32::to_bits))
             }
             // GWA2.au3: CancelAction
             Command::CancelAction => packet(0x4, ACTION_CANCEL, &[]),
