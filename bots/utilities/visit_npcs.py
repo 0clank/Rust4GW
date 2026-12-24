@@ -11,6 +11,8 @@ MOST_ANSWERS = 40
 MOST_VISITS = 3
 # Close enough to an NPC to go straight to it
 NEAR = 300
+# Ground this close counts as seen while the foes are looked for: they are recorded from further away
+SEEN = 2000
 # The run ends well before it would be given up
 LAST_SECONDS = 90
 NOTES = "npc_answers_that_travel"
@@ -102,6 +104,9 @@ class Tour:
             return self.is_late()
 
         gw.step(1, 2, "Killing all foes")
+        if gw.party.is_hard_mode():
+            # The game counts only the foes it has met, so none can be left before the whole map was seen
+            gw.fight.sweep(hunt=False, cover=SEEN, until=look)
         gw.fight.sweep(until=look)
         gw.step(2, 2, "Visiting the NPCs")
 

@@ -1,0 +1,16 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Record Sunqua Vale",
+	"category": "Utilities",
+	"description": "Goes to Tsumei Village, walks out to Sunqua Vale, walks through the whole area, kills all foes and visits the NPCs. It is always recorded, so that the places of the foes can go into world/world.db. Always in hard mode, which the character must have unlocked. You need Tsumei Village, a team of heroes for its party size that clears hard mode, and a build that can be played from skill 1 to 8 or by the rules in the folder skills. Set the game to English or German, because the bot reads what NPCs offer. It buys nothing.",
+	"duration": 80,
+	"max_duration": 240,
+	"free_slots": 0,
+	"start": "TSUMEI_VILLAGE",
+	"mode": "hard",
+	"party": {"team": "user"},
+	"fight": {"range": 1500, "timeout": 180, "chase": true, "chests": false},
+	"record": true,
+	"script": "record_area.py"
+}
