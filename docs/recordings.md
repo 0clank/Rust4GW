@@ -221,19 +221,21 @@ fight ends after 8 seconds without a hit. `--seed` gives other luck.
 With `--team logs/recordings/NAME.jsonl` the party of that recording plays, with all its heroes, their skills and ranks. The
 recording does not have to be in the database, but it has to be unpacked.
 
-Compared with one recording each, on 2026-12-24, with 3 runs of the party of each recording. In one run on Panjiang Peninsula the
-party was wiped, and it is left out. All others ended with every foe killed. No number was made for a single map, but the rules
-were measured in these recordings. In each field the recorded number comes first, then the simulated one:
+Compared with one recording each, on 2026-12-24, with 3 runs of the party of each recording. All 24 runs ended with every foe
+killed. No number was made for a single map, but the rules were measured in these recordings, so this is no test of new maps. The
+simulated bot has newer tactics than the one that was recorded. In each field the recorded number comes first, then the simulated
+one:
 
 | | Seconds in fights | Health that the party lost | its spirits | its minions, about | Deaths in the party |
 |---|---|---|---|---|---|
-| Sunqua Vale | 1,315, 1,322 | 7,246, 6,342 | 8,305, 3,968 | | 0, 0 |
-| Panjiang Peninsula | 2,270, 1,911 | 34,450, 18,631 | 25,643, 9,134 | | 4, 0 |
-| Kinya Province | 1,161, 1,376 | 12,948, 13,350 | 5,555, 5,472 | | 0, 0 |
-| Minister Cho's Estate | 1,427, 1,792 | 21,000, 13,265 | 32,700, 13,835 | | 0, 0.7 |
-| Jaya Bluffs | 631, 609 | 5,110, 4,354 | 8,357, 514 | 9,000, 791 | 0, 0 |
-| Haiju Lagoon | 844, 908 | 11,071, 9,946 | 15,192, 6,481 | 10,400, 4,814 | 0, 0 |
-| Saoshang Trail | 176, 201 | 455, 870 | 305, 173 | 1,150, 999 | 0, 0 |
+| Sunqua Vale | 1,315, 1,308 | 7,246, 6,706 | 8,305, 7,846 | | 0, 0 |
+| Panjiang Peninsula | 2,270, 2,026 | 34,450, 19,726 | 25,643, 16,074 | | 4, 0 |
+| Kinya Province | 1,161, 1,254 | 12,948, 10,883 | 5,555, 10,057 | | 0, 0 |
+| Minister Cho's Estate | 1,427, 1,824 | 21,000, 15,001 | 32,700, 19,807 | | 0, 0 |
+| Jaya Bluffs | 631, 601 | 5,110, 2,773 | 8,357, 1,167 | 9,000, 1,052 | 0, 0 |
+| Haiju Lagoon | 844, 774 | 11,071, 5,236 | 15,192, 5,460 | 10,400, 11,863 | 0, 0 |
+| Saoshang Trail | 176, 180 | 455, 597 | 305, 102 | 1,150, 2,370 | 0, 0 |
+| Zen Daijun, mission | 712, 704 | 17,345, 17,589 | 34,838, 41,555 | 30,461, 29,035 | 0, 0.7 |
 
 The seconds in fights count short ways between two fights too, and the simulated bot is quicker at the next group. So compare also
 the damage that foes take in each second in which anybody hurts them, here of one run before the skill rules and the reach of spells were right. Kinya Province, Minister Cho's Estate and
