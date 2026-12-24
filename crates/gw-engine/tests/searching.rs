@@ -516,3 +516,21 @@ fn a_foe_to_which_no_way_led_is_fought_when_it_comes() {
     let died = when(&sim, |what| matches!(what, Happened::Died(_))).unwrap();
     assert!(died < ms(66_000), "{died:?}");
 }
+
+#[test]
+fn a_foe_that_nobody_can_reach_does_not_lead_away_from_the_others() {
+    let line = format!("###..{}", "#".repeat(27));
+    let map = Map::explorable(FIELD, at(1_150.0, 1_500.0)).ground(ground(&vec![line; 15]));
+    let behind_a_wall = foe(at(300.0, 1_500.0)).notices(0.0).health(1_000_000);
+    let other = foe(at(2_900.0, 1_500.0)).notices(0.0);
+    let sim = scenario(map.foe(behind_a_wall).foe(other))
+        .player(fighter())
+        .start();
+    let how = Sweep {
+        timeout: ms(60_000),
+        ..Sweep::HUNT
+    };
+    // The one behind the wall is nearer when the other comes in range
+    let _ = sweep(&Play::new(), &sim, how);
+    assert!(when(&sim, |what| matches!(what, Happened::Died(_))).is_some());
+}
