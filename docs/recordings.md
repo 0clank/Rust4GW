@@ -258,6 +258,21 @@ Jaya Bluffs was simulated before anybody looked at the fights in its recording, 
   attacks and 3.3 skills for each foe, and in the recording 4.6 and 3.5.
 - Of all minions, only bone fiends are simulated, and only those of the party.
 
+Haiju Lagoon and Saoshang Trail were simulated the same way, before anybody looked at their fights, but with the party of the
+recording. The averages of 8 runs, all of which killed every foe:
+
+| | Haiju Lagoon | simulated | Saoshang Trail | simulated |
+|---|---|---|---|---|
+| Seconds in fights | 844 | 842 | 176 | 139 |
+| Health that the party lost | 11,071 | 4,993 | 455 | 1,005 |
+| Health that its spirits lost | 15,192 | 3,909 | 305 | 274 |
+| Health that its minions lost, about | 10,400 | 5,217 | 1,150 | 704 |
+| Deaths in the party | 0 | 0 | 0 | 0 |
+
+The time in fights on Haiju Lagoon fits partly by luck: foes took 166 damage in a second, and 148 in the recording. On Saoshang
+Trail it was 201 and 152. Hits of 50 to 75, which are mostly those of the mesmers, came two to four times as often as in the
+recordings.
+
 Shelter and Union stand as often as in recordings, during about 9 of 10 plain attacks of foes. The attacks themselves were too weak,
 so foes count 20 armor less now.
 
