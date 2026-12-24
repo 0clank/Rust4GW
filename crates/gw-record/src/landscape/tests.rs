@@ -1,0 +1,398 @@
+//! With a made-up `Gw.dat`.
+
+use std::fs;
+use std::io::Cursor;
+use std::path::PathBuf;
+
+use super::*;
+
+/// The landscape of Wajjun Bazaar (239), Kaineng Docks and The Marketplace.
+const WAJJUN: u32 = 0x265EF;
+
+fn words(numbers: &[u32]) -> Vec<u8> {
+    numbers.iter().flat_map(|it| it.to_le_bytes()).collect()
+}
+
+fn floats(numbers: &[f32]) -> Vec<u8> {
+    numbers.iter().flat_map(|it| it.to_le_bytes()).collect()
+}
+
+/// Packs as the game does, with every symbol in the codes: 0 to 127 have 8 bits, the others 9.
+struct Packer {
+    bits: Vec<bool>,
+}
+
+impl Packer {
+    fn put(&mut self, value: u32, count: u32) {
+        let bits = (0..count).rev().map(|bit| value >> bit & 1 != 0);
+        self.bits.extend(bits);
+    }
+
+    /// The lengths, from the last symbol to the first. An entry of the table is for up to 8 symbols.
+    fn lengths(&mut self, count: u32, long: u32) {
+        self.put(count, 16);
+        let mut left = count;
+        while left > 0 {
+            let length = if left > 128 { long } else { 8 };
+            let number = if left > 128 { left - 128 } else { left }.min(8);
+            // xentax.cpp: Table2 has (7 << 5 | 9) = 0xE9 at 57, and 0xE8 at 41. Both are in groups that end there, so they
+            // are the first code of a group: 0x03000000 with 10 bits and 0x07000000 with 9 bits
+            match (number, length) {
+                (8, 9) => self.put(0x0300_0000 >> 22, 10),
+                (8, 8) => self.put(0x0700_0000 >> 23, 9),
+                // 0x88 is at 38 and 0x89 at 39, so 3 and 2 before 41
+                (5, 8) => self.put((0x0700_0000 >> 23) + 3, 9),
+                (5, 9) => self.put((0x0700_0000 >> 23) + 2, 9),
+                other => panic!("{other:?} is not needed"),
+            }
+            left -= number;
+        }
+    }
+
+    fn symbol(&mut self, symbol: u32) {
+        // Codes go down from the highest one
+        match symbol {
+            0..128 => self.put(255 - symbol, 8),
+            _ => self.put(255 - (symbol - 128), 9),
+        }
+    }
+
+    /// `symbols` are bytes, or how far back and which symbol for the length.
+    fn block(&mut self, symbols: &[Result<u8, (u32, u32)>]) {
+        // 128 and 157 symbols, of which 256 to 284 are lengths
+        self.lengths(285, 9);
+        // 8 distances with 8 bits
+        self.lengths(8, 8);
+        self.put((symbols.len() as u32).div_ceil(4096) - 1, 4);
+        for symbol in symbols {
+            match *symbol {
+                Ok(byte) => self.symbol(byte.into()),
+                Err((distance, length)) => {
+                    self.symbol(length);
+                    self.put(255 - distance, 8);
+                    let more = [0, 0, 0, 0, 1, 1, 2, 2][distance as usize];
+                    self.put(0, more);
+                }
+            }
+        }
+    }
+
+    fn finish(mut self) -> Vec<u8> {
+        while !self.bits.len().is_multiple_of(32) {
+            self.bits.push(false);
+        }
+        let word = |bits: &[bool]| {
+            bits.iter()
+                .fold(0_u32, |word, bit| word << 1 | u32::from(*bit))
+        };
+        words(&self.bits.chunks(32).map(word).collect::<Vec<_>>())
+    }
+}
+
+fn packer() -> Packer {
+    let mut packer = Packer { bits: Vec::new() };
+    // The shortest repetition is 3
+    packer.put(0, 4);
+    packer.put(2, 4);
+    packer
+}
+
+fn packed(content: &[u8]) -> Vec<u8> {
+    let mut packer = packer();
+    for block in content.chunks(4096) {
+        packer.block(&block.iter().map(|byte| Ok(*byte)).collect::<Vec<_>>());
+    }
+    packer.finish()
+}
+
+#[test]
+fn what_the_game_has_packed_is_unpacked() {
+    // Two blocks, with codes of both lengths
+    let content: Vec<u8> = (0..5000_u32).map(|it| (it * 7 % 251) as u8).collect();
+    let packed = packed(&content);
+    let unpacked = inflate::inflate(&packed).unwrap();
+    assert_eq!(unpacked[..content.len()], content);
+
+    // Repeats 3 bytes from 1 back, which it is still writing, and then 4 from 5 back
+    let mut packer = packer();
+    packer.block(&[Ok(b'a'), Ok(b'b'), Err((0, 256)), Err((4, 257))]);
+    let unpacked = inflate::inflate(&packer.finish()).unwrap();
+    assert!(unpacked.starts_with(b"abbbbabbb"), "{unpacked:?}");
+
+    // Before the beginning is nothing
+    let mut packer = self::packer();
+    packer.block(&[
+        Ok(b'a'),
+        Err((4, 256)),
+        Ok(b'b'),
+        Ok(b'c'),
+        Ok(b'd'),
+        Ok(b'e'),
+        Ok(b'f'),
+    ]);
+    assert_eq!(inflate::inflate(&packer.finish()), None);
+}
+
+fn tagged(tag: u8, content: &[u8]) -> Vec<u8> {
+    [&[tag][..], &words(&[content.len() as u32]), content].concat()
+}
+
+/// Neighbours, then the sides: y of the upper and the lower one, then the left and right end of each.
+type Piece = ([u32; 4], [f32; 6]);
+
+fn plane(pieces: &[Piece], portals: &[[u16; 5]], along: &[u32]) -> Vec<u8> {
+    let count = pieces.len() as u32;
+    let head = [
+        2,
+        1,
+        count,
+        0,
+        0,
+        0,
+        portals.len() as u32,
+        along.len() as u32,
+    ];
+    let pieces = pieces.iter().flat_map(|(neighbours, sides)| {
+        // Portals on the left and right, which are not used
+        [words(neighbours), vec![0xFF; 4], floats(sides)].concat()
+    });
+    let portals = portals.iter().flat_map(|portal| {
+        let [size, start, behind, shared, flags] = *portal;
+        let numbers = [size, start, behind, shared].map(u16::to_le_bytes);
+        [numbers.concat(), vec![flags as u8]].concat()
+    });
+    [
+        tagged(0, &words(&head)),
+        // The size that is written here is wrong in the files of the game too
+        [vec![11], words(&[0]), vec![0; 16]].concat(),
+        tagged(1, &[0; 8]),
+        tagged(2, &pieces.collect::<Vec<_>>()),
+        tagged(3, &[0]),
+        tagged(4, &[]),
+        tagged(5, &[]),
+        tagged(6, &[]),
+        tagged(10, &words(along)),
+        tagged(9, &portals.collect::<Vec<_>>()),
+    ]
+    .concat()
+}
+
+/// Two pieces beside each other and a bridge that begins at the second one. 448 by 544 cells large, as the real one, and
+/// each step to the east is 1 higher and each to the south 2.
+fn map_file() -> Vec<u8> {
+    const NONE: u32 = u32::MAX;
+    let main = plane(
+        &[
+            ([NONE, 1, NONE, NONE], [960.0, 0.4, 0.0, 960.0, 0.0, 960.0]),
+            ([0, NONE, NONE, NONE], [0.4, -960.0, 0.0, 960.0, 0.0, 960.0]),
+        ],
+        // The second one is closed
+        &[[1, 0, 1, 7, 0], [1, 1, 1, 8, 4]],
+        &[1, 0],
+    );
+    let bridge = plane(
+        &[([NONE; 4], [-960.0, -1920.0, 100.0, 200.0, 100.0, 200.0])],
+        &[[1, 0, 0, 7, 0], [1, 0, 0, 8, 4]],
+        &[0],
+    );
+    let planes = [words(&[2]), main, bridge].concat();
+    let ground = [
+        words(&[0xEEFE_704C, 12, 1]),
+        tagged(7, &[1, 2, 3]),
+        tagged(8, &planes),
+    ]
+    .concat();
+
+    // The file 0xA825 of a portal and any other one. 0xA825 = a - 0xFF00FF + b * 0xFF00, so with b = 0x100 a is 0xA924
+    let name = |a: u16| [a.to_le_bytes(), 0x100_u16.to_le_bytes(), [0; 2]].concat();
+    let files = [vec![0; 5], name(0x100), name(0xA924)].concat();
+    let thing = |file: u16, x: f32, y: f32, more: u8| {
+        let end = vec![0; usize::from(more) * 8];
+        [
+            &file.to_le_bytes()[..],
+            &floats(&[x, y]),
+            &[0; 37],
+            &[more],
+            &end,
+        ]
+        .concat()
+    };
+    let things = [
+        vec![0; 10],
+        3_u16.to_le_bytes().to_vec(),
+        thing(0, 5.0, 5.0, 2),
+        thing(1, 300.0, -40.0, 1),
+        thing(1, 700.0, 800.0, 0),
+    ]
+    .concat();
+
+    let (columns, rows) = (448, 544);
+    let mut heights = Vec::new();
+    for down in (0..rows).step_by(32) {
+        for right in (0..columns).step_by(32) {
+            for row in down..down + 32 {
+                // Less is higher in the game
+                heights.extend((right..right + 32).map(|column| -((column + 2 * row) as f32)));
+            }
+        }
+    }
+    let terrain = [
+        vec![0; 13],
+        words(&[columns, rows]),
+        vec![0; 23],
+        floats(&heights),
+        vec![0; 40],
+    ]
+    .concat();
+    let info = [vec![0; 5], floats(&[-9600.0, -26112.0, 33408.0, 26112.0])].concat();
+    let chunks = [
+        (0x2000_000C, info),
+        (0x2000_0002, terrain),
+        (0x2100_0004, files),
+        (0x2000_0004, things),
+        (0x2000_0008, ground),
+    ];
+    let chunks = chunks
+        .iter()
+        .flat_map(|(kind, content)| [words(&[*kind, content.len() as u32]), content.clone()])
+        .flatten();
+    [b"ffna\x03".to_vec(), chunks.collect()].concat()
+}
+
+/// With one file in it, as the second of its linked parts.
+fn archive(file: u32, content: &[u8], is_packed: bool) -> Vec<u8> {
+    let entry = |offset: usize, size: usize, flags: [u8; 4], next: u32| {
+        let place = [
+            (offset as u64).to_le_bytes().to_vec(),
+            words(&[size as u32]),
+        ]
+        .concat();
+        [place, flags.to_vec(), words(&[next, 0])].concat()
+    };
+    let numbers = words(&[file, 16]);
+    let (numbers_at, content_at) = (32, 32 + numbers.len());
+    let list_at = content_at + content.len();
+    let mut list = [b"Mft\x1a".to_vec(), words(&[0, 0, 18, 0, 0])].concat();
+    list.extend(entry(0, 0, [0; 4], 0));
+    list.extend(entry(numbers_at, numbers.len(), [0, 0, 1, 0], 0));
+    for _ in 3..16 {
+        list.extend(entry(0, 0, [0; 4], 0));
+    }
+    list.extend(entry(0, 5, [0, 0, 1, 0], 17));
+    list.extend(entry(
+        content_at,
+        content.len(),
+        [if is_packed { 8 } else { 0 }, 0, 1, 1],
+        0,
+    ));
+    let head = [
+        b"3AN\x1a".to_vec(),
+        words(&[32, 512, 0]),
+        (list_at as u64).to_le_bytes().to_vec(),
+        words(&[list.len() as u32, 0]),
+    ];
+    [head.concat(), numbers, content.to_vec(), list].concat()
+}
+
+/// A folder of the program that is gone after the test.
+struct Home(PathBuf);
+
+impl Home {
+    fn new(name: &str) -> Self {
+        let name = format!("rust4gw-landscape-{name}-{}", std::process::id());
+        let folder = std::env::temp_dir().join(name);
+        let _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(&folder).unwrap();
+        Self(folder)
+    }
+
+    fn load(&self, archive: Vec<u8>, is_saved: bool) -> Answer<String> {
+        load_from(&self.0, Archive::new(Cursor::new(archive))?, is_saved)
+    }
+
+    fn sql(&self, sql: &str) -> String {
+        world::sql(&self.0, sql, false).unwrap()
+    }
+}
+
+impl Drop for Home {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+#[test]
+fn the_ground_of_a_map_comes_from_the_file_of_the_game() {
+    let home = Home::new("ground");
+    let said = home.load(archive(WAJJUN, &packed(&map_file()), true), true);
+    let said = said.unwrap();
+    assert!(
+        said.contains("3 maps with 1 landscapes and 3 pieces"),
+        "{said}"
+    );
+    // The other files are not in it
+    assert!(said.contains("Left out: "), "{said}");
+    assert!(!said.contains("units large"), "{said}");
+
+    let ground = world::ground(&home.0, 239).unwrap().unwrap();
+    assert_eq!(
+        ground.pieces,
+        [
+            (0, [960, 0, 960], [0, 0, 960]),
+            (0, [0, 0, 960], [-960, 0, 960]),
+            (1, [-960, 100, 200], [-1920, 100, 200]),
+        ]
+    );
+    // Beside each other, and the bridge through the open portal
+    assert_eq!(ground.links, [(0, 1), (1, 2)]);
+    assert_eq!(ground.exits, [(300, -40), (700, 800)]);
+    assert_eq!(world::ground(&home.0, 81).unwrap(), None);
+
+    let place = "SELECT map, landscape, continent, left, top, right, bottom, west, north FROM map_place WHERE map = 239";
+    let place = home.sql(place);
+    let expected = "239\t157167\t2\t2560\t1152\t3008\t1696\t-9600\t26112";
+    assert!(place.replace(".0", "").ends_with(expected), "{place}");
+}
+
+#[test]
+fn recorded_ground_stays_and_is_compared() {
+    let home = Home::new("compared");
+    // The first piece with the real heights: at its corners 100 and 110 steps to the east, 262 and 272 to the south. The
+    // second one does not fit
+    let sql = "INSERT INTO map (id) VALUES (239);
+        INSERT INTO ground_piece VALUES (239, 0, 0, 960, 0, 960, 0, 0, 960), (239, 1, 0, 5000, 0, 1, 4000, 0, 1);
+        INSERT INTO ground_height VALUES (239, 0, 2, '[624,634,644,654]')";
+    world::sql(&home.0, sql, true).unwrap();
+    let archive = archive(WAJJUN, &map_file(), false);
+
+    let said = home.load(archive.clone(), false).unwrap();
+    assert!(
+        said.contains("1 of 2 recorded pieces are the same"),
+        "{said}"
+    );
+    assert!(said.contains("half of 4 differ by less than 0"), "{said}");
+    assert!(!home.0.join("world/ground.db").exists());
+    assert_eq!(home.sql("SELECT count(*) FROM map_place"), "count(*)\n0");
+
+    home.load(archive.clone(), true).unwrap();
+    // A second time changes nothing
+    let first = fs::read(home.0.join("world/ground.db")).unwrap();
+    home.load(archive, true).unwrap();
+    assert_eq!(fs::read(home.0.join("world/ground.db")).unwrap(), first);
+    let ground = world::ground(&home.0, 239).unwrap().unwrap();
+    assert_eq!(ground.pieces.len(), 2);
+    assert_eq!(ground.pieces[1].1, [5000, 0, 1]);
+}
+
+#[test]
+fn another_file_or_a_damaged_one_changes_nothing() {
+    let home = Home::new("damaged");
+    assert!(home.load(vec![0; 5000], true).is_err());
+    let good = archive(WAJJUN, &map_file(), false);
+    assert!(home.load(good[..good.len() - 10].to_vec(), true).is_err());
+    let mut file = map_file();
+    file.truncate(file.len() - 10);
+    let said = home.load(archive(WAJJUN, &file, false), true).unwrap_err();
+    assert!(said.contains("Wajjun Bazaar (239)"), "{said}");
+    assert!(!home.0.join("world/ground.db").exists());
+}

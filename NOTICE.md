@@ -16,7 +16,8 @@ Where the game keeps its functions for the messages of the server, and what the 
 ## GWToolboxpp
 
 The squares of the world map that can be uncovered (`crates/gw-data/src/generated/cartography.rs`) are from
-[GWToolboxpp](https://github.com/gwdevhub/GWToolboxpp), by way of BotsHub.
+[GWToolboxpp](https://github.com/gwdevhub/GWToolboxpp), by way of BotsHub. How `Gw.dat` and the ground of the maps in it are
+read (`crates/gw-record/src/landscape`), and the list of the maps there (`maps.txt`), are ported from it directly.
 
 MIT License, Copyright (c) 2024 Guild Wars Dev Hub
 
@@ -29,6 +30,35 @@ furnished to do so, subject to the following conditions:
 
 The above copyright notice and this permission notice shall be included in all
 copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+## GuildWarsMapBrowser
+
+How a file of `Gw.dat` is unpacked and where the heights of a map are (`crates/gw-record/src/landscape/inflate.rs` and
+`map_file.rs`) is from [GuildWarsMapBrowser](https://github.com/Jonathan-Greve/GuildWarsMapBrowser) by Jonathan Bjørn Greve.
+
+Custom License
+
+Copyright (c) [2023] [Jonathan Bjørn Greve]
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+1. The above copyright notice, this permission notice, and a link to the original repository (https://github.com/Jonathan-Greve/GuildWarsMapBrowser) shall be included in all
+copies or substantial portions of the Software.
+
+2. Users must provide credit to the original author [Jonathan Bjørn Greve], either by including the author's name and a link to the original repository (https://github.com/Jonathan-Greve/GuildWarsMapBrowser) in the documentation, or by visibly displaying the author's name and the link to the original repository in any derived software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,

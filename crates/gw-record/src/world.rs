@@ -16,6 +16,7 @@ use rusqlite::{Connection, params_from_iter};
 use serde::{Deserialize, Serialize};
 
 use crate::entry::{Entry, Ground, Place, Side, Stats, What};
+use crate::landscape::{self, MapPlace};
 use crate::visits::{self, FoeLog, VisitLog, Visits};
 use crate::{GROUND_FOLDER, VISITS_FOLDER, ground};
 
@@ -375,9 +376,31 @@ pub fn recordings(home: &Path) -> Answer<Vec<PathBuf>> {
     Ok(paths)
 }
 
-/// The walkable ground of a map, if a recording had it.
+/// The walkable ground of a map: that of a recording, or else that from the files of the game.
 pub fn ground(home: &Path, map: u32) -> Answer<Option<Ground>> {
-    maps::ground(&db::read(home)?, map).said()
+    match maps::ground(&db::read(home)?, map).said()? {
+        Some(ground) => Ok(Some(ground)),
+        None => landscape::ground(home, map),
+    }
+}
+
+/// All maps with recorded ground.
+pub(crate) fn recorded_ground(home: &Path) -> Answer<Vec<(u32, Ground)>> {
+    let db = db::read(home)?;
+    let sql = "SELECT DISTINCT map FROM ground_piece ORDER BY map";
+    let maps: Vec<u32> = db::all(&db, sql, [], |row| row.get(0)).said()?;
+    let grounds = maps.into_iter().map(|map| {
+        let ground = maps::ground(&db, map).said()?;
+        Ok((map, ground.unwrap_or_default()))
+    });
+    grounds.collect()
+}
+
+/// Writes where the maps are, instead of what was there.
+pub(crate) fn write_places(home: &Path, places: &[MapPlace]) -> Answer<()> {
+    let db = db::change(home)?;
+    maps::write_places(&db, places).said()?;
+    db::keep(&db)
 }
 
 /// All kinds of foes that were recorded, sorted by model.

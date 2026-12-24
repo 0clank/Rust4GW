@@ -1115,7 +1115,7 @@ fn heights_are_kept_when_an_older_file_has_none() {
     write(400, "");
     home.add(1, ARRIVED);
     let db = rusqlite::Connection::open(home.0.join("world/world.db")).unwrap();
-    db.execute_batch("DROP TABLE ground_height; PRAGMA user_version = 2")
+    db.execute_batch("DROP TABLE ground_height; DROP TABLE map_place; PRAGMA user_version = 2")
         .unwrap();
     drop(db);
 

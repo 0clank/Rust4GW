@@ -3,10 +3,11 @@
 //!
 //! [`Recorder`] writes a file with one JSON object for each line, see [`Entry`]. Whoever owns it calls [`Recorder::look`] every
 //! [`EVERY`]. [`route`] makes a bot of what somebody plays by hand. [`skills`] writes the skills of the game to a file, and
-//! [`world`] puts together what recordings tell about foes.
+//! [`world`] puts together what recordings tell about foes, and [`landscape`] reads the ground of all maps from the files of the game.
 
 mod entry;
 mod ground;
+pub mod landscape;
 mod recorder;
 pub mod route;
 pub mod skills;
