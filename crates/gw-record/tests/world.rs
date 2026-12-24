@@ -964,6 +964,27 @@ fn weaknesses_and_gear_are_answered_without_a_recording() {
     assert!(ask("teapot").is_err());
 }
 
+/// From the vanquish of Sunqua Vale: the spirits of a ritualist were counted as 16 more foes.
+#[test]
+fn spirits_of_the_foes_are_no_foes() {
+    let home = Home::new("spirits");
+    let attack = r#"{"t":1500,"is":"casts","agent":8,"skill":1248,"name":"Pain (attack)"}"#;
+    let text = ARRIVED.to_owned()
+        + &foe(0, 7, 3962, r#""x":1000,"y":0"#)
+        + &foe(1000, 8, 4265, r#""x":1000,"y":0"#)
+        + attack
+        + "\n";
+    home.add(1, &text);
+    let models: Vec<_> = home.foes().iter().map(|kind| kind.model).collect();
+    assert_eq!(models, [3962]);
+    assert_eq!(
+        home.sql("SELECT count(*) AS foes FROM spawn")
+            .matches('1')
+            .count(),
+        1
+    );
+}
+
 #[test]
 fn a_foe_gets_its_name_when_that_becomes_known() {
     let home = Home::new("named");
