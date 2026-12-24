@@ -14,6 +14,7 @@ use crate::world;
 
 mod archive;
 mod arrivals;
+mod boxes;
 mod inflate;
 mod map_file;
 mod props;
@@ -153,7 +154,7 @@ pub(crate) fn props(home: &Path, map: u32) -> Answer<Option<Vec<Vec<Side>>>> {
     }
 }
 
-/// Reads what blocks the view on all maps from `Gw.dat`, and writes it to `world/props.db`.
+/// Reads what blocks the view on all maps from `Gw.dat`, and writes it to `world/props.db` as simple boxes.
 pub fn load_props(home: &Path, archive: &Path) -> Answer<String> {
     load_props_from(home, Archive::<File>::open(archive)?)
 }
@@ -165,7 +166,10 @@ fn load_props_from<R: Read + Seek>(home: &Path, mut archive: Archive<R>) -> Answ
     for file in files {
         let content = archive.file(file, STREAM);
         match content.and_then(|content| props::read(&content)) {
-            Ok(blocks) => props.push((file, blocks)),
+            Ok(blocks) => {
+                let boxes = blocks.iter().flat_map(|block| boxes::around(block));
+                props.push((file, boxes.collect::<Vec<_>>()));
+            }
             Err(error) => {
                 let names = maps().filter(|placed| placed.landscape == file);
                 let names: Vec<_> = names.map(|placed| name(placed.map)).collect();
@@ -179,7 +183,7 @@ fn load_props_from<R: Read + Seek>(home: &Path, mut archive: Archive<R>) -> Answ
     let size = store::write_props(home, &props)?;
     let _ = writeln!(
         out,
-        "{} blocks on {} landscapes. world/props.db has {} KB",
+        "{} boxes on {} landscapes. world/props.db has {} KB",
         props.iter().map(|(_, blocks)| blocks.len()).sum::<usize>(),
         props.len(),
         size / 1024
