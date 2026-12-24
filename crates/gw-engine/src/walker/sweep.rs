@@ -406,6 +406,11 @@ impl Walker {
         self.swept.seen.contains(&cell)
     }
 
+    /// The map is searched for foes to kill.
+    pub(super) fn is_hunting(&self) -> bool {
+        self.swept.sweep.is_some_and(|sweep| sweep.hunt)
+    }
+
     /// Whether a walk ends because of a foe that is too far away for a fight.
     // AutoSweep.au3: AutoSweepWalkPath
     pub(super) fn is_hunt_due(&self, view: &View, search: &Search, stops: Stops) -> bool {
@@ -424,7 +429,7 @@ impl Walker {
     /// The foe with the shortest way to it.
     // AutoSweep.au3: AutoSweepHuntTarget
     fn find_prey<'a>(&self, view: &'a View, search: &Search) -> Option<(&'a Agent, CellId)> {
-        if !self.swept.sweep.is_some_and(|sweep| sweep.hunt) {
+        if !self.is_hunting() {
             return None;
         }
         let near = self.prey(view).filter_map(|foe| {
