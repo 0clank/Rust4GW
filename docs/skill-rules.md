@@ -111,7 +111,12 @@ A mistake is shown in the log at the start of a bot. It only leaves out the rule
 | `allies` | At least `count` of the party, with the player, are in need: `health_below`, `is` (a state) and `range` |
 | `dead_allies` | At least so many of the party are dead |
 | `own_spirits` | At least `count` of the spirits that the player has made: `health_below`, and `out_of_reach: true` for those more than 1240 away from the foe, while the player is closer and not next to them |
+| `foes_near_corpse` | At least so many foes are nearby the corpse that is the nearest one to the target. For what explodes there |
 | `corpses_near`, `spirits_near` | At least so many are in earshot. Pets count as spirits, because the game has them on the same side |
+
+Of several targets that fit, a skill takes the one with the highest priority, so `prefer_when` also chooses between them. Heals with
+`target_health_below` take the one with the least health, and `foe` is always the one attacked. Attacks of the type `attack` can go
+to `any_foe` and `most_grouped_foe` too, which is meant for bows and spears.
 
 What cannot be seen:
 
@@ -164,7 +169,9 @@ player. If only the weapon is used, a line says why each skill was not.
 
 The types and requirements are from the lists of skills in the [Guild Wars Wiki](https://wiki.guildwars.com/wiki/List_of_skills).
 Its page of the core skills of the necromancer could not be read: those rules are from memory, and so are those of the few skills
-with the note "Not looked up". All priorities are a first guess.
+with the note "Not looked up". All priorities are a first guess. Rules
+for the skills of the general builds on [PvXwiki](https://gwpvx.fandom.com/wiki/Category:Great_working_general_builds) were compared
+with what their pages say about using them.
 
 Switched off are skills for running, those that move the player out of the fight, and those that cost energy for as long as they are
 on somebody else. Each says why in its `note`.
