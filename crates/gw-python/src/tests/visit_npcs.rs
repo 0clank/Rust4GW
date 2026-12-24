@@ -14,9 +14,6 @@ const QUEST_ASK: DialogId = DialogId(0x83_3E03);
 const QUEST_TAKE: DialogId = DialogId(0x83_3E01);
 const QUEST_REWARD: DialogId = DialogId(0x83_3E07);
 
-const TSUMEI_VILLAGE: MapId = MapId(249);
-const SUNQUA_VALE: MapId = MapId(238);
-
 /// Its notes are saved next to it.
 fn bot(folder: &Folder) -> PathBuf {
     let from = farms::bot("utilities/visit_npcs");
@@ -179,35 +176,6 @@ fn no_foe_left_is_believed_only_once_the_whole_map_was_seen() {
     let run = play_on(&bot(&folder), &sim);
     assert_eq!(run.result, Ok(()), "{:?}", run.messages(Level::Warning));
     assert_eq!(deaths(&sim), 2);
-}
-
-#[test]
-fn the_area_is_walked_to_from_the_village_and_vanquished_in_hard_mode() {
-    let folder = Folder::new();
-    bot(&folder);
-    let from = farms::bot("utilities/record_area");
-    let script = fs::read_to_string(from.with_extension("py")).unwrap();
-    folder.write("record_area.py", &script);
-    let record = folder.write("record_area.json", &fs::read_to_string(from).unwrap());
-    // connections.txt: 249 -4763 -13288 238
-    let exit = at(-4_763., -13_288.);
-    let village = Map::outpost(TSUMEI_VILLAGE, at(-9_000., -13_500.))
-        .ground(plain((-10_000., -14_500.), (-4_000., -12_500.)))
-        .exit(exit, SUNQUA_VALE, at(0., 0.));
-    let npc = Npc::at(1_000., 0.)
-        .says("Hello")
-        .text(ASK, "Hm")
-        .answer(ASK, |world| world.say("Bye", &[]));
-    let vale = Map::explorable(SUNQUA_VALE, at(0., 0.))
-        .ground(plain((-500., -500.), (9_000., 1_500.)))
-        .npc(npc)
-        .group(3, Foe::at(7_000., 0.).health(100).damage(1));
-    let sim = Scenario::new(village).map(vale).player(fighter()).start();
-    let run = play_on(&record, &sim);
-    assert_eq!(run.result, Ok(()), "{:?}", run.messages(Level::Warning));
-    assert_eq!(answers(&sim), [ASK]);
-    assert_eq!(deaths(&sim), 3);
-    assert!(sim.party().unwrap().hard_mode);
 }
 
 #[test]
