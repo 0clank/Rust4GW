@@ -5,6 +5,7 @@ use gpui::{
 };
 use gw_json::setup::LOOT_FILE;
 
+use crate::hub::Hub;
 use crate::loot_tree::{Row, RowKind};
 use crate::search::Search;
 use crate::style::{self, Look, button, pressable, small};
@@ -18,13 +19,21 @@ impl HubView {
         let close = button("close-loot", "Close all", Look::Quiet, true)
             .on_click(Self::on_press(cx, |hub| hub.loot_mut().close_all()));
         let name = self.hub.loot_file();
-        let about = match name == LOOT_FILE {
-            true => {
-                "These come with the program. The first change makes a copy, \"My loot settings\", and uses it from then on."
+        let reset = button(
+            "reset-loot",
+            "Reset to default",
+            Look::Plain,
+            loot.can_reset(),
+        )
+        .on_click(Self::on_press(cx, Hub::reset_loot));
+        let about = match loot.said() {
+            Some(said) => said.to_owned(),
+            None if name == LOOT_FILE => {
+                "These come with the program. The first change makes a copy, \"My loot settings\", and uses it from then on.".into()
             }
-            false => {
+            None => {
                 "Each change is saved at once, and counts from the next run on for everything that uses this file. Another file \
-                 can be chosen on the page Items."
+                 can be chosen on the page Items.".into()
             }
         };
         let problem = loot
@@ -61,7 +70,8 @@ impl HubView {
                             .child(self.loot_search.clone()),
                     )
                     .child(open)
-                    .child(close),
+                    .child(close)
+                    .child(reset),
             );
         let count = loot.rows().len();
         let nothing = (count == 0 && loot.is_searching())

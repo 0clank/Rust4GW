@@ -404,6 +404,8 @@ fn settings_that_are_not_there_or_broken_sell_nothing() {
         choices.loot_file = name.into();
         assert_eq!(choices.read_files(&conf).len(), problems, "{name}");
         assert_eq!(choices.item_rules.has_any("Sell items"), sells, "{name}");
+        // Items are still picked up without the file. Mine says nothing about that
+        assert_eq!(choices.loot.want_nothing(), name == "Mine", "{name}");
     }
     std::fs::remove_dir_all(&conf).unwrap();
 }

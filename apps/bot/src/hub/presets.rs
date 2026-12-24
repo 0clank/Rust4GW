@@ -139,7 +139,7 @@ impl Hub {
                 true => format!("{what} into {to}."),
                 false => format!(
                     "{what} into {to}, but the loot settings \"{loot}\" are not there. Choose others on the page Items, or \
-                     nothing is picked up, sold or stored."
+                     nothing is sold or stored."
                 ),
             },
         );
