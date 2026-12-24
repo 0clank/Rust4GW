@@ -7,6 +7,7 @@ mod gear;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
 use gw_api::travel::Districts;
@@ -21,7 +22,9 @@ use gw_record::world::{
     self, Amount, Consumable, Counts, Kind, KnownKind, Numbers, SeenBuild, Skill,
 };
 use gw_sim::fight::{DamageKind, Fighter, SkillKind};
-use gw_sim::{Character, Foe, Ground, Happened, Map, Scenario, SimSkill, Terrain, Who, skills};
+use gw_sim::{
+    Character, Foe, Ground, Happened, Map, Scenario, SimSkill, Terrain, Who, World, skills,
+};
 
 use gear::{Gear, Wearer};
 
@@ -30,6 +33,8 @@ type Answer<T> = Result<T, String>;
 const BOT: &str = "bots/auto/auto_vanquish.json";
 /// A fight is over when nobody was hit for so long. The numbers of recordings go by the same rule.
 const CALM: Duration = Duration::from_secs(8);
+/// So often it is looked how far the player has gone.
+const LOOK: Duration = Duration::from_millis(500);
 /// Of simulated time.
 const LONGEST: Duration = Duration::from_secs(4 * 3_600);
 const HEROES: usize = 3;
@@ -129,9 +134,14 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         }
         let sim = scenario.hard_mode().seed(seed).start();
         sim.world(|world| world.after(LONGEST, |world| world.close_client()));
+        let walked = Arc::new(Mutex::new(Vec::new()));
+        let places = walked.clone();
+        sim.world(|world| follow(world, places));
         let session = Session::new(&sim, Control::new(), 1, |_| {});
         let ended = bot.run(&session);
         let mut run = Run::read(&sim.log(), size);
+        let walked = walked.lock().map_err(|error| error.to_string())?;
+        run.add_way(&walked);
         let left = sim.world(|world| world.foes());
         run.left = left.iter().filter(|foe| !foe.is_dead()).count() as u32;
         Ok((run, ended.err().map(|error| error.to_string())))
@@ -187,6 +197,17 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
     Ok(out.trim_end().to_owned())
 }
 
+/// Notes where the player is, again and again.
+fn follow(world: &mut World, places: Arc<Mutex<Vec<(Duration, Position)>>>) {
+    if let Some(player) = world.player()
+        && let Ok(mut places) = places.lock()
+    {
+        let now = LOOK * places.len() as u32;
+        places.push((now, player.position));
+    }
+    world.after(LOOK, |world| follow(world, places));
+}
+
 fn skill_name(skill: SkillId) -> &'static str {
     skills::numbers(skill).map_or("?", |numbers| numbers.name)
 }
@@ -202,6 +223,9 @@ struct Run {
     party_died: f32,
     foes_died: u32,
     left: u32,
+    lasted: Duration,
+    /// How far the player has walked.
+    way: f32,
     /// Damage to foes: by the player, by each hero, and by spirits.
     dealt: BTreeMap<u32, f32>,
     /// By the party or by foes.
@@ -263,6 +287,13 @@ impl Run {
         run
     }
 
+    fn add_way(&mut self, places: &[(Duration, Position)]) {
+        for pair in places.windows(2) {
+            self.way += pair[0].1.distance_to(pair[1].1);
+            self.lasted = pair[1].0;
+        }
+    }
+
     fn end_fight(&mut self, fight: Option<(Duration, Duration)>) {
         if let Some((first, last)) = fight {
             self.fights += 1;
@@ -283,6 +314,8 @@ impl Run {
             minions_lost: runs.iter().map(|run| run.minions_lost).sum::<f32>() / count as f32,
             party_died: runs.iter().map(|run| run.party_died).sum::<f32>() / count as f32,
             foes_died: mean(|run| run.foes_died),
+            lasted: runs.iter().map(|run| run.lasted).sum::<Duration>() / count,
+            way: runs.iter().map(|run| run.way).sum::<f32>() / count as f32,
             left: mean(|run| run.left),
             dealt: BTreeMap::new(),
             skills: BTreeMap::new(),
@@ -294,7 +327,7 @@ impl std::fmt::Display for Run {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             out,
-            "{} foes killed, {} left, {} fights in {} s, the party lost {:.0} health, its spirits {:.0}, its minions {:.0}, {} of the party died",
+            "{} foes killed, {} left, {} fights in {} s, the party lost {:.0} health, its spirits {:.0}, its minions {:.0}, {} of the party died. It took {} min and a way of {:.0}",
             self.foes_died,
             self.left,
             self.fights,
@@ -302,7 +335,9 @@ impl std::fmt::Display for Run {
             self.party_lost,
             self.spirits_lost,
             self.minions_lost,
-            self.party_died
+            self.party_died,
+            self.lasted.as_secs() / 60,
+            self.way
         )
     }
 }
