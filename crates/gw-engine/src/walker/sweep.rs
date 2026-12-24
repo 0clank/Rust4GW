@@ -166,6 +166,7 @@ impl Walker {
                 ..Swept::default()
             };
             self.given_up.clear();
+            self.went_near.clear();
             self.ground.unblock_all();
         }
         let result = (|| {
@@ -285,6 +286,7 @@ impl Walker {
             // Everything was seen, except for what could not be reached
             if retries < RETRIES {
                 let was_blocked = self.ground.unblock_all() > 0;
+                self.look_again_for_given_up();
                 let left = self.ground.walkable_cells();
                 if was_blocked
                     || left
@@ -329,7 +331,24 @@ impl Walker {
             ));
             self.swept.forget();
             self.given_up.clear();
+            self.went_near.clear();
             self.note_progress(watch)?;
+        }
+    }
+
+    /// Foes that were given up are hunted once more: where they were counts as not seen.
+    fn look_again_for_given_up(&mut self) {
+        let Some(sweep) = self.swept.sweep.filter(|sweep| sweep.hunt) else {
+            return;
+        };
+        self.went_near.clear();
+        for (_, at) in std::mem::take(&mut self.given_up) {
+            if let Some(cell) = self.ground.nearest_walkable(at, None, NEAR) {
+                let steps = (sweep.cover / self.ground.square_size()).ceil() as u32;
+                for cell in self.ground.cells_within(cell, steps, sweep.cover) {
+                    self.swept.seen.remove(&cell);
+                }
+            }
         }
     }
 
@@ -399,7 +418,7 @@ impl Walker {
     // AutoSweep.au3: AutoSweepFoeFilter
     fn prey<'a>(&self, view: &'a View) -> impl Iterator<Item = &'a Agent> {
         foes_around(&view.agents, &view.me, range::COMPASS, None)
-            .filter(|foe| foe.is_enemy() && !self.given_up.contains(&foe.id))
+            .filter(|foe| foe.is_enemy() && !self.given_up.contains_key(&foe.id))
     }
 
     /// The foe with the shortest way to it.
@@ -446,7 +465,7 @@ impl Walker {
             "Giving up foe {} (model {}): {why}",
             foe.id, foe.model.0
         ));
-        self.given_up.insert(foe.id);
+        self.given_up.insert(foe.id, foe.position);
         Ok(true)
     }
 

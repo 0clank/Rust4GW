@@ -6,7 +6,7 @@ mod special;
 mod stay;
 mod sweep;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -63,8 +63,10 @@ pub struct Walker {
     ground: WalkMap,
     mark: WalkableMark,
     map: MapState,
-    /// Foes that a fight did not kill in time. They start no more fights.
-    given_up: HashSet<AgentId>,
+    /// Foes that a fight did not kill in time, and where they were. They start no more fights.
+    given_up: HashMap<AgentId, Position>,
+    /// How often the player went nearer to a foe that it did not get at.
+    went_near: HashMap<AgentId, usize>,
     /// The dead of the party that nobody revived in time.
     left_dead: HashSet<AgentId>,
     /// How to fight on this map.
@@ -106,6 +108,10 @@ const FIGHT: FightOptions = FightOptions {
 };
 /// Foes this close on the player's plane are fought even if no way to them is known.
 const CLOSE: f32 = 600.0;
+/// So near the player goes to a foe that it does not get at, the first time and the second time.
+const NEAR_FOE: [f32; 2] = [600.0, 300.0];
+/// So many ways are tried for that.
+const WAYS_TO_FOE: u32 = 3;
 /// This close to a waypoint is there.
 const PRECISION: f32 = 150.0;
 /// Longest way to a chest.
@@ -147,7 +153,8 @@ impl Walker {
             ground,
             mark,
             map: session.map()?,
-            given_up: HashSet::new(),
+            given_up: HashMap::new(),
+            went_near: HashMap::new(),
             left_dead: HashSet::new(),
             fights: FIGHT,
             wipes: 0,
@@ -431,7 +438,8 @@ impl Walker {
         let mut me = watch.me()?;
         let start = session.now();
         // The original has no limit without fights
-        let limit = stops.foes.then(|| {
+        let looks = stops.foes || stops.hunted.is_some();
+        let limit = looks.then(|| {
             Duration::from_secs(5) + Duration::from_millis(8).mul_f32(me.position.distance_to(to))
         });
         let mut looked_at = start;
@@ -449,11 +457,13 @@ impl Walker {
             self.last_seen = me.position;
             self.mark_seen(&me);
             let now = session.now();
-            if stops.foes && now.saturating_sub(looked_at) >= LOOK_PAUSE {
+            if looks && now.saturating_sub(looked_at) >= LOOK_PAUSE {
                 looked_at = now;
                 watch.check_until()?;
                 let view = watch.look()?;
-                if self.has_foes(&view, Some(search)) || self.is_hunt_due(&view, search, stops) {
+                if (stops.foes && self.has_foes(&view, Some(search)))
+                    || self.is_hunt_due(&view, search, stops)
+                {
                     return Ok(Walked::Interrupted);
                 }
                 if stops.chests && self.find_chest(watch, search, &view)?.is_some() {
@@ -562,7 +572,7 @@ impl Walker {
         }
         let me = &view.me;
         foes_around(&view.agents, me, self.fights.range, None).any(|foe| {
-            if self.given_up.contains(&foe.id) {
+            if self.given_up.contains_key(&foe.id) {
                 return false;
             }
             let is_close = foe.plane == me.plane && foe.distance_to(me) < CLOSE;
@@ -580,9 +590,11 @@ impl Walker {
         let fights = self.fights.clone();
         let mut looter = self.looter.take();
         let is_over = |view: &View| !self.has_foes(view, search);
+        let is_far = |view: &View, foe: &Agent| self.could_go_nearer(view, search, foe);
         let mut fighter = Fighter::new(watch, &fights)
             .until(&is_over)
-            .cut_short(watch.until);
+            .cut_short(watch.until)
+            .unless_far(&is_far);
         fighter.left_dead = self.left_dead.clone();
         let fought = match &mut looter {
             Some(looter) => {
@@ -596,9 +608,16 @@ impl Walker {
             None => fighter.kill_foes(None),
         };
         let was_cut_short = fighter.was_cut_short();
+        let out_of_reach = fighter.out_of_reach();
         let left_dead = fighter.left_dead;
         self.looter = looter;
         self.left_dead = left_dead;
+        if let Some(foe) = out_of_reach
+            && fought.is_ok()
+        {
+            self.go_nearer(watch, foe)?;
+            return Ok(true);
+        }
         if was_cut_short && fought.is_ok() {
             return Err(Halt::CutShort);
         }
@@ -610,7 +629,7 @@ impl Walker {
                         "Giving up foe {} (model {}): could not kill it",
                         foe.id, foe.model.0
                     ));
-                    self.given_up.insert(foe.id);
+                    self.given_up.insert(foe.id, foe.position);
                 }
             }
             Ok(_) => {}
@@ -619,6 +638,61 @@ impl Walker {
             Err(halt) => return Err(halt),
         }
         Ok(true)
+    }
+
+    /// The ground around a foe that the player goes to next if it does not get at the foe. Empty if it was there already.
+    fn ground_near(&self, foe: &Agent) -> Vec<CellId> {
+        let times = self.went_near.get(&foe.id).copied().unwrap_or(0);
+        let Some(&distance) = NEAR_FOE.get(times) else {
+            return Vec::new();
+        };
+        let ground = &self.ground;
+        let cell = ground.nearest_walkable(foe.position, Some(foe.plane), 3);
+        // Ways on the squares are up to 1.4 times longer than straight lines
+        let steps = (1.4 * distance / ground.square_size()).ceil() as u32;
+        cell.map_or_else(Vec::new, |cell| ground.cells_within(cell, steps, distance))
+    }
+
+    /// Whether a way leads nearer to a foe than the player is, which may stand close to it but behind a wall.
+    fn could_go_nearer(&self, view: &View, search: Option<&Search>, foe: &Agent) -> bool {
+        let near = self.ground_near(foe);
+        let me = &view.me;
+        let mine = self
+            .ground
+            .nearest_walkable(me.position, Some(me.plane), NEAR);
+        mine.is_some_and(|mine| !near.contains(&mine))
+            && search.is_some_and(|search| near.iter().any(|&cell| search.is_reached(cell)))
+    }
+
+    /// Walks to a foe that is out of reach, on ways around walls and past other foes. In a fight the player only goes to its
+    /// target in a straight line.
+    fn go_nearer(&mut self, watch: &Watch, foe: AgentId) -> watch::Result<()> {
+        watch.session.info(format!(
+            "Not getting at foe {foe} from here, walking nearer to it"
+        ));
+        let stops = Stops {
+            hunted: Some(foe),
+            ..Stops::default()
+        };
+        for _ in 0..WAYS_TO_FOE {
+            let view = watch.look()?;
+            let Some(foe) = view.agents.iter().find(|agent| agent.id == foe) else {
+                break;
+            };
+            let Some(search) = self.search_from(&view.me) else {
+                break;
+            };
+            let near = self.ground_near(foe).into_iter();
+            let near = near.filter(|&cell| search.is_reached(cell));
+            let Some(target) = near.min_by_key(|&cell| search.cost_to(cell)) else {
+                break;
+            };
+            if self.walk_way(watch, &search, target, stops)? != Walked::Stuck {
+                break;
+            }
+        }
+        *self.went_near.entry(foe).or_default() += 1;
+        Ok(())
     }
 
     /// Whether the player can walk to an item, and in a straight line without leaving the map.

@@ -68,6 +68,12 @@ const COMMAND_PAUSE: Duration = Duration::from_millis(100);
 const IDLE_PAUSE: Duration = Duration::from_millis(250);
 const END_PAUSE: Duration = Duration::from_millis(500);
 const CAST_PAUSE: Duration = Duration::from_millis(50);
+/// A target that is still alive after this time, without the player getting this much nearer, may be out of reach.
+const FAR_LIMIT: Duration = Duration::from_secs(20);
+const NEARER: f32 = 100.0;
+
+/// Whether a way leads nearer to a foe than the player is.
+type IsFar<'a> = dyn Fn(&View, &Agent) -> bool + 'a;
 
 /// The fights of one walk.
 pub(crate) struct Fighter<'a> {
@@ -86,6 +92,11 @@ pub(crate) struct Fighter<'a> {
     /// The same, and nothing is picked up after it either.
     is_cut_short: Option<&'a dyn Fn() -> bool>,
     was_cut_short: Cell<bool>,
+    /// Whether the player would have to go nearer to a foe that it does not get at. Without it, a fight goes on from where it is.
+    is_far: Option<&'a IsFar<'a>>,
+    /// The target, the shortest distance to it so far, and since when it has not become shorter.
+    nearest: Cell<Option<(AgentId, f32, Duration)>>,
+    out_of_reach: Cell<Option<AgentId>>,
 }
 
 impl<'a> Fighter<'a> {
@@ -100,6 +111,9 @@ impl<'a> Fighter<'a> {
             is_over: None,
             is_cut_short: None,
             was_cut_short: Cell::new(false),
+            is_far: None,
+            nearest: Cell::new(None),
+            out_of_reach: Cell::new(None),
         }
     }
 
@@ -118,6 +132,44 @@ impl<'a> Fighter<'a> {
         self
     }
 
+    /// Breaks the fight off too when the player has not come nearer to its target for a while, and `is_far` says that it could.
+    /// [`Fighter::out_of_reach`] then tells which foe that was.
+    pub fn unless_far(mut self, is_far: &'a IsFar<'a>) -> Self {
+        self.is_far = Some(is_far);
+        self
+    }
+
+    pub fn out_of_reach(&self) -> Option<AgentId> {
+        self.out_of_reach.get()
+    }
+
+    /// Notices a target that lives on although the player does not get nearer to it: something may be in between.
+    fn notice_far(&self, view: &View) {
+        let Some(is_far) = self.is_far else {
+            return;
+        };
+        let session = self.watch.session;
+        // Unreadable for a moment is no other target
+        let Ok(target) = session.target() else {
+            return;
+        };
+        let foe = view.agents.iter().find(|agent| Some(agent.id) == target);
+        let Some(foe) = foe.filter(|foe| is_living_foe(foe) && !view.me.is_dead()) else {
+            self.nearest.set(None);
+            return;
+        };
+        let (now, distance) = (session.now(), foe.distance_to(&view.me));
+        match self.nearest.get() {
+            Some((id, nearest, since)) if id == foe.id && distance > nearest - NEARER => {
+                if now.saturating_sub(since) >= FAR_LIMIT && is_far(view, foe) {
+                    self.out_of_reach.set(Some(foe.id));
+                    self.was_cut_short.set(true);
+                }
+            }
+            _ => self.nearest.set(Some((foe.id, distance, now))),
+        }
+    }
+
     /// The last fight was broken off.
     pub fn was_cut_short(&self) -> bool {
         self.was_cut_short.get()
@@ -132,6 +184,7 @@ impl<'a> Fighter<'a> {
     }
 
     pub(crate) fn ends_early(&self, view: &View) -> bool {
+        self.notice_far(view);
         self.is_to_cut_short() || self.is_over.is_some_and(|is_over| is_over(view))
     }
 
