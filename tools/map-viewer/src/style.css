@@ -53,6 +53,7 @@ select {
 /* The same shapes and colors as on the map */
 .sign { width: 12px; height: 12px; flex: none; }
 .sign.exit { background: var(--exits); }
+.sign.door { background: var(--doors); border-radius: 5px 5px 0 0; }
 .sign.npc { background: var(--npcs); border-radius: 50%; }
 .sign.foe { background: var(--foes); border-radius: 50%; }
 .sign.note { background: var(--notes); transform: rotate(45deg) scale(0.8); }
