@@ -216,6 +216,8 @@ pub struct Added {
     pub new_kinds: usize,
     /// NPCs that are new, or of which something is new, such as a page of the dialog.
     pub npcs: usize,
+    /// Levels of the ground that were never seen closed before.
+    pub new_doors: usize,
     /// One line for each map with new visits or new ground: what it had before and has then.
     pub maps: Vec<String>,
     /// Recordings that cannot be read, and why.
@@ -226,8 +228,8 @@ impl std::fmt::Display for Added {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             out,
-            "{} visits, {} new groups of foes, {} new kinds of foes, {} NPCs with something new",
-            self.visits, self.new_groups, self.new_kinds, self.npcs
+            "{} visits, {} new groups of foes, {} new kinds of foes, {} NPCs with something new, {} new doors",
+            self.visits, self.new_groups, self.new_kinds, self.npcs, self.new_doors
         )?;
         for map in &self.maps {
             write!(out, "\n  {map}")?;
@@ -304,6 +306,7 @@ pub fn add(home: &Path, recordings: &[PathBuf], save: bool) -> Answer<Added> {
         }
         for met in met {
             world.take_ground(met.map, met.name.as_deref(), None)?;
+            added.new_doors += maps::add_doors(&world.db, &met).said()?;
             added.npcs += world.npcs.add(&world.db, met).said()?;
         }
     }
@@ -340,7 +343,7 @@ pub fn add_again(home: &Path, save: bool) -> Answer<Added> {
     world.kinds.clear();
     world
         .db
-        .execute_batch("DELETE FROM visit; DELETE FROM spawn_group; DELETE FROM seen_foe; DELETE FROM npc; DELETE FROM npc_visit;")
+        .execute_batch("DELETE FROM visit; DELETE FROM spawn_group; DELETE FROM seen_foe; DELETE FROM npc; DELETE FROM npc_visit; DELETE FROM door;")
         .said()?;
     let mut added = Added::default();
     for stay in all {
@@ -348,6 +351,7 @@ pub fn add_again(home: &Path, save: bool) -> Answer<Added> {
     }
     for met in all_met {
         world.take_ground(met.map, met.name.as_deref(), None)?;
+        added.new_doors += maps::add_doors(&world.db, &met).said()?;
         added.npcs += world.npcs.add(&world.db, met).said()?;
     }
     world.finish(added, save)
@@ -674,18 +678,16 @@ impl World {
                 if ground { ", new ground" } else { "" }
             ));
         }
+        // Also if it is not kept, so that a mistake is told before anybody saves
+        self.write()?;
         if save {
-            self.save()?;
+            self.keep()?;
         }
         Ok(added)
     }
 
-    /// The maps last: their places belong to the foes.
-    fn save(&self) -> Answer<()> {
-        for (log, _) in self.logs.values().filter(|(_, is_new)| *is_new) {
-            visits::write(&self.visits_folder, log)
-                .map_err(|error| format!("{}: {error}", self.visits_folder.display()))?;
-        }
+    /// Nothing of it stays without [`Self::keep`]. The maps last: their places belong to the foes.
+    fn write(&self) -> Answer<()> {
         self.npcs.write(&self.db).said()?;
         for kind in self
             .kinds
@@ -700,6 +702,14 @@ impl World {
             .filter(|it| self.changed_maps.contains(&it.id))
         {
             maps::write(&self.db, map).said()?;
+        }
+        Ok(())
+    }
+
+    fn keep(&self) -> Answer<()> {
+        for (log, _) in self.logs.values().filter(|(_, is_new)| *is_new) {
+            visits::write(&self.visits_folder, log)
+                .map_err(|error| format!("{}: {error}", self.visits_folder.display()))?;
         }
         // Without a change the file stays as it is
         match self.db.total_changes() {

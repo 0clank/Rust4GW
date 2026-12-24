@@ -89,6 +89,8 @@ pub(super) struct Met {
     pub map: u32,
     pub name: Option<String>,
     pub visit: String,
+    /// All levels of the ground that were closed at some time.
+    pub doors: BTreeSet<u32>,
     npcs: BTreeMap<u32, Person>,
     gone: Vec<Person>,
     /// By the number of the item.
@@ -111,6 +113,7 @@ impl Met {
             map,
             name,
             visit,
+            doors: BTreeSet::new(),
             npcs: BTreeMap::new(),
             gone: Vec::new(),
             prices: BTreeMap::new(),
@@ -156,6 +159,7 @@ impl Met {
                     }
                 }
             }
+            What::Doors { closed } => self.doors.extend(closed),
             What::Name { agent, name } => {
                 if let Some(person) = self.npcs.get_mut(agent) {
                     person.npc.name = Some(name.clone());
@@ -198,7 +202,9 @@ impl Met {
                         self.names.insert(ware.item, name.clone());
                     }
                 }
-                if let Some(person) = self.npcs.get_mut(agent) {
+                // `other 10` is a skill trainer. The game does not tell what they teach
+                let is_shop = !kind.starts_with("other ");
+                if let Some(person) = self.npcs.get_mut(agent).filter(|_| is_shop) {
                     // Older recordings have the page for selling too, which is that of a merchant for all shops
                     let is_page = kind == "merchant" && person.npc.shop.is_some();
                     let kind = person

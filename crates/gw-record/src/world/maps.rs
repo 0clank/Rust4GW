@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use rusqlite::{Connection, Params};
 
 use super::db::{self, Sql, all, one, put};
+use super::npcs::Met;
 use super::{Group, GroupKind, KnownPlace, MapSeen, Point, Spawn, Visit};
 use crate::entry::{Ground, Heights};
 
@@ -227,4 +228,15 @@ pub(super) fn write_ground(
         )?;
     }
     Ok(())
+}
+
+/// Gives how many are new.
+pub(super) fn add_doors(db: &Connection, met: &Met) -> Sql<usize> {
+    let mut new = 0;
+    for plane in &met.doors {
+        db::map(db, met.map, met.name.as_deref())?;
+        let sql = "INSERT INTO door VALUES (?, ?) ON CONFLICT DO NOTHING";
+        new += db.prepare_cached(sql)?.execute((met.map, plane))?;
+    }
+    Ok(new)
 }
