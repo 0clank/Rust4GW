@@ -82,7 +82,7 @@
 //!   [`SimSkill::real`] have the costs and times of the game, see [`skills`], but only do what they are told here.
 //! - Finding a way, hills, and heroes or foes getting stuck: they walk through walls. Sliding along an obstacle.
 //! - Without a [`fight::Fighter`]: what hexes and enchantments do, conditions, interrupts and what spirits do. With one:
-//!   how long arrows and spells fly, and minions of foes or without a master.
+//!   how long arrows and spells fly, except what spirits shoot, and minions of foes or without a master.
 //! - Knock-downs, weapon ranges by type.
 //! - Pets, henchmen, other players, and what is in a quest. What effects and morale change.
 //! - What items can be equipped, and which bag takes them.
