@@ -72,11 +72,20 @@ pub(crate) fn nearest_enemy<'a>(
     me: &Agent,
     leash: Option<Leash>,
 ) -> Option<&'a Agent> {
-    agents
-        .iter()
-        .filter(|agent| agent.kind == AgentKind::Living && agent.is_enemy())
-        .filter(|agent| is_within(leash, agent) && agent.distance_to(me) <= range::COMPASS)
-        .min_by(|a, b| a.distance_to(me).total_cmp(&b.distance_to(me)))
+    enemies(agents, me, leash).into_iter().next()
+}
+
+/// The same, all of them, the nearest first.
+pub(crate) fn enemies<'a>(agents: &'a [Agent], me: &Agent, leash: Option<Leash>) -> Vec<&'a Agent> {
+    let is_one = |agent: &&Agent| {
+        agent.kind == AgentKind::Living
+            && agent.is_enemy()
+            && is_within(leash, agent)
+            && agent.distance_to(me) <= range::COMPASS
+    };
+    let mut enemies: Vec<_> = agents.iter().filter(is_one).collect();
+    enemies.sort_by(|a, b| a.distance_to(me).total_cmp(&b.distance_to(me)));
+    enemies
 }
 
 /// Number of living foes around the player and within the leash.

@@ -14,7 +14,7 @@ use crate::Ended;
 use crate::movement::approach;
 use crate::survival::{call_heroes_back, is_wiped};
 use crate::tactics::{Memory, RuleBook};
-use crate::targets::{Leash, count_foes, is_within, nearest_enemy};
+use crate::targets::{Leash, count_foes, enemies, is_within, nearest_enemy};
 use crate::watch::{self, Around, View, Watch, finish};
 
 /// How to fight.
@@ -196,6 +196,28 @@ impl<'a> Fighter<'a> {
         }
     }
 
+    /// The nearest foe, but not one that would lead the player away from those that the fight is about, such as a spirit behind
+    /// it. That would end the fight, and the next one would begin in the same way, without end.
+    fn next_target<'b>(&self, view: &'b View, leash: Option<Leash>) -> Option<&'b Agent> {
+        let is_near = |foe: &&Agent| foe.distance_to(&view.me) < self.options.range;
+        let near = enemies(&view.agents, &view.me, leash);
+        let near: Vec<_> = near.into_iter().take_while(is_near).collect();
+        let is_wanted = |foe: &&&Agent| {
+            let alone = View {
+                me: view.me.clone(),
+                agents: vec![(**foe).clone()],
+            };
+            self.has_foes(&alone, leash)
+        };
+        let wanted: Vec<_> = near.iter().filter(is_wanted).collect();
+        let stays = |foe: &&&Agent| {
+            let mut wanted = wanted.iter();
+            wanted.any(|other| other.distance_to(foe) < self.options.range)
+        };
+        let target = near.iter().find(stays).copied();
+        target.or(near.first().copied())
+    }
+
     pub fn kill_foes(&mut self, leash: Option<Leash>) -> watch::Result<Ended> {
         let (watch, options) = (self.watch, self.options);
         let session = watch.session;
@@ -212,8 +234,7 @@ impl<'a> Fighter<'a> {
                 ended = Ended::TimeLimit;
                 break;
             }
-            let target = nearest_enemy(&view.agents, &view.me, leash)
-                .filter(|target| target.distance_to(&view.me) < options.range);
+            let target = self.next_target(&view, leash);
             match target {
                 Some(target) if !view.me.is_dead() => {
                     watch.send(Command::ChangeTarget(target.id))?;
