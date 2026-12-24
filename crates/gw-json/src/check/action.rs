@@ -10,10 +10,10 @@ use super::reader::{Fields, Node, Reader};
 use crate::format::{Action, ActionKind, Behaviour, Expect, Faction, Fight, HeroTarget, Heroes};
 
 /// In both kinds of file.
-// CampaignStory.au3: CAMPAIGN_STORY_ACTION_NAMES, without the special ones
-const COMMON: [&str; 14] = [
+// CampaignStory.au3: CAMPAIGN_STORY_ACTION_NAMES, without the special ones. `walk_to` is new
+const COMMON: [&str; 15] = [
     "route", "run", "exit", "wait_map", "travel", "talk", "use", "loot", "drop", "wait", "hold",
-    "flag", "unflag", "follow",
+    "flag", "unflag", "follow", "walk_to",
 ];
 const ONLY_IN_STEPS: [&str; 5] = ["skill", "bear", "blast", "golem_bomb", "keg_boss"];
 const ONLY_IN_BOTS: [&str; 10] = [
@@ -191,6 +191,9 @@ impl Reader<'_> {
             }
             // CampaignStoryTravel
             "travel" => ActionKind::Travel {
+                map: self.need(fields, "map", Self::map)?,
+            },
+            "walk_to" => ActionKind::WalkTo {
                 map: self.need(fields, "map", Self::map)?,
             },
             // CampaignStoryTalk

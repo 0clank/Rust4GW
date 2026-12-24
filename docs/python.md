@@ -187,6 +187,7 @@ until its health has changed once in sight), `energy` (points), `max_energy`, `s
 | `enter_challenge(map, timeout=60)` | Presses the button of the outpost that enters its challenge or mission, and waits until `map` has loaded. That can have the ID of the outpost, as Urgoz's Warren. Raises `CommandLost` if nothing happens in time, and does not try again. After the script, the party resigns, and comes back to the outpost where this was called |
 | `prepare_town(hard_mode=None, free_slots=None)` | Gets ready in another town in the middle of a run, as before it: clears the bags if there are too few empty slots, sets the mode, and gets the team of the user that fits, or the heroes that were there at the beginning. Outside of an outpost it only looks after the bags, which can lead to a town |
 | `find_exit(at, map=None)` | Finds the way out to the exit nearest to a point, for when only that is known, and gives the ID of the map behind it. Without `map` it can lead anywhere. With it, the party resigns after the script |
+| `walk_to(map)` | Walks to another map, through all that lie between, and gives its ID. It fights on the way, picks up items and opens chests. If an exit cannot be reached, it looks for another way. Raises `Error` if none is known, as between two continents |
 | `exit_to(at, map)` | Walks through an exit. The player should be close to it already |
 | `take_exit(at)` | The same without knowing where it leads. Gives the ID of the map behind it |
 | `resign_and_return()` | Gives up and returns to the outpost |

@@ -476,3 +476,72 @@ fn a_way_back_that_fails_does_not_spoil_the_run() {
     assert_eq!(played.result, Ok(()));
     assert_eq!(played.warnings_with("way back"), 1);
 }
+
+/// Breaker Hollow, behind Mount Qinkai.
+const HOLLOW: MapId = MapId(278);
+const WALK: &str = r#"{"do": "walk_to", "map": "BREAKER_HOLLOW"}"#;
+
+/// Open ground around a point.
+fn around(map: Map, middle: Position) -> Map {
+    let edge = |y| Edge {
+        y,
+        left: middle.x - 6_000.0,
+        right: middle.x + 6_000.0,
+    };
+    map.ground(Ground::drawn(&[]).trapezoid(Trapezoid {
+        plane: 0,
+        top: edge(middle.y + 3_000.0),
+        bottom: edge(middle.y - 3_000.0),
+    }))
+}
+
+/// The exits are where `connections.txt` of `gw-data` has them.
+fn on_the_way(field: Map) -> Sim {
+    let out = at(-5_478.0, 13_710.0);
+    let gate = Map::outpost(GATE, at(-4_000.0, 13_000.0));
+    let gate = around(gate, out).exit(out, FIELD, at(12_000.0, -2_126.0));
+    let hollow = around(Map::outpost(HOLLOW, at(0.0, 0.0)), at(16_890.0, -2_126.0));
+    let field = around(field, at(14_000.0, -2_126.0));
+    Scenario::new(gate).map(field).map(hollow).start()
+}
+
+fn into_hollow() -> Map {
+    field().exit(at(16_890.0, -2_126.0), HOLLOW, at(16_000.0, -2_126.0))
+}
+
+#[test]
+fn walks_to_a_town_behind_another_map() {
+    let sim = on_the_way(into_hollow());
+    let played = play(&bot(&[WALK, r#"{"do": "wait", "seconds": 1}"#]), &sim);
+    assert_eq!(played.result, Ok(()));
+    assert_eq!(played.numbers(), [1, 2]);
+    assert_eq!(map_of(&sim), HOLLOW);
+}
+
+#[test]
+fn a_party_that_is_wiped_on_the_way_walks_on() {
+    // Kills the party until it is dead itself
+    let foe = Foe::at(14_000.0, -2_126.0).health(100_000).damage(200);
+    let sim = on_the_way(into_hollow().foe(foe).shrine(at(9_000.0, -2_126.0)));
+    sim.world(|world| {
+        world.after(ms(90_000), |world| {
+            for foe in world.foes() {
+                world.kill(foe.id);
+            }
+        });
+    });
+    let played = play(&bot(&[WALK]), &sim);
+    assert_eq!(played.result, Ok(()));
+    let is_revival = |entry: &Entry| matches!(entry.what, Happened::Revived(_));
+    assert!(sim.log().iter().any(is_revival));
+    assert_eq!(map_of(&sim), HOLLOW);
+}
+
+#[test]
+fn a_walk_that_ends_halfway_says_why() {
+    let sim = on_the_way(field());
+    let played = play(&bot(&[WALK]), &sim);
+    let error = played.error();
+    assert!(error.contains("action 1 (walk_to"), "{error}");
+    assert!(error.contains("16890, -2126"), "{error}");
+}

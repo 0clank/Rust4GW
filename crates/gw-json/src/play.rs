@@ -210,7 +210,7 @@ impl<'a> Run<'a> {
     /// Plays an action, again after each death, and gives the index of the next one.
     fn perform(&mut self, index: usize, action: &Action) -> Result<usize> {
         let place = format!("action {} ({})", index + 1, step_name(action));
-        let before = self.stage.loaded_map()?;
+        let mut before = self.stage.loaded_map()?;
         loop {
             // LuxonMountQinkai.au3: CheckStuck before every point
             self.limit.check(self.session, &place)?;
@@ -227,6 +227,10 @@ impl<'a> Run<'a> {
                 Err(error) => Some(error),
             };
 
+            // It goes through several maps, so the one where it failed counts
+            if error.is_some() && matches!(action.kind, ActionKind::WalkTo { .. }) {
+                before = self.stage.loaded_map()?;
+            }
             let mut is_revived = false;
             // A search has waited for that itself, and its end is the end
             let has_waited = matches!(action.kind, ActionKind::Sweep { .. });

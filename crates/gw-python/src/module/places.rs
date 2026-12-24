@@ -5,7 +5,7 @@ use std::time::Duration;
 use gw_api::npc::{Faction, NpcFilter};
 use gw_core::{Command, DialogId, Instance, ModelId, Named};
 use gw_engine::farm::{self, WayOut};
-use gw_engine::{Ended, Walker};
+use gw_engine::{Ended, Journey, Walker};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
@@ -198,6 +198,38 @@ pub mod travel {
                     "the player did not get to the exit at {}, {}",
                     at.0.x, at.0.y
                 ))),
+            }
+        })
+    }
+
+    /// Walks to another map, through all that lie between, and gives the ID of the last one: during a festival it can be another
+    /// one than that of the usual town. On the way it fights, picks up items and opens chests. Raises Error if no way on foot is
+    /// known or open.
+    #[pyfunction]
+    fn walk_to(map: Map) -> PyResult<u32> {
+        with_supplies(|play| {
+            let session = &play.session;
+            forget_ground(play);
+            let journey = Journey {
+                to: map.0,
+                limit: Journey::LIMIT.min(play.time_left()),
+            };
+            let mut walker = Walker::start(session)?;
+            walker.set_looter(looter(play));
+            let result = walker.walk_to(session, &journey, &mut |_| Ok(()));
+            if let Some(looter) = walker.take_looter() {
+                play.looter.replace(looter);
+            }
+            match result? {
+                Ended::Done => Ok(read(session, |session| session.map())?.id.0),
+                Ended::PartyWiped => Err(gw_core::Error::PartyWiped),
+                Ended::TimeLimit => Err(gw_core::Error::Timeout {
+                    what: "walking to another map".into(),
+                    limit: journey.limit,
+                }),
+                Ended::MapChanged => Err(gw_core::Error::Failed(
+                    "the player was sent to another map on the way".into(),
+                )),
             }
         })
     }

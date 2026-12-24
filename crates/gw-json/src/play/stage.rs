@@ -9,7 +9,7 @@ use gw_api::travel::Districts;
 use gw_core::{DialogId, Error, Instance, MapId, MapState, ModelId, Result, Session};
 use gw_engine::cinematics::wait_loaded;
 use gw_engine::tactics::RuleBook;
-use gw_engine::{Ended, Looter, Sweep, Walker};
+use gw_engine::{Ended, Journey, Looter, Sweep, Walker};
 
 use super::party::{PartyPlan, Places};
 use super::{READ_LIMIT, read};
@@ -134,6 +134,27 @@ impl<'a> Stage<'a> {
         };
         let consumables = &mut self.consumables;
         walker.sweep(session, &sweep, &mut || keep_up(consumables, session))
+    }
+
+    /// Walks to another map, and uses consumables on each one on the way.
+    pub fn walk_to(&mut self, to: MapId, fight: &Fight) -> Result<Ended> {
+        let session = self.session;
+        let journey = Journey {
+            to,
+            limit: self.at_most(Journey::LIMIT),
+        };
+        self.walker_for(fight)?;
+        let Some((of, walker)) = &mut self.walker else {
+            return Err(Error::NotLoaded);
+        };
+        let (consumables, outpost) = (&mut self.consumables, &mut self.outpost);
+        walker.walk_to(session, &journey, &mut |map| {
+            *of = *map;
+            if map.instance == Instance::Outpost {
+                *outpost = map.id;
+            }
+            keep_up(consumables, session)
+        })
     }
 
     /// The player has left the map. Exits and doors may be open when it comes back.

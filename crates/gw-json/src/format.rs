@@ -379,6 +379,8 @@ pub enum ActionKind {
         heroes: Vec<HeroIndex>,
         behaviour: Behaviour,
     },
+    /// Walk to another map, through all that lie between.
+    WalkTo { map: MapId },
     /// Give up and return to the outpost.
     Resign,
 }
@@ -391,6 +393,7 @@ impl ActionKind {
             Self::Run { .. } => "run",
             Self::Exit { .. } => "exit",
             Self::WaitMap { .. } => "wait_map",
+            Self::WalkTo { .. } => "walk_to",
             Self::Travel { .. } => "travel",
             Self::Talk { .. } => "talk",
             Self::Use { .. } => "use",
@@ -422,7 +425,10 @@ impl ActionKind {
     /// The map in which the player is after it, if it leads to another one.
     pub fn leads_to(&self) -> Option<MapId> {
         match self {
-            Self::Exit { map, .. } | Self::WaitMap { map, .. } | Self::Travel { map } => Some(*map),
+            Self::Exit { map, .. }
+            | Self::WaitMap { map, .. }
+            | Self::WalkTo { map }
+            | Self::Travel { map } => Some(*map),
             _ => None,
         }
     }
