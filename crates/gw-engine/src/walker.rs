@@ -67,6 +67,8 @@ pub struct Walker {
     given_up: HashMap<AgentId, Position>,
     /// Foes that a fight did not kill in time, and where they were. They start no more fights.
     unkilled: HashMap<AgentId, Position>,
+    /// How often in a row a fight went on although its time was over.
+    overtimes: u32,
     /// How often in a row the player got stuck on the way to a foe.
     stuck_on: HashMap<AgentId, u32>,
     /// How often the player went nearer to a foe that it did not get at.
@@ -126,6 +128,9 @@ const CHEST_WALK: f32 = 1.5 * CHEST_RANGE;
 /// An item this close is picked up without going there first.
 // CampaignStory.au3: CampaignStoryLoot
 const ITEM_REACH: f32 = 400.0;
+/// So often a fight goes on after its time is over, if the foes still fight. Only in a hunt: on the way to a point, foes that
+/// cannot be killed are none of its business.
+const MOST_OVERTIMES: u32 = 3;
 const MOST_WIPES: u32 = 5;
 const REVIVE_LIMIT: Duration = Duration::from_secs(120);
 /// Without getting on for this long, the player steps aside, and after so many times it is stuck.
@@ -165,6 +170,7 @@ impl Walker {
             map: session.map()?,
             given_up: HashMap::new(),
             unkilled: HashMap::new(),
+            overtimes: 0,
             stuck_on: HashMap::new(),
             went_near: HashMap::new(),
             left_dead: HashSet::new(),
@@ -667,6 +673,10 @@ impl Walker {
     // AutoSweep.au3: AutoSweepFight and AutoSweepFightOver
     fn fight(&mut self, watch: &Watch, search: Option<&Search>) -> watch::Result<bool> {
         let view = watch.look()?;
+        // The game gives the number of a dead foe to another one later
+        for dead in view.agents.iter().filter(|agent| agent.is_dead()) {
+            self.unkilled.remove(&dead.id);
+        }
         if !self.has_foes(&view, search) {
             return self.revive_fallen(watch, &view, search);
         }
@@ -710,7 +720,18 @@ impl Walker {
         match fought {
             Ok(Ended::TimeLimit) => {
                 let view = watch.look()?;
-                for foe in foes_around(&view.agents, &view.me, self.fights.range, None) {
+                let left = || foes_around(&view.agents, &view.me, self.fights.range, None);
+                // They would follow the party to the next ones, and then all fight together
+                let may_go_on = self.is_hunting() && self.overtimes < MOST_OVERTIMES;
+                if may_go_on && left().any(Agent::is_fighting) {
+                    self.overtimes += 1;
+                    watch
+                        .session
+                        .info("The foes still fight, so the fight goes on");
+                    return Ok(true);
+                }
+                self.overtimes = 0;
+                for foe in left() {
                     watch.session.info(format!(
                         "Giving up foe {} (model {}): could not kill it",
                         foe.id, foe.model.0
@@ -718,7 +739,7 @@ impl Walker {
                     self.unkilled.insert(foe.id, foe.position);
                 }
             }
-            Ok(_) => {}
+            Ok(_) => self.overtimes = 0,
             // Is counted while waiting to be revived
             Err(Halt::Error(Error::PartyWiped)) => self.is_wiped = true,
             Err(halt) => return Err(halt),

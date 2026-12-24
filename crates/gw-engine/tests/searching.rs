@@ -218,12 +218,13 @@ fn a_foe_behind_a_wall_is_reached_around_it() {
 
 #[test]
 fn a_foe_that_was_given_up_is_hunted_again_before_the_end() {
-    // Heals itself faster than it is hurt, until the player gets better skills after the first fight with it
+    // Heals itself faster than it is hurt, until the player gets better skills. That is after it was fought
+    // four times for three minutes and given up
     let map = area().foe(foe(SECOND).notices(0.0).health(2_000).heals(500.0));
     let better = [SimSkill::damage(100, 5_000)];
     let sim = scenario(map)
-        .player(fighter())
-        .at(ms(230_000), move |world| world.change_skills(&better))
+        .player(fighter().health(10_000))
+        .at(ms(770_000), move |world| world.change_skills(&better))
         .start();
     let play = Play::new();
     assert_eq!(sweep(&play, &sim, Sweep::HUNT), Ok(Ended::Done));
@@ -533,4 +534,28 @@ fn a_foe_that_nobody_can_reach_does_not_lead_away_from_the_others() {
     // The one behind the wall is nearer when the other comes in range
     let _ = sweep(&Play::new(), &sim, how);
     assert!(when(&sim, |what| matches!(what, Happened::Died(_))).is_some());
+}
+
+#[test]
+fn foes_that_still_fight_after_the_time_of_a_fight_are_not_left_for_the_next() {
+    let tough = foe(at(2_600.0, 1_500.0)).health(2_000).heals(500.0);
+    let map = area().foe(tough).foe(foe(SECOND).notices(0.0));
+    let sim = scenario(map)
+        .player(fighter())
+        // Longer than a fight may last
+        .at(ms(200_000), |world| {
+            let foe = world.foes()[0].id;
+            world.kill(foe);
+        })
+        .start();
+    let tough = sim.world(|world| world.foes()[0].id);
+    let play = Play::new();
+    assert_eq!(sweep(&play, &sim, Sweep::HUNT), Ok(Ended::Done));
+    assert!(!play.has_message("could not kill it"));
+    let targets = sim.commands().into_iter();
+    let mut others = targets.filter_map(|(at, command)| match command {
+        Command::ChangeTarget(foe) if foe != tough => Some(at),
+        _ => None,
+    });
+    assert!(others.next().unwrap() > ms(200_000));
 }
