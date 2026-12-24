@@ -191,6 +191,8 @@ impl World {
         let unit = self.units.iter().find(|unit| unit.id() == agent);
         Ok(unit.and_then(|unit| match &unit.role {
             Role::Npc { name, .. } => name.clone(),
+            // Made up as well
+            Role::Foe { .. } => Some(format!("Foe {}", unit.agent.model)),
             _ => None,
         }))
     }

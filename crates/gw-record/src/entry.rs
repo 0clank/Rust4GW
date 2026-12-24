@@ -237,7 +237,7 @@ pub enum What {
     Dialog {
         id: u32,
     },
-    /// The name of an NPC, in the language of the game.
+    /// The name of an NPC, an animal or the first foe of a kind, in the language of the game.
     Name {
         agent: u32,
         name: String,

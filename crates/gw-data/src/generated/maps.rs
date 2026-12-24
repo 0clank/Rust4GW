@@ -2006,7 +2006,7 @@ pub static DISPLAY_NAMES: &[(MapId, &str)] = &[
     (MapId(232), "Shadows Passage"),
     (MapId(233), "Raisu Palace Explorable"),
     (MapId(234), "The Aurios Mines"),
-    (MapId(235), "Panjang Peninsula"),
+    (MapId(235), "Panjiang Peninsula"),
     (MapId(236), "Kinya Province"),
     (MapId(237), "Haiju Lagoon"),
     (MapId(238), "Sunqua Vale"),
