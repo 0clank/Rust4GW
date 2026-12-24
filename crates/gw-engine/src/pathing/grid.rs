@@ -115,6 +115,8 @@ pub struct WalkMap {
     /// First one for each square, then the others of squares with more than one plane.
     cells: Vec<Cell>,
     pub(super) links: Vec<Links>,
+    /// The links while all doors are open.
+    all_links: Vec<Links>,
     exits: Vec<Position>,
 }
 
@@ -156,6 +158,7 @@ impl WalkMap {
             height,
             cells: (0..width * height).map(wall).collect(),
             links: Vec::new(),
+            all_links: Vec::new(),
             exits: walkable.exits.clone().unwrap_or_default(),
             pieces,
         };
@@ -172,6 +175,7 @@ impl WalkMap {
             }
         }
         map.bridge_gaps();
+        map.all_links.clone_from(&map.links);
         map.set_costs();
         map.close_exits();
         map
@@ -405,6 +409,28 @@ impl WalkMap {
             }
         }
         self.close_exits();
+    }
+
+    /// Closes the doors on these planes, and opens all others. The cells stay the same. Returns whether anything has changed.
+    pub fn set_closed_planes(&mut self, planes: &[u32]) -> bool {
+        let planes = planes.iter().copied().collect();
+        if self.pieces.closed == planes {
+            return false;
+        }
+        self.pieces.closed = planes;
+        for index in 0..self.links.len() {
+            let Cell { square, piece, .. } = self.cells[index];
+            let mut links = Links::NONE;
+            for &to in self.all_links[index].all() {
+                let other = &self.cells[to.index()];
+                if self.is_joined((square, piece), (other.square, other.piece)) {
+                    links.cells[links.count] = to;
+                    links.count += 1;
+                }
+            }
+            self.links[index] = links;
+        }
+        true
     }
 
     /// The exits that the player is kept away from.

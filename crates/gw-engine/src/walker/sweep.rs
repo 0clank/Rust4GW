@@ -231,6 +231,7 @@ impl Walker {
             self.last_seen = me.position;
             self.swept.marked_at = None;
             self.mark_seen(&me);
+            self.ground.look_at_doors(session)?;
             let search = self.search_from(&me);
             if self.fight(watch, search.as_ref())? {
                 self.note_progress(watch)?;
