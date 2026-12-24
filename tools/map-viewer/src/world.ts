@@ -2,8 +2,10 @@
 
 import initSqlJs, { type Database, type SqlValue } from "sql.js";
 import wasm from "sql.js/dist/sql-wasm.wasm?url";
+import { CONTINENTS, areaOf, isIn, onContinent, type Area, type Continent, type Placed } from "./continent";
 import type { Piece } from "./ground";
-import { isNear, unreachable } from "./reach";
+import { heightsOf, unpack, type Landscape } from "./landscape";
+import { isNear, outsideLargest, unreachable } from "./reach";
 import type { Heights } from "./relief";
 
 export interface Point {
@@ -78,8 +80,17 @@ export interface Note extends Point {
   source: string;
 }
 
+/** From the list of the bosses with an elite skill. */
+export interface Boss extends Point {
+  name: string;
+  profession: string;
+  elite: string | null;
+}
+
+/** A map, or a whole continent with the marks of all its maps. */
 export interface GameMap {
-  id: number;
+  /** Missing for a continent */
+  id: number | null;
   name: string;
   region: string | null;
   neighbours: string[];
@@ -93,6 +104,12 @@ export interface GameMap {
   npcs: Npc[];
   groups: Group[];
   notes: Note[];
+  /** Only on a continent so far */
+  bosses: Boss[];
+  /** The ground of a continent. Empty for a map */
+  areas: Area[];
+  /** Whether the ground was recorded, or comes from the files of the game */
+  recorded: boolean;
 }
 
 export interface MapEntry {
@@ -104,48 +121,143 @@ export interface MapEntry {
 type Row = Record<string, SqlValue>;
 
 export class World {
-  private constructor(private readonly db: Database) {}
+  private readonly landscapes = new Map<number, Promise<Landscape | undefined>>();
+  private readonly placed: boolean;
 
-  static async open(bytes: Uint8Array): Promise<World> {
-    if (new TextDecoder().decode(bytes.subarray(0, 15)) !== "SQLite format 3") {
-      throw new Error("This file is not an SQLite database.");
-    }
+  private constructor(private readonly db: Database, private readonly ground: Database | undefined) {
+    this.placed = has(db, "map_place") === 1;
+  }
+
+  /** Opens world.db and, if it is among the files, ground.db with the ground of all maps. The last one of each kind counts. */
+  static async open(files: Uint8Array[]): Promise<World> {
     const sql = await initSqlJs({ locateFile: () => wasm });
-    const world = new World(new sql.Database(bytes));
-    if (world.rows("SELECT name FROM sqlite_master WHERE name IN ('map', 'ground_piece', 'npc', 'spawn_group')").length < 4) {
-      throw new Error("This is no world.db, or one from before foes were stored in groups. The viewer needs the tables map, ground_piece, npc and spawn_group.");
+    let [db, ground] = [undefined as Database | undefined, undefined as Database | undefined];
+    for (const bytes of files) {
+      if (new TextDecoder().decode(bytes.subarray(0, 15)) !== "SQLite format 3") throw new Error("This file is not an SQLite database.");
+      const opened = new sql.Database(bytes);
+      if (has(opened, "landscape") === 1) ground = opened;
+      else if (has(opened, "map", "ground_piece", "npc", "spawn_group") === 4) db = opened;
+      else throw new Error("This is no world.db, or one from before foes were stored in groups. The viewer needs the tables map, ground_piece, npc and spawn_group.");
     }
-    return world;
+    if (!db) throw new Error("A world.db is needed too.");
+    return new World(db, ground);
   }
 
   private rows(query: string, ...values: SqlValue[]): Row[] {
-    const statement = this.db.prepare(query);
-    try {
-      statement.bind(values);
-      const found: Row[] = [];
-      while (statement.step()) found.push(statement.getAsObject());
-      return found;
-    } finally {
-      statement.free();
+    return rowsOf(this.db, query, ...values);
+  }
+
+  /** The ground of a file of the game. Missing if it is not in ground.db. */
+  private landscape(file: number): Promise<Landscape | undefined> {
+    let found = this.landscapes.get(file);
+    if (!found) {
+      const [row] = this.ground ? rowsOf(this.ground, "SELECT * FROM landscape WHERE file = ?", file) : [];
+      found = row
+        ? unpack({
+            west: Number(row.west),
+            north: Number(row.north),
+            columns: Number(row.columns),
+            ground: row.ground as Uint8Array,
+            terrain: row.terrain as Uint8Array,
+          })
+        : Promise.resolve(undefined);
+      this.landscapes.set(file, found);
+    }
+    return found;
+  }
+
+  /** Those of which some map can be drawn. */
+  continents(): Continent[] {
+    if (!this.placed || !this.ground) return [];
+    const known = new Set(this.rows("SELECT DISTINCT continent FROM map_place").map((r) => Number(r.continent)));
+    return CONTINENTS.filter(({ number }) => known.has(number));
+  }
+
+  /** The marks of a continent. `unpackAreas` brings its ground. */
+  loadContinent({ number, name, bosses }: Continent): GameMap {
+    const places = this.rows(
+      // The land comes before its towns, so that an area is called like it
+      `SELECT p.*, l.name FROM map_place p JOIN map m ON m.id = p.map LEFT JOIN location l ON l.id = m.location WHERE p.continent = ?
+       ORDER BY NOT EXISTS (SELECT 1 FROM area a WHERE a.location = l.id AND a.type = 'Explorable area'), p.map`,
+      number,
+    ).map((r) => ({ ...r, id: Number(r.map), name: mapName({ ...r, id: r.map ?? null }) }) as Row & Placed & { id: number; name: string });
+    const areas = [...Map.groupBy(places, (r) => Number(r.landscape))].map(([file, all]) =>
+      areaOf(file, all.map(({ id, name }) => ({ id, name })), all[0]!));
+    const npcs: Npc[] = [];
+    const groups: Group[] = [];
+    const notes: Note[] = [];
+    for (const area of areas) {
+      const move = <T extends Point>(at: T): T => ({ ...at, x: at.x + area.east, y: at.y + area.north });
+      for (const { id } of area.maps) {
+        const standing = this.npcs(id);
+        area.people.push(...standing);
+        npcs.push(...standing.map(move));
+        notes.push(...this.notes(id).map(move));
+        for (const old of this.groups(id)) {
+          area.people.push(...old.foes);
+          const group: Group = { ...move(old), patrol: old.patrol.map(move) };
+          group.foes = old.foes.map((foe) => ({ ...move(foe), group }));
+          groups.push(group);
+        }
+      }
+    }
+    return {
+      id: null, name, region: null, neighbours: [], pieces: new Map(), links: [], beyond: new Set(), heights: new Map(), exits: [],
+      npcs, groups, notes, areas, recorded: false,
+      bosses: this.bosses(bosses).filter((boss) => areas.some((area) => isIn(area, boss))),
+    };
+  }
+
+  /** Unpacks the ground of a continent, one landscape after the other. Stops when `wanted` says no. */
+  async unpackAreas({ areas }: GameMap, wanted: () => boolean) {
+    for (const area of areas) {
+      const land = await this.landscape(area.landscape);
+      if (!wanted()) return;
+      if (!land) continue;
+      area.beyond = unreachable(land.pieces, land.links, land.exits, area.people);
+      const outside = outsideLargest(land.pieces, land.links, land.exits);
+      // Somebody in a town does not tell that the land behind its exits is out of reach
+      if (area.beyond.size === 0) area.beyond = outside;
+      else if (area.maps.length > 1) area.beyond = new Set([...area.beyond].filter((place) => outside.has(place)));
+      area.land = land;
+      // Lets the page draw it and answer the mouse
+      await new Promise((resolve) => setTimeout(resolve));
     }
   }
 
-  /** Those with recorded ground come first. */
+  private bosses(continent: string): Boss[] {
+    if (has(this.db, "boss_place") === 0) return [];
+    // Those under the ground are in dungeons, which have no place on the map
+    return this.rows(
+      `SELECT b.*, s.name AS skill FROM boss_place b LEFT JOIN skill s ON s.id = b.elite
+       WHERE b.continent = ? AND b.region NOT LIKE '%underground%' ORDER BY b.name`,
+      continent,
+    ).map((r) => ({
+      // The list counts in quarters of a unit
+      ...onContinent(Number(r.x) / 4, Number(r.y) / 4),
+      name: String(r.name),
+      profession: String(r.profession),
+      elite: text(r.skill),
+    }));
+  }
+
+  /** Those with ground come first. */
   maps(): MapEntry[] {
     return this.rows(
-      `SELECT m.id, l.name, EXISTS (SELECT 1 FROM ground_piece WHERE map = m.id) AS ground
+      `SELECT m.id, l.name, EXISTS (SELECT 1 FROM ground_piece WHERE map = m.id)
+         ${this.placed && this.ground ? "OR EXISTS (SELECT 1 FROM map_place WHERE map = m.id)" : ""} AS ground
        FROM map m LEFT JOIN location l ON l.id = m.location ORDER BY ground DESC, l.name`,
     ).map((r) => ({ id: Number(r.id), name: mapName(r), hasGround: r.ground === 1 }));
   }
 
-  load(id: number): GameMap {
+  async load(id: number): Promise<GameMap> {
     const [about] = this.rows(
       `SELECT m.id, l.name, (SELECT r.name FROM area a JOIN region r ON r.id = a.region WHERE a.location = l.id) AS region
        FROM map m LEFT JOIN location l ON l.id = m.location WHERE m.id = ?`,
       id,
     );
     if (!about) throw new Error(`Map ${id} is not in this database.`);
-    const map = {
+    const map: Omit<GameMap, "beyond" | "exits"> & { exits: Omit<Exit, "beyond">[] } = {
       id,
       name: mapName(about),
       region: text(about.region),
@@ -176,23 +288,39 @@ export class World {
       })),
       npcs: this.npcs(id),
       groups: this.groups(id),
-      notes: this.rows("SELECT * FROM map_note WHERE map = ? ORDER BY id", id).map((r) => ({
-        ...point(r),
-        what: String(r.what),
-        normalLevel: number(r.normal_level),
-        hardLevel: number(r.hard_level),
-        source: String(r.source),
-      })),
+      notes: this.notes(id),
+      bosses: [],
+      areas: [],
+      recorded: true,
     };
+    if (map.heights.size === 0) {
+      const [place] = this.placed ? this.rows("SELECT landscape FROM map_place WHERE map = ?", id) : [];
+      const land = place && (await this.landscape(Number(place.landscape)));
+      // It is the same ground as a recorded one, and has heights
+      if (land) {
+        const exits = land.exits.map((exit, i) => ({ ...exit, number: i + 1 }));
+        Object.assign(map, { pieces: land.pieces, links: land.links, heights: heightsOf(land), exits, recorded: false });
+      }
+    }
     const from = [...map.npcs, ...map.groups.flatMap((group) => group.foes)];
     const beyond = unreachable(map.pieces, map.links, map.exits, from);
     const near = [...map.pieces].filter(([place]) => !beyond.has(place)).map(([, piece]) => piece);
     return { ...map, beyond, exits: map.exits.map((exit) => ({ ...exit, beyond: beyond.size > 0 && !isNear(near, exit) })) };
   }
 
+  private notes(map: number): Note[] {
+    return this.rows("SELECT * FROM map_note WHERE map = ? ORDER BY id", map).map((r) => ({
+      ...point(r),
+      what: String(r.what),
+      normalLevel: number(r.normal_level),
+      hardLevel: number(r.hard_level),
+      source: String(r.source),
+    }));
+  }
+
   private heights(map: number): Map<number, Heights> {
     // A database from before there were heights
-    if (this.rows("SELECT 1 FROM sqlite_master WHERE name = 'ground_height'").length === 0) return new Map();
+    if (has(this.db, "ground_height") === 0) return new Map();
     return new Map(
       this.rows("SELECT * FROM ground_height WHERE map = ?", map).map((r) => [
         Number(r.piece),
@@ -278,6 +406,22 @@ export class World {
     });
   }
 }
+
+function rowsOf(db: Database, query: string, ...values: SqlValue[]): Row[] {
+  const statement = db.prepare(query);
+  try {
+    statement.bind(values);
+    const found: Row[] = [];
+    while (statement.step()) found.push(statement.getAsObject());
+    return found;
+  } finally {
+    statement.free();
+  }
+}
+
+/** How many of the tables a database has. */
+const has = (db: Database, ...tables: string[]) =>
+  rowsOf(db, `SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (${tables.map(() => "?").join()})`, ...tables).length;
 
 const foeName = (r: Row) => text(r.name) ?? `Unnamed foe ${r.seen_foe}`;
 const point = (r: Row): Point => ({ x: Number(r.x), y: Number(r.y) });

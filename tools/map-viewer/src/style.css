@@ -56,6 +56,7 @@ select {
 .sign.npc { background: var(--npcs); border-radius: 50%; }
 .sign.foe { background: var(--foes); border-radius: 50%; }
 .sign.note { background: var(--notes); transform: rotate(45deg) scale(0.8); }
+.sign.boss { background: var(--bosses); clip-path: polygon(50% 0, 100% 90%, 0 90%); }
 .sign.beyond { background: var(--beyond); }
 .sign.patrol { height: 0; border-top: 2px dashed var(--foes); }
 
@@ -83,6 +84,7 @@ dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
   cursor: pointer;
 }
 #zoom button:disabled { color: var(--soft); background: var(--shade); cursor: default; }
+.open-map { display: block; margin-top: 6px; text-align: left; }
 .button:hover, #zoom button:hover { background: var(--shade); }
 
 #places { flex: 1; min-height: 0; overflow: auto; }

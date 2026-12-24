@@ -1,18 +1,21 @@
 // Draws one map on the canvas and answers what lies under the mouse.
 
 import { Camera } from "./camera";
+import type { Area } from "./continent";
 import { walls, type Line } from "./ground";
+import { Pictures } from "./picture";
 import { Relief } from "./relief";
 import { Scene } from "./scene";
-import type { Foe, GameMap, Group, Point } from "./world";
+import type { Boss, Foe, GameMap, Group, Point } from "./world";
 
-export type Layer = "exits" | "npcs" | "foesHard" | "foesNormal" | "patrols" | "notes" | "beyond";
+export type Layer = "exits" | "npcs" | "foesHard" | "foesNormal" | "patrols" | "notes" | "bosses" | "beyond";
 
 export const COLORS = {
   exits: "#d99a00",
   npcs: "#00796b",
   foes: "#c22f3d",
   notes: "#7b3fa0",
+  bosses: "#8a1c2b",
   beyond: "#7d2b2f",
 };
 
@@ -27,7 +30,9 @@ export type Place =
   | { kind: "npc"; at: GameMap["npcs"][number] }
   | { kind: "foe"; at: Foe }
   | { kind: "note"; at: GameMap["notes"][number] }
+  | { kind: "boss"; at: Boss }
   | { kind: "group"; at: Group }
+  | { kind: "area"; at: Area }
   | { kind: "point"; at: Point };
 
 /** As the game writes them, such as W/Mo. */
@@ -45,6 +50,15 @@ export function groupName({ number, kinds, foes }: Group): string {
   return `Group ${number}: ${same.length > 0 ? same.join(" ") : names.join(", ")}`;
 }
 
+/** From this zoom on, the marks of a continent have names. */
+const CLOSE = 0.012;
+
+/** The name of the land, because its towns are small. World lists it first if the wiki knows it. */
+export function areaName({ maps }: Area): string {
+  const name = maps.find(({ name }) => name.endsWith(" Explorable"))?.name ?? maps[0]?.name ?? "";
+  return name.replace(/ (Explorable|Mission)$/, "");
+}
+
 interface Drawing {
   ground: Path2D;
   upper: Path2D;
@@ -55,7 +69,7 @@ interface Drawing {
 }
 
 export class View {
-  readonly shown = new Set<Layer>(["exits", "npcs", "foesHard", "foesNormal", "patrols", "notes", "beyond"]);
+  readonly shown = new Set<Layer>(["exits", "npcs", "foesHard", "foesNormal", "patrols", "notes", "bosses", "beyond"]);
   chosen: Place | undefined;
 
   private readonly pen: CanvasRenderingContext2D;
@@ -77,6 +91,7 @@ export class View {
   private lifts = new WeakMap<Point, number>();
   /** Whether the whole map is in view, and should stay so when the window changes its size */
   private whole = true;
+  private readonly pictures = new Pictures();
 
   constructor(private readonly canvas: HTMLCanvasElement, private readonly back: HTMLCanvasElement, private readonly drawn: (unit: number) => void) {
     const pen = canvas.getContext("2d");
@@ -170,16 +185,26 @@ export class View {
       add(Math.min(p.topLeft, p.bottomLeft), p.bottom);
       add(Math.max(p.topRight, p.bottomRight), p.top);
     }
+    for (const { x, y, width, height } of map.areas) {
+      add(x - width / 2, y - height / 2);
+      add(x + width / 2, y + height / 2);
+    }
     for (const p of [...this.exits(), ...map.npcs, ...map.groups.flatMap((g) => [g, ...g.foes, ...g.patrol]), ...map.notes]) add(p.x, p.y);
     if (left > right) [left, right, bottom, top] = [-1000, 1000, -1000, 1000];
-    this.center = { x: (left + right) / 2, y: (bottom + top) / 2 };
-    const space = Math.min(48, this.width / 8);
-    this.zoom = Math.min(
-      Math.max(1, this.width - 2 * space) / Math.max(500, right - left),
-      Math.max(1, this.height - 2 * space) / Math.max(500, top - bottom),
-    );
+    this.frame({ x: (left + right) / 2, y: (bottom + top) / 2, width: right - left, height: top - bottom });
     this.least = this.zoom / 3;
     this.whole = true;
+  }
+
+  /** Shows a part of the map as large as it fits. `x` and `y` are its middle. */
+  frame({ x, y, width, height }: Point & { width: number; height: number }) {
+    this.center = { x, y };
+    const space = Math.min(48, this.width / 8);
+    this.zoom = Math.min(
+      Math.max(1, this.width - 2 * space) / Math.max(500, width),
+      Math.max(1, this.height - 2 * space) / Math.max(500, height),
+    );
+    this.whole = false;
     this.aim();
     this.redraw();
   }
@@ -294,6 +319,7 @@ export class View {
     return [
       ...on("notes", map.notes).map((at) => ({ kind: "note", at }) as const),
       ...this.groups().flatMap((g) => g.foes).map((at) => ({ kind: "foe", at }) as const),
+      ...on("bosses", map.bosses).map((at) => ({ kind: "boss", at }) as const),
       ...on("npcs", map.npcs).map((at) => ({ kind: "npc", at }) as const),
       ...on("exits", this.exits()).map((at) => ({ kind: "exit", at }) as const),
     ];
@@ -313,6 +339,11 @@ export class View {
     pen.fillStyle = SOLID;
     pen.fillRect(0, 0, this.width, this.height);
     if (!map || !drawing) return;
+    if (map.areas.length > 0) {
+      this.pictures.draw(pen, map.areas, zoom, this.width, this.height, (at) => this.toScreen(at));
+      this.drawMarks(zoom);
+      return;
+    }
 
     // The ground is drawn in units of the game, where y grows to the north
     pen.save();
@@ -341,8 +372,13 @@ export class View {
     const marks = this.marks();
     for (const place of marks) this.mark(place);
     if (this.chosen) this.ring(this.chosen);
-    this.labels(marks, together);
+    this.labels(marks.filter(({ at }) => this.isSeen(at)), together.filter((group) => this.isSeen(group)));
     this.drawn(zoom);
+  }
+
+  private isSeen(at: Point) {
+    const [x, y] = this.toScreen(at);
+    return x > -50 && y > -50 && x < this.width + 50 && y < this.height + 50;
   }
 
   private patrols(groups: Group[]) {
@@ -405,6 +441,15 @@ export class View {
       pen.closePath();
       pen.fill();
       pen.stroke();
+    } else if (place.kind === "boss") {
+      const half = Math.max(4.5, size * 1.2);
+      pen.fillStyle = COLORS.bosses;
+      pen.moveTo(0, -half);
+      pen.lineTo(half, half * 0.8);
+      pen.lineTo(-half, half * 0.8);
+      pen.closePath();
+      pen.fill();
+      pen.stroke();
     } else if (place.kind === "npc" || place.kind === "foe") {
       const { looks, profession } = place.at;
       const half = place.kind === "npc" ? Math.max(5.5, size) : place.at.boss ? size * 1.4 : size;
@@ -449,6 +494,9 @@ export class View {
       if (place.kind === "group") {
         const far = Math.max(0, ...place.at.foes.map((f) => Math.hypot(f.x - at.x, f.y - at.y))) * this.zoom;
         pen.arc(x, y, far + this.size() + 12, 0, 2 * Math.PI);
+      } else if (place.kind === "area") {
+        const [wide, high] = [place.at.width * this.zoom, place.at.height * this.zoom];
+        pen.rect(x - wide / 2, y - high / 2, wide, high);
       } else if (place.kind === "point") {
         pen.moveTo(x - 9, y);
         pen.lineTo(x + 9, y);
@@ -470,11 +518,15 @@ export class View {
     // `of` is all that the name stands for. A foe belongs to its group, so their names do not keep each other away
     const wanted: { text: string; at: Point; gap: number; of: Point[]; owner: Point }[] = [];
     const add = (text: string, at: Point) => wanted.push({ text, at, gap, of: [at], owner: at });
+    const areas = this.map?.areas ?? [];
+    // On a whole continent the names of the maps matter, and those of the marks only from closer
+    if (areas.length > 0 && this.zoom < CLOSE) [marks, together] = [[], []];
     for (const place of marks) if (place.kind === "exit") add(`Exit ${place.at.number}`, place.at);
     for (const group of together) {
       const of = group.foes.length > 0 ? group.foes : [group];
       wanted.push({ text: groupName(group), at: highest(of), gap: gap + 6, of, owner: group });
     }
+    for (const place of marks) if (place.kind === "boss") add(place.at.name, place.at);
     for (const place of marks) if (place.kind === "npc" && place.at.name) add(place.at.name, place.at);
     if (near) for (const place of marks) if (place.kind === "note") add(place.at.what, place.at);
     if (near) for (const { at } of marks.filter((m) => m.kind === "foe")) wanted.push({ text: at.name, at, gap, of: [at], owner: at.group });
@@ -485,6 +537,20 @@ export class View {
     const height = 20;
     const marked = wanted.map(({ of, owner }) => ({ owner, of: of.map((at) => this.toScreen(at)) }));
     const taken: [number, number, number, number][] = [];
+    pen.textAlign = "center";
+    pen.lineWidth = 4;
+    pen.strokeStyle = "rgba(28, 40, 46, 0.85)";
+    for (const area of areas) {
+      const [x, y] = this.toScreen(area);
+      const text = areaName(area);
+      const half = pen.measureText(text).width / 2 + 3;
+      if (taken.some(([l, t, r, b]) => x - half < r && x + half > l && y - 9 < b && y + 9 > t)) continue;
+      taken.push([x - half, y - 9, x + half, y + 9]);
+      pen.strokeText(text, x, y);
+      pen.fillStyle = "#fff";
+      pen.fillText(text, x, y);
+    }
+    pen.textAlign = "left";
     for (const { text, at, gap, owner } of wanted) {
       const [x, y] = this.toScreen(at);
       const width = pen.measureText(text).width + 10;

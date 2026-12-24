@@ -2,8 +2,10 @@ import "@fontsource/zen-kaku-gothic-new/latin-400.css";
 import "@fontsource/zen-kaku-gothic-new/latin-500.css";
 import "@fontsource/zen-kaku-gothic-new/latin-700.css";
 import "./style.css";
+import { inMap, isIn, type Area } from "./continent";
 import { planesAt } from "./ground";
-import { COLORS, groupName, View, type Layer, type Place } from "./view";
+import { areaAt } from "./picture";
+import { COLORS, areaName, groupName, View, type Layer, type Place } from "./view";
 import { waresOf } from "./wares";
 import { World, type GameMap, type Group, type Point } from "./world";
 
@@ -24,7 +26,7 @@ function element(tag: string, text = "", name = ""): HTMLElement {
   return made;
 }
 
-const LENGTHS = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
+const LENGTHS = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000];
 const view = new View(canvas, get<HTMLCanvasElement>("scene"), (zoom) => {
   const length = LENGTHS.findLast((l) => l * zoom <= 150) ?? 10;
   const bar = get("bar");
@@ -34,24 +36,41 @@ const view = new View(canvas, get<HTMLCanvasElement>("scene"), (zoom) => {
 
 // Opening the database
 
-async function open(read: () => Promise<ArrayBuffer>) {
+/** All files opened so far. A new one takes the place of an older one of the same kind. */
+let files: Uint8Array[] = [];
+
+async function open(read: () => Promise<ArrayBuffer[]>) {
   try {
-    world = await World.open(new Uint8Array(await read()));
+    const added = (await read()).map((bytes) => new Uint8Array(bytes));
+    const all = [...files, ...added];
+    world = await World.open(all);
+    files = all;
     const maps = world.maps();
     if (maps.length === 0) throw new Error("There is no map in this database yet.");
-    const group = (label: string, hasGround: boolean) => {
+    const group = (label: string, options: [string, string][]) => {
       const made = document.createElement("optgroup");
       made.label = label;
-      for (const m of maps.filter((m) => m.hasGround === hasGround)) made.append(new Option(`${m.name} (${m.id})`, String(m.id)));
+      made.append(...options.map(([name, value]) => new Option(name, value)));
       return made;
     };
-    choice.replaceChildren(...[group("With ground", true), group("Only places", false)].filter((g) => g.children.length > 0));
-    const wanted = Number(location.hash.slice(1));
-    show(maps.some((m) => m.id === wanted) ? wanted : maps[0]!.id);
+    const single = (hasGround: boolean) =>
+      maps.filter((m) => m.hasGround === hasGround).map((m): [string, string] => [`${m.name} (${m.id})`, String(m.id)]);
+    choice.replaceChildren(...[
+      group("Whole continents", world.continents().map(({ name, key }) => [name, key])),
+      group("With ground", single(true)),
+      group("Only places", single(false)),
+    ].filter((g) => g.children.length > 0));
+    await show(wanted() ?? String(maps[0]!.id));
     get("open").hidden = true;
   } catch (error) {
     ask(error instanceof Error ? error.message : String(error));
   }
+}
+
+/** What the address asks for, if there is such a map or continent. */
+function wanted(): string | undefined {
+  const key = decodeURIComponent(location.hash.slice(1));
+  return [...choice.options].find(({ value }) => value === key)?.value;
 }
 
 function ask(why: string) {
@@ -61,26 +80,45 @@ function ask(why: string) {
 
 // Showing a map
 
-function show(id: number) {
-  if (!world) return;
-  map = world.load(id);
-  choice.value = String(id);
-  history.replaceState(null, "", `#${id}`);
-  view.show(map);
-  const about = [map.region ? `${map.region}.` : ""];
-  if (map.pieces.size === 0) about.push("The ground of this map is not recorded, so only places are drawn.");
-  else if (map.heights.size === 0) about.push("Its heights are not recorded, so there is no 3D view. Go there once with Record on.");
-  get("about").textContent = about.join(" ").trim();
+/** `key` is the number of a map or the key of a continent. */
+async function show(key: string) {
+  const from = world;
+  if (!from) return;
+  choice.value = key;
+  history.replaceState(null, "", `#${key}`);
+  const continent = from.continents().find((c) => c.key === key);
+  const next = continent ? from.loadContinent(continent) : await from.load(Number(key));
+  // Another one was chosen in the meantime
+  if (world !== from || choice.value !== key) return;
+  map = next;
+  view.show(next);
+  get("about").textContent = aboutOf(next);
   listViews();
   choose(undefined);
-  listLayers(map);
-  listPlaces(map);
+  listLayers(next);
+  listPlaces(next);
+  if (!continent) return;
+  await from.unpackAreas(next, () => {
+    view.redraw();
+    return map === next;
+  });
+  view.redraw();
+}
+
+function aboutOf(map: GameMap): string {
+  if (map.areas.length > 0) return "Click on a map to open it. Foes are drawn where a visit was recorded, bosses from a list.";
+  const about = [map.region ? `${map.region}.` : ""];
+  if (map.pieces.size === 0) about.push("The ground of this map is not known, so only places are drawn.");
+  else if (map.heights.size === 0) about.push("Its heights are not recorded, so there is no 3D view. Go there once with Record on.");
+  else if (!map.recorded) about.push("Its ground comes from the files of the game, without the heights of bridges and stairs.");
+  return about.join(" ").trim();
 }
 
 /** The button says what it changes to. */
 function listViews() {
   const button = get<HTMLButtonElement>("deep");
   button.disabled = !view.hasHeights;
+  button.hidden = (map?.areas.length ?? 0) > 0;
   button.textContent = view.isDeep ? "2D" : "3D";
   button.setAttribute("aria-label", view.isDeep ? "Show the map from above" : "Show the map in 3D");
   get("turning").hidden = !view.isDeep;
@@ -94,6 +132,7 @@ function listLayers(map: GameMap) {
     ["foesHard", "Foes in hard mode", foes(true), "foe"],
     ["foesNormal", "Foes in normal mode", foes(false), "foe"],
     ["patrols", "Patrols", map.groups.filter((g) => g.patrol.length > 1).length, "patrol"],
+    ["bosses", "Bosses with an elite skill", map.bosses.length, "boss"],
     ["notes", "Notes", map.notes.length, "note"],
     ["beyond", "Ground out of reach", map.beyond.size, "beyond", `${Math.round(100 * shareBeyond(map))} %`],
   ];
@@ -129,7 +168,8 @@ function listPlaces(map: GameMap) {
       const button = element("button", titleOf(place)) as HTMLButtonElement;
       button.type = "button";
       button.addEventListener("click", () => {
-        view.goTo(place.at);
+        if (place.kind === "area") view.frame(place.at);
+        else view.goTo(place.at);
         choose(place);
       });
       const item = element("li");
@@ -138,6 +178,15 @@ function listPlaces(map: GameMap) {
     }
     return [element("h2", title), ...(after ? [element("p", after)] : []), items];
   };
+  if (map.areas.length > 0) {
+    const byName = [...map.areas].sort((a, b) => areaName(a).localeCompare(areaName(b)));
+    get("places").replaceChildren(
+      ...list("Maps", byName.map((at) => ({ kind: "area", at }))),
+      ...list("Bosses with an elite skill", map.bosses.map((at) => ({ kind: "boss", at }))),
+    );
+    get("places").scrollTop = 0;
+    return;
+  }
   const leads = map.neighbours.length > 0
     ? `Which exit leads where is not recorded. By the wiki, this map borders on ${sentence(map.neighbours)}.`
     : undefined;
@@ -161,6 +210,8 @@ function titleOf(place: Place): string {
     case "npc": return place.at.name ?? `Unnamed (model ${place.at.model})`;
     case "foe": return place.at.name;
     case "group": return groupName(place.at);
+    case "boss": return place.at.name;
+    case "area": return areaName(place.at);
     case "note": return place.at.what[0]!.toUpperCase() + place.at.what.slice(1);
     case "point": return "Point on the map";
   }
@@ -201,6 +252,15 @@ function factsOf(place: Place): [string, string][] {
         ["Place", `varies by about ${Math.round(g.varies)}`],
       ];
     }
+    case "boss": {
+      const b = place.at;
+      return [
+        ["Profession", b.profession],
+        ...(b.elite ? [["Elite skill", b.elite] as [string, string]] : []),
+        ["Source", "gw1-database by build-wars. The place is only about right."],
+      ];
+    }
+    case "area": return [];
     case "note": {
       const n = place.at;
       return [
@@ -209,6 +269,7 @@ function factsOf(place: Place): [string, string][] {
       ];
     }
     case "point": {
+      if (map && map.areas.length > 0) return [];
       const planes = (isBeyond: boolean) => {
         const some = [...(map?.pieces ?? [])].filter(([number]) => map?.beyond.has(number) === isBeyond);
         return planesAt(some.map(([, piece]) => piece), place.at.x, place.at.y).join(" and ");
@@ -227,7 +288,9 @@ function choose(place: Place | undefined) {
   if (!place) return;
   const facts = element("dl");
   for (const [name, value] of factsOf(place)) facts.append(element("dt", name), element("dd", value));
-  const position = written(place.at);
+  // A bot counts from the middle of each map
+  const area = place.kind === "area" ? place.at : areaOfPlace(place);
+  const position = written(area ? inMap(area, place.at) : place.at);
   const copy = element("button", `Copy ${position}`, "button") as HTMLButtonElement;
   copy.type = "button";
   copy.addEventListener("click", async () => {
@@ -247,8 +310,26 @@ function choose(place: Place | undefined) {
     }
     return [element("h3", rows.length > 1 ? `${title} (${rows.length})` : title), table, ...(note ? [element("p", note)] : [])];
   }) : [];
-  details.replaceChildren(element("h2", titleOf(place)), facts, copy, ...wares);
+  const title = place.kind === "point" && area ? areaName(area) : titleOf(place);
+  const isOutside = place.kind === "area" || (!area && (map?.areas.length ?? 0) > 0);
+  details.replaceChildren(element("h2", title), facts, ...(isOutside ? [] : [copy]), ...(area ? opens(area) : []), ...wares);
   details.scrollTop = 0;
+}
+
+/** On a continent, the map that a place belongs to. */
+function areaOfPlace(place: Place): Area | undefined {
+  const areas = map?.areas ?? [];
+  return areas.length > 0 ? areaAt(areas, place.at) : undefined;
+}
+
+/** A button for each map with this ground. */
+function opens({ maps }: Area): HTMLElement[] {
+  return [element("h3", maps.length > 1 ? "Maps with this ground" : "Map"), ...maps.map(({ id, name }) => {
+    const button = element("button", `Open ${name} (${id})`, "button open-map") as HTMLButtonElement;
+    button.type = "button";
+    button.addEventListener("click", () => void show(String(id)));
+    return button;
+  })];
 }
 
 /** As the JSON bots write a point. */
@@ -315,7 +396,9 @@ canvas.addEventListener("pointerleave", () => {
 
 function point(at: { x: number; y: number }) {
   if (!map) return;
-  get("cursor").textContent = written(view.toMap(at.x, at.y));
+  const here = view.toMap(at.x, at.y);
+  const area = map.areas.find((area) => isIn(area, here));
+  get("cursor").textContent = map.areas.length === 0 ? written(here) : area ? areaName(area) : "";
   const place = view.placeAt(at.x, at.y);
   canvas.style.cursor = place ? "pointer" : "";
   tip.hidden = !place;
@@ -371,27 +454,30 @@ get("zoom").addEventListener("click", (event) => {
   }
 });
 
-choice.addEventListener("change", () => show(Number(choice.value)));
+choice.addEventListener("change", () => void show(choice.value));
 window.addEventListener("hashchange", () => {
-  const id = Number(location.hash.slice(1));
-  if (world?.maps().some((m) => m.id === id)) show(id);
+  const key = wanted();
+  if (key !== undefined) void show(key);
 });
 
 get<HTMLInputElement>("file").addEventListener("change", (event) => {
-  const file = (event.target as HTMLInputElement).files?.[0];
-  if (file) void open(() => file.arrayBuffer());
+  openAll((event.target as HTMLInputElement).files);
 });
+function openAll(chosen: FileList | null | undefined) {
+  if (chosen && chosen.length > 0) void open(() => Promise.all([...chosen].map((file) => file.arrayBuffer())));
+}
 window.addEventListener("dragover", (event) => event.preventDefault());
 window.addEventListener("drop", (event) => {
   event.preventDefault();
-  const file = event.dataTransfer?.files[0];
-  if (file) void open(() => file.arrayBuffer());
+  openAll(event.dataTransfer?.files);
 });
 
 for (const [name, color] of Object.entries(COLORS)) document.documentElement.style.setProperty(`--${name}`, color);
 void document.fonts.ready.then(() => view.redraw());
 void open(async () => {
-  const answer = await fetch("world.db");
+  const [answer, ground] = await Promise.all([fetch("world.db"), fetch("ground.db")]);
+  // The ground of the maps that were not recorded. The others can be shown without it
+  if (ground.ok) files.push(new Uint8Array(await ground.arrayBuffer()));
   if (!answer.ok) throw new Error("There is no world/world.db in the repository.");
-  return answer.arrayBuffer();
+  return [await answer.arrayBuffer()];
 });

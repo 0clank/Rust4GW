@@ -24,19 +24,7 @@ export function unreachable(
   exits: readonly Spot[],
   from: readonly Spot[],
 ): Set<number> {
-  const middles = new Map([...pieces].map(([place, p]) => [place, middle(p)]));
-  const beside = new Map<number, number[]>();
-  const add = (one: number, other: number) => {
-    const known = beside.get(one);
-    if (known) known.push(other);
-    else beside.set(one, [other]);
-  };
-  for (const [one, other] of links) {
-    const [a, b] = [middles.get(one), middles.get(other)];
-    if (!a || !b || exits.some((exit) => away(exit, a, b) < EXIT)) continue;
-    add(one, other);
-    add(other, one);
-  }
+  const beside = ways(pieces, links, exits);
   const reached = new Set<number>();
   // Who stands in an exit may stand on either side of it
   for (const at of from.filter((at) => exits.every((exit) => Math.hypot(exit.x - at.x, exit.y - at.y) >= EXIT))) {
@@ -52,6 +40,51 @@ export function unreachable(
   // A set also goes through what is added on the way
   for (const place of reached) for (const other of beside.get(place) ?? []) reached.add(other);
   return new Set([...pieces.keys()].filter((place) => !reached.has(place)));
+}
+
+/**
+ * All pieces outside the largest part that is connected without going through an exit. This is a guess at what cannot be
+ * reached, for maps where nobody is known.
+ */
+export function outsideLargest(
+  pieces: ReadonlyMap<number, Piece>,
+  links: Iterable<readonly [number, number]>,
+  exits: readonly Spot[],
+): Set<number> {
+  const beside = ways(pieces, links, exits);
+  const seen = new Set<number>();
+  let [largest, most] = [new Set<number>(), 0];
+  for (const start of pieces.keys()) {
+    if (seen.has(start)) continue;
+    const part = new Set([start]);
+    let size = 0;
+    for (const place of part) {
+      seen.add(place);
+      const p = pieces.get(place);
+      if (p) size += ((p.top - p.bottom) * (p.topRight - p.topLeft + p.bottomRight - p.bottomLeft)) / 2;
+      for (const other of beside.get(place) ?? []) part.add(other);
+    }
+    if (size > most) [largest, most] = [part, size];
+  }
+  return new Set([...pieces.keys()].filter((place) => !largest.has(place)));
+}
+
+/** From each piece to those one can walk to, without the ways through an exit. */
+function ways(pieces: ReadonlyMap<number, Piece>, links: Iterable<readonly [number, number]>, exits: readonly Spot[]): Map<number, number[]> {
+  const middles = new Map([...pieces].map(([place, p]) => [place, middle(p)]));
+  const beside = new Map<number, number[]>();
+  const add = (one: number, other: number) => {
+    const known = beside.get(one);
+    if (known) known.push(other);
+    else beside.set(one, [other]);
+  };
+  for (const [one, other] of links) {
+    const [a, b] = [middles.get(one), middles.get(other)];
+    if (!a || !b || exits.some((exit) => away(exit, a, b) < EXIT)) continue;
+    add(one, other);
+    add(other, one);
+  }
+  return beside;
 }
 
 /** Whether a place is on one of the pieces, or as near as an exit is to the ground it leads from. */

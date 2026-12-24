@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Piece } from "./ground";
-import { isNear, unreachable } from "./reach";
+import { isNear, outsideLargest, unreachable } from "./reach";
 
 const box = (left: number, right: number, plane = 0): Piece => ({
   plane, top: 1000, bottom: 0, topLeft: left, topRight: right, bottomLeft: left, bottomRight: right,
@@ -43,4 +43,8 @@ test("somebody under a bridge does not open the bridge", () => {
 test("an exit belongs to the ground it stands at", () => {
   expect(isNear([pieces.get(0)!], { x: 2300, y: 500 })).toBe(true);
   expect(isNear([pieces.get(0)!], exit)).toBe(false);
+});
+
+test("where nobody is known, the largest part within the exits is the map", () => {
+  expect(outsideLargest(pieces, links, [exit])).toEqual(new Set([2, 3]));
 });
