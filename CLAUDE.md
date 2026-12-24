@@ -15,9 +15,10 @@ Port of the AutoIt program [0clank/BotsHub](https://github.com/0clank/BotsHub) (
 - Commit each finished step by itself, right after its checks pass. Never leave changes uncommitted at the end of a turn.
 - Stage files by name, only those that belong to the step. Never `git add -A`.
 - Message: `<crate or area>: <what changed>`, for example `gw-memory: scan for byte patterns`.
-- Unfinished work that has to stop goes into a commit beginning with `wip:`, on a branch, never on `main`.
-- Agents commit on their own branch. Only the main session merges into `main`.
-- Do not push, force, or rewrite commits unless the user asks.
+- Everybody works on `main` and pushes there, without branches or pull requests. `git pull --rebase` before each push, and the checks have to pass first.
+- Unfinished work that has to stop goes into a commit beginning with `wip:`. It has to build, because the user builds `main`.
+- `world/world.db` and `world/ground.db` cannot be merged: only one session changes them at a time.
+- Never force a push or rewrite commits that are pushed.
 
 ## Porting
 

@@ -30,8 +30,9 @@ and the bosses with an elite skill:
 - "Copy" copies the position as the JSON bots write it, such as `[4950, -16310]`.
 - `#239` at the end of the address opens that map.
 - A dashed line is the patrol of a group, or the part of it that was seen.
+- A brown door is ground that a recording had as closed. It can be open at another time.
 - Dark red ground is out of reach: the game keeps ground behind the exits that one cannot get to on this map. It is worked
-  out from where NPCs and foes stand, and can be hidden under "Ground out of reach". Doors that are closed are not known.
+  out from where NPCs and foes stand, and can be hidden under "Ground out of reach".
   Where nobody is recorded, it is worked out from the known exits of the map (`src/portals.json`). If these do not tell which
   side is the right one, as in missions, only ground behind an exit is red.
 - Blue ground is a level above or below the main one, such as a bridge.

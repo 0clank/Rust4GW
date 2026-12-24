@@ -1026,6 +1026,58 @@ fn a_question_about_a_skill_tells_what_it_does_and_against_whom() {
 }
 
 #[test]
+fn a_skill_trainer_does_not_keep_a_recording_out() {
+    let home = Home::new("trainer");
+    let trainer = r#"{"t":10,"is":"shop","agent":7,"kind":"other 10","wares":[]}"#;
+    assert_eq!(
+        home.add(1, &town(100, &(NAME.to_owned() + trainer))).npcs,
+        1
+    );
+    assert!(
+        home.sql("SELECT name, shop FROM npc")
+            .ends_with("\nZin [Trader]\t")
+    );
+}
+
+#[test]
+fn runes_and_dyes_with_the_same_name_are_told_apart() {
+    let home = Home::new("exactly").with_our_database();
+    // As the game had them: a rune of minor absorption, a red dye of a trader and a gray one of a merchant
+    let wares = [
+        (903, 8, "0000B825FC000824F9013025EA02E827000000C0"),
+        (146, 10, "0105D0240500E824000000C0"),
+        (918, 10, "010BD8240B00E824000000C0"),
+    ];
+    let wares = wares.iter().enumerate().map(|(item, (model, kind, mods))| {
+        format!(r#"{{"item":{item},"model":{model},"kind":{kind},"value":1,"pieces":1,"mods":"{mods}"}}"#)
+    });
+    let wares = wares.collect::<Vec<_>>().join(",");
+    let shop = format!(r#"{{"t":10,"is":"shop","agent":7,"kind":"trader","wares":[{wares}]}}"#);
+    home.add(1, &town(100, &shop));
+    let names = home.sql("SELECT exactly FROM ware_exactly ORDER BY place");
+    assert!(names.ends_with("\nMinor Absorption\nRed\nGray"), "{names}");
+}
+
+#[test]
+fn a_closed_door_is_stored_once_also_in_a_town() {
+    let home = Home::new("doors");
+    let town = ARRIVED.replace("\"explorable\":true", "\"explorable\":false");
+    let doors = |closed: &str| format!(r#"{{"t":3000,"is":"doors","closed":{closed}}}"#) + "\n";
+    let first = town.clone() + &doors("[63]") + &doors("[37,63]") + &doors("[]");
+    assert_eq!(home.add(1, &first).new_doors, 2);
+    let doors_now = "SELECT map, plane FROM door ORDER BY plane";
+    assert!(
+        home.sql(doors_now).ends_with("\n239\t37\n239\t63"),
+        "{}",
+        home.sql(doors_now)
+    );
+
+    // Open again later, it is still a door
+    assert_eq!(home.add(2, &(town + &doors("[63]"))).new_doors, 0);
+    assert!(home.sql(doors_now).ends_with("\n239\t37\n239\t63"));
+}
+
+#[test]
 fn the_first_ground_of_a_map_stays() {
     let home = Home::new("ground");
     let ground = |right: i32| {
@@ -1115,7 +1167,7 @@ fn heights_are_kept_when_an_older_file_has_none() {
     write(400, "");
     home.add(1, ARRIVED);
     let db = rusqlite::Connection::open(home.0.join("world/world.db")).unwrap();
-    db.execute_batch("DROP TABLE ground_height; PRAGMA user_version = 2")
+    db.execute_batch("DROP TABLE ground_height; DROP TABLE door; DROP VIEW ware_exactly; DROP TABLE dye; ALTER TABLE upgrade DROP COLUMN digits; PRAGMA user_version = 2")
         .unwrap();
     drop(db);
 

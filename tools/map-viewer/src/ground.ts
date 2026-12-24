@@ -92,3 +92,15 @@ export function planesAt(pieces: Iterable<Piece>, x: number, y: number): number[
   }
   return [...found].sort((a, b) => a - b);
 }
+
+/** The middle of a few pieces, where larger ones count more. Nothing if there is none. */
+export function middle(pieces: Piece[]): { x: number; y: number } | undefined {
+  let [all, x, y] = [0, 0, 0];
+  for (const p of pieces) {
+    const area = (p.top - p.bottom) * (p.topRight - p.topLeft + p.bottomRight - p.bottomLeft);
+    all += area;
+    x += (area * (p.topLeft + p.topRight + p.bottomLeft + p.bottomRight)) / 4;
+    y += (area * (p.top + p.bottom)) / 2;
+  }
+  return all > 0 ? { x: Math.round(x / all), y: Math.round(y / all) } : undefined;
+}
