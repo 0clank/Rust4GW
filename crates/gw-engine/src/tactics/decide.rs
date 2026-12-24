@@ -164,10 +164,11 @@ impl Scene<'_> {
             .count()
     }
 
+    /// Pets count too, because nothing is known that tells them apart. Not [`Agent::is_spirit`]: spirits that fight have other
+    /// types (GWA2_ID.au3: ID_TYPEMAP_AGGROED_MINION).
     fn spirits(&self) -> usize {
-        let spirits = self.agents.iter().filter(|agent| {
-            agent.allegiance == Allegiance::Spirit && agent.is_spirit() && !agent.is_dead()
-        });
+        let is_one = |agent: &&Agent| agent.allegiance == Allegiance::Spirit && !agent.is_dead();
+        let spirits = self.agents.iter().filter(is_one);
         spirits.filter(|agent| self.is_heard(agent)).count()
     }
 

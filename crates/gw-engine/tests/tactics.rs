@@ -458,6 +458,8 @@ const SMITE: u32 = 240;
 const PROTECTIVE_SPIRIT: u32 = 245;
 const SPLINTER_WEAPON: u32 = 792;
 const BONE_FIEND: u32 = 84;
+const PAINFUL_BOND: u32 = 1237;
+const BLOODSONG: u32 = 1253;
 const SPIRIT_LIGHT: u32 = 915;
 const KAOLAI: u32 = 1219;
 
@@ -625,6 +627,28 @@ fn minions_need_a_corpse() {
         times(&sim, BONE_FIEND) > 0
     };
     assert_eq!((animated(false), animated(true)), (false, true));
+}
+
+#[test]
+fn a_skill_that_needs_spirits_is_used_once_one_stands_there_and_fights() {
+    let bond = json!({
+        "Painful Bond": {"type": "hex", "requires": {"spirits_near": 1}},
+        "Bloodsong": {"type": "spirit", "use": false},
+    });
+    let bonded = |has_spirit: bool| {
+        let player = Character::new()
+            .energy(1_000)
+            .skill(SimSkill::damage(PAINFUL_BOND, 0))
+            .skill(SimSkill::new(BLOODSONG, Effect::Nothing).summons());
+        let sim = scenario(field().foe(dummy(300.0))).player(player).start();
+        let session = Play::new().session(&sim);
+        if has_spirit {
+            farm::use_skill(&session, SkillSlot::new(2).unwrap(), None, Some(ms(3_000))).unwrap();
+        }
+        fight_for(&sim, &by(bond.clone()), 3);
+        times(&sim, PAINFUL_BOND) > 0
+    };
+    assert_eq!((bonded(false), bonded(true)), (false, true));
 }
 
 #[test]

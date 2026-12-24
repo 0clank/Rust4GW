@@ -107,7 +107,7 @@ A mistake is shown in the log at the start of a bot. It only leaves out the rule
 | `foes_near_self`, `foes_near_target` | At least so many foes are nearby |
 | `allies` | At least `count` of the party, with the player, are in need: `health_below`, `is` (a state) and `range` |
 | `dead_allies` | At least so many of the party are dead |
-| `corpses_near`, `spirits_near` | At least so many are in earshot |
+| `corpses_near`, `spirits_near` | At least so many are in earshot. Pets count as spirits, because the game has them on the same side |
 
 What cannot be seen:
 
