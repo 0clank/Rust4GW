@@ -13,6 +13,7 @@ use crate::entry::Ground;
 use crate::world;
 
 mod archive;
+mod arrivals;
 mod inflate;
 mod map_file;
 mod store;
@@ -118,6 +119,33 @@ pub(crate) fn ground(home: &Path, map: u32) -> Answer<Option<Ground>> {
         Some(placed) => store::ground(home, &placed),
         None => Ok(None),
     }
+}
+
+/// The points at which the player can come into a map, from `Gw.dat`. Nothing is saved.
+pub fn arrivals(archive: &Path, map: MapId) -> Answer<String> {
+    arrivals_from(Archive::<File>::open(archive)?, map)
+}
+
+fn arrivals_from<R: Read + Seek>(mut archive: Archive<R>, map: MapId) -> Answer<String> {
+    let name = name(map);
+    let placed = maps().find(|placed| placed.map == map);
+    let placed = placed.ok_or_else(|| format!("the file of {name} is not known"))?;
+    let points = arrivals::read(&archive.file(placed.landscape, STREAM)?)?;
+    let mut out = format!("{} arrival points in {name}\n", points.len());
+    for point in points {
+        let arrivals::Arrival {
+            list,
+            name,
+            at,
+            direction,
+        } = point;
+        let (x, y) = (at.x, at.y);
+        let _ = writeln!(
+            out,
+            "  {name:4}  {x}, {y}  list {list}, direction {direction}"
+        );
+    }
+    Ok(out)
 }
 
 /// Reads the ground of all maps from `Gw.dat`, and says how it fits to that which was recorded. Only if `is_saved`, it is
