@@ -807,6 +807,42 @@ fn several_pieces_without_height_are_crossed_in_one_step() {
 }
 
 #[test]
+fn a_bridge_joined_by_flat_slivers_is_left_anywhere_along_its_end() {
+    // As the bridge at -13308, -316 on Minister Cho's Estate: the ground ends in a sliver that is a point at the top, and the
+    // bridge begins with one that is a point at the bottom
+    let piece = |plane, (low, low_left, low_right), (high, high_left, high_right)| Trapezoid {
+        plane,
+        bottom: Edge {
+            y: low,
+            left: low_left,
+            right: low_right,
+        },
+        top: Edge {
+            y: high,
+            left: high_left,
+            right: high_right,
+        },
+    };
+    let ground = Ground::real(Walkable {
+        trapezoids: vec![
+            piece(0, (0.0, 0.0, 250.0), (300.0, 0.0, 250.0)),
+            piece(0, (300.0, 0.0, 250.0), (300.0, 250.0, 250.0)),
+            piece(1, (300.0, 0.0, 0.0), (300.0, 0.0, 250.0)),
+            piece(1, (300.0, 0.0, 250.0), (600.0, 0.0, 250.0)),
+        ],
+        links: vec![(0, 1), (1, 2), (2, 3)],
+        exits: None,
+        complete: true,
+    });
+    for x in [2.0, 125.0, 248.0] {
+        let map = Map::explorable(FIELD, at(x, 100.0)).ground(ground.clone());
+        let sim = Scenario::new(map).start();
+        assert_eq!(go(&sim, x, 500.0), (at(x, 500.0), 1));
+        assert_eq!(go(&sim, x, 100.0), (at(x, 100.0), 0));
+    }
+}
+
+#[test]
 fn the_player_slides_along_a_wall_that_it_does_not_face() {
     // The right wall goes from (200, 0) to (600, 400), and above it the ground is wide
     let edge = |y, right| Edge {
