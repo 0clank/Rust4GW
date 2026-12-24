@@ -447,3 +447,50 @@ fn a_fight_on_the_way_can_be_cut_short() {
         assert_eq!(living_foes(&sim), 1);
     }
 }
+
+#[test]
+fn a_lost_connection_does_not_end_the_search() {
+    // While walking, and in the fight in the second room
+    for time in [3_000, 16_000] {
+        let map = area().foe(foe(SECOND).health(3_000)).foe(foe(THIRD));
+        let sim = scenario(map)
+            .player(fighter())
+            .hard_mode()
+            .at(ms(time), |world| world.reconnect(ms(30_000)))
+            .start();
+        let play = Play::new();
+        assert_eq!(sweep(&play, &sim, Sweep::HUNT), Ok(Ended::Done));
+        assert_eq!(living_foes(&sim), 0);
+        assert_eq!(play.messages_with("The connection was lost").len(), 1);
+    }
+}
+
+#[test]
+fn the_same_map_begun_anew_is_another_one() {
+    let sim = scenario(area().foe(foe(THIRD)))
+        .player(fighter())
+        .at(ms(20_000), |world| world.change_map(FIELD))
+        .start();
+    let ended = sweep(&Play::new(), &sim, Sweep::HUNT);
+    assert_eq!(ended, Ok(Ended::MapChanged));
+}
+
+#[test]
+fn a_connection_that_hangs_is_no_obstacle() {
+    let street = vec!["#".repeat(60); 3];
+    let map = Map::explorable(FIELD, at(300.0, 300.0))
+        .ground(ground(&street))
+        .foe(foe(at(11_800.0, 300.0)));
+    let sim = scenario(map)
+        .player(fighter())
+        .hero(HeroId(1), fighter())
+        .hard_mode()
+        .at(ms(4_000), |world| world.hang(ms(78_000)))
+        .start();
+    let play = Play::new();
+    assert_eq!(sweep(&play, &sim, Sweep::HUNT), Ok(Ended::Done));
+    assert_eq!(living_foes(&sim), 0);
+    assert!(play.has_message("waiting for the connection"));
+    assert!(!play.has_message("Stuck at"));
+    assert!(!play.has_message("does not get on"));
+}

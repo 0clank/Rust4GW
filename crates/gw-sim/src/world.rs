@@ -154,6 +154,13 @@ struct Loading {
     began: Duration,
 }
 
+/// The connection hangs or is lost, and comes back to the same stay on the map.
+struct Outage {
+    end: Duration,
+    /// The map as it was, if the game shows that it loads.
+    before: Option<MapState>,
+}
+
 /// All that can be read, at one moment.
 struct View {
     at: Duration,
@@ -192,6 +199,7 @@ pub struct World {
 
     map: MapState,
     loading: Option<Loading>,
+    outage: Option<Outage>,
     /// The last one, by its place in the list of maps.
     outpost: Option<usize>,
     /// While a map is loaded: the player, the heroes, then all others.
@@ -350,6 +358,36 @@ impl World {
         if self.map.loaded {
             self.cinematic = Some((self.now, self.now + time));
         }
+    }
+
+    /// The connection hangs for this long: nobody gets on, although some still have a speed, and commands are lost.
+    pub fn hang(&mut self, time: Duration) {
+        let end = self.now + time;
+        self.outage = Some(Outage { end, before: None });
+    }
+
+    /// The connection is lost. The map loads for this long, and then it is as before, with the same agents.
+    pub fn reconnect(&mut self, time: Duration) {
+        if self.map.loaded {
+            let before = Some(self.map);
+            let end = self.now + time;
+            self.outage = Some(Outage { end, before });
+            self.map.instance = Instance::Loading;
+            self.map.loaded = false;
+        }
+    }
+
+    /// Whether there is no connection at the moment.
+    fn is_cut_off(&mut self) -> bool {
+        let Some(outage) = &self.outage else {
+            return false;
+        };
+        if self.now < outage.end {
+            return true;
+        }
+        self.map = outage.before.unwrap_or(self.map);
+        self.outage = None;
+        false
     }
 
     /// The player gets to this level, as by killing foes.
@@ -575,6 +613,7 @@ impl World {
             weapon_set: None,
             loading_time: scenario.loading,
             loading: None,
+            outage: None,
             outpost: None,
             units: Vec::new(),
             next_id: 1,
@@ -660,6 +699,11 @@ impl World {
             return;
         }
         self.run_plans();
+        if self.is_cut_off() {
+            self.commands.retain(|(at, _)| *at > self.now);
+            self.remember();
+            return;
+        }
         while let Some((_, command)) = self.commands.pop_front_if(|(at, _)| *at <= self.now) {
             if let Err(reason) = self.carry_out(&command) {
                 self.happened(Happened::Refused { command, reason });

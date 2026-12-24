@@ -128,6 +128,10 @@ const SIDESTEPS: u32 = 4;
 /// Squares that are blocked on each side of the place where the player got stuck.
 const BLOCKED_WIDTH: i8 = 2;
 
+/// So long the connection may hang before the player counts as stuck, looked at so often.
+const HANG_LIMIT: Duration = Duration::from_secs(120);
+const HANG_PAUSE: Duration = Duration::from_millis(500);
+
 const WALK_PAUSE: Duration = Duration::from_millis(100);
 const LOOK_PAUSE: Duration = Duration::from_millis(300);
 
@@ -436,7 +440,7 @@ impl Walker {
         let session = watch.session;
         let to = waypoint.position;
         let mut me = watch.me()?;
-        let start = session.now();
+        let mut start = session.now();
         // The original has no limit without fights
         let looks = stops.foes || stops.hunted.is_some();
         let limit = looks.then(|| {
@@ -476,6 +480,12 @@ impl Walker {
             if me.position.distance_to(last) > 50.0 {
                 last = me.position;
                 moved_at = now;
+            } else if now.saturating_sub(moved_at) > NO_MOVE_LIMIT
+                && self.wait_while_hanging(watch)?
+            {
+                watch.send(Command::Move(to))?;
+                (start, moved_at) = (session.now(), session.now());
+                continue;
             } else if now.saturating_sub(moved_at) > NO_MOVE_LIMIT {
                 sidesteps += 1;
                 if sidesteps <= SIDESTEPS && !is_late {
@@ -492,6 +502,40 @@ impl Walker {
             }
         }
         Ok(Walked::Arrived)
+    }
+
+    /// When the connection hangs, nobody gets on, although others still have a speed. Then nothing is in the way of the player,
+    /// and the only thing to do is to wait. False if that is not so.
+    fn wait_while_hanging(&mut self, watch: &Watch) -> watch::Result<bool> {
+        let session = watch.session;
+        let start = session.now();
+        let mut before = watch.look()?;
+        let mut has_waited = false;
+        while session.now().saturating_sub(start) < HANG_LIMIT {
+            let me = before.me.id;
+            let mut others = before.agents.iter();
+            if !others.any(|agent| agent.id != me && agent.is_moving()) {
+                break;
+            }
+            session.sleep(HANG_PAUSE)?;
+            let now = watch.look()?;
+            let is_still = |agent: &Agent| {
+                let then = before.agents.iter().find(|then| then.id == agent.id);
+                then.is_none_or(|then| then.position == agent.position)
+            };
+            if !now.agents.iter().all(is_still) {
+                break;
+            }
+            if !has_waited {
+                session.warn("Nobody moves any more, waiting for the connection");
+            }
+            has_waited = true;
+            before = now;
+        }
+        if has_waited {
+            self.note_time(session);
+        }
+        Ok(has_waited)
     }
 
     /// A place 300 to 700 away, not at a wall if there is another. Somewhere 400 away if the ground is not known there.

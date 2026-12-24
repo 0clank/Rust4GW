@@ -173,3 +173,13 @@ fn stop_ends_the_run_at_once_and_the_player_stays() {
         assert_eq!(travels(&sim), 0);
     }
 }
+
+#[test]
+fn auto_vanquish_is_not_finished_when_the_area_begins_anew() {
+    let sim = scenario(area().foe(foe(7_800.0, 300.0)))
+        .hard_mode()
+        .at(ms(5_000), |world| world.change_map(FIELD))
+        .start();
+    let played = play(&vanquish(), &sim);
+    assert!(matches!(&played.result, Err(Error::Failed(why)) if why.contains("not on the map")));
+}

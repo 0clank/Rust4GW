@@ -132,7 +132,13 @@ impl<'a> Stage<'a> {
             return Err(Error::NotLoaded);
         };
         let consumables = &mut self.consumables;
-        walker.sweep(session, &sweep, &mut || keep_up(consumables, session))
+        let ended = walker.sweep(session, &sweep, &mut || keep_up(consumables, session))?;
+        // A step of the campaign can end the map itself
+        if ended == Ended::MapChanged && self.step.is_none() {
+            let why = "the player was not on the map any more, or came to it again, before the search was over";
+            return Err(Error::Failed(why.into()));
+        }
+        Ok(ended)
     }
 
     /// Walks to another map, and uses consumables on each one on the way.
