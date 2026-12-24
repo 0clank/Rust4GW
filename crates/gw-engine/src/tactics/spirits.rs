@@ -8,6 +8,10 @@ use gw_core::{Agent, AgentId, Allegiance, Position, SkillId, range};
 /// A spirit is there so long after its skill at the latest.
 const APPEARS_WITHIN: Duration = Duration::from_millis(1_500);
 
+/// On the way to the next foes, spirits this far away are brought along. `Summon Spirits` reaches up to 5000, and the player
+/// walks about 300 in a second.
+const CALLED_FROM: f32 = 4_000.0;
+
 /// The spirits of one skill.
 #[derive(Debug)]
 pub(super) struct Made {
@@ -44,6 +48,16 @@ impl Spirits {
             others: spirits.map(|agent| agent.id).collect(),
         };
         self.made.insert(skill, made);
+    }
+
+    /// Some that live are so far from the player that they will soon be out of range of what brings them back.
+    pub fn are_leaving(&self, me: &Agent, agents: &[Agent]) -> bool {
+        let ids = || self.made.values().flat_map(|made| &made.ids);
+        agents.iter().any(|agent| {
+            (CALLED_FROM..=range::COMPASS).contains(&agent.distance_to(me))
+                && is_spirit(agent)
+                && ids().any(|id| *id == agent.id)
+        })
     }
 
     /// Finds those that have appeared where the player stood. Dead ones stay in the list, so that it can be seen that one is missing.

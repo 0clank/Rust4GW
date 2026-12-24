@@ -25,6 +25,8 @@ const SLOW: Duration = Duration::from_millis(1_500);
 const DYING: f32 = 0.3;
 /// Spirits with less health are replaced as if they were dead.
 const WORN_OUT: f32 = 0.4;
+/// Spirits that are too far away are not made again if the skill that calls them is ready this soon.
+const CALLED_SOON: Duration = Duration::from_secs(6);
 
 // GWA2_ID.au3: region Conditions
 pub(super) const BLIND: SkillId = SkillId(479);
@@ -190,8 +192,28 @@ impl Scene<'_> {
         spirits.filter(|agent| self.is_heard(agent)).count()
     }
 
-    fn is_out_of_reach(&self, spirit: &Agent) -> bool {
-        spirit.distance_to(self.foe) > range::SPELL_REACH
+    /// So far away that no skill brings it back. `Summon Spirits` reaches as far as the compass.
+    fn is_lost(&self, spirit: &Agent) -> bool {
+        spirit.distance_to(self.me) > range::COMPASS
+    }
+
+    /// It is too far away from the foe, and would not be where the player stands, to which it can be brought.
+    fn is_left_behind(&self, spirit: &Agent) -> bool {
+        !self.is_lost(spirit)
+            && spirit.distance_to(self.foe) > range::SPELL_REACH
+            && self.me.distance_to(self.foe) <= range::SPELL_REACH
+            && spirit.distance_to(self.me) > range::AREA
+    }
+
+    /// A skill that brings spirits to the player will be ready soon.
+    fn can_call(&self, places: &[Place]) -> bool {
+        places.iter().any(|place| {
+            let is_soon = place.ready_in.is_some_and(|time| time <= CALLED_SOON);
+            place.rule.is_used
+                && place.rule.calls_spirits()
+                && !place.is_resting
+                && (place.recharged || is_soon)
+        })
     }
 
     fn own_spirits(&self, wanted: &OwnSpirits) -> usize {
@@ -202,19 +224,24 @@ impl Scene<'_> {
                 && wanted
                     .health_below
                     .is_none_or(|limit| spirit.health < limit)
-                && (!wanted.out_of_reach || self.is_out_of_reach(spirit))
+                && (!wanted.out_of_reach || self.is_left_behind(spirit))
         })
         .count()
     }
 
-    /// All spirits that the skill has made are still of use, so making them again would only replace them.
-    fn still_stand(&self, skill: SkillId) -> bool {
+    /// All spirits that the skill has made are still of use, so making them again would only replace them. Those left behind are if
+    /// they can be called.
+    fn still_stand(&self, skill: SkillId, places: &[Place]) -> bool {
+        let can_call = self.can_call(places);
         self.made.get(&skill).is_some_and(|made| {
             !made.ids.is_empty()
                 && made.ids.iter().all(|id| {
                     let spirit = self.agents.iter().find(|agent| agent.id == *id);
                     spirit.is_some_and(|spirit| {
-                        is_up(spirit) && spirit.health >= WORN_OUT && !self.is_out_of_reach(spirit)
+                        is_up(spirit)
+                            && spirit.health >= WORN_OUT
+                            && !self.is_lost(spirit)
+                            && (can_call || !self.is_left_behind(spirit))
                     })
                 })
         })
@@ -457,7 +484,7 @@ impl Scene<'_> {
         if place.is_resting {
             return Some("did not work a moment ago".into());
         }
-        if rule.makes_spirits() && self.still_stand(place.skill.id) {
+        if rule.makes_spirits() && self.still_stand(place.skill.id, places) {
             return Some("its spirits still stand".into());
         }
         if rule.is_kept_up() {

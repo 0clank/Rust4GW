@@ -110,7 +110,7 @@ A mistake is shown in the log at the start of a bot. It only leaves out the rule
 | `foes_near_self`, `foes_near_target` | At least so many foes are nearby |
 | `allies` | At least `count` of the party, with the player, are in need: `health_below`, `is` (a state) and `range` |
 | `dead_allies` | At least so many of the party are dead |
-| `own_spirits` | At least `count` of the spirits that the player has made: `health_below`, and `out_of_reach: true` for those more than 1240 away from the foe |
+| `own_spirits` | At least `count` of the spirits that the player has made: `health_below`, and `out_of_reach: true` for those more than 1240 away from the foe, while the player is closer and not next to them |
 | `corpses_near`, `spirits_near` | At least so many are in earshot. Pets count as spirits, because the game has them on the same side |
 
 What cannot be seen:
@@ -126,8 +126,10 @@ What cannot be seen:
 
 The engine remembers which spirits the player has made, from one fight to the next. A skill is not used again as long as all of its
 spirits live, have at least 40% health, and are within 1240 of the foe. Before, Bloodsong and Vampirism were made again every 30
-seconds, in four of five cases while the old ones stood next to the player with full health. For spirits that are too far away,
-`Summon Spirits` comes first.
+seconds, in four of five cases while the old ones stood next to the player with full health. Spirits that are too
+far away are brought with `Summon Spirits`, as soon as the player has a foe in range. While it recharges, they are not made again
+either. That only happens if no skill with `out_of_reach` is on the bar, if it did not work, or if they are more than 5000 away, which is as
+far as `Summon Spirits` reaches. On the way to the next foes, spirits that are 4000 behind are brought along for that reason.
 
 ## Foes that are about to die
 

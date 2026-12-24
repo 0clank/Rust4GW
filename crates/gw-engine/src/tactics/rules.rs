@@ -293,7 +293,7 @@ pub struct OwnSpirits {
     /// Only those with less health. A part of 1.
     #[serde(default)]
     pub health_below: Option<f32>,
-    /// Only those too far away from the foe to attack it.
+    /// Only those too far away from the foe to attack it, if they could do so from where the player stands.
     #[serde(default)]
     pub out_of_reach: bool,
 }
@@ -529,6 +529,13 @@ impl SkillRule {
     pub fn is_kept_up(&self) -> bool {
         self.keep_up
             .unwrap_or(self.kind.is_lasting() && self.aim() == Aim::Myself)
+    }
+
+    /// It is for spirits of the player that are too far away.
+    pub fn calls_spirits(&self) -> bool {
+        let conditions = std::iter::once(&self.requires).chain(&self.requires_any);
+        let mut wanted = conditions.filter_map(|conditions| conditions.own_spirits);
+        wanted.any(|spirits| spirits.out_of_reach)
     }
 
     pub fn makes_spirits(&self) -> bool {

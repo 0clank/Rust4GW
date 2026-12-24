@@ -6,7 +6,7 @@ use std::time::Duration;
 use gw_core::{Agent, AgentId, AgentKind, Allegiance, Command, Member, Position, range};
 
 use super::play::{Skills, Turn};
-use super::rules::Aim;
+use super::rules::{Aim, SkillRule};
 use crate::combat::Fighter;
 use crate::survival::can_hero_or_henchman_revive;
 use crate::targets::Leash;
@@ -140,6 +140,26 @@ impl Fighter<'_> {
             self.step_to(from, &mut stood)?;
         }
         Ok(())
+    }
+
+    /// Brings the spirits of the player along before they are too far away for it. False if there was nothing to do.
+    pub(crate) fn bring_spirits(&mut self, view: &View) -> watch::Result<bool> {
+        let Some(book) = self.options.rules.clone() else {
+            return Ok(false);
+        };
+        let session = self.watch.session;
+        self.memory.spirits.look(&view.agents, session.now());
+        if view.me.is_dead() || !self.memory.spirits.are_leaving(&view.me, &view.agents) {
+            return Ok(false);
+        }
+        let bar = self.watch.read(|| session.skillbar(Member::Player))?;
+        if !book.is_for(&bar) {
+            return Ok(false);
+        }
+        let mut skills = self.watch.read(|| Skills::read(session, &book, &bar))?;
+        let calls = |rule: &SkillRule| rule.calls_spirits();
+        skills.list.retain(|(.., rule)| calls(rule.get()));
+        Ok(self.use_best(&skills, &bar, view, None)? == Turn::Used)
     }
 
     fn is_disturbed(&self, view: &View, leash: Option<Leash>) -> bool {
