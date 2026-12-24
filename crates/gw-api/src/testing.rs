@@ -181,6 +181,8 @@ impl FakeGame {
         // The code that is put into the game never runs here, so the functions need not be there
         let mut for_commands = HookAddresses {
             base_pointer: addresses.base_pointer,
+            agent_base: addresses.agent_base,
+            max_agents: addresses.max_agents,
             environment: Ok(0x00B0_0010).into(),
             main_start: Ok(Self::MAIN_START).into(),
             main_return: Ok(Self::MAIN_START + 5).into(),
