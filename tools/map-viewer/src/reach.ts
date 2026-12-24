@@ -42,35 +42,117 @@ export function unreachable(
   return new Set([...pieces.keys()].filter((place) => !reached.has(place)));
 }
 
+/** Ground that is connected without going through an exit. */
+interface Part {
+  places: Set<number>;
+  size: number;
+  /** The exits at its edge */
+  exits: Set<number>;
+}
+
+/** The parts of the ground, the largest one first. */
+function partsOf(pieces: ReadonlyMap<number, Piece>, links: Iterable<readonly [number, number]>, exits: readonly Spot[]): Part[] {
+  const cut = new Map<number, Set<number>>();
+  const beside = ways(pieces, links, exits, (exit, place) => {
+    const known = cut.get(place);
+    if (known) known.add(exit);
+    else cut.set(place, new Set([exit]));
+  });
+  const seen = new Set<number>();
+  const parts: Part[] = [];
+  for (const start of pieces.keys()) {
+    if (seen.has(start)) continue;
+    const part: Part = { places: new Set([start]), size: 0, exits: new Set() };
+    // A set also goes through what is added on the way
+    for (const place of part.places) {
+      seen.add(place);
+      const p = pieces.get(place);
+      if (p) part.size += ((p.top - p.bottom) * (p.topRight - p.topLeft + p.bottomRight - p.bottomLeft)) / 2;
+      for (const exit of cut.get(place) ?? []) part.exits.add(exit);
+      for (const other of beside.get(place) ?? []) part.places.add(other);
+    }
+    parts.push(part);
+  }
+  return parts.sort((a, b) => b.size - a.size);
+}
+
+/** A map, and where its exits are known to be. The ground can hold exits of its neighbours too. */
+export interface Owner {
+  id: number;
+  portals: readonly Spot[];
+  kind: Kind;
+}
+
+/** A mission has the same number as its outpost, but not the same ground. */
+export type Kind = "land" | "town" | "mission";
+
+/** `name` as the program has it, and what areas with this name are for the wiki. */
+export function kindOf(name: string, areas: ReadonlySet<string>): Kind {
+  if (name.endsWith(" Explorable")) return "land";
+  if (name.endsWith(" Mission") || areas.has("Mission")) return "mission";
+  return areas.has("Explorable area") ? "land" : "town";
+}
+
+/** A known exit and one of the ground are the same if they are not further apart. */
+const SAME_EXIT = 300;
+/** Smaller parts, compared to all of the ground, are only crumbs at the exits. */
+const CRUMB = 0.003;
+
 /**
- * All pieces outside the largest part that is connected without going through an exit. This is a guess at what cannot be
- * reached, for maps where nobody is known.
+ * The pieces that cannot be reached, for each of the maps that share the ground, without knowing anybody there. The part that
+ * lies at the most exits of a map belongs to it. If that does not tell, only what lies behind an exit is taken for unreachable.
  */
-export function outsideLargest(
+export function beyondOf(
+  maps: readonly Owner[],
   pieces: ReadonlyMap<number, Piece>,
   links: Iterable<readonly [number, number]>,
   exits: readonly Spot[],
-): Set<number> {
-  const beside = ways(pieces, links, exits);
-  const seen = new Set<number>();
-  let [largest, most] = [new Set<number>(), 0];
-  for (const start of pieces.keys()) {
-    if (seen.has(start)) continue;
-    const part = new Set([start]);
-    let size = 0;
-    for (const place of part) {
-      seen.add(place);
-      const p = pieces.get(place);
-      if (p) size += ((p.top - p.bottom) * (p.topRight - p.topLeft + p.bottomRight - p.bottomLeft)) / 2;
-      for (const other of beside.get(place) ?? []) part.add(other);
-    }
-    if (size > most) [largest, most] = [part, size];
+): Map<number, Set<number>> {
+  const parts = partsOf(pieces, links, exits);
+  const all = parts.reduce((sum, part) => sum + part.size, 0);
+  const large = parts.filter((part) => part.size > all * CRUMB);
+  const candidates = maps.map((map) => {
+    const own = map.portals.map((portal) => nearest(exits, portal)).filter((exit) => exit !== undefined);
+    const counts = new Map(large.map((part) => [part, own.filter((exit) => part.exits.has(exit)).length]));
+    const most = Math.max(0, ...counts.values());
+    return { map, own, best: most > 0 ? large.filter((part) => counts.get(part) === most) : [] };
+  });
+  // The land is the largest part at its exits, so it can choose first. Then come those that are sure
+  const order = ({ map, best }: (typeof candidates)[number]) => (map.kind === "land" ? 0 : best.length === 1 ? 1 : 2);
+  candidates.sort((a, b) => order(a) - order(b) || b.own.length - a.own.length);
+  const taken = new Set<Part>();
+  const found = new Map<number, Set<number>>();
+  for (const { map, best } of candidates) {
+    const free = best.filter((part) => !taken.has(part));
+    let home = free.length > 0 ? free : best;
+    const largest = large[0];
+    // An exit alone does not tell its two sides apart
+    if (map.kind === "land") home = home.slice(0, 1);
+    const isSure = home.length === 1 && map.kind !== "mission";
+    if (isSure) taken.add(home[0]!);
+    else if (largest && !home.includes(largest) && (map.kind === "mission" || !taken.has(largest))) home = [...home, largest];
+    const beyond = parts.filter((part) => !home.includes(part) && (isSure || part.exits.size > 0));
+    found.set(map.id, new Set(beyond.flatMap((part) => [...part.places])));
   }
-  return new Set([...pieces.keys()].filter((place) => !largest.has(place)));
+  return found;
 }
 
-/** From each piece to those one can walk to, without the ways through an exit. */
-function ways(pieces: ReadonlyMap<number, Piece>, links: Iterable<readonly [number, number]>, exits: readonly Spot[]): Map<number, number[]> {
+function nearest(exits: readonly Spot[], portal: Spot): number | undefined {
+  let [best, least] = [undefined as number | undefined, SAME_EXIT];
+  for (const [number, exit] of exits.entries()) {
+    const far = Math.hypot(exit.x - portal.x, exit.y - portal.y);
+    if (far <= least) [best, least] = [number, far];
+  }
+  return best;
+}
+
+/** From each piece to those one can walk to, without the ways through an exit. `cut` hears of the pieces on both sides of these. */
+function ways(
+  pieces: ReadonlyMap<number, Piece>,
+  links: Iterable<readonly [number, number]>,
+  exits: readonly Spot[],
+  cut?: (exit: number, place: number) => void,
+): Map<number, number[]> {
   const middles = new Map([...pieces].map(([place, p]) => [place, middle(p)]));
   const beside = new Map<number, number[]>();
   const add = (one: number, other: number) => {
@@ -80,7 +162,15 @@ function ways(pieces: ReadonlyMap<number, Piece>, links: Iterable<readonly [numb
   };
   for (const [one, other] of links) {
     const [a, b] = [middles.get(one), middles.get(other)];
-    if (!a || !b || exits.some((exit) => away(exit, a, b) < EXIT)) continue;
+    if (!a || !b) continue;
+    let isOpen = true;
+    for (const [number, exit] of exits.entries()) {
+      if (away(exit, a, b) >= EXIT) continue;
+      isOpen = false;
+      cut?.(number, one);
+      cut?.(number, other);
+    }
+    if (!isOpen) continue;
     add(one, other);
     add(other, one);
   }

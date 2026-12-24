@@ -5,7 +5,8 @@ import wasm from "sql.js/dist/sql-wasm.wasm?url";
 import { CONTINENTS, areaOf, isIn, onContinent, type Area, type Continent, type Placed } from "./continent";
 import type { Piece } from "./ground";
 import { heightsOf, unpack, type Landscape } from "./landscape";
-import { isNear, outsideLargest, unreachable } from "./reach";
+import portals from "./portals.json";
+import { beyondOf, isNear, kindOf, unreachable, type Kind, type Owner } from "./reach";
 import type { Heights } from "./relief";
 
 export interface Point {
@@ -118,6 +119,9 @@ export interface MapEntry {
   hasGround: boolean;
 }
 
+/** The exits of each map by its number, as [x, y]. From GWToolboxpp, see NOTICE.md. */
+const PORTALS: Partial<Record<string, number[][]>> = portals;
+
 type Row = Record<string, SqlValue>;
 
 export class World {
@@ -191,11 +195,9 @@ export class World {
       const move = <T extends Point>(at: T): T => ({ ...at, x: at.x + area.east, y: at.y + area.north });
       for (const { id } of area.maps) {
         const standing = this.npcs(id);
-        area.people.push(...standing);
         npcs.push(...standing.map(move));
         notes.push(...this.notes(id).map(move));
         for (const old of this.groups(id)) {
-          area.people.push(...old.foes);
           const group: Group = { ...move(old), patrol: old.patrol.map(move) };
           group.foes = old.foes.map((foe) => ({ ...move(foe), group }));
           groups.push(group);
@@ -215,15 +217,26 @@ export class World {
       const land = await this.landscape(area.landscape);
       if (!wanted()) return;
       if (!land) continue;
-      area.beyond = unreachable(land.pieces, land.links, land.exits, area.people);
-      const outside = outsideLargest(land.pieces, land.links, land.exits);
-      // Somebody in a town does not tell that the land behind its exits is out of reach
-      if (area.beyond.size === 0) area.beyond = outside;
-      else if (area.maps.length > 1) area.beyond = new Set([...area.beyond].filter((place) => outside.has(place)));
+      // Only what none of the maps reaches
+      const [first = new Set(), ...others] = this.beyond(area.landscape, land).values();
+      area.beyond = new Set([...first].filter((place) => others.every((beyond) => beyond.has(place))));
       area.land = land;
       // Lets the page draw it and answer the mouse
       await new Promise((resolve) => setTimeout(resolve));
     }
+  }
+
+  /** What cannot be reached on each of the maps with this ground, as far as their exits tell. */
+  private beyond(file: number, land: Landscape): Map<number, Set<number>> {
+    const maps = this.rows(
+      "SELECT map, kind FROM map_place WHERE landscape = ? ORDER BY map",
+      file,
+    ).map((r): Owner => ({
+      id: Number(r.map),
+      portals: (PORTALS[String(r.map)] ?? []).map(([x = 0, y = 0]) => ({ x, y })),
+      kind: r.kind as Kind,
+    }));
+    return beyondOf(maps, land.pieces, land.links, land.exits);
   }
 
   private bosses(continent: string): Boss[] {
@@ -294,6 +307,8 @@ export class World {
       areas: [],
       recorded: true,
     };
+    const from = [...map.npcs, ...map.groups.flatMap((group) => group.foes)];
+    let beyond: Set<number> | undefined;
     if (map.heights.size === 0) {
       const [place] = this.placed ? this.rows("SELECT landscape FROM map_place WHERE map = ?", id) : [];
       const land = place && (await this.landscape(Number(place.landscape)));
@@ -301,12 +316,13 @@ export class World {
       if (land) {
         const exits = land.exits.map((exit, i) => ({ ...exit, number: i + 1 }));
         Object.assign(map, { pieces: land.pieces, links: land.links, heights: heightsOf(land), exits, recorded: false });
+        if (from.length === 0) beyond = this.beyond(Number(place.landscape), land).get(id);
       }
     }
-    const from = [...map.npcs, ...map.groups.flatMap((group) => group.foes)];
-    const beyond = unreachable(map.pieces, map.links, map.exits, from);
-    const near = [...map.pieces].filter(([place]) => !beyond.has(place)).map(([, piece]) => piece);
-    return { ...map, beyond, exits: map.exits.map((exit) => ({ ...exit, beyond: beyond.size > 0 && !isNear(near, exit) })) };
+    beyond ??= unreachable(map.pieces, map.links, map.exits, from);
+    const out = beyond;
+    const near = [...map.pieces].filter(([place]) => !out.has(place)).map(([, piece]) => piece);
+    return { ...map, beyond: out, exits: map.exits.map((exit) => ({ ...exit, beyond: out.size > 0 && !isNear(near, exit) })) };
   }
 
   private notes(map: number): Note[] {
@@ -422,12 +438,20 @@ function rowsOf(db: Database, query: string, ...values: SqlValue[]): Row[] {
 
 /** Brings the places of the maps into the copy of world.db in the browser, with the maps that it does not know. */
 function addPlaces(db: Database, ground: Database) {
-  db.run("BEGIN; CREATE TABLE map_place (map INTEGER PRIMARY KEY, landscape, continent, left, top, west, south, east, north)");
+  db.run("BEGIN; CREATE TABLE map_place (map INTEGER PRIMARY KEY, landscape, continent, left, top, west, south, east, north, kind)");
+  // The program has the names without the signs in them: "Beacons Perch" is "Beacon's Perch" there
+  const plain = (name: SqlValue | undefined) => String(name).replace(/ Default$/, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const known = Map.groupBy(
+    rowsOf(db, "SELECT l.id, l.name, a.type FROM location l LEFT JOIN area a ON a.location = l.id ORDER BY a.type IS NULL"),
+    (r) => plain(r.name),
+  );
   for (const r of rowsOf(ground, "SELECT * FROM map_place")) {
-    db.run("INSERT OR IGNORE INTO location (name) VALUES (?)", [r.name!]);
-    db.run("INSERT OR IGNORE INTO map (id, location) SELECT ?, id FROM location WHERE name = ?", [r.map!, r.name!]);
-    db.run("INSERT INTO map_place VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", [
+    const same = known.get(plain(r.name)) ?? [];
+    if (same.length === 0) db.run("INSERT OR IGNORE INTO location (name) VALUES (?)", [r.name!]);
+    db.run("INSERT OR IGNORE INTO map (id, location) SELECT ?, id FROM location WHERE name = ?", [r.map!, same[0]?.name ?? r.name!]);
+    db.run("INSERT INTO map_place VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [
       r.map!, r.landscape!, r.continent!, r.left!, r.top!, r.west!, r.south!, r.east!, r.north!,
+      kindOf(String(r.name), new Set(same.map((of) => String(of.type)))),
     ]);
   }
   db.run("COMMIT");
