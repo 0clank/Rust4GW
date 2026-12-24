@@ -285,7 +285,7 @@ impl World {
             unit.is_foe()
                 && unit.is_up()
                 && unit.distance_to(center) <= HERO_RANGE
-                && can_reach(unit, hero.reach.max(range::SPELLCAST))
+                && can_reach(unit, hero.reach.max(range::SPELL_REACH))
         };
         let players_target = match player.doing {
             Doing::Attack(id) | Doing::Use(_, id) => Some(id),

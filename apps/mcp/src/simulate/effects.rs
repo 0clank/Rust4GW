@@ -132,7 +132,7 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
     let range = match kind {
         SkillKind::Attack => reach,
         _ if skill.skill_type.contains("touch") => range::ADJACENT,
-        _ => range::SPELLCAST,
+        _ => range::SPELL_REACH,
     };
     let mut skill_of_game = real.range(range).does(kind, aim, deeds);
     if PROJECTILES.contains(&skill.name.as_str()) {
@@ -731,6 +731,14 @@ mod tests {
         assert_has(185, 12, &["only_if: MoreEnergy"]);
         let fire = deeds(1094, 12);
         assert_eq!(fire.matches("Damage(34").count(), 5, "{fire}");
+    }
+
+    /// Energy Surge is a spell, and Enfeebling Touch needs somebody next to its user.
+    #[test]
+    fn spells_reach_as_far_as_in_recordings_and_touches_do_not() {
+        assert_has(39, 12, &["range: 1240.0, effect"]);
+        let enfeebling_touch = 1079;
+        assert_has(enfeebling_touch, 12, &["range: 156.0, effect"]);
     }
 
     /// Called Shot does nothing that is simulated, but it is an attack.

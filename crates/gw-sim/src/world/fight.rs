@@ -807,7 +807,9 @@ impl World {
     pub(super) fn corpse_for(&self, index: usize) -> Option<usize> {
         let own = &self.units[index];
         let corpses = self.units.iter().enumerate().filter(|(_, unit)| {
-            unit.agent.is_dead() && unit.leaves_corpse && unit.distance_to(own) <= range::SPELLCAST
+            unit.agent.is_dead()
+                && unit.leaves_corpse
+                && unit.distance_to(own) <= range::SPELL_REACH
         });
         let nearest =
             corpses.min_by(|(_, a), (_, b)| a.distance_to(own).total_cmp(&b.distance_to(own)));
