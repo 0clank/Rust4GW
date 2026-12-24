@@ -261,6 +261,7 @@ impl Walker {
             watch.check_until()?;
             let me = watch.me()?;
             self.last_seen = me.position;
+            self.ground.look_at_doors(session)?;
             let search = self.search_from(&me);
             if options.fight && self.fight(watch, search.as_ref())? {
                 continue;
@@ -301,6 +302,7 @@ impl Walker {
         around: &mut Around,
     ) -> watch::Result<Walked> {
         let me = watch.me()?;
+        self.ground.look_at_doors(watch.session)?;
         match self.search_from(&me) {
             Some(search) => self.walk(watch, &search, to, &GoOptions::default(), false),
             None => {
