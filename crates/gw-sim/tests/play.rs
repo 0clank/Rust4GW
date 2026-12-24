@@ -767,6 +767,69 @@ fn walls_stop_the_player_and_gaps_let_it_through() {
     assert_eq!(go(&sim, 100.0, 500.0).0, at(100.0, 500.0));
 }
 
+/// As on Sunqua Vale at y = -4416: the pieces between are only linked to each other in a row.
+#[test]
+fn several_pieces_without_height_are_crossed_in_one_step() {
+    let piece = |(low, high)| {
+        let edge = |y| Edge {
+            y,
+            left: 0.0,
+            right: 500.0,
+        };
+        Trapezoid {
+            plane: 0,
+            top: edge(high),
+            bottom: edge(low),
+        }
+    };
+    let heights = [
+        (0.0, 300.0),
+        (300.0, 300.0),
+        (300.0, 300.0),
+        (300.0, 300.0),
+        (300.0, 600.0),
+    ];
+    let with_links = |links: &[(usize, usize)]| {
+        let ground = Ground::real(Walkable {
+            trapezoids: heights.map(piece).to_vec(),
+            links: links.to_vec(),
+            exits: None,
+            complete: true,
+        });
+        let map = Map::explorable(FIELD, at(100.0, 100.0)).ground(ground);
+        go(&Scenario::new(map).start(), 200.0, 500.0).0
+    };
+    let end = with_links(&[(0, 1), (1, 2), (2, 3), (3, 4)]);
+    assert!(end.distance_to(at(200.0, 500.0)) <= 1.0, "{end:?}");
+    // Without one of the links there is a wall
+    let end = with_links(&[(0, 1), (1, 2), (3, 4)]);
+    assert!(end.y < 300.1, "{end:?}");
+}
+
+#[test]
+fn the_player_slides_along_a_wall_that_it_does_not_face() {
+    // The right wall goes from (200, 0) to (600, 400), and above it the ground is wide
+    let edge = |y, right| Edge {
+        y,
+        left: 0.0,
+        right,
+    };
+    let narrow = Trapezoid {
+        plane: 0,
+        bottom: edge(0.0, 200.0),
+        top: edge(400.0, 600.0),
+    };
+    let wide = Trapezoid {
+        plane: 0,
+        bottom: edge(400.0, 1_000.0),
+        top: edge(800.0, 1_000.0),
+    };
+    let ground = Ground::drawn(&[]).trapezoid(narrow).trapezoid(wide);
+    let map = Map::explorable(FIELD, at(100.0, 50.0)).ground(ground);
+    let (end, _) = go(&Scenario::new(map).start(), 900.0, 450.0);
+    assert!(end.distance_to(at(900.0, 450.0)) <= 1.0, "{end:?}");
+}
+
 #[test]
 fn a_bridge_is_entered_only_through_its_portal() {
     let bridge = Ground::drawn(&["#####", "#####", "#####"])

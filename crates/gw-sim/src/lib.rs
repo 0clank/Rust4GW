@@ -80,7 +80,7 @@
 //!
 //! - The real numbers. Damage, health and all times except the speed of walking are made up and can be set. Skills made with
 //!   [`SimSkill::real`] have the costs and times of the game, see [`skills`], but only do what they are told here.
-//! - Finding a way, hills, and heroes or foes getting stuck: they walk through walls. Sliding along an obstacle or a wall.
+//! - Finding a way, hills, and heroes or foes getting stuck: they walk through walls. Sliding along an obstacle.
 //! - Without a [`fight::Fighter`]: what hexes and enchantments do, conditions, interrupts and what spirits do. With one:
 //!   critical hits, how long arrows and spells fly, and that a dead one leaves a corpse to use.
 //! - Knock-downs, weapon ranges by type.
