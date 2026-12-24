@@ -2,8 +2,8 @@
 
 mod common;
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
+use std::sync::{Arc, Mutex};
 
 use common::*;
 use gw_core::*;
@@ -184,6 +184,88 @@ fn foes_behind_a_wall_do_not_keep_it_going() {
         matches!(&ended, Err(Error::Failed(why)) if is_told(why)),
         "{ended:?}"
     );
+}
+
+#[test]
+fn a_short_side_is_seen_first_so_nobody_has_to_come_back_for_it() {
+    // 12000 long, and one end is nearer than the other: 4000 and 6000 until it is in sight
+    let street = vec!["#".repeat(60); 3];
+    for x in [5_000.0, 7_000.0] {
+        let map = Map::explorable(FIELD, at(x, 300.0)).ground(ground(&street));
+        let places = Arc::new(Mutex::new(Vec::<Position>::new()));
+        let mut scenario = scenario(map).player(fighter());
+        for step in 0..200 {
+            let places = places.clone();
+            scenario = scenario.at(ms(step * 500), move |world| {
+                let place = world.player().map(|player| player.position);
+                places.lock().unwrap().extend(place);
+            });
+        }
+        let ended = sweep(&Play::new(), &scenario.start(), Sweep::EXPLORE);
+        assert_eq!(ended, Ok(Ended::Done));
+        let places = places.lock().unwrap();
+        let steps = places.windows(2).map(|it| it[0].distance_to(it[1]));
+        let way: f32 = steps.sum();
+        // To the near end and then to the other one: 4000 + 10000. The other way around: 6000 + 10000
+        assert!((13_000.0..15_000.0).contains(&way), "from {x}: {way}");
+    }
+}
+
+#[test]
+fn foes_that_hide_are_searched_from_near_if_the_game_says_that_some_are_left() {
+    // The game counts the one behind the wall, so it is known that somebody is left
+    let hidden = at(300.0, 300.0);
+    let map = area().foe(foe(CLOSED).notices(0.0));
+    let sim = scenario(map)
+        .player(fighter())
+        .hard_mode()
+        .at(ms(0), move |world| hide(world, hidden, 1_000.0))
+        .start();
+    let play = Play::new();
+    assert!(sweep(&play, &sim, Sweep::HUNT).is_err());
+    assert!(play.has_message("Going closer to all ground"));
+    assert_eq!(living_foes(&sim), 1);
+}
+
+#[test]
+fn a_foe_that_was_given_up_is_hunted_as_soon_as_it_is_elsewhere() {
+    // Things that the ground does not show stand across a hall 12000 long, with the foe behind them. Later it is at the other
+    // end of the hall, as is another foe to which the game gives the same number
+    let hall = vec!["#".repeat(60); 15];
+    let mut map = Map::explorable(FIELD, at(5_000.0, 1_500.0))
+        .ground(ground(&hall))
+        .foe(foe(at(9_500.0, 1_500.0)).notices(0.0));
+    for y in [300.0, 900.0, 1_500.0, 2_100.0, 2_700.0] {
+        map = map.obstacle(at(7_000.0, y), 450.0);
+    }
+    let sim = scenario(map)
+        .player(fighter())
+        .hard_mode()
+        .at(ms(60_000), |world| {
+            let id = world.foes()[0].id;
+            world.put(id, at(300.0, 300.0));
+        })
+        .start();
+    let play = Play::new();
+    assert_eq!(sweep(&play, &sim, Sweep::HUNT), Ok(Ended::Done));
+    assert_eq!(living_foes(&sim), 0);
+    assert_eq!(play.messages_with("Giving up foe").len(), 1);
+    assert!(!play.has_message("Trying the places again"));
+}
+
+#[test]
+fn a_foe_that_walks_away_is_followed_and_not_given_up_at_once() {
+    // The player sees it at the other end of the street, and it goes back and forth there
+    let street = vec!["#".repeat(60); 3];
+    let foe = foe(at(5_000.0, 300.0)).notices(0.0);
+    let away = vec![at(9_500.0, 300.0), at(5_000.0, 300.0)];
+    let map = Map::explorable(FIELD, at(300.0, 300.0))
+        .ground(ground(&street))
+        .foe(foe.patrols(250.0, away));
+    let sim = scenario(map).player(fighter()).hard_mode().start();
+    let play = Play::new();
+    assert_eq!(sweep(&play, &sim, Sweep::HUNT), Ok(Ended::Done));
+    assert!(!play.has_message("Giving up foe"));
 }
 
 /// Two halls beside each other with a wall in between, joined at the far right.

@@ -44,6 +44,11 @@ impl Search {
         self.is_reached(cell).then(|| self.chain(cell).len() - 1)
     }
 
+    /// The cell before this one on the way.
+    pub(super) fn before(&self, cell: CellId) -> Option<CellId> {
+        self.place(cell).and_then(|(_, before)| before)
+    }
+
     /// What it costs to walk there. A cell at a wall counts up to four times.
     // Utils-Pathing.au3: $pathing_distance, which is one more
     pub fn cost_to(&self, cell: CellId) -> Option<u32> {

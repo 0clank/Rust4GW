@@ -4,6 +4,7 @@ mod gaps;
 mod grid;
 mod pieces;
 mod search;
+mod tour;
 
 use std::time::Duration;
 
@@ -12,6 +13,7 @@ use gw_core::{Error, Result, Session, Walkable, WalkableMark};
 pub(crate) use grid::EXIT_RADIUS;
 pub use grid::{CellId, WalkMap};
 pub use search::{MAX_LEG, Search, Waypoint};
+pub(crate) use tour::Tour;
 
 /// While a map loads, the ground in memory is still that of the map before, or half of it. So it has to stay the same for
 /// this long, and is waited for at most this long.
