@@ -209,6 +209,25 @@ place, name, level and professions of the NPCs are recorded in passing.
 
 Dialogs, wares and prices get into a recording only if somebody opens them while it runs.
 
+## Simulated vanquishes
+
+`mcp simulate 238 --runs 8` lets Auto Vanquish clear a map in hard mode without the game, with everything that the database has
+about its foes, their skills, the ground, and the build that the recordings have most. It shows how long the fights took, how much
+health the party and its spirits lost, who died, how often each skill was used, and which effects of skills are not simulated. A
+fight ends after 8 seconds without a hit. `--seed` gives other luck.
+
+Compared with one recording each, on 2026-12-24 and with 8 runs. Nothing was tuned with Kinya Province:
+
+| | Sunqua Vale | simulated | Panjiang Peninsula | simulated | Kinya Province | simulated |
+|---|---|---|---|---|---|---|
+| Seconds in fights | 1,315 | 994 | 2,270 | 1,454 | 1,161 | 1,042 |
+| Health that the party lost | 7,246 | 6,473 | 34,450 | 20,891 | 12,948 | 12,140 |
+| Health that its spirits lost | 8,305 | 6,782 | 25,643 | 12,052 | 5,555 | 7,467 |
+| Deaths in the party | 0 | 0 | 4 | 0.3 | 0 | 0 |
+
+Guessed are the weapons and the energy of foes, the ranks that nobody knows (18), and when heroes and foes choose which skill.
+Heroes use Empathy too often, and healers among the foes heal too seldom.
+
 ## Save the skills
 
 `cargo run -p mcp --release -- skills` writes `data/skills.json` with all skills: costs, times, attribute, and the values at

@@ -39,6 +39,7 @@ pub use facts::{Question, facts};
 pub use groups::{Group, GroupKind};
 use npcs::{Met, Npcs};
 pub use npcs::{Npc, NpcsOfMap, Offer, Page, Ware};
+pub use party::{Consumable, SeenBuild};
 pub use skills::{Amount, Effect, Skill};
 pub use sql::sql;
 
@@ -458,6 +459,47 @@ pub fn kinds(home: &Path) -> Answer<Vec<Kind>> {
 /// The foes that the wiki has with this name.
 pub fn known_foes(home: &Path, name: &str) -> Answer<Vec<KnownKind>> {
     foes::known(&db::read(home)?, "name = ?", [name]).said()
+}
+
+/// The skills with these numbers of the game.
+pub fn skills_by_id(home: &Path, ids: &[u32]) -> Answer<Vec<Skill>> {
+    let ids: Vec<_> = ids.iter().map(u32::to_string).collect();
+    let which = "id IN (SELECT skill FROM skill_game_id WHERE instr(?, ',' || game_skill || ','))";
+    skills::read(&db::read(home)?, which, [format!(",{},", ids.join(","))]).said()
+}
+
+/// The skills that the wiki gives the foe with this number in the database.
+pub fn skills_of_foe(home: &Path, foe: i64) -> Answer<Vec<Skill>> {
+    let which = "id IN (SELECT skill FROM foe_skill WHERE foe = ?)";
+    skills::read(&db::read(home)?, which, [foe]).said()
+}
+
+/// What the wiki says about the foe with this number in the database.
+pub fn known_foe(home: &Path, foe: i64) -> Answer<Option<KnownKind>> {
+    let found = foes::known(&db::read(home)?, "id = ?", [foe]).said()?;
+    Ok(found.into_iter().next())
+}
+
+/// Ranks of foes that were worked out from recordings: model, level, attribute and rank.
+pub fn foe_ranks(home: &Path) -> Answer<Vec<(u32, u8, String, u32)>> {
+    let sql = "SELECT seen_foe, level, attribute, rank FROM foe_rank";
+    let get = |row: &rusqlite::Row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?));
+    db::all(&db::read(home)?, sql, [], get).said()
+}
+
+/// Health of a usual foe of this level, in hard mode.
+pub fn hard_health(home: &Path, level: u8) -> Answer<Option<u32>> {
+    let sql = "SELECT health + more_health_in_hard_mode FROM level WHERE level = ?";
+    db::one(&db::read(home)?, sql, [level]).said()
+}
+
+/// What the party of the recordings played, the builds that fought longest first.
+pub fn builds(home: &Path) -> Answer<Vec<SeenBuild>> {
+    party::builds(&db::read(home)?).said()
+}
+
+pub fn consumables(home: &Path) -> Answer<Vec<Consumable>> {
+    party::consumables(&db::read(home)?).said()
 }
 
 /// What was seen on a map. `None` if nobody was there.

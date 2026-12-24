@@ -1,7 +1,9 @@
 //! The rules of the simulated game: its state, time and map changes.
 
 mod act;
+mod choose;
 mod commands;
+mod fight;
 mod items;
 mod read;
 mod talk;
@@ -18,6 +20,7 @@ use gw_core::{
     Skillbar, TitleId, Told, Vanquish, WeaponSet, range,
 };
 
+use crate::fight::{Dice, Pending};
 use crate::scenario::{Character, Foe, Map, Obstacle, Scenario, SimChest, SimSkill};
 use crate::unit::{Role, Unit};
 use crate::{Ground, Stuff, ms};
@@ -70,6 +73,13 @@ pub enum Happened {
         skill: SkillId,
         target: AgentId,
     },
+    /// Somebody lost health in a fight by the rules of the game.
+    Hurt {
+        target: AgentId,
+        who: Who,
+        by: AgentId,
+        points: f32,
+    },
     Died(AgentId),
     Revived(AgentId),
     /// The player stands in front of an NPC, and its dialog is open.
@@ -84,6 +94,15 @@ pub enum Happened {
     Defeated,
     Left(MapId),
     Arrived(MapId),
+}
+
+/// The side of somebody who was hurt.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Who {
+    Party,
+    Spirit,
+    Foe,
+    SpiritOfFoe,
 }
 
 /// What can be made late or unreadable.
@@ -270,6 +289,9 @@ pub struct World {
     /// When, which message and what. `None` until somebody wants to know.
     fights: Option<Vec<(Duration, u32, Told)>>,
     flashes: u32,
+    dice: Dice,
+    /// What skills do later.
+    pending: Vec<Pending>,
     history: VecDeque<View>,
     log: Vec<Entry>,
 }
@@ -660,6 +682,8 @@ impl World {
             whispers: None,
             fights: None,
             flashes: 0,
+            dice: Dice(scenario.seed),
+            pending: Vec::new(),
             in_front_of: None,
             arrived_at: Duration::ZERO,
             ping: scenario.ping,
@@ -720,6 +744,8 @@ impl World {
             for index in 0..self.units.len() {
                 self.act(index);
             }
+            self.fight_on();
+            self.end_staying();
         }
         self.bury();
         self.end_old_effects();
@@ -747,6 +773,7 @@ impl World {
         self.map.instance = Instance::Loading;
         self.map.loaded = false;
         self.units.clear();
+        self.pending.clear();
         self.block = None;
         self.party_flag = None;
         self.cinematic = None;

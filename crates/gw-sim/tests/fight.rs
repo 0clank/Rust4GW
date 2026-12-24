@@ -1,0 +1,361 @@
+//! Fights by the rules of the game. All numbers are worked out by hand from the rules of the wiki.
+
+#![allow(clippy::unwrap_used)]
+
+use std::time::Duration;
+
+use gw_core::*;
+use gw_sim::fight::*;
+use gw_sim::*;
+
+const LONG: Duration = Duration::from_secs(60);
+
+fn field() -> Map {
+    Map::explorable(MapId(1), Position::new(0.0, 0.0))
+}
+
+fn fire(points: u32) -> Does {
+    Does::Damage(points, Some(DamageKind::Fire))
+}
+
+fn spell(id: u32, does: Does) -> SimSkill {
+    at_foe(id, SkillKind::Spell, does)
+}
+
+fn at_foe(id: u32, kind: SkillKind, does: Does) -> SimSkill {
+    let deed = Deed::new(does, To::Target);
+    SimSkill::new(id, Effect::Nothing)
+        .range(1_000.0)
+        .activation(ms(500))
+        .does(kind, Aim::Foe, [deed])
+}
+
+fn ritual(id: u32, spirit: Spirit) -> SimSkill {
+    let deed = Deed::new(Does::Summon(spirit), To::Own);
+    SimSkill::new(id, Effect::Nothing)
+        .activation(ms(500))
+        .does(SkillKind::Ritual, Aim::Own, [deed])
+}
+
+/// Its attacks hit, but take nothing.
+fn unarmed() -> Fighter {
+    Fighter::new(20).weapon((0, 0), DamageKind::Physical, ms(1_750))
+}
+
+fn mage(skills: impl IntoIterator<Item = SimSkill>) -> Character {
+    let character = Character::new()
+        .health(500)
+        .energy(100)
+        .fighter(unarmed().armor(60));
+    skills.into_iter().fold(character, Character::skill)
+}
+
+/// Level 20 and armor 60, so that damage of others at level 20 is what the skill says. It stays where it is, asleep.
+fn target(fighter: Fighter) -> Foe {
+    Foe::at(900.0, 0.0)
+        .health(1_000)
+        .notices(0.0)
+        .fighter(fighter)
+}
+
+fn use_skill(sim: &Sim, slot: u8) {
+    let session = Session::new(sim, Control::new(), 1, |_| {});
+    let foe = sim.world(|world| world.foes()[0].id);
+    session
+        .send(Command::UseSkill {
+            slot: SkillSlot::new(slot).unwrap(),
+            target: Some(foe),
+        })
+        .unwrap();
+}
+
+fn wait(sim: &Sim, milliseconds: u64) {
+    let session = Session::new(sim, Control::new(), 1, |_| {});
+    session.sleep(ms(milliseconds)).unwrap();
+}
+
+/// The points of all hits on one side that took something, in their order.
+fn hurt(sim: &Sim, wanted: Who) -> Vec<f32> {
+    let log = sim.log().into_iter();
+    log.filter_map(|entry| match entry.what {
+        Happened::Hurt { who, points, .. } if who == wanted && points > 0.0 => Some(points.round()),
+        _ => None,
+    })
+    .collect()
+}
+
+fn hit_on(fighter: Fighter, does: Does) -> Vec<f32> {
+    let map = field().foe(target(fighter));
+    let sim = Scenario::new(map).player(mage([spell(1, does)])).start();
+    use_skill(&sim, 1);
+    wait(&sim, 1_000);
+    hurt(&sim, Who::Foe)
+}
+
+#[test]
+fn armor_halves_damage_every_40_points_but_only_that_of_a_kind() {
+    let armored = |points| Fighter::new(20).armor(points);
+    assert_eq!(hit_on(armored(60), fire(100)), [100.0]);
+    assert_eq!(hit_on(armored(100), fire(100)), [50.0]);
+    let weak_to_fire = armored(100).armor_against(DamageKind::Fire, 20);
+    assert_eq!(hit_on(weak_to_fire, fire(100)), [200.0]);
+    assert_eq!(hit_on(armored(100), Does::Damage(100, None)), [100.0]);
+}
+
+/// Turtle Shell of the Kappas takes the points of their level off each hit.
+#[test]
+fn a_shell_leaves_at_least_one_point_and_does_not_help_against_stolen_health() {
+    let shell = || Fighter::new(20).armor(60).shell(22);
+    assert_eq!(hit_on(shell(), fire(100)), [78.0]);
+    assert_eq!(hit_on(shell(), Does::Damage(10, None)), [1.0]);
+    assert_eq!(hit_on(shell(), Does::StealHealth(10)), [10.0]);
+}
+
+#[test]
+fn a_skill_costs_energy_which_comes_back() {
+    let map = field().foe(target(Fighter::new(20)));
+    let costly = spell(1, fire(1)).energy(60);
+    let sim = Scenario::new(map).player(mage([costly])).start();
+    let energy = || sim.world(|world| world.player().unwrap().energy * 100.0);
+    use_skill(&sim, 1);
+    wait(&sim, 200);
+    assert!((40.0..41.0).contains(&energy()), "{}", energy());
+    // 4 arrows, each a third of a point per second
+    wait(&sim, 9_000);
+    assert!((51.5..53.0).contains(&energy()), "{}", energy());
+
+    // 52 are not enough for another one
+    use_skill(&sim, 1);
+    wait(&sim, 2_000);
+    assert_eq!(hurt(&sim, Who::Foe).len(), 1);
+}
+
+#[test]
+fn a_foe_uses_its_skill_on_the_party_only_with_enough_energy() {
+    let damage_with = |energy| {
+        let fighter = Fighter::new(20).energy(energy).energy_pips(0.0);
+        let foe = Foe::at(900.0, 0.0)
+            .fighter(fighter.weapon((1, 1), DamageKind::Physical, ms(1_000)))
+            .reach(1_000.0)
+            .skill(spell(1, fire(100)).energy(10));
+        let sim = Scenario::new(field().foe(foe)).player(mage([])).start();
+        wait(&sim, 20_000);
+        let hits = hurt(&sim, Who::Party);
+        (
+            hits.iter().filter(|points| **points == 100.0).count(),
+            hits.contains(&1.0),
+        )
+    };
+    // Twice, and then it only attacks
+    assert_eq!(damage_with(25), (2, true));
+    assert_eq!(damage_with(5), (0, true));
+}
+
+#[test]
+fn an_interrupted_spell_does_nothing_and_has_to_recharge() {
+    let slow = spell(1, fire(100)).activation(ms(3_000)).recharge(LONG);
+    let foe = Foe::at(900.0, 0.0)
+        .fighter(
+            Fighter::new(20)
+                .energy(50)
+                .weapon((0, 0), DamageKind::Physical, LONG),
+        )
+        .reach(1_000.0)
+        .skill(slow);
+    let stop = Does::Interrupt { only_spells: true };
+    let gain = Deed::new(Does::GainEnergy(30), To::Own).only_if(OnlyIf::InterruptedSpell);
+    let drain = SimSkill::new(2, Effect::Nothing)
+        .range(1_000.0)
+        .activation(ms(250))
+        .energy(50)
+        .does(
+            SkillKind::Spell,
+            Aim::Foe,
+            [Deed::new(stop, To::Target), gain],
+        );
+    let sim = Scenario::new(field().foe(foe))
+        .player(mage([drain]))
+        .start();
+    wait(&sim, 1_000);
+    use_skill(&sim, 1);
+    wait(&sim, 20_000);
+    assert!(hurt(&sim, Who::Party).is_empty());
+    let energy = sim.world(|world| world.player().unwrap().energy);
+    // 100 - 50 + 30, and at least 20 s of 1.33
+    assert!(energy > 0.99, "{energy}");
+}
+
+#[test]
+fn bleeding_takes_6_points_each_second_until_it_ends() {
+    let bleeding = Stay::condition(Condition::Bleeding, ms(5_000));
+    let map = field().foe(target(Fighter::new(20)));
+    let sim = Scenario::new(map)
+        .player(mage([spell(1, Does::Leaves(bleeding))]))
+        .start();
+    let health = || sim.world(|world| world.foes()[0].health * 1_000.0);
+    use_skill(&sim, 1);
+    wait(&sim, 5_400);
+    // 3 arrows of 2 points for not quite 5 s
+    assert!((968.0..974.0).contains(&health()), "{}", health());
+    assert!(sim.world(|world| world.foes()[0].effects & Agent::EFFECT_BLEEDING != 0));
+    wait(&sim, 1_000);
+    assert!(sim.world(|world| world.foes()[0].effects & Agent::EFFECT_BLEEDING == 0));
+}
+
+#[test]
+fn a_spirit_attacks_a_foe_that_fights_until_its_time_is_over() {
+    let spirit = Spirit::new(10, ms(7_000)).attacks(Does::Damage(24, None));
+    let fighter = Fighter::new(20).weapon((0, 0), DamageKind::Physical, LONG);
+    let foe = Foe::at(900.0, 0.0)
+        .health(1_000)
+        .reach(1_000.0)
+        .fighter(fighter);
+    let sim = Scenario::new(field().foe(foe))
+        .player(mage([ritual(1, spirit)]))
+        .start();
+    wait(&sim, 500);
+    use_skill(&sim, 1);
+    wait(&sim, 30_000);
+    // One every 2 s: at 0, 2, 4 and 6
+    assert_eq!(hurt(&sim, Who::Foe), [24.0; 4]);
+}
+
+#[test]
+fn spirits_protect_the_party_and_pay_for_it_with_their_health() {
+    let strikes = |guard, costs| {
+        let spirit = Spirit::new(10, LONG).guards(guard).pays(costs);
+        let foe = Foe::at(900.0, 0.0)
+            .reach(1_000.0)
+            .fighter(
+                Fighter::new(20)
+                    .energy(50)
+                    .weapon((0, 0), DamageKind::Physical, LONG),
+            );
+        let foe = foe.skill(spell(2, fire(100)).activation(ms(2_000)).recharge(LONG));
+        let sim = Scenario::new(field().foe(foe))
+            .player(mage([ritual(1, spirit)]))
+            .start();
+        use_skill(&sim, 1);
+        wait(&sim, 5_000);
+        let session = Session::new(&sim, Control::new(), 1, |_| {});
+        let agents = session.agents().unwrap();
+        let mut spirits = agents.iter().filter(|agent| agent.is_spirit());
+        let left = spirits.next().map(|it| (it.health * 200.0).round());
+        let hits = hurt(&sim, Who::Party).into_iter().fold(0.0, f32::max);
+        (hits, left)
+    };
+    // A spirit of level 10 has 200 points. 10% of 500 is the most that a hit takes
+    let limit = Guard::Limit {
+        percent: 10,
+        costs: 0,
+    };
+    assert_eq!(strikes(limit, 48), (50.0, Some(152.0)));
+    assert_eq!(strikes(Guard::Less(15), 15), (85.0, Some(185.0)));
+}
+
+#[test]
+fn spirits_of_foes_fight_too_but_do_not_count_for_the_vanquish() {
+    let spirit = Spirit::new(10, LONG).attacks(Does::Damage(30, None));
+    let foe = Foe::at(900.0, 0.0)
+        .reach(1_000.0)
+        .fighter(
+            Fighter::new(20)
+                .energy(50)
+                .weapon((0, 0), DamageKind::Physical, LONG),
+        )
+        .skill(ritual(1, spirit).recharge(LONG));
+    let sim = Scenario::new(field().foe(foe))
+        .player(mage([]))
+        .hard_mode()
+        .start();
+    wait(&sim, 5_000);
+    assert!(hurt(&sim, Who::Party).contains(&30.0));
+    let session = Session::new(&sim, Control::new(), 1, |_| {});
+    assert_eq!(session.vanquish().unwrap().left, 1);
+}
+
+#[test]
+fn soul_twisting_makes_rituals_cheap_and_ready_again_for_a_few_times() {
+    let easy = Stay::new(LONG).gives(Gives::EasyRituals).times(1);
+    let twist = SimSkill::new(1, Effect::Nothing)
+        .energy(0)
+        .activation(ms(100))
+        .does(
+            SkillKind::Other,
+            Aim::Own,
+            [Deed::new(Does::Leaves(easy), To::Own)],
+        );
+    let shelter = ritual(2, Spirit::new(10, LONG)).energy(25).recharge(LONG);
+    let map = field().foe(target(Fighter::new(20)));
+    let sim = Scenario::new(map).player(mage([twist, shelter])).start();
+    use_skill(&sim, 1);
+    wait(&sim, 1_500);
+    let energy = || sim.world(|world| world.player().unwrap().energy * 100.0);
+    use_skill(&sim, 2);
+    wait(&sim, 100);
+    // 25 - 15
+    assert!((90.0..91.0).contains(&energy()), "{}", energy());
+    wait(&sim, 3_000);
+    let used = |sim: &Sim| {
+        let log = sim.log().into_iter();
+        log.filter(|it| matches!(it.what, Happened::SkillUsed { skill, .. } if skill.0 == 2))
+            .count()
+    };
+    // Ready at once, but this time for the whole price, and then it recharges
+    use_skill(&sim, 2);
+    wait(&sim, 3_000);
+    use_skill(&sim, 2);
+    wait(&sim, 3_000);
+    assert_eq!(used(&sim), 2);
+}
+
+/// Three heroes against a group with skills, until one side is dead.
+fn battle(seed: u64) -> Vec<Entry> {
+    let foes = (0..5).map(|number| {
+        Foe::at(1_100.0, 100.0 * number as f32)
+            .health(600)
+            .reach(1_000.0)
+            .in_group(1)
+            .fighter(Fighter::new(22).energy(40))
+            .skill(spell(10, fire(60)).energy(5).recharge(ms(4_000)))
+    });
+    let heal = SimSkill::new(3, Effect::Nothing)
+        .range(1_000.0)
+        .activation(ms(1_000))
+        .energy(5)
+        .does(
+            SkillKind::Spell,
+            Aim::Ally,
+            [Deed::new(Does::Heal(100), To::Target)],
+        );
+    let hero = || {
+        mage([
+            spell(2, fire(70)).energy(5).recharge(ms(3_000)),
+            heal.clone(),
+        ])
+    };
+    let sim = Scenario::new(foes.fold(field(), Map::foe))
+        .player(mage([]))
+        .hero(HeroId(1), hero())
+        .hero(HeroId(2), hero())
+        .hero(HeroId(3), hero())
+        .seed(seed)
+        .start();
+    wait(&sim, 90_000);
+    sim.log()
+}
+
+#[test]
+fn heroes_win_with_their_skills_and_the_seed_decides_the_luck() {
+    let log = battle(1);
+    let used = |id| {
+        let is =
+            |it: &&Entry| matches!(it.what, Happened::SkillUsed { skill, .. } if skill.0 == id);
+        log.iter().filter(is).count()
+    };
+    assert!(used(2) > 10 && used(3) > 0 && used(10) > 5);
+    let died = |it: &&Entry| matches!(it.what, Happened::Died(_));
+    assert!(log.iter().filter(died).count() >= 5);
+    assert_eq!(log, battle(1));
+    assert_ne!(log, battle(2));
+}

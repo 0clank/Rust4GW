@@ -5,10 +5,11 @@ use std::time::Duration;
 
 use gw_core::{
     ActiveEffect, Agent, AgentId, AgentKind, Allegiance, Faction, ItemId, Maintained, Position,
-    Skillbar, SkillbarSlot,
+    SkillId, Skillbar, SkillbarSlot,
 };
 
 use crate::Stuff;
+use crate::fight::{Fighter, Spirit, Staying};
 use crate::ms;
 use crate::scenario::{Answer, Character, Effect, Foe, Npc, Shop, SimChest, SimSkill};
 
@@ -46,6 +47,28 @@ pub(crate) struct Unit {
     pub morale: i32,
     /// What it carries in both hands.
     pub bundle: Option<Stuff>,
+    /// If it fights by the rules of the game.
+    pub fighter: Option<Fighter>,
+    pub staying: Vec<Staying>,
+    pub spirit: Option<SpiritState>,
+    /// An attack that has begun and not landed yet.
+    pub swing: Option<Swing>,
+    /// Whom a foe has chosen.
+    pub aim: Option<AgentId>,
+}
+
+pub(crate) struct SpiritState {
+    pub is: Spirit,
+    pub master: AgentId,
+    /// It came from this one.
+    pub skill: SkillId,
+    pub until: Duration,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct Swing {
+    pub target: AgentId,
+    pub lands: Duration,
 }
 
 pub(crate) enum Role {
@@ -139,6 +162,11 @@ impl Unit {
             maintained: Vec::new(),
             morale: 0,
             bundle: None,
+            fighter: None,
+            staying: Vec::new(),
+            spirit: None,
+            swing: None,
+            aim: None,
         }
     }
 
@@ -158,6 +186,8 @@ impl Unit {
             energy: character.energy as f32,
             max_energy: character.energy,
             disabled: character.disabled,
+            speed: speed_of(&character.fighter, WALKING_SPEED),
+            fighter: character.fighter.clone(),
             ..Self::new(agent, role, character.health)
         };
         unit.set_skills(&character.skills);
@@ -189,7 +219,7 @@ impl Unit {
         agent.primary = foe.profession;
         agent.model = foe.model;
         agent.plane = foe.plane;
-        agent.level = 20;
+        agent.level = level_of(&foe.fighter);
         // Read in the game: idle foes of Wajjun Bazaar have the type that the original gives to the spirits of rangers
         agent.type_map = Agent::TYPE_IDLE_MINION;
         if foe.boss {
@@ -198,8 +228,12 @@ impl Unit {
         if foe.enchanted {
             agent.effects |= EFFECT_ENCHANTED;
         }
-        Self {
-            speed: foe.speed,
+        let energy = foe.fighter.as_ref().and_then(|it| it.energy).unwrap_or(0);
+        let mut unit = Self {
+            speed: speed_of(&foe.fighter, foe.speed),
+            fighter: foe.fighter.clone(),
+            energy: energy as f32,
+            max_energy: energy,
             damage: foe.damage,
             reach: foe.reach,
             ..Self::new(
@@ -210,7 +244,9 @@ impl Unit {
                 },
                 foe.health,
             )
-        }
+        };
+        unit.set_skills(&foe.skills);
+        unit
     }
 
     pub fn npc(id: AgentId, npc: &Npc) -> Self {
@@ -239,6 +275,27 @@ impl Unit {
     pub fn spirit(id: AgentId, at: Position) -> Self {
         let mut unit = Self::npc(id, &Npc::at(at.x, at.y));
         unit.agent.allegiance = Allegiance::Spirit;
+        unit
+    }
+
+    /// A spirit that attacks or protects.
+    pub fn fighting_spirit(
+        id: AgentId,
+        at: Position,
+        is_hostile: bool,
+        state: SpiritState,
+        fighter: Fighter,
+        health: u32,
+    ) -> Self {
+        let mut unit = Self::spirit(id, at);
+        if is_hostile {
+            unit.agent.allegiance = Allegiance::Foe;
+        }
+        unit.agent.model = gw_core::ModelId(state.is.model);
+        unit.agent.level = level_of(&Some(fighter.clone()));
+        unit.agent.type_map = Agent::TYPES_SPIRIT[0];
+        (unit.health, unit.max_health) = (health as f32, health);
+        (unit.fighter, unit.spirit) = (Some(fighter), Some(state));
         unit
     }
 
@@ -302,11 +359,11 @@ impl Unit {
     }
 
     /// Whether the skill can be used now, apart from its target.
-    pub fn is_ready(&self, slot: usize, now: Duration) -> bool {
-        self.skills.get(slot).is_some_and(|slot| {
+    pub fn is_ready(&self, place: usize, now: Duration) -> bool {
+        self.skills.get(place).is_some_and(|slot| {
             slot.ready_at <= now
                 && slot.adrenaline >= slot.skill.data.adrenaline
-                && self.energy >= slot.skill.data.energy as f32
+                && self.energy >= self.cost_of(place) as f32
         })
     }
 
@@ -328,6 +385,7 @@ impl Unit {
     pub fn stop(&mut self) {
         self.doing = Doing::Nothing;
         self.stop_cast();
+        self.swing = None;
         self.agent.velocity = (0.0, 0.0);
     }
 
@@ -341,7 +399,7 @@ impl Unit {
     pub fn shown(&self) -> Agent {
         let mut agent = self.agent.clone();
         agent.health = self.health_part();
-        if self.max_energy > 0 {
+        if self.max_energy > 0 && !self.is_foe() {
             agent.energy = self.energy / self.max_energy as f32;
         }
         if self.is_awake_foe() {
@@ -369,4 +427,13 @@ impl Unit {
         }
         bar
     }
+}
+
+fn level_of(fighter: &Option<Fighter>) -> u8 {
+    let level = fighter.as_ref().map_or(20, |fighter| fighter.level);
+    u8::try_from(level).unwrap_or(u8::MAX)
+}
+
+fn speed_of(fighter: &Option<Fighter>, without: f32) -> f32 {
+    fighter.as_ref().map_or(without, |fighter| fighter.speed)
 }

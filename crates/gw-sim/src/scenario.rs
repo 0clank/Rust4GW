@@ -10,6 +10,7 @@ use gw_core::{
     ModelId, Position, Profession, Skill, SkillId, Square, Strike, TitleId, WorldRectangle, range,
 };
 
+use crate::fight::{Aim, Deed, Fighter, SkillKind};
 use crate::unit::WALKING_SPEED;
 use crate::world::world_map::{Deeds, plain};
 use crate::world::{Plan, World};
@@ -44,6 +45,7 @@ pub struct Scenario {
     pub(crate) party_id: u32,
     pub(crate) invited_by: Option<u32>,
     pub(crate) friends: Vec<String>,
+    pub(crate) seed: u64,
 }
 
 impl Scenario {
@@ -80,6 +82,7 @@ impl Scenario {
             party_id: 1,
             invited_by: None,
             friends: Vec::new(),
+            seed: 0,
         }
     }
 
@@ -224,6 +227,12 @@ impl Scenario {
     /// Another player in the same outpost, who joins the party when invited.
     pub fn friend(mut self, name: &str) -> Self {
         self.friends.push(name.to_owned());
+        self
+    }
+
+    /// Another number gives other luck in fights by the rules of the game. 0 if not set.
+    pub fn seed(mut self, seed: u64) -> Self {
+        self.seed = seed;
         self
     }
 
@@ -485,6 +494,7 @@ pub struct Character {
     pub(crate) disabled: [bool; 8],
     pub(crate) behaviour: Option<HeroBehaviour>,
     pub(crate) wears: Vec<Item>,
+    pub(crate) fighter: Option<Fighter>,
 }
 
 impl Default for Character {
@@ -509,6 +519,7 @@ impl Character {
             disabled: [false; 8],
             wears: Vec::new(),
             behaviour: None,
+            fighter: None,
         }
     }
 
@@ -558,6 +569,12 @@ impl Character {
         self
     }
 
+    /// Fights by the rules of the game from now on. Its [`Character::damage`] does not count then.
+    pub fn fighter(mut self, fighter: Fighter) -> Self {
+        self.fighter = Some(fighter);
+        self
+    }
+
     /// What a hero wears, the weapon first. It changes nothing in a fight.
     pub fn wears(mut self, items: Vec<Item>) -> Self {
         self.wears = items;
@@ -586,7 +603,7 @@ pub enum Effect {
 }
 
 /// A skill and what it does here. The numbers it starts with are made up.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct SimSkill {
     pub(crate) data: Skill,
     pub(crate) range: f32,
@@ -598,6 +615,11 @@ pub struct SimSkill {
     pub(crate) strike: Option<(Strike, Option<Strike>)>,
     pub(crate) maintained: bool,
     pub(crate) summons: bool,
+    pub(crate) deeds: Vec<Deed>,
+    pub(crate) kind: SkillKind,
+    pub(crate) aim: Aim,
+    pub(crate) casts_in: Option<f32>,
+    pub(crate) recharges_in: Option<f32>,
 }
 
 impl SimSkill {
@@ -624,6 +646,11 @@ impl SimSkill {
             strike: None,
             maintained: false,
             summons: false,
+            deeds: Vec::new(),
+            kind: SkillKind::Other,
+            aim: Aim::Own,
+            casts_in: None,
+            recharges_in: None,
         }
     }
 
@@ -751,6 +778,24 @@ impl SimSkill {
         self
     }
 
+    /// What it does by the rules of the game, for those who have a [`Fighter`]. Then its [`Effect`] should be nothing.
+    pub fn does(
+        mut self,
+        kind: SkillKind,
+        aim: Aim,
+        deeds: impl IntoIterator<Item = Deed>,
+    ) -> Self {
+        (self.kind, self.aim) = (kind, aim);
+        self.deeds = deeds.into_iter().collect();
+        self
+    }
+
+    /// The parts of the usual times for casting and recharging that this one takes, instead of those of the [`Fighter`].
+    pub fn takes(mut self, casts_in: f32, recharges_in: f32) -> Self {
+        (self.casts_in, self.recharges_in) = (Some(casts_in), Some(recharges_in));
+        self
+    }
+
     /// Stances and shouts, which can be used while another skill is being cast.
     pub(crate) fn is_instant(&self) -> bool {
         self.data.activation.is_zero() && self.data.aftercast.is_zero() && self.data.weapon == 0
@@ -777,6 +822,8 @@ pub struct Foe {
     pub(crate) uses: Option<SkillId>,
     pub(crate) group: Option<u32>,
     pub(crate) drops: Vec<Stuff>,
+    pub(crate) fighter: Option<Fighter>,
+    pub(crate) skills: Vec<SimSkill>,
 }
 
 impl Foe {
@@ -799,6 +846,8 @@ impl Foe {
             uses: None,
             group: None,
             drops: Vec::new(),
+            fighter: None,
+            skills: Vec::new(),
         }
     }
 
@@ -867,6 +916,26 @@ impl Foe {
     /// Heals itself by this many points per second.
     pub fn heals(mut self, points: f32) -> Self {
         self.heals = points;
+        self
+    }
+
+    /// Fights by the rules of the game. Its damage and speed are those of the fighter then.
+    pub fn fighter(mut self, fighter: Fighter) -> Self {
+        self.fighter = Some(fighter);
+        self
+    }
+
+    /// Only used by a foe with a [`Fighter`].
+    pub fn skill(mut self, skill: SimSkill) -> Self {
+        if self.skills.len() < 8 {
+            self.skills.push(skill);
+        }
+        self
+    }
+
+    /// Those with the same number notice the party together.
+    pub fn in_group(mut self, group: u32) -> Self {
+        self.group = Some(group);
         self
     }
 

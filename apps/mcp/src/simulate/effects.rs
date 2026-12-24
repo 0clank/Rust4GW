@@ -1,0 +1,509 @@
+//! Turns what the database says about a skill into what the simulation does with it.
+
+use std::time::Duration;
+
+use gw_core::{SkillId, range};
+use gw_record::world::{Amount, Effect, Skill};
+use gw_sim::SimSkill;
+use gw_sim::fight::{
+    Aim, Condition, DamageKind, Deed, Does, Gives, Guard, OnlyIf, SkillKind, Spirit, Stay, To, When,
+};
+use gw_sim::skills;
+
+/// Something that stays without the database saying how long.
+const UNTIL_REMOVED: Duration = Duration::from_secs(600);
+/// Of the damage of the target. https://wiki.guildwars.com/wiki/Energy_Surge
+const PART_FOR_OTHERS: f32 = 0.75;
+
+/// A skill for the simulation, and what of it is not simulated.
+pub struct Read {
+    pub skill: SimSkill,
+    pub missing: Vec<String>,
+}
+
+/// With how far the weapon reaches. `None` if the game has no such skill.
+pub fn read(id: u32, skill: &Skill, rank: u32, reach: f32) -> Option<Read> {
+    let real = SimSkill::real(SkillId(id), rank, gw_sim::Effect::Nothing)?;
+    let kind = kind_of(&skill.skill_type);
+    // Read off skills whose target is known: 0 is oneself, 3 and 4 an ally, 5 and 16 a foe
+    let aim = match skills::numbers(SkillId(id))?.target {
+        _ if has(skill, "resurrect") => Aim::DeadAlly,
+        3 | 4 => Aim::Ally,
+        5 | 16 => Aim::Foe,
+        _ if kind == SkillKind::Attack => Aim::Foe,
+        _ => Aim::Own,
+    };
+    let mut reader = Reader {
+        skill,
+        rank,
+        aim,
+        deeds: Vec::new(),
+        stays: Vec::new(),
+        spirit: None,
+        last_damage: 0,
+        missing: Vec::new(),
+    };
+    for effect in &skill.does {
+        if reader.effect(effect).is_none() {
+            reader.missing.push(describe(effect));
+        }
+    }
+    let (mut deeds, missing) = reader.end();
+    let is_harder = |deed: &Deed| matches!(deed.what, Does::StrikeHarder(_));
+    if kind == SkillKind::Attack && !deeds.iter().any(is_harder) {
+        // At least it is an attack
+        deeds.push(Deed::new(Does::StrikeHarder(0), To::Target));
+    }
+    // A touch, or as far as spells go
+    let range = match kind {
+        SkillKind::Attack => reach,
+        _ if skill.skill_type.contains("touch") => range::ADJACENT,
+        _ => range::SPELLCAST,
+    };
+    let skill = real.range(range).does(kind, aim, deeds);
+    Some(Read { skill, missing })
+}
+
+fn has(skill: &Skill, what: &str) -> bool {
+    skill.does.iter().any(|effect| effect.what == what)
+}
+
+pub fn kind_of(skill_type: &str) -> SkillKind {
+    let is = |word| skill_type.contains(word);
+    match () {
+        () if is("hex") => SkillKind::Hex,
+        () if is("enchantment") => SkillKind::Enchantment,
+        () if is("weapon spell") => SkillKind::Weapon,
+        () if is("spell") => SkillKind::Spell,
+        () if is("signet") => SkillKind::Signet,
+        () if is("ritual") => SkillKind::Ritual,
+        () if is("attack") => SkillKind::Attack,
+        () => SkillKind::Other,
+    }
+}
+
+fn describe(effect: &Effect) -> String {
+    let parts = [
+        Some(effect.what.as_str()),
+        effect.of.as_deref(),
+        effect.on.as_deref(),
+        effect.only_if.as_deref(),
+        effect.text.as_deref(),
+    ];
+    parts.into_iter().flatten().collect::<Vec<_>>().join(", ")
+}
+
+struct Reader<'a> {
+    skill: &'a Skill,
+    rank: u32,
+    aim: Aim,
+    deeds: Vec<Deed>,
+    /// Everything that stays on the same ones is one thing.
+    stays: Vec<(To, Stay)>,
+    spirit: Option<Spirit>,
+    last_damage: u32,
+    missing: Vec<String>,
+}
+
+impl Reader<'_> {
+    fn number(&self, amount: &Option<Amount>) -> Option<f32> {
+        self.skill.at_rank(amount.as_ref()?, self.rank)
+    }
+
+    fn points(&self, effect: &Effect) -> Option<u32> {
+        Some(self.number(&effect.amount)?.abs().round() as u32)
+    }
+
+    fn lasts(&self, effect: &Effect) -> Option<Duration> {
+        let seconds = self.number(&effect.lasts)?;
+        Duration::try_from_secs_f32(seconds).ok()
+    }
+
+    /// Whom an effect is for.
+    fn to(&self, effect: &Effect) -> Option<To> {
+        let is_nearest = effect.only_if.as_deref() == Some("the spirit nearest you");
+        let area = match effect.area.as_deref() {
+            None => None,
+            Some("adjacent") => Some(range::ADJACENT),
+            Some("nearby") => Some(range::NEARBY),
+            Some("in the area") => Some(range::AREA),
+            Some("earshot") => Some(range::EARSHOT),
+            Some("spirit range") => Some(range::SPIRIT),
+            Some(_) => return None,
+        };
+        let around = |range| To::FoesAround {
+            range,
+            // What the others get stands beside what the target gets
+            with_target: !effect.only_if.as_deref().is_some_and(|text| {
+                text.starts_with("main foe") || text.ends_with("the target takes")
+            }),
+            most: self.number(&effect.targets).map(|count| count as usize),
+        };
+        Some(match (effect.to.as_deref(), area) {
+            (Some("self"), _) => To::Own,
+            (Some("spirits"), _) if is_nearest => To::NearestSpirit,
+            (Some("spirits"), area) => To::Spirits(area.unwrap_or(f32::MAX)),
+            (Some("foes"), Some(range)) => around(range),
+            (Some("attacker" | "other"), None) => To::Target,
+            (None, Some(range)) if self.aim == Aim::Foe => around(range),
+            (None, None) => To::Target,
+            _ => return None,
+        })
+    }
+
+    fn only_if(&self, effect: &Effect) -> Option<OnlyIf> {
+        let Some(text) = effect.only_if.as_deref() else {
+            return Some(OnlyIf::Always);
+        };
+        Some(match text {
+            "a spell or chant was interrupted" | "the action was a spell" => {
+                OnlyIf::InterruptedSpell
+            }
+            "main foe was using a skill" => OnlyIf::Interrupted,
+            "an enchantment was removed" | "a hex was removed from the ally" => OnlyIf::Removed,
+            "main foe has a hex or enchantment" => OnlyIf::HexOrEnchantment,
+            "2 or more hexes on the foe" => OnlyIf::Hexes(2),
+            "one for each spirit within earshot" => OnlyIf::SpiritNear,
+            "you are below the health threshold" => {
+                let part = self.number(&Some(Amount::Value("% Health".into())))?;
+                OnlyIf::HealthBelow(part as u32)
+            }
+            // Those who choose the skill see to it, or it is so in every fight
+            _ if effect.what == "resurrect" => OnlyIf::Always,
+            "spell or chant"
+            | "a spell or chant"
+            | "the spirit nearest you"
+            | "5 per health the spirit lost"
+            | "7 for each point of Energy lost"
+            | "75% of the damage the target takes"
+            | "percent of max health per attack"
+            | "projectile"
+            | "arrows"
+            | "wielding daggers"
+            | "attacking in melee"
+            | "follows a lead attack"
+            | "follows an off-hand attack"
+            | "foe hit by the target ally"
+            | "Binding Rituals, minimum cost 5" => OnlyIf::Always,
+            // Such as "non-spirits" and "the spirit itself": the spirits here are like that
+            _ if text.contains("spirit") && self.spirit.is_some() => OnlyIf::Always,
+            _ => return None,
+        })
+    }
+
+    /// `None` if it cannot be simulated.
+    fn effect(&mut self, effect: &Effect) -> Option<()> {
+        let what = effect.what.as_str();
+        if what == "summon" {
+            let mut spirit = Spirit::new(
+                self.number(&effect.level)? as u32,
+                self.lasts(effect).unwrap_or(UNTIL_REMOVED),
+            );
+            if let Some(count) = self.number(&effect.times) {
+                spirit = spirit.count(count as u32);
+            }
+            self.spirit = Some(spirit);
+            return Some(());
+        }
+        let is_of_spirit = matches!(
+            effect.on.as_deref(),
+            Some("spirit attack" | "spirit's attack")
+        );
+        if self.spirit.is_some()
+            && (is_of_spirit
+                || effect.area.as_deref() == Some("spirit range")
+                || what == "health_loss")
+        {
+            return self.of_spirit(effect);
+        }
+        let only_if = self.only_if(effect)?;
+        match what {
+            "ends" => return self.ends(effect),
+            "cheaper_skills" => {
+                let stay = self.stay(To::Own, self.lasts(effect)?);
+                *stay = stay.clone().gives(Gives::EasyRituals);
+                return Some(());
+            }
+            "recharge_skills" if effect.of.as_deref() == Some("Binding Rituals as used") => {
+                let (lasts, times) = (self.lasts(effect)?, self.number(&effect.times)?);
+                let stay = self.stay(To::Own, lasts);
+                *stay = stay.clone().times(times as u32);
+                return Some(());
+            }
+            _ => {}
+        }
+        if let Some(gives) = self.gives(effect)
+            && let Some(lasts) = self.lasts(effect)
+            && effect.on.is_none()
+        {
+            let stay = self.stay(self.to(effect)?, lasts);
+            *stay = stay.clone().gives(gives);
+            return (only_if == OnlyIf::Always).then_some(());
+        }
+        let does = self.does(effect)?;
+        let to = self.to(effect)?;
+        match effect.on.as_deref() {
+            None | Some("hit") => self.deeds.push(Deed::new(does, to).only_if(only_if)),
+            Some("attack") => self.when(effect, To::Target, When::Attacks, does, To::Target)?,
+            Some("struck by a spirit's attack") => {
+                self.when(effect, to, When::StruckBySpirit, does, To::Target)?;
+            }
+            Some("ally struck by an attack") => {
+                self.when_on(To::Target, When::Struck, does, To::Target, UNTIL_REMOVED);
+            }
+            Some("each hit") => {
+                let times = self.number(&effect.times);
+                self.when_on(To::Target, When::Hits, does, To::Target, UNTIL_REMOVED);
+                if let Some(times) = times {
+                    let stay = self.stay(To::Target, UNTIL_REMOVED);
+                    *stay = stay.clone().times(times as u32);
+                }
+            }
+            Some("end") => self.when(effect, To::Target, When::Ends, does, to)?,
+            Some(text) => {
+                let seconds = text.strip_prefix("after ")?.strip_suffix(" seconds")?;
+                let after = Duration::from_secs(seconds.parse().ok()?);
+                let deed = Deed::new(does, to).only_if(only_if);
+                self.deeds
+                    .push(Deed::new(Does::Later(after, vec![deed]), To::Target));
+            }
+        }
+        Some(())
+    }
+
+    /// Something happens each time as long as this stays on `on`.
+    fn when(&mut self, effect: &Effect, on: To, when: When, does: Does, to: To) -> Option<()> {
+        let own = self.lasts(effect);
+        let known = self.stays.iter().find(|(it, _)| *it == on);
+        let lasts = own.or(known.map(|(_, stay)| stay.lasts()))?;
+        self.when_on(on, when, does, to, lasts);
+        Some(())
+    }
+
+    fn when_on(&mut self, on: To, when: When, does: Does, to: To, lasts: Duration) {
+        let stay = self.stay(on, lasts);
+        *stay = stay.clone().on(when, Deed::new(does, to));
+    }
+
+    fn stay(&mut self, to: To, lasts: Duration) -> &mut Stay {
+        let place = match self.stays.iter().position(|(it, _)| *it == to) {
+            Some(place) => place,
+            None => {
+                self.stays.push((to, Stay::new(lasts)));
+                self.stays.len() - 1
+            }
+        };
+        &mut self.stays[place].1
+    }
+
+    fn ends(&mut self, effect: &Effect) -> Option<()> {
+        // Without a time it only says again how often it works
+        if let Some(lasts) = self.lasts(effect) {
+            for (_, stay) in &mut self.stays {
+                *stay = stay.clone().lasting(lasts);
+            }
+        }
+        Some(())
+    }
+
+    /// What it changes as long as it stays.
+    fn gives(&self, effect: &Effect) -> Option<Gives> {
+        let number = self.number(&effect.amount)?;
+        let number = if effect.less { -number.abs() } else { number };
+        let percent = number.abs() as u32;
+        Some(match effect.what.as_str() {
+            "health_regeneration" => Gives::HealthPips(number),
+            "slower_move" => Gives::SlowerMove(percent),
+            "slower_attack" => Gives::SlowerAttack(percent),
+            "armor" => Gives::Armor(number as i32),
+            "block" => Gives::Block(percent),
+            "less_damage_taken_percent" => Gives::LessDamage(percent),
+            "more_attack_damage" => Gives::StrikeHarder(number as i32),
+            "double_strike" => Gives::StrikeTwice(percent),
+            _ => return None,
+        })
+    }
+
+    fn does(&mut self, effect: &Effect) -> Option<Does> {
+        Some(match effect.what.as_str() {
+            "damage" => {
+                let points = match effect.only_if.as_deref() {
+                    Some("75% of the damage the target takes") => {
+                        (self.last_damage as f32 * PART_FOR_OTHERS).round() as u32
+                    }
+                    _ => self.points(effect)?,
+                };
+                self.last_damage = points;
+                let kind = effect.damage.as_deref().map(damage_kind);
+                Does::Damage(points, kind.filter(|_| !effect.ignores_armor))
+            }
+            "life_stealing" => Does::StealHealth(self.points(effect)?),
+            "health_loss" => Does::LoseHealth(self.points(effect)?),
+            "heal" => Does::Heal(self.points(effect)?),
+            "energy_gain" => Does::GainEnergy(self.points(effect)?),
+            "energy_loss" => Does::LoseEnergy(self.points(effect)?),
+            "more_attack_damage" => Does::StrikeHarder(self.points(effect)?),
+            "interrupt" => Does::Interrupt {
+                only_spells: matches!(
+                    effect.only_if.as_deref(),
+                    Some("spell or chant" | "a spell or chant")
+                ),
+            },
+            "remove_hex" => Does::RemoveHex,
+            "remove_enchantment" => Does::RemoveEnchantment,
+            "remove_condition" => Does::RemoveConditions,
+            "condition" => {
+                let condition = condition(effect.of.as_deref()?)?;
+                Does::Leaves(Stay::condition(condition, self.lasts(effect)?))
+            }
+            "resurrect" => {
+                let energy = self.number(&Some(Amount::Value("% Energy".into())));
+                let energy = energy.unwrap_or(0.0) as u32;
+                Does::Revive { energy }
+            }
+            "other"
+                if effect
+                    .text
+                    .as_deref()?
+                    .contains("shadow step to your location") =>
+            {
+                Does::CallSpirits
+            }
+            _ => return None,
+        })
+    }
+
+    /// What the spirit of this skill does.
+    fn of_spirit(&mut self, effect: &Effect) -> Option<()> {
+        let points = self.points(effect);
+        let does = self.does(effect);
+        let spirit = self.spirit.clone()?;
+        let percent = points.unwrap_or(0);
+        self.spirit = Some(match effect.what.as_str() {
+            "heal" => spirit.heals_master(points?),
+            "damage" | "life_stealing" => spirit.attacks(does?),
+            "damage_limit" => spirit.guards(Guard::Limit { percent, costs: 0 }),
+            "less_damage_taken" => spirit.guards(Guard::Less(points?)),
+            "block" => spirit.guards(Guard::Block { percent, costs: 0 }),
+            // It pays for what it has just done
+            "health_loss" => spirit.pays(points?),
+            _ => return None,
+        });
+        Some(())
+    }
+
+    fn end(mut self) -> (Vec<Deed>, Vec<String>) {
+        if let Some(mut spirit) = self.spirit.take() {
+            // Such as Wanderlust: its attacks have only a number, and no effect of their own
+            let damage = self.number(&Some(Amount::Value("Damage".into())));
+            if let Some(damage) = damage.filter(|_| !spirit.does_something()) {
+                spirit = spirit.attacks(Does::Damage(damage as u32, None));
+            }
+            self.deeds.push(Deed::new(Does::Summon(spirit), To::Own));
+        }
+        for (to, stay) in self.stays {
+            self.deeds.push(Deed::new(Does::Leaves(stay), to));
+        }
+        (self.deeds, self.missing)
+    }
+}
+
+fn damage_kind(name: &str) -> DamageKind {
+    match name {
+        "cold" => DamageKind::Cold,
+        "earth" => DamageKind::Earth,
+        "fire" => DamageKind::Fire,
+        "lightning" => DamageKind::Lightning,
+        "blunt" | "piercing" | "slashing" => DamageKind::Physical,
+        _ => DamageKind::Other,
+    }
+}
+
+fn condition(name: &str) -> Option<Condition> {
+    Some(match name {
+        "Bleeding" => Condition::Bleeding,
+        "Blind" => Condition::Blind,
+        "Burning" => Condition::Burning,
+        "Cracked Armor" => Condition::CrackedArmor,
+        "Crippled" => Condition::Crippled,
+        "Dazed" => Condition::Dazed,
+        "Deep Wound" => Condition::DeepWound,
+        "Poison" => Condition::Poison,
+        "Weakness" => Condition::Weakness,
+        _ => return None,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    use std::path::Path;
+
+    use super::*;
+    use gw_record::world;
+
+    /// As the database in this repository has it.
+    fn deeds(id: u32, rank: u32) -> String {
+        let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let found = world::skills_by_id(&home, &[id]).unwrap();
+        let read = read(id, &found[0], rank, range::LONGBOW).unwrap();
+        format!("{:?}", read.skill)
+    }
+
+    fn assert_has(id: u32, rank: u32, wanted: &[&str]) {
+        let text = deeds(id, rank);
+        for wanted in wanted {
+            assert!(text.contains(wanted), "{wanted} is not in {text}");
+        }
+    }
+
+    /// The numbers are those of the wiki for these ranks.
+    #[test]
+    fn skills_do_what_the_database_says() {
+        // Shelter: 10% of the health at most, and at rank 0 the spirit pays 75
+        assert_has(982, 0, &["Limit { percent: 10, costs: 75 }", "Ritual"]);
+        assert_has(911, 12, &["Less(15)"]);
+        assert_has(1249, 12, &["Block { percent: 75, costs: 60 }"]);
+        // Signet of Spirits: 3 spirits. Their attacks ignore armor
+        assert_has(1239, 12, &["count: 3", "None)]", "Signet"]);
+        // Painful Bond goes by the attacks of spirits, on all that are nearby
+        assert_has(1237, 12, &["StruckBySpirit", "range: 240.0", "Hex"]);
+        // Power Drain gives energy only if it stopped a spell
+        assert_has(
+            25,
+            12,
+            &["only_spells: true", "GainEnergy", "InterruptedSpell"],
+        );
+        // Spirit Rift: 3 s later
+        assert_has(910, 12, &["Later(3s", "Lightning", "CrackedArmor"]);
+        assert_has(1240, 12, &["EasyRituals"]);
+        assert_has(
+            54,
+            12,
+            &["SlowerMove(50)", "SlowerAttack(50)", "HealthPips(-"],
+        );
+    }
+
+    /// Energy Surge: the others nearby get three quarters of the damage, and the target does not get it twice.
+    #[test]
+    fn others_get_a_part_of_what_the_target_gets() {
+        let text = deeds(39, 15);
+        let numbers: Vec<u32> = text
+            .split("Damage(")
+            .skip(1)
+            .filter_map(|part| part.split(',').next()?.parse().ok())
+            .collect();
+        let [target, others] = numbers[..] else {
+            panic!("{text}");
+        };
+        assert_eq!(others, (target as f32 * 0.75).round() as u32);
+        assert!(text.contains("with_target: false"));
+    }
+
+    /// Called Shot does nothing that is simulated, but it is an attack.
+    #[test]
+    fn an_attack_skill_always_strikes() {
+        assert_has(403, 12, &["StrikeHarder(0)", "Attack"]);
+    }
+}

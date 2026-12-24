@@ -6,6 +6,7 @@ use gw_core::{AgentId, Command, Difficulty, ExactDistrict, Instance};
 
 use super::act::works_on;
 use super::{CINEMATIC_START, DEFEAT_TIME, Happened, TALK_RANGE, World};
+use crate::fight::Aim;
 use crate::scenario::Map;
 use crate::unit::{Doing, Role, Unit};
 
@@ -58,10 +59,11 @@ impl World {
                 }
                 let target = target.unwrap_or(player.id());
                 let index = self.find(target).ok_or("there is no such agent")?;
-                if !works_on(&skill, &self.units[index]) {
+                if !self.works(0, &skill, index) {
                     return Err("the skill does not work on this target");
                 }
-                if index == 0 && skill.is_instant() {
+                let is_own = index == 0 || skill.aim == Aim::Own && !skill.deeds.is_empty();
+                if is_own && skill.is_instant() {
                     self.use_at_once(slot.index());
                 } else {
                     self.units[0].doing = Doing::Use(slot.index(), target);
@@ -305,7 +307,7 @@ impl World {
 
     fn living_foe(&self, id: AgentId) -> Result<(), &'static str> {
         let index = self.find(id).ok_or("there is no such agent")?;
-        if self.units[index].is_foe() && self.units[index].is_up() {
+        if self.units[index].is_hostile() && self.units[index].is_up() {
             Ok(())
         } else {
             Err("it is not a living foe")
