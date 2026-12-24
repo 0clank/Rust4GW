@@ -7,7 +7,7 @@ use gw_core::{Agent, AgentId, FightMessage, Position, Told, range};
 use super::{Happened, THINK, Who, World};
 use crate::fight::{
     Against, Condition, DamageKind, Deed, Does, Fighter, Gives, Guard, Minion, OnlyIf, Pending,
-    SkillKind, Spirit, Stay, Staying, To, When,
+    SkillKind, Spirit, Stay, Staying, To, When, While,
 };
 use crate::ms;
 use crate::scenario::SimSkill;
@@ -83,10 +83,11 @@ impl World {
     pub(super) fn fight_on(&mut self) {
         let now = self.now;
         for index in 0..self.units.len() {
-            let unit = &mut self.units[index];
-            if !unit.is_up() {
+            if !self.units[index].is_up() {
                 continue;
             }
+            self.change_most(index);
+            let unit = &mut self.units[index];
             if let Some(swing) = unit.swing.take_if(|swing| swing.lands <= now)
                 && let Some(target) = self.find(swing.target)
                 && self.units[target].is_up()
@@ -119,6 +120,11 @@ impl World {
                 self.perform_all(by, None, pending.place, &pending.deeds);
             }
         }
+    }
+
+    /// Does not use up luck for what never happens, so that nothing else changes because of it.
+    pub(super) fn happens(&mut self, percent: u32) -> bool {
+        percent > 0 && self.dice.roll() * 100.0 < percent as f32
     }
 
     /// An attack with the weapon arrives. True if it hits.
@@ -181,9 +187,22 @@ impl World {
         // To count less armor is the same as to strike harder
         let strike = fighter.strike_level.unwrap_or(3 * fighter.level) + fighter.ignores;
         let pierces = if is_skill { fighter.pierces } else { 0 };
+        let (chance, by_weapon) = fighter.upgrades.pierces;
+        let pierces = pierces + if self.happens(chance) { by_weapon } else { 0 };
+        let own = &self.units[index];
+        let stronger = fighter.upgrades.stronger.iter();
+        let stronger = stronger.filter(|(when, _)| self.holds(own, *when));
+        let mut stronger: i32 = stronger.map(|(_, percent)| percent).sum();
+        let slays = fighter.upgrades.slays.iter();
+        let slays = slays.filter(|(creatures, _)| self.is_creature(target, creatures));
+        stronger += slays.map(|(_, percent)| percent).sum::<i32>();
+        if self.holds(&self.units[target], While::Hexed) {
+            stronger += fighter.upgrades.against_hexed;
+        }
+        let stronger = 1.0 + stronger as f32 / 100.0;
         let damage = self.after_armor(
-            target,
-            base * part,
+            (index, target),
+            base * part * stronger,
             fighter.weapon_kind,
             strike as f32,
             pierces,
@@ -191,6 +210,18 @@ impl World {
         let all = (damage + more as f32).max(0.0);
         self.harm(target, index, all, Way::Damage(Some(fighter.weapon_kind)));
         self.units[index].gain_adrenaline();
+        if self.happens(fighter.upgrades.doubles_adrenaline) {
+            self.units[index].gain_adrenaline();
+        }
+        let (steals, gains) = (
+            fighter.upgrades.steals_health,
+            fighter.upgrades.gains_energy,
+        );
+        if steals > 0 && self.units[target].is_up() {
+            self.harm(target, index, steals as f32, Way::Steal);
+            self.heal(index, steals as f32);
+        }
+        self.gain_energy(index, gains);
         self.react(index, target, When::Hits);
         true
     }
@@ -243,17 +274,88 @@ impl World {
         self.lose(spirit, points);
     }
 
+    /// What its insignias and attributes add to its armor against this kind of damage at this moment.
+    fn more_armor(&self, by: usize, index: usize, kind: DamageKind) -> i32 {
+        let own = &self.units[index];
+        let more = own.fighter.iter().flat_map(|it| &it.more_armor);
+        more.filter(|it| it.against.is_empty() || it.against.contains(&kind))
+            .filter(|it| it.from.is_empty() || self.is_creature(by, &it.from))
+            .filter(|it| self.holds(own, it.when))
+            .map(|it| it.points)
+            .sum()
+    }
+
+    fn is_creature(&self, index: usize, creatures: &[String]) -> bool {
+        let fighter = self.units[index].fighter.as_ref();
+        let creature = fighter.and_then(|it| it.creature.as_ref());
+        creature.is_some_and(|it| creatures.contains(it))
+    }
+
+    /// The most health and energy change with what is true for now. What is left of them changes with it.
+    fn change_most(&mut self, index: usize) {
+        let own = &self.units[index];
+        let Some(fighter) = own.fighter.as_ref().filter(|it| !it.more_health.is_empty()) else {
+            return;
+        };
+        let sum = |all: &[(While, u32)]| -> u32 {
+            let now = all.iter().filter(|(when, _)| self.holds(own, *when));
+            now.map(|(_, points)| points).sum()
+        };
+        let (health, energy) = (sum(&fighter.more_health), sum(&fighter.more_energy));
+        let unit = &mut self.units[index];
+        let old = std::mem::replace(&mut unit.for_now, (health, energy));
+        unit.max_health = unit.max_health + health - old.0;
+        unit.max_energy = unit.max_energy + energy - old.1;
+        unit.agent.max_health = unit.max_health;
+        unit.agent.max_energy = unit.max_energy;
+        // Nobody dies of that
+        unit.health = (unit.health + health as f32 - old.0 as f32).max(1.0);
+        unit.energy = (unit.energy + energy as f32 - old.1 as f32).max(0.0);
+    }
+
+    fn holds(&self, own: &Unit, when: While) -> bool {
+        let me = own.id();
+        let up = || self.units.iter().filter(|unit| unit.is_up());
+        let has = |kind| own.staying.iter().filter(|it| it.kind == kind).count();
+        match when {
+            While::Always => true,
+            While::Never => false,
+            While::Enchanted(count) => has(SkillKind::Enchantment) >= count,
+            While::NotEnchanted => !own.is_enchanted(),
+            While::Hexed => has(SkillKind::Hex) > 0,
+            While::Suffering => own.staying.iter().any(|it| it.stay.condition.is_some()),
+            While::Has(kind) => has(kind) > 0,
+            While::Attacking => matches!(own.doing, Doing::Attack(_)),
+            While::UsingSkill => own.cast.is_some(),
+            While::Spirits(count) => {
+                let mine = |unit: &&Unit| unit.spirit.as_ref().is_some_and(|it| it.master == me);
+                up().filter(mine).count() >= count
+            }
+            While::Minions(count) => {
+                let mine = |unit: &&Unit| unit.minion.as_ref().is_some_and(|it| it.master == me);
+                up().filter(mine).count() >= count
+            }
+            While::Recharging(count) => {
+                let slots = own.skills.iter();
+                slots.filter(|slot| slot.ready_at > self.now).count() >= count
+            }
+            While::HealthAbove(percent) => own.health_part() * 100.0 > percent as f32,
+            While::HealthBelow(percent) => own.health_part() * 100.0 < percent as f32,
+        }
+    }
+
     // rule in world.db: damage
     /// `pierces` is the percent of the armor that does not count.
     fn after_armor(
         &self,
-        target: usize,
+        (by, target): (usize, usize),
         points: f32,
         kind: DamageKind,
         strike: f32,
         pierces: u32,
     ) -> f32 {
-        let armor = self.units[target].armor(kind) as f32 * (1.0 - pierces as f32 / 100.0);
+        let armor = self.units[target].armor(kind, self.more_armor(by, target, kind));
+        let armor = armor as f32 * (1.0 - pierces as f32 / 100.0);
         points * 2f32.powf((strike - armor) / 40.0)
     }
 
@@ -269,6 +371,17 @@ impl World {
         {
             points *= fighter.deals;
         }
+        if let Way::Damage(Some(kind)) = way {
+            let less = unit.fighter.iter().flat_map(|it| &it.less_from);
+            let less = less.filter(|it| it.from == kind && self.holds(unit, it.when));
+            let less: Vec<_> = less.map(|it| (it.points, it.chance)).collect();
+            for (less, chance) in less {
+                if self.happens(chance) {
+                    points = (points - less as f32).max(0.0);
+                }
+            }
+        }
+        let unit = &self.units[target];
         let most = unit.max_health as f32;
         if let Some(fighter) = &unit.fighter
             && way != Way::Lose
@@ -615,7 +728,7 @@ impl World {
                     Some(kind) => {
                         // rule in world.db: strike_level_of_skills
                         let strike = 3.0 * self.units[own].level() as f32;
-                        self.after_armor(target, points, *kind, strike, 0)
+                        self.after_armor((own, target), points, *kind, strike, 0)
                     }
                     None => points,
                 };
@@ -751,7 +864,22 @@ impl World {
             None => cause,
         };
         let from = self.units[by.index].id();
+        let causes = self.units[by.index].fighter.as_ref();
+        let longer = causes.map(|it| &it.upgrades.longer_conditions);
+        let mut stay = stay.clone();
+        if let (Some(longer), Some(it)) = (longer, stay.condition)
+            && longer.contains(&it)
+        {
+            stay.lasts = stay.lasts.mul_f32(1.33);
+        }
         let unit = &mut self.units[target];
+        if let Some(fighter) = &unit.fighter {
+            stay.lasts = match stay.condition {
+                Some(it) if fighter.shorter_conditions.contains(&it) => stay.lasts.mul_f32(0.8),
+                None if kind == SkillKind::Hex => stay.lasts * (100 - fighter.shorter_hexes) / 100,
+                _ => stay.lasts,
+            };
+        }
         unit.staying.retain(|it| match (stay.condition, kind) {
             // The longer one stays
             (Some(condition), _) => {
@@ -1104,7 +1232,8 @@ impl Unit {
         self.agent.velocity != (0.0, 0.0)
     }
 
-    fn armor(&self, kind: DamageKind) -> i32 {
+    /// `more` is what its insignias and attributes add now.
+    fn armor(&self, kind: DamageKind, more: i32) -> i32 {
         let own = match &self.fighter {
             Some(fighter) => fighter.armor_of(kind),
             None => 3 * self.level() as i32,
@@ -1116,12 +1245,7 @@ impl Unit {
         };
         // One skill can give more than all together
         let most = self.all_given().filter_map(given).max().unwrap_or(0);
-        let is_enchanted = |it: &Staying| it.kind == SkillKind::Enchantment;
-        let own = match &self.fighter {
-            Some(fighter) if self.staying.iter().any(is_enchanted) => own + fighter.enchanted_armor,
-            _ => own,
-        };
-        let armor = own + self.sum(given).min(MOST_ARMOR_FROM_SKILLS.max(most));
+        let armor = own + more + self.sum(given).min(MOST_ARMOR_FROM_SKILLS.max(most));
         // https://wiki.guildwars.com/wiki/Cracked_Armor
         if self.has(Condition::CrackedArmor) && armor > LEAST_CRACKED {
             (armor - 20).max(LEAST_CRACKED)

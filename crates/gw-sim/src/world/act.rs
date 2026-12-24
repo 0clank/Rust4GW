@@ -442,6 +442,8 @@ impl World {
 
     pub(super) fn begin_cast(&mut self, index: usize, slot: usize, target: AgentId) {
         let noticed_at = self.now + NOTICES_WITHIN.mul_f32(self.dice.roll());
+        let halves = self.units[index].skills[slot].skill.halves.0;
+        let is_half = self.happens(halves);
         let unit = &mut self.units[index];
         let cost = unit.cost_of(slot);
         // An attack that has not landed yet is lost
@@ -453,7 +455,7 @@ impl World {
                 .as_ref()
                 .map_or(ATTACK_TIME, |it| it.attack_time)
         } else {
-            unit.activation_of(used)
+            unit.activation_of(used) / if is_half { 2 } else { 1 }
         };
         let cast = Cast {
             slot,
@@ -486,13 +488,20 @@ impl World {
 
     fn finish_cast(&mut self, index: usize, cast: Cast) {
         let now = self.now;
+        let halves = self.units[index].skills[cast.slot].skill.halves.1;
+        let is_half = self.happens(halves);
         let unit = &mut self.units[index];
         unit.stop_cast();
-        let recharge = unit.recharge_of(cast.slot);
+        let recharge = unit.recharge_of(cast.slot) / if is_half { 2 } else { 1 };
         let slot = &mut unit.skills[cast.slot];
         slot.ready_at = now + recharge;
         unit.free_at = now + slot.skill.data.aftercast;
-        let used = slot.skill.clone();
+        let mut used = slot.skill.clone();
+        if let Some((percent, deeds)) = used.sometimes.take()
+            && self.happens(percent)
+        {
+            used.deeds = deeds;
+        }
         let (skill, effect) = (used.data.id, used.effect);
         let fails = used.kind.is_spell()
             && self

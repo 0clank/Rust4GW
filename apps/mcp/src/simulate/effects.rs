@@ -175,6 +175,9 @@ pub fn kind_of(skill_type: &str) -> SkillKind {
         () if is("signet") => SkillKind::Signet,
         () if is("ritual") => SkillKind::Ritual,
         () if is("attack") => SkillKind::Attack,
+        () if is("stance") => SkillKind::Stance,
+        () if is("preparation") => SkillKind::Preparation,
+        () if is("shout") || is("echo") || is("chant") => SkillKind::Shout,
         () => SkillKind::Other,
     }
 }
@@ -655,18 +658,19 @@ fn against(name: &str) -> Option<Against> {
     })
 }
 
-fn damage_kind(name: &str) -> DamageKind {
+pub fn damage_kind(name: &str) -> DamageKind {
     match name {
         "cold" => DamageKind::Cold,
         "earth" => DamageKind::Earth,
         "fire" => DamageKind::Fire,
+        "holy" => DamageKind::Holy,
         "lightning" => DamageKind::Lightning,
         "blunt" | "piercing" | "slashing" => DamageKind::Physical,
         _ => DamageKind::Other,
     }
 }
 
-fn condition(name: &str) -> Option<Condition> {
+pub fn condition(name: &str) -> Option<Condition> {
     Some(match name {
         "Bleeding" => Condition::Bleeding,
         "Blind" => Condition::Blind,

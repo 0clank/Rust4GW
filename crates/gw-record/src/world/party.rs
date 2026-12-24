@@ -6,7 +6,7 @@ use rusqlite::Connection;
 
 use super::db::{self, Sql, all, one, put};
 use super::{Point, SPIRIT_ATTACK, distance};
-use crate::entry::{Place, Playing, Side, What};
+use crate::entry::{Place, Playing, Side, What, Worn};
 
 /// The names of hits that take health.
 const HARMS: [&str; 3] = ["damage", "critical", "armor_ignoring"];
@@ -51,6 +51,7 @@ struct Member {
     /// Since the last hit. They belong to the fight only if it goes on.
     skills: Vec<u32>,
     attacks: u32,
+    worn: Vec<Worn>,
 }
 
 #[derive(Default)]
@@ -190,6 +191,8 @@ impl Party {
                     *self.effects.entry((*skill, seconds)).or_default() += 1;
                 }
             }
+            What::Worn { items } => self.wears(0, items),
+            What::HeroWorn { member, items, .. } => self.wears(*member, items),
             What::Places { all } => self.hears_places(t, all),
             _ => {}
         }
@@ -281,6 +284,14 @@ impl Party {
         }
     }
 
+    fn wears(&mut self, place: usize, items: &[Worn]) {
+        // Which of the weapon sets of the player is in use is not recorded. Armor is in none
+        let is_on = |item: &&Worn| item.sets == 0 || item.sets & 1 == 1;
+        if let Some(member) = self.members.get_mut(&place) {
+            member.worn = items.iter().filter(is_on).cloned().collect();
+        }
+    }
+
     fn hears_places(&mut self, t: u64, places: &[Place]) {
         for place in places {
             let Some(member) = self.member(place.a) else {
@@ -333,6 +344,7 @@ impl Party {
                     .collect(),
                 max_health: most.map(|(health, _)| *health),
                 used: build.skills.iter().map(|(id, it)| (*id, it.0)).collect(),
+                worn: member.worn.clone(),
             }
         });
         let team = team.collect();
@@ -408,6 +420,7 @@ impl Member {
             began: BTreeMap::new(),
             skills: Vec::new(),
             attacks: 0,
+            worn: Vec::new(),
         }
     }
 }
@@ -489,6 +502,36 @@ pub struct SeenBuild {
     pub max_health: Option<u32>,
     /// How often it used each skill in fights.
     pub used: BTreeMap<u32, u32>,
+    /// Armor and what is in its hands. Only from a recording, not from the database.
+    pub worn: Vec<Worn>,
+}
+
+/// An insignia, a rune or a part of a weapon.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Upgrade {
+    /// How the mods of an item show that it has this one. Several can look the same, and then do the same.
+    pub digits: String,
+    pub gives: Vec<GivenByUpgrade>,
+}
+
+/// In the words of the wiki.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct GivenByUpgrade {
+    pub what: String,
+    pub amount: Option<i32>,
+    /// A kind of damage or of creature, or against all.
+    pub against: Option<String>,
+    pub only_if: Option<String>,
+    /// In percent.
+    pub chance: Option<u32>,
+    /// Several of the same do not add up.
+    pub once: bool,
+    /// Where it is not the same on all of them, the amount on each part of the body.
+    pub pieces: BTreeMap<String, i32>,
+    /// What the other fields cannot say.
+    pub text: Option<String>,
+    /// Attributes, conditions or kinds of damage that it is for.
+    pub of: Vec<String>,
 }
 
 /// Something that makes stronger for a while.
@@ -531,6 +574,58 @@ pub(super) fn builds(db: &Connection) -> Sql<Vec<SeenBuild>> {
         build.used = used.into_iter().collect();
     }
     Ok(builds.into_iter().map(|(_, build)| build).collect())
+}
+
+/// All of them, by their names in the original.
+pub(super) fn upgrades(db: &Connection) -> Sql<BTreeMap<String, Upgrade>> {
+    let mut found: BTreeMap<i64, (String, Upgrade)> = BTreeMap::new();
+    for (id, name, digits) in all(db, "SELECT id, mod, digits FROM upgrade", [], |row| {
+        Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+    })? {
+        let gives = Vec::new();
+        found.insert(id, (name, Upgrade { digits, gives }));
+    }
+    let sql = "SELECT upgrade, what, amount, against, only_if, chance, \
+               (SELECT group_concat(of, '|') FROM upgrade_effect_of WHERE effect = upgrade_effect.id), \
+               once, text, id \
+               FROM upgrade_effect ORDER BY upgrade, place";
+    let effects = all(db, sql, [], |row| {
+        let of: Option<String> = row.get(6)?;
+        let of = of.iter().flat_map(|of| of.split('|')).map(str::to_owned);
+        let given = GivenByUpgrade {
+            what: row.get(1)?,
+            amount: row.get(2)?,
+            against: row.get(3)?,
+            only_if: row.get(4)?,
+            chance: row.get(5)?,
+            of: of.collect(),
+            once: row.get(7)?,
+            text: row.get(8)?,
+            pieces: BTreeMap::new(),
+        };
+        Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(9)?, given))
+    })?;
+    let sql = "SELECT effect, body_part, amount FROM upgrade_effect_piece";
+    let mut pieces: BTreeMap<i64, BTreeMap<String, i32>> = BTreeMap::new();
+    for (effect, part, amount) in all(db, sql, [], |row| {
+        Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+    })? {
+        pieces.entry(effect).or_default().insert(part, amount);
+    }
+    for (id, effect, mut given) in effects {
+        given.pieces = pieces.remove(&effect).unwrap_or_default();
+        if let Some((_, upgrade)) = found.get_mut(&id) {
+            upgrade.gives.push(given);
+        }
+    }
+    Ok(found.into_values().collect())
+}
+
+/// How often a hit strikes each part of the body, in percent.
+pub(super) fn hit_percents(db: &Connection) -> Sql<BTreeMap<String, f32>> {
+    let sql = "SELECT name, hit_percent FROM body_part";
+    let found = all(db, sql, [], |row| Ok((row.get(0)?, row.get(1)?)))?;
+    Ok(found.into_iter().collect())
 }
 
 pub(super) fn consumables(db: &Connection) -> Sql<Vec<Consumable>> {
