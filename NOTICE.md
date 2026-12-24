@@ -5,7 +5,8 @@ The program is derived from [BotsHub](https://github.com/0clank/BotsHub), Apache
 ## Guild Wars Wiki
 
 What `world/world.db` says about levels, foes, areas, skills and gear, in the tables without `seen`, is from the
-[Guild Wars Wiki](https://wiki.guildwars.com). Foes, areas and skills name their page.
+[Guild Wars Wiki](https://wiki.guildwars.com). Foes, areas, skills and NPCs (`wiki_npc`) name their page. Only facts were taken, none
+of its texts, which are under the GNU Free Documentation License.
 
 ## Py4GW_Reforged_Native
 

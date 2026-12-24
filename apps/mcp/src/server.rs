@@ -156,7 +156,7 @@ struct WorldFacts {
     map: Option<String>,
     /// Part of the name of a foe, or its model. Shows all its numbers and skills. With map, only those from there.
     foe: Option<String>,
-    /// Part of the name of an NPC or of something it sells, or its model. Shows where it is, its dialogs with their numbers, and what it sells for which price. With map, only those from there.
+    /// Part of the name of an NPC, of what it does, of something it sells or of one of its quests, or its model. Shows where it is, its dialogs with their numbers, what it sells for which price, and what the wiki says about it, also for those that nobody has recorded. With map, only those from there.
     npc: Option<String>,
     /// Part of the name of armor, a weapon, a mod, a rune, an insignia or a profession. Shows what it gives, and nothing else.
     gear: Option<String>,
