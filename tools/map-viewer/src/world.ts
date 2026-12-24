@@ -2,7 +2,7 @@
 
 import initSqlJs, { type Database, type SqlValue } from "sql.js";
 import wasm from "sql.js/dist/sql-wasm.wasm?url";
-import type { Piece } from "./ground";
+import { middle, type Piece } from "./ground";
 import { isNear, unreachable } from "./reach";
 import type { Heights } from "./relief";
 
@@ -13,6 +13,13 @@ export interface Point {
 
 export interface Exit extends Point {
   number: number;
+  /** It stands in ground that cannot be reached */
+  beyond: boolean;
+}
+
+/** A level of the ground that was closed at some time. */
+export interface Door extends Point {
+  plane: number;
   /** It stands in ground that cannot be reached */
   beyond: boolean;
 }
@@ -34,6 +41,8 @@ export interface Npc extends Point {
 /** Something a shop has. */
 export interface Ware {
   name: string | null;
+  /** Which rune, insignia or color it is, because the game calls many of them the same */
+  exactly: string | null;
   model: number;
   /** As the game has it, such as 27 for a sword */
   kind: number;
@@ -90,6 +99,7 @@ export interface GameMap {
   /** Of the pieces. Empty if they were not recorded */
   heights: Map<number, Heights>;
   exits: Exit[];
+  doors: Door[];
   npcs: Npc[];
   groups: Group[];
   notes: Note[];
@@ -187,7 +197,19 @@ export class World {
     const from = [...map.npcs, ...map.groups.flatMap((group) => group.foes)];
     const beyond = unreachable(map.pieces, map.links, map.exits, from);
     const near = [...map.pieces].filter(([place]) => !beyond.has(place)).map(([, piece]) => piece);
-    return { ...map, beyond, exits: map.exits.map((exit) => ({ ...exit, beyond: beyond.size > 0 && !isNear(near, exit) })) };
+    const doors = this.doors(id, map.pieces, beyond);
+    return { ...map, beyond, doors, exits: map.exits.map((exit) => ({ ...exit, beyond: beyond.size > 0 && !isNear(near, exit) })) };
+  }
+
+  private doors(map: number, pieces: Map<number, Piece>, beyond: Set<number>): Door[] {
+    // A database from before there were doors
+    if (this.rows("SELECT 1 FROM sqlite_master WHERE name = 'door'").length === 0) return [];
+    return this.rows("SELECT plane FROM door WHERE map = ? ORDER BY plane", map).flatMap((r) => {
+      const plane = Number(r.plane);
+      const of = [...pieces].filter(([, piece]) => piece.plane === plane);
+      const at = middle(of.map(([, piece]) => piece));
+      return at ? [{ ...at, plane, beyond: of.every(([place]) => beyond.has(place)) }] : [];
+    });
   }
 
   private heights(map: number): Map<number, Heights> {
@@ -202,8 +224,14 @@ export class World {
   }
 
   private npcs(map: number): Npc[] {
+    // A database from before they were told apart
+    const isNamed = this.rows("SELECT 1 FROM sqlite_master WHERE name = 'ware_exactly'").length > 0;
     const wares = Map.groupBy(
-      this.rows("SELECT w.* FROM npc_ware w JOIN npc n ON n.id = w.npc WHERE n.map = ? ORDER BY w.npc, w.place", map),
+      this.rows(
+        `SELECT w.*, ${isNamed ? "(SELECT exactly FROM ware_exactly e WHERE e.npc = w.npc AND e.place = w.place)" : "NULL"} AS exactly
+         FROM npc_ware w JOIN npc n ON n.id = w.npc WHERE n.map = ? ORDER BY w.npc, w.place`,
+        map,
+      ),
       (r) => Number(r.npc),
     );
     return this.rows(
@@ -225,6 +253,7 @@ export class World {
         const [least, most] = [number(w.least_price), number(w.most_price)];
         return {
           name: text(w.name),
+          exactly: text(w.exactly),
           model: Number(w.model),
           kind: Number(w.kind),
           pieces: Number(w.pieces),

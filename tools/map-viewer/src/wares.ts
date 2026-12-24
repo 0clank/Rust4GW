@@ -18,7 +18,10 @@ export interface List {
   note: string;
 }
 
-const nameOf = (ware: Ware) => ware.name ?? `${KINDS[ware.kind] ?? "Item"} without a name (model ${ware.model})`;
+function nameOf({ name, exactly, kind, model }: Ware): string {
+  const known = name ?? `${KINDS[kind] ?? "Item"} without a name (model ${model})`;
+  return exactly ? `${known}: ${exactly}` : known;
+}
 
 function priceOf({ price, pieces }: Ware): string {
   if (!price) return "";

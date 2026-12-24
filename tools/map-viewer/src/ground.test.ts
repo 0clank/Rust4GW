@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { planesAt, walls, type Piece } from "./ground";
+import { middle, planesAt, walls, type Piece } from "./ground";
 
 const box = (left: number, right: number, bottom: number, top: number, plane = 0): Piece => ({
   plane, top, bottom, topLeft: left, topRight: right, bottomLeft: left, bottomRight: right,
@@ -35,4 +35,9 @@ test("a point has all levels that are over each other, and none beside slanted w
   const pieces = [box(0, 100, 0, 50, 2), slanted];
   expect(planesAt(pieces, 80, 25)).toEqual([0, 2]);
   expect(planesAt(pieces, 40, 90)).toEqual([]);
+});
+
+test("the middle of a few pieces lies where most of the ground is", () => {
+  expect(middle([box(0, 300, 0, 100), box(300, 400, 0, 100)])).toEqual({ x: 200, y: 50 });
+  expect(middle([])).toBeUndefined();
 });

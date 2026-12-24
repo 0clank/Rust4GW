@@ -6,10 +6,11 @@ import { Relief } from "./relief";
 import { Scene } from "./scene";
 import type { Foe, GameMap, Group, Point } from "./world";
 
-export type Layer = "exits" | "npcs" | "foesHard" | "foesNormal" | "patrols" | "notes" | "beyond";
+export type Layer = "exits" | "doors" | "npcs" | "foesHard" | "foesNormal" | "patrols" | "notes" | "beyond";
 
 export const COLORS = {
   exits: "#d99a00",
+  doors: "#8a4b16",
   npcs: "#00796b",
   foes: "#c22f3d",
   notes: "#7b3fa0",
@@ -29,6 +30,7 @@ export const edgeWidth = (zoom: number) => Math.min(8, Math.max(2, zoom * 60));
 /** What can be pointed at or chosen. `at` is where it stands on the map. */
 export type Place =
   | { kind: "exit"; at: GameMap["exits"][number] }
+  | { kind: "door"; at: GameMap["doors"][number] }
   | { kind: "npc"; at: GameMap["npcs"][number] }
   | { kind: "foe"; at: Foe }
   | { kind: "note"; at: GameMap["notes"][number] }
@@ -60,7 +62,7 @@ interface Drawing {
 }
 
 export class View {
-  readonly shown = new Set<Layer>(["exits", "npcs", "foesHard", "foesNormal", "patrols", "notes", "beyond"]);
+  readonly shown = new Set<Layer>(["exits", "doors", "npcs", "foesHard", "foesNormal", "patrols", "notes", "beyond"]);
   chosen: Place | undefined;
 
   private readonly pen: CanvasRenderingContext2D;
@@ -300,6 +302,7 @@ export class View {
       ...on("notes", map.notes).map((at) => ({ kind: "note", at }) as const),
       ...this.groups().flatMap((g) => g.foes).map((at) => ({ kind: "foe", at }) as const),
       ...on("npcs", map.npcs).map((at) => ({ kind: "npc", at }) as const),
+      ...on("doors", map.doors.filter((door) => !door.beyond || this.shown.has("beyond"))).map((at) => ({ kind: "door", at }) as const),
       ...on("exits", this.exits()).map((at) => ({ kind: "exit", at }) as const),
     ];
   }
@@ -400,6 +403,16 @@ export class View {
       pen.fill();
       pen.stroke();
       this.letters(String(place.at.number), half, "#1d1600");
+    } else if (place.kind === "door") {
+      const half = Math.max(9, size);
+      pen.fillStyle = COLORS.doors;
+      pen.roundRect(-half * 0.7, -half, half * 1.4, 2 * half, [half * 0.7, half * 0.7, 0, 0]);
+      pen.fill();
+      pen.stroke();
+      pen.fillStyle = "#fff";
+      pen.beginPath();
+      pen.arc(half * 0.3, half * 0.15, half * 0.16, 0, 2 * Math.PI);
+      pen.fill();
     } else if (place.kind === "note") {
       const half = Math.max(6, size);
       pen.fillStyle = COLORS.notes;
@@ -476,6 +489,7 @@ export class View {
     const wanted: { text: string; at: Point; gap: number; of: Point[]; owner: Point }[] = [];
     const add = (text: string, at: Point) => wanted.push({ text, at, gap, of: [at], owner: at });
     for (const place of marks) if (place.kind === "exit") add(`Exit ${place.at.number}`, place.at);
+    for (const place of marks) if (place.kind === "door") add("Door", place.at);
     for (const group of together) {
       const of = group.foes.length > 0 ? group.foes : [group];
       wanted.push({ text: groupName(group), at: highest(of), gap: gap + 6, of, owner: group });
