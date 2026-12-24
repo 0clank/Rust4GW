@@ -223,13 +223,14 @@ way that is planned.
 {"do": "sweep", "hunt": false, "chests": false}
 ```
 
-The bot finds its way on the walkable ground of the map. It goes to the nearest ground that it has not seen until nothing is left.
+The bot finds its way on the walkable ground of the map. It plans a short way
+through all ground that it has not seen, and plans again after each fight, until nothing is left.
 
 - `hunt: true` (default): foes that the compass shows are gone to first. Only in explorable areas. In hard mode it is done as soon
-  as the area is vanquished, and searches the map up to three times for the foes that are left. After that it fails.
+  as the area is vanquished. If foes are left once everything was seen, it goes near to all ground, because some appear only when
+  somebody comes, and searches the map up to three times. After that it fails.
   In normal mode the game does not count foes, so it is done once the whole map was seen.
-- `whole_map: true`: goes near enough to all ground for foes that appear only when somebody comes, and does not end before that, also
-  if the game says that no foe is left. Takes longer, up to five hours. Without `hunt` it changes nothing.
+- `whole_map: true`: goes near to all ground from the beginning, and does not end before that, also after the last foe. Takes longer, up to five hours. Without `hunt` it changes nothing.
 - `hunt: false`: only foes that come close are fought, and the map is walked through more thoroughly. Also in towns.
 - The keys of `fight` count here too, such as `chests` and `loot`.
 - Ground that cannot be reached is tried again twice and then left. That is no failure.
