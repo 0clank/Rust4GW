@@ -6,6 +6,7 @@ mod bots;
 mod builds;
 mod runs;
 mod server;
+mod way;
 
 use std::fs::{self, File};
 use std::io::BufWriter;
@@ -25,6 +26,8 @@ mcp record [CLIENT] [--minutes N]
 mcp skills [CLIENT]
 mcp world [RECORDING... | --all | --again] [--save] [FOLDER]
 mcp ground GW_DAT [--save] [FOLDER]
+mcp way FROM TO
+mcp arrivals GW_DAT MAP
 mcp facts [--map MAP] [--foe FOE] [--hard | --normal] [FOLDER]
 mcp facts --npc NAME [--map MAP]
 mcp facts --gear NAME
@@ -43,6 +46,10 @@ mcp sql TEXT [--change] [FOLDER]
   ground       reads the ground and the heights of all maps from the file Gw.dat of the game, and shows how it fits to what was
                recorded. With --save it writes them to world/ground.db, with the places of the maps. Recorded
                ground stays. For the first time, and after the game has changed. FOLDER as above
+  way          shows the exits to go through on foot from one map to another. FROM and TO are numbers of maps, or names such as
+               LIONS_ARCH or \"Bukdek Byway\". The game is not needed
+  arrivals     shows the points at which the player can come into a map, from the file Gw.dat of the game. Nothing is saved.
+               Not while the game runs, which keeps the file for itself
   facts        shows only what is asked for from the database: a map or a foe, by a part of the name or by the number.
                Without any of them, an overview. With --npc, NPCs with this name, or who sell something with it. With --gear, what armor, a weapon, a mod, a rune or an insignia gives.
                With --skill, what a skill does. With --against, the skills that are strong against something, such as fire or burning.
@@ -60,6 +67,9 @@ enum Task {
     World(PathBuf, Which, bool),
     /// From this file, and whether it is saved.
     Ground(PathBuf, PathBuf, bool),
+    Way(String, String),
+    /// From this file.
+    Arrivals(PathBuf, String),
     Facts(PathBuf, Question),
     /// Whether it may change something.
     Sql(PathBuf, String, bool),
@@ -87,6 +97,14 @@ fn task(mut arguments: impl Iterator<Item = String>) -> Option<Task> {
     }
     if name == "ground" {
         return ground_task(arguments);
+    }
+    if name == "way" || name == "arrivals" {
+        let (first, second) = (arguments.next()?, arguments.next()?);
+        let task = match name.as_str() {
+            "way" => Task::Way(first, second),
+            _ => Task::Arrivals(first.into(), second),
+        };
+        return arguments.next().is_none().then_some(task);
     }
     if name == "facts" {
         return facts_task(arguments);
@@ -193,6 +211,13 @@ fn main() -> ExitCode {
             .map(|text| println!("{text}"))
             .map_err(Error::Failed),
         Task::Ground(folder, archive, is_saved) => landscape::load(&folder, &archive, is_saved)
+            .map(|text| print!("{text}"))
+            .map_err(Error::Failed),
+        Task::Way(from, to) => way::describe(&from, &to)
+            .map(|text| print!("{text}"))
+            .map_err(Error::Failed),
+        Task::Arrivals(archive, map) => way::map(&map)
+            .and_then(|map| landscape::arrivals(&archive, map))
             .map(|text| print!("{text}"))
             .map_err(Error::Failed),
         Task::Sql(folder, text, is_change) => world::sql(&folder, &text, is_change)

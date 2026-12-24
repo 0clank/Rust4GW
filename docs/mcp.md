@@ -31,6 +31,12 @@ The folder holds `bots`, `data` and `logs`. Save the skills and record runs in t
 
 No answer is longer than 12,000 letters, about 3000 tokens.
 
+## Commands about maps
+
+`mcp way FROM TO` shows the exits from one map to another, the same way that `walk_to` of a bot plans. `mcp arrivals GW_DAT MAP`
+shows the points at which the player can come into a map, from the `Gw.dat` on this PC. It saves nothing, and does not work while
+the game runs, because the game keeps the file for itself.
+
 ## What to know
 
 - A script in `bots/ai` cannot import files next to the original, such as `realm.py`. **It can do anything on the computer that the
