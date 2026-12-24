@@ -595,6 +595,12 @@ class _Travel:
         to another map before it was near the exit."""
 
     @staticmethod
+    def walk_to(map: _MapName) -> int:
+        """Walks to another map, through all that lie between, and gives the ID of the last one: during a festival it can be
+        another one than that of the usual town. Fights, picks up items and opens chests on the way. Raises Error if no way on
+        foot is known or open, or if the party was sent away on the way."""
+
+    @staticmethod
     def exit_to(at: _Point, map: _MapName) -> None:
         """Walks straight through an exit into another map. The player should be close to it already."""
 
