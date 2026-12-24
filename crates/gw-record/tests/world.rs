@@ -1249,6 +1249,121 @@ fn each_animal_is_stored_once_and_not_as_a_foe() {
     );
 }
 
+/// A player and a hero with one skill each, and a foe that both can hit.
+const PARTY: &str = r#"{"t":0,"is":"map","id":239,"name":"Wajjun Bazaar","explorable":true,"since":500}
+{"t":0,"is":"party","hard_mode":true,"members":[{"member":0,"agent":1,"hero":null,"professions":["ritualist"],"attributes":{"Channeling Magic":12},"with_runes":{"Channeling Magic":16},"skills":[1253],"skill_names":["Bloodsong"]},{"member":1,"agent":2,"hero":"A Hero","professions":["mesmer","monk"],"attributes":{},"with_runes":{},"skills":[39],"skill_names":["Energy Surge"]}]}
+{"t":0,"is":"seen","agent":1,"side":"me","model":3,"level":20,"profession":"ritualist","boss":false}
+{"t":0,"is":"seen","agent":2,"side":"hero","model":4,"level":20,"profession":"mesmer","boss":false}
+{"t":0,"is":"seen","agent":5,"side":"spirit","model":4278,"level":15,"profession":null,"boss":false}
+{"t":0,"is":"seen","agent":9,"side":"foe","model":3965,"level":22,"profession":"necromancer","boss":false}
+"#;
+
+fn casts(t: u64, agent: u32, skill: u32, name: &str) -> String {
+    format!(r#"{{"t":{t},"is":"casts","agent":{agent},"skill":{skill},"name":"{name}"}}"#) + "\n"
+}
+
+fn hit(t: u64, agent: u32, by: u32, name: &str, part: f32) -> String {
+    format!(
+        r#"{{"t":{t},"is":"hit","agent":{agent},"by":{by},"name":"{name}","id":16,"part":{part:.2},"ago":0}}"#
+    ) + "\n"
+}
+
+#[test]
+fn the_uses_of_a_skill_are_counted_for_the_time_of_the_fights() {
+    let home = Home::new("party-skills");
+    let lines = PARTY.to_owned()
+        + r#"{"t":500,"is":"places","all":[{"a":1,"x":0,"y":0,"hp":100,"en":100},{"a":2,"x":0,"y":120,"hp":100,"en":85}]}"#
+        + "\n"
+        // Before the fight, which begins at 2 s and goes on until 12 s
+        + &casts(1000, 1, 1253, "Bloodsong")
+        + &hit(2000, 9, 1, "damage", -0.1)
+        + r#"{"t":2500,"is":"places","all":[{"a":2,"x":0,"y":120,"hp":100,"en":85}]}"#
+        + "\n"
+        + &casts(3000, 2, 39, "Energy Surge")
+        // The end of the same use
+        + r#"{"t":5000,"is":"recharges","agent":2,"member":1,"slot":0,"skill":39,"name":"Energy Surge"}"#
+        + "\n"
+        + &casts(5500, 5, 1254, "Bloodsong (attack)")
+        + &hit(6000, 1, 9, "damage", -0.1)
+        + &casts(7000, 2, 39, "Energy Surge")
+        + &hit(12000, 9, 5, "armor_ignoring", -0.1)
+        // Neither a heal nor what follows a long pause makes the fight longer
+        + &hit(15000, 9, 1, "armor_ignoring", 0.2)
+        + &casts(16000, 2, 39, "Energy Surge")
+        + &hit(30000, 9, 1, "damage", -0.1);
+    assert_eq!(home.add(1, &lines).parties, 1);
+    let skills = || {
+        home.sql("SELECT is_hero, profession, secondary, name, in_fights, outside, fight_seconds FROM seen_build JOIN seen_build_skill ON build = seen_build.id JOIN game_skill ON game_skill.id = game_skill ORDER BY is_hero")
+    };
+    let known = skills();
+    assert!(
+        known.ends_with(
+            "\n0\tritualist\t\tBloodsong\t0\t1\t10\n1\tmesmer\tmonk\tEnergy Surge\t2\t1\t10"
+        ),
+        "{known}"
+    );
+    let values = home.sql("SELECT measure, value, count FROM seen_build_value JOIN seen_build ON id = build WHERE is_hero ORDER BY measure");
+    assert!(
+        values.ends_with("\nenergy\t80\t3\nfrom_player\t100\t1"),
+        "{values}"
+    );
+    let spirit = home.sql("SELECT model, level, attack, attacks, fight_seconds FROM seen_spirit");
+    assert!(spirit.ends_with("\n4278\t15\t1254\t1\t10"), "{spirit}");
+
+    // The same recording never counts twice, also when all are read again
+    assert_eq!(home.add(1, &lines).parties, 0);
+    world::add_again(&home.0, true).unwrap();
+    assert_eq!(skills(), known);
+    // Another visit adds to the same build
+    home.add(2, &lines);
+    assert!(skills().ends_with("Energy Surge\t4\t2\t20"), "{}", skills());
+    assert!(!home.sql("SELECT * FROM seen_build").contains("A Hero"));
+}
+
+#[test]
+fn speeds_and_ranks_are_kept_with_what_changes_them() {
+    let home = Home::new("party-speed");
+    let effect = |t: u64, skill: u32, name: &str, on: bool, lasts: u64| {
+        format!(
+            r#"{{"t":{t},"is":"effect","member":0,"skill":{skill},"name":"{name}","on":{on},"lasts":{lasts}}}"#
+        ) + "\n"
+    };
+    let walks = |t: u64, speed: u32| {
+        format!(r#"{{"t":{t},"is":"places","all":[{{"a":1,"x":{t},"y":0,"hp":100,"v":{speed}}}]}}"#)
+            + "\n"
+    };
+    let party = PARTY.lines().nth(1).unwrap();
+    let stronger = party.replace(r#""Channeling Magic":16"#, r#""Channeling Magic":19"#);
+    let lines = PARTY.to_owned()
+        + &walks(1000, 288)
+        + &effect(2000, 1945, "Birthday Cupcake (skill)", true, 600_000)
+        // It has no influence on the speed
+        + &effect(2000, 2604, "Candy Corn (skill)", true, 600_000)
+        // An end that is none
+        + &effect(2000, 1249, "Displacement", true, 10_000_000)
+        + &walks(3000, 360)
+        + &walks(4000, 0)
+        + &effect(5000, 1945, "Birthday Cupcake (skill)", false, 0)
+        + &walks(6000, 288)
+        + &stronger
+        + "\n"
+        + &hit(7000, 9, 1, "damage", -0.1)
+        + &hit(8000, 9, 1, "damage", -0.1);
+    home.add(1, &lines);
+    let speeds = home.sql("SELECT effects, speed, count FROM seen_party_speed ORDER BY speed");
+    assert!(
+        speeds.ends_with("\n\t288\t2\nBirthday Cupcake (skill)\t360\t1"),
+        "{speeds}"
+    );
+    let effects = home.sql("SELECT game_skill, seconds, begun FROM seen_party_effect ORDER BY 1");
+    assert!(
+        effects.ends_with("begun\n1945\t600\t1\n2604\t600\t1"),
+        "{effects}"
+    );
+    let ranks = home.sql("SELECT attribute, lowest, highest FROM seen_build_rank");
+    assert!(ranks.ends_with("\nChanneling Magic\t16\t19"), "{ranks}");
+}
+
 #[test]
 fn the_first_ground_of_a_map_stays() {
     let home = Home::new("ground");
@@ -1339,7 +1454,7 @@ fn heights_are_kept_when_an_older_file_has_none() {
     write(400, "");
     home.add(1, ARRIVED);
     let db = rusqlite::Connection::open(home.0.join("world/world.db")).unwrap();
-    db.execute_batch("DROP TABLE foe_guess; ALTER TABLE seen_foe DROP COLUMN is_guess; DROP VIEW late_foe; ALTER TABLE spawn DROP COLUMN player_x; ALTER TABLE spawn DROP COLUMN player_y; DROP VIEW animal_on_map; DROP TABLE seen_animal; DROP TABLE animal_visit; DROP TABLE area_animal; DROP TABLE animal; DROP TABLE ground_height; DROP TABLE door; DROP VIEW ware_exactly; DROP TABLE dye; ALTER TABLE upgrade DROP COLUMN digits; DROP TABLE boss_spawn_when; DROP TABLE boss_spawn_point; DROP TABLE boss_spawn; DROP TABLE boss; CREATE TABLE boss_place (id INTEGER); PRAGMA user_version = 2")
+    db.execute_batch("DROP TABLE seen_build_skill; DROP TABLE seen_build_rank; DROP TABLE seen_build_value; DROP TABLE seen_build; DROP TABLE seen_party_speed; DROP TABLE seen_party_effect; DROP TABLE seen_spirit; DROP TABLE party_visit; DROP TABLE foe_rank; DROP TABLE consumable_effect; DROP TABLE consumable; DELETE FROM measure WHERE name IN ('energy', 'from_player'); DELETE FROM rule WHERE name IN ('move_speed', 'fastest_move_percent'); DROP TABLE foe_guess; ALTER TABLE seen_foe DROP COLUMN is_guess; DROP VIEW late_foe; ALTER TABLE spawn DROP COLUMN player_x; ALTER TABLE spawn DROP COLUMN player_y; DROP VIEW animal_on_map; DROP TABLE seen_animal; DROP TABLE animal_visit; DROP TABLE area_animal; DROP TABLE animal; DROP TABLE ground_height; DROP TABLE door; DROP VIEW ware_exactly; DROP TABLE dye; ALTER TABLE upgrade DROP COLUMN digits; DROP TABLE boss_spawn_when; DROP TABLE boss_spawn_point; DROP TABLE boss_spawn; DROP TABLE boss; CREATE TABLE boss_place (id INTEGER); PRAGMA user_version = 2")
         .unwrap();
     drop(db);
 

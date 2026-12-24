@@ -9,6 +9,7 @@ use rusqlite::{Connection, Params};
 use super::animals::Animals;
 use super::db::{self, Sql, all, put};
 use super::distance;
+use super::party::Party;
 use crate::entry::{Side, Ware as Seen, What};
 
 /// NPCs of one kind this close together, in different runs, are the same one.
@@ -93,6 +94,7 @@ pub(super) struct Met {
     /// All levels of the ground that were closed at some time.
     pub doors: BTreeSet<u32>,
     pub animals: Animals,
+    pub party: Party,
     npcs: BTreeMap<u32, Person>,
     gone: Vec<Person>,
     /// By the number of the item.
@@ -117,6 +119,7 @@ impl Met {
             visit,
             doors: BTreeSet::new(),
             animals: Animals::default(),
+            party: Party::default(),
             npcs: BTreeMap::new(),
             gone: Vec::new(),
             prices: BTreeMap::new(),
@@ -124,8 +127,9 @@ impl Met {
         }
     }
 
-    pub fn hears(&mut self, what: &What) {
+    pub fn hears(&mut self, t: u64, what: &What) {
         self.animals.hears(what);
+        self.party.hears(t, what);
         match what {
             What::Seen {
                 agent,
