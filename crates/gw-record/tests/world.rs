@@ -1063,6 +1063,28 @@ fn another_foe_with_the_number_of_a_dead_one_is_a_foe_too() {
     assert_eq!(home.foes()[0].stats[0].seen, 2);
 }
 
+/// From the vanquish of Jaya Bluffs: these two fight each other, and the game shows them as foes.
+#[test]
+fn an_npc_that_fights_for_a_quest_is_no_foe() {
+    let home = Home::new("quest").with_our_database();
+    let name = |agent, name| {
+        format!("{{\"t\":2000,\"is\":\"name\",\"agent\":{agent},\"name\":\"{name}\"}}\n")
+    };
+    let lines = ARRIVED.to_owned()
+        + &foe(1000, 8, 3109, r#""x":1000,"y":0"#)
+        + &name(8, "Gull Hookbeak")
+        // Both a foe and an NPC of the wiki
+        + &foe(1000, 9, 3110, r#""x":1100,"y":0"#)
+        + &name(9, "Am Fah Assassin");
+    home.add(1, &lines);
+    let models: Vec<_> = home.foes().iter().map(|kind| kind.model).collect();
+    assert_eq!(models, [3110]);
+    assert!(
+        home.sql("SELECT SUM(count) FROM spawn_kind")
+            .ends_with("\n1")
+    );
+}
+
 /// From the vanquish of Minister Cho's Estate: the game told this one as a foe.
 #[test]
 fn a_spirit_that_the_game_shows_as_a_foe_is_none() {

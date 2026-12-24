@@ -725,7 +725,26 @@ impl World {
         Ok(())
     }
 
-    fn add(&mut self, stay: Stay, added: &mut Added) -> Answer<()> {
+    /// NPCs that fight for a while, such as two who fight each other for a quest: the wiki knows them only as NPCs. The game
+    /// does not need them for a vanquish.
+    fn leave_out_npcs(&self, stay: &mut Stay) -> Answer<()> {
+        let sql = "SELECT EXISTS (SELECT 1 FROM wiki_npc WHERE name = ?1) AND NOT EXISTS (SELECT 1 FROM foe WHERE name = ?1)";
+        let mut npcs = BTreeSet::new();
+        for (model, kind) in &stay.kinds {
+            let Some(name) = kind.name.as_ref().filter(|_| !kind.is_guess) else {
+                continue;
+            };
+            if db::one::<bool>(&self.db, sql, [name]).said()? == Some(true) {
+                npcs.insert(*model);
+            }
+        }
+        stay.kinds.retain(|model, _| !npcs.contains(model));
+        stay.spawns.retain(|foe| !npcs.contains(&foe.first.model));
+        Ok(())
+    }
+
+    fn add(&mut self, mut stay: Stay, added: &mut Added) -> Answer<()> {
+        self.leave_out_npcs(&mut stay)?;
         self.take_ground(stay.map, stay.name.as_deref(), stay.ground.as_ref())?;
         let name = stay.name.as_deref();
         if !self.logs.contains_key(&stay.map) {
