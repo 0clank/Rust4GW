@@ -33,7 +33,8 @@ and the bosses with an elite skill:
 - A brown door is ground that a recording had as closed. It can be open at another time.
 - Dark red ground is out of reach: the game keeps ground behind the exits that one cannot get to on this map. It is worked
   out from where NPCs and foes stand, and can be hidden under "Ground out of reach".
-  Where nobody is recorded, it is worked out from the known exits of the map (`src/portals.json`). If these do not tell which
+  Pieces of ground that lie on both sides of a portal are split there (`src/portal.ts`).
+  Where nobody is recorded, it is worked out from the known exits (`src/portals.json`) and bosses of the map. If these do not tell which
   side is the right one, as in missions, only ground behind an exit is red.
 - Blue ground is a level above or below the main one, such as a bridge.
 

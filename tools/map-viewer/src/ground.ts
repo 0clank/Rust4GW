@@ -21,7 +21,7 @@ export interface Line {
 /** So far apart two sides can lie and still be the same one: corners are rounded to whole numbers. */
 const SAME_SIDE = 8;
 
-function sides(p: Piece): Line[] {
+export function sides(p: Piece): Line[] {
   const line = (x1: number, y1: number, x2: number, y2: number) => ({ plane: p.plane, x1, y1, x2, y2 });
   return [
     line(p.topLeft, p.top, p.topRight, p.top),
@@ -32,7 +32,7 @@ function sides(p: Piece): Line[] {
 }
 
 /** The part of `a` that `b` lies on, from 0 to 1 along `a`. */
-function shared(a: Line, b: Line): [number, number] | undefined {
+export function shared(a: Line, b: Line): [number, number] | undefined {
   const dx = a.x2 - a.x1;
   const dy = a.y2 - a.y1;
   const length = Math.hypot(dx, dy);
