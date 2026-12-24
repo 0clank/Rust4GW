@@ -494,3 +494,25 @@ fn a_connection_that_hangs_is_no_obstacle() {
     assert!(!play.has_message("Stuck at"));
     assert!(!play.has_message("does not get on"));
 }
+
+#[test]
+fn a_foe_to_which_no_way_led_is_fought_when_it_comes() {
+    // The player cannot take a step
+    let map = area().foe(foe(SECOND).notices(0.0));
+    let sim = scenario(map)
+        .player(fighter())
+        .at(ms(0), |world| {
+            world.lose_next_of(u32::MAX, |c| matches!(c, Command::Move(_)));
+        })
+        .at(ms(60_000), |world| {
+            let foe = world.foes()[0].id;
+            world.put(foe, at(2_100.0, 1_500.0));
+        })
+        .start();
+    let play = Play::new();
+    let ended = sweep(&play, &sim, Sweep::HUNT);
+    assert_eq!(ended, Ok(Ended::Done));
+    assert!(play.has_message("could not reach it"));
+    let died = when(&sim, |what| matches!(what, Happened::Died(_))).unwrap();
+    assert!(died < ms(66_000), "{died:?}");
+}

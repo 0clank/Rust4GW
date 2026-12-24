@@ -63,8 +63,12 @@ pub struct Walker {
     ground: WalkMap,
     mark: WalkableMark,
     map: MapState,
-    /// Foes that a fight did not kill in time, and where they were. They start no more fights.
+    /// Foes to which no way led, and where they were. They are not gone to, but fought when they are near.
     given_up: HashMap<AgentId, Position>,
+    /// Foes that a fight did not kill in time, and where they were. They start no more fights.
+    unkilled: HashMap<AgentId, Position>,
+    /// How often in a row the player got stuck on the way to a foe.
+    stuck_on: HashMap<AgentId, u32>,
     /// How often the player went nearer to a foe that it did not get at.
     went_near: HashMap<AgentId, usize>,
     /// The dead of the party that nobody revived in time.
@@ -158,6 +162,8 @@ impl Walker {
             mark,
             map: session.map()?,
             given_up: HashMap::new(),
+            unkilled: HashMap::new(),
+            stuck_on: HashMap::new(),
             went_near: HashMap::new(),
             left_dead: HashSet::new(),
             fights: FIGHT,
@@ -424,7 +430,7 @@ impl Walker {
         // Another map would be the reason why it cannot be read, and its ground is of no use here
         watch.check_map()?;
         (self.ground, self.mark) = read?;
-        self.given_up.clear();
+        self.forget_foes();
         Ok(())
     }
 
@@ -607,6 +613,18 @@ impl Walker {
         Ok(has_tried)
     }
 
+    fn forget_foes(&mut self) {
+        self.given_up.clear();
+        self.unkilled.clear();
+        self.stuck_on.clear();
+        self.went_near.clear();
+    }
+
+    /// Whether the player does not go to a foe any more.
+    fn is_given_up(&self, foe: &Agent) -> bool {
+        self.given_up.contains_key(&foe.id) || self.unkilled.contains_key(&foe.id)
+    }
+
     /// Whether there are foes worth a fight: not given up, and where the player can walk to.
     // AutoSweep.au3: AutoSweepFoesInFightRange and AutoSweepFightFilter
     fn has_foes(&self, view: &View, search: Option<&Search>) -> bool {
@@ -616,7 +634,7 @@ impl Walker {
         }
         let me = &view.me;
         foes_around(&view.agents, me, self.fights.range, None).any(|foe| {
-            if self.given_up.contains_key(&foe.id) {
+            if self.unkilled.contains_key(&foe.id) {
                 return false;
             }
             let is_close = foe.plane == me.plane && foe.distance_to(me) < CLOSE;
@@ -673,7 +691,7 @@ impl Walker {
                         "Giving up foe {} (model {}): could not kill it",
                         foe.id, foe.model.0
                     ));
-                    self.given_up.insert(foe.id, foe.position);
+                    self.unkilled.insert(foe.id, foe.position);
                 }
             }
             Ok(_) => {}
