@@ -22,6 +22,12 @@ const TOO_LATE: Duration = ms(300);
 /// The part of the energy below which it uses skills that only give energy.
 const LITTLE_ENERGY: f32 = 0.8;
 
+/// Skills that are ready again this soon are what foes fall back on.
+const SOON_READY: Duration = ms(3_000);
+/// How often foes used such a skill for each time that they used another one while both were ready. Counted on Sunqua Vale and
+/// Panjiang Peninsula: 147 to 367. On Kinya Province and Minister Cho's Estate it was the same: 135 to 336.
+const FALLS_BACK: f32 = 0.4;
+
 impl World {
     /// Chooses among those in range, as often as foes did in recordings.
     pub(super) fn whom_foes_attack(&mut self, index: usize, reach: f32) -> Option<usize> {
@@ -114,8 +120,21 @@ impl World {
         // Those that are as urgent as each other come in no fixed order
         let first = wishes.iter().map(|(urgency, ..)| *urgency).min()?;
         wishes.retain(|(urgency, ..)| *urgency == first);
-        let place = (self.dice.roll() * wishes.len() as f32) as usize;
-        let (_, slot, target) = *wishes.get(place)?;
+        let unit = &self.units[index];
+        let often = |slot: usize| {
+            if unit.is_foe() && unit.skills[slot].skill.data.recharge <= SOON_READY {
+                FALLS_BACK
+            } else {
+                1.0
+            }
+        };
+        let all = wishes.iter().map(|(_, slot, _)| often(*slot)).sum::<f32>();
+        let mut left = self.dice.roll() * all;
+        let chosen = wishes.iter().find(|(_, slot, _)| {
+            left -= often(*slot);
+            left < 0.0
+        });
+        let (_, slot, target) = *chosen.or(wishes.last())?;
         Some(Doing::Use(slot, target))
     }
 
