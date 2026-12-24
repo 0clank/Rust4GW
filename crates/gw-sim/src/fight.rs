@@ -24,6 +24,7 @@ pub struct Fighter {
     pub(crate) health_pips: f32,
     pub(crate) less_damage: u32,
     pub(crate) shell: u32,
+    pub(crate) explodes: Option<(u32, f32)>,
     pub(crate) attacks_faster: u32,
     pub(crate) casts_in: f32,
     pub(crate) recharges_in: f32,
@@ -65,6 +66,7 @@ impl Fighter {
             health_pips: 0.0,
             less_damage: 0,
             shell: 0,
+            explodes: None,
             attacks_faster: 0,
             casts_in: 1.0,
             recharges_in: 1.0,
@@ -130,6 +132,12 @@ impl Fighter {
     /// Takes so much less from each hit, but at least 1. Only stolen and lost health is not made less.
     pub fn shell(mut self, points: u32) -> Self {
         self.shell = points;
+        self
+    }
+
+    /// When it dies, everybody on the other side who is this close to it takes so much damage, whatever their armor.
+    pub fn explodes(mut self, points: u32, range: f32) -> Self {
+        self.explodes = Some((points, range));
         self
     }
 

@@ -932,6 +932,24 @@ fn each_corpse_gives_one_minion_and_some_foes_leave_none() {
     assert_eq!(raised(foe().no_corpse(), true), 0);
 }
 
+/// The foe is 900 away from the player.
+#[test]
+fn a_foe_that_explodes_hurts_those_near_it_when_it_dies() {
+    let lost = |range: f32| {
+        let foe = target(Fighter::new(24).explodes(90, range));
+        let sim = Scenario::new(field().foe(foe))
+            .player(mage([spell(1, fire(1))]))
+            .start();
+        wait(&sim, 1_000);
+        assert_eq!(hurt(&sim, Who::Party), []);
+        kill(&sim, 0..1);
+        wait(&sim, 5_000);
+        hurt(&sim, Who::Party)
+    };
+    assert_eq!(lost(5_000.0), [90.0]);
+    assert_eq!(lost(100.0), []);
+}
+
 #[test]
 fn the_oldest_minion_dies_when_there_are_too_many() {
     let foe = || target(Fighter::new(20));

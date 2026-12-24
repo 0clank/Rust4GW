@@ -61,6 +61,9 @@ const ARMOR_IGNORED_BY_FOES: u32 = 20;
 /// A hero who used a skill less than once in so many seconds of fights had it switched off most of the time.
 const SELDOM: f64 = 200.0;
 
+/// No skill to use: whoever has it explodes when it dies.
+const SOUL_EXPLOSION: &str = "Afflicted Soul Explosion";
+
 pub struct Options {
     map: String,
     runs: u64,
@@ -500,6 +503,11 @@ impl<'a> Loader<'a> {
         {
             fighter = fighter.shell(level.into());
         }
+        if let Some(foe) = &known
+            && foe.skills.iter().any(|it| it.name == SOUL_EXPLOSION)
+        {
+            fighter = effects::explodes(fighter, level);
+        }
 
         let mut foe = Foe::at(at.x, at.y)
             .model(ModelId(model))
@@ -561,6 +569,7 @@ impl<'a> Loader<'a> {
             if let Some(id) = id
                 && has
                 && !was_seen
+                && skill.name != SOUL_EXPLOSION
             {
                 self.skills.entry(id).or_insert(skill);
                 unseen.push(id);
