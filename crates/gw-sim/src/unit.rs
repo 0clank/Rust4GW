@@ -41,6 +41,8 @@ pub(crate) struct Unit {
     /// End of the aftercast.
     pub free_at: Duration,
     pub next_hit: Duration,
+    /// Until then a foe attacks, and does not think about skills other than healing.
+    pub attacks_until: Duration,
     pub hurt_at: Option<Duration>,
     /// When it last got energy from somebody who died.
     pub reaped: Vec<Duration>,
@@ -176,6 +178,7 @@ impl Unit {
             cast: None,
             free_at: Duration::ZERO,
             next_hit: Duration::ZERO,
+            attacks_until: Duration::ZERO,
             hurt_at: None,
             reaped: Vec::new(),
             fell_at: None,

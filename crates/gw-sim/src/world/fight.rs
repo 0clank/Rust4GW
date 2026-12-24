@@ -925,7 +925,7 @@ impl Unit {
         }
     }
 
-    fn attack_time(&self) -> Duration {
+    pub(super) fn attack_time(&self) -> Duration {
         let Some(fighter) = &self.fighter else {
             return crate::unit::ATTACK_TIME;
         };
