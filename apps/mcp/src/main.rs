@@ -29,6 +29,7 @@ mcp world [RECORDING... | --all | --again] [--save] [FOLDER]
 mcp ground GW_DAT [--save] [FOLDER]
 mcp way FROM TO
 mcp arrivals GW_DAT MAP
+mcp props GW_DAT [FOLDER]
 mcp facts [--map MAP] [--foe FOE] [--hard | --normal] [FOLDER]
 mcp facts --npc NAME [--map MAP]
 mcp facts --gear NAME
@@ -50,6 +51,8 @@ mcp simulate MAP [--runs N] [--seed N]
                ground stays. For the first time, and after the game has changed. FOLDER as above
   way          shows the exits to go through on foot from one map to another. FROM and TO are numbers of maps, or names such as
                LIONS_ARCH or \"Bukdek Byway\". The game is not needed
+  props        reads the walls, bridges, rocks and so on that block the view on all maps from the file Gw.dat, and writes them to
+               world/props.db. `simulate` lets them stop projectiles.  FOLDER as above
   arrivals     shows the points at which the player can come into a map, from the file Gw.dat of the game. Nothing is saved.
                Not while the game runs, which keeps the file for itself
   facts        shows only what is asked for from the database: a map or a foe, by a part of the name or by the number.
@@ -75,6 +78,7 @@ enum Task {
     Way(String, String),
     /// From this file.
     Arrivals(PathBuf, String),
+    Props(PathBuf, PathBuf),
     Facts(PathBuf, Question),
     /// Whether it may change something.
     Sql(PathBuf, String, bool),
@@ -110,6 +114,12 @@ fn task(mut arguments: impl Iterator<Item = String>) -> Option<Task> {
             "way" => Task::Way(first, second),
             _ => Task::Arrivals(first.into(), second),
         };
+        return arguments.next().is_none().then_some(task);
+    }
+    if name == "props" {
+        let archive = PathBuf::from(arguments.next()?);
+        let folder = PathBuf::from(arguments.next().unwrap_or(".".into()));
+        let task = Task::Props(folder, archive);
         return arguments.next().is_none().then_some(task);
     }
     if name == "simulate" {
@@ -223,6 +233,9 @@ fn main() -> ExitCode {
             .map(|text| print!("{text}"))
             .map_err(Error::Failed),
         Task::Way(from, to) => way::describe(&from, &to)
+            .map(|text| print!("{text}"))
+            .map_err(Error::Failed),
+        Task::Props(folder, archive) => landscape::load_props(&folder, &archive)
             .map(|text| print!("{text}"))
             .map_err(Error::Failed),
         Task::Arrivals(archive, map) => way::map(&map)

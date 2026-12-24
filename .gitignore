@@ -22,3 +22,4 @@ conf/
 /world/ground.db.new*
 # Left over from older versions
 /world/.lock
+/world/props.db.new*

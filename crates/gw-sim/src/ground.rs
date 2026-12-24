@@ -32,6 +32,7 @@ const ROUNDING: f32 = 0.01;
 #[derive(Clone, Debug)]
 pub struct Ground {
     terrain: Option<Terrain>,
+    props: Vec<Vec<[f32; 4]>>,
     walkable: Walkable,
     planes: u32,
     closed: BTreeSet<u32>,
@@ -51,10 +52,10 @@ pub struct Terrain {
     pub heights: Vec<f32>,
 }
 
-/// So much higher than the straight line between the feet of two a hill has to be. Tried out with the recordings of Sunqua Vale,
-/// Panjiang Peninsula and Kinya Province: it is so for 81% of 398 attacks that something stood in the way of, and for 7% of 7,339
-/// that hit. Most of the others hit walls and bridges, which are not in the terrain.
-const HIDES: f32 = 90.0;
+/// Whoever shoots or is shot at is seen this high above the ground. A projectile needs a clear line of sight, not a clear way to
+/// fly: https://wiki.guildwars.com/wiki/Projectile. Tried out with 7,467 attacks from afar in recordings of three maps: something is
+/// in the way of 410 of the 412 that the game stopped, and of 6% of those that hit.
+const EYES: f32 = 83.0;
 /// Between two points that are looked at.
 const LOOK: f32 = 40.0;
 
@@ -77,6 +78,7 @@ impl Terrain {
         along(row) * (1.0 - down) + along(row + 1) * down
     }
 
+    /// Whether no land is higher than the line between the two.
     fn is_clear(&self, from: Position, to: Position) -> bool {
         let (first, last) = (self.height(from), self.height(to));
         let looks = (from.distance_to(to) / LOOK) as u32;
@@ -86,9 +88,29 @@ impl Terrain {
                 from.x + (to.x - from.x) * part,
                 from.y + (to.y - from.y) * part,
             );
-            self.height(at) - (first + (last - first) * part) <= HIDES
+            self.height(at) <= first + (last - first) * part + EYES
         })
     }
+}
+
+/// Whether the line between two points goes through a block.
+fn is_through(block: &[[f32; 4]], first: [f32; 3], last: [f32; 3]) -> bool {
+    let away = |[a, b, c, d]: [f32; 4], [x, y, z]: [f32; 3]| x * a + y * b + z * c + d;
+    // The part of the line that is inside of all sides so far
+    let (mut enters, mut leaves) = (0.0_f32, 1.0_f32);
+    for side in block {
+        let (first, last) = (away(*side, first), away(*side, last));
+        if first > 0.0 && last > 0.0 {
+            return false;
+        }
+        let crosses = first / (first - last);
+        if first > 0.0 {
+            enters = enters.max(crosses);
+        } else if last > 0.0 {
+            leaves = leaves.min(crosses);
+        }
+    }
+    !block.is_empty() && enters < leaves
 }
 
 impl Ground {
@@ -100,6 +122,7 @@ impl Ground {
     pub fn drawn(lines: &[&str]) -> Self {
         let empty = Self {
             terrain: None,
+            props: Vec::new(),
             walkable: Walkable {
                 complete: true,
                 ..Walkable::default()
@@ -115,22 +138,39 @@ impl Ground {
         let planes = walkable.trapezoids.iter().map(|it| it.plane + 1).max();
         Self {
             terrain: None,
+            props: Vec::new(),
             walkable,
             planes: planes.unwrap_or(0),
             closed: BTreeSet::new(),
         }
     }
 
-    /// Arrows and what else flies in attacks stop at hills of it. Nobody walks up or down.
+    /// Projectiles stop at hills of it. Nobody walks up or down.
     pub fn terrain(mut self, terrain: Terrain) -> Self {
         self.terrain = Some(terrain);
         self
     }
 
-    /// Whether no hill is between two points.
+    /// What stands on the land: blocks, each with its sides. A side is x, y and height of its normal and a distance `d`, and inside of
+    /// the block `x * a + y * b + height * c + d` is below 0 for all of them. They only count together with a terrain.
+    pub fn props(mut self, blocks: Vec<Vec<[f32; 4]>>) -> Self {
+        self.props = blocks;
+        self
+    }
+
+    /// Whether no hill and nothing that stands there hides one point from the other.
     pub(crate) fn is_clear(&self, from: Position, to: Position) -> bool {
         let terrain = self.terrain.as_ref();
-        terrain.is_none_or(|terrain| terrain.is_clear(from, to))
+        let Some(terrain) = terrain else {
+            return true;
+        };
+        let eyes = |at: Position| [at.x, at.y, terrain.height(at) + EYES];
+        let (first, last) = (eyes(from), eyes(to));
+        terrain.is_clear(from, to)
+            && !self
+                .props
+                .iter()
+                .any(|block| is_through(block, first, last))
     }
 
     /// The next plane, over or under the others and drawn in the same way. Joined to nothing at first.

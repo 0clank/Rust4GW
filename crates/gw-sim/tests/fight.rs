@@ -475,34 +475,55 @@ fn a_foe_on_patrol_walks_from_point_to_point() {
     assert!(turned_back);
 }
 
-/// The land is 0 high, with a hill between the player and the foe. Attacks stop there, and spells do not.
-#[test]
-fn a_hill_stops_attacks_but_not_spells() {
-    let hits = |hill: f32| {
-        // Points 300 apart, from (-300, 300) on. The hill is at x = 600
-        let row = [0.0, 0.0, 0.0, hill, 0.0, 0.0];
-        let terrain = Terrain {
-            west: -300.0,
-            north: 300.0,
-            apart: 300.0,
-            columns: row.len(),
-            heights: row.repeat(3),
-        };
-        let ground = Ground::drawn(&["#######", "#######"]).terrain(terrain);
-        let map = Map::explorable(MapId(1), Position::new(50.0, 100.0))
-            .ground(ground)
-            .foe(target(Fighter::new(20).armor(60).speed(0.0)));
-        let character = Character::new()
-            .health(500)
-            .energy(100)
-            .reach(1_000.0)
-            .fighter(Fighter::new(20).weapon((40, 40), DamageKind::Physical, ms(1_750)))
-            .skill(spell(1, Does::Damage(70, None)));
-        let sim = Scenario::new(map).player(character).start();
-        use_skill(&sim, 1);
-        wait(&sim, 4_000);
-        hurt(&sim, Who::Foe)
+/// The land is 0 high, with something between the player at (50, 100) and the foe at (900, 0). Gives the points of all hits in 4
+/// seconds: a skill with 70 at first, then attacks with 40.
+fn hits_behind(hill: f32, wall: Option<f32>, skill: SimSkill) -> Vec<f32> {
+    // Points 300 apart, from (-300, 300) on. The hill is at x = 600
+    let row = [0.0, 0.0, 0.0, hill, 0.0, 0.0];
+    let terrain = Terrain {
+        west: -300.0,
+        north: 300.0,
+        apart: 300.0,
+        columns: row.len(),
+        heights: row.repeat(3),
     };
-    assert_eq!(hits(300.0), [70.0]);
-    assert_eq!(hits(50.0)[..2], [70.0, 40.0]);
+    // From x = 400 to 410
+    let wall = wall.map(|top| {
+        vec![
+            [-1.0, 0.0, 0.0, 400.0],
+            [1.0, 0.0, 0.0, -410.0],
+            [0.0, -1.0, 0.0, -500.0],
+            [0.0, 1.0, 0.0, -500.0],
+            [0.0, 0.0, 1.0, -top],
+        ]
+    });
+    let ground = Ground::drawn(&["#######", "#######"])
+        .terrain(terrain)
+        .props(wall.into_iter().collect());
+    let map = Map::explorable(MapId(1), Position::new(50.0, 100.0))
+        .ground(ground)
+        .foe(target(Fighter::new(20).armor(60).speed(0.0)));
+    let weapon = Fighter::new(20).weapon((40, 40), DamageKind::Physical, ms(1_750));
+    let character = Character::new()
+        .health(500)
+        .energy(100)
+        .reach(1_000.0)
+        .fighter(weapon)
+        .skill(skill);
+    let sim = Scenario::new(map).player(character).start();
+    use_skill(&sim, 1);
+    wait(&sim, 4_000);
+    hurt(&sim, Who::Foe)
+}
+
+/// The line of sight is 83 above the ground.
+#[test]
+fn hills_and_walls_stop_attacks_and_projectiles_but_no_other_spells() {
+    let spell = || spell(1, Does::Damage(70, None));
+    for (hill, wall) in [(300.0, None), (0.0, Some(100.0))] {
+        assert_eq!(hits_behind(hill, wall, spell()), [70.0]);
+        assert_eq!(hits_behind(hill, wall, spell().flies()), [0.0; 0]);
+    }
+    let hits = hits_behind(50.0, Some(80.0), spell().flies());
+    assert_eq!(hits[..2], [70.0, 40.0]);
 }

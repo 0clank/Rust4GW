@@ -175,8 +175,8 @@ impl World {
         true
     }
 
-    /// Whether a hill is between two who are not side by side.
-    fn is_hidden(&self, from: usize, to: usize) -> bool {
+    /// Whether something blocks the view between two who are not side by side.
+    pub(super) fn is_hidden(&self, from: usize, to: usize) -> bool {
         let (from, to) = (&self.units[from], &self.units[to]);
         let ground = self.here().and_then(|map| map.ground.as_ref());
         from.distance_to(to) > range::NEARBY

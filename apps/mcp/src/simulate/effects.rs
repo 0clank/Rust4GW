@@ -17,6 +17,33 @@ const UNTIL_REMOVED: Duration = Duration::from_secs(600);
 /// Of the damage of the target. https://wiki.guildwars.com/wiki/Energy_Surge
 const PART_FOR_OTHERS: f32 = 0.75;
 
+/// Skills without a weapon that are projectiles and need a clear line of sight. https://wiki.guildwars.com/wiki/Projectile_spell
+const PROJECTILES: [&str; 23] = [
+    "Corsair's Net",
+    "Crippling Dagger",
+    "Dancing Daggers",
+    "Disrupting Dagger",
+    "Ebon Hawk",
+    "Fireball",
+    "Flare",
+    "Glowstone",
+    "Ice Spear",
+    "Lava Arrows",
+    "Lightning Bolt",
+    "Lightning Javelin",
+    "Lightning Orb",
+    "Phoenix",
+    "Shard Storm",
+    "Shock Arrow",
+    "Sky Net",
+    "Snaring Web",
+    "Spear of Light",
+    "Stone Daggers",
+    "Stoning",
+    "Vial of Purified Water",
+    "Water Trident",
+];
+
 /// A skill for the simulation, and what of it is not simulated.
 pub struct Read {
     pub skill: SimSkill,
@@ -74,7 +101,11 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
         _ if skill.skill_type.contains("touch") => range::ADJACENT,
         _ => range::SPELLCAST,
     };
-    let skill = real.range(range).does(kind, aim, deeds);
+    let mut skill_of_game = real.range(range).does(kind, aim, deeds);
+    if PROJECTILES.contains(&skill.name.as_str()) {
+        skill_of_game = skill_of_game.flies();
+    }
+    let skill = skill_of_game;
     Some(Read { skill, missing })
 }
 
@@ -539,6 +570,13 @@ mod tests {
             "Heal(38), to: AlliesAround",
         ];
         assert_has(1118, 18, &burst);
+    }
+
+    #[test]
+    fn only_some_spells_are_projectiles() {
+        let ice_spear = 214;
+        assert_has(ice_spear, 12, &["flies: true"]);
+        assert_has(39, 12, &["flies: false"]);
     }
 
     /// Called Shot does nothing that is simulated, but it is an attack.
