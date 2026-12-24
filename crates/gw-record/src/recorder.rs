@@ -64,6 +64,7 @@ pub struct Recorder<W: Write> {
     ground_folder: Option<PathBuf>,
     /// How often the ground of this map was read, and since when the player is seen here.
     ground_tries: u32,
+    closed_planes: Vec<u32>,
     climb: Option<Climb>,
     arrived: Duration,
     fights: Fights,
@@ -120,6 +121,7 @@ impl<W: Write> Recorder<W> {
             hero_tries: BTreeMap::new(),
             ground_folder: None,
             ground_tries: 0,
+            closed_planes: Vec::new(),
             climb: None,
             arrived: now,
             fights: Fights::default(),
@@ -185,6 +187,7 @@ impl<W: Write> Recorder<W> {
         if is_seldom {
             let is_town = map.instance != Instance::Explorable;
             self.look_at_ground(game, now, map.id, is_town)?;
+            self.look_at_doors(game, now)?;
         }
         self.look_at_heights(game, now)?;
         self.look_at_talks(game, now, is_seldom)?;
@@ -268,6 +271,7 @@ impl<W: Write> Recorder<W> {
         self.worn = false;
         self.hero_tries.clear();
         self.ground_tries = 0;
+        self.closed_planes.clear();
         self.climb = None;
         self.talks.forget();
     }
@@ -780,6 +784,20 @@ impl<W: Write> Recorder<W> {
             self.climb = Some(Climb::new(map, is_town, ground, &walkable));
         }
         Ok(())
+    }
+
+    fn look_at_doors(&mut self, game: &dyn Game, now: Duration) -> Result<()> {
+        // Before that, they can be those of the last map
+        if now < self.arrived + LOADED {
+            return Ok(());
+        }
+        match read(game.closed_planes())? {
+            Some(closed) if closed != self.closed_planes => {
+                self.closed_planes.clone_from(&closed);
+                self.write(now, What::Doors { closed })
+            }
+            _ => Ok(()),
+        }
     }
 
     /// Asks for the heights of the ground that was written just now, and puts them into its file when all are there.
