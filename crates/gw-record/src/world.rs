@@ -32,6 +32,7 @@ mod npcs;
 mod party;
 mod skills;
 mod sql;
+mod wiki_npcs;
 
 use db::Said;
 pub use facts::{Question, facts};

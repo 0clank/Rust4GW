@@ -1454,7 +1454,7 @@ fn heights_are_kept_when_an_older_file_has_none() {
     write(400, "");
     home.add(1, ARRIVED);
     let db = rusqlite::Connection::open(home.0.join("world/world.db")).unwrap();
-    db.execute_batch("DROP TABLE seen_build_skill; DROP TABLE seen_build_rank; DROP TABLE seen_build_value; DROP TABLE seen_build; DROP TABLE seen_party_speed; DROP TABLE seen_party_effect; DROP TABLE seen_spirit; DROP TABLE party_visit; DROP TABLE foe_rank; DROP TABLE consumable_effect; DROP TABLE consumable; DELETE FROM measure WHERE name IN ('energy', 'from_player'); DELETE FROM rule WHERE name IN ('move_speed', 'fastest_move_percent'); DROP TABLE foe_guess; ALTER TABLE seen_foe DROP COLUMN is_guess; DROP VIEW late_foe; ALTER TABLE spawn DROP COLUMN player_x; ALTER TABLE spawn DROP COLUMN player_y; DROP VIEW animal_on_map; DROP TABLE seen_animal; DROP TABLE animal_visit; DROP TABLE area_animal; DROP TABLE animal; DROP TABLE ground_height; DROP TABLE door; DROP VIEW ware_exactly; DROP TABLE dye; ALTER TABLE upgrade DROP COLUMN digits; DROP TABLE boss_spawn_when; DROP TABLE boss_spawn_point; DROP TABLE boss_spawn; DROP TABLE boss; CREATE TABLE boss_place (id INTEGER); PRAGMA user_version = 2")
+    db.execute_batch("DROP VIEW npc_of_wiki; DROP VIEW location_key; DROP TABLE wiki_npc_quest; DROP TABLE wiki_npc_ware_cost; DROP TABLE wiki_npc_ware; DROP TABLE wiki_npc_location; DROP TABLE wiki_npc_service; DROP TABLE wiki_npc; DROP TABLE seen_build_skill; DROP TABLE seen_build_rank; DROP TABLE seen_build_value; DROP TABLE seen_build; DROP TABLE seen_party_speed; DROP TABLE seen_party_effect; DROP TABLE seen_spirit; DROP TABLE party_visit; DROP TABLE foe_rank; DROP TABLE consumable_effect; DROP TABLE consumable; DELETE FROM measure WHERE name IN ('energy', 'from_player'); DELETE FROM rule WHERE name IN ('move_speed', 'fastest_move_percent'); DROP TABLE foe_guess; ALTER TABLE seen_foe DROP COLUMN is_guess; DROP VIEW late_foe; ALTER TABLE spawn DROP COLUMN player_x; ALTER TABLE spawn DROP COLUMN player_y; DROP VIEW animal_on_map; DROP TABLE seen_animal; DROP TABLE animal_visit; DROP TABLE area_animal; DROP TABLE animal; DROP TABLE ground_height; DROP TABLE door; DROP VIEW ware_exactly; DROP TABLE dye; ALTER TABLE upgrade DROP COLUMN digits; DROP TABLE boss_spawn_when; DROP TABLE boss_spawn_point; DROP TABLE boss_spawn; DROP TABLE boss; CREATE TABLE boss_place (id INTEGER); PRAGMA user_version = 2")
         .unwrap();
     drop(db);
 
@@ -1692,4 +1692,50 @@ fn an_npc_is_not_lost_when_a_foe_gets_its_number() {
     let npcs = home.npcs().npcs;
     assert_eq!(npcs.len(), 1);
     assert_eq!((npcs[0].model, npcs[0].x), (200, 100));
+}
+
+/// The game writes the name of a map without the signs that the wiki has, and what an NPC does behind its name.
+#[test]
+fn npcs_are_found_in_the_wiki_by_name_and_map() {
+    let home = Home::new("wiki-npcs");
+    let town = town(100, NAME).replace("Ascalon City", "Droknars Forge Default");
+    home.add(1, &town);
+    home.change(
+        "INSERT INTO location (id, name) VALUES (901, 'Droknar''s Forge'), (902, 'Beetletun');
+         INSERT INTO wiki_npc (id, name, source) VALUES (1, 'Zin', 'a'), (2, 'Zin', 'b'), (3, 'Moles', 'c');
+         INSERT INTO wiki_npc_location VALUES (1, 901, NULL), (2, 902, NULL), (3, 901, 'during a quest');
+         INSERT INTO wiki_npc_service VALUES (1, 'rune trader'), (3, 'collector');
+         INSERT INTO wiki_npc_quest VALUES (1, 'Lost Rune', 1);
+         INSERT INTO wiki_npc_ware VALUES (3, 0, 'collector', 'Axe', NULL, NULL), (3, 1, 'sells', 'Bag', NULL, 100);
+         INSERT INTO wiki_npc_ware_cost VALUES (3, 0, 'Scale', 5);",
+    );
+    let found = home.sql("SELECT wiki_npc FROM npc_of_wiki");
+    assert!(found.contains('1') && !found.contains('2'), "{found}");
+
+    let ask = |npc: Option<&str>, map: Option<&str>| {
+        let question = Question {
+            npc: npc.map(str::to_owned),
+            map: map.map(str::to_owned),
+            ..Question::default()
+        };
+        world::facts(&home.0, &question).unwrap()
+    };
+    // The recorded one has its place and what the wiki says, and is not there a second time
+    let answer = ask(Some("rune trader"), None);
+    assert!(answer.contains("at 100, 50"), "{answer}");
+    assert!(answer.contains("gives the quests: Lost Rune"), "{answer}");
+    assert!(!answer.contains("not recorded"), "{answer}");
+    // One that nobody has met yet
+    let answer = ask(Some("Moles"), Some("Droknar"));
+    for part in [
+        "Moles (collector), by the wiki, not recorded",
+        "during a quest",
+        "Axe for 5 Scale",
+        "Bag for 100 gold",
+    ] {
+        assert!(answer.contains(part), "{part}: {answer}");
+    }
+    let answer = ask(None, Some("Droknar"));
+    assert!(answer.contains("1 more NPCs by the wiki"), "{answer}");
+    assert!(answer.contains("  Moles (collector)"), "{answer}");
 }

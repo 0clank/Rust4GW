@@ -10,7 +10,7 @@ use super::db::{self, Said};
 use super::npcs::{Npc, NpcsOfMap, Page, Ware};
 use super::{
     Answer, Counts, Group, Kind, KnownKind, MapSeen, Numbers, animals, areas, compare_level,
-    fitting, foes, gears, maps, npcs, skills,
+    fitting, foes, gears, maps, npcs, skills, wiki_npcs,
 };
 
 /// How many values of a number are shown, the most frequent first.
@@ -25,7 +25,7 @@ pub struct Question {
     pub map: Option<String>,
     /// Part of the name of a foe, or its model.
     pub foe: Option<String>,
-    /// Part of the name of an NPC or of something it sells, or its model.
+    /// Part of the name of an NPC, of what it does, of something it sells or of one of its quests, or its model.
     pub npc: Option<String>,
     /// Part of the name of armor, a weapon, a mod, a rune or an insignia.
     pub gear: Option<String>,
@@ -60,6 +60,7 @@ pub fn facts(home: &Path, question: &Question) -> Answer<String> {
     let npcs = npcs::read(&db, is_map, [part]).said()?;
     let mut areas = Vec::new();
     let mut animals = String::new();
+    let mut found: Vec<(u32, String)> = Vec::new();
     if question.map.is_some() {
         let is_area = match part.parse::<u32>() {
             Ok(_) => "location.id IN (SELECT location FROM map WHERE id = ?)",
@@ -69,10 +70,9 @@ pub fn facts(home: &Path, question: &Question) -> Answer<String> {
         let sql = format!(
             "SELECT map.id, coalesce(name, '?') FROM map LEFT JOIN location ON location.id = location WHERE {is_map} ORDER BY 1"
         );
-        let found: Vec<(u32, String)> =
-            db::all(&db, &sql, [part], |row| Ok((row.get(0)?, row.get(1)?))).said()?;
-        for (id, name) in found {
-            let told = animals::tell(&db, id).said()?;
+        found = db::all(&db, &sql, [part], |row| Ok((row.get(0)?, row.get(1)?))).said()?;
+        for (id, name) in &found {
+            let told = animals::tell(&db, *id).said()?;
             if !told.is_empty() {
                 let _ = writeln!(animals, "{name} ({id})\n{told}");
             }
@@ -83,10 +83,33 @@ pub fn facts(home: &Path, question: &Question) -> Answer<String> {
     }
     if let Some(wanted) = &question.npc {
         let mut out = String::new();
-        for file in &npcs {
-            for npc in file.npcs.iter().filter(|npc| is_wanted_npc(wanted, npc)) {
-                show_npc(&mut out, file, npc);
+        let mut shown = BTreeSet::new();
+        let mut left = wiki_npcs::find(&db, wanted.trim()).said()?;
+        if question.map.is_some() {
+            let mut here = BTreeSet::new();
+            for (id, _) in &found {
+                here.extend(wiki_npcs::on_map(&db, *id).said()?);
             }
+            left.retain(|id| here.contains(id));
+        }
+        for file in &npcs {
+            for npc in &file.npcs {
+                let name = npc.name.as_deref().unwrap_or_default();
+                let known = wiki_npcs::of(&db, file.id, name).said()?;
+                if !is_wanted_npc(wanted, npc) && !known.iter().any(|id| left.contains(id)) {
+                    continue;
+                }
+                show_npc(&mut out, file, npc);
+                for id in known {
+                    let _ = write!(out, "  The wiki:\n{}", wiki_npcs::tell(&db, id).said()?);
+                    shown.insert(id);
+                }
+            }
+        }
+        for id in left.into_iter().filter(|id| !shown.contains(id)) {
+            let line = wiki_npcs::line(&db, id).said()?;
+            let told = wiki_npcs::tell(&db, id).said()?;
+            let _ = write!(out, "{line}, by the wiki, not recorded\n{told}");
         }
         return match out.is_empty() {
             true => Err(format!("no NPC fits {wanted}")),
@@ -122,6 +145,19 @@ pub fn facts(home: &Path, question: &Question) -> Answer<String> {
         let _ = writeln!(out, "{name} ({}): {} NPCs", file.id, file.npcs.len());
         for npc in file.npcs.iter().filter(|_| question.map.is_some()) {
             let _ = writeln!(out, "  {}", npc_line(npc));
+        }
+    }
+    for (id, name) in &found {
+        let missing = wiki_npcs::not_recorded(&db, *id).said()?;
+        if !missing.is_empty() {
+            let _ = writeln!(
+                out,
+                "{name} ({id}): {} more NPCs by the wiki, not recorded",
+                missing.len()
+            );
+        }
+        for npc in missing {
+            let _ = writeln!(out, "  {}", wiki_npcs::line(&db, npc).said()?);
         }
     }
     out += &animals;

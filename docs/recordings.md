@@ -103,6 +103,8 @@ only write to `logs`, and somebody adds a recording by hand, see below. The tabl
 | `foe_rank` | By hand: ranks of foes that the wiki does not have, worked out from how long their effects lasted, and why. A guess |
 | `visit`, `npc_visit`, `animal_visit`, `party_visit` | Which stays on a map are in already, so that none counts twice. What each visit was like is in `logs/visits`, see below |
 | `npc`, `npc_page`, `npc_offer`, `npc_ware`, `quest` | All NPCs, also in outposts: name, model, level, place, each page of the dialog that somebody has opened, with the numbers that a bot sends as answers and the quests they are about, and what they sell. The prices are the lowest and the highest gold that was asked for `pieces` of it. Merchants sell for twice the value. Collectors and crafters want items and materials, which the game does not tell here, so they have no price: look at the text |
+| `wiki_npc` and those that begin with `wiki_npc_` | From the wiki: each NPC once, with what it does, the maps it is on, what one can get from it for what, and its quests. Prices that change, those of traders, are not in there, and neither is where it stands |
+| `npc_of_wiki` | View: which recorded NPC is which one of the wiki, by name and map. Several with the same name on one map, such as guards, share one. `location_key` makes the names of maps alike |
 | `ware_exactly`, `dye` | Which rune, insignia or color a ware is, because the game calls all runes of a profession the same. It is found by the digits in `upgrade.digits` |
 | `foe` and those that begin with `foe_` | What the wiki says about a foe: levels, armor, attributes, skills, weaknesses and where it is. `seen_foe.foe` leads to it |
 | `boss`, `boss_spawn`, `boss_spawn_point`, `boss_spawn_when` | 868 bosses with an elite skill: on which map each one is, at which points, whether it always comes, whether it patrols, and during, before or after which quest or mission. From [gw1-database](https://github.com/build-wars/gw1-database) of 2019, with the German names, and [GWToolbox++](https://github.com/gwdevhub/GWToolboxpp) (both MIT). The points are those of the map of the continent. `map_place` in `ground.db` has the way to the X and Y of a bot, and they are off by a few hundred there |
@@ -132,7 +134,7 @@ first place and the way of each foe until the fight. It is for drawing maps, and
 |---|---|
 | `facts` | All maps with their visits and groups |
 | `facts --map Wajjun --hard` | Its groups with places and patrols, and each foe in one line |
-| `facts --npc merchant`, `facts --npc "iron ingot"` | NPCs with this in their name, or who sell something with it: place, dialogs, wares and prices. With `--map` only those from there |
+| `facts --npc merchant`, `facts --npc "iron ingot"` | NPCs with this in their name, or who do, sell or give a quest with it: place, dialogs, wares and prices, and what the wiki says, also about those that nobody has recorded. With `--map` only those from there |
 | `facts --gear vampiric` | What armor, weapons, mods, runes and insignias with this name give |
 | `facts --skill "shadow form"` | What a skill costs and does, and what it is strong against |
 | `facts --against burning` | The skills that are strong against foes weak to a kind of damage (`fire`), a creature (`undead`) or a state (`burning`) |

@@ -51,7 +51,7 @@ mcp sql TEXT [--change] [FOLDER]
   arrivals     shows the points at which the player can come into a map, from the file Gw.dat of the game. Nothing is saved.
                Not while the game runs, which keeps the file for itself
   facts        shows only what is asked for from the database: a map or a foe, by a part of the name or by the number.
-               Without any of them, an overview. With --npc, NPCs with this name, or who sell something with it. With --gear, what armor, a weapon, a mod, a rune or an insignia gives.
+               Without any of them, an overview. With --npc, NPCs with this name, or who do, sell or give a quest with it. With --gear, what armor, a weapon, a mod, a rune or an insignia gives.
                With --skill, what a skill does. With --against, the skills that are strong against something, such as fire or burning.
                The game is not needed
   sql          asks the database world/world.db anything, in the SQL of SQLite. TEXT can be \".schema\" for all tables with
