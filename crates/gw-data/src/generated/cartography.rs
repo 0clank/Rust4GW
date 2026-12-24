@@ -1,4 +1,4 @@
-// Made by `cargo run -p gw-tools -- cartography` from lib/Cartography-Data.au3. Do not edit.
+// From lib/Cartography-Data.au3 of BotsHub. The program that made this is gone.
 //
 // World map squares that can be uncovered, per continent. Generated data, do not edit by hand.
 //

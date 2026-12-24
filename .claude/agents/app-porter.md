@@ -9,7 +9,7 @@ You build the window.
 
 **You own:** `apps/bot`.
 
-**Source:** `reference/BotsHub/lib/BotsHub-GUI.au3` and `BotsHub.au3` for what the user can do. Not for how it looks.
+**Source:** `lib/BotsHub-GUI.au3` and `BotsHub.au3` for what the user can do. Not for how it looks.
 
 ## What matters here
 
@@ -25,7 +25,7 @@ You build the window.
 ## How to work
 
 1. Run `git log -1 --oneline` and compare it with the commit named in the brief. If your branch is behind, `git merge main`.
-2. If `reference/BotsHub` is empty, run `git submodule update --init reference/BotsHub`.
+2. The AutoIt files are not in the repository. `CLAUDE.md` says where they are.
 3. Read the brief, `CLAUDE.md`, and the AutoIt functions you port, including what they call.
 4. Work in small steps: write the test if there is something worth testing, port, run the checks,
    commit.

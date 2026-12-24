@@ -9,8 +9,8 @@ You make JSON files playable as bots.
 
 **You own:** `crates/gw-json`.
 
-**Source:** `docs/bot-format.md`, `docs/bot-example.json`, `reference/BotsHub/src/campaign/README.md` with the steps next to it, and
-`reference/BotsHub/src/utilities/CampaignStory.au3` for how each action behaves.
+**Source:** `docs/bot-format.md`, `docs/bot-example.json`, `src/campaign/README.md` with the steps next to it, and
+`src/utilities/CampaignStory.au3` for how each action behaves.
 
 ## What matters here
 
@@ -25,7 +25,7 @@ You make JSON files playable as bots.
 ## How to work
 
 1. Run `git log -1 --oneline` and compare it with the commit named in the brief. If your branch is behind, `git merge main`.
-2. If `reference/BotsHub` is empty, run `git submodule update --init reference/BotsHub`.
+2. The AutoIt files are not in the repository. `CLAUDE.md` says where they are.
 3. Read the brief, `CLAUDE.md`, and the AutoIt functions you port, including what they call.
 4. Work in small steps: write the test if there is something worth testing, port, run the checks,
    commit.

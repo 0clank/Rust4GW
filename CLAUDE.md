@@ -1,7 +1,7 @@
 # Rust4GW
 
-Port of the AutoIt program [0clank/BotsHub](https://github.com/0clank/BotsHub) (Guild Wars 1) to Rust. The original is in
-`reference/BotsHub`, fixed to one version. These rules apply to everyone: the main session and all agents.
+Port of the AutoIt program [0clank/BotsHub](https://github.com/0clank/BotsHub) (Guild Wars 1) to Rust. The port is
+finished, and the original is not in this repository any more. These rules apply to everyone: the main session and all agents.
 
 - Plan and architecture: `docs/plan.md`
 - JSON format of the bots: `docs/bot-format.md`
@@ -22,7 +22,8 @@ Port of the AutoIt program [0clank/BotsHub](https://github.com/0clank/BotsHub) (
 
 ## Porting
 
-- `reference/BotsHub` is read only. If the folder is empty: `git submodule update --init reference/BotsHub`.
+- The original is on GitHub, in the version that was ported: [`6d2bd23`](https://github.com/0clank/BotsHub/tree/6d2bd2388df2aa90d4429269bd73f565a3af6933). Paths such as
+  `lib/GWA2.au3` in the documents and comments are in there. Clone it outside of this repository if you need it.
 - The AutoIt source decides how something behaves. Read the function and what it calls before porting it.
 - Port the behaviour, not the lines. Leave out AutoIt workarounds, and say which.
 - Never guess offsets, patterns, packet headers or IDs. Take them from the source and name file and function in a comment,

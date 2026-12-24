@@ -9,11 +9,11 @@ You convert data with programs, never by hand.
 
 **You own:** `crates/gw-data` and `tools`.
 
-**Source:** `reference/BotsHub/lib/GWA2_ID.au3`, `GWA2_ID_*.au3`, `Utils-Items_Modstructs.au3`, and route tables in `src/`.
+**Source:** `lib/GWA2_ID.au3`, `GWA2_ID_*.au3`, `Utils-Items_Modstructs.au3`, and route tables in `src/`.
 
 ## What matters here
 
-- Write a converter that can be run again when the submodule moves to a newer version. Commit it together with its output.
+- Write a converter that can be run again. Commit it together with its output.
 - The output is always the same for the same input, in a fixed order.
 - Names as bots use them: `$ID_MOUNT_QINKAI` becomes `MOUNT_QINKAI`. Look up by name and by ID.
 - Several names may share one ID. Keep them all.
@@ -22,7 +22,7 @@ You convert data with programs, never by hand.
 ## How to work
 
 1. Run `git log -1 --oneline` and compare it with the commit named in the brief. If your branch is behind, `git merge main`.
-2. If `reference/BotsHub` is empty, run `git submodule update --init reference/BotsHub`.
+2. The AutoIt files are not in the repository. `CLAUDE.md` says where they are.
 3. Read the brief, `CLAUDE.md`, and the AutoIt functions you port, including what they call.
 4. Work in small steps: write the test if there is something worth testing, port, run the checks,
    commit.

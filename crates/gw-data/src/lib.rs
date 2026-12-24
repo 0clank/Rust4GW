@@ -1,5 +1,4 @@
-//! ID tables of the game, made from the AutoIt files by `cargo run -p gw-tools -- ids`. What is in `generated` is not edited by
-//! hand. `left-out.txt` lists what the AutoIt files have besides.
+//! ID tables of the game, made from the AutoIt files. `left-out.txt` lists what the AutoIt files have besides.
 //!
 //! Names are those of AutoIt without `$ID_`: `$ID_MOUNT_QINKAI` is `MOUNT_QINKAI`. An unknown name gives `None`.
 

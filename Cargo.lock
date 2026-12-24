@@ -2288,8 +2288,6 @@ dependencies = [
 name = "gw-tools"
 version = "0.1.0"
 dependencies = [
- "gw-core",
- "gw-data",
  "serde_json",
 ]
 

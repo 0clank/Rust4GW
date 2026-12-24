@@ -1,4 +1,4 @@
-// Made by `cargo run -p gw-tools -- ids`. Do not edit.
+// From the ID files of BotsHub. The program that made this is gone, so change it by hand.
 
 use gw_core::{HeroId, Profession};
 

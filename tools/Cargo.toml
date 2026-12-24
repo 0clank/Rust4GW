@@ -1,6 +1,6 @@
 [package]
 name = "gw-tools"
-description = "Converters for the ID tables and routes"
+description = "Converts the skill file for gw-sim"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,10 +10,6 @@ publish.workspace = true
 
 [dependencies]
 serde_json.workspace = true
-
-[dev-dependencies]
-gw-core.workspace = true
-gw-data.workspace = true
 
 [lints]
 workspace = true

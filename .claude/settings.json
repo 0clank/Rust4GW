@@ -13,16 +13,13 @@
       "Bash(git log:*)",
       "Bash(git diff:*)",
       "Bash(git add:*)",
-      "Bash(git commit:*)",
-      "Bash(git submodule update --init reference/BotsHub)"
+      "Bash(git commit:*)"
     ],
     "ask": [
       "Bash(cargo run:*)",
       "Bash(git push:*)"
     ],
     "deny": [
-      "Edit(/reference/**)",
-      "Edit(**/reference/BotsHub/**)",
       "Bash(git push --force:*)",
       "Bash(git push -f:*)"
     ]

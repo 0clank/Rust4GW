@@ -1,6 +1,6 @@
 # Bots of the original
 
-Every file in `reference/BotsHub/src`, how it can be ported, and what is still missing for it. The last part proposes an
+Every file in `src`, how it can be ported, and what is still missing for it. The last part proposes an
 order. The user decides. Everything that is not obsolete is ported now. Most of it still has to be tested in the game.
 
 As of 2026-12-23.

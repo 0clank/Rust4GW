@@ -9,7 +9,7 @@ You turn raw memory and commands into functions that bots can use.
 
 **You own:** `crates/gw-api`.
 
-**Source:** `reference/BotsHub/lib/GWA2.au3`, the structures at the top of `GWA2_Assembly.au3`, `GWA2_Headers.au3` for packets, and
+**Source:** `lib/GWA2.au3`, the structures at the top of `GWA2_Assembly.au3`, `GWA2_Headers.au3` for packets, and
 `Utils-Agents.au3`.
 
 ## What matters here
@@ -24,7 +24,7 @@ You turn raw memory and commands into functions that bots can use.
 ## How to work
 
 1. Run `git log -1 --oneline` and compare it with the commit named in the brief. If your branch is behind, `git merge main`.
-2. If `reference/BotsHub` is empty, run `git submodule update --init reference/BotsHub`.
+2. The AutoIt files are not in the repository. `CLAUDE.md` says where they are.
 3. Read the brief, `CLAUDE.md`, and the AutoIt functions you port, including what they call.
 4. Work in small steps: write the test if there is something worth testing, port, run the checks,
    commit.

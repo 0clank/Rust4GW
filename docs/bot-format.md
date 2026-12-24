@@ -375,7 +375,7 @@ Each problem is shown with the field it comes from. Nothing in the party is chan
 ## Existing files
 
 - Campaign steps (`"format": "BotsHub campaign step"`) keep working. They use your team, and have none of the new fields and actions.
-- `conf/teams.json` can be imported as it is. It holds personal teams and is not in git; its format is in `reference/BotsHub/lib/Utils-Party.au3`.
+- `conf/teams.json` can be imported as it is. It holds personal teams and is not in git; its format is in `lib/Utils-Party.au3`.
 
 ## When each part is built
 

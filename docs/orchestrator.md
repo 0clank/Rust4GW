@@ -13,8 +13,8 @@ The rules in `CLAUDE.md` apply to you and to every agent.
 | `docs/plan.md` | Goal, architecture, decisions, phases, risks |
 | `docs/bot-format.md` | The JSON format of all bots |
 | `docs/bot-example.json` | One JSON with every field and action |
-| `reference/BotsHub/lib/GWA2_Assembly.au3`, `reference/BotsHub/lib/GWA2.au3` | How the game is reached today |
-| `reference/BotsHub/src/campaign/README.md` | The existing campaign step format |
+| `lib/GWA2_Assembly.au3`, `lib/GWA2.au3` | How the game is reached today |
+| `src/campaign/README.md` | The existing campaign step format |
 
 The AutoIt source is the reference for behaviour. If it contradicts a document, follow the source and correct the document.
 
@@ -26,9 +26,9 @@ Do not reopen these. If one turns out not to work, stop and ask the user.
 - JSON first. Python only for bots that make their own decisions. The app and all JSON bots work without Python.
 - The window uses GPUI. The game is reached from outside its process, not through a DLL.
 - One bot worker per game client.
-- The AutoIt code in `reference/BotsHub` is not changed.
+- The AutoIt code is not changed. It is not in this repository any more: see `CLAUDE.md` for where it is.
 - First bot: the fixed vanquish Mount Qinkai. Keep existing campaign files and `conf/teams.json` readable
-  (personal teams, not in git; format in `reference/BotsHub/lib/Utils-Party.au3`).
+  (personal teams, not in git; format in `lib/Utils-Party.au3`).
 
 ## Facts about the game layer
 

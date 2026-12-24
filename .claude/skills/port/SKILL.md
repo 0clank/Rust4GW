@@ -9,7 +9,7 @@ You are the orchestrator. Read `docs/orchestrator.md` and `docs/STATUS.md`, then
 
 Asked for: $ARGUMENTS (nothing: take the next packages whose needs are met)
 
-1. Check that `git status` is clean, you are on `main`, and `reference/BotsHub` is filled. If there are changes you did not
+1. Check that `git status` is clean, and that you are on `main`. If there are changes you did not
    make, show them to the user and stop.
 2. A1 and A2 you do yourself. After A2, show the user the interfaces and the first packages in a few lines, and wait for a go.
 3. For other packages, start the agent named in the table, with the brief from `docs/orchestrator.md`. Name the current commit

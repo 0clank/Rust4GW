@@ -1,4 +1,4 @@
-//! Made by `cargo run -p gw-tools -- ids`, and `cartography` for the file of that name. Only this list is not.
+//! Tables from the AutoIt files. The programs that made them are gone, so they are changed by hand now.
 
 pub mod attributes;
 pub mod cartography;

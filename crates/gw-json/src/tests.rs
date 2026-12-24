@@ -164,31 +164,13 @@ fn reads_the_examples_in_the_description_of_the_format() {
     }
 }
 
-/// `None` with a message if the original is not there.
-fn campaign_steps() -> Option<Vec<PathBuf>> {
-    let folder = repository().join("reference/BotsHub/src/campaign");
-    let Ok(files) = std::fs::read_dir(folder) else {
-        eprintln!(
-            "SKIPPED: reference/BotsHub is empty, run git submodule update --init reference/BotsHub"
-        );
-        return None;
-    };
-    let mut files: Vec<_> = files
-        .map(|file| file.unwrap().path())
-        .filter(|path| {
-            path.extension()
-                .is_some_and(|extension| extension == "json")
-        })
-        .collect();
-    files.sort();
-    Some(files)
-}
-
+/// Those of the original.
 #[test]
 fn reads_all_campaign_steps() {
-    let Some(files) = campaign_steps() else {
-        return;
-    };
+    let files = std::fs::read_dir(repository().join("bots/campaign")).unwrap();
+    let mut files: Vec<_> = files.map(|file| file.unwrap().path()).collect();
+    files.retain(|path| path.extension().is_some_and(|end| end == "json"));
+    files.sort();
     assert_eq!(files.len(), 29);
     let found: Vec<_> = files
         .iter()
