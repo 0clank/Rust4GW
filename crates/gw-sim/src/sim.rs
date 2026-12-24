@@ -165,6 +165,10 @@ impl Game for Sim {
         self.lock().read_walkable_mark()
     }
 
+    fn closed_planes(&self) -> Result<Vec<u32>> {
+        self.lock().read_closed_planes()
+    }
+
     fn ask_heights(&self, points: &[(gw_core::Position, u32)]) -> Result<()> {
         self.lock().note_heights(points)
     }
