@@ -75,7 +75,10 @@ export interface Foe extends Point {
   plane: number;
   looks: number;
   walking: boolean;
+  /** It only came into being when the player was near */
   appeared: boolean;
+  /** Where the player stood then. Null if nobody knows */
+  player: Point | null;
   group: Group;
 }
 
@@ -239,7 +242,7 @@ export class World {
         animals.push(...this.animals(id).map(move));
         for (const old of this.groups(id)) {
           const group: Group = { ...move(old), patrol: old.patrol.map(move) };
-          group.foes = old.foes.map((foe) => ({ ...move(foe), group }));
+          group.foes = old.foes.map((foe) => ({ ...move(foe), player: foe.player && move(foe.player), group }));
           groups.push(group);
         }
       }
@@ -525,6 +528,7 @@ export class World {
         looks: Number(f.looks),
         walking: f.walking === 1,
         appeared: f.appeared === 1,
+        player: f.player_x == null ? null : { x: Number(f.player_x), y: Number(f.player_y) },
         group,
       }));
       return group;

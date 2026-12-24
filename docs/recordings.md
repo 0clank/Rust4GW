@@ -88,7 +88,7 @@ only write to `logs`, and somebody adds a recording by hand, see below. The tabl
 | Tables | Content |
 |---|---|
 | `spawn_group` | Foes that stand together, found again in each visit: the middle on average, how far it varies, and in how many visits it was there, of those that came close |
-| `spawn` | Each foe of a group once, as they stood in one visit with the usual number of them. The view `foe_on_map` has them with map, group and name |
+| `spawn` | Each foe of a group once, as they stood in one visit with the usual number of them. The view `foe_on_map` has them with map, group and name. With `appeared`, it only came into being when the player was near, and `player_x`, `player_y` is where the player stood then: the view `late_foe` lists these |
 | `spawn_kind`, `spawn_size`, `spawn_point` | How many of each kind a group had, because the game can choose others each time, how many foes in how many visits, and its patrol until a fight begins. Nothing after the pull is kept |
 | `seen_foe`, `seen_stats`, `seen_value`, `seen_skill` | What was measured of a foe, with its own numbers for each map, mode and level, because the same foe can be stronger elsewhere: maximum health, attack time, speed in a fight and on patrol, the distance at which it notices the party, how its attacks ended and how much they took from the player, and its skills with how often and how soon again. `measure` explains each number |
 | `ground_piece`, `ground_link`, `ground_exit` | The walkable ground of a map, as pieces with walls on their left and right. From the file in `logs/ground` |

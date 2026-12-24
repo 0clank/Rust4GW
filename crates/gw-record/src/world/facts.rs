@@ -243,6 +243,16 @@ fn group(it: &Group) -> String {
         let points: Vec<_> = points.map(|(x, y)| format!("({x}, {y})")).collect();
         text += &format!(". Walks by {}", points.join(" "));
     }
+    let late = it.foes.iter().filter(|foe| foe.appeared).count();
+    if late > 0 {
+        text += &format!(". {late} only appeared when the player was near");
+        let places: BTreeSet<_> = it.foes.iter().filter_map(|foe| foe.player).collect();
+        let places = places.iter().map(|(x, y)| format!("({x}, {y})"));
+        let places = places.collect::<Vec<_>>().join(" ");
+        if !places.is_empty() {
+            text += &format!(", who stood at {places}");
+        }
+    }
     text
 }
 
