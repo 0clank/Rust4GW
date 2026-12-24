@@ -1116,7 +1116,8 @@ fn some_effects_only_reach_those_who_do_or_are_something() {
             .activation(ms(250))
             .does(SkillKind::Spell, Aim::Foe, [stop, harm]);
         let busy = spell(1, fire(100)).activation(ms(20_000)).recharge(LONG);
-        let idle = Foe::at(950.0, 0.0).health(1_000).notices(0.0);
+        // The other one brings it into the fight, and it stays where it is
+        let idle = Foe::at(950.0, 0.0).health(1_000).reach(1_000.0);
         let map = field()
             .foe(caster(busy))
             .foe(idle.fighter(unarmed().armor(60)));
@@ -1490,4 +1491,31 @@ fn a_skill_can_sometimes_work_with_one_rank_more() {
     };
     assert_eq!(hit(100), [110.0]);
     assert_eq!(hit(0), [100.0]);
+}
+
+/// The first notices the player. The second is 900 from it, and the third 900 from the second. The fourth is 1,100 from the first.
+#[test]
+fn a_foe_that_begins_to_fight_brings_the_group_next_to_it_but_not_the_one_behind() {
+    let place = [
+        (900.0, 0.0),
+        (1_800.0, 0.0),
+        (2_700.0, 0.0),
+        (900.0, -1_100.0),
+    ];
+    let foes = (1..).zip(place).map(|(group, (x, y))| {
+        Foe::at(x, y)
+            .in_group(group)
+            .fighter(unarmed())
+            .notices(if group == 1 { 1_010.0 } else { 0.0 })
+    });
+    let sim = Scenario::new(foes.fold(field(), Map::foe))
+        .player(mage([]).health(100_000))
+        .start();
+    wait(&sim, 2_000);
+    let moved: Vec<bool> = sim.world(|world| {
+        let foes = world.foes().into_iter().zip(place);
+        foes.map(|(foe, (x, y))| foe.position.distance_to(Position::new(x, y)) > 50.0)
+            .collect()
+    });
+    assert_eq!(moved, [true, true, false, false]);
 }

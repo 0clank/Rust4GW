@@ -520,9 +520,6 @@ impl<'a> Loader<'a> {
             .model(ModelId(model))
             .health(health)
             .reach(weapon.reach);
-        if let Some(noticed) = usual(|it| &it.noticed_at) {
-            foe = foe.notices(noticed.max(range::EARSHOT));
-        }
         if is_boss {
             foe = foe.boss();
         }

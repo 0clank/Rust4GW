@@ -15,6 +15,8 @@ use crate::unit::{ATTACK_TIME, Cast, Doing, Role, Unit, Way};
 
 /// From no health to the dead bit.
 const FALL_TIME: Duration = ms(100);
+/// A foe that begins to fight brings those so close to it.
+const ALERTS: f32 = range::EARSHOT;
 /// Dead foes are gone after this time.
 const CORPSE_TIME: Duration = ms(30_000);
 /// The party recovers when nobody has hit it for this long.
@@ -93,24 +95,46 @@ impl World {
         }
     }
 
-    /// Wakes a foe and its group.
+    /// Wakes a foe and its group, and the groups close to them. Those bring no others.
+    // https://guildwars.fandom.com/wiki/Aggro has no distance for that. In seven recordings 52 of 67 other groups less than 1,000
+    // from the first one fought within 6 s, and 16 of 43 between 1,000 and 1,400
     pub(super) fn wake(&mut self, index: usize) {
-        let mut woken = None;
-        if let Role::Foe { kind, awake } = &mut self.units[index].role {
-            *awake = true;
-            woken = kind.group;
-            self.units[index].agent.animation += 1;
-        }
-        if woken.is_none() {
+        if self.units[index].is_awake_foe() {
             return;
         }
-        for unit in &mut self.units {
-            if let Role::Foe { kind, awake } = &mut unit.role
-                && kind.group == woken
-                && !*awake
+        let mut woken = vec![index];
+        self.wake_mates(&mut woken);
+        let brings = woken.iter().map(|index| &self.units[*index]);
+        let brings: Vec<_> = brings.filter(|unit| unit.fighter.is_some()).collect();
+        let is_close = |unit: &Unit| {
+            matches!(unit.role, Role::Foe { awake: false, .. })
+                && unit.is_up()
+                && brings.iter().any(|it| it.distance_to(unit) <= ALERTS)
+        };
+        let units = self.units.iter().enumerate();
+        let close = units.filter(|(_, unit)| is_close(unit));
+        let mut close: Vec<usize> = close.map(|(index, _)| index).collect();
+        self.wake_mates(&mut close);
+    }
+
+    /// Wakes these foes, and adds the others of their groups.
+    fn wake_mates(&mut self, woken: &mut Vec<usize>) {
+        let group = |unit: &Unit| match &unit.role {
+            Role::Foe { kind, .. } => kind.group,
+            _ => None,
+        };
+        let groups: Vec<_> = woken.iter().map(|it| group(&self.units[*it])).collect();
+        for (index, unit) in self.units.iter_mut().enumerate() {
+            let own = group(unit);
+            let is_mate = own.is_some() && groups.contains(&own);
+            if let Role::Foe { awake, .. } = &mut unit.role
+                && (woken.contains(&index) || is_mate && !*awake)
             {
                 *awake = true;
                 unit.agent.animation += 1;
+                if !woken.contains(&index) {
+                    woken.push(index);
+                }
             }
         }
     }
