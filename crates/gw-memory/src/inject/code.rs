@@ -74,6 +74,8 @@ pub(super) struct Handlers {
 /// [`HookAddresses::check`].
 struct Game<'a> {
     base_pointer: u32,
+    agent_base: u32,
+    max_agents: u32,
     environment: u32,
     main_return: u32,
     packets: Option<Packets>,
@@ -122,6 +124,8 @@ pub(super) fn assemble(
     };
     let game = Game {
         base_pointer: addresses.base_pointer,
+        agent_base: addresses.agent_base,
+        max_agents: addresses.max_agents,
         environment: addresses.environment.get()?,
         main_return: addresses.main_return.get()?,
         packets: packets(),
@@ -411,15 +415,28 @@ fn call_use_hero_skill(
     a.jmp(end)
 }
 
-/// Slot: `+4` target.
-// GWA2_Assembly.au3: AssemblerCreateAgentCommands, CommandChangeTarget
+/// Slot: `+4` target. The game closes itself if there is no such agent. Only here nobody can go between looking and choosing,
+/// so without an agent nothing is called. The original does not look.
+// GWA2_Assembly.au3: AssemblerCreateAgentCommands, CommandChangeTarget. GWA2.au3: GetAgentPtr, GetMaxAgents
 fn call_change_target(a: &mut CodeAssembler, game: &Game, end: CodeLabel) -> Result<(), IcedError> {
     let Some(change_target) = game.change_target else {
         return a.jmp(end);
     };
+    let mut choose = a.create_label();
+    a.mov(eax, dword_ptr(eax + 4))?;
+    // No target at all is fine
+    a.test(eax, eax)?;
+    a.jz(choose)?;
+    a.cmp(eax, dword_ptr(game.max_agents))?;
+    a.jae(end)?;
+    a.mov(edx, dword_ptr(game.agent_base))?;
+    a.test(edx, edx)?;
+    a.jz(end)?;
+    a.cmp(dword_ptr(edx + eax * 4), 0)?;
+    a.jz(end)?;
+    a.set_label(&mut choose)?;
     a.xor(edx, edx)?;
     a.push(edx)?;
-    a.mov(eax, dword_ptr(eax + 4))?;
     a.push(eax)?;
     a.call(u64::from(change_target))?;
     a.add(esp, 8)?;

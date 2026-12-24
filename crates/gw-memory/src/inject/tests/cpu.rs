@@ -5,6 +5,7 @@ use iced_x86::{Decoder, DecoderOptions, Instruction, Mnemonic, OpKind, Register}
 use super::game::{ADDRESSES, FakeGame};
 use crate::Memory;
 
+const CARRY: u32 = 1;
 const ZERO: u32 = 1 << 6;
 /// Carry, parity, sign and overflow: an instruction that sets flags changes them, so that a missing `popfd` is noticed.
 const OTHER_FLAGS: u32 = 0x885;
@@ -90,7 +91,11 @@ impl Cpu {
                 self.set(memory, &i, value);
             }
             Mnemonic::Test => self.calculate(memory, &i, false, |a, b| a & b),
-            Mnemonic::Cmp => self.calculate(memory, &i, false, u32::wrapping_sub),
+            Mnemonic::Cmp => {
+                let is_below = self.get(memory, &i, 0) < self.get(memory, &i, 1);
+                self.calculate(memory, &i, false, u32::wrapping_sub);
+                self.flags = self.flags & !CARRY | u32::from(is_below);
+            }
             Mnemonic::Xor => self.calculate(memory, &i, true, |a, b| a ^ b),
             Mnemonic::Add => self.calculate(memory, &i, true, u32::wrapping_add),
             Mnemonic::Sub => self.calculate(memory, &i, true, u32::wrapping_sub),
@@ -117,7 +122,8 @@ impl Cpu {
             }
             Mnemonic::Je if self.flags & ZERO != 0 => self.ip = i.near_branch32(),
             Mnemonic::Jne if self.flags & ZERO == 0 => self.ip = i.near_branch32(),
-            Mnemonic::Je | Mnemonic::Jne => {}
+            Mnemonic::Jae if self.flags & CARRY == 0 => self.ip = i.near_branch32(),
+            Mnemonic::Je | Mnemonic::Jne | Mnemonic::Jae => {}
             Mnemonic::Jmp => self.ip = self.get(memory, &i, 0),
             Mnemonic::Fld => {
                 let value = memory.read_u32(self.address(&i)).unwrap();
@@ -162,11 +168,12 @@ impl Cpu {
     }
 
     fn address(&self, i: &Instruction) -> u32 {
-        assert_eq!(i.memory_index(), Register::None);
-        let base = match i.memory_base() {
+        let value = |register| match register {
             Register::None => 0,
-            base => self.registers[number(base)],
+            register => self.registers[number(register)],
         };
+        let index = value(i.memory_index()).wrapping_mul(i.memory_index_scale());
+        let base = value(i.memory_base()).wrapping_add(index);
         base.wrapping_add(i.memory_displacement32())
     }
 

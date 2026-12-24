@@ -138,6 +138,8 @@ impl From<InjectError> for gw_core::Error {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HookAddresses {
     pub base_pointer: u32,
+    pub agent_base: u32,
+    pub max_agents: u32,
     // No command works without these
     pub environment: Address,
     pub main_start: Address,
@@ -173,6 +175,8 @@ impl HookAddresses {
     pub fn new(reading: &ReadingAddresses, commands: &CommandAddresses) -> Self {
         Self {
             base_pointer: reading.base_pointer,
+            agent_base: reading.agent_base,
+            max_agents: reading.max_agents,
             environment: commands.environment.clone(),
             main_start: commands.main_start.clone(),
             main_return: commands.main_return.clone(),

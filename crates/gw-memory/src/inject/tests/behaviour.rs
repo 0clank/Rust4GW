@@ -6,8 +6,8 @@ use std::sync::atomic::Ordering;
 
 use super::cpu::{Call, Cpu, EBP, ESP};
 use super::game::{
-    ADDRESSES, BLOCK, COUNTER, FakeGame, MAIN_START, MODULE, QUEUE, SAVED_INDEX, UNCHANGED,
-    addresses, entry,
+    ADDRESSES, AGENT_COUNT, AGENTS, BLOCK, COUNTER, FakeGame, MAIN_START, MODULE, QUEUE,
+    SAVED_INDEX, UNCHANGED, addresses, entry,
 };
 use crate::inject::{Hook, HookAddresses, InjectError, NEXT};
 use crate::{Memory, MemoryError};
@@ -151,6 +151,30 @@ fn each_handler_calls_its_function_and_leaves_the_stack_as_it_was() {
     run(ADDRESSES.use_hero_skill, &[0x62, 2, 0x77]);
     run(ADDRESSES.enter_mission, &[0]);
     assert_eq!(round(&game), []);
+}
+
+/// The game closes itself with an assertion in AvSelect.cpp if it is told to choose an agent that is gone.
+#[test]
+fn nobody_who_is_gone_is_chosen() {
+    let game = game();
+    let mut hook = game.install().unwrap();
+    let mut chosen = |id| {
+        send(&game, &mut hook, &target(id));
+        targets(&round(&game))
+    };
+    assert_eq!(chosen(185), [185]);
+    game.set(AGENTS + 4 * 185, 0);
+    assert_eq!(chosen(185), []);
+    assert_eq!(chosen(186), [186]);
+    // Behind the end of the list, whatever is there
+    game.set(ADDRESSES.max_agents, 186);
+    assert_eq!(chosen(186), []);
+    // To choose nobody is allowed
+    assert_eq!(chosen(0), [0]);
+    // There is no list while a map loads
+    game.set(ADDRESSES.max_agents, AGENT_COUNT);
+    game.set(ADDRESSES.agent_base, 0);
+    assert_eq!(chosen(7), []);
 }
 
 #[test]

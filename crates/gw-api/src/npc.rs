@@ -123,6 +123,10 @@ pub fn go_to_npc(session: &Session, npc: AgentId) -> Result<()> {
     let start = session.now();
     let mut blocked = 0;
 
+    // The original does not look, and the game closes itself if somebody is chosen who is not there
+    if read_patiently(session, || session.agent(npc))?.is_none() {
+        return failed("the NPC is gone");
+    }
     try_send(session, Command::ChangeTarget(npc))?;
     session.sleep_about(PAUSE)?;
     let mut is_asked = try_send(session, Command::TalkTo(npc))?;
@@ -302,6 +306,14 @@ mod tests {
             Error::Failed(why) => why,
             other => panic!("{other:?}"),
         }
+    }
+
+    #[test]
+    fn nobody_is_chosen_who_is_gone() {
+        let sim = Scenario::new(field()).start();
+        let gone = go_to_npc(&play(&sim), AgentId(185)).unwrap_err();
+        assert_eq!(why(gone), "the NPC is gone");
+        assert_eq!(count(&sim, |c| matches!(c, Command::ChangeTarget(_))), 0);
     }
 
     #[test]

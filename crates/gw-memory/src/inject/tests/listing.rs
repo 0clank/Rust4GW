@@ -140,9 +140,19 @@ call UseHeroSkill
 add esp,C
 ljmp CommandReturn
 CommandChangeTarget:
+mov eax,dword[eax+4]
+test eax,eax
+jz ChooseTarget
+cmp eax,dword[MaxAgents]
+jae CommandReturn
+mov edx,dword[AgentBase]
+test edx,edx
+jz CommandReturn
+cmp dword[edx+eax*4],0
+jz CommandReturn
+ChooseTarget:
 xor edx,edx
 push edx
-mov eax,dword[eax+4]
 push eax
 call ChangeTarget
 add esp,8
@@ -403,6 +413,8 @@ fn disassemble(code: &[u8], address: u32) -> Vec<(u32, String)> {
 fn original(listing: &str, code: &[(u32, String)], hook: &Hook) -> Vec<String> {
     let mut names = vec![
         ("BasePointer", ADDRESSES.base_pointer),
+        ("AgentBase", ADDRESSES.agent_base),
+        ("MaxAgents", ADDRESSES.max_agents),
         ("Environment", ADDRESSES.environment),
         ("PacketLocation", ADDRESSES.packet_location),
         ("PacketSend", ADDRESSES.packet_send),

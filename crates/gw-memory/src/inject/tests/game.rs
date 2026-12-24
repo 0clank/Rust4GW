@@ -33,8 +33,14 @@ pub const SERVER: u32 = 0x00B1_0000;
 pub const HEIGHTS: u32 = 0x004A_0000;
 pub const STOP_DRAWING: u32 = BLOCK + 0x1014;
 
+/// Where each agent is, by its number. All of them are there.
+pub const AGENTS: u32 = 0x00B2_0000;
+pub const AGENT_COUNT: u32 = 0x400;
+
 pub struct Addresses {
     pub base_pointer: u32,
+    pub agent_base: u32,
+    pub max_agents: u32,
     pub environment: u32,
     pub packet_location: u32,
     pub packet_send: u32,
@@ -60,6 +66,8 @@ pub struct Addresses {
 
 pub const ADDRESSES: Addresses = Addresses {
     base_pointer: 0x00B0_0000,
+    agent_base: 0x00B0_0030,
+    max_agents: 0x00B0_0038,
     environment: 0x00B0_0010,
     packet_location: 0x00B0_0020,
     packet_send: 0x0050_1000,
@@ -87,6 +95,8 @@ pub const ADDRESSES: Addresses = Addresses {
 pub fn addresses() -> HookAddresses {
     HookAddresses {
         base_pointer: ADDRESSES.base_pointer,
+        agent_base: ADDRESSES.agent_base,
+        max_agents: ADDRESSES.max_agents,
         environment: Ok(ADDRESSES.environment).into(),
         packet_location: Ok(ADDRESSES.packet_location).into(),
         packet_send: Ok(ADDRESSES.packet_send).into(),
@@ -167,7 +177,10 @@ impl FakeGame {
             code.extend([0x90; 10]);
             code
         });
-        game.add(ADDRESSES.base_pointer, &[0; 0x30]);
+        game.add(ADDRESSES.base_pointer, &[0; 0x40]);
+        game.add(AGENTS, &[1; 4 * AGENT_COUNT as usize]);
+        game.set(ADDRESSES.agent_base, AGENTS);
+        game.set(ADDRESSES.max_agents, AGENT_COUNT);
         game.add(TRADER_START, &TRADER_UNCHANGED);
         game.add(DRAWING_START, &DRAWING_UNCHANGED);
         game
