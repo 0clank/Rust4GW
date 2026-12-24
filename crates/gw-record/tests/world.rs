@@ -1102,6 +1102,71 @@ fn a_closed_door_is_stored_once_also_in_a_town() {
     assert!(home.sql(doors_now).ends_with("\n239\t37\n239\t63"));
 }
 
+fn animal(agent: u32, side: &str, x: i32, name: Option<&str>) -> String {
+    let mut lines = format!(
+        r#"{{"t":1000,"is":"seen","agent":{agent},"side":"{side}","model":41,"level":3,"profession":null,"boss":false}}
+{{"t":1000,"is":"places","all":[{{"a":{agent},"hp":100,"x":{x},"y":0}}]}}
+"#
+    );
+    if let Some(name) = name {
+        lines += &format!(r#"{{"t":1200,"is":"name","agent":{agent},"name":"{name}"}}"#);
+        lines += "\n";
+    }
+    lines
+}
+
+#[test]
+fn each_animal_is_stored_once_and_not_as_a_foe() {
+    let home = Home::new("animals");
+    let now = |home: &Home| {
+        home.sql("SELECT name, tameable, level, x, seen, visits FROM animal_on_map ORDER BY x")
+    };
+    // Two that stand together, and one of them is attacked and comes back as a foe
+    let first = ARRIVED.to_owned()
+        + &animal(7, "animal", 1000, Some("Tiger"))
+        + &animal(8, "animal", 1200, None)
+        + "{\"t\":1300,\"is\":\"gone\",\"agents\":[8]}\n"
+        + &animal(8, "foe", 1300, None);
+    assert_eq!(home.add(1, &first).new_animals, 2);
+    assert!(home.foes().is_empty());
+    home.change("INSERT INTO animal (name, source) VALUES ('Tiger', 'a test')");
+    let known = now(&home);
+    assert!(
+        known.ends_with("\nTiger\tTiger\t3\t1000\t1\t1\nTiger\tTiger\t3\t1200\t1\t1"),
+        "{known}"
+    );
+
+    // One of them has walked a little, and another stands far away. The own pet does not count
+    let second = ARRIVED.to_owned()
+        + &animal(20, "animal", 1500, Some("Tiger"))
+        + &animal(21, "animal", 4000, Some("Tiger"))
+        + &animal(22, "spirit", 9000, Some("Tiger"));
+    assert_eq!(home.add(2, &second).new_animals, 1);
+    let known = now(&home);
+    assert!(
+        known.ends_with(
+            "\nTiger\tTiger\t3\t1000\t1\t2\nTiger\tTiger\t3\t1200\t2\t2\nTiger\tTiger\t3\t4000\t1\t2"
+        ),
+        "{known}"
+    );
+    // The same recording again
+    assert_eq!(home.add(2, &second).new_animals, 0);
+    assert_eq!(now(&home), known);
+    world::add_again(&home.0, true).unwrap();
+    assert_eq!(now(&home), known);
+
+    let map = Some("239".to_owned());
+    let question = Question {
+        map,
+        ..Question::default()
+    };
+    let told = world::facts(&home.0, &question).unwrap();
+    assert!(
+        told.contains("Tiger level 3 at 4000, 0: can be tamed"),
+        "{told}"
+    );
+}
+
 #[test]
 fn the_first_ground_of_a_map_stays() {
     let home = Home::new("ground");
@@ -1192,7 +1257,7 @@ fn heights_are_kept_when_an_older_file_has_none() {
     write(400, "");
     home.add(1, ARRIVED);
     let db = rusqlite::Connection::open(home.0.join("world/world.db")).unwrap();
-    db.execute_batch("DROP TABLE ground_height; DROP TABLE door; DROP VIEW ware_exactly; DROP TABLE dye; ALTER TABLE upgrade DROP COLUMN digits; DROP TABLE boss_spawn_when; DROP TABLE boss_spawn_point; DROP TABLE boss_spawn; DROP TABLE boss; CREATE TABLE boss_place (id INTEGER); PRAGMA user_version = 2")
+    db.execute_batch("DROP VIEW animal_on_map; DROP TABLE seen_animal; DROP TABLE animal_visit; DROP TABLE area_animal; DROP TABLE animal; DROP TABLE ground_height; DROP TABLE door; DROP VIEW ware_exactly; DROP TABLE dye; ALTER TABLE upgrade DROP COLUMN digits; DROP TABLE boss_spawn_when; DROP TABLE boss_spawn_point; DROP TABLE boss_spawn; DROP TABLE boss; CREATE TABLE boss_place (id INTEGER); PRAGMA user_version = 2")
         .unwrap();
     drop(db);
 

@@ -9,8 +9,8 @@ use rusqlite::Connection;
 use super::db::{self, Said};
 use super::npcs::{Npc, NpcsOfMap, Page, Ware};
 use super::{
-    Answer, Counts, Group, Kind, KnownKind, MapSeen, Numbers, areas, compare_level, fitting, foes,
-    gears, maps, npcs, skills,
+    Answer, Counts, Group, Kind, KnownKind, MapSeen, Numbers, animals, areas, compare_level,
+    fitting, foes, gears, maps, npcs, skills,
 };
 
 /// How many values of a number are shown, the most frequent first.
@@ -59,13 +59,25 @@ pub fn facts(home: &Path, question: &Question) -> Answer<String> {
     let maps = maps::read(&db, is_map, [part]).said()?;
     let npcs = npcs::read(&db, is_map, [part]).said()?;
     let mut areas = Vec::new();
+    let mut animals = String::new();
     if question.map.is_some() {
         let is_area = match part.parse::<u32>() {
             Ok(_) => "location.id IN (SELECT location FROM map WHERE id = ?)",
             Err(_) => "instr(lower(location.name), lower(?)) > 0",
         };
         areas = areas::read(&db, is_area, [part]).said()?;
-        if maps.is_empty() && npcs.is_empty() && areas.is_empty() {
+        let sql = format!(
+            "SELECT map.id, coalesce(name, '?') FROM map LEFT JOIN location ON location.id = location WHERE {is_map} ORDER BY 1"
+        );
+        let found: Vec<(u32, String)> =
+            db::all(&db, &sql, [part], |row| Ok((row.get(0)?, row.get(1)?))).said()?;
+        for (id, name) in found {
+            let told = animals::tell(&db, id).said()?;
+            if !told.is_empty() {
+                let _ = writeln!(animals, "{name} ({id})\n{told}");
+            }
+        }
+        if maps.is_empty() && npcs.is_empty() && areas.is_empty() && animals.is_empty() {
             return Err(format!("no map fits {part}"));
         }
     }
@@ -112,6 +124,7 @@ pub fn facts(home: &Path, question: &Question) -> Answer<String> {
             let _ = writeln!(out, "  {}", npc_line(npc));
         }
     }
+    out += &animals;
     for area in &areas {
         area.show(&mut out, is_mode);
     }

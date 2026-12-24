@@ -20,6 +20,7 @@ use crate::landscape;
 use crate::visits::{self, FoeLog, VisitLog, Visits};
 use crate::{GROUND_FOLDER, VISITS_FOLDER, ground};
 
+mod animals;
 mod areas;
 mod db;
 mod facts;
@@ -221,6 +222,7 @@ pub struct Added {
     pub npcs: usize,
     /// Levels of the ground that were never seen closed before.
     pub new_doors: usize,
+    pub new_animals: usize,
     /// One line for each map with new visits or new ground: what it had before and has then.
     pub maps: Vec<String>,
     /// Recordings that cannot be read, and why.
@@ -231,8 +233,13 @@ impl std::fmt::Display for Added {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             out,
-            "{} visits, {} new groups of foes, {} new kinds of foes, {} NPCs with something new, {} new doors",
-            self.visits, self.new_groups, self.new_kinds, self.npcs, self.new_doors
+            "{} visits, {} new groups of foes, {} new kinds of foes, {} NPCs with something new, {} new doors, {} new animals",
+            self.visits,
+            self.new_groups,
+            self.new_kinds,
+            self.npcs,
+            self.new_doors,
+            self.new_animals
         )?;
         for map in &self.maps {
             write!(out, "\n  {map}")?;
@@ -264,6 +271,8 @@ struct Stay {
     in_sight: BTreeMap<u32, Seen>,
     /// Whether the recording has the numbers of everybody. Older ones do not.
     has_stats: bool,
+    /// Agent and model of all animals so far. One that was attacked can come back as a foe.
+    animals: BTreeSet<(u32, u32)>,
     /// Agent and model of all foes so far: one that comes back into sight is not a new one.
     all: BTreeSet<(u32, u32)>,
     spawns: Vec<FoeLog>,
@@ -309,9 +318,12 @@ pub fn add(home: &Path, recordings: &[PathBuf], save: bool) -> Answer<Added> {
         for stay in stays {
             world.add(stay, &mut added)?;
         }
-        for met in met {
+        for mut met in met {
             world.take_ground(met.map, met.name.as_deref(), None)?;
             added.new_doors += maps::add_doors(&world.db, &met).said()?;
+            added.new_animals += std::mem::take(&mut met.animals)
+                .add(&world.db, met.map, met.name.as_deref(), &met.visit)
+                .said()?;
             added.npcs += world.npcs.add(&world.db, met).said()?;
         }
     }
@@ -348,15 +360,18 @@ pub fn add_again(home: &Path, save: bool) -> Answer<Added> {
     world.kinds.clear();
     world
         .db
-        .execute_batch("DELETE FROM visit; DELETE FROM spawn_group; DELETE FROM seen_foe; DELETE FROM npc; DELETE FROM npc_visit; DELETE FROM door;")
+        .execute_batch("DELETE FROM visit; DELETE FROM spawn_group; DELETE FROM seen_foe; DELETE FROM npc; DELETE FROM npc_visit; DELETE FROM door; DELETE FROM animal_visit; DELETE FROM seen_animal;")
         .said()?;
     let mut added = Added::default();
     for stay in all {
         world.add(stay, &mut added)?;
     }
-    for met in all_met {
+    for mut met in all_met {
         world.take_ground(met.map, met.name.as_deref(), None)?;
         added.new_doors += maps::add_doors(&world.db, &met).said()?;
+        added.new_animals += std::mem::take(&mut met.animals)
+            .add(&world.db, met.map, met.name.as_deref(), &met.visit)
+            .said()?;
         added.npcs += world.npcs.add(&world.db, met).said()?;
     }
     world.finish(added, save)
@@ -1006,6 +1021,7 @@ impl Stay {
             places: BTreeMap::new(),
             in_sight: BTreeMap::new(),
             has_stats: false,
+            animals: BTreeSet::new(),
             all: BTreeSet::new(),
             spawns: Vec::new(),
             kinds: BTreeMap::new(),
@@ -1065,6 +1081,10 @@ impl Stay {
                     Side::Hero | Side::Party => {
                         self.party.insert(agent);
                     }
+                    Side::Animal => {
+                        self.animals.insert((agent, model));
+                    }
+                    Side::Foe if self.animals.contains(&(agent, model)) => {}
                     Side::Foe => {
                         let is_new = self.all.insert((agent, model));
                         let foe = Seen {

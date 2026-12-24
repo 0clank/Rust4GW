@@ -294,6 +294,8 @@ pub enum Side {
     Spirit,
     Minion,
     Npc,
+    /// That nobody owns. It fights only if somebody attacks it. Most can be tamed.
+    Animal,
 }
 
 /// What the player can choose in a dialog.

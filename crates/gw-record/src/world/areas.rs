@@ -22,6 +22,8 @@ pub(super) struct Area {
     source: String,
     exits: Vec<String>,
     foes: Vec<AreaFoe>,
+    /// Those that can be tamed, with their level.
+    animals: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -58,6 +60,9 @@ pub(super) fn read(db: &Connection, which: &str, values: impl Params) -> Sql<Vec
         })
     })?;
     for area in &mut areas {
+        let sql = "SELECT animal.name || ' level ' || level FROM area_animal JOIN animal ON animal.id = animal \
+                   WHERE area = ? ORDER BY 1";
+        area.animals = all(db, sql, [area.id], |row| row.get(0))?;
         let sql = "SELECT name FROM area_exit JOIN location ON location.id = leads_to WHERE area = ? ORDER BY name";
         area.exits = all(db, sql, [area.id], |row| row.get(0))?;
         let sql = "SELECT area_foe.id, foe, area_foe.name, area_foe.boss, only_if, profession FROM area_foe \
@@ -127,6 +132,9 @@ impl Area {
                 let _ = write!(out, ", {only}");
             }
             out.push('\n');
+        }
+        if !self.animals.is_empty() {
+            let _ = writeln!(out, "  Can be tamed: {}", self.animals.join(", "));
         }
     }
 }
