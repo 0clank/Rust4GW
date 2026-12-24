@@ -128,6 +128,7 @@ function listLayers(map: GameMap) {
   const foes = (hard: boolean) => map.groups.filter((g) => g.hard === hard).reduce((sum, g) => sum + g.foes.length, 0);
   const rows: [Layer, string, number, string, string?][] = [
     ["exits", "Exits", map.exits.length, "exit"],
+    ["doors", "Doors", map.doors.length, "door"],
     ["npcs", "NPCs", map.npcs.length, "npc"],
     ["foesHard", "Foes in hard mode", foes(true), "foe"],
     ["foesNormal", "Foes in normal mode", foes(false), "foe"],
@@ -192,6 +193,7 @@ function listPlaces(map: GameMap) {
     : undefined;
   get("places").replaceChildren(
     ...list("Exits", map.exits.map((at) => ({ kind: "exit", at })), leads),
+    ...list("Doors", map.doors.map((at) => ({ kind: "door", at })), "Each was closed when somebody recorded it. It can be open at another time."),
     ...(map.groups.length === 0 && map.pieces.size > 0 ? [element("h2", "Groups of foes"), element("p", "No foes are stored for this map.")] : []),
     ...list("Groups of foes", map.groups.map((at) => ({ kind: "group", at }))),
     ...list("NPCs", map.npcs.map((at) => ({ kind: "npc", at }))),
@@ -207,6 +209,7 @@ const sentence = (names: string[]) => new Intl.ListFormat("en").format(names);
 function titleOf(place: Place): string {
   switch (place.kind) {
     case "exit": return `Exit ${place.at.number}`;
+    case "door": return map && map.doors.length > 1 ? `Door ${map.doors.indexOf(place.at) + 1}` : "Door";
     case "npc": return place.at.name ?? `Unnamed (model ${place.at.model})`;
     case "foe": return place.at.name;
     case "group": return groupName(place.at);
@@ -223,6 +226,7 @@ const times = (count: number, what: string) => `${count} ${what}${count === 1 ? 
 function factsOf(place: Place): [string, string][] {
   switch (place.kind) {
     case "exit": return [];
+    case "door": return [["Ground", `Level ${place.at.plane}, was closed`]];
     case "npc": {
       const n = place.at;
       return [

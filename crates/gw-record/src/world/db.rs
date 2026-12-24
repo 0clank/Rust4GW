@@ -13,7 +13,10 @@ const TABLES: &str = include_str!("schema.sql");
 /// The version that has only [`TABLES`].
 const FIRST_VERSION: i64 = 2;
 /// Tables that came later. Each one makes the next version.
-const LATER: [&str; 1] = [include_str!("heights.sql")];
+const LATER: [&str; 2] = [
+    include_str!("heights.sql"),
+    include_str!("doors_and_wares.sql"),
+];
 const VERSION: i64 = FIRST_VERSION + LATER.len() as i64;
 /// Several clients can end their runs at the same time.
 const WAIT: Duration = Duration::from_secs(60);
