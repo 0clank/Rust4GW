@@ -1,5 +1,6 @@
 //! Going to far points around walls and over bridges, with or without fighting on the way.
 
+mod journey;
 mod objects;
 mod special;
 mod stay;
@@ -9,6 +10,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
 
+pub use journey::Journey;
 pub use special::{GolemBomb, KegBoss};
 pub use stay::{Follow, Hold};
 pub use sweep::Sweep;
