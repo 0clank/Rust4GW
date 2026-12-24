@@ -142,10 +142,10 @@
 		"Strength of Honor": {"type": "enchantment", "use": false, "note": "Costs energy for as long as it is on somebody, which cannot be seen"},
 		"Judge's Insight": {"type": "enchantment", "target": "front_ally", "priority": 60, "again_after": 18},
 		"Balthazar's Pendulum": {"type": "enchantment", "target": "front_ally", "priority": 55, "again_after": 15},
-		"Defender's Zeal": {"type": "hex", "priority": 56, "requires": {"target": "martial"}, "forbids": {"target": "hexed"}},
-		"Scourge Healing": {"type": "hex", "priority": 40, "requires": {"target": "caster"}, "forbids": {"target": "hexed"}},
-		"Scourge Enchantment": {"type": "hex", "priority": 42, "requires": {"target": "caster"}, "forbids": {"target": "hexed"}},
-		"Scourge Sacrifice": {"type": "hex", "priority": 30, "requires": {"target": "caster"}, "forbids": {"target": "hexed"}},
+		"Defender's Zeal": {"type": "hex", "priority": 56, "requires": {"target": "martial"}, "again_after": 26},
+		"Scourge Healing": {"type": "hex", "priority": 40, "requires": {"target": "caster"}, "again_after": 30},
+		"Scourge Enchantment": {"type": "hex", "priority": 42, "requires": {"target": "caster"}, "again_after": 30},
+		"Scourge Sacrifice": {"type": "hex", "priority": 30, "requires": {"target": "caster"}, "again_after": 18},
 		"Pacifism": {"type": "hex", "use": false, "note": "Ends with the first damage"},
 		"Amity": {"type": "hex", "use": false, "note": "Ends with the first damage"}
 	}
