@@ -42,8 +42,9 @@ pub use sql::sql;
 
 /// In the folder of the program.
 pub const FOLDER: &str = "world";
-/// A foe first seen closer than this, some time after the player came, was not there before.
-const EDGE_OF_SIGHT: f32 = 4_500.0;
+/// A foe first seen closer than this, some time after the player came, was not there before. On Panjiang Peninsula such foes
+/// came out up to 1100 away, and all others were seen from 4400 or more.
+const EDGE_OF_SIGHT: f32 = 4_000.0;
 /// Only spirits attack with skills of such names, as "Pain (attack)".
 const SPIRIT_ATTACK: &str = "(attack)";
 /// Milliseconds after the player came to a map in which the foes of the surroundings appear.
@@ -290,7 +291,7 @@ struct Stay {
     /// When the player was last moved far away at once.
     jumped: Option<u64>,
     kinds: BTreeMap<u32, Kind>,
-    /// Models that are spirits of the foes. Older recordings have them as foes.
+    /// Models that are spirits, also those that the recording has as foes.
     spirits: BTreeSet<u32>,
     ground: Option<Ground>,
 }
@@ -1119,7 +1120,11 @@ impl Stay {
                             kind.boss |= boss;
                         }
                     }
-                    Side::Spirit | Side::Minion | Side::Npc => {}
+                    // Some do not attack, such as those of a ranger, and the game can have the same one as a foe
+                    Side::Spirit => {
+                        self.spirits.insert(model);
+                    }
+                    Side::Minion | Side::Npc => {}
                 }
             }
             What::Stats { agent, stats } => self.hears_stats(agent, stats),

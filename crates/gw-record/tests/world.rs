@@ -427,7 +427,7 @@ fn a_foe_that_hides_is_stored_where_it_came_out() {
         + &gone(22_000, 8)
         + &foe(23_000, 8, 5, r#""x":0,"y":4950"#)
         // Comes out at once, so the second time is not where it hides
-        + &foe(24_000, 9, 5, r#""x":-4000,"y":0"#)
+        + &foe(24_000, 9, 5, r#""x":-3900,"y":0"#)
         + &gone(25_000, 9)
         + &foe(26_000, 9, 5, r#""x":-3000,"y":0"#)
         + &me(60_000, 2_000)
@@ -447,7 +447,7 @@ fn a_foe_that_hides_is_stored_where_it_came_out() {
     assert_eq!(
         places,
         [
-            (-4_000, 0, Some((0, 0))),
+            (-3_900, 0, Some((0, 0))),
             (0, 4_900, None),
             came_out,
             (31_000, 0, None)
@@ -1024,7 +1024,10 @@ fn spirits_of_the_foes_are_no_foes() {
         + &foe(0, 7, 3962, r#""x":1000,"y":0"#)
         + &foe(1000, 8, 4265, r#""x":1000,"y":0"#)
         + attack
-        + "\n";
+        + "\n"
+        // One that does not attack, once seen as what it is
+        + &foe(2000, 9, 4275, r#""x":1000,"y":0"#).replace("foe", "spirit")
+        + &foe(3000, 10, 4275, r#""x":1000,"y":0"#);
     home.add(1, &text);
     let models: Vec<_> = home.foes().iter().map(|kind| kind.model).collect();
     assert_eq!(models, [3962]);
