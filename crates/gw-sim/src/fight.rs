@@ -31,6 +31,7 @@ pub struct Fighter {
     pub(crate) spirits_stronger: u32,
     pub(crate) strike_level: Option<u32>,
     pub(crate) pierces: u32,
+    pub(crate) ignores: u32,
     pub(crate) criticals: u32,
     pub(crate) critical_energy: u32,
     pub(crate) energy_of_dead: u32,
@@ -71,6 +72,7 @@ impl Fighter {
             spirits_stronger: 0,
             strike_level: None,
             pierces: 0,
+            ignores: 0,
             criticals: 0,
             critical_energy: 0,
             energy_of_dead: 0,
@@ -170,6 +172,12 @@ impl Fighter {
     /// Its attack skills count so many percent of the armor less.
     pub fn pierces(mut self, percent: u32) -> Self {
         self.pierces = percent;
+        self
+    }
+
+    /// All its attacks count so many points of the armor less, but its spells do not.
+    pub fn ignores_armor(mut self, points: u32) -> Self {
+        self.ignores = points;
         self
     }
 

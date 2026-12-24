@@ -218,19 +218,19 @@ about its foes, their skills, the ground, and the build that the recordings have
 health the party and its spirits lost, who died, how often each skill was used, and which effects of skills are not simulated. A
 fight ends after 8 seconds without a hit. `--seed` gives other luck.
 
-Compared with one recording each, on 2026-12-24, with 8 runs, and 16 on Minister Cho's Estate. In 2 of those the party was wiped,
-and they are left out. All others ended with every foe killed. No number was made for a
+Compared with one recording each, on 2026-12-24 and with 8 runs, which all ended with every foe killed. In other runs of Minister
+Cho's Estate the party was wiped now and then, in 2 of 16 with the version before. No number was made for a
 single map, but the rules for foes in hard mode were measured in the recordings of these maps and of Minister Cho's Estate:
 
 | | Sunqua Vale | simulated | Panjiang Peninsula | simulated | Kinya Province | simulated | Minister Cho's Estate | simulated |
 |---|---|---|---|---|---|---|---|---|
-| Seconds in fights | 1,315 | 1,263 | 2,270 | 1,899 | 1,161 | 1,246 | 1,427 | 1,792 |
-| Health that the party lost | 7,246 | 7,756 | 34,450 | 21,713 | 12,948 | 13,996 | 21,000 | 14,764 |
-| Health that its spirits lost | 8,305 | 4,944 | 25,643 | 9,546 | 5,555 | 5,492 | 32,700 | 15,321 |
+| Seconds in fights | 1,315 | 1,250 | 2,270 | 1,903 | 1,161 | 1,228 | 1,427 | 1,735 |
+| Health that the party lost | 7,246 | 7,548 | 34,450 | 23,163 | 12,948 | 13,578 | 21,000 | 15,558 |
+| Health that its spirits lost | 8,305 | 4,609 | 25,643 | 10,479 | 5,555 | 5,764 | 32,700 | 15,114 |
 | Deaths in the party | 0 | 0 | 4 | 0 | 0 | 0 | 0 | 0 |
 
-Plain attacks of foes do nothing in about 80% of all cases, and in recordings of Sunqua Vale and Kinya Province in 43%. Why is not
-known yet. Those that do something take about as much health as in recordings.
+Shelter and Union stand as often as in recordings, during about 9 of 10 plain attacks of foes. The attacks themselves were too weak,
+so foes count 20 armor less now.
 
 Guessed are the weapons of foes, how much energy they have at first, the ranks that nobody knows (18), and when heroes and foes
 choose which skill.
