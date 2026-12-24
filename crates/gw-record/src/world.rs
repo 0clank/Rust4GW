@@ -54,8 +54,6 @@ const SPIRIT_ATTACK: &str = "(attack)";
 const ARRIVING: u64 = 5_000;
 /// Nobody goes this far between two looks: the player was moved, as after a defeat, and comes to other surroundings.
 const JUMP: f32 = 2_500.0;
-/// The game gives numbers beyond this for somebody who has no place yet.
-const FAR_OUTSIDE: i32 = 1_000_000;
 /// Shorter than this, a recording shows only the end of a stay.
 const MOMENT: u64 = 2_000;
 /// Between two points of the way of a foe, and how far it has to get from its first place. Less is standing around.
@@ -325,19 +323,32 @@ struct Seen {
     used: BTreeMap<u32, u64>,
 }
 
+/// Whether a foe used this skill.
+fn was_used(kinds: &BTreeMap<u32, Kind>, skill: &str) -> bool {
+    let mut skills = kinds
+        .values()
+        .flat_map(|kind| &kind.stats)
+        .flat_map(|numbers| numbers.skills.values());
+    skills.any(|used| used.name.as_deref() == Some(skill))
+}
+
+/// Kinds that another foe raised from bodies, such as "Bone Minion" with "Animate Bone Minions".
+fn minions_by_name(kinds: &BTreeMap<u32, Kind>) -> Vec<u32> {
+    let minions = kinds.iter().filter(|(_, kind)| {
+        kind.name.as_deref().is_some_and(|name| {
+            let skill = format!("Animate {name}");
+            was_used(kinds, &skill) || was_used(kinds, &format!("{skill}s"))
+        })
+    });
+    minions.map(|(model, _)| *model).collect()
+}
+
 /// Kinds that the game shows as foes, but that carry the name of a skill which another foe used, such as "Spirit of Recuperation".
 fn spirits_by_name(kinds: &BTreeMap<u32, Kind>) -> Vec<u32> {
-    let used = |skill: &str| {
-        let mut skills = kinds.values().flat_map(|kind| &kind.stats);
-        skills.any(|numbers| {
-            let mut skills = numbers.skills.values();
-            skills.any(|used| used.name.as_deref() == Some(skill))
-        })
-    };
     let spirits = kinds.iter().filter(|(_, kind)| {
         let name = kind.name.as_deref();
         let skill = name.and_then(|name| name.strip_prefix("Spirit of "));
-        skill.is_some_and(used)
+        skill.is_some_and(|skill| was_used(kinds, skill))
     });
     spirits.map(|(model, _)| *model).collect()
 }
@@ -1202,6 +1213,10 @@ impl Stay {
         self.kinds.retain(|model, _| !self.spirits.contains(model));
         self.spawns
             .retain(|foe| !self.spirits.contains(&foe.first.model));
+        // The same for minions, but their numbers are worth keeping
+        let minions = minions_by_name(&self.kinds);
+        self.spawns
+            .retain(|foe| !minions.contains(&foe.first.model));
         for kind in self.kinds.values_mut() {
             for numbers in &mut kind.stats {
                 numbers.hard = is_hard;
@@ -1426,7 +1441,7 @@ impl Stay {
             let Some(foe) = self.in_sight.get_mut(&place.a) else {
                 continue;
             };
-            if place.x.saturating_abs().max(place.y.saturating_abs()) > FAR_OUTSIDE {
+            if !place.is_on_map() {
                 continue;
             }
             let kind = foe.kind;

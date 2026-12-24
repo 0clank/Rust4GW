@@ -356,6 +356,14 @@ pub struct Place {
     pub f: bool,
 }
 
+impl Place {
+    /// The game gives numbers far outside for somebody who has no place yet.
+    pub(crate) fn is_on_map(&self) -> bool {
+        const FAR_OUTSIDE: u32 = 1_000_000;
+        self.x.unsigned_abs().max(self.y.unsigned_abs()) <= FAR_OUTSIDE
+    }
+}
+
 fn is_zero(bits: &u32) -> bool {
     *bits == 0
 }
