@@ -73,7 +73,7 @@
 //! - **Faction points** are taken by an NPC with [`Npc::takes`], 5000 at a time.
 //! - **Sight:** foes and NPCs further away than the compass shows are not in the list of agents.
 //! - **Fights by the rules of the game**, for those who have a [`fight::Fighter`] and skills with [`fight::Deed`]s: armor, energy,
-//!   conditions, hexes, enchantments, interrupts, blocking, and spirits that attack and protect. Foes use skills and choose
+//!   conditions, hexes, enchantments, interrupts, blocking, and spirits that attack and protect, and minions of the party. Foes use skills and choose
 //!   whom to attack as often as in recordings. Chance is the same for the same [`Scenario::seed`].
 //!
 //! # What is not
@@ -82,9 +82,9 @@
 //!   [`SimSkill::real`] have the costs and times of the game, see [`skills`], but only do what they are told here.
 //! - Finding a way, hills, and heroes or foes getting stuck: they walk through walls. Sliding along an obstacle.
 //! - Without a [`fight::Fighter`]: what hexes and enchantments do, conditions, interrupts and what spirits do. With one:
-//!   critical hits, how long arrows and spells fly, and that a dead one leaves a corpse to use.
+//!   how long arrows and spells fly, and minions of foes or without a master.
 //! - Knock-downs, weapon ranges by type.
-//! - Minions, pets, henchmen, other players, and what is in a quest. What effects and morale change.
+//! - Pets, henchmen, other players, and what is in a quest. What effects and morale change.
 //! - What items can be equipped, and which bag takes them.
 //! - Death penalty: a shrine always works, also after many deaths in hard mode.
 //! - What a title, a weapon set and the behaviour of a hero change. [`World`] only tells what was chosen.

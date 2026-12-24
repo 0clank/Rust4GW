@@ -101,6 +101,7 @@ pub enum Happened {
 pub enum Who {
     Party,
     Spirit,
+    Minion,
     Foe,
     SpiritOfFoe,
 }

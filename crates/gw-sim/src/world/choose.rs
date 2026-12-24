@@ -11,8 +11,9 @@ use crate::scenario::SimSkill;
 use crate::unit::{Doing, Unit};
 
 /// How often heroes, the player and spirits were attacked by foes on Sunqua Vale and Panjiang Peninsula, in hard mode with
-/// three heroes and up to seven spirits.
-const ATTACKED: (f32, f32, f32) = (3157.0, 293.0, 329.0);
+/// three heroes and up to seven spirits. Minions were attacked 269 times on Jaya Bluffs for each 167 times of the heroes, with
+/// mostly 11 of them.
+const ATTACKED: (f32, f32, f32, f32) = (3157.0, 293.0, 329.0, 5085.0);
 /// The part of the health below which others heal somebody. Tried out so that healers use their skills as often as in recordings.
 const HURT: f32 = 0.9;
 /// Made up. Chance to notice in one look that somebody uses a skill that can be interrupted.
@@ -38,24 +39,28 @@ impl World {
     pub(super) fn whom_foes_attack(&mut self, index: usize, reach: f32) -> Option<usize> {
         let own = &self.units[index];
         let is_near = |unit: &Unit| unit.is_up() && unit.distance_to(own) <= reach;
-        let (mut heroes, mut player, mut spirits) = (Vec::new(), Vec::new(), Vec::new());
+        let (mut heroes, mut player) = (Vec::new(), Vec::new());
+        let (mut spirits, mut minions) = (Vec::new(), Vec::new());
         for (index, unit) in self.units.iter().enumerate() {
             if !is_near(unit) || unit.is_hostile() {
                 continue;
             }
             if unit.spirit.is_some() {
                 spirits.push(index);
+            } else if unit.minion.is_some() {
+                minions.push(index);
             } else if index == 0 {
                 player.push(index);
             } else if unit.is_party() {
                 heroes.push(index);
             }
         }
-        let (often_hero, often_player, often_spirit) = ATTACKED;
+        let (often_hero, often_player, often_spirit, often_minion) = ATTACKED;
         let kinds = [
             (heroes, often_hero),
             (player, often_player),
             (spirits, often_spirit),
+            (minions, often_minion),
         ];
         let there = || kinds.iter().filter(|(who, _)| !who.is_empty());
         let mut left = self.dice.roll() * there().map(|(_, often)| often).sum::<f32>();
@@ -219,8 +224,18 @@ impl World {
                 return hexed.map(|target| (3, target));
             }
         }
+        if does(|does| matches!(does, Does::Raise(_))) {
+            return self.corpse_for(index).map(|_| (3, index));
+        }
         // Everything else only in a fight
         let aim = aim?;
+        if does(|does| matches!(does, Does::HealMinions(_))) {
+            let some = self.units.iter().any(|unit| {
+                let is_mine = unit.minion.as_ref().is_some_and(|it| it.master == me);
+                is_mine && unit.is_up() && unit.health_part() < HURT
+            });
+            return some.then_some((5, index));
+        }
         if does(|does| matches!(does, Does::CallSpirits)) {
             let far = self.units.iter().any(|unit| {
                 unit.spirit.as_ref().is_some_and(|it| it.master == me)

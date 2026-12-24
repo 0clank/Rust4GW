@@ -812,3 +812,202 @@ fn some_skills_do_more_with_more_energy_than_the_foe() {
     assert!(hits(50));
     assert!(!hits(200));
 }
+
+fn minion() -> Minion {
+    let fighter = Fighter::new(20).armor(60);
+    let fighter = fighter.weapon((7, 7), DamageKind::Physical, ms(2_000));
+    Minion::new(fighter, 100, 600.0)
+}
+
+/// Raises minions with its first skill. The foes are far apart and asleep.
+fn necromancer(minion: Minion, foes: impl IntoIterator<Item = Foe>) -> Sim {
+    let raise = SimSkill::new(1, Effect::Nothing)
+        .activation(ms(500))
+        .recharge(ms(1_000))
+        .does(
+            SkillKind::Spell,
+            Aim::Own,
+            [Deed::new(Does::Raise(minion), To::Own)],
+        );
+    let map = foes.into_iter().fold(field(), Map::foe);
+    Scenario::new(map).player(mage([raise])).start()
+}
+
+fn minions(sim: &Sim) -> Vec<Agent> {
+    let session = Session::new(sim, Control::new(), 1, |_| {});
+    let agents = session.agents().unwrap().into_iter();
+    agents
+        .filter(|agent| agent.allegiance == Allegiance::Minion && !agent.is_dead())
+        .collect()
+}
+
+fn kill(sim: &Sim, foes: std::ops::Range<usize>) {
+    sim.world(|world| {
+        for foe in &world.foes()[foes] {
+            world.kill(foe.id);
+        }
+    });
+}
+
+#[test]
+fn each_corpse_gives_one_minion_and_some_foes_leave_none() {
+    let raised = |foe: Foe, is_dead: bool| {
+        let sim = necromancer(minion(), [foe]);
+        if is_dead {
+            kill(&sim, 0..1);
+        }
+        for _ in 0..2 {
+            use_skill(&sim, 1);
+            wait(&sim, 2_000);
+        }
+        minions(&sim).len()
+    };
+    let foe = || target(Fighter::new(20));
+    assert_eq!(raised(foe(), true), 1);
+    assert_eq!(raised(foe(), false), 0);
+    assert_eq!(raised(foe().no_corpse(), true), 0);
+}
+
+#[test]
+fn the_oldest_minion_dies_when_there_are_too_many() {
+    let foe = || target(Fighter::new(20));
+    let sim = necromancer(minion().most(2), [foe(), foe(), foe()]);
+    kill(&sim, 0..3);
+    let mut seen = Vec::new();
+    for _ in 0..3 {
+        use_skill(&sim, 1);
+        wait(&sim, 2_000);
+        let ids: Vec<AgentId> = minions(&sim).iter().map(|it| it.id).collect();
+        seen.push(ids);
+    }
+    assert_eq!(seen[1].len(), 2);
+    assert_eq!(seen[2].len(), 2);
+    assert!(!seen[2].contains(&seen[0][0]), "{seen:?}");
+}
+
+/// One arrow is 2 points a second: 40 of the 100 in the first 20 seconds, and then 4 points a second for 15 more.
+#[test]
+fn a_minion_loses_health_faster_and_faster() {
+    let sim = necromancer(minion(), [target(Fighter::new(20))]);
+    kill(&sim, 0..1);
+    use_skill(&sim, 1);
+    wait(&sim, 34_000);
+    assert_eq!(minions(&sim).len(), 1);
+    wait(&sim, 3_000);
+    assert_eq!(minions(&sim).len(), 0);
+}
+
+#[test]
+fn a_minion_fights_foes_and_they_fight_it() {
+    let corpse = target(Fighter::new(20));
+    let fighter = Fighter::new(20).weapon((9, 9), DamageKind::Physical, ms(1_000));
+    let other = Foe::at(1_300.0, 0.0)
+        .health(1_000)
+        .reach(1_000.0)
+        .notices(800.0)
+        .fighter(fighter.armor(60));
+    let sim = necromancer(minion(), [corpse, other]);
+    kill(&sim, 0..1);
+    use_skill(&sim, 1);
+    wait(&sim, 10_000);
+    assert!(hurt(&sim, Who::Foe).contains(&7.0));
+    assert!(hurt(&sim, Who::Minion).contains(&9.0));
+}
+
+/// A foe that only uses this one skill, on the party.
+fn caster(skill: SimSkill) -> Foe {
+    Foe::at(900.0, 0.0)
+        .health(1_000)
+        .reach(1_000.0)
+        .fighter(unarmed().armor(60).energy(50))
+        .skill(skill)
+}
+
+fn hex(id: u32, stay: Stay) -> SimSkill {
+    at_foe(id, SkillKind::Hex, Does::Leaves(stay)).activation(ms(250))
+}
+
+/// Mistrust: the next spell does nothing to the party, and hurts the caster. The one after it works again.
+#[test]
+fn a_hex_lets_only_the_next_spell_fail() {
+    let harm = Deed::new(Does::Damage(40, None), To::Target);
+    let mistrust = Stay::new(LONG)
+        .gives(Gives::SpellFails)
+        .on(When::SpellFailed, harm);
+    let foe = caster(
+        spell(1, fire(100))
+            .activation(ms(2_000))
+            .recharge(ms(5_000)),
+    );
+    let sim = Scenario::new(field().foe(foe))
+        .player(mage([hex(2, mistrust)]))
+        .start();
+    use_skill(&sim, 1);
+    let until_hurt = || {
+        for _ in 0..60 {
+            if !hurt(&sim, Who::Foe).is_empty() {
+                break;
+            }
+            wait(&sim, 500);
+        }
+    };
+    until_hurt();
+    assert_eq!(hurt(&sim, Who::Foe), [40.0]);
+    assert!(hurt(&sim, Who::Party).is_empty());
+    wait(&sim, 30_000);
+    assert!(hurt(&sim, Who::Party).contains(&100.0));
+    assert_eq!(hurt(&sim, Who::Foe), [40.0]);
+}
+
+/// Panic does something to the others nearby each time that the hexed foe has used a skill, but not to itself.
+#[test]
+fn a_hex_can_wait_for_skills_and_reach_the_others_nearby() {
+    let others = To::FoesAround {
+        range: 240.0,
+        with_target: false,
+        most: None,
+    };
+    let panic = Stay::new(LONG).on(When::UsesSkill, Deed::new(Does::Damage(30, None), others));
+    let near = Foe::at(950.0, 0.0).health(777).notices(0.0);
+    let far = Foe::at(1_500.0, 0.0).health(888).notices(0.0);
+    let foe = caster(spell(1, fire(100)).activation(ms(2_000)).recharge(LONG));
+    let map = field().foe(foe).foe(near.fighter(unarmed().armor(60)));
+    let map = map.foe(far.fighter(unarmed().armor(60)));
+    let sim = Scenario::new(map).player(mage([hex(2, panic)])).start();
+    use_skill(&sim, 1);
+    wait(&sim, 30_000);
+    assert_eq!(hurt(&sim, Who::Party), [100.0]);
+    assert_eq!(hurt(&sim, Who::Foe), [30.0]);
+}
+
+/// Cry of Frustration stops skills and hurts those who used one: what they did before the skill counts, not after it. Spiritual
+/// Pain hurts others only if they are spirits or minions.
+#[test]
+fn some_effects_only_reach_those_who_do_or_are_something() {
+    let hits = |against| {
+        let all = |with_target| To::FoesAround {
+            range: 240.0,
+            with_target,
+            most: None,
+        };
+        let stop = Deed::new(Does::Interrupt { only_spells: false }, all(true));
+        let harm = Deed::new(Does::Damage(50, None), all(true)).against(against);
+        let cry = SimSkill::new(2, Effect::Nothing)
+            .range(1_000.0)
+            .activation(ms(250))
+            .does(SkillKind::Spell, Aim::Foe, [stop, harm]);
+        let busy = spell(1, fire(100)).activation(ms(20_000)).recharge(LONG);
+        let idle = Foe::at(950.0, 0.0).health(1_000).notices(0.0);
+        let map = field()
+            .foe(caster(busy))
+            .foe(idle.fighter(unarmed().armor(60)));
+        let sim = Scenario::new(map).player(mage([cry])).start();
+        wait(&sim, 10_000);
+        use_skill(&sim, 1);
+        wait(&sim, 1_000);
+        hurt(&sim, Who::Foe).len()
+    };
+    assert_eq!(hits(vec![]), 2);
+    assert_eq!(hits(vec![Against::Casting]), 1);
+    assert_eq!(hits(vec![Against::Summoned]), 0);
+}

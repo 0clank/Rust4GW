@@ -218,29 +218,34 @@ about its foes, their skills, the ground, and the build that the recordings have
 health the party and its spirits lost, who died, how often each skill was used, and which effects of skills are not simulated. A
 fight ends after 8 seconds without a hit. `--seed` gives other luck.
 
-Compared with one recording each, on 2026-12-24 and with 8 runs. In one of those of Minister Cho's
-Estate the party was wiped, and it is left out. All others ended with every foe killed. No number was made for a
+With `--team logs/recordings/NAME.jsonl` the party of that recording plays, with all its heroes, their skills and ranks. The
+recording does not have to be in the database, but it has to be unpacked.
+
+Compared with one recording each, on 2026-12-24 and with 8 runs. All of them ended with every foe killed. No number was made for a
 single map, but the rules for foes in hard mode were measured in the recordings of these maps and of Minister Cho's Estate:
 
 | | Sunqua Vale | simulated | Panjiang Peninsula | simulated | Kinya Province | simulated | Minister Cho's Estate | simulated |
 |---|---|---|---|---|---|---|---|---|
-| Seconds in fights | 1,315 | 1,275 | 2,270 | 1,854 | 1,161 | 1,258 | 1,427 | 1,736 |
-| Health that the party lost | 7,246 | 8,163 | 34,450 | 22,276 | 12,948 | 13,843 | 21,000 | 14,750 |
-| Health that its spirits lost | 8,305 | 5,246 | 25,643 | 10,006 | 5,555 | 6,168 | 32,700 | 14,857 |
+| Seconds in fights | 1,315 | 1,298 | 2,270 | 1,835 | 1,161 | 1,192 | 1,427 | 1,765 |
+| Health that the party lost | 7,246 | 9,309 | 34,450 | 21,634 | 12,948 | 13,894 | 21,000 | 14,789 |
+| Health that its spirits lost | 8,305 | 5,231 | 25,643 | 9,922 | 5,555 | 5,603 | 32,700 | 14,600 |
 | Deaths in the party | 0 | 0 | 4 | 0 | 0 | 0 | 0 | 0 |
 
 Jaya Bluffs was simulated before anybody looked at the fights in its recording, only with the foes and their places. It failed:
 
-| | recorded | with the rules as they were | foes with the skills of the wiki | and with the party of the recording |
-|---|---|---|---|---|
-| Seconds in fights | 631 | 955 | 970 | 459 |
-| Health that the party lost | 5,110 | 1,030 | 7,025 | 2,212 |
-| Health that its spirits lost | 8,357 | 962 | 2,251 | 537 |
+| | recorded | with the rules as they were | foes with the skills of the wiki | and with the party of the recording | and with minions, Panic and Mistrust |
+|---|---|---|---|---|---|
+| Seconds in fights | 631 | 955 | 970 | 459 | 599 |
+| Health that the party lost | 5,110 | 1,030 | 7,025 | 2,212 | 3,639 |
+| Health that its spirits lost | 8,357 | 962 | 2,251 | 537 | 771 |
 
 - Foes that were hardly recorded had almost no skills. Now they have those of the wiki.
-- The party was another one: five heroes with Panic, Mistrust and minions. The simulation always takes the build that was recorded
-  most and three heroes, and cannot be told another party yet. The last column was made with a changed copy.
-- Minions are not simulated, nor what Panic and Mistrust do.
+- The party was another one: five heroes with Panic, Mistrust and minions. Without `--team`, the simulation takes the builds that were
+  recorded most, and three heroes.
+- The last column is no test any more: how often foes attack minions was counted in this recording. The minions lost 1,362 health,
+  and in the recording about 8,400 to 9,700. Foes still do far too little there. They die too soon, and act less often: 2.5
+  attacks and 2.9 skills for each foe, and in the recording 4.6 and 3.5.
+- Of all minions, only bone fiends are simulated, and only those of the party.
 
 Shelter and Union stand as often as in recordings, during about 9 of 10 plain attacks of foes. The attacks themselves were too weak,
 so foes count 20 armor less now.
