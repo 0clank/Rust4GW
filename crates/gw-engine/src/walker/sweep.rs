@@ -165,8 +165,7 @@ impl Walker {
                 first: first.iter().copied().collect(),
                 ..Swept::default()
             };
-            self.given_up.clear();
-            self.went_near.clear();
+            self.forget_foes();
             self.ground.unblock_all();
         }
         let result = (|| {
@@ -330,8 +329,7 @@ impl Walker {
                 self.seen_so_far(watch, total)?
             ));
             self.swept.forget();
-            self.given_up.clear();
-            self.went_near.clear();
+            self.forget_foes();
             self.note_progress(watch)?;
         }
     }
@@ -341,8 +339,10 @@ impl Walker {
         let Some(sweep) = self.swept.sweep.filter(|sweep| sweep.hunt) else {
             return;
         };
-        self.went_near.clear();
-        for (_, at) in std::mem::take(&mut self.given_up) {
+        let places = self.given_up.values().chain(self.unkilled.values());
+        let places: Vec<_> = places.copied().collect();
+        self.forget_foes();
+        for at in places {
             if let Some(cell) = self.ground.nearest_walkable(at, None, NEAR) {
                 let steps = (sweep.cover / self.ground.square_size()).ceil() as u32;
                 for cell in self.ground.cells_within(cell, steps, sweep.cover) {
@@ -418,7 +418,7 @@ impl Walker {
     // AutoSweep.au3: AutoSweepFoeFilter
     fn prey<'a>(&self, view: &'a View) -> impl Iterator<Item = &'a Agent> {
         foes_around(&view.agents, &view.me, range::COMPASS, None)
-            .filter(|foe| foe.is_enemy() && !self.given_up.contains_key(&foe.id))
+            .filter(|foe| foe.is_enemy() && !self.is_given_up(foe))
     }
 
     /// The foe with the shortest way to it.
@@ -455,10 +455,17 @@ impl Walker {
             hunted: Some(foe.id),
             ..Stops::default()
         };
-        let way = self.ground.way_to(search, cell);
-        let why = match self.walk_legs(watch, search, &way, stops)? {
+        let why = match self.walk_way(watch, search, cell, stops)? {
             Walked::Interrupted => return Ok(true),
-            Walked::Stuck => "could not reach it",
+            Walked::Stuck => {
+                // What is in the way is known now, so the next way may lead around it
+                let count = self.stuck_on.entry(foe.id).or_default();
+                *count += 1;
+                if *count < FAILURES {
+                    return Ok(true);
+                }
+                "could not reach it"
+            }
             Walked::Arrived => "it is not where it was",
         };
         session.info(format!(

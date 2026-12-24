@@ -81,7 +81,7 @@ impl Walker {
         let view = watch.look()?;
         let mut foes = foes_around(&view.agents, &view.me, self.fights.range, None);
         // Most of the time there are none, and looking for the ways takes a while
-        if foes.all(|foe| self.given_up.contains_key(&foe.id))
+        if foes.all(|foe| self.unkilled.contains_key(&foe.id))
             && fallen(&view, &self.left_dead).is_empty()
         {
             return Ok(false);
@@ -108,7 +108,7 @@ impl Walker {
                 let view = watch.look()?;
                 let foes = view.agents.iter().filter(|agent| {
                     agent.is_enemy()
-                        && !self.given_up.contains_key(&agent.id)
+                        && !self.is_given_up(agent)
                         && agent.position.distance_to(hold.at) < hold.radius
                 });
                 let distance = |agent: &gw_core::Agent| agent.position.distance_to(hold.at);
