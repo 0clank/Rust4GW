@@ -57,7 +57,7 @@ impl Animals {
                 }
             }
             What::Places { all } => {
-                for place in all.iter().filter(|place| place.hp > 0) {
+                for place in all.iter().filter(|place| place.hp > 0 && place.is_on_map()) {
                     if let Some(animal) = self.animal(place.a) {
                         animal.place.get_or_insert(((place.x, place.y), place.p));
                     }

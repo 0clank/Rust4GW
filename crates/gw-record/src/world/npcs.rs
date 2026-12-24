@@ -157,7 +157,7 @@ impl Met {
                 npc.seen = 1;
             }
             What::Places { all } => {
-                for place in all {
+                for place in all.iter().filter(|place| place.is_on_map()) {
                     let person = self.npcs.get_mut(&place.a);
                     if let Some(person) = person.filter(|person| !person.is_placed) {
                         person.is_placed = true;

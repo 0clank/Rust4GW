@@ -1085,6 +1085,32 @@ fn an_npc_that_fights_for_a_quest_is_no_foe() {
     );
 }
 
+/// From the vanquish of Haiju Lagoon: turtles raise them, so they stand nowhere by themselves.
+#[test]
+fn minions_of_foes_have_no_place_but_numbers() {
+    let home = Home::new("minions");
+    let name = |agent, name| {
+        format!("{{\"t\":2000,\"is\":\"name\",\"agent\":{agent},\"name\":\"{name}\"}}\n")
+    };
+    let lines = ARRIVED.to_owned()
+        + &foe(1000, 8, 3946, r#""x":1000,"y":0"#)
+        + &name(8, "Bonesnap Turtle")
+        + r#"{"t":1500,"is":"casts","agent":8,"skill":85,"name":"Animate Bone Minions"}
+"# + &foe(2000, 9, 2282, r#""x":1100,"y":0"#)
+        + &name(9, "Bone Minion")
+        // Nobody raised this one
+        + &foe(2000, 10, 5000, r#""x":1200,"y":0"#)
+        + &name(10, "Bone Horror");
+    home.add(1, &lines);
+    let models: Vec<_> = home.foes().iter().map(|kind| kind.model).collect();
+    assert_eq!(models, [2282, 3946, 5000]);
+    let groups = home.map().groups;
+    let standing = groups.iter().flat_map(|group| &group.foes);
+    let mut standing: Vec<_> = standing.map(|foe| foe.model).collect();
+    standing.sort_unstable();
+    assert_eq!(standing, [3946, 5000]);
+}
+
 /// From the vanquish of Minister Cho's Estate: the game told this one as a foe.
 #[test]
 fn a_spirit_that_the_game_shows_as_a_foe_is_none() {
@@ -1640,6 +1666,19 @@ fn town(x: i32, lines: &str) -> String {
 
 const NAME: &str = r#"{"t":9,"is":"name","agent":7,"name":"Zin [Trader]"}
 "#;
+
+/// From the vanquish of Haiju Lagoon: Brother Hanjui waited for a quest, and the game had no place for them.
+#[test]
+fn an_npc_gets_its_place_when_it_is_on_the_map() {
+    let home = Home::new("npc-without-place");
+    let later = r#"{"t":500,"is":"places","all":[{"a":7,"x":300,"y":50,"hp":100,"r":90}]}"#;
+    home.add(1, &town(i32::MAX, &(NAME.to_owned() + later)));
+    assert!(home.sql("SELECT x, y FROM npc").contains("300"));
+
+    let home = Home::new("npc-never-placed");
+    home.add(1, &town(i32::MAX, NAME));
+    assert!(home.sql("SELECT COUNT(*) FROM npc").ends_with("\n0"));
+}
 
 fn shop(kind: &str, price: u32) -> String {
     format!(
