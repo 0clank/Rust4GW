@@ -485,6 +485,30 @@ fn attack_skills_pierce_armor() {
     assert_eq!(hits[..2], [67, 40]);
 }
 
+/// Armor 60 and level 20: an attack for 40 with 20 less armor is 40 x 2^(20 / 40) = 56.6. A spell for 40 stays the same.
+#[test]
+fn foes_can_ignore_some_armor_with_attacks_but_not_with_spells() {
+    let foe = Foe::at(900.0, 0.0)
+        .fighter(
+            Fighter::new(20)
+                .energy(50)
+                .weapon((40, 40), DamageKind::Physical, ms(1_750))
+                .ignores_armor(20),
+        )
+        .reach(1_000.0)
+        .skill(spell(1, fire(40)).recharge(LONG));
+    let player = mage([]).health(100_000);
+    let sim = Scenario::new(field().foe(foe)).player(player).start();
+    wait(&sim, 30_000);
+    let mut hits: Vec<i32> = hurt(&sim, Who::Party)
+        .iter()
+        .map(|it| it.round() as i32)
+        .collect();
+    hits.sort_unstable();
+    hits.dedup();
+    assert_eq!(hits, [40, 57]);
+}
+
 /// Four die at the same time, but only three of them give energy.
 #[test]
 fn energy_of_the_dead_comes_three_times_in_15_seconds() {

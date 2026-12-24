@@ -169,9 +169,16 @@ impl World {
         } else {
             self.dice.between(fighter.weapon)
         };
-        let strike = fighter.strike_level.unwrap_or(3 * fighter.level) as f32;
+        // To count less armor is the same as to strike harder
+        let strike = fighter.strike_level.unwrap_or(3 * fighter.level) + fighter.ignores;
         let pierces = if is_skill { fighter.pierces } else { 0 };
-        let damage = self.after_armor(target, base * part, fighter.weapon_kind, strike, pierces);
+        let damage = self.after_armor(
+            target,
+            base * part,
+            fighter.weapon_kind,
+            strike as f32,
+            pierces,
+        );
         let all = (damage + more as f32).max(0.0);
         self.harm(target, index, all, Way::Damage(Some(fighter.weapon_kind)));
         self.units[index].gain_adrenaline();

@@ -48,6 +48,10 @@ const RECHARGES_IN_HARD_MODE: f32 = 0.67;
 /// the usual speed a monk would have needed 138 points at first, and with this one, 8. That is the first whole number that fits nearly
 /// all of them.
 const ENERGY_IN_HARD_MODE: f32 = 2.0;
+/// Attacks of foes count so much of the armor less. Found by a player: https://wiki.guildwars.com/wiki/User:Praise/Hostile_NPC_Damage
+/// In recordings of four maps, attacks of elementalists with wands and without Union took mostly 9 to 14 from the player. With this it
+/// is 10 to 14, and without it 7 to 10. The same page has 5 more damage for weapons in hard mode, which would be too much here.
+const ARMOR_IGNORED_BY_FOES: u32 = 20;
 /// A hero who used a skill less than once in so many seconds of fights had it switched off most of the time.
 const SELDOM: f64 = 200.0;
 
@@ -457,6 +461,7 @@ impl<'a> Loader<'a> {
             .speed(speed.unwrap_or(380.0))
             .energy(energy.0 + stored)
             .energy_pips(energy.1 * ENERGY_IN_HARD_MODE)
+            .ignores_armor(ARMOR_IGNORED_BY_FOES)
             .attacks_faster(ATTACKS_FASTER_IN_HARD_MODE)
             .recharges_in(RECHARGES_IN_HARD_MODE);
         if is_boss {
