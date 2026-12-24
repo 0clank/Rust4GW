@@ -244,6 +244,18 @@ Jaya Bluffs were recorded while the player hardly ever used Painful Bond and Spi
 | Damage in a second, recorded | 81 | 85 | 82 | 101 | 162 |
 | simulated | 88 | 86 | 82 | 98 | 197 |
 
+The mission of Zen Daijun in hard mode was simulated with cd26f68 before anybody looked at its fights, with the party of the
+recording and 6 runs. Its foes and their places came from that recording. The simulated bot killed every foe each time:
+
+| | recorded | predicted |
+|---|---|---|
+| Seconds in fights | 712 | 805 |
+| Damage in a second in which anybody hurts foes | 184 | 182, of one run |
+| Health that the party lost | 17,345 | 14,240 |
+| Health that its spirits lost | 34,838 | 12,605 |
+| Health that its minions lost, about | 30,461 | 12,512 |
+| Deaths in the party | 0 | 5 in one run, 0 in the others |
+
 Jaya Bluffs was simulated before anybody looked at the fights in its recording, only with the foes and their places. It failed:
 
 | | recorded | with the rules as they were | foes with the skills of the wiki | and with the party of the recording | and with minions, Panic and Mistrust |
