@@ -1,0 +1,18 @@
+{
+	"format": "BotsHub bot",
+	"version": 1,
+	"name": "Auto Vanquish and Explore",
+	"category": "Auto",
+	"description": "Clears any explorable area and walks through all of it, also after the last foe. Go there yourself with a full party, in hard mode for a vanquish, and then press Start. The bot goes near to all ground, and to every foe on the compass. In normal mode the game does not count foes, but it does the same. Your skills are used by the rules in the folder skills. Chests on the way are opened if you carry lockpicks. The bot stays in the area at the end.\n\nEach run is recorded, so that the places of foes, NPCs and animals, the ground and closed doors can go into world/world.db. It takes longer than Auto Vanquish, which ends after the last foe. For towns, use Auto Explore.",
+	"duration": 90,
+	"max_duration": 300,
+	"free_slots": 5,
+	"start": "here",
+	"party": {"team": "keep"},
+	"use": {"conset": "allowed", "summoning_stone": "allowed"},
+	"fight": {"timeout": 180, "chase": true},
+	"record": true,
+	"actions": [
+		{"do": "sweep", "whole_map": true}
+	]
+}

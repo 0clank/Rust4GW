@@ -201,12 +201,12 @@ Recorded ground stays as it is and counts more. Do it again after an update of t
 
 ### Record a whole map
 
-Go to the map and start one of two bots of `bots/auto`. Both are always recorded, begin where the player stands, and talk to nobody:
+Go to the map and start one of these bots of `bots/auto`. They are always recorded, begin where the player stands, and talk to nobody:
 place, name, level and professions of the NPCs are recorded in passing.
 
-- **Auto Vanquish** for areas: it walks through all of it and kills all foes. Some foes appear only when somebody comes within
-  about 1,100, and the game does not count them before that. So it goes within 800 of all ground, and does not believe that no foe
-  is left before that is done.
+- **Auto Vanquish and Explore** for areas: it kills all foes and goes within 800 of all ground, also after the last foe. So it finds
+  all NPCs and animals too.
+- **Auto Vanquish** for areas ends as soon as the last foe is dead, so parts of the map can be missing.
 - **Auto Explore** for towns and outposts.
 
 Dialogs, wares and prices get into a recording only if somebody opens them while it runs.
