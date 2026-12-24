@@ -5,6 +5,7 @@ import wasm from "sql.js/dist/sql-wasm.wasm?url";
 import { CONTINENTS, areaOf, inMap, isIn, onContinent, type Area, type Continent, type Placed } from "./continent";
 import { middle, type Piece } from "./ground";
 import { heightsOf, unpack, type Landscape } from "./landscape";
+import { allLinks, splitAt, splitHeights, type Ground } from "./portal";
 import portals from "./portals.json";
 import { beyondOf, isNear, kindOf, unreachable, type Kind, type Owner } from "./reach";
 import type { Heights } from "./relief";
@@ -139,8 +140,13 @@ const PORTALS: Partial<Record<string, number[][]>> = portals;
 
 type Row = Record<string, SqlValue>;
 
+/** With its pieces split at the exits. */
+interface SplitLand extends Landscape {
+  ground: Ground;
+}
+
 export class World {
-  private readonly landscapes = new Map<number, Promise<Landscape | undefined>>();
+  private readonly landscapes = new Map<number, Promise<SplitLand | undefined>>();
   private readonly placed: boolean;
 
   private constructor(private readonly db: Database, private readonly ground: Database | undefined) {
@@ -168,7 +174,7 @@ export class World {
   }
 
   /** The ground of a file of the game. Missing if it is not in ground.db. */
-  private landscape(file: number): Promise<Landscape | undefined> {
+  private landscape(file: number): Promise<SplitLand | undefined> {
     let found = this.landscapes.get(file);
     if (!found) {
       const [row] = this.ground ? rowsOf(this.ground, "SELECT * FROM landscape WHERE file = ?", file) : [];
@@ -179,6 +185,9 @@ export class World {
             columns: Number(row.columns),
             ground: row.ground as Uint8Array,
             terrain: row.terrain as Uint8Array,
+          }).then((land) => {
+            const ground = splitAt(land.pieces, land.links, land.exits);
+            return { ...land, pieces: ground.pieces, links: allLinks(ground), ground };
           })
         : Promise.resolve(undefined);
       this.landscapes.set(file, found);
@@ -242,16 +251,17 @@ export class World {
   }
 
   /** What cannot be reached on each of the maps with this ground, as far as their exits tell. */
-  private beyond(file: number, land: Landscape): Map<number, Set<number>> {
+  private beyond(file: number, land: SplitLand): Map<number, Set<number>> {
     const maps = this.rows(
       "SELECT map, kind FROM map_place WHERE landscape = ? ORDER BY map",
       file,
     ).map((r): Owner => ({
       id: Number(r.map),
       portals: (PORTALS[String(r.map)] ?? []).map(([x = 0, y = 0]) => ({ x, y })),
+      known: this.bossesOf(Number(r.map)),
       kind: r.kind as Kind,
     }));
-    return beyondOf(maps, land.pieces, land.links, land.exits);
+    return beyondOf(maps, land.ground, land.exits);
   }
 
   /** `which` picks the places. Their X and Y are those of the continent. */
@@ -336,8 +346,11 @@ export class World {
       areas: [],
       recorded: true,
     };
-    const from = [...map.npcs, ...map.groups.flatMap((group) => group.foes)];
+    const recorded = [...map.npcs, ...map.groups.flatMap((group) => group.foes)];
+    // A mission is on other ground than its outpost, where the NPCs are
+    const from = recorded.length > 0 ? [...recorded, ...map.bosses] : [];
     let beyond: Set<number> | undefined;
+    let ground: Ground | undefined;
     if (map.heights.size === 0) {
       const [place] = this.placed ? this.rows("SELECT landscape FROM map_place WHERE map = ?", id) : [];
       const land = place && (await this.landscape(Number(place.landscape)));
@@ -345,10 +358,16 @@ export class World {
       if (land) {
         const exits = land.exits.map((exit, i) => ({ ...exit, number: i + 1 }));
         Object.assign(map, { pieces: land.pieces, links: land.links, heights: heightsOf(land), exits, recorded: false });
+        ground = land.ground;
         if (from.length === 0) beyond = this.beyond(Number(place.landscape), land).get(id);
       }
     }
-    beyond ??= unreachable(map.pieces, map.links, map.exits, from);
+    if (!ground) {
+      ground = splitAt(map.pieces, map.links, map.exits);
+      const heights = splitHeights(map.heights, map.pieces, ground);
+      Object.assign(map, { pieces: ground.pieces, links: allLinks(ground), heights });
+    }
+    beyond ??= unreachable(ground, map.exits, from);
     const out = beyond;
     const near = [...map.pieces].filter(([place]) => !out.has(place)).map(([, piece]) => piece);
     const doors = this.doors(id, map.pieces, out);
