@@ -25,7 +25,9 @@ and the bosses with an elite skill:
 - "3D" shows slopes, stairs and bridges with their real height. The right mouse button (or Shift and the left one)
   turns the map, as do Q, E, R and F. Without recorded
   heights, those of `ground.db` are used, in which bridges and stairs have none.
-- A click on a trader, crafter or collector also shows its wares, with prices where they are recorded.
+- A click on an NPC also shows what the wiki says about it: what a collector wants and gives, what merchants and crafters
+  sell or make and what it costs, the skills of a trainer, and quests. Long lists open with a click. What traders have, with
+  their prices, comes from recordings.
 - A click on a mark shows what is known about it. A click anywhere else shows whether one can stand there.
 - "Copy" copies the position as the JSON bots write it, such as `[4950, -16310]`.
 - `#239` at the end of the address opens that map.
