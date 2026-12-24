@@ -2,7 +2,7 @@
 
 use std::collections::VecDeque;
 
-use gw_core::Position;
+use gw_core::{Command, Position};
 
 use super::grid::{CellId, MAX_COST, WalkMap};
 
@@ -154,6 +154,19 @@ impl WalkMap {
             from = furthest;
         }
         way
+    }
+
+    /// Walks to a waypoint. The game looks for the point on the first plane, and only finds another one by itself if there is no
+    /// ground at the point of the first. So the plane is only told where it matters.
+    // AutoSweep.au3: AUTO_SWEEP_SEND_PLANE is off, because planes made the player walk into walls
+    pub(crate) fn move_to(&self, waypoint: Waypoint) -> Command {
+        let Waypoint { position, plane } = waypoint;
+        let (x, y) = (f64::from(position.x), f64::from(position.y));
+        if plane != 0 && self.pieces.has_other_plane(x, y, plane) {
+            Command::MoveOnPlane(position, plane)
+        } else {
+            Command::Move(position)
+        }
     }
 
     /// Whether the straight line between two cells stays on linked walkable cells of one plane. Cells at a wall only count if

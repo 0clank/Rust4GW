@@ -12,6 +12,8 @@ use crate::{
 pub enum Command {
     /// Walk to a point in a straight line, as a click on the ground does.
     Move(Position),
+    /// The same, to a point on this plane. For a point on a bridge with ground under it: [`Command::Move`] goes to the lower one.
+    MoveOnPlane(Position, u32),
     /// Stop walking, attacking or using a skill.
     CancelAction,
     ChangeTarget(AgentId),
