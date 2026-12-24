@@ -117,6 +117,8 @@ pub struct KnownSkill {
 pub struct Kind {
     pub model: u32,
     pub name: Option<String>,
+    /// The name is not from the game, but worked out from the wiki. Also if there is none.
+    pub is_guess: bool,
     pub profession: Option<String>,
     pub secondary: Option<String>,
     pub boss: bool,
@@ -781,6 +783,22 @@ fn fitting(db: &Connection, kind: &Kind) -> db::Sql<Vec<KnownKind>> {
         .filter_map(|it| it.map_name.as_ref())
         .collect();
     let mut found = foes::known(db, "model = ?", [kind.model])?;
+    if let Some(name) = kind.name.as_ref().filter(|_| !kind.is_guess) {
+        if found.is_empty() {
+            found = foes::known(db, "model IS NULL AND name = ?", [name])?;
+        }
+        if found.iter().any(|known| known.is(kind)) {
+            found.retain(|known| known.is(kind));
+        }
+        return Ok(found);
+    }
+    if found.is_empty() {
+        let guessed = "id IN (SELECT foe FROM foe_guess WHERE foe_guess.model = ?)";
+        found = foes::known(db, guessed, [kind.model])?;
+        if !found.is_empty() {
+            return Ok(found);
+        }
+    }
     if found.is_empty() && !maps.is_empty() {
         let which = format!(
             "model IS NULL AND profession IS ? AND id IN (SELECT foe FROM foe_location \
@@ -875,6 +893,7 @@ impl Kind {
     fn new(model: u32) -> Self {
         Self {
             model,
+            is_guess: name_of(model).is_none(),
             name: name_of(model),
             profession: None,
             secondary: None,
@@ -885,7 +904,12 @@ impl Kind {
     }
 
     fn add(&mut self, new: Self) {
-        self.name = self.name.take().or(new.name);
+        if self.is_guess && !new.is_guess {
+            self.is_guess = false;
+            self.name = new.name;
+            // It can be another one than the guess
+            self.foe = None;
+        }
         self.profession = self.profession.take().or(new.profession);
         self.secondary = self.secondary.take().or(new.secondary);
         self.boss |= new.boss;
@@ -1125,6 +1149,13 @@ impl Stay {
                         self.spirits.insert(model);
                     }
                     Side::Minion | Side::Npc => {}
+                }
+            }
+            What::Name { agent, name } => {
+                let foe = self.in_sight.get(&agent);
+                if let Some(kind) = foe.and_then(|foe| self.kinds.get_mut(&foe.kind.0)) {
+                    kind.name = Some(name);
+                    kind.is_guess = false;
                 }
             }
             What::Stats { agent, stats } => self.hears_stats(agent, stats),

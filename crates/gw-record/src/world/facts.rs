@@ -274,9 +274,11 @@ fn show_foes(
             continue;
         }
         let boss = if kind.boss { ", boss" } else { "" };
+        let is_guess = kind.is_guess && kind.name.is_some();
+        let guess = if is_guess { " (a guess)" } else { "" };
         let _ = writeln!(
             out,
-            "{}, {}{boss}",
+            "{}{guess}, {}{boss}",
             name_of(kind.name.as_deref(), kind.model),
             kind.profession.as_deref().unwrap_or("profession not known")
         );

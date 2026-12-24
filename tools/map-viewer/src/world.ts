@@ -69,6 +69,8 @@ export interface Ware {
 
 export interface Foe extends Point {
   name: string;
+  /** The name is worked out from the wiki */
+  guessed: boolean;
   level: number;
   profession: string | null;
   boss: boolean;
@@ -494,7 +496,7 @@ export class World {
   private groups(map: number): Group[] {
     const of = (query: string) => Map.groupBy(this.rows(query, map), (r) => Number(r.spawn_group));
     const foes = of(
-      `SELECT s.*, f.name, f.profession, f.boss FROM spawn s JOIN spawn_group g ON g.id = s.spawn_group
+      `SELECT s.*, f.* FROM spawn s JOIN spawn_group g ON g.id = s.spawn_group
        JOIN seen_foe f ON f.model = s.seen_foe WHERE g.map = ? ORDER BY s.id`,
     );
     const kinds = of(
@@ -521,6 +523,7 @@ export class World {
       group.foes = (foes.get(id) ?? []).map((f) => ({
         ...point(f),
         name: foeName(f),
+        guessed: isGuess(f),
         level: Number(f.level),
         profession: text(f.profession),
         boss: f.boss === 1,
@@ -574,6 +577,8 @@ const has = (db: Database, ...tables: string[]) =>
   rowsOf(db, `SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (${tables.map(() => "?").join()})`, ...tables).length;
 
 const foeName = (r: Row) => text(r.name) ?? `Unnamed foe ${r.seen_foe}`;
+/** Whether the name is worked out from the wiki, and not from the game. Older files do not tell. */
+const isGuess = (r: Row) => r.name != null && r.is_guess === 1;
 const point = (r: Row): Point => ({ x: Number(r.x), y: Number(r.y) });
 const text = (value: SqlValue | undefined) => (typeof value === "string" && value !== "" ? value : null);
 const number = (value: SqlValue | undefined) => (typeof value === "number" ? value : null);

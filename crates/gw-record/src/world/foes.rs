@@ -68,7 +68,7 @@ pub(super) fn known(db: &Connection, which: &str, values: impl Params) -> Sql<Ve
 /// The recorded ones for which `which` is true, sorted by model.
 pub(super) fn seen(db: &Connection, which: &str, values: impl Params) -> Sql<Vec<Kind>> {
     let sql = format!(
-        "SELECT model, name, profession, secondary, boss, foe FROM seen_foe WHERE {which} ORDER BY model"
+        "SELECT model, name, profession, secondary, boss, foe, is_guess FROM seen_foe WHERE {which} ORDER BY model"
     );
     let mut found = all(db, &sql, values, |row| {
         Ok(Kind {
@@ -78,6 +78,7 @@ pub(super) fn seen(db: &Connection, which: &str, values: impl Params) -> Sql<Vec
             secondary: row.get(3)?,
             boss: row.get(4)?,
             foe: row.get(5)?,
+            is_guess: row.get(6)?,
             stats: Vec::new(),
         })
     })?;
@@ -125,9 +126,9 @@ pub(super) fn seen(db: &Connection, which: &str, values: impl Params) -> Sql<Vec
 }
 
 pub(super) fn write_seen(db: &Connection, kind: &Kind) -> Sql<()> {
-    let sql = "INSERT INTO seen_foe (model, name, profession, secondary, boss, foe) VALUES (?, ?, ?, ?, ?, ?) \
+    let sql = "INSERT INTO seen_foe (model, name, profession, secondary, boss, foe, is_guess) VALUES (?, ?, ?, ?, ?, ?, ?) \
                ON CONFLICT (model) DO UPDATE SET name = excluded.name, profession = excluded.profession, \
-               secondary = excluded.secondary, boss = excluded.boss, foe = excluded.foe";
+               secondary = excluded.secondary, boss = excluded.boss, foe = excluded.foe, is_guess = excluded.is_guess";
     let values = (
         kind.model,
         &kind.name,
@@ -135,6 +136,7 @@ pub(super) fn write_seen(db: &Connection, kind: &Kind) -> Sql<()> {
         &kind.secondary,
         kind.boss,
         kind.foe,
+        kind.is_guess,
     );
     put(db, sql, values)?;
     put(

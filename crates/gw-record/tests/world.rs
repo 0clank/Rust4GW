@@ -1061,6 +1061,34 @@ fn a_foe_gets_its_name_when_that_becomes_known() {
     );
 }
 
+#[test]
+fn a_name_from_the_game_replaces_a_guess_also_for_older_recordings() {
+    let home = Home::new("guess");
+    home.add(1, ARRIVED);
+    home.change(
+        "INSERT INTO foe (id, name, source) VALUES (1, 'Naga Scout', 'here'), (2, 'Naga Welp', 'there');
+         INSERT INTO foe_guess (model, foe, why) VALUES (3987, 1, 'a test')",
+    );
+    let naga = foe(0, 7, 3987, r#""x":1000,"y":0"#);
+    home.add(2, &(ARRIVED.to_owned() + &naga));
+    let known = || {
+        let kind = home.foes().remove(0);
+        (kind.name.unwrap(), kind.is_guess, kind.foe)
+    };
+    assert_eq!(known(), ("Naga Scout".to_owned(), true, Some(1)));
+
+    let name = r#"{"t":100,"is":"name","agent":7,"name":"Naga Welp"}"#;
+    home.add(3, &(ARRIVED.to_owned() + &naga + name + "\n"));
+    let real = ("Naga Welp".to_owned(), false, Some(2));
+    assert_eq!(known(), real);
+    // One without the name does not take it away
+    home.add(4, &(ARRIVED.to_owned() + &naga));
+    assert_eq!(known(), real);
+    let spawns = home.sql("SELECT DISTINCT name FROM foe_on_map");
+    assert!(spawns.contains("Naga Welp"), "{spawns}");
+    assert!(!spawns.contains("Naga Scout"), "{spawns}");
+}
+
 /// The pages of the wiki: Banish does more damage to summoned creatures, Shadow Form takes 30 s to recharge.
 #[test]
 fn a_question_about_a_skill_tells_what_it_does_and_against_whom() {
@@ -1311,7 +1339,7 @@ fn heights_are_kept_when_an_older_file_has_none() {
     write(400, "");
     home.add(1, ARRIVED);
     let db = rusqlite::Connection::open(home.0.join("world/world.db")).unwrap();
-    db.execute_batch("DROP VIEW late_foe; ALTER TABLE spawn DROP COLUMN player_x; ALTER TABLE spawn DROP COLUMN player_y; DROP VIEW animal_on_map; DROP TABLE seen_animal; DROP TABLE animal_visit; DROP TABLE area_animal; DROP TABLE animal; DROP TABLE ground_height; DROP TABLE door; DROP VIEW ware_exactly; DROP TABLE dye; ALTER TABLE upgrade DROP COLUMN digits; DROP TABLE boss_spawn_when; DROP TABLE boss_spawn_point; DROP TABLE boss_spawn; DROP TABLE boss; CREATE TABLE boss_place (id INTEGER); PRAGMA user_version = 2")
+    db.execute_batch("DROP TABLE foe_guess; ALTER TABLE seen_foe DROP COLUMN is_guess; DROP VIEW late_foe; ALTER TABLE spawn DROP COLUMN player_x; ALTER TABLE spawn DROP COLUMN player_y; DROP VIEW animal_on_map; DROP TABLE seen_animal; DROP TABLE animal_visit; DROP TABLE area_animal; DROP TABLE animal; DROP TABLE ground_height; DROP TABLE door; DROP VIEW ware_exactly; DROP TABLE dye; ALTER TABLE upgrade DROP COLUMN digits; DROP TABLE boss_spawn_when; DROP TABLE boss_spawn_point; DROP TABLE boss_spawn; DROP TABLE boss; CREATE TABLE boss_place (id INTEGER); PRAGMA user_version = 2")
         .unwrap();
     drop(db);
 
