@@ -537,4 +537,24 @@ fn what_blocks_the_view_is_read_where_it_stands() {
         assert_eq!(is_in(outside), [false, false], "{outside:?}");
     }
     assert_eq!(world::props(&home.0, 81).unwrap(), None);
+
+    // The rows can be read as they are: where the middle is, and the whole size
+    let db = rusqlite::Connection::open(home.0.join("world/props.db")).unwrap();
+    let sql =
+        "SELECT position_x, position_y, position_height, scale_length, scale_width, scale_height
+        FROM props ORDER BY box";
+    let mut rows = db.prepare(sql).unwrap();
+    let rows = rows.query_map([], |row| {
+        let position: [i32; 3] = [row.get(0)?, row.get(1)?, row.get(2)?];
+        let mut scale: [i32; 3] = [row.get(3)?, row.get(4)?, row.get(5)?];
+        // Which side counts as the length is not fixed
+        scale.sort_unstable();
+        Ok((position, scale))
+    });
+    let rows: Vec<_> = rows.unwrap().map(Result::unwrap).collect();
+    let expected = [
+        ([0, 0, 0], [100, 200, 600]),
+        ([1000, 500, 300], [100, 200, 600]),
+    ];
+    assert_eq!(rows, expected);
 }

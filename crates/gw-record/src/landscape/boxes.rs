@@ -8,8 +8,10 @@ use super::props::Side;
 
 type Point = [f64; 3];
 
-/// A box is stored in steps of this many units, and turned by whole degrees.
+/// The middle and half of the size are rounded to this many units, and the angles to whole degrees.
 const STEP: f64 = 10.0;
+/// A middle further away than this is on no map.
+const FAR: f64 = 32_767.0 * STEP;
 /// So many numbers for each box.
 pub(super) const NUMBERS: usize = 9;
 /// Degrees between two directions that are tried.
@@ -27,9 +29,8 @@ const WORTH: f64 = 0.95;
 /// Points in each direction to find out how much of its box a block fills.
 const LOOKS: usize = 10;
 
-/// Middle in steps, half of the size in steps, and how it is turned in degrees: around the height, then up or down, then around
-/// itself.
-pub(super) type Numbers = [i16; NUMBERS];
+/// A row of `props.sql`: position, scale and rotation.
+pub(super) type Numbers = [i32; NUMBERS];
 
 /// Three directions at right angles, and along each of them the middle and half of the size.
 #[derive(Clone)]
@@ -182,17 +183,18 @@ impl Fitted {
             (-first[2]).clamp(-1.0, 1.0).asin(),
             second[2].atan2(third[2]),
         ];
-        let middle = self.point([0.0; 3]).map(|it| it / STEP);
+        let round = |it: f64| (it / STEP).round() * STEP;
+        let middle = self.point([0.0; 3]).map(round);
         // At least one step, so that nothing is lost
-        let half = order.map(|at| (self.half[at] * smaller / STEP).max(1.0));
+        let half = order.map(|at| round(self.half[at] * smaller).max(STEP));
+        if middle.iter().chain(&half).any(|it| it.abs() > FAR) {
+            return None;
+        }
         let mut numbers = [0; NUMBERS];
-        let all = [middle, half, turned.map(f64::to_degrees)];
+        let turned = turned.map(|it| it.to_degrees().round());
+        let all = [middle, half.map(|it| it * 2.0), turned];
         for (number, exact) in numbers.iter_mut().zip(all.as_flattened()) {
-            let exact = exact.round();
-            if !(f64::from(i16::MIN)..=f64::from(i16::MAX)).contains(&exact) {
-                return None;
-            }
-            *number = exact as i16;
+            *number = *exact as i32;
         }
         Some(numbers)
     }
@@ -207,10 +209,10 @@ pub(super) fn sides(numbers: Numbers) -> Vec<Side> {
         [ct * su * sr - st * cr, st * su * sr + ct * cr, cu * sr],
         [ct * su * cr + st * sr, st * su * cr - ct * sr, cu * cr],
     ];
-    let middle = [x, y, z].map(|it| it * STEP);
-    let sizes = [length, width, height].map(|it| it * STEP);
+    let middle = [x, y, z];
+    let halves = [length, width, height].map(|it| it / 2.0);
     let mut sides = Vec::new();
-    for ([a, b, c], half) in directions.into_iter().zip(sizes) {
+    for ([a, b, c], half) in directions.into_iter().zip(halves) {
         let away = dot([a, b, c], middle);
         sides.push([a, b, c, -away - half].map(|it| it as f32));
         sides.push([-a, -b, -c, away - half].map(|it| it as f32));
@@ -280,7 +282,7 @@ mod tests {
     #[test]
     fn a_turned_and_slanted_box_stays_what_it_is() {
         // Turned by 30 degrees, down by 20, around itself by 10. 400 long, 200 wide, 100 high
-        let before = [100, -200, 30, 20, 10, 5, 30, 20, 10];
+        let before = [1000, -2000, 300, 400, 200, 100, 30, 20, 10];
         let block = sides(before);
         let after = around(&block);
         assert_eq!(after.len(), 1);

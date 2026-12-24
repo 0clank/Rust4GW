@@ -24,14 +24,7 @@ const TABLES: &str = include_str!("ground.sql");
 const STEP: usize = 2;
 /// Apart from `ground.db`, so that git does not get all of that again when only this changes.
 const PROPS_FILE: &str = "props.db";
-const PROPS_TABLE: &str = "CREATE TABLE props (
-    -- what blocks the view on a map, read from Gw.dat with `mcp props`. Packed with zlib, all numbers with the low byte first
-    file INTEGER PRIMARY KEY, -- the landscape, as in ground.db
-    -- simple boxes, not the shapes of the game. For each 9 numbers of 2 bytes: x, y and height of its middle and half of its
-    -- length, width and height, all in steps of 10 units, and then how it is turned in degrees: around the height, up or
-    -- down, and around itself
-    boxes BLOB NOT NULL
-) STRICT;";
+const PROPS_TABLE: &str = include_str!("props.sql");
 /// Numbers for each piece.
 const COLUMNS: usize = 7;
 
@@ -158,11 +151,17 @@ pub(super) fn write_props(home: &Path, props: &[(u32, Vec<Numbers>)]) -> Answer<
         let mut db = Connection::open(&new)?;
         let changes = db.transaction()?;
         changes.execute_batch(PROPS_TABLE)?;
-        for (file, boxes) in props {
-            let bytes = boxes.iter().flatten().flat_map(|it| it.to_le_bytes());
-            let sql = "INSERT INTO props VALUES (?, ?)";
-            changes.execute(sql, (file, pack(bytes)))?;
+        let sql = "INSERT INTO props VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        let mut insert = changes.prepare(sql)?;
+        for (landscape, boxes) in props {
+            for (number, numbers) in (1..).zip(boxes) {
+                let [x, y, z, length, width, height, yaw, pitch, roll] = numbers;
+                insert.execute((
+                    landscape, number, x, y, z, length, width, height, yaw, pitch, roll,
+                ))?;
+            }
         }
+        drop(insert);
         changes.commit()
     };
     fill().map_err(|error| failed(&error))?;
@@ -178,27 +177,22 @@ pub(super) fn props(home: &Path, placed: &Placed) -> Answer<Option<Vec<Vec<Side>
         return Ok(None);
     }
     let failed = |error: String| format!("{}: {error}", path.display());
-    let find = || -> rusqlite::Result<Option<Vec<u8>>> {
+    let find = || -> rusqlite::Result<Vec<Vec<Side>>> {
         let db = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-        let sql = "SELECT boxes FROM props WHERE file = ?";
-        db.query_row(sql, [placed.landscape], |row| row.get(0))
-            .optional()
+        let sql = "SELECT position_x, position_y, position_height, scale_length, scale_width, scale_height,
+            rotation_yaw, rotation_pitch, rotation_roll FROM props WHERE landscape = ? ORDER BY box";
+        let mut rows = db.prepare(sql)?;
+        let boxes = rows.query_map([placed.landscape], |row| {
+            let mut numbers: Numbers = [0; NUMBERS];
+            for (at, number) in numbers.iter_mut().enumerate() {
+                *number = row.get(at)?;
+            }
+            Ok(boxes::sides(numbers))
+        })?;
+        boxes.collect()
     };
-    let Some(packed) = find().map_err(|error| failed(error.to_string()))? else {
-        return Ok(None);
-    };
-    let mut bytes = Vec::new();
-    ZlibDecoder::new(&packed[..])
-        .read_to_end(&mut bytes)
-        .map_err(|error| failed(error.to_string()))?;
-    let (numbers, rest) = bytes.as_chunks::<2>();
-    let numbers: Vec<i16> = numbers.iter().map(|it| i16::from_le_bytes(*it)).collect();
-    let (all, incomplete) = numbers.as_chunks::<NUMBERS>();
-    if !rest.is_empty() || !incomplete.is_empty() {
-        return Err(failed("a box is not complete".into()));
-    }
-    let blocks = all.iter().map(|numbers| boxes::sides(*numbers));
-    Ok(Some(blocks.collect()))
+    let boxes = find().map_err(|error| failed(error.to_string()))?;
+    Ok((!boxes.is_empty()).then_some(boxes))
 }
 
 /// As `ground.sql` says.
