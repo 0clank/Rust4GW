@@ -234,7 +234,7 @@ lived for about 30 seconds in the recording, some for minutes.
 
 Projectiles need a clear line of sight, 83 above the ground: attacks from afar, and the spells that the wiki lists as projectiles.
 Hills are in `world/ground.db`. Walls, bridges, rocks and other props are in `world/props.db`, as simple blocks
-without names. They come from `Gw.dat`:
+without names. That file is not in git. It is read from `Gw.dat` while the game is closed:
 
 ```bash
 cargo run -p mcp --release -- props "C:\Program Files (x86)\Guild Wars\Gw.dat"
