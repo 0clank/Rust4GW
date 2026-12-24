@@ -216,14 +216,15 @@ about its foes, their skills, the ground, and the build that the recordings have
 health the party and its spirits lost, who died, how often each skill was used, and which effects of skills are not simulated. A
 fight ends after 8 seconds without a hit. `--seed` gives other luck.
 
-Compared with one recording each, on 2026-12-24 and with 8 runs. Nothing was tuned with Kinya Province:
+Compared with one recording each, on 2026-12-24 and with 8 runs. Kinya Province was not used
+to adjust anything, except that its foes are among those whose attack and recharge times in hard mode were measured:
 
 | | Sunqua Vale | simulated | Panjiang Peninsula | simulated | Kinya Province | simulated |
 |---|---|---|---|---|---|---|
-| Seconds in fights | 1,315 | 994 | 2,270 | 1,454 | 1,161 | 1,042 |
-| Health that the party lost | 7,246 | 6,473 | 34,450 | 20,891 | 12,948 | 12,140 |
-| Health that its spirits lost | 8,305 | 6,782 | 25,643 | 12,052 | 5,555 | 7,467 |
-| Deaths in the party | 0 | 0 | 4 | 0.3 | 0 | 0 |
+| Seconds in fights | 1,315 | 1,062 | 2,270 | 1,452 | 1,161 | 1,042 |
+| Health that the party lost | 7,246 | 7,420 | 34,450 | 21,419 | 12,948 | 12,169 |
+| Health that its spirits lost | 8,305 | 6,990 | 25,643 | 12,804 | 5,555 | 7,844 |
+| Deaths in the party | 0 | 0 | 4 | 0.1 | 0 | 0 |
 
 Guessed are the weapons and the energy of foes, the ranks that nobody knows (18), and when heroes and foes choose which skill.
 Heroes use Empathy too often, and healers among the foes heal too seldom.
