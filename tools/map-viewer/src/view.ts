@@ -6,9 +6,9 @@ import { walls, type Line } from "./ground";
 import { Pictures } from "./picture";
 import { Relief } from "./relief";
 import { Scene } from "./scene";
-import type { Boss, Foe, GameMap, Group, Point } from "./world";
+import type { Animal, Boss, Foe, GameMap, Group, Point } from "./world";
 
-export type Layer = "exits" | "doors" | "npcs" | "foesHard" | "foesNormal" | "patrols" | "notes" | "bosses" | "beyond";
+export type Layer = "exits" | "doors" | "npcs" | "foesHard" | "foesNormal" | "patrols" | "notes" | "bosses" | "animals" | "beyond";
 
 export const COLORS = {
   exits: "#d99a00",
@@ -17,6 +17,7 @@ export const COLORS = {
   foes: "#c22f3d",
   notes: "#7b3fa0",
   bosses: "#8a1c2b",
+  animals: "#2458a6",
   beyond: "#7d2b2f",
 };
 
@@ -38,6 +39,7 @@ export type Place =
   | { kind: "foe"; at: Foe }
   | { kind: "note"; at: GameMap["notes"][number] }
   | { kind: "boss"; at: Boss }
+  | { kind: "animal"; at: Animal }
   | { kind: "group"; at: Group }
   | { kind: "area"; at: Area }
   | { kind: "point"; at: Point };
@@ -76,7 +78,7 @@ interface Drawing {
 }
 
 export class View {
-  readonly shown = new Set<Layer>(["exits", "doors", "npcs", "foesHard", "foesNormal", "patrols", "notes", "bosses", "beyond"]);
+  readonly shown = new Set<Layer>(["exits", "doors", "npcs", "foesHard", "foesNormal", "patrols", "notes", "bosses", "animals", "beyond"]);
   chosen: Place | undefined;
 
   private readonly pen: CanvasRenderingContext2D;
@@ -327,6 +329,7 @@ export class View {
       ...on("notes", map.notes).map((at) => ({ kind: "note", at }) as const),
       ...this.groups().flatMap((g) => g.foes).map((at) => ({ kind: "foe", at }) as const),
       ...on("bosses", map.bosses).map((at) => ({ kind: "boss", at }) as const),
+      ...on("animals", map.animals).map((at) => ({ kind: "animal", at }) as const),
       ...on("npcs", map.npcs).map((at) => ({ kind: "npc", at }) as const),
       ...on("doors", map.doors.filter((door) => !door.beyond || this.shown.has("beyond"))).map((at) => ({ kind: "door", at }) as const),
       ...on("exits", this.exits()).map((at) => ({ kind: "exit", at }) as const),
@@ -468,6 +471,19 @@ export class View {
       pen.closePath();
       pen.fill();
       pen.stroke();
+    } else if (place.kind === "animal") {
+      const half = Math.max(7, size * 1.1);
+      pen.fillStyle = COLORS.animals;
+      pen.arc(0, 0, half, 0, 2 * Math.PI);
+      pen.fill();
+      pen.stroke();
+      // A paw
+      pen.fillStyle = "#fff";
+      for (const [x, y, wide, high] of [[0, 0.3, 0.38, 0.3], [-0.52, -0.08, 0.15, 0.2], [-0.19, -0.42, 0.15, 0.2], [0.19, -0.42, 0.15, 0.2], [0.52, -0.08, 0.15, 0.2]] as const) {
+        pen.beginPath();
+        pen.ellipse(x * half, y * half, wide * half, high * half, 0, 0, 2 * Math.PI);
+        pen.fill();
+      }
     } else if (place.kind === "npc" || place.kind === "foe") {
       const { looks, profession } = place.at;
       const half = place.kind === "npc" ? Math.max(5.5, size) : place.at.boss ? size * 1.4 : size;
@@ -546,6 +562,7 @@ export class View {
       wanted.push({ text: groupName(group), at: highest(of), gap: gap + 6, of, owner: group });
     }
     for (const place of marks) if (place.kind === "boss") add(place.at.name, place.at);
+    for (const place of marks) if (place.kind === "animal" && place.at.name) add(place.at.name, place.at);
     for (const place of marks) if (place.kind === "npc" && place.at.name) add(place.at.name, place.at);
     if (near) for (const place of marks) if (place.kind === "note") add(place.at.what, place.at);
     if (near) for (const { at } of marks.filter((m) => m.kind === "foe")) wanted.push({ text: at.name, at, gap, of: [at], owner: at.group });
