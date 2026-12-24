@@ -904,7 +904,7 @@ fn holds(piece: &Trapezoid, at: Position) -> bool {
             .contains(&at.x)
 }
 
-fn rounded(walkable: &Walkable) -> Ground {
+pub(crate) fn rounded(walkable: &Walkable) -> Ground {
     let edge = |it: Edge| [it.y, it.left, it.right].map(|it| it.round() as i32);
     let pieces = walkable.trapezoids.iter();
     let exits = walkable.exits.iter().flatten();

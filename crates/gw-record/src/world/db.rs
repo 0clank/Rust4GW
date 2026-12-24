@@ -10,11 +10,11 @@ use super::{Answer, FOLDER};
 
 const FILE: &str = "world.db";
 const TABLES: &str = include_str!("schema.sql");
-const HEIGHTS: &str = include_str!("heights.sql");
-/// Goes up when the tables change.
-const VERSION: i64 = 3;
-/// Without the heights of the ground.
-const VERSION_BEFORE: i64 = 2;
+/// The version that has only [`TABLES`].
+const FIRST_VERSION: i64 = 2;
+/// Tables that came later. Each one makes the next version.
+const LATER: [&str; 2] = [include_str!("heights.sql"), include_str!("places.sql")];
+const VERSION: i64 = FIRST_VERSION + LATER.len() as i64;
 /// Several clients can end their runs at the same time.
 const WAIT: Duration = Duration::from_secs(60);
 /// So many different questions are kept ready.
@@ -50,6 +50,9 @@ pub(super) fn read(home: &Path) -> Answer<Connection> {
     } else {
         let db = Connection::open_in_memory().said()?;
         db.execute_batch(TABLES).said()?;
+        for tables in LATER {
+            db.execute_batch(tables).said()?;
+        }
         prepare(&db).said()?;
         db
     };
@@ -70,11 +73,14 @@ pub(super) fn change(home: &Path) -> Answer<Connection> {
         .unwrap_or_default();
     if tables == 0 {
         db.execute_batch(TABLES).said()?;
-        db.execute_batch(HEIGHTS).said()?;
-        db.pragma_update(None, "user_version", VERSION).said()?;
-    } else if version(&db)? == VERSION_BEFORE {
-        db.execute_batch(HEIGHTS).said()?;
-        db.pragma_update(None, "user_version", VERSION).said()?;
+        db.pragma_update(None, "user_version", FIRST_VERSION)
+            .said()?;
+    }
+    for (before, tables) in (FIRST_VERSION..).zip(LATER) {
+        if version(&db)? == before {
+            db.execute_batch(tables).said()?;
+            db.pragma_update(None, "user_version", before + 1).said()?;
+        }
     }
     check(&db)?;
     Ok(db)

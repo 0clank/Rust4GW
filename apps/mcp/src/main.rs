@@ -16,7 +16,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use gw_api::clients::{self, GameClients};
 use gw_core::{ClientId, ClientInfo, Clients, Error, Game, Result};
 use gw_record::{
-    EVERY, FOLDER, GROUND_FOLDER, Recorder, skills,
+    EVERY, FOLDER, GROUND_FOLDER, Recorder, landscape, skills,
     world::{self, Question},
 };
 
@@ -24,6 +24,7 @@ const USAGE: &str = "mcp serve [FOLDER]
 mcp record [CLIENT] [--minutes N]
 mcp skills [CLIENT]
 mcp world [RECORDING... | --all | --again] [--save] [FOLDER]
+mcp ground GW_DAT [--save] [FOLDER]
 mcp facts [--map MAP] [--foe FOE] [--hard | --normal] [FOLDER]
 mcp facts --npc NAME [--map MAP]
 mcp facts --gear NAME
@@ -39,6 +40,9 @@ mcp sql TEXT [--change] [FOLDER]
                adds it. --all takes all that are not in yet. --again forgets what it knew from recordings and reads all of
                them again, for after an update. Without any of them it shows what is known and what is missing.
                Nothing else ever writes recordings to the database. The game is not needed. FOLDER as above
+  ground       reads the ground and the heights of all maps from the file Gw.dat of the game, and shows how it fits to what was
+               recorded. With --save it writes them to world/ground.db, and the places of the maps to world/world.db. Recorded
+               ground stays. For the first time, and after the game has changed. FOLDER as above
   facts        shows only what is asked for from the database: a map or a foe, by a part of the name or by the number.
                Without any of them, an overview. With --npc, NPCs with this name, or who sell something with it. With --gear, what armor, a weapon, a mod, a rune or an insignia gives.
                With --skill, what a skill does. With --against, the skills that are strong against something, such as fire or burning.
@@ -54,6 +58,8 @@ enum Task {
     Record(Options),
     Skills(Options),
     World(PathBuf, Which, bool),
+    /// From this file, and whether it is saved.
+    Ground(PathBuf, PathBuf, bool),
     Facts(PathBuf, Question),
     /// Whether it may change something.
     Sql(PathBuf, String, bool),
@@ -78,6 +84,9 @@ fn task(mut arguments: impl Iterator<Item = String>) -> Option<Task> {
     let name = arguments.next()?;
     if name == "world" {
         return world_task(arguments);
+    }
+    if name == "ground" {
+        return ground_task(arguments);
     }
     if name == "facts" {
         return facts_task(arguments);
@@ -138,6 +147,15 @@ fn world_task(arguments: impl Iterator<Item = String>) -> Option<Task> {
     Some(Task::World(folder.unwrap_or(".".into()), which, is_saved))
 }
 
+fn ground_task(arguments: impl Iterator<Item = String>) -> Option<Task> {
+    let (options, paths): (Vec<_>, Vec<_>) = arguments.partition(|it| it.starts_with("--"));
+    let mut paths = paths.into_iter().map(PathBuf::from);
+    let archive = paths.next()?;
+    let folder = paths.next().unwrap_or(".".into());
+    let is_right = paths.next().is_none() && options.iter().all(|it| it == "--save");
+    is_right.then_some(Task::Ground(folder, archive, !options.is_empty()))
+}
+
 fn facts_task(mut arguments: impl Iterator<Item = String>) -> Option<Task> {
     let mut question = Question::default();
     let mut folder = None;
@@ -173,6 +191,9 @@ fn main() -> ExitCode {
         Task::Skills(options) => save_skills(&options),
         Task::Facts(folder, question) => world::facts(&folder, &question)
             .map(|text| println!("{text}"))
+            .map_err(Error::Failed),
+        Task::Ground(folder, archive, is_saved) => landscape::load(&folder, &archive, is_saved)
+            .map(|text| print!("{text}"))
             .map_err(Error::Failed),
         Task::Sql(folder, text, is_change) => world::sql(&folder, &text, is_change)
             .map(|text| println!("{text}"))

@@ -21,6 +21,8 @@ gw-json = { path = "crates/gw-json" }
 gw-record = { path = "crates/gw-record" }
 gw-python = { path = "crates/gw-python" }
 gw-sim = { path = "crates/gw-sim" }
+# Packs the ground of the maps. gpui uses it too
+flate2 = "1"
 gpui = "0.3"
 # x11 only counts on Linux, for trying the window there
 gpui_platform = { version = "0.3", features = ["x11"] }
