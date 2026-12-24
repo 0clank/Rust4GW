@@ -201,9 +201,6 @@ always recorded. Its rules for answers:
   answer of that NPC again. Outside it stops, and says so.
 - What is offered depends on the character and its quests, so another character can bring more.
 
-"Record Sunqua Vale" does the same for one area, and gets there by itself: from Tsumei Village with `walk_to`, in hard mode. For
-another area, copy `record_area.json` and `record_area.py` and change `start` and `AREA`.
-
 ## Save the skills
 
 `cargo run -p mcp --release -- skills` writes `data/skills.json` with all skills: costs, times, attribute, and the values at
