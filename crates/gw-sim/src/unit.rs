@@ -311,6 +311,8 @@ impl Unit {
     pub fn spirit(id: AgentId, at: Position) -> Self {
         let mut unit = Self::npc(id, &Npc::at(at.x, at.y));
         unit.agent.allegiance = Allegiance::Spirit;
+        // GWA2_ID.au3: ID_TYPEMAP_AGGROED_MINION, spirits of ritualists
+        unit.agent.type_map = Agent::TYPE_IDLE_MINION | Agent::TYPE_ATTACK_STANCE;
         unit
     }
 
