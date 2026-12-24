@@ -344,6 +344,20 @@ fn the_ground_of_a_map_comes_from_the_file_of_the_game() {
     assert_eq!(ground.exits, [(300, -40), (700, 800)]);
     assert_eq!(world::ground(&home.0, 81).unwrap(), None);
 
+    // The same heights as those of the file, of which every second one is kept
+    let heights = world::heights(&home.0, 239).unwrap().unwrap();
+    let file = map_file::read(&map_file()).unwrap();
+    assert_eq!((heights.west, heights.north), (file.west, file.north));
+    let kept: Vec<f32> = file
+        .terrain
+        .heights
+        .chunks(file.terrain.columns)
+        .step_by(2)
+        .flat_map(|row| row.iter().step_by(2).map(|it| it.round()))
+        .collect();
+    assert_eq!((heights.apart, heights.points), (192.0, kept));
+    assert_eq!(world::heights(&home.0, 81).unwrap(), None);
+
     let place = "SELECT map, landscape, continent, left, top, right, bottom, west, north FROM map_place WHERE map = 239";
     let db = rusqlite::Connection::open(home.0.join("world/ground.db")).unwrap();
     let place: Vec<f64> = db

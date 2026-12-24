@@ -70,9 +70,12 @@ impl FightMessage {
     pub const ATTACK_STOPPED: u32 = 3;
     pub const DAMAGE: u32 = 16;
     pub const CRITICAL: u32 = 17;
-    /// An attack that was blocked or missed. The value tells which of them, but not yet known how.
+    /// An attack that was blocked or missed, or had something in its way. The value tells which of them, see [`Self::IN_THE_WAY`].
     // Not in any source. In a recorded run each of 320 attacks of foes was stopped, did damage or had this message
     pub const ATTACK_FAILED: u32 = 38;
+    /// The value of [`Self::ATTACK_FAILED`] if a hill or a wall was in the way.
+    // Not in any source. In three recorded runs 90% of these attacks had higher land between the two, and nearly none of the others
+    pub const IN_THE_WAY: u32 = 4;
     pub const ARMOR_IGNORING: u32 = 55;
 
     /// Whether health was changed. Energy comes as a hit too.

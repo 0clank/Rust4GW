@@ -86,9 +86,9 @@ impl World {
                     Gives::StrikeTwice(percent) => Some(percent),
                     _ => None,
                 });
-                let hits = self.strike(index, target, 0);
+                let hits = self.strike(index, target, 0, false);
                 if hits && self.dice.roll() * 100.0 < twice as f32 {
-                    self.strike(index, target, 0);
+                    self.strike(index, target, 0, false);
                 }
             }
             self.act_as_spirit(index);
@@ -109,10 +109,29 @@ impl World {
     }
 
     /// An attack with the weapon arrives. True if it hits.
-    pub(super) fn strike(&mut self, index: usize, target: usize, more: u32) -> bool {
+    pub(super) fn strike(
+        &mut self,
+        index: usize,
+        target: usize,
+        more: u32,
+        is_skill: bool,
+    ) -> bool {
         let Some(fighter) = self.units[index].fighter.clone() else {
             return false;
         };
+        if self.is_hidden(index, target) {
+            let (agent, target) = (self.units[index].id(), self.units[target].id());
+            let value = FightMessage::IN_THE_WAY;
+            self.tells(
+                FightMessage::ATTACK_FAILED,
+                Told::DidTo {
+                    agent,
+                    target,
+                    value,
+                },
+            );
+            return false;
+        }
         self.react(target, index, When::Struck);
         let attacker = &self.units[index];
         let misses = attacker.has(Condition::Blind) && self.dice.roll() < 0.9;
@@ -138,14 +157,30 @@ impl World {
                 Gives::StrikeHarder(points) => Some(points),
                 _ => None,
             });
-        let damage = self.dice.between(fighter.weapon) * part;
-        let strike = 3.0 * fighter.level as f32;
-        let damage = self.after_armor(target, damage, fighter.weapon_kind, strike);
+        // rule in world.db: critical_hit
+        let is_critical = self.dice.roll() * 100.0 < fighter.criticals as f32;
+        let base = if is_critical {
+            self.gain_energy(index, fighter.critical_energy);
+            fighter.weapon.1 as f32 * std::f32::consts::SQRT_2
+        } else {
+            self.dice.between(fighter.weapon)
+        };
+        let strike = fighter.strike_level.unwrap_or(3 * fighter.level) as f32;
+        let pierces = if is_skill { fighter.pierces } else { 0 };
+        let damage = self.after_armor(target, base * part, fighter.weapon_kind, strike, pierces);
         let all = (damage + more as f32).max(0.0);
         self.harm(target, index, all, Way::Damage(Some(fighter.weapon_kind)));
         self.units[index].gain_adrenaline();
         self.react(index, target, When::Hits);
         true
+    }
+
+    /// Whether a hill is between two who are not side by side.
+    fn is_hidden(&self, from: usize, to: usize) -> bool {
+        let (from, to) = (&self.units[from], &self.units[to]);
+        let ground = self.here().and_then(|map| map.ground.as_ref());
+        from.distance_to(to) > range::NEARBY
+            && ground.is_some_and(|it| !it.is_clear(from.agent.position, to.agent.position))
     }
 
     fn is_blocked(&mut self, target: usize) -> bool {
@@ -189,9 +224,17 @@ impl World {
     }
 
     // rule in world.db: damage
-    fn after_armor(&self, target: usize, points: f32, kind: DamageKind, strike: f32) -> f32 {
-        let armor = self.units[target].armor(kind);
-        points * 2f32.powf((strike - armor as f32) / 40.0)
+    /// `pierces` is the percent of the armor that does not count.
+    fn after_armor(
+        &self,
+        target: usize,
+        points: f32,
+        kind: DamageKind,
+        strike: f32,
+        pierces: u32,
+    ) -> f32 {
+        let armor = self.units[target].armor(kind) as f32 * (1.0 - pierces as f32 / 100.0);
+        points * 2f32.powf((strike - armor) / 40.0)
     }
 
     /// Takes health, with all that makes it less. The armor has been counted already.
@@ -325,7 +368,7 @@ impl World {
                 _ => None,
             });
             let more = more.sum();
-            if !self.strike(index, target, more) {
+            if !self.strike(index, target, more, true) {
                 return;
             }
         }
@@ -424,6 +467,18 @@ impl World {
                 });
                 near.map(|(index, _)| index).collect()
             }
+            To::AlliesAround(range) => {
+                let me = &self.units[own];
+                let near = self.units.iter().enumerate().filter(|(index, unit)| {
+                    Some(*index) != target
+                        && (unit.is_party() || unit.is_foe())
+                        && unit.spirit.is_none()
+                        && unit.is_up()
+                        && unit.is_hostile() == me.is_hostile()
+                        && unit.agent.position.distance_to(at) <= range
+                });
+                near.map(|(index, _)| index).collect()
+            }
             To::FoesAround {
                 range,
                 with_target,
@@ -461,7 +516,7 @@ impl World {
                     Some(kind) => {
                         // rule in world.db: strike_level_of_skills
                         let strike = 3.0 * self.units[own].level() as f32;
-                        self.after_armor(target, points, *kind, strike)
+                        self.after_armor(target, points, *kind, strike, 0)
                     }
                     None => points,
                 };
@@ -474,9 +529,17 @@ impl World {
             }
             Does::LoseHealth(points) => self.harm(target, own, *points as f32, Way::Lose),
             Does::Heal(points) => self.heal(target, *points as f32),
-            Does::GainEnergy(points) => {
-                let unit = &mut self.units[target];
-                unit.energy = (unit.max_energy as f32).min(unit.energy + *points as f32);
+            Does::GainEnergy(points) => self.gain_energy(target, *points),
+            Does::GainEnergyPerAlly { each, most } => {
+                let me = &self.units[own];
+                let allies = self.units.iter().filter(|unit| {
+                    unit.is_up()
+                        && unit.spirit.is_none()
+                        && (unit.is_party() || unit.is_foe())
+                        && unit.is_hostile() == me.is_hostile()
+                        && unit.distance_to(me) <= range::EARSHOT
+                });
+                self.gain_energy(own, (each * allies.count() as u32).min(*most));
             }
             Does::LoseEnergy(points) => {
                 let unit = &mut self.units[target];
@@ -508,6 +571,37 @@ impl World {
             }
             // The attack has counted it, and the others are not for single ones
             Does::StrikeHarder(_) | Does::Later(..) | Does::Summon(_) | Does::CallSpirits => {}
+        }
+    }
+
+    fn gain_energy(&mut self, index: usize, points: u32) {
+        let unit = &mut self.units[index];
+        unit.energy = (unit.max_energy as f32).min(unit.energy + points as f32);
+    }
+
+    /// Necromancers get energy from those who die nearby.
+    // https://wiki.guildwars.com/wiki/Soul_Reaping: up to spirit range, three times in 15 seconds, and not with full energy
+    pub(super) fn reap(&mut self, dead: usize) {
+        if self.units[dead].spirit.is_some() {
+            return;
+        }
+        let now = self.now;
+        for index in 0..self.units.len() {
+            let unit = &self.units[index];
+            let gives = unit.fighter.as_ref().map_or(0, |it| it.energy_of_dead);
+            if gives == 0
+                || !unit.is_up()
+                || unit.energy >= unit.max_energy as f32
+                || unit.distance_to(&self.units[dead]) > range::SPIRIT
+            {
+                continue;
+            }
+            let unit = &mut self.units[index];
+            unit.reaped.retain(|at| now - *at < ms(15_000));
+            if unit.reaped.len() < 3 {
+                unit.reaped.push(now);
+                self.gain_energy(index, gives);
+            }
         }
     }
 
@@ -798,6 +892,11 @@ impl Unit {
         };
         // One skill can give more than all together
         let most = self.all_given().filter_map(given).max().unwrap_or(0);
+        let is_enchanted = |it: &Staying| it.kind == SkillKind::Enchantment;
+        let own = match &self.fighter {
+            Some(fighter) if self.staying.iter().any(is_enchanted) => own + fighter.enchanted_armor,
+            _ => own,
+        };
         let armor = own + self.sum(given).min(MOST_ARMOR_FROM_SKILLS.max(most));
         // https://wiki.guildwars.com/wiki/Cracked_Armor
         if self.has(Condition::CrackedArmor) && armor > LEAST_CRACKED {
@@ -828,7 +927,11 @@ impl Unit {
             Gives::SlowerMove(percent) => Some(percent),
             _ => None,
         });
-        self.speed * (100 - slower.max(crippled).min(90)) as f32 / 100.0
+        let speed = match &self.role {
+            Role::Foe { kind, awake: false } => kind.patrol_speed,
+            _ => self.speed,
+        };
+        speed * (100 - slower.max(crippled).min(90)) as f32 / 100.0
     }
 
     fn has_easy_rituals(&self) -> bool {

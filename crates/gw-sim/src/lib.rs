@@ -104,7 +104,7 @@ mod unit;
 mod world;
 
 pub use clients::SimClients;
-pub use ground::Ground;
+pub use ground::{Ground, Terrain};
 pub use scenario::{Character, Effect, Foe, Map, Npc, Scenario, SimSkill};
 pub use sim::Sim;
 pub use stuff::Stuff;

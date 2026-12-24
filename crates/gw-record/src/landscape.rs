@@ -54,6 +54,20 @@ struct Landscape {
     terrain: Terrain,
 }
 
+/// The terrain of a map, also of mountains, but without what stands on it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Heights {
+    /// Where the first point is.
+    pub west: f32,
+    pub north: f32,
+    /// From one point to the next.
+    pub apart: f32,
+    /// Points in a row.
+    pub columns: usize,
+    /// In rows from north to south, each from west to east. More is higher.
+    pub points: Vec<f32>,
+}
+
 /// Heights in rows from north to south, each from west to east. More is higher.
 struct Terrain {
     columns: usize,
@@ -117,6 +131,14 @@ fn placed(line: &str) -> Option<Placed> {
 pub(crate) fn ground(home: &Path, map: u32) -> Answer<Option<Ground>> {
     match maps().find(|placed| placed.map.0 == map) {
         Some(placed) => store::ground(home, &placed),
+        None => Ok(None),
+    }
+}
+
+/// How high the terrain of a map is, from `world/ground.db`. `None` if it is not in there.
+pub(crate) fn heights(home: &Path, map: u32) -> Answer<Option<Heights>> {
+    match maps().find(|placed| placed.map.0 == map) {
+        Some(placed) => store::heights(home, &placed),
         None => Ok(None),
     }
 }

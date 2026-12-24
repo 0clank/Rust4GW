@@ -10,6 +10,8 @@ use gw_sim::fight::{
 };
 use gw_sim::skills;
 
+use super::bonuses::{DIVINE_FAVOR, SPAWNING_POWER};
+
 /// Something that stays without the database saying how long.
 const UNTIL_REMOVED: Duration = Duration::from_secs(600);
 /// Of the damage of the target. https://wiki.guildwars.com/wiki/Energy_Surge
@@ -22,7 +24,8 @@ pub struct Read {
 }
 
 /// With how far the weapon reaches. `None` if the game has no such skill.
-pub fn read(id: u32, skill: &Skill, rank: u32, reach: f32) -> Option<Read> {
+pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -> Option<Read> {
+    let rank = skill.attribute.as_deref().map_or(0, &rank_of);
     let real = SimSkill::real(SkillId(id), rank, gw_sim::Effect::Nothing)?;
     let kind = kind_of(&skill.skill_type);
     // Read off skills whose target is known: 0 is oneself, 3 and 4 an ally, 5 and 16 a foe
@@ -36,6 +39,12 @@ pub fn read(id: u32, skill: &Skill, rank: u32, reach: f32) -> Option<Read> {
     let mut reader = Reader {
         skill,
         rank,
+        // https://wiki.guildwars.com/wiki/Primary_attribute: 3.2 for each rank, rounded down
+        favor: rank_of(DIVINE_FAVOR) * 16 / 5,
+        longer: match kind {
+            SkillKind::Weapon => 1.0 + 0.04 * rank_of(SPAWNING_POWER) as f32,
+            _ => 1.0,
+        },
         aim,
         deeds: Vec::new(),
         stays: Vec::new(),
@@ -48,7 +57,12 @@ pub fn read(id: u32, skill: &Skill, rank: u32, reach: f32) -> Option<Read> {
             reader.missing.push(describe(effect));
         }
     }
+    let favor = reader.favor;
     let (mut deeds, missing) = reader.end();
+    let is_of_monk = skill.list == "monk";
+    if is_of_monk && kind.is_spell() && aim == Aim::Ally && favor > 0 {
+        deeds.push(Deed::new(Does::Heal(favor), To::Target));
+    }
     let is_harder = |deed: &Deed| matches!(deed.what, Does::StrikeHarder(_));
     if kind == SkillKind::Attack && !deeds.iter().any(is_harder) {
         // At least it is an attack
@@ -96,6 +110,10 @@ fn describe(effect: &Effect) -> String {
 struct Reader<'a> {
     skill: &'a Skill,
     rank: u32,
+    /// What Divine Favor adds to the healing of a spell of a monk.
+    favor: u32,
+    /// How much longer than usual everything stays.
+    longer: f32,
     aim: Aim,
     deeds: Vec<Deed>,
     /// Everything that stays on the same ones is one thing.
@@ -141,6 +159,9 @@ impl Reader<'_> {
         };
         Some(match (effect.to.as_deref(), area) {
             (Some("self"), _) => To::Own,
+            (Some("party"), Some(range)) if effect.around.as_deref() == Some("target") => {
+                To::AlliesAround(range)
+            }
             (Some("spirits"), _) if is_nearest => To::NearestSpirit,
             (Some("spirits"), area) => To::Spirits(area.unwrap_or(f32::MAX)),
             (Some("foes"), Some(range)) => around(range),
@@ -184,6 +205,7 @@ impl Reader<'_> {
             | "follows a lead attack"
             | "follows an off-hand attack"
             | "foe hit by the target ally"
+            | "equals Divine Favor bonus"
             | "Binding Rituals, minimum cost 5" => OnlyIf::Always,
             // Such as "non-spirits" and "the spirit itself": the spirits here are like that
             _ if text.contains("spirit") && self.spirit.is_some() => OnlyIf::Always,
@@ -339,6 +361,9 @@ impl Reader<'_> {
             }
             "life_stealing" => Does::StealHealth(self.points(effect)?),
             "health_loss" => Does::LoseHealth(self.points(effect)?),
+            "heal" if effect.only_if.as_deref() == Some("equals Divine Favor bonus") => {
+                Does::Heal(self.favor)
+            }
             "heal" => Does::Heal(self.points(effect)?),
             "energy_gain" => Does::GainEnergy(self.points(effect)?),
             "energy_loss" => Does::LoseEnergy(self.points(effect)?),
@@ -402,6 +427,7 @@ impl Reader<'_> {
             self.deeds.push(Deed::new(Does::Summon(spirit), To::Own));
         }
         for (to, stay) in self.stays {
+            let stay = stay.longer(self.longer);
             self.deeds.push(Deed::new(Does::Leaves(stay), to));
         }
         (self.deeds, self.missing)
@@ -447,7 +473,8 @@ mod tests {
     fn deeds(id: u32, rank: u32) -> String {
         let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let found = world::skills_by_id(&home, &[id]).unwrap();
-        let read = read(id, &found[0], rank, range::LONGBOW).unwrap();
+        let ranks = |name: &str| if name == DIVINE_FAVOR { 12 } else { rank };
+        let read = read(id, &found[0], ranks, range::LONGBOW).unwrap();
         format!("{:?}", read.skill)
     }
 
@@ -499,6 +526,19 @@ mod tests {
         };
         assert_eq!(others, (target as f32 * 0.75).round() as u32);
         assert!(text.contains("with_target: false"));
+    }
+
+    /// Divine Favor 12 gives 38. The game has 30 to 80 for Orison of Healing and 20 to 120 for Healing Burst, at the ranks 0 to 15,
+    /// so 90 and 140 at rank 18. Healing Burst heals the target for 140 at rank 18, and those around it only for the 38.
+    #[test]
+    fn spells_of_monks_heal_more_with_divine_favor() {
+        assert_has(281, 18, &["Heal(90), to: Target", "Heal(38), to: Target"]);
+        let burst = [
+            "Heal(140), to: Target",
+            "Heal(38), to: Target",
+            "Heal(38), to: AlliesAround",
+        ];
+        assert_has(1118, 18, &burst);
     }
 
     /// Called Shot does nothing that is simulated, but it is an attack.

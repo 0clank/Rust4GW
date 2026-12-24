@@ -1,5 +1,6 @@
 //! What there is in a simulated game, to be written down in a few lines.
 
+use std::collections::VecDeque;
 use std::f32::consts::TAU;
 use std::sync::Arc;
 use std::time::Duration;
@@ -790,6 +791,12 @@ impl SimSkill {
         self
     }
 
+    /// Something more that it does by the rules, after everything else.
+    pub fn also(mut self, deed: Deed) -> Self {
+        self.deeds.push(deed);
+        self
+    }
+
     /// The parts of the usual times for casting and recharging that this one takes, instead of those of the [`Fighter`].
     pub fn takes(mut self, casts_in: f32, recharges_in: f32) -> Self {
         (self.casts_in, self.recharges_in) = (Some(casts_in), Some(recharges_in));
@@ -824,6 +831,9 @@ pub struct Foe {
     pub(crate) drops: Vec<Stuff>,
     pub(crate) fighter: Option<Fighter>,
     pub(crate) skills: Vec<SimSkill>,
+    /// The next point comes first.
+    pub(crate) patrol: VecDeque<Position>,
+    pub(crate) patrol_speed: f32,
 }
 
 impl Foe {
@@ -848,6 +858,8 @@ impl Foe {
             drops: Vec::new(),
             fighter: None,
             skills: Vec::new(),
+            patrol: VecDeque::new(),
+            patrol_speed: WALKING_SPEED,
         }
     }
 
@@ -930,6 +942,13 @@ impl Foe {
         if self.skills.len() < 8 {
             self.skills.push(skill);
         }
+        self
+    }
+
+    /// Walks to these points one after the other, and again from the first, until it notices the party.
+    pub fn patrols(mut self, speed: f32, points: impl IntoIterator<Item = Position>) -> Self {
+        self.patrol = points.into_iter().collect();
+        self.patrol_speed = speed;
         self
     }
 

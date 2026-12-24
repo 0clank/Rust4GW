@@ -29,6 +29,12 @@ pub struct Fighter {
     pub(crate) recharges_in: f32,
     pub(crate) deals: f32,
     pub(crate) spirits_stronger: u32,
+    pub(crate) strike_level: Option<u32>,
+    pub(crate) pierces: u32,
+    pub(crate) criticals: u32,
+    pub(crate) critical_energy: u32,
+    pub(crate) energy_of_dead: u32,
+    pub(crate) enchanted_armor: i32,
 }
 
 /// `Physical` is blunt, piercing or slashing.
@@ -63,6 +69,12 @@ impl Fighter {
             recharges_in: 1.0,
             deals: 1.0,
             spirits_stronger: 0,
+            strike_level: None,
+            pierces: 0,
+            criticals: 0,
+            critical_energy: 0,
+            energy_of_dead: 0,
+            enchanted_armor: 0,
         }
     }
 
@@ -148,6 +160,36 @@ impl Fighter {
         self
     }
 
+    /// How strong its attacks are against armor. Three times its level if not set, as with wands and staves.
+    pub fn strike_level(mut self, points: u32) -> Self {
+        self.strike_level = Some(points);
+        self
+    }
+
+    /// Its attack skills count so many percent of the armor less.
+    pub fn pierces(mut self, percent: u32) -> Self {
+        self.pierces = percent;
+        self
+    }
+
+    /// So many percent of its attacks are critical, and each of them gives it this much energy.
+    pub fn criticals(mut self, percent: u32, energy: u32) -> Self {
+        (self.criticals, self.critical_energy) = (percent, energy);
+        self
+    }
+
+    /// Energy when somebody nearby dies, but only for three in 15 seconds.
+    pub fn energy_of_dead(mut self, points: u32) -> Self {
+        self.energy_of_dead = points;
+        self
+    }
+
+    /// More armor as long as an enchantment is on it.
+    pub fn enchanted_armor(mut self, points: i32) -> Self {
+        self.enchanted_armor = points;
+        self
+    }
+
     pub(crate) fn armor_of(&self, kind: DamageKind) -> i32 {
         let against = self.armor_against.iter().find(|(it, _)| *it == kind);
         against.map_or(self.armor, |(_, points)| *points)
@@ -170,7 +212,7 @@ pub enum SkillKind {
 
 impl SkillKind {
     /// Hexes, enchantments and weapon spells are spells too.
-    pub(crate) fn is_spell(self) -> bool {
+    pub fn is_spell(self) -> bool {
         matches!(
             self,
             Self::Spell | Self::Hex | Self::Enchantment | Self::Weapon
@@ -217,6 +259,11 @@ pub enum Does {
     Heal(u32),
     GainEnergy(u32),
     LoseEnergy(u32),
+    /// For whoever does it: so much for each ally in earshot, itself too, but not more than `most`.
+    GainEnergyPerAlly {
+        each: u32,
+        most: u32,
+    },
     /// Stops a skill being used. If only spells, others go on.
     Interrupt {
         only_spells: bool,
@@ -250,6 +297,8 @@ pub enum To {
         with_target: bool,
         most: Option<usize>,
     },
+    /// Those on the own side who are this close to the target, without it and without spirits.
+    AlliesAround(f32),
     /// Own spirits and those of allies, this close to whoever does it.
     Spirits(f32),
     /// The own side's spirit that is nearest to whoever does it.
@@ -284,6 +333,12 @@ pub struct Stay {
 }
 
 impl Stay {
+    /// Stays this many times as long.
+    pub fn longer(mut self, times: f32) -> Self {
+        self.lasts = self.lasts.mul_f32(times);
+        self
+    }
+
     pub fn new(lasts: Duration) -> Self {
         Self {
             lasts,

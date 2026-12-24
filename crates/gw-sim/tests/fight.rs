@@ -309,9 +309,9 @@ fn soul_twisting_makes_rituals_cheap_and_ready_again_for_a_few_times() {
     assert_eq!(used(&sim), 2);
 }
 
-/// Three heroes against a group with skills, until one side is dead.
+/// Three heroes against a group with skills that is weaker than they are.
 fn battle(seed: u64) -> Vec<Entry> {
-    let foes = (0..5).map(|number| {
+    let foes = (0..2).map(|number| {
         Foe::at(1_100.0, 100.0 * number as f32)
             .health(600)
             .reach(1_000.0)
@@ -354,8 +354,155 @@ fn heroes_win_with_their_skills_and_the_seed_decides_the_luck() {
         log.iter().filter(is).count()
     };
     assert!(used(2) > 10 && used(3) > 0 && used(10) > 5);
-    let died = |it: &&Entry| matches!(it.what, Happened::Died(_));
-    assert!(log.iter().filter(died).count() >= 5);
+    let foe_died = |it: &&Entry| matches!(it.what, Happened::Died(id) if id.0 > 4);
+    assert_eq!(log.iter().filter(foe_died).count(), 2);
     assert_eq!(log, battle(1));
     assert_ne!(log, battle(2));
+}
+
+/// Healing Burst: an ally near the target gets only the smaller healing, and one far away nothing.
+#[test]
+fn healing_around_the_target_reaches_allies_that_are_near() {
+    let big = Deed::new(Does::Heal(100), To::Target);
+    let small = Deed::new(Does::Heal(30), To::AlliesAround(500.0));
+    let burst = SimSkill::new(1, Effect::Nothing)
+        .range(1_000.0)
+        .activation(ms(500))
+        .recharge(ms(60_000))
+        .does(SkillKind::Spell, Aim::Ally, [big, small]);
+    let foe = |x: f32, health: f32| {
+        let foe = Foe::at(x, 0.0).health(1_000).fighter(unarmed());
+        (foe.in_group(1), health)
+    };
+    let foes = [foe(900.0, 0.2), foe(1_000.0, 0.5), foe(1_900.0, 0.5)];
+    let map = foes
+        .iter()
+        .fold(field(), |map, (foe, _)| map.foe(foe.clone()));
+    let healer = Foe::at(950.0, 0.0)
+        .health(1_000)
+        .in_group(1)
+        .fighter(unarmed().energy(40))
+        .skill(burst);
+    let sim = Scenario::new(map.foe(healer)).player(mage([])).start();
+    sim.world(|world| {
+        let found = world.foes();
+        for (foe, (_, health)) in found.iter().zip(&foes) {
+            world.set_health(foe.id, *health);
+        }
+    });
+    wait(&sim, 5_000);
+    let healths: Vec<f32> = sim.world(|world| world.foes().iter().map(|it| it.health).collect());
+    let gained: Vec<i32> = healths
+        .iter()
+        .zip(&foes)
+        .map(|(now, (_, before))| ((now - before) * 1_000.0).round() as i32)
+        .collect();
+    // All regain health by themselves too, as nobody hurts them
+    assert_eq!([gained[0] - gained[2], gained[1] - gained[2]], [100, 30]);
+}
+
+/// Armor 60 and strike level 60: the damage of the weapon, 40. With 50% less armor it is 40 x 2^(30 / 40) = 67.3, but only for
+/// attack skills.
+#[test]
+fn attack_skills_pierce_armor() {
+    let fighter = || {
+        let weapon = Fighter::new(20).weapon((40, 40), DamageKind::Physical, ms(1_750));
+        weapon.pierces(50)
+    };
+    let attack = at_foe(1, SkillKind::Attack, Does::StrikeHarder(0));
+    let map = field().foe(target(Fighter::new(20).armor(60)));
+    let character = Character::new()
+        .health(500)
+        .energy(100)
+        .reach(1_000.0)
+        .fighter(fighter())
+        .skill(attack);
+    let sim = Scenario::new(map).player(character).start();
+    use_skill(&sim, 1);
+    wait(&sim, 6_000);
+    let hits: Vec<i32> = hurt(&sim, Who::Foe)
+        .iter()
+        .map(|it| it.round() as i32)
+        .collect();
+    assert_eq!(hits[..2], [67, 40]);
+}
+
+/// Four die at the same time, but only three of them give energy.
+#[test]
+fn energy_of_the_dead_comes_three_times_in_15_seconds() {
+    let deed = Deed::new(
+        Does::Damage(1_000, None),
+        To::FoesAround {
+            range: 300.0,
+            with_target: true,
+            most: None,
+        },
+    );
+    let blast = SimSkill::new(1, Effect::Nothing)
+        .range(1_000.0)
+        .activation(ms(500))
+        .energy(50)
+        .does(SkillKind::Spell, Aim::Foe, [deed]);
+    let map = (0..4).fold(field(), |map, _| map.foe(target(Fighter::new(20))));
+    let character = Character::new()
+        .health(500)
+        .energy(100)
+        .fighter(unarmed().energy_pips(0.0).energy_of_dead(10))
+        .skill(blast);
+    let sim = Scenario::new(map).player(character).start();
+    use_skill(&sim, 1);
+    wait(&sim, 10_000);
+    let energy = sim.world(|world| world.player().unwrap().energy);
+    assert_eq!((energy * 100.0).round(), 80.0);
+}
+
+/// 100 per second: after 3 s it is back at the first of the two points, 100 and 200 away.
+#[test]
+fn a_foe_on_patrol_walks_from_point_to_point() {
+    let at = |x: f32| Position::new(x, 5_000.0);
+    let foe = Foe::at(0.0, 5_000.0).patrols(100.0, [at(100.0), at(200.0)]);
+    let sim = Scenario::new(field().foe(foe)).player(mage([])).start();
+    let mut furthest = 0.0_f32;
+    let mut turned_back = false;
+    for _ in 0..40 {
+        wait(&sim, 250);
+        let x = sim.world(|world| world.foes()[0].position.x);
+        turned_back |= x < furthest - 50.0;
+        furthest = furthest.max(x);
+        assert!((0.0..=200.0).contains(&x), "{x}");
+    }
+    assert!(furthest > 190.0, "{furthest}");
+    assert!(turned_back);
+}
+
+/// The land is 0 high, with a hill between the player and the foe. Attacks stop there, and spells do not.
+#[test]
+fn a_hill_stops_attacks_but_not_spells() {
+    let hits = |hill: f32| {
+        // Points 300 apart, from (-300, 300) on. The hill is at x = 600
+        let row = [0.0, 0.0, 0.0, hill, 0.0, 0.0];
+        let terrain = Terrain {
+            west: -300.0,
+            north: 300.0,
+            apart: 300.0,
+            columns: row.len(),
+            heights: row.repeat(3),
+        };
+        let ground = Ground::drawn(&["#######", "#######"]).terrain(terrain);
+        let map = Map::explorable(MapId(1), Position::new(50.0, 100.0))
+            .ground(ground)
+            .foe(target(Fighter::new(20).armor(60).speed(0.0)));
+        let character = Character::new()
+            .health(500)
+            .energy(100)
+            .reach(1_000.0)
+            .fighter(Fighter::new(20).weapon((40, 40), DamageKind::Physical, ms(1_750)))
+            .skill(spell(1, Does::Damage(70, None)));
+        let sim = Scenario::new(map).player(character).start();
+        use_skill(&sim, 1);
+        wait(&sim, 4_000);
+        hurt(&sim, Who::Foe)
+    };
+    assert_eq!(hits(300.0), [70.0]);
+    assert_eq!(hits(50.0)[..2], [70.0, 40.0]);
 }

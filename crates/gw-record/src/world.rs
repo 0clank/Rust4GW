@@ -16,7 +16,7 @@ use rusqlite::{Connection, params_from_iter};
 use serde::{Deserialize, Serialize};
 
 use crate::entry::{Entry, Ground, Place, Side, Stats, What};
-use crate::landscape;
+use crate::landscape::{self, Heights};
 use crate::visits::{self, FoeLog, VisitLog, Visits};
 use crate::{GROUND_FOLDER, VISITS_FOLDER, ground};
 
@@ -437,6 +437,11 @@ pub fn ground(home: &Path, map: u32) -> Answer<Option<Ground>> {
         Some(ground) => Ok(Some(ground)),
         None => landscape::ground(home, map),
     }
+}
+
+/// How high the terrain of a map is. `None` if nobody knows.
+pub fn heights(home: &Path, map: u32) -> Answer<Option<Heights>> {
+    landscape::heights(home, map)
 }
 
 /// All maps with recorded ground.

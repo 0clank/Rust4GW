@@ -1,5 +1,6 @@
 //! Plays a vanquish without the game, with everything that the database knows about the map, its foes and the party.
 
+mod bonuses;
 mod effects;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -15,10 +16,8 @@ use gw_core::{
 use gw_data::connections;
 use gw_json::{Choices, JsonBot, read_file};
 use gw_record::world::{self, Consumable, Counts, Kind, KnownKind, Numbers, SeenBuild, Skill};
-use gw_sim::fight::{DamageKind, Fighter, SkillKind};
-use gw_sim::{Character, Foe, Ground, Happened, Map, Scenario, SimSkill, Who, skills};
-
-use effects::kind_of;
+use gw_sim::fight::{DamageKind, Fighter};
+use gw_sim::{Character, Foe, Ground, Happened, Map, Scenario, SimSkill, Terrain, Who, skills};
 
 type Answer<T> = Result<T, String>;
 
@@ -35,6 +34,10 @@ const USED: [u32; 7] = [2520, 2521, 2522, 1945, 2604, 2605, 2649];
 const ENERGY_OF_PARTY: u32 = 70;
 /// Rank of an attribute of a foe in hard mode that nobody knows. Those that are known are 18 to 20.
 const RANK_OF_FOE: u32 = 18;
+/// Rank of its primary attribute, if nobody knows it. Measured for the Divine Favor of one monk: Healing Burst gave those around its target 34 to 50 health on Panjiang Peninsula, and Orison of Healing mostly about 120.
+const PRIMARY_RANK_OF_FOE: u32 = 12;
+/// The usual speed of foes on patrol in the database.
+const PATROL_SPEED: f32 = 130.0;
 /// Rank of a title, such as Sunspear. Unknown, so it is the one with which recorded hits of Vampirism fit.
 const RANK_OF_TITLE: u32 = 5;
 /// In hard mode. Measured: the time between two attacks is mostly multiplied with 0.67, and foes used Pain, Wanderlust, Water
@@ -43,8 +46,6 @@ const ATTACKS_FASTER_IN_HARD_MODE: u32 = 50;
 const RECHARGES_IN_HARD_MODE: f32 = 0.67;
 /// A hero who used a skill less than once in so many seconds of fights had it switched off most of the time.
 const SELDOM: f64 = 200.0;
-const FAST_CASTING: &str = "Fast Casting";
-const SPAWNING_POWER: &str = "Spawning Power";
 
 pub struct Options {
     map: String,
@@ -314,20 +315,25 @@ impl<'a> Loader<'a> {
         Ok(())
     }
 
-    fn skill(&mut self, id: u32, rank: impl Fn(&str) -> u32, reach: f32) -> Option<SimSkill> {
-        let Some(skill) = self.skills.get(&id) else {
+    fn skill(
+        &mut self,
+        id: u32,
+        rank: impl Fn(&str) -> u32,
+        times: (f32, f32),
+        reach: f32,
+    ) -> Option<SimSkill> {
+        let Some(skill) = self.skills.get(&id).cloned() else {
             let name = skill_name(SkillId(id)).to_owned();
             let missing = self.missing.entry(name).or_default();
             missing.insert("the database does not know what it does".into());
             return None;
         };
-        let rank = skill.attribute.as_deref().map_or(0, rank);
         let name = skill.name.clone();
-        let read = effects::read(id, skill, rank, reach)?;
+        let read = effects::read(id, &skill, &rank, reach)?;
         if !read.missing.is_empty() {
             self.missing.entry(name).or_default().extend(read.missing);
         }
-        Some(read.skill)
+        Some(bonuses::of_skill(id, read.skill, &skill, rank, times))
     }
 
     fn map(&mut self, id: MapId) -> Answer<Place> {
@@ -353,7 +359,16 @@ impl<'a> Loader<'a> {
         };
         let arrive = connections::exits(id).next().map(|exit| exit.at);
         let start = arrive.ok_or_else(|| format!("no way into map {} is known", id.0))?;
-        let ground = Ground::real(walkable);
+        let mut ground = Ground::real(walkable);
+        if let Some(it) = world::heights(self.home, id.0)? {
+            ground = ground.terrain(Terrain {
+                west: it.west,
+                north: it.north,
+                apart: it.apart,
+                columns: it.columns,
+                heights: it.points,
+            });
+        }
         let mut foes = Vec::new();
 
         let groups: Vec<_> = seen.groups.iter().filter(|group| group.hard).collect();
@@ -367,7 +382,8 @@ impl<'a> Loader<'a> {
             for spawn in &group.foes {
                 let at = Position::new(spawn.x as f32, spawn.y as f32);
                 let foe = self.foe(id, spawn.model, spawn.level, at)?;
-                foes.push(foe.plane(spawn.plane).in_group(group.number));
+                let foe = foe.plane(spawn.plane).in_group(group.number);
+                foes.push(foe.patrols(PATROL_SPEED, patrol(&group.way, at)));
             }
         }
         Ok(Place {
@@ -402,18 +418,44 @@ impl<'a> Loader<'a> {
         let attack_time = usual(|it| &it.attack_time).filter(|time| *time > 0.5);
         let attack_time = Duration::from_secs_f32(attack_time.unwrap_or(weapon.time));
         let speed = usual(|it| &it.speed).filter(|speed| *speed >= 200.0);
+        let ranks: BTreeMap<String, u32> = known
+            .iter()
+            .flat_map(|it| it.hard_attributes.clone())
+            .chain(
+                self.ranks
+                    .iter()
+                    .filter(|((a, b, _), _)| *a == model && *b == level)
+                    .map(|((_, _, name), rank)| (name.clone(), *rank)),
+            )
+            .collect();
+        let primary = profession.map(bonuses::primary_of);
+        let rank = |name: &str| {
+            let unknown = match name {
+                name if primary == Some(name) => PRIMARY_RANK_OF_FOE,
+                name if bonuses::is_primary(name) => 0,
+                _ => RANK_OF_FOE,
+            };
+            ranks.get(name).copied().unwrap_or(unknown)
+        };
         let energy = energy_of(profession);
+        // https://wiki.guildwars.com/wiki/Primary_attribute
+        let stored = 3 * rank(bonuses::ENERGY_STORAGE);
+        // https://wiki.guildwars.com/wiki/Boss
+        let casts = if is_boss { 0.5 } else { 1.0 };
         let mut fighter = Fighter::new(level.into())
             .weapon(weapon.damage, DamageKind::Physical, attack_time)
             .speed(speed.unwrap_or(380.0))
-            .energy(energy.0)
+            .energy(energy.0 + stored)
             .energy_pips(energy.1)
             .attacks_faster(ATTACKS_FASTER_IN_HARD_MODE)
             .recharges_in(RECHARGES_IN_HARD_MODE);
         if is_boss {
-            // https://wiki.guildwars.com/wiki/Boss
-            fighter = fighter.deals(2.0).casts_in(0.5);
+            fighter = fighter.deals(2.0).casts_in(casts);
         }
+        if let Some(mastery) = profession.and_then(bonuses::mastery_of) {
+            fighter = fighter.strike_level(bonuses::strike_level(rank(mastery)));
+        }
+        fighter = bonuses::of_fighter(fighter, rank);
         fighter = armor_of_foe(fighter, level, profession, known.as_ref());
         if let Some(foe) = &known
             && self.has_shell(foe)?
@@ -440,21 +482,10 @@ impl<'a> Loader<'a> {
             .copied()
             .collect();
         for id in used {
-            let ranks = &self.ranks;
-            let rank: BTreeMap<String, u32> = known
-                .iter()
-                .flat_map(|it| it.hard_attributes.clone())
-                .chain(
-                    ranks
-                        .iter()
-                        .filter(|((a, b, _), _)| *a == model && *b == level)
-                        .map(|((_, _, name), rank)| (name.clone(), *rank)),
-                )
-                .collect();
-            let rank = |name: &str| rank.get(name).copied().unwrap_or(RANK_OF_FOE);
             // Spirits of foes use skills too, such as "Pain (attack)"
             if !skill_name(SkillId(id)).contains("(attack)")
-                && let Some(skill) = self.skill(id, rank, weapon.reach)
+                && let Some(skill) =
+                    self.skill(id, rank, (casts, RECHARGES_IN_HARD_MODE), weapon.reach)
             {
                 foe = foe.skill(skill);
             }
@@ -514,7 +545,6 @@ impl<'a> Loader<'a> {
         let sum = |what: &str| own(what).iter().sum::<i32>();
 
         let rank = |name: &str| build.ranks.get(name).copied().unwrap_or(0);
-        let (fast, spawning) = (rank(FAST_CASTING), rank(SPAWNING_POWER));
         let (casts, recharges): (f32, f32) = (part("faster_casting"), part("faster_recharge"));
         // rules in world.db: move_speed and fastest_move_percent
         let speed = 288.0 * (1.0 + sum("faster_move") as f32 / 100.0).min(1.34);
@@ -529,9 +559,8 @@ impl<'a> Loader<'a> {
             .attacks_faster((sum("faster_attack").max(most("faster_attack")).min(33)) as u32)
             .casts_in(casts)
             .recharges_in(recharges)
-            .speed(speed)
-            // https://wiki.guildwars.com/wiki/Spawning_Power: 4% for each rank
-            .spirits_stronger(4 * spawning);
+            .speed(speed);
+        let fighter = bonuses::of_fighter(fighter, rank);
         let mut character = Character::new()
             .health(build.max_health.unwrap_or(480))
             .energy(ENERGY_OF_PARTY)
@@ -547,26 +576,10 @@ impl<'a> Loader<'a> {
                 None if name.ends_with(" rank") => RANK_OF_TITLE,
                 None => 0,
             };
-            let Some(mut skill) = self.skill(*id, rank, range::SPELLCAST) else {
+            let Some(skill) = self.skill(*id, rank, (casts, recharges), range::SPELLCAST) else {
                 continue;
             };
             let known = &self.skills[id];
-            if fast > 0 {
-                // https://wiki.guildwars.com/wiki/Fast_Casting, for skills of other professions only the casting of spells
-                let kind = kind_of(&known.skill_type);
-                let own = known.list == "mesmer";
-                let faster = match kind {
-                    SkillKind::Signet => 1.0 - 0.03 * fast as f32,
-                    SkillKind::Other | SkillKind::Attack | SkillKind::Ritual => 1.0,
-                    _ => 0.5f32.powf(fast as f32 / 15.0),
-                };
-                let sooner = match kind {
-                    SkillKind::Signet | SkillKind::Attack | SkillKind::Other => 1.0,
-                    _ if own => 1.0 - 0.03 * fast as f32,
-                    _ => 1.0,
-                };
-                skill = skill.takes(casts * faster, recharges * sooner);
-            }
             let used = build.used.get(id).copied().unwrap_or(0);
             let is_seldom = f64::from(used) * SELDOM < build.fight_seconds;
             let is_revival = known.does.iter().any(|it| it.what == "resurrect");
@@ -582,6 +595,19 @@ impl<'a> Loader<'a> {
 fn most_frequent(counts: &Counts) -> Option<f32> {
     let (value, _) = counts.iter().max_by_key(|(_, count)| **count)?;
     value.parse().ok()
+}
+
+/// To the end of the way and back. The database has the way of only one foe, and the others walk beside it as they stood at first.
+fn patrol(way: &[(i32, i32)], at: Position) -> Vec<Position> {
+    let Some(&(x, y)) = way.first() else {
+        return Vec::new();
+    };
+    let beside = |(to_x, to_y): &(i32, i32)| {
+        Position::new(at.x + (to_x - x) as f32, at.y + (to_y - y) as f32)
+    };
+    let there = way.iter().skip(1).map(beside);
+    let back = way.iter().rev().skip(1).map(beside);
+    there.chain(back).collect()
 }
 
 fn profession_of(name: &str) -> Option<Profession> {

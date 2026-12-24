@@ -10,7 +10,7 @@ use flate2::read::ZlibDecoder;
 use flate2::write::ZlibEncoder;
 use rusqlite::{Connection, OpenFlags, OptionalExtension};
 
-use super::{Landscape, MapPlace, Placed, Terrain, name_of};
+use super::{Heights, Landscape, MapPlace, Placed, Terrain, UNIT, name_of};
 use crate::Ground;
 use crate::world::FOLDER;
 
@@ -105,6 +105,36 @@ pub(super) fn ground(home: &Path, placed: &Placed) -> Answer<Option<Ground>> {
     ground.transpose()
 }
 
+/// The heights of a map. `None` if there is no file, or not this map in it.
+pub(super) fn heights(home: &Path, placed: &Placed) -> Answer<Option<Heights>> {
+    let path = path(home);
+    if !path.exists() {
+        return Ok(None);
+    }
+    type Row = (f32, f32, usize, Vec<u8>);
+    let find = || -> rusqlite::Result<Option<Row>> {
+        let db = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let sql = "SELECT west, north, columns, terrain FROM landscape WHERE file = ?";
+        db.query_row(sql, [placed.landscape], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+        })
+        .optional()
+    };
+    let failed = |error: String| format!("{}: {error}", path.display());
+    let Some((west, north, columns, packed)) = find().map_err(|it| failed(it.to_string()))? else {
+        return Ok(None);
+    };
+    let points = unpack_terrain(columns, &packed)
+        .ok_or_else(|| failed("a piece of terrain is damaged".into()))?;
+    Ok(Some(Heights {
+        west,
+        north,
+        apart: UNIT * STEP as f32,
+        columns,
+        points,
+    }))
+}
+
 /// As `ground.sql` says.
 fn pack_ground(ground: &Ground) -> Vec<u8> {
     let mut numbers = Vec::new();
@@ -185,6 +215,28 @@ fn pack_terrain(terrain: &Terrain) -> (usize, Vec<u8>) {
         }
     }
     (columns, pack(bytes))
+}
+
+/// The opposite of [`pack_terrain`].
+fn unpack_terrain(columns: usize, packed: &[u8]) -> Option<Vec<f32>> {
+    let mut bytes = Vec::new();
+    ZlibDecoder::new(packed).read_to_end(&mut bytes).ok()?;
+    let steps: Vec<i16> = bytes
+        .as_chunks()
+        .0
+        .iter()
+        .map(|two| i16::from_le_bytes(*two))
+        .collect();
+    if columns == 0 || steps.is_empty() || !steps.len().is_multiple_of(columns) {
+        return None;
+    }
+    let rows = steps.chunks_exact(columns).flat_map(|row| {
+        row.iter().scan(0_i16, |last, step| {
+            *last = last.wrapping_add(*step);
+            Some(f32::from(*last))
+        })
+    });
+    Some(rows.collect())
 }
 
 fn pack(bytes: impl IntoIterator<Item = u8>) -> Vec<u8> {
