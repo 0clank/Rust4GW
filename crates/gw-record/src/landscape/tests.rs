@@ -396,3 +396,65 @@ fn another_file_or_a_damaged_one_changes_nothing() {
     assert!(said.contains("Wajjun Bazaar (239)"), "{said}");
     assert!(!home.0.join("world/ground.db").exists());
 }
+
+/// Two points in the first list, one in the second, and one without a name.
+fn arrival_part() -> Vec<u8> {
+    let point = |x: i32, y: i32, direction: u8, letters: &[u8; 4]| {
+        [
+            &x.to_le_bytes()[..],
+            &y.to_le_bytes(),
+            &[direction],
+            letters,
+        ]
+        .concat()
+    };
+    [
+        words(&[0x4001_0020]),
+        vec![0x0A],
+        vec![0; 24],
+        vec![2, 0],
+        // Written from the last letter to the first
+        point(-8096, 17_000, 64, b"9320"),
+        point(120, -5, 0, b"\0\0ba"),
+        vec![1, 0],
+        point(7, 8, 255, b"1000"),
+        vec![1, 0],
+        floats(&[1.0, 2.0]),
+    ]
+    .concat()
+}
+
+fn with_part(part: &[u8]) -> Vec<u8> {
+    let head = words(&[0x2000_0007, part.len() as u32]);
+    [map_file(), head, part.to_vec()].concat()
+}
+
+#[test]
+fn the_points_where_a_player_comes_in_are_shown() {
+    let show = |file: &[u8], map: u32| {
+        let archive = Archive::new(Cursor::new(archive(WAJJUN, file, false)))?;
+        arrivals_from(archive, MapId(map))
+    };
+    let said = show(&with_part(&arrival_part()), 239).unwrap();
+    let expected = "3 arrival points in Wajjun Bazaar (239)
+  0239  -8096, 17000  list 1, direction 64
+  ab    120, -5  list 1, direction 0
+  0001  7, 8  list 2, direction 255
+";
+    assert_eq!(said, expected);
+    // Without this part there are none
+    assert!(
+        show(&map_file(), 239)
+            .unwrap()
+            .starts_with("0 arrival points")
+    );
+    // A longer or shorter part is of a layout that is not known
+    let mut part = arrival_part();
+    part.push(0);
+    assert!(show(&with_part(&part), 239).is_err());
+    part.truncate(40);
+    assert!(show(&with_part(&part), 239).is_err());
+    // Ascalon City is in another file, and nothing is on map 9999
+    assert!(show(&map_file(), 81).is_err());
+    assert!(show(&map_file(), 9999).is_err());
+}

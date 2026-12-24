@@ -70,7 +70,7 @@ pub(super) fn read(file: &[u8]) -> Answer<Landscape> {
 }
 
 /// The content of the first part of this kind.
-fn find(file: &[u8], kind: u32) -> Option<&[u8]> {
+pub(super) fn find(file: &[u8], kind: u32) -> Option<&[u8]> {
     let mut rest = Bytes(file.get(HEAD..)?);
     loop {
         let (found, size) = (rest.u32().ok()?, rest.u32().ok()?);
@@ -257,7 +257,7 @@ fn terrain(chunk: &[u8]) -> Answer<Terrain> {
 }
 
 /// Reads one number after the other.
-struct Bytes<'a>(&'a [u8]);
+pub(super) struct Bytes<'a>(pub &'a [u8]);
 
 impl<'a> Bytes<'a> {
     fn take(&mut self, size: usize) -> Answer<&'a [u8]> {
@@ -267,26 +267,26 @@ impl<'a> Bytes<'a> {
         Ok(taken)
     }
 
-    fn skip(&mut self, size: usize) -> Answer<()> {
+    pub(super) fn skip(&mut self, size: usize) -> Answer<()> {
         self.take(size).map(|_| ())
     }
 
-    fn array<const N: usize>(&mut self) -> Answer<[u8; N]> {
+    pub(super) fn array<const N: usize>(&mut self) -> Answer<[u8; N]> {
         let taken = self.take(N)?.first_chunk();
         taken
             .copied()
             .ok_or_else(|| "a part of it is cut off".into())
     }
 
-    fn u8(&mut self) -> Answer<u8> {
+    pub(super) fn u8(&mut self) -> Answer<u8> {
         self.array().map(|[byte]| byte)
     }
 
-    fn u16(&mut self) -> Answer<u16> {
+    pub(super) fn u16(&mut self) -> Answer<u16> {
         self.array().map(u16::from_le_bytes)
     }
 
-    fn u32(&mut self) -> Answer<u32> {
+    pub(super) fn u32(&mut self) -> Answer<u32> {
         self.array().map(u32::from_le_bytes)
     }
 
