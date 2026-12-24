@@ -6,6 +6,7 @@ mod bots;
 mod builds;
 mod runs;
 mod server;
+mod simulate;
 mod way;
 
 use std::fs::{self, File};
@@ -34,6 +35,7 @@ mcp facts --gear NAME
 mcp facts --skill NAME
 mcp facts --against WORD
 mcp sql TEXT [--change] [FOLDER]
+mcp simulate MAP [--runs N] [--seed N]
 
   serve        the MCP server, for an AI program to start. FOLDER is that of Rust4GW, with bots, data and logs in it.
                The current one if you do not say
@@ -57,6 +59,9 @@ mcp sql TEXT [--change] [FOLDER]
   sql          asks the database world/world.db anything, in the SQL of SQLite. TEXT can be \".schema\" for all tables with
                their notes, or \".schema foe\" for one. Only with --change it can change something, and then all of TEXT or
                nothing is done
+  simulate     lets Auto Vanquish clear a map in hard mode without the game, with the foes, skills and builds of the database,
+               and shows how long the fights took and who was hurt. --runs plays it several times with other luck, and
+               --seed begins with other luck. MAP as for way
   CLIENT       process ID of the game client, needed if several are running";
 
 /// What to do.
@@ -73,6 +78,7 @@ enum Task {
     Facts(PathBuf, Question),
     /// Whether it may change something.
     Sql(PathBuf, String, bool),
+    Simulate(simulate::Options),
 }
 
 /// Recordings for the database.
@@ -105,6 +111,9 @@ fn task(mut arguments: impl Iterator<Item = String>) -> Option<Task> {
             _ => Task::Arrivals(first.into(), second),
         };
         return arguments.next().is_none().then_some(task);
+    }
+    if name == "simulate" {
+        return simulate::Options::read(arguments).map(Task::Simulate);
     }
     if name == "facts" {
         return facts_task(arguments);
@@ -221,6 +230,9 @@ fn main() -> ExitCode {
             .map(|text| print!("{text}"))
             .map_err(Error::Failed),
         Task::Sql(folder, text, is_change) => world::sql(&folder, &text, is_change)
+            .map(|text| println!("{text}"))
+            .map_err(Error::Failed),
+        Task::Simulate(options) => simulate::run(Path::new("."), &options)
             .map(|text| println!("{text}"))
             .map_err(Error::Failed),
         Task::World(folder, which, is_saved) => {

@@ -14,6 +14,8 @@ gw-core.workspace = true
 gw-data.workspace = true
 gw-json.workspace = true
 gw-record.workspace = true
+# Fights without the game, for `mcp simulate`
+gw-sim.workspace = true
 # The time of day for the name of the file
 jiff = "0.2"
 rmcp.workspace = true

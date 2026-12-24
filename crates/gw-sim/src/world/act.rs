@@ -6,6 +6,7 @@ use gw_core::{Agent, AgentId, FightMessage, Position, SkillId, Told, range};
 
 use super::items::PICK_UP_RANGE;
 use super::{Happened, TALK_RANGE, THINK, TICK, World};
+use crate::fight::Aim;
 use crate::ms;
 use crate::scenario::{Effect, SimSkill};
 use crate::unit::{ATTACK_TIME, Cast, Doing, Role, Unit};
@@ -39,7 +40,8 @@ impl World {
             match unit.role {
                 // A skill being used is not broken off
                 Role::Hero { flag } if unit.cast.is_none() => {
-                    self.units[index].doing = self.hero_decision(index, flag.or(self.party_flag));
+                    let flag = flag.or(self.party_flag);
+                    self.units[index].doing = self.hero_decision(index, flag);
                 }
                 Role::Foe { .. } => self.foe_decision(index),
                 Role::Companion { .. } => {
@@ -77,7 +79,7 @@ impl World {
     }
 
     /// Wakes a foe and its group.
-    fn wake(&mut self, index: usize) {
+    pub(super) fn wake(&mut self, index: usize) {
         let mut woken = None;
         if let Role::Foe { kind, awake } = &mut self.units[index].role {
             *awake = true;
@@ -100,6 +102,20 @@ impl World {
 
     fn foe_decision(&mut self, index: usize) {
         let nearest = self.nearest_to(index, |unit| unit.is_party() && unit.is_up());
+        if self.units[index].fighter.is_some() && self.units[index].is_awake_foe() {
+            let is_near = nearest.is_some_and(|(distance, ..)| distance <= GIVE_UP_RANGE);
+            let doing = if is_near {
+                self.foe_by_rules(index)
+            } else {
+                Doing::Nothing
+            };
+            let unit = &mut self.units[index];
+            unit.doing = doing;
+            if let Role::Foe { awake, .. } = &mut unit.role {
+                *awake = is_near;
+            }
+            return;
+        }
         let unit = &mut self.units[index];
         let health = unit.health_part();
         let Role::Foe { kind, awake } = &mut unit.role else {
@@ -125,7 +141,21 @@ impl World {
         };
     }
 
-    fn hero_decision(&self, index: usize, flag: Option<Position>) -> Doing {
+    fn hero_decision(&mut self, index: usize, flag: Option<Position>) -> Doing {
+        let skill = if self.units[index].fighter.is_none() {
+            None
+        } else if self.units[index].is_busy(self.now) {
+            return self.units[index].doing;
+        } else {
+            let aim = self.target_of_hero(index, flag);
+            self.wished_skill(index, aim, |unit, range| {
+                flag.is_none_or(|flag| flag.distance_to(unit.agent.position) <= range)
+            })
+        };
+        skill.unwrap_or_else(|| self.simple_decision(index, flag))
+    }
+
+    fn simple_decision(&self, index: usize, flag: Option<Position>) -> Doing {
         let hero = &self.units[index];
         let player = &self.units[0];
         let party = &self.units[..self.party_size()];
@@ -154,6 +184,32 @@ impl World {
             return heal;
         }
 
+        if let Some(target) = self.target_of_hero(index, flag) {
+            let target = &self.units[target];
+            if let Some(harm) = skill_for(target, |effect| matches!(effect, Effect::Damage(_))) {
+                return harm;
+            }
+            if can_reach(target, hero.reach) {
+                return Doing::Attack(target.id());
+            }
+        }
+
+        match flag {
+            Some(flag) => Doing::Walk(flag),
+            None if player.is_up() && hero.distance_to(player) > follow_distance(index) => {
+                Doing::Walk(player.agent.position)
+            }
+            None => Doing::Nothing,
+        }
+    }
+
+    /// The foe that a hero fights.
+    fn target_of_hero(&self, index: usize, flag: Option<Position>) -> Option<usize> {
+        let hero = &self.units[index];
+        let player = &self.units[0];
+        let can_reach = |unit: &Unit, reach: f32| {
+            flag.is_none_or(|flag| flag.distance_to(unit.agent.position) <= reach)
+        };
         let center = if player.is_up() { player } else { hero };
         let is_near = |unit: &Unit| {
             unit.is_foe()
@@ -173,23 +229,7 @@ impl World {
                 self.nearest_to(index, |unit| unit.is_awake_foe() && is_near(unit))
                     .map(|(_, id, _)| id)
             });
-        if let Some(target) = target.and_then(|id| self.find(id)) {
-            let target = &self.units[target];
-            if let Some(harm) = skill_for(target, |effect| matches!(effect, Effect::Damage(_))) {
-                return harm;
-            }
-            if can_reach(target, hero.reach) {
-                return Doing::Attack(target.id());
-            }
-        }
-
-        match flag {
-            Some(flag) => Doing::Walk(flag),
-            None if player.is_up() && hero.distance_to(player) > follow_distance(index) => {
-                Doing::Walk(player.agent.position)
-            }
-            None => Doing::Nothing,
-        }
+        target.and_then(|id| self.find(id))
     }
 
     /// The nearest such unit: how far, which, and where.
@@ -208,6 +248,10 @@ impl World {
 
     /// Health and energy come back, for the time between two thoughts.
     fn recover(&mut self, index: usize) {
+        if self.units[index].fighter.is_some() {
+            self.recover_by_rules(index, CALM_TIME);
+            return;
+        }
         let now = self.now;
         let seconds = THINK.as_secs_f32();
         let unit = &mut self.units[index];
@@ -258,6 +302,10 @@ impl World {
                 let (reach, damage) = (unit.reach, unit.damage);
                 let at = self.units[target].agent.position;
                 if self.walk(index, at, reach) && self.units[index].next_hit <= now {
+                    if self.units[index].fighter.is_some() {
+                        self.swing(index, target);
+                        return;
+                    }
                     self.units[index].next_hit = now + ATTACK_TIME;
                     self.units[index].agent.attack_time = ATTACK_TIME.as_secs_f32();
                     self.units[index].agent.attack_factor = 1.0;
@@ -268,8 +316,7 @@ impl World {
             Doing::Use(slot, id) => {
                 let target = self.find(id).filter(|&target| {
                     let unit = &self.units[index];
-                    unit.is_ready(slot, now)
-                        && works_on(&unit.skills[slot].skill, &self.units[target])
+                    unit.is_ready(slot, now) && self.works(index, &unit.skills[slot].skill, target)
                 });
                 let Some(target) = target else {
                     self.units[index].doing = Doing::Nothing;
@@ -322,19 +369,25 @@ impl World {
 
     pub(super) fn begin_cast(&mut self, index: usize, slot: usize, target: AgentId) {
         let unit = &mut self.units[index];
-        let skill = &unit.skills[slot].skill.data;
+        let cost = unit.cost_of(slot);
+        // An attack that has not landed yet is lost
+        unit.swing = None;
+        let used = &unit.skills[slot].skill;
+        let skill = &used.data;
         let time = if skill.activation.is_zero() && skill.weapon != 0 {
-            ATTACK_TIME
+            unit.fighter
+                .as_ref()
+                .map_or(ATTACK_TIME, |it| it.attack_time)
         } else {
-            skill.activation
+            unit.activation_of(used)
         };
         let cast = Cast {
             slot,
             target,
             done_at: self.now + time,
         };
-        unit.energy -= skill.energy as f32;
         let id = skill.id;
+        unit.energy -= cost as f32;
         unit.skills[slot].adrenaline = 0;
         unit.agent.skill = Some(id);
         unit.agent.model_state = Agent::STATES_CASTING[0];
@@ -359,8 +412,9 @@ impl World {
         let now = self.now;
         let unit = &mut self.units[index];
         unit.stop_cast();
+        let recharge = unit.recharge_of(cast.slot);
         let slot = &mut unit.skills[cast.slot];
-        slot.ready_at = now + slot.skill.data.recharge;
+        slot.ready_at = now + recharge;
         unit.free_at = now + slot.skill.data.aftercast;
         let used = slot.skill.clone();
         let (skill, effect) = (used.data.id, used.effect);
@@ -368,6 +422,7 @@ impl World {
         if unit.doing == Doing::Use(cast.slot, cast.target) {
             unit.doing = match effect {
                 Effect::Damage(_) => Doing::Attack(cast.target),
+                _ if used.aim == Aim::Foe => Doing::Attack(cast.target),
                 _ => Doing::Nothing,
             };
         }
@@ -387,9 +442,13 @@ impl World {
             self.units.push(Unit::spirit(id, at));
         }
         let target = self.find(cast.target);
-        let Some(target) = target.filter(|&target| works_on(&used, &self.units[target])) else {
+        let Some(target) = target.filter(|&target| self.works(index, &used, target)) else {
             return;
         };
+        if !used.deeds.is_empty() {
+            self.perform(index, target, &used);
+            return;
+        }
         let at = self.units[target].agent.position;
         if let Some((gives, needs)) = used.strike {
             let is_blind = self.units[index]
@@ -453,9 +512,10 @@ impl World {
             return true;
         }
         let (cos, sin) = ((to.x - from.x) / left, (to.y - from.y) / left);
-        let step = (unit.speed * TICK.as_secs_f32()).min(left);
+        let speed = unit.speed_now();
+        let step = (speed * TICK.as_secs_f32()).min(left);
         let next = Position::new(from.x + step * cos, from.y + step * sin);
-        let velocity = (unit.speed * cos, unit.speed * sin);
+        let velocity = (speed * cos, speed * sin);
         self.units[index].agent.rotation = (cos, sin);
         let footing = if index == 0 {
             self.next_footing(next)
@@ -511,6 +571,14 @@ impl World {
             })
     }
 
+    /// Whether somebody can use a skill on this one.
+    pub(super) fn works(&self, index: usize, skill: &SimSkill, target: usize) -> bool {
+        match skill.deeds.is_empty() {
+            true => works_on(skill, &self.units[target]),
+            false => self.fits_aim(index, skill, target),
+        }
+    }
+
     /// The server says something about a fight, if somebody listens.
     pub fn tells(&mut self, id: u32, what: Told) {
         let now = self.now;
@@ -548,6 +616,8 @@ impl World {
         if let Some(unit) = self.units.get_mut(index).filter(|unit| unit.is_up()) {
             unit.health = 0.0;
             unit.fell_at = Some(now);
+            unit.staying.clear();
+            unit.show_staying();
             unit.stop();
         }
     }
@@ -586,6 +656,9 @@ impl World {
                 self.drop_stuff(at, bundle, None);
             }
         }
+        // Spirits leave nothing behind
+        self.units
+            .retain(|unit| unit.spirit.is_none() || !unit.agent.is_dead());
         self.units
             .retain(|unit| unit.is_party() || unit.fell_at.is_none_or(|at| now - at < CORPSE_TIME));
         if self.target.is_some_and(|id| self.find(id).is_none()) {

@@ -1,0 +1,716 @@
+//! Plays a vanquish without the game, with everything that the database knows about the map, its foes and the party.
+
+mod effects;
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
+use std::path::Path;
+use std::time::{Duration, SystemTime};
+
+use gw_api::travel::Districts;
+use gw_core::{
+    AgentId, Bot as _, Control, Difficulty, Edge, HeroId, MapId, ModelId, Position, Profession,
+    Session, SkillId, Trapezoid, Walkable, range,
+};
+use gw_data::connections;
+use gw_json::{Choices, JsonBot, read_file};
+use gw_record::world::{self, Consumable, Counts, Kind, KnownKind, Numbers, SeenBuild, Skill};
+use gw_sim::fight::{DamageKind, Fighter, SkillKind};
+use gw_sim::{Character, Foe, Ground, Happened, Map, Scenario, SimSkill, Who, skills};
+
+use effects::kind_of;
+
+type Answer<T> = Result<T, String>;
+
+const BOT: &str = "bots/auto/auto_vanquish.json";
+/// A fight is over when nobody was hit for so long. The numbers of recordings go by the same rule.
+const CALM: Duration = Duration::from_secs(8);
+/// Of simulated time.
+const LONGEST: Duration = Duration::from_secs(4 * 3_600);
+const HEROES: usize = 3;
+/// The effects of what the party of the recordings had used. The heroes only have those for the whole party.
+// The numbers are in the table consumable
+const USED: [u32; 7] = [2520, 2521, 2522, 1945, 2604, 2605, 2649];
+/// With consumables. Not in the database, but seen in the recordings: 70 to 72, and 60 for the monk's secondary.
+const ENERGY_OF_PARTY: u32 = 70;
+/// Rank of an attribute of a foe in hard mode that nobody knows. Those that are known are 18 to 20.
+const RANK_OF_FOE: u32 = 18;
+/// Rank of a title, such as Sunspear. Unknown, so it is the one with which recorded hits of Vampirism fit.
+const RANK_OF_TITLE: u32 = 5;
+/// In hard mode. Measured: the time between two attacks is mostly multiplied with 0.67, and foes used Pain, Wanderlust, Water
+/// Attunement and Vapor Blade again after about 0.67 of the time that the wiki says.
+const ATTACKS_FASTER_IN_HARD_MODE: u32 = 50;
+const RECHARGES_IN_HARD_MODE: f32 = 0.67;
+/// A hero who used a skill less than once in so many seconds of fights had it switched off most of the time.
+const SELDOM: f64 = 200.0;
+const FAST_CASTING: &str = "Fast Casting";
+const SPAWNING_POWER: &str = "Spawning Power";
+
+pub struct Options {
+    map: String,
+    runs: u64,
+    seed: u64,
+}
+
+impl Options {
+    pub fn read(mut arguments: impl Iterator<Item = String>) -> Option<Self> {
+        let mut options = Self {
+            map: arguments.next()?,
+            runs: 1,
+            seed: 0,
+        };
+        while let Some(argument) = arguments.next() {
+            let number = arguments.next()?.parse().ok()?;
+            match argument.as_str() {
+                "--runs" if number > 0 => options.runs = number,
+                "--seed" => options.seed = number,
+                _ => return None,
+            }
+        }
+        Some(options)
+    }
+}
+
+pub fn run(home: &Path, options: &Options) -> Answer<String> {
+    let id = crate::way::map(&options.map)?;
+    let mut loader = Loader::new(home)?;
+    let map = loader.map(id)?;
+    let party = loader.party()?;
+    let file = read_file(&home.join(BOT), SystemTime::now()).map_err(|it| format!("{it:?}"))?;
+
+    let play = |seed: u64| -> Answer<(Run, Option<String>)> {
+        let choices = Choices::new(Districts::Europe, Difficulty::Hard);
+        let bot = JsonBot::new(&file, choices).map_err(|it| format!("{it:?}"))?;
+        let mut scenario = Scenario::new(map.build()).player(party.0.clone());
+        for (hero, character) in &party.1 {
+            scenario = scenario.hero(*hero, character.clone());
+        }
+        let sim = scenario.hard_mode().seed(seed).start();
+        sim.world(|world| world.after(LONGEST, |world| world.close_client()));
+        let session = Session::new(&sim, Control::new(), 1, |_| {});
+        let ended = bot.run(&session);
+        let mut run = Run::read(&sim.log());
+        let left = sim.world(|world| world.foes());
+        run.left = left.iter().filter(|foe| !foe.is_dead()).count() as u32;
+        Ok((run, ended.err().map(|error| error.to_string())))
+    };
+    let mut out = String::new();
+    let mut runs = Vec::new();
+    let seeds: Vec<u64> = (0..options.runs).map(|it| options.seed + it).collect();
+    let at_once = std::thread::available_parallelism().map_or(1, usize::from);
+    for seeds in seeds.chunks(at_once) {
+        let played: Vec<_> = std::thread::scope(|scope| {
+            let threads: Vec<_> = seeds
+                .iter()
+                .map(|seed| scope.spawn(|| play(*seed)))
+                .collect();
+            let ended = threads.into_iter().map(|thread| thread.join());
+            ended.collect()
+        });
+        for result in played {
+            let (run, error) =
+                result.map_err(|_| "a run stopped with an error in the program")??;
+            let _ = writeln!(out, "Run {}: {run}", runs.len() + 1);
+            if let Some(error) = error {
+                let _ = writeln!(out, "  It ended with: {error}");
+            }
+            runs.push(run);
+        }
+    }
+    if runs.len() > 1 {
+        let _ = writeln!(out, "On average: {}", Run::average(&runs));
+    }
+    if let Some(last) = runs.last() {
+        for (by, points) in &last.dealt {
+            let who = match by {
+                0 => "spirits".to_owned(),
+                1 => "the player".to_owned(),
+                hero => format!("hero {}", hero - 1),
+            };
+            let _ = writeln!(out, "Damage in the last run by {who}: {points:.0}");
+        }
+        out.push_str("Skills used in the last run:\n");
+        for ((is_party, skill), times) in &last.skills {
+            let who = if *is_party { "party" } else { "foes" };
+            let _ = writeln!(out, "  {who}: {} {times}", skill_name(*skill));
+        }
+    }
+    if !loader.missing.is_empty() {
+        out.push_str("Not simulated:\n");
+        for (skill, missing) in &loader.missing {
+            let missing: Vec<_> = missing.iter().map(String::as_str).collect();
+            let _ = writeln!(out, "  {skill}: {}", missing.join("; "));
+        }
+    }
+    Ok(out.trim_end().to_owned())
+}
+
+fn skill_name(skill: SkillId) -> &'static str {
+    skills::numbers(skill).map_or("?", |numbers| numbers.name)
+}
+
+/// What came of one run.
+#[derive(Clone, Default)]
+struct Run {
+    fights: u32,
+    in_fights: Duration,
+    party_lost: f32,
+    spirits_lost: f32,
+    party_died: f32,
+    foes_died: u32,
+    left: u32,
+    /// Damage to foes: by the player, by each hero, and by spirits.
+    dealt: BTreeMap<u32, f32>,
+    /// By the party or by foes.
+    skills: BTreeMap<(bool, SkillId), u32>,
+}
+
+impl Run {
+    fn read(log: &[gw_sim::Entry]) -> Self {
+        let mut run = Self::default();
+        let (mut party, mut foes) = (BTreeSet::new(), BTreeSet::new());
+        let mut fight: Option<(Duration, Duration)> = None;
+        // Whoever dies was hurt before, and the party is hurt by foes
+        for entry in log {
+            if let Happened::Hurt { target, who, .. } = &entry.what {
+                match who {
+                    Who::Party => party.insert(*target),
+                    Who::Foe => foes.insert(*target),
+                    _ => false,
+                };
+            }
+        }
+        for entry in log {
+            match &entry.what {
+                Happened::Hurt {
+                    who, points, by, ..
+                } => {
+                    match who {
+                        Who::Party => run.party_lost += points,
+                        Who::Spirit => run.spirits_lost += points,
+                        Who::Foe => {
+                            let by = if is_of_party(*by) { by.0 } else { 0 };
+                            *run.dealt.entry(by).or_default() += points;
+                        }
+                        Who::SpiritOfFoe => {}
+                    }
+                    match &mut fight {
+                        Some((_, last)) if entry.at.saturating_sub(*last) <= CALM => {
+                            *last = entry.at;
+                        }
+                        _ => {
+                            run.end_fight(fight.take());
+                            fight = Some((entry.at, entry.at));
+                        }
+                    }
+                }
+                Happened::Died(id) if party.contains(id) => run.party_died += 1.0,
+                Happened::Died(id) if foes.contains(id) => run.foes_died += 1,
+                Happened::SkillUsed { by, skill, .. } => {
+                    let is_party = is_of_party(*by);
+                    *run.skills.entry((is_party, *skill)).or_default() += 1;
+                }
+                _ => {}
+            }
+        }
+        run.end_fight(fight);
+        run
+    }
+
+    fn end_fight(&mut self, fight: Option<(Duration, Duration)>) {
+        if let Some((first, last)) = fight {
+            self.fights += 1;
+            self.in_fights += last - first;
+        }
+    }
+
+    fn average(runs: &[Self]) -> Self {
+        let count = runs.len().max(1) as u32;
+        let mean = |of: fn(&Self) -> u32| {
+            (runs.iter().map(of).sum::<u32>() as f32 / count as f32).round() as u32
+        };
+        Self {
+            fights: mean(|run| run.fights),
+            in_fights: runs.iter().map(|run| run.in_fights).sum::<Duration>() / count,
+            party_lost: runs.iter().map(|run| run.party_lost).sum::<f32>() / count as f32,
+            spirits_lost: runs.iter().map(|run| run.spirits_lost).sum::<f32>() / count as f32,
+            party_died: runs.iter().map(|run| run.party_died).sum::<f32>() / count as f32,
+            foes_died: mean(|run| run.foes_died),
+            left: mean(|run| run.left),
+            dealt: BTreeMap::new(),
+            skills: BTreeMap::new(),
+        }
+    }
+}
+
+/// The player and the heroes come first.
+fn is_of_party(id: AgentId) -> bool {
+    id.0 <= 1 + HEROES as u32
+}
+
+impl std::fmt::Display for Run {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            out,
+            "{} foes killed, {} left, {} fights in {} s, the party lost {:.0} health, its spirits {:.0}, {} of the party died",
+            self.foes_died,
+            self.left,
+            self.fights,
+            self.in_fights.as_secs(),
+            self.party_lost,
+            self.spirits_lost,
+            self.party_died
+        )
+    }
+}
+
+/// A map before a run.
+struct Place {
+    id: MapId,
+    start: Position,
+    ground: Ground,
+    foes: Vec<Foe>,
+}
+
+impl Place {
+    fn build(&self) -> Map {
+        let map = Map::explorable(self.id, self.start).ground(self.ground.clone());
+        self.foes.iter().cloned().fold(map, Map::foe)
+    }
+}
+
+/// Makes a scenario from the database.
+struct Loader<'a> {
+    home: &'a Path,
+    skills: BTreeMap<u32, Skill>,
+    kinds: BTreeMap<u32, Kind>,
+    ranks: BTreeMap<(u32, u8, String), u32>,
+    /// By skill, what of it cannot be simulated.
+    missing: BTreeMap<String, BTreeSet<String>>,
+}
+
+impl<'a> Loader<'a> {
+    fn new(home: &'a Path) -> Answer<Self> {
+        let kinds = world::kinds(home)?.into_iter().map(|it| (it.model, it));
+        let ranks = world::foe_ranks(home)?.into_iter();
+        Ok(Self {
+            home,
+            skills: BTreeMap::new(),
+            kinds: kinds.collect(),
+            ranks: ranks
+                .map(|(model, level, attribute, rank)| ((model, level, attribute), rank))
+                .collect(),
+            missing: BTreeMap::new(),
+        })
+    }
+
+    /// Reads what the database has about these skills of the game.
+    fn learn(&mut self, ids: &[u32]) -> Answer<()> {
+        for skill in world::skills_by_id(self.home, ids)? {
+            for id in &skill.ids {
+                self.skills.insert(*id, skill.clone());
+            }
+        }
+        Ok(())
+    }
+
+    fn skill(&mut self, id: u32, rank: impl Fn(&str) -> u32, reach: f32) -> Option<SimSkill> {
+        let Some(skill) = self.skills.get(&id) else {
+            let name = skill_name(SkillId(id)).to_owned();
+            let missing = self.missing.entry(name).or_default();
+            missing.insert("the database does not know what it does".into());
+            return None;
+        };
+        let rank = skill.attribute.as_deref().map_or(0, rank);
+        let name = skill.name.clone();
+        let read = effects::read(id, skill, rank, reach)?;
+        if !read.missing.is_empty() {
+            self.missing.entry(name).or_default().extend(read.missing);
+        }
+        Some(read.skill)
+    }
+
+    fn map(&mut self, id: MapId) -> Answer<Place> {
+        let seen = world::map(self.home, id.0)?;
+        let seen = seen.ok_or_else(|| format!("nobody has recorded map {} yet", id.0))?;
+        let ground = world::ground(self.home, id.0)?;
+        let ground = ground.ok_or_else(|| format!("the ground of map {} is not known", id.0))?;
+        let edge = |[y, left, right]: [i32; 3]| Edge {
+            y: y as f32,
+            left: left as f32,
+            right: right as f32,
+        };
+        let trapezoids = ground.pieces.iter().map(|(plane, top, bottom)| Trapezoid {
+            plane: *plane,
+            top: edge(*top),
+            bottom: edge(*bottom),
+        });
+        let walkable = Walkable {
+            trapezoids: trapezoids.collect(),
+            links: ground.links.clone(),
+            exits: Some(Vec::new()),
+            complete: true,
+        };
+        let arrive = connections::exits(id).next().map(|exit| exit.at);
+        let start = arrive.ok_or_else(|| format!("no way into map {} is known", id.0))?;
+        let ground = Ground::real(walkable);
+        let mut foes = Vec::new();
+
+        let groups: Vec<_> = seen.groups.iter().filter(|group| group.hard).collect();
+        if groups.is_empty() {
+            return Err(format!("no foes of map {} are known in hard mode", id.0));
+        }
+        let used = self.kinds.values().flat_map(|kind| &kind.stats);
+        let used: BTreeSet<u32> = used.flat_map(|it| it.skills.keys().copied()).collect();
+        self.learn(&used.into_iter().collect::<Vec<_>>())?;
+        for group in groups {
+            for spawn in &group.foes {
+                let at = Position::new(spawn.x as f32, spawn.y as f32);
+                let foe = self.foe(id, spawn.model, spawn.level, at)?;
+                foes.push(foe.plane(spawn.plane).in_group(group.number));
+            }
+        }
+        Ok(Place {
+            id,
+            start,
+            ground,
+            foes,
+        })
+    }
+
+    fn foe(&mut self, map: MapId, model: u32, level: u8, at: Position) -> Answer<Foe> {
+        let kind = self.kinds.get(&model).cloned();
+        let known = match kind.as_ref().and_then(|kind| kind.foe) {
+            Some(foe) => world::known_foe(self.home, foe)?,
+            None => None,
+        };
+        let stats = kind.iter().flat_map(|kind| &kind.stats);
+        let stats: Vec<_> = stats.filter(|it| it.hard).collect();
+        let here = |it: &&&Numbers| it.map == map.0 && it.level == level;
+        let own = stats.iter().find(here).or(stats.first()).copied();
+        let usual = |of: fn(&Numbers) -> &Counts| own.and_then(|it| most_frequent(of(it)));
+
+        let profession = kind.as_ref().and_then(|it| it.profession.clone());
+        let profession = profession.or(known.as_ref().and_then(|it| it.profession.clone()));
+        let profession = profession.as_deref().and_then(profession_of);
+        let is_boss = kind.as_ref().is_some_and(|it| it.boss);
+        let weapon = weapon_of(profession);
+        let health = match usual(|it| &it.max_health) {
+            Some(health) => health as u32,
+            None => world::hard_health(self.home, level)?.unwrap_or(20 * u32::from(level) + 80),
+        };
+        let attack_time = usual(|it| &it.attack_time).filter(|time| *time > 0.5);
+        let attack_time = Duration::from_secs_f32(attack_time.unwrap_or(weapon.time));
+        let speed = usual(|it| &it.speed).filter(|speed| *speed >= 200.0);
+        let energy = energy_of(profession);
+        let mut fighter = Fighter::new(level.into())
+            .weapon(weapon.damage, DamageKind::Physical, attack_time)
+            .speed(speed.unwrap_or(380.0))
+            .energy(energy.0)
+            .energy_pips(energy.1)
+            .attacks_faster(ATTACKS_FASTER_IN_HARD_MODE)
+            .recharges_in(RECHARGES_IN_HARD_MODE);
+        if is_boss {
+            // https://wiki.guildwars.com/wiki/Boss
+            fighter = fighter.deals(2.0).casts_in(0.5);
+        }
+        fighter = armor_of_foe(fighter, level, profession, known.as_ref());
+        if let Some(foe) = &known
+            && self.has_shell(foe)?
+        {
+            fighter = fighter.shell(level.into());
+        }
+
+        let mut foe = Foe::at(at.x, at.y)
+            .model(ModelId(model))
+            .health(health)
+            .reach(weapon.reach);
+        if let Some(noticed) = usual(|it| &it.noticed_at) {
+            foe = foe.notices(noticed.max(range::EARSHOT));
+        }
+        if is_boss {
+            foe = foe.boss();
+        }
+        if let Some(profession) = profession {
+            foe = foe.profession(profession);
+        }
+        let used: BTreeSet<u32> = stats
+            .iter()
+            .flat_map(|it| it.skills.keys())
+            .copied()
+            .collect();
+        for id in used {
+            let ranks = &self.ranks;
+            let rank: BTreeMap<String, u32> = known
+                .iter()
+                .flat_map(|it| it.hard_attributes.clone())
+                .chain(
+                    ranks
+                        .iter()
+                        .filter(|((a, b, _), _)| *a == model && *b == level)
+                        .map(|((_, _, name), rank)| (name.clone(), *rank)),
+                )
+                .collect();
+            let rank = |name: &str| rank.get(name).copied().unwrap_or(RANK_OF_FOE);
+            // Spirits of foes use skills too, such as "Pain (attack)"
+            if !skill_name(SkillId(id)).contains("(attack)")
+                && let Some(skill) = self.skill(id, rank, weapon.reach)
+            {
+                foe = foe.skill(skill);
+            }
+        }
+        Ok(foe.fighter(fighter))
+    }
+
+    /// Takes the points of its level off each hit, as Kappas do.
+    fn has_shell(&self, foe: &KnownKind) -> Answer<bool> {
+        let skills = world::skills_of_foe(self.home, foe.id)?;
+        Ok(skills.iter().flat_map(|skill| &skill.does).any(|effect| {
+            effect.what == "less_damage_taken"
+                && effect
+                    .only_if
+                    .as_deref()
+                    .is_some_and(|text| text.contains("creature's level"))
+        }))
+    }
+
+    /// The player and the heroes, with the builds that were seen most in the recordings.
+    fn party(&mut self) -> Answer<(Character, Vec<(HeroId, Character)>)> {
+        let builds = world::builds(self.home)?;
+        let consumables = world::consumables(self.home)?;
+        let consumables: Vec<_> = consumables
+            .into_iter()
+            .filter(|it| USED.contains(&it.effect))
+            .collect();
+        let player = builds.iter().find(|build| !build.is_hero);
+        let player = player.ok_or("no party was recorded yet")?;
+        let heroes = builds.iter().filter(|build| build.is_hero).take(HEROES);
+        let mut party = Vec::new();
+        for (number, build) in heroes.enumerate() {
+            let hero = self.character(build, &consumables)?;
+            // Any heroes do: they only have to differ
+            party.push((HeroId(1 + number as u32), hero));
+        }
+        Ok((self.character(player, &consumables)?, party))
+    }
+
+    fn character(&mut self, build: &SeenBuild, consumables: &[Consumable]) -> Answer<Character> {
+        self.learn(&build.skills)?;
+        let own = |what: &str| {
+            let used = consumables
+                .iter()
+                .filter(|it| it.whole_party || !build.is_hero);
+            let found: Vec<i32> = used.filter_map(|it| it.gives.get(what).copied()).collect();
+            found
+        };
+        let most = |what: &str| own(what).into_iter().max().unwrap_or(0);
+        // Each makes what is left shorter
+        let part = |what: &str| {
+            own(what)
+                .iter()
+                .map(|it| 1.0 - *it as f32 / 100.0)
+                .product()
+        };
+        let sum = |what: &str| own(what).iter().sum::<i32>();
+
+        let rank = |name: &str| build.ranks.get(name).copied().unwrap_or(0);
+        let (fast, spawning) = (rank(FAST_CASTING), rank(SPAWNING_POWER));
+        let (casts, recharges): (f32, f32) = (part("faster_casting"), part("faster_recharge"));
+        // rules in world.db: move_speed and fastest_move_percent
+        let speed = 288.0 * (1.0 + sum("faster_move") as f32 / 100.0).min(1.34);
+        let profession = build.profession.as_deref().and_then(profession_of);
+        // Armor for casters with an insignia
+        let armor = 75 + sum("armor");
+        let fighter = Fighter::new(20)
+            .armor(armor)
+            .less_damage(sum("less_damage_taken").max(0) as u32)
+            .health_pips(sum("health_regeneration") as f32)
+            // https://wiki.guildwars.com/wiki/Attack_speed: 33% at most
+            .attacks_faster((sum("faster_attack").max(most("faster_attack")).min(33)) as u32)
+            .casts_in(casts)
+            .recharges_in(recharges)
+            .speed(speed)
+            // https://wiki.guildwars.com/wiki/Spawning_Power: 4% for each rank
+            .spirits_stronger(4 * spawning);
+        let mut character = Character::new()
+            .health(build.max_health.unwrap_or(480))
+            .energy(ENERGY_OF_PARTY)
+            .reach(range::SPELLCAST)
+            .fighter(fighter);
+        if let Some(profession) = profession {
+            let secondary = build.secondary.as_deref().and_then(profession_of);
+            character = character.professions(profession, secondary);
+        }
+        for id in build.skills.iter().filter(|id| **id != 0) {
+            let rank = |name: &str| match build.ranks.get(name) {
+                Some(rank) => *rank,
+                None if name.ends_with(" rank") => RANK_OF_TITLE,
+                None => 0,
+            };
+            let Some(mut skill) = self.skill(*id, rank, range::SPELLCAST) else {
+                continue;
+            };
+            let known = &self.skills[id];
+            if fast > 0 {
+                // https://wiki.guildwars.com/wiki/Fast_Casting, for skills of other professions only the casting of spells
+                let kind = kind_of(&known.skill_type);
+                let own = known.list == "mesmer";
+                let faster = match kind {
+                    SkillKind::Signet => 1.0 - 0.03 * fast as f32,
+                    SkillKind::Other | SkillKind::Attack | SkillKind::Ritual => 1.0,
+                    _ => 0.5f32.powf(fast as f32 / 15.0),
+                };
+                let sooner = match kind {
+                    SkillKind::Signet | SkillKind::Attack | SkillKind::Other => 1.0,
+                    _ if own => 1.0 - 0.03 * fast as f32,
+                    _ => 1.0,
+                };
+                skill = skill.takes(casts * faster, recharges * sooner);
+            }
+            let used = build.used.get(id).copied().unwrap_or(0);
+            let is_seldom = f64::from(used) * SELDOM < build.fight_seconds;
+            let is_revival = known.does.iter().any(|it| it.what == "resurrect");
+            // Out of the bar, and not only switched off: the bot switches skills on
+            if !(build.is_hero && is_seldom && !is_revival) {
+                character = character.skill(skill);
+            }
+        }
+        Ok(character)
+    }
+}
+
+fn most_frequent(counts: &Counts) -> Option<f32> {
+    let (value, _) = counts.iter().max_by_key(|(_, count)| **count)?;
+    value.parse().ok()
+}
+
+fn profession_of(name: &str) -> Option<Profession> {
+    let mut all = Profession::ALL.into_iter();
+    all.find(|it| format!("{it:?}").eq_ignore_ascii_case(name))
+}
+
+struct Weapon {
+    damage: (u32, u32),
+    /// Seconds.
+    time: f32,
+    reach: f32,
+}
+
+/// What foes of a profession mostly hold. Which weapon a foe has is not known.
+fn weapon_of(profession: Option<Profession>) -> Weapon {
+    // https://wiki.guildwars.com/wiki/Weapon
+    let (damage, time, reach) = match profession {
+        Some(Profession::Warrior) => ((15, 22), 1.33, range::ADJACENT),
+        Some(Profession::Assassin) => ((7, 17), 1.33, range::ADJACENT),
+        Some(Profession::Dervish) => ((9, 41), 1.75, range::ADJACENT),
+        Some(Profession::Ranger) => ((15, 28), 2.4, range::LONGBOW),
+        Some(Profession::Paragon) => ((14, 27), 1.5, range::SPELLCAST),
+        _ => ((11, 22), 1.75, range::SPELLCAST),
+    };
+    Weapon {
+        damage,
+        time,
+        reach,
+    }
+}
+
+/// Points and arrows of energy that a character of the profession has without anything else. That of foes is not known.
+fn energy_of(profession: Option<Profession>) -> (u32, f32) {
+    // https://wiki.guildwars.com/wiki/Energy
+    match profession {
+        Some(Profession::Warrior) => (20, 2.0),
+        Some(Profession::Paragon) => (30, 2.0),
+        Some(Profession::Ranger) => (25, 3.0),
+        Some(Profession::Assassin | Profession::Dervish) => (25, 4.0),
+        _ => (30, 4.0),
+    }
+}
+
+/// From the wiki if it has it, or else what a foe of its level and profession has.
+fn armor_of_foe(
+    fighter: Fighter,
+    level: u8,
+    profession: Option<Profession>,
+    known: Option<&KnownKind>,
+) -> Fighter {
+    // Table profession of world.db: foe_armor
+    let more = match profession {
+        Some(Profession::Warrior | Profession::Paragon) => 20,
+        Some(Profession::Ranger | Profession::Assassin | Profession::Dervish) => 10,
+        _ => 0,
+    };
+    let usual = 3 * i32::from(level) + more;
+    let given = known.map(|known| &known.armor);
+    let all = given.and_then(|armor| armor.get("all").copied());
+    let mut fighter = fighter.armor(all.unwrap_or(usual));
+    let kinds = [
+        ("cold", DamageKind::Cold),
+        ("earth", DamageKind::Earth),
+        ("fire", DamageKind::Fire),
+        ("lightning", DamageKind::Lightning),
+        ("blunt", DamageKind::Physical),
+    ];
+    for (name, kind) in kinds {
+        if let Some(points) = given.and_then(|armor| armor.get(name)) {
+            fighter = fighter.armor_against(kind, *points);
+        }
+    }
+    fighter
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    use super::*;
+
+    /// Sunqua Vale and the party, as the database in this repository has them.
+    #[test]
+    fn a_recorded_map_can_be_loaded_with_the_party() {
+        let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut loader = Loader::new(&home).unwrap();
+        let place = loader.map(MapId(238)).unwrap();
+        assert!(place.foes.len() >= 130, "{}", place.foes.len());
+        let (_, heroes) = loader.party().unwrap();
+        assert_eq!(heroes.len(), HEROES);
+        assert!(loader.map(MapId(9_999)).is_err());
+    }
+
+    #[test]
+    fn a_fight_ends_after_8_seconds_without_a_hit() {
+        let hurt = |seconds, id, who| gw_sim::Entry {
+            at: Duration::from_secs(seconds),
+            what: Happened::Hurt {
+                target: AgentId(id),
+                who,
+                by: AgentId(if id == 9 { 2 } else { 9 }),
+                points: 10.0,
+            },
+        };
+        let log = [
+            hurt(10, 9, Who::Foe),
+            hurt(18, 1, Who::Party),
+            hurt(27, 9, Who::Foe),
+            gw_sim::Entry {
+                at: Duration::from_secs(30),
+                what: Happened::Died(AgentId(9)),
+            },
+            hurt(30, 7, Who::Spirit),
+        ];
+        let run = Run::read(&log);
+        assert_eq!((run.fights, run.in_fights.as_secs()), (2, 8 + 3));
+        assert_eq!((run.party_lost, run.spirits_lost), (10.0, 10.0));
+        assert_eq!((run.foes_died, run.party_died), (1, 0.0));
+        assert_eq!(run.dealt[&2], 20.0);
+    }
+
+    #[test]
+    fn options_are_read_and_wrong_ones_are_refused() {
+        let read = |text: &str| Options::read(text.split(' ').map(str::to_owned));
+        let options = read("238 --runs 5 --seed 7").unwrap();
+        assert_eq!((options.runs, options.seed), (5, 7));
+        assert!(read("238 --runs 0").is_none());
+        assert!(read("238 --run 5").is_none());
+        assert!(read("238 --runs").is_none());
+    }
+}

@@ -446,3 +446,107 @@ fn changes_speed(db: &Connection) -> Sql<BTreeSet<u32>> {
 fn seconds(milliseconds: u64) -> f64 {
     milliseconds as f64 / 1_000.0
 }
+
+/// What somebody of a party played.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SeenBuild {
+    pub is_hero: bool,
+    pub profession: Option<String>,
+    pub secondary: Option<String>,
+    /// Numbers of the game in the order of the bar, 0 for an empty place.
+    pub skills: Vec<u32>,
+    pub fight_seconds: f64,
+    /// With runes and consumables.
+    pub ranks: BTreeMap<String, u32>,
+    pub max_health: Option<u32>,
+    /// How often it used each skill in fights.
+    pub used: BTreeMap<u32, u32>,
+}
+
+/// Something that makes stronger for a while.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Consumable {
+    /// The effect, as a skill of the game.
+    pub effect: u32,
+    pub item: String,
+    /// Not only the character who uses it, but also the heroes.
+    pub whole_party: bool,
+    /// Such as `faster_move`, with the amount.
+    pub gives: BTreeMap<String, i32>,
+}
+
+/// The builds that fought longest first.
+pub(super) fn builds(db: &Connection) -> Sql<Vec<SeenBuild>> {
+    let sql = "SELECT id, is_hero, profession, secondary, skills, fight_seconds FROM seen_build \
+               ORDER BY fight_seconds DESC, id";
+    let mut builds = all(db, sql, [], |row| {
+        let skills: String = row.get(4)?;
+        let build = SeenBuild {
+            is_hero: row.get(1)?,
+            profession: row.get(2)?,
+            secondary: row.get(3)?,
+            skills: skills.split(' ').flat_map(str::parse).collect(),
+            fight_seconds: row.get(5)?,
+            ..SeenBuild::default()
+        };
+        Ok((row.get::<_, i64>(0)?, build))
+    })?;
+    for (id, build) in &mut builds {
+        let sql = "SELECT attribute, highest FROM seen_build_rank WHERE build = ?";
+        let ranks = all(db, sql, [*id], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        build.ranks = ranks.into_iter().collect();
+        let sql = "SELECT value FROM seen_build_value WHERE build = ? AND measure = 'max_health' \
+                   ORDER BY count DESC, value DESC LIMIT 1";
+        build.max_health = one(db, sql, [*id])?;
+        let sql = "SELECT game_skill, in_fights FROM seen_build_skill WHERE build = ?";
+        let used = all(db, sql, [*id], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        build.used = used.into_iter().collect();
+    }
+    Ok(builds.into_iter().map(|(_, build)| build).collect())
+}
+
+pub(super) fn consumables(db: &Connection) -> Sql<Vec<Consumable>> {
+    let sql = "SELECT game_skill, item, whole_party FROM consumable ORDER BY game_skill";
+    let mut found = all(db, sql, [], |row| {
+        Ok(Consumable {
+            effect: row.get(0)?,
+            item: row.get(1)?,
+            whole_party: row.get(2)?,
+            gives: BTreeMap::new(),
+        })
+    })?;
+    for consumable in &mut found {
+        let sql = "SELECT what, amount FROM consumable_effect WHERE game_skill = ?";
+        let gives = all(db, sql, [consumable.effect], |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        })?;
+        consumable.gives = gives.into_iter().collect();
+    }
+    Ok(found)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::*;
+
+    /// As the database in this repository has them, from recordings and the wiki.
+    #[test]
+    fn builds_and_consumables_come_with_their_numbers() {
+        let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let db = db::read(&home).unwrap();
+        let builds = builds(&db).unwrap();
+        assert!(builds.is_sorted_by(|a, b| a.fight_seconds >= b.fight_seconds));
+        for build in &builds {
+            assert!(build.skills.len() <= 8 && !build.skills.is_empty());
+        }
+        assert!(builds[0].max_health.is_some() && !builds[0].ranks.is_empty());
+
+        // Essence of Celerity: 20% faster in everything, for all
+        let found = consumables(&db).unwrap();
+        let essence = found.iter().find(|it| it.effect == 2522).unwrap();
+        assert!(essence.whole_party);
+        assert_eq!(essence.gives["faster_move"], 20);
+    }
+}

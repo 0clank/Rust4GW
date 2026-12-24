@@ -54,6 +54,16 @@ impl Ground {
         empty.plane(lines)
     }
 
+    /// The ground of a real map.
+    pub fn real(walkable: Walkable) -> Self {
+        let planes = walkable.trapezoids.iter().map(|it| it.plane + 1).max();
+        Self {
+            walkable,
+            planes: planes.unwrap_or(0),
+            closed: BTreeSet::new(),
+        }
+    }
+
     /// The next plane, over or under the others and drawn in the same way. Joined to nothing at first.
     pub fn plane(mut self, lines: &[&str]) -> Self {
         let plane = self.planes;

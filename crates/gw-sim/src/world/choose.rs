@@ -1,0 +1,290 @@
+//! Which skill heroes and foes use when they fight by the rules, and whom foes attack.
+
+use std::time::Duration;
+
+use gw_core::range;
+
+use super::{THINK, World};
+use crate::fight::{Aim, Does, Gives, SkillKind, To};
+use crate::ms;
+use crate::scenario::SimSkill;
+use crate::unit::{Doing, Unit};
+
+/// How often heroes, the player and spirits were attacked by foes on Sunqua Vale and Panjiang Peninsula, in hard mode with
+/// three heroes and up to seven spirits.
+const ATTACKED: (f32, f32, f32) = (3157.0, 293.0, 329.0);
+/// The part of the health below which others heal somebody. Tried out so that healers use their skills as often as in recordings.
+const HURT: f32 = 0.9;
+/// Made up. Chance to notice in one look that somebody uses a skill that can be interrupted.
+const NOTICES_SKILL: f32 = 0.25;
+/// Less than this of a skill is left: too late to interrupt it.
+const TOO_LATE: Duration = ms(300);
+/// The part of the energy below which it uses skills that only give energy.
+const LITTLE_ENERGY: f32 = 0.8;
+
+impl World {
+    /// Chooses among those in range, as often as foes did in recordings.
+    pub(super) fn whom_foes_attack(&mut self, index: usize, reach: f32) -> Option<usize> {
+        let own = &self.units[index];
+        let is_near = |unit: &Unit| unit.is_up() && unit.distance_to(own) <= reach;
+        let (mut heroes, mut player, mut spirits) = (Vec::new(), Vec::new(), Vec::new());
+        for (index, unit) in self.units.iter().enumerate() {
+            if !is_near(unit) || unit.is_hostile() {
+                continue;
+            }
+            if unit.spirit.is_some() {
+                spirits.push(index);
+            } else if index == 0 {
+                player.push(index);
+            } else if unit.is_party() {
+                heroes.push(index);
+            }
+        }
+        let (often_hero, often_player, often_spirit) = ATTACKED;
+        let kinds = [
+            (heroes, often_hero),
+            (player, often_player),
+            (spirits, often_spirit),
+        ];
+        let there = || kinds.iter().filter(|(who, _)| !who.is_empty());
+        let mut left = self.dice.roll() * there().map(|(_, often)| often).sum::<f32>();
+        let chosen = there()
+            .find(|(_, often)| {
+                left -= often;
+                left < 0.0
+            })
+            .or_else(|| there().next_back())
+            .map(|(who, _)| who)?;
+        let place = (self.dice.roll() * chosen.len() as f32) as usize;
+        chosen.get(place).copied()
+    }
+
+    /// What a foe that fights by the rules does next.
+    pub(super) fn foe_by_rules(&mut self, index: usize) -> Doing {
+        let now = self.now;
+        let unit = &self.units[index];
+        if unit.is_busy(now) {
+            return unit.doing;
+        }
+        let aim = unit.aim.and_then(|id| self.find(id)).filter(|&target| {
+            let target = &self.units[target];
+            target.is_up() && target.distance_to(unit) <= range::SPIRIT
+        });
+        let aim = match aim {
+            Some(aim) => aim,
+            None => match self.whom_foes_attack(index, range::SPIRIT) {
+                Some(aim) => aim,
+                None => return Doing::Nothing,
+            },
+        };
+        let id = self.units[aim].id();
+        self.units[index].aim = Some(id);
+        // It makes up its mind once for each attack, in the last look before the next one
+        if self.units[index].next_hit > now + THINK {
+            return Doing::Attack(id);
+        }
+        if let Some(skill) = self.wished_skill(index, Some(aim), |_, _| true) {
+            return skill;
+        }
+        Doing::Attack(id)
+    }
+
+    /// A skill that would be of use now, with those that cannot wait before all others.
+    pub(super) fn wished_skill(
+        &mut self,
+        index: usize,
+        aim: Option<usize>,
+        can_reach: impl Fn(&Unit, f32) -> bool,
+    ) -> Option<Doing> {
+        let now = self.now;
+        let mut wishes = Vec::new();
+        for slot in 0..self.units[index].skills.len() {
+            let unit = &self.units[index];
+            if unit.disabled[slot] || !unit.is_ready(slot, now) {
+                continue;
+            }
+            let skill = unit.skills[slot].skill.clone();
+            if skill.deeds.is_empty() {
+                continue;
+            }
+            if let Some((urgency, target)) = self.use_for(index, &skill, aim)
+                && can_reach(&self.units[target], skill.range)
+            {
+                wishes.push((urgency, slot, self.units[target].id()));
+            }
+        }
+        // Those that are as urgent as each other come in no fixed order
+        let first = wishes.iter().map(|(urgency, ..)| *urgency).min()?;
+        wishes.retain(|(urgency, ..)| *urgency == first);
+        let place = (self.dice.roll() * wishes.len() as f32) as usize;
+        let (_, slot, target) = *wishes.get(place)?;
+        Some(Doing::Use(slot, target))
+    }
+
+    /// Whether a skill is of use, how urgent that is, with 0 first, and on whom.
+    fn use_for(
+        &mut self,
+        index: usize,
+        skill: &SimSkill,
+        aim: Option<usize>,
+    ) -> Option<(u8, usize)> {
+        let does = |wanted: fn(&Does) -> bool| skill.deeds.iter().any(|deed| wanted(&deed.what));
+        let own = &self.units[index];
+        let me = own.id();
+        let is_ally = |unit: &Unit| {
+            unit.is_hostile() == own.is_hostile()
+                && unit.spirit.is_none()
+                && (unit.is_party() || unit.is_foe())
+                && unit.distance_to(own) <= range::SPIRIT
+        };
+        let has_it = |unit: &Unit| unit.has_from(skill.data.id, None);
+        let hurt = |spirits: bool| {
+            let those = self.units.iter().enumerate().filter(|(_, unit)| {
+                unit.is_up()
+                    && unit.health / unit.most_health() < HURT
+                    && if spirits {
+                        unit.spirit.as_ref().is_some_and(|it| it.master == me)
+                    } else {
+                        is_ally(unit)
+                    }
+            });
+            those
+                .min_by(|(_, a), (_, b)| a.health_part().total_cmp(&b.health_part()))
+                .map(|(index, _)| index)
+        };
+
+        if does(|does| matches!(does, Does::Revive { .. })) {
+            let dead = |unit: &Unit| is_ally(unit) && unit.is_party() && unit.agent.is_dead();
+            return Some((0, self.units.iter().position(dead)?));
+        }
+        if does(|does| matches!(does, Does::Interrupt { .. })) {
+            return self
+                .whom_to_interrupt(index, skill)
+                .map(|target| (1, target));
+        }
+        if skill.aim == Aim::Ally {
+            if does(|does| matches!(does, Does::Heal(_))) {
+                let needs_spirit = skill.deeds.iter().any(|deed| deed.to == To::NearestSpirit);
+                let has_spirit = self.units.iter().any(|unit| {
+                    unit.spirit.is_some() && unit.is_up() && unit.is_hostile() == own.is_hostile()
+                });
+                return hurt(false)
+                    .filter(|_| has_spirit || !needs_spirit)
+                    .map(|target| (2, target));
+            }
+            if does(|does| matches!(does, Does::RemoveHex)) {
+                let mut units = self.units.iter();
+                let hexed = units.position(|unit| {
+                    let mut staying = unit.staying.iter();
+                    unit.is_up() && is_ally(unit) && staying.any(|it| it.kind == SkillKind::Hex)
+                });
+                return hexed.map(|target| (3, target));
+            }
+        }
+        // Everything else only in a fight
+        let aim = aim?;
+        if does(|does| matches!(does, Does::CallSpirits)) {
+            let far = self.units.iter().any(|unit| {
+                unit.spirit.as_ref().is_some_and(|it| it.master == me)
+                    && unit.distance_to(own) > range::EARSHOT
+            });
+            return (far || hurt(true).is_some()).then_some((3, index));
+        }
+        if does(|does| matches!(does, Does::Summon(_))) {
+            let mut spirits = self.units.iter().filter(|unit| unit.is_up());
+            let is_there = spirits.any(|unit| {
+                let state = unit.spirit.as_ref();
+                state.is_some_and(|it| it.skill == skill.data.id && it.master == me)
+                    && unit.distance_to(own) <= range::SPIRIT
+            });
+            return (!is_there).then_some((4, index));
+        }
+        let eases_rituals = does(
+            |does| matches!(does, Does::Leaves(stay) if stay.gives.contains(&Gives::EasyRituals)),
+        );
+        if eases_rituals {
+            return (!has_it(own)).then_some((3, index));
+        }
+        let stays_on = |to: fn(To) -> bool| {
+            let mut deeds = skill.deeds.iter();
+            deeds.any(|deed| to(deed.to) && matches!(deed.what, Does::Leaves(_)))
+        };
+        if stays_on(|to| matches!(to, To::Spirits(_))) {
+            let mut units = self.units.iter();
+            let some = units.any(|unit| {
+                let is_mine = unit.is_hostile() == own.is_hostile() && unit.spirit.is_some();
+                is_mine && unit.is_up() && !has_it(unit)
+            });
+            return some.then_some((5, index));
+        }
+        let mut deeds = skill.deeds.iter();
+        let only_energy =
+            deeds.all(|deed| deed.to == To::Own && matches!(deed.what, Does::GainEnergy(_)));
+        if only_energy {
+            let part = own.energy / own.max_energy.max(1) as f32;
+            let target = if skill.aim == Aim::Foe { aim } else { index };
+            return (part < LITTLE_ENERGY).then_some((5, target));
+        }
+        match skill.aim {
+            Aim::Own => (!has_it(own)).then_some((5, index)),
+            Aim::Ally => {
+                let mut units = self.units.iter();
+                let is_weapon = skill.kind == SkillKind::Weapon;
+                // Whoever was hurt last stands where the foes attack
+                let without = units.position(|unit| {
+                    let has_weapon =
+                        is_weapon && unit.staying.iter().any(|it| it.kind == SkillKind::Weapon);
+                    let is_attacked = unit.hurt_at.is_some_and(|at| self.now - at < ms(3_000));
+                    is_ally(unit) && unit.is_up() && is_attacked && !has_it(unit) && !has_weapon
+                });
+                without.map(|target| (5, target))
+            }
+            Aim::DeadAlly => None,
+            Aim::Foe => {
+                let target = &self.units[aim];
+                if does(|does| matches!(does, Does::RemoveEnchantment)) {
+                    let mut staying = target.staying.iter();
+                    let is_enchanted = staying.any(|it| it.kind == SkillKind::Enchantment);
+                    return is_enchanted.then_some((5, aim));
+                }
+                if skill.kind == SkillKind::Hex && has_it(target) {
+                    return None;
+                }
+                Some((5, aim))
+            }
+        }
+    }
+
+    fn whom_to_interrupt(&mut self, index: usize, skill: &SimSkill) -> Option<usize> {
+        let now = self.now;
+        let own = &self.units[index];
+        let only_spells = skill
+            .deeds
+            .iter()
+            .any(|deed| matches!(deed.what, Does::Interrupt { only_spells: true }));
+        let time = own.activation_of(skill) + TOO_LATE;
+        let target = self.units.iter().position(|unit| {
+            let Some(cast) = unit.cast.filter(|cast| cast.done_at > now + time) else {
+                return false;
+            };
+            let kind = unit.skills.get(cast.slot).map(|slot| slot.skill.kind);
+            unit.is_hostile() != own.is_hostile()
+                && unit.distance_to(own) <= skill.range + range::ADJACENT
+                && kind.is_some_and(|kind| kind.is_spell() || !only_spells)
+        })?;
+        (self.dice.roll() < NOTICES_SKILL).then_some(target)
+    }
+
+    /// Whether a skill that goes by the rules can be used on this one.
+    pub(super) fn fits_aim(&self, own: usize, skill: &SimSkill, target: usize) -> bool {
+        let unit = &self.units[target];
+        let is_foe = unit.can_be_hurt() && self.are_foes(own, target);
+        match skill.aim {
+            // Whoever was the target, it is used on oneself
+            Aim::Own => true,
+            Aim::Foe => is_foe,
+            Aim::Ally => unit.can_be_hurt() && !is_foe,
+            Aim::DeadAlly => !unit.is_hostile() && unit.agent.is_dead(),
+        }
+    }
+}
