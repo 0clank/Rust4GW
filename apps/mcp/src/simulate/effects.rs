@@ -55,6 +55,12 @@ const DAMAGE_OF_FIENDS: [(f32, f32, f32); 5] = [
 ];
 const DEATH_MAGIC: &str = "Death Magic";
 
+/// Words of the database.
+const STANDING: &str = "while not moving";
+const CREATION: &str = "you create a creature";
+const ALLY_HITS: &str = "ally hits a hexed foe";
+const COVERS_ADJACENT: &str = "hex also covers foes adjacent to target";
+
 /// The one minion of which the wiki has all numbers. https://wiki.guildwars.com/wiki/Bone_Fiend
 fn bone_fiend(level: u32, death_magic: u32) -> Minion {
     let at = level as f32;
@@ -240,6 +246,12 @@ impl Reader<'_> {
             (Some("party"), Some(range)) if effect.around.as_deref() == Some("target") => {
                 To::AlliesAround(range)
             }
+            // Minions are allies, but not in the party
+            (Some("party"), Some(range)) if effect.around.is_none() => To::Party(range),
+            (Some("allies"), Some(range)) if effect.on.as_deref() == Some(CREATION) => {
+                To::AlliesAround(range)
+            }
+            (Some("allies"), None) if effect.on.as_deref() == Some(ALLY_HITS) => To::Target,
             (Some("spirits"), _) if is_nearest => To::NearestSpirit,
             (Some("spirits"), area) => To::Spirits(area.unwrap_or(f32::MAX)),
             (Some("foes"), Some(range)) => around(range),
@@ -281,6 +293,8 @@ impl Reader<'_> {
             | "percent of max health per attack"
             | "projectile"
             | "arrows"
+            | "allies near the creature"
+            | STANDING
             | "wielding daggers"
             | "attacking in melee"
             | "follows a lead attack"
@@ -344,7 +358,12 @@ impl Reader<'_> {
                 return Some(());
             }
             // The effect before it has put the hex on all of them
-            "other" if effect.text.as_deref() == Some("foes near the target are hexed too") => {
+            "other"
+                if matches!(
+                    effect.text.as_deref(),
+                    Some("foes near the target are hexed too" | COVERS_ADJACENT)
+                ) =>
+            {
                 return (!self.stays.is_empty()).then_some(());
             }
             "cheaper_skills" => {
@@ -417,6 +436,21 @@ impl Reader<'_> {
                     *stay = stay.clone().times(times as u32);
                 }
             }
+            // Whoever hits one with the hex gets it
+            Some(ALLY_HITS) => {
+                let around = To::FoesAround {
+                    range: range::ADJACENT,
+                    with_target: true,
+                    most: None,
+                };
+                let covers = |it: &Effect| it.text.as_deref() == Some(COVERS_ADJACENT);
+                let on = match self.skill.does.iter().any(covers) {
+                    true => around,
+                    false => To::Target,
+                };
+                self.when(effect, on, When::Struck, does, To::Target)?;
+            }
+            Some(CREATION) => self.when(effect, To::Own, When::Creates, does, to)?,
             Some("end") => self.when(effect, To::Target, When::Ends, does, to)?,
             Some("each second") => {
                 for second in 1..=self.lasts(effect)?.as_secs() {
@@ -494,6 +528,9 @@ impl Reader<'_> {
             "health_regeneration" => Gives::HealthPips(number),
             "slower_move" => Gives::SlowerMove(percent),
             "slower_attack" => Gives::SlowerAttack(percent),
+            "armor" if effect.only_if.as_deref() == Some(STANDING) => {
+                Gives::ArmorStanding(number as i32)
+            }
             "armor" => Gives::Armor(number as i32),
             "block" => Gives::Block(percent),
             "less_damage_taken_percent" => Gives::LessDamage(percent),
@@ -765,6 +802,17 @@ mod tests {
                 format!("{expected:?}")
             );
         }
+    }
+
+    #[test]
+    fn heroes_protect_each_other_and_their_minions() {
+        // "Stand Your Ground!", Blood Bond, Boon of Creation and Spirit's Gift
+        assert_has(1589, 15, &["ArmorStanding(24)", "Party(1000.0)"]);
+        let hex = "FoesAround { range: 156.0, with_target: true";
+        assert_has(835, 15, &["Struck, Deed { what: Heal(20)", hex]);
+        assert_has(1230, 15, &["Creates, Deed { what: GainEnergy(6)"]);
+        let gift = "Creates, Deed { what: Heal(50), to: AlliesAround(240.0)";
+        assert_has(1480, 15, &[gift]);
     }
 
     /// Called Shot does nothing that is simulated, but it is an attack.

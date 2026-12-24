@@ -117,7 +117,8 @@ impl World {
 
     /// Attacks the same foe until it is dead, then the nearest one, and else follows its master.
     // https://wiki.guildwars.com/wiki/Minion. In recordings of three maps 1,739 of 2,607 new targets were the nearest foe, and 545
-    // the second nearest
+    // the second nearest. While the party fought and stood still, minions without a target ran towards the nearest foe in nearly
+    // all of 3,400 samples at 1,000 to 2,400 from it
     fn minion_decision(&mut self, index: usize) {
         let unit = &self.units[index];
         let Some(state) = &unit.minion else {
@@ -139,8 +140,10 @@ impl World {
             foe.is_some_and(|foe| is_close(&self.units[foe], range::SPIRIT))
         });
         let target = known.or_else(|| {
-            self.nearest_to(index, |foe| is_close(foe, range::EARSHOT))
-                .map(|(_, id, _)| id)
+            self.nearest_to(index, |foe| {
+                is_close(foe, range::EARSHOT) || foe.is_awake_foe() && is_close(foe, range::SPIRIT)
+            })
+            .map(|(_, id, _)| id)
         });
         let doing = match target {
             Some(id) => Doing::Attack(id),

@@ -469,7 +469,7 @@ impl World {
             Against::Attacking => {
                 matches!(unit.doing, Doing::Attack(_)) && unit.next_hit > self.now
             }
-            Against::Moving => unit.agent.velocity != (0.0, 0.0),
+            Against::Moving => unit.is_moving(),
             Against::Hexed => has_kind(SkillKind::Hex),
             Against::Enchanted => unit.is_enchanted(),
             Against::AnyCondition => unit.staying.iter().any(|it| it.stay.condition.is_some()),
@@ -551,6 +551,17 @@ impl World {
                     let state = unit.spirit.as_ref();
                     state.is_some_and(|it| it.master == me.id())
                         && unit.is_up()
+                        && unit.distance_to(me) <= range
+                });
+                near.map(|(index, _)| index).collect()
+            }
+            To::Party(range) => {
+                let me = &self.units[own];
+                let near = self.units.iter().enumerate().filter(|(_, unit)| {
+                    (unit.is_party() || unit.is_foe())
+                        && unit.spirit.is_none()
+                        && unit.is_up()
+                        && unit.is_hostile() == me.is_hostile()
                         && unit.distance_to(me) <= range
                 });
                 near.map(|(index, _)| index).collect()
@@ -796,6 +807,7 @@ impl World {
             spirit.agent.plane = plane;
             spirit.next_hit = self.now + SPIRIT_WAITS;
             self.units.push(spirit);
+            self.react(by.index, self.units.len() - 1, When::Creates);
         }
     }
 
@@ -861,6 +873,7 @@ impl World {
         let mut unit = Unit::minion(id, at, state, minion, health);
         unit.agent.plane = plane;
         self.units.push(unit);
+        self.react(index, self.units.len() - 1, When::Creates);
     }
 
     /// Whether a hex lets this spell fail, and what comes of it.
@@ -1087,6 +1100,10 @@ impl Unit {
         1.0 - less.min(100) as f32 / 100.0
     }
 
+    fn is_moving(&self) -> bool {
+        self.agent.velocity != (0.0, 0.0)
+    }
+
     fn armor(&self, kind: DamageKind) -> i32 {
         let own = match &self.fighter {
             Some(fighter) => fighter.armor_of(kind),
@@ -1094,6 +1111,7 @@ impl Unit {
         };
         let given = |gives| match gives {
             Gives::Armor(points) => Some(points),
+            Gives::ArmorStanding(points) if !self.is_moving() => Some(points),
             _ => None,
         };
         // One skill can give more than all together

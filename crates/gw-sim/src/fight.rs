@@ -352,6 +352,8 @@ pub enum To {
     },
     /// Those on the own side who are this close to the target, without it and without spirits.
     AlliesAround(f32),
+    /// The player and the heroes, or the foes among foes, this close to whoever does it, itself too.
+    Party(f32),
     /// The spirits of whoever does it, this close to it.
     Spirits(f32),
     /// The own side's spirit that is nearest to whoever does it.
@@ -448,6 +450,8 @@ pub enum Gives {
     SlowerMove(u32),
     SlowerAttack(u32),
     Armor(i32),
+    /// Armor as long as it does not move.
+    ArmorStanding(i32),
     /// Chance in percent to block an attack.
     Block(u32),
     /// Percent of the damage.
@@ -471,6 +475,8 @@ pub enum When {
     /// Somebody attacks it.
     Struck,
     StruckBySpirit,
+    /// It has made a spirit or a minion.
+    Creates,
     /// It has used a skill, and nothing stopped it.
     UsesSkill,
     /// Its spell failed because of this.
