@@ -39,6 +39,8 @@ pub(crate) struct Unit {
     pub free_at: Duration,
     pub next_hit: Duration,
     pub hurt_at: Option<Duration>,
+    /// When it last got energy from somebody who died.
+    pub reaped: Vec<Duration>,
     /// When its health reached 0. The game calls it dead a moment later.
     pub fell_at: Option<Duration>,
     pub effects: Vec<ActiveEffect>,
@@ -157,6 +159,7 @@ impl Unit {
             free_at: Duration::ZERO,
             next_hit: Duration::ZERO,
             hurt_at: None,
+            reaped: Vec::new(),
             fell_at: None,
             effects: Vec::new(),
             maintained: Vec::new(),

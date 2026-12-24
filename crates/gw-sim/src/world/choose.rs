@@ -5,7 +5,7 @@ use std::time::Duration;
 use gw_core::range;
 
 use super::{THINK, World};
-use crate::fight::{Aim, Does, Gives, SkillKind, To};
+use crate::fight::{Aim, Deed, Does, Gives, SkillKind, To};
 use crate::ms;
 use crate::scenario::SimSkill;
 use crate::unit::{Doing, Unit};
@@ -79,14 +79,10 @@ impl World {
         };
         let id = self.units[aim].id();
         self.units[index].aim = Some(id);
-        // It makes up its mind once for each attack, in the last look before the next one
-        if self.units[index].next_hit > now + THINK {
-            return Doing::Attack(id);
-        }
-        if let Some(skill) = self.wished_skill(index, Some(aim), |_, _| true) {
-            return skill;
-        }
-        Doing::Attack(id)
+        // Healing does not wait. About everything else it makes up its mind once for each attack, in the last look before the next one
+        let heals_only = self.units[index].next_hit > now + THINK;
+        self.wished_skill(index, Some(aim), heals_only, |_, _| true)
+            .unwrap_or(Doing::Attack(id))
     }
 
     /// A skill that would be of use now, with those that cannot wait before all others.
@@ -94,6 +90,7 @@ impl World {
         &mut self,
         index: usize,
         aim: Option<usize>,
+        heals_only: bool,
         can_reach: impl Fn(&Unit, f32) -> bool,
     ) -> Option<Doing> {
         let now = self.now;
@@ -104,7 +101,8 @@ impl World {
                 continue;
             }
             let skill = unit.skills[slot].skill.clone();
-            if skill.deeds.is_empty() {
+            let heals = |deed: &Deed| matches!(deed.what, Does::Heal(_)) && skill.aim == Aim::Ally;
+            if skill.deeds.is_empty() || heals_only && !skill.deeds.iter().any(heals) {
                 continue;
             }
             if let Some((urgency, target)) = self.use_for(index, &skill, aim)

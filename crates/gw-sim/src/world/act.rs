@@ -43,7 +43,8 @@ impl World {
                     let flag = flag.or(self.party_flag);
                     self.units[index].doing = self.hero_decision(index, flag);
                 }
-                Role::Foe { .. } => self.foe_decision(index),
+                Role::Foe { awake: true, .. } => self.foe_decision(index),
+                Role::Foe { .. } => self.patrol(index),
                 Role::Companion { .. } => {
                     let unit = &mut self.units[index];
                     if let Role::Companion { way } = &mut unit.role
@@ -100,6 +101,18 @@ impl World {
         }
     }
 
+    /// What a foe does as long as it has not noticed the party.
+    fn patrol(&mut self, index: usize) {
+        let unit = &mut self.units[index];
+        if let Role::Foe { kind, .. } = &mut unit.role
+            && unit.doing == Doing::Nothing
+            && let Some(to) = kind.patrol.pop_front()
+        {
+            kind.patrol.push_back(to);
+            unit.doing = Doing::Walk(to);
+        }
+    }
+
     fn foe_decision(&mut self, index: usize) {
         let nearest = self.nearest_to(index, |unit| unit.is_party() && unit.is_up());
         if self.units[index].fighter.is_some() && self.units[index].is_awake_foe() {
@@ -121,9 +134,6 @@ impl World {
         let Role::Foe { kind, awake } = &mut unit.role else {
             return;
         };
-        if !*awake {
-            return;
-        }
         let at = unit.agent.position;
         unit.doing = match nearest {
             Some((distance, id, from)) if distance <= GIVE_UP_RANGE => {
@@ -148,7 +158,7 @@ impl World {
             return self.units[index].doing;
         } else {
             let aim = self.target_of_hero(index, flag);
-            self.wished_skill(index, aim, |unit, range| {
+            self.wished_skill(index, aim, false, |unit, range| {
                 flag.is_none_or(|flag| flag.distance_to(unit.agent.position) <= range)
             })
         };
@@ -673,6 +683,7 @@ impl World {
             self.worsen_morale(index);
             self.end_maintained(|by, buff| by == id || buff.target == id);
             self.happened(Happened::Died(id));
+            self.reap(index);
             let me = self.units[0].id();
             for stuff in drops {
                 self.drop_stuff(at, stuff, Some(me));

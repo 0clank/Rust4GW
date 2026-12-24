@@ -31,9 +31,64 @@ const ROUNDING: f32 = 0.01;
 /// ```
 #[derive(Clone, Debug)]
 pub struct Ground {
+    terrain: Option<Terrain>,
     walkable: Walkable,
     planes: u32,
     closed: BTreeSet<u32>,
+}
+
+/// How high the land is, in rows from north to south, each from west to east.
+#[derive(Clone, Debug)]
+pub struct Terrain {
+    /// Where the first point is.
+    pub west: f32,
+    pub north: f32,
+    /// From one point to the next.
+    pub apart: f32,
+    /// Points in a row.
+    pub columns: usize,
+    /// More is higher.
+    pub heights: Vec<f32>,
+}
+
+/// So much higher than the straight line between the feet of two a hill has to be. Tried out with the recordings of Sunqua Vale,
+/// Panjiang Peninsula and Kinya Province: it is so for 81% of 398 attacks that something stood in the way of, and for 7% of 7,339
+/// that hit. Most of the others hit walls and bridges, which are not in the terrain.
+const HIDES: f32 = 90.0;
+/// Between two points that are looked at.
+const LOOK: f32 = 40.0;
+
+impl Terrain {
+    /// Between the four points around it. Outside it is as high as at the edge.
+    fn height(&self, at: Position) -> f32 {
+        let point = |column: usize, row: usize| {
+            let place = row * self.columns + column;
+            self.heights.get(place).copied().unwrap_or(0.0)
+        };
+        let rows = self.heights.len() / self.columns.max(1);
+        let place = |way: f32, count: usize| {
+            let way = (way / self.apart).clamp(0.0, count.saturating_sub(1) as f32);
+            let first = (way as usize).min(count.saturating_sub(2));
+            (first, way - first as f32)
+        };
+        let (column, right) = place(at.x - self.west, self.columns);
+        let (row, down) = place(self.north - at.y, rows);
+        let along = |row| point(column, row) * (1.0 - right) + point(column + 1, row) * right;
+        along(row) * (1.0 - down) + along(row + 1) * down
+    }
+
+    fn is_clear(&self, from: Position, to: Position) -> bool {
+        let (first, last) = (self.height(from), self.height(to));
+        let looks = (from.distance_to(to) / LOOK) as u32;
+        (1..looks).all(|look| {
+            let part = look as f32 / looks as f32;
+            let at = Position::new(
+                from.x + (to.x - from.x) * part,
+                from.y + (to.y - from.y) * part,
+            );
+            self.height(at) - (first + (last - first) * part) <= HIDES
+        })
+    }
 }
 
 impl Ground {
@@ -44,6 +99,7 @@ impl Ground {
     /// corner of the last line is at (0, 0).
     pub fn drawn(lines: &[&str]) -> Self {
         let empty = Self {
+            terrain: None,
             walkable: Walkable {
                 complete: true,
                 ..Walkable::default()
@@ -58,10 +114,23 @@ impl Ground {
     pub fn real(walkable: Walkable) -> Self {
         let planes = walkable.trapezoids.iter().map(|it| it.plane + 1).max();
         Self {
+            terrain: None,
             walkable,
             planes: planes.unwrap_or(0),
             closed: BTreeSet::new(),
         }
+    }
+
+    /// Arrows and what else flies in attacks stop at hills of it. Nobody walks up or down.
+    pub fn terrain(mut self, terrain: Terrain) -> Self {
+        self.terrain = Some(terrain);
+        self
+    }
+
+    /// Whether no hill is between two points.
+    pub(crate) fn is_clear(&self, from: Position, to: Position) -> bool {
+        let terrain = self.terrain.as_ref();
+        terrain.is_none_or(|terrain| terrain.is_clear(from, to))
     }
 
     /// The next plane, over or under the others and drawn in the same way. Joined to nothing at first.

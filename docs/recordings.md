@@ -69,8 +69,10 @@ the database, about 290 KB for a map like Wajjun Bazaar.
 While a map loads, the game already gives its number, but still the agents and the clock of the last one. Such a moment is left
 out when a recording is added to the database.
 
-Not in it: whether an attack was blocked or missed (`attack_failed` has the values 0, 1 and 4, and nobody knows yet which is
-which), which hex or enchantment a foe has, the energy and the attributes of foes, skills without recharge, and items picked up
+`attack_failed` with the value 4 means that a hill or a wall was in the way. The others are 0, 1 and 3, and nobody knows yet which
+of them is blocked and which is missed.
+
+Not in it: which hex or enchantment a foe has, the energy and the attributes of foes, skills without recharge, and items picked up
 while the user plays by hand.
 
 How often a skill was used cannot be told from one kind of line. A skill without recharge has no `recharges`, and one without
@@ -221,13 +223,19 @@ to adjust anything, except that its foes are among those whose attack and rechar
 
 | | Sunqua Vale | simulated | Panjiang Peninsula | simulated | Kinya Province | simulated |
 |---|---|---|---|---|---|---|
-| Seconds in fights | 1,315 | 1,062 | 2,270 | 1,452 | 1,161 | 1,042 |
-| Health that the party lost | 7,246 | 7,420 | 34,450 | 21,419 | 12,948 | 12,169 |
-| Health that its spirits lost | 8,305 | 6,990 | 25,643 | 12,804 | 5,555 | 7,844 |
-| Deaths in the party | 0 | 0 | 4 | 0.1 | 0 | 0 |
+| Seconds in fights | 1,315 | 1,060 | 2,270 | 1,368 | 1,161 | 970 |
+| Health that the party lost | 7,246 | 6,532 | 34,450 | 17,572 | 12,948 | 12,105 |
+| Health that its spirits lost | 8,305 | 6,785 | 25,643 | 13,277 | 5,555 | 8,044 |
+| Deaths in the party | 0 | 0 | 4 | 0 | 0 | 0 |
 
 Guessed are the weapons and the energy of foes, the ranks that nobody knows (18), and when heroes and foes choose which skill.
-Heroes use Empathy too often, and healers among the foes heal too seldom.
+Heroes use Empathy too often. Panjiang Peninsula is still too easy: its healers die about 10 seconds after they join a fight, and
+lived for about 30 seconds in the recording, some for minutes.
+
+Attacks from afar stop at hills, as the heights in `world/ground.db` have them. Those of spirits do not, because no recording
+shows it. Walls and bridges that are models do not stop anything: the map data has only the land. The rule was compared with the
+three recordings: it finds 81% of the attacks that something stood in the way of, and is wrong for 7% of those that hit. On Sunqua
+Vale it finds only 23%.
 
 ## Save the skills
 
