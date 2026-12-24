@@ -191,7 +191,8 @@ Recorded ground stays as it is and counts more. Do it again after an update of t
 ### Visit all NPCs of a map
 
 The bot "Vanquish and Visit NPCs" in `bots/utilities` begins where the player stands. Outside it kills all foes first and then goes
-to the NPCs it has seen, in an outpost it only visits them. It opens their dialogs and asks traders for the prices of all wares. It is
+to the NPCs it has seen, in an outpost it only visits them. In hard mode it sees the whole map before it believes that no foe is
+left, because the game counts only those it has met. It opens their dialogs and asks traders for the prices of all wares. It is
 always recorded. Its rules for answers:
 
 - It opens everything once, except answers that take or end a quest, whose text is not known, or whose text has an English or German
@@ -199,6 +200,9 @@ always recorded. Its rules for answers:
 - A text that gives no sign of a journey can still lead to another map. Then it goes back to the outpost and never chooses that
   answer of that NPC again. Outside it stops, and says so.
 - What is offered depends on the character and its quests, so another character can bring more.
+
+"Record Sunqua Vale" does the same for one area, and gets there by itself: from Tsumei Village with `walk_to`, in hard mode. For
+another area, copy `record_area.json` and `record_area.py` and change `start` and `AREA`.
 
 ## Save the skills
 
