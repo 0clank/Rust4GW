@@ -210,7 +210,7 @@ impl World {
         if stays_on(|to| matches!(to, To::Spirits(_))) {
             let mut units = self.units.iter();
             let some = units.any(|unit| {
-                let is_mine = unit.is_hostile() == own.is_hostile() && unit.spirit.is_some();
+                let is_mine = unit.spirit.as_ref().is_some_and(|it| it.master == me);
                 is_mine && unit.is_up() && !has_it(unit)
             });
             return some.then_some((5, index));

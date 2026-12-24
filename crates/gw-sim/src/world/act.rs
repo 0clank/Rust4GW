@@ -1,5 +1,6 @@
 //! What everyone on the map does: deciding, walking, fighting, dying.
 
+use std::collections::VecDeque;
 use std::time::Duration;
 
 use gw_core::{Agent, AgentId, FightMessage, Position, SkillId, Told, range};
@@ -9,7 +10,7 @@ use super::{Happened, TALK_RANGE, THINK, TICK, World};
 use crate::fight::Aim;
 use crate::ms;
 use crate::scenario::{Effect, SimSkill};
-use crate::unit::{ATTACK_TIME, Cast, Doing, Role, Unit};
+use crate::unit::{ATTACK_TIME, Cast, Doing, Role, Unit, Way};
 
 /// From no health to the dead bit.
 const FALL_TIME: Duration = ms(100);
@@ -25,8 +26,16 @@ const EFFECT_HEX: u32 = 0x800;
 const BLIND: SkillId = SkillId(479);
 /// This close behind another player. Made up.
 const FOLLOW_RANGE: f32 = 100.0;
+/// Somebody looks for a new way when the goal is this far from where it was, and not more often than after this time.
+const GOAL_MOVED: f32 = 50.0;
+const LOOK_AGAIN: Duration = ms(500);
+/// Who stands further from the ground than this, does not care about it.
+const OFF_THE_GROUND: f32 = 500.0;
 /// Heroes fight this far from the player.
 const HERO_RANGE: f32 = range::WIDE_PLAYER_AGGRO;
+/// Heroes that guard the player stop fighting when it is further away, and follow it. In recordings of four maps they used a skill
+/// every 5 seconds up to here, and hardly any from further away.
+const GUARDED: f32 = 1_300.0;
 
 impl World {
     /// Heroes and foes decide what to do next.
@@ -152,6 +161,15 @@ impl World {
     }
 
     fn hero_decision(&mut self, index: usize, flag: Option<Position>) -> Doing {
+        let player = &self.units[0];
+        let has_rules = self.units[index].fighter.is_some();
+        if has_rules
+            && flag.is_none()
+            && player.is_up()
+            && player.distance_to(&self.units[index]) > GUARDED
+        {
+            return Doing::Walk(player.agent.position);
+        }
         let skill = if self.units[index].fighter.is_none() {
             None
         } else if self.units[index].is_busy(self.now) {
@@ -298,7 +316,7 @@ impl World {
         match unit.doing {
             Doing::Nothing => {}
             Doing::Walk(to) => {
-                if self.walk(index, to, 1.0) {
+                if self.walk(index, to, 1.0) || self.is_at_the_end(index) {
                     self.units[index].doing = Doing::Nothing;
                 }
             }
@@ -398,6 +416,7 @@ impl World {
         };
         let id = skill.id;
         unit.energy -= cost as f32;
+        unit.overcast += unit.skills[slot].skill.overcast as f32;
         unit.skills[slot].adrenaline = 0;
         unit.agent.skill = Some(id);
         unit.agent.model_state = Agent::STATES_CASTING[0];
@@ -524,6 +543,10 @@ impl World {
         if left <= within {
             return true;
         }
+        if index > 0 && self.walk_around(index, to) {
+            return false;
+        }
+        let unit = &self.units[index];
         let (cos, sin) = ((to.x - from.x) / left, (to.y - from.y) / left);
         let speed = unit.speed_now();
         let step = (speed * TICK.as_secs_f32()).min(left);
@@ -562,6 +585,90 @@ impl World {
             self.block = None;
         }
         false
+    }
+
+    /// Whether somebody cannot get nearer to the goal.
+    fn is_at_the_end(&self, index: usize) -> bool {
+        let way = self.units[index].way.as_ref();
+        index > 0 && way.is_some_and(|way| way.points.is_empty())
+    }
+
+    /// One step of a hero or foe on its way around walls. False if there is no ground here.
+    fn walk_around(&mut self, index: usize, to: Position) -> bool {
+        let now = self.now;
+        let from = self.units[index].agent.position;
+        let old = self.units[index].way.take();
+        let old = old.filter(|way| {
+            let is_late = now >= way.looked_at + LOOK_AGAIN;
+            !is_late || (way.to.distance_to(to) <= GOAL_MOVED && !way.points.is_empty())
+        });
+        let Some(mut way) = old.or_else(|| self.look_for_way(index, to)) else {
+            return false;
+        };
+        let speed = self.units[index].speed_now();
+        let mut left = speed * TICK.as_secs_f32();
+        let mut at = from;
+        while left > 0.0
+            && let Some(&next) = way.points.front()
+        {
+            let far = at.distance_to(next.at);
+            if far <= left {
+                left -= far;
+                (at, way.piece) = (next.at, next.piece);
+                way.points.pop_front();
+                continue;
+            }
+            let part = left / far;
+            let last = at;
+            at.x += (next.at.x - at.x) * part;
+            at.y += (next.at.y - at.y) * part;
+            left = 0.0;
+            let ground = self.here().and_then(|map| map.ground.as_ref());
+            let piece = ground.and_then(|ground| ground.step(way.piece, last, at));
+            way.piece = piece.unwrap_or(way.piece);
+        }
+        let ground = self.here().and_then(|map| map.ground.as_ref());
+        let plane = ground.map(|ground| ground.plane_of(way.piece));
+        let agent = &mut self.units[index].agent;
+        agent.plane = plane.unwrap_or(agent.plane);
+        agent.position = at;
+        let gone = from.distance_to(at);
+        if gone > 0.0 {
+            let (cos, sin) = ((at.x - from.x) / gone, (at.y - from.y) / gone);
+            agent.rotation = (cos, sin);
+            agent.velocity = (speed * cos, speed * sin);
+        }
+        self.units[index].way = Some(way);
+        true
+    }
+
+    fn look_for_way(&self, index: usize, to: Position) -> Option<Way> {
+        let ground = self.here()?.ground.as_ref()?;
+        let agent = &self.units[index].agent;
+        let start = ground
+            .nearest(agent.position, Some(agent.plane))
+            .filter(|place| ground.is_on(place.piece, agent.position))
+            .or_else(|| ground.nearest(agent.position, None))?;
+        if start.at.distance_to(agent.position) > OFF_THE_GROUND {
+            return None;
+        }
+        // Planes lie over each other: whoever stands there says which one it is
+        let mut others = self.units.iter().map(|unit| &unit.agent);
+        let plane = others.find(|other| other.position == to).map(|it| it.plane);
+        let end = plane
+            .and_then(|plane| ground.nearest(to, Some(plane)))
+            .filter(|place| ground.is_on(place.piece, to))
+            .or_else(|| ground.nearest(to, None))?;
+        let mut points = VecDeque::from(ground.way(start, end).unwrap_or_default());
+        if start.at != agent.position && !points.is_empty() {
+            points.push_front(start);
+        }
+        Some(Way {
+            to,
+            points,
+            piece: start.piece,
+            looked_at: self.now,
+        })
     }
 
     /// Where the player gets to when a wall is in the way of a step but does not face it, and how much of the step is left. As in the

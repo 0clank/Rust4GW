@@ -1,0 +1,141 @@
+//! Ways around walls for all but the player, whom the bot leads.
+//!
+//! The server of the game leads foes and heroes around walls and over bridges. Here a way goes from piece to piece of the ground, and
+//! then leaves out the points in between that nobody needs.
+
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, HashMap};
+
+use gw_core::{Position, Trapezoid};
+
+use super::{Ground, edges_at};
+
+/// How far from the end of an opening somebody goes through it, if it is wide enough.
+const BESIDE: f32 = 20.0;
+/// Between two points of a straight line that are looked at.
+const LOOK: f32 = 40.0;
+/// Pieces whose heights overlap by less lie above each other, and not beside each other.
+const FLAT: f32 = 1.0;
+
+/// A point on the ground and the piece it is on.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Place {
+    pub at: Position,
+    pub piece: usize,
+}
+
+impl Ground {
+    /// The point of the ground that is nearest to this one, on this plane if one is given.
+    pub(crate) fn nearest(&self, at: Position, plane: Option<u32>) -> Option<Place> {
+        let pieces = self.walkable.trapezoids.iter().enumerate();
+        pieces
+            .filter(|(_, it)| plane.is_none_or(|plane| it.plane == plane))
+            .map(|(piece, it)| Place {
+                at: within(it, at),
+                piece,
+            })
+            .min_by(|a, b| a.at.distance_to(at).total_cmp(&b.at.distance_to(at)))
+    }
+
+    /// The points to walk to one after the other, without the start. `None` if no way leads there.
+    pub(crate) fn way(&self, from: Place, to: Place) -> Option<Vec<Place>> {
+        if self.is_straight(from, to) {
+            return Some(vec![to]);
+        }
+        let all = self.over_pieces(from, to)?;
+        let mut way = Vec::new();
+        let mut last = from;
+        for pair in all.windows(2) {
+            if !self.is_straight(last, pair[1]) {
+                way.push(pair[0]);
+                last = pair[0];
+            }
+        }
+        way.push(to);
+        Some(way)
+    }
+
+    fn is_straight(&self, from: Place, to: Place) -> bool {
+        let steps = (from.at.distance_to(to.at) / LOOK).ceil().max(1.0);
+        let mut last = from;
+        for step in 1..=steps as usize {
+            let part = step as f32 / steps;
+            let at = Position::new(
+                from.at.x + (to.at.x - from.at.x) * part,
+                from.at.y + (to.at.y - from.at.y) * part,
+            );
+            match self.step(last.piece, last.at, at) {
+                Some(piece) => last = Place { at, piece },
+                None => return false,
+            }
+        }
+        self.plane_of(last.piece) == self.plane_of(to.piece)
+    }
+
+    fn over_pieces(&self, from: Place, to: Place) -> Option<Vec<Place>> {
+        // Whole units, because the heap has to order them
+        let whole = |way: f32| way.max(0.0) as u32;
+        let mut open = BinaryHeap::from([(Reverse(0), from.piece)]);
+        let mut best: HashMap<usize, (f32, Place, usize)> = HashMap::new();
+        best.insert(from.piece, (0.0, from, from.piece));
+        let mut done = vec![false; self.walkable.trapezoids.len()];
+        while let Some((_, piece)) = open.pop() {
+            if piece == to.piece {
+                break;
+            }
+            if std::mem::replace(&mut done[piece], true) {
+                continue;
+            }
+            let &(length, place, _) = best.get(&piece)?;
+            for next in self.linked(piece).filter(|&next| !done[next]) {
+                let at = self.opening(piece, next, place.at);
+                let length = length + place.at.distance_to(at);
+                if best.get(&next).is_none_or(|(other, ..)| length < *other) {
+                    best.insert(next, (length, Place { at, piece: next }, piece));
+                    open.push((Reverse(whole(length + at.distance_to(to.at))), next));
+                }
+            }
+        }
+        let mut way = vec![to];
+        let mut piece = to.piece;
+        while piece != from.piece {
+            let &(_, place, before) = best.get(&piece)?;
+            way.push(place);
+            piece = before;
+        }
+        way.reverse();
+        Some(way)
+    }
+
+    /// Where one goes from a piece to a linked one, near a point.
+    fn opening(&self, from: usize, to: usize, near: Position) -> Position {
+        let pieces = &self.walkable.trapezoids;
+        let (one, other) = (&pieces[from], &pieces[to]);
+        let low = one.bottom.y.max(other.bottom.y);
+        let high = one.top.y.min(other.top.y);
+        let y = if high - low <= FLAT {
+            (low + high) / 2.0
+        } else {
+            between(near.y, low, high)
+        };
+        let ((left, right), (other_left, other_right)) = (edges_at(one, y), edges_at(other, y));
+        // Beside each other, both ends are the same
+        let (left, right) = (left.max(other_left), right.min(other_right));
+        Position::new(between(near.x, left, right), y)
+    }
+}
+
+/// The number between two others that is nearest to this one, and not quite at their edge.
+fn between(number: f32, low: f32, high: f32) -> f32 {
+    if high - low <= 2.0 * BESIDE {
+        return (low + high) / 2.0;
+    }
+    number.clamp(low + BESIDE, high - BESIDE)
+}
+
+/// The point of a piece that is nearest to this one, to the side or straight up or down.
+fn within(piece: &Trapezoid, at: Position) -> Position {
+    let y = at.y.max(piece.bottom.y).min(piece.top.y);
+    let (left, right) = edges_at(piece, y);
+    Position::new(at.x.max(left).min(right), y)
+}

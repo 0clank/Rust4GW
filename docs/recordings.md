@@ -218,19 +218,22 @@ about its foes, their skills, the ground, and the build that the recordings have
 health the party and its spirits lost, who died, how often each skill was used, and which effects of skills are not simulated. A
 fight ends after 8 seconds without a hit. `--seed` gives other luck.
 
-Compared with one recording each, on 2026-12-24 and with 8 runs. Kinya Province was not used
-to adjust anything, except that its foes are among those whose attack and recharge times in hard mode were measured:
+Compared with one recording each, on 2026-12-24 and with 8 runs, which all ended with every foe killed. No number was made for a
+single map, but the rules for foes in hard mode were measured in the recordings of these maps and of Minister Cho's Estate:
 
 | | Sunqua Vale | simulated | Panjiang Peninsula | simulated | Kinya Province | simulated |
 |---|---|---|---|---|---|---|
-| Seconds in fights | 1,315 | 1,247 | 2,270 | 1,687 | 1,161 | 1,217 |
-| Health that the party lost | 7,246 | 8,149 | 34,450 | 20,799 | 12,948 | 13,505 |
-| Health that its spirits lost | 8,305 | 8,240 | 25,643 | 15,076 | 5,555 | 6,827 |
+| Seconds in fights | 1,315 | 1,318 | 2,270 | 2,108 | 1,161 | 1,292 |
+| Health that the party lost | 7,246 | 10,055 | 34,450 | 31,797 | 12,948 | 17,929 |
+| Health that its spirits lost | 8,305 | 6,647 | 25,643 | 15,126 | 5,555 | 8,350 |
 | Deaths in the party | 0 | 0 | 4 | 0 | 0 | 0 |
 
-Guessed are the weapons and the energy of foes, the ranks that nobody knows (18), and when heroes and foes choose which skill.
-Panjiang Peninsula is still too easy: healers there heal for about 11 seconds, and did for about 30 in the recording, some for
-minutes. In the table it has the 7 runs that ended. In the other one the party was wiped, as it was once in the recording.
+On Minister Cho's Estate, 7 of 8 runs end with a wiped party, and nobody died in the recording. Most of that is the bot: it walks on through
+foes that it gave up before, and does not fight them. With a bot that fights them again once they have moved, 5 of 8 runs killed every
+foe and nobody died in them. In the other 3 the party was wiped for a reason that is not known yet.
+
+Guessed are the weapons of foes, how much energy they have at first, the ranks that nobody knows (18), and when heroes and foes
+choose which skill.
 
 Projectiles need a clear line of sight, 83 above the ground: attacks from afar, and the spells that the wiki lists as projectiles.
 Hills are in `world/ground.db`. Walls, bridges, rocks and other props are in `world/props.db`, as an estimate made of simple

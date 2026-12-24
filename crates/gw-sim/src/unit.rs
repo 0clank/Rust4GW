@@ -10,6 +10,7 @@ use gw_core::{
 
 use crate::Stuff;
 use crate::fight::{Fighter, Spirit, Staying};
+use crate::ground::Place;
 use crate::ms;
 use crate::scenario::{Answer, Character, Effect, Foe, Npc, Shop, SimChest, SimSkill};
 
@@ -30,6 +31,8 @@ pub(crate) struct Unit {
     pub max_health: u32,
     pub energy: f32,
     pub max_energy: u32,
+    /// Points of Overcast that are left.
+    pub overcast: f32,
     pub skills: Vec<Slot>,
     /// Slots that a hero does not use by itself.
     pub disabled: [bool; 8],
@@ -57,6 +60,20 @@ pub(crate) struct Unit {
     pub swing: Option<Swing>,
     /// Whom a foe has chosen.
     pub aim: Option<AgentId>,
+    /// The way of all but the player.
+    pub way: Option<Way>,
+}
+
+/// A way around walls.
+#[derive(Clone)]
+pub(crate) struct Way {
+    /// Where it leads to.
+    pub to: Position,
+    /// The points that are left, the next one first. Empty if it cannot get nearer.
+    pub points: VecDeque<Place>,
+    /// The piece of ground it stands on now.
+    pub piece: usize,
+    pub looked_at: Duration,
 }
 
 pub(crate) struct SpiritState {
@@ -152,6 +169,7 @@ impl Unit {
             max_health: health,
             energy: 0.0,
             max_energy: 0,
+            overcast: 0.0,
             skills: Vec::new(),
             disabled: [false; 8],
             doing: Doing::Nothing,
@@ -170,6 +188,7 @@ impl Unit {
             spirit: None,
             swing: None,
             aim: None,
+            way: None,
         }
     }
 

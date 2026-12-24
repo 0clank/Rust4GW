@@ -301,7 +301,7 @@ pub enum To {
     },
     /// Those on the own side who are this close to the target, without it and without spirits.
     AlliesAround(f32),
-    /// Own spirits and those of allies, this close to whoever does it.
+    /// The spirits of whoever does it, this close to it.
     Spirits(f32),
     /// The own side's spirit that is nearest to whoever does it.
     NearestSpirit,
@@ -321,6 +321,12 @@ pub enum OnlyIf {
     /// Whoever does it has less than this percent of its health.
     HealthBelow(u32),
     SpiritNear,
+    /// Whoever does it is Overcast.
+    Overcast,
+    /// Whoever does it has more energy than the target.
+    MoreEnergy,
+    Enchanted,
+    NotEnchanted,
 }
 
 /// A hex, an enchantment, a condition or anything else that stays for a time.

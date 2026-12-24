@@ -220,6 +220,9 @@ impl Reader<'_> {
                 let part = self.number(&Some(Amount::Value("% Health".into())))?;
                 OnlyIf::HealthBelow(part as u32)
             }
+            "you are Overcast" => OnlyIf::Overcast,
+            "you have more Energy than the foe" => OnlyIf::MoreEnergy,
+            "within earshot of a spirit" => OnlyIf::SpiritNear,
             // Those who choose the skill see to it, or it is so in every fight
             _ if effect.what == "resurrect" => OnlyIf::Always,
             "spell or chant"
@@ -293,6 +296,9 @@ impl Reader<'_> {
             *stay = stay.clone().gives(gives);
             return (only_if == OnlyIf::Always).then_some(());
         }
+        if what == "damage_percent" && effect.against == ["enchanted"] {
+            return self.other_damage_if_enchanted(self.number(&effect.amount)?);
+        }
         let does = self.does(effect)?;
         let to = self.to(effect)?;
         match effect.on.as_deref() {
@@ -313,6 +319,14 @@ impl Reader<'_> {
                 }
             }
             Some("end") => self.when(effect, To::Target, When::Ends, does, to)?,
+            Some("each second") => {
+                for second in 1..=self.lasts(effect)?.as_secs() {
+                    let deed = Deed::new(does.clone(), to).only_if(only_if);
+                    let after = Duration::from_secs(second);
+                    self.deeds
+                        .push(Deed::new(Does::Later(after, vec![deed]), To::Target));
+                }
+            }
             Some(text) => {
                 let seconds = text.strip_prefix("after ")?.strip_suffix(" seconds")?;
                 let after = Duration::from_secs(seconds.parse().ok()?);
@@ -321,6 +335,19 @@ impl Reader<'_> {
                     .push(Deed::new(Does::Later(after, vec![deed]), To::Target));
             }
         }
+        Some(())
+    }
+
+    /// The damage before it is so many percent more, or less, for the enchanted.
+    fn other_damage_if_enchanted(&mut self, percent: f32) -> Option<()> {
+        let deed = self.deeds.last_mut()?;
+        let Does::Damage(points, kind) = deed.what else {
+            return None;
+        };
+        deed.only_if = OnlyIf::NotEnchanted;
+        let points = (points as f32 * (1.0 + percent / 100.0)).round() as u32;
+        let deed = Deed::new(Does::Damage(points, kind), deed.to).only_if(OnlyIf::Enchanted);
+        self.deeds.push(deed);
         Some(())
     }
 
@@ -577,6 +604,20 @@ mod tests {
         let ice_spear = 214;
         assert_has(ice_spear, 12, &["flies: true"]);
         assert_has(39, 12, &["flies: false"]);
+    }
+
+    /// Vapor Blade has 111 at rank 12 and 50% less against the enchanted, and Breath of Fire burns 5 times.
+    #[test]
+    fn some_damage_goes_by_the_target_by_overcast_or_by_time() {
+        let blade = [
+            "Damage(111, Some(Cold)), to: Target, only_if: NotEnchanted",
+            "Damage(56, Some(Cold)), to: Target, only_if: Enchanted",
+        ];
+        assert_has(866, 12, &blade);
+        assert_has(842, 12, &["only_if: Overcast"]);
+        assert_has(185, 12, &["only_if: MoreEnergy"]);
+        let fire = deeds(1094, 12);
+        assert_eq!(fire.matches("Damage(34").count(), 5, "{fire}");
     }
 
     /// Called Shot does nothing that is simulated, but it is an attack.
