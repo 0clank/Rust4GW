@@ -637,6 +637,11 @@ impl Walker {
         Ok(())
     }
 
+    /// The search was held up by something else than the map.
+    pub(super) fn note_time(&mut self, session: &Session) {
+        self.swept.progress_at = session.now();
+    }
+
     // AutoSweep.au3: AutoSweepProgressValue
     fn progress(&self, watch: &Watch) -> watch::Result<(usize, u32)> {
         let killed = match self.swept.is_counted {

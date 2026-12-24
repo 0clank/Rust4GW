@@ -6,11 +6,16 @@ use std::time::Duration;
 use gw_core::{Agent, Command, Error, Instance, MapId, Position, Session};
 
 use crate::Ended;
-use crate::cinematics::Cinematics;
+use crate::cinematics::{Cinematics, LOADING_LIMIT};
 
 /// Longest time a value may be unreadable before the walk or fight ends with an error.
 const READ_LIMIT: Duration = Duration::from_secs(10);
 const READ_AGAIN: Duration = Duration::from_millis(50);
+const LOAD_AGAIN: Duration = Duration::from_millis(250);
+/// After a map has loaded, not everything is there at once.
+const SETTLE: Duration = Duration::from_secs(2);
+/// The clocks of the game and of this program can be so far apart after a lost connection.
+const CLOCK_ERROR: Duration = Duration::from_secs(10);
 
 /// Why a walk or fight cannot go on.
 pub(crate) enum Halt {
@@ -58,6 +63,8 @@ impl View {
 pub(crate) struct Watch<'a> {
     pub session: &'a Session<'a>,
     pub map: MapId,
+    /// The time now and the time of the game on this map, at the start.
+    began: Option<(Duration, Duration)>,
     pub cinematics: Cinematics,
     /// Once it says yes, a [`Walker`](crate::Walker) ends its way or search.
     pub until: Option<&'a dyn Fn() -> bool>,
@@ -76,6 +83,10 @@ impl<'a> Watch<'a> {
         Ok(Self {
             session,
             map,
+            began: session
+                .instance_time()
+                .ok()
+                .map(|time| (session.now(), time)),
             cinematics,
             until: None,
         })
@@ -117,12 +128,46 @@ impl<'a> Watch<'a> {
 
     pub fn check_map_only(&self) -> Result<()> {
         match self.session.map() {
-            Ok(map) if map.id != self.map || map.instance == Instance::Loading => {
-                Err(Halt::MapChanged)
-            }
+            Ok(map) if map.id != self.map => Err(Halt::MapChanged),
+            Ok(map) if map.instance == Instance::Loading => self.wait_for_return(),
             Err(error) if !error.is_passing() => Err(error.into()),
             _ => Ok(()),
         }
+    }
+
+    /// After a lost connection, the game loads the same map again, and everything there is as before. Then a walk or fight goes on.
+    /// On another map, or if the same one began anew, it ends.
+    fn wait_for_return(&self) -> Result<()> {
+        let session = self.session;
+        let start = session.now();
+        loop {
+            match session.map() {
+                Ok(map) if map.id != self.map => return Err(Halt::MapChanged),
+                Ok(map) if map.loaded && map.instance != Instance::Loading => break,
+                Err(error) if !error.is_passing() => return Err(error.into()),
+                _ => {}
+            }
+            if session.now().saturating_sub(start) >= LOADING_LIMIT {
+                return Err(Halt::MapChanged);
+            }
+            session.sleep(LOAD_AGAIN)?;
+        }
+        if !self.is_same_stay() {
+            return Err(Halt::MapChanged);
+        }
+        session.warn("The connection was lost for a moment. Going on, as the map is the same");
+        session.sleep(SETTLE)?;
+        Ok(())
+    }
+
+    /// The time of the game on a map begins anew with each stay.
+    fn is_same_stay(&self) -> bool {
+        let (Some((began, before)), Ok(now)) = (self.began, self.session.instance_time()) else {
+            return false;
+        };
+        let passed = self.session.now().saturating_sub(began);
+        // Shortly after the start, the time of a new stay is not that far away
+        now + CLOCK_ERROR.min(passed / 2) >= before + passed
     }
 
     /// A command that could not be handed over counts as lost: every loop here looks at what happened, and sends it again.
