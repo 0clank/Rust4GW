@@ -203,7 +203,7 @@ fn a_script_walks_to_another_map_and_hears_if_there_is_no_way() {
     });
     let line = "#".repeat(10);
     let map = field().ground(Ground::drawn(&[line.as_str(); 10]));
-    let start = gate(at(-4_000., 13_000.)).ground(ground);
+    let start = Map::outpost(GATE, at(-3_000., 12_000.)).ground(ground);
     let sim = Scenario::new(start.exit(exit, FIELD, at(500., 500.)))
         .map(map)
         .start();
