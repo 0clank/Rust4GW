@@ -111,24 +111,24 @@ impl Dungeon {
     }
 }
 
-/// The second floor, with a wall across it behind the door. Without the wall it does for any map.
+/// The second floor, with the door closed at the end of a passage. When it is open there are no walls, which does for any map.
 pub fn ground(is_open: bool) -> Ground {
-    let edge = |y| Edge {
-        y,
-        left: -30_000.,
-        right: 30_000.,
-    };
+    let edge = |(y, left, right)| Edge { y, left, right };
     let part = |top, bottom| Trapezoid {
         plane: 0,
         top: edge(top),
         bottom: edge(bottom),
     };
+    let wide = |y| (y, -30_000., 30_000.);
+    let passage = |y| (y, 17_730., 18_045.);
     let ground = Ground::drawn(&[""]);
     match is_open {
-        true => ground.trapezoid(part(30_000., -30_000.)),
+        true => ground.trapezoid(part(wide(30_000.), wide(-30_000.))),
         false => ground
-            .trapezoid(part(30_000., -7_000.))
-            .trapezoid(part(-7_500., -30_000.)),
+            .trapezoid(part(wide(30_000.), wide(-5_700.)))
+            .trapezoid(part((-5_700., 10_000., 25_000.), passage(-6_200.)))
+            .trapezoid(part(passage(-6_200.), passage(-7_000.)))
+            .trapezoid(part(wide(-7_500.), wide(-30_000.))),
     }
 }
 
