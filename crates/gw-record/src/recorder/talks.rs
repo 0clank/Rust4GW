@@ -1,11 +1,12 @@
 //! What NPCs are called, say and sell. For this the game is asked to tell about its dialogs.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
 use gw_api::trade::batch;
 use gw_core::{
-    AgentId, Command, DialogId, Error, Game, Item, ItemId, Named, Result, ShopEvent, ShopKind,
+    AgentId, Command, DialogId, Error, Game, Item, ItemId, ModelId, Named, Result, ShopEvent,
+    ShopKind,
 };
 
 use super::{digits, read};
@@ -25,6 +26,8 @@ const WARE_NAMES: Duration = Duration::from_secs(15);
 const OPEN_SHOPS: usize = 8;
 /// So many seconds. Some have no name.
 const NAME_TRIES: u32 = 30;
+/// The game is asked for the names of so many kinds of foes in one look. A map has many, and looks have to stay short.
+const FOES_AT_ONCE: usize = 4;
 
 #[derive(Default)]
 pub(super) struct Talks {
@@ -32,6 +35,9 @@ pub(super) struct Talks {
     failed: bool,
     /// NPCs whose name is not known yet, and for how many seconds.
     nameless: BTreeMap<AgentId, u32>,
+    /// The same for each kind of foe, with one of them. All of a kind have the same name.
+    nameless_foes: BTreeMap<ModelId, (AgentId, u32)>,
+    named_foes: BTreeSet<ModelId>,
     page: Page,
     /// The last answer.
     answer: Option<(Duration, DialogId)>,
@@ -69,6 +75,7 @@ impl Talks {
     /// The map has changed.
     pub fn forget(&mut self) {
         self.nameless.clear();
+        self.nameless_foes.clear();
         self.answer = None;
         self.shops.clear();
         self.counts.clear();
@@ -79,6 +86,14 @@ impl Talks {
     /// An NPC came into sight.
     pub fn meets(&mut self, npc: AgentId) {
         self.nameless.insert(npc, 0);
+    }
+
+    /// A foe came into sight.
+    pub fn meets_foe(&mut self, foe: AgentId, kind: ModelId) {
+        if !self.named_foes.contains(&kind) {
+            // The one before can be out of sight by now
+            self.nameless_foes.insert(kind, (foe, 0));
+        }
     }
 
     pub fn answered(&mut self, now: Duration, answer: DialogId) {
@@ -100,7 +115,8 @@ impl Talks {
                 Err(error) => {
                     self.failed = true;
                     let level = "warning".into();
-                    let text = format!("NPCs are recorded without names and dialogs: {error}");
+                    let text =
+                        format!("NPCs and foes are recorded without names and dialogs: {error}");
                     return Ok(vec![What::Message { level, text }]);
                 }
             }
@@ -128,6 +144,16 @@ impl Talks {
         }
         self.nameless
             .retain(|npc, tries| *tries < NAME_TRIES && !named.contains(npc));
+        for (kind, (foe, tries)) in self.nameless_foes.iter_mut().take(FOES_AT_ONCE) {
+            *tries += u32::from(is_seldom);
+            if let Some(name) = read(game.name(Named::Agent(*foe)))?.flatten() {
+                self.named_foes.insert(*kind);
+                news.push(What::Name { agent: foe.0, name });
+            }
+        }
+        let named = &self.named_foes;
+        self.nameless_foes
+            .retain(|kind, (_, tries)| *tries < NAME_TRIES && !named.contains(kind));
         Ok(())
     }
 

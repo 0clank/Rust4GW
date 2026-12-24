@@ -358,6 +358,9 @@ impl<W: Write> Recorder<W> {
                 if matches!(side, Side::Npc | Side::Animal) {
                     self.talks.meets(agent.id);
                 }
+                if side == Side::Foe {
+                    self.talks.meets_foe(agent.id, agent.model);
+                }
                 let seen = What::Seen {
                     agent: agent.id.0,
                     side,

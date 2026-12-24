@@ -598,6 +598,25 @@ fn an_animal_is_recorded_with_its_name_and_is_no_foe() {
 }
 
 #[test]
+fn each_kind_of_foe_is_recorded_with_its_name_once() {
+    let foe = |x, model| Foe::at(x, 3_000.0).model(ModelId(model));
+    let field = Map::explorable(MapId(2), at(0.0, 0.0));
+    let field = field.foe(foe(0.0, 41)).foe(foe(200.0, 41));
+    // More than are asked for at once
+    let field = (42..48).fold(field, |field, model| field.foe(foe(400.0, model)));
+    let sim = Scenario::new(field).start();
+    let (mut recorder, paper) = start(&sim);
+    watch(&mut recorder, &sim, ms(2_500));
+    let mut names = paper.find(|what| match what {
+        What::Name { name, .. } => Some(name.clone()),
+        _ => None,
+    });
+    names.sort();
+    let all: Vec<_> = (41..48).map(|model| format!("Foe {model}")).collect();
+    assert_eq!(names, all);
+}
+
+#[test]
 fn an_npc_in_a_town_is_recorded_with_its_name_and_each_page_of_its_dialog() {
     let npc = Npc::at(100.0, 0.0)
         .name("Kwat [Guide]")
