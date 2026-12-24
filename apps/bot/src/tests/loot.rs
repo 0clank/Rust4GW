@@ -228,3 +228,46 @@ fn a_file_that_cannot_be_read_is_not_overwritten() {
     assert_eq!(window.count("Pick up items"), (1, 3));
     assert_eq!(window.count("Salvage items"), (2, 2));
 }
+
+#[test]
+fn a_reset_keeps_what_was_in_the_file_and_the_next_run_uses_the_defaults() {
+    let (mut window, made) = window();
+    // The program's own are the defaults already
+    assert!(!window.hub.loot().can_reset());
+    // The second one is broken
+    for (text, kept) in [(SMALL, "Mine before reset"), ("{", "Mine before reset 2")] {
+        window.write_loot("Mine", text);
+        window.hub.choose_loot_file("Mine");
+        window.hub.read_loot();
+        assert!(window.hub.loot().can_reset());
+        window.hub.reset_loot();
+        assert_eq!(window.hub.loot().problem(), None);
+        assert!(window.hub.loot().said().unwrap().contains(kept));
+        assert!(!window.hub.loot().can_reset());
+        assert_eq!(fs::read_to_string(window.loot_path(kept)).unwrap(), text);
+        assert!(window.hub.loot_files().contains(&(kept.to_owned(), false)));
+    }
+    // Pressed again, it makes no more copies
+    window.hub.reset_loot();
+    assert!(!window.loot_path("Mine before reset 3").exists());
+
+    window.hub.start();
+    window.hear_until_end();
+    let choices = made.lock().unwrap().pop().unwrap();
+    assert_eq!(choices.loot_file, "Mine");
+    assert_eq!(choices.loot, loot::defaults().unwrap());
+    assert_eq!(choices.item_rules, inventory::defaults().unwrap());
+}
+
+#[test]
+fn a_reset_brings_back_a_file_that_is_gone() {
+    let (mut window, _) = window();
+    window.hub.choose_loot_file("Mine");
+    window.hub.read_loot();
+    assert!(window.hub.loot().problem().is_some());
+    window.hub.reset_loot();
+    assert_eq!(window.hub.loot().problem(), None);
+    let rules = inventory::load(&window.loot_path("Mine")).unwrap();
+    assert_eq!(rules, inventory::defaults().unwrap());
+    assert!(window.hub.loot_files().contains(&("Mine".to_owned(), true)));
+}

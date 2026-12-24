@@ -954,9 +954,28 @@ impl Hub {
         };
         if saved != name {
             self.choose_loot_file(&saved);
-            // As if the folder was read again
-            self.bots.loot_files.push(saved);
-            self.bots.loot_files.sort_by_key(|name| name.to_lowercase());
+            self.add_loot_file(saved);
+        }
+    }
+
+    /// The chosen file gets the default settings, also if it is gone or broken. What was in it is kept in another file.
+    pub fn reset_loot(&mut self) {
+        let (conf, name) = (self.conf(), self.loot_file());
+        if let Some(kept) = self.loot.reset(&conf, &name) {
+            self.add_loot_file(kept);
+        }
+        // It can be a new one
+        if crate::loot_tree::path_of(&conf, &name).exists() {
+            self.add_loot_file(name);
+        }
+    }
+
+    /// As if the folder was read again.
+    fn add_loot_file(&mut self, name: String) {
+        let names = &mut self.bots.loot_files;
+        if !names.contains(&name) {
+            names.push(name);
+            names.sort_by_key(|name| name.to_lowercase());
         }
     }
 

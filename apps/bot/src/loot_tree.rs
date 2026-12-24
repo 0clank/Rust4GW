@@ -85,6 +85,8 @@ pub struct LootEditor {
     file: LootFile,
     /// Why the file cannot be shown or could not be written.
     problem: Option<String>,
+    /// What a reset did, until something else happens.
+    said: Option<String>,
     open: HashSet<Names>,
     /// In lower case.
     search: Vec<String>,
@@ -102,6 +104,15 @@ impl LootEditor {
         self.problem.as_deref()
     }
 
+    pub fn said(&self) -> Option<&str> {
+        self.said.as_deref()
+    }
+
+    /// Whether something would change.
+    pub fn can_reset(&self) -> bool {
+        self.problem.is_some() || LootFile::defaults().is_ok_and(|defaults| defaults != self.file)
+    }
+
     pub fn is_searching(&self) -> bool {
         !self.search.is_empty()
     }
@@ -112,6 +123,7 @@ impl LootEditor {
             Ok(file) => (file, None),
             Err(problem) => (LootFile::default(), Some(problem)),
         };
+        self.said = None;
         self.update();
     }
 
@@ -165,6 +177,7 @@ impl LootEditor {
                 leaves.push((leaf.clone(), is_on));
             }
         });
+        self.said = None;
         let turns_on = !leaves.iter().all(|(_, is_on)| *is_on);
         let saved = read(conf, name).and_then(|mut file| {
             for (leaf, _) in &leaves {
@@ -185,6 +198,28 @@ impl LootEditor {
         };
         self.update();
         name
+    }
+
+    /// Puts the default settings into the file, also if it is gone or cannot be read. What was in it is copied into a new file
+    /// first, and without that nothing is changed. Gives the name of the copy, if one was needed.
+    pub fn reset(&mut self, conf: &Path, name: &str) -> Option<String> {
+        self.said = None;
+        let (file, kept) = match reset(conf, name) {
+            Ok(done) => done,
+            Err(problem) => {
+                self.problem = Some(problem);
+                return None;
+            }
+        };
+        (self.file, self.problem) = (file, None);
+        self.said = Some(match &kept {
+            Some(kept) => format!(
+                "These are the default settings now. The ones from before are in \"{kept}\", which can be chosen on the page Items."
+            ),
+            None => "These are the default settings now.".into(),
+        });
+        self.update();
+        kept
     }
 
     /// Goes through all settings that fit the search.
@@ -282,7 +317,7 @@ fn groups(file: &LootFile) -> impl Iterator<Item = Names> {
     all.into_iter()
 }
 
-fn path_of(conf: &Path, name: &str) -> PathBuf {
+pub fn path_of(conf: &Path, name: &str) -> PathBuf {
     conf.join(LOOT_FOLDER).join(format!("{name}.json"))
 }
 
@@ -293,12 +328,39 @@ fn read(conf: &Path, name: &str) -> Result<LootFile, String> {
         Ok(None) if name == LOOT_FILE => LootFile::defaults(),
         Ok(None) => {
             return Err(format!(
-                "\"{name}\" is not there any more. Choose another file on the page Items."
+                "\"{name}\" is not there any more. Reset it to the default settings, or choose another file on the page Items."
             ));
         }
         Err(error) => Err(error),
     };
     file.map_err(|error| format!("\"{name}\" cannot be changed here: {error}"))
+}
+
+/// Gives the default settings, and the name of the copy of the old ones.
+fn reset(conf: &Path, name: &str) -> Result<(LootFile, Option<String>), String> {
+    let defaults = LootFile::defaults().map_err(|error| error.to_string())?;
+    let path = path_of(conf, name);
+    let failed = |error| format!("\"{name}\" was not reset: {error}");
+    match LootFile::read(&path) {
+        Ok(Some(file)) if file == defaults => return Ok((defaults, None)),
+        // Without a file, these already are those of the program
+        Ok(None) if name == LOOT_FILE => return Ok((defaults, None)),
+        Ok(None) => {
+            defaults.create(&path).map_err(failed)?;
+            return Ok((defaults, None));
+        }
+        // A broken one is kept too: the user may want to repair it
+        Ok(Some(_)) | Err(_) => {}
+    }
+    let mut kept = format!("{name} before reset");
+    let mut number = 1;
+    while path_of(conf, &kept).exists() {
+        number += 1;
+        kept = format!("{name} before reset {number}");
+    }
+    std::fs::copy(&path, path_of(conf, &kept)).map_err(failed)?;
+    defaults.replace(&path).map_err(failed)?;
+    Ok((defaults, Some(kept)))
 }
 
 /// Gives the name of the file that was written: the default one is never changed, but copied.

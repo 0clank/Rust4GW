@@ -128,7 +128,8 @@ impl Choices {
     /// Reads the teams and the loot settings from the folder `conf`. Without a file, or with one that cannot be read, they are
     /// the defaults: no team, and the loot settings of the original. The result says what could not be read.
     ///
-    /// Nothing is sold, salvaged or stored by a file that cannot be read, or that the user chose and that is not there.
+    /// Nothing is sold, salvaged or stored by a file that cannot be read, or that the user chose and that is not there. Items
+    /// are still picked up then, as nothing can get lost by that.
     pub fn read_files(&mut self, conf: &Path) -> Vec<String> {
         let mut problems = Vec::new();
         self.teams = Teams::load(&conf.join(TEAMS_FILE)).unwrap_or_else(|error| {
@@ -139,10 +140,11 @@ impl Choices {
         let file = file.join(format!("{}.json", self.loot_file));
         if self.loot_file != LOOT_FILE && !file.exists() {
             problems.push(format!(
-                "The loot settings \"{}\" are not there: nothing is picked up, sold or stored",
+                "The loot settings \"{}\" are not there: the default ones say what is picked up, and nothing is sold or stored",
                 self.loot_file
             ));
-            (self.loot, self.item_rules) = Default::default();
+            self.loot = loot::defaults().unwrap_or_default();
+            self.item_rules = InventoryRules::default();
             return problems;
         }
         let rules = loot::load(&file).or_else(|error| {
