@@ -713,10 +713,10 @@ fn walls_stop_the_attacks_of_spirits_too() {
 }
 
 #[test]
-fn heroes_use_hexes_that_wait_for_attacks_only_on_those_who_fight_with_weapons() {
-    let used = |fighter: Fighter| {
+fn heroes_use_hexes_that_wait_for_attacks_or_spells_only_on_those_who_do_that() {
+    let used = |when: When, fighter: Fighter| {
         let harm = Deed::new(Does::Damage(30, None), To::Target);
-        let stay = Stay::new(LONG).on(When::Attacks, harm);
+        let stay = Stay::new(LONG).on(when, harm);
         let hex = at_foe(1, SkillKind::Hex, Does::Leaves(stay));
         let foe = target(fighter.speed(0.0)).notices(5_000.0);
         let sim = Scenario::new(field().foe(foe))
@@ -728,8 +728,11 @@ fn heroes_use_hexes_that_wait_for_attacks_only_on_those_who_fight_with_weapons()
         let mut all = log.iter();
         all.any(|it| matches!(it.what, Happened::SkillUsed { .. }))
     };
-    assert!(used(Fighter::new(20).strike_level(60)));
-    assert!(!used(Fighter::new(20)));
+    let with_weapons = || Fighter::new(20).strike_level(60);
+    assert!(used(When::Attacks, with_weapons()));
+    assert!(!used(When::Attacks, Fighter::new(20)));
+    assert!(used(When::SpellFailed, Fighter::new(20)));
+    assert!(!used(When::SpellFailed, with_weapons()));
 }
 
 /// The two streets are joined by a bridge at x = 600 to 800, which is another plane.
