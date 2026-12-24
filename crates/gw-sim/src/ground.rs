@@ -161,7 +161,7 @@ impl Ground {
     }
 
     /// The piece on which a small step from another one ends. `None` if there is a wall.
-    pub(crate) fn step(&self, from: usize, to: Position) -> Option<usize> {
+    pub(crate) fn step(&self, from: usize, start: Position, to: Position) -> Option<usize> {
         let is_there = |place: usize| holds(&self.walkable.trapezoids[place], to);
         if is_there(from) {
             return Some(from);
@@ -169,10 +169,31 @@ impl Ground {
         // Over a corner, the step goes through a second piece
         let near: Vec<usize> = self.linked(from).collect();
         let mut near_first = near.iter().copied();
-        near_first.find(|&place| is_there(place)).or_else(|| {
+        let found = near_first.find(|&place| is_there(place)).or_else(|| {
             let mut further = near.iter().flat_map(|&place| self.linked(place));
             further.find(|&place| is_there(place))
-        })
+        });
+        found.or_else(|| self.step_over_thin_ones(from, start, to))
+    }
+
+    /// Real maps have pieces without any height, several in a row, and a step crosses all of them at once.
+    fn step_over_thin_ones(&self, from: usize, start: Position, to: Position) -> Option<usize> {
+        let mut seen = vec![from];
+        let mut next = 0;
+        while let Some(&place) = seen.get(next) {
+            next += 1;
+            for other in self.linked(place) {
+                let trapezoid = &self.walkable.trapezoids[other];
+                if seen.contains(&other) || !touches(trapezoid, start, to) {
+                    continue;
+                }
+                if holds(trapezoid, to) {
+                    return Some(other);
+                }
+                seen.push(other);
+            }
+        }
+        None
     }
 
     fn linked(&self, to: usize) -> impl Iterator<Item = usize> {
@@ -188,6 +209,21 @@ impl Ground {
             plane == self.plane_of(to) || !self.closed.contains(&plane)
         })
     }
+}
+
+/// Whether the straight line between two points goes over a piece where it comes nearest to its height.
+fn touches(trapezoid: &Trapezoid, start: Position, to: Position) -> bool {
+    let (low, high) = (trapezoid.bottom.y, trapezoid.top.y);
+    let rise = to.y - start.y;
+    let part = if rise.abs() < f32::EPSILON {
+        1.0
+    } else {
+        let part = |y: f32| (y - start.y) / rise;
+        // Of the part of the line at this height, the end that is nearer to the goal
+        part(low).max(part(high)).clamp(0.0, 1.0)
+    };
+    let at = Position::new(start.x + (to.x - start.x) * part, start.y + rise * part);
+    holds(trapezoid, at)
 }
 
 fn holds(trapezoid: &Trapezoid, at: Position) -> bool {

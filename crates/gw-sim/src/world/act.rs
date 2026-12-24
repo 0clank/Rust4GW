@@ -514,14 +514,20 @@ impl World {
         let (cos, sin) = ((to.x - from.x) / left, (to.y - from.y) / left);
         let speed = unit.speed_now();
         let step = (speed * TICK.as_secs_f32()).min(left);
-        let next = Position::new(from.x + step * cos, from.y + step * sin);
-        let velocity = (speed * cos, speed * sin);
+        let mut next = Position::new(from.x + step * cos, from.y + step * sin);
+        let mut velocity = (speed * cos, speed * sin);
         self.units[index].agent.rotation = (cos, sin);
-        let footing = if index == 0 {
+        let mut footing = if index == 0 {
             self.next_footing(next)
         } else {
             Ok(None)
         };
+        if footing.is_err()
+            && let Some((along, found, part)) = self.along_the_wall(from, (step * cos, step * sin))
+        {
+            (next, footing) = (along, Ok(Some(found)));
+            velocity = (velocity.0 * part, velocity.1 * part);
+        }
         if footing.is_err() || (index == 0 && self.is_in_the_way(from, next)) {
             if !self.is_blocked {
                 self.is_blocked = true;
@@ -545,6 +551,22 @@ impl World {
         false
     }
 
+    /// Where the player gets to when a wall is in the way of a step but does not face it, and how much of the step is left. As in the
+    /// recording of Kinya Province, where the player went around the corner at -9200, 2040.
+    fn along_the_wall(
+        &self,
+        from: Position,
+        (x, y): (f32, f32),
+    ) -> Option<(Position, (usize, u32), f32)> {
+        SLIDES.iter().find_map(|degrees| {
+            let (sin, cos) = degrees.to_radians().sin_cos();
+            let (left, up) = (x * cos - y * sin, x * sin + y * cos);
+            let next = Position::new(from.x + left * cos, from.y + up * cos);
+            let footing = self.next_footing(next).ok()??;
+            Some((next, footing, cos))
+        })
+    }
+
     /// The piece of ground, with its plane, on which a step of the player ends. `None` off the ground, an error at a wall.
     fn next_footing(&self, next: Position) -> Result<Option<(usize, u32)>, AtWall> {
         let map = self.here();
@@ -552,7 +574,10 @@ impl World {
             return Ok(None);
         };
         let place = match self.footing {
-            Some(footing) => Some(ground.step(footing, next).ok_or(AtWall)?),
+            Some(footing) => {
+                let start = self.units[0].agent.position;
+                Some(ground.step(footing, start, next).ok_or(AtWall)?)
+            }
             None => ground.find(next, |_| true),
         };
         Ok(place.map(|place| (place, ground.plane_of(place))))
@@ -668,6 +693,11 @@ impl World {
 }
 
 struct AtWall;
+
+/// Degrees beside its direction in which the player tries to go on at a wall.
+const SLIDES: [f32; 10] = [
+    15.0, -15.0, 30.0, -30.0, 45.0, -45.0, 60.0, -60.0, 75.0, -75.0,
+];
 
 /// Whether a skill can be used on the target. One that hurts all around needs no foe.
 pub(super) fn works_on(skill: &SimSkill, target: &Unit) -> bool {
