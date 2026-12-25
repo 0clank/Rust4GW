@@ -19,6 +19,7 @@ mod pets;
 mod player_skills;
 mod prepares;
 mod rare_effects;
+mod running;
 mod shrines;
 mod single_skills;
 mod summons;
@@ -827,17 +828,19 @@ impl<'a> Loader<'a> {
         let mut foes = Vec::new();
         self.places = world::places_of(self.home, id.0)?;
 
-        let groups: Vec<_> = seen.groups.iter().filter(|group| group.hard).collect();
-        if groups.is_empty() {
+        let known = || seen.groups.iter().filter(|group| group.hard);
+        if known().next().is_none() {
             return Err(format!("no foes of map {} are known in hard mode", id.0));
         }
         let used = self.kinds.values().flat_map(|kind| &kind.stats);
         let used: BTreeSet<u32> = used.flat_map(|it| it.skills.keys().copied()).collect();
         self.learn(&used.into_iter().collect::<Vec<_>>())?;
-        let spawns = groups.iter().flat_map(|group| &group.foes);
-        let models: BTreeSet<u32> = spawns.map(|spawn| spawn.model).collect();
+        let spawns = known().flat_map(|group| &group.foes);
+        let models = spawns.map(|spawn| spawn.model);
+        let others = running::of_only_visit(&seen).iter().map(|foe| foe.model);
+        let models: BTreeSet<u32> = models.chain(others).collect();
         let camps = self.camps(id, &models)?;
-        for group in groups {
+        for group in running::groups(&seen, &camps) {
             let hides = group.foes.iter().any(|it| it.appeared && !it.walking);
             let way = match group.foes.first() {
                 Some(first) if group.way.len() < 2 && !hides => {

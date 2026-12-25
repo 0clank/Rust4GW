@@ -407,6 +407,31 @@ fn only_the_first_place_of_a_foe_counts() {
     assert_eq!(foes[0].stats[0].died, 0);
 }
 
+/// As the yetis that came with a boss on Jaya Bluffs, already running at other foes: without them the map had too few foes.
+#[test]
+fn a_foe_that_was_only_seen_running_or_fighting_is_not_forgotten() {
+    let home = Home::new("runs");
+    let lines = ARRIVED.to_owned()
+        + &foe(30_000, 7, 5, r#""x":4800,"y":0,"v":380"#)
+        + &foe(31_000, 8, 5, r#""x":4700,"y":100,"f":true"#)
+        // Comes back into sight, so it is no other one
+        + r#"{"t":32000,"is":"gone","agents":[8]}
+"#
+        + &foe(33_000, 8, 5, r#""x":4500,"y":0,"f":true"#)
+        // This one stands in peace, and is in a group
+        + &foe(40_000, 9, 6, r#""x":4900,"y":0"#);
+    home.add(1, &lines);
+    let map = home.map();
+    let running: Vec<_> = map
+        .running
+        .iter()
+        .map(|it| (it.model, it.x, it.y))
+        .collect();
+    assert_eq!(running, [(5, 4_800, 0), (5, 4_700, 100)]);
+    let in_groups = map.groups.iter().flat_map(|it| &it.foes);
+    assert!(in_groups.map(|it| it.model).eq([6]));
+}
+
 /// As on Panjiang Peninsula: seen for a moment from the edge of sight, then hidden until the player stands close.
 #[test]
 fn a_foe_that_hides_is_stored_where_it_came_out() {
@@ -1617,7 +1642,7 @@ fn heights_are_kept_when_an_older_file_has_none() {
     write(400, "");
     home.add(1, ARRIVED);
     let db = rusqlite::Connection::open(home.0.join("world/world.db")).unwrap();
-    db.execute_batch("DROP TABLE seen_armor; DROP TABLE foe_armor_level; DROP VIEW ground_effect_missing; DROP TABLE ground_effect_area; DROP TABLE ground_effect_place; DROP TABLE ground_effect_does; DROP TABLE ground_effect; DROP TABLE shrine; DROP TABLE foe_rival; DROP TABLE foe_habit; DROP VIEW npc_of_wiki; DROP VIEW location_key; DROP TABLE wiki_npc_quest; DROP TABLE wiki_npc_ware_cost; DROP TABLE wiki_npc_ware; DROP TABLE wiki_npc_location; DROP TABLE wiki_npc_service; DROP TABLE wiki_npc; DROP TABLE seen_build_skill; DROP TABLE seen_build_rank; DROP TABLE seen_build_value; DROP TABLE seen_build; DROP TABLE seen_party_speed; DROP TABLE seen_party_effect; DROP TABLE seen_spirit; DROP TABLE party_visit; DROP TABLE foe_rank; DROP TABLE consumable_effect; DROP TABLE consumable; DELETE FROM measure WHERE name IN ('energy', 'from_player'); DELETE FROM rule WHERE name IN ('move_speed', 'fastest_move_percent'); DROP TABLE foe_guess; ALTER TABLE seen_foe DROP COLUMN is_guess; DROP VIEW late_foe; ALTER TABLE spawn DROP COLUMN wave; ALTER TABLE spawn DROP COLUMN player_x; ALTER TABLE spawn DROP COLUMN player_y; DROP VIEW animal_on_map; DROP TABLE seen_animal; DROP TABLE animal_visit; DROP TABLE area_animal; DROP TABLE animal; DROP TABLE ground_height; DROP TABLE door; DROP VIEW ware_exactly; DROP TABLE dye; ALTER TABLE upgrade DROP COLUMN digits; DROP TABLE boss_spawn_when; DROP TABLE boss_spawn_point; DROP TABLE boss_spawn; DROP TABLE boss; CREATE TABLE boss_place (id INTEGER); PRAGMA user_version = 2")
+    db.execute_batch("DROP TABLE running_foe; DROP TABLE seen_armor; DROP TABLE foe_armor_level; DROP VIEW ground_effect_missing; DROP TABLE ground_effect_area; DROP TABLE ground_effect_place; DROP TABLE ground_effect_does; DROP TABLE ground_effect; DROP TABLE shrine; DROP TABLE foe_rival; DROP TABLE foe_habit; DROP VIEW npc_of_wiki; DROP VIEW location_key; DROP TABLE wiki_npc_quest; DROP TABLE wiki_npc_ware_cost; DROP TABLE wiki_npc_ware; DROP TABLE wiki_npc_location; DROP TABLE wiki_npc_service; DROP TABLE wiki_npc; DROP TABLE seen_build_skill; DROP TABLE seen_build_rank; DROP TABLE seen_build_value; DROP TABLE seen_build; DROP TABLE seen_party_speed; DROP TABLE seen_party_effect; DROP TABLE seen_spirit; DROP TABLE party_visit; DROP TABLE foe_rank; DROP TABLE consumable_effect; DROP TABLE consumable; DELETE FROM measure WHERE name IN ('energy', 'from_player'); DELETE FROM rule WHERE name IN ('move_speed', 'fastest_move_percent'); DROP TABLE foe_guess; ALTER TABLE seen_foe DROP COLUMN is_guess; DROP VIEW late_foe; ALTER TABLE spawn DROP COLUMN wave; ALTER TABLE spawn DROP COLUMN player_x; ALTER TABLE spawn DROP COLUMN player_y; DROP VIEW animal_on_map; DROP TABLE seen_animal; DROP TABLE animal_visit; DROP TABLE area_animal; DROP TABLE animal; DROP TABLE ground_height; DROP TABLE door; DROP VIEW ware_exactly; DROP TABLE dye; ALTER TABLE upgrade DROP COLUMN digits; DROP TABLE boss_spawn_when; DROP TABLE boss_spawn_point; DROP TABLE boss_spawn; DROP TABLE boss; CREATE TABLE boss_place (id INTEGER); PRAGMA user_version = 2")
         .unwrap();
     drop(db);
 

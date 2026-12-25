@@ -6,7 +6,7 @@ use rusqlite::{Connection, Params};
 
 use super::db::{self, Sql, all, one, put};
 use super::npcs::Met;
-use super::{Group, GroupKind, KnownPlace, MapSeen, Point, Spawn, Visit};
+use super::{Group, GroupKind, KnownPlace, MapSeen, Point, Running, Spawn, Visit};
 use crate::entry::{Ground, Heights};
 
 fn point(row: &rusqlite::Row<'_>) -> Sql<Point> {
@@ -44,6 +44,17 @@ pub(super) fn read(db: &Connection, which: &str, values: impl Params) -> Sql<Vec
             Ok(Visit {
                 id: row.get("recording")?,
                 hard: row.get("hard")?,
+            })
+        })?;
+        let sql = "SELECT running_foe.*, recording FROM running_foe JOIN visit ON visit.id = visit WHERE map = ? ORDER BY running_foe.id";
+        map.running = all(db, sql, [map.id], |row| {
+            Ok(Running {
+                visit: row.get("recording")?,
+                model: row.get("seen_foe")?,
+                level: row.get("level")?,
+                x: row.get("x")?,
+                y: row.get("y")?,
+                plane: row.get("plane")?,
             })
         })?;
     }
@@ -110,7 +121,12 @@ pub(super) fn write(db: &Connection, map: &MapSeen) -> Sql<()> {
             continue;
         }
         let sql = "INSERT INTO visit (recording, map, hard) VALUES (?, ?, ?)";
-        put(db, sql, (&visit.id, map.id, visit.hard))?;
+        let id = put(db, sql, (&visit.id, map.id, visit.hard))?;
+        for foe in map.running.iter().filter(|foe| foe.visit == visit.id) {
+            let sql = "INSERT INTO running_foe (visit, seen_foe, level, x, y, plane) VALUES (?, ?, ?, ?, ?, ?)";
+            let values = (id, foe.model, foe.level, foe.x, foe.y, foe.plane);
+            put(db, sql, values)?;
+        }
     }
     // Two groups can have become one
     put(db, "DELETE FROM spawn_group WHERE map = ?", [map.id])?;
