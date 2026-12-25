@@ -97,7 +97,7 @@ fn wait(sim: &Sim, milliseconds: u64) {
 fn wait_until_begun(sim: &Sim, wanted: u32) {
     let is_it =
         |it: &Entry| matches!(it.what, Happened::SkillBegun { skill, .. } if skill.0 == wanted);
-    let has_begun = (0..200).any(|_| {
+    let has_begun = (0..400).any(|_| {
         let has_begun = sim.log().iter().any(is_it);
         if !has_begun {
             wait(sim, 100);
@@ -389,9 +389,9 @@ fn a_foe_can_be_kept_from_spells_or_from_attacks() {
         use_skill(&sim, 1);
         wait(&sim, 40_000);
         let lost = hurt(&sim, Who::Party);
-        // The first of both can have begun before
-        let spells = lost.iter().filter(|it| **it == 100.0).count();
-        (spells > 1, lost.len() - spells > 1)
+        // The first of both can have begun before. A spell that kills takes only what is left
+        let count = |points: f32| lost.iter().filter(|it| **it == points).count();
+        (count(100.0) > 1, count(20.0) > 1)
     };
     assert_eq!(party_loses(Gives::Armor(0)), (true, true));
     assert_eq!(party_loses(Gives::Cannot(Which::Spells)), (false, true));

@@ -3852,7 +3852,7 @@ impl Unit {
     }
 
     /// `more` is what its insignias and attributes add now.
-    fn armor(&self, kind: DamageKind, more: i32) -> i32 {
+    pub(super) fn armor(&self, kind: DamageKind, more: i32) -> i32 {
         let own = match &self.fighter {
             Some(fighter) => fighter.armor_of(kind),
             None => 3 * self.level() as i32,

@@ -365,11 +365,15 @@ fn what_a_spirit_shoots_is_lost_when_the_foe_dies_first() {
     let sim = Scenario::new(map)
         .player(mage([ritual(1, spirit)]))
         // The spirit begins with the nearer one
-        .seed(2)
+        .seed(10)
         .start();
     wait(&sim, 500);
     use_skill(&sim, 1);
     wait(&sim, 3_000);
+    let near = sim.world(|world| world.foes()[0].id);
+    let is_shot =
+        |it: &Entry| matches!(it.what, Happened::Attacks { target: Some(at), .. } if at == near);
+    assert!(sim.log().iter().any(is_shot));
     kill(&sim, 0..1);
     wait(&sim, 900);
     assert!(hurt(&sim, Who::Foe).is_empty());
@@ -1605,7 +1609,9 @@ fn hit_after(own: SimSkill, when: While) -> f32 {
             .more_armor(worn(when, 40))
             .more_armor(worn(when, 40)),
     );
-    let sim = Scenario::new(field().foe(foe)).player(player).start();
+    // Some of them choose the spirit
+    let field = (0..8).fold(field(), |field, _| field.foe(foe.clone()));
+    let sim = Scenario::new(field).player(player).start();
     use_skill(&sim, 1);
     wait(&sim, 20_000);
     hurt(&sim, Who::Party)[0]
