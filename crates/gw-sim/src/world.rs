@@ -80,6 +80,11 @@ pub enum Happened {
         by: AgentId,
         points: f32,
     },
+    /// Somebody begins to attack, with the weapon or a skill.
+    Attacks {
+        by: AgentId,
+        target: Option<AgentId>,
+    },
     Died(AgentId),
     Revived(AgentId),
     /// The player stands in front of an NPC, and its dialog is open.
@@ -104,6 +109,17 @@ pub enum Who {
     Minion,
     Foe,
     SpiritOfFoe,
+}
+
+/// On which side somebody fights.
+fn who(unit: &Unit) -> Who {
+    match (unit.is_hostile(), unit.spirit.is_some()) {
+        _ if unit.minion.is_some() => Who::Minion,
+        (false, false) => Who::Party,
+        (false, true) => Who::Spirit,
+        (true, false) => Who::Foe,
+        (true, true) => Who::SpiritOfFoe,
+    }
 }
 
 /// What can be made late or unreadable.
@@ -321,6 +337,19 @@ impl World {
     /// All foes of the map, also those out of sight and the bodies of dead ones.
     pub fn foes(&self) -> Vec<Agent> {
         self.shown(Unit::is_foe)
+    }
+
+    /// Everybody who can fight, with the health that is left.
+    pub fn fighting(&self) -> Vec<(Who, bool, Agent, f32)> {
+        let those = self.units.iter().filter(|unit| {
+            unit.is_up()
+                && (unit.is_party()
+                    || unit.is_foe()
+                    || unit.spirit.is_some()
+                    || unit.minion.is_some())
+        });
+        let those = those.map(|unit| (who(unit), unit.is_awake_foe(), unit.shown(), unit.health));
+        those.collect()
     }
 
     pub fn log(&self) -> &[Entry] {

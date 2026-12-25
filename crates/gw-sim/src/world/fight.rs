@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use gw_core::{Agent, AgentId, FightMessage, Position, Told, range};
 
-use super::{Happened, THINK, Who, World};
+use super::{Happened, THINK, World};
 use crate::fight::{
     Against, Condition, DamageKind, Deed, Does, ELEMENTS, Each, Fighter, Gives, Guard, Immune,
     Laid, LaidWhat, Minion, OnlyIf, Pending, Per, SkillKind, Spirit, Stay, Staying, To, When,
@@ -131,6 +131,10 @@ impl World {
 
     /// With the weapon or a skill.
     pub(super) fn begins_attack(&mut self, index: usize) {
+        let unit = &self.units[index];
+        let (by, target) = (unit.id(), unit.swing.map(|it| it.target));
+        let target = target.or(unit.cast.map(|cast| cast.target));
+        self.happened(Happened::Attacks { by, target });
         self.react(index, index, When::Attacks);
     }
 
@@ -703,13 +707,7 @@ impl World {
 
     fn log_hurt(&mut self, target: usize, by: usize, points: f32) {
         let unit = &self.units[target];
-        let who = match (unit.is_hostile(), unit.spirit.is_some()) {
-            _ if unit.minion.is_some() => Who::Minion,
-            (false, false) => Who::Party,
-            (false, true) => Who::Spirit,
-            (true, false) => Who::Foe,
-            (true, true) => Who::SpiritOfFoe,
-        };
+        let who = super::who(unit);
         let what = Happened::Hurt {
             target: unit.id(),
             who,
@@ -2009,6 +2007,9 @@ impl World {
             target,
             lands: now + SPIRIT_AIMS + flies,
         });
+        let by = unit.id();
+        let target = Some(target);
+        self.happened(Happened::Attacks { by, target });
     }
 
     /// What a spirit has shot arrives, at somebody who is still alive.

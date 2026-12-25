@@ -36,7 +36,7 @@ mcp facts --gear NAME
 mcp facts --skill NAME
 mcp facts --against WORD
 mcp sql TEXT [--change] [FOLDER]
-mcp simulate MAP [--runs N] [--seed N] [--team RECORDING]
+mcp simulate MAP [--runs N] [--seed N] [--team RECORDING] [--events FOLDER]
 mcp simulated [N]
 
   serve        the MCP server, for an AI program to start. FOLDER is that of Rust4GW, with bots, data and logs in it.
@@ -66,7 +66,7 @@ mcp simulated [N]
   simulate     lets Auto Vanquish clear a map in hard mode without the game, with the foes, skills and builds of the database,
                and shows how long the fights took and who was hurt. --runs plays it several times with other luck, and
                --seed begins with other luck. --team takes the party of a recording instead of the builds that were seen
-               most. MAP as for way
+               most. --events writes a file for each run into a folder that is there, with everything that happens. MAP as for way
   simulated    shows how much of what the skills of foes do can be simulated, for all areas that can be vanquished, and what
                is missing of the N skills that most foes have. 30 if you do not say
   CLIENT       process ID of the game client, needed if several are running";
