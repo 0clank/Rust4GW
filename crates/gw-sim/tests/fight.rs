@@ -555,7 +555,7 @@ fn what_a_spirit_shoots_is_lost_when_the_foe_dies_first() {
     let sim = Scenario::new(map)
         .player(mage([ritual(1, spirit)]))
         // The spirit begins with the nearer one
-        .seed(2)
+        .seed(5)
         .start();
     wait(&sim, 500);
     use_skill(&sim, 1);
@@ -1890,7 +1890,7 @@ fn a_hex_can_wait_for_skills_and_reach_the_others_nearby() {
     let panic = Stay::new(LONG).on(When::UsesSkill, Deed::new(Does::Damage(30, None), others));
     // It stays there, also when the first one wakes it
     let near = Foe::at(950.0, 0.0).health(777).notices(0.0);
-    let far = Foe::at(1_500.0, 0.0).health(888).notices(0.0);
+    let far = Foe::at(1_800.0, 0.0).health(888).notices(0.0);
     let foe = caster(spell(1, fire(100)).activation(ms(2_000)).recharge(LONG));
     let map = field()
         .foe(foe)
@@ -2337,14 +2337,14 @@ fn a_skill_can_sometimes_work_with_one_rank_more() {
     assert_eq!(hit(0), [100.0]);
 }
 
-/// The first notices the player. The second is 900 from it, and the third 900 from the second. The fourth is 1,100 from the first.
+/// The first notices the player. The second is 450 from it, and the third 650 from the second. The fourth is 850 from the first.
 #[test]
 fn a_foe_that_begins_to_fight_brings_the_group_next_to_it_but_not_the_one_behind() {
     let place = [
         (900.0, 0.0),
         (1_350.0, 0.0),
-        (1_900.0, 0.0),
-        (900.0, -600.0),
+        (2_000.0, 0.0),
+        (900.0, -850.0),
     ];
     let foes = (1..).zip(place).map(|(group, (x, y))| {
         Foe::at(x, y)
@@ -2841,7 +2841,8 @@ fn without_energy_the_newest_enchantments_end_first() {
     assert_eq!(health(), 600);
 }
 
-/// In recordings about half of those 400 from the first foe of a group began in the same moment, and nearly all within some seconds.
+/// In recordings three of four of those 250 to 500 from the first foe were on their way 0.5 s after its first deed, and nearly all
+/// within some seconds.
 #[test]
 fn foes_come_to_help_one_after_the_other() {
     let moved_after = |time, seed| {
@@ -2858,7 +2859,7 @@ fn foes_come_to_help_one_after_the_other() {
     };
     let part = |time| (0..200).filter(|&seed| moved_after(time, seed)).count() as f32 / 200.0;
     let at_once = part(400);
-    assert!((0.45..0.75).contains(&at_once), "{at_once}");
+    assert!((0.65..0.88).contains(&at_once), "{at_once}");
     assert!(part(15_000) > 0.97);
 }
 

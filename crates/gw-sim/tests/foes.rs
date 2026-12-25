@@ -357,7 +357,7 @@ fn attacks(sim: &Sim) -> Vec<(Duration, AgentId, AgentId)> {
 }
 
 /// Two heroes with this armor, who do nothing, and eight archers that reach both of them.
-fn between_two_heroes(armor: [i32; 2]) -> Sim {
+fn between_two_heroes(armor: [i32; 2], seed: u64) -> Sim {
     let hero = |armor| {
         let fighter = Fighter::new(20).weapon((0, 0), DamageKind::Physical, ms(1_750));
         Character::new()
@@ -366,7 +366,7 @@ fn between_two_heroes(armor: [i32; 2]) -> Sim {
     };
     let map = Map::explorable(MapId(1), Position::new(0.0, 0.0));
     let map = (0..8).fold(map, |map, _| map.foe(archer(1_000.0)));
-    let scenario = Scenario::new(map).player(hero(60));
+    let scenario = Scenario::new(map).player(hero(60)).seed(seed);
     let scenario = scenario.hero(HeroId(1), hero(armor[0]));
     let sim = scenario.hero(HeroId(2), hero(armor[1])).start();
     wait(&sim, 60_000);
@@ -376,25 +376,27 @@ fn between_two_heroes(armor: [i32; 2]) -> Sim {
 /// https://wiki.guildwars.com/wiki/Foe
 #[test]
 fn foes_choose_those_with_less_armor() {
-    let sim = between_two_heroes([140, 40]);
+    let sim = between_two_heroes([140, 40], 1);
     let heroes = sim.world(|world| world.heroes());
     let all = attacks(&sim);
     let on = |hero: usize| all.iter().filter(|it| it.2 == heroes[hero].id).count();
     assert!(on(1) > 5 * on(0), "{} and {}", on(1), on(0));
 }
 
-/// Recorded foes ended 221 attacks that had begun for one on somebody else.
+/// Recorded foes ended 221 attacks that had begun for one on somebody else. It is rare, so this looks at some fights.
 #[test]
 fn a_foe_turns_to_another_target_in_the_middle_of_an_attack() {
-    let sim = between_two_heroes([60, 60]);
-    let all = attacks(&sim);
-    let foes = foes(&sim);
-    let turns = foes.iter().map(|foe| {
-        let own: Vec<_> = all.iter().filter(|it| it.1 == foe.id).collect();
-        let turns = |two: &&[&(Duration, AgentId, AgentId)]| {
-            two[0].2 != two[1].2 && two[1].0 - two[0].0 < ms(800)
-        };
-        own.windows(2).filter(turns).count()
+    let turns = (1..=5).map(|seed| {
+        let sim = between_two_heroes([60, 60], seed);
+        let all = attacks(&sim);
+        let turns = foes(&sim).into_iter().map(|foe| {
+            let own: Vec<_> = all.iter().filter(|it| it.1 == foe.id).collect();
+            let turns = |two: &&[&(Duration, AgentId, AgentId)]| {
+                two[0].2 != two[1].2 && two[1].0 - two[0].0 < ms(800)
+            };
+            own.windows(2).filter(turns).count()
+        });
+        turns.sum::<usize>()
     });
     assert!(turns.sum::<usize>() > 0);
 }
