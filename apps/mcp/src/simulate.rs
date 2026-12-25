@@ -15,6 +15,7 @@ mod last_effects;
 mod minions;
 mod more_effects;
 mod pets;
+mod player_skills;
 mod prepares;
 mod rare_effects;
 mod shrines;

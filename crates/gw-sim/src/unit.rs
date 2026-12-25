@@ -9,7 +9,7 @@ use gw_core::{
 };
 
 use crate::Stuff;
-use crate::fight::{Aim, Fighter, Piece, SkillKind, Spirit, Staying};
+use crate::fight::{Aim, Fighter, Piece, SkillKind, Spirit, Staying, Which};
 use crate::ground::Place;
 use crate::ms;
 use crate::scenario::{
@@ -86,6 +86,12 @@ pub(crate) struct Unit {
     pub last_stopped: Option<usize>,
     /// Where it was before a skill took it somewhere at once.
     pub came_from: Option<(Position, u32)>,
+    /// Points of damage that it took within the last second, and when.
+    pub hurts: Vec<(Duration, f32)>,
+    /// How many its last attack skill has hit.
+    pub last_struck: u32,
+    /// Until then it is drunk.
+    pub drunk_until: Duration,
     /// When it last got energy from somebody who died.
     pub reaped: Vec<Duration>,
     /// When its health reached 0. The game calls it dead a moment later.
@@ -200,7 +206,7 @@ pub(crate) enum Role {
 }
 
 /// Of each attribute, by itself and for its skills.
-type OtherRanks = (Vec<(u32, u32)>, Option<&'static str>);
+type OtherRanks = (Vec<(u32, u32)>, Option<(Which, &'static str)>);
 
 pub(crate) struct Slot {
     pub skill: SimSkill,
@@ -302,6 +308,9 @@ impl Unit {
             came_from: None,
             last_cost: 0,
             last_used: None,
+            hurts: Vec::new(),
+            last_struck: 0,
+            drunk_until: Duration::ZERO,
             reaped: Vec::new(),
             fell_at: None,
             effects: Vec::new(),

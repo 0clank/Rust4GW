@@ -687,7 +687,8 @@ impl World {
     fn finish_cast(&mut self, index: usize, cast: Cast) {
         let now = self.now;
         let halves = self.units[index].skills[cast.slot].skill.halves.1;
-        let is_half = self.happens(halves);
+        let by_skills = self.units[index].halves_recharge(cast.slot);
+        let is_half = self.happens(halves) || self.happens(by_skills);
         let unit = &mut self.units[index];
         unit.stop_cast();
         let recharge = unit.recharge_of(cast.slot) / if is_half { 2 } else { 1 };

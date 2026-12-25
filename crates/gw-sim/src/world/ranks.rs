@@ -17,6 +17,8 @@ const HIGHEST: u32 = 20;
 const ENERGY_STORAGE: (&str, i32) = ("Energy Storage", 3);
 const SPAWNING_POWER: (&str, i32) = ("Spawning Power", 4);
 /// The game numbers the kinds of skills. Echoes are 28.
+/// Those are not copied. https://wiki.guildwars.com/wiki/Arcane_Mimicry
+const FORM: u32 = 26;
 const SHOUT_AND_CHANT: [u32; 2] = [15, 27];
 
 impl Unit {
@@ -84,7 +86,7 @@ impl Unit {
                     Gives::SetRanks(..)
                         | Gives::MoreRanks(..)
                         | Gives::MoreRanksOfSkills(..)
-                        | Gives::EliteBy(_)
+                        | Gives::GoesBy(..)
                 )
             })
     }
@@ -95,7 +97,7 @@ impl Unit {
         let at_ranks = skill.at_ranks.as_ref()?;
         let has_none = slot.copied.as_ref().is_some_and(|it| it.has_no_rank);
         let other = self.all_given().find_map(|gives| match gives {
-            Gives::EliteBy(other) if skill.is_elite => Some(other),
+            Gives::GoesBy(which, other) if is_one_of(which, skill, SkillId(0)) => Some(other),
             _ => None,
         });
         let rank = |name: &str| {
@@ -127,7 +129,7 @@ impl Unit {
             let names = self.fighter.iter().flat_map(|it| it.ranks.keys());
             let ranks = names.map(|name| (self.rank(name), self.rank_in(name, true)));
             let by = self.all_given().filter_map(|gives| match gives {
-                Gives::EliteBy(other) => Some(other),
+                Gives::GoesBy(which, other) => Some((which, other)),
                 _ => None,
             });
             (ranks.collect(), by.last())
@@ -216,7 +218,11 @@ impl World {
     /// Or its elite skill.
     pub(super) fn copy_elite(&mut self, index: usize, target: usize, lasts: Duration) {
         let mut slots = self.units[target].skills.iter();
-        let from = slots.position(|slot| slot.skill.is_elite);
+        let is_form = |skill: &SimSkill| {
+            let kind = skills::numbers(skill.data.id).map(|it| it.kind);
+            kind == Some(FORM)
+        };
+        let from = slots.position(|slot| slot.skill.is_elite && !is_form(&slot.skill));
         self.copy_from(index, target, from, lasts);
     }
 
@@ -250,6 +256,38 @@ impl World {
                 copied.has_no_rank = true;
             }
             own.set_skill_now(slot);
+        }
+    }
+
+    /// One of the spells of the target, and it cannot use that for as long.
+    // https://wiki.guildwars.com/wiki/Arcane_Thievery
+    pub(super) fn steal_spell(&mut self, index: usize, target: usize, lasts: Duration) {
+        let slots = self.units[target].skills.iter().enumerate();
+        let spells = slots.filter(|(_, slot)| slot.skill.kind.is_spell());
+        let spells: Vec<usize> = spells.map(|(slot, _)| slot).collect();
+        if spells.is_empty() {
+            return;
+        }
+        let place = (self.dice.roll() * spells.len() as f32) as usize;
+        let chosen = spells[place.min(spells.len() - 1)];
+        let now = self.now;
+        let slot = &mut self.units[target].skills[chosen];
+        slot.ready_at = slot.ready_at.max(now) + lasts;
+        self.copy_from(index, target, Some(chosen), lasts);
+    }
+
+    /// The skill with this number, whoever has it.
+    pub(super) fn copy_removed(&mut self, index: usize, id: SkillId, lasts: Duration) {
+        let has_it = |unit: &Unit| {
+            let mut slots = unit.skills.iter();
+            slots.position(|slot| slot.skill.data.id == id)
+        };
+        let units = self.units.iter().enumerate();
+        let found = units
+            .filter_map(|(from, unit)| Some((from, has_it(unit)?)))
+            .next();
+        if let Some((from, slot)) = found {
+            self.copy_from(index, from, Some(slot), lasts);
         }
     }
 

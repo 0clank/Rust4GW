@@ -67,6 +67,7 @@ const PROJECTILES: [&str; 23] = [
 const DEATH_MAGIC: &str = "Death Magic";
 
 /// Words of the database.
+const UNENCHANTED: &str = "you are not enchanted";
 const STANDING: &str = "while not moving";
 const CREATION: &str = "you create a creature";
 const ALLY_HITS: &str = "ally hits a hexed foe";
@@ -95,6 +96,11 @@ const FOR_AN_ALLY: [&str; 4] = ["Double Dragon", "Gust", "Mirror of Ice", "Stone
 /// "Must strike a knocked-down foe", which the database has only for what they do besides an attack.
 // https://wiki.guildwars.com/wiki/Falling_Spider and https://wiki.guildwars.com/wiki/Falling_Lotus_Strike
 const MISS_WHO_STANDS: [&str; 2] = ["Falling Spider", "Falling Lotus Strike"];
+/// Destroys the spirit that it touches.
+const TOUCHES_SPIRIT: &str = "Spirit to Flesh";
+/// Those of the whole party near its user, so it needs no target.
+// https://wiki.guildwars.com/wiki/Revive_Animal
+const REVIVES_PETS: &str = "Revive Animal";
 pub const HALF_RANGE: [&str; 2] = [
     "this spell has half the normal range",
     "attack has half normal bow range",
@@ -136,7 +142,7 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
     let rank = skill.attribute.as_deref().map_or(0, &rank_of);
     let real = SimSkill::real(SkillId(id), rank, gw_sim::Effect::Nothing)?;
     let kind = kind_of(&skill.skill_type);
-    // Read off skills whose target is known: 0 is oneself, 3 and 4 an ally, 5 and 16 a foe
+    // Read off skills whose target is known: 0 is oneself, 3 an ally, 4 another ally, 5 and 16 a foe
     let aim = match skills::numbers(SkillId(id))?.target {
         _ if creature_skills::aim_of(&skill.name).is_some() => {
             creature_skills::aim_of(&skill.name)?
@@ -145,15 +151,19 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
         _ if FOR_AN_ALLY.contains(&skill.name.as_str()) => Aim::Ally,
         // The pet has the target of its master
         _ if kind == SkillKind::PetAttack || pets::is_for_pet(skill) => Aim::Own,
+        _ if skill.name == REVIVES_PETS => Aim::Own,
         _ if revives_at_once(skill) => Aim::DeadAlly,
-        3 | 4 if says(skill, "not usable on yourself") => Aim::OtherAlly,
-        3 | 4 => Aim::Ally,
+        _ if skill.name == TOUCHES_SPIRIT => Aim::Spirit,
+        4 => Aim::OtherAlly,
+        3 if says(skill, "not usable on yourself") => Aim::OtherAlly,
+        3 => Aim::Ally,
         5 | 16 => Aim::Foe,
         _ if kind == SkillKind::Attack => Aim::Foe,
         _ => Aim::Own,
     };
     let mut reader = Reader {
         skill,
+        rank_of: &rank_of,
         rank,
         death_magic: rank_of(DEATH_MAGIC),
         half_level: rank_of(HALF_THE_LEVEL),
@@ -214,6 +224,25 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
         });
     let range = if has_half { range / 2.0 } else { range };
     let mut skill_of_game = real.range(range).does(kind, aim, deeds);
+    let is_faster =
+        |it: &&Effect| it.what == "faster_casting" && it.only_if.as_deref() == Some(UNENCHANTED);
+    if let Some(Amount::Number(percent)) = skill
+        .does
+        .iter()
+        .find(is_faster)
+        .and_then(|it| it.amount.clone())
+    {
+        skill_of_game = skill_of_game.faster_while(While::NotEnchanted, percent as u32);
+    }
+    let pays_for_corpse = |it: &&Effect| it.only_if.as_deref() == Some("no corpse exploited");
+    if let Some(Amount::Number(percent)) = skill
+        .does
+        .iter()
+        .find(pays_for_corpse)
+        .and_then(|it| it.amount.clone())
+    {
+        skill_of_game = skill_of_game.without_corpse(percent as u32);
+    }
     let takes_corpse = |effect: &Effect| {
         let text = effect.text.as_deref();
         text.is_some_and(|text| text.starts_with("exploit") && text.contains("corpse"))
@@ -333,6 +362,7 @@ fn describe(effect: &Effect) -> String {
 
 pub struct Reader<'a> {
     pub skill: &'a Skill,
+    pub rank_of: &'a dyn Fn(&str) -> u32,
     pub rank: u32,
     pub death_magic: u32,
     pub half_level: u32,
@@ -358,7 +388,13 @@ pub struct Reader<'a> {
 
 impl Reader<'_> {
     pub fn number(&self, amount: &Option<Amount>) -> Option<f32> {
-        self.skill.at_rank(amount.as_ref()?, self.rank)
+        let amount = amount.as_ref()?;
+        let other = match amount {
+            Amount::Value(name) => self.skill.values_by.get(name),
+            Amount::Number(_) => None,
+        };
+        let rank = other.map_or(self.rank, |attribute| (self.rank_of)(attribute));
+        self.skill.at_rank(amount, rank)
     }
 
     /// How long the skill itself says that everything stays, for effects that do not say it.
@@ -1388,5 +1424,60 @@ mod tests {
         let mirror = deeds_of("Mirror of Ice", 12);
         let place = |part| mirror.find(part).unwrap();
         assert!(place("HexNear(\"Water Magic\"") < place("SlowerMove(66)"));
+    }
+
+    /// Numbers of the wiki for rank 12, or for the highest rank of a title.
+    #[test]
+    fn skills_of_players_do_what_the_wiki_says() {
+        let has = |name: &str, wanted: &[&str]| {
+            let text = deeds_of(name, 12);
+            for part in wanted {
+                assert!(text.contains(part), "{part} is not in {name}: {text}");
+            }
+        };
+        // Three arrows with 25% less damage each
+        has("Triple Shot", &["Thrice", "StrikePercent(-25)"]);
+        // 2 for each rank of Divine Favor
+        has("Seed of Life", &["Heal(24)"]);
+        // Both at once, more when drunk
+        has(
+            "Drunken Master",
+            &[
+                "[FasterMove(15), FasterAttack(15)]",
+                "[FasterMove(33), FasterAttack(33)]",
+            ],
+        );
+        has("Swirling Aura", &["[HealthPips(5.0), BlockShots(50)]"]);
+        has(
+            "Well of Ruin",
+            &["needs_corpse: true, without_corpse: Some(66)"],
+        );
+        has(
+            "Pain Inverter",
+            &["Percent(140), of: DamageDealt, most: Some(80)"],
+        );
+        has(
+            "Ebon Battle Standard of Wisdom",
+            &["HalfRecharge(Spells, 60)"],
+        );
+        has("Spirit to Flesh", &["aim: Spirit"]);
+        has("Revive Animal", &["aim: Own"]);
+        // Game type 4 is another ally
+        has("Imbue Health", &["aim: OtherAlly", "most: Some(300)"]);
+    }
+
+    /// Critical Agility stays 4 s, and one more for each rank of Critical Strikes, whatever the rank of its title is.
+    #[test]
+    fn a_number_can_go_by_another_attribute_than_the_skill() {
+        let id = gw_data::skills::by_name("Critical Agility")
+            .next()
+            .unwrap()
+            .0;
+        let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let found = world::skills_by_id(&home, &[id]).unwrap();
+        let ranks = |name: &str| if name == "Critical Strikes" { 12 } else { 10 };
+        let read = read(id, &found[0], ranks, range::exact::LONGBOW).unwrap();
+        let text = format!("{:?}", read.skill);
+        assert!(text.contains("lasts: 16s"), "{text}");
     }
 }

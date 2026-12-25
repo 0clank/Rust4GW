@@ -112,7 +112,7 @@ impl Reader<'_> {
                 self.does_when(To::Target, lasts, When::ShoutEnds, anew);
             }
             ("Symbols of Inspiration", "other") => {
-                self.gives_to(To::Own, lasts, Gives::EliteBy(FAST_CASTING));
+                self.gives_to(To::Own, lasts, Gives::GoesBy(Which::Elite, FAST_CASTING));
             }
             // It says so in the numbers of the game too
             ("Shadow Theft", "other") => {}

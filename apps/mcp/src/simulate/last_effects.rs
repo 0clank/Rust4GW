@@ -40,7 +40,7 @@ const fn off_hand_and_dual() -> [Which; 2] {
     [Which::Combo(2), Which::Combo(3)]
 }
 
-fn foes_around(range: f32, with_target: bool) -> To {
+pub fn foes_around(range: f32, with_target: bool) -> To {
     To::FoesAround {
         range,
         with_target,
@@ -48,7 +48,7 @@ fn foes_around(range: f32, with_target: bool) -> To {
     }
 }
 
-fn foes_near(range: f32) -> To {
+pub fn foes_near(range: f32) -> To {
     To::FoesNear { range, most: None }
 }
 
@@ -61,6 +61,7 @@ impl Reader<'_> {
     pub fn of_last(&mut self, effect: &Effect) -> Option<()> {
         let name = self.skill.name.trim_matches('"').to_owned();
         self.of_creatures(&name, effect)
+            .or_else(|| self.of_players(&name, effect))
             .or_else(|| self.of_changed_skills(effect))
             .or_else(|| self.last_always(&name, effect))
             .or_else(|| self.last_summoners(&name, effect))
@@ -343,7 +344,7 @@ impl Reader<'_> {
         Some(())
     }
 
-    fn of_its_spirit(&mut self, change: impl FnOnce(Spirit) -> Spirit) -> Option<()> {
+    pub fn of_its_spirit(&mut self, change: impl FnOnce(Spirit) -> Spirit) -> Option<()> {
         self.spirit = Some(change(self.spirit.take()?));
         Some(())
     }
@@ -559,7 +560,11 @@ impl Reader<'_> {
                 *stay = stay.clone().again_if(again_if);
             }
             ("Scourge Sacrifice", _) => {
-                self.gives_to(foes_around(ADJACENT, true), lasts, Gives::DoubleSacrifice);
+                self.gives_to(
+                    foes_around(ADJACENT, true),
+                    lasts,
+                    Gives::MoreSacrifice(100),
+                );
             }
             ("Signet of Sorrow", "recharge_skills") => {
                 let deed = Deed::new(Does::Recharge(Which::This, 100), To::Own);

@@ -229,7 +229,7 @@ impl Reader<'_> {
         Some(())
     }
 
-    fn numbers_of_game(&self) -> Option<&'static skills::SkillNumbers> {
+    pub fn numbers_of_game(&self) -> Option<&'static skills::SkillNumbers> {
         skills::numbers(SkillId(*self.skill.ids.first()?))
     }
 }
