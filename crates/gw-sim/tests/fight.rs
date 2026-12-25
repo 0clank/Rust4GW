@@ -287,6 +287,31 @@ fn heroes_interrupt_the_same_skill_at_the_same_time() {
     assert!(*last - *first > ms(400), "{delays:?}");
 }
 
+/// Seen in recordings: heroes begin to interrupt a skill at any moment of it. This takes them 2 of its 4 seconds, so they are too
+/// late for about half of them.
+#[test]
+fn heroes_can_notice_a_skill_too_late_to_interrupt_it() {
+    let stop = Deed::new(Does::Interrupt { only_spells: false }, To::Target);
+    let got_through = (0..20).filter(|seed| {
+        let interrupt = SimSkill::new(2, Effect::Nothing)
+            .range(1_000.0)
+            .activation(ms(2_000))
+            .recharge(LONG)
+            .does(SkillKind::Spell, Aim::Foe, [stop.clone()]);
+        let foe = caster(spell(1, fire(1)).activation(ms(4_000)).recharge(LONG));
+        let sim = Scenario::new(field().foe(foe))
+            .player(mage([]))
+            .hero(HeroId(1), mage([interrupt]))
+            .seed(*seed)
+            .start();
+        wait(&sim, 40_000);
+        let mut log = sim.log().into_iter();
+        log.any(|it| matches!(it.what, Happened::SkillUsed { skill, .. } if skill.0 == 1))
+    });
+    let got_through = got_through.count();
+    assert!((6..16).contains(&got_through), "{got_through}");
+}
+
 #[test]
 fn bleeding_takes_6_points_each_second_until_it_ends() {
     let bleeding = Stay::condition(Condition::Bleeding, ms(5_000));
@@ -713,6 +738,54 @@ fn walls_stop_the_attacks_of_spirits_too() {
     };
     assert!(hits(80.0) >= 2);
     assert_eq!(hits(100.0), 0);
+}
+
+/// How often a hero uses this on a minion that bleeds.
+fn uses_on_minion(helps: Does) -> usize {
+    let raise = SimSkill::new(1, Effect::Nothing).activation(ms(500)).does(
+        SkillKind::Spell,
+        Aim::Own,
+        [Deed::new(Does::Raise(minion()), To::Own)],
+    );
+    let help = SimSkill::new(2, Effect::Nothing)
+        .range(2_000.0)
+        .activation(ms(500))
+        .recharge(ms(1_000))
+        .does(SkillKind::Spell, Aim::Ally, [Deed::new(helps, To::Target)]);
+    let bleeds = Stay::condition(Condition::Bleeding, LONG);
+    let foe = Foe::at(1_300.0, 0.0)
+        .health(100_000)
+        .reach(500.0)
+        .notices(800.0)
+        .fighter(unarmed().energy(1_000).speed(0.0));
+    let spells = (3..23).map(|id| spell(id, Does::Leaves(bleeds.clone())).range(500.0));
+    let foe = spells.fold(foe, Foe::skill);
+    let map = field().foe(target(Fighter::new(20))).foe(foe);
+    let sim = Scenario::new(map)
+        .player(mage([raise]))
+        .hero(HeroId(1), mage([help]))
+        .start();
+    // Only the minion comes into the reach of the foe
+    let stay = Command::FlagParty(Some(Position::new(0.0, 0.0)));
+    Session::new(&sim, Control::new(), 1, |_| {})
+        .send(stay)
+        .unwrap();
+    kill(&sim, 0..1);
+    use_skill(&sim, 1);
+    wait(&sim, 1_000);
+    let minion = minions(&sim)[0].id;
+    wait(&sim, 25_000);
+    let log = sim.log().into_iter();
+    log.filter(|it| {
+        matches!(it.what, Happened::SkillUsed { skill: SkillId(2), target, .. } if target == minion)
+    })
+    .count()
+}
+
+#[test]
+fn heroes_take_conditions_off_minions_but_do_not_heal_them() {
+    assert!(uses_on_minion(Does::RemoveConditions) > 0);
+    assert_eq!(uses_on_minion(Does::Heal(50)), 0);
 }
 
 #[test]
@@ -1616,24 +1689,38 @@ fn consumables_and_skills_together_give_at_most_25_armor() {
     assert_eq!(hit(10, 24), [65.0]);
 }
 
-/// A spell takes 1 second and what comes after it 0.75. Then a foe waits up to 0.35 more.
-#[test]
-fn foes_wait_a_moment_between_two_skills() {
-    let foe = Foe::at(900.0, 0.0).health(100_000);
-    let fighter = unarmed().energy(1_000);
-    let skills = (1..=20).map(|id| spell(id, fire(1)).activation(ms(1_000)).recharge(LONG));
-    let foe = skills.fold(foe.fighter(fighter), Foe::skill);
-    let sim = Scenario::new(field().foe(foe))
-        .player(mage([]).health(100_000))
-        .start();
-    wait(&sim, 120_000);
+/// The times between two skills that follow each other directly. A spell takes 1 second and what comes after it 0.75.
+fn gaps_between_skills(sim: &Sim) -> Vec<u128> {
     let log = sim.log().into_iter();
     let used = log.filter(|it| matches!(it.what, Happened::SkillUsed { .. }));
     let at: Vec<Duration> = used.map(|it| it.at).collect();
     let gaps = at.windows(2).map(|two| (two[1] - two[0]).as_millis());
     // The others have an attack in between
-    let gaps: Vec<u128> = gaps.filter(|it| *it <= 2_150).collect();
-    assert!(gaps.len() >= 5, "{gaps:?}");
-    assert!(gaps.iter().all(|it| *it >= 1_750), "{gaps:?}");
-    assert!(gaps.iter().any(|it| *it >= 1_950), "{gaps:?}");
+    gaps.filter(|it| *it <= 2_150).collect()
+}
+
+fn twenty_spells() -> impl Iterator<Item = SimSkill> {
+    (1..=20).map(|id| spell(id, fire(1)).activation(ms(1_000)).recharge(LONG))
+}
+
+/// They wait up to 0.35 seconds more.
+#[test]
+fn foes_and_heroes_wait_a_moment_between_two_skills() {
+    let foe = || Foe::at(900.0, 0.0).health(100_000);
+    let fighter = unarmed().energy(1_000);
+    let caster = twenty_spells().fold(foe().fighter(fighter), Foe::skill);
+    let of_foe = Scenario::new(field().foe(caster))
+        .player(mage([]).health(100_000))
+        .start();
+    let of_hero = Scenario::new(field().foe(foe().fighter(unarmed())))
+        .player(mage([]).health(100_000))
+        .hero(HeroId(1), mage(twenty_spells()).energy(1_000))
+        .start();
+    for sim in [of_foe, of_hero] {
+        wait(&sim, 120_000);
+        let gaps = gaps_between_skills(&sim);
+        assert!(gaps.len() >= 5, "{gaps:?}");
+        assert!(gaps.iter().all(|it| *it >= 1_750), "{gaps:?}");
+        assert!(gaps.iter().any(|it| *it >= 1_950), "{gaps:?}");
+    }
 }

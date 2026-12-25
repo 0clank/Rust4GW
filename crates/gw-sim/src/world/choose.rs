@@ -5,7 +5,7 @@ use std::time::Duration;
 use gw_core::range;
 
 use super::World;
-use crate::fight::{Aim, Deed, Does, Gives, SkillKind, To, When};
+use crate::fight::{Aim, Deed, Does, Gives, OnlyIf, SkillKind, Staying, To, When};
 use crate::ms;
 use crate::scenario::SimSkill;
 use crate::unit::{Doing, Unit};
@@ -29,12 +29,6 @@ const HURT: f32 = 0.9;
 /// The usual health of all own minions below which a hero heals them. With Blood of the Master on three maps it was 65 to 78% in the
 /// middle, and very often just below 75%.
 const HURT_MINIONS: f32 = 0.75;
-/// The longest time until heroes react to a skill that can be interrupted. All of them do so at the same moment, and one of them for
-/// nothing: in recordings of seven maps 109 of 971 skills were interrupted by two heroes, nearly all within the same millisecond.
-/// They began after 0 to 0.9 s, about equally often.
-pub(super) const NOTICES_WITHIN: Duration = ms(900);
-/// Less than this of a skill is left: too late to interrupt it.
-const TOO_LATE: Duration = ms(300);
 /// The part of the energy below which it uses skills that only give energy.
 const LITTLE_ENERGY: f32 = 0.8;
 
@@ -289,6 +283,16 @@ impl World {
                 .map(|(index, _)| index)
         };
 
+        // In recordings of eight maps heroes used Spirit Light 437 times, and never on a minion. But they did so 78 of 606 times
+        // with Mend Body and Soul, which removes conditions, and 29 of 98 times with Remove Hex
+        let with_one = |wanted: fn(&Staying) -> bool| {
+            self.units.iter().position(|unit| {
+                let is_minion = unit.minion.is_some() && unit.is_hostile() == own.is_hostile();
+                let is_near = is_ally(unit) || is_minion && unit.distance_to(own) <= range::SPIRIT;
+                unit.is_up() && is_near && unit.staying.iter().any(wanted)
+            })
+        };
+
         if does(|does| matches!(does, Does::Revive { .. })) {
             let dead = |unit: &Unit| is_ally(unit) && unit.is_party() && unit.agent.is_dead();
             return Some((0, self.units.iter().position(dead)?));
@@ -299,21 +303,29 @@ impl World {
                 .map(|target| (1, target));
         }
         if skill.aim == Aim::Ally {
+            let has_spirit = self.units.iter().any(|unit| {
+                unit.spirit.is_some() && unit.is_up() && unit.is_hostile() == own.is_hostile()
+            });
             if does(|does| matches!(does, Does::Heal(_))) {
                 let needs_spirit = skill.deeds.iter().any(|deed| deed.to == To::NearestSpirit);
-                let has_spirit = self.units.iter().any(|unit| {
-                    unit.spirit.is_some() && unit.is_up() && unit.is_hostile() == own.is_hostile()
-                });
-                return hurt(false)
-                    .filter(|_| has_spirit || !needs_spirit)
-                    .map(|target| (2, target));
+                let hurt = hurt(false).filter(|_| has_spirit || !needs_spirit);
+                if let Some(target) = hurt {
+                    return Some((2, target));
+                }
+                if !does(|does| matches!(does, Does::RemoveConditions)) {
+                    return None;
+                }
+            }
+            let mut deeds = skill.deeds.iter();
+            let removes = deeds.find(|deed| matches!(deed.what, Does::RemoveConditions));
+            if let Some(deed) = removes {
+                let ill = with_one(|it| it.stay.condition.is_some());
+                return ill
+                    .filter(|_| has_spirit || deed.only_if != OnlyIf::SpiritNear)
+                    .map(|target| (3, target));
             }
             if does(|does| matches!(does, Does::RemoveHex)) {
-                let mut units = self.units.iter();
-                let hexed = units.position(|unit| {
-                    let mut staying = unit.staying.iter();
-                    unit.is_up() && is_ally(unit) && staying.any(|it| it.kind == SkillKind::Hex)
-                });
+                let hexed = with_one(|it| it.kind == SkillKind::Hex && it.stay.condition.is_none());
                 return hexed.map(|target| (3, target));
             }
         }
@@ -424,11 +436,10 @@ impl World {
             .deeds
             .iter()
             .any(|deed| matches!(deed.what, Does::Interrupt { only_spells: true }));
-        let time = own.activation_of(skill) + TOO_LATE;
         self.units.iter().position(|unit| {
             let Some(cast) = unit
                 .cast
-                .filter(|cast| cast.done_at > now + time && cast.noticed_at <= now)
+                .filter(|cast| cast.done_at > now && cast.noticed_at <= now)
             else {
                 return false;
             };

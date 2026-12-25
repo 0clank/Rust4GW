@@ -5,7 +5,6 @@ use std::time::Duration;
 
 use gw_core::{Agent, AgentId, FightMessage, Position, SkillId, Told, range};
 
-use super::choose::NOTICES_WITHIN;
 use super::items::PICK_UP_RANGE;
 use super::{Happened, TALK_RANGE, THINK, TICK, World};
 use crate::fight::Aim;
@@ -17,9 +16,10 @@ use crate::unit::{ATTACK_TIME, Cast, Doing, Role, Unit, Way};
 const FALL_TIME: Duration = ms(100);
 /// A foe that begins to fight brings those so close to it.
 const ALERTS: f32 = range::EARSHOT;
-/// Foes wait up to so long before they do something after a skill. In 957 cases of seven recordings the next skill began at once in
-/// 37%, about 0.25 s later in 43%, and up to 0.5 s later in 14%. That is 0.17 s on average.
-const PAUSE_OF_FOES: Duration = ms(350);
+/// Foes and heroes wait up to so long before they do something after a skill. In 957 cases of seven recordings the next skill of a foe
+/// began at once in 37%, about 0.25 s later in 43%, and up to 0.5 s later in 14%. That is 0.17 s on average. Heroes began theirs at
+/// once in 19 to 42% of about 7,800 cases in six recordings, and otherwise waited rather longer than foes.
+const PAUSE: Duration = ms(350);
 /// Dead foes are gone after this time.
 const CORPSE_TIME: Duration = ms(30_000);
 /// The party recovers when nobody has hit it for this long.
@@ -482,7 +482,7 @@ impl World {
     }
 
     pub(super) fn begin_cast(&mut self, index: usize, slot: usize, target: AgentId) {
-        let noticed_at = self.now + NOTICES_WITHIN.mul_f32(self.dice.roll());
+        let part = self.dice.roll();
         let halves = self.units[index].skills[slot].skill.halves.0;
         let is_half = self.happens(halves);
         let unit = &mut self.units[index];
@@ -502,7 +502,9 @@ impl World {
             slot,
             target,
             done_at: self.now + time,
-            noticed_at,
+            // When heroes notice it. In eight recordings they began to interrupt skills of 1, 1.5 and 2 seconds about
+            // equally often at every moment, up to the end
+            noticed_at: self.now + time.mul_f32(part),
         };
         let id = skill.id;
         unit.energy -= cost as f32;
@@ -534,12 +536,13 @@ impl World {
         let unit = &mut self.units[index];
         unit.stop_cast();
         let recharge = unit.recharge_of(cast.slot) / if is_half { 2 } else { 1 };
-        let is_foe = unit.is_foe();
+        // The player is quicker, and heroes wait like foes
+        let waits = !matches!(unit.role, Role::Player);
         let slot = &mut unit.skills[cast.slot];
         slot.ready_at = now + recharge;
         unit.free_at = now + slot.skill.data.aftercast;
-        if is_foe && slot.skill.data.aftercast > Duration::ZERO {
-            unit.free_at += PAUSE_OF_FOES.mul_f32(self.dice.roll());
+        if waits && slot.skill.data.aftercast > Duration::ZERO {
+            unit.free_at += PAUSE.mul_f32(self.dice.roll());
         }
         let mut used = slot.skill.clone();
         if let Some((percent, deeds)) = used.sometimes.take()
