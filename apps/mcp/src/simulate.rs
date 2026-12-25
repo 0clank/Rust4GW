@@ -133,6 +133,7 @@ const FIXED_RANKS: [&str; 8] = [
 
 /// No skill to use: whoever has it explodes when it dies.
 const SOUL_EXPLOSION: &str = "Afflicted Soul Explosion";
+const AFFLICTED: &str = "Afflicted";
 
 pub use coverage::report;
 
@@ -867,9 +868,7 @@ impl<'a> Loader<'a> {
         {
             fighter = fighter.shell(level.into());
         }
-        if let Some(foe) = &known
-            && foe.skills.iter().any(|it| it.name == SOUL_EXPLOSION)
-        {
+        if known.as_ref().is_some_and(explodes_at_death) {
             fighter = effects::explodes(fighter, level);
         }
         let used = stats.iter().flat_map(|it| it.skills.keys());
@@ -1221,6 +1220,12 @@ impl<'a> Loader<'a> {
     }
 }
 
+/// https://wiki.guildwars.com/wiki/Afflicted: all of them do, also those whose own page does not list the skill.
+fn explodes_at_death(foe: &world::KnownKind) -> bool {
+    foe.creature.as_deref() == Some(AFFLICTED)
+        || foe.skills.iter().any(|it| it.name == SOUL_EXPLOSION)
+}
+
 fn is_seldom(build: &SeenBuild, skill: &u32) -> bool {
     let used = build.used.get(skill).copied().unwrap_or(0);
     f64::from(used) * SELDOM < build.fight_seconds
@@ -1363,6 +1368,14 @@ mod tests {
         let (yeti, sensali) = (named("Mountain Yeti"), named("Sensali Claw"));
         let camps = loader.camps(MapId(196), &[yeti, sensali].into()).unwrap();
         assert!(camps[&yeti].fights.contains(&camps[&sensali].number));
+    }
+
+    #[test]
+    fn every_afflicted_explodes_at_death_even_if_its_page_does_not_list_it() {
+        let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let explodes = |name: &str| explodes_at_death(&world::known_foes(&home, name).unwrap()[0]);
+        assert!(explodes("Afflicted Ravager") && explodes("Afflicted Monk"));
+        assert!(!explodes("Sensali Claw"));
     }
 
     #[test]
