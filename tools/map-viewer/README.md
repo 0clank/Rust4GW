@@ -28,6 +28,10 @@ and the bosses with an elite skill:
 - A click on an NPC also shows what the wiki says about it: what a collector wants and gives, what merchants and crafters
   sell or make and what it costs, the skills of a trainer, and quests. Long lists open with a click. What traders have, with
   their prices, comes from recordings.
+- Each quest of an NPC opens with a click: whether it is a main quest, who can do it, what comes before and after it,
+  what to do, and the reward. All of it is from the wiki.
+- "Main quests" shows the main quests and missions of a campaign in their order, for the class one picks. Those whose
+  NPC was recorded have a button that shows where it stands.
 - A click on a mark shows what is known about it. A click anywhere else shows whether one can stand there.
 - "Copy" copies the position as the JSON bots write it, such as `[4950, -16310]`.
 - `#239` at the end of the address opens that map.

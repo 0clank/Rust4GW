@@ -71,8 +71,22 @@ h2 { font-size: 16px; }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; margin: 8px 0 12px; }
 #details h3, #details summary { margin: 16px 0 4px; font: 500 15px/1.3 "Zen Kaku Gothic New", sans-serif; }
 #details summary { margin-top: 12px; cursor: pointer; }
-#details small { display: block; font-size: 13px; color: var(--soft); }
-#details a { color: inherit; }
+#details small, #story small { display: block; font-size: 13px; color: var(--soft); }
+#details a, #story a { color: inherit; }
+#story-open { margin-top: 10px; }
+#story { flex: 1; min-height: 0; overflow: auto; }
+#story label { display: block; margin-bottom: 8px; font-weight: 500; }
+#story label select { font-size: 15px; padding: 5px 8px; }
+#story > p { margin: 4px 0 0; font-size: 14px; color: var(--soft); }
+#story h2 { margin: 18px 0 6px; }
+#story .quest .button { margin: 0 0 8px 14px; }
+#story + #details { border-top: 1px solid var(--line); }
+.quest { padding: 3px 0; border-top: 1px solid var(--line); font-size: 14px; }
+#details .quest summary, .quest summary { cursor: pointer; margin: 0; font-weight: 400; font-size: 14px; }
+.quest small { padding-left: 14px; }
+.quest dl { margin: 6px 0 4px 14px; font-size: 13px; }
+.quest dd div + div { margin-top: 3px; }
+#details .quest p, .quest p { margin: 0 0 6px 14px; font-size: 13px; }
 #details table { width: 100%; border-collapse: collapse; font-size: 14px; }
 #details td { padding: 3px 0; border-top: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
 #details td + td { padding-left: 10px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }

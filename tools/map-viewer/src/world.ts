@@ -49,10 +49,46 @@ export interface WikiNpc {
   /** What it does, such as `weaponsmith` */
   services: string[];
   wares: WikiWare[];
-  /** `gives` if one gets the quest from it */
-  quests: { name: string; gives: boolean }[];
+  quests: WikiQuest[];
   /** Address of its page */
   source: string;
+}
+
+export interface WikiQuest {
+  name: string;
+  /** One gets the quest from this NPC */
+  gives: boolean;
+  /** Such as `Primary quest`. Null if the wiki does not say it, or for a mission */
+  kind: string | null;
+  campaign: string | null;
+  repeatable: boolean;
+  /** One has to go without a party */
+  alone: boolean;
+  /** The game calls it difficult */
+  master: boolean;
+  /** What it takes besides the quests before it. Of several professions, one is enough */
+  needs: { kind: string; text: string }[];
+  before: string[];
+  after: string[];
+  steps: string[];
+  rewards: { what: string; amount: number; onlyIf: string | null }[];
+  /** Address of its page. Null for a mission */
+  source: string | null;
+}
+
+/** A main quest or mission of a campaign. They come in their order. */
+export interface MainQuest {
+  campaign: string;
+  chapter: string;
+  /** Only this class has it. Null if all have it */
+  profession: string | null;
+  /** True: only for those who began in this campaign. False: only for all others */
+  native: boolean | null;
+  /** When it is part of the way, if not always */
+  onlyIf: string | null;
+  quest: WikiQuest;
+  /** From whom one gets it. `map` is one where somebody has recorded them, and `npc` their number there */
+  givers: { name: string; map: number | null; npc: number | null }[];
 }
 
 export interface WikiWare {
@@ -222,6 +258,30 @@ export class World {
     }
     if (!db) throw new Error("A world.db is needed too.");
     return new World(db, ground);
+  }
+
+  /** The main quests of all campaigns. Empty for a database from before it had them. */
+  mainQuests(): MainQuest[] {
+    if (has(this.db, "wiki_main_quest") === 0) return [];
+    const rows = this.rows("SELECT * FROM wiki_main_quest ORDER BY campaign, place");
+    const about = wikiQuests(this.db, rows.map((r) => String(r.quest)));
+    const givers = Map.groupBy(
+      this.rows(
+        `SELECT q.quest, w.name, min(n.id) AS npc, n.map FROM wiki_npc_quest q JOIN wiki_npc w ON w.id = q.npc
+         LEFT JOIN npc_of_wiki o ON o.wiki_npc = w.id LEFT JOIN npc n ON n.id = o.npc
+         WHERE q.gives = 1 AND q.quest IN (SELECT quest FROM wiki_main_quest) GROUP BY q.quest, w.id ORDER BY w.name`,
+      ),
+      (r) => String(r.quest).toLowerCase(),
+    );
+    return rows.map((r) => ({
+      campaign: String(r.campaign),
+      chapter: String(r.chapter),
+      profession: text(r.profession),
+      native: r.is_native === null ? null : r.is_native === 1,
+      onlyIf: text(r.only_if),
+      quest: { ...about(String(r.quest)), gives: false },
+      givers: (givers.get(String(r.quest).toLowerCase()) ?? []).map((g) => ({ name: String(g.name), map: number(g.map), npc: number(g.npc) })),
+    }));
   }
 
   private rows(query: string, ...values: SqlValue[]): Row[] {
@@ -632,6 +692,7 @@ function wikiNpcs(db: Database): Map<number, WikiNpc> {
   const [services, wares, costs, quests] = [
     of("wiki_npc_service", "service"), of("wiki_npc_ware", "place"), of("wiki_npc_ware_cost", "place, item"), of("wiki_npc_quest", "quest"),
   ];
+  const about = wikiQuests(db, [...quests.values()].flatMap((all) => all.map((r) => String(r.quest))));
   const known = new Map(rowsOf(db, "SELECT id, source FROM wiki_npc WHERE id IN (SELECT wiki_npc FROM npc_of_wiki)").map((r) => {
     const id = Number(r.id);
     const taken = Map.groupBy(costs.get(id) ?? [], (cost) => Number(cost.place));
@@ -644,7 +705,7 @@ function wikiNpcs(db: Database): Map<number, WikiNpc> {
         gold: number(w.gold),
         costs: (taken.get(Number(w.place)) ?? []).map((cost) => ({ item: String(cost.item), amount: Number(cost.amount) })),
       })),
-      quests: (quests.get(id) ?? []).map((quest) => ({ name: String(quest.quest), gives: quest.gives === 1 })),
+      quests: (quests.get(id) ?? []).map((quest) => ({ ...about(String(quest.quest)), gives: quest.gives === 1 })),
       source: String(r.source),
     }];
   }));
@@ -652,6 +713,39 @@ function wikiNpcs(db: Database): Map<number, WikiNpc> {
     const wiki = known.get(Number(r.wiki_npc));
     return wiki ? [[Number(r.npc), wiki] as const] : [];
   }));
+}
+
+/** What the wiki says about these quests. */
+function wikiQuests(db: Database, names: string[]): (name: string) => Omit<WikiQuest, "gives"> {
+  const key = (name: SqlValue | undefined) => String(name).toLowerCase();
+  const wanted = new Set(names.map(key));
+  // A database from before it had them
+  const isKnown = has(db, "wiki_quest") === 1;
+  const of = (table: string, order: string, column = "quest") => Map.groupBy(
+    isKnown ? rowsOf(db, `SELECT * FROM ${table} ORDER BY ${order}`).filter((r) => wanted.has(key(r[column]))) : [],
+    (r) => key(r[column]),
+  );
+  const quests = of("wiki_quest", "name", "name");
+  const [needs, steps, rewards] = [of("wiki_quest_requirement", "place"), of("wiki_quest_step", "place"), of("wiki_quest_reward", "place")];
+  const [after, before] = [of("wiki_quest_next", "next"), of("wiki_quest_next", "quest", "next")];
+  return (name) => {
+    const [quest] = quests.get(key(name)) ?? [];
+    const all = (rows: Map<string, Row[]>) => rows.get(key(name)) ?? [];
+    return {
+      name,
+      kind: text(quest?.kind),
+      campaign: text(quest?.campaign),
+      repeatable: quest?.is_repeatable === 1,
+      alone: quest?.is_alone === 1,
+      master: quest?.is_master === 1,
+      needs: all(needs).map((r) => ({ kind: String(r.kind), text: String(r.needs) })),
+      before: all(before).map((r) => String(r.quest)),
+      after: all(after).map((r) => String(r.next)),
+      steps: all(steps).map((r) => String(r.step)),
+      rewards: all(rewards).map((r) => ({ what: String(r.reward), amount: Number(r.amount), onlyIf: text(r.only_if) })),
+      source: text(quest?.source),
+    };
+  };
 }
 
 /** How many of the tables a database has. */

@@ -60,9 +60,17 @@ pub(super) fn tell(db: &Connection, id: i64) -> Sql<String> {
     let sql = "SELECT name || coalesce(' (' || only_if || ')', '') FROM wiki_npc_location \
                JOIN location ON location.id = location WHERE npc = ? ORDER BY name";
     say("on the maps", all(db, sql, [id], first)?, ", ");
-    let sql = "SELECT quest FROM wiki_npc_quest WHERE npc = ? AND gives = ? ORDER BY quest";
-    say("gives the quests", all(db, sql, (id, 1), first)?, ", ");
-    say("is part of the quests", all(db, sql, (id, 0), first)?, ", ");
+    // With one line for each quest it gives, because who can do it and what comes next matters there
+    let given: Vec<String> = all(
+        db,
+        "SELECT quest FROM wiki_npc_quest WHERE npc = ? AND gives = 1 ORDER BY quest",
+        [id],
+        first,
+    )?;
+    let given: Sql<Vec<String>> = given.iter().map(|name| quest(db, name)).collect();
+    say("gives the quests", given?, "\n       ");
+    let sql = "SELECT quest FROM wiki_npc_quest WHERE npc = ? AND gives = 0 ORDER BY quest";
+    say("is part of the quests", all(db, sql, [id], first)?, ", ");
     let sql = "SELECT name FROM wiki_npc_ware WHERE npc = ? AND kind = 'skill' ORDER BY place";
     say("teaches", all(db, sql, [id], first)?, ", ");
     let sql = "SELECT name || coalesce(' [' || details || ']', '') || coalesce(' for ' || nullif(concat_ws(', ', \
@@ -74,6 +82,40 @@ pub(super) fn tell(db: &Connection, id: i64) -> Sql<String> {
     let sql = "SELECT source FROM wiki_npc WHERE id = ?";
     say("source", all(db, sql, [id], first)?, "");
     Ok(out)
+}
+
+/// A quest in one line: whether it is a main quest, what it takes, what comes before and after it, and the reward.
+fn quest(db: &Connection, name: &str) -> Sql<String> {
+    let mut parts = all(
+        db,
+        "SELECT concat_ws(', ', CASE kind WHEN 'Primary quest' THEN 'main quest' WHEN 'Secondary quest' THEN 'side quest' ELSE lower(kind) END, \
+             CASE is_master WHEN 1 THEN 'difficult' END, CASE is_repeatable WHEN 1 THEN 'repeatable' END, \
+             CASE is_alone WHEN 1 THEN 'without a party' END) FROM wiki_quest WHERE name = ?",
+        [name],
+        first,
+    )?;
+    let mut say = |what: &str, all: Vec<String>, between: &str| {
+        if !all.is_empty() {
+            parts.push(format!("{what} {}", all.join(between)));
+        }
+    };
+    // Of several professions one is enough
+    let sql = "SELECT group_concat(needs, ' or ') FROM wiki_quest_requirement WHERE quest = ? AND kind = 'profession' HAVING count(*) > 0 \
+               UNION ALL SELECT needs FROM (SELECT needs FROM wiki_quest_requirement WHERE quest = ? AND kind <> 'profession' ORDER BY place)";
+    say("needs", all(db, sql, [name, name], first)?, ", ");
+    let sql = "SELECT quest FROM wiki_quest_next WHERE next = ? ORDER BY quest";
+    say("after", all(db, sql, [name], first)?, ", ");
+    let sql = "SELECT next FROM wiki_quest_next WHERE quest = ? ORDER BY next";
+    say("then", all(db, sql, [name], first)?, ", ");
+    let sql = "SELECT iif(amount = 1, '', amount || ' ') || reward || coalesce(' (' || only_if || ')', '') \
+               FROM wiki_quest_reward WHERE quest = ? ORDER BY place";
+    say("reward", all(db, sql, [name], first)?, ", ");
+    parts.retain(|part| !part.is_empty());
+    Ok(if parts.is_empty() {
+        name.to_owned()
+    } else {
+        format!("{name} [{}]", parts.join("; "))
+    })
 }
 
 fn first(row: &Row<'_>) -> Sql<String> {

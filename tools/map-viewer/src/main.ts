@@ -6,6 +6,8 @@ import { inMap, isIn, type Area } from "./continent";
 import { planesAt } from "./ground";
 import { areaAt } from "./picture";
 import { COLORS, areaName, groupName, View, type Layer, type Place } from "./view";
+import { questsOf, type Told } from "./quests";
+import { CAMPAIGNS, CLASSES, canBegin, wayOf } from "./story";
 import { waresOf, type List } from "./wares";
 import { World, type Foe, type GameMap, type Group, type Point } from "./world";
 
@@ -55,6 +57,7 @@ async function open(read: () => Promise<ArrayBuffer[]>) {
     };
     const single = (hasGround: boolean) =>
       maps.filter((m) => m.hasGround === hasGround).map((m): [string, string] => [`${m.name} (${m.id})`, String(m.id)]);
+    get("story-open").hidden = world.mainQuests().length === 0;
     choice.replaceChildren(...[
       group("Whole continents", world.continents().map(({ name, key }) => [name, key])),
       group("With ground", single(true)),
@@ -343,7 +346,10 @@ function choose(place: Place | undefined) {
       copy.textContent = `Could not copy ${position}`;
     }
   });
-  const wares = place.kind === "npc" ? [...waresOf(place.at).map(listOf), ...(place.at.wiki ? [pageOf(place.at.wiki.source)] : [])] : [];
+  const wares = place.kind === "npc" ? [
+    ...waresOf(place.at).map(listOf),
+    ...(place.at.wiki ? [...questList(questsOf(place.at.wiki.quests)), pageOf(place.at.wiki.source)] : []),
+  ] : [];
   const title = place.kind === "point" && area ? areaName(area) : titleOf(place);
   const isOutside = place.kind === "area" || (!area && (map?.areas.length ?? 0) > 0);
   details.replaceChildren(element("h2", title), facts, ...(isOutside ? [] : [copy]), ...wares, ...(area ? opens(area) : []));
@@ -371,6 +377,109 @@ function listOf({ title, rows, note }: List): HTMLElement {
   list.append(element("summary", rows.length > 1 ? `${title} (${rows.length})` : title), table, ...(note ? [element("p", note)] : []));
   return list;
 }
+
+/** Each quest opens with a click of its own. */
+function questList(quests: Told[]): HTMLElement[] {
+  if (quests.length === 0) return [];
+  const list = element("details") as HTMLDetailsElement;
+  list.open = quests.length <= SHORT;
+  list.append(element("summary", quests.length > 1 ? `Quests (${quests.length})` : "Quest"), ...quests.map((quest) => questRow(quest)));
+  return [list];
+}
+
+/** `more` comes after what the wiki says about it. */
+function questRow(quest: Told, more: HTMLElement[] = []): HTMLElement {
+  const parts = [element("span", quest.name), ...(quest.short ? [element("small", quest.short)] : [])];
+  if (quest.facts.length === 0 && more.length === 0) {
+    const line = element("div", "", "quest");
+    line.append(...parts);
+    return line;
+  }
+  const one = element("details", "", "quest");
+  const summary = element("summary");
+  summary.append(...parts);
+  const facts = element("dl");
+  for (const { title, rows } of quest.facts) {
+    const all = element("dd");
+    all.append(...rows.map((row) => element("div", row)));
+    facts.append(element("dt", title), all);
+  }
+  one.append(summary, facts, ...more, ...(quest.source ? [pageOf(quest.source)] : []));
+  return one;
+}
+
+// The main quests
+
+const story = { campaign: CAMPAIGNS[0]!, profession: CLASSES[0]!, began: true };
+
+const upper = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
+
+/** Takes the place of what is on the map while it is open. */
+function openStory(isOpen: boolean) {
+  get("story").hidden = !isOpen;
+  get("layers").hidden = isOpen;
+  get("places").hidden = isOpen;
+  const button = get("story-open");
+  button.setAttribute("aria-expanded", String(isOpen));
+  button.textContent = isOpen ? "Back to the map's places" : "Main quests";
+  if (!isOpen) return;
+  choose(undefined);
+  tellStory();
+}
+
+function tellStory() {
+  const pick = (label: string, options: string[], now: string, change: (value: string) => void) => {
+    const select = document.createElement("select");
+    select.append(...options.map((option) => new Option(upper(option), option, false, option === now)));
+    select.addEventListener("change", () => {
+      change(select.value);
+      tellStory();
+    });
+    const all = element("label", label);
+    all.append(select);
+    return all;
+  };
+  const { campaign, profession } = story;
+  const isBeginner = canBegin(campaign, profession);
+  const began = isBeginner && story.began;
+  const chapters = wayOf(world?.mainQuests() ?? [], campaign, profession, began);
+  const count = chapters.reduce((sum, { quests }) => sum + quests.length, 0);
+  let number = 0;
+  get("story").replaceChildren(
+    pick("Class", CLASSES, profession, (value) => { story.profession = value; }),
+    pick("Campaign", CAMPAIGNS, campaign, (value) => { story.campaign = value; }),
+    ...(isBeginner ? [pick("Began in", ["this campaign", "another campaign"], began ? "this campaign" : "another campaign", (value) => { story.began = value === "this campaign"; })] : []),
+    element("p", `${count} main quests and missions, in their order.${isBeginner || campaign === "Eye of the North" ? "" : ` A ${profession} comes here from another campaign.`}`),
+    ...chapters.flatMap(({ chapter, quests }) => [
+      element("h2", chapter),
+      ...quests.map(({ quest, onlyIf, givers }) => {
+        const [told] = questsOf([quest]);
+        // That they are main quests is clear here
+        const kind = quest.kind === "Mission" ? "Mission" : "";
+        const short = [kind, onlyIf].filter(Boolean).join(", ");
+        const who = givers.map(({ name, map, npc }) => {
+          if (map === null || npc === null) return element("p", `From ${name}`);
+          const button = element("button", `Show ${name}`, "button") as HTMLButtonElement;
+          button.type = "button";
+          button.addEventListener("click", () => void showNpc(map, npc));
+          return button;
+        });
+        return questRow({ ...told!, name: `${++number}. ${quest.name}`, short }, who);
+      }),
+    ]),
+  );
+}
+
+/** Opens the map where the NPC was recorded. The list stays open. */
+async function showNpc(id: number, npc: number) {
+  await show(String(id));
+  const at = map?.id === id ? map.npcs.find((one) => one.id === npc) : undefined;
+  if (!at) return;
+  view.goTo(at);
+  choose({ kind: "npc", at });
+}
+
+get("story-open").addEventListener("click", () => openStory(get("story").hidden !== false));
 
 function pageOf(source: string): HTMLElement {
   const link = element("a", "Its page in the wiki") as HTMLAnchorElement;
