@@ -75,9 +75,8 @@ test("recorded wares that the wiki does not have are not lost, and the others ar
   ]);
 });
 
-test("a shop that nobody knows says so, and quests are shown", () => {
-  const wiki = page([], { services: ["weaponsmith"], quests: [{ name: "The Search", gives: true }, { name: "The Find", gives: false }] });
-  const [wares, quests] = waresOf({ shop: null, wares: [], wiki });
+test("a shop that nobody knows says so", () => {
+  const wiki = page([], { services: ["weaponsmith"] });
+  const [wares] = waresOf({ shop: null, wares: [], wiki });
   expect(wares!.note).toMatch(/Not recorded/);
-  expect(quests!.rows).toEqual([{ name: "The Search", price: "starts here" }, { name: "The Find", price: "" }]);
 });

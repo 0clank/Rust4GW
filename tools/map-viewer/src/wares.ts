@@ -36,20 +36,17 @@ function priceOf({ price, pieces }: Ware): string {
   return `${least}${least === most ? "" : ` to ${most}`} gold${pieces > 1 ? ` for ${pieces}` : ""}`;
 }
 
-const TRADES = /merchant|collector|crafter|weaponsmith|armorer|artisan|trader|trainer/i;
+const TRADES = /merchant|collector|crafter|weaponsmith|armorer|artisan|trader|skill trainer/i;
 
 /** Empty if one gets nothing from the NPC. */
 export function waresOf(npc: Pick<Npc, "shop" | "wares" | "wiki">): List[] {
   const seen = recorded(npc);
   const { wiki } = npc;
   if (!wiki) return seen;
-  const quests: List[] = wiki.quests.length > 0
-    ? [{ title: "Quests", note: "", rows: wiki.quests.map(({ name, gives }) => ({ name, price: gives ? "starts here" : "" })) }]
-    : [];
   // The wiki has no prices of traders, because they change
   if (npc.shop === "trader" || wiki.wares.length === 0) {
     const isUnknown = seen.length === 0 && wiki.services.some((service) => TRADES.test(service));
-    return [...seen, ...(isUnknown ? [{ title: "Wares", rows: [], note: "Not recorded, and its page in the wiki does not list them." }] : []), ...quests];
+    return [...seen, ...(isUnknown ? [{ title: "Wares", rows: [], note: "Not recorded, and its page in the wiki does not list them." }] : [])];
   }
   // The dye is a "Vial of Dye" in the game, and a "Vial of Dye (Gray)" in the wiki
   const names = wiki.wares.flatMap(({ name, costs }) => [name, ...costs.map(({ item }) => item)]).map((name) => name.toLowerCase());
@@ -57,7 +54,6 @@ export function waresOf(npc: Pick<Npc, "shop" | "wares" | "wiki">): List[] {
   return [
     ...fromWiki(wiki),
     ...(others.length > 0 ? [{ title: "Also in its shop", note: "Recorded, but not in the wiki.", rows: others.map(rowOf) }] : []),
-    ...quests,
   ];
 }
 
