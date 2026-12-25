@@ -6,8 +6,8 @@ use gw_core::{AgentId, Profession, SkillId, range};
 
 use super::{THINK, World};
 use crate::fight::{
-    Aim, Condition, DamageKind, Deed, Does, Gives, Immune, OnlyIf, Per, SkillKind, Stay, Staying,
-    To, When, ZoneFor,
+    Against, Aim, Condition, DamageKind, Deed, Does, Gives, Immune, OnlyIf, Per, SkillKind, Stay,
+    Staying, To, When, ZoneFor,
 };
 use crate::ms;
 use crate::scenario::SimSkill;
@@ -758,8 +758,12 @@ impl World {
                 .min_by_key(|(_, unit)| !unit.can_revive());
             return Some((0, dead?.0));
         }
+        // Teinai's Wind only interrupts those who burn, and does something to everybody else too
+        let of_the_ill = |of: &Against| matches!(of, Against::Condition(_) | Against::AnyCondition);
         let interrupts = |deed: &Deed| {
-            deed.only_if == OnlyIf::Always && matches!(deed.what, Does::Interrupt { .. })
+            deed.only_if == OnlyIf::Always
+                && matches!(deed.what, Does::Interrupt { .. })
+                && !deed.against.iter().any(of_the_ill)
         };
         // Foes do not keep those for it that leave a condition too: Broad Head Arrow was their second skill in 20% of the cases
         let leaves = |deed: &Deed| match &deed.what {

@@ -298,3 +298,24 @@ fn foes_who_fight_from_afar_do_not_begin_by_running_up_to_touch_somebody() {
     assert_eq!(part(1_200.0), 0);
     assert!(part(740.0) > 5, "{}", part(740.0));
 }
+
+/// https://wiki.guildwars.com/wiki/Teinai%27s_Wind hurts everybody and interrupts those who burn. Recorded foes used it 48 times on one
+/// map, and simulated ones never did, because they waited for somebody to interrupt.
+#[test]
+fn what_only_interrupts_those_who_suffer_does_not_wait_for_a_skill_to_interrupt() {
+    let uses = |against: Option<Against>| {
+        let hurts = Deed::new(Does::Damage(1, None), To::Target);
+        let stops = Deed::new(Does::Interrupt { only_spells: false }, To::Target);
+        let wind = skill(
+            5,
+            SkillKind::Spell,
+            Aim::Foe,
+            [hurts, stops.against(against)],
+        );
+        let sim = start([foe([wind])], player([]), 1);
+        wait(&sim, 30_000);
+        used(&sim).len()
+    };
+    assert_eq!(uses(None), 0);
+    assert!(uses(Some(Against::Condition(Condition::Burning))) > 1);
+}
