@@ -81,7 +81,7 @@ pub(crate) fn enemies<'a>(agents: &'a [Agent], me: &Agent, leash: Option<Leash>)
         agent.kind == AgentKind::Living
             && agent.is_enemy()
             && is_within(leash, agent)
-            && agent.distance_to(me) <= range::COMPASS
+            && agent.distance_to(me) <= range::exact::PARTY
     };
     let mut enemies: Vec<_> = agents.iter().filter(is_one).collect();
     enemies.sort_by(|a, b| a.distance_to(me).total_cmp(&b.distance_to(me)));

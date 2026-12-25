@@ -98,7 +98,7 @@ join. An order to a hero that is not there does nothing, its skills are never re
 | `check_stop()` | Only raises `Stopped` if the user has pressed stop |
 | `step(number, total, name)` | Shows how far the run is |
 | `debug(text)`, `info(text)`, `warn(text)`, `error(text)` | Write to the log |
-| `ADJACENT` 156, `NEARBY` 240, `AREA` 312, `EARSHOT` 1000, `SPELLCAST` 1085, `LONGBOW` 1250, `SPIRIT` 2500, `COMPASS` 5000 | Distances |
+| `ADJACENT` 156, `NEARBY` 240, `AREA` 312, `EARSHOT` 1000, `SPELLCAST` 1085, `LONGBOW` 1250, `SPIRIT` 2500, `COMPASS` 5000 | Distances of the original. Skills and fights go by those of the wiki, which are a little longer |
 | `Position(x, y)` | `x`, `y`, `distance_to(point)`, `towards(angle, distance)` |
 
 | `gw.move` | |

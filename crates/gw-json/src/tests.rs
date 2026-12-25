@@ -137,7 +137,7 @@ fn reads_the_example_with_every_field() {
     };
     assert_eq!(actions.len(), 22);
     let leftovers = &actions[4];
-    assert_eq!(leftovers.fight.range, 2500.0);
+    assert_eq!(leftovers.fight.range, 2512.0);
     assert!(leftovers.fight.chase && !leftovers.fight.chests);
     // Here `loot` is an item, not whether to pick up items
     assert!(matches!(
@@ -241,7 +241,7 @@ fn an_action_changes_the_defaults_of_the_file_and_those_change_the_ones_of_the_f
     let bot = read_bot(&bot(r#""fight": {"chase": true, "range": "earshot"},
         "actions": [{"do": "clear", "at": [0, 0], "range": 700, "loot": false}, {"do": "resign"}]"#));
     let file = Fight {
-        range: 1000.0,
+        range: 1012.0,
         timeout: Duration::from_secs(300),
         chase: true,
         call_target: true,

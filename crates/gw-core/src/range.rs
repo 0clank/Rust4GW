@@ -1,4 +1,6 @@
-//! Distances that matter in the game.
+//! Distances that matter in the game. Those in [`exact`] are from the wiki, and fights, skills and the simulation go by them. The
+//! others are those of the original. Walking still goes by them, and so do the bots in Python, whose waits and pulls were made
+//! with them.
 // Utils.au3: the RANGE constants at the top
 
 pub const ADJACENT: f32 = 156.0;
@@ -6,9 +8,6 @@ pub const NEARBY: f32 = 240.0;
 pub const AREA: f32 = 312.0;
 pub const EARSHOT: f32 = 1000.0;
 pub const SPELLCAST: f32 = 1085.0;
-/// How far spells really reach, and the attacks of spirits. In eight recorded vanquishes, 46% of the spells of the player on foes
-/// began further away than [`SPELLCAST`], and next to none beyond 1250. The number of the original stays for what was ported.
-pub const SPELL_REACH: f32 = 1240.0;
 pub const LONGBOW: f32 = 1250.0;
 pub const SPIRIT: f32 = 2500.0;
 pub const COMPASS: f32 = 5000.0;
@@ -23,19 +22,19 @@ pub const WIDE_PLAYER_AGGRO: f32 = EARSHOT * 1.5;
 /// Range by its name in the bot files.
 pub fn by_name(name: &str) -> Option<f32> {
     Some(match name {
-        "adjacent" => ADJACENT,
-        "nearby" => NEARBY,
-        "area" => AREA,
-        "earshot" => EARSHOT,
-        "spellcast" => SPELLCAST,
-        "longbow" => LONGBOW,
-        "spirit" => SPIRIT,
-        "compass" => COMPASS,
+        "adjacent" => exact::ADJACENT,
+        "nearby" => exact::NEARBY,
+        "area" => exact::AREA,
+        "earshot" => exact::EARSHOT,
+        "spellcast" => exact::SPELL,
+        "longbow" => exact::LONGBOW,
+        "spirit" => exact::SPIRIT,
+        "compass" => exact::PARTY,
         _ => return None,
     })
 }
 
-/// The distances of the game itself, for the simulation. The ones above are those of the original, and the bot goes by them.
+/// The distances of the game itself.
 // https://wiki.guildwars.com/wiki/Range and https://wiki.guildwars.com/wiki/Area_of_effect
 pub mod exact {
     /// Of melee attacks and touch skills.

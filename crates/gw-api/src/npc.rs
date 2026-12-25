@@ -44,7 +44,7 @@ pub fn find_npcs(session: &Session, filter: &NpcFilter) -> Result<Vec<Agent>> {
 /// How far from its point an NPC may be.
 fn find_range(filter: &NpcFilter) -> f32 {
     match filter.model {
-        Some(_) => range::COMPASS,
+        Some(_) => range::exact::PARTY,
         None => FIND_RANGE,
     }
 }

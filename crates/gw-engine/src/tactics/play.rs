@@ -308,7 +308,7 @@ impl Fighter<'_> {
         let used = self.use_place(place, target)?;
         let now = watch.session.now();
         if is_calling && used == Used::Done {
-            let reach = place.rule.spirit_reach.unwrap_or(range::SPELL_REACH);
+            let reach = place.rule.spirit_reach.unwrap_or(range::exact::SPELL);
             (self.memory.spirits).called(place.skill.id, reach, &view.me, &view.agents, now);
         }
         match used {
@@ -357,8 +357,8 @@ impl Fighter<'_> {
         let me = watch.me()?;
         let ping = session.ping().unwrap_or_default();
         let reach = match place.rule.kind.is_attack() {
-            true => range::ADJACENT,
-            false => place.rule.range.unwrap_or(range::SPELL_REACH),
+            true => range::exact::TOUCH,
+            false => place.rule.range.unwrap_or(range::exact::SPELL),
         };
         let away = (target.distance_to(&me) - reach).max(0.0);
         let walk = Duration::from_secs_f32(away / WALKING_SPEED).min(LONGEST_WALK);

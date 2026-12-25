@@ -491,7 +491,7 @@ impl Looter {
             session.warn("The chest did not open, leaving it");
         }
         let place = Place {
-            range: range::COMPASS,
+            range: range::exact::PARTY,
             ..*place
         };
         self.pick_up(watch, &place)
@@ -615,7 +615,7 @@ pub(crate) fn visit_chest(
         }
         // It may already be open: then the fight has picked up what fell out within its range
         if looter.failures.get(&chest.id) == Some(&MOST_FAILURES) {
-            looter.pick_up(watch, &Place::calm(range::COMPASS))?;
+            looter.pick_up(watch, &Place::calm(range::exact::PARTY))?;
             break;
         }
     }
