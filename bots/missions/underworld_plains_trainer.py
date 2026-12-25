@@ -140,6 +140,8 @@ def play_in_underworld(with_scroll):
 
 def clear_chamber():
     go_to_lost_soul(until=keep_up_in_fight)
+    # Nothing is renewed while they talk
+    keep_up()
     take_quest("CLEAR_THE_CHAMBER", LOST_SOUL)
     for point in AFTER_QUEST:
         if gw.quests.has_reward("CLEAR_THE_CHAMBER"):
