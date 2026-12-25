@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use rusqlite::{Connection, Params};
 
 use super::db::{Sql, all, one, put};
-use super::{Counts, Kind, KnownKind, KnownSkill, Numbers, Used};
+use super::{Counts, Kind, KnownKind, KnownSkill, Numbers, Used, items};
 
 /// Those of the wiki for which `which` is true, a condition with the values.
 pub(super) fn known(db: &Connection, which: &str, values: impl Params) -> Sql<Vec<KnownKind>> {
@@ -119,6 +119,7 @@ pub(super) fn seen(db: &Connection, which: &str, values: impl Params) -> Sql<Vec
                 Ok((row.get(0)?, used))
             })?;
             numbers.skills = skills.into_iter().collect();
+            numbers.holds = items::read(db, id)?;
             kind.stats.push(numbers);
         }
     }
@@ -169,6 +170,7 @@ pub(super) fn write_seen(db: &Connection, kind: &Kind) -> Sql<()> {
             let sql = "INSERT INTO seen_skill (stats, game_skill, times, again_after) VALUES (?, ?, ?, ?)";
             put(db, sql, (id, skill, used.times, used.again_after))?;
         }
+        items::write(db, id, &numbers.holds)?;
     }
     Ok(())
 }

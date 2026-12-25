@@ -31,6 +31,7 @@ mod gears;
 mod ground_effects;
 mod groups;
 mod habits;
+mod items;
 mod maps;
 mod npcs;
 mod party;
@@ -45,6 +46,7 @@ pub use facts::{Question, facts};
 pub use ground_effects::{GroundDoes, GroundEffect, GroundPlace};
 pub use groups::{Group, GroupKind};
 pub use habits::{Habits, Rivals, Whom, habits, rivals};
+pub use items::{Held, Holdings};
 use npcs::{Met, Npcs};
 pub use npcs::{Npc, NpcsOfMap, Offer, Page, Ware};
 pub use party::{Consumable, GivenByUpgrade, SeenBuild, Upgrade, WeaponNumbers};
@@ -175,6 +177,8 @@ pub struct Numbers {
     pub critical_damage: Counts,
     /// By ID.
     pub skills: BTreeMap<u32, Used>,
+    /// Recordings from before 2026-12-25 do not have it.
+    pub holds: Holdings,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -1250,6 +1254,9 @@ impl Numbers {
                 *old.entry(value).or_default() += count;
             }
         }
+        for (items, count) in new.holds {
+            *self.holds.entry(items).or_default() += count;
+        }
         for (skill, new) in new.skills {
             let old = self.skills.entry(skill).or_default();
             old.name = old.name.take().or(new.name);
@@ -1468,6 +1475,16 @@ impl Stay {
                 }
             }
             What::Stats { agent, stats } => self.hears_stats(agent, stats),
+            What::FoeHolds { agent, items, .. } => {
+                if let Some(foe) = self.in_sight.get_mut(&agent)
+                    && foe.counted.insert("holds".into())
+                {
+                    let kind = foe.kind;
+                    let mut items: Vec<_> = items.into_iter().map(Held::from).collect();
+                    items.sort_unstable();
+                    *self.numbers(kind).holds.entry(items).or_default() += 1;
+                }
+            }
             What::Hit {
                 agent,
                 by,

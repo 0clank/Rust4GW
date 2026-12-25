@@ -1691,7 +1691,7 @@ fn heights_are_kept_when_an_older_file_has_none() {
     write(400, "");
     home.add(1, ARRIVED);
     let db = rusqlite::Connection::open(home.0.join("world/world.db")).unwrap();
-    db.execute_batch("DROP VIEW foe_equipment; DROP TABLE weapon_code; DROP TABLE weapon_drop; DROP TABLE weapon_drop_rarity; DROP TABLE npc_prey; DROP TABLE foe_reach; DROP TABLE foe_weapon; DROP VIEW npc_quest; DROP VIEW wiki_quest_class; DROP VIEW npc_is; DROP VIEW wiki_npc_is; DROP TABLE npc_kind_word; DROP TABLE npc_kind; DROP TABLE npc_way; ALTER TABLE npc DROP COLUMN patrol_speed; DROP TABLE wiki_main_quest; DROP TABLE wiki_quest_reward; DROP TABLE wiki_quest_step; DROP TABLE wiki_quest_next; DROP TABLE wiki_quest_requirement; DROP TABLE wiki_quest; DROP TABLE wiki_npc_skill; DROP TABLE wiki_npc_rank; DROP TABLE ally_must_live; ALTER TABLE npc DROP COLUMN goes_along; DROP TABLE running_foe; DROP TABLE seen_armor; DROP TABLE foe_armor_level; DROP VIEW ground_effect_missing; DROP TABLE ground_effect_area; DROP TABLE ground_effect_place; DROP TABLE ground_effect_does; DROP TABLE ground_effect; DROP TABLE shrine; DROP TABLE foe_rival; DROP TABLE foe_habit; DROP VIEW npc_of_wiki; DROP VIEW location_key; DROP TABLE wiki_npc_quest; DROP TABLE wiki_npc_ware_cost; DROP TABLE wiki_npc_ware; DROP TABLE wiki_npc_location; DROP TABLE wiki_npc_service; DROP TABLE wiki_npc; DROP TABLE seen_build_skill; DROP TABLE seen_build_rank; DROP TABLE seen_build_value; DROP TABLE seen_build; DROP TABLE seen_party_speed; DROP TABLE seen_party_effect; DROP TABLE seen_spirit; DROP TABLE party_visit; DROP TABLE foe_rank; DROP TABLE consumable_effect; DROP TABLE consumable; DELETE FROM measure WHERE name IN ('energy', 'from_player'); DELETE FROM rule WHERE name IN ('move_speed', 'fastest_move_percent'); DROP TABLE foe_guess; ALTER TABLE seen_foe DROP COLUMN is_guess; DROP VIEW late_foe; ALTER TABLE spawn DROP COLUMN wave; ALTER TABLE spawn DROP COLUMN player_x; ALTER TABLE spawn DROP COLUMN player_y; DROP VIEW animal_on_map; DROP TABLE seen_animal; DROP TABLE animal_visit; DROP TABLE area_animal; DROP TABLE animal; DROP TABLE ground_height; DROP TABLE door; DROP VIEW ware_exactly; DROP TABLE dye; ALTER TABLE upgrade DROP COLUMN digits; DROP TABLE boss_spawn_when; DROP TABLE boss_spawn_point; DROP TABLE boss_spawn; DROP TABLE boss; CREATE TABLE boss_place (id INTEGER); PRAGMA user_version = 2")
+    db.execute_batch("DROP VIEW foe_item; DROP TABLE seen_holding_item; DROP TABLE seen_holding; DROP TABLE seen_item_upgrade; DROP TABLE seen_item; DROP VIEW foe_equipment; DROP TABLE weapon_code; DROP TABLE weapon_drop; DROP TABLE weapon_drop_rarity; DROP TABLE npc_prey; DROP TABLE foe_reach; DROP TABLE foe_weapon; DROP VIEW npc_quest; DROP VIEW wiki_quest_class; DROP VIEW npc_is; DROP VIEW wiki_npc_is; DROP TABLE npc_kind_word; DROP TABLE npc_kind; DROP TABLE npc_way; ALTER TABLE npc DROP COLUMN patrol_speed; DROP TABLE wiki_main_quest; DROP TABLE wiki_quest_reward; DROP TABLE wiki_quest_step; DROP TABLE wiki_quest_next; DROP TABLE wiki_quest_requirement; DROP TABLE wiki_quest; DROP TABLE wiki_npc_skill; DROP TABLE wiki_npc_rank; DROP TABLE ally_must_live; ALTER TABLE npc DROP COLUMN goes_along; DROP TABLE running_foe; DROP TABLE seen_armor; DROP TABLE foe_armor_level; DROP VIEW ground_effect_missing; DROP TABLE ground_effect_area; DROP TABLE ground_effect_place; DROP TABLE ground_effect_does; DROP TABLE ground_effect; DROP TABLE shrine; DROP TABLE foe_rival; DROP TABLE foe_habit; DROP VIEW npc_of_wiki; DROP VIEW location_key; DROP TABLE wiki_npc_quest; DROP TABLE wiki_npc_ware_cost; DROP TABLE wiki_npc_ware; DROP TABLE wiki_npc_location; DROP TABLE wiki_npc_service; DROP TABLE wiki_npc; DROP TABLE seen_build_skill; DROP TABLE seen_build_rank; DROP TABLE seen_build_value; DROP TABLE seen_build; DROP TABLE seen_party_speed; DROP TABLE seen_party_effect; DROP TABLE seen_spirit; DROP TABLE party_visit; DROP TABLE foe_rank; DROP TABLE consumable_effect; DROP TABLE consumable; DELETE FROM measure WHERE name IN ('energy', 'from_player'); DELETE FROM rule WHERE name IN ('move_speed', 'fastest_move_percent'); DROP TABLE foe_guess; ALTER TABLE seen_foe DROP COLUMN is_guess; DROP VIEW late_foe; ALTER TABLE spawn DROP COLUMN wave; ALTER TABLE spawn DROP COLUMN player_x; ALTER TABLE spawn DROP COLUMN player_y; DROP VIEW animal_on_map; DROP TABLE seen_animal; DROP TABLE animal_visit; DROP TABLE area_animal; DROP TABLE animal; DROP TABLE ground_height; DROP TABLE door; DROP VIEW ware_exactly; DROP TABLE dye; ALTER TABLE upgrade DROP COLUMN digits; DROP TABLE boss_spawn_when; DROP TABLE boss_spawn_point; DROP TABLE boss_spawn; DROP TABLE boss; CREATE TABLE boss_place (id INTEGER); PRAGMA user_version = 2")
         .unwrap();
     drop(db);
 
@@ -2154,4 +2154,46 @@ fn guards_on_patrol_are_stored_once_with_their_way() {
         assert_eq!(guard.way.len(), 10);
         assert_eq!(guard.way[9].0, 2_160);
     }
+}
+
+/// The mods are those of a wand and a focus that heroes had in a recording. A second visit adds to the first one.
+#[test]
+fn what_foes_hold_is_counted_for_each_kind() {
+    let home = Home::new("held");
+    let wand = r#"{"model":1953,"kind":22,"sets":0,"damage":[11,22],"needs":12,"upgrades":["MOD_ICY","MOD_HCT_20"],"mods":"0C0298270006B824"}"#;
+    let focus = r#"{"model":11742,"kind":12,"sets":0,"needs":9,"upgrades":[],"mods":"09029827"}"#;
+    let holds = |agent, items: &str| {
+        format!(
+            "{{\"t\":10,\"is\":\"foe_holds\",\"agent\":{agent},\"weapon\":null,\"offhand\":null,\"items\":[{items}]}}\n"
+        )
+    };
+    let stand = |agent, model| foe(0, agent, model, r#""x":1000,"y":0"#);
+    let lines = ARRIVED.to_owned()
+        + &stand(5, 50)
+        + &stand(6, 50)
+        + &stand(7, 60)
+        + &holds(5, &format!("{wand},{focus}"))
+        + &holds(6, &format!("{focus},{wand}"))
+        + &holds(7, "");
+    home.add(1, &lines);
+    home.add(2, &lines);
+    let foes = home.foes();
+    let of = |model| {
+        let kind = foes.iter().find(|it| it.model == model).unwrap();
+        &kind.stats[0].holds
+    };
+    let guards: Vec<_> = of(50).iter().collect();
+    let [(items, count)] = guards[..] else {
+        panic!("{guards:?}");
+    };
+    assert_eq!(*count, 4);
+    let kinds: Vec<_> = items.iter().map(|it| it.kind()).collect();
+    assert_eq!(kinds, [Some("wand"), Some("focus")]);
+    assert_eq!(items[0].damage, Some((11, 22)));
+    assert_eq!(items[0].attribute(), Some("Domination Magic"));
+    assert_eq!(items[0].upgrades, ["MOD_HCT_20", "MOD_ICY"]);
+    assert_eq!(of(60).get(&vec![]), Some(&2));
+    let shown =
+        home.sql("SELECT kind, times, looked_at, requirement FROM foe_item WHERE model = 50");
+    assert!(shown.contains("focus") && shown.contains('9'), "{shown}");
 }
