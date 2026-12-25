@@ -154,6 +154,12 @@ pub(crate) fn props(home: &Path, map: u32) -> Answer<Option<Vec<Vec<Side>>>> {
     }
 }
 
+/// The number of the file with the ground of a map. `None` if it is not in the list.
+pub(crate) fn file_of(map: u32) -> Option<u32> {
+    let placed = maps().find(|placed| placed.map.0 == map)?;
+    Some(placed.landscape)
+}
+
 /// Reads what blocks the view on all maps from `Gw.dat`, and writes it to `world/props.db` as simple boxes.
 pub fn load_props(home: &Path, archive: &Path) -> Answer<String> {
     load_props_from(home, Archive::<File>::open(archive)?)

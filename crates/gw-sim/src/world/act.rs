@@ -9,7 +9,7 @@ use super::bodies::TOUCHING;
 use super::choose::Only;
 use super::items::PICK_UP_RANGE;
 use super::{Happened, TALK_RANGE, THINK, TICK, World};
-use crate::fight::{Aim, SkillKind};
+use crate::fight::{Aim, Immune, SkillKind};
 use crate::ground::Place;
 use crate::ms;
 use crate::scenario::{Effect, SimSkill};
@@ -1044,6 +1044,9 @@ impl World {
         let attacker = by;
         let by = self.units[by].id();
         let unit = &mut self.units[index];
+        if unit.is_immune(Immune::Damage) {
+            return;
+        }
         if let Some(fights) = &mut self.fights {
             let what = Told::Hit {
                 target: unit.id(),

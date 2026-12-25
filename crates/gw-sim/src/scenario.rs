@@ -277,7 +277,7 @@ pub struct Map {
     pub(crate) items: Vec<(Position, Stuff, Option<AgentId>)>,
     pub(crate) chests: Vec<SimChest>,
     pub(crate) obstacles: Vec<Obstacle>,
-    pub(crate) shrine: Option<Position>,
+    pub(crate) shrines: Vec<Shrine>,
     pub(crate) ground: Option<Ground>,
     pub(crate) ground_effects: Vec<GroundEffect>,
     pub(crate) party_limit: u32,
@@ -308,6 +308,14 @@ pub(crate) struct Obstacle {
     pub radius: f32,
 }
 
+/// A resurrection shrine.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Shrine {
+    pub at: Position,
+    /// How close the party has to come before it is active. `None` if it always is.
+    pub wakes: Option<f32>,
+}
+
 impl Map {
     /// `entry` is where the player arrives when travelling.
     pub fn outpost(id: MapId, entry: Position) -> Self {
@@ -331,7 +339,7 @@ impl Map {
             items: Vec::new(),
             chests: Vec::new(),
             obstacles: Vec::new(),
-            shrine: None,
+            shrines: Vec::new(),
             ground: None,
             ground_effects: Vec::new(),
             party_limit: 8,
@@ -437,9 +445,16 @@ impl Map {
         self
     }
 
-    /// A dead party comes back to life here, instead of being defeated.
+    /// A dead party comes back to life here, instead of being defeated. This shrine is active from the start.
     pub fn shrine(mut self, at: Position) -> Self {
-        self.shrine = Some(at);
+        self.shrines.push(Shrine { at, wakes: None });
+        self
+    }
+
+    /// A shrine that does nothing until somebody of the party has been this close to it.
+    pub fn sleeping_shrine(mut self, at: Position, wakes: f32) -> Self {
+        let wakes = Some(wakes);
+        self.shrines.push(Shrine { at, wakes });
         self
     }
 

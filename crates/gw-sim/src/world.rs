@@ -30,6 +30,7 @@ use crate::scenario::{Character, Foe, Map, Obstacle, Scenario, SimChest, SimSkil
 use crate::unit::{Role, Unit};
 use crate::{Ground, Stuff, ms};
 use act::follow_distance;
+use items::WORST_MORALE;
 pub use places::{GroundEffect, GroundFor};
 
 /// Time passes in steps of this length.
@@ -39,7 +40,7 @@ const THINK: Duration = ms(100);
 
 /// From the last death, or from resigning, to the defeat.
 const DEFEAT_TIME: Duration = ms(1_000);
-/// From the last death to the revival at a shrine. Made up.
+/// From the wipe to the revival at a shrine. The wiki only says that a timer runs, and in a recording it was 10.7 s.
 const SHRINE_TIME: Duration = ms(10_000);
 /// Between the end of loading and the agents being there.
 const SETTLE_TIME: Duration = ms(300);
@@ -111,6 +112,8 @@ pub enum Happened {
     PickedUp(AgentId),
     ChestOpened(AgentId),
     Defeated,
+    /// The whole party was dead, and is back at this shrine.
+    BackAtShrine(Position),
     Left(MapId),
     Arrived(MapId),
 }
@@ -284,6 +287,8 @@ pub struct World {
     defeat_at: Option<Duration>,
     /// When the dead party comes back to life at the shrine.
     revival_at: Option<Duration>,
+    /// The shrines of this map that are active, by their number.
+    awake_shrines: Vec<usize>,
     defeated: bool,
     factions: Factions,
     experience: u32,
@@ -711,6 +716,7 @@ impl World {
             killed: 0,
             defeat_at: None,
             revival_at: None,
+            awake_shrines: Vec::new(),
             defeated: false,
             factions: scenario.factions,
             experience: scenario.experience,
@@ -845,6 +851,7 @@ impl World {
         self.in_front_of = None;
         self.defeat_at = None;
         self.revival_at = None;
+        self.awake_shrines.clear();
         self.loading = Some(Loading {
             to,
             arrive,
@@ -976,15 +983,64 @@ impl World {
         self.history.push_back(view);
     }
 
+    /// Shrines become active when the party comes near.
+    // https://wiki.guildwars.com/wiki/Resurrection_Shrine
+    fn wake_shrines(&mut self) {
+        let Some(map) = self.here() else {
+            return;
+        };
+        let asleep = (0..map.shrines.len()).filter(|number| !self.awake_shrines.contains(number));
+        let party = &self.units[..self.party_size().min(self.units.len())];
+        let wakes = asleep.filter(|&number| {
+            let shrine = map.shrines[number];
+            shrine.wakes.is_none_or(|within| {
+                let mut living = party.iter().filter(|unit| !unit.agent.is_dead());
+                living.any(|unit| unit.agent.position.distance_to(shrine.at) <= within)
+            })
+        });
+        let wakes: Vec<_> = wakes.collect();
+        self.awake_shrines.extend(wakes);
+    }
+
+    /// All players are dead, and no living hero could resurrect them.
+    // https://wiki.guildwars.com/wiki/Death
+    fn is_wiped(&self) -> bool {
+        self.units.iter().all(|unit| {
+            unit.agent.is_dead()
+                || !(unit.is_party() || unit.is_companion())
+                || matches!(unit.role, Role::Hero { .. }) && !unit.can_revive()
+        })
+    }
+
+    /// The active shrine that is the nearest to the party on average. `None` if there is none, or if none works any more: in
+    /// hard mode that is so once the whole party has the highest death penalty.
+    // https://wiki.guildwars.com/wiki/Resurrection_Shrine and https://wiki.guildwars.com/wiki/Death_Penalty
+    fn shrine_for_party(&self) -> Option<Position> {
+        let party = &self.units[..self.party_size().min(self.units.len())];
+        if self.hard_mode && party.iter().all(|unit| unit.morale <= WORST_MORALE) {
+            return None;
+        }
+        let map = self.here()?;
+        let awake = self.awake_shrines.iter();
+        let awake = awake.filter_map(|&number| map.shrines.get(number));
+        let far = |at: Position| -> f32 {
+            let all = party.iter();
+            all.map(|unit| unit.agent.position.distance_to(at)).sum()
+        };
+        awake
+            .map(|shrine| shrine.at)
+            .min_by(|one, other| far(*one).total_cmp(&far(*other)))
+    }
+
     fn check_defeat(&mut self) {
         if self.defeated || self.map.instance != Instance::Explorable || !self.map.loaded {
             return;
         }
-        let mut party = self.units.iter();
-        let is_wiped =
-            party.all(|unit| unit.agent.is_dead() || !(unit.is_party() || unit.is_companion()));
-        if self.defeat_at.is_none() && is_wiped {
-            match self.here().and_then(|map| map.shrine) {
+        self.wake_shrines();
+        if !self.is_wiped() {
+            self.revival_at = None;
+        } else if self.defeat_at.is_none() {
+            match self.shrine_for_party() {
                 Some(shrine) => self.wait_at_shrine(shrine),
                 None => self.defeat_at = Some(self.now + DEFEAT_TIME),
             }
@@ -995,17 +1051,29 @@ impl World {
         }
     }
 
+    /// The dead come back with all their health and energy, and the living keep what they have.
+    // https://wiki.guildwars.com/wiki/Death
     fn wait_at_shrine(&mut self, shrine: Position) {
         let at = *self.revival_at.get_or_insert(self.now + SHRINE_TIME);
         if at > self.now {
             return;
         }
         self.revival_at = None;
+        self.happened(Happened::BackAtShrine(shrine));
         for index in 0..self.party_size() {
-            self.units[index].agent.position = shrine;
-            self.units[index].way = None;
-            self.units[index].way = None;
-            self.revive(index);
+            let is_dead = self.units[index].agent.is_dead();
+            if is_dead {
+                self.revive(index);
+            }
+            let unit = &mut self.units[index];
+            unit.stop();
+            unit.agent.position = shrine;
+            unit.way = None;
+            if is_dead {
+                unit.health = unit.max_health as f32;
+                unit.energy = unit.max_energy as f32;
+                self.make_untouchable(index);
+            }
         }
         self.find_footing();
     }

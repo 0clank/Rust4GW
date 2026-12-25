@@ -16,7 +16,7 @@ pub(super) const PICK_UP_RANGE: f32 = 100.0;
 pub(super) const BIGGEST_STACK: u32 = 250;
 /// Morale that is lost with each death, and the lowest.
 const DEATH_PENALTY: i32 = 15;
-const WORST_MORALE: i32 = -60;
+pub(super) const WORST_MORALE: i32 = -60;
 pub(super) const BEST_MORALE: i32 = 10;
 
 /// A bag with its number, and its slots.

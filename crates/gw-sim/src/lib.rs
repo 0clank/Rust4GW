@@ -48,7 +48,8 @@
 //!   revive if they have a skill for it. Flagged heroes stay at their flag, even when the player is dead.
 //! - **Dying:** health is 0 a moment before the dead bit is set. Dead foes lie there for a while, then they are gone.
 //! - **Defeat:** a while after everyone is dead or the player has resigned. Only then does going back to the outpost work.
-//!   On a map with a [`Map::shrine`], a dead party comes back to life there instead.
+//!   On a map with an active [`Map::shrine`], the party comes back to life at the nearest one instead, once all players are dead
+//!   and no living hero could resurrect them. In hard mode not if everybody has the highest death penalty.
 //! - **Map changes**, by travel and by walking into an exit. The map ID, the kind of map and the agents change one after
 //!   another. Until all is there, the player, party, target, skill bars and vanquish cannot be read, and there are no agents.
 //!   Agents get new IDs, foes are all back.
@@ -87,7 +88,7 @@
 //! - Knock-downs, weapon ranges by type.
 //! - Pets, henchmen, other players, and what is in a quest. What effects and morale change.
 //! - What items can be equipped, and which bag takes them.
-//! - Death penalty: a shrine always works, also after many deaths in hard mode.
+//! - Death penalty: it is counted and stops shrines, but does not take health or energy.
 //! - What a title, a weapon set and the behaviour of a hero change. [`World`] only tells what was chosen.
 //! - Which skills and second professions are unlocked: all are.
 //! - Districts: travelling to the outpost one is in loads it again.
