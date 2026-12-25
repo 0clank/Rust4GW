@@ -46,6 +46,7 @@ pub struct Fighter {
     pub(crate) shorter_conditions: Vec<Condition>,
     pub(crate) shorter_hexes: u32,
     pub(crate) upgrades: WeaponUpgrades,
+    pub(crate) pet: Option<Box<Minion>>,
 }
 
 /// Armor that only counts at times, as that of most insignias.
@@ -107,6 +108,8 @@ pub enum While {
     /// Of its own.
     Spirits(usize),
     Minions(usize),
+    /// It has a pet, and that is alive.
+    Pet,
     /// So many of its skills are recharging.
     Recharging(usize),
     /// Less than so many percent of its health are left.
@@ -169,7 +172,14 @@ impl Fighter {
             shorter_conditions: Vec::new(),
             shorter_hexes: 0,
             upgrades: WeaponUpgrades::default(),
+            pet: None,
         }
+    }
+
+    /// It fights beside this one from the start.
+    pub fn pet(mut self, pet: Minion) -> Self {
+        self.pet = Some(Box::new(pet));
+        self
     }
 
     /// Against everything, if there is nothing else for a kind of damage.
@@ -377,6 +387,8 @@ pub enum SkillKind {
     Weapon,
     Signet,
     Attack,
+    /// Waits on the pet for its next attack. A second one takes the place of the first.
+    PetAttack,
     Ritual,
     Stance,
     Preparation,
@@ -669,6 +681,8 @@ pub enum Does {
         health: Option<u32>,
         energy: u32,
     },
+    /// The pet of whoever does it comes back with this percent of its health, if it is dead.
+    RevivePet(u32),
     /// Percent of the health that it has now.
     LosePart(u32),
     /// Everybody on its side this close to the target gets its conditions too, for the time that they have left.
@@ -701,6 +715,8 @@ pub enum To {
     },
     /// All own minions this close.
     Minions(f32),
+    /// The own pet, wherever it is.
+    Pet,
     /// Whoever has the thing on that made this happen.
     Holder,
     /// Those on the other side of whoever has made the thing who are this close to the one that has it on.
@@ -1124,6 +1140,8 @@ pub struct Minion {
     pub(crate) count: usize,
     pub(crate) is_only_one: bool,
     pub(crate) stay: Option<Stay>,
+    pub(crate) is_pet: bool,
+    pub(crate) hurts_for: Duration,
 }
 
 impl Minion {
@@ -1138,6 +1156,8 @@ impl Minion {
             count: 1,
             is_only_one: false,
             stay: None,
+            is_pet: false,
+            hurts_for: Duration::ZERO,
         }
     }
 
@@ -1162,6 +1182,13 @@ impl Minion {
     /// Its master can have only one like it.
     pub fn only_one(mut self) -> Self {
         self.is_only_one = true;
+        self
+    }
+
+    /// A pet comes without a skill and lives until somebody kills it. Then its master can use no skill for this time.
+    pub fn as_pet(mut self, hurts_for: Duration) -> Self {
+        self.is_pet = true;
+        self.hurts_for = hurts_for;
         self
     }
 

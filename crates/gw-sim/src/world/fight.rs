@@ -464,8 +464,15 @@ impl World {
                 up().filter(mine).count() >= count
             }
             While::Minions(count) => {
-                let mine = |unit: &&Unit| unit.minion.as_ref().is_some_and(|it| it.master == me);
+                let mine = |unit: &&Unit| {
+                    let state = unit.minion.as_ref();
+                    state.is_some_and(|it| it.master == me && !it.is_pet)
+                };
                 up().filter(mine).count() >= count
+            }
+            While::Pet => {
+                let mut up = up();
+                up.any(|unit| unit.is_pet_of(me))
             }
             While::Recharging(count) => {
                 let slots = own.skills.iter();
@@ -1004,7 +1011,10 @@ impl World {
             Against::Enchanted => unit.is_enchanted(),
             Against::AnyCondition => unit.staying.iter().any(|it| it.stay.condition.is_some()),
             Against::Condition(condition) => unit.has(condition),
-            Against::Summoned => unit.spirit.is_some() || unit.minion.is_some(),
+            Against::Summoned => {
+                let state = unit.minion.as_ref();
+                unit.spirit.is_some() || state.is_some_and(|it| !it.is_pet)
+            }
             Against::HealthBelow(percent) => unit.health_part() * 100.0 < percent as f32,
             Against::HealthAbove(percent) => unit.health_part() * 100.0 > percent as f32,
             Against::MoreHealth => unit.health > own.health,
@@ -1210,6 +1220,7 @@ impl World {
         };
         match to {
             To::Holder => by.holder.into_iter().collect(),
+            To::Pet => self.pet_of(own).into_iter().collect(),
             To::Minions(range) => {
                 let mut minions = self.minions_of(own);
                 minions.retain(|&it| self.units[it].distance_to(&self.units[own]) <= range);
@@ -1313,6 +1324,10 @@ impl World {
                     _ => None,
                 });
                 self.heal(target, (points * (100 + more).max(0) as u32) as f32 / 100.0);
+            }
+            Does::RevivePet(percent) => {
+                self.units[target].lost_pet = false;
+                self.call_pet(target, *percent);
             }
             Does::LosePart(percent) => {
                 let points = self.units[target].health * *percent as f32 / 100.0;
@@ -1669,9 +1684,13 @@ impl World {
                 it.stay.condition != Some(condition) || it.until > now + stay.lasts
             }
             // Only one of these at a time
-            (None, SkillKind::Weapon | SkillKind::Stance | SkillKind::Preparation) => {
-                it.kind != kind
-            }
+            (
+                None,
+                SkillKind::Weapon
+                | SkillKind::Stance
+                | SkillKind::Preparation
+                | SkillKind::PetAttack,
+            ) => it.kind != kind,
             _ => it.skill != skill || it.stay.condition.is_some(),
         });
         if stay.condition.is_some_and(|condition| unit.has(condition)) {
@@ -1753,7 +1772,10 @@ impl World {
     /// Living ones, the oldest first.
     fn minions_of(&self, index: usize) -> Vec<usize> {
         let me = self.units[index].id();
-        let mine = |unit: &Unit| unit.minion.as_ref().is_some_and(|it| it.master == me);
+        let mine = |unit: &Unit| {
+            let state = unit.minion.as_ref();
+            state.is_some_and(|it| it.master == me && !it.is_pet)
+        };
         let units = self.units.iter().enumerate();
         let own = units.filter(|(_, unit)| mine(unit) && unit.is_up());
         own.map(|(index, _)| index).collect()
@@ -1798,7 +1820,10 @@ impl World {
             }
         }
         let mine = self.minions_of(index);
-        let too_many = (mine.len() + 1).saturating_sub(minion.most);
+        let too_many = match minion.is_pet {
+            true => 0,
+            false => (mine.len() + 1).saturating_sub(minion.most),
+        };
         for oldest in mine.into_iter().take(too_many) {
             self.fell(oldest);
         }
@@ -1814,6 +1839,8 @@ impl World {
             born: self.now,
             is_only_one: minion.is_only_one,
             is_of_foe: own.is_hostile(),
+            is_pet: minion.is_pet,
+            hurts_for: minion.hurts_for,
         };
         let id = self.new_id();
         let mut unit = Unit::minion(id, at, state, minion, health);
@@ -1826,7 +1853,66 @@ impl World {
         if let Some(stay) = &minion.stay {
             self.leave_on(by, new, stay);
         }
-        self.react(index, new, When::Creates);
+        if !minion.is_pet {
+            self.react(index, new, When::Creates);
+        }
+    }
+
+    pub(super) fn pet_of(&self, index: usize) -> Option<usize> {
+        let me = self.units[index].id();
+        self.units
+            .iter()
+            .position(|unit| unit.is_up() && unit.is_pet_of(me))
+    }
+
+    /// Those who fight have their pets beside them, except when they are dead.
+    pub(super) fn call_pets(&mut self) {
+        for index in 0..self.units.len() {
+            let unit = &self.units[index];
+            let has_one = unit.fighter.as_ref().is_some_and(|it| it.pet.is_some());
+            let is_there = unit.is_up() && (unit.is_party() || unit.is_awake_foe());
+            if has_one && is_there && !unit.lost_pet && self.pet_of(index).is_none() {
+                self.call_pet(index, 100);
+            }
+        }
+    }
+
+    fn call_pet(&mut self, index: usize, percent: u32) {
+        let own = &self.units[index];
+        let pet = own.fighter.as_ref().and_then(|it| it.pet.clone());
+        let Some(pet) = pet.filter(|_| self.pet_of(index).is_none()) else {
+            return;
+        };
+        let (at, plane) = (own.agent.position, own.agent.plane);
+        let by = By {
+            index,
+            cause: (gw_core::SkillId(0), SkillKind::Other),
+            holder: None,
+        };
+        self.add_minion(by, &pet, at, plane);
+        if let Some(pet) = self.pet_of(index) {
+            let pet = &mut self.units[pet];
+            pet.health = pet.max_health as f32 * percent as f32 / 100.0;
+            // It does not get health by itself right away
+            pet.hurt_at = Some(self.now);
+        }
+    }
+
+    /// The death of a pet keeps its master from using skills for a while.
+    // https://wiki.guildwars.com/wiki/Pet
+    pub(super) fn mourn(&mut self, pet: usize) {
+        let state = self.units[pet].minion.as_ref().filter(|it| it.is_pet);
+        let Some((master, time)) = state.map(|it| (it.master, it.hurts_for)) else {
+            return;
+        };
+        let now = self.now;
+        if let Some(master) = self.find(master) {
+            let master = &mut self.units[master];
+            master.lost_pet = true;
+            for slot in &mut master.skills {
+                slot.ready_at = slot.ready_at.max(now + time);
+            }
+        }
     }
 
     /// Whether a hex lets this spell fail, and what comes of it.
@@ -2101,17 +2187,19 @@ impl World {
         let conditions = unit.staying.iter().filter_map(|it| it.stay.condition);
         let pips = given.chain(conditions.map(Condition::pips));
         // One arrow more every 20 seconds. https://wiki.guildwars.com/wiki/Minion
-        let ages = unit.minion.as_ref().map_or(0.0, |it| {
+        let raised = unit.minion.as_ref().filter(|it| !it.is_pet);
+        let ages = raised.map_or(0.0, |it| {
             1.0 + ((now - it.born).as_secs_f32() / 20.0).floor()
         });
         let pips = own_pips + pips.sum::<f32>() - ages;
         if pips < 0.0 {
             unit.hurt_at = Some(now);
         }
+        let is_raised = raised.is_some();
         // Another arrow every 2 seconds without being hurt, up to 7. https://wiki.guildwars.com/wiki/Health_regeneration
         let rested = unit.hurt_at.map_or(ms(60_000), |at| now - at);
         let rest = match unit.spirit {
-            None if rested >= calm && unit.minion.is_none() => {
+            None if rested >= calm && !is_raised => {
                 (1.0 + (rested - calm).as_secs_f32() / 2.0).floor().min(7.0)
             }
             _ => 0.0,
@@ -2210,6 +2298,11 @@ impl Unit {
         self.is_foe() || is_summoned && self.agent.allegiance == gw_core::Allegiance::Foe
     }
 
+    pub fn is_pet_of(&self, master: AgentId) -> bool {
+        let state = self.minion.as_ref();
+        state.is_some_and(|it| it.is_pet && it.master == master)
+    }
+
     /// Whom the party and its summons fight against: foes that have noticed them, and the minions of foes.
     pub fn is_fought(&self) -> bool {
         self.is_awake_foe() || self.is_minion_of_foe()
@@ -2268,7 +2361,11 @@ impl Unit {
             While::Overcast => self.overcast > 0.0,
             While::HealthAbove(percent) => self.health_part() * 100.0 > percent as f32,
             While::HealthBelow(percent) => self.health_part() * 100.0 < percent as f32,
-            While::Never | While::Spirits(_) | While::Minions(_) | While::Recharging(_) => false,
+            While::Never
+            | While::Spirits(_)
+            | While::Minions(_)
+            | While::Pet
+            | While::Recharging(_) => false,
         }
     }
 

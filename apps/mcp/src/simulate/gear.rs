@@ -326,7 +326,7 @@ fn creatures(of: &str) -> Vec<String> {
     all.iter().map(|it| (*it).to_owned()).collect()
 }
 
-/// `None` if it never counts here, as with pets, which are not simulated.
+/// `None` if it never counts here, as with items that are held, which are not simulated.
 fn more_armor(given: &GivenByUpgrade, share: f32, wearer: &Wearer) -> Option<MoreArmor> {
     let elemental = [
         DamageKind::Cold,
@@ -366,6 +366,7 @@ fn more_armor(given: &GivenByUpgrade, share: f32, wearer: &Wearer) -> Option<Mor
 fn when(only_if: Option<&str>, wearer: &Wearer) -> Option<While> {
     Some(match only_if {
         None => While::Always,
+        Some("while the pet is alive") => While::Pet,
         Some("while enchanted") => While::Enchanted(1),
         Some("while not enchanted") => While::NotEnchanted,
         Some("while hexed") => While::Hexed,
@@ -512,7 +513,7 @@ mod tests {
         assert_eq!(all("with 14 Strength"), Some((While::Never, 5)));
     }
 
-    /// All conditions that the database has for armor are known, except those that say who attacks or need a pet.
+    /// All conditions that the database has for armor are known, except those that say who attacks or need an item.
     #[test]
     fn every_insignia_of_the_database_is_simulated_or_named_as_missing() {
         let home = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -530,10 +531,7 @@ mod tests {
             .filter(|it| when(Some(it), &wearer).is_none())
             .filter(|it| *it != "for each signet on the skill bar")
             .collect();
-        assert_eq!(
-            unknown,
-            BTreeSet::from(["while holding an item", "while the pet is alive"])
-        );
+        assert_eq!(unknown, BTreeSet::from(["while holding an item"]));
     }
 
     #[test]
@@ -611,7 +609,6 @@ mod tests {
             "armor, piercing",
             "armor, slashing",
             "armor, while holding an item",
-            "armor, while the pet is alive",
             "foes stay knocked down 1 second longer, up to 3 seconds, other",
         ];
         assert_eq!(left, BTreeSet::from(wanted.map(str::to_owned)));

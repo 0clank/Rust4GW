@@ -362,6 +362,9 @@ impl World {
                 return most_tired.map(|(target, _)| (3, target));
             }
         }
+        if skill.deeds.iter().any(|deed| deed.to == To::Pet) {
+            return self.use_for_pet(index, skill, aim);
+        }
         if does(|does| matches!(does, Does::Raise(_))) {
             return self.corpse_for(index).map(|_| (3, index));
         }
@@ -479,6 +482,28 @@ impl World {
                 Some((5, aim))
             }
         }
+    }
+
+    /// A dead pet is brought back first, a hurt one is healed, and the rest is for fights.
+    fn use_for_pet(
+        &self,
+        index: usize,
+        skill: &SimSkill,
+        aim: Option<usize>,
+    ) -> Option<(u8, usize)> {
+        let does = |wanted: fn(&Does) -> bool| skill.deeds.iter().any(|deed| wanted(&deed.what));
+        let revives = does(|does| matches!(does, Does::RevivePet(_)));
+        if revives && self.units[index].lost_pet {
+            return Some((3, index));
+        }
+        let pet = &self.units[self.pet_of(index)?];
+        if does(|does| matches!(does, Does::Heal(_))) {
+            return (pet.health_part() < HURT).then_some((3, index));
+        }
+        aim?;
+        let waits = |it: &Staying| skill.kind == SkillKind::PetAttack && it.kind == skill.kind;
+        let has_it = pet.has_from(skill.data.id, None) || pet.staying.iter().any(waits);
+        (!has_it).then_some((5, index))
     }
 
     /// Heroes notice a skill at once and are never late: https://wiki.guildwars.com/wiki/Hero_behavior
