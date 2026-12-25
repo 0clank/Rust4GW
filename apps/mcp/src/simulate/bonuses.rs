@@ -17,7 +17,7 @@ const LEADERSHIP: &str = "Leadership";
 const MYSTICISM: &str = "Mysticism";
 const SOUL_REAPING: &str = "Soul Reaping";
 const STRENGTH: &str = "Strength";
-/// 107 of 5,074 hits on Panjiang Peninsula.
+/// Percent for wands and staves, for which the wiki has no number: 107 of 5,074 hits on Panjiang Peninsula.
 const CRITICALS: u32 = 2;
 
 /// Only the own profession can have it.
@@ -61,7 +61,16 @@ pub fn strike_level(level: u32, mastery: u32) -> u32 {
     5 * mastery.min(limit) + 2 * mastery.saturating_sub(limit)
 }
 
-pub fn of_fighter(fighter: Fighter, rank: impl Fn(&str) -> u32) -> Fighter {
+/// How many percent of the attacks are critical. With a weapon of a fighter it is about the rank in its mastery against somebody
+/// of level 20 or more, and Critical Strikes has a chance of its own: https://wiki.guildwars.com/wiki/Critical_hit
+fn criticals(mastery: Option<u32>, critical_strikes: u32) -> u32 {
+    let of_weapon = mastery.unwrap_or(CRITICALS).min(100);
+    let own = critical_strikes.min(100);
+    100 - (100 - of_weapon) * (100 - own) / 100
+}
+
+/// `mastery` is the rank with the weapon it fights with, or nothing for wands and staves.
+pub fn of_fighter(fighter: Fighter, mastery: Option<u32>, rank: impl Fn(&str) -> u32) -> Fighter {
     let critical = rank(CRITICAL_STRIKES);
     let critical_energy = match critical {
         0..=2 => 0,
@@ -71,7 +80,7 @@ pub fn of_fighter(fighter: Fighter, rank: impl Fn(&str) -> u32) -> Fighter {
     };
     fighter
         .pierces(rank(STRENGTH))
-        .criticals(CRITICALS + critical, critical_energy)
+        .criticals(criticals(mastery, critical), critical_energy)
         .energy_of_dead(rank(SOUL_REAPING))
         .more_armor(MoreArmor {
             when: While::Enchanted(1),
@@ -174,5 +183,12 @@ mod tests {
         assert_eq!(strike_level(20, 12), 60);
         // 14 ranks count fully at level 24: 5 x 14 + 2 x 4
         assert_eq!(strike_level(24, 18), 78);
+    }
+
+    #[test]
+    fn the_rank_with_the_weapon_decides_how_many_attacks_are_critical() {
+        assert_eq!(criticals(Some(18), 0), 18);
+        // Of the 82 that are not critical already, 20 in 100: 82 * 80 / 100 = 65 stay normal
+        assert_eq!(criticals(Some(18), 20), 35);
     }
 }

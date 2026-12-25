@@ -482,7 +482,6 @@ impl World {
     }
 
     pub(super) fn begin_cast(&mut self, index: usize, slot: usize, target: AgentId) {
-        let part = self.dice.roll();
         let halves = self.units[index].skills[slot].skill.halves.0;
         let is_half = self.happens(halves);
         let unit = &mut self.units[index];
@@ -500,9 +499,6 @@ impl World {
             slot,
             target,
             done_at: self.now + time,
-            // When heroes notice it. In eight recordings they began to interrupt skills of 1, 1.5 and 2 seconds about
-            // equally often at every moment, up to the end
-            noticed_at: self.now + time.mul_f32(part),
         };
         let id = skill.id;
         unit.energy -= cost as f32;

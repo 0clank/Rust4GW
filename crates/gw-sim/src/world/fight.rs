@@ -14,12 +14,14 @@ use crate::ms;
 use crate::scenario::SimSkill;
 use crate::unit::{Doing, MinionState, Role, SpiritState, Swing, Unit};
 
-/// Between two attacks of a spirit, how long after it was made the first one begins, how long it aims, and how far what it shoots
+/// Between two attacks of a spirit, how long it aims, and how far what it shoots
 /// flies in a second.
-// Measured with 11,911 attacks in recordings of five maps. All five gave nearly the same: 2.0 s, 2.1 to 2.4 s, 0.89 to 0.9 s, and
+// Measured with 11,911 attacks in recordings of five maps. All five gave nearly the same: 2.0 s, 0.89 to 0.9 s, and
 // 2,026 to 2,219
 const SPIRIT_ATTACK_TIME: Duration = ms(2_000);
-const SPIRIT_WAITS: Duration = ms(2_200);
+/// How long after it was made a spirit can attack: https://wiki.guildwars.com/wiki/Binding_ritual. The first attack of recorded ones
+/// began after 2.1 to 2.4 s.
+const SPIRIT_WAITS: Duration = ms(1_000);
 const SPIRIT_AIMS: Duration = ms(900);
 const SPIRIT_SHOT_SPEED: f32 = 2_100.0;
 /// More arrows than this do not count.
