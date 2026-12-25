@@ -330,6 +330,7 @@ pub struct MapAlly {
     pub(crate) plane: u32,
     pub(crate) goes_along: bool,
     pub(crate) must_live: bool,
+    pub(crate) fights: bool,
     pub(crate) patrol: VecDeque<Position>,
     pub(crate) patrol_speed: f32,
 }
@@ -343,6 +344,7 @@ impl MapAlly {
             plane: 0,
             goes_along: false,
             must_live: false,
+            fights: true,
             patrol: VecDeque::new(),
             patrol_speed: WALKING_SPEED,
         }
@@ -363,6 +365,12 @@ impl MapAlly {
     pub fn patrols(mut self, speed: f32, points: impl IntoIterator<Item = Position>) -> Self {
         self.patrol = points.into_iter().collect();
         self.patrol_speed = speed;
+        self
+    }
+
+    /// Foes attack it, and it does nothing to them.
+    pub fn does_not_fight(mut self) -> Self {
+        self.fights = false;
         self
     }
 

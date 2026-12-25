@@ -91,6 +91,31 @@ fn a_guard_does_not_follow_the_party() {
     assert_eq!(allies(&sim)[0].position, at(0.0));
 }
 
+/// In the recording of Wajjun Bazaar gangs killed 16 peasants, who did nothing.
+#[test]
+fn foes_attack_people_who_do_not_fight() {
+    let gang = foe(1_800.0).fighter(fighter(20));
+    let sim = start(field().ally(guard(1_500.0).does_not_fight()).foe(gang));
+    wait(&sim, 20);
+    assert!(!were_hurt(&sim));
+    assert!(allies(&sim).iter().all(|it| it.health < 1.0));
+}
+
+/// It would go on from one to the next, where nobody can see it.
+#[test]
+fn foes_stop_fighting_others_when_the_party_leaves() {
+    let gang = foe(4_700.0).fighter(fighter(1));
+    let sim = start(field().ally(guard(4_500.0).does_not_fight()).foe(gang));
+    let health = || allies(&sim)[0].health;
+    wait(&sim, 20);
+    let before = health();
+    assert!(before < 1.0);
+    walk(&sim, -1_500.0, 15);
+    let left = health();
+    wait(&sim, 20);
+    assert!(health() >= left);
+}
+
 /// In the game nothing is there that far from the player.
 #[test]
 fn nobody_fights_where_the_party_cannot_see_it() {
