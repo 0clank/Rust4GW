@@ -425,9 +425,14 @@ impl World {
             stronger += fighter.upgrades.against_hexed;
         }
         let stronger = 1.0 + (stronger + percent + blow.percent).max(-100) as f32 / 100.0;
+        let by_height = if is_melee {
+            1.0
+        } else {
+            self.part_by_height(index, target)
+        };
         let damage = self.after_armor(
             (index, target),
-            base * part * stronger,
+            base * part * stronger * by_height,
             kind,
             strike as f32,
             pierces,

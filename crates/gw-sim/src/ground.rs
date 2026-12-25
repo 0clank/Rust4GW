@@ -175,6 +175,12 @@ impl Ground {
         self
     }
 
+    /// How much higher the land is at the one than at the other. 0 if nobody knows the land.
+    pub(crate) fn climb(&self, from: Position, to: Position) -> f32 {
+        let terrain = self.terrain.as_ref();
+        terrain.map_or(0.0, |it| it.height(to) - it.height(from))
+    }
+
     /// Whether no hill and nothing that stands there hides one point from the other.
     pub(crate) fn is_clear(&self, from: Position, to: Position) -> bool {
         let terrain = self.terrain.as_ref();
