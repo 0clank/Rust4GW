@@ -4,16 +4,18 @@ use std::time::Duration;
 
 use gw_core::range;
 
-use super::World;
+use super::{THINK, World};
 use crate::fight::{Aim, Deed, Does, Gives, Immune, OnlyIf, Per, SkillKind, Staying, To, When};
 use crate::ms;
 use crate::scenario::SimSkill;
-use crate::unit::{Doing, Unit};
+use crate::unit::{Doing, Role, Unit};
 
 /// Whom foes attack. Each of these adds to how much a target is worth, and one that is worth 1 more is chosen e times as often.
 /// Fitted with 1,948 targets that foes chose in recordings of eight maps. Fitted without a map, it told what foes did there better
 /// than any part of it alone, on each of the eight.
 const WORTH_OF_SPIRIT: f32 = -2.1;
+/// More of it for the spirits of foes: in recordings only 28 of their 211 targets were spirits, where 97 would fit foes.
+const WORTH_OF_SPIRIT_TO_SPIRITS: f32 = -1.7;
 const WORTH_OF_MINION: f32 = -1.2;
 const WORTH_OF_PLAYER: f32 = -1.4;
 const WORTH_OF_DISTANCE: f32 = -0.0069;
@@ -25,12 +27,14 @@ const WORTH_OF_COMPANY: f32 = 1.1;
 /// 1,125 of 9,371 attacks were on another target than the one before while that one was alive. It often finds the same again.
 const LOOKS_AGAIN: f32 = 0.15;
 /// The part of the health below which others heal somebody. Tried out so that healers use their skills as often as in recordings.
-const HURT: f32 = 0.9;
+pub(super) const HURT: f32 = 0.9;
 /// The usual health of all own minions below which a hero heals them. With Blood of the Master on three maps it was 65 to 78% in the
 /// middle, and very often just below 75%.
 const HURT_MINIONS: f32 = 0.75;
 /// The part of the energy below which it uses skills that only give energy.
 const LITTLE_ENERGY: f32 = 0.8;
+/// Heroes do not use Spirit Siphon for less. https://wiki.guildwars.com/wiki/Spirit_Siphon
+const LEAST_DRAINED: f32 = 6.0;
 /// The part of its energy below which others give somebody energy. https://wiki.guildwars.com/wiki/Hero_behavior
 const TIRED: f32 = 0.5;
 /// Nobody pays with its health with less than this part of it. Made up, as the wiki says nothing about it.
@@ -70,7 +74,29 @@ const FALLS_BACK: f32 = 0.4;
 /// Chance that a foe uses a skill next and does not attack, right after a skill and after an attack. Counted for foes with a skill
 /// that is always ready, on Sunqua Vale and Panjiang Peninsula: 460 of 724, and 187 of 540. On Kinya Province and Minister Cho's
 /// Estate it was about the same: 187 of 299, and 82 of 211.
-const USES_SKILL: (f32, f32) = (0.64, 0.35);
+const USES_SKILL: (f32, f32) = (0.5, 0.25);
+
+/// Chance that a foe attacks once more, although a spell that takes long to recharge is ready. In recordings of eight maps foes
+/// used most of those about a second later than they could, as Vapor Blade, Healing Burst, Arc Lightning and Spirit Burn.
+const OVERLOOKS_SPELLS: f32 = 0.4;
+
+/// Seconds until heroes and foes notice that they can interrupt somebody: one in e has not after this time. With it, a quarter of
+/// the interrupts begins after 0.15 s, half after 0.35 s and three quarters after 0.7 s. Recorded were 0.2 to 0.3, 0.4 to 0.6 and
+/// 0.6 to 0.95 s.
+const NOTICES_IN: f32 = 0.6;
+
+/// Which skills somebody thinks about.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Only {
+    All,
+    Healing,
+    /// Attack skills and healing always, and others if they are allowed: spells that take long to recharge, and what is ready again
+    /// soon.
+    Some {
+        spells: bool,
+        falls_back: bool,
+    },
+}
 
 impl World {
     /// Chooses among those in range, as foes did in recordings.
@@ -94,6 +120,9 @@ impl World {
                 worth += WORTH_OF_MINION;
             } else if index == 0 {
                 worth += WORTH_OF_PLAYER;
+            }
+            if unit.spirit.is_some() && own.spirit.is_some() {
+                worth += WORTH_OF_SPIRIT_TO_SPIRITS;
             }
             if taken.contains(&unit.id()) {
                 worth += WORTH_OF_COMPANY;
@@ -195,8 +224,15 @@ impl World {
         } else {
             after_skill
         };
-        let heals_only = !decides || self.dice.roll() >= chance;
-        if let Some(skill) = self.wished_skill(index, Some(aim), heals_only, |_, _| true) {
+        let only = if decides {
+            Only::Some {
+                spells: self.dice.roll() >= OVERLOOKS_SPELLS,
+                falls_back: self.dice.roll() < chance,
+            }
+        } else {
+            Only::Healing
+        };
+        if let Some(skill) = self.wished_skill(index, Some(aim), only, |_, _| true) {
             return skill;
         }
         if decides {
@@ -211,7 +247,7 @@ impl World {
         &mut self,
         index: usize,
         aim: Option<usize>,
-        heals_only: bool,
+        only: Only,
         can_reach: impl Fn(&Unit, f32) -> bool,
     ) -> Option<Doing> {
         let now = self.now;
@@ -225,7 +261,15 @@ impl World {
             let heals = |deed: &Deed| matches!(deed.what, Does::Heal(_)) && skill.aim.is_ally();
             // Foes spend time and energy on a skill too if nothing of what it does is simulated
             let is_idle = skill.deeds.is_empty() && !unit.is_foe();
-            if is_idle || heals_only && !skill.deeds.iter().any(heals) {
+            let is_left_out = match only {
+                Only::All => false,
+                Only::Healing => !skill.deeds.iter().any(heals),
+                Only::Some { falls_back, .. } if falls_back_on(&skill) => !falls_back,
+                Only::Some { spells, .. } => {
+                    !spells && skill.kind != SkillKind::Attack && !skill.deeds.iter().any(heals)
+                }
+            };
+            if is_idle || is_left_out {
                 continue;
             }
             if let Some((urgency, target)) = self.use_for(index, &skill, aim)
@@ -240,7 +284,7 @@ impl World {
         wishes.retain(|(urgency, ..)| *urgency == first);
         let unit = &self.units[index];
         let often = |slot: usize| {
-            if unit.is_foe() && unit.skills[slot].skill.data.recharge <= SOON_READY {
+            if unit.is_foe() && falls_back_on(&unit.skills[slot].skill) {
                 FALLS_BACK
             } else {
                 1.0
@@ -311,9 +355,9 @@ impl World {
             deed.only_if == OnlyIf::Always && matches!(deed.what, Does::Interrupt { .. })
         };
         if skill.deeds.iter().any(interrupts) {
-            return self
-                .whom_to_interrupt(index, skill)
-                .map(|target| (1, target));
+            let target = self.whom_to_interrupt(index, skill, aim)?;
+            let notices = 1.0 - (-THINK.as_secs_f32() / NOTICES_IN).exp();
+            return (self.dice.roll() < notices).then_some((1, target));
         }
         let own_part = own.health_part();
         let is_spared = skill.spared_by_spirit && self.has_spirit_near(index);
@@ -436,8 +480,19 @@ impl World {
             return some.then_some((5, index));
         }
         let mut deeds = skill.deeds.iter();
-        let only_energy =
-            deeds.all(|deed| deed.to == To::Own && matches!(deed.what, Does::GainEnergy(_)));
+        let only_energy = deeds.all(|deed| {
+            deed.to == To::Own && matches!(deed.what, Does::GainEnergy(_) | Does::DrainSpirit(_))
+        });
+        let drains = skill.deeds.iter().find_map(|deed| match deed.what {
+            Does::DrainSpirit(percent) => Some(percent as f32 / 100.0),
+            _ => None,
+        });
+        if let Some(part) = drains {
+            let spirit = self.spirit_to_drain(index)?;
+            if self.units[spirit].energy * part < LEAST_DRAINED {
+                return None;
+            }
+        }
         if only_energy && !skill.deeds.is_empty() {
             let part = own.energy / own.max_energy.max(1) as f32;
             let target = if skill.aim == Aim::Foe { aim } else { index };
@@ -462,6 +517,8 @@ impl World {
             return None;
         }
         match skill.aim {
+            // Recorded foes with Kindle Arrows or Water Attunement began with it
+            Aim::Own if own.is_foe() && is_kept_up(skill) => (!has_it(own)).then_some((4, index)),
             Aim::Own => (!has_it(own)).then_some((5, index)),
             Aim::Ally | Aim::OtherAlly => {
                 let mut units = self.units.iter();
@@ -478,7 +535,17 @@ impl World {
             Aim::DeadAlly => None,
             Aim::Foe if self.is_kept_off(index, skill, aim) => None,
             Aim::Foe => {
+                let aim = self.other_aim(index, skill, aim)?;
                 let target = &self.units[aim];
+                if skill.kind != SkillKind::Attack
+                    && !skill.deeds.is_empty()
+                    && !skill.deeds.iter().any(|deed| self.suits(index, aim, deed))
+                {
+                    return None;
+                }
+                if skill.kind == SkillKind::Hex && target.spirit.is_some() {
+                    return None;
+                }
                 if does(|does| matches!(does, Does::RemoveEnchantment)) {
                     let mut staying = target.staying.iter();
                     let is_enchanted = staying.any(|it| it.kind == SkillKind::Enchantment);
@@ -499,7 +566,7 @@ impl World {
                     When::SpellFailed => target.has_mastery(),
                     _ => false,
                 });
-                if is_wrong && own.is_party() {
+                if is_wrong && self.units[index].is_party() {
                     return None;
                 }
                 Some((5, aim))
@@ -570,10 +637,66 @@ impl World {
         (!has_it).then_some((5, target))
     }
 
-    /// Heroes notice a skill at once and are never late: https://wiki.guildwars.com/wiki/Hero_behavior
-    ///
-    /// Recorded ones began at any moment of it instead, up to the end.
-    fn whom_to_interrupt(&self, index: usize, skill: &SimSkill) -> Option<usize> {
+    /// Whom a hero uses a hex on that waits for something, or what removes an enchantment. In recordings the target of the player
+    /// got 28 to 32% of these hexes and 36% of these removals, and the others went to somebody else in reach.
+    fn other_aim(&mut self, index: usize, skill: &SimSkill, aim: usize) -> Option<usize> {
+        let own = &self.units[index];
+        let waits = |deed: &Deed| matches!(&deed.what, Does::Leaves(stay) if !stay.on.is_empty());
+        let is_hex = skill.kind == SkillKind::Hex && skill.deeds.iter().any(waits);
+        let removes = |deed: &Deed| matches!(deed.what, Does::RemoveEnchantment);
+        let removes = skill.deeds.iter().any(removes);
+        if own.is_foe() && skill.kind == SkillKind::Hex {
+            let has_none = |unit: &Unit| {
+                (unit.is_party() || unit.minion.is_some())
+                    && !unit.is_hostile()
+                    && unit.is_up()
+                    && unit.distance_to(own) <= skill.range
+                    && !unit.has_from(skill.data.id, None)
+            };
+            if has_none(&self.units[aim]) {
+                return Some(aim);
+            }
+            let units = self.units.iter().enumerate();
+            let others: Vec<_> = units
+                .filter(|(_, unit)| has_none(unit))
+                .map(|(it, _)| it)
+                .collect();
+            let place = self.dice.roll() * others.len() as f32;
+            return others.get(place as usize).copied();
+        }
+        if !matches!(own.role, Role::Hero { .. }) || !(is_hex || removes) {
+            return Some(aim);
+        }
+        let fits = |unit: &Unit| {
+            unit.is_fought()
+                && unit.distance_to(own) <= skill.range
+                && !(is_hex && unit.has_from(skill.data.id, None))
+                && !(removes
+                    && !unit
+                        .staying
+                        .iter()
+                        .any(|it| it.kind == SkillKind::Enchantment))
+        };
+        let units = self.units.iter().enumerate();
+        let fitting: Vec<_> = units
+            .filter(|(_, unit)| fits(unit))
+            .map(|(it, _)| it)
+            .collect();
+        let place = self.dice.roll() * fitting.len() as f32;
+        fitting.get(place as usize).copied()
+    }
+
+    /// Heroes hardly ever interrupt others than their target: https://wiki.guildwars.com/wiki/Hero_behavior. In recordings 72 to 90%
+    /// were on it with skills that only interrupt, and 38 to 51% with Power Drain, which also gives energy.
+    fn whom_to_interrupt(
+        &self,
+        index: usize,
+        skill: &SimSkill,
+        aim: Option<usize>,
+    ) -> Option<usize> {
+        let gives_energy = |deed: &Deed| matches!(deed.what, Does::GainEnergy(_));
+        let takes_any = skill.deeds.iter().any(gives_energy);
+        let aim = aim.map(|aim| self.units[aim].id());
         let now = self.now;
         let own = &self.units[index];
         let stops_at = now + own.activation_of(skill);
@@ -586,7 +709,8 @@ impl World {
                 return false;
             };
             let kind = unit.skills.get(cast.slot).map(|slot| slot.skill.kind);
-            unit.is_hostile() != own.is_hostile()
+            (takes_any || aim == Some(unit.id()))
+                && unit.is_hostile() != own.is_hostile()
                 && unit.distance_to(own) <= skill.range + range::ADJACENT
                 && kind.is_some_and(|kind| kind.is_spell() || !only_spells)
         })
@@ -612,6 +736,18 @@ impl World {
             Aim::DeadAlly => !unit.is_hostile() && unit.agent.is_dead(),
         }
     }
+}
+
+/// A skill that is ready again so soon that a foe has it nearly always.
+fn falls_back_on(skill: &SimSkill) -> bool {
+    skill.data.recharge <= SOON_READY && skill.kind != SkillKind::Attack
+}
+
+/// Whether somebody has it on for a while.
+fn is_kept_up(skill: &SimSkill) -> bool {
+    let stays = |deed: &Deed| deed.to == To::Own && matches!(deed.what, Does::Leaves(_));
+    matches!(skill.kind, SkillKind::Preparation | SkillKind::Enchantment)
+        && skill.deeds.iter().any(stays)
 }
 
 fn removes_conditions(does: &Does) -> bool {

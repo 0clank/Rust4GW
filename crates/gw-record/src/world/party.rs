@@ -63,6 +63,7 @@ struct Build {
     /// The lowest and the highest of each attribute.
     ranks: BTreeMap<String, (u32, u32)>,
     max_health: BTreeMap<u32, u32>,
+    max_energy: BTreeMap<u32, u32>,
     energy: BTreeMap<u32, u32>,
     from_player: BTreeMap<u32, u32>,
 }
@@ -122,6 +123,9 @@ impl Party {
                 if let Some(bar) = bar.filter(|_| stats.max_health > 0) {
                     let build = self.builds.entry(bar).or_default();
                     *build.max_health.entry(stats.max_health).or_default() += 1;
+                    if stats.max_energy > 0 {
+                        *build.max_energy.entry(stats.max_energy).or_default() += 1;
+                    }
                 }
             }
             // Others tell of heals, energy or casting times, and are no fight
@@ -333,6 +337,7 @@ impl Party {
             longest = longest.max(seconds(build.fight));
             let ranks = build.ranks.iter();
             let most = build.max_health.iter().max_by_key(|(_, count)| **count);
+            let energy = build.max_energy.iter().max_by_key(|(_, count)| **count);
             SeenBuild {
                 is_hero,
                 profession,
@@ -343,6 +348,7 @@ impl Party {
                     .map(|(name, (_, highest))| (name.clone(), *highest))
                     .collect(),
                 max_health: most.map(|(health, _)| *health),
+                max_energy: energy.map(|(energy, _)| *energy),
                 used: build.skills.iter().map(|(id, it)| (*id, it.0)).collect(),
                 worn: member.worn.clone(),
             }
@@ -500,6 +506,8 @@ pub struct SeenBuild {
     /// With runes and consumables.
     pub ranks: BTreeMap<String, u32>,
     pub max_health: Option<u32>,
+    /// Only from a recording, not from the database.
+    pub max_energy: Option<u32>,
     /// How often it used each skill in fights.
     pub used: BTreeMap<u32, u32>,
     /// Armor and what is in its hands. Only from a recording, not from the database.

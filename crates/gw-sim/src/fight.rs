@@ -38,7 +38,6 @@ pub struct Fighter {
     pub(crate) energy_of_dead: u32,
     pub(crate) more_armor: Vec<MoreArmor>,
     pub(crate) lent_armor: i32,
-    pub(crate) lent_health: u32,
     pub(crate) less_from: Vec<LessDamage>,
     pub(crate) creature: Option<String>,
     pub(crate) more_health: Vec<(While, u32)>,
@@ -181,7 +180,6 @@ impl Fighter {
             more_health: Vec::new(),
             more_energy: Vec::new(),
             lent_armor: 0,
-            lent_health: 0,
             shorter_conditions: Vec::new(),
             shorter_hexes: 0,
             upgrades: WeaponUpgrades::default(),
@@ -331,12 +329,6 @@ impl Fighter {
     // https://wiki.guildwars.com/wiki/Armor_calculation
     pub fn lent_armor(mut self, points: i32) -> Self {
         self.lent_armor = points;
-        self
-    }
-
-    /// Health that consumables give the minions of this one. That of itself is already in its own health.
-    pub fn lent_health(mut self, points: u32) -> Self {
-        self.lent_health = points;
         self
     }
 
@@ -715,6 +707,8 @@ pub enum Does {
     Heal(u32),
     GainEnergy(u32),
     LoseEnergy(u32),
+    /// The nearest spirit of any side loses all energy, and whoever does it gains this percent of it.
+    DrainSpirit(u32),
     /// For whoever does it: so much for each ally in earshot, itself too, but not more than `most`.
     GainEnergyPerAlly {
         each: u32,
@@ -1276,6 +1270,8 @@ pub enum When {
     HitsWithSkill,
     HitsCritically,
     Dies,
+    /// It drops what it holds, such as the ashes of a spirit.
+    Dropped,
     Kills,
     /// Something takes health from it.
     Hurt,

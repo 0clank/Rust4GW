@@ -84,6 +84,8 @@ pub const HALF_RANGE: [&str; 2] = [
 /// The rank of what goes by no attribute but by the level of whoever has it, asked for like that of an attribute. With it the numbers
 /// of the game give what the wiki has for foes of these levels.
 pub const HALF_THE_LEVEL: &str = "half the level";
+/// Of the energy that the nearest spirit loses.
+pub const DRAINS_SPIRIT: &str = "percent of the spirit's energy that you gain";
 const COVERS_ADJACENT: &str = "hex also covers foes adjacent to target";
 
 /// As Afflicted do when they die. The numbers of the game are for a rank, and half the level fits the damage that
@@ -221,6 +223,30 @@ pub fn more_ranks(skill: &Skill, of: &str, rank_of: impl Fn(&str) -> u32) -> Opt
     Some(skill.at_rank(effect.amount.as_ref()?, rank)? as u32)
 }
 
+/// Whether it makes attacks faster and nothing else, apart from more damage taken. Foes in hard mode do not use such skills.
+// https://wiki.guildwars.com/wiki/Hard_mode. Recorded foes never used Frenzy
+fn only_speeds_attacks(skill: &Skill) -> bool {
+    let is_no_use =
+        |it: &Effect| matches!(it.what.as_str(), "faster_attack" | "damage_taken_percent");
+    has(skill, "faster_attack") && skill.does.iter().all(is_no_use)
+}
+
+/// Foes do not use it: it is always there, such as Turtle Shell, or no use to them.
+pub fn is_not_used_by_foes(skill: &Skill) -> bool {
+    let numbers = [
+        skill.energy,
+        skill.adrenaline,
+        skill.activation,
+        skill.recharge,
+    ];
+    let is_always_there = numbers.iter().all(Option::is_none)
+        && matches!(
+            kind_of(&skill.skill_type),
+            SkillKind::Other | SkillKind::Stance
+        );
+    is_always_there || only_speeds_attacks(skill)
+}
+
 fn says(skill: &Skill, only_if: &str) -> bool {
     let mut does = skill.does.iter();
     does.any(|effect| effect.only_if.as_deref() == Some(only_if))
@@ -297,6 +323,14 @@ pub struct Reader<'a> {
 impl Reader<'_> {
     pub fn number(&self, amount: &Option<Amount>) -> Option<f32> {
         self.skill.at_rank(amount.as_ref()?, self.rank)
+    }
+
+    /// How long the skill itself says that everything stays, for effects that do not say it.
+    fn time_until_end(&self) -> Duration {
+        let ends = self.skill.does.iter().filter(|it| it.what == "ends");
+        ends.filter_map(|it| self.lasts(it))
+            .next()
+            .unwrap_or(UNTIL_REMOVED)
     }
 
     pub fn points(&self, effect: &Effect) -> Option<u32> {
@@ -554,7 +588,13 @@ impl Reader<'_> {
                 self.when(effect, to, When::StruckBySpirit, does, To::Target)?;
             }
             Some("ally struck by an attack") => {
-                self.when_on(To::Target, When::Struck, does, To::Target, UNTIL_REMOVED);
+                self.when_on(
+                    To::Target,
+                    When::Struck,
+                    does,
+                    To::Target,
+                    self.time_until_end(),
+                );
             }
             Some("each hit") => {
                 let times = self.number(&effect.times);
@@ -564,9 +604,9 @@ impl Reader<'_> {
                     Does::GainEnergy(_) | Does::Heal(_) | Does::GainAdrenaline(_)
                 );
                 let to = if is_good { To::Holder } else { To::Target };
-                self.when_on(To::Target, When::Hits, does, to, UNTIL_REMOVED);
+                self.when_on(To::Target, When::Hits, does, to, self.time_until_end());
                 if let Some(times) = times {
-                    let stay = self.stay(To::Target, UNTIL_REMOVED);
+                    let stay = self.stay(To::Target, self.time_until_end());
                     *stay = stay.clone().counted(times as u32, When::Hits);
                 }
             }
@@ -585,6 +625,13 @@ impl Reader<'_> {
                 self.when(effect, on, When::Struck, does, To::Target)?;
             }
             Some(CREATION) => self.when(effect, To::Own, When::Creates, does, to)?,
+            Some("drop") => {
+                let to = match effect.to.as_deref() {
+                    Some("party") => To::Party(range::exact::PARTY),
+                    _ => to,
+                };
+                self.when(effect, To::Own, When::Dropped, does, to)?;
+            }
             Some("end") => self.when(effect, To::Target, When::Ends, does, to)?,
             Some("each second") => {
                 for second in 1..=self.lasts(effect)?.as_secs() {
@@ -700,7 +747,14 @@ impl Reader<'_> {
                 Does::Heal(self.favor)
             }
             "heal" => Does::Heal(self.points(effect)?),
-            "energy_gain" => Does::GainEnergy(self.points(effect)?),
+            "energy_gain" => {
+                // This is the gain from a spirit with all its energy, and beside it stands the part that it is
+                let mut effects = self.skill.does.iter();
+                match effects.find(|it| it.text.as_deref() == Some(DRAINS_SPIRIT)) {
+                    Some(part) => Does::DrainSpirit(self.points(part)?),
+                    None => Does::GainEnergy(self.points(effect)?),
+                }
+            }
             "energy_loss" => Does::LoseEnergy(self.points(effect)?),
             "more_attack_damage" => Does::StrikeHarder(self.points(effect)?),
             "interrupt" => Does::Interrupt {
@@ -1099,7 +1153,10 @@ mod tests {
         );
         // Only the spell itself is kept from being ready
         has("Auspicious Incantation", &["of: Cost", "Disable(LastUsed"]);
-        has("Destructive Was Glaive", &["(Ends, Deed { what: Damage("]);
+        has(
+            "Destructive Was Glaive",
+            &["(Dropped, Deed { what: Damage("],
+        );
     }
 
     /// Meteor Shower goes on for 9 s, and nobody lies there that long. Mend Condition takes one condition and not all.

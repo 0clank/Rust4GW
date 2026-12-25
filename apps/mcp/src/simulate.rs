@@ -27,9 +27,7 @@ use gw_core::{
 use gw_data::connections;
 use gw_json::{Choices, JsonBot, read_file};
 use gw_record::Worn;
-use gw_record::world::{
-    self, Amount, Consumable, Counts, Kind, KnownKind, Numbers, SeenBuild, Skill,
-};
+use gw_record::world::{self, Consumable, Counts, Kind, KnownKind, Numbers, SeenBuild, Skill};
 use gw_sim::fight::{DamageKind, Fighter, SkillKind};
 use gw_sim::{
     Character, Foe, Ground, Happened, Map, Scenario, SimSkill, Terrain, Who, World, skills,
@@ -50,8 +48,11 @@ const HEROES: usize = 3;
 /// The effects of what the party of the recordings had used. The heroes only have those for the whole party.
 // The numbers are in the table consumable
 const USED: [u32; 7] = [2520, 2521, 2522, 1945, 2604, 2605, 2649];
-/// With consumables. Not in the database, but seen in the recordings: 70 to 72, and 60 for the monk's secondary.
-const ENERGY_OF_PARTY: u32 = 70;
+/// With consumables. For builds from the database, which does not have it. In recordings the player had 70 to 72, and heroes 40 to 54.
+const ENERGY_OF_PLAYER: u32 = 70;
+const ENERGY_OF_HERO: u32 = 52;
+/// Everything but Fast Casting together: https://wiki.guildwars.com/wiki/Activation_time
+const FASTEST_CASTS: f32 = 0.75;
 /// Rank of an attribute of a foe in hard mode that nobody knows: https://guildwars.fandom.com/wiki/Hard_mode says 19 or 20, and most
 /// of those that the other wiki lists are 20. The Divine Favor of one recorded monk fits 12 better.
 const RANK_OF_FOE: u32 = 20;
@@ -386,7 +387,10 @@ struct Place {
 
 impl Place {
     fn build(&self) -> Map {
-        let map = Map::explorable(self.id, self.start).ground(self.ground.clone());
+        // Where the shrines of a map are is not known, but one is near the entrance
+        let map = Map::explorable(self.id, self.start)
+            .shrine(self.start)
+            .ground(self.ground.clone());
         self.foes.iter().cloned().fold(map, Map::foe)
     }
 }
@@ -657,6 +661,10 @@ impl<'a> Loader<'a> {
         for &id in &bar {
             // Spirits of foes use skills too, such as "Pain (attack)"
             if !skill_name(SkillId(id)).contains("(attack)")
+                && !self
+                    .skills
+                    .get(&id)
+                    .is_some_and(effects::is_not_used_by_foes)
                 && let Some(skill) =
                     self.skill_of_bar(id, &bar, rank, times_of_foe(id, is_boss), weapon.reach)
             {
@@ -800,34 +808,6 @@ impl<'a> Loader<'a> {
         Ok(gear)
     }
 
-    /// Some enchantments, such as Masochism, raise attributes as long as they are kept up, and heroes always do that.
-    fn with_more_ranks(&self, build: &SeenBuild) -> SeenBuild {
-        let mut build = build.clone();
-        let used = build.skills.iter().filter(|id| !is_seldom(&build, id));
-        let used: Vec<_> = used.filter_map(|id| self.skills.get(id)).collect();
-        for skill in used {
-            let kept_up = skill.does.iter().filter(|it| {
-                it.what == "ranks"
-                    && !it.less
-                    && it.lasts.is_some()
-                    && it.only_if.is_none()
-                    && it.to.as_deref() == Some("self")
-            });
-            for effect in kept_up {
-                let Some(Amount::Number(more)) = effect.amount else {
-                    continue;
-                };
-                let names = effect.of.iter().flat_map(|of| of.split(" and "));
-                for name in names {
-                    if let Some(rank) = build.ranks.get_mut(name) {
-                        *rank += more as u32;
-                    }
-                }
-            }
-        }
-        build
-    }
-
     /// Whoever has a skill for a pet has one. Which animal it is, nobody has recorded.
     fn has_pet(&self, bar: &[u32]) -> bool {
         let mut skills = bar.iter().filter_map(|id| self.skills.get(id));
@@ -836,7 +816,6 @@ impl<'a> Loader<'a> {
 
     fn character(&mut self, build: &SeenBuild, consumables: &[Consumable]) -> Answer<Character> {
         self.learn(&build.skills)?;
-        let build = &self.with_more_ranks(build);
         let own = |what: &str| {
             let used = consumables
                 .iter()
@@ -854,24 +833,21 @@ impl<'a> Loader<'a> {
         };
         let sum = |what: &str| own(what).iter().sum::<i32>();
 
-        // What the whole party gets, its minions get too. Grail of Might gives 100, and recorded minions had 100 more than the wiki says
-        let shared = consumables.iter().filter(|it| it.whole_party);
-        let shared = shared.filter_map(|it| it.gives.get("max_health").copied());
-        let for_all = shared.sum::<i32>().max(0) as u32;
-
         let rank = |name: &str| build.ranks.get(name).copied().unwrap_or(0);
         let (casts, recharges): (f32, f32) = (part("faster_casting"), part("faster_recharge"));
+        let casts = casts.max(FASTEST_CASTS);
         // rules in world.db: move_speed and fastest_move_percent
         let speed = 288.0 * (1.0 + sum("faster_move") as f32 / 100.0).min(1.34);
         let profession = build.profession.as_deref().and_then(profession_of);
+        // https://wiki.guildwars.com/wiki/Attack_speed: 33% at most, which take a third of the time
+        let attacks = sum("faster_attack").max(most("faster_attack")).clamp(0, 33) as u32;
+        let attacks = 100 * attacks / (100 - attacks);
         let fighter = Fighter::new(20)
             .armor(armor_of_character(profession))
             .lent_armor(sum("armor"))
-            .lent_health(for_all)
             .less_damage(sum("less_damage_taken").max(0) as u32)
             .health_pips(sum("health_regeneration") as f32)
-            // https://wiki.guildwars.com/wiki/Attack_speed: 33% at most
-            .attacks_faster((sum("faster_attack").max(most("faster_attack")).min(33)) as u32)
+            .attacks_faster(attacks)
             .casts_in(casts)
             .recharges_in(recharges)
             .speed(speed);
@@ -881,9 +857,14 @@ impl<'a> Loader<'a> {
         if self.has_pet(&build.skills) {
             fighter = fighter.pet(pets::pet(20, rank(pets::BEAST_MASTERY)));
         }
+        let usual_energy = if build.is_hero {
+            ENERGY_OF_HERO
+        } else {
+            ENERGY_OF_PLAYER
+        };
         let mut character = Character::new()
             .health(build.max_health.unwrap_or(480))
-            .energy(ENERGY_OF_PARTY)
+            .energy(build.max_energy.unwrap_or(usual_energy))
             .reach(range::exact::SPELL)
             .fighter(fighter);
         if let Some(profession) = profession {
@@ -897,9 +878,8 @@ impl<'a> Loader<'a> {
                 None => 0,
             };
             let times = (casts, recharges);
-            let Some(mut skill) =
-                self.skill_of_bar(*id, &build.skills, rank, times, range::exact::SPELL)
-            else {
+            // The ranks of a recording have those in them that some enchantments add, such as Masochism. Heroes always keep them up
+            let Some(mut skill) = self.skill(*id, rank, times, range::exact::SPELL) else {
                 continue;
             };
             let of = self.skills[id].attribute.clone().unwrap_or_default();
@@ -1208,6 +1188,7 @@ mod tests {
                 who,
                 by: AgentId(if id == 9 { 2 } else { 9 }),
                 points: 10.0,
+                dealt: 10.0,
             },
         };
         let log = [

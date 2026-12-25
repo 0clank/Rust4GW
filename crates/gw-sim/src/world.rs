@@ -69,6 +69,12 @@ pub enum Happened {
     },
     /// The player walked into an obstacle or a wall.
     Blocked(Position),
+    /// Somebody begins to use a skill, which can still be stopped.
+    SkillBegun {
+        by: AgentId,
+        skill: SkillId,
+        target: AgentId,
+    },
     SkillUsed {
         by: AgentId,
         skill: SkillId,
@@ -80,6 +86,8 @@ pub enum Happened {
         who: Who,
         by: AgentId,
         points: f32,
+        /// Also what is more than it had left. The game tells this number, and recordings have it.
+        dealt: f32,
     },
     /// Somebody begins to attack, with the weapon or a skill.
     Attacks {

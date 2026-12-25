@@ -74,6 +74,20 @@ fn wait(sim: &Sim, milliseconds: u64) {
     session.sleep(ms(milliseconds)).unwrap();
 }
 
+/// Foes sometimes attack before they use a skill.
+fn wait_until_begun(sim: &Sim, wanted: u32) {
+    let is_it =
+        |it: &Entry| matches!(it.what, Happened::SkillBegun { skill, .. } if skill.0 == wanted);
+    let has_begun = (0..200).any(|_| {
+        let has_begun = sim.log().iter().any(is_it);
+        if !has_begun {
+            wait(sim, 100);
+        }
+        has_begun
+    });
+    assert!(has_begun, "nobody began skill {wanted}");
+}
+
 /// The points of all hits on one side that took something, in their order.
 fn hurt(sim: &Sim, wanted: Who) -> Vec<f32> {
     let log = sim.log().into_iter();
@@ -170,7 +184,7 @@ fn foes_keep_skills_without_a_recharge_for_when_nothing_else_is_ready() {
         first_ones.count() as f32 / 400.0
     };
     let without = part_of_first(Duration::ZERO);
-    assert!((0.22..0.36).contains(&without), "{without}");
+    assert!((0.26..0.39).contains(&without), "{without}");
     let with = part_of_first(ms(8_000));
     assert!((0.43..0.57).contains(&with), "{with}");
 }
@@ -204,9 +218,11 @@ fn foes_attack_between_their_skills_but_not_always() {
     let between = uses.windows(2).map(|two| two[1] - two[0]);
     let at_once = between.filter(|time| *time < ms(2_300)).count() as f32;
     let part = at_once / uses.len() as f32;
-    assert!((0.57..0.71).contains(&part), "{part}");
-    // A tenth of a second more than worked out for each time that it thinks
-    assert!((330..=380).contains(&uses.len()), "{}", uses.len());
+    assert!((0.43..0.57).contains(&part), "{part}");
+    // After an attack it is 1 of 4, so 4 attacks follow on half of the skills
+    let is_attack = |it: &&Entry| matches!(it.what, Happened::Attacks { .. });
+    let attacks = log.iter().filter(is_attack).count() as f32 / uses.len() as f32;
+    assert!((1.6..2.4).contains(&attacks), "{attacks}");
 }
 
 #[test]
@@ -216,7 +232,7 @@ fn an_interrupted_spell_does_nothing_and_has_to_recharge() {
         .fighter(
             Fighter::new(20)
                 .energy(50)
-                .weapon((0, 0), DamageKind::Physical, LONG),
+                .weapon((0, 0), DamageKind::Physical, ms(1_000)),
         )
         .reach(1_000.0)
         .skill(slow);
@@ -234,7 +250,7 @@ fn an_interrupted_spell_does_nothing_and_has_to_recharge() {
     let sim = Scenario::new(field().foe(foe))
         .player(mage([drain]))
         .start();
-    wait(&sim, 1_000);
+    wait_until_begun(&sim, 1);
     use_skill(&sim, 1);
     wait(&sim, 20_000);
     assert!(hurt(&sim, Who::Party).is_empty());
@@ -244,43 +260,34 @@ fn an_interrupted_spell_does_nothing_and_has_to_recharge() {
 }
 
 /// Heroes have no reaction time and may interrupt the same skill: https://wiki.guildwars.com/wiki/Hero_behavior
+/// As in recordings: one in e has not noticed after 0.6 s.
 #[test]
-fn heroes_interrupt_the_same_skill_at_the_same_time() {
-    let stop = Deed::new(Does::Interrupt { only_spells: false }, To::Target);
-    let hero = || {
+fn heroes_notice_a_skill_after_a_moment_and_sometimes_too_late() {
+    let part_stopped = |takes| {
+        let stop = Deed::new(Does::Interrupt { only_spells: false }, To::Target);
         let interrupt = SimSkill::new(2, Effect::Nothing)
             .range(1_000.0)
             .activation(ms(250))
             .recharge(LONG)
-            .does(SkillKind::Spell, Aim::Foe, [stop.clone()]);
-        mage([interrupt])
+            .does(SkillKind::Spell, Aim::Foe, [stop]);
+        let stopped = (0..300).filter(|seed| {
+            let foe = caster(spell(1, fire(1)).activation(ms(takes)).recharge(LONG));
+            let sim = Scenario::new(field().foe(foe))
+                .player(mage([]))
+                .hero(HeroId(1), mage([interrupt.clone()]))
+                .seed(*seed)
+                .start();
+            wait_until_begun(&sim, 1);
+            wait(&sim, takes + 500);
+            hurt(&sim, Who::Party).is_empty()
+        });
+        stopped.count() as f32 / 300.0
     };
-    for seed in 0..20 {
-        let foe = caster(spell(1, fire(1)).activation(ms(3_000)).recharge(LONG));
-        let sim = Scenario::new(field().foe(foe))
-            .player(mage([]))
-            .hero(HeroId(1), hero())
-            .hero(HeroId(2), hero())
-            .seed(seed)
-            .start();
-        // Long enough for every foe to use its skill between its attacks
-        wait(&sim, 40_000);
-        let log = sim.log().into_iter();
-        let used: Vec<Duration> = log
-            .filter(|it| {
-                matches!(
-                    it.what,
-                    Happened::SkillUsed {
-                        skill: SkillId(2),
-                        ..
-                    }
-                )
-            })
-            .map(|it| it.at)
-            .collect();
-        assert_eq!(used.len(), 2);
-        assert_eq!(used[0], used[1]);
-    }
+    // It has 0.75 s to notice, and 1 - e^(-0.75 / 0.6) is 0.71
+    let short = part_stopped(1_000);
+    assert!((0.60..0.80).contains(&short), "{short}");
+    let long = part_stopped(4_000);
+    assert!(long > 0.97, "{long}");
 }
 
 /// "Their interrupts are never late": https://wiki.guildwars.com/wiki/Hero_behavior
@@ -294,7 +301,7 @@ fn heroes_only_interrupt_a_skill_if_they_are_in_time() {
             .activation(ms(takes))
             .recharge(LONG)
             .does(SkillKind::Spell, Aim::Foe, [stop.clone()]);
-        let foe = caster(spell(1, fire(1)).activation(ms(4_000)).recharge(LONG));
+        let foe = caster(spell(1, fire(1)).activation(ms(8_000)).recharge(LONG));
         let sim = Scenario::new(field().foe(foe))
             .player(mage([]))
             .hero(HeroId(1), mage([interrupt]))
@@ -307,7 +314,7 @@ fn heroes_only_interrupt_a_skill_if_they_are_in_time() {
         (used(2), used(1))
     };
     assert_eq!(ends(3_000), (true, false));
-    assert_eq!(ends(5_000), (false, true));
+    assert_eq!(ends(9_000), (false, true));
 }
 
 #[test]
@@ -330,7 +337,7 @@ fn bleeding_takes_6_points_each_second_until_it_ends() {
 #[test]
 fn a_spirit_attacks_a_foe_that_fights_until_its_time_is_over() {
     let spirit = Spirit::new(10, ms(7_000)).attacks(Does::Damage(24, None));
-    let fighter = Fighter::new(20).weapon((0, 0), DamageKind::Physical, LONG);
+    let fighter = Fighter::new(20).weapon((0, 0), DamageKind::Physical, ms(1_000));
     let foe = Foe::at(900.0, 0.0)
         .health(1_000)
         .reach(1_000.0)
@@ -354,7 +361,11 @@ fn what_a_spirit_shoots_is_lost_when_the_foe_dies_first() {
         foe.fighter(unarmed().speed(0.0))
     };
     let map = field().foe(foe(500.0)).foe(foe(1_240.0));
-    let sim = Scenario::new(map).player(mage([ritual(1, spirit)])).start();
+    let sim = Scenario::new(map)
+        .player(mage([ritual(1, spirit)]))
+        // The spirit begins with the nearer one
+        .seed(1)
+        .start();
     wait(&sim, 500);
     use_skill(&sim, 1);
     wait(&sim, 2_500);
@@ -374,21 +385,29 @@ fn spirits_protect_the_party_and_pay_for_it_with_their_health() {
             .fighter(
                 Fighter::new(20)
                     .energy(50)
-                    .weapon((0, 0), DamageKind::Physical, LONG),
+                    .weapon((0, 0), DamageKind::Physical, ms(1_000)),
             );
         let foe = foe.skill(spell(2, fire(100)).activation(ms(2_000)).recharge(LONG));
         let sim = Scenario::new(field().foe(foe))
             .player(mage([ritual(1, spirit)]))
             .start();
         use_skill(&sim, 1);
-        // Long enough for every foe to use its skill between its attacks
-        wait(&sim, 20_000);
         let session = Session::new(&sim, Control::new(), 1, |_| {});
-        let agents = session.agents().unwrap();
-        let mut spirits = agents.iter().filter(|agent| agent.is_spirit());
-        let left = spirits.next().map(|it| (it.health * 200.0).round());
+        let left = || {
+            let agents = session.agents().unwrap();
+            let mut spirits = agents
+                .iter()
+                .filter(|agent| agent.allegiance == Allegiance::Spirit);
+            spirits.next().map(|it| (it.health * 200.0).round())
+        };
+        // Long enough for every foe to use its skill between its attacks. Later the spirit regains its health
+        let mut least = None;
+        for _ in 0..40 {
+            wait(&sim, 500);
+            least = least.into_iter().chain(left()).reduce(f32::min);
+        }
         let hits = hurt(&sim, Who::Party).into_iter().fold(0.0, f32::max);
-        (hits, left)
+        (hits, least)
     };
     // A spirit of level 10 has 200 points. 10% of 500 is the most that a hit takes
     let limit = Guard::Limit {
@@ -407,7 +426,7 @@ fn spirits_of_foes_fight_too_but_do_not_count_for_the_vanquish() {
         .fighter(
             Fighter::new(20)
                 .energy(50)
-                .weapon((0, 0), DamageKind::Physical, LONG),
+                .weapon((0, 0), DamageKind::Physical, ms(1_000)),
         )
         .skill(ritual(1, spirit).recharge(LONG));
     let sim = Scenario::new(field().foe(foe))
@@ -517,8 +536,9 @@ fn healing_around_the_target_reaches_allies_that_are_near() {
         .recharge(ms(60_000))
         .does(SkillKind::Spell, Aim::Ally, [big, small]);
     let foe = |x: f32, health: f32| {
-        let foe = Foe::at(x, 0.0).health(1_000).fighter(unarmed());
-        (foe.in_group(1), health)
+        // It cannot get to anybody, because who fights regains no health
+        let foe = Foe::at(x, 0.0).health(1_000).reach(10.0);
+        (foe.in_group(1).fighter(unarmed().speed(0.0)), health)
     };
     let foes = [foe(900.0, 0.2), foe(1_000.0, 0.5), foe(1_900.0, 0.5)];
     let map = foes
@@ -737,7 +757,7 @@ fn walls_stop_the_attacks_of_spirits_too() {
     assert_eq!(hits(100.0), 0);
 }
 
-/// How often a hero uses this on a minion that bleeds.
+/// How often a hero uses this on a minion that is weak.
 fn uses_on_minion(helps: Does) -> usize {
     let raise = SimSkill::new(1, Effect::Nothing).activation(ms(500)).does(
         SkillKind::Spell,
@@ -749,13 +769,13 @@ fn uses_on_minion(helps: Does) -> usize {
         .activation(ms(500))
         .recharge(ms(1_000))
         .does(SkillKind::Spell, Aim::Ally, [Deed::new(helps, To::Target)]);
-    let bleeds = Stay::condition(Condition::Bleeding, LONG);
+    let weakens = Stay::condition(Condition::Weakness, LONG);
     let foe = Foe::at(1_300.0, 0.0)
         .health(100_000)
         .reach(500.0)
         .notices(800.0)
         .fighter(unarmed().energy(1_000).speed(0.0));
-    let spells = (3..23).map(|id| spell(id, Does::Leaves(bleeds.clone())).range(500.0));
+    let spells = (3..23).map(|id| spell(id, Does::Leaves(weakens.clone())).range(500.0));
     let foe = spells.fold(foe, Foe::skill);
     let map = field().foe(target(Fighter::new(20))).foe(foe);
     let sim = Scenario::new(map)
@@ -1252,7 +1272,7 @@ fn a_critical_hit_of_a_minion_is_not_always_its_strongest() {
 #[test]
 fn consumables_of_the_master_help_its_minion_too() {
     let tough = Minion::new(Fighter::new(20).armor(60), 1_000, 600.0);
-    let hit_on = |armor, health| {
+    let hit_on = |armor| {
         let raise = SimSkill::new(1, Effect::Nothing).activation(ms(500)).does(
             SkillKind::Spell,
             Aim::Own,
@@ -1263,7 +1283,7 @@ fn consumables_of_the_master_help_its_minion_too() {
         let map = field()
             .foe(target(Fighter::new(20)))
             .foe(foe.fighter(fighter));
-        let master = unarmed().lent_armor(armor).lent_health(health);
+        let master = unarmed().lent_armor(armor);
         let sim = Scenario::new(map)
             .player(mage([raise]).fighter(master))
             .start();
@@ -1275,9 +1295,9 @@ fn consumables_of_the_master_help_its_minion_too() {
             hurt(&sim, Who::Minion).first().copied(),
         )
     };
-    assert_eq!(hit_on(0, 0), (1_000, Some(40.0)));
+    assert_eq!(hit_on(0), (1_000, Some(40.0)));
     // 40 x 2^(-20 / 40)
-    assert_eq!(hit_on(20, 50), (1_050, Some(28.0)));
+    assert_eq!(hit_on(20), (1_000, Some(28.0)));
 }
 
 /// Its master attacks the foe at 2,300, but the one at 1,200 is much nearer to the minion.
@@ -1370,10 +1390,13 @@ fn a_hex_can_wait_for_skills_and_reach_the_others_nearby() {
         most: None,
     };
     let panic = Stay::new(LONG).on(When::UsesSkill, Deed::new(Does::Damage(30, None), others));
+    // It stays there, also when the first one wakes it
     let near = Foe::at(950.0, 0.0).health(777).notices(0.0);
     let far = Foe::at(1_500.0, 0.0).health(888).notices(0.0);
     let foe = caster(spell(1, fire(100)).activation(ms(2_000)).recharge(LONG));
-    let map = field().foe(foe).foe(near.fighter(unarmed().armor(60)));
+    let map = field()
+        .foe(foe)
+        .foe(near.fighter(unarmed().armor(60).speed(0.0)));
     let map = map.foe(far.fighter(unarmed().armor(60)));
     let sim = Scenario::new(map).player(mage([hex(2, panic)])).start();
     use_skill(&sim, 1);
@@ -1418,7 +1441,7 @@ fn some_effects_only_reach_those_who_do_or_are_something() {
 /// 24 more armor let through 66 of 100, but only those who stand still have it.
 #[test]
 fn armor_for_standing_still_does_not_help_while_walking() {
-    let hits = |walks: bool| {
+    let try_out = |walks: bool, seed: u64| {
         let stay = Stay::new(LONG).gives(Gives::ArmorStanding(24));
         let shout = SimSkill::new(1, Effect::Nothing).does(
             SkillKind::Other,
@@ -1429,6 +1452,7 @@ fn armor_for_standing_still_does_not_help_while_walking() {
         let blow = spell(2, fire(100)).activation(ms(1_000)).recharge(LONG);
         let sim = Scenario::new(field().foe(caster(blow)))
             .player(mage([shout]))
+            .seed(seed)
             .start();
         use_skill(&sim, 1);
         if walks {
@@ -1438,6 +1462,11 @@ fn armor_for_standing_still_does_not_help_while_walking() {
         }
         wait(&sim, 6_000);
         hurt(&sim, Who::Party)
+    };
+    // Not every foe begins with its skill, and then the player is gone
+    let hits = |walks| {
+        let mut tries = (0..20).map(|seed| try_out(walks, seed));
+        tries.find(|hits| !hits.is_empty()).unwrap()
     };
     assert_eq!(hits(false), [66.0]);
     assert_eq!(hits(true), [100.0]);
@@ -1805,9 +1834,9 @@ fn a_skill_can_sometimes_work_with_one_rank_more() {
 fn a_foe_that_begins_to_fight_brings_the_group_next_to_it_but_not_the_one_behind() {
     let place = [
         (900.0, 0.0),
-        (1_800.0, 0.0),
-        (2_700.0, 0.0),
-        (900.0, -1_100.0),
+        (1_350.0, 0.0),
+        (1_900.0, 0.0),
+        (900.0, -600.0),
     ];
     let foes = (1..).zip(place).map(|(group, (x, y))| {
         Foe::at(x, y)

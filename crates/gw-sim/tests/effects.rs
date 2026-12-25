@@ -93,6 +93,20 @@ fn wait(sim: &Sim, milliseconds: u64) {
     session.sleep(ms(milliseconds)).unwrap();
 }
 
+/// Foes sometimes attack before they use a skill.
+fn wait_until_begun(sim: &Sim, wanted: u32) {
+    let is_it =
+        |it: &Entry| matches!(it.what, Happened::SkillBegun { skill, .. } if skill.0 == wanted);
+    let has_begun = (0..200).any(|_| {
+        let has_begun = sim.log().iter().any(is_it);
+        if !has_begun {
+            wait(sim, 100);
+        }
+        has_begun
+    });
+    assert!(has_begun, "nobody began skill {wanted}");
+}
+
 fn hurt(sim: &Sim, wanted: Who) -> Vec<f32> {
     let log = sim.log().into_iter();
     log.filter_map(|entry| match entry.what {
@@ -124,7 +138,7 @@ fn a_knock_down_stops_a_spell_except_of_those_who_cannot_fall() {
             [at_foe(2, stand), at_foe(3, Does::KnockDown(ms(2_000)))],
         );
         use_skill(&sim, 1);
-        wait(&sim, 2_000);
+        wait_until_begun(&sim, 1);
         use_skill(&sim, 2);
         wait(&sim, 8_000);
         hurt(&sim, Who::Party)
@@ -387,7 +401,7 @@ fn a_foe_can_be_kept_from_spells_or_from_attacks() {
         );
         let sim = start([foe], [at_foe(2, stays(gives))]);
         use_skill(&sim, 1);
-        wait(&sim, 12_000);
+        wait(&sim, 40_000);
         let lost = hurt(&sim, Who::Party);
         // The first of both can have begun before
         let spells = lost.iter().filter(|it| **it == 100.0).count();
@@ -1088,7 +1102,7 @@ fn skills_that_need_a_touch_can_fail() {
     let used_and_hurt = |does| {
         let sim = start([foe.clone()], [for_self(2, does)]);
         use_skill(&sim, 1);
-        wait(&sim, 20_000);
+        wait(&sim, 50_000);
         let used = sim.log().into_iter().filter(
             |it| matches!(it.what, Happened::SkillUsed { skill, .. } if skill == SkillId(1)),
         );
@@ -1133,7 +1147,7 @@ fn a_spirit_can_heal_one_ally_after_the_other() {
     use_skill(&sim, 1);
     wait(&sim, 1_500);
     use_skill(&sim, 2);
-    wait(&sim, 6_000);
+    wait(&sim, 5_700);
     // At 1 and at 5 seconds after it was made. Nothing else heals so soon after a wound
     let health = sim.world(|world| world.player().unwrap().health) * 500.0;
     assert!((355.0..=365.0).contains(&health), "{health}");
