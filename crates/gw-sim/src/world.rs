@@ -622,6 +622,10 @@ impl World {
         }
         self.ground_changes += 1;
         self.find_footing();
+        // They go by the pieces of the old one
+        for unit in &mut self.units {
+            unit.way = None;
+        }
     }
 
     /// Opens a [`Ground::door`] of the current map.
