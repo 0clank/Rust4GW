@@ -187,7 +187,7 @@ fn an_attacked_foe_dies_lies_there_and_is_counted() -> Result<()> {
     assert_eq!(session.vanquish()?, Vanquish { killed: 1, left: 1 });
     assert_eq!(session.target()?, Some(foe.id));
 
-    session.sleep(ms(40_000))?;
+    session.sleep(ms(50_000))?;
     assert_eq!(session.agent(foe.id)?, None);
     assert_eq!(session.target()?, None);
     assert_eq!(session.vanquish()?, Vanquish { killed: 1, left: 1 });

@@ -1112,6 +1112,63 @@ fn each_corpse_gives_one_minion_and_some_foes_leave_none() {
     assert_eq!(raised(foe().no_corpse(), true), 0);
 }
 
+/// Corpses of the party count as well, and whoever dies again leaves a new one.
+#[test]
+fn a_fallen_hero_gives_a_minion_after_each_death() {
+    let spell = |id, aim, what, to| {
+        SimSkill::new(id, Effect::Nothing)
+            .activation(ms(500))
+            .recharge(ms(1_000))
+            .does(SkillKind::Spell, aim, [Deed::new(what, to)])
+    };
+    let raise = spell(1, Aim::Own, Does::Raise(minion()), To::Own);
+    let revive = Does::Revive {
+        health: Some(50),
+        energy: 50,
+    };
+    let revive = spell(2, Aim::DeadAlly, revive, To::Target);
+    let sim = Scenario::new(field().foe(target(Fighter::new(20)).notices(0.0)))
+        .player(mage([raise, revive]))
+        .hero(HeroId(1), mage([]))
+        .start();
+    let hero = sim.world(|world| world.heroes()[0].id);
+    let raised = || {
+        for _ in 0..2 {
+            use_skill(&sim, 1);
+            wait(&sim, 2_000);
+        }
+        minions(&sim).len()
+    };
+    assert_eq!(raised(), 0);
+    sim.world(|world| world.kill(hero));
+    assert_eq!(raised(), 1);
+    let session = Session::new(&sim, Control::new(), 1, |_| {});
+    let slot = SkillSlot::new(2).unwrap();
+    let target = Some(hero);
+    session.send(Command::UseSkill { slot, target }).unwrap();
+    wait(&sim, 2_000);
+    assert!(!sim.world(|world| world.heroes()[0].is_dead()));
+    sim.world(|world| world.kill(hero));
+    assert_eq!(raised(), 2);
+}
+
+/// Fleshy foes lie there for 45 seconds, and bosses until the end.
+#[test]
+fn corpses_disappear_but_not_those_of_bosses() {
+    let raised = |foe: Foe, after: u64| {
+        let sim = necromancer(minion(), [foe, target(Fighter::new(20)).notices(0.0)]);
+        kill(&sim, 0..1);
+        wait(&sim, after);
+        use_skill(&sim, 1);
+        wait(&sim, 2_000);
+        minions(&sim).len()
+    };
+    let foe = || target(Fighter::new(20));
+    assert_eq!(raised(foe(), 40_000), 1);
+    assert_eq!(raised(foe(), 50_000), 0);
+    assert_eq!(raised(foe().boss(), 50_000), 1);
+}
+
 /// The foe is 900 away from the player.
 #[test]
 fn a_foe_that_explodes_hurts_those_near_it_when_it_dies() {
