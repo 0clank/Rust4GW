@@ -276,7 +276,7 @@ fn what_the_player_wears_is_written_with_its_numbers_and_runes() {
     let worn =
         |model, kind, mods: &[u8]| Stuff::new(ModelId(model)).kind(kind).mods(mods).equipped();
     let sim = Scenario::new(field())
-        .carries(worn(1, 27, &sword))
+        .carries(worn(1, 27, &sword).customised())
         .carries(worn(2, 5, &armor))
         .carries(Stuff::new(ModelId(3)))
         .start();
@@ -295,6 +295,7 @@ fn what_the_player_wears_is_written_with_its_numbers_and_runes() {
         (sword.damage, sword.needs, sword.shield),
         (Some((15, 22)), 9, None)
     );
+    assert_eq!((sword.customised, armor.customised), (true, false));
     assert_eq!(armor.upgrades, ["ASSASSIN_RUNES_SUPERIOR_SHADOW_ARTS"]);
     assert_eq!(armor.damage, None);
 }

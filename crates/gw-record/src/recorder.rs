@@ -967,6 +967,7 @@ fn worn(item: &Item) -> Worn {
         damage: find([0xA8, 0xA7]),
         shield: find([0xB8, 0xA7]).map(|(_, armor)| armor),
         needs: find([0x98, 0x27]).map_or(0, |(rank, _)| rank),
+        customised: item.is_customised,
         upgrades: upgrades
             .map(|(name, _)| name.trim_start_matches("STRUCT_").to_owned())
             .collect(),

@@ -35,6 +35,8 @@ const BONUS_ATTRIBUTES: [&str; 5] = [
 ];
 
 /// In the words of the database.
+/// So many percent more damage does a customised weapon: https://wiki.guildwars.com/wiki/Customize
+const CUSTOMISED: i32 = 20;
 const CORPSES_FASTER: &str = "spells that use corpses are cast 25% faster";
 
 /// What everything that somebody wears and holds does together.
@@ -77,6 +79,10 @@ impl Gear {
             // What is held in the hands protects everywhere
             let part = PIECES.iter().find(|(kind, _, _)| *kind == item.kind);
             let piece = part.map(|(_, _, piece)| *piece);
+            // Shields and focus items gain nothing from it, and have no damage
+            if item.customised && item.damage.is_some() {
+                gear.weapon.more_base = CUSTOMISED;
+            }
             let mut seen = BTreeSet::new();
             for name in &item.upgrades {
                 let Some(upgrade) = upgrades.get(name) else {
@@ -432,6 +438,7 @@ mod tests {
                 damage: None,
                 shield: None,
                 needs: 0,
+                customised: false,
                 upgrades: vec![name],
                 mods: (*mods).into(),
             });
@@ -538,6 +545,33 @@ mod tests {
         let both = || vec![given("damage_percent", -5), given("shorter_hexes", 20)];
         let gear = read(&[(7, "0A080821", both()), (19, "0A080821", both())]);
         assert_eq!((gear.less_dealt, gear.shorter_hexes), (5, 20));
+    }
+
+    /// https://wiki.guildwars.com/wiki/Customize: 20% for weapons, and nothing for shields or armor
+    #[test]
+    fn only_customised_weapons_do_more_damage() {
+        let more = |kind, damage, customised| {
+            let item = Worn {
+                model: 0,
+                kind,
+                sets: 0,
+                damage,
+                shield: None,
+                needs: 0,
+                customised,
+                upgrades: Vec::new(),
+                mods: String::new(),
+            };
+            let wearer = Wearer {
+                ranks: &BTreeMap::new(),
+                signets: 0,
+            };
+            let gear = Gear::read(&[item], &BTreeMap::new(), &wearer);
+            gear.weapon.more_base
+        };
+        assert_eq!(more(27, Some((15, 22)), true), 20);
+        assert_eq!(more(27, Some((15, 22)), false), 0);
+        assert_eq!(more(24, None, true), 0);
     }
 
     /// Tormentor's: 6 more on the chest, and 4 on the legs.

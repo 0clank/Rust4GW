@@ -120,6 +120,8 @@ pub struct LessDamage {
 /// What upgrades of a weapon add to its attacks.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct WeaponUpgrades {
+    /// So many percent more base damage, because it is customised. The rest is on top of it.
+    pub more_base: i32,
     /// So many percent more damage while something is so.
     pub stronger: Vec<(While, i32)>,
     /// The same against such creatures.

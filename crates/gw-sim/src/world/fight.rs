@@ -480,7 +480,9 @@ impl World {
         }
         // What is worn is added up, and skills multiply: https://wiki.guildwars.com/wiki/Effect_stacking
         let part_of = |percent: i32| (100 + percent).max(0) as f32 / 100.0;
-        let stronger = part_of(stronger) * by_skills * part_of(blow.percent);
+        // https://wiki.guildwars.com/wiki/Damage_calculation: "increases Base Damage by 20%, or a 1.20 multiplier"
+        let stronger = part_of(fighter.upgrades.more_base) * part_of(stronger);
+        let stronger = stronger * by_skills * part_of(blow.percent);
         let by_height = if is_melee {
             1.0
         } else {

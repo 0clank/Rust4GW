@@ -335,6 +335,7 @@ mod tests {
             damage: (kind == 36).then_some((14, 25)),
             shield: (kind == 24).then_some(16),
             needs,
+            customised: false,
             upgrades: Vec::new(),
             mods: mods.to_owned(),
         };
