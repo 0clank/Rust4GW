@@ -23,8 +23,8 @@ const BOW: &str = "Marksmanship";
 /// when it was 40 to 80, 26% when it was 80 to 120, and 1% of 270 when it was 140 or more.
 const DODGED_FROM: f32 = 110.0;
 /// Somebody who shoots from so much higher does twice the damage, and from so much lower half of it.
-// The wiki has no number: "up to 200%", for bows and spears. Worked out from 6,399 recorded shots of wands and staves on targets of
-// all heights, which fit 700 to 800, and 298 of bows, which fit that too
+// https://wiki.guildwars.com/wiki/Z-axis: up to twice as much, but not for wands and staves. There the recordings disagree: 6,399
+// shots of wands and staves on targets of all heights fit 700 to 800, and 298 of bows fit that too
 const TWICE_FROM: f32 = 750.0;
 const MOST_FROM_ABOVE: f32 = 2.0;
 /// What bows reach more for each unit that they are higher, and less for each unit that they are lower.
