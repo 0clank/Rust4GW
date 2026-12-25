@@ -62,6 +62,7 @@ impl Reader<'_> {
         let name = self.skill.name.trim_matches('"').to_owned();
         self.of_creatures(&name, effect)
             .or_else(|| self.of_players(&name, effect))
+            .or_else(|| self.of_missions(&name, effect))
             .or_else(|| self.of_changed_skills(effect))
             .or_else(|| self.last_always(&name, effect))
             .or_else(|| self.last_summoners(&name, effect))

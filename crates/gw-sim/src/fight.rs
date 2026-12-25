@@ -1076,6 +1076,19 @@ pub enum Does {
     CopyRemoved(Duration),
     /// The attack that this skill is hits three times,
     Thrice,
+    /// or up to so many others too that are this close to the target.
+    StrikeMore {
+        most: usize,
+        range: f32,
+    },
+    /// Whoever does it has these skills instead of its own, as long as [`Gives::InForm`] is on it, which has to follow. If it
+    /// loses its effects, that is everything but what is always there.
+    TakeForm {
+        skills: Vec<crate::scenario::SimSkill>,
+        loses_effects: bool,
+    },
+    /// Its form ends.
+    LeaveForm,
     /// So many percent less death penalty.
     WorkOff(u32),
     /// The experience for the last dead foe once more.
@@ -1572,9 +1585,20 @@ pub enum Gives {
     },
     /// Like [`Self::Miss`], but only for attacks from further away than beside the target.
     MissShots(u32),
+    /// It has the skills of [`Does::TakeForm`]. Its armor and its maximum health are just these, if there are any.
+    InForm {
+        armor: Option<i32>,
+        health: Option<u32>,
+    },
     /// Damage that it takes off hits altogether. Then it is gone.
     Absorbs(u32),
-    /// Armor against these creatures.
+    /// Percent more damage to these creatures,
+    DealsPercentAgainst(&'static str, i32),
+    /// points less from each hit of them,
+    LessFromCreature(&'static str, u32),
+    /// percent more adrenaline for hitting them,
+    MoreAdrenalineFrom(&'static str, i32),
+    /// and armor against them.
     ArmorAgainstCreature(&'static str, i32),
     /// Points more with each attack that hits one of these.
     StrikeHarderAgainst(&'static str, i32),
@@ -1703,6 +1727,8 @@ pub enum When {
     GetsEnchantment,
     /// It gets experience for a dead foe.
     Earns,
+    /// It takes a step.
+    Moves,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -2230,3 +2230,130 @@ fn alcohol_wears_off_after_a_while() {
     assert!(is_drunk(9, 290));
     assert!(!is_drunk(9, 310));
 }
+
+/// https://wiki.guildwars.com/wiki/Volfen_Blessing: other skills, armor and health for a while. The own skills come back after it,
+/// and only then the blessing recharges.
+#[test]
+fn a_form_has_its_own_skills_and_ends_by_itself_or_by_its_totem() {
+    let bar = |sim: &Sim| {
+        let slots = sim.skillbar(Member::Player).unwrap().slots;
+        slots.map(|it| (it.skill.map_or(0, |id| id.0), it.recharged))
+    };
+    let totem = for_self(12, Does::LeaveForm).recharge(ms(3_000));
+    let form = Does::TakeForm {
+        skills: vec![at_foe(11, damage(33)), totem],
+        loses_effects: true,
+    };
+    let in_form = Gives::InForm {
+        armor: Some(80),
+        health: Some(700),
+    };
+    let stay = Stay::new(ms(20_000)).gives(in_form);
+    let blessing = [form, Does::Leaves(stay)].map(|does| Deed::new(does, To::Own));
+    let blessing = skill(3, SkillKind::Other, Aim::Own, blessing).recharge(ms(60_000));
+    let start = || {
+        let own = [
+            for_self(1, stays(Gives::Health(50))),
+            at_foe(2, damage(1)),
+            blessing.clone(),
+        ];
+        let sim = start([idle(900.0)], own);
+        for slot in [1, 3] {
+            use_skill(&sim, slot);
+            wait(&sim, 1_500);
+        }
+        sim
+    };
+    let most = |sim: &Sim| sim.world(|world| world.player().unwrap().max_health);
+
+    let sim = start();
+    // All effects are lost, and the health is just that of the form
+    assert_eq!(most(&sim), 700);
+    assert_eq!(bar(&sim)[..3], [(11, true), (12, false), (0, true)]);
+    use_skill(&sim, 1);
+    wait(&sim, 1_000);
+    assert_eq!(hurt(&sim, Who::Foe), [33.0]);
+    wait(&sim, 20_000);
+    assert_eq!(most(&sim), 500);
+    assert_eq!(bar(&sim)[..3], [(1, true), (2, true), (3, false)]);
+
+    let sim = start();
+    wait(&sim, 3_000);
+    use_skill(&sim, 2);
+    wait(&sim, 1_000);
+    assert_eq!(bar(&sim)[..3], [(1, true), (2, true), (3, false)]);
+}
+
+/// https://wiki.guildwars.com/wiki/Heart_of_the_Norn: only while the title is shown.
+#[test]
+fn a_title_works_as_long_as_it_is_shown() {
+    let title = TitleId(41);
+    let field = Map::explorable(MapId(1), Position::new(0.0, 0.0)).foe(idle(900.0));
+    let stay = Stay::new(LONG).gives(Gives::Health(100));
+    let sim = Scenario::new(field)
+        .player(player([]))
+        .title_gives(title, SkillId(2373), stay)
+        .start();
+    let most_after = |shown| {
+        send(&sim, Command::ShowTitle(shown));
+        wait(&sim, 500);
+        sim.world(|world| world.player().unwrap().max_health)
+    };
+    assert_eq!(most_after(None), 500);
+    assert_eq!(most_after(Some(title)), 600);
+    assert_eq!(most_after(Some(TitleId(20))), 500);
+}
+
+/// https://wiki.guildwars.com/wiki/Splinter_Shot_(monster_skill): two more foes near the target.
+#[test]
+fn an_attack_can_hit_others_near_the_target() {
+    let more = Does::StrikeMore {
+        most: 2,
+        range: NEARBY,
+    };
+    let shot = attack(1, [harder(20), Deed::new(more, To::Target)]);
+    let foes = [100.0, 150.0, 200.0, 250.0, 900.0].map(idle);
+    assert_eq!(foes_lose(foes, vec![shot]).len(), 3);
+}
+
+/// https://wiki.guildwars.com/wiki/Ice_Fort: over with the first step.
+#[test]
+fn something_can_end_when_its_holder_moves() {
+    let most = |steps: bool| {
+        let stay = Stay::new(LONG).gives(Gives::Health(100));
+        let fort = for_self(1, Does::Leaves(stay.counted(1, When::Moves)));
+        let sim = start([idle(900.0)], [fort]);
+        use_skill(&sim, 1);
+        wait(&sim, 1_500);
+        if steps {
+            send(&sim, Command::Move(Position::new(300.0, 300.0)));
+        }
+        wait(&sim, 1_000);
+        sim.world(|world| world.player().unwrap().max_health)
+    };
+    assert_eq!(most(false), 600);
+    assert_eq!(most(true), 500);
+}
+
+/// https://wiki.guildwars.com/wiki/Lightbringer: more damage to demons and less from them.
+#[test]
+fn something_can_count_only_against_one_kind_of_creature() {
+    let lost = |creature: &str| {
+        let foe = idle(900.0).fighter(unarmed().creature(creature));
+        let own = for_self(1, stays(Gives::DealsPercentAgainst("Demon", 25)));
+        foes_lose([foe], vec![own, at_foe(2, damage(100))])
+    };
+    assert_eq!(lost("Demon"), [125.0]);
+    assert_eq!(lost("Charr"), [100.0]);
+    let taken = |creature: &str| {
+        let foe = caster(at_foe(9, damage(50)).recharge(LONG));
+        let foe = foe.fighter(unarmed().energy(50).creature(creature));
+        let own = for_self(1, stays(Gives::LessFromCreature("Demon", 8)));
+        let sim = start([foe], [own]);
+        use_skill(&sim, 1);
+        wait(&sim, 15_000);
+        hurt(&sim, Who::Party)
+    };
+    assert!(taken("Demon").contains(&42.0));
+    assert!(taken("Charr").contains(&50.0));
+}

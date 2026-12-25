@@ -32,6 +32,7 @@ pub struct Scenario {
     pub(crate) factions: Factions,
     pub(crate) experience: u32,
     pub(crate) titles: Vec<(TitleId, u32)>,
+    pub(crate) title_effects: Vec<(TitleId, SkillId, crate::fight::Stay)>,
     pub(crate) deeds: Deeds,
     pub(crate) ping: Duration,
     pub(crate) loading: Duration,
@@ -63,6 +64,7 @@ impl Scenario {
             factions: Factions::default(),
             experience: 0,
             titles: Vec::new(),
+            title_effects: Vec::new(),
             deeds: Deeds::default(),
             ping: ms(50),
             loading: ms(3_000),
@@ -133,6 +135,12 @@ impl Scenario {
     /// What the character has at first. More comes from foes and [`World::gain_experience`](crate::World::gain_experience).
     pub fn experience(mut self, points: u32) -> Self {
         self.experience = points;
+        self
+    }
+
+    /// What the player has on while this title is shown.
+    pub fn title_gives(mut self, title: TitleId, skill: SkillId, stay: crate::fight::Stay) -> Self {
+        self.title_effects.push((title, skill, stay));
         self
     }
 
@@ -1031,6 +1039,12 @@ impl SimSkill {
     /// The attribute it belongs to, as the game names it.
     pub fn of(mut self, attribute: &'static str) -> Self {
         self.attribute = attribute;
+        self
+    }
+
+    /// It does this before everything else.
+    pub fn first(mut self, deed: Deed) -> Self {
+        self.deeds.insert(0, deed);
         self
     }
 

@@ -3,9 +3,9 @@
 use gw_core::{Agent, range};
 
 use super::World;
-use crate::fight::Does;
-use crate::scenario::{Foe, FormFor};
-use crate::unit::{Role, Slot, Unit};
+use crate::fight::{Does, Gives, Staying};
+use crate::scenario::{Effect, Foe, FormFor, SimSkill};
+use crate::unit::{Doing, Role, Slot, Unit};
 
 /// Somebody with less than this part of its health is hurt badly enough for another form or a duplicate. That of
 /// https://wiki.guildwars.com/wiki/Call_to_the_Torment
@@ -74,6 +74,94 @@ impl World {
         unit.change_ranks();
     }
 
+    /// It has other skills for a while, and all of them are ready but the one that ends this.
+    // https://wiki.guildwars.com/wiki/Volfen_Blessing: "For the first 30 seconds, it's impossible to use Totem of Man as it is
+    // recharging"
+    pub(super) fn take_form(&mut self, index: usize, skills: &[SimSkill], loses_effects: bool) {
+        if loses_effects {
+            self.lose_effects(index);
+        }
+        let now = self.now;
+        let unit = &mut self.units[index];
+        let nothing = SimSkill::new(0, Effect::Nothing);
+        // As many as before, because something may still go by the slot that was used
+        let places = skills.len().max(unit.skills.len());
+        let all = skills
+            .iter()
+            .chain(std::iter::repeat(&nothing))
+            .take(places);
+        let new = all.map(|skill| {
+            let mut slot = Slot::new(skill);
+            if skill
+                .deeds
+                .iter()
+                .any(|it| matches!(it.what, Does::LeaveForm))
+            {
+                slot.ready_at = now + skill.data.recharge;
+            }
+            slot
+        });
+        let old = std::mem::replace(&mut unit.skills, new.collect());
+        if unit.own_skills.is_none() {
+            unit.own_skills = Some(old);
+            unit.form_slot = unit.last_used;
+        }
+        (unit.last_used, unit.last_stopped) = (None, None);
+        unit.doing = Doing::Nothing;
+        unit.other_ranks = None;
+        unit.change_ranks();
+    }
+
+    /// Everything that it was given, and the enchantments that it keeps up on others.
+    fn lose_effects(&mut self, index: usize) {
+        let always = self.units[index].fighter.iter().flat_map(|it| &it.always);
+        let always: Vec<_> = always.map(|(skill, _)| *skill).collect();
+        let me = self.units[index].id();
+        while let Some(place) =
+            (self.units[index].staying.iter()).position(|it| !always.contains(&it.skill))
+        {
+            self.take_off(index, place);
+        }
+        for other in 0..self.units.len() {
+            let kept = |it: &Staying| it.by == me && it.stay.upkeep > 0;
+            while let Some(place) = self.units[other].staying.iter().position(kept) {
+                self.take_off(other, place);
+            }
+        }
+    }
+
+    pub(super) fn leave_form(&mut self, index: usize) {
+        let gives_it = |it: &Staying| gives_form(it);
+        if let Some(place) = self.units[index].staying.iter().position(gives_it) {
+            self.take_off(index, place);
+        }
+    }
+
+    /// Whoever has no form any more gets its own skills back, and the one that gave the form recharges.
+    // https://wiki.guildwars.com/wiki/Volfen_Blessing
+    pub(super) fn end_form(&mut self, index: usize) {
+        let now = self.now;
+        let unit = &mut self.units[index];
+        if unit.own_skills.is_none() || unit.staying.iter().any(gives_form) {
+            return;
+        }
+        // A skill of the form that is still on its way is lost with it
+        unit.stop_cast();
+        if let Some(own) = unit.own_skills.take() {
+            unit.skills = own;
+        }
+        (unit.last_used, unit.last_stopped) = (None, None);
+        unit.doing = Doing::Nothing;
+        for slot in 0..unit.skills.len() {
+            unit.set_skill_now(slot);
+        }
+        if let Some(slot) = unit.form_slot.take()
+            && slot < unit.skills.len()
+        {
+            unit.skills[slot].ready_at = now + unit.recharge_of(slot);
+        }
+    }
+
     /// Another one like it stands beside it, with all its health.
     // https://wiki.guildwars.com/wiki/Call_to_the_Torment
     pub(super) fn duplicate(&mut self, index: usize) {
@@ -126,6 +214,11 @@ impl World {
         unit.agent.type_map |= Agent::TYPE_ATTACK_STANCE;
         self.units.push(unit);
     }
+}
+
+fn gives_form(staying: &Staying) -> bool {
+    let mut given = staying.stay.gives.iter();
+    given.any(|it| matches!(it, Gives::InForm { .. }))
 }
 
 fn changes_form(slot: &Slot) -> bool {

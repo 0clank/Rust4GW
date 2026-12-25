@@ -44,7 +44,7 @@ const FASTER_ARROWS: [&str; 2] = [
     "arrows of non-spirit creatures move twice as fast",
 ];
 /// Texts that tell something once more in other words, or that the kind of the skill does already.
-const KNOWN: [&str; 39] = [
+const KNOWN: [&str; 40] = [
     "table: ",
     "easily interrupted",
     "sum of both heals",
@@ -78,6 +78,7 @@ const KNOWN: [&str; 39] = [
     "counts as an off-hand attack",
     "trap skills are no longer easily interrupted",
     "trap stays this long; laying it is easily interrupted",
+    "trap lasts 90 seconds; you are easily interrupted while activating it",
     // The same numbers once more, or added up
     "total lightning damage",
     "total healing from regeneration and end",

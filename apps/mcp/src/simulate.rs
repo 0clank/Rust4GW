@@ -13,6 +13,7 @@ mod gear;
 mod ground;
 mod last_effects;
 mod minions;
+mod mission_skills;
 mod more_effects;
 mod pets;
 mod player_skills;
@@ -31,7 +32,7 @@ use std::time::{Duration, SystemTime};
 use gw_api::travel::Districts;
 use gw_core::{
     AgentId, Bot as _, Control, Difficulty, Edge, HeroId, MapId, ModelId, Position, Profession,
-    Session, SkillId, Trapezoid, Walkable, range,
+    Session, SkillId, TitleId, Trapezoid, Walkable, range,
 };
 use gw_data::connections;
 use gw_json::{Choices, JsonBot, read_file};
@@ -39,7 +40,7 @@ use gw_record::Worn;
 use gw_record::world::{
     self, Amount, Consumable, Counts, Habits, Kind, KnownKind, Numbers, SeenBuild, Skill,
 };
-use gw_sim::fight::{DamageKind, Fighter, SkillKind};
+use gw_sim::fight::{DamageKind, Deed, Does, Fighter, SkillKind, Stay, To};
 use gw_sim::{
     Character, Foe, Ground, GroundEffect, Happened, Map, Moves, Scenario, SimSkill, Terrain, Who,
     World, skills,
@@ -179,6 +180,7 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
     let mut loader = Loader::new(home)?;
     let map = loader.map(id)?;
     let party = loader.party(options.team.as_deref())?;
+    let titles = loader.title_stays()?;
     let size = 1 + party.1.len() as u32;
     let file = read_file(&home.join(BOT), SystemTime::now()).map_err(|it| format!("{it:?}"))?;
     // As in the window. Without them, the skills would be used from 1 to 8
@@ -196,6 +198,9 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         let mut scenario = Scenario::new(map.build()).player(party.0.clone());
         for (hero, character) in &party.1 {
             scenario = scenario.hero(*hero, character.clone());
+        }
+        for (title, skill, stay) in &titles {
+            scenario = scenario.title_gives(*title, *skill, stay.clone());
         }
         let sim = scenario.hard_mode().seed(seed).start();
         sim.world(|world| world.after(LONGEST, |world| world.close_client()));
@@ -473,6 +478,8 @@ struct Bearer {
     gear: Arc<Gear>,
     /// For skills that give one of them.
     weapon_spells: Arc<Vec<(u32, Skill)>>,
+    /// What it has instead of its own skills after this one.
+    of_form: Vec<Bearer>,
 }
 
 impl Bearer {
@@ -487,6 +494,16 @@ impl Bearer {
                     &self.weapon_spells,
                     rank,
                 ),
+                name if !self.of_form.is_empty() => {
+                    let skills = self.of_form.iter();
+                    let skills = skills.filter_map(|it| Some(it.skill(rank)?.0));
+                    let form = Does::TakeForm {
+                        skills: skills.collect(),
+                        // https://wiki.guildwars.com/wiki/Volfen_Blessing: "You lose all effects"
+                        loses_effects: name.ends_with(" Blessing"),
+                    };
+                    read.skill.first(Deed::new(form, To::Own))
+                }
                 _ => read.skill,
             };
             let made = bonuses::of_skill(self.id, made, &self.skill, rank);
@@ -567,6 +584,46 @@ impl<'a> Loader<'a> {
         Ok(())
     }
 
+    /// With their numbers in the game, in their order.
+    fn skills_of_form(&self, name: &str) -> Answer<Vec<(u32, Skill)>> {
+        let mut forms = mission_skills::FORMS.iter();
+        let Some((_, ids, kind)) = forms.find(|(form, ..)| *form == name) else {
+            return Ok(Vec::new());
+        };
+        let mut all = Vec::new();
+        for id in *ids {
+            let found = world::skills_by_id(self.home, &[*id])?.into_iter();
+            let mut found = found.filter(|it| it.kind.as_deref() == Some(*kind));
+            all.extend(found.next().map(|skill| (*id, skill)));
+        }
+        Ok(all)
+    }
+
+    /// What the titles that count on this map give while they are shown.
+    fn title_stays(&self) -> Answer<Vec<(TitleId, SkillId, Stay)>> {
+        let mut all = Vec::new();
+        for (title, skill, region) in mission_skills::TITLES {
+            let is_here = region.is_none_or(|it| self.places.iter().any(|place| place == it));
+            let title = gw_data::TITLES.id(title);
+            let (true, Some(title)) = (is_here, title) else {
+                continue;
+            };
+            let rank = |name: &str| {
+                if name.ends_with(" rank") {
+                    RANK_OF_TITLE
+                } else {
+                    0
+                }
+            };
+            let known = world::skills_by_id(self.home, &[skill])?;
+            let read = known.first();
+            let read = read.and_then(|it| effects::read(skill, it, rank, 0.0));
+            let stays = read.iter().flat_map(|it| it.skill.left_on_user());
+            all.extend(stays.map(|stay| (TitleId(title.0), SkillId(skill), stay.clone())));
+        }
+        Ok(all)
+    }
+
     /// `None` if nobody knows what it does.
     fn skill(&mut self, id: u32, reach: f32, gear: &Arc<Gear>, rank: Ranks) -> Option<SimSkill> {
         let Some(skill) = self.skills.get(&id) else {
@@ -575,14 +632,18 @@ impl<'a> Loader<'a> {
             missing.insert("the database does not know what it does".into());
             return None;
         };
-        let bearer = Bearer {
+        let bearer = |id, skill, of_form| Bearer {
             id,
-            skill: skill.clone(),
+            skill,
             reach,
             gear: gear.clone(),
             weapon_spells: self.weapon_spells.clone(),
+            of_form,
         };
         let name = skill.name.clone();
+        let of_form = self.skills_of_form(&name).ok()?.into_iter();
+        let of_form = of_form.map(|(id, skill)| bearer(id, Arc::new(skill), Vec::new()));
+        let bearer = bearer(id, skill.clone(), of_form.collect());
         let (made, missing) = bearer.skill(rank)?;
         if !missing.is_empty() {
             self.missing.entry(name).or_default().extend(missing);
@@ -1272,6 +1333,22 @@ mod tests {
         let (_, heroes) = loader.party(None).unwrap();
         assert_eq!(heroes.len(), HEROES);
         assert!(loader.map(MapId(9_999)).is_err());
+    }
+
+    /// https://wiki.guildwars.com/wiki/Volfen_Blessing: the attacks of the wolf, and the totem that ends the form.
+    #[test]
+    fn a_form_brings_its_own_skills() {
+        let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut loader = Loader::new(&home).unwrap();
+        loader.learn(&[2379]).unwrap();
+        let rank = |_: &str| 5;
+        let gear = Arc::new(Gear::default());
+        let made = loader.skill(2379, 0.0, &gear, &rank).unwrap();
+        let text = format!("{made:?}");
+        let place = |id: u32| text.find(&format!("id: SkillId({id})")).unwrap();
+        let places = [2379, 2380, 2381, 2382, 2383, 2389].map(place);
+        assert!(places.is_sorted(), "{places:?}");
+        assert!(loader.missing.is_empty(), "{:?}", loader.missing);
     }
 
     /// https://wiki.guildwars.com/wiki/Jaya_Bluffs: the yetis and the Sensali fight each other.
