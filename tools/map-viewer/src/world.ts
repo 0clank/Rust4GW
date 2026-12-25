@@ -147,6 +147,8 @@ export interface Foe extends Point {
   walking: boolean;
   /** It only came into being when the player was near */
   appeared: boolean;
+  /** Above 0: it comes when all of its group with a lower number are dead */
+  wave: number;
   /** Where the player stood then. Null if nobody knows */
   player: Point | null;
   group: Group;
@@ -651,6 +653,7 @@ export class World {
         looks: Number(f.looks),
         walking: f.walking === 1,
         appeared: f.appeared === 1,
+        wave: Number(f.wave ?? 0),
         player: f.player_x == null ? null : { x: Number(f.player_x), y: Number(f.player_y) },
         group,
       }));

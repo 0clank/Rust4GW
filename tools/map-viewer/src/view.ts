@@ -7,14 +7,16 @@ import { kinds, lookOf, marksOf, QUESTS, questLayers, type Kind, type Marks, typ
 import { Pictures } from "./picture";
 import { Relief } from "./relief";
 import { Scene } from "./scene";
+import { AMBUSHES, ambushLayers, ambushOf, type Ambush } from "./ambush";
 import type { Animal, Boss, Foe, GameMap, Group, Npc, Point } from "./world";
 
-export type Layer = Kind | QuestLayer | "names" | "exits" | "doors" | "foesHard" | "foesNormal" | "patrols" | "notes" | "bosses" | "shrines" | "animals" | "beyond";
+export type Layer = Kind | QuestLayer | Ambush | "names" | "exits" | "doors" | "foesHard" | "foesNormal" | "patrols" | "notes" | "bosses" | "shrines" | "animals" | "beyond";
 
 export const COLORS = {
   exits: "#d99a00",
   doors: "#8a4b16",
   foes: "#c22f3d",
+  ambush: "#6d28b8",
   notes: "#7b3fa0",
   bosses: "#8a1c2b",
   animals: "#2458a6",
@@ -33,7 +35,7 @@ export const RIM = "#0f171b";
 export const edgeWidth = (zoom: number) => Math.min(8, Math.max(2, zoom * 60));
 
 export const LAYERS: Layer[] = [
-  ...kinds, ...questLayers, "names", "exits", "doors", "foesHard", "foesNormal", "patrols", "notes", "bosses", "shrines", "animals", "beyond",
+  ...kinds, ...questLayers, ...ambushLayers, "names", "exits", "doors", "foesHard", "foesNormal", "patrols", "notes", "bosses", "shrines", "animals", "beyond",
 ];
 
 /** What can be pointed at or chosen. `at` is where it stands on the map. */
@@ -327,7 +329,21 @@ export class View {
   }
 
   private groups(): Group[] {
-    return (this.map?.groups ?? []).filter((g) => this.shown.has(g.hard ? "foesHard" : "foesNormal"));
+    return (this.map?.groups ?? []).filter((g) => this.shown.has(g.hard ? "foesHard" : "foesNormal") || this.ambushes(g).length > 0);
+  }
+
+  /** The signs of a group with foes that are not there from the beginning. */
+  private ambushes({ foes }: Group): Ambush[] {
+    return ambushLayers.filter((layer) => this.shown.has(layer) && foes.some((foe) => ambushOf(foe) === layer));
+  }
+
+  /** Where these signs are on the screen: beside each other, above the highest of the foes that they are for. */
+  private ambushSpots(group: Group) {
+    const layers = this.ambushes(group);
+    if (layers.length === 0) return [];
+    const half = this.size() < 6 ? 7 : 10;
+    const [x, y] = this.toScreen(highest(group.foes.filter((foe) => layers.some((layer) => ambushOf(foe) === layer))));
+    return layers.map((layer, i) => ({ layer, half, x: x + (i - (layers.length - 1) / 2) * 2.2 * half, y: y - this.size() - half - 2 }));
   }
 
   /** The marks of an NPC. Worked out once, because each frame asks for them. */
@@ -428,6 +444,7 @@ export class View {
     if (this.shown.has("patrols")) this.patrols(together);
     const marks = this.marks();
     for (const place of marks) this.mark(place);
+    for (const group of together) this.drawAmbushes(group);
     if (this.chosen) this.ring(this.chosen);
     if (this.chosen?.kind === "foe" || this.chosen?.kind === "group") this.cameFrom(this.chosen);
     this.labels(marks.filter(({ at }) => this.isSeen(at)), together.filter((group) => this.isSeen(group)));
@@ -566,7 +583,8 @@ export class View {
       const { looks, profession } = place.at;
       const kind = place.kind === "npc" ? place.at.kind : undefined;
       const half = place.kind === "npc" ? this.npcSize(place.at) : place.at.boss ? size * 1.4 : size;
-      pen.fillStyle = kind ? lookOf(kind).color : COLORS.foes;
+      const isAmbush = place.kind === "foe" && ambushOf(place.at) !== null;
+      pen.fillStyle = kind ? lookOf(kind).color : isAmbush ? COLORS.ambush : COLORS.foes;
       // Seen from closer, a tip shows where it looks
       if (half > 6) {
         // 3D turns the map, and with it where everybody looks
@@ -581,8 +599,8 @@ export class View {
       pen.arc(0, 0, half, 0, 2 * Math.PI);
       pen.fill();
       pen.stroke();
-      // Hollow: it is not there until somebody comes near
-      if (place.kind === "foe" && place.at.appeared) {
+      // Hollow: it is not there from the beginning
+      if (isAmbush) {
         pen.fillStyle = "#fff";
         pen.beginPath();
         pen.arc(0, 0, half * 0.5, 0, 2 * Math.PI);
@@ -593,6 +611,30 @@ export class View {
       if (place.kind === "npc") this.drawSigns(place.at);
     }
     pen.restore();
+  }
+
+  private drawAmbushes(group: Group) {
+    const { pen } = this;
+    for (const { layer, half, x, y } of this.ambushSpots(group)) {
+      pen.save();
+      pen.translate(x, y);
+      pen.lineJoin = "round";
+      pen.beginPath();
+      pen.moveTo(0, -half);
+      pen.lineTo(half, half * 0.8);
+      pen.lineTo(-half, half * 0.8);
+      pen.closePath();
+      pen.strokeStyle = "#fff";
+      pen.lineWidth = 4;
+      pen.stroke();
+      pen.fillStyle = pen.strokeStyle = COLORS.ambush;
+      pen.lineWidth = 1.5;
+      pen.fill();
+      pen.stroke();
+      pen.translate(0, half * 0.2);
+      this.letters(AMBUSHES[layer].sign, half, "#fff");
+      pen.restore();
+    }
   }
 
   private icon(kind: Kind, half: number) {
@@ -667,6 +709,7 @@ export class View {
   /** Names, as many as fit without covering each other or seeming to belong to another mark. The first ones matter most. */
   private labels(marks: Place[], together: Group[]) {
     const signed = marks.flatMap((place) => (place.kind === "npc" ? [place.at] : []));
+    const triangles = together.flatMap((group) => this.ambushSpots(group));
     if (!this.shown.has("names")) [marks, together] = [[], []];
     const { pen } = this;
     const gap = Math.max(8, this.size()) + 5;
@@ -701,6 +744,7 @@ export class View {
       const [first, last] = [all[0], all.at(-1)];
       return first === undefined || last === undefined ? [] : [[x + first - reach, y + high - reach, x + last + reach, y + high + reach]];
     });
+    for (const { half, x, y } of triangles) taken.push([x - half, y - half, x + half, y + half]);
     pen.textAlign = "center";
     pen.lineWidth = 4;
     pen.strokeStyle = "rgba(28, 40, 46, 0.85)";
