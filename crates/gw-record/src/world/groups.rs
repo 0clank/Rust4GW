@@ -15,6 +15,10 @@ const SAME_WAY: f32 = 300.0;
 /// A group this close to the way of the player was in sight.
 const IN_SIGHT: f32 = 4_000.0;
 
+/// A group that is not at its place, or not whole, has walked on to foes of its kinds that are this close to it. In three visits of
+/// Jaya Bluffs groups of Sensali were met up to 3,800 from where they had been before.
+const WALKED_ON: f32 = 5_000.0;
+
 /// Foes that stand together.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Group {
@@ -148,6 +152,17 @@ impl Group {
             .filter(|away| *away <= SAME_GROUP)
     }
 
+    /// How far these are from its place, if they can be some of its foes that have walked on.
+    fn walked(&self, foes: &[FoeLog]) -> Option<f32> {
+        let is_known = |foe: &FoeLog| {
+            let kind = (foe.first.model, foe.first.level);
+            self.kinds.contains_key(&kind)
+        };
+        let (x, y) = middle(foes);
+        let away = (self.x - x).hypot(self.y - y);
+        (foes.iter().all(is_known) && away <= WALKED_ON).then_some(away)
+    }
+
     fn has_same_kinds(&self, foes: &[FoeLog]) -> bool {
         let sorted = |mut kinds: Vec<(u32, u8)>| {
             kinds.sort_unstable();
@@ -235,9 +250,34 @@ impl MapSeen {
                 }
             }
         }
+        // Or foes of a known group that have walked away from its place. They are not new, and tell nothing about the place
+        let mut missing: BTreeMap<usize, usize> = BTreeMap::new();
+        for (index, group) in self.groups.iter().enumerate() {
+            let there = found.get(&index).map_or(0, Vec::len);
+            if group.hard == hard && !gone.contains(&index) && group.was_in_sight(way) {
+                missing.insert(index, group.most().saturating_sub(there));
+            }
+        }
+        let mut walked = Vec::new();
+        for foes in &mut met {
+            let Some(part) = foes else {
+                continue;
+            };
+            let fitting = missing.iter().filter(|(_, count)| **count >= part.len());
+            let fitting = fitting.filter_map(|(&old, _)| {
+                let away = self.groups[old].walked(part)?;
+                Some((old, away))
+            });
+            if let Some((old, _)) = fitting.min_by(|one, other| one.1.total_cmp(&other.1)) {
+                missing.entry(old).and_modify(|count| *count -= part.len());
+                walked.push(old);
+                *foes = None;
+            }
+        }
         for (index, group) in self.groups.iter_mut().enumerate() {
             match found.remove(&index) {
                 Some(foes) => group.add(foes),
+                None if walked.contains(&index) => {}
                 None if group.hard == hard && group.was_in_sight(way) => group.of += 1,
                 None => {}
             }
