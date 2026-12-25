@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use gw_core::{Agent, Command, Game, HeroId, MapId, Position, SkillSlot};
+use gw_core::{Agent, AgentId, Command, Game, HeroId, MapId, Position, SkillSlot};
 use gw_sim::fight::*;
 use gw_sim::{Character, Effect, Foe, Happened, Map, Moves, Scenario, Sim, SimSkill, ms};
 
@@ -341,4 +341,98 @@ fn a_foe_revives_others_of_its_side_and_they_do_not_count_again() {
     sim.world(|world| world.kill(third));
     wait(&sim, 5_000);
     assert!(!revived(third));
+}
+
+/// Whom foes attack, by whom and when, in the order of time.
+fn attacks(sim: &Sim) -> Vec<(Duration, AgentId, AgentId)> {
+    let log = sim.log().into_iter();
+    log.filter_map(|entry| match entry.what {
+        Happened::Attacks {
+            by,
+            target: Some(target),
+        } => Some((entry.at, by, target)),
+        _ => None,
+    })
+    .collect()
+}
+
+/// Two heroes with this armor, who do nothing, and eight archers that reach both of them.
+fn between_two_heroes(armor: [i32; 2]) -> Sim {
+    let hero = |armor| {
+        let fighter = Fighter::new(20).weapon((0, 0), DamageKind::Physical, ms(1_750));
+        Character::new()
+            .health(100_000)
+            .fighter(fighter.armor(armor))
+    };
+    let map = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+    let map = (0..8).fold(map, |map, _| map.foe(archer(1_000.0)));
+    let scenario = Scenario::new(map).player(hero(60));
+    let scenario = scenario.hero(HeroId(1), hero(armor[0]));
+    let sim = scenario.hero(HeroId(2), hero(armor[1])).start();
+    wait(&sim, 60_000);
+    sim
+}
+
+/// https://wiki.guildwars.com/wiki/Foe
+#[test]
+fn foes_choose_those_with_less_armor() {
+    let sim = between_two_heroes([140, 40]);
+    let heroes = sim.world(|world| world.heroes());
+    let all = attacks(&sim);
+    let on = |hero: usize| all.iter().filter(|it| it.2 == heroes[hero].id).count();
+    assert!(on(1) > 5 * on(0), "{} and {}", on(1), on(0));
+}
+
+/// Recorded foes ended 221 attacks that had begun for one on somebody else.
+#[test]
+fn a_foe_turns_to_another_target_in_the_middle_of_an_attack() {
+    let sim = between_two_heroes([60, 60]);
+    let all = attacks(&sim);
+    let foes = foes(&sim);
+    let turns = foes.iter().map(|foe| {
+        let own: Vec<_> = all.iter().filter(|it| it.1 == foe.id).collect();
+        let turns = |two: &&[&(Duration, AgentId, AgentId)]| {
+            two[0].2 != two[1].2 && two[1].0 - two[0].0 < ms(800)
+        };
+        own.windows(2).filter(turns).count()
+    });
+    assert!(turns.sum::<usize>() > 0);
+}
+
+/// In recordings the first one that a foe walks to and attacks is near it then, and was not two seconds before.
+#[test]
+fn foes_turn_to_somebody_nearer_on_their_way() {
+    let touch = Deed::new(Does::Damage(10, None), To::Target);
+    let touch =
+        SimSkill::new(1, Effect::Nothing)
+            .range(144.0)
+            .does(SkillKind::Attack, Aim::Foe, [touch]);
+    // With and without a skill that it wants to use there
+    for foe in [foe(1_000.0), foe(1_000.0).skill(touch)] {
+        let hero = Character::new().health(100_000).fighter(Fighter::new(20));
+        let map = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+        let map = (0..8).fold(map, |map, _| map.foe(foe.clone()));
+        let sim = Scenario::new(map)
+            .player(hero.clone())
+            .hero(HeroId(1), hero)
+            .start();
+        let hero = sim.world(|world| {
+            let hero = world.heroes()[0].id;
+            world.put(hero, Position::new(-3_000.0, 0.0));
+            hero
+        });
+        // They have seen only the player
+        wait(&sim, 1_000);
+        let at = foes(&sim)[0].position;
+        assert!(at.x < 1_000.0, "{at:?}");
+        assert!(attacks(&sim).iter().all(|it| it.1 == hero));
+        sim.world(|world| world.put(hero, Position::new(at.x, 150.0)));
+        wait(&sim, 1_500);
+        let first = attacks(&sim)
+            .into_iter()
+            .filter(|it| it.1 != hero)
+            .collect::<Vec<_>>();
+        let on_hero = first.iter().filter(|it| it.2 == hero).count();
+        assert!(on_hero >= 5, "{on_hero} of {}", first.len());
+    }
 }

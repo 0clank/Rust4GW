@@ -5,7 +5,9 @@ use std::time::Duration;
 use gw_core::range;
 
 use super::{THINK, World};
-use crate::fight::{Aim, Deed, Does, Gives, Immune, OnlyIf, Per, SkillKind, Staying, To, When};
+use crate::fight::{
+    Aim, DamageKind, Deed, Does, Gives, Immune, OnlyIf, Per, SkillKind, Staying, To, When,
+};
 use crate::ms;
 use crate::scenario::SimSkill;
 use crate::unit::{Doing, Role, Unit};
@@ -13,7 +15,7 @@ use crate::unit::{Doing, Role, Unit};
 /// Whom foes attack. Each of these adds to how much a target is worth, and one that is worth 1 more is chosen e times as often.
 /// Fitted with 1,948 targets that foes chose in recordings of eight maps. Fitted without a map, it told what foes did there better
 /// than any part of it alone, on each of the eight.
-const WORTH_OF_SPIRIT: f32 = -2.1;
+const WORTH_OF_SPIRIT: f32 = -0.9;
 /// More of it for the spirits of foes: in recordings only 28 of their 211 targets were spirits, where 97 would fit foes.
 const WORTH_OF_SPIRIT_TO_SPIRITS: f32 = -1.7;
 const WORTH_OF_MINION: f32 = -1.2;
@@ -21,11 +23,21 @@ const WORTH_OF_PLAYER: f32 = -1.4;
 const WORTH_OF_DISTANCE: f32 = -0.0069;
 /// Without any health. With half of it, it is half as much.
 const WORTH_OF_WOUNDS: f32 = 4.5;
-/// Another foe has the same target.
+/// For each point of armor more than [`USUAL_ARMOR`]. https://wiki.guildwars.com/wiki/Foe: they choose the weakest by health and armor.
+/// Everybody in the recorded parties had about the usual armor. This is by how much less they choose spirits, which have 100, than
+/// minions.
+const WORTH_OF_ARMOR: f32 = -0.03;
+const USUAL_ARMOR: i32 = 60;
+/// Another foe has attacked the same target within [`SAME_FIGHT`].
 const WORTH_OF_COMPANY: f32 = 1.1;
-/// Chance that a foe looks for a target anew when it makes up its mind, although its own is still there. In recordings of eight maps
-/// 1,125 of 9,371 attacks were on another target than the one before while that one was alive. It often finds the same again.
-const LOOKS_AGAIN: f32 = 0.15;
+const SAME_FIGHT: Duration = Duration::from_secs(4);
+/// Chance that a foe looks for a target anew each 100 ms, also in the middle of an attack. It often finds the same again. With it 11.9%
+/// of the attacks on maps of five recordings are on another target than the one before while that one is alive, and 11.7% in the
+/// recordings, where 221 of 666 such changes ended an attack that had begun, half of them within 0.4 s.
+const LOOKS_AGAIN: f32 = 0.02;
+/// The same for a foe that is still too far away from its target to attack it. In recordings 0.9 others are nearer to a foe than the
+/// first one that it walks to and attacks, and 2.4 were two seconds before.
+const LOOKS_AGAIN_ON_ITS_WAY: f32 = 0.4;
 /// The part of the health below which others heal somebody. Tried out so that healers use their skills as often as in recordings.
 pub(super) const HURT: f32 = 0.9;
 /// The usual health of all own minions below which a hero heals them. With Blood of the Master on three maps it was 65 to 78% in the
@@ -106,12 +118,14 @@ impl World {
             |unit: &Unit| own.fights(unit) && unit.can_be_hurt() && unit.distance_to(own) <= reach;
         let others = self.units.iter().enumerate();
         let others = others.filter(|(other, unit)| {
-            *other != index && unit.is_awake_foe() && !unit.is_against(own)
+            let attacks = unit.fought_at.is_some_and(|at| at + SAME_FIGHT > self.now);
+            *other != index && attacks && unit.is_awake_foe() && !unit.is_against(own)
         });
         let taken: Vec<_> = others.filter_map(|(_, unit)| unit.aim).collect();
         let worth = |(index, unit): (usize, &Unit)| {
             let mut worth = WORTH_OF_DISTANCE * unit.distance_to(own)
-                + WORTH_OF_WOUNDS * (1.0 - unit.health_part());
+                + WORTH_OF_WOUNDS * (1.0 - unit.health_part())
+                + WORTH_OF_ARMOR * (unit.armor(DamageKind::Physical, 0) - USUAL_ARMOR) as f32;
             if unit.spirit.is_some() {
                 worth += WORTH_OF_SPIRIT;
             } else if unit.minion.is_some() {
@@ -195,9 +209,16 @@ impl World {
         let now = self.now;
         let unit = &self.units[index];
         if unit.is_busy(now) {
-            return unit.doing;
+            return self.turns_to_another(index);
         }
-        let looks_again = now >= unit.attacks_until && self.dice.roll() < LOOKS_AGAIN;
+        let aim = unit.aim.and_then(|id| self.find(id));
+        let is_on_its_way = aim.is_some_and(|aim| self.units[aim].distance_to(unit) > unit.reach);
+        let often = if is_on_its_way {
+            LOOKS_AGAIN_ON_ITS_WAY
+        } else {
+            LOOKS_AGAIN
+        };
+        let looks_again = self.dice.roll() < often;
         let unit = &self.units[index];
         let (at, stands) = (unit.agent.position, unit.stands_still());
         let reach = if stands {
@@ -218,7 +239,14 @@ impl World {
             },
         };
         let id = self.units[aim].id();
-        self.units[index].aim = Some(id);
+        let unit = &mut self.units[index];
+        unit.aim = Some(id);
+        // It does not finish an attack on somebody else, and begins the new one at once
+        if unit.swing.is_some_and(|swing| swing.target != id) {
+            unit.swing = None;
+            unit.next_hit = now;
+            unit.attacks_until = now + unit.attack_time();
+        }
         // Healing does not wait. About everything else it makes up its mind after each skill and after each attack
         let unit = &self.units[index];
         let decides = now >= unit.attacks_until;
@@ -246,6 +274,32 @@ impl World {
             unit.attacks_until = now + unit.attack_time();
         }
         Doing::Attack(id)
+    }
+
+    /// What a foe does that is busy. On its way to use a skill on its target it can still choose another one for it.
+    fn turns_to_another(&mut self, index: usize) -> Doing {
+        let unit = &self.units[index];
+        let doing = unit.doing;
+        let Doing::Use(slot, target) = doing else {
+            return doing;
+        };
+        let skill = &unit.skills[slot].skill;
+        let has_begun = unit.cast.is_some() || unit.free_at > self.now;
+        if has_begun || unit.stands_still() || unit.aim != Some(target) || skill.aim != Aim::Foe {
+            return doing;
+        }
+        let skill = skill.clone();
+        if self.dice.roll() >= LOOKS_AGAIN_ON_ITS_WAY {
+            return doing;
+        }
+        match self.whom_foes_attack(index, range::SPIRIT) {
+            Some(other) if !self.is_in_vain(index, &skill, other) => {
+                let id = self.units[other].id();
+                self.units[index].aim = Some(id);
+                Doing::Use(slot, id)
+            }
+            _ => doing,
+        }
     }
 
     /// A skill that would be of use now, with those that cannot wait before all others.
