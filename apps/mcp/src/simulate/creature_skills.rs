@@ -3,11 +3,11 @@
 
 use std::time::Duration;
 
-use gw_core::{SkillId, range};
+use gw_core::{Profession, SkillId, range};
 use gw_record::world::{Effect, Skill};
 use gw_sim::fight::{
     Against, Aim, Condition, DamageKind, Deed, Does, Gives, SkillKind, Spirit, Stay, To, When,
-    Which,
+    Which, While,
 };
 use gw_sim::{SimSkill, skills};
 
@@ -219,6 +219,58 @@ impl Reader<'_> {
                 self.does_when(To::Own, UNTIL_REMOVED, snowball, deed);
                 self.holds_back(To::Own, UNTIL_REMOVED, 1, snowball);
             }
+            ("Enraged", _) => {
+                let below = match effect.only_if.as_deref()? {
+                    "below 70% Health" => 70,
+                    "additionally below 30% Health" => 30,
+                    _ => return None,
+                };
+                let more = Gives::DealsPercent(self.points(effect)? as i32);
+                let stay = self.stay(To::Own, UNTIL_REMOVED);
+                *stay = stay.clone().gives_while(While::HealthBelow(below), more);
+            }
+            ("Fingers of Chaos", _) => {
+                let lasts = self.lasts(effect)?;
+                // The wiki does not say how long the conditions last, so it is as long as the stance
+                let leaves = |it| Does::Leaves(Stay::condition(it, lasts));
+                let (does, to, of) = match (what, effect.of.as_deref()) {
+                    ("unblockable", _) => {
+                        self.gives_to(To::Own, lasts, Gives::UnblockableFor(Profession::Ranger));
+                        return Some(());
+                    }
+                    ("remove_enchantment", _) => {
+                        (Does::RemoveEnchantment, To::Target, Profession::Monk)
+                    }
+                    ("condition", Some("Blind")) => {
+                        (leaves(Condition::Blind), To::Target, Profession::Warrior)
+                    }
+                    ("condition", _) => {
+                        (leaves(Condition::Crippled), To::Target, Profession::Warrior)
+                    }
+                    ("interrupt", _) => {
+                        let stops = Does::Interrupt { only_spells: false };
+                        (stops, To::Target, Profession::Elementalist)
+                    }
+                    _ => (Does::RemoveHex, To::Own, Profession::Necromancer),
+                };
+                let deed = Deed::new(does, to).against([Against::Character(of)]);
+                self.does_when(To::Own, lasts, When::Hits, deed);
+            }
+            // It is "slightly larger than being adjacent", and the wiki has no number
+            ("Aura of the Juggernaut", _) => {
+                let second = Duration::from_secs(1);
+                let pips = Gives::EnergyPips(self.points(effect)? as f32);
+                let gives = Does::Leaves(Stay::new(second).gives(pips));
+                let allies = To::AlliesAroundHolder(1.2 * range::exact::ADJACENT);
+                let deed = Deed::new(gives, allies);
+                self.does_when(To::Own, UNTIL_REMOVED, When::EachSecond, deed);
+                self.gives_to(To::Own, UNTIL_REMOVED, pips);
+            }
+            ("Juggernaut Toss", "knock_down") => {
+                self.does_now(Does::Topple(self.lasts(effect)?), To::Target);
+            }
+            // Said with the fall
+            ("Juggernaut Toss", "other") => {}
             // The database has 0 for it, and the game 50
             ("Snowball", "damage") => {
                 let points = self.numbers_of_game()?.scale.0;

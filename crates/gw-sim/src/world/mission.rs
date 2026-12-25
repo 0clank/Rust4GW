@@ -169,7 +169,7 @@ impl World {
     pub(super) fn company_of(&self, index: usize, range: f32) -> u32 {
         let own = &self.units[index];
         let near = self.units.iter().filter(|unit| {
-            (unit.is_party() || unit.is_foe() || unit.is_companion())
+            (unit.is_somebody() || unit.is_companion())
                 && unit.spirit.is_none()
                 && unit.is_up()
                 && unit.id() != own.id()

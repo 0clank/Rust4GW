@@ -35,7 +35,9 @@ fn kind(unit: &Unit) -> Option<Kind<'_>> {
             let is_pet = unit.minion.as_ref().is_some_and(|it| it.is_pet);
             is_pet.then_some(Kind::Named(ANIMAL))
         }
-        Role::Foe { .. } => Some(named.map_or(Kind::Model(unit.agent.model), Kind::Named)),
+        Role::Foe { .. } | Role::Summoned { .. } => {
+            Some(named.map_or(Kind::Model(unit.agent.model), Kind::Named))
+        }
         _ if unit.is_party() || unit.is_companion() => Some(Kind::Named(named.unwrap_or(HUMAN))),
         _ => None,
     }

@@ -344,9 +344,11 @@ impl World {
         let misses = self.comes_true(misses) && !never_misses;
         let unblockable = blow.unblockable
             || is_sure
-            || self.units[index]
-                .all_given()
-                .any(|it| it == Gives::Unblockable);
+            || self.units[index].all_given().any(|it| match it {
+                Gives::Unblockable => true,
+                Gives::UnblockableFor(it) => self.units[target].is_character_of(it),
+                _ => false,
+            });
         self.react(index, target, When::Strikes);
         let is_blocked = !misses && !unblockable && self.is_blocked(target, is_melee);
         if misses || is_blocked {
@@ -884,7 +886,9 @@ impl World {
             }
             // https://wiki.guildwars.com/wiki/Turtle_Shell: not against critical hits
             let is_soft = self.units[by].strikes_critically;
-            if matches!(way, Way::Damage(_)) && fighter.shell > 0 && !is_soft {
+            // https://wiki.guildwars.com/wiki/Juggernaut_Toss: it lies on its back
+            let is_flipped = unit.down_until > self.now;
+            if matches!(way, Way::Damage(_)) && fighter.shell > 0 && !is_soft && !is_flipped {
                 points = (points - fighter.shell as f32).max(1.0);
             }
         }
@@ -1125,6 +1129,11 @@ impl World {
             self.count_down(index, When::KnockedDown);
             return;
         }
+        self.topple(index, by, time);
+    }
+
+    fn topple(&mut self, index: usize, by: usize, time: Duration) {
+        let now = self.now;
         let at_least = |unit: &Unit| {
             let times = unit.all_given().filter_map(|gives| match gives {
                 Gives::LiesFor(time) => Some(time),
@@ -1731,6 +1740,7 @@ impl World {
                 .any(|it| it.spirit.is_some() && it.is_up() && it.distance_to(unit) <= range),
             Against::NotHexed => !has_kind(SkillKind::Hex),
             Against::Spirit => unit.spirit.is_some(),
+            Against::Character(profession) => unit.is_character_of(profession),
             Against::NoSpirit => unit.spirit.is_none(),
             Against::Minion => unit.minion.as_ref().is_some_and(|it| !it.is_pet),
             Against::DeadPet => unit.lost_pet,
@@ -2280,7 +2290,9 @@ impl World {
             To::Party(range) => {
                 let me = &self.units[own];
                 let near = self.units.iter().enumerate().filter(|(_, unit)| {
-                    (unit.is_party() || unit.is_foe())
+                    // https://wiki.guildwars.com/wiki/Imperial_Guard_Ally: summoned allies are not part of the party
+                    let is_member = (unit.is_party() || unit.is_foe()) && !me.is_summoned();
+                    (is_member || unit.id() == me.id())
                         && unit.spirit.is_none()
                         && unit.is_up()
                         && !unit.is_against(me)
@@ -2379,7 +2391,7 @@ impl World {
                 let allies = self.units.iter().filter(|unit| {
                     unit.is_up()
                         && unit.spirit.is_none()
-                        && (unit.is_party() || unit.is_foe())
+                        && unit.is_somebody()
                         && !unit.is_against(me)
                         && unit.distance_to(me) <= range::exact::EARSHOT
                 });
@@ -2527,9 +2539,12 @@ impl World {
                     self.leave_on(by, own, &stay);
                 }
             }
-            Does::KnockDown(time) => {
+            Does::KnockDown(time) | Does::Topple(time) => {
                 let was_down = self.units[target].down_until > self.now;
-                self.knock_down(target, own, *time);
+                match does {
+                    Does::Topple(_) if !was_down => self.topple(target, own, *time),
+                    _ => self.knock_down(target, own, *time),
+                }
                 let is_down = self.units[target].down_until > self.now;
                 done.knocked_down += u32::from(is_down && !was_down);
             }
@@ -4144,9 +4159,9 @@ fn is_element(kind: DamageKind) -> bool {
     )
 }
 
-/// Of the party or a foe, but nothing that somebody has made.
+/// Of the party, a foe or called by an item, but nothing that a skill has made.
 fn is_member(unit: &Unit) -> bool {
-    (unit.is_party() || unit.is_foe()) && unit.spirit.is_none()
+    unit.is_somebody() && unit.spirit.is_none()
 }
 
 impl Unit {
@@ -4173,7 +4188,12 @@ impl Unit {
     /// Of the party, a foe, a spirit or a minion, and alive.
     pub fn can_be_hurt(&self) -> bool {
         let others = self.spirit.is_some() || self.minion.is_some();
-        self.is_up() && (self.is_party() || self.is_foe() || others)
+        self.is_up() && (self.is_somebody() || others)
+    }
+
+    fn is_character_of(&self, profession: gw_core::Profession) -> bool {
+        (self.is_party() || self.is_companion())
+            && [self.agent.primary, self.agent.secondary].contains(&Some(profession))
     }
 
     fn is_enchanted(&self) -> bool {

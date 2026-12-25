@@ -916,6 +916,8 @@ pub enum Against {
     NoSpirit,
     Spirit,
     DeadPet,
+    /// A character with this first or second profession, but no other ally.
+    Character(gw_core::Profession),
 }
 
 #[derive(Clone, Debug)]
@@ -951,6 +953,8 @@ pub enum Does {
     /// So many stances, preparations, enchantments and so on.
     RemoveKind(SkillKind, u32),
     KnockDown(Duration),
+    /// The same, also for those who cannot be knocked down.
+    Topple(Duration),
     GainAdrenaline(u32),
     LoseAdrenaline(u32),
     /// These cannot be used for a time. It counts from when they would have been ready.
@@ -1595,6 +1599,8 @@ pub enum Gives {
     /// Chance in percent that its attacks miss.
     Miss(u32),
     Unblockable,
+    /// Only its attacks on characters of this profession.
+    UnblockableFor(gw_core::Profession),
     Pierce(u32),
     Critical(u32),
     /// Percent more damage of its attacks, below 0 for less.

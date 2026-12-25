@@ -114,8 +114,10 @@ impl World {
     /// Chooses among those in range, as foes did in recordings.
     pub(super) fn whom_foes_attack(&mut self, index: usize, reach: f32) -> Option<usize> {
         let own = &self.units[index];
-        let is_target =
-            |unit: &Unit| own.fights(unit) && unit.can_be_hurt() && unit.distance_to(own) <= reach;
+        let is_target = |unit: &Unit| {
+            let fights = own.fights(unit) && (!own.is_summoned() || own.may_fight(unit));
+            fights && unit.can_be_hurt() && unit.distance_to(own) <= reach
+        };
         let others = self.units.iter().enumerate();
         let others = others.filter(|(other, unit)| {
             let attacks = unit.fought_at.is_some_and(|at| at + SAME_FIGHT > self.now);
@@ -375,7 +377,7 @@ impl World {
         let is_ally = |unit: &Unit| {
             !unit.is_against(own)
                 && unit.spirit.is_none()
-                && (unit.is_party() || unit.is_foe())
+                && unit.is_somebody()
                 && unit.distance_to(own) <= range::SPIRIT
         };
         let has_it = |unit: &Unit| unit.has_from(skill.data.id, None);
@@ -698,8 +700,7 @@ impl World {
                 !spirit.is_some_and(is_near)
             }
             (To::Dead(range), Does::ReviveWith { .. }) => !self.units.iter().any(|unit| {
-                unit.is_party() == own.is_party()
-                    && (unit.is_party() || unit.is_foe())
+                unit.is_somebody()
                     && unit.spirit.is_none()
                     && !unit.is_up()
                     && !unit.is_against(own)
@@ -774,7 +775,7 @@ impl World {
         let removes = skill.deeds.iter().any(removes);
         if own.is_foe() && skill.kind == SkillKind::Hex {
             let has_none = |unit: &Unit| {
-                (unit.is_party() || unit.is_foe() || unit.minion.is_some())
+                (unit.is_somebody() || unit.minion.is_some())
                     && own.fights(unit)
                     && unit.is_up()
                     && unit.distance_to(own) <= skill.range
@@ -863,8 +864,7 @@ impl World {
             Aim::OtherAlly => unit.can_be_hurt() && !is_foe && own != target,
             Aim::Spirit => unit.spirit.is_some() && unit.is_up() && !is_foe,
             Aim::DeadAlly => {
-                let is_member = unit.is_party() || unit.is_foe();
-                is_member && !self.are_foes(own, target) && unit.agent.is_dead()
+                unit.is_somebody() && !self.are_foes(own, target) && unit.agent.is_dead()
             }
             Aim::FoeMinion => is_foe && unit.minion.as_ref().is_some_and(|it| !it.is_pet),
             Aim::Summoned => {

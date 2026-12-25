@@ -101,6 +101,10 @@ impl Weapon {
     }
 }
 
+pub fn by_name(name: &'static str, all: &Weapons) -> Option<Weapon> {
+    Weapon::new(name, all)
+}
+
 /// By name, and not from the table, so that it is the same range as everywhere.
 fn reach_of(name: &str) -> f32 {
     use range::exact;

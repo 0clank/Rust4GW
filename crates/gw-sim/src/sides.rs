@@ -122,8 +122,6 @@ impl Unit {
 
     /// What the party has made or a member of it, or a foe: whom others notice. Nobody notices spirits.
     pub fn is_noticed(&self) -> bool {
-        self.is_up()
-            && !self.is_unseen()
-            && (self.is_party() || self.is_foe() || self.minion.is_some())
+        self.is_up() && !self.is_unseen() && (self.is_somebody() || self.minion.is_some())
     }
 }

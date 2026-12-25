@@ -18,6 +18,7 @@ mod prepare;
 mod ranks;
 mod read;
 mod shots;
+mod summoned;
 mod talk;
 mod team;
 mod trade;
@@ -107,6 +108,8 @@ pub enum Happened {
         by: AgentId,
         target: Option<AgentId>,
     },
+    /// An item has called this ally.
+    Summoned(AgentId),
     Died(AgentId),
     Revived(AgentId),
     /// The player stands in front of an NPC, and its dialog is open.
@@ -131,6 +134,8 @@ pub enum Who {
     Party,
     Spirit,
     Minion,
+    /// Called by an item, such as a summoning stone.
+    Summoned,
     Foe,
     SpiritOfFoe,
     MinionOfFoe,
@@ -139,6 +144,7 @@ pub enum Who {
 /// On which side somebody fights.
 fn who(unit: &Unit) -> Who {
     match (unit.is_hostile(), unit.spirit.is_some()) {
+        _ if unit.is_summoned() => Who::Summoned,
         (false, _) if unit.minion.is_some() => Who::Minion,
         (true, _) if unit.minion.is_some() => Who::MinionOfFoe,
         (false, false) => Who::Party,
@@ -382,11 +388,7 @@ impl World {
     /// Everybody who can fight, with the health that is left.
     pub fn fighting(&self) -> Vec<(Who, bool, Agent, f32)> {
         let those = self.units.iter().filter(|unit| {
-            unit.is_up()
-                && (unit.is_party()
-                    || unit.is_foe()
-                    || unit.spirit.is_some()
-                    || unit.minion.is_some())
+            unit.is_up() && (unit.is_somebody() || unit.spirit.is_some() || unit.minion.is_some())
         });
         let those = those.map(|unit| (who(unit), unit.is_awake_foe(), unit.shown(), unit.health));
         those.collect()
@@ -833,6 +835,7 @@ impl World {
             self.end_staying();
         }
         self.bury();
+        self.end_summoned();
         self.end_old_effects();
         self.note_deeds();
         self.check_defeat();

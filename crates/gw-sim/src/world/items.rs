@@ -349,11 +349,21 @@ impl World {
 
     fn use_item(&mut self, item: ItemId) -> Result<(), &'static str> {
         self.living_player()?;
+        let summons = self
+            .slot_of(item)?
+            .as_ref()
+            .and_then(|it| it.summons.clone());
+        if let Some(summons) = &summons {
+            self.may_summon(summons)?;
+        }
         let slot = self.slot_of(item)?;
         let used = match slot {
             Some(stuff) if stuff.is_lasting => stuff.clone(),
             slot => take(slot, 1).ok_or("there is nothing left of it")?,
         };
+        if let Some(summons) = &summons {
+            self.call_allies(summons);
+        }
         let party = self.party_size();
         for (skill, time) in &used.effects {
             for index in 0..party {

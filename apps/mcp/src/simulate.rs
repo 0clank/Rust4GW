@@ -21,6 +21,7 @@ mod prepares;
 mod rare_effects;
 mod shrines;
 mod single_skills;
+mod summons;
 mod weapons;
 mod words;
 
@@ -73,6 +74,9 @@ const FASTEST: f32 = 1_000.0;
 /// Of simulated time.
 const LONGEST: Duration = Duration::from_secs(4 * 3_600);
 const HEROES: usize = 3;
+/// More than anybody can use on a map: one every 10 minutes.
+const STONES: u32 = 25;
+const LEVEL_OF_PLAYER: u8 = 20;
 /// The effects of what the party of the recordings had used. The heroes only have those for the whole party.
 // The numbers are in the table consumable
 const USED: [u32; 7] = [2520, 2521, 2522, 1945, 2604, 2605, 2649];
@@ -152,6 +156,8 @@ pub struct Options {
     bot: Option<PathBuf>,
     /// Without the rules of the folder `skills`, the player uses its skills from 1 to 8, as bots in Python do in a sweep.
     in_order: bool,
+    /// Summoning stones that the player carries, by the names of the items.
+    stones: Vec<String>,
 }
 
 impl Options {
@@ -165,6 +171,7 @@ impl Options {
             with: Vec::new(),
             bot: None,
             in_order: false,
+            stones: Vec::new(),
         };
         while let Some(argument) = arguments.next() {
             if argument == "--team" {
@@ -187,6 +194,10 @@ impl Options {
                 options.with.push(arguments.next()?);
                 continue;
             }
+            if argument == "--stone" {
+                options.stones.push(arguments.next()?);
+                continue;
+            }
             let number = arguments.next()?.parse().ok()?;
             match argument.as_str() {
                 "--runs" if number > 0 => options.runs = number,
@@ -206,6 +217,9 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
     let titles = loader.title_stays()?;
     let given = options.with.iter().map(|name| loader.given(name));
     let given = given.collect::<Answer<Vec<_>>>()?;
+    let stones = options.stones.iter();
+    let stones = stones.map(|name| loader.stones(name, STONES, LEVEL_OF_PLAYER));
+    let stones = stones.collect::<Answer<Vec<_>>>()?;
     let ghost = match loader.needs_ghosts {
         true => Some(loader.given(mission_skills::GHOST)?),
         false => None,
@@ -224,6 +238,7 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
     let play = |seed: u64| -> Answer<(Run, Option<String>)> {
         let mut choices = Choices::new(Districts::Europe, Difficulty::Hard);
         choices.skill_rules = rules.clone();
+        choices.allowed.summoning_stone = !stones.is_empty();
         let bot = JsonBot::new(&file, choices).map_err(|it| format!("{it:?}"))?;
         let mut scenario = Scenario::new(map.build()).player(party.0.clone());
         for (hero, character) in &party.1 {
@@ -234,6 +249,9 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         }
         for skill in &given {
             scenario = scenario.party_begins_with(skill.clone());
+        }
+        for stone in &stones {
+            scenario = scenario.carries(stone.clone());
         }
         if let Some(ghost) = &ghost {
             scenario = scenario.ghost(ghost.clone());
@@ -286,15 +304,14 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
     if let Some(last) = runs.last() {
         for (by, points) in &last.dealt {
             let who = match by {
-                0 => "spirits and minions".to_owned(),
+                0 => "spirits, minions and summoned allies".to_owned(),
                 1 => "the player".to_owned(),
                 hero => format!("hero {}", hero - 1),
             };
             let _ = writeln!(out, "Damage in the last run by {who}: {points:.0}");
         }
         out.push_str("Skills used in the last run:\n");
-        for ((is_party, skill), times) in &last.skills {
-            let who = if *is_party { "party" } else { "foes" };
+        for ((who, skill), times) in &last.skills {
             let _ = writeln!(out, "  {who}: {} {times}", skill_name(*skill));
         }
     }
@@ -342,6 +359,8 @@ struct Run {
     party_lost: f32,
     spirits_lost: f32,
     minions_lost: f32,
+    /// By allies from summoning stones.
+    summoned_lost: f32,
     party_died: f32,
     foes_died: u32,
     /// How often all were dead and came back at a shrine.
@@ -354,8 +373,8 @@ struct Run {
     way: f32,
     /// Damage to foes: by the player, by each hero, and by spirits.
     dealt: BTreeMap<u32, f32>,
-    /// By the party or by foes.
-    skills: BTreeMap<(bool, SkillId), u32>,
+    /// By the party, by foes or by allies from summoning stones.
+    skills: BTreeMap<(&'static str, SkillId), u32>,
 }
 
 impl Run {
@@ -363,6 +382,7 @@ impl Run {
     fn read(log: &[gw_sim::Entry], size: u32) -> Self {
         let is_of_party = |id: AgentId| id.0 <= size;
         let mut run = Self::default();
+        let mut summoned = BTreeSet::new();
         let (mut party, mut foes) = (BTreeSet::new(), BTreeSet::new());
         let mut fight: Option<(Duration, Duration)> = None;
         // Whoever dies was hurt before, and the party is hurt by foes
@@ -384,6 +404,7 @@ impl Run {
                         Who::Party => run.party_lost += points,
                         Who::Spirit => run.spirits_lost += points,
                         Who::Minion => run.minions_lost += points,
+                        Who::Summoned => run.summoned_lost += points,
                         Who::Foe => {
                             let by = if is_of_party(*by) { by.0 } else { 0 };
                             *run.dealt.entry(by).or_default() += points;
@@ -402,10 +423,17 @@ impl Run {
                 }
                 Happened::Died(id) if party.contains(id) => run.party_died += 1.0,
                 Happened::Died(id) if foes.contains(id) => run.foes_died += 1,
+                Happened::Summoned(ally) => {
+                    summoned.insert(*ally);
+                }
                 Happened::BackAtShrine(_) => run.came_back += 1,
                 Happened::SkillUsed { by, skill, .. } => {
-                    let is_party = is_of_party(*by);
-                    *run.skills.entry((is_party, *skill)).or_default() += 1;
+                    let who = match by {
+                        by if is_of_party(*by) => "party",
+                        by if summoned.contains(by) => "summoned allies",
+                        _ => "foes",
+                    };
+                    *run.skills.entry((who, *skill)).or_default() += 1;
                 }
                 _ => {}
             }
@@ -443,6 +471,7 @@ impl Run {
             party_lost: runs.iter().map(|run| run.party_lost).sum::<f32>() / count as f32,
             spirits_lost: runs.iter().map(|run| run.spirits_lost).sum::<f32>() / count as f32,
             minions_lost: runs.iter().map(|run| run.minions_lost).sum::<f32>() / count as f32,
+            summoned_lost: runs.iter().map(|run| run.summoned_lost).sum::<f32>() / count as f32,
             party_died: runs.iter().map(|run| run.party_died).sum::<f32>() / count as f32,
             foes_died: mean(|run| run.foes_died),
             came_back: runs.iter().map(|run| run.came_back).sum(),
@@ -473,7 +502,11 @@ impl std::fmt::Display for Run {
             self.came_back,
             self.lasted.as_secs() / 60,
             self.way
-        )
+        )?;
+        match self.summoned_lost {
+            0.0 => Ok(()),
+            lost => write!(out, ". Allies from summoning stones lost {lost:.0} health"),
+        }
     }
 }
 

@@ -146,6 +146,7 @@ impl GroundEffect {
         unit.can_be_hurt()
             && unit.spirit.is_none()
             && !(self.is_deadly && unit.is_immune(Immune::DeadlyGround))
+            && !unit.withstands_ground(self.skill)
             && match self.is_for {
                 GroundFor::All => true,
                 GroundFor::Party => unit.is_party(),
