@@ -21,11 +21,12 @@ use crate::unit::{ATTACK_TIME, Cast, Doing, Role, ToldOf, Unit, Way};
 /// From no health to the dead bit.
 const FALL_TIME: Duration = ms(100);
 /// A foe that begins to fight brings those so close to it.
-const ALERTS: f32 = 500.0;
+// https://guildwars.fandom.com/wiki/Aggro says only that they all come. In fourteen recordings 86% of those 750 to 1,000 from the
+// first one came within 5 s, and 69% of those at 1,000 to 1,300. With 500 here it was 71 and 49%, with 750 it is 83 and 59%
+const ALERTS: f32 = 750.0;
 /// The chance that a foe begins to fight in the same moment as the one that brings it, and what it loses for each unit between them.
-// https://guildwars.fandom.com/wiki/Aggro says only that they all come. In recordings of hard mode 72% of those within 250 did
-// something after 0.5 s, 47% within 500, 41% within 750 and 15% within 1,000. After 3 s it was 95, 82, 78 and 36%
-const COMES_AT_ONCE: (f32, f32) = (0.75, 0.0005);
+// In the same recordings 65 to 70% were on their way at the first deed of the first one, at any distance up to 1,000
+const COMES_AT_ONCE: (f32, f32) = (0.8, 0.0001);
 /// Seconds that the others take on average, however far away they are. In eight recordings about as many of those 300 to 1,000 away
 /// walked to the party within 3 s of the first deed (63 to 67%), whatever the distance.
 const COMES_LATER: f32 = 2.0;
