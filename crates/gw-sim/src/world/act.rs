@@ -101,8 +101,9 @@ const WALKS_ON: Duration = ms(900);
 const WALKS_ON_AFTER_SOMEBODY: Duration = ms(1_800);
 /// So far apart two fight hand to hand: recorded foes stood 104 from their target on average.
 const HAND_TO_HAND: f32 = 85.0;
-/// How far minions stand from each other. In calm moments of three recordings the nearest other one was 45 to 48 away in the middle.
-const BETWEEN_MINIONS: f32 = 53.0;
+/// How far minions stand from each other. On the way between the fights of seven recordings the nearest other one was 41 away in the
+/// middle, and 68% of all pairs of them were closer than 170.
+const BETWEEN_MINIONS: f32 = 42.0;
 /// A minion without a foe stays this close to its master. Made up.
 const MINION_FOLLOWS: f32 = 200.0;
 /// How long a minion takes from the death of its foe to its next attack, at least and at most. In recordings of four maps it was 1.4
