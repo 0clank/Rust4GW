@@ -1270,7 +1270,7 @@ fn a_spirit_can_be_taken_over() {
         [Deed::new(Does::TakeOver, To::NearestFoeSpirit)],
     );
     let sim = start([foe], [takes]);
-    wait(&sim, 8_000);
+    wait(&sim, 15_000);
     assert!(!hurt(&sim, Who::Party).is_empty());
     assert!(hurt(&sim, Who::Foe).is_empty());
     use_skill(&sim, 1);

@@ -96,7 +96,13 @@ pub const NEARBY_IS_LESS: [&str; 15] = [
     "Whirlwind",
 ];
 /// What they do for their user goes by the foe that is the target, although the game lets them be used without one.
-const NEED_A_FOE: [&str; 3] = ["\"Victory Is Mine!\"", "\"You Will Die!\"", "Strike as One"];
+/// Ride the Lightning may also be used on an ally, and Saltspray Dragons did so in 2 of 17 recorded cases.
+const NEED_A_FOE: [&str; 4] = [
+    "\"Victory Is Mine!\"",
+    "\"You Will Die!\"",
+    "Ride the Lightning",
+    "Strike as One",
+];
 /// The numbers of the game do not tell that they are used on an ally.
 const FOR_AN_ALLY: [&str; 4] = ["Double Dragon", "Gust", "Mirror of Ice", "Stone Sheath"];
 /// "Must strike a knocked-down foe", which the database has only for what they do besides an attack.
@@ -1138,6 +1144,17 @@ mod tests {
             12,
             &["SlowerMove(50)", "SlowerAttack(50)", "HealthPips(-"],
         );
+    }
+
+    /// https://wiki.guildwars.com/wiki/Ride_the_Lightning: 10...58 lightning damage for a foe, and those adjacent are blind
+    #[test]
+    fn ride_the_lightning_goes_to_a_foe() {
+        let rides = [
+            "aim: Foe",
+            "Damage(58, Some(Lightning)), to: Target",
+            "Blind",
+        ];
+        assert_has(836, 12, &rides);
     }
 
     /// Energy Surge: the others nearby get three quarters of the damage, and the target does not get it twice.

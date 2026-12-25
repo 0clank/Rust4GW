@@ -298,28 +298,32 @@ fn a_foe_mostly_attacks_after_an_interrupt() {
 /// In recordings a quarter of the skills that broke off an attack of a hero came in its first 0.4 s, and a quarter after 1.1 s.
 #[test]
 fn heroes_choose_a_skill_at_any_time_in_an_attack() {
-    let foe = Foe::at(700.0, 0.0).health(1_000_000);
-    let foe = foe.fighter(unarmed().speed(0.0));
-    let spell = at_foe(1, Does::Damage(1, None)).recharge(ms(4_000));
-    let hero = player([spell.energy(0)]);
-    let sim = Scenario::new(field([foe.notices(5_000.0)]))
-        .player(player([]).health(100_000))
-        .hero(HeroId(1), hero)
-        .start();
-    wait(&sim, 900_000);
-    let log = sim.log();
-    let hero = log.iter().find_map(|it| match it.what {
-        Happened::SkillBegun { by, .. } => Some(by),
-        _ => None,
-    });
-    let (mut attacked_at, mut times) = (None, Vec::new());
-    for entry in log {
-        match entry.what {
-            Happened::Attacks { by, .. } if Some(by) == hero => attacked_at = Some(entry.at),
-            Happened::SkillBegun { .. } => {
-                times.extend(attacked_at.take().map(|at| entry.at - at));
+    let mut times = Vec::new();
+    // An attack takes 1.75 s, and the skill gets ready at another moment of it each time
+    for recharge in [4_000, 4_400, 4_800, 5_200, 5_600] {
+        let foe = Foe::at(700.0, 0.0).health(1_000_000);
+        let foe = foe.fighter(unarmed().speed(0.0));
+        let spell = at_foe(1, Does::Damage(1, None)).recharge(ms(recharge));
+        let hero = player([spell.energy(0)]);
+        let sim = Scenario::new(field([foe.notices(5_000.0)]))
+            .player(player([]).health(100_000))
+            .hero(HeroId(1), hero)
+            .start();
+        wait(&sim, 400_000);
+        let log = sim.log();
+        let hero = log.iter().find_map(|it| match it.what {
+            Happened::SkillBegun { by, .. } => Some(by),
+            _ => None,
+        });
+        let mut attacked_at = None;
+        for entry in log {
+            match entry.what {
+                Happened::Attacks { by, .. } if Some(by) == hero => attacked_at = Some(entry.at),
+                Happened::SkillBegun { .. } => {
+                    times.extend(attacked_at.take().map(|at| entry.at - at));
+                }
+                _ => {}
             }
-            _ => {}
         }
     }
     let part = |range: std::ops::Range<u64>| {
