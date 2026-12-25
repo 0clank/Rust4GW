@@ -218,6 +218,9 @@ about its foes, their skills, the ground, and the build that the recordings have
 health the party and its spirits lost, who died, how often each skill was used, and which effects of skills are not simulated. A
 fight ends after 8 seconds without a hit. `--seed` gives other luck.
 
+With `--events FOLDER` each run also writes `SEED.jsonl` into that folder, one JSON object for each line like a recording: `seen`,
+`places` twice in a second, `attack`, `skill`, `hurt` and `died`. So a run can be compared with a recording hit by hit.
+
 With `--team logs/recordings/NAME.jsonl` the party of that recording plays, with all its heroes, their skills and ranks. The
 recording does not have to be in the database, but it has to be unpacked.
 

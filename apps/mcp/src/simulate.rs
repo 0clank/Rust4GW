@@ -3,6 +3,7 @@
 mod bonuses;
 mod coverage;
 mod effects;
+mod events;
 mod gear;
 mod more_effects;
 mod words;
@@ -95,6 +96,8 @@ pub struct Options {
     seed: u64,
     /// A recording whose party plays.
     team: Option<PathBuf>,
+    /// A folder for a file with everything that happens, for each run.
+    events: Option<PathBuf>,
 }
 
 impl Options {
@@ -104,10 +107,15 @@ impl Options {
             runs: 1,
             seed: 0,
             team: None,
+            events: None,
         };
         while let Some(argument) = arguments.next() {
             if argument == "--team" {
                 options.team = Some(arguments.next()?.into());
+                continue;
+            }
+            if argument == "--events" {
+                options.events = Some(arguments.next()?.into());
                 continue;
             }
             let number = arguments.next()?.parse().ok()?;
@@ -149,11 +157,15 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         let walked = Arc::new(Mutex::new(Vec::new()));
         let places = walked.clone();
         sim.world(|world| follow(world, places));
+        let seen = options.events.as_ref().map(|_| events::watch(&sim));
         let session = Session::new(&sim, Control::new(), 1, |_| {});
         let ended = bot.run(&session);
         let mut run = Run::read(&sim.log(), size);
         let walked = walked.lock().map_err(|error| error.to_string())?;
         run.add_way(&walked);
+        if let (Some(folder), Some(seen)) = (&options.events, seen) {
+            events::write(&folder.join(format!("{seed}.jsonl")), &seen, &sim.log())?;
+        }
         let left = sim.world(|world| world.foes());
         run.left = left.iter().filter(|foe| !foe.is_dead()).count() as u32;
         Ok((run, ended.err().map(|error| error.to_string())))
@@ -1161,6 +1173,8 @@ mod tests {
         let options = read("196 --team logs/a.jsonl --runs 2").unwrap();
         assert_eq!(options.team, Some(PathBuf::from("logs/a.jsonl")));
         assert_eq!(options.runs, 2);
+        let options = read("196 --events out").unwrap();
+        assert_eq!(options.events, Some(PathBuf::from("out")));
         assert!(read("238 --team").is_none());
         assert!(read("238 --runs 0").is_none());
         assert!(read("238 --run 5").is_none());
