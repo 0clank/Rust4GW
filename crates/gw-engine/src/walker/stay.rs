@@ -158,7 +158,7 @@ impl Walker {
                         watch.send(Command::Move(npc.position))?;
                     } else {
                         // The heroes fight, and the player helps without leaving the NPC
-                        let reach = follow.range.min(range::SPELLCAST);
+                        let reach = follow.range.min(range::exact::SPELL);
                         let foe = nearest_enemy(&view.agents, me, None);
                         if let Some(foe) = foe.filter(|foe| foe.distance_to(me) < reach) {
                             watch.send(Command::Attack(foe.id))?;

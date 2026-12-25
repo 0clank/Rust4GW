@@ -284,7 +284,7 @@ fn distance<'de, D: Deserializer<'de>>(from: D) -> Result<Option<f32>, D::Error>
     match Distance::deserialize(from)? {
         Distance::Number(number) if number > 0.0 => Ok(Some(number)),
         Distance::Number(_) => Err(D::Error::custom("a distance has to be more than 0")),
-        Distance::Name(name) if name == "half" => Ok(Some(range::SPELLCAST / 2.0)),
+        Distance::Name(name) if name == "half" => Ok(Some(range::exact::SPELL / 2.0)),
         Distance::Name(name) => match range::by_name(&name) {
             Some(range) => Ok(Some(range)),
             None => Err(D::Error::custom(format!(

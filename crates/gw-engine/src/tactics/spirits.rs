@@ -64,7 +64,7 @@ impl Spirits {
     pub fn are_leaving(&self, me: &Agent, agents: &[Agent]) -> bool {
         let ids = || self.made.values().flat_map(|made| &made.ids);
         agents.iter().any(|agent| {
-            (CALLED_FROM..=range::COMPASS).contains(&agent.distance_to(me))
+            (CALLED_FROM..=range::exact::PARTY).contains(&agent.distance_to(me))
                 && is_spirit(agent)
                 && ids().any(|id| *id == agent.id)
         })
@@ -82,7 +82,7 @@ impl Spirits {
                 is_spirit(agent)
                     && !made.others.contains(&agent.id)
                     && !known.contains(&agent.id)
-                    && agent.position.distance_to(made.place) <= range::NEARBY
+                    && agent.position.distance_to(made.place) <= range::exact::NEARBY
             });
             made.ids = new.map(|agent| agent.id).collect();
         }

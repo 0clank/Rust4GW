@@ -144,7 +144,7 @@ impl Scene<'_> {
 
     fn foes_near(&self, center: &Agent) -> usize {
         self.foes()
-            .filter(|foe| foe.distance_to(center) <= range::NEARBY)
+            .filter(|foe| foe.distance_to(center) <= range::exact::NEARBY)
             .count()
     }
 
@@ -167,7 +167,7 @@ impl Scene<'_> {
     }
 
     fn allies_in_need(&self, wanted: &Allies) -> usize {
-        let reach = wanted.range.unwrap_or(range::SPELL_REACH);
+        let reach = wanted.range.unwrap_or(range::exact::SPELL);
         let is_wanted = |ally: &&Agent| {
             is_up(ally)
                 && ally.distance_to(self.me) <= reach
@@ -178,7 +178,7 @@ impl Scene<'_> {
     }
 
     fn is_heard(&self, agent: &Agent) -> bool {
-        agent.kind == AgentKind::Living && agent.distance_to(self.me) <= range::EARSHOT
+        agent.kind == AgentKind::Living && agent.distance_to(self.me) <= range::exact::EARSHOT
     }
 
     fn corpses(&self) -> impl Iterator<Item = &Agent> {
@@ -208,15 +208,15 @@ impl Scene<'_> {
 
     /// So far away that no skill brings it back. `Summon Spirits` reaches as far as the compass.
     fn is_lost(&self, spirit: &Agent) -> bool {
-        spirit.distance_to(self.me) > range::COMPASS
+        spirit.distance_to(self.me) > range::exact::PARTY
     }
 
     /// It is too far away from the foe, and would not be where the player stands, to which it can be brought.
     fn is_left_behind(&self, spirit: &Agent, reach: f32) -> bool {
         !self.is_lost(spirit)
             && spirit.distance_to(self.foe) > reach
-            && self.me.distance_to(self.foe) <= range::SPELL_REACH
-            && spirit.distance_to(self.me) > range::AREA
+            && self.me.distance_to(self.foe) <= range::exact::SPELL
+            && spirit.distance_to(self.me) > range::exact::AREA
     }
 
     /// A skill that brings spirits to the player will be ready soon.
@@ -283,7 +283,7 @@ impl Scene<'_> {
     fn targets<'b>(&'b self, place: &Place) -> Vec<&'b Agent> {
         let me = self.me;
         let rule = place.rule;
-        let reach = rule.range.unwrap_or(range::SPELL_REACH);
+        let reach = rule.range.unwrap_or(range::exact::SPELL);
         let is_in_reach = |agent: &&Agent| agent.distance_to(me) <= reach;
         let by_health = |a: &&Agent, b: &&Agent| a.health.total_cmp(&b.health);
         match rule.aim() {
@@ -326,7 +326,8 @@ impl Scene<'_> {
             Aim::DeadAlly => {
                 // The game walks up to them for skills with a short range
                 let dead = self.allies().filter(|ally| ally.is_dead());
-                let is_near = |ally: &&Agent| ally.distance_to(me) <= reach.max(range::SPELL_REACH);
+                let is_near =
+                    |ally: &&Agent| ally.distance_to(me) <= reach.max(range::exact::SPELL);
                 let mut dead: Vec<_> = dead.filter(is_near).collect();
                 dead.sort_by(|a, b| a.distance_to(me).total_cmp(&b.distance_to(me)));
                 dead

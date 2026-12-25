@@ -117,7 +117,7 @@ impl Stage<'_> {
                 if let Some(looter) = self.looter() {
                     // Whatever the bot says about the loot of its fights
                     looter.loot = true;
-                    return looter.pick_up_items(session, range::COMPASS);
+                    return looter.pick_up_items(session, range::exact::PARTY);
                 }
             }
             ActionKind::Drop => {
