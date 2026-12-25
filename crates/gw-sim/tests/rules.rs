@@ -623,3 +623,204 @@ fn heroes_fight_on_after_they_have_come_back_to_the_player() {
         assert!(*acts.last().unwrap() > ms(190_000));
     }
 }
+
+/// Ward Against Foes: 25 of 30 recorded ones were laid with somebody of the party within 300.
+#[test]
+fn foes_lay_a_ward_against_others_only_with_one_inside() {
+    let used = |away: f32| {
+        let zone = Zone {
+            range: 322.0,
+            lasts: LONG,
+            is_for: ZoneFor::Foes,
+            stay: Stay::new(LONG).gives(Gives::SlowerMove(50)),
+        };
+        let ward = SimSkill::new(1, Effect::Nothing).activation(ms(250)).does(
+            SkillKind::Ward,
+            Aim::Own,
+            [Deed::new(Does::Place(zone), To::Own)],
+        );
+        let foe = Foe::at(away, 0.0).health(1_000).reach(1_000.0);
+        let foe = foe.fighter(unarmed().energy(50)).skill(ward);
+        let sim = start([foe], []);
+        wait(&sim, 15_000);
+        times_used(&sim, 1)
+    };
+    assert_eq!(used(900.0), 0);
+    assert!(used(200.0) > 0);
+}
+
+/// In two recordings the player used Signet of Spirits all the time, and a hero that had it too almost never did.
+#[test]
+fn a_hero_does_not_make_the_spirit_that_the_player_has_there() {
+    let made = |by_player: bool| {
+        let ritual = || for_self(1, Does::Summon(Spirit::new(10, LONG)));
+        let at_once = ritual().activation(ms(0));
+        let hero = player([ritual().recharge(ms(2_000))]);
+        let foe = Foe::at(900.0, 0.0).health(100_000).reach(1_000.0);
+        let sim = Scenario::new(field([foe.fighter(unarmed()).notices(0.0)]))
+            .player(player([at_once, at_foe(2, Does::Damage(1, None))]))
+            .hero(HeroId(1), hero)
+            .start();
+        if by_player {
+            use_skill(&sim, 1, 0);
+            wait(&sim, 1_000);
+        }
+        use_skill(&sim, 2, 0);
+        wait(&sim, 10_000);
+        times_used(&sim, 1) - usize::from(by_player)
+    };
+    assert_eq!(made(true), 0);
+    assert_eq!(made(false), 1);
+}
+
+/// Of 248 recorded foes with hammers, axes and the like that came from afar, most had one or more of the party nearer to them than
+/// the one whom they attacked first.
+#[test]
+fn those_who_come_run_past_others_to_their_first_target() {
+    let nearer_ones = |seed: u64| {
+        let foe = Foe::at(1_200.0, 0.0).health(100_000).reach(144.0);
+        let scenario = Scenario::new(field([foe.fighter(unarmed()).notices(1_250.0)]));
+        let scenario = (1..=7).fold(scenario.player(player([])), |scenario, id| {
+            scenario.hero(HeroId(id), player([]))
+        });
+        let sim = scenario.seed(seed).start();
+        let session = Session::new(&sim, Control::new(), 1, |_| {});
+        let foe = sim.world(|world| world.foes()[0].id);
+        for _ in 0..150 {
+            wait(&sim, 100);
+            let first = sim.log().into_iter().find_map(|it| match it.what {
+                Happened::Attacks { by, target } if by == foe => target,
+                _ => None,
+            });
+            let Some(first) = first else {
+                continue;
+            };
+            let all = session.agents().unwrap();
+            let place = |id| all.iter().find(|it| it.id == id).unwrap().position;
+            let away = place(first).distance_to(place(foe));
+            let team = all.iter().filter(|it| it.allegiance == Allegiance::Team);
+            return team
+                .filter(|it| it.position.distance_to(place(foe)) < away)
+                .count();
+        }
+        panic!("it never attacked");
+    };
+    let nearer: usize = (0..200).map(nearer_ones).sum();
+    // The party stands close together here, so it is not often. If they went for the nearest, it would be about 25
+    assert!(nearer >= 40, "{nearer}");
+}
+
+/// https://wiki.guildwars.com/wiki/Power_Return: the target gets the energy, so it is no reason to interrupt just anybody.
+#[test]
+fn foes_only_interrupt_somebody_else_than_their_target_for_energy_of_their_own() {
+    let uses = |gets_it: To| -> usize {
+        let used = |seed: u64| {
+            let interrupts = SimSkill::new(1, Effect::Nothing)
+                .range(1_000.0)
+                .activation(ms(250))
+                .recharge(ms(1_000))
+                .does(
+                    SkillKind::Spell,
+                    Aim::Foe,
+                    [
+                        Deed::new(Does::Interrupt { only_spells: true }, To::Target),
+                        Deed::new(Does::GainEnergy(10), gets_it),
+                    ],
+                );
+            let foe = Foe::at(900.0, 0.0).health(100_000).reach(1_000.0);
+            // It makes up its mind after each attack
+            let quick = unarmed().weapon((0, 0), DamageKind::Physical, ms(300));
+            let foe = foe.fighter(quick.energy(500)).skill(interrupts);
+            let slow = at_foe(2, Does::Damage(1, None)).activation(ms(3_000));
+            let slow = slow.recharge(ms(0));
+            let scenario = Scenario::new(field([foe])).player(player([slow]));
+            let sim = (1..=7)
+                .fold(scenario, |it, id| it.hero(HeroId(id), player([])))
+                .seed(seed)
+                .start();
+            for _ in 0..15 {
+                use_skill(&sim, 1, 0);
+                wait(&sim, 4_000);
+            }
+            times_used(&sim, 1)
+        };
+        (0..15).map(used).sum()
+    };
+    // Eight stand there, and only the player casts
+    let (own, of_target) = (uses(To::Own), uses(To::Target));
+    assert!(own >= 12, "{own}");
+    assert!(of_target * 2 < own, "{of_target} and {own}");
+}
+
+/// Weapon of Warding: foes use it like a spell that heals at once.
+#[test]
+fn foes_give_health_regeneration_to_the_one_who_is_hurt_most() {
+    let stay = Stay::new(ms(10_000)).gives(Gives::HealthPips(10.0));
+    let weapon = SimSkill::new(1, Effect::Nothing).activation(ms(250)).does(
+        SkillKind::Weapon,
+        Aim::Ally,
+        [Deed::new(Does::Leaves(stay), To::Target)],
+    );
+    let foe = |x: f32, y: f32, health: u32| {
+        let foe = Foe::at(x, y).health(health).reach(1_000.0);
+        foe.fighter(unarmed().energy(50))
+    };
+    let foes = [
+        foe(850.0, 150.0, 1_000),
+        foe(850.0, -150.0, 800),
+        foe(900.0, 0.0, 100_000).skill(weapon.recharge(LONG)),
+    ];
+    // They have 30% and 13% left
+    let around = To::FoesNear {
+        range: 1_500.0,
+        most: None,
+    };
+    let hits = SimSkill::new(2, Effect::Nothing).activation(ms(0)).does(
+        SkillKind::Other,
+        Aim::Own,
+        [Deed::new(Does::Damage(700, None), around)],
+    );
+    let given: Vec<_> = (0..20)
+        .filter_map(|seed| {
+            let scenario = Scenario::new(field(foes.clone())).player(player([hits.clone()]));
+            let sim = scenario.seed(seed).start();
+            use_skill(&sim, 1, 0);
+            wait(&sim, 8_000);
+            let most_hurt = sim.world(|world| world.foes()[1].id);
+            sim.log().into_iter().find_map(|it| match it.what {
+                Happened::SkillUsed { skill, target, .. } if skill.0 == 1 => {
+                    Some(target == most_hurt)
+                }
+                _ => None,
+            })
+        })
+        .collect();
+    assert!(given.len() >= 5, "{given:?}");
+    assert!(given.iter().all(|it| *it), "{given:?}");
+}
+
+/// Gaze of Contempt does nothing to somebody without an enchantment.
+#[test]
+fn foes_take_enchantments_from_those_who_have_one() {
+    let stay = Stay::new(LONG).gives(Gives::Armor(1));
+    let enchantment = skill(2, SkillKind::Enchantment, Aim::Own, Does::Leaves(stay));
+    let of_player = (0..10).filter(|seed| {
+        let takes = at_foe(1, Does::RemoveEnchantment).recharge(LONG);
+        let foe = Foe::at(900.0, 0.0).health(100_000).reach(1_000.0);
+        let foe = foe.fighter(unarmed().energy(50)).skill(takes);
+        let scenario = Scenario::new(field([foe])).player(player([enchantment.clone()]));
+        let sim = (1..=7)
+            .fold(scenario, |it, id| it.hero(HeroId(id), player([])))
+            .seed(*seed)
+            .start();
+        use_skill(&sim, 1, 0);
+        wait(&sim, 20_000);
+        let player = sim.world(|world| world.player().unwrap().id);
+        sim.log().into_iter().any(|it| {
+            matches!(it.what, Happened::SkillUsed { skill, target, .. }
+                if skill.0 == 1 && target == player)
+        })
+    });
+    let of_player = of_player.count();
+    assert!(of_player >= 8, "{of_player}");
+}

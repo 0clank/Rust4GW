@@ -7,6 +7,7 @@ use gw_core::{AgentId, Profession, SkillId, range};
 use super::{THINK, World};
 use crate::fight::{
     Aim, DamageKind, Deed, Does, Gives, Immune, OnlyIf, Per, SkillKind, Stay, Staying, To, When,
+    ZoneFor,
 };
 use crate::ms;
 use crate::scenario::SimSkill;
@@ -234,7 +235,9 @@ impl World {
         };
         let attacks = skill.is_none_or(|it| it.kind == SkillKind::Attack);
         let is_near = own.reach <= NEAR;
-        let of_distance = if attacks && is_near {
+        // One that has not fought yet runs past others to its first target
+        let comes = own.fought_at.is_none_or(|at| at + SAME_FIGHT < self.now);
+        let of_distance = if attacks && is_near && !comes {
             WORTH_OF_DISTANCE_FROM_NEAR
         } else {
             WORTH_OF_DISTANCE
@@ -774,7 +777,7 @@ impl World {
             return (far || hurt(true).is_some()).then_some((3, index));
         }
         if does(|does| matches!(does, Does::Summon(_))) {
-            let is_there = self.has_own_spirit(index, skill);
+            let is_there = self.has_spirit_of(index, skill);
             return (!is_there || skill.is_renewed).then_some((4, index));
         }
         let eases_rituals = does(
@@ -855,17 +858,24 @@ impl World {
                 };
                 let has_to_be_hurt = own.is_foe() && skill.deeds.iter().any(regenerates);
                 let below = own.heals_below();
-                let mut units = self.units.iter();
                 let is_weapon = skill.kind == SkillKind::Weapon;
                 // Whoever was hurt last stands where the foes attack
-                let without = units.position(|unit| {
+                let gets_it = |unit: &Unit| {
                     let has_weapon =
                         is_weapon && unit.staying.iter().any(|it| it.kind == SkillKind::Weapon);
                     let is_attacked = unit.hurt_at.is_some_and(|at| self.now - at < ms(3_000));
                     let is_hurt = !has_to_be_hurt || unit.health_part() < below;
                     can_get(unit) && is_attacked && is_hurt && !has_it(unit) && !has_weapon
-                });
-                without.map(|target| (5, target))
+                };
+                let units = self.units.iter().enumerate();
+                let mut without = units.filter(|(_, unit)| gets_it(unit));
+                // Foes use it as often as what heals at once: 58 Weapons of Warding and 75 Soothing Memories were recorded
+                if has_to_be_hurt {
+                    let part = |unit: &Unit| unit.health_part();
+                    let most_hurt = without.min_by(|(_, a), (_, b)| part(a).total_cmp(&part(b)));
+                    return most_hurt.map(|(target, _)| (2, target));
+                }
+                without.next().map(|(target, _)| (5, target))
             }
             Aim::DeadAlly => None,
             Aim::FoeMinion | Aim::Summoned | Aim::Spirit => {
@@ -991,6 +1001,10 @@ impl World {
             (_, Does::Leaves(stay)) if stay.on.iter().any(|(_, deed)| brings(deed)) => {
                 !self.needs_duplicate(index)
             }
+            // 25 of 30 recorded Wards Against Foes had somebody within 300, and the others were far from the party
+            (To::Own, Does::Place(zone)) if zone.is_for == ZoneFor::Foes => {
+                !foe_near(own, zone.range)
+            }
             (To::FoesNear { range, .. }, Does::TakeOver) => !self.units.iter().any(|unit| {
                 unit.is_up()
                     && unit.minion.as_ref().is_some_and(|it| !it.is_pet)
@@ -1101,11 +1115,12 @@ impl World {
             let place = self.dice.roll() * others.len() as f32;
             return others.get(place as usize).copied();
         }
-        if !matches!(own.role, Role::Hero { .. }) || !(is_hex || removes) {
+        let is_hero = matches!(own.role, Role::Hero { .. });
+        if !(is_hero && is_hex || (is_hero || own.is_foe()) && removes) {
             return Some(aim);
         }
         let fits = |unit: &Unit| {
-            unit.is_fought()
+            (unit.is_fought() || own.is_foe() && own.fights(unit) && unit.can_be_hurt())
                 && unit.spirit.is_none()
                 && unit.distance_to(own) <= skill.range
                 && !(is_hex && unit.has_from(skill.data.id, None))
@@ -1133,7 +1148,9 @@ impl World {
         skill: &SimSkill,
         aim: Option<usize>,
     ) -> Option<usize> {
-        let gives_energy = |deed: &Deed| matches!(deed.what, Does::GainEnergy(_));
+        // Not that of Power Return, which the target gets
+        let gives_energy =
+            |deed: &Deed| deed.to == To::Own && matches!(deed.what, Does::GainEnergy(_));
         let takes_any = skill.deeds.iter().any(gives_energy);
         let aim = aim.map(|aim| self.units[aim].id());
         let now = self.now;
