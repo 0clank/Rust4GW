@@ -117,9 +117,12 @@ impl World {
         let always = self.units[index].fighter.iter().flat_map(|it| &it.always);
         let always: Vec<_> = always.map(|(skill, _)| *skill).collect();
         let me = self.units[index].id();
-        while let Some(place) =
-            (self.units[index].staying.iter()).position(|it| !always.contains(&it.skill))
-        {
+        // The end of one can bring another, which stays
+        for _ in 0..self.units[index].staying.len() {
+            let mut staying = self.units[index].staying.iter();
+            let Some(place) = staying.position(|it| !always.contains(&it.skill)) else {
+                break;
+            };
             self.take_off(index, place);
         }
         for other in 0..self.units.len() {
