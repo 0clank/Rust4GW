@@ -49,6 +49,9 @@ const FOLLOW_RANGE: f32 = 100.0;
 /// Somebody looks for a new way when the goal is this far from where it was, and not more often than after this time.
 const GOAL_MOVED: f32 = 50.0;
 const LOOK_AGAIN: Duration = ms(500);
+/// The player goes no longer way than this around walls by itself. The wiki names no limit, so this is assumed. Without one, a point
+/// below a bridge made it walk 14,000 away from its party.
+const LONGEST_WAY_AROUND: f32 = range::COMPASS;
 /// Who stands further from the ground than this, does not care about it.
 const OFF_THE_GROUND: f32 = 500.0;
 /// Heroes fight this far from the player.
@@ -1139,7 +1142,8 @@ impl World {
         let ground = self.here().and_then(|map| map.ground.as_ref());
         let is_shown = ground.is_some_and(Ground::shows_ways);
         if footing.is_err() && beside.is_some() && is_shown && !self.is_blocked {
-            self.units[index].way = self.look_for_way(index, to);
+            let way = self.look_for_way(index, to);
+            self.units[index].way = way.filter(|way| way.length_from(from) <= LONGEST_WAY_AROUND);
             if self.is_player_on_its_way(to) && self.walk_player_around(to) {
                 return false;
             }
