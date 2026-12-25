@@ -434,6 +434,9 @@ pub struct Worn {
     /// Rank of its attribute that it needs, 0 for none.
     #[serde(default, skip_serializing_if = "is_no_rank")]
     pub needs: u8,
+    /// For this character, which makes weapons stronger. Recordings from before 2026-12-25 do not have it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub customised: bool,
     /// Runes, insignias, inscriptions and weapon upgrades that are known, by their names in the original.
     #[serde(default)]
     pub upgrades: Vec<String>,

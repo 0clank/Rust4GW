@@ -1832,7 +1832,13 @@ fn parts_of_a_weapon_make_its_attacks_stronger() {
         stronger: vec![(While::Always, 15), (While::Enchanted(1), 15)],
         ..plain()
     };
-    assert_eq!(first_hits(stronger)[0], 46.0);
+    assert_eq!(first_hits(stronger.clone())[0], 46.0);
+    // Customised, which multiplies: 40 x 1.2 x 1.15 = 55.2, and not 40 x 1.35 = 54
+    let customised = WeaponUpgrades {
+        more_base: 20,
+        ..stronger
+    };
+    assert_eq!(first_hits(customised)[0], 55.0);
     // 20% less armor are 12 points: 40 x 2^(12 / 40) = 49.2
     let sundering = |chance| WeaponUpgrades {
         pierces: (chance, 20),

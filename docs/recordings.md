@@ -26,7 +26,7 @@ A file has one JSON object for each line. `t` is the time in milliseconds since 
 | `places` | Those who changed: `a` agent, `x`, `y`, `hp` and `en` in percent, `fx` effect bits, `kd` knocked down, `h` points of health, `v` speed, `r` direction in degrees, `p` level of the ground, `f` fights |
 | `moves` | Somebody who fights, or one of the party, changes the state or animation of the body, such as for an attack |
 | `ground` | Only in older recordings: the walkable ground of the map. Now it has a file of its own, see below |
-| `worn` | Once on each map: what the player wears, with the bytes for damage and armor |
+| `worn` | Once on each map: what the player wears, with the bytes for damage and armor, and `customised` for what is customised (since 2026-12-25) |
 | `hero_worn` | Once for each own hero on each map: the items it wears and holds, like `worn`, and the numbers of those in its hands. In a real run it had all five pieces of armor |
 | `hit` | The server says that `agent` lost or got health and who did it (`by`): `name` such as `damage`, `critical` or `armor_ignoring`, `part` of the most health (below 0 is damage), the same in `points` if the most health is known. It came `ago` ms before `t`. In a real run the hits on the player added up exactly to the lost health |
 | `told` | Another message of the server about a fight: `agent`, `target` if there is one, `name` such as `attack_started`, `attack_failed` (blocked or missed), `interrupted`, `knocked_down` or `effect_added`, and its `value`. Without `name` it is not known what `id` means |

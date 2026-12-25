@@ -1200,6 +1200,7 @@ impl<'a> Loader<'a> {
             damage: None,
             shield: None,
             needs: 0,
+            customised: false,
             upgrades: vec![usual.to_owned()],
             mods: String::new(),
         });
