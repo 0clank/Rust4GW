@@ -4,13 +4,15 @@ import type { WikiQuest } from "./world";
 
 const quest = (name: string, more: Partial<WikiQuest> = {}): WikiQuest => ({
   name, gives: false, kind: "Secondary quest", campaign: null, repeatable: false, alone: false, master: false,
-  needs: [], before: [], after: [], steps: [], rewards: [], source: null, ...more,
+  needs: [], classes: [], before: [], after: [], steps: [], rewards: [], source: null, ...more,
 });
+
+const need = (kind: string, text: string) => ({ kind, text });
 
 test("a quest tells before it is opened whether it is a main quest and who can do it", () => {
   const [main, side] = questsOf([
-    quest("Main", { gives: true, kind: "Primary quest", needs: [{ kind: "profession", text: "monk" }, { kind: "level", text: "Level 6 or higher" }] }),
-    quest("Side", { needs: [{ kind: "profession", text: "monk" }, { kind: "profession", text: "ranger" }] }),
+    quest("Main", { gives: true, kind: "Primary quest", needs: [need("profession", "monk"), need("level", "Level 6 or higher")] }),
+    quest("Side", { needs: [need("profession", "monk"), need("profession", "ranger")] }),
   ]);
   expect(main!.short).toBe("Main quest, Monk, Level 6 or higher, starts here");
   expect(side!.short).toBe("Side quest, Monk or ranger");
@@ -26,7 +28,7 @@ test("quests that start here come first, and main quests before the others", () 
 test("what it takes, what comes before and after, and the reward are told", () => {
   const [told] = questsOf([quest("One", {
     alone: true,
-    needs: [{ kind: "hero", text: "Koss" }, { kind: "character", text: "Elonian character" }],
+    needs: [need("hero", "Koss"), need("character", "Elonian character")],
     before: ["Zero"],
     after: ["Two", "Three"],
     rewards: [{ what: "Experience", amount: 1500, onlyIf: null }, { what: "Axe Rake", amount: 1, onlyIf: "warrior" }],

@@ -6,6 +6,7 @@ import { CONTINENTS, areaOf, inMap, isIn, onContinent, type Area, type Continent
 import { middle, type Piece } from "./ground";
 import { heightsOf, unpack, type Landscape } from "./landscape";
 import { allLinks, splitAt, splitHeights, type Ground } from "./portal";
+import { isKind, type Kind as NpcKind } from "./kinds";
 import portals from "./portals.json";
 import { beyondOf, isNear, kindOf, unreachable, type Kind, type Owner } from "./reach";
 import type { Heights } from "./relief";
@@ -42,6 +43,7 @@ export interface Npc extends Point {
   says: string | null;
   /** Missing if it has no name yet, or if the wiki has nobody of its name on this map */
   wiki: WikiNpc | null;
+  kind: NpcKind;
 }
 
 /** What the wiki says about an NPC. */
@@ -68,6 +70,8 @@ export interface WikiQuest {
   master: boolean;
   /** What it takes besides the quests before it. Of several professions, one is enough */
   needs: { kind: string; text: string }[];
+  /** The classes it is for. Empty if it is for all */
+  classes: string[];
   before: string[];
   after: string[];
   steps: string[];
@@ -238,11 +242,18 @@ export class World {
   private readonly placed: boolean;
   /** By the number of the recorded NPC */
   private readonly wiki: Map<number, WikiNpc>;
+  private readonly kinds: Map<number, NpcKind>;
 
   private constructor(private readonly db: Database, private readonly ground: Database | undefined) {
     this.placed = ground !== undefined && has(ground, "map_place") === 1;
     if (ground && this.placed) addPlaces(db, ground);
     this.wiki = wikiNpcs(db);
+    // A database from before it had them
+    const kinds = has(db, "npc_kind") === 1 ? rowsOf(db, "SELECT npc, kind FROM npc_is") : [];
+    this.kinds = new Map(kinds.map((r) => {
+      const kind = String(r.kind);
+      return [Number(r.npc), isKind(kind) ? kind : "others"];
+    }));
   }
 
   /** Opens world.db and, if it is among the files, ground.db with the ground of all maps. The last one of each kind counts. */
@@ -598,6 +609,7 @@ export class World {
       }),
       says: text(r.says),
       wiki: this.wiki.get(Number(r.id)) ?? null,
+      kind: this.kinds.get(Number(r.id)) ?? "others",
     }));
   }
 
@@ -726,6 +738,7 @@ function wikiQuests(db: Database, names: string[]): (name: string) => Omit<WikiQ
     (r) => key(r[column]),
   );
   const quests = of("wiki_quest", "name", "name");
+  const classes = has(db, "npc_kind") === 1 ? of("wiki_quest_class", "profession") : new Map<string, Row[]>();
   const [needs, steps, rewards] = [of("wiki_quest_requirement", "place"), of("wiki_quest_step", "place"), of("wiki_quest_reward", "place")];
   const [after, before] = [of("wiki_quest_next", "next"), of("wiki_quest_next", "quest", "next")];
   return (name) => {
@@ -739,6 +752,7 @@ function wikiQuests(db: Database, names: string[]): (name: string) => Omit<WikiQ
       alone: quest?.is_alone === 1,
       master: quest?.is_master === 1,
       needs: all(needs).map((r) => ({ kind: String(r.kind), text: String(r.needs) })),
+      classes: all(classes).map((r) => String(r.profession)),
       before: all(before).map((r) => String(r.quest)),
       after: all(after).map((r) => String(r.next)),
       steps: all(steps).map((r) => String(r.step)),
