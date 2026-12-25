@@ -133,7 +133,7 @@ const ENERGY_OF_SPIRITS: (u32, u32) = (31, 41);
 impl World {
     /// Whether the two would fight each other.
     pub(super) fn are_foes(&self, one: usize, other: usize) -> bool {
-        self.units[one].is_hostile() != self.units[other].is_hostile()
+        self.units[one].is_against(&self.units[other])
     }
 
     /// Begins an attack by hand. It hits half of its time later, unless something stops it.
@@ -490,7 +490,7 @@ impl World {
         self.units.iter().enumerate().find_map(|(index, spirit)| {
             let guard = spirit.spirit.as_ref()?.is.guards?;
             let holds = spirit.is_up()
-                && spirit.is_hostile() == unit.is_hostile()
+                && !spirit.is_against(unit)
                 && spirit.distance_to(unit) <= range::exact::SPIRIT
                 && which(guard);
             holds.then_some((index, guard))
@@ -757,7 +757,7 @@ impl World {
         };
         self.tells(message, told);
         self.lose(target, points);
-        self.wake(target);
+        self.wake(target, by);
         self.units[target].last_hit = points;
         self.units[by].last_dealt = points;
         if !self.units[target].is_up() {
@@ -1301,7 +1301,7 @@ impl World {
             OnlyIf::HexNear(attribute, range) => self.units.iter().any(|unit| {
                 let near = |it: usize| unit.distance_to(&self.units[it]) <= range as f32;
                 unit.can_be_hurt()
-                    && unit.is_hostile() != own.is_hostile()
+                    && unit.is_against(own)
                     && unit.has_hex_of(attribute)
                     && (near(by.index) || target.is_some_and(near))
             }),
@@ -1318,7 +1318,7 @@ impl World {
         self.units.iter().enumerate().any(|(other, unit)| {
             other != index
                 && unit.can_be_hurt()
-                && (unit.is_hostile() != own.is_hostile()) == is_enemy
+                && unit.is_against(own) == is_enemy
                 && unit.distance_to(own) <= range
         })
     }
@@ -1395,9 +1395,11 @@ impl World {
 
     pub(super) fn nearest_spirit(&self, index: usize) -> Option<usize> {
         let own = &self.units[index];
-        let spirits = self.units.iter().enumerate().filter(|(_, unit)| {
-            unit.spirit.is_some() && unit.is_up() && unit.is_hostile() == own.is_hostile()
-        });
+        let spirits = self
+            .units
+            .iter()
+            .enumerate()
+            .filter(|(_, unit)| unit.spirit.is_some() && unit.is_up() && !unit.is_against(own));
         spirits
             .min_by(|(_, a), (_, b)| a.distance_to(own).total_cmp(&b.distance_to(own)))
             .map(|(index, _)| index)
@@ -1452,19 +1454,18 @@ impl World {
             Per::OwnEnchantment => kinds(own, SkillKind::Enchantment),
             Per::OwnCondition => conditions(own),
             Per::SpiritNear => count_near(
-                &|it| it.spirit.is_some() && it.is_up() && it.is_hostile() == own.is_hostile(),
+                &|it| it.spirit.is_some() && it.is_up() && !it.is_against(own),
                 range::exact::EARSHOT,
             ),
             Per::AllyNear => count_near(
-                &|it| is_member(it) && it.is_up() && it.is_hostile() == own.is_hostile(),
+                &|it| is_member(it) && it.is_up() && !it.is_against(own),
                 range::exact::EARSHOT,
             ),
-            Per::FoeAround(range) => count_near(
-                &|it| it.can_be_hurt() && it.is_hostile() != own.is_hostile(),
-                range as f32,
-            ),
+            Per::FoeAround(range) => {
+                count_near(&|it| it.can_be_hurt() && it.is_against(own), range as f32)
+            }
             Per::DeadAlly => count_near(
-                &|it| is_member(it) && !it.is_up() && it.is_hostile() == own.is_hostile(),
+                &|it| is_member(it) && !it.is_up() && !it.is_against(own),
                 range::exact::EARSHOT,
             ),
             Per::Damage => holder.last_hit as u32,
@@ -1509,7 +1510,7 @@ impl World {
                 let target = &self.units[target];
                 let near = self.units.iter().filter(|unit| {
                     unit.can_be_hurt()
-                        && unit.is_hostile() != own.is_hostile()
+                        && unit.is_against(own)
                         && unit.distance_to(target) <= range as f32
                 });
                 near.count() as u32
@@ -1726,7 +1727,7 @@ impl World {
                 let is_mate = |unit: &Unit| {
                     is_member(unit)
                         && unit.is_up()
-                        && unit.is_hostile() == its.is_hostile()
+                        && !unit.is_against(its)
                         && unit.distance_to(its) <= range
                 };
                 let all = 0..self.units.len();
@@ -1738,7 +1739,7 @@ impl World {
                 let is_it = |unit: &Unit| {
                     is_member(unit)
                         && !unit.is_up()
-                        && unit.is_hostile() == me.is_hostile()
+                        && !unit.is_against(me)
                         && unit.distance_to(me) <= range
                 };
                 let all = 0..self.units.len();
@@ -1792,7 +1793,7 @@ impl World {
                     *index != holder
                         && is_member(unit)
                         && unit.is_up()
-                        && unit.is_hostile() == self.units[own].is_hostile()
+                        && !unit.is_against(&self.units[own])
                         && unit.agent.position.distance_to(at) <= range
                 });
                 near.map(|(index, _)| index).collect()
@@ -1816,7 +1817,7 @@ impl World {
                     (unit.is_party() || unit.is_foe())
                         && unit.spirit.is_none()
                         && unit.is_up()
-                        && unit.is_hostile() == me.is_hostile()
+                        && !unit.is_against(me)
                         && unit.distance_to(me) <= range
                 });
                 near.map(|(index, _)| index).collect()
@@ -1827,7 +1828,7 @@ impl World {
                     Some(*index) != target
                         // Spirits and minions are allies too. Recorded ones were healed by Spirit's Gift
                         && unit.can_be_hurt()
-                        && unit.is_hostile() == me.is_hostile()
+                        && !unit.is_against(me)
                         && unit.agent.position.distance_to(at) <= range
                 });
                 near.map(|(index, _)| index).collect()
@@ -1902,7 +1903,7 @@ impl World {
                     unit.is_up()
                         && unit.spirit.is_none()
                         && (unit.is_party() || unit.is_foe())
-                        && unit.is_hostile() == me.is_hostile()
+                        && !unit.is_against(me)
                         && unit.distance_to(me) <= range::exact::EARSHOT
                 });
                 self.gain_energy(own, (each * allies.count() as u32).min(*most));
@@ -2014,7 +2015,7 @@ impl World {
                         let unit = &self.units[other];
                         other != target
                             && unit.can_be_hurt()
-                            && unit.is_hostile() == from.is_hostile()
+                            && !unit.is_against(from)
                             && unit.distance_to(from) <= *range
                     })
                     .collect();
@@ -2109,7 +2110,7 @@ impl World {
                 let allies = self.units.iter().filter(|it| {
                     is_member(it)
                         && it.is_up()
-                        && it.is_hostile() == me.is_hostile()
+                        && !it.is_against(me)
                         && it.distance_to(me) <= range::exact::EARSHOT
                 });
                 let count = allies.count() as u32;
@@ -2121,8 +2122,9 @@ impl World {
             }
             Does::TakeOver => {
                 let me = &self.units[own];
-                let (master, allegiance) = (
+                let (master, side, allegiance) = (
                     me.id(),
+                    me.side,
                     match me.is_hostile() {
                         true => gw_core::Allegiance::Foe,
                         false => gw_core::Allegiance::Spirit,
@@ -2131,7 +2133,7 @@ impl World {
                 let spirit = &mut self.units[target];
                 if let Some(state) = &mut spirit.spirit {
                     state.master = master;
-                    spirit.agent.allegiance = allegiance;
+                    (spirit.side, spirit.agent.allegiance) = (side, allegiance);
                     (spirit.swing, spirit.aim) = (None, None);
                 }
             }
@@ -2441,7 +2443,7 @@ impl World {
         let is_hurt = |unit: &&Unit| {
             is_member(unit)
                 && unit.is_up()
-                && unit.is_hostile() == own.is_hostile()
+                && !unit.is_against(own)
                 && unit.distance_to(own) <= range::exact::EARSHOT
                 && unit.health / unit.most_health() < super::choose::HURT
         };
@@ -2655,7 +2657,7 @@ impl World {
         }
         let own = &self.units[by.index];
         let more = own.summons_stronger();
-        let (at, is_hostile) = (own.agent.position, own.is_hostile());
+        let (at, side) = (own.agent.position, own.side);
         let plane = own.agent.plane;
         for number in 0..spirit.count {
             let id = self.new_id();
@@ -2668,9 +2670,9 @@ impl World {
             };
             let fighter = Fighter::new(spirit.level).armor(ARMOR_OF_SPIRITS);
             let health = spirit.health(more);
-            let mut spirit = Unit::fighting_spirit(id, place, is_hostile, state, fighter, health);
+            let mut spirit = Unit::fighting_spirit(id, place, side, state, fighter, health);
             spirit.agent.plane = plane;
-            let energy = if is_hostile {
+            let energy = if side.is_hostile() {
                 ENERGY_OF_SPIRITS.1
             } else {
                 ENERGY_OF_SPIRITS.0
@@ -2779,17 +2781,17 @@ impl World {
         // lost less from hits than their own armor explains
         let armor = own.fighter.as_ref().map_or(0, |it| it.lent_armor);
         let health = minion.health * (100 + more) / 100;
+        let side = own.side;
         let state = MinionState {
             master: own.id(),
             born: self.now,
             is_only_one: minion.is_only_one,
-            is_of_foe: own.is_hostile(),
             is_pet: minion.is_pet,
             hurts_for: minion.hurts_for,
             corpses: minion.corpses,
         };
         let id = self.new_id();
-        let mut unit = Unit::minion(id, at, state, minion, health);
+        let mut unit = Unit::minion(id, at, side, state, minion, health);
         if let Some(fighter) = &mut unit.fighter {
             fighter.lent_armor += armor;
         }
@@ -3122,7 +3124,7 @@ impl World {
         let is_ally = |unit: &Unit| {
             unit.can_be_hurt()
                 && unit.spirit.is_none()
-                && unit.is_hostile() == own.is_hostile()
+                && !unit.is_against(own)
                 && unit.health < unit.most_health()
                 && unit.distance_to(own) <= range::exact::AREA
         };
@@ -3394,12 +3396,6 @@ fn is_member(unit: &Unit) -> bool {
 }
 
 impl Unit {
-    /// Fights on the side of the foes.
-    pub fn is_hostile(&self) -> bool {
-        let is_summoned = self.spirit.is_some() || self.minion.is_some();
-        self.is_foe() || is_summoned && self.agent.allegiance == gw_core::Allegiance::Foe
-    }
-
     pub fn is_pet_of(&self, master: AgentId) -> bool {
         let state = self.minion.as_ref();
         state.is_some_and(|it| it.is_pet && it.master == master)
@@ -3407,7 +3403,7 @@ impl Unit {
 
     /// Whom the party and its summons fight against: foes that have noticed them, and the minions of foes.
     pub fn is_fought(&self) -> bool {
-        self.is_awake_foe() || self.is_minion_of_foe()
+        self.fights_party() || self.is_minion_of_foe()
     }
 
     /// And alive.

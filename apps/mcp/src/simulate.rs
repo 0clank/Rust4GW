@@ -1,6 +1,7 @@
 //! Plays a vanquish without the game, with everything that the database knows about the map, its foes and the party.
 
 mod bonuses;
+mod camps;
 mod changed_skills;
 mod coverage;
 mod effects;
@@ -29,13 +30,14 @@ use gw_data::connections;
 use gw_json::{Choices, JsonBot, read_file};
 use gw_record::Worn;
 use gw_record::world::{
-    self, Amount, Consumable, Counts, Kind, KnownKind, Numbers, SeenBuild, Skill,
+    self, Amount, Consumable, Counts, Habits, Kind, KnownKind, Numbers, SeenBuild, Skill,
 };
 use gw_sim::fight::{DamageKind, Fighter, SkillKind};
 use gw_sim::{
     Character, Foe, Ground, Happened, Map, Scenario, SimSkill, Terrain, Who, World, skills,
 };
 
+use camps::Camp;
 use gear::{Gear, Wearer};
 
 type Answer<T> = Result<T, String>;
@@ -63,6 +65,9 @@ const RANK_OF_FOE: u32 = 20;
 /// the 19 kinds with more in the database, 15 had shown everything that the wiki lists, apart from Turtle Shell, which is no
 /// skill to use. The others keep some to themselves, such as Frenzy.
 const WELL_KNOWN: u32 = 10;
+/// Foes up to this level do not begin fights. In hard mode the same kinds have a higher level, and recorded ones attacked first.
+// https://wiki.guildwars.com/wiki/Passive_foe
+const PASSIVE_UP_TO: u8 = 2;
 /// The usual speed of foes on patrol in the database.
 const PATROL_SPEED: f32 = 130.0;
 /// Rank of a title, such as Sunspear. Unknown, so it is the one with which recorded hits of Vampirism fit.
@@ -559,6 +564,9 @@ impl<'a> Loader<'a> {
         let used = self.kinds.values().flat_map(|kind| &kind.stats);
         let used: BTreeSet<u32> = used.flat_map(|it| it.skills.keys().copied()).collect();
         self.learn(&used.into_iter().collect::<Vec<_>>())?;
+        let spawns = groups.iter().flat_map(|group| &group.foes);
+        let models: BTreeSet<u32> = spawns.map(|spawn| spawn.model).collect();
+        let camps = self.camps(id, &models)?;
         for group in groups {
             for spawn in &group.foes {
                 let at = Position::new(spawn.x as f32, spawn.y as f32);
@@ -568,6 +576,10 @@ impl<'a> Loader<'a> {
                 let hides = spawn.appeared && !spawn.walking && spawn.wave == 0;
                 let foe = if hides { foe.hides() } else { foe };
                 let foe = foe.wave(spawn.wave);
+                let foe = match camps.get(&spawn.model) {
+                    Some(camp) => foe.camp(camp.number, camp.fights.iter().copied()),
+                    None => foe,
+                };
                 foes.push(foe.patrols(PATROL_SPEED, patrol(&group.way, at)));
             }
         }
@@ -577,6 +589,22 @@ impl<'a> Loader<'a> {
             ground,
             foes,
         })
+    }
+
+    /// By model, which foes of a map fight each other.
+    fn camps(&self, map: MapId, models: &BTreeSet<u32>) -> Answer<BTreeMap<u32, Camp>> {
+        let mut foes = Vec::new();
+        for model in models {
+            let kind = self.kinds.get(model);
+            let known = match kind.and_then(|kind| kind.foe) {
+                Some(foe) => world::known_foe(self.home, foe)?,
+                None => None,
+            };
+            let name = kind.and_then(|kind| kind.name.clone());
+            foes.push((name.unwrap_or_default(), known));
+        }
+        let camps = camps::camps(&foes, &world::rivals(self.home, map.0)?);
+        Ok(models.iter().copied().zip(camps).collect())
     }
 
     fn foe(&mut self, map: MapId, model: u32, level: u8, at: Position) -> Answer<Foe> {
@@ -680,6 +708,13 @@ impl<'a> Loader<'a> {
             .reach(weapon.reach);
         if is_boss {
             foe = foe.boss();
+        }
+        let habits = match &known {
+            Some(foe) => world::habits(self.home, foe.id)?,
+            None => Habits::default(),
+        };
+        if habits.is_passive || level <= PASSIVE_UP_TO {
+            foe = foe.passive();
         }
         if known.as_ref().is_some_and(|it| it.fleshy == Some(false)) {
             foe = foe.no_corpse();
@@ -1149,6 +1184,20 @@ mod tests {
         let (_, heroes) = loader.party(None).unwrap();
         assert_eq!(heroes.len(), HEROES);
         assert!(loader.map(MapId(9_999)).is_err());
+    }
+
+    /// https://wiki.guildwars.com/wiki/Jaya_Bluffs: the yetis and the Sensali fight each other.
+    #[test]
+    fn foes_of_a_map_have_the_rivals_that_the_wiki_names() {
+        let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let loader = Loader::new(&home).unwrap();
+        let named = |start: &str| {
+            let of = |kind: &&Kind| kind.name.as_ref().is_some_and(|it| it.starts_with(start));
+            loader.kinds.values().find(of).unwrap().model
+        };
+        let (yeti, sensali) = (named("Mountain Yeti"), named("Sensali Claw"));
+        let camps = loader.camps(MapId(196), &[yeti, sensali].into()).unwrap();
+        assert!(camps[&yeti].fights.contains(&camps[&sensali].number));
     }
 
     #[test]

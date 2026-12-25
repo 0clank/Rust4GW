@@ -12,6 +12,7 @@ use gw_core::{
 };
 
 use crate::fight::{Aim, Deed, Does, Fighter, SkillKind};
+use crate::sides::Side;
 use crate::unit::WALKING_SPEED;
 use crate::world::world_map::{Deeds, plain};
 use crate::world::{Plan, World};
@@ -960,6 +961,8 @@ pub struct Foe {
     pub(crate) leaves_corpse: bool,
     pub(crate) hides: bool,
     pub(crate) wave: u32,
+    pub(crate) side: Side,
+    pub(crate) is_passive: bool,
 }
 
 impl Foe {
@@ -989,6 +992,8 @@ impl Foe {
             leaves_corpse: true,
             hides: false,
             wave: 0,
+            side: Side::FOES,
+            is_passive: false,
         }
     }
 
@@ -1090,6 +1095,21 @@ impl Foe {
     /// Those with the same number notice the party together.
     pub fn in_group(mut self, group: u32) -> Self {
         self.group = Some(group);
+        self
+    }
+
+    /// It belongs to this camp and also fights the foes of the others, which fight back. Those that name no camp are in camp 1, and
+    /// fight only the party. The numbers go up to 31.
+    // https://wiki.guildwars.com/wiki/Foe
+    pub fn camp(mut self, camp: u32, fights: impl IntoIterator<Item = u32>) -> Self {
+        self.side = Side::of_camp(camp, fights);
+        self
+    }
+
+    /// It fights only after somebody has hurt it or used a skill on it, also if others of its group fight already.
+    // https://wiki.guildwars.com/wiki/Passive_foe
+    pub fn passive(mut self) -> Self {
+        self.is_passive = true;
         self
     }
 

@@ -13,6 +13,7 @@ use crate::fight::{Fighter, SkillKind, Spirit, Staying};
 use crate::ground::Place;
 use crate::ms;
 use crate::scenario::{Answer, Character, Effect, Foe, Npc, Shop, SimChest, SimSkill};
+use crate::sides::Side;
 
 /// Way per second.
 pub(crate) const WALKING_SPEED: f32 = 290.0;
@@ -84,6 +85,9 @@ pub(crate) struct Unit {
     pub bundle: Option<Stuff>,
     /// If it fights by the rules of the game.
     pub fighter: Option<Fighter>,
+    pub side: Side,
+    /// The camps that a foe has noticed.
+    pub at_war: u32,
     pub staying: Vec<Staying>,
     pub spirit: Option<SpiritState>,
     pub minion: Option<MinionState>,
@@ -125,8 +129,6 @@ pub(crate) struct MinionState {
     pub born: Duration,
     /// Its master can have only one like it.
     pub is_only_one: bool,
-    /// It fights for the foes.
-    pub is_of_foe: bool,
     pub is_pet: bool,
     /// How long its master can use no skill when it dies.
     pub hurts_for: Duration,
@@ -275,6 +277,8 @@ impl Unit {
             morale: 0,
             bundle: None,
             fighter: None,
+            side: Side::PARTY,
+            at_war: 0,
             staying: Vec::new(),
             spirit: None,
             minion: None,
@@ -348,6 +352,7 @@ impl Unit {
             max_energy: energy,
             damage: foe.damage,
             reach: foe.reach,
+            side: foe.side,
             leaves_corpse: foe.leaves_corpse,
             is_fleshy: foe.leaves_corpse,
             ..Self::new(
@@ -415,13 +420,14 @@ impl Unit {
     pub fn fighting_spirit(
         id: AgentId,
         at: Position,
-        is_hostile: bool,
+        side: Side,
         state: SpiritState,
         fighter: Fighter,
         health: u32,
     ) -> Self {
         let mut unit = Self::spirit(id, at);
-        if is_hostile {
+        unit.side = side;
+        if side.is_hostile() {
             unit.agent.allegiance = Allegiance::Foe;
         }
         unit.agent.model = gw_core::ModelId(state.is.model);
@@ -435,12 +441,14 @@ impl Unit {
     pub fn minion(
         id: AgentId,
         at: Position,
+        side: Side,
         state: MinionState,
         minion: &crate::fight::Minion,
         health: u32,
     ) -> Self {
         let mut unit = Self::npc(id, &Npc::at(at.x, at.y));
-        unit.agent.allegiance = match state.is_of_foe {
+        unit.side = side;
+        unit.agent.allegiance = match side.is_hostile() {
             true => Allegiance::Foe,
             false => Allegiance::Minion,
         };

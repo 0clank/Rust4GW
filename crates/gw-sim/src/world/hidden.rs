@@ -61,7 +61,7 @@ impl World {
             self.units.push(unit);
             // Whoever has killed the others is still near
             if fights {
-                self.wake(self.units.len() - 1);
+                self.wake(self.units.len() - 1, 0);
             }
         }
     }
