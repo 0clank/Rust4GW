@@ -1642,7 +1642,7 @@ fn heights_are_kept_when_an_older_file_has_none() {
     write(400, "");
     home.add(1, ARRIVED);
     let db = rusqlite::Connection::open(home.0.join("world/world.db")).unwrap();
-    db.execute_batch("DROP TABLE wiki_main_quest; DROP TABLE wiki_quest_reward; DROP TABLE wiki_quest_step; DROP TABLE wiki_quest_next; DROP TABLE wiki_quest_requirement; DROP TABLE wiki_quest; DROP TABLE wiki_npc_skill; DROP TABLE wiki_npc_rank; DROP TABLE ally_must_live; ALTER TABLE npc DROP COLUMN goes_along; DROP TABLE running_foe; DROP TABLE seen_armor; DROP TABLE foe_armor_level; DROP VIEW ground_effect_missing; DROP TABLE ground_effect_area; DROP TABLE ground_effect_place; DROP TABLE ground_effect_does; DROP TABLE ground_effect; DROP TABLE shrine; DROP TABLE foe_rival; DROP TABLE foe_habit; DROP VIEW npc_of_wiki; DROP VIEW location_key; DROP TABLE wiki_npc_quest; DROP TABLE wiki_npc_ware_cost; DROP TABLE wiki_npc_ware; DROP TABLE wiki_npc_location; DROP TABLE wiki_npc_service; DROP TABLE wiki_npc; DROP TABLE seen_build_skill; DROP TABLE seen_build_rank; DROP TABLE seen_build_value; DROP TABLE seen_build; DROP TABLE seen_party_speed; DROP TABLE seen_party_effect; DROP TABLE seen_spirit; DROP TABLE party_visit; DROP TABLE foe_rank; DROP TABLE consumable_effect; DROP TABLE consumable; DELETE FROM measure WHERE name IN ('energy', 'from_player'); DELETE FROM rule WHERE name IN ('move_speed', 'fastest_move_percent'); DROP TABLE foe_guess; ALTER TABLE seen_foe DROP COLUMN is_guess; DROP VIEW late_foe; ALTER TABLE spawn DROP COLUMN wave; ALTER TABLE spawn DROP COLUMN player_x; ALTER TABLE spawn DROP COLUMN player_y; DROP VIEW animal_on_map; DROP TABLE seen_animal; DROP TABLE animal_visit; DROP TABLE area_animal; DROP TABLE animal; DROP TABLE ground_height; DROP TABLE door; DROP VIEW ware_exactly; DROP TABLE dye; ALTER TABLE upgrade DROP COLUMN digits; DROP TABLE boss_spawn_when; DROP TABLE boss_spawn_point; DROP TABLE boss_spawn; DROP TABLE boss; CREATE TABLE boss_place (id INTEGER); PRAGMA user_version = 2")
+    db.execute_batch("DROP TABLE npc_way; ALTER TABLE npc DROP COLUMN patrol_speed; DROP TABLE wiki_main_quest; DROP TABLE wiki_quest_reward; DROP TABLE wiki_quest_step; DROP TABLE wiki_quest_next; DROP TABLE wiki_quest_requirement; DROP TABLE wiki_quest; DROP TABLE wiki_npc_skill; DROP TABLE wiki_npc_rank; DROP TABLE ally_must_live; ALTER TABLE npc DROP COLUMN goes_along; DROP TABLE running_foe; DROP TABLE seen_armor; DROP TABLE foe_armor_level; DROP VIEW ground_effect_missing; DROP TABLE ground_effect_area; DROP TABLE ground_effect_place; DROP TABLE ground_effect_does; DROP TABLE ground_effect; DROP TABLE shrine; DROP TABLE foe_rival; DROP TABLE foe_habit; DROP VIEW npc_of_wiki; DROP VIEW location_key; DROP TABLE wiki_npc_quest; DROP TABLE wiki_npc_ware_cost; DROP TABLE wiki_npc_ware; DROP TABLE wiki_npc_location; DROP TABLE wiki_npc_service; DROP TABLE wiki_npc; DROP TABLE seen_build_skill; DROP TABLE seen_build_rank; DROP TABLE seen_build_value; DROP TABLE seen_build; DROP TABLE seen_party_speed; DROP TABLE seen_party_effect; DROP TABLE seen_spirit; DROP TABLE party_visit; DROP TABLE foe_rank; DROP TABLE consumable_effect; DROP TABLE consumable; DELETE FROM measure WHERE name IN ('energy', 'from_player'); DELETE FROM rule WHERE name IN ('move_speed', 'fastest_move_percent'); DROP TABLE foe_guess; ALTER TABLE seen_foe DROP COLUMN is_guess; DROP VIEW late_foe; ALTER TABLE spawn DROP COLUMN wave; ALTER TABLE spawn DROP COLUMN player_x; ALTER TABLE spawn DROP COLUMN player_y; DROP VIEW animal_on_map; DROP TABLE seen_animal; DROP TABLE animal_visit; DROP TABLE area_animal; DROP TABLE animal; DROP TABLE ground_height; DROP TABLE door; DROP VIEW ware_exactly; DROP TABLE dye; ALTER TABLE upgrade DROP COLUMN digits; DROP TABLE boss_spawn_when; DROP TABLE boss_spawn_point; DROP TABLE boss_spawn; DROP TABLE boss; CREATE TABLE boss_place (id INTEGER); PRAGMA user_version = 2")
         .unwrap();
     drop(db);
 
@@ -2048,4 +2048,37 @@ fn somebody_whose_skills_nobody_knows_is_no_ally() {
     let nobody = ("Nobody Knows", 20, "warrior");
     home.add(1, &with_npc((237, "Haiju Lagoon"), nobody, &[(0, 100)]));
     assert_eq!(world::allies(&home.0, 237, true).unwrap(), []);
+}
+
+/// Two guards who walk their patrol side by side. Met at another point of it in the next visit, they are the same two.
+#[test]
+fn guards_on_patrol_are_stored_once_with_their_way() {
+    let home = Home::new("guards-on-patrol").with_our_database();
+    let visit = |from: i32| {
+        let guard = ("Canthan Guard", 20, "warrior");
+        let mut text = with_npc((237, "Haiju Lagoon"), guard, &[]);
+        text += &text
+            .lines()
+            .filter(|line| line.contains("\"agent\":7"))
+            .map(|line| line.replace("\"agent\":7", "\"agent\":8") + "\n")
+            .collect::<String>();
+        for step in 0..30 {
+            let (t, x) = (step * 1_000, from + 80 * step);
+            text += &format!(
+                r#"{{"t":{t},"is":"places","all":[{{"a":1,"x":0,"y":900,"hp":100}},{{"a":7,"x":{x},"y":0,"hp":100,"v":80}},{{"a":8,"x":{x},"y":100,"hp":100,"v":80}}]}}
+"#
+            );
+        }
+        text
+    };
+    home.add(1, &visit(0));
+    home.add(2, &visit(1_000));
+    let all = world::allies(&home.0, 237, true).unwrap();
+    assert_eq!(all.len(), 2);
+    for guard in all {
+        assert_eq!(guard.patrol_speed, Some(80));
+        // Every 200 or a little more: 0, 240, 480 up to 2,160
+        assert_eq!(guard.way.len(), 10);
+        assert_eq!(guard.way[9].0, 2_160);
+    }
 }

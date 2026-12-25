@@ -330,6 +330,8 @@ pub struct MapAlly {
     pub(crate) plane: u32,
     pub(crate) goes_along: bool,
     pub(crate) must_live: bool,
+    pub(crate) patrol: VecDeque<Position>,
+    pub(crate) patrol_speed: f32,
 }
 
 impl MapAlly {
@@ -341,6 +343,8 @@ impl MapAlly {
             plane: 0,
             goes_along: false,
             must_live: false,
+            patrol: VecDeque::new(),
+            patrol_speed: WALKING_SPEED,
         }
     }
 
@@ -352,6 +356,13 @@ impl MapAlly {
     /// It follows the player.
     pub fn goes_along(mut self) -> Self {
         self.goes_along = true;
+        self
+    }
+
+    /// It walks to these points again and again, as long as there is no foe. After a fight it goes on where it was.
+    pub fn patrols(mut self, speed: f32, points: impl IntoIterator<Item = Position>) -> Self {
+        self.patrol = points.into_iter().collect();
+        self.patrol_speed = speed;
         self
     }
 

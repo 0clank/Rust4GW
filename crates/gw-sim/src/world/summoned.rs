@@ -125,8 +125,13 @@ impl World {
             let id = self.new_id();
             let mut unit = Unit::summoned(id, ally.at, &ally.is, stays, None);
             unit.agent.plane = ally.plane;
-            if let Role::Summoned { must_live, .. } = &mut unit.role {
+            if let Role::Summoned {
+                must_live, patrol, ..
+            } = &mut unit.role
+            {
                 *must_live = ally.must_live;
+                patrol.points = ally.patrol;
+                patrol.speed = ally.patrol_speed;
             }
             self.units.push(unit);
             self.happened(Happened::JoinedByAlly(id));
@@ -140,17 +145,16 @@ impl World {
             return;
         };
         // Nothing happens where nobody of the party can see it, as with foes that fight each other
-        let party = self.units.iter().filter(|it| it.is_party());
-        if party
-            .clone()
-            .all(|it| it.distance_to(unit) > range::COMPASS)
-        {
+        let mut party = self.units.iter().filter(|it| it.is_party());
+        if party.all(|it| it.distance_to(unit) > range::COMPASS) {
+            self.goes_on_patrol(index);
             return;
         }
         let has_foe = |foe: &Unit| foe.can_be_hurt() && unit.may_fight(foe);
         if self.units.iter().any(has_foe) {
             let doing = self.foe_by_rules(index);
             if doing != Doing::Nothing {
+                self.leaves_patrol(index);
                 self.units[index].doing = doing;
                 return;
             }
@@ -164,6 +168,11 @@ impl World {
         };
         let at = self.units[index].agent.position;
         let wish = self.wished_skill(index, None, Only::All, |unit, range| near(unit, range, at));
+        if wish.is_some() {
+            self.leaves_patrol(index);
+        } else if self.goes_on_patrol(index) {
+            return;
+        }
         let unit = &self.units[index];
         let goal = match stays {
             Stays::With(master, far, near) => {
@@ -180,6 +189,35 @@ impl World {
             None => Doing::Nothing,
         });
         self.units[index].doing = doing;
+    }
+
+    /// Whether it has one. It guards the place where it is at the moment, and not that where the patrol began.
+    fn goes_on_patrol(&mut self, index: usize) -> bool {
+        let unit = &mut self.units[index];
+        let Role::Summoned { stays, patrol, .. } = &mut unit.role else {
+            return false;
+        };
+        if patrol.points.is_empty() {
+            return false;
+        }
+        *stays = Stays::At(unit.agent.position);
+        let has_arrived = unit.doing == Doing::Nothing;
+        if patrol.is_walking && has_arrived {
+            patrol.points.rotate_left(1);
+        }
+        if (!patrol.is_walking || has_arrived)
+            && let Some(next) = patrol.points.front()
+        {
+            unit.doing = Doing::Walk(*next);
+        }
+        patrol.is_walking = true;
+        true
+    }
+
+    fn leaves_patrol(&mut self, index: usize) {
+        if let Role::Summoned { patrol, .. } = &mut self.units[index].role {
+            patrol.is_walking = false;
+        }
     }
 
     /// Their time is over.

@@ -143,3 +143,28 @@ fn one_of_the_map_does_not_stand_in_the_way_of_a_stone() {
     wait(&sim, 1);
     assert_eq!(allies(&sim).len(), 2);
 }
+
+#[test]
+fn a_guard_on_patrol_walks_back_and_forth() {
+    let map = field().ally(guard(0.0).patrols(80.0, [at(1_600.0), at(0.0)]));
+    let sim = start(map);
+    let position = |sim: &Sim| allies(sim)[0].position.x;
+    wait(&sim, 10);
+    // 80 a second
+    assert!((position(&sim) - 800.0).abs() < 40.0);
+    wait(&sim, 15);
+    assert!((position(&sim) - 1_200.0).abs() < 60.0);
+}
+
+#[test]
+fn a_guard_goes_on_with_its_patrol_after_a_fight() {
+    let map = field().ally(guard(0.0).patrols(80.0, [at(1_600.0), at(0.0)]));
+    let sim = start(map.foe(foe(1_900.0).health(100)));
+    wait(&sim, 30);
+    let mut foes = sim.world(|world| world.foes()).into_iter();
+    assert!(foes.all(|foe| foe.is_dead()));
+    let before = allies(&sim)[0].position.x;
+    wait(&sim, 5);
+    let way = (allies(&sim)[0].position.x - before).abs();
+    assert!((300.0..=420.0).contains(&way), "{way}");
+}

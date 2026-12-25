@@ -240,6 +240,7 @@ pub(crate) enum Role {
         until: Option<Duration>,
         /// The mission fails when it dies.
         must_live: bool,
+        patrol: Patrol,
     },
     /// What happens when somebody uses it.
     Object(Answer),
@@ -250,6 +251,15 @@ pub(crate) enum Role {
     },
     /// A spider web or an egg, and what happens when it burns.
     Web(Answer),
+}
+
+/// Points that an ally goes to without a foe, again and again. The first one is next.
+#[derive(Clone, Debug, Default)]
+pub struct Patrol {
+    pub points: VecDeque<Position>,
+    pub speed: f32,
+    /// It walks to the first point, and does not fight.
+    pub is_walking: bool,
 }
 
 /// Where an ally is without a foe.
@@ -602,6 +612,7 @@ impl Unit {
             stays,
             until,
             must_live: false,
+            patrol: Patrol::default(),
         };
         let mut unit = Self {
             speed: speed_of(&fighter, WALKING_SPEED),
