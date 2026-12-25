@@ -20,8 +20,9 @@ const ALERTS: f32 = range::EARSHOT;
 /// began at once in 37%, about 0.25 s later in 43%, and up to 0.5 s later in 14%. That is 0.17 s on average. Heroes began theirs at
 /// once in 19 to 42% of about 7,800 cases in six recordings, and otherwise waited rather longer than foes.
 const PAUSE: Duration = ms(350);
-/// Dead foes are gone after this time.
-const CORPSE_TIME: Duration = ms(30_000);
+/// Dead foes are gone after this time, except for bosses.
+// https://wiki.guildwars.com/wiki/Corpse
+const CORPSE_TIME: Duration = ms(45_000);
 /// The party recovers when nobody has hit it for this long.
 const CALM_TIME: Duration = ms(5_000);
 /// Foes give up, and stop fleeing, when the party is this far away.
@@ -913,6 +914,7 @@ impl World {
         if let Some(unit) = self.units.get_mut(index).filter(|unit| unit.is_up()) {
             unit.health = 0.0;
             unit.fell_at = Some(now);
+            unit.leaves_corpse = unit.is_of_flesh();
             self.dies(index);
             self.mourn(index);
             let unit = &mut self.units[index];
@@ -961,8 +963,9 @@ impl World {
         // Spirits and minions leave nothing behind
         self.units
             .retain(|unit| unit.spirit.is_none() && unit.minion.is_none() || !unit.agent.is_dead());
-        self.units
-            .retain(|unit| unit.is_party() || unit.fell_at.is_none_or(|at| now - at < CORPSE_TIME));
+        self.units.retain(|unit| {
+            unit.stays_dead() || unit.fell_at.is_none_or(|at| now - at < CORPSE_TIME)
+        });
         if self.target.is_some_and(|id| self.find(id).is_none()) {
             self.target = None;
         }

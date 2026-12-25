@@ -302,7 +302,6 @@ impl Unit {
             max_energy: energy,
             damage: foe.damage,
             reach: foe.reach,
-            leaves_corpse: foe.leaves_corpse,
             ..Self::new(
                 agent,
                 Role::Foe {
@@ -427,6 +426,24 @@ impl Unit {
 
     pub fn is_party(&self) -> bool {
         matches!(self.role, Role::Player | Role::Hero { .. })
+    }
+
+    /// Its corpse can be used, once for each time it dies. That of a player can too, and does not keep anybody from reviving them.
+    // https://wiki.guildwars.com/wiki/Corpse
+    pub fn is_of_flesh(&self) -> bool {
+        match &self.role {
+            Role::Foe { kind, .. } => kind.leaves_corpse && self.minion.is_none(),
+            _ => self.is_party() || self.is_companion(),
+        }
+    }
+
+    /// Its corpse does not disappear.
+    // https://wiki.guildwars.com/wiki/Corpse
+    pub fn stays_dead(&self) -> bool {
+        match &self.role {
+            Role::Foe { kind, .. } => kind.boss,
+            _ => self.is_party() || self.is_companion(),
+        }
     }
 
     pub fn is_companion(&self) -> bool {
