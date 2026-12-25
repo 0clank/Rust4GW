@@ -133,6 +133,8 @@ pub(crate) struct Unit {
     pub flight: Option<Flight>,
     /// A hero that goes back to the player and does nothing else until it is there.
     pub comes_back: bool,
+    /// A hero that will do so after what it does now.
+    pub wants_back: bool,
     /// How much further it goes although its target is in range.
     pub walks_on: Option<f32>,
     pub staying: Vec<Staying>,
@@ -394,6 +396,7 @@ impl Unit {
             area_hits: Vec::new(),
             flight: None,
             comes_back: false,
+            wants_back: false,
             walks_on: None,
             staying: Vec::new(),
             struck: Vec::new(),

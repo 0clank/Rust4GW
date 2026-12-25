@@ -62,6 +62,11 @@ fn idle(x: f32) -> Foe {
         .fighter(unarmed())
 }
 
+/// It does nothing by itself, and stays where it is when others begin to fight, so that they keep their distance.
+fn rooted(x: f32) -> Foe {
+    idle(x).moves(Moves::Never)
+}
+
 /// It uses its skill on the party from where it stands.
 fn caster(skill: SimSkill) -> Foe {
     Foe::at(900.0, 0.0)
@@ -227,7 +232,10 @@ fn something_can_wait_until_its_holder_dies() {
     let stay = Stay::new(LONG).on(When::Dies, Deed::new(damage(70), around));
     let hex = at_foe(1, Does::Leaves(stay));
     let kill = at_foe(2, damage(2_000));
-    let lost = foes_lose([idle(900.0), idle(1_000.0), idle(1_600.0)], vec![hex, kill]);
+    let lost = foes_lose(
+        [rooted(900.0), rooted(1_000.0), rooted(1_600.0)],
+        vec![hex, kill],
+    );
     let of_others: Vec<f32> = lost.into_iter().filter(|it| *it == 70.0).collect();
     assert_eq!(of_others, [70.0]);
 }
@@ -358,7 +366,7 @@ fn something_can_wait_until_less_than_half_of_the_health_is_left() {
 #[test]
 fn conditions_can_spread_to_those_next_to_the_target() {
     let burn = Does::Leaves(Stay::condition(Condition::Burning, LONG));
-    let foes = [idle(900.0), idle(1_000.0), idle(1_400.0)];
+    let foes = [rooted(900.0), rooted(1_000.0), rooted(1_400.0)];
     let sim = start(
         foes,
         [at_foe(1, burn), at_foe(2, Does::SpreadConditions(166.0))],
@@ -882,7 +890,7 @@ fn something_can_go_by_how_many_foes_are_at_the_target() {
 fn conditions_can_be_copied_to_foes_and_last_longer_there() {
     let burn = Does::Leaves(Stay::condition(Condition::Burning, ms(4_000)));
     let health_after = |spread: Does| {
-        let foes = [idle(900.0), idle(1_000.0)];
+        let foes = [rooted(900.0), rooted(1_000.0)];
         let sim = start(foes, [at_foe(1, burn.clone()), at_foe(2, spread)]);
         use_skill(&sim, 1);
         wait(&sim, 500);
@@ -2132,7 +2140,7 @@ fn conditions_can_go_from_the_dead_to_other_sick_ones() {
             at_foe(3, poison(30_000)),
             at_foe(4, damage(5_000)),
         ];
-        let sim = start([idle(900.0), idle(1_000.0)], skills);
+        let sim = start([rooted(900.0), rooted(1_000.0)], skills);
         for slot in 1..=4 {
             use_skill(&sim, slot);
             wait(&sim, 1_500);

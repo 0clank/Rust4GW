@@ -270,22 +270,31 @@ fn a_skill_out_of_range_is_used_after_walking_up_and_ended_by_moving() -> Result
 
 #[test]
 fn a_group_wakes_together_and_foes_give_up_far_away() -> Result<()> {
-    // Only the nearest of the group is within 1010 of the player after its first steps
-    let map = field()
-        .group(2, Foe::at(1_200.0, 0.0))
-        .foe(Foe::at(0.0, 1_300.0));
-    let sim = Scenario::new(map).start();
-    let session = play(&sim);
-    let moving = || foes(&session).iter().filter(|foe| foe.is_moving()).count();
-    session.sleep(ms(1_000))?;
-    assert_eq!(moving(), 0);
-    session.send(walk(150.0, 0.0))?;
-    session.sleep(ms(1_000))?;
-    assert_eq!(moving(), 2);
+    // Only the nearest of the group is within 1010 of the player after its first steps. The other one comes by itself or is told, and
+    // then it can take some seconds
+    for seed in 0..10 {
+        let map = field()
+            .group(2, Foe::at(1_200.0, 0.0))
+            .foe(Foe::at(0.0, 1_300.0));
+        let sim = Scenario::new(map).seed(seed).start();
+        let session = play(&sim);
+        let places = || foes(&session).into_iter().map(|foe| foe.position);
+        let first: Vec<_> = places().collect();
+        let gone = || {
+            let ways = places().zip(&first).map(|(at, from)| at.distance_to(*from));
+            ways.filter(|way| *way > 50.0).count()
+        };
+        session.sleep(ms(1_000))?;
+        assert_eq!(gone(), 0);
+        session.send(walk(150.0, 0.0))?;
+        session.sleep(ms(12_000))?;
+        assert_eq!(gone(), 2, "seed {seed}");
 
-    sim.world(|world| world.put_player(at(-4_000.0, 0.0)));
-    session.sleep(ms(500))?;
-    assert_eq!(moving(), 0);
+        sim.world(|world| world.put_player(at(-4_000.0, 0.0)));
+        session.sleep(ms(500))?;
+        let moving = foes(&session).iter().filter(|foe| foe.is_moving()).count();
+        assert_eq!(moving, 0);
+    }
     Ok(())
 }
 

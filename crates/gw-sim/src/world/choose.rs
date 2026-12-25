@@ -64,8 +64,11 @@ const LOOKS_AGAIN: f32 = 0.019;
 const LOOKS_AGAIN_ON_ITS_WAY: f32 = 0.4;
 /// Chance that a foe goes on to attack somebody else that it has used a spell on, from 909 recorded ones.
 const TURNS_AFTER_SPELL: f32 = 0.11;
-/// The part of the health below which others heal somebody. Tried out so that healers use their skills as often as in recordings.
-pub(super) const HURT: f32 = 0.9;
+/// The part of the health below which heroes heal somebody. In recordings of eight maps nine of ten uses of Spirit Light were on
+/// somebody with less than 87%, whatever its most health was.
+pub(super) const HURT: f32 = 0.87;
+/// The same for a skill that also takes health from a spirit: nine of ten uses of Spirit Transfer.
+const HURT_AT_A_COST: f32 = 0.81;
 /// The same for foes. Of 758 recorded healing skills of foes 3% were for somebody with more than 90%, and 14% with 80 to 90%.
 const HURT_FOE: f32 = 0.82;
 /// The usual health of all own minions below which a hero heals them. With Blood of the Master on three maps it was 65 to 78% in the
@@ -140,6 +143,9 @@ const NOTICES_WITHIN: f32 = 1.2;
 pub(super) enum Only {
     All,
     Healing,
+    Interrupting,
+    /// Everything that is not used on a foe, and interrupts.
+    Helping,
     /// Those that are allowed: spells that take long to recharge, what is ready again soon, and attack skills.
     Some {
         spells: bool,
@@ -151,6 +157,10 @@ pub(super) enum Only {
 /// https://wiki.guildwars.com/wiki/Spirit: hex and enchantment spells cannot target it.
 fn can_be_target(skill: &SimSkill, unit: &Unit) -> bool {
     unit.spirit.is_none() || !matches!(skill.kind, SkillKind::Hex | SkillKind::Enchantment)
+}
+
+fn interrupts(deed: &Deed) -> bool {
+    matches!(deed.what, Does::Interrupt { .. })
 }
 
 /// Whether it hurts others near the target too.
@@ -464,6 +474,8 @@ impl World {
             let is_left_out = match only {
                 Only::All => false,
                 Only::Healing => !skill.deeds.iter().any(heals) || !falls_back_on(&skill),
+                Only::Interrupting => !skill.deeds.iter().any(interrupts),
+                Only::Helping => skill.aim == Aim::Foe && !skill.deeds.iter().any(interrupts),
                 Only::Some { falls_back, .. } if falls_back_on(&skill) => !falls_back,
                 Only::Some { attacks, .. } if skill.kind == SkillKind::Attack => !attacks,
                 Only::Some { spells, .. } => !spells,
@@ -522,7 +534,6 @@ impl World {
             let staying = unit.staying.iter();
             staying.filter(|it| it.kind == SkillKind::Hex).count()
         };
-        let interrupts = |deed: &Deed| matches!(deed.what, Does::Interrupt { .. });
         skill.deeds.iter().any(|deed| match deed.only_if {
             OnlyIf::Hexes(count) => hexes(target) < count,
             OnlyIf::HexOf(of) => !target.has_hex_of(of),
@@ -553,10 +564,15 @@ impl World {
         let can_get = |unit: &Unit| {
             is_ally(unit) && (skill.aim != Aim::OtherAlly || unit.id() != me) && unit.is_up()
         };
+        let costs_spirit = skill.deeds.iter().any(|it| it.to == To::NearestSpirit);
+        let below = match own.heals_below() {
+            below if costs_spirit => below.min(HURT_AT_A_COST),
+            below => below,
+        };
         let hurt = |spirits: bool| {
             let those = self.units.iter().enumerate().filter(|(_, unit)| {
                 unit.is_up()
-                    && unit.health / unit.most_health() < own.heals_below()
+                    && unit.health / unit.most_health() < below
                     && if spirits {
                         unit.spirit.as_ref().is_some_and(|it| it.master == me)
                     } else {
@@ -631,8 +647,7 @@ impl World {
                 .iter()
                 .any(|unit| unit.spirit.is_some() && unit.is_up() && !unit.is_against(own));
             if !skill.heals_aside && does(|does| matches!(does, Does::Heal(_))) {
-                let needs_spirit = skill.deeds.iter().any(|deed| deed.to == To::NearestSpirit);
-                let hurt = hurt(false).filter(|_| has_spirit || !needs_spirit);
+                let hurt = hurt(false).filter(|_| has_spirit || !costs_spirit);
                 if let Some(target) = hurt {
                     return Some((2, target));
                 }

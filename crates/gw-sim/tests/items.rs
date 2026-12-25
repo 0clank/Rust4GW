@@ -147,3 +147,44 @@ fn a_stack_can_be_dropped_in_parts_and_items_can_change_places() {
     assert!(bag.free.contains(&1));
     assert_eq!(sim.world(|world| world.items_on_ground())[0].quantity, 2);
 }
+
+/// How often a foe that may drop a sword (60%) or gold (40%) for the party left them to the player, in 400 deaths.
+fn drops_for_player(heroes: u32) -> (usize, usize) {
+    let mut drops = (0, 0);
+    for seed in 0..20 {
+        let foes = (0..20).map(|_| {
+            Foe::at(400.0, 0.0)
+                .health(1)
+                .passive()
+                .may_drop(0.6, Stuff::new(SWORD))
+                .may_drop(0.4, Stuff::gold(50))
+        });
+        let mut scenario = Scenario::new(foes.fold(field(), Map::foe)).seed(seed);
+        for hero in 1..=heroes {
+            scenario = scenario.hero(HeroId(hero), Character::new());
+        }
+        let sim = scenario.start();
+        let session = session(&sim);
+        for foe in sim.world(|world| world.foes()) {
+            sim.world(|world| world.kill(foe.id));
+        }
+        session.sleep(ms(1_000)).unwrap();
+        for item in sim.world(|world| world.items_on_ground()) {
+            match item.model {
+                SWORD => drops.0 += 1,
+                _ => drops.1 += 1,
+            }
+        }
+    }
+    drops
+}
+
+/// https://wiki.guildwars.com/wiki/Assign: every member of the party is as likely to get what a foe drops.
+#[test]
+fn what_foes_drop_is_shared_in_the_party() {
+    let (swords, gold) = drops_for_player(0);
+    assert_eq!(swords + gold, 400);
+    assert!((200..=280).contains(&swords), "{swords}");
+    let (swords, gold) = drops_for_player(3);
+    assert!((70..=130).contains(&(swords + gold)), "{swords} {gold}");
+}

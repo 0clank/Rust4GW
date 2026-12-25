@@ -1258,6 +1258,8 @@ pub struct Foe {
     pub(crate) uses: Option<SkillId>,
     pub(crate) group: Option<u32>,
     pub(crate) drops: Vec<Stuff>,
+    /// It leaves one of these at most, each with its chance.
+    pub(crate) may_drop: Vec<(f32, Stuff)>,
     pub(crate) fighter: Option<Fighter>,
     pub(crate) skills: Vec<SimSkill>,
     /// The next point comes first.
@@ -1304,6 +1306,7 @@ impl Foe {
             uses: None,
             group: None,
             drops: Vec::new(),
+            may_drop: Vec::new(),
             fighter: None,
             skills: Vec::new(),
             patrol: VecDeque::new(),
@@ -1476,6 +1479,14 @@ impl Foe {
     /// Leaves this on the ground when it dies, for the player.
     pub fn drops(mut self, stuff: Stuff) -> Self {
         self.drops.push(stuff);
+        self
+    }
+
+    /// Drops this for somebody of the party with this chance, but only one of all that it may drop. Each member is as likely to get
+    /// it, and here only what the player gets lies there.
+    // https://wiki.guildwars.com/wiki/Assign
+    pub fn may_drop(mut self, chance: f32, stuff: Stuff) -> Self {
+        self.may_drop.push((chance, stuff));
         self
     }
 
