@@ -483,11 +483,17 @@ impl World {
         };
     }
 
-    /// A foe forgets those camps of which nobody is near any more.
+    /// A foe forgets those camps of which nobody is near any more, and all of them out of sight of the party: nothing goes on there,
+    /// see [`Self::wake_foes`].
     fn give_up(&mut self, index: usize) {
         let own = &self.units[index];
+        let mut party = self.units.iter().filter(|unit| unit.is_party());
+        let is_in_sight = party.any(|unit| own.distance_to(unit) <= range::COMPASS);
         let near = self.units.iter().filter(|unit| {
-            is_followed(unit) && own.fights(unit) && own.distance_to(unit) <= GIVE_UP_RANGE
+            is_in_sight
+                && is_followed(unit)
+                && own.fights(unit)
+                && own.distance_to(unit) <= GIVE_UP_RANGE
         });
         let left = near.fold(0, |all, unit| unit.side.and(all));
         self.units[index].fights_only(left);

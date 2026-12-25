@@ -257,6 +257,7 @@ pub(crate) enum Role {
         until: Option<Duration>,
         /// The mission fails when it dies.
         must_live: bool,
+        fights: bool,
         patrol: Patrol,
     },
     /// What happens when somebody uses it.
@@ -632,6 +633,7 @@ impl Unit {
             stays,
             until,
             must_live: false,
+            fights: true,
             patrol: Patrol::default(),
         };
         let mut unit = Self {

@@ -16,6 +16,9 @@ use crate::unit::{Doing, Role, Unit};
 /// Whom foes attack. Each of these adds to how much a target is worth, and one that is worth 1 more is chosen e times as often.
 /// Fitted with 3,833 new targets of attacks and 4,075 of spells in recordings of 13 maps, without telling it the map.
 const WORTH_OF_SPIRIT: f32 = -1.2;
+/// More of it for the first target of foes, from afar and for those who have to stand next to it. Of 794 recorded first targets of
+/// the second kind 16% were spirits, and of 877 of the others 14%.
+const WORTH_OF_SPIRIT_COMING: (f32, f32) = (0.5, 1.2);
 /// More of it for foes below this level who fight from afar. In recordings of ten maps those of level 22 and 23 chose spirits a third
 /// as often as those of 24 to 30, also those of one kind on different maps. The wiki says nothing about it.
 const LOW_LEVEL: u32 = 24;
@@ -34,7 +37,7 @@ const WORTH_OF_DISTANCE: f32 = -0.005;
 /// For attacks of those who have to stand next to their target. They seldom walk past somebody.
 const WORTH_OF_DISTANCE_FROM_NEAR: f32 = -0.055;
 /// The same for the first target. They run past somebody for it more often.
-const WORTH_OF_DISTANCE_COMING: f32 = -0.011;
+const WORTH_OF_DISTANCE_COMING: f32 = -0.014;
 /// Whoever does not reach further than this has to stand next to its target.
 const NEAR: f32 = 300.0;
 /// For each point of health it has now. https://wiki.guildwars.com/wiki/Foe: they choose the weakest by health and armor. With it the
@@ -271,10 +274,11 @@ impl World {
         };
         let is_low = own.level() < LOW_LEVEL && own.is_foe();
         let of_spirit = WORTH_OF_SPIRIT
-            + if is_low && !is_near {
-                WORTH_OF_SPIRIT_TO_LOW_LEVELS
-            } else {
-                0.0
+            + match is_near {
+                false if is_low => WORTH_OF_SPIRIT_TO_LOW_LEVELS,
+                false if comes => WORTH_OF_SPIRIT_COMING.0,
+                true if comes => WORTH_OF_SPIRIT_COMING.1,
+                _ => 0.0,
             };
         let hits_area = skill.is_some_and(hits_area);
         let likes_crowds = skill.is_some_and(|it| it.data.id == SPIRIT_RIFT);

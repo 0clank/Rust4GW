@@ -423,7 +423,7 @@ impl Loader<'_> {
     }
 
     /// Those of a map who can fight: https://wiki.guildwars.com/wiki/Ally. Peasants, merchants and other people who only heal
-    /// themselves are left out. In recordings none of them fought or was attacked.
+    /// themselves are left out, except where foes attacked them in a recording. None of them fought.
     pub(super) fn allies(&mut self, map: MapId) -> Answer<Vec<MapAlly>> {
         let mut all = Vec::new();
         for known in world::allies(self.home, map.0, true)? {
@@ -450,7 +450,8 @@ impl Loader<'_> {
                 )
             };
             let is = self.ally(&ally, known.level)?.model(ModelId(known.model));
-            if known.profession.as_deref() != Some("warrior") && !is.has_skill_for_foes() {
+            let fights = known.profession.as_deref() == Some("warrior") || is.has_skill_for_foes();
+            if !fights && !known.is_prey {
                 continue;
             }
             // One with a patrol was at the first point of it when it was first seen walking
@@ -459,6 +460,9 @@ impl Loader<'_> {
             let mut on_map = MapAlly::new(is, at).plane(known.plane);
             if let Some(speed) = known.patrol_speed.filter(|_| !known.goes_along) {
                 on_map = on_map.patrols(speed as f32, patrol(&known.way, at));
+            }
+            if !fights {
+                on_map = on_map.does_not_fight();
             }
             if known.goes_along {
                 on_map = on_map.goes_along();
@@ -602,6 +606,11 @@ mod tests {
             assert!(!allies.is_empty());
             assert!(allies.len() <= known.len() - peasants.count());
         }
+        // In Wajjun Bazaar foes killed them
+        let known = world::allies(&home, 239, true).unwrap();
+        let peasants = known.iter().filter(|it| it.name == "Canthan Peasant");
+        let peasants = peasants.count();
+        assert!(peasants > 50 && loader.allies(MapId(239)).unwrap().len() >= peasants);
         assert!(loader.missing.is_empty(), "{:?}", loader.missing);
     }
 

@@ -126,9 +126,13 @@ impl World {
             let mut unit = Unit::summoned(id, ally.at, &ally.is, stays, None);
             unit.agent.plane = ally.plane;
             if let Role::Summoned {
-                must_live, patrol, ..
+                must_live,
+                fights,
+                patrol,
+                ..
             } = &mut unit.role
             {
+                *fights = ally.fights;
                 *must_live = ally.must_live;
                 patrol.points = ally.patrol;
                 patrol.speed = ally.patrol_speed;
@@ -141,7 +145,7 @@ impl World {
     /// Fights like a foe, for the party. Without a foe near it, it looks after itself and goes where it stays.
     pub(super) fn summoned_decision(&mut self, index: usize) {
         let unit = &self.units[index];
-        let Role::Summoned { stays, .. } = unit.role else {
+        let Role::Summoned { stays, fights, .. } = unit.role else {
             return;
         };
         // Nothing happens where nobody of the party can see it, as with foes that fight each other
@@ -151,7 +155,7 @@ impl World {
             return;
         }
         let has_foe = |foe: &Unit| foe.can_be_hurt() && unit.may_fight(foe);
-        if self.units.iter().any(has_foe) {
+        if fights && self.units.iter().any(has_foe) {
             let doing = self.foe_by_rules(index);
             if doing != Doing::Nothing {
                 self.leaves_patrol(index);

@@ -61,6 +61,8 @@ pub struct Ally {
     pub patrol_speed: Option<u32>,
     /// The mission fails when it dies.
     pub must_live: bool,
+    /// Foes attack it, although it does not fight.
+    pub is_prey: bool,
     pub skills: Vec<String>,
     pub ranks: BTreeMap<String, u32>,
 }
@@ -103,6 +105,8 @@ fn read(db: &Connection, map: u32, is_hard: bool) -> Sql<Vec<Ally>> {
                 JOIN location_key AS there ON there.location = it.location
                 JOIN location_key AS here ON here.key = there.key
                 JOIN map ON map.location = here.location
+                WHERE map.id = npc.map AND it.name = wiki_npc.name),
+            EXISTS (SELECT 1 FROM npc_prey AS it JOIN map ON map.location = it.location
                 WHERE map.id = npc.map AND it.name = wiki_npc.name)
         FROM npc JOIN npc_of_wiki ON npc_of_wiki.npc = npc.id JOIN wiki_npc ON wiki_npc.id = npc_of_wiki.wiki_npc
         WHERE npc.map = ? AND EXISTS (SELECT 1 FROM wiki_npc_skill WHERE npc = wiki_npc.id)
@@ -118,6 +122,7 @@ fn read(db: &Connection, map: u32, is_hard: bool) -> Sql<Vec<Ally>> {
             plane: row.get(7)?,
             goes_along: row.get(8)?,
             must_live: row.get(11)?,
+            is_prey: row.get(12)?,
             way: npcs::way(db, row.get(9)?)?,
             patrol_speed: row.get(10)?,
             skills: Vec::new(),
