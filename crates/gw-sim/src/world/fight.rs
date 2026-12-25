@@ -115,11 +115,11 @@ pub(super) enum Way {
 
 /// Which side and who does something, with the skill it comes from.
 #[derive(Clone, Copy)]
-struct By {
-    index: usize,
-    cause: (gw_core::SkillId, SkillKind),
+pub(super) struct By {
+    pub index: usize,
+    pub cause: (gw_core::SkillId, SkillKind),
     /// Who has the thing on that this comes from.
-    holder: Option<usize>,
+    pub holder: Option<usize>,
 }
 
 /// Of any level and against everything. Worked out from eight spells of foes in recordings of four maps, each of which did the same
@@ -1903,6 +1903,7 @@ impl World {
                 let attribute = used.map(|slot| slot.skill.attribute);
                 let more = unit.sum(|gives| match gives {
                     Gives::HealsMore(of, percent) if attribute == Some(of) => Some(percent),
+                    Gives::HealsPercent(percent) => Some(percent),
                     _ => None,
                 });
                 self.heal(target, (points * (100 + more).max(0) as u32) as f32 / 100.0);
@@ -2532,7 +2533,7 @@ impl World {
         self.depth -= 1;
     }
 
-    fn leave_on(&mut self, by: By, target: usize, stay: &Stay) {
+    pub(super) fn leave_on(&mut self, by: By, target: usize, stay: &Stay) {
         let now = self.now;
         let (skill, cause) = by.cause;
         let kind = match stay.condition {
@@ -3125,7 +3126,7 @@ impl World {
     }
 
     /// As [`Self::leave_on`], but without telling the player of it again and again.
-    fn leave_in_zone(&mut self, by: By, index: usize, stay: &Stay) {
+    pub(super) fn leave_in_zone(&mut self, by: By, index: usize, stay: &Stay) {
         let until = self.now + stay.lasts;
         let (skill, kind) = by.cause;
         let from = self.units[by.index].id();
@@ -3658,7 +3659,7 @@ impl Unit {
         part * (100 + more) as f32 / 100.0
     }
 
-    fn is_moving(&self) -> bool {
+    pub fn is_moving(&self) -> bool {
         self.agent.velocity != (0.0, 0.0)
     }
 
@@ -3718,6 +3719,13 @@ impl Unit {
 
     /// Way per second now.
     pub fn speed_now(&self) -> f32 {
+        let only = self.all_given().find_map(|gives| match gives {
+            Gives::MovesAt(percent) => Some(percent),
+            _ => None,
+        });
+        if let Some(percent) = only {
+            return self.speed * percent as f32 / 100.0;
+        }
         let crippled = if self.has(Condition::Crippled) { 50 } else { 0 };
         let slower = self.most(|gives| match gives {
             Gives::SlowerMove(percent) => Some(percent),

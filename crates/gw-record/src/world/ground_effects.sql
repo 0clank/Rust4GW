@@ -16,7 +16,7 @@ CREATE TABLE ground_effect_does (
     game_skill INTEGER NOT NULL REFERENCES ground_effect ON DELETE CASCADE,
     place INTEGER NOT NULL,
     what TEXT NOT NULL,
-    amount REAL NOT NULL, -- percent for slower, longer and less, seconds for a condition, points for all others
+    amount REAL NOT NULL, -- percent for moves_at, slower, longer and less, seconds for a condition, points for all others
     of TEXT, -- which condition, or what stays longer
     starts_on TEXT,
     PRIMARY KEY (game_skill, place)
@@ -71,7 +71,7 @@ INSERT OR IGNORE INTO game_skill (id, name) VALUES
 INSERT INTO ground_effect (game_skill, lasts, every, only_standing, for_whom, note, source) VALUES
     (491, NULL, NULL, 0, 'all', NULL, 'https://wiki.guildwars.com/wiki/Health_regeneration'),
     (492, NULL, NULL, 0, 'all', 'The wiki page with its places could not be read', 'https://wiki.guildwars.com/wiki/Health_regeneration'),
-    (493, 5, 2, 1, 'all', 'The wiki says 70% slower. All recorded ones moved with 72 of 288, so 75%, whatever made them faster',
+    (493, 5, 2, 1, 'all', 'The wiki says 70% slower. All recorded ones moved with 72 of 288, so 75%, and nothing made them faster',
         'https://wiki.guildwars.com/wiki/Icy_Ground'),
     (496, NULL, NULL, 0, 'all', NULL, 'https://wiki.guildwars.com/wiki/Quicksand_(environment_effect)'),
     (500, NULL, NULL, 0, 'all', NULL, 'https://wiki.guildwars.com/wiki/Tar'),
@@ -96,7 +96,7 @@ INSERT INTO ground_effect (game_skill, lasts, every, only_standing, for_whom, no
 INSERT INTO ground_effect_does (game_skill, place, what, amount, of, starts_on) VALUES
     (491, 1, 'health_regeneration', 1, NULL, NULL),
     (492, 1, 'health_regeneration', 3, NULL, NULL),
-    (493, 1, 'slower_move', 75, NULL, NULL),
+    (493, 1, 'moves_at', 25, NULL, NULL),
     (496, 1, 'slower_move', 15, NULL, NULL), (496, 2, 'energy_loss', 1, NULL, 'attack or skill used'),
     (500, 1, 'slower_move', 30, NULL, NULL),
     (585, 1, 'health_regeneration', -1, NULL, NULL),

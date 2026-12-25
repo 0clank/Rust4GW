@@ -8,6 +8,7 @@ mod effects;
 mod events;
 mod few_effects;
 mod gear;
+mod ground;
 mod last_effects;
 mod minions;
 mod more_effects;
@@ -34,7 +35,8 @@ use gw_record::world::{
 };
 use gw_sim::fight::{DamageKind, Fighter, SkillKind};
 use gw_sim::{
-    Character, Foe, Ground, Happened, Map, Scenario, SimSkill, Terrain, Who, World, skills,
+    Character, Foe, Ground, GroundEffect, Happened, Map, Scenario, SimSkill, Terrain, Who, World,
+    skills,
 };
 
 use camps::Camp;
@@ -402,6 +404,7 @@ struct Place {
     id: MapId,
     start: Position,
     ground: Ground,
+    effects: Vec<GroundEffect>,
     foes: Vec<Foe>,
 }
 
@@ -411,6 +414,7 @@ impl Place {
         let map = Map::explorable(self.id, self.start)
             .shrine(self.start)
             .ground(self.ground.clone());
+        let map = self.effects.iter().cloned().fold(map, Map::ground_effect);
         self.foes.iter().cloned().fold(map, Map::foe)
     }
 }
@@ -587,6 +591,7 @@ impl<'a> Loader<'a> {
             id,
             start,
             ground,
+            effects: self.ground_effects(id)?,
             foes,
         })
     }

@@ -1188,6 +1188,8 @@ pub enum Gives {
     /// Arrows, below 0 for losing health.
     HealthPips(f32),
     SlowerMove(u32),
+    /// Percent of the own speed, and nothing else makes faster or slower.
+    MovesAt(u32),
     SlowerAttack(u32),
     Armor(i32),
     /// Armor as long as it does not move.
@@ -1235,6 +1237,8 @@ pub enum Gives {
     RepeatsHeard,
     /// Percent more healing by its skills of this attribute.
     HealsMore(&'static str, i32),
+    /// The same for everything that it heals.
+    HealsPercent(i32),
     /// The next hit that would kill does nothing, and heals this much instead.
     Survives(u32),
     /// It can use none of these.
