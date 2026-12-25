@@ -623,7 +623,7 @@ pub enum When {
     Attacks,
     /// Its attack hits somebody.
     Hits,
-    /// Somebody attacks it.
+    /// An attack hits it, and neither misses nor is blocked.
     Struck,
     StruckBySpirit,
     /// It has made a spirit or a minion.
