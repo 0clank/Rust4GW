@@ -237,10 +237,35 @@ one:
 | Saoshang Trail | 176, 169 | 455, 1,118 | 305, 598 | 1,150, 750 | 0, 0 |
 | Zen Daijun, mission | 712, 686 | 17,345, 19,384 | 34,838, 32,464 | 30,461, 31,909 | 0, 0 |
 
+What a skill does comes from `skill_effect` in the database. `mcp simulated 30` counts how many skills of foes in the areas that can
+be vanquished are simulated, and names the 30 with something missing that most foes have. On 2026-12-25 it was everything of 725 of
+1,200 skills, which are 77% of all that foes have, a part of another 300, and nothing of 175. Simulated since that day are knock-downs,
+traps, wells, wards, what happens near nature rituals, blocked and critical attacks, faster and slower attacks, casting and
+recharge, energy and adrenaline that is taken or given, conditions that move to somebody else, sacrifices, skills that need a corpse,
+what waits for a death, and what is counted, such as damage for each point of energy lost. The recordings agree with the last one:
+Energy Surge did less than its full damage in about one of eight uses in Panjiang Peninsula, and in one of twelve or so in simulated
+runs.
+
+Ranges are those of https://wiki.guildwars.com/wiki/Range and https://wiki.guildwars.com/wiki/Area_of_effect, see `range::exact`.
+With them, 8 simulated runs of each map gave on average (seed 20, recorded numbers in the table above):
+
+| | Seconds in fights | Health that the party lost | its spirits | its minions | Runs with a wipe |
+|---|---|---|---|---|---|
+| Sunqua Vale | 1,051 | 7,063 | 8,042 | | 0 |
+| Kinya Province | 1,081 | 11,204 | 11,015 | | 0 |
+| Minister Cho's Estate | 1,316 | 11,993 | 18,439 | | 0 |
+| Jaya Bluffs | 623 | 3,295 | 3,584 | 1,364 | 0 |
+| Haiju Lagoon | 739 | 4,874 | 7,284 | 4,395 | 0 |
+| Saoshang Trail | 169 | 654 | 794 | 315 | 0 |
+| Zen Daijun, mission | 688 | 18,417 | 32,969 | 23,960 | 0 |
+
+Panjiang Peninsula is too hard: about half of 20 runs ended with the party wiped, and in the recording four died but every foe was killed. In a
+run that was looked at, three monks came together and healed about as much as the party could take, until its spirits were gone.
+
 With `--team`, everybody wears and holds what the recording shows, and insignias, runes and parts of weapons do what the database
 says, each on its piece of armor and with its condition. Without it, all wear the usual insignias of their profession. Not
-simulated are armor against only blunt, piercing or slashing damage, longer knock-downs, insignias for pets and for held items, and
-the condition disease. What the party wears and none of this can do is named at the end of a run.
+simulated are armor against only blunt, piercing or slashing damage, longer knock-downs, and insignias for pets and for
+held items. What the party wears and none of this can do is named at the end of a run.
 
 All eight were recorded before the bot used skills from as far as they reach, 1,240, and not from 1,000. That makes fights shorter
 and brings fewer groups into them. With the old distance, before the last changes, the simulated bot was closer to them:

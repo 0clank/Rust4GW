@@ -7,14 +7,16 @@ use gw_record::world::{Amount, Effect, Skill};
 use gw_sim::SimSkill;
 use gw_sim::fight::{
     Against, Aim, Condition, DamageKind, Deed, Does, Fighter, Gives, Guard, Minion, OnlyIf,
-    SkillKind, Spirit, Stay, To, When,
+    SkillKind, Spirit, Stay, To, When, ZoneFor,
 };
 use gw_sim::skills;
 
 use super::bonuses::{DIVINE_FAVOR, SPAWNING_POWER};
+use super::more_effects::{doubles_favor, is_while_used};
+use super::words::condition;
 
 /// Something that stays without the database saying how long.
-const UNTIL_REMOVED: Duration = Duration::from_secs(600);
+pub const UNTIL_REMOVED: Duration = Duration::from_secs(600);
 /// Of the damage of the target. https://wiki.guildwars.com/wiki/Energy_Surge
 const PART_FOR_OTHERS: f32 = 0.75;
 
@@ -63,6 +65,28 @@ const DEATH_MAGIC: &str = "Death Magic";
 const STANDING: &str = "while not moving";
 const CREATION: &str = "you create a creature";
 const ALLY_HITS: &str = "ally hits a hexed foe";
+/// https://wiki.guildwars.com/wiki/Area_of_effect
+pub const NEARBY_IS_LESS: [&str; 15] = [
+    "Aftershock",
+    "Dragon's Stomp",
+    "Earthquake",
+    "Flame Burst",
+    "Frozen Burst",
+    "Gust",
+    "Healing Ribbon",
+    "Incendiary Bonds",
+    "Liquid Flame",
+    "Phoenix",
+    "Rodgort's Invocation",
+    "Shatterstone",
+    "Stone Sheath",
+    "Winds of Disenchantment",
+    "Whirlwind",
+];
+pub const HALF_RANGE: [&str; 2] = [
+    "this spell has half the normal range",
+    "attack has half normal bow range",
+];
 const COVERS_ADJACENT: &str = "hex also covers foes adjacent to target";
 
 /// The one minion of which the wiki has all numbers. https://wiki.guildwars.com/wiki/Bone_Fiend
@@ -87,7 +111,7 @@ fn bone_fiend(level: u32, death_magic: u32) -> Minion {
         .strike_level(60)
         .criticals(CRITICALS_OF_FIENDS, 0);
     // https://wiki.guildwars.com/wiki/Minion: two, and one more for each two ranks
-    Minion::new(fighter, 20 * level + 80, range::LONGBOW / 2.0)
+    Minion::new(fighter, 20 * level + 80, range::exact::LONGBOW / 2.0)
         .model(2281)
         .most(2 + death_magic as usize / 2)
 }
@@ -119,6 +143,7 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
     // Read off skills whose target is known: 0 is oneself, 3 and 4 an ally, 5 and 16 a foe
     let aim = match skills::numbers(SkillId(id))?.target {
         _ if has(skill, "resurrect") => Aim::DeadAlly,
+        3 | 4 if says(skill, "not usable on yourself") => Aim::OtherAlly,
         3 | 4 => Aim::Ally,
         5 | 16 => Aim::Foe,
         _ if kind == SkillKind::Attack => Aim::Foe,
@@ -137,20 +162,35 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
         aim,
         deeds: Vec::new(),
         stays: Vec::new(),
+        kind,
         spirit: None,
+        trap: Vec::new(),
+        zones: Vec::new(),
+        ends: None,
         last_damage: 0,
         missing: Vec::new(),
     };
     for effect in &skill.does {
-        if reader.effect(effect).is_none() {
+        let is_done = reader.pays_back(effect).is_some()
+            || reader.changed(effect).is_some()
+            || reader.effect(effect).is_some()
+            || reader.more(effect).is_some();
+        if !is_done {
             reader.missing.push(describe(effect));
         }
     }
     let favor = reader.favor;
+    let mut exposes = skill.does.iter().filter(|effect| is_while_used(effect));
+    let exposed = exposes.find_map(|effect| Some(reader.number(&effect.amount)? as i32));
     let (mut deeds, missing) = reader.end();
     let is_of_monk = skill.list == "monk";
     if is_of_monk && kind.is_spell() && aim == Aim::Ally && favor > 0 {
-        deeds.push(Deed::new(Does::Heal(favor), To::Target));
+        let times = if skill.does.iter().any(doubles_favor) {
+            2
+        } else {
+            1
+        };
+        deeds.push(Deed::new(Does::Heal(favor * times), To::Target));
     }
     let is_harder = |deed: &Deed| matches!(deed.what, Does::StrikeHarder(_));
     if kind == SkillKind::Attack && !deeds.iter().any(is_harder) {
@@ -160,10 +200,27 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
     // A touch, or as far as spells go
     let range = match kind {
         SkillKind::Attack => reach,
-        _ if skill.skill_type.contains("touch") => range::ADJACENT,
-        _ => range::SPELL_REACH,
+        _ if skill.skill_type.contains("touch") => range::exact::TOUCH,
+        _ => range::exact::SPELL,
     };
+    let has_half = skill.skill_type.contains("half range")
+        || skill.does.iter().any(|it| {
+            let text = it.text.as_deref();
+            text.is_some_and(|text| HALF_RANGE.contains(&text))
+        });
+    let range = if has_half { range / 2.0 } else { range };
     let mut skill_of_game = real.range(range).does(kind, aim, deeds);
+    let takes_corpse = |effect: &Effect| {
+        let text = effect.text.as_deref();
+        text.is_some_and(|text| text.starts_with("exploit") && text.contains("corpse"))
+    };
+    // Those who raise something look for one themselves
+    if skill.does.iter().any(takes_corpse) && !has(skill, "summon") {
+        skill_of_game = skill_of_game.needs_corpse();
+    }
+    if let Some(armor) = exposed {
+        skill_of_game = skill_of_game.exposes(armor);
+    }
     if PROJECTILES.contains(&skill.name.as_str()) {
         skill_of_game = skill_of_game.flies();
     }
@@ -171,13 +228,35 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
     Some(Read { skill, missing })
 }
 
-fn has(skill: &Skill, what: &str) -> bool {
+/// How many ranks a skill adds to an attribute of its user as long as it stays.
+pub fn more_ranks(skill: &Skill, of: &str, rank_of: impl Fn(&str) -> u32) -> Option<u32> {
+    let rank = skill.attribute.as_deref().map_or(0, rank_of);
+    let mut adding = skill
+        .does
+        .iter()
+        .filter(|it| it.what == "ranks" && !it.less);
+    let effect = adding.find(|it| {
+        let named = it.of.as_deref().map(super::words::attributes);
+        named.is_some_and(|named| named.contains(&of))
+    })?;
+    Some(skill.at_rank(effect.amount.as_ref()?, rank)? as u32)
+}
+
+fn says(skill: &Skill, only_if: &str) -> bool {
+    let mut does = skill.does.iter();
+    does.any(|effect| effect.only_if.as_deref() == Some(only_if))
+}
+
+pub fn has(skill: &Skill, what: &str) -> bool {
     skill.does.iter().any(|effect| effect.what == what)
 }
 
 pub fn kind_of(skill_type: &str) -> SkillKind {
     let is = |word| skill_type.contains(word);
     match () {
+        () if is("trap") => SkillKind::Trap,
+        () if is("well spell") => SkillKind::Well,
+        () if is("ward spell") => SkillKind::Ward,
         () if is("hex") => SkillKind::Hex,
         () if is("enchantment") => SkillKind::Enchantment,
         () if is("weapon spell") => SkillKind::Weapon,
@@ -203,55 +282,78 @@ fn describe(effect: &Effect) -> String {
     parts.into_iter().flatten().collect::<Vec<_>>().join(", ")
 }
 
-struct Reader<'a> {
-    skill: &'a Skill,
-    rank: u32,
-    death_magic: u32,
+pub struct Reader<'a> {
+    pub skill: &'a Skill,
+    pub rank: u32,
+    pub death_magic: u32,
     /// What Divine Favor adds to the healing of a spell of a monk.
-    favor: u32,
+    pub favor: u32,
     /// How much longer than usual everything stays.
-    longer: f32,
-    aim: Aim,
-    deeds: Vec<Deed>,
+    pub longer: f32,
+    pub aim: Aim,
+    pub deeds: Vec<Deed>,
     /// Everything that stays on the same ones is one thing.
-    stays: Vec<(To, Stay)>,
-    spirit: Option<Spirit>,
-    last_damage: u32,
-    missing: Vec<String>,
+    pub stays: Vec<(To, Stay)>,
+    pub kind: SkillKind,
+    pub spirit: Option<Spirit>,
+    /// What a trap does to those around it.
+    pub trap: Vec<Deed>,
+    /// What stays on those in a well or ward.
+    pub zones: Vec<(ZoneFor, Stay)>,
+    /// What ends everything that stays, and after how often.
+    pub ends: Option<(u32, When)>,
+    pub last_damage: u32,
+    pub missing: Vec<String>,
 }
 
 impl Reader<'_> {
-    fn number(&self, amount: &Option<Amount>) -> Option<f32> {
+    pub fn number(&self, amount: &Option<Amount>) -> Option<f32> {
         self.skill.at_rank(amount.as_ref()?, self.rank)
     }
 
-    fn points(&self, effect: &Effect) -> Option<u32> {
+    pub fn points(&self, effect: &Effect) -> Option<u32> {
         Some(self.number(&effect.amount)?.abs().round() as u32)
     }
 
-    fn lasts(&self, effect: &Effect) -> Option<Duration> {
+    pub fn lasts(&self, effect: &Effect) -> Option<Duration> {
         let seconds = self.number(&effect.lasts)?;
         Duration::try_from_secs_f32(seconds).ok()
     }
 
+    /// Whether the target gets the same by another effect of the skill, so that this one is only for those around it.
+    fn is_beside_target(&self, effect: &Effect) -> bool {
+        self.skill.does.iter().any(|other| {
+            let is_for_target = other.to.is_none() && other.area.is_none();
+            let is_same = other.what == effect.what && other.of == effect.of;
+            let is_always = other.only_if.is_none() && other.against.is_empty();
+            // Those of one kind get something else, and the target may be one of them
+            let is_always = is_always && effect.against.is_empty();
+            is_for_target && is_same && is_always && other.on == effect.on
+        })
+    }
+
     /// Whom an effect is for.
-    fn to(&self, effect: &Effect) -> Option<To> {
+    pub fn to(&self, effect: &Effect) -> Option<To> {
         let is_nearest = effect.only_if.as_deref() == Some("the spirit nearest you");
         let area = match effect.area.as_deref() {
             None => None,
-            Some("adjacent") => Some(range::ADJACENT),
-            Some("nearby") => Some(range::NEARBY),
-            Some("in the area") => Some(range::AREA),
-            Some("earshot") => Some(range::EARSHOT),
-            Some("spirit range") => Some(range::SPIRIT),
+            Some("adjacent") => Some(range::exact::ADJACENT),
+            Some("nearby") if NEARBY_IS_LESS.contains(&self.skill.name.as_str()) => {
+                Some(range::exact::NEARBY_OF_SOME)
+            }
+            Some("nearby") => Some(range::exact::NEARBY),
+            Some("in the area") => Some(range::exact::AREA),
+            Some("earshot") => Some(range::exact::EARSHOT),
+            Some("spirit range") => Some(range::exact::SPIRIT),
             Some(_) => return None,
         };
         let around = |range| To::FoesAround {
             range,
             // What the others get stands beside what the target gets
-            with_target: !effect.only_if.as_deref().is_some_and(|text| {
-                text.starts_with("main foe") || text.ends_with("the target takes")
-            }),
+            with_target: !self.is_beside_target(effect)
+                && !effect.only_if.as_deref().is_some_and(|text| {
+                    text.starts_with("main foe") || text.ends_with("the target takes")
+                }),
             most: self.number(&effect.targets).map(|count| count as usize),
         };
         Some(match (effect.to.as_deref(), area) {
@@ -396,12 +498,14 @@ impl Reader<'_> {
             && let Some(lasts) = self.lasts(effect)
             && effect.on.is_none()
         {
-            if !effect.against.is_empty() {
+            let armor_of_some =
+                what == "armor" && effect.only_if.as_deref().is_some_and(|it| it != STANDING);
+            if !effect.against.is_empty() || only_if != OnlyIf::Always || armor_of_some {
                 return None;
             }
             let stay = self.stay(self.to(effect)?, lasts);
             *stay = stay.clone().gives(gives);
-            return (only_if == OnlyIf::Always).then_some(());
+            return Some(());
         }
         if what == "damage_percent" && effect.against == ["enchanted"] {
             return self.other_damage_if_enchanted(self.number(&effect.amount)?);
@@ -452,7 +556,7 @@ impl Reader<'_> {
             // Whoever hits one with the hex gets it
             Some(ALLY_HITS) => {
                 let around = To::FoesAround {
-                    range: range::ADJACENT,
+                    range: range::exact::ADJACENT,
                     with_target: true,
                     most: None,
                 };
@@ -511,7 +615,7 @@ impl Reader<'_> {
         *stay = stay.clone().on(when, Deed::new(does, to));
     }
 
-    fn stay(&mut self, to: To, lasts: Duration) -> &mut Stay {
+    pub fn stay(&mut self, to: To, lasts: Duration) -> &mut Stay {
         let place = match self.stays.iter().position(|(it, _)| *it == to) {
             Some(place) => place,
             None => {
@@ -533,7 +637,7 @@ impl Reader<'_> {
     }
 
     /// What it changes as long as it stays.
-    fn gives(&self, effect: &Effect) -> Option<Gives> {
+    pub fn gives(&self, effect: &Effect) -> Option<Gives> {
         let number = self.number(&effect.amount)?;
         let number = if effect.less { -number.abs() } else { number };
         let percent = number.abs() as u32;
@@ -553,7 +657,7 @@ impl Reader<'_> {
         })
     }
 
-    fn does(&mut self, effect: &Effect) -> Option<Does> {
+    pub fn does(&mut self, effect: &Effect) -> Option<Does> {
         Some(match effect.what.as_str() {
             "damage" => {
                 let points = match effect.only_if.as_deref() {
@@ -625,6 +729,7 @@ impl Reader<'_> {
     }
 
     fn end(mut self) -> (Vec<Deed>, Vec<String>) {
+        self.end_more();
         if let Some(mut spirit) = self.spirit.take() {
             // Such as Wanderlust: its attacks have only a number, and no effect of their own
             let damage = self.number(&Some(Amount::Value("Damage".into())));
@@ -637,16 +742,35 @@ impl Reader<'_> {
             let stay = stay.longer(self.longer);
             self.deeds.push(Deed::new(Does::Leaves(stay), to));
         }
+        // A skill for oneself is used on oneself, whoever is the target at that moment
+        if self.aim == Aim::Own {
+            for deed in &mut self.deeds {
+                let is_at_place = matches!(deed.what, Does::Later(..) | Does::Place(_));
+                if deed.to == To::Target && !is_at_place {
+                    deed.to = To::Own;
+                }
+            }
+        }
         (self.deeds, self.missing)
     }
 }
 
-/// `None` for what is not simulated, such as lying on the ground.
-fn against(name: &str) -> Option<Against> {
+/// `None` for what is not simulated.
+pub fn against(name: &str) -> Option<Against> {
     Some(match name {
         "casting" | "using a skill" => Against::Casting,
         "attacking" => Against::Attacking,
         "moving" => Against::Moving,
+        "near one of your allies" => Against::NearEnemy(range::exact::NEARBY),
+        "not near an ally" => Against::Alone(range::exact::NEARBY),
+        "not adjacent to any of its allies" => Against::Alone(range::exact::ADJACENT),
+        "not moving" => Against::Standing,
+        "knocked down" => Against::KnockedDown,
+        "charr" => Against::Creature("Charr"),
+        "demon" => Against::Creature("Demon"),
+        "destroyer" => Against::Creature("Destroyer"),
+        "undead" => Against::Creature("Undead"),
+        "skeleton" => Against::Creature("Skeleton"),
         "hexed" => Against::Hexed,
         "enchanted" => Against::Enchanted,
         "any condition" => Against::AnyCondition,
@@ -680,21 +804,6 @@ pub fn damage_kind(name: &str) -> DamageKind {
     }
 }
 
-pub fn condition(name: &str) -> Option<Condition> {
-    Some(match name {
-        "Bleeding" => Condition::Bleeding,
-        "Blind" => Condition::Blind,
-        "Burning" => Condition::Burning,
-        "Cracked Armor" => Condition::CrackedArmor,
-        "Crippled" => Condition::Crippled,
-        "Dazed" => Condition::Dazed,
-        "Deep Wound" => Condition::DeepWound,
-        "Poison" => Condition::Poison,
-        "Weakness" => Condition::Weakness,
-        _ => return None,
-    })
-}
-
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used)]
@@ -709,7 +818,7 @@ mod tests {
         let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let found = world::skills_by_id(&home, &[id]).unwrap();
         let ranks = |name: &str| if name == DIVINE_FAVOR { 12 } else { rank };
-        let read = read(id, &found[0], ranks, range::LONGBOW).unwrap();
+        let read = read(id, &found[0], ranks, range::exact::LONGBOW).unwrap();
         format!("{:?}", read.skill)
     }
 
@@ -730,7 +839,7 @@ mod tests {
         // Signet of Spirits: 3 spirits. Their attacks ignore armor
         assert_has(1239, 12, &["count: 3", "None)]", "Signet"]);
         // Painful Bond goes by the attacks of spirits, on all that are nearby
-        assert_has(1237, 12, &["StruckBySpirit", "range: 240.0", "Hex"]);
+        assert_has(1237, 12, &["StruckBySpirit", "range: 252.0", "Hex"]);
         // Power Drain gives energy only if it stopped a spell
         assert_has(
             25,
@@ -800,9 +909,13 @@ mod tests {
     /// Energy Surge is a spell, and Enfeebling Touch needs somebody next to its user.
     #[test]
     fn spells_reach_as_far_as_in_recordings_and_touches_do_not() {
-        assert_has(39, 12, &["range: 1240.0, effect"]);
+        assert_has(39, 12, &["range: 1248.0, effect"]);
         let enfeebling_touch = 1079;
-        assert_has(enfeebling_touch, 12, &["range: 156.0, effect"]);
+        assert_has(enfeebling_touch, 12, &["range: 144.0, effect"]);
+        // Half of 1248 and of a longbow's 1498
+        let (healing_whisper, point_blank_shot) = (958, 407);
+        assert_has(healing_whisper, 12, &["range: 624.0, effect"]);
+        assert_has(point_blank_shot, 12, &["range: 749.0, effect"]);
     }
 
     /// https://wiki.guildwars.com/wiki/Afflicted_Soul_Explosion
@@ -821,11 +934,11 @@ mod tests {
     #[test]
     fn heroes_protect_each_other_and_their_minions() {
         // "Stand Your Ground!", Blood Bond, Boon of Creation and Spirit's Gift
-        assert_has(1589, 15, &["ArmorStanding(24)", "Party(1000.0)"]);
-        let hex = "FoesAround { range: 156.0, with_target: true";
+        assert_has(1589, 15, &["ArmorStanding(24)", "Party(1012.0)"]);
+        let hex = "FoesAround { range: 166.0, with_target: true";
         assert_has(835, 15, &["Struck, Deed { what: Heal(20)", hex]);
         assert_has(1230, 15, &["Creates, Deed { what: GainEnergy(6)"]);
-        let gift = "Creates, Deed { what: Heal(50), to: AlliesAround(240.0)";
+        let gift = "Creates, Deed { what: Heal(50), to: AlliesAround(252.0)";
         assert_has(1480, 15, &[gift]);
     }
 
@@ -841,7 +954,7 @@ mod tests {
     fn some_damage_is_only_against_some() {
         let pain = [
             "Damage(63, None), to: Target, only_if: Always, against: []",
-            "Damage(105, None), to: FoesAround { range: 312.0, with_target: true, most: None }, only_if: Always, against: [Summoned]",
+            "Damage(105, None), to: FoesAround { range: 322.0, with_target: true, most: None }, only_if: Always, against: [Summoned]",
         ];
         assert_has(1336, 12, &pain);
         let cry = [
@@ -858,12 +971,12 @@ mod tests {
         let mistrust = [
             "gives: [SpellFails]",
             "(SpellFailed, Deed { what: Damage(66, None), to: Target",
-            "(SpellFailed, Deed { what: Damage(50, None), to: FoesAround { range: 240.0, with_target: false",
+            "(SpellFailed, Deed { what: Damage(50, None), to: FoesAround { range: 252.0, with_target: false",
         ];
         assert_has(979, 12, &mistrust);
         let panic = deeds(52, 12);
         assert!(panic.contains("UsesSkill, Deed { what: Interrupt { only_spells: false }"));
-        let on_all = "times: None }), to: FoesAround { range: 240.0, with_target: true";
+        let on_all = "upkeep: 0 }), to: FoesAround { range: 252.0, with_target: true";
         assert!(panic.contains(on_all), "{panic}");
     }
 
@@ -873,5 +986,61 @@ mod tests {
     fn a_bone_fiend_has_the_numbers_of_the_wiki() {
         assert_has(84, 12, &["level: 14, armor: 58", "health: 360", "most: 8"]);
         assert_has(84, 12, &["weapon: (12, 23)", "strike_level: Some(60)"]);
+    }
+
+    /// All numbers are those of the wiki for rank 12.
+    #[test]
+    fn traps_wells_and_wards_wait_for_those_in_their_place() {
+        let (spike_trap, well_of_suffering, against_elements) = (461, 93, 175);
+        let trap = [
+            // Each second, two times
+            "Lay([Deed { what: Later(1s, [Deed { what: Damage(34, ",
+            "Crippled",
+            "KnockDown(2s)",
+            "Trap",
+        ];
+        assert_has(spike_trap, 12, &trap);
+        let well = [
+            "Place(Zone { range: 322.0, lasts: 26s, is_for: Foes",
+            "HealthPips(-5.0)",
+            "needs_corpse: true",
+            // Where the corpse was
+            "to: Target",
+        ];
+        assert_has(well_of_suffering, 12, &well);
+        let ward = [
+            "is_for: Allies",
+            "ArmorAgainstElements(24)",
+            "to: Own",
+            "needs_corpse: false",
+        ];
+        assert_has(against_elements, 12, &ward);
+    }
+
+    /// Lightning Touch hits the others next to the target too, but nobody twice. Splinter Weapon hits those next to the foe that
+    /// was hit, and not that one. Draw Conditions heals for each condition.
+    #[test]
+    fn what_happens_around_the_target_does_not_happen_to_it_twice() {
+        let touch = deeds(232, 12);
+        assert_eq!(touch.matches("Damage(50").count(), 2, "{touch}");
+        assert!(!touch.contains("with_target: true"), "{touch}");
+        let splinter = [
+            "(Hits, Deed { what: Damage(41, None), to: FoesAround { range: 166.0, with_target: false",
+            "times: Some(4)",
+        ];
+        assert_has(792, 12, &splinter);
+        assert_has(311, 12, &["each: Points(22), of: Removed"]);
+    }
+
+    /// Diversion waits 6 s for the next skill, which then takes 47 s longer at rank 12. Blood is Power is not for oneself.
+    #[test]
+    fn some_skills_change_what_others_can_do() {
+        let diversion = ["lasts: 6s", "Disable(LastUsed, 47s)", "times: Some(1)"];
+        assert_has(30, 12, &diversion);
+        assert_has(119, 12, &["EnergyPips(5.0)", "aim: OtherAlly"]);
+        // Frenzy: 135% of the usual damage
+        assert_has(346, 12, &["FasterAttack(33)", "MoreDamage(35)"]);
+        let masochism = ["Ranks(\"Death Magic\")", "Ranks(\"Soul Reaping\")"];
+        assert_has(2139, 12, &masochism);
     }
 }

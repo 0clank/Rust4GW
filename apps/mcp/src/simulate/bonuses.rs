@@ -143,7 +143,7 @@ mod tests {
         let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let found = world::skills_by_id(&home, &[id]).unwrap();
         let rank = |name: &str| if name == attribute { 10 } else { 0 };
-        let read = super::super::effects::read(id, &found[0], rank, range::LONGBOW).unwrap();
+        let read = super::super::effects::read(id, &found[0], rank, range::exact::LONGBOW).unwrap();
         format!(
             "{:?}",
             of_skill(id, read.skill, &found[0], rank, (1.0, 1.0))

@@ -5,7 +5,7 @@ use std::time::Duration;
 use gw_core::range;
 
 use super::World;
-use crate::fight::{Aim, Deed, Does, Gives, OnlyIf, SkillKind, Staying, To, When};
+use crate::fight::{Aim, Deed, Does, Gives, Immune, OnlyIf, Per, SkillKind, Staying, To, When};
 use crate::ms;
 use crate::scenario::SimSkill;
 use crate::unit::{Doing, Unit};
@@ -31,6 +31,10 @@ const HURT: f32 = 0.9;
 const HURT_MINIONS: f32 = 0.75;
 /// The part of the energy below which it uses skills that only give energy.
 const LITTLE_ENERGY: f32 = 0.8;
+/// The part of its energy below which others give somebody energy. https://wiki.guildwars.com/wiki/Hero_behavior
+const TIRED: f32 = 0.5;
+/// Nobody pays with its health with less than this part of it. Made up, as the wiki says nothing about it.
+const ENOUGH_TO_SACRIFICE: f32 = 0.5;
 
 /// Whom the spirits and minions of the party attack, with 1,813 and 2,001 new targets that they chose among several in nine
 /// recordings. The foe that others of them attack already counts most, for up to three of them, and then how near it is. Whom their
@@ -218,7 +222,7 @@ impl World {
                 continue;
             }
             let skill = unit.skills[slot].skill.clone();
-            let heals = |deed: &Deed| matches!(deed.what, Does::Heal(_)) && skill.aim == Aim::Ally;
+            let heals = |deed: &Deed| matches!(deed.what, Does::Heal(_)) && skill.aim.is_ally();
             // Foes spend time and energy on a skill too if nothing of what it does is simulated
             let is_idle = skill.deeds.is_empty() && !unit.is_foe();
             if is_idle || heals_only && !skill.deeds.iter().any(heals) {
@@ -268,6 +272,10 @@ impl World {
                 && unit.distance_to(own) <= range::SPIRIT
         };
         let has_it = |unit: &Unit| unit.has_from(skill.data.id, None);
+        // Some skills cannot be used on oneself
+        let can_get = |unit: &Unit| {
+            is_ally(unit) && (skill.aim != Aim::OtherAlly || unit.id() != me) && unit.is_up()
+        };
         let hurt = |spirits: bool| {
             let those = self.units.iter().enumerate().filter(|(_, unit)| {
                 unit.is_up()
@@ -275,7 +283,7 @@ impl World {
                     && if spirits {
                         unit.spirit.as_ref().is_some_and(|it| it.master == me)
                     } else {
-                        is_ally(unit)
+                        can_get(unit)
                     }
             });
             those
@@ -289,7 +297,8 @@ impl World {
             self.units.iter().position(|unit| {
                 let is_minion = unit.minion.is_some() && unit.is_hostile() == own.is_hostile();
                 let is_near = is_ally(unit) || is_minion && unit.distance_to(own) <= range::SPIRIT;
-                unit.is_up() && is_near && unit.staying.iter().any(wanted)
+                let can_be_own = skill.aim != Aim::OtherAlly || unit.id() != me;
+                unit.is_up() && is_near && can_be_own && unit.staying.iter().any(wanted)
             })
         };
 
@@ -302,7 +311,16 @@ impl World {
                 .whom_to_interrupt(index, skill)
                 .map(|target| (1, target));
         }
-        if skill.aim == Aim::Ally {
+        let own_part = own.health_part();
+        if skill.sacrifice > 0 && own_part < ENOUGH_TO_SACRIFICE {
+            return None;
+        }
+        if skill.needs_corpse && self.any_corpse_for(index).is_none()
+            || self.has_laid(index, skill.data.id)
+        {
+            return None;
+        }
+        if skill.aim.is_ally() {
             let has_spirit = self.units.iter().any(|unit| {
                 unit.spirit.is_some() && unit.is_up() && unit.is_hostile() == own.is_hostile()
             });
@@ -312,21 +330,36 @@ impl World {
                 if let Some(target) = hurt {
                     return Some((2, target));
                 }
-                if !does(|does| matches!(does, Does::RemoveConditions)) {
+                if !does(removes_conditions) {
                     return None;
                 }
             }
             let mut deeds = skill.deeds.iter();
-            let removes = deeds.find(|deed| matches!(deed.what, Does::RemoveConditions));
+            let removes = deeds.find(|deed| removes_conditions(&deed.what));
             if let Some(deed) = removes {
                 let ill = with_one(|it| it.stay.condition.is_some());
                 return ill
-                    .filter(|_| has_spirit || deed.only_if != OnlyIf::SpiritNear)
+                    .filter(|_| has_spirit || !goes_by_spirits(deed))
                     .map(|target| (3, target));
             }
             if does(|does| matches!(does, Does::RemoveHex)) {
                 let hexed = with_one(|it| it.kind == SkillKind::Hex && it.stay.condition.is_none());
                 return hexed.map(|target| (3, target));
+            }
+            let gives_energy = does(|does| {
+                let gives = |it: &Gives| matches!(it, Gives::EnergyPips(pips) if *pips > 0.0);
+                matches!(does, Does::GainEnergy(_))
+                    || matches!(does, Does::Leaves(stay) if stay.gives.iter().any(gives))
+            });
+            let is_for_other = skill.deeds.iter().any(|deed| deed.to == To::Target);
+            if gives_energy && is_for_other {
+                let part = |unit: &Unit| unit.energy / unit.max_energy.max(1) as f32;
+                let units = self.units.iter().enumerate();
+                let tired = units.filter(|(_, unit)| {
+                    can_get(unit) && unit.max_energy > 0 && part(unit) < TIRED && !has_it(unit)
+                });
+                let most_tired = tired.min_by(|(_, a), (_, b)| part(a).total_cmp(&part(b)));
+                return most_tired.map(|(target, _)| (3, target));
             }
         }
         if does(|does| matches!(does, Does::Raise(_))) {
@@ -384,9 +417,27 @@ impl World {
             let target = if skill.aim == Aim::Foe { aim } else { index };
             return (part < LITTLE_ENERGY).then_some((5, target));
         }
+        // What only heals oneself waits until there is something to heal
+        let heals_self = !skill.deeds.is_empty()
+            && skill.deeds.iter().all(|deed| {
+                let heals = |it: &Gives| matches!(it, Gives::HealthPips(pips) if *pips > 0.0);
+                deed.to == To::Own
+                    && match &deed.what {
+                        Does::Heal(_) => true,
+                        Does::Leaves(stay) => {
+                            stay.on.is_empty()
+                                && !stay.gives.is_empty()
+                                && stay.gives.iter().all(heals)
+                        }
+                        _ => false,
+                    }
+            });
+        if skill.aim == Aim::Own && heals_self && own.health / own.most_health() >= HURT {
+            return None;
+        }
         match skill.aim {
             Aim::Own => (!has_it(own)).then_some((5, index)),
-            Aim::Ally => {
+            Aim::Ally | Aim::OtherAlly => {
                 let mut units = self.units.iter();
                 let is_weapon = skill.kind == SkillKind::Weapon;
                 // Whoever was hurt last stands where the foes attack
@@ -394,11 +445,12 @@ impl World {
                     let has_weapon =
                         is_weapon && unit.staying.iter().any(|it| it.kind == SkillKind::Weapon);
                     let is_attacked = unit.hurt_at.is_some_and(|at| self.now - at < ms(3_000));
-                    is_ally(unit) && unit.is_up() && is_attacked && !has_it(unit) && !has_weapon
+                    can_get(unit) && is_attacked && !has_it(unit) && !has_weapon
                 });
                 without.map(|target| (5, target))
             }
             Aim::DeadAlly => None,
+            Aim::Foe if self.is_kept_off(index, skill, aim) => None,
             Aim::Foe => {
                 let target = &self.units[aim];
                 if does(|does| matches!(does, Does::RemoveEnchantment)) {
@@ -450,6 +502,13 @@ impl World {
         })
     }
 
+    /// Spells of the other side do nothing to some.
+    pub(super) fn is_kept_off(&self, own: usize, skill: &SimSkill, target: usize) -> bool {
+        skill.kind.is_spell()
+            && self.are_foes(own, target)
+            && self.units[target].is_immune(Immune::Spells)
+    }
+
     /// Whether a skill that goes by the rules can be used on this one.
     pub(super) fn fits_aim(&self, own: usize, skill: &SimSkill, target: usize) -> bool {
         let unit = &self.units[target];
@@ -459,7 +518,17 @@ impl World {
             Aim::Own => true,
             Aim::Foe => is_foe,
             Aim::Ally => unit.can_be_hurt() && !is_foe,
+            Aim::OtherAlly => unit.can_be_hurt() && !is_foe && own != target,
             Aim::DeadAlly => !unit.is_hostile() && unit.agent.is_dead(),
         }
     }
+}
+
+fn removes_conditions(does: &Does) -> bool {
+    matches!(does, Does::RemoveConditions | Does::RemoveCondition(..))
+}
+
+/// Whether it does nothing without a spirit.
+fn goes_by_spirits(deed: &Deed) -> bool {
+    deed.only_if == OnlyIf::SpiritNear || deed.count.is_some_and(|it| it.of == Per::SpiritNear)
 }

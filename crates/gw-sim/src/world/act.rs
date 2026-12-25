@@ -7,7 +7,7 @@ use gw_core::{Agent, AgentId, FightMessage, Position, SkillId, Told, range};
 
 use super::items::PICK_UP_RANGE;
 use super::{Happened, TALK_RANGE, THINK, TICK, World};
-use crate::fight::Aim;
+use crate::fight::{Aim, SkillKind};
 use crate::ms;
 use crate::scenario::{Effect, SimSkill};
 use crate::unit::{ATTACK_TIME, Cast, Doing, Role, Unit, Way};
@@ -329,7 +329,7 @@ impl World {
             unit.is_foe()
                 && unit.is_up()
                 && unit.distance_to(center) <= HERO_RANGE
-                && can_reach(unit, hero.reach.max(range::SPELL_REACH))
+                && can_reach(unit, hero.reach.max(range::exact::SPELL))
         };
         let players_target = match player.doing {
             Doing::Attack(id) | Doing::Use(_, id) => Some(id),
@@ -492,9 +492,7 @@ impl World {
         let used = &unit.skills[slot].skill;
         let skill = &used.data;
         let time = if skill.activation.is_zero() && skill.weapon != 0 {
-            unit.fighter
-                .as_ref()
-                .map_or(ATTACK_TIME, |it| it.attack_time)
+            unit.attack_time()
         } else {
             unit.activation_of(used) / if is_half { 2 } else { 1 }
         };
@@ -508,11 +506,24 @@ impl World {
         };
         let id = skill.id;
         unit.energy -= cost as f32;
+        (unit.last_cost, unit.last_used) = (cost, Some(slot));
         unit.overcast += unit.skills[slot].skill.overcast as f32;
         unit.skills[slot].adrenaline = 0;
         unit.agent.skill = Some(id);
         unit.agent.model_state = Agent::STATES_CASTING[0];
         unit.cast = Some(cast);
+        let exposed = unit.skills[slot].skill.exposed;
+        if exposed != 0 {
+            self.expose(index, id, exposed, time);
+        }
+        let unit = &self.units[index];
+        if unit.fighter.is_some() && unit.skills[slot].skill.kind == SkillKind::Attack {
+            self.begins_attack(index);
+            // Something has stopped it
+            if self.units[index].cast.is_none() {
+                return;
+            }
+        }
         if time.is_zero() {
             self.finish_cast(index, cast);
         }
@@ -545,6 +556,11 @@ impl World {
             unit.free_at += PAUSE.mul_f32(self.dice.roll());
         }
         let mut used = slot.skill.clone();
+        if let Some(deeds) = used.with_more_ranks.take()
+            && unit.has_more_ranks(used.attribute)
+        {
+            used.deeds = deeds;
+        }
         if let Some((percent, deeds)) = used.sometimes.take()
             && self.happens(percent)
         {
@@ -573,10 +589,13 @@ impl World {
             target: cast.target,
         });
 
-        if fails {
+        if used.sacrifice > 0 {
+            self.sacrifice(index, used.sacrifice);
+        }
+        if fails || !self.units[index].is_up() {
             return;
         }
-        self.after_skill(index);
+        self.after_skill(index, &used);
         if let Some(time) = used.lasts {
             self.affect(index, skill, time);
         }
@@ -590,6 +609,9 @@ impl World {
             return;
         };
         if used.flies && self.is_hidden(index, target) {
+            return;
+        }
+        if self.is_kept_off(index, &used, target) {
             return;
         }
         if !used.deeds.is_empty() {
@@ -876,6 +898,8 @@ impl World {
         if let Some(unit) = self.units.get_mut(index).filter(|unit| unit.is_up()) {
             unit.health = 0.0;
             unit.fell_at = Some(now);
+            self.dies(index);
+            let unit = &mut self.units[index];
             unit.staying.clear();
             unit.show_staying();
             unit.stop();

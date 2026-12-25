@@ -514,6 +514,29 @@ pub fn skills_of_foe(home: &Path, foe: i64) -> Answer<Vec<Skill>> {
     skills::read(&db::read(home)?, which, [foe]).said()
 }
 
+/// The skills of all foes that the wiki has in areas that can be vanquished, each with the number of foes that have it.
+pub fn skills_of_foes(home: &Path) -> Answer<Vec<(Skill, u32)>> {
+    let db = db::read(home)?;
+    let foes =
+        "SELECT f.foe FROM area_foe f JOIN area a ON a.id = f.area WHERE a.vanquish IS NOT NULL";
+    let sql = format!(
+        "SELECT s.name, count(DISTINCT k.foe) FROM foe_skill k JOIN skill s ON s.id = k.skill
+         WHERE k.foe IN ({foes}) GROUP BY s.id"
+    );
+    let get = |row: &rusqlite::Row| Ok((row.get::<_, String>(0)?, row.get::<_, u32>(1)?));
+    let counts: BTreeMap<_, _> = db::all(&db, &sql, [], get).said()?.into_iter().collect();
+    let which = format!("id IN (SELECT skill FROM foe_skill WHERE foe IN ({foes}))");
+    let found = skills::read(&db, &which, []).said()?;
+    let count = |skill: &Skill| counts.get(&skill.name).copied().unwrap_or(0);
+    Ok(found
+        .into_iter()
+        .map(|skill| {
+            let foes = count(&skill);
+            (skill, foes)
+        })
+        .collect())
+}
+
 /// What the wiki says about the foe with this number in the database.
 pub fn known_foe(home: &Path, foe: i64) -> Answer<Option<KnownKind>> {
     let found = foes::known(&db::read(home)?, "id = ?", [foe]).said()?;

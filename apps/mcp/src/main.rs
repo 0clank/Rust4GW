@@ -37,6 +37,7 @@ mcp facts --skill NAME
 mcp facts --against WORD
 mcp sql TEXT [--change] [FOLDER]
 mcp simulate MAP [--runs N] [--seed N] [--team RECORDING]
+mcp simulated [N]
 
   serve        the MCP server, for an AI program to start. FOLDER is that of Rust4GW, with bots, data and logs in it.
                The current one if you do not say
@@ -66,6 +67,8 @@ mcp simulate MAP [--runs N] [--seed N] [--team RECORDING]
                and shows how long the fights took and who was hurt. --runs plays it several times with other luck, and
                --seed begins with other luck. --team takes the party of a recording instead of the builds that were seen
                most. MAP as for way
+  simulated    shows how much of what the skills of foes do can be simulated, for all areas that can be vanquished, and what
+               is missing of the N skills that most foes have. 30 if you do not say
   CLIENT       process ID of the game client, needed if several are running";
 
 /// What to do.
@@ -84,6 +87,8 @@ enum Task {
     /// Whether it may change something.
     Sql(PathBuf, String, bool),
     Simulate(simulate::Options),
+    /// With so many skills of which something is missing.
+    Simulated(usize),
 }
 
 /// Recordings for the database.
@@ -125,6 +130,10 @@ fn task(mut arguments: impl Iterator<Item = String>) -> Option<Task> {
     }
     if name == "simulate" {
         return simulate::Options::read(arguments).map(Task::Simulate);
+    }
+    if name == "simulated" {
+        let most = arguments.next().map_or(Some(30), |it| it.parse().ok())?;
+        return arguments.next().is_none().then_some(Task::Simulated(most));
     }
     if name == "facts" {
         return facts_task(arguments);
@@ -244,6 +253,9 @@ fn main() -> ExitCode {
             .map(|text| print!("{text}"))
             .map_err(Error::Failed),
         Task::Sql(folder, text, is_change) => world::sql(&folder, &text, is_change)
+            .map(|text| println!("{text}"))
+            .map_err(Error::Failed),
+        Task::Simulated(most) => simulate::report(Path::new("."), most)
             .map(|text| println!("{text}"))
             .map_err(Error::Failed),
         Task::Simulate(options) => simulate::run(Path::new("."), &options)

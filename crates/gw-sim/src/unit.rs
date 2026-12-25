@@ -46,6 +46,15 @@ pub(crate) struct Unit {
     /// Until then a foe attacks, and does not think about skills other than healing.
     pub attacks_until: Duration,
     pub hurt_at: Option<Duration>,
+    /// Until then it lies on the ground.
+    pub down_until: Duration,
+    /// Points of the last hit it took, and energy of the last skill it used.
+    pub last_hit: f32,
+    pub last_kept_off: f32,
+    /// Whether its last attack was a critical hit.
+    pub last_critical: bool,
+    pub last_cost: u32,
+    pub last_used: Option<usize>,
     /// When it last got energy from somebody who died.
     pub reaped: Vec<Duration>,
     /// When its health reached 0. The game calls it dead a moment later.
@@ -193,6 +202,12 @@ impl Unit {
             next_hit: Duration::ZERO,
             attacks_until: Duration::ZERO,
             hurt_at: None,
+            down_until: Duration::ZERO,
+            last_hit: 0.0,
+            last_kept_off: 0.0,
+            last_critical: false,
+            last_cost: 0,
+            last_used: None,
             reaped: Vec::new(),
             fell_at: None,
             effects: Vec::new(),
@@ -436,8 +451,18 @@ impl Unit {
 
     /// It has hit or was hit.
     pub fn gain_adrenaline(&mut self) {
+        self.gain_strikes(1.0);
+    }
+
+    /// A strike of adrenaline is 25 points.
+    pub fn gain_strikes(&mut self, strikes: f32) {
+        let more = strikes * 25.0 * self.part_of_adrenaline();
         for slot in &mut self.skills {
-            slot.adrenaline = slot.skill.data.adrenaline.min(slot.adrenaline + 25);
+            slot.adrenaline = slot
+                .skill
+                .data
+                .adrenaline
+                .min(slot.adrenaline + more as u32);
         }
     }
 

@@ -10,7 +10,8 @@ use gw_record::world::{GivenByUpgrade, Upgrade};
 use gw_sim::SimSkill;
 use gw_sim::fight::{DamageKind, Fighter, LessDamage, MoreArmor, SkillKind, WeaponUpgrades, While};
 
-use super::effects::{condition, damage_kind};
+use super::effects::damage_kind;
+use super::words::condition;
 
 /// The numbers of the game for pieces of armor, and what the database calls that part of the body.
 // Constants of item types in the original: TYPE_CHEST_ARMOR and so on

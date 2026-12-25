@@ -112,6 +112,11 @@ pub enum While {
     /// Less than so many percent of its health are left.
     HealthBelow(u32),
     HealthAbove(u32),
+    Moving,
+    Standing,
+    Overcast,
+    /// It has no stance, weapon spell and so on.
+    Without(SkillKind),
 }
 
 /// `Physical` is blunt, piercing or slashing.
@@ -377,6 +382,9 @@ pub enum SkillKind {
     Preparation,
     /// Or an echo or a chant.
     Shout,
+    Trap,
+    Well,
+    Ward,
 }
 
 impl SkillKind {
@@ -384,10 +392,39 @@ impl SkillKind {
     pub fn is_spell(self) -> bool {
         matches!(
             self,
-            Self::Spell | Self::Hex | Self::Enchantment | Self::Weapon
+            Self::Spell | Self::Hex | Self::Enchantment | Self::Weapon | Self::Well | Self::Ward
         )
     }
 }
+
+/// Some of the skills of somebody.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Which {
+    All,
+    Spells,
+    Kind(SkillKind),
+    NotKind(SkillKind),
+    /// Of this attribute.
+    Of(&'static str),
+    /// Of this attribute, and a spell.
+    SpellsOf(&'static str),
+    /// Of the elements of elementalists, whichever.
+    Elemental,
+    ElementalSpells,
+    Elite,
+    /// The one that does this, or that has left it.
+    This,
+    AllButThis,
+    /// The one that this skill has interrupted.
+    Interrupted,
+    /// The one that somebody has used last.
+    LastUsed,
+    OfProfession(gw_core::Profession),
+    NotOfProfession(gw_core::Profession),
+}
+
+/// The attributes with the elements of elementalists.
+pub(crate) const ELEMENTS: [&str; 4] = ["Air Magic", "Earth Magic", "Fire Magic", "Water Magic"];
 
 /// Whom a skill can be used on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -395,7 +432,15 @@ pub enum Aim {
     Own,
     Foe,
     Ally,
+    /// An ally, but not oneself.
+    OtherAlly,
     DeadAlly,
+}
+
+impl Aim {
+    pub(crate) fn is_ally(self) -> bool {
+        matches!(self, Self::Ally | Self::OtherAlly)
+    }
 }
 
 /// One thing that a skill does. They happen in their order, all to those that are there at that moment.
@@ -406,6 +451,68 @@ pub struct Deed {
     pub only_if: OnlyIf,
     /// Only for those who are one of these when the skill arrives. What whoever does it gets goes by the target instead.
     pub against: Vec<Against>,
+    /// It is done with this many times its points.
+    pub count: Option<Count>,
+}
+
+/// So many points for each of something, but not more than `most`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Count {
+    pub each: Each,
+    pub of: Per,
+    pub most: Option<u32>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Each {
+    Points(u32),
+    /// A part of a point.
+    Percent(u32),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Per {
+    /// Point of energy that this skill has taken so far.
+    EnergyLost,
+    /// Hex, enchantment or condition that this skill has removed so far.
+    Removed,
+    /// Of the target.
+    HexOn,
+    EnchantmentOn,
+    ConditionOn,
+    AdrenalineSkillOn,
+    /// Of whoever does it.
+    OwnEnchantment,
+    OwnCondition,
+    SpiritNear,
+    /// In earshot.
+    AllyNear,
+    FoeAround(u32),
+    DeadAlly,
+    /// Point of damage that made this happen.
+    Damage,
+    /// Point of damage that something has kept off just before.
+    DamageKeptOff,
+    /// Point of energy that the skill costs which made this happen.
+    Cost,
+}
+
+impl Does {
+    /// The same with so many points instead of its own.
+    pub(crate) fn with_points(&self, points: u32) -> Self {
+        match self {
+            Self::Damage(_, kind) => Self::Damage(points, *kind),
+            Self::StealHealth(_) => Self::StealHealth(points),
+            Self::LoseHealth(_) => Self::LoseHealth(points),
+            Self::Heal(_) => Self::Heal(points),
+            Self::GainEnergy(_) => Self::GainEnergy(points),
+            Self::LoseEnergy(_) => Self::LoseEnergy(points),
+            Self::GainAdrenaline(_) => Self::GainAdrenaline(points),
+            Self::StrikeHarder(_) => Self::StrikeHarder(points),
+            Self::RemoveCondition(_, only) => Self::RemoveCondition(points, *only),
+            other => other.clone(),
+        }
+    }
 }
 
 impl Deed {
@@ -415,7 +522,13 @@ impl Deed {
             to,
             only_if: OnlyIf::Always,
             against: Vec::new(),
+            count: None,
         }
+    }
+
+    pub fn for_each(mut self, each: Each, of: Per, most: Option<u32>) -> Self {
+        self.count = Some(Count { each, of, most });
+        self
     }
 
     pub fn only_if(mut self, only_if: OnlyIf) -> Self {
@@ -430,7 +543,7 @@ impl Deed {
 }
 
 /// What somebody has to be or do.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Against {
     Casting,
     Attacking,
@@ -447,6 +560,17 @@ pub enum Against {
     /// Than whoever does it.
     MoreHealth,
     LessHealth,
+    KnockedDown,
+    Standing,
+    /// Fights with weapons.
+    Mastery,
+    /// One of these creatures, by the name the wiki has for them.
+    Creature(&'static str),
+    Has(SkillKind),
+    /// Somebody of the other side is this close.
+    NearEnemy(f32),
+    /// Nobody else of its own side is this close.
+    Alone(f32),
 }
 
 #[derive(Clone, Debug)]
@@ -471,8 +595,44 @@ pub enum Does {
     RemoveHex,
     RemoveEnchantment,
     RemoveConditions,
-    /// More damage of the attack that this skill is.
+    /// So many conditions, only of this kind if there is one.
+    RemoveCondition(u32, Option<Condition>),
+    /// So many conditions go from whoever does it to the target.
+    GiveConditions(u32),
+    /// And the other way.
+    TakeConditions(u32),
+    /// So many stances, preparations, enchantments and so on.
+    RemoveKind(SkillKind, u32),
+    KnockDown(Duration),
+    GainAdrenaline(u32),
+    LoseAdrenaline(u32),
+    /// These cannot be used for a time. It counts from when they would have been ready.
+    Disable(Which, Duration),
+    /// Takes this percent off the time until these are ready again.
+    Recharge(Which, u32),
+    /// Goes to where the target is, at once.
+    StepToTarget,
+    /// Everybody of these who is this close, for this time, gets what stays, and loses it on the way out. For [`To::Own`] it is
+    /// around whoever does it, and otherwise around the target or the corpse that the skill needs.
+    Place(Zone),
+    /// The first foe who comes close sets it off.
+    Lay(Vec<Deed>),
+    /// All of these are for the attack that this skill is: more damage,
     StrikeHarder(u32),
+    /// percent more or less of it,
+    StrikePercent(i32),
+    /// percent of the armor that does not count, also for damage of a spell,
+    Pierce(u32),
+    /// nobody can block it,
+    Unblockable,
+    /// always a critical hit,
+    Critical,
+    /// two hits instead of one,
+    Twice,
+    /// everybody this close to whoever strikes is hit too,
+    StrikeAll(f32),
+    /// and another kind of damage.
+    StrikeAs(DamageKind),
     /// Something that stays.
     Leaves(Stay),
     /// This happens at the same place, later.
@@ -509,6 +669,20 @@ pub enum To {
     Spirits(f32),
     /// The own side's spirit that is nearest to whoever does it.
     NearestSpirit,
+    /// Those on the other side who are this close to whoever does it, and at most so many.
+    FoesNear {
+        range: f32,
+        most: Option<usize>,
+    },
+    /// All own minions this close.
+    Minions(f32),
+    /// Whoever has the thing on that made this happen.
+    Holder,
+    /// Those on the other side of whoever has made the thing who are this close to the one that has it on.
+    FoesAroundHolder {
+        range: f32,
+        with_holder: bool,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -531,6 +705,16 @@ pub enum OnlyIf {
     MoreEnergy,
     Enchanted,
     NotEnchanted,
+    /// This attack was blocked.
+    Blocked,
+    /// It was blocked, or it missed.
+    Fails,
+    /// Something is so with whoever does it.
+    Own(While),
+    /// Whoever does it has more health than the target.
+    MoreHealth,
+    /// This attack was a critical hit.
+    Critical,
 }
 
 /// A hex, an enchantment, a condition or anything else that stays for a time.
@@ -542,6 +726,29 @@ pub struct Stay {
     pub(crate) on: Vec<(When, Deed)>,
     /// Gone after something was done so often because of it.
     pub(crate) times: Option<u32>,
+    /// What counts for `times`, and otherwise hits that do something.
+    pub(crate) counts: Option<When>,
+    /// These it gives only while something is so with whoever has it on.
+    pub(crate) gives_while: Vec<(While, Gives)>,
+    /// Pips of energy that whoever has made it pays as long as it stays.
+    pub(crate) upkeep: u32,
+}
+
+/// A place where something stays on all that are in it.
+#[derive(Clone, Debug)]
+pub struct Zone {
+    pub range: f32,
+    pub lasts: Duration,
+    pub is_for: ZoneFor,
+    pub stay: Stay,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ZoneFor {
+    Allies,
+    Foes,
+    /// But no spirits.
+    All,
 }
 
 impl Stay {
@@ -558,7 +765,26 @@ impl Stay {
             gives: Vec::new(),
             on: Vec::new(),
             times: None,
+            counts: None,
+            gives_while: Vec::new(),
+            upkeep: 0,
         }
+    }
+
+    pub fn gives_while(mut self, when: While, gives: Gives) -> Self {
+        self.gives_while.push((when, gives));
+        self
+    }
+
+    /// Gone after this has happened so often.
+    pub fn counted(mut self, times: u32, when: When) -> Self {
+        (self.times, self.counts) = (Some(times), Some(when));
+        self
+    }
+
+    pub fn upkeep(mut self, pips: u32) -> Self {
+        self.upkeep = pips;
+        self
     }
 
     pub fn condition(condition: Condition, lasts: Duration) -> Self {
@@ -615,6 +841,67 @@ pub enum Gives {
     EasyRituals,
     /// Its next spell on somebody of the other side fails.
     SpellFails,
+    /// And its next one on its own side.
+    SpellOnAllyFails,
+    EnergyPips(f32),
+    /// Of the most health.
+    Health(i32),
+    FasterMove(u32),
+    FasterAttack(u32),
+    /// Percent of the time.
+    FasterCast(Which, u32),
+    SlowerCast(Which, u32),
+    FasterRecharge(Which, u32),
+    SlowerRecharge(Which, u32),
+    /// Points of energy. Below 0 it costs more.
+    Cheaper(Which, i32),
+    CheaperPercent(Which, i32),
+    /// Its skills of this attribute do what they do at higher ranks, see [`crate::SimSkill::with_more_ranks`].
+    Ranks(&'static str),
+    ArmorAgainst(DamageKind, i32),
+    ArmorAgainstElements(i32),
+    Immune(Immune),
+    /// Points less from each hit.
+    LessPoints(u32),
+    /// No hit takes more than this percent of its health.
+    Limit(u32),
+    /// Percent more damage that it takes.
+    MoreDamage(u32),
+    LessDamageOf(DamageKind, u32),
+    /// Heals so much of the next hit instead, and at most this.
+    TurnsToHealth(u32),
+    /// Chance in percent that its attacks miss.
+    Miss(u32),
+    Unblockable,
+    Pierce(u32),
+    Critical(u32),
+    /// Percent more damage of its attacks, below 0 for less.
+    StrikePercent(i32),
+    /// Percent more damage of everything it does.
+    DealsPercent(i32),
+    StrikeAs(DamageKind),
+    /// Percent more adrenaline.
+    MoreAdrenaline(i32),
+    /// Percent more healing that it gets, below 0 for less.
+    MoreHealing(i32),
+    /// Percent that conditions, hexes or enchantments that come now stay longer, below 0 for shorter.
+    ConditionsLonger(i32),
+    HexesLonger(i32),
+    EnchantmentsLonger(i32),
+}
+
+/// What cannot happen to somebody.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Immune {
+    KnockDown,
+    Interrupt,
+    Condition(Condition),
+    Conditions,
+    Hexes,
+    Critical,
+    Damage,
+    /// Spells of the other side do nothing to it.
+    Spells,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -633,6 +920,23 @@ pub enum When {
     /// Its spell failed because of this.
     SpellFailed,
     Ends,
+    /// It uses one of these, also if it does nothing.
+    Uses(Which),
+    Blocks,
+    /// Its attack missed or was blocked.
+    Fails,
+    /// Its attack skill hits.
+    HitsWithSkill,
+    HitsCritically,
+    Dies,
+    Kills,
+    /// Something takes health from it.
+    Hurt,
+    HurtBy(DamageKind),
+    HitByAttack,
+    KnockedDown,
+    GetsCondition,
+    LosesEnchantment,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -646,6 +950,7 @@ pub enum Condition {
     DeepWound,
     Poison,
     Weakness,
+    Disease,
 }
 
 impl Condition {
@@ -653,7 +958,8 @@ impl Condition {
         // https://wiki.guildwars.com/wiki/Health_degeneration
         match self {
             Self::Bleeding => -3.0,
-            Self::Poison => -4.0,
+            // https://wiki.guildwars.com/wiki/Disease
+            Self::Poison | Self::Disease => -4.0,
             Self::Burning => -7.0,
             _ => 0.0,
         }
@@ -670,6 +976,8 @@ pub struct Spirit {
     pub(crate) attacks: Vec<Does>,
     pub(crate) heals_master: u32,
     pub(crate) guards: Option<Guard>,
+    pub(crate) zones: Vec<(ZoneFor, Stay)>,
+    pub(crate) when_dies: Vec<Deed>,
 }
 
 impl Spirit {
@@ -682,7 +990,26 @@ impl Spirit {
             attacks: Vec::new(),
             heals_master: 0,
             guards: None,
+            zones: Vec::new(),
+            when_dies: Vec::new(),
         }
+    }
+
+    /// Everybody of these in its range has this on.
+    pub fn zone(mut self, is_for: ZoneFor, stay: Stay) -> Self {
+        match self.zones.iter_mut().find(|(it, _)| *it == is_for) {
+            Some((_, known)) => {
+                known.gives.extend(stay.gives);
+                known.on.extend(stay.on);
+            }
+            None => self.zones.push((is_for, stay)),
+        }
+        self
+    }
+
+    pub fn when_dies(mut self, deed: Deed) -> Self {
+        self.when_dies.push(deed);
+        self
     }
 
     /// Its number in the game.
@@ -726,7 +1053,10 @@ impl Spirit {
 
     /// Attacks, or protects somebody.
     pub fn does_something(&self) -> bool {
-        !self.attacks.is_empty() || self.guards.is_some()
+        !self.attacks.is_empty()
+            || self.guards.is_some()
+            || !self.zones.is_empty()
+            || !self.when_dies.is_empty()
     }
 
     // Worked out from three kinds in recordings: 492 at level 15 with Spawning Power 16, 459 at 14 with 16, 395 at 13 with 13
@@ -793,11 +1123,28 @@ pub(crate) struct Staying {
     pub stay: Stay,
 }
 
+/// A trap, well or ward that lies somewhere.
+#[derive(Clone, Debug)]
+pub(crate) struct Laid {
+    pub until: Duration,
+    pub place: Position,
+    pub by: gw_core::AgentId,
+    pub cause: (gw_core::SkillId, SkillKind),
+    pub what: LaidWhat,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) enum LaidWhat {
+    Trap(Vec<Deed>),
+    Zone(Zone),
+}
+
 /// A deed that happens later at a place.
 #[derive(Clone, Debug)]
 pub(crate) struct Pending {
     pub at: Duration,
     pub place: Position,
+    pub target: Option<gw_core::AgentId>,
     pub by: gw_core::AgentId,
     pub cause: (gw_core::SkillId, SkillKind),
     pub deeds: Vec<Deed>,
