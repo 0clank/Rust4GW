@@ -5,6 +5,7 @@ import "./style.css";
 import { inMap, isIn, type Area } from "./continent";
 import { planesAt } from "./ground";
 import { areaAt } from "./picture";
+import { AMBUSHES, ambushLayers, ambushOf } from "./ambush";
 import { COLORS, LAYERS, areaName, groupName, View, type Layer, type Place } from "./view";
 import { kinds, lookOf, marksOf, QUESTS, questLayers } from "./kinds";
 import { questsOf, type Told } from "./quests";
@@ -176,6 +177,8 @@ function listLayers(map: GameMap) {
     ["doors", "Doors", map.doors.length, "door"],
     ["foesHard", "Foes in hard mode", foes(true), "foe"],
     ["foesNormal", "Foes in normal mode", foes(false), "foe"],
+    ...ambushLayers.map((layer): [Layer, string, number, string] =>
+      [layer, AMBUSHES[layer].name, map.groups.filter((g) => g.foes.some((foe) => ambushOf(foe) === layer)).length, "ambush"]),
     ["patrols", "Patrols", map.groups.filter((g) => g.patrol.length > 1).length, "patrol"],
     ["bosses", "Bosses with an elite skill", map.bosses.length, "boss"],
     ["shrines", "Resurrection shrines", map.shrines.length, "shrine"],
@@ -251,7 +254,7 @@ function listLayers(map: GameMap) {
       return row(layer, name, String(quests.get(layer)), badge);
     })]),
     ...group("Map", [...used.map(([layer]) => layer), "names"], [
-      ...used.map(([layer, name, count, sign, written]) => row(layer, name, written ?? String(count), element("i", "", `sign ${sign}`))),
+      ...used.map(([layer, name, count, sign, written]) => row(layer, name, written ?? String(count), element("i", AMBUSHES[layer as keyof typeof AMBUSHES]?.sign ?? "", `sign ${sign}`))),
       row("names", "Names", "", element("i", "Aa", "sign names-sign")),
     ]),
   );
@@ -259,7 +262,8 @@ function listLayers(map: GameMap) {
 }
 
 /** How a foe came that was not there from the beginning. */
-function late({ x, y, player }: Foe): string {
+function late({ x, y, player, wave }: Foe): string {
+  if (wave > 0) return "Comes when others of its group are dead";
   if (!player) return "Only appeared when you were near";
   const away = Math.round(Math.hypot(player.x - x, player.y - y));
   return `Only appeared when you stood at ${player.x}, ${player.y}, ${away} away`;
@@ -377,7 +381,7 @@ function factsOf(place: Place): [string, string][] {
         ["Level", `${f.level}${f.profession ? ` ${f.profession}` : ""}${f.boss ? ", boss" : ""}, ${mode(f.group)}`],
         ["Group", String(f.group.number)],
         ...(f.guessed ? [["Name", "A guess from the wiki, until a recording has it"] as [string, string]] : []),
-        ...(f.appeared ? [["Spawn", late(f)] as [string, string]] : []),
+        ...(f.appeared || f.wave > 0 ? [["Spawn", late(f)] as [string, string]] : []),
         ...(f.walking ? [["Moving", "Was walking when first seen"] as [string, string]] : []),
       ];
     }
@@ -390,9 +394,11 @@ function factsOf(place: Place): [string, string][] {
         ...(sizes.length > 0 ? [["Foes", sizes.join(", ")] as [string, string]] : []),
         ...g.kinds.map((k): [string, string] => [k.name, `level ${k.level}, ${Number(k.average.toFixed(1))} on average`]),
         ["Place", `varies by about ${Math.round(g.varies)}`],
-        ...(g.foes.some((f) => f.appeared)
-          ? [["Spawn", `${g.foes.filter((f) => f.appeared).length} of ${g.foes.length} only appeared when you were near`] as [string, string]]
-          : []),
+        ...ambushLayers.flatMap((layer): [string, string][] => {
+          const count = g.foes.filter((f) => ambushOf(f) === layer).length;
+          const how = layer === "waves" ? "come when others of the group are dead" : "only appeared when you were near";
+          return count > 0 ? [[AMBUSHES[layer].name, `${count} of ${g.foes.length} ${how}`]] : [];
+        }),
       ];
     }
     case "boss": {
