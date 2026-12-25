@@ -120,6 +120,27 @@ impl Reader<'_> {
             }
             return Some(());
         }
+        let how = match only_if {
+            Some("ends prematurely") => Some(When::EndsEarly),
+            Some("not ended early") => Some(When::RunsOut),
+            _ => None,
+        };
+        if let Some(how) = how.filter(|_| effect.on.as_deref() == Some("end")) {
+            let deed = Deed::new(self.more_does(effect)?, To::Holder);
+            let lasts = self.stays_for(effect)?;
+            let stay = self.stay(To::Target, lasts);
+            *stay = stay.clone().on(how, deed);
+            return Some(());
+        }
+        if what == "heal" && effect.on.as_deref() == Some("next fatal damage, which is negated") {
+            let (points, lasts) = (self.points(effect)?, self.stays_for(effect)?);
+            let stay = self.stay(To::Target, lasts);
+            *stay = stay.clone().gives(Gives::Survives(points));
+            return Some(());
+        }
+        if what == "recharge_skills" && effect.of.as_deref() == Some(self.skill.name.as_str()) {
+            return self.do_when(effect, Does::Recharge(Which::This, 100));
+        }
         if effect.text.as_deref() == Some(SPREADS_CONDITIONS) {
             let does = Does::SpreadConditions(range_of(effect.area.as_deref()?)?);
             self.deeds.push(Deed::new(does, To::Target));
@@ -619,8 +640,15 @@ impl Reader<'_> {
                     | When::HitByAttack
                     | When::Blocks
                     | When::Kills
+                    | When::KeepsOffHex
+                    | When::UsesOnFoe(_)
+                    | When::UsesOnAlly(_)
             )
         });
+        // Whatever it does, it is for the one that the skill was used on
+        let is_for_target = whens
+            .iter()
+            .any(|when| matches!(when, When::UsesOnFoe(_) | When::UsesOnAlly(_)));
         match to {
             To::FoesAround { .. } if is_hex && is_own_doing => (to, To::Holder),
             // Around the one that is hit
@@ -644,6 +672,7 @@ impl Reader<'_> {
             To::Party(range) => (To::Party(range), To::Holder),
             To::Target => {
                 let is_for_other = effect.to.as_deref() == Some("attacker")
+                    || is_for_target
                     || is_between_two && !is_hex && is_harmful(does);
                 (user, if is_for_other { To::Target } else { To::Holder })
             }
@@ -900,6 +929,7 @@ impl Reader<'_> {
             "you lose all enchantments" => Does::RemoveKind(SkillKind::Enchantment, u32::MAX),
             "all your preparations are removed" => Does::RemoveKind(SkillKind::Preparation, 1),
             "you lose half your current Health" | "lose half your health" => Does::LosePart(50),
+            "lose 1 energy each time" => Does::LoseEnergy(1),
             "lose health" => Does::LoseHealth(points?),
             "lose energy" => Does::LoseEnergy(points?),
             _ => return None,

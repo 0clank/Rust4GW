@@ -591,7 +591,8 @@ impl World {
         if fails || !self.units[index].is_up() {
             return;
         }
-        self.after_skill(index, &used);
+        let target = self.find(cast.target);
+        self.after_skill(index, &used, target);
         if let Some(time) = used.lasts {
             self.affect(index, skill, time);
         }

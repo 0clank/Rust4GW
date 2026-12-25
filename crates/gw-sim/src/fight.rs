@@ -883,6 +883,8 @@ pub enum Gives {
     Ranks(&'static str),
     /// Percent more healing by its skills of this attribute.
     HealsMore(&'static str, i32),
+    /// The next hit that would kill does nothing, and heals this much instead.
+    Survives(u32),
     /// It can use none of these.
     Cannot(Which),
     NoAttacks,
@@ -966,6 +968,16 @@ pub enum When {
     GetsCondition,
     LosesEnchantment,
     GetsHexOrEnchantment,
+    /// It is immune to a hex that somebody has just used on it.
+    KeepsOffHex,
+    /// It uses such a skill on somebody of the other side,
+    UsesOnFoe(Which),
+    /// or of its own, itself too.
+    UsesOnAlly(Which),
+    /// What waits is taken away or used up before its time is over,
+    EndsEarly,
+    /// or stays until then.
+    RunsOut,
     /// It has less than half of its health now, and had more before.
     BelowHalf,
 }

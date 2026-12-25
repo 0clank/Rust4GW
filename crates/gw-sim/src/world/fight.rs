@@ -561,6 +561,9 @@ impl World {
                 self.wear_out(spirit, less as u32);
             }
         }
+        if points >= self.units[target].health && self.survives(target) {
+            return;
+        }
         self.log_hurt(target, by, points);
         let (now, id) = (self.now, self.units[by].id());
         let unit = &mut self.units[target];
@@ -588,6 +591,24 @@ impl World {
                 self.react(target, by, When::HurtBy(kind));
             }
         }
+    }
+
+    /// Whether something keeps it alive now. That works once, and heals.
+    fn survives(&mut self, target: usize) -> bool {
+        let heals = |it: &Staying| {
+            it.stay.gives.iter().find_map(|gives| match gives {
+                Gives::Survives(points) => Some(*points),
+                _ => None,
+            })
+        };
+        let staying = &mut self.units[target].staying;
+        let Some(place) = staying.iter().position(|it| heals(it).is_some()) else {
+            return false;
+        };
+        let points = heals(&staying.remove(place)).unwrap_or(0);
+        self.units[target].show_staying();
+        self.heal(target, points as f32);
+        true
     }
 
     /// The next hit heals instead, up to a limit. Returns what is left of the hit.
@@ -755,7 +776,7 @@ impl World {
         let used_up = |it: &mut Staying| it.until <= now && it.times == Some(0);
         let gone: Vec<_> = self.units[index].staying.extract_if(.., used_up).collect();
         for staying in gone {
-            self.end_of(index, &staying);
+            self.end_of(index, &staying, true);
         }
     }
 
@@ -1560,7 +1581,7 @@ impl World {
             return false;
         };
         self.units[index].show_staying();
-        self.end_of(index, &removed);
+        self.end_of(index, &removed, true);
         if kind == SkillKind::Enchantment {
             self.react(index, index, When::LosesEnchantment);
         }
@@ -1568,11 +1589,16 @@ impl World {
     }
 
     /// Something is gone from `index`, and does what it does then.
-    fn end_of(&mut self, index: usize, staying: &Staying) {
+    fn end_of(&mut self, index: usize, staying: &Staying, is_early: bool) {
         if !self.units[index].is_up() || self.depth >= DEEPEST {
             return;
         }
-        let deeds = staying.stay.on.iter().filter(|(on, _)| *on == When::Ends);
+        let how = match is_early {
+            true => When::EndsEarly,
+            false => When::RunsOut,
+        };
+        let deeds = staying.stay.on.iter();
+        let deeds = deeds.filter(|(on, _)| *on == When::Ends || *on == how);
         let deeds: Vec<_> = deeds.map(|(_, deed)| deed.clone()).collect();
         if deeds.is_empty() {
             return;
@@ -1612,6 +1638,7 @@ impl World {
         };
         if is_kept_off {
             if kind == SkillKind::Hex {
+                self.react(target, by.index, When::KeepsOffHex);
                 self.count_down(target, When::LosesEnchantment);
             }
             return;
@@ -1810,10 +1837,20 @@ impl World {
     }
 
     /// What waits for a skill to be used.
-    pub(super) fn after_skill(&mut self, index: usize, skill: &SimSkill) {
+    pub(super) fn after_skill(&mut self, index: usize, skill: &SimSkill, target: Option<usize>) {
+        let is = |which| is_one_of(which, skill, gw_core::SkillId(0));
         self.react_if(index, index, |on| match on {
             When::UsesSkill => true,
-            When::Uses(which) => is_one_of(which, skill, gw_core::SkillId(0)),
+            When::Uses(which) => is(which),
+            _ => false,
+        });
+        let Some(target) = target.filter(|&it| self.units[it].is_up()) else {
+            return;
+        };
+        let is_at_foe = self.are_foes(index, target);
+        self.react_if(index, target, |on| match on {
+            When::UsesOnFoe(which) => is_at_foe && is(which),
+            When::UsesOnAlly(which) => skill.aim.is_ally() && !is_at_foe && is(which),
             _ => false,
         });
     }
@@ -2105,7 +2142,7 @@ impl World {
                 .extract_if(.., |it| it.until <= now)
                 .collect();
             for staying in ended {
-                self.end_of(index, &staying);
+                self.end_of(index, &staying, false);
             }
             self.units[index].show_staying();
         }

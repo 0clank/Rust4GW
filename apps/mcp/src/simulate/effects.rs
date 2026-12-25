@@ -1065,6 +1065,13 @@ mod tests {
                 .count(),
             1
         );
+        // Patient Spirit heals after 2 s, and not if it was taken away before
+        let patient = deeds_of("Patient Spirit", 12);
+        assert!(
+            patient.contains("(RunsOut, Deed { what: Heal("),
+            "{patient}"
+        );
+        assert!(deeds_of("Divine Intervention", 12).contains("Survives("));
         let epidemic = deeds_of("Epidemic", 12);
         assert!(
             epidemic.contains("SpreadConditions(166.0), to: Target"),

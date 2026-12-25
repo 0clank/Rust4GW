@@ -385,6 +385,21 @@ pub fn when(text: &str) -> Option<(Vec<When>, Option<u32>)> {
         "you lose a Dervish enchantment" => (vec![When::LosesEnchantment], None),
         "gains or loses a condition" => (vec![When::GetsCondition], None),
         "end" => (vec![When::Ends], None),
+        "hex ends early" => (vec![When::EndsEarly], None),
+        "a hex cast on you" => (vec![When::KeepsOffHex], None),
+        "your skill targets a foe" => (vec![When::UsesOnFoe(Which::All)], None),
+        "your spell targets a foe, within 15 seconds" => {
+            (vec![When::UsesOnFoe(Which::Spells)], None)
+        }
+        "your next Necromancer skill on a foe" => {
+            let which = Which::OfProfession(Profession::Necromancer);
+            (vec![When::UsesOnFoe(which)], Some(1))
+        }
+        "your skill on an ally" => (vec![When::UsesOnAlly(Which::All)], None),
+        "your Protection or Divine Favor spell on an ally" => {
+            let of = |attribute| When::UsesOnAlly(Which::SpellsOf(attribute));
+            (vec![of("Protection Prayers"), of("Divine Favor")], None)
+        }
         _ => {
             let skills = text.strip_prefix("use of ").or(text.strip_prefix("using "));
             let skills = skills.or(text.strip_prefix("you cast a "))?;
