@@ -494,6 +494,8 @@ pub enum Per {
     DeadAlly,
     /// Point of damage that made this happen.
     Damage,
+    /// Point of damage of the last hit of whoever has the thing on that made this happen.
+    DamageDealt,
     /// Point of damage that something has kept off just before.
     DamageKeptOff,
     /// Point of energy that the skill costs which made this happen.
@@ -654,8 +656,10 @@ pub enum Does {
     /// This happens at the same place, later.
     Later(Duration, Vec<Deed>),
     Summon(Spirit),
-    /// Takes the nearest corpse of a foe for it. Only the party can.
+    /// Takes the nearest corpse of a foe for it.
     Raise(Minion),
+    /// Another one appears where the one that this happens to is, without a corpse.
+    Spawn(Minion),
     /// Whoever does it: all own minions get the health.
     HealMinions(u32),
     /// All own spirits come here.
@@ -1117,6 +1121,9 @@ pub struct Minion {
     pub(crate) health: u32,
     pub(crate) reach: f32,
     pub(crate) most: usize,
+    pub(crate) count: usize,
+    pub(crate) is_only_one: bool,
+    pub(crate) stay: Option<Stay>,
 }
 
 impl Minion {
@@ -1128,6 +1135,9 @@ impl Minion {
             health,
             reach,
             most: 2,
+            count: 1,
+            is_only_one: false,
+            stay: None,
         }
     }
 
@@ -1140,6 +1150,24 @@ impl Minion {
     /// So many can be there at once. The oldest one dies for another one.
     pub fn most(mut self, count: usize) -> Self {
         self.most = count;
+        self
+    }
+
+    /// So many come from one corpse.
+    pub fn count(mut self, count: usize) -> Self {
+        self.count = count;
+        self
+    }
+
+    /// Its master can have only one like it.
+    pub fn only_one(mut self) -> Self {
+        self.is_only_one = true;
+        self
+    }
+
+    /// Something that it always has on, and that its master has made.
+    pub fn stays(mut self, stay: Stay) -> Self {
+        self.stay = Some(stay);
         self
     }
 }

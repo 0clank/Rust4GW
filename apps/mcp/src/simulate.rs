@@ -5,6 +5,7 @@ mod coverage;
 mod effects;
 mod events;
 mod gear;
+mod minions;
 mod more_effects;
 mod words;
 
@@ -286,7 +287,7 @@ impl Run {
                             let by = if is_of_party(*by) { by.0 } else { 0 };
                             *run.dealt.entry(by).or_default() += points;
                         }
-                        Who::SpiritOfFoe => {}
+                        Who::SpiritOfFoe | Who::MinionOfFoe => {}
                     }
                     match &mut fight {
                         Some((_, last)) if entry.at.saturating_sub(*last) <= CALM => {
