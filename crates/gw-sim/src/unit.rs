@@ -46,6 +46,10 @@ pub(crate) struct Unit {
     /// Until then a foe attacks, and does not think about skills other than healing.
     pub attacks_until: Duration,
     pub hurt_at: Option<Duration>,
+    /// When it last attacked, or began to use a skill on somebody of the other side.
+    pub fought_at: Option<Duration>,
+    /// Health that a deep wound has taken, and that comes back when it ends.
+    pub wound: f32,
     /// Until then it lies on the ground.
     pub down_until: Duration,
     /// Points of the last hit it took, and energy of the last skill it used.
@@ -85,6 +89,7 @@ pub(crate) struct Unit {
     pub leaves_corpse: bool,
     /// And so many more lie at the same place.
     pub more_corpses: u32,
+    pub is_fleshy: bool,
     /// An attack that has begun and not landed yet.
     pub swing: Option<Swing>,
     /// Whom a foe has chosen.
@@ -222,6 +227,8 @@ impl Unit {
             next_hit: Duration::ZERO,
             attacks_until: Duration::ZERO,
             hurt_at: None,
+            fought_at: None,
+            wound: 0.0,
             down_until: Duration::ZERO,
             last_hit: 0.0,
             last_dealt: 0.0,
@@ -246,6 +253,7 @@ impl Unit {
             minion: None,
             leaves_corpse: false,
             more_corpses: 0,
+            is_fleshy: true,
             swing: None,
             aim: None,
             way: None,
@@ -318,6 +326,8 @@ impl Unit {
             max_energy: energy,
             damage: foe.damage,
             reach: foe.reach,
+            leaves_corpse: foe.leaves_corpse,
+            is_fleshy: foe.leaves_corpse,
             ..Self::new(
                 agent,
                 Role::Foe {
@@ -530,7 +540,11 @@ impl Unit {
 
     /// A strike of adrenaline is 25 points.
     pub fn gain_strikes(&mut self, strikes: f32) {
-        let more = strikes * 25.0 * self.part_of_adrenaline();
+        self.gain_points(strikes * 25.0);
+    }
+
+    fn gain_points(&mut self, points: f32) {
+        let more = points * self.part_of_adrenaline();
         for slot in &mut self.skills {
             slot.adrenaline = slot
                 .skill
@@ -538,6 +552,13 @@ impl Unit {
                 .adrenaline
                 .min(slot.adrenaline + more as u32);
         }
+    }
+
+    /// It was hit, by the rules: a point for each percent of its health that it has lost.
+    // https://wiki.guildwars.com/wiki/Adrenaline
+    pub fn gain_from_wounds(&mut self, points: f32) {
+        let percent = (points * 100.0 / self.max_health.max(1) as f32).floor();
+        self.gain_points(percent.max(0.0));
     }
 
     /// First skill with such an effect that can be used now.

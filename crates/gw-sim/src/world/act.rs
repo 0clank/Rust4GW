@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use gw_core::{Agent, AgentId, FightMessage, Position, SkillId, Told, range};
 
+use super::choose::Only;
 use super::items::PICK_UP_RANGE;
 use super::{Happened, TALK_RANGE, THINK, TICK, World};
 use crate::fight::{Aim, SkillKind};
@@ -15,7 +16,7 @@ use crate::unit::{ATTACK_TIME, Cast, Doing, Role, Unit, Way};
 /// From no health to the dead bit.
 const FALL_TIME: Duration = ms(100);
 /// A foe that begins to fight brings those so close to it.
-const ALERTS: f32 = range::EARSHOT;
+const ALERTS: f32 = 500.0;
 /// Foes and heroes wait up to so long before they do something after a skill. In 957 cases of seven recordings the next skill of a foe
 /// began at once in 37%, about 0.25 s later in 43%, and up to 0.5 s later in 14%. That is 0.17 s on average. Heroes began theirs at
 /// once in 19 to 42% of about 7,800 cases in six recordings, and otherwise waited rather longer than foes.
@@ -43,6 +44,9 @@ const HERO_RANGE: f32 = range::WIDE_PLAYER_AGGRO;
 /// Heroes that guard the player stop fighting when it is further away, and follow it. In recordings of four maps they used a skill
 /// every 5 seconds up to here, and hardly any from further away.
 const GUARDED: f32 = 1_300.0;
+/// In a fight they come back to the player when they are further away and have no skill to use. In recordings of three maps they were
+/// within 270 to 490 of it for three quarters of the time.
+const STAYS_NEAR: f32 = 200.0;
 /// A minion without a foe stays this close to its master. Made up.
 const MINION_FOLLOWS: f32 = 200.0;
 
@@ -50,6 +54,7 @@ impl World {
     /// Heroes and foes decide what to do next.
     pub(super) fn think(&mut self) {
         self.wake_foes();
+        self.show_fight();
         self.call_pets();
         for index in 0..self.units.len() {
             let unit = &self.units[index];
@@ -59,6 +64,7 @@ impl World {
             match unit.role {
                 // A skill being used is not broken off
                 Role::Hero { flag } if unit.cast.is_none() => {
+                    self.drop_ashes(index);
                     let flag = flag.or(self.party_flag);
                     self.units[index].doing = self.hero_decision(index, flag);
                 }
@@ -77,6 +83,19 @@ impl World {
                 _ => {}
             }
             self.recover(index);
+        }
+    }
+
+    /// In a fight spirits are of another type than [`Agent::TYPES_SPIRIT`], also those that do not attack: the bot of the recordings
+    /// did not take them for spirits, and used Summon Spirits all the time. GWA2_ID.au3: ID_TYPEMAP_AGGROED_MINION
+    fn show_fight(&mut self) {
+        let is_fight = self.units.iter().any(Unit::is_awake_foe);
+        let shown = match is_fight {
+            true => Agent::TYPE_IDLE_MINION | Agent::TYPE_ATTACK_STANCE,
+            false => Agent::TYPES_SPIRIT[0],
+        };
+        for unit in self.units.iter_mut().filter(|it| it.spirit.is_some()) {
+            unit.agent.type_map = shown;
         }
     }
 
@@ -281,8 +300,16 @@ impl World {
             return self.units[index].doing;
         } else {
             let aim = self.target_of_hero(index, flag);
-            self.wished_skill(index, aim, false, |unit, range| {
-                flag.is_none_or(|flag| flag.distance_to(unit.agent.position) <= range)
+            let (place, strays) = match flag {
+                Some(flag) => (Some(flag), 0.0),
+                None if player.is_up() => (Some(player.agent.position), STAYS_NEAR),
+                None => (None, 0.0),
+            };
+            self.wished_skill(index, aim, Only::All, |unit, range| {
+                // Somebody who has to touch its target goes there
+                let goes = flag.is_none() && range < range::NEARBY;
+                goes || place
+                    .is_none_or(|place| place.distance_to(unit.agent.position) <= range + strays)
             })
         };
         skill.unwrap_or_else(|| self.simple_decision(index, flag))
@@ -321,6 +348,15 @@ impl World {
             let target = &self.units[target];
             if let Some(harm) = skill_for(target, |effect| matches!(effect, Effect::Damage(_))) {
                 return harm;
+            }
+            // Whoever fights hand to hand has to go to the foe
+            let is_astray = hero.fighter.is_some()
+                && hero.reach > range::NEARBY
+                && flag.is_none()
+                && player.is_up()
+                && hero.distance_to(player) > STAYS_NEAR;
+            if is_astray {
+                return Doing::Walk(player.agent.position);
             }
             if can_reach(target, hero.reach) {
                 return Doing::Attack(target.id());
@@ -410,7 +446,10 @@ impl World {
             return;
         }
         if let Some(cast) = unit.cast {
-            if cast.done_at <= now {
+            if self.has_lost_target(index, cast) {
+                self.units[index].stop_cast();
+                self.units[index].doing = Doing::Nothing;
+            } else if cast.done_at <= now {
                 self.finish_cast(index, cast);
             }
             return;
@@ -433,6 +472,7 @@ impl World {
                 };
                 let unit = &self.units[index];
                 let (reach, damage) = (unit.reach, unit.damage);
+                let reach = self.clear_range(index, target, reach);
                 let at = self.units[target].agent.position;
                 if self.walk(index, at, reach) && self.units[index].next_hit <= now {
                     if self.units[index].fighter.is_some() {
@@ -455,7 +495,11 @@ impl World {
                     self.units[index].doing = Doing::Nothing;
                     return;
                 };
-                let range = self.units[index].skills[slot].skill.range;
+                let skill = &self.units[index].skills[slot].skill;
+                let range = match skill.flies || skill.kind == SkillKind::Attack {
+                    true => self.clear_range(index, target, skill.range),
+                    false => skill.range,
+                };
                 if self.walk(index, self.units[target].agent.position, range) {
                     self.begin_cast(index, slot, id);
                 }
@@ -500,6 +544,31 @@ impl World {
         }
     }
 
+    /// How near somebody has to come before what flies from it can hit: nearer than usual if something is in the way.
+    // Of about 2,900 recorded attacks of foes on Panjiang Peninsula, 15 were stopped by the ground or a prop
+    fn clear_range(&self, index: usize, target: usize, range: f32) -> f32 {
+        let own = &self.units[index];
+        let is_close = own.distance_to(&self.units[target]) <= range;
+        let walks = own.fighter.is_some() && index != 0;
+        if walks && is_close && self.is_hidden(index, target) {
+            range::NEARBY / 2.0
+        } else {
+            range
+        }
+    }
+
+    /// Whether the foe that a skill is for has died, which stops the skill. In recordings 616 of 8,704 skills on foes ended like
+    /// that, and none of them had to recharge. https://wiki.guildwars.com/wiki/Cancel
+    fn has_lost_target(&self, index: usize, cast: Cast) -> bool {
+        let unit = &self.units[index];
+        let skill = unit.skills.get(cast.slot).map(|slot| &slot.skill);
+        unit.fighter.is_some()
+            && skill.is_some_and(|skill| skill.aim == Aim::Foe && !skill.deeds.is_empty())
+            && self
+                .find(cast.target)
+                .is_none_or(|it| !self.units[it].is_up())
+    }
+
     pub(super) fn begin_cast(&mut self, index: usize, slot: usize, target: AgentId) {
         let halves = self.units[index].skills[slot].skill.halves.0;
         let is_half = self.happens(halves);
@@ -511,8 +580,10 @@ impl World {
         let skill = &used.data;
         let time = if skill.activation.is_zero() && skill.weapon != 0 {
             unit.attack_time()
+        } else if is_half {
+            unit.half_activation_of(used)
         } else {
-            unit.activation_of(used) / if is_half { 2 } else { 1 }
+            unit.activation_of(used)
         };
         let cast = Cast {
             slot,
@@ -524,10 +595,25 @@ impl World {
         (unit.last_cost, unit.last_used) = (cost, Some(slot));
         unit.overcast += unit.overcast_of(slot) as f32;
         unit.skills[slot].adrenaline = 0;
+        if unit.fighter.is_some() && unit.skills[slot].skill.data.adrenaline > 0 {
+            // The others lose a strike: https://wiki.guildwars.com/wiki/Adrenaline
+            for other in &mut unit.skills {
+                other.adrenaline = other.adrenaline.saturating_sub(25);
+            }
+        }
+        if unit.skills[slot].skill.aim == Aim::Foe {
+            unit.fought_at = Some(self.now);
+        }
         unit.agent.skill = Some(id);
         unit.agent.model_state = Agent::STATES_CASTING[0];
         unit.cast = Some(cast);
         let exposed = unit.skills[slot].skill.exposed;
+        let by = unit.id();
+        self.happened(Happened::SkillBegun {
+            by,
+            skill: id,
+            target,
+        });
         if exposed != 0 {
             self.expose(index, id, exposed, time);
         }
@@ -965,10 +1051,14 @@ impl World {
                 _ => Vec::new(),
             };
             let at = unit.agent.position;
+            let unit_is_boss = matches!(&unit.role, Role::Foe { kind, .. } if kind.boss);
             // SoO.au3: PickUpTorch "again in case of death"
             let bundle = unit.bundle.take();
             if bundle.is_some() {
                 unit.agent.weapon_type = 1;
+            }
+            if unit_is_boss {
+                self.rejoice();
             }
             self.worsen_morale(index);
             self.end_maintained(|by, buff| by == id || buff.target == id);

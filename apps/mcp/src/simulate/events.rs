@@ -62,6 +62,13 @@ pub fn write(path: &Path, lines: &Lines, log: &[Entry]) -> Answer<()> {
     let mut all = lines.lock().map_err(|error| error.to_string())?.clone();
     all.extend(log.iter().filter_map(|entry| {
         let line = match &entry.what {
+            Happened::SkillBegun { by, skill, target } => format!(
+                r#""is":"begins","by":{},"skill":{},"name":{:?},"target":{}"#,
+                by.0,
+                skill.0,
+                skill_name(*skill),
+                target.0
+            ),
             Happened::SkillUsed { by, skill, target } => format!(
                 r#""is":"skill","by":{},"skill":{},"name":{:?},"target":{}"#,
                 by.0,
@@ -70,9 +77,13 @@ pub fn write(path: &Path, lines: &Lines, log: &[Entry]) -> Answer<()> {
                 target.0
             ),
             Happened::Hurt {
-                target, by, points, ..
+                target,
+                by,
+                points,
+                dealt,
+                ..
             } => format!(
-                r#""is":"hurt","target":{},"by":{},"points":{points:.1}"#,
+                r#""is":"hurt","target":{},"by":{},"points":{points:.1},"dealt":{dealt:.1}"#,
                 target.0, by.0
             ),
             Happened::Attacks { by, target } => format!(

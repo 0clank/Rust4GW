@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use gw_core::{Agent, AgentId, FightMessage, Position, Told, range};
 
+use super::items::BEST_MORALE;
 use super::{Happened, THINK, World};
 use crate::fight::{
     Against, Condition, DamageKind, Deed, Does, ELEMENTS, Each, Fighter, Gives, Guard, Immune,
@@ -41,6 +42,16 @@ const TRAP_LASTS: Duration = Duration::from_secs(90);
 const BESIDE: f32 = 40.0;
 /// What happens can make something else happen, such as damage for damage, but not forever.
 const DEEPEST: u32 = 4;
+/// Without fighting for so long, all adrenaline is gone. https://wiki.guildwars.com/wiki/Adrenaline
+/// So many times as often attacks are critical on these: https://wiki.guildwars.com/wiki/Critical_hit has no number, and only says
+/// that they are vulnerable. Recorded attacks of foes were critical in 32% on spirits, 22% on minions and 13% on the party.
+const CRITICALS_ON_SPIRITS: f32 = 2.5;
+const CRITICALS_ON_MINIONS: f32 = 1.7;
+const LOSES_ADRENALINE: Duration = ms(25_000);
+/// So many of the party have to be hurt before a hero drops ashes that heal.
+const DROPS_FOR: usize = 3;
+/// Boss morale. https://wiki.guildwars.com/wiki/Morale_Boost
+const MORALE_OF_BOSS: i32 = 2;
 
 /// What a skill has done so far while it does its deeds.
 #[derive(Default)]
@@ -113,6 +124,11 @@ struct By {
 /// Of any level and against everything. Worked out from eight spells of foes in recordings of four maps, each of which did the same
 /// damage to each spirit of level 14 and 15.
 const ARMOR_OF_SPIRITS: i32 = 100;
+/// Foes and heroes begin nothing for so long after a skill of theirs was interrupted. In recordings of seven maps 850 foes began the
+/// next skill after 0.5 s at the earliest, and half of them within 1.5 s.
+const AFTER_INTERRUPT: Duration = ms(600);
+/// Of the party, and of foes in hard mode: https://wiki.guildwars.com/wiki/Spirit. The four arrows of everybody bring it back.
+const ENERGY_OF_SPIRITS: (u32, u32) = (31, 41);
 
 impl World {
     /// Whether the two would fight each other.
@@ -144,6 +160,7 @@ impl World {
 
     /// With the weapon or a skill.
     pub(super) fn begins_attack(&mut self, index: usize) {
+        self.units[index].fought_at = Some(self.now);
         let unit = &self.units[index];
         let (by, target) = (unit.id(), unit.swing.map(|it| it.target));
         let target = target.or(unit.cast.map(|cast| cast.target));
@@ -297,8 +314,14 @@ impl World {
             Gives::CriticalByMaker(percent) => Some(*percent),
             _ => None,
         });
+        let target_unit = &self.units[target];
+        let easier = match () {
+            () if target_unit.spirit.is_some() => CRITICALS_ON_SPIRITS,
+            () if target_unit.minion.is_some() => CRITICALS_ON_MINIONS,
+            () => 1.0,
+        };
         let criticals =
-            fighter.criticals as f32 + more_critical as f32 + by_mark.sum::<u32>() as f32;
+            fighter.criticals as f32 * easier + more_critical as f32 + by_mark.sum::<u32>() as f32;
         let is_critical = (self.dice.roll() * 100.0 < criticals || blow.critical)
             && !self.units[target].is_immune(Immune::Critical)
             && !self.units[index]
@@ -473,6 +496,7 @@ impl World {
     /// A spirit loses health for having protected somebody. Armor of Unfeeling makes that less too.
     fn wear_out(&mut self, spirit: usize, points: u32) {
         let points = points as f32 * self.units[spirit].part_of_damage();
+        self.units[spirit].hurt_at = Some(self.now);
         self.lose(spirit, points);
     }
 
@@ -495,6 +519,7 @@ impl World {
 
     /// The most health and energy change with what is true for now. What is left of them changes with it.
     fn change_most(&mut self, index: usize) {
+        self.units[index].change_wound();
         let own = &self.units[index];
         let Some(fighter) = own.fighter.as_ref() else {
             return;
@@ -611,6 +636,12 @@ impl World {
             });
             points = (points - less as f32).max(0.0);
         }
+        // https://wiki.guildwars.com/wiki/Minion
+        if unit.minion.as_ref().is_some_and(|it| !it.is_pet)
+            && way == Way::Damage(Some(DamageKind::Holy))
+        {
+            points *= 2.0;
+        }
         if let Way::Damage(Some(kind)) = way {
             let less = unit.fighter.iter().flat_map(|it| &it.less_from);
             let less = less.filter(|it| it.from == kind && self.holds(unit, it.when));
@@ -709,7 +740,7 @@ impl World {
         };
         unit.hurt_at = Some(now);
         unit.agent.max_health = unit.max_health;
-        unit.gain_adrenaline();
+        unit.gain_from_wounds(points);
         let message = match way {
             Way::Damage(Some(_)) => FightMessage::DAMAGE,
             _ => FightMessage::ARMOR_IGNORING,
@@ -832,7 +863,7 @@ impl World {
     fn knock_down(&mut self, index: usize, by: usize, time: Duration) {
         let now = self.now;
         let unit = &self.units[index];
-        if unit.spirit.is_some() || unit.down_until > now {
+        if unit.down_until > now {
             return;
         }
         if unit.is_immune(Immune::KnockDown) {
@@ -854,8 +885,23 @@ impl World {
         unit.agent.velocity = (0.0, 0.0);
         unit.down_until = now + time;
         unit.free_at = unit.free_at.max(unit.down_until);
+        if unit.spirit.is_some() {
+            unit.next_hit = unit.next_hit.max(unit.down_until);
+        }
         unit.agent.model_state = Agent::STATE_KNOCKED_DOWN;
         self.react(index, by, When::KnockedDown);
+    }
+
+    /// A boss is dead: the party has more morale, and all its skills are ready.
+    // https://wiki.guildwars.com/wiki/Morale_Boost. What morale changes is not simulated
+    pub(super) fn rejoice(&mut self) {
+        let now = self.now;
+        for unit in self.units.iter_mut().filter(|unit| unit.is_party()) {
+            unit.morale = (unit.morale + MORALE_OF_BOSS).min(BEST_MORALE);
+            for slot in unit.skills.iter_mut().filter(|_| unit.fell_at.is_none()) {
+                slot.ready_at = slot.ready_at.min(now);
+            }
+        }
     }
 
     /// What was to happen at its death does. It has no health any more, but still has everything on.
@@ -908,6 +954,7 @@ impl World {
             who,
             by: self.units[by].id(),
             points: points.min(unit.health.max(0.0)),
+            dealt: points,
         };
         self.happened(what);
     }
@@ -1267,7 +1314,7 @@ impl World {
     }
 
     /// Whether somebody is one of those that a deed is against.
-    fn suits(&self, own: usize, target: usize, deed: &Deed) -> bool {
+    pub(super) fn suits(&self, own: usize, target: usize, deed: &Deed) -> bool {
         let (own, unit) = (&self.units[own], &self.units[target]);
         let has_kind = |kind| unit.staying.iter().any(|it| it.kind == kind);
         let is = |against: &Against| match *against {
@@ -1343,6 +1390,18 @@ impl World {
         });
         spirits
             .min_by(|(_, a), (_, b)| a.distance_to(own).total_cmp(&b.distance_to(own)))
+            .map(|(index, _)| index)
+    }
+
+    /// The nearest spirit, whoever made it.
+    pub(super) fn spirit_to_drain(&self, index: usize) -> Option<usize> {
+        let own = &self.units[index];
+        let units = self.units.iter().enumerate();
+        let spirits = units.filter(|(_, it)| it.spirit.is_some() && it.is_up());
+        spirits
+            .map(|(index, it)| (index, it.distance_to(own)))
+            .filter(|(_, away)| *away <= range::exact::SPELL)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
             .map(|(index, _)| index)
     }
 
@@ -1756,9 +1815,8 @@ impl World {
                 let me = &self.units[own];
                 let near = self.units.iter().enumerate().filter(|(index, unit)| {
                     Some(*index) != target
-                        && (unit.is_party() || unit.is_foe())
-                        && unit.spirit.is_none()
-                        && unit.is_up()
+                        // Spirits and minions are allies too. Recorded ones were healed by Spirit's Gift
+                        && unit.can_be_hurt()
                         && unit.is_hostile() == me.is_hostile()
                         && unit.agent.position.distance_to(at) <= range
                 });
@@ -1838,6 +1896,12 @@ impl World {
                         && unit.distance_to(me) <= range::exact::EARSHOT
                 });
                 self.gain_energy(own, (each * allies.count() as u32).min(*most));
+            }
+            Does::DrainSpirit(percent) => {
+                if let Some(spirit) = self.spirit_to_drain(own) {
+                    let energy = std::mem::take(&mut self.units[spirit].energy);
+                    self.gain_energy(target, (energy * *percent as f32 / 100.0) as u32);
+                }
             }
             Does::LoseEnergy(points) => {
                 let unit = &mut self.units[target];
@@ -2269,6 +2333,9 @@ impl World {
         slot.ready_at = now + recharge;
         let kind = slot.skill.kind;
         unit.stop_cast();
+        if !matches!(unit.role, Role::Player) {
+            unit.free_at = now + AFTER_INTERRUPT;
+        }
         Some(kind)
     }
 
@@ -2346,6 +2413,40 @@ impl World {
         removed.skill
     }
 
+    /// Whoever holds the ashes of a spirit drops them when enough of the party can use the healing that this brings.
+    // https://wiki.guildwars.com/wiki/Hero_behavior: heroes drop Protective Was Kaolai once three or more need healing
+    pub(super) fn drop_ashes(&mut self, index: usize) {
+        let own = &self.units[index];
+        let heals = |it: &Staying| {
+            let mut deeds = it.stay.on.iter();
+            deeds.any(|(when, deed)| *when == When::Dropped && matches!(deed.what, Does::Heal(_)))
+        };
+        let Some(place) = own.staying.iter().position(heals) else {
+            return;
+        };
+        let is_hurt = |unit: &&Unit| {
+            is_member(unit)
+                && unit.is_up()
+                && unit.is_hostile() == own.is_hostile()
+                && unit.distance_to(own) <= range::exact::EARSHOT
+                && unit.health / unit.most_health() < super::choose::HURT
+        };
+        if self.units.iter().filter(is_hurt).count() < DROPS_FOR {
+            return;
+        }
+        let ashes = self.units[index].staying.remove(place);
+        self.units[index].show_staying();
+        let deeds = ashes.stay.on.iter().filter(|(on, _)| *on == When::Dropped);
+        let deeds: Vec<_> = deeds.map(|(_, deed)| deed.clone()).collect();
+        let by = By {
+            index,
+            cause: (ashes.skill, ashes.kind),
+            holder: Some(index),
+        };
+        let at = self.units[index].agent.position;
+        self.perform_all(by, Some(index), at, &deeds);
+    }
+
     /// Something is gone from `index`, and does what it does then.
     fn end_of(&mut self, index: usize, staying: &Staying, is_early: bool) {
         if !self.units[index].is_up() || self.depth >= DEEPEST {
@@ -2397,7 +2498,22 @@ impl World {
             stay.lasts = stay.lasts.mul_f32(1.33);
         }
         let is_immune = |immune| self.units[target].is_immune(immune);
+        let unit = &self.units[target];
+        let has_flesh = unit.is_fleshy && unit.minion.as_ref().is_none_or(|it| it.is_pet);
         let is_kept_off = match (stay.condition, kind) {
+            // https://wiki.guildwars.com/wiki/Spirit
+            (Some(it), _) if unit.spirit.is_some() && it != Condition::Burning => true,
+            (None, SkillKind::Hex | SkillKind::Enchantment | SkillKind::Weapon)
+                if unit.spirit.is_some() =>
+            {
+                true
+            }
+            // https://wiki.guildwars.com/wiki/Fleshy_creature
+            (Some(Condition::Bleeding | Condition::Poison | Condition::Disease), _)
+                if !has_flesh =>
+            {
+                true
+            }
             (Some(it), _) => is_immune(Immune::Conditions) || is_immune(Immune::Condition(it)),
             (None, SkillKind::Hex) => is_immune(Immune::Hexes),
             (None, SkillKind::Enchantment) => is_immune(Immune::Enchantments),
@@ -2540,6 +2656,12 @@ impl World {
             let health = spirit.health(more);
             let mut spirit = Unit::fighting_spirit(id, place, is_hostile, state, fighter, health);
             spirit.agent.plane = plane;
+            let energy = if is_hostile {
+                ENERGY_OF_SPIRITS.1
+            } else {
+                ENERGY_OF_SPIRITS.0
+            };
+            (spirit.energy, spirit.max_energy) = (energy as f32, energy);
             spirit.next_hit = self.now + SPIRIT_WAITS;
             self.units.push(spirit);
             self.react(by.index, self.units.len() - 1, When::Creates);
@@ -2639,11 +2761,10 @@ impl World {
         }
         let own = &self.units[index];
         let more = own.fighter.as_ref().map_or(0, |it| it.spirits_stronger);
-        // Consumables of the party help minions too: in five recordings they had 600 health at level 21, not 500, and lost less from
-        // hits than their own armor explains
-        let lent = own.fighter.as_ref();
-        let (armor, points) = lent.map_or((0, 0), |it| (it.lent_armor, it.lent_health));
-        let health = minion.health * (100 + more) / 100 + points;
+        // Recorded bone fiends had 600 health at level 21, 576 at 20 and 552 at 19: 20% more, and nothing from consumables. But they
+        // lost less from hits than their own armor explains
+        let armor = own.fighter.as_ref().map_or(0, |it| it.lent_armor);
+        let health = minion.health * (100 + more) / 100;
         let state = MinionState {
             master: own.id(),
             born: self.now,
@@ -2971,6 +3092,7 @@ impl World {
         let target = self.units[target].id();
         let unit = &mut self.units[index];
         unit.next_hit = now + SPIRIT_ATTACK_TIME;
+        unit.fought_at = Some(now);
         unit.swing = Some(Swing {
             target,
             lands: now + SPIRIT_AIMS + flies,
@@ -3080,14 +3202,20 @@ impl World {
             unit.hurt_at = Some(now);
         }
         let is_raised = raised.is_some();
-        // Another arrow every 2 seconds without being hurt, up to 7. https://wiki.guildwars.com/wiki/Health_regeneration
-        let rested = unit.hurt_at.map_or(ms(60_000), |at| now - at);
-        let rest = match unit.spirit {
-            None if rested >= calm && !is_raised => {
-                (1.0 + (rested - calm).as_secs_f32() / 2.0).floor().min(7.0)
-            }
-            _ => 0.0,
+        // Another arrow every 2 seconds without being hurt or fighting, up to 7: https://wiki.guildwars.com/wiki/Health_regeneration.
+        // Recorded spirits have it too: 1,227 of 1,228 times they had arrows it was more than 4 s after an attack
+        let last = unit.hurt_at.max(unit.fought_at);
+        let rested = last.map_or(ms(60_000), |at| now - at);
+        let rest = if rested >= calm && !is_raised {
+            (1.0 + (rested - calm).as_secs_f32() / 2.0).floor().min(7.0)
+        } else {
+            0.0
         };
+        if rested >= LOSES_ADRENALINE {
+            for slot in &mut unit.skills {
+                slot.adrenaline = 0;
+            }
+        }
         let pips = (pips + rest).clamp(-MOST_PIPS, MOST_PIPS);
         unit.health = unit.most_health().min(unit.health + 2.0 * pips * seconds);
         let energy = unit.energy + energy / 3.0 * seconds;
@@ -3415,6 +3543,16 @@ impl Unit {
         self.all_given().filter_map(which).max().unwrap_or(0)
     }
 
+    /// A deep wound takes the health at once that it takes from the most, and gives it back at its end. Recorded: 475 became 335 of
+    /// 400 with a hit of 40.
+    fn change_wound(&mut self) {
+        let takes = self.max_health as f32 - self.most_health();
+        if (takes > 0.0) != (self.wound > 0.0) {
+            self.health = (self.health + self.wound - takes).max(1.0);
+            self.wound = takes;
+        }
+    }
+
     // https://wiki.guildwars.com/wiki/Deep_Wound: 20% less, at most 100
     pub fn most_health(&self) -> f32 {
         let most = self.max_health as f32;
@@ -3596,6 +3734,14 @@ impl Unit {
         });
         let time = skill.data.activation.mul_f32(own * dazed);
         time.saturating_sub(sooner.max().unwrap_or_default())
+    }
+
+    /// With the luck of an upgrade. It takes half of the usual time, and only Fast Casting makes that shorter.
+    // https://wiki.guildwars.com/wiki/Activation_time. Recorded: 1 s for a skill of 2 s, and 0.5 s for one of 1 s
+    pub fn half_activation_of(&self, skill: &SimSkill) -> Duration {
+        let usual = self.activation_of(skill);
+        let own = self.fighter.as_ref().map_or(1.0, |it| it.casts_in);
+        usual.min(usual.mul_f32(0.5 / own.max(0.1)))
     }
 
     pub fn recharge_of(&self, slot: usize) -> Duration {

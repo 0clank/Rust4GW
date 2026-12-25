@@ -9,7 +9,7 @@ use gw_sim::fight::{
     When, Which, Zone, ZoneFor,
 };
 
-use super::effects::{HALF_RANGE, Reader, UNTIL_REMOVED, against, damage_kind, has};
+use super::effects::{DRAINS_SPIRIT, HALF_RANGE, Reader, UNTIL_REMOVED, against, damage_kind, has};
 use super::words::{self, Sense, condition};
 
 /// More strikes than any skill needs.
@@ -39,7 +39,7 @@ const OF_TIMES: [&str; 3] = [
     "after damage from 10 attacks or spells",
 ];
 /// Texts that tell something once more in other words, or that the kind of the skill does already.
-const KNOWN: [&str; 40] = [
+const KNOWN: [&str; 42] = [
     "table: ",
     "easily interrupted",
     "sum of both heals",
@@ -66,6 +66,9 @@ const KNOWN: [&str; 40] = [
     "exploits a fresh corpse",
     "exploit a fresh corpse",
     "only one flesh golem at a time",
+    // Read together with the energy it gives, and with what it costs
+    DRAINS_SPIRIT,
+    "nearest spirit loses all energy",
     // Whoever has the skill has the animal
     "charms ",
     // The order of attacks with daggers is not looked at
