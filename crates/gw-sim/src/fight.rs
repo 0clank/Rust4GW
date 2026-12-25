@@ -738,6 +738,8 @@ pub enum Each {
     Points(u32),
     /// A part of a point.
     Percent(u32),
+    /// The same, but rounded instead of rounded down.
+    Rounded(u32),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -767,6 +769,8 @@ pub enum Per {
     DamageKeptOff,
     /// Point of energy that the skill costs which made this happen.
     Cost,
+    /// Point of energy that this skill costs by itself, whatever makes it cheaper.
+    BaseCost,
     /// Point of health that whoever does it has now.
     OwnHealth,
     /// Point of health that whoever does it can have.
@@ -801,6 +805,8 @@ pub enum Per {
     HurtAbove(u32),
     /// Somebody of the other side who lies dead in earshot.
     DeadFoe,
+    /// Minion of the own side, whoever made it.
+    AlliedMinion,
 }
 
 impl Does {
@@ -810,6 +816,7 @@ impl Does {
             Self::Damage(_, kind) => Self::Damage(points, *kind),
             Self::StealHealth(_) => Self::StealHealth(points),
             Self::LoseHealth(_) => Self::LoseHealth(points),
+            Self::Sacrifice(_) => Self::Sacrifice(points),
             Self::Heal(_) => Self::Heal(points),
             Self::GainEnergy(_) => Self::GainEnergy(points),
             Self::LoseEnergy(_) => Self::LoseEnergy(points),
@@ -907,7 +914,13 @@ pub enum Against {
     /// It uses a skill of this kind now.
     Using(SkillKind),
     NotUsingSkill,
-    /// It neither attacks nor uses a skill.
+    /// It uses a spell now.
+    CastingSpell,
+    /// It uses any skill now, and has a hex.
+    HexedCasting,
+    /// Than whoever does it.
+    LessEnergy,
+    /// It neither attacks, with a skill or without one, nor casts a spell.
     Idle,
     /// A spirit of its own side is in earshot.
     NearSpirit,
@@ -954,6 +967,8 @@ pub enum Does {
     Interrupt {
         only_spells: bool,
     },
+    /// Stops whatever it does, also if something keeps that off from others.
+    InterruptSurely,
     RemoveHex,
     RemoveEnchantment,
     RemoveConditions,
@@ -1023,6 +1038,20 @@ pub enum Does {
     Spawn(Minion),
     /// Whoever does it: all own minions get the health.
     HealMinions(u32),
+    /// The same for all minions of its side, whoever made them.
+    HealUndead(u32),
+    /// Percent of its most health, as the price of a skill.
+    Sacrifice(u32),
+    /// These happen to the target, and so much later each time to one more, until there were so many more. Each is the nearest one
+    /// this close to the one before that has not been struck yet.
+    PassOn {
+        deeds: Vec<Deed>,
+        more: usize,
+        range: f32,
+        after: Duration,
+        /// Who was struck already.
+        struck: Vec<gw_core::AgentId>,
+    },
     /// All own spirits come here.
     CallSpirits,
     /// Comes back with this percent of its health, or with as much as whoever does it has, and with this percent of its energy.
@@ -1257,6 +1286,8 @@ pub enum OnlyIf {
     Always,
     /// This skill has interrupted something before.
     Interrupted,
+    /// The target was using a skill when this skill arrived, whether that was interrupted or not.
+    UsedSkill,
     /// Something is not so with whoever does it.
     OwnNot(While),
     InterruptedSpell,
@@ -1355,6 +1386,8 @@ pub struct Stay {
     /// See [`Stay::spreads`].
     pub(crate) spreads: bool,
     pub(crate) only_while: Option<While>,
+    /// See [`Stay::never_anew`].
+    pub(crate) never_anew: bool,
 }
 
 /// A place where something stays on all that are in it.
@@ -1394,6 +1427,7 @@ impl Stay {
             again_if: None,
             spreads: false,
             only_while: None,
+            never_anew: false,
         }
     }
 
@@ -1411,6 +1445,12 @@ impl Stay {
     /// Gone as soon as this is not so any more.
     pub fn only_while(mut self, only_while: While) -> Self {
         self.only_while = Some(only_while);
+        self
+    }
+
+    /// The same skill does nothing to somebody who has this on already.
+    pub fn never_anew(mut self) -> Self {
+        self.never_anew = true;
         self
     }
 
@@ -1467,6 +1507,7 @@ impl Stay {
         self.again_if = self.again_if.or(other.again_if);
         self.spreads |= other.spreads;
         self.only_while = self.only_while.or(other.only_while);
+        self.never_anew |= other.never_anew;
         self
     }
 
@@ -1517,6 +1558,8 @@ impl Attributes {
 pub enum Gives {
     /// Arrows, below 0 for losing health.
     HealthPips(f32),
+    /// The same for whoever has made this, for each one that has it on.
+    MakerPips(f32),
     SlowerMove(u32),
     /// Percent of the own speed, and nothing else makes faster or slower.
     MovesAt(u32),
@@ -1557,6 +1600,8 @@ pub enum Gives {
     /// Percent of the time.
     FasterCast(Which, u32),
     SlowerCast(Which, u32),
+    /// Spells of the other side on it take this percent less time.
+    FasterSpellsOnIt(u32),
     FasterRecharge(Which, u32),
     SlowerRecharge(Which, u32),
     /// Chance in percent that these recharge in half the time.
@@ -1766,6 +1811,8 @@ pub enum When {
     /// An attack hits it, and neither misses nor is blocked.
     Struck,
     StruckBySpirit,
+    /// The same, but the other one is the spirit.
+    HitBySpirit,
     /// It has made a spirit or a minion.
     Creates,
     /// It has used a skill, and nothing stopped it.
@@ -1843,6 +1890,10 @@ pub enum When {
     SpellStopped,
     /// or something kept that off.
     KeepsCasting,
+    /// Something interrupts its attack,
+    AttackInterrupted,
+    /// or its skill, also if something keeps that off.
+    SkillInterrupted,
     /// It is further away from whoever has made this.
     Apart(u32),
     /// Such a skill of the other side has failed because of [`Gives::TouchFails`].

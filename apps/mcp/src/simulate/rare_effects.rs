@@ -527,10 +527,6 @@ impl Reader<'_> {
                 self.does_when(To::Target, lasts, When::Survives, Deed::new(does, to));
             }
             ("Judge's Intervention", "damage") => {}
-            ("Order of Apostasy", "remove_enchantment") => {
-                let deed = Deed::new(Does::RemoveEnchantment, To::Target);
-                self.does_when(To::Party(range::exact::PARTY), lasts, When::Hits, deed);
-            }
             _ => return None,
         }
         Some(())

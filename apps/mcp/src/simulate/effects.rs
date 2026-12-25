@@ -12,6 +12,7 @@ use gw_sim::fight::{
 use gw_sim::skills;
 
 use super::bonuses::{DIVINE_FAVOR, SPAWNING_POWER};
+use super::caster_skills;
 use super::creature_skills;
 use super::minions;
 use super::more_effects::{doubles_favor, is_while_used};
@@ -257,6 +258,10 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
     {
         skill_of_game = skill_of_game.without_corpse(percent as u32);
     }
+    let (name, percent) = caster_skills::PAYS_WITHOUT_CORPSE;
+    if skill.name == name {
+        skill_of_game = skill_of_game.without_corpse(percent);
+    }
     let takes_corpse = |effect: &Effect| {
         let text = effect.text.as_deref();
         text.is_some_and(|text| text.starts_with("exploit") && text.contains("corpse"))
@@ -500,7 +505,7 @@ impl Reader<'_> {
             "a spell or chant was interrupted" | "the action was a spell" => {
                 OnlyIf::InterruptedSpell
             }
-            "main foe was using a skill" => OnlyIf::Interrupted,
+            "main foe was using a skill" => OnlyIf::UsedSkill,
             "an enchantment was removed" | "a hex was removed from the ally" => OnlyIf::Removed,
             "main foe has a hex or enchantment" => OnlyIf::HexOrEnchantment,
             "2 or more hexes on the foe" => OnlyIf::Hexes(2),
@@ -857,8 +862,15 @@ impl Reader<'_> {
                     Some("spell or chant" | "a spell or chant")
                 ),
             },
-            "remove_hex" => Does::RemoveHex,
-            "remove_enchantment" => Does::RemoveEnchantment,
+            "remove_hex" | "remove_enchantment" => {
+                let is_hex = effect.what == "remove_hex";
+                match self.points(effect) {
+                    None | Some(1) if is_hex => Does::RemoveHex,
+                    None | Some(1) => Does::RemoveEnchantment,
+                    Some(count) if is_hex => Does::RemoveKind(SkillKind::Hex, count),
+                    Some(count) => Does::RemoveKind(SkillKind::Enchantment, count),
+                }
+            }
             "remove_condition" => {
                 let count = self
                     .points(effect)
@@ -1072,11 +1084,11 @@ mod tests {
         assert_has(1239, 12, &["count: 3", "None)]", "Signet"]);
         // Painful Bond goes by the attacks of spirits, on all that are nearby
         assert_has(1237, 12, &["StruckBySpirit", "range: 252.0", "Hex"]);
-        // Power Drain gives energy only if it stopped a spell
+        // Power Drain gives energy only if the target was casting a spell, also if it could not be interrupted
         assert_has(
             25,
             12,
-            &["only_spells: true", "GainEnergy", "InterruptedSpell"],
+            &["only_spells: true", "GainEnergy", "[CastingSpell]"],
         );
         // Spirit Rift: 3 s later
         assert_has(910, 12, &["Later(3s", "Lightning", "CrackedArmor"]);
@@ -1091,17 +1103,15 @@ mod tests {
     /// Energy Surge: the others nearby get three quarters of the damage, and the target does not get it twice.
     #[test]
     fn others_get_a_part_of_what_the_target_gets() {
+        // 10 energy at most, 7 for each of them, and 52 is three quarters of 70. The game rounds down: in recordings it is 57 of 77
         let text = deeds(39, 15);
-        let numbers: Vec<u32> = text
-            .split("Damage(")
-            .skip(1)
-            .filter_map(|part| part.split(',').next()?.parse().ok())
-            .collect();
-        let [target, others] = numbers[..] else {
-            panic!("{text}");
-        };
-        assert_eq!(others, (target as f32 * 0.75).round() as u32);
-        assert!(text.contains("with_target: false"));
+        for part in [
+            "each: Points(7), of: EnergyLost, most: Some(70)",
+            "with_target: false",
+            "each: Percent(525), of: EnergyLost, most: Some(52)",
+        ] {
+            assert!(text.contains(part), "{part} is not in {text}");
+        }
     }
 
     /// Divine Favor 12 gives 38. The game has 30 to 80 for Orison of Healing and 20 to 120 for Healing Burst, at the ranks 0 to 15,
@@ -1133,7 +1143,7 @@ mod tests {
         ];
         assert_has(866, 12, &blade);
         assert_has(842, 12, &["only_if: Overcast"]);
-        assert_has(185, 12, &["only_if: MoreEnergy"]);
+        assert_has(185, 12, &["LessEnergy"]);
         // Channeled Strike does the second hit only for somebody who holds an item, such as the ashes of a spirit
         let strike = [
             "Damage(77, Some(Lightning)), to: Target, only_if: Always",
@@ -1217,7 +1227,7 @@ mod tests {
         let cry = [
             "Interrupt { only_spells: false }, to: Target, only_if: Always, against: [Casting]",
             "Damage(63, None), to: Target, only_if: Always, against: [Casting]",
-            "with_target: false, most: None }, only_if: Interrupted",
+            "with_target: false, most: None }, only_if: UsedSkill",
         ];
         assert_has(57, 12, &cry);
     }
@@ -1302,8 +1312,7 @@ mod tests {
         );
         has("Discord", &["against: [SufferingAndMore]"]);
         // Spells always, other skills only of those with a hex
-        let disrupts =
-            "Interrupt { only_spells: false }, to: Target, only_if: Always, against: [Hexed]";
+        let disrupts = "Interrupt { only_spells: false }, to: Target, only_if: Always, against: [HexedCasting]";
         has("Signet of Disruption", &["only_spells: true", disrupts]);
         // One condition for each attack skill
         has(

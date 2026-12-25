@@ -73,6 +73,8 @@ const MORALE_OF_BOSS: i32 = 2;
 /// What a skill has done so far while it does its deeds.
 #[derive(Default)]
 struct Done {
+    /// The target was using one when this began.
+    used_skill: bool,
     interrupted: bool,
     interrupted_spell: bool,
     /// Whose skill, and which.
@@ -600,7 +602,7 @@ impl World {
             None => false,
         };
         if is_easy {
-            self.interrupt(index, false);
+            self.interrupt(index, false, false);
         }
     }
 
@@ -1669,6 +1671,7 @@ impl World {
         match deed.only_if {
             OnlyIf::Always => true,
             OnlyIf::Interrupted => done.interrupted,
+            OnlyIf::UsedSkill => done.used_skill,
             OnlyIf::OwnNot(when) => !self.holds(own, when),
             OnlyIf::InterruptedSpell => done.interrupted_spell,
             OnlyIf::Removed => done.removed > 0,
@@ -1818,9 +1821,13 @@ impl World {
             }
             Against::Using(kind) => unit.used_kind() == Some(kind),
             Against::NotUsingSkill => unit.cast.is_none(),
+            Against::CastingSpell => unit.used_kind().is_some_and(SkillKind::is_spell),
+            Against::HexedCasting => unit.cast.is_some() && has_kind(SkillKind::Hex),
+            Against::LessEnergy => unit.energy < own.energy,
             Against::Idle => {
                 let attacks = matches!(unit.doing, Doing::Attack(_)) && unit.next_hit > self.now;
-                unit.cast.is_none() && !attacks
+                let used = unit.used_kind();
+                !attacks && used.is_none_or(|it| !it.is_spell() && it != SkillKind::Attack)
             }
             Against::NearSpirit => self
                 .nearest_spirit(target)
@@ -1939,6 +1946,11 @@ impl World {
             Per::DamageDealt => holder.last_dealt as u32,
             Per::DamageKeptOff => holder.last_kept_off as u32,
             Per::Cost => holder.last_cost,
+            Per::BaseCost => {
+                let used = holder.last_used.and_then(|slot| holder.skills.get(slot));
+                used.map_or(0, |slot| slot.skill.data.energy)
+            }
+            Per::AlliedMinion => self.undead_beside(by.index).len() as u32,
             Per::MostHealth => own.most_health() as u32,
             Per::OwnHealth => own.health.max(0.0) as u32,
             Per::OwnEnergy => own.energy.max(0.0) as u32,
@@ -2013,6 +2025,7 @@ impl World {
         };
         let points = match count.each {
             Each::Percent(percent) => number * percent / 100,
+            Each::Rounded(percent) => (number * percent + 50) / 100,
             Each::Points(points) => number * points,
         };
         points.min(count.most.unwrap_or(u32::MAX))
@@ -2030,6 +2043,8 @@ impl World {
         deeds: &[Deed],
         mut done: Done,
     ) {
+        let is_used = |it: usize| self.units[it].cast.is_some();
+        done.used_skill |= target.is_some_and(is_used);
         for deed in deeds {
             if let Does::Pierce(percent) = deed.what
                 && self.applies(by, target, deed, &done)
@@ -2115,7 +2130,8 @@ impl World {
                     }
                 }
                 Does::StepBack => {
-                    if let Some((at, plane)) = self.units[by.index].came_from.take() {
+                    let own = &mut self.units[by.index];
+                    if let Some((at, plane)) = own.came_from.take().filter(|_| own.is_up()) {
                         self.be_at(by.index, at, plane);
                     }
                 }
@@ -2183,6 +2199,14 @@ impl World {
                         self.heal(one, *points as f32);
                     }
                 }
+                Does::HealUndead(points) => {
+                    for one in self.undead_beside(by.index) {
+                        self.heal(one, *points as f32);
+                    }
+                }
+                Does::PassOn { .. } => {
+                    self.goes_on_to(by, target, at, what.as_ref().unwrap_or(&deed.what));
+                }
                 what => {
                     let mut those = self.those(by, target, at, deed.to);
                     those.retain(|&one| suits(one));
@@ -2192,6 +2216,58 @@ impl World {
                 }
             }
         }
+    }
+
+    /// What goes from one to the next does something to one of them, and then waits for the next one.
+    // https://wiki.guildwars.com/wiki/Deathly_Swarm: "2 seconds after spell activation, the spell triggers on a second foe in the area
+    // of the primary target", and a second later on a third one in the area of that one
+    fn goes_on_to(&mut self, by: By, before: Option<usize>, at: Position, does: &Does) {
+        let Does::PassOn {
+            deeds,
+            more,
+            range,
+            after,
+            struck,
+        } = does
+        else {
+            return;
+        };
+        let at = before.map_or(at, |it| self.units[it].agent.position);
+        let one = if struck.is_empty() {
+            before
+        } else {
+            let around = To::FoesAround {
+                range: *range,
+                with_target: true,
+                most: None,
+            };
+            let near = self.those(by, None, at, around).into_iter();
+            near.filter(|&it| self.units[it].is_up())
+                .find(|&it| !struck.contains(&self.units[it].id()))
+        };
+        let Some(one) = one else {
+            return;
+        };
+        let (id, place) = (self.units[one].id(), self.units[one].agent.position);
+        self.perform_all(by, Some(one), place, deeds);
+        if *more == 0 {
+            return;
+        }
+        let next = Does::PassOn {
+            deeds: deeds.clone(),
+            more: more - 1,
+            range: *range,
+            after: *after,
+            struck: struck.iter().copied().chain([id]).collect(),
+        };
+        self.pending.push(Pending {
+            at: self.now + *after,
+            place,
+            target: Some(id),
+            by: self.units[by.index].id(),
+            cause: by.cause,
+            deeds: vec![Deed::new(next, To::Target)],
+        });
     }
 
     /// Whom a deed is for.
@@ -2429,6 +2505,7 @@ impl World {
                 self.heal(own, points);
             }
             Does::LoseHealth(points) => self.harm(target, own, *points as f32, Way::Lose),
+            Does::Sacrifice(percent) => self.sacrifice(target, *percent),
             Does::Heal(points) => {
                 let (skill, _) = by.cause;
                 let unit = &self.units[own];
@@ -2478,9 +2555,12 @@ impl World {
                     self.react(target, target, When::Drained);
                 }
             }
+            Does::InterruptSurely => {
+                self.interrupt(target, false, true);
+            }
             Does::Interrupt { only_spells } => {
                 let slot = self.units[target].cast.map(|cast| cast.slot);
-                if let Some(kind) = self.interrupt(target, *only_spells) {
+                if let Some(kind) = self.interrupt(target, *only_spells, false) {
                     done.interrupted = true;
                     done.interrupted_spell |= kind.is_spell();
                     done.interrupted_attack |= kind == SkillKind::Attack;
@@ -2876,7 +2956,9 @@ impl World {
             | Does::ReviveOneHere { .. }
             | Does::Raise(_)
             | Does::Spawn(_)
-            | Does::HealMinions(_) => {}
+            | Does::HealMinions(_)
+            | Does::HealUndead(_)
+            | Does::PassOn { .. } => {}
         }
     }
 
@@ -3004,13 +3086,18 @@ impl World {
         unit.health = unit.most_health().min(unit.health + points * part);
     }
 
-    /// The kind of the skill that was stopped.
-    fn interrupt(&mut self, index: usize, only_spells: bool) -> Option<SkillKind> {
+    /// The kind of the skill that was stopped. If it `is_sure`, nothing keeps it off.
+    fn interrupt(&mut self, index: usize, only_spells: bool, is_sure: bool) -> Option<SkillKind> {
         let unit = &self.units[index];
+        let is_kept_off = unit.is_immune(Immune::Interrupt) && !is_sure;
         let Some(cast) = unit.cast else {
             // https://wiki.guildwars.com/wiki/Interrupt: "any skill with an activation time and all attacks"
-            let can_be = !only_spells && !unit.is_immune(Immune::Interrupt);
-            return (can_be && self.stop_attack(index)).then_some(SkillKind::Attack);
+            let attacks = !only_spells && unit.spirit.is_none() && unit.swing.is_some();
+            let is_stopped = attacks && !is_kept_off && self.stop_attack(index);
+            if attacks {
+                self.react(index, index, When::AttackInterrupted);
+            }
+            return is_stopped.then_some(SkillKind::Attack);
         };
         let kind = unit.skills.get(cast.slot)?.skill.kind;
         if only_spells && !kind.is_spell() {
@@ -3018,12 +3105,17 @@ impl World {
         }
         if unit.is_immune(Immune::Interrupt) {
             self.react(index, index, When::KeepsCasting);
+        }
+        if is_kept_off {
+            // https://wiki.guildwars.com/wiki/Frustration: "even if an effect prevents interruption"
+            self.react(index, index, When::SkillInterrupted);
             return None;
         }
         let stopped = self.stop_skill(index);
         if kind.is_spell() {
             self.react(index, index, When::SpellStopped);
         }
+        self.react(index, index, When::SkillInterrupted);
         stopped
     }
 
@@ -3167,12 +3259,30 @@ impl World {
             SkillKind::Enchantment => self.react(index, index, When::EnchantmentEnds),
             _ => {}
         }
-        let since = (staying.stay.lasts + self.now).saturating_sub(staying.until);
-        self.units[index].last_on = since;
         let how = match is_early {
             true => When::EndsEarly,
             false => When::RunsOut,
         };
+        self.do_at_end(index, staying, how);
+    }
+
+    /// Everything that is on somebody ends with its death, and does what it does then.
+    // https://wiki.guildwars.com/wiki/Ancestors%27_Rage: "Similar to other skills with an end effect, if the target dies before this skill
+    // ends, the end effect will trigger upon death". Balthazar's Rage, Shatterstone and Kitah's Burden have the same on their pages
+    pub(super) fn end_at_death(&mut self, index: usize) {
+        let staying = std::mem::take(&mut self.units[index].staying);
+        if self.depth >= DEEPEST {
+            return;
+        }
+        for staying in &staying {
+            self.do_at_end(index, staying, When::Ends);
+        }
+    }
+
+    /// `how` is one more moment than [`When::Ends`] that this end is.
+    fn do_at_end(&mut self, index: usize, staying: &Staying, how: When) {
+        let since = (staying.stay.lasts + self.now).saturating_sub(staying.until);
+        self.units[index].last_on = since;
         let deeds = staying.stay.on.iter();
         let deeds = deeds.filter(|(on, _)| *on == When::Ends || *on == how);
         let deeds: Vec<_> = deeds.map(|(_, deed)| deed.clone()).collect();
@@ -3253,6 +3363,12 @@ impl World {
             }
             return;
         }
+        let mut staying = self.units[target].staying.iter();
+        if stay.never_anew
+            && staying.any(|it| it.skill == skill && it.stay.never_anew && it.until > now)
+        {
+            return;
+        }
         let unit = &self.units[by.index];
         let of_maker = match passed_on {
             Some(_) => 0,
@@ -3312,6 +3428,24 @@ impl World {
             self.end_of(target, &dropped, true);
         }
         let unit = &mut self.units[target];
+        // https://wiki.guildwars.com/wiki/Parasitic_Bond: on somebody who has it from an ally already, "you will gain two packets of
+        // healing. One for when theirs would have normally ended, and one when yours ends"
+        let waits = |it: &Staying| {
+            let mut whens = it.stay.on.iter();
+            (it.kind, it.skill) == (SkillKind::Hex, skill)
+                && it.by != from
+                && whens.any(|(when, _)| *when == When::Ends)
+        };
+        let is_hex = stay.condition.is_none() && kind == SkillKind::Hex;
+        for old in unit
+            .staying
+            .iter_mut()
+            .filter(|it| is_hex && waits(it) && it.stay.condition.is_none())
+        {
+            old.stay.gives.clear();
+            old.stay.gives_while.clear();
+            old.stay.on.retain(|(when, _)| *when == When::Ends);
+        }
         unit.staying.retain(|it| match (stay.condition, kind) {
             // The longer one stays
             (Some(condition), _) => {
@@ -3325,7 +3459,7 @@ impl World {
                 | SkillKind::Preparation
                 | SkillKind::PetAttack,
             ) => it.kind != kind,
-            _ => it.skill != skill || it.stay.condition.is_some(),
+            _ => it.skill != skill || it.stay.condition.is_some() || is_hex && waits(it),
         });
         if stay.condition.is_some_and(|condition| unit.has(condition)) {
             return;
@@ -3364,7 +3498,7 @@ impl World {
         }
         // https://wiki.guildwars.com/wiki/Interrupt: "The dazed condition interrupts the target's spells on application"
         if stay.condition == Some(Condition::Dazed) {
-            self.interrupt(target, true);
+            self.interrupt(target, true, false);
         }
         if is_party && stay.condition.is_none() {
             self.affect(target, skill, stay.lasts);
@@ -3447,6 +3581,19 @@ impl World {
                 number += 1.0;
             }
         }
+    }
+
+    /// All minions of its side, whoever made them.
+    // https://wiki.guildwars.com/wiki/Blood_of_the_Master: "heals all allied minions, including those in separate parties"
+    pub(super) fn undead_beside(&self, index: usize) -> Vec<usize> {
+        let own = &self.units[index];
+        let is_one = |unit: &Unit| {
+            unit.minion.as_ref().is_some_and(|it| !it.is_pet)
+                && unit.is_up()
+                && !unit.is_against(own)
+        };
+        let all = 0..self.units.len();
+        all.filter(|&it| is_one(&self.units[it])).collect()
     }
 
     /// Living ones, the oldest first.
@@ -3962,6 +4109,7 @@ impl World {
         self.react(index, target, When::Hits);
         if self.units[target].is_up() {
             self.react(target, target, When::StruckBySpirit);
+            self.react(target, index, When::HitBySpirit);
         }
     }
 
@@ -3982,6 +4130,7 @@ impl World {
         let now = self.now;
         let seconds = THINK.as_secs_f32();
         let kept = self.upkeep_of(index);
+        let from_others = self.pips_from_others(index);
         let unit = &mut self.units[index];
         let Some(fighter) = &unit.fighter else {
             return;
@@ -4016,7 +4165,7 @@ impl World {
         let ages = raised.map_or(0.0, |it| {
             1.0 + ((now - it.born).as_secs_f32() / 20.0).floor()
         });
-        let pips = own_pips + pips.sum::<f32>() - ages;
+        let pips = own_pips + pips.sum::<f32>() + from_others - ages;
         if pips < 0.0 {
             unit.hurt_at = Some(now);
         }
@@ -4066,6 +4215,46 @@ impl World {
         let least = if is_empty { 0.0 } else { -MOST_PIPS };
         if kept > 0 && without_limit < least {
             self.give_up_upkeep(index, least - without_limit);
+        }
+    }
+
+    /// Arrows of health that it gets from what it has put on others.
+    fn pips_from_others(&self, index: usize) -> f32 {
+        let unit = &self.units[index];
+        let pips = |stay: &Stay| {
+            let given = stay.gives.iter().map(|gives| match gives {
+                Gives::MakerPips(pips) => *pips,
+                _ => 0.0,
+            });
+            given.sum::<f32>()
+        };
+        let gives = |deed: &Deed| matches!(&deed.what, Does::Leaves(stay) if pips(stay) != 0.0);
+        let mut skills = unit.skills.iter();
+        if !skills.any(|slot| slot.skill.deeds.iter().any(gives)) {
+            return 0.0;
+        }
+        let me = unit.id();
+        let staying = self.units.iter().flat_map(|unit| &unit.staying);
+        let of_it = staying.filter(|it| it.by == me);
+        of_it.map(|it| pips(&it.stay)).sum()
+    }
+
+    /// Whoever has made these hexes is dead, and those that did something for it end.
+    // https://wiki.guildwars.com/wiki/Arcane_Conundrum: "Unlike other hexes that affect the caster, this one doesn't end if the caster dies"
+    pub(super) fn end_hexes_of(&mut self, maker: usize) {
+        const STAYS: &str = "Arcane Conundrum";
+        let (me, now) = (self.units[maker].id(), self.now);
+        let is_for_maker = |it: &Staying| {
+            let mut deeds = it.stay.on.iter();
+            let mut gives = it.stay.gives.iter();
+            deeds.any(|(_, deed)| deed.to == To::Own)
+                || gives.any(|it| matches!(it, Gives::MakerPips(_)))
+        };
+        let staying = self.units.iter_mut().flat_map(|unit| &mut unit.staying);
+        for hex in staying.filter(|it| it.by == me && it.kind == SkillKind::Hex) {
+            if is_for_maker(hex) && !is_named(hex.skill, STAYS) {
+                hex.until = now;
+            }
         }
     }
 
@@ -4644,6 +4833,20 @@ impl Unit {
         } else {
             cost
         }
+    }
+
+    /// The same on somebody, who may have something on that makes spells faster.
+    // https://wiki.guildwars.com/wiki/Stolen_Speed
+    pub fn activation_on(&self, skill: &SimSkill, target: Option<&Unit>) -> Duration {
+        let usual = self.activation_of(skill);
+        let target = target.filter(|it| skill.kind.is_spell() && it.is_against(self));
+        let less = target.map_or(0, |it| {
+            it.most(|gives| match gives {
+                Gives::FasterSpellsOnIt(percent) => Some(percent),
+                _ => None,
+            })
+        });
+        usual.mul_f32(1.0 - less.min(100) as f32 / 100.0)
     }
 
     pub fn activation_of(&self, skill: &SimSkill) -> Duration {

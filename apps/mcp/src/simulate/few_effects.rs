@@ -267,6 +267,9 @@ impl Reader<'_> {
                 let deed = deed.for_each(Each::Points(each), Per::SecondOn, None);
                 let lasts = self.lasts(effect)?;
                 self.does_when(To::Target, lasts, When::Ends, deed);
+                // "Re-casting Rising Bile has no effect. It will still expire after the initial 20 seconds"
+                let stay = self.stay(To::Target, lasts);
+                *stay = stay.clone().never_anew();
             }
             ("Envenom Enchantments", "condition") => {
                 let one = Stay::condition(Condition::Poison, self.lasts(effect)?);

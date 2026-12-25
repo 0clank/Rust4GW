@@ -147,8 +147,8 @@ pub fn sense(text: &str) -> Option<Sense> {
         | "interrupted action was a spell"
         | "interrupted action was a spell; added disable time"
         | "the interrupted action was a spell" => return only(OnlyIf::InterruptedSpell),
-        "main foe was using a skill"
-        | "a skill was interrupted"
+        "main foe was using a skill" => return only(OnlyIf::UsedSkill),
+        "a skill was interrupted"
         | "interrupted action was a skill"
         | "interrupted skill, additional time"
         | "interrupted action was a skill; added disable time"
@@ -395,7 +395,8 @@ pub fn when(text: &str) -> Option<(Vec<When>, Option<u32>)> {
         "struck" | "struck by an attack" => (vec![When::HitByAttack], None),
         "block" | "block of a projectile" => (vec![When::Blocks], None),
         "death" | "death of an enchanted ally" => (vec![When::Dies], None),
-        "after 3 seconds or on death" => (vec![When::Ends, When::Dies], None),
+        // https://wiki.guildwars.com/wiki/Incendiary_Bonds: "removing the hex before it ends will negate the end effect"
+        "after 3 seconds or on death" => (vec![When::RunsOut, When::Dies], None),
         "kill" => (vec![When::Kills], None),
         "critical hit" | "your critical hit" => (vec![When::HitsCritically], None),
         "hit with an attack skill" | "hit of attack skills" => (vec![When::HitsWithSkill], None),

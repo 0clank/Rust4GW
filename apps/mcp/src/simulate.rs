@@ -3,6 +3,7 @@
 mod bonuses;
 mod builds;
 mod camps;
+mod caster_skills;
 mod changed_skills;
 mod coverage;
 mod creature_skills;

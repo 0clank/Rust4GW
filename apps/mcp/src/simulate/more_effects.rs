@@ -107,6 +107,9 @@ impl Reader<'_> {
         let what = effect.what.as_str();
         let only_if = effect.only_if.as_deref();
         let is_word = matches!(what, "other" | "cost");
+        if self.of_casters(effect).is_some() {
+            return Some(());
+        }
         if effect.text.as_deref() == Some(FASTER_ARROWS) {
             let faster = Effect {
                 what: "faster_arrows".into(),
@@ -1115,7 +1118,13 @@ impl Reader<'_> {
         let percent = self.points(effect).unwrap_or(30);
         let (whens, _) = words::when(effect.on.as_deref()?)?;
         let lasts = self.stays_for(effect)?;
-        let deed = Deed::new(does, To::Own).for_each(Each::Percent(percent), Per::Cost, None);
+        // https://wiki.guildwars.com/wiki/Air_Attunement: "The amount of energy regained is rounded", so 2 of 5 and 5 of 15 besides
+        // the point that always comes. https://wiki.guildwars.com/wiki/Aura_of_Restoration: "considers only the base cost"
+        let each = match does {
+            Does::GainEnergy(_) => Each::Rounded(percent),
+            _ => Each::Percent(percent),
+        };
+        let deed = Deed::new(does, To::Own).for_each(each, Per::BaseCost, None);
         let stay = self.stay(To::Own, lasts);
         for when in whens {
             *stay = stay.clone().on(when, deed.clone());

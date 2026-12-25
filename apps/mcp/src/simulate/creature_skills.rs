@@ -116,7 +116,8 @@ impl Reader<'_> {
                 let lasts = self.own_time();
                 self.gives_to(To::Own, lasts, Gives::Rooted);
                 let duplicate = Deed::new(Does::Duplicate, To::Own);
-                self.does_when(To::Own, lasts, When::Ends, duplicate);
+                // Not if it dies before
+                self.does_when(To::Own, lasts, When::RunsOut, duplicate);
             }
             ("Chomp", "other") => {
                 self.does_now(Does::Destroy, To::Target);
