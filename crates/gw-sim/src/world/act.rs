@@ -8,6 +8,7 @@ use gw_core::{Agent, AgentId, FightMessage, Position, SkillId, Told, range};
 use super::bodies::TOUCHING;
 use super::choose::Only;
 use super::items::PICK_UP_RANGE;
+use super::shots::lands_after;
 use super::{Happened, TALK_RANGE, THINK, TICK, World};
 use crate::fight::{Aim, Immune, SkillKind};
 use crate::ground::Place;
@@ -609,7 +610,10 @@ impl World {
         unit.swing = None;
         let used = &unit.skills[slot].skill;
         let skill = &used.data;
-        let time = if skill.activation.is_zero() && skill.weapon != 0 {
+        let is_attack = unit.fighter.is_some() && used.kind == SkillKind::Attack;
+        let time = if is_attack {
+            lands_after(unit.time_of_attack(used))
+        } else if skill.activation.is_zero() && skill.weapon != 0 {
             unit.attack_time()
         } else if is_half {
             unit.half_activation_of(used)
@@ -681,9 +685,16 @@ impl World {
         let recharge = unit.recharge_of(cast.slot) / if is_half { 2 } else { 1 };
         // The player is quicker, and heroes wait like foes
         let waits = !matches!(unit.role, Role::Player);
+        let skill = &unit.skills[cast.slot].skill;
+        let is_attack = unit.fighter.is_some() && skill.kind == SkillKind::Attack;
+        let rest = if is_attack {
+            unit.rest_of_attack(skill)
+        } else {
+            skill.data.aftercast
+        };
         let slot = &mut unit.skills[cast.slot];
         slot.ready_at = now + recharge;
-        unit.free_at = now + slot.skill.data.aftercast;
+        unit.free_at = now + rest;
         if waits && slot.skill.data.aftercast > Duration::ZERO {
             unit.free_at += PAUSE.mul_f32(self.dice.roll());
         }
@@ -747,17 +758,15 @@ impl World {
         let Some(target) = target.filter(|&target| self.works(index, &used, target)) else {
             return;
         };
-        if used.aim == Aim::Foe {
+        // What flies wakes when it comes down
+        if used.aim == Aim::Foe && !self.units[index].is_shot(&used) {
             self.wake(target, index);
-        }
-        if used.flies && self.is_hidden(index, target) {
-            return;
         }
         if self.is_kept_off(index, &used, target) || self.touches_nothing(index, &used, target) {
             return;
         }
         if !used.deeds.is_empty() {
-            self.perform(index, target, &used);
+            self.perform_or_shoot(index, target, used);
             return;
         }
         let at = self.units[target].agent.position;

@@ -41,6 +41,7 @@ pub struct Fighter {
     pub(crate) critical_factor: f32,
     pub(crate) avoids_criticals: u32,
     pub(crate) weapon_pierces: u32,
+    pub(crate) shot_speed: Option<f32>,
     pub(crate) strikes_twice: u32,
     pub(crate) strikes_more: usize,
     pub(crate) critical_energy: u32,
@@ -191,6 +192,7 @@ impl Fighter {
             critical_factor: std::f32::consts::SQRT_2,
             avoids_criticals: 0,
             weapon_pierces: 0,
+            shot_speed: None,
             strikes_twice: 0,
             strikes_more: 0,
             critical_energy: 0,
@@ -386,6 +388,12 @@ impl Fighter {
     /// All attacks with its weapon count so many percent of the armor less, as those of a hornbow.
     pub fn weapon_pierces(mut self, percent: u32) -> Self {
         self.weapon_pierces = percent;
+        self
+    }
+
+    /// Way per second of what its weapon shoots. That of wands and staves if not set.
+    pub fn shot_speed(mut self, speed: f32) -> Self {
+        self.shot_speed = Some(speed);
         self
     }
 
@@ -1302,6 +1310,10 @@ pub enum Gives {
     StrikeHarder(i32),
     /// Chance in percent that an attack that hits does so twice.
     StrikeTwice(u32),
+    /// The arrows of its bow fly so many percent faster,
+    ArrowsFaster(u32),
+    /// or the projectiles of its spells.
+    SpellShotsFaster(u32),
     /// Attacks strike up to so many others too that are this close to the target.
     StrikesMore {
         most: usize,

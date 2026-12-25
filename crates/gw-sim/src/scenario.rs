@@ -647,6 +647,18 @@ impl std::fmt::Debug for AtRanks {
     }
 }
 
+/// How fast something flies.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Flight {
+    /// As other shots of the weapon, or as most spells.
+    #[default]
+    Usual,
+    /// So many times as fast as usual.
+    Times(f32),
+    /// Way per second, whatever the weapon is.
+    Exactly(f32),
+}
+
 /// A skill and what it does here. The numbers it starts with are made up.
 #[derive(Clone, Debug)]
 pub struct SimSkill {
@@ -672,6 +684,8 @@ pub struct SimSkill {
     pub(crate) sometimes: Option<(u32, Vec<Deed>)>,
     pub(crate) at_ranks: Option<AtRanks>,
     pub(crate) flies: bool,
+    pub(crate) flight: Flight,
+    pub(crate) is_easy_to_interrupt: bool,
     pub(crate) overcast: u32,
     /// Percent of the health.
     pub(crate) sacrifice: u32,
@@ -722,6 +736,8 @@ impl SimSkill {
             sometimes: None,
             at_ranks: None,
             flies: false,
+            flight: Flight::Usual,
+            is_easy_to_interrupt: false,
             overcast: 0,
             sacrifice: 0,
             attribute: "",
@@ -876,6 +892,18 @@ impl SimSkill {
     /// A projectile, which stops at what blocks the view. Attack skills always do.
     pub fn flies(mut self) -> Self {
         self.flies = true;
+        self
+    }
+
+    /// How fast that is, or the arrow of an attack skill.
+    pub fn flight(mut self, flight: Flight) -> Self {
+        self.flight = flight;
+        self
+    }
+
+    /// Any hit of an attack interrupts it.
+    pub fn is_easy_to_interrupt(mut self) -> Self {
+        self.is_easy_to_interrupt = true;
         self
     }
 

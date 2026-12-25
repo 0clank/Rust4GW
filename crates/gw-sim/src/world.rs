@@ -15,6 +15,7 @@ mod places;
 mod prepare;
 mod ranks;
 mod read;
+mod shots;
 mod talk;
 mod team;
 mod trade;
@@ -336,6 +337,7 @@ pub struct World {
     dice: Dice,
     /// What skills do later.
     pending: Vec<Pending>,
+    shots: Vec<shots::Shot>,
     /// Traps, wells and wards.
     laid: Vec<Laid>,
     /// Foes that are not there yet.
@@ -746,6 +748,7 @@ impl World {
             flashes: 0,
             dice: Dice(scenario.seed),
             pending: Vec::new(),
+            shots: Vec::new(),
             laid: Vec::new(),
             hidden: Vec::new(),
             depth: 0,
@@ -846,6 +849,7 @@ impl World {
             .collect();
         self.units.clear();
         self.pending.clear();
+        self.shots.clear();
         self.laid.clear();
         self.hidden.clear();
         self.block = None;
