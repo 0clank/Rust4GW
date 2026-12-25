@@ -844,6 +844,29 @@ impl World {
         {
             return None;
         }
+        // https://wiki.guildwars.com/wiki/%22Fall_Back!%22: heroes use it to be faster, and not if all have something else for that
+        let speeds_up = skill
+            .deeds
+            .iter()
+            .find_map(|deed| match (&deed.what, deed.to) {
+                (Does::Leaves(stay), To::Party(range)) if stay.gives.iter().any(is_faster) => {
+                    Some(range)
+                }
+                _ => None,
+            });
+        if let Some(range) = speeds_up.filter(|_| own.is_party()) {
+            let those = self
+                .units
+                .iter()
+                .filter(|unit| unit.is_party() && unit.is_up() && unit.distance_to(own) <= range);
+            let (mut all, mut moving, mut slow) = (0, 0, false);
+            for unit in those {
+                all += 1;
+                moving += usize::from(unit.is_moving());
+                slow |= !unit.all_given().any(|it| is_faster(&it));
+            }
+            return (slow && 2 * moving >= all).then_some((5, index));
+        }
         match skill.aim {
             Aim::Own if skill.is_kept_up => (!has_it(own)).then_some((4, index)),
             Aim::Own => (!has_it(own)).then_some((5, index)),
@@ -1250,4 +1273,8 @@ fn removes_conditions(does: &Does) -> bool {
 /// Whether it does nothing without a spirit.
 fn goes_by_spirits(deed: &Deed) -> bool {
     deed.only_if == OnlyIf::SpiritNear || deed.count.is_some_and(|it| it.of == Per::SpiritNear)
+}
+
+fn is_faster(gives: &Gives) -> bool {
+    matches!(gives, Gives::FasterMove(percent) if *percent > 0)
 }
