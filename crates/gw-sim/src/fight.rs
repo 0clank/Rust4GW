@@ -756,6 +756,7 @@ pub enum Per {
     /// Of whoever does it.
     OwnEnchantment,
     OwnCondition,
+    /// Of either side, in earshot.
     SpiritNear,
     /// In earshot.
     AllyNear,
@@ -797,6 +798,10 @@ pub enum Per {
     OwnOvercast,
     /// Somebody that this skill has knocked down.
     KnockedDown,
+    /// Point of health that others have lost by this skill so far, without damage.
+    HealthLost,
+    /// Second that the spirit has lived which does it.
+    SecondAlive,
     /// Spirit of the own side this close to whoever does it.
     SpiritAround(u32),
     /// Somebody of the other side this close to the target who has a condition or a hex.
@@ -818,6 +823,7 @@ impl Does {
             Self::LoseHealth(_) => Self::LoseHealth(points),
             Self::Sacrifice(_) => Self::Sacrifice(points),
             Self::Heal(_) => Self::Heal(points),
+            Self::GainHealth(_) => Self::GainHealth(points),
             Self::GainEnergy(_) => Self::GainEnergy(points),
             Self::LoseEnergy(_) => Self::LoseEnergy(points),
             Self::GainAdrenaline(_) => Self::GainAdrenaline(points),
@@ -954,6 +960,9 @@ pub enum Does {
     StealHealth(u32),
     LoseHealth(u32),
     Heal(u32),
+    /// Health that is no healing: nothing makes it more or less, and spirits get it too.
+    // https://wiki.guildwars.com/wiki/Heal
+    GainHealth(u32),
     GainEnergy(u32),
     LoseEnergy(u32),
     /// The nearest spirit of any side loses all energy, and whoever does it gains this percent of it.
@@ -1232,6 +1241,8 @@ pub enum To {
     Spirits(f32),
     /// The own side's spirit that is nearest to whoever does it.
     NearestSpirit,
+    /// The nearest spirit of either side, as far as spells go.
+    NearestAnySpirit,
     /// Those on the other side who are this close to whoever does it, and at most so many.
     FoesNear {
         range: f32,
@@ -1306,7 +1317,10 @@ pub enum OnlyIf {
     Hexes(usize),
     /// Whoever does it has less than this percent of its health.
     HealthBelow(u32),
+    /// A spirit of either side is in earshot of whoever does it.
     SpiritNear,
+    /// The same, or a corpse.
+    SpiritOrCorpseNear,
     /// The same, or whoever does it holds an item.
     SpiritNearOrItem,
     /// Whoever does it is Overcast.
@@ -1829,12 +1843,18 @@ pub enum When {
     HitsWithSkill,
     HitsCritically,
     Dies,
-    /// It drops what it holds, such as the ashes of a spirit.
+    /// It drops what it holds, such as the ashes of a spirit: for another item, when the time is over, or when it dies.
     Dropped,
     Kills,
     /// Something takes health from it.
     Hurt,
     HurtBy(DamageKind),
+    /// A hit would do more damage than this before anything makes it less. The hit comes afterwards.
+    WouldTake(u32),
+    /// Damage or stolen health of somebody of the other side is about to come. If that is a minion, it is about its master.
+    WouldLoseToFoe,
+    /// Points were taken off a hit, see [`Gives::LessPoints`].
+    Lessened,
     HitByAttack,
     KnockedDown,
     GetsCondition,
@@ -1960,6 +1980,7 @@ pub struct Spirit {
     pub(crate) zones: Vec<(ZoneFor, Stay)>,
     pub(crate) when_dies: Vec<Deed>,
     pub(crate) heals_ally: Option<(u32, Duration)>,
+    pub(crate) heals_party: Option<u32>,
 }
 
 impl Spirit {
@@ -1975,7 +1996,14 @@ impl Spirit {
             zones: Vec::new(),
             when_dies: Vec::new(),
             heals_ally: None,
+            heals_party: None,
         }
+    }
+
+    /// Heals all of the party in earshot who need it each second, and loses as much for each of them.
+    pub fn heals_party(mut self, points: u32) -> Self {
+        self.heals_party = Some(points);
+        self
     }
 
     /// Heals the ally in its area who needs it most, once in this time.
@@ -2048,6 +2076,7 @@ impl Spirit {
             || !self.zones.is_empty()
             || !self.when_dies.is_empty()
             || self.heals_ally.is_some()
+            || self.heals_party.is_some()
     }
 
     // Worked out from three kinds in recordings: 492 at level 15 with Spawning Power 16, 459 at 14 with 16, 395 at 13 with 13

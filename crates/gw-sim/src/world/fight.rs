@@ -85,6 +85,7 @@ struct Done {
     removed_skills: Vec<gw_core::SkillId>,
     interrupted_attack: bool,
     energy_lost: u32,
+    health_lost: f32,
     /// So many.
     knocked_down: u32,
     blocked: bool,
@@ -565,8 +566,7 @@ impl World {
             fighter.upgrades.gains_energy,
         );
         if steals > 0 && self.units[target].is_up() {
-            self.harm(target, index, steals as f32, Way::Steal);
-            self.heal(index, steals as f32);
+            self.steal(target, index, steals as f32);
         }
         self.gain_energy(index, gains);
         self.react(index, target, When::Hits);
@@ -646,17 +646,16 @@ impl World {
             Gives::BlockShots(percent) if !is_melee => Some(percent),
             _ => None,
         });
-        if self.comes_true(chance) {
-            return true;
-        }
+        let is_blocked = self.comes_true(chance);
         let guard = self.guard(target, |guard| matches!(guard, Guard::Block { .. }));
+        // The spirit pays also when something else has blocked: https://wiki.guildwars.com/wiki/Displacement
         if let Some((spirit, Guard::Block { percent, costs })) = guard
-            && self.dice.roll() * 100.0 < percent as f32
+            && (is_blocked || self.dice.roll() * 100.0 < percent as f32)
         {
             self.wear_out(spirit, costs);
             return true;
         }
-        false
+        is_blocked
     }
 
     /// A living spirit that protects this one.
@@ -955,6 +954,12 @@ impl World {
                 }
             }
         }
+        if points > 0.0 && way != Way::Lose {
+            self.react_before(target, by, points, way);
+            if !self.units[target].is_up() {
+                return;
+            }
+        }
         let unit = &self.units[target];
         let most = unit.max_health as f32;
         if let Some(fighter) = &unit.fighter
@@ -1016,6 +1021,9 @@ impl World {
                 is_limited = true;
             }
             self.units[target].last_kept_off = less;
+            if less > 0.0 {
+                self.react(target, by, When::Lessened);
+            }
             points = self.absorb(target, points);
             points = self.spare(target, points);
             points = self.turn_to_health(target, points);
@@ -1062,6 +1070,45 @@ impl World {
             if let Way::Damage(Some(kind)) = way {
                 self.react(target, by, When::HurtBy(kind));
             }
+        }
+    }
+
+    /// What happens before somebody takes a hit, whatever makes that hit less afterwards.
+    // https://wiki.guildwars.com/wiki/Spirit_Bond and https://wiki.guildwars.com/wiki/Vengeful_Weapon
+    fn react_before(&mut self, target: usize, by: usize, points: f32, way: Way) {
+        if matches!(way, Way::Damage(_)) {
+            self.react_if(target, by, |on| match on {
+                When::WouldTake(most) => points > most as f32,
+                _ => false,
+            });
+        }
+        if self.are_foes(target, by) {
+            let master = self.units[by].minion.as_ref().map(|it| it.master);
+            let master = master.and_then(|it| self.find(it));
+            let from = master.filter(|&it| self.units[it].is_up()).unwrap_or(by);
+            self.react(target, from, When::WouldLoseToFoe);
+        }
+    }
+
+    /// Whoever steals gets what the other one has lost, and one more if that one dies.
+    // https://wiki.guildwars.com/wiki/Life_stealing
+    fn steal(&mut self, target: usize, by: usize, points: f32) {
+        let before = self.units[target].health;
+        self.harm(target, by, points, Way::Steal);
+        let unit = &self.units[target];
+        let lost = match unit.is_up() {
+            true => before - unit.health,
+            false => before + 1.0,
+        };
+        self.gain_health(by, lost.clamp(0.0, points));
+    }
+
+    /// Health that is no healing.
+    // https://wiki.guildwars.com/wiki/Heal
+    fn gain_health(&mut self, index: usize, points: f32) {
+        let unit = &mut self.units[index];
+        if unit.is_up() {
+            unit.health = unit.most_health().min(unit.health + points);
         }
     }
 
@@ -1664,10 +1711,7 @@ impl World {
             let staying = unit.staying.iter();
             staying.filter(|it| it.kind == SkillKind::Hex).count()
         };
-        let is_spirit_near = || {
-            let spirit = self.nearest_spirit(by.index);
-            spirit.is_some_and(|it| self.units[it].distance_to(own) <= range::exact::EARSHOT)
-        };
+        let is_spirit_near = || self.has_spirit_near(by.index);
         match deed.only_if {
             OnlyIf::Always => true,
             OnlyIf::Interrupted => done.interrupted,
@@ -1695,6 +1739,15 @@ impl World {
             OnlyIf::Hexes(count) => target.is_some_and(|it| hexes(&self.units[it]) >= count),
             OnlyIf::HealthBelow(percent) => own.health_part() * 100.0 < percent as f32,
             OnlyIf::SpiritNear => is_spirit_near(),
+            OnlyIf::SpiritOrCorpseNear => {
+                let mut units = self.units.iter();
+                is_spirit_near()
+                    || units.any(|it| {
+                        it.agent.is_dead()
+                            && it.leaves_corpse
+                            && it.distance_to(own) <= range::exact::EARSHOT
+                    })
+            }
             OnlyIf::SpiritNearOrItem => {
                 self.holds(own, While::Has(SkillKind::Item)) || is_spirit_near()
             }
@@ -1924,9 +1977,17 @@ impl World {
             Per::OwnEnchantment => kinds(own, SkillKind::Enchantment),
             Per::OwnCondition => conditions(own),
             Per::SpiritNear => count_near(
-                &|it| it.spirit.is_some() && it.is_up() && !it.is_against(own),
+                &|it| it.spirit.is_some() && it.is_up(),
                 range::exact::EARSHOT,
             ),
+            Per::HealthLost => done.health_lost.round() as u32,
+            Per::SecondAlive => {
+                let made = own
+                    .spirit
+                    .as_ref()
+                    .map(|it| self.now.saturating_sub(it.made));
+                made.unwrap_or_default().as_secs() as u32
+            }
             Per::AllyNear => count_near(
                 &|it| is_member(it) && it.is_up() && !it.is_against(own),
                 range::exact::EARSHOT,
@@ -2419,6 +2480,7 @@ impl World {
             To::Target => target.into_iter().collect(),
             To::Own => vec![own],
             To::NearestSpirit => self.nearest_spirit(own).into_iter().collect(),
+            To::NearestAnySpirit => self.spirit_to_drain(own).into_iter().collect(),
             To::Spirits(range) => {
                 let me = &self.units[own];
                 let near = self.units.iter().enumerate().filter(|(_, unit)| {
@@ -2500,12 +2562,16 @@ impl World {
                 }
             }
             Does::StealHealth(points) => {
-                let points = *points as f32;
-                self.harm(target, own, points, Way::Steal);
-                self.heal(own, points);
+                self.steal(target, own, *points as f32);
             }
-            Does::LoseHealth(points) => self.harm(target, own, *points as f32, Way::Lose),
             Does::Sacrifice(percent) => self.sacrifice(target, *percent),
+            Does::LoseHealth(points) => {
+                let before = self.units[target].health.max(0.0);
+                self.harm(target, own, *points as f32, Way::Lose);
+                let left = self.units[target].health.max(0.0);
+                done.health_lost += (before - left).max(0.0);
+            }
+            Does::GainHealth(points) => self.gain_health(target, *points as f32),
             Does::Heal(points) => {
                 let (skill, _) = by.cause;
                 let unit = &self.units[own];
@@ -3066,6 +3132,10 @@ impl World {
     }
 
     pub(super) fn heal(&mut self, index: usize, points: f32) {
+        // https://wiki.guildwars.com/wiki/Spirit: they are immune to healing, but not to what gives health in other ways
+        if self.units[index].spirit.is_some() {
+            return;
+        }
         let company = self.company_of(index, range::exact::EARSHOT) as i32;
         let unit = &mut self.units[index];
         // https://wiki.guildwars.com/wiki/Deep_Wound
@@ -3235,17 +3305,7 @@ impl World {
         if self.units.iter().filter(is_hurt).count() < DROPS_FOR {
             return;
         }
-        let ashes = self.units[index].staying.remove(place);
-        self.units[index].show_staying();
-        let deeds = ashes.stay.on.iter().filter(|(on, _)| *on == When::Dropped);
-        let deeds: Vec<_> = deeds.map(|(_, deed)| deed.clone()).collect();
-        let by = By {
-            index,
-            cause: (ashes.skill, ashes.kind),
-            holder: Some(index),
-        };
-        let at = self.units[index].agent.position;
-        self.perform_all(by, Some(index), at, &deeds);
+        self.take_off(index, place);
     }
 
     /// Something is gone from `index`, and does what it does then.
@@ -3284,7 +3344,9 @@ impl World {
         let since = (staying.stay.lasts + self.now).saturating_sub(staying.until);
         self.units[index].last_on = since;
         let deeds = staying.stay.on.iter();
-        let deeds = deeds.filter(|(on, _)| *on == When::Ends || *on == how);
+        // https://wiki.guildwars.com/wiki/End_effect: an item is dropped "deliberately or due to the ending of a skill's duration"
+        let ends = |on: When| matches!(on, When::Ends | When::Dropped) || on == how;
+        let deeds = deeds.filter(|(on, _)| ends(*on));
         let deeds: Vec<_> = deeds.map(|(_, deed)| deed.clone()).collect();
         if deeds.is_empty() {
             return;
@@ -3507,14 +3569,13 @@ impl World {
 
     fn summon(&mut self, by: By, spirit: &Spirit) {
         let master = self.units[by.index].id();
-        // The new ones take the place of the old ones, also of those that an ally made near them.
+        // The new ones take the place of the old ones of any ally near them. Those further away stay.
         // https://wiki.guildwars.com/wiki/Spirit
         for index in 0..self.units.len() {
             let (own, unit) = (&self.units[by.index], &self.units[index]);
             let is_near = !unit.is_against(own) && unit.distance_to(own) <= range::exact::SPIRIT;
             let state = unit.spirit.as_ref();
-            let is_same =
-                state.is_some_and(|it| it.skill == by.cause.0 && (it.master == master || is_near));
+            let is_same = is_near && state.is_some_and(|it| it.skill == by.cause.0);
             if is_same && unit.is_up() {
                 self.fell(index);
             }
@@ -3545,6 +3606,7 @@ impl World {
                 is: spirit.clone(),
                 master,
                 skill: by.cause.0,
+                number,
                 made: self.now,
                 until: self.now + spirit.lasts,
                 wore_out: false,
@@ -3571,15 +3633,26 @@ impl World {
     fn call_spirits(&mut self, index: usize) {
         let (master, at) = (self.units[index].id(), self.units[index].agent.position);
         let plane = self.units[index].agent.plane;
-        let mut number = 0.0;
-        for unit in &mut self.units {
-            let is_own = unit.spirit.as_ref().is_some_and(|it| it.master == master);
-            if is_own && unit.is_up() && unit.agent.position.distance_to(at) <= range::exact::PARTY
-            {
-                unit.agent.position = at.towards(number, 80.0);
-                unit.agent.plane = plane;
-                number += 1.0;
+        let away = |unit: &Unit| unit.agent.position.distance_to(at);
+        let own = self.units.iter().enumerate().filter_map(|(index, unit)| {
+            let state = unit.spirit.as_ref().filter(|it| it.master == master)?;
+            let is_near = unit.is_up() && away(unit) <= range::exact::PARTY;
+            is_near.then_some((index, away(unit), (state.skill, state.number)))
+        });
+        let mut own: Vec<_> = own.collect();
+        own.sort_by(|a, b| a.1.total_cmp(&b.1));
+        // Of several of one type only the nearest comes, and the others are destroyed
+        // https://wiki.guildwars.com/wiki/Summon_Spirits
+        let mut came = Vec::new();
+        for (index, _, of_type) in own {
+            if came.contains(&of_type) {
+                self.fell(index);
+                continue;
             }
+            let unit = &mut self.units[index];
+            unit.agent.position = at.towards(came.len() as f32, 80.0);
+            unit.agent.plane = plane;
+            came.push(of_type);
         }
     }
 
@@ -3826,9 +3899,11 @@ impl World {
     }
 
     pub(super) fn has_spirit_near(&self, index: usize) -> bool {
+        // "If any spirits are within earshot": https://wiki.guildwars.com/wiki/Spirit_Light and others
         let own = &self.units[index];
-        let spirit = self.nearest_spirit(index);
-        spirit.is_some_and(|it| self.units[it].distance_to(own) <= range::exact::EARSHOT)
+        self.units.iter().any(|unit| {
+            unit.spirit.is_some() && unit.is_up() && unit.distance_to(own) <= range::exact::EARSHOT
+        })
     }
 
     /// Something keeps off skills that need a touch.
@@ -4031,6 +4106,11 @@ impl World {
             self.heal_one_near(index, cause, points);
             return;
         }
+        if let Some(points) = state.is.heals_party {
+            self.units[index].next_hit = now + ms(1_000);
+            self.heal_party_near(index, points);
+            return;
+        }
         if state.is.attacks.is_empty() {
             return;
         }
@@ -4084,6 +4164,29 @@ impl World {
         }
     }
 
+    // https://wiki.guildwars.com/wiki/Rejuvenation: only those below full health, and it pays for each of them
+    fn heal_party_near(&mut self, index: usize, points: u32) {
+        let own = &self.units[index];
+        let is_hurt = |unit: &Unit| {
+            is_member(unit)
+                && unit.is_up()
+                && !unit.is_against(own)
+                && unit.health < unit.most_health()
+                && unit.distance_to(own) <= range::exact::EARSHOT
+        };
+        let hurt: Vec<_> = (0..self.units.len())
+            .filter(|&it| is_hurt(&self.units[it]))
+            .collect();
+        for one in hurt {
+            if !self.units[index].is_up() {
+                return;
+            }
+            self.heal(one, points as f32);
+            self.units[index].hurt_at = Some(self.now);
+            self.lose(index, points as f32);
+        }
+    }
+
     /// What a spirit has shot arrives, at somebody who is still alive.
     pub(super) fn spirit_hits(&mut self, index: usize, target: usize) {
         let Some(state) = &self.units[index].spirit else {
@@ -4100,11 +4203,14 @@ impl World {
             cause: (skill, SkillKind::Attack),
             holder: None,
         };
-        for does in &attacks {
-            self.perform_one(by, target, does, &mut Done::default());
+        let at = self.units[target].agent.position;
+        for does in attacks {
+            let deed = Deed::new(does, To::Target);
+            self.perform_all(by, Some(target), at, &[deed]);
         }
+        // https://wiki.guildwars.com/wiki/Vampirism: always the same, and as stolen health, not as healing
         if let Some(master) = self.find(master).filter(|_| heals > 0) {
-            self.heal(master, heals as f32);
+            self.gain_health(master, heals as f32);
         }
         self.react(index, target, When::Hits);
         if self.units[target].is_up() {

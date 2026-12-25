@@ -318,7 +318,7 @@ impl Reader<'_> {
             ("Heal as One", "life_stealing") => {
                 let deeds = [
                     Deed::new(Does::LoseHealth(points?), To::Target),
-                    Deed::new(Does::Heal(points?), To::Holder),
+                    Deed::new(Does::GainHealth(points?), To::Holder),
                 ];
                 for deed in deeds {
                     self.does_when(To::Pet, lasts, When::Hits, deed);
@@ -541,14 +541,6 @@ impl Reader<'_> {
             ("Complicate", "disable") if effect.area.is_some() => {
                 let does = Does::Disable(Which::LikeInterrupted, self.lasts(effect)?);
                 self.does_now_if(does, foes_around(AREA, false), OnlyIf::Interrupted);
-            }
-            ("Lamentation", "damage") => {
-                let deed = Deed::new(Does::Damage(points?, None), foes_around(NEARBY, true));
-                let near = [
-                    Against::NearAnySpirit(EARSHOT),
-                    Against::NearCorpse(EARSHOT),
-                ];
-                self.deeds.push(deed.against(near));
             }
             ("Persistence of Memory", _) => {
                 let deed = Deed::new(Does::Recharge(Which::Stopped, 100), To::Own);

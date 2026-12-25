@@ -377,7 +377,7 @@ impl Reader<'_> {
             }
             ("Reverse Hex", "less_damage_taken") => {
                 let stay = Stay::new(self.lasts(effect)?).gives(Gives::LessPoints(points?));
-                let does = Does::Leaves(stay.counted(1, When::Hurt));
+                let does = Does::Leaves(stay.counted(1, When::Lessened));
                 self.does_now_if(does, To::Target, OnlyIf::Removed);
             }
             ("Shield Guardian", "heal") => {

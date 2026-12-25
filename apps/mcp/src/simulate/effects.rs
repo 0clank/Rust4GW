@@ -195,7 +195,8 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
     };
     let is_alone = reader.alone().is_some();
     for effect in skill.does.iter().filter(|_| !is_alone) {
-        let is_done = reader.pays_back(effect).is_some()
+        let is_done = reader.of_healers(effect).is_some()
+            || reader.pays_back(effect).is_some()
             || reader.changed(effect).is_some()
             || reader.effect(effect).is_some()
             || reader.more(effect).is_some();
@@ -209,14 +210,20 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
     let (mut deeds, missing) = reader.end();
     let mut heals_aside = false;
     let is_of_monk = skill.list == "monk";
-    if is_of_monk && kind.is_spell() && aim == Aim::Ally && favor > 0 {
+    // Those without a target heal whoever uses them, see https://wiki.guildwars.com/wiki/Healing_Ring
+    let gets_favor = match aim {
+        Aim::Ally | Aim::OtherAlly => Some(To::Target),
+        Aim::Own => Some(To::Own),
+        _ => None,
+    };
+    if let Some(to) = gets_favor.filter(|_| is_of_monk && kind.is_spell() && favor > 0) {
         let times = if skill.does.iter().any(doubles_favor) {
             2
         } else {
             1
         };
         heals_aside = !deeds.iter().any(|it| matches!(it.what, Does::Heal(_)));
-        deeds.push(Deed::new(Does::Heal(favor * times), To::Target));
+        deeds.push(Deed::new(Does::Heal(favor * times), to));
     }
     if kind == SkillKind::Attack {
         strikes_others(skill, &mut deeds);
@@ -479,7 +486,7 @@ impl Reader<'_> {
         Some(match (effect.to.as_deref(), area) {
             (Some("self"), _) => To::Own,
             (Some("party"), Some(range)) if effect.around.as_deref() == Some("target") => {
-                To::AlliesAround(range)
+                To::PartyOfTarget(range)
             }
             // Minions are allies, but not in the party
             (Some("party"), Some(range)) if effect.around.is_none() => To::Party(range),
@@ -659,7 +666,13 @@ impl Reader<'_> {
             return None;
         }
         let does = self.does(effect)?;
-        let to = self.to(effect)?;
+        let to = match (effect.on.as_deref(), effect.to.as_deref()) {
+            // Wherever they are. The dead among them have to be near
+            (Some("drop"), Some("party")) if !matches!(does, Does::Revive { .. }) => {
+                To::Party(range::exact::PARTY)
+            }
+            _ => self.to(effect)?,
+        };
         match effect.on.as_deref() {
             None | Some("hit") => {
                 let deed = Deed::new(does, to).only_if(only_if);
@@ -724,8 +737,8 @@ impl Reader<'_> {
             }
             Some(CREATION) => self.when(effect, To::Own, When::Creates, does, to)?,
             Some("drop") => {
-                let to = match effect.to.as_deref() {
-                    Some("party") => To::Party(range::exact::PARTY),
+                let to = match (&does, to) {
+                    (Does::Revive { .. }, To::Party(range)) => To::Dead(range),
                     _ => to,
                 };
                 self.when(effect, To::Own, When::Dropped, does, to)?;
@@ -844,6 +857,13 @@ impl Reader<'_> {
             "health_loss" => Does::LoseHealth(self.points(effect)?),
             "heal" if effect.only_if.as_deref() == Some("equals Divine Favor bonus") => {
                 Does::Heal(self.favor)
+            }
+            // Spirits cannot be healed, but this reaches them: https://wiki.guildwars.com/wiki/Heal
+            "heal"
+                if effect.to.as_deref() == Some("spirits")
+                    || effect.on.as_deref() == Some(CREATION) =>
+            {
+                Does::GainHealth(self.points(effect)?)
             }
             "heal" => Does::Heal(self.points(effect)?),
             "energy_gain" => {
@@ -1122,9 +1142,62 @@ mod tests {
         let burst = [
             "Heal(140), to: Target",
             "Heal(38), to: Target",
-            "Heal(38), to: AlliesAround",
+            "Heal(38), to: PartyOfTarget",
         ];
         assert_has(1118, 18, &burst);
+    }
+
+    /// https://wiki.guildwars.com/wiki/Healing_Ring: a spell without a target heals whoever uses it. Draw Conditions has another ally
+    /// as its target, and the health for its user is no healing.
+    #[test]
+    fn divine_favor_heals_the_user_of_a_spell_without_a_target() {
+        let heavens_delight = deeds(1117, 12);
+        assert!(
+            heavens_delight.contains("Heal(38), to: Own"),
+            "{heavens_delight}"
+        );
+        let (draw_conditions, spear_of_light) = (311, 1130);
+        assert_has(
+            draw_conditions,
+            12,
+            &["Heal(38), to: Target", "GainHealth("],
+        );
+        assert!(!deeds(spear_of_light, 12).contains("Heal(38)"));
+    }
+
+    /// From the pages of these skills in the wiki.
+    #[test]
+    fn skills_of_ritualists_and_monks_depend_on_what_the_wiki_says() {
+        // The ashes are held by their user alone, and everybody in the party is healed when they are dropped
+        let kaolai = deeds(1219, 12);
+        assert!(kaolai.contains("(Dropped, Deed { what: Heal("), "{kaolai}");
+        assert_eq!(kaolai.matches("Leaves(").count(), 1, "{kaolai}");
+        // Half of the health is lost first, and the other one gets as much as is left
+        let flesh = deeds(791, 12);
+        let (loses, revives) = (flesh.find("LosePart(50)"), flesh.find("health: None"));
+        assert!(loses.unwrap() < revives.unwrap(), "{flesh}");
+        // Weapon of Quickening is for spells and binding rituals, Brutal Weapon for those without enchantments
+        let quickening = [
+            "FasterRecharge(Spells, 33)",
+            "FasterRecharge(Kind(Ritual), 33)",
+        ];
+        assert_has(1268, 12, &quickening);
+        assert_has(
+            1258,
+            12,
+            &["gives_while: [(NotEnchanted, StrikeHarder(13))]"],
+        );
+        assert_has(962, 12, &["to: NearestAnySpirit", "of: HealthLost"]);
+        assert_has(916, 12, &["only_if: SpiritOrCorpseNear"]);
+        assert_has(1251, 12, &["of: SecondAlive"]);
+        assert_has(
+            1114,
+            12,
+            &["counts: Some(WouldTake(50))", "times: Some(10)"],
+        );
+        assert_has(964, 12, &["counts: Some(WouldLoseToFoe)", "times: Some(1)"]);
+        assert_has(848, 12, &["counts: Some(Lessened)"]);
+        assert_has(1255, 12, &["All([", "of: KnockedDown"]);
     }
 
     #[test]
@@ -1205,7 +1278,7 @@ mod tests {
         let hex = "FoesAround { range: 166.0, with_target: true";
         assert_has(835, 15, &["Struck, Deed { what: Heal(20)", hex]);
         assert_has(1230, 15, &["Creates, Deed { what: GainEnergy(6)"]);
-        let gift = "Creates, Deed { what: Heal(50), to: AlliesAround(252.0)";
+        let gift = "Creates, Deed { what: GainHealth(50), to: AlliesAround(252.0)";
         assert_has(1480, 15, &[gift]);
     }
 

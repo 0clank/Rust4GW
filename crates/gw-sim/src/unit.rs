@@ -185,6 +185,8 @@ pub(crate) struct SpiritState {
     pub master: AgentId,
     /// It came from this one.
     pub skill: SkillId,
+    /// Which of those that came at once. Two with the same one are of the same type.
+    pub number: u32,
     pub made: Duration,
     pub until: Duration,
     /// It died because it protected somebody.
