@@ -374,8 +374,8 @@ fn the_outpost_is_left_twice_if_the_exit_is_far_away() {
 
 #[test]
 fn the_way_out_goes_around_a_wall() {
-    // The exit is behind it, and the way of the original leads straight there
-    let ground = Ground::drawn(&["###########", "###.#######", "###.#######"]);
+    // The exit is behind it, and the way of the original leads straight there. The game client finds no way around by itself
+    let ground = Ground::drawn(&["###########", "###.#######", "###.#######"]).hides_ways();
     let entry = at(100.0, 100.0);
     let exit = at(2_100.0, 100.0);
     let outpost = Map::outpost(OUTPOST, entry)
