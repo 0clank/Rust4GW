@@ -3,11 +3,11 @@
 use std::collections::HashSet;
 use std::time::Duration;
 
-use gw_api::npc::{NpcFilter, find_npcs, go_to_npc};
+use gw_api::npc::{NpcFilter, find_npcs, find_offer, go_to_npc, has_text};
 use gw_api::quests::{QuestStep, quest_of};
 use gw_core::{
-    AgentId, Command, DialogId, DialogOffer, DialogWindow, Error, Instance, Position, QuestId,
-    Result, Session,
+    AgentId, Answer, Command, DialogId, DialogOffer, DialogWindow, Error, Instance, Position,
+    QuestId, Result, Session,
 };
 
 use crate::cinematics::{is_cinematic, wait_loaded};
@@ -26,7 +26,7 @@ pub enum Expect {
 pub struct Talk<'a> {
     pub npc: NpcFilter,
     /// Given one after the other.
-    pub dialogs: &'a [DialogId],
+    pub answers: &'a [Answer],
     pub expect: Option<Expect>,
     /// Longest time for the NPC to come into sight.
     pub find_limit: Duration,
@@ -85,6 +85,9 @@ impl Walker {
             // NPCs far away cannot be seen
             self.reach(watch, at, true)?;
         }
+        if has_text(talk.answers) {
+            watch.send(Command::WatchDialogs)?;
+        }
         let wants_bundle = talk.expect == Some(Expect::Bundle);
         let mut tried = HashSet::new();
         let talks = if wants_bundle {
@@ -138,19 +141,33 @@ impl Walker {
         let session = watch.session;
         let before = window(watch)?.map(|window| window.messages);
         self.approach(watch, npc)?;
-        if !talk.dialogs.is_empty() {
+        if !talk.answers.is_empty() {
             wait_for_offers(watch, before, Duration::from_millis(1_500))?;
         }
         let wants_cinematic = talk.expect == Some(Expect::Cinematic);
         let mut is_done = true;
-        for (index, dialog) in talk.dialogs.iter().enumerate() {
+        let mut last_seen = before;
+        for (index, wanted) in talk.answers.iter().enumerate() {
             if wants_cinematic && self.has_cinematic_begun(watch)? {
                 break;
             }
             watch.check_map()?;
-            let is_last = index + 1 == talk.dialogs.len();
+            let is_last = index + 1 == talk.answers.len();
+            let dialog = match wanted {
+                Answer::Id(id) => *id,
+                Answer::Text(text) => {
+                    let found = find_offer(session, text, last_seen);
+                    watch.check_map()?;
+                    let Some(id) = found? else {
+                        is_done &= !is_last;
+                        continue;
+                    };
+                    id
+                }
+            };
+            last_seen = window(watch)?.map(|window| window.messages);
             // Quests taken and rewards all have to work. Of the others, those before the last one may already be done
-            if !answer(watch, *dialog, before)? && (is_last || changes_log(*dialog)) {
+            if !answer(watch, dialog, before)? && (is_last || changes_log(dialog)) {
                 is_done = false;
             }
         }
@@ -197,13 +214,14 @@ impl Walker {
                 if Some(now.messages) == before {
                     break;
                 }
-                let Some(offer) = best_offer(&now.offers, talk.dialogs, &chosen) else {
+                let wanted = wanted_of(&now, talk.answers);
+                let Some(offer) = best_offer(&now.offers, &wanted, &chosen) else {
                     break;
                 };
                 picks += 1;
                 chosen.insert(offer.id);
                 session.info(format!("Trying {}", offer_text(offer)));
-                let is_expected = talk.dialogs.contains(&offer.id);
+                let is_expected = wanted.contains(&offer.id);
                 before = Some(now.messages);
                 watch.send(Command::Dialog(offer.id))?;
                 if wants_cinematic {
@@ -417,7 +435,11 @@ fn wait_for_log(watch: &Watch, quest: QuestId, step: QuestStep) -> watch::Result
 /// The last answer takes a quest or its reward, and the log shows that it is done.
 // CampaignStory.au3: CampaignStoryQuestDone
 fn is_log_done(watch: &Watch, talk: &Talk) -> watch::Result<bool> {
-    match talk.dialogs.last().copied().and_then(quest_of) {
+    let last = match talk.answers.last() {
+        Some(Answer::Id(id)) => quest_of(*id),
+        _ => None,
+    };
+    match last {
         Some((quest, step @ (QuestStep::Take | QuestStep::TakeReward))) => {
             let quests = watch.read(|| watch.session.quests())?;
             Ok(quests.contains(&quest) == (step == QuestStep::Take))
@@ -439,6 +461,18 @@ pub(crate) fn wait_for_bundle(watch: &Watch, limit: Duration) -> watch::Result<b
         }
         session.sleep(Duration::from_millis(150))?;
     }
+}
+
+/// The numbers of the answers. Of those with a text only the ones that are offered now, as the others are not known.
+fn wanted_of(window: &DialogWindow, answers: &[Answer]) -> Vec<DialogId> {
+    let ids = answers.iter().filter_map(|answer| match answer {
+        Answer::Id(id) => Some(*id),
+        Answer::Text(text) => match window.offers_with(text)[..] {
+            [offer] => Some(offer.id),
+            _ => None,
+        },
+    });
+    ids.collect()
 }
 
 /// The most promising one that was not chosen yet. The first one if two are as good.

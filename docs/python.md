@@ -252,9 +252,9 @@ clients save the same note at the same time, the last one counts.
 
 | `gw.npc` | |
 |---|---|
-| `talk(at, model, dialogs)` | Goes to an NPC and gives these answers |
+| `talk(at, model, dialogs)` | Goes to an NPC and gives these answers, each by its text, such as `"I have a few questions."`, or its number. Of a text, a part is enough that only one answer has. Raises `Error` if a text is not offered |
 | `kneel()` | Kneels, so that the champion of a god appears in front of its statue |
-| `answer(dialogs)` | Gives answers in the open dialog |
+| `answer(dialogs)` | The same in the open dialog. Texts need `watch_dialogs()` before the NPC was talked to |
 | `watch_dialogs()`, `offers()` | After the first one, the second one gives the answers that the open dialog offers, as pairs of number and text, for when the source does not name the number. The text is `None` if it is not known |
 | `open(npc)`, `dialog()` | Goes to an NPC given as an agent. Then the ID of the NPC, its text and what it offers, once all of it is there. `None` without a dialog |
 | `name(npc)`, `ask_prices(npc)` | The name, `None` until the game has told it. The prices of all wares of a trader, for the recording: it buys nothing, and says `False` if it is no trader. Both need `watch_dialogs()` first |
@@ -263,7 +263,7 @@ clients save the same note at the same time, the last one counts.
 
 | `gw.quests` | |
 |---|---|
-| `is_in_log(quest)`, `has_reward(quest)` | A quest is a name such as `"MISSING_DAUGHTER"`, or an ID |
+| `is_in_log(quest)`, `has_reward(quest)` | A quest is a name such as `"MISSING_DAUGHTER"` or `"Missing Daughter"`, or an ID |
 | `take(quest)`, `take_reward(quest)` | From the NPC whose dialog is open, so after `gw.npc.talk`. `take` does nothing if the quest is in the log already. `take_reward` raises `Error` if there is no reward yet |
 | `abandon(quest)` | Works anywhere. `False` if the quest is not in the log |
 

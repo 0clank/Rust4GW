@@ -57,6 +57,8 @@ enum Happening {
         /// Where the player stood.
         at: Position,
         dialog: DialogId,
+        /// What the window showed for it, if that was seen.
+        text: Option<String>,
         /// False: only the quest log told of it.
         was_seen: bool,
     },

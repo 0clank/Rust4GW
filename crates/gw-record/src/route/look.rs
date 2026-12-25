@@ -5,7 +5,8 @@ use std::time::Duration;
 
 use gw_api::quests::{QuestStep, quest_of};
 use gw_core::{
-    Agent, AgentId, AgentKind, DialogId, Game, Instance, MapState, Position, QuestId, Result, range,
+    Agent, AgentId, AgentKind, Answer, DialogId, DialogWindow, Game, Instance, MapState, Position,
+    QuestId, Result, range,
 };
 use gw_data::{CHESTS, GadgetId};
 
@@ -57,6 +58,8 @@ pub struct RouteRecorder {
     npc: Option<(Duration, Npc)>,
     /// Answers so far. `None` before the first look.
     answers: Option<u32>,
+    /// What the dialog window offered at the last look.
+    offered: DialogWindow,
     log: Option<BTreeMap<QuestId, bool>>,
     looked_at_log: Duration,
     /// Quests that were handed in with an answer that was seen.
@@ -293,6 +296,8 @@ impl RouteRecorder {
 
     // ActionRecorder.au3: ActionRecorderPacket, `dialog`
     fn look_at_answers(&mut self, game: &dyn Game, now: Duration) -> Result<()> {
+        // Before the answers, so that one given in between is not looked for in the page after it
+        let window = read(game.dialog())?.flatten().unwrap_or_default();
         let Some(answers) = read(game.answers())?.flatten() else {
             return Ok(());
         };
@@ -301,16 +306,20 @@ impl RouteRecorder {
         let known = self.answers.replace(answers.count).unwrap_or(answers.count);
         let new = answers.count.saturating_sub(known) as usize;
         let first = answers.last.len().saturating_sub(new);
+        // The next window is there already. Of several answers since the last look, only the first one is for the old one
+        let mut offered = std::mem::replace(&mut self.offered, window);
         for dialog in &answers.last[first..] {
+            let text = text_of(&offered, *dialog);
+            offered.offers.clear();
             if let Some((quest, QuestStep::TakeReward)) = quest_of(*dialog) {
                 self.handed_in.insert(quest);
             }
-            self.answered(now, *dialog, true);
+            self.answered(now, *dialog, text, true);
         }
         Ok(())
     }
 
-    fn answered(&mut self, now: Duration, dialog: DialogId, was_seen: bool) {
+    fn answered(&mut self, now: Duration, dialog: DialogId, text: Option<String>, was_seen: bool) {
         // Nobody has come to a map yet, or the player cannot be read
         let Some(at) = self.me.as_ref().map(|me| me.position) else {
             return;
@@ -324,6 +333,7 @@ impl RouteRecorder {
                 npc,
                 at,
                 dialog,
+                text,
                 was_seen,
             },
         );
@@ -345,12 +355,12 @@ impl RouteRecorder {
             self.handed_in.remove(quest);
             // With all answers known, it came by itself
             if !sees_answers {
-                self.answered(now, about(*quest, 0x01), false);
+                self.answered(now, about(*quest, 0x01), None, false);
             }
         }
         for (quest, had_reward) in old.iter().filter(|(quest, _)| !new.contains_key(quest)) {
             if *had_reward && !sees_answers {
-                self.answered(now, about(*quest, 0x07), false);
+                self.answered(now, about(*quest, 0x07), None, false);
             } else if !had_reward && !self.handed_in.contains(quest) {
                 self.note(now, Happening::Abandoned(*quest));
             }
@@ -363,4 +373,13 @@ impl RouteRecorder {
 // GWA2.au3: AcceptQuest, QuestReward
 fn about(quest: QuestId, what: u32) -> DialogId {
     DialogId(0x80_0000 | quest.0 << 8 | what)
+}
+
+/// The text of an answer, if a bot can find the answer by it.
+fn text_of(window: &DialogWindow, dialog: DialogId) -> Option<String> {
+    let offer = window.offers.iter().find(|offer| offer.id == dialog)?;
+    let text = offer.text.clone()?;
+    let is_only = window.offers_with(&text).len() == 1;
+    let is_text = matches!(Answer::read(&text), Some(Answer::Text(_)));
+    (is_only && is_text).then_some(text)
 }

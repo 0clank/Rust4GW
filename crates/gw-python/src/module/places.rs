@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use gw_api::npc::{Faction, NpcFilter};
-use gw_core::{Command, DialogId, Instance, ModelId, Named};
+use gw_core::{Command, Instance, ModelId, Named};
 use gw_engine::farm::{self, WayOut};
 use gw_engine::{Ended, Journey, Walker};
 use pyo3::exceptions::PyValueError;
@@ -143,8 +143,8 @@ pub mod travel {
     /// Enters the mission of the outpost: goes to the NPC near the point `at` and gives these answers. After the script, the
     /// party then resigns instead of travelling.
     #[pyfunction]
-    fn enter_mission(at: Point, dialogs: Vec<u32>) -> PyResult<()> {
-        let dialogs: Vec<_> = dialogs.into_iter().map(DialogId).collect();
+    fn enter_mission(at: Point, dialogs: Vec<AnswerArgument>) -> PyResult<()> {
+        let dialogs: Vec<_> = dialogs.into_iter().map(|answer| answer.0).collect();
         with(|play| {
             forget_ground(play);
             play.resigns.set(true);
@@ -282,22 +282,23 @@ pub mod npc {
         with(|play| play.session.send(Command::Kneel))
     }
 
-    /// Goes to the nearest NPC, near the point `at` or of this model, and gives these answers one after the other.
+    /// Goes to the nearest NPC, near the point `at` or of this model, and gives these answers one after the other, each by its text
+    /// or number.
     #[pyfunction]
     #[pyo3(signature = (at = None, model = None, dialogs = Vec::new()))]
-    fn talk(at: Option<Point>, model: Option<u32>, dialogs: Vec<u32>) -> PyResult<()> {
+    fn talk(at: Option<Point>, model: Option<u32>, dialogs: Vec<AnswerArgument>) -> PyResult<()> {
         let filter = NpcFilter {
             at: at.map(|at| at.0),
             model: model.map(ModelId),
         };
-        let dialogs: Vec<_> = dialogs.into_iter().map(DialogId).collect();
+        let dialogs: Vec<_> = dialogs.into_iter().map(|answer| answer.0).collect();
         with(|play| gw_api::npc::talk(&play.session, &filter, &dialogs))
     }
 
-    /// Gives these answers in the open dialog.
+    /// Gives these answers in the open dialog. By their text only after `watch_dialogs`, or raises Error.
     #[pyfunction]
-    fn answer(dialogs: Vec<u32>) -> PyResult<()> {
-        let dialogs: Vec<_> = dialogs.into_iter().map(DialogId).collect();
+    fn answer(dialogs: Vec<AnswerArgument>) -> PyResult<()> {
+        let dialogs: Vec<_> = dialogs.into_iter().map(|answer| answer.0).collect();
         with(|play| gw_api::npc::answer(&play.session, &dialogs))
     }
 

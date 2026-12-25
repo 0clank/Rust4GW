@@ -2,7 +2,8 @@
 
 use std::time::SystemTime;
 
-use gw_core::{MapId, Position, QuestId};
+use gw_api::quests::quest_of;
+use gw_core::{Answer, MapId, Position, QuestId};
 use gw_data::{maps, quests::QUESTS};
 use serde_json::{Value, json};
 
@@ -90,9 +91,8 @@ fn action(step: &Step, now: SystemTime) -> String {
         StepKind::Talk { at, model, dialogs } => {
             let mut fields = vec![("at", place(at))];
             fields.extend(model.map(|model| ("model", json!(model.0))));
-            let ids = dialogs.iter().map(|dialog| format!("0x{:X}", dialog.0));
-            fields.push(("dialogs", ids.collect()));
-            if dialogs.iter().any(|dialog| changes_log(*dialog)) {
+            fields.push(("dialogs", dialogs.iter().map(answer_value).collect()));
+            if dialogs.iter().any(changes_log) {
                 fields.push(("skip_if_done", json!(true)));
             }
             ("talk", fields)
@@ -148,6 +148,16 @@ fn map_value(map: MapId, now: SystemTime) -> Value {
     match all_year.or(own.first().copied()) {
         Some(name) => json!(name),
         None => json!(map.0),
+    }
+}
+
+fn answer_value(answer: &Answer) -> Value {
+    match answer {
+        Answer::Text(text) => json!(text),
+        Answer::Id(id) => match quest_of(*id) {
+            Some((quest, step)) => json!({ step.name(): quest_value(quest) }),
+            None => json!(format!("0x{:X}", id.0)),
+        },
     }
 }
 

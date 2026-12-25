@@ -59,7 +59,7 @@ step is complete, under the name of the step. Move it here to play the recording
 | `exit` | Leave the map | `at`, `map`: where it leads |
 | `wait_map` | Wait to be in a map (mission start or end) | `map`, `seconds` |
 | `travel` | Travel to an outpost | `map` |
-| `talk` | Talk to the NPC nearest to a point, or of a model | `at` and/or `model`, `dialogs`; `expect`: `"bundle"` when it gives something to carry, `"cinematic"` when it starts one |
+| `talk` | Talk to the NPC nearest to a point, or of a model | `at` and/or `model`, `dialogs`: the answers, see `docs/bot-format.md`; `expect`: `"bundle"` when it gives something to carry, `"cinematic"` when it starts one |
 | `use` | Use a lever, gate or chest | `at` |
 | `loot` | Pick up an item | `model`, `seconds` |
 | `drop` | Drop what is carried | |

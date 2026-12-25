@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use gw_api::quests::{QuestStep, quest_of};
-use gw_core::{DialogId, Gold, SkillId, range};
+use gw_core::{Answer, DialogId, Gold, SkillId, range};
 use serde_json::Value;
 
 use super::reader::{Fields, Node, Reader};
@@ -201,13 +201,13 @@ impl Reader<'_> {
                 if !fields.left.contains_key("at") && !fields.left.contains_key("model") {
                     self.report(&fields.place, "needs `at` or `model`");
                 }
-                let dialogs = self.maybe(fields, "dialogs", |r, node| r.list(node, Self::dialog));
+                let dialogs = self.maybe(fields, "dialogs", |r, node| r.list(node, Self::answer));
                 let skip_if_done = only_in_bots(self, fields, "skip_if_done");
                 if skip_if_done && !dialogs.iter().flatten().any(is_in_log) {
                     let place = format!("{}.skip_if_done", fields.place);
                     self.report(
                         &place,
-                        "needs a dialog that takes a quest or its reward, such as \"0x838201\"",
+                        "needs a dialog that takes a quest or its reward, such as {\"take\": \"DESTRUCTIVE_RESEARCH\"}",
                     );
                 }
                 ActionKind::Talk {
@@ -436,24 +436,48 @@ impl Reader<'_> {
         self.some(node, Self::hero_index).map(Heroes::Some)
     }
 
-    /// `"0x84"`, or the same as a number.
-    fn dialog(&mut self, node: Node) -> Option<DialogId> {
-        let Value::String(text) = &node.value else {
-            return self.whole(node, 1, u32::MAX).map(DialogId);
-        };
-        let id = text
-            .strip_prefix("0x")
-            .and_then(|digits| u32::from_str_radix(digits, 16).ok());
-        if id.is_none() {
-            let reason = format!("must be a dialog such as \"0x84\", not {text:?}");
-            self.report(&node.place, reason);
+    /// The text of an answer, what it does with a quest, such as `{"take": "MISSING_DAUGHTER"}`, or its number: `"0x84"`, or the
+    /// same without quotes.
+    fn answer(&mut self, node: Node) -> Option<Answer> {
+        match &node.value {
+            Value::String(text) => {
+                let answer = Answer::read(text);
+                if answer.is_none() {
+                    let reason =
+                        format!("must be the text of an answer, or \"0x84\", not {text:?}");
+                    self.report(&node.place, reason);
+                }
+                answer
+            }
+            Value::Object(_) => self.answer_about_quest(node),
+            _ => self
+                .whole(node, 1, u32::MAX)
+                .map(|id| Answer::Id(DialogId(id))),
         }
-        id.map(DialogId)
+    }
+
+    fn answer_about_quest(&mut self, node: Node) -> Option<Answer> {
+        let mut fields = self.object(node)?;
+        if fields.left.len() != 1 {
+            self.report(&fields.place, "needs exactly one field, such as `take`");
+            return None;
+        }
+        let mut answer = None;
+        for step in QuestStep::ALL {
+            if let Some(quest) = self.maybe(&mut fields, step.name(), Self::quest) {
+                answer = Some(step.answer(quest).into());
+            }
+        }
+        self.finish(fields);
+        answer
     }
 }
 
 /// Whether the quest log shows if the dialog did something.
-fn is_in_log(dialog: &DialogId) -> bool {
+fn is_in_log(answer: &Answer) -> bool {
+    let Answer::Id(dialog) = answer else {
+        return false;
+    };
     matches!(
         quest_of(*dialog),
         Some((_, QuestStep::Take | QuestStep::TakeReward))

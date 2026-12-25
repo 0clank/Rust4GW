@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use gw_api::quests::{QuestStep, quest_of};
-use gw_core::{DialogId, MapId, ModelId, Position, QuestId, range};
+use gw_core::{Answer, MapId, ModelId, Position, QuestId, range};
 use gw_data::{maps, quests};
 
 use super::path::thinned;
@@ -56,7 +56,8 @@ pub enum StepKind {
     Talk {
         at: Position,
         model: Option<ModelId>,
-        dialogs: Vec<DialogId>,
+        /// Quests always by their number, others by their text if it was seen.
+        dialogs: Vec<Answer>,
     },
     Use(Position),
     Abandon(QuestId),
@@ -96,7 +97,7 @@ impl Step {
             StepKind::WaitMap { map, .. } => format!("Wait for {}", name(*map)),
             StepKind::Travel(map) => format!("Travel to {}", name(*map)),
             StepKind::Talk { at, dialogs, .. } => {
-                let answers: Vec<_> = dialogs.iter().map(|dialog| answer(*dialog)).collect();
+                let answers: Vec<_> = dialogs.iter().map(answer).collect();
                 format!("Talk at {}: {}", place(at), answers.join(", "))
             }
             StepKind::Use(at) => format!("Use what stands at {}", place(at)),
@@ -121,7 +122,11 @@ fn quest_name(quest: QuestId) -> String {
     known.map_or_else(|| quest.0.to_string(), str::to_owned)
 }
 
-fn answer(dialog: DialogId) -> String {
+fn answer(answer: &Answer) -> String {
+    let dialog = match answer {
+        Answer::Text(text) => return format!("answer {text:?}"),
+        Answer::Id(dialog) => *dialog,
+    };
     match quest_of(dialog) {
         Some((quest, QuestStep::Take)) => format!("take the quest {}", quest_name(quest)),
         Some((quest, QuestStep::TakeReward)) => {
@@ -132,9 +137,12 @@ fn answer(dialog: DialogId) -> String {
 }
 
 /// Whether it takes a quest or its reward.
-pub(super) fn changes_log(dialog: DialogId) -> bool {
+pub(super) fn changes_log(answer: &Answer) -> bool {
+    let Answer::Id(dialog) = answer else {
+        return false;
+    };
     matches!(
-        quest_of(dialog),
+        quest_of(*dialog),
         Some((_, QuestStep::Take | QuestStep::TakeReward))
     )
 }
@@ -296,11 +304,15 @@ impl<'a> Steps<'a> {
                 npc,
                 at,
                 dialog,
+                text,
                 was_seen,
             } => {
                 self.give_up_return();
                 self.answered = Some(time);
-                self.talk(*npc, *at, *dialog, *was_seen);
+                // The number of a quest says more than its text
+                let text = text.clone().filter(|_| quest_of(*dialog).is_none());
+                let answer = text.map_or(Answer::Id(*dialog), Answer::Text);
+                self.talk(*npc, *at, answer, *was_seen);
             }
             Happening::Used(at) => {
                 self.give_up_return();
@@ -416,7 +428,7 @@ impl<'a> Steps<'a> {
         }
     }
 
-    fn talk(&mut self, npc: Option<Npc>, me: Position, dialog: DialogId, was_seen: bool) {
+    fn talk(&mut self, npc: Option<Npc>, me: Position, answer: Answer, was_seen: bool) {
         let at = npc.map_or(me, |npc| npc.at);
         let model = npc.map(|npc| npc.model).filter(|model| model.0 > 0);
         let is_near = self.way.iter().all(|way| way.distance_to(at) <= STAYED);
@@ -434,9 +446,9 @@ impl<'a> Steps<'a> {
             && *last_model == model
             && last_at.distance_to(at) <= STAYED
             // Then the bot can leave out each quest by itself
-            && !dialogs.iter().any(|dialog| changes_log(*dialog))
+            && !dialogs.iter().any(changes_log)
         {
-            dialogs.push(dialog);
+            dialogs.push(answer);
             self.way.clear();
             return;
         }
@@ -444,7 +456,7 @@ impl<'a> Steps<'a> {
         self.add(StepKind::Talk {
             at,
             model,
-            dialogs: vec![dialog],
+            dialogs: vec![answer],
         });
         self.last = Some(me);
         let note = match (npc, was_seen) {

@@ -182,6 +182,25 @@ impl FromPyObject<'_, '_> for Skill {
     }
 }
 
+/// An answer to an NPC: its number, or its text as the window shows it.
+pub struct AnswerArgument(pub gw_core::Answer);
+
+impl FromPyObject<'_, '_> for AnswerArgument {
+    type Error = PyErr;
+
+    fn extract(value: Borrowed<'_, '_, PyAny>) -> PyResult<Self> {
+        if let Ok(id) = value.extract() {
+            return Ok(Self(gw_core::DialogId(id).into()));
+        }
+        let text: String = value
+            .extract()
+            .map_err(|_| PyTypeError::new_err("an answer is a text or a number"))?;
+        gw_core::Answer::read(&text)
+            .map(Self)
+            .ok_or_else(|| PyValueError::new_err(format!("{text:?} is no answer")))
+    }
+}
+
 /// A quest: its ID, or its name as in the bot files.
 pub struct Quest(pub QuestId);
 
@@ -190,7 +209,7 @@ impl FromPyObject<'_, '_> for Quest {
 
     fn extract(value: Borrowed<'_, '_, PyAny>) -> PyResult<Self> {
         id_or_name(value, "quest", |name| {
-            QUESTS.id(&format!("QUEST_{name}")).map(|id| id.0)
+            gw_data::quests::by_name(name).map(|id| id.0)
         })
         .map(|id| Self(QuestId(id)))
     }

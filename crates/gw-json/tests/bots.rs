@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, UNIX_EPOCH};
 
 use gw_api::quests::quest_of;
-use gw_core::{DialogId, Position};
+use gw_core::{Answer, DialogId, Position};
 use gw_json::format::{ActionKind, Mode, Play};
 use gw_json::{Content, File, read_file};
 
@@ -19,6 +19,14 @@ fn read(path: &Path) -> Result<File, String> {
         let mistakes: Vec<_> = mistakes.iter().map(ToString::to_string).collect();
         mistakes.join("\n")
     })
+}
+
+/// 0 for a text, which none of these bots has.
+fn number(answer: &Answer) -> u32 {
+    match answer {
+        Answer::Id(id) => id.0,
+        Answer::Text(_) => 0,
+    }
 }
 
 #[test]
@@ -145,7 +153,7 @@ fn the_other_routes_are_those_of_the_original() {
             match &action.kind {
                 ActionKind::Clear { at } => foes.push((index, *at, action.fight)),
                 ActionKind::Talk { dialogs: given, .. } => {
-                    dialogs.extend(given.iter().map(|dialog| dialog.0));
+                    dialogs.extend(given.iter().map(number));
                 }
                 _ => {}
             }
@@ -263,7 +271,7 @@ fn the_dungeons_have_the_way_of_the_original() {
             ActionKind::Talk { dialogs, .. } => Some(dialogs),
             _ => None,
         });
-        let dialogs: Vec<_> = dialogs.flatten().map(|dialog| dialog.0).collect();
+        let dialogs: Vec<_> = dialogs.flatten().map(number).collect();
         assert_eq!(dialogs, way.dialogs, "{name}");
         // The quest that is abandoned is the one that is taken
         for action in &actions {

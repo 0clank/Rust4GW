@@ -456,7 +456,8 @@ fn with_quest() -> Scenario {
         .answer(REWARD, |world| world.end_quest(QUEST));
     let helper = Npc::at(3_000.0, 0.0)
         .model(ModelId(3_001))
-        .answer(DialogId(0x84), |world| world.finish_quest(QUEST));
+        .answer(DialogId(0x84), |world| world.finish_quest(QUEST))
+        .text(DialogId(0x84), "Mhenlo sends me.");
     Scenario::new(town().npc(giver).npc(helper))
 }
 
@@ -474,9 +475,13 @@ fn a_quest_is_taken_and_handed_in_again() {
         _ => None,
     });
     let wanted = [
-        (1_000.0, 3_000, vec![ASK, TAKE]),
-        (3_000.0, 3_001, vec![DialogId(0x84)]),
-        (1_000.0, 3_000, vec![REWARD]),
+        (1_000.0, 3_000, vec![ASK.into(), TAKE.into()]),
+        (
+            3_000.0,
+            3_001,
+            vec![Answer::Text("Mhenlo sends me.".into())],
+        ),
+        (1_000.0, 3_000, vec![REWARD.into()]),
     ];
     assert_eq!(talks.collect::<Vec<_>>(), wanted);
     assert!(!route.steps().iter().any(Step::is_incomplete));
@@ -510,7 +515,10 @@ fn without_the_answers_the_quest_log_tells_of_quests_and_the_steps_are_marked() 
         StepKind::Talk { at, dialogs, .. } => Some((at.x, dialogs.clone(), step.is_incomplete())),
         _ => None,
     });
-    let wanted = [(1_000.0, vec![TAKE], true), (1_000.0, vec![REWARD], true)];
+    let wanted = [
+        (1_000.0, vec![TAKE.into()], true),
+        (1_000.0, vec![REWARD.into()], true),
+    ];
     assert_eq!(talks.collect::<Vec<_>>(), wanted);
     let text = route.bot("Test", june()).unwrap();
     assert!(

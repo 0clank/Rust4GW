@@ -410,6 +410,9 @@ one fight of many, which is corrected. Still open:
 - Why Death Blossom and Fox Fangs begin far more often than they recharge (20 to 1, 14 to 5), while Jagged Strike has 8 to 8.
 - Whether agents have the same numbers in all clients of a party.
 
+Answers by their text (decision 513), still to be tried: a `talk` with a text such as `"I have a few questions."`, on a second page
+too, and whether a recording by hand writes the texts of your answers.
+
 ## Open questions
 
 See the end of `plan.md`.

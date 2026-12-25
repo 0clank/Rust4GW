@@ -5,8 +5,8 @@ use std::time::Duration;
 use gw_api::npc::{NpcFilter, talk};
 use gw_api::travel::{exit_to, exit_to_part};
 use gw_core::{
-    Agent, AgentId, Command, DialogId, Error, Instance, MapId, Position, Result, Session,
-    SkillSlot, range,
+    Agent, AgentId, Answer, Command, Error, Instance, MapId, Position, Result, Session, SkillSlot,
+    range,
 };
 
 use super::{Unstuck, foes, here, use_skill};
@@ -284,7 +284,7 @@ const SETTLE: Duration = Duration::from_millis(2_750);
 /// area already.
 ///
 /// The mission may have the map ID of the outpost, so the kind of map tells whether it has begun.
-pub fn enter_mission(session: &Session, npc: Position, answers: &[DialogId]) -> Result<()> {
+pub fn enter_mission(session: &Session, npc: Position, answers: &[Answer]) -> Result<()> {
     wait_loaded(session)?;
     let is_there = || {
         let map = session.map()?;
