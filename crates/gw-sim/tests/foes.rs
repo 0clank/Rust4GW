@@ -457,7 +457,7 @@ fn on_a_spirit(level: u32) -> (f32, f32) {
         .player(player)
         .start();
     use_on_first(&sim);
-    wait(&sim, 200_000);
+    wait(&sim, 590_000);
     let player = sim.world(|world| world.player().unwrap().id);
     let all = attacks(&sim);
     let (mut on_spirit, mut left, mut count) = (0, 0, 0);

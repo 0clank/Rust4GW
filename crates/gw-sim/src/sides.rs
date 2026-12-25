@@ -126,6 +126,14 @@ impl Unit {
         matches!(&self.role, Role::Foe { kind, .. } if kind.is_passive)
     }
 
+    /// The number of the group that a foe belongs to.
+    pub fn group(&self) -> Option<u32> {
+        match &self.role {
+            Role::Foe { kind, .. } => kind.group,
+            _ => None,
+        }
+    }
+
     /// A foe that has noticed the party.
     pub fn fights_party(&self) -> bool {
         self.is_awake_foe() && self.at_war & Side::PARTY.camp != 0
