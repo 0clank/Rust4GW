@@ -623,8 +623,17 @@ pub struct SimSkill {
     pub(crate) recharges_in: Option<f32>,
     pub(crate) halves: (u32, u32),
     pub(crate) sometimes: Option<(u32, Vec<Deed>)>,
+    /// What it does as long as something adds ranks.
+    pub(crate) with_more_ranks: Option<Vec<Deed>>,
     pub(crate) flies: bool,
     pub(crate) overcast: u32,
+    /// Percent of the health.
+    pub(crate) sacrifice: u32,
+    pub(crate) attribute: &'static str,
+    pub(crate) is_elite: bool,
+    pub(crate) needs_corpse: bool,
+    /// Armor while it is being used.
+    pub(crate) exposed: i32,
 }
 
 impl SimSkill {
@@ -658,8 +667,14 @@ impl SimSkill {
             recharges_in: None,
             halves: (0, 0),
             sometimes: None,
+            with_more_ranks: None,
             flies: false,
             overcast: 0,
+            sacrifice: 0,
+            attribute: "",
+            is_elite: false,
+            needs_corpse: false,
+            exposed: 0,
         }
     }
 
@@ -684,6 +699,8 @@ impl SimSkill {
             skill.around = numbers.area;
         }
         skill.overcast = numbers.overcast;
+        skill.sacrifice = numbers.sacrifice;
+        (skill.attribute, skill.is_elite) = (numbers.attribute, numbers.elite);
         let duration = skills::at_rank(numbers.duration, rank);
         if numbers.target == 0 && duration > 0 {
             skill.lasts = Some(Duration::from_secs(duration.into()));
@@ -803,6 +820,36 @@ impl SimSkill {
     /// A projectile, which stops at what blocks the view. Attack skills always do.
     pub fn flies(mut self) -> Self {
         self.flies = true;
+        self
+    }
+
+    /// It works only with a corpse near, and uses that up. What it does to a place happens there.
+    pub fn needs_corpse(mut self) -> Self {
+        self.needs_corpse = true;
+        self
+    }
+
+    /// So much armor more while it is being used, mostly below 0.
+    pub fn exposes(mut self, armor: i32) -> Self {
+        self.exposed = armor;
+        self
+    }
+
+    /// Percent of the health of whoever uses it.
+    pub fn sacrifices(mut self, percent: u32) -> Self {
+        self.sacrifice = percent;
+        self
+    }
+
+    /// It does what `other` does as long as its user has [`crate::fight::Gives::Ranks`] for its attribute.
+    pub fn with_more_ranks(mut self, other: Self) -> Self {
+        self.with_more_ranks = Some(other.deeds);
+        self
+    }
+
+    /// The attribute it belongs to, as the game names it.
+    pub fn of(mut self, attribute: &'static str) -> Self {
+        self.attribute = attribute;
         self
     }
 

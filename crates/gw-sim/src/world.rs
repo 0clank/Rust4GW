@@ -20,7 +20,7 @@ use gw_core::{
     Skillbar, TitleId, Told, Vanquish, WeaponSet, range,
 };
 
-use crate::fight::{Dice, Pending};
+use crate::fight::{Dice, Laid, Pending};
 use crate::scenario::{Character, Foe, Map, Obstacle, Scenario, SimChest, SimSkill};
 use crate::unit::{Role, Unit};
 use crate::{Ground, Stuff, ms};
@@ -293,6 +293,10 @@ pub struct World {
     dice: Dice,
     /// What skills do later.
     pending: Vec<Pending>,
+    /// Traps, wells and wards.
+    laid: Vec<Laid>,
+    /// How many things that happen have made each other happen, one inside of the other.
+    depth: u32,
     history: VecDeque<View>,
     log: Vec<Entry>,
 }
@@ -686,6 +690,8 @@ impl World {
             flashes: 0,
             dice: Dice(scenario.seed),
             pending: Vec::new(),
+            laid: Vec::new(),
+            depth: 0,
             in_front_of: None,
             arrived_at: Duration::ZERO,
             ping: scenario.ping,
@@ -747,6 +753,7 @@ impl World {
                 self.act(index);
             }
             self.fight_on();
+            self.tend_laid();
             self.end_staying();
         }
         self.bury();
@@ -776,6 +783,7 @@ impl World {
         self.map.loaded = false;
         self.units.clear();
         self.pending.clear();
+        self.laid.clear();
         self.block = None;
         self.party_flag = None;
         self.cinematic = None;

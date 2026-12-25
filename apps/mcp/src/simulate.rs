@@ -1,8 +1,11 @@
 //! Plays a vanquish without the game, with everything that the database knows about the map, its foes and the party.
 
 mod bonuses;
+mod coverage;
 mod effects;
 mod gear;
+mod more_effects;
+mod words;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -80,6 +83,8 @@ const SELDOM: f64 = 200.0;
 
 /// No skill to use: whoever has it explodes when it dies.
 const SOUL_EXPLOSION: &str = "Afflicted Soul Explosion";
+
+pub use coverage::report;
 
 pub struct Options {
     map: String,
@@ -396,6 +401,31 @@ impl<'a> Loader<'a> {
         Ok(())
     }
 
+    /// With what it does as long as others of these skills add ranks to its attribute.
+    fn skill_of_bar(
+        &mut self,
+        id: u32,
+        bar: &[u32],
+        rank: impl Fn(&str) -> u32,
+        times: (f32, f32),
+        reach: f32,
+    ) -> Option<SimSkill> {
+        let skill = self.skill(id, &rank, times, reach)?;
+        let Some(of) = self.skills.get(&id).and_then(|it| it.attribute.clone()) else {
+            return Some(skill);
+        };
+        let others = bar.iter().filter_map(|other| self.skills.get(other));
+        let more = others.filter_map(|other| effects::more_ranks(other, &of, &rank));
+        let Some(more) = more.max() else {
+            return Some(skill);
+        };
+        let raised = |name: &str| rank(name) + if name == of { more } else { 0 };
+        Some(match self.skill(id, raised, times, reach) {
+            Some(raised) => skill.with_more_ranks(raised),
+            None => skill,
+        })
+    }
+
     fn skill(
         &mut self,
         id: u32,
@@ -584,11 +614,17 @@ impl<'a> Loader<'a> {
         {
             used.extend(self.unseen_skills(foe, level, &used)?);
         }
-        for id in used {
+        let bar: Vec<u32> = used.into_iter().collect();
+        for &id in &bar {
             // Spirits of foes use skills too, such as "Pain (attack)"
             if !skill_name(SkillId(id)).contains("(attack)")
-                && let Some(skill) =
-                    self.skill(id, rank, (casts, RECHARGES_IN_HARD_MODE), weapon.reach)
+                && let Some(skill) = self.skill_of_bar(
+                    id,
+                    &bar,
+                    rank,
+                    (casts, RECHARGES_IN_HARD_MODE),
+                    weapon.reach,
+                )
             {
                 foe = foe.skill(skill);
             }
@@ -776,7 +812,7 @@ impl<'a> Loader<'a> {
         let mut character = Character::new()
             .health(build.max_health.unwrap_or(480))
             .energy(ENERGY_OF_PARTY)
-            .reach(range::SPELL_REACH)
+            .reach(range::exact::SPELL)
             .fighter(fighter);
         if let Some(profession) = profession {
             let secondary = build.secondary.as_deref().and_then(profession_of);
@@ -789,14 +825,16 @@ impl<'a> Loader<'a> {
                 None => 0,
             };
             let times = (casts, recharges);
-            let Some(mut skill) = self.skill(*id, rank, times, range::SPELL_REACH) else {
+            let Some(mut skill) =
+                self.skill_of_bar(*id, &build.skills, rank, times, range::exact::SPELL)
+            else {
                 continue;
             };
             let of = self.skills[id].attribute.clone().unwrap_or_default();
             let luck = gear.luck(&of);
             if luck > 0 {
                 let more = |name: &str| rank(name) + u32::from(name == of);
-                if let Some(other) = self.skill(*id, more, times, range::SPELL_REACH) {
+                if let Some(other) = self.skill(*id, more, times, range::exact::SPELL) {
                     skill = skill.sometimes(luck, other);
                 }
             }
@@ -853,17 +891,17 @@ struct Weapon {
     reach: f32,
 }
 
-/// What foes of a profession mostly hold. Which weapon a foe has is not known.
-/// Wands and staffs reach as far as spells: of 7,205 attacks of such foes in seven recordings about half began beyond 1,085.
+/// What foes of a profession mostly hold. Which weapon a foe has is not known, so rangers have a recurve bow, the middle one
+/// of the three reaches.
 fn weapon_of(profession: Option<Profession>) -> Weapon {
-    // https://wiki.guildwars.com/wiki/Weapon
+    // https://wiki.guildwars.com/wiki/Weapon and https://wiki.guildwars.com/wiki/Bow
     let (damage, time, reach) = match profession {
-        Some(Profession::Warrior) => ((15, 22), 1.33, range::ADJACENT),
-        Some(Profession::Assassin) => ((7, 17), 1.33, range::ADJACENT),
-        Some(Profession::Dervish) => ((9, 41), 1.75, range::ADJACENT),
-        Some(Profession::Ranger) => ((15, 28), 2.4, range::LONGBOW),
-        Some(Profession::Paragon) => ((14, 27), 1.5, range::SPELLCAST),
-        _ => ((11, 22), 1.75, range::SPELL_REACH),
+        Some(Profession::Warrior) => ((15, 22), 1.33, range::exact::TOUCH),
+        Some(Profession::Assassin) => ((7, 17), 1.33, range::exact::TOUCH),
+        Some(Profession::Dervish) => ((9, 41), 1.75, range::exact::TOUCH),
+        Some(Profession::Ranger) => ((15, 28), 2.475, range::exact::RECURVE_BOW),
+        Some(Profession::Paragon) => ((14, 27), 1.5, range::exact::SPEAR),
+        _ => ((11, 22), 1.75, range::exact::SPELL),
     };
     Weapon {
         damage,

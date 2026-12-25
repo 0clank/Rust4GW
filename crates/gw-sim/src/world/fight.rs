@@ -6,8 +6,9 @@ use gw_core::{Agent, AgentId, FightMessage, Position, Told, range};
 
 use super::{Happened, THINK, Who, World};
 use crate::fight::{
-    Against, Condition, DamageKind, Deed, Does, Fighter, Gives, Guard, Minion, OnlyIf, Pending,
-    SkillKind, Spirit, Stay, Staying, To, When, While,
+    Against, Condition, DamageKind, Deed, Does, ELEMENTS, Each, Fighter, Gives, Guard, Immune,
+    Laid, LaidWhat, Minion, OnlyIf, Pending, Per, SkillKind, Spirit, Stay, Staying, To, When,
+    Which, While, Zone, ZoneFor,
 };
 use crate::ms;
 use crate::scenario::SimSkill;
@@ -27,13 +28,51 @@ const MOST_PIPS: f32 = 10.0;
 const LEAST_CRACKED: i32 = 60;
 /// However many skills and consumables give armor.
 const MOST_ARMOR_FROM_SKILLS: i32 = 25;
+/// Attacks get at most so many percent faster. https://wiki.guildwars.com/wiki/Attack_speed
+const MOST_FASTER_ATTACK: u32 = 33;
+/// A foe this close sets off a trap: "slightly smaller than nearby", without a number. https://wiki.guildwars.com/wiki/Trap
+const SETS_OFF_TRAP: f32 = 240.0;
+const TRAP_LASTS: Duration = Duration::from_secs(90);
+/// Whoever steps to somebody at once stands this far from it. Made up.
+const BESIDE: f32 = 40.0;
+/// What happens can make something else happen, such as damage for damage, but not forever.
+const DEEPEST: u32 = 4;
 
 /// What a skill has done so far while it does its deeds.
 #[derive(Default)]
 struct Done {
     interrupted: bool,
     interrupted_spell: bool,
-    removed: bool,
+    /// Whose skill, and which.
+    interrupted_skill: Option<(AgentId, usize)>,
+    /// So many.
+    removed: u32,
+    energy_lost: u32,
+    blocked: bool,
+    /// Percent of the armor that its damage does not count.
+    pierces: u32,
+}
+
+/// An attack that arrives, and what is special about it.
+#[derive(Default)]
+struct Blow {
+    is_skill: bool,
+    more: u32,
+    percent: i32,
+    pierces: u32,
+    unblockable: bool,
+    critical: bool,
+    twice: bool,
+    /// It hits all that are this close.
+    around: Option<f32>,
+    kind: Option<DamageKind>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Lands {
+    Hits,
+    Blocked,
+    Misses,
 }
 
 /// How health is taken.
@@ -51,6 +90,8 @@ pub(super) enum Way {
 struct By {
     index: usize,
     cause: (gw_core::SkillId, SkillKind),
+    /// Who has the thing on that this comes from.
+    holder: Option<usize>,
 }
 
 /// Of any level and against everything. Worked out from eight spells of foes in recordings of four maps, each of which did the same
@@ -76,6 +117,11 @@ impl World {
         });
         unit.agent.attack_time = time.as_secs_f32();
         unit.agent.attack_factor = 1.0;
+        self.begins_attack(index);
+    }
+
+    /// With the weapon or a skill.
+    pub(super) fn begins_attack(&mut self, index: usize) {
         self.react(index, index, When::Attacks);
     }
 
@@ -88,6 +134,12 @@ impl World {
             }
             self.change_most(index);
             let unit = &mut self.units[index];
+            if unit.down_until > Duration::ZERO && unit.down_until <= now {
+                unit.down_until = Duration::ZERO;
+                if unit.agent.is_knocked_down() {
+                    unit.agent.model_state = 0;
+                }
+            }
             if let Some(swing) = unit.swing.take_if(|swing| swing.lands <= now)
                 && let Some(target) = self.find(swing.target)
                 && self.units[target].is_up()
@@ -100,9 +152,9 @@ impl World {
                     Gives::StrikeTwice(percent) => Some(percent),
                     _ => None,
                 });
-                let hits = self.strike(index, target, 0, false);
-                if hits && self.dice.roll() * 100.0 < twice as f32 {
-                    self.strike(index, target, 0, false);
+                let lands = self.strike(index, target, &Blow::default());
+                if lands == Lands::Hits && self.dice.roll() * 100.0 < twice as f32 {
+                    self.strike(index, target, &Blow::default());
                 }
             }
             self.act_as_spirit(index);
@@ -116,8 +168,10 @@ impl World {
                 let by = By {
                     index,
                     cause: pending.cause,
+                    holder: None,
                 };
-                self.perform_all(by, None, pending.place, &pending.deeds);
+                let target = pending.target.and_then(|id| self.find(id));
+                self.perform_all(by, target, pending.place, &pending.deeds);
             }
         }
     }
@@ -127,16 +181,10 @@ impl World {
         percent > 0 && self.dice.roll() * 100.0 < percent as f32
     }
 
-    /// An attack with the weapon arrives. True if it hits.
-    pub(super) fn strike(
-        &mut self,
-        index: usize,
-        target: usize,
-        more: u32,
-        is_skill: bool,
-    ) -> bool {
+    /// An attack with the weapon arrives.
+    fn strike(&mut self, index: usize, target: usize, blow: &Blow) -> Lands {
         let Some(fighter) = self.units[index].fighter.clone() else {
-            return false;
+            return Lands::Misses;
         };
         if self.is_hidden(index, target) {
             let (agent, target) = (self.units[index].id(), self.units[target].id());
@@ -149,11 +197,25 @@ impl World {
                     value,
                 },
             );
-            return false;
+            return Lands::Misses;
         }
         let attacker = &self.units[index];
-        let misses = attacker.has(Condition::Blind) && self.dice.roll() < 0.9;
-        if misses || self.is_blocked(target) {
+        let blind = if attacker.has(Condition::Blind) {
+            90
+        } else {
+            0
+        };
+        let misses = attacker.most(|gives| match gives {
+            Gives::Miss(percent) => Some(percent),
+            _ => None,
+        });
+        let misses = self.happens(misses.max(blind));
+        let unblockable = blow.unblockable
+            || self.units[index]
+                .all_given()
+                .any(|it| it == Gives::Unblockable);
+        let is_blocked = !misses && !unblockable && self.is_blocked(target);
+        if misses || is_blocked {
             self.tells(
                 FightMessage::ATTACK_FAILED,
                 Told::Did {
@@ -161,7 +223,12 @@ impl World {
                     value: 0,
                 },
             );
-            return false;
+            self.react(index, target, When::Fails);
+            if is_blocked {
+                self.react(target, index, When::Blocks);
+                return Lands::Blocked;
+            }
+            return Lands::Misses;
         }
         self.react(target, index, When::Struck);
         let attacker = &self.units[index];
@@ -171,13 +238,20 @@ impl World {
         } else {
             1.0
         };
-        let more = more as i32
+        let more = blow.more as i32
             + attacker.sum(|gives| match gives {
                 Gives::StrikeHarder(points) => Some(points),
                 _ => None,
             });
         // rule in world.db: critical_hit
-        let is_critical = self.dice.roll() * 100.0 < fighter.criticals as f32;
+        let more_critical = attacker.sum(|gives| match gives {
+            Gives::Critical(percent) => Some(percent as i32),
+            _ => None,
+        });
+        let criticals = fighter.criticals as f32 + more_critical as f32;
+        let is_critical = (self.dice.roll() * 100.0 < criticals || blow.critical)
+            && !self.units[target].is_immune(Immune::Critical);
+        self.units[index].last_critical = is_critical;
         let base = if is_critical {
             self.gain_energy(index, fighter.critical_energy);
             // https://wiki.guildwars.com/wiki/Minion: "Critical hits do not cause minions to hit for maximum damage"
@@ -191,10 +265,24 @@ impl World {
         };
         // To count less armor is the same as to strike harder
         let strike = fighter.strike_level.unwrap_or(3 * fighter.level) + fighter.ignores;
-        let pierces = if is_skill { fighter.pierces } else { 0 };
+        let pierces = if blow.is_skill { fighter.pierces } else { 0 };
         let (chance, by_weapon) = fighter.upgrades.pierces;
         let pierces = pierces + if self.happens(chance) { by_weapon } else { 0 };
         let own = &self.units[index];
+        let by_skills = own.sum(|gives| match gives {
+            Gives::Pierce(percent) => Some(percent as i32),
+            _ => None,
+        });
+        let pierces = (pierces + blow.pierces + by_skills as u32).min(100);
+        let changed = own.all_given().find_map(|gives| match gives {
+            Gives::StrikeAs(kind) => Some(kind),
+            _ => None,
+        });
+        let kind = blow.kind.or(changed).unwrap_or(fighter.weapon_kind);
+        let percent = own.sum(|gives| match gives {
+            Gives::StrikePercent(percent) => Some(percent),
+            _ => None,
+        });
         let stronger = fighter.upgrades.stronger.iter();
         let stronger = stronger.filter(|(when, _)| self.holds(own, *when));
         let mut stronger: i32 = stronger.map(|(_, percent)| percent).sum();
@@ -204,16 +292,17 @@ impl World {
         if self.holds(&self.units[target], While::Hexed) {
             stronger += fighter.upgrades.against_hexed;
         }
-        let stronger = 1.0 + stronger as f32 / 100.0;
+        let stronger = 1.0 + (stronger + percent + blow.percent).max(-100) as f32 / 100.0;
         let damage = self.after_armor(
             (index, target),
             base * part * stronger,
-            fighter.weapon_kind,
+            kind,
             strike as f32,
             pierces,
         );
         let all = (damage + more as f32).max(0.0);
-        self.harm(target, index, all, Way::Damage(Some(fighter.weapon_kind)));
+        self.harm(target, index, all, Way::Damage(Some(kind)));
+        self.disturb(target);
         self.units[index].gain_adrenaline();
         if self.happens(fighter.upgrades.doubles_adrenaline) {
             self.units[index].gain_adrenaline();
@@ -228,7 +317,32 @@ impl World {
         }
         self.gain_energy(index, gains);
         self.react(index, target, When::Hits);
-        true
+        if blow.is_skill {
+            self.react(index, target, When::HitsWithSkill);
+        }
+        if is_critical {
+            self.react(index, target, When::HitsCritically);
+        }
+        self.react(target, index, When::HitByAttack);
+        Lands::Hits
+    }
+
+    /// Any hit of an attack stops the spells of somebody who is dazed, and the setting of a trap.
+    // https://wiki.guildwars.com/wiki/Dazed and https://wiki.guildwars.com/wiki/Trap
+    fn disturb(&mut self, index: usize) {
+        let unit = &self.units[index];
+        let kind = unit
+            .cast
+            .and_then(|cast| unit.skills.get(cast.slot))
+            .map(|slot| slot.skill.kind);
+        let is_easy = match kind {
+            Some(SkillKind::Trap) => true,
+            Some(kind) => kind.is_spell() && unit.has(Condition::Dazed),
+            None => false,
+        };
+        if is_easy {
+            self.interrupt(index, false);
+        }
     }
 
     /// Whether something blocks the view between two who are not side by side.
@@ -267,7 +381,7 @@ impl World {
             let guard = spirit.spirit.as_ref()?.is.guards?;
             let holds = spirit.is_up()
                 && spirit.is_hostile() == unit.is_hostile()
-                && spirit.distance_to(unit) <= range::SPIRIT
+                && spirit.distance_to(unit) <= range::exact::SPIRIT
                 && which(guard);
             holds.then_some((index, guard))
         })
@@ -299,14 +413,24 @@ impl World {
     /// The most health and energy change with what is true for now. What is left of them changes with it.
     fn change_most(&mut self, index: usize) {
         let own = &self.units[index];
-        let Some(fighter) = own.fighter.as_ref().filter(|it| !it.more_health.is_empty()) else {
+        let Some(fighter) = own.fighter.as_ref() else {
             return;
         };
+        let by_skills = own.sum(|gives| match gives {
+            Gives::Health(points) => Some(points),
+            _ => None,
+        });
+        let nothing = fighter.more_health.is_empty() && by_skills == 0;
+        if nothing && own.for_now == (0, 0) {
+            return;
+        }
         let sum = |all: &[(While, u32)]| -> u32 {
             let now = all.iter().filter(|(when, _)| self.holds(own, *when));
             now.map(|(_, points)| points).sum()
         };
         let (health, energy) = (sum(&fighter.more_health), sum(&fighter.more_energy));
+        // Less than what it always has is not simulated
+        let health = (health as i32 + by_skills).max(0) as u32;
         let unit = &mut self.units[index];
         let old = std::mem::replace(&mut unit.for_now, (health, energy));
         unit.max_health = unit.max_health + health - old.0;
@@ -321,17 +445,7 @@ impl World {
     fn holds(&self, own: &Unit, when: While) -> bool {
         let me = own.id();
         let up = || self.units.iter().filter(|unit| unit.is_up());
-        let has = |kind| own.staying.iter().filter(|it| it.kind == kind).count();
         match when {
-            While::Always => true,
-            While::Never => false,
-            While::Enchanted(count) => has(SkillKind::Enchantment) >= count,
-            While::NotEnchanted => !own.is_enchanted(),
-            While::Hexed => has(SkillKind::Hex) > 0,
-            While::Suffering => own.staying.iter().any(|it| it.stay.condition.is_some()),
-            While::Has(kind) => has(kind) > 0,
-            While::Attacking => matches!(own.doing, Doing::Attack(_)),
-            While::UsingSkill => own.cast.is_some(),
             While::Spirits(count) => {
                 let mine = |unit: &&Unit| unit.spirit.as_ref().is_some_and(|it| it.master == me);
                 up().filter(mine).count() >= count
@@ -344,8 +458,7 @@ impl World {
                 let slots = own.skills.iter();
                 slots.filter(|slot| slot.ready_at > self.now).count() >= count
             }
-            While::HealthAbove(percent) => own.health_part() * 100.0 > percent as f32,
-            While::HealthBelow(percent) => own.health_part() * 100.0 < percent as f32,
+            other => own.is_so(other),
         }
     }
 
@@ -368,8 +481,15 @@ impl World {
     fn harm(&mut self, target: usize, by: usize, points: f32, way: Way) {
         let mut points = points;
         let unit = &self.units[target];
-        if !unit.is_up() {
+        if !unit.is_up() || way != Way::Lose && unit.is_immune(Immune::Damage) {
             return;
+        }
+        if matches!(way, Way::Damage(_)) {
+            let more = self.units[by].sum(|gives| match gives {
+                Gives::DealsPercent(percent) => Some(percent),
+                _ => None,
+            });
+            points *= (100 + more).max(0) as f32 / 100.0;
         }
         if matches!(way, Way::Damage(_))
             && let Some(fighter) = &self.units[by].fighter
@@ -399,7 +519,25 @@ impl World {
             }
         }
         if way != Way::Lose {
-            points *= unit.part_of_damage();
+            points *= match way {
+                Way::Damage(kind) => unit.part_of_damage_of(kind),
+                _ => unit.part_of_damage(),
+            };
+            let less = unit.sum(|gives| match gives {
+                Gives::LessPoints(points) => Some(points as i32),
+                _ => None,
+            });
+            let less = points.min(less.max(0) as f32);
+            points -= less;
+            let limit = unit.all_given().filter_map(|gives| match gives {
+                Gives::Limit(percent) => Some(percent),
+                _ => None,
+            });
+            if let Some(percent) = limit.min() {
+                points = points.min(most * percent as f32 / 100.0);
+            }
+            self.units[target].last_kept_off = less;
+            points = self.turn_to_health(target, points);
             let guard = self.guard(target, |guard| matches!(guard, Guard::Limit { .. }));
             if let Some((spirit, Guard::Limit { percent, costs })) = guard
                 && points > most * percent as f32 / 100.0
@@ -432,6 +570,82 @@ impl World {
         self.tells(message, told);
         self.lose(target, points);
         self.wake(target);
+        self.units[target].last_hit = points;
+        if !self.units[target].is_up() {
+            self.react(by, target, When::Kills);
+        } else if points > 0.0 && way != Way::Lose {
+            self.react(target, by, When::Hurt);
+            if let Way::Damage(Some(kind)) = way {
+                self.react(target, by, When::HurtBy(kind));
+            }
+        }
+    }
+
+    /// The next hit heals instead, up to a limit. Returns what is left of the hit.
+    fn turn_to_health(&mut self, target: usize, points: f32) -> f32 {
+        let turns = |it: &Staying| {
+            let mut gives = it.stay.gives.iter();
+            gives.find_map(|gives| match gives {
+                Gives::TurnsToHealth(most) => Some(*most as f32),
+                _ => None,
+            })
+        };
+        let staying = &mut self.units[target].staying;
+        let place = staying.iter().position(|it| turns(it).is_some());
+        let Some(place) = place.filter(|_| points > 0.0) else {
+            return points;
+        };
+        let most = turns(&staying.remove(place)).unwrap_or(0.0);
+        self.heal(target, points.min(most));
+        (points - most).max(0.0)
+    }
+
+    /// Health that whoever uses a skill pays for it.
+    // https://wiki.guildwars.com/wiki/Sacrifice: a part of the most health, and nothing makes it less
+    pub(super) fn sacrifice(&mut self, index: usize, percent: u32) {
+        let points = self.units[index].max_health as f32 * percent as f32 / 100.0;
+        self.lose(index, points);
+    }
+
+    /// Lies on the ground, and whatever it did is stopped. Somebody who lies there already does not fall again.
+    // https://wiki.guildwars.com/wiki/Knock_down
+    fn knock_down(&mut self, index: usize, by: usize, time: Duration) {
+        let now = self.now;
+        let unit = &self.units[index];
+        if unit.spirit.is_some() || unit.down_until > now {
+            return;
+        }
+        if unit.is_immune(Immune::KnockDown) {
+            self.count_down(index, When::KnockedDown);
+            return;
+        }
+        self.stop_skill(index);
+        let unit = &mut self.units[index];
+        unit.swing = None;
+        unit.agent.velocity = (0.0, 0.0);
+        unit.down_until = now + time;
+        unit.free_at = unit.free_at.max(unit.down_until);
+        unit.agent.model_state = Agent::STATE_KNOCKED_DOWN;
+        self.react(index, by, When::KnockedDown);
+    }
+
+    /// What was to happen at its death does. It has no health any more, but still has everything on.
+    pub(super) fn dies(&mut self, index: usize) {
+        self.react(index, index, When::Dies);
+        let Some(state) = &self.units[index].spirit else {
+            return;
+        };
+        let deeds = state.is.when_dies.clone();
+        if deeds.is_empty() {
+            return;
+        }
+        let by = By {
+            index,
+            cause: (state.skill, SkillKind::Other),
+            holder: Some(index),
+        };
+        let at = self.units[index].agent.position;
+        self.perform_all(by, Some(index), at, &deeds);
     }
 
     /// What some foes do to those around them when they die.
@@ -447,7 +661,12 @@ impl World {
             most: None,
         };
         let at = own.agent.position;
-        for target in self.those(index, None, at, around) {
+        let by = By {
+            index,
+            cause: (gw_core::SkillId(0), SkillKind::Other),
+            holder: None,
+        };
+        for target in self.those(by, None, at, around) {
             self.harm(target, index, points as f32, Way::Damage(None));
         }
     }
@@ -480,30 +699,63 @@ impl World {
 
     /// Something that stays on `index` does what it does at such a moment. `other` is the one it happens to.
     fn react(&mut self, index: usize, other: usize, when: When) {
-        let found: Vec<_> = self.units[index]
-            .staying
-            .iter()
-            .enumerate()
-            .flat_map(|(place, staying)| {
-                let deeds = staying.stay.on.iter().filter(|(on, _)| *on == when);
-                let who = (staying.by, (staying.skill, staying.kind));
-                deeds.map(move |(_, deed)| (place, who, deed.clone()))
-            })
-            .collect();
-        for (place, (by, cause), deed) in found {
-            let by = By {
-                index: self.find(by).unwrap_or(index),
-                cause,
-            };
-            let at = self.units[other].agent.position;
-            self.perform_all(by, Some(other), at, &[deed]);
-            if let Some(staying) = self.units[index].staying.get_mut(place)
-                && when == When::Hits
+        self.react_if(index, other, |on| on == when);
+    }
+
+    fn react_if(&mut self, index: usize, other: usize, is_now: impl Fn(When) -> bool) {
+        if self.depth >= DEEPEST || self.units[index].staying.is_empty() {
+            return;
+        }
+        let counts = |staying: &Staying| match staying.stay.counts {
+            Some(counts) => is_now(counts),
+            None => is_now(When::Hits) && staying.stay.on.iter().any(|(on, _)| is_now(*on)),
+        };
+        let mut found = Vec::new();
+        for staying in &mut self.units[index].staying {
+            let deeds = staying.stay.on.iter().filter(|(on, _)| is_now(*on));
+            let deeds: Vec<_> = deeds.map(|(_, deed)| deed.clone()).collect();
+            if !deeds.is_empty() {
+                found.push((staying.by, (staying.skill, staying.kind), deeds));
+            }
+            if counts(staying)
                 && let Some(times) = &mut staying.times
             {
                 *times = times.saturating_sub(1);
                 if *times == 0 {
                     staying.until = self.now;
+                }
+            }
+        }
+        self.depth += 1;
+        for (by, cause, deeds) in found {
+            let by = By {
+                index: self.find(by).unwrap_or(index),
+                cause,
+                holder: Some(index),
+            };
+            let at = self.units[other].agent.position;
+            self.perform_all(by, Some(other), at, &deeds);
+        }
+        self.depth -= 1;
+        // What has no times left does not work once more before the end of this moment
+        let now = self.now;
+        let used_up = |it: &mut Staying| it.until <= now && it.times == Some(0);
+        let gone: Vec<_> = self.units[index].staying.extract_if(.., used_up).collect();
+        for staying in gone {
+            self.end_of(index, &staying);
+        }
+    }
+
+    /// Something was avoided because of what somebody has on.
+    fn count_down(&mut self, index: usize, when: When) {
+        let now = self.now;
+        for staying in &mut self.units[index].staying {
+            if staying.stay.counts == Some(when)
+                && let Some(times) = &mut staying.times
+            {
+                *times = times.saturating_sub(1);
+                if *times == 0 {
+                    staying.until = now;
                 }
             }
         }
@@ -514,27 +766,135 @@ impl World {
         let by = By {
             index,
             cause: (skill.data.id, skill.kind),
+            holder: None,
         };
         if skill.kind == SkillKind::Attack {
-            let more = skill.deeds.iter().filter_map(|deed| match deed.what {
-                Does::StrikeHarder(points)
-                    if self.applies(by, Some(target), deed, &Done::default())
-                        && self.suits(index, target, deed) =>
-                {
-                    Some(points)
+            let blow = self.blow_of(by, target, skill);
+            let lands = self.strike(index, target, &blow);
+            if lands == Lands::Hits && blow.twice && self.units[target].is_up() {
+                self.strike(index, target, &blow);
+            }
+            if let Some(range) = blow.around {
+                let to = To::FoesNear { range, most: None };
+                let at = self.units[index].agent.position;
+                for other in self.those(by, None, at, to) {
+                    if other != target {
+                        self.strike(index, other, &blow);
+                    }
                 }
-                _ => None,
-            });
-            let more = more.sum();
-            if !self.strike(index, target, more, true) {
+            }
+            if lands != Lands::Hits {
+                self.after_failed_attack(by, target, skill, lands);
                 return;
             }
+        }
+        let mut at = self.units[target].agent.position;
+        if skill.needs_corpse {
+            let Some(corpse) = self.any_corpse_for(index) else {
+                return;
+            };
+            self.units[corpse].leaves_corpse = false;
+            at = self.units[corpse].agent.position;
         }
         if by.cause.1 == SkillKind::Ritual {
             self.count_ritual(index);
         }
-        let at = self.units[target].agent.position;
         self.perform_all(by, Some(target), at, &skill.deeds);
+    }
+
+    /// The attack that a skill is.
+    fn blow_of(&self, by: By, target: usize, skill: &SimSkill) -> Blow {
+        let mut blow = Blow {
+            is_skill: true,
+            ..Blow::default()
+        };
+        let nothing = self.expected(by.index, target, skill);
+        for deed in &skill.deeds {
+            if !self.applies(by, Some(target), deed, &nothing)
+                || !self.suits(by.index, target, deed)
+            {
+                continue;
+            }
+            let count = deed.count;
+            let points = count.map(|it| self.points_for(by, Some(target), it, &nothing));
+            match deed.what {
+                Does::StrikeHarder(own) => blow.more += points.unwrap_or(own),
+                Does::StrikePercent(percent) => blow.percent += percent,
+                Does::Pierce(percent) => blow.pierces += percent,
+                Does::Unblockable => blow.unblockable = true,
+                Does::Critical => blow.critical = true,
+                Does::Twice => blow.twice = true,
+                Does::StrikeAll(range) => blow.around = Some(range),
+                Does::StrikeAs(kind) => blow.kind = Some(kind),
+                _ => {}
+            }
+        }
+        blow
+    }
+
+    /// What an attack skill will have interrupted and removed once it has hit, because its damage goes by that.
+    fn expected(&self, index: usize, target: usize, skill: &SimSkill) -> Done {
+        let mut done = Done::default();
+        let unit = &self.units[target];
+        let cast = unit.cast.and_then(|cast| unit.skills.get(cast.slot));
+        let can_be_stopped = !unit.is_immune(Immune::Interrupt);
+        for deed in &skill.deeds {
+            match deed.what {
+                Does::Interrupt { only_spells } => {
+                    if let Some(kind) = cast.map(|slot| slot.skill.kind)
+                        && can_be_stopped
+                        && (kind.is_spell() || !only_spells)
+                    {
+                        (done.interrupted, done.interrupted_spell) = (true, kind.is_spell());
+                    }
+                }
+                Does::RemoveKind(SkillKind::Enchantment, _) | Does::RemoveEnchantment => {
+                    let from = if deed.to == To::Own { index } else { target };
+                    done.removed += u32::from(self.units[from].is_enchanted());
+                }
+                _ => {}
+            }
+        }
+        done
+    }
+
+    /// Less armor, or more, as long as a skill is being used.
+    pub(super) fn expose(
+        &mut self,
+        index: usize,
+        skill: gw_core::SkillId,
+        armor: i32,
+        time: Duration,
+    ) {
+        let by = self.units[index].id();
+        self.units[index].staying.push(Staying {
+            skill,
+            kind: SkillKind::Other,
+            by,
+            until: self.now + time,
+            times: None,
+            stay: Stay::new(time).gives(Gives::Armor(armor)),
+        });
+    }
+
+    /// Some attack skills do something when they are blocked.
+    fn after_failed_attack(&mut self, by: By, target: usize, skill: &SimSkill, lands: Lands) {
+        let deeds: Vec<_> = skill
+            .deeds
+            .iter()
+            .filter(|deed| match deed.only_if {
+                OnlyIf::Blocked => lands == Lands::Blocked,
+                OnlyIf::Fails => true,
+                _ => false,
+            })
+            .cloned()
+            .collect();
+        let at = self.units[target].agent.position;
+        let done = Done {
+            blocked: true,
+            ..Done::default()
+        };
+        self.perform_with(by, Some(target), at, &deeds, done);
     }
 
     /// One of the rituals that Soul Twisting makes easy is used up.
@@ -561,7 +921,11 @@ impl World {
             OnlyIf::Always => true,
             OnlyIf::Interrupted => done.interrupted,
             OnlyIf::InterruptedSpell => done.interrupted_spell,
-            OnlyIf::Removed => done.removed,
+            OnlyIf::Removed => done.removed > 0,
+            OnlyIf::Critical => own.last_critical,
+            OnlyIf::Blocked | OnlyIf::Fails => done.blocked,
+            OnlyIf::Own(when) => self.holds(own, when),
+            OnlyIf::MoreHealth => target.is_some_and(|it| own.health > self.units[it].health),
             OnlyIf::HexOrEnchantment => target.is_some_and(|target| {
                 let mut staying = self.units[target].staying.iter();
                 staying.any(|it| matches!(it.kind, SkillKind::Hex | SkillKind::Enchantment))
@@ -570,12 +934,23 @@ impl World {
             OnlyIf::HealthBelow(percent) => own.health_part() * 100.0 < percent as f32,
             OnlyIf::SpiritNear => self
                 .nearest_spirit(by.index)
-                .is_some_and(|it| self.units[it].distance_to(own) <= range::EARSHOT),
+                .is_some_and(|it| self.units[it].distance_to(own) <= range::exact::EARSHOT),
             OnlyIf::Overcast => own.overcast > 0.0,
             OnlyIf::MoreEnergy => target.is_some_and(|it| own.energy > self.units[it].energy),
             OnlyIf::Enchanted => target.is_some_and(|it| self.units[it].is_enchanted()),
             OnlyIf::NotEnchanted => target.is_some_and(|it| !self.units[it].is_enchanted()),
         }
+    }
+
+    /// Whether somebody else of the other side or of its own is this close.
+    fn has_near(&self, index: usize, range: f32, is_enemy: bool) -> bool {
+        let own = &self.units[index];
+        self.units.iter().enumerate().any(|(other, unit)| {
+            other != index
+                && unit.can_be_hurt()
+                && (unit.is_hostile() != own.is_hostile()) == is_enemy
+                && unit.distance_to(own) <= range
+        })
     }
 
     /// Whether somebody is one of those that a deed is against.
@@ -597,6 +972,17 @@ impl World {
             Against::HealthAbove(percent) => unit.health_part() * 100.0 > percent as f32,
             Against::MoreHealth => unit.health > own.health,
             Against::LessHealth => unit.health < own.health,
+            Against::KnockedDown => unit.down_until > self.now,
+            Against::Standing => !unit.is_moving(),
+            Against::Mastery => unit.has_mastery(),
+            Against::Has(kind) => has_kind(kind),
+            Against::NearEnemy(range) => self.has_near(target, range, true),
+            Against::Alone(range) => !self.has_near(target, range, false),
+            Against::Creature(name) => {
+                let fighter = unit.fighter.as_ref();
+                let creature = fighter.and_then(|it| it.creature.as_deref());
+                creature == Some(name)
+            }
         };
         deed.against.is_empty() || deed.against.iter().any(is)
     }
@@ -611,8 +997,88 @@ impl World {
             .map(|(index, _)| index)
     }
 
+    /// Adds up what a deed counts, at the moment.
+    fn points_for(
+        &self,
+        by: By,
+        target: Option<usize>,
+        count: crate::fight::Count,
+        done: &Done,
+    ) -> u32 {
+        let own = &self.units[by.index];
+        let kinds = |unit: &Unit, kind| {
+            let staying = unit.staying.iter();
+            staying.filter(|it| it.kind == kind).count() as u32
+        };
+        let conditions = |unit: &Unit| {
+            let staying = unit.staying.iter();
+            staying.filter(|it| it.stay.condition.is_some()).count() as u32
+        };
+        let of_target = |what: &dyn Fn(&Unit) -> u32| target.map_or(0, |it| what(&self.units[it]));
+        let holder = &self.units[by.holder.unwrap_or(by.index)];
+        let count_near = |which: &dyn Fn(&Unit) -> bool, range: f32| {
+            let units = self.units.iter();
+            let near = units.filter(|unit| which(unit) && unit.distance_to(own) <= range);
+            near.count() as u32
+        };
+        let number = match count.of {
+            Per::EnergyLost => done.energy_lost,
+            Per::Removed => done.removed,
+            Per::HexOn => of_target(&|it| kinds(it, SkillKind::Hex)),
+            Per::EnchantmentOn => of_target(&|it| kinds(it, SkillKind::Enchantment)),
+            Per::ConditionOn => of_target(&conditions),
+            Per::AdrenalineSkillOn => of_target(&|it| {
+                let skills = it.skills.iter();
+                skills.filter(|it| it.skill.data.adrenaline > 0).count() as u32
+            }),
+            Per::OwnEnchantment => kinds(own, SkillKind::Enchantment),
+            Per::OwnCondition => conditions(own),
+            Per::SpiritNear => count_near(
+                &|it| it.spirit.is_some() && it.is_up() && it.is_hostile() == own.is_hostile(),
+                range::exact::EARSHOT,
+            ),
+            Per::AllyNear => count_near(
+                &|it| is_member(it) && it.is_up() && it.is_hostile() == own.is_hostile(),
+                range::exact::EARSHOT,
+            ),
+            Per::FoeAround(range) => count_near(
+                &|it| it.can_be_hurt() && it.is_hostile() != own.is_hostile(),
+                range as f32,
+            ),
+            Per::DeadAlly => count_near(
+                &|it| is_member(it) && !it.is_up() && it.is_hostile() == own.is_hostile(),
+                range::exact::EARSHOT,
+            ),
+            Per::Damage => holder.last_hit as u32,
+            Per::DamageKeptOff => holder.last_kept_off as u32,
+            Per::Cost => holder.last_cost,
+        };
+        let points = match count.each {
+            Each::Percent(percent) => number * percent / 100,
+            Each::Points(points) => number * points,
+        };
+        points.min(count.most.unwrap_or(u32::MAX))
+    }
+
     fn perform_all(&mut self, by: By, target: Option<usize>, at: Position, deeds: &[Deed]) {
-        let mut done = Done::default();
+        self.perform_with(by, target, at, deeds, Done::default());
+    }
+
+    fn perform_with(
+        &mut self,
+        by: By,
+        target: Option<usize>,
+        at: Position,
+        deeds: &[Deed],
+        mut done: Done,
+    ) {
+        for deed in deeds {
+            if let Does::Pierce(percent) = deed.what
+                && self.applies(by, target, deed, &done)
+            {
+                done.pierces += percent;
+            }
+        }
         // As it was before the skill interrupted or removed anything
         let suited: Vec<Option<Vec<usize>>> = deeds
             .iter()
@@ -630,15 +1096,34 @@ impl World {
                 (Some(suited), To::Own, Some(target)) => suited.contains(&target),
                 (Some(suited), ..) => suited.contains(&one),
             };
-            match &deed.what {
+            let counted = deed
+                .count
+                .map(|count| self.points_for(by, target, count, &done));
+            if counted == Some(0) {
+                continue;
+            }
+            let what = counted.map(|points| deed.what.with_points(points));
+            match what.as_ref().unwrap_or(&deed.what) {
                 Does::Summon(spirit) => self.summon(by, spirit),
                 Does::Later(time, deeds) => self.pending.push(Pending {
                     at: self.now + *time,
                     place: at,
+                    target: target.map(|it| self.units[it].id()),
                     by: self.units[by.index].id(),
                     cause: by.cause,
                     deeds: deeds.clone(),
                 }),
+                Does::Place(zone) => {
+                    let at = match deed.to {
+                        To::Own => self.units[by.index].agent.position,
+                        _ => at,
+                    };
+                    self.lay(by, at, zone.lasts, LaidWhat::Zone(zone.clone()));
+                }
+                Does::Lay(deeds) => {
+                    let at = self.units[by.index].agent.position;
+                    self.lay(by, at, TRAP_LASTS, LaidWhat::Trap(deeds.clone()));
+                }
                 Does::CallSpirits => self.call_spirits(by.index),
                 Does::Raise(minion) => self.raise(by.index, minion),
                 Does::HealMinions(points) => {
@@ -646,11 +1131,11 @@ impl World {
                         self.heal(one, *points as f32);
                     }
                 }
-                _ => {
-                    let mut those = self.those(by.index, target, at, deed.to);
+                what => {
+                    let mut those = self.those(by, target, at, deed.to);
                     those.retain(|&one| suits(one));
                     for one in those {
-                        self.perform_one(by, one, &deed.what, &mut done);
+                        self.perform_one(by, one, what, &mut done);
                     }
                 }
             }
@@ -658,8 +1143,41 @@ impl World {
     }
 
     /// Whom a deed is for.
-    fn those(&self, own: usize, target: Option<usize>, at: Position, to: To) -> Vec<usize> {
+    fn those(&self, by: By, target: Option<usize>, at: Position, to: To) -> Vec<usize> {
+        let own = by.index;
+        let around = |at: Position, range: f32| {
+            let is_near = |unit: &Unit| unit.agent.position.distance_to(at) <= range;
+            let near = (0..self.units.len()).filter(move |&index| {
+                let unit = &self.units[index];
+                unit.can_be_hurt() && self.are_foes(own, index) && is_near(unit)
+            });
+            let mut near: Vec<_> = near.collect();
+            near.sort_by(|&a, &b| {
+                let away = |index: usize| self.units[index].agent.position.distance_to(at);
+                away(a).total_cmp(&away(b))
+            });
+            near
+        };
         match to {
+            To::Holder => by.holder.into_iter().collect(),
+            To::Minions(range) => {
+                let mut minions = self.minions_of(own);
+                minions.retain(|&it| self.units[it].distance_to(&self.units[own]) <= range);
+                minions
+            }
+            To::FoesNear { range, most } => {
+                let mut near = around(self.units[own].agent.position, range);
+                near.truncate(most.unwrap_or(usize::MAX));
+                near
+            }
+            To::FoesAroundHolder { range, with_holder } => {
+                let Some(holder) = by.holder else {
+                    return Vec::new();
+                };
+                let mut near = around(self.units[holder].agent.position, range);
+                near.retain(|&it| with_holder || it != holder);
+                near
+            }
             To::Target => target.into_iter().collect(),
             To::Own => vec![own],
             To::NearestSpirit => self.nearest_spirit(own).into_iter().collect(),
@@ -701,19 +1219,8 @@ impl World {
                 with_target,
                 most,
             } => {
-                let mut near: Vec<_> = (0..self.units.len())
-                    .filter(|&index| {
-                        let unit = &self.units[index];
-                        unit.can_be_hurt()
-                            && self.are_foes(own, index)
-                            && unit.agent.position.distance_to(at) <= range
-                            && (with_target || Some(index) != target)
-                    })
-                    .collect();
-                near.sort_by(|&a, &b| {
-                    let away = |index: usize| self.units[index].agent.position.distance_to(at);
-                    away(a).total_cmp(&away(b))
-                });
+                let mut near = around(at, range);
+                near.retain(|&it| with_target || Some(it) != target);
                 near.truncate(most.unwrap_or(usize::MAX));
                 near
             }
@@ -733,7 +1240,7 @@ impl World {
                     Some(kind) => {
                         // rule in world.db: strike_level_of_skills
                         let strike = 3.0 * self.units[own].level() as f32;
-                        self.after_armor((own, target), points, *kind, strike, 0)
+                        self.after_armor((own, target), points, *kind, strike, done.pierces)
                     }
                     None => points,
                 };
@@ -754,27 +1261,93 @@ impl World {
                         && unit.spirit.is_none()
                         && (unit.is_party() || unit.is_foe())
                         && unit.is_hostile() == me.is_hostile()
-                        && unit.distance_to(me) <= range::EARSHOT
+                        && unit.distance_to(me) <= range::exact::EARSHOT
                 });
                 self.gain_energy(own, (each * allies.count() as u32).min(*most));
             }
             Does::LoseEnergy(points) => {
                 let unit = &mut self.units[target];
-                unit.energy = (unit.energy - *points as f32).max(0.0);
+                let lost = unit.energy.min(*points as f32);
+                unit.energy -= lost;
+                done.energy_lost += lost as u32;
             }
             Does::Interrupt { only_spells } => {
+                let slot = self.units[target].cast.map(|cast| cast.slot);
                 if let Some(kind) = self.interrupt(target, *only_spells) {
                     done.interrupted = true;
                     done.interrupted_spell |= kind.is_spell();
+                    done.interrupted_skill = slot.map(|slot| (self.units[target].id(), slot));
+                } else if !only_spells
+                    && slot.is_none()
+                    && !self.units[target].is_immune(Immune::Interrupt)
+                {
+                    self.units[target].swing = None;
                 }
             }
-            Does::RemoveHex => done.removed |= self.remove(target, SkillKind::Hex),
+            Does::RemoveHex => done.removed += u32::from(self.remove(target, SkillKind::Hex)),
             Does::RemoveEnchantment => {
-                done.removed |= self.remove(target, SkillKind::Enchantment);
+                done.removed += u32::from(self.remove(target, SkillKind::Enchantment));
+            }
+            Does::RemoveKind(kind, count) => {
+                let removed = (0..*count).take_while(|_| self.remove(target, *kind));
+                done.removed += removed.count() as u32;
             }
             Does::RemoveConditions => {
-                let staying = &mut self.units[target].staying;
-                staying.retain(|it| it.stay.condition.is_none());
+                done.removed += self.take_conditions(target, u32::MAX, None).len() as u32;
+            }
+            Does::RemoveCondition(count, only) => {
+                done.removed += self.take_conditions(target, *count, *only).len() as u32;
+            }
+            Does::GiveConditions(count) => {
+                for stay in self.take_conditions(own, *count, None) {
+                    done.removed += 1;
+                    self.leave_on(by, target, &stay);
+                }
+            }
+            Does::TakeConditions(count) => {
+                for stay in self.take_conditions(target, *count, None) {
+                    done.removed += 1;
+                    self.leave_on(by, own, &stay);
+                }
+            }
+            Does::KnockDown(time) => self.knock_down(target, own, *time),
+            Does::GainAdrenaline(strikes) => self.units[target].gain_strikes(*strikes as f32),
+            Does::LoseAdrenaline(strikes) => {
+                for slot in &mut self.units[target].skills {
+                    slot.adrenaline = slot.adrenaline.saturating_sub(strikes.saturating_mul(25));
+                }
+            }
+            Does::Disable(which, time) => {
+                let now = self.now;
+                for slot in self.slots_of(target, *which, by, done) {
+                    let slot = &mut self.units[target].skills[slot];
+                    slot.ready_at = slot.ready_at.max(now) + *time;
+                }
+            }
+            Does::Recharge(which, percent) => {
+                let now = self.now;
+                for slot in self.slots_of(target, *which, by, done) {
+                    let slot = &mut self.units[target].skills[slot];
+                    let left = slot.ready_at.saturating_sub(now);
+                    slot.ready_at = now + left * 100u32.saturating_sub(*percent) / 100;
+                }
+            }
+            Does::StepToTarget => {
+                let to = &self.units[target].agent;
+                let (at, plane) = (to.position, to.plane);
+                let me = &mut self.units[own].agent;
+                // Beside it, not on the same point
+                let away = me.position.distance_to(at).max(1.0);
+                let part = (BESIDE / away).min(1.0);
+                me.position = Position::new(
+                    at.x + (me.position.x - at.x) * part,
+                    at.y + (me.position.y - at.y) * part,
+                );
+                me.plane = plane;
+                self.units[own].way = None;
+                if own == 0 {
+                    self.find_footing();
+                }
             }
             Does::Leaves(stay) => self.leave_on(by, target, stay),
             Does::Revive { energy } => {
@@ -786,8 +1359,17 @@ impl World {
                     unit.energy = unit.max_energy as f32 * *energy as f32 / 100.0;
                 }
             }
-            // The attack has counted it, and the others are not for single ones
+            // The attack has counted these, and the others are not for single ones
             Does::StrikeHarder(_)
+            | Does::StrikePercent(_)
+            | Does::Pierce(_)
+            | Does::Unblockable
+            | Does::Critical
+            | Does::Twice
+            | Does::StrikeAll(_)
+            | Does::StrikeAs(_)
+            | Does::Place(_)
+            | Does::Lay(_)
             | Does::Later(..)
             | Does::Summon(_)
             | Does::CallSpirits
@@ -814,7 +1396,7 @@ impl World {
             if gives == 0
                 || !unit.is_up()
                 || unit.energy >= unit.max_energy as f32
-                || unit.distance_to(&self.units[dead]) > range::SPIRIT
+                || unit.distance_to(&self.units[dead]) > range::exact::SOUL_REAPING
             {
                 continue;
             }
@@ -835,30 +1417,107 @@ impl World {
         } else {
             1.0
         };
+        let more = unit.sum(|gives| match gives {
+            Gives::MoreHealing(percent) => Some(percent),
+            _ => None,
+        });
+        let part = part * (100 + more).max(0) as f32 / 100.0;
         unit.health = unit.most_health().min(unit.health + points * part);
     }
 
     /// The kind of the skill that was stopped.
     fn interrupt(&mut self, index: usize, only_spells: bool) -> Option<SkillKind> {
+        let unit = &self.units[index];
+        let kind = unit.skills.get(unit.cast?.slot)?.skill.kind;
+        if only_spells && !kind.is_spell() || unit.is_immune(Immune::Interrupt) {
+            return None;
+        }
+        self.stop_skill(index)
+    }
+
+    /// The skill that it uses at the moment comes to nothing, and has to recharge.
+    fn stop_skill(&mut self, index: usize) -> Option<SkillKind> {
         let now = self.now;
         let unit = &mut self.units[index];
         let cast = unit.cast?;
         let recharge = unit.recharge_of(cast.slot);
         let slot = unit.skills.get_mut(cast.slot)?;
-        let kind = slot.skill.kind;
-        if only_spells && !kind.is_spell() {
-            return None;
-        }
         slot.ready_at = now + recharge;
+        let kind = slot.skill.kind;
         unit.stop_cast();
         Some(kind)
+    }
+
+    /// Which skills of `target` a deed means.
+    fn slots_of(&self, target: usize, which: Which, by: By, done: &Done) -> Vec<usize> {
+        let unit = &self.units[target];
+        let interrupted = done.interrupted_skill;
+        let interrupted = interrupted.filter(|(id, _)| *id == unit.id());
+        let slots = unit.skills.iter().enumerate();
+        let slots = slots.filter(|(slot, it)| match which {
+            Which::Interrupted => interrupted.is_some_and(|(_, stopped)| stopped == *slot),
+            Which::LastUsed => unit.last_used == Some(*slot),
+            which => is_one_of(which, &it.skill, by.cause.0),
+        });
+        slots.map(|(slot, _)| slot).collect()
+    }
+
+    /// The last ones go first.
+    fn take_conditions(&mut self, index: usize, most: u32, only: Option<Condition>) -> Vec<Stay> {
+        let now = self.now;
+        let staying = &mut self.units[index].staying;
+        let mut taken = Vec::new();
+        while taken.len() < most as usize {
+            let is_it = |it: &Staying| match only {
+                Some(_) => it.stay.condition == only,
+                None => it.stay.condition.is_some(),
+            };
+            let Some(place) = staying.iter().rposition(is_it) else {
+                break;
+            };
+            let one = staying.remove(place);
+            taken.push(one.stay.lasting(one.until.saturating_sub(now)));
+        }
+        if !taken.is_empty() {
+            self.units[index].show_staying();
+        }
+        taken
     }
 
     fn remove(&mut self, index: usize, kind: SkillKind) -> bool {
         let staying = &mut self.units[index].staying;
         // The last one goes first
         let place = staying.iter().rposition(|it| it.kind == kind);
-        place.map(|place| staying.remove(place)).is_some()
+        let Some(removed) = place.map(|place| staying.remove(place)) else {
+            return false;
+        };
+        self.units[index].show_staying();
+        self.end_of(index, &removed);
+        if kind == SkillKind::Enchantment {
+            self.react(index, index, When::LosesEnchantment);
+        }
+        true
+    }
+
+    /// Something is gone from `index`, and does what it does then.
+    fn end_of(&mut self, index: usize, staying: &Staying) {
+        if !self.units[index].is_up() || self.depth >= DEEPEST {
+            return;
+        }
+        let deeds = staying.stay.on.iter().filter(|(on, _)| *on == When::Ends);
+        let deeds: Vec<_> = deeds.map(|(_, deed)| deed.clone()).collect();
+        if deeds.is_empty() {
+            return;
+        }
+        let by = By {
+            index: self.find(staying.by).unwrap_or(index),
+            cause: (staying.skill, staying.kind),
+            holder: Some(index),
+        };
+        let at = self.units[index].agent.position;
+        self.depth += 1;
+        self.perform_all(by, Some(index), at, &deeds);
+        self.depth -= 1;
     }
 
     fn leave_on(&mut self, by: By, target: usize, stay: &Stay) {
@@ -877,6 +1536,23 @@ impl World {
         {
             stay.lasts = stay.lasts.mul_f32(1.33);
         }
+        let is_immune = |immune| self.units[target].is_immune(immune);
+        let is_kept_off = match (stay.condition, kind) {
+            (Some(it), _) => is_immune(Immune::Conditions) || is_immune(Immune::Condition(it)),
+            (None, SkillKind::Hex) => is_immune(Immune::Hexes),
+            _ => false,
+        };
+        if is_kept_off {
+            if kind == SkillKind::Hex {
+                self.count_down(target, When::LosesEnchantment);
+            }
+            return;
+        }
+        let of_maker = self.units[by.index].longer(stay.condition, kind, true);
+        let of_target = self.units[target].longer(stay.condition, kind, false);
+        stay.lasts = stay
+            .lasts
+            .mul_f32((100 + of_maker + of_target).max(0) as f32 / 100.0);
         let unit = &mut self.units[target];
         if let Some(fighter) = &unit.fighter {
             stay.lasts = match stay.condition {
@@ -890,8 +1566,10 @@ impl World {
             (Some(condition), _) => {
                 it.stay.condition != Some(condition) || it.until > now + stay.lasts
             }
-            // Only one weapon spell at a time
-            (None, SkillKind::Weapon) => it.kind != SkillKind::Weapon,
+            // Only one of these at a time
+            (None, SkillKind::Weapon | SkillKind::Stance | SkillKind::Preparation) => {
+                it.kind != kind
+            }
             _ => it.skill != skill || it.stay.condition.is_some(),
         });
         if stay.condition.is_some_and(|condition| unit.has(condition)) {
@@ -907,6 +1585,9 @@ impl World {
         });
         let is_party = unit.is_party();
         unit.show_staying();
+        if stay.condition.is_some() {
+            self.react(target, by.index, When::GetsCondition);
+        }
         if is_party && stay.condition.is_none() {
             self.affect(target, skill, stay.lasts);
         }
@@ -949,7 +1630,9 @@ impl World {
         let plane = self.units[index].agent.plane;
         let mut number = 0.0;
         for unit in &mut self.units {
-            if unit.spirit.as_ref().is_some_and(|it| it.master == master) && unit.is_up() {
+            let is_own = unit.spirit.as_ref().is_some_and(|it| it.master == master);
+            if is_own && unit.is_up() && unit.agent.position.distance_to(at) <= range::exact::PARTY
+            {
                 unit.agent.position = at.towards(number, 80.0);
                 unit.agent.plane = plane;
                 number += 1.0;
@@ -968,17 +1651,21 @@ impl World {
 
     /// The nearest corpse of a foe that somebody of the party can use.
     pub(super) fn corpse_for(&self, index: usize) -> Option<usize> {
+        self.any_corpse_for(index)
+            .filter(|_| !self.units[index].is_hostile())
+    }
+
+    /// The nearest corpse, whoever wants it.
+    pub(super) fn any_corpse_for(&self, index: usize) -> Option<usize> {
         let own = &self.units[index];
         let corpses = self.units.iter().enumerate().filter(|(_, unit)| {
             unit.agent.is_dead()
                 && unit.leaves_corpse
-                && unit.distance_to(own) <= range::SPELL_REACH
+                && unit.distance_to(own) <= range::exact::SPELL
         });
         let nearest =
             corpses.min_by(|(_, a), (_, b)| a.distance_to(own).total_cmp(&b.distance_to(own)));
-        nearest
-            .map(|(index, _)| index)
-            .filter(|_| !own.is_hostile())
+        nearest.map(|(index, _)| index)
     }
 
     fn raise(&mut self, index: usize, minion: &Minion) {
@@ -1018,10 +1705,16 @@ impl World {
 
     /// Whether a hex lets this spell fail, and what comes of it.
     pub(super) fn fails_spell(&mut self, index: usize, target: usize) -> bool {
-        let is_for_other_side = |world: &Self| world.are_foes(index, target);
-        let gives = |it: &Staying| it.stay.gives.contains(&Gives::SpellFails);
-        let hex = self.units[index].staying.iter().position(gives);
-        let Some(hex) = hex.filter(|_| is_for_other_side(self)) else {
+        let fails = if self.are_foes(index, target) {
+            Gives::SpellFails
+        } else {
+            Gives::SpellOnAllyFails
+        };
+        let hex = self.units[index]
+            .staying
+            .iter()
+            .position(|it| it.stay.gives.contains(&fails));
+        let Some(hex) = hex else {
             return false;
         };
         let staying = self.units[index].staying.remove(hex);
@@ -1029,6 +1722,7 @@ impl World {
         let by = By {
             index: self.find(staying.by).unwrap_or(index),
             cause: (staying.skill, staying.kind),
+            holder: Some(index),
         };
         let at = self.units[index].agent.position;
         for (when, deed) in &staying.stay.on {
@@ -1039,9 +1733,142 @@ impl World {
         true
     }
 
-    /// Hexes that wait for a skill to be used.
-    pub(super) fn after_skill(&mut self, index: usize) {
-        self.react(index, index, When::UsesSkill);
+    /// What waits for a skill to be used.
+    pub(super) fn after_skill(&mut self, index: usize, skill: &SimSkill) {
+        self.react_if(index, index, |on| match on {
+            When::UsesSkill => true,
+            When::Uses(which) => is_one_of(which, skill, gw_core::SkillId(0)),
+            _ => false,
+        });
+    }
+
+    /// Puts a trap, well or ward somewhere. Another one of the same kind by the same one takes its place.
+    fn lay(&mut self, by: By, place: Position, lasts: Duration, what: LaidWhat) {
+        let id = self.units[by.index].id();
+        if matches!(what, LaidWhat::Trap(_)) {
+            self.laid
+                .retain(|it| (it.by, it.cause.0) != (id, by.cause.0));
+        }
+        self.laid.push(Laid {
+            until: self.now + lasts,
+            place,
+            by: id,
+            cause: by.cause,
+            what,
+        });
+    }
+
+    /// Whether a well or ward that this one has made is still there.
+    pub(super) fn has_laid(&self, index: usize, skill: gw_core::SkillId) -> bool {
+        let id = self.units[index].id();
+        let mut laid = self.laid.iter();
+        laid.any(|it| it.by == id && it.cause.0 == skill && matches!(it.what, LaidWhat::Zone(_)))
+    }
+
+    /// Traps that somebody walks into, and what stays on those who are in a well, in a ward or near a spirit.
+    pub(super) fn tend_laid(&mut self) {
+        let now = self.now;
+        self.laid.retain(|it| it.until > now);
+        let mut set_off = Vec::new();
+        for (place, laid) in self.laid.iter().enumerate() {
+            let LaidWhat::Trap(_) = laid.what else {
+                continue;
+            };
+            let Some(owner) = self.find(laid.by) else {
+                continue;
+            };
+            let is_near = (0..self.units.len()).any(|index| {
+                let unit = &self.units[index];
+                unit.can_be_hurt()
+                    && self.are_foes(owner, index)
+                    && unit.agent.position.distance_to(laid.place) <= SETS_OFF_TRAP
+            });
+            if is_near {
+                set_off.push((place, owner));
+            }
+        }
+        for (place, owner) in set_off.into_iter().rev() {
+            let laid = self.laid.remove(place);
+            if let LaidWhat::Trap(deeds) = &laid.what {
+                let by = By {
+                    index: owner,
+                    cause: laid.cause,
+                    holder: None,
+                };
+                self.perform_all(by, None, laid.place, deeds);
+            }
+        }
+        if !now.as_millis().is_multiple_of(THINK.as_millis()) {
+            return;
+        }
+        let laid = self.laid.iter().filter_map(|it| match &it.what {
+            LaidWhat::Zone(zone) => Some((self.find(it.by)?, it.cause, it.place, zone.clone())),
+            LaidWhat::Trap(_) => None,
+        });
+        let mut zones: Vec<_> = laid.collect();
+        for (index, unit) in self.units.iter().enumerate().filter(|(_, it)| it.is_up()) {
+            let Some(state) = &unit.spirit else {
+                continue;
+            };
+            for (is_for, stay) in &state.is.zones {
+                let zone = Zone {
+                    range: range::exact::SPIRIT,
+                    lasts: Duration::ZERO,
+                    is_for: *is_for,
+                    stay: stay.clone(),
+                };
+                let cause = (state.skill, SkillKind::Other);
+                zones.push((index, cause, unit.agent.position, zone));
+            }
+        }
+        for (owner, (skill, _), at, zone) in zones {
+            let by = By {
+                index: owner,
+                // Nobody can remove it
+                cause: (skill, SkillKind::Other),
+                holder: None,
+            };
+            // A little longer than until the next time
+            let stay = zone.stay.lasting(THINK * 3 / 2);
+            for index in 0..self.units.len() {
+                let unit = &self.units[index];
+                let is_foe = self.are_foes(owner, index);
+                let is_meant = match zone.is_for {
+                    ZoneFor::Allies => !is_foe,
+                    ZoneFor::Foes => is_foe,
+                    ZoneFor::All => true,
+                };
+                if is_meant
+                    && unit.spirit.is_none()
+                    && unit.can_be_hurt()
+                    && unit.agent.position.distance_to(at) <= zone.range
+                {
+                    self.leave_in_zone(by, index, &stay);
+                }
+            }
+        }
+    }
+
+    /// As [`Self::leave_on`], but without telling the player of it again and again.
+    fn leave_in_zone(&mut self, by: By, index: usize, stay: &Stay) {
+        let until = self.now + stay.lasts;
+        let (skill, kind) = by.cause;
+        let from = self.units[by.index].id();
+        let has_it = self.units[index]
+            .staying
+            .iter_mut()
+            .find(|it| it.skill == skill && it.kind == kind && it.stay.condition == stay.condition);
+        match has_it {
+            Some(staying) => staying.until = staying.until.max(until),
+            None => self.units[index].staying.push(Staying {
+                skill,
+                kind,
+                by: from,
+                until,
+                times: stay.times,
+                stay: stay.clone(),
+            }),
+        }
     }
 
     fn act_as_spirit(&mut self, index: usize) {
@@ -1085,6 +1912,7 @@ impl World {
         let by = By {
             index,
             cause: (skill, SkillKind::Attack),
+            holder: None,
         };
         for does in &attacks {
             self.perform_one(by, target, does, &mut Done::default());
@@ -1100,12 +1928,12 @@ impl World {
     /// A foe in range that is fighting. Spirits of foes take whomever foes would.
     fn spirits_target(&mut self, index: usize) -> Option<usize> {
         if self.units[index].is_hostile() {
-            return self.whom_foes_attack(index, range::LONGBOW);
+            return self.whom_foes_attack(index, range::exact::LONGBOW);
         }
         let at = self.units[index].agent.position;
         self.whom_summons_attack(index, |unit| {
             let away = unit.agent.position.distance_to(at);
-            unit.can_be_hurt() && unit.is_awake_foe() && away <= range::LONGBOW
+            unit.can_be_hurt() && unit.is_awake_foe() && away <= range::exact::LONGBOW
         })
     }
 
@@ -1113,19 +1941,26 @@ impl World {
     pub(super) fn recover_by_rules(&mut self, index: usize, calm: Duration) {
         let now = self.now;
         let seconds = THINK.as_secs_f32();
+        let kept = self.upkeep_of(index);
         let unit = &mut self.units[index];
         let Some(fighter) = &unit.fighter else {
             return;
         };
         let (own_pips, energy) = (fighter.health_pips, fighter.energy_pips);
-        // Losing health counts as being hurt
-        let pips = unit.staying.iter().map(|it| {
-            let gives = it.stay.gives.iter().map(|gives| match gives {
-                Gives::HealthPips(pips) => *pips,
-                _ => 0.0,
-            });
-            it.stay.condition.map_or(0.0, Condition::pips) + gives.sum::<f32>()
+        let more_energy = unit.all_given().map(|gives| match gives {
+            Gives::EnergyPips(pips) => pips,
+            _ => 0.0,
         });
+        // https://wiki.guildwars.com/wiki/Energy: not more than 10 arrows either way
+        let energy = energy + more_energy.sum::<f32>() - kept as f32;
+        let energy = energy.clamp(-MOST_PIPS, MOST_PIPS);
+        // Losing health counts as being hurt
+        let given = unit.all_given().map(|gives| match gives {
+            Gives::HealthPips(pips) => pips,
+            _ => 0.0,
+        });
+        let conditions = unit.staying.iter().filter_map(|it| it.stay.condition);
+        let pips = given.chain(conditions.map(Condition::pips));
         // One arrow more every 20 seconds. https://wiki.guildwars.com/wiki/Minion
         let ages = unit.minion.as_ref().map_or(0.0, |it| {
             1.0 + ((now - it.born).as_secs_f32() / 20.0).floor()
@@ -1144,12 +1979,42 @@ impl World {
         };
         let pips = (pips + rest).clamp(-MOST_PIPS, MOST_PIPS);
         unit.health = unit.most_health().min(unit.health + 2.0 * pips * seconds);
-        unit.energy = (unit.max_energy as f32).min(unit.energy + energy / 3.0 * seconds);
+        let energy = unit.energy + energy / 3.0 * seconds;
+        unit.energy = energy.clamp(0.0, unit.max_energy as f32);
+        let is_empty = kept > 0 && energy <= 0.0;
         // https://wiki.guildwars.com/wiki/Overcast: a point every 3 seconds
         unit.overcast = (unit.overcast - seconds / 3.0).max(0.0);
         if unit.health <= 0.0 {
             self.fell(index);
         }
+        if is_empty {
+            // Without energy, nothing can be kept up
+            let me = self.units[index].id();
+            for unit in &mut self.units {
+                for staying in &mut unit.staying {
+                    if staying.by == me && staying.stay.upkeep > 0 {
+                        staying.until = now;
+                    }
+                }
+            }
+        }
+    }
+
+    /// Pips of energy for all enchantments that this one keeps up.
+    // https://wiki.guildwars.com/wiki/Upkeep
+    fn upkeep_of(&self, index: usize) -> u32 {
+        let unit = &self.units[index];
+        let keeps = |deed: &Deed| matches!(&deed.what, Does::Leaves(stay) if stay.upkeep > 0);
+        let mut skills = unit.skills.iter();
+        if !skills.any(|slot| slot.skill.deeds.iter().any(keeps)) {
+            return 0;
+        }
+        let me = unit.id();
+        let staying = self.units.iter().flat_map(|unit| &unit.staying);
+        staying
+            .filter(|it| it.by == me)
+            .map(|it| it.stay.upkeep)
+            .sum()
     }
 
     /// Takes away what has ended, and does what happens then.
@@ -1164,20 +2029,37 @@ impl World {
                 .extract_if(.., |it| it.until <= now)
                 .collect();
             for staying in ended {
-                for (when, deed) in &staying.stay.on {
-                    if *when == When::Ends && self.units[index].is_up() {
-                        let by = By {
-                            index: self.find(staying.by).unwrap_or(index),
-                            cause: (staying.skill, staying.kind),
-                        };
-                        let at = self.units[index].agent.position;
-                        self.perform_all(by, Some(index), at, std::slice::from_ref(deed));
-                    }
-                }
+                self.end_of(index, &staying);
             }
             self.units[index].show_staying();
         }
     }
+}
+
+/// Whether a skill is one of those that something is about.
+fn is_one_of(which: Which, skill: &SimSkill, this: gw_core::SkillId) -> bool {
+    let is_elemental = ELEMENTS.contains(&skill.attribute);
+    match which {
+        Which::All => true,
+        Which::Spells => skill.kind.is_spell(),
+        Which::Kind(kind) => skill.kind == kind,
+        Which::NotKind(kind) => skill.kind != kind,
+        Which::Of(attribute) => skill.attribute == attribute,
+        Which::SpellsOf(attribute) => skill.attribute == attribute && skill.kind.is_spell(),
+        Which::Elemental => is_elemental,
+        Which::ElementalSpells => is_elemental && skill.kind.is_spell(),
+        Which::Elite => skill.is_elite,
+        Which::This => skill.data.id == this,
+        Which::AllButThis => skill.data.id != this,
+        Which::OfProfession(profession) => skill.data.profession == Some(profession),
+        Which::NotOfProfession(profession) => skill.data.profession != Some(profession),
+        Which::Interrupted | Which::LastUsed => false,
+    }
+}
+
+/// Of the party or a foe, but nothing that somebody has made.
+fn is_member(unit: &Unit) -> bool {
+    (unit.is_party() || unit.is_foe()) && unit.spirit.is_none()
 }
 
 impl Unit {
@@ -1208,9 +2090,67 @@ impl Unit {
     }
 
     fn all_given(&self) -> impl Iterator<Item = Gives> + '_ {
-        self.staying
-            .iter()
-            .flat_map(|it| it.stay.gives.iter().copied())
+        self.staying.iter().flat_map(|it| {
+            let more = it.stay.gives_while.iter();
+            let more = more.filter(|(when, _)| self.is_so(*when));
+            let always = it.stay.gives.iter().copied();
+            always.chain(more.map(|(_, gives)| *gives))
+        })
+    }
+
+    /// Only what somebody can tell without looking at others. All else is not so.
+    fn is_so(&self, when: While) -> bool {
+        let has = |kind| self.staying.iter().filter(|it| it.kind == kind).count();
+        match when {
+            While::Always => true,
+            While::Enchanted(count) => has(SkillKind::Enchantment) >= count,
+            While::NotEnchanted => !self.is_enchanted(),
+            While::Hexed => has(SkillKind::Hex) > 0,
+            While::Suffering => self.staying.iter().any(|it| it.stay.condition.is_some()),
+            While::Has(kind) => has(kind) > 0,
+            While::Without(kind) => has(kind) == 0,
+            While::Attacking => matches!(self.doing, Doing::Attack(_)),
+            While::UsingSkill => self.cast.is_some(),
+            While::Moving => self.is_moving(),
+            While::Standing => !self.is_moving(),
+            While::Overcast => self.overcast > 0.0,
+            While::HealthAbove(percent) => self.health_part() * 100.0 > percent as f32,
+            While::HealthBelow(percent) => self.health_part() * 100.0 < percent as f32,
+            While::Never | While::Spirits(_) | While::Minions(_) | While::Recharging(_) => false,
+        }
+    }
+
+    pub fn is_immune(&self, to: Immune) -> bool {
+        self.all_given().any(|gives| gives == Gives::Immune(to))
+    }
+
+    /// Whether something adds ranks to this attribute.
+    pub fn has_more_ranks(&self, attribute: &'static str) -> bool {
+        self.all_given()
+            .any(|gives| gives == Gives::Ranks(attribute))
+    }
+
+    /// The part of the usual adrenaline that it gets.
+    pub fn part_of_adrenaline(&self) -> f32 {
+        let more = self.sum(|gives| match gives {
+            Gives::MoreAdrenaline(percent) => Some(percent),
+            _ => None,
+        });
+        (100 + more).max(0) as f32 / 100.0
+    }
+
+    /// Percent that something stays longer because of what the one who makes it has on, or because of what the one who gets it has.
+    fn longer(&self, condition: Option<Condition>, kind: SkillKind, makes: bool) -> i32 {
+        self.sum(|gives| match (gives, condition, kind) {
+            (Gives::ConditionsLonger(percent), Some(_), _)
+            | (Gives::HexesLonger(percent), None, SkillKind::Hex)
+            | (Gives::EnchantmentsLonger(percent), None, SkillKind::Enchantment)
+                if makes == (percent > 0) =>
+            {
+                Some(percent)
+            }
+            _ => None,
+        })
     }
 
     fn sum(&self, which: impl Fn(Gives) -> Option<i32>) -> i32 {
@@ -1239,6 +2179,19 @@ impl Unit {
         1.0 - less.min(100) as f32 / 100.0
     }
 
+    fn part_of_damage_of(&self, kind: Option<DamageKind>) -> f32 {
+        let of_kind = self.most(|gives| match gives {
+            Gives::LessDamageOf(of, percent) if Some(of) == kind => Some(percent),
+            _ => None,
+        });
+        let more = self.sum(|gives| match gives {
+            Gives::MoreDamage(percent) => Some(percent as i32),
+            _ => None,
+        });
+        let part = self.part_of_damage() * (100 - of_kind.min(100)) as f32 / 100.0;
+        part * (100 + more) as f32 / 100.0
+    }
+
     fn is_moving(&self) -> bool {
         self.agent.velocity != (0.0, 0.0)
     }
@@ -1252,6 +2205,15 @@ impl Unit {
         let given = |gives| match gives {
             Gives::Armor(points) => Some(points),
             Gives::ArmorStanding(points) if !self.is_moving() => Some(points),
+            Gives::ArmorAgainst(of, points) if of == kind => Some(points),
+            Gives::ArmorAgainstElements(points)
+                if matches!(
+                    kind,
+                    DamageKind::Cold | DamageKind::Earth | DamageKind::Fire | DamageKind::Lightning
+                ) =>
+            {
+                Some(points)
+            }
             _ => None,
         };
         // https://wiki.guildwars.com/wiki/Armor_calculation: one skill can give more than all together
@@ -1275,7 +2237,14 @@ impl Unit {
             Gives::SlowerAttack(percent) => Some(percent),
             _ => None,
         });
-        let part = 100.0 / (100 + fighter.attacks_faster) as f32;
+        let faster = self.most(|gives| match gives {
+            Gives::FasterAttack(percent) => Some(percent),
+            _ => None,
+        });
+        // https://wiki.guildwars.com/wiki/Attack_speed: 33% takes a third off the time, and there is no more than that
+        let own = 100.0 / (100 + fighter.attacks_faster) as f32;
+        let most = 1.0 - MOST_FASTER_ATTACK as f32 / 100.0;
+        let part = (own * (1.0 - faster as f32 / 100.0)).max(most).min(own);
         fighter
             .attack_time
             .mul_f32(part * (100 + slower) as f32 / 100.0)
@@ -1292,7 +2261,11 @@ impl Unit {
             Role::Foe { kind, awake: false } => kind.patrol_speed,
             _ => self.speed,
         };
-        speed * (100 - slower.max(crippled).min(90)) as f32 / 100.0
+        let faster = self.most(|gives| match gives {
+            Gives::FasterMove(percent) => Some(percent),
+            _ => None,
+        });
+        speed * (100 + faster - slower.max(crippled).min(90)) as f32 / 100.0
     }
 
     fn has_easy_rituals(&self) -> bool {
@@ -1304,6 +2277,15 @@ impl Unit {
             return 0;
         };
         let cost = slot.skill.data.energy;
+        let id = slot.skill.data.id;
+        let less: i32 = self.sum(|gives| match gives {
+            Gives::Cheaper(which, points) if is_one_of(which, &slot.skill, id) => Some(points),
+            Gives::CheaperPercent(which, percent) if is_one_of(which, &slot.skill, id) => {
+                Some(cost as i32 * percent / 100)
+            }
+            _ => None,
+        });
+        let cost = (cost as i32 - less).max(0) as u32;
         if slot.skill.kind == SkillKind::Ritual && self.has_easy_rituals() {
             cost.saturating_sub(15).max(cost.min(5))
         } else {
@@ -1321,6 +2303,16 @@ impl Unit {
             1.0
         };
         let own = skill.casts_in.unwrap_or(fighter.casts_in);
+        let id = skill.data.id;
+        let faster = self.most(|gives| match gives {
+            Gives::FasterCast(which, percent) if is_one_of(which, skill, id) => Some(percent),
+            _ => None,
+        });
+        let slower = self.most(|gives| match gives {
+            Gives::SlowerCast(which, percent) if is_one_of(which, skill, id) => Some(percent),
+            _ => None,
+        });
+        let own = own * (100 - faster.min(100)) as f32 * (100 + slower) as f32 / 10_000.0;
         skill.data.activation.mul_f32(own * dazed)
     }
 
@@ -1335,6 +2327,18 @@ impl Unit {
             return Duration::ZERO;
         }
         let part = skill.recharges_in.unwrap_or(fighter.recharges_in);
+        let id = skill.data.id;
+        let faster = self.most(|gives| match gives {
+            Gives::FasterRecharge(which, percent) if is_one_of(which, skill, id) => Some(percent),
+            _ => None,
+        });
+        let slower = self.sum(|gives| match gives {
+            Gives::SlowerRecharge(which, percent) if is_one_of(which, skill, id) => {
+                Some(percent as i32)
+            }
+            _ => None,
+        });
+        let part = part * (100 - faster.min(100)) as f32 * (100 + slower) as f32 / 10_000.0;
         skill.data.recharge.mul_f32(part)
     }
 
