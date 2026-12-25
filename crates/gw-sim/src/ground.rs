@@ -44,6 +44,8 @@ pub struct Ground {
     near: Vec<Vec<usize>>,
     planes: u32,
     closed: BTreeSet<u32>,
+    /// The game client finds no way around the walls for the player.
+    hides_ways: bool,
 }
 
 /// How high the land is, in rows from north to south, each from west to east.
@@ -138,6 +140,7 @@ impl Ground {
             near: Vec::new(),
             planes: 0,
             closed: BTreeSet::new(),
+            hides_ways: false,
         };
         empty.plane(lines)
     }
@@ -159,6 +162,7 @@ impl Ground {
             near,
             planes: planes.unwrap_or(0),
             closed: BTreeSet::new(),
+            hides_ways: false,
         }
     }
 
@@ -278,6 +282,17 @@ impl Ground {
 
     pub(crate) fn closed(&self) -> impl Iterator<Item = u32> {
         self.closed.iter().copied()
+    }
+
+    /// The player walks into walls and only slides along them. The game client gets stuck on some:
+    /// <https://wiki.guildwars.com/wiki/Movement_controls>.
+    pub fn hides_ways(mut self) -> Self {
+        self.hides_ways = true;
+        self
+    }
+
+    pub(crate) fn shows_ways(&self) -> bool {
+        !self.hides_ways
     }
 
     /// A part of it cannot be read, as while a map loads.

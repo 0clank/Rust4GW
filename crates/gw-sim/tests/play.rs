@@ -879,10 +879,36 @@ fn go(sim: &Sim, x: f32, y: f32) -> (Position, u32) {
     (player.position, player.plane)
 }
 
+/// https://wiki.guildwars.com/wiki/Movement_controls: the game finds ways around obstacles by itself.
+#[test]
+fn the_player_walks_around_walls_if_there_is_a_way() {
+    // The wall is from y = 200 to 400, with a gap from x = 400 to 600
+    let ground = Ground::drawn(&["####", "..#.", "####"]);
+    let map = Map::explorable(FIELD, at(100.0, 100.0)).ground(ground);
+    let sim = Scenario::new(map).start();
+    let is_blocked = || {
+        let mut log = sim.log().into_iter();
+        log.any(|entry| matches!(entry.what, Happened::Blocked(_)))
+    };
+    let (end, _) = go(&sim, 100.0, 500.0);
+    assert!(end.distance_to(at(100.0, 500.0)) <= 1.0, "{end:?}");
+    assert!(!is_blocked());
+
+    // Without a gap it stops at the wall
+    let closed = Ground::drawn(&["####", "....", "####"]);
+    sim.world(|world| {
+        world.change_ground(closed);
+        world.put_player(at(100.0, 100.0));
+    });
+    let (stopped, _) = go(&sim, 100.0, 500.0);
+    assert!(stopped.y > 190.0 && stopped.y <= 200.1, "{stopped:?}");
+    assert!(is_blocked());
+}
+
 #[test]
 fn walls_stop_the_player_and_gaps_let_it_through() {
     // The wall is from y = 200 to 400, with a gap from x = 400 to 600
-    let ground = Ground::drawn(&["####", "..#.", "####"]);
+    let ground = Ground::drawn(&["####", "..#.", "####"]).hides_ways();
     let map = Map::explorable(FIELD, at(100.0, 100.0)).ground(ground);
     let sim = Scenario::new(map).start();
     let (stopped, _) = go(&sim, 100.0, 500.0);
@@ -1004,7 +1030,8 @@ fn the_player_slides_along_a_wall_that_it_does_not_face() {
 fn a_bridge_is_entered_only_through_its_portal() {
     let bridge = Ground::drawn(&["#####", "#####", "#####"])
         .plane(&["..#..", "..#..", "....."])
-        .joined((0, at(500.0, 150.0)), (1, at(500.0, 250.0)));
+        .joined((0, at(500.0, 150.0)), (1, at(500.0, 250.0)))
+        .hides_ways();
     let map = Map::explorable(FIELD, at(100.0, 300.0)).ground(bridge);
     let sim = Scenario::new(map).start();
     // From the side: under it, and out again
@@ -1013,7 +1040,8 @@ fn a_bridge_is_entered_only_through_its_portal() {
     // The street goes on under the bridge, so the way up is where nothing but the portal leads on
     let stairs = Ground::drawn(&[".....", "#####"])
         .plane(&["..#..", "....."])
-        .joined((0, at(500.0, 150.0)), (1, at(500.0, 250.0)));
+        .joined((0, at(500.0, 150.0)), (1, at(500.0, 250.0)))
+        .hides_ways();
     sim.world(|world| {
         world.change_ground(stairs);
         world.put_player(at(500.0, 100.0));

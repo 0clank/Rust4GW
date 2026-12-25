@@ -12,7 +12,7 @@ use super::shots::lands_after;
 use super::{Happened, TALK_RANGE, THINK, TICK, World};
 use crate::fight::Gives;
 use crate::fight::{Aim, Immune, SkillKind};
-use crate::ground::Place;
+use crate::ground::{Ground, Place};
 use crate::ms;
 use crate::scenario::{Effect, SimSkill};
 use crate::sides::Side;
@@ -1103,6 +1103,9 @@ impl World {
         if index > 0 && self.walk_around(index, to) {
             return false;
         }
+        if index == 0 && self.is_player_on_its_way(to) && self.walk_player_around(to) {
+            return false;
+        }
         let unit = &self.units[index];
         let (cos, sin) = ((to.x - from.x) / left, (to.y - from.y) / left);
         let speed = unit.speed_now();
@@ -1130,6 +1133,14 @@ impl World {
         {
             (next, footing) = (along, Ok(Some(found)));
             velocity = (velocity.0 * part, velocity.1 * part);
+        }
+        let ground = self.here().and_then(|map| map.ground.as_ref());
+        let is_shown = ground.is_some_and(Ground::shows_ways);
+        if footing.is_err() && beside.is_some() && is_shown && !self.is_blocked {
+            self.units[index].way = self.look_for_way(index, to);
+            if self.is_player_on_its_way(to) && self.walk_player_around(to) {
+                return false;
+            }
         }
         // Along the wall can be somebody too
         let is_stopped = beside.is_none() || self.is_body_in_the_way(index, next);
@@ -1163,6 +1174,32 @@ impl World {
     fn is_at_the_end(&self, index: usize) -> bool {
         let way = self.units[index].way.as_ref();
         index > 0 && way.is_some_and(|way| way.points.is_empty())
+    }
+
+    /// Whether the player is going around a wall to get to this point.
+    fn is_player_on_its_way(&self, to: Position) -> bool {
+        let way = self.units[0].way.as_ref();
+        way.is_some_and(|way| way.to == to && !way.points.is_empty())
+    }
+
+    /// The game client finds ways around walls by itself: <https://wiki.guildwars.com/wiki/Movement_controls>. In the recording of
+    /// Wajjun Bazaar the player got stuck once in an hour, and 35 times in a simulated run without it. False if something that
+    /// stands there stops the player.
+    fn walk_player_around(&mut self, to: Position) -> bool {
+        let old = self.units[0].agent.clone();
+        if !self.walk_around(0, to) {
+            return false;
+        }
+        let at = self.units[0].agent.position;
+        if at == old.position || self.is_in_the_way(old.position, at) {
+            self.units[0].agent = old;
+            self.units[0].way = None;
+            return false;
+        }
+        self.footing = self.units[0].way.as_ref().map(|way| way.piece);
+        self.block
+            .take_if(|(_, place)| place.distance_to(at) >= range::NEARBY);
+        true
     }
 
     /// One step of a hero or foe on its way around walls. False if there is no ground here.
