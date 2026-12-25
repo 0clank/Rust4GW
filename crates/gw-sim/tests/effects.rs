@@ -428,3 +428,14 @@ fn somebody_can_come_back_with_a_part_of_the_health() {
     assert_eq!(comes_back_with(Some(25)), 25.0);
     assert_eq!(comes_back_with(None), 100.0);
 }
+
+/// https://wiki.guildwars.com/wiki/Range: creatures further away than 5,020 fade from sight.
+#[test]
+fn foes_can_be_seen_up_to_the_range_of_the_wiki() {
+    let sim = start([idle(5_015.0), idle(5_030.0)], []);
+    let session = Session::new(&sim, Control::new(), 1, |_| {});
+    let agents = session.agents().unwrap();
+    let mut seen = agents.iter().map(|it| it.position.x);
+    assert!(seen.any(|x| x == 5_015.0));
+    assert!(agents.iter().all(|it| it.position.x != 5_030.0));
+}

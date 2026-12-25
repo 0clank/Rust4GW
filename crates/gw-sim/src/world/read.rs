@@ -312,8 +312,8 @@ impl World {
         units.map(Unit::shown).collect()
     }
 
-    /// The party always is, others as far as the compass shows.
+    /// The party always is, others as far as https://wiki.guildwars.com/wiki/Range says.
     fn is_in_sight(&self, unit: &Unit) -> bool {
-        unit.is_party() || self.units[0].distance_to(unit) <= range::COMPASS
+        unit.is_party() || self.units[0].distance_to(unit) <= range::exact::PARTY
     }
 }
