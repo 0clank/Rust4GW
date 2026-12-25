@@ -201,8 +201,8 @@ fn painful_bond_waits_for_an_own_spirit_near_the_target() {
 
 /// How often eight foes with this skill use it on the spirit of the player instead of the player.
 fn part_on_a_spirit(does: &[Does], by: Profession) -> f32 {
-    let parts = (1..=5).map(|seed| part_on_a_spirit_once(does, by, seed));
-    parts.sum::<f32>() / 5.0
+    let parts = (1..=12).map(|seed| part_on_a_spirit_once(does, by, seed));
+    parts.sum::<f32>() / 12.0
 }
 
 fn part_on_a_spirit_once(does: &[Does], by: Profession, seed: u64) -> f32 {
@@ -229,7 +229,8 @@ fn what_only_makes_spells_harder_is_not_used_on_spirits() {
         part_on_a_spirit(&[Does::Damage(1, None), leaves], Profession::Ritualist)
     };
     assert_eq!(part(Condition::Dazed), 0.0);
-    assert!(part(Condition::Weakness) > 0.1);
+    let w = part(Condition::Weakness);
+    assert!(w > 0.1, "{w}");
 }
 
 /// Of 306 recorded spells of ritualists 52% were on spirits, and far fewer of those of others.
@@ -350,4 +351,244 @@ fn foes_do_not_keep_attacks_for_adrenaline_until_they_can_interrupt() {
     };
     assert_eq!(uses(0), 0);
     assert!(uses(2) > 2);
+}
+
+fn around(range: f32) -> To {
+    To::FoesAround {
+        range,
+        with_target: true,
+        most: None,
+    }
+}
+
+/// How many of its skills a foe that is this far from the player uses in a minute, in ten fights.
+fn uses_from(away: f32, make: impl Fn() -> SimSkill) -> usize {
+    let uses = (0..10).map(|seed| {
+        let foe = Foe::at(away, 0.0).health(100_000).reach(1_000.0);
+        let foe = foe.fighter(unarmed().speed(0.0)).skill(make());
+        let sim = start([foe], player([]), seed);
+        wait(&sim, 60_000);
+        used(&sim).len()
+    });
+    uses.sum()
+}
+
+/// Recorded foes took Inferno, Aftershock or Unholy Feast in 4% of 619 choices with nobody near and in 31% of 124 with somebody.
+#[test]
+fn foes_seldom_use_what_harms_only_those_around_them_while_nobody_is_there() {
+    let inferno = || {
+        let burns = Deed::new(Does::Damage(1, None), around(156.0));
+        skill(5, SkillKind::Spell, Aim::Own, [burns])
+    };
+    let (far, near) = (uses_from(900.0, inferno), uses_from(100.0, inferno));
+    assert!(far > 0 && 2 * far < near, "{far} and {near}");
+}
+
+/// With somebody beside them recorded foes touched it in 47% of 720 choices after a skill, although other spells were ready.
+#[test]
+fn foes_prefer_to_touch_somebody_beside_them() {
+    let touches_first = |range| {
+        let first = (0..200).filter(|&seed| {
+            let skills = [hurts(5).range(range), hurts(6), hurts(7), hurts(8)];
+            let foe = Foe::at(100.0, 0.0).health(100_000).reach(1_000.0);
+            let foe = foe.fighter(unarmed().speed(0.0));
+            let foe = skills.into_iter().fold(foe, Foe::skill);
+            let sim = start([foe], player([]), seed);
+            wait(&sim, 5_000);
+            used(&sim).first() == Some(&5)
+        });
+        first.count()
+    };
+    let (touch, spell) = (touches_first(144.0), touches_first(1_000.0));
+    assert!((30..70).contains(&spell), "{spell}");
+    assert!((80..140).contains(&touch), "{touch}");
+}
+
+/// In recordings of nineteen maps a plain attack came after 71 to 84% of 3,295 attack skills of warriors, assassins and rangers.
+#[test]
+fn foes_mostly_attack_after_an_attack_skill() {
+    let mut after = (0, 0);
+    for seed in 0..20 {
+        let strikes = Deed::new(Does::StrikeHarder(1), To::Target);
+        let attack = skill(5, SkillKind::Attack, Aim::Foe, [strikes]).recharge(ms(0));
+        let sim = start([foe([attack])], player([]), seed);
+        wait(&sim, 60_000);
+        let log = sim.log();
+        let deeds = log.iter().filter_map(|it| match it.what {
+            Happened::SkillBegun { .. } => Some((it.at, true)),
+            Happened::Attacks { by, .. } if by.0 != 1 => Some((it.at, false)),
+            _ => None,
+        });
+        // An attack skill is told as an attack too
+        let mut deeds: Vec<_> = deeds.collect();
+        deeds.dedup_by_key(|it| it.0);
+        for next in deeds.windows(2).filter(|it| it[0].1).map(|it| it[1].1) {
+            after.0 += u32::from(!next);
+            after.1 += 1;
+        }
+    }
+    let part = after.0 as f32 / after.1 as f32;
+    assert!((0.7..0.9).contains(&part), "{part} of {}", after.1);
+}
+
+/// The skill of a hero that stands beside the player, with two foes that have so much health and lose 500 at the beginning. Tells on
+/// which of them it was used.
+fn hero_uses_on(health: [u32; 2], make: impl Fn() -> SimSkill, seed: u64) -> Vec<usize> {
+    let hits = Deed::new(
+        Does::Damage(500, None),
+        To::FoesNear {
+            range: 1_500.0,
+            most: None,
+        },
+    );
+    let hits = skill(1, SkillKind::Other, Aim::Own, [hits]).recharge(LONG);
+    let foes = health.into_iter().zip([-100.0, 100.0]);
+    let foes = foes.map(|(health, y)| {
+        let foe = Foe::at(900.0, y).health(health).reach(1_000.0);
+        foe.fighter(unarmed().speed(0.0))
+    });
+    let map = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+    let map = foes.fold(map, Map::foe);
+    let hero = player([make()]);
+    let sim = Scenario::new(map)
+        .player(player([hits]))
+        .hero(HeroId(1), hero)
+        .seed(seed)
+        .start();
+    use_skill(&sim, 1);
+    wait(&sim, 20_000);
+    let ids: Vec<_> = sim.world(|world| world.foes().iter().map(|foe| foe.id).collect());
+    let targets = targets(&sim, 5).into_iter();
+    targets
+        .filter_map(|target| ids.iter().position(|id| *id == target))
+        .collect()
+}
+
+/// https://wiki.guildwars.com/wiki/Signet_of_Lost_Souls: "Heroes use this skill against foes with less than 50% health, even when full
+/// on health and energy."
+#[test]
+fn heroes_use_signet_of_lost_souls_only_on_a_foe_below_half_of_its_health() {
+    let signet = || {
+        let gains = [Does::Heal(80), Does::GainEnergy(8)];
+        let below = |does| Deed::new(does, To::Own).against([Against::HealthBelow(50)]);
+        skill(5, SkillKind::Signet, Aim::Foe, gains.map(below))
+    };
+    // Of 100,000 nearly all is left, and of 900 less than half
+    for seed in 0..5 {
+        assert!(hero_uses_on([100_000, 100_000], signet, seed).is_empty());
+        let used = hero_uses_on([100_000, 900], signet, seed);
+        assert!(
+            !used.is_empty() && used.iter().all(|it| *it == 1),
+            "{used:?}"
+        );
+    }
+}
+
+/// https://wiki.guildwars.com/wiki/Ancestors%27_Rage: "Heroes will only use Ancestors' Rage if more than one foe is adjacent to the
+/// target."
+#[test]
+fn heroes_keep_ancestors_rage_until_two_foes_are_beside_somebody() {
+    let uses = |foes: &[(f32, f32)]| {
+        let real = SimSkill::real(SkillId(1246), 12, Effect::Nothing).unwrap();
+        let later = Does::Leaves(
+            Stay::new(ms(1_000)).on(When::Ends, Deed::new(Does::Damage(1, None), around(156.0))),
+        );
+        let rage = real.does(SkillKind::Other, Aim::Ally, [Deed::new(later, To::Target)]);
+        let map = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+        let foes = foes.iter().map(|(x, y)| {
+            let foe = Foe::at(*x, *y).health(100_000).reach(144.0);
+            foe.fighter(unarmed().speed(0.0))
+        });
+        let map = foes.fold(map, Map::foe);
+        let hero = player([rage.energy(0)]);
+        let sim = Scenario::new(map)
+            .player(player([]))
+            .hero(HeroId(1), hero)
+            .start();
+        wait(&sim, 30_000);
+        used(&sim).len()
+    };
+    assert_eq!(uses(&[(100.0, 0.0)]), 0);
+    assert!(uses(&[(100.0, 0.0), (0.0, 100.0)]) > 0);
+}
+
+/// With somebody below 80% of its health and a healing spell ready, recorded healers of eighteen maps healed in 74% of 1,729 choices.
+#[test]
+fn heroes_mostly_but_not_always_heal_first() {
+    let first = |seed| {
+        let hits = Deed::new(Does::Damage(60_000, None), To::Target);
+        let hits = skill(1, SkillKind::Spell, Aim::Foe, [hits]).recharge(LONG);
+        let heals = Deed::new(Does::Heal(1), To::Target);
+        let heals = skill(5, SkillKind::Spell, Aim::Ally, [heals]).recharge(LONG);
+        let hero = player([heals, hurts(6).recharge(ms(0))]);
+        let map = Map::explorable(MapId(1), Position::new(0.0, 0.0)).foe(foe([hits]));
+        let sim = Scenario::new(map)
+            .player(player([]))
+            .hero(HeroId(1), hero)
+            .seed(seed)
+            .start();
+        wait(&sim, 20_000);
+        used(&sim)
+    };
+    let used: Vec<_> = (0..200).map(first).collect();
+    let after = used.iter().filter_map(|it| it.split(|id| *id == 1).nth(1));
+    let next: Vec<_> = after.filter_map(|it| it.first()).collect();
+    let healed = next.iter().filter(|it| ***it == 5).count() as f32 / next.len() as f32;
+    assert!(next.len() > 20, "{}", next.len());
+    assert!((0.6..0.95).contains(&healed), "{healed} of {}", next.len());
+}
+
+/// 26 recorded Afflicted Monks used Draw Conditions once, and simulated ones 53 times, with nobody who had a condition.
+#[test]
+fn conditions_are_only_drawn_from_somebody_who_has_one() {
+    let uses = |is_ill: bool| {
+        let draws = Deed::new(Does::TakeConditions(u32::MAX), To::Target);
+        let draws = skill(5, SkillKind::Spell, Aim::OtherAlly, [draws]);
+        let leaves = Does::Leaves(Stay::condition(Condition::Weakness, LONG));
+        let weakens = skill(
+            1,
+            SkillKind::Spell,
+            Aim::Foe,
+            [Deed::new(leaves, To::Target)],
+        );
+        let monk = Foe::at(900.0, 100.0).health(100_000).reach(1_000.0);
+        let monk = monk.fighter(unarmed()).skill(draws);
+        let sim = start([foe([]), monk], player([weakens]), 1);
+        if is_ill {
+            use_skill(&sim, 1);
+        }
+        wait(&sim, 20_000);
+        used(&sim).iter().filter(|id| **id == 5).count()
+    };
+    assert_eq!(uses(false), 0);
+    assert!(uses(true) > 0);
+}
+
+/// Recorded foes whose target was out of reach of their weapon had a skill ready and began an attack next in 5% of 865 cases, and with a
+/// wand or a bow in 52 to 64%.
+#[test]
+fn foes_use_one_skill_after_the_other_while_their_weapon_does_not_reach() {
+    let skills_in_a_row = |reach| {
+        let begun = (0..60).flat_map(|seed| {
+            let foe = Foe::at(800.0, 0.0).health(100_000).reach(reach);
+            let foe = foe.fighter(unarmed().energy(1_000).speed(0.0));
+            let skills = [hurts(5), hurts(6), hurts(7)];
+            let skills = skills.map(|it| it.activation(ms(1_000)).recharge(ms(20_000)));
+            let sim = start([skills.into_iter().fold(foe, Foe::skill)], player([]), seed);
+            wait(&sim, 15_000);
+            let log = sim.log();
+            let begun = log.iter().filter_map(|it| match it.what {
+                Happened::SkillBegun { .. } => Some(it.at),
+                _ => None,
+            });
+            let begun: Vec<_> = begun.collect();
+            let gaps = begun.windows(2).map(|two| two[1] - two[0]);
+            gaps.map(|gap| gap < ms(2_300)).collect::<Vec<_>>()
+        });
+        let begun: Vec<bool> = begun.collect();
+        begun.iter().filter(|it| **it).count() as f32 / begun.len() as f32
+    };
+    let (far, near) = (skills_in_a_row(144.0), skills_in_a_row(1_000.0));
+    assert!(far > 0.85, "{far}");
+    assert!((0.3..0.65).contains(&near), "{near}");
 }

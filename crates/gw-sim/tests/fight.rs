@@ -343,7 +343,7 @@ fn foes_attack_between_their_skills_but_not_always() {
     let at_once = between.filter(|time| *time < ms(2_300)).count() as f32;
     let part = at_once / uses.len() as f32;
     // 22% right after a skill, and some more in the middle of the first attack
-    assert!((0.20..0.34).contains(&part), "{part}");
+    assert!((0.28..0.40).contains(&part), "{part}");
     // An attack is the last one in 1 of 4 cases, so 4 attacks follow on 78% of the skills
     let is_attack = |it: &&Entry| matches!(it.what, Happened::Attacks { .. });
     let attacks = log.iter().filter(is_attack).count() as f32 / uses.len() as f32;
@@ -552,23 +552,22 @@ fn what_a_spirit_shoots_is_lost_when_the_foe_dies_first() {
         let foe = Foe::at(x, 0.0).notices(5_000.0).reach(1_300.0);
         foe.fighter(unarmed().speed(0.0))
     };
-    let map = field().foe(foe(500.0)).foe(foe(1_240.0));
-    let sim = Scenario::new(map)
-        .player(mage([ritual(1, spirit)]))
-        // The spirit begins with the nearer one
-        .seed(2)
-        .start();
-    wait(&sim, 500);
-    use_skill(&sim, 1);
-    wait(&sim, 3_000);
-    let near = sim.world(|world| world.foes()[0].id);
-    let is_shot =
-        |it: &Entry| matches!(it.what, Happened::Attacks { target: Some(at), .. } if at == near);
-    assert!(sim.log().iter().any(is_shot));
+    let begins_with_the_near_one = |seed| {
+        let player = mage([ritual(1, spirit.clone())]);
+        let map = field().foe(foe(500.0)).foe(foe(1_240.0));
+        let sim = Scenario::new(map).player(player).seed(seed).start();
+        wait(&sim, 500);
+        use_skill(&sim, 1);
+        wait(&sim, 3_000);
+        let near = sim.world(|world| world.foes()[0].id);
+        let is_shot = |it: &Entry| matches!(it.what, Happened::Attacks { target: Some(at), .. } if at == near);
+        sim.log().iter().any(is_shot).then_some(sim)
+    };
+    let sim = (0..20).find_map(begins_with_the_near_one).unwrap();
     kill(&sim, 0..1);
     wait(&sim, 900);
     assert!(hurt(&sim, Who::Foe).is_empty());
-    wait(&sim, 3_000);
+    wait(&sim, 4_000);
     assert_eq!(hurt(&sim, Who::Foe), [24.0]);
 }
 
@@ -858,13 +857,14 @@ fn foes_can_ignore_some_armor_with_attacks_but_not_with_spells() {
             Fighter::new(20)
                 .energy(50)
                 .weapon((40, 40), DamageKind::Physical, ms(1_750))
+                .criticals(30, 0)
                 .ignores_armor(20),
         )
         .reach(1_000.0)
         .skill(spell(1, fire(40)).recharge(LONG));
     let player = mage([]).health(100_000);
     let sim = Scenario::new(field().foe(foe)).player(player).start();
-    wait(&sim, 30_000);
+    wait(&sim, 60_000);
     let mut hits: Vec<i32> = hurt(&sim, Who::Party)
         .iter()
         .map(|it| it.round() as i32)
@@ -2416,9 +2416,9 @@ fn twenty_spells() -> impl Iterator<Item = SimSkill> {
     (1..=20).map(|id| spell(id, fire(1)).activation(ms(1_000)).recharge(LONG))
 }
 
-/// Foes wait up to 0.35 seconds more. Heroes began the next skill at once in three quarters of 1,975 recorded cases.
+/// Foes wait up to 0.35 seconds more. Of 37,326 recorded skills of heroes 30% had a longer pause of up to 0.55 seconds after them.
 #[test]
-fn foes_wait_a_moment_between_two_skills_and_heroes_do_not() {
+fn foes_wait_a_moment_between_two_skills_and_heroes_only_sometimes() {
     let foe = || Foe::at(900.0, 0.0).health(100_000);
     let fighter = unarmed().energy(1_000);
     let caster = twenty_spells().fold(foe().fighter(fighter), Foe::skill);
@@ -2429,12 +2429,19 @@ fn foes_wait_a_moment_between_two_skills_and_heroes_do_not() {
         .player(mage([]).health(100_000))
         .hero(HeroId(1), mage(twenty_spells()).energy(1_000))
         .start();
-    for (sim, waits) in [(of_foe, true), (of_hero, false)] {
+    for (sim, longest) in [(of_foe, 2_200), (of_hero, 2_350)] {
         wait(&sim, 120_000);
         let gaps = gaps_between_skills(&sim);
         assert!(gaps.len() >= 5, "{gaps:?}");
         assert!(gaps.iter().all(|it| *it >= 1_750), "{gaps:?}");
-        assert_eq!(gaps.iter().any(|it| *it >= 1_950), waits, "{gaps:?}");
+        let waits = gaps.iter().filter(|it| (1_850..=longest).contains(*it));
+        let part = waits.count() as f32 / gaps.len() as f32;
+        let usual = if longest == 2_200 {
+            0.5..1.0
+        } else {
+            0.05..0.5
+        };
+        assert!(usual.contains(&part), "{gaps:?}");
     }
 }
 

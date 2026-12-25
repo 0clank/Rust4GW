@@ -96,6 +96,10 @@ const RANK_OF_FOE: u32 = 20;
 /// the 19 kinds with more in the database, 15 had shown everything that the wiki lists, apart from Turtle Shell, which is no
 /// skill to use. The others keep some to themselves, such as Frenzy.
 const WELL_KNOWN: u32 = 10;
+/// Fewer uses for each of them that died, and only that part of its kind has the skill at all. The wiki lists it, but 67 recorded
+/// Outcast Warriors used "Charge!" once and 32 Stone Scale Kirin Tainted Flesh once. Simulated ones used all ten such skills of
+/// twenty maps 12 times as often as recorded, and those with more uses about as often.
+const HARDLY_USED: f32 = 0.1;
 /// Foes up to this level do not begin fights. In hard mode the same kinds have a higher level, and recorded ones attacked first.
 // https://wiki.guildwars.com/wiki/Passive_foe
 const PASSIVE_UP_TO: u8 = 2;
@@ -112,6 +116,15 @@ const PATROL_SPEED: f32 = 130.0;
 const RANK_OF_TITLE: u32 = 5;
 /// In all recordings Summon Spirits gave the 87 health of this rank.
 const RANK_OF_ALLEGIANCE: u32 = 4;
+
+/// Whether this one of a kind has a skill that others of it used in the recordings. See [`HARDLY_USED`].
+fn uses_it(stats: &[&Numbers], id: u32, number: usize) -> bool {
+    let died: u32 = stats.iter().map(|it| it.died).sum();
+    let times = stats.iter().filter_map(|it| it.skills.get(&id));
+    let times: u32 = times.map(|it| it.times).sum();
+    let part = times as f32 / died.max(1) as f32;
+    died < WELL_KNOWN || part >= HARDLY_USED || ((number % 1_000) as f32) < part * 1_000.0
+}
 
 /// The rank of the title that a skill goes by.
 fn rank_of_title(name: &str) -> u32 {
@@ -1080,6 +1093,7 @@ impl<'a> Loader<'a> {
         }
         let used = stats.iter().flat_map(|it| it.skills.keys());
         let mut used: BTreeSet<u32> = used.copied().collect();
+        used.retain(|id| uses_it(&stats, *id, number));
         let mut build = Skills::default();
         if let Some(foe) = &known {
             let seen = used.iter().map(|id| plain_name(*id)).collect();
@@ -1788,6 +1802,31 @@ mod tests {
             with_shield(24, Profession::Elementalist, None, seen),
             [72, 72]
         );
+    }
+
+    /// 67 recorded Outcast Warriors used "Charge!" once, Axe Rake 11 times and Dismember 33 times.
+    #[test]
+    fn few_of_a_kind_have_a_skill_that_hardly_any_recorded_one_used() {
+        let used = |times| gw_record::world::Used {
+            name: None,
+            times,
+            again_after: None,
+        };
+        let have = |died, id| {
+            let skills = [(364, used(1)), (334, used(11)), (337, used(33))];
+            let numbers = Numbers {
+                died,
+                skills: skills.into(),
+                ..Numbers::default()
+            };
+            let those = (0..6_700).filter(|number| uses_it(&[&numbers], id, *number));
+            those.count()
+        };
+        // 1 of 67 is 14.9 of 1,000 numbers, so 0 to 14 have it
+        assert_eq!(have(67, 364), 7 * 15);
+        assert_eq!((have(67, 334), have(67, 337)), (6_700, 6_700));
+        // Five are too few to know
+        assert_eq!(have(5, 364), 6_700);
     }
 
     #[test]

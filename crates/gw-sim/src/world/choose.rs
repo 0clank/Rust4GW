@@ -163,16 +163,37 @@ const PREFERS_ELITES: f32 = 2.5;
 /// The same for skills that do more to a target with hexes or one that is using a skill, while it is not so. Accumulated Pain was the
 /// first skill in 1 of 39 cases, and the third in 56%, when two hexes were there.
 const WAITS_FOR_MORE: f32 = 0.14;
+/// The same for a touch while somebody stands beside the foe, and for a skill that harms those around it while somebody is there. When
+/// one was ready, recorded foes of nineteen maps touched somebody in 47% of 720 choices after a skill and in 32% of 416 after an
+/// attack. Without this simulated ones did so half as often.
+const HARMS_WHO_IS_THERE: f32 = 3.0;
+/// Chance that a foe wants a skill that harms only those around itself while nobody is there. Recorded foes of nineteen maps took
+/// Inferno, Aftershock or Unholy Feast in 4% of 619 choices with nobody near and in 31% of 124 with somebody.
+const HITS_NOBODY: f32 = 0.25;
 
 /// Chance that a foe thinks of a spell that is always ready, and of an attack skill, right after a skill and once in each attack. In
 /// recordings of eight maps a foe that could use a spell like that did so next in 17% of 595 cases after a skill and in 16% of 1,736
 /// after an attack. With an attack skill that recharges in up to 3 s it was 11% of 345, and 25% of 476.
 const AFTER_SKILL: (f32, f32) = (0.3, 0.35);
 const AFTER_ATTACK: (f32, f32) = (0.25, 0.6);
+/// The same for a touch such as Vampiric Bite while somebody stands beside the foe.
+const TOUCHES_AFTER_SKILL: f32 = 0.7;
+const TOUCHES_AFTER_ATTACK: f32 = 0.45;
+
+/// Chance that a foe attacks after an attack skill without a thought of another skill. In recordings of nineteen maps the next deed was a
+/// plain attack after 71 to 84% of 3,295 attack skills of warriors, assassins and rangers, and without this after 53 to 63%.
+const ATTACKS_AFTER_ATTACK_SKILL: f32 = 0.42;
 
 /// Chance that a foe attacks once more, although a spell that takes long to recharge is ready. In recordings of eight maps foes
 /// used most of those about a second later than they could, as Vapor Blade, Healing Burst, Arc Lightning and Spirit Burn.
 const OVERLOOKS_SPELLS: f32 = 0.4;
+/// The same right after a skill. Recorded foes with a wand, a staff or a bow used a spell next in 30% of 2,611 such cases on twenty maps.
+const OVERLOOKS_SPELLS_AFTER_SKILL: f32 = 0.52;
+/// The same while its target is out of reach of its weapon. Then recorded foes who fight hand to hand had a skill ready and began an
+/// attack next in 5% of 865 cases, as Rockhide Dragons that stand far away and use one spell after the other.
+const OVERLOOKS_SPELLS_OUT_OF_REACH: f32 = 0.05;
+/// Chance that it then thinks of a spell that is always ready.
+const FALLS_BACK_OUT_OF_REACH: f32 = 0.9;
 
 /// Heroes and foes notice that they can interrupt somebody at any time within so many times what the spell takes, as often early as
 /// late, and so sometimes not at all. In recordings of eight maps half of the interrupts of heroes began within 0.4 s of spells of
@@ -191,6 +212,13 @@ const OVERLOAD: SkillId = SkillId(898);
 const PAINFUL_BOND: SkillId = SkillId(1237);
 /// How often they do so.
 const FINDS_THE_WEAKEST: f32 = 0.85;
+// https://wiki.guildwars.com/wiki/Ancestors%27_Rage: heroes only use it if more than one foe is next to the target
+const ANCESTORS_RAGE: SkillId = SkillId(1246);
+/// How often heroes take the most urgent skill. Else they take any one that is of use. With somebody below 80% of the health and a
+/// healing spell ready, recorded healers of eighteen maps healed in 74% of 1,729 choices, and simulated ones without this in 95%.
+const URGENT_FIRST: f32 = 0.6;
+/// Reviving and interrupting do not wait for that.
+const AT_ONCE: u8 = 1;
 
 /// Which skills somebody thinks about.
 #[derive(Clone, Copy, PartialEq)]
@@ -200,10 +228,12 @@ pub(super) enum Only {
     Interrupting,
     /// Everything that is not used on a foe, and interrupts.
     Helping,
-    /// Those that are allowed: spells that take long to recharge, what is ready again soon, and attack skills.
+    /// Those that are allowed: spells that take long to recharge, what is ready again soon, touches of somebody beside it, and attack
+    /// skills.
     Some {
         spells: bool,
         falls_back: bool,
+        touches: bool,
         attacks: bool,
     },
 }
@@ -529,15 +559,30 @@ impl World {
         // Healing that is ready again soon does not wait. About everything else it makes up its mind after each skill and after each attack
         let unit = &self.units[index];
         let decides = now >= unit.attacks_until;
-        let (chance, attack_skills) = if unit.attacks_until > unit.free_at {
-            AFTER_ATTACK
-        } else {
-            AFTER_SKILL
+        let last = unit.last_used.filter(|_| unit.used_skill_last);
+        let was_attack = last.is_some_and(|it| unit.skills[it].skill.kind == SkillKind::Attack);
+        if decides && was_attack && self.dice.roll() < ATTACKS_AFTER_ATTACK_SKILL {
+            let unit = &mut self.units[index];
+            unit.attacks_until = now.max(unit.next_hit) + when;
+            return Doing::Attack(id);
+        }
+        let unit = &self.units[index];
+        let after_attack = unit.attacks_until > unit.free_at;
+        let ((chance, attack_skills), touches) = match after_attack {
+            true => (AFTER_ATTACK, TOUCHES_AFTER_ATTACK),
+            false => (AFTER_SKILL, TOUCHES_AFTER_SKILL),
+        };
+        let is_out_of_reach = self.units[aim].distance_to(unit) > unit.reach;
+        let (overlooks, chance) = match (is_out_of_reach, after_attack) {
+            (true, _) => (OVERLOOKS_SPELLS_OUT_OF_REACH, FALLS_BACK_OUT_OF_REACH),
+            (false, false) if unit.used_skill_last => (OVERLOOKS_SPELLS_AFTER_SKILL, chance),
+            (false, _) => (OVERLOOKS_SPELLS, chance),
         };
         let only = if decides {
             Only::Some {
-                spells: self.dice.roll() >= OVERLOOKS_SPELLS,
+                spells: self.dice.roll() >= overlooks,
                 falls_back: self.dice.roll() < chance,
+                touches: self.dice.roll() < touches,
                 attacks: self.dice.roll() < attack_skills,
             }
         } else if self.dice.roll() < NOTICES_WOUNDS {
@@ -623,6 +668,7 @@ impl World {
                 }
                 Only::Interrupting => !unit.waits_to_interrupt(&skill),
                 Only::Helping => skill.aim == Aim::Foe && !skill.deeds.iter().any(interrupts),
+                Only::Some { touches, .. } if self.can_touch_somebody(index, &skill) => !touches,
                 Only::Some { falls_back, .. } if falls_back_on(&skill) => !falls_back,
                 Only::Some { attacks, .. } if skill.kind == SkillKind::Attack => !attacks,
                 Only::Some { spells, .. } => !spells,
@@ -644,6 +690,9 @@ impl World {
                 && can_reach(&self.units[target], skill.range)
                 && !self.would_begin_by_running_up(index, &skill, target)
                 && !self.is_in_vain(index, &skill, target)
+                && (!self.units[index].is_foe()
+                    || self.harms_around_itself(index, &skill) != Some(false)
+                    || self.dice.roll() < HITS_NOBODY)
             {
                 wishes.push((urgency, slot, self.units[target].id()));
             }
@@ -652,13 +701,17 @@ impl World {
         // ritualists and monks took any skill that was ready, and Ancestors' Rage four times as often as if they healed first
         if !self.units[index].is_foe() {
             let first = wishes.iter().map(|(urgency, ..)| *urgency).min()?;
-            wishes.retain(|(urgency, ..)| *urgency == first);
+            if first <= AT_ONCE || self.dice.roll() < URGENT_FIRST {
+                wishes.retain(|(urgency, ..)| *urgency == first);
+            }
         }
         let unit = &self.units[index];
         let often = |&(_, slot, target): &(u8, usize, AgentId)| {
             let skill = &unit.skills[slot].skill;
             let often = match () {
                 () if !unit.is_foe() => return 1.0,
+                () if self.can_touch_somebody(index, skill) => HARMS_WHO_IS_THERE,
+                () if self.harms_around_itself(index, skill) == Some(true) => HARMS_WHO_IS_THERE,
                 () if falls_back_on(skill) => FALLS_BACK,
                 () if strengthens_itself(skill) => STRENGTHENS_ITSELF,
                 () if self.could_do_more(unit, skill, target) => WAITS_FOR_MORE,
@@ -694,6 +747,43 @@ impl World {
         let is_touch = skill.aim == Aim::Foe && skill.range <= NEAR;
         let is_far = self.units[target].distance_to(own) > NEAR;
         own.is_foe() && comes && is_touch && own.reach >= range::EARSHOT && is_far
+    }
+
+    /// Whether a touch reaches somebody without a step.
+    fn can_touch_somebody(&self, index: usize, skill: &SimSkill) -> bool {
+        let own = &self.units[index];
+        let is_there = |unit: &Unit| {
+            unit.can_be_hurt()
+                && unit.is_against(own)
+                && can_be_target(skill, unit)
+                && unit.distance_to(own) <= skill.range
+        };
+        skill.aim == Aim::Foe
+            && skill.kind != SkillKind::Attack
+            && skill.range <= NEAR
+            && self.units.iter().any(is_there)
+    }
+
+    /// Whether somebody is there whom a skill harms that is only for those around whoever uses it. Nothing for all other skills.
+    fn harms_around_itself(&self, index: usize, skill: &SimSkill) -> Option<bool> {
+        let own = &self.units[index];
+        let range = |deed: &Deed| match deed.to {
+            To::FoesNear { range, .. } | To::OthersNear(range) | To::FoesAround { range, .. } => {
+                Some(range)
+            }
+            _ => None,
+        };
+        if skill.aim != Aim::Own || skill.deeds.is_empty() {
+            return None;
+        }
+        let ranges: Option<Vec<_>> = skill.deeds.iter().map(range).collect();
+        let far = ranges?.into_iter().fold(0.0, f32::max);
+        let mut units = self.units.iter();
+        Some(
+            units.any(|unit| {
+                unit.can_be_hurt() && unit.is_against(own) && unit.distance_to(own) <= far
+            }),
+        )
     }
 
     /// Whether a part of the skill needs something of the target, or little own health, that is not so now.
@@ -1125,6 +1215,11 @@ impl World {
                 && (skill.aim != Aim::OtherAlly || unit.id() != own.id())
                 && !unit.has_from(skill.data.id, None)
         };
+        let least = if own.is_party() && skill.data.id == ANCESTORS_RAGE {
+            2
+        } else {
+            1
+        };
         let foes_beside = |unit: &Unit| {
             let foes = self.units.iter();
             foes.filter(|it| it.can_be_hurt() && it.is_against(unit))
@@ -1138,7 +1233,7 @@ impl World {
                 return None;
             }
             let foes = foes_beside(unit);
-            (foes > 0).then_some((foes, is_near, index))
+            (foes >= least).then_some((foes, is_near, index))
         });
         fitting
             .max_by_key(|&(foes, is_near, _)| (foes, is_near))
@@ -1315,6 +1410,13 @@ impl World {
             return others.get(place as usize).copied();
         }
         let is_hero = matches!(own.role, Role::Hero { .. });
+        // https://wiki.guildwars.com/wiki/Signet_of_Lost_Souls: heroes use it on foes below 50%, also with full health and energy. Of
+        // 2,574 recorded ones three quarters were on somebody with less than 48%
+        if let Some(percent) = only_below(skill).filter(|_| is_hero) {
+            let weakest = self.weakest(index, skill)?;
+            let is_below = self.units[weakest].health_part() * 100.0 < percent as f32;
+            return is_below.then_some(weakest);
+        }
         if is_hero && FOR_THE_WEAKEST.contains(&skill.data.id) {
             return Some(self.weakest(index, skill).unwrap_or(aim));
         }
@@ -1452,6 +1554,19 @@ fn falls_back_on(skill: &SimSkill) -> bool {
         && !skill.deeds.iter().any(revives)
 }
 
+/// The percent of its health that the target has to have less than for all that the skill does.
+fn only_below(skill: &SimSkill) -> Option<u32> {
+    let below = |deed: &Deed| {
+        let mut against = deed.against.iter();
+        against.find_map(|it| match it {
+            Against::HealthBelow(percent) => Some(*percent),
+            _ => None,
+        })
+    };
+    let all: Option<Vec<_>> = skill.deeds.iter().map(below).collect();
+    all?.into_iter().max()
+}
+
 /// See [`WAITS_FOR_WOUNDS`].
 fn waits_for_wounds(skill: &SimSkill) -> Option<f32> {
     let mut those = WAITS_FOR_WOUNDS.iter();
@@ -1491,7 +1606,10 @@ fn is_attacking_caster(unit: &Unit) -> bool {
 }
 
 fn removes_conditions(does: &Does) -> bool {
-    matches!(does, Does::RemoveConditions | Does::RemoveCondition(..))
+    matches!(
+        does,
+        Does::RemoveConditions | Does::RemoveCondition(..) | Does::TakeConditions(_)
+    )
 }
 
 /// Whether it does nothing without a spirit.

@@ -36,6 +36,10 @@ const COMES_LATER: f32 = 2.0;
 /// once in 37%, about 0.25 s later in 43%, and up to 0.5 s later in 14%. That is 0.17 s on average. Heroes with another skill to use
 /// began it at once in three quarters of 1,975 cases.
 const PAUSE: Duration = ms(350);
+/// Some heroes wait too, this often and up to so long. Of 37,326 recorded skills of heroes in fights of eighteen maps the next deed
+/// began within 0.1 s of the usual pause after 52%, 0.1 to 0.55 s later after 30%, and simulated ones did so after 84 and 4%.
+const HEROES_WAIT: f32 = 0.36;
+const WAIT_OF_HEROES: Duration = ms(500);
 /// Dead foes are gone after this time, except for bosses.
 // https://wiki.guildwars.com/wiki/Corpse
 const CORPSE_TIME: Duration = ms(45_000);
@@ -1097,6 +1101,10 @@ impl World {
         unit.free_at = now + rest;
         if is_foe && slot.skill.data.aftercast > Duration::ZERO {
             unit.free_at += PAUSE.mul_f32(self.dice.roll());
+        }
+        let is_hero = matches!(unit.role, Role::Hero { .. }) && unit.fighter.is_some();
+        if is_hero && !is_attack && self.dice.roll() < HEROES_WAIT {
+            unit.free_at += WAIT_OF_HEROES.mul_f32(self.dice.roll());
         }
         let mut used = slot.skill.clone();
         if let Some((percent, deeds)) = used.sometimes.take()
