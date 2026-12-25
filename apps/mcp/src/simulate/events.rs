@@ -34,9 +34,10 @@ fn look(world: &mut World, lines: Lines, mut known: BTreeSet<AgentId>) {
         for (who, is_awake, agent, health) in world.fighting() {
             if known.insert(agent.id) {
                 let made_with = world.made_with(agent.id).map_or(0, |skill| skill.0);
+                let most = world.most_health(agent.id).unwrap_or(0);
                 let line = format!(
-                    r#""is":"seen","agent":{},"side":"{who:?}","model":{},"level":{},"profession":"{:?}","max":{},"made_with":{made_with}"#,
-                    agent.id.0, agent.model.0, agent.level, agent.primary, agent.max_health
+                    r#""is":"seen","agent":{},"side":"{who:?}","model":{},"level":{},"profession":"{:?}","max":{most},"made_with":{made_with}"#,
+                    agent.id.0, agent.model.0, agent.level, agent.primary
                 );
                 lines.push((now, line));
             }
@@ -105,4 +106,35 @@ pub fn write(path: &Path, lines: &Lines, log: &[Entry]) -> Answer<()> {
         let _ = writeln!(out, r#"{{"t":{},{line}}}"#, at.as_millis());
     }
     std::fs::write(path, out).map_err(|error| format!("{}: {error}", path.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    use super::*;
+    use gw_core::{Control, MapId, ModelId, Position, Session};
+    use gw_sim::fight::Fighter;
+    use gw_sim::{Character, Foe, Map, Scenario};
+
+    /// The game does not tell the health of a foe that nobody has targeted yet, and whoever reads the file needs it.
+    #[test]
+    fn everybody_is_written_with_the_most_health() {
+        let at = Position::new(0.0, 0.0);
+        let foe = Foe::at(2_000.0, 0.0).model(ModelId(7)).health(640);
+        let foe = foe.fighter(Fighter::new(24));
+        let map = Map::explorable(MapId(1), at).foe(foe);
+        let player = Character::new().health(785);
+        let sim = Scenario::new(map).player(player).start();
+        let lines = watch(&sim);
+        let session = Session::new(&sim, Control::new(), 1, |_| {});
+        session.sleep(EVERY).unwrap();
+        let lines = lines.lock().unwrap();
+        let seen = |model: &str, most: &str| {
+            let mut texts = lines.iter().map(|(_, line)| line);
+            texts.any(|it| it.contains(r#""is":"seen""#) && it.contains(model) && it.contains(most))
+        };
+        assert!(seen(r#""model":7,"#, r#""max":640,"#), "{lines:?}");
+        assert!(seen(r#""side":"Party""#, r#""max":785,"#), "{lines:?}");
+    }
 }
