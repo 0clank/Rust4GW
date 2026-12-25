@@ -185,9 +185,10 @@ const BEGINS_LATE: [Duration; 10] = [
     ms(330),
     ms(380),
 ];
-/// So long after it was made does a spirit begin to block attacks: 2 to 3 s.
-// https://wiki.guildwars.com/wiki/Displacement
-const BLOCKS_AFTER: Duration = ms(2_500);
+/// So long after it was made does a spirit begin to block attacks, and up to so much longer.
+// https://wiki.guildwars.com/wiki/Displacement says 2 to 3 s. In sixteen recordings the party got its effect after 3.3 to 7.2 s in most
+// of 390 cases, all members at once. Until then 95% of the attacks from close by hit, and then 33%
+const BLOCKS_AFTER: (Duration, Duration) = (ms(3_300), ms(3_700));
 
 impl World {
     /// Whether the two would fight each other.
@@ -753,11 +754,10 @@ impl World {
             let guard = state.is.guards?;
             // https://wiki.guildwars.com/wiki/Displacement: its effect comes with a delay
             let blocks = matches!(guard, Guard::Block { .. });
-            let begins = if blocks { BLOCKS_AFTER } else { Duration::ZERO };
             // https://wiki.guildwars.com/wiki/Shelter: it persists briefly after the hit that kills it
             let limits = matches!(guard, Guard::Limit { .. });
             let holds = (spirit.is_up() || limits && state.wore_out)
-                && self.now >= state.made + begins
+                && (!blocks || self.now >= state.blocks_from)
                 && !spirit.is_against(unit)
                 && spirit.distance_to(unit) <= range::exact::SPIRIT
                 && which(guard);
@@ -3704,6 +3704,12 @@ impl World {
         } else {
             SPIRIT_WAITS
         };
+        let blocks_from = match spirit.guards {
+            Some(Guard::Block { .. }) => {
+                self.now + BLOCKS_AFTER.0 + BLOCKS_AFTER.1.mul_f32(self.dice.roll())
+            }
+            _ => self.now,
+        };
         for number in 0..spirit.count {
             let id = self.new_id();
             // https://wiki.guildwars.com/wiki/Shelter: at the user's location. Several stand around it
@@ -3719,6 +3725,7 @@ impl World {
                 skill: by.cause.0,
                 number,
                 made: self.now,
+                blocks_from,
                 until: self.now + spirit.lasts,
                 wore_out: false,
             };

@@ -640,7 +640,8 @@ fn the_spirit_that_was_made_first_protects_first() {
     assert_eq!(hit_with([2, 1]), 50.0);
 }
 
-/// https://wiki.guildwars.com/wiki/Displacement: it takes 2 to 3 s until it blocks.
+/// In recordings the effect of Displacement came 3.3 to 7 s after the spirit, where https://wiki.guildwars.com/wiki/Displacement
+/// says 2 to 3 s.
 #[test]
 fn a_new_spirit_does_not_block_at_once() {
     let block = Guard::Block {
@@ -649,7 +650,7 @@ fn a_new_spirit_does_not_block_at_once() {
     };
     let weapon = Fighter::new(20).weapon((10, 10), DamageKind::Physical, ms(500));
     let foe = Foe::at(100.0, 0.0).fighter(weapon);
-    let hits = (0..10).flat_map(|seed| {
+    let last_hit = |seed| {
         let spirit = Spirit::new(10, LONG).guards(block);
         let sim = Scenario::new(field().foe(foe.clone()))
             .player(mage([ritual(1, spirit)]).health(10_000))
@@ -658,17 +659,18 @@ fn a_new_spirit_does_not_block_at_once() {
         use_skill(&sim, 1);
         wait(&sim, 10_000);
         let log = sim.log().into_iter();
-        log.filter_map(|it| match it.what {
+        let hits = log.filter_map(|it| match it.what {
             // The foe can turn to the spirit, which does not protect itself
             Happened::Hurt { target, points, .. } if target == AgentId(1) && points > 0.0 => {
                 Some(it.at)
             }
             _ => None,
-        })
-    });
-    let last = hits.max().unwrap();
+        });
+        hits.max().unwrap()
+    };
+    let last = (0..20).map(last_hit).max().unwrap();
     // It was made after 0.55 s
-    assert!((ms(2_300)..ms(3_600)).contains(&last), "{last:?}");
+    assert!((ms(5_000)..ms(7_600)).contains(&last), "{last:?}");
 }
 
 #[test]
