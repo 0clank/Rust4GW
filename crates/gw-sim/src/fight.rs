@@ -639,6 +639,10 @@ pub enum Which {
     /// The one that does this, or that has left it.
     This,
     AllButThis,
+    /// Of this kind, but not the one that does this.
+    OthersOf(SkillKind),
+    /// Attacks with anything but a bow or a spear.
+    MeleeAttacks,
     /// The one that this skill has interrupted.
     Interrupted,
     /// The one that somebody has used last.
@@ -887,6 +891,7 @@ impl Deed {
 /// What somebody has to be or do.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Against {
+    /// Uses a skill that takes time.
     Casting,
     Attacking,
     Moving,
@@ -1591,6 +1596,8 @@ pub enum Gives {
     StrikeHarder(i32),
     /// Chance in percent that an attack that hits does so twice.
     StrikeTwice(u32),
+    /// Percent more of the chance that daggers have for that. Nothing with another weapon.
+    DaggersStrikeTwice(u32),
     /// The arrows of its bow fly so many percent faster,
     ArrowsFaster(u32),
     /// or the projectiles of its spells.
@@ -1713,6 +1720,13 @@ pub enum Gives {
     StrikeHarderWith(Which, i32),
     /// Points less with everything that does damage.
     DealsLess(u32),
+    /// Its skills and attacks do at most so much damage, each time and to each foe.
+    DealsAtMost(u32),
+    /// Everybody of its side who is this close has so many percent to block, itself too.
+    BlockAround {
+        percent: u32,
+        range: f32,
+    },
     /// So many percent more attacks of whoever made this are critical against it.
     CriticalByMaker(u32),
     /// Percent less damage from those who have this condition.

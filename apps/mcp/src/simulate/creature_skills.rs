@@ -29,9 +29,9 @@ const AGONY: [(u32, u32, u32); 6] = [
     (5, 16, 12),
     (3, 9, 7),
 ];
-/// The wiki says 100 feet, and has 1,200 for that.
+/// The wiki says 75 feet, and that this is 900.
 // https://wiki.guildwars.com/wiki/Scorpion_Wire
-const WIRE: u32 = 1_200;
+const WIRE: u32 = 900;
 /// Neither the wiki nor the game has a time for it. This is a guess, as long as that of other attacks at a middle rank.
 const CRIPPLED_BY_GHOULS: Duration = Duration::from_secs(10);
 

@@ -315,7 +315,8 @@ pub fn which(text: &str) -> Option<Which> {
     Some(match text {
         _ if has("non-attack skills") => Which::NotKind(SkillKind::Attack),
         _ if has("bow attack") || has("non-spear") => return None,
-        _ if has("other attack skills") || has("attack skills") => Which::Kind(SkillKind::Attack),
+        _ if has("other attack skills") => Which::OthersOf(SkillKind::Attack),
+        _ if has("attack skills") => Which::Kind(SkillKind::Attack),
         _ if has("inside the ward") => Which::All,
         _ if has("trap") => Which::Kind(SkillKind::Trap),
         _ if has("Binding Ritual") => Which::Kind(SkillKind::Ritual),

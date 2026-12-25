@@ -276,6 +276,15 @@ impl World {
         let unit = &self.units[index];
         // https://wiki.guildwars.com/wiki/Double_strike
         let by_weapon = unit.fighter.as_ref().map_or(0, |it| it.strikes_twice);
+        // https://wiki.guildwars.com/wiki/Locust's_Fury: it is added to the chance of the daggers
+        let more = unit.sum(|gives| match gives {
+            Gives::DaggersStrikeTwice(percent) => Some(percent as i32),
+            _ => None,
+        });
+        let by_weapon = match by_weapon {
+            0 => 0,
+            percent => percent.saturating_add_signed(more),
+        };
         let twice = unit.chance(by_weapon, |gives| match gives {
             Gives::StrikeTwice(percent) => Some(percent),
             _ => None,
@@ -646,6 +655,7 @@ impl World {
             Gives::BlockShots(percent) if !is_melee => Some(percent),
             _ => None,
         });
+        let chance = 1.0 - (1.0 - chance) * (1.0 - self.block_around(target));
         let is_blocked = self.comes_true(chance);
         let guard = self.guard(target, |guard| matches!(guard, Guard::Block { .. }));
         // The spirit pays also when something else has blocked: https://wiki.guildwars.com/wiki/Displacement
@@ -656,6 +666,24 @@ impl World {
             return true;
         }
         is_blocked
+    }
+
+    /// The chance to block that somebody next to it gives it, as a part of 1.
+    // https://wiki.guildwars.com/wiki/Protector's_Defense: whoever is adjacent at the moment, spirits too
+    fn block_around(&self, target: usize) -> f32 {
+        let unit = &self.units[target];
+        let near = self.units.iter().filter(|it| it.is_up());
+        let chances = near.flat_map(|it| {
+            it.all_given().filter_map(move |gives| match gives {
+                Gives::BlockAround { percent, range }
+                    if !it.is_against(unit) && it.distance_to(unit) <= range =>
+                {
+                    Some(percent)
+                }
+                _ => None,
+            })
+        });
+        chances.max().unwrap_or(0).min(100) as f32 / 100.0
     }
 
     /// A living spirit that protects this one.
@@ -901,6 +929,7 @@ impl World {
     fn harm(&mut self, target: usize, by: usize, points: f32, way: Way) {
         let mut points = points;
         let mut is_limited = false;
+        let mut deals_at_most = None;
         // Damage that ignores armor has not chosen a piece yet
         let struck = self.units[target].struck_piece.take();
         let struck = match way {
@@ -936,6 +965,11 @@ impl World {
                 _ => None,
             });
             points = (points - less as f32).max(0.0);
+            let limits = self.units[by].all_given().filter_map(|gives| match gives {
+                Gives::DealsAtMost(points) => Some(points),
+                _ => None,
+            });
+            deals_at_most = limits.min().map(|it| it as f32);
         }
         // https://wiki.guildwars.com/wiki/Minion
         if unit.minion.as_ref().is_some_and(|it| !it.is_pet)
@@ -1019,6 +1053,9 @@ impl World {
             if let Some(limit) = limit.filter(|it| *it < points) {
                 points = limit;
                 is_limited = true;
+            }
+            if let Some(limit) = deals_at_most {
+                points = points.min(limit);
             }
             self.units[target].last_kept_off = less;
             if less > 0.0 {
@@ -1473,13 +1510,15 @@ impl World {
         };
         if skill.kind == SkillKind::Attack {
             let blow = self.blow_of(by, target, skill);
-            let lands = self.strike(index, target, &blow);
-            let mut struck = u32::from(lands == Lands::Hits);
+            let mut lands = self.strike(index, target, &blow);
+            // Each of several arrows can miss or be blocked by itself
+            // https://wiki.guildwars.com/wiki/Dual_Shot: "there are likely 2 hits"
             for _ in 0..blow.again {
-                if lands == Lands::Hits && self.units[target].is_up() {
-                    self.strike(index, target, &blow);
+                if self.units[target].is_up() && self.strike(index, target, &blow) == Lands::Hits {
+                    lands = Lands::Hits;
                 }
             }
+            let mut struck = u32::from(lands == Lands::Hits);
             if let Some(range) = blow.around {
                 let to = To::FoesNear { range, most: None };
                 let at = self.units[index].agent.position;
@@ -4196,6 +4235,7 @@ impl World {
         let (master, skill) = (state.master, state.skill);
         // It goes on all the same. Of 1,989 such attacks in recordings only 243 hit, and 3,838 of 4,379 with a clear view
         if self.is_blocked(target, false) {
+            self.react(target, index, When::Blocks);
             return;
         }
         let by = By {
@@ -4448,6 +4488,10 @@ impl World {
 }
 
 /// Whether a skill is one of those that something is about.
+/// The weapons for fighting hand to hand, of the bits that the numbers of the game have for the weapon of a skill: "melee attack"
+/// skills have all of these, and those of axes, daggers, hammers, scythes and swords one each. Bows and spears have others.
+const MELEE_WEAPONS: u32 = 185;
+
 pub(super) fn is_one_of(which: Which, skill: &SimSkill, this: gw_core::SkillId) -> bool {
     let is_elemental = ELEMENTS.contains(&skill.attribute);
     match which {
@@ -4464,6 +4508,12 @@ pub(super) fn is_one_of(which: Which, skill: &SimSkill, this: gw_core::SkillId) 
         Which::Elite => skill.is_elite,
         Which::This => skill.data.id == this,
         Which::AllButThis => skill.data.id != this,
+        Which::OthersOf(kind) => skill.kind == kind && skill.data.id != this,
+        Which::MeleeAttacks => {
+            // Those of creatures often have none there
+            let weapon = skill.data.weapon;
+            skill.kind == SkillKind::Attack && (weapon == 0 || weapon & MELEE_WEAPONS != 0)
+        }
         Which::OfProfession(profession) => skill.data.profession == Some(profession),
         Which::NotOfProfession(profession) => skill.data.profession != Some(profession),
         Which::NoHexOf(profession) => {

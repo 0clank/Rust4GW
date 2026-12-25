@@ -25,6 +25,7 @@ mod shrines;
 mod single_skills;
 mod skills_of_healers;
 mod summons;
+mod weapon_fighters;
 mod weapons;
 mod words;
 

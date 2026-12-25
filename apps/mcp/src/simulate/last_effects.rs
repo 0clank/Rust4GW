@@ -849,11 +849,6 @@ impl Reader<'_> {
                 let gives = Gives::LessDamageFrom(Condition::Burning, points?);
                 self.gives_to(To::Party(EARSHOT), lasts, gives);
             }
-            ("Protector's Defense", "ends") => {
-                let deed = Deed::new(Does::EndThis, To::Party(range::exact::PARTY));
-                let deed = deed.only_if(OnlyIf::Own(While::Moving));
-                self.does_when(To::Own, self.own_time(), When::EachSecond, deed);
-            }
             ("Balthazar's Spirit", "adrenaline_gain") => {
                 let deed = Deed::new(Does::GainAdrenalinePoints(points?), To::Holder);
                 self.does_when(To::Target, UNTIL_REMOVED, When::Struck, deed);

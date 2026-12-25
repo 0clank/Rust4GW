@@ -486,7 +486,7 @@ impl Reader<'_> {
     }
 
     /// How long something stays that comes of this effect. Some do not say it themselves.
-    fn stays_for(&self, effect: &Effect) -> Option<Duration> {
+    pub fn stays_for(&self, effect: &Effect) -> Option<Duration> {
         // That of a condition is only for the condition
         let is_of_result =
             |it: &Effect| matches!(it.what.as_str(), "condition" | "disable" | "knock_down");
@@ -794,6 +794,7 @@ impl Reader<'_> {
                     | When::HitsCritically
                     | When::HitByAttack
                     | When::Blocks
+                    | When::IsBlocked
                     | When::Kills
                     | When::KeepsOffHex
                     | When::UsesOnFoe(_)

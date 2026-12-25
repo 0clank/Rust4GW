@@ -1871,6 +1871,149 @@ fn an_attack_can_hit_three_times() {
     assert_eq!(hits, [20.0; 3]);
 }
 
+/// https://wiki.guildwars.com/wiki/Dual_Shot: the foe blocks one arrow, and the other one is not stopped by that.
+#[test]
+fn each_of_several_arrows_can_be_blocked_by_itself() {
+    let once = Stay::new(LONG).gives(Gives::Block(100));
+    let once = at_foe(1, Does::Leaves(once.counted(1, When::Blocks)));
+    let twice = Deed::new(Does::Twice, To::Target);
+    let sim = start([idle(100.0)], [once, attack(2, [harder(20), twice])]);
+    // At once, before an attack with the weapon is blocked instead
+    use_skill(&sim, 1);
+    wait(&sim, 300);
+    use_skill(&sim, 2);
+    wait(&sim, 3_000);
+    assert_eq!(hurt(&sim, Who::Foe), [20.0]);
+}
+
+/// How often each attack of the player hits, whose weapon has this chance to strike twice, with that much more by a skill.
+fn hits_for_each_attack(by_weapon: u32, more: u32) -> f32 {
+    let fighter = unarmed().weapon((10, 10), DamageKind::Physical, ms(1_000));
+    let own = for_self(1, stays(Gives::DaggersStrikeTwice(more)));
+    let player = Character::new().health(500).energy(100).skill(own);
+    let player = player.fighter(fighter.strikes_twice(by_weapon));
+    let sim = start_with(idle(100.0).health(100_000), player);
+    use_skill(&sim, 1);
+    wait(&sim, 1_500);
+    let foe = sim.world(|world| world.foes()[0].id);
+    send(&sim, Command::Attack(foe));
+    wait(&sim, 30_000);
+    let me = sim.world(|world| world.player().unwrap().id);
+    let log = sim.log();
+    let is_mine = |it: &&Entry| matches!(it.what, Happened::Attacks { by, .. } if by == me);
+    hurt(&sim, Who::Foe).len() as f32 / log.iter().filter(is_mine).count() as f32
+}
+
+/// https://wiki.guildwars.com/wiki/Locust's_Fury: 50% more, so 50% become 100%, and nothing without daggers.
+#[test]
+fn a_skill_adds_to_the_chance_of_daggers_to_strike_twice() {
+    let sure = hits_for_each_attack(50, 50);
+    assert!((1.9..=2.0).contains(&sure), "{sure}");
+    let without_daggers = hits_for_each_attack(0, 50);
+    assert!(without_daggers <= 1.0, "{without_daggers}");
+}
+
+/// https://wiki.guildwars.com/wiki/Flashing_Blades. In recordings most of what it hurt were spirits.
+#[test]
+fn a_spirit_can_be_hurt_by_whoever_blocks_it() {
+    let spirit = Spirit::new(10, LONG).attacks(damage(5));
+    let hurts = Stay::new(LONG)
+        .gives(Gives::Block(100))
+        .on(When::Blocks, Deed::new(damage(11), To::Target));
+    let foe = Foe::at(900.0, 0.0).health(1_000).fighter(unarmed());
+    let foe = foe.fighter(unarmed().always(SkillId(9), hurts));
+    let sim = start(
+        [foe],
+        [for_self(1, Does::Summon(spirit)), at_foe(2, damage(1))],
+    );
+    use_skill(&sim, 1);
+    wait(&sim, 1_000);
+    use_skill(&sim, 2);
+    wait(&sim, 8_000);
+    let hurt = hurt(&sim, Who::Spirit);
+    assert!(hurt.contains(&11.0), "{hurt:?}");
+}
+
+/// https://wiki.guildwars.com/wiki/Protector's_Defense: only those next to whoever has it, and itself.
+#[test]
+fn somebody_can_make_those_next_to_it_block() {
+    let around = Stay::new(LONG).gives(Gives::BlockAround {
+        percent: 100,
+        range: 166.0,
+    });
+    let hits = |x: f32| {
+        let protector = rooted(1_000.0).fighter(unarmed().always(SkillId(9), around.clone()));
+        foes_lose([rooted(x), protector], vec![attack(1, [harder(20)])])
+    };
+    assert_eq!(hits(900.0), []);
+    assert_eq!(hits(700.0), [20.0]);
+}
+
+/// https://wiki.guildwars.com/wiki/Shadow_Form: "Health degeneration, life stealing, and health loss are not damage"
+#[test]
+fn the_damage_of_somebody_can_have_a_limit() {
+    let own = || for_self(1, stays(Gives::DealsAtMost(21)));
+    let lost = |does| foes_lose([idle(900.0)], vec![own(), at_foe(2, does)]);
+    assert_eq!(lost(damage(90)), [21.0]);
+    assert_eq!(lost(damage(15)), [15.0]);
+    assert_eq!(lost(Does::LoseHealth(90)), [90.0]);
+}
+
+/// https://wiki.guildwars.com/wiki/Focused_Shot: "all your other attack skills are disabled"
+#[test]
+fn an_attack_can_disable_all_others_but_not_itself() {
+    let disable = Does::Disable(Which::OthersOf(SkillKind::Attack), LONG);
+    let shot = attack(1, [harder(1), Deed::new(disable, To::Own)]).recharge(ms(0));
+    let skills = [shot, attack(2, [harder(1)]), at_foe(3, damage(1))];
+    let sim = start([idle(100.0)], skills);
+    use_skill(&sim, 1);
+    wait(&sim, 3_000);
+    let slots = sim.skillbar(Member::Player).unwrap().slots;
+    let ready: Vec<_> = slots[..3].iter().map(|it| it.recharged).collect();
+    assert_eq!(ready, [true, false, true]);
+}
+
+/// https://wiki.guildwars.com/wiki/Savage_Shot: more damage if the action was a spell, "even if spell interruption is prevented".
+#[test]
+fn an_attack_can_be_harder_only_against_a_spell() {
+    let lost = |kind| {
+        let slow = Deed::new(damage(1), To::Target);
+        let slow = skill(9, kind, Aim::Foe, [slow]).activation(ms(20_000));
+        let firm = Stay::new(LONG).gives(Gives::Immune(Immune::Interrupt));
+        let foe = caster(slow).fighter(unarmed().energy(50).always(SkillId(8), firm));
+        let stops = Deed::new(Does::Interrupt { only_spells: false }, To::Target);
+        let more = harder(25).against([Against::CastingSpell]);
+        let sim = start([foe], [attack(1, [stops, more])]);
+        wait_until_begun(&sim, 9);
+        use_skill(&sim, 1);
+        wait(&sim, 3_000);
+        hurt(&sim, Who::Foe)
+    };
+    assert_eq!(lost(SkillKind::Spell), [25.0]);
+    assert_eq!(lost(SkillKind::Signet), []);
+}
+
+/// https://wiki.guildwars.com/wiki/Defensive_Stance: a strike of adrenaline "for each melee attack skill you have".
+#[test]
+fn something_can_go_by_the_melee_attacks_that_somebody_has() {
+    let hurts = Deed::new(damage(0), To::Target).for_each(
+        Each::Points(10),
+        Per::OtherSkill(Which::MeleeAttacks),
+        None,
+    );
+    // Sever Artery, Gash and Power Shot
+    let attacks = [382, 384, 394].map(|id| {
+        let real = SimSkill::real(SkillId(id), 0, Effect::Nothing).unwrap();
+        real.does(SkillKind::Attack, Aim::Foe, [harder(1)])
+    });
+    let first = skill(1, SkillKind::Spell, Aim::Foe, [hurts]);
+    let skills = std::iter::once(first).chain(attacks);
+    let sim = start([idle(900.0)], skills);
+    use_skill(&sim, 1);
+    wait(&sim, 2_000);
+    assert_eq!(hurt(&sim, Who::Foe), [20.0]);
+}
+
 /// https://wiki.guildwars.com/wiki/Farmer%27s_Scythe: ready at once only if it hit more than one foe.
 #[test]
 fn an_attack_can_be_ready_again_after_several_hits() {
