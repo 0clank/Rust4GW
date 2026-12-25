@@ -613,6 +613,7 @@ impl World {
             };
             if let Some((urgency, target)) = self.use_for(index, &skill, aim)
                 && can_reach(&self.units[target], skill.range)
+                && !self.would_begin_by_running_up(index, &skill, target)
                 && !self.is_in_vain(index, &skill, target)
             {
                 wishes.push((urgency, slot, self.units[target].id()));
@@ -645,6 +646,17 @@ impl World {
         let chosen = chosen.map(|(wish, _)| wish);
         let (_, slot, target) = *chosen.or(wishes.last())?;
         Some(Doing::Use(slot, target))
+    }
+
+    /// Whether a foe that fights from afar would run up to somebody for its first skill in a fight. Of 51 fights, recorded Afflicted
+    /// Rangers began one with Throw Dirt, but often did so later, and elementalists used 2 of 31 Star Bursts first. Sensali
+    /// DarkFeathers, whose attacks reach less far, began 23% of 84 fights with Enfeebling Touch.
+    fn would_begin_by_running_up(&self, index: usize, skill: &SimSkill, target: usize) -> bool {
+        let own = &self.units[index];
+        let comes = own.fought_at.is_none_or(|at| at + SAME_FIGHT < self.now);
+        let is_touch = skill.aim == Aim::Foe && skill.range <= NEAR;
+        let is_far = self.units[target].distance_to(own) > NEAR;
+        own.is_foe() && comes && is_touch && own.reach >= range::EARSHOT && is_far
     }
 
     /// Whether a part of the skill needs something of the target, or little own health, that is not so now.

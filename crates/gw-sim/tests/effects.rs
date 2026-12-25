@@ -2702,12 +2702,12 @@ fn a_spirit_can_heal_the_party_with_its_own_health() {
         ];
         let sim = use_all([idle(900.0)], skills);
         wait(&sim, 3_000);
-        (health(&sim), spirits(&sim)[0])
+        (health(&sim), spirits(&sim)[0], hurt(&sim, Who::Spirit))
     };
-    let (unhurt, whole) = left(0);
-    assert_eq!(unhurt, 500.0);
-    // 25 are gone after three times, and it goes on for nobody then
-    assert_eq!(left(25), (500.0, whole - 30.0));
+    let (unhurt, whole, paid) = left(0);
+    assert_eq!((unhurt, paid), (500.0, vec![]));
+    // 25 are gone after three times, and it goes on for nobody then. The game tells each payment like a hit
+    assert_eq!(left(25), (500.0, whole - 30.0, vec![10.0; 3]));
 }
 
 /// https://wiki.guildwars.com/wiki/Life: for each second that the spirit lived.
@@ -2753,7 +2753,10 @@ fn healing_can_go_by_the_health_that_a_spirit_lost() {
             skills.push(for_self(2, Does::Summon(Spirit::new(10, LONG))));
         }
         skills.push(skill(3, SkillKind::Spell, Aim::Own, [drain, heals]));
-        health(&use_all([idle(900.0)], skills)) - 200.0
+        let sim = use_all([idle(900.0)], skills);
+        // In recordings the game told none of 540 such losses
+        assert!(hurt(&sim, Who::Spirit).is_empty());
+        health(&sim) - 200.0
     };
     assert_eq!(healed(1), 100.0);
     assert_eq!(healed(0), 0.0);
