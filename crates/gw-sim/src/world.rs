@@ -117,11 +117,25 @@ pub enum Happened {
         /// The game tells that this was a critical hit.
         critical: bool,
     },
-    /// Somebody got health from a skill or an attack, also if it was more than it had room for.
+    /// Somebody got health, from healing, or as stolen or other health, also if it was more than it had room for. Not from arrows.
     Healed {
         target: AgentId,
         by: AgentId,
+        /// Where it comes from. 0 if it is not from a skill.
+        skill: SkillId,
         points: f32,
+    },
+    /// Somebody got energy at once, not from arrows.
+    Energised {
+        target: AgentId,
+        skill: SkillId,
+        points: u32,
+    },
+    /// Somebody has paid for a skill that it begins.
+    Paid {
+        by: AgentId,
+        skill: SkillId,
+        energy: u32,
     },
     /// What a skill leaves on somebody begins, or begins anew. A condition has no kind of its own.
     EffectBegun {
@@ -458,6 +472,13 @@ impl World {
         });
         let those = those.map(|unit| (who(unit), unit.is_awake_foe(), unit.shown(), unit.health));
         those.collect()
+    }
+
+    /// Its arrows of health and of energy at the moment, and its conditions.
+    pub fn arrows(&self, id: AgentId) -> Option<(f32, f32, Vec<Condition>)> {
+        let unit = self.units.iter().find(|unit| unit.id() == id)?;
+        let conditions = unit.staying.iter().filter_map(|it| it.stay.condition);
+        Some((unit.arrows.0, unit.arrows.1, conditions.collect()))
     }
 
     /// The skill that made this spirit.

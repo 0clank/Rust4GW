@@ -43,6 +43,8 @@ pub(crate) struct Unit {
     pub max_health: u32,
     pub energy: f32,
     pub max_energy: u32,
+    /// Arrows of health and energy that it had at the last thought.
+    pub arrows: (f32, f32),
     /// Of the most health and energy, what is only there for now.
     pub for_now: (i32, i32),
     /// The ranks its skills go by at the moment, if they are not the usual ones, and the attribute that its elite skills go by.
@@ -393,6 +395,7 @@ impl Unit {
             max_health: health,
             energy: 0.0,
             max_energy: 0,
+            arrows: (0.0, 0.0),
             for_now: (0, 0),
             other_ranks: None,
             forms: Vec::new(),

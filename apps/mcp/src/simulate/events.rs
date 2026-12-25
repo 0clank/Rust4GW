@@ -51,15 +51,23 @@ fn look(world: &mut World, lines: Lines, mut known: BTreeSet<AgentId>) {
                 };
                 let on: Vec<_> = on.iter().map(|skill| skill.0.to_string()).collect();
                 let on = on.join(",");
+                let (health_arrows, energy_arrows, conditions) =
+                    world.arrows(agent.id).unwrap_or_default();
                 let _ = write!(
                     all,
-                    r#"{comma}{{"a":{},"x":{:.0},"y":{:.0},"p":{},"v":{:.0},"h":{health:.0},"en":{:.2},"m":{},"f":{is_awake},"on":[{on}]}}"#,
+                    r#"{comma}{{"a":{},"x":{:.0},"y":{:.0},"p":{},"v":{:.0},"h":{health:.0},"mh":{},"en":{:.2},"me":{},"ha":{health_arrows:.0},"ea":{energy_arrows:.0},"c":{:?},"m":{},"f":{is_awake},"on":[{on}]}}"#,
                     agent.id.0,
                     at.x,
                     at.y,
                     agent.plane,
                     agent.speed(),
+                    agent.max_health,
                     agent.energy,
+                    agent.max_energy,
+                    conditions
+                        .iter()
+                        .map(|it| format!("{it:?}"))
+                        .collect::<Vec<_>>(),
                     agent.is_moving()
                 );
             }
@@ -106,6 +114,35 @@ pub fn write(path: &Path, lines: &Lines, log: &[Entry]) -> Answer<()> {
                 r#""is":"hurt","target":{},"by":{},"points":{points:.1},"dealt":{dealt:.1},"by_armor":{by_armor},"critical":{critical}"#,
                 target.0, by.0
             ),
+            Happened::Healed {
+                target,
+                by,
+                skill,
+                points,
+            } => format!(
+                r#""is":"healed","target":{},"by":{},"skill":{},"name":{:?},"points":{points:.1}"#,
+                target.0,
+                by.0,
+                skill.0,
+                skill_name(*skill)
+            ),
+            Happened::Energised {
+                target,
+                skill,
+                points,
+            } => format!(
+                r#""is":"energy","target":{},"skill":{},"name":{:?},"points":{points}"#,
+                target.0,
+                skill.0,
+                skill_name(*skill)
+            ),
+            Happened::Paid { by, skill, energy } => format!(
+                r#""is":"paid","by":{},"skill":{},"name":{:?},"energy":{energy}"#,
+                by.0,
+                skill.0,
+                skill_name(*skill)
+            ),
+            Happened::Revived(id) => format!(r#""is":"revived","agent":{}"#, id.0),
             Happened::Attacks { by, target } => format!(
                 r#""is":"attack","by":{},"target":{}"#,
                 by.0,
@@ -128,10 +165,6 @@ pub fn write(path: &Path, lines: &Lines, log: &[Entry]) -> Answer<()> {
             Happened::ShotLost { by, target, why } => format!(
                 r#""is":"shot_ends","by":{},"target":{},"how":"{why:?}""#,
                 by.0, target.0
-            ),
-            Happened::Healed { target, by, points } => format!(
-                r#""is":"healed","target":{},"by":{},"points":{points:.1}"#,
-                target.0, by.0
             ),
             Happened::EffectBegun {
                 on,
