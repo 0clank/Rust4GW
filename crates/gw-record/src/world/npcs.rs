@@ -8,9 +8,9 @@ use rusqlite::{Connection, Params};
 
 use super::animals::Animals;
 use super::db::{self, Sql, all, put};
-use super::distance;
 use super::party::Party;
-use crate::entry::{Side, Ware as Seen, What};
+use super::{MOST_POINTS, PATROL, Point, STEP, WALKING, distance};
+use crate::entry::{Place, Side, Ware as Seen, What};
 
 /// NPCs of one kind this close together, in different runs, are the same one.
 const SAME_PLACE: f32 = 300.0;
@@ -50,6 +50,10 @@ pub struct Npc {
     pub seen: u32,
     /// It walked along with the player in one of them, as in a mission.
     pub goes_along: bool,
+    /// Where it walks back and forth, or a part of that. Empty if nobody has seen it walk.
+    pub way: Vec<Point>,
+    /// Way per second on it.
+    pub patrol_speed: Option<u32>,
     /// All pages of its dialog that somebody has opened. They can depend on the quests of the character.
     pub pages: Vec<Page>,
     /// `merchant`, `trader`, `collector`, `crafter` or `weaponsmith`.
@@ -121,8 +125,46 @@ struct Person {
     close: u32,
     /// How far it was from its first place at most.
     farthest: f32,
+    /// Where it walked since it was last out of sight, and how fast.
+    walks: Vec<Point>,
+    speeds: Vec<u32>,
     /// The numbers of its wares, in their order.
     items: Vec<u32>,
+}
+
+impl Person {
+    fn walks_to(&mut self, place: &Place) {
+        let here = (place.x, place.y);
+        let last = self.walks.last().copied();
+        // It was out of sight, and nobody knows how it got here
+        if last.is_some_and(|last| distance(last, here) > 3.0 * STEP) {
+            self.end_way();
+        }
+        if place.f || place.hp < 100 || place.v > WALKING {
+            self.end_way();
+        } else if place.v > 0 && self.walks.len() < MOST_POINTS {
+            let last = self.walks.last().copied();
+            if last.is_none_or(|last| distance(last, here) >= STEP) {
+                self.walks.push(here);
+            }
+            self.speeds.push(place.v);
+        }
+    }
+
+    /// Keeps the way if it is the longest so far. Less than [`PATROL`] is standing around.
+    fn end_way(&mut self) {
+        let (way, mut speeds) = (
+            std::mem::take(&mut self.walks),
+            std::mem::take(&mut self.speeds),
+        );
+        let first = way.first().copied().unwrap_or_default();
+        let is_patrol = way.iter().any(|it| distance(first, *it) >= PATROL);
+        if is_patrol && way.len() > self.npc.way.len() {
+            speeds.sort_unstable();
+            self.npc.patrol_speed = speeds.get(speeds.len() / 2).copied();
+            self.npc.way = way;
+        }
+    }
 }
 
 impl Met {
@@ -190,6 +232,7 @@ impl Met {
                         (npc.x, npc.y) = (place.x, place.y);
                         (npc.plane, npc.looks) = (place.p, place.r);
                     }
+                    person.walks_to(place);
                     let first = (person.npc.x, person.npc.y);
                     let way = distance(first, (place.x, place.y));
                     person.farthest = person.farthest.max(way);
@@ -275,7 +318,12 @@ impl Met {
         let people = self.npcs.into_values().chain(self.gone);
         let people = people.filter(|person| person.is_placed);
         people.map(move |mut person| {
+            person.end_way();
             person.npc.goes_along = person.farthest >= ALONG && 2 * person.close > person.looks;
+            // It walks where the player walks
+            if person.npc.goes_along {
+                (person.npc.way, person.npc.patrol_speed) = (Vec::new(), None);
+            }
             for (ware, item) in person.npc.wares.iter_mut().zip(&person.items) {
                 ware.price = prices.get(item).copied().or(ware.price);
                 // The game can name one later, when another shop is open
@@ -325,6 +373,10 @@ impl Npc {
         self.seen += 1;
         let mut is_new = new.goes_along && !self.goes_along;
         self.goes_along |= new.goes_along;
+        if new.way.len() > self.way.len() {
+            is_new = true;
+            (self.way, self.patrol_speed) = (new.way, new.patrol_speed);
+        }
         if new.name.is_some() && new.name != self.name {
             self.name = new.name;
             is_new = true;
@@ -337,6 +389,15 @@ impl Npc {
             is_new |= self.add_ware(ware);
         }
         is_new
+    }
+
+    /// Between the places where both can be. One on patrol is met anywhere on its way.
+    fn away(&self, other: &Self) -> f32 {
+        let places = |npc: &Self| [&[(npc.x, npc.y)], &npc.way[..]].concat();
+        let others = places(other);
+        let own = places(self).into_iter();
+        let away = own.flat_map(|one| others.iter().map(move |two| distance(one, *two)));
+        away.min_by(f32::total_cmp).unwrap_or(f32::MAX)
     }
 
     fn add_page(&mut self, new: Page) -> bool {
@@ -401,9 +462,7 @@ impl Npcs {
         };
         let mut added = 0;
         if map.visits.insert(visit) {
-            for npc in npcs {
-                added += usize::from(map.add(npc));
-            }
+            added = map.add(npcs);
             self.0.insert(id, map);
         }
         Ok(added)
@@ -446,6 +505,8 @@ pub(super) fn read(db: &Connection, which: &str, values: impl Params) -> Sql<Vec
                 looks: row.get("looks")?,
                 seen: row.get("seen")?,
                 goes_along: row.get("goes_along")?,
+                way: Vec::new(),
+                patrol_speed: row.get("patrol_speed")?,
                 pages: Vec::new(),
                 shop: row.get("shop")?,
                 wares: Vec::new(),
@@ -454,6 +515,7 @@ pub(super) fn read(db: &Connection, which: &str, values: impl Params) -> Sql<Vec
         })?;
         for (id, mut npc) in npcs {
             npc.pages = pages(db, id)?;
+            npc.way = way(db, id)?;
             let sql = "SELECT * FROM npc_ware WHERE npc = ? ORDER BY place";
             npc.wares = all(db, sql, [id], |row| {
                 let least: Option<u32> = row.get("least_price")?;
@@ -472,6 +534,11 @@ pub(super) fn read(db: &Connection, which: &str, values: impl Params) -> Sql<Vec
         }
     }
     Ok(maps)
+}
+
+pub(super) fn way(db: &Connection, npc: i64) -> Sql<Vec<Point>> {
+    let sql = "SELECT x, y FROM npc_way WHERE npc = ? ORDER BY place";
+    all(db, sql, [npc], |row| Ok((row.get(0)?, row.get(1)?)))
 }
 
 fn pages(db: &Connection, npc: i64) -> Sql<Vec<Page>> {
@@ -507,8 +574,8 @@ fn write(db: &Connection, map: &NpcsOfMap) -> Sql<()> {
     }
     put(db, "DELETE FROM npc WHERE map = ?", [map.id])?;
     for npc in &map.npcs {
-        let sql = "INSERT INTO npc (map, name, model, level, profession, secondary, x, y, plane, looks, seen, shop, goes_along) \
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        let sql = "INSERT INTO npc (map, name, model, level, profession, secondary, x, y, plane, looks, seen, shop, goes_along, patrol_speed) \
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         let values = (
             map.id,
             &npc.name,
@@ -523,8 +590,13 @@ fn write(db: &Connection, map: &NpcsOfMap) -> Sql<()> {
             npc.seen,
             &npc.shop,
             npc.goes_along,
+            npc.patrol_speed,
         );
         let id = put(db, sql, values)?;
+        for (place, (x, y)) in npc.way.iter().enumerate() {
+            let sql = "INSERT INTO npc_way (npc, place, x, y) VALUES (?, ?, ?, ?)";
+            put(db, sql, (id, place, x, y))?;
+        }
         for (place, page) in npc.pages.iter().enumerate() {
             let sql = "INSERT INTO npc_page (npc, place, after, text) VALUES (?, ?, ?, ?)";
             let page_id = put(db, sql, (id, place, page.after, &page.text))?;
@@ -564,19 +636,30 @@ fn write(db: &Connection, map: &NpcsOfMap) -> Sql<()> {
 }
 
 impl NpcsOfMap {
-    fn add(&mut self, new: Npc) -> bool {
-        let away = |npc: &Npc| distance((npc.x, npc.y), (new.x, new.y));
-        let same = self.npcs.iter_mut().filter(|npc| npc.model == new.model);
-        let nearest = same.min_by(|one, other| away(one).total_cmp(&away(other)));
-        let is_new = match nearest.filter(|npc| away(npc) <= SAME_PLACE) {
-            Some(npc) => npc.add(new),
-            None => {
-                self.npcs.push(new);
-                true
-            }
-        };
+    /// All that were seen in one visit. Two of them that stand side by side are not the same one.
+    fn add(&mut self, seen: impl Iterator<Item = Npc>) -> usize {
+        let mut added = 0;
+        let mut taken = vec![false; self.npcs.len()];
+        for new in seen {
+            let same = self.npcs.iter().enumerate();
+            let same = same.filter(|(index, npc)| !taken[*index] && npc.model == new.model);
+            let away = same.map(|(index, npc)| (index, npc.away(&new)));
+            let nearest = away.min_by(|one, other| one.1.total_cmp(&other.1));
+            let is_new = match nearest.filter(|(_, away)| *away <= SAME_PLACE) {
+                Some((index, _)) => {
+                    taken[index] = true;
+                    self.npcs[index].add(new)
+                }
+                None => {
+                    self.npcs.push(new);
+                    taken.push(true);
+                    true
+                }
+            };
+            added += usize::from(is_new);
+        }
         let place = |npc: &Npc| (npc.name.clone(), npc.model, npc.x, npc.y);
         self.npcs.sort_by_key(place);
-        is_new
+        added
     }
 }

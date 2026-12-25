@@ -11,8 +11,8 @@ use gw_sim::fight::{Condition, DamageKind, Fighter, Gives, Immune, Stay};
 use gw_sim::{MapAlly, Stuff, Summoned, Summons};
 
 use super::{
-    Answer, Loader, armor_of_foe, bonuses, effects, energy_of, id_of, last_effects, profession_of,
-    weapons, words,
+    Answer, Loader, armor_of_foe, bonuses, effects, energy_of, id_of, last_effects, patrol,
+    profession_of, weapons, words,
 };
 use Who::{Any, Each, One, Same};
 
@@ -453,8 +453,13 @@ impl Loader<'_> {
             if known.profession.as_deref() != Some("warrior") && !is.has_skill_for_foes() {
                 continue;
             }
-            let at = Position::new(known.x as f32, known.y as f32);
+            // One with a patrol was at the first point of it when it was first seen walking
+            let (x, y) = known.way.first().copied().unwrap_or((known.x, known.y));
+            let at = Position::new(x as f32, y as f32);
             let mut on_map = MapAlly::new(is, at).plane(known.plane);
+            if let Some(speed) = known.patrol_speed.filter(|_| !known.goes_along) {
+                on_map = on_map.patrols(speed as f32, patrol(&known.way, at));
+            }
             if known.goes_along {
                 on_map = on_map.goes_along();
             }

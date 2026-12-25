@@ -5,8 +5,8 @@ use std::path::Path;
 
 use rusqlite::Connection;
 
-use super::Answer;
 use super::db::{self, Said, Sql, all};
+use super::{Answer, Point, npcs};
 
 /// Lists of skills with one of these words are for somebody else: those who are in the party, fight against it, or play.
 const OTHER_LISTS: [&str; 7] = [
@@ -56,6 +56,9 @@ pub struct Ally {
     pub plane: u32,
     /// With the player, as in a mission.
     pub goes_along: bool,
+    /// Its patrol and its speed on it, if it has one.
+    pub way: Vec<Point>,
+    pub patrol_speed: Option<u32>,
     /// The mission fails when it dies.
     pub must_live: bool,
     pub skills: Vec<String>,
@@ -95,7 +98,7 @@ fn read(db: &Connection, map: u32, is_hard: bool) -> Sql<Vec<Ally>> {
 
     // Several of the same kind that were recorded at different places are all there
     let sql = "SELECT wiki_npc.id, wiki_npc.name, npc.model, npc.level, coalesce(npc.profession, wiki_npc.profession),
-            npc.x, npc.y, npc.plane, npc.goes_along,
+            npc.x, npc.y, npc.plane, npc.goes_along, npc.id, npc.patrol_speed,
             EXISTS (SELECT 1 FROM ally_must_live AS it
                 JOIN location_key AS there ON there.location = it.location
                 JOIN location_key AS here ON here.key = there.key
@@ -114,7 +117,9 @@ fn read(db: &Connection, map: u32, is_hard: bool) -> Sql<Vec<Ally>> {
             y: row.get(6)?,
             plane: row.get(7)?,
             goes_along: row.get(8)?,
-            must_live: row.get(9)?,
+            must_live: row.get(11)?,
+            way: npcs::way(db, row.get(9)?)?,
+            patrol_speed: row.get(10)?,
             skills: Vec::new(),
             ranks: BTreeMap::new(),
         };

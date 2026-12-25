@@ -4580,6 +4580,7 @@ impl Unit {
         });
         let speed = match &self.role {
             Role::Foe { kind, awake: false } => kind.patrol_speed,
+            Role::Summoned { patrol, .. } if patrol.is_walking => patrol.speed,
             _ => self.speed,
         };
         // https://wiki.guildwars.com/wiki/Speed_boost
