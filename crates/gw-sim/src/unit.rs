@@ -9,7 +9,7 @@ use gw_core::{
 };
 
 use crate::Stuff;
-use crate::fight::{Aim, Fighter, SkillKind, Spirit, Staying};
+use crate::fight::{Aim, Fighter, Piece, SkillKind, Spirit, Staying};
 use crate::ground::Place;
 use crate::ms;
 use crate::scenario::{
@@ -79,6 +79,8 @@ pub(crate) struct Unit {
     pub last_critical: bool,
     /// It is so for the hit that is being counted right now.
     pub strikes_critically: bool,
+    /// Where the hit that is being counted right now strikes it.
+    pub struck_piece: Option<Piece>,
     pub last_cost: u32,
     pub last_used: Option<usize>,
     pub last_stopped: Option<usize>,
@@ -293,6 +295,7 @@ impl Unit {
             last_kept_off: 0.0,
             last_critical: false,
             strikes_critically: false,
+            struck_piece: None,
             last_stopped: None,
             came_from: None,
             last_cost: 0,

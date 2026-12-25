@@ -997,7 +997,7 @@ impl<'a> Loader<'a> {
             Some("necromancer") => "NECROMANCER_INSIGNIAS_MINION_MASTERS",
             _ => "",
         };
-        let pieces = gear::PIECES.iter().map(|(kind, _)| Worn {
+        let pieces = gear::PIECES.iter().map(|(kind, _, _)| Worn {
             kind: *kind,
             model: 0,
             sets: 0,
@@ -1020,8 +1020,7 @@ impl<'a> Loader<'a> {
             signets: signets.count(),
         };
         let upgrades = world::upgrades(self.home)?;
-        let hits = world::hit_percents(self.home)?;
-        let gear = Gear::read(worn, &upgrades, &hits, &wearer);
+        let gear = Gear::read(worn, &upgrades, &wearer);
         for (name, what) in &gear.missing {
             let missing = self.missing.entry(name.clone()).or_default();
             missing.insert(what.clone());

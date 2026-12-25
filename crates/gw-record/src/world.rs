@@ -630,11 +630,6 @@ pub fn upgrades(home: &Path) -> Answer<BTreeMap<String, Upgrade>> {
     party::upgrades(&db::read(home)?).said()
 }
 
-/// How often a hit strikes the head, the chest and so on, in percent.
-pub fn hit_percents(home: &Path) -> Answer<BTreeMap<String, f32>> {
-    party::hit_percents(&db::read(home)?).said()
-}
-
 /// What is held to attack, by names such as `recurve bow`.
 pub fn weapons(home: &Path) -> Answer<BTreeMap<String, WeaponNumbers>> {
     party::weapons(&db::read(home)?).said()

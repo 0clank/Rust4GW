@@ -8,8 +8,8 @@ use super::shots::lands_after;
 use super::{Happened, THINK, World};
 use crate::fight::{
     Against, Condition, DamageKind, Deed, Does, ELEMENTS, Each, Fighter, Gives, Guard, Immune,
-    Laid, LaidWhat, Minion, OnlyIf, Pending, Per, SkillKind, Spirit, Stay, Staying, To, When,
-    Which, While, Zone, ZoneFor,
+    Laid, LaidWhat, Minion, OnlyIf, Pending, Per, Piece, SkillKind, Spirit, Stay, Staying, To,
+    When, Which, While, Zone, ZoneFor,
 };
 use crate::ms;
 use crate::scenario::{Effect, SimSkill};
@@ -567,6 +567,7 @@ impl World {
         let more = own.fighter.iter().flat_map(|it| &it.more_armor);
         more.filter(|it| it.against.is_empty() || it.against.contains(&kind))
             .filter(|it| it.from.is_empty() || self.is_creature(by, &it.from))
+            .filter(|it| it.piece.is_none() || it.piece == own.struck_piece)
             .filter(|it| self.holds(own, it.when))
             .map(|it| it.points)
             .sum::<i32>()
@@ -651,16 +652,25 @@ impl World {
         }
     }
 
+    /// Which piece the next hit strikes, if that makes a difference for `target`.
+    fn strikes_piece(&mut self, target: usize) -> Option<Piece> {
+        let fighter = self.units[target].fighter.as_ref()?;
+        let matters = fighter.more_armor.iter().any(|it| it.piece.is_some())
+            || fighter.less_from.iter().any(|it| it.piece.is_some());
+        matters.then(|| Piece::struck(self.dice.roll()))
+    }
+
     // rule in world.db: damage
     /// `pierces` is the percent of the armor that does not count.
     fn after_armor(
-        &self,
+        &mut self,
         (by, target): (usize, usize),
         points: f32,
         kind: DamageKind,
         strike: f32,
         pierces: u32,
     ) -> f32 {
+        self.units[target].struck_piece = self.strikes_piece(target);
         let armor = self.units[target].armor(kind, self.more_armor(by, target, kind));
         let armor = armor as f32 * (1.0 - pierces as f32 / 100.0);
         points * 2f32.powf((strike - armor) / 40.0)
@@ -670,6 +680,12 @@ impl World {
     fn harm(&mut self, target: usize, by: usize, points: f32, way: Way) {
         let mut points = points;
         let mut is_limited = false;
+        // Damage that ignores armor has not chosen a piece yet
+        let struck = self.units[target].struck_piece.take();
+        let struck = match way {
+            Way::Damage(Some(_)) if struck.is_none() => self.strikes_piece(target),
+            _ => struck,
+        };
         let unit = &self.units[target];
         let is_immune = match way {
             Way::Lose => unit.is_immune(Immune::HealthLoss),
@@ -706,6 +722,7 @@ impl World {
         if let Way::Damage(Some(kind)) = way {
             let less = unit.fighter.iter().flat_map(|it| &it.less_from);
             let less = less.filter(|it| it.from == kind && self.holds(unit, it.when));
+            let less = less.filter(|it| it.piece.is_none() || it.piece == struck);
             let less: Vec<_> = less.map(|it| (it.points, it.chance)).collect();
             for (less, chance) in less {
                 if self.happens(chance) {

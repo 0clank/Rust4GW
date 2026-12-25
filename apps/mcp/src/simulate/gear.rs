@@ -8,19 +8,21 @@ use gw_data::{AttributeId, skills};
 use gw_record::Worn;
 use gw_record::world::{GivenByUpgrade, Upgrade};
 use gw_sim::SimSkill;
-use gw_sim::fight::{DamageKind, Fighter, LessDamage, MoreArmor, SkillKind, WeaponUpgrades, While};
+use gw_sim::fight::{
+    DamageKind, Fighter, LessDamage, MoreArmor, Piece, SkillKind, WeaponUpgrades, While,
+};
 
 use super::effects::damage_kind;
 use super::words::condition;
 
 /// The numbers of the game for pieces of armor, and what the database calls that part of the body.
 // Constants of item types in the original: TYPE_CHEST_ARMOR and so on
-pub const PIECES: [(u32, &str); 5] = [
-    (4, "feet"),
-    (7, "chest"),
-    (13, "hands"),
-    (16, "head"),
-    (19, "legs"),
+pub const PIECES: [(u32, &str, Piece); 5] = [
+    (4, "feet", Piece::Feet),
+    (7, "chest", Piece::Chest),
+    (13, "hands", Piece::Hands),
+    (16, "head", Piece::Head),
+    (19, "legs", Piece::Legs),
 ];
 
 /// Of insignias.
@@ -68,23 +70,13 @@ pub struct Wearer<'a> {
 }
 
 impl Gear {
-    /// `hits` is how often a hit strikes each part of the body, in percent.
-    pub fn read(
-        worn: &[Worn],
-        upgrades: &BTreeMap<String, Upgrade>,
-        hits: &BTreeMap<String, f32>,
-        wearer: &Wearer,
-    ) -> Self {
+    pub fn read(worn: &[Worn], upgrades: &BTreeMap<String, Upgrade>, wearer: &Wearer) -> Self {
         let mut gear = Self::default();
-        // Armor of insignias counts where a hit strikes, so all pieces with the same one are looked at together
-        let mut armor: BTreeMap<(&str, usize), (f32, &GivenByUpgrade)> = BTreeMap::new();
-        // Those that do not add up, by what they are
-        let mut once: BTreeMap<&str, &GivenByUpgrade> = BTreeMap::new();
+        let mut best: Option<&GivenByUpgrade> = None;
         for item in worn {
-            let part = PIECES.iter().find(|(kind, _)| *kind == item.kind);
-            let part = part.map_or("", |(_, part)| *part);
             // What is held in the hands protects everywhere
-            let share = hits.get(part).copied().unwrap_or(100.0) / 100.0;
+            let part = PIECES.iter().find(|(kind, _, _)| *kind == item.kind);
+            let piece = part.map(|(_, _, piece)| *piece);
             let mut seen = BTreeSet::new();
             for name in &item.upgrades {
                 let Some(upgrade) = upgrades.get(name) else {
@@ -94,36 +86,31 @@ impl Gear {
                 if !seen.insert(&upgrade.digits) {
                     continue;
                 }
-                for (place, given) in upgrade.gives.iter().enumerate() {
+                for given in &upgrade.gives {
+                    let is_less = given.what == "less_physical_damage" && given.once;
                     if given.what == "armor" {
-                        armor.entry((name, place)).or_insert((0.0, given)).0 += share;
-                    } else if given.what == "less_physical_damage" && given.once {
-                        // Runes of absorption are one kind, and insignias another
-                        let kind = if name.contains("ABSORPTION") {
-                            "absorption"
-                        } else {
-                            name.as_str()
-                        };
-                        let best = once.entry(kind).or_insert(given);
-                        if given.amount > best.amount {
-                            *best = given;
+                        match more_armor(given, piece, wearer) {
+                            Some(more) => gear.more_armor.push(more),
+                            None => gear.misses(name, given),
                         }
+                    } else if is_less && name.contains("ABSORPTION") {
+                        // Runes protect everywhere, and only the best of a kind counts
+                        if best.is_none_or(|it| given.amount > it.amount) {
+                            best = Some(given);
+                        }
+                    } else if is_less {
+                        // https://wiki.guildwars.com/wiki/Effect_stacking: insignias only where they are
+                        gear.absorb(given, piece, wearer);
                     } else {
                         for _ in 0..times(&item.mods, &upgrade.digits) {
-                            gear.add(name, given, item, (part, share), wearer);
+                            gear.add(name, given, item, part, wearer);
                         }
                     }
                 }
             }
         }
-        for given in once.values() {
-            gear.absorb(given, wearer);
-        }
-        for ((name, _), (share, given)) in armor {
-            match more_armor(given, share, wearer) {
-                Some(more) => gear.more_armor.push(more),
-                None => gear.misses(name, given),
-            }
+        if let Some(given) = best {
+            gear.absorb(given, None, wearer);
         }
         gear
     }
@@ -144,7 +131,7 @@ impl Gear {
         name: &str,
         given: &GivenByUpgrade,
         item: &Worn,
-        (part, share): (&str, f32),
+        part: Option<&(u32, &str, Piece)>,
         wearer: &Wearer,
     ) {
         let amount = given.amount.unwrap_or(0);
@@ -161,12 +148,15 @@ impl Gear {
                 self.lucky
                     .extend(lucky.filter_map(|(of, chance)| Some((of?, chance))));
             }
-            ("less_physical_damage", _) => self.absorb(given, wearer),
+            ("less_physical_damage", _) => self.absorb(given, None, wearer),
             ("more_damage_taken", _) => self.less_from.push(LessDamage {
                 when: While::Always,
                 from: damage_kind(given.of.first().map_or("", String::as_str)),
-                points: -given.pieces.get(part).copied().unwrap_or(0),
-                chance: (100.0 * share).round() as u32,
+                piece: part.map(|(_, _, piece)| *piece),
+                points: -part.map_or(0, |(_, name, _)| {
+                    given.pieces.get(*name).copied().unwrap_or(0)
+                }),
+                chance: 100,
             }),
             ("shorter_condition", _) => self.shorter_conditions.extend(given.of.iter().cloned()),
             ("longer_condition", _) => {
@@ -201,11 +191,12 @@ impl Gear {
         }
     }
 
-    fn absorb(&mut self, given: &GivenByUpgrade, wearer: &Wearer) {
+    fn absorb(&mut self, given: &GivenByUpgrade, piece: Option<Piece>, wearer: &Wearer) {
         if let Some(when) = when(given.only_if.as_deref(), wearer) {
             self.less_from.push(LessDamage {
                 when,
                 from: DamageKind::Physical,
+                piece,
                 points: given.amount.unwrap_or(0),
                 chance: given.chance.unwrap_or(100),
             });
@@ -327,7 +318,7 @@ fn creatures(of: &str) -> Vec<String> {
 }
 
 /// `None` if it never counts here, as with items that are held, which are not simulated.
-fn more_armor(given: &GivenByUpgrade, share: f32, wearer: &Wearer) -> Option<MoreArmor> {
+fn more_armor(given: &GivenByUpgrade, piece: Option<Piece>, wearer: &Wearer) -> Option<MoreArmor> {
     let elemental = [
         DamageKind::Cold,
         DamageKind::Earth,
@@ -347,9 +338,9 @@ fn more_armor(given: &GivenByUpgrade, share: f32, wearer: &Wearer) -> Option<Mor
             Vec::new()
         }
     };
-    let mut points = given.amount? as f32;
+    let mut points = given.amount?;
     let when = if given.only_if.as_deref() == Some("for each signet on the skill bar") {
-        points *= wearer.signets as f32;
+        points *= wearer.signets as i32;
         While::Always
     } else {
         when(given.only_if.as_deref(), wearer)?
@@ -358,8 +349,8 @@ fn more_armor(given: &GivenByUpgrade, share: f32, wearer: &Wearer) -> Option<Mor
         when,
         against,
         from,
-        // A hit strikes one piece. On average that is the same as a part of the points for every hit
-        points: (points * share).round() as i32,
+        piece,
+        points,
     })
 }
 
@@ -445,23 +436,12 @@ mod tests {
                 mods: (*mods).into(),
             });
         }
-        // https://wiki.guildwars.com/wiki/Armor_rating
-        let hits = [
-            ("chest", 37.5),
-            ("legs", 25.0),
-            ("feet", 12.5),
-            ("hands", 12.5),
-            ("head", 12.5),
-        ];
-        let hits = hits
-            .map(|(part, percent)| (part.to_owned(), percent))
-            .into();
         let ranks = BTreeMap::from([("Strength".to_owned(), 13)]);
         let wearer = Wearer {
             ranks: &ranks,
             signets: 3,
         };
-        Gear::read(&worn, &upgrades, &hits, &wearer)
+        Gear::read(&worn, &upgrades, &wearer)
     }
 
     fn armor(points: i32, only_if: &str) -> Vec<GivenByUpgrade> {
@@ -474,19 +454,15 @@ mod tests {
 
     #[test]
     fn insignias_protect_the_piece_that_they_are_on() {
-        let points = |kinds: &[u32]| {
-            let items: Vec<_> = kinds
-                .iter()
-                .map(|kind| (*kind, "0A080821", armor(16, "with 1 spirit")))
-                .collect();
-            read(&items).more_armor[0].points
+        let armor = |kind| {
+            let gear = read(&[(kind, "0A080821", armor(16, "with 1 spirit"))]);
+            let more = &gear.more_armor[0];
+            (more.piece, more.points)
         };
-        assert_eq!(points(&[7]), 6);
-        assert_eq!(points(&[19]), 4);
-        assert_eq!(points(&[4]), 2);
-        assert_eq!(points(&[4, 7, 13, 16, 19]), 16);
+        assert_eq!(armor(7), (Some(Piece::Chest), 16));
+        assert_eq!(armor(4), (Some(Piece::Feet), 16));
         // A shield or staff protects everywhere
-        assert_eq!(points(&[24]), 16);
+        assert_eq!(armor(24), (None, 16));
     }
 
     #[test]
@@ -553,16 +529,18 @@ mod tests {
         let points: Vec<_> = gear
             .less_from
             .iter()
-            .map(|it| (it.points, it.chance))
+            .map(|it| (it.piece, it.points))
             .collect();
-        assert_eq!(points, [(3, 100)]);
+        // Each hit strikes only one of them
+        let pieces = [Piece::Chest, Piece::Legs, Piece::Feet];
+        assert_eq!(points, pieces.map(|it| (Some(it), 3)));
         // Lieutenant's
         let both = || vec![given("damage_percent", -5), given("shorter_hexes", 20)];
         let gear = read(&[(7, "0A080821", both()), (19, "0A080821", both())]);
         assert_eq!((gear.less_dealt, gear.shorter_hexes), (5, 20));
     }
 
-    /// Tormentor's: 6 more on the chest, which 37.5% of the hits strike, and 4 on the legs with 25%.
+    /// Tormentor's: 6 more on the chest, and 4 on the legs.
     #[test]
     fn insignias_can_be_different_on_each_piece() {
         let more = GivenByUpgrade {
@@ -580,11 +558,14 @@ mod tests {
         let taken: Vec<_> = gear
             .less_from
             .iter()
-            .map(|it| (it.from, it.points, it.chance))
+            .map(|it| (it.from, it.points, it.piece))
             .collect();
         assert_eq!(
             taken,
-            [(DamageKind::Holy, -6, 38), (DamageKind::Holy, -4, 25)]
+            [
+                (DamageKind::Holy, -6, Some(Piece::Chest)),
+                (DamageKind::Holy, -4, Some(Piece::Legs))
+            ]
         );
     }
 

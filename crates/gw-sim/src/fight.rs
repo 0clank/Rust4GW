@@ -64,6 +64,30 @@ pub struct Fighter {
     pub(crate) infused: u32,
 }
 
+/// A piece of armor. Each hit strikes one, and only what is on that one counts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Piece {
+    Head,
+    Chest,
+    Hands,
+    Legs,
+    Feet,
+}
+
+impl Piece {
+    /// For a `roll` from 0 to 1. The chest is struck three times of eight, the legs twice, and the others once each.
+    // https://wiki.guildwars.com/wiki/Damage_calculation#Hit_locations and body_part in world.db
+    pub(crate) fn struck(roll: f32) -> Self {
+        match roll * 8.0 {
+            ..3.0 => Self::Chest,
+            ..5.0 => Self::Legs,
+            ..6.0 => Self::Feet,
+            ..7.0 => Self::Hands,
+            _ => Self::Head,
+        }
+    }
+}
+
 /// Armor that only counts at times, as that of most insignias.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MoreArmor {
@@ -72,6 +96,8 @@ pub struct MoreArmor {
     pub against: Vec<DamageKind>,
     /// Only against such creatures, for example `Charr`. Empty: against all.
     pub from: Vec<String>,
+    /// Only for hits that strike this one. `None`: for all.
+    pub piece: Option<Piece>,
     pub points: i32,
 }
 
@@ -81,6 +107,8 @@ pub struct LessDamage {
     pub when: While,
     /// Only from this kind of damage.
     pub from: DamageKind,
+    /// Only for hits that strike this one. `None`: for all.
+    pub piece: Option<Piece>,
     /// Below 0 it is more damage instead.
     pub points: i32,
     /// In percent, how often it works.
