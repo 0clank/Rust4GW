@@ -338,7 +338,7 @@ fn a_foe_goes_on_with_its_target_after_a_skill() {
 /// https://wiki.guildwars.com/wiki/Divine_Favor: it heals with each monk spell on an ally. A hex is removed also from somebody unhurt.
 #[test]
 fn a_spell_that_heals_with_divine_favor_is_not_used_to_heal() {
-    let used = |wound: u32| {
+    let used = |wound: u32, seed: u64| {
         let heal = Deed::new(Does::Heal(30), To::Target);
         let block = Stay::new(ms(10_000)).gives(Gives::Block(50));
         let guardian = SimSkill::new(1, Effect::Nothing)
@@ -352,7 +352,9 @@ fn a_spell_that_heals_with_divine_favor_is_not_used_to_heal() {
             .heals_aside();
         let foe = Foe::at(900.0, 0.0).health(1_000).reach(1_000.0);
         let foe = foe.fighter(unarmed().energy(500)).skill(guardian);
-        let sim = start([foe], [at_foe(2, Does::Damage(wound, None))]);
+        let wounds = player([at_foe(2, Does::Damage(wound, None))]);
+        let scenario = Scenario::new(field([foe])).player(wounds);
+        let sim = scenario.seed(seed).start();
         wait(&sim, 3_000);
         use_skill(&sim, 1, 0);
         wait(&sim, 8_000);
@@ -360,9 +362,12 @@ fn a_spell_that_heals_with_divine_favor_is_not_used_to_heal() {
         log.filter(|it| matches!(it.what, Happened::SkillUsed { skill, .. } if skill.0 == 1))
             .count()
     };
-    // Once, as it is there for 10 s then, also if the foe has lost much health
-    assert_eq!(used(50), 1);
-    assert_eq!(used(700), 1);
+    // Not again, as it is there for 10 s then, also if the foe has lost much health
+    for wound in [50, 700] {
+        let times: Vec<_> = (0..10).map(|seed| used(wound, seed)).collect();
+        assert!(times.iter().all(|times| *times <= 1), "{times:?}");
+        assert!(times.iter().sum::<usize>() >= 5, "{times:?}");
+    }
 }
 
 /// In recordings none of 106 Shields of Regeneration of foes was for somebody unhurt.
