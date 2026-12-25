@@ -6,10 +6,9 @@ use gw_record::world::Skill;
 /// has nothing there and goes by the other attunements. Foes do it like heroes: recorded ones had Water Attunement again every 68
 /// seconds with nobody near.
 ///
-/// The wiki says the same of Masochism and Protective Was Kaolai, but recorded heroes used them outside of fights only 11 of 218 and
-/// 13 of 138 times, and the simulation comes closer to the recordings without them. Boon of Creation was in effect for about 80% of
-/// the time without a fight, and Soul Twisting for 98%.
-const KEPT_UP: [&str; 19] = [
+/// Boon of Creation was in effect for about 80% of the recorded time without a fight, and Soul Twisting for 98%. In recordings of
+/// four maps heroes used Masochism 124 times and Protective Was Kaolai 76 times while no foe was near.
+const KEPT_UP: [&str; 21] = [
     "Air Attunement",
     "Anthem of Flame",
     "Anthem of Weariness",
@@ -23,6 +22,8 @@ const KEPT_UP: [&str; 19] = [
     "Energy Boon",
     "Fire Attunement",
     "Heart of Holy Flame",
+    "Masochism",
+    "Protective Was Kaolai",
     "Soul Twisting",
     "\"They're on Fire!\"",
     "Tranquility",
@@ -64,6 +65,7 @@ mod tests {
             ("Kindle Arrows", "Preparation", "Wilderness Survival"),
             ("Water Attunement", "enchantment spell", "Water Magic"),
             ("Quickening Zephyr", "nature ritual", "Beast Mastery"),
+            ("Masochism", "enchantment spell", "Soul Reaping"),
         ] {
             assert!(is_kept_up(&skill(name, kind, attribute)), "{name}");
         }

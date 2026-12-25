@@ -23,6 +23,19 @@ const REFORM_CARVINGS: &str = "reform carvings";
 /// and https://wiki.guildwars.com/wiki/Elemental_Shift
 const ELEMENTAL_SHIFT: &str = "elemental shift";
 
+/// What the Afflicted do at their death during Winds of Change alone, instead of Afflicted Soul Explosion. The wiki names those
+/// builds only by their elites: https://wiki.guildwars.com/wiki/Afflicted_Ranger
+const DURING_WINDS_OF_CHANGE: [&str; 8] = [
+    "Chaotic Soul Explosion",
+    "Dark Soul Explosion",
+    "Ethereal Soul Explosion",
+    "Fiery Soul Explosion",
+    "Plague Spring",
+    "Rejuvenating Soul Explosion",
+    "Shadowy Soul Explosion",
+    "Unbalancing Soul Explosion",
+];
+
 /// Names in small letters.
 #[derive(Debug, Default)]
 pub struct Skills {
@@ -65,9 +78,13 @@ pub fn choose(
         // Elites of the same words, which name a build
         let mates = foe.skills.iter().filter(|it| it.only == known.only);
         let is_elite = |name: &str| skills.iter().any(|it| it.elite && same(&it.name, name));
-        let elites = mates.filter(|it| is_elite(&it.name));
-        let elites: Vec<_> = elites.map(|it| it.name.to_lowercase()).collect();
-        match row(only, level, places, &elites) {
+        let mates = mates.map(|it| it.name.as_str());
+        if only.is_some() && mates.clone().any(|it| DURING_WINDS_OF_CHANGE.contains(&it)) {
+            continue;
+        }
+        let elites = mates.filter(|it| is_elite(it));
+        let elites: Vec<_> = elites.map(str::to_lowercase).collect();
+        match row(only, (level, &foe.levels), places, &elites) {
             Row::Never => {}
             Row::Always => {
                 always.insert(name);
@@ -169,7 +186,10 @@ fn by_carving(always: &BTreeSet<String>, builds: &BTreeMap<String, BTreeSet<Stri
     }
 }
 
-fn row(only: Option<&str>, level: u8, places: &[String], elites: &[String]) -> Row {
+/// The level of a foe in hard mode, and those that its kind has in normal and in hard mode.
+type Levels<'a> = (u8, &'a [(u8, Option<u8>)]);
+
+fn row(only: Option<&str>, level: Levels, places: &[String], elites: &[String]) -> Row {
     let mut row = Row::Always;
     let mut parts = Vec::new();
     for part in only.iter().flat_map(|it| it.split(';')) {
@@ -217,8 +237,9 @@ fn is_build(words: &str, elites: &[String]) -> bool {
         || elites.iter().any(is_named)
 }
 
-/// If the words are only about levels and hard mode: whether they fit, and whether there is a level among them.
-fn by_level(words: &str, level: u8) -> Option<(bool, bool)> {
+/// If the words are only about levels and hard mode: whether they fit, and whether there is a level among them. The wiki mostly
+/// has the level of normal mode there: Afflicted of level 14 are of level 24 in hard mode.
+fn by_level(words: &str, (level, all): Levels) -> Option<(bool, bool)> {
     let mut levels = Vec::new();
     let mut and_above = false;
     for word in words.split(|it: char| !it.is_alphanumeric()) {
@@ -229,7 +250,17 @@ fn by_level(words: &str, level: u8) -> Option<(bool, bool)> {
             _ => return None,
         }
     }
-    let fits = |it: &u8| *it == level || and_above && *it < level;
+    let is_said_for_hard_mode = words.contains("hard");
+    let fits = |it: &u8| {
+        let same = all.iter().filter(|(normal, _)| normal == it);
+        let mut known = same.filter_map(|(_, hard)| *hard).peekable();
+        let is_same = if is_said_for_hard_mode || known.peek().is_none() {
+            *it == level
+        } else {
+            known.any(|hard| hard == level)
+        };
+        is_same || and_above && *it < level
+    };
     Some((
         levels.is_empty() || levels.iter().any(fits),
         !levels.is_empty(),
@@ -256,7 +287,7 @@ mod tests {
 
     #[test]
     fn a_skill_can_be_for_some_levels_and_places_alone() {
-        let fits = |only, level| row(only, level, &["Nightfall".into()], &[]);
+        let fits = |only, level| row(only, (level, &[]), &["Nightfall".into()], &[]);
         for only in ["hard mode", "elite; hard mode", "Nightfall; hard mode"] {
             assert_eq!(fits(Some(only), 24), Row::Always, "{only}");
         }
@@ -272,6 +303,26 @@ mod tests {
             "normal mode, level 15",
         ] {
             assert_eq!(fits(Some(only), 15), Row::Never, "{only}");
+        }
+    }
+
+    /// https://wiki.guildwars.com/wiki/Afflicted_Ranger: of level 24 in hard mode are those that have level 14 in normal mode, and
+    /// of level 26 those that have 20 or 24.
+    #[test]
+    fn afflicted_have_the_skills_of_their_level_and_none_of_winds_of_change() {
+        for number in 0..4 {
+            let has = |level| chosen("Afflicted Ranger", level, &["kindle arrows"], number).has;
+            assert!(!has(24).contains("marauder's shot") && has(24).contains("throw dirt"));
+            assert!(has(26).contains("marauder's shot"));
+            for level in [24, 26] {
+                assert!(has(level).contains("afflicted soul explosion"));
+                assert!(!has(level).contains("plague spring"));
+            }
+            assert!(
+                !chosen("Afflicted Mesmer", 26, &[], number)
+                    .has
+                    .contains("chaotic soul explosion")
+            );
         }
     }
 

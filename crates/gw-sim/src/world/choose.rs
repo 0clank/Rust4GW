@@ -75,6 +75,12 @@ const HURT_MINIONS: f32 = 0.75;
 /// How often a hero that has little energy gets some before it helps anybody. With an ally in need and 40 to 80% of its energy the
 /// next skill of a healer was Spirit Siphon in 45 to 48% of the cases in recordings of eight maps.
 const ENERGY_FIRST: f32 = 0.47;
+/// A hero notices up to so much later that a skill has ended. Of 1,913 recorded
+/// interrupts of heroes 76% stopped a skill, 11% came too late and 13% began right after the skill. The wiki says that they are never
+/// late, but also that several can try to interrupt the same skill. With this it is 72%, and without it was 87 to 89%.
+const SEES_LATE: Duration = ms(100);
+/// It does not try to interrupt what would have ended this long before.
+const MISJUDGES: Duration = ms(350);
 /// The part of the energy below which it uses skills that only give energy.
 const LITTLE_ENERGY: f32 = 0.8;
 /// Heroes do not use Spirit Siphon for less. https://wiki.guildwars.com/wiki/Spirit_Siphon
@@ -538,9 +544,12 @@ impl World {
                 wishes.push((urgency, slot, self.units[target].id()));
             }
         }
-        // Those that are as urgent as each other come in no fixed order
-        let first = wishes.iter().map(|(urgency, ..)| *urgency).min()?;
-        wishes.retain(|(urgency, ..)| *urgency == first);
+        // Those that are as urgent as each other come in no fixed order. To foes nothing is more urgent than the rest: recorded
+        // ritualists and monks took any skill that was ready, and Ancestors' Rage four times as often as if they healed first
+        if !self.units[index].is_foe() {
+            let first = wishes.iter().map(|(urgency, ..)| *urgency).min()?;
+            wishes.retain(|(urgency, ..)| *urgency == first);
+        }
         let unit = &self.units[index];
         let often = |&(_, slot, target): &(u8, usize, AgentId)| {
             let skill = &unit.skills[slot].skill;
@@ -654,9 +663,15 @@ impl World {
         };
         let is_for_all = own.is_foe() && skill.deeds.iter().any(leaves);
         if !is_for_all && skill.deeds.iter().any(interrupts) {
-            let target = self.whom_to_interrupt(index, skill, aim)?;
+            // Heroes go by what they saw a moment ago
+            let late = match own.is_party() {
+                true => SEES_LATE.mul_f32(self.dice.roll()),
+                false => Duration::ZERO,
+            };
+            let target = self.whom_to_interrupt(index, skill, aim, late)?;
             // It sees what begins while it is busy with something else too, and then is quicker
-            let Some(cast) = self.units[target].cast else {
+            let seen = self.units[target].last_cast.filter(|_| own.is_party());
+            let Some(cast) = self.units[target].cast.or(seen.map(|(cast, _)| cast)) else {
                 return (self.dice.roll() < 0.5).then_some((1, target));
             };
             let within = cast.done_at.saturating_sub(cast.begun_at);
@@ -755,12 +770,11 @@ impl World {
         if does(|does| matches!(does, Does::Raise(_) | Does::RaiseAll(_))) {
             return self.corpse_for(index).map(|_| (3, index));
         }
-        // Everything else only in a fight, except for what is always kept up
-        let Some(aim) = aim else {
-            return self.has_to_renew(index, skill).then_some((4, index));
-        };
+        // Heroes also heal their minions and get energy between fights. In recordings of four maps they did so 107 times with Blood of
+        // the Master and 135 times with Spirit Siphon while no foe was near
+        let may = aim.is_some() || own.is_party();
         let heals_all = does(|does| matches!(does, Does::HealUndead(_)));
-        if heals_all || does(|does| matches!(does, Does::HealMinions(_))) {
+        if may && (heals_all || does(|does| matches!(does, Does::HealMinions(_)))) {
             let minions = self.undead_beside(index).into_iter();
             let minions = minions
                 .map(|it| &self.units[it])
@@ -769,6 +783,31 @@ impl World {
             let usual = health.iter().sum::<f32>() / health.len().max(1) as f32;
             return (!health.is_empty() && usual < HURT_MINIONS).then_some((5, index));
         }
+        let mut deeds = skill.deeds.iter();
+        let only_energy = deeds.all(|deed| {
+            deed.to == To::Own && matches!(deed.what, Does::GainEnergy(_) | Does::DrainSpirit(_))
+        });
+        let drains = skill.deeds.iter().find_map(|deed| match deed.what {
+            Does::DrainSpirit(percent) => Some(percent as f32 / 100.0),
+            _ => None,
+        });
+        if let Some(part) = drains.filter(|_| may) {
+            let spirit = self.spirit_to_drain(index)?;
+            if self.units[spirit].energy * part < LEAST_DRAINED {
+                return None;
+            }
+        }
+        if may && only_energy && !skill.deeds.is_empty() {
+            let part = own.energy / own.max_energy.max(1) as f32;
+            let target = if skill.aim == Aim::Foe { aim? } else { index };
+            let is_first = own.is_party() && self.dice.roll() < ENERGY_FIRST;
+            let urgency = if is_first { 1 } else { 5 };
+            return (part < LITTLE_ENERGY).then_some((urgency, target));
+        }
+        // Everything else only in a fight, except for what is always kept up
+        let Some(aim) = aim else {
+            return self.has_to_renew(index, skill).then_some((4, index));
+        };
         if does(|does| matches!(does, Does::CallSpirits)) {
             let far = self.units.iter().any(|unit| {
                 unit.spirit.as_ref().is_some_and(|it| it.master == me)
@@ -801,27 +840,6 @@ impl World {
                 is_mine && unit.is_up() && !has_it(unit)
             });
             return some.then_some((5, index));
-        }
-        let mut deeds = skill.deeds.iter();
-        let only_energy = deeds.all(|deed| {
-            deed.to == To::Own && matches!(deed.what, Does::GainEnergy(_) | Does::DrainSpirit(_))
-        });
-        let drains = skill.deeds.iter().find_map(|deed| match deed.what {
-            Does::DrainSpirit(percent) => Some(percent as f32 / 100.0),
-            _ => None,
-        });
-        if let Some(part) = drains {
-            let spirit = self.spirit_to_drain(index)?;
-            if self.units[spirit].energy * part < LEAST_DRAINED {
-                return None;
-            }
-        }
-        if only_energy && !skill.deeds.is_empty() {
-            let part = own.energy / own.max_energy.max(1) as f32;
-            let target = if skill.aim == Aim::Foe { aim } else { index };
-            let is_first = own.is_party() && self.dice.roll() < ENERGY_FIRST;
-            let urgency = if is_first { 1 } else { 5 };
-            return (part < LITTLE_ENERGY).then_some((urgency, target));
         }
         // What only heals oneself waits until there is something to heal
         let heals_self = !skill.deeds.is_empty()
@@ -1171,6 +1189,7 @@ impl World {
         index: usize,
         skill: &SimSkill,
         aim: Option<usize>,
+        late: Duration,
     ) -> Option<usize> {
         // Not that of Power Return, which the target gets
         let gives_energy =
@@ -1185,7 +1204,16 @@ impl World {
             .iter()
             .any(|deed| matches!(deed.what, Does::Interrupt { only_spells: true }));
         self.units.iter().position(|unit| {
-            let Some(cast) = unit.cast.filter(|cast| cast.done_at > stops_at) else {
+            let cast = if own.is_party() {
+                let seen = unit.last_cast.filter(|(cast, at)| {
+                    let is_seen = *at + late >= now && cast.begun_at + late <= now;
+                    is_seen && cast.done_at + MISJUDGES > stops_at
+                });
+                seen.map(|(cast, _)| cast)
+            } else {
+                unit.cast.filter(|cast| cast.done_at > stops_at)
+            };
+            let Some(cast) = cast else {
                 return false;
             };
             let kind = unit.skills.get(cast.slot).map(|slot| slot.skill.kind);

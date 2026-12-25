@@ -148,6 +148,9 @@ pub(super) struct By {
     pub holder: Option<usize>,
 }
 
+/// A minion does nothing for this time after it was raised, and up to so much longer. Recorded on four maps.
+const RISES: (Duration, Duration) = (ms(2_000), ms(400));
+
 /// Of any level, against all but physical damage. Worked out from eight spells of foes in recordings of four maps, each of which did the same
 /// damage to each spirit of level 14 and 15.
 const ARMOR_OF_SPIRITS: i32 = 100;
@@ -629,7 +632,11 @@ impl World {
     pub(super) fn is_hidden(&self, from: usize, to: usize) -> bool {
         let (from, to) = (&self.units[from], &self.units[to]);
         let ground = self.here().and_then(|map| map.ground.as_ref());
-        from.distance_to(to) > range::NEARBY
+        // The heights of stairs, bridges and platforms are not known, only that of the land below them. Of 658 recorded attacks from or
+        // to such a place that would have been hidden 50% hit, of the others 60%, and only 14% where a hill is really in the way
+        let on_land = from.agent.plane == 0 && to.agent.plane == 0;
+        on_land
+            && from.distance_to(to) > range::NEARBY
             && ground.is_some_and(|it| !it.is_clear(from.agent.position, to.agent.position))
     }
 
@@ -1091,7 +1098,7 @@ impl World {
         if points >= self.units[target].health && self.survives(target) {
             return;
         }
-        self.log_hurt(target, by, points);
+        self.log_hurt(target, by, points, matches!(way, Way::Damage(Some(_))));
         let (now, id) = (self.now, self.units[by].id());
         let unit = &mut self.units[target];
         let told = Told::Hit {
@@ -1381,7 +1388,7 @@ impl World {
         }
     }
 
-    fn log_hurt(&mut self, target: usize, by: usize, points: f32) {
+    fn log_hurt(&mut self, target: usize, by: usize, points: f32, by_armor: bool) {
         self.note_damage(target, by, points);
         let unit = &self.units[target];
         let who = super::who(unit);
@@ -1391,6 +1398,7 @@ impl World {
             by: self.units[by].id(),
             points: points.min(unit.health.max(0.0)),
             dealt: points,
+            by_armor,
         };
         self.happened(what);
     }
@@ -3861,6 +3869,10 @@ impl World {
         };
         let id = self.new_id();
         let mut unit = Unit::minion(id, at, side, state, minion, health);
+        if !minion.is_pet {
+            let (least, more) = RISES;
+            unit.free_at = self.now + least + more.mul_f32(self.dice.roll());
+        }
         if let Some(fighter) = &mut unit.fighter {
             fighter.lent_armor += armor;
         }

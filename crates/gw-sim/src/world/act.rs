@@ -65,8 +65,6 @@ const STAYS_NEAR: f32 = 120.0;
 /// of eight maps 8 to 10% of those at 200 to 900 from a standing player went nearer within a second, and 31% of those beyond. With
 /// these numbers they are as far from the player as there, 72 to 443 in 80% of the time.
 const GOES_BACK: [(f32, f32); 2] = [(160.0, 0.15), (900.0, 0.4)];
-/// So close they come then.
-const IS_BACK: f32 = 130.0;
 /// Where heroes stand, ahead of the player and left of it, turned to where it last walked. They had places in a grid like this in
 /// recordings of five maps with three and five heroes. The wiki says nothing about it. The last two are made up.
 const PLACES: [(f32, f32); 7] = [
@@ -96,7 +94,34 @@ const MINION_FOLLOWS: f32 = 200.0;
 /// to 1.6 s in the middle, and less than 0.6 to 0.8 s in 10%, whenever in the attack the foe died.
 const MINION_LOOKS_AROUND: (Duration, Duration) = (ms(600), ms(2_300));
 
+/// Minions walk in legs of this length and then look again where their master is. Recorded were 1.41 s on four maps.
+const LEG: Duration = ms(1_410);
+/// The part of these legs after which they stand for a moment, and how long: at least, and so much more at most.
+const RESTS: (f32, Duration, Duration) = (0.67, ms(100), ms(200));
+/// Heroes look this often where the player is. So they are about 600 behind after 8 seconds of walking, as recorded.
+const FOLLOWS_AGAIN: Duration = ms(900);
+
 impl World {
+    /// Those who follow somebody do not see all the time where to go.
+    fn look_where_to_go(&mut self, index: usize) {
+        let is_minion = self.units[index].minion.is_some();
+        let every = if is_minion { LEG } else { FOLLOWS_AGAIN };
+        let turn = self.now.as_millis() / every.as_millis();
+        if self.units[index].led.is_some_and(|(last, _)| last == turn) {
+            return;
+        }
+        let place = if is_minion {
+            let (part, least, more) = RESTS;
+            if self.dice.roll() < part {
+                self.units[index].rests_until = self.now + least + more.mul_f32(self.dice.roll());
+            }
+            self.units[index].agent.position
+        } else {
+            self.beside_player(index)
+        };
+        self.units[index].led = Some((turn, place));
+    }
+
     /// Heroes and foes decide what to do next.
     pub(super) fn think(&mut self) {
         self.wake_foes();
@@ -107,7 +132,11 @@ impl World {
             if !unit.is_up() {
                 continue;
             }
-            match unit.role {
+            if index > 0 && (unit.minion.is_some() || matches!(unit.role, Role::Hero { .. })) {
+                self.look_where_to_go(index);
+            }
+            let unit = &self.units[index];
+            match self.units[index].role {
                 // A skill being used is not broken off
                 Role::Hero { flag } if unit.cast.is_none() => {
                     self.drop_ashes(index);
@@ -138,7 +167,7 @@ impl World {
                     }
                 }
                 Role::Summoned { .. } => self.summoned_decision(index),
-                _ if unit.minion.is_some() => self.minion_decision(index),
+                _ if self.units[index].minion.is_some() => self.minion_decision(index),
                 _ => {}
             }
             self.recover(index);
@@ -163,6 +192,9 @@ impl World {
     /// also next to rivals, just one was hurt, and that one much closer.
     fn wake_foes(&mut self) {
         for unit in &mut self.units {
+            if let Some(cast) = unit.cast {
+                unit.last_cast = Some((cast, self.now));
+            }
             let now = self.now;
             let due: Vec<_> = unit.told.extract_if(.., |it| it.at <= now).collect();
             for told in due {
@@ -517,7 +549,9 @@ impl World {
         let away = hero.distance_to(player);
         let chance = GOES_BACK.iter().rev().find(|(from, _)| away > *from);
         // The way can end further away, as at a wall
-        let still_walks = hero.comes_back && away > IS_BACK && hero.agent.velocity != (0.0, 0.0);
+        let place = self.place_of_hero(index);
+        let is_back = hero.agent.position.distance_to(place) <= IN_PLACE;
+        let still_walks = hero.comes_back && !is_back && hero.agent.velocity != (0.0, 0.0);
         let part = THINK.as_secs_f32();
         let begins =
             !hero.comes_back && chance.is_some_and(|(_, chance)| self.dice.roll() < chance * part);
@@ -592,8 +626,14 @@ impl World {
         }
     }
 
-    /// Where a hero stands when it has nothing to do: beside, in front of or behind the player.
+    /// Where a hero goes when it has nothing to do.
     fn place_of_hero(&self, index: usize) -> Position {
+        let seen = self.units[index].led.map(|(_, place)| place);
+        seen.unwrap_or_else(|| self.beside_player(index))
+    }
+
+    /// Where a hero stands: beside, in front of or behind the player.
+    fn beside_player(&self, index: usize) -> Position {
         let player = &self.units[0].agent;
         let number = index.saturating_sub(1);
         let (ahead, left) = PLACES[number % PLACES.len()];
@@ -641,7 +681,11 @@ impl World {
         }
         let away = self.units[index].distance_to(&self.units[target]);
         if away > range && self.units[index].walks_on.is_none() {
-            let time = WALKS_ON.mul_f32(self.dice.roll()).as_secs_f32();
+            let most = match self.units[index].minion {
+                Some(_) => LEG,
+                None => WALKS_ON,
+            };
+            let time = most.mul_f32(self.dice.roll()).as_secs_f32();
             self.units[index].walks_on = Some(time * self.units[index].speed_now());
         }
         match self.units[index].walks_on {
@@ -1102,7 +1146,7 @@ impl World {
         if left <= within {
             return true;
         }
-        if unit.stands_still() && !unit.flees() {
+        if unit.stands_still() && !unit.flees() || unit.rests_until > self.now {
             return false;
         }
         if index > 0 && self.walk_around(index, to) {

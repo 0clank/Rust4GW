@@ -332,7 +332,7 @@ fn foes_attack_between_their_skills_but_not_always() {
         );
     let player = mage([]).health(100_000);
     let sim = Scenario::new(field().foe(foe)).player(player).start();
-    wait(&sim, 1_000_000);
+    wait(&sim, 4_000_000);
     let log = sim.log();
     let uses: Vec<Duration> = log
         .iter()
@@ -415,18 +415,18 @@ fn heroes_notice_a_skill_after_a_moment_and_sometimes_too_late() {
     assert!((0.69..0.87).contains(&long), "{long}");
 }
 
-/// "Their interrupts are never late": https://wiki.guildwars.com/wiki/Hero_behavior
+/// The wiki says that their interrupts are never late: https://wiki.guildwars.com/wiki/Hero_behavior. In recordings 11% are.
 #[test]
-fn heroes_only_interrupt_a_skill_if_they_are_in_time() {
+fn heroes_rarely_interrupt_too_late_and_do_not_try_what_takes_too_long() {
     let stop = Deed::new(Does::Interrupt { only_spells: false }, To::Target);
     // Whether the hero used its interrupt, and whether the foe got its spell through
-    let ends = |takes: u64, seed: u64| {
+    let ends = |takes: u64, spell_takes: u64, seed: u64| {
         let interrupt = SimSkill::new(2, Effect::Nothing)
             .range(1_000.0)
             .activation(ms(takes))
             .recharge(LONG)
             .does(SkillKind::Spell, Aim::Foe, [stop.clone()]);
-        let foe = caster(spell(1, fire(1)).activation(ms(8_000)).recharge(LONG));
+        let foe = caster(spell(1, fire(1)).activation(ms(spell_takes)).recharge(LONG));
         let sim = Scenario::new(field().foe(foe))
             .player(mage([]))
             .hero(HeroId(1), mage([interrupt]))
@@ -439,10 +439,14 @@ fn heroes_only_interrupt_a_skill_if_they_are_in_time() {
         };
         (used(2), used(1))
     };
-    let in_time: Vec<_> = (0..10).map(|seed| ends(3_000, seed)).collect();
-    assert!(in_time.contains(&(true, false)), "{in_time:?}");
-    assert!(!in_time.contains(&(true, true)), "{in_time:?}");
-    assert!((0..10).all(|seed| ends(9_000, seed) == (false, true)));
+    let count = |takes, spell_takes, how| {
+        let all = (0..40).filter(|&seed| ends(takes, spell_takes, seed) == how);
+        all.count()
+    };
+    let late = count(250, 1_500, (true, true));
+    assert!((1..=12).contains(&late), "{late} of 40");
+    assert!(count(250, 1_500, (true, false)) > late);
+    assert_eq!(count(9_000, 8_000, (false, true)), 40);
 }
 
 /// In three recordings heroes used Cry of Frustration 154 times, and 2 of them were on an attack skill.
@@ -805,7 +809,7 @@ fn healing_around_the_target_reaches_allies_that_are_near() {
             world.set_health(foe.id, *health);
         }
     });
-    wait(&sim, 5_000);
+    wait(&sim, 10_000);
     let healths: Vec<f32> = sim.world(|world| world.foes().iter().map(|it| it.health).collect());
     let gained: Vec<i32> = healths
         .iter()
@@ -1007,6 +1011,23 @@ fn a_foe_shoots_in_vain_at_somebody_behind_a_wall() {
     assert_eq!(hurt(&sim, Who::Party), [0.0; 0]);
 }
 
+/// The height of a bridge or platform is not known. Recorded attacks from one hit as often as others, whatever hill lies below.
+#[test]
+fn hills_do_not_stop_who_stands_on_a_platform() {
+    let hits = |plane| {
+        let bow = Fighter::new(20).weapon((40, 40), DamageKind::Physical, ms(1_750));
+        let foe = Foe::at(900.0, 0.0).reach(1_000.0).notices(1_200.0);
+        let map = Map::explorable(MapId(1), Position::new(50.0, 100.0))
+            .ground(land(300.0, None))
+            .foe(foe.fighter(bow).plane(plane));
+        let sim = Scenario::new(map).player(mage([]).health(10_000)).start();
+        wait(&sim, 20_000);
+        hurt(&sim, Who::Party).len()
+    };
+    assert_eq!(hits(0), 0);
+    assert!(hits(1) >= 4);
+}
+
 #[test]
 fn walls_stop_the_attacks_of_spirits_too() {
     let hits = |wall| {
@@ -1164,6 +1185,87 @@ fn a_minion_sometimes_turns_to_another_foe_while_its_own_still_lives() {
     let part = turns as f32 / attacks.len() as f32;
     assert!(attacks.len() > 10, "{} attacks", attacks.len());
     assert!((0.05..0.45).contains(&part), "{part} of them");
+}
+
+/// Recorded on four maps: 2.0 to 2.4 s after it was raised. Another foe stands right next to it.
+#[test]
+fn a_minion_does_nothing_right_after_it_was_raised() {
+    let near = target(Fighter::new(20).speed(0.0)).notices(0.0);
+    let sim = necromancer(minion(), [near.clone(), near]);
+    kill(&sim, 0..1);
+    use_skill(&sim, 1);
+    wait(&sim, 1_500);
+    let own = minions(&sim)[0].id;
+    wait(&sim, 10_000);
+    let log = sim.log();
+    let at =
+        |wanted: &dyn Fn(&Happened) -> bool| log.iter().find(|it| wanted(&it.what)).unwrap().at;
+    let raised = at(&|it| matches!(it, Happened::SkillUsed { .. }));
+    let attacks = at(&|it| matches!(it, Happened::Attacks { by, .. } if *by == own));
+    let waits = attacks - raised;
+    assert!(waits >= ms(2_000) && waits < ms(3_500), "{waits:?}");
+}
+
+/// In recordings of four maps they did that 107 times while no foe was near.
+#[test]
+fn heroes_heal_minions_between_fights_too() {
+    let raise = Deed::new(Does::Raise(minion()), To::Own);
+    let raise = SimSkill::new(1, Effect::Nothing).does(SkillKind::Spell, Aim::Own, [raise]);
+    let heal = Deed::new(Does::HealUndead(10), To::Own);
+    let heal = SimSkill::new(2, Effect::Nothing).does(SkillKind::Spell, Aim::Own, [heal]);
+    let asleep = Foe::at(4_500.0, 0.0).notices(0.0);
+    let sim = Scenario::new(
+        field()
+            .foe(target(Fighter::new(20)).notices(0.0))
+            .foe(asleep),
+    )
+    .player(mage([raise.recharge(LONG)]))
+    .hero(HeroId(1), mage([heal.recharge(ms(2_000))]))
+    .start();
+    kill(&sim, 0..1);
+    use_skill(&sim, 1);
+    let heals = || {
+        let log = sim.log().into_iter();
+        log.filter(|it| matches!(it.what, Happened::SkillUsed { skill, .. } if skill.0 == 2))
+            .count()
+    };
+    wait(&sim, 3_000);
+    assert_eq!(heals(), 0);
+    // It loses more health each second
+    wait(&sim, 20_000);
+    assert!(heals() > 0);
+}
+
+/// Recorded ritualists and monks took any skill that was ready, also with somebody of their group hurt.
+#[test]
+fn foes_do_not_heal_before_all_else() {
+    let heals_first = (0..200).filter(|&seed| {
+        let heal = SimSkill::new(1, Effect::Nothing)
+            .range(1_000.0)
+            .recharge(LONG);
+        let heal = heal.does(
+            SkillKind::Spell,
+            Aim::Ally,
+            [Deed::new(Does::Heal(50), To::Target)],
+        );
+        let hurt_one = Foe::at(900.0, 0.0).health(1_000).in_group(1);
+        let healer = Foe::at(950.0, 0.0).in_group(1).reach(1_000.0);
+        let healer = healer.fighter(unarmed().energy(50)).skill(heal);
+        let map = field()
+            .foe(hurt_one.reach(10.0).fighter(unarmed().speed(0.0)))
+            .foe(healer.skill(spell(2, fire(2)).recharge(LONG)));
+        let sim = Scenario::new(map).player(mage([])).seed(seed).start();
+        sim.world(|world| world.set_health(world.foes()[0].id, 0.3));
+        wait(&sim, 20_000);
+        let mut log = sim.log().into_iter();
+        let first = log.find_map(|it| match it.what {
+            Happened::SkillUsed { skill, .. } => Some(skill.0),
+            _ => None,
+        });
+        first == Some(1)
+    });
+    let part = heals_first.count() as f32 / 200.0;
+    assert!((0.38..0.62).contains(&part), "{part}");
 }
 
 /// It takes 0.6 to 2.3 s before it attacks the next one, whenever the last one died.
