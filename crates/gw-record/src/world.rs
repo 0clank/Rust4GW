@@ -197,6 +197,8 @@ pub struct MapSeen {
     pub name: Option<String>,
     /// Written by hand and never changed by the program: what other sources say.
     pub known: Vec<KnownPlace>,
+    /// Written by hand: which part of it was seen, if no recording shows everything yet.
+    pub only_part: Option<String>,
     pub groups: Vec<Group>,
     pub visits: Vec<Visit>,
     /// Foes that are in no group, because they were only seen running or fighting.

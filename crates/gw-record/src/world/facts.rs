@@ -212,6 +212,9 @@ fn show_in_short(out: &mut String, map: &MapSeen, is_mode: impl Fn(bool) -> bool
     if map.visits.is_empty() {
         out.push_str(", not recorded yet");
     }
+    if let Some(part) = &map.only_part {
+        let _ = write!(out, ". ONLY PARTLY SEEN: {part}");
+    }
     out.push('\n');
 }
 

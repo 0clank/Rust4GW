@@ -79,6 +79,31 @@ impl Held {
         let id = u32::from_str_radix(id, 16).ok()?;
         skills::attribute_name(AttributeId(id))
     }
+
+    /// As in the table `damage_type`. An upgrade comes after the weapon's own, and counts. Creatures without a weapon have an item
+    /// too, which only tells this. `None` for what is not used to attack.
+    // Utils-Items_Modstructs.au3 has the mods "FIERY", "ICY", "SHOCKING" and "EBON". The other numbers are from recordings, where hammers have
+    // 0, bows 1, axes 2, and wands that need attributes of mesmers, necromancers and monks 6, 7 and 8
+    pub fn damage_type(&self) -> Option<&'static str> {
+        let mut starts = (0..self.mods.len()).step_by(8).rev();
+        let id = starts.find_map(|start| {
+            let one = self.mods.get(start..start + 8)?;
+            one.strip_suffix("B824")
+        })?;
+        Some(match u32::from_str_radix(id, 16).ok()? {
+            0 => "blunt",
+            1 => "piercing",
+            2 => "slashing",
+            3 => "cold",
+            4 => "lightning",
+            5 => "fire",
+            6 => "chaos",
+            7 => "dark",
+            8 => "holy",
+            11 => "earth",
+            _ => return None,
+        })
+    }
 }
 
 pub(super) fn read(db: &Connection, stats: i64) -> Sql<Holdings> {
@@ -131,8 +156,8 @@ fn number_of(db: &Connection, item: &Held) -> Sql<i64> {
     if let Some(id) = one(db, sql, values)? {
         return Ok(id);
     }
-    let sql = "INSERT INTO seen_item (model, item_type, kind, least_damage, most_damage, armor, requirement, attribute, mods) \
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+    let sql = "INSERT INTO seen_item (model, item_type, kind, least_damage, most_damage, armor, requirement, attribute, \
+               mods, damage_type) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
     let values = (
         item.model,
         item.item_type,
@@ -143,6 +168,7 @@ fn number_of(db: &Connection, item: &Held) -> Sql<i64> {
         item.requirement,
         item.attribute(),
         &item.mods,
+        item.damage_type(),
     );
     let id = put(db, sql, values)?;
     for upgrade in &item.upgrades {

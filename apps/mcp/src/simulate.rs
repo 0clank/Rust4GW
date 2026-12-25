@@ -979,13 +979,9 @@ impl<'a> Loader<'a> {
         let profession = profession.or(known.as_ref().and_then(|it| it.profession.clone()));
         let profession = profession.as_deref().and_then(profession_of);
         let is_boss = kind.as_ref().is_some_and(|it| it.boss);
-        let all = match &known {
-            Some(foe) => world::skills_of_foe(self.home, foe.id)?,
-            None => Vec::new(),
-        };
-        let main = main_attribute(profession, &all);
         let number = (at.x as i64 * 31 + at.y as i64).unsigned_abs() as usize;
-        let weapon = weapons::of_foe(&stats, own, profession, main, number, &self.weapons);
+        let items = weapons::items_of_foe(&stats, own, number);
+        let weapon = weapons::of_foe(&stats, own, profession, items, number, &self.weapons);
         let strength = self.strengths.get(&(model, level)).copied().unwrap_or(100);
         let weapon = weapon.ok_or("the database has no wands")?;
         let mut weapon = weapon.in_hard_mode().stronger(strength);
@@ -1054,7 +1050,9 @@ impl<'a> Loader<'a> {
         fighter = weapon.of_fighter(fighter, weapon.attribute.as_deref().map(of_weapon));
         fighter = bonuses::of_fighter(fighter, rank);
         let seen = world::armor(self.home, known.as_ref().map(|it| it.id), model)?;
-        fighter = armor_of_foe(fighter, (level, is_boss), profession, known.as_ref(), seen);
+        let shield = weapons::shield_of_foe(items, rank);
+        let level_of = (level, is_boss);
+        fighter = armor_of_foe(fighter, level_of, profession, known.as_ref(), seen, shield);
         if let Some(creature) = known.as_ref().and_then(|it| it.creature.as_deref()) {
             fighter = fighter.creature(creature);
         }
@@ -1452,20 +1450,6 @@ fn explodes_at_death(foe: &world::KnownKind) -> bool {
         || foe.skills.iter().any(|it| it.name == SOUL_EXPLOSION)
 }
 
-/// The one that most of these skills have, of those of the profession.
-fn main_attribute(profession: Option<Profession>, skills: &[Skill]) -> Option<&str> {
-    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
-    for of in skills.iter().filter_map(|it| it.attribute.as_deref()) {
-        if bonuses::can_have(profession, None, of) {
-            *counts.entry(of).or_default() += 1;
-        }
-    }
-    counts
-        .into_iter()
-        .max_by_key(|(_, it)| *it)
-        .map(|(of, _)| of)
-}
-
 fn is_seldom(build: &SeenBuild, skill: &u32) -> bool {
     let used = build.used.get(skill).copied().unwrap_or(0);
     f64::from(used) * SELDOM < build.fight_seconds
@@ -1550,7 +1534,8 @@ const ARMOR_OF_SHIELD: i32 = 16;
 /// has nothing about it.
 const MORE_ARMOR_OF_BOSSES: i32 = 12;
 
-/// From the wiki if it has it, or else what a foe of its level and profession has.
+/// From the wiki if it has it, or else what a foe of its level and profession has. `shield` is the armor of the one that it holds,
+/// which counts if the armor was not recorded, and the wiki does not have it in its number yet.
 ///
 /// The wiki has the armor of normal mode, where the same foe can have 20 levels less. What Channeled Strike did to 47 kinds of
 /// foes in recordings comes before it: 100 for a Crimson Skull Raider at level 22, with 49 against lightning at level 3 in the wiki.
@@ -1560,6 +1545,7 @@ fn armor_of_foe(
     profession: Option<Profession>,
     known: Option<&KnownKind>,
     seen: SeenArmor,
+    shield: i32,
 ) -> Fighter {
     // Tables profession and armor_against of world.db
     let is_fighter = matches!(profession, Some(Profession::Warrior | Profession::Paragon));
@@ -1591,17 +1577,18 @@ fn armor_of_foe(
     let points = |(name, kind): (&str, DamageKind)| {
         let Some(armor) = given else {
             let of_boss = if is_boss { MORE_ARMOR_OF_BOSSES } else { 0 };
-            return of_levels(level) + more + more_against(kind) + of_boss;
+            return of_levels(level) + more + more_against(kind) + of_boss + shield;
         };
         let own = armor.get(name).or(armor.get("all"));
         let own = own.copied().unwrap_or(of_levels(normal) + more);
         // A fighter with a shield gets a better one with its levels
         let usual = of_levels(normal) + more + more_against(kind);
-        let has_shield = is_fighter && normal < MOST_LEVELS_OF_ARMOR && own > usual + 3;
-        if has_shield && level >= MOST_LEVELS_OF_ARMOR {
+        let has_shield = is_fighter && own > usual + 3;
+        if has_shield && normal < MOST_LEVELS_OF_ARMOR && level >= MOST_LEVELS_OF_ARMOR {
             return of_levels(level) + more + more_against(kind) + ARMOR_OF_SHIELD;
         }
-        own + of_levels(level) - of_levels(normal)
+        let shield = if has_shield { 0 } else { shield };
+        own + of_levels(level) - of_levels(normal) + shield
     };
     let other = seen.lightning.map_or(0, |seen| {
         seen - points(("lightning", DamageKind::Lightning))
@@ -1754,6 +1741,7 @@ mod tests {
                 Some(profession),
                 known,
                 seen,
+                0,
             ))
         };
         let unseen = SeenArmor::default();
@@ -1761,7 +1749,7 @@ mod tests {
         // Nothing is known about it
         assert_eq!(of(28, Profession::Warrior, None, unseen), [100, 80]);
         assert_eq!(of(24, Profession::Ranger, None, unseen), [70, 100]);
-        let boss = armor_of_foe(Fighter::new(28), (28, true), None, None, unseen);
+        let boss = armor_of_foe(Fighter::new(28), (28, true), None, None, unseen, 0);
         assert_eq!(armor(boss), [72, 72]);
         // Its page has 70 and 100 for level 20, and not for level 14, which it has first
         let ranger = named("Afflicted Ranger", (14, Some(24))).unwrap();
@@ -1774,12 +1762,32 @@ mod tests {
         // 59 at level 10 is 9 more than a warrior has without a shield, and in hard mode a shield has 16
         let naga = named("Naga Warrior", (10, Some(24))).unwrap();
         assert_eq!(of(24, Profession::Warrior, Some(&naga), unseen), [116, 96]);
+        // So a recorded shield counts only for one without that, and not if its armor was recorded
+        let with_shield = |level: u8, profession, known, seen| {
+            let fighter = Fighter::new(level.into());
+            let level = (level, false);
+            armor(armor_of_foe(
+                fighter,
+                level,
+                Some(profession),
+                known,
+                seen,
+                16,
+            ))
+        };
+        let warrior = Profession::Warrior;
+        assert_eq!(with_shield(24, warrior, Some(&naga), unseen), [116, 96]);
+        assert_eq!(with_shield(28, warrior, None, unseen), [116, 96]);
         // The wiki has 30 at level 10. In recordings it was 72 in hard mode, and what counts against one kind counts against all
         let seen = SeenArmor {
             lightning: Some(72),
             ..unseen
         };
         assert_eq!(of(24, Profession::Elementalist, None, seen), [72, 72]);
+        assert_eq!(
+            with_shield(24, Profession::Elementalist, None, seen),
+            [72, 72]
+        );
     }
 
     #[test]

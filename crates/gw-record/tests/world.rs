@@ -1691,7 +1691,7 @@ fn heights_are_kept_when_an_older_file_has_none() {
     write(400, "");
     home.add(1, ARRIVED);
     let db = rusqlite::Connection::open(home.0.join("world/world.db")).unwrap();
-    db.execute_batch("DROP VIEW foe_item; DROP TABLE seen_holding_item; DROP TABLE seen_holding; DROP TABLE seen_item_upgrade; DROP TABLE seen_item; DROP VIEW foe_equipment; DROP TABLE weapon_code; DROP TABLE weapon_drop; DROP TABLE weapon_drop_rarity; DROP TABLE npc_prey; DROP TABLE foe_reach; DROP TABLE foe_weapon; DROP VIEW npc_quest; DROP VIEW wiki_quest_class; DROP VIEW npc_is; DROP VIEW wiki_npc_is; DROP TABLE npc_kind_word; DROP TABLE npc_kind; DROP TABLE npc_way; ALTER TABLE npc DROP COLUMN patrol_speed; DROP TABLE wiki_main_quest; DROP TABLE wiki_quest_reward; DROP TABLE wiki_quest_step; DROP TABLE wiki_quest_next; DROP TABLE wiki_quest_requirement; DROP TABLE wiki_quest; DROP TABLE wiki_npc_skill; DROP TABLE wiki_npc_rank; DROP TABLE ally_must_live; ALTER TABLE npc DROP COLUMN goes_along; DROP TABLE running_foe; DROP TABLE seen_armor; DROP TABLE foe_armor_level; DROP VIEW ground_effect_missing; DROP TABLE ground_effect_area; DROP TABLE ground_effect_place; DROP TABLE ground_effect_does; DROP TABLE ground_effect; DROP TABLE shrine; DROP TABLE foe_rival; DROP TABLE foe_habit; DROP VIEW npc_of_wiki; DROP VIEW location_key; DROP TABLE wiki_npc_quest; DROP TABLE wiki_npc_ware_cost; DROP TABLE wiki_npc_ware; DROP TABLE wiki_npc_location; DROP TABLE wiki_npc_service; DROP TABLE wiki_npc; DROP TABLE seen_build_skill; DROP TABLE seen_build_rank; DROP TABLE seen_build_value; DROP TABLE seen_build; DROP TABLE seen_party_speed; DROP TABLE seen_party_effect; DROP TABLE seen_spirit; DROP TABLE party_visit; DROP TABLE foe_rank; DROP TABLE consumable_effect; DROP TABLE consumable; DELETE FROM measure WHERE name IN ('energy', 'from_player'); DELETE FROM rule WHERE name IN ('move_speed', 'fastest_move_percent'); DROP TABLE foe_guess; ALTER TABLE seen_foe DROP COLUMN is_guess; DROP VIEW late_foe; ALTER TABLE spawn DROP COLUMN wave; ALTER TABLE spawn DROP COLUMN player_x; ALTER TABLE spawn DROP COLUMN player_y; DROP VIEW animal_on_map; DROP TABLE seen_animal; DROP TABLE animal_visit; DROP TABLE area_animal; DROP TABLE animal; DROP TABLE ground_height; DROP TABLE door; DROP VIEW ware_exactly; DROP TABLE dye; ALTER TABLE upgrade DROP COLUMN digits; DROP TABLE boss_spawn_when; DROP TABLE boss_spawn_point; DROP TABLE boss_spawn; DROP TABLE boss; CREATE TABLE boss_place (id INTEGER); PRAGMA user_version = 2")
+    db.execute_batch("DROP TABLE partly_seen; DROP VIEW foe_item; DROP TABLE seen_holding_item; DROP TABLE seen_holding; DROP TABLE seen_item_upgrade; DROP TABLE seen_item; DROP VIEW foe_equipment; DROP TABLE weapon_code; DROP TABLE weapon_drop; DROP TABLE weapon_drop_rarity; DROP TABLE npc_prey; DROP TABLE foe_reach; DROP TABLE foe_weapon; DROP VIEW npc_quest; DROP VIEW wiki_quest_class; DROP VIEW npc_is; DROP VIEW wiki_npc_is; DROP TABLE npc_kind_word; DROP TABLE npc_kind; DROP TABLE npc_way; ALTER TABLE npc DROP COLUMN patrol_speed; DROP TABLE wiki_main_quest; DROP TABLE wiki_quest_reward; DROP TABLE wiki_quest_step; DROP TABLE wiki_quest_next; DROP TABLE wiki_quest_requirement; DROP TABLE wiki_quest; DROP TABLE wiki_npc_skill; DROP TABLE wiki_npc_rank; DROP TABLE ally_must_live; ALTER TABLE npc DROP COLUMN goes_along; DROP TABLE running_foe; DROP TABLE seen_armor; DROP TABLE foe_armor_level; DROP VIEW ground_effect_missing; DROP TABLE ground_effect_area; DROP TABLE ground_effect_place; DROP TABLE ground_effect_does; DROP TABLE ground_effect; DROP TABLE shrine; DROP TABLE foe_rival; DROP TABLE foe_habit; DROP VIEW npc_of_wiki; DROP VIEW location_key; DROP TABLE wiki_npc_quest; DROP TABLE wiki_npc_ware_cost; DROP TABLE wiki_npc_ware; DROP TABLE wiki_npc_location; DROP TABLE wiki_npc_service; DROP TABLE wiki_npc; DROP TABLE seen_build_skill; DROP TABLE seen_build_rank; DROP TABLE seen_build_value; DROP TABLE seen_build; DROP TABLE seen_party_speed; DROP TABLE seen_party_effect; DROP TABLE seen_spirit; DROP TABLE party_visit; DROP TABLE foe_rank; DROP TABLE consumable_effect; DROP TABLE consumable; DELETE FROM measure WHERE name IN ('energy', 'from_player'); DELETE FROM rule WHERE name IN ('move_speed', 'fastest_move_percent'); DROP TABLE foe_guess; ALTER TABLE seen_foe DROP COLUMN is_guess; DROP VIEW late_foe; ALTER TABLE spawn DROP COLUMN wave; ALTER TABLE spawn DROP COLUMN player_x; ALTER TABLE spawn DROP COLUMN player_y; DROP VIEW animal_on_map; DROP TABLE seen_animal; DROP TABLE animal_visit; DROP TABLE area_animal; DROP TABLE animal; DROP TABLE ground_height; DROP TABLE door; DROP VIEW ware_exactly; DROP TABLE dye; ALTER TABLE upgrade DROP COLUMN digits; DROP TABLE boss_spawn_when; DROP TABLE boss_spawn_point; DROP TABLE boss_spawn; DROP TABLE boss; CREATE TABLE boss_place (id INTEGER); PRAGMA user_version = 2")
         .unwrap();
     drop(db);
 
@@ -2196,4 +2196,65 @@ fn what_foes_hold_is_counted_for_each_kind() {
     let shown =
         home.sql("SELECT kind, times, looked_at, requirement FROM foe_item WHERE model = 50");
     assert!(shown.contains("focus") && shown.contains('9'), "{shown}");
+}
+
+/// One guard was seen fighting with its icy wand, and one that nobody looked at with a wand of fire. The creature has an item that only
+/// tells its kind of damage, which is chaos.
+#[test]
+fn the_equipment_of_a_kind_tells_what_is_recorded_and_what_is_an_estimate() {
+    let home = Home::new("equipment").with_our_database();
+    let stand = |agent, model| foe(0, agent, model, r#""x":1000,"y":0"#);
+    let fights = |agent, code| {
+        format!(
+            "{{\"t\":20,\"is\":\"stats\",\"agent\":{agent},\"max_health\":700,\"max_energy\":0,\"attack_time\":1.75,\"attack_factor\":1.0,\"weapon\":{code},\"health_regeneration\":0.0,\"energy_regeneration\":0.0,\"overcast\":1.0}}\n"
+        )
+    };
+    let holds = |agent, items: &str| {
+        format!("{{\"t\":10,\"is\":\"foe_holds\",\"agent\":{agent},\"items\":[{items}]}}\n")
+    };
+    let wand = r#"{"model":588,"kind":22,"sets":0,"damage":[11,21],"needs":10,"upgrades":["MOD_ICY"],"mods":"0A2298270003B8240B15A8A7"}"#;
+    let focus =
+        r#"{"model":576,"kind":12,"sets":0,"needs":10,"upgrades":[],"mods":"0A229827060CC867"}"#;
+    let own =
+        r#"{"model":8308,"kind":28,"sets":0,"upgrades":[],"mods":"000118260006B824121C88A4"}"#;
+    let lines = ARRIVED.to_owned()
+        + &stand(5, 50)
+        + &stand(6, 50)
+        + &stand(7, 60)
+        + &holds(5, &format!("{wand},{focus}"))
+        + &holds(7, own)
+        + &fights(5, 9)
+        + &fights(6, 13)
+        + &fights(7, 512);
+    home.add(1, &lines);
+    let shown = home.sql(
+        "SELECT model, weapon, damage_type, most_damage, damage_source, other_hand FROM foe_equipment ORDER BY model, damage_type",
+    );
+    let rows: Vec<Vec<_>> = shown.lines().map(|it| it.split('\t').collect()).collect();
+    let estimate = "estimate: the best weapon of this kind";
+    assert_eq!(rows[1], ["50", "wand", "cold", "21", "recorded", "focus 1"]);
+    assert_eq!(rows[2], ["50", "wand", "fire", "22", estimate, "focus 1"]);
+    assert_eq!(rows[3], ["60", "", "chaos", "", "", ""]);
+    assert_eq!(rows.len(), 4);
+}
+
+/// The import does not know that a run ended early, so somebody has to write it down.
+#[test]
+fn facts_tell_that_a_map_was_only_partly_seen() {
+    let home = Home::new("partly");
+    home.add(1, ARRIVED);
+    let tells = || {
+        let question = Question {
+            map: Some("Wajjun".to_owned()),
+            ..Question::default()
+        };
+        world::facts(&home.0, &question).unwrap()
+    };
+    assert!(!tells().contains("PARTLY"));
+    home.change("INSERT INTO partly_seen VALUES (239, 'only the north', 'the run ended early')");
+    assert!(
+        tells().contains("ONLY PARTLY SEEN: only the north"),
+        "{}",
+        tells()
+    );
 }
