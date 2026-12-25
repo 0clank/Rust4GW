@@ -1213,7 +1213,8 @@ fn minions_of_foes_have_no_place_but_numbers() {
     assert_eq!(standing, [3946, 5000]);
 }
 
-/// From the vanquish of Minister Cho's Estate: the game told this one as a foe.
+/// From the vanquish of Minister Cho's Estate: the game told this one as a foe. In Drazach Thicket it did so 31 times with those of
+/// Lacerate, which have another name than the skill.
 #[test]
 fn a_spirit_that_the_game_shows_as_a_foe_is_none() {
     let home = Home::new("spirit-as-foe");
@@ -1226,6 +1227,8 @@ fn a_spirit_that_the_game_shows_as_a_foe_is_none() {
         + r#"{"t":1500,"is":"casts","agent":8,"skill":981,"name":"Recuperation"}
 "# + &foe(2000, 9, 4271, r#""x":1100,"y":0"#)
         + &name(9, "Spirit of Recuperation")
+        + &foe(2000, 11, 4283, r#""x":1100,"y":0"#)
+        + &name(11, "Spirit of Laceration")
         + &foe(2000, 10, 5000, r#""x":1200,"y":0"#)
         + &name(10, "Spirit of the Woods");
     home.add(1, &lines);
