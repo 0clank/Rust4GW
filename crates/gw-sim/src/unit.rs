@@ -114,6 +114,8 @@ pub(crate) struct Unit {
     /// Which skill of whom has hit it at a place that is damaged again and again, and when.
     pub area_hits: Vec<(SkillId, AgentId, Duration)>,
     pub flight: Option<Flight>,
+    /// A hero that goes back to the player and does nothing else until it is there.
+    pub comes_back: bool,
     pub staying: Vec<Staying>,
     pub struck: Vec<Struck>,
     pub spirit: Option<SpiritState>,
@@ -328,6 +330,7 @@ impl Unit {
             at_war: 0,
             area_hits: Vec::new(),
             flight: None,
+            comes_back: false,
             staying: Vec::new(),
             struck: Vec::new(),
             spirit: None,

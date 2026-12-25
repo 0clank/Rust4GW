@@ -3,9 +3,9 @@
 
 use std::time::Duration;
 
-use gw_core::{AgentId, Position, SkillId};
+use gw_core::{AgentId, Position, SkillId, range};
 
-use super::World;
+use super::{THINK, World};
 use crate::fight::{Deed, Does, To, When};
 use crate::ms;
 use crate::unit::{Doing, Unit};
@@ -25,6 +25,13 @@ const BEHIND_EDGE: (f32, f32) = (50.0, 250.0);
 const LONGEST: Duration = ms(3_000);
 /// Double Dragon, Glimmering Mark and Wastrel's Demise do damage every second, and nobody runs from them.
 const NOBODY_FLEES: [SkillId; 3] = [SkillId(1091), SkillId(227), SkillId(1335)];
+/// A hero that does nothing or only attacks steps back from a foe this close to it, and goes so far. The wiki only tells about
+/// heroes that avoid combat, which do it "as needed": https://wiki.guildwars.com/wiki/Hero. In recordings of three maps those that
+/// guard the player went 280 to 300 in a second, whatever the foe was, and began with these chances for each second: seldom once it
+/// touched them, often before, and hardly ever when it was further away.
+const STEPS_BACK: f32 = 300.0;
+const TOUCHES: (f32, f32) = (100.0, 0.1);
+const COMES_CLOSE: (f32, f32) = (250.0, 1.0);
 /// Where they look for a way out, from straight away from the middle.
 const WAYS: [f32; 8] = [0.0, 45.0, -45.0, 90.0, -90.0, 135.0, -135.0, 180.0];
 
@@ -165,6 +172,38 @@ impl World {
         if unit.is_foe() {
             unit.stop();
         }
+    }
+
+    /// A hero goes away from a foe that has come close to it.
+    pub(super) fn steps_back(&mut self, index: usize) {
+        let own = &self.units[index];
+        if !own.is_hero() || own.fighter.is_none() || own.reach <= range::NEARBY || own.flees() {
+            return;
+        }
+        let foes = self
+            .units
+            .iter()
+            .filter(|it| it.is_awake_foe() && it.fights(own));
+        let nearest = foes
+            .map(|it| (it.distance_to(own), it.agent.position))
+            .min_by(|a, b| a.0.total_cmp(&b.0));
+        let Some((away, from)) = nearest else {
+            return;
+        };
+        let Some((_, chance)) = [TOUCHES, COMES_CLOSE].into_iter().find(|it| away <= it.0) else {
+            return;
+        };
+        if self.dice.roll() >= chance * THINK.as_secs_f32() {
+            return;
+        }
+        let unit = &mut self.units[index];
+        let at = unit.agent.position;
+        let way = (at.y - from.y).atan2(at.x - from.x);
+        unit.flight = Some(Flight {
+            to: at.towards(way, STEPS_BACK),
+            until: self.now + Duration::from_secs_f32(STEPS_BACK / unit.speed_now().max(1.0)),
+            is_over: false,
+        });
     }
 
     /// Where it is still running to.

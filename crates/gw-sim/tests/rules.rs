@@ -371,3 +371,55 @@ fn a_spirit_takes_the_place_of_the_same_one_of_an_ally_near_it() {
     });
     assert_eq!(left, 1);
 }
+
+/// How far the hero is from the player and from the foe, 5 times a second.
+fn distances_of_hero(sim: &Sim, times: usize) -> Vec<(f32, f32)> {
+    let session = Session::new(sim, Control::new(), 1, |_| {});
+    let mut distances = Vec::new();
+    for _ in 0..times {
+        wait(sim, 200);
+        let agents = session.agents().unwrap();
+        let player = sim.world(|world| world.player().unwrap().id);
+        let is_hero = |it: &&Agent| it.allegiance == Allegiance::Team && it.id != player;
+        let hero = agents.iter().find(is_hero).unwrap().position;
+        let (player, foe) =
+            sim.world(|world| (world.player().unwrap().position, world.foes()[0].position));
+        distances.push((hero.distance_to(player), hero.distance_to(foe)));
+    }
+    distances
+}
+
+/// In recordings those who shoot or cast went 280 to 300 away from a foe that came close.
+#[test]
+fn heroes_who_shoot_step_back_from_a_close_foe_and_others_do_not() {
+    let furthest = |reach: f32| {
+        let foe = Foe::at(180.0, 0.0).health(100_000).notices(5_000.0);
+        let sim = Scenario::new(field([foe.fighter(unarmed().speed(0.0))]))
+            .player(player([]))
+            .hero(HeroId(1), player([]).reach(reach))
+            .start();
+        let distances = distances_of_hero(&sim, 100).into_iter().skip(10);
+        distances.map(|it| it.1).fold(0.0, f32::max)
+    };
+    assert!(furthest(1_000.0) > 300.0, "{}", furthest(1_000.0));
+    assert!(furthest(100.0) < 200.0, "{}", furthest(100.0));
+}
+
+/// In recordings they hardly used skills when they were further from the player, but came back.
+#[test]
+fn heroes_far_from_the_player_come_back_even_if_they_have_a_skill_to_use() {
+    let foe = Foe::at(500.0, 0.0).health(100_000).notices(5_000.0);
+    let foe = foe.fighter(unarmed().speed(0.0));
+    let spell = at_foe(1, Does::Damage(1, None))
+        .range(2_000.0)
+        .recharge(ms(0));
+    let sim = Scenario::new(field([foe]))
+        .player(player([]))
+        .hero(HeroId(1), player([spell]))
+        .start();
+    wait(&sim, 3_000);
+    sim.world(|world| world.put_player(Position::new(-450.0, 0.0)));
+    let distances = distances_of_hero(&sim, 50);
+    assert!(distances[0].0 > 500.0, "{distances:?}");
+    assert!(distances.iter().any(|it| it.0 < 200.0), "{distances:?}");
+}
