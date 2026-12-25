@@ -756,6 +756,12 @@ impl Unit {
         self.fell_at.is_none()
     }
 
+    /// Whether it is about to hit with a skill.
+    pub fn uses_attack_skill(&self) -> bool {
+        let used = self.cast.and_then(|cast| self.skills.get(cast.slot));
+        used.is_some_and(|it| it.skill.kind == SkillKind::Attack)
+    }
+
     pub fn is_awake_foe(&self) -> bool {
         self.is_up() && matches!(self.role, Role::Foe { awake: true, .. })
     }

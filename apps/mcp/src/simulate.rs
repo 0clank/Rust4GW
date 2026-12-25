@@ -105,8 +105,18 @@ const WANDERS: f32 = 800.0;
 const WAYS: u32 = 8;
 /// The usual speed of foes on patrol in the database.
 const PATROL_SPEED: f32 = 130.0;
-/// Rank of a title, such as Sunspear. Unknown, so it is the one with which recorded hits of Vampirism fit.
+/// Rank of a title of the player, if it is not written down. In recordings, Sunspear is this.
 const RANK_OF_TITLE: u32 = 5;
+/// In all recordings Summon Spirits gave the 87 health of this rank.
+const RANK_OF_ALLEGIANCE: u32 = 4;
+
+/// The rank of the title that a skill goes by.
+fn rank_of_title(name: &str) -> u32 {
+    match name {
+        "Allegiance rank" => RANK_OF_ALLEGIANCE,
+        _ => RANK_OF_TITLE,
+    }
+}
 /// In hard mode. Measured: the time between two attacks is mostly multiplied with 0.67, and foes used Pain, Wanderlust, Water
 /// Attunement and Vapor Blade again after about 0.67 of the time that the wiki says.
 const ATTACKS_FASTER_IN_HARD_MODE: u32 = 50;
@@ -719,7 +729,7 @@ impl<'a> Loader<'a> {
             };
             let rank = |name: &str| {
                 if name.ends_with(" rank") {
-                    RANK_OF_TITLE
+                    rank_of_title(name)
                 } else {
                     0
                 }
@@ -787,7 +797,7 @@ impl<'a> Loader<'a> {
             id
         };
         let rank = |name: &str| match name.ends_with(" rank") {
-            true => RANK_OF_TITLE,
+            true => rank_of_title(name),
             false => 0,
         };
         let skill = self.skill(id, range::exact::ADJACENT, &Arc::default(), &rank);
@@ -1319,7 +1329,7 @@ impl<'a> Loader<'a> {
         let rank = |name: &str| match build.ranks.get(name) {
             Some(rank) => *rank,
             None if name == effects::HALF_THE_LEVEL => 10,
-            None if name.ends_with(" rank") => RANK_OF_TITLE,
+            None if name.ends_with(" rank") => rank_of_title(name),
             None => 0,
         };
         let (casts, recharges): (f32, f32) = (part("faster_casting"), part("faster_recharge"));

@@ -1793,6 +1793,7 @@ impl World {
             Against::Casting => unit.cast.is_some(),
             Against::Attacking => {
                 matches!(unit.doing, Doing::Attack(_)) && unit.next_hit > self.now
+                    || unit.uses_attack_skill()
             }
             Against::Moving => unit.is_moving(),
             Against::NearCorpse(range) => self
@@ -2809,7 +2810,10 @@ impl World {
                 let now = self.now;
                 for slot in self.slots_of(target, *which, by, done) {
                     let slot = &mut self.units[target].skills[slot];
-                    slot.ready_at = slot.ready_at.max(now) + *time;
+                    slot.ready_at = match which.is_disabled_longer() {
+                        true => slot.ready_at.max(now) + *time,
+                        false => slot.ready_at.max(now + *time),
+                    };
                 }
             }
             Does::Recharge(which, percent) => {
@@ -4308,7 +4312,7 @@ impl Unit {
             While::Suffering => self.staying.iter().any(|it| it.stay.condition.is_some()),
             While::Has(kind) => has(kind) > 0,
             While::Without(kind) => has(kind) == 0,
-            While::Attacking => matches!(self.doing, Doing::Attack(_)),
+            While::Attacking => matches!(self.doing, Doing::Attack(_)) || self.uses_attack_skill(),
             While::UsingSkill => self.cast.is_some(),
             While::Moving => self.is_moving(),
             While::Standing => !self.is_moving(),
