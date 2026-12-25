@@ -9,6 +9,7 @@ mod gear;
 mod minions;
 mod more_effects;
 mod pets;
+mod rare_effects;
 mod words;
 
 use std::collections::{BTreeMap, BTreeSet};

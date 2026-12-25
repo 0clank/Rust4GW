@@ -33,29 +33,29 @@ impl Reader<'_> {
             .or_else(|| self.renews(&name, effect))
     }
 
-    fn does_now(&mut self, what: Does, to: To) -> &mut Deed {
+    pub fn does_now(&mut self, what: Does, to: To) -> &mut Deed {
         self.deeds.push(Deed::new(what, to));
         let last = self.deeds.len() - 1;
         &mut self.deeds[last]
     }
 
-    fn does_now_if(&mut self, what: Does, to: To, only_if: OnlyIf) {
+    pub fn does_now_if(&mut self, what: Does, to: To, only_if: OnlyIf) {
         self.deeds.push(Deed::new(what, to).only_if(only_if));
     }
 
     /// `holder` gets something that does this each time.
-    fn does_when(&mut self, holder: To, lasts: Duration, when: When, deed: Deed) {
+    pub fn does_when(&mut self, holder: To, lasts: Duration, when: When, deed: Deed) {
         let stay = self.stay(holder, lasts);
         *stay = stay.clone().on(when, deed);
     }
 
-    fn gives_to(&mut self, holder: To, lasts: Duration, gives: Gives) {
+    pub fn gives_to(&mut self, holder: To, lasts: Duration, gives: Gives) {
         let stay = self.stay(holder, lasts);
         *stay = stay.clone().gives(gives);
     }
 
     /// How long the enchantment, hex or stance itself stays.
-    fn own_time(&self) -> Duration {
+    pub fn own_time(&self) -> Duration {
         let mut lasting = self.skill.does.iter().filter(|it| it.what != "condition");
         lasting
             .find_map(|it| self.lasts(it))
@@ -420,9 +420,16 @@ impl Reader<'_> {
                 }
             }
             ("Balthazar's Pendulum", "knock_down") => {
-                let deed = Deed::new(self.more_does(effect)?, To::Target);
+                let lies = Does::KnockDown(Duration::from_secs(2));
                 let lasts = self.own_time();
-                self.does_when(To::Target, lasts, When::KeepsUp, deed);
+                self.does_when(
+                    To::Target,
+                    lasts,
+                    When::KeepsUp,
+                    Deed::new(lies, To::Target),
+                );
+                let stay = self.stay(To::Target, lasts);
+                *stay = stay.clone().counted(1, When::KeepsUp);
             }
             ("Signet of Disenchantment", "cost") => {
                 self.does_now(Does::LoseEnergy(ALL), To::Own);
