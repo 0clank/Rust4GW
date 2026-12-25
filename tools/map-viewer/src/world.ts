@@ -64,6 +64,12 @@ export interface WikiWare {
   costs: { item: string; amount: number }[];
 }
 
+/** Where a party comes back to life after all of it died. */
+export interface Shrine extends Point {
+  /** It stands beside ground that cannot be reached */
+  beyond: boolean;
+}
+
 /** One that nobody owns. `x` and `y` are where it was first seen. It walks around. */
 export interface Animal extends Point {
   name: string | null;
@@ -161,6 +167,8 @@ export interface GameMap {
   groups: Group[];
   notes: Note[];
   bosses: Boss[];
+  /** Only those of Factions and Nightfall are known */
+  shrines: Shrine[];
   animals: Animal[];
   /** Kinds that can be tamed here, with their level. By the wiki, which does not say where they stand */
   tameable: string[];
@@ -178,6 +186,9 @@ export interface MapEntry {
 
 /** The exits of each map by its number, as [x, y]. From GWToolboxpp, see NOTICE.md. */
 const PORTALS: Partial<Record<string, number[][]>> = portals;
+
+/** A shrine stands beside the ground: 87 to 106 away from it on all maps that were recorded. */
+const BESIDE_SHRINE = 200;
 
 type Row = Record<string, SqlValue>;
 
@@ -260,8 +271,10 @@ export class World {
     const groups: Group[] = [];
     const notes: Note[] = [];
     const animals: Animal[] = [];
+    const shrines: Shrine[] = [];
     for (const area of areas) {
       const move = <T extends Point>(at: T): T => ({ ...at, x: at.x + area.east, y: at.y + area.north });
+      shrines.push(...this.shrines(area.landscape).map((at) => ({ ...move(at), beyond: false })));
       for (const { id } of area.maps) {
         const standing = this.npcs(id);
         npcs.push(...standing.map(move));
@@ -276,7 +289,7 @@ export class World {
     }
     return {
       id: null, name, region: null, neighbours: [], pieces: new Map(), links: [], beyond: new Set(), heights: new Map(), exits: [],
-      doors: [], npcs, groups, notes, animals, tameable: [], areas, recorded: false,
+      doors: [], npcs, groups, notes, shrines, animals, tameable: [], areas, recorded: false,
       bosses: this.bosses("p.continent = ?", bosses).filter((boss) => areas.some((area) => isIn(area, boss))),
     };
   }
@@ -355,7 +368,7 @@ export class World {
       id,
     );
     if (!about) throw new Error(`Map ${id} is not in this database.`);
-    const map: Omit<GameMap, "beyond" | "exits"> & { exits: Omit<Exit, "beyond">[] } = {
+    const map: Omit<GameMap, "beyond" | "exits" | "shrines"> & { exits: Omit<Exit, "beyond">[] } = {
       id,
       name: mapName(about),
       region: text(about.region),
@@ -419,7 +432,9 @@ export class World {
     const out = beyond;
     const near = [...map.pieces].filter(([place]) => !out.has(place)).map(([, piece]) => piece);
     const doors = this.doors(id, map.pieces, out);
-    return { ...map, beyond: out, doors, exits: map.exits.map((exit) => ({ ...exit, beyond: out.size > 0 && !isNear(near, exit) })) };
+    const [place] = this.placed ? this.rows("SELECT landscape FROM map_place WHERE map = ?", id) : [];
+    const shrines = (place ? this.shrines(Number(place.landscape)) : []).map((at) => ({ ...at, beyond: out.size > 0 && !isNear(near, at, BESIDE_SHRINE) }));
+    return { ...map, beyond: out, doors, shrines, exits: map.exits.map((exit) => ({ ...exit, beyond: out.size > 0 && !isNear(near, exit) })) };
   }
 
   private doors(map: number, pieces: Map<number, Piece>, beyond: Set<number>): Door[] {
@@ -431,6 +446,13 @@ export class World {
       const at = middle(of.map(([, piece]) => piece));
       return at ? [{ ...at, plane, beyond: of.every(([place]) => beyond.has(place)) }] : [];
     });
+  }
+
+  /** Those of a landscape, with its own X and Y. */
+  private shrines(landscape: number): Point[] {
+    // A database from before there were shrines
+    if (has(this.db, "shrine") === 0) return [];
+    return this.rows("SELECT x, y FROM shrine WHERE landscape = ? ORDER BY x, y", landscape).map(point);
   }
 
   private animals(map: number): Animal[] {

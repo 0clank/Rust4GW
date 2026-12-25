@@ -34,6 +34,7 @@ and the bosses with an elite skill:
 - A dashed line is the patrol of a group, or the part of it that was seen.
 - A hollow foe was not there from the beginning: it only appeared when the player was near. A click shows where the player
   stood then, with a line to the foe.
+- A white cross on blue is a resurrection shrine. Only those of Factions and Nightfall are known, and a few of them may be missing.
 - A paw is an animal that nobody owns, where it was first seen. A click tells whether it can be tamed. Where none is
   recorded, the list on the left names those that the wiki knows on the map.
 - A brown door is ground that a recording had as closed. It can be open at another time.
