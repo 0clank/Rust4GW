@@ -1705,3 +1705,39 @@ fn minions_of_a_dead_foe_fight_the_other_foes() {
     let hits = hurt(&sim, Who::Foe);
     assert!(hits.contains(&10.0), "{hits:?}");
 }
+
+/// https://wiki.guildwars.com/wiki/Devourer_Siege: not on somebody near.
+#[test]
+fn a_foe_keeps_a_skill_that_does_not_work_nearby() {
+    let hits = |x| {
+        let siege = at_foe(9, damage(50)).not_nearer(250.0);
+        let sim = start([caster(siege)], []);
+        sim.world(|world| world.put_player(Position::new(x, 0.0)));
+        wait(&sim, 10_000);
+        hurt(&sim, Who::Party).contains(&50.0)
+    };
+    assert!(hits(300.0));
+    assert!(!hits(800.0));
+}
+
+/// https://wiki.guildwars.com/wiki/Weapons_of_Three_Forges: each ally gets one of them by itself.
+#[test]
+fn one_of_several_things_is_chosen_for_each_alone() {
+    let armor = |points| Stay::new(LONG).gives(Gives::Health(points));
+    let does = Does::LeavesOneOf(vec![armor(1), armor(100)]);
+    let deeds = [
+        Deed::new(does.clone(), To::Own),
+        Deed::new(does, To::AlliesAround(1_000.0)),
+    ];
+    let forges = skill(9, SkillKind::Weapon, Aim::Own, deeds).recharge(LONG);
+    let foe = |x| Foe::at(x, 0.0).health(1_000).reach(1_000.0);
+    let mates = (0..8).map(|it| foe(800.0 + 20.0 * it as f32).fighter(unarmed()));
+    let user = foe(780.0).fighter(unarmed().energy(50)).skill(forges);
+    let sim = start(std::iter::once(user).chain(mates), []);
+    wait_until_begun(&sim, 9);
+    wait(&sim, 1_000);
+    let all = everybody(&sim, Who::Foe);
+    let most: Vec<_> = all.iter().map(|it| it.max_health).collect();
+    assert!(most.contains(&1_001) && most.contains(&1_100), "{most:?}");
+    assert!(!most.contains(&1_000));
+}

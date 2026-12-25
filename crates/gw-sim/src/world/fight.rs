@@ -1464,6 +1464,7 @@ impl World {
                 .any(|it| it.spirit.is_some() && it.is_up() && it.distance_to(unit) <= range),
             Against::NotHexed => !has_kind(SkillKind::Hex),
             Against::Spirit => unit.spirit.is_some(),
+            Against::NoSpirit => unit.spirit.is_none(),
             Against::Minion => unit.minion.as_ref().is_some_and(|it| !it.is_pet),
             Against::DeadPet => unit.lost_pet,
             Against::Hexed => has_kind(SkillKind::Hex),
@@ -2254,6 +2255,12 @@ impl World {
                 let fighter = self.units[target].fighter.as_ref();
                 let infused = fighter.map_or(0, |it| it.infused) as usize;
                 if let Some(stay) = stays.get(infused).or(stays.last()) {
+                    self.leave_on(by, target, stay);
+                }
+            }
+            Does::LeavesOneOf(stays) => {
+                let place = (self.dice.roll() * stays.len() as f32) as usize;
+                if let Some(stay) = stays.get(place.min(stays.len().saturating_sub(1))) {
                     self.leave_on(by, target, stay);
                 }
             }

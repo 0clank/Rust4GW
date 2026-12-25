@@ -23,13 +23,14 @@ const EARSHOT: f32 = range::exact::EARSHOT;
 const SMITING: &str = "Smiting Prayers";
 const ABADDONS_CHOSEN: SkillId = SkillId(1457);
 /// Always in effect, so nobody uses them.
-pub const ALWAYS: [&str; 7] = [
+pub const ALWAYS: [&str; 8] = [
     "Natural Resistance",
     "Gloat",
     "False Death",
     "Plague Spring",
     "Rejuvenating Soul Explosion",
     "Shadowy Soul Explosion",
+    "Skin of Stone",
     "Unbalancing Soul Explosion",
 ];
 
@@ -57,7 +58,8 @@ impl Reader<'_> {
     /// `None` leaves it to the rest, which may know it.
     pub fn of_last(&mut self, effect: &Effect) -> Option<()> {
         let name = self.skill.name.trim_matches('"').to_owned();
-        self.of_changed_skills(effect)
+        self.of_creatures(&name, effect)
+            .or_else(|| self.of_changed_skills(effect))
             .or_else(|| self.last_always(&name, effect))
             .or_else(|| self.last_summoners(&name, effect))
             .or_else(|| self.last_removers(&name, effect))
@@ -99,6 +101,11 @@ impl Reader<'_> {
                 for gives in [Gives::HexesLonger(-50), Gives::ConditionsLonger(-50)] {
                     self.gives_to(To::Own, UNTIL_REMOVED, gives);
                 }
+                return Some(());
+            }
+            // https://wiki.guildwars.com/wiki/Skin_of_Stone: it still loses health in other ways
+            ("Skin of Stone", _) => {
+                self.gives_to(To::Own, UNTIL_REMOVED, Gives::Immune(Immune::Damage));
                 return Some(());
             }
             ("Gloat", _) => {

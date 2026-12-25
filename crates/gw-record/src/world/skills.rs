@@ -207,6 +207,11 @@ pub(super) fn read(db: &Connection, which: &str, values: impl Params) -> Sql<Vec
                 "SELECT game_skill FROM skill_game_id WHERE skill = ? AND sure = ? ORDER BY 1";
             *ids = all(db, sql, (*id, sure), |row| row.get(0))?;
         }
+        // The game says of some that they are not those of players with the same name
+        if skill.list == "monster" && skill.ids.is_empty() && skill.maybe_ids.is_empty() {
+            let sql = "SELECT id FROM game_skill WHERE name = ? || ' (monster skill)'";
+            skill.ids = all(db, sql, [&skill.name], |row| row.get(0))?;
+        }
         let sql = "SELECT needs FROM skill_needs WHERE skill = ? ORDER BY 1";
         skill.needs = all(db, sql, [*id], |row| row.get(0))?;
         let sql = "SELECT name, attribute, rank, value FROM skill_scale JOIN skill_scale_value ON scale = id \

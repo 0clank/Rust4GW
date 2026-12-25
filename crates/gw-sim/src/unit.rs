@@ -398,6 +398,10 @@ impl Unit {
             slots: skills.iter().map(Slot::new).collect(),
         });
         unit.forms = forms.collect();
+        if let Some(first) = unit.forms.first_mut().filter(|_| foe.has_form) {
+            unit.skills = std::mem::take(&mut first.slots);
+            unit.form = Some(0);
+        }
         unit.get_always();
         unit
     }

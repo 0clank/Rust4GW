@@ -540,7 +540,9 @@ pub fn known_foes(home: &Path, name: &str) -> Answer<Vec<KnownKind>> {
 /// The skills with these numbers of the game.
 pub fn skills_by_id(home: &Path, ids: &[u32]) -> Answer<Vec<Skill>> {
     let ids: Vec<_> = ids.iter().map(u32::to_string).collect();
-    let which = "id IN (SELECT skill FROM skill_game_id WHERE instr(?, ',' || game_skill || ','))";
+    let which = "id IN (SELECT skill FROM skill_game_id WHERE instr(?1, ',' || game_skill || ',')) \
+        OR list = 'monster' AND id NOT IN (SELECT skill FROM skill_game_id) AND name || ' (monster skill)' IN \
+        (SELECT name FROM game_skill WHERE instr(?1, ',' || id || ','))";
     skills::read(&db::read(home)?, which, [format!(",{},", ids.join(","))]).said()
 }
 
@@ -571,6 +573,22 @@ pub fn skills_of_foes(home: &Path) -> Answer<Vec<(Skill, u32)>> {
             (skill, foes)
         })
         .collect())
+}
+
+/// The weapon spells of ritualists that are not for PvE alone.
+pub fn weapon_spells(home: &Path) -> Answer<Vec<Skill>> {
+    let which =
+        "type LIKE 'weapon spell%' AND list = 'ritualist' AND pve_only = 0 AND kind IS NULL";
+    skills::read(&db::read(home)?, which, []).said()
+}
+
+/// The names of what a map is part of: areas, regions and campaigns.
+pub fn places_of(home: &Path, map: u32) -> Answer<Vec<String>> {
+    let sql = "SELECT l.name FROM map m JOIN location l ON l.id = m.location WHERE m.id = ?1
+        UNION SELECT r.name FROM map m JOIN area a ON a.location = m.location JOIN region r ON r.id = a.region WHERE m.id = ?1
+        UNION SELECT r.campaign FROM map m JOIN area a ON a.location = m.location JOIN region r ON r.id = a.region
+        WHERE m.id = ?1";
+    db::all(&db::read(home)?, sql, [map], |row| row.get(0)).said()
 }
 
 /// What the wiki says about the foe with this number in the database.

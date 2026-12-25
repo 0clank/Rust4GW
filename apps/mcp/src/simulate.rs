@@ -1,9 +1,11 @@
 //! Plays a vanquish without the game, with everything that the database knows about the map, its foes and the party.
 
 mod bonuses;
+mod builds;
 mod camps;
 mod changed_skills;
 mod coverage;
+mod creature_skills;
 mod effects;
 mod events;
 mod few_effects;
@@ -42,10 +44,21 @@ use gw_sim::{
     World, skills,
 };
 
+use builds::Skills;
 use camps::Camp;
 use gear::{Gear, Wearer};
 
 type Answer<T> = Result<T, String>;
+
+/// Who comes because of a skill, and of which level in hard mode.
+// https://wiki.guildwars.com/wiki/Metamorphosis and https://wiki.guildwars.com/wiki/Flame_Call
+const OTHERS: [(&str, &str, u8); 5] = [
+    (creature_skills::METAMORPHOSIS, "Krait Devouss", 26),
+    (creature_skills::METAMORPHOSIS, "Krait Necross", 26),
+    (creature_skills::METAMORPHOSIS, "Krait Hypnoss", 26),
+    (creature_skills::METAMORPHOSIS, "Krait Arcanoss", 26),
+    (creature_skills::FLAME_CALL, "Charr Hunter Beast", 30),
+];
 
 const BOT: &str = "bots/auto/auto_vanquish.json";
 /// A fight is over when nobody was hit for so long. The numbers of recordings go by the same rule.
@@ -264,6 +277,17 @@ fn follow(world: &mut World, places: Arc<Mutex<Vec<(Duration, Position)>>>) {
     world.after(LOOK, |world| follow(world, places));
 }
 
+/// In small letters, and without what tells it from the skill of players with the same name.
+fn plain_name(skill: u32) -> String {
+    let name = skill_name(SkillId(skill));
+    let name = name.strip_suffix(" (monster skill)").unwrap_or(name);
+    name.to_lowercase()
+}
+
+fn id_of(skill: &Skill) -> Option<u32> {
+    skill.ids.first().or(skill.maybe_ids.first()).copied()
+}
+
 fn skill_name(skill: SkillId) -> &'static str {
     skills::numbers(skill).map_or("?", |numbers| numbers.name)
 }
@@ -446,6 +470,8 @@ struct Bearer {
     /// How far its weapon reaches.
     reach: f32,
     gear: Arc<Gear>,
+    /// For skills that give one of them.
+    weapon_spells: Arc<Vec<(u32, Skill)>>,
 }
 
 impl Bearer {
@@ -453,7 +479,16 @@ impl Bearer {
     fn skill(&self, rank: Ranks) -> Option<(SimSkill, Vec<String>)> {
         let read = |rank: Ranks| {
             let read = effects::read(self.id, &self.skill, rank, self.reach)?;
-            let made = bonuses::of_skill(self.id, read.skill, &self.skill, rank);
+            let made = match self.skill.name.as_str() {
+                creature_skills::THREE_FORGES => creature_skills::with_weapons(
+                    read.skill,
+                    &self.skill,
+                    &self.weapon_spells,
+                    rank,
+                ),
+                _ => read.skill,
+            };
+            let made = bonuses::of_skill(self.id, made, &self.skill, rank);
             Some((made, read.missing))
         };
         let (mut made, missing) = read(rank)?;
@@ -490,6 +525,9 @@ impl Bearer {
 struct Loader<'a> {
     home: &'a Path,
     skills: BTreeMap<u32, Arc<Skill>>,
+    weapon_spells: Arc<Vec<(u32, Skill)>>,
+    /// What the map is part of.
+    places: Vec<String>,
     kinds: BTreeMap<u32, Kind>,
     weapons: weapons::Weapons,
     ranks: BTreeMap<(u32, u8, String), u32>,
@@ -501,9 +539,13 @@ impl<'a> Loader<'a> {
     fn new(home: &'a Path) -> Answer<Self> {
         let kinds = world::kinds(home)?.into_iter().map(|it| (it.model, it));
         let ranks = world::foe_ranks(home)?.into_iter();
+        let spells = world::weapon_spells(home)?.into_iter();
+        let spells = spells.filter_map(|it| Some((id_of(&it)?, it)));
         Ok(Self {
             home,
             skills: BTreeMap::new(),
+            weapon_spells: Arc::new(spells.collect()),
+            places: Vec::new(),
             kinds: kinds.collect(),
             weapons: world::weapons(home)?,
             ranks: ranks
@@ -537,6 +579,7 @@ impl<'a> Loader<'a> {
             skill: skill.clone(),
             reach,
             gear: gear.clone(),
+            weapon_spells: self.weapon_spells.clone(),
         };
         let name = skill.name.clone();
         let (made, missing) = bearer.skill(rank)?;
@@ -593,6 +636,7 @@ impl<'a> Loader<'a> {
             }
         }
         let mut foes = Vec::new();
+        self.places = world::places_of(self.home, id.0)?;
 
         let groups: Vec<_> = seen.groups.iter().filter(|group| group.hard).collect();
         if groups.is_empty() {
@@ -653,6 +697,31 @@ impl<'a> Loader<'a> {
             Some(foe) => world::known_foe(self.home, foe)?,
             None => None,
         };
+        self.creature(map, (model, level), at, kind, known)
+    }
+
+    /// One that comes only because of a skill of another. Mostly nobody has recorded it.
+    fn other(&mut self, map: MapId, name: &str, level: u8, at: Position) -> Answer<Option<Foe>> {
+        let known = world::known_foes(self.home, name)?.into_iter().next();
+        let Some(known) = known else {
+            return Ok(None);
+        };
+        let mut kinds = self.kinds.values();
+        let kind = kinds.find(|kind| kind.foe == Some(known.id)).cloned();
+        let model = kind.as_ref().map(|it| it.model).or(known.model);
+        let model = model.unwrap_or_default();
+        let foe = self.creature(map, (model, level), at, kind, Some(known))?;
+        Ok(Some(foe))
+    }
+
+    fn creature(
+        &mut self,
+        map: MapId,
+        (model, level): (u32, u8),
+        at: Position,
+        kind: Option<Kind>,
+        known: Option<KnownKind>,
+    ) -> Answer<Foe> {
         let stats = kind.iter().flat_map(|kind| &kind.stats);
         let stats: Vec<_> = stats.filter(|it| it.hard).collect();
         let here = |it: &&&Numbers| it.map == map.0 && it.level == level;
@@ -741,8 +810,16 @@ impl<'a> Loader<'a> {
         {
             fighter = effects::explodes(fighter, level);
         }
+        let used = stats.iter().flat_map(|it| it.skills.keys());
+        let mut used: BTreeSet<u32> = used.copied().collect();
+        let mut build = Skills::default();
         if let Some(foe) = &known {
-            fighter = self.always(fighter, foe, level, rank)?;
+            let seen = used.iter().map(|id| plain_name(*id)).collect();
+            let number = (at.x as i64 * 31 + at.y as i64).unsigned_abs() as usize;
+            let all = world::skills_of_foe(self.home, foe.id)?;
+            build = builds::choose(foe, &all, level, &self.places, &seen, number);
+            used.retain(|id| !build.others.contains(&plain_name(*id)));
+            fighter = self.always(fighter, &all, &build.has, rank)?;
         }
 
         let mut foe = Foe::at(at.x, at.y)
@@ -770,55 +847,76 @@ impl<'a> Loader<'a> {
         if let Some(profession) = profession {
             foe = foe.profession(profession);
         }
-        let mut used: BTreeSet<u32> = stats
-            .iter()
-            .flat_map(|it| it.skills.keys())
-            .copied()
-            .collect();
         let died: u32 = stats.iter().map(|it| it.died).sum();
         if let Some(foe) = &known
             && died < WELL_KNOWN
         {
-            used.extend(self.unseen_skills(foe, level, &used)?);
+            used.extend(self.unseen_skills(foe, &build.has, &used)?);
+        }
+        let mut forms = Vec::new();
+        for (is_for, names) in &build.forms {
+            let foe = known.as_ref().ok_or("nothing is known about it")?;
+            let bar = self.unseen_skills(foe, names, &BTreeSet::new())?;
+            // Those of a form are not there in the others
+            used.retain(|id| {
+                !names.contains(&plain_name(*id)) || build.has.contains(&plain_name(*id))
+            });
+            forms.push((*is_for, bar));
         }
         let bar: Vec<u32> = used.into_iter().collect();
-        self.learn(&bar)?;
-        if self.has_pet(&bar) {
+        let all = forms.iter().flat_map(|(_, bar)| bar).chain(&bar);
+        let all: Vec<u32> = all.copied().collect();
+        self.learn(&all)?;
+        if self.has_pet(&all) {
             fighter = fighter.pet(pets::pet(level.into(), rank(pets::BEAST_MASTERY)));
         }
-        for &id in &bar {
+        let mut read = |bar: &[u32]| -> Vec<SimSkill> {
             // Spirits of foes use skills too, such as "Pain (attack)"
-            if !skill_name(SkillId(id)).contains("(attack)")
-                && !self
-                    .skills
-                    .get(&id)
-                    .is_some_and(|it| effects::is_not_used_by_foes(it))
-                && let Some(skill) = self.skill(id, weapon.reach, &Arc::default(), &rank)
-            {
-                foe = foe.skill(skill);
+            let own = bar
+                .iter()
+                .filter(|id| !skill_name(SkillId(**id)).contains("(attack)"));
+            let own = own.filter(|id| {
+                let skill = self.skills.get(id);
+                !skill.is_some_and(|it| effects::is_not_used_by_foes(it))
+            });
+            let own: Vec<u32> = own.copied().collect();
+            let made = own.into_iter();
+            made.filter_map(|id| self.skill(id, weapon.reach, &Arc::default(), &rank))
+                .collect()
+        };
+        for skill in read(&bar) {
+            foe = foe.skill(skill);
+        }
+        for (is_for, form) in forms {
+            foe = foe.form(is_for, read(&form));
+        }
+        if build.in_first_form {
+            foe = foe.in_first_form();
+        }
+        for (caller, name, level) in OTHERS {
+            let comes = all.iter().any(|id| skill_name(SkillId(*id)) == caller);
+            if comes && let Some(other) = self.other(map, name, level, at)? {
+                foe = foe.other(other);
             }
         }
         Ok(foe.fighter(fighter))
     }
 
-    /// The skills that the wiki gives a foe in hard mode and that no recording shows. A foe that was hardly met has them all
+    /// Those of these skills that no recording shows. A foe that was hardly met has them all
     /// the same.
     fn unseen_skills(
         &mut self,
         foe: &KnownKind,
-        level: u8,
+        names: &BTreeSet<String>,
         seen: &BTreeSet<u32>,
     ) -> Answer<Vec<u32>> {
         let mut unseen = Vec::new();
         for skill in world::skills_of_foe(self.home, foe.id)? {
-            let has = foe.skills.iter().any(|it| {
-                it.name.eq_ignore_ascii_case(&skill.name)
-                    && has_in_hard_mode(it.only.as_deref(), level)
-            });
+            let name = skill.name.to_lowercase();
+            let has = names.contains(&name);
             // The game can have several with this name, and another one was seen
-            let mut names = seen.iter().map(|id| skill_name(SkillId(*id)));
-            let was_seen = names.any(|name| name.eq_ignore_ascii_case(&skill.name));
-            let id = skill.ids.first().or(skill.maybe_ids.first()).copied();
+            let was_seen = seen.iter().any(|id| plain_name(*id) == name);
+            let id = id_of(&skill);
             if let Some(id) = id
                 && has
                 && !was_seen
@@ -836,21 +934,17 @@ impl<'a> Loader<'a> {
     fn always(
         &self,
         mut fighter: Fighter,
-        foe: &KnownKind,
-        level: u8,
+        skills: &[Skill],
+        names: &BTreeSet<String>,
         rank: impl Fn(&str) -> u32,
     ) -> Answer<Fighter> {
-        for skill in world::skills_of_foe(self.home, foe.id)? {
-            let has = foe.skills.iter().any(|it| {
-                it.name.eq_ignore_ascii_case(&skill.name)
-                    && has_in_hard_mode(it.only.as_deref(), level)
-            });
-            let id = skill.ids.first().or(skill.maybe_ids.first()).copied();
+        for skill in skills {
+            let has = names.contains(&skill.name.to_lowercase());
             if !has || !last_effects::ALWAYS.contains(&skill.name.as_str()) {
                 continue;
             }
-            if let Some(id) = id
-                && let Some(read) = effects::read(id, &skill, &rank, 0.0)
+            if let Some(id) = id_of(skill)
+                && let Some(read) = effects::read(id, skill, &rank, 0.0)
             {
                 for stay in read.skill.left_on_user() {
                     fighter = fighter.always(SkillId(id), stay.clone());
@@ -1003,7 +1097,10 @@ impl<'a> Loader<'a> {
         // https://wiki.guildwars.com/wiki/Attack_speed: 33% at most, which take a third of the time
         let attacks = sum("faster_attack").max(most("faster_attack")).clamp(0, 33) as u32;
         let attacks = 100 * attacks / (100 - attacks);
+        // https://wiki.guildwars.com/wiki/Infusion: heroes always are. For the player it is taken for granted, because recordings do
+        // not have it
         let fighter = Fighter::new(20)
+            .infused(5)
             .armor(armor_of_character(profession) + weapons::shield(&build.worn, &build.ranks))
             .avoids_criticals(most("immune").clamp(0, 100) as u32)
             .lent_armor(sum("armor"))
@@ -1159,31 +1256,6 @@ fn armor_of_foe(
     fighter
 }
 
-/// Whether a foe of this level always has a skill in hard mode, by the words of the wiki about when it has it.
-/// Skills only for a quest, a campaign or an event are left out.
-fn has_in_hard_mode(only: Option<&str>, level: u8) -> bool {
-    let Some(only) = only else {
-        return true;
-    };
-    let words = only.split(|it: char| !it.is_alphanumeric());
-    let mut levels = Vec::new();
-    for word in words.filter(|word| !word.is_empty()) {
-        match word.parse::<u8>() {
-            Ok(number) => levels.push(number),
-            Err(_) => {
-                let word = word.to_lowercase();
-                let plain = [
-                    "in", "hard", "mode", "elite", "level", "levels", "and", "only",
-                ];
-                if !plain.contains(&word.as_str()) {
-                    return false;
-                }
-            }
-        }
-    }
-    levels.is_empty() || levels.contains(&level)
-}
-
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used)]
@@ -1217,23 +1289,6 @@ mod tests {
     }
 
     #[test]
-    fn a_foe_has_the_skills_of_the_wiki_that_fit_its_level_and_hard_mode() {
-        for only in [None, Some("hard mode"), Some("elite; hard mode")] {
-            assert!(has_in_hard_mode(only, 24), "{only:?}");
-        }
-        let of_levels = Some("levels 25, 28, and 30 only");
-        assert!(has_in_hard_mode(of_levels, 28));
-        assert!(!has_in_hard_mode(of_levels, 24));
-        for only in [
-            "during A Favor Returned",
-            "during hard mode Titan quests",
-            "Nightfall",
-        ] {
-            assert!(!has_in_hard_mode(Some(only), 24), "{only}");
-        }
-    }
-
-    #[test]
     fn a_foe_gets_skills_that_no_recording_shows() {
         let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let mut loader = Loader::new(&home).unwrap();
@@ -1249,10 +1304,11 @@ mod tests {
             "Locust's Fury",
             "Repeating Strike",
         ];
-        let unseen = loader.unseen_skills(&claw, 24, &BTreeSet::new()).unwrap();
+        let own: BTreeSet<_> = all.iter().map(|it| it.to_lowercase()).collect();
+        let unseen = loader.unseen_skills(&claw, &own, &BTreeSet::new()).unwrap();
         assert_eq!(names(unseen.clone()), BTreeSet::from(all));
         let seen = BTreeSet::from([unseen[0]]);
-        let left = loader.unseen_skills(&claw, 24, &seen).unwrap();
+        let left = loader.unseen_skills(&claw, &own, &seen).unwrap();
         assert_eq!(left, unseen[1..]);
     }
 
