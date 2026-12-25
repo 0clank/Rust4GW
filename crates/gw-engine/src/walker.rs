@@ -126,9 +126,9 @@ const NEAR_FOE: [f32; 2] = [600.0, 300.0];
 const WAYS_TO_FOE: u32 = 3;
 /// This close to a waypoint is there.
 const PRECISION: f32 = 150.0;
-/// Longest way to a chest.
+/// Longest way to a chest, for each unit in a straight line.
 // AutoSweep.au3: AUTO_SWEEP_CHEST_WALK
-const CHEST_WALK: f32 = 1.5 * CHEST_RANGE;
+const CHEST_WALK: f32 = 1.5;
 /// An item this close is picked up without going there first.
 // CampaignStory.au3: CampaignStoryLoot
 const ITEM_REACH: f32 = 400.0;
@@ -484,6 +484,13 @@ impl Walker {
                 looked_at = now;
                 watch.check_until()?;
                 let view = watch.look()?;
+                self.remember_foes(&view);
+                // The way to them counts from here and not from where this walk began, which can be far away
+                let here = self
+                    .sees_goals(&view, stops)
+                    .then(|| self.search_from(&me))
+                    .flatten();
+                let search = here.as_ref().unwrap_or(search);
                 if (stops.foes && self.has_foes(&view, Some(search)))
                     || self.is_hunt_due(&view, search, stops)
                 {
@@ -527,6 +534,15 @@ impl Walker {
             }
         }
         Ok(Walked::Arrived)
+    }
+
+    /// Whether there are foes or chests in sight for which the player may leave its way.
+    fn sees_goals(&self, view: &View, stops: Stops) -> bool {
+        let sees_chest = || {
+            let looter = self.looter.as_ref().filter(|looter| looter.chests);
+            looter.is_some_and(|it| view.agents.iter().any(|agent| it.is_new_chest(agent)))
+        };
+        stops.hunted.is_none() && self.sees_prey(view) || stops.chests && sees_chest()
     }
 
     /// When the connection hangs, nobody gets on, although others still have a speed. Then nothing is in the way of the player,
@@ -872,15 +888,17 @@ impl Walker {
         let Some(mut looter) = self.looter.take() else {
             return Ok(None);
         };
+        // Nothing leads back to a chest on ground that counts as seen
+        let range = self.sight().max(CHEST_RANGE);
         let way = |chest: &Agent| {
             let cell = self.cell_near(search, chest)?;
             let length = search.steps_to(cell)? as f32 * self.ground.square_size();
             // The last steps are in a straight line
-            let is_good = length <= CHEST_WALK
+            let is_good = length <= CHEST_WALK * range
                 && !self.leads_past_exit(self.ground.center(cell), chest.position);
             is_good.then_some(length)
         };
-        let chest = looter.find_chest(watch, view, way);
+        let chest = looter.find_chest_within(watch, view, range, way);
         self.looter = Some(looter);
         let chest = chest?;
         Ok(chest.and_then(|chest| {
