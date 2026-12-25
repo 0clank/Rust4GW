@@ -197,6 +197,17 @@ fn an_item_behind_something_is_given_up_and_the_next_one_taken() {
     assert!(play.has_message("left on the ground"));
 }
 
+/// At 288 a second it takes longer than four tries of 3 seconds.
+#[test]
+fn an_item_far_away_is_reached() {
+    let map = field().item(at(4_500.0, 0.0), picks(1));
+    let sim = scenario(map).start();
+    let play = Play::new();
+    assert_eq!(pick_up(&play, &sim), Ok(Ended::Done));
+    assert_eq!(sim.world(|world| world.carried(LOCKPICK)), 1);
+    assert!(!play.has_message("left on the ground"));
+}
+
 #[test]
 fn a_lost_command_is_sent_again() {
     let sim = scenario(field().item(at(300.0, 0.0), picks(1))).start();
