@@ -33,8 +33,9 @@ fn look(world: &mut World, lines: Lines, mut known: BTreeSet<AgentId>) {
         let mut all = String::new();
         for (who, is_awake, agent, health) in world.fighting() {
             if known.insert(agent.id) {
+                let made_with = world.made_with(agent.id).map_or(0, |skill| skill.0);
                 let line = format!(
-                    r#""is":"seen","agent":{},"side":"{who:?}","model":{},"level":{},"profession":"{:?}","max":{}"#,
+                    r#""is":"seen","agent":{},"side":"{who:?}","model":{},"level":{},"profession":"{:?}","max":{},"made_with":{made_with}"#,
                     agent.id.0, agent.model.0, agent.level, agent.primary, agent.max_health
                 );
                 lines.push((now, line));
