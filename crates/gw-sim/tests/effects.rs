@@ -2414,3 +2414,45 @@ fn foes_give_what_burns_around_its_holder_to_one_who_stands_next_to_somebody() {
     let hits = hurt(&sim, Who::Party).len();
     assert!((7..=8).contains(&hits), "the player was hit {hits} times");
 }
+
+/// https://wiki.guildwars.com/wiki/Disable: a disabled skill that already recharges is ready when the longer of the two times is over.
+#[test]
+fn being_disabled_does_not_add_to_the_recharge() {
+    let ready_after = |disabled: u64| {
+        let recharges = at_foe(1, damage(10)).recharge(ms(20_000));
+        let disables = for_self(2, Does::Disable(Which::Spells, ms(disabled)));
+        let sim = start_with(idle(900.0), with_ranks([recharges, disables]));
+        use_skill(&sim, 1);
+        wait(&sim, 2_000);
+        use_skill(&sim, 2);
+        let is_ready = || sim.skillbar(Member::Player).unwrap().slots[0].recharged;
+        (0..60).find(|_| {
+            wait(&sim, 1_000);
+            is_ready()
+        })
+    };
+    // 2 of the 20 seconds are over
+    assert!((17..=19).contains(&ready_after(10_000).unwrap()));
+    assert!((29..=31).contains(&ready_after(30_000).unwrap()));
+}
+
+/// Such as the damage of Spear of Light against attacking foes: a foe also attacks while it uses an attack skill.
+#[test]
+fn an_attack_skill_is_an_attack() {
+    let hits = |kind| {
+        let slow = skill(1, kind, Aim::Foe, [Deed::new(damage(0), To::Target)])
+            .activation(ms(20_000))
+            .recharge(LONG);
+        let harm = Deed::new(damage(50), To::Target).against([Against::Attacking]);
+        let harms = skill(2, SkillKind::Spell, Aim::Foe, [harm]);
+        let sim = start([caster(slow)], [harms]);
+        wait_until_begun(&sim, 1);
+        // A swing from before is over by then
+        wait(&sim, 4_000);
+        use_skill(&sim, 1);
+        wait(&sim, 1_000);
+        hurt(&sim, Who::Foe).len()
+    };
+    assert_eq!(hits(SkillKind::Attack), 1);
+    assert_eq!(hits(SkillKind::Spell), 0);
+}

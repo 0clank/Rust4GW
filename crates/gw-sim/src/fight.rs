@@ -674,6 +674,17 @@ pub enum Which {
     NotNamed(&'static str),
 }
 
+impl Which {
+    /// Whether the time for which these are disabled comes on top of their recharge. For others the longer time counts.
+    // https://wiki.guildwars.com/wiki/Disable: they do not add together, unless it says "additional", as those that interrupt do
+    pub(crate) fn is_disabled_longer(&self) -> bool {
+        matches!(
+            self,
+            Self::This | Self::Interrupted | Self::LikeInterrupted | Self::LastUsed
+        )
+    }
+}
+
 /// The attributes with the elements of elementalists.
 pub(crate) const ELEMENTS: [&str; 4] = ["Air Magic", "Earth Magic", "Fire Magic", "Water Magic"];
 
