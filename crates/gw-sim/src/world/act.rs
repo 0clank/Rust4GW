@@ -691,6 +691,11 @@ impl World {
             && self
                 .find(cast.target)
                 .is_some_and(|target| self.fails_spell(index, target));
+        let has_rules = self.units[index].fighter.is_some();
+        let breaks_chain = has_rules
+            && self
+                .find(cast.target)
+                .is_some_and(|target| self.breaks_chain(index, &used, target));
         let unit = &mut self.units[index];
         // Unless it was told to do something else in the meantime
         if unit.doing == Doing::Use(cast.slot, cast.target) {
@@ -712,7 +717,11 @@ impl World {
         if used.sacrifice > 0 && !(used.spared_by_spirit && self.has_spirit_near(index)) {
             self.sacrifice(index, used.sacrifice);
         }
-        if fails || !self.units[index].is_up() {
+        if breaks_chain && used.kind == SkillKind::Attack {
+            // It costs energy, but does not have to recharge
+            self.units[index].skills[cast.slot].ready_at = now;
+        }
+        if fails || breaks_chain || !self.units[index].is_up() {
             return;
         }
         let target = self.find(cast.target);

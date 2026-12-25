@@ -599,7 +599,10 @@ impl World {
                 unit.can_be_hurt() && unit.is_against(own) && unit.distance_to(to) <= far
             })
         };
-        if self.units[target].distance_to(own) < skill.not_nearer {
+        if self.units[target].distance_to(own) < skill.not_nearer
+            || self.breaks_chain(index, skill, target)
+            || self.spoils_chain(index, skill, target)
+        {
             return true;
         }
         let brings = |deed: &Deed| matches!(deed.what, Does::Duplicate);

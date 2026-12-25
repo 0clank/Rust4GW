@@ -17,6 +17,7 @@ use crate::scenario::{
 };
 use crate::sides::Side;
 use crate::world::bodies::Around;
+use crate::world::chain::Struck;
 use crate::world::flee::Flight;
 use crate::world::morale::Toll;
 
@@ -102,6 +103,7 @@ pub(crate) struct Unit {
     pub area_hits: Vec<(SkillId, AgentId, Duration)>,
     pub flight: Option<Flight>,
     pub staying: Vec<Staying>,
+    pub struck: Vec<Struck>,
     pub spirit: Option<SpiritState>,
     pub minion: Option<MinionState>,
     /// Dead, and its corpse can still be used.
@@ -307,6 +309,7 @@ impl Unit {
             area_hits: Vec::new(),
             flight: None,
             staying: Vec::new(),
+            struck: Vec::new(),
             spirit: None,
             minion: None,
             leaves_corpse: false,

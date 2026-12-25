@@ -1741,3 +1741,86 @@ fn one_of_several_things_is_chosen_for_each_alone() {
     assert!(most.contains(&1_001) && most.contains(&1_100), "{most:?}");
     assert!(!most.contains(&1_000));
 }
+
+/// An attack with daggers that takes so many points.
+fn dagger_attack(id: u32, points: u32, combo: u8, needed: u32) -> SimSkill {
+    let deeds = [Deed::new(Does::StrikeHarder(points), To::Target)];
+    let attack = skill(id, SkillKind::Attack, Aim::Foe, deeds);
+    attack.energy(5).recharge(ms(20_000)).combo(combo, needed)
+}
+
+/// https://wiki.guildwars.com/wiki/Dagger_attack and https://wiki.guildwars.com/wiki/Dual_attack
+#[test]
+fn dagger_attacks_work_only_in_their_order() {
+    let skills = || {
+        vec![
+            dagger_attack(1, 1, 1, 0),
+            dagger_attack(2, 20, 2, 2),
+            dagger_attack(3, 300, 3, 4),
+        ]
+    };
+    let lost = |order: &[u8], waits| {
+        let sim = start([idle(100.0)], skills());
+        for slot in order {
+            use_skill(&sim, *slot);
+            wait(&sim, waits);
+        }
+        let energy = sim.world(|world| world.player().unwrap().energy);
+        let bar = sim.skillbar(Member::Player);
+        let is_ready = bar.unwrap().slots[2].recharged;
+        let hits = hurt(&sim, Who::Foe).into_iter();
+        (
+            hits.filter(|it| *it > 0.0).collect::<Vec<_>>(),
+            energy,
+            is_ready,
+        )
+    };
+    // A dual attack hits twice
+    let (hits, _, is_ready) = lost(&[1, 2, 3], 1_500);
+    assert_eq!(hits, [1.0, 20.0, 300.0, 300.0]);
+    assert!(!is_ready);
+    // It does nothing then, and can be used again at once
+    let (hits, energy, is_ready) = lost(&[1, 3], 1_500);
+    assert_eq!(hits, [1.0]);
+    assert!(is_ready && energy < 0.99, "{energy}");
+    // The first one was too long ago
+    assert_eq!(lost(&[1, 2], 16_000).0, [1.0]);
+}
+
+/// Whoever chooses its skills by itself keeps to the order too, and does not begin anew as long as it can go on.
+#[test]
+fn foes_use_dagger_attacks_in_their_order() {
+    let foe = Foe::at(300.0, 0.0).health(1_000).reach(1_000.0);
+    let foe = foe
+        .fighter(unarmed().energy(50))
+        .skill(dagger_attack(3, 300, 3, 4).recharge(ms(3_000)))
+        .skill(dagger_attack(2, 20, 2, 2).recharge(ms(3_000)))
+        .skill(dagger_attack(1, 1, 1, 0).recharge(ms(0)));
+    let sim = start([foe], []);
+    wait(&sim, 60_000);
+    let log = sim.log().into_iter();
+    let used = log.filter_map(|entry| match entry.what {
+        Happened::SkillBegun { skill, .. } => Some(skill.0),
+        _ => None,
+    });
+    let used: Vec<_> = used.take(3).collect();
+    assert_eq!(used, [1, 2, 3]);
+}
+
+/// https://wiki.guildwars.com/wiki/Falling_Spider
+#[test]
+fn some_attacks_miss_whoever_stands() {
+    let falls = Deed::new(Does::KnockDown(ms(4_000)), To::Target);
+    let falls = skill(1, SkillKind::Spell, Aim::Foe, [falls]);
+    let spider = dagger_attack(2, 20, 2, 0).needs_knock_down();
+    let hits = |order: &[u8]| {
+        let sim = start([idle(100.0)], [falls.clone(), spider.clone()]);
+        for slot in order {
+            use_skill(&sim, *slot);
+            wait(&sim, 1_200);
+        }
+        hurt(&sim, Who::Foe).contains(&20.0)
+    };
+    assert!(hits(&[1, 2]));
+    assert!(!hits(&[2]));
+}
