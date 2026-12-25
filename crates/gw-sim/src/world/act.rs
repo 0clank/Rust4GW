@@ -1120,6 +1120,11 @@ impl World {
             skill: id,
             target,
         });
+        self.happened(Happened::Paid {
+            by,
+            skill: id,
+            energy: cost,
+        });
         // Of 913 recorded failures of spells, 617 came at once. In the others the hex came during the spell
         if self.makes_it_fail(index, cast) {
             self.fail(index, cast);

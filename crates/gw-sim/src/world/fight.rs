@@ -97,6 +97,8 @@ const END_WITH_MAKER: [&str; 10] = [
 ];
 /// No other skill takes so long to recharge.
 const ONLY_BY_MORALE: Duration = Duration::from_secs(3_600);
+/// For what does not come from a skill.
+const NO_SKILL: gw_core::SkillId = gw_core::SkillId(0);
 /// Boss morale. https://wiki.guildwars.com/wiki/Morale_Boost
 const MORALE_OF_BOSS: i32 = 2;
 
@@ -567,7 +569,7 @@ impl World {
                 .any(|it| it == Gives::NoCritical);
         self.units[index].last_critical = is_critical;
         let base = if is_critical {
-            self.gain_energy(index, fighter.critical_energy);
+            self.gain_energy(index, fighter.critical_energy, NO_SKILL);
             // https://wiki.guildwars.com/wiki/Minion: "Critical hits do not cause minions to hit for maximum damage"
             let points = match self.units[index].minion {
                 None if !fighter.criticals_vary => fighter.weapon.1 as f32,
@@ -673,9 +675,9 @@ impl World {
         if steals > 0 && self.units[target].is_up() {
             // https://wiki.guildwars.com/wiki/Life_Draining: "making it function more like Health loss and gain"
             self.harm(target, index, steals as f32, Way::Lose);
-            self.gain_health(index, index, steals as f32);
+            self.gain_health(index, index, steals as f32, NO_SKILL);
         }
-        self.gain_energy(index, gains);
+        self.gain_energy(index, gains, NO_SKILL);
         self.react(index, target, When::Hits);
         if kind.is_physical() {
             self.react(index, target, When::HitsPhysically);
@@ -1282,7 +1284,7 @@ impl World {
 
     /// Whoever steals gets what the other one has lost, and one more if that one dies.
     // https://wiki.guildwars.com/wiki/Life_stealing
-    fn steal(&mut self, target: usize, by: usize, points: f32) {
+    fn steal(&mut self, target: usize, by: usize, points: f32, skill: gw_core::SkillId) {
         let before = self.units[target].health;
         self.harm(target, by, points, Way::Steal);
         let unit = &self.units[target];
@@ -1290,24 +1292,25 @@ impl World {
             true => before - unit.health,
             false => before + 1.0,
         };
-        self.gain_health(by, by, lost.clamp(0.0, points));
+        self.gain_health(by, by, lost.clamp(0.0, points), skill);
     }
 
     /// Health that is no healing.
     // https://wiki.guildwars.com/wiki/Heal
-    fn gain_health(&mut self, index: usize, by: usize, points: f32) {
+    fn gain_health(&mut self, index: usize, by: usize, points: f32, skill: gw_core::SkillId) {
         let unit = &mut self.units[index];
         if unit.is_up() {
             unit.health = unit.most_health().min(unit.health + points);
-            self.log_healed(index, by, points);
+            self.log_healed(index, by, points, skill);
         }
     }
 
-    fn log_healed(&mut self, target: usize, by: usize, points: f32) {
+    fn log_healed(&mut self, target: usize, by: usize, points: f32, skill: gw_core::SkillId) {
         if points > 0.0 {
             self.happened(Happened::Healed {
                 target: self.units[target].id(),
                 by: self.units[by].id(),
+                skill,
                 points,
             });
         }
@@ -1349,7 +1352,7 @@ impl World {
         };
         let gone = staying.remove(place);
         self.units[target].show_staying();
-        self.heal(target, target, heals(&gone).unwrap_or(0) as f32);
+        self.heal(target, target, heals(&gone).unwrap_or(0) as f32, gone.skill);
         // Angelic Bond: once for all those who got it from the same use
         for unit in &mut self.units {
             let is_same =
@@ -1384,7 +1387,7 @@ impl World {
             _ => None,
         }) as f32;
         if each_time > 0.0 && points > 0.0 {
-            self.heal(target, target, points.min(each_time));
+            self.heal(target, target, points.min(each_time), NO_SKILL);
             return (points - each_time).max(0.0);
         }
         let staying = &mut self.units[target].staying;
@@ -1392,8 +1395,9 @@ impl World {
         let Some(place) = place.filter(|_| points > 0.0) else {
             return points;
         };
-        let most = turns(&staying.remove(place)).unwrap_or(0.0);
-        self.heal(target, target, points.min(most));
+        let turned = staying.remove(place);
+        let most = turns(&turned).unwrap_or(0.0);
+        self.heal(target, target, points.min(most), turned.skill);
         (points - most).max(0.0)
     }
 
@@ -2497,12 +2501,12 @@ impl World {
                 }
                 Does::HealMinions(points) => {
                     for one in self.minions_of(by.index) {
-                        self.heal(one, by.index, *points as f32);
+                        self.heal(one, by.index, *points as f32, by.cause.0);
                     }
                 }
                 Does::HealUndead(points) => {
                     for one in self.undead_beside(by.index) {
-                        self.heal(one, by.index, *points as f32);
+                        self.heal(one, by.index, *points as f32, by.cause.0);
                     }
                 }
                 Does::PassOn { .. } => {
@@ -2851,7 +2855,7 @@ impl World {
                 }
             }
             Does::StealHealth(points) => {
-                self.steal(target, own, *points as f32);
+                self.steal(target, own, *points as f32, by.cause.0);
             }
             Does::Sacrifice(percent) => self.sacrifice(target, *percent),
             Does::LoseHealth(points) => {
@@ -2861,7 +2865,7 @@ impl World {
                 let left = self.units[target].health.max(0.0);
                 done.health_lost += (before - left).max(0.0);
             }
-            Does::GainHealth(points) => self.gain_health(target, own, *points as f32),
+            Does::GainHealth(points) => self.gain_health(target, own, *points as f32, by.cause.0),
             Does::Heal(points) => {
                 let (skill, _) = by.cause;
                 let unit = &self.units[own];
@@ -2878,7 +2882,7 @@ impl World {
                 });
                 let more = if is_indirect { 0 } else { more };
                 let points = (points * (100 + more).max(0) as u32) as f32 / 100.0;
-                self.heal(target, own, points);
+                self.heal(target, own, points, skill);
                 self.react(target, own, When::Healed);
             }
             Does::RevivePet(percent) => {
@@ -2889,7 +2893,7 @@ impl World {
                 let points = self.units[target].health * *percent as f32 / 100.0;
                 self.lose(target, points);
             }
-            Does::GainEnergy(points) => self.gain_energy(target, *points),
+            Does::GainEnergy(points) => self.gain_energy(target, *points, by.cause.0),
             Does::GainEnergyPerAlly { each, most } => {
                 let me = &self.units[own];
                 let allies = self.units.iter().filter(|unit| {
@@ -2899,12 +2903,14 @@ impl World {
                         && !unit.is_against(me)
                         && unit.distance_to(me) <= range::exact::EARSHOT
                 });
-                self.gain_energy(own, (each * allies.count() as u32).min(*most));
+                let points = (each * allies.count() as u32).min(*most);
+                self.gain_energy(own, points, by.cause.0);
             }
             Does::DrainSpirit(percent) => {
                 if let Some(spirit) = self.spirit_to_drain(own) {
                     let energy = std::mem::take(&mut self.units[spirit].energy);
-                    self.gain_energy(target, (energy * *percent as f32 / 100.0) as u32);
+                    let points = (energy * *percent as f32 / 100.0) as u32;
+                    self.gain_energy(target, points, by.cause.0);
                 }
             }
             Does::LoseEnergy(points) => {
@@ -3132,7 +3138,7 @@ impl World {
                 let less = less_for_each * self.company_of(target, range::exact::EARSHOT);
                 let percent = percent.saturating_sub(less);
                 let points = self.units[target].most_health() * percent as f32 / 100.0;
-                self.heal(target, own, points);
+                self.heal(target, own, points, by.cause.0);
             }
             Does::PutToRest(points) => self.units[target].rest += points,
             Does::RemoveNamed(name) => self.remove_named(target, name),
@@ -3235,7 +3241,7 @@ impl World {
                 match state.map(|_| self.units[target].side.is_free()) {
                     Some(true) => {
                         self.take_over(own, target);
-                        self.heal(target, own, *heals as f32);
+                        self.heal(target, own, *heals as f32, by.cause.0);
                     }
                     Some(false) => self.free(target),
                     None => {}
@@ -3394,9 +3400,18 @@ impl World {
         }
     }
 
-    fn gain_energy(&mut self, index: usize, points: u32) {
+    fn gain_energy(&mut self, index: usize, points: u32, skill: gw_core::SkillId) {
+        if points == 0 {
+            return;
+        }
         let unit = &mut self.units[index];
+        let target = unit.id();
         unit.energy = (unit.max_energy as f32).min(unit.energy + points as f32);
+        self.happened(Happened::Energised {
+            target,
+            skill,
+            points,
+        });
     }
 
     /// Necromancers get energy from those who die nearby.
@@ -3421,13 +3436,13 @@ impl World {
             unit.reaped.retain(|at| now - *at < ms(15_000));
             if unit.reaped.len() < 3 {
                 unit.reaped.push(now);
-                self.gain_energy(index, gives);
+                self.gain_energy(index, gives, NO_SKILL);
             }
         }
     }
 
     /// Takes effect with what changes healing. Stolen health and the like is [`World::gain_health`].
-    pub(super) fn heal(&mut self, index: usize, by: usize, points: f32) {
+    pub(super) fn heal(&mut self, index: usize, by: usize, points: f32, skill: gw_core::SkillId) {
         // https://wiki.guildwars.com/wiki/Spirit: they are immune to healing, but not to what gives health in other ways
         if self.units[index].spirit.is_some() {
             return;
@@ -3450,7 +3465,7 @@ impl World {
         let part = within(LEAST_HEALING, &less) * more.iter().product::<f32>();
         let points = (points * part - unit.less_healing_of_worn()).max(0.0);
         unit.health = unit.most_health().min(unit.health + points);
-        self.log_healed(index, by, points);
+        self.log_healed(index, by, points, skill);
     }
 
     /// The kind of the skill that was stopped. If it `is_sure`, nothing keeps it off.
@@ -4520,6 +4535,7 @@ impl World {
     // like a hit of its master
     fn heal_party_near(&mut self, index: usize, points: u32) {
         let own = &self.units[index];
+        let skill = own.spirit.as_ref().map_or(NO_SKILL, |it| it.skill);
         let is_hurt = |unit: &Unit| {
             is_member(unit)
                 && unit.is_up()
@@ -4534,7 +4550,7 @@ impl World {
             if !self.units[index].is_up() {
                 return;
             }
-            self.heal(one, index, points as f32);
+            self.heal(one, index, points as f32, skill);
             let spirit = &mut self.units[index];
             spirit.hurt_at = Some(self.now);
             let master = spirit.spirit.as_ref().map_or(spirit.id(), |it| it.master);
@@ -4579,7 +4595,8 @@ impl World {
         self.units[index].strikes_critically = false;
         // https://wiki.guildwars.com/wiki/Vampirism: always the same, and as stolen health, not as healing
         if let Some(master) = self.find(master).filter(|_| heals > 0) {
-            self.gain_health(master, master, heals as f32);
+            let skill = self.units[index].spirit.as_ref().map(|it| it.skill);
+            self.gain_health(master, master, heals as f32, skill.unwrap_or(NO_SKILL));
         }
         self.react(index, target, When::Hits);
         if self.units[target].is_up() {
@@ -4660,6 +4677,7 @@ impl World {
             }
         }
         let pips = (pips + rest).clamp(-MOST_PIPS, MOST_PIPS);
+        unit.arrows = (pips, energy);
         unit.health = unit.most_health().min(unit.health + 2.0 * pips * seconds);
         let energy = unit.energy + energy / 3.0 * seconds;
         unit.energy = energy.clamp(0.0, unit.max_energy as f32);
