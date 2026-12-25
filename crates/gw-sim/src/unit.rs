@@ -50,6 +50,8 @@ pub(crate) struct Unit {
     pub down_until: Duration,
     /// Points of the last hit it took, and energy of the last skill it used.
     pub last_hit: f32,
+    /// And what it took from somebody.
+    pub last_dealt: f32,
     pub last_kept_off: f32,
     /// Whether its last attack was a critical hit.
     pub last_critical: bool,
@@ -103,6 +105,10 @@ pub(crate) struct SpiritState {
 pub(crate) struct MinionState {
     pub master: AgentId,
     pub born: Duration,
+    /// Its master can have only one like it.
+    pub is_only_one: bool,
+    /// It fights for the foes.
+    pub is_of_foe: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -202,6 +208,7 @@ impl Unit {
             hurt_at: None,
             down_until: Duration::ZERO,
             last_hit: 0.0,
+            last_dealt: 0.0,
             last_kept_off: 0.0,
             last_critical: false,
             last_cost: 0,
@@ -363,7 +370,10 @@ impl Unit {
         health: u32,
     ) -> Self {
         let mut unit = Self::npc(id, &Npc::at(at.x, at.y));
-        unit.agent.allegiance = Allegiance::Minion;
+        unit.agent.allegiance = match state.is_of_foe {
+            true => Allegiance::Foe,
+            false => Allegiance::Minion,
+        };
         unit.agent.model = gw_core::ModelId(minion.model);
         let fighter = Some((*minion.fighter).clone());
         unit.agent.level = level_of(&fighter);

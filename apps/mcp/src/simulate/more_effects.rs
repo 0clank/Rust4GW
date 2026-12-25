@@ -39,7 +39,7 @@ const OF_TIMES: [&str; 3] = [
     "after damage from 10 attacks or spells",
 ];
 /// Texts that tell something once more in other words, or that the kind of the skill does already.
-const KNOWN: [&str; 24] = [
+const KNOWN: [&str; 25] = [
     "table: ",
     "easily interrupted",
     "sum of both heals",
@@ -65,6 +65,7 @@ const KNOWN: [&str; 24] = [
     "your arrows move",
     "exploits a fresh corpse",
     "exploit a fresh corpse",
+    "only one flesh golem at a time",
 ];
 
 /// Armor that somebody has only while using the skill.
@@ -102,6 +103,10 @@ impl Reader<'_> {
             .any(|it| OF_REVIVED.contains(&it));
         let is_of_times = what == "ends" && only_if.is_some_and(|it| OF_TIMES.contains(&it));
         if is_of_revived || is_of_times {
+            return Some(());
+        }
+        // Read together with the minion
+        if what == "heal" && effect.on.as_deref() == Some("vampiric horror deals damage") {
             return Some(());
         }
         if only_if == Some("for each enchantment and hex on the ally") {

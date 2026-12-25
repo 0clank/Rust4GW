@@ -109,12 +109,14 @@ pub enum Who {
     Minion,
     Foe,
     SpiritOfFoe,
+    MinionOfFoe,
 }
 
 /// On which side somebody fights.
 fn who(unit: &Unit) -> Who {
     match (unit.is_hostile(), unit.spirit.is_some()) {
-        _ if unit.minion.is_some() => Who::Minion,
+        (false, _) if unit.minion.is_some() => Who::Minion,
+        (true, _) if unit.minion.is_some() => Who::MinionOfFoe,
         (false, false) => Who::Party,
         (false, true) => Who::Spirit,
         (true, false) => Who::Foe,

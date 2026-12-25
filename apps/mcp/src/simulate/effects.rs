@@ -6,12 +6,13 @@ use gw_core::{SkillId, range};
 use gw_record::world::{Amount, Effect, Skill};
 use gw_sim::SimSkill;
 use gw_sim::fight::{
-    Against, Aim, Condition, DamageKind, Deed, Does, Fighter, Gives, Guard, Minion, OnlyIf,
-    SkillKind, Spirit, Stay, To, When, ZoneFor,
+    Against, Aim, Condition, DamageKind, Deed, Does, Fighter, Gives, Guard, OnlyIf, SkillKind,
+    Spirit, Stay, To, When, ZoneFor,
 };
 use gw_sim::skills;
 
 use super::bonuses::{DIVINE_FAVOR, SPAWNING_POWER};
+use super::minions;
 use super::more_effects::{doubles_favor, is_while_used};
 use super::words::condition;
 
@@ -47,18 +48,6 @@ const PROJECTILES: [&str; 23] = [
     "Water Trident",
 ];
 
-/// Lowest and highest damage of a bone fiend by its level, against 60 armor. https://wiki.guildwars.com/wiki/Bone_Fiend
-/// The highest is that of a critical hit: it is always 1.41 times the double of the lowest. Without critical hits it is 21 to 42 at
-/// level 21, and in recordings a foe with 60 armor lost 21 to 41.
-const DAMAGE_OF_FIENDS: [(f32, f32, f32); 5] = [
-    (1.0, 1.0, 1.0),
-    (5.0, 3.0, 9.0),
-    (10.0, 8.0, 22.0),
-    (15.0, 13.0, 36.0),
-    (23.0, 23.0, 69.0),
-];
-/// Of 4,350 recorded hits of bone fiends, 572 were critical.
-const CRITICALS_OF_FIENDS: u32 = 13;
 const DEATH_MAGIC: &str = "Death Magic";
 
 /// Words of the database.
@@ -88,33 +77,6 @@ pub const HALF_RANGE: [&str; 2] = [
     "attack has half normal bow range",
 ];
 const COVERS_ADJACENT: &str = "hex also covers foes adjacent to target";
-
-/// The one minion of which the wiki has all numbers. https://wiki.guildwars.com/wiki/Bone_Fiend
-fn bone_fiend(level: u32, death_magic: u32) -> Minion {
-    let at = level as f32;
-    let steps = || DAMAGE_OF_FIENDS.iter().zip(&DAMAGE_OF_FIENDS[1..]);
-    let step = steps().find(|(_, to)| at <= to.0).or(steps().next_back());
-    let damage = step.map_or((0.0, 0.0), |(from, to)| {
-        let part = (at - from.0) / (to.0 - from.0);
-        let between = |low: f32, high: f32| low + (high - low) * part;
-        (between(from.1, to.1), between(from.2, to.2))
-    });
-    let most = damage.1 / std::f32::consts::SQRT_2;
-    let damage = (damage.0.round() as u32, most.round() as u32);
-    // Faster by itself already: one attack every 1.86 s
-    let fighter = Fighter::new(level)
-        // https://wiki.guildwars.com/wiki/Minion. The page of the bone fiend has 2.84 for each level and 3 more, so 63 at level
-        // 21, but recorded ones lost what 82 to 102 armor leaves of a hit
-        .armor((3.75 * at + 5.0).round() as i32)
-        .weapon(damage, DamageKind::Physical, Duration::from_millis(1_860))
-        // As strong as the armor that the damage was measured against, so its level is not counted twice
-        .strike_level(60)
-        .criticals(CRITICALS_OF_FIENDS, 0);
-    // https://wiki.guildwars.com/wiki/Minion: two, and one more for each two ranks
-    Minion::new(fighter, 20 * level + 80, range::exact::LONGBOW / 2.0)
-        .model(2281)
-        .most(2 + death_magic as usize / 2)
-}
 
 /// As Afflicted do when they die. The numbers of the game are for a rank, and half the level fits the damage that
 /// https://wiki.guildwars.com/wiki/Afflicted_Soul_Explosion has for each level: 90 at 24 and 105 at 28.
@@ -423,14 +385,38 @@ impl Reader<'_> {
         })
     }
 
+    /// A minion out of a corpse, or one that takes the place of another when that one dies.
+    fn raises(&mut self, effect: &Effect, kind: minions::Kind) -> Option<()> {
+        let level = self.number(&effect.level)? as u32;
+        let count = self.number(&effect.times).map_or(1, |it| it as usize);
+        let minion = minions::minion(kind, level, self.death_magic).count(count);
+        match effect.on.as_deref() {
+            None => {
+                self.deeds.push(Deed::new(Does::Raise(minion), To::Own));
+                Some(())
+            }
+            Some("shambling horror dies") => {
+                let last = self.deeds.last_mut()?;
+                let Does::Raise(first) = &mut last.what else {
+                    return None;
+                };
+                let deed = Deed::new(Does::Spawn(minion), To::Holder);
+                *first = first
+                    .clone()
+                    .stays(Stay::new(UNTIL_REMOVED).on(When::Dies, deed));
+                Some(())
+            }
+            Some(_) => None,
+        }
+    }
+
     /// `None` if it cannot be simulated.
     fn effect(&mut self, effect: &Effect) -> Option<()> {
         let what = effect.what.as_str();
-        if what == "summon" && effect.of.as_deref() == Some("bone fiend") {
-            let level = self.number(&effect.level)? as u32;
-            let minion = bone_fiend(level, self.death_magic);
-            self.deeds.push(Deed::new(Does::Raise(minion), To::Own));
-            return Some(());
+        if what == "summon"
+            && let Some(kind) = effect.of.as_deref().and_then(minions::by_name)
+        {
+            return self.raises(effect, kind);
         }
         let raises = |deed: &Deed| matches!(deed.what, Does::Raise(_));
         if effect.text.as_deref() == Some("exploits a fresh corpse") {
@@ -982,11 +968,31 @@ mod tests {
     }
 
     /// Death Magic 12 raises level 14: 20 x 14 + 80 health, 3.75 x 14 + 5 armor, and 2 + 12 / 2 can be there.
-    /// The wiki has 8 to 22 damage at level 10 and 13 to 36 at level 15, so about 12 to 33 here, and 23 without critical hits.
+    /// The wiki has 12 to 35 damage at level 14, and 35 is a critical hit: 25 without the 41% more.
     #[test]
     fn a_bone_fiend_has_the_numbers_of_the_wiki() {
-        assert_has(84, 12, &["level: 14, armor: 58", "health: 360", "most: 8"]);
-        assert_has(84, 12, &["weapon: (12, 23)", "strike_level: Some(60)"]);
+        assert_has(84, 12, &["level: 14, armor: 43", "health: 360", "most: 8"]);
+        assert_has(84, 12, &["weapon: (12, 25)", "strike_level: Some(60)"]);
+    }
+
+    /// Rank 12 has shambling horrors of level 14 that leave a jagged one of level 12. https://wiki.guildwars.com/wiki/Shambling_Horror
+    /// has 11 to 29 damage and 58 armor, and https://wiki.guildwars.com/wiki/Jagged_horror 8 to 22 and 50.
+    #[test]
+    fn minions_differ_in_what_they_do() {
+        let shambling = deeds_of("Animate Shambling Horror", 12);
+        for part in [
+            "Raise(Minion",
+            "level: 14, armor: 58",
+            "weapon: (11, 21)",
+            "(Dies, Deed { what: Spawn(Minion",
+        ] {
+            assert!(shambling.contains(part), "{part} is not in {shambling}");
+        }
+        for part in ["level: 12, armor: 50", "weapon: (8, 16)", "Bleeding"] {
+            assert!(shambling.contains(part), "{part} is not in {shambling}");
+        }
+        assert!(deeds_of("Animate Bone Minions", 12).contains("count: 2"));
+        assert!(deeds_of("Animate Flesh Golem", 12).contains("is_only_one: true"));
     }
 
     /// All numbers are those of the wiki for rank 12.

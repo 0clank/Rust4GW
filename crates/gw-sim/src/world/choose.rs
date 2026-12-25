@@ -129,7 +129,7 @@ impl World {
             } else {
                 unit.spirit.is_some()
             };
-            same && unit.is_up() && !unit.is_hostile() && unit.id() != own.id()
+            same && unit.is_up() && unit.is_hostile() == own.is_hostile() && unit.id() != own.id()
         };
         let mates = self.units.iter().filter(|unit| is_mate(unit));
         let taken: Vec<_> = mates.filter_map(|unit| unit.aim).collect();
@@ -315,7 +315,7 @@ impl World {
         if skill.sacrifice > 0 && own_part < ENOUGH_TO_SACRIFICE {
             return None;
         }
-        if skill.needs_corpse && self.any_corpse_for(index).is_none()
+        if skill.needs_corpse && self.corpse_for(index).is_none()
             || self.has_laid(index, skill.data.id)
         {
             return None;

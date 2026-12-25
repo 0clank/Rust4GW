@@ -990,6 +990,109 @@ fn kill(sim: &Sim, foes: std::ops::Range<usize>) {
     });
 }
 
+/// It stands far from the player, next to a corpse, and uses this skill once.
+fn raised_by_a_foe(minion: Minion, player: Character) -> Sim {
+    let raise = SimSkill::new(1, Effect::Nothing)
+        .activation(ms(500))
+        .recharge(LONG)
+        .does(
+            SkillKind::Spell,
+            Aim::Own,
+            [Deed::new(Does::Raise(minion), To::Own)],
+        );
+    let master = Foe::at(1_300.0, 0.0)
+        .health(1_000)
+        .reach(1_300.0)
+        .notices(1_500.0)
+        .fighter(unarmed().energy(100).speed(0.0))
+        .skill(raise);
+    let map = field()
+        .foe(target(Fighter::new(20)).notices(0.0))
+        .foe(master);
+    let sim = Scenario::new(map).player(player).start();
+    kill(&sim, 0..1);
+    // Foes choose by chance between a skill and an attack
+    wait(&sim, 20_000);
+    sim
+}
+
+/// Bone fiends of foes shoot at the party, and are neither a foe that has to be killed nor on the side of the player.
+#[test]
+fn foes_raise_minions_that_attack_the_party() {
+    let sim = raised_by_a_foe(minion().count(2), mage([]));
+    assert!(hurt(&sim, Who::Party).contains(&7.0));
+    assert!(minions(&sim).is_empty());
+    let fighting = sim.world(|world| world.fighting());
+    let count = |who| fighting.iter().filter(|(it, ..)| *it == who).count();
+    assert_eq!((count(Who::MinionOfFoe), count(Who::Foe)), (2, 1));
+    assert_eq!(sim.world(|world| world.foes().len()), 2);
+}
+
+/// The corpse of a shambling horror becomes a jagged horror, but only as long as there is a master.
+#[test]
+fn a_minion_can_leave_another_one() {
+    let left = |master_dies: bool| {
+        let second = Does::Spawn(minion());
+        let first = minion().stays(Stay::new(LONG).on(When::Dies, Deed::new(second, To::Holder)));
+        let sim = raised_by_a_foe(first, mage([]));
+        let of_foes = || {
+            let all = sim.world(|world| world.fighting());
+            let all = all.into_iter().filter(|(who, ..)| *who == Who::MinionOfFoe);
+            all.map(|(_, _, agent, _)| agent.id).collect::<Vec<_>>()
+        };
+        let first = of_foes();
+        assert_eq!(first.len(), 1);
+        if master_dies {
+            kill(&sim, 1..2);
+        }
+        sim.world(|world| world.kill(first[0]));
+        wait(&sim, 3_000);
+        let last = of_foes();
+        assert!(!last.contains(&first[0]));
+        last.len()
+    };
+    assert_eq!(left(false), 1);
+    assert_eq!(left(true), 0);
+}
+
+/// A second flesh golem takes the place of the first one, although there is room for two minions.
+#[test]
+fn some_minions_can_only_be_there_once() {
+    let count = |minion: Minion| {
+        let foes = [target(Fighter::new(20)), target(Fighter::new(20))];
+        let sim = necromancer(minion, foes);
+        kill(&sim, 0..2);
+        for _ in 0..2 {
+            use_skill(&sim, 1);
+            wait(&sim, 2_000);
+        }
+        minions(&sim).len()
+    };
+    assert_eq!(count(minion()), 2);
+    assert_eq!(count(minion().only_one()), 1);
+}
+
+/// Vampiric horrors: the master gets the health that they take.
+#[test]
+fn a_minion_can_heal_its_master_with_what_it_takes() {
+    let heals =
+        Deed::new(Does::Heal(0), To::Own).for_each(Each::Percent(100), Per::DamageDealt, None);
+    let health_after = |minion: Minion| {
+        let foes = [target(Fighter::new(20)), target(Fighter::new(20))];
+        let sim = necromancer(minion, foes);
+        kill(&sim, 0..1);
+        sim.world(|world| {
+            let me = world.player().unwrap().id;
+            world.set_health(me, 0.2);
+        });
+        use_skill(&sim, 1);
+        wait(&sim, 4_000);
+        sim.world(|world| world.player().unwrap().health)
+    };
+    let with = health_after(minion().stays(Stay::new(LONG).on(When::Hits, heals)));
+    assert!(with > health_after(minion()), "{with}");
+}
+
 #[test]
 fn each_corpse_gives_one_minion_and_some_foes_leave_none() {
     let raised = |foe: Foe, is_dead: bool| {

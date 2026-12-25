@@ -587,6 +587,7 @@ impl World {
         self.lose(target, points);
         self.wake(target);
         self.units[target].last_hit = points;
+        self.units[by].last_dealt = points;
         if !self.units[target].is_up() {
             self.react(by, target, When::Kills);
         } else if points > 0.0 && way != Way::Lose {
@@ -822,7 +823,7 @@ impl World {
         }
         let mut at = self.units[target].agent.position;
         if skill.needs_corpse {
-            let Some(corpse) = self.any_corpse_for(index) else {
+            let Some(corpse) = self.corpse_for(index) else {
                 return;
             };
             self.units[corpse].leaves_corpse = false;
@@ -1086,6 +1087,7 @@ impl World {
                 range::exact::EARSHOT,
             ),
             Per::Damage => holder.last_hit as u32,
+            Per::DamageDealt => holder.last_dealt as u32,
             Per::DamageKeptOff => holder.last_kept_off as u32,
             Per::Cost => holder.last_cost,
             Per::OwnHealth => own.health.max(0.0) as u32,
@@ -1167,7 +1169,13 @@ impl World {
                     self.lay(by, at, TRAP_LASTS, LaidWhat::Trap(deeds.clone()));
                 }
                 Does::CallSpirits => self.call_spirits(by.index),
-                Does::Raise(minion) => self.raise(by.index, minion),
+                Does::Raise(minion) => self.raise(by, minion),
+                Does::Spawn(minion) => {
+                    if self.units[by.index].is_up() {
+                        let plane = target.map_or(0, |it| self.units[it].agent.plane);
+                        self.add_minion(by, minion, at, plane);
+                    }
+                }
                 Does::HealMinions(points) => {
                     for one in self.minions_of(by.index) {
                         self.heal(one, *points as f32);
@@ -1461,6 +1469,7 @@ impl World {
             | Does::Summon(_)
             | Does::CallSpirits
             | Does::Raise(_)
+            | Does::Spawn(_)
             | Does::HealMinions(_) => {}
         }
     }
@@ -1750,14 +1759,8 @@ impl World {
         own.map(|(index, _)| index).collect()
     }
 
-    /// The nearest corpse of a foe that somebody of the party can use.
+    /// The nearest corpse of a foe.
     pub(super) fn corpse_for(&self, index: usize) -> Option<usize> {
-        self.any_corpse_for(index)
-            .filter(|_| !self.units[index].is_hostile())
-    }
-
-    /// The nearest corpse, whoever wants it.
-    pub(super) fn any_corpse_for(&self, index: usize) -> Option<usize> {
         let own = &self.units[index];
         let corpses = self.units.iter().enumerate().filter(|(_, unit)| {
             unit.agent.is_dead()
@@ -1769,11 +1772,31 @@ impl World {
         nearest.map(|(index, _)| index)
     }
 
-    fn raise(&mut self, index: usize, minion: &Minion) {
-        let Some(corpse) = self.corpse_for(index) else {
+    fn raise(&mut self, by: By, minion: &Minion) {
+        let Some(corpse) = self.corpse_for(by.index) else {
             return;
         };
-        self.units[corpse].leaves_corpse = false;
+        let corpse = &mut self.units[corpse];
+        corpse.leaves_corpse = false;
+        let (at, plane) = (corpse.agent.position, corpse.agent.plane);
+        for _ in 0..minion.count {
+            self.add_minion(by, minion, at, plane);
+        }
+    }
+
+    fn add_minion(&mut self, by: By, minion: &Minion, at: Position, plane: u32) {
+        let index = by.index;
+        let mine = self.minions_of(index);
+        if minion.is_only_one {
+            let is_same = |it: &&usize| {
+                let state = self.units[**it].minion.as_ref();
+                state.is_some_and(|state| state.is_only_one)
+            };
+            let same = mine.iter().find(is_same).copied();
+            if let Some(same) = same {
+                self.fell(same);
+            }
+        }
         let mine = self.minions_of(index);
         let too_many = (mine.len() + 1).saturating_sub(minion.most);
         for oldest in mine.into_iter().take(too_many) {
@@ -1789,11 +1812,9 @@ impl World {
         let state = MinionState {
             master: own.id(),
             born: self.now,
+            is_only_one: minion.is_only_one,
+            is_of_foe: own.is_hostile(),
         };
-        let (at, plane) = (
-            self.units[corpse].agent.position,
-            self.units[corpse].agent.plane,
-        );
         let id = self.new_id();
         let mut unit = Unit::minion(id, at, state, minion, health);
         if let Some(fighter) = &mut unit.fighter {
@@ -1801,7 +1822,11 @@ impl World {
         }
         unit.agent.plane = plane;
         self.units.push(unit);
-        self.react(index, self.units.len() - 1, When::Creates);
+        let new = self.units.len() - 1;
+        if let Some(stay) = &minion.stay {
+            self.leave_on(by, new, stay);
+        }
+        self.react(index, new, When::Creates);
     }
 
     /// Whether a hex lets this spell fail, and what comes of it.
@@ -2047,7 +2072,7 @@ impl World {
         let at = self.units[index].agent.position;
         self.whom_summons_attack(index, |unit| {
             let away = unit.agent.position.distance_to(at);
-            unit.can_be_hurt() && unit.is_awake_foe() && away <= range::exact::LONGBOW
+            unit.can_be_hurt() && unit.is_fought() && away <= range::exact::LONGBOW
         })
     }
 
@@ -2181,7 +2206,18 @@ fn is_member(unit: &Unit) -> bool {
 impl Unit {
     /// Fights on the side of the foes.
     pub fn is_hostile(&self) -> bool {
-        self.is_foe() || self.spirit.is_some() && self.agent.allegiance == gw_core::Allegiance::Foe
+        let is_summoned = self.spirit.is_some() || self.minion.is_some();
+        self.is_foe() || is_summoned && self.agent.allegiance == gw_core::Allegiance::Foe
+    }
+
+    /// Whom the party and its summons fight against: foes that have noticed them, and the minions of foes.
+    pub fn is_fought(&self) -> bool {
+        self.is_awake_foe() || self.is_minion_of_foe()
+    }
+
+    /// And alive.
+    pub fn is_minion_of_foe(&self) -> bool {
+        self.minion.is_some() && self.is_hostile() && self.is_up()
     }
 
     /// Of the party, a foe, a spirit or a minion, and alive.

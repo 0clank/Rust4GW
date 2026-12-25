@@ -82,7 +82,9 @@ impl World {
         let party_at: Vec<Position> = self
             .units
             .iter()
-            .filter(|unit| unit.is_up() && (unit.is_party() || unit.minion.is_some()))
+            .filter(|unit| {
+                unit.is_up() && (unit.is_party() || unit.minion.is_some() && !unit.is_hostile())
+            })
             .map(|unit| unit.agent.position)
             .collect();
         for index in 0..self.units.len() {
@@ -150,13 +152,18 @@ impl World {
         let Some(state) = &unit.minion else {
             return;
         };
-        let Some(master) = self.find(state.master).filter(|it| self.units[*it].is_up()) else {
-            // In the game it would turn against everybody
+        let master = self.find(state.master).filter(|it| self.units[*it].is_up());
+        // In the game it turns against everybody. That of a foe already fights the party, and here it leaves the other foes alone
+        if master.is_none() && !state.is_of_foe {
             self.fell(index);
             return;
+        }
+        let is_of_foe = state.is_of_foe;
+        let is_against = |other: &Unit| match is_of_foe {
+            true => other.can_be_hurt() && !other.is_hostile(),
+            false => other.is_foe() && other.is_up() || other.is_minion_of_foe(),
         };
-        let is_close =
-            |foe: &Unit, far: f32| foe.is_foe() && foe.is_up() && foe.distance_to(unit) <= far;
+        let is_close = |foe: &Unit, far: f32| is_against(foe) && foe.distance_to(unit) <= far;
         let same = match unit.doing {
             Doing::Attack(id) => Some(id),
             _ => None,
@@ -174,9 +181,9 @@ impl World {
         let at = unit.agent.position;
         let can = |foe: &Unit| {
             let away = foe.agent.position.distance_to(at);
-            foe.is_foe()
-                && foe.is_up()
-                && (away <= range::EARSHOT || foe.is_awake_foe() && away <= range::SPIRIT)
+            is_against(foe)
+                && (away <= range::EARSHOT
+                    || (is_of_foe || foe.is_fought()) && away <= range::SPIRIT)
         };
         let target = match is_on_it {
             Some(id) => Some(id),
@@ -188,10 +195,12 @@ impl World {
         let unit = &self.units[index];
         let doing = match target {
             Some(id) => Doing::Attack(id),
-            None if self.units[master].distance_to(unit) > MINION_FOLLOWS => {
-                Doing::Walk(self.units[master].agent.position)
-            }
-            None => Doing::Nothing,
+            None => match master.map(|it| &self.units[it]) {
+                Some(master) if master.distance_to(unit) > MINION_FOLLOWS => {
+                    Doing::Walk(master.agent.position)
+                }
+                _ => Doing::Nothing,
+            },
         };
         self.units[index].doing = doing;
     }
@@ -326,7 +335,7 @@ impl World {
         };
         let center = if player.is_up() { player } else { hero };
         let is_near = |unit: &Unit| {
-            unit.is_foe()
+            (unit.is_foe() || unit.is_minion_of_foe())
                 && unit.is_up()
                 && unit.distance_to(center) <= HERO_RANGE
                 && can_reach(unit, hero.reach.max(range::exact::SPELL))
@@ -340,7 +349,7 @@ impl World {
             .flatten()
             .find(|&id| self.find(id).is_some_and(|foe| is_near(&self.units[foe])))
             .or_else(|| {
-                self.nearest_to(index, |unit| unit.is_awake_foe() && is_near(unit))
+                self.nearest_to(index, |unit| unit.is_fought() && is_near(unit))
                     .map(|(_, id, _)| id)
             });
         target.and_then(|id| self.find(id))
