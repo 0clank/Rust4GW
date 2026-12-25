@@ -16,6 +16,6 @@
 		{"do": "route", "note": "Into the stronghold", "points": [[-1671, 11103], [-4202, 11045], [-6271, 12087], [-6896, 13899], [-6393, 9770], [-6895, 8102]], "clear": 2000},
 		{"do": "hold", "note": "Last Charr", "at": [-6895, 8102], "radius": 5000, "seconds": 300},
 		{"do": "wait_map", "map": 649, "seconds": 60},
-		{"do": "talk", "note": "Captain Langmar: reward", "at": [-21069, 12353], "dialogs": ["0x831907"]}
+		{"do": "talk", "note": "Captain Langmar: reward", "at": [-21069, 12353], "dialogs": [{"reward": "THE_MISSING_VANGUARD"}]}
 	]
 }

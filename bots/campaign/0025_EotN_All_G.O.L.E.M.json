@@ -22,6 +22,6 @@
 		{"do": "route", "note": "To the spawning grounds", "points": [[-16464, 9550], [-17826, 11011], [-17046, 14895], [-12464, 13766], [-4723, 13262], [-6188, 15259]], "clear": 1500},
 		{"do": "hold", "note": "Bringers of Destruction", "at": [-6188, 15259], "radius": 5000, "seconds": 600},
 		{"do": "wait_map", "map": 640, "seconds": 60},
-		{"do": "talk", "note": "Mamp: reward", "at": [16051, 15183], "dialogs": ["0x839307"]}
+		{"do": "talk", "note": "Mamp: reward", "at": [16051, 15183], "dialogs": [{"reward": "THE_KNOWLEDGEABLE_ASURA"}]}
 	]
 }

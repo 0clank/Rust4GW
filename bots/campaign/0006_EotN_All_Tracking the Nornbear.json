@@ -13,6 +13,6 @@
 		{"do": "talk", "note": "Talk to Sif again, the attack does not start without it", "at": [13457, 23302], "model": 6399, "dialogs": [], "optional": true},
 		{"do": "route", "note": "Back to the attack", "points": [[11138, 23650]]},
 		{"do": "wait_map", "note": "End of the attack", "map": 643, "seconds": 300},
-		{"do": "talk", "note": "Sif: reward", "at": [14353, 23905], "dialogs": ["0x832807"]}
+		{"do": "talk", "note": "Sif: reward", "at": [14353, 23905], "dialogs": [{"reward": "TRACKING_THE_NORNBEAR"}]}
 	]
 }

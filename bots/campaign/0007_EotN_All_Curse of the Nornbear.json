@@ -17,6 +17,6 @@
 		{"do": "route", "note": "Second meeting with Svanir", "points": [[4940, 6551]], "clear": 2500},
 		{"do": "hold", "note": "Slay Svanir", "at": [4940, 6551], "radius": 5000, "seconds": 240},
 		{"do": "wait_map", "map": 643, "seconds": 60},
-		{"do": "talk", "note": "Talk to Sif", "at": [14353, 23905], "dialogs": ["0x838904", "0x89", "0x8A"], "optional": true}
+		{"do": "talk", "note": "Talk to Sif", "at": [14353, 23905], "dialogs": [{"go_on": "NORTHERN_ALLIES"}, "0x89", "0x8A"], "optional": true}
 	]
 }

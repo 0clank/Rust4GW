@@ -5,8 +5,8 @@
 	"note": "Plaxx and Lork, then on foot through Arbor Bay, Alcazia Tangle and Magus Stones",
 	"start": 624,
 	"actions": [
-		{"do": "talk", "note": "Plaxx: A Little Help", "at": [16517, 16089], "dialogs": ["0x833401"]},
-		{"do": "talk", "note": "Lork: Lab Space", "at": [16202, 16092], "dialogs": ["0x832C01"]},
+		{"do": "talk", "note": "Plaxx: A Little Help", "at": [16517, 16089], "dialogs": [{"take": "A_LITTLE_HELP"}]},
+		{"do": "talk", "note": "Lork: Lab Space", "at": [16202, 16092], "dialogs": [{"take": "LAB_SPACE"}]},
 		{"do": "exit", "at": [15360, 12015], "map": 485},
 		{"do": "route", "note": "Through Arbor Bay", "points": [[13856, 11004], [6067, -95], [-4525, -4292], [-5923, -7830], [-2872, -11614], [-6080, -13317], [-12623, -14600], [-17826, -14505]]},
 		{"do": "exit", "at": [-20751, -20094], "map": 572},
