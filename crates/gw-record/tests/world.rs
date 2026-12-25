@@ -455,6 +455,49 @@ fn a_foe_that_hides_is_stored_where_it_came_out() {
     );
 }
 
+/// As the mantids in the tunnels of Sunqua Vale: each one came 1 to 2 s after the one before had died. Another one that comes out
+/// long after a death, and one far away from it, wait for nobody.
+#[test]
+fn a_foe_that_comes_right_after_a_death_is_of_the_next_wave() {
+    let home = Home::new("waves");
+    let died = |t: u64, agent: u32| format!(r#"{{"t":{t},"is":"died","agent":{agent}}}{}"#, "\n");
+    let lines = ARRIVED.to_owned()
+        + &foe(0, 7, 5, r#""x":800,"y":0"#)
+        + &died(20_000, 7)
+        + &foe(21_500, 8, 6, r#""x":900,"y":0"#)
+        + &foe(21_600, 9, 7, r#""x":-1500,"y":0"#)
+        + &died(30_000, 8)
+        + &foe(31_000, 10, 8, r#""x":900,"y":100"#)
+        + &foe(40_000, 11, 9, r#""x":900,"y":200"#);
+    home.add(1, &lines);
+    let groups = home.map().groups;
+    let foes = groups.iter().flat_map(|it| &it.foes);
+    let mut waves: Vec<_> = foes.map(|it| (it.model, it.wave)).collect();
+    waves.sort_unstable();
+    assert_eq!(waves, [(5, 0), (6, 1), (7, 0), (8, 2), (9, 0)]);
+}
+
+/// Primal Rage has no casting time, and the game can tell of such a skill twice.
+#[test]
+fn skills_without_casting_time_count_too() {
+    let home = Home::new("instant");
+    let used = |t: u64| {
+        format!(
+            r#"{{"t":{t},"is":"told","agent":7,"name":"instant_skill","id":48,"value":831.0,"ago":5}}{}"#,
+            "\n"
+        )
+    };
+    let cast = r#"{"t":9100,"is":"casts","agent":7,"skill":831,"name":"Primal Rage"}
+"#;
+    let lines = ARRIVED.to_owned() + &foe(0, 7, 5, r#""x":800,"y":0"#);
+    home.add(1, &(lines + &used(9_000) + cast + &used(20_000)));
+    let skill = &home.foes()[0].stats[0].skills[&831];
+    assert_eq!(
+        (skill.times, skill.name.as_deref()),
+        (2, Some("Primal Rage"))
+    );
+}
+
 #[test]
 fn skills_have_how_often_and_how_soon_they_came_again() {
     let home = Home::new("skills");
@@ -1574,7 +1617,7 @@ fn heights_are_kept_when_an_older_file_has_none() {
     write(400, "");
     home.add(1, ARRIVED);
     let db = rusqlite::Connection::open(home.0.join("world/world.db")).unwrap();
-    db.execute_batch("DROP VIEW npc_of_wiki; DROP VIEW location_key; DROP TABLE wiki_npc_quest; DROP TABLE wiki_npc_ware_cost; DROP TABLE wiki_npc_ware; DROP TABLE wiki_npc_location; DROP TABLE wiki_npc_service; DROP TABLE wiki_npc; DROP TABLE seen_build_skill; DROP TABLE seen_build_rank; DROP TABLE seen_build_value; DROP TABLE seen_build; DROP TABLE seen_party_speed; DROP TABLE seen_party_effect; DROP TABLE seen_spirit; DROP TABLE party_visit; DROP TABLE foe_rank; DROP TABLE consumable_effect; DROP TABLE consumable; DELETE FROM measure WHERE name IN ('energy', 'from_player'); DELETE FROM rule WHERE name IN ('move_speed', 'fastest_move_percent'); DROP TABLE foe_guess; ALTER TABLE seen_foe DROP COLUMN is_guess; DROP VIEW late_foe; ALTER TABLE spawn DROP COLUMN player_x; ALTER TABLE spawn DROP COLUMN player_y; DROP VIEW animal_on_map; DROP TABLE seen_animal; DROP TABLE animal_visit; DROP TABLE area_animal; DROP TABLE animal; DROP TABLE ground_height; DROP TABLE door; DROP VIEW ware_exactly; DROP TABLE dye; ALTER TABLE upgrade DROP COLUMN digits; DROP TABLE boss_spawn_when; DROP TABLE boss_spawn_point; DROP TABLE boss_spawn; DROP TABLE boss; CREATE TABLE boss_place (id INTEGER); PRAGMA user_version = 2")
+    db.execute_batch("DROP VIEW npc_of_wiki; DROP VIEW location_key; DROP TABLE wiki_npc_quest; DROP TABLE wiki_npc_ware_cost; DROP TABLE wiki_npc_ware; DROP TABLE wiki_npc_location; DROP TABLE wiki_npc_service; DROP TABLE wiki_npc; DROP TABLE seen_build_skill; DROP TABLE seen_build_rank; DROP TABLE seen_build_value; DROP TABLE seen_build; DROP TABLE seen_party_speed; DROP TABLE seen_party_effect; DROP TABLE seen_spirit; DROP TABLE party_visit; DROP TABLE foe_rank; DROP TABLE consumable_effect; DROP TABLE consumable; DELETE FROM measure WHERE name IN ('energy', 'from_player'); DELETE FROM rule WHERE name IN ('move_speed', 'fastest_move_percent'); DROP TABLE foe_guess; ALTER TABLE seen_foe DROP COLUMN is_guess; DROP VIEW late_foe; ALTER TABLE spawn DROP COLUMN wave; ALTER TABLE spawn DROP COLUMN player_x; ALTER TABLE spawn DROP COLUMN player_y; DROP VIEW animal_on_map; DROP TABLE seen_animal; DROP TABLE animal_visit; DROP TABLE area_animal; DROP TABLE animal; DROP TABLE ground_height; DROP TABLE door; DROP VIEW ware_exactly; DROP TABLE dye; ALTER TABLE upgrade DROP COLUMN digits; DROP TABLE boss_spawn_when; DROP TABLE boss_spawn_point; DROP TABLE boss_spawn; DROP TABLE boss; CREATE TABLE boss_place (id INTEGER); PRAGMA user_version = 2")
         .unwrap();
     drop(db);
 

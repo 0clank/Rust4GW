@@ -77,6 +77,8 @@ impl FightMessage {
     // Not in any source. In three recorded runs 90% of these attacks had higher land between the two, and nearly none of the others
     pub const IN_THE_WAY: u32 = 4;
     pub const ARMOR_IGNORING: u32 = 55;
+    /// Somebody has used a skill without casting time. The value is the number of the skill.
+    pub const INSTANT_SKILL: u32 = 48;
 
     /// Whether health was changed. Energy comes as a hit too.
     pub fn is_health(&self) -> bool {
@@ -109,7 +111,7 @@ impl FightMessage {
             43 => "energy_regeneration",
             44 => "health_regeneration",
             46 => "attack_skill_finished",
-            48 => "instant_skill",
+            Self::INSTANT_SKILL => "instant_skill",
             49 => "attack_skill_stopped",
             50 => "attack_skill_started",
             52 => "energy_gained",

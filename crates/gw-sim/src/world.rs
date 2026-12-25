@@ -4,6 +4,7 @@ mod act;
 mod choose;
 mod commands;
 mod fight;
+mod hidden;
 mod items;
 mod read;
 mod talk;
@@ -313,6 +314,8 @@ pub struct World {
     pending: Vec<Pending>,
     /// Traps, wells and wards.
     laid: Vec<Laid>,
+    /// Foes that are not there yet.
+    hidden: Vec<hidden::Hidden>,
     /// How many things that happen have made each other happen, one inside of the other.
     depth: u32,
     history: VecDeque<View>,
@@ -722,6 +725,7 @@ impl World {
             dice: Dice(scenario.seed),
             pending: Vec::new(),
             laid: Vec::new(),
+            hidden: Vec::new(),
             depth: 0,
             in_front_of: None,
             arrived_at: Duration::ZERO,
@@ -778,6 +782,7 @@ impl World {
         }
         if self.cinematic.is_none() {
             if self.now.as_millis().is_multiple_of(THINK.as_millis()) {
+                self.show_hidden();
                 self.think();
             }
             for index in 0..self.units.len() {
@@ -815,6 +820,7 @@ impl World {
         self.units.clear();
         self.pending.clear();
         self.laid.clear();
+        self.hidden.clear();
         self.block = None;
         self.party_flag = None;
         self.cinematic = None;
@@ -892,6 +898,10 @@ impl World {
             self.units.push(Unit::companion(id, number, &way));
         }
         for foe in foes {
+            if foe.hides || foe.wave > 0 {
+                self.hide(foe);
+                continue;
+            }
             let id = self.new_id();
             self.units.push(Unit::foe(id, foe));
         }

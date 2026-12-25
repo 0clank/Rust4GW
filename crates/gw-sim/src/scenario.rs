@@ -926,6 +926,8 @@ pub struct Foe {
     pub(crate) patrol: VecDeque<Position>,
     pub(crate) patrol_speed: f32,
     pub(crate) leaves_corpse: bool,
+    pub(crate) hides: bool,
+    pub(crate) wave: u32,
 }
 
 impl Foe {
@@ -953,6 +955,8 @@ impl Foe {
             patrol: VecDeque::new(),
             patrol_speed: WALKING_SPEED,
             leaves_corpse: true,
+            hides: false,
+            wave: 0,
         }
     }
 
@@ -1054,6 +1058,19 @@ impl Foe {
     /// Those with the same number notice the party together.
     pub fn in_group(mut self, group: u32) -> Self {
         self.group = Some(group);
+        self
+    }
+
+    /// Nobody sees it, and it does not count for a vanquish, until somebody of the party comes near. Then all of its group come out.
+    // https://wiki.guildwars.com/wiki/Popup
+    pub fn hides(mut self) -> Self {
+        self.hides = true;
+        self
+    }
+
+    /// Comes only when all of its group with a lower number are dead. 0 is there from the beginning, if it does not hide.
+    pub fn wave(mut self, wave: u32) -> Self {
+        self.wave = wave;
         self
     }
 
