@@ -662,6 +662,7 @@ impl World {
         let brings = |deed: &Deed| matches!(deed.what, Does::Duplicate);
         skill.deeds.iter().any(|deed| match (deed.to, &deed.what) {
             (_, Does::ChangeForm) => !self.has_another_form(index),
+            (_, Does::ThrowInto(ground)) => self.nearest_ground(target, ground).is_none(),
             (_, Does::Later(_, deeds))
                 if deeds.iter().any(|it| matches!(it.what, Does::ChangeForm)) =>
             {

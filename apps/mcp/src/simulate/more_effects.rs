@@ -39,10 +39,7 @@ const OF_TIMES: [&str; 3] = [
     "after damage from 10 attacks or spells",
 ];
 /// Not only those of the skill itself.
-const FASTER_ARROWS: [&str; 2] = [
-    "your arrows move twice as fast",
-    "arrows of non-spirit creatures move twice as fast",
-];
+const FASTER_ARROWS: &str = "your arrows move twice as fast";
 /// Texts that tell something once more in other words, or that the kind of the skill does already.
 const KNOWN: [&str; 40] = [
     "table: ",
@@ -110,11 +107,7 @@ impl Reader<'_> {
         let what = effect.what.as_str();
         let only_if = effect.only_if.as_deref();
         let is_word = matches!(what, "other" | "cost");
-        if effect
-            .text
-            .as_deref()
-            .is_some_and(|text| FASTER_ARROWS.contains(&text))
-        {
+        if effect.text.as_deref() == Some(FASTER_ARROWS) {
             let faster = Effect {
                 what: "faster_arrows".into(),
                 amount: Some(Amount::Number(100.0)),

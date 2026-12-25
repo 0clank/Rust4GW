@@ -62,6 +62,8 @@ pub struct Fighter {
     pub(crate) fixed_ranks: BTreeMap<String, u32>,
     pub(crate) long_casts_in: Option<(Duration, f32)>,
     pub(crate) infused: u32,
+    pub(crate) needs_rest: bool,
+    pub(crate) name: Option<String>,
 }
 
 /// A piece of armor. Each hit strikes one, and only what is on that one counts.
@@ -178,6 +180,8 @@ pub enum While {
     /// It has drunk alcohol, and that still shows.
     Drunk,
     Sober,
+    /// It has killed so many.
+    HasKilled(u32),
 }
 
 /// `Physical` is blunt, piercing or slashing.
@@ -244,6 +248,8 @@ impl Fighter {
             fixed_ranks: BTreeMap::new(),
             long_casts_in: None,
             infused: 0,
+            needs_rest: false,
+            name: None,
         }
     }
 
@@ -339,6 +345,18 @@ impl Fighter {
     /// So many of its five pieces of armor are infused.
     pub fn infused(mut self, pieces: u32) -> Self {
         self.infused = pieces;
+        self
+    }
+
+    /// Some skills are for a single one, which they name like a kind of creature.
+    pub fn name(mut self, name: &str) -> Self {
+        self.name = Some(name.to_owned());
+        self
+    }
+
+    /// Nothing kills it before it was put to rest, see [`Does::PutToRest`], as Dhuum.
+    pub fn needs_rest(mut self) -> Self {
+        self.needs_rest = true;
         self
     }
 
@@ -648,8 +666,10 @@ pub enum Which {
     Stopped,
     /// The same skill as the one that this skill has interrupted, whoever has it.
     LikeInterrupted,
-    /// With this name.
+    /// With this name,
     Named(&'static str),
+    /// or any other.
+    NotNamed(&'static str),
 }
 
 /// The attributes with the elements of elementalists.
@@ -766,6 +786,8 @@ pub enum Per {
     SufferingAtTarget(u32),
     /// Point of damage that whoever has the thing on took within the last second, above so many.
     HurtAbove(u32),
+    /// Somebody of the other side who lies dead in earshot.
+    DeadFoe,
 }
 
 impl Does {
@@ -966,6 +988,8 @@ pub enum Does {
     Renew(Duration),
     /// One of these, by chance.
     OneOf(Vec<Deed>),
+    /// All of these, for something that can hold only one deed.
+    All(Vec<Deed>),
     /// Whoever has more health than the other gives half of the difference to it.
     ShareHealth,
     Overcast(u32),
@@ -1086,6 +1110,8 @@ pub enum Does {
     TakeForm {
         skills: Vec<crate::scenario::SimSkill>,
         loses_effects: bool,
+        /// It attacks hand to hand, and takes so long for it, whatever it holds.
+        fists: Option<Duration>,
     },
     /// Its form ends.
     LeaveForm,
@@ -1105,6 +1131,40 @@ pub enum Does {
     FreeOrTakeOver {
         heals: u32,
     },
+    /// So many percent more morale, or a death penalty if below 0.
+    ChangeMorale(i32),
+    /// Heals so many percent of its maximum health, and less for each other member of its side in earshot.
+    HealPart {
+        percent: u32,
+        less_for_each: u32,
+    },
+    /// So many of 1,000 points until it is at rest, see [`Fighter::needs_rest`]. Then it dies as soon as it has less than a quarter
+    /// of its health.
+    PutToRest(u32),
+    /// Everything that the skill with this name has left on it is gone.
+    RemoveNamed(&'static str),
+    /// The traps of the other side that are this close to whoever does it are gone.
+    RemoveTraps(f32),
+    /// The first of these stays, or the one after the one that is there already.
+    LeavesNext(Vec<Stay>),
+    /// The skill that does this becomes one of these, by chance.
+    Becomes {
+        skills: Vec<crate::scenario::SimSkill>,
+        lasts: Duration,
+    },
+    /// The skill that does this becomes the elite skill of a dead boss of the same profession, for good.
+    CaptureElite,
+    /// Energy for somebody who is knocked out, see [`Gives::KnocksOut`]. With all of it, it stands up again.
+    StandUp(u32),
+    /// Those who are meant take off so much damage together, each the same part of it.
+    ShareShield {
+        points: u32,
+        lasts: Duration,
+    },
+    /// Whoever goes with the party comes to where the one is who does it.
+    FallBack,
+    /// It is thrown to the nearest place in earshot where the ground does one of these.
+    ThrowInto(&'static [u32]),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -1166,6 +1226,13 @@ pub enum To {
     /// Those on the other side who are this close to another one of the party, by the second number, if that one is this close to
     /// whoever does it, by the first. Somebody beside two of them is there twice.
     FoesAroundAllies(f32, f32),
+    /// Those who go with the party without being a hero or a henchman, this close to whoever does it.
+    Companions(f32),
+    /// Those on the other side who are further from the target than the first number, and not further than the second.
+    FoesInRing {
+        from: f32,
+        to: f32,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1243,6 +1310,10 @@ pub enum OnlyIf {
     HolderHasNoOther(Which),
     /// Such a creature of the other side is this close to whoever does it.
     CreatureNear(&'static str, u32),
+    /// Nobody of the other side is this close to whoever does it.
+    NoFoeNear(u32),
+    /// Something is so with whoever has the thing on.
+    HolderIs(While),
 }
 
 /// A hex, an enchantment, a condition or anything else that stays for a time.
@@ -1264,6 +1335,7 @@ pub struct Stay {
     pub(crate) again_if: Option<While>,
     /// See [`Stay::spreads`].
     pub(crate) spreads: bool,
+    pub(crate) only_while: Option<While>,
 }
 
 /// A place where something stays on all that are in it.
@@ -1302,6 +1374,7 @@ impl Stay {
             upkeep: 0,
             again_if: None,
             spreads: false,
+            only_while: None,
         }
     }
 
@@ -1313,6 +1386,12 @@ impl Stay {
 
     pub fn again_if(mut self, again_if: While) -> Self {
         self.again_if = Some(again_if);
+        self
+    }
+
+    /// Gone as soon as this is not so any more.
+    pub fn only_while(mut self, only_while: While) -> Self {
+        self.only_while = Some(only_while);
         self
     }
 
@@ -1368,6 +1447,7 @@ impl Stay {
         self.upkeep = self.upkeep.max(other.upkeep);
         self.again_if = self.again_if.or(other.again_if);
         self.spreads |= other.spreads;
+        self.only_while = self.only_while.or(other.only_while);
         self
     }
 
@@ -1602,6 +1682,39 @@ pub enum Gives {
     ArmorAgainstCreature(&'static str, i32),
     /// Points more with each attack that hits one of these.
     StrikeHarderAgainst(&'static str, i32),
+    /// Its maximum energy is just this, and so are its arrows of energy if there are any. For a form.
+    FormEnergy {
+        most: u32,
+        pips: Option<f32>,
+    },
+    /// Its attacks take as much as those of a mount, whatever the armor is. It goes by what the rider holds.
+    StrikesAsMount,
+    /// The other side does not see it.
+    Unseen,
+    /// The last point of health stays.
+    CannotDie,
+    /// No damage hurts it, but health can be stolen,
+    Invulnerable,
+    /// unless this is on it too.
+    Vulnerable,
+    /// It fights for whoever made this.
+    Capitulates,
+    /// Without health it does not die, but has some time to stand up, see [`Does::StandUp`].
+    KnocksOut,
+    /// Heroes with this look for foes around themselves, and not around the player.
+    OnOwnInitiative,
+    /// So many percent of its damage of the elements goes through any armor.
+    ElementsPierce(u32),
+    /// Percent more healing for it, and less for each other member of its side in earshot.
+    HealedMoreAlone {
+        percent: i32,
+        less_for_each: i32,
+    },
+    /// Takes off so many points of damage each second for each other member of its side who is this close.
+    SpareEachSecond {
+        points: u32,
+        range: u32,
+    },
 }
 
 /// What cannot happen to somebody.
@@ -1619,6 +1732,8 @@ pub enum Immune {
     Enchantments,
     /// It does not lose health in any other way than by damage.
     HealthLoss,
+    /// Ground that kills, see [`crate::GroundEffect::deadly`].
+    DeadlyGround,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1729,6 +1844,8 @@ pub enum When {
     Earns,
     /// It takes a step.
     Moves,
+    /// So many seconds have passed once more.
+    Every(u32),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

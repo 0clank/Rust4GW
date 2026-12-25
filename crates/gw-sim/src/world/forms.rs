@@ -1,5 +1,7 @@
 //! Foes that change into something else, and those that come because of a skill.
 
+use std::time::Duration;
+
 use gw_core::{Agent, range};
 
 use super::World;
@@ -77,10 +79,7 @@ impl World {
     /// It has other skills for a while, and all of them are ready but the one that ends this.
     // https://wiki.guildwars.com/wiki/Volfen_Blessing: "For the first 30 seconds, it's impossible to use Totem of Man as it is
     // recharging"
-    pub(super) fn take_form(&mut self, index: usize, skills: &[SimSkill], loses_effects: bool) {
-        if loses_effects {
-            self.lose_effects(index);
-        }
+    pub(super) fn take_form(&mut self, index: usize, skills: &[SimSkill], fists: Option<Duration>) {
         let now = self.now;
         let unit = &mut self.units[index];
         let nothing = SimSkill::new(0, Effect::Nothing);
@@ -106,6 +105,13 @@ impl World {
             unit.own_skills = Some(old);
             unit.form_slot = unit.last_used;
         }
+        if let (Some(time), Some(fighter)) = (fists, &mut unit.fighter)
+            && unit.own_arms.is_none()
+        {
+            let own = std::mem::replace(&mut fighter.attack_time, time);
+            unit.own_arms = Some((unit.reach, own));
+            unit.reach = range::exact::ADJACENT;
+        }
         (unit.last_used, unit.last_stopped) = (None, None);
         unit.doing = Doing::Nothing;
         unit.other_ranks = None;
@@ -113,7 +119,7 @@ impl World {
     }
 
     /// Everything that it was given, and the enchantments that it keeps up on others.
-    fn lose_effects(&mut self, index: usize) {
+    pub(super) fn lose_effects(&mut self, index: usize) {
         let always = self.units[index].fighter.iter().flat_map(|it| &it.always);
         let always: Vec<_> = always.map(|(skill, _)| *skill).collect();
         let me = self.units[index].id();
@@ -153,6 +159,10 @@ impl World {
         if let Some(own) = unit.own_skills.take() {
             unit.skills = own;
         }
+        if let (Some((reach, time)), Some(fighter)) = (unit.own_arms.take(), &mut unit.fighter) {
+            (unit.reach, fighter.attack_time) = (reach, time);
+        }
+        unit.knock_outs = 0;
         (unit.last_used, unit.last_stopped) = (None, None);
         unit.doing = Doing::Nothing;
         for slot in 0..unit.skills.len() {

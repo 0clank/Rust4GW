@@ -2243,6 +2243,7 @@ fn a_form_has_its_own_skills_and_ends_by_itself_or_by_its_totem() {
     let form = Does::TakeForm {
         skills: vec![at_foe(11, damage(33)), totem],
         loses_effects: true,
+        fists: None,
     };
     let in_form = Gives::InForm {
         armor: Some(80),
@@ -2291,6 +2292,7 @@ fn losing_all_effects_comes_to_an_end() {
     let form = Does::TakeForm {
         skills: Vec::new(),
         loses_effects: true,
+        fists: None,
     };
     let sim = start(
         [idle(900.0)],

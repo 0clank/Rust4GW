@@ -11,6 +11,7 @@ pub(crate) mod flee;
 mod forms;
 mod hidden;
 mod items;
+mod mission;
 pub(crate) mod morale;
 mod places;
 mod prepare;
@@ -257,6 +258,9 @@ pub struct World {
     title: Option<TitleId>,
     /// What the player has on while a title is shown.
     title_effects: Vec<(TitleId, SkillId, crate::fight::Stay)>,
+    /// What the player or the whole party uses on arrival.
+    begins_with: Vec<(bool, SimSkill)>,
+    ghost: Option<SimSkill>,
     weapon_set: Option<WeaponSet>,
     loading_time: Duration,
 
@@ -700,6 +704,8 @@ impl World {
             known_skills,
             title: None,
             title_effects: scenario.title_effects,
+            begins_with: scenario.begins_with,
+            ghost: scenario.ghost,
             weapon_set: None,
             loading_time: scenario.loading,
             loading: None,
@@ -959,6 +965,11 @@ impl World {
         }
         for (at, stuff, owner) in items {
             self.drop_stuff(at, stuff, owner);
+        }
+        if self.map.instance != Instance::Outpost {
+            for index in 0..self.party_size() {
+                self.begin_here(index);
+            }
         }
         self.happened(Happened::Arrived(id));
     }

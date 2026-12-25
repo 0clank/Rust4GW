@@ -49,6 +49,17 @@ pub(crate) struct Unit {
     pub own_skills: Option<Vec<Slot>>,
     /// The slot of the skill that has given it the form.
     pub form_slot: Option<usize>,
+    /// How far it reached and how long its attacks took before the form.
+    pub own_arms: Option<(f32, Duration)>,
+    /// Its own side, while it fights for another one.
+    pub own_side: Option<(Side, Allegiance)>,
+    /// How often it has stood up again after being knocked out.
+    pub knock_outs: u32,
+    /// How far it is put to rest, of 1,000.
+    pub rest: u32,
+    pub kills: u32,
+    /// Damage that others have kept off it in this second, and which one that is.
+    pub spared: (u64, f32),
     /// It has made another one like it.
     pub has_duplicate: bool,
     /// Points of Overcast that are left.
@@ -291,6 +302,12 @@ impl Unit {
             form: None,
             own_skills: None,
             form_slot: None,
+            own_arms: None,
+            own_side: None,
+            knock_outs: 0,
+            rest: 0,
+            kills: 0,
+            spared: (0, 0.0),
             has_duplicate: false,
             overcast: 0.0,
             skills: Vec::new(),
