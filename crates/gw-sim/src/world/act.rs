@@ -860,6 +860,8 @@ impl World {
     pub(super) fn begin_cast(&mut self, index: usize, slot: usize, target: AgentId) {
         let halves = self.units[index].skills[slot].skill.halves.0;
         let is_half = self.happens(halves);
+        let on = self.find(target).map(|it| &self.units[it]);
+        let usual = self.units[index].activation_on(&self.units[index].skills[slot].skill, on);
         let unit = &mut self.units[index];
         let cost = unit.cost_of(slot);
         // An attack that has not landed yet is lost
@@ -872,9 +874,9 @@ impl World {
         } else if skill.activation.is_zero() && skill.weapon != 0 {
             unit.attack_time()
         } else if is_half {
-            unit.half_activation_of(used)
+            unit.half_activation_of(used).min(usual)
         } else {
-            unit.activation_of(used)
+            usual
         };
         let cast = Cast {
             slot,
@@ -1415,6 +1417,8 @@ impl World {
             unit.more_corpses = corpses.saturating_sub(1);
             unit.toll.dies_free |= unit.is_doomed();
             self.dies(index);
+            self.end_at_death(index);
+            self.end_hexes_of(index);
             self.mourn(index);
             let unit = &mut self.units[index];
             unit.staying.clear();

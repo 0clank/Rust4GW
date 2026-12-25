@@ -52,7 +52,7 @@ pub fn foes_near(range: f32) -> To {
     To::FoesNear { range, most: None }
 }
 
-fn around_holder(range: f32, with_holder: bool) -> To {
+pub fn around_holder(range: f32, with_holder: bool) -> To {
     To::FoesAroundHolder { range, with_holder }
 }
 

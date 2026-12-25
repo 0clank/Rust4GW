@@ -183,9 +183,29 @@ fn strengthens_attacks(stay: &Stay) -> bool {
     gives.any(|it| matches!(it, Gives::StrikeHarder(points) if *points > 0))
 }
 
+fn removes_hexes(does: &Does) -> bool {
+    matches!(
+        does,
+        Does::RemoveHex | Does::RemoveHexOf(_) | Does::RemoveKind(SkillKind::Hex, _)
+    )
+}
+
+/// From somebody else, and not as its price. An attack is of use all the same.
+fn removes_enchantments(skill: &SimSkill, deed: &Deed) -> bool {
+    match deed.what {
+        Does::RemoveEnchantment => true,
+        Does::RemoveKind(SkillKind::Enchantment, _) => {
+            deed.to != To::Own && skill.kind != SkillKind::Attack
+        }
+        _ => false,
+    }
+}
+
 /// Whether it hurts others near the target too.
 fn hits_area(skill: &SimSkill) -> bool {
-    let is_around = |deed: &Deed| matches!(deed.to, To::FoesAround { .. });
+    let is_around = |deed: &Deed| {
+        matches!(deed.to, To::FoesAround { .. }) || matches!(deed.what, Does::PassOn { .. })
+    };
     skill.kind != SkillKind::Attack
         && skill.deeds.iter().any(|deed| match &deed.what {
             Does::Later(_, deeds) => deeds.iter().any(is_around),
@@ -553,7 +573,9 @@ impl World {
             OnlyIf::Hexes(count) => hexes(target) < count,
             OnlyIf::HexOf(of) => !target.has_hex_of(of),
             OnlyIf::HealthBelow(percent) => own.health_part() * 100.0 >= percent as f32,
-            OnlyIf::Interrupted => !skill.deeds.iter().any(interrupts) && target.cast.is_none(),
+            OnlyIf::Interrupted | OnlyIf::UsedSkill => {
+                !skill.deeds.iter().any(interrupts) && target.cast.is_none()
+            }
             _ => false,
         })
     }
@@ -678,7 +700,7 @@ impl World {
                     .filter(|_| has_spirit || !goes_by_spirits(deed))
                     .map(|target| (3, target));
             }
-            if does(|does| matches!(does, Does::RemoveHex | Does::RemoveHexOf(_))) {
+            if does(removes_hexes) {
                 let is_hex =
                     |it: &Staying| it.kind == SkillKind::Hex && it.stay.condition.is_none();
                 // https://wiki.guildwars.com/wiki/Shatter_Hex: "The AI will only use this on party members, not other allies"
@@ -734,10 +756,12 @@ impl World {
         let Some(aim) = aim else {
             return self.has_to_renew(index, skill).then_some((4, index));
         };
-        if does(|does| matches!(does, Does::HealMinions(_))) {
-            let minions = self.units.iter().filter(|unit| {
-                unit.is_up() && unit.minion.as_ref().is_some_and(|it| it.master == me)
-            });
+        let heals_all = does(|does| matches!(does, Does::HealUndead(_)));
+        if heals_all || does(|does| matches!(does, Does::HealMinions(_))) {
+            let minions = self.undead_beside(index).into_iter();
+            let minions = minions
+                .map(|it| &self.units[it])
+                .filter(|unit| heals_all || unit.minion.as_ref().is_some_and(|it| it.master == me));
             let health: Vec<_> = minions.map(Unit::health_part).collect();
             let usual = health.iter().sum::<f32>() / health.len().max(1) as f32;
             return (!health.is_empty() && usual < HURT_MINIONS).then_some((5, index));
@@ -863,7 +887,11 @@ impl World {
                 if skill.kind == SkillKind::Hex && target.spirit.is_some() {
                     return None;
                 }
-                if does(|does| matches!(does, Does::RemoveEnchantment)) {
+                if skill
+                    .deeds
+                    .iter()
+                    .any(|deed| removes_enchantments(skill, deed))
+                {
                     let mut staying = target.staying.iter();
                     let is_enchanted = staying.any(|it| it.kind == SkillKind::Enchantment);
                     return is_enchanted.then_some((5, aim));
@@ -1050,8 +1078,10 @@ impl World {
         let own = &self.units[index];
         let waits = |deed: &Deed| matches!(&deed.what, Does::Leaves(stay) if !stay.on.is_empty());
         let is_hex = skill.kind == SkillKind::Hex && skill.deeds.iter().any(waits);
-        let removes = |deed: &Deed| matches!(deed.what, Does::RemoveEnchantment);
-        let removes = skill.deeds.iter().any(removes);
+        let removes = skill
+            .deeds
+            .iter()
+            .any(|deed| removes_enchantments(skill, deed));
         if own.is_foe() && skill.kind == SkillKind::Hex {
             let has_none = |unit: &Unit| {
                 (unit.is_somebody() || unit.minion.is_some())

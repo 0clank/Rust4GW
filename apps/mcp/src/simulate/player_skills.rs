@@ -475,8 +475,7 @@ impl Reader<'_> {
                     vec![Deed::new(back.clone(), To::Target)],
                 );
                 let others = Deed::new(back, To::Dead(AREA));
-                self.does_when(To::Own, UNTIL_REMOVED, When::Ends, others.clone());
-                self.does_when(To::Own, UNTIL_REMOVED, When::Dies, others);
+                self.does_when(To::Own, UNTIL_REMOVED, When::Ends, others);
                 let own = Deed::new(own, To::Holder);
                 self.does_when(To::Own, UNTIL_REMOVED, When::Dies, own);
             }
