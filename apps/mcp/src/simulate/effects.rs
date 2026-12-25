@@ -358,7 +358,6 @@ impl Reader<'_> {
             "an enchantment was removed" | "a hex was removed from the ally" => OnlyIf::Removed,
             "main foe has a hex or enchantment" => OnlyIf::HexOrEnchantment,
             "2 or more hexes on the foe" => OnlyIf::Hexes(2),
-            "one for each spirit within earshot" => OnlyIf::SpiritNear,
             "you are below the health threshold" => {
                 let part = self.number(&Some(Amount::Value("% Health".into())))?;
                 OnlyIf::HealthBelow(part as u32)
@@ -540,7 +539,13 @@ impl Reader<'_> {
             }
             Some("each hit") => {
                 let times = self.number(&effect.times);
-                self.when_on(To::Target, When::Hits, does, To::Target, UNTIL_REMOVED);
+                // Nobody gives something good to the one that was hit
+                let is_good = matches!(
+                    does,
+                    Does::GainEnergy(_) | Does::Heal(_) | Does::GainAdrenaline(_)
+                );
+                let to = if is_good { To::Holder } else { To::Target };
+                self.when_on(To::Target, When::Hits, does, to, UNTIL_REMOVED);
                 if let Some(times) = times {
                     let stay = self.stay(To::Target, UNTIL_REMOVED);
                     *stay = stay.clone().times(times as u32);
@@ -680,7 +685,20 @@ impl Reader<'_> {
             },
             "remove_hex" => Does::RemoveHex,
             "remove_enchantment" => Does::RemoveEnchantment,
-            "remove_condition" => Does::RemoveConditions,
+            "remove_condition" => {
+                let count = self
+                    .points(effect)
+                    .or(self.number(&effect.times).map(|it| it as u32));
+                let only = effect.of.as_deref().map(condition);
+                match (count, only) {
+                    (count, Some(Some(only))) => {
+                        Does::RemoveCondition(count.unwrap_or(1), Some(only))
+                    }
+                    (Some(count), None) => Does::RemoveCondition(count, None),
+                    // All, or several kinds of them
+                    _ => Does::RemoveConditions,
+                }
+            }
             "condition" => {
                 let condition = condition(effect.of.as_deref()?)?;
                 Does::Leaves(Stay::condition(condition, self.lasts(effect)?))
@@ -1056,6 +1074,53 @@ mod tests {
         // Only the spell itself is kept from being ready
         has("Auspicious Incantation", &["of: Cost", "Disable(LastUsed"]);
         has("Destructive Was Glaive", &["(Ends, Deed { what: Damage("]);
+    }
+
+    /// Meteor Shower goes on for 9 s, and nobody lies there that long. Mend Condition takes one condition and not all.
+    #[test]
+    fn some_numbers_are_not_about_one_time_alone() {
+        let has = |name: &str, part: &str| {
+            let deeds = deeds_of(name, 12);
+            assert!(deeds.contains(part), "{name}: {part} is not in {deeds}");
+        };
+        has("Meteor Shower", "KnockDown(2s)");
+        has(
+            "Shield of Judgment",
+            "(HitByAttack, Deed { what: KnockDown(2s)",
+        );
+        has("Backbreaker", "KnockDown(4s)");
+        has("Mend Condition", "RemoveCondition(1, None)");
+        has("Purge Conditions", "RemoveConditions");
+        has("Weapon of Fury", "GainEnergy(1), to: Holder");
+    }
+
+    /// Rarer ones, with what each of them is about.
+    #[test]
+    fn what_hardly_any_skill_does_is_read_too() {
+        for (name, part) in [
+            (
+                "Scourge Healing",
+                "(Healed, Deed { what: Damage(67, Some(Holy)), to: Target",
+            ),
+            ("Dwayna's Sorrow", "to: AlliesAround(252.0)"),
+            ("Viper's Defense", "StepAway(252.0)"),
+            (
+                "Blood Bond",
+                "(Dies, Deed { what: Heal(84), to: AlliesAroundHolder(166.0)",
+            ),
+            ("Frozen Soil", "Cannot(Revives)"),
+            ("Teinai's Heat", "(Suffers(Weakness), SlowerAttack(33))"),
+            (
+                "Mantra of Persistence",
+                "KindOfAttribute(Hex, \"Illusion Magic\")",
+            ),
+            ("Deny Hexes", "of: Recharging(Of(\"Divine Favor\"))"),
+            ("Vengeance", "(Ends, Deed { what: Destroy, to: Holder"),
+            ("Balthazar's Pendulum", "Immune(KnockDown)"),
+        ] {
+            let deeds = deeds_of(name, 12);
+            assert!(deeds.contains(part), "{name}: {part} is not in {deeds}");
+        }
     }
 
     /// All numbers are those of the wiki for rank 12.

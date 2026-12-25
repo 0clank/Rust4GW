@@ -122,6 +122,12 @@ pub enum While {
     Without(SkillKind),
     NotOvercast,
     HexedOrSuffering,
+    Suffers(Condition),
+    NeitherHexedNorEnchanted,
+    EnergyBelow(u32),
+    /// Fewer than so many own ones.
+    MinionsBelow(usize),
+    Down,
 }
 
 /// `Physical` is blunt, piercing or slashing.
@@ -444,6 +450,13 @@ pub enum Which {
     AttacksNotOf(&'static str),
     /// A spell of one of the two attributes.
     SpellsOfEither(&'static str, &'static str),
+    /// Such as the enchantments of dervishes,
+    KindOf(SkillKind, gw_core::Profession),
+    /// or the hexes of an attribute.
+    KindOfAttribute(SkillKind, &'static str),
+    HexesOfElements,
+    /// Brings somebody back to life.
+    Revives,
 }
 
 /// The attributes with the elements of elementalists.
@@ -522,6 +535,8 @@ pub enum Per {
     Cost,
     /// Point of health that whoever does it has now.
     OwnHealth,
+    /// Point of health that whoever does it can have.
+    MostHealth,
     /// Enchantment that whoever does it keeps up.
     Maintained,
     /// Like [`Self::Removed`], but only what comes from skills of this profession.
@@ -532,6 +547,16 @@ pub enum Per {
     OwnEnergy,
     /// Spirit or minion of whoever does it, in earshot.
     OwnSummoned,
+    /// One of these skills of whoever does it that is recharging,
+    Recharging(Which),
+    /// or of the others that it has besides the one that does this.
+    OtherSkill(Which),
+    /// Somebody of the other side this close to the target, itself too.
+    FoeAtTarget(u32),
+    /// Point of energy that the target has less than it can have.
+    EnergyMissing,
+    /// Point of Overcast of whoever does it.
+    OwnOvercast,
 }
 
 impl Does {
@@ -547,11 +572,14 @@ impl Does {
             Self::GainAdrenaline(_) => Self::GainAdrenaline(points),
             Self::StrikeHarder(_) => Self::StrikeHarder(points),
             Self::RemoveCondition(_, only) => Self::RemoveCondition(points, *only),
+            Self::RemoveKind(kind, _) => Self::RemoveKind(*kind, points),
+            Self::Disable(which, time) => Self::Disable(*which, *time * points),
             Self::Leaves(stay) => {
                 let mut stay = stay.clone();
                 for gives in &mut stay.gives {
                     match gives {
                         Gives::HealthPips(pips) => *pips = points as f32 * pips.signum(),
+                        Gives::EnergyPips(pips) => *pips = points as f32 * pips.signum(),
                         Gives::Armor(armor) => *armor = points as i32 * armor.signum(),
                         _ => {}
                     }
@@ -629,6 +657,12 @@ pub enum Against {
     Idle,
     /// A spirit of its own side is in earshot.
     NearSpirit,
+    /// Something makes it run faster than usual.
+    Faster,
+    /// It has at least two conditions.
+    TwoConditions,
+    /// It uses a skill, but not an attack.
+    UsingNoAttack,
     /// This close to whoever does it.
     Within(f32),
 }
@@ -730,6 +764,16 @@ pub enum Does {
     LosePart(u32),
     /// Everybody on its side this close to the target gets its conditions too, for the time that they have left.
     SpreadConditions(f32),
+    /// The same for this percent more time, but not for more than 30 seconds.
+    SpreadConditionsFor(f32, u32),
+    /// The target gets all conditions of whoever does it, who keeps them.
+    CopyConditions,
+    /// It dies at once.
+    Destroy,
+    /// Goes so far away from the target, at once.
+    StepAway(f32),
+    /// Goes to the corpse that the skill uses, at once.
+    StepToCorpse,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -767,6 +811,8 @@ pub enum To {
     OthersNear(f32),
     /// Whoever has the thing on that made this happen.
     Holder,
+    /// The others on the side of whoever has made the thing who are this close to the one that has it on.
+    AlliesAroundHolder(f32),
     /// Those on the other side of whoever has made the thing who are this close to the one that has it on.
     FoesAroundHolder {
         range: f32,
@@ -814,6 +860,14 @@ pub enum OnlyIf {
     Critical,
     /// The hit that made this happen took more than this.
     HitForMore(u32),
+    /// The target has no other hex of this profession.
+    LastHexOf(gw_core::Profession),
+    /// The target has at least as many enchantments as whoever does it.
+    NoFewerEnchantments,
+    /// The target is dead now.
+    Killed,
+    /// Whoever has the thing on that made this happen has more health than the target.
+    HolderHealthier,
 }
 
 /// A hex, an enchantment, a condition or anything else that stays for a time.
@@ -927,8 +981,11 @@ impl Stay {
         self.lasts
     }
 
+    /// The same thing once more is not twice as much.
     pub fn gives(mut self, gives: Gives) -> Self {
-        self.gives.push(gives);
+        if !self.gives.contains(&gives) {
+            self.gives.push(gives);
+        }
         self
     }
 
@@ -1030,6 +1087,23 @@ pub enum Gives {
     ConditionsLonger(i32),
     HexesLonger(i32),
     EnchantmentsLonger(i32),
+    /// Percent that what it puts on somebody with these skills stays longer,
+    Longer(Which, i32),
+    /// or what somebody puts on it, below 0 for shorter.
+    LongerOnIt(Which, i32),
+    /// Nothing makes it run faster than usual.
+    NoFasterMove,
+    /// Whoever it knocks down, or whoever has this on, lies at least so long.
+    LiesFor(Duration),
+    /// Arrows for each condition and hex on it.
+    PipsForSuffering {
+        health: f32,
+        energy: f32,
+    },
+    /// Points of health for each enchantment on it.
+    HealthForEnchantments(u32),
+    /// Points less from each hit for each enchantment of this profession on it.
+    LessForEnchantments(u32, gw_core::Profession),
 }
 
 /// What cannot happen to somebody.
@@ -1119,6 +1193,14 @@ pub enum When {
     Sacrifices,
     /// Each second while this is on it.
     EachSecond,
+    /// A skill heals it.
+    Healed,
+    /// [`Gives::Survives`] has just kept it alive.
+    Survives,
+    /// It gets a hex of this attribute.
+    GetsHexOf(&'static str),
+    /// Something let it lose less than a hit would have taken, see [`Gives::Limit`].
+    Limited,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

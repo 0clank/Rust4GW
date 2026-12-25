@@ -795,6 +795,22 @@ impl World {
         true
     }
 
+    /// A point close to this one that somebody can walk to from where it is, and its plane.
+    pub(super) fn spot_near(
+        &self,
+        index: usize,
+        to: Position,
+        far: f32,
+    ) -> Option<(Position, u32)> {
+        let ground = self.here()?.ground.as_ref()?;
+        let agent = &self.units[index].agent;
+        let start = ground.nearest(agent.position, Some(agent.plane))?;
+        let end = ground.nearest(to, None)?;
+        let is_close = end.at.distance_to(agent.position) <= far;
+        ground.way(start, end).filter(|_| is_close)?;
+        Some((end.at, ground.plane_of(end.piece)))
+    }
+
     fn look_for_way(&self, index: usize, to: Position) -> Option<Way> {
         let ground = self.here()?.ground.as_ref()?;
         let agent = &self.units[index].agent;

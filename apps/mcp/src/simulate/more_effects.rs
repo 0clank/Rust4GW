@@ -145,7 +145,10 @@ impl Reader<'_> {
             }
             return Some(());
         }
-        if self.of_one(effect).is_some() || self.of_few(effect).is_some() {
+        if self.of_one(effect).is_some()
+            || self.of_rare(effect).is_some()
+            || self.of_few(effect).is_some()
+        {
             return Some(());
         }
         let how = match only_if {
@@ -443,6 +446,17 @@ impl Reader<'_> {
         Some(())
     }
 
+    pub fn in_zone(&mut self, is_for: ZoneFor, lasts: Duration) -> &mut Stay {
+        let place = match self.zones.iter().position(|(it, _)| *it == is_for) {
+            Some(place) => place,
+            None => {
+                self.zones.push((is_for, Stay::new(lasts)));
+                self.zones.len() - 1
+            }
+        };
+        &mut self.zones[place].1
+    }
+
     /// What a well or a ward gives those in it.
     fn of_zone(&mut self, effect: &Effect) -> Option<()> {
         if !effect.against.is_empty() || effect.on.is_some() {
@@ -451,14 +465,7 @@ impl Reader<'_> {
         let is_for = zone_for(effect)?;
         let gives = self.more_gives(effect)?;
         let lasts = self.lasts(effect)?;
-        let place = match self.zones.iter().position(|(it, _)| *it == is_for) {
-            Some(place) => place,
-            None => {
-                self.zones.push((is_for, Stay::new(lasts)));
-                self.zones.len() - 1
-            }
-        };
-        let stay = &mut self.zones[place].1;
+        let stay = self.in_zone(is_for, lasts);
         *stay = gives.into_iter().fold(stay.clone(), Stay::gives);
         Some(())
     }
@@ -1005,7 +1012,15 @@ impl Reader<'_> {
         let points = self.points(effect);
         let times = self.number(&effect.times).map(|it| it as u32);
         Some(match effect.what.as_str() {
-            "knock_down" => Does::KnockDown(self.lasts(effect).unwrap_or(LIES_FOR)),
+            "knock_down" => {
+                // Otherwise it is how long somebody can be knocked down by it
+                let is_once = matches!(
+                    effect.on.as_deref(),
+                    None | Some("hit" | "end" | "trap triggered")
+                );
+                let lies = self.lasts(effect).filter(|_| is_once);
+                Does::KnockDown(lies.unwrap_or(LIES_FOR))
+            }
             // Without a number it is as much as a hit gives
             "adrenaline_gain" => Does::GainAdrenaline(points.unwrap_or(1)),
             "adrenaline_loss" => Does::LoseAdrenaline(points.unwrap_or(ALL_ADRENALINE)),

@@ -771,3 +771,171 @@ fn one_skill_can_leave_several_things_on_somebody() {
     wait(&sim, 3_000);
     assert_eq!(hurt(&sim, Who::Foe)[..2], [40.0, 9.0]);
 }
+
+/// https://wiki.guildwars.com/wiki/Shadow_step: beside the target at once, or away from it.
+#[test]
+fn a_shadow_step_goes_to_the_target_or_away_from_it() {
+    let is_at = |does| {
+        let step = Deed::new(does, To::Own);
+        let step = skill(1, SkillKind::Spell, Aim::Foe, [step]);
+        let sim = start([idle(900.0)], [step]);
+        use_skill(&sim, 1);
+        wait(&sim, 500);
+        sim.world(|world| world.player().unwrap().position.x)
+    };
+    let beside = is_at(Does::StepToTarget);
+    assert!((750.0..900.0).contains(&beside), "{beside}");
+    assert_eq!(is_at(Does::StepAway(240.0)).round(), -240.0);
+}
+
+/// Scourge Healing: whoever heals the one with the hex is hurt.
+#[test]
+fn a_healer_can_be_hurt_for_healing() {
+    let hex = on_self(When::Healed, damage(67), To::Target);
+    let heal = Deed::new(Does::Heal(20), To::Target);
+    let heal = skill(1, SkillKind::Spell, Aim::Ally, [heal]);
+    let lost = |hex: SimSkill| {
+        let foes = [idle(900.0), caster(heal.clone())];
+        let sim = start(foes, [hex, at_foe(2, damage(600))]);
+        for slot in 1..=2 {
+            use_skill(&sim, slot);
+            wait(&sim, 1_000);
+        }
+        wait(&sim, 5_000);
+        hurt(&sim, Who::Foe)
+    };
+    assert!(lost(at_foe(1, hex)).contains(&67.0));
+    assert!(!lost(at_foe(1, stays(Gives::Armor(0)))).contains(&67.0));
+}
+
+/// Spoil Victor: only when the one it hits has less health than itself.
+#[test]
+fn a_hex_can_hurt_whoever_attacks_somebody_weaker() {
+    let hex = Deed::new(Does::LoseHealth(85), To::Holder).only_if(OnlyIf::HolderHealthier);
+    let hex = Does::Leaves(Stay::new(LONG).on(When::Hits, hex));
+    let lost = |health: u32| {
+        let foe = Foe::at(100.0, 0.0).health(health).fighter(unarmed());
+        let sim = start([foe], [at_foe(1, hex.clone())]);
+        use_skill(&sim, 1);
+        wait(&sim, 6_000);
+        hurt(&sim, Who::Foe).contains(&85.0)
+    };
+    assert_eq!((lost(1_000), lost(400)), (true, false));
+}
+
+/// Chilling Winds: the next hex of its attribute stays longer, and the one after that does not.
+/// https://wiki.guildwars.com/wiki/Deep_Freeze and https://wiki.guildwars.com/wiki/Backfire have the attributes.
+#[test]
+fn the_next_hex_of_an_attribute_can_stay_longer() {
+    const WATER: &str = "Water Magic";
+    const DEEP_FREEZE: u32 = 234;
+    const BACKFIRE: u32 = 28;
+    let winds = Stay::new(LONG)
+        .gives(Gives::LongerOnIt(
+            Which::KindOfAttribute(SkillKind::Hex, WATER),
+            100,
+        ))
+        .counted(1, When::GetsHexOf(WATER));
+    let is_over_after_five_seconds = |id: u32| {
+        let hex = Stay::new(ms(3_000)).on(When::RunsOut, Deed::new(damage(5), To::Holder));
+        let hex = Deed::new(Does::Leaves(hex), To::Target);
+        let hex = skill(id, SkillKind::Hex, Aim::Foe, [hex]);
+        let sim = start([idle(900.0)], [at_foe(1, Does::Leaves(winds.clone())), hex]);
+        use_skill(&sim, 1);
+        wait(&sim, 1_500);
+        use_skill(&sim, 2);
+        wait(&sim, 5_000);
+        !hurt(&sim, Who::Foe).is_empty()
+    };
+    assert!(!is_over_after_five_seconds(DEEP_FREEZE));
+    assert!(is_over_after_five_seconds(BACKFIRE));
+}
+
+/// Judge's Intervention: what kept somebody alive also hurts those around.
+#[test]
+fn being_kept_alive_can_do_something_to_others() {
+    let around = To::FoesAroundHolder {
+        range: NEARBY,
+        with_holder: true,
+    };
+    let guard = Stay::new(LONG)
+        .gives(Gives::Survives(100))
+        .on(When::Survives, Deed::new(damage(9), around));
+    let skills = vec![at_foe(1, Does::Leaves(guard)), at_foe(2, damage(2_000))];
+    assert_eq!(foes_lose([idle(900.0)], skills), [9.0]);
+}
+
+/// Life Transfer and Star Burst: as much for each foe at the target.
+#[test]
+fn something_can_go_by_how_many_foes_are_at_the_target() {
+    let harm = Deed::new(damage(0), To::Target);
+    let harm = harm.for_each(Each::Points(10), Per::FoeAtTarget(166), None);
+    let harm = || skill(1, SkillKind::Spell, Aim::Foe, [harm.clone()]);
+    let far = || idle(1_200.0);
+    assert_eq!(foes_lose([idle(900.0), far()], vec![harm()]), [10.0]);
+    let three = [idle(900.0), idle(950.0), idle(1_000.0), far()];
+    assert_eq!(foes_lose(three, vec![harm()]), [30.0]);
+}
+
+/// Contagion and Extend Conditions: conditions go on to others, and stay where they were.
+#[test]
+fn conditions_can_be_copied_to_foes_and_last_longer_there() {
+    let burn = Does::Leaves(Stay::condition(Condition::Burning, ms(4_000)));
+    let health_after = |spread: Does| {
+        let foes = [idle(900.0), idle(1_000.0)];
+        let sim = start(foes, [at_foe(1, burn.clone()), at_foe(2, spread)]);
+        use_skill(&sim, 1);
+        wait(&sim, 500);
+        use_skill(&sim, 2);
+        wait(&sim, 10_000);
+        sim.world(|world| world.foes().iter().map(|it| it.health).collect::<Vec<_>>())
+    };
+    let same = health_after(Does::SpreadConditions(166.0));
+    let longer = health_after(Does::SpreadConditionsFor(166.0, 100));
+    assert!(same[0] < 1.0 && (same[0] - longer[0]).abs() < 0.001);
+    assert!(longer[1] < same[1] && same[1] < 1.0, "{same:?} {longer:?}");
+}
+
+/// Earthbind: a knock down of 2 seconds lasts 3.
+#[test]
+fn whoever_is_knocked_down_can_lie_there_for_longer() {
+    let lies_after_two_and_a_half = |gives| {
+        let down = Does::KnockDown(ms(2_000));
+        let sim = start([idle(900.0)], [at_foe(1, stays(gives)), at_foe(2, down)]);
+        use_skill(&sim, 1);
+        wait(&sim, 2_000);
+        use_skill(&sim, 2);
+        wait(&sim, 2_600);
+        sim.world(|world| world.foes()[0].model_state == Agent::STATE_KNOCKED_DOWN)
+    };
+    assert!(lies_after_two_and_a_half(Gives::LiesFor(ms(3_000))));
+    assert!(!lies_after_two_and_a_half(Gives::Armor(0)));
+}
+
+/// Frozen Soil: nobody comes back while the spirit is there.
+#[test]
+fn a_spirit_can_keep_everybody_from_reviving() {
+    let is_revived = |gives| {
+        let revive = Does::Revive {
+            health: Some(50),
+            energy: 50,
+        };
+        let revive = Deed::new(revive, To::Target);
+        let revive = skill(1, SkillKind::Spell, Aim::DeadAlly, [revive]);
+        let spirit = Spirit::new(8, LONG).zone(ZoneFor::All, Stay::new(LONG).gives(gives));
+        let field = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+        let sim = Scenario::new(field.foe(idle(900.0)))
+            .player(player([for_self(1, Does::Summon(spirit))]))
+            .hero(HeroId(1), player([revive]))
+            .hero(HeroId(2), player([]))
+            .start();
+        use_skill(&sim, 1);
+        wait(&sim, 2_000);
+        let hero = sim.world(|world| world.heroes()[1].id);
+        sim.world(|world| world.kill(hero));
+        wait(&sim, 10_000);
+        sim.world(|world| !world.heroes()[1].is_dead())
+    };
+    assert!(is_revived(Gives::Armor(0)));
+    assert!(!is_revived(Gives::Cannot(Which::Revives)));
+}
