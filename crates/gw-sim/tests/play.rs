@@ -482,7 +482,8 @@ fn a_shrine_gives_the_dead_all_health_and_a_living_hero_keeps_its_own() -> Resul
     session.sleep(ms(1_000))?;
     let agents = session.agents()?;
     let shown = |id| agents.iter().find(|agent| agent.id == id).unwrap();
-    assert_near(shown(hero).position, 3_000.0, 0.0);
+    // Beside the player
+    assert!(shown(hero).position.distance_to(at(3_000.0, 0.0)) < 150.0);
     assert_eq!(shown(player).health, 1.0);
     assert!(shown(hero).health < 1.0);
     Ok(())

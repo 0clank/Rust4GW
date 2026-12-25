@@ -180,9 +180,10 @@ const RANK: u32 = 12;
 const BLEEDS_FOR: Duration = Duration::from_secs(5);
 /// Of 2,435 recorded ones.
 const SHOTS_OF_FIENDS: f32 = 1_200.0;
-/// https://wiki.guildwars.com/wiki/Minion: it hits every 3.10 s, and a bone fiend every 1.86 s.
-const HITS_EVERY: Duration = Duration::from_millis(3_100);
-const FIEND_HITS_EVERY: Duration = Duration::from_millis(1_860);
+/// https://wiki.guildwars.com/wiki/Minion: it hits every 3.10 s, and a bone fiend every 1.86 s. That is in the middle. Every attack
+/// begins up to 0.4 s late, and the shortest time between those of bone fiends in recordings was 1.74 s.
+const HITS_EVERY: Duration = Duration::from_millis(2_970);
+const FIEND_HITS_EVERY: Duration = Duration::from_millis(1_740);
 
 /// By the words of the database.
 pub fn by_name(name: &str) -> Option<Kind> {
@@ -221,6 +222,12 @@ pub fn minion(kind: Kind, level: u32, death_magic: u32) -> Minion {
         Kind::BoneFiend | Kind::BoneMinion => 2.84 * at + 3.1,
         _ => 3.75 * at + 5.0,
     };
+    // The wiki calls the bone fiend a ranger, and those have this. The same spells took as much from one in recordings as from spirits
+    // with 100 armor, as Mind Burn 42 in 177 hits, and arrows more
+    let more_against_elements = match kind {
+        Kind::BoneFiend => 30,
+        _ => 0,
+    };
     let (every, reach) = match kind {
         Kind::BoneFiend => (FIEND_HITS_EVERY, range::exact::LONGBOW / 2.0),
         _ => (HITS_EVERY, range::exact::TOUCH),
@@ -232,6 +239,15 @@ pub fn minion(kind: Kind, level: u32, death_magic: u32) -> Minion {
         .strike_level(60)
         .weapon_rank(OWN_WEAPON, RANK)
         .shot_speed(SHOTS_OF_FIENDS);
+    let elements = [
+        DamageKind::Fire,
+        DamageKind::Cold,
+        DamageKind::Earth,
+        DamageKind::Lightning,
+    ];
+    let fighter = elements.into_iter().fold(fighter, |fighter, kind| {
+        fighter.armor_against(kind, armor.round() as i32 + more_against_elements)
+    });
     // https://wiki.guildwars.com/wiki/Minion: two, and one more for each two ranks
     let minion = Minion::new(fighter, 20 * level + 80, reach).most(2 + death_magic as usize / 2);
     let stay = || Stay::new(UNTIL_REMOVED);

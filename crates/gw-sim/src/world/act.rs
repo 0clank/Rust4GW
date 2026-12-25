@@ -16,12 +16,18 @@ use crate::ground::Place;
 use crate::ms;
 use crate::scenario::{Effect, SimSkill};
 use crate::sides::Side;
-use crate::unit::{ATTACK_TIME, Cast, Doing, Role, Unit, Way};
+use crate::unit::{ATTACK_TIME, Cast, Doing, Role, ToldOf, Unit, Way};
 
 /// From no health to the dead bit.
 const FALL_TIME: Duration = ms(100);
 /// A foe that begins to fight brings those so close to it.
 const ALERTS: f32 = 500.0;
+/// The chance that a foe begins to fight in the same moment as the one that brings it, and what it loses for each unit between them.
+// https://guildwars.fandom.com/wiki/Aggro says only that they all come. In recordings of hard mode 72% of those within 250 did
+// something after 0.5 s, 47% within 500, 41% within 750 and 15% within 1,000. After 3 s it was 95, 82, 78 and 36%
+const COMES_AT_ONCE: (f32, f32) = (0.75, 0.0005);
+/// Seconds that the others take on average for each unit between them.
+const COMES_LATER: f32 = 0.005;
 /// Foes and heroes wait up to so long before they do something after a skill. In 957 cases of seven recordings the next skill of a foe
 /// began at once in 37%, about 0.25 s later in 43%, and up to 0.5 s later in 14%. That is 0.17 s on average. Heroes began theirs at
 /// once in 19 to 42% of about 7,800 cases in six recordings, and otherwise waited rather longer than foes.
@@ -49,14 +55,34 @@ const HERO_RANGE: f32 = range::WIDE_PLAYER_AGGRO;
 /// Heroes that guard the player stop fighting when it is further away, and follow it. In recordings of four maps they used a skill
 /// every 5 seconds up to here, and hardly any from further away.
 const GUARDED: f32 = 1_300.0;
-/// In a fight they come back to the player when they are further away and have no skill to use. In recordings of three maps they were
-/// within 270 to 490 of it for three quarters of the time.
-const STAYS_NEAR: f32 = 200.0;
-/// From how far away heroes first go back to the player, and how often, whenever they could do something. In recordings of five maps
-/// they used half as many skills at 350 to 500 from it as next to it, and a quarter as many further away.
-const GOES_BACK: [(f32, f32); 2] = [(350.0, 0.4), (500.0, 0.7)];
+/// They go no further from the player than this to use a skill or to attack, except hand to hand.
+const STAYS_NEAR: f32 = 120.0;
+/// How often in a second a hero goes back to the player that is further away than this, before it does anything else. In recordings
+/// of eight maps 8 to 10% of those at 200 to 900 from a standing player went nearer within a second, and 31% of those beyond. With
+/// these numbers they are as far from the player as there, 72 to 443 in 80% of the time.
+const GOES_BACK: [(f32, f32); 2] = [(160.0, 0.15), (900.0, 0.4)];
 /// So close they come then.
 const IS_BACK: f32 = 130.0;
+/// Where heroes stand, ahead of the player and left of it, turned to where it last walked. They had places in a grid like this in
+/// recordings of five maps with three and five heroes. The wiki says nothing about it. The last two are made up.
+const PLACES: [(f32, f32); 7] = [
+    (100.0, 0.0),
+    (100.0, -100.0),
+    (100.0, 100.0),
+    (0.0, -100.0),
+    (0.0, 100.0),
+    (-100.0, 0.0),
+    (-100.0, 100.0),
+];
+/// A hero this close to its place stays where it is.
+const IN_PLACE: f32 = 25.0;
+/// Foes and heroes go on for up to so long after somebody is in range. With it they stand as far from their targets as in recordings
+/// of eight maps, where 6% of the foes and 10% of the heroes that had walked up were at the edge of their range.
+const WALKS_ON: Duration = ms(700);
+/// So far apart two fight hand to hand: recorded foes stood 104 from their target on average.
+const HAND_TO_HAND: f32 = 85.0;
+/// How far minions stand from each other. In calm moments of three recordings the nearest other one was 45 to 48 away in the middle.
+const BETWEEN_MINIONS: f32 = 53.0;
 /// A minion without a foe stays this close to its master. Made up.
 const MINION_FOLLOWS: f32 = 200.0;
 /// How long a minion takes from the death of its foe to its next attack, at least and at most. In recordings of four maps it was 1.4
@@ -129,6 +155,13 @@ impl World {
     /// the same distance at which they notice the party, but only with the party in sight. Of 228 foes that came into sight there,
     /// also next to rivals, just one was hurt, and that one much closer.
     fn wake_foes(&mut self) {
+        for unit in &mut self.units {
+            let now = self.now;
+            let due: Vec<_> = unit.told.extract_if(.., |it| it.at <= now).collect();
+            for told in due {
+                unit.begins_to_fight(told.side);
+            }
+        }
         let party = self.units.iter().filter(|it| it.is_party());
         let party: Vec<_> = party.map(|it| it.agent.position).collect();
         let is_in_sight = |unit: &Unit| {
@@ -165,9 +198,14 @@ impl World {
         if !unit.is_foe() || !unit.is_against(by) || unit.has_noticed(by) {
             return;
         }
-        let side = by.side;
+        let (side, at) = (by.side, unit.agent.position);
+        let is_told = unit.told.iter().any(|it| it.side == side);
+        self.units[index].begins_to_fight(side);
+        if is_told {
+            return;
+        }
         let mut woken = vec![index];
-        self.wake_mates(&mut woken, side);
+        self.add_mates(&mut woken, side);
         let brings = woken.iter().map(|index| &self.units[*index]);
         let brings: Vec<_> = brings.filter(|unit| unit.fighter.is_some()).collect();
         let is_close = |unit: &Unit| {
@@ -180,33 +218,50 @@ impl World {
         let units = self.units.iter().enumerate();
         let close = units.filter(|(_, unit)| is_close(unit));
         let mut close: Vec<usize> = close.map(|(index, _)| index).collect();
-        self.wake_mates(&mut close, side);
+        self.add_mates(&mut close, side);
+        woken.extend(close);
+        for other in woken {
+            if other != index {
+                self.tell(other, side, at);
+            }
+        }
     }
 
-    /// Wakes these foes against somebody, and adds the others of their groups.
-    fn wake_mates(&mut self, woken: &mut Vec<usize>, side: Side) {
+    /// Adds the others of their groups who would fight this side.
+    fn add_mates(&self, foes: &mut Vec<usize>, side: Side) {
         let group = |unit: &Unit| match &unit.role {
             Role::Foe { kind, .. } => kind.group,
             _ => None,
         };
-        let groups: Vec<_> = woken.iter().map(|it| group(&self.units[*it])).collect();
-        for (index, unit) in self.units.iter_mut().enumerate() {
+        let groups: Vec<_> = foes.iter().map(|it| group(&self.units[*it])).collect();
+        for (index, unit) in self.units.iter().enumerate() {
             let own = group(unit);
             let is_mate = own.is_some()
                 && groups.contains(&own)
                 && unit.side.is_against(side)
                 && !unit.is_passive();
-            if (woken.contains(&index) || is_mate) && unit.notice(side) {
-                if let Role::Foe { awake, .. } = &mut unit.role
-                    && !std::mem::replace(awake, true)
-                {
-                    unit.agent.animation += 1;
-                }
-                if !woken.contains(&index) {
-                    woken.push(index);
-                }
+            if is_mate && !foes.contains(&index) {
+                foes.push(index);
             }
         }
+    }
+
+    /// A foe hears from one at this place that there is somebody to fight, and comes at once or a little later.
+    fn tell(&mut self, index: usize, side: Side, from: Position) {
+        let unit = &mut self.units[index];
+        if unit.told.iter().any(|it| it.side == side) {
+            return;
+        }
+        let away = unit.agent.position.distance_to(from);
+        let (most, less) = COMES_AT_ONCE;
+        if self.dice.roll() < most - less * away {
+            unit.begins_to_fight(side);
+            return;
+        }
+        let part = (1.0 - self.dice.roll()).max(f32::EPSILON);
+        let wait = Duration::from_secs_f32(-part.ln() * COMES_LATER * away);
+        let at = self.now + wait;
+        self.units[index].told.push(ToldOf { side, at });
     }
 
     fn whom_minions_attack(&mut self, index: usize) -> Option<usize> {
@@ -316,9 +371,9 @@ impl World {
         let unit = &self.units[index];
         let doing = match target {
             Some(id) => Doing::Attack(id),
-            None => match master.map(|it| &self.units[it]) {
-                Some(master) if master.distance_to(unit) > MINION_FOLLOWS => {
-                    Doing::Walk(master.agent.position)
+            None => match master {
+                Some(master) if self.units[master].distance_to(unit) > MINION_FOLLOWS => {
+                    Doing::Walk(self.place_of_minion(index, master))
                 }
                 _ => Doing::Nothing,
             },
@@ -384,14 +439,14 @@ impl World {
             && player.is_up()
             && player.distance_to(&self.units[index]) > GUARDED
         {
-            return Doing::Walk(player.agent.position);
+            return Doing::Walk(self.place_of_hero(index));
         }
         let skill = if self.units[index].fighter.is_none() {
             None
         } else if self.units[index].is_busy(self.now) {
             return self.units[index].doing;
         } else if flag.is_none() && self.goes_back(index) {
-            return Doing::Walk(self.units[0].agent.position);
+            return Doing::Walk(self.place_of_hero(index));
         } else {
             let aim = self.target_of_hero(index, flag);
             let player = &self.units[0];
@@ -419,9 +474,11 @@ impl World {
         let away = hero.distance_to(player);
         let chance = GOES_BACK.iter().rev().find(|(from, _)| away > *from);
         let comes_back = if hero.comes_back {
-            away > IS_BACK
+            // The way can end further away, as at a wall
+            away > IS_BACK && hero.agent.velocity != (0.0, 0.0)
         } else {
-            chance.is_some_and(|(_, chance)| self.dice.roll() < *chance)
+            let part = THINK.as_secs_f32();
+            chance.is_some_and(|(_, chance)| self.dice.roll() < chance * part)
         };
         self.units[index].comes_back = comes_back;
         comes_back
@@ -466,9 +523,9 @@ impl World {
                 && hero.reach > range::NEARBY
                 && flag.is_none()
                 && player.is_up()
-                && hero.distance_to(player) > STAYS_NEAR;
+                && target.distance_to(player) > hero.reach + STAYS_NEAR;
             if is_astray {
-                return Doing::Walk(player.agent.position);
+                return Doing::Walk(self.place_of_hero(index));
             }
             if can_reach(target, hero.reach) {
                 return Doing::Attack(target.id());
@@ -477,11 +534,90 @@ impl World {
 
         match flag {
             Some(flag) => Doing::Walk(flag),
-            None if player.is_up() && hero.distance_to(player) > follow_distance(index) => {
-                Doing::Walk(player.agent.position)
+            None if player.is_up() => {
+                let place = self.place_of_hero(index);
+                if hero.agent.position.distance_to(place) > IN_PLACE {
+                    Doing::Walk(place)
+                } else {
+                    Doing::Nothing
+                }
             }
             None => Doing::Nothing,
         }
+    }
+
+    /// Where a hero stands when it has nothing to do: beside, in front of or behind the player.
+    fn place_of_hero(&self, index: usize) -> Position {
+        let player = &self.units[0].agent;
+        let number = index.saturating_sub(1);
+        let (ahead, left) = PLACES[number % PLACES.len()];
+        let (cos, sin) = player.rotation;
+        let place = Position::new(
+            player.position.x + ahead * cos - left * sin,
+            player.position.y + ahead * sin + left * cos,
+        );
+        self.on_this_side(0, place)
+    }
+
+    /// The place itself, or the last point before the wall that is between it and somebody. The way around the wall can be long.
+    fn on_this_side(&self, of: usize, place: Position) -> Position {
+        let agent = &self.units[of].agent;
+        let ground = self.here().and_then(|map| map.ground.as_ref());
+        let last = ground.and_then(|ground| {
+            let footing = self.footing.filter(|_| of == 0);
+            let piece = footing.or_else(|| self.units[of].way.as_ref().map(|way| way.piece));
+            let known = piece.filter(|&piece| ground.is_on(piece, agent.position));
+            let known = known.map(|piece| Place {
+                at: agent.position,
+                piece,
+            });
+            let start = known.or_else(|| ground.nearest(agent.position, Some(agent.plane)))?;
+            Some(ground.straight_towards(start, place).at)
+        });
+        last.unwrap_or(place)
+    }
+
+    /// Where a minion without a foe stands: around its master, none on top of another.
+    fn place_of_minion(&self, index: usize, master: usize) -> Position {
+        let id = self.units[master].id();
+        let is_of_same = |unit: &&Unit| unit.minion.as_ref().is_some_and(|it| it.master == id);
+        let number = self.units[..index].iter().filter(is_of_same).count() as f32;
+        // In a spiral they all are about as far from each other
+        let at = self.units[master].agent.position;
+        let place = at.towards(number * 2.4, BETWEEN_MINIONS * (number + 1.0).sqrt());
+        self.on_this_side(master, place)
+    }
+
+    /// Foes and heroes walk on for a moment when the target is in range, and up to it if they fight hand to hand.
+    fn comes_closer(&mut self, index: usize, target: usize, range: f32) -> f32 {
+        if index == 0 || self.units[index].fighter.is_none() || self.units[index].stands_still() {
+            return range;
+        }
+        let away = self.units[index].distance_to(&self.units[target]);
+        if away > range && self.units[index].walks_on.is_none() {
+            let time = WALKS_ON.mul_f32(self.dice.roll()).as_secs_f32();
+            self.units[index].walks_on = Some(time * self.units[index].speed_now());
+        }
+        match self.units[index].walks_on {
+            Some(more) => (range - more).max(range.min(HAND_TO_HAND)),
+            None => range,
+        }
+    }
+
+    /// Walks to where it can do something to the target from, and returns whether it is there.
+    fn walk_into_range(&mut self, index: usize, target: usize, range: f32) -> bool {
+        let closer = self.comes_closer(index, target, range);
+        let to = self.units[target].agent.position;
+        let from = self.units[index].agent.position;
+        let is_there = self.walk(index, to, closer) || {
+            // Somebody is in the way, but it is near enough
+            let stands = from == self.units[index].agent.position;
+            stands && closer < range && from.distance_to(to) <= range
+        };
+        if is_there {
+            self.units[index].walks_on = None;
+        }
+        is_there
     }
 
     /// The foe that a hero fights.
@@ -591,8 +727,7 @@ impl World {
                 let (reach, damage) = (unit.reach, unit.damage);
                 let reach = self.reach_to(index, target, reach);
                 let reach = self.clear_range(index, target, reach);
-                let at = self.units[target].agent.position;
-                if self.walk(index, at, reach) && self.units[index].next_hit <= now {
+                if self.walk_into_range(index, target, reach) && self.units[index].next_hit <= now {
                     if self.minion_turns(index, id) {
                         return;
                     }
@@ -628,7 +763,7 @@ impl World {
                     true => self.clear_range(index, target, reach),
                     false => reach,
                 };
-                if self.walk(index, self.units[target].agent.position, range) {
+                if self.walk_into_range(index, target, range) {
                     self.begin_cast(index, slot, id);
                 }
             }
@@ -719,6 +854,7 @@ impl World {
         let cast = Cast {
             slot,
             target,
+            begun_at: self.now,
             done_at: self.now + time,
         };
         let id = skill.id;
@@ -791,7 +927,8 @@ impl World {
             skill.data.aftercast
         };
         let slot = &mut unit.skills[cast.slot];
-        slot.ready_at = now + recharge;
+        // It can have been stolen or disabled in the meantime
+        slot.ready_at = slot.ready_at.max(now + recharge);
         unit.free_at = now + rest;
         if waits && slot.skill.data.aftercast > Duration::ZERO {
             unit.free_at += PAUSE.mul_f32(self.dice.roll());

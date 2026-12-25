@@ -419,7 +419,40 @@ fn heroes_far_from_the_player_come_back_even_if_they_have_a_skill_to_use() {
         .start();
     wait(&sim, 3_000);
     sim.world(|world| world.put_player(Position::new(-450.0, 0.0)));
-    let distances = distances_of_hero(&sim, 50);
+    let distances = distances_of_hero(&sim, 300);
     assert!(distances[0].0 > 500.0, "{distances:?}");
     assert!(distances.iter().any(|it| it.0 < 200.0), "{distances:?}");
+}
+
+/// The place of the second one is 141 from the player.
+#[test]
+fn heroes_fight_on_after_they_have_come_back_to_the_player() {
+    let foe = Foe::at(700.0, 0.0).health(1_000_000).notices(5_000.0);
+    let foe = foe.fighter(unarmed().speed(0.0));
+    let shout = || skill(1, SkillKind::Shout, Aim::Foe, Does::Damage(1, None)).energy(0);
+    let mut scenario = Scenario::new(field([foe])).player(player([]));
+    for number in 1..=3 {
+        scenario = scenario.hero(HeroId(number), player([shout().range(1_200.0)]));
+    }
+    let sim = scenario.start();
+    for number in 0..20 {
+        let x = if number % 2 == 0 { -250.0 } else { 0.0 };
+        sim.world(|world| world.put_player(Position::new(x, 0.0)));
+        wait(&sim, 10_000);
+    }
+    let session = Session::new(&sim, Control::new(), 1, |_| {});
+    for hero in session.party().unwrap().heroes {
+        let id = hero.agent.unwrap();
+        let log = sim.log().into_iter();
+        let acts = log.filter_map(|it| match it.what {
+            Happened::SkillUsed { by, .. } | Happened::Attacks { by, .. } if by == id => {
+                Some(it.at)
+            }
+            _ => None,
+        });
+        let acts: Vec<_> = acts.collect();
+        let longest = acts.windows(2).map(|two| two[1] - two[0]).max().unwrap();
+        assert!(longest < ms(8_000), "{longest:?}");
+        assert!(*acts.last().unwrap() > ms(190_000));
+    }
 }

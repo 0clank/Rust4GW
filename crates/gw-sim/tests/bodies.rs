@@ -186,3 +186,26 @@ fn a_spirit_is_in_the_way_of_foes_and_not_of_its_own_party() {
     let near = distances.fold(f32::MAX, f32::min);
     assert!((TOUCHING - ROUNDING..200.0).contains(&near), "{near}");
 }
+
+/// Two streets are joined only at their left end, 3,000 away. The third hero stands ahead and left of the player, here behind the wall.
+#[test]
+fn heroes_do_not_walk_around_a_wall_to_stand_beside_the_player() {
+    let ground = Ground::drawn(&["####################", "#", "####################"]);
+    let map = Map::explorable(MapId(1), at(3_000.0, 50.0)).ground(ground);
+    let map = map.foe(post(100.0, 100.0));
+    let hero = || Character::new().fighter(Fighter::new(20));
+    let mut scenario = Scenario::new(map).player(hero());
+    for number in 1..=3 {
+        scenario = scenario.hero(HeroId(number), hero());
+    }
+    let sim = scenario.start();
+    nearest(&sim, at(3_145.0, 195.0), 3_000, None);
+    let session = Session::new(&sim, Control::new(), 1, |_| {});
+    let hero = session.party().unwrap().heroes[2].agent.unwrap();
+    for _ in 0..60 {
+        session.sleep(ms(200)).unwrap();
+        let place = session.agent(hero).unwrap().unwrap().position;
+        let away = sim.world(player).distance_to(place);
+        assert!(away < 300.0, "{away}");
+    }
+}

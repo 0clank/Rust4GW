@@ -145,6 +145,26 @@ const ARMOR_OF_SPIRITS: i32 = 100;
 const AFTER_INTERRUPT: Duration = ms(600);
 /// Of the party, and of foes in hard mode: https://wiki.guildwars.com/wiki/Spirit. The four arrows of everybody bring it back.
 const ENERGY_OF_SPIRITS: (u32, u32) = (31, 41);
+/// How far several spirits of one skill stand from who made them. In recordings those of Signet of Spirits were seldom nearer.
+const AROUND_MAKER: f32 = 70.0;
+/// How late foes, heroes and minions begin their next attack, each as often as the others. In recordings of eight maps the time
+/// between 5,660 attacks of foes, 4,557 of heroes and 2,273 of bone fiends was what the wiki says and one of these more. That of
+/// 1,353 attacks of the player was always the same.
+const BEGINS_LATE: [Duration; 10] = [
+    Duration::ZERO,
+    Duration::ZERO,
+    Duration::ZERO,
+    ms(140),
+    ms(140),
+    ms(140),
+    ms(150),
+    ms(230),
+    ms(330),
+    ms(380),
+];
+/// So long after it was made does a spirit begin to block attacks: 2 to 3 s.
+// https://wiki.guildwars.com/wiki/Displacement
+const BLOCKS_AFTER: Duration = ms(2_500);
 
 impl World {
     /// Whether the two would fight each other.
@@ -162,9 +182,15 @@ impl World {
         }
         let now = self.now;
         let aim = self.units[target].id();
+        let late = if index == 0 || self.units[index].spirit.is_some() {
+            Duration::ZERO
+        } else {
+            let place = (self.dice.roll() * BEGINS_LATE.len() as f32) as usize;
+            BEGINS_LATE[place.min(BEGINS_LATE.len() - 1)]
+        };
         let unit = &mut self.units[index];
         let time = unit.attack_time();
-        unit.next_hit = now + time;
+        unit.next_hit = now + time + late;
         unit.swing = Some(Swing {
             target: aim,
             lands: now + lands_after(time),
@@ -633,8 +659,15 @@ impl World {
             return None;
         }
         self.units.iter().enumerate().find_map(|(index, spirit)| {
-            let guard = spirit.spirit.as_ref()?.is.guards?;
-            let holds = spirit.is_up()
+            let state = spirit.spirit.as_ref()?;
+            let guard = state.is.guards?;
+            // https://wiki.guildwars.com/wiki/Displacement: its effect comes with a delay
+            let blocks = matches!(guard, Guard::Block { .. });
+            let begins = if blocks { BLOCKS_AFTER } else { Duration::ZERO };
+            // https://wiki.guildwars.com/wiki/Shelter: it persists briefly after the hit that kills it
+            let limits = matches!(guard, Guard::Limit { .. });
+            let holds = (spirit.is_up() || limits && state.wore_out)
+                && self.now >= state.made + begins
                 && !spirit.is_against(unit)
                 && spirit.distance_to(unit) <= range::exact::SPIRIT
                 && which(guard);
@@ -642,11 +675,47 @@ impl World {
         })
     }
 
+    /// What spirits that protect somebody leave of this damage.
+    // https://wiki.guildwars.com/wiki/Shelter: Shelter and Union work in the order in which they were made
+    fn guarded(&mut self, target: usize, mut points: f32) -> f32 {
+        let limits = self.guard(target, |guard| matches!(guard, Guard::Limit { .. }));
+        let lessens = self.guard(target, |guard| matches!(guard, Guard::Less(_)));
+        let mut guards: Vec<_> = limits.into_iter().chain(lessens).collect();
+        // The units stand in the order in which they came
+        guards.sort_by_key(|(spirit, _)| *spirit);
+        let most = self.units[target].max_health as f32;
+        for (spirit, guard) in guards {
+            match guard {
+                Guard::Limit { percent, costs } => {
+                    let limit = most * percent as f32 / 100.0;
+                    if points > limit {
+                        points = limit;
+                        self.wear_out(spirit, costs);
+                    }
+                }
+                Guard::Less(less) => {
+                    let less = points.min(less as f32);
+                    points -= less;
+                    self.wear_out(spirit, less as u32);
+                }
+                Guard::Block { .. } => {}
+            }
+        }
+        points
+    }
+
     /// A spirit loses health for having protected somebody. Armor of Unfeeling makes that less too.
     fn wear_out(&mut self, spirit: usize, points: u32) {
+        if !self.units[spirit].is_up() {
+            return;
+        }
         let points = points as f32 * self.units[spirit].part_of_damage();
         self.units[spirit].hurt_at = Some(self.now);
         self.lose(spirit, points);
+        let is_up = self.units[spirit].is_up();
+        if let Some(state) = &mut self.units[spirit].spirit {
+            state.wore_out = !is_up;
+        }
     }
 
     /// What its insignias and attributes add to its armor against this kind of damage at this moment.
@@ -944,19 +1013,7 @@ impl World {
             points = self.spare(target, points);
             points = self.turn_to_health(target, points);
             points = self.minion_takes(target, by, points);
-            let guard = self.guard(target, |guard| matches!(guard, Guard::Limit { .. }));
-            if let Some((spirit, Guard::Limit { percent, costs })) = guard
-                && points > most * percent as f32 / 100.0
-            {
-                points = most * percent as f32 / 100.0;
-                self.wear_out(spirit, costs);
-            }
-            let guard = self.guard(target, |guard| matches!(guard, Guard::Less(_)));
-            if let Some((spirit, Guard::Less(less))) = guard {
-                let less = points.min(less as f32);
-                points -= less;
-                self.wear_out(spirit, less as u32);
-            }
+            points = self.guarded(target, points);
         }
         if points >= self.units[target].health && self.survives(target) {
             return;
@@ -3330,12 +3387,20 @@ impl World {
         };
         for number in 0..spirit.count {
             let id = self.new_id();
-            let place = at.towards(number as f32 * 2.0, 60.0 * (number + 1) as f32);
+            // https://wiki.guildwars.com/wiki/Shelter: at the user's location. Several stand around it
+            let place = if spirit.count == 1 {
+                at
+            } else {
+                let part = number as f32 / spirit.count as f32;
+                at.towards(part * std::f32::consts::TAU, AROUND_MAKER)
+            };
             let state = SpiritState {
                 is: spirit.clone(),
                 master,
                 skill: by.cause.0,
+                made: self.now,
                 until: self.now + spirit.lasts,
+                wore_out: false,
             };
             let mut fighter = Fighter::new(spirit.level)
                 .armor(ARMOR_OF_SPIRITS)
