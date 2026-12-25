@@ -822,7 +822,8 @@ impl<'a> Loader<'a> {
         skill.ok_or_else(|| format!("{name} cannot be simulated"))
     }
 
-    /// `came_in` is where a recorded party began. It is only needed if the list of ways between maps has none for this one.
+    /// `came_in` is where a recorded party began. From another entrance the bot would meet the same foes in another order. Without
+    /// it, the party comes in by the first way that is known.
     fn map(&mut self, id: MapId, came_in: Option<(i32, i32)>) -> Answer<Place> {
         let seen = world::map(self.home, id.0)?;
         let seen = seen.ok_or_else(|| format!("nobody has recorded map {} yet", id.0))?;
@@ -844,8 +845,8 @@ impl<'a> Loader<'a> {
             exits: Some(Vec::new()),
             complete: true,
         };
-        let arrive = connections::exits(id).next().map(|exit| exit.at);
-        let arrive = arrive.or(came_in.map(|(x, y)| Position::new(x as f32, y as f32)));
+        let arrive = came_in.map(|(x, y)| Position::new(x as f32, y as f32));
+        let arrive = arrive.or(connections::exits(id).next().map(|exit| exit.at));
         let start = arrive.ok_or_else(|| format!("no way into map {} is known", id.0))?;
         let known = world::shrines(self.home, id.0)?.into_iter();
         let known = known.map(|[x, y]| Position::new(x as f32, y as f32));

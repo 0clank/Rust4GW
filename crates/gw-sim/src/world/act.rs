@@ -20,10 +20,12 @@ use crate::unit::{ATTACK_TIME, Cast, Doing, Role, ToldOf, Unit, Way};
 
 /// From no health to the dead bit.
 const FALL_TIME: Duration = ms(100);
-/// A foe that begins to fight brings those so close to it.
-// https://guildwars.fandom.com/wiki/Aggro says only that they all come. In fourteen recordings 86% of those 750 to 1,000 from the
-// first one came within 5 s, and 69% of those at 1,000 to 1,300. With 500 here it was 71 and 49%, with 750 it is 83 and 59%
-const ALERTS: f32 = 750.0;
+/// A foe that begins to fight brings others, and they bring more. So far away from one of those that fight the others still hear it:
+/// all up to the first number, and then fewer and fewer, half of them 0.7 times the second number further away.
+// https://guildwars.fandom.com/wiki/Aggro says that a group brings others close to it, and has no distance. In sixteen recordings
+// 86% of 146 foes at 500 to 750 from the nearest one that came did so within 5 s, 67% of 149 at 750 to 1,000, 36% of 250 at 1,000 to
+// 1,500 and 8% of 426 further away, no matter how far the first one of all was
+const ALERTS: (f32, f32) = (650.0, 450.0);
 /// The chance that a foe begins to fight in the same moment as the one that brings it, and what it loses for each unit between them.
 // In the same recordings 65 to 70% were on their way at the first deed of the first one, at any distance up to 1,000
 const COMES_AT_ONCE: (f32, f32) = (0.8, 0.0001);
@@ -253,7 +255,7 @@ impl World {
         }
     }
 
-    /// A foe and its group begin to fight somebody, and so do the groups close to them. Those bring no others.
+    /// A foe and its group begin to fight somebody, and so do the groups close to them, and those close to these.
     // https://guildwars.fandom.com/wiki/Aggro has no distance for that. In seven recordings 52 of 67 other groups less than 1,000
     // from the first one fought within 6 s, and 16 of 43 between 1,000 and 1,400
     pub(super) fn wake(&mut self, index: usize, by: usize) {
@@ -269,20 +271,49 @@ impl World {
         }
         let mut woken = vec![index];
         self.add_mates(&mut woken, side);
-        let brings = woken.iter().map(|index| &self.units[*index]);
-        let brings: Vec<_> = brings.filter(|unit| unit.fighter.is_some()).collect();
-        let is_close = |unit: &Unit| {
+        let is_calm = |unit: &Unit| {
             matches!(unit.role, Role::Foe { awake: false, .. })
                 && unit.is_up()
                 && unit.side.is_against(side)
                 && !unit.is_passive()
-                && brings.iter().any(|it| it.distance_to(unit) <= ALERTS)
         };
-        let units = self.units.iter().enumerate();
-        let close = units.filter(|(_, unit)| is_close(unit));
-        let mut close: Vec<usize> = close.map(|(index, _)| index).collect();
-        self.add_mates(&mut close, side);
-        woken.extend(close);
+        let calm: Vec<_> = (0..self.units.len())
+            .filter(|&it| is_calm(&self.units[it]))
+            .collect();
+        // Those of one group hear equally well
+        let mut hears: Vec<(usize, f32)> = Vec::new();
+        for it in calm {
+            let group = self.units[it].group();
+            let mate = hears
+                .iter()
+                .find(|(other, _)| group.is_some() && self.units[*other].group() == group);
+            let far = match mate {
+                Some((_, far)) => *far,
+                None => {
+                    let part = (1.0 - self.dice.roll()).max(f32::EPSILON);
+                    ALERTS.0 - part.ln() * ALERTS.1
+                }
+            };
+            hears.push((it, far));
+        }
+        let mut new = 0;
+        while new < woken.len() {
+            let brings = &woken[new..];
+            let brings: Vec<_> = brings
+                .iter()
+                .map(|index| &self.units[*index])
+                .filter(|unit| unit.fighter.is_some())
+                .collect();
+            let close = hears.iter().filter(|(it, far)| {
+                let mut near = brings.iter();
+                !woken.contains(it) && near.any(|unit| unit.distance_to(&self.units[*it]) <= *far)
+            });
+            let mut close: Vec<usize> = close.map(|(it, _)| *it).collect();
+            self.add_mates(&mut close, side);
+            close.retain(|it| !woken.contains(it));
+            new = woken.len();
+            woken.extend(close);
+        }
         for other in woken {
             if other != index {
                 self.tell(other, side, at);
@@ -292,13 +323,9 @@ impl World {
 
     /// Adds the others of their groups who would fight this side.
     fn add_mates(&self, foes: &mut Vec<usize>, side: Side) {
-        let group = |unit: &Unit| match &unit.role {
-            Role::Foe { kind, .. } => kind.group,
-            _ => None,
-        };
-        let groups: Vec<_> = foes.iter().map(|it| group(&self.units[*it])).collect();
+        let groups: Vec<_> = foes.iter().map(|it| self.units[*it].group()).collect();
         for (index, unit) in self.units.iter().enumerate() {
-            let own = group(unit);
+            let own = unit.group();
             let is_mate = own.is_some()
                 && groups.contains(&own)
                 && unit.side.is_against(side)

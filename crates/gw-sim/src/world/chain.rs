@@ -54,13 +54,15 @@ impl World {
             || !self.holds(own, skill.needs_own)
     }
 
-    /// Whether it would take the place of an attack that another skill waits for and could follow now.
+    /// Whether it would take the place of an attack that another skill waits for and could follow now. Foes do not care: they used a lead
+    /// attack 142 times on whom they had just used one, and an off-hand attack 121 times.
     pub(super) fn spoils_chain(&self, index: usize, skill: &SimSkill, target: usize) -> bool {
         let own = &self.units[index];
         let there = needed(self.units[target].combo_of(own.id()));
         let follows = |slot: usize| own.skills[slot].skill.data.combo_needed & there != 0;
         let mut slots = 0..own.skills.len();
-        skill.data.combo != 0
+        !own.is_foe()
+            && skill.data.combo != 0
             && there != 0
             && skill.data.combo_needed & there == 0
             && slots.any(|slot| follows(slot) && own.is_ready(slot, self.now))

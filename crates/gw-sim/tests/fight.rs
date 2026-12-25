@@ -342,7 +342,8 @@ fn foes_attack_between_their_skills_but_not_always() {
     let between = uses.windows(2).map(|two| two[1] - two[0]);
     let at_once = between.filter(|time| *time < ms(2_300)).count() as f32;
     let part = at_once / uses.len() as f32;
-    assert!((0.26..0.40).contains(&part), "{part}");
+    // 22% right after a skill, and some more in the middle of the first attack
+    assert!((0.20..0.34).contains(&part), "{part}");
     // An attack is the last one in 1 of 4 cases, so 4 attacks follow on 78% of the skills
     let is_attack = |it: &&Entry| matches!(it.what, Happened::Attacks { .. });
     let attacks = log.iter().filter(is_attack).count() as f32 / uses.len() as f32;
@@ -555,7 +556,7 @@ fn what_a_spirit_shoots_is_lost_when_the_foe_dies_first() {
     let sim = Scenario::new(map)
         .player(mage([ritual(1, spirit)]))
         // The spirit begins with the nearer one
-        .seed(5)
+        .seed(2)
         .start();
     wait(&sim, 500);
     use_skill(&sim, 1);
@@ -848,7 +849,8 @@ fn attack_skills_pierce_armor() {
     assert_eq!(hits[..2], [67, 40]);
 }
 
-/// Armor 60 and level 20: an attack for 40 with 20 less armor is 40 x 2^(20 / 40) = 56.6. A spell for 40 stays the same.
+/// Armor 60 and level 20: an attack for 40 with 20 less armor is 40 x 2^(20 / 40) = 56.6, and a critical one 1.41 times that. A spell
+/// for 40 stays the same.
 #[test]
 fn foes_can_ignore_some_armor_with_attacks_but_not_with_spells() {
     let foe = Foe::at(900.0, 0.0)
@@ -869,7 +871,7 @@ fn foes_can_ignore_some_armor_with_attacks_but_not_with_spells() {
         .collect();
     hits.sort_unstable();
     hits.dedup();
-    assert_eq!(hits, [40, 57]);
+    assert_eq!(hits, [40, 57, 80]);
 }
 
 /// 10 energy buys two, and the recharge lets both through in 20 seconds.
@@ -1892,7 +1894,7 @@ fn a_hex_can_wait_for_skills_and_reach_the_others_nearby() {
     let panic = Stay::new(LONG).on(When::UsesSkill, Deed::new(Does::Damage(30, None), others));
     // It stays there, also when the first one wakes it
     let near = Foe::at(950.0, 0.0).health(777).notices(0.0);
-    let far = Foe::at(1_800.0, 0.0).health(888).notices(0.0);
+    let far = Foe::at(4_800.0, 0.0).health(888).notices(0.0);
     let foe = caster(spell(1, fire(100)).activation(ms(2_000)).recharge(LONG));
     let map = field()
         .foe(foe)
@@ -2339,31 +2341,42 @@ fn a_skill_can_sometimes_work_with_one_rank_more() {
     assert_eq!(hit(0), [100.0]);
 }
 
-/// The first notices the player. The second is 450 from it, and the third 650 from the second. The fourth is 850 from the first.
-#[test]
-fn a_foe_that_begins_to_fight_brings_the_group_next_to_it_but_not_the_one_behind() {
-    let place = [
-        (900.0, 0.0),
-        (1_350.0, 0.0),
-        (2_000.0, 0.0),
-        (900.0, -850.0),
-    ];
-    let foes = (1..).zip(place).map(|(group, (x, y))| {
-        Foe::at(x, y)
-            .in_group(group)
-            .fighter(unarmed())
-            .notices(if group == 1 { 1_010.0 } else { 0.0 })
+/// Which of these foes, each a group of its own, come to the player at 0. Only the first one notices it.
+fn who_comes(places: &[f32], seed: u64) -> Vec<bool> {
+    let foes = (1..).zip(places).map(|(group, x)| {
+        let foe = Foe::at(*x, 0.0).in_group(group).fighter(unarmed());
+        foe.notices(if group == 1 { 1_010.0 } else { 0.0 })
     });
     let sim = Scenario::new(foes.fold(field(), Map::foe))
         .player(mage([]).health(100_000))
+        .seed(seed)
         .start();
-    wait(&sim, 2_000);
-    let moved: Vec<bool> = sim.world(|world| {
-        let foes = world.foes().into_iter().zip(place);
-        foes.map(|(foe, (x, y))| foe.position.distance_to(Position::new(x, y)) > 50.0)
-            .collect()
-    });
-    assert_eq!(moved, [true, true, false, false]);
+    wait(&sim, 15_000);
+    let foes = sim.world(|world| world.foes()).into_iter().zip(places);
+    foes.map(|(foe, x)| foe.position.x < x - 50.0).collect()
+}
+
+/// Each is 500 from the one before it. So the fourth is 1,500 from the first, and has heard it from the third.
+#[test]
+fn a_foe_that_begins_to_fight_brings_others_and_they_bring_more() {
+    let places = [900.0, 1_400.0, 1_900.0, 2_400.0, 7_000.0];
+    for seed in 0..10 {
+        let come = who_comes(&places, seed);
+        assert_eq!(come, [true, true, true, true, false], "{seed}");
+    }
+}
+
+/// In recordings 67% of those 750 to 1,000 from the nearest one that came did so too, 36% at 1,000 to 1,500, and 8% further away.
+#[test]
+fn fewer_foes_come_from_further_away() {
+    let part = |away: f32| {
+        let comes = |seed: &u64| who_comes(&[900.0, 900.0 + away], *seed)[1];
+        (0..200).filter(comes).count() as f32 / 200.0
+    };
+    let (near, middle, far) = (part(875.0), part(1_200.0), part(2_000.0));
+    assert!((0.5..0.8).contains(&near), "{near}");
+    assert!((0.2..0.45).contains(&middle), "{middle}");
+    assert!(far < 0.12, "{far}");
 }
 
 /// 10 points let through 84 of 100 and 25 points 65, but 34 would only let through 55.
@@ -2866,7 +2879,7 @@ fn foes_come_to_help_one_after_the_other() {
 }
 
 /// In recordings as many of those 300 to 1,000 away walked to the party within 3 s, whatever the distance. That is about 8 of 10
-/// of those who come at all.
+/// of those who come at all. Here it is 95%, because none of these has turned around first.
 #[test]
 fn those_far_from_the_first_foe_come_as_soon_as_those_near_it() {
     let comes_in_time = |away: f32, seed| {
@@ -2884,6 +2897,6 @@ fn those_far_from_the_first_foe_come_as_soon_as_those_near_it() {
     };
     for away in [300.0, 900.0] {
         let part = (0..200).filter(|&seed| comes_in_time(away, seed)).count() as f32 / 200.0;
-        assert!((0.7..0.95).contains(&part), "{away}: {part}");
+        assert!((0.75..0.99).contains(&part), "{away}: {part}");
     }
 }
