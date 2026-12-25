@@ -333,7 +333,7 @@ fn heroes_choose_a_skill_at_any_time_in_an_attack() {
     assert!(part(900..2_000) > 0.25, "{times:?}");
 }
 
-/// None of 1,614 recorded attacks right after a skill was on somebody new, except on the target of the skill.
+/// In recordings of sixteen maps 984 of 1,008 attacks after a spell on somebody else were on the same target as before.
 #[test]
 fn a_foe_goes_on_with_its_target_after_a_skill() {
     let spell = at_foe(1, Does::Damage(1, None)).recharge(ms(4_000));
@@ -358,8 +358,7 @@ fn a_foe_goes_on_with_its_target_after_a_skill() {
                 Happened::Attacks { by, target } if Some(by) == user => {
                     if last.is_some() && last != target {
                         match used_on {
-                            Some(other) if Some(other) != target => after_skills += 1,
-                            Some(_) => {}
+                            Some(_) => after_skills += 1,
                             None => after_attacks += 1,
                         }
                     }
@@ -572,10 +571,10 @@ fn heroes_who_shoot_step_back_from_a_close_foe_and_others_do_not() {
     assert!(furthest(100.0) < 200.0, "{}", furthest(100.0));
 }
 
-/// In recordings they hardly used skills when they were further from the player, but came back.
-#[test]
-fn heroes_far_from_the_player_come_back_even_if_they_have_a_skill_to_use() {
-    let foe = Foe::at(500.0, 0.0).health(100_000).notices(5_000.0);
+/// How far a hero that always has a skill to use is from the player, 5 times a second, after the player has gone away from it. The
+/// foe is as far as this from the hero.
+fn after_player_left(foe: f32, player_at: f32, seed: u64) -> Vec<f32> {
+    let foe = Foe::at(foe, 0.0).health(100_000).notices(5_000.0);
     let foe = foe.fighter(unarmed().speed(0.0));
     let spell = at_foe(1, Does::Damage(1, None))
         .range(2_000.0)
@@ -583,12 +582,38 @@ fn heroes_far_from_the_player_come_back_even_if_they_have_a_skill_to_use() {
     let sim = Scenario::new(field([foe]))
         .player(player([]))
         .hero(HeroId(1), player([spell]))
+        .seed(seed)
         .start();
     wait(&sim, 3_000);
-    sim.world(|world| world.put_player(Position::new(-450.0, 0.0)));
-    let distances = distances_of_hero(&sim, 300);
-    assert!(distances[0].0 > 500.0, "{distances:?}");
-    assert!(distances.iter().any(|it| it.0 < 200.0), "{distances:?}");
+    sim.world(|world| world.put_player(Position::new(player_at, 0.0)));
+    let distances = distances_of_hero(&sim, 25);
+    distances.into_iter().map(|it| it.0).collect()
+}
+
+/// In recordings of sixteen maps 2 to 4% of those with a foe in reach went nearer to the player within a second, and 40% of others.
+#[test]
+fn heroes_go_back_to_the_player_seldom_with_a_foe_in_reach_and_soon_without() {
+    let come_back = |foe: f32| {
+        let seeds = 0..40;
+        let nearer = |seed: &u64| {
+            let distances = after_player_left(foe, -450.0, *seed);
+            assert!(distances[0] > 400.0, "{distances:?}");
+            distances.last().unwrap() + 100.0 < distances[0]
+        };
+        seeds.filter(nearer).count()
+    };
+    let with_foe = come_back(900.0);
+    assert!((1..14).contains(&with_foe), "{with_foe}");
+    let without = come_back(1_500.0);
+    assert!(without > 32, "{without}");
+}
+
+/// In recordings they hardly used skills when they were further than 1,300 from the player, but came back.
+#[test]
+fn heroes_far_from_the_player_come_back_even_if_they_have_a_skill_to_use() {
+    let distances = after_player_left(500.0, -1_500.0, 1);
+    assert!(distances[0] > 1_300.0, "{distances:?}");
+    assert!(*distances.last().unwrap() < 1_300.0, "{distances:?}");
 }
 
 /// The place of the second one is 141 from the player.
