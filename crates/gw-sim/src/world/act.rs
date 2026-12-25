@@ -51,6 +51,11 @@ const GUARDED: f32 = 1_300.0;
 /// In a fight they come back to the player when they are further away and have no skill to use. In recordings of three maps they were
 /// within 270 to 490 of it for three quarters of the time.
 const STAYS_NEAR: f32 = 200.0;
+/// From how far away heroes first go back to the player, and how often, whenever they could do something. In recordings of five maps
+/// they used half as many skills at 350 to 500 from it as next to it, and a quarter as many further away.
+const GOES_BACK: [(f32, f32); 2] = [(350.0, 0.4), (500.0, 0.7)];
+/// So close they come then.
+const IS_BACK: f32 = 130.0;
 /// A minion without a foe stays this close to its master. Made up.
 const MINION_FOLLOWS: f32 = 200.0;
 
@@ -70,6 +75,9 @@ impl World {
                 Role::Hero { flag } if unit.cast.is_none() => {
                     self.drop_ashes(index);
                     let flag = flag.or(self.party_flag);
+                    if flag.is_none() && !self.units[index].is_busy(self.now) {
+                        self.steps_back(index);
+                    }
                     let doing = match self.flight(index) {
                         Some(flight) => flight,
                         None => self.hero_decision(index, flag),
@@ -333,8 +341,11 @@ impl World {
             None
         } else if self.units[index].is_busy(self.now) {
             return self.units[index].doing;
+        } else if flag.is_none() && self.goes_back(index) {
+            return Doing::Walk(self.units[0].agent.position);
         } else {
             let aim = self.target_of_hero(index, flag);
+            let player = &self.units[0];
             let (place, strays) = match flag {
                 Some(flag) => (Some(flag), 0.0),
                 None if player.is_up() => (Some(player.agent.position), STAYS_NEAR),
@@ -348,6 +359,23 @@ impl World {
             })
         };
         skill.unwrap_or_else(|| self.simple_decision(index, flag))
+    }
+
+    /// Whether a hero that shoots or casts goes back to the player before it does anything else.
+    fn goes_back(&mut self, index: usize) -> bool {
+        let (hero, player) = (&self.units[index], &self.units[0]);
+        if !player.is_up() || hero.reach <= range::NEARBY {
+            return false;
+        }
+        let away = hero.distance_to(player);
+        let chance = GOES_BACK.iter().rev().find(|(from, _)| away > *from);
+        let comes_back = if hero.comes_back {
+            away > IS_BACK
+        } else {
+            chance.is_some_and(|(_, chance)| self.dice.roll() < *chance)
+        };
+        self.units[index].comes_back = comes_back;
+        comes_back
     }
 
     fn simple_decision(&self, index: usize, flag: Option<Position>) -> Doing {
