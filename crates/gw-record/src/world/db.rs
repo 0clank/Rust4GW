@@ -168,8 +168,14 @@ pub(super) fn location(db: &Connection, name: &str) -> Sql<i64> {
     }
 }
 
-/// The game's list has names such as "Minister Chos Estate Explorable" for what the wiki calls "Minister Cho's Estate".
+/// Names of the game's list for which the wiki has another word.
+const OTHER_NAMES: [(&str, &str); 1] = [("Archipelago", "Archipelagos")];
+
+/// The game's list has names such as "Minister Chos Estate Explorable" for what the wiki calls "Minister Cho's Estate", and
+/// "Jade Flats Luxon" for "Jade Flats (Luxon)".
 fn location_of_map(db: &Connection, name: &str) -> Sql<i64> {
+    let other = OTHER_NAMES.into_iter().find(|(game, _)| *game == name);
+    let name = other.map_or(name, |(_, wiki)| wiki);
     let known = "SELECT id FROM location WHERE name = ?1";
     if let Some(id) = one(db, known, [name])? {
         return Ok(id);
@@ -181,7 +187,12 @@ fn location_of_map(db: &Connection, name: &str) -> Sql<i64> {
             return Ok(id);
         }
     }
-    location(db, name)
+    let same = "SELECT id FROM location WHERE \
+                replace(replace(replace(replace(name, '''', ''), ',', ''), '(', ''), ')', '') = ?1 COLLATE NOCASE";
+    match one(db, same, [name])? {
+        Some(id) => Ok(id),
+        None => location(db, name),
+    }
 }
 
 /// Makes sure that a map is there.
