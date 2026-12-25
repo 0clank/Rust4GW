@@ -16,6 +16,7 @@ use super::creature_skills;
 use super::minions;
 use super::more_effects::{doubles_favor, is_while_used};
 use super::pets;
+use super::weapons;
 use super::words::condition;
 
 /// Something that stays without the database saying how long.
@@ -24,6 +25,11 @@ pub const UNTIL_REMOVED: Duration = Duration::from_secs(600);
 const PART_FOR_OTHERS: f32 = 0.75;
 
 /// Skills without a weapon that are projectiles and need a clear line of sight. https://wiki.guildwars.com/wiki/Projectile_spell
+const EASY_TO_INTERRUPT: [&str; 3] = [
+    "easily interrupted",
+    "this attack is easily interrupted",
+    "this spell is easily interrupted",
+];
 const PROJECTILES: [&str; 23] = [
     "Corsair's Net",
     "Crippling Dagger",
@@ -227,7 +233,11 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
     if PROJECTILES.contains(&skill.name.as_str()) {
         skill_of_game = skill_of_game.flies();
     }
-    let skill = skill_of_game;
+    let mut texts = skill.does.iter().filter_map(|it| it.text.as_deref());
+    if texts.any(|text| EASY_TO_INTERRUPT.contains(&text)) {
+        skill_of_game = skill_of_game.is_easy_to_interrupt();
+    }
+    let skill = skill_of_game.flight(weapons::flight(skill));
     Some(Read { skill, missing })
 }
 
@@ -485,7 +495,7 @@ impl Reader<'_> {
     }
 
     /// `None` if it cannot be simulated.
-    fn effect(&mut self, effect: &Effect) -> Option<()> {
+    pub fn effect(&mut self, effect: &Effect) -> Option<()> {
         let what = effect.what.as_str();
         if what == "summon"
             && let Some(kind) = effect.of.as_deref().and_then(minions::by_name)
@@ -739,6 +749,7 @@ impl Reader<'_> {
             "less_damage_taken_percent" => Gives::LessDamage(percent),
             "more_attack_damage" => Gives::StrikeHarder(number as i32),
             "double_strike" => Gives::StrikeTwice(percent),
+            "faster_arrows" => Gives::ArrowsFaster(percent),
             _ => return None,
         })
     }

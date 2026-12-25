@@ -178,6 +178,8 @@ const OF_VAMPIRIC_HORRORS: [(u32, u32); 23] = [
 const RANK: u32 = 12;
 /// How long the wounds of a jagged horror bleed. The wiki has no number, and this is made up. It hits again before that.
 const BLEEDS_FOR: Duration = Duration::from_secs(5);
+/// Of 2,435 recorded ones.
+const SHOTS_OF_FIENDS: f32 = 1_200.0;
 /// https://wiki.guildwars.com/wiki/Minion: it hits every 3.10 s, and a bone fiend every 1.86 s.
 const HITS_EVERY: Duration = Duration::from_millis(3_100);
 const FIEND_HITS_EVERY: Duration = Duration::from_millis(1_860);
@@ -228,7 +230,8 @@ pub fn minion(kind: Kind, level: u32, death_magic: u32) -> Minion {
         .weapon((least, most.max(least)), DamageKind::Physical, every)
         // As strong as the armor that the damage was measured against, so its level is not counted twice
         .strike_level(60)
-        .weapon_rank(OWN_WEAPON, RANK);
+        .weapon_rank(OWN_WEAPON, RANK)
+        .shot_speed(SHOTS_OF_FIENDS);
     // https://wiki.guildwars.com/wiki/Minion: two, and one more for each two ranks
     let minion = Minion::new(fighter, 20 * level + 80, reach).most(2 + death_magic as usize / 2);
     let stay = || Stay::new(UNTIL_REMOVED);

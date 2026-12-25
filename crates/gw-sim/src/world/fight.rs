@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use gw_core::{Agent, AgentId, FightMessage, Position, Told, range};
 
+use super::shots::lands_after;
 use super::{Happened, THINK, World};
 use crate::fight::{
     Against, Condition, DamageKind, Deed, Does, ELEMENTS, Each, Fighter, Gives, Guard, Immune,
@@ -18,10 +19,9 @@ use crate::unit::{Doing, MinionState, Role, SpiritState, Swing, Unit};
 
 /// What a shrine gives those it brings back: https://wiki.guildwars.com/wiki/Untouchable
 const UNTOUCHABLE: gw_core::SkillId = gw_core::SkillId(1704);
-/// Between two attacks of a spirit, how long it aims, and how far what it shoots
-/// flies in a second.
-// Measured with 11,911 attacks in recordings of five maps. All five gave nearly the same: 2.0 s, 0.89 to 0.9 s, and
-// 2,026 to 2,219
+/// Between two attacks of a spirit, and how long it aims.
+// Measured with 11,911 attacks in recordings of five maps. All five gave nearly the same time. It shot 0.82 s
+// after the beginning in the middle of 15,653
 const SPIRIT_ATTACK_TIME: Duration = ms(2_000);
 /// How long a spirit takes to appear: https://wiki.guildwars.com/wiki/Binding_ritual.
 const SPIRIT_APPEARS: Duration = ms(1_000);
@@ -31,8 +31,7 @@ const SPIRIT_WAITS: Duration = ms(2_100);
 /// recordings of six maps, 1,180 attacks followed after the last target had died: 40% on time, and the others 0.5, 1 or 1.5 s
 /// late. 4,591 attacks on the same target as before were on time.
 const SPIRIT_LOOKS: (Duration, f32) = (ms(500), 0.45);
-const SPIRIT_AIMS: Duration = ms(900);
-const SPIRIT_SHOT_SPEED: f32 = 2_100.0;
+const SPIRIT_AIMS: Duration = ms(820);
 /// More arrows than this do not count.
 const MOST_PIPS: f32 = 10.0;
 /// Cracked Armor does not go below this.
@@ -99,7 +98,7 @@ struct Blow {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-enum Lands {
+pub(super) enum Lands {
     Hits,
     Blocked,
     Misses,
@@ -139,7 +138,7 @@ impl World {
         self.units[one].is_against(&self.units[other])
     }
 
-    /// Begins an attack by hand. It hits half of its time later, unless something stops it.
+    /// Begins an attack by hand. It lands after nearly half of its time, unless something stops it.
     pub(super) fn swing(&mut self, index: usize, target: usize) {
         if self.units[index]
             .all_given()
@@ -154,7 +153,7 @@ impl World {
         unit.next_hit = now + time;
         unit.swing = Some(Swing {
             target: aim,
-            lands: now + time / 2,
+            lands: now + lands_after(time),
         });
         unit.agent.attack_time = time.as_secs_f32();
         unit.agent.attack_factor = 1.0;
@@ -194,14 +193,11 @@ impl World {
                 && let Some(target) = self.find(swing.target)
                 && self.units[target].is_up()
             {
-                if self.units[index].spirit.is_some() {
-                    self.spirit_hits(index, target);
-                    continue;
-                }
-                self.strike_all(index, target);
+                self.let_go(index, target);
             }
             self.act_as_spirit(index);
         }
+        self.land_shots();
         let due: Vec<_> = self
             .pending
             .extract_if(.., |pending| pending.at <= now)
@@ -221,7 +217,7 @@ impl World {
     }
 
     /// An attack without a skill arrives, at everybody that the weapon reaches.
-    fn strike_all(&mut self, index: usize, target: usize) {
+    pub(super) fn strike_all(&mut self, index: usize, target: usize) {
         let unit = &self.units[index];
         let by_skills = unit.most(|gives| match gives {
             Gives::StrikeTwice(percent) => Some(percent),
@@ -288,22 +284,9 @@ impl World {
         let Some(fighter) = self.units[index].fighter.clone() else {
             return Lands::Misses;
         };
-        if self.is_hidden(index, target) {
-            let (agent, target) = (self.units[index].id(), self.units[target].id());
-            let value = FightMessage::IN_THE_WAY;
-            self.tells(
-                FightMessage::ATTACK_FAILED,
-                Told::DidTo {
-                    agent,
-                    target,
-                    value,
-                },
-            );
-            return Lands::Misses;
-        }
         if !blow.is_skill && self.are_foes(index, target) {
             self.react(target, index, When::Targeted);
-            if !self.units[target].is_up() || !self.units[index].is_up() {
+            if !self.units[target].is_up() {
                 return Lands::Misses;
             }
         }
@@ -487,8 +470,13 @@ impl World {
             .cast
             .and_then(|cast| unit.skills.get(cast.slot))
             .map(|slot| slot.skill.kind);
+        let is_easy_skill = unit
+            .cast
+            .and_then(|cast| unit.skills.get(cast.slot))
+            .is_some_and(|slot| slot.skill.is_easy_to_interrupt);
         let is_easy = match kind {
             Some(SkillKind::Trap) => true,
+            Some(_) if is_easy_skill => true,
             Some(kind) => kind.is_spell() && unit.has(Condition::Dazed),
             None => false,
         };
@@ -2483,7 +2471,12 @@ impl World {
     /// The kind of the skill that was stopped.
     fn interrupt(&mut self, index: usize, only_spells: bool) -> Option<SkillKind> {
         let unit = &self.units[index];
-        let kind = unit.skills.get(unit.cast?.slot)?.skill.kind;
+        let Some(cast) = unit.cast else {
+            // https://wiki.guildwars.com/wiki/Interrupt: "any skill with an activation time and all attacks"
+            let can_be = !only_spells && !unit.is_immune(Immune::Interrupt);
+            return (can_be && self.stop_attack(index)).then_some(SkillKind::Attack);
+        };
+        let kind = unit.skills.get(cast.slot)?.skill.kind;
         if only_spells && !kind.is_spell() {
             return None;
         }
@@ -2800,6 +2793,10 @@ impl World {
         unit.show_staying();
         if stay.condition.is_some() {
             self.react(target, by.index, When::GetsCondition);
+        }
+        // https://wiki.guildwars.com/wiki/Interrupt: "The dazed condition interrupts the target's spells on application"
+        if stay.condition == Some(Condition::Dazed) {
+            self.interrupt(target, true);
         }
         if is_party && stay.condition.is_none() {
             self.affect(target, skill, stay.lasts);
@@ -3322,8 +3319,6 @@ impl World {
             (unit.aim, unit.next_hit) = (None, now + again);
             return;
         }
-        let away = self.units[target].distance_to(&self.units[index]);
-        let flies = Duration::from_secs_f32(away / SPIRIT_SHOT_SPEED);
         let target = self.units[target].id();
         let unit = &mut self.units[index];
         let time = unit.attack_time();
@@ -3333,7 +3328,7 @@ impl World {
         unit.fought_at = Some(now);
         unit.swing = Some(Swing {
             target,
-            lands: now + aims + flies,
+            lands: now + aims,
         });
         let by = unit.id();
         let target = Some(target);
@@ -3364,14 +3359,14 @@ impl World {
     }
 
     /// What a spirit has shot arrives, at somebody who is still alive.
-    fn spirit_hits(&mut self, index: usize, target: usize) {
+    pub(super) fn spirit_hits(&mut self, index: usize, target: usize) {
         let Some(state) = &self.units[index].spirit else {
             return;
         };
         let (attacks, heals) = (state.is.attacks.clone(), state.is.heals_master);
         let (master, skill) = (state.master, state.skill);
         // It goes on all the same. Of 1,989 such attacks in recordings only 243 hit, and 3,838 of 4,379 with a clear view
-        if self.is_hidden(index, target) || self.is_blocked(target, false) {
+        if self.is_blocked(target, false) {
             return;
         }
         let by = By {

@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use gw_core::range;
-use gw_record::world::Effect;
+use gw_record::world::{Amount, Effect};
 use gw_sim::fight::{
     Against, Aim, DamageKind, Deed, Does, Each, Gives, Immune, OnlyIf, Per, SkillKind, Stay, To,
     When, Which, Zone, ZoneFor,
@@ -38,8 +38,13 @@ const OF_TIMES: [&str; 3] = [
     "after the allowed number of Binding Rituals",
     "after damage from 10 attacks or spells",
 ];
+/// Not only those of the skill itself.
+const FASTER_ARROWS: [&str; 2] = [
+    "your arrows move twice as fast",
+    "arrows of non-spirit creatures move twice as fast",
+];
 /// Texts that tell something once more in other words, or that the kind of the skill does already.
-const KNOWN: [&str; 42] = [
+const KNOWN: [&str; 39] = [
     "table: ",
     "easily interrupted",
     "sum of both heals",
@@ -50,7 +55,6 @@ const KNOWN: [&str; 42] = [
     HALF_RANGE[1],
     "arrow moves",
     "thrown spear flies",
-    "arrows of non-spirit creatures move",
     "most healing in total",
     "total damage on",
     "recharges only by a morale boost",
@@ -61,8 +65,6 @@ const KNOWN: [&str; 42] = [
     DOUBLE_FAVOR,
     TAKES_CONDITIONS,
     "arrow flies",
-    "arrows move",
-    "your arrows move",
     "exploits a fresh corpse",
     "exploit a fresh corpse",
     "only one flesh golem at a time",
@@ -74,7 +76,6 @@ const KNOWN: [&str; 42] = [
     // The order of attacks with daggers is not looked at
     "counts as a lead attack",
     "counts as an off-hand attack",
-    // Nobody is interrupted more easily here
     "trap skills are no longer easily interrupted",
     "trap stays this long; laying it is easily interrupted",
     // The same numbers once more, or added up
@@ -108,6 +109,19 @@ impl Reader<'_> {
         let what = effect.what.as_str();
         let only_if = effect.only_if.as_deref();
         let is_word = matches!(what, "other" | "cost");
+        if effect
+            .text
+            .as_deref()
+            .is_some_and(|text| FASTER_ARROWS.contains(&text))
+        {
+            let faster = Effect {
+                what: "faster_arrows".into(),
+                amount: Some(Amount::Number(100.0)),
+                text: None,
+                ..effect.clone()
+            };
+            return self.effect(&faster);
+        }
         if let Some(text) = effect.text.as_deref()
             && is_word
             && KNOWN.iter().any(|known| text.starts_with(known))

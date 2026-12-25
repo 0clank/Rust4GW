@@ -1983,3 +1983,118 @@ fn a_hit_from_behind_on_somebody_who_walks_away_is_critical() {
     // Only melee attacks
     assert!(!hits(1_000.0, true).contains(&57.0));
 }
+
+/// When the hits on foes landed, in milliseconds after the start, with an attack of 2 s that takes 40.
+fn hit_times(fighter: Fighter, reach: f32, at: f32, seconds: u64) -> Vec<u64> {
+    let still = Fighter::new(20).armor(60).speed(0.0);
+    let still = still.weapon((0, 0), DamageKind::Physical, LONG);
+    let foe = Foe::at(at, 0.0).health(5_000).notices(0.0).fighter(still);
+    let character = Character::new().reach(reach).fighter(fighter);
+    let sim = Scenario::new(field().foe(foe)).player(character).start();
+    let foe = sim.world(|world| world.foes()[0].id);
+    let session = Session::new(&sim, Control::new(), 1, |_| {});
+    session.send(Command::Attack(foe)).unwrap();
+    let begun = sim.log().len();
+    wait(&sim, seconds * 1_000);
+    let log = sim.log().split_off(begun);
+    let begins = log
+        .iter()
+        .find(|it| matches!(it.what, Happened::Attacks { .. }));
+    let begins = begins.unwrap().at;
+    let hits = log
+        .iter()
+        .filter(|it| matches!(it.what, Happened::Hurt { points, .. } if points > 0.0));
+    hits.map(|it| (it.at - begins).as_millis() as u64).collect()
+}
+
+/// Within two moments of the simulation.
+fn assert_near(found: &[u64], wanted: &[u64]) {
+    let is_near = |(a, b): (&u64, &u64)| a.abs_diff(*b) <= 2 * TICK.as_millis() as u64;
+    let same = found.len() == wanted.len() && found.iter().zip(wanted).all(is_near);
+    assert!(same, "{found:?} instead of {wanted:?}");
+}
+
+/// Half of 2 s without 0.1 s, and again 2 s later. An arrow flies 900 in 0.5 s at 1,800 in a second.
+#[test]
+fn attacks_land_before_half_of_their_time_and_arrows_later() {
+    let fighter = || Fighter::new(20).weapon((40, 40), DamageKind::Physical, ms(2_000));
+    assert_near(&hit_times(fighter(), 144.0, 100.0, 4), &[900, 2_900]);
+    let bow = fighter().shot_speed(1_800.0);
+    assert_near(&hit_times(bow, 1_000.0, 900.0, 4), &[1_400, 3_400]);
+}
+
+/// It walks from (900, 0) to the side with 288 in a second. The first shot aims at where it will be if it goes on.
+fn shots_that_hit(turns: bool) -> usize {
+    let way = |y: f32| Position::new(900.0, y);
+    let points = if turns {
+        vec![way(150.0), way(-150.0), way(150.0), way(-150.0)]
+    } else {
+        vec![way(4_000.0)]
+    };
+    let foe = Foe::at(900.0, 0.0)
+        .health(5_000)
+        .passive()
+        .patrols(288.0, points);
+    let foe = foe.fighter(Fighter::new(20).armor(60));
+    let slow = Fighter::new(20)
+        .weapon((40, 40), DamageKind::Physical, ms(1_000))
+        .shot_speed(600.0);
+    let character = Character::new().reach(1_500.0).fighter(slow);
+    let sim = Scenario::new(field().foe(foe)).player(character).start();
+    let foe = sim.world(|world| world.foes()[0].id);
+    let session = Session::new(&sim, Control::new(), 1, |_| {});
+    session.send(Command::Attack(foe)).unwrap();
+    wait(&sim, 2_200);
+    hurt(&sim, Who::Foe).len()
+}
+
+#[test]
+fn a_shot_misses_whoever_turns_while_it_flies() {
+    assert_eq!(shots_that_hit(false), 1);
+    assert_eq!(shots_that_hit(true), 0);
+}
+
+/// A foe attacks once in 2 s, and lands after 0.9 s. The player uses a skill of 0.5 s on it as soon as it has begun.
+#[test]
+fn an_attack_can_be_interrupted_but_not_by_what_only_stops_spells() {
+    let hits = |only_spells| {
+        let fighter = Fighter::new(20).weapon((40, 40), DamageKind::Physical, ms(2_000));
+        let foe = Foe::at(100.0, 0.0).health(1_000).fighter(fighter.armor(60));
+        let stops = spell(1, Does::Interrupt { only_spells });
+        let sim = Scenario::new(field().foe(foe))
+            .player(mage([stops]))
+            .start();
+        while !sim
+            .log()
+            .iter()
+            .any(|it| matches!(it.what, Happened::Attacks { .. }))
+        {
+            wait(&sim, 50);
+        }
+        use_skill(&sim, 1);
+        wait(&sim, 1_500);
+        hurt(&sim, Who::Party).len()
+    };
+    assert_eq!(hits(true), 1);
+    assert_eq!(hits(false), 0);
+}
+
+/// The foe needs 3 s for its spell.
+#[test]
+fn becoming_dazed_interrupts_a_spell() {
+    let finishes = |condition| {
+        let slow = spell(2, fire(10)).activation(ms(3_000));
+        let foe = caster(slow.recharge(LONG));
+        let spell = spell(1, Does::Leaves(Stay::condition(condition, ms(5_000))));
+        let sim = Scenario::new(field().foe(foe))
+            .player(mage([spell]))
+            .start();
+        wait_until_begun(&sim, 2);
+        use_skill(&sim, 1);
+        wait(&sim, 3_000);
+        let mut log = sim.log().into_iter();
+        log.any(|it| matches!(it.what, Happened::SkillUsed { skill, .. } if skill.0 == 2))
+    };
+    assert!(finishes(Condition::Burning));
+    assert!(!finishes(Condition::Dazed));
+}

@@ -6,7 +6,8 @@ use std::time::Duration;
 use gw_core::{Profession, range};
 use gw_data::{ITEM_TYPES, skills};
 use gw_record::Worn;
-use gw_record::world::{Numbers, WeaponNumbers};
+use gw_record::world::{Numbers, Skill, WeaponNumbers};
+use gw_sim::Flight;
 use gw_sim::fight::{DamageKind, Fighter};
 
 use super::gear::attribute_of;
@@ -25,6 +26,8 @@ const CRITICALS_OF_FIGHTERS: f32 = 0.045;
 /// So many hits have to be recorded to tell that.
 const ENOUGH_HITS: u32 = 20;
 
+/// Way per second of what creatures without a weapon shoot.
+const SHOTS_OF_CREATURES: f32 = 1_200.0;
 /// The attribute of claws, teeth and so on, which has no name in the game.
 pub const OWN_WEAPON: &str = "Own weapon";
 
@@ -40,6 +43,8 @@ pub struct Weapon {
     pub reach: f32,
     /// Nothing for wands and staves.
     pub attribute: Option<String>,
+    /// Way per second of what it shoots.
+    shot_speed: Option<f32>,
     pierces: u32,
     more_targets: usize,
     /// The chance of a double strike for each rank, and once more.
@@ -55,6 +60,7 @@ impl Weapon {
             time: numbers.attack_time,
             reach: reach_of(name),
             attribute: numbers.attribute.clone(),
+            shot_speed: shot_speed(name),
             pierces: numbers.armor_penetration,
             more_targets: numbers.more_targets as usize,
             strikes_twice: numbers.double_strike,
@@ -76,6 +82,10 @@ impl Weapon {
             .weapon(self.damage, DamageKind::Physical, time)
             .weapon_pierces(self.pierces)
             .strikes_more(self.more_targets);
+        let fighter = match self.shot_speed {
+            Some(speed) => fighter.shot_speed(speed),
+            None => fighter,
+        };
         // https://wiki.guildwars.com/wiki/Critical_hit
         let fighter = match self.name {
             "scythe" => fighter.critical_factor(1.09),
@@ -101,6 +111,49 @@ fn reach_of(name: &str) -> f32 {
         "wand" | "staff" => exact::SPELL,
         _ => exact::TOUCH,
     }
+}
+
+/// The wiki has times of flight, and this fits those of all bows and spears. Recorded were all bows, and wands and staves with
+/// more than 9,000 shots.
+fn shot_speed(name: &str) -> Option<f32> {
+    Some(match name {
+        "flatbow" => 1_200.0,
+        "hornbow" | "longbow" | "shortbow" | "spear" => 1_800.0,
+        "recurve bow" => 2_800.0,
+        "wand" | "staff" => 1_600.0,
+        _ => return None,
+    })
+}
+
+/// How fast the projectile of a skill is.
+// Those with a number were recorded, 10 to 410 times each. The wiki says "three times as fast" for Called Shot, which was the same
+// with every bow
+pub fn flight(skill: &Skill) -> Flight {
+    let by_name = match skill.name.as_str() {
+        "Ice Spear" | "Lava Arrows" | "Spear of Light" => Some(1_200.0),
+        "Flare" | "Lightning Orb" => Some(1_800.0),
+        "Crippling Dagger" => Some(2_400.0),
+        "Broad Head Arrow" => Some(800.0),
+        _ => None,
+    };
+    if let Some(speed) = by_name {
+        return Flight::Exactly(speed);
+    }
+    let mut texts = skill.does.iter().filter_map(|it| it.text.as_deref());
+    let found = texts.find_map(|text| {
+        Some(match text {
+            "arrow flies three times as fast"
+            | "arrow moves three times faster"
+            | "thrown spear flies three times faster" => Flight::Exactly(4_800.0),
+            // The wiki has no number for "faster than normal"
+            "arrow flies twice as fast"
+            | "arrow moves faster than normal"
+            | "thrown spear flies twice as fast" => Flight::Times(2.0),
+            "arrow moves 50% slower" => Flight::Times(0.5),
+            _ => return None,
+        })
+    });
+    found.unwrap_or_default()
 }
 
 /// Bows have no name in the game, but take different times.
@@ -157,6 +210,8 @@ pub fn of_foe(
             let attribute = weapon.attribute.take();
             let attribute = attribute.unwrap_or_else(|| OWN_WEAPON.to_owned());
             weapon.attribute = is_fighter.then_some(attribute);
+            // So it was with nearly all of 470 recorded shots of such fighters, and the others were as fast as those of wands
+            weapon.shot_speed = is_fighter.then_some(SHOTS_OF_CREATURES);
         }
     }
     Some(weapon)

@@ -15,6 +15,8 @@ use super::effects::{Reader, UNTIL_REMOVED, damage_kind};
 use super::minions::{self, Kind};
 use super::more_effects::after;
 
+/// Of Glyph of Swiftness.
+const FASTER_SPELLS: &str = "projectiles of those spells move 200% faster";
 const ALL: u32 = u32::MAX;
 const ADJACENT: f32 = range::exact::ADJACENT;
 const NEARBY: f32 = range::exact::NEARBY;
@@ -736,8 +738,9 @@ impl Reader<'_> {
                 self.gives_to(To::Own, lasts, gives);
             }
             ("Glyph of Swiftness", _) => {
-                // What spells hit does not go by how fast they fly here
-                if let Some(times) = points {
+                if effect.text.as_deref() == Some(FASTER_SPELLS) {
+                    self.gives_to(To::Own, lasts, Gives::SpellShotsFaster(200));
+                } else if let Some(times) = points {
                     self.holds_back(To::Own, lasts, times, of_spells);
                 }
             }
