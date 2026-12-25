@@ -692,12 +692,16 @@ pub struct SimSkill {
     pub(crate) attribute: &'static str,
     pub(crate) is_elite: bool,
     pub(crate) needs_corpse: bool,
+    /// Percent of the health that it costs without a corpse.
+    pub(crate) without_corpse: Option<u32>,
     /// It costs no health with a spirit in earshot.
     pub(crate) spared_by_spirit: bool,
     pub(crate) is_kept_up: bool,
     pub(crate) is_renewed: bool,
     /// Armor while it is being used.
     pub(crate) exposed: i32,
+    /// It takes so many percent less time while something is so with its user.
+    pub(crate) faster_while: Option<(While, u32)>,
 }
 
 impl SimSkill {
@@ -743,10 +747,12 @@ impl SimSkill {
             attribute: "",
             is_elite: false,
             needs_corpse: false,
+            without_corpse: None,
             spared_by_spirit: false,
             is_kept_up: false,
             is_renewed: false,
             exposed: 0,
+            faster_while: None,
         }
     }
 
@@ -932,6 +938,18 @@ impl SimSkill {
     /// So much armor more while it is being used, mostly below 0.
     pub fn exposes(mut self, armor: i32) -> Self {
         self.exposed = armor;
+        self
+    }
+
+    /// It works without a corpse too, for so many percent of the health.
+    pub fn without_corpse(mut self, percent: u32) -> Self {
+        self.without_corpse = Some(percent);
+        self
+    }
+
+    /// Its activation takes so many percent less time while this is so with whoever uses it.
+    pub fn faster_while(mut self, when: While, percent: u32) -> Self {
+        self.faster_while = Some((when, percent));
         self
     }
 

@@ -34,6 +34,8 @@ pub(crate) struct Toll {
     most: (i32, i32),
     /// Experience on the way to the next percent.
     experience: u32,
+    /// What it got for the last dead foe.
+    last_earned: u32,
     pub revived_at: Option<Duration>,
     /// It dies from something that never costs morale.
     pub dies_free: bool,
@@ -201,10 +203,28 @@ impl World {
             if self.hard_mode && !matches!(self.units[index].role, Role::Hero { .. }) {
                 points += points / 2;
             }
-            match index {
-                0 => self.gain_experience(points),
-                _ => self.units[index].work_off(points),
+            self.units[index].toll.last_earned = points;
+            self.earn_again(index);
+            if points > 0 {
+                self.react(index, index, When::Earns);
             }
+        }
+    }
+
+    /// As much experience as for the last dead foe.
+    pub(super) fn earn_again(&mut self, index: usize) {
+        let points = self.units[index].toll.last_earned;
+        match index {
+            0 => self.gain_experience(points),
+            _ => self.units[index].work_off(points),
+        }
+    }
+
+    /// Takes so many percent off a death penalty.
+    pub(super) fn less_penalty(&mut self, index: usize, percent: u32) {
+        let unit = &mut self.units[index];
+        if unit.toll.morale < 0 {
+            unit.set_morale((unit.toll.morale + percent as i32).min(0));
         }
     }
 

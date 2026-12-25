@@ -360,6 +360,13 @@ impl World {
                 self.affect(index, *skill, *time);
             }
         }
+        if used.alcohol > 0 {
+            // https://wiki.guildwars.com/wiki/Drunk: one level less after each minute, and 5 levels at most
+            let level = |points: u32| Duration::from_secs(60) * points;
+            let now = self.now;
+            let drunk = &mut self.units[0].drunk_until;
+            *drunk = ((*drunk).max(now) + level(used.alcohol)).min(now + level(5));
+        }
         if let Some(morale) = used.morale {
             let members = if morale.for_party { party } else { 1 };
             for unit in &mut self.units[..members] {

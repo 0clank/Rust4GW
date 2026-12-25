@@ -1071,7 +1071,7 @@ fn a_sacrifice_can_cost_twice_as_much() {
         sim.world(|world| world.player().unwrap().health)
     };
     assert!((left(Gives::Armor(0)) - 0.9).abs() < 0.001);
-    assert!((left(Gives::DoubleSacrifice) - 0.8).abs() < 0.001);
+    assert!((left(Gives::MoreSacrifice(100)) - 0.8).abs() < 0.001);
 }
 
 /// "Can't Touch This!": it keeps off touch skills of foes, and only so many of them.
@@ -1823,4 +1823,410 @@ fn some_attacks_miss_whoever_stands() {
     };
     assert!(hits(&[1, 2]));
     assert!(!hits(&[2]));
+}
+
+fn attack(id: u32, deeds: impl IntoIterator<Item = Deed>) -> SimSkill {
+    skill(id, SkillKind::Attack, Aim::Foe, deeds)
+}
+
+fn harder(points: u32) -> Deed {
+    Deed::new(Does::StrikeHarder(points), To::Target)
+}
+
+/// https://wiki.guildwars.com/wiki/Expose_Defenses and https://wiki.guildwars.com/wiki/Asuran_Scan
+#[test]
+fn a_mark_can_make_the_attacks_of_its_maker_sure() {
+    let lost = |of_foe: Gives, never_misses| {
+        let always = Stay::new(LONG).gives(of_foe);
+        let foe = idle(100.0).fighter(unarmed().always(SkillId(9), always));
+        let sure = stays(Gives::SureHitByMaker { never_misses });
+        foes_lose([foe], vec![at_foe(1, sure), attack(2, [harder(20)])])
+    };
+    assert_eq!(lost(Gives::Block(100), false), [20.0]);
+    let blinds = |never_misses| {
+        let sure = stays(Gives::SureHitByMaker { never_misses });
+        let blind = for_self(3, stays(Gives::Miss(100)));
+        foes_lose(
+            [idle(100.0)],
+            vec![blind, at_foe(1, sure), attack(2, [harder(20)])],
+        )
+    };
+    assert_eq!(blinds(false), []);
+    assert_eq!(blinds(true), [20.0]);
+}
+
+/// https://wiki.guildwars.com/wiki/Triple_Shot_(Luxon)
+#[test]
+fn an_attack_can_hit_three_times() {
+    let thrice = Deed::new(Does::Thrice, To::Target);
+    let hits = foes_lose([idle(100.0)], vec![attack(1, [harder(20), thrice])]);
+    assert_eq!(hits, [20.0; 3]);
+}
+
+/// https://wiki.guildwars.com/wiki/Farmer%27s_Scythe: ready at once only if it hit more than one foe.
+#[test]
+fn an_attack_can_be_ready_again_after_several_hits() {
+    let is_ready = |others: &[f32]| {
+        let ready = Deed::new(Does::Recharge(Which::This, 100), To::Own);
+        let deeds = [
+            Deed::new(Does::StrikeAll(166.0), To::Own),
+            ready.only_if(OnlyIf::StruckSeveral),
+        ];
+        let foes = std::iter::once(100.0).chain(others.iter().copied());
+        let sim = start(foes.map(idle), [attack(1, deeds).recharge(LONG)]);
+        use_skill(&sim, 1);
+        wait(&sim, 3_000);
+        sim.skillbar(Member::Player).unwrap().slots[0].recharged
+    };
+    assert!(is_ready(&[120.0]));
+    assert!(!is_ready(&[]));
+}
+
+/// https://wiki.guildwars.com/wiki/Calculated_Risk: the damage goes to whoever attacks, and at most so much.
+#[test]
+fn an_attack_can_hit_its_own_user() {
+    let gives = Gives::HitsItself {
+        percent: 100,
+        most: 30,
+    };
+    let own = for_self(1, stays(gives));
+    let sim = start([idle(100.0)], [own, attack(2, [harder(80)])]);
+    for slot in [1, 2] {
+        use_skill(&sim, slot);
+        wait(&sim, 1_500);
+    }
+    assert_eq!(hurt(&sim, Who::Party), [30.0]);
+    assert_eq!(hurt(&sim, Who::Foe), []);
+}
+
+/// https://wiki.guildwars.com/wiki/Arcane_Thievery: whoever loses the spell cannot use it as long as the other one has it.
+#[test]
+fn a_spell_can_be_stolen_for_a_while() {
+    let steals = at_foe(1, Does::StealSpell(ms(20_000)));
+    let foe = caster(at_foe(9, damage(7)).recharge(ms(1_000))).skill(at_foe_shout(8));
+    let sim = start([foe], [steals]);
+    use_skill(&sim, 1);
+    wait(&sim, 1_000);
+    assert_eq!(first_skill(&sim), 9);
+    let before = hurt(&sim, Who::Party).len();
+    wait(&sim, 15_000);
+    assert_eq!(hurt(&sim, Who::Party).len(), before);
+    // It does not use a skill at once each time
+    wait(&sim, 40_000);
+    assert_eq!(first_skill(&sim), 1);
+    assert!(hurt(&sim, Who::Party).len() > before);
+}
+
+/// Not a spell, so nobody steals it.
+fn at_foe_shout(id: u32) -> SimSkill {
+    let nothing = [Deed::new(damage(0), To::Target)];
+    skill(id, SkillKind::Shout, Aim::Foe, nothing).recharge(LONG)
+}
+
+/// https://wiki.guildwars.com/wiki/Inspired_Enchantment: it becomes the enchantment that it has removed.
+#[test]
+fn a_removed_enchantment_can_be_used_by_its_remover() {
+    let enchants = skill(
+        9,
+        SkillKind::Enchantment,
+        Aim::Own,
+        [Deed::new(stays(Gives::Armor(1)), To::Own)],
+    );
+    let deeds = [
+        Deed::new(Does::RemoveKind(SkillKind::Enchantment, 1), To::Target),
+        Deed::new(Does::CopyRemoved(ms(20_000)), To::Own).only_if(OnlyIf::Removed),
+    ];
+    let removes = skill(1, SkillKind::Spell, Aim::Foe, deeds);
+    let sim = start([caster(enchants.recharge(LONG))], [removes]);
+    wait_until_begun(&sim, 9);
+    wait(&sim, 1_000);
+    use_skill(&sim, 1);
+    wait(&sim, 1_000);
+    assert_eq!(first_skill(&sim), 9);
+    wait(&sim, 20_000);
+    assert_eq!(first_skill(&sim), 1);
+}
+
+/// https://wiki.guildwars.com/wiki/Mirrored_Stance
+#[test]
+fn the_stance_of_a_foe_can_be_shared() {
+    let health = |kind| {
+        let stance = Deed::new(stays(Gives::Health(100)), To::Own);
+        let foe = caster(skill(9, kind, Aim::Own, [stance]).recharge(ms(5_000)));
+        let shares = Deed::new(Does::ShareStance, To::Target);
+        let hex = Stay::new(LONG).on(When::Did(Which::Kind(SkillKind::Stance)), shares);
+        let sim = start([foe], [at_foe(1, Does::Leaves(hex))]);
+        use_skill(&sim, 1);
+        wait(&sim, 1_000);
+        wait(&sim, 12_000);
+        sim.world(|world| world.player().unwrap().max_health)
+    };
+    assert_eq!(health(SkillKind::Stance), 600);
+    assert_eq!(health(SkillKind::Other), 500);
+}
+
+/// https://wiki.guildwars.com/wiki/Shield_of_Saint_Viktor
+#[test]
+fn a_shield_takes_off_damage_until_it_is_used_up() {
+    let shield = stays(Gives::Absorbs(100));
+    let skills = vec![
+        at_foe(1, shield),
+        at_foe(2, damage(80)),
+        at_foe(3, damage(50)),
+        at_foe(4, damage(50)),
+    ];
+    assert_eq!(foes_lose([idle(900.0)], skills), [30.0, 50.0]);
+}
+
+/// https://wiki.guildwars.com/wiki/%22Save_Yourselves!%22
+#[test]
+fn a_shout_can_be_for_all_others_of_the_party() {
+    let shout = Deed::new(stays(Gives::Health(100)), To::Others(1_000.0));
+    let shout = skill(1, SkillKind::Shout, Aim::Own, [shout]);
+    let field = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+    let sim = Scenario::new(field.foe(idle(900.0)))
+        .player(player([shout]))
+        .hero(HeroId(1), player([]))
+        .start();
+    use_skill(&sim, 1);
+    wait(&sim, 1_000);
+    let most = sim.world(|world| {
+        (
+            world.player().unwrap().max_health,
+            world.heroes()[0].max_health,
+        )
+    });
+    assert_eq!(most, (500, 600));
+}
+
+/// https://wiki.guildwars.com/wiki/%22By_Ural%27s_Hammer!%22: all dead allies come back at full health, and die at the end.
+#[test]
+fn the_dead_can_come_back_for_only_a_while() {
+    let dies = Deed::new(Does::Destroy, To::Holder);
+    let back = Does::ReviveWith {
+        health: 100,
+        energy: 100,
+        stay: Stay::new(ms(5_000)).on(When::Ends, dies),
+    };
+    let shout = Deed::new(back, To::Dead(1_000.0));
+    let shout = skill(1, SkillKind::Shout, Aim::Own, [shout]);
+    let field = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+    let sim = Scenario::new(field.foe(idle(900.0)))
+        .player(player([shout]))
+        .hero(HeroId(1), player([]))
+        .start();
+    let hero = sim.world(|world| world.heroes()[0].id);
+    sim.world(|world| world.kill(hero));
+    let health = || sim.world(|world| world.heroes()[0].health);
+    use_skill(&sim, 1);
+    wait(&sim, 3_000);
+    assert!(health() > 0.99);
+    wait(&sim, 4_000);
+    assert!(health() <= 0.0);
+}
+
+/// https://wiki.guildwars.com/wiki/Angelic_Protection: what is above the limit within a second is healed.
+#[test]
+fn damage_above_a_limit_can_be_healed_each_second() {
+    let health = |points| {
+        let heals = Deed::new(Does::Heal(0), To::Holder);
+        let heals = heals.for_each(Each::Points(1), Per::HurtAbove(120), None);
+        let stay = Stay::new(LONG).on(When::EachSecond, heals);
+        let sim = start(
+            [idle(900.0)],
+            [at_foe(1, Does::Leaves(stay)), at_foe(2, damage(points))],
+        );
+        for slot in [1, 2] {
+            use_skill(&sim, slot);
+            wait(&sim, 2_500);
+        }
+        sim.world(|world| world.foes()[0].health)
+    };
+    assert!((health(300) - 0.88).abs() < 0.002);
+    assert!((health(100) - 0.9).abs() < 0.002);
+}
+
+/// https://wiki.guildwars.com/wiki/Ebon_Battle_Standard_of_Wisdom
+#[test]
+fn a_ward_can_halve_the_recharge_of_spells() {
+    let is_ready = |kind| {
+        let half = for_self(1, stays(Gives::HalfRecharge(Which::Spells, 100)));
+        let other = skill(2, kind, Aim::Foe, [Deed::new(damage(1), To::Target)]);
+        let sim = start([idle(900.0)], [half, other.recharge(ms(10_000))]);
+        use_skill(&sim, 1);
+        wait(&sim, 1_500);
+        use_skill(&sim, 2);
+        wait(&sim, 7_000);
+        sim.skillbar(Member::Player).unwrap().slots[1].recharged
+    };
+    assert!(is_ready(SkillKind::Spell));
+    assert!(!is_ready(SkillKind::Signet));
+}
+
+/// https://wiki.guildwars.com/wiki/Well_of_Ruin: 66% of the health without a corpse.
+#[test]
+fn a_well_can_be_paid_with_health_instead_of_a_corpse() {
+    let left = |has_corpse| {
+        let kills = at_foe(1, damage(if has_corpse { 2_000 } else { 0 }));
+        let well = for_self(2, damage(0)).needs_corpse().without_corpse(66);
+        let sim = start([idle(200.0), idle(900.0)], [kills, well]);
+        for slot in [1, 2] {
+            use_skill(&sim, slot);
+            wait(&sim, 1_500);
+        }
+        sim.world(|world| world.player().unwrap().health)
+    };
+    assert!(left(true) > 0.99);
+    assert!((left(false) - 0.34).abs() < 0.02);
+}
+
+/// https://wiki.guildwars.com/wiki/Natural_Healing: half the time without an enchantment.
+#[test]
+fn a_skill_can_be_faster_while_something_is_so_with_its_user() {
+    let is_done = |kind| {
+        let first = Deed::new(stays(Gives::Armor(0)), To::Own);
+        let first = skill(1, kind, Aim::Own, [first]);
+        let slow = at_foe(2, damage(9)).activation(ms(4_000));
+        let slow = slow.faster_while(While::NotEnchanted, 50);
+        let sim = start([idle(900.0)], [first, slow]);
+        use_skill(&sim, 1);
+        wait(&sim, 1_500);
+        use_skill(&sim, 2);
+        wait(&sim, 3_000);
+        !hurt(&sim, Who::Foe).is_empty()
+    };
+    assert!(is_done(SkillKind::Other));
+    assert!(!is_done(SkillKind::Enchantment));
+}
+
+/// https://wiki.guildwars.com/wiki/Stone_Striker: other elements become earth, and holy damage stays what it is.
+#[test]
+fn all_damage_can_become_that_of_one_element() {
+    let lost = |kind| {
+        let foe = idle(900.0).fighter(unarmed().armor_against(DamageKind::Earth, 100));
+        let own = for_self(1, stays(Gives::AllDamageAs(DamageKind::Earth)));
+        let harm = at_foe(2, Does::Damage(100, Some(kind)));
+        foes_lose([foe], vec![own, harm])
+    };
+    // 40 more armor halves it
+    assert_eq!(lost(DamageKind::Fire), [50.0]);
+    assert_eq!(lost(DamageKind::Holy), [100.0]);
+}
+
+/// https://wiki.guildwars.com/wiki/Pestilence: only those who suffer already get the conditions of the dead one.
+#[test]
+fn conditions_can_go_from_the_dead_to_other_sick_ones() {
+    let poisoned = |second: Does| {
+        let spreads = Deed::new(Does::SpreadToSick(300.0), To::Holder);
+        let spirit =
+            Spirit::new(8, LONG).zone(ZoneFor::All, Stay::new(LONG).on(When::Dies, spreads));
+        let around = To::FoesAround {
+            range: 300.0,
+            with_target: false,
+            most: None,
+        };
+        let second = [Deed::new(second, around)];
+        let skills = vec![
+            for_self(1, Does::Summon(spirit)),
+            skill(2, SkillKind::Spell, Aim::Foe, second),
+            at_foe(3, poison(30_000)),
+            at_foe(4, damage(5_000)),
+        ];
+        let sim = start([idle(900.0), idle(1_000.0)], skills);
+        for slot in 1..=4 {
+            use_skill(&sim, slot);
+            wait(&sim, 1_500);
+        }
+        let health =
+            || sim.world(|world| world.foes().iter().map(|it| it.health).fold(0.0, f32::max));
+        let before = health();
+        wait(&sim, 5_000);
+        health() < before
+    };
+    let weak = Does::Leaves(Stay::condition(Condition::Weakness, LONG));
+    assert!(poisoned(weak));
+    assert!(!poisoned(damage(0)));
+}
+
+/// https://wiki.guildwars.com/wiki/Order_of_the_Vampire: not for those with another enchantment of that profession.
+#[test]
+fn something_can_be_only_for_those_without_a_similar_one() {
+    let lost = |other: SkillKind| {
+        let which = Which::Kind(SkillKind::Enchantment);
+        let steals = Deed::new(Does::LoseHealth(9), To::Target);
+        let steals = steals.only_if(OnlyIf::HolderHasNoOther(which));
+        let order = Stay::new(LONG).on(When::HitsPhysically, steals);
+        let own = |id, kind, does| skill(id, kind, Aim::Own, [Deed::new(does, To::Own)]);
+        let skills = vec![
+            own(1, other, stays(Gives::Armor(0))),
+            own(2, SkillKind::Enchantment, Does::Leaves(order)),
+            attack(3, [harder(20)]),
+        ];
+        foes_lose([idle(100.0)], skills).contains(&9.0)
+    };
+    assert!(lost(SkillKind::Other));
+    assert!(!lost(SkillKind::Enchantment));
+}
+
+/// https://wiki.guildwars.com/wiki/Intensity: only spells with damage of an element count.
+#[test]
+fn damage_of_an_element_can_reach_others_too() {
+    let hits = |kind| {
+        let around = To::FoesAround {
+            range: 300.0,
+            with_target: false,
+            most: None,
+        };
+        let more = Deed::new(damage(0), around);
+        let more = more.for_each(Each::Percent(50), Per::DamageDealt, None);
+        let stay = Stay::new(LONG)
+            .on(When::DealsElement, more)
+            .counted(1, When::DealsElement);
+        let harm = |id| at_foe(id, Does::Damage(100, Some(kind)));
+        let skills = vec![for_self(1, Does::Leaves(stay)), harm(2), harm(3)];
+        foes_lose([idle(900.0), idle(1_000.0)], skills)
+    };
+    let mut fire = hits(DamageKind::Fire);
+    fire.sort_by(f32::total_cmp);
+    assert_eq!(fire, [50.0, 100.0, 100.0]);
+    assert_eq!(hits(DamageKind::Holy), [100.0, 100.0]);
+}
+
+/// https://wiki.guildwars.com/wiki/Scourge_Enchantment
+#[test]
+fn whoever_enchants_somebody_can_be_hurt_for_it() {
+    let hurts = Deed::new(damage(13), To::Target);
+    let hex = Stay::new(LONG).on(When::GetsEnchantment, hurts);
+    let enchants = Deed::new(stays(Gives::Armor(0)), To::Own);
+    let enchants = skill(9, SkillKind::Enchantment, Aim::Own, [enchants]);
+    let foe = caster(enchants.recharge(ms(5_000)));
+    let sim = start([foe], [at_foe(1, Does::Leaves(hex))]);
+    use_skill(&sim, 1);
+    wait(&sim, 12_000);
+    assert!(hurt(&sim, Who::Foe).contains(&13.0));
+}
+
+/// https://wiki.guildwars.com/wiki/Drunk: a minute for each point of alcohol, and 5 at most.
+#[test]
+fn alcohol_wears_off_after_a_while() {
+    let is_drunk = |points, seconds: u64| {
+        let ale = Stuff::new(ModelId(910)).alcohol(points);
+        let harm = Deed::new(damage(9), To::Target).only_if(OnlyIf::Own(While::Drunk));
+        let field = Map::explorable(MapId(1), Position::new(0.0, 0.0)).foe(idle(900.0));
+        let sim = Scenario::new(field)
+            .player(player([skill(1, SkillKind::Other, Aim::Foe, [harm])]))
+            .carries(ale)
+            .start();
+        let session = Session::new(&sim, Control::new(), 1, |_| {});
+        let bag = session.bag(BagIndex::new(1).unwrap()).unwrap().unwrap();
+        send(&sim, Command::UseItem(bag.items[0].1.id));
+        wait(&sim, seconds * 1_000);
+        use_skill(&sim, 1);
+        wait(&sim, 1_000);
+        !hurt(&sim, Who::Foe).is_empty()
+    };
+    assert!(is_drunk(1, 50));
+    assert!(!is_drunk(1, 70));
+    assert!(is_drunk(9, 290));
+    assert!(!is_drunk(9, 310));
 }

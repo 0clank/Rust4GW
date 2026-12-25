@@ -595,7 +595,7 @@ impl World {
                 without.map(|target| (5, target))
             }
             Aim::DeadAlly => None,
-            Aim::FoeMinion | Aim::Summoned => {
+            Aim::FoeMinion | Aim::Summoned | Aim::Spirit => {
                 let fitting = (0..self.units.len()).filter(|&it| self.fits_aim(index, skill, it));
                 let away = |it: usize| self.units[it].distance_to(&self.units[index]);
                 let nearest = fitting.min_by(|a, b| away(*a).total_cmp(&away(*b)))?;
@@ -685,6 +685,27 @@ impl World {
             (To::NearestSpirit, Does::Destroy | Does::Come | Does::SwapPlaces) => {
                 !spirit.is_some_and(is_near)
             }
+            (To::Dead(range), Does::ReviveWith { .. }) => !self.units.iter().any(|unit| {
+                unit.is_party() == own.is_party()
+                    && (unit.is_party() || unit.is_foe())
+                    && unit.spirit.is_none()
+                    && !unit.is_up()
+                    && !unit.is_against(own)
+                    && unit.distance_to(own) <= range
+            }),
+            (_, _) if deed.only_if == OnlyIf::DeadAllyNear && skill.deeds.len() == 1 => {
+                let units = self.units.iter();
+                let dead = units.filter(|it| !it.is_up() && it.is_party() == own.is_party());
+                let mut dead = dead.filter(|it| it.is_party() || it.is_foe());
+                !dead.any(|it| it.distance_to(own) <= range::exact::EARSHOT)
+            }
+            (To::NearestMinion, Does::Destroy) => self.nearest_minion(index).is_none(),
+            (To::AllySpirits(far), Does::Destroy) => !self.units.iter().any(|unit| {
+                unit.spirit.is_some()
+                    && unit.is_up()
+                    && !unit.is_against(own)
+                    && unit.distance_to(own) <= far
+            }),
             (To::FoesAroundSpirit(far), _) => {
                 !spirit.is_some_and(|it| is_near(it) && foe_near(it, far))
             }
@@ -708,7 +729,16 @@ impl World {
     ) -> Option<(u8, usize)> {
         let does = |wanted: fn(&Does) -> bool| skill.deeds.iter().any(|deed| wanted(&deed.what));
         let revives = does(|does| matches!(does, Does::RevivePet(_)));
-        if revives && self.units[index].lost_pet {
+        let own = &self.units[index];
+        let is_lost = |of: &Unit, range: f32| of.lost_pet && of.distance_to(own) <= range;
+        let brings_back = skill.deeds.iter().any(|deed| match deed.to {
+            // https://wiki.guildwars.com/wiki/Revive_Animal
+            To::Party(range) => self.units.iter().any(|it| {
+                it.is_party() == own.is_party() && !it.is_against(own) && is_lost(it, range)
+            }),
+            _ => own.lost_pet,
+        });
+        if revives && brings_back {
             return Some((3, index));
         }
         let pet = &self.units[self.pet_of(index)?];
@@ -819,6 +849,7 @@ impl World {
             Aim::Foe => is_foe,
             Aim::Ally => unit.can_be_hurt() && !is_foe,
             Aim::OtherAlly => unit.can_be_hurt() && !is_foe && own != target,
+            Aim::Spirit => unit.spirit.is_some() && unit.is_up() && !is_foe,
             Aim::DeadAlly => {
                 let is_member = unit.is_party() || unit.is_foe();
                 is_member && !self.are_foes(own, target) && unit.agent.is_dead()

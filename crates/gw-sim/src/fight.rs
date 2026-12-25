@@ -175,6 +175,9 @@ pub enum While {
     Hexes(usize),
     /// or fewer.
     HexesBelow(usize),
+    /// It has drunk alcohol, and that still shows.
+    Drunk,
+    Sober,
 }
 
 /// `Physical` is blunt, piercing or slashing.
@@ -639,6 +642,8 @@ pub enum Which {
     Combo(u32),
     /// A spell that reaches only half as far as others.
     HalfRange,
+    /// A spell that is not of this attribute.
+    SpellsNotOf(&'static str),
     /// The one of somebody that was interrupted last.
     Stopped,
     /// The same skill as the one that this skill has interrupted, whoever has it.
@@ -658,6 +663,8 @@ pub enum Aim {
     Ally,
     /// An ally, but not oneself.
     OtherAlly,
+    /// A spirit of the own side.
+    Spirit,
     DeadAlly,
     /// A minion of the other side.
     FoeMinion,
@@ -681,6 +688,8 @@ pub struct Deed {
     pub against: Vec<Against>,
     /// It is done with this many times its points.
     pub count: Option<Count>,
+    /// In percent.
+    pub chance: u32,
 }
 
 /// So many points for each of something, but not more than `most`.
@@ -751,6 +760,12 @@ pub enum Per {
     OwnOvercast,
     /// Somebody that this skill has knocked down.
     KnockedDown,
+    /// Spirit of the own side this close to whoever does it.
+    SpiritAround(u32),
+    /// Somebody of the other side this close to the target who has a condition or a hex.
+    SufferingAtTarget(u32),
+    /// Point of damage that whoever has the thing on took within the last second, above so many.
+    HurtAbove(u32),
 }
 
 impl Does {
@@ -795,11 +810,18 @@ impl Deed {
             only_if: OnlyIf::Always,
             against: Vec::new(),
             count: None,
+            chance: 100,
         }
     }
 
     pub fn for_each(mut self, each: Each, of: Per, most: Option<u32>) -> Self {
         self.count = Some(Count { each, of, most });
+        self
+    }
+
+    /// Happens only in so many percent of all cases.
+    pub fn chance(mut self, percent: u32) -> Self {
+        self.chance = percent;
         self
     }
 
@@ -836,6 +858,8 @@ pub enum Against {
     Standing,
     /// Fights with weapons.
     Mastery,
+    /// None of these creatures.
+    NoCreature(&'static str),
     /// One of these creatures, by the name the wiki has for them.
     Creature(&'static str),
     Has(SkillKind),
@@ -1042,6 +1066,28 @@ pub enum Does {
     SiegeDamage(u32, DamageKind),
     /// The minions of somebody lose their master.
     FreeMinions,
+    /// Whoever does it can come back to where it is now with [`Self::StepBack`].
+    NotePlace,
+    /// Whoever does it gets the stance that the target has on, at the rank of the target.
+    ShareStance,
+    /// One spell of the target, by chance. It cannot use it for this time, and the skill that does this becomes it.
+    StealSpell(Duration),
+    /// The skill that does this becomes the one that had left what it has just removed.
+    CopyRemoved(Duration),
+    /// The attack that this skill is hits three times,
+    Thrice,
+    /// So many percent less death penalty.
+    WorkOff(u32),
+    /// The experience for the last dead foe once more.
+    EarnAgain,
+    /// Like [`Self::Revive`], and then something stays.
+    ReviveWith {
+        health: u32,
+        energy: u32,
+        stay: Stay,
+    },
+    /// Like [`Self::SpreadConditions`], on both sides, but only to those who have a condition already.
+    SpreadToSick(f32),
     /// A minion loses its master, or belongs to the one that does this if it has none, and gets health.
     FreeOrTakeOver {
         heals: u32,
@@ -1100,6 +1146,13 @@ pub enum To {
     PartyOfTarget(f32),
     /// Dead ones of the party who are this close to whoever does it.
     Dead(f32),
+    /// Like [`Self::Party`], but not itself.
+    Others(f32),
+    /// All spirits of the own side this close to whoever does it, whoever has made them.
+    AllySpirits(f32),
+    /// Those on the other side who are this close to another one of the party, by the second number, if that one is this close to
+    /// whoever does it, by the first. Somebody beside two of them is there twice.
+    FoesAroundAllies(f32, f32),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1107,6 +1160,8 @@ pub enum OnlyIf {
     Always,
     /// This skill has interrupted something before.
     Interrupted,
+    /// Something is not so with whoever does it.
+    OwnNot(While),
     InterruptedSpell,
     /// This skill has removed something before.
     Removed,
@@ -1158,6 +1213,23 @@ pub enum OnlyIf {
     HexNear(&'static str, u32),
     /// This skill has removed something that came from a skill of this profession.
     RemovedOf(gw_core::Profession),
+    /// This attack has hit more than one.
+    StruckSeveral,
+    NoBoss,
+    /// The target has a hex of this profession.
+    HexOfProfession(gw_core::Profession),
+    /// The pet of whoever does it has more health,
+    PetHealthier,
+    /// or less.
+    HealthierThanPet,
+    /// Somebody of its side lies dead in earshot.
+    DeadAllyNear,
+    /// Whoever has the thing on has less health than the target,
+    HolderWeaker,
+    /// or has no other one of these on.
+    HolderHasNoOther(Which),
+    /// Such a creature of the other side is this close to whoever does it.
+    CreatureNear(&'static str, u32),
 }
 
 /// A hex, an enchantment, a condition or anything else that stays for a time.
@@ -1375,6 +1447,8 @@ pub enum Gives {
     SlowerCast(Which, u32),
     FasterRecharge(Which, u32),
     SlowerRecharge(Which, u32),
+    /// Chance in percent that these recharge in half the time.
+    HalfRecharge(Which, u32),
     /// Points of energy. Below 0 it costs more.
     Cheaper(Which, i32),
     CheaperPercent(Which, i32),
@@ -1384,8 +1458,8 @@ pub enum Gives {
     MoreRanksOfSkills(Attributes, i32),
     /// They have this rank, whatever they had before.
     SetRanks(Attributes, u32),
-    /// Its elite skills go by the rank of this attribute.
-    EliteBy(&'static str),
+    /// These skills of it go by the rank of this attribute.
+    GoesBy(Which, &'static str),
     /// Its next skill takes the place of the one that did this for so long, if it is one of these.
     CopiesNext(Which, Duration),
     /// It stays where it is.
@@ -1483,8 +1557,27 @@ pub enum Gives {
     NoOvercast(Which),
     /// What it keeps up costs twice as much energy,
     DoubleUpkeep,
-    /// and so does what it pays with health.
-    DoubleSacrifice,
+    /// and what it pays with health is so many percent more.
+    MoreSacrifice(u32),
+    /// Whoever made it cannot be blocked when attacking it, and perhaps cannot miss it either.
+    SureHitByMaker {
+        never_misses: bool,
+    },
+    /// Damage of weapons and of the elements that it does or takes is of this kind instead.
+    AllDamageAs(DamageKind),
+    /// Chance in percent that its attack does its damage to itself instead, and at most this much.
+    HitsItself {
+        percent: u32,
+        most: u32,
+    },
+    /// Like [`Self::Miss`], but only for attacks from further away than beside the target.
+    MissShots(u32),
+    /// Damage that it takes off hits altogether. Then it is gone.
+    Absorbs(u32),
+    /// Armor against these creatures.
+    ArmorAgainstCreature(&'static str, i32),
+    /// Points more with each attack that hits one of these.
+    StrikeHarderAgainst(&'static str, i32),
 }
 
 /// What cannot happen to somebody.
@@ -1594,6 +1687,22 @@ pub enum When {
     Apart(u32),
     /// Such a skill of the other side has failed because of [`Gives::TouchFails`].
     Untouched,
+    /// It has used one of these, and the skill has done all that it does.
+    Did(Which),
+    /// Such an attack skill of it hits.
+    HitsWith(Which),
+    /// Its attack arrives, whatever comes of it.
+    Strikes,
+    /// Any damage of it takes health from somebody.
+    Deals,
+    /// The same with a spell, and damage of one of the elements.
+    DealsElement,
+    /// Its attack hits, and does physical damage.
+    HitsPhysically,
+    /// It gets an enchantment.
+    GetsEnchantment,
+    /// It gets experience for a dead foe.
+    Earns,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

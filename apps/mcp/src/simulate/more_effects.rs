@@ -620,6 +620,7 @@ impl Reader<'_> {
             _ if !is_attack => return None,
             "unblockable" => Does::Unblockable,
             "critical_hit" => Does::Critical,
+            "damage_percent" if effect.less => Does::StrikePercent(-number? as i32),
             "damage_percent" => Does::StrikePercent(number? as i32),
             "double_strike" => Does::Twice,
             "damage_type" => Does::StrikeAs(damage_kind(kind_named(effect)?)),

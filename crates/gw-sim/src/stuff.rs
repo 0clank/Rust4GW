@@ -11,6 +11,8 @@ pub struct Stuff {
     pub(crate) item: Item,
     pub(crate) effects: Vec<(SkillId, Duration)>,
     pub(crate) morale: Option<Morale>,
+    /// Points of alcohol.
+    pub(crate) alcohol: u32,
     pub(crate) is_lasting: bool,
     pub(crate) is_bundle: bool,
     /// For a kit: how much of its value each use takes.
@@ -37,6 +39,7 @@ impl Stuff {
             item: Item::new(ItemId(0), model),
             effects: Vec::new(),
             morale: None,
+            alcohol: 0,
             is_lasting: false,
             is_bundle: false,
             per_use: None,
@@ -130,6 +133,12 @@ impl Stuff {
     /// Using it raises the morale, up to 10.
     pub fn raises_morale(mut self, percent: i32, for_party: bool) -> Self {
         self.morale = Some(Morale { percent, for_party });
+        self
+    }
+
+    /// The player is drunk of it, a minute longer for each point.
+    pub fn alcohol(mut self, points: u32) -> Self {
+        self.alcohol = points;
         self
     }
 
