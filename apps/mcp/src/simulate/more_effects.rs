@@ -39,7 +39,7 @@ const OF_TIMES: [&str; 3] = [
     "after damage from 10 attacks or spells",
 ];
 /// Texts that tell something once more in other words, or that the kind of the skill does already.
-const KNOWN: [&str; 26] = [
+const KNOWN: [&str; 29] = [
     "table: ",
     "easily interrupted",
     "sum of both heals",
@@ -68,6 +68,11 @@ const KNOWN: [&str; 26] = [
     "only one flesh golem at a time",
     // Whoever has the skill has the animal
     "charms ",
+    // The order of attacks with daggers is not looked at
+    "counts as a lead attack",
+    "counts as an off-hand attack",
+    // Nobody is interrupted more easily here
+    "trap skills are no longer easily interrupted",
 ];
 
 /// Armor that somebody has only while using the skill.
@@ -125,6 +130,9 @@ impl Reader<'_> {
             for to in [To::AlliesAround(range), To::FoesNear { range, most: None }] {
                 self.deeds.push(Deed::new(does.clone(), to));
             }
+            return Some(());
+        }
+        if self.of_few(effect).is_some() {
             return Some(());
         }
         let how = match only_if {
@@ -235,6 +243,109 @@ impl Reader<'_> {
             return Some(());
         }
         None
+    }
+
+    /// What only one or two skills do.
+    fn of_few(&mut self, effect: &Effect) -> Option<()> {
+        let on = effect.on.as_deref();
+        let only_if = effect.only_if.as_deref();
+        let points = self.points(effect);
+        match (effect.what.as_str(), effect.text.as_deref()) {
+            ("cost", Some("you lose 10 Energy per hex and condition removed")) => {
+                let deed = Deed::new(Does::LoseEnergy(0), To::Own);
+                let each = Each::Points(10);
+                self.deeds.push(deed.for_each(each, Per::Removed, None));
+            }
+            ("cost", Some("you lose this much Health")) => {
+                self.deeds
+                    .push(Deed::new(Does::LoseHealth(points?), To::Own));
+            }
+            ("cost", Some("lose 2 Energy per block, or the stance ends")) => {
+                self.on_own(When::Blocks, Deed::new(Does::LoseEnergy(2), To::Own))?;
+            }
+            ("cost", Some("lose 1 Energy each time the heal triggers")) => {
+                let mut heals = self.skill.does.iter().filter(|it| it.what == "heal");
+                let (whens, _) = words::when(heals.next()?.on.as_deref()?)?;
+                for when in whens {
+                    self.on_own(when, Deed::new(Does::LoseEnergy(1), To::Own))?;
+                }
+            }
+            ("adrenaline_gain", _) if on == Some("ally hits the hexed foe") => {
+                let deed = Deed::new(Does::GainAdrenaline(points?), To::Target);
+                let lasts = self.lasts(effect)?;
+                let stay = self.stay(To::Target, lasts);
+                *stay = stay.clone().on(When::Struck, deed);
+            }
+            // The number is how many attack skills do it, and each takes one
+            ("remove_condition", _) if on == Some("attack skill") => {
+                let does = Does::RemoveCondition(1, None);
+                let times = self.number(&effect.times)? as u32;
+                let when = When::Uses(Which::Kind(SkillKind::Attack));
+                let lasts = self.lasts(effect)?;
+                let stay = self.stay(To::Own, lasts);
+                *stay = stay.clone().on(when, Deed::new(does, To::Own));
+                *stay = stay.clone().counted(times, when);
+            }
+            ("energy_gain", _)
+                if only_if == Some("amount is percent of that spell's Energy cost") =>
+            {
+                let deed = Deed::new(Does::GainEnergy(0), To::Own);
+                let deed = deed.for_each(Each::Percent(points?), Per::Cost, None);
+                let lasts = self.lasts(effect)?;
+                let when = When::Uses(Which::Spells);
+                let stay = self.stay(To::Own, lasts);
+                *stay = stay.clone().on(when, deed).counted(1, when);
+            }
+            ("interrupt", _) if only_if == Some("a spell") => {
+                let does = Does::Interrupt { only_spells: true };
+                self.deeds.push(Deed::new(does, To::Target));
+            }
+            ("interrupt", _) if only_if == Some("non-spell skills too") => {
+                let deed = Deed::new(Does::Interrupt { only_spells: false }, To::Target);
+                self.deeds.push(deed.against(all_against(effect)?));
+            }
+            ("damage", _) if only_if == Some("blocked target itself takes none of it") => {
+                let range = range_of(effect.area.as_deref()?)?;
+                let to = To::FoesAround {
+                    range,
+                    with_target: false,
+                    most: None,
+                };
+                let deed = Deed::new(self.more_does(effect)?, to);
+                self.deeds.push(deed.only_if(OnlyIf::Blocked));
+            }
+            // Nothing in the first second, once as much in the next, then twice and so on
+            ("damage", _) if only_if == Some("added for each further second since casting") => {
+                let (all, to) = (self.lasts(effect)?.as_secs(), self.more_to(effect)?);
+                let does = self.more_does(effect)?;
+                for second in 2..=all {
+                    let does = match does {
+                        Does::Damage(points, kind) => {
+                            Does::Damage(points * (second - 1) as u32, kind)
+                        }
+                        _ => return None,
+                    };
+                    self.deeds.push(after(second, Deed::new(does, to)));
+                }
+            }
+            ("other", Some("total damage of the whole spell")) => {}
+            ("damage", _) if effect.against == ["conditioned and also hexed or enchanted"] => {
+                let deed = Deed::new(self.more_does(effect)?, To::Target);
+                let both = [Against::AnyCondition, Against::HexedOrEnchanted];
+                self.deeds.push(deed.against(both));
+            }
+            _ => return None,
+        }
+        Some(())
+    }
+
+    /// Something that happens to the user as long as it has on what this skill leaves on it.
+    fn on_own(&mut self, when: When, deed: Deed) -> Option<()> {
+        let holder = self.stays.first().map(|(to, _)| *to)?;
+        let lasts = self.stays.first().map(|(_, stay)| stay.lasts())?;
+        let stay = self.stay(holder, lasts);
+        *stay = stay.clone().on(when, deed);
+        Some(())
     }
 
     /// Hits take more only from some, or only the next one does. `None` leaves the plain ones to [`Self::effect`].
@@ -849,7 +960,8 @@ impl Reader<'_> {
                 "gets 50 percent less benefit from healing" => Gives::MoreHealing(-50),
                 "receives 20% less benefit from healing" => Gives::MoreHealing(-20),
                 "receives 25% less benefit from healing" => Gives::MoreHealing(-25),
-                "gains this percent more Health when healed, while maintained" => {
+                "gains this percent more Health when healed"
+                | "gains this percent more Health when healed, while maintained" => {
                     Gives::MoreHealing(points?)
                 }
                 "gains only two thirds health from healing skills" => Gives::MoreHealing(-33),
@@ -1055,7 +1167,9 @@ fn is_harmful(does: &Does) -> bool {
 fn disabled(effect: &Effect) -> Option<Which> {
     let on = effect.on.as_deref().unwrap_or("");
     Some(match (effect.of.as_deref(), effect.only_if.as_deref()) {
-        _ if on.starts_with("next skill use") || on == "skill use" => Which::LastUsed,
+        _ if on.starts_with("next skill use") || on == "skill use" || on == "next spell" => {
+            Which::LastUsed
+        }
         (Some("the interrupted skill"), _) => Which::Interrupted,
         (Some(of), _) => words::which(of)?,
         (None, Some(text)) if text.contains("interrupted") || text.starts_with("that skill") => {

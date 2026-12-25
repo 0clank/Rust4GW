@@ -98,13 +98,14 @@ pub fn sense(text: &str) -> Option<Sense> {
         "you are enchanted" | "while you are enchanted" | "while enchanted" => {
             return own(While::Enchanted(1));
         }
-        "you are not enchanted" => return own(While::NotEnchanted),
+        "you are not enchanted" | "while not enchanted" => return own(While::NotEnchanted),
         "you have a condition" => return own(While::Suffering),
         "below 75% health when used" => return own(While::HealthBelow(75)),
         "you are hexed" => return own(While::Hexed),
         "you are attacking" | "while attacking" | "while you are attacking" => {
             return own(While::Attacking);
         }
+        "you have a preparation active" => return own(While::Has(SkillKind::Preparation)),
         "you are in a stance" | "in a stance" => return own(While::Has(SkillKind::Stance)),
         "you are not in a stance" => return own(While::Without(SkillKind::Stance)),
         "you are under a weapon spell" | "ally is under a weapon spell" => {
@@ -131,6 +132,7 @@ pub fn sense(text: &str) -> Option<Sense> {
         "a spell or chant was interrupted"
         | "the action was a spell"
         | "interrupted action was a spell"
+        | "interrupted action was a spell; added disable time"
         | "the interrupted action was a spell" => return only(OnlyIf::InterruptedSpell),
         "main foe was using a skill"
         | "a skill was interrupted"
@@ -141,6 +143,7 @@ pub fn sense(text: &str) -> Option<Sense> {
         | "that skill and all of its attribute"
         | "extra, when a skill is interrupted" => return only(OnlyIf::Interrupted),
         "this attack is blocked" => return only(OnlyIf::Blocked),
+        "attack is a critical hit" => return only(OnlyIf::Critical),
         "damage above 50" => return only(OnlyIf::HitForMore(50)),
         "within earshot of a spirit" | "a spirit is within earshot" => {
             return only(OnlyIf::SpiritNear);
@@ -148,7 +151,7 @@ pub fn sense(text: &str) -> Option<Sense> {
         _ => {}
     }
     // Who chooses a skill sees to it, it is so in every fight, or it is how things are here anyway
-    const ANYWAY: [&str; 37] = [
+    const ANYWAY: [&str; 40] = [
         "wielding",
         "equipped",
         "your weapon deals",
@@ -186,6 +189,9 @@ pub fn sense(text: &str) -> Option<Sense> {
         "used on a foe",
         "foe hit by a",
         "pet is alive",
+        "5 plus 1 per 2 ranks of Energy Storage",
+        "around the corpse nearest your target",
+        "a skill is being used",
     ];
     ANYWAY
         .iter()
@@ -337,7 +343,9 @@ pub fn when(text: &str) -> Option<(Vec<When>, Option<u32>)> {
         "next attack" | "that interrupt" | "your next attack, within 60 seconds" => {
             (vec![When::Attacks], Some(1))
         }
-        "spell" | "use of a spell" => (vec![When::Uses(Which::Spells)], None),
+        "spell" | "use of a spell" | "target casts a spell" => {
+            (vec![When::Uses(Which::Spells)], None)
+        }
         "elemental spell" => (vec![When::Uses(Which::ElementalSpells)], None),
         "use of an elemental skill" => (vec![When::Uses(Which::Elemental)], None),
         "next spell" => (vec![When::Uses(Which::Spells)], Some(1)),
@@ -385,7 +393,8 @@ pub fn when(text: &str) -> Option<(Vec<When>, Option<u32>)> {
         "enchantment or hex cast on target" => (vec![When::GetsHexOrEnchantment], None),
         "you lose a Dervish enchantment" => (vec![When::LosesEnchantment], None),
         "gains or loses a condition" => (vec![When::GetsCondition], None),
-        "end" => (vec![When::Ends], None),
+        // The one who holds an item drops it when the time is over at the latest
+        "end" | "drop" => (vec![When::Ends], None),
         "hex ends early" => (vec![When::EndsEarly], None),
         "a hex cast on you" => (vec![When::KeepsOffHex], None),
         "your skill targets a foe" => (vec![When::UsesOnFoe(Which::All)], None),

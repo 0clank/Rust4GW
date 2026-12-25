@@ -1009,6 +1009,8 @@ impl World {
             Against::Moving => unit.is_moving(),
             Against::Hexed => has_kind(SkillKind::Hex),
             Against::Enchanted => unit.is_enchanted(),
+            Against::HexedOrEnchanted => has_kind(SkillKind::Hex) || unit.is_enchanted(),
+            Against::Within(range) => unit.distance_to(own) <= range,
             Against::AnyCondition => unit.staying.iter().any(|it| it.stay.condition.is_some()),
             Against::Condition(condition) => unit.has(condition),
             Against::Summoned => {

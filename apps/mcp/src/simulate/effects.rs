@@ -766,6 +766,7 @@ pub fn against(name: &str) -> Option<Against> {
         "enchanted" => Against::Enchanted,
         "any condition" => Against::AnyCondition,
         "summoned" => Against::Summoned,
+        "within earshot" => Against::Within(range::exact::EARSHOT),
         "below 50% health" => Against::HealthBelow(50),
         "above 50% health" => Against::HealthAbove(50),
         "above 90% health" => Against::HealthAbove(90),
@@ -1018,6 +1019,38 @@ mod tests {
             comfort.contains("RevivePet(") && comfort.contains("to: Pet"),
             "{comfort}"
         );
+    }
+
+    /// Each of them has words of its own for something that others do too.
+    #[test]
+    fn what_only_a_few_skills_do_is_read_too() {
+        let has = |name: &str, parts: &[&str]| {
+            let deeds = deeds_of(name, 12);
+            for part in parts {
+                assert!(deeds.contains(part), "{name}: {part} is not in {deeds}");
+            }
+        };
+        // 10 energy for each hex and condition removed
+        has(
+            "Purge Signet",
+            &["LoseEnergy(0), to: Own", "each: Points(10), of: Removed"],
+        );
+        has("Discord", &["against: [AnyCondition, HexedOrEnchanted]"]);
+        // Spells always, other skills only of those with a hex
+        let disrupts =
+            "Interrupt { only_spells: false }, to: Target, only_if: Always, against: [Hexed]";
+        has("Signet of Disruption", &["only_spells: true", disrupts]);
+        // One condition for each attack skill
+        has(
+            "Assassin's Remedy",
+            &[
+                "RemoveCondition(1, None)",
+                "counts: Some(Uses(Kind(Attack)))",
+            ],
+        );
+        // Only the spell itself is kept from being ready
+        has("Auspicious Incantation", &["of: Cost", "Disable(LastUsed"]);
+        has("Destructive Was Glaive", &["(Ends, Deed { what: Damage("]);
     }
 
     /// All numbers are those of the wiki for rank 12.
