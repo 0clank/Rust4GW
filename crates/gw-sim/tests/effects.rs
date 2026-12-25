@@ -2456,3 +2456,310 @@ fn an_attack_skill_is_an_attack() {
     assert_eq!(hits(SkillKind::Attack), 1);
     assert_eq!(hits(SkillKind::Spell), 0);
 }
+
+fn health(sim: &Sim) -> f32 {
+    (sim.world(|world| world.player().unwrap().health) * 500.0).round()
+}
+
+/// The player uses these, one every 1.2 seconds. Too short a time to get health back by itself.
+fn use_all(foes: impl IntoIterator<Item = Foe>, skills: Vec<SimSkill>) -> Sim {
+    let count = skills.len() as u8;
+    let sim = start(foes, skills);
+    for slot in 1..=count {
+        use_skill(&sim, slot);
+        wait(&sim, 1_200);
+    }
+    sim
+}
+
+fn spirits(sim: &Sim) -> Vec<f32> {
+    let all = sim.world(|world| world.fighting()).into_iter();
+    all.filter(|(who, ..)| *who == Who::Spirit)
+        .map(|(_, _, _, health)| health.round())
+        .collect()
+}
+
+/// https://wiki.guildwars.com/wiki/End_effect: an item is dropped "deliberately or due to the ending of a skill's duration", and a
+/// new one drops the first.
+#[test]
+fn ashes_are_dropped_when_their_time_is_over_or_when_others_come() {
+    let ashes = |id, points, lasts| {
+        let foes = To::FoesNear {
+            range: 1_000.0,
+            most: None,
+        };
+        let stay = Stay::new(lasts).on(When::Dropped, Deed::new(damage(points), foes));
+        let takes = Deed::new(Does::Leaves(stay), To::Own);
+        skill(id, SkillKind::Item, Aim::Own, [takes])
+    };
+    let lost = |skills| foes_lose([idle(900.0)], skills);
+    assert_eq!(lost(vec![ashes(1, 11, LONG)]), []);
+    assert_eq!(lost(vec![ashes(1, 11, ms(1_000))]), [11.0]);
+    assert_eq!(lost(vec![ashes(1, 11, LONG), ashes(2, 7, LONG)]), [11.0]);
+}
+
+/// https://wiki.guildwars.com/wiki/Rejuvenation: each second, only those who are hurt, and the spirit pays as much for each.
+#[test]
+fn a_spirit_can_heal_the_party_with_its_own_health() {
+    let left = |lost| {
+        let spirit = Spirit::new(10, LONG).heals_party(10);
+        let skills = vec![
+            for_self(1, Does::LoseHealth(lost)),
+            for_self(2, Does::Summon(spirit)),
+        ];
+        let sim = use_all([idle(900.0)], skills);
+        wait(&sim, 3_000);
+        (health(&sim), spirits(&sim)[0])
+    };
+    let (unhurt, whole) = left(0);
+    assert_eq!(unhurt, 500.0);
+    // 25 are gone after three times, and it goes on for nobody then
+    assert_eq!(left(25), (500.0, whole - 30.0));
+}
+
+/// https://wiki.guildwars.com/wiki/Life: for each second that the spirit lived.
+#[test]
+fn the_death_of_a_spirit_can_count_the_seconds_that_it_lived() {
+    let after = |second: Does| {
+        let hurts =
+            Deed::new(damage(0), foes_near()).for_each(Each::Points(10), Per::SecondAlive, None);
+        let spirit = Spirit::new(10, ms(6_000)).when_dies(hurts);
+        let destroys = skill(
+            2,
+            SkillKind::Other,
+            Aim::Own,
+            [Deed::new(second, To::NearestSpirit)],
+        );
+        let sim = use_all(
+            [idle(900.0)],
+            vec![for_self(1, Does::Summon(spirit)), destroys],
+        );
+        wait(&sim, 6_000);
+        hurt(&sim, Who::Foe)
+    };
+    assert_eq!(after(damage(0)), [60.0]);
+    assert_eq!(after(Does::Destroy), [10.0]);
+}
+
+fn foes_near() -> To {
+    To::FoesNear {
+        range: 1_000.0,
+        most: None,
+    }
+}
+
+/// https://wiki.guildwars.com/wiki/Spirit_Transfer: 5 for each point that the spirit has really lost, and nothing without one.
+#[test]
+fn healing_can_go_by_the_health_that_a_spirit_lost() {
+    let healed = |spirits: u32| {
+        let drain = Deed::new(Does::LoseHealth(20), To::NearestAnySpirit);
+        let heals =
+            Deed::new(Does::Heal(0), To::Own).for_each(Each::Points(5), Per::HealthLost, None);
+        let mut skills = vec![for_self(1, Does::LoseHealth(300))];
+        if spirits > 0 {
+            skills.push(for_self(2, Does::Summon(Spirit::new(10, LONG))));
+        }
+        skills.push(skill(3, SkillKind::Spell, Aim::Own, [drain, heals]));
+        health(&use_all([idle(900.0)], skills)) - 200.0
+    };
+    assert_eq!(healed(1), 100.0);
+    assert_eq!(healed(0), 0.0);
+}
+
+/// https://wiki.guildwars.com/wiki/Spirit_Bond: by what the hit would do without protection, and before it.
+#[test]
+fn healing_can_come_before_a_hit_that_protection_makes_small() {
+    let bond = Stay::new(LONG)
+        .gives(Gives::LessPoints(60))
+        .on(When::WouldTake(50), Deed::new(Does::Heal(30), To::Holder));
+    let after = |points| {
+        let skills = vec![
+            for_self(1, damage(80)),
+            for_self(2, Does::Leaves(bond.clone())),
+            for_self(3, damage(points)),
+        ];
+        health(&use_all([idle(900.0)], skills))
+    };
+    assert_eq!(after(50), 420.0);
+    assert_eq!(after(100), 410.0);
+}
+
+/// https://wiki.guildwars.com/wiki/Vengeful_Weapon: the health is there before the damage, so it can save a life.
+#[test]
+fn stealing_before_a_hit_can_save_a_life() {
+    let is_alive = |when| {
+        let hits = at_foe(1, damage(480)).activation(ms(4_000)).recharge(LONG);
+        let weapon = on_self(when, Does::StealHealth(51), To::Target);
+        let sim = start(
+            [caster(hits)],
+            [for_self(2, Does::LoseHealth(30)), for_self(3, weapon)],
+        );
+        use_skill(&sim, 1);
+        wait(&sim, 1_200);
+        use_skill(&sim, 2);
+        wait_until_begun(&sim, 1);
+        wait(&sim, 5_000);
+        !sim.world(|world| world.player().unwrap().is_dead())
+    };
+    assert!(is_alive(When::WouldLoseToFoe));
+    assert!(!is_alive(When::Hurt));
+}
+
+/// https://wiki.guildwars.com/wiki/Life_stealing: from somebody with 20 health there is not more to get than that, and the one
+/// point that kills it.
+#[test]
+fn nobody_steals_more_health_than_there_is() {
+    let after = |health_of_foe| {
+        let skills = vec![
+            for_self(1, Does::LoseHealth(200)),
+            at_foe(2, Does::StealHealth(100)),
+        ];
+        health(&use_all([idle(900.0).health(health_of_foe)], skills))
+    };
+    assert_eq!(after(1_000), 400.0);
+    assert_eq!(after(20), 321.0);
+}
+
+/// https://wiki.guildwars.com/wiki/Spirit: they cannot be healed, but Summon Spirits gives them health.
+#[test]
+fn spirits_gain_health_but_cannot_be_healed() {
+    let gets = |does| {
+        let of_spirits = |id, does| {
+            skill(
+                id,
+                SkillKind::Other,
+                Aim::Own,
+                [Deed::new(does, To::Spirits(1_000.0))],
+            )
+        };
+        let spirit = for_self(1, Does::Summon(Spirit::new(10, LONG)));
+        let sim = use_all(
+            [idle(900.0)],
+            vec![spirit, of_spirits(2, Does::LoseHealth(50))],
+        );
+        let before = spirits(&sim)[0];
+        let spirit = for_self(1, Does::Summon(Spirit::new(10, LONG)));
+        let skills = vec![
+            spirit,
+            of_spirits(2, Does::LoseHealth(50)),
+            of_spirits(3, does),
+        ];
+        spirits(&use_all([idle(900.0)], skills))[0] - before
+    };
+    assert_eq!(gets(Does::Heal(30)), 0.0);
+    assert_eq!(gets(Does::GainHealth(30)), 30.0);
+}
+
+/// Reverse Hex: a hit that is kept off completely uses it up too.
+#[test]
+fn a_protection_is_used_up_by_the_hit_that_it_keeps_off() {
+    let stay = Stay::new(LONG).gives(Gives::LessPoints(40));
+    let once = at_foe(1, Does::Leaves(stay.counted(1, When::Lessened)));
+    let skills = vec![once, at_foe(2, damage(30)), at_foe(3, damage(35))];
+    assert_eq!(foes_lose([idle(900.0)], skills), [35.0]);
+}
+
+/// Spirit Burn and others: "any spirit" may be one of the foes.
+#[test]
+fn a_spirit_of_a_foe_is_near_too() {
+    let lost = |skill_of_foe| {
+        let burn = Deed::new(damage(40), To::Target).only_if(OnlyIf::SpiritNear);
+        let burn = skill(2, SkillKind::Spell, Aim::Foe, [burn]);
+        let sim = start([caster(skill_of_foe)], [burn]);
+        wait_until_begun(&sim, 1);
+        wait(&sim, 1_500);
+        use_skill(&sim, 1);
+        wait(&sim, 1_000);
+        hurt(&sim, Who::Foe)
+    };
+    let spirit = Does::Summon(Spirit::new(1, LONG));
+    assert_eq!(lost(for_self(1, spirit).recharge(LONG)), [40.0]);
+    assert_eq!(lost(at_foe(1, damage(0)).recharge(LONG)), []);
+}
+
+/// https://wiki.guildwars.com/wiki/Wanderlust: it pays for a foe that falls, not for one that lies already.
+#[test]
+fn a_spirit_pays_only_for_a_foe_that_falls() {
+    let falls = Deed::new(Does::KnockDown(LONG), To::Target).against([Against::Standing]);
+    let pays = Deed::new(Does::LoseHealth(0), To::Own);
+    let pays = pays.for_each(Each::Points(50), Per::KnockedDown, None);
+    let left = |deeds| {
+        let spirit = Spirit::new(10, LONG).attacks(Does::All(deeds));
+        // Spirits attack only those who fight
+        let skills = vec![for_self(1, Does::Summon(spirit)), at_foe(2, damage(1))];
+        let sim = use_all([idle(900.0)], skills);
+        wait(&sim, 9_000);
+        spirits(&sim)[0]
+    };
+    assert_eq!(left(vec![falls.clone()]) - left(vec![falls, pays]), 50.0);
+}
+
+/// https://wiki.guildwars.com/wiki/Displacement: it pays also for an attack that something else has blocked.
+#[test]
+fn a_spirit_pays_for_a_block_that_was_not_its_own() {
+    let left = |costs| {
+        let guard = Guard::Block { percent: 0, costs };
+        let spirit = Spirit::new(10, LONG).guards(guard);
+        let quick = unarmed().weapon((0, 0), DamageKind::Physical, ms(500));
+        let sim = start(
+            [Foe::at(100.0, 0.0).health(1_000).fighter(quick)],
+            [
+                for_self(1, Does::Summon(spirit)),
+                for_self(2, stays(Gives::Block(100))),
+            ],
+        );
+        use_skill(&sim, 1);
+        wait(&sim, 1_200);
+        use_skill(&sim, 2);
+        wait(&sim, 12_000);
+        spirits(&sim)
+    };
+    assert_eq!(left(0).len(), 1);
+    assert!(left(60).is_empty(), "it paid nothing");
+}
+
+/// https://wiki.guildwars.com/wiki/Spirit and https://wiki.guildwars.com/wiki/Summon_Spirits: a second one further away than spirit
+/// range leaves the first alone, but when both are called, only one is left.
+#[test]
+fn spirits_of_one_type_can_stand_far_apart_until_they_are_called() {
+    let count = |far: f32| {
+        let spirit = Does::Summon(Spirit::new(10, LONG));
+        let sim = start(
+            [idle(-3_000.0)],
+            [
+                for_self(1, spirit).recharge(ms(0)),
+                for_self(2, Does::CallSpirits),
+            ],
+        );
+        // The only foe is too far away to be a target
+        let use_it = |slot| {
+            let slot = SkillSlot::new(slot).unwrap();
+            send(&sim, Command::UseSkill { slot, target: None });
+        };
+        use_it(1);
+        wait(&sim, 1_200);
+        send(&sim, Command::Move(Position::new(far, 0.0)));
+        wait(&sim, 12_000);
+        use_it(1);
+        wait(&sim, 1_200);
+        let before = spirits(&sim).len();
+        use_it(2);
+        wait(&sim, 1_200);
+        (before, spirits(&sim).len())
+    };
+    assert_eq!(count(1_000.0), (1, 1));
+    assert_eq!(count(3_000.0), (2, 1));
+}
+
+/// Defiant Was Xinrae: who dies drops the ashes, and what they do then happens once.
+#[test]
+fn whoever_dies_drops_the_ashes() {
+    let stay = Stay::new(LONG).on(When::Dropped, Deed::new(damage(11), foes_near()));
+    let takes = Deed::new(Does::Leaves(stay), To::Own);
+    let ashes = skill(1, SkillKind::Item, Aim::Own, [takes]);
+    let sim = use_all(
+        [idle(900.0)],
+        vec![ashes, for_self(2, Does::LoseHealth(1_000))],
+    );
+    assert_eq!(hurt(&sim, Who::Foe), [11.0]);
+}

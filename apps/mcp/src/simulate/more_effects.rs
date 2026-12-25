@@ -856,19 +856,10 @@ impl Reader<'_> {
         }
         let only_if = effect.only_if.as_deref();
         if effect.on.as_deref() == Some("spirit death") {
-            let summons = self.skill.does.iter().find(|it| it.what == "summon")?;
-            // Mostly it dies when its time is over
-            let seconds = self.lasts(summons)?.as_secs() as u32;
             let is_by_second = only_if.is_some_and(|it| it.starts_with("per second"));
-            let times = if is_by_second { seconds } else { 1 };
             let most = only_if.and_then(|it| it.split_once("at most "));
             let most = most.and_then(|(_, it)| it.split(' ').next()?.parse().ok());
-            let points = |points: u32| (points * times).min(most.unwrap_or(u32::MAX));
-            let does = match self.more_does(effect)? {
-                Does::Heal(own) => Does::Heal(points(own)),
-                Does::Damage(own, kind) => Does::Damage(points(own), kind),
-                other => other,
-            };
+            let does = self.more_does(effect)?;
             let range = range_of(effect.area.as_deref()?)?;
             let to = match zone_for(effect)? {
                 ZoneFor::Allies => To::AlliesAround(range),
@@ -879,7 +870,13 @@ impl Reader<'_> {
                 },
             };
             let spirit = self.spirit.take()?;
-            self.spirit = Some(spirit.when_dies(Deed::new(does, to)));
+            let deed = match self.points(effect) {
+                Some(points) if is_by_second => {
+                    Deed::new(does, to).for_each(Each::Points(points), Per::SecondAlive, most)
+                }
+                _ => Deed::new(does, to),
+            };
+            self.spirit = Some(spirit.when_dies(deed));
             return Some(());
         }
         if let Some(on) = effect
@@ -1282,7 +1279,8 @@ fn longer(of: &str, percent: i32) -> Option<Vec<Gives>> {
 /// What uses up something that works only so often.
 fn counted_by(gives: &Gives) -> When {
     match gives {
-        Gives::LessPoints(_) | Gives::LessDamage(_) | Gives::Limit(_) => When::Hurt,
+        Gives::LessPoints(_) => When::Lessened,
+        Gives::LessDamage(_) | Gives::Limit(_) => When::Hurt,
         Gives::Block(_) => When::Blocks,
         Gives::Immune(_) => When::KnockedDown,
         Gives::FasterCast(which, _)

@@ -387,7 +387,7 @@ impl Reader<'_> {
                 };
                 let deeds = [
                     Deed::new(Does::LoseHealth(points?), nearest),
-                    Deed::new(Does::Heal(points?), To::Holder),
+                    Deed::new(Does::GainHealth(points?), To::Holder),
                 ];
                 self.once(To::Party(NEARBY), effect, When::UsesSkill, deeds);
             }
@@ -767,20 +767,6 @@ impl Reader<'_> {
                     spirit = spirit.when_dies(deed);
                 }
                 self.spirit = Some(spirit);
-                return Some(());
-            }
-            ("Wanderlust", "knock_down") => {
-                let does = Does::KnockDown(Duration::from_secs(2));
-                let deed = Deed::new(does, To::Target).against([Against::Standing]);
-                let spirit = self.spirit.take()?;
-                self.spirit = Some(spirit.attacks(Does::OneOf(vec![deed])));
-                return Some(());
-            }
-            ("Wanderlust", "health_loss") => {
-                let deed = Deed::new(Does::LoseHealth(points?), To::Own);
-                let spirit = self.spirit.take()?;
-                let deed = deed.against([Against::KnockedDown]);
-                self.spirit = Some(spirit.attacks(Does::OneOf(vec![deed])));
                 return Some(());
             }
             ("Muddy Terrain", "other") => (ZoneFor::All, stay().gives(Gives::NoFasterMove)),

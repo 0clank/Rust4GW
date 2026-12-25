@@ -604,7 +604,7 @@ impl World {
         let can_get = |unit: &Unit| {
             is_ally(unit) && (skill.aim != Aim::OtherAlly || unit.id() != me) && unit.is_up()
         };
-        let costs_spirit = skill.deeds.iter().any(|it| it.to == To::NearestSpirit);
+        let costs_spirit = skill.deeds.iter().any(|it| it.to == To::NearestAnySpirit);
         let below = match own.heals_below() {
             below if costs_spirit => below.min(HURT_AT_A_COST),
             below => below,
@@ -1017,6 +1017,7 @@ impl World {
                 };
                 !self.units[target].has_from(id, None)
             }
+            (To::NearestAnySpirit, _) => self.spirit_to_drain(index).is_none(),
             (To::NearestSpirit, Does::Destroy | Does::Come | Does::SwapPlaces) => {
                 !spirit.is_some_and(is_near)
             }

@@ -23,6 +23,7 @@ mod rare_effects;
 mod running;
 mod shrines;
 mod single_skills;
+mod skills_of_healers;
 mod summons;
 mod weapons;
 mod words;

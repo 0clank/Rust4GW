@@ -245,7 +245,7 @@ impl Reader<'_> {
                 let others = Which::KindOf(SkillKind::Enchantment, Profession::Necromancer);
                 let steals = [
                     Deed::new(Does::LoseHealth(points?), To::Target),
-                    Deed::new(Does::Heal(points?), To::Holder),
+                    Deed::new(Does::GainHealth(points?), To::Holder),
                 ];
                 for deed in steals {
                     let deed = deed.only_if(OnlyIf::HolderHasNoOther(others));
@@ -516,7 +516,7 @@ impl Reader<'_> {
             ("Spiritleech Aura", _) => {
                 let steals = [
                     Deed::new(Does::LoseHealth(points?), To::Target),
-                    Deed::new(Does::Heal(points?), To::Holder),
+                    Deed::new(Does::GainHealth(points?), To::Holder),
                 ];
                 for deed in steals {
                     self.does_when(To::Spirits(EARSHOT), lasts, When::Hits, deed);
@@ -529,7 +529,7 @@ impl Reader<'_> {
             ("Xinrae's Weapon", _) => {
                 let steals = [
                     Deed::new(Does::LoseHealth(points?), To::Target),
-                    Deed::new(Does::Heal(points?), To::Holder),
+                    Deed::new(Does::GainHealth(points?), To::Holder),
                 ];
                 for deed in steals {
                     self.does_when(To::Target, lasts, When::Hurt, deed);
