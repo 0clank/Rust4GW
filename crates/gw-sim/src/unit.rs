@@ -14,6 +14,7 @@ use crate::ground::Place;
 use crate::ms;
 use crate::scenario::{Answer, Character, Effect, Foe, FormFor, Npc, Shop, SimChest, SimSkill};
 use crate::sides::Side;
+use crate::world::bodies::Around;
 
 /// Way per second.
 pub(crate) const WALKING_SPEED: f32 = 290.0;
@@ -107,6 +108,7 @@ pub(crate) struct Unit {
     pub aim: Option<AgentId>,
     /// The way of all but the player.
     pub way: Option<Way>,
+    pub around: Around,
 }
 
 /// A way around walls.
@@ -119,6 +121,8 @@ pub(crate) struct Way {
     /// The piece of ground it stands on now.
     pub piece: usize,
     pub looked_at: Duration,
+    /// It had to go around somebody, so the next point may be behind a wall now.
+    pub is_left: bool,
 }
 
 pub(crate) struct SpiritState {
@@ -302,6 +306,7 @@ impl Unit {
             swing: None,
             aim: None,
             way: None,
+            around: Around::default(),
         }
     }
 

@@ -5,10 +5,12 @@ use std::time::Duration;
 
 use gw_core::{Agent, AgentId, FightMessage, Position, SkillId, Told, range};
 
+use super::bodies::TOUCHING;
 use super::choose::Only;
 use super::items::PICK_UP_RANGE;
 use super::{Happened, TALK_RANGE, THINK, TICK, World};
 use crate::fight::{Aim, SkillKind};
+use crate::ground::Place;
 use crate::ms;
 use crate::scenario::{Effect, SimSkill};
 use crate::sides::Side;
@@ -807,6 +809,16 @@ impl World {
         let mut next = Position::new(from.x + step * cos, from.y + step * sin);
         let mut velocity = (speed * cos, speed * sin);
         self.units[index].agent.rotation = (cos, sin);
+        let is_free = |world: &Self, at| {
+            index > 0 || world.next_footing(at).is_ok() && !world.is_in_the_way(from, at)
+        };
+        let beside = self.step_past_bodies(index, next, to, is_free);
+        if let Some(beside) = beside.filter(|beside| *beside != next) {
+            next = beside;
+            let (x, y) = ((next.x - from.x) / step, (next.y - from.y) / step);
+            velocity = (speed * x, speed * y);
+            self.units[index].agent.rotation = (x, y);
+        }
         let mut footing = if index == 0 {
             self.next_footing(next)
         } else {
@@ -818,7 +830,12 @@ impl World {
             (next, footing) = (along, Ok(Some(found)));
             velocity = (velocity.0 * part, velocity.1 * part);
         }
-        if footing.is_err() || (index == 0 && self.is_in_the_way(from, next)) {
+        // Along the wall can be somebody too
+        let is_stopped = beside.is_none() || self.is_body_in_the_way(index, next);
+        if is_stopped && index > 0 {
+            return false;
+        }
+        if footing.is_err() || is_stopped || (index == 0 && self.is_in_the_way(from, next)) {
             if !self.is_blocked {
                 self.is_blocked = true;
                 self.happened(Happened::Blocked(from));
@@ -854,7 +871,8 @@ impl World {
         let old = self.units[index].way.take();
         let old = old.filter(|way| {
             let is_late = now >= way.looked_at + LOOK_AGAIN;
-            !is_late || (way.to.distance_to(to) <= GOAL_MOVED && !way.points.is_empty())
+            !is_late
+                || (!way.is_left && way.to.distance_to(to) <= GOAL_MOVED && !way.points.is_empty())
         });
         let Some(mut way) = old.or_else(|| self.look_for_way(index, to)) else {
             return false;
@@ -862,6 +880,7 @@ impl World {
         let speed = self.units[index].speed_now();
         let mut left = speed * TICK.as_secs_f32();
         let mut at = from;
+        let piece = way.piece;
         while left > 0.0
             && let Some(&next) = way.points.front()
         {
@@ -878,8 +897,25 @@ impl World {
             at.y += (next.at.y - at.y) * part;
             left = 0.0;
             let ground = self.here().and_then(|map| map.ground.as_ref());
-            let piece = ground.and_then(|ground| ground.step(way.piece, last, at));
-            way.piece = piece.unwrap_or(way.piece);
+            let next = ground.and_then(|ground| ground.step(way.piece, last, at));
+            way.piece = next.unwrap_or(way.piece);
+        }
+        // Not a point that somebody stands on, unless it is the last one
+        let is_beyond = |place: &&Place| place.at.distance_to(from) > 2.0 * TOUCHING;
+        let goal = way.points.iter().find(is_beyond).map_or(to, |it| it.at);
+        let is_ground = |world: &Self, at| {
+            let ground = world.here().and_then(|map| map.ground.as_ref());
+            ground.is_none_or(|ground| ground.step(piece, from, at).is_some())
+        };
+        match self.step_past_bodies(index, at, goal, is_ground) {
+            Some(next) if next == at => {}
+            beside => {
+                way.is_left = true;
+                at = beside.unwrap_or(from);
+                let ground = self.here().and_then(|map| map.ground.as_ref());
+                let next = ground.and_then(|ground| ground.step(piece, from, at));
+                way.piece = next.unwrap_or(piece);
+            }
         }
         let ground = self.here().and_then(|map| map.ground.as_ref());
         let plane = ground.map(|ground| ground.plane_of(way.piece));
@@ -938,6 +974,7 @@ impl World {
             points,
             piece: start.piece,
             looked_at: self.now,
+            is_left: false,
         })
     }
 
