@@ -41,6 +41,7 @@ pub type Weapons = BTreeMap<String, WeaponNumbers>;
 pub struct Weapon {
     pub name: &'static str,
     pub damage: (u32, u32),
+    pub kind: DamageKind,
     /// Seconds.
     pub time: f32,
     pub reach: f32,
@@ -60,6 +61,7 @@ impl Weapon {
         Some(Self {
             name,
             damage: numbers.damage,
+            kind: DamageKind::Physical,
             time: numbers.attack_time,
             reach: reach_of(name),
             attribute: numbers.attribute.clone(),
@@ -78,11 +80,26 @@ impl Weapon {
         self
     }
 
+    /// `percent` of the damage.
+    pub fn stronger(mut self, percent: u32) -> Self {
+        let part = |it: u32| (it * percent + 50) / 100;
+        self.damage = (part(self.damage.0), part(self.damage.1));
+        self
+    }
+
+    /// Wands and staves do the kind of damage of the attribute that they are for.
+    pub fn with_attribute(mut self, attribute: &str) -> Self {
+        if self.attribute.is_none() {
+            self.kind = kind_of_wand(attribute).unwrap_or(self.kind);
+        }
+        self
+    }
+
     /// `rank` is that of its attribute.
     pub fn of_fighter(&self, fighter: Fighter, rank: Option<u32>) -> Fighter {
         let time = Duration::from_secs_f32(self.time);
         let fighter = fighter
-            .weapon(self.damage, DamageKind::Physical, time)
+            .weapon(self.damage, self.kind, time)
             .weapon_pierces(self.pierces)
             .strikes_more(self.more_targets);
         let fighter = match self.shot_speed {
@@ -102,6 +119,25 @@ impl Weapon {
         let attribute = self.attribute.as_deref().unwrap_or(OWN_WEAPON);
         fighter.weapon_rank(attribute, rank)
     }
+}
+
+/// https://wiki.guildwars.com/wiki/Holy_damage, https://wiki.guildwars.com/wiki/Dark_damage, https://wiki.guildwars.com/wiki/Chaos_damage
+/// and https://wiki.guildwars.com/wiki/Lightning_damage say it for each attribute. The others are elemental.
+fn kind_of_wand(attribute: &str) -> Option<DamageKind> {
+    Some(match attribute {
+        "Healing Prayers" | "Protection Prayers" | "Smiting Prayers" | "Divine Favor" => {
+            DamageKind::Holy
+        }
+        "Air Magic" | "Channeling Magic" | "Spawning Power" => DamageKind::Lightning,
+        "Fire Magic" => DamageKind::Fire,
+        "Water Magic" => DamageKind::Cold,
+        "Earth Magic" => DamageKind::Earth,
+        // Chaos and dark damage
+        "Fast Casting" | "Domination Magic" | "Illusion Magic" | "Inspiration Magic"
+        | "Energy Storage" | "Blood Magic" | "Soul Reaping" | "Curses" | "Death Magic"
+        | "Communing" | "Restoration Magic" => DamageKind::Other,
+        _ => return None,
+    })
 }
 
 pub fn by_name(name: &'static str, all: &Weapons) -> Option<Weapon> {
@@ -172,11 +208,12 @@ fn bow(time: Option<f32>) -> &'static str {
     }
 }
 
-/// As recordings show it, or else what its profession mostly holds.
+/// As recordings show it, or else what its profession mostly holds. `attribute` is the one that most of its skills have.
 pub fn of_foe(
     stats: &[&Numbers],
     own: Option<&Numbers>,
     profession: Option<Profession>,
+    attribute: Option<&str>,
     all: &Weapons,
 ) -> Option<Weapon> {
     let usual = |counts: &BTreeMap<String, u32>| {
@@ -209,6 +246,12 @@ pub fn of_foe(
     };
     let mut weapon = Weapon::new(name, all)?;
     weapon.time = time.unwrap_or(weapon.time);
+    // What creatures shoot without a weapon is physical: the hits of Mantid Monitors on minions are not doubled
+    if kind.is_some_and(|it| it > 0)
+        && let Some(attribute) = attribute
+    {
+        weapon = weapon.with_attribute(attribute);
+    }
     // Without anything in its hands it is 0, and that is often not recorded
     if kind.unwrap_or(0) == 0 {
         let ended = |how| stats.iter().filter_map(move |it| it.attacks.get(how));
@@ -250,7 +293,11 @@ pub fn of_character(worn: &[Worn], ranks: &BTreeMap<String, u32>, all: &Weapons)
             // https://wiki.guildwars.com/wiki/Requirement: "reduced by approximately two-thirds"
             weapon.damage = (weapon.damage.0 / 3, weapon.damage.1 / 3);
         }
-        Some(weapon)
+        let of = attribute_of(&item.mods).and_then(skills::attribute_name);
+        Some(match of {
+            Some(of) => weapon.with_attribute(of),
+            None => weapon,
+        })
     })
 }
 
@@ -301,18 +348,32 @@ mod tests {
     }
 
     fn foe(numbers: &Numbers, profession: Profession) -> Weapon {
-        of_foe(&[numbers], Some(numbers), Some(profession), &weapons()).unwrap()
+        of_foe(
+            &[numbers],
+            Some(numbers),
+            Some(profession),
+            None,
+            &weapons(),
+        )
+        .unwrap()
     }
 
     /// Swords do 15 to 22 and wands 11 to 22: https://wiki.guildwars.com/wiki/Weapon
     #[test]
     fn only_weapons_of_fighters_do_more_damage_in_hard_mode() {
         let damage = |of| {
-            let weapon = of_foe(&[], None, Some(of), &weapons()).unwrap();
+            let weapon = of_foe(&[], None, Some(of), None, &weapons()).unwrap();
             weapon.in_hard_mode().damage
         };
         assert_eq!(damage(Profession::Warrior), (20, 27));
         assert_eq!(damage(Profession::Elementalist), (11, 22));
+    }
+
+    #[test]
+    fn a_stronger_weapon_does_more_of_both_ends_of_its_damage() {
+        let sword = of_foe(&[], None, Some(Profession::Warrior), None, &weapons()).unwrap();
+        // 1.5 times 15 to 22
+        assert_eq!(sword.stronger(150).damage, (23, 33));
     }
 
     /// Red Yetis, with 14 critical hits of 35, and Afflicted Necromancers, who shoot like wands.
@@ -326,6 +387,22 @@ mod tests {
         let wand = range::exact::SPELL;
         assert_eq!(reach((60, 1), Profession::Necromancer), wand);
         assert_eq!(reach((21, 14), Profession::Elementalist), wand);
+    }
+
+    /// https://wiki.guildwars.com/wiki/Holy_damage
+    #[test]
+    fn wands_do_the_damage_of_their_attribute() {
+        let held = |kind, attribute| {
+            let seen = seen(kind, "1.75", (0, 0));
+            let monk = Some(Profession::Monk);
+            let weapon = of_foe(&[&seen], Some(&seen), monk, Some(attribute), &weapons());
+            weapon.unwrap().kind
+        };
+        assert_eq!(held("10", "Healing Prayers"), DamageKind::Holy);
+        assert_eq!(held("10", "Channeling Magic"), DamageKind::Lightning);
+        assert_eq!(held("2", "Healing Prayers"), DamageKind::Physical);
+        // Without a weapon
+        assert_eq!(held("0", "Healing Prayers"), DamageKind::Physical);
     }
 
     #[test]

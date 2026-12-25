@@ -638,6 +638,13 @@ pub fn foe_ranks(home: &Path) -> Answer<Vec<(u32, u8, String, u32)>> {
     db::all(&db::read(home)?, sql, [], get).said()
 }
 
+/// How strong the weapons of foes are, in percent of the usual one of their type: model, level and percent.
+pub fn foe_weapons(home: &Path) -> Answer<Vec<(u32, u8, u32)>> {
+    let sql = "SELECT seen_foe, level, percent FROM foe_weapon";
+    let get = |row: &rusqlite::Row| Ok((row.get(0)?, row.get(1)?, row.get(2)?));
+    db::all(&db::read(home)?, sql, [], get).said()
+}
+
 /// Health of a usual foe of this level, in hard mode.
 pub fn hard_health(home: &Path, level: u8) -> Answer<Option<u32>> {
     let sql = "SELECT health + more_health_in_hard_mode FROM level WHERE level = ?";
@@ -657,6 +664,29 @@ pub fn team(recording: &Path) -> Answer<Vec<SeenBuild>> {
     let team = longest.filter(|(fought, _)| *fought > 0.0);
     let team = team.map(|(_, team)| team);
     team.ok_or_else(|| at(recording, "nobody fought in it"))
+}
+
+/// Where the player of a recording stood when it began on this map.
+pub fn came_in_at(recording: &Path, map: u32) -> Answer<Option<(i32, i32)>> {
+    let file = File::open(recording).map_err(|error| at(recording, error))?;
+    let (mut is_here, mut player) = (false, None);
+    for line in BufReader::new(file).lines() {
+        let line = line.map_err(|error| at(recording, error))?;
+        match serde_json::from_str::<Entry>(&line).map(|entry| entry.what) {
+            Ok(What::Map { id, .. }) => is_here = id == map,
+            Ok(What::Party { members, .. }) => {
+                let first = members.iter().find(|it| it.member == 0);
+                player = first.and_then(|it| it.agent);
+            }
+            Ok(What::Places { all }) if is_here => {
+                if let Some(place) = all.iter().find(|it| Some(it.a) == player) {
+                    return Ok(Some((place.x, place.y)));
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(None)
 }
 
 /// Insignias, runes and parts of weapons, by their names in the original.

@@ -244,7 +244,11 @@ impl Options {
 pub fn run(home: &Path, options: &Options) -> Answer<String> {
     let id = crate::way::map(&options.map)?;
     let mut loader = Loader::new(home)?;
-    let map = loader.map(id)?;
+    let came_in = match &options.team {
+        Some(recording) => world::came_in_at(recording, id.0)?,
+        None => None,
+    };
+    let map = loader.map(id, came_in)?;
     let party = loader.party(options.team.as_deref())?;
     let titles = loader.title_stays()?;
     let given = options.with.iter().map(|name| loader.given(name));
@@ -659,6 +663,8 @@ struct Loader<'a> {
     kinds: BTreeMap<u32, Kind>,
     weapons: weapons::Weapons,
     ranks: BTreeMap<(u32, u8, String), u32>,
+    /// By model and level, in percent.
+    strengths: BTreeMap<(u32, u8), u32>,
     /// By skill, what of it cannot be simulated.
     missing: BTreeMap<String, BTreeSet<String>>,
     /// Somebody on the map has to be put to rest.
@@ -669,6 +675,7 @@ impl<'a> Loader<'a> {
     fn new(home: &'a Path) -> Answer<Self> {
         let kinds = world::kinds(home)?.into_iter().map(|it| (it.model, it));
         let ranks = world::foe_ranks(home)?.into_iter();
+        let strengths = world::foe_weapons(home)?.into_iter();
         let spells = world::weapon_spells(home)?.into_iter();
         let spells = spells.filter_map(|it| Some((id_of(&it)?, it)));
         Ok(Self {
@@ -678,6 +685,9 @@ impl<'a> Loader<'a> {
             places: Vec::new(),
             kinds: kinds.collect(),
             weapons: world::weapons(home)?,
+            strengths: strengths
+                .map(|(model, level, it)| ((model, level), it))
+                .collect(),
             ranks: ranks
                 .map(|(model, level, attribute, rank)| ((model, level, attribute), rank))
                 .collect(),
@@ -809,7 +819,8 @@ impl<'a> Loader<'a> {
         skill.ok_or_else(|| format!("{name} cannot be simulated"))
     }
 
-    fn map(&mut self, id: MapId) -> Answer<Place> {
+    /// `came_in` is where a recorded party began. It is only needed if the list of ways between maps has none for this one.
+    fn map(&mut self, id: MapId, came_in: Option<(i32, i32)>) -> Answer<Place> {
         let seen = world::map(self.home, id.0)?;
         let seen = seen.ok_or_else(|| format!("nobody has recorded map {} yet", id.0))?;
         let ground = world::ground(self.home, id.0)?;
@@ -831,6 +842,7 @@ impl<'a> Loader<'a> {
             complete: true,
         };
         let arrive = connections::exits(id).next().map(|exit| exit.at);
+        let arrive = arrive.or(came_in.map(|(x, y)| Position::new(x as f32, y as f32)));
         let start = arrive.ok_or_else(|| format!("no way into map {} is known", id.0))?;
         let known = world::shrines(self.home, id.0)?.into_iter();
         let known = known.map(|[x, y]| Position::new(x as f32, y as f32));
@@ -963,8 +975,15 @@ impl<'a> Loader<'a> {
         let profession = profession.or(known.as_ref().and_then(|it| it.profession.clone()));
         let profession = profession.as_deref().and_then(profession_of);
         let is_boss = kind.as_ref().is_some_and(|it| it.boss);
-        let weapon = weapons::of_foe(&stats, own, profession, &self.weapons);
-        let weapon = weapon.ok_or("the database has no wands")?.in_hard_mode();
+        let all = match &known {
+            Some(foe) => world::skills_of_foe(self.home, foe.id)?,
+            None => Vec::new(),
+        };
+        let main = main_attribute(profession, &all);
+        let weapon = weapons::of_foe(&stats, own, profession, main, &self.weapons);
+        let strength = self.strengths.get(&(model, level)).copied().unwrap_or(100);
+        let weapon = weapon.ok_or("the database has no wands")?;
+        let weapon = weapon.in_hard_mode().stronger(strength);
         let health = match usual(|it| &it.max_health) {
             Some(health) => health as u32,
             None => world::hard_health(self.home, level)?.unwrap_or(20 * u32::from(level) + 80),
@@ -981,13 +1000,6 @@ impl<'a> Loader<'a> {
             )
             .collect();
         let primary = profession.map(bonuses::primary_of);
-        let of_weapons: BTreeSet<_> = self
-            .weapons
-            .values()
-            .map(|it| it.attribute.clone())
-            .collect();
-        let is_of_weapon =
-            |name: &str| of_weapons.contains(&Some(name.to_owned())) || name == weapons::OWN_WEAPON;
         let rank = |name: &str| {
             if name == effects::HALF_THE_LEVEL {
                 return u32::from(level) / 2;
@@ -995,7 +1007,6 @@ impl<'a> Loader<'a> {
             let unknown = match name {
                 name if primary == Some(name) => RANK_OF_FOE,
                 name if bonuses::is_primary(name) => 0,
-                name if is_of_weapon(name) => weapons::RANK_OF_FOE,
                 _ => RANK_OF_FOE,
             };
             ranks.get(name).copied().unwrap_or(unknown)
@@ -1025,7 +1036,13 @@ impl<'a> Loader<'a> {
         for fixed in FIXED_RANKS {
             fighter = fighter.fixed_rank(fixed, rank(fixed));
         }
-        fighter = weapon.of_fighter(fighter, weapon.attribute.as_deref().map(rank));
+        // Its skills have the higher rank: 109 to 114 with Triple Chop and 74 to 79 with Cyclone Axe on spirits of level 15 differ by
+        // as much as the numbers of these two at rank 20, but plain attacks are as seldom critical as with 13 to 15
+        let of_weapon = |name: &str| {
+            let known = ranks.get(name).copied();
+            known.unwrap_or(weapons::RANK_OF_FOE)
+        };
+        fighter = weapon.of_fighter(fighter, weapon.attribute.as_deref().map(of_weapon));
         fighter = bonuses::of_fighter(fighter, rank);
         let seen = world::armor(self.home, known.as_ref().map(|it| it.id), model)?;
         fighter = armor_of_foe(fighter, (level, is_boss), profession, known.as_ref(), seen);
@@ -1427,6 +1444,20 @@ fn explodes_at_death(foe: &world::KnownKind) -> bool {
         || foe.skills.iter().any(|it| it.name == SOUL_EXPLOSION)
 }
 
+/// The one that most of these skills have, of those of the profession.
+fn main_attribute(profession: Option<Profession>, skills: &[Skill]) -> Option<&str> {
+    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+    for of in skills.iter().filter_map(|it| it.attribute.as_deref()) {
+        if bonuses::can_have(profession, None, of) {
+            *counts.entry(of).or_default() += 1;
+        }
+    }
+    counts
+        .into_iter()
+        .max_by_key(|(_, it)| *it)
+        .map(|(of, _)| of)
+}
+
 fn is_seldom(build: &SeenBuild, skill: &u32) -> bool {
     let used = build.used.get(skill).copied().unwrap_or(0);
     f64::from(used) * SELDOM < build.fight_seconds
@@ -1584,11 +1615,11 @@ mod tests {
     fn a_recorded_map_can_be_loaded_with_the_party() {
         let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let mut loader = Loader::new(&home).unwrap();
-        let place = loader.map(MapId(238)).unwrap();
+        let place = loader.map(MapId(238), None).unwrap();
         assert!(place.foes.len() >= 130, "{}", place.foes.len());
         let (_, heroes) = loader.party(None).unwrap();
         assert_eq!(heroes.len(), HEROES);
-        assert!(loader.map(MapId(9_999)).is_err());
+        assert!(loader.map(MapId(9_999), None).is_err());
     }
 
     /// In a street of 200 by 2,000, a group in the middle can only go along it.
@@ -1753,6 +1784,7 @@ mod tests {
                 by: AgentId(if id == 9 { 2 } else { 9 }),
                 points: 10.0,
                 dealt: 10.0,
+                by_armor: true,
             },
         };
         let log = [

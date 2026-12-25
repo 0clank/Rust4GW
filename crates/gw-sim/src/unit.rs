@@ -78,6 +78,8 @@ pub(crate) struct Unit {
     pub attacks_until: Duration,
     /// Has used a skill since it began an attack.
     pub used_skill_last: bool,
+    /// The last skill that it was busy with, and when it still was.
+    pub last_cast: Option<(Cast, Duration)>,
     pub hurt_at: Option<Duration>,
     /// When it last attacked, or began to use a skill on somebody of the other side.
     pub fought_at: Option<Duration>,
@@ -131,6 +133,10 @@ pub(crate) struct Unit {
     /// Which skill of whom has hit it at a place that is damaged again and again, and when.
     pub area_hits: Vec<(SkillId, AgentId, Duration)>,
     pub flight: Option<Flight>,
+    /// When one that follows somebody last looked where to go, counted in turns, and the place.
+    pub led: Option<(u128, Position)>,
+    /// A minion that stands for a moment on its way.
+    pub rests_until: Duration,
     /// A hero that goes back to the player and does nothing else until it is there.
     pub comes_back: bool,
     /// A hero that will do so after what it does now.
@@ -385,6 +391,7 @@ impl Unit {
             next_hit: Duration::ZERO,
             attacks_until: Duration::ZERO,
             used_skill_last: false,
+            last_cast: None,
             hurt_at: None,
             fought_at: None,
             wound: 0.0,
@@ -416,6 +423,8 @@ impl Unit {
             told: Vec::new(),
             area_hits: Vec::new(),
             flight: None,
+            led: None,
+            rests_until: Duration::ZERO,
             comes_back: false,
             wants_back: false,
             walks_on: None,

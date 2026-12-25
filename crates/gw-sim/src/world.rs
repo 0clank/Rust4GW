@@ -103,6 +103,8 @@ pub enum Happened {
         points: f32,
         /// Also what is more than it had left. The game tells this number, and recordings have it.
         dealt: f32,
+        /// Armor makes this kind of damage less.
+        by_armor: bool,
     },
     /// Somebody begins to attack, with the weapon or a skill.
     Attacks {

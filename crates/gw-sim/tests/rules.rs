@@ -890,7 +890,7 @@ fn whoever_made_a_spirit_gains_health_and_is_not_healed() {
     use_skill(&sim, 1, 0);
     let mut before = health();
     let mut gains = Vec::new();
-    for _ in 0..100 {
+    for _ in 0..200 {
         wait(&sim, 50);
         let now = health();
         if now - before > 5.0 {
