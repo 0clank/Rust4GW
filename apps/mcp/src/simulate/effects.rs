@@ -18,6 +18,7 @@ use super::minions;
 use super::more_effects::{doubles_favor, is_while_used};
 use super::pets;
 use super::single_skills;
+use super::weapon_fighters;
 use super::weapons;
 use super::words::condition;
 
@@ -195,7 +196,8 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
     };
     let is_alone = reader.alone().is_some();
     for effect in skill.does.iter().filter(|_| !is_alone) {
-        let is_done = reader.of_healers(effect).is_some()
+        let is_done = reader.of_weapon_fighters(effect).is_some()
+            || reader.of_healers(effect).is_some()
             || reader.pays_back(effect).is_some()
             || reader.changed(effect).is_some()
             || reader.effect(effect).is_some()
@@ -240,6 +242,7 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
         _ => range::exact::SPELL,
     };
     let has_half = skill.skill_type.contains("half range")
+        || weapon_fighters::HALF_RANGE.contains(&skill.name.as_str())
         || skill.does.iter().any(|it| {
             let text = it.text.as_deref();
             text.is_some_and(|text| HALF_RANGE.contains(&text))
@@ -709,15 +712,18 @@ impl Reader<'_> {
             }
             Some("each hit") => {
                 let times = self.number(&effect.times);
+                let lasts = self
+                    .stays_for(effect)
+                    .unwrap_or_else(|| self.time_until_end());
                 // Nobody gives something good to the one that was hit
                 let is_good = matches!(
                     does,
                     Does::GainEnergy(_) | Does::Heal(_) | Does::GainAdrenaline(_)
                 );
                 let to = if is_good { To::Holder } else { To::Target };
-                self.when_on(To::Target, When::Hits, does, to, self.time_until_end());
+                self.when_on(To::Target, When::Hits, does, to, lasts);
                 if let Some(times) = times {
-                    let stay = self.stay(To::Target, self.time_until_end());
+                    let stay = self.stay(To::Target, lasts);
                     *stay = stay.clone().counted(times as u32, When::Hits);
                 }
             }
@@ -1595,6 +1601,64 @@ mod tests {
         let mirror = deeds_of("Mirror of Ice", 12);
         let place = |part| mirror.find(part).unwrap();
         assert!(place("HexNear(\"Water Magic\"") < place("SlowerMove(66)"));
+    }
+
+    /// Those of fighters with weapons, with numbers of the wiki for rank 12.
+    #[test]
+    fn skills_for_weapons_do_what_the_wiki_says() {
+        let has = |name: &str, wanted: &[&str]| {
+            let text = deeds_of(name, 12);
+            for part in wanted {
+                assert!(text.contains(part), "{part} is not in {name}: {text}");
+            }
+        };
+        // "Half the normal range", and Scorpion Wire waits for 75 feet
+        has("Crippling Dagger", &["range: 624.0"]);
+        has("Scorpion Wire", &["range: 624.0", "Apart(900)"]);
+        has("Throw Dirt", &["range: 144.0"]);
+        // A hit of its own, against which armor counts
+        let kindle = [
+            "(Hits, Deed { what: Damage(20, Some(Fire)), to: Target",
+            "lasts: 24s",
+        ];
+        has("Kindle Arrows", &kindle);
+        assert!(!deeds_of("Kindle Arrows", 12).contains("StrikeHarder"));
+        // The one who has blocked bleeds, and not the archer
+        let glass = deeds_of("Glass Arrows", 12);
+        let bleeds = glass.split("(IsBlocked").nth(1).unwrap();
+        let to = bleeds.split("to: ").nth(1).unwrap();
+        assert!(to.starts_with("Target"), "{glass}");
+        assert_eq!(glass.matches("lasts: 30s").count(), 2, "{glass}");
+        // Everybody by the own steps
+        let steps = "(EachSecond, Deed { what: Heal(13), to: Holder, only_if: HolderIs(Moving)";
+        has("\"Fall Back!\"", &[steps, "counts: Some(Hits)"]);
+        has("\"Incoming!\"", &[steps]);
+        has("Focused Shot", &["Disable(OthersOf(Attack), 5s)"]);
+        has("Locust's Fury", &["DaggersStrikeTwice(50)"]);
+        // What it does itself has a limit, and not what is done to it
+        has("Shadow Form", &["DealsAtMost(21)"]);
+        assert!(!deeds_of("Shadow Form", 12).contains(" Limit("));
+        for only_spells in ["Broad Head Arrow", "Concussion Shot"] {
+            has(only_spells, &["Interrupt { only_spells: true }"]);
+        }
+        has(
+            "Savage Shot",
+            &[
+                "Interrupt { only_spells: false }",
+                "against: [CastingSpell]",
+            ],
+        );
+        has(
+            "Defensive Stance",
+            &["each: Points(1), of: OtherSkill(MeleeAttacks), most: Some("],
+        );
+        has(
+            "Protector's Defense",
+            &[
+                "BlockAround { percent: 75, range: 166.0 }",
+                "counts: Some(Moves)",
+            ],
+        );
     }
 
     /// Numbers of the wiki for rank 12, or for the highest rank of a title.
