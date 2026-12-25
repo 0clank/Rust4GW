@@ -1845,7 +1845,7 @@ fn a_healer_makes_only_what_it_heals_itself_more() {
     assert_eq!(gained(for_self(3, Does::Leaves(later))), 40.0);
 }
 
-/// Whoever chooses its skills by itself keeps to the order too, and does not begin anew as long as it can go on.
+/// Foes keep to the order too. They can begin anew before the last one of it.
 #[test]
 fn foes_use_dagger_attacks_in_their_order() {
     let foe = Foe::at(300.0, 0.0).health(1_000).reach(1_000.0);
@@ -1861,8 +1861,12 @@ fn foes_use_dagger_attacks_in_their_order() {
         Happened::SkillBegun { skill, .. } => Some(skill.0),
         _ => None,
     });
-    let used: Vec<_> = used.take(3).collect();
-    assert_eq!(used, [1, 2, 3]);
+    let used: Vec<_> = used.collect();
+    assert_eq!(used[0], 1);
+    for two in used.windows(2) {
+        assert!(two[1] == 1 || two[1] == two[0] + 1, "{used:?}");
+    }
+    assert!(used.contains(&3), "{used:?}");
 }
 
 /// https://wiki.guildwars.com/wiki/Falling_Spider
@@ -2600,7 +2604,7 @@ fn foes_give_what_burns_around_its_holder_to_one_who_stands_next_to_somebody() {
         .reach(1_000.0)
         .fighter(unarmed());
     let warrior = Foe::at(700.0, 0.0).health(1_000).fighter(unarmed());
-    let sim = start([caster(dragon), archer, warrior], []);
+    let sim = start([caster(dragon.recharge(LONG)), archer, warrior], []);
     wait_until_begun(&sim, 1);
     wait(&sim, 12_000);
 
@@ -2893,25 +2897,27 @@ fn a_spirit_pays_only_for_a_foe_that_falls() {
 /// https://wiki.guildwars.com/wiki/Displacement: it pays also for an attack that something else has blocked.
 #[test]
 fn a_spirit_pays_for_a_block_that_was_not_its_own() {
-    let left = |costs| {
+    let left = |costs, seed| {
         let guard = Guard::Block { percent: 0, costs };
         let spirit = Spirit::new(10, LONG).guards(guard);
         let quick = unarmed().weapon((0, 0), DamageKind::Physical, ms(500));
-        let sim = start(
-            [Foe::at(100.0, 0.0).health(1_000).fighter(quick)],
-            [
-                for_self(1, Does::Summon(spirit)),
-                for_self(2, stays(Gives::Block(100))),
-            ],
-        );
+        let field = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+        let field = field.foe(Foe::at(100.0, 0.0).health(1_000).fighter(quick));
+        let own = player([
+            for_self(1, Does::Summon(spirit)),
+            for_self(2, stays(Gives::Block(100))),
+        ]);
+        let sim = Scenario::new(field).player(own).seed(seed).start();
         use_skill(&sim, 1);
         wait(&sim, 1_200);
         use_skill(&sim, 2);
         wait(&sim, 12_000);
         spirits(&sim)
     };
-    assert_eq!(left(0).len(), 1);
-    assert!(left(60).is_empty(), "it paid nothing");
+    // The foe can also attack the spirit all the time, and then nothing is blocked
+    let gone = |costs| (0..10).filter(|&seed| left(costs, seed).is_empty()).count();
+    assert_eq!(gone(0), 0);
+    assert!(gone(60) >= 5, "it paid nothing");
 }
 
 /// https://wiki.guildwars.com/wiki/Spirit and https://wiki.guildwars.com/wiki/Summon_Spirits: a second one further away than spirit

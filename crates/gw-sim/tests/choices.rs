@@ -201,12 +201,17 @@ fn painful_bond_waits_for_an_own_spirit_near_the_target() {
 
 /// How often eight foes with this skill use it on the spirit of the player instead of the player.
 fn part_on_a_spirit(does: &[Does], by: Profession) -> f32 {
+    let parts = (1..=5).map(|seed| part_on_a_spirit_once(does, by, seed));
+    parts.sum::<f32>() / 5.0
+}
+
+fn part_on_a_spirit_once(does: &[Does], by: Profession, seed: u64) -> f32 {
     let spirit = Deed::new(Does::Summon(Spirit::new(15, ms(600_000))), To::Own);
     let ritual = skill(1, SkillKind::Ritual, Aim::Own, [spirit]);
     let deeds = does.iter().map(|does| Deed::new(does.clone(), To::Target));
     let used = skill(5, SkillKind::Spell, Aim::Foe, deeds);
     let foes = (0..8).map(|_| foe([used.clone()]).profession(by));
-    let sim = start(foes, player([ritual]).health(480), 1);
+    let sim = start(foes, player([ritual]).health(480), seed);
     use_skill(&sim, 1);
     wait(&sim, 120_000);
     let player = sim.world(|world| world.player().unwrap().id);
