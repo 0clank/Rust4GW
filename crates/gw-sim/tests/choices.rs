@@ -319,3 +319,35 @@ fn what_only_interrupts_those_who_suffer_does_not_wait_for_a_skill_to_interrupt(
     assert_eq!(uses(None), 0);
     assert!(uses(Some(Against::Condition(Condition::Burning))) > 1);
 }
+
+/// Recorded foes began 50 of 55 interrupts in the first 0.75 s of the skill of their target, and simulated ones hardly used any, because
+/// they only looked for a skill once in each attack.
+#[test]
+fn foes_who_attack_also_notice_skills_that_they_can_interrupt() {
+    let stops = Deed::new(Does::Interrupt { only_spells: false }, To::Target);
+    let stop = skill(5, SkillKind::Attack, Aim::Foe, [stops]).recharge(ms(0));
+    let slow = hurts(6).activation(ms(2_000)).recharge(ms(0));
+    let sim = start([foe([stop])], player([slow]), 1);
+    wait(&sim, 3_000);
+    let before = targets(&sim, 5).len();
+    for _ in 0..20 {
+        use_skill(&sim, 1);
+        wait(&sim, 4_000);
+    }
+    let uses = targets(&sim, 5).len() - before;
+    assert!(uses >= 10, "{uses}");
+}
+
+/// 19 of 27 recorded uses of Disrupting Chop, which costs adrenaline, were on somebody who used no skill.
+#[test]
+fn foes_do_not_keep_attacks_for_adrenaline_until_they_can_interrupt() {
+    let uses = |strikes: u32| {
+        let stops = Deed::new(Does::Interrupt { only_spells: false }, To::Target);
+        let chop = skill(5, SkillKind::Attack, Aim::Foe, [stops]).adrenaline(strikes * 25);
+        let sim = start([foe([chop])], player([]), 1);
+        wait(&sim, 60_000);
+        targets(&sim, 5).len()
+    };
+    assert_eq!(uses(0), 0);
+    assert!(uses(2) > 2);
+}
