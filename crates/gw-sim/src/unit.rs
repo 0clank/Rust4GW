@@ -120,6 +120,8 @@ pub(crate) struct Unit {
     /// The way of all but the player.
     pub way: Option<Way>,
     pub around: Around,
+    /// What it has had of all that spreads. It gets each only once.
+    pub caught: Vec<u32>,
 }
 
 /// A way around walls.
@@ -322,6 +324,7 @@ impl Unit {
             aim: None,
             way: None,
             around: Around::default(),
+            caught: Vec::new(),
         }
     }
 
@@ -423,6 +426,7 @@ impl Unit {
             until: Duration::MAX,
             times: None,
             used: 0,
+            outbreak: None,
             stay: stay.clone(),
         });
         self.staying.extend(always.collect::<Vec<_>>());

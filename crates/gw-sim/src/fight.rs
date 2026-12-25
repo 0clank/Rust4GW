@@ -1177,6 +1177,8 @@ pub struct Stay {
     pub(crate) upkeep: u32,
     /// If this is so when its time is over, it begins anew.
     pub(crate) again_if: Option<While>,
+    /// See [`Stay::spreads`].
+    pub(crate) spreads: bool,
 }
 
 /// A place where something stays on all that are in it.
@@ -1214,7 +1216,14 @@ impl Stay {
             gives_while: Vec::new(),
             upkeep: 0,
             again_if: None,
+            spreads: false,
         }
+    }
+
+    /// It goes to all of the same kind that come close, as Disease always does.
+    pub fn spreads(mut self) -> Self {
+        self.spreads = true;
+        self
     }
 
     pub fn again_if(mut self, again_if: While) -> Self {
@@ -1273,6 +1282,7 @@ impl Stay {
         self.counts = self.counts.or(other.counts);
         self.upkeep = self.upkeep.max(other.upkeep);
         self.again_if = self.again_if.or(other.again_if);
+        self.spreads |= other.spreads;
         self
     }
 
@@ -1820,6 +1830,8 @@ pub(crate) struct Staying {
     pub times: Option<u32>,
     /// How often it has made a hit weaker.
     pub used: u32,
+    /// Which of those that spread it is. `None` as long as nobody has looked.
+    pub outbreak: Option<u32>,
     pub stay: Stay,
 }
 

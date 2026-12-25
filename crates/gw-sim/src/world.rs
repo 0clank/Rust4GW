@@ -5,6 +5,7 @@ pub(crate) mod bodies;
 pub(crate) mod chain;
 mod choose;
 mod commands;
+mod contagion;
 mod fight;
 pub(crate) mod flee;
 mod forms;
@@ -266,6 +267,8 @@ pub struct World {
     units: Vec<Unit>,
     next_id: u32,
     next_buff: u32,
+    /// The next of the things that spread.
+    next_outbreak: u32,
     /// Made by [`World::block_player`], and gone once the player is away from the place.
     block: Option<(Obstacle, Position)>,
     is_blocked: bool,
@@ -702,6 +705,7 @@ impl World {
             units: Vec::new(),
             next_id: 1,
             next_buff: 1,
+            next_outbreak: 1,
             block: None,
             is_blocked: false,
             party_flag: None,
@@ -816,6 +820,7 @@ impl World {
             self.fight_on();
             self.tend_laid();
             self.tend_ground();
+            self.spread();
             self.end_staying();
         }
         self.bury();

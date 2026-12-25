@@ -1314,6 +1314,7 @@ impl World {
             until: self.now + time,
             times: None,
             used: 0,
+            outbreak: None,
             stay: Stay::new(time).gives(Gives::Armor(armor)),
         });
     }
@@ -1339,6 +1340,7 @@ impl World {
             until: self.now + time,
             times: None,
             used: 0,
+            outbreak: None,
             stay,
         });
     }
@@ -2668,6 +2670,23 @@ impl World {
     }
 
     pub(super) fn leave_on(&mut self, by: By, target: usize, stay: &Stay) {
+        self.leave_stay(by, target, stay, None);
+    }
+
+    /// As [`Self::leave_on`], but who has made it does not make it longer once more. Returns whether the other one has it now.
+    pub(super) fn leave_passed_on(
+        &mut self,
+        by: By,
+        target: usize,
+        stay: &Stay,
+        outbreak: u32,
+    ) -> bool {
+        self.leave_stay(by, target, stay, Some(outbreak));
+        let mut staying = self.units[target].staying.iter();
+        staying.any(|it| it.outbreak == Some(outbreak))
+    }
+
+    fn leave_stay(&mut self, by: By, target: usize, stay: &Stay, passed_on: Option<u32>) {
         let now = self.now;
         let (skill, cause) = by.cause;
         let kind = match stay.condition {
@@ -2680,6 +2699,7 @@ impl World {
         let mut stay = stay.clone();
         if let (Some(longer), Some(it)) = (longer, stay.condition)
             && longer.contains(&it)
+            && passed_on.is_none()
         {
             stay.lasts = stay.lasts.mul_f32(1.33);
         }
@@ -2713,11 +2733,18 @@ impl World {
             return;
         }
         let unit = &self.units[by.index];
-        let of_maker = unit.longer(stay.condition, kind, true)
-            + unit.sum(|gives| match gives {
-                Gives::Longer(which, percent) if is_left_by(which, kind, skill) => Some(percent),
-                _ => None,
-            });
+        let of_maker = match passed_on {
+            Some(_) => 0,
+            None => {
+                unit.longer(stay.condition, kind, true)
+                    + unit.sum(|gives| match gives {
+                        Gives::Longer(which, percent) if is_left_by(which, kind, skill) => {
+                            Some(percent)
+                        }
+                        _ => None,
+                    })
+            }
+        };
         let unit = &self.units[target];
         let of_target = unit.longer(stay.condition, kind, false)
             + unit.sum(|gives| match gives {
@@ -2804,6 +2831,7 @@ impl World {
             until: now + stay.lasts,
             times: stay.times,
             used: 0,
+            outbreak: passed_on,
             stay: stay.clone(),
         });
         let is_party = unit.is_party();
@@ -3298,6 +3326,7 @@ impl World {
                 until,
                 times: stay.times,
                 used: 0,
+                outbreak: None,
                 stay: stay.clone(),
             }),
         }

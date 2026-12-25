@@ -1097,7 +1097,7 @@ mod tests {
         assert_has(979, 12, &mistrust);
         let panic = deeds(52, 12);
         assert!(panic.contains("UsesSkill, Deed { what: Interrupt { only_spells: false }"));
-        let on_all = "again_if: None }), to: FoesAround { range: 252.0, with_target: true";
+        let on_all = "spreads: false }), to: FoesAround { range: 252.0, with_target: true";
         assert!(panic.contains(on_all), "{panic}");
     }
 
