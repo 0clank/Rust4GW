@@ -60,8 +60,8 @@ fn the_player_goes_around_a_foe_without_getting_slower() {
 
 #[test]
 fn a_ring_of_foes_holds_the_player_and_a_gap_lets_it_out() {
-    let ends = |foes: u8| {
-        let ring = (0..foes).map(|number| {
+    let ends = |foes: std::ops::Range<u8>| {
+        let ring = foes.map(|number| {
             let angle = f32::from(number) * std::f32::consts::TAU / 8.0;
             let place = at(0.0, 0.0).towards(angle, 150.0);
             post(place.x, place.y)
@@ -71,10 +71,13 @@ fn a_ring_of_foes_holds_the_player_and_a_gap_lets_it_out() {
         sim.world(player).distance_to(at(0.0, 0.0))
     };
     // Eight stand 115 apart, so nobody fits through
-    let held = ends(8);
+    let held = ends(0..8);
     assert!(held < 150.0, "{held}");
     // Without two of them there is a way out, 300 wide and not on the side of the goal
-    let out = ends(6);
+    let out = ends(0..6);
+    assert!(out > 900.0, "{out}");
+    // Neither side of the one in front leads out, but the way along all of them does
+    let out = ends(5..12);
     assert!(out > 900.0, "{out}");
 }
 

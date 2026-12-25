@@ -57,6 +57,8 @@ fn chests() -> Scenario {
             .chest(at(-7_000., 9_000.), CHEST, [Stuff::gold(200)])
     })
     .carries(Stuff::lockpicks(10))
+    // Three foes who reach the player stand around it
+    .knows(SimSkill::new(HEART_OF_SHADOW, Effect::Nothing).jumps())
 }
 
 #[test]
@@ -80,15 +82,13 @@ fn pongmei_opens_the_chests_on_the_way() {
 #[test]
 fn pongmei_gets_free_with_heart_of_shadow_and_goes_on() {
     // Something holds the player, and somebody stands behind it
-    let blocked = chests()
-        .knows(SimSkill::new(HEART_OF_SHADOW, Effect::Nothing).jumps())
-        .at(ms(60_000), |world| {
-            let me = world.player().unwrap();
-            let (cos, sin) = me.rotation;
-            let (x, y) = (me.position.x - 400. * cos, me.position.y - 400. * sin);
-            world.add_foe(Foe::at(x, y).notices(-1.));
-            world.block_player();
-        });
+    let blocked = chests().at(ms(60_000), |world| {
+        let me = world.player().unwrap();
+        let (cos, sin) = me.rotation;
+        let (x, y) = (me.position.x - 400. * cos, me.position.y - 400. * sin);
+        world.add_foe(Foe::at(x, y).notices(-1.));
+        world.block_player();
+    });
     let sim = play_farm(PONGMEI, blocked);
     assert_eq!(sim.world(|world| world.gold().carried), 300);
     // Each spell counts as standing still too, but undisturbed that takes far longer

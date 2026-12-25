@@ -23,14 +23,25 @@ const LOOKS_EVERY: Duration = ms(100);
 const LOOKS: f32 = 220.0;
 /// So long after it last touched somebody, it is past.
 const PAST: Duration = ms(500);
+/// Steps after which it can have been around once.
+const ROUND: f32 = 4.0;
 
 /// The bodies near somebody who walks, and how it gets past them.
 #[derive(Default)]
 pub(crate) struct Around {
-    /// With their places in the list of units, which can be others by now.
-    near: Vec<(usize, AgentId)>,
+    near: Vec<Near>,
     looked_at: Option<Duration>,
     detour: Option<Detour>,
+    /// Where it was when the others turned out to stand all around it, and the middle of them. It stays there until one of them
+    /// moves, or until it got out in another way.
+    held: Option<(Position, Position)>,
+}
+
+struct Near {
+    /// The place in the list of units, which can be another one's by now.
+    place: usize,
+    id: AgentId,
+    seen_at: Position,
 }
 
 #[derive(Clone, Copy)]
@@ -39,6 +50,11 @@ struct Detour {
     /// The other side was tried already.
     has_turned: bool,
     until: Duration,
+    /// Where it met them, and how far it went along them since.
+    began: Position,
+    way: f32,
+    /// Where it wants to.
+    goal: Position,
 }
 
 /// Friends walk through each other, and whoever could fight each other does not. In the recordings the player and the heroes also had
@@ -61,6 +77,23 @@ fn leads_into(from: Position, next: Position, body: Position) -> bool {
     away < TOUCHING && away + ROUNDING < from.distance_to(body)
 }
 
+/// A step around a body, with the same distance to it.
+fn step_around(from: Position, body: Position, step: f32, is_left: bool) -> Position {
+    let away = from.distance_to(body);
+    let angle = (from.y - body.y).atan2(from.x - body.x);
+    let turn = step / away.max(1.0);
+    let turn = if is_left { turn } else { -turn };
+    body.towards(angle + turn, away.max(TOUCHING.min(away + ROUNDING)))
+}
+
+fn middle_of(bodies: &[Position]) -> Position {
+    let count = bodies.len().max(1) as f32;
+    let (x, y) = bodies
+        .iter()
+        .fold((0.0, 0.0), |(x, y), it| (x + it.x, y + it.y));
+    Position::new(x / count, y / count)
+}
+
 impl World {
     /// Where a step ends if there are bodies in the way: beside them, on the side that is nearer to the goal, or on the other one.
     /// `None` if there is no way past them. `is_ground` tells whether somebody can stand at a point.
@@ -75,17 +108,34 @@ impl World {
         let now = self.now;
         let from = self.units[index].agent.position;
         if self.units[index].around.near.is_empty() {
-            self.units[index].around.detour = None;
+            let around = &mut self.units[index].around;
+            (around.detour, around.held) = (None, None);
             return Some(next);
         }
         let bodies: Vec<Position> = self.bodies_near(index).collect();
-        let Some(body) = bodies.iter().find(|body| leads_into(from, next, **body)) else {
-            let detour = &mut self.units[index].around.detour;
-            *detour = detour.filter(|it| it.until > now);
+        let step = from.distance_to(next);
+        let detour = self.units[index].around.detour.filter(|it| {
+            // The way around for another goal can be the long one for this one
+            it.until > now && it.goal.distance_to(goal) < 2.0 * TOUCHING
+        });
+        // Along the others until it is nearer to the goal than where it met them, or it would walk back into a pocket between them
+        let is_nearer = |it: Detour| from.distance_to(goal) < it.began.distance_to(goal);
+        // Beside those who stand on the goal there is nothing to look for
+        let is_there = from.distance_to(goal) < 2.0 * TOUCHING
+            && bodies.iter().any(|body| goal.distance_to(*body) < TOUCHING);
+        let goes_on = !is_there && detour.is_some_and(|it| it.way > 0.0 && !is_nearer(it));
+        let in_front = bodies.iter().find(|body| leads_into(from, next, **body));
+        let beside = || {
+            bodies
+                .iter()
+                .find(|body| from.distance_to(**body) < TOUCHING + step)
+        };
+        let Some(body) = in_front.or_else(|| goes_on.then(beside).flatten()) else {
+            // Whom it meets next, it meets anew
+            self.units[index].around.detour = detour.map(|it| Detour { way: 0.0, ..it });
             return Some(next);
         };
         let away = from.distance_to(*body);
-        let step = from.distance_to(next);
         let direction = |to: Position| (to.y - body.y).atan2(to.x - body.x);
         let own = direction(from);
         let turn = (direction(goal) - own + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
@@ -95,29 +145,55 @@ impl World {
         if beside < 1.0 || beside < TOUCHING && turn.abs() * away <= step {
             return None;
         }
-        let detour = self.units[index].around.detour;
-        let mut detour = detour.filter(|it| it.until > now).unwrap_or(Detour {
+        let mut detour = detour.unwrap_or(Detour {
             is_left: turn > 0.0,
             has_turned: false,
             until: now + PAST,
+            began: from,
+            way: 0.0,
+            goal,
         });
+        if detour.way == 0.0 {
+            detour.began = from;
+        }
+        let middle = middle_of(&bodies);
+        let is_held = |(at, by): (Position, Position)| {
+            from.distance_to(at) < 2.0 * TOUCHING && by.distance_to(middle) < 1.0
+        };
+        if self.units[index].around.held.is_some_and(is_held) {
+            return None;
+        }
+        // Back where it began: they stand all around it
+        if detour.way > ROUND * step && from.distance_to(detour.began) < ROUND / 2.0 * step {
+            let around = &mut self.units[index].around;
+            (around.detour, around.held) = (None, Some((from, middle)));
+            return None;
+        }
+        // Whoever wants to a place that somebody stands on does not run around the others too
+        let is_taken = goal.distance_to(*body) < TOUCHING;
+        let touched = bodies
+            .iter()
+            .filter(|it| *it != body && !is_taken && from.distance_to(**it) < TOUCHING + step);
+        let touched: Vec<_> = std::iter::once(body).chain(touched).collect();
         loop {
-            let angle = step / away.max(1.0);
-            let angle = if detour.is_left { angle } else { -angle };
-            let beside = body.towards(own + angle, away.max(TOUCHING.min(away + ROUNDING)));
-            let mut others = bodies.iter().filter(|other| *other != body);
-            if !others.any(|other| leads_into(from, beside, *other)) && is_ground(self, beside) {
+            let free = touched.iter().find_map(|body| {
+                let beside = step_around(from, **body, step, detour.is_left);
+                let is_free = !bodies.iter().any(|it| leads_into(from, beside, *it));
+                (is_free && is_ground(self, beside)).then_some(beside)
+            });
+            if let Some(beside) = free {
                 detour.until = now + PAST;
+                detour.way += step;
                 self.units[index].around.detour = Some(detour);
                 return Some(beside);
             }
-            // Whoever wants to a place that somebody stands on does not run to and fro in front of it
-            if detour.has_turned || goal.distance_to(*body) < TOUCHING {
+            if detour.has_turned || is_taken {
                 self.units[index].around.detour = Some(detour);
                 return None;
             }
             detour.has_turned = true;
             detour.is_left = !detour.is_left;
+            (detour.began, detour.way) = (from, 0.0);
         }
     }
 
@@ -135,7 +211,7 @@ impl World {
             return;
         }
         let mut near = std::mem::take(&mut self.units[index].around.near);
-        near.clear();
+        let before: Vec<_> = near.drain(..).map(|it| (it.id, it.seen_at)).collect();
         let walker = &self.units[index];
         let at = walker.agent.position;
         for (place, unit) in self.units.iter().enumerate() {
@@ -144,17 +220,30 @@ impl World {
                 && (other.y - at.y).abs() < LOOKS
                 && blocks(walker, unit, self.map.instance)
             {
-                near.push((place, unit.id()));
+                near.push(Near {
+                    place,
+                    id: unit.id(),
+                    seen_at: other,
+                });
             }
         }
+        // Along somebody who moves it would go wherever that one goes
+        let has_moved = near.iter().any(|it| {
+            let is_close = it.seen_at.distance_to(at) < 2.0 * TOUCHING;
+            let last = before.iter().find(|(id, _)| *id == it.id);
+            is_close && last.is_some_and(|(_, place)| place.distance_to(it.seen_at) > 1.0)
+        });
         let around = &mut self.units[index].around;
+        if let Some(detour) = around.detour.as_mut().filter(|_| has_moved) {
+            detour.way = 0.0;
+        }
         around.near = near;
         around.looked_at = Some(now);
     }
 
     fn bodies_near(&self, index: usize) -> impl Iterator<Item = Position> {
         let near = self.units[index].around.near.iter();
-        near.filter_map(|(place, id)| {
+        near.filter_map(|Near { place, id, .. }| {
             let unit = self.units.get(*place).filter(|unit| unit.id() == *id);
             let unit = unit.or_else(|| self.find(*id).map(|place| &self.units[place]))?;
             unit.is_up().then_some(unit.agent.position)
