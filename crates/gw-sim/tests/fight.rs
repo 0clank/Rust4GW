@@ -2192,3 +2192,152 @@ fn arrows_fly_further_from_above_but_what_wands_shoot_does_not() {
     assert!(!walks(0.0, 900.0, bow));
     assert!(walks(-400.0, 900.0, bow));
 }
+
+/// With these on, each from a skill of its own.
+fn with(fighter: Fighter, all: impl IntoIterator<Item = Gives>) -> Fighter {
+    let numbered = all.into_iter().zip(50..);
+    numbered.fold(fighter, |fighter, (gives, skill)| {
+        fighter.always(SkillId(skill), Stay::new(LONG).gives(gives))
+    })
+}
+
+// https://wiki.guildwars.com/wiki/Effect_stacking
+#[test]
+fn percent_of_several_skills_multiply_but_the_same_skill_counts_once() {
+    let hit = |all: Vec<Gives>| hit_on(with(Fighter::new(20).armor(60), all), fire(100));
+    let half = Gives::LessDamage(50);
+    assert_eq!(hit(vec![half, half]), [25.0]);
+    assert_eq!(hit(vec![half, Gives::MoreDamage(40)]), [70.0]);
+    let same = |fighter: Fighter| fighter.always(SkillId(50), Stay::new(LONG).gives(half));
+    assert_eq!(
+        hit_on(same(same(Fighter::new(20).armor(60))), fire(100)),
+        [50.0]
+    );
+}
+
+/// 60 and the most of 25 from skills. The special 40 come on top of that: 65 more than 60 leave 32 of 100.
+#[test]
+fn special_armor_does_not_count_for_the_limit() {
+    let more = [Gives::Armor(40), Gives::Armor(25), Gives::SpecialArmor(40)];
+    let hit = |all: &[Gives]| {
+        let fighter = Fighter::new(20).armor(60);
+        hit_on(with(fighter, all.iter().copied()), fire(100))
+    };
+    // One skill alone can go beyond the limit
+    assert_eq!(hit(&more[..2]), [50.0]);
+    assert_eq!(hit(&more[1..]), [32.0]);
+}
+
+/// How long an attack of 2 s takes.
+fn time_of_attack(all: &[Gives]) -> u64 {
+    let fighter = Fighter::new(20).weapon((40, 40), DamageKind::Physical, ms(2_000));
+    let hits = hit_times(with(fighter, all.iter().copied()), 144.0, 100.0, 9);
+    hits[1] - hits[0]
+}
+
+// https://wiki.guildwars.com/wiki/Attack_speed
+#[test]
+fn attacks_get_at_most_a_third_faster_and_a_half_slower_by_several_skills() {
+    let is = |all: &[Gives], wanted| assert_near(&[time_of_attack(all)], &[wanted]);
+    is(&[Gives::FasterAttack(25)], 1_500);
+    is(&[Gives::FasterAttack(25), Gives::FasterAttack(25)], 1_340);
+    is(&[Gives::FasterAttack(33), Gives::SlowerAttack(50)], 2_010);
+    is(&[Gives::SlowerAttack(30), Gives::SlowerAttack(30)], 3_000);
+}
+
+/// Each lets half of the attacks through, so a quarter of 400 are left.
+// https://wiki.guildwars.com/wiki/Miss
+#[test]
+fn chances_to_miss_come_one_after_the_other() {
+    let fighter = Fighter::new(20).weapon((1, 1), DamageKind::Physical, ms(1_000));
+    let fighter = with(fighter, [Gives::Miss(50), Gives::Miss(50)]);
+    let hits = hit_times(fighter, 144.0, 100.0, 400).len();
+    assert!((70..=130).contains(&hits), "{hits}");
+}
+
+/// Part of the usual way that the player walks in 4 s.
+fn walks(all: &[Gives]) -> f32 {
+    let way = |all: &[Gives]| {
+        let fighter = with(Fighter::new(20), all.iter().copied());
+        let sim = Scenario::new(field())
+            .player(Character::new().fighter(fighter))
+            .start();
+        let session = Session::new(&sim, Control::new(), 1, |_| {});
+        session
+            .send(Command::Move(Position::new(3_000.0, 0.0)))
+            .unwrap();
+        wait(&sim, 4_000);
+        sim.world(|world| world.player().unwrap().position.x)
+    };
+    way(all) / way(&[])
+}
+
+/// The example of the wiki: Flail and "Fall Back!" are 89.1%.
+// https://wiki.guildwars.com/wiki/Effect_stacking and https://wiki.guildwars.com/wiki/Speed_boost
+#[test]
+fn faster_and_slower_multiply_and_several_skills_give_at_most_34_percent() {
+    let is = |all: &[Gives], wanted: f32| {
+        let found = walks(all);
+        assert!((found - wanted).abs() < 0.02, "{found} instead of {wanted}");
+    };
+    is(&[Gives::FasterMove(33), Gives::SlowerMove(33)], 0.891);
+    is(&[Gives::FasterMove(33), Gives::FasterMove(25)], 1.34);
+    is(&[Gives::FasterMove(50)], 1.5);
+    is(&[Gives::SlowerMove(50), Gives::SlowerMove(50)], 0.25);
+}
+
+/// When a spell of 2 s is finished.
+// https://wiki.guildwars.com/wiki/Activation_time
+#[test]
+fn several_skills_make_casting_at_most_a_quarter_faster() {
+    let takes = |all: &[Gives]| {
+        let spell = spell(1, fire(10)).activation(ms(2_000));
+        let caster = mage([spell]).fighter(with(unarmed(), all.iter().copied()));
+        let map = field().foe(target(unarmed().armor(60)));
+        let sim = Scenario::new(map).player(caster).start();
+        use_skill(&sim, 1);
+        wait(&sim, 4_000);
+        let log = sim.log();
+        let at = |is: fn(&Happened) -> bool| log.iter().find(|it| is(&it.what)).unwrap().at;
+        let begun = at(|it| matches!(it, Happened::SkillBegun { .. }));
+        let used = at(|it| matches!(it, Happened::SkillUsed { .. }));
+        (used - begun).as_millis() as u64
+    };
+    let faster = |percent| Gives::FasterCast(Which::Spells, percent);
+    let usual = takes(&[]);
+    assert_near(&[takes(&[faster(20), faster(20)])], &[usual - 500]);
+    assert_near(&[takes(&[faster(40)])], &[usual - 800]);
+}
+
+/// Each takes 4 arrows of energy of the 4 that there are. Without energy only the oldest one can stay.
+// https://wiki.guildwars.com/wiki/Upkeep
+#[test]
+fn without_energy_the_newest_enchantments_end_first() {
+    let keeps = |id| {
+        let stay = Stay::new(LONG)
+            .upkeep(4)
+            .gives(Gives::Health(100 * id as i32));
+        let does = Deed::new(Does::Leaves(stay), To::Own);
+        SimSkill::new(id, Effect::Nothing).activation(ms(50)).does(
+            SkillKind::Enchantment,
+            Aim::Own,
+            [does],
+        )
+    };
+    let character = mage([keeps(1), keeps(2), keeps(3)]).energy(30);
+    let sim = Scenario::new(field().foe(target(unarmed())))
+        .player(
+            character
+                .health(500)
+                .fighter(unarmed().energy(10).energy_pips(4.0)),
+        )
+        .start();
+    let health = || sim.world(|world| world.player().unwrap().max_health);
+    for slot in 1..=3 {
+        use_skill(&sim, slot);
+        wait(&sim, 1_000);
+    }
+    assert_eq!(health(), 1_100);
+    wait(&sim, 20_000);
+    assert_eq!(health(), 600);
+}

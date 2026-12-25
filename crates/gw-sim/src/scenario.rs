@@ -11,7 +11,7 @@ use gw_core::{
     ModelId, Position, Profession, Skill, SkillId, Square, Strike, TitleId, WorldRectangle, range,
 };
 
-use crate::fight::{Aim, Deed, Does, Fighter, SkillKind, While};
+use crate::fight::{Aim, Deed, Does, Fighter, Gives, SkillKind, While};
 use crate::sides::Side;
 use crate::unit::WALKING_SPEED;
 use crate::world::world_map::{Deeds, plain};
@@ -904,6 +904,22 @@ impl SimSkill {
     /// Any hit of an attack interrupts it.
     pub fn is_easy_to_interrupt(mut self) -> Self {
         self.is_easy_to_interrupt = true;
+        self
+    }
+
+    /// What it gives of armor counts as [`Gives::SpecialArmor`].
+    pub fn with_special_armor(mut self) -> Self {
+        let change = |gives: &mut Gives| {
+            if let Gives::Armor(points) = *gives {
+                *gives = Gives::SpecialArmor(points);
+            }
+        };
+        for deed in &mut self.deeds {
+            if let Does::Leaves(stay) = &mut deed.what {
+                stay.gives.iter_mut().for_each(change);
+                stay.gives_while.iter_mut().for_each(|(_, it)| change(it));
+            }
+        }
         self
     }
 

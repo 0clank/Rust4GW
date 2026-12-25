@@ -24,6 +24,14 @@ pub const UNTIL_REMOVED: Duration = Duration::from_secs(600);
 /// Of the damage of the target. https://wiki.guildwars.com/wiki/Energy_Surge
 const PART_FOR_OTHERS: f32 = 0.75;
 
+/// Their armor counts by itself. That of Shadowy Burden, Barbed Arrows and Healing Signet is read elsewhere.
+// https://wiki.guildwars.com/wiki/Armor_calculation
+const SPECIAL_ARMOR: [&str; 3] = [
+    "\"I Am Unstoppable!\"",
+    "Illusionary Weaponry",
+    "Mantra of Signets",
+];
+
 /// Skills without a weapon that are projectiles and need a clear line of sight. https://wiki.guildwars.com/wiki/Projectile_spell
 const EASY_TO_INTERRUPT: [&str; 3] = [
     "easily interrupted",
@@ -236,6 +244,9 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
     let mut texts = skill.does.iter().filter_map(|it| it.text.as_deref());
     if texts.any(|text| EASY_TO_INTERRUPT.contains(&text)) {
         skill_of_game = skill_of_game.is_easy_to_interrupt();
+    }
+    if SPECIAL_ARMOR.contains(&skill.name.as_str()) {
+        skill_of_game = skill_of_game.with_special_armor();
     }
     let skill = skill_of_game.flight(weapons::flight(skill));
     Some(Read { skill, missing })
