@@ -165,8 +165,9 @@ fn a_foe_uses_its_skill_on_the_party_only_with_enough_energy() {
     assert_eq!(damage_with(5), (0, true));
 }
 
-/// In recordings, foes with both ready used the one without a recharge 0.4 times for each time that they used the other one: 0.4 of
-/// 1.4 is 29%. Two that both have a recharge come equally often.
+/// In recordings, foes thought of a spell without a recharge in 22% of the cases after a skill, and of the others in 60%. With both
+/// in mind they used it 0.4 times for each time that they used the other one: 0.22 * (0.4 + 0.6 * 0.29) / (1 - 0.78 * 0.4) is 18%.
+/// Two that both have a recharge come equally often.
 #[test]
 fn foes_keep_skills_without_a_recharge_for_when_nothing_else_is_ready() {
     let part_of_first = |recharge| {
@@ -184,13 +185,14 @@ fn foes_keep_skills_without_a_recharge_for_when_nothing_else_is_ready() {
         first_ones.count() as f32 / 400.0
     };
     let without = part_of_first(Duration::ZERO);
-    assert!((0.26..0.39).contains(&without), "{without}");
+    assert!((0.12..0.24).contains(&without), "{without}");
     let with = part_of_first(ms(8_000));
     assert!((0.43..0.57).contains(&with), "{with}");
 }
 
-/// In recordings, foes with a skill that is always ready used one in 64% of all cases right after a skill, and in 35% after an
-/// attack. One second for the skill, three quarters after it, and one for each attack: a skill every 1.75 + 0.36 / 0.35 = 2.78 s.
+/// In recordings, foes thought of a spell that is always ready in 22% of all cases right after a skill, and in 25% in each attack, at
+/// any time of it. One second for the skill and three quarters after it leave 0.55 s of the first attack: 0.22 + 0.78 * 0.25 * 0.55
+/// is 33%.
 #[test]
 fn foes_attack_between_their_skills_but_not_always() {
     let foe = Foe::at(900.0, 0.0)
@@ -218,11 +220,11 @@ fn foes_attack_between_their_skills_but_not_always() {
     let between = uses.windows(2).map(|two| two[1] - two[0]);
     let at_once = between.filter(|time| *time < ms(2_300)).count() as f32;
     let part = at_once / uses.len() as f32;
-    assert!((0.43..0.57).contains(&part), "{part}");
-    // After an attack it is 1 of 4, so 4 attacks follow on half of the skills
+    assert!((0.26..0.40).contains(&part), "{part}");
+    // An attack is the last one in 1 of 4 cases, so 4 attacks follow on 78% of the skills
     let is_attack = |it: &&Entry| matches!(it.what, Happened::Attacks { .. });
     let attacks = log.iter().filter(is_attack).count() as f32 / uses.len() as f32;
-    assert!((1.6..2.4).contains(&attacks), "{attacks}");
+    assert!((2.6..3.6).contains(&attacks), "{attacks}");
 }
 
 #[test]
@@ -260,7 +262,7 @@ fn an_interrupted_spell_does_nothing_and_has_to_recharge() {
 }
 
 /// Heroes have no reaction time and may interrupt the same skill: https://wiki.guildwars.com/wiki/Hero_behavior
-/// As in recordings: one in e has not noticed after 0.6 s.
+/// As in recordings: each time is as likely as the others, up to 1.2 times what the skill takes.
 #[test]
 fn heroes_notice_a_skill_after_a_moment_and_sometimes_too_late() {
     let part_stopped = |takes| {
@@ -283,11 +285,12 @@ fn heroes_notice_a_skill_after_a_moment_and_sometimes_too_late() {
         });
         stopped.count() as f32 / 300.0
     };
-    // It has 0.75 s to notice, and 1 - e^(-0.75 / 0.6) is 0.71
+    // It has 0.75 of 1.2 s to notice
     let short = part_stopped(1_000);
-    assert!((0.60..0.80).contains(&short), "{short}");
+    assert!((0.53..0.72).contains(&short), "{short}");
     let long = part_stopped(4_000);
-    assert!(long > 0.97, "{long}");
+    // 3.75 of 4.8 s
+    assert!((0.69..0.87).contains(&long), "{long}");
 }
 
 /// "Their interrupts are never late": https://wiki.guildwars.com/wiki/Hero_behavior
@@ -344,6 +347,8 @@ fn a_spirit_attacks_a_foe_that_fights_until_its_time_is_over() {
         .fighter(fighter);
     let sim = Scenario::new(field().foe(foe))
         .player(mage([ritual(1, spirit)]))
+        // The spirit finds the foe soon
+        .seed(3)
         .start();
     wait(&sim, 500);
     use_skill(&sim, 1);
@@ -365,7 +370,7 @@ fn what_a_spirit_shoots_is_lost_when_the_foe_dies_first() {
     let sim = Scenario::new(map)
         .player(mage([ritual(1, spirit)]))
         // The spirit begins with the nearer one
-        .seed(10)
+        .seed(2)
         .start();
     wait(&sim, 500);
     use_skill(&sim, 1);
@@ -421,6 +426,57 @@ fn spirits_protect_the_party_and_pay_for_it_with_their_health() {
     };
     assert_eq!(strikes(limit, 48), (50.0, Some(152.0)));
     assert_eq!(strikes(Guard::Less(15), 15), (85.0, Some(185.0)));
+}
+
+/// https://wiki.guildwars.com/wiki/Shelter: the two work in the order in which they were made. Of 100 points 10% of 500 are left and
+/// then 15 less, or 85 and then 50.
+#[test]
+fn the_spirit_that_was_made_first_protects_first() {
+    let hit_with = |slots: [u8; 2]| {
+        let limit = Guard::Limit {
+            percent: 10,
+            costs: 1,
+        };
+        let spirits = [limit, Guard::Less(15)].map(|guard| Spirit::new(10, LONG).guards(guard));
+        let [limits, lessens] = spirits;
+        let slow = spell(3, fire(100)).activation(ms(6_000)).recharge(LONG);
+        let foe = Foe::at(900.0, 0.0).reach(1_000.0);
+        let sim = Scenario::new(field().foe(foe.fighter(unarmed().energy(50)).skill(slow)))
+            .player(mage([ritual(1, limits), ritual(2, lessens)]))
+            .start();
+        for slot in slots {
+            use_skill(&sim, slot);
+            wait(&sim, 1_500);
+        }
+        wait(&sim, 20_000);
+        hurt(&sim, Who::Party).into_iter().fold(0.0, f32::max)
+    };
+    assert_eq!(hit_with([1, 2]), 35.0);
+    assert_eq!(hit_with([2, 1]), 50.0);
+}
+
+/// https://wiki.guildwars.com/wiki/Displacement: it takes 2 to 3 s until it blocks.
+#[test]
+fn a_new_spirit_does_not_block_at_once() {
+    let block = Guard::Block {
+        percent: 100,
+        costs: 0,
+    };
+    let weapon = Fighter::new(20).weapon((50, 50), DamageKind::Physical, ms(500));
+    let foe = Foe::at(100.0, 0.0).fighter(weapon);
+    let sim = Scenario::new(field().foe(foe))
+        .player(mage([ritual(1, Spirit::new(10, LONG).guards(block))]).health(10_000))
+        .start();
+    use_skill(&sim, 1);
+    wait(&sim, 10_000);
+    let log = sim.log().into_iter();
+    let hits = log.filter_map(|it| match it.what {
+        Happened::Hurt { who, points, .. } if who == Who::Party && points > 0.0 => Some(it.at),
+        _ => None,
+    });
+    let last = hits.max().unwrap();
+    // It was made after 0.55 s
+    assert!((ms(2_300)..ms(3_600)).contains(&last), "{last:?}");
 }
 
 #[test]
@@ -2430,4 +2486,25 @@ fn without_energy_the_newest_enchantments_end_first() {
     assert_eq!(health(), 1_100);
     wait(&sim, 20_000);
     assert_eq!(health(), 600);
+}
+
+/// In recordings about half of those 400 from the first foe of a group began in the same moment, and nearly all within some seconds.
+#[test]
+fn foes_come_to_help_one_after_the_other() {
+    let moved_after = |time, seed| {
+        let foe = |x| {
+            let foe = Foe::at(x, 0.0).notices(950.0).reach(300.0);
+            foe.fighter(unarmed())
+        };
+        let sim = Scenario::new(field().foe(foe(900.0)).foe(foe(1_300.0)))
+            .player(mage([]).health(100_000))
+            .seed(seed)
+            .start();
+        wait(&sim, time);
+        sim.world(|world| world.foes()[1].position.x < 1_299.0)
+    };
+    let part = |time| (0..200).filter(|&seed| moved_after(time, seed)).count() as f32 / 200.0;
+    let at_once = part(400);
+    assert!((0.45..0.75).contains(&at_once), "{at_once}");
+    assert!(part(15_000) > 0.97);
 }

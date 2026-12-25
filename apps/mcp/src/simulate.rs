@@ -97,6 +97,11 @@ const WELL_KNOWN: u32 = 10;
 const PASSIVE_UP_TO: u8 = 2;
 /// Longer than any fight. A morale boost ends it.
 const NEVER: Duration = Duration::from_secs(1_000_000);
+/// So far foes walk back and forth that nobody has watched for long. https://wiki.guildwars.com/wiki/Foe says that they wander, and has
+/// no number. In recordings of four maps they were 600 to 1,000 away from where they were first seen after 20 to 60 s.
+const WANDERS: f32 = 800.0;
+/// Directions that are tried for that.
+const WAYS: u32 = 8;
 /// The usual speed of foes on patrol in the database.
 const PATROL_SPEED: f32 = 130.0;
 /// Rank of a title, such as Sunspear. Unknown, so it is the one with which recorded hits of Vampirism fit.
@@ -105,9 +110,10 @@ const RANK_OF_TITLE: u32 = 5;
 /// Attunement and Vapor Blade again after about 0.67 of the time that the wiki says.
 const ATTACKS_FASTER_IN_HARD_MODE: u32 = 50;
 const RECHARGES_IN_HARD_MODE: f32 = 0.67;
-/// Skills of 2 seconds or more take less time in hard mode: https://wiki.guildwars.com/wiki/Hard_mode. How much less is from
-/// https://guildwars.fandom.com/wiki/Hard_mode, 33 to 50% faster. About 540 recorded spells of 2 seconds took the full time.
-const LONG_CASTS_IN_HARD_MODE: f32 = 0.67;
+/// Skills of 2 seconds or more take less time in hard mode by https://wiki.guildwars.com/wiki/Hard_mode, 33 to 50% less by
+/// https://guildwars.fandom.com/wiki/Hard_mode. But foes took the full time for all of about 540 recorded ones, as Kindle Arrows,
+/// Deathly Swarm, Spirit Rift and Blood Drinker, so this has no effect.
+const LONG_CASTS_IN_HARD_MODE: f32 = 1.0;
 const LONG_CAST: Duration = Duration::from_secs(2);
 /// Bosses need half the time to cast: https://wiki-en.guildwars.com/wiki/Boss. Six of twelve recorded ones did, those of Jaya
 /// Bluffs, Haiju Lagoon and Zen Daijun. Those of Sunqua Vale, Kinya Province and Panjiang Peninsula did not, and nobody knows why.
@@ -832,6 +838,14 @@ impl<'a> Loader<'a> {
         let models: BTreeSet<u32> = spawns.map(|spawn| spawn.model).collect();
         let camps = self.camps(id, &models)?;
         for group in groups {
+            let hides = group.foes.iter().any(|it| it.appeared && !it.walking);
+            let way = match group.foes.first() {
+                Some(first) if group.way.len() < 2 && !hides => {
+                    let at = Position::new(first.x as f32, first.y as f32);
+                    wanders(&ground, at, first.plane, group.number)
+                }
+                _ => group.way.clone(),
+            };
             for spawn in &group.foes {
                 let at = Position::new(spawn.x as f32, spawn.y as f32);
                 let foe = self.foe(id, spawn.model, spawn.level, at)?;
@@ -844,7 +858,7 @@ impl<'a> Loader<'a> {
                     Some(camp) => foe.camp(camp.number, camp.fights.iter().copied()),
                     None => foe,
                 };
-                foes.push(foe.patrols(PATROL_SPEED, patrol(&group.way, at)));
+                foes.push(foe.patrols(PATROL_SPEED, patrol(&way, at)));
             }
         }
         Ok(Place {
@@ -1295,9 +1309,22 @@ impl<'a> Loader<'a> {
         let attacks = 100 * attacks / (100 - attacks);
         // https://wiki.guildwars.com/wiki/Infusion: heroes always are. For the player it is taken for granted, because recordings do
         // not have it
-        let fighter = Fighter::new(20)
+        let armor = armor_of_character(profession) + weapons::shield(&build.worn, &build.ranks);
+        let kinds = [
+            DamageKind::Physical,
+            DamageKind::Cold,
+            DamageKind::Earth,
+            DamageKind::Fire,
+            DamageKind::Lightning,
+        ];
+        let kinds = kinds.map(|kind| (kind, more_against(profession, kind)));
+        let more = kinds.into_iter().filter(|(_, more)| *more > 0);
+        let fighter = more.fold(Fighter::new(20), |fighter, (kind, more)| {
+            fighter.armor_against(kind, armor + more)
+        });
+        let fighter = fighter
             .infused(5)
-            .armor(armor_of_character(profession) + weapons::shield(&build.worn, &build.ranks))
+            .armor(armor)
             .avoids_criticals(most("immune").clamp(0, 100) as u32)
             .lent_armor(sum("armor"))
             .stored_energy(3 * rank(bonuses::ENERGY_STORAGE))
@@ -1372,6 +1399,21 @@ fn most_frequent(counts: &Counts) -> Option<f32> {
     value.parse().ok()
 }
 
+/// A way for a group that nobody has seen walking: to a point that it can walk to in a straight line, the furthest of some.
+fn wanders(ground: &Ground, at: Position, plane: u32, number: u32) -> Vec<(i32, i32)> {
+    let ends = (0..WAYS).map(|it| {
+        // Groups with other numbers begin with other directions
+        let angle = number as f32 * 2.4 + it as f32 / WAYS as f32 * std::f32::consts::TAU;
+        ground.before_wall(at, plane, at.towards(angle, WANDERS))
+    });
+    let furthest = ends.reduce(|best, it| {
+        let is_further = it.distance_to(at) > best.distance_to(at) + 1.0;
+        if is_further { it } else { best }
+    });
+    let whole = |it: Position| (it.x.round() as i32, it.y.round() as i32);
+    std::iter::once(at).chain(furthest).map(whole).collect()
+}
+
 /// To the end of the way and back. The database has the way of only one foe, and the others walk beside it as they stood at first.
 fn patrol(way: &[(i32, i32)], at: Position) -> Vec<Position> {
     let Some(&(x, y)) = way.first() else {
@@ -1411,6 +1453,18 @@ fn armor_of_character(profession: Option<Profession>) -> i32 {
     }
 }
 
+/// What the armor of a profession has more against a kind of damage. https://wiki.guildwars.com/wiki/Armor_rating
+fn more_against(profession: Option<Profession>, kind: DamageKind) -> i32 {
+    match (profession, kind) {
+        (Some(Profession::Warrior), DamageKind::Physical) => 20,
+        (
+            Some(Profession::Ranger),
+            DamageKind::Cold | DamageKind::Earth | DamageKind::Fire | DamageKind::Lightning,
+        ) => 30,
+        _ => 0,
+    }
+}
+
 /// From this level on, more levels do not give more armor.
 const MOST_LEVELS_OF_ARMOR: u8 = 20;
 /// The best shield. All recorded fighters with one had it in hard mode, whatever they have in normal mode.
@@ -1437,14 +1491,7 @@ fn armor_of_foe(
         Some(Profession::Ranger | Profession::Assassin | Profession::Dervish) => 10,
         _ => 0,
     };
-    let more_against = |kind: DamageKind| match (profession, kind) {
-        (Some(Profession::Warrior), DamageKind::Physical) => 20,
-        (
-            Some(Profession::Ranger),
-            DamageKind::Cold | DamageKind::Earth | DamageKind::Fire | DamageKind::Lightning,
-        ) => 30,
-        _ => 0,
-    };
+    let more_against = |kind: DamageKind| more_against(profession, kind);
     let of_levels = |level: u8| 3 * i32::from(level.min(MOST_LEVELS_OF_ARMOR));
     let given = known
         .map(|known| &known.armor)
@@ -1504,6 +1551,23 @@ mod tests {
         let (_, heroes) = loader.party(None).unwrap();
         assert_eq!(heroes.len(), HEROES);
         assert!(loader.map(MapId(9_999)).is_err());
+    }
+
+    /// In a street of 200 by 2,000, a group in the middle can only go along it.
+    #[test]
+    fn foes_wander_where_no_wall_is_in_the_way() {
+        let ground = Ground::drawn(&["##########"]);
+        for number in 0..20 {
+            let way = wanders(&ground, Position::new(1_000.0, 100.0), 0, number);
+            let [(1_000, 100), (x, y)] = way[..] else {
+                panic!("{way:?}");
+            };
+            assert!(
+                (0..=2_000).contains(&x) && (0..=200).contains(&y),
+                "{way:?}"
+            );
+            assert!((x - 1_000).abs() >= 120, "{way:?}");
+        }
     }
 
     /// https://wiki.guildwars.com/wiki/Volfen_Blessing: the attacks of the wolf, and the totem that ends the form.

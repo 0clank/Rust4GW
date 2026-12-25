@@ -14,8 +14,8 @@ pub const BEAST_MASTERY: &str = "Beast Mastery";
 /// Without a critical hit, of an elder pet of level 20 with 12 ranks. The wiki has no numbers for other ranks and levels. The level
 /// counts by itself, as for everybody.
 const DAMAGE: (u32, u32) = (17, 29);
-/// The wiki has no number. This is that of most weapons.
-const HITS_EVERY: Duration = Duration::from_millis(1_750);
+/// https://wiki.guildwars.com/wiki/Attack_speed. Four kinds of animals take a little less.
+const HITS_EVERY: Duration = Duration::from_secs(2);
 /// Outside of PvP they deal 33% more damage and take 33% less.
 const STRONGER: u32 = 33;
 const FASTER: u32 = 25;

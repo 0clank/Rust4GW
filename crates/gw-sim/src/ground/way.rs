@@ -65,20 +65,36 @@ impl Ground {
     }
 
     fn is_straight(&self, from: Place, to: Place) -> bool {
-        let steps = (from.at.distance_to(to.at) / LOOK).ceil().max(1.0);
+        let last = self.straight_towards(from, to.at);
+        last.at == to.at && self.plane_of(last.piece) == self.plane_of(to.piece)
+    }
+
+    /// How far somebody gets in a straight line, before a wall or up to this point.
+    pub(crate) fn straight_towards(&self, from: Place, to: Position) -> Place {
+        let steps = (from.at.distance_to(to) / LOOK).ceil().max(1.0);
         let mut last = from;
         for step in 1..=steps as usize {
             let part = step as f32 / steps;
-            let at = Position::new(
-                from.at.x + (to.at.x - from.at.x) * part,
-                from.at.y + (to.at.y - from.at.y) * part,
-            );
+            let at = if step == steps as usize {
+                to
+            } else {
+                Position::new(
+                    from.at.x + (to.x - from.at.x) * part,
+                    from.at.y + (to.y - from.at.y) * part,
+                )
+            };
             match self.step(last.piece, last.at, at) {
                 Some(piece) => last = Place { at, piece },
-                None => return false,
+                None => break,
             }
         }
-        self.plane_of(last.piece) == self.plane_of(to.piece)
+        last
+    }
+
+    /// How far somebody gets from one point to another in a straight line, before a wall.
+    pub fn before_wall(&self, from: Position, plane: u32, to: Position) -> Position {
+        let start = self.nearest(from, Some(plane));
+        start.map_or(from, |start| self.straight_towards(start, to).at)
     }
 
     fn over_pieces(&self, from: Place, to: Place) -> Option<Vec<Place>> {

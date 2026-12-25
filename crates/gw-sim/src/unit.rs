@@ -124,11 +124,15 @@ pub(crate) struct Unit {
     pub side: Side,
     /// The camps that a foe has noticed.
     pub at_war: u32,
+    /// Whom a foe has heard of from others and will fight.
+    pub told: Vec<ToldOf>,
     /// Which skill of whom has hit it at a place that is damaged again and again, and when.
     pub area_hits: Vec<(SkillId, AgentId, Duration)>,
     pub flight: Option<Flight>,
     /// A hero that goes back to the player and does nothing else until it is there.
     pub comes_back: bool,
+    /// How much further it goes although its target is in range.
+    pub walks_on: Option<f32>,
     pub staying: Vec<Staying>,
     pub struck: Vec<Struck>,
     pub spirit: Option<SpiritState>,
@@ -168,7 +172,10 @@ pub(crate) struct SpiritState {
     pub master: AgentId,
     /// It came from this one.
     pub skill: SkillId,
+    pub made: Duration,
     pub until: Duration,
+    /// It died because it protected somebody.
+    pub wore_out: bool,
 }
 
 pub(crate) struct MinionState {
@@ -274,6 +281,13 @@ pub(crate) struct Copied {
     pub has_no_rank: bool,
 }
 
+/// A side that a foe begins to fight at this time.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct ToldOf {
+    pub side: Side,
+    pub at: Duration,
+}
+
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum Doing {
     Nothing,
@@ -294,6 +308,7 @@ pub(crate) enum Doing {
 pub(crate) struct Cast {
     pub slot: usize,
     pub target: AgentId,
+    pub begun_at: Duration,
     pub done_at: Duration,
 }
 
@@ -361,9 +376,11 @@ impl Unit {
             fighter: None,
             side: Side::PARTY,
             at_war: 0,
+            told: Vec::new(),
             area_hits: Vec::new(),
             flight: None,
             comes_back: false,
+            walks_on: None,
             staying: Vec::new(),
             struck: Vec::new(),
             spirit: None,

@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use gw_core::{Profession, range};
+use gw_core::{Profession, SkillId, range};
 
 use super::{THINK, World};
 use crate::fight::{
@@ -13,28 +13,39 @@ use crate::scenario::SimSkill;
 use crate::unit::{Doing, Role, Unit};
 
 /// Whom foes attack. Each of these adds to how much a target is worth, and one that is worth 1 more is chosen e times as often.
-/// Fitted with 1,948 targets that foes chose in recordings of eight maps. Fitted without a map, it told what foes did there better
-/// than any part of it alone, on each of the eight.
-const WORTH_OF_SPIRIT: f32 = -0.9;
+/// Fitted with 2,024 new targets of attacks and 2,925 of spells in recordings of eight maps, without telling it the map.
+const WORTH_OF_SPIRIT: f32 = -1.1;
 /// More of it for the spirits of foes: in recordings only 28 of their 211 targets were spirits, where 97 would fit foes.
 const WORTH_OF_SPIRIT_TO_SPIRITS: f32 = -1.7;
-const WORTH_OF_MINION: f32 = -1.2;
-const WORTH_OF_PLAYER: f32 = -1.4;
-const WORTH_OF_DISTANCE: f32 = -0.0069;
+/// More of them for spells that hurt everybody near the target. Of 840 recorded ones 24% were on spirits, where 17% would fit without.
+const WORTH_OF_SPIRIT_TO_AREAS: f32 = 0.8;
+const WORTH_OF_MINION_TO_AREAS: f32 = -0.7;
+const WORTH_OF_MINION: f32 = -0.35;
+const WORTH_OF_DISTANCE: f32 = -0.006;
+/// For each point of health it has now. https://wiki.guildwars.com/wiki/Foe: they choose the weakest by health and armor. With it the
+/// player, who has more health than heroes, needs no number of its own.
+const WORTH_OF_HEALTH: f32 = -0.0055;
 /// Without any health. With half of it, it is half as much.
-const WORTH_OF_WOUNDS: f32 = 4.5;
-/// For each point of armor more than [`USUAL_ARMOR`]. https://wiki.guildwars.com/wiki/Foe: they choose the weakest by health and armor.
-/// Everybody in the recorded parties had about the usual armor. This is by how much less they choose spirits, which have 100, than
-/// minions.
+const WORTH_OF_WOUNDS: f32 = 1.5;
+/// For each point of armor more than [`USUAL_ARMOR`]. Everybody in the recorded parties had about the usual armor. This is by how much
+/// less they choose spirits, which have 100, than minions.
 const WORTH_OF_ARMOR: f32 = -0.03;
 const USUAL_ARMOR: i32 = 60;
-/// Another foe has attacked the same target within [`SAME_FIGHT`].
-const WORTH_OF_COMPANY: f32 = 1.1;
+/// Another foe has attacked the same target within [`SAME_FIGHT`]. It counts more for attacks than for spells.
+const WORTH_OF_COMPANY: f32 = 2.2;
+const WORTH_OF_COMPANY_TO_SPELLS: f32 = 1.15;
 const SAME_FIGHT: Duration = Duration::from_secs(4);
-/// Chance that a foe looks for a target anew each 100 ms, also in the middle of an attack. It often finds the same again. With it 11.9%
-/// of the attacks on maps of five recordings are on another target than the one before while that one is alive, and 11.7% in the
-/// recordings, where 221 of 666 such changes ended an attack that had begun, half of them within 0.4 s.
-const LOOKS_AGAIN: f32 = 0.02;
+/// The one it attacks now, when it chooses a target for a spell or an attack skill. In recordings 25 to 70% of the skills after an
+/// attack were on somebody else.
+const WORTH_OF_LAST_TO_SPELLS: f32 = 0.8;
+const WORTH_OF_LAST_TO_ATTACK_SKILLS: f32 = 1.95;
+/// Each other one next to the target, for Spirit Rift. In 128 recorded casts it went where many stood, and no other spell did.
+const WORTH_OF_CROWD: f32 = 1.0;
+// https://wiki.guildwars.com/wiki/Spirit_Rift
+const SPIRIT_RIFT: SkillId = SkillId(910);
+/// Chance that a foe looks for a target anew each 100 ms, also in the middle of an attack. It often finds the same again. With it as
+/// many attacks after attacks are on another target than in the recordings, 10 to 18% on eight maps.
+const LOOKS_AGAIN: f32 = 0.012;
 /// The same for a foe that is still too far away from its target to attack it. In recordings 0.9 others are nearer to a foe than the
 /// first one that it walks to and attacks, and 2.4 were two seconds before.
 const LOOKS_AGAIN_ON_ITS_WAY: f32 = 0.4;
@@ -43,6 +54,9 @@ pub(super) const HURT: f32 = 0.9;
 /// The usual health of all own minions below which a hero heals them. With Blood of the Master on three maps it was 65 to 78% in the
 /// middle, and very often just below 75%.
 const HURT_MINIONS: f32 = 0.75;
+/// How often a hero that has little energy gets some before it helps anybody. With an ally in need and 40 to 80% of its energy the
+/// next skill of a healer was Spirit Siphon in 45 to 48% of the cases in recordings of eight maps.
+const ENERGY_FIRST: f32 = 0.47;
 /// The part of the energy below which it uses skills that only give energy.
 const LITTLE_ENERGY: f32 = 0.8;
 /// Heroes do not use Spirit Siphon for less. https://wiki.guildwars.com/wiki/Spirit_Siphon
@@ -83,40 +97,76 @@ const SOON_READY: Duration = ms(3_000);
 /// Panjiang Peninsula: 147 to 367. On Kinya Province and Minister Cho's Estate it was the same: 135 to 336.
 const FALLS_BACK: f32 = 0.4;
 
-/// Chance that a foe uses a skill next and does not attack, right after a skill and after an attack. Counted for foes with a skill
-/// that is always ready, on Sunqua Vale and Panjiang Peninsula: 460 of 724, and 187 of 540. On Kinya Province and Minister Cho's
-/// Estate it was about the same: 187 of 299, and 82 of 211.
-const USES_SKILL: (f32, f32) = (0.5, 0.25);
+/// Chance that a foe thinks of a spell that is always ready, and of an attack skill, right after a skill and once in each attack. In
+/// recordings of eight maps a foe that could use a spell like that did so next in 17% of 595 cases after a skill and in 16% of 1,736
+/// after an attack. With an attack skill that recharges in up to 3 s it was 11% of 345, and 25% of 476.
+const AFTER_SKILL: (f32, f32) = (0.22, 0.35);
+const AFTER_ATTACK: (f32, f32) = (0.25, 0.6);
 
 /// Chance that a foe attacks once more, although a spell that takes long to recharge is ready. In recordings of eight maps foes
 /// used most of those about a second later than they could, as Vapor Blade, Healing Burst, Arc Lightning and Spirit Burn.
 const OVERLOOKS_SPELLS: f32 = 0.4;
 
-/// Seconds until heroes and foes notice that they can interrupt somebody: one in e has not after this time. With it, a quarter of
-/// the interrupts begins after 0.15 s, half after 0.35 s and three quarters after 0.7 s. Recorded were 0.2 to 0.3, 0.4 to 0.6 and
-/// 0.6 to 0.95 s.
-const NOTICES_IN: f32 = 0.6;
+/// Heroes and foes notice that they can interrupt somebody at any time within so many times what the spell takes, as often early as
+/// late, and so sometimes not at all. In recordings of eight maps half of the interrupts of heroes began within 0.4 s of spells of
+/// 0.75 s, 0.5 s of those of 1 s, 0.6 s of those of 1.5 s, and 0.8 s of those of 2 s.
+const NOTICES_WITHIN: f32 = 1.2;
 
 /// Which skills somebody thinks about.
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Only {
     All,
     Healing,
-    /// Attack skills and healing always, and others if they are allowed: spells that take long to recharge, and what is ready again
-    /// soon.
+    /// Healing always, and others if they are allowed: spells that take long to recharge, what is ready again soon, and attack skills.
     Some {
         spells: bool,
         falls_back: bool,
+        attacks: bool,
     },
+}
+
+/// https://wiki.guildwars.com/wiki/Spirit: hex and enchantment spells cannot target it.
+fn can_be_target(skill: &SimSkill, unit: &Unit) -> bool {
+    unit.spirit.is_none() || !matches!(skill.kind, SkillKind::Hex | SkillKind::Enchantment)
+}
+
+/// Whether it hurts others near the target too.
+fn hits_area(skill: &SimSkill) -> bool {
+    let is_around = |deed: &Deed| matches!(deed.to, To::FoesAround { .. });
+    skill.kind != SkillKind::Attack
+        && skill.deeds.iter().any(|deed| match &deed.what {
+            Does::Later(_, deeds) => deeds.iter().any(is_around),
+            _ => is_around(deed),
+        })
 }
 
 impl World {
     /// Chooses among those in range, as foes did in recordings.
     pub(super) fn whom_foes_attack(&mut self, index: usize, reach: f32) -> Option<usize> {
+        self.whom_foes_choose(index, reach, None)
+    }
+
+    /// The target of a foe's attacks, or of this skill. Each skill has its own, and the attacks go on with theirs.
+    fn whom_foes_choose(
+        &mut self,
+        index: usize,
+        reach: f32,
+        skill: Option<&SimSkill>,
+    ) -> Option<usize> {
         let own = &self.units[index];
+        let (of_last, of_company) = match skill.map(|it| it.kind) {
+            None => (0.0, WORTH_OF_COMPANY),
+            Some(SkillKind::Attack) => (WORTH_OF_LAST_TO_ATTACK_SKILLS, WORTH_OF_COMPANY),
+            Some(_) => (WORTH_OF_LAST_TO_SPELLS, WORTH_OF_COMPANY_TO_SPELLS),
+        };
+        let hits_area = skill.is_some_and(hits_area);
+        let likes_crowds = skill.is_some_and(|it| it.data.id == SPIRIT_RIFT);
         let is_target = |unit: &Unit| {
-            let fights = own.fights(unit) && (!own.is_summoned() || own.may_fight(unit));
-            fights && unit.can_be_hurt() && unit.distance_to(own) <= reach
+            own.fights(unit)
+                && (!own.is_summoned() || own.may_fight(unit))
+                && unit.can_be_hurt()
+                && unit.distance_to(own) <= reach
+                && skill.is_none_or(|skill| can_be_target(skill, unit))
         };
         let others = self.units.iter().enumerate();
         let others = others.filter(|(other, unit)| {
@@ -126,20 +176,36 @@ impl World {
         let taken: Vec<_> = others.filter_map(|(_, unit)| unit.aim).collect();
         let worth = |(index, unit): (usize, &Unit)| {
             let mut worth = WORTH_OF_DISTANCE * unit.distance_to(own)
+                + WORTH_OF_HEALTH * unit.health
                 + WORTH_OF_WOUNDS * (1.0 - unit.health_part())
                 + WORTH_OF_ARMOR * (unit.armor(DamageKind::Physical, 0) - USUAL_ARMOR) as f32;
             if unit.spirit.is_some() {
                 worth += WORTH_OF_SPIRIT;
             } else if unit.minion.is_some() {
                 worth += WORTH_OF_MINION;
-            } else if index == 0 {
-                worth += WORTH_OF_PLAYER;
+            }
+            if hits_area && unit.spirit.is_some() {
+                worth += WORTH_OF_SPIRIT_TO_AREAS;
+            } else if hits_area && unit.minion.is_some() {
+                worth += WORTH_OF_MINION_TO_AREAS;
             }
             if unit.spirit.is_some() && own.spirit.is_some() {
                 worth += WORTH_OF_SPIRIT_TO_SPIRITS;
             }
             if taken.contains(&unit.id()) {
-                worth += WORTH_OF_COMPANY;
+                worth += of_company;
+            }
+            if own.aim == Some(unit.id()) {
+                worth += of_last;
+            }
+            if likes_crowds {
+                let is_near = |it: &&Unit| {
+                    own.fights(it)
+                        && it.is_up()
+                        && it.id() != unit.id()
+                        && it.distance_to(unit) <= range::exact::ADJACENT
+                };
+                worth += WORTH_OF_CROWD * self.units.iter().filter(is_near).count() as f32;
             }
             (index, worth)
         };
@@ -243,27 +309,29 @@ impl World {
             },
         };
         let id = self.units[aim].id();
+        // It makes up its mind at any time in an attack, and does not finish it when it uses a skill then
+        let when = self.units[index].attack_time().mul_f32(self.dice.roll());
         let unit = &mut self.units[index];
         unit.aim = Some(id);
         // It does not finish an attack on somebody else, and begins the new one at once
         if unit.swing.is_some_and(|swing| swing.target != id) {
             unit.swing = None;
             unit.next_hit = now;
-            unit.attacks_until = now + unit.attack_time();
+            unit.attacks_until = now + when;
         }
         // Healing does not wait. About everything else it makes up its mind after each skill and after each attack
         let unit = &self.units[index];
         let decides = now >= unit.attacks_until;
-        let (after_skill, after_attack) = USES_SKILL;
-        let chance = if unit.attacks_until > unit.free_at {
-            after_attack
+        let (chance, attack_skills) = if unit.attacks_until > unit.free_at {
+            AFTER_ATTACK
         } else {
-            after_skill
+            AFTER_SKILL
         };
         let only = if decides {
             Only::Some {
                 spells: self.dice.roll() >= OVERLOOKS_SPELLS,
                 falls_back: self.dice.roll() < chance,
+                attacks: self.dice.roll() < attack_skills,
             }
         } else {
             Only::Healing
@@ -274,8 +342,9 @@ impl World {
             return skill;
         }
         if decides {
+            // Not again before the next attack
             let unit = &mut self.units[index];
-            unit.attacks_until = now + unit.attack_time();
+            unit.attacks_until = now.max(unit.next_hit) + when;
         }
         Doing::Attack(id)
     }
@@ -284,23 +353,21 @@ impl World {
     fn turns_to_another(&mut self, index: usize) -> Doing {
         let unit = &self.units[index];
         let doing = unit.doing;
-        let Doing::Use(slot, target) = doing else {
+        let Doing::Use(slot, _) = doing else {
             return doing;
         };
         let skill = &unit.skills[slot].skill;
         let has_begun = unit.cast.is_some() || unit.free_at > self.now;
-        if has_begun || unit.stands_still() || unit.aim != Some(target) || skill.aim != Aim::Foe {
+        if has_begun || unit.stands_still() || skill.aim != Aim::Foe {
             return doing;
         }
         let skill = skill.clone();
         if self.dice.roll() >= LOOKS_AGAIN_ON_ITS_WAY {
             return doing;
         }
-        match self.whom_foes_attack(index, range::SPIRIT) {
+        match self.whom_foes_choose(index, range::SPIRIT, Some(&skill)) {
             Some(other) if !self.is_in_vain(index, &skill, other) => {
-                let id = self.units[other].id();
-                self.units[index].aim = Some(id);
-                Doing::Use(slot, id)
+                Doing::Use(slot, self.units[other].id())
             }
             _ => doing,
         }
@@ -329,13 +396,22 @@ impl World {
                 Only::All => false,
                 Only::Healing => !skill.deeds.iter().any(heals),
                 Only::Some { falls_back, .. } if falls_back_on(&skill) => !falls_back,
-                Only::Some { spells, .. } => {
-                    !spells && skill.kind != SkillKind::Attack && !skill.deeds.iter().any(heals)
-                }
+                Only::Some { attacks, .. } if skill.kind == SkillKind::Attack => !attacks,
+                Only::Some { spells, .. } => !spells && !skill.deeds.iter().any(heals),
             };
             if is_idle || is_left_out {
                 continue;
             }
+            let unit = &self.units[index];
+            let chooses = unit.is_foe() || unit.is_summoned();
+            let aim = match aim {
+                Some(_) if chooses && skill.aim == Aim::Foe => {
+                    let reach = skill.range.max(range::NEARBY);
+                    let last = aim.filter(|&it| can_be_target(&skill, &self.units[it]));
+                    self.whom_foes_choose(index, reach, Some(&skill)).or(last)
+                }
+                _ => aim,
+            };
             if let Some((urgency, target)) = self.use_for(index, &skill, aim)
                 && can_reach(&self.units[target], skill.range)
                 && !self.is_in_vain(index, &skill, target)
@@ -425,8 +501,21 @@ impl World {
         };
         if skill.deeds.iter().any(interrupts) {
             let target = self.whom_to_interrupt(index, skill, aim)?;
-            let notices = 1.0 - (-THINK.as_secs_f32() / NOTICES_IN).exp();
-            return (self.dice.roll() < notices).then_some((1, target));
+            // It sees what begins while it is busy with something else too, and then is quicker
+            let Some(cast) = self.units[target].cast else {
+                return (self.dice.roll() < 0.5).then_some((1, target));
+            };
+            let within = cast.done_at.saturating_sub(cast.begun_at);
+            let within = within.mul_f32(NOTICES_WITHIN);
+            let seen_for = self.now.saturating_sub(cast.begun_at);
+            let is_just_free = self.now.saturating_sub(self.units[index].free_at) <= THINK;
+            let part = if is_just_free {
+                seen_for.as_secs_f32() / within.as_secs_f32().max(THINK.as_secs_f32())
+            } else {
+                let left = within.saturating_sub(seen_for) + THINK;
+                THINK.as_secs_f32() / left.as_secs_f32()
+            };
+            return (self.dice.roll() < part).then_some((1, target));
         }
         let own_part = own.health_part();
         let is_spared = skill.spared_by_spirit && self.has_spirit_near(index);
@@ -547,6 +636,10 @@ impl World {
             deeds.any(|deed| to(deed.to) && matches!(deed.what, Does::Leaves(_)))
         };
         if stays_on(|to| matches!(to, To::Spirits(_))) {
+            // https://wiki.guildwars.com/wiki/Armor_of_Unfeeling: heroes use it all the time in combat, even without a spirit
+            if own.is_party() {
+                return Some((5, index));
+            }
             let mut units = self.units.iter();
             let some = units.any(|unit| {
                 let is_mine = unit.spirit.as_ref().is_some_and(|it| it.master == me);
@@ -571,7 +664,9 @@ impl World {
         if only_energy && !skill.deeds.is_empty() {
             let part = own.energy / own.max_energy.max(1) as f32;
             let target = if skill.aim == Aim::Foe { aim } else { index };
-            return (part < LITTLE_ENERGY).then_some((5, target));
+            let is_first = own.is_party() && self.dice.roll() < ENERGY_FIRST;
+            let urgency = if is_first { 1 } else { 5 };
+            return (part < LITTLE_ENERGY).then_some((urgency, target));
         }
         // What only heals oneself waits until there is something to heal
         let heals_self = !skill.deeds.is_empty()

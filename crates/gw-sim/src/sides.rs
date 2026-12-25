@@ -102,9 +102,20 @@ impl Unit {
         is_new
     }
 
+    /// Notices a camp, and stops what it did in peace.
+    pub fn begins_to_fight(&mut self, side: Side) {
+        if self.notice(side)
+            && let Role::Foe { awake, .. } = &mut self.role
+            && !std::mem::replace(awake, true)
+        {
+            self.agent.animation += 1;
+        }
+    }
+
     /// Stops fighting all but these camps, and goes back to what it did before if none is left.
     pub fn fights_only(&mut self, camps: u32) {
         self.at_war = camps;
+        self.told.clear();
         if let Role::Foe { awake, .. } = &mut self.role {
             *awake = camps != 0;
         }
