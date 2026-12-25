@@ -824,3 +824,44 @@ fn foes_take_enchantments_from_those_who_have_one() {
     let of_player = of_player.count();
     assert!(of_player >= 8, "{of_player}");
 }
+
+/// Level 20 strikes with 60: 98 armor lets 52 of 100 through, and 86 armor 64. Fire does 50 to both, as spells did in recordings.
+#[test]
+fn spirits_of_a_lower_level_have_less_armor_against_physical_damage() {
+    let hit = |level: u32, kind: DamageKind| {
+        let around = To::FoesAround {
+            range: 2_000.0,
+            with_target: true,
+            most: None,
+        };
+        let storm = SimSkill::new(2, Effect::Nothing)
+            .range(1_000.0)
+            .activation(ms(4_000))
+            .recharge(LONG)
+            .does(
+                SkillKind::Other,
+                Aim::Foe,
+                [Deed::new(Does::Damage(100, Some(kind)), around)],
+            );
+        let foe = Foe::at(900.0, 0.0).reach(1_000.0);
+        let foe = foe.fighter(unarmed().energy(50)).skill(storm);
+        let ritual = for_self(1, Does::Summon(Spirit::new(level, LONG)));
+        let sim = Scenario::new(field([foe]))
+            .player(player([ritual]))
+            .seed(1)
+            .start();
+        use_skill(&sim, 1, 0);
+        wait(&sim, 7_000);
+        let mut log = sim.log().into_iter();
+        let hit = log.find_map(|it| match it.what {
+            Happened::Hurt { who, points, .. } if who == Who::Spirit && points > 0.0 => {
+                Some(points)
+            }
+            _ => None,
+        });
+        hit.unwrap().round()
+    };
+    assert_eq!(hit(15, DamageKind::Physical), 52.0);
+    assert_eq!(hit(13, DamageKind::Physical), 64.0);
+    assert_eq!(hit(13, DamageKind::Fire), 50.0);
+}
