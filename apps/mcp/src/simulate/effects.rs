@@ -73,6 +73,8 @@ pub const NEARBY_IS_LESS: [&str; 15] = [
     "Winds of Disenchantment",
     "Whirlwind",
 ];
+/// What they do for their user goes by the foe that is the target, although the game lets them be used without one.
+const NEED_A_FOE: [&str; 2] = ["\"Victory Is Mine!\"", "\"You Will Die!\""];
 pub const HALF_RANGE: [&str; 2] = [
     "this spell has half the normal range",
     "attack has half normal bow range",
@@ -107,6 +109,7 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
     let aim = match skills::numbers(SkillId(id))?.target {
         // The pet has the target of its master
         _ if kind == SkillKind::PetAttack || pets::is_for_pet(skill) => Aim::Own,
+        _ if NEED_A_FOE.contains(&skill.name.as_str()) => Aim::Foe,
         _ if has(skill, "resurrect") => Aim::DeadAlly,
         3 | 4 if says(skill, "not usable on yourself") => Aim::OtherAlly,
         3 | 4 => Aim::Ally,
@@ -769,6 +772,8 @@ pub fn against(name: &str) -> Option<Against> {
         "within earshot" => Against::Within(range::exact::EARSHOT),
         "below 50% health" => Against::HealthBelow(50),
         "above 50% health" => Against::HealthAbove(50),
+        "below 90% health" => Against::HealthBelow(90),
+        "not using a skill" => Against::NotUsingSkill,
         "above 90% health" => Against::HealthAbove(90),
         "more health than you" => Against::MoreHealth,
         "less health than you" => Against::LessHealth,
@@ -1035,7 +1040,7 @@ mod tests {
             "Purge Signet",
             &["LoseEnergy(0), to: Own", "each: Points(10), of: Removed"],
         );
-        has("Discord", &["against: [AnyCondition, HexedOrEnchanted]"]);
+        has("Discord", &["against: [SufferingAndMore]"]);
         // Spells always, other skills only of those with a hex
         let disrupts =
             "Interrupt { only_spells: false }, to: Target, only_if: Always, against: [Hexed]";

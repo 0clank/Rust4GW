@@ -106,12 +106,18 @@ pub fn sense(text: &str) -> Option<Sense> {
             return own(While::Attacking);
         }
         "you have a preparation active" => return own(While::Has(SkillKind::Preparation)),
+        "you are enchanted, after a lead attack" => return own(While::Enchanted(1)),
+        "ally is hexed or has a condition" => return own(While::HexedOrSuffering),
+        "your health is above 90%" => return own(While::HealthAbove(90)),
         "you are in a stance" | "in a stance" => return own(While::Has(SkillKind::Stance)),
         "you are not in a stance" => return own(While::Without(SkillKind::Stance)),
         "you are under a weapon spell" | "ally is under a weapon spell" => {
             return own(While::Has(SkillKind::Weapon));
         }
-        "you are under a chant or shout" | "under a chant or shout" | "under a shout or chant" => {
+        "you are under a chant or shout"
+        | "you are under a shout or chant"
+        | "under a chant or shout"
+        | "under a shout or chant" => {
             return own(While::Has(SkillKind::Shout));
         }
         _ => {}
@@ -127,6 +133,11 @@ pub fn sense(text: &str) -> Option<Sense> {
         | "an enchantment is removed"
         | "a condition is removed"
         | "a hex is removed" => return only(OnlyIf::Removed),
+        "no enchantment was removed" => return only(OnlyIf::NothingRemoved),
+        "you have less health than that ally" => return only(OnlyIf::LessHealth),
+        "foe is not enchanted when hexed" | "main foe is not enchanted when hexed" => {
+            return only(OnlyIf::NotEnchanted);
+        }
         "you have more Energy than the foe" => return only(OnlyIf::MoreEnergy),
         "your Health is higher than the foe's" => return only(OnlyIf::MoreHealth),
         "a spell or chant was interrupted"
@@ -137,6 +148,7 @@ pub fn sense(text: &str) -> Option<Sense> {
         "main foe was using a skill"
         | "a skill was interrupted"
         | "interrupted action was a skill"
+        | "interrupted skill, additional time"
         | "interrupted action was a skill; added disable time"
         | "interrupted a skill; 20 seconds additional"
         | "the interrupted skill; added disable time"
@@ -145,13 +157,15 @@ pub fn sense(text: &str) -> Option<Sense> {
         "this attack is blocked" => return only(OnlyIf::Blocked),
         "attack is a critical hit" => return only(OnlyIf::Critical),
         "damage above 50" => return only(OnlyIf::HitForMore(50)),
-        "within earshot of a spirit" | "a spirit is within earshot" => {
+        "within earshot of a spirit"
+        | "a spirit is within earshot"
+        | "within earshot of a spirit when cast" => {
             return only(OnlyIf::SpiritNear);
         }
         _ => {}
     }
     // Who chooses a skill sees to it, it is so in every fight, or it is how things are here anyway
-    const ANYWAY: [&str; 40] = [
+    const ANYWAY: [&str; 44] = [
         "wielding",
         "equipped",
         "your weapon deals",
@@ -192,6 +206,10 @@ pub fn sense(text: &str) -> Option<Sense> {
         "5 plus 1 per 2 ranks of Energy Storage",
         "around the corpse nearest your target",
         "a skill is being used",
+        "dagger attacks",
+        "scythe attacks",
+        "any foe is in earshot",
+        "foe hits you with an attack",
     ];
     ANYWAY
         .iter()
@@ -295,6 +313,7 @@ pub fn which(text: &str) -> Option<Which> {
         _ if has("non-attack skills") => Which::NotKind(SkillKind::Attack),
         _ if has("bow attack") || has("non-spear") => return None,
         _ if has("other attack skills") || has("attack skills") => Which::Kind(SkillKind::Attack),
+        _ if has("inside the ward") => Which::All,
         _ if has("trap") => Which::Kind(SkillKind::Trap),
         _ if has("Binding Ritual") => Which::Kind(SkillKind::Ritual),
         _ if has("signet") => Which::Kind(SkillKind::Signet),
@@ -355,6 +374,20 @@ pub fn when(text: &str) -> Option<(Vec<When>, Option<u32>)> {
         "attack or spell by the ally" | "attack or spell" => {
             (vec![When::Attacks, When::Uses(Which::Spells)], None)
         }
+        "next shout or chant" => (vec![When::Uses(Which::Kind(SkillKind::Shout))], Some(1)),
+        "next signet" => (vec![When::Uses(Which::Kind(SkillKind::Signet))], Some(1)),
+        "each of the next skills" => (vec![When::UsesSkill], None),
+        "each attack or skill use" => (vec![When::Acts], None),
+        "chant or shout ends on the ally" | "shout or chant ends on the ally" => {
+            (vec![When::ShoutEnds], None)
+        }
+        "you would be knocked down" => (vec![When::KeepsUp], None),
+        "you are knocked down" => (vec![When::KnockedDown], None),
+        "hits an enchanted ally in melee" => (vec![When::StruckInMelee], None),
+        "block of a melee attack" => (vec![When::BlocksMelee], None),
+        "your arrow is blocked, while preparation lasts" => (vec![When::IsBlocked], None),
+        "hit with a scythe" => (vec![When::Hits], None),
+        "critical hit with your arrows" => (vec![When::HitsCritically], None),
         "uses a shout or chant" => (vec![When::Uses(Which::Kind(SkillKind::Shout))], None),
         "struck" | "struck by an attack" => (vec![When::HitByAttack], None),
         "block" | "block of a projectile" => (vec![When::Blocks], None),
@@ -437,7 +470,16 @@ pub fn ends_when(text: &str) -> Option<(u32, When)> {
         "your Health drops below 50%"
         | "damage drops your health below 50%"
         | "damage drops your Health below 50%" => (1, When::BelowHalf),
-        "the foe takes damage" => (1, When::Hurt),
+        "the foe takes damage" | "that foe takes damage" => (1, When::Hurt),
+        "damage drops your Health below 25% of maximum" => (1, When::BelowQuarter),
+        "you next fail to hit" => (1, When::Fails),
+        "it prevents a knock down" => (1, When::KeepsUp),
+        "that member hits with an attack skill" => (1, When::HitsWithSkill),
+        "you use a non-hex skill" => (1, When::Uses(Which::NotKind(SkillKind::Hex))),
+        "the ally attacks or uses a skill"
+        | "you hit or use a skill"
+        | "you hit with an attack or use a skill" => (1, When::Acts),
+        "foe's Energy drops to 0" | "foe's energy drops to 0" => (1, When::Drained),
         "you use a skill"
         | "target foe uses a skill"
         | "target uses a skill"

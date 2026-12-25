@@ -39,7 +39,7 @@ const OF_TIMES: [&str; 3] = [
     "after damage from 10 attacks or spells",
 ];
 /// Texts that tell something once more in other words, or that the kind of the skill does already.
-const KNOWN: [&str; 29] = [
+const KNOWN: [&str; 40] = [
     "table: ",
     "easily interrupted",
     "sum of both heals",
@@ -73,6 +73,19 @@ const KNOWN: [&str; 29] = [
     "counts as an off-hand attack",
     // Nobody is interrupted more easily here
     "trap skills are no longer easily interrupted",
+    "trap stays this long; laying it is easily interrupted",
+    // The same numbers once more, or added up
+    "total lightning damage",
+    "total healing from regeneration and end",
+    "combined damage per skill use",
+    "wiki helper column",
+    "net energy gain within earshot",
+    "health percent you must be below for the bonus",
+    "dagger attacks cause Bleeding",
+    "hex waits for the foe to drop below half health",
+    "echo lasting on a non-spirit ally",
+    // Bundles lie down when their time is over
+    "holds the ashes, can be dropped",
 ];
 
 /// Armor that somebody has only while using the skill.
@@ -132,7 +145,7 @@ impl Reader<'_> {
             }
             return Some(());
         }
-        if self.of_few(effect).is_some() {
+        if self.of_one(effect).is_some() || self.of_few(effect).is_some() {
             return Some(());
         }
         let how = match only_if {
@@ -331,8 +344,7 @@ impl Reader<'_> {
             ("other", Some("total damage of the whole spell")) => {}
             ("damage", _) if effect.against == ["conditioned and also hexed or enchanted"] => {
                 let deed = Deed::new(self.more_does(effect)?, To::Target);
-                let both = [Against::AnyCondition, Against::HexedOrEnchanted];
-                self.deeds.push(deed.against(both));
+                self.deeds.push(deed.against([Against::SufferingAndMore]));
             }
             _ => return None,
         }
@@ -692,7 +704,9 @@ impl Reader<'_> {
                 Some(deed.clone().only_if(OnlyIf::Blocked))
             }
             Some("critical hit") if is_attack => Some(deed.clone().only_if(OnlyIf::Critical)),
-            Some("fails to hit" | "miss") if is_attack => Some(deed.clone().only_if(OnlyIf::Fails)),
+            Some("fails to hit" | "attack fails to hit" | "miss") if is_attack => {
+                Some(deed.clone().only_if(OnlyIf::Fails))
+            }
             Some("interrupt") => Some(match deed.only_if {
                 OnlyIf::Always => deed.clone().only_if(OnlyIf::Interrupted),
                 _ => deed.clone(),
@@ -914,6 +928,9 @@ impl Reader<'_> {
             "energy_regeneration" => Gives::EnergyPips(signed?),
             "fail" if only_if == Some("cannot cast spells") => Gives::Cannot(Which::Spells),
             "cost" if effect.text.as_deref() == Some("cannot attack") => Gives::NoAttacks,
+            "cost" if effect.text.as_deref() == Some("you cannot cast spells") => {
+                Gives::Cannot(Which::Spells)
+            }
             "immune" => Gives::Immune(words::immune(of?)?),
             "miss" => Gives::Miss(percent?),
             "unblockable" => Gives::Unblockable,
@@ -956,6 +973,11 @@ impl Reader<'_> {
                     Gives::HealsMore("Healing Prayers", 50)
                 }
                 "cannot attack" => Gives::NoAttacks,
+                "cannot block" => Gives::NoBlock,
+                "cannot land critical hits" => Gives::NoCritical,
+                "cannot be the target of enchantments" => Gives::Immune(Immune::Enchantments),
+                "building adrenaline takes twice as long" => Gives::MoreAdrenaline(-50),
+                "non-spirit creatures receive 20% less healing" => Gives::MoreHealing(-20),
                 "cannot use shouts or chants" => Gives::Cannot(Which::Kind(SkillKind::Shout)),
                 "gets 50 percent less benefit from healing" => Gives::MoreHealing(-50),
                 "receives 20% less benefit from healing" => Gives::MoreHealing(-20),
@@ -1106,7 +1128,7 @@ impl Reader<'_> {
     }
 }
 
-fn after(seconds: u64, deed: Deed) -> Deed {
+pub fn after(seconds: u64, deed: Deed) -> Deed {
     let later = Does::Later(Duration::from_secs(seconds), vec![deed]);
     Deed::new(later, To::Target)
 }
