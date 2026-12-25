@@ -168,6 +168,7 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
             events::write(&folder.join(format!("{seed}.jsonl")), &seen, &sim.log())?;
         }
         let left = sim.world(|world| world.foes());
+        run.hidden = sim.world(|world| world.hidden_foes()) as u32;
         run.left = left.iter().filter(|foe| !foe.is_dead()).count() as u32;
         Ok((run, ended.err().map(|error| error.to_string())))
     };
@@ -248,6 +249,8 @@ struct Run {
     party_died: f32,
     foes_died: u32,
     left: u32,
+    /// Foes that never came out, because nobody was near.
+    hidden: u32,
     lasted: Duration,
     /// How far the player has walked.
     way: f32,
@@ -342,6 +345,7 @@ impl Run {
             lasted: runs.iter().map(|run| run.lasted).sum::<Duration>() / count,
             way: runs.iter().map(|run| run.way).sum::<f32>() / count as f32,
             left: mean(|run| run.left),
+            hidden: mean(|run| run.hidden),
             dealt: BTreeMap::new(),
             skills: BTreeMap::new(),
         }
@@ -352,9 +356,10 @@ impl std::fmt::Display for Run {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             out,
-            "{} foes killed, {} left, {} fights in {} s, the party lost {:.0} health, its spirits {:.0}, its minions {:.0}, {} of the party died. It took {} min and a way of {:.0}",
+            "{} foes killed, {} left, {} never came out, {} fights in {} s, the party lost {:.0} health, its spirits {:.0}, its minions {:.0}, {} of the party died. It took {} min and a way of {:.0}",
             self.foes_died,
             self.left,
+            self.hidden,
             self.fights,
             self.in_fights.as_secs(),
             self.party_lost,
@@ -518,6 +523,10 @@ impl<'a> Loader<'a> {
                 let at = Position::new(spawn.x as f32, spawn.y as f32);
                 let foe = self.foe(id, spawn.model, spawn.level, at)?;
                 let foe = foe.plane(spawn.plane).in_group(group.number);
+                // One that walks came into sight, and did not hide
+                let hides = spawn.appeared && !spawn.walking && spawn.wave == 0;
+                let foe = if hides { foe.hides() } else { foe };
+                let foe = foe.wave(spawn.wave);
                 foes.push(foe.patrols(PATROL_SPEED, patrol(&group.way, at)));
             }
         }

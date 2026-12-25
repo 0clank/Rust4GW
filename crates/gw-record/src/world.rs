@@ -10,7 +10,7 @@ use std::fs::{self, File};
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 
-use gw_core::{FightMessage, MapId, ModelId, range};
+use gw_core::{FightMessage, MapId, ModelId, SkillId, range};
 use gw_data::FOES;
 use rusqlite::{Connection, params_from_iter};
 use serde::{Deserialize, Serialize};
@@ -50,6 +50,12 @@ pub const FOLDER: &str = "world";
 const EDGE_OF_SIGHT: f32 = 4_000.0;
 /// Only spirits attack with skills of such names, as "Pain (attack)".
 const SPIRIT_ATTACK: &str = "(attack)";
+/// Nobody uses the same skill twice in so many milliseconds.
+const TWICE: u64 = 500;
+/// A foe that appears so many milliseconds after the death of another one, and this close to it, comes because of that. In nine
+/// recordings 25 did within 4.7 s, and none of the others less than 5.2 s after a death near it.
+const NEXT_WAVE: u64 = 5_000;
+const SAME_FIGHT: f32 = 1_000.0;
 /// Milliseconds after the player came to a map in which the foes of the surroundings appear.
 const ARRIVING: u64 = 5_000;
 /// Nobody goes this far between two looks: the player was moved, as after a defeat, and comes to other surroundings.
@@ -213,6 +219,9 @@ pub struct Spawn {
     /// Where the player stood then. `None` if it was there before, or in older files.
     #[serde(default)]
     pub player: Option<Point>,
+    /// It came right after another foe near it had died, and so on: 2 if that one did too. 0 if it waited for nobody.
+    #[serde(default)]
+    pub wave: u32,
 }
 
 /// One stay on the map.
@@ -296,6 +305,8 @@ struct Stay {
     spawn_of: BTreeMap<(u32, u32), usize>,
     /// Agent and model of all foes that were seen from near.
     near: BTreeSet<(u32, u32)>,
+    /// The foe that died last: when, where, and in which wave it had come.
+    last_death: Option<(u64, Point, u32)>,
     /// When the player was last moved far away at once.
     jumped: Option<u64>,
     kinds: BTreeMap<u32, Kind>,
@@ -1224,6 +1235,7 @@ impl Stay {
             spawns: Vec::new(),
             spawn_of: BTreeMap::new(),
             near: BTreeSet::new(),
+            last_death: None,
             jumped: None,
             kinds: BTreeMap::new(),
             spirits: BTreeSet::new(),
@@ -1332,8 +1344,18 @@ impl Stay {
                 ..
             } => self.hears_hit(agent, by, id, points),
             What::Told {
-                agent, target, id, ..
+                agent,
+                target,
+                id,
+                value,
+                ..
             } => match id {
+                FightMessage::INSTANT_SKILL => {
+                    let skill = value as u32;
+                    let info = gw_data::skills::info(SkillId(skill));
+                    let name = info.map(|skill| skill.name.to_owned());
+                    self.hears_cast(t, agent, skill, name);
+                }
                 // Older recordings have the one who was attacked first
                 FightMessage::ATTACK_FAILED => {
                     let both = [Some(agent), target];
@@ -1356,6 +1378,12 @@ impl Stay {
                     self.dead.insert((agent, foe.kind.0));
                     // One that was dead when it came into sight has no place yet
                     let (kind, was_alive) = (foe.kind, foe.is_placed);
+                    let place = self.places.get(&agent).filter(|_| was_alive);
+                    let who = (agent, kind.0);
+                    let spawn = self.spawn_of.get(&who).and_then(|it| self.spawns.get(*it));
+                    if let (Some(place), Some(spawn)) = (place, spawn) {
+                        self.last_death = Some((t, (place.x, place.y), spawn.first.wave));
+                    }
                     if was_alive {
                         self.numbers(kind).died += 1;
                     }
@@ -1433,6 +1461,10 @@ impl Stay {
             return;
         };
         let before = foe.used.insert(skill, t);
+        // Some without casting time are told of twice
+        if before.is_some_and(|before| t - before < TWICE) {
+            return;
+        }
         let kind = foe.kind;
         if name
             .as_deref()
@@ -1510,6 +1542,9 @@ impl Stay {
                 let is_at_home = !place.f && !is_after_us && place.hp == 100;
                 foe.spawn = self.spawn_of.get(&who).copied().filter(|_| !foe.is_new);
                 if appeared || (foe.is_new && is_at_home) {
+                    let follows = self.last_death.filter(|(died, at, _)| {
+                        appeared && t - died <= NEXT_WAVE && distance(*at, here) <= SAME_FIGHT
+                    });
                     let first = Spawn {
                         model: kind.0,
                         name: name_of(kind.0),
@@ -1521,6 +1556,7 @@ impl Stay {
                         walking: place.v > 0,
                         appeared,
                         player: me.filter(|_| appeared).map(|me| (me.x, me.y)),
+                        wave: follows.map_or(0, |(_, _, wave)| wave + 1),
                     };
                     let way = Vec::new();
                     let log = FoeLog { first, way };

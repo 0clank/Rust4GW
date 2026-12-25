@@ -94,6 +94,7 @@ fn groups(db: &Connection, map: u32) -> Sql<Vec<Group>> {
                 walking: row.get("walking")?,
                 appeared: row.get("appeared")?,
                 player: Option::zip(row.get("player_x")?, row.get("player_y")?),
+                wave: row.get("wave")?,
             })
         })?;
     }
@@ -140,8 +141,8 @@ pub(super) fn write(db: &Connection, map: &MapSeen) -> Sql<()> {
             put(db, sql, (id, place, x, y))?;
         }
         for foe in &group.foes {
-            let sql = "INSERT INTO spawn (spawn_group, seen_foe, level, x, y, plane, looks, walking, appeared, player_x, player_y) \
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+            let sql = "INSERT INTO spawn (spawn_group, seen_foe, level, x, y, plane, looks, walking, appeared, player_x, player_y, wave) \
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
             let values = (
                 id,
                 foe.model,
@@ -154,6 +155,7 @@ pub(super) fn write(db: &Connection, map: &MapSeen) -> Sql<()> {
                 foe.appeared,
                 foe.player.map(|at| at.0),
                 foe.player.map(|at| at.1),
+                foe.wave,
             );
             put(db, sql, values)?;
         }
