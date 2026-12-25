@@ -332,6 +332,40 @@ fn a_part_that_stands_far_from_the_middle_of_its_group_is_no_new_group() {
     assert_eq!(map.groups[0].sizes, BTreeMap::from([(5, 2)]));
 }
 
+/// In three visits of Jaya Bluffs groups of Sensali were elsewhere each time, whole or in parts, and the same number was killed.
+#[test]
+fn a_group_that_has_walked_on_is_not_added_again() {
+    let home = Home::new("walked");
+    let stand = |foes: &[(u32, i32)]| {
+        let line = |(agent, (model, x)): (usize, &(u32, i32))| {
+            foe(0, 10 + agent as u32, *model, &format!(r#""x":{x},"y":0"#))
+        };
+        ARRIVED.to_owned() + &foes.iter().enumerate().map(line).collect::<String>()
+    };
+    let groups = || {
+        let map = home.map();
+        let size = |group: &Group| (group.x as i32, group.seen, group.of, group.foes.len());
+        map.groups.iter().map(size).collect::<Vec<_>>()
+    };
+    home.add(1, &stand(&[(5, 1_000), (5, 1_200), (5, 1_400)]));
+    // Two of them are 2,000 away, and the third stands alone
+    let added = home.add(2, &stand(&[(5, 1_200), (5, 3_000), (5, 3_200)]));
+    assert_eq!(added.new_groups, 0);
+    assert_eq!(groups(), [(1_200, 2, 2, 3)]);
+    // All of them are gone from there
+    let added = home.add(3, &stand(&[(5, 3_000), (5, 3_200), (5, 3_400)]));
+    assert_eq!(added.new_groups, 0);
+    assert_eq!(groups(), [(1_200, 2, 2, 3)]);
+    // It is whole, so others of this kind are new. And so are those of another kind
+    let whole = [(5, 1_000), (5, 1_200), (5, 1_400)];
+    let more = [(5, 3_000), (6, 4_000)];
+    assert_eq!(
+        home.add(4, &stand(&[&whole[..], &more].concat()))
+            .new_groups,
+        2
+    );
+}
+
 #[test]
 fn a_patrol_that_is_met_at_the_other_end_of_its_way_is_the_same() {
     let home = Home::new("ends");
