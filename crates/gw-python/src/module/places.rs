@@ -10,7 +10,7 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
 use super::moves::looter;
-use super::values::{AgentArgument, Map, Point, Seconds, Title};
+use super::values::{AgentArgument, AnswerArgument, Map, Point, Seconds, Title};
 use super::{Play, Refused, enter, read, with, with_supplies};
 
 fn is_in(instance: Instance) -> PyResult<bool> {

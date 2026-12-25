@@ -6,7 +6,6 @@ use std::time::{Duration, SystemTime};
 use gw_core::{
     AgentId, HeroIndex, MapId, ModelId, QuestId, SkillId, SkillSlot, TitleId, WeaponSet,
 };
-use gw_data::quests::QUESTS;
 use gw_data::{ITEMS, RARITIES, SKILLS, TITLES};
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
