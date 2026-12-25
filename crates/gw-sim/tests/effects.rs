@@ -2284,6 +2284,26 @@ fn a_form_has_its_own_skills_and_ends_by_itself_or_by_its_totem() {
     assert_eq!(bar(&sim)[..3], [(1, true), (2, true), (3, false)]);
 }
 
+/// What comes at the end of a lost effect stays, even if it would bring itself back again and again.
+#[test]
+fn losing_all_effects_comes_to_an_end() {
+    let again = Stay::new(LONG).on(When::Ends, Deed::new(stays(Gives::Health(50)), To::Holder));
+    let form = Does::TakeForm {
+        skills: Vec::new(),
+        loses_effects: true,
+    };
+    let sim = start(
+        [idle(900.0)],
+        [for_self(1, Does::Leaves(again)), for_self(2, form)],
+    );
+    for slot in [1, 2] {
+        use_skill(&sim, slot);
+        wait(&sim, 1_500);
+    }
+    let most = sim.world(|world| world.player().unwrap().max_health);
+    assert_eq!(most, 550);
+}
+
 /// https://wiki.guildwars.com/wiki/Heart_of_the_Norn: only while the title is shown.
 #[test]
 fn a_title_works_as_long_as_it_is_shown() {
