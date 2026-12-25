@@ -92,7 +92,7 @@ const WAITS_FOR_WOUNDS: [(SkillId, f32); 3] = [
 ];
 /// Chance that a foe looks each 100 ms if somebody needs healing, in the middle of its attacks. Without it, recorded foes used
 /// Orison of Healing half as often as simulated ones.
-const NOTICES_WOUNDS: f32 = 0.08;
+const NOTICES_WOUNDS: f32 = 0.04;
 /// Foes only give half of their health for somebody with at least this part of it.
 const UNHURT: f32 = 0.95;
 /// The usual health of all own minions below which a hero heals them. With Blood of the Master on three maps it was 65 to 78% in the
@@ -163,7 +163,7 @@ const WAITS_FOR_MORE: f32 = 0.14;
 /// Chance that a foe thinks of a spell that is always ready, and of an attack skill, right after a skill and once in each attack. In
 /// recordings of eight maps a foe that could use a spell like that did so next in 17% of 595 cases after a skill and in 16% of 1,736
 /// after an attack. With an attack skill that recharges in up to 3 s it was 11% of 345, and 25% of 476.
-const AFTER_SKILL: (f32, f32) = (0.22, 0.35);
+const AFTER_SKILL: (f32, f32) = (0.3, 0.35);
 const AFTER_ATTACK: (f32, f32) = (0.25, 0.6);
 
 /// Chance that a foe attacks once more, although a spell that takes long to recharge is ready. In recordings of eight maps foes

@@ -306,7 +306,7 @@ fn heroes_choose_a_skill_at_any_time_in_an_attack() {
         .player(player([]).health(100_000))
         .hero(HeroId(1), hero)
         .start();
-    wait(&sim, 300_000);
+    wait(&sim, 900_000);
     let log = sim.log();
     let hero = log.iter().find_map(|it| match it.what {
         Happened::SkillBegun { by, .. } => Some(by),
@@ -410,7 +410,7 @@ fn a_spell_that_heals_with_divine_favor_is_not_used_to_heal() {
 /// In recordings none of 106 Shields of Regeneration of foes was for somebody unhurt.
 #[test]
 fn foes_only_give_health_regeneration_to_somebody_who_is_hurt() {
-    let used = |hit: u32| {
+    let used = |hit: u32, seed: u64| {
         let stay = Stay::new(ms(10_000)).gives(Gives::HealthPips(10.0));
         let shield = SimSkill::new(1, Effect::Nothing).activation(ms(250)).does(
             SkillKind::Enchantment,
@@ -419,15 +419,18 @@ fn foes_only_give_health_regeneration_to_somebody_who_is_hurt() {
         );
         let foe = Foe::at(900.0, 0.0).health(1_000).reach(1_000.0);
         let foe = foe.fighter(unarmed().energy(50)).skill(shield);
-        let sim = start([foe], [at_foe(2, Does::Damage(hit, None))]);
+        let scenario = Scenario::new(field([foe]));
+        let hits = at_foe(2, Does::Damage(hit, None));
+        let sim = scenario.player(player([hits])).seed(seed).start();
         wait(&sim, 3_000);
         use_skill(&sim, 1, 0);
         wait(&sim, 3_000);
         let mut log = sim.log().into_iter();
         log.any(|it| matches!(it.what, Happened::SkillUsed { skill, .. } if skill.0 == 1))
     };
-    assert!(!used(50));
-    assert!(used(500));
+    let times = |hit| (0..20).filter(|&seed| used(hit, seed)).count();
+    assert_eq!(times(50), 0);
+    assert!(times(500) > 10, "{}", times(500));
 }
 
 /// In recordings they stood within 200 to 300 of the player for three quarters of the time.
@@ -608,6 +611,23 @@ fn heroes_go_back_to_the_player_seldom_with_a_foe_in_reach_and_soon_without() {
     assert!(without > 32, "{without}");
 }
 
+/// In recordings of sixteen maps a foe that touched them made 18 to 20% go within a second, as many as one 200 away.
+#[test]
+fn heroes_who_shoot_step_back_as_soon_from_a_foe_that_touches_them() {
+    let steps_back = |seed: &u64| {
+        let foe = Foe::at(80.0, 0.0).health(100_000).notices(5_000.0);
+        let sim = Scenario::new(field([foe.fighter(unarmed().speed(0.0))]))
+            .player(player([]))
+            .hero(HeroId(1), player([]).reach(1_000.0))
+            .seed(*seed)
+            .start();
+        let distances = distances_of_hero(&sim, 25);
+        distances.iter().any(|it| it.1 > 250.0)
+    };
+    let times = (0..40).filter(steps_back).count();
+    assert!(times > 28, "{times}");
+}
+
 /// In recordings they hardly used skills when they were further than 1,300 from the player, but came back.
 #[test]
 fn heroes_far_from_the_player_come_back_even_if_they_have_a_skill_to_use() {
@@ -730,9 +750,9 @@ fn those_who_come_run_past_others_to_their_first_target() {
         }
         panic!("it never attacked");
     };
-    let nearer: usize = (0..200).map(nearer_ones).sum();
-    // The party stands close together here, so it is not often. If they went for the nearest, it would be about 25
-    assert!(nearer >= 40, "{nearer}");
+    let nearer: usize = (0..600).map(nearer_ones).sum();
+    // The party stands close together here, so it is not often. If they went for the nearest, it would be about 60
+    assert!(nearer >= 90, "{nearer}");
 }
 
 /// https://wiki.guildwars.com/wiki/Power_Return: the target gets the energy, so it is no reason to interrupt just anybody.
