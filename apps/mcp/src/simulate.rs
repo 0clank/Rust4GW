@@ -117,6 +117,8 @@ const RANK_OF_ALLEGIANCE: u32 = 4;
 fn rank_of_title(name: &str) -> u32 {
     match name {
         "Allegiance rank" => RANK_OF_ALLEGIANCE,
+        // 3,979 points in the recordings
+        "Norn rank" => 1,
         _ => RANK_OF_TITLE,
     }
 }

@@ -865,3 +865,39 @@ fn spirits_of_a_lower_level_have_less_armor_against_physical_damage() {
     assert_eq!(hit(13, DamageKind::Physical), 64.0);
     assert_eq!(hit(13, DamageKind::Fire), 50.0);
 }
+
+/// A foe that fights, but takes nothing.
+fn fighting(x: f32) -> Foe {
+    let foe = Foe::at(x, 0.0).health(100_000).notices(5_000.0);
+    foe.reach(1_300.0).fighter(unarmed().speed(0.0))
+}
+
+/// https://wiki.guildwars.com/wiki/Vampirism: it does not count as healing, and the health of the foe does not matter for it.
+#[test]
+fn whoever_made_a_spirit_gains_health_and_is_not_healed() {
+    let spirit = Spirit::new(10, LONG)
+        .attacks(Does::StealHealth(15))
+        .heals_master(20);
+    let less = Stay::new(LONG).gives(Gives::MoreHealing(-50));
+    let hurts = Deed::new(Does::LoseHealth(400), To::Own);
+    let less = Deed::new(Does::Leaves(less), To::Own);
+    let weak = SimSkill::new(2, Effect::Nothing).does(SkillKind::Other, Aim::Own, [hurts, less]);
+    let sim = start([fighting(900.0)], [for_self(1, Does::Summon(spirit)), weak]);
+    let health = || sim.world(|world| world.player().unwrap().health * 500.0);
+    wait(&sim, 500);
+    use_skill(&sim, 2, 0);
+    wait(&sim, 1_000);
+    use_skill(&sim, 1, 0);
+    let mut before = health();
+    let mut gains = Vec::new();
+    for _ in 0..100 {
+        wait(&sim, 50);
+        let now = health();
+        if now - before > 5.0 {
+            gains.push((now - before).round());
+        }
+        before = now;
+    }
+    assert!(!gains.is_empty());
+    assert!(gains.iter().all(|&it| it == 20.0), "{gains:?}");
+}

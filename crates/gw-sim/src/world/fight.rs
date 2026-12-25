@@ -33,6 +33,9 @@ const SPIRIT_WAITS: Duration = ms(2_100);
 /// late. 4,591 attacks on the same target as before were on time.
 const SPIRIT_LOOKS: (Duration, f32) = (ms(500), 0.45);
 const SPIRIT_AIMS: Duration = ms(820);
+/// Of the attacks of spirits. The wiki says that they can be critical, but not how often. Recorded are 123 of 2,343 on Kappas, which
+/// were hit as if they had no shell.
+const CRITICALS_OF_SPIRITS: f32 = 0.05;
 /// More arrows than this do not count.
 const MOST_PIPS: f32 = 10.0;
 /// Cracked Armor does not go below this.
@@ -130,6 +133,7 @@ pub(super) enum Lands {
 pub(super) enum Way {
     /// With the kind of damage that armor protects from.
     Damage(Option<DamageKind>),
+    /// Only what is said to lessen stolen health does so: https://wiki.guildwars.com/wiki/Life_stealing
     Steal,
     /// Nothing makes it less.
     Lose,
@@ -579,7 +583,9 @@ impl World {
             fighter.upgrades.gains_energy,
         );
         if steals > 0 && self.units[target].is_up() {
-            self.steal(target, index, steals as f32);
+            // https://wiki.guildwars.com/wiki/Life_Draining: "making it function more like Health loss and gain"
+            self.harm(target, index, steals as f32, Way::Lose);
+            self.gain_health(index, steals as f32);
         }
         self.gain_energy(index, gains);
         self.react(index, target, When::Hits);
@@ -713,10 +719,11 @@ impl World {
         })
     }
 
-    /// What spirits that protect somebody leave of this damage.
+    /// What spirits that protect somebody leave of this. Union also works on what is stolen, and Shelter only on damage.
     // https://wiki.guildwars.com/wiki/Shelter: Shelter and Union work in the order in which they were made
-    fn guarded(&mut self, target: usize, mut points: f32) -> f32 {
+    fn guarded(&mut self, target: usize, mut points: f32, way: Way) -> f32 {
         let limits = self.guard(target, |guard| matches!(guard, Guard::Limit { .. }));
+        let limits = limits.filter(|_| way != Way::Steal);
         let lessens = self.guard(target, |guard| matches!(guard, Guard::Less(_)));
         let mut guards: Vec<_> = limits.into_iter().chain(lessens).collect();
         // The units stand in the order in which they came
@@ -943,8 +950,9 @@ impl World {
         let unit = &self.units[target];
         let is_immune = match way {
             Way::Lose => unit.is_immune(Immune::HealthLoss),
-            Way::Damage(_) if unit.is_invulnerable() => true,
-            _ => unit.is_immune(Immune::Damage),
+            // https://wiki.guildwars.com/wiki/Invulnerability: "It does not prevent Life stealing"
+            Way::Steal => false,
+            Way::Damage(_) => unit.is_invulnerable() || unit.is_immune(Immune::Damage),
         };
         if !unit.is_up() || is_immune {
             return;
@@ -1011,24 +1019,33 @@ impl World {
             // https://wiki.guildwars.com/wiki/Juggernaut_Toss: it lies on its back
             let is_flipped = unit.down_until > self.now;
             if matches!(way, Way::Damage(_)) && fighter.shell > 0 && !is_soft && !is_flipped {
-                points = (points - fighter.shell as f32).max(1.0);
+                points = (points - fighter.shell as f32).max(points.min(1.0));
             }
         }
-        if way != Way::Lose {
-            points *= match way {
-                Way::Damage(kind) => unit.part_of_damage_of(kind),
-                _ => unit.part_of_damage(),
-            };
-            if matches!(way, Way::Damage(_)) {
-                points *= unit.times(|gives| match gives {
-                    Gives::LessDamageFrom(condition, percent) if self.units[by].has(condition) => {
-                        Some(-(percent as i32))
-                    }
-                    _ => None,
-                });
-            }
+        if way == Way::Steal {
             let less = unit.sum(|gives| match gives {
-                Gives::LessPoints(points) => Some(points as i32),
+                Gives::LessPointsAndStolen(points) => Some(points as i32),
+                _ => None,
+            });
+            let less = points.min(less.max(0) as f32);
+            points -= less;
+            self.units[target].last_kept_off = less;
+            points = self.turn_to_health(target, points);
+            points = self.guarded(target, points, way);
+            // The last point is the one that kills
+            points = points.min(self.units[target].health.max(0.0) + 1.0);
+        } else if let Way::Damage(kind) = way {
+            points *= unit.part_of_damage_of(kind);
+            points *= unit.times(|gives| match gives {
+                Gives::LessDamageFrom(condition, percent) if self.units[by].has(condition) => {
+                    Some(-(percent as i32))
+                }
+                _ => None,
+            });
+            let less = unit.sum(|gives| match gives {
+                Gives::LessPoints(points) | Gives::LessPointsAndStolen(points) => {
+                    Some(points as i32)
+                }
                 Gives::LessFromCreature(name, points) if self.is_a(by, name) => Some(points as i32),
                 _ => None,
             });
@@ -1069,7 +1086,7 @@ impl World {
             points = self.spare(target, points);
             points = self.turn_to_health(target, points);
             points = self.minion_takes(target, by, points);
-            points = self.guarded(target, points);
+            points = self.guarded(target, points, way);
         }
         if points >= self.units[target].health && self.survives(target) {
             return;
@@ -3174,6 +3191,7 @@ impl World {
         }
     }
 
+    /// Takes effect with what changes healing. Stolen health and the like is [`World::gain_health`].
     pub(super) fn heal(&mut self, index: usize, points: f32) {
         // https://wiki.guildwars.com/wiki/Spirit: they are immune to healing, but not to what gives health in other ways
         if self.units[index].spirit.is_some() {
@@ -4250,11 +4268,16 @@ impl World {
             cause: (skill, SkillKind::Attack),
             holder: None,
         };
+        // https://wiki.guildwars.com/wiki/Turtle_Shell: the only thing for which it matters
+        let has_shell = |unit: &Unit| unit.fighter.as_ref().is_some_and(|it| it.shell > 0);
+        self.units[index].strikes_critically =
+            has_shell(&self.units[target]) && self.comes_true(CRITICALS_OF_SPIRITS);
         let at = self.units[target].agent.position;
         for does in attacks {
             let deed = Deed::new(does, To::Target);
             self.perform_all(by, Some(target), at, &[deed]);
         }
+        self.units[index].strikes_critically = false;
         // https://wiki.guildwars.com/wiki/Vampirism: always the same, and as stolen health, not as healing
         if let Some(master) = self.find(master).filter(|_| heals > 0) {
             self.gain_health(master, heals as f32);

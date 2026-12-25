@@ -498,7 +498,7 @@ impl Reader<'_> {
             }
             (Some("allies"), None) if effect.on.as_deref() == Some(ALLY_HITS) => To::Target,
             (Some("spirits"), _) if is_nearest => To::NearestSpirit,
-            (Some("spirits"), area) => To::Spirits(area.unwrap_or(f32::MAX)),
+            (Some("spirits"), area) => To::Spirits(area.unwrap_or(range::exact::PARTY)),
             (Some("foes"), Some(range)) => around(range),
             (Some("attacker" | "other"), None) => To::Target,
             (None, Some(range)) if self.aim == Aim::Foe => around(range),
@@ -1097,6 +1097,17 @@ mod tests {
         for wanted in wanted {
             assert!(text.contains(wanted), "{wanted} is not in {text}");
         }
+    }
+
+    /// Summon Spirits gave 87 health in all recordings. Shielding Hands also helps against stolen health.
+    #[test]
+    fn spirits_and_stolen_health_go_by_the_wiki() {
+        let allegiance = super::super::rank_of_title("Allegiance rank");
+        assert_has(2100, allegiance, &["CallSpirits", "GainHealth(87)"]);
+        let sunspear = super::super::rank_of_title("Sunspear rank");
+        assert_has(2110, sunspear, &["StealHealth(15)", "heals_master: 20"]);
+        assert_has(299, 12, &["LessPointsAndStolen(15)"]);
+        assert_has(1152, 0, &["StrikeTwice(100)", "lasts: 30s"]);
     }
 
     /// The numbers are those of the wiki for these ranks.
