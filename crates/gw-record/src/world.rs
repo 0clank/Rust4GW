@@ -26,6 +26,7 @@ mod db;
 mod facts;
 mod foes;
 mod gears;
+mod ground_effects;
 mod groups;
 mod maps;
 mod npcs;
@@ -36,6 +37,7 @@ mod wiki_npcs;
 
 use db::Said;
 pub use facts::{Question, facts};
+pub use ground_effects::{GroundDoes, GroundEffect, GroundPlace};
 pub use groups::{Group, GroupKind};
 use npcs::{Met, Npcs};
 pub use npcs::{Npc, NpcsOfMap, Offer, Page, Ware};
@@ -600,6 +602,16 @@ pub fn consumables(home: &Path) -> Answer<Vec<Consumable>> {
 pub fn map(home: &Path, id: u32) -> Answer<Option<MapSeen>> {
     let found = maps::read(&db::read(home)?, "map.id = ?", [id]).said()?;
     Ok(found.into_iter().next())
+}
+
+/// What the ground of a map does to those on it, and where that is.
+pub fn ground_effects(home: &Path, map: u32) -> Answer<Vec<GroundEffect>> {
+    ground_effects::of_map(&db::read(home)?, map).said()
+}
+
+/// Effects of the ground that a map has or may have, and nobody knows where.
+pub fn missing_ground_effects(home: &Path, map: u32) -> Answer<Vec<String>> {
+    ground_effects::missing(&db::read(home)?, map).said()
 }
 
 /// The NPCs of a map. `None` if none were met.
