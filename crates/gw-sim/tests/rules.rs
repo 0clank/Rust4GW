@@ -901,3 +901,40 @@ fn whoever_made_a_spirit_gains_health_and_is_not_healed() {
     assert!(!gains.is_empty());
     assert!(gains.iter().all(|&it| it == 20.0), "{gains:?}");
 }
+
+/// <https://wiki.guildwars.com/wiki/%22Fall_Back!%22>: heroes use it to be faster, but not if all have something else for that.
+#[test]
+fn heroes_shout_for_speed_only_while_the_party_walks_and_somebody_is_slow() {
+    let uses = |walks: bool, has_other: bool| {
+        let faster = |id: u32| {
+            let stay = Stay::new(LONG).gives(Gives::FasterMove(33));
+            let deed = Deed::new(Does::Leaves(stay), To::Party(2_500.0));
+            SimSkill::new(id, Effect::Nothing).recharge(LONG).does(
+                SkillKind::Other,
+                Aim::Own,
+                [deed],
+            )
+        };
+        let foe = Foe::at(900.0, 0.0).health(100_000).notices(5_000.0);
+        let foe = foe.fighter(unarmed().speed(0.0));
+        let sim = Scenario::new(field([foe]))
+            .player(player([faster(2)]))
+            .hero(HeroId(1), player([faster(1)]))
+            .start();
+        if has_other {
+            use_skill(&sim, 1, 0);
+            wait(&sim, 2_000);
+        }
+        for step in 0..12 {
+            if walks {
+                let y = if step % 2 == 0 { 600.0 } else { -600.0 };
+                sim.send(&Command::Move(Position::new(0.0, y))).unwrap();
+            }
+            wait(&sim, 1_000);
+        }
+        times_used(&sim, 1)
+    };
+    assert_eq!(uses(false, false), 0);
+    assert_eq!(uses(true, false), 1);
+    assert_eq!(uses(true, true), 0);
+}
