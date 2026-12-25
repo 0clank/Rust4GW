@@ -83,6 +83,10 @@ pub(crate) struct Unit {
     pub hurt_at: Option<Duration>,
     /// When it last attacked, or began to use a skill on somebody of the other side.
     pub fought_at: Option<Duration>,
+    /// What minions think of it for now.
+    pub favor: Favor,
+    /// Since it died: when the minions that attacked it turn to somebody else.
+    pub left_at: Option<Duration>,
     /// Health that a deep wound has taken, and that comes back when it ends.
     pub wound: f32,
     /// Until then it lies on the ground.
@@ -360,6 +364,16 @@ pub(crate) struct Cast {
 // Utils-Agents.au3: GetIsEnchanted
 const EFFECT_ENCHANTED: u32 = 0x80;
 
+/// What all minions think of a foe for a while. So those beside each other choose the same.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Favor {
+    pub until: Duration,
+    /// How much they like it.
+    pub worth: f32,
+    /// Those that attack it turn to another one if this is lower than their chance to do so.
+    pub leaves: f32,
+}
+
 impl Unit {
     fn new(agent: Agent, role: Role, health: u32) -> Self {
         Self {
@@ -397,6 +411,8 @@ impl Unit {
             last_cast: None,
             hurt_at: None,
             fought_at: None,
+            favor: Favor::default(),
+            left_at: None,
             wound: 0.0,
             down_until: Duration::ZERO,
             last_hit: 0.0,
