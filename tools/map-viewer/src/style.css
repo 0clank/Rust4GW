@@ -57,6 +57,7 @@ select {
 .sign.npc { background: var(--npcs); border-radius: 50%; }
 .sign.foe { background: var(--foes); border-radius: 50%; }
 .sign.note { background: var(--notes); transform: rotate(45deg) scale(0.8); }
+.sign.shrine { background: linear-gradient(#fff, #fff) center / 8px 2px no-repeat, linear-gradient(#fff, #fff) center / 2px 8px no-repeat, var(--shrines); border-radius: 3px; }
 .sign.animal { background: var(--animals); border-radius: 50%; box-shadow: inset 0 0 0 3px var(--animals), inset 0 0 0 6px #fff; }
 .sign.boss { background: var(--bosses); clip-path: polygon(50% 0, 100% 90%, 0 90%); }
 .sign.beyond { background: var(--beyond); }

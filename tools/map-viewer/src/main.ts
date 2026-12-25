@@ -134,6 +134,7 @@ function listLayers(map: GameMap) {
     ["foesNormal", "Foes in normal mode", foes(false), "foe"],
     ["patrols", "Patrols", map.groups.filter((g) => g.patrol.length > 1).length, "patrol"],
     ["bosses", "Bosses with an elite skill", map.bosses.length, "boss"],
+    ["shrines", "Resurrection shrines", map.shrines.length, "shrine"],
     ["animals", "Animals", map.animals.length, "animal"],
     ["notes", "Notes", map.notes.length, "note"],
     ["beyond", "Ground out of reach", map.beyond.size, "beyond", `${Math.round(100 * shareBeyond(map))} %`],
@@ -203,6 +204,7 @@ function listPlaces(map: GameMap) {
   get("places").replaceChildren(
     ...list("Exits", map.exits.map((at) => ({ kind: "exit", at })), leads),
     ...list("Doors", map.doors.map((at) => ({ kind: "door", at })), "Each was closed when somebody recorded it. It can be open at another time."),
+    ...list("Resurrection shrines", map.shrines.map((at) => ({ kind: "shrine", at })), "After a wipe, the party comes back at the nearest one it has been close to."),
     ...(map.groups.length === 0 && map.pieces.size > 0 ? [element("h2", "Groups of foes"), element("p", "No foes are stored for this map.")] : []),
     ...list("Groups of foes", map.groups.map((at) => ({ kind: "group", at }))),
     ...list("Bosses with an elite skill", map.bosses.map((at) => ({ kind: "boss", at }))),
@@ -222,6 +224,7 @@ function titleOf(place: Place): string {
   switch (place.kind) {
     case "exit": return `Exit ${place.at.number}`;
     case "door": return map && map.doors.length > 1 ? `Door ${map.doors.indexOf(place.at) + 1}` : "Door";
+    case "shrine": return "Resurrection shrine";
     case "npc": return place.at.name ?? `Unnamed (model ${place.at.model})`;
     case "animal":
       return place.at.name ?? `Unnamed animal (model ${place.at.model})`;
@@ -241,6 +244,7 @@ function factsOf(place: Place): [string, string][] {
   switch (place.kind) {
     case "exit": return [];
     case "door": return [["Ground", `Level ${place.at.plane}, was closed`]];
+    case "shrine": return [["Source", "Read from the props of the map in Gw.dat"]];
     case "npc": {
       const n = place.at;
       return [

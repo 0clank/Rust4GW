@@ -160,4 +160,4 @@ function nearest(exits: readonly Spot[], portal: Spot): number | undefined {
 }
 
 /** Whether a place is on one of the pieces, or as near as an exit is to the ground it leads from. */
-export const isNear = (pieces: Iterable<Piece>, at: Spot) => [...pieces].some((piece) => distance(piece, at) < EXIT);
+export const isNear = (pieces: Iterable<Piece>, at: Spot, within = EXIT) => [...pieces].some((piece) => distance(piece, at) < within);
