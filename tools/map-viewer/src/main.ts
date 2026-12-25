@@ -5,7 +5,8 @@ import "./style.css";
 import { inMap, isIn, type Area } from "./continent";
 import { planesAt } from "./ground";
 import { areaAt } from "./picture";
-import { COLORS, areaName, groupName, View, type Layer, type Place } from "./view";
+import { COLORS, LAYERS, areaName, groupName, View, type Layer, type Place } from "./view";
+import { kinds, lookOf, marksOf, QUESTS, questLayers } from "./kinds";
 import { questsOf, type Told } from "./quests";
 import { CAMPAIGNS, CLASSES, canBegin, wayOf } from "./story";
 import { waresOf, type List } from "./wares";
@@ -127,12 +128,52 @@ function listViews() {
   get("turning").hidden = !view.isDeep;
 }
 
+/** Kept in this browser, so that the page looks the same the next time. */
+const settings: { hidden: string[]; closed: string[]; profession: string | null } = { hidden: [], closed: [], profession: null };
+try {
+  Object.assign(settings, JSON.parse(localStorage.getItem("map-viewer") ?? "{}"));
+} catch {
+  // Without them, everything is shown
+}
+for (const layer of LAYERS) if (settings.hidden.includes(layer)) view.setShown(layer, false);
+view.profession = CLASSES.find((one) => one === settings.profession) ?? null;
+
+function keepSettings() {
+  settings.hidden = LAYERS.filter((layer) => !view.shown.has(layer));
+  try {
+    localStorage.setItem("map-viewer", JSON.stringify(settings));
+  } catch {
+    // They only last until the page is closed
+  }
+}
+
+function switchLayers(layers: Layer[], on: boolean) {
+  for (const layer of layers) view.setShown(layer, on);
+  keepSettings();
+  if (map) listLayers(map);
+}
+
+function iconOf({ color, icon }: { color: string; icon?: string }): Element {
+  const space = "http://www.w3.org/2000/svg";
+  const sign = document.createElementNS(space, "svg");
+  sign.setAttribute("viewBox", "0 0 36 36");
+  sign.setAttribute("class", "icon");
+  const circle = document.createElementNS(space, "circle");
+  for (const [name, value] of [["cx", "18"], ["cy", "18"], ["r", "18"], ["fill", color]] as const) circle.setAttribute(name, value);
+  sign.append(circle);
+  if (icon) {
+    const path = document.createElementNS(space, "path");
+    for (const [name, value] of [["d", icon], ["transform", "translate(6 6)"], ["fill", "#fff"], ["fill-rule", "evenodd"]] as const) path.setAttribute(name, value);
+    sign.append(path);
+  }
+  return sign;
+}
+
 function listLayers(map: GameMap) {
   const foes = (hard: boolean) => map.groups.filter((g) => g.hard === hard).reduce((sum, g) => sum + g.foes.length, 0);
   const rows: [Layer, string, number, string, string?][] = [
     ["exits", "Exits", map.exits.length, "exit"],
     ["doors", "Doors", map.doors.length, "door"],
-    ["npcs", "NPCs", map.npcs.length, "npc"],
     ["foesHard", "Foes in hard mode", foes(true), "foe"],
     ["foesNormal", "Foes in normal mode", foes(false), "foe"],
     ["patrols", "Patrols", map.groups.filter((g) => g.patrol.length > 1).length, "patrol"],
@@ -142,17 +183,79 @@ function listLayers(map: GameMap) {
     ["notes", "Notes", map.notes.length, "note"],
     ["beyond", "Ground out of reach", map.beyond.size, "beyond", `${Math.round(100 * shareBeyond(map))} %`],
   ];
+  const npcs = new Map(kinds.map((kind) => [kind, 0]));
+  const quests = new Map(questLayers.map((layer) => [layer, 0]));
+  for (const npc of map.npcs) {
+    npcs.set(npc.kind, npcs.get(npc.kind)! + 1);
+    for (const layer of marksOf(npc, view.profession).layers) quests.set(layer, quests.get(layer)! + 1);
+  }
+  const isUsed = ([, count]: [Layer, number]) => count > 0;
+  const row = (layer: Layer, name: string, count: string, sign: Element) => {
+    const label = element("label", "", "layer");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = view.shown.has(layer);
+    box.addEventListener("change", () => switchLayers([layer], box.checked));
+    label.append(box, sign, element("span", name), element("b", count));
+    return label;
+  };
+  const group = (name: string, layers: Layer[], content: HTMLElement[]) => {
+    if (layers.length === 0) return [];
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.setAttribute("aria-label", `All: ${name}`);
+    const on = layers.filter((layer) => view.shown.has(layer)).length;
+    box.checked = on === layers.length;
+    box.indeterminate = on > 0 && on < layers.length;
+    box.addEventListener("change", () => switchLayers(layers, box.checked));
+    const all = element("details", "", "layer-group") as HTMLDetailsElement;
+    all.open = !settings.closed.includes(name);
+    all.addEventListener("toggle", () => {
+      settings.closed = settings.closed.filter((one) => one !== name).concat(all.open ? [] : [name]);
+      keepSettings();
+    });
+    all.append(element("summary", name), ...content);
+    const line = element("div", "", "layer-line");
+    line.append(box, all);
+    return [line];
+  };
+  const usedKinds = [...npcs].filter(isUsed);
+  const hasQuests = map.npcs.some((npc) => marksOf(npc, null).layers.length > 0);
+  const used = rows.filter(([, , count]) => count > 0);
+  const every = element("div", "", "layer-all");
+  every.append(...([["Show all", true], ["Hide all", false]] as const).map(([name, on]) => {
+    const button = element("button", name, "button") as HTMLButtonElement;
+    button.type = "button";
+    button.addEventListener("click", () => switchLayers(LAYERS, on));
+    return button;
+  }));
+  const picked = document.createElement("select");
+  picked.append(new Option("For all classes", ""), ...CLASSES.map((one) => new Option(`Only for a ${one}`, one, false, one === view.profession)));
+  picked.setAttribute("aria-label", "For which class quests are marked");
+  picked.addEventListener("change", () => {
+    settings.profession = view.profession = picked.value || null;
+    keepSettings();
+    view.redraw();
+    listLayers(map);
+  });
+  // The list is made new after each change, and should stay where it is
+  const top = get("layers").scrollTop;
   get("layers").replaceChildren(
-    ...rows.filter(([, , count]) => count > 0).map(([layer, name, count, sign, written]) => {
-      const row = element("label", "", "layer");
-      const box = document.createElement("input");
-      box.type = "checkbox";
-      box.checked = view.shown.has(layer);
-      box.addEventListener("change", () => view.setShown(layer, box.checked));
-      row.append(box, element("i", "", `sign ${sign}`), element("span", name), element("b", written ?? String(count)));
-      return row;
-    }),
+    every,
+    ...group("NPCs", usedKinds.map(([kind]) => kind), usedKinds.map(([kind, count]) => row(kind, lookOf(kind).name, String(count), iconOf(lookOf(kind))))),
+    ...group("NPCs with quests", hasQuests ? questLayers : [], [picked, ...questLayers.map((layer) => {
+      const { name, sign, color, ink } = QUESTS[layer];
+      const badge = element("i", sign, "sign quest-sign");
+      badge.style.background = color;
+      badge.style.color = ink;
+      return row(layer, name, String(quests.get(layer)), badge);
+    })]),
+    ...group("Map", [...used.map(([layer]) => layer), "names"], [
+      ...used.map(([layer, name, count, sign, written]) => row(layer, name, written ?? String(count), element("i", "", `sign ${sign}`))),
+      row("names", "Names", "", element("i", "Aa", "sign names-sign")),
+    ]),
   );
+  get("layers").scrollTop = top;
 }
 
 /** How a foe came that was not there from the beginning. */

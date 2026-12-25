@@ -54,7 +54,6 @@ select {
 .sign { width: 12px; height: 12px; flex: none; }
 .sign.exit { background: var(--exits); }
 .sign.door { background: var(--doors); border-radius: 5px 5px 0 0; }
-.sign.npc { background: var(--npcs); border-radius: 50%; }
 .sign.foe { background: var(--foes); border-radius: 50%; }
 .sign.note { background: var(--notes); transform: rotate(45deg) scale(0.8); }
 .sign.shrine { background: linear-gradient(#fff, #fff) center / 8px 2px no-repeat, linear-gradient(#fff, #fff) center / 2px 8px no-repeat, var(--shrines); border-radius: 3px; }
@@ -62,6 +61,17 @@ select {
 .sign.boss { background: var(--bosses); clip-path: polygon(50% 0, 100% 90%, 0 90%); }
 .sign.beyond { background: var(--beyond); }
 .sign.patrol { height: 0; border-top: 2px dashed var(--foes); }
+
+.icon { width: 18px; height: 18px; flex: none; }
+.quest-sign { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--soft); font: 700 12px/16px "Zen Kaku Gothic New", sans-serif; text-align: center; }
+.names-sign { width: 18px; height: auto; font: 500 12px/1 "Zen Kaku Gothic New", sans-serif; }
+#layers { max-height: 42%; overflow: auto; flex: none; }
+.layer-all { display: flex; gap: 6px; margin-bottom: 10px; }
+.layer-line { display: flex; align-items: start; gap: 9px; }
+.layer-line > input { width: 16px; height: 16px; margin: 6px 0 0; accent-color: var(--ink); flex: none; }
+.layer-group { flex: 1; min-width: 0; padding-bottom: 6px; }
+.layer-group summary { padding: 3px 0; font-weight: 700; cursor: pointer; }
+.layer-group select { margin: 2px 0 4px; padding: 4px 6px; font-size: 14px; font-weight: 500; }
 
 h1, h2 { margin: 0; font-weight: 700; line-height: 1.25; }
 h1 { font-size: 24px; }
@@ -192,5 +202,5 @@ canvas:focus-visible { outline-offset: -3px; }
   body { grid-template: minmax(0, 1fr) 42dvh / minmax(0, 1fr); }
   main { order: -1; }
   #panel { display: block; overflow: auto; }
-  #details { max-height: none; }
+  #details, #layers { max-height: none; }
 }

@@ -3,17 +3,17 @@
 import { Camera } from "./camera";
 import type { Area } from "./continent";
 import { walls, type Line } from "./ground";
+import { kinds, lookOf, marksOf, QUESTS, questLayers, type Kind, type Marks, type QuestLayer } from "./kinds";
 import { Pictures } from "./picture";
 import { Relief } from "./relief";
 import { Scene } from "./scene";
-import type { Animal, Boss, Foe, GameMap, Group, Point } from "./world";
+import type { Animal, Boss, Foe, GameMap, Group, Npc, Point } from "./world";
 
-export type Layer = "exits" | "doors" | "npcs" | "foesHard" | "foesNormal" | "patrols" | "notes" | "bosses" | "shrines" | "animals" | "beyond";
+export type Layer = Kind | QuestLayer | "names" | "exits" | "doors" | "foesHard" | "foesNormal" | "patrols" | "notes" | "bosses" | "shrines" | "animals" | "beyond";
 
 export const COLORS = {
   exits: "#d99a00",
   doors: "#8a4b16",
-  npcs: "#00796b",
   foes: "#c22f3d",
   notes: "#7b3fa0",
   bosses: "#8a1c2b",
@@ -31,6 +31,10 @@ export const RIM = "#0f171b";
 
 /** How wide the edge of the ground is drawn, in pixels: wider from closer, and never too thin to see. */
 export const edgeWidth = (zoom: number) => Math.min(8, Math.max(2, zoom * 60));
+
+export const LAYERS: Layer[] = [
+  ...kinds, ...questLayers, "names", "exits", "doors", "foesHard", "foesNormal", "patrols", "notes", "bosses", "shrines", "animals", "beyond",
+];
 
 /** What can be pointed at or chosen. `at` is where it stands on the map. */
 export type Place =
@@ -80,7 +84,9 @@ interface Drawing {
 }
 
 export class View {
-  readonly shown = new Set<Layer>(["exits", "doors", "npcs", "foesHard", "foesNormal", "patrols", "notes", "bosses", "shrines", "animals", "beyond"]);
+  readonly shown = new Set<Layer>(LAYERS);
+  /** Only quests that this class can do are marked. Null for all */
+  profession: string | null = null;
   chosen: Place | undefined;
 
   private readonly pen: CanvasRenderingContext2D;
@@ -103,6 +109,8 @@ export class View {
   /** Whether the whole map is in view, and should stay so when the window changes its size */
   private whole = true;
   private readonly pictures = new Pictures();
+  private readonly icons = new Map<Kind, Path2D>();
+  private seen = new WeakMap<Npc, { marks: Marks; of: string | null }>();
 
   constructor(private readonly canvas: HTMLCanvasElement, private readonly back: HTMLCanvasElement, private readonly drawn: (unit: number) => void) {
     const pen = canvas.getContext("2d");
@@ -322,6 +330,41 @@ export class View {
     return (this.map?.groups ?? []).filter((g) => this.shown.has(g.hard ? "foesHard" : "foesNormal"));
   }
 
+  /** The marks of an NPC. Worked out once, because each frame asks for them. */
+  private marksAt(npc: Npc) {
+    let about = this.seen.get(npc);
+    if (!about || about.of !== this.profession) {
+      about = { marks: marksOf(npc, this.profession), of: this.profession };
+      this.seen.set(npc, about);
+    }
+    return about.marks;
+  }
+
+  /** The signs above an NPC for the quests that are shown. */
+  private signs(npc: Npc): { sign: string; color: string; ink: string }[] {
+    const { layers, classes, isClassMain } = this.marksAt(npc);
+    return layers.filter((layer) => this.shown.has(layer)).map((layer) => {
+      // A quest of a class can be a main quest too, and then has its color
+      const { color, ink } = QUESTS[layer === "questsClass" && isClassMain ? "questsMain" : layer];
+      const { sign } = QUESTS[layer];
+      const [only, ...others] = classes;
+      return { sign: layer === "questsClass" && only && others.length === 0 ? PROFESSIONS[only] ?? sign : sign, color, ink };
+    });
+  }
+
+  /** Half the width of the mark of an NPC. From far away on a continent, the symbols would only cover each other. */
+  private npcSize(npc: Npc) {
+    const isFar = (this.map?.areas.length ?? 0) > 0 && this.zoom < CLOSE;
+    return npc.kind === "others" || isFar ? Math.max(5.5, this.size()) : Math.max(9, this.size() * 1.1);
+  }
+
+  /** Where the signs of an NPC are: their middles and how far each reaches. */
+  private signSpots(npc: Npc, count: number) {
+    const reach = this.size() < 6 ? 5 : 7;
+    const high = -this.npcSize(npc) - reach + 1;
+    return { reach, high, all: Array.from({ length: count }, (_, i) => (i - (count - 1) / 2) * (2 * reach + 1)) };
+  }
+
   private marks(): Place[] {
     const map = this.map;
     if (!map) return [];
@@ -333,7 +376,7 @@ export class View {
       ...on("bosses", map.bosses).map((at) => ({ kind: "boss", at }) as const),
       ...on("animals", map.animals).map((at) => ({ kind: "animal", at }) as const),
       ...on("shrines", map.shrines.filter((shrine) => !shrine.beyond || this.shown.has("beyond"))).map((at) => ({ kind: "shrine", at }) as const),
-      ...on("npcs", map.npcs).map((at) => ({ kind: "npc", at }) as const),
+      ...map.npcs.filter((npc) => this.shown.has(npc.kind) || this.signs(npc).length > 0).map((at) => ({ kind: "npc", at }) as const),
       ...on("doors", map.doors.filter((door) => !door.beyond || this.shown.has("beyond"))).map((at) => ({ kind: "door", at }) as const),
       ...on("exits", this.exits()).map((at) => ({ kind: "exit", at }) as const),
     ];
@@ -521,8 +564,9 @@ export class View {
       }
     } else if (place.kind === "npc" || place.kind === "foe") {
       const { looks, profession } = place.at;
-      const half = place.kind === "npc" ? Math.max(5.5, size) : place.at.boss ? size * 1.4 : size;
-      pen.fillStyle = place.kind === "npc" ? COLORS.npcs : COLORS.foes;
+      const kind = place.kind === "npc" ? place.at.kind : undefined;
+      const half = place.kind === "npc" ? this.npcSize(place.at) : place.at.boss ? size * 1.4 : size;
+      pen.fillStyle = kind ? lookOf(kind).color : COLORS.foes;
       // Seen from closer, a tip shows where it looks
       if (half > 6) {
         // 3D turns the map, and with it where everybody looks
@@ -543,9 +587,44 @@ export class View {
         pen.beginPath();
         pen.arc(0, 0, half * 0.5, 0, 2 * Math.PI);
         pen.fill();
+      } else if (kind && lookOf(kind).icon) {
+        if (half >= 8) this.icon(kind, half);
       } else if (half >= 8 && profession) this.letters(PROFESSIONS[profession] ?? "", half, "#fff");
+      if (place.kind === "npc") this.drawSigns(place.at);
     }
     pen.restore();
+  }
+
+  private icon(kind: Kind, half: number) {
+    const { pen } = this;
+    let path = this.icons.get(kind);
+    if (!path) this.icons.set(kind, path = new Path2D(lookOf(kind).icon));
+    pen.save();
+    const scale = (half * 1.3) / 24;
+    pen.scale(scale, scale);
+    pen.translate(-12, -12);
+    pen.fillStyle = "#fff";
+    pen.fill(path, "evenodd");
+    pen.restore();
+  }
+
+  private drawSigns(npc: Npc) {
+    const { pen } = this;
+    const signs = this.signs(npc);
+    const { reach, high, all } = this.signSpots(npc, signs.length);
+    signs.forEach(({ sign, color, ink }, i) => {
+      pen.save();
+      pen.translate(all[i]!, high);
+      pen.beginPath();
+      pen.arc(0, 0, reach, 0, 2 * Math.PI);
+      pen.fillStyle = color;
+      pen.strokeStyle = color === "#ffffff" ? EDGE : "#fff";
+      pen.lineWidth = 1.2;
+      pen.fill();
+      pen.stroke();
+      this.letters(sign, reach * (sign.length > 1 ? 0.86 : 1.15), ink);
+      pen.restore();
+    });
   }
 
   private letters(what: string, half: number, color: string) {
@@ -587,6 +666,8 @@ export class View {
 
   /** Names, as many as fit without covering each other or seeming to belong to another mark. The first ones matter most. */
   private labels(marks: Place[], together: Group[]) {
+    const signed = marks.flatMap((place) => (place.kind === "npc" ? [place.at] : []));
+    if (!this.shown.has("names")) [marks, together] = [[], []];
     const { pen } = this;
     const gap = Math.max(8, this.size()) + 5;
     const near = this.zoom > 0.2;
@@ -614,7 +695,12 @@ export class View {
     pen.textBaseline = "middle";
     const height = 20;
     const marked = wanted.map(({ of, owner }) => ({ owner, of: of.map((at) => this.toScreen(at)) }));
-    const taken: [number, number, number, number][] = [];
+    const taken = signed.flatMap((npc): [number, number, number, number][] => {
+      const { reach, high, all } = this.signSpots(npc, this.signs(npc).length);
+      const [x, y] = this.toScreen(npc);
+      const [first, last] = [all[0], all.at(-1)];
+      return first === undefined || last === undefined ? [] : [[x + first - reach, y + high - reach, x + last + reach, y + high + reach]];
+    });
     pen.textAlign = "center";
     pen.lineWidth = 4;
     pen.strokeStyle = "rgba(28, 40, 46, 0.85)";

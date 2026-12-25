@@ -25,6 +25,11 @@ and the bosses with an elite skill:
 - "3D" shows slopes, stairs and bridges with their real height. The right mouse button (or Shift and the left one)
   turns the map, as do Q, E, R and F. Without recorded
   heights, those of `ground.db` are used, in which bridges and stairs have none.
+- Each kind of NPC has a symbol of its own, such as merchants, collectors or storage. The signs above them tell which
+  quests start there: a gold `!` for a main quest, a blue `!` for a side quest, and the letters of a class (a star for
+  several) for quests that only this class can do, in gold if it is a main quest. `?` means that a quest goes on or ends there.
+- Everything can be switched on and off on the left, each kind by itself or all together. An NPC stays as long as its kind
+  or one of its signs is switched on. The signs can be limited to one class. The page remembers all of this.
 - A click on an NPC also shows what the wiki says about it: what a collector wants and gives, what merchants and crafters
   sell or make and what it costs, the skills of a trainer, and quests. Long lists open with a click. What traders have, with
   their prices, comes from recordings.
