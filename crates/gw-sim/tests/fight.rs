@@ -1187,6 +1187,51 @@ fn a_minion_sometimes_turns_to_another_foe_while_its_own_still_lives() {
     assert!((0.05..0.45).contains(&part), "{part} of them");
 }
 
+/// In recordings minions attacked the foe next to them, also when it had come there after they had gone for another one.
+#[test]
+fn a_minion_on_its_way_turns_to_a_foe_that_is_nearer() {
+    let foe = |x, y| {
+        Foe::at(x, y)
+            .health(100_000)
+            .notices(0.0)
+            .fighter(unarmed().speed(0.0))
+    };
+    let turns = |y: f32| {
+        let foes = [target(unarmed()), foe(2_000.0, y), foe(-4_000.0, 0.0)];
+        let sim = necromancer(minion(), foes);
+        kill(&sim, 0..1);
+        sim.world(|world| {
+            let first = world.foes()[1].id;
+            world.put(first, Position::new(1_800.0, y));
+        });
+        use_skill(&sim, 1);
+        for _ in 0..80 {
+            wait(&sim, 100);
+            if minions(&sim)
+                .first()
+                .is_some_and(|it| it.position.x > 1_050.0)
+            {
+                break;
+            }
+        }
+        let own = minions(&sim)[0].clone();
+        let near = Position::new(own.position.x + 200.0, own.position.y - 250.0);
+        let other = sim.world(|world| {
+            let other = world.foes()[2].id;
+            world.put(other, near);
+            other
+        });
+        wait(&sim, 6_000);
+        let first = sim.log().into_iter().find_map(|it| match it.what {
+            Happened::Attacks { by, target } if by == own.id => target,
+            _ => None,
+        });
+        first == Some(other)
+    };
+    let turned = (0..8).filter(|it| turns(*it as f32 * 30.0)).count();
+    assert!(turned >= 5, "{turned} of 8");
+}
+
 /// Recorded on four maps: 2.0 to 2.4 s after it was raised. Another foe stands right next to it.
 #[test]
 fn a_minion_does_nothing_right_after_it_was_raised() {

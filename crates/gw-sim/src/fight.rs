@@ -2234,6 +2234,16 @@ pub(crate) struct Pending {
     pub deeds: Vec<Deed>,
 }
 
+/// The second hit of two daggers, on its way.
+#[derive(Clone, Debug)]
+pub(crate) struct SecondStrike {
+    pub at: Duration,
+    pub by: gw_core::AgentId,
+    pub target: gw_core::AgentId,
+    /// Not for an attack without a skill.
+    pub skill: Option<crate::scenario::SimSkill>,
+}
+
 /// Always the same numbers for the same start, so that a run can be repeated.
 #[derive(Clone, Debug)]
 pub(crate) struct Dice(pub u64);

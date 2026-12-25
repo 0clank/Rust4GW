@@ -229,7 +229,7 @@ pub fn minion(kind: Kind, level: u32, death_magic: u32) -> Minion {
         _ => 0,
     };
     let (every, reach) = match kind {
-        Kind::BoneFiend => (FIEND_HITS_EVERY, range::exact::LONGBOW / 2.0),
+        Kind::BoneFiend => (FIEND_HITS_EVERY, 715.0),
         _ => (HITS_EVERY, range::exact::TOUCH),
     };
     let fighter = Fighter::new(level)

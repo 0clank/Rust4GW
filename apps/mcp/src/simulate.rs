@@ -665,6 +665,8 @@ struct Loader<'a> {
     ranks: BTreeMap<(u32, u8, String), u32>,
     /// By model and level, in percent.
     strengths: BTreeMap<(u32, u8), u32>,
+    /// How far some kinds of foes attack, where it is not as far as their weapon should reach.
+    reaches: BTreeMap<u32, u32>,
     /// By skill, what of it cannot be simulated.
     missing: BTreeMap<String, BTreeSet<String>>,
     /// Somebody on the map has to be put to rest.
@@ -688,6 +690,7 @@ impl<'a> Loader<'a> {
             strengths: strengths
                 .map(|(model, level, it)| ((model, level), it))
                 .collect(),
+            reaches: world::foe_reaches(home)?.into_iter().collect(),
             ranks: ranks
                 .map(|(model, level, attribute, rank)| ((model, level, attribute), rank))
                 .collect(),
@@ -980,10 +983,15 @@ impl<'a> Loader<'a> {
             None => Vec::new(),
         };
         let main = main_attribute(profession, &all);
-        let weapon = weapons::of_foe(&stats, own, profession, main, &self.weapons);
+        let number = (at.x as i64 * 31 + at.y as i64).unsigned_abs() as usize;
+        let weapon = weapons::of_foe(&stats, own, profession, main, number, &self.weapons);
         let strength = self.strengths.get(&(model, level)).copied().unwrap_or(100);
         let weapon = weapon.ok_or("the database has no wands")?;
-        let weapon = weapon.in_hard_mode().stronger(strength);
+        let mut weapon = weapon.in_hard_mode().stronger(strength);
+        weapon.reach = self
+            .reaches
+            .get(&model)
+            .map_or(weapon.reach, |it| *it as f32);
         let health = match usual(|it| &it.max_health) {
             Some(health) => health as u32,
             None => world::hard_health(self.home, level)?.unwrap_or(20 * u32::from(level) + 80),
@@ -1076,7 +1084,6 @@ impl<'a> Loader<'a> {
         let mut build = Skills::default();
         if let Some(foe) = &known {
             let seen = used.iter().map(|id| plain_name(*id)).collect();
-            let number = (at.x as i64 * 31 + at.y as i64).unsigned_abs() as usize;
             let all = world::skills_of_foe(self.home, foe.id)?;
             build = builds::choose(foe, &all, level, &self.places, &seen, number);
             used.retain(|id| !build.others.contains(&plain_name(*id)));

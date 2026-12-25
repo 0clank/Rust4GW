@@ -8,8 +8,8 @@ use super::shots::lands_after;
 use super::{Happened, THINK, World};
 use crate::fight::{
     Against, Condition, DamageKind, Deed, Does, ELEMENTS, Each, Fighter, Gives, Guard, Immune,
-    Laid, LaidWhat, Minion, OnlyIf, Pending, Per, Piece, SkillKind, Spirit, Stay, Staying, To,
-    When, Which, While, Zone, ZoneFor,
+    Laid, LaidWhat, Minion, OnlyIf, Pending, Per, Piece, SecondStrike, SkillKind, Spirit, Stay,
+    Staying, To, When, Which, While, Zone, ZoneFor,
 };
 use crate::ms;
 use crate::scenario::{Effect, SimSkill};
@@ -127,6 +127,11 @@ pub(super) enum Lands {
     Blocked,
     Misses,
 }
+
+/// The second hit of a double strike or a dual attack comes so much later: the 238 recorded ones of foes did after 300 to 390 ms.
+const SECOND_DAGGER: Duration = ms(330);
+// https://wiki.guildwars.com/wiki/Patient_Spirit
+const PATIENT_SPIRIT: gw_core::SkillId = gw_core::SkillId(2061);
 
 /// How health is taken.
 #[derive(Clone, Copy, PartialEq)]
@@ -264,6 +269,7 @@ impl World {
             self.act_as_spirit(index);
         }
         self.land_shots();
+        self.land_second_strikes();
         let due: Vec<_> = self
             .pending
             .extract_if(.., |pending| pending.at <= now)
@@ -303,7 +309,40 @@ impl World {
         for other in std::iter::once(target).chain(self.others_in_reach(index, target, None)) {
             let lands = self.strike(index, other, &Blow::default());
             if lands == Lands::Hits && self.comes_true(twice) && self.units[other].is_up() {
-                self.strike(index, other, &Blow::default());
+                self.strikes_again(index, other, None);
+            }
+        }
+    }
+
+    /// The other dagger follows, with everything that this skill does.
+    fn strikes_again(&mut self, index: usize, target: usize, skill: Option<SimSkill>) {
+        self.second_strikes.push(SecondStrike {
+            at: self.now + SECOND_DAGGER,
+            by: self.units[index].id(),
+            target: self.units[target].id(),
+            skill,
+        });
+    }
+
+    fn land_second_strikes(&mut self) {
+        let now = self.now;
+        let due: Vec<_> = self
+            .second_strikes
+            .extract_if(.., |second| second.at <= now)
+            .collect();
+        for second in due {
+            let (Some(index), Some(target)) = (self.find(second.by), self.find(second.target))
+            else {
+                continue;
+            };
+            if !self.units[index].is_up() || !self.units[target].is_up() {
+                continue;
+            }
+            match &second.skill {
+                Some(skill) => self.perform_once(index, target, skill),
+                None => {
+                    self.strike(index, target, &Blow::default());
+                }
             }
         }
     }
@@ -1524,11 +1563,10 @@ impl World {
         // Both hits of a dual attack do everything, and each can miss by itself
         // https://wiki.guildwars.com/wiki/Dual_attack
         let is_dual = skill.kind == SkillKind::Attack && skill.data.combo == 3;
-        for _ in 0..if is_dual { 2 } else { 1 } {
-            if self.units[index].is_up() && self.units[target].is_up() || !is_dual {
-                self.perform_once(index, target, skill);
-            }
+        if is_dual {
+            self.strikes_again(index, target, Some(skill.clone()));
         }
+        self.perform_once(index, target, skill);
     }
 
     fn perform_once(&mut self, index: usize, target: usize, skill: &SimSkill) {
@@ -2646,11 +2684,15 @@ impl World {
                 let mut slots = unit.skills.iter();
                 let used = slots.find(|slot| slot.skill.data.id == skill);
                 let attribute = used.map(|slot| slot.skill.attribute);
+                // https://wiki.guildwars.com/wiki/Healer's_Boon: what enchantments heal later is not made more, except with
+                // Patient Spirit
+                let is_indirect = by.holder.is_some() && skill != PATIENT_SPIRIT;
                 let more = unit.sum(|gives| match gives {
                     Gives::HealsMore(of, percent) if attribute == Some(of) => Some(percent),
                     Gives::HealsPercent(percent) => Some(percent),
                     _ => None,
                 });
+                let more = if is_indirect { 0 } else { more };
                 self.heal(target, (points * (100 + more).max(0) as u32) as f32 / 100.0);
                 self.react(target, own, When::Healed);
             }

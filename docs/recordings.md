@@ -104,6 +104,7 @@ only write to `logs`, and somebody adds a recording by hand, see below. The tabl
 | `seen_party_speed`, `seen_party_effect`, `seen_spirit` | Recorded: how fast the party walked with which effects, how long effects on it lasted, and how often its spirits attacked |
 | `foe_rank` | By hand: ranks of foes that the wiki does not have, worked out from how long their effects lasted, and why. A guess |
 | `foe_weapon` | By hand: how much stronger or weaker the weapon of a foe is than usual for its level and profession, in percent, worked out from the points of its hits, and why |
+| `foe_reach` | By hand: from how far foes attack that do so from less far than what they hold should reach, worked out from their attacks, and why |
 | `ground_effect`, `ground_effect_does` | From the wiki: what the ground does to those on it, such as ice, water or gas. `note` tells where recordings show something else |
 | `ground_effect_place` | Where it is on a map: a circle, or all terrain between two heights that can be reached from a point, such as a lake. The view `ground_effect_missing` lists the areas where the wiki knows of it, but nobody knows the place |
 | `foe_rival`, `foe_habit` | From the wiki: which foes of an area fight each other, and which are passive, never move or only flee |

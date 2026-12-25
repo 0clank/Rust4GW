@@ -938,3 +938,66 @@ fn heroes_shout_for_speed_only_while_the_party_walks_and_somebody_is_slow() {
     assert_eq!(uses(true, false), 1);
     assert_eq!(uses(true, true), 0);
 }
+
+/// On whom a hero uses this skill. The player attacks the first of three foes, and the last one has the least health.
+fn targets_of_hero(skill: SimSkill) -> [usize; 3] {
+    let foe = |y| {
+        let foe = Foe::at(700.0, y).health(100_000).notices(5_000.0);
+        foe.fighter(unarmed().speed(0.0))
+    };
+    let sim = Scenario::new(field([foe(0.0), foe(400.0), foe(-400.0)]))
+        .player(player([]).health(100_000))
+        .hero(HeroId(1), player([skill.recharge(ms(2_000))]))
+        .start();
+    let ids = sim.world(|world| {
+        let ids: Vec<_> = world.foes().iter().map(|foe| foe.id).collect();
+        world.set_health(ids[2], 0.4);
+        ids
+    });
+    let session = Session::new(&sim, Control::new(), 1, |_| {});
+    session.send(Command::Attack(ids[0])).unwrap();
+    wait(&sim, 120_000);
+    let log = sim.log();
+    let on = |id| {
+        let is_it =
+            |it: &&Entry| matches!(it.what, Happened::SkillUsed { target, .. } if target == id);
+        log.iter().filter(is_it).count()
+    };
+    [on(ids[0]), on(ids[1]), on(ids[2])]
+}
+
+/// Of 767 recorded Spiritual Pains with somebody weaker there than the target of the player 66% were on the weakest and 25% on the
+/// target.
+#[test]
+fn heroes_use_spiritual_pain_on_the_weakest() {
+    let [first, other, weakest] = targets_of_hero(at_foe(1336, Does::Damage(1, None)));
+    assert!(weakest > 2 * first && first > 0, "{first} and {weakest}");
+    assert_eq!(other, 0);
+    let [first, other, weakest] = targets_of_hero(at_foe(1, Does::Damage(1, None)));
+    assert!(first > 10);
+    assert_eq!((other, weakest), (0, 0));
+}
+
+/// 78% of 368 recorded Panics were on the target of the player, and 18% of 637 Mistrusts, which only one foe gets.
+#[test]
+fn heroes_use_a_hex_for_several_on_the_target_of_the_player() {
+    let hex = |to| {
+        let waits =
+            Stay::new(ms(1_000)).on(When::Ends, Deed::new(Does::Damage(1, None), To::Holder));
+        let deed = Deed::new(Does::Leaves(waits), to);
+        let hex = SimSkill::new(1, Effect::Nothing).range(1_000.0);
+        hex.activation(ms(250))
+            .energy(0)
+            .does(SkillKind::Hex, Aim::Foe, [deed])
+    };
+    let around = To::FoesAround {
+        range: 100.0,
+        with_target: true,
+        most: None,
+    };
+    let [first, other, weakest] = targets_of_hero(hex(around));
+    assert!(first > 10);
+    assert_eq!((other, weakest), (0, 0));
+    let [_, other, weakest] = targets_of_hero(hex(To::Target));
+    assert!(other > 0 && weakest > 0);
+}
