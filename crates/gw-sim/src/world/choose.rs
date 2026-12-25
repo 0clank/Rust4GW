@@ -16,9 +16,13 @@ use crate::unit::{Doing, Role, Unit};
 /// Whom foes attack. Each of these adds to how much a target is worth, and one that is worth 1 more is chosen e times as often.
 /// Fitted with 3,833 new targets of attacks and 4,075 of spells in recordings of 13 maps, without telling it the map.
 const WORTH_OF_SPIRIT: f32 = -1.2;
-/// More of it for the first target of foes, from afar and for those who have to stand next to it. Of 794 recorded first targets of
-/// the second kind 16% were spirits, and of 877 of the others 14%.
-const WORTH_OF_SPIRIT_COMING: (f32, f32) = (0.5, 1.2);
+/// More of it for the first target of foes, from afar and for those who have to stand next to it. Of 1,058 recorded first targets of
+/// the second kind 10% were spirits, and of 1,325 of the others 13%.
+const WORTH_OF_SPIRIT_COMING: (f32, f32) = (0.5, 0.3);
+/// More of it, and of minions, for the next targets of those who have to stand next to them. Of 1,244 recorded new targets with
+/// minions around 17% were spirits, 49% minions and 34% the party. Without this it was 23, 49 and 27%.
+const WORTH_OF_SPIRIT_TO_NEAR: f32 = -0.5;
+const WORTH_OF_MINION_TO_NEAR: f32 = -0.2;
 /// More of it for foes below this level who fight from afar. In recordings of ten maps those of level 22 and 23 chose spirits a third
 /// as often as those of 24 to 30, also those of one kind on different maps. The wiki says nothing about it.
 const LOW_LEVEL: u32 = 24;
@@ -304,8 +308,13 @@ impl World {
                 false if is_low => WORTH_OF_SPIRIT_TO_LOW_LEVELS,
                 false if comes => WORTH_OF_SPIRIT_COMING.0,
                 true if comes => WORTH_OF_SPIRIT_COMING.1,
+                true if attacks => WORTH_OF_SPIRIT_TO_NEAR,
                 _ => 0.0,
             };
+        let of_minion = match attacks && is_near {
+            true => WORTH_OF_MINION + WORTH_OF_MINION_TO_NEAR,
+            false => WORTH_OF_MINION,
+        };
         let hits_area = skill.is_some_and(hits_area);
         let likes_crowds = skill.is_some_and(|it| it.data.id == SPIRIT_RIFT);
         let by_ritualist = skill.is_some_and(|it| it.kind.is_spell())
@@ -338,7 +347,7 @@ impl World {
             if unit.spirit.is_some() {
                 worth += of_spirit;
             } else if unit.minion.is_some() {
-                worth += WORTH_OF_MINION;
+                worth += of_minion;
             }
             if hits_area && unit.spirit.is_some() {
                 worth += WORTH_OF_SPIRIT_TO_AREAS;
