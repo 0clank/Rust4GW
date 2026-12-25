@@ -193,6 +193,21 @@ pub struct MapSeen {
     pub known: Vec<KnownPlace>,
     pub groups: Vec<Group>,
     pub visits: Vec<Visit>,
+    /// Foes that are in no group, because they were only seen running or fighting.
+    pub running: Vec<Running>,
+}
+
+/// A foe that nobody saw in peace, so its usual place is not known.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Running {
+    /// The id of the visit.
+    pub visit: String,
+    pub model: u32,
+    pub level: u8,
+    /// Where it was first seen.
+    pub x: i32,
+    pub y: i32,
+    pub plane: u32,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -307,6 +322,8 @@ struct Stay {
     /// Agent and model of those that died. The game gives the number of one that is gone to another foe, often of the same kind.
     dead: BTreeSet<(u32, u32)>,
     spawns: Vec<FoeLog>,
+    /// New ones that ran or fought when they were first seen.
+    running: Vec<Running>,
     /// The place of the last foe with this agent and model in the list.
     spawn_of: BTreeMap<(u32, u32), usize>,
     /// Agent and model of all foes that were seen from near.
@@ -873,6 +890,7 @@ impl World {
         }
         stay.kinds.retain(|model, _| !npcs.contains(model));
         stay.spawns.retain(|foe| !npcs.contains(&foe.first.model));
+        stay.running.retain(|foe| !npcs.contains(&foe.model));
         Ok(())
     }
 
@@ -914,6 +932,7 @@ impl World {
         let map = self.map(stay.map, &stay.name)?;
         added.new_groups += map.add_foes(hard, &stay.way, &before, stay.spawns);
         map.visits.push(stay.visit);
+        map.running.extend(stay.running);
         self.changed_maps.insert(stay.map);
         for (model, new) in stay.kinds {
             self.changed.insert(model);
@@ -1301,6 +1320,7 @@ impl Stay {
             all: BTreeSet::new(),
             dead: BTreeSet::new(),
             spawns: Vec::new(),
+            running: Vec::new(),
             spawn_of: BTreeMap::new(),
             near: BTreeSet::new(),
             last_death: None,
@@ -1326,10 +1346,13 @@ impl Stay {
         self.kinds.retain(|model, _| !self.spirits.contains(model));
         self.spawns
             .retain(|foe| !self.spirits.contains(&foe.first.model));
+        self.running
+            .retain(|foe| !self.spirits.contains(&foe.model));
         // The same for minions, but their numbers are worth keeping
         let minions = minions_by_name(&self.kinds);
         self.spawns
             .retain(|foe| !minions.contains(&foe.first.model));
+        self.running.retain(|foe| !minions.contains(&foe.model));
         for kind in self.kinds.values_mut() {
             for numbers in &mut kind.stats {
                 numbers.hard = is_hard;
@@ -1636,7 +1659,16 @@ impl Stay {
                             self.spawns.push(log);
                         }
                     }
-                } else if !foe.is_new {
+                } else if foe.is_new {
+                    self.running.push(Running {
+                        visit: self.visit.id.clone(),
+                        model: kind.0,
+                        level: kind.1,
+                        x: place.x,
+                        y: place.y,
+                        plane: place.p,
+                    });
+                } else {
                     // Only its first way counts
                     foe.spawn = None;
                 }
