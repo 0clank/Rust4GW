@@ -125,9 +125,10 @@ pub fn ground(is_open: bool) -> Ground {
     match is_open {
         true => ground.trapezoid(part(wide(30_000.), wide(-30_000.))),
         false => ground
-            .trapezoid(part(wide(30_000.), wide(-5_700.)))
-            .trapezoid(part((-5_700., 10_000., 25_000.), passage(-6_200.)))
-            .trapezoid(part(passage(-6_200.), passage(-7_000.)))
+            // The way of the bot goes through 13,305, -6,475
+            .trapezoid(part(wide(30_000.), wide(-6_500.)))
+            .trapezoid(part((-6_500., 10_000., 25_000.), passage(-6_800.)))
+            .trapezoid(part(passage(-6_800.), passage(-7_000.)))
             .trapezoid(part(wide(-7_500.), wide(-30_000.))),
     }
 }
