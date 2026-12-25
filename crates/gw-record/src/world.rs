@@ -43,7 +43,7 @@ pub use groups::{Group, GroupKind};
 pub use habits::{Habits, Rivals, Whom, habits, rivals};
 use npcs::{Met, Npcs};
 pub use npcs::{Npc, NpcsOfMap, Offer, Page, Ware};
-pub use party::{Consumable, GivenByUpgrade, SeenBuild, Upgrade};
+pub use party::{Consumable, GivenByUpgrade, SeenBuild, Upgrade, WeaponNumbers};
 pub use skills::{Amount, Effect, Skill};
 pub use sql::sql;
 
@@ -615,6 +615,11 @@ pub fn upgrades(home: &Path) -> Answer<BTreeMap<String, Upgrade>> {
 /// How often a hit strikes the head, the chest and so on, in percent.
 pub fn hit_percents(home: &Path) -> Answer<BTreeMap<String, f32>> {
     party::hit_percents(&db::read(home)?).said()
+}
+
+/// What is held to attack, by names such as `recurve bow`.
+pub fn weapons(home: &Path) -> Answer<BTreeMap<String, WeaponNumbers>> {
+    party::weapons(&db::read(home)?).said()
 }
 
 pub fn consumables(home: &Path) -> Answer<Vec<Consumable>> {

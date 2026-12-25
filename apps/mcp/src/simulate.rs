@@ -16,6 +16,7 @@ mod pets;
 mod prepares;
 mod rare_effects;
 mod shrines;
+mod weapons;
 mod words;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -84,10 +85,6 @@ const RANK_OF_TITLE: u32 = 5;
 /// Attunement and Vapor Blade again after about 0.67 of the time that the wiki says.
 const ATTACKS_FASTER_IN_HARD_MODE: u32 = 50;
 const RECHARGES_IN_HARD_MODE: f32 = 0.67;
-/// So much more damage do weapons of fighters among the foes in hard mode, also from that page, which tested axes, daggers and
-/// hammers. With it the attacks of six of seven kinds of warriors and rangers come closer to those in recordings. Wands and
-/// staves stay as they are: those of elementalists and monks fit without it, those of ritualists and mesmers are still too weak.
-const WEAPONS_HARDER_IN_HARD_MODE: u32 = 5;
 /// Skills of 2 seconds or more take less time in hard mode: https://wiki.guildwars.com/wiki/Hard_mode. How much less is from
 /// https://guildwars.fandom.com/wiki/Hard_mode, 33 to 50% faster. About 540 recorded spells of 2 seconds took the full time.
 const LONG_CASTS_IN_HARD_MODE: f32 = 0.67;
@@ -102,7 +99,7 @@ const RECHARGES_OF_BOSSES: f32 = 0.5;
 const MORE_ENERGY_OF_FOES: f32 = 1.0;
 /// Attacks of foes count so much of the armor less. Found by a player: https://wiki.guildwars.com/wiki/User:Praise/Hostile_NPC_Damage
 /// In recordings of four maps, attacks of elementalists with wands and without Union took mostly 9 to 14 from the player. With this it
-/// is 10 to 14, and without it 7 to 10. See also [`WEAPONS_HARDER_IN_HARD_MODE`].
+/// is 10 to 14, and without it 7 to 10. See also [`weapons`].
 const ARMOR_IGNORED_BY_FOES: u32 = 20;
 /// A hero who used a skill less than once in so many seconds of fights had it switched off most of the time.
 const SELDOM: f64 = 200.0;
@@ -494,6 +491,7 @@ struct Loader<'a> {
     home: &'a Path,
     skills: BTreeMap<u32, Arc<Skill>>,
     kinds: BTreeMap<u32, Kind>,
+    weapons: weapons::Weapons,
     ranks: BTreeMap<(u32, u8, String), u32>,
     /// By skill, what of it cannot be simulated.
     missing: BTreeMap<String, BTreeSet<String>>,
@@ -507,6 +505,7 @@ impl<'a> Loader<'a> {
             home,
             skills: BTreeMap::new(),
             kinds: kinds.collect(),
+            weapons: world::weapons(home)?,
             ranks: ranks
                 .map(|(model, level, attribute, rank)| ((model, level, attribute), rank))
                 .collect(),
@@ -664,13 +663,12 @@ impl<'a> Loader<'a> {
         let profession = profession.or(known.as_ref().and_then(|it| it.profession.clone()));
         let profession = profession.as_deref().and_then(profession_of);
         let is_boss = kind.as_ref().is_some_and(|it| it.boss);
-        let weapon = in_hard_mode(weapon_of(profession), profession);
+        let weapon = weapons::of_foe(&stats, own, profession, &self.weapons);
+        let weapon = weapon.ok_or("the database has no wands")?.in_hard_mode();
         let health = match usual(|it| &it.max_health) {
             Some(health) => health as u32,
             None => world::hard_health(self.home, level)?.unwrap_or(20 * u32::from(level) + 80),
         };
-        let attack_time = usual(|it| &it.attack_time).filter(|time| *time > 0.5);
-        let attack_time = Duration::from_secs_f32(attack_time.unwrap_or(weapon.time));
         let speed = usual(|it| &it.speed).filter(|speed| *speed >= 200.0);
         let ranks: BTreeMap<String, u32> = known
             .iter()
@@ -683,6 +681,13 @@ impl<'a> Loader<'a> {
             )
             .collect();
         let primary = profession.map(bonuses::primary_of);
+        let of_weapons: BTreeSet<_> = self
+            .weapons
+            .values()
+            .map(|it| it.attribute.clone())
+            .collect();
+        let is_of_weapon =
+            |name: &str| of_weapons.contains(&Some(name.to_owned())) || name == weapons::OWN_WEAPON;
         let rank = |name: &str| {
             if name == effects::HALF_THE_LEVEL {
                 return u32::from(level) / 2;
@@ -690,6 +695,7 @@ impl<'a> Loader<'a> {
             let unknown = match name {
                 name if primary == Some(name) => RANK_OF_FOE,
                 name if bonuses::is_primary(name) => 0,
+                name if is_of_weapon(name) => weapons::RANK_OF_FOE,
                 _ => RANK_OF_FOE,
             };
             ranks.get(name).copied().unwrap_or(unknown)
@@ -698,7 +704,6 @@ impl<'a> Loader<'a> {
         // https://wiki.guildwars.com/wiki/Primary_attribute
         let stored = 3 * rank(bonuses::ENERGY_STORAGE);
         let mut fighter = Fighter::new(level.into())
-            .weapon(weapon.damage, DamageKind::Physical, attack_time)
             .speed(speed.unwrap_or(380.0))
             .energy(energy.0 + stored)
             .energy_pips(energy.1 + MORE_ENERGY_OF_FOES)
@@ -720,11 +725,8 @@ impl<'a> Loader<'a> {
         for fixed in FIXED_RANKS {
             fighter = fighter.fixed_rank(fixed, rank(fixed));
         }
-        let mastery = profession.and_then(bonuses::mastery_of).map(rank);
-        if let Some(mastery) = mastery {
-            fighter = fighter.strike_level(bonuses::strike_level(level.into(), mastery));
-        }
-        fighter = bonuses::of_fighter(fighter, mastery, rank);
+        fighter = weapon.of_fighter(fighter, weapon.attribute.as_deref().map(&rank));
+        fighter = bonuses::of_fighter(fighter, rank);
         fighter = armor_of_foe(fighter, level, profession, known.as_ref());
         if let Some(creature) = known.as_ref().and_then(|it| it.creature.as_deref()) {
             fighter = fighter.creature(creature);
@@ -1002,7 +1004,8 @@ impl<'a> Loader<'a> {
         let attacks = sum("faster_attack").max(most("faster_attack")).clamp(0, 33) as u32;
         let attacks = 100 * attacks / (100 - attacks);
         let fighter = Fighter::new(20)
-            .armor(armor_of_character(profession))
+            .armor(armor_of_character(profession) + weapons::shield(&build.worn, &build.ranks))
+            .avoids_criticals(most("immune").clamp(0, 100) as u32)
             .lent_armor(sum("armor"))
             .stored_energy(3 * rank(bonuses::ENERGY_STORAGE))
             .less_damage(sum("less_damage_taken").max(0) as u32)
@@ -1011,7 +1014,13 @@ impl<'a> Loader<'a> {
             .casts_in(casts)
             .recharges_in(recharges)
             .speed(speed);
-        let mut fighter = bonuses::of_fighter(fighter, None, rank);
+        let fighter = bonuses::of_fighter(fighter, rank);
+        let held = weapons::of_character(&build.worn, &build.ranks, &self.weapons);
+        let mut fighter = match &held {
+            Some(held) => held.of_fighter(fighter, held.attribute.as_deref().map(rank)),
+            None => fighter,
+        };
+        let reach = held.map_or(range::exact::SPELL, |it| it.reach);
         let secondary = build.secondary.as_deref().and_then(profession_of);
         for attribute in words::ATTRIBUTES {
             if bonuses::can_have(profession, secondary, attribute) {
@@ -1034,13 +1043,13 @@ impl<'a> Loader<'a> {
         let mut character = Character::new()
             .health(build.max_health.unwrap_or(480))
             .energy(build.max_energy.unwrap_or(usual_energy))
-            .reach(range::exact::SPELL)
+            .reach(reach)
             .fighter(fighter);
         if let Some(profession) = profession {
             character = character.professions(profession, secondary);
         }
         for id in build.skills.iter().filter(|id| **id != 0) {
-            let Some(skill) = self.skill(*id, range::exact::SPELL, &gear, &rank) else {
+            let Some(skill) = self.skill(*id, reach, &gear, &rank) else {
                 continue;
             };
             let known = &self.skills[id];
@@ -1080,46 +1089,6 @@ fn patrol(way: &[(i32, i32)], at: Position) -> Vec<Position> {
 fn profession_of(name: &str) -> Option<Profession> {
     let mut all = Profession::ALL.into_iter();
     all.find(|it| format!("{it:?}").eq_ignore_ascii_case(name))
-}
-
-struct Weapon {
-    damage: (u32, u32),
-    /// Seconds.
-    time: f32,
-    reach: f32,
-}
-
-/// What foes of a profession mostly hold. Which weapon a foe has is not known, so rangers have a recurve bow, the middle one
-/// of the three reaches.
-fn weapon_of(profession: Option<Profession>) -> Weapon {
-    // https://wiki.guildwars.com/wiki/Weapon and https://wiki.guildwars.com/wiki/Bow
-    let (damage, time, reach) = match profession {
-        Some(Profession::Warrior) => ((15, 22), 1.33, range::exact::TOUCH),
-        Some(Profession::Assassin) => ((7, 17), 1.33, range::exact::TOUCH),
-        Some(Profession::Dervish) => ((9, 41), 1.75, range::exact::TOUCH),
-        Some(Profession::Ranger) => ((15, 28), 2.475, range::exact::RECURVE_BOW),
-        Some(Profession::Paragon) => ((14, 27), 1.5, range::exact::SPEAR),
-        _ => ((11, 22), 1.75, range::exact::SPELL),
-    };
-    Weapon {
-        damage,
-        time,
-        reach,
-    }
-}
-
-fn in_hard_mode(weapon: Weapon, profession: Option<Profession>) -> Weapon {
-    if profession.and_then(bonuses::mastery_of).is_none() {
-        return weapon;
-    }
-    let (least, most) = weapon.damage;
-    Weapon {
-        damage: (
-            least + WEAPONS_HARDER_IN_HARD_MODE,
-            most + WEAPONS_HARDER_IN_HARD_MODE,
-        ),
-        ..weapon
-    }
 }
 
 /// Points and arrows of energy that a character of the profession has without anything else. That of foes is not known.
@@ -1245,14 +1214,6 @@ mod tests {
         let (yeti, sensali) = (named("Mountain Yeti"), named("Sensali Claw"));
         let camps = loader.camps(MapId(196), &[yeti, sensali].into()).unwrap();
         assert!(camps[&yeti].fights.contains(&camps[&sensali].number));
-    }
-
-    #[test]
-    fn only_weapons_of_fighters_do_more_damage_in_hard_mode() {
-        let damage = |of| in_hard_mode(weapon_of(Some(of)), Some(of)).damage;
-        // Swords do 15 to 22 and wands 11 to 22: https://wiki.guildwars.com/wiki/Weapon
-        assert_eq!(damage(Profession::Warrior), (20, 27));
-        assert_eq!(damage(Profession::Elementalist), (11, 22));
     }
 
     #[test]

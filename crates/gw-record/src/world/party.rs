@@ -542,6 +542,25 @@ pub struct GivenByUpgrade {
     pub of: Vec<String>,
 }
 
+/// Numbers of the best weapon of a kind.
+#[derive(Clone, Debug, PartialEq)]
+pub struct WeaponNumbers {
+    /// Lowest and highest.
+    pub damage: (u32, u32),
+    /// Seconds.
+    pub attack_time: f32,
+    /// Nothing for wands and staves, where it depends on the item.
+    pub attribute: Option<String>,
+    /// Seconds to the end of its reach. Nothing for those that are swung.
+    pub flight_time: Option<f32>,
+    /// Percent.
+    pub armor_penetration: u32,
+    /// So many besides the target are struck too.
+    pub more_targets: u32,
+    /// Percent for each rank.
+    pub double_strike: u32,
+}
+
 /// Something that makes stronger for a while.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Consumable {
@@ -627,6 +646,25 @@ pub(super) fn upgrades(db: &Connection) -> Sql<BTreeMap<String, Upgrade>> {
         }
     }
     Ok(found.into_values().collect())
+}
+
+/// Those that are held to attack, by their names.
+pub(super) fn weapons(db: &Connection) -> Sql<BTreeMap<String, WeaponNumbers>> {
+    let sql = "SELECT name, least_damage, most_damage, attack_time, attribute, flight_time, armor_penetration, \
+               more_targets, double_strike_percent_per_rank FROM weapon WHERE least_damage IS NOT NULL";
+    let found = all(db, sql, [], |row| {
+        let numbers = WeaponNumbers {
+            damage: (row.get(1)?, row.get(2)?),
+            attack_time: row.get(3)?,
+            attribute: row.get(4)?,
+            flight_time: row.get(5)?,
+            armor_penetration: row.get::<_, Option<u32>>(6)?.unwrap_or(0),
+            more_targets: row.get::<_, Option<u32>>(7)?.unwrap_or(0),
+            double_strike: row.get::<_, Option<u32>>(8)?.unwrap_or(0),
+        };
+        Ok((row.get(0)?, numbers))
+    })?;
+    Ok(found.into_iter().collect())
 }
 
 /// How often a hit strikes each part of the body, in percent.

@@ -1,0 +1,292 @@
+//! What somebody holds: https://wiki.guildwars.com/wiki/Weapon. The numbers of each weapon are in the table `weapon`.
+
+use std::collections::BTreeMap;
+use std::time::Duration;
+
+use gw_core::{Profession, range};
+use gw_data::{ITEM_TYPES, skills};
+use gw_record::Worn;
+use gw_record::world::{Numbers, WeaponNumbers};
+use gw_sim::fight::{DamageKind, Fighter};
+
+use super::gear::attribute_of;
+
+/// So much more damage do weapons of fighters among the foes in hard mode, from https://guildwars.fandom.com/wiki/Hard_mode, which
+/// tested axes, daggers and hammers. With it the attacks of six of seven kinds of warriors and rangers come closer to those in
+/// recordings. Wands and staves stay as they are: those of elementalists and monks fit without it, those of ritualists and
+/// mesmers are still too weak.
+const HARDER_IN_HARD_MODE: u32 = 5;
+/// Rank of a foe in hard mode with its weapon, if nobody knows it. Of 10,050 recorded attacks so many were critical that warriors,
+/// rangers and other fighters have 13 to 15 by the formula of the game. The wiki has 19 or 20 for other attributes.
+pub const RANK_OF_FOE: u32 = 14;
+/// Creatures that fight without a weapon can have a rank with it or not. Those that have one hit critically in 6 to 40% of their
+/// recorded attacks, and the others in 0 to 3%.
+const CRITICALS_OF_FIGHTERS: f32 = 0.045;
+/// So many hits have to be recorded to tell that.
+const ENOUGH_HITS: u32 = 20;
+
+/// The attribute of claws, teeth and so on, which has no name in the game.
+pub const OWN_WEAPON: &str = "Own weapon";
+
+pub type Weapons = BTreeMap<String, WeaponNumbers>;
+
+/// How a weapon is used.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Weapon {
+    pub name: &'static str,
+    pub damage: (u32, u32),
+    /// Seconds.
+    pub time: f32,
+    pub reach: f32,
+    /// Nothing for wands and staves.
+    pub attribute: Option<String>,
+    pierces: u32,
+    more_targets: usize,
+    /// The chance of a double strike for each rank, and once more.
+    strikes_twice: u32,
+}
+
+impl Weapon {
+    fn new(name: &'static str, all: &Weapons) -> Option<Self> {
+        let numbers = all.get(name)?;
+        Some(Self {
+            name,
+            damage: numbers.damage,
+            time: numbers.attack_time,
+            reach: reach_of(name),
+            attribute: numbers.attribute.clone(),
+            pierces: numbers.armor_penetration,
+            more_targets: numbers.more_targets as usize,
+            strikes_twice: numbers.double_strike,
+        })
+    }
+
+    pub fn in_hard_mode(mut self) -> Self {
+        if self.attribute.is_some() {
+            self.damage.0 += HARDER_IN_HARD_MODE;
+            self.damage.1 += HARDER_IN_HARD_MODE;
+        }
+        self
+    }
+
+    /// `rank` is that of its attribute.
+    pub fn of_fighter(&self, fighter: Fighter, rank: Option<u32>) -> Fighter {
+        let time = Duration::from_secs_f32(self.time);
+        let fighter = fighter
+            .weapon(self.damage, DamageKind::Physical, time)
+            .weapon_pierces(self.pierces)
+            .strikes_more(self.more_targets);
+        // https://wiki.guildwars.com/wiki/Critical_hit
+        let fighter = match self.name {
+            "scythe" => fighter.critical_factor(1.09),
+            _ => fighter,
+        };
+        let Some(rank) = rank else {
+            return fighter;
+        };
+        // https://wiki.guildwars.com/wiki/Double_strike: 2% without any rank
+        let fighter = fighter.strikes_twice(self.strikes_twice * (rank + 1));
+        let attribute = self.attribute.as_deref().unwrap_or(OWN_WEAPON);
+        fighter.weapon_rank(attribute, rank)
+    }
+}
+
+/// By name, and not from the table, so that it is the same range as everywhere.
+fn reach_of(name: &str) -> f32 {
+    use range::exact;
+    match name {
+        "shortbow" | "spear" => exact::SPEAR,
+        "hornbow" | "recurve bow" => exact::RECURVE_BOW,
+        "flatbow" | "longbow" => exact::LONGBOW,
+        "wand" | "staff" => exact::SPELL,
+        _ => exact::TOUCH,
+    }
+}
+
+/// Bows have no name in the game, but take different times.
+fn bow(time: Option<f32>) -> &'static str {
+    match time {
+        Some(time) if time < 2.2 => "flatbow",
+        Some(time) if time > 2.6 => "hornbow",
+        _ => "recurve bow",
+    }
+}
+
+/// As recordings show it, or else what its profession mostly holds.
+pub fn of_foe(
+    stats: &[&Numbers],
+    own: Option<&Numbers>,
+    profession: Option<Profession>,
+    all: &Weapons,
+) -> Option<Weapon> {
+    let usual = |counts: &BTreeMap<String, u32>| {
+        let most = counts.iter().max_by_key(|(_, count)| **count);
+        most.and_then(|(value, _)| value.parse::<f32>().ok())
+    };
+    let time = own.and_then(|it| usual(&it.attack_time));
+    let time = time.filter(|time| *time > 0.5);
+    // The game adds other bits for what is in the other hand
+    let kind = own
+        .and_then(|it| usual(&it.weapon))
+        .map(|it| it as u32 & 0xff);
+    let name = match kind {
+        Some(1) => bow(time),
+        Some(2) => "axe",
+        Some(3) => "hammer",
+        Some(4) => "daggers",
+        Some(5) => "scythe",
+        Some(6) => "spear",
+        Some(7) => "sword",
+        Some(8..=14) => "wand",
+        _ => match profession {
+            Some(Profession::Warrior) => "sword",
+            Some(Profession::Assassin) => "daggers",
+            Some(Profession::Dervish) => "scythe",
+            Some(Profession::Ranger) => bow(time),
+            Some(Profession::Paragon) => "spear",
+            _ => "wand",
+        },
+    };
+    let mut weapon = Weapon::new(name, all)?;
+    weapon.time = time.unwrap_or(weapon.time);
+    if kind == Some(0) {
+        let ended = |how| stats.iter().filter_map(move |it| it.attacks.get(how));
+        let (hits, criticals) = (ended("hit").sum::<u32>(), ended("critical").sum::<u32>());
+        if hits + criticals >= ENOUGH_HITS {
+            let is_fighter = criticals as f32 / (hits + criticals) as f32 > CRITICALS_OF_FIGHTERS;
+            let attribute = weapon.attribute.take();
+            let attribute = attribute.unwrap_or_else(|| OWN_WEAPON.to_owned());
+            weapon.attribute = is_fighter.then_some(attribute);
+        }
+    }
+    Some(weapon)
+}
+
+/// What a character holds in its first weapon set. `None` if it is not recorded.
+pub fn of_character(worn: &[Worn], ranks: &BTreeMap<String, u32>, all: &Weapons) -> Option<Weapon> {
+    let names = [
+        ("TYPE_AXE", "axe"),
+        ("TYPE_BOW", "recurve bow"),
+        ("TYPE_DAGGER", "daggers"),
+        ("TYPE_HAMMER", "hammer"),
+        ("TYPE_SCYTHE", "scythe"),
+        ("TYPE_SPEAR", "spear"),
+        ("TYPE_STAFF", "staff"),
+        ("TYPE_SWORD", "sword"),
+        ("TYPE_WAND", "wand"),
+    ];
+    worn.iter().find_map(|item| {
+        let (_, name) = names.iter().find(|(of, _)| is(item, of))?;
+        let mut weapon = Weapon::new(name, all)?;
+        let (least, most) = item.damage?;
+        weapon.damage = (least.into(), most.into());
+        if !can_use(item, ranks) {
+            // https://wiki.guildwars.com/wiki/Requirement: "reduced by approximately two-thirds"
+            weapon.damage = (weapon.damage.0 / 3, weapon.damage.1 / 3);
+        }
+        Some(weapon)
+    })
+}
+
+/// Armor of the shield, which protects everywhere.
+pub fn shield(worn: &[Worn], ranks: &BTreeMap<String, u32>) -> i32 {
+    let shield = worn.iter().find(|item| is(item, "TYPE_SHIELD"));
+    let Some((item, armor)) = shield.and_then(|it| Some((it, it.shield?))) else {
+        return 0;
+    };
+    // https://wiki.guildwars.com/wiki/Requirement
+    if can_use(item, ranks) {
+        armor.into()
+    } else {
+        armor.min(8).into()
+    }
+}
+
+fn is(item: &Worn, kind: &str) -> bool {
+    ITEM_TYPES.id(kind).is_some_and(|it| it.0 == item.kind)
+}
+
+fn can_use(item: &Worn, ranks: &BTreeMap<String, u32>) -> bool {
+    let of = attribute_of(&item.mods).and_then(skills::attribute_name);
+    let rank = of.and_then(|of| ranks.get(of)).copied().unwrap_or(0);
+    of.is_none() || rank >= item.needs.into()
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    use std::path::Path;
+
+    use super::*;
+
+    fn weapons() -> Weapons {
+        let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        gw_record::world::weapons(&home).unwrap()
+    }
+
+    fn seen(weapon: &str, time: &str, (hits, criticals): (u32, u32)) -> Numbers {
+        Numbers {
+            weapon: [(weapon.to_owned(), 5)].into(),
+            attack_time: [(time.to_owned(), 5)].into(),
+            attacks: [("hit".to_owned(), hits), ("critical".to_owned(), criticals)].into(),
+            ..Numbers::default()
+        }
+    }
+
+    fn foe(numbers: &Numbers, profession: Profession) -> Weapon {
+        of_foe(&[numbers], Some(numbers), Some(profession), &weapons()).unwrap()
+    }
+
+    /// Swords do 15 to 22 and wands 11 to 22: https://wiki.guildwars.com/wiki/Weapon
+    #[test]
+    fn only_weapons_of_fighters_do_more_damage_in_hard_mode() {
+        let damage = |of| {
+            let weapon = of_foe(&[], None, Some(of), &weapons()).unwrap();
+            weapon.in_hard_mode().damage
+        };
+        assert_eq!(damage(Profession::Warrior), (20, 27));
+        assert_eq!(damage(Profession::Elementalist), (11, 22));
+    }
+
+    #[test]
+    fn a_foe_has_the_weapon_of_the_recordings_and_not_that_of_its_profession() {
+        let hammer = foe(&seen("3", "1.75", (0, 0)), Profession::Warrior);
+        assert_eq!((hammer.name, hammer.damage), ("hammer", (19, 35)));
+        let bow = |time| foe(&seen("513", time, (0, 0)), Profession::Ranger).name;
+        assert_eq!([bow("2.475"), bow("2.7")], ["recurve bow", "hornbow"]);
+    }
+
+    /// The hits of Kappas and of Mantid Monitors, which both have no weapon.
+    #[test]
+    fn critical_hits_tell_which_creatures_have_a_rank_with_their_own_weapon() {
+        let kappa = foe(&seen("512", "1.75", (406, 43)), Profession::Elementalist);
+        assert!(kappa.attribute.is_some());
+        let monitor = foe(&seen("512", "1.75", (278, 1)), Profession::Monk);
+        assert!(monitor.attribute.is_none());
+    }
+
+    /// A shield that needs 9 Tactics, and a spear that needs 8 Spear Mastery. The end of the first mod has the attribute.
+    #[test]
+    fn weapons_and_shields_are_weak_without_the_ranks_that_they_need() {
+        let item = |kind, needs, mods: &str| Worn {
+            model: 0,
+            kind,
+            sets: 0,
+            damage: (kind == 36).then_some((14, 25)),
+            shield: (kind == 24).then_some(16),
+            needs,
+            upgrades: Vec::new(),
+            mods: mods.to_owned(),
+        };
+        let worn = [item(36, 8, "08259827"), item(24, 9, "09269827")];
+        let with = |spear, command| {
+            let ranks = [("Spear Mastery", spear), ("Command", command)];
+            let ranks = ranks.map(|(name, rank)| (name.to_owned(), rank)).into();
+            let weapon = of_character(&worn, &ranks, &weapons()).unwrap();
+            (weapon.damage, shield(&worn, &ranks))
+        };
+        assert_eq!(with(8, 9), ((14, 25), 16));
+        assert_eq!(with(7, 8), ((4, 8), 8));
+    }
+}

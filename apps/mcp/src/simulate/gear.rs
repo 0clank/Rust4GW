@@ -306,7 +306,7 @@ fn for_skills(given: &GivenByUpgrade, item: &Worn, chance: u32) -> Vec<(Option<S
 
 /// The attribute that an item needs.
 // GWA2.au3: GetItemReq, GetItemAttribute
-fn attribute_of(mods: &str) -> Option<AttributeId> {
+pub fn attribute_of(mods: &str) -> Option<AttributeId> {
     let mut starts = (0..mods.len()).step_by(8);
     let found = starts.find_map(|start| {
         let one = mods.get(start..start + 8)?;

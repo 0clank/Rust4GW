@@ -50,10 +50,6 @@ const BESIDE: f32 = 40.0;
 /// What happens can make something else happen, such as damage for damage, but not forever.
 const DEEPEST: u32 = 4;
 /// Without fighting for so long, all adrenaline is gone. https://wiki.guildwars.com/wiki/Adrenaline
-/// So many times as often attacks are critical on these: https://wiki.guildwars.com/wiki/Critical_hit has no number, and only says
-/// that they are vulnerable. Recorded attacks of foes were critical in 32% on spirits, 22% on minions and 13% on the party.
-const CRITICALS_ON_SPIRITS: f32 = 2.5;
-const CRITICALS_ON_MINIONS: f32 = 1.7;
 const LOSES_ADRENALINE: Duration = ms(25_000);
 /// So many of the party have to be hurt before a hero drops ashes that heal.
 const DROPS_FOR: usize = 3;
@@ -201,14 +197,7 @@ impl World {
                     self.spirit_hits(index, target);
                     continue;
                 }
-                let twice = self.units[index].most(|gives| match gives {
-                    Gives::StrikeTwice(percent) => Some(percent),
-                    _ => None,
-                });
-                let lands = self.strike(index, target, &Blow::default());
-                if lands == Lands::Hits && self.dice.roll() * 100.0 < twice as f32 {
-                    self.strike(index, target, &Blow::default());
-                }
+                self.strike_all(index, target);
             }
             self.act_as_spirit(index);
         }
@@ -228,6 +217,64 @@ impl World {
                 self.feel_at(pending.cause.0, pending.by, pending.place, &pending.deeds);
             }
         }
+    }
+
+    /// An attack without a skill arrives, at everybody that the weapon reaches.
+    fn strike_all(&mut self, index: usize, target: usize) {
+        let unit = &self.units[index];
+        let by_skills = unit.most(|gives| match gives {
+            Gives::StrikeTwice(percent) => Some(percent),
+            _ => None,
+        });
+        // https://wiki.guildwars.com/wiki/Double_strike
+        let twice = by_skills + unit.fighter.as_ref().map_or(0, |it| it.strikes_twice);
+        for other in std::iter::once(target).chain(self.others_in_reach(index, target)) {
+            let lands = self.strike(index, other, &Blow::default());
+            if lands == Lands::Hits && self.happens(twice) && self.units[other].is_up() {
+                self.strike(index, other, &Blow::default());
+            }
+        }
+    }
+
+    /// Whom its weapon strikes besides the target.
+    // https://wiki.guildwars.com/wiki/Dervish: "When attacking with a scythe, you strike up to three adjacent foes in front of you"
+    fn others_in_reach(&self, index: usize, target: usize) -> Vec<usize> {
+        let own = &self.units[index];
+        let by_skill = own.all_given().find_map(|gives| match gives {
+            Gives::StrikesMore { most, range } => Some((most, range)),
+            _ => None,
+        });
+        let by_weapon = own.fighter.as_ref().map_or(0, |it| it.strikes_more);
+        if by_weapon == 0 && by_skill.is_none() {
+            return Vec::new();
+        }
+        let away = |from: usize, other: &usize| self.units[from].distance_to(&self.units[*other]);
+        let nearest = |from: usize, most: usize, is_one: &dyn Fn(&usize) -> bool| {
+            let others = (0..self.units.len()).filter(|&it| it != target && it != index);
+            let others =
+                others.filter(|&it| self.units[it].can_be_hurt() && self.are_foes(index, it));
+            let mut others: Vec<usize> = others.filter(is_one).collect();
+            others.sort_by(|a, b| away(from, a).total_cmp(&away(from, b)));
+            others.truncate(most);
+            others
+        };
+        let at = own.agent.position;
+        let way = |unit: &Unit| {
+            let to = unit.agent.position;
+            (to.x - at.x, to.y - at.y)
+        };
+        let (x, y) = way(&self.units[target]);
+        let mut others = nearest(index, by_weapon, &|other| {
+            let (to_x, to_y) = way(&self.units[*other]);
+            away(index, other) <= range::exact::ADJACENT && x * to_x + y * to_y >= 0.0
+        });
+        if let Some((most, range)) = by_skill {
+            let more = nearest(target, most, &|other| {
+                away(target, other) <= range && !others.contains(other)
+            });
+            others.extend(more);
+        }
+        others
     }
 
     /// Does not use up luck for what never happens, so that nothing else changes because of it.
@@ -284,6 +331,8 @@ impl World {
                     value: 0,
                 },
             );
+            // https://wiki.guildwars.com/wiki/Hostile: an attack is enough, also one that takes nothing
+            self.wake(target, index);
             self.react(index, target, When::Fails);
             if is_blocked {
                 self.react(index, target, When::IsBlocked);
@@ -325,15 +374,24 @@ impl World {
             Gives::CriticalByMaker(percent) => Some(*percent),
             _ => None,
         });
+        let rank = attacker.weapon_rank();
+        // Those of skills are added up, and what is not critical by itself can be so by them
+        // https://wiki.guildwars.com/wiki/Critical_hit
+        let by_skills = (more_critical as f32 + by_mark.sum::<u32>() as f32) / 100.0;
         let target_unit = &self.units[target];
-        let easier = match () {
-            () if target_unit.spirit.is_some() => CRITICALS_ON_SPIRITS,
-            () if target_unit.minion.is_some() => CRITICALS_ON_MINIONS,
-            () => 1.0,
-        };
-        let criticals =
-            fighter.criticals as f32 * easier + more_critical as f32 + by_mark.sum::<u32>() as f32;
-        let is_critical = (self.dice.roll() * 100.0 < criticals || blow.critical)
+        // Without Critical Strikes of its own, nothing adds ranks to it
+        let by_attribute = fighter
+            .criticals
+            .saturating_add_signed(attacker.more_ranks("Critical Strikes"));
+        let by_itself = fighter.part_critical(rank, target_unit.agent.level.into(), by_attribute);
+        let criticals = 1.0 - (1.0 - by_itself) * (1.0 - by_skills.clamp(0.0, 1.0));
+        let is_from_behind = is_melee && target_unit.moves_away_from(&self.units[index]);
+        let avoids = target_unit
+            .fighter
+            .as_ref()
+            .map_or(0, |it| it.avoids_criticals);
+        let is_critical = (self.dice.roll() < criticals || blow.critical || is_from_behind)
+            && !self.happens(avoids)
             && !self.units[target].is_immune(Immune::Critical)
             && !self.units[index]
                 .all_given()
@@ -346,16 +404,17 @@ impl World {
                 Some(_) => self.dice.between(fighter.weapon),
                 None => fighter.weapon.1 as f32,
             };
-            points * std::f32::consts::SQRT_2
+            points * fighter.critical_factor
         } else {
             self.dice.between(fighter.weapon)
         };
         // To count less armor is the same as to strike harder
         let strength = self.units[index].more_ranks("Strength");
-        let strike = fighter.strike_level.unwrap_or(3 * fighter.level) + fighter.ignores;
+        let strike = fighter.strength(rank) + fighter.ignores;
         let by_strength = fighter.pierces.saturating_add_signed(strength);
         let pierces = if blow.is_skill { by_strength } else { 0 };
         let (chance, by_weapon) = fighter.upgrades.pierces;
+        let pierces = pierces + fighter.weapon_pierces;
         let pierces = pierces + if self.happens(chance) { by_weapon } else { 0 };
         let own = &self.units[index];
         let by_skills = own.sum(|gives| match gives {
@@ -1108,6 +1167,10 @@ impl World {
                         self.strike(index, other, &blow);
                     }
                 }
+            } else {
+                for other in self.others_in_reach(index, target) {
+                    self.strike_beside(by, other, skill);
+                }
             }
             if lands == Lands::Hits {
                 let me = self.units[index].id();
@@ -1133,6 +1196,18 @@ impl World {
             self.count_ritual(index);
         }
         self.perform_all(by, Some(target), at, &skill.deeds);
+    }
+
+    /// An attack skill with a scythe does to the others what it does to its target.
+    fn strike_beside(&mut self, by: By, other: usize, skill: &SimSkill) {
+        let blow = self.blow_of(by, other, skill);
+        let lands = self.strike(by.index, other, &blow);
+        if lands == Lands::Hits && self.units[other].is_up() {
+            let deeds = skill.deeds.iter().filter(|deed| deed.to == To::Target);
+            let deeds: Vec<_> = deeds.cloned().collect();
+            let at = self.units[other].agent.position;
+            self.perform_all(by, Some(other), at, &deeds);
+        }
     }
 
     /// The attack that a skill is.
@@ -3735,6 +3810,13 @@ impl Unit {
 
     pub fn is_moving(&self) -> bool {
         self.agent.velocity != (0.0, 0.0)
+    }
+
+    /// It moves, and the other one is behind it.
+    fn moves_away_from(&self, other: &Unit) -> bool {
+        let (own, theirs) = (self.agent.position, other.agent.position);
+        let (x, y) = self.agent.velocity;
+        x * (theirs.x - own.x) + y * (theirs.y - own.y) < 0.0
     }
 
     /// `more` is what its insignias and attributes add now.
