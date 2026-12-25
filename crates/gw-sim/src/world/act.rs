@@ -112,14 +112,21 @@ impl World {
     }
 
     /// Foes notice those they fight, whether that is the party or other foes. In recordings foes of different camps began to fight at
-    /// the same distance at which they notice the party, also with nobody of the party within 4,000.
+    /// the same distance at which they notice the party, but only with the party in sight. Of 228 foes that came into sight there,
+    /// also next to rivals, just one was hurt, and that one much closer.
     fn wake_foes(&mut self) {
+        let party = self.units.iter().filter(|it| it.is_party());
+        let party: Vec<_> = party.map(|it| it.agent.position).collect();
+        let is_in_sight = |unit: &Unit| {
+            let at = unit.agent.position;
+            party.iter().any(|it| it.distance_to(at) <= range::COMPASS)
+        };
         for index in 0..self.units.len() {
             let unit = &self.units[index];
             let Role::Foe { kind, .. } = &unit.role else {
                 continue;
             };
-            if !unit.is_up() || kind.is_passive {
+            if !unit.is_up() || kind.is_passive || !is_in_sight(unit) {
                 continue;
             }
             let is_near = |other: &Unit| {

@@ -55,7 +55,7 @@ fn use_on_first(sim: &Sim) {
     sim.send(&Command::UseSkill { slot, target }).unwrap();
 }
 
-const FAR: f32 = 6_000.0;
+const FAR: f32 = 3_500.0;
 
 #[test]
 fn foes_of_rival_camps_fight_each_other_far_from_the_party() {
@@ -87,6 +87,18 @@ fn foes_of_other_camps_leave_each_other_alone_and_fight_the_party_together() {
     let player = Position::new(0.0, 0.0);
     let near = |foe: &Agent| foe.position.distance_to(player) < 300.0;
     assert!(foes(&sim).iter().all(near));
+}
+
+/// In recordings nobody had lost health when the party came close enough to see them.
+#[test]
+fn rivals_wait_until_the_party_can_see_them() {
+    let two = [foe(6_000.0).camp(2, [3]), foe(6_900.0).camp(3, [])];
+    let sim = start(Character::new(), two);
+    wait(&sim, 15_000);
+    assert_eq!(health(&sim), [1.0, 1.0]);
+    sim.world(|world| world.put_player(Position::new(2_500.0, 0.0)));
+    wait(&sim, 15_000);
+    assert!(health(&sim).iter().all(|it| *it < 1.0));
 }
 
 /// The spirit of a foe is of the same camp.
