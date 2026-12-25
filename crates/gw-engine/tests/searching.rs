@@ -228,6 +228,22 @@ fn foes_that_hide_are_searched_from_near_if_the_game_says_that_some_are_left() {
 }
 
 #[test]
+fn a_foe_that_was_seen_is_not_forgotten_while_nearer_ones_are_hunted() {
+    // One foe stands at the right end of a hall. The three on the left lead the player so far away that the compass does not show
+    // that one any more, and all ground there was seen from the start
+    let hall = vec!["#".repeat(48); 3];
+    let mut map = Map::explorable(FIELD, at(7_300.0, 300.0)).ground(ground(&hall));
+    for x in [9_500.0, 5_300.0, 3_800.0, 2_300.0] {
+        map = map.foe(foe(at(x, 300.0)).notices(0.0));
+    }
+    let sim = scenario(map).player(fighter()).hard_mode().start();
+    let play = Play::new();
+    assert_eq!(sweep(&play, &sim, Sweep::HUNT), Ok(Ended::Done));
+    assert_eq!(living_foes(&sim), 0);
+    assert!(!play.has_message("Going closer to all ground"));
+}
+
+#[test]
 fn a_foe_that_was_given_up_is_hunted_as_soon_as_it_is_elsewhere() {
     // Things that the ground does not show stand across a hall 12000 long, with the foe behind them. Later it is at the other
     // end of the hall, as is another foe to which the game gives the same number

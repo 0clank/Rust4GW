@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::Duration;
 
 use gw_api::vanquish::{VanquishState, vanquish_state};
-use gw_core::{Agent, Error, Instance, Position, Result, Session, range};
+use gw_core::{Agent, AgentId, Error, Instance, Position, Result, Session, range};
 
 use super::{NEAR, STEP_OFF_LIMIT, Stops, Walked, Walker, step_off};
 use crate::Ended;
@@ -21,8 +21,8 @@ pub struct Sweep {
     pub hunt: bool,
     /// Go on after the last foe until everything was seen.
     pub whole: bool,
-    /// If the game says that foes are left once everything was seen, go this near to all ground. Some appear only when the player
-    /// comes near.
+    /// If the game says that foes are left once everything was seen, go this near to all ground. Those that are hidden until
+    /// somebody comes near count only once they came out, but then they can hide again: https://wiki.guildwars.com/wiki/Popup
     pub closer: Option<f32>,
     /// Ground this close to the player counts as seen, if it is not behind a wall.
     pub cover: f32,
@@ -31,12 +31,13 @@ pub struct Sweep {
 }
 
 impl Sweep {
-    // AutoVanquish.au3: AUTO_VANQUISH_COVER_RANGE. Foes that close are on the compass
+    /// The original counts ground as seen from 2000, as AutoVanquish.au3: AUTO_VANQUISH_COVER_RANGE. Foes are on the compass
+    /// from further away, and those that were seen are not forgotten.
     pub const HUNT: Self = Self {
         hunt: true,
         whole: false,
         closer: Some(NEAR_ENOUGH),
-        cover: 2_000.0,
+        cover: 3_000.0,
         timeout: LONGEST,
     };
     /// Goes near to all ground, also after the last foe.
@@ -63,8 +64,10 @@ const NEAR_ENOUGH: f32 = 800.0;
 // AutoSweep.au3: the AUTO_SWEEP constants with the same meaning
 const LONGEST: Duration = Duration::from_secs(3 * 60 * 60);
 const LONGEST_ALL: Duration = Duration::from_secs(5 * 60 * 60);
+/// The compass shows foes up to here.
+const SIGHT: f32 = range::exact::PARTY;
 /// Longest way to a foe. One that is near in a straight line can be a long way round.
-const HUNT_WALK: f32 = 1.5 * range::COMPASS;
+const HUNT_WALK: f32 = 1.5 * SIGHT;
 /// Ground without a way to it is left if it has fewer cells than this, or is further away in a straight line.
 const SMALLEST_PIECE: usize = 10;
 const FURTHEST_PIECE: f32 = 3_000.0;
@@ -115,6 +118,8 @@ pub(super) struct Swept {
     /// How often the player got stuck on the way to each target.
     failed: HashMap<CellId, u32>,
     marked_at: Option<Position>,
+    /// Foes that were seen alive and not given up, and where they were last.
+    sighted: HashMap<AgentId, Position>,
     /// Where the player was, the newest last.
     trail: VecDeque<Waypoint>,
     /// Cells seen and foes killed at the last look, and since when nothing was new.
@@ -136,6 +141,7 @@ impl Swept {
         self.tour.forget();
         self.failed.clear();
         self.marked_at = None;
+        self.sighted.clear();
         self.trail.clear();
     }
 }
@@ -444,6 +450,32 @@ impl Walker {
         }
     }
 
+    /// While the player goes to one foe, others that it saw can drop off the compass. The ground there was seen already, so
+    /// nothing would lead back to them: it counts as not seen again.
+    pub(super) fn remember_foes(&mut self, view: &View) {
+        let Some(sweep) = self.swept.sweep.filter(|sweep| sweep.hunt) else {
+            return;
+        };
+        let mut before = std::mem::take(&mut self.swept.sighted);
+        let now: HashMap<_, _> = self.prey(view).map(|foe| (foe.id, foe.position)).collect();
+        before.retain(|id, _| !now.contains_key(id));
+        self.swept.sighted = now;
+        for (id, at) in before {
+            let is_gone = view.agents.iter().any(|agent| agent.id == id)
+                || self.given_up.contains_key(&id)
+                || self.unkilled.contains_key(&id)
+                || at.distance_to(view.me.position) <= sweep.cover;
+            if is_gone {
+                continue;
+            }
+            if let Some(cell) = self.ground.nearest_walkable(at, None, NEAR) {
+                for cell in self.ground.cells_around(cell, 1) {
+                    self.swept.seen.remove(&cell);
+                }
+            }
+        }
+    }
+
     /// The plan is for the ground as it was.
     pub(super) fn forget_tour(&mut self) {
         self.swept.tour.forget();
@@ -451,6 +483,11 @@ impl Walker {
 
     pub(super) fn has_seen_goal(&self) -> bool {
         self.swept.goal.is_empty()
+    }
+
+    /// From how far away the search counts ground as seen, 0 without one.
+    pub(super) fn sight(&self) -> f32 {
+        self.swept.sweep.map_or(0.0, |sweep| sweep.cover)
     }
 
     /// The map is searched for foes to kill.
@@ -469,8 +506,12 @@ impl Walker {
 
     // AutoSweep.au3: AutoSweepFoeFilter
     fn prey<'a>(&self, view: &'a View) -> impl Iterator<Item = &'a Agent> {
-        foes_around(&view.agents, &view.me, range::COMPASS, None)
+        foes_around(&view.agents, &view.me, SIGHT, None)
             .filter(|foe| foe.is_enemy() && !self.is_given_up(foe))
+    }
+
+    pub(super) fn sees_prey(&self, view: &View) -> bool {
+        self.is_hunting() && self.prey(view).next().is_some()
     }
 
     /// The foe with the shortest way to it.
@@ -495,6 +536,7 @@ impl Walker {
     fn hunt(&mut self, watch: &Watch, search: &Search) -> watch::Result<bool> {
         let view = watch.look()?;
         self.forget_numbers_of_others(&view);
+        self.remember_foes(&view);
         let Some((foe, cell)) = self.find_prey(&view, search) else {
             return Ok(false);
         };
