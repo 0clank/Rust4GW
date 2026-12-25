@@ -646,6 +646,19 @@ impl World {
         })
     }
 
+    pub(crate) fn read_held_items(&self, agent: AgentId) -> gw_core::Result<HeroItems> {
+        self.check_loaded(None)?;
+        let items = match self.find(agent).map(|index| &self.units[index].role) {
+            Some(Role::Foe { kind, .. }) => kind.holds.clone(),
+            _ => Vec::new(),
+        };
+        Ok(HeroItems {
+            weapon: items.first().map(|item| item.id),
+            offhand: items.get(1).map(|item| item.id),
+            items,
+        })
+    }
+
     pub(crate) fn read_gold(&self) -> gw_core::Result<Gold> {
         let late = self.late(Value::Gold)?;
         self.check_loaded(late)?;

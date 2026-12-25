@@ -1264,6 +1264,7 @@ pub struct Foe {
     pub(crate) plane: u32,
     pub(crate) model: ModelId,
     pub(crate) boss: bool,
+    pub(crate) holds: Vec<Item>,
     pub(crate) profession: Option<Profession>,
     pub(crate) enchanted: bool,
     pub(crate) blocks: bool,
@@ -1312,6 +1313,7 @@ impl Foe {
             plane: 0,
             model: ModelId(0),
             boss: false,
+            holds: Vec::new(),
             profession: None,
             enchanted: false,
             blocks: false,
@@ -1368,6 +1370,12 @@ impl Foe {
     /// The plane it stands on, and stays on wherever it goes. 0 if not set.
     pub fn plane(mut self, plane: u32) -> Self {
         self.plane = plane;
+        self
+    }
+
+    /// The items in its hands, the weapon first. They change nothing in a fight.
+    pub fn holds(mut self, items: Vec<Item>) -> Self {
+        self.holds = items;
         self
     }
 

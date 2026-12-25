@@ -1793,6 +1793,7 @@ mod tests {
                 points: 10.0,
                 dealt: 10.0,
                 by_armor: true,
+                critical: false,
             },
         };
         let log = [

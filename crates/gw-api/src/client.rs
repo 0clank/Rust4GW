@@ -537,6 +537,10 @@ impl<M: CodeMemory> Game for GameClient<M> {
         self.read_hero_items(hero)
     }
 
+    fn held_items(&self, agent: AgentId) -> Result<HeroItems> {
+        self.read_held_items(agent)
+    }
+
     fn gold(&self) -> Result<Gold> {
         self.read_gold()
     }

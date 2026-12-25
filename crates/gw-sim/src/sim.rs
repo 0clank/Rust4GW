@@ -237,6 +237,10 @@ impl Game for Sim {
         self.lock().read_hero_items(hero)
     }
 
+    fn held_items(&self, agent: AgentId) -> Result<HeroItems> {
+        self.lock().read_held_items(agent)
+    }
+
     fn gold(&self) -> Result<Gold> {
         self.lock().read_gold()
     }

@@ -1444,6 +1444,7 @@ impl World {
             points: points.min(unit.health.max(0.0)),
             dealt: points,
             by_armor,
+            critical: by_armor && self.units[by].strikes_critically,
         };
         self.happened(what);
     }

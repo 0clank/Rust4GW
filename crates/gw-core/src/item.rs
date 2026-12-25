@@ -80,7 +80,7 @@ impl Item {
     }
 }
 
-/// What a hero wears and holds, as far as the game tells.
+/// What a hero or somebody else wears and holds, as far as the game tells.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct HeroItems {
     /// The items in its hands. They can be missing in `items` if the game does not have them.

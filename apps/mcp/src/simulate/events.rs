@@ -83,9 +83,10 @@ pub fn write(path: &Path, lines: &Lines, log: &[Entry]) -> Answer<()> {
                 points,
                 dealt,
                 by_armor,
+                critical,
                 ..
             } => format!(
-                r#""is":"hurt","target":{},"by":{},"points":{points:.1},"dealt":{dealt:.1},"by_armor":{by_armor}"#,
+                r#""is":"hurt","target":{},"by":{},"points":{points:.1},"dealt":{dealt:.1},"by_armor":{by_armor},"critical":{critical}"#,
                 target.0, by.0
             ),
             Happened::Attacks { by, target } => format!(

@@ -105,6 +105,8 @@ pub enum Happened {
         dealt: f32,
         /// Armor makes this kind of damage less.
         by_armor: bool,
+        /// The game tells that this was a critical hit.
+        critical: bool,
     },
     /// Somebody begins to attack, with the weapon or a skill.
     Attacks {
