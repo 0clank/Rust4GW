@@ -175,6 +175,8 @@ impl World {
             if !self.units[index].is_up() {
                 continue;
             }
+            self.units[index].end_copies(now);
+            self.units[index].change_ranks();
             self.change_most(index);
             let unit = &mut self.units[index];
             if unit.down_until > Duration::ZERO && unit.down_until <= now {
@@ -340,8 +342,10 @@ impl World {
             self.dice.between(fighter.weapon)
         };
         // To count less armor is the same as to strike harder
+        let strength = self.units[index].more_ranks("Strength");
         let strike = fighter.strike_level.unwrap_or(3 * fighter.level) + fighter.ignores;
-        let pierces = if blow.is_skill { fighter.pierces } else { 0 };
+        let by_strength = fighter.pierces.saturating_add_signed(strength);
+        let pierces = if blow.is_skill { by_strength } else { 0 };
         let (chance, by_weapon) = fighter.upgrades.pierces;
         let pierces = pierces + if self.happens(chance) { by_weapon } else { 0 };
         let own = &self.units[index];
@@ -508,7 +512,11 @@ impl World {
             .filter(|it| it.from.is_empty() || self.is_creature(by, &it.from))
             .filter(|it| self.holds(own, it.when))
             .map(|it| it.points)
-            .sum()
+            .sum::<i32>()
+            + match own.is_enchanted() {
+                true => own.more_ranks("Mysticism"),
+                false => 0,
+            }
     }
 
     fn is_creature(&self, index: usize, creatures: &[String]) -> bool {
@@ -538,6 +546,7 @@ impl World {
             Gives::Energy(points) => Some(points),
             _ => None,
         });
+        let more_energy = more_energy + own.more_energy_by_ranks();
         let nothing = fighter.more_health.is_empty() && by_skills == 0 && more_energy == 0;
         if nothing && own.for_now == (0, 0) {
             return;
@@ -547,13 +556,14 @@ impl World {
             now.map(|(_, points)| points).sum()
         };
         let (health, energy) = (sum(&fighter.more_health), sum(&fighter.more_energy));
-        // Less than what it always has is not simulated
-        let health = (health as i32 + by_skills).max(0) as u32;
-        let energy = (energy as i32 + more_energy).max(0) as u32;
+        // Something is always left
+        let usual = |most: u32, now: i32| 1 - (most as i32 - now);
+        let health = (health as i32 + by_skills).max(usual(own.max_health, own.for_now.0));
+        let energy = (energy as i32 + more_energy).max(usual(own.max_energy, own.for_now.1).min(0));
         let unit = &mut self.units[index];
         let old = std::mem::replace(&mut unit.for_now, (health, energy));
-        unit.max_health = unit.max_health + health - old.0;
-        unit.max_energy = unit.max_energy + energy - old.1;
+        unit.max_health = unit.max_health.saturating_add_signed(health - old.0);
+        unit.max_energy = unit.max_energy.saturating_add_signed(energy - old.1);
         unit.agent.max_health = unit.max_health;
         unit.agent.max_energy = unit.max_energy;
         // Nobody dies of that
@@ -2067,6 +2077,9 @@ impl World {
                     }
                 }
             }
+            Does::CopyStopped(lasts) => self.copy_stopped(own, target, *lasts),
+            Does::CopyElite(lasts) => self.copy_elite(own, target, *lasts),
+            Does::CopyInUse { range, lasts } => self.copy_in_use(own, *range, *lasts),
             Does::Come => {
                 let to = &self.units[own].agent;
                 let (at, plane) = (to.position, to.plane);
@@ -2272,6 +2285,7 @@ impl World {
         for index in 0..self.units.len() {
             let unit = &self.units[index];
             let gives = unit.fighter.as_ref().map_or(0, |it| it.energy_of_dead);
+            let gives = gives.saturating_add_signed(unit.more_ranks("Soul Reaping"));
             if gives == 0
                 || !unit.is_up()
                 || unit.energy >= unit.max_energy as f32
@@ -2640,7 +2654,7 @@ impl World {
             }
         }
         let own = &self.units[by.index];
-        let more = own.fighter.as_ref().map_or(0, |it| it.spirits_stronger);
+        let more = own.summons_stronger();
         let (at, is_hostile) = (own.agent.position, own.is_hostile());
         let plane = own.agent.plane;
         for number in 0..spirit.count {
@@ -2760,7 +2774,7 @@ impl World {
             self.fell(oldest);
         }
         let own = &self.units[index];
-        let more = own.fighter.as_ref().map_or(0, |it| it.spirits_stronger);
+        let more = own.summons_stronger();
         // Recorded bone fiends had 600 health at level 21, 576 at 20 and 552 at 19: 20% more, and nothing from consumables. But they
         // lost less from hits than their own armor explains
         let armor = own.fighter.as_ref().map_or(0, |it| it.lent_armor);
@@ -3301,7 +3315,7 @@ impl World {
 }
 
 /// Whether a skill is one of those that something is about.
-fn is_one_of(which: Which, skill: &SimSkill, this: gw_core::SkillId) -> bool {
+pub(super) fn is_one_of(which: Which, skill: &SimSkill, this: gw_core::SkillId) -> bool {
     let is_elemental = ELEMENTS.contains(&skill.attribute);
     match which {
         Which::All => true,
@@ -3422,7 +3436,7 @@ impl Unit {
         staying.any(|it| it.stay.condition == Some(condition))
     }
 
-    fn all_given(&self) -> impl Iterator<Item = Gives> + '_ {
+    pub(super) fn all_given(&self) -> impl Iterator<Item = Gives> + '_ {
         self.staying.iter().flat_map(|it| {
             let more = it.stay.gives_while.iter();
             let more = more.filter(|(when, _)| self.is_so(*when));
@@ -3504,12 +3518,6 @@ impl Unit {
             Gives::NoAttacks => skill.kind == SkillKind::Attack,
             _ => false,
         })
-    }
-
-    /// Whether something adds ranks to this attribute.
-    pub fn has_more_ranks(&self, attribute: &'static str) -> bool {
-        self.all_given()
-            .any(|gives| gives == Gives::Ranks(attribute))
     }
 
     /// The part of the usual adrenaline that it gets.
@@ -3717,7 +3725,10 @@ impl Unit {
         } else {
             1.0
         };
-        let own = skill.casts_in.unwrap_or(fighter.casts_in);
+        let long = fighter.long_casts_in;
+        let long = long.filter(|(from, _)| skill.data.activation >= *from);
+        let usual = long.map_or(fighter.casts_in, |(_, part)| part);
+        let own = skill.casts_in.unwrap_or(1.0) * usual;
         let id = skill.data.id;
         let faster = self.most(|gives| match gives {
             Gives::FasterCast(which, percent) if is_one_of(which, skill, id) => Some(percent),
@@ -3754,7 +3765,7 @@ impl Unit {
         if skill.kind == SkillKind::Ritual && self.has_easy_rituals() {
             return Duration::ZERO;
         }
-        let part = skill.recharges_in.unwrap_or(fighter.recharges_in);
+        let part = skill.recharges_in.unwrap_or(1.0) * fighter.recharges_in;
         let id = skill.data.id;
         let faster = self.most(|gives| match gives {
             Gives::FasterRecharge(which, percent) if is_one_of(which, skill, id) => Some(percent),

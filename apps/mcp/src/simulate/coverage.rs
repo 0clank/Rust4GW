@@ -28,6 +28,7 @@ pub fn report(home: &Path, most: usize) -> Result<String, String> {
         let read = skill
             .ids
             .first()
+            .or(skill.maybe_ids.first())
             .and_then(|id| effects::read(*id, &skill, |_| RANK, range::exact::LONGBOW));
         let left = match &read {
             Some(read) => read.missing.clone(),

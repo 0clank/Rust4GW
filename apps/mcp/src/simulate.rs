@@ -1,6 +1,7 @@
 //! Plays a vanquish without the game, with everything that the database knows about the map, its foes and the party.
 
 mod bonuses;
+mod changed_skills;
 mod coverage;
 mod effects;
 mod events;
@@ -27,7 +28,9 @@ use gw_core::{
 use gw_data::connections;
 use gw_json::{Choices, JsonBot, read_file};
 use gw_record::Worn;
-use gw_record::world::{self, Consumable, Counts, Kind, KnownKind, Numbers, SeenBuild, Skill};
+use gw_record::world::{
+    self, Amount, Consumable, Counts, Kind, KnownKind, Numbers, SeenBuild, Skill,
+};
 use gw_sim::fight::{DamageKind, Fighter, SkillKind};
 use gw_sim::{
     Character, Foe, Ground, Happened, Map, Scenario, SimSkill, Terrain, Who, World, skills,
@@ -90,6 +93,18 @@ const MORE_ENERGY_OF_FOES: f32 = 1.0;
 const ARMOR_IGNORED_BY_FOES: u32 = 20;
 /// A hero who used a skill less than once in so many seconds of fights had it switched off most of the time.
 const SELDOM: f64 = 200.0;
+
+/// What skills go by that no other skill can change.
+const FIXED_RANKS: [&str; 8] = [
+    effects::HALF_THE_LEVEL,
+    "Allegiance rank",
+    "Asura rank",
+    "Deldrimor rank",
+    "Ebon Vanguard rank",
+    "Lightbringer rank",
+    "Norn rank",
+    "Sunspear rank",
+];
 
 /// No skill to use: whoever has it explodes when it dies.
 const SOUL_EXPLOSION: &str = "Afflicted Soul Explosion";
@@ -395,10 +410,51 @@ impl Place {
     }
 }
 
+type Ranks<'a> = &'a dyn Fn(&str) -> u32;
+
+/// Everything but the ranks that decides what a skill does for somebody.
+#[derive(Clone)]
+struct Bearer {
+    id: u32,
+    skill: Arc<Skill>,
+    /// How far its weapon reaches.
+    reach: f32,
+    gear: Arc<Gear>,
+}
+
+impl Bearer {
+    /// At these ranks, and what of it is not simulated. It is made anew when the ranks change in a fight.
+    fn skill(&self, rank: Ranks) -> Option<(SimSkill, Vec<String>)> {
+        let read = |rank: Ranks| {
+            let read = effects::read(self.id, &self.skill, rank, self.reach)?;
+            let made = bonuses::of_skill(self.id, read.skill, &self.skill, rank);
+            Some((made, read.missing))
+        };
+        let (mut made, missing) = read(rank)?;
+        let of = self.skill.attribute.as_deref();
+        let luck = self.gear.luck(of.unwrap_or_default());
+        if luck > 0 {
+            let more = |name: &str| rank(name) + u32::from(Some(name) == of);
+            if let Some((other, _)) = read(&more) {
+                made = made.sometimes(luck, other);
+            }
+        }
+        let does = &self.skill.does;
+        let uses_corpse = does
+            .iter()
+            .any(|it| it.text.as_deref() == Some("exploits a fresh corpse"));
+        let kind = effects::kind_of(&self.skill.skill_type);
+        let made = self.gear.of_skill(made, kind, of, uses_corpse);
+        let bearer = self.clone();
+        let made = made.at_ranks(move |rank| Some(bearer.skill(rank)?.0));
+        Some((made, missing))
+    }
+}
+
 /// Makes a scenario from the database.
 struct Loader<'a> {
     home: &'a Path,
-    skills: BTreeMap<u32, Skill>,
+    skills: BTreeMap<u32, Arc<Skill>>,
     kinds: BTreeMap<u32, Kind>,
     ranks: BTreeMap<(u32, u8, String), u32>,
     /// By skill, what of it cannot be simulated.
@@ -423,6 +479,7 @@ impl<'a> Loader<'a> {
     /// Reads what the database has about these skills of the game.
     fn learn(&mut self, ids: &[u32]) -> Answer<()> {
         for skill in world::skills_by_id(self.home, ids)? {
+            let skill = Arc::new(skill);
             for id in &skill.ids {
                 self.skills.insert(*id, skill.clone());
             }
@@ -430,50 +487,26 @@ impl<'a> Loader<'a> {
         Ok(())
     }
 
-    /// With what it does as long as others of these skills add ranks to its attribute.
-    fn skill_of_bar(
-        &mut self,
-        id: u32,
-        bar: &[u32],
-        rank: impl Fn(&str) -> u32,
-        times: (f32, f32),
-        reach: f32,
-    ) -> Option<SimSkill> {
-        let skill = self.skill(id, &rank, times, reach)?;
-        let Some(of) = self.skills.get(&id).and_then(|it| it.attribute.clone()) else {
-            return Some(skill);
-        };
-        let others = bar.iter().filter_map(|other| self.skills.get(other));
-        let more = others.filter_map(|other| effects::more_ranks(other, &of, &rank));
-        let Some(more) = more.max() else {
-            return Some(skill);
-        };
-        let raised = |name: &str| rank(name) + if name == of { more } else { 0 };
-        Some(match self.skill(id, raised, times, reach) {
-            Some(raised) => skill.with_more_ranks(raised),
-            None => skill,
-        })
-    }
-
-    fn skill(
-        &mut self,
-        id: u32,
-        rank: impl Fn(&str) -> u32,
-        times: (f32, f32),
-        reach: f32,
-    ) -> Option<SimSkill> {
-        let Some(skill) = self.skills.get(&id).cloned() else {
+    /// `None` if nobody knows what it does.
+    fn skill(&mut self, id: u32, reach: f32, gear: &Arc<Gear>, rank: Ranks) -> Option<SimSkill> {
+        let Some(skill) = self.skills.get(&id) else {
             let name = skill_name(SkillId(id)).to_owned();
             let missing = self.missing.entry(name).or_default();
             missing.insert("the database does not know what it does".into());
             return None;
         };
+        let bearer = Bearer {
+            id,
+            skill: skill.clone(),
+            reach,
+            gear: gear.clone(),
+        };
         let name = skill.name.clone();
-        let read = effects::read(id, &skill, &rank, reach)?;
-        if !read.missing.is_empty() {
-            self.missing.entry(name).or_default().extend(read.missing);
+        let (made, missing) = bearer.skill(rank)?;
+        if !missing.is_empty() {
+            self.missing.entry(name).or_default().extend(missing);
         }
-        Some(bonuses::of_skill(id, read.skill, &skill, rank, times))
+        Some(made)
     }
 
     fn map(&mut self, id: MapId) -> Answer<Place> {
@@ -603,8 +636,20 @@ impl<'a> Loader<'a> {
             .ignores_armor(ARMOR_IGNORED_BY_FOES)
             .attacks_faster(ATTACKS_FASTER_IN_HARD_MODE)
             .recharges_in(RECHARGES_IN_HARD_MODE);
-        if is_boss {
-            fighter = fighter.deals(2.0).health_pips(3.0);
+        fighter = if is_boss {
+            fighter
+                .deals(2.0)
+                .health_pips(3.0)
+                .casts_in(CASTS_OF_BOSSES)
+                .recharges_in(RECHARGES_OF_BOSSES)
+        } else {
+            fighter.long_casts_in(LONG_CAST, LONG_CASTS_IN_HARD_MODE)
+        };
+        for attribute in words::ATTRIBUTES {
+            fighter = fighter.rank(attribute, rank(attribute));
+        }
+        for fixed in FIXED_RANKS {
+            fighter = fighter.fixed_rank(fixed, rank(fixed));
         }
         let mastery = profession.and_then(bonuses::mastery_of).map(rank);
         if let Some(mastery) = mastery {
@@ -664,9 +709,8 @@ impl<'a> Loader<'a> {
                 && !self
                     .skills
                     .get(&id)
-                    .is_some_and(effects::is_not_used_by_foes)
-                && let Some(skill) =
-                    self.skill_of_bar(id, &bar, rank, times_of_foe(id, is_boss), weapon.reach)
+                    .is_some_and(|it| effects::is_not_used_by_foes(it))
+                && let Some(skill) = self.skill(id, weapon.reach, &Arc::default(), &rank)
             {
                 foe = foe.skill(skill);
             }
@@ -698,7 +742,7 @@ impl<'a> Loader<'a> {
                 && skill.name != SOUL_EXPLOSION
                 && !last_effects::ALWAYS.contains(&skill.name.as_str())
             {
-                self.skills.entry(id).or_insert(skill);
+                self.skills.entry(id).or_insert(Arc::new(skill));
                 unseen.push(id);
             }
         }
@@ -808,14 +852,43 @@ impl<'a> Loader<'a> {
         Ok(gear)
     }
 
+    /// The ranks of a recording have those in them that some enchantments add, such as Masochism, because heroes always keep them up.
+    /// Here they come from the enchantment itself.
+    fn without_own_ranks(&self, build: &SeenBuild) -> SeenBuild {
+        let mut build = build.clone();
+        let used = build.skills.iter().filter(|id| !is_seldom(&build, id));
+        let used: Vec<_> = used.filter_map(|id| self.skills.get(id)).collect();
+        for skill in used {
+            let kept_up = skill.does.iter().filter(|it| {
+                it.what == "ranks"
+                    && !it.less
+                    && it.lasts.is_some()
+                    && it.only_if.is_none()
+                    && it.to.as_deref() == Some("self")
+            });
+            for effect in kept_up {
+                let Some(Amount::Number(more)) = effect.amount else {
+                    continue;
+                };
+                for name in effect.of.iter().flat_map(|of| words::attributes(of)) {
+                    if let Some(rank) = build.ranks.get_mut(name) {
+                        *rank = rank.saturating_sub(more as u32);
+                    }
+                }
+            }
+        }
+        build
+    }
+
     /// Whoever has a skill for a pet has one. Which animal it is, nobody has recorded.
     fn has_pet(&self, bar: &[u32]) -> bool {
         let mut skills = bar.iter().filter_map(|id| self.skills.get(id));
-        skills.any(pets::needs_pet)
+        skills.any(|it| pets::needs_pet(it))
     }
 
     fn character(&mut self, build: &SeenBuild, consumables: &[Consumable]) -> Answer<Character> {
         self.learn(&build.skills)?;
+        let build = &self.without_own_ranks(build);
         let own = |what: &str| {
             let used = consumables
                 .iter()
@@ -833,7 +906,12 @@ impl<'a> Loader<'a> {
         };
         let sum = |what: &str| own(what).iter().sum::<i32>();
 
-        let rank = |name: &str| build.ranks.get(name).copied().unwrap_or(0);
+        let rank = |name: &str| match build.ranks.get(name) {
+            Some(rank) => *rank,
+            None if name == effects::HALF_THE_LEVEL => 10,
+            None if name.ends_with(" rank") => RANK_OF_TITLE,
+            None => 0,
+        };
         let (casts, recharges): (f32, f32) = (part("faster_casting"), part("faster_recharge"));
         let casts = casts.max(FASTEST_CASTS);
         // rules in world.db: move_speed and fastest_move_percent
@@ -851,8 +929,17 @@ impl<'a> Loader<'a> {
             .casts_in(casts)
             .recharges_in(recharges)
             .speed(speed);
-        let fighter = bonuses::of_fighter(fighter, None, rank);
-        let gear = self.gear(build)?;
+        let mut fighter = bonuses::of_fighter(fighter, None, rank);
+        let secondary = build.secondary.as_deref().and_then(profession_of);
+        for attribute in words::ATTRIBUTES {
+            if bonuses::can_have(profession, secondary, attribute) {
+                fighter = fighter.rank(attribute, rank(attribute));
+            }
+        }
+        for fixed in FIXED_RANKS {
+            fighter = fighter.fixed_rank(fixed, rank(fixed));
+        }
+        let gear = Arc::new(self.gear(build)?);
         let mut fighter = gear.of_fighter(fighter);
         if self.has_pet(&build.skills) {
             fighter = fighter.pet(pets::pet(20, rank(pets::BEAST_MASTERY)));
@@ -868,36 +955,13 @@ impl<'a> Loader<'a> {
             .reach(range::exact::SPELL)
             .fighter(fighter);
         if let Some(profession) = profession {
-            let secondary = build.secondary.as_deref().and_then(profession_of);
             character = character.professions(profession, secondary);
         }
         for id in build.skills.iter().filter(|id| **id != 0) {
-            let rank = |name: &str| match build.ranks.get(name) {
-                Some(rank) => *rank,
-                None if name.ends_with(" rank") => RANK_OF_TITLE,
-                None => 0,
-            };
-            let times = (casts, recharges);
-            // The ranks of a recording have those in them that some enchantments add, such as Masochism. Heroes always keep them up
-            let Some(mut skill) = self.skill(*id, rank, times, range::exact::SPELL) else {
+            let Some(skill) = self.skill(*id, range::exact::SPELL, &gear, &rank) else {
                 continue;
             };
-            let of = self.skills[id].attribute.clone().unwrap_or_default();
-            let luck = gear.luck(&of);
-            if luck > 0 {
-                let more = |name: &str| rank(name) + u32::from(name == of);
-                if let Some(other) = self.skill(*id, more, times, range::exact::SPELL) {
-                    skill = skill.sometimes(luck, other);
-                }
-            }
             let known = &self.skills[id];
-            let kind = effects::kind_of(&known.skill_type);
-            let of = known.attribute.as_deref();
-            let uses_corpse = known
-                .does
-                .iter()
-                .any(|it| it.text.as_deref() == Some("exploits a fresh corpse"));
-            let skill = gear.of_skill(skill, kind, of, uses_corpse);
             let is_revival = known.does.iter().any(|it| it.what == "resurrect");
             // Out of the bar, and not only switched off: the bot switches skills on
             if !(build.is_hero && is_seldom(build, id) && !is_revival) {
@@ -973,18 +1037,6 @@ fn in_hard_mode(weapon: Weapon, profession: Option<Profession>) -> Weapon {
             most + WEAPONS_HARDER_IN_HARD_MODE,
         ),
         ..weapon
-    }
-}
-
-/// The parts of its casting time and its recharge that a skill takes a foe in hard mode.
-fn times_of_foe(skill: u32, is_boss: bool) -> (f32, f32) {
-    let takes = skills::numbers(SkillId(skill)).map_or(0, |it| it.activation);
-    if is_boss {
-        (CASTS_OF_BOSSES, RECHARGES_OF_BOSSES)
-    } else if Duration::from_millis(takes) >= LONG_CAST {
-        (LONG_CASTS_IN_HARD_MODE, RECHARGES_IN_HARD_MODE)
-    } else {
-        (1.0, RECHARGES_IN_HARD_MODE)
     }
 }
 
@@ -1086,14 +1138,6 @@ mod tests {
     #![allow(clippy::unwrap_used)]
 
     use super::*;
-
-    #[test]
-    fn only_bosses_and_long_skills_take_less_time_in_hard_mode() {
-        // Orison of Healing takes 1 second, and Kindle Arrows 2
-        assert_eq!(times_of_foe(281, false), (1.0, 0.67));
-        assert_eq!(times_of_foe(433, false), (0.67, 0.67));
-        assert_eq!(times_of_foe(433, true), (0.5, 0.5));
-    }
 
     /// Sunqua Vale and the party, as the database in this repository has them.
     #[test]

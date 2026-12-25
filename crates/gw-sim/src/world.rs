@@ -6,6 +6,7 @@ mod commands;
 mod fight;
 mod hidden;
 mod items;
+mod ranks;
 mod read;
 mod talk;
 mod team;

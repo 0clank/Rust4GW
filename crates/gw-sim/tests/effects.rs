@@ -246,20 +246,6 @@ fn a_sacrifice_costs_health() {
     assert_eq!(hurt(&sim, Who::Foe), [10.0]);
 }
 
-/// Masochism adds ranks to some attributes, and only as long as it is on.
-#[test]
-fn a_skill_can_do_more_while_something_adds_ranks_to_its_attribute() {
-    let spell = |attribute| {
-        let strong = at_foe(2, damage(60));
-        at_foe(2, damage(50)).of(attribute).with_more_ranks(strong)
-    };
-    let more = for_self(1, stays(Gives::Ranks("Death Magic")));
-    let lost = |skills| foes_lose([idle(900.0)], skills);
-    assert_eq!(lost(vec![more.clone(), spell("Death Magic")]), [60.0]);
-    assert_eq!(lost(vec![more, spell("Curses")]), [50.0]);
-    assert_eq!(lost(vec![spell("Death Magic")]), [50.0]);
-}
-
 /// Spell Breaker and Obsidian Flesh.
 #[test]
 fn spells_do_nothing_to_those_who_are_immune_to_them_but_other_skills_do() {
@@ -1285,4 +1271,207 @@ fn a_spirit_can_be_taken_over() {
     wait(&sim, 8_000);
     assert_eq!(hurt(&sim, Who::Party).len(), before);
     assert!(!hurt(&sim, Who::Foe).is_empty());
+}
+
+/// Hurts for ten times its rank.
+fn by_rank(id: u32, attribute: &'static str, rank: u32) -> SimSkill {
+    let spell = at_foe(id, damage(10 * rank)).of(attribute);
+    spell.at_ranks(move |now| Some(by_rank(id, attribute, now(attribute))))
+}
+
+fn with_ranks(skills: impl IntoIterator<Item = SimSkill>) -> Character {
+    let fighter = unarmed().rank("Fire Magic", 12).rank("Death Magic", 9);
+    player(skills).fighter(fighter.rank("Curses", 0))
+}
+
+fn start_with(foe: Foe, player: Character) -> Sim {
+    let field = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+    Scenario::new(field.foe(foe)).player(player).start()
+}
+
+/// Uses them one after the other, and tells what the foe lost each time.
+fn losses(skills: Vec<SimSkill>) -> Vec<f32> {
+    let count = skills.len();
+    let sim = start_with(idle(900.0), with_ranks(skills));
+    for slot in 1..=count {
+        use_skill(&sim, slot as u8);
+        wait(&sim, 2_000);
+    }
+    hurt(&sim, Who::Foe)
+}
+
+/// https://wiki.guildwars.com/wiki/Weakness: one rank less, but not below 0, and no rank goes above 20.
+#[test]
+fn skills_go_by_the_ranks_of_the_moment() {
+    let spells = || [by_rank(2, "Fire Magic", 12), by_rank(3, "Death Magic", 9)];
+    let after = |does| losses([for_self(1, does)].into_iter().chain(spells()).collect());
+    let more = |of, ranks| stays(Gives::MoreRanks(of, ranks));
+    assert_eq!(
+        after(more(Attributes::One("Death Magic"), 2)),
+        [120.0, 110.0]
+    );
+    assert_eq!(after(more(Attributes::All, 10)), [200.0, 190.0]);
+    let fire = Attributes::These(&["Fire Magic", "Air Magic"]);
+    assert_eq!(after(stays(Gives::SetRanks(fire, 14))), [140.0, 90.0]);
+    assert_eq!(after(stays(Gives::SetRanks(Attributes::All, 0))), []);
+    let weak = Does::Leaves(Stay::condition(Condition::Weakness, LONG));
+    assert_eq!(after(weak), [110.0, 80.0]);
+}
+
+/// Ritual Lord: for one skill, and then everything is as before.
+#[test]
+fn ranks_can_be_higher_for_only_one_skill() {
+    let more = Gives::MoreRanksOfSkills(Attributes::One("Fire Magic"), 4);
+    let more = Does::Leaves(Stay::new(LONG).gives(more).counted(1, When::UsesSkill));
+    let spells = [2, 3].map(|id| by_rank(id, "Fire Magic", 12));
+    let skills = [for_self(1, more)].into_iter().chain(spells);
+    assert_eq!(losses(skills.collect()), [160.0, 120.0]);
+}
+
+/// https://wiki.guildwars.com/wiki/Primary_attribute: 3 energy for each rank of Energy Storage.
+#[test]
+fn less_energy_storage_means_less_energy() {
+    let weak = Does::Leaves(Stay::condition(Condition::Weakness, ms(3_000)));
+    let player = with_ranks([for_self(1, weak)]).fighter(unarmed().rank("Energy Storage", 10));
+    let sim = start_with(idle(900.0), player);
+    let most = |sim: &Sim| sim.world(|world| world.player().unwrap().max_energy);
+    let usual = most(&sim);
+    use_skill(&sim, 1);
+    wait(&sim, 2_000);
+    assert_eq!(most(&sim), usual - 3);
+    wait(&sim, 3_000);
+    assert_eq!(most(&sim), usual);
+}
+
+/// The first slot of the skillbar.
+fn first_skill(sim: &Sim) -> u32 {
+    sim.skillbar(Member::Player).unwrap().slots[0]
+        .skill
+        .unwrap()
+        .0
+}
+
+/// https://wiki.guildwars.com/wiki/Arcane_Echo: it becomes the next spell for 20 seconds, and then has to recharge.
+#[test]
+fn an_echo_becomes_the_next_skill_for_a_while() {
+    let echo = |which| {
+        let copies = Stay::new(ms(20_000)).gives(Gives::CopiesNext(which, ms(20_000)));
+        for_self(1, Does::Leaves(copies)).recharge(ms(20_000))
+    };
+    let sim = start_with(
+        idle(900.0),
+        with_ranks([echo(Which::Spells), by_rank(2, "Fire Magic", 12)]),
+    );
+    use_skill(&sim, 1);
+    wait(&sim, 2_000);
+    assert_eq!(first_skill(&sim), 1);
+    use_skill(&sim, 2);
+    wait(&sim, 2_000);
+    assert_eq!(first_skill(&sim), 2);
+    // At once, although the first one has to recharge
+    use_skill(&sim, 1);
+    wait(&sim, 2_000);
+    assert_eq!(hurt(&sim, Who::Foe), [120.0, 120.0]);
+    wait(&sim, 18_000);
+    assert_eq!(first_skill(&sim), 1);
+    let is_ready = || sim.skillbar(Member::Player).unwrap().slots[0].recharged;
+    assert!(!is_ready());
+    wait(&sim, 20_000);
+    assert!(is_ready());
+
+    // Another skill than a spell ends it
+    let signet = skill(
+        2,
+        SkillKind::Signet,
+        Aim::Own,
+        [Deed::new(damage(0), To::Own)],
+    );
+    let sim = start_with(
+        idle(900.0),
+        with_ranks([echo(Which::Spells), signet, by_rank(3, "Fire Magic", 12)]),
+    );
+    for slot in 1..=3 {
+        use_skill(&sim, slot);
+        wait(&sim, 2_000);
+    }
+    assert_eq!(first_skill(&sim), 1);
+}
+
+/// Simple Thievery and Monkey See, Monkey Do: what somebody else is using, at the own rank.
+#[test]
+fn the_skill_of_a_foe_can_be_copied() {
+    let slow = by_rank(7, "Death Magic", 3).activation(ms(4_000));
+    let foe = || {
+        let foe = Foe::at(900.0, 0.0).health(1_000).reach(1_000.0);
+        foe.fighter(unarmed().energy(50)).skill(slow.clone())
+    };
+    // A copy keeps its own time for casting
+    let copies = |deeds: Vec<Deed>| {
+        let copier = skill(1, SkillKind::Spell, Aim::Foe, deeds).activation(ms(250));
+        let sim = start_with(foe(), with_ranks([copier]));
+        let is_casting = || sim.world(|world| world.foes()[0].skill.is_some());
+        for _ in 0..100 {
+            if !is_casting() {
+                wait(&sim, 100);
+            }
+        }
+        use_skill(&sim, 1);
+        wait(&sim, 1_000);
+        sim
+    };
+    let lasts = ms(20_000);
+    let stopped = copies(vec![
+        Deed::new(Does::Interrupt { only_spells: false }, To::Target),
+        Deed::new(Does::CopyStopped(lasts), To::Target),
+    ]);
+    assert_eq!(first_skill(&stopped), 7);
+    let used = Does::CopyInUse {
+        range: 1_000.0,
+        lasts,
+    };
+    let used = copies(vec![Deed::new(used, To::Own)]);
+    assert_eq!(first_skill(&used), 7);
+    use_skill(&used, 1);
+    wait(&used, 5_000);
+    assert_eq!(hurt(&used, Who::Foe), [90.0]);
+}
+
+/// Tengu's Mimicry.
+#[test]
+fn a_shout_can_be_repeated_by_those_who_hear_it() {
+    // "Watch Yourself!" is a shout for the game
+    let shout = |id| {
+        let harm = Deed::new(Does::LoseHealth(20), To::Own);
+        skill(id, SkillKind::Shout, Aim::Own, [harm])
+    };
+    let hears = Stay::new(LONG).gives(Gives::RepeatsHeard);
+    let lost = |id| {
+        let foe = idle(900.0).fighter(unarmed().always(SkillId(2500), hears.clone()));
+        let sim = start_with(foe, with_ranks([shout(id)]));
+        use_skill(&sim, 1);
+        wait(&sim, 500);
+        ((1.0 - sim.world(|world| world.foes()[0].health)) * 1_000.0).round()
+    };
+    assert_eq!(lost(348), 20.0);
+    // And a signet is not
+    assert_eq!(lost(1), 0.0);
+}
+
+/// In hard mode: https://wiki.guildwars.com/wiki/Hard_mode
+#[test]
+fn only_long_skills_can_take_a_part_of_their_time() {
+    let ready_after = |activation| {
+        let fighter = unarmed().long_casts_in(ms(2_000), 0.5);
+        let spell = at_foe(1, damage(10)).activation(ms(activation));
+        let sim = start_with(idle(900.0), player([spell]).fighter(fighter));
+        use_skill(&sim, 1);
+        let mut waited = 0;
+        while hurt(&sim, Who::Foe).is_empty() && waited < 5_000 {
+            wait(&sim, 100);
+            waited += 100;
+        }
+        waited
+    };
+    assert!((1_900..=2_200).contains(&ready_after(4_000)));
+    assert!((1_800..=2_000).contains(&ready_after(1_800)));
 }

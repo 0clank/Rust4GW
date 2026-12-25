@@ -3,6 +3,7 @@
 //! Whoever has a [`Fighter`] does, and its skills do what their [`Deed`]s say. All others fight in the simple way of the rest of
 //! this crate, so that tests stay easy to follow. The numbers come from outside, such as from the database of the wiki.
 
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use gw_core::Position;
@@ -47,6 +48,9 @@ pub struct Fighter {
     pub(crate) upgrades: WeaponUpgrades,
     pub(crate) pet: Option<Box<Minion>>,
     pub(crate) always: Vec<(gw_core::SkillId, Stay)>,
+    pub(crate) ranks: BTreeMap<String, u32>,
+    pub(crate) fixed_ranks: BTreeMap<String, u32>,
+    pub(crate) long_casts_in: Option<(Duration, f32)>,
 }
 
 /// Armor that only counts at times, as that of most insignias.
@@ -185,6 +189,9 @@ impl Fighter {
             upgrades: WeaponUpgrades::default(),
             pet: None,
             always: Vec::new(),
+            ranks: BTreeMap::new(),
+            fixed_ranks: BTreeMap::new(),
+            long_casts_in: None,
         }
     }
 
@@ -262,6 +269,24 @@ impl Fighter {
     /// In percent.
     pub fn attacks_faster(mut self, percent: u32) -> Self {
         self.attacks_faster = percent;
+        self
+    }
+
+    /// The rank of an attribute. Skills with [`crate::SimSkill::at_ranks`] go by it when it changes.
+    pub fn rank(mut self, attribute: &str, rank: u32) -> Self {
+        self.ranks.insert(attribute.to_owned(), rank);
+        self
+    }
+
+    /// That of a title, or whatever else no skill can change.
+    pub fn fixed_rank(mut self, name: &str, rank: u32) -> Self {
+        self.fixed_ranks.insert(name.to_owned(), rank);
+        self
+    }
+
+    /// Skills that take at least so long take this part of it, instead of that of all others.
+    pub fn long_casts_in(mut self, from: Duration, part: f32) -> Self {
+        self.long_casts_in = Some((from, part));
         self
     }
 
@@ -814,6 +839,15 @@ pub enum Does {
     RemoveSame,
     /// So many enchantments or the like that come from a skill of this profession.
     RemoveKindOf(SkillKind, u32, gw_core::Profession),
+    /// The skill that does this becomes the one that was interrupted.
+    CopyStopped(Duration),
+    /// The elite skill of the target.
+    CopyElite(Duration),
+    /// One that somebody within this distance is using.
+    CopyInUse {
+        range: f32,
+        lasts: Duration,
+    },
     /// What this skill has left on somebody ends.
     EndThis,
     /// Is at once beside whoever does it, also when dead,
@@ -1096,6 +1130,24 @@ impl Stay {
     }
 }
 
+/// Those that something is about.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Attributes {
+    All,
+    One(&'static str),
+    These(&'static [&'static str]),
+}
+
+impl Attributes {
+    pub fn has(self, attribute: &str) -> bool {
+        match self {
+            Self::All => true,
+            Self::One(name) => name == attribute,
+            Self::These(names) => names.contains(&attribute),
+        }
+    }
+}
+
 /// What it changes as long as it stays.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Gives {
@@ -1133,8 +1185,18 @@ pub enum Gives {
     /// Points of energy. Below 0 it costs more.
     Cheaper(Which, i32),
     CheaperPercent(Which, i32),
-    /// Its skills of this attribute do what they do at higher ranks, see [`crate::SimSkill::with_more_ranks`].
-    Ranks(&'static str),
+    /// So many ranks more in these attributes, or less. See [`crate::SimSkill::at_ranks`].
+    MoreRanks(Attributes, i32),
+    /// Only for their skills, and not for what they do besides that.
+    MoreRanksOfSkills(Attributes, i32),
+    /// They have this rank, whatever they had before.
+    SetRanks(Attributes, u32),
+    /// Its elite skills go by the rank of this attribute.
+    EliteBy(&'static str),
+    /// Its next skill takes the place of the one that did this for so long, if it is one of these.
+    CopiesNext(Which, Duration),
+    /// It uses shouts and chants too that it hears.
+    RepeatsHeard,
     /// Percent more healing by its skills of this attribute.
     HealsMore(&'static str, i32),
     /// The next hit that would kill does nothing, and heals this much instead.
