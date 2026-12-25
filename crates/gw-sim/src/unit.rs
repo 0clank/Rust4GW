@@ -442,6 +442,7 @@ impl Unit {
     pub fn is_ready(&self, place: usize, now: Duration) -> bool {
         self.skills.get(place).is_some_and(|slot| {
             slot.ready_at <= now
+                && !self.cannot_use(&slot.skill)
                 && slot.adrenaline >= slot.skill.data.adrenaline
                 && self.energy >= self.cost_of(place) as f32
         })

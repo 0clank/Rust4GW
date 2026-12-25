@@ -18,12 +18,25 @@ const ALL_ADRENALINE: u32 = 100;
 const LIES_FOR: Duration = Duration::from_secs(2);
 const WHILE_USED: [&str; 2] = ["while using this skill", "while activating this skill"];
 const GIVES_CONDITIONS: &str = "receives your transferred conditions";
+const SPREADS_CONDITIONS: &str =
+    "copies target's conditions, with remaining durations, to adjacent foes";
 const SPIRIT_ATTACKS: [&str; 2] = ["spirit attack", "spirit's attack"];
 const TAKES_CONDITIONS: &str = "the removed conditions move to you";
 const DOUBLE_FAVOR: &str = "Health gain from Divine Favor is doubled for this spell";
 const ITS_ALLIES: [&str; 2] = [
     "spell targets one of its allies",
     "next spell on an ally of it",
+];
+/// https://wiki.guildwars.com/wiki/Health_regeneration: at most 10 arrows
+const MOST_PIPS: u32 = 10;
+const OF_REVIVED: [&str; 2] = [
+    "percent of Energy on resurrection",
+    "percent energy the resurrected return with",
+];
+const OF_TIMES: [&str; 3] = [
+    "after the listed number of attacks",
+    "after the allowed number of Binding Rituals",
+    "after damage from 10 attacks or spells",
 ];
 /// Texts that tell something once more in other words, or that the kind of the skill does already.
 const KNOWN: [&str; 24] = [
@@ -80,6 +93,63 @@ impl Reader<'_> {
             return (!is_for_raising || self.deeds.iter().any(raises)).then_some(());
         }
         if is_while_used(effect) {
+            return Some(());
+        }
+        // Read together with the resurrection, or with how many times it works
+        let is_of_revived = [only_if, effect.text.as_deref()]
+            .into_iter()
+            .flatten()
+            .any(|it| OF_REVIVED.contains(&it));
+        let is_of_times = what == "ends" && only_if.is_some_and(|it| OF_TIMES.contains(&it));
+        if is_of_revived || is_of_times {
+            return Some(());
+        }
+        if only_if == Some("for each enchantment and hex on the ally") {
+            for of in [Per::EnchantmentOn, Per::HexOn] {
+                let deed = Deed::new(self.more_does(effect)?, self.more_to(effect)?);
+                let each = Each::Points(self.points(effect)?);
+                self.deeds.push(deed.for_each(each, of, None));
+            }
+            return Some(());
+        }
+        if only_if.is_some_and(|it| it.starts_with("adjacent") && it.ends_with("allies and foes")) {
+            let does = self.more_does(effect)?;
+            let range = range_of(effect.area.as_deref()?)?;
+            for to in [To::AlliesAround(range), To::FoesNear { range, most: None }] {
+                self.deeds.push(Deed::new(does.clone(), to));
+            }
+            return Some(());
+        }
+        if effect.text.as_deref() == Some(SPREADS_CONDITIONS) {
+            let does = Does::SpreadConditions(range_of(effect.area.as_deref()?)?);
+            self.deeds.push(Deed::new(does, To::Target));
+            return Some(());
+        }
+        if what == "more_attack_damage" && self.kind != SkillKind::Attack {
+            return self.more_of_some_hits(effect);
+        }
+        if only_if == Some("percent of the Health you lost") {
+            // Half is lost, so as much is left as was lost
+            let each = Each::Percent(self.points(effect)?);
+            let deed = Deed::new(Does::Heal(0), To::Target);
+            self.deeds.push(deed.for_each(each, Per::OwnHealth, None));
+            return Some(());
+        }
+        // How much it is goes by the moment when the skill is used
+        let is_each_pip = what == "health_regeneration" && effect.on.is_none();
+        if is_each_pip
+            && let Some(Sense::Count {
+                each: None,
+                of,
+                most,
+            }) = only_if.and_then(words::sense)
+        {
+            let (each, lasts) = (self.points(effect)?, self.lasts(effect)?);
+            let sign = if effect.less { -1.0 } else { 1.0 };
+            let does = Does::Leaves(Stay::new(lasts).gives(Gives::HealthPips(sign)));
+            let deed = Deed::new(does, self.more_to(effect)?);
+            let most = Some(most.unwrap_or(MOST_PIPS).min(MOST_PIPS));
+            self.deeds.push(deed.for_each(Each::Points(each), of, most));
             return Some(());
         }
         // Foes and heroes with such a skill have more ranks than that
@@ -139,6 +209,28 @@ impl Reader<'_> {
         None
     }
 
+    /// Hits take more only from some, or only the next one does. `None` leaves the plain ones to [`Self::effect`].
+    fn more_of_some_hits(&mut self, effect: &Effect) -> Option<()> {
+        let (when, times) = match effect.on.as_deref()? {
+            "each hit" if !effect.against.is_empty() => (When::Hits, None),
+            "next attack skill" => (When::HitsWithSkill, Some(1)),
+            _ => return None,
+        };
+        let deed = Deed::new(Does::Damage(self.points(effect)?, None), To::Target);
+        let deed = self.counted(effect, deed)?.against(all_against(effect)?);
+        let lasts = self.stays_for(effect)?;
+        let holder = match self.more_to(effect)? {
+            To::Target if self.aim == Aim::Own => To::Own,
+            holder => holder,
+        };
+        let stay = self.stay(holder, lasts);
+        *stay = stay.clone().on(when, deed);
+        if let Some(times) = times {
+            *stay = stay.clone().counted(times, when);
+        }
+        Some(())
+    }
+
     /// With the condition of the effect, or as often as it says.
     fn counted(&self, effect: &Effect, deed: Deed) -> Option<Deed> {
         match effect.only_if.as_deref() {
@@ -166,7 +258,11 @@ impl Reader<'_> {
             Sense::Count { each, of, most } => {
                 let own = self.points(effect);
                 let times = self.number(&effect.times).map(|it| it as u32);
-                let most = most.or(times).or(own.filter(|_| each.is_some()));
+                // `66% of attack damage, at most this`, where the times are those of the enchantment
+                let most = match of {
+                    Per::Damage if each.is_some() => own,
+                    _ => most.or(times).or(own.filter(|_| each.is_some())),
+                };
                 let each = each
                     .or(own.map(Each::Points))
                     .or(match effect.what.as_str() {
@@ -547,8 +643,8 @@ impl Reader<'_> {
             }
             To::Party(range) => (To::Party(range), To::Holder),
             To::Target => {
-                let is_for_other =
-                    effect.to.as_deref() == Some("attacker") || is_between_two && is_harmful(does);
+                let is_for_other = effect.to.as_deref() == Some("attacker")
+                    || is_between_two && !is_hex && is_harmful(does);
                 (user, if is_for_other { To::Target } else { To::Holder })
             }
             other => (user, other),
@@ -669,6 +765,8 @@ impl Reader<'_> {
             "cheaper_skills" => Gives::Cheaper(which()?, points?),
             "max_health" => Gives::Health(points?),
             "energy_regeneration" => Gives::EnergyPips(signed?),
+            "fail" if only_if == Some("cannot cast spells") => Gives::Cannot(Which::Spells),
+            "cost" if effect.text.as_deref() == Some("cannot attack") => Gives::NoAttacks,
             "immune" => Gives::Immune(words::immune(of?)?),
             "miss" => Gives::Miss(percent?),
             "unblockable" => Gives::Unblockable,
@@ -707,6 +805,13 @@ impl Reader<'_> {
                 "foe cannot gain adrenaline" | "foes cannot gain adrenaline" => {
                     Gives::MoreAdrenaline(-100)
                 }
+                "your Healing Prayers spells heal for 50% more" => {
+                    Gives::HealsMore("Healing Prayers", 50)
+                }
+                "cannot attack" => Gives::NoAttacks,
+                "cannot use shouts or chants" => Gives::Cannot(Which::Kind(SkillKind::Shout)),
+                "gets 50 percent less benefit from healing" => Gives::MoreHealing(-50),
+                "receives 20% less benefit from healing" => Gives::MoreHealing(-20),
                 "receives 25% less benefit from healing" => Gives::MoreHealing(-25),
                 "gains this percent more Health when healed, while maintained" => {
                     Gives::MoreHealing(points?)
@@ -731,7 +836,8 @@ impl Reader<'_> {
         let times = self.number(&effect.times).map(|it| it as u32);
         Some(match effect.what.as_str() {
             "knock_down" => Does::KnockDown(self.lasts(effect).unwrap_or(LIES_FOR)),
-            "adrenaline_gain" => Does::GainAdrenaline(points?),
+            // Without a number it is as much as a hit gives
+            "adrenaline_gain" => Does::GainAdrenaline(points.unwrap_or(1)),
             "adrenaline_loss" => Does::LoseAdrenaline(points.unwrap_or(ALL_ADRENALINE)),
             "remove_stance" => Does::RemoveKind(SkillKind::Stance, 1),
             "remove_enchantment" if points.is_some_and(|count| count != 1) => {
@@ -793,6 +899,7 @@ impl Reader<'_> {
             | "removes a Dervish enchantment" => Does::RemoveKind(SkillKind::Enchantment, 1),
             "you lose all enchantments" => Does::RemoveKind(SkillKind::Enchantment, u32::MAX),
             "all your preparations are removed" => Does::RemoveKind(SkillKind::Preparation, 1),
+            "you lose half your current Health" | "lose half your health" => Does::LosePart(50),
             "lose health" => Does::LoseHealth(points?),
             "lose energy" => Does::LoseEnergy(points?),
             _ => return None,

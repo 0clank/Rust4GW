@@ -406,6 +406,9 @@ pub enum Which {
     NotKind(SkillKind),
     /// Of this attribute.
     Of(&'static str),
+    /// Costs no adrenaline.
+    NotAdrenal,
+    Adrenal,
     /// Of this attribute, and a spell.
     SpellsOf(&'static str),
     /// Of the elements of elementalists, whichever.
@@ -495,6 +498,10 @@ pub enum Per {
     DamageKeptOff,
     /// Point of energy that the skill costs which made this happen.
     Cost,
+    /// Point of health that whoever does it has now.
+    OwnHealth,
+    /// Enchantment that whoever does it keeps up.
+    Maintained,
 }
 
 impl Does {
@@ -510,6 +517,15 @@ impl Does {
             Self::GainAdrenaline(_) => Self::GainAdrenaline(points),
             Self::StrikeHarder(_) => Self::StrikeHarder(points),
             Self::RemoveCondition(_, only) => Self::RemoveCondition(points, *only),
+            Self::Leaves(stay) => {
+                let mut stay = stay.clone();
+                for gives in &mut stay.gives {
+                    if let Gives::HealthPips(pips) = gives {
+                        *pips = points as f32 * pips.signum();
+                    }
+                }
+                Self::Leaves(stay)
+            }
             other => other.clone(),
         }
     }
@@ -644,10 +660,15 @@ pub enum Does {
     HealMinions(u32),
     /// All own spirits come here.
     CallSpirits,
-    /// Comes back with this health of whoever does it, and with this percent of its energy.
+    /// Comes back with this percent of its health, or with as much as whoever does it has, and with this percent of its energy.
     Revive {
+        health: Option<u32>,
         energy: u32,
     },
+    /// Percent of the health that it has now.
+    LosePart(u32),
+    /// Everybody on its side this close to the target gets its conditions too, for the time that they have left.
+    SpreadConditions(f32),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -715,6 +736,8 @@ pub enum OnlyIf {
     MoreHealth,
     /// This attack was a critical hit.
     Critical,
+    /// The hit that made this happen took more than this.
+    HitForMore(u32),
 }
 
 /// A hex, an enchantment, a condition or anything else that stays for a time.
@@ -858,6 +881,11 @@ pub enum Gives {
     CheaperPercent(Which, i32),
     /// Its skills of this attribute do what they do at higher ranks, see [`crate::SimSkill::with_more_ranks`].
     Ranks(&'static str),
+    /// Percent more healing by its skills of this attribute.
+    HealsMore(&'static str, i32),
+    /// It can use none of these.
+    Cannot(Which),
+    NoAttacks,
     ArmorAgainst(DamageKind, i32),
     ArmorAgainstElements(i32),
     Immune(Immune),
@@ -937,6 +965,9 @@ pub enum When {
     KnockedDown,
     GetsCondition,
     LosesEnchantment,
+    GetsHexOrEnchantment,
+    /// It has less than half of its health now, and had more before.
+    BelowHalf,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

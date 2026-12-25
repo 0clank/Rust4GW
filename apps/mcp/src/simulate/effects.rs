@@ -695,7 +695,8 @@ impl Reader<'_> {
             "resurrect" => {
                 let energy = self.number(&Some(Amount::Value("% Energy".into())));
                 let energy = energy.unwrap_or(0.0) as u32;
-                Does::Revive { energy }
+                let health = self.number(&effect.amount).map(|percent| percent as u32);
+                Does::Revive { health, energy }
             }
             "other"
                 if effect
@@ -1042,5 +1043,32 @@ mod tests {
         assert_has(346, 12, &["FasterAttack(33)", "MoreDamage(35)"]);
         let masochism = ["Ranks(\"Death Magic\")", "Ranks(\"Soul Reaping\")"];
         assert_has(2139, 12, &masochism);
+    }
+
+    fn deeds_of(name: &str, rank: u32) -> String {
+        let id = gw_data::skills::by_name(name).next().unwrap();
+        deeds(id.0, rank)
+    }
+
+    /// Holy Wrath gives back a part of the damage, but no more than its number, whatever the number of its hits is. Melandru's
+    /// Arrows do two things in one, because a second one of the same skill would take the place of the first.
+    #[test]
+    fn some_skills_wait_for_more_than_one_thing_or_have_a_limit() {
+        let wrath = deeds_of("Holy Wrath", 12);
+        assert!(
+            wrath.contains("each: Percent(66), of: Damage, most: Some(41)"),
+            "{wrath}"
+        );
+        assert_eq!(
+            deeds_of("Melandru's Arrows", 12)
+                .matches("lasts: 18s")
+                .count(),
+            1
+        );
+        let epidemic = deeds_of("Epidemic", 12);
+        assert!(
+            epidemic.contains("SpreadConditions(166.0), to: Target"),
+            "{epidemic}"
+        );
     }
 }
