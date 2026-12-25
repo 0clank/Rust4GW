@@ -63,6 +63,10 @@ const RECHARGES_IN_HARD_MODE: f32 = 0.67;
 /// hammers. With it the attacks of six of seven kinds of warriors and rangers come closer to those in recordings. Wands and
 /// staves stay as they are: those of elementalists and monks fit without it, those of ritualists and mesmers are still too weak.
 const WEAPONS_HARDER_IN_HARD_MODE: u32 = 5;
+/// Bosses need half the time to cast: https://wiki-en.guildwars.com/wiki/Boss. Six of twelve recorded ones did, those of Jaya
+/// Bluffs, Haiju Lagoon and Zen Daijun. Those of Sunqua Vale, Kinya Province and Panjiang Peninsula did not, and nobody knows why.
+/// The wiki also halves how long their skills recharge, but recorded ones took as long as other foes in hard mode.
+const CASTS_OF_BOSSES: f32 = 0.5;
 /// Foes in hard mode get energy back so many times as fast as characters. Measured with what 140 of them used on four maps: with
 /// the usual speed a monk would have needed 138 points at first, and with this one, 8. That is the first whole number that fits nearly
 /// all of them.
@@ -534,7 +538,7 @@ impl<'a> Loader<'a> {
             .attacks_faster(ATTACKS_FASTER_IN_HARD_MODE)
             .recharges_in(RECHARGES_IN_HARD_MODE);
         if is_boss {
-            fighter = fighter.deals(2.0);
+            fighter = fighter.deals(2.0).health_pips(3.0);
         }
         if let Some(mastery) = profession.and_then(bonuses::mastery_of) {
             fighter = fighter.strike_level(bonuses::strike_level(level.into(), rank(mastery)));
@@ -568,6 +572,7 @@ impl<'a> Loader<'a> {
         if let Some(profession) = profession {
             foe = foe.profession(profession);
         }
+        let casts = if is_boss { CASTS_OF_BOSSES } else { 1.0 };
         let mut used: BTreeSet<u32> = stats
             .iter()
             .flat_map(|it| it.skills.keys())
@@ -583,7 +588,7 @@ impl<'a> Loader<'a> {
             // Spirits of foes use skills too, such as "Pain (attack)"
             if !skill_name(SkillId(id)).contains("(attack)")
                 && let Some(skill) =
-                    self.skill(id, rank, (1.0, RECHARGES_IN_HARD_MODE), weapon.reach)
+                    self.skill(id, rank, (casts, RECHARGES_IN_HARD_MODE), weapon.reach)
             {
                 foe = foe.skill(skill);
             }
@@ -744,6 +749,11 @@ impl<'a> Loader<'a> {
         };
         let sum = |what: &str| own(what).iter().sum::<i32>();
 
+        // What the whole party gets, its minions get too. Grail of Might gives 100, and recorded minions had 100 more than the wiki says
+        let shared = consumables.iter().filter(|it| it.whole_party);
+        let shared = shared.filter_map(|it| it.gives.get("max_health").copied());
+        let for_all = shared.sum::<i32>().max(0) as u32;
+
         let rank = |name: &str| build.ranks.get(name).copied().unwrap_or(0);
         let (casts, recharges): (f32, f32) = (part("faster_casting"), part("faster_recharge"));
         // rules in world.db: move_speed and fastest_move_percent
@@ -752,6 +762,7 @@ impl<'a> Loader<'a> {
         let fighter = Fighter::new(20)
             .armor(armor_of_character(profession))
             .lent_armor(sum("armor"))
+            .lent_health(for_all)
             .less_damage(sum("less_damage_taken").max(0) as u32)
             .health_pips(sum("health_regeneration") as f32)
             // https://wiki.guildwars.com/wiki/Attack_speed: 33% at most

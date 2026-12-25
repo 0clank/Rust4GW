@@ -142,9 +142,8 @@ impl World {
         }
     }
 
-    /// Attacks the same foe until it is dead, then the nearest one, and else follows its master.
-    // https://wiki.guildwars.com/wiki/Minion. In recordings of three maps 1,739 of 2,607 new targets were the nearest foe, and 545
-    // the second nearest. While the party fought and stood still, minions without a target ran towards the nearest foe in nearly
+    /// Attacks foes near it, and else follows its master.
+    // https://wiki.guildwars.com/wiki/Minion. While the party fought and stood still, minions without a target ran towards the nearest foe in nearly
     // all of 3,400 samples at 1,000 to 2,400 from it
     fn minion_decision(&mut self, index: usize) {
         let unit = &self.units[index];
@@ -166,12 +165,27 @@ impl World {
             let foe = self.find(*id);
             foe.is_some_and(|foe| is_close(&self.units[foe], range::SPIRIT))
         });
-        let target = known.or_else(|| {
-            self.nearest_to(index, |foe| {
-                is_close(foe, range::EARSHOT) || foe.is_awake_foe() && is_close(foe, range::SPIRIT)
-            })
-            .map(|(_, id, _)| id)
+        // It makes up its mind between two attacks, and not on the way
+        let is_on_it = known.filter(|id| {
+            let foe = self.find(*id);
+            unit.next_hit > self.now
+                || foe.is_some_and(|foe| !is_close(&self.units[foe], unit.reach))
         });
+        let at = unit.agent.position;
+        let can = |foe: &Unit| {
+            let away = foe.agent.position.distance_to(at);
+            foe.is_foe()
+                && foe.is_up()
+                && (away <= range::EARSHOT || foe.is_awake_foe() && away <= range::SPIRIT)
+        };
+        let target = match is_on_it {
+            Some(id) => Some(id),
+            None => {
+                let chosen = self.whom_summons_attack(index, can);
+                chosen.map(|foe| self.units[foe].id())
+            }
+        };
+        let unit = &self.units[index];
         let doing = match target {
             Some(id) => Doing::Attack(id),
             None if self.units[master].distance_to(unit) > MINION_FOLLOWS => {

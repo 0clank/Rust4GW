@@ -38,6 +38,7 @@ pub struct Fighter {
     pub(crate) energy_of_dead: u32,
     pub(crate) more_armor: Vec<MoreArmor>,
     pub(crate) lent_armor: i32,
+    pub(crate) lent_health: u32,
     pub(crate) less_from: Vec<LessDamage>,
     pub(crate) creature: Option<String>,
     pub(crate) more_health: Vec<(While, u32)>,
@@ -159,6 +160,7 @@ impl Fighter {
             more_health: Vec::new(),
             more_energy: Vec::new(),
             lent_armor: 0,
+            lent_health: 0,
             shorter_conditions: Vec::new(),
             shorter_hexes: 0,
             upgrades: WeaponUpgrades::default(),
@@ -294,6 +296,12 @@ impl Fighter {
     // https://wiki.guildwars.com/wiki/Armor_calculation
     pub fn lent_armor(mut self, points: i32) -> Self {
         self.lent_armor = points;
+        self
+    }
+
+    /// Health that consumables give the minions of this one. That of itself is already in its own health.
+    pub fn lent_health(mut self, points: u32) -> Self {
+        self.lent_health = points;
         self
     }
 
