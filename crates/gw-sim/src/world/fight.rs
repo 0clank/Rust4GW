@@ -151,7 +151,6 @@ impl World {
             );
             return false;
         }
-        self.react(target, index, When::Struck);
         let attacker = &self.units[index];
         let misses = attacker.has(Condition::Blind) && self.dice.roll() < 0.9;
         if misses || self.is_blocked(target) {
@@ -164,6 +163,7 @@ impl World {
             );
             return false;
         }
+        self.react(target, index, When::Struck);
         let attacker = &self.units[index];
         // https://wiki.guildwars.com/wiki/Weakness
         let part = if attacker.has(Condition::Weakness) {

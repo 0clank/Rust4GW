@@ -1267,6 +1267,28 @@ fn whoever_hits_a_foe_with_such_a_hex_is_healed() {
     assert!(more >= 40.0, "{more}");
 }
 
+/// Weapon of Shadow: who attacks in vain has not struck anybody.
+#[test]
+fn an_attack_that_is_blocked_does_not_set_off_what_waits_for_a_strike() {
+    let hits = |blocks: u32| {
+        let deed = Deed::new(Does::LoseHealth(20), To::Target);
+        let stay = Stay::new(LONG).on(When::Struck, deed);
+        let stay = Does::Leaves(stay.gives(Gives::Block(blocks)));
+        let sim = Scenario::new(field().foe(target(unarmed())))
+            .player(mage([at_foe(1, SkillKind::Hex, stay)]).reach(1_000.0))
+            .start();
+        use_skill(&sim, 1);
+        wait(&sim, 1_500);
+        let session = Session::new(&sim, Control::new(), 1, |_| {});
+        let foe = sim.world(|world| world.foes()[0].id);
+        session.send(Command::Attack(foe)).unwrap();
+        wait(&sim, 5_000);
+        hurt(&sim, Who::Party).len()
+    };
+    assert!(hits(0) >= 2);
+    assert_eq!(hits(100), 0);
+}
+
 fn worn(when: While, points: i32) -> MoreArmor {
     MoreArmor {
         when,
