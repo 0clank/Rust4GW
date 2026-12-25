@@ -242,8 +242,8 @@ the party and its spirits lost less than 1,000 there. The numbers of the rules c
 else mostly from these recordings, so this is no test of new maps.
 
 What a skill does comes from `skill_effect` in the database. `mcp simulated 30` counts how many skills of foes in the areas that can
-be vanquished are simulated, and names the 30 with something missing that most foes have. On 2026-12-25 it was everything of 773 of
-1,200 skills, which are 81% of all that foes have, a part of another 273, and nothing of 154. Simulated since that day are knock-downs,
+be vanquished are simulated, and names the 30 with something missing that most foes have. On 2026-12-25 it was everything of 782 of
+1,200 skills, which are 81% of all that foes have, a part of another 269, and nothing of 149. Simulated since that day are knock-downs,
 traps, wells, wards, what happens near nature rituals, blocked and critical attacks, faster and slower attacks, casting and
 recharge, energy and adrenaline that is taken or given, conditions that move to somebody else, sacrifices, skills that need a corpse,
 what waits for a death, and what is counted, such as damage for each point of energy lost. The recordings agree with the last one:

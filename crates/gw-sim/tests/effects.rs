@@ -439,3 +439,58 @@ fn foes_can_be_seen_up_to_the_range_of_the_wiki() {
     assert!(seen.any(|x| x == 5_015.0));
     assert!(agents.iter().all(|it| it.position.x != 5_030.0));
 }
+
+/// Patient Spirit heals only if nobody has taken it away, and Watchful Healing only if somebody has.
+#[test]
+fn something_can_wait_for_its_time_to_run_out_or_for_an_early_end() {
+    let hex = Stay::new(ms(5_000))
+        .on(When::RunsOut, Deed::new(damage(27), To::Holder))
+        .on(When::EndsEarly, Deed::new(damage(13), To::Holder));
+    let hex = || {
+        let deed = Deed::new(Does::Leaves(hex.clone()), To::Target);
+        skill(1, SkillKind::Hex, Aim::Foe, [deed])
+    };
+    let lost = |second: Does| {
+        let sim = start([idle(900.0)], [hex(), at_foe(2, second)]);
+        use_skill(&sim, 1);
+        wait(&sim, 2_000);
+        use_skill(&sim, 2);
+        wait(&sim, 8_000);
+        hurt(&sim, Who::Foe)
+    };
+    assert_eq!(lost(Does::Heal(1)), [27.0]);
+    assert_eq!(lost(Does::RemoveKind(SkillKind::Hex, 1)), [13.0]);
+}
+
+/// Divine Intervention: the first deadly hit does nothing, and the second one kills.
+#[test]
+fn a_deadly_hit_can_be_kept_off_once() {
+    let alive_after = |hits: u8| {
+        let guard = at_foe(1, stays(Gives::Survives(100)));
+        let hit = |id| at_foe(id, damage(2_000));
+        let sim = start([idle(900.0)], [guard, hit(2), hit(3)]);
+        for slot in 1..=1 + hits {
+            use_skill(&sim, slot);
+            wait(&sim, 2_000);
+        }
+        sim.world(|world| world.foes()[0].health > 0.0)
+    };
+    assert!(alive_after(1));
+    assert!(!alive_after(2));
+}
+
+/// Glyph of Immolation: spells on a foe do more, signets do not.
+#[test]
+fn something_can_be_added_to_spells_on_a_foe() {
+    let when = When::UsesOnFoe(Which::Spells);
+    let glyph = || for_self(1, on_self(when, damage(7), To::Target));
+    let deed = Deed::new(damage(50), To::Target);
+    let signet = skill(2, SkillKind::Signet, Aim::Foe, [deed]);
+    let with = |second| {
+        let mut lost = foes_lose([idle(900.0)], vec![glyph(), second]);
+        lost.sort_by(f32::total_cmp);
+        lost
+    };
+    assert_eq!(with(at_foe(2, damage(50))), [7.0, 50.0]);
+    assert_eq!(with(signet), [50.0]);
+}
