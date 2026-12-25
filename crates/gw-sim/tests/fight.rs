@@ -361,6 +361,42 @@ fn heroes_only_interrupt_a_skill_if_they_are_in_time() {
     assert!((0..10).all(|seed| ends(9_000, seed) == (false, true)));
 }
 
+/// In three recordings heroes used Cry of Frustration 154 times, and 2 of them were on an attack skill.
+#[test]
+fn heroes_leave_attack_skills_alone() {
+    let is_interrupted = |kind| {
+        let stop = Deed::new(Does::Interrupt { only_spells: false }, To::Target);
+        let interrupt = SimSkill::new(2, Effect::Nothing)
+            .range(1_000.0)
+            .activation(ms(250))
+            .recharge(LONG)
+            .does(SkillKind::Spell, Aim::Foe, [stop]);
+        let used = (0..10).filter(|seed| {
+            let slow = SimSkill::new(1, Effect::Nothing)
+                .range(1_000.0)
+                .activation(ms(4_000))
+                .recharge(LONG)
+                .does(
+                    kind,
+                    Aim::Foe,
+                    [fire(1)].map(|it| Deed::new(it, To::Target)),
+                );
+            let sim = Scenario::new(field().foe(caster(slow)))
+                .player(mage([]))
+                .hero(HeroId(1), mage([interrupt.clone()]))
+                .seed(*seed)
+                .start();
+            wait_until_begun(&sim, 1);
+            wait(&sim, 5_000);
+            let mut log = sim.log().into_iter();
+            log.any(|it| matches!(it.what, Happened::SkillUsed { skill, .. } if skill.0 == 2))
+        });
+        used.count()
+    };
+    assert!(is_interrupted(SkillKind::Spell) >= 5);
+    assert_eq!(is_interrupted(SkillKind::Attack), 0);
+}
+
 #[test]
 fn bleeding_takes_6_points_each_second_until_it_ends() {
     let bleeding = Stay::condition(Condition::Bleeding, ms(5_000));
@@ -1150,7 +1186,7 @@ fn spirits_have_armor_100_and_only_ones_own_are_protected() {
             .player(mage(own))
             .hero(HeroId(1), mage(of_hero))
             // With this luck the foe uses its skill in time
-            .seed(2)
+            .seed(1)
             .start();
         use_skill(&sim, 1);
         wait(&sim, 2_000);

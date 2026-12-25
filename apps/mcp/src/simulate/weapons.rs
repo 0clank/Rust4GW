@@ -209,7 +209,8 @@ pub fn of_foe(
     };
     let mut weapon = Weapon::new(name, all)?;
     weapon.time = time.unwrap_or(weapon.time);
-    if kind == Some(0) {
+    // Without anything in its hands it is 0, and that is often not recorded
+    if kind.unwrap_or(0) == 0 {
         let ended = |how| stats.iter().filter_map(move |it| it.attacks.get(how));
         let (hits, criticals) = (ended("hit").sum::<u32>(), ended("critical").sum::<u32>());
         if hits + criticals >= ENOUGH_HITS {
@@ -319,6 +320,9 @@ mod tests {
     fn necromancers_with_their_own_weapon_come_closer() {
         let reach = |hits, profession| foe(&seen("0", "1.75", hits), profession).reach;
         assert_eq!(reach((21, 14), Profession::Necromancer), 800.0);
+        let mut unknown = seen("0", "1.75", (33, 8));
+        unknown.weapon.clear();
+        assert_eq!(foe(&unknown, Profession::Necromancer).reach, 800.0);
         let wand = range::exact::SPELL;
         assert_eq!(reach((60, 1), Profession::Necromancer), wand);
         assert_eq!(reach((21, 14), Profession::Elementalist), wand);

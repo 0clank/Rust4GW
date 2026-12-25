@@ -2387,3 +2387,30 @@ fn something_can_count_only_against_one_kind_of_creature() {
     assert!(taken("Demon").contains(&42.0));
     assert!(taken("Charr").contains(&50.0));
 }
+
+#[test]
+fn foes_give_what_burns_around_its_holder_to_one_who_stands_next_to_somebody() {
+    // https://wiki.guildwars.com/wiki/Double_Dragon: on an ally, and foes adjacent to that one take damage each second for 8 s
+    let around = To::FoesAroundHolder {
+        range: 156.0,
+        with_holder: false,
+    };
+    let burns = Stay::new(ms(8_000)).on(When::EachSecond, Deed::new(damage(7), around));
+    let dragon = skill(
+        1,
+        SkillKind::Enchantment,
+        Aim::Ally,
+        [Deed::new(Does::Leaves(burns), To::Target)],
+    );
+    let archer = Foe::at(900.0, 100.0)
+        .health(1_000)
+        .reach(1_000.0)
+        .fighter(unarmed());
+    let warrior = Foe::at(700.0, 0.0).health(1_000).fighter(unarmed());
+    let sim = start([caster(dragon), archer, warrior], []);
+    wait_until_begun(&sim, 1);
+    wait(&sim, 12_000);
+
+    let hits = hurt(&sim, Who::Party).len();
+    assert!((7..=8).contains(&hits), "the player was hit {hits} times");
+}

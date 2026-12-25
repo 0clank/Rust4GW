@@ -6,7 +6,7 @@ use gw_core::{AgentId, Profession, SkillId, range};
 
 use super::{THINK, World};
 use crate::fight::{
-    Aim, DamageKind, Deed, Does, Gives, Immune, OnlyIf, Per, SkillKind, Staying, To, When,
+    Aim, DamageKind, Deed, Does, Gives, Immune, OnlyIf, Per, SkillKind, Stay, Staying, To, When,
 };
 use crate::ms;
 use crate::scenario::SimSkill;
@@ -15,9 +15,6 @@ use crate::unit::{Doing, Role, Unit};
 /// Whom foes attack. Each of these adds to how much a target is worth, and one that is worth 1 more is chosen e times as often.
 /// Fitted with 2,024 new targets of attacks and 2,925 of spells in recordings of eight maps, without telling it the map.
 const WORTH_OF_SPIRIT: f32 = -1.2;
-/// More of it for attacks from far away, with staffs, wands and bows: 6% of the recorded ones were on spirits, and 19% of those from
-/// near.
-const WORTH_OF_SPIRIT_FROM_FAR: f32 = -0.45;
 /// More of it for the spirits of foes: in recordings only 28 of their 211 targets were spirits, where 97 would fit foes.
 const WORTH_OF_SPIRIT_TO_SPIRITS: f32 = -1.7;
 /// More of them for spells that hurt everybody near the target. Of 840 recorded ones 24% were on spirits, where 17% would fit without,
@@ -45,7 +42,7 @@ const WORTH_OF_WOUNDS_TO_SPELLS: f32 = 2.7;
 const WORTH_OF_ARMOR: f32 = -0.03;
 const USUAL_ARMOR: i32 = 60;
 /// Another foe has attacked the same target within [`SAME_FIGHT`]. It counts more for attacks than for spells.
-const WORTH_OF_COMPANY: f32 = 2.7;
+const WORTH_OF_COMPANY: f32 = 2.4;
 const WORTH_OF_COMPANY_TO_SPELLS: f32 = 1.55;
 const SAME_FIGHT: Duration = Duration::from_secs(4);
 /// The one it attacks now, when it chooses a target for a spell or an attack skill. In recordings 25 to 70% of the skills after an
@@ -163,6 +160,29 @@ fn interrupts(deed: &Deed) -> bool {
     matches!(deed.what, Does::Interrupt { .. })
 }
 
+/// Whether it is of use for an ally that stands next to its foes: it hurts those around the one that it is on, or makes attacks
+/// stronger.
+fn is_for_front(skill: &SimSkill) -> bool {
+    skill.deeds.iter().any(|deed| match &deed.what {
+        Does::Leaves(stay) if deed.to == To::Target => {
+            stay.on.iter().any(hurts_around_holder) || strengthens_attacks(stay)
+        }
+        _ => false,
+    })
+}
+
+fn hurts_around_holder((when, deed): &(When, Deed)) -> bool {
+    let is_around = matches!(deed.to, To::FoesAround { .. } | To::FoesAroundHolder { .. });
+    is_around
+        && matches!(when, When::EachSecond | When::Ends)
+        && matches!(deed.what, Does::Damage(..))
+}
+
+fn strengthens_attacks(stay: &Stay) -> bool {
+    let mut gives = stay.gives.iter();
+    gives.any(|it| matches!(it, Gives::StrikeHarder(points) if *points > 0))
+}
+
 /// Whether it hurts others near the target too.
 fn hits_area(skill: &SimSkill) -> bool {
     let is_around = |deed: &Deed| matches!(deed.to, To::FoesAround { .. });
@@ -199,11 +219,6 @@ impl World {
         } else {
             WORTH_OF_DISTANCE
         };
-        let of_spirit = if attacks && !is_near {
-            WORTH_OF_SPIRIT + WORTH_OF_SPIRIT_FROM_FAR
-        } else {
-            WORTH_OF_SPIRIT
-        };
         let hits_area = skill.is_some_and(hits_area);
         let likes_crowds = skill.is_some_and(|it| it.data.id == SPIRIT_RIFT);
         let of_last = if likes_crowds { 0.0 } else { of_last };
@@ -232,7 +247,7 @@ impl World {
                 + of_wounds * (1.0 - unit.health_part())
                 + WORTH_OF_ARMOR * (unit.armor(DamageKind::Physical, 0) - USUAL_ARMOR) as f32;
             if unit.spirit.is_some() {
-                worth += of_spirit;
+                worth += WORTH_OF_SPIRIT;
             } else if unit.minion.is_some() {
                 worth += WORTH_OF_MINION;
             }
@@ -805,6 +820,9 @@ impl World {
         match skill.aim {
             Aim::Own if skill.is_kept_up => (!has_it(own)).then_some((4, index)),
             Aim::Own => (!has_it(own)).then_some((5, index)),
+            Aim::Ally | Aim::OtherAlly if is_for_front(skill) => {
+                self.who_is_in_front(index, skill).map(|it| (5, it))
+            }
             Aim::Ally | Aim::OtherAlly => {
                 // Of 106 recorded Shields of Regeneration of foes none was for somebody unhurt, and 5 for one with more than 82%
                 let regenerates = |deed: &Deed| {
@@ -872,6 +890,48 @@ impl World {
                 Some((5, aim))
             }
         }
+    }
+
+    /// The ally with the most foes next to it, also a minion, and of several one that fights hand to hand. Only such a one gets what
+    /// makes attacks stronger.
+    ///
+    /// <https://wiki.guildwars.com/wiki/Double_Dragon>: they use it as soon as a foe is in range of an ally. In recordings of nine maps
+    /// foes used Double Dragon 30 times, Ancestors' Rage 23 and Brutal Weapon 8 times. 60 were on somebody who stood next to a foe,
+    /// and 59 on one that fights hand to hand. Heroes used Ancestors' Rage 20 times, 11 of them on a minion, and 17 where two or
+    /// more foes stood.
+    fn who_is_in_front(&self, index: usize, skill: &SimSkill) -> Option<usize> {
+        let own = &self.units[index];
+        let only_near = skill.deeds.iter().any(|deed| match &deed.what {
+            Does::Leaves(stay) => strengthens_attacks(stay),
+            _ => false,
+        });
+        let is_ally = |unit: &Unit| {
+            unit.is_up()
+                && !unit.is_against(own)
+                && unit.spirit.is_none()
+                && (unit.is_somebody() || unit.minion.is_some() && !only_near)
+                && unit.distance_to(own) <= skill.range
+                && (skill.aim != Aim::OtherAlly || unit.id() != own.id())
+                && !unit.has_from(skill.data.id, None)
+        };
+        let foes_beside = |unit: &Unit| {
+            let foes = self.units.iter();
+            foes.filter(|it| it.can_be_hurt() && it.is_against(unit))
+                .filter(|it| it.distance_to(unit) <= range::exact::ADJACENT)
+                .count()
+        };
+        let units = self.units.iter().enumerate();
+        let fitting = units.filter_map(|(index, unit)| {
+            let is_near = unit.reach <= NEAR;
+            if !is_ally(unit) || only_near && !is_near {
+                return None;
+            }
+            let foes = foes_beside(unit);
+            (foes > 0).then_some((foes, is_near, index))
+        });
+        fitting
+            .max_by_key(|&(foes, is_near, _)| (foes, is_near))
+            .map(|(.., index)| index)
     }
 
     /// Nothing is there that the skill needs besides its target.
@@ -1035,7 +1095,8 @@ impl World {
     }
 
     /// Heroes hardly ever interrupt others than their target: https://wiki.guildwars.com/wiki/Hero_behavior. In recordings 72 to 90%
-    /// were on it with skills that only interrupt, and 38 to 51% with Power Drain, which also gives energy.
+    /// were on it with skills that only interrupt, and 38 to 51% with Power Drain, which also gives energy. They leave attack skills
+    /// alone: 2 of 154 recorded uses of Cry of Frustration were on one.
     fn whom_to_interrupt(
         &self,
         index: usize,
@@ -1061,6 +1122,7 @@ impl World {
                 && own.fights(unit)
                 && unit.distance_to(own) <= skill.range + range::ADJACENT
                 && kind.is_some_and(|kind| kind.is_spell() || !only_spells)
+                && !(own.is_party() && kind == Some(SkillKind::Attack))
         })
     }
 

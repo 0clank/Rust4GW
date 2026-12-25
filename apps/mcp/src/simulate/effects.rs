@@ -217,6 +217,9 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
         heals_aside = !deeds.iter().any(|it| matches!(it.what, Does::Heal(_)));
         deeds.push(Deed::new(Does::Heal(favor * times), To::Target));
     }
+    if kind == SkillKind::Attack {
+        strikes_others(skill, &mut deeds);
+    }
     let is_harder = |deed: &Deed| matches!(deed.what, Does::StrikeHarder(_));
     if kind == SkillKind::Attack && !deeds.iter().any(is_harder) {
         // At least it is an attack
@@ -990,6 +993,49 @@ pub fn damage_kind(name: &str) -> DamageKind {
     }
 }
 
+/// More damage to foes around somebody means that the attack hits all of them, as with Cyclone Axe and Barrage. Triple Chop names its
+/// target and those around apart, with the same number.
+fn strikes_others(skill: &Skill, deeds: &mut Vec<Deed>) {
+    let is_around_self =
+        |it: &Effect| it.what == "more_attack_damage" && it.around.as_deref() == Some("self");
+    let is_around_self = skill.does.iter().any(is_around_self);
+    let found = deeds.iter().position(|it| {
+        matches!(
+            (&it.what, it.to),
+            (Does::StrikeHarder(_), To::FoesAround { .. })
+        )
+    });
+    let Some(found) = found else {
+        return;
+    };
+    let To::FoesAround {
+        range,
+        with_target,
+        most,
+    } = deeds[found].to
+    else {
+        return;
+    };
+    let has_target = deeds
+        .iter()
+        .any(|it| matches!((&it.what, it.to), (Does::StrikeHarder(_), To::Target)));
+    if has_target {
+        deeds.remove(found);
+    } else {
+        deeds[found].to = To::Target;
+    }
+    let others = if is_around_self {
+        Does::StrikeAll(range)
+    } else {
+        // The number in the database counts the target too
+        let most = most.map_or(usize::MAX, |most| {
+            most - usize::from(with_target && most > 0)
+        });
+        Does::StrikeMore { most, range }
+    };
+    deeds.push(Deed::new(others, To::Target));
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used)]
@@ -1108,6 +1154,25 @@ mod tests {
         let (healing_whisper, point_blank_shot) = (958, 407);
         assert_has(healing_whisper, 12, &["range: 624.0, effect"]);
         assert_has(point_blank_shot, 12, &["range: 749.0, effect"]);
+    }
+
+    /// https://wiki.guildwars.com/wiki/Cyclone_Axe and Triple Chop hit all around their user, and
+    /// https://wiki.guildwars.com/wiki/Barrage the target and up to 5 next to it.
+    #[test]
+    fn some_attack_skills_hit_several_foes() {
+        assert_has(
+            330,
+            12,
+            &["StrikeHarder(10), to: Target", "StrikeAll(166.0)"],
+        );
+        let triple_chop = deeds(992, 12);
+        assert_eq!(triple_chop.matches("StrikeHarder(34)").count(), 1);
+        assert!(triple_chop.contains("StrikeAll(166.0)"), "{triple_chop}");
+        assert_has(
+            395,
+            12,
+            &["to: Target", "StrikeMore { most: 5, range: 166.0 }"],
+        );
     }
 
     /// https://wiki.guildwars.com/wiki/Afflicted_Soul_Explosion
