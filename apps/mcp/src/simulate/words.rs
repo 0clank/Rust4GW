@@ -5,7 +5,7 @@ use gw_sim::fight::{
     Condition, DamageKind, Each, Immune, OnlyIf, Per, SkillKind, When, Which, While,
 };
 
-const ATTRIBUTES: [&str; 42] = [
+pub const ATTRIBUTES: [&str; 42] = [
     "Air Magic",
     "Axe Mastery",
     "Beast Mastery",

@@ -36,6 +36,15 @@ pub fn primary_of(profession: Profession) -> &'static str {
     }
 }
 
+/// Those of both professions, but of the second one not the primary attribute.
+pub fn can_have(first: Option<Profession>, second: Option<Profession>, attribute: &str) -> bool {
+    let has = |of: Profession| {
+        let mut all = of.attributes();
+        all.any(|it| gw_data::skills::attribute_name(gw_data::AttributeId(it.0)) == Some(attribute))
+    };
+    first.is_some_and(has) || !is_primary(attribute) && second.is_some_and(has)
+}
+
 pub fn is_primary(attribute: &str) -> bool {
     Profession::ALL
         .into_iter()
@@ -72,11 +81,13 @@ fn criticals(mastery: Option<u32>, critical_strikes: u32) -> u32 {
 /// `mastery` is the rank with the weapon it fights with, or nothing for wands and staves.
 pub fn of_fighter(fighter: Fighter, mastery: Option<u32>, rank: impl Fn(&str) -> u32) -> Fighter {
     let critical = rank(CRITICAL_STRIKES);
+    // https://wiki.guildwars.com/wiki/Critical_Strikes
     let critical_energy = match critical {
         0..=2 => 0,
         3..=7 => 1,
         8..=12 => 2,
-        _ => 3,
+        13..=17 => 3,
+        _ => 4,
     };
     fighter
         .pierces(rank(STRENGTH))
@@ -91,14 +102,8 @@ pub fn of_fighter(fighter: Fighter, mastery: Option<u32>, rank: impl Fn(&str) ->
         .spirits_stronger(4 * rank(SPAWNING_POWER))
 }
 
-/// For somebody who takes these parts of the usual times for casting and recharging.
-pub fn of_skill(
-    id: u32,
-    skill: SimSkill,
-    known: &Skill,
-    rank: impl Fn(&str) -> u32,
-    (casts, recharges): (f32, f32),
-) -> SimSkill {
+/// For somebody with these ranks.
+pub fn of_skill(id: u32, skill: SimSkill, known: &Skill, rank: impl Fn(&str) -> u32) -> SimSkill {
     let kind = kind_of(&known.skill_type);
     let is = |word| known.skill_type.contains(word);
 
@@ -122,9 +127,7 @@ pub fn of_skill(
     };
     let cost = skills::numbers(SkillId(id)).map_or(0, |it| it.energy);
     let cost = cost as f32 * (1.0 - 0.04 * cheaper as f32).max(0.0);
-    let skill = skill
-        .energy(cost.round() as u32)
-        .takes(casts * faster, recharges * sooner);
+    let skill = skill.energy(cost.round() as u32).takes(faster, sooner);
 
     let leads = rank(LEADERSHIP) / 2;
     if leads > 0 && (is("shout") || is("chant")) {
@@ -153,10 +156,7 @@ mod tests {
         let found = world::skills_by_id(&home, &[id]).unwrap();
         let rank = |name: &str| if name == attribute { 10 } else { 0 };
         let read = super::super::effects::read(id, &found[0], rank, range::exact::LONGBOW).unwrap();
-        format!(
-            "{:?}",
-            of_skill(id, read.skill, &found[0], rank, (1.0, 1.0))
-        )
+        format!("{:?}", of_skill(id, read.skill, &found[0], rank))
     }
 
     /// 4% for each rank: at 10 a skill of 5 energy costs 3. Called Shot is of rangers, Energy Surge is not.

@@ -657,11 +657,6 @@ impl World {
             unit.free_at += PAUSE.mul_f32(self.dice.roll());
         }
         let mut used = slot.skill.clone();
-        if let Some(deeds) = used.with_more_ranks.take()
-            && unit.has_more_ranks(used.attribute)
-        {
-            used.deeds = deeds;
-        }
         if let Some((percent, deeds)) = used.sometimes.take()
             && self.happens(percent)
         {
@@ -697,7 +692,9 @@ impl World {
             return;
         }
         let target = self.find(cast.target);
+        self.copy_used(index, cast.slot);
         self.after_skill(index, &used, target);
+        self.repeat_heard(index, &used);
         if let Some(time) = used.lasts {
             self.affect(index, skill, time);
         }

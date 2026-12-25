@@ -5,8 +5,8 @@ use std::time::Duration;
 use gw_core::{Profession, SkillId, range};
 use gw_record::world::Effect;
 use gw_sim::fight::{
-    Against, Condition, Deed, Does, Each, Gives, Immune, OnlyIf, Per, SkillKind, Spirit, Stay, To,
-    When, Which, While, ZoneFor,
+    Against, Attributes, Condition, Deed, Does, Each, Gives, Immune, OnlyIf, Per, SkillKind,
+    Spirit, Stay, To, When, Which, While, ZoneFor,
 };
 
 use gw_sim::skills;
@@ -57,7 +57,8 @@ impl Reader<'_> {
     /// `None` leaves it to the rest, which may know it.
     pub fn of_last(&mut self, effect: &Effect) -> Option<()> {
         let name = self.skill.name.trim_matches('"').to_owned();
-        self.last_always(&name, effect)
+        self.of_changed_skills(effect)
+            .or_else(|| self.last_always(&name, effect))
             .or_else(|| self.last_summoners(&name, effect))
             .or_else(|| self.last_removers(&name, effect))
             .or_else(|| self.last_casters(&name, effect))
@@ -65,7 +66,7 @@ impl Reader<'_> {
             .or_else(|| self.last_fighters(&name, effect))
     }
 
-    fn holds_back(&mut self, holder: To, lasts: Duration, times: u32, when: When) {
+    pub fn holds_back(&mut self, holder: To, lasts: Duration, times: u32, when: When) {
         let stay = self.stay(holder, lasts);
         *stay = stay.clone().counted(times, when);
     }
@@ -83,7 +84,7 @@ impl Reader<'_> {
     }
 
     /// The time of this effect, or of the whole thing.
-    fn while_of(&self, effect: &Effect) -> Duration {
+    pub fn while_of(&self, effect: &Effect) -> Duration {
         self.lasts(effect).unwrap_or_else(|| self.own_time())
     }
 
@@ -193,7 +194,11 @@ impl Reader<'_> {
                 self.does_now(Does::RaiseAll(horror), To::Own);
             }
             ("Aura of the Lich", "ranks") => {
-                self.gives_to(To::Own, lasts, Gives::Ranks("Death Magic"));
+                self.gives_to(
+                    To::Own,
+                    lasts,
+                    Gives::MoreRanks(Attributes::One("Death Magic"), points? as i32),
+                );
             }
             ("Aura of the Lich", _) => {}
             ("Jagged Bones", "summon") => {

@@ -907,11 +907,6 @@ impl Reader<'_> {
 
     /// What it changes as long as it stays, with more words than [`Self::gives`] knows.
     pub fn more_gives(&self, effect: &Effect) -> Option<Vec<Gives>> {
-        if effect.what == "ranks" && !effect.less && only_for_itself(effect) {
-            let all = words::attributes(effect.of.as_deref()?);
-            let gives: Vec<_> = all.into_iter().map(Gives::Ranks).collect();
-            return (!gives.is_empty()).then_some(gives);
-        }
         let number = self.number(&effect.amount);
         let signed = number.map(|it| if effect.less { -it.abs() } else { it });
         let points = signed.map(|it| it as i32);
@@ -1291,9 +1286,4 @@ fn is_about_damage(text: &str) -> bool {
             text,
             "attacks" | "skills" | "percent of max Health per attack or spell"
         )
-}
-
-/// Ranks for those of whom the simulation knows what they do at other ranks.
-fn only_for_itself(effect: &Effect) -> bool {
-    effect.to.as_deref() == Some("self") && effect.only_if.is_none()
 }

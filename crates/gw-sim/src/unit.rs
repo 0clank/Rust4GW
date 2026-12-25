@@ -32,7 +32,9 @@ pub(crate) struct Unit {
     pub energy: f32,
     pub max_energy: u32,
     /// Of the most health and energy, what is only there for now.
-    pub for_now: (u32, u32),
+    pub for_now: (i32, i32),
+    /// The ranks its skills go by at the moment, if they are not the usual ones, and the attribute that its elite skills go by.
+    pub other_ranks: Option<OtherRanks>,
     /// Points of Overcast that are left.
     pub overcast: f32,
     pub skills: Vec<Slot>,
@@ -173,10 +175,34 @@ pub(crate) enum Role {
     Object(Answer),
 }
 
+/// Of each attribute, by itself and for its skills.
+type OtherRanks = (Vec<(u32, u32)>, Option<&'static str>);
+
 pub(crate) struct Slot {
     pub skill: SimSkill,
     pub ready_at: Duration,
     pub adrenaline: u32,
+    /// It is the skill of somebody else, or another one of its own, for a while.
+    pub copied: Option<Copied>,
+}
+
+impl Slot {
+    pub fn new(skill: &SimSkill) -> Self {
+        Self {
+            skill: skill.clone(),
+            ready_at: Duration::ZERO,
+            adrenaline: 0,
+            copied: None,
+        }
+    }
+}
+
+pub(crate) struct Copied {
+    /// What is in the slot otherwise.
+    pub was: SimSkill,
+    pub until: Duration,
+    /// It works as with rank 0.
+    pub has_no_rank: bool,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -218,6 +244,7 @@ impl Unit {
             energy: 0.0,
             max_energy: 0,
             for_now: (0, 0),
+            other_ranks: None,
             overcast: 0.0,
             skills: Vec::new(),
             disabled: [false; 8],
@@ -296,12 +323,7 @@ impl Unit {
     }
 
     pub fn set_skills(&mut self, skills: &[SimSkill]) {
-        let skills = skills.iter().map(|skill| Slot {
-            skill: skill.clone(),
-            ready_at: Duration::ZERO,
-            adrenaline: 0,
-        });
-        self.skills = skills.collect();
+        self.skills = skills.iter().map(Slot::new).collect();
     }
 
     pub fn foe(id: AgentId, foe: Foe) -> Self {

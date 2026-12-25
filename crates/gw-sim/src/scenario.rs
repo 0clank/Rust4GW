@@ -603,6 +603,18 @@ pub enum Effect {
     Revive,
 }
 
+type MakeSkill = dyn Fn(&dyn Fn(&str) -> u32) -> Option<SimSkill> + Send + Sync;
+
+/// See [`SimSkill::at_ranks`].
+#[derive(Clone)]
+pub(crate) struct AtRanks(pub Arc<MakeSkill>);
+
+impl std::fmt::Debug for AtRanks {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        out.write_str("AtRanks")
+    }
+}
+
 /// A skill and what it does here. The numbers it starts with are made up.
 #[derive(Clone, Debug)]
 pub struct SimSkill {
@@ -623,8 +635,7 @@ pub struct SimSkill {
     pub(crate) recharges_in: Option<f32>,
     pub(crate) halves: (u32, u32),
     pub(crate) sometimes: Option<(u32, Vec<Deed>)>,
-    /// What it does as long as something adds ranks.
-    pub(crate) with_more_ranks: Option<Vec<Deed>>,
+    pub(crate) at_ranks: Option<AtRanks>,
     pub(crate) flies: bool,
     pub(crate) overcast: u32,
     /// Percent of the health.
@@ -669,7 +680,7 @@ impl SimSkill {
             recharges_in: None,
             halves: (0, 0),
             sometimes: None,
-            with_more_ranks: None,
+            at_ranks: None,
             flies: false,
             overcast: 0,
             sacrifice: 0,
@@ -858,9 +869,13 @@ impl SimSkill {
         })
     }
 
-    /// It does what `other` does as long as its user has [`crate::fight::Gives::Ranks`] for its attribute.
-    pub fn with_more_ranks(mut self, other: Self) -> Self {
-        self.with_more_ranks = Some(other.deeds);
+    /// How to make it for somebody with the ranks that are given by the names of the attributes. Without this it stays the same when
+    /// ranks change in a fight, or when somebody else copies it.
+    pub fn at_ranks(
+        mut self,
+        make: impl Fn(&dyn Fn(&str) -> u32) -> Option<Self> + Send + Sync + 'static,
+    ) -> Self {
+        self.at_ranks = Some(AtRanks(Arc::new(make)));
         self
     }
 
@@ -876,7 +891,7 @@ impl SimSkill {
         self
     }
 
-    /// The parts of the usual times for casting and recharging that this one takes, instead of those of the [`Fighter`].
+    /// The parts of the usual times for casting and recharging that this one takes, on top of those of the [`Fighter`].
     pub fn takes(mut self, casts_in: f32, recharges_in: f32) -> Self {
         (self.casts_in, self.recharges_in) = (Some(casts_in), Some(recharges_in));
         self

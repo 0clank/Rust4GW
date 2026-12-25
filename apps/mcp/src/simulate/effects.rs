@@ -209,20 +209,6 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
     Some(Read { skill, missing })
 }
 
-/// How many ranks a skill adds to an attribute of its user as long as it stays.
-pub fn more_ranks(skill: &Skill, of: &str, rank_of: impl Fn(&str) -> u32) -> Option<u32> {
-    let rank = skill.attribute.as_deref().map_or(0, rank_of);
-    let mut adding = skill
-        .does
-        .iter()
-        .filter(|it| it.what == "ranks" && !it.less);
-    let effect = adding.find(|it| {
-        let named = it.of.as_deref().map(super::words::attributes);
-        named.is_some_and(|named| named.contains(&of))
-    })?;
-    Some(skill.at_rank(effect.amount.as_ref()?, rank)? as u32)
-}
-
 /// Whether it makes attacks faster and nothing else, apart from more damage taken. Foes in hard mode do not use such skills.
 // https://wiki.guildwars.com/wiki/Hard_mode. Recorded foes never used Frenzy
 fn only_speeds_attacks(skill: &Skill) -> bool {
@@ -1258,8 +1244,9 @@ mod tests {
         assert_has(119, 12, &["EnergyPips(5.0)", "aim: OtherAlly"]);
         // Frenzy: 135% of the usual damage
         assert_has(346, 12, &["FasterAttack(33)", "MoreDamage(35)"]);
-        let masochism = ["Ranks(\"Death Magic\")", "Ranks(\"Soul Reaping\")"];
-        assert_has(2139, 12, &masochism);
+        let more = |of| format!("MoreRanks(One({of:?}), 2)");
+        let masochism = [more("Death Magic"), more("Soul Reaping")];
+        assert_has(2139, 12, &[&masochism[0], &masochism[1]]);
     }
 
     /// Recorded foes never used Frenzy, and Turtle Shell is always there.
