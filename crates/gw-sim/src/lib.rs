@@ -46,6 +46,8 @@
 //!   up when everyone is far away. They can heal themselves and run away. Foes of different camps can fight each other too.
 //! - **Heroes** follow, attack the called target, then that of the player, then the nearest foe that is awake. They heal and
 //!   revive if they have a skill for it. Flagged heroes stay at their flag, even when the player is dead.
+//! - **Summoning stones** call allies that fight along with their own skills, see [`Summons`]. They do not belong to the party.
+//!   There can be only one summoning at a time, and Summoning Sickness keeps the player from the next one.
 //! - **Dying:** health is 0 a moment before the dead bit is set. Dead foes lie there for a while, then they are gone.
 //! - **Defeat:** a while after everyone is dead or the player has resigned. Only then does going back to the outpost work.
 //!   On a map with an active [`Map::shrine`], the party comes back to life at the nearest one instead, once all players are dead
@@ -106,6 +108,7 @@ mod sides;
 mod sim;
 pub mod skills;
 mod stuff;
+mod summons;
 mod unit;
 mod world;
 
@@ -114,6 +117,7 @@ pub use ground::{Ground, Terrain};
 pub use scenario::{Character, Effect, Flight, Foe, FormFor, Map, Moves, Npc, Scenario, SimSkill};
 pub use sim::Sim;
 pub use stuff::Stuff;
+pub use summons::{Summoned, Summons};
 pub use world::{Entry, GroundEffect, GroundFor, Happened, TICK, Value, Who, World};
 
 use std::time::Duration;

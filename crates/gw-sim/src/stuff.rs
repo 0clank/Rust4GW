@@ -1,8 +1,11 @@
 //! Items of the simulated game.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use gw_core::{Item, ItemId, ModelId, SkillId};
+
+use crate::summons::{Called, Summons};
 
 /// An item, or a stack of them, and what using it does here.
 #[derive(Clone, Debug, PartialEq)]
@@ -19,6 +22,7 @@ pub struct Stuff {
     pub(crate) per_use: Option<u32>,
     /// What comes of one piece when it is salvaged.
     pub(crate) materials: Vec<(ModelId, u32)>,
+    pub(crate) summons: Called,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,6 +48,7 @@ impl Stuff {
             is_bundle: false,
             per_use: None,
             materials: Vec::new(),
+            summons: None,
         }
     }
 
@@ -127,6 +132,12 @@ impl Stuff {
     /// Using it gives this effect to the player and the heroes.
     pub fn effect(mut self, skill: SkillId, time: Duration) -> Self {
         self.effects.push((skill, time));
+        self
+    }
+
+    /// Using it calls allies.
+    pub fn summons(mut self, summons: Summons) -> Self {
+        self.summons = Some(Arc::new(summons));
         self
     }
 

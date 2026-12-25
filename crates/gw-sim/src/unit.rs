@@ -16,6 +16,7 @@ use crate::scenario::{
     Answer, Character, Effect, Foe, FormFor, Moves, Npc, Shop, SimChest, SimSkill,
 };
 use crate::sides::Side;
+use crate::summons::Summoned;
 use crate::world::bodies::Around;
 use crate::world::chain::Struck;
 use crate::world::flee::Flight;
@@ -219,6 +220,11 @@ pub(crate) enum Role {
         /// `None` once it is open.
         inside: Option<Vec<Stuff>>,
         is_locked: bool,
+    },
+    /// An ally that an item has called, until its time is over.
+    Summoned {
+        master: AgentId,
+        until: Duration,
     },
     /// What happens when somebody uses it.
     Object(Answer),
@@ -537,6 +543,33 @@ impl Unit {
         unit
     }
 
+    pub fn summoned(
+        id: AgentId,
+        at: Position,
+        ally: &Summoned,
+        master: AgentId,
+        until: Duration,
+    ) -> Self {
+        let mut agent = Agent::new(id, AgentKind::Living, Allegiance::Npc, at);
+        agent.primary = ally.profession;
+        agent.model = ally.model;
+        let fighter = Some((*ally.fighter).clone());
+        agent.level = level_of(&fighter);
+        let energy = ally.fighter.energy.unwrap_or(0);
+        let mut unit = Self {
+            speed: speed_of(&fighter, WALKING_SPEED),
+            fighter,
+            energy: energy as f32,
+            max_energy: energy,
+            reach: ally.reach,
+            is_fleshy: ally.is_fleshy,
+            ..Self::new(agent, Role::Summoned { master, until }, ally.health)
+        };
+        unit.set_skills(&ally.skills);
+        unit.get_always();
+        unit
+    }
+
     pub fn item(
         id: AgentId,
         item: ItemId,
@@ -596,6 +629,7 @@ impl Unit {
         match &self.role {
             _ if self.minion.is_some() => self.minion.as_ref().is_some_and(|it| it.corpses > 0),
             Role::Foe { kind, .. } => kind.leaves_corpse,
+            Role::Summoned { .. } => self.is_fleshy,
             _ => self.is_party() || self.is_companion(),
         }
     }

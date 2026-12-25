@@ -104,6 +104,7 @@ impl World {
                         unit.doing = Doing::Walk(to);
                     }
                 }
+                Role::Summoned { .. } => self.summoned_decision(index),
                 _ if unit.minion.is_some() => self.minion_decision(index),
                 _ => {}
             }
@@ -1281,7 +1282,7 @@ impl World {
 
 /// Foes give up without one of these. Minions alone do not keep them.
 fn is_followed(unit: &Unit) -> bool {
-    unit.is_up() && (unit.is_party() || unit.is_foe())
+    unit.is_up() && unit.is_somebody()
 }
 
 struct AtWall;
