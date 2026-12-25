@@ -8,7 +8,7 @@ use gw_core::{
 use super::act::follow_distance;
 use super::{Value, World};
 use crate::scenario::{Character, Effect, SimSkill};
-use crate::unit::{Role, Unit};
+use crate::unit::{Role, Unit, always_on};
 
 const WRONG_PROFESSION: &str = "it is not an attribute of these professions";
 
@@ -146,6 +146,26 @@ impl World {
                 Ok(())
             }
             _ => Err("it does not change the team"),
+        }
+    }
+
+    /// The player has on what the title that is shown gives, and nothing of any other.
+    pub(super) fn show_title_effect(&mut self, index: usize) {
+        if index != 0 || self.title_effects.is_empty() {
+            return;
+        }
+        let shown = self.title;
+        let unit = &mut self.units[index];
+        let by = unit.id();
+        for (title, skill, stay) in &self.title_effects {
+            let has = unit.staying.iter().position(|it| it.skill == *skill);
+            match (has, shown == Some(*title)) {
+                (None, true) => unit.staying.push(always_on(by, *skill, stay)),
+                (Some(place), false) => {
+                    unit.staying.remove(place);
+                }
+                _ => {}
+            }
         }
     }
 

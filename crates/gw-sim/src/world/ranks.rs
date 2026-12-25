@@ -111,7 +111,7 @@ impl Unit {
         (at_ranks.0)(&rank)
     }
 
-    fn set_skill_now(&mut self, slot: usize) {
+    pub(super) fn set_skill_now(&mut self, slot: usize) {
         if let Some(own) = self.skills.get(slot)
             && let Some(skill) = self.skill_now(own)
         {

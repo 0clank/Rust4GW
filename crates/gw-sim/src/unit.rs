@@ -9,7 +9,7 @@ use gw_core::{
 };
 
 use crate::Stuff;
-use crate::fight::{Aim, Fighter, Piece, SkillKind, Spirit, Staying, Which};
+use crate::fight::{Aim, Fighter, Piece, SkillKind, Spirit, Stay, Staying, Which};
 use crate::ground::Place;
 use crate::ms;
 use crate::scenario::{
@@ -45,6 +45,10 @@ pub(crate) struct Unit {
     /// What it can change into, and what it is now if it has done that.
     pub forms: Vec<Form>,
     pub form: Option<usize>,
+    /// Its own skills, while it has those of a form.
+    pub own_skills: Option<Vec<Slot>>,
+    /// The slot of the skill that has given it the form.
+    pub form_slot: Option<usize>,
     /// It has made another one like it.
     pub has_duplicate: bool,
     /// Points of Overcast that are left.
@@ -283,6 +287,8 @@ impl Unit {
             other_ranks: None,
             forms: Vec::new(),
             form: None,
+            own_skills: None,
+            form_slot: None,
             has_duplicate: false,
             overcast: 0.0,
             skills: Vec::new(),
@@ -429,17 +435,7 @@ impl Unit {
     pub fn get_always(&mut self) {
         let by = self.id();
         let always = self.fighter.iter().flat_map(|it| &it.always);
-        let always = always.map(|(skill, stay)| Staying {
-            skill: *skill,
-            kind: SkillKind::Other,
-            by,
-            since: Duration::ZERO,
-            until: Duration::MAX,
-            times: None,
-            used: 0,
-            outbreak: None,
-            stay: stay.clone(),
-        });
+        let always = always.map(|(skill, stay)| always_on(by, *skill, stay));
         self.staying.extend(always.collect::<Vec<_>>());
     }
 
@@ -732,6 +728,21 @@ impl Unit {
             };
         }
         bar
+    }
+}
+
+/// Something that stays until somebody takes it off again, whoever has it on is its maker.
+pub(crate) fn always_on(by: AgentId, skill: SkillId, stay: &Stay) -> Staying {
+    Staying {
+        skill,
+        kind: SkillKind::Other,
+        by,
+        since: Duration::ZERO,
+        until: Duration::MAX,
+        times: None,
+        used: 0,
+        outbreak: None,
+        stay: stay.clone(),
     }
 }
 

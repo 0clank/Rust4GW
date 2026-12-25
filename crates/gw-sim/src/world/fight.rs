@@ -105,6 +105,8 @@ struct Blow {
     again: u32,
     /// It hits all that are this close.
     around: Option<f32>,
+    /// It hits up to so many more this close to the target.
+    beside: Option<(usize, f32)>,
     kind: Option<DamageKind>,
 }
 
@@ -189,6 +191,11 @@ impl World {
                 continue;
             }
             self.units[index].end_copies(now);
+            self.end_form(index);
+            self.show_title_effect(index);
+            if self.units[index].is_moving() {
+                self.count_down(index, When::Moves);
+            }
             self.units[index].change_ranks();
             self.change_most(index);
             self.tell_apart(index);
@@ -236,7 +243,7 @@ impl World {
             Gives::StrikeTwice(percent) => Some(percent),
             _ => None,
         });
-        for other in std::iter::once(target).chain(self.others_in_reach(index, target)) {
+        for other in std::iter::once(target).chain(self.others_in_reach(index, target, None)) {
             let lands = self.strike(index, other, &Blow::default());
             if lands == Lands::Hits && self.comes_true(twice) && self.units[other].is_up() {
                 self.strike(index, other, &Blow::default());
@@ -246,12 +253,18 @@ impl World {
 
     /// Whom its weapon strikes besides the target.
     // https://wiki.guildwars.com/wiki/Dervish: "When attacking with a scythe, you strike up to three adjacent foes in front of you"
-    fn others_in_reach(&self, index: usize, target: usize) -> Vec<usize> {
+    fn others_in_reach(
+        &self,
+        index: usize,
+        target: usize,
+        beside: Option<(usize, f32)>,
+    ) -> Vec<usize> {
         let own = &self.units[index];
         let by_skill = own.all_given().find_map(|gives| match gives {
             Gives::StrikesMore { most, range } => Some((most, range)),
             _ => None,
         });
+        let by_skill = beside.or(by_skill);
         let by_weapon = own.fighter.as_ref().map_or(0, |it| it.strikes_more);
         if by_weapon == 0 && by_skill.is_none() {
             return Vec::new();
@@ -493,6 +506,13 @@ impl World {
         self.units[index].strikes_critically = false;
         self.disturb(target);
         self.units[index].gain_adrenaline();
+        let more = self.units[index].sum(|gives| match gives {
+            Gives::MoreAdrenalineFrom(name, percent) if self.is_a(target, name) => Some(percent),
+            _ => None,
+        });
+        if more > 0 {
+            self.units[index].gain_strikes(more as f32 / 100.0);
+        }
         if self.happens(fighter.upgrades.doubles_adrenaline) {
             self.units[index].gain_adrenaline();
         }
@@ -687,7 +707,9 @@ impl World {
             _ => None,
         });
         let more_energy = more_energy + own.more_energy_by_ranks();
-        let nothing = fighter.more_health.is_empty() && by_skills == 0 && more_energy == 0;
+        let is_in_form = own.all_given().any(|it| matches!(it, Gives::InForm { .. }));
+        let nothing =
+            !is_in_form && fighter.more_health.is_empty() && by_skills == 0 && more_energy == 0;
         if nothing && own.for_now == (0, 0) {
             return;
         }
@@ -698,7 +720,15 @@ impl World {
         let (health, energy) = (sum(&fighter.more_health), sum(&fighter.more_energy));
         // Something is always left
         let usual = |most: u32, now: i32| 1 - (most as i32 - now);
-        let health = (health as i32 + by_skills).max(usual(own.max_health, own.for_now.0));
+        let in_form = own.all_given().find_map(|gives| match gives {
+            Gives::InForm { health, .. } => health,
+            _ => None,
+        });
+        let health = match in_form {
+            // Just so much, whatever else there is
+            Some(most) => most as i32 - (own.max_health as i32 - own.for_now.0),
+            None => (health as i32 + by_skills).max(usual(own.max_health, own.for_now.0)),
+        };
         let energy = (energy as i32 + more_energy).max(usual(own.max_energy, own.for_now.1).min(0));
         let unit = &mut self.units[index];
         let old = std::mem::replace(&mut unit.for_now, (health, energy));
@@ -785,6 +815,9 @@ impl World {
         if matches!(way, Way::Damage(_)) {
             points *= self.units[by].times(|gives| match gives {
                 Gives::DealsPercent(percent) => Some(percent),
+                Gives::DealsPercentAgainst(name, percent) if self.is_a(target, name) => {
+                    Some(percent)
+                }
                 _ => None,
             });
         }
@@ -846,6 +879,7 @@ impl World {
             }
             let less = unit.sum(|gives| match gives {
                 Gives::LessPoints(points) => Some(points as i32),
+                Gives::LessFromCreature(name, points) if self.is_a(by, name) => Some(points as i32),
                 _ => None,
             });
             let of_enchantments = unit.sum(|gives| match gives {
@@ -1305,7 +1339,7 @@ impl World {
                     }
                 }
             } else {
-                for other in self.others_in_reach(index, target) {
+                for other in self.others_in_reach(index, target, blow.beside) {
                     let its = self.strike_beside(by, other, skill);
                     struck += u32::from(its == Lands::Hits);
                 }
@@ -1395,6 +1429,7 @@ impl World {
                 Does::Critical => blow.critical = true,
                 Does::Twice => blow.again = 1,
                 Does::Thrice => blow.again = 2,
+                Does::StrikeMore { most, range } => blow.beside = Some((most, range)),
                 Does::StrikeAll(range) => blow.around = Some(range),
                 Does::StrikeAs(kind) => blow.kind = Some(kind),
                 _ => {}
@@ -2483,6 +2518,11 @@ impl World {
                     self.leave_on(by, own, &stay);
                 }
             }
+            Does::TakeForm {
+                skills,
+                loses_effects,
+            } => self.take_form(own, skills, *loses_effects),
+            Does::LeaveForm => self.leave_form(own),
             Does::WorkOff(percent) => self.less_penalty(target, *percent),
             Does::EarnAgain => self.earn_again(target),
             Does::ReviveWith {
@@ -2627,6 +2667,7 @@ impl World {
             | Does::Critical
             | Does::Twice
             | Does::Thrice
+            | Does::StrikeMore { .. }
             | Does::NotePlace
             | Does::StrikeAll(_)
             | Does::StrikeAs(_)
@@ -2872,7 +2913,7 @@ impl World {
     }
 
     /// Somebody removes this, and whatever waits for that happens.
-    fn take_off(&mut self, index: usize, place: usize) -> gw_core::SkillId {
+    pub(super) fn take_off(&mut self, index: usize, place: usize) -> gw_core::SkillId {
         let removed = self.units[index].staying.remove(place);
         let kind = removed.kind;
         self.units[index].show_staying();
@@ -4240,7 +4281,12 @@ impl Unit {
 
     /// `more` is what its insignias and attributes add now.
     pub(super) fn armor(&self, kind: DamageKind, more: i32) -> i32 {
+        let in_form = self.all_given().find_map(|gives| match gives {
+            Gives::InForm { armor, .. } => armor,
+            _ => None,
+        });
         let own = match &self.fighter {
+            _ if let Some(armor) = in_form => armor,
             Some(fighter) => fighter.armor_of(kind),
             None => 3 * self.level() as i32,
         };

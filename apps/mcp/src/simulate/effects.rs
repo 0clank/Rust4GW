@@ -251,7 +251,10 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
     if skill.does.iter().any(takes_corpse) && !has(skill, "summon") {
         skill_of_game = skill_of_game.needs_corpse();
     }
-    let spares = |it: &Effect| it.text.as_deref() == Some("you do not sacrifice health");
+    let spares = |it: &Effect| {
+        it.text.as_deref() == Some("you do not sacrifice health")
+            || it.only_if.as_deref() == Some("no spirit within earshot")
+    };
     if skill.does.iter().any(spares) {
         skill_of_game = skill_of_game.spared_by_spirit();
     }
@@ -1462,6 +1465,24 @@ mod tests {
         );
         has("Spirit to Flesh", &["aim: Spirit"]);
         has("Revive Animal", &["aim: Own"]);
+        has(
+            "Volfen Blessing",
+            &[
+                "InForm { armor: Some(80), health: Some(700) }",
+                "HealthPips(4.0)",
+            ],
+        );
+        // The first one with this name is from a quest
+        let bear = deeds(2374, 12);
+        assert!(bear.contains("InForm { armor: Some(100)"), "{bear}");
+        has(
+            "Lightbringer",
+            &[
+                "DealsPercentAgainst(\"Demon\", 40)",
+                "LessFromCreature(\"Demon\", 8)",
+            ],
+        );
+        has("Rebel Yell", &["MoreAdrenalineFrom(\"Charr\", 100)"]);
         // Game type 4 is another ally
         has("Imbue Health", &["aim: OtherAlly", "most: Some(300)"]);
     }

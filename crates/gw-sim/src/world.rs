@@ -255,6 +255,8 @@ pub struct World {
     /// Those that somebody had at the start, and those of the scenario. All others do nothing.
     known_skills: Vec<SimSkill>,
     title: Option<TitleId>,
+    /// What the player has on while a title is shown.
+    title_effects: Vec<(TitleId, SkillId, crate::fight::Stay)>,
     weapon_set: Option<WeaponSet>,
     loading_time: Duration,
 
@@ -697,6 +699,7 @@ impl World {
             available_heroes: scenario.available,
             known_skills,
             title: None,
+            title_effects: scenario.title_effects,
             weapon_set: None,
             loading_time: scenario.loading,
             loading: None,
