@@ -171,6 +171,15 @@ pub(crate) struct Way {
     pub is_left: bool,
 }
 
+impl Way {
+    pub fn length_from(&self, start: Position) -> f32 {
+        let add = |(length, last): (f32, Position), next: &Place| {
+            (length + last.distance_to(next.at), next.at)
+        };
+        self.points.iter().fold((0.0, start), add).0
+    }
+}
+
 pub(crate) struct SpiritState {
     pub is: Spirit,
     pub master: AgentId,

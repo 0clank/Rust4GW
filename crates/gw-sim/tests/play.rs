@@ -905,6 +905,19 @@ fn the_player_walks_around_walls_if_there_is_a_way() {
     assert!(is_blocked());
 }
 
+/// A point below a bridge can be near and still take a way across half of the map.
+#[test]
+fn the_player_does_not_walk_far_away_to_get_around_a_wall() {
+    // The gap is 5,000 away, so the way is 10,000
+    let wall = format!("{}#", ".".repeat(25));
+    let open = "#".repeat(26);
+    let ground = Ground::drawn(&[&open, &wall, &open]);
+    let map = Map::explorable(FIELD, at(100.0, 100.0)).ground(ground);
+    let sim = Scenario::new(map).start();
+    let (end, _) = go(&sim, 100.0, 500.0);
+    assert!(end.distance_to(at(100.0, 200.0)) <= 10.0, "{end:?}");
+}
+
 #[test]
 fn walls_stop_the_player_and_gaps_let_it_through() {
     // The wall is from y = 200 to 400, with a gap from x = 400 to 600
