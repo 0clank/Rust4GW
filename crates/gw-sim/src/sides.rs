@@ -1,5 +1,8 @@
 //! Who fights whom. The party and what it makes are one side, and all foes are another. But foes can also be of a camp that fights
 //! other foes.
+//! And minions that have lost their master fight everybody.
+
+use std::time::Duration;
 
 use crate::unit::{Role, Unit};
 
@@ -8,30 +11,52 @@ use crate::unit::{Role, Unit};
 pub(crate) struct Side {
     camp: u32,
     against: u32,
+    /// Those without a master are a side for themselves, with those that lost theirs at the same moment.
+    free_since: Option<Duration>,
 }
 
 impl Side {
     pub const PARTY: Self = Self {
         camp: 1,
         against: !1,
+        free_since: None,
     };
     /// Fights nobody but the party.
     pub const FOES: Self = Self {
         camp: 1 << 1,
         against: Self::PARTY.camp,
+        free_since: None,
     };
 
-    /// Numbers above 31 cannot be told apart from 31.
+    /// Fights everybody since then.
+    // https://wiki.guildwars.com/wiki/Minion
+    pub fn free(since: Duration) -> Self {
+        Self {
+            camp: 1 << 31,
+            against: !0,
+            free_since: Some(since),
+        }
+    }
+
+    pub fn is_free(self) -> bool {
+        self.free_since.is_some()
+    }
+
+    /// Numbers above 30 cannot be told apart from 30.
     pub fn of_camp(camp: u32, fights: impl IntoIterator<Item = u32>) -> Self {
-        let bit = |camp: u32| 1 << camp.clamp(1, 31);
+        let bit = |camp: u32| 1 << camp.clamp(1, 30);
         let others = fights.into_iter().map(bit);
         Self {
             camp: bit(camp),
             against: others.fold(Self::PARTY.camp, |all, other| all | other),
+            free_since: None,
         }
     }
 
     pub fn is_against(self, other: Self) -> bool {
+        if self.is_free() || other.is_free() {
+            return self.free_since != other.free_since;
+        }
         self.against & other.camp != 0 || other.against & self.camp != 0
     }
 

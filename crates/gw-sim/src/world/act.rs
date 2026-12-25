@@ -185,16 +185,17 @@ impl World {
         let Some(state) = &unit.minion else {
             return;
         };
+        let side = unit.side;
         let master = self.find(state.master).filter(|it| self.units[*it].is_up());
-        // In the game it turns against everybody. That of a foe already fights the party, and here it leaves the other foes alone
-        let (side, is_of_foe) = (unit.side, unit.is_hostile());
-        if master.is_none() && !is_of_foe && !state.is_pet {
-            self.fell(index);
+        if master.is_none() && !state.is_pet && !side.is_free() {
+            self.free(index);
             return;
         }
-        let is_against = |other: &Unit| match is_of_foe {
-            true => other.can_be_hurt() && side.is_against(other.side),
-            false => other.is_foe() && other.is_up() || other.is_minion_of_foe(),
+        let master = master.filter(|_| !side.is_free());
+        let looks_further = side.is_hostile();
+        let is_against = |other: &Unit| {
+            let is_foe = other.can_be_hurt() && side.is_against(other.side);
+            is_foe && (looks_further || other.is_foe() || other.is_minion_of_foe())
         };
         let is_close = |foe: &Unit, far: f32| is_against(foe) && foe.distance_to(unit) <= far;
         let same = match unit.doing {
@@ -216,7 +217,7 @@ impl World {
             let away = foe.agent.position.distance_to(at);
             is_against(foe)
                 && (away <= range::EARSHOT
-                    || (is_of_foe || foe.is_fought()) && away <= range::SPIRIT)
+                    || (looks_further || foe.is_fought()) && away <= range::SPIRIT)
         };
         // https://wiki.guildwars.com/wiki/Pet: it attacks the target of its master
         let of_master = master.filter(|_| state.is_pet).and_then(|it| {

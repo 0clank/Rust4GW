@@ -1475,3 +1475,233 @@ fn only_long_skills_can_take_a_part_of_their_time() {
     assert!((1_900..=2_200).contains(&ready_after(4_000)));
     assert!((1_800..=2_000).contains(&ready_after(1_800)));
 }
+
+/// A minion that hits for 10.
+fn servant() -> Minion {
+    let fighter = Fighter::new(20).weapon((10, 10), DamageKind::Physical, ms(1_000));
+    Minion::new(fighter.armor(60), 400, 144.0)
+}
+
+fn everybody(sim: &Sim, wanted: Who) -> Vec<Agent> {
+    let all = sim.world(|world| world.fighting()).into_iter();
+    all.filter(|(who, ..)| *who == wanted)
+        .map(|(_, _, agent, _)| agent.clone())
+        .collect()
+}
+
+/// https://wiki.guildwars.com/wiki/Verata%27s_Gaze: first it loses its master, and a second time it belongs to whoever does it.
+#[test]
+fn a_minion_without_a_master_is_against_everybody_until_somebody_takes_it() {
+    let raises = for_self(1, Does::Spawn(servant())).recharge(LONG);
+    let foe = |x| Foe::at(x, 0.0).health(1_000).reach(1_000.0);
+    let necromancer = foe(300.0).fighter(unarmed().energy(50)).skill(raises);
+    let gaze = Does::FreeOrTakeOver { heals: 60 };
+    let gaze = skill(
+        2,
+        SkillKind::Spell,
+        Aim::FoeMinion,
+        [Deed::new(gaze, To::Target)],
+    );
+    let sim = start(
+        [necromancer, foe(350.0).fighter(unarmed())],
+        [gaze.recharge(ms(0))],
+    );
+    let mut minion = None;
+    for _ in 0..100 {
+        wait(&sim, 100);
+        minion = everybody(&sim, Who::MinionOfFoe).first().map(|it| it.id);
+        if minion.is_some() {
+            break;
+        }
+    }
+    let minion = minion.unwrap();
+    assert!(hurt(&sim, Who::Foe).is_empty());
+    let gaze = || {
+        send(
+            &sim,
+            Command::UseSkill {
+                slot: SkillSlot::new(1).unwrap(),
+                target: Some(minion),
+            },
+        );
+        wait(&sim, 1_000);
+    };
+    gaze();
+    wait(&sim, 6_000);
+    // It hits those who raised it now
+    assert!(!hurt(&sim, Who::Foe).is_empty());
+    gaze();
+    assert_eq!(everybody(&sim, Who::Minion)[0].id, minion);
+    let before = hurt(&sim, Who::Party).len();
+    wait(&sim, 5_000);
+    assert_eq!(hurt(&sim, Who::Party).len(), before);
+}
+
+/// Verata's Aura: at its end, whoever was taken fights everybody.
+#[test]
+fn minions_that_were_taken_get_free_at_the_end() {
+    let raises = for_self(1, Does::Spawn(servant())).recharge(LONG);
+    let necromancer = Foe::at(250.0, 0.0).health(1_000).reach(1_000.0);
+    let necromancer = necromancer.fighter(unarmed().energy(50)).skill(raises);
+    let near = To::FoesNear {
+        range: 1_000.0,
+        most: None,
+    };
+    let aura = Stay::new(ms(4_000)).on(When::Ends, Deed::new(Does::FreeMinions, To::Own));
+    let deeds = [
+        Deed::new(Does::TakeOver, near).against([Against::Minion]),
+        Deed::new(Does::Leaves(aura), To::Own),
+    ];
+    let aura = skill(2, SkillKind::Enchantment, Aim::Own, deeds);
+    let sim = start([necromancer], [aura]);
+    wait(&sim, 8_000);
+    assert_eq!(everybody(&sim, Who::MinionOfFoe).len(), 1);
+    use_skill(&sim, 1);
+    wait(&sim, 1_000);
+    assert_eq!(everybody(&sim, Who::Minion).len(), 1);
+    wait(&sim, 5_000);
+    assert_eq!(everybody(&sim, Who::MinionOfFoe).len(), 1);
+}
+
+/// https://wiki.guildwars.com/wiki/Call_to_the_Torment: below half of its health, once, and only if it lives 5 seconds longer.
+#[test]
+fn a_foe_can_make_a_duplicate_of_itself() {
+    let kneels = Stay::new(ms(5_000)).on(When::Ends, Deed::new(Does::Duplicate, To::Own));
+    let call = for_self(9, Does::Leaves(kneels))
+        .activation(ms(0))
+        .recharge(ms(0));
+    let foes_after = |points| {
+        let foe = Foe::at(900.0, 0.0).health(1_000).reach(1_000.0);
+        let foe = foe.fighter(unarmed().energy(50)).skill(call.clone());
+        let harm = [at_foe(1, damage(600)), at_foe(2, damage(points))];
+        let sim = start([foe], harm);
+        wait(&sim, 6_000);
+        assert_eq!(sim.world(|world| world.foes().len()), 1);
+        use_skill(&sim, 1);
+        wait_until_begun(&sim, 9);
+        use_skill(&sim, 2);
+        wait(&sim, 7_000);
+        let mut health: Vec<_> = everybody(&sim, Who::Foe)
+            .iter()
+            .map(|it| (it.health * 10.0).round())
+            .collect();
+        health.sort_by(f32::total_cmp);
+        health
+    };
+    assert_eq!(foes_after(100), [3.0, 10.0]);
+    assert_eq!(foes_after(900), []);
+}
+
+/// Metamorphosis: https://wiki.guildwars.com/wiki/Metamorphosis
+#[test]
+fn a_foe_can_become_another_one_even_when_it_is_dead_by_then() {
+    let becomes = Deed::new(Does::BecomeOther, To::Own);
+    let changes = for_self(9, Does::Later(ms(3_000), vec![becomes]));
+    for is_killed in [false, true] {
+        let foe = |health| Foe::at(900.0, 0.0).health(health).reach(1_000.0);
+        let grown = foe(777).model(ModelId(5)).fighter(unarmed());
+        let young = foe(1_000).fighter(unarmed().energy(50));
+        let young = young.skill(changes.clone().recharge(LONG)).other(grown);
+        let sim = start([young], [at_foe(1, damage(2_000))]);
+        wait_until_begun(&sim, 9);
+        wait(&sim, 1_000);
+        if is_killed {
+            use_skill(&sim, 1);
+        }
+        wait(&sim, 4_000);
+        let there = everybody(&sim, Who::Foe);
+        assert_eq!(there.len(), 1);
+        assert_eq!(there[0].model, ModelId(5));
+    }
+}
+
+/// Reform Carvings and Elemental Shift: other skills and all the energy. With little health only the form for that.
+#[test]
+fn a_foe_can_change_its_form() {
+    let shift = |id| for_self(id, Does::ChangeForm).recharge(LONG);
+    let foe = Foe::at(900.0, 0.0).health(1_000).reach(1_000.0);
+    let foe = foe
+        .fighter(unarmed().energy(50))
+        .skill(shift(20))
+        .form(FormFor::Any, vec![at_foe(21, damage(11)), shift(20)])
+        .form(FormFor::Wounded, vec![at_foe(22, damage(22))]);
+    let sim = start([foe], [at_foe(1, damage(700))]);
+    wait(&sim, 15_000);
+    let taken = hurt(&sim, Who::Party);
+    assert!(taken.contains(&11.0) && !taken.contains(&22.0), "{taken:?}");
+    use_skill(&sim, 1);
+    wait(&sim, 70_000);
+    assert!(hurt(&sim, Who::Party).contains(&22.0));
+}
+
+/// https://wiki.guildwars.com/wiki/Spectral_Agony, with fewer numbers.
+#[test]
+fn infused_armor_makes_some_things_weaker() {
+    let loses = |points| {
+        let each = Deed::new(Does::LoseHealth(points), To::Holder);
+        Stay::new(ms(2_500)).on(When::EachSecond, each)
+    };
+    let agony = Does::LeavesByInfusion(vec![loses(81), loses(42), loses(29)]);
+    let lost = |fighter: Fighter| {
+        let sim = start([idle(900.0).fighter(fighter)], [at_foe(1, agony.clone())]);
+        use_skill(&sim, 1);
+        wait(&sim, 4_000);
+        hurt(&sim, Who::Foe)
+    };
+    assert_eq!(lost(unarmed()), [81.0, 81.0]);
+    assert_eq!(lost(unarmed().infused(1)), [42.0, 42.0]);
+}
+
+/// https://wiki.guildwars.com/wiki/Scorpion_Wire
+#[test]
+fn something_can_wait_until_two_are_far_apart() {
+    let steps = Stay::new(LONG)
+        .on(When::Apart(1_200), Deed::new(Does::StepToTarget, To::Own))
+        .on(
+            When::Apart(1_200),
+            Deed::new(Does::KnockDown(ms(2_000)), To::Holder),
+        )
+        .counted(1, When::Apart(1_200));
+    let wire = skill(
+        1,
+        SkillKind::Hex,
+        Aim::Foe,
+        [Deed::new(Does::Leaves(steps), To::Target)],
+    );
+    let sim = start([idle(900.0).reach(1_000.0)], [wire]);
+    use_skill(&sim, 1);
+    wait(&sim, 2_000);
+    let x = || sim.world(|world| world.player().unwrap().position.x);
+    assert_eq!(x(), 0.0);
+    sim.world(|world| world.put_player(Position::new(-350.0, 0.0)));
+    wait(&sim, 500);
+    assert!((750.0..900.0).contains(&x()), "{}", x());
+    assert!(sim.world(|world| world.foes()[0].is_knocked_down()));
+}
+
+/// https://wiki.guildwars.com/wiki/Kournan_Siege: 14 against armor 60, although the text says 40.
+#[test]
+fn siege_fire_counts_as_from_level_0() {
+    let siege = Does::SiegeDamage(40, DamageKind::Fire);
+    let lost = foes_lose([idle(900.0)], vec![at_foe(1, siege)]);
+    assert_eq!(lost.iter().map(|it| it.round()).collect::<Vec<_>>(), [14.0]);
+}
+
+/// https://wiki.guildwars.com/wiki/Minion: those of a dead necromancer turn against the other foes too.
+#[test]
+fn minions_of_a_dead_foe_fight_the_other_foes() {
+    let raises = for_self(9, Does::Spawn(servant())).recharge(LONG);
+    let foe = |x| Foe::at(x, 0.0).health(1_000).reach(1_000.0);
+    let necromancer = foe(900.0).fighter(unarmed().energy(50)).skill(raises);
+    let sim = start(
+        [necromancer, foe(850.0).fighter(unarmed())],
+        [at_foe(1, damage(2_000))],
+    );
+    wait_until_begun(&sim, 9);
+    wait(&sim, 300);
+    assert!(hurt(&sim, Who::Foe).is_empty());
+    use_skill(&sim, 1);
+    wait(&sim, 8_000);
+    let hits = hurt(&sim, Who::Foe);
+    assert!(hits.contains(&10.0), "{hits:?}");
+}

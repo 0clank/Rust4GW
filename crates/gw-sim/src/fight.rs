@@ -51,6 +51,7 @@ pub struct Fighter {
     pub(crate) ranks: BTreeMap<String, u32>,
     pub(crate) fixed_ranks: BTreeMap<String, u32>,
     pub(crate) long_casts_in: Option<(Duration, f32)>,
+    pub(crate) infused: u32,
 }
 
 /// Armor that only counts at times, as that of most insignias.
@@ -192,6 +193,7 @@ impl Fighter {
             ranks: BTreeMap::new(),
             fixed_ranks: BTreeMap::new(),
             long_casts_in: None,
+            infused: 0,
         }
     }
 
@@ -281,6 +283,12 @@ impl Fighter {
     /// That of a title, or whatever else no skill can change.
     pub fn fixed_rank(mut self, name: &str, rank: u32) -> Self {
         self.fixed_ranks.insert(name.to_owned(), rank);
+        self
+    }
+
+    /// So many of its five pieces of armor are infused.
+    pub fn infused(mut self, pieces: u32) -> Self {
+        self.infused = pieces;
         self
     }
 
@@ -502,6 +510,8 @@ pub enum Which {
     Stopped,
     /// The same skill as the one that this skill has interrupted, whoever has it.
     LikeInterrupted,
+    /// With this name.
+    Named(&'static str),
 }
 
 /// The attributes with the elements of elementalists.
@@ -516,6 +526,10 @@ pub enum Aim {
     /// An ally, but not oneself.
     OtherAlly,
     DeadAlly,
+    /// A minion of the other side.
+    FoeMinion,
+    /// A minion or spirit of whomever, but not an own one.
+    Summoned,
 }
 
 impl Aim {
@@ -718,6 +732,8 @@ pub enum Against {
     /// The same with a spirit of any side.
     NearAnySpirit(f32),
     NotHexed,
+    /// An undead minion, and no pet.
+    Minion,
     Spirit,
     DeadPet,
 }
@@ -876,6 +892,24 @@ pub enum Does {
     },
     /// This spirit belongs to whoever does it from now on.
     TakeOver,
+    /// It gets the skills of one of its other forms.
+    ChangeForm,
+    /// One of the others that a foe has takes its place.
+    BecomeOther,
+    /// Or stands beside it.
+    CallOther,
+    /// Another one like it stands beside it.
+    Duplicate,
+    /// One of these stays, by how many pieces of armor are infused, none first.
+    LeavesByInfusion(Vec<Stay>),
+    /// As damage, but from somebody of level 0.
+    SiegeDamage(u32, DamageKind),
+    /// The minions of somebody lose their master.
+    FreeMinions,
+    /// A minion loses its master, or belongs to the one that does this if it has none, and gets health.
+    FreeOrTakeOver {
+        heals: u32,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -1195,6 +1229,8 @@ pub enum Gives {
     EliteBy(&'static str),
     /// Its next skill takes the place of the one that did this for so long, if it is one of these.
     CopiesNext(Which, Duration),
+    /// It stays where it is.
+    Rooted,
     /// It uses shouts and chants too that it hears.
     RepeatsHeard,
     /// Percent more healing by its skills of this attribute.
@@ -1393,6 +1429,8 @@ pub enum When {
     SpellStopped,
     /// or something kept that off.
     KeepsCasting,
+    /// It is further away from whoever has made this.
+    Apart(u32),
     /// Such a skill of the other side has failed because of [`Gives::TouchFails`].
     Untouched,
 }

@@ -13,6 +13,7 @@ use crate::fight::{
 };
 use crate::ms;
 use crate::scenario::SimSkill;
+use crate::sides::Side;
 use crate::skills;
 use crate::unit::{Doing, MinionState, Role, SpiritState, Swing, Unit};
 
@@ -178,6 +179,7 @@ impl World {
             self.units[index].end_copies(now);
             self.units[index].change_ranks();
             self.change_most(index);
+            self.tell_apart(index);
             let unit = &mut self.units[index];
             if unit.down_until > Duration::ZERO && unit.down_until <= now {
                 unit.down_until = Duration::ZERO;
@@ -987,6 +989,23 @@ impl World {
         }
     }
 
+    /// Whether somebody has got away from whoever has put something on it that waits for that.
+    fn tell_apart(&mut self, index: usize) {
+        let own = &self.units[index];
+        let waits = own.staying.iter().filter_map(|it| {
+            let mut whens = it.stay.on.iter();
+            let far = whens.find_map(|(on, _)| match on {
+                When::Apart(far) => Some(*far),
+                _ => None,
+            })?;
+            let maker = &self.units[self.find(it.by)?];
+            (maker.is_up() && maker.distance_to(own) > far as f32).then_some((it.by, far))
+        });
+        for (by, far) in waits.collect::<Vec<_>>() {
+            self.react_to(index, index, Some(by), |on| on == When::Apart(far));
+        }
+    }
+
     /// Something that stays on `index` does what it does at such a moment. `other` is the one it happens to.
     fn react(&mut self, index: usize, other: usize, when: When) {
         self.react_if(index, other, |on| on == when);
@@ -1343,6 +1362,7 @@ impl World {
                 .any(|it| it.spirit.is_some() && it.is_up() && it.distance_to(unit) <= range),
             Against::NotHexed => !has_kind(SkillKind::Hex),
             Against::Spirit => unit.spirit.is_some(),
+            Against::Minion => unit.minion.as_ref().is_some_and(|it| !it.is_pet),
             Against::DeadPet => unit.lost_pet,
             Against::Hexed => has_kind(SkillKind::Hex),
             Against::Enchanted => unit.is_enchanted(),
@@ -1851,7 +1871,7 @@ impl World {
         let is_dead = !self.units[target].is_up();
         let is_for_dead = matches!(
             does,
-            Does::Revive { .. } | Does::ReviveByAllies { .. } | Does::Come
+            Does::Revive { .. } | Does::ReviveByAllies { .. } | Does::Come | Does::BecomeOther
         );
         if is_dead && !is_for_dead {
             return;
@@ -2120,21 +2140,36 @@ impl World {
                 };
                 self.perform_one(by, target, &does, done);
             }
-            Does::TakeOver => {
-                let me = &self.units[own];
-                let (master, side, allegiance) = (
-                    me.id(),
-                    me.side,
-                    match me.is_hostile() {
-                        true => gw_core::Allegiance::Foe,
-                        false => gw_core::Allegiance::Spirit,
-                    },
-                );
-                let spirit = &mut self.units[target];
-                if let Some(state) = &mut spirit.spirit {
-                    state.master = master;
-                    (spirit.side, spirit.agent.allegiance) = (side, allegiance);
-                    (spirit.swing, spirit.aim) = (None, None);
+            Does::TakeOver => self.take_over(own, target),
+            Does::ChangeForm => self.change_form(target),
+            Does::BecomeOther => self.become_other(target),
+            Does::CallOther => self.call_other(target),
+            Does::Duplicate => self.duplicate(target),
+            Does::LeavesByInfusion(stays) => {
+                let fighter = self.units[target].fighter.as_ref();
+                let infused = fighter.map_or(0, |it| it.infused) as usize;
+                if let Some(stay) = stays.get(infused).or(stays.last()) {
+                    self.leave_on(by, target, stay);
+                }
+            }
+            Does::SiegeDamage(points, kind) => {
+                let points = self.after_armor((own, target), *points as f32, *kind, 0.0, 0);
+                self.harm(target, own, points, Way::Damage(Some(*kind)));
+            }
+            Does::FreeMinions => {
+                for minion in self.minions_of(target) {
+                    self.free(minion);
+                }
+            }
+            Does::FreeOrTakeOver { heals } => {
+                let state = self.units[target].minion.as_ref();
+                match state.map(|_| self.units[target].side.is_free()) {
+                    Some(true) => {
+                        self.take_over(own, target);
+                        self.heal(target, *heals as f32);
+                    }
+                    Some(false) => self.free(target),
+                    None => {}
                 }
             }
             Does::GainAdrenaline(strikes) => self.units[target].gain_strikes(*strikes as f32),
@@ -2733,6 +2768,40 @@ impl World {
         let (at, plane) = (corpse.agent.position, corpse.agent.plane);
         for _ in 0..minion.count {
             self.add_minion(by, minion, at, plane);
+        }
+    }
+
+    /// A spirit or minion fights for somebody else from now on.
+    fn take_over(&mut self, by: usize, index: usize) {
+        let own = &self.units[by];
+        let (master, side) = (own.id(), own.side);
+        let taken = &mut self.units[index];
+        if let Some(state) = &mut taken.spirit {
+            state.master = master;
+        } else if let Some(state) = &mut taken.minion {
+            state.master = master;
+        } else {
+            return;
+        }
+        taken.side = side;
+        taken.agent.allegiance = match (side.is_hostile(), taken.spirit.is_some()) {
+            (true, _) => gw_core::Allegiance::Foe,
+            (false, true) => gw_core::Allegiance::Spirit,
+            (false, false) => gw_core::Allegiance::Minion,
+        };
+        (taken.swing, taken.aim, taken.doing) = (None, None, Doing::Nothing);
+    }
+
+    /// A minion loses its master, and fights everybody. It keeps what it has on.
+    // https://wiki.guildwars.com/wiki/Minion
+    pub(super) fn free(&mut self, index: usize) {
+        let now = self.now;
+        let minion = &mut self.units[index];
+        let can_be_free = minion.minion.as_ref().is_some_and(|it| !it.is_pet);
+        if can_be_free && !minion.side.is_free() {
+            minion.side = Side::free(now);
+            minion.agent.allegiance = gw_core::Allegiance::Foe;
+            (minion.swing, minion.aim, minion.doing) = (None, None, Doing::Nothing);
         }
     }
 
@@ -3355,6 +3424,7 @@ pub(super) fn is_one_of(which: Which, skill: &SimSkill, this: gw_core::SkillId) 
             let revives = |deed: &Deed| matches!(deed.what, Does::Revive { .. });
             skill.deeds.iter().any(revives)
         }
+        Which::Named(name) => skills::numbers(skill.data.id).is_some_and(|it| it.name == name),
         Which::Combo(place) => skill.data.combo == place as _,
         Which::HalfRange => skill.kind.is_spell() && skill.range <= range::exact::SPELL / 2.0,
         Which::Interrupted | Which::LastUsed | Which::Stopped | Which::LikeInterrupted => false,
@@ -3665,6 +3735,9 @@ impl Unit {
             true => 0,
             false => faster,
         };
+        if self.all_given().any(|it| it == Gives::Rooted) {
+            return 0.0;
+        }
         speed * (100 + faster - slower.max(crippled).min(90)) as f32 / 100.0
     }
 
