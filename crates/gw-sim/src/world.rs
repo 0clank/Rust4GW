@@ -402,6 +402,12 @@ impl World {
         those.collect()
     }
 
+    /// The skill that made this spirit.
+    pub fn made_with(&self, id: AgentId) -> Option<SkillId> {
+        let unit = self.units.iter().find(|unit| unit.id() == id)?;
+        unit.spirit.as_ref().map(|it| it.skill)
+    }
+
     pub fn log(&self) -> &[Entry] {
         &self.log
     }
