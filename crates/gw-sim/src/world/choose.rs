@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use gw_core::range;
+use gw_core::{Profession, range};
 
 use super::{THINK, World};
 use crate::fight::{
@@ -174,9 +174,11 @@ impl World {
         };
         let mates = self.units.iter().filter(|unit| is_mate(unit));
         let taken: Vec<_> = mates.filter_map(|unit| unit.aim).collect();
-        let units = self.units.iter().enumerate();
-        let targets: Vec<_> = units
-            .filter(|(_, unit)| can(unit))
+        // One that turns away does not choose the same again
+        let units = || self.units.iter().enumerate();
+        let has_others = units().any(|(it, unit)| last != Some(it) && can(unit));
+        let targets: Vec<_> = units()
+            .filter(|(it, unit)| can(unit) && !(has_others && last == Some(*it)))
             .map(|(index, unit)| {
                 let company = taken.iter().filter(|id| **id == unit.id()).count();
                 let worth = likes.distance * unit.distance_to(own)
@@ -458,8 +460,16 @@ impl World {
                     .map(|target| (3, target));
             }
             if does(|does| matches!(does, Does::RemoveHex | Does::RemoveHexOf(_))) {
-                let hexed = with_one(|it| it.kind == SkillKind::Hex && it.stay.condition.is_none());
-                return hexed.map(|target| (3, target));
+                let is_hex =
+                    |it: &Staying| it.kind == SkillKind::Hex && it.stay.condition.is_none();
+                // https://wiki.guildwars.com/wiki/Shatter_Hex: "The AI will only use this on party members, not other allies"
+                if does(|does| matches!(does, Does::Damage(..))) {
+                    let mut units = self.units.iter();
+                    let hexed =
+                        units.position(|unit| can_get(unit) && unit.staying.iter().any(is_hex));
+                    return hexed.map(|target| (3, target));
+                }
+                return with_one(is_hex).map(|target| (3, target));
             }
             let gives_energy = does(|does| {
                 let gives = |it: &Gives| matches!(it, Gives::EnergyPips(pips) if *pips > 0.0);
@@ -622,16 +632,17 @@ impl World {
                 if skill.kind == SkillKind::Hex && has_it(target) {
                     return None;
                 }
-                // In recordings heroes used Empathy 116 times, and only on warriors, rangers and assassins
+                // In recordings heroes used Empathy 248 times, and only on warriors, rangers and assassins, although Kappas and
+                // Mantid Drones, who are elementalists and necromancers, attack hand to hand too
                 let mut stays = skill.deeds.iter().filter_map(|deed| match &deed.what {
                     Does::Leaves(stay) => Some(stay),
                     _ => None,
                 });
                 let mut waits = stays.by_ref().flat_map(|stay| &stay.on);
-                // And Mistrust 366 times, and never on those
+                // And Mistrust 301 times, and only on necromancers, elementalists and mesmers: none on monks or ritualists
                 let is_wrong = waits.any(|(when, _)| match when {
-                    When::Attacks => !target.has_mastery(),
-                    When::SpellFailed => target.has_mastery(),
+                    When::Attacks => !is_fighter(target),
+                    When::SpellFailed => !is_attacking_caster(target),
                     _ => false,
                 });
                 if is_wrong && self.units[index].is_party() {
@@ -870,6 +881,24 @@ impl World {
 /// A skill that is ready again so soon that a foe has it nearly always.
 fn falls_back_on(skill: &SimSkill) -> bool {
     skill.data.recharge <= SOON_READY && skill.kind != SkillKind::Attack
+}
+
+/// By its profession, or by its weapon if it has none.
+fn is_fighter(unit: &Unit) -> bool {
+    use Profession::{Assassin, Dervish, Paragon, Ranger, Warrior};
+    match unit.agent.primary {
+        Some(own) => matches!(own, Assassin | Dervish | Paragon | Ranger | Warrior),
+        None => unit.has_mastery(),
+    }
+}
+
+/// Of a profession whose spells mostly harm others.
+fn is_attacking_caster(unit: &Unit) -> bool {
+    use Profession::{Elementalist, Mesmer, Necromancer};
+    match unit.agent.primary {
+        Some(own) => matches!(own, Elementalist | Mesmer | Necromancer),
+        None => !unit.has_mastery(),
+    }
 }
 
 fn removes_conditions(does: &Does) -> bool {

@@ -177,6 +177,8 @@ pub(crate) struct MinionState {
     pub is_pet: bool,
     /// How long its master can use no skill when it dies.
     pub hurts_for: Duration,
+    /// Whether it has made up its mind about whom to attack next, since its last attack began.
+    pub has_chosen: bool,
     /// How many corpses it leaves.
     pub corpses: u32,
 }

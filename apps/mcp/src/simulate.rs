@@ -39,7 +39,7 @@ use gw_data::connections;
 use gw_json::{Choices, JsonBot, read_file};
 use gw_record::Worn;
 use gw_record::world::{
-    self, Amount, Consumable, Counts, Habits, Kind, KnownKind, Numbers, SeenBuild, Skill,
+    self, Amount, Consumable, Counts, Habits, Kind, KnownKind, Numbers, SeenArmor, SeenBuild, Skill,
 };
 use gw_sim::fight::{DamageKind, Deed, Does, Fighter, SkillKind, Stay, To};
 use gw_sim::{
@@ -946,7 +946,8 @@ impl<'a> Loader<'a> {
         }
         fighter = weapon.of_fighter(fighter, weapon.attribute.as_deref().map(rank));
         fighter = bonuses::of_fighter(fighter, rank);
-        fighter = armor_of_foe(fighter, level, profession, known.as_ref());
+        let seen = world::armor(self.home, known.as_ref().map(|it| it.id), model)?;
+        fighter = armor_of_foe(fighter, (level, is_boss), profession, known.as_ref(), seen);
         if let Some(creature) = known.as_ref().and_then(|it| it.creature.as_deref()) {
             fighter = fighter.creature(creature);
         }
@@ -1378,26 +1379,42 @@ fn armor_of_character(profession: Option<Profession>) -> i32 {
 
 /// From this level on, more levels do not give more armor.
 const MOST_LEVELS_OF_ARMOR: u8 = 20;
+/// The best shield. All recorded fighters with one had it in hard mode, whatever they have in normal mode.
+const ARMOR_OF_SHIELD: i32 = 16;
+/// Ten kinds of bosses of level 27 and 28, of five professions, had exactly this much more than other foes in recordings. The wiki
+/// has nothing about it.
+const MORE_ARMOR_OF_BOSSES: i32 = 12;
 
 /// From the wiki if it has it, or else what a foe of its level and profession has.
 ///
-/// The wiki has the armor of normal mode, where the same foe can have 20 levels less. Compared with what Channeled Strike did to
-/// foes in recordings: 100 for a Crimson Skull Raider at level 22, with 49 against lightning at level 3 in the wiki.
+/// The wiki has the armor of normal mode, where the same foe can have 20 levels less. What Channeled Strike did to 47 kinds of
+/// foes in recordings comes before it: 100 for a Crimson Skull Raider at level 22, with 49 against lightning at level 3 in the wiki.
 fn armor_of_foe(
     fighter: Fighter,
-    level: u8,
+    (level, is_boss): (u8, bool),
     profession: Option<Profession>,
     known: Option<&KnownKind>,
+    seen: SeenArmor,
 ) -> Fighter {
-    // Table profession of world.db: foe_armor
+    // Tables profession and armor_against of world.db
+    let is_fighter = matches!(profession, Some(Profession::Warrior | Profession::Paragon));
     let more = match profession {
-        Some(Profession::Warrior | Profession::Paragon) => 20,
+        _ if is_fighter => 20,
         Some(Profession::Ranger | Profession::Assassin | Profession::Dervish) => 10,
         _ => 0,
     };
+    let more_against = |kind: DamageKind| match (profession, kind) {
+        (Some(Profession::Warrior), DamageKind::Physical) => 20,
+        (
+            Some(Profession::Ranger),
+            DamageKind::Cold | DamageKind::Earth | DamageKind::Fire | DamageKind::Lightning,
+        ) => 30,
+        _ => 0,
+    };
     let of_levels = |level: u8| 3 * i32::from(level.min(MOST_LEVELS_OF_ARMOR));
-    let usual = of_levels(level) + more;
-    let given = known.map(|known| &known.armor);
+    let given = known
+        .map(|known| &known.armor)
+        .filter(|armor| !armor.is_empty());
     let levels = known
         .map(|known| known.levels.as_slice())
         .unwrap_or_default();
@@ -1405,9 +1422,7 @@ fn armor_of_foe(
     let normal = normal
         .or(levels.first())
         .map_or(level, |(normal, _)| *normal);
-    let harder = of_levels(level) - of_levels(normal);
-    let all = given.and_then(|armor| armor.get("all").copied());
-    let mut fighter = fighter.armor(all.map_or(usual, |all| all + harder));
+    let normal = seen.level.unwrap_or(normal);
     let kinds = [
         ("cold", DamageKind::Cold),
         ("earth", DamageKind::Earth),
@@ -1415,12 +1430,28 @@ fn armor_of_foe(
         ("lightning", DamageKind::Lightning),
         ("blunt", DamageKind::Physical),
     ];
-    for (name, kind) in kinds {
-        if let Some(points) = given.and_then(|armor| armor.get(name)) {
-            fighter = fighter.armor_against(kind, *points + harder);
+    let points = |(name, kind): (&str, DamageKind)| {
+        let Some(armor) = given else {
+            let of_boss = if is_boss { MORE_ARMOR_OF_BOSSES } else { 0 };
+            return of_levels(level) + more + more_against(kind) + of_boss;
+        };
+        let own = armor.get(name).or(armor.get("all"));
+        let own = own.copied().unwrap_or(of_levels(normal) + more);
+        // A fighter with a shield gets a better one with its levels
+        let usual = of_levels(normal) + more + more_against(kind);
+        let has_shield = is_fighter && normal < MOST_LEVELS_OF_ARMOR && own > usual + 3;
+        if has_shield && level >= MOST_LEVELS_OF_ARMOR {
+            return of_levels(level) + more + more_against(kind) + ARMOR_OF_SHIELD;
         }
-    }
-    fighter
+        own + of_levels(level) - of_levels(normal)
+    };
+    let other = seen.lightning.map_or(0, |seen| {
+        seen - points(("lightning", DamageKind::Lightning))
+    });
+    let fighter = fighter.armor(points(("all", DamageKind::Other)) + other);
+    kinds.into_iter().fold(fighter, |fighter, (name, kind)| {
+        fighter.armor_against(kind, points((name, kind)) + other)
+    })
 }
 
 #[cfg(test)]
@@ -1540,16 +1571,40 @@ mod tests {
         };
         // Level 3 in normal mode, with 19, and 49 against lightning
         let raider = named("Crimson Skull Raider", (3, Some(22))).unwrap();
-        let fighter = armor_of_foe(
-            Fighter::new(22),
-            22,
-            Some(Profession::Ranger),
-            Some(&raider),
-        );
-        assert_eq!(armor(fighter), [70, 100]);
+        let of = |level: u8, profession, known: Option<&KnownKind>, seen| {
+            let fighter = Fighter::new(level.into());
+            armor(armor_of_foe(
+                fighter,
+                (level, false),
+                Some(profession),
+                known,
+                seen,
+            ))
+        };
+        let unseen = SeenArmor::default();
+        assert_eq!(of(22, Profession::Ranger, Some(&raider), unseen), [70, 100]);
         // Nothing is known about it
-        let fighter = armor_of_foe(Fighter::new(28), 28, Some(Profession::Warrior), None);
-        assert_eq!(armor(fighter), [80, 80]);
+        assert_eq!(of(28, Profession::Warrior, None, unseen), [100, 80]);
+        assert_eq!(of(24, Profession::Ranger, None, unseen), [70, 100]);
+        let boss = armor_of_foe(Fighter::new(28), (28, true), None, None, unseen);
+        assert_eq!(armor(boss), [72, 72]);
+        // Its page has 70 and 100 for level 20, and not for level 14, which it has first
+        let ranger = named("Afflicted Ranger", (14, Some(24))).unwrap();
+        let of_level = world::armor(&home, Some(ranger.id), 0).unwrap();
+        assert_eq!(of_level.level, Some(20));
+        assert_eq!(
+            of(24, Profession::Ranger, Some(&ranger), of_level),
+            [70, 100]
+        );
+        // 59 at level 10 is 9 more than a warrior has without a shield, and in hard mode a shield has 16
+        let naga = named("Naga Warrior", (10, Some(24))).unwrap();
+        assert_eq!(of(24, Profession::Warrior, Some(&naga), unseen), [116, 96]);
+        // The wiki has 30 at level 10. In recordings it was 72 in hard mode, and what counts against one kind counts against all
+        let seen = SeenArmor {
+            lightning: Some(72),
+            ..unseen
+        };
+        assert_eq!(of(24, Profession::Elementalist, None, seen), [72, 72]);
     }
 
     #[test]

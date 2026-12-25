@@ -1588,6 +1588,10 @@ impl World {
             let staying = unit.staying.iter();
             staying.filter(|it| it.kind == SkillKind::Hex).count()
         };
+        let is_spirit_near = || {
+            let spirit = self.nearest_spirit(by.index);
+            spirit.is_some_and(|it| self.units[it].distance_to(own) <= range::exact::EARSHOT)
+        };
         match deed.only_if {
             OnlyIf::Always => true,
             OnlyIf::Interrupted => done.interrupted,
@@ -1613,9 +1617,10 @@ impl World {
             }),
             OnlyIf::Hexes(count) => target.is_some_and(|it| hexes(&self.units[it]) >= count),
             OnlyIf::HealthBelow(percent) => own.health_part() * 100.0 < percent as f32,
-            OnlyIf::SpiritNear => self
-                .nearest_spirit(by.index)
-                .is_some_and(|it| self.units[it].distance_to(own) <= range::exact::EARSHOT),
+            OnlyIf::SpiritNear => is_spirit_near(),
+            OnlyIf::SpiritNearOrItem => {
+                self.holds(own, While::Has(SkillKind::Item)) || is_spirit_near()
+            }
             OnlyIf::Overcast => own.overcast > 0.0,
             OnlyIf::MoreEnergy => target.is_some_and(|it| own.energy > self.units[it].energy),
             OnlyIf::Enchanted => target.is_some_and(|it| self.units[it].is_enchanted()),
@@ -3472,6 +3477,7 @@ impl World {
             is_pet: minion.is_pet,
             hurts_for: minion.hurts_for,
             corpses: minion.corpses,
+            has_chosen: true,
         };
         let id = self.new_id();
         let mut unit = Unit::minion(id, at, side, state, minion, health);

@@ -22,6 +22,7 @@ use crate::{GROUND_FOLDER, VISITS_FOLDER, ground};
 
 mod animals;
 mod areas;
+mod armor;
 mod db;
 mod facts;
 mod foes;
@@ -36,6 +37,7 @@ mod skills;
 mod sql;
 mod wiki_npcs;
 
+pub use armor::{SeenArmor, armor};
 use db::Said;
 pub use facts::{Question, facts};
 pub use ground_effects::{GroundDoes, GroundEffect, GroundPlace};

@@ -1083,6 +1083,12 @@ mod tests {
         assert_has(866, 12, &blade);
         assert_has(842, 12, &["only_if: Overcast"]);
         assert_has(185, 12, &["only_if: MoreEnergy"]);
+        // Channeled Strike does the second hit only for somebody who holds an item, such as the ashes of a spirit
+        let strike = [
+            "Damage(77, Some(Lightning)), to: Target, only_if: Always",
+            "Damage(29, Some(Lightning)), to: Target, only_if: Own(Has(Item))",
+        ];
+        assert_has(1225, 12, &strike);
         let fire = deeds(1094, 12);
         assert_eq!(fire.matches("Damage(34").count(), 5, "{fire}");
     }

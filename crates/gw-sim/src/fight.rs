@@ -1259,6 +1259,8 @@ pub enum OnlyIf {
     /// Whoever does it has less than this percent of its health.
     HealthBelow(u32),
     SpiritNear,
+    /// The same, or whoever does it holds an item.
+    SpiritNearOrItem,
     /// Whoever does it is Overcast.
     Overcast,
     /// Whoever does it has more energy than the target.
