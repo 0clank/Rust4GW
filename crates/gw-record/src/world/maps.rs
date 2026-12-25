@@ -38,6 +38,7 @@ pub(super) fn read(db: &Connection, which: &str, values: impl Params) -> Sql<Vec
                 source: row.get("source")?,
             })
         })?;
+        map.only_part = one(db, "SELECT what FROM partly_seen WHERE map = ?", [map.id])?;
         map.groups = groups(db, map.id)?;
         let sql = "SELECT recording, hard FROM visit WHERE map = ? ORDER BY id";
         map.visits = all(db, sql, [map.id], |row| {

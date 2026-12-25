@@ -6,10 +6,11 @@ use std::time::Duration;
 use gw_core::{Profession, range};
 use gw_data::{ITEM_TYPES, skills};
 use gw_record::Worn;
-use gw_record::world::{Numbers, Skill, WeaponNumbers};
+use gw_record::world::{Held, Numbers, Skill, WeaponNumbers};
 use gw_sim::Flight;
 use gw_sim::fight::{DamageKind, Fighter};
 
+use super::effects::damage_kind;
 use super::gear::attribute_of;
 
 /// So much more damage do the weapons of foes in hard mode: https://wiki.guildwars.com/wiki/User:Praise/Hostile_NPC_Damage and
@@ -31,6 +32,8 @@ const SHOTS_OF_CREATURES: f32 = 1_200.0;
 /// How far necromancers of that kind attack from, as Mantid Drones and Red Yetis. Of 285 recorded attacks of seven kinds on three maps
 /// 97% came from at most 717 to 838 away, while others with their own weapon attacked from up to 1,200 and more.
 const REACH_OF_OWN_WEAPON_OF_NECROMANCERS: f32 = 740.0;
+/// Armor of a shield for somebody without the rank that it needs: https://wiki.guildwars.com/wiki/Requirement
+const WITHOUT_THE_RANK: u8 = 8;
 /// The attribute of claws, teeth and so on, which has no name in the game.
 pub const OWN_WEAPON: &str = "Own weapon";
 
@@ -227,13 +230,75 @@ fn one_of(counts: &BTreeMap<String, u32>, number: usize) -> Option<f32> {
     chosen.and_then(|(value, _)| value.parse().ok())
 }
 
-/// As recordings show it, or else what its profession mostly holds. `attribute` is the one that most of its skills have. Foes of the
-/// same kind hold different weapons and bows, such as Sickened Guards with an axe or a sword: `number` decides between them.
+/// A kind of weapon and of damage, from the lowest byte of what the game tells about whoever fights with it. `None` for creatures
+/// without a weapon. The table `weapon_code` has the same.
+// 97 foes of a recording showed their weapon and this number, and it was the kind of damage of every wand and staff
+fn by_code(code: u32) -> Option<(&'static str, &'static str)> {
+    Some(match code & 0xff {
+        1 => ("bow", "piercing"),
+        2 => ("axe", "slashing"),
+        3 => ("hammer", "blunt"),
+        4 => ("daggers", "piercing"),
+        5 => ("scythe", "slashing"),
+        6 => ("spear", "piercing"),
+        7 => ("sword", "slashing"),
+        8 => ("wand", "chaos"),
+        9 => ("wand", "cold"),
+        10 => ("wand", "dark"),
+        11 => ("wand", "earth"),
+        12 => ("wand", "lightning"),
+        13 => ("wand", "fire"),
+        14 => ("wand", "holy"),
+        _ => return None,
+    })
+}
+
+fn recorded(own: Option<&Numbers>, number: usize) -> Option<(&'static str, &'static str)> {
+    let code = own.and_then(|it| one_of(&it.weapon, number / 10))?;
+    by_code(code as u32)
+}
+
+/// What one of a kind holds, as often as recordings show it. Only what goes with the weapon that it fights with. Nothing if no
+/// recording shows it.
+pub fn items_of_foe<'a>(stats: &[&'a Numbers], own: Option<&Numbers>, number: usize) -> &'a [Held] {
+    let weapon = recorded(own, number);
+    let is_it = |item: &Held| match (weapon, item.kind()) {
+        (Some(("wand", damage)), Some("wand" | "staff")) => item.damage_type() == Some(damage),
+        (Some((name, _)), kind) => kind == Some(name),
+        (None, _) => true,
+    };
+    let seen = stats.iter().flat_map(|it| &it.holds);
+    let seen: Vec<_> = seen
+        .filter(|(items, _)| items.iter().any(is_it))
+        .flat_map(|(items, count)| vec![items; *count as usize])
+        .collect();
+    match seen.len() {
+        0 => &[],
+        all => seen[number / 7 % all],
+    }
+}
+
+/// Armor of the shield, which protects everywhere.
+pub fn shield_of_foe(items: &[Held], rank: impl Fn(&str) -> u32) -> i32 {
+    let shield = items.iter().find_map(|it| Some((it, it.armor?)));
+    let Some((item, armor)) = shield else {
+        return 0;
+    };
+    let is_enough = |of| rank(of) >= item.requirement.into();
+    if item.attribute().is_none_or(is_enough) {
+        armor.into()
+    } else {
+        armor.min(WITHOUT_THE_RANK).into()
+    }
+}
+
+/// As recordings show it, or else what its profession mostly holds. Foes of the same kind hold different weapons and bows, such as
+/// Sickened Guards with an axe or a sword: `number` decides between them. `items` are those that this one has.
 pub fn of_foe(
     stats: &[&Numbers],
     own: Option<&Numbers>,
     profession: Option<Profession>,
-    attribute: Option<&str>,
+    items: &[Held],
     number: usize,
     all: &Weapons,
 ) -> Option<Weapon> {
@@ -242,27 +307,18 @@ pub fn of_foe(
         most.and_then(|(value, _)| value.parse::<f32>().ok())
     };
     let time = own.and_then(|it| usual(&it.attack_time));
-    let has_bow = own
-        .and_then(|it| one_of(&it.weapon, number / 10))
-        .is_some_and(|it| it as u32 & 0xff == 1);
+    let has_bow = recorded(own, number).is_some_and(|(name, _)| name == "bow");
     let varied = own
         .filter(|_| has_bow)
         .and_then(|it| one_of(&it.attack_time, number / 100));
     let time = varied.or(time).filter(|time| *time > 0.5);
-    // The game adds other bits for what is in the other hand
-    let kind = own
-        .and_then(|it| one_of(&it.weapon, number / 10))
-        .map(|it| it as u32 & 0xff);
-    let name = match kind {
-        Some(1) => bow(time, number),
-        Some(2) => "axe",
-        Some(3) => "hammer",
-        Some(4) => "daggers",
-        Some(5) => "scythe",
-        Some(6) => "spear",
-        Some(7) => "sword",
-        Some(8..=14) => "wand",
-        _ => match profession {
+    let item = items.iter().find(|it| it.damage_type().is_some());
+    let held = item.and_then(Held::kind);
+    let held = held.or(recorded(own, number).map(|(name, _)| name));
+    let name = match held {
+        Some("bow") => bow(time, number),
+        Some(name) => name,
+        None => match profession {
             Some(Profession::Warrior) => "sword",
             Some(Profession::Assassin) => "daggers",
             Some(Profession::Dervish) => "scythe",
@@ -273,14 +329,15 @@ pub fn of_foe(
     };
     let mut weapon = Weapon::new(name, all)?;
     weapon.time = time.unwrap_or(weapon.time);
-    // What creatures shoot without a weapon is physical: the hits of Mantid Monitors on minions are not doubled
-    if kind.is_some_and(|it| it > 0)
-        && let Some(attribute) = attribute
-    {
-        weapon = weapon.with_attribute(attribute);
+    // What creatures shoot without a weapon is physical if nothing is known: the hits of Mantid Monitors on minions are not doubled
+    let damage = item.and_then(Held::damage_type);
+    let damage = damage.or(recorded(own, number).map(|(_, damage)| damage));
+    weapon.kind = damage.map_or(weapon.kind, damage_kind);
+    // They have the rank for it: none of the recorded ones needs more than 12
+    if let Some((least, most)) = item.and_then(|it| it.damage) {
+        weapon.damage = (least.into(), most.into());
     }
-    // Without anything in its hands it is 0, and that is often not recorded
-    if kind.unwrap_or(0) == 0 {
+    if held.is_none() {
         weapon.is_held = false;
         let ended = |how| stats.iter().filter_map(move |it| it.attacks.get(how));
         let (hits, criticals) = (ended("hit").sum::<u32>(), ended("critical").sum::<u32>());
@@ -335,11 +392,10 @@ pub fn shield(worn: &[Worn], ranks: &BTreeMap<String, u32>) -> i32 {
     let Some((item, armor)) = shield.and_then(|it| Some((it, it.shield?))) else {
         return 0;
     };
-    // https://wiki.guildwars.com/wiki/Requirement
     if can_use(item, ranks) {
         armor.into()
     } else {
-        armor.min(8).into()
+        armor.min(WITHOUT_THE_RANK).into()
     }
 }
 
@@ -380,7 +436,7 @@ mod tests {
             &[numbers],
             Some(numbers),
             Some(profession),
-            None,
+            &[],
             50,
             &weapons(),
         )
@@ -402,7 +458,7 @@ mod tests {
 
     #[test]
     fn a_stronger_weapon_does_more_of_both_ends_of_its_damage() {
-        let sword = of_foe(&[], None, Some(Profession::Warrior), None, 0, &weapons()).unwrap();
+        let sword = of_foe(&[], None, Some(Profession::Warrior), &[], 0, &weapons()).unwrap();
         // 1.5 times 15 to 22
         assert_eq!(sword.stronger(150).damage, (23, 33));
     }
@@ -413,7 +469,7 @@ mod tests {
         both.attack_time.insert("2.7".to_owned(), 15);
         let ranger = Some(Profession::Ranger);
         let bows = (0..2_000).map(|number| {
-            let weapon = of_foe(&[&both], Some(&both), ranger, None, number, &weapons());
+            let weapon = of_foe(&[&both], Some(&both), ranger, &[], number, &weapons());
             weapon.unwrap().name
         });
         let mut count = BTreeMap::new();
@@ -431,14 +487,7 @@ mod tests {
         guards.weapon = [("7".to_owned(), 44), ("2".to_owned(), 36)].into();
         let warrior = Some(Profession::Warrior);
         let is_sword = |number: &usize| {
-            let weapon = of_foe(
-                &[&guards],
-                Some(&guards),
-                warrior,
-                None,
-                *number,
-                &weapons(),
-            );
+            let weapon = of_foe(&[&guards], Some(&guards), warrior, &[], *number, &weapons());
             weapon.unwrap().name == "sword"
         };
         assert_eq!((0..8_000).filter(is_sword).count(), 4_400);
@@ -460,17 +509,87 @@ mod tests {
     /// https://wiki.guildwars.com/wiki/Holy_damage
     #[test]
     fn wands_do_the_damage_of_their_attribute() {
-        let held = |kind, attribute| {
-            let seen = seen(kind, "1.75", (0, 0));
-            let monk = Some(Profession::Monk);
-            let weapon = of_foe(&[&seen], Some(&seen), monk, Some(attribute), 0, &weapons());
-            weapon.unwrap().kind
+        let held = |name, attribute| {
+            let weapon = by_name(name, &weapons()).unwrap();
+            weapon.with_attribute(attribute).kind
         };
-        assert_eq!(held("10", "Healing Prayers"), DamageKind::Holy);
-        assert_eq!(held("10", "Channeling Magic"), DamageKind::Lightning);
-        assert_eq!(held("2", "Healing Prayers"), DamageKind::Physical);
+        assert_eq!(held("wand", "Healing Prayers"), DamageKind::Holy);
+        assert_eq!(held("wand", "Channeling Magic"), DamageKind::Lightning);
+        assert_eq!(held("axe", "Healing Prayers"), DamageKind::Physical);
+    }
+
+    /// Codes that were recorded together with a wand for Smiting Prayers, an icy staff and a sword. The bits above only show how
+    /// somebody stands.
+    #[test]
+    fn the_wand_of_a_foe_does_the_recorded_kind_of_damage() {
+        let kind = |code| foe(&seen(code, "1.75", (0, 0)), Profession::Monk).kind;
+        assert_eq!(kind("14"), DamageKind::Holy);
+        assert_eq!(kind("9"), DamageKind::Cold);
+        assert_eq!(kind("4105"), DamageKind::Cold);
+        assert_eq!(kind("7"), DamageKind::Physical);
         // Without a weapon
-        assert_eq!(held("0", "Healing Prayers"), DamageKind::Physical);
+        assert_eq!(kind("512"), DamageKind::Physical);
+    }
+
+    fn item(item_type: u32, damage: Option<(u8, u8)>, mods: &str) -> Held {
+        Held {
+            model: 0,
+            item_type,
+            damage,
+            armor: (item_type == 24).then_some(16),
+            requirement: 10,
+            upgrades: Vec::new(),
+            mods: mods.to_owned(),
+        }
+    }
+
+    /// A fiery staff, and an icy wand with a focus, as Afflicted in Rhea's Crater had them. Of ten that were seen fighting, seven did
+    /// it with fire.
+    #[test]
+    fn a_foe_has_items_as_recorded_that_go_with_its_weapon() {
+        let staff = vec![item(26, Some((10, 20)), "090A98270005B824")];
+        let wand = vec![
+            item(22, Some((11, 20)), "0B0B98270003B824"),
+            item(12, None, "090A9827060CC867"),
+        ];
+        let mut afflicted = seen("13", "1.75", (0, 0));
+        afflicted.weapon = [("13".to_owned(), 7), ("9".to_owned(), 3)].into();
+        afflicted.holds = [(staff.clone(), 1), (wand.clone(), 5)].into();
+        let mut count = 0;
+        for number in 0..1_000 {
+            let (stats, own) = ([&afflicted], Some(&afflicted));
+            let items = items_of_foe(&stats, own, number);
+            let elementalist = Some(Profession::Elementalist);
+            let held = of_foe(&stats, own, elementalist, items, number, &weapons()).unwrap();
+            let is_staff = held.kind == DamageKind::Fire;
+            assert_eq!(items, if is_staff { &staff } else { &wand });
+            assert_eq!(held.damage, if is_staff { (10, 20) } else { (11, 20) });
+            count += usize::from(is_staff);
+        }
+        assert_eq!(count, 700);
+    }
+
+    /// The item of Scuttle Fish, which are monks and hold nothing.
+    #[test]
+    fn creatures_do_the_kind_of_damage_of_their_own_item() {
+        let mut fish = seen("512", "1.75", (60, 1));
+        let own = item(28, None, "000118260008B82405009826");
+        fish.holds = [(vec![own], 4)].into();
+        let items = items_of_foe(&[&fish], Some(&fish), 3);
+        let monk = Some(Profession::Monk);
+        let weapon = of_foe(&[&fish], Some(&fish), monk, items, 3, &weapons()).unwrap();
+        assert_eq!(weapon.kind, DamageKind::Holy);
+        // Without the 5 more of what is held
+        assert_eq!(weapon.in_hard_mode().damage, (11, 22));
+    }
+
+    /// The shield of an Outcast Deathhand, which needs 10 ranks of Tactics.
+    #[test]
+    fn a_shield_of_a_foe_protects_less_without_the_rank_that_it_needs() {
+        let items = [item(24, None, "0A1598270810B8A7")];
+        assert_eq!(shield_of_foe(&items, |_| 14), 16);
+        assert_eq!(shield_of_foe(&items, |_| 9), 8);
+        assert_eq!(shield_of_foe(&[], |_| 14), 0);
     }
 
     #[test]
