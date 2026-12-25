@@ -2,7 +2,8 @@
 
 Ported from src/farms/Warden.au3 of BotsHub, by GitHub Copilot, Copyright 2026, Apache License 2.0. Changed: written in
 Python for Rust4GW, without the log for finding mistakes. Protective Spirit is used again if it did not work or was taken
-away. It waits until each skill is done, as walking on would end it.
+away. It waits until each skill is done, as walking on would end it. An enchantment that would end during a skill of the fight is
+renewed before that skill.
 """
 
 import math
@@ -32,6 +33,10 @@ PROTECTIVE_SPIRIT_EARLIER = 1
 SHIELD_LASTS = {SHIELD_OF_ABSORPTION: 7.2, SHIELDING_HANDS: 9.6}
 SHIELD_EARLIER = 1.9
 SHIELD_LATE = 0.35
+# How long a skill of the fight lets no enchantment begin: a second for the cast, and 0.75 after it
+SKILL_TAKES = 1.75
+# Protective Spirit is over quickly and costs much energy, so it is not used more than this much earlier
+SPIRIT_AHEAD = 0.75
 # For Whirlwind Attack
 FULL_ADRENALINE = 130
 # A skill begins this soon, even right after another one, and is over by then
@@ -131,21 +136,23 @@ class Defense:
         gw.sleep_about(0.12)
         self.is_on = True
 
-    def keep_up(self):
+    def keep_up(self, ahead=0):
+        """`ahead`: so long nothing can be renewed after this."""
         gw.agents.check_alive()
         if not self.is_on:
             return
         gw.skills.start_skill(I_AM_UNSTOPPABLE)
 
         # The original only looks at the time
-        is_old = gw.now() - self.spirit_at >= PROTECTIVE_SPIRIT_LASTS - PROTECTIVE_SPIRIT_EARLIER
+        earlier = PROTECTIVE_SPIRIT_EARLIER + min(ahead, SPIRIT_AHEAD)
+        is_old = gw.now() - self.spirit_at >= PROTECTIVE_SPIRIT_LASTS - earlier
         if is_old or not gw.skills.has_effect("PROTECTIVE_SPIRIT"):
             self.use_spirit()
 
         # The two shields in turns, each a little before the other one ends
         since = gw.now() - self.shield_at
         lasts = SHIELD_LASTS[self.shield]
-        if since >= lasts - SHIELD_EARLIER and self.use_shield(self.other_shield()):
+        if since >= lasts - SHIELD_EARLIER - ahead and self.use_shield(self.other_shield()):
             return
         if since >= lasts + SHIELD_LATE and self.use_shield(self.shield):
             return
@@ -322,13 +329,13 @@ class Defense:
         if target is None:
             raise gw.Error("there are no wardens")
         gw.agents.change_target(target)
-        self.keep_up()
+        self.keep_up(SKILL_TAKES)
         for skill, on in [(EBON_BATTLE_STANDARD, None), (HUNDRED_BLADES, None), (WHIRLWIND_ATTACK, target)]:
             if not is_covered():
                 return
             if skill != WHIRLWIND_ATTACK or has_full_adrenaline():
                 self.cast(skill, on)
-            self.keep_up()
+            self.keep_up(SKILL_TAKES)
             self.sleep(0.07)
 
     def fight(self):
@@ -337,7 +344,7 @@ class Defense:
             if gw.now() > until:
                 raise gw.Error("some wardens still live, but the time is over")
             target = wardens[0]
-            self.keep_up()
+            self.keep_up(SKILL_TAKES)
             gw.agents.change_target(target)
             # Nothing else while an enchantment is missing
             if is_covered() and has_full_adrenaline() and self.cast(WHIRLWIND_ATTACK, target):

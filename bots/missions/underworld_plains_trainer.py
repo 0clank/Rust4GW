@@ -29,8 +29,9 @@ DARK_ESCAPE = 8
 SPEAR = 3
 SCYTHE = 4
 
-# Skills are renewed when their effect lasts no longer than this
-SHADOW_FORM_LEFT = 2.6
+# Skills are renewed when their effect lasts no longer than this. For Shadow Form the original has 2.6, but `gw.move.run_to`
+# renews nothing for a second when somebody is in the way
+SHADOW_FORM_LEFT = 3.7
 SHROUD_LEFT = 2.5
 AGILITY_LEFT = 2
 ENCHANTMENTS_LEFT = 2.5
