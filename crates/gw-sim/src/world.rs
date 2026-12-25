@@ -2,6 +2,7 @@
 
 mod act;
 pub(crate) mod bodies;
+pub(crate) mod chain;
 mod choose;
 mod commands;
 mod fight;

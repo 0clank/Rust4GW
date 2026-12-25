@@ -11,7 +11,7 @@ use gw_core::{
     ModelId, Position, Profession, Skill, SkillId, Square, Strike, TitleId, WorldRectangle, range,
 };
 
-use crate::fight::{Aim, Deed, Does, Fighter, SkillKind};
+use crate::fight::{Aim, Deed, Does, Fighter, SkillKind, While};
 use crate::sides::Side;
 use crate::unit::WALKING_SPEED;
 use crate::world::world_map::{Deeds, plain};
@@ -655,6 +655,8 @@ pub struct SimSkill {
     pub(crate) effect: Effect,
     pub(crate) around: f32,
     pub(crate) not_nearer: f32,
+    pub(crate) needs_down: bool,
+    pub(crate) needs_own: While,
     pub(crate) hexes: bool,
     pub(crate) jumps: bool,
     pub(crate) lasts: Option<Duration>,
@@ -701,6 +703,8 @@ impl SimSkill {
             },
             range: range::SPELLCAST,
             not_nearer: 0.0,
+            needs_down: false,
+            needs_own: While::Always,
             effect,
             around: 0.0,
             hexes: false,
@@ -909,6 +913,24 @@ impl SimSkill {
     /// It costs no health with a spirit in earshot.
     pub fn spared_by_spirit(mut self) -> Self {
         self.spared_by_spirit = true;
+        self
+    }
+
+    /// An attack that misses everybody who is not knocked down.
+    pub fn needs_knock_down(mut self) -> Self {
+        self.needs_down = true;
+        self
+    }
+
+    /// An attack that misses unless whoever uses it is like this.
+    pub fn needs(mut self, own: While) -> Self {
+        self.needs_own = own;
+        self
+    }
+
+    /// A dagger attack for those who fight by the rules: 1 is a lead attack, 2 an off-hand attack and 3 a dual attack.
+    pub fn combo(mut self, combo: u8, needed: u32) -> Self {
+        (self.data.combo, self.data.combo_needed) = (combo, needed);
         self
     }
 

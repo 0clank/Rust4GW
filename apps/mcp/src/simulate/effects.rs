@@ -7,7 +7,7 @@ use gw_record::world::{Amount, Effect, Skill};
 use gw_sim::SimSkill;
 use gw_sim::fight::{
     Against, Aim, Condition, DamageKind, Deed, Does, Fighter, Gives, Guard, OnlyIf, SkillKind,
-    Spirit, Stay, To, When, ZoneFor,
+    Spirit, Stay, To, When, While, ZoneFor,
 };
 use gw_sim::skills;
 
@@ -78,6 +78,9 @@ pub const NEARBY_IS_LESS: [&str; 15] = [
 const NEED_A_FOE: [&str; 3] = ["\"Victory Is Mine!\"", "\"You Will Die!\"", "Strike as One"];
 /// The numbers of the game do not tell that they are used on an ally.
 const FOR_AN_ALLY: [&str; 4] = ["Double Dragon", "Gust", "Mirror of Ice", "Stone Sheath"];
+/// "Must strike a knocked-down foe", which the database has only for what they do besides an attack.
+// https://wiki.guildwars.com/wiki/Falling_Spider and https://wiki.guildwars.com/wiki/Falling_Lotus_Strike
+const MISS_WHO_STANDS: [&str; 2] = ["Falling Spider", "Falling Lotus Strike"];
 pub const HALF_RANGE: [&str; 2] = [
     "this spell has half the normal range",
     "attack has half normal bow range",
@@ -214,6 +217,12 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
     }
     if skill.name == creature_skills::DEVOURER_SIEGE {
         skill_of_game = skill_of_game.not_nearer(range::exact::NEARBY).flies();
+    }
+    if MISS_WHO_STANDS.contains(&skill.name.as_str()) {
+        skill_of_game = skill_of_game.needs_knock_down();
+    }
+    if skill.needs.iter().any(|it| it == "enchantment") {
+        skill_of_game = skill_of_game.needs(While::Enchanted(1));
     }
     if PROJECTILES.contains(&skill.name.as_str()) {
         skill_of_game = skill_of_game.flies();

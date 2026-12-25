@@ -182,6 +182,7 @@ impl World {
             self.units[index].change_ranks();
             self.change_most(index);
             self.tell_apart(index);
+            self.end_chains(index);
             let unit = &mut self.units[index];
             if unit.down_until > Duration::ZERO && unit.down_until <= now {
                 unit.down_until = Duration::ZERO;
@@ -633,7 +634,7 @@ impl World {
         unit.change_most_by(health - old.0, energy - old.1);
     }
 
-    fn holds(&self, own: &Unit, when: While) -> bool {
+    pub(super) fn holds(&self, own: &Unit, when: While) -> bool {
         let me = own.id();
         let up = || self.units.iter().filter(|unit| unit.is_up());
         match when {
@@ -1148,6 +1149,17 @@ impl World {
 
     /// A skill has been used.
     pub(super) fn perform(&mut self, index: usize, target: usize, skill: &SimSkill) {
+        // Both hits of a dual attack do everything, and each can miss by itself
+        // https://wiki.guildwars.com/wiki/Dual_attack
+        let is_dual = skill.kind == SkillKind::Attack && skill.data.combo == 3;
+        for _ in 0..if is_dual { 2 } else { 1 } {
+            if self.units[index].is_up() && self.units[target].is_up() || !is_dual {
+                self.perform_once(index, target, skill);
+            }
+        }
+    }
+
+    fn perform_once(&mut self, index: usize, target: usize, skill: &SimSkill) {
         let by = By {
             index,
             cause: (skill.data.id, skill.kind),
@@ -1184,6 +1196,7 @@ impl World {
                 return;
             }
         }
+        self.go_on_with_chain(index, skill, target);
         let mut at = self.units[target].agent.position;
         if skill.needs_corpse {
             let Some(corpse) = self.corpse_for(index) else {
