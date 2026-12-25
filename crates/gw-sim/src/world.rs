@@ -413,6 +413,12 @@ impl World {
         unit.spirit.as_ref().map(|it| it.skill)
     }
 
+    /// Also of those whose health the game does not tell.
+    pub fn most_health(&self, id: AgentId) -> Option<u32> {
+        let unit = self.units.iter().find(|unit| unit.id() == id)?;
+        Some(unit.max_health)
+    }
+
     pub fn log(&self) -> &[Entry] {
         &self.log
     }
