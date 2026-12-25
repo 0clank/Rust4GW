@@ -1,0 +1,285 @@
+//! Rules that everybody in a fight goes by, whatever the skills are. All numbers are worked out by hand from the wiki, or are those
+//! of recordings where it says nothing.
+
+#![allow(clippy::unwrap_used)]
+
+use std::time::Duration;
+
+use gw_core::*;
+use gw_sim::fight::*;
+use gw_sim::*;
+
+const LONG: Duration = Duration::from_secs(60);
+
+/// Its attacks hit, but take nothing.
+fn unarmed() -> Fighter {
+    Fighter::new(20)
+        .weapon((0, 0), DamageKind::Physical, ms(1_750))
+        .armor(60)
+}
+
+fn skill(id: u32, kind: SkillKind, aim: Aim, does: Does) -> SimSkill {
+    let to = if aim == Aim::Own { To::Own } else { To::Target };
+    SimSkill::new(id, Effect::Nothing)
+        .range(1_000.0)
+        .activation(ms(250))
+        .energy(0)
+        .does(kind, aim, [Deed::new(does, to)])
+}
+
+fn at_foe(id: u32, does: Does) -> SimSkill {
+    skill(id, SkillKind::Spell, Aim::Foe, does)
+}
+
+fn for_self(id: u32, does: Does) -> SimSkill {
+    skill(id, SkillKind::Other, Aim::Own, does)
+}
+
+/// It does nothing by itself.
+fn idle(x: f32) -> Foe {
+    Foe::at(x, 0.0)
+        .health(1_000)
+        .notices(0.0)
+        .fighter(unarmed())
+}
+
+fn player(skills: impl IntoIterator<Item = SimSkill>) -> Character {
+    let character = Character::new().health(500).energy(100).reach(1_000.0);
+    let character = character.fighter(unarmed());
+    skills.into_iter().fold(character, Character::skill)
+}
+
+fn field(foes: impl IntoIterator<Item = Foe>) -> Map {
+    let map = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+    foes.into_iter().fold(map, Map::foe)
+}
+
+fn start(foes: impl IntoIterator<Item = Foe>, skills: impl IntoIterator<Item = SimSkill>) -> Sim {
+    Scenario::new(field(foes)).player(player(skills)).start()
+}
+
+fn use_skill(sim: &Sim, slot: u8, foe: usize) {
+    let slot = SkillSlot::new(slot).unwrap();
+    let target = Some(sim.world(|world| world.foes()[foe].id));
+    let session = Session::new(sim, Control::new(), 1, |_| {});
+    session.send(Command::UseSkill { slot, target }).unwrap();
+}
+
+fn wait(sim: &Sim, milliseconds: u64) {
+    let session = Session::new(sim, Control::new(), 1, |_| {});
+    session.sleep(ms(milliseconds)).unwrap();
+}
+
+fn kill(sim: &Sim, foe: usize) {
+    sim.world(|world| {
+        let id = world.foes()[foe].id;
+        world.kill(id);
+    });
+}
+
+fn times_used(sim: &Sim, wanted: u32) -> usize {
+    let log = sim.log().into_iter();
+    let is_it =
+        |it: &Entry| matches!(it.what, Happened::SkillUsed { skill, .. } if skill.0 == wanted);
+    log.filter(is_it).count()
+}
+
+fn health(sim: &Sim) -> f32 {
+    let part = sim.world(|world| world.player().unwrap().health);
+    (part * 500.0).round()
+}
+
+/// https://wiki.guildwars.com/wiki/Adrenaline: a point for each percent of the health that is lost.
+#[test]
+fn lost_health_gives_adrenaline() {
+    let uses_after_losing = |points| {
+        let wound = for_self(1, Does::LoseHealth(points));
+        let shout = for_self(2, Does::Heal(1)).adrenaline(25);
+        let sim = start([idle(900.0)], [wound, shout]);
+        use_skill(&sim, 1, 0);
+        wait(&sim, 1_000);
+        use_skill(&sim, 2, 0);
+        wait(&sim, 1_000);
+        times_used(&sim, 2)
+    };
+    assert_eq!(uses_after_losing(115), 0);
+    assert_eq!(uses_after_losing(130), 1);
+}
+
+/// https://wiki.guildwars.com/wiki/Cancel: a skill that was not finished does not recharge.
+#[test]
+fn a_spell_stops_without_a_recharge_when_its_target_dies() {
+    let slow = at_foe(1, Does::Damage(10, None));
+    let slow = slow.activation(ms(2_000)).recharge(LONG);
+    let sim = start([idle(500.0), idle(900.0)], [slow]);
+    use_skill(&sim, 1, 0);
+    wait(&sim, 1_000);
+    kill(&sim, 0);
+    wait(&sim, 2_000);
+    assert_eq!(times_used(&sim, 1), 0);
+    use_skill(&sim, 1, 1);
+    wait(&sim, 3_000);
+    assert_eq!(times_used(&sim, 1), 1);
+}
+
+/// https://wiki.guildwars.com/wiki/Deep_Wound: 20% of the health, at most 100, which comes back with the end of it.
+#[test]
+fn a_deep_wound_takes_health_and_gives_it_back() {
+    let wound = Stay::condition(Condition::DeepWound, ms(3_000));
+    let sim = start([idle(900.0)], [for_self(1, Does::Leaves(wound))]);
+    use_skill(&sim, 1, 0);
+    wait(&sim, 1_500);
+    assert_eq!(health(&sim), 400.0);
+    wait(&sim, 3_000);
+    assert_eq!(health(&sim), 500.0);
+}
+
+/// https://wiki.guildwars.com/wiki/Health: it comes back by itself only outside of a fight.
+#[test]
+fn health_does_not_come_back_while_fighting() {
+    let after_10_seconds = |fights: bool| {
+        let wound = for_self(1, Does::LoseHealth(200));
+        let sting = at_foe(2, Does::Damage(1, None));
+        let sim = start([idle(900.0)], [wound, sting]);
+        use_skill(&sim, 1, 0);
+        for _ in 0..10 {
+            wait(&sim, 1_000);
+            if fights {
+                use_skill(&sim, 2, 0);
+            }
+        }
+        health(&sim)
+    };
+    assert_eq!(after_10_seconds(true), 300.0);
+    assert!(after_10_seconds(false) > 305.0);
+}
+
+/// https://wiki.guildwars.com/wiki/Spirit: 31 energy. Half of it is 15.5, and only whole points count.
+#[test]
+fn the_energy_of_a_spirit_can_be_taken_but_not_twice_at_once() {
+    let make = for_self(1, Does::Summon(Spirit::new(10, LONG)));
+    let drain = for_self(2, Does::DrainSpirit(50));
+    let sim = start([idle(900.0)], [make.energy(60), drain]);
+    let energy = || sim.world(|world| world.player().unwrap().energy * 100.0);
+    use_skill(&sim, 1, 0);
+    wait(&sim, 1_000);
+    let before = energy();
+    use_skill(&sim, 2, 0);
+    wait(&sim, 1_000);
+    let first = energy() - before;
+    // And 1.33 by itself in a second
+    assert!((15.0..18.0).contains(&first), "{first}");
+    let before = energy();
+    use_skill(&sim, 2, 0);
+    wait(&sim, 1_000);
+    let second = energy() - before;
+    assert!((1.0..3.5).contains(&second), "{second}");
+}
+
+/// https://wiki.guildwars.com/wiki/Boss: all skills are ready again. https://wiki.guildwars.com/wiki/Morale_Boost: 2% more.
+#[test]
+fn a_dead_boss_makes_the_skills_ready_and_raises_the_morale() {
+    let uses_and_morale = |foe: Foe| {
+        let slow = at_foe(1, Does::Damage(1, None)).recharge(LONG);
+        let sim = start([idle(900.0), foe], [slow]);
+        use_skill(&sim, 1, 0);
+        wait(&sim, 1_000);
+        kill(&sim, 1);
+        wait(&sim, 500);
+        use_skill(&sim, 1, 0);
+        wait(&sim, 1_000);
+        let session = Session::new(&sim, Control::new(), 1, |_| {});
+        let morale = session.morale(Member::Player).unwrap();
+        (times_used(&sim, 1), morale)
+    };
+    assert_eq!(uses_and_morale(idle(1_200.0)), (1, 0));
+    assert_eq!(uses_and_morale(idle(1_200.0).boss()), (2, 2));
+}
+
+/// https://wiki.guildwars.com/wiki/Spirit: they have no conditions but Burning.
+#[test]
+fn a_spirit_of_foes_burns_but_does_not_bleed() {
+    let lose = |condition| {
+        let ritual = for_self(1, Does::Summon(Spirit::new(10, LONG)));
+        let foe = Foe::at(900.0, 0.0)
+            .reach(1_000.0)
+            .fighter(unarmed().energy(50));
+        let around = To::FoesNear {
+            range: 1_500.0,
+            most: None,
+        };
+        let stay = Stay::condition(condition, LONG);
+        let pain = SimSkill::new(2, Effect::Nothing).activation(ms(250)).does(
+            SkillKind::Other,
+            Aim::Own,
+            [Deed::new(Does::Leaves(stay), around)],
+        );
+        let sim = start([foe.skill(ritual.recharge(LONG))], [pain]);
+        wait(&sim, 20_000);
+        use_skill(&sim, 1, 0);
+        wait(&sim, 5_000);
+        let session = Session::new(&sim, Control::new(), 1, |_| {});
+        let agents = session.agents().unwrap();
+        let hurt = agents.iter().filter(|it| it.health < 1.0);
+        hurt.count()
+    };
+    // The foe that made it loses health from both
+    assert_eq!(lose(Condition::Burning), 2);
+    assert_eq!(lose(Condition::Bleeding), 1);
+}
+
+/// In recordings it took at least 0.5 s.
+#[test]
+fn a_foe_does_not_begin_again_at_once_after_an_interrupt() {
+    let spell = at_foe(1, Does::Damage(1, None)).activation(ms(3_000));
+    let foe = Foe::at(900.0, 0.0).health(1_000).reach(1_000.0);
+    let foe = foe.fighter(unarmed().energy(50)).skill(spell);
+    let stop = at_foe(2, Does::Interrupt { only_spells: true });
+    let begun = |sim: &Sim| -> Vec<Duration> {
+        let log = sim.log().into_iter();
+        let is_it =
+            |it: &Entry| matches!(it.what, Happened::SkillBegun { skill, .. } if skill.0 == 1);
+        log.filter(is_it).map(|it| it.at).collect()
+    };
+    for seed in 0..20 {
+        let map = field([foe.clone()]);
+        let scenario = Scenario::new(map).player(player([stop.clone()]));
+        let sim = scenario.seed(seed).start();
+        let mut stopped = None;
+        for _ in 0..600 {
+            wait(&sim, 100);
+            let begun = begun(&sim).len();
+            if begun == 1 && stopped.is_none() {
+                use_skill(&sim, 1, 0);
+                wait(&sim, 500);
+                stopped = sim.log().into_iter().rfind(
+                    |it| matches!(it.what, Happened::SkillUsed { skill, .. } if skill.0 == 2),
+                );
+            } else if begun > 1 {
+                break;
+            }
+        }
+        let pause = begun(&sim)[1] - stopped.unwrap().at;
+        assert!(pause >= ms(600), "{pause:?}");
+    }
+}
+
+/// In recordings they stood within 200 to 300 of the player for three quarters of the time.
+#[test]
+fn heroes_who_shoot_stay_near_the_player() {
+    let far = Foe::at(1_400.0, 0.0).health(100_000);
+    let far = far.fighter(unarmed().speed(0.0)).reach(2_000.0);
+    let hero = player([]).reach(1_000.0);
+    let sim = Scenario::new(field([far.notices(5_000.0)]))
+        .player(player([]))
+        .hero(HeroId(1), hero)
+        .start();
+    let session = Session::new(&sim, Control::new(), 1, |_| {});
+    for _ in 0..100 {
+        wait(&sim, 200);
+        let agents = session.agents().unwrap();
+        let team = agents.iter().filter(|it| it.allegiance == Allegiance::Team);
+        let furthest = team.map(|it| it.position.x).fold(f32::MIN, f32::max);
+        assert!(furthest < 300.0, "{furthest}");
+    }
+}

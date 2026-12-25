@@ -1262,6 +1262,20 @@ mod tests {
         assert_has(2139, 12, &masochism);
     }
 
+    /// Recorded foes never used Frenzy, and Turtle Shell is always there.
+    #[test]
+    fn foes_leave_out_skills_that_are_no_use_to_them() {
+        let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let is_left_out = |name: &str| {
+            let id = gw_data::skills::by_name(name).next().unwrap();
+            is_not_used_by_foes(&world::skills_by_id(&home, &[id.0]).unwrap()[0])
+        };
+        assert!(is_left_out("Frenzy"));
+        assert!(is_left_out("Turtle Shell"));
+        assert!(!is_left_out("Shadow Form"));
+        assert!(!is_left_out("Signet of Rage"));
+    }
+
     fn deeds_of(name: &str, rank: u32) -> String {
         let id = gw_data::skills::by_name(name).next().unwrap();
         deeds(id.0, rank)
