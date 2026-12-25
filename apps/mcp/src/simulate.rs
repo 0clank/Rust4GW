@@ -44,7 +44,7 @@ use gw_data::connections;
 use gw_json::{Choices, JsonBot, read_file};
 use gw_record::Worn;
 use gw_record::world::{
-    self, Amount, Consumable, Counts, Habits, Kind, KnownKind, Numbers, SeenArmor, SeenBuild, Skill,
+    self, Amount, Consumable, Habits, Kind, KnownKind, Numbers, SeenArmor, SeenBuild, Skill,
 };
 use gw_sim::fight::{DamageKind, Deed, Does, Fighter, SkillKind, Stay, To};
 use gw_sim::{
@@ -986,7 +986,6 @@ impl<'a> Loader<'a> {
         let stats: Vec<_> = stats.filter(|it| it.hard).collect();
         let here = |it: &&&Numbers| it.map == map.0 && it.level == level;
         let own = stats.iter().find(here).or(stats.first()).copied();
-        let usual = |of: fn(&Numbers) -> &Counts| own.and_then(|it| most_frequent(of(it)));
 
         let profession = kind.as_ref().and_then(|it| it.profession.clone());
         let profession = profession.or(known.as_ref().and_then(|it| it.profession.clone()));
@@ -1002,11 +1001,11 @@ impl<'a> Loader<'a> {
             .reaches
             .get(&model)
             .map_or(weapon.reach, |it| *it as f32);
-        let health = match usual(|it| &it.max_health) {
-            Some(health) => health as u32,
+        let health = match own.and_then(Numbers::own_health) {
+            Some(health) => health,
             None => world::hard_health(self.home, level)?.unwrap_or(20 * u32::from(level) + 80),
         };
-        let speed = usual(|it| &it.speed).filter(|speed| *speed >= 200.0);
+        let speed = own.and_then(Numbers::running_speed);
         let ranks: BTreeMap<String, u32> = known
             .iter()
             .flat_map(|it| it.hard_attributes.clone())
@@ -1467,11 +1466,6 @@ fn explodes_at_death(foe: &world::KnownKind) -> bool {
 fn is_seldom(build: &SeenBuild, skill: &u32) -> bool {
     let used = build.used.get(skill).copied().unwrap_or(0);
     f64::from(used) * SELDOM < build.fight_seconds
-}
-
-fn most_frequent(counts: &Counts) -> Option<f32> {
-    let (value, _) = counts.iter().max_by_key(|(_, count)| **count)?;
-    value.parse().ok()
 }
 
 /// A way for a group that nobody has seen walking: to a point that it can walk to in a straight line, the furthest of some.
