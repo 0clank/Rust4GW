@@ -316,12 +316,13 @@ fn froggy_goes_on_from_the_shrine_after_a_wipe() {
 
 #[test]
 fn froggy_gives_up_when_four_have_the_worst_death_penalty() {
-    // The fourth wipe brings everyone to 60 %
+    // The fourth wipe brings everyone to 60 %. They stand up again after 10 s, and dying within 14 s after that costs nothing:
+    // https://wiki.guildwars.com/wiki/Death
     let scenario = GOOD.scenario().at(ms(0), |world| {
         fn again(world: &mut World) {
             when_at(world, FLOOR_1, at(18_168., 4_788.), |world| {
                 world.kill_party();
-                world.after(ms(15_000), again);
+                world.after(ms(26_000), again);
             });
         }
         again(world);
