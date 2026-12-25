@@ -227,6 +227,9 @@ A wiped party comes back at a resurrection shrine as in the game, and the summar
 `"Desert Wurm"`, `"Siege Devourer"` or `"Brawling"` with its own skills, or what a place, a mission or a flux does, such as
 `"Domain of Slow"` or `"Battle of Attrition"`. It can be there several times.
 
+A recording is only to be compared with the bot that made it. `--bot FILE` plays another JSON bot than Auto Vanquish, and
+`--skills-in-order` uses the skills of the player from 1 to 8, as sweeps of bots in Python do, such as Vanquish and Visit NPCs.
+
 With `--events FOLDER` each run also writes `SEED.jsonl` into that folder, one JSON object for each line like a recording: `seen`,
 `places` twice in a second, `attack`, `skill`, `hurt` and `died`. So a run can be compared with a recording hit by hit.
 

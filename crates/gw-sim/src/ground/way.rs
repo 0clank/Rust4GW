@@ -27,14 +27,23 @@ pub(crate) struct Place {
 impl Ground {
     /// The point of the ground that is nearest to this one, on this plane if one is given.
     pub(crate) fn nearest(&self, at: Position, plane: Option<u32>) -> Option<Place> {
-        let pieces = self.walkable.trapezoids.iter().enumerate();
-        pieces
-            .filter(|(_, it)| plane.is_none_or(|plane| it.plane == plane))
-            .map(|(piece, it)| Place {
-                at: within(it, at),
-                piece,
-            })
-            .min_by(|a, b| a.at.distance_to(at).total_cmp(&b.at.distance_to(at)))
+        // This is asked very often, so pieces that are too far up or down are left out before anything else is worked out
+        let mut best = None;
+        let mut least = f32::INFINITY;
+        for (piece, it) in self.walkable.trapezoids.iter().enumerate() {
+            let up = at.y.max(it.bottom.y).min(it.top.y) - at.y;
+            if up * up >= least || plane.is_some_and(|plane| it.plane != plane) {
+                continue;
+            }
+            let there = within(it, at);
+            let (x, y) = (there.x - at.x, there.y - at.y);
+            let away = x * x + y * y;
+            if away < least {
+                least = away;
+                best = Some(Place { at: there, piece });
+            }
+        }
+        best
     }
 
     /// The points to walk to one after the other, without the start. `None` if no way leads there.

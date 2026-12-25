@@ -148,6 +148,10 @@ pub struct Options {
     events: Option<PathBuf>,
     /// What the whole party has on from the start, see [`Loader::given`].
     with: Vec<String>,
+    /// The JSON file of the bot, if not Auto Vanquish.
+    bot: Option<PathBuf>,
+    /// Without the rules of the folder `skills`, the player uses its skills from 1 to 8, as bots in Python do in a sweep.
+    in_order: bool,
 }
 
 impl Options {
@@ -159,6 +163,8 @@ impl Options {
             team: None,
             events: None,
             with: Vec::new(),
+            bot: None,
+            in_order: false,
         };
         while let Some(argument) = arguments.next() {
             if argument == "--team" {
@@ -167,6 +173,14 @@ impl Options {
             }
             if argument == "--events" {
                 options.events = Some(arguments.next()?.into());
+                continue;
+            }
+            if argument == "--bot" {
+                options.bot = Some(arguments.next()?.into());
+                continue;
+            }
+            if argument == "--skills-in-order" {
+                options.in_order = true;
                 continue;
             }
             if argument == "--with" {
@@ -197,14 +211,15 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         false => None,
     };
     let size = 1 + party.1.len() as u32;
-    let file = read_file(&home.join(BOT), SystemTime::now()).map_err(|it| format!("{it:?}"))?;
+    let bot = home.join(options.bot.as_deref().unwrap_or(Path::new(BOT)));
+    let file = read_file(&bot, SystemTime::now()).map_err(|it| format!("{it:?}"))?;
     // As in the window. Without them, the skills would be used from 1 to 8
     let mut choices = Choices::new(Districts::Europe, Difficulty::Hard);
     let problems = choices.read_skill_rules(&home.join("skills"));
     if !problems.is_empty() {
         return Err(problems.join("\n"));
     }
-    let rules = choices.skill_rules;
+    let rules = choices.skill_rules.filter(|_| !options.in_order);
 
     let play = |seed: u64| -> Answer<(Run, Option<String>)> {
         let mut choices = Choices::new(Districts::Europe, Difficulty::Hard);
@@ -1576,6 +1591,11 @@ mod tests {
         assert_eq!(options.runs, 2);
         let options = read("196 --events out").unwrap();
         assert_eq!(options.events, Some(PathBuf::from("out")));
+        assert!(options.bot.is_none() && !options.in_order);
+        let options = read("235 --bot sweep.json --skills-in-order --runs 2").unwrap();
+        assert_eq!(options.bot, Some(PathBuf::from("sweep.json")));
+        assert!(options.in_order);
+        assert_eq!(options.runs, 2);
         assert!(read("238 --team").is_none());
         assert!(read("238 --runs 0").is_none());
         assert!(read("238 --run 5").is_none());
