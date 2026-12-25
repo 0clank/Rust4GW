@@ -322,12 +322,15 @@ fn a_spirit_attacks_a_foe_that_fights_until_its_time_is_over() {
     assert_eq!(hurt(&sim, Who::Foe), [24.0; 2]);
 }
 
-/// The spirit is there after 1 s, shoots at the first foe at 4.1 s, and that arrives at 4.5 s.
+/// The spirit is there after 1 s, shoots at the first foe at 4.1 s, and that arrives at 4.3 s. The other foe is much further away.
 #[test]
 fn what_a_spirit_shoots_is_lost_when_the_foe_dies_first() {
     let spirit = Spirit::new(10, LONG).attacks(Does::Damage(24, None));
-    let foe = |x| Foe::at(x, 0.0).reach(1_100.0).fighter(unarmed());
-    let map = field().foe(foe(900.0)).foe(foe(1_000.0));
+    let foe = |x| {
+        let foe = Foe::at(x, 0.0).notices(5_000.0).reach(1_300.0);
+        foe.fighter(unarmed().speed(0.0))
+    };
+    let map = field().foe(foe(500.0)).foe(foe(1_240.0));
     let sim = Scenario::new(map).player(mage([ritual(1, spirit)])).start();
     wait(&sim, 500);
     use_skill(&sim, 1);
@@ -335,7 +338,7 @@ fn what_a_spirit_shoots_is_lost_when_the_foe_dies_first() {
     kill(&sim, 0..1);
     wait(&sim, 900);
     assert!(hurt(&sim, Who::Foe).is_empty());
-    wait(&sim, 2_000);
+    wait(&sim, 3_000);
     assert_eq!(hurt(&sim, Who::Foe), [24.0]);
 }
 
@@ -1000,9 +1003,56 @@ fn a_minion_fights_foes_and_they_fight_it() {
     assert!(hurt(&sim, Who::Minion).contains(&9.0));
 }
 
-/// Its master attacks the foe at 1,500, but the one at 1,200 is nearer to the minion.
+/// Characters would do 40 x 1.41 = 57 with each of these. Minions do 1.41 times what they would have done, so 14 to 57.
 #[test]
-fn a_minion_attacks_the_nearest_foe_and_not_the_one_of_its_master() {
+fn a_critical_hit_of_a_minion_is_not_always_its_strongest() {
+    let fighter = Fighter::new(20).weapon((10, 40), DamageKind::Physical, ms(1_000));
+    let strong = Minion::new(fighter.criticals(100, 0), 1_000, 600.0);
+    let other = target(Fighter::new(20).armor(60)).health(5_000);
+    let sim = necromancer(strong, [target(Fighter::new(20)), other]);
+    kill(&sim, 0..1);
+    use_skill(&sim, 1);
+    wait(&sim, 20_000);
+    let hits = hurt(&sim, Who::Foe);
+    assert!(hits.iter().any(|it| *it < 50.0), "{hits:?}");
+    assert!(hits.iter().all(|it| *it >= 14.0), "{hits:?}");
+}
+
+/// 20 more armor than 60 leave 28 of 40 points.
+#[test]
+fn consumables_of_the_master_help_its_minion_too() {
+    let tough = Minion::new(Fighter::new(20).armor(60), 1_000, 600.0);
+    let hit_on = |armor, health| {
+        let raise = SimSkill::new(1, Effect::Nothing).activation(ms(500)).does(
+            SkillKind::Spell,
+            Aim::Own,
+            [Deed::new(Does::Raise(tough.clone()), To::Own)],
+        );
+        let foe = Foe::at(1_300.0, 0.0).reach(1_000.0).notices(800.0);
+        let fighter = Fighter::new(20).weapon((40, 40), DamageKind::Physical, ms(1_000));
+        let map = field()
+            .foe(target(Fighter::new(20)))
+            .foe(foe.fighter(fighter));
+        let master = unarmed().lent_armor(armor).lent_health(health);
+        let sim = Scenario::new(map)
+            .player(mage([raise]).fighter(master))
+            .start();
+        kill(&sim, 0..1);
+        use_skill(&sim, 1);
+        wait(&sim, 4_000);
+        (
+            minions(&sim)[0].max_health,
+            hurt(&sim, Who::Minion).first().copied(),
+        )
+    };
+    assert_eq!(hit_on(0, 0), (1_000, Some(40.0)));
+    // 40 x 2^(-20 / 40)
+    assert_eq!(hit_on(20, 50), (1_050, Some(28.0)));
+}
+
+/// Its master attacks the foe at 2,300, but the one at 1,200 is much nearer to the minion.
+#[test]
+fn a_minion_attacks_a_near_foe_and_not_the_one_of_its_master() {
     let foe = |x| {
         let foe = Foe::at(x, 0.0)
             .health(1_000)
@@ -1012,7 +1062,7 @@ fn a_minion_attacks_the_nearest_foe_and_not_the_one_of_its_master() {
     };
     let sim = necromancer(
         minion(),
-        [target(Fighter::new(20)), foe(1_200.0), foe(1_500.0)],
+        [target(Fighter::new(20)), foe(1_200.0), foe(2_300.0)],
     );
     kill(&sim, 0..1);
     use_skill(&sim, 1);

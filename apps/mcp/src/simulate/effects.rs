@@ -45,7 +45,9 @@ const PROJECTILES: [&str; 23] = [
     "Water Trident",
 ];
 
-/// Lowest and highest damage of a bone fiend by its level. https://wiki.guildwars.com/wiki/Bone_Fiend
+/// Lowest and highest damage of a bone fiend by its level, against 60 armor. https://wiki.guildwars.com/wiki/Bone_Fiend
+/// The highest is that of a critical hit: it is always 1.41 times the double of the lowest. Without critical hits it is 21 to 42 at
+/// level 21, and in recordings a foe with 60 armor lost 21 to 41.
 const DAMAGE_OF_FIENDS: [(f32, f32, f32); 5] = [
     (1.0, 1.0, 1.0),
     (5.0, 3.0, 9.0),
@@ -53,6 +55,8 @@ const DAMAGE_OF_FIENDS: [(f32, f32, f32); 5] = [
     (15.0, 13.0, 36.0),
     (23.0, 23.0, 69.0),
 ];
+/// Of 4,350 recorded hits of bone fiends, 572 were critical.
+const CRITICALS_OF_FIENDS: u32 = 13;
 const DEATH_MAGIC: &str = "Death Magic";
 
 /// Words of the database.
@@ -71,11 +75,17 @@ fn bone_fiend(level: u32, death_magic: u32) -> Minion {
         let between = |low: f32, high: f32| low + (high - low) * part;
         (between(from.1, to.1), between(from.2, to.2))
     });
-    let damage = (damage.0.round() as u32, damage.1.round() as u32);
+    let most = damage.1 / std::f32::consts::SQRT_2;
+    let damage = (damage.0.round() as u32, most.round() as u32);
     // Faster by itself already: one attack every 1.86 s
     let fighter = Fighter::new(level)
-        .armor((2.84 * at + 3.1).round() as i32)
-        .weapon(damage, DamageKind::Physical, Duration::from_millis(1_860));
+        // https://wiki.guildwars.com/wiki/Minion. The page of the bone fiend has 2.84 for each level and 3 more, so 63 at level
+        // 21, but recorded ones lost what 82 to 102 armor leaves of a hit
+        .armor((3.75 * at + 5.0).round() as i32)
+        .weapon(damage, DamageKind::Physical, Duration::from_millis(1_860))
+        // As strong as the armor that the damage was measured against, so its level is not counted twice
+        .strike_level(60)
+        .criticals(CRITICALS_OF_FIENDS, 0);
     // https://wiki.guildwars.com/wiki/Minion: two, and one more for each two ranks
     Minion::new(fighter, 20 * level + 80, range::LONGBOW / 2.0)
         .model(2281)
@@ -857,9 +867,11 @@ mod tests {
         assert!(panic.contains(on_all), "{panic}");
     }
 
-    /// Death Magic 12 raises level 14: 20 x 14 + 80 health, 2.84 x 14 + 3.1 armor, and 2 + 12 / 2 can be there.
+    /// Death Magic 12 raises level 14: 20 x 14 + 80 health, 3.75 x 14 + 5 armor, and 2 + 12 / 2 can be there.
+    /// The wiki has 8 to 22 damage at level 10 and 13 to 36 at level 15, so about 12 to 33 here, and 23 without critical hits.
     #[test]
     fn a_bone_fiend_has_the_numbers_of_the_wiki() {
-        assert_has(84, 12, &["level: 14, armor: 43", "health: 360", "most: 8"]);
+        assert_has(84, 12, &["level: 14, armor: 58", "health: 360", "most: 8"]);
+        assert_has(84, 12, &["weapon: (12, 23)", "strike_level: Some(60)"]);
     }
 }

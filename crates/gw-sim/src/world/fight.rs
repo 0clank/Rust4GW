@@ -180,7 +180,12 @@ impl World {
         let is_critical = self.dice.roll() * 100.0 < fighter.criticals as f32;
         let base = if is_critical {
             self.gain_energy(index, fighter.critical_energy);
-            fighter.weapon.1 as f32 * std::f32::consts::SQRT_2
+            // https://wiki.guildwars.com/wiki/Minion: "Critical hits do not cause minions to hit for maximum damage"
+            let points = match self.units[index].minion {
+                Some(_) => self.dice.between(fighter.weapon),
+                None => fighter.weapon.1 as f32,
+            };
+            points * std::f32::consts::SQRT_2
         } else {
             self.dice.between(fighter.weapon)
         };
@@ -988,7 +993,11 @@ impl World {
         }
         let own = &self.units[index];
         let more = own.fighter.as_ref().map_or(0, |it| it.spirits_stronger);
-        let health = minion.health * (100 + more) / 100;
+        // Consumables of the party help minions too: in five recordings they had 600 health at level 21, not 500, and lost less from
+        // hits than their own armor explains
+        let lent = own.fighter.as_ref();
+        let (armor, points) = lent.map_or((0, 0), |it| (it.lent_armor, it.lent_health));
+        let health = minion.health * (100 + more) / 100 + points;
         let state = MinionState {
             master: own.id(),
             born: self.now,
@@ -999,6 +1008,9 @@ impl World {
         );
         let id = self.new_id();
         let mut unit = Unit::minion(id, at, state, minion, health);
+        if let Some(fighter) = &mut unit.fighter {
+            fighter.lent_armor += armor;
+        }
         unit.agent.plane = plane;
         self.units.push(unit);
         self.react(index, self.units.len() - 1, When::Creates);
@@ -1085,17 +1097,16 @@ impl World {
         }
     }
 
-    /// The nearest foe in range that is fighting. Spirits of foes take whomever foes would.
+    /// A foe in range that is fighting. Spirits of foes take whomever foes would.
     fn spirits_target(&mut self, index: usize) -> Option<usize> {
         if self.units[index].is_hostile() {
             return self.whom_foes_attack(index, range::LONGBOW);
         }
-        let own = &self.units[index];
-        let near = self.units.iter().enumerate().filter(|(_, unit)| {
-            unit.can_be_hurt() && unit.is_awake_foe() && unit.distance_to(own) <= range::LONGBOW
-        });
-        near.min_by(|(_, a), (_, b)| a.distance_to(own).total_cmp(&b.distance_to(own)))
-            .map(|(index, _)| index)
+        let at = self.units[index].agent.position;
+        self.whom_summons_attack(index, |unit| {
+            let away = unit.agent.position.distance_to(at);
+            unit.can_be_hurt() && unit.is_awake_foe() && away <= range::LONGBOW
+        })
     }
 
     /// Health and energy of somebody who fights by the rules, for the time between two thoughts.

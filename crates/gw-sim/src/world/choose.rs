@@ -38,6 +38,31 @@ const TOO_LATE: Duration = ms(300);
 /// The part of the energy below which it uses skills that only give energy.
 const LITTLE_ENERGY: f32 = 0.8;
 
+/// Whom the spirits and minions of the party attack, with 1,813 and 2,001 new targets that they chose among several in nine
+/// recordings. The foe that others of them attack already counts most, for up to three of them, and then how near it is. Whom their
+/// master attacks tells less than that.
+struct Liking {
+    distance: f32,
+    company: f32,
+    wounds: f32,
+    /// How often they turn to another one while the last is still there: 1,451 of 9,680 attacks of spirits, and 810 of 3,639 of
+    /// minions.
+    looks_again: f32,
+}
+const OF_SPIRITS: Liking = Liking {
+    distance: -0.0019,
+    company: 0.66,
+    wounds: 0.59,
+    looks_again: 0.15,
+};
+const OF_MINIONS: Liking = Liking {
+    distance: -0.0028,
+    company: 0.48,
+    wounds: 2.27,
+    looks_again: 0.22,
+};
+const MOST_COMPANY: usize = 3;
+
 /// Skills that are ready again this soon are what foes fall back on.
 const SOON_READY: Duration = ms(3_000);
 /// How often foes used such a skill for each time that they used another one while both were ready. Counted on Sunqua Vale and
@@ -82,6 +107,52 @@ impl World {
             .filter(|(_, unit)| is_target(unit))
             .map(worth)
             .collect();
+        self.one_of(&targets)
+    }
+
+    /// Whom a spirit or minion of the party attacks next, of those that it can. It mostly stays with the last one.
+    pub(super) fn whom_summons_attack(
+        &mut self,
+        index: usize,
+        can: impl Fn(&Unit) -> bool,
+    ) -> Option<usize> {
+        let own = &self.units[index];
+        let is_minion = own.minion.is_some();
+        let likes = if is_minion { OF_MINIONS } else { OF_SPIRITS };
+        let last = own.aim.and_then(|id| self.find(id));
+        let last = last.filter(|&it| can(&self.units[it]));
+        if last.is_some() && self.dice.roll() >= likes.looks_again {
+            return last;
+        }
+        let own = &self.units[index];
+        let is_mate = |unit: &Unit| {
+            let same = if is_minion {
+                unit.minion.is_some()
+            } else {
+                unit.spirit.is_some()
+            };
+            same && unit.is_up() && !unit.is_hostile() && unit.id() != own.id()
+        };
+        let mates = self.units.iter().filter(|unit| is_mate(unit));
+        let taken: Vec<_> = mates.filter_map(|unit| unit.aim).collect();
+        let units = self.units.iter().enumerate();
+        let targets: Vec<_> = units
+            .filter(|(_, unit)| can(unit))
+            .map(|(index, unit)| {
+                let company = taken.iter().filter(|id| **id == unit.id()).count();
+                let worth = likes.distance * unit.distance_to(own)
+                    + likes.company * company.min(MOST_COMPANY) as f32
+                    + likes.wounds * (1.0 - unit.health_part());
+                (index, worth)
+            })
+            .collect();
+        let chosen = self.one_of(&targets);
+        self.units[index].aim = chosen.map(|it| self.units[it].id());
+        chosen
+    }
+
+    /// One that is worth 1 more than another is chosen e times as often.
+    fn one_of(&mut self, targets: &[(usize, f32)]) -> Option<usize> {
         let most = targets
             .iter()
             .fold(f32::MIN, |most, (_, worth)| most.max(*worth));
