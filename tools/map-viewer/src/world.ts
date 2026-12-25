@@ -8,6 +8,7 @@ import { heightsOf, unpack, type Landscape } from "./landscape";
 import { allLinks, splitAt, splitHeights, type Ground } from "./portal";
 import { isKind, type Kind as NpcKind } from "./kinds";
 import portals from "./portals.json";
+import { inOrder, shortName, whatOf, type MapEntry, type What } from "./names";
 import { beyondOf, isNear, kindOf, unreachable, type Kind, type Owner } from "./reach";
 import type { Heights } from "./relief";
 
@@ -220,12 +221,6 @@ export interface GameMap {
   recorded: boolean;
 }
 
-export interface MapEntry {
-  id: number;
-  name: string;
-  hasGround: boolean;
-}
-
 /** The exits of each map by its number, as [x, y]. From GWToolboxpp, see NOTICE.md. */
 const PORTALS: Partial<Record<string, number[][]>> = portals;
 
@@ -425,13 +420,20 @@ export class World {
     return this.bosses("w.map = ?", map).filter((boss) => isIn(area, boss)).map((boss) => ({ ...boss, ...inMap(area, boss) }));
   }
 
-  /** Those with ground come first. */
   maps(): MapEntry[] {
     return this.rows(
-      `SELECT m.id, l.name, EXISTS (SELECT 1 FROM ground_piece WHERE map = m.id)
-         ${this.placed ? "OR EXISTS (SELECT 1 FROM map_place WHERE map = m.id)" : ""} AS ground
-       FROM map m LEFT JOIN location l ON l.id = m.location ORDER BY ground DESC, l.name`,
-    ).map((r) => ({ id: Number(r.id), name: mapName(r), hasGround: r.ground === 1 }));
+      `SELECT m.id, l.name, EXISTS (SELECT 1 FROM ground_piece WHERE map = m.id) AS ground,
+         (SELECT count(*) FROM spawn s JOIN spawn_group g ON g.id = s.spawn_group WHERE g.map = m.id) AS foes,
+         ${this.placed ? "p.landscape, p.what" : "NULL AS landscape, NULL AS what"}
+       FROM map m LEFT JOIN location l ON l.id = m.location ${this.placed ? "LEFT JOIN map_place p ON p.map = m.id" : ""}`,
+    ).map((r) => ({
+      id: Number(r.id),
+      name: shortName(mapName(r)),
+      what: text(r.what) as What | null,
+      foes: Number(r.foes),
+      hasGround: r.ground === 1 || r.landscape !== null,
+      landscape: number(r.landscape),
+    })).sort(inOrder);
   }
 
   async load(id: number): Promise<GameMap> {
@@ -676,20 +678,24 @@ function rowsOf(db: Database, query: string, ...values: SqlValue[]): Row[] {
 
 /** Brings the places of the maps into the copy of world.db in the browser, with the maps that it does not know. */
 function addPlaces(db: Database, ground: Database) {
-  db.run("BEGIN; CREATE TABLE map_place (map INTEGER PRIMARY KEY, landscape, continent, left, top, west, south, east, north, kind)");
+  db.run("BEGIN; CREATE TABLE map_place (map INTEGER PRIMARY KEY, landscape, continent, left, top, west, south, east, north, kind, what)");
   // The program has the names without the signs in them: "Beacons Perch" is "Beacon's Perch" there
   const plain = (name: SqlValue | undefined) => String(name).replace(/ Default$/, "").toLowerCase().replace(/[^a-z0-9]/g, "");
   const known = Map.groupBy(
     rowsOf(db, "SELECT l.id, l.name, a.type FROM location l LEFT JOIN area a ON a.location = l.id ORDER BY a.type IS NULL"),
     (r) => plain(r.name),
   );
-  for (const r of rowsOf(ground, "SELECT * FROM map_place")) {
+  const places = rowsOf(ground, "SELECT * FROM map_place");
+  const alike = Map.groupBy(places, (r) => plain(shortName(String(r.name))));
+  for (const r of places) {
     const same = known.get(plain(r.name)) ?? [];
     if (same.length === 0) db.run("INSERT OR IGNORE INTO location (name) VALUES (?)", [r.name!]);
     db.run("INSERT OR IGNORE INTO map (id, location) SELECT ?, id FROM location WHERE name = ?", [r.map!, same[0]?.name ?? r.name!]);
-    db.run("INSERT INTO map_place VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [
+    const types = new Set(same.map((of) => String(of.type)));
+    const others = (alike.get(plain(shortName(String(r.name)))) ?? []).filter((other) => other !== r).map((other) => String(other.name));
+    db.run("INSERT INTO map_place VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [
       r.map!, r.landscape!, r.continent!, r.left!, r.top!, r.west!, r.south!, r.east!, r.north!,
-      kindOf(String(r.name), new Set(same.map((of) => String(of.type)))),
+      kindOf(String(r.name), types), whatOf(String(r.name), others, types),
     ]);
   }
   db.run("COMMIT");
