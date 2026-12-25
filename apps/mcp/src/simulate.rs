@@ -794,7 +794,7 @@ impl<'a> Loader<'a> {
         for fixed in FIXED_RANKS {
             fighter = fighter.fixed_rank(fixed, rank(fixed));
         }
-        fighter = weapon.of_fighter(fighter, weapon.attribute.as_deref().map(&rank));
+        fighter = weapon.of_fighter(fighter, weapon.attribute.as_deref().map(rank));
         fighter = bonuses::of_fighter(fighter, rank);
         fighter = armor_of_foe(fighter, level, profession, known.as_ref());
         if let Some(creature) = known.as_ref().and_then(|it| it.creature.as_deref()) {
