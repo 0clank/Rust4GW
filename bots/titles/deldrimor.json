@@ -13,11 +13,11 @@
 	"party": {"team": "keep"},
 	"actions": [
 		{"do": "run", "points": [[-23886, 13881]]},
-		{"do": "talk", "note": "Taking the reward", "at": [-23886, 13881], "dialogs": ["0x838207"], "skip_if_done": true},
+		{"do": "talk", "note": "Taking the reward", "at": [-23886, 13881], "dialogs": [{"reward": "LOST_TREASURE_OF_KING_HUNDAR"}], "skip_if_done": true},
 		{"do": "travel", "map": "BOREAL_STATION"},
 		{"do": "travel", "map": "UMBRAL_GROTTO"},
 		{"do": "run", "points": [[-23886, 13881]]},
-		{"do": "talk", "note": "Taking the quest", "at": [-23886, 13881], "dialogs": ["0x838201"], "skip_if_done": true},
+		{"do": "talk", "note": "Taking the quest", "at": [-23886, 13881], "dialogs": [{"take": "LOST_TREASURE_OF_KING_HUNDAR"}], "skip_if_done": true},
 		{"do": "talk", "note": "Entering", "at": [-23886, 13881], "dialogs": ["0x84"]},
 		{"do": "wait_map", "map": "SNOWMEN_LAIR"},
 		{"do": "talk", "note": "Blessing", "at": [-14131, 15437], "dialogs": ["0x84"], "optional": true},

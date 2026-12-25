@@ -9,7 +9,7 @@
 		{"do": "route", "note": "Through Ice Cliff Chasms", "points": [[-1797, -3176], [-8148, -3770]]},
 		{"do": "exit", "at": [-10224, -3758], "map": 625},
 		{"do": "route", "note": "Through Battledepths", "points": [[19160, 18738], [1408, 19625], [-2193, 16151], [-4747, 17842]], "here": 625},
-		{"do": "talk", "note": "Jalis: start the mission", "at": [-4874, 17584], "dialogs": ["0x833107", "0x84"]},
+		{"do": "talk", "note": "Jalis: start the mission", "at": [-4874, 17584], "dialogs": [{"reward": "HEART_OF_THE_SHIPPERPEAKS"}, "0x84"]},
 		{"do": "wait_map", "map": 670},
 		{"do": "talk", "note": "First golem", "at": [14875, -577], "dialogs": ["0x88"], "optional": true},
 		{"do": "talk", "note": "Change its mode", "at": [14875, -577], "dialogs": ["0x85"], "optional": true},

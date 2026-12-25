@@ -7,7 +7,7 @@
 	"actions": [
 		{"do": "exit", "at": [-9604, -20187], "map": 558},
 		{"do": "route", "note": "To the Bloodstone Caves", "points": [[-8113, -17955], [-2808, -22064], [6115, -22309], [11604, -23291]]},
-		{"do": "talk", "note": "Inscription stone: enter the caves", "here": 558, "at": [11795, -24125], "dialogs": ["0x833307", "0x84"]},
+		{"do": "talk", "note": "Inscription stone: enter the caves", "here": 558, "at": [11795, -24125], "dialogs": [{"reward": "FINDING_GADD"}, "0x84"]},
 		{"do": "wait_map", "map": 661},
 		{"do": "route", "note": "Inscribed creature", "points": [[12437, 16557], [12588, 14755], [15387, 6941]], "clear": 1500},
 		{"do": "wait", "note": "Livia extracts the inscription", "seconds": 20},

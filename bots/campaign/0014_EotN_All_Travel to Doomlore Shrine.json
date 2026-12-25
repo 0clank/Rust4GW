@@ -6,13 +6,13 @@
 	"start": 650,
 	"actions": [
 		{"do": "exit", "at": [-21502, 12458], "map": 649},
-		{"do": "talk", "note": "Captain Langmar: The Dawn of Rebellion", "here": 649, "at": [19106, 413], "dialogs": ["0x838C01"]},
+		{"do": "talk", "note": "Captain Langmar: The Dawn of Rebellion", "here": 649, "at": [19106, 413], "dialogs": [{"take": "DAWN_OF_REBELLION"}]},
 		{"do": "route", "note": "Through Grothmar Wardowns", "points": [[11484, 1898], [11388, 4143], [23634, 15333]]},
 		{"do": "exit", "at": [25604, 15412], "map": 647},
 		{"do": "route", "note": "Through Dalada Uplands", "points": [[-13181, 3067], [-14576, 10999], [-15193, 13347]]},
 		{"do": "use", "note": "Open the way", "at": [-15369, 13087]},
 		{"do": "route", "points": [[-17533, 14473]]},
 		{"do": "exit", "at": [-16740, 17124], "map": 648},
-		{"do": "talk", "note": "The Dawn of Rebellion: reward", "at": [-19091, 18003], "dialogs": ["0x838C07"]}
+		{"do": "talk", "note": "The Dawn of Rebellion: reward", "at": [-19091, 18003], "dialogs": [{"reward": "DAWN_OF_REBELLION"}]}
 	]
 }

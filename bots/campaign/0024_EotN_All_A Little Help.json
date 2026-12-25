@@ -7,13 +7,13 @@
 	"actions": [
 		{"do": "exit", "at": [20320, 16861], "map": 501},
 		{"do": "route", "note": "Through Riven Earth", "points": [[-22469, -5887], [-12978, -8490], [2552, -9452], [9029, -9692], [14574, -9613]]},
-		{"do": "talk", "note": "Talk to Renk", "at": [17611, -9341], "dialogs": ["0x833404"]},
+		{"do": "talk", "note": "Talk to Renk", "at": [17611, -9341], "dialogs": [{"go_on": "A_LITTLE_HELP"}]},
 		{"do": "route", "note": "To Alcazia Tangle", "points": [[8016, -10470], [1025, -8638], [-4327, -10132], [-8425, -12543]]},
 		{"do": "exit", "at": [-8618, -14375], "map": 572},
 		{"do": "route", "note": "To Renk's laboratory", "points": [[-5413, 15875], [-15672, 11827], [-10182, -115], [-16273, -5484], [-20039, -10133], [-21923, -9612], [-24115, -10567]]},
 		{"do": "hold", "note": "Destroyers around Renk", "at": [-24115, -10567], "radius": 1500, "quiet": 10, "seconds": 300},
-		{"do": "talk", "note": "Talk to Renk", "model": 6789, "dialogs": ["0x833404"]},
+		{"do": "talk", "note": "Talk to Renk", "model": 6789, "dialogs": [{"go_on": "A_LITTLE_HELP"}]},
 		{"do": "travel", "map": 640},
-		{"do": "talk", "note": "Mamp: reward", "at": [16051, 15183], "dialogs": ["0x833407"]}
+		{"do": "talk", "note": "Mamp: reward", "at": [16051, 15183], "dialogs": [{"reward": "A_LITTLE_HELP"}]}
 	]
 }

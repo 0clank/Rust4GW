@@ -5,7 +5,7 @@
 	"note": "Quest I Feel the Earth Move Under Cantha's Feet, through the tunnels to Boreal Station",
 	"start": 194,
 	"actions": [
-		{"do": "talk", "note": "Take the quest", "at": [3747, -2174], "dialogs": ["0x833501"], "optional": true},
+		{"do": "talk", "note": "Take the quest", "at": [3747, -2174], "dialogs": [{"take": "I_FEEL_THE_EARTH_MOVE_UNDER_CANTHA_S_FEET"}], "optional": true},
 		{"do": "exit", "at": [3243, -4911], "map": 240},
 		{"do": "talk", "note": "Enter the tunnels", "at": [-10103, 16493], "dialogs": ["0x86", "0x84"], "here": 240},
 		{"do": "wait_map", "map": 692},

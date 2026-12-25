@@ -9,11 +9,11 @@
 		{"do": "route", "note": "Through Ice Cliff Chasms", "points": [[-1797, -3176], [-8148, -3770]]},
 		{"do": "exit", "at": [-10224, -3758], "map": 625},
 		{"do": "route", "note": "Through Battledepths", "points": [[19160, 18738], [1408, 19625], [-2193, 16151], [-4747, 17842]], "here": 625},
-		{"do": "talk", "note": "Jalis: Heart of the Shiverpeaks", "at": [-4874, 17584], "dialogs": ["0x833101"]},
+		{"do": "talk", "note": "Jalis: Heart of the Shiverpeaks", "at": [-4874, 17584], "dialogs": [{"take": "HEART_OF_THE_SHIPPERPEAKS"}]},
 		{"do": "route", "note": "To the dungeon", "points": [[1115, 11797], [6542, 12098], [7916, 10192], [6055, 7277]]},
 		{"do": "exit", "at": [5873, 8216], "map": 607},
 		{"do": "route", "note": "To Budger Blackpowder", "points": [[16656, 10285], [14959, 6248], [11603, 7924], [10251, 7158], [11184, 6397], [11129, 2735], [7633, 832]]},
-		{"do": "talk", "note": "Budger: powder kegs", "model": 6230, "dialogs": ["0x833104"]},
+		{"do": "talk", "note": "Budger: powder kegs", "model": 6230, "dialogs": [{"go_on": "HEART_OF_THE_SHIPPERPEAKS"}]},
 		{"do": "route", "note": "To the first wall", "points": [[10241, -1296], [11520, -2522]]},
 		{"do": "blast", "note": "First wall", "keeper": 6230, "at": [12216, -3053], "past": [12777, -3380]},
 		{"do": "route", "note": "To level 2", "points": [[12216, -3053]]},
@@ -31,6 +31,6 @@
 		{"do": "use", "note": "Chest", "at": [-5739, -17127], "optional": true},
 		{"do": "use", "note": "Chest", "at": [-6592, -16928], "optional": true},
 		{"do": "wait_map", "note": "The dungeon ends", "map": 625, "seconds": 240},
-		{"do": "talk", "note": "Jalis: reward", "at": [-4874, 17584], "dialogs": ["0x833107"]}
+		{"do": "talk", "note": "Jalis: reward", "at": [-4874, 17584], "dialogs": [{"reward": "HEART_OF_THE_SHIPPERPEAKS"}]}
 	]
 }

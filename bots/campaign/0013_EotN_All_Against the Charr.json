@@ -5,10 +5,10 @@
 	"note": "Find the Ebon Vanguard, then the mission",
 	"start": 650,
 	"actions": [
-		{"do": "talk", "note": "Search for the Ebon Vanguard", "at": [-25160, 13505], "dialogs": ["0x831801"]},
+		{"do": "talk", "note": "Search for the Ebon Vanguard", "at": [-25160, 13505], "dialogs": [{"take": "SEARCH_FOR_THE_EBON_VANGUARD"}]},
 		{"do": "exit", "at": [-21502, 12458], "map": 649},
 		{"do": "route", "note": "Through Grothmar Wardowns", "points": [[-14000, 4297], [-9580, -2860]]},
-		{"do": "talk", "note": "Talk to Pyre Fierceshot", "at": [-9580, -2860], "dialogs": ["0x831807"]},
+		{"do": "talk", "note": "Talk to Pyre Fierceshot", "at": [-9580, -2860], "dialogs": [{"reward": "SEARCH_FOR_THE_EBON_VANGUARD"}]},
 		{"do": "talk", "note": "Start the mission", "at": [-9580, -2860], "dialogs": ["0x84"]},
 		{"do": "wait_map", "map": 665},
 		{"do": "route", "note": "Free the Vanguard", "points": [[5221, -3019], [18715, -3896], [20010, -66], [17938, 2493], [19705, 3742]], "clear": 2000},
