@@ -106,6 +106,7 @@ only write to `logs`, and somebody adds a recording by hand, see below. The tabl
 | `foe_rank` | By hand: ranks of foes that the wiki does not have, worked out from how long their effects lasted, and why. A guess |
 | `foe_weapon` | By hand: how much stronger or weaker the weapon of a foe is than usual for its level and profession, in percent, worked out from the points of its hits, and why |
 | `foe_reach` | By hand: from how far foes attack that do so from less far than what they hold should reach, worked out from their attacks, and why |
+| `foe_equipment`, `weapon_code` | A view of what each recorded kind of foe holds and wears in hard mode: weapon, its damage, reach and armor, and where each of them comes from. The other hand is not known yet |
 | `weapon_drop`, `weapon_drop_rarity` | From players: the best and the worst damage, armor, energy and faster recharge that weapons, shields, focus items and staves drop with, for each requirement, and which requirements each rarity still drops with. The page is named in the table |
 | `npc_prey` | By hand: people of a map who do not fight, and whom foes attacked in a recording |
 | `ground_effect`, `ground_effect_does` | From the wiki: what the ground does to those on it, such as ice, water or gas. `note` tells where recordings show something else |
