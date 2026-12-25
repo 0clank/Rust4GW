@@ -385,12 +385,16 @@ fn minions_by_name(kinds: &BTreeMap<u32, Kind>) -> Vec<u32> {
     minions.map(|(model, _)| *model).collect()
 }
 
-/// Kinds that the game shows as foes, but that carry the name of a skill which another foe used, such as "Spirit of Recuperation".
+/// Kinds that the game shows as foes, but that carry the name of a skill, such as "Spirit of Recuperation".
 fn spirits_by_name(kinds: &BTreeMap<u32, Kind>) -> Vec<u32> {
     let spirits = kinds.iter().filter(|(_, kind)| {
         let name = kind.name.as_deref();
-        let skill = name.and_then(|name| name.strip_prefix("Spirit of "));
-        skill.is_some_and(|skill| was_used(kinds, skill))
+        let skill = match name.and_then(|name| name.strip_prefix("Spirit of ")) {
+            // https://wiki.guildwars.com/wiki/Lacerate
+            Some("Laceration") => Some("Lacerate"),
+            other => other,
+        };
+        skill.is_some_and(|skill| gw_data::skills::by_name(skill).next().is_some())
     });
     spirits.map(|(model, _)| *model).collect()
 }
