@@ -401,7 +401,7 @@ const HEALER: ModelId = ModelId(4258);
 const AM_FAH_OF_A_ROUND: usize = 11;
 
 /// Those of the three places turn hostile with the quest, so they are only there from then on.
-fn am_fah_with(gives_quest: bool) -> Scenario {
+fn am_fah_with(gives_quest: bool, has_shrine: bool) -> Scenario {
     let town = Map::outpost(NAHPUI_QUARTER, at(-21_900., 13_500.)).exit(
         at(-21_750., 14_500.),
         WAJJUN_BAZAAR,
@@ -438,8 +438,11 @@ fn am_fah_with(gives_quest: bool) -> Scenario {
     let bazaar = Map::explorable(WAJJUN_BAZAAR, at(9_100., -19_600.))
         .exit(at(9_100., -20_500.), NAHPUI_QUARTER, at(-21_900., 13_500.))
         .exit(at(17_133., -9_929.), THE_UNDERCITY, at(-16_100., -6_800.))
-        .shrine(at(15_479., -8_865.))
         .npc(tosai);
+    let bazaar = match has_shrine {
+        true => bazaar.shrine(at(15_479., -8_865.)),
+        false => bazaar,
+    };
     let undercity = Map::explorable(THE_UNDERCITY, at(-16_100., -6_800.)).exit(
         at(-16_580., -6_900.),
         WAJJUN_BAZAAR,
@@ -467,7 +470,7 @@ fn am_fah_with(gives_quest: bool) -> Scenario {
 }
 
 fn am_fah() -> Scenario {
-    am_fah_with(true)
+    am_fah_with(true, true)
 }
 
 #[test]
@@ -517,8 +520,12 @@ fn one_death_is_made_good_through_the_undercity() {
     let infos = run.messages(Level::Info);
     assert!(infos.iter().any(|info| info.starts_with("The player died")));
 
-    // The game only revives a party of which nobody lives
+    // The hero cannot resurrect anybody, so the player comes back at the shrine without him being dead
     let sim = am_fah().at(moment, |world| world.kill_player()).start();
+    assert_eq!(play_on(&bot(AM_FAH), &sim).result, Ok(()));
+
+    let sim = am_fah_with(true, false).at(moment, |world| world.kill_party());
+    let sim = sim.start();
     let error = play_on(&bot(AM_FAH), &sim).error();
     assert!(error.contains("was not revived"), "{error}");
     assert_eq!(map_of(&sim), NAHPUI_QUARTER);
@@ -550,7 +557,7 @@ fn am_fah_stops_at_once() {
 
 #[test]
 fn am_fah_fails_without_the_quest() {
-    let sim = am_fah_with(false).start();
+    let sim = am_fah_with(false, true).start();
     let error = play_on(&bot(AM_FAH), &sim).error();
     assert!(error.contains("did not give the quest"), "{error}");
     assert_eq!(map_of(&sim), NAHPUI_QUARTER);

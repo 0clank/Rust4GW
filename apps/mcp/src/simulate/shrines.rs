@@ -1,0 +1,144 @@
+//! Where a wiped party comes back.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use gw_core::{Position, Trapezoid, Walkable, range::exact};
+
+/// A shrine stands on ground that is at most this far from its middle: it was 87 to 106 for all on the maps that were recorded.
+const STANDS_WITHIN: f32 = 200.0;
+
+/// How close a party has to come to a shrine until it is active. Most shrines of a campaign are alike in that.
+// https://wiki.guildwars.com/wiki/Resurrection_Shrine
+pub fn wakes_within(campaign: Option<&str>) -> f32 {
+    match campaign {
+        Some("Prophecies") => exact::PARTY,
+        Some("Factions") => exact::SPIRIT,
+        // Nightfall and Eye of the North: earshot. All others: "near aggro range"
+        _ => exact::EARSHOT,
+    }
+}
+
+/// A shrine, and whether it is active as soon as the party is there.
+pub type Shrine = (Position, bool);
+
+/// The shrines of a map: those known that can be reached from `start`, and one at each entrance that has none around it.
+///
+/// "Most explorable areas include a shrine close enough to each entrance portal that it is activated as soon as the party enters",
+/// says the wiki. So where none is known, one is assumed right at the entrance, and that of `start` is active.
+// https://wiki.guildwars.com/wiki/Resurrection_Shrine
+pub fn of_map(
+    known: Vec<Position>,
+    entrances: &[Position],
+    start: Position,
+    ground: &Walkable,
+) -> Vec<Shrine> {
+    let reached = reached(ground, start);
+    let mut shrines = known;
+    shrines.retain(|at| {
+        let pieces = reached
+            .iter()
+            .filter_map(|piece| ground.trapezoids.get(*piece));
+        let mut far = pieces.map(|piece| distance(piece, *at));
+        far.any(|far| far <= STANDS_WITHIN)
+    });
+    let known = shrines.len();
+    for entrance in entrances {
+        let mut around = shrines[..known].iter();
+        if !around.any(|shrine| shrine.distance_to(*entrance) <= exact::PARTY) {
+            shrines.push(*entrance);
+        }
+    }
+    let far = |at: &Position| at.distance_to(start);
+    let first = shrines.iter().copied();
+    let first = first.min_by(|one, other| far(one).total_cmp(&far(other)));
+    let first = first.filter(|at| far(at) <= exact::PARTY);
+    let is_active = |at| Some(at) == first;
+    shrines.into_iter().map(|at| (at, is_active(at))).collect()
+}
+
+/// The pieces of ground that can be walked to from the one nearest to a point.
+fn reached(ground: &Walkable, from: Position) -> BTreeSet<usize> {
+    let mut beside: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for (one, other) in &ground.links {
+        beside.entry(*one).or_default().push(*other);
+        beside.entry(*other).or_default().push(*one);
+    }
+    let pieces = ground.trapezoids.iter().enumerate();
+    let far = pieces.map(|(number, piece)| (number, distance(piece, from)));
+    let first = far.min_by(|one, other| one.1.total_cmp(&other.1));
+    let mut next: Vec<_> = first.into_iter().map(|(number, _)| number).collect();
+    let mut reached = BTreeSet::new();
+    while let Some(piece) = next.pop() {
+        if reached.insert(piece) {
+            next.extend(beside.get(&piece).into_iter().flatten());
+        }
+    }
+    reached
+}
+
+/// From a point to a piece of ground, nearly: at the height of the point its left and right side are looked at. 0 if it is on it.
+fn distance(piece: &Trapezoid, at: Position) -> f32 {
+    let (top, bottom) = (piece.top, piece.bottom);
+    let y = at.y.clamp(bottom.y.min(top.y), top.y.max(bottom.y));
+    let part = if top.y == bottom.y {
+        0.0
+    } else {
+        (y - bottom.y) / (top.y - bottom.y)
+    };
+    let left = bottom.left + (top.left - bottom.left) * part;
+    let right = bottom.right + (top.right - bottom.right) * part;
+    let aside = (left - at.x).max(at.x - right).max(0.0);
+    aside.hypot(at.y - y)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gw_core::Edge;
+
+    fn at(x: f32, y: f32) -> Position {
+        Position::new(x, y)
+    }
+
+    /// A field from one x to another, 2,000 high.
+    fn field(left: f32, right: f32) -> Trapezoid {
+        let edge = |y| Edge { y, left, right };
+        Trapezoid {
+            plane: 0,
+            top: edge(1_000.0),
+            bottom: edge(-1_000.0),
+        }
+    }
+
+    /// Two fields that belong together, and an island.
+    fn ground() -> Walkable {
+        Walkable {
+            trapezoids: vec![
+                field(0.0, 10_000.0),
+                field(10_000.0, 30_000.0),
+                field(40_000.0, 50_000.0),
+            ],
+            links: vec![(0, 1)],
+            exits: None,
+            complete: true,
+        }
+    }
+
+    #[test]
+    fn only_shrines_that_can_be_reached_count_and_the_first_is_active() {
+        let near = at(3_000.0, 1_100.0);
+        let far = at(20_000.0, 0.0);
+        let known = vec![far, at(45_000.0, 0.0), at(5_000.0, 1_500.0), near];
+        let start = at(100.0, 0.0);
+        let shrines = of_map(known, &[start], start, &ground());
+        assert_eq!(shrines, [(far, false), (near, true)]);
+    }
+
+    #[test]
+    fn an_entrance_without_a_known_shrine_gets_one() {
+        let start = at(100.0, 0.0);
+        let (known, other) = (at(20_000.0, 0.0), at(29_000.0, 0.0));
+        let shrines = of_map(vec![known], &[start, other], start, &ground());
+        assert_eq!(shrines, [(known, false), (start, true), (other, false)]);
+    }
+}

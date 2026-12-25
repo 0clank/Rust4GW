@@ -417,6 +417,128 @@ fn a_wiped_party_comes_back_at_the_shrine() -> Result<()> {
     Ok(())
 }
 
+/// Far from the start, and active only for those who have been within 2,512 of it.
+const FAR_SHRINE: f32 = 6_000.0;
+
+fn with_two_shrines() -> Map {
+    let far = at(FAR_SHRINE, 0.0);
+    field()
+        .shrine(at(-500.0, 0.0))
+        .sleeping_shrine(far, 2_512.0)
+}
+
+/// Where the player is 11 s after the party died at this X. The player was at all these points before.
+fn back_after_a_wipe(map: Map, was_at: &[f32]) -> Result<Option<Position>> {
+    let sim = Scenario::new(map).start();
+    let session = play(&sim);
+    for x in was_at {
+        sim.world(|world| world.put_player(at(*x, 0.0)));
+        session.sleep(ms(200))?;
+    }
+    sim.world(|world| world.kill_party());
+    session.sleep(ms(11_000))?;
+    let player = session.player()?;
+    Ok((!player.is_dead()).then_some(player.position))
+}
+
+#[test]
+fn the_nearest_shrine_that_the_party_has_been_to_brings_it_back() -> Result<()> {
+    // 3,000 away from the far one is nearer to it, but it is not active yet
+    let back = back_after_a_wipe(with_two_shrines(), &[3_000.0])?;
+    assert_near(back.unwrap(), -500.0, 0.0);
+    let back = back_after_a_wipe(with_two_shrines(), &[3_600.0, 3_000.0])?;
+    assert_near(back.unwrap(), FAR_SHRINE, 0.0);
+    // Nearer to the first one again
+    let back = back_after_a_wipe(with_two_shrines(), &[3_600.0, 1_000.0])?;
+    assert_near(back.unwrap(), -500.0, 0.0);
+    Ok(())
+}
+
+#[test]
+fn without_an_active_shrine_the_party_is_defeated() -> Result<()> {
+    let map = field().sleeping_shrine(at(FAR_SHRINE, 0.0), 2_512.0);
+    let sim = Scenario::new(map).start();
+    let session = play(&sim);
+    sim.world(|world| world.kill_party());
+    session.sleep(ms(12_000))?;
+    assert!(session.party()?.defeated);
+    assert!(session.player()?.is_dead());
+    Ok(())
+}
+
+#[test]
+fn a_shrine_gives_the_dead_all_health_and_a_living_hero_keeps_its_own() -> Result<()> {
+    // The hero cannot resurrect anybody, so it goes to the shrine too
+    let sim = Scenario::new(field().shrine(at(3_000.0, 0.0)))
+        .hero(HeroId(25), Character::new())
+        .start();
+    let session = play(&sim);
+    let hero = session.party()?.heroes[0].agent.unwrap();
+    let player = session.player_id()?;
+    sim.world(|world| world.kill_player());
+    session.sleep(ms(9_500))?;
+    // It has had time to recover by itself
+    sim.world(|world| world.set_health(hero, 0.5));
+    session.sleep(ms(1_000))?;
+    let agents = session.agents()?;
+    let shown = |id| agents.iter().find(|agent| agent.id == id).unwrap();
+    assert_near(shown(hero).position, 3_000.0, 0.0);
+    assert_eq!(shown(player).health, 1.0);
+    assert!(shown(hero).health < 1.0);
+    Ok(())
+}
+
+#[test]
+fn no_shrine_as_long_as_a_living_hero_can_resurrect() -> Result<()> {
+    // Its skill is not ready for a long time
+    let slow = SimSkill::revive(791).activation(ms(60_000));
+    let sim = Scenario::new(field().shrine(at(3_000.0, 0.0)))
+        .hero(HeroId(25), Character::new().skill(slow))
+        .start();
+    let session = play(&sim);
+    sim.world(|world| world.kill_player());
+    session.sleep(ms(20_000))?;
+    assert!(session.player()?.is_dead());
+    assert!(!session.party()?.defeated);
+    Ok(())
+}
+
+#[test]
+fn in_hard_mode_shrines_stop_once_all_have_the_highest_death_penalty() -> Result<()> {
+    // 15% each time, so the fourth wipe makes it 60%
+    for (is_hard, comes_back) in [(true, false), (false, true)] {
+        let scenario = Scenario::new(field().shrine(at(3_000.0, 0.0)));
+        let sim = match is_hard {
+            true => scenario.hard_mode().start(),
+            false => scenario.start(),
+        };
+        let session = play(&sim);
+        for _ in 0..3 {
+            sim.world(|world| world.kill_party());
+            session.sleep(ms(11_000))?;
+            assert!(!session.player()?.is_dead());
+        }
+        sim.world(|world| world.kill_party());
+        session.sleep(ms(11_000))?;
+        assert_eq!(!session.player()?.is_dead(), comes_back);
+        assert_eq!(session.party()?.defeated, !comes_back);
+    }
+    Ok(())
+}
+
+#[test]
+fn nothing_hurts_the_party_right_after_a_shrine() -> Result<()> {
+    let foe = Foe::at(3_050.0, 0.0).damage(30);
+    let sim = Scenario::new(field().shrine(at(3_000.0, 0.0)).foe(foe)).start();
+    let session = play(&sim);
+    sim.world(|world| world.kill_party());
+    session.sleep(ms(14_500))?;
+    assert_eq!(session.player()?.health, 1.0);
+    session.sleep(ms(3_500))?;
+    assert!(session.player()?.health < 1.0);
+    Ok(())
+}
+
 #[test]
 fn resigning_defeats_a_living_party() -> Result<()> {
     let sim = Scenario::new(town()).map(field()).start();

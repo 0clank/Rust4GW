@@ -12,11 +12,13 @@ use crate::fight::{
     Which, While, Zone, ZoneFor,
 };
 use crate::ms;
-use crate::scenario::SimSkill;
+use crate::scenario::{Effect, SimSkill};
 use crate::sides::Side;
 use crate::skills;
 use crate::unit::{Doing, MinionState, Role, SpiritState, Swing, Unit};
 
+/// What a shrine gives those it brings back: https://wiki.guildwars.com/wiki/Untouchable
+const UNTOUCHABLE: gw_core::SkillId = gw_core::SkillId(1704);
 /// Between two attacks of a spirit, how long it aims, and how far what it shoots
 /// flies in a second.
 // Measured with 11,911 attacks in recordings of five maps. All five gave nearly the same: 2.0 s, 0.89 to 0.9 s, and
@@ -1220,6 +1222,31 @@ impl World {
             times: None,
             used: 0,
             stay: Stay::new(time).gives(Gives::Armor(armor)),
+        });
+    }
+
+    /// For a moment after a shrine, nothing can take health from it, and no condition or hex gets on it.
+    // https://wiki.guildwars.com/wiki/Untouchable
+    pub(super) fn make_untouchable(&mut self, index: usize) {
+        let time = ms(5_000);
+        let immune = [
+            Immune::Damage,
+            Immune::HealthLoss,
+            Immune::Conditions,
+            Immune::Hexes,
+        ];
+        let stay = immune
+            .into_iter()
+            .fold(Stay::new(time), |stay, to| stay.gives(Gives::Immune(to)));
+        let by = self.units[index].id();
+        self.units[index].staying.push(Staying {
+            skill: UNTOUCHABLE,
+            kind: SkillKind::Other,
+            by,
+            until: self.now + time,
+            times: None,
+            used: 0,
+            stay,
         });
     }
 
@@ -3576,6 +3603,15 @@ impl Unit {
 
     pub fn is_immune(&self, to: Immune) -> bool {
         self.all_given().any(|gives| gives == Gives::Immune(to))
+    }
+
+    /// Has a skill that brings the dead back, also if it cannot use it right now.
+    pub fn can_revive(&self) -> bool {
+        self.skills.iter().any(|slot| {
+            let mut deeds = slot.skill.deeds.iter();
+            slot.skill.effect == Effect::Revive
+                || deeds.any(|deed| matches!(deed.what, Does::Revive { .. }))
+        })
     }
 
     /// Something keeps it from using such skills.

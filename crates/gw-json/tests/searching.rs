@@ -117,7 +117,11 @@ fn after_a_wipe_it_goes_on_and_the_sixth_one_ends_the_run() {
         let map = area().shrine(at(1_000.0, 1_000.0)).foe(foe(7_800.0, 300.0));
         let mut scenario = scenario(map).hard_mode();
         for time in 1..=times {
-            scenario = scenario.at(ms(time * 13_000), |world| world.kill_party());
+            scenario = scenario.at(ms(time * 13_000), |world| {
+                // As if foes had been killed in between. In hard mode shrines do not work if everybody has -60%
+                world.set_morale(Member::Player, 0);
+                world.kill_party();
+            });
         }
         scenario.start()
     };

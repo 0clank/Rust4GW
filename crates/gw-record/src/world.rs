@@ -494,6 +494,27 @@ pub fn props(home: &Path, map: u32) -> Answer<Option<Vec<Vec<BlockSide>>>> {
     landscape::props(home, map)
 }
 
+/// Where the resurrection shrines of a map are. Empty if none are known, which does not mean that it has none.
+pub fn shrines(home: &Path, map: u32) -> Answer<Vec<[i32; 2]>> {
+    let Some(file) = landscape::file_of(map) else {
+        return Ok(Vec::new());
+    };
+    let sql = "SELECT x, y FROM shrine WHERE landscape = ? ORDER BY x, y";
+    db::all(&db::read(home)?, sql, [file], |row| {
+        Ok([row.get(0)?, row.get(1)?])
+    })
+    .said()
+}
+
+/// The campaign a map belongs to, by the wiki. `None` if that is not known.
+pub fn campaign(home: &Path, map: u32) -> Answer<Option<String>> {
+    let sql =
+        "SELECT campaign FROM map JOIN area USING (location) JOIN region ON region.id = region
+        WHERE map.id = ? ORDER BY area.id LIMIT 1";
+    let found = db::all(&db::read(home)?, sql, [map], |row| row.get(0)).said()?;
+    Ok(found.into_iter().next())
+}
+
 /// All maps with recorded ground.
 pub(crate) fn recorded_ground(home: &Path) -> Answer<Vec<(u32, Ground)>> {
     let db = db::read(home)?;

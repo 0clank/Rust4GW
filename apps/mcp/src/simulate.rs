@@ -14,6 +14,7 @@ mod minions;
 mod more_effects;
 mod pets;
 mod rare_effects;
+mod shrines;
 mod words;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -49,6 +50,8 @@ const BOT: &str = "bots/auto/auto_vanquish.json";
 const CALM: Duration = Duration::from_secs(8);
 /// So often it is looked how far the player has gone.
 const LOOK: Duration = Duration::from_millis(500);
+/// Nobody walks faster than this in a second, with room to spare.
+const FASTEST: f32 = 1_000.0;
 /// Of simulated time.
 const LONGEST: Duration = Duration::from_secs(4 * 3_600);
 const HEROES: usize = 3;
@@ -275,6 +278,8 @@ struct Run {
     minions_lost: f32,
     party_died: f32,
     foes_died: u32,
+    /// How often all were dead and came back at a shrine.
+    came_back: u32,
     left: u32,
     /// Foes that never came out, because nobody was near.
     hidden: u32,
@@ -331,6 +336,7 @@ impl Run {
                 }
                 Happened::Died(id) if party.contains(id) => run.party_died += 1.0,
                 Happened::Died(id) if foes.contains(id) => run.foes_died += 1,
+                Happened::BackAtShrine(_) => run.came_back += 1,
                 Happened::SkillUsed { by, skill, .. } => {
                     let is_party = is_of_party(*by);
                     *run.skills.entry((is_party, *skill)).or_default() += 1;
@@ -344,7 +350,11 @@ impl Run {
 
     fn add_way(&mut self, places: &[(Duration, Position)]) {
         for pair in places.windows(2) {
-            self.way += pair[0].1.distance_to(pair[1].1);
+            let step = pair[0].1.distance_to(pair[1].1);
+            // Nobody walks so far in that time: a shrine brought them there
+            if step <= FASTEST * LOOK.as_secs_f32() {
+                self.way += step;
+            }
             self.lasted = pair[1].0;
         }
     }
@@ -369,6 +379,7 @@ impl Run {
             minions_lost: runs.iter().map(|run| run.minions_lost).sum::<f32>() / count as f32,
             party_died: runs.iter().map(|run| run.party_died).sum::<f32>() / count as f32,
             foes_died: mean(|run| run.foes_died),
+            came_back: runs.iter().map(|run| run.came_back).sum(),
             lasted: runs.iter().map(|run| run.lasted).sum::<Duration>() / count,
             way: runs.iter().map(|run| run.way).sum::<f32>() / count as f32,
             left: mean(|run| run.left),
@@ -383,7 +394,7 @@ impl std::fmt::Display for Run {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             out,
-            "{} foes killed, {} left, {} never came out, {} fights in {} s, the party lost {:.0} health, its spirits {:.0}, its minions {:.0}, {} of the party died. It took {} min and a way of {:.0}",
+            "{} foes killed, {} left, {} never came out, {} fights in {} s, the party lost {:.0} health, its spirits {:.0}, its minions {:.0}, {} of the party died. They came back at a shrine {} times. It took {} min and a way of {:.0}",
             self.foes_died,
             self.left,
             self.hidden,
@@ -393,6 +404,7 @@ impl std::fmt::Display for Run {
             self.spirits_lost,
             self.minions_lost,
             self.party_died,
+            self.came_back,
             self.lasted.as_secs() / 60,
             self.way
         )
@@ -406,16 +418,21 @@ struct Place {
     ground: Ground,
     effects: Vec<GroundEffect>,
     foes: Vec<Foe>,
+    shrines: Vec<shrines::Shrine>,
+    /// How close the party has to come to a shrine before it is active.
+    shrines_wake: f32,
 }
 
 impl Place {
     fn build(&self) -> Map {
-        // Where the shrines of a map are is not known, but one is near the entrance
-        let map = Map::explorable(self.id, self.start)
-            .shrine(self.start)
-            .ground(self.ground.clone());
+        let map = Map::explorable(self.id, self.start).ground(self.ground.clone());
         let map = self.effects.iter().cloned().fold(map, Map::ground_effect);
-        self.foes.iter().cloned().fold(map, Map::foe)
+        let map = self.foes.iter().cloned().fold(map, Map::foe);
+        let shrines = self.shrines.iter();
+        shrines.fold(map, |map, (at, is_active)| match is_active {
+            true => map.shrine(*at),
+            false => map.sleeping_shrine(*at, self.shrines_wake),
+        })
     }
 }
 
@@ -541,6 +558,11 @@ impl<'a> Loader<'a> {
         };
         let arrive = connections::exits(id).next().map(|exit| exit.at);
         let start = arrive.ok_or_else(|| format!("no way into map {} is known", id.0))?;
+        let known = world::shrines(self.home, id.0)?.into_iter();
+        let known = known.map(|[x, y]| Position::new(x as f32, y as f32));
+        let exits: Vec<_> = connections::exits(id).map(|exit| exit.at).collect();
+        let shrines = shrines::of_map(known.collect(), &exits, start, &walkable);
+        let campaign = world::campaign(self.home, id.0)?;
         let mut ground = Ground::real(walkable);
         if let Some(it) = world::heights(self.home, id.0)? {
             ground = ground.terrain(Terrain {
@@ -593,6 +615,8 @@ impl<'a> Loader<'a> {
             ground,
             effects: self.ground_effects(id)?,
             foes,
+            shrines,
+            shrines_wake: shrines::wakes_within(campaign.as_deref()),
         })
     }
 
