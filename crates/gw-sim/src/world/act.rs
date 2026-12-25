@@ -11,6 +11,7 @@ use super::{Happened, TALK_RANGE, THINK, TICK, World};
 use crate::fight::{Aim, SkillKind};
 use crate::ms;
 use crate::scenario::{Effect, SimSkill};
+use crate::sides::Side;
 use crate::unit::{ATTACK_TIME, Cast, Doing, Role, Unit, Way};
 
 /// From no health to the dead bit.
@@ -89,7 +90,7 @@ impl World {
     /// In a fight spirits are of another type than [`Agent::TYPES_SPIRIT`], also those that do not attack: the bot of the recordings
     /// did not take them for spirits, and used Summon Spirits all the time. GWA2_ID.au3: ID_TYPEMAP_AGGROED_MINION
     fn show_fight(&mut self) {
-        let is_fight = self.units.iter().any(Unit::is_awake_foe);
+        let is_fight = self.units.iter().any(Unit::fights_party);
         let shown = match is_fight {
             true => Agent::TYPE_IDLE_MINION | Agent::TYPE_ATTACK_STANCE,
             false => Agent::TYPES_SPIRIT[0],
@@ -99,52 +100,59 @@ impl World {
         }
     }
 
+    /// Foes notice those they fight, whether that is the party or other foes. In recordings foes of different camps began to fight at
+    /// the same distance at which they notice the party, also with nobody of the party within 4,000.
     fn wake_foes(&mut self) {
-        let party_at: Vec<Position> = self
-            .units
-            .iter()
-            .filter(|unit| {
-                unit.is_up() && (unit.is_party() || unit.minion.is_some() && !unit.is_hostile())
-            })
-            .map(|unit| unit.agent.position)
-            .collect();
         for index in 0..self.units.len() {
             let unit = &self.units[index];
-            if let Role::Foe { kind, awake: false } = &unit.role
-                && unit.is_up()
-                && party_at
-                    .iter()
-                    .any(|at| at.distance_to(unit.agent.position) <= kind.notices)
-            {
-                self.wake(index);
+            let Role::Foe { kind, .. } = &unit.role else {
+                continue;
+            };
+            if !unit.is_up() || kind.is_passive {
+                continue;
+            }
+            let is_near = |other: &Unit| {
+                other.is_noticed()
+                    && unit.is_against(other)
+                    && !unit.has_noticed(other)
+                    && other.distance_to(unit) <= kind.notices
+            };
+            let others = 0..self.units.len();
+            let near: Vec<_> = others.filter(|&it| is_near(&self.units[it])).collect();
+            for other in near {
+                self.wake(index, other);
             }
         }
     }
 
-    /// Wakes a foe and its group, and the groups close to them. Those bring no others.
+    /// A foe and its group begin to fight somebody, and so do the groups close to them. Those bring no others.
     // https://guildwars.fandom.com/wiki/Aggro has no distance for that. In seven recordings 52 of 67 other groups less than 1,000
     // from the first one fought within 6 s, and 16 of 43 between 1,000 and 1,400
-    pub(super) fn wake(&mut self, index: usize) {
-        if self.units[index].is_awake_foe() {
+    pub(super) fn wake(&mut self, index: usize, by: usize) {
+        let (unit, by) = (&self.units[index], &self.units[by]);
+        if !unit.is_foe() || !unit.is_against(by) || unit.has_noticed(by) {
             return;
         }
+        let side = by.side;
         let mut woken = vec![index];
-        self.wake_mates(&mut woken);
+        self.wake_mates(&mut woken, side);
         let brings = woken.iter().map(|index| &self.units[*index]);
         let brings: Vec<_> = brings.filter(|unit| unit.fighter.is_some()).collect();
         let is_close = |unit: &Unit| {
             matches!(unit.role, Role::Foe { awake: false, .. })
                 && unit.is_up()
+                && unit.side.is_against(side)
+                && !unit.is_passive()
                 && brings.iter().any(|it| it.distance_to(unit) <= ALERTS)
         };
         let units = self.units.iter().enumerate();
         let close = units.filter(|(_, unit)| is_close(unit));
         let mut close: Vec<usize> = close.map(|(index, _)| index).collect();
-        self.wake_mates(&mut close);
+        self.wake_mates(&mut close, side);
     }
 
-    /// Wakes these foes, and adds the others of their groups.
-    fn wake_mates(&mut self, woken: &mut Vec<usize>) {
+    /// Wakes these foes against somebody, and adds the others of their groups.
+    fn wake_mates(&mut self, woken: &mut Vec<usize>, side: Side) {
         let group = |unit: &Unit| match &unit.role {
             Role::Foe { kind, .. } => kind.group,
             _ => None,
@@ -152,12 +160,16 @@ impl World {
         let groups: Vec<_> = woken.iter().map(|it| group(&self.units[*it])).collect();
         for (index, unit) in self.units.iter_mut().enumerate() {
             let own = group(unit);
-            let is_mate = own.is_some() && groups.contains(&own);
-            if let Role::Foe { awake, .. } = &mut unit.role
-                && (woken.contains(&index) || is_mate && !*awake)
-            {
-                *awake = true;
-                unit.agent.animation += 1;
+            let is_mate = own.is_some()
+                && groups.contains(&own)
+                && unit.side.is_against(side)
+                && !unit.is_passive();
+            if (woken.contains(&index) || is_mate) && unit.notice(side) {
+                if let Role::Foe { awake, .. } = &mut unit.role
+                    && !std::mem::replace(awake, true)
+                {
+                    unit.agent.animation += 1;
+                }
                 if !woken.contains(&index) {
                     woken.push(index);
                 }
@@ -175,13 +187,13 @@ impl World {
         };
         let master = self.find(state.master).filter(|it| self.units[*it].is_up());
         // In the game it turns against everybody. That of a foe already fights the party, and here it leaves the other foes alone
-        if master.is_none() && !state.is_of_foe && !state.is_pet {
+        let (side, is_of_foe) = (unit.side, unit.is_hostile());
+        if master.is_none() && !is_of_foe && !state.is_pet {
             self.fell(index);
             return;
         }
-        let is_of_foe = state.is_of_foe;
         let is_against = |other: &Unit| match is_of_foe {
-            true => other.can_be_hurt() && !other.is_hostile(),
+            true => other.can_be_hurt() && side.is_against(other.side),
             false => other.is_foe() && other.is_up() || other.is_minion_of_foe(),
         };
         let is_close = |foe: &Unit, far: f32| is_against(foe) && foe.distance_to(unit) <= far;
@@ -247,41 +259,38 @@ impl World {
     }
 
     fn foe_decision(&mut self, index: usize) {
-        let nearest = self.nearest_to(index, |unit| unit.is_party() && unit.is_up());
-        if self.units[index].fighter.is_some() && self.units[index].is_awake_foe() {
-            let is_near = nearest.is_some_and(|(distance, ..)| distance <= GIVE_UP_RANGE);
-            let doing = if is_near {
-                self.foe_by_rules(index)
-            } else {
-                Doing::Nothing
-            };
-            let unit = &mut self.units[index];
-            unit.doing = doing;
-            if let Role::Foe { awake, .. } = &mut unit.role {
-                *awake = is_near;
-            }
+        self.give_up(index);
+        if !self.units[index].is_awake_foe() {
+            self.units[index].doing = Doing::Nothing;
             return;
         }
-        let unit = &mut self.units[index];
-        let health = unit.health_part();
-        let Role::Foe { kind, awake } = &mut unit.role else {
+        if self.units[index].fighter.is_some() {
+            self.units[index].doing = self.foe_by_rules(index);
             return;
-        };
-        let at = unit.agent.position;
-        unit.doing = match nearest {
-            Some((distance, id, from)) if distance <= GIVE_UP_RANGE => {
-                if health < kind.flees_below {
-                    let angle = (at.y - from.y).atan2(at.x - from.x);
-                    Doing::Walk(at.towards(angle, 500.0))
-                } else {
-                    Doing::Attack(id)
-                }
+        }
+        let own = &self.units[index];
+        let nearest = self.nearest_to(index, |unit| is_followed(unit) && own.fights(unit));
+        let at = own.agent.position;
+        let flees =
+            matches!(&own.role, Role::Foe { kind, .. } if own.health_part() < kind.flees_below);
+        self.units[index].doing = match nearest {
+            Some((_, _, from)) if flees => {
+                let angle = (at.y - from.y).atan2(at.x - from.x);
+                Doing::Walk(at.towards(angle, 500.0))
             }
-            _ => {
-                *awake = false;
-                Doing::Nothing
-            }
+            Some((_, id, _)) => Doing::Attack(id),
+            None => Doing::Nothing,
         };
+    }
+
+    /// A foe forgets those camps of which nobody is near any more.
+    fn give_up(&mut self, index: usize) {
+        let own = &self.units[index];
+        let near = self.units.iter().filter(|unit| {
+            is_followed(unit) && own.fights(unit) && own.distance_to(unit) <= GIVE_UP_RANGE
+        });
+        let left = near.fold(0, |all, unit| unit.side.and(all));
+        self.units[index].fights_only(left);
     }
 
     fn hero_decision(&mut self, index: usize, flag: Option<Position>) -> Doing {
@@ -707,6 +716,9 @@ impl World {
         let Some(target) = target.filter(|&target| self.works(index, &used, target)) else {
             return;
         };
+        if used.aim == Aim::Foe {
+            self.wake(target, index);
+        }
         if used.flies && self.is_hidden(index, target) {
             return;
         }
@@ -991,6 +1003,7 @@ impl World {
 
     fn hurt(&mut self, index: usize, by: usize, points: u32) {
         let now = self.now;
+        let attacker = by;
         let by = self.units[by].id();
         let unit = &mut self.units[index];
         if let Some(fights) = &mut self.fights {
@@ -1009,7 +1022,7 @@ impl World {
         if unit.health <= 0.0 {
             self.fell(index);
         }
-        self.wake(index);
+        self.wake(index, attacker);
     }
 
     /// Its health is 0. The dead bit comes a moment later.
@@ -1082,6 +1095,11 @@ impl World {
             self.target = None;
         }
     }
+}
+
+/// Foes give up without one of these. Minions alone do not keep them.
+fn is_followed(unit: &Unit) -> bool {
+    unit.is_up() && (unit.is_party() || unit.is_foe())
 }
 
 struct AtWall;

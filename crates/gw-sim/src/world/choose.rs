@@ -102,14 +102,12 @@ impl World {
     /// Chooses among those in range, as foes did in recordings.
     pub(super) fn whom_foes_attack(&mut self, index: usize, reach: f32) -> Option<usize> {
         let own = &self.units[index];
-        let is_target = |unit: &Unit| {
-            !unit.is_hostile()
-                && (unit.is_party() || unit.spirit.is_some() || unit.minion.is_some())
-                && unit.is_up()
-                && unit.distance_to(own) <= reach
-        };
+        let is_target =
+            |unit: &Unit| own.fights(unit) && unit.can_be_hurt() && unit.distance_to(own) <= reach;
         let others = self.units.iter().enumerate();
-        let others = others.filter(|(other, unit)| *other != index && unit.is_awake_foe());
+        let others = others.filter(|(other, unit)| {
+            *other != index && unit.is_awake_foe() && !unit.is_against(own)
+        });
         let taken: Vec<_> = others.filter_map(|(_, unit)| unit.aim).collect();
         let worth = |(index, unit): (usize, &Unit)| {
             let mut worth = WORTH_OF_DISTANCE * unit.distance_to(own)
@@ -158,7 +156,7 @@ impl World {
             } else {
                 unit.spirit.is_some()
             };
-            same && unit.is_up() && unit.is_hostile() == own.is_hostile() && unit.id() != own.id()
+            same && unit.is_up() && !unit.is_against(own) && unit.id() != own.id()
         };
         let mates = self.units.iter().filter(|unit| is_mate(unit));
         let taken: Vec<_> = mates.filter_map(|unit| unit.aim).collect();
@@ -311,7 +309,7 @@ impl World {
         let own = &self.units[index];
         let me = own.id();
         let is_ally = |unit: &Unit| {
-            unit.is_hostile() == own.is_hostile()
+            !unit.is_against(own)
                 && unit.spirit.is_none()
                 && (unit.is_party() || unit.is_foe())
                 && unit.distance_to(own) <= range::SPIRIT
@@ -340,7 +338,7 @@ impl World {
         // with Mend Body and Soul, which removes conditions, and 29 of 98 times with Remove Hex
         let with_one = |wanted: fn(&Staying) -> bool| {
             self.units.iter().position(|unit| {
-                let is_minion = unit.minion.is_some() && unit.is_hostile() == own.is_hostile();
+                let is_minion = unit.minion.is_some() && !unit.is_against(own);
                 let is_near = is_ally(unit) || is_minion && unit.distance_to(own) <= range::SPIRIT;
                 let can_be_own = skill.aim != Aim::OtherAlly || unit.id() != me;
                 unit.is_up() && is_near && can_be_own && unit.staying.iter().any(wanted)
@@ -370,9 +368,10 @@ impl World {
             return None;
         }
         if skill.aim.is_ally() {
-            let has_spirit = self.units.iter().any(|unit| {
-                unit.spirit.is_some() && unit.is_up() && unit.is_hostile() == own.is_hostile()
-            });
+            let has_spirit = self
+                .units
+                .iter()
+                .any(|unit| unit.spirit.is_some() && unit.is_up() && !unit.is_against(own));
             if does(|does| matches!(does, Does::Heal(_))) {
                 let needs_spirit = skill.deeds.iter().any(|deed| deed.to == To::NearestSpirit);
                 let hurt = hurt(false).filter(|_| has_spirit || !needs_spirit);
@@ -582,9 +581,7 @@ impl World {
         let foe_near = |to: &Unit, far: f32| {
             let mut units = self.units.iter();
             units.any(|unit| {
-                unit.can_be_hurt()
-                    && unit.is_hostile() != own.is_hostile()
-                    && unit.distance_to(to) <= far
+                unit.can_be_hurt() && unit.is_against(own) && unit.distance_to(to) <= far
             })
         };
         skill.deeds.iter().any(|deed| match (deed.to, &deed.what) {
@@ -605,10 +602,7 @@ impl World {
                 !minion.is_some_and(|it| is_near(it) && foe_near(it, far))
             }
             (To::NearestFoeSpirit, _) => !self.units.iter().any(|unit| {
-                unit.spirit.is_some()
-                    && unit.is_up()
-                    && unit.is_hostile() != own.is_hostile()
-                    && is_near(unit)
+                unit.spirit.is_some() && unit.is_up() && unit.is_against(own) && is_near(unit)
             }),
             _ => false,
         })
@@ -647,8 +641,8 @@ impl World {
         let removes = skill.deeds.iter().any(removes);
         if own.is_foe() && skill.kind == SkillKind::Hex {
             let has_none = |unit: &Unit| {
-                (unit.is_party() || unit.minion.is_some())
-                    && !unit.is_hostile()
+                (unit.is_party() || unit.is_foe() || unit.minion.is_some())
+                    && own.fights(unit)
                     && unit.is_up()
                     && unit.distance_to(own) <= skill.range
                     && !unit.has_from(skill.data.id, None)
@@ -710,7 +704,7 @@ impl World {
             };
             let kind = unit.skills.get(cast.slot).map(|slot| slot.skill.kind);
             (takes_any || aim == Some(unit.id()))
-                && unit.is_hostile() != own.is_hostile()
+                && unit.is_against(own)
                 && unit.distance_to(own) <= skill.range + range::ADJACENT
                 && kind.is_some_and(|kind| kind.is_spell() || !only_spells)
         })

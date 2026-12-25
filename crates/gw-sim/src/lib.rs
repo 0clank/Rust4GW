@@ -43,7 +43,7 @@
 //!   Moving or cancelling ends a skill that is being used; the energy is gone. Skills do damage, heal or revive.
 //!   They can hit all foes around, leave a hex or an effect, and bring the player to the target.
 //! - **Foes** notice the party within their range, or when hit, and wake their group. They attack whoever is nearest, and give
-//!   up when everyone is far away. They can heal themselves and run away.
+//!   up when everyone is far away. They can heal themselves and run away. Foes of different camps can fight each other too.
 //! - **Heroes** follow, attack the called target, then that of the player, then the nearest foe that is awake. They heal and
 //!   revive if they have a skill for it. Flagged heroes stay at their flag, even when the player is dead.
 //! - **Dying:** health is 0 a moment before the dead bit is set. Dead foes lie there for a while, then they are gone.
@@ -97,6 +97,7 @@ pub mod fight;
 mod generated;
 mod ground;
 mod scenario;
+mod sides;
 mod sim;
 pub mod skills;
 mod stuff;
