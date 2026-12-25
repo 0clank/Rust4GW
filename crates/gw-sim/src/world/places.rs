@@ -1,0 +1,238 @@
+//! What the ground of a map does to those who are on it, such as ice, water or gas:
+//! https://wiki.guildwars.com/wiki/Environment_effect
+
+use std::time::Duration;
+
+use gw_core::{Position, SkillId};
+
+use super::fight::By;
+use super::{THINK, World};
+use crate::fight::{SkillKind, Stay};
+use crate::ground::{Ground, Lake};
+use crate::unit::Unit;
+
+/// A condition that somebody has from the ground is given again when it has lasted for this long, and not all the time.
+const CONDITION_AGAIN: Duration = Duration::from_secs(1);
+
+/// Something that the ground of a map does in some places.
+#[derive(Clone, Debug)]
+pub struct GroundEffect {
+    skill: SkillId,
+    stays: Vec<Stay>,
+    /// It ends when one leaves the place.
+    ends_outside: bool,
+    every: Option<Duration>,
+    only_standing: bool,
+    is_deadly: bool,
+    is_for: GroundFor,
+    spots: Vec<Spot>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GroundFor {
+    /// But no spirits.
+    All,
+    Party,
+    PartyAndPets,
+    NoMinions,
+}
+
+#[derive(Clone, Debug)]
+enum Spot {
+    Circle {
+        at: Position,
+        radius: f32,
+    },
+    Heights {
+        from: Option<Position>,
+        low: f32,
+        high: f32,
+        /// Once the ground of the map is known.
+        lake: Option<Lake>,
+    },
+}
+
+impl GroundEffect {
+    /// `skill` is the effect as the game numbers it.
+    pub fn new(skill: SkillId, is_for: GroundFor) -> Self {
+        Self {
+            skill,
+            stays: Vec::new(),
+            ends_outside: false,
+            every: None,
+            only_standing: false,
+            is_deadly: false,
+            is_for,
+            spots: Vec::new(),
+        }
+    }
+
+    /// Whoever is there has this on, for its time after it was given last.
+    pub fn leaves(mut self, stay: Stay) -> Self {
+        self.stays.push(stay);
+        self
+    }
+
+    /// What it leaves ends on the way out, whatever its time is.
+    pub fn ends_outside(mut self) -> Self {
+        self.ends_outside = true;
+        self
+    }
+
+    /// It comes only each time that so much time has passed.
+    pub fn every(mut self, time: Duration) -> Self {
+        self.every = Some(time);
+        self
+    }
+
+    /// Whoever moves at that moment does not get it.
+    pub fn only_standing(mut self) -> Self {
+        self.only_standing = true;
+        self
+    }
+
+    /// Whoever still has it on when it comes again dies.
+    pub fn deadly(mut self) -> Self {
+        self.is_deadly = true;
+        self
+    }
+
+    pub fn circle(mut self, at: Position, radius: f32) -> Self {
+        self.spots.push(Spot::Circle { at, radius });
+        self
+    }
+
+    /// All terrain between these heights, see [`Ground::terrain`], and only what can be reached from a point without leaving
+    /// them, if there is one.
+    pub fn heights(mut self, from: Option<Position>, low: f32, high: f32) -> Self {
+        self.spots.push(Spot::Heights {
+            from,
+            low,
+            high,
+            lake: None,
+        });
+        self
+    }
+
+    pub(crate) fn find_lakes(&mut self, ground: Option<&Ground>) {
+        for spot in &mut self.spots {
+            if let Spot::Heights {
+                from,
+                low,
+                high,
+                lake,
+            } = spot
+            {
+                *lake = ground.and_then(|it| it.lake(*from, *low, *high));
+            }
+        }
+    }
+
+    fn is_at(&self, ground: Option<&Ground>, unit: &Unit) -> bool {
+        let (position, plane) = (unit.agent.position, unit.agent.plane);
+        self.spots.iter().any(|spot| match spot {
+            Spot::Circle { at, radius } => position.distance_to(*at) <= *radius,
+            Spot::Heights { lake, .. } => ground
+                .zip(lake.as_ref())
+                .is_some_and(|(ground, lake)| ground.is_in(lake, position, plane)),
+        })
+    }
+
+    fn is_meant(&self, unit: &Unit) -> bool {
+        let minion = unit.minion.as_ref();
+        unit.can_be_hurt()
+            && unit.spirit.is_none()
+            && match self.is_for {
+                GroundFor::All => true,
+                GroundFor::Party => unit.is_party(),
+                GroundFor::PartyAndPets => {
+                    unit.is_party() || !unit.is_hostile() && minion.is_some_and(|it| it.is_pet)
+                }
+                GroundFor::NoMinions => minion.is_none_or(|it| it.is_pet),
+            }
+    }
+}
+
+impl World {
+    /// Gives the effects of the ground to those who are there, and takes them from those who have left.
+    pub(super) fn tend_ground(&mut self) {
+        if !self.now.as_millis().is_multiple_of(THINK.as_millis()) {
+            return;
+        }
+        let Some(map) = self.here().filter(|map| !map.ground_effects.is_empty()) else {
+            return;
+        };
+        let since = self.now.saturating_sub(self.arrived_at).as_millis();
+        let mut given = Vec::new();
+        let mut left = Vec::new();
+        for (place, effect) in map.ground_effects.iter().enumerate() {
+            let is_time = effect
+                .every
+                .is_none_or(|every| since.is_multiple_of(every.as_millis().max(1)));
+            for (index, unit) in self.units.iter().enumerate() {
+                if !effect.is_meant(unit) {
+                    continue;
+                }
+                let is_there = effect.is_at(map.ground.as_ref(), unit);
+                if is_there && is_time && !(effect.only_standing && unit.is_moving()) {
+                    given.push((index, place));
+                } else if !is_there && effect.ends_outside {
+                    left.push((index, effect.skill));
+                }
+            }
+        }
+        for (index, skill) in left {
+            self.end_ground_effect(index, skill);
+        }
+        for (index, place) in given {
+            let effect = self.here().and_then(|map| map.ground_effects.get(place));
+            if let Some(effect) = effect.cloned() {
+                self.give_ground_effect(index, &effect);
+            }
+        }
+    }
+
+    fn give_ground_effect(&mut self, index: usize, effect: &GroundEffect) {
+        let now = self.now;
+        let skill = effect.skill;
+        let is_ours = |unit: &Unit| unit.staying.iter().any(|it| it.skill == skill);
+        if effect.is_deadly && is_ours(&self.units[index]) {
+            self.fell(index);
+            return;
+        }
+        let by = By {
+            index,
+            // Nobody can remove it
+            cause: (skill, SkillKind::Other),
+            holder: None,
+        };
+        for stay in &effect.stays {
+            if stay.condition.is_none() {
+                self.leave_in_zone(by, index, stay);
+                if self.units[index].is_party() {
+                    self.affect(index, skill, stay.lasts);
+                }
+                continue;
+            }
+            let has_it = self.units[index].staying.iter().any(|it| {
+                it.stay.condition == stay.condition && it.until + CONDITION_AGAIN > now + stay.lasts
+            });
+            if !has_it {
+                self.leave_on(by, index, stay);
+            }
+        }
+    }
+
+    /// Conditions stay.
+    fn end_ground_effect(&mut self, index: usize, skill: SkillId) {
+        let unit = &mut self.units[index];
+        let before = unit.staying.len();
+        let is_it = |it: &crate::fight::Staying| {
+            it.skill == skill && it.kind == SkillKind::Other && it.stay.condition.is_none()
+        };
+        unit.staying.retain(|it| !is_it(it));
+        if unit.staying.len() < before {
+            unit.effects.retain(|it| it.skill != skill);
+        }
+    }
+}

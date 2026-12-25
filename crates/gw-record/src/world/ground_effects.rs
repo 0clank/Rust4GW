@@ -118,7 +118,7 @@ mod tests {
             (493, Some(5.0), Some(2.0))
         );
         assert!(ice.only_standing);
-        assert_eq!(ice.does[0].what, "slower_move");
+        assert_eq!(ice.does[0].what, "moves_at");
         let [
             GroundPlace::Heights {
                 from: Some(_),

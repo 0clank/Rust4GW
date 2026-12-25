@@ -57,6 +57,7 @@
 //! - **Teams and builds:** in outposts, unlocked heroes can be added up to the party limit of the map, and builds changed.
 //!   Ranks cost attribute points, and a new second profession clears the attributes of the old one. Heroes do not use skills
 //!   by themselves that are switched off. A skill that nobody had at the start does nothing.
+//! - **Ground:** ice, water, gas and the like do something to those who are on it, see [`Map::ground_effect`].
 //! - **Cinematics** stop everyone on the map until they end or are skipped. They cannot be skipped at once.
 //! - **Items** lie on the ground, or in the slots of bags. Picking one up walks to it, and works only if it belongs to nobody
 //!   else and there is room. Stacks go together. Using an item takes one piece away, and can give effects and morale.
@@ -109,7 +110,7 @@ pub use ground::{Ground, Terrain};
 pub use scenario::{Character, Effect, Foe, FormFor, Map, Npc, Scenario, SimSkill};
 pub use sim::Sim;
 pub use stuff::Stuff;
-pub use world::{Entry, Happened, TICK, Value, Who, World};
+pub use world::{Entry, GroundEffect, GroundFor, Happened, TICK, Value, Who, World};
 
 use std::time::Duration;
 

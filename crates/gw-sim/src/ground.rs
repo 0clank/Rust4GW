@@ -4,8 +4,10 @@ use std::collections::BTreeSet;
 
 use gw_core::{Edge, Position, Trapezoid, Walkable};
 
+pub(crate) use lake::Lake;
 pub(crate) use way::Place;
 
+mod lake;
 mod way;
 
 /// How far beside a trapezoid still counts as on it, for rounding.

@@ -15,7 +15,7 @@ use crate::fight::{Aim, Deed, Does, Fighter, SkillKind};
 use crate::sides::Side;
 use crate::unit::WALKING_SPEED;
 use crate::world::world_map::{Deeds, plain};
-use crate::world::{Plan, World};
+use crate::world::{GroundEffect, Plan, World};
 use crate::{Ground, Sim, Stuff, ms, skills};
 
 /// Something an answer to an NPC changes.
@@ -279,6 +279,7 @@ pub struct Map {
     pub(crate) obstacles: Vec<Obstacle>,
     pub(crate) shrine: Option<Position>,
     pub(crate) ground: Option<Ground>,
+    pub(crate) ground_effects: Vec<GroundEffect>,
     pub(crate) party_limit: u32,
     pub(crate) challenge: Option<MapId>,
     pub(crate) area: AreaInfo,
@@ -332,6 +333,7 @@ impl Map {
             obstacles: Vec::new(),
             shrine: None,
             ground: None,
+            ground_effects: Vec::new(),
             party_limit: 8,
             challenge: None,
             area: plain(instance),
@@ -444,7 +446,21 @@ impl Map {
     /// The walls and planes. Without it, all is open ground.
     pub fn ground(mut self, ground: Ground) -> Self {
         self.ground = Some(ground);
+        self.find_lakes();
         self
+    }
+
+    /// Something that the ground does in some places, such as ice that makes slower.
+    pub fn ground_effect(mut self, effect: GroundEffect) -> Self {
+        self.ground_effects.push(effect);
+        self.find_lakes();
+        self
+    }
+
+    pub(crate) fn find_lakes(&mut self) {
+        for effect in &mut self.ground_effects {
+            effect.find_lakes(self.ground.as_ref());
+        }
     }
 
     /// How many can be in a party, with the player. 8 if not set.

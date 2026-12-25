@@ -7,6 +7,7 @@ mod fight;
 mod forms;
 mod hidden;
 mod items;
+mod places;
 mod ranks;
 mod read;
 mod talk;
@@ -28,6 +29,7 @@ use crate::scenario::{Character, Foe, Map, Obstacle, Scenario, SimChest, SimSkil
 use crate::unit::{Role, Unit};
 use crate::{Ground, Stuff, ms};
 use act::follow_distance;
+pub use places::{GroundEffect, GroundFor};
 
 /// Time passes in steps of this length.
 pub const TICK: Duration = ms(10);
@@ -588,6 +590,7 @@ impl World {
     pub fn change_ground(&mut self, ground: Ground) {
         if let Some(map) = self.maps.get_mut(self.place) {
             map.ground = Some(ground);
+            map.find_lakes();
         }
         self.ground_changes += 1;
         self.find_footing();
@@ -800,6 +803,7 @@ impl World {
             }
             self.fight_on();
             self.tend_laid();
+            self.tend_ground();
             self.end_staying();
         }
         self.bury();
