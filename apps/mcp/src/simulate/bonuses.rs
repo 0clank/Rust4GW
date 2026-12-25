@@ -17,8 +17,6 @@ const LEADERSHIP: &str = "Leadership";
 const MYSTICISM: &str = "Mysticism";
 const SOUL_REAPING: &str = "Soul Reaping";
 const STRENGTH: &str = "Strength";
-/// Percent for wands and staves, for which the wiki has no number: 107 of 5,074 hits on Panjiang Peninsula.
-const CRITICALS: u32 = 2;
 
 /// Only the own profession can have it.
 pub fn primary_of(profession: Profession) -> &'static str {
@@ -51,35 +49,7 @@ pub fn is_primary(attribute: &str) -> bool {
         .any(|it| primary_of(it) == attribute)
 }
 
-/// Of the weapon that foes of this profession are given.
-pub fn mastery_of(profession: Profession) -> Option<&'static str> {
-    Some(match profession {
-        Profession::Warrior => "Swordsmanship",
-        Profession::Ranger => "Marksmanship",
-        Profession::Assassin => "Dagger Mastery",
-        Profession::Paragon => "Spear Mastery",
-        Profession::Dervish => "Scythe Mastery",
-        _ => return None,
-    })
-}
-
-/// 5 for each rank up to a limit, and 2 for each above. The limit is half of the level and 2, so 12 at level 20.
-/// https://wiki.guildwars.com/wiki/Damage_calculation
-pub fn strike_level(level: u32, mastery: u32) -> u32 {
-    let limit = level / 2 + 2;
-    5 * mastery.min(limit) + 2 * mastery.saturating_sub(limit)
-}
-
-/// How many percent of the attacks are critical. With a weapon of a fighter it is about the rank in its mastery against somebody
-/// of level 20 or more, and Critical Strikes has a chance of its own: https://wiki.guildwars.com/wiki/Critical_hit
-fn criticals(mastery: Option<u32>, critical_strikes: u32) -> u32 {
-    let of_weapon = mastery.unwrap_or(CRITICALS).min(100);
-    let own = critical_strikes.min(100);
-    100 - (100 - of_weapon) * (100 - own) / 100
-}
-
-/// `mastery` is the rank with the weapon it fights with, or nothing for wands and staves.
-pub fn of_fighter(fighter: Fighter, mastery: Option<u32>, rank: impl Fn(&str) -> u32) -> Fighter {
+pub fn of_fighter(fighter: Fighter, rank: impl Fn(&str) -> u32) -> Fighter {
     let critical = rank(CRITICAL_STRIKES);
     // https://wiki.guildwars.com/wiki/Critical_Strikes
     let critical_energy = match critical {
@@ -91,7 +61,7 @@ pub fn of_fighter(fighter: Fighter, mastery: Option<u32>, rank: impl Fn(&str) ->
     };
     fighter
         .pierces(rank(STRENGTH))
-        .criticals(criticals(mastery, critical), critical_energy)
+        .criticals(critical, critical_energy)
         .energy_of_dead(rank(SOUL_REAPING))
         .more_armor(MoreArmor {
             when: While::Enchanted(1),
@@ -174,21 +144,5 @@ mod tests {
         assert!(orison.contains("recharges_in: Some(1.0)"), "{orison}");
         let surge = skill(39, FAST_CASTING);
         assert!(surge.contains("recharges_in: Some(0.7"), "{surge}");
-    }
-
-    /// The example of the wiki: 64 with 14 Hammer Mastery.
-    #[test]
-    fn ranks_above_12_make_attacks_less_stronger() {
-        assert_eq!(strike_level(20, 14), 64);
-        assert_eq!(strike_level(20, 12), 60);
-        // 14 ranks count fully at level 24: 5 x 14 + 2 x 4
-        assert_eq!(strike_level(24, 18), 78);
-    }
-
-    #[test]
-    fn the_rank_with_the_weapon_decides_how_many_attacks_are_critical() {
-        assert_eq!(criticals(Some(18), 0), 18);
-        // Of the 82 that are not critical already, 20 in 100: 82 * 80 / 100 = 65 stay normal
-        assert_eq!(criticals(Some(18), 20), 35);
     }
 }

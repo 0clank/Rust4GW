@@ -365,7 +365,7 @@ fn what_a_spirit_shoots_is_lost_when_the_foe_dies_first() {
     let sim = Scenario::new(map)
         .player(mage([ritual(1, spirit)]))
         // The spirit begins with the nearer one
-        .seed(1)
+        .seed(2)
         .start();
     wait(&sim, 500);
     use_skill(&sim, 1);
@@ -822,7 +822,7 @@ fn heroes_use_hexes_that_wait_for_attacks_or_spells_only_on_those_who_do_that() 
         let mut all = log.iter();
         all.any(|it| matches!(it.what, Happened::SkillUsed { .. }))
     };
-    let with_weapons = || Fighter::new(20).strike_level(60);
+    let with_weapons = || Fighter::new(20).weapon_rank("Swordsmanship", 12);
     assert!(used(When::Attacks, with_weapons()));
     assert!(!used(When::Attacks, Fighter::new(20)));
     assert!(used(When::SpellFailed, Fighter::new(20)));
@@ -1914,4 +1914,72 @@ fn foes_and_heroes_wait_a_moment_between_two_skills() {
         assert!(gaps.iter().all(|it| *it >= 1_750), "{gaps:?}");
         assert!(gaps.iter().any(|it| *it >= 1_950), "{gaps:?}");
     }
+}
+
+/// Somebody with a scythe that always takes 40 stands at (0, 0). Tells the places of those who were hit.
+fn struck_by_scythe(foes: &[(f32, f32)]) -> Vec<usize> {
+    let scythe = Fighter::new(20).weapon((40, 40), DamageKind::Physical, ms(1_500));
+    let still = |at: &(f32, f32)| {
+        let foe = Foe::at(at.0, at.1).health(1_000).notices(0.0);
+        foe.fighter(Fighter::new(20).armor(60).speed(0.0).weapon(
+            (0, 0),
+            DamageKind::Physical,
+            LONG,
+        ))
+    };
+    let character = Character::new()
+        .health(500)
+        .reach(144.0)
+        .fighter(scythe.strikes_more(2));
+    let map = foes.iter().map(still).fold(field(), Map::foe);
+    let sim = Scenario::new(map).player(character).start();
+    let ids: Vec<_> = sim.world(|world| world.foes().iter().map(|it| it.id).collect());
+    let session = Session::new(&sim, Control::new(), 1, |_| {});
+    session.send(Command::Attack(ids[0])).unwrap();
+    wait(&sim, 1_200);
+    let log = sim.log().into_iter();
+    let hit = log.filter_map(|it| match it.what {
+        Happened::Hurt { target, points, .. } if points > 0.0 => {
+            ids.iter().position(|id| *id == target)
+        }
+        _ => None,
+    });
+    let mut hit: Vec<_> = hit.collect();
+    hit.sort_unstable();
+    hit
+}
+
+#[test]
+fn a_scythe_strikes_up_to_three_foes_in_front_who_are_adjacent() {
+    // The second one is behind, and the last one too far away
+    let foes = [(100.0, 0.0), (-100.0, 0.0), (90.0, 90.0), (0.0, 300.0)];
+    assert_eq!(struck_by_scythe(&foes), [0, 2]);
+    let four = [(100.0, 0.0), (90.0, 40.0), (90.0, -50.0), (60.0, 110.0)];
+    assert_eq!(struck_by_scythe(&four), [0, 1, 2]);
+}
+
+/// With 40 points, and 40 x 1.41 = 57 if critical. The player walks past the foe, which is faster and follows.
+#[test]
+fn a_hit_from_behind_on_somebody_who_walks_away_is_critical() {
+    let fighter = Fighter::new(20).weapon((40, 40), DamageKind::Physical, ms(1_330));
+    let hits = |reach: f32, walks: bool| {
+        let foe = Foe::at(-100.0, 0.0).reach(reach).notices(1_000.0);
+        let map = field().foe(foe.fighter(fighter.clone().speed(400.0)));
+        let sim = Scenario::new(map).player(mage([])).start();
+        if walks {
+            let session = Session::new(&sim, Control::new(), 1, |_| {});
+            let to = Position::new(5_000.0, 0.0);
+            session.send(Command::Move(to)).unwrap();
+        }
+        wait(&sim, 5_000);
+        hurt(&sim, Who::Party)
+    };
+    let from_behind = hits(144.0, true);
+    assert!(
+        from_behind.contains(&57.0) && !from_behind.contains(&40.0),
+        "{from_behind:?}"
+    );
+    assert!(!hits(144.0, false).contains(&57.0));
+    // Only melee attacks
+    assert!(!hits(1_000.0, true).contains(&57.0));
 }

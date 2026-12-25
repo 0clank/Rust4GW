@@ -33,11 +33,10 @@ pub fn is_for_pet(skill: &Skill) -> bool {
 }
 
 pub fn pet(level: u32, beast_mastery: u32) -> Minion {
-    let fighter = Fighter::new(level).armor(3 * level as i32 + 20).weapon(
-        DAMAGE,
-        DamageKind::Physical,
-        HITS_EVERY,
-    );
+    let fighter = Fighter::new(level)
+        .armor(3 * level as i32 + 20)
+        .weapon(DAMAGE, DamageKind::Physical, HITS_EVERY)
+        .criticals_of_pet(beast_mastery);
     let stay = Stay::new(UNTIL_REMOVED)
         .gives(Gives::DealsPercent(STRONGER as i32))
         .gives(Gives::LessDamage(STRONGER))

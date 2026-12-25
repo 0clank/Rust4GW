@@ -8,6 +8,7 @@ use gw_sim::fight::{
 };
 
 use super::effects::UNTIL_REMOVED;
+use super::weapons::OWN_WEAPON;
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Kind {
@@ -172,8 +173,9 @@ const OF_VAMPIRIC_HORRORS: [(u32, u32); 23] = [
     (22, 65),
     (23, 69),
 ];
-/// Of 4,350 recorded hits of bone fiends, 572 were critical. The wiki has no number, so it is used for all.
-const CRITICALS: u32 = 13;
+/// Of 4,350 recorded hits of bone fiends, 572 were critical. That is as with 12 ranks against foes of their level or a little more.
+/// The wiki has no number.
+const RANK: u32 = 12;
 /// How long the wounds of a jagged horror bleed. The wiki has no number, and this is made up. It hits again before that.
 const BLEEDS_FOR: Duration = Duration::from_secs(5);
 /// https://wiki.guildwars.com/wiki/Minion: it hits every 3.10 s, and a bone fiend every 1.86 s.
@@ -226,7 +228,7 @@ pub fn minion(kind: Kind, level: u32, death_magic: u32) -> Minion {
         .weapon((least, most.max(least)), DamageKind::Physical, every)
         // As strong as the armor that the damage was measured against, so its level is not counted twice
         .strike_level(60)
-        .criticals(CRITICALS, 0);
+        .weapon_rank(OWN_WEAPON, RANK);
     // https://wiki.guildwars.com/wiki/Minion: two, and one more for each two ranks
     let minion = Minion::new(fighter, 20 * level + 80, reach).most(2 + death_magic as usize / 2);
     let stay = || Stay::new(UNTIL_REMOVED);

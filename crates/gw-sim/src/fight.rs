@@ -34,7 +34,15 @@ pub struct Fighter {
     pub(crate) strike_level: Option<u32>,
     pub(crate) pierces: u32,
     pub(crate) ignores: u32,
+    /// That of the weapon it holds. Wands and staves have none.
+    pub(crate) weapon_attribute: Option<String>,
     pub(crate) criticals: u32,
+    pub(crate) criticals_of_pet: Option<u32>,
+    pub(crate) critical_factor: f32,
+    pub(crate) avoids_criticals: u32,
+    pub(crate) weapon_pierces: u32,
+    pub(crate) strikes_twice: u32,
+    pub(crate) strikes_more: usize,
     pub(crate) critical_energy: u32,
     pub(crate) energy_of_dead: u32,
     pub(crate) more_armor: Vec<MoreArmor>,
@@ -177,7 +185,14 @@ impl Fighter {
             strike_level: None,
             pierces: 0,
             ignores: 0,
+            weapon_attribute: None,
             criticals: 0,
+            criticals_of_pet: None,
+            critical_factor: std::f32::consts::SQRT_2,
+            avoids_criticals: 0,
+            weapon_pierces: 0,
+            strikes_twice: 0,
+            strikes_more: 0,
             critical_energy: 0,
             energy_of_dead: 0,
             more_armor: Vec::new(),
@@ -323,8 +338,7 @@ impl Fighter {
         self
     }
 
-    /// How strong its attacks are against armor. Three times its level if not set, as with wands and staves. Heroes take whoever
-    /// has it for somebody who fights with weapons.
+    /// How strong its attacks are against armor, whatever its rank and its level.
     pub fn strike_level(mut self, points: u32) -> Self {
         self.strike_level = Some(points);
         self
@@ -342,9 +356,54 @@ impl Fighter {
         self
     }
 
-    /// So many percent of its attacks are critical, and each of them gives it this much energy.
+    /// Its rank with the weapon it holds, and not for wands and staves. It makes attacks stronger against armor and more often
+    /// critical, and heroes take whoever has it for somebody who fights with weapons.
+    pub fn weapon_rank(mut self, attribute: &str, rank: u32) -> Self {
+        self.weapon_attribute = Some(attribute.to_owned());
+        self.rank(attribute, rank)
+    }
+
+    /// So many percent of its attacks are critical besides those for its level and its weapon, as with Critical Strikes. Each
+    /// critical hit gives it this much energy.
     pub fn criticals(mut self, percent: u32, energy: u32) -> Self {
         (self.criticals, self.critical_energy) = (percent, energy);
+        self
+    }
+
+    /// So many percent of its attacks are critical, whatever the levels are.
+    // https://wiki.guildwars.com/wiki/Critical_hit: "For animal companions, the owner's Beast Mastery rank is the only factor"
+    pub fn criticals_of_pet(mut self, percent: u32) -> Self {
+        self.criticals_of_pet = Some(percent);
+        self
+    }
+
+    /// What the highest damage of its weapon is multiplied with in a critical hit.
+    pub fn critical_factor(mut self, times: f32) -> Self {
+        self.critical_factor = times;
+        self
+    }
+
+    /// All attacks with its weapon count so many percent of the armor less, as those of a hornbow.
+    pub fn weapon_pierces(mut self, percent: u32) -> Self {
+        self.weapon_pierces = percent;
+        self
+    }
+
+    /// So many percent of its attacks without a skill strike twice, as with daggers.
+    pub fn strikes_twice(mut self, percent: u32) -> Self {
+        self.strikes_twice = percent;
+        self
+    }
+
+    /// Each attack strikes so many others in front of it too, as with a scythe.
+    pub fn strikes_more(mut self, others: usize) -> Self {
+        self.strikes_more = others;
+        self
+    }
+
+    /// So many percent of the critical hits on it are normal ones instead.
+    pub fn avoids_criticals(mut self, percent: u32) -> Self {
+        self.avoids_criticals = percent;
         self
     }
 
@@ -421,6 +480,35 @@ impl Fighter {
     pub fn weapon_upgrades(mut self, upgrades: WeaponUpgrades) -> Self {
         self.upgrades = upgrades;
         self
+    }
+
+    /// 5 for each rank up to a limit, and 2 for each above. The limit is half of the level and 2, so 12 at level 20. Wands, staves
+    /// and skills have 3 for each level.
+    // https://wiki.guildwars.com/wiki/Damage_calculation
+    pub(crate) fn strength(&self, rank: Option<u32>) -> u32 {
+        let by_rank = rank.map(|rank| {
+            let limit = self.level / 2 + 2;
+            5 * rank.min(limit) + 2 * rank.saturating_sub(limit)
+        });
+        self.strike_level.or(by_rank).unwrap_or(3 * self.level)
+    }
+
+    /// The part of its attacks on somebody of this level that are critical, without what skills add. `more` is that of Critical
+    /// Strikes, in percent.
+    // https://wiki.guildwars.com/wiki/Critical_hit has no numbers but a link to the talk page of the developer Isaiah Cartwright, who
+    // gave this formula there. 10,050 recorded attacks agree: with wands and staves 0 to 1% at levels 20 to 23, and 29% of a warrior
+    // of level 24 with about 15 ranks.
+    pub(crate) fn part_critical(&self, rank: Option<u32>, level: u32, more: u32) -> f32 {
+        if let Some(percent) = self.criticals_of_pet {
+            return percent as f32 / 100.0;
+        }
+        let rank = rank.unwrap_or(0) as f32;
+        let own = self.level as f32;
+        let power =
+            8.0 * own - 15.0 * level as f32 + 4.0 * rank + 6.0 * rank.min((own + 4.0) / 2.0)
+                - 100.0;
+        let misses = (1.0 - rank / 100.0) * (1.0 - 1.0 / (1.0 + 2.0f32.powf(-power / 30.0)));
+        1.0 - misses * (1.0 - more.min(100) as f32 / 100.0)
     }
 
     /// Its own armor against this kind of damage, without skills.
@@ -1211,6 +1299,11 @@ pub enum Gives {
     StrikeHarder(i32),
     /// Chance in percent that an attack that hits does so twice.
     StrikeTwice(u32),
+    /// Attacks strike up to so many others too that are this close to the target.
+    StrikesMore {
+        most: usize,
+        range: f32,
+    },
     /// Binding rituals cost 15 less but at least 5, and can be used again at once.
     EasyRituals,
     /// Its next spell on somebody of the other side fails.
@@ -1731,5 +1824,36 @@ impl Dice {
 
     pub fn between(&mut self, (low, high): (u32, u32)) -> f32 {
         low as f32 + (high.saturating_sub(low)) as f32 * self.roll()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The example of the wiki: 64 with 14 Hammer Mastery.
+    #[test]
+    fn ranks_above_12_make_attacks_less_stronger() {
+        assert_eq!(Fighter::new(20).strength(Some(14)), 64);
+        assert_eq!(Fighter::new(20).strength(Some(12)), 60);
+        // 14 ranks count fully at level 24: 5 x 14 + 2 x 4
+        assert_eq!(Fighter::new(24).strength(Some(18)), 78);
+        assert_eq!(Fighter::new(24).strength(None), 72);
+    }
+
+    /// In percent. Measured by players and in recordings: about the rank between two of level 20, nearly always against level 1,
+    /// and nearly never with a wand.
+    #[test]
+    fn levels_and_the_rank_with_the_weapon_decide_how_many_attacks_are_critical() {
+        let part = |own, rank, level, more| {
+            let part = Fighter::new(own).part_critical(rank, level, more);
+            (part * 1_000.0).round() / 10.0
+        };
+        // 160 - 300 + 48 + 72 - 100 = -120, so 1 of 17. Of the other 16, 12 in 100: 1 - 0.88 x 16 / 17
+        assert_eq!(part(20, Some(12), 20, 0), 17.2);
+        assert_eq!(part(20, Some(12), 1, 0), 98.1);
+        assert_eq!(part(20, None, 20, 0), 0.4);
+        // 20 in 100 of the rest by Critical Strikes: 1 - 0.8282 x 0.8
+        assert_eq!(part(20, Some(12), 20, 20), 33.7);
     }
 }

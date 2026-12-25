@@ -526,8 +526,13 @@ impl Unit {
 
     /// Whether it fights with weapons rather than spells.
     pub fn has_mastery(&self) -> bool {
-        let fighter = self.fighter.as_ref();
-        fighter.is_some_and(|it| it.strike_level.is_some())
+        self.weapon_rank().is_some()
+    }
+
+    /// Its rank with the weapon it holds. Wands and staves have none.
+    pub fn weapon_rank(&self) -> Option<u32> {
+        let of = self.fighter.as_ref()?.weapon_attribute.as_deref()?;
+        Some(self.rank(of))
     }
 
     pub fn is_party(&self) -> bool {
