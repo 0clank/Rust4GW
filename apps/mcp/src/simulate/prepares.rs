@@ -1,0 +1,79 @@
+//! Skills that heroes and foes keep up outside of fights too, and do not begin only when they fight.
+
+use gw_record::world::Skill;
+
+/// From "Hero usage" on the pages of the skills, such as https://wiki.guildwars.com/wiki/Aura_of_Restoration. Elemental Attunement
+/// has nothing there and goes by the other attunements. Foes do it like heroes: recorded ones had Water Attunement again every 68
+/// seconds with nobody near.
+///
+/// The wiki says the same of Masochism and Protective Was Kaolai, but recorded heroes used them outside of fights only 11 of 218 and
+/// 13 of 138 times, and the simulation comes closer to the recordings without them. Boon of Creation was in effect for about 80% of
+/// the time without a fight, and Soul Twisting for 98%.
+const KEPT_UP: [&str; 19] = [
+    "Air Attunement",
+    "Anthem of Flame",
+    "Anthem of Weariness",
+    "Aura of Restoration",
+    "Blessed Aura",
+    "Blind Was Mingson",
+    "Boon of Creation",
+    "Divine Boon",
+    "Earth Attunement",
+    "Elemental Attunement",
+    "Energy Boon",
+    "Fire Attunement",
+    "Heart of Holy Flame",
+    "Soul Twisting",
+    "\"They're on Fire!\"",
+    "Tranquility",
+    "Unyielding Aura",
+    "Vow of Silence",
+    "Water Attunement",
+];
+/// Preparations are kept up, but this one was begun outside of a fight only once in 59 recorded times.
+const ONLY_IN_FIGHTS: [&str; 2] = ["Seeking Arrows", "Favorable Winds"];
+/// Heroes keep up the spirits of these: https://wiki.guildwars.com/wiki/Hero_behavior
+const OF_SPIRITS: [&str; 2] = ["Beast Mastery", "Wilderness Survival"];
+
+/// Used whenever it is ready: https://wiki.guildwars.com/wiki/Life
+pub const RENEWED: &str = "Life";
+
+pub fn is_kept_up(skill: &Skill) -> bool {
+    let is_kind = |kind: &str| skill.skill_type.to_lowercase().contains(kind);
+    let attribute = skill.attribute.as_deref().unwrap_or_default();
+    KEPT_UP.contains(&skill.name.as_str())
+        || !ONLY_IN_FIGHTS.contains(&skill.name.as_str())
+            && (is_kind("preparation")
+                || is_kind("nature ritual") && OF_SPIRITS.contains(&attribute))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// As the pages of these skills say, and recorded foes did.
+    #[test]
+    fn preparations_and_attunements_are_kept_up_and_other_enchantments_are_not() {
+        let skill = |name: &str, kind: &str, attribute: &str| Skill {
+            name: name.into(),
+            skill_type: kind.into(),
+            attribute: Some(attribute.into()),
+            ..Skill::default()
+        };
+        for (name, kind, attribute) in [
+            ("Kindle Arrows", "Preparation", "Wilderness Survival"),
+            ("Water Attunement", "enchantment spell", "Water Magic"),
+            ("Quickening Zephyr", "nature ritual", "Beast Mastery"),
+        ] {
+            assert!(is_kept_up(&skill(name, kind, attribute)), "{name}");
+        }
+        for (name, kind, attribute) in [
+            ("Seeking Arrows", "preparation", "Marksmanship"),
+            ("Aegis", "enchantment spell", "Protection Prayers"),
+            ("Union", "binding ritual", "Communing"),
+            ("Favorable Winds", "nature ritual", "Marksmanship"),
+        ] {
+            assert!(!is_kept_up(&skill(name, kind, attribute)), "{name}");
+        }
+    }
+}

@@ -217,6 +217,13 @@ fn only_speeds_attacks(skill: &Skill) -> bool {
     has(skill, "faster_attack") && skill.does.iter().all(is_no_use)
 }
 
+/// It can be used only once before the next morale boost, which foes never get.
+// https://wiki.guildwars.com/wiki/Resurrection_Signet
+pub fn needs_morale(skill: &Skill) -> bool {
+    let mut texts = skill.does.iter().filter_map(|it| it.text.as_deref());
+    texts.any(|text| text.starts_with("recharges only") && text.ends_with("a morale boost"))
+}
+
 /// Foes do not use it: it is always there, such as Turtle Shell, or no use to them.
 pub fn is_not_used_by_foes(skill: &Skill) -> bool {
     let numbers = [

@@ -1,0 +1,214 @@
+//! Heroes and foes run out of places that a skill damages again and again.
+// https://wiki.guildwars.com/wiki/Scatter
+
+use std::time::Duration;
+
+use gw_core::{AgentId, Position, SkillId};
+
+use super::World;
+use crate::fight::{Deed, Does, To, When};
+use crate::ms;
+use crate::unit::{Doing, Unit};
+
+/// Foes run when they were hit so often by the same skill of the same one within this time, in normal and in hard mode. The wiki
+/// says that they do it sooner in hard mode, but no numbers. Players wrote of more than 2 hits within 3 seconds, which is taken for
+/// normal mode, and the one for hard mode is made up.
+const WITHIN: Duration = ms(3_000);
+const HITS: usize = 3;
+const HITS_IN_HARD_MODE: usize = 2;
+/// Heroes do it equally in both modes. In recordings they stood 28 times in Breath of Fire or Churning Earth. 10 of them left, and
+/// that fits a chance of 1 in 11 for each hit.
+const CHANCE_OF_HERO: f32 = 1.0 / 11.0;
+/// So far behind the edge they go. With it they run about as far as the recorded heroes, which ran 170 to 470.
+const BEHIND_EDGE: (f32, f32) = (50.0, 250.0);
+/// They give up after this time, as when something is in the way. Made up.
+const LONGEST: Duration = ms(3_000);
+/// Double Dragon, Glimmering Mark and Wastrel's Demise do damage every second, and nobody runs from them.
+const NOBODY_FLEES: [SkillId; 3] = [SkillId(1091), SkillId(227), SkillId(1335)];
+/// Where they look for a way out, from straight away from the middle.
+const WAYS: [f32; 8] = [0.0, 45.0, -45.0, 90.0, -90.0, 135.0, -135.0, 180.0];
+
+#[derive(Clone, Copy)]
+pub(crate) struct Flight {
+    to: Position,
+    until: Duration,
+    is_over: bool,
+}
+
+/// A place in which a skill does damage.
+#[derive(Clone, Copy)]
+struct Area {
+    middle: Position,
+    range: f32,
+}
+
+impl Area {
+    fn has(self, at: Position) -> bool {
+        self.middle.distance_to(at) <= self.range
+    }
+}
+
+/// How far these deeds do damage around their place.
+fn damages_around(deeds: &[Deed]) -> Option<f32> {
+    let ranges = deeds.iter().filter_map(|deed| match (deed.to, &deed.what) {
+        (
+            To::FoesAround { range, .. }
+            | To::FoesNear { range, .. }
+            | To::OthersNear(range)
+            | To::FoesAroundHolder { range, .. },
+            Does::Damage(..),
+        ) => Some(range),
+        _ => None,
+    });
+    ranges.reduce(f32::max)
+}
+
+impl Unit {
+    /// It runs out of such a place right now.
+    pub fn flees(&self) -> bool {
+        self.flight.is_some_and(|flight| !flight.is_over)
+    }
+}
+
+impl World {
+    /// Something that `holder` has on does what it does every second.
+    pub(super) fn feel_each_second(&mut self, holder: usize) {
+        let unit = &self.units[holder];
+        let felt = unit.staying.iter().filter_map(|it| {
+            let deeds = it.stay.on.iter();
+            let deeds = deeds.filter(|(when, _)| *when == When::EachSecond);
+            let deeds: Vec<_> = deeds.map(|(_, deed)| deed.clone()).collect();
+            Some((it.skill, it.by, damages_around(&deeds)?))
+        });
+        let felt: Vec<_> = felt.collect();
+        let middle = unit.agent.position;
+        for (skill, by, range) in felt {
+            self.feel(skill, by, Area { middle, range }, Some(holder));
+        }
+    }
+
+    /// Something that began before does damage at a place.
+    pub(super) fn feel_at(&mut self, skill: SkillId, by: AgentId, at: Position, deeds: &[Deed]) {
+        if let Some(range) = damages_around(deeds) {
+            self.feel(skill, by, Area { middle: at, range }, None);
+        }
+    }
+
+    /// Counts the hit for everybody in it, and whoever has enough runs. The foes in it run together.
+    fn feel(&mut self, skill: SkillId, by: AgentId, area: Area, holder: Option<usize>) {
+        if NOBODY_FLEES.contains(&skill) {
+            return;
+        }
+        let Some(maker) = self.find(by) else {
+            return;
+        };
+        let (now, side) = (self.now, self.units[maker].side);
+        let most = match self.hard_mode {
+            true => HITS_IN_HARD_MODE,
+            false => HITS,
+        };
+        let is_in = |unit: &Unit| {
+            unit.is_up()
+                && unit.fighter.is_some()
+                && (unit.is_foe() || unit.is_hero())
+                && unit.side.is_against(side)
+                && area.has(unit.agent.position)
+        };
+        let all = 0..self.units.len();
+        // Nobody can run from what it has on itself
+        let inside = all.filter(|&it| Some(it) != holder && is_in(&self.units[it]));
+        let inside: Vec<_> = inside.collect();
+        let mut has_enough = false;
+        for &index in &inside {
+            let hits = &mut self.units[index].area_hits;
+            hits.retain(|(_, _, at)| now - *at <= WITHIN);
+            hits.push((skill, by, now));
+            let count = hits.iter().filter(|it| (it.0, it.1) == (skill, by)).count();
+            has_enough |= self.units[index].is_foe() && count >= most;
+        }
+        for index in inside {
+            let unit = &self.units[index];
+            let runs = if unit.is_foe() {
+                has_enough
+            } else {
+                self.dice.roll() < CHANCE_OF_HERO
+            };
+            let unit = &self.units[index];
+            if runs && !unit.never_moves() && !unit.flees() {
+                self.flee(index, area);
+            }
+        }
+    }
+
+    fn flee(&mut self, index: usize, area: Area) {
+        let at = self.units[index].agent.position;
+        let (x, y) = (at.x - area.middle.x, at.y - area.middle.y);
+        let away = if x.hypot(y) < 1.0 {
+            self.dice.roll() * std::f32::consts::TAU
+        } else {
+            y.atan2(x)
+        };
+        let (least, most) = BEHIND_EDGE;
+        let far = area.range + least + (most - least) * self.dice.roll();
+        let others = self.areas_against(index);
+        let places = WAYS.map(|turn| area.middle.towards(away + turn.to_radians(), far));
+        let free = places
+            .into_iter()
+            .find(|place| !others.iter().any(|other| other.has(*place)));
+        let unit = &mut self.units[index];
+        unit.flight = Some(Flight {
+            to: free.unwrap_or(places[0]),
+            until: self.now + LONGEST,
+            is_over: false,
+        });
+        // Recorded heroes ended their skill first, and the wiki says that foes stop everything
+        if unit.is_foe() {
+            unit.stop();
+        }
+    }
+
+    /// Where it is still running to.
+    pub(super) fn flight(&mut self, index: usize) -> Option<Doing> {
+        let now = self.now;
+        let flight = self.units[index].flight?;
+        if flight.is_over {
+            if self.areas_against(index).is_empty() {
+                self.units[index].flight = None;
+            }
+            return None;
+        }
+        let unit = &mut self.units[index];
+        if unit.agent.position.distance_to(flight.to) <= 10.0 || now >= flight.until {
+            unit.flight = Some(Flight {
+                is_over: true,
+                ..flight
+            });
+            return None;
+        }
+        Some(Doing::Walk(flight.to))
+    }
+
+    /// A hero that has run out of such a place does not walk back into one. No recorded one did.
+    pub(super) fn stays_out(&self, index: usize, doing: Doing) -> bool {
+        let Doing::Walk(to) = doing else {
+            return false;
+        };
+        self.units[index].flight.is_some()
+            && self.areas_against(index).iter().any(|area| area.has(to))
+    }
+
+    /// Where skills of the other side will still do damage.
+    fn areas_against(&self, index: usize) -> Vec<Area> {
+        let own = &self.units[index];
+        let pending = self.pending.iter().filter_map(|it| {
+            let range = damages_around(&it.deeds)?;
+            let by = self.find(it.by)?;
+            let area = Area {
+                middle: it.place,
+                range,
+            };
+            own.is_against(&self.units[by]).then_some(area)
+        });
+        pending.collect()
+    }
+}

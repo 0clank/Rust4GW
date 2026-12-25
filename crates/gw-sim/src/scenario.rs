@@ -678,6 +678,8 @@ pub struct SimSkill {
     pub(crate) needs_corpse: bool,
     /// It costs no health with a spirit in earshot.
     pub(crate) spared_by_spirit: bool,
+    pub(crate) is_kept_up: bool,
+    pub(crate) is_renewed: bool,
     /// Armor while it is being used.
     pub(crate) exposed: i32,
 }
@@ -722,6 +724,8 @@ impl SimSkill {
             is_elite: false,
             needs_corpse: false,
             spared_by_spirit: false,
+            is_kept_up: false,
+            is_renewed: false,
             exposed: 0,
         }
     }
@@ -889,6 +893,19 @@ impl SimSkill {
         self
     }
 
+    /// Heroes and foes see to it that it is always in effect, also when they fight nobody. All others need a fight, except for those
+    /// that heal, revive or remove something.
+    pub fn kept_up(mut self) -> Self {
+        self.is_kept_up = true;
+        self
+    }
+
+    /// They use it whenever they can, although the last one is still there.
+    pub fn renewed(mut self) -> Self {
+        self.is_renewed = true;
+        self.kept_up()
+    }
+
     /// It costs no health with a spirit in earshot.
     pub fn spared_by_spirit(mut self) -> Self {
         self.spared_by_spirit = true;
@@ -972,6 +989,14 @@ impl SimSkill {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Moves {
+    Always,
+    /// Only out of places that are damaged again and again.
+    OnlyFlees,
+    Never,
+}
+
 /// A foe. The numbers it starts with are made up.
 #[derive(Clone)]
 pub struct Foe {
@@ -1004,6 +1029,7 @@ pub struct Foe {
     pub(crate) is_passive: bool,
     pub(crate) forms: Vec<(FormFor, Vec<SimSkill>)>,
     pub(crate) others: Vec<Foe>,
+    pub(crate) moves: Moves,
 }
 
 /// When a foe takes one of its forms.
@@ -1047,6 +1073,7 @@ impl Foe {
             is_passive: false,
             forms: Vec::new(),
             others: Vec::new(),
+            moves: Moves::Always,
         }
     }
 
@@ -1168,6 +1195,12 @@ impl Foe {
     // https://wiki.guildwars.com/wiki/Foe
     pub fn camp(mut self, camp: u32, fights: impl IntoIterator<Item = u32>) -> Self {
         self.side = Side::of_camp(camp, fights);
+        self
+    }
+
+    /// One that does not go to those it fights: it attacks only what comes into its reach.
+    pub fn moves(mut self, moves: Moves) -> Self {
+        self.moves = moves;
         self
     }
 

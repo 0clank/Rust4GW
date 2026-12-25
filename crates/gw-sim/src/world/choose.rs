@@ -199,14 +199,20 @@ impl World {
         }
         let looks_again = now >= unit.attacks_until && self.dice.roll() < LOOKS_AGAIN;
         let unit = &self.units[index];
+        let (at, stands) = (unit.agent.position, unit.stands_still());
+        let reach = if stands {
+            unit.reach_from_here()
+        } else {
+            range::SPIRIT
+        };
         let aim = unit.aim.filter(|_| !looks_again);
         let aim = aim.and_then(|id| self.find(id)).filter(|&target| {
             let target = &self.units[target];
-            target.is_up() && target.distance_to(unit) <= range::SPIRIT
+            target.is_up() && target.distance_to(unit) <= reach
         });
         let aim = match aim {
             Some(aim) => aim,
-            None => match self.whom_foes_attack(index, range::SPIRIT) {
+            None => match self.whom_foes_attack(index, reach) {
                 Some(aim) => aim,
                 None => return Doing::Nothing,
             },
@@ -230,7 +236,9 @@ impl World {
         } else {
             Only::Healing
         };
-        if let Some(skill) = self.wished_skill(index, Some(aim), only, |_, _| true) {
+        let can_reach =
+            |unit: &Unit, range| !stands || unit.agent.position.distance_to(at) <= range;
+        if let Some(skill) = self.wished_skill(index, Some(aim), only, can_reach) {
             return skill;
         }
         if decides {
@@ -346,8 +354,13 @@ impl World {
         };
 
         if does(|does| matches!(does, Does::Revive { .. } | Does::ReviveByAllies { .. })) {
-            let dead = |unit: &Unit| is_ally(unit) && unit.is_party() && unit.agent.is_dead();
-            return Some((0, self.units.iter().position(dead)?));
+            // Those who can revive others come first
+            let mut dead = self.units.iter().enumerate();
+            let dead = dead
+                .by_ref()
+                .filter(|(_, unit)| is_ally(unit) && unit.agent.is_dead())
+                .min_by_key(|(_, unit)| !unit.can_revive());
+            return Some((0, dead?.0));
         }
         let interrupts = |deed: &Deed| {
             deed.only_if == OnlyIf::Always && matches!(deed.what, Does::Interrupt { .. })
@@ -434,8 +447,10 @@ impl World {
         if does(|does| matches!(does, Does::Raise(_) | Does::RaiseAll(_))) {
             return self.corpse_for(index).map(|_| (3, index));
         }
-        // Everything else only in a fight
-        let aim = aim?;
+        // Everything else only in a fight, except for what is always kept up
+        let Some(aim) = aim else {
+            return self.has_to_renew(index, skill).then_some((4, index));
+        };
         if does(|does| matches!(does, Does::HealMinions(_))) {
             let minions = self.units.iter().filter(|unit| {
                 unit.is_up() && unit.minion.as_ref().is_some_and(|it| it.master == me)
@@ -452,13 +467,8 @@ impl World {
             return (far || hurt(true).is_some()).then_some((3, index));
         }
         if does(|does| matches!(does, Does::Summon(_))) {
-            let mut spirits = self.units.iter().filter(|unit| unit.is_up());
-            let is_there = spirits.any(|unit| {
-                let state = unit.spirit.as_ref();
-                state.is_some_and(|it| it.skill == skill.data.id && it.master == me)
-                    && unit.distance_to(own) <= range::SPIRIT
-            });
-            return (!is_there).then_some((4, index));
+            let is_there = self.has_own_spirit(index, skill);
+            return (!is_there || skill.is_renewed).then_some((4, index));
         }
         let eases_rituals = does(
             |does| matches!(does, Does::Leaves(stay) if stay.gives.contains(&Gives::EasyRituals)),
@@ -516,8 +526,7 @@ impl World {
             return None;
         }
         match skill.aim {
-            // Recorded foes with Kindle Arrows or Water Attunement began with it
-            Aim::Own if own.is_foe() && is_kept_up(skill) => (!has_it(own)).then_some((4, index)),
+            Aim::Own if skill.is_kept_up => (!has_it(own)).then_some((4, index)),
             Aim::Own => (!has_it(own)).then_some((5, index)),
             Aim::Ally | Aim::OtherAlly => {
                 let mut units = self.units.iter();
@@ -730,7 +739,7 @@ impl World {
             };
             let kind = unit.skills.get(cast.slot).map(|slot| slot.skill.kind);
             (takes_any || aim == Some(unit.id()))
-                && unit.is_against(own)
+                && own.fights(unit)
                 && unit.distance_to(own) <= skill.range + range::ADJACENT
                 && kind.is_some_and(|kind| kind.is_spell() || !only_spells)
         })
@@ -753,7 +762,10 @@ impl World {
             Aim::Foe => is_foe,
             Aim::Ally => unit.can_be_hurt() && !is_foe,
             Aim::OtherAlly => unit.can_be_hurt() && !is_foe && own != target,
-            Aim::DeadAlly => !unit.is_hostile() && unit.agent.is_dead(),
+            Aim::DeadAlly => {
+                let is_member = unit.is_party() || unit.is_foe();
+                is_member && !self.are_foes(own, target) && unit.agent.is_dead()
+            }
             Aim::FoeMinion => is_foe && unit.minion.as_ref().is_some_and(|it| !it.is_pet),
             Aim::Summoned => {
                 let me = self.units[own].id();
@@ -769,13 +781,6 @@ impl World {
 /// A skill that is ready again so soon that a foe has it nearly always.
 fn falls_back_on(skill: &SimSkill) -> bool {
     skill.data.recharge <= SOON_READY && skill.kind != SkillKind::Attack
-}
-
-/// Whether somebody has it on for a while.
-fn is_kept_up(skill: &SimSkill) -> bool {
-    let stays = |deed: &Deed| deed.to == To::Own && matches!(deed.what, Does::Leaves(_));
-    matches!(skill.kind, SkillKind::Preparation | SkillKind::Enchantment)
-        && skill.deeds.iter().any(stays)
 }
 
 fn removes_conditions(does: &Does) -> bool {

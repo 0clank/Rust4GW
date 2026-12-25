@@ -225,6 +225,7 @@ impl World {
                 };
                 let target = pending.target.and_then(|id| self.find(id));
                 self.perform_all(by, target, pending.place, &pending.deeds);
+                self.feel_at(pending.cause.0, pending.by, pending.place, &pending.deeds);
             }
         }
     }
@@ -3377,6 +3378,7 @@ impl World {
             // At the same moment for everything, so the first one may come up to a second early
             if now.as_millis().is_multiple_of(1_000) {
                 self.react(index, index, When::EachSecond);
+                self.feel_each_second(index);
             }
         }
         if is_empty {
@@ -3644,7 +3646,9 @@ impl Unit {
         self.skills.iter().any(|slot| {
             let mut deeds = slot.skill.deeds.iter();
             slot.skill.effect == Effect::Revive
-                || deeds.any(|deed| matches!(deed.what, Does::Revive { .. }))
+                || deeds.any(|deed| {
+                    matches!(deed.what, Does::Revive { .. } | Does::ReviveByAllies { .. })
+                })
         })
     }
 
