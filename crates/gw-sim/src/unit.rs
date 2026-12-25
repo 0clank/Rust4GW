@@ -52,6 +52,8 @@ pub(crate) struct Unit {
     pub last_hit: f32,
     /// And what it took from somebody.
     pub last_dealt: f32,
+    /// Its pet is dead.
+    pub lost_pet: bool,
     pub last_kept_off: f32,
     /// Whether its last attack was a critical hit.
     pub last_critical: bool,
@@ -109,6 +111,9 @@ pub(crate) struct MinionState {
     pub is_only_one: bool,
     /// It fights for the foes.
     pub is_of_foe: bool,
+    pub is_pet: bool,
+    /// How long its master can use no skill when it dies.
+    pub hurts_for: Duration,
 }
 
 #[derive(Clone, Copy)]
@@ -209,6 +214,7 @@ impl Unit {
             down_until: Duration::ZERO,
             last_hit: 0.0,
             last_dealt: 0.0,
+            lost_pet: false,
             last_kept_off: 0.0,
             last_critical: false,
             last_cost: 0,

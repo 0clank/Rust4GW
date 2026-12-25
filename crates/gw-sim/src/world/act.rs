@@ -49,6 +49,7 @@ impl World {
     /// Heroes and foes decide what to do next.
     pub(super) fn think(&mut self) {
         self.wake_foes();
+        self.call_pets();
         for index in 0..self.units.len() {
             let unit = &self.units[index];
             if !unit.is_up() {
@@ -154,7 +155,7 @@ impl World {
         };
         let master = self.find(state.master).filter(|it| self.units[*it].is_up());
         // In the game it turns against everybody. That of a foe already fights the party, and here it leaves the other foes alone
-        if master.is_none() && !state.is_of_foe {
+        if master.is_none() && !state.is_of_foe && !state.is_pet {
             self.fell(index);
             return;
         }
@@ -185,7 +186,15 @@ impl World {
                 && (away <= range::EARSHOT
                     || (is_of_foe || foe.is_fought()) && away <= range::SPIRIT)
         };
-        let target = match is_on_it {
+        // https://wiki.guildwars.com/wiki/Pet: it attacks the target of its master
+        let of_master = master.filter(|_| state.is_pet).and_then(|it| {
+            let (Doing::Attack(id) | Doing::Use(_, id)) = self.units[it].doing else {
+                return None;
+            };
+            let foe = self.find(id)?;
+            is_close(&self.units[foe], range::exact::SPIRIT).then_some(id)
+        });
+        let target = match is_on_it.or(of_master) {
             Some(id) => Some(id),
             None => {
                 let chosen = self.whom_summons_attack(index, can);
@@ -905,6 +914,7 @@ impl World {
             unit.health = 0.0;
             unit.fell_at = Some(now);
             self.dies(index);
+            self.mourn(index);
             let unit = &mut self.units[index];
             unit.staying.clear();
             unit.show_staying();

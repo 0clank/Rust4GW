@@ -7,6 +7,7 @@ mod events;
 mod gear;
 mod minions;
 mod more_effects;
+mod pets;
 mod words;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -640,6 +641,10 @@ impl<'a> Loader<'a> {
             used.extend(self.unseen_skills(foe, level, &used)?);
         }
         let bar: Vec<u32> = used.into_iter().collect();
+        self.learn(&bar)?;
+        if self.has_pet(&bar) {
+            fighter = fighter.pet(pets::pet(level.into(), rank(pets::BEAST_MASTERY)));
+        }
         for &id in &bar {
             // Spirits of foes use skills too, such as "Pain (attack)"
             if !skill_name(SkillId(id)).contains("(attack)")
@@ -785,6 +790,12 @@ impl<'a> Loader<'a> {
         build
     }
 
+    /// Whoever has a skill for a pet has one. Which animal it is, nobody has recorded.
+    fn has_pet(&self, bar: &[u32]) -> bool {
+        let mut skills = bar.iter().filter_map(|id| self.skills.get(id));
+        skills.any(pets::needs_pet)
+    }
+
     fn character(&mut self, build: &SeenBuild, consumables: &[Consumable]) -> Answer<Character> {
         self.learn(&build.skills)?;
         let build = &self.with_more_ranks(build);
@@ -828,7 +839,10 @@ impl<'a> Loader<'a> {
             .speed(speed);
         let fighter = bonuses::of_fighter(fighter, None, rank);
         let gear = self.gear(build)?;
-        let fighter = gear.of_fighter(fighter);
+        let mut fighter = gear.of_fighter(fighter);
+        if self.has_pet(&build.skills) {
+            fighter = fighter.pet(pets::pet(20, rank(pets::BEAST_MASTERY)));
+        }
         let mut character = Character::new()
             .health(build.max_health.unwrap_or(480))
             .energy(ENERGY_OF_PARTY)

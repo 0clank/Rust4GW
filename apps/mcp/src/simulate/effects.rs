@@ -14,6 +14,7 @@ use gw_sim::skills;
 use super::bonuses::{DIVINE_FAVOR, SPAWNING_POWER};
 use super::minions;
 use super::more_effects::{doubles_favor, is_while_used};
+use super::pets;
 use super::words::condition;
 
 /// Something that stays without the database saying how long.
@@ -104,6 +105,8 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
     let kind = kind_of(&skill.skill_type);
     // Read off skills whose target is known: 0 is oneself, 3 and 4 an ally, 5 and 16 a foe
     let aim = match skills::numbers(SkillId(id))?.target {
+        // The pet has the target of its master
+        _ if kind == SkillKind::PetAttack || pets::is_for_pet(skill) => Aim::Own,
         _ if has(skill, "resurrect") => Aim::DeadAlly,
         3 | 4 if says(skill, "not usable on yourself") => Aim::OtherAlly,
         3 | 4 => Aim::Ally,
@@ -225,6 +228,7 @@ pub fn kind_of(skill_type: &str) -> SkillKind {
         () if is("spell") => SkillKind::Spell,
         () if is("signet") => SkillKind::Signet,
         () if is("ritual") => SkillKind::Ritual,
+        () if is("pet attack") => SkillKind::PetAttack,
         () if is("attack") => SkillKind::Attack,
         () if is("stance") => SkillKind::Stance,
         () if is("preparation") => SkillKind::Preparation,
@@ -993,6 +997,27 @@ mod tests {
         }
         assert!(deeds_of("Animate Bone Minions", 12).contains("count: 2"));
         assert!(deeds_of("Animate Flesh Golem", 12).contains("is_only_one: true"));
+    }
+
+    /// What helps the user goes to the user, and the rest to the foe that the pet hits. Comfort Animal brings a dead pet back.
+    #[test]
+    fn skills_for_pets_wait_for_the_pet_or_help_it() {
+        let ferocious = deeds_of("Ferocious Strike", 12);
+        for part in [
+            "PetAttack",
+            "lasts: 10s",
+            "GainEnergy(",
+            "to: Own",
+            "times: Some(1)",
+            "to: Pet",
+        ] {
+            assert!(ferocious.contains(part), "{part} is not in {ferocious}");
+        }
+        let comfort = deeds_of("Comfort Animal", 12);
+        assert!(
+            comfort.contains("RevivePet(") && comfort.contains("to: Pet"),
+            "{comfort}"
+        );
     }
 
     /// All numbers are those of the wiki for rank 12.

@@ -39,7 +39,7 @@ const OF_TIMES: [&str; 3] = [
     "after damage from 10 attacks or spells",
 ];
 /// Texts that tell something once more in other words, or that the kind of the skill does already.
-const KNOWN: [&str; 25] = [
+const KNOWN: [&str; 26] = [
     "table: ",
     "easily interrupted",
     "sum of both heals",
@@ -66,6 +66,8 @@ const KNOWN: [&str; 25] = [
     "exploits a fresh corpse",
     "exploit a fresh corpse",
     "only one flesh golem at a time",
+    // Whoever has the skill has the animal
+    "charms ",
 ];
 
 /// Armor that somebody has only while using the skill.
@@ -93,7 +95,7 @@ impl Reader<'_> {
             let is_for_raising = text.contains("corpse") && has(self.skill, "summon");
             return (!is_for_raising || self.deeds.iter().any(raises)).then_some(());
         }
-        if is_while_used(effect) {
+        if is_while_used(effect) || self.of_pet(effect).is_some() {
             return Some(());
         }
         // Read together with the resurrection, or with how many times it works
@@ -374,7 +376,7 @@ impl Reader<'_> {
     }
 
     /// Whom an effect is for, with more words than [`Self::to`] knows.
-    fn more_to(&self, effect: &Effect) -> Option<To> {
+    pub fn more_to(&self, effect: &Effect) -> Option<To> {
         let is_trap = self.kind == SkillKind::Trap;
         let reach = match effect.area.as_deref() {
             None => None,
@@ -768,7 +770,7 @@ impl Reader<'_> {
     }
 
     /// What it changes as long as it stays, with more words than [`Self::gives`] knows.
-    fn more_gives(&self, effect: &Effect) -> Option<Vec<Gives>> {
+    pub fn more_gives(&self, effect: &Effect) -> Option<Vec<Gives>> {
         if effect.what == "ranks" && !effect.less && only_for_itself(effect) {
             let all = words::attributes(effect.of.as_deref()?);
             let gives: Vec<_> = all.into_iter().map(Gives::Ranks).collect();
@@ -865,7 +867,7 @@ impl Reader<'_> {
     }
 
     /// What it does at once, with more words than [`Self::does`] knows.
-    fn more_does(&mut self, effect: &Effect) -> Option<Does> {
+    pub fn more_does(&mut self, effect: &Effect) -> Option<Does> {
         let points = self.points(effect);
         let times = self.number(&effect.times).map(|it| it as u32);
         Some(match effect.what.as_str() {
@@ -1006,7 +1008,7 @@ fn seconds_between(on: &str) -> Option<u64> {
 }
 
 /// `None` if one of them is not simulated.
-fn all_against(effect: &Effect) -> Option<Vec<Against>> {
+pub fn all_against(effect: &Effect) -> Option<Vec<Against>> {
     effect.against.iter().map(|it| against(it)).collect()
 }
 

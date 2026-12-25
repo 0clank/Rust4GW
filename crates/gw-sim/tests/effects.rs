@@ -494,3 +494,73 @@ fn something_can_be_added_to_spells_on_a_foe() {
     assert_eq!(with(at_foe(2, damage(50))), [7.0, 50.0]);
     assert_eq!(with(signet), [50.0]);
 }
+
+/// Hits for 10 with armor 60, and leaves its master without skills for 8 s when it dies.
+fn pet() -> Minion {
+    let fighter = Fighter::new(20).weapon((10, 10), DamageKind::Physical, ms(1_000));
+    Minion::new(fighter.armor(60), 200, 144.0).as_pet(ms(8_000))
+}
+
+fn with_pet(skills: impl IntoIterator<Item = SimSkill>) -> Sim {
+    let field = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+    let owner = player(skills).fighter(unarmed().pet(pet()));
+    Scenario::new(field.foe(idle(900.0))).player(owner).start()
+}
+
+fn pets(sim: &Sim) -> Vec<(AgentId, f32)> {
+    let all = sim.world(|world| world.fighting()).into_iter();
+    let all = all.filter(|(who, ..)| *who == Who::Minion);
+    all.map(|(_, _, agent, health)| (agent.id, health.round()))
+        .collect()
+}
+
+/// https://wiki.guildwars.com/wiki/Pet_attack: the next attack of the pet does it, and the ones after that do not.
+#[test]
+fn a_pet_fights_beside_its_master_and_a_pet_attack_counts_once() {
+    let harm = Deed::new(damage(33), To::Target);
+    let waits = Stay::new(ms(10_000))
+        .on(When::Hits, harm)
+        .counted(1, When::Hits);
+    let attack = skill(
+        1,
+        SkillKind::PetAttack,
+        Aim::Own,
+        [Deed::new(Does::Leaves(waits), To::Pet)],
+    );
+    let sim = with_pet([attack]);
+    wait(&sim, 500);
+    use_skill(&sim, 1);
+    wait(&sim, 500);
+    let foe = sim.world(|world| world.foes()[0].id);
+    send(&sim, Command::Attack(foe));
+    wait(&sim, 9_000);
+    let lost = hurt(&sim, Who::Foe);
+    assert_eq!(lost.iter().filter(|it| **it == 33.0).count(), 1, "{lost:?}");
+    assert!(
+        lost.iter().filter(|it| **it == 10.0).count() > 2,
+        "{lost:?}"
+    );
+}
+
+/// https://wiki.guildwars.com/wiki/Pet: its death keeps the master from using skills, and only a skill brings it back.
+#[test]
+fn a_dead_pet_stays_away_until_a_skill_brings_it_back() {
+    let sim = with_pet([at_foe(1, damage(50)), for_self(2, Does::RevivePet(25))]);
+    wait(&sim, 1_000);
+    let [(first, 200.0)] = pets(&sim)[..] else {
+        panic!("{:?}", pets(&sim));
+    };
+    sim.world(|world| world.kill(first));
+    wait(&sim, 5_000);
+    use_skill(&sim, 1);
+    wait(&sim, 2_000);
+    assert!(hurt(&sim, Who::Foe).is_empty());
+    assert!(pets(&sim).is_empty());
+    wait(&sim, 4_000);
+    use_skill(&sim, 1);
+    wait(&sim, 2_000);
+    assert_eq!(hurt(&sim, Who::Foe), [50.0]);
+    use_skill(&sim, 2);
+    wait(&sim, 400);
+    assert_eq!(pets(&sim).iter().map(|it| it.1).collect::<Vec<_>>(), [50.0]);
+}

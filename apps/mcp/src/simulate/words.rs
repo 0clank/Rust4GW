@@ -148,7 +148,7 @@ pub fn sense(text: &str) -> Option<Sense> {
         _ => {}
     }
     // Who chooses a skill sees to it, it is so in every fight, or it is how things are here anyway
-    const ANYWAY: [&str; 36] = [
+    const ANYWAY: [&str; 37] = [
         "wielding",
         "equipped",
         "your weapon deals",
@@ -185,6 +185,7 @@ pub fn sense(text: &str) -> Option<Sense> {
         "amount is percent of Health",
         "used on a foe",
         "foe hit by a",
+        "pet is alive",
     ];
     ANYWAY
         .iter()

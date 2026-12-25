@@ -257,7 +257,7 @@ Ranges are those of https://wiki.guildwars.com/wiki/Range and https://wiki.guild
 
 With `--team`, everybody wears and holds what the recording shows, and insignias, runes and parts of weapons do what the database
 says, each on its piece of armor and with its condition. Without it, all wear the usual insignias of their profession. Not
-simulated are armor against only blunt, piercing or slashing damage, longer knock-downs, and insignias for pets and for
+simulated are armor against only blunt, piercing or slashing damage, longer knock-downs, and insignias for
 held items. What the party wears and none of this can do is named at the end of a run.
 
 Jaya Bluffs was recorded a second time with the same team and the version 1c1e51d. Both runs were alike: 5,110 and 5,298 health that
