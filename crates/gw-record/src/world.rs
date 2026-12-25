@@ -20,6 +20,7 @@ use crate::landscape::{self, Heights, Side as BlockSide};
 use crate::visits::{self, FoeLog, VisitLog, Visits};
 use crate::{GROUND_FOLDER, VISITS_FOLDER, ground};
 
+mod allies;
 mod animals;
 mod areas;
 mod armor;
@@ -37,6 +38,7 @@ mod skills;
 mod sql;
 mod wiki_npcs;
 
+pub use allies::{Ally, allies};
 pub use armor::{SeenArmor, armor};
 use db::Said;
 pub use facts::{Question, facts};

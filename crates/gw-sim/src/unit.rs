@@ -229,10 +229,13 @@ pub(crate) enum Role {
         inside: Option<Vec<Stuff>>,
         is_locked: bool,
     },
-    /// An ally that an item has called, until its time is over.
+    /// An ally that fights with its own skills and is not in the party.
     Summoned {
-        master: AgentId,
-        until: Duration,
+        stays: Stays,
+        /// When its time is over, if an item has called it. The others belong to the map.
+        until: Option<Duration>,
+        /// The mission fails when it dies.
+        must_live: bool,
     },
     /// What happens when somebody uses it.
     Object(Answer),
@@ -243,6 +246,14 @@ pub(crate) enum Role {
     },
     /// A spider web or an egg, and what happens when it burns.
     Web(Answer),
+}
+
+/// Where an ally is without a foe.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Stays {
+    /// It goes to its master when it is farther away than the first number, until it is as close as the second one.
+    With(AgentId, f32, f32),
+    At(Position),
 }
 
 /// Of each attribute, by itself and for its skills.
@@ -572,8 +583,8 @@ impl Unit {
         id: AgentId,
         at: Position,
         ally: &Summoned,
-        master: AgentId,
-        until: Duration,
+        stays: Stays,
+        until: Option<Duration>,
     ) -> Self {
         let mut agent = Agent::new(id, AgentKind::Living, Allegiance::Npc, at);
         agent.primary = ally.profession;
@@ -581,6 +592,11 @@ impl Unit {
         let fighter = Some((*ally.fighter).clone());
         agent.level = level_of(&fighter);
         let energy = ally.fighter.energy.unwrap_or(0);
+        let role = Role::Summoned {
+            stays,
+            until,
+            must_live: false,
+        };
         let mut unit = Self {
             speed: speed_of(&fighter, WALKING_SPEED),
             fighter,
@@ -588,7 +604,7 @@ impl Unit {
             max_energy: energy,
             reach: ally.reach,
             is_fleshy: ally.is_fleshy,
-            ..Self::new(agent, Role::Summoned { master, until }, ally.health)
+            ..Self::new(agent, role, ally.health)
         };
         unit.set_skills(&ally.skills);
         unit.get_always();

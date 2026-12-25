@@ -1,4 +1,4 @@
-//! Allies from summoning stones: how they come, what they do and when they go.
+//! Allies that are not in the party, from summoning stones or of the map: how they come, what they do and when they go.
 
 use std::sync::Arc;
 
@@ -7,28 +7,54 @@ use gw_core::{Instance, SkillId, range};
 use super::choose::Only;
 use super::{Happened, World};
 use crate::fight::When;
+use crate::scenario::MapAlly;
 use crate::summons::Summons;
-use crate::unit::{Doing, Role, Unit};
+use crate::unit::{Doing, Role, Stays, Unit};
 
-/// Without a foe it stays this close to its master, as minions do. Made up.
+/// Without a foe one that was called stays this close to its master, as minions do. Made up.
 const FOLLOWS: f32 = 200.0;
+/// One of the map walks to the player when farther away than the first number, until it is as close as the second one. As
+/// Master Togo and Headmaster Vhang did in a recording of Zen Daijun: half of the time they were closer than 815, and seldom
+/// closer than 300 or farther away than 1,500.
+const GOES_ALONG: (f32, f32) = (1_000.0, 300.0);
+/// One with a post does not follow foes farther than this. Recorded guards went up to 1,480.
+const LEAVES_POST: f32 = 1_500.0;
+/// So close it is at its post. Made up.
+const AT_POST: f32 = 50.0;
 /// Ground that does nothing to them.
 // https://wiki.guildwars.com/wiki/Summoning_stone: "immune to the poisoned Swamp water in Kryta and Sulfurous Haze"
 const HARMLESS: [SkillId; 2] = [SkillId(585), SkillId(1384)];
 
 impl Unit {
-    /// Called by an item. It is on the side of the party, but not in it.
+    /// Called by an item, or an ally of the map. It is on the side of the party, but not in it.
     pub fn is_summoned(&self) -> bool {
         matches!(self.role, Role::Summoned { .. })
     }
 
-    /// Of the party, a foe, or called by the player, and no spirit or minion of a hero.
+    /// By an item, so that no other can be called.
+    fn was_called(&self) -> bool {
+        matches!(self.role, Role::Summoned { until: Some(_), .. })
+    }
+
+    /// The mission has failed, because this one had to live.
+    pub fn fails_mission(&self) -> bool {
+        self.agent.is_dead()
+            && matches!(
+                self.role,
+                Role::Summoned {
+                    must_live: true,
+                    ..
+                }
+            )
+    }
+
+    /// Of the party, a foe, or an ally, and no spirit or minion of a hero.
     pub fn is_somebody(&self) -> bool {
         self.is_party() || self.is_foe() || self.is_summoned()
     }
 
     pub fn withstands_ground(&self, effect: SkillId) -> bool {
-        self.is_summoned() && HARMLESS.contains(&effect)
+        self.was_called() && HARMLESS.contains(&effect)
     }
 }
 
@@ -43,7 +69,7 @@ impl World {
         if player.effects.iter().any(|it| it.skill == sickness) {
             return Err("the player has Summoning Sickness");
         }
-        if self.units.iter().any(|it| it.is_summoned() && it.is_up()) {
+        if self.units.iter().any(|it| it.was_called() && it.is_up()) {
             return Err("there is a summoned ally already");
         }
         match summons.only_below {
@@ -59,7 +85,8 @@ impl World {
         self.affect(0, sickness, time);
         let own = &self.units[0];
         let (master, at, plane) = (own.id(), own.agent.position, own.agent.plane);
-        let until = self.now + summons.lasts;
+        let until = Some(self.now + summons.lasts);
+        let stays = Stays::With(master, FOLLOWS, FOLLOWS);
         for part in &summons.parts {
             let mut chosen = None;
             for _ in 0..part.count {
@@ -73,7 +100,7 @@ impl World {
                     continue;
                 };
                 let id = self.new_id();
-                let mut unit = Unit::summoned(id, at, ally, master, until);
+                let mut unit = Unit::summoned(id, at, ally, stays, until);
                 unit.agent.plane = plane;
                 self.units.push(unit);
                 self.happened(Happened::Summoned(id));
@@ -84,12 +111,42 @@ impl World {
         }
     }
 
-    /// Fights like a foe, for the party. Without a foe near it, it looks after itself and follows its master.
-    pub(super) fn summoned_decision(&mut self, index: usize) {
-        let unit = &self.units[index];
-        let Role::Summoned { master, .. } = unit.role else {
+    /// The allies that are on the map from the beginning.
+    pub(super) fn place_allies(&mut self, allies: Vec<MapAlly>) {
+        let Some(player) = self.units.first().map(Unit::id) else {
             return;
         };
+        for ally in allies {
+            let (far, near) = GOES_ALONG;
+            let stays = match ally.goes_along {
+                true => Stays::With(player, far, near),
+                false => Stays::At(ally.at),
+            };
+            let id = self.new_id();
+            let mut unit = Unit::summoned(id, ally.at, &ally.is, stays, None);
+            unit.agent.plane = ally.plane;
+            if let Role::Summoned { must_live, .. } = &mut unit.role {
+                *must_live = ally.must_live;
+            }
+            self.units.push(unit);
+            self.happened(Happened::JoinedByAlly(id));
+        }
+    }
+
+    /// Fights like a foe, for the party. Without a foe near it, it looks after itself and goes where it stays.
+    pub(super) fn summoned_decision(&mut self, index: usize) {
+        let unit = &self.units[index];
+        let Role::Summoned { stays, .. } = unit.role else {
+            return;
+        };
+        // Nothing happens where nobody of the party can see it, as with foes that fight each other
+        let party = self.units.iter().filter(|it| it.is_party());
+        if party
+            .clone()
+            .all(|it| it.distance_to(unit) > range::COMPASS)
+        {
+            return;
+        }
         let has_foe = |foe: &Unit| foe.can_be_hurt() && unit.may_fight(foe);
         if self.units.iter().any(has_foe) {
             let doing = self.foe_by_rules(index);
@@ -108,12 +165,19 @@ impl World {
         let at = self.units[index].agent.position;
         let wish = self.wished_skill(index, None, Only::All, |unit, range| near(unit, range, at));
         let unit = &self.units[index];
-        let master = self.find(master).map(|it| &self.units[it]);
-        let doing = wish.unwrap_or(match master {
-            Some(master) if master.distance_to(unit) > FOLLOWS => {
-                Doing::Walk(master.agent.position)
+        let goal = match stays {
+            Stays::With(master, far, near) => {
+                let walks = matches!(unit.doing, Doing::Walk(_));
+                let most = if walks { near } else { far };
+                let master = self.find(master).map(|it| self.units[it].agent.position);
+                master.map(|at| (at, most))
             }
-            _ => Doing::Nothing,
+            Stays::At(post) => Some((post, AT_POST)),
+        };
+        let away = goal.filter(|(at, most)| unit.agent.position.distance_to(*at) > *most);
+        let doing = wish.unwrap_or(match away {
+            Some((at, _)) => Doing::Walk(at),
+            None => Doing::Nothing,
         });
         self.units[index].doing = doing;
     }
@@ -121,16 +185,26 @@ impl World {
     /// Their time is over.
     pub(super) fn end_summoned(&mut self) {
         let now = self.now;
-        self.units
-            .retain(|unit| !matches!(unit.role, Role::Summoned { until, .. } if until <= now));
+        self.units.retain(
+            |unit| !matches!(unit.role, Role::Summoned { until: Some(until), .. } if until <= now),
+        );
     }
 }
 
 impl Unit {
-    /// Whether a summoned ally attacks this one: whoever fights the party, and others that come near, as minions do.
+    /// Whether an ally attacks this one: whoever fights the party, and others that come near, as minions do. One with a post
+    /// stays near it.
     pub fn may_fight(&self, other: &Self) -> bool {
         let away = other.distance_to(self);
+        let is_too_far = match self.role {
+            Role::Summoned {
+                stays: Stays::At(post),
+                ..
+            } => other.agent.position.distance_to(post) > LEAVES_POST,
+            _ => false,
+        };
         self.is_against(other)
+            && !is_too_far
             && !other.is_unseen()
             && (away <= range::EARSHOT || other.is_fought() && away <= range::SPIRIT)
     }

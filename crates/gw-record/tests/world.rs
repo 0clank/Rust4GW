@@ -1642,7 +1642,7 @@ fn heights_are_kept_when_an_older_file_has_none() {
     write(400, "");
     home.add(1, ARRIVED);
     let db = rusqlite::Connection::open(home.0.join("world/world.db")).unwrap();
-    db.execute_batch("DROP TABLE running_foe; DROP TABLE seen_armor; DROP TABLE foe_armor_level; DROP VIEW ground_effect_missing; DROP TABLE ground_effect_area; DROP TABLE ground_effect_place; DROP TABLE ground_effect_does; DROP TABLE ground_effect; DROP TABLE shrine; DROP TABLE foe_rival; DROP TABLE foe_habit; DROP VIEW npc_of_wiki; DROP VIEW location_key; DROP TABLE wiki_npc_quest; DROP TABLE wiki_npc_ware_cost; DROP TABLE wiki_npc_ware; DROP TABLE wiki_npc_location; DROP TABLE wiki_npc_service; DROP TABLE wiki_npc; DROP TABLE seen_build_skill; DROP TABLE seen_build_rank; DROP TABLE seen_build_value; DROP TABLE seen_build; DROP TABLE seen_party_speed; DROP TABLE seen_party_effect; DROP TABLE seen_spirit; DROP TABLE party_visit; DROP TABLE foe_rank; DROP TABLE consumable_effect; DROP TABLE consumable; DELETE FROM measure WHERE name IN ('energy', 'from_player'); DELETE FROM rule WHERE name IN ('move_speed', 'fastest_move_percent'); DROP TABLE foe_guess; ALTER TABLE seen_foe DROP COLUMN is_guess; DROP VIEW late_foe; ALTER TABLE spawn DROP COLUMN wave; ALTER TABLE spawn DROP COLUMN player_x; ALTER TABLE spawn DROP COLUMN player_y; DROP VIEW animal_on_map; DROP TABLE seen_animal; DROP TABLE animal_visit; DROP TABLE area_animal; DROP TABLE animal; DROP TABLE ground_height; DROP TABLE door; DROP VIEW ware_exactly; DROP TABLE dye; ALTER TABLE upgrade DROP COLUMN digits; DROP TABLE boss_spawn_when; DROP TABLE boss_spawn_point; DROP TABLE boss_spawn; DROP TABLE boss; CREATE TABLE boss_place (id INTEGER); PRAGMA user_version = 2")
+    db.execute_batch("DROP TABLE wiki_npc_skill; DROP TABLE wiki_npc_rank; DROP TABLE ally_must_live; ALTER TABLE npc DROP COLUMN goes_along; DROP TABLE running_foe; DROP TABLE seen_armor; DROP TABLE foe_armor_level; DROP VIEW ground_effect_missing; DROP TABLE ground_effect_area; DROP TABLE ground_effect_place; DROP TABLE ground_effect_does; DROP TABLE ground_effect; DROP TABLE shrine; DROP TABLE foe_rival; DROP TABLE foe_habit; DROP VIEW npc_of_wiki; DROP VIEW location_key; DROP TABLE wiki_npc_quest; DROP TABLE wiki_npc_ware_cost; DROP TABLE wiki_npc_ware; DROP TABLE wiki_npc_location; DROP TABLE wiki_npc_service; DROP TABLE wiki_npc; DROP TABLE seen_build_skill; DROP TABLE seen_build_rank; DROP TABLE seen_build_value; DROP TABLE seen_build; DROP TABLE seen_party_speed; DROP TABLE seen_party_effect; DROP TABLE seen_spirit; DROP TABLE party_visit; DROP TABLE foe_rank; DROP TABLE consumable_effect; DROP TABLE consumable; DELETE FROM measure WHERE name IN ('energy', 'from_player'); DELETE FROM rule WHERE name IN ('move_speed', 'fastest_move_percent'); DROP TABLE foe_guess; ALTER TABLE seen_foe DROP COLUMN is_guess; DROP VIEW late_foe; ALTER TABLE spawn DROP COLUMN wave; ALTER TABLE spawn DROP COLUMN player_x; ALTER TABLE spawn DROP COLUMN player_y; DROP VIEW animal_on_map; DROP TABLE seen_animal; DROP TABLE animal_visit; DROP TABLE area_animal; DROP TABLE animal; DROP TABLE ground_height; DROP TABLE door; DROP VIEW ware_exactly; DROP TABLE dye; ALTER TABLE upgrade DROP COLUMN digits; DROP TABLE boss_spawn_when; DROP TABLE boss_spawn_point; DROP TABLE boss_spawn; DROP TABLE boss; CREATE TABLE boss_place (id INTEGER); PRAGMA user_version = 2")
         .unwrap();
     drop(db);
 
@@ -1968,4 +1968,72 @@ fn npcs_are_found_in_the_wiki_by_name_and_map() {
     let answer = ask(None, Some("Droknar"));
     assert!(answer.contains("1 more NPCs by the wiki"), "{answer}");
     assert!(answer.contains("  Moles (collector)"), "{answer}");
+}
+
+/// A visit of a mission or an explorable area, with the player and an NPC who are at these places one after the other.
+fn with_npc(map: (u32, &str), npc: (&str, u8, &str), places: &[(i32, i32)]) -> String {
+    let ((id, map), (name, level, profession)) = (map, npc);
+    let mut text = format!(
+        r#"{{"t":0,"is":"map","id":{id},"name":"{map}","explorable":true,"since":500}}
+{{"t":0,"is":"seen","agent":1,"side":"me","model":3,"level":20,"profession":"ranger","boss":false}}
+{{"t":0,"is":"seen","agent":7,"side":"npc","model":200,"level":{level},"profession":"{profession}","boss":false}}
+{{"t":0,"is":"name","agent":7,"name":"{name}"}}
+"#
+    );
+    for (t, (me, npc)) in places.iter().enumerate() {
+        text += &format!(
+            r#"{{"t":{t},"is":"places","all":[{{"a":1,"x":{me},"y":0,"hp":100}},{{"a":7,"x":{npc},"y":0,"hp":100}}]}}
+"#
+        );
+    }
+    text
+}
+
+/// The skills are those of https://wiki.guildwars.com/wiki/Master_Togo: "Not in Minister Cho's Estate", and Restoration Magic 15,
+/// 20 in hard mode. He "must survive" in the mission.
+#[test]
+fn an_ally_has_the_skills_and_ranks_that_the_wiki_gives_for_the_map() {
+    let home = Home::new("ally-of-mission").with_our_database();
+    let togo = ("Master Togo", 20, "ritualist");
+    let way = [(0, 100), (3_000, 2_500), (6_000, 5_400), (9_000, 8_300)];
+    home.add(1, &with_npc((213, "Zen Daijun"), togo, &way));
+    let of = |is_hard| world::allies(&home.0, 213, is_hard).unwrap().remove(0);
+    let (normal, hard) = (of(false), of(true));
+    assert!(normal.skills.contains(&"Spirit Rift".into()));
+    assert!(normal.skills.contains(&"Recuperation".into()));
+    // Of the Bonus Mission Pack, and only for the mainland
+    assert!(!normal.skills.contains(&"Dragon Empire Rage".into()));
+    assert!(!normal.skills.contains(&"Vengeful Was Khanhei".into()));
+    assert_eq!(normal.ranks["Restoration Magic"], 15);
+    assert_eq!(hard.ranks["Restoration Magic"], 20);
+    assert!(normal.goes_along && normal.must_live);
+}
+
+/// https://wiki.guildwars.com/wiki/Canthan_Guard: another set of skills "During Winds of Change", and Tactics 14 to 16 at level 20.
+#[test]
+fn a_guard_does_not_go_along_and_has_the_skills_of_no_other_quest() {
+    let home = Home::new("ally-with-post").with_our_database();
+    let guard = ("Canthan Guard", 20, "warrior");
+    // The player walks past, while the guard is on patrol
+    let way = [(0, 1_000), (1_000, 3_000), (9_000, 5_000), (15_000, 1_000)];
+    home.add(1, &with_npc((237, "Haiju Lagoon"), guard, &way));
+    let all = world::allies(&home.0, 237, true).unwrap();
+    let ally = &all[0];
+    assert!(!ally.goes_along && !ally.must_live);
+    let skills = [
+        "\"Watch Yourself!\"",
+        "Healing Signet",
+        "Protector's Defense",
+        "Seeking Blade",
+    ];
+    assert_eq!(ally.skills, skills);
+    assert_eq!(ally.ranks["Tactics"], 15);
+}
+
+#[test]
+fn somebody_whose_skills_nobody_knows_is_no_ally() {
+    let home = Home::new("no-ally").with_our_database();
+    let nobody = ("Nobody Knows", 20, "warrior");
+    home.add(1, &with_npc((237, "Haiju Lagoon"), nobody, &[(0, 100)]));
+    assert_eq!(world::allies(&home.0, 237, true).unwrap(), []);
 }
