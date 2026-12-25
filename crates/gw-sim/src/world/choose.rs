@@ -361,12 +361,16 @@ impl World {
         // It makes up its mind at any time in an attack, and does not finish it when it uses a skill then
         let when = self.units[index].attack_time().mul_f32(self.dice.roll());
         let unit = &mut self.units[index];
+        let has_turned = looks_again && unit.aim.is_some_and(|last| last != id);
         unit.aim = Some(id);
         // It does not finish an attack on somebody else, and begins the new one at once
         if unit.swing.is_some_and(|swing| swing.target != id) {
             unit.swing = None;
             unit.next_hit = now;
-            unit.attacks_until = now + when;
+        }
+        // First it attacks whom it has turned to
+        if has_turned {
+            unit.attacks_until = now.max(unit.next_hit) + when;
         }
         // Healing that is ready again soon does not wait. About everything else it makes up its mind after each skill and after each attack
         let unit = &self.units[index];
