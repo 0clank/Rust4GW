@@ -295,6 +295,44 @@ fn a_foe_mostly_attacks_after_an_interrupt() {
     assert!((5..50).contains(&again), "{again}");
 }
 
+/// In recordings a quarter of the skills that broke off an attack of a hero came in its first 0.4 s, and a quarter after 1.1 s.
+#[test]
+fn heroes_choose_a_skill_at_any_time_in_an_attack() {
+    let foe = Foe::at(700.0, 0.0).health(1_000_000);
+    let foe = foe.fighter(unarmed().speed(0.0));
+    let spell = at_foe(1, Does::Damage(1, None)).recharge(ms(4_000));
+    let hero = player([spell.energy(0)]);
+    let sim = Scenario::new(field([foe.notices(5_000.0)]))
+        .player(player([]).health(100_000))
+        .hero(HeroId(1), hero)
+        .start();
+    wait(&sim, 300_000);
+    let log = sim.log();
+    let hero = log.iter().find_map(|it| match it.what {
+        Happened::SkillBegun { by, .. } => Some(by),
+        _ => None,
+    });
+    let (mut attacked_at, mut times) = (None, Vec::new());
+    for entry in log {
+        match entry.what {
+            Happened::Attacks { by, .. } if Some(by) == hero => attacked_at = Some(entry.at),
+            Happened::SkillBegun { .. } => {
+                times.extend(attacked_at.take().map(|at| entry.at - at));
+            }
+            _ => {}
+        }
+    }
+    let part = |range: std::ops::Range<u64>| {
+        let those = times
+            .iter()
+            .filter(|it| (ms(range.start)..ms(range.end)).contains(it));
+        those.count() as f32 / times.len() as f32
+    };
+    assert!(times.len() > 30, "{times:?}");
+    assert!((0.1..0.4).contains(&part(0..400)), "{times:?}");
+    assert!(part(900..2_000) > 0.25, "{times:?}");
+}
+
 /// None of 1,614 recorded attacks right after a skill was on somebody new, except on the target of the skill.
 #[test]
 fn a_foe_goes_on_with_its_target_after_a_skill() {

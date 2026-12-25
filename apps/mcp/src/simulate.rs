@@ -45,7 +45,7 @@ use gw_record::world::{
 };
 use gw_sim::fight::{DamageKind, Deed, Does, Fighter, SkillKind, Stay, To};
 use gw_sim::{
-    Character, Foe, Ground, GroundEffect, Happened, Map, MapAlly, Moves, Scenario, SimSkill,
+    Character, Foe, Ground, GroundEffect, Happened, Map, MapAlly, Moves, Scenario, SimSkill, Stuff,
     Terrain, Who, World, skills,
 };
 
@@ -128,6 +128,16 @@ const MORE_ENERGY_OF_FOES: f32 = 1.0;
 /// In recordings of four maps, attacks of elementalists with wands and without Union took mostly 9 to 14 from the player. With this it
 /// is 10 to 14, and without it 7 to 10. See also [`weapons`].
 const ARMOR_IGNORED_BY_FOES: u32 = 20;
+/// How often a foe drops something for the party that the bot picks up, and something that it leaves.
+// https://wiki.guildwars.com/wiki/Loot_scaling has no number. In ten recordings 29.6% of 812 foes dropped something for the player of
+// a party of four, and 17.8% of 1,040 for one of six, which is 1.1 for the whole party in both. The bot picked up 76% of it
+const DROPS_WANTED: f32 = 0.84;
+const DROPS_UNWANTED: f32 = 0.26;
+const GOLD_OF_FOE: u32 = 50;
+/// A white staff, which the loot settings leave.
+const STAFF: ModelId = ModelId(735);
+const KIND_OF_STAFF: u32 = 26;
+const WHITE: u32 = 2621;
 /// A hero who used a skill less than once in so many seconds of fights had it switched off most of the time.
 const SELDOM: f64 = 200.0;
 
@@ -1045,6 +1055,10 @@ impl<'a> Loader<'a> {
             .model(ModelId(model))
             .health(health)
             .reach(weapon.reach);
+        let staff = Stuff::new(STAFF).kind(KIND_OF_STAFF).rarity(WHITE);
+        foe = foe
+            .may_drop(DROPS_WANTED, Stuff::gold(GOLD_OF_FOE))
+            .may_drop(DROPS_UNWANTED, staff);
         if is_boss {
             foe = foe.boss();
         }

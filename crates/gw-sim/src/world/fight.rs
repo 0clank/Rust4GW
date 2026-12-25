@@ -59,6 +59,10 @@ const BESIDE: f32 = 40.0;
 const DEEPEST: u32 = 4;
 /// Without fighting for so long, all adrenaline is gone. https://wiki.guildwars.com/wiki/Adrenaline
 const LOSES_ADRENALINE: Duration = ms(25_000);
+/// How near a foe has to be for a spirit to attack it.
+// https://wiki.guildwars.com/wiki/Attack_spirit has the range of a longbow, 1,498. But of 14,214 recorded attacks of spirits only 5%
+// were on somebody more than 1,310 to 1,340 away, and up to 1,250 they became more with the distance
+const SPIRITS_SHOOT: f32 = 1_280.0;
 /// So many of the party have to be hurt before a hero drops ashes that heal.
 const DROPS_FOR: usize = 3;
 /// No other skill takes so long to recharge.
@@ -3960,12 +3964,12 @@ impl World {
     /// A foe in range that is fighting. Spirits of foes take whomever foes would.
     fn spirits_target(&mut self, index: usize) -> Option<usize> {
         if self.units[index].is_hostile() {
-            return self.whom_foes_attack(index, range::exact::LONGBOW);
+            return self.whom_foes_attack(index, SPIRITS_SHOOT);
         }
         let at = self.units[index].agent.position;
         self.whom_summons_attack(index, |unit| {
             let away = unit.agent.position.distance_to(at);
-            unit.can_be_hurt() && unit.is_fought() && away <= range::exact::LONGBOW
+            unit.can_be_hurt() && unit.is_fought() && away <= SPIRITS_SHOOT
         })
     }
 

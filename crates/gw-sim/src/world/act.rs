@@ -26,11 +26,12 @@ const ALERTS: f32 = 500.0;
 // https://guildwars.fandom.com/wiki/Aggro says only that they all come. In recordings of hard mode 72% of those within 250 did
 // something after 0.5 s, 47% within 500, 41% within 750 and 15% within 1,000. After 3 s it was 95, 82, 78 and 36%
 const COMES_AT_ONCE: (f32, f32) = (0.75, 0.0005);
-/// Seconds that the others take on average for each unit between them.
-const COMES_LATER: f32 = 0.005;
-/// Foes and heroes wait up to so long before they do something after a skill. In 957 cases of seven recordings the next skill of a foe
-/// began at once in 37%, about 0.25 s later in 43%, and up to 0.5 s later in 14%. That is 0.17 s on average. Heroes began theirs at
-/// once in 19 to 42% of about 7,800 cases in six recordings, and otherwise waited rather longer than foes.
+/// Seconds that the others take on average, however far away they are. In eight recordings about as many of those 300 to 1,000 away
+/// walked to the party within 3 s of the first deed (63 to 67%), whatever the distance.
+const COMES_LATER: f32 = 2.0;
+/// Foes wait up to so long before they do something after a skill. In 957 cases of seven recordings the next skill of a foe began at
+/// once in 37%, about 0.25 s later in 43%, and up to 0.5 s later in 14%. That is 0.17 s on average. Heroes with another skill to use
+/// began it at once in three quarters of 1,975 cases.
 const PAUSE: Duration = ms(350);
 /// Dead foes are gone after this time, except for bosses.
 // https://wiki.guildwars.com/wiki/Corpse
@@ -74,6 +75,9 @@ const PLACES: [(f32, f32); 7] = [
     (-100.0, 0.0),
     (-100.0, 100.0),
 ];
+/// Chance that a hero attacks after a skill although it could use another one on a foe. In recordings mesmers did so after 43% of
+/// their skills, and simulated ones without this after 27%.
+const OVERLOOKS_FOES: f32 = 0.22;
 /// A hero this close to its place stays where it is.
 const IN_PLACE: f32 = 25.0;
 /// Foes and heroes go on for up to so long after somebody is in range. With it they stand as far from their targets as in recordings
@@ -259,7 +263,7 @@ impl World {
             return;
         }
         let part = (1.0 - self.dice.roll()).max(f32::EPSILON);
-        let wait = Duration::from_secs_f32(-part.ln() * COMES_LATER * away);
+        let wait = Duration::from_secs_f32(-part.ln() * COMES_LATER);
         let at = self.now + wait;
         self.units[index].told.push(ToldOf { side, at });
     }
@@ -441,11 +445,13 @@ impl World {
         {
             return Doing::Walk(self.place_of_hero(index));
         }
-        let skill = if self.units[index].fighter.is_none() {
+        let goes_back = has_rules && flag.is_none() && self.goes_back(index);
+        let goes_on = has_rules && self.goes_on_attacking(index);
+        let skill = if !has_rules {
             None
         } else if self.units[index].is_busy(self.now) {
             return self.units[index].doing;
-        } else if flag.is_none() && self.goes_back(index) {
+        } else if goes_back {
             return Doing::Walk(self.place_of_hero(index));
         } else {
             let aim = self.target_of_hero(index, flag);
@@ -455,17 +461,51 @@ impl World {
                 None if player.is_up() => (Some(player.agent.position), STAYS_NEAR),
                 None => (None, 0.0),
             };
-            self.wished_skill(index, aim, Only::All, |unit, range| {
+            // It only thinks of attacking right after a skill, and not in the middle of an attack
+            let is_after_skill = self.units[index].used_skill_last;
+            let only = if goes_on {
+                Only::Interrupting
+            } else if is_after_skill && self.dice.roll() < OVERLOOKS_FOES {
+                Only::Helping
+            } else {
+                Only::All
+            };
+            self.wished_skill(index, aim, only, |unit, range| {
                 // Somebody who has to touch its target goes there
                 let goes = flag.is_none() && range < range::NEARBY;
                 goes || place
                     .is_none_or(|place| place.distance_to(unit.agent.position) <= range + strays)
             })
         };
-        skill.unwrap_or_else(|| self.simple_decision(index, flag))
+        skill.unwrap_or_else(|| {
+            if goes_on {
+                return self.units[index].doing;
+            }
+            let doing = self.simple_decision(index, flag);
+            if has_rules && matches!(doing, Doing::Attack(_)) {
+                // Like foes, it makes up its mind at any time in the next attack
+                let part = self.dice.roll();
+                let unit = &mut self.units[index];
+                let when = unit.attack_time().mul_f32(part);
+                unit.attacks_until = unit.next_hit.max(self.now) + when;
+            }
+            doing
+        })
     }
 
-    /// Whether a hero that shoots or casts goes back to the player before it does anything else.
+    /// Whether a hero attacks and thinks of no skill yet but an interrupt. In recordings half of the skills of heroes that broke off an
+    /// attack came more than 0.8 s after its beginning, and a tenth in the first 0.2 s.
+    fn goes_on_attacking(&self, index: usize) -> bool {
+        let hero = &self.units[index];
+        let Doing::Attack(target) = hero.doing else {
+            return false;
+        };
+        let target = self.find(target).map(|it| &self.units[it]);
+        self.now < hero.attacks_until && target.is_some_and(|it| it.is_up())
+    }
+
+    /// Whether a hero that shoots or casts goes back to the player before it does anything else. It can come to that during a skill,
+    /// and goes after it.
     fn goes_back(&mut self, index: usize) -> bool {
         let (hero, player) = (&self.units[index], &self.units[0]);
         if !player.is_up() || hero.reach <= range::NEARBY {
@@ -473,15 +513,18 @@ impl World {
         }
         let away = hero.distance_to(player);
         let chance = GOES_BACK.iter().rev().find(|(from, _)| away > *from);
-        let comes_back = if hero.comes_back {
-            // The way can end further away, as at a wall
-            away > IS_BACK && hero.agent.velocity != (0.0, 0.0)
-        } else {
-            let part = THINK.as_secs_f32();
-            chance.is_some_and(|(_, chance)| self.dice.roll() < chance * part)
-        };
-        self.units[index].comes_back = comes_back;
-        comes_back
+        // The way can end further away, as at a wall
+        let still_walks = hero.comes_back && away > IS_BACK && hero.agent.velocity != (0.0, 0.0);
+        let part = THINK.as_secs_f32();
+        let begins =
+            !hero.comes_back && chance.is_some_and(|(_, chance)| self.dice.roll() < chance * part);
+        let hero = &mut self.units[index];
+        if hero.is_busy(self.now) {
+            hero.wants_back |= begins;
+            return false;
+        }
+        hero.comes_back = still_walks || begins || std::mem::take(&mut hero.wants_back);
+        hero.comes_back
     }
 
     fn simple_decision(&self, index: usize, flag: Option<Position>) -> Doing {
@@ -902,8 +945,8 @@ impl World {
         let unit = &mut self.units[index];
         unit.stop_cast();
         let recharge = unit.recharge_of(cast.slot) / if is_half { 2 } else { 1 };
-        // The player is quicker, and heroes wait like foes
         let waits = !matches!(unit.role, Role::Player);
+        let is_foe = unit.is_foe();
         let skill = &unit.skills[cast.slot].skill;
         let is_attack = unit.fighter.is_some() && skill.kind == SkillKind::Attack;
         let rest = if is_attack {
@@ -915,7 +958,7 @@ impl World {
         // It can have been stolen or disabled in the meantime
         slot.ready_at = slot.ready_at.max(now + recharge);
         unit.free_at = now + rest;
-        if waits && slot.skill.data.aftercast > Duration::ZERO {
+        if is_foe && slot.skill.data.aftercast > Duration::ZERO {
             unit.free_at += PAUSE.mul_f32(self.dice.roll());
         }
         let mut used = slot.skill.clone();
@@ -938,8 +981,8 @@ impl World {
         // Unless it was told to do something else in the meantime
         if unit.doing == Doing::Use(cast.slot, cast.target) {
             unit.doing = match effect {
-                // A foe decides anew, and perhaps uses the next skill without an attack before it
-                _ if unit.is_foe() && unit.fighter.is_some() => Doing::Nothing,
+                // Foes and heroes decide anew, and perhaps use the next skill without an attack before it
+                _ if waits && unit.fighter.is_some() => Doing::Nothing,
                 Effect::Damage(_) => Doing::Attack(cast.target),
                 _ if used.aim == Aim::Foe => Doing::Attack(cast.target),
                 _ => Doing::Nothing,
@@ -1347,6 +1390,7 @@ impl World {
     /// Sets the dead bit, and takes away foes that have been dead for long.
     pub(super) fn bury(&mut self) {
         let now = self.now;
+        let members = self.units.iter().filter(|unit| unit.is_party()).count();
         for index in 0..self.units.len() {
             let unit = &mut self.units[index];
             if unit.fell_at.is_none_or(|at| now - at < FALL_TIME) || unit.agent.is_dead() {
@@ -1358,10 +1402,21 @@ impl World {
             if unit.is_foe() && self.is_vanquish && is_first_death {
                 self.killed += 1;
             }
-            let drops = match &mut unit.role {
-                Role::Foe { kind, .. } => std::mem::take(&mut kind.drops),
-                _ => Vec::new(),
+            let (mut drops, may_drop) = match &mut unit.role {
+                Role::Foe { kind, .. } => (
+                    std::mem::take(&mut kind.drops),
+                    std::mem::take(&mut kind.may_drop),
+                ),
+                _ => Default::default(),
             };
+            if !may_drop.is_empty() {
+                let mut roll = self.dice.roll() * members as f32;
+                let chosen = may_drop.into_iter().find(|(chance, _)| {
+                    roll -= chance;
+                    roll < 0.0
+                });
+                drops.extend(chosen.map(|(_, stuff)| stuff));
+            }
             let at = unit.agent.position;
             let unit_is_boss = matches!(&unit.role, Role::Foe { kind, .. } if kind.boss);
             // SoO.au3: PickUpTorch "again in case of death"

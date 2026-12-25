@@ -336,7 +336,7 @@ fn heroes_notice_a_skill_after_a_moment_and_sometimes_too_late() {
 fn heroes_only_interrupt_a_skill_if_they_are_in_time() {
     let stop = Deed::new(Does::Interrupt { only_spells: false }, To::Target);
     // Whether the hero used its interrupt, and whether the foe got its spell through
-    let ends = |takes: u64| {
+    let ends = |takes: u64, seed: u64| {
         let interrupt = SimSkill::new(2, Effect::Nothing)
             .range(1_000.0)
             .activation(ms(takes))
@@ -346,6 +346,7 @@ fn heroes_only_interrupt_a_skill_if_they_are_in_time() {
         let sim = Scenario::new(field().foe(foe))
             .player(mage([]))
             .hero(HeroId(1), mage([interrupt]))
+            .seed(seed)
             .start();
         wait(&sim, 40_000);
         let used = |id: u32| {
@@ -354,8 +355,10 @@ fn heroes_only_interrupt_a_skill_if_they_are_in_time() {
         };
         (used(2), used(1))
     };
-    assert_eq!(ends(3_000), (true, false));
-    assert_eq!(ends(9_000), (false, true));
+    let in_time: Vec<_> = (0..10).map(|seed| ends(3_000, seed)).collect();
+    assert!(in_time.contains(&(true, false)), "{in_time:?}");
+    assert!(!in_time.contains(&(true, true)), "{in_time:?}");
+    assert!((0..10).all(|seed| ends(9_000, seed) == (false, true)));
 }
 
 #[test]
@@ -394,6 +397,26 @@ fn a_spirit_attacks_a_foe_that_fights_until_its_time_is_over() {
     // It begins an attack after 2.1 to 3.6 s, depending on how soon it finds the foe, and the next one 2 s later. Each aims for 0.9 s
     // and flies 0.4 s, so the second one hits after 5.4 to 6.9 s
     assert_eq!(hurt(&sim, Who::Foe), [24.0; 2]);
+}
+
+/// In recordings they shoot at foes up to about 1,280 away, although the wiki says as far as a longbow, 1,498.
+#[test]
+fn spirits_attack_no_foes_further_away_than_in_recordings() {
+    let shots_at = |x| {
+        let spirit = Spirit::new(10, LONG).attacks(Does::Damage(24, None));
+        let foe = Foe::at(x, 0.0).notices(5_000.0).reach(1_600.0);
+        let sim = Scenario::new(field().foe(foe.fighter(unarmed().speed(0.0))))
+            .player(mage([ritual(1, spirit)]))
+            .start();
+        wait(&sim, 500);
+        let (slot, target) = (SkillSlot::new(1).unwrap(), None);
+        let session = Session::new(&sim, Control::new(), 1, |_| {});
+        session.send(Command::UseSkill { slot, target }).unwrap();
+        wait(&sim, 15_000);
+        hurt(&sim, Who::Foe).len()
+    };
+    assert!(shots_at(1_200.0) > 2);
+    assert_eq!(shots_at(1_450.0), 0);
 }
 
 /// The spirit begins after 2.1 s and shoots at the first foe at 3 s, and that arrives at 3.2 s. The other foe is much further away.
@@ -2111,9 +2134,9 @@ fn twenty_spells() -> impl Iterator<Item = SimSkill> {
     (1..=20).map(|id| spell(id, fire(1)).activation(ms(1_000)).recharge(LONG))
 }
 
-/// They wait up to 0.35 seconds more.
+/// Foes wait up to 0.35 seconds more. Heroes began the next skill at once in three quarters of 1,975 recorded cases.
 #[test]
-fn foes_and_heroes_wait_a_moment_between_two_skills() {
+fn foes_wait_a_moment_between_two_skills_and_heroes_do_not() {
     let foe = || Foe::at(900.0, 0.0).health(100_000);
     let fighter = unarmed().energy(1_000);
     let caster = twenty_spells().fold(foe().fighter(fighter), Foe::skill);
@@ -2124,12 +2147,12 @@ fn foes_and_heroes_wait_a_moment_between_two_skills() {
         .player(mage([]).health(100_000))
         .hero(HeroId(1), mage(twenty_spells()).energy(1_000))
         .start();
-    for sim in [of_foe, of_hero] {
+    for (sim, waits) in [(of_foe, true), (of_hero, false)] {
         wait(&sim, 120_000);
         let gaps = gaps_between_skills(&sim);
         assert!(gaps.len() >= 5, "{gaps:?}");
         assert!(gaps.iter().all(|it| *it >= 1_750), "{gaps:?}");
-        assert!(gaps.iter().any(|it| *it >= 1_950), "{gaps:?}");
+        assert_eq!(gaps.iter().any(|it| *it >= 1_950), waits, "{gaps:?}");
     }
 }
 
@@ -2570,4 +2593,27 @@ fn foes_come_to_help_one_after_the_other() {
     let at_once = part(400);
     assert!((0.45..0.75).contains(&at_once), "{at_once}");
     assert!(part(15_000) > 0.97);
+}
+
+/// In recordings as many of those 300 to 1,000 away walked to the party within 3 s, whatever the distance. That is about 8 of 10
+/// of those who come at all.
+#[test]
+fn those_far_from_the_first_foe_come_as_soon_as_those_near_it() {
+    let comes_in_time = |away: f32, seed| {
+        let foe = |x| {
+            let foe = Foe::at(x, 0.0).notices(950.0).reach(300.0);
+            foe.fighter(unarmed()).in_group(1)
+        };
+        let foes = [foe(900.0), foe(900.0 + away)];
+        let sim = Scenario::new(foes.into_iter().fold(field(), Map::foe))
+            .player(mage([]).health(100_000))
+            .seed(seed)
+            .start();
+        wait(&sim, 3_300);
+        sim.world(|world| world.foes()[1].position.x < 899.0 + away)
+    };
+    for away in [300.0, 900.0] {
+        let part = (0..200).filter(|&seed| comes_in_time(away, seed)).count() as f32 / 200.0;
+        assert!((0.7..0.95).contains(&part), "{away}: {part}");
+    }
 }
