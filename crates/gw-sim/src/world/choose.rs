@@ -11,7 +11,7 @@ use crate::fight::{
 };
 use crate::ms;
 use crate::scenario::SimSkill;
-use crate::unit::{Doing, Role, Unit};
+use crate::unit::{Doing, Favor, Role, Unit};
 
 /// Whom foes attack. Each of these adds to how much a target is worth, and one that is worth 1 more is chosen e times as often.
 /// Fitted with 3,833 new targets of attacks and 4,075 of spells in recordings of 13 maps, without telling it the map.
@@ -120,8 +120,8 @@ const TIRED: f32 = 0.5;
 /// Nobody pays with its health with less than this part of it. Made up, as the wiki says nothing about it.
 const ENOUGH_TO_SACRIFICE: f32 = 0.5;
 
-/// Whom the spirits and minions of the party attack, with 1,813 and 2,001 new targets that they chose among several in nine
-/// recordings. The foe that others of them attack already counts most, for up to three of them, and then how near it is. Whom their
+/// Whom the spirits and minions of the party attack. For spirits it is from 1,813 new targets that they chose among several in nine
+/// recordings: the foe that others of them attack already counts most, for up to three of them, and then how near it is. Whom their
 /// master attacks tells less than that.
 struct Liking {
     distance: f32,
@@ -140,14 +140,21 @@ const OF_SPIRITS: Liking = Liking {
     fights: 0.0,
     looks_again: 0.15,
 };
+/// Fitted to the first minion of each group that chose, 2,694 times on sixteen maps. What the others attacked made no difference to it.
+/// They choose alike because they think alike: [`THINKS_AS_OTHERS`].
 const OF_MINIONS: Liking = Liking {
-    distance: -0.0028,
-    company: 0.48,
-    wounds: 2.27,
-    fights: 0.6,
+    distance: -0.0024,
+    company: 0.0,
+    wounds: 2.0,
+    fights: 0.4,
     looks_again: 0.22,
 };
 const MOST_COMPANY: usize = 3;
+/// How often a minion thinks the same of a foe as all others, and how long they do so. Two recorded ones within 60 of each other that
+/// chose at the same time took the same foe in 88% of 3,573 cases, 3 s later in 77%, and two that were 400 apart in 58%. When one turned
+/// to another foe, those beside it did so in 69%, and else in 23%.
+const THINKS_AS_OTHERS: f32 = 0.9;
+const THINK_SO_FOR: Duration = Duration::from_secs(3);
 
 /// Skills that are ready again this soon are what foes fall back on.
 const SOON_READY: Duration = ms(2_000);
@@ -455,8 +462,15 @@ impl World {
         let likes = if is_minion { OF_MINIONS } else { OF_SPIRITS };
         let last = own.aim.and_then(|id| self.find(id));
         let last = last.filter(|&it| can(&self.units[it]));
-        if last.is_some() && self.dice.roll() >= likes.looks_again {
-            return last;
+        let as_others = is_minion && self.dice.roll() < THINKS_AS_OTHERS;
+        if let Some(it) = last {
+            let leaves = match as_others {
+                true => self.favor_of(it).leaves,
+                false => self.dice.roll(),
+            };
+            if leaves >= likes.looks_again {
+                return last;
+            }
         }
         let own = &self.units[index];
         let is_mate = |unit: &Unit| {
@@ -484,9 +498,32 @@ impl World {
                 (index, worth)
             })
             .collect();
-        let chosen = self.one_of(&targets);
+        let chosen = if as_others {
+            let of_all = targets.into_iter().map(|(it, worth)| {
+                let favor = self.favor_of(it);
+                (it, worth + favor.worth)
+            });
+            let best = of_all.max_by(|(_, one), (_, other)| one.total_cmp(other));
+            best.map(|(it, _)| it)
+        } else {
+            self.one_of(&targets)
+        };
         self.units[index].aim = chosen.map(|it| self.units[it].id());
         chosen
+    }
+
+    /// What minions think of somebody now.
+    fn favor_of(&mut self, index: usize) -> Favor {
+        if self.units[index].favor.until <= self.now {
+            // With this, the best one is chosen as often as by `one_of`: https://en.wikipedia.org/wiki/Gumbel_distribution
+            let worth = -(-self.dice.roll().max(f32::EPSILON).ln()).ln();
+            self.units[index].favor = Favor {
+                until: self.now + THINK_SO_FOR,
+                worth,
+                leaves: self.dice.roll(),
+            };
+        }
+        self.units[index].favor
     }
 
     /// One that is worth 1 more than another is chosen e times as often.

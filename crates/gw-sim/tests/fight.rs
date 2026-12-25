@@ -1191,7 +1191,7 @@ fn a_minion_sometimes_turns_to_another_foe_while_its_own_still_lives() {
     assert!((0.05..0.45).contains(&part), "{part} of them");
 }
 
-/// In recordings minions attacked the foe next to them, also when it had come there after they had gone for another one.
+/// When a foe was within 350 of a recorded minion that had just walked, it attacked that one, or one hardly further, in 45% of the cases.
 #[test]
 fn a_minion_on_its_way_turns_to_a_foe_that_is_nearer() {
     let foe = |x, y| {
@@ -1200,9 +1200,10 @@ fn a_minion_on_its_way_turns_to_a_foe_that_is_nearer() {
             .notices(0.0)
             .fighter(unarmed().speed(0.0))
     };
-    let turns = |y: f32| {
+    let turns = |seed: u64| {
+        let y = (seed % 8) as f32 * 30.0;
         let foes = [target(unarmed()), foe(2_000.0, y), foe(-4_000.0, 0.0)];
-        let sim = necromancer(minion(), foes);
+        let sim = necromancer_with(minion(), foes, seed);
         kill(&sim, 0..1);
         sim.world(|world| {
             let first = world.foes()[1].id;
@@ -1232,8 +1233,8 @@ fn a_minion_on_its_way_turns_to_a_foe_that_is_nearer() {
         });
         first == Some(other)
     };
-    let turned = (0..8).filter(|it| turns(*it as f32 * 30.0)).count();
-    assert!(turned >= 5, "{turned} of 8");
+    let turned = (0..40).filter(|seed| turns(*seed)).count();
+    assert!((12..=32).contains(&turned), "{turned} of 40");
 }
 
 /// Recorded on four maps: 2.0 to 2.4 s after it was raised. Another foe stands right next to it.
@@ -1317,7 +1318,102 @@ fn foes_do_not_heal_before_all_else() {
     assert!((0.38..0.62).contains(&part), "{part}");
 }
 
-/// It takes 0.6 to 2.3 s before it attacks the next one, whenever the last one died.
+/// Two minions attack the same foe when it dies. After 504 recorded deaths, those who had attacked the foe set out for the next one
+/// within 0.1 s of each other.
+#[test]
+fn minions_move_on_together_after_their_foe_died() {
+    let still = |x| {
+        let foe = Foe::at(x, 0.0).health(1_000).notices(0.0);
+        foe.fighter(unarmed().armor(60).speed(0.0))
+    };
+    let corpse = || target(Fighter::new(20));
+    let foes = [corpse(), corpse(), still(1_300.0), still(2_000.0)];
+    let sim = necromancer(minion(), foes);
+    kill(&sim, 0..2);
+    for _ in 0..2 {
+        use_skill(&sim, 1);
+        wait(&sim, 2_000);
+    }
+    wait(&sim, 6_000);
+    let before = minions(&sim);
+    assert_eq!(before.len(), 2);
+    kill(&sim, 0..3);
+    let has_left = |own: &Agent| {
+        let was = before.iter().find(|it| it.id == own.id).unwrap();
+        own.position.distance_to(was.position) > 40.0
+    };
+    let left: Vec<_> = (0..30)
+        .map(|_| {
+            wait(&sim, 100);
+            minions(&sim).iter().filter(|it| has_left(it)).count()
+        })
+        .collect();
+    assert_eq!(left[0], 0, "{left:?}");
+    assert_eq!(left.last(), Some(&2), "{left:?}");
+    let on_the_way = left.iter().filter(|&&it| it == 1).count();
+    assert!(on_the_way <= 1, "{left:?}");
+}
+
+/// Two recorded minions within 60 of each other that chose at the same time took the same foe in 88% of 3,573 cases.
+#[test]
+fn minions_beside_each_other_choose_the_same_foe() {
+    let still = |x, y| {
+        let foe = Foe::at(x, y).health(100_000).notices(0.0);
+        foe.fighter(unarmed().armor(60).speed(0.0))
+    };
+    let chose_the_same = |seed| {
+        let corpse = || target(Fighter::new(20));
+        let foes = [corpse(), corpse(), still(1_300.0, 0.0)];
+        let later = [still(-9_000.0, 0.0), still(-9_000.0, 500.0)];
+        let sim = necromancer_with(minion(), foes.into_iter().chain(later), seed);
+        kill(&sim, 0..2);
+        for _ in 0..2 {
+            use_skill(&sim, 1);
+            wait(&sim, 2_000);
+        }
+        wait(&sim, 6_000);
+        sim.world(|world| {
+            let later: Vec<_> = world.foes()[3..].iter().map(|foe| foe.id).collect();
+            world.put(later[0], Position::new(1_300.0, 500.0));
+            world.put(later[1], Position::new(1_300.0, -500.0));
+        });
+        kill(&sim, 0..3);
+        let at = sim.world(|world| world.now());
+        wait(&sim, 6_000);
+        let next = |own: &Agent| {
+            let log = sim.log().into_iter().filter(|entry| entry.at > at);
+            log.filter_map(|entry| match entry.what {
+                Happened::Attacks { by, target } if by == own.id => target,
+                _ => None,
+            })
+            .next()
+        };
+        let next: Vec<_> = minions(&sim).iter().map(next).collect();
+        assert_eq!(next.len(), 2);
+        next[0] == next[1]
+    };
+    let same = (0..60).filter(|seed| chose_the_same(*seed)).count();
+    assert!((44..=59).contains(&same), "{same} of 60");
+}
+
+/// After 531 recorded deaths of the last foe, its minions went back to their master 0.4 s later in the middle.
+#[test]
+fn a_minion_goes_back_at_once_when_its_last_foe_died() {
+    let foe = Foe::at(1_300.0, 0.0).health(1_000).notices(0.0);
+    let foe = foe.fighter(unarmed().armor(60).speed(0.0));
+    let sim = necromancer(minion(), [target(Fighter::new(20)), foe]);
+    kill(&sim, 0..1);
+    use_skill(&sim, 1);
+    wait(&sim, 10_000);
+    assert!(!hurt(&sim, Who::Foe).is_empty());
+    let from_master = || minions(&sim)[0].position.x;
+    let before = from_master();
+    kill(&sim, 0..2);
+    wait(&sim, 800);
+    assert!(from_master() < before - 40.0, "{before}");
+}
+
+/// It takes 0.1 to 2.4 s before it attacks the next one, whenever the last one died.
 #[test]
 fn a_minion_looks_around_after_its_foe_died() {
     let attacks = attacks_of_a_minion(1);
@@ -1327,7 +1423,7 @@ fn a_minion_looks_around_after_its_foe_died() {
     assert_ne!(one, other);
     // Its first hit lands in less than half of the 2 s that an attack takes
     let waits = second - first;
-    assert!(waits > ms(1_300) && waits < ms(3_600), "{waits:?}");
+    assert!(waits > ms(800) && waits < ms(3_700), "{waits:?}");
 }
 
 /// The two streets are joined by a bridge at x = 600 to 800, which is another plane.
@@ -1484,6 +1580,10 @@ fn minion() -> Minion {
 
 /// Raises minions with its first skill. The foes are far apart and asleep.
 fn necromancer(minion: Minion, foes: impl IntoIterator<Item = Foe>) -> Sim {
+    necromancer_with(minion, foes, 0)
+}
+
+fn necromancer_with(minion: Minion, foes: impl IntoIterator<Item = Foe>, seed: u64) -> Sim {
     let raise = SimSkill::new(1, Effect::Nothing)
         .activation(ms(500))
         .recharge(ms(1_000))
@@ -1493,7 +1593,8 @@ fn necromancer(minion: Minion, foes: impl IntoIterator<Item = Foe>) -> Sim {
             [Deed::new(Does::Raise(minion), To::Own)],
         );
     let map = foes.into_iter().fold(field(), Map::foe);
-    Scenario::new(map).player(mage([raise])).start()
+    let scenario = Scenario::new(map).player(mage([raise]));
+    scenario.seed(seed).start()
 }
 
 fn minions(sim: &Sim) -> Vec<Agent> {

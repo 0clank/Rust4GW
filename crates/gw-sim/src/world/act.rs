@@ -110,9 +110,15 @@ const HAND_TO_HAND: f32 = 85.0;
 const BETWEEN_MINIONS: f32 = 42.0;
 /// A minion without a foe stays this close to its master. Made up.
 const MINION_FOLLOWS: f32 = 200.0;
-/// How long a minion takes from the death of its foe to its next attack, at least and at most. In recordings of four maps it was 1.4
-/// to 1.6 s in the middle, and less than 0.6 to 0.8 s in 10%, whenever in the attack the foe died.
-const MINION_LOOKS_AROUND: (Duration, Duration) = (ms(600), ms(2_300));
+/// When a foe dies, all minions that attacked it move on at the same moment, so long after its death at least and at most. In 504
+/// recorded cases on sixteen maps the first of them had begun to walk to the next foe after 1.0 s in the middle, 0.2 s in 5% and 1.7 s
+/// in 95%, and the others within 0.1 s of it. That includes 0.14 s for the first steps.
+const MINIONS_LOOK_AROUND: (Duration, Duration) = (ms(100), ms(1_500));
+/// The same when there is no other foe near them. Then they went back to their master after 0.4 s in the middle of 531 cases.
+const MINIONS_GO_BACK: (Duration, Duration) = (ms(50), ms(500));
+/// How long each of them then takes at most to its next attack if the next foe is within reach. The attacks of a group began within
+/// 0.9 s of each other in the middle, whenever in the attack the foe died.
+const MINION_TURNS_WITHIN: Duration = ms(900);
 
 /// Minions walk in legs of this length and then look again where their master is. Recorded were 1.41 s on four maps.
 const LEG: Duration = ms(1_410);
@@ -414,11 +420,19 @@ impl World {
             !is_pet && last.is_none_or(|it| !self.units[it].is_up())
         });
         if lost.is_some() {
-            let (least, most) = MINION_LOOKS_AROUND;
-            let waits = least + (most - least).mul_f32(self.dice.roll());
             let unit = &mut self.units[index];
             (unit.aim, unit.swing, unit.doing) = (None, None, Doing::Nothing);
-            unit.next_hit = self.now + waits;
+            let (least, most) = match self.whom_minions_attack(index) {
+                Some(_) => MINIONS_LOOK_AROUND,
+                None => MINIONS_GO_BACK,
+            };
+            let at = self.now + least + (most - least).mul_f32(self.dice.roll());
+            let foe = lost.and_then(|id| self.find(id));
+            let at = match foe {
+                Some(foe) => *self.units[foe].left_at.get_or_insert(at),
+                None => at,
+            };
+            self.units[index].next_hit = at;
         }
         let unit = &self.units[index];
         if !is_pet && unit.doing == Doing::Nothing && unit.next_hit > self.now {
@@ -469,6 +483,11 @@ impl World {
             Some(id) => Some(id),
             None => {
                 let chosen = self.whom_minions_attack(index);
+                if chosen.is_some() && !is_pet {
+                    let turns = MINION_TURNS_WITHIN.mul_f32(self.dice.roll());
+                    let unit = &mut self.units[index];
+                    unit.next_hit = unit.next_hit.max(self.now + turns);
+                }
                 chosen.map(|foe| self.units[foe].id())
             }
         };
@@ -1556,6 +1575,7 @@ impl World {
         if let Some(unit) = self.units.get_mut(index).filter(|unit| unit.is_up()) {
             unit.health = 0.0;
             unit.fell_at = Some(now);
+            unit.left_at = None;
             unit.leaves_corpse = unit.is_of_flesh();
             let corpses = unit.minion.as_ref().map_or(1, |it| it.corpses);
             unit.more_corpses = corpses.saturating_sub(1);
