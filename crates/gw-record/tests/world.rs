@@ -1547,6 +1547,42 @@ fn the_team_of_a_recording_is_known_only_if_it_fought() {
     assert_eq!(team[1].used.get(&39), Some(&1));
 }
 
+/// Heroes of the recording of Archipelagos had 530 health and 52 energy, and 578 and 54 for most of the time, with 10% morale. Whoever
+/// plays them again starts without it. https://wiki.guildwars.com/wiki/Morale_Boost
+#[test]
+fn the_health_of_the_team_is_that_without_morale() {
+    let home = Home::new("team-morale");
+    let stats = |t: u64, health: u32, energy: u32| {
+        format!(
+            r#"{{"t":{t},"is":"stats","agent":2,"max_health":{health},"max_energy":{energy},"attack_time":1.75,"attack_factor":1.0,"weapon":4,"health_regeneration":0.0,"energy_regeneration":0.0,"overcast":0.0}}"#
+        ) + "\n"
+    };
+    let morale = |t: u64, percent: i32| {
+        format!(r#"{{"t":{t},"is":"morale","member":1,"percent":{percent}}}"#) + "\n"
+    };
+    let lines = PARTY.to_owned()
+        + &stats(0, 530, 52)
+        + &hit(2000, 9, 1, "damage", -0.1)
+        + &hit(7000, 9, 1, "damage", -0.1)
+        + &morale(8000, 8)
+        + &stats(8000, 568, 54)
+        + &morale(9000, 10)
+        + &stats(9000, 578, 54)
+        + &stats(9500, 578, 54)
+        + &stats(9600, 578, 54)
+        // 15% less for a death
+        + &morale(9700, -15)
+        + &stats(9700, 458, 49);
+    home.add(1, &lines);
+    let team = world::team(&home.path(1)).unwrap();
+    assert_eq!(
+        (team[1].max_health, team[1].max_energy),
+        (Some(530), Some(52))
+    );
+    let values = home.sql("SELECT measure, value, count FROM seen_build_value JOIN seen_build ON id = build WHERE is_hero ORDER BY measure");
+    assert!(values.ends_with("\nmax_health\t530\t6"), "{values}");
+}
+
 #[test]
 fn a_recording_tells_where_its_player_came_in() {
     let home = Home::new("came-in");
