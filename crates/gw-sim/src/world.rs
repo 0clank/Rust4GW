@@ -1,6 +1,7 @@
 //! The rules of the simulated game: its state, time and map changes.
 
 mod act;
+pub(crate) mod bodies;
 mod choose;
 mod commands;
 mod fight;

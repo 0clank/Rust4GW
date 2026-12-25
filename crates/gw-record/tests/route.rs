@@ -652,7 +652,8 @@ fn a_vanquished_area_is_checked() {
     let sim = scenario().hard_mode().start();
     let mut hand = Hand::new(&sim);
     hand.leave(2_000.0, 1_000.0, FIELD);
-    hand.walk(1_500.0, 0.0);
+    // Further on, a foe would stand on the place
+    hand.walk(1_000.0, 0.0);
     hand.fight();
     hand.wait(ms(1_000));
     let route = hand.end();
