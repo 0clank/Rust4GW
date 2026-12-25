@@ -59,6 +59,9 @@ const GOES_BACK: [(f32, f32); 2] = [(350.0, 0.4), (500.0, 0.7)];
 const IS_BACK: f32 = 130.0;
 /// A minion without a foe stays this close to its master. Made up.
 const MINION_FOLLOWS: f32 = 200.0;
+/// How long a minion takes from the death of its foe to its next attack, at least and at most. In recordings of four maps it was 1.4
+/// to 1.6 s in the middle, and less than 0.6 to 0.8 s in 10%, whenever in the attack the foe died.
+const MINION_LOOKS_AROUND: (Duration, Duration) = (ms(600), ms(2_300));
 
 impl World {
     /// Heroes and foes decide what to do next.
@@ -205,6 +208,38 @@ impl World {
         }
     }
 
+    fn whom_minions_attack(&mut self, index: usize) -> Option<usize> {
+        let unit = &self.units[index];
+        let (side, at) = (unit.side, unit.agent.position);
+        let looks_further = side.is_hostile();
+        self.whom_summons_attack(index, |foe| {
+            let away = foe.agent.position.distance_to(at);
+            foe.can_be_hurt()
+                && side.is_against(foe.side)
+                && (looks_further || foe.is_foe() || foe.is_made_by_foe())
+                && (away <= range::EARSHOT
+                    || (looks_further || foe.is_fought()) && away <= range::SPIRIT)
+        })
+    }
+
+    /// Once before each attack, a minion can turn to another foe.
+    fn minion_turns(&mut self, index: usize, target: AgentId) -> bool {
+        let state = self.units[index].minion.as_mut();
+        let Some(state) = state.filter(|it| !it.is_pet) else {
+            return false;
+        };
+        if std::mem::replace(&mut state.has_chosen, true) {
+            return false;
+        }
+        let chosen = self.whom_minions_attack(index);
+        let other = chosen.map(|it| self.units[it].id());
+        let other = other.filter(|other| *other != target);
+        if let Some(other) = other {
+            self.units[index].doing = Doing::Attack(other);
+        }
+        other.is_some()
+    }
+
     /// Attacks foes near it, and else follows its master.
     // https://wiki.guildwars.com/wiki/Minion. While the party fought and stood still, minions without a target ran towards the nearest foe in nearly
     // all of 3,400 samples at 1,000 to 2,400 from it
@@ -213,7 +248,25 @@ impl World {
         let Some(state) = &unit.minion else {
             return;
         };
-        let side = unit.side;
+        let (side, is_pet) = (unit.side, state.is_pet);
+        let lost = unit.aim.filter(|id| {
+            let last = self.find(*id);
+            !is_pet && last.is_none_or(|it| !self.units[it].is_up())
+        });
+        if lost.is_some() {
+            let (least, most) = MINION_LOOKS_AROUND;
+            let waits = least + (most - least).mul_f32(self.dice.roll());
+            let unit = &mut self.units[index];
+            (unit.aim, unit.swing, unit.doing) = (None, None, Doing::Nothing);
+            unit.next_hit = self.now + waits;
+        }
+        let unit = &self.units[index];
+        if !is_pet && unit.doing == Doing::Nothing && unit.next_hit > self.now {
+            return;
+        }
+        let Some(state) = &unit.minion else {
+            return;
+        };
         let master = self.find(state.master).filter(|it| self.units[*it].is_up());
         if master.is_none() && !state.is_pet && !side.is_free() {
             self.free(index);
@@ -234,22 +287,16 @@ impl World {
             let foe = self.find(*id);
             foe.is_some_and(|foe| is_close(&self.units[foe], range::SPIRIT))
         });
-        // It makes up its mind between two attacks, and not on the way
+        // It makes up its mind between two attacks, see `minion_turns`, and not on the way
         let is_on_it = known.filter(|id| {
             let foe = self.find(*id);
-            unit.next_hit > self.now
+            !is_pet
+                || unit.next_hit > self.now
                 || foe.is_some_and(|foe| {
                     let reach = self.reach_to(index, foe, unit.reach);
                     !is_close(&self.units[foe], reach)
                 })
         });
-        let at = unit.agent.position;
-        let can = |foe: &Unit| {
-            let away = foe.agent.position.distance_to(at);
-            is_against(foe)
-                && (away <= range::EARSHOT
-                    || (looks_further || foe.is_fought()) && away <= range::SPIRIT)
-        };
         // https://wiki.guildwars.com/wiki/Pet: it attacks the target of its master
         let of_master = master.filter(|_| state.is_pet).and_then(|it| {
             let (Doing::Attack(id) | Doing::Use(_, id)) = self.units[it].doing else {
@@ -261,7 +308,7 @@ impl World {
         let target = match is_on_it.or(of_master) {
             Some(id) => Some(id),
             None => {
-                let chosen = self.whom_summons_attack(index, can);
+                let chosen = self.whom_minions_attack(index);
                 chosen.map(|foe| self.units[foe].id())
             }
         };
@@ -545,6 +592,12 @@ impl World {
                 let reach = self.clear_range(index, target, reach);
                 let at = self.units[target].agent.position;
                 if self.walk(index, at, reach) && self.units[index].next_hit <= now {
+                    if self.minion_turns(index, id) {
+                        return;
+                    }
+                    if let Some(state) = &mut self.units[index].minion {
+                        state.has_chosen = false;
+                    }
                     if self.units[index].fighter.is_some() {
                         self.swing(index, target);
                         return;

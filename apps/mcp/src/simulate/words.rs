@@ -102,6 +102,8 @@ pub fn sense(text: &str) -> Option<Sense> {
         "you have a condition" => return own(While::Suffering),
         "below 75% health when used" => return own(While::HealthBelow(75)),
         "you are hexed" => return own(While::Hexed),
+        // Such as the ashes of a spirit. A weapon is none
+        "holding an item" => return own(While::Has(SkillKind::Item)),
         "you are attacking" | "while attacking" | "while you are attacking" => {
             return own(While::Attacking);
         }
@@ -162,6 +164,7 @@ pub fn sense(text: &str) -> Option<Sense> {
         | "within earshot of a spirit when cast" => {
             return only(OnlyIf::SpiritNear);
         }
+        "within earshot of a spirit or holding a bundle" => return only(OnlyIf::SpiritNearOrItem),
         _ => {}
     }
     // Who chooses a skill sees to it, it is so in every fight, or it is how things are here anyway
@@ -182,8 +185,8 @@ pub fn sense(text: &str) -> Option<Sense> {
         "melee attack",
         "in the ward",
         "inside the well",
-        "holding an item",
-        "holding a",
+        "holding the item",
+        "holding a non-dagger weapon",
         "steps to the target",
         "to the target",
         "to target foe",

@@ -762,8 +762,12 @@ fn walls_stop_the_attacks_of_spirits_too() {
     assert_eq!(hits(100.0), 0);
 }
 
-/// How often a hero uses this on a minion that is weak.
-fn uses_on_minion(helps: Does) -> usize {
+/// How often a hero uses this on a minion that suffers from something.
+fn uses_on_minion(
+    helps: impl IntoIterator<Item = Does>,
+    (kind, suffers): (SkillKind, Stay),
+) -> usize {
+    let helps = helps.into_iter().map(|it| Deed::new(it, To::Target));
     let raise = SimSkill::new(1, Effect::Nothing).activation(ms(500)).does(
         SkillKind::Spell,
         Aim::Own,
@@ -773,14 +777,13 @@ fn uses_on_minion(helps: Does) -> usize {
         .range(2_000.0)
         .activation(ms(500))
         .recharge(ms(1_000))
-        .does(SkillKind::Spell, Aim::Ally, [Deed::new(helps, To::Target)]);
-    let weakens = Stay::condition(Condition::Weakness, LONG);
+        .does(SkillKind::Spell, Aim::Ally, helps);
     let foe = Foe::at(1_300.0, 0.0)
         .health(100_000)
         .reach(500.0)
         .notices(800.0)
         .fighter(unarmed().energy(1_000).speed(0.0));
-    let spells = (3..23).map(|id| spell(id, Does::Leaves(weakens.clone())).range(500.0));
+    let spells = (3..23).map(|id| at_foe(id, kind, Does::Leaves(suffers.clone())).range(500.0));
     let foe = spells.fold(foe, Foe::skill);
     let map = field().foe(target(Fighter::new(20))).foe(foe);
     let sim = Scenario::new(map)
@@ -806,17 +809,36 @@ fn uses_on_minion(helps: Does) -> usize {
 
 #[test]
 fn heroes_take_conditions_off_minions_but_do_not_heal_them() {
-    assert!(uses_on_minion(Does::RemoveConditions) > 0);
-    assert_eq!(uses_on_minion(Does::Heal(50)), 0);
+    let is_weak = || {
+        let weakness = Stay::condition(Condition::Weakness, LONG);
+        (SkillKind::Spell, weakness)
+    };
+    assert!(uses_on_minion([Does::RemoveConditions], is_weak()) > 0);
+    assert_eq!(uses_on_minion([Does::Heal(50)], is_weak()), 0);
+}
+
+/// https://wiki.guildwars.com/wiki/Shatter_Hex: "The AI will only use this on party members, not other allies"
+#[test]
+fn heroes_keep_a_hex_removal_that_does_damage_for_the_party() {
+    let is_hexed = || {
+        (
+            SkillKind::Hex,
+            Stay::new(LONG).gives(Gives::HealthPips(-1.0)),
+        )
+    };
+    assert!(uses_on_minion([Does::RemoveHex], is_hexed()) > 0);
+    let shatters = [Does::RemoveHex, Does::Damage(50, None)];
+    assert_eq!(uses_on_minion(shatters, is_hexed()), 0);
 }
 
 #[test]
 fn heroes_use_hexes_that_wait_for_attacks_or_spells_only_on_those_who_do_that() {
-    let used = |when: When, fighter: Fighter| {
+    let used_on = |when: When, fighter: Fighter, profession: Option<Profession>| {
         let harm = Deed::new(Does::Damage(30, None), To::Target);
         let stay = Stay::new(LONG).on(when, harm);
         let hex = at_foe(1, SkillKind::Hex, Does::Leaves(stay));
         let foe = target(fighter.speed(0.0)).notices(5_000.0);
+        let foe = profession.into_iter().fold(foe, Foe::profession);
         let sim = Scenario::new(field().foe(foe))
             .player(mage([]))
             .hero(HeroId(1), mage([hex]))
@@ -826,11 +848,73 @@ fn heroes_use_hexes_that_wait_for_attacks_or_spells_only_on_those_who_do_that() 
         let mut all = log.iter();
         all.any(|it| matches!(it.what, Happened::SkillUsed { .. }))
     };
+    let used = |when: When, fighter: Fighter| used_on(when, fighter, None);
     let with_weapons = || Fighter::new(20).weapon_rank("Swordsmanship", 12);
     assert!(used(When::Attacks, with_weapons()));
     assert!(!used(When::Attacks, Fighter::new(20)));
     assert!(used(When::SpellFailed, Fighter::new(20)));
     assert!(!used(When::SpellFailed, with_weapons()));
+    // The profession comes first: Kappas are elementalists who fight hand to hand
+    let kappa = || (with_weapons(), Some(Profession::Elementalist));
+    let (fighter, profession) = kappa();
+    assert!(!used_on(When::Attacks, fighter, profession));
+    let (fighter, profession) = kappa();
+    assert!(used_on(When::SpellFailed, fighter, profession));
+    let ranger = Some(Profession::Ranger);
+    assert!(used_on(When::Attacks, Fighter::new(20), ranger));
+    let monk = Some(Profession::Monk);
+    assert!(!used_on(When::SpellFailed, Fighter::new(20), monk));
+}
+
+/// The foes that a minion attacks, in this order, with the time of each attack.
+fn attacks_of_a_minion(health: u32) -> Vec<(Duration, AgentId)> {
+    let foe = |x, y| {
+        let foe = Foe::at(x, y).health(health).notices(0.0);
+        foe.fighter(unarmed().armor(60).speed(0.0))
+    };
+    let foes = [
+        target(Fighter::new(20)),
+        foe(1_000.0, 100.0),
+        foe(1_000.0, -100.0),
+    ];
+    let sim = necromancer(minion(), foes);
+    kill(&sim, 0..1);
+    use_skill(&sim, 1);
+    wait(&sim, 1_000);
+    let own = minions(&sim)[0].id;
+    wait(&sim, 60_000);
+    let log = sim.log().into_iter();
+    log.filter_map(|entry| match entry.what {
+        Happened::Attacks {
+            by,
+            target: Some(target),
+        } if by == own => Some((entry.at, target)),
+        _ => None,
+    })
+    .collect()
+}
+
+/// In recordings 810 of 3,639 attacks of minions were on another foe than the one before, while that one still lived.
+#[test]
+fn a_minion_sometimes_turns_to_another_foe_while_its_own_still_lives() {
+    let attacks = attacks_of_a_minion(100_000);
+    let turns = attacks.windows(2).filter(|it| it[0].1 != it[1].1).count();
+    let part = turns as f32 / attacks.len() as f32;
+    assert!(attacks.len() > 10, "{} attacks", attacks.len());
+    assert!((0.05..0.45).contains(&part), "{part} of them");
+}
+
+/// It takes 0.6 to 2.3 s before it attacks the next one, whenever the last one died.
+#[test]
+fn a_minion_looks_around_after_its_foe_died() {
+    let attacks = attacks_of_a_minion(1);
+    let [(first, one), (second, other), ..] = attacks[..] else {
+        panic!("{attacks:?}");
+    };
+    assert_ne!(one, other);
+    // Its first hit lands in less than half of the 2 s that an attack takes
+    let waits = second - first;
+    assert!(waits > ms(1_300) && waits < ms(3_600), "{waits:?}");
 }
 
 /// The two streets are joined by a bridge at x = 600 to 800, which is another plane.
