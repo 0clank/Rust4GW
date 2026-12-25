@@ -517,6 +517,8 @@ fn in_hard_mode_shrines_stop_once_all_have_the_highest_death_penalty() -> Result
             sim.world(|world| world.kill_party());
             session.sleep(ms(11_000))?;
             assert!(!session.player()?.is_dead());
+            // Dying again within 14 s costs nothing
+            session.sleep(ms(14_000))?;
         }
         sim.world(|world| world.kill_party());
         session.sleep(ms(11_000))?;

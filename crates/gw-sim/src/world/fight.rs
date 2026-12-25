@@ -4,7 +4,6 @@ use std::time::Duration;
 
 use gw_core::{Agent, AgentId, FightMessage, Position, Told, range};
 
-use super::items::BEST_MORALE;
 use super::{Happened, THINK, World};
 use crate::fight::{
     Against, Condition, DamageKind, Deed, Does, ELEMENTS, Each, Fighter, Gives, Guard, Immune,
@@ -566,13 +565,7 @@ impl World {
         let energy = (energy as i32 + more_energy).max(usual(own.max_energy, own.for_now.1).min(0));
         let unit = &mut self.units[index];
         let old = std::mem::replace(&mut unit.for_now, (health, energy));
-        unit.max_health = unit.max_health.saturating_add_signed(health - old.0);
-        unit.max_energy = unit.max_energy.saturating_add_signed(energy - old.1);
-        unit.agent.max_health = unit.max_health;
-        unit.agent.max_energy = unit.max_energy;
-        // Nobody dies of that
-        unit.health = (unit.health + health as f32 - old.0 as f32).max(1.0);
-        unit.energy = (unit.energy + energy as f32 - old.1 as f32).max(0.0);
+        unit.change_most_by(health - old.0, energy - old.1);
     }
 
     fn holds(&self, own: &Unit, when: While) -> bool {
@@ -907,11 +900,11 @@ impl World {
     }
 
     /// A boss is dead: the party has more morale, and all its skills are ready.
-    // https://wiki.guildwars.com/wiki/Morale_Boost. What morale changes is not simulated
+    // https://wiki.guildwars.com/wiki/Morale_Boost
     pub(super) fn rejoice(&mut self) {
         let now = self.now;
         for unit in self.units.iter_mut().filter(|unit| unit.is_party()) {
-            unit.morale = (unit.morale + MORALE_OF_BOSS).min(BEST_MORALE);
+            unit.set_morale(unit.toll.morale + MORALE_OF_BOSS);
             for slot in unit.skills.iter_mut().filter(|_| unit.fell_at.is_none()) {
                 slot.ready_at = slot.ready_at.min(now);
             }
@@ -961,6 +954,7 @@ impl World {
     }
 
     fn log_hurt(&mut self, target: usize, by: usize, points: f32) {
+        self.note_damage(target, by, points);
         let unit = &self.units[target];
         let who = super::who(unit);
         let what = Happened::Hurt {
@@ -2048,7 +2042,9 @@ impl World {
                     self.leave_on(by, target, &stay);
                 }
             }
-            Does::Destroy => self.fell(target),
+            Does::Destroy => {
+                self.dies_free(target);
+            }
             Does::SpreadConditions(range) | Does::SpreadConditionsFor(range, _) => {
                 let from = &self.units[target];
                 let mut conditions = self.conditions_of(target);

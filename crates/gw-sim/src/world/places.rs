@@ -197,7 +197,8 @@ impl World {
         let skill = effect.skill;
         let is_ours = |unit: &Unit| unit.staying.iter().any(|it| it.skill == skill);
         if effect.is_deadly && is_ours(&self.units[index]) {
-            self.fell(index);
+            // https://wiki.guildwars.com/wiki/Death_Penalty: no penalty for it
+            self.dies_free(index);
             return;
         }
         let by = By {
