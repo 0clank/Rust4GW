@@ -21,6 +21,9 @@ and the bosses with an elite skill:
   single map.
 - Bosses come from a list, and their places are only about right. Those in dungeons are missing.
 
+In the list, "area", "mission" and "outpost" tell maps with the same name apart, and the one with recorded foes comes first.
+A map without foes has a button to the one on the same ground that has some.
+
 - Drag to move, scroll to zoom. The keys are the arrows, `+`, `-`, `0` for the whole map and Escape.
 - "3D" shows slopes, stairs and bridges with their real height. The right mouse button (or Shift and the left one)
   turns the map, as do Q, E, R and F. Without recorded

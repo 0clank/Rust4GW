@@ -6,6 +6,7 @@ import { inMap, isIn, type Area } from "./continent";
 import { planesAt } from "./ground";
 import { areaAt } from "./picture";
 import { AMBUSHES, ambushLayers, ambushOf } from "./ambush";
+import { foesElsewhere, titleOfMap, type MapEntry } from "./names";
 import { COLORS, LAYERS, areaName, groupName, View, type Layer, type Place } from "./view";
 import { kinds, lookOf, marksOf, QUESTS, questLayers } from "./kinds";
 import { questsOf, type Told } from "./quests";
@@ -40,6 +41,8 @@ const view = new View(canvas, get<HTMLCanvasElement>("scene"), (zoom) => {
 
 // Opening the database
 
+/** Of the opened database. */
+let maps: MapEntry[] = [];
 /** All files opened so far. A new one takes the place of an older one of the same kind. */
 let files: Uint8Array[] = [];
 
@@ -49,7 +52,7 @@ async function open(read: () => Promise<ArrayBuffer[]>) {
     const all = [...files, ...added];
     world = await World.open(all);
     files = all;
-    const maps = world.maps();
+    maps = world.maps();
     if (maps.length === 0) throw new Error("There is no map in this database yet.");
     const group = (label: string, options: [string, string][]) => {
       const made = document.createElement("optgroup");
@@ -58,14 +61,14 @@ async function open(read: () => Promise<ArrayBuffer[]>) {
       return made;
     };
     const single = (hasGround: boolean) =>
-      maps.filter((m) => m.hasGround === hasGround).map((m): [string, string] => [`${m.name} (${m.id})`, String(m.id)]);
+      maps.filter((m) => m.hasGround === hasGround).map((m): [string, string] => [titleOfMap(m), String(m.id)]);
     get("story-open").hidden = world.mainQuests().length === 0;
     choice.replaceChildren(...[
       group("Whole continents", world.continents().map(({ name, key }) => [name, key])),
       group("With ground", single(true)),
       group("Only places", single(false)),
     ].filter((g) => g.children.length > 0));
-    await show(wanted() ?? String(maps[0]!.id));
+    await show(wanted() ?? String((maps.find((m) => m.hasGround) ?? maps[0]!).id));
     get("open").hidden = true;
   } catch (error) {
     ask(error instanceof Error ? error.message : String(error));
@@ -97,7 +100,9 @@ async function show(key: string) {
   if (world !== from || choice.value !== key) return;
   map = next;
   view.show(next);
-  get("about").textContent = aboutOf(next);
+  const elsewhere = next.id === null ? [] : foesElsewhere(next.id, maps);
+  get("about").textContent = [aboutOf(next), elsewhere.length > 0 ? "No foes are recorded here, but on the same ground:" : ""].join(" ").trim();
+  get("elsewhere").replaceChildren(...elsewhere.map(opener));
   listViews();
   choose(undefined);
   listLayers(next);
@@ -607,13 +612,16 @@ function areaOfPlace(place: Place): Area | undefined {
 }
 
 /** A button for each map with this ground. */
-function opens({ maps }: Area): HTMLElement[] {
-  return [element("h3", maps.length > 1 ? "Maps with this ground" : "Map"), ...maps.map(({ id, name }) => {
-    const button = element("button", `Open ${name} (${id})`, "button open-map") as HTMLButtonElement;
-    button.type = "button";
-    button.addEventListener("click", () => void show(String(id)));
-    return button;
-  })];
+function opens(area: Area): HTMLElement[] {
+  const here = maps.filter(({ id }) => area.maps.some((one) => one.id === id));
+  return [element("h3", here.length > 1 ? "Maps with this ground" : "Map"), ...here.map(opener)];
+}
+
+function opener(entry: MapEntry): HTMLElement {
+  const button = element("button", `Open ${titleOfMap(entry)}`, "button open-map") as HTMLButtonElement;
+  button.type = "button";
+  button.addEventListener("click", () => void show(String(entry.id)));
+  return button;
 }
 
 /** As the JSON bots write a point. */

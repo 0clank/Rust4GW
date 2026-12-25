@@ -1,0 +1,31 @@
+import { expect, test } from "vitest";
+import { foesElsewhere, inOrder, titleOfMap, whatOf, type MapEntry } from "./names";
+
+const map = (id: number, name: string, what: MapEntry["what"], foes: number, landscape: number | null = 1): MapEntry =>
+  ({ id, name, what, foes, landscape, hasGround: true });
+
+test("a mission and the area with its name are told apart", () => {
+  const both = new Set(["Explorable area", "Mission"]);
+  expect(whatOf("Nahpui Quarter Explorable", ["Nahpui Quarter"], new Set())).toBe("area");
+  expect(whatOf("Nahpui Quarter", ["Nahpui Quarter Explorable"], both)).toBe("mission");
+  expect(whatOf("Augury Rock", ["Augury Rock Mission"], new Set(["Mission"]))).toBe("outpost");
+  // The mission of this one has another name in the game
+  expect(whatOf("Haiju Lagoon", [], both)).toBe("area");
+  expect(whatOf("Ran Musu Gardens", [], new Set())).toBeNull();
+});
+
+test("of maps with the same name the one with foes comes first", () => {
+  const all = [map(216, "Nahpui Quarter", "mission", 0), map(265, "Nahpui Quarter", "area", 111), map(31, "Jaya Bluffs", "area", 0)];
+  expect(all.sort(inOrder).map(titleOfMap)).toEqual([
+    "Jaya Bluffs (31), area", "Nahpui Quarter (265), area, 111 foes", "Nahpui Quarter (216), mission",
+  ]);
+  // Here the visit was one of the mission
+  expect([map(246, "Zen Daijun", "area", 0), map(213, "Zen Daijun", "mission", 5)].sort(inOrder)[0]!.id).toBe(213);
+});
+
+test("a map without foes points to those on the same ground", () => {
+  const all = [map(216, "Nahpui Quarter", "mission", 0), map(265, "Nahpui Quarter", "area", 111), map(9, "Far", "area", 3, 2), map(8, "Unplaced", null, 0, null), map(7, "Too", null, 4, null)];
+  expect(foesElsewhere(216, all).map(({ id }) => id)).toEqual([265]);
+  expect(foesElsewhere(265, all)).toEqual([]);
+  expect(foesElsewhere(8, all)).toEqual([]);
+});
