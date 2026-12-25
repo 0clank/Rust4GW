@@ -264,6 +264,90 @@ fn a_foe_does_not_begin_again_at_once_after_an_interrupt() {
     }
 }
 
+/// In recordings 39 of 172 interrupted Ice Spears, which are ready again at once, were followed by another, and 105 by an attack.
+#[test]
+fn a_foe_mostly_attacks_after_an_interrupt() {
+    let spell = at_foe(1, Does::Damage(1, None))
+        .activation(ms(3_000))
+        .recharge(ms(0));
+    let foe = Foe::at(900.0, 0.0).health(1_000).reach(1_000.0);
+    let foe = foe.fighter(unarmed().energy(50)).skill(spell);
+    let stop = at_foe(2, Does::Interrupt { only_spells: true });
+    let goes_on_with_it = |seed: &u64| {
+        let scenario = Scenario::new(field([foe.clone()])).player(player([stop.clone()]));
+        let sim = scenario.seed(*seed).start();
+        let begins = |it: &Entry| match it.what {
+            Happened::SkillBegun { skill, .. } if skill.0 == 1 => Some((it.at, true)),
+            Happened::Attacks { by, .. } if by != AgentId(1) => Some((it.at, false)),
+            _ => None,
+        };
+        let deeds = || -> Vec<_> { sim.log().iter().filter_map(begins).collect() };
+        while !deeds().iter().any(|(_, is_spell)| *is_spell) {
+            wait(&sim, 100);
+        }
+        use_skill(&sim, 1, 0);
+        wait(&sim, 8_000);
+        let deeds = deeds();
+        let first = deeds.iter().position(|(_, is_spell)| *is_spell).unwrap();
+        deeds[first + 1].1
+    };
+    let again = (0..100).filter(goes_on_with_it).count();
+    assert!((5..50).contains(&again), "{again}");
+}
+
+/// https://wiki.guildwars.com/wiki/Divine_Favor: it heals with each monk spell on an ally. A hex is removed also from somebody unhurt.
+#[test]
+fn a_spell_that_heals_with_divine_favor_is_not_used_to_heal() {
+    let used = |wound: u32| {
+        let heal = Deed::new(Does::Heal(30), To::Target);
+        let block = Stay::new(ms(10_000)).gives(Gives::Block(50));
+        let guardian = SimSkill::new(1, Effect::Nothing)
+            .activation(ms(250))
+            .recharge(ms(1_000))
+            .does(
+                SkillKind::Enchantment,
+                Aim::Ally,
+                [Deed::new(Does::Leaves(block), To::Target), heal],
+            )
+            .heals_aside();
+        let foe = Foe::at(900.0, 0.0).health(1_000).reach(1_000.0);
+        let foe = foe.fighter(unarmed().energy(500)).skill(guardian);
+        let sim = start([foe], [at_foe(2, Does::Damage(wound, None))]);
+        wait(&sim, 3_000);
+        use_skill(&sim, 1, 0);
+        wait(&sim, 8_000);
+        let log = sim.log().into_iter();
+        log.filter(|it| matches!(it.what, Happened::SkillUsed { skill, .. } if skill.0 == 1))
+            .count()
+    };
+    // Once, as it is there for 10 s then, also if the foe has lost much health
+    assert_eq!(used(50), 1);
+    assert_eq!(used(700), 1);
+}
+
+/// In recordings none of 106 Shields of Regeneration of foes was for somebody unhurt.
+#[test]
+fn foes_only_give_health_regeneration_to_somebody_who_is_hurt() {
+    let used = |hit: u32| {
+        let stay = Stay::new(ms(10_000)).gives(Gives::HealthPips(10.0));
+        let shield = SimSkill::new(1, Effect::Nothing).activation(ms(250)).does(
+            SkillKind::Enchantment,
+            Aim::Ally,
+            [Deed::new(Does::Leaves(stay), To::Target)],
+        );
+        let foe = Foe::at(900.0, 0.0).health(1_000).reach(1_000.0);
+        let foe = foe.fighter(unarmed().energy(50)).skill(shield);
+        let sim = start([foe], [at_foe(2, Does::Damage(hit, None))]);
+        wait(&sim, 3_000);
+        use_skill(&sim, 1, 0);
+        wait(&sim, 3_000);
+        let mut log = sim.log().into_iter();
+        log.any(|it| matches!(it.what, Happened::SkillUsed { skill, .. } if skill.0 == 1))
+    };
+    assert!(!used(50));
+    assert!(used(500));
+}
+
 /// In recordings they stood within 200 to 300 of the player for three quarters of the time.
 #[test]
 fn heroes_who_shoot_stay_near_the_player() {

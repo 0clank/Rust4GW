@@ -781,6 +781,8 @@ pub struct SimSkill {
     pub(crate) without_corpse: Option<u32>,
     /// It costs no health with a spirit in earshot.
     pub(crate) spared_by_spirit: bool,
+    /// It heals only by the way, with Divine Favor, and is used for something else.
+    pub(crate) heals_aside: bool,
     pub(crate) is_kept_up: bool,
     pub(crate) is_renewed: bool,
     /// Armor while it is being used.
@@ -834,6 +836,7 @@ impl SimSkill {
             needs_corpse: false,
             without_corpse: None,
             spared_by_spirit: false,
+            heals_aside: false,
             is_kept_up: false,
             is_renewed: false,
             exposed: 0,
@@ -1055,6 +1058,12 @@ impl SimSkill {
     pub fn renewed(mut self) -> Self {
         self.is_renewed = true;
         self.kept_up()
+    }
+
+    /// It heals only by the way, with Divine Favor. Nobody uses it for that.
+    pub fn heals_aside(mut self) -> Self {
+        self.heals_aside = true;
+        self
     }
 
     /// It costs no health with a spirit in earshot.

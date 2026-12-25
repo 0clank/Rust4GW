@@ -28,6 +28,9 @@ const ENOUGH_HITS: u32 = 20;
 
 /// Way per second of what creatures without a weapon shoot.
 const SHOTS_OF_CREATURES: f32 = 1_200.0;
+/// How far necromancers of that kind attack from, as Mantid Drones and Red Yetis. Of 285 recorded attacks of seven kinds on three maps
+/// 97% came from at most 717 to 838 away, while others with their own weapon attacked from up to 1,200 and more.
+const REACH_OF_OWN_WEAPON_OF_NECROMANCERS: f32 = 800.0;
 /// The attribute of claws, teeth and so on, which has no name in the game.
 pub const OWN_WEAPON: &str = "Own weapon";
 
@@ -216,6 +219,9 @@ pub fn of_foe(
             weapon.attribute = is_fighter.then_some(attribute);
             // So it was with nearly all of 470 recorded shots of such fighters, and the others were as fast as those of wands
             weapon.shot_speed = is_fighter.then_some(SHOTS_OF_CREATURES);
+            if is_fighter && profession == Some(Profession::Necromancer) {
+                weapon.reach = REACH_OF_OWN_WEAPON_OF_NECROMANCERS;
+            }
         }
     }
     Some(weapon)
@@ -306,6 +312,16 @@ mod tests {
         };
         assert_eq!(damage(Profession::Warrior), (20, 27));
         assert_eq!(damage(Profession::Elementalist), (11, 22));
+    }
+
+    /// Red Yetis, with 14 critical hits of 35, and Afflicted Necromancers, who shoot like wands.
+    #[test]
+    fn necromancers_with_their_own_weapon_come_closer() {
+        let reach = |hits, profession| foe(&seen("0", "1.75", hits), profession).reach;
+        assert_eq!(reach((21, 14), Profession::Necromancer), 800.0);
+        let wand = range::exact::SPELL;
+        assert_eq!(reach((60, 1), Profession::Necromancer), wand);
+        assert_eq!(reach((21, 14), Profession::Elementalist), wand);
     }
 
     #[test]
