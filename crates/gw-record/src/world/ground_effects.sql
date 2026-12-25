@@ -76,7 +76,7 @@ INSERT INTO ground_effect (game_skill, lasts, every, only_standing, for_whom, no
     (496, NULL, NULL, 0, 'all', NULL, 'https://wiki.guildwars.com/wiki/Quicksand_(environment_effect)'),
     (500, NULL, NULL, 0, 'all', NULL, 'https://wiki.guildwars.com/wiki/Tar'),
     (585, NULL, NULL, 0, 'party and pets', NULL, 'https://wiki.guildwars.com/wiki/Swamp_Water'),
-    (1104, 15, NULL, 0, 'party', 'The wiki says that it spreads between creatures of the same kind. In a recording it always came for the full 15 s, never with less, so none of it had spread. No foe showed the loss of 5',
+    (1104, 15, NULL, 0, 'party', 'The wiki says that it spreads between creatures of the same kind. In a recording it did not: 15 times somebody without it stood within 120 of a human who had it, for 1 to 8 s, and none got it. No foe showed the loss of 5',
         'https://wiki.guildwars.com/wiki/Miasma'),
     (1105, NULL, NULL, 0, 'all', 'Touching the right vase turns it off', 'https://wiki.guildwars.com/wiki/Acid_Trap'),
     (1280, NULL, NULL, 0, 'all', NULL, 'https://wiki.guildwars.com/wiki/Blessed_Water'),
