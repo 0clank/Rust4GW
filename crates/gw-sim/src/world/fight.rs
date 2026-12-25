@@ -138,10 +138,26 @@ const PATIENT_SPIRIT: gw_core::SkillId = gw_core::SkillId(2061);
 pub(super) enum Way {
     /// With the kind of damage that armor protects from.
     Damage(Option<DamageKind>),
+    /// Of a skill. Armor does not protect from it: https://wiki.guildwars.com/wiki/Holy_damage
+    HolyOfSkill,
     /// Only what is said to lessen stolen health does so: https://wiki.guildwars.com/wiki/Life_stealing
     Steal,
     /// Nothing makes it less.
     Lose,
+}
+
+impl Way {
+    fn is_damage(self) -> bool {
+        matches!(self, Self::Damage(_) | Self::HolyOfSkill)
+    }
+
+    fn kind(self) -> Option<DamageKind> {
+        match self {
+            Self::Damage(kind) => kind,
+            Self::HolyOfSkill => Some(DamageKind::Holy),
+            Self::Steal | Self::Lose => None,
+        }
+    }
 }
 
 /// Which side and who does something, with the skill it comes from.
@@ -989,8 +1005,8 @@ impl World {
         let mut deals_at_most = None;
         // Damage that ignores armor has not chosen a piece yet
         let struck = self.units[target].struck_piece.take();
-        let struck = match way {
-            Way::Damage(Some(_)) if struck.is_none() => self.strikes_piece(target),
+        let struck = match way.kind() {
+            Some(_) if struck.is_none() => self.strikes_piece(target),
             _ => struck,
         };
         let unit = &self.units[target];
@@ -998,12 +1014,14 @@ impl World {
             Way::Lose => unit.is_immune(Immune::HealthLoss),
             // https://wiki.guildwars.com/wiki/Invulnerability: "It does not prevent Life stealing"
             Way::Steal => false,
-            Way::Damage(_) => unit.is_invulnerable() || unit.is_immune(Immune::Damage),
+            Way::Damage(_) | Way::HolyOfSkill => {
+                unit.is_invulnerable() || unit.is_immune(Immune::Damage)
+            }
         };
         if !unit.is_up() || is_immune {
             return;
         }
-        if matches!(way, Way::Damage(_)) {
+        if way.is_damage() {
             points *= self.units[by].times(|gives| match gives {
                 Gives::DealsPercent(percent) => Some(percent),
                 Gives::DealsPercentAgainst(name, percent) if self.is_a(target, name) => {
@@ -1012,12 +1030,12 @@ impl World {
                 _ => None,
             });
         }
-        if matches!(way, Way::Damage(_))
+        if way.is_damage()
             && let Some(fighter) = &self.units[by].fighter
         {
             points *= fighter.deals;
         }
-        if matches!(way, Way::Damage(_)) {
+        if way.is_damage() {
             let less = self.units[by].sum(|gives| match gives {
                 Gives::DealsLess(points) => Some(points as i32),
                 _ => None,
@@ -1030,12 +1048,11 @@ impl World {
             deals_at_most = limits.min().map(|it| it as f32);
         }
         // https://wiki.guildwars.com/wiki/Minion
-        if unit.minion.as_ref().is_some_and(|it| !it.is_pet)
-            && way == Way::Damage(Some(DamageKind::Holy))
+        if unit.minion.as_ref().is_some_and(|it| !it.is_pet) && way.kind() == Some(DamageKind::Holy)
         {
             points *= 2.0;
         }
-        if let Way::Damage(Some(kind)) = way {
+        if let Some(kind) = way.kind() {
             let less = unit.fighter.iter().flat_map(|it| &it.less_from);
             let less = less.filter(|it| it.from == kind && self.holds(unit, it.when));
             let less = less.filter(|it| it.piece.is_none() || it.piece == struck);
@@ -1064,7 +1081,7 @@ impl World {
             let is_soft = self.units[by].strikes_critically;
             // https://wiki.guildwars.com/wiki/Juggernaut_Toss: it lies on its back
             let is_flipped = unit.down_until > self.now;
-            if matches!(way, Way::Damage(_)) && fighter.shell > 0 && !is_soft && !is_flipped {
+            if way.is_damage() && fighter.shell > 0 && !is_soft && !is_flipped {
                 points = (points - fighter.shell as f32).max(points.min(1.0));
             }
         }
@@ -1080,8 +1097,8 @@ impl World {
             points = self.guarded(target, points, way);
             // The last point is the one that kills
             points = points.min(self.units[target].health.max(0.0) + 1.0);
-        } else if let Way::Damage(kind) = way {
-            points *= unit.part_of_damage_of(kind);
+        } else if way.is_damage() {
+            points *= unit.part_of_damage_of(way.kind());
             points *= unit.times(|gives| match gives {
                 Gives::LessDamageFrom(condition, percent) if self.units[by].has(condition) => {
                     Some(-(percent as i32))
@@ -1163,7 +1180,7 @@ impl World {
         self.wake(target, by);
         self.units[target].last_hit = points;
         self.units[by].last_dealt = points;
-        if matches!(way, Way::Damage(_)) && points > 0.0 {
+        if way.is_damage() && points > 0.0 {
             let hurts = &mut self.units[target].hurts;
             hurts.retain(|(at, _)| now - *at < ms(1_000));
             hurts.push((now, points));
@@ -1177,7 +1194,7 @@ impl World {
             if is_limited {
                 self.react(target, by, When::Limited);
             }
-            if let Way::Damage(Some(kind)) = way {
+            if let Some(kind) = way.kind() {
                 self.react(target, by, When::HurtBy(kind));
             }
         }
@@ -1186,7 +1203,7 @@ impl World {
     /// What happens before somebody takes a hit, whatever makes that hit less afterwards.
     // https://wiki.guildwars.com/wiki/Spirit_Bond and https://wiki.guildwars.com/wiki/Vengeful_Weapon
     fn react_before(&mut self, target: usize, by: usize, points: f32, way: Way) {
-        if matches!(way, Way::Damage(_)) {
+        if way.is_damage() {
             self.react_if(target, by, |on| match on {
                 When::WouldTake(most) => points > most as f32,
                 _ => false,
@@ -2660,16 +2677,21 @@ impl World {
             Does::Damage(points, kind) => {
                 let points = *points as f32;
                 let points = match kind {
+                    // https://wiki.guildwars.com/wiki/Holy_damage: only that of attacks does not ignore armor
+                    Some(DamageKind::Holy) | None => points,
                     Some(kind) => {
                         let kind = &self.kind_between(own, target, *kind);
                         // rule in world.db: strike_level_of_skills
                         let strike = 3.0 * self.units[own].level() as f32;
                         self.after_armor((own, target), points, *kind, strike, done.pierces)
                     }
-                    None => points,
                 };
                 let kind = kind.map(|kind| self.kind_between(own, target, kind));
-                self.harm(target, own, points, Way::Damage(kind));
+                let way = match kind {
+                    Some(DamageKind::Holy) => Way::HolyOfSkill,
+                    _ => Way::Damage(kind),
+                };
+                self.harm(target, own, points, way);
                 if kind.is_some_and(is_element) && by.cause.1.is_spell() && by.holder.is_none() {
                     self.react(own, target, When::DealsElement);
                 }
