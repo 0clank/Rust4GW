@@ -576,7 +576,7 @@ impl Reader<'_> {
                 self.gives_to(To::Target, lasts, Gives::CriticalByMaker(points?));
             }
             ("Shadowy Burden", "armor") => {
-                let gives = Gives::Armor(-(points? as i32));
+                let gives = Gives::SpecialArmor(-(points? as i32));
                 let stay = self.stay(To::Target, lasts);
                 *stay = stay.clone().gives_while(While::HexesBelow(2), gives);
             }

@@ -39,7 +39,15 @@ const LEAST_CRACKED: i32 = 60;
 /// However many skills and consumables give armor.
 const MOST_ARMOR_FROM_SKILLS: i32 = 25;
 /// Attacks get at most so many percent faster. https://wiki.guildwars.com/wiki/Attack_speed
-const MOST_FASTER_ATTACK: u32 = 33;
+const MOST_FASTER_ATTACK: f32 = 0.67;
+const MOST_SLOWER_ATTACK: f32 = 1.5;
+/// A single skill can go beyond each of these, but several together cannot.
+// https://wiki.guildwars.com/wiki/Effect_stacking, Speed_boost, Activation_time and Recharge_time
+const MOST_FASTER_MOVE: f32 = 1.34;
+const LEAST_MOVE: f32 = 0.1;
+const MOST_FASTER_CAST: f32 = 0.75;
+const MOST_SLOWER_CAST: f32 = 2.5;
+const MOST_FASTER_RECHARGE: f32 = 0.5;
 /// A foe this close sets off a trap: "slightly smaller than nearby", without a number. https://wiki.guildwars.com/wiki/Trap
 const SETS_OFF_TRAP: f32 = 240.0;
 const TRAP_LASTS: Duration = Duration::from_secs(90);
@@ -219,15 +227,15 @@ impl World {
     /// An attack without a skill arrives, at everybody that the weapon reaches.
     pub(super) fn strike_all(&mut self, index: usize, target: usize) {
         let unit = &self.units[index];
-        let by_skills = unit.most(|gives| match gives {
+        // https://wiki.guildwars.com/wiki/Double_strike
+        let by_weapon = unit.fighter.as_ref().map_or(0, |it| it.strikes_twice);
+        let twice = unit.chance(by_weapon, |gives| match gives {
             Gives::StrikeTwice(percent) => Some(percent),
             _ => None,
         });
-        // https://wiki.guildwars.com/wiki/Double_strike
-        let twice = by_skills + unit.fighter.as_ref().map_or(0, |it| it.strikes_twice);
         for other in std::iter::once(target).chain(self.others_in_reach(index, target)) {
             let lands = self.strike(index, other, &Blow::default());
-            if lands == Lands::Hits && self.happens(twice) && self.units[other].is_up() {
+            if lands == Lands::Hits && self.comes_true(twice) && self.units[other].is_up() {
                 self.strike(index, other, &Blow::default());
             }
         }
@@ -279,6 +287,11 @@ impl World {
         percent > 0 && self.dice.roll() * 100.0 < percent as f32
     }
 
+    /// The same with a part of 1.
+    fn comes_true(&mut self, chance: f32) -> bool {
+        chance > 0.0 && self.dice.roll() < chance
+    }
+
     /// An attack with the weapon arrives.
     fn strike(&mut self, index: usize, target: usize, blow: &Blow) -> Lands {
         let Some(fighter) = self.units[index].fighter.clone() else {
@@ -297,11 +310,11 @@ impl World {
         } else {
             0
         };
-        let misses = attacker.most(|gives| match gives {
+        let misses = attacker.chance(blind, |gives| match gives {
             Gives::Miss(percent) => Some(percent),
             _ => None,
         });
-        let misses = self.happens(misses.max(blind));
+        let misses = self.comes_true(misses);
         let unblockable = blow.unblockable
             || self.units[index]
                 .all_given()
@@ -396,22 +409,30 @@ impl World {
         let strength = self.units[index].more_ranks("Strength");
         let strike = fighter.strength(rank) + fighter.ignores;
         let by_strength = fighter.pierces.saturating_add_signed(strength);
-        let pierces = if blow.is_skill { by_strength } else { 0 };
+        let by_strength = if blow.is_skill { by_strength } else { 0 };
         let (chance, by_weapon) = fighter.upgrades.pierces;
-        let pierces = pierces + fighter.weapon_pierces;
-        let pierces = pierces + if self.happens(chance) { by_weapon } else { 0 };
+        let bonus = fighter.weapon_pierces + if self.happens(chance) { by_weapon } else { 0 };
         let own = &self.units[index];
-        let by_skills = own.sum(|gives| match gives {
-            Gives::Pierce(percent) => Some(percent as i32),
-            _ => None,
-        });
-        let pierces = (pierces + blow.pierces + by_skills as u32).min(100);
+        // Of what is said by attack skills and weapon spells only the most counts, and all else is added to it
+        // https://wiki.guildwars.com/wiki/Armor_penetration
+        let by = |is_weapon_spell: bool| {
+            let those = own.staying.iter();
+            let those = those.filter(move |it| (it.kind == SkillKind::Weapon) == is_weapon_spell);
+            those
+                .flat_map(|it| &it.stay.gives)
+                .filter_map(|gives| match gives {
+                    Gives::Pierce(percent) => Some(*percent),
+                    _ => None,
+                })
+        };
+        let by_skill = by(true).chain([by_strength, blow.pierces]).max();
+        let pierces = (by_skill.unwrap_or(0) + bonus + by(false).sum::<u32>()).min(100);
         let changed = own.all_given().find_map(|gives| match gives {
             Gives::StrikeAs(kind) => Some(kind),
             _ => None,
         });
         let kind = blow.kind.or(changed).unwrap_or(fighter.weapon_kind);
-        let percent = own.sum(|gives| match gives {
+        let by_skills = own.times(|gives| match gives {
             Gives::StrikePercent(percent) => Some(percent),
             _ => None,
         });
@@ -424,7 +445,9 @@ impl World {
         if self.holds(&self.units[target], While::Hexed) {
             stronger += fighter.upgrades.against_hexed;
         }
-        let stronger = 1.0 + (stronger + percent + blow.percent).max(-100) as f32 / 100.0;
+        // What is worn is added up, and skills multiply: https://wiki.guildwars.com/wiki/Effect_stacking
+        let part_of = |percent: i32| (100 + percent).max(0) as f32 / 100.0;
+        let stronger = part_of(stronger) * by_skills * part_of(blow.percent);
         let by_height = if is_melee {
             1.0
         } else {
@@ -525,12 +548,12 @@ impl World {
         {
             return false;
         }
-        let chance = self.units[target].most(|gives| match gives {
+        let chance = self.units[target].chance(0, |gives| match gives {
             Gives::Block(percent) => Some(percent),
             Gives::BlockShots(percent) if !is_melee => Some(percent),
             _ => None,
         });
-        if chance > 0 && self.dice.roll() * 100.0 < chance as f32 {
+        if self.comes_true(chance) {
             return true;
         }
         let guard = self.guard(target, |guard| matches!(guard, Guard::Block { .. }));
@@ -677,7 +700,11 @@ impl World {
     ) -> f32 {
         self.units[target].struck_piece = self.strikes_piece(target);
         let armor = self.units[target].armor(kind, self.more_armor(by, target, kind));
-        let armor = armor as f32 * (1.0 - pierces as f32 / 100.0);
+        let special = self.units[target].sum(|gives| match gives {
+            Gives::SpecialArmor(points) => Some(points),
+            _ => None,
+        });
+        let armor = armor as f32 * (1.0 - pierces as f32 / 100.0) + special as f32;
         points * 2f32.powf((strike - armor) / 40.0)
     }
 
@@ -700,11 +727,10 @@ impl World {
             return;
         }
         if matches!(way, Way::Damage(_)) {
-            let more = self.units[by].sum(|gives| match gives {
+            points *= self.units[by].times(|gives| match gives {
                 Gives::DealsPercent(percent) => Some(percent),
                 _ => None,
             });
-            points *= (100 + more).max(0) as f32 / 100.0;
         }
         if matches!(way, Way::Damage(_))
             && let Some(fighter) = &self.units[by].fighter
@@ -755,13 +781,12 @@ impl World {
                 _ => unit.part_of_damage(),
             };
             if matches!(way, Way::Damage(_)) {
-                let less = unit.most(|gives| match gives {
+                points *= unit.times(|gives| match gives {
                     Gives::LessDamageFrom(condition, percent) if self.units[by].has(condition) => {
-                        Some(percent)
+                        Some(-(percent as i32))
                     }
                     _ => None,
                 });
-                points *= 1.0 - less.min(100) as f32 / 100.0;
             }
             let less = unit.sum(|gives| match gives {
                 Gives::LessPoints(points) => Some(points as i32),
@@ -1316,11 +1341,12 @@ impl World {
             skill,
             kind: SkillKind::Other,
             by,
+            since: self.now,
             until: self.now + time,
             times: None,
             used: 0,
             outbreak: None,
-            stay: Stay::new(time).gives(Gives::Armor(armor)),
+            stay: Stay::new(time).gives(Gives::SpecialArmor(armor)),
         });
     }
 
@@ -1342,6 +1368,7 @@ impl World {
             skill: UNTOUCHABLE,
             kind: SkillKind::Other,
             by,
+            since: self.now,
             until: self.now + time,
             times: None,
             used: 0,
@@ -2484,11 +2511,11 @@ impl World {
         } else {
             1.0
         };
-        let more = unit.sum(|gives| match gives {
-            Gives::MoreHealing(percent) => Some(percent),
-            _ => None,
-        });
-        let part = part * (100 + more).max(0) as f32 / 100.0;
+        let part = part
+            * unit.times(|gives| match gives {
+                Gives::MoreHealing(percent) => Some(percent),
+                _ => None,
+            });
         unit.health = unit.most_health().min(unit.health + points * part);
     }
 
@@ -2833,6 +2860,7 @@ impl World {
             skill,
             kind,
             by: from,
+            since: now,
             until: now + stay.lasts,
             times: stay.times,
             used: 0,
@@ -3328,6 +3356,7 @@ impl World {
                 skill,
                 kind,
                 by: from,
+                since: self.now,
                 until,
                 times: stay.times,
                 used: 0,
@@ -3467,6 +3496,7 @@ impl World {
         });
         // https://wiki.guildwars.com/wiki/Energy: not more than 10 arrows either way
         let energy = energy + more_energy.sum::<f32>() - kept as f32;
+        let without_limit = energy;
         let energy = energy.clamp(-MOST_PIPS, MOST_PIPS);
         // Losing health counts as being hurt
         let given = unit.all_given().map(|gives| match gives {
@@ -3522,16 +3552,36 @@ impl World {
                 self.feel_each_second(index);
             }
         }
-        if is_empty {
-            // Without energy, nothing can be kept up
-            let me = self.units[index].id();
-            for unit in &mut self.units {
-                for staying in &mut unit.staying {
-                    if staying.by == me && staying.stay.upkeep > 0 {
-                        staying.until = now;
-                    }
-                }
+        // https://wiki.guildwars.com/wiki/Upkeep: without energy until nothing is lost any more, and never more than 10 arrows
+        let least = if is_empty { 0.0 } else { -MOST_PIPS };
+        if kept > 0 && without_limit < least {
+            self.give_up_upkeep(index, least - without_limit);
+        }
+    }
+
+    /// Ends enchantments that it keeps up, the newest first, until that saves so many pips.
+    fn give_up_upkeep(&mut self, index: usize, pips: f32) {
+        let me = self.units[index].id();
+        let times = match self.units[index]
+            .all_given()
+            .any(|it| it == Gives::DoubleUpkeep)
+        {
+            true => 2.0,
+            false => 1.0,
+        };
+        let now = self.now;
+        let staying = self.units.iter_mut().flat_map(|unit| &mut unit.staying);
+        let mut kept: Vec<_> = staying
+            .filter(|it| it.by == me && it.stay.upkeep > 0)
+            .collect();
+        kept.sort_by_key(|it| std::cmp::Reverse(it.since));
+        let mut saved = 0.0;
+        for staying in kept {
+            if saved >= pips {
+                break;
             }
+            saved += times * staying.stay.upkeep as f32;
+            staying.until = now;
         }
     }
 
@@ -3804,11 +3854,10 @@ impl Unit {
 
     /// The part of the usual adrenaline that it gets.
     pub fn part_of_adrenaline(&self) -> f32 {
-        let more = self.sum(|gives| match gives {
+        self.times(|gives| match gives {
             Gives::MoreAdrenaline(percent) => Some(percent),
             _ => None,
-        });
-        (100 + more).max(0) as f32 / 100.0
+        })
     }
 
     /// Percent that something stays longer because of what the one who makes it has on, or because of what the one who gets it has.
@@ -3827,6 +3876,47 @@ impl Unit {
 
     fn sum(&self, which: impl Fn(Gives) -> Option<i32>) -> i32 {
         self.all_given().filter_map(which).sum()
+    }
+
+    /// What each skill does by itself, as something to multiply with, from percent more or less. The same skill counts once, with
+    /// what does most.
+    // https://wiki.guildwars.com/wiki/Effect_stacking#Non-additive_stacking
+    fn factors(&self, which: impl Fn(Gives) -> Option<i32>) -> Vec<f32> {
+        let mut found: Vec<(gw_core::SkillId, i32)> = Vec::new();
+        for it in &self.staying {
+            let more = it.stay.gives_while.iter();
+            let more = more.filter(|(when, _)| self.is_so(*when)).map(|(_, it)| it);
+            for percent in it.stay.gives.iter().chain(more).filter_map(|it| which(*it)) {
+                match found.iter_mut().find(|(skill, _)| *skill == it.skill) {
+                    Some((_, most)) if most.abs() < percent.abs() => *most = percent,
+                    Some(_) => {}
+                    None => found.push((it.skill, percent)),
+                }
+            }
+        }
+        let factor = |(_, percent): (_, i32)| (100 + percent).max(0) as f32 / 100.0;
+        found.into_iter().map(factor).collect()
+    }
+
+    fn times(&self, which: impl Fn(Gives) -> Option<i32>) -> f32 {
+        self.factors(which).into_iter().product()
+    }
+
+    /// Several skills together do not get beyond the limit, but one by itself can.
+    fn times_up_to(&self, limit: f32, which: impl Fn(Gives) -> Option<i32>) -> f32 {
+        let all = self.factors(which);
+        let product: f32 = all.iter().product();
+        if limit < 1.0 {
+            all.into_iter().fold(product.max(limit), f32::min)
+        } else {
+            all.into_iter().fold(product.min(limit), f32::max)
+        }
+    }
+
+    /// That at least one of some chances in percent comes true, as a part of 1.
+    fn chance(&self, own: u32, which: impl Fn(Gives) -> Option<u32>) -> f32 {
+        let none = self.times(|gives| which(gives).map(|percent| -(percent as i32)));
+        1.0 - none * (1.0 - own.min(100) as f32 / 100.0)
     }
 
     fn most(&self, which: impl Fn(Gives) -> Option<u32>) -> u32 {
@@ -3854,24 +3944,22 @@ impl Unit {
     }
 
     fn part_of_damage(&self) -> f32 {
-        let less = self.most(|gives| match gives {
-            Gives::LessDamage(percent) => Some(percent),
+        self.times(|gives| match gives {
+            Gives::LessDamage(percent) => Some(-(percent as i32)),
             _ => None,
-        });
-        1.0 - less.min(100) as f32 / 100.0
+        })
     }
 
     fn part_of_damage_of(&self, kind: Option<DamageKind>) -> f32 {
-        let of_kind = self.most(|gives| match gives {
-            Gives::LessDamageOf(of, percent) if Some(of) == kind => Some(percent),
+        let of_kind = self.times(|gives| match gives {
+            Gives::LessDamageOf(of, percent) if Some(of) == kind => Some(-(percent as i32)),
             _ => None,
         });
-        let more = self.sum(|gives| match gives {
+        let more = self.times(|gives| match gives {
             Gives::MoreDamage(percent) => Some(percent as i32),
             _ => None,
         });
-        let part = self.part_of_damage() * (100 - of_kind.min(100)) as f32 / 100.0;
-        part * (100 + more) as f32 / 100.0
+        self.part_of_damage() * of_kind * more
     }
 
     pub fn is_moving(&self) -> bool {
@@ -3922,21 +4010,18 @@ impl Unit {
         let Some(fighter) = &self.fighter else {
             return crate::unit::ATTACK_TIME;
         };
-        let slower = self.most(|gives| match gives {
-            Gives::SlowerAttack(percent) => Some(percent),
+        let slower = self.times_up_to(MOST_SLOWER_ATTACK, |gives| match gives {
+            Gives::SlowerAttack(percent) => Some(percent as i32),
             _ => None,
         });
-        let faster = self.most(|gives| match gives {
-            Gives::FasterAttack(percent) => Some(percent),
+        let faster = self.times_up_to(MOST_FASTER_ATTACK, |gives| match gives {
+            Gives::FasterAttack(percent) => Some(-(percent as i32)),
             _ => None,
         });
         // https://wiki.guildwars.com/wiki/Attack_speed: 33% takes a third off the time, and there is no more than that
         let own = 100.0 / (100 + fighter.attacks_faster) as f32;
-        let most = 1.0 - MOST_FASTER_ATTACK as f32 / 100.0;
-        let part = (own * (1.0 - faster as f32 / 100.0)).max(most).min(own);
-        fighter
-            .attack_time
-            .mul_f32(part * (100 + slower) as f32 / 100.0)
+        let part = (own * faster).max(MOST_FASTER_ATTACK).min(own).min(faster);
+        fighter.attack_time.mul_f32(part * slower)
     }
 
     /// Way per second now.
@@ -3948,27 +4033,33 @@ impl Unit {
         if let Some(percent) = only {
             return self.speed * percent as f32 / 100.0;
         }
-        let crippled = if self.has(Condition::Crippled) { 50 } else { 0 };
-        let slower = self.most(|gives| match gives {
-            Gives::SlowerMove(percent) => Some(percent),
+        // https://wiki.guildwars.com/wiki/Crippled
+        let crippled = if self.has(Condition::Crippled) {
+            0.5
+        } else {
+            1.0
+        };
+        let slower = self.times(|gives| match gives {
+            Gives::SlowerMove(percent) => Some(-(percent as i32)),
             _ => None,
         });
         let speed = match &self.role {
             Role::Foe { kind, awake: false } => kind.patrol_speed,
             _ => self.speed,
         };
-        let faster = self.most(|gives| match gives {
-            Gives::FasterMove(percent) => Some(percent),
+        // https://wiki.guildwars.com/wiki/Speed_boost
+        let faster = self.times_up_to(MOST_FASTER_MOVE, |gives| match gives {
+            Gives::FasterMove(percent) => Some(percent as i32),
             _ => None,
         });
         let faster = match self.all_given().any(|it| it == Gives::NoFasterMove) {
-            true => 0,
+            true => 1.0,
             false => faster,
         };
         if self.all_given().any(|it| it == Gives::Rooted) {
             return 0.0;
         }
-        speed * (100 + faster - slower.max(crippled).min(90)) as f32 / 100.0
+        speed * faster * (slower * crippled).max(LEAST_MOVE)
     }
 
     /// Overcast that this skill causes.
@@ -4029,20 +4120,25 @@ impl Unit {
         let usual = long.map_or(fighter.casts_in, |(_, part)| part);
         let own = skill.casts_in.unwrap_or(1.0) * usual;
         let id = skill.data.id;
-        let faster = self.most(|gives| match gives {
-            Gives::FasterCast(which, percent) if is_one_of(which, skill, id) => Some(percent),
+        // Only Fast Casting has no limit: https://wiki.guildwars.com/wiki/Activation_time
+        let faster = self.times_up_to(MOST_FASTER_CAST, |gives| match gives {
+            Gives::FasterCast(which, percent) if is_one_of(which, skill, id) => {
+                Some(-(percent as i32))
+            }
             _ => None,
         });
-        let slower = self.most(|gives| match gives {
-            Gives::SlowerCast(which, percent) if is_one_of(which, skill, id) => Some(percent),
+        let slower = self.times(|gives| match gives {
+            Gives::SlowerCast(which, percent) if is_one_of(which, skill, id) => {
+                Some(percent as i32)
+            }
             _ => None,
         });
-        let own = own * (100 - faster.min(100)) as f32 * (100 + slower) as f32 / 10_000.0;
+        let own = own * faster * (slower * dazed).min(MOST_SLOWER_CAST.max(slower));
         let sooner = self.all_given().filter_map(|gives| match gives {
             Gives::CastSooner(which, time) if is_one_of(which, skill, id) => Some(time),
             _ => None,
         });
-        let time = skill.data.activation.mul_f32(own * dazed);
+        let time = skill.data.activation.mul_f32(own);
         time.saturating_sub(sooner.max().unwrap_or_default())
     }
 
@@ -4066,17 +4162,20 @@ impl Unit {
         }
         let part = skill.recharges_in.unwrap_or(1.0) * fighter.recharges_in;
         let id = skill.data.id;
-        let faster = self.most(|gives| match gives {
-            Gives::FasterRecharge(which, percent) if is_one_of(which, skill, id) => Some(percent),
+        // https://wiki.guildwars.com/wiki/Recharge_time
+        let faster = self.times_up_to(MOST_FASTER_RECHARGE, |gives| match gives {
+            Gives::FasterRecharge(which, percent) if is_one_of(which, skill, id) => {
+                Some(-(percent as i32))
+            }
             _ => None,
         });
-        let slower = self.sum(|gives| match gives {
+        let slower = self.times(|gives| match gives {
             Gives::SlowerRecharge(which, percent) if is_one_of(which, skill, id) => {
                 Some(percent as i32)
             }
             _ => None,
         });
-        let part = part * (100 - faster.min(100)) as f32 * (100 + slower) as f32 / 10_000.0;
+        let part = part * faster * slower;
         let longer = self.all_given().filter_map(|gives| match gives {
             Gives::RechargeLonger(which, time) if is_one_of(which, skill, id) => Some(time),
             _ => None,

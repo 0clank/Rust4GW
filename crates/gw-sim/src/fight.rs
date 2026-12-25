@@ -1338,6 +1338,8 @@ pub enum Gives {
     MovesAt(u32),
     SlowerAttack(u32),
     Armor(i32),
+    /// Armor that no limit and no penetration makes less: https://wiki.guildwars.com/wiki/Armor_calculation#Step_4:_Special_armor
+    SpecialArmor(i32),
     /// Armor as long as it does not move.
     ArmorStanding(i32),
     /// Chance in percent to block an attack.
@@ -1826,6 +1828,7 @@ pub(crate) struct Staying {
     pub skill: gw_core::SkillId,
     pub kind: SkillKind,
     pub by: gw_core::AgentId,
+    pub since: Duration,
     pub until: Duration,
     pub times: Option<u32>,
     /// How often it has made a hit weaker.

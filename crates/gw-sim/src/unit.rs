@@ -349,6 +349,7 @@ impl Unit {
             ..Self::new(agent, role, character.health)
         };
         unit.set_skills(&character.skills);
+        unit.get_always();
         unit
     }
 
@@ -423,6 +424,7 @@ impl Unit {
             skill: *skill,
             kind: SkillKind::Other,
             by,
+            since: Duration::ZERO,
             until: Duration::MAX,
             times: None,
             used: 0,
