@@ -70,7 +70,7 @@ impl Reader<'_> {
     }
 
     /// A condition with the time that the effect has.
-    fn condition_of(&self, effect: &Effect, condition: Condition) -> Option<Does> {
+    pub fn condition_of(&self, effect: &Effect, condition: Condition) -> Option<Does> {
         let stay = Stay::condition(condition, self.lasts(effect)?);
         Some(Does::Leaves(stay))
     }
@@ -358,7 +358,7 @@ impl Reader<'_> {
     }
 
     /// The first one that does this.
-    fn other(&self, what: &str) -> Option<&Effect> {
+    pub fn other(&self, what: &str) -> Option<&Effect> {
         self.skill.does.iter().find(|it| it.what == what)
     }
 

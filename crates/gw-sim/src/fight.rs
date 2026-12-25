@@ -47,6 +47,7 @@ pub struct Fighter {
     pub(crate) shorter_hexes: u32,
     pub(crate) upgrades: WeaponUpgrades,
     pub(crate) pet: Option<Box<Minion>>,
+    pub(crate) always: Vec<(gw_core::SkillId, Stay)>,
 }
 
 /// Armor that only counts at times, as that of most insignias.
@@ -128,6 +129,10 @@ pub enum While {
     /// Fewer than so many own ones.
     MinionsBelow(usize),
     Down,
+    /// At least so many hexes,
+    Hexes(usize),
+    /// or fewer.
+    HexesBelow(usize),
 }
 
 /// `Physical` is blunt, piercing or slashing.
@@ -181,7 +186,14 @@ impl Fighter {
             shorter_hexes: 0,
             upgrades: WeaponUpgrades::default(),
             pet: None,
+            always: Vec::new(),
         }
+    }
+
+    /// This skill is always in effect. Nobody uses it, and nobody can remove it.
+    pub fn always(mut self, skill: gw_core::SkillId, stay: Stay) -> Self {
+        self.always.push((skill, stay));
+        self
     }
 
     /// It fights beside this one from the start.
@@ -393,6 +405,8 @@ pub enum SkillKind {
     Hex,
     Enchantment,
     Weapon,
+    /// Lasts as long as its user holds the item that it makes.
+    Item,
     Signet,
     Attack,
     /// Waits on the pet for its next attack. A second one takes the place of the first.
@@ -412,7 +426,13 @@ impl SkillKind {
     pub fn is_spell(self) -> bool {
         matches!(
             self,
-            Self::Spell | Self::Hex | Self::Enchantment | Self::Weapon | Self::Well | Self::Ward
+            Self::Spell
+                | Self::Hex
+                | Self::Enchantment
+                | Self::Weapon
+                | Self::Item
+                | Self::Well
+                | Self::Ward
         )
     }
 }
@@ -457,6 +477,14 @@ pub enum Which {
     HexesOfElements,
     /// Brings somebody back to life.
     Revives,
+    /// An attack with daggers: 1 is a lead attack, 2 an off-hand attack and 3 a dual attack.
+    Combo(u32),
+    /// A spell that reaches only half as far as others.
+    HalfRange,
+    /// The one of somebody that was interrupted last.
+    Stopped,
+    /// The same skill as the one that this skill has interrupted, whoever has it.
+    LikeInterrupted,
 }
 
 /// The attributes with the elements of elementalists.
@@ -557,6 +585,8 @@ pub enum Per {
     EnergyMissing,
     /// Point of Overcast of whoever does it.
     OwnOvercast,
+    /// Somebody that this skill has knocked down.
+    KnockedDown,
 }
 
 impl Does {
@@ -574,6 +604,7 @@ impl Does {
             Self::RemoveCondition(_, only) => Self::RemoveCondition(points, *only),
             Self::RemoveKind(kind, _) => Self::RemoveKind(*kind, points),
             Self::Disable(which, time) => Self::Disable(*which, *time * points),
+            Self::RechargeBy(which, time) => Self::RechargeBy(*which, *time * points),
             Self::Leaves(stay) => {
                 let mut stay = stay.clone();
                 for gives in &mut stay.gives {
@@ -665,6 +696,13 @@ pub enum Against {
     UsingNoAttack,
     /// This close to whoever does it.
     Within(f32),
+    /// A corpse that nobody has used is this close.
+    NearCorpse(f32),
+    /// The same with a spirit of any side.
+    NearAnySpirit(f32),
+    NotHexed,
+    Spirit,
+    DeadPet,
 }
 
 #[derive(Clone, Debug)]
@@ -774,6 +812,42 @@ pub enum Does {
     StepAway(f32),
     /// Goes to the corpse that the skill uses, at once.
     StepToCorpse,
+    /// So much sooner are these ready again.
+    RechargeBy(Which, Duration),
+    /// So many conditions go from whoever does it to all on the other side who are this close.
+    HandOutConditions(u32, f32),
+    /// Loses the enchantment that this skill has removed from another one.
+    RemoveSame,
+    /// So many enchantments or the like that come from a skill of this profession.
+    RemoveKindOf(SkillKind, u32, gw_core::Profession),
+    /// What this skill has left on somebody ends.
+    EndThis,
+    /// Is at once beside whoever does it, also when dead,
+    Come,
+    /// or beside the target.
+    GoToTarget,
+    /// Changes places with whoever does it.
+    SwapPlaces,
+    /// Whoever does it goes back to where it was before it went somewhere at once.
+    StepBack,
+    /// A strike is 25 of these.
+    GainAdrenalinePoints(u32),
+    /// As many as this skill has removed something so far, and who are this close to the target, lose an enchantment each.
+    DrainAsMany(f32),
+    /// Like [`Self::Raise`], but one for each corpse in earshot, and one more without a corpse.
+    RaiseAll(Minion),
+    /// Comes back with these percents of its health and energy for each ally in earshot.
+    ReviveByAllies {
+        health: u32,
+        energy: u32,
+    },
+    /// A dead one of the party, by chance, comes back beside whoever does it, with these percents of its health and energy.
+    ReviveOneHere {
+        health: u32,
+        energy: u32,
+    },
+    /// This spirit belongs to whoever does it from now on.
+    TakeOver,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -818,6 +892,16 @@ pub enum To {
         range: f32,
         with_holder: bool,
     },
+    /// Those on the other side who are this close to the own side's spirit that is nearest to whoever does it,
+    FoesAroundSpirit(f32),
+    /// or to its nearest minion.
+    FoesAroundMinion(f32),
+    /// The other side's spirit that is nearest to whoever does it.
+    NearestFoeSpirit,
+    /// The others of the party of the target, but nothing that somebody has made.
+    PartyOfTarget(f32),
+    /// Dead ones of the party who are this close to whoever does it.
+    Dead(f32),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -868,6 +952,14 @@ pub enum OnlyIf {
     Killed,
     /// Whoever has the thing on that made this happen has more health than the target.
     HolderHealthier,
+    /// The target is not whoever does it.
+    OtherTarget,
+    /// This skill has left something on the target.
+    TargetHas(gw_core::SkillId),
+    /// Somebody of the other side this close to whoever does it or to the target has a hex of this attribute.
+    HexNear(&'static str, u32),
+    /// This skill has removed something that came from a skill of this profession.
+    RemovedOf(gw_core::Profession),
 }
 
 /// A hex, an enchantment, a condition or anything else that stays for a time.
@@ -885,6 +977,8 @@ pub struct Stay {
     pub(crate) gives_while: Vec<(While, Gives)>,
     /// Pips of energy that whoever has made it pays as long as it stays.
     pub(crate) upkeep: u32,
+    /// If this is so when its time is over, it begins anew.
+    pub(crate) again_if: Option<While>,
 }
 
 /// A place where something stays on all that are in it.
@@ -921,7 +1015,13 @@ impl Stay {
             counts: None,
             gives_while: Vec::new(),
             upkeep: 0,
+            again_if: None,
         }
+    }
+
+    pub fn again_if(mut self, again_if: While) -> Self {
+        self.again_if = Some(again_if);
+        self
     }
 
     pub fn gives_while(mut self, when: While, gives: Gives) -> Self {
@@ -974,6 +1074,7 @@ impl Stay {
         self.times = self.times.or(other.times);
         self.counts = self.counts.or(other.counts);
         self.upkeep = self.upkeep.max(other.upkeep);
+        self.again_if = self.again_if.or(other.again_if);
         self
     }
 
@@ -1104,6 +1205,33 @@ pub enum Gives {
     HealthForEnchantments(u32),
     /// Points less from each hit for each enchantment of this profession on it.
     LessForEnchantments(u32, gw_core::Profession),
+    /// These take so much longer until they are ready again,
+    RechargeLonger(Which, Duration),
+    /// or so much less time to use.
+    CastSooner(Which, Duration),
+    /// Its attack skills of this sort take so many points more.
+    StrikeHarderWith(Which, i32),
+    /// Points less with everything that does damage.
+    DealsLess(u32),
+    /// So many percent more attacks of whoever made this are critical against it.
+    CriticalByMaker(u32),
+    /// Percent less damage from those who have this condition.
+    LessDamageFrom(Condition, u32),
+    /// Points of health for each point of energy that it can have,
+    HealthForEnergy(u32),
+    /// and points of the most energy.
+    Energy(i32),
+    /// Like [`Self::Block`], but only against attacks from further away than beside it.
+    BlockShots(u32),
+    /// Skills of the other side that need a touch do nothing to it.
+    TouchFails,
+    /// Spells that cause Overcast cause so much more.
+    MoreOvercast(u32),
+    NoOvercast(Which),
+    /// What it keeps up costs twice as much energy,
+    DoubleUpkeep,
+    /// and so does what it pays with health.
+    DoubleSacrifice,
 }
 
 /// What cannot happen to somebody.
@@ -1175,6 +1303,8 @@ pub enum When {
     Drained,
     /// Whoever made this uses such a skill on it.
     GetsFromMaker(Which),
+    /// Such an attack skill of whoever made this hits it.
+    HitByMaker(Which),
     /// Somebody of the other side attacks it or uses a spell on it.
     Targeted,
     /// A shout, chant or echo on it is over.
@@ -1201,6 +1331,12 @@ pub enum When {
     GetsHexOf(&'static str),
     /// Something let it lose less than a hit would have taken, see [`Gives::Limit`].
     Limited,
+    /// A spell that it was casting was interrupted,
+    SpellStopped,
+    /// or something kept that off.
+    KeepsCasting,
+    /// Such a skill of the other side has failed because of [`Gives::TouchFails`].
+    Untouched,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1242,6 +1378,7 @@ pub struct Spirit {
     pub(crate) guards: Option<Guard>,
     pub(crate) zones: Vec<(ZoneFor, Stay)>,
     pub(crate) when_dies: Vec<Deed>,
+    pub(crate) heals_ally: Option<(u32, Duration)>,
 }
 
 impl Spirit {
@@ -1256,7 +1393,14 @@ impl Spirit {
             guards: None,
             zones: Vec::new(),
             when_dies: Vec::new(),
+            heals_ally: None,
         }
+    }
+
+    /// Heals the ally in its area who needs it most, once in this time.
+    pub fn heals_ally(mut self, points: u32, every: Duration) -> Self {
+        self.heals_ally = Some((points, every));
+        self
     }
 
     /// Everybody of these in its range has this on.
@@ -1265,6 +1409,7 @@ impl Spirit {
             Some((_, known)) => {
                 known.gives.extend(stay.gives);
                 known.on.extend(stay.on);
+                known.gives_while.extend(stay.gives_while);
             }
             None => self.zones.push((is_for, stay)),
         }
@@ -1321,6 +1466,7 @@ impl Spirit {
             || self.guards.is_some()
             || !self.zones.is_empty()
             || !self.when_dies.is_empty()
+            || self.heals_ally.is_some()
     }
 
     // Worked out from three kinds in recordings: 492 at level 15 with Spawning Power 16, 459 at 14 with 16, 395 at 13 with 13
@@ -1343,6 +1489,7 @@ pub struct Minion {
     pub(crate) stay: Option<Stay>,
     pub(crate) is_pet: bool,
     pub(crate) hurts_for: Duration,
+    pub(crate) corpses: u32,
 }
 
 impl Minion {
@@ -1359,7 +1506,14 @@ impl Minion {
             stay: None,
             is_pet: false,
             hurts_for: Duration::ZERO,
+            corpses: 0,
         }
+    }
+
+    /// It leaves so many corpses that can be used.
+    pub fn corpses(mut self, count: u32) -> Self {
+        self.corpses = count;
+        self
     }
 
     /// Its number in the game.

@@ -632,6 +632,8 @@ pub struct SimSkill {
     pub(crate) attribute: &'static str,
     pub(crate) is_elite: bool,
     pub(crate) needs_corpse: bool,
+    /// It costs no health with a spirit in earshot.
+    pub(crate) spared_by_spirit: bool,
     /// Armor while it is being used.
     pub(crate) exposed: i32,
 }
@@ -674,6 +676,7 @@ impl SimSkill {
             attribute: "",
             is_elite: false,
             needs_corpse: false,
+            spared_by_spirit: false,
             exposed: 0,
         }
     }
@@ -839,6 +842,20 @@ impl SimSkill {
     pub fn sacrifices(mut self, percent: u32) -> Self {
         self.sacrifice = percent;
         self
+    }
+
+    /// It costs no health with a spirit in earshot.
+    pub fn spared_by_spirit(mut self) -> Self {
+        self.spared_by_spirit = true;
+        self
+    }
+
+    /// What it leaves on its user, for one that is always in effect.
+    pub fn left_on_user(&self) -> impl Iterator<Item = &crate::fight::Stay> {
+        self.deeds.iter().filter_map(|deed| match &deed.what {
+            crate::fight::Does::Leaves(stay) if deed.to == crate::fight::To::Own => Some(stay),
+            _ => None,
+        })
     }
 
     /// It does what `other` does as long as its user has [`crate::fight::Gives::Ranks`] for its attribute.

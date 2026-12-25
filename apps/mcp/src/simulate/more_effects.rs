@@ -146,6 +146,7 @@ impl Reader<'_> {
             return Some(());
         }
         if self.of_one(effect).is_some()
+            || self.of_last(effect).is_some()
             || self.of_rare(effect).is_some()
             || self.of_few(effect).is_some()
         {
@@ -1081,7 +1082,9 @@ impl Reader<'_> {
             "removes one of your Dervish enchantments"
             | "lose one Dervish enchantment"
             | "removes one Dervish enchantment"
-            | "removes a Dervish enchantment" => Does::RemoveKind(SkillKind::Enchantment, 1),
+            | "removes a Dervish enchantment" => {
+                Does::RemoveKindOf(SkillKind::Enchantment, 1, gw_core::Profession::Dervish)
+            }
             "you lose all enchantments" => Does::RemoveKind(SkillKind::Enchantment, u32::MAX),
             "all your preparations are removed" => Does::RemoveKind(SkillKind::Preparation, 1),
             "you lose half your current Health" | "lose half your health" => Does::LosePart(50),

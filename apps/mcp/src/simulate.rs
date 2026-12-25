@@ -6,6 +6,7 @@ mod effects;
 mod events;
 mod few_effects;
 mod gear;
+mod last_effects;
 mod minions;
 mod more_effects;
 mod pets;
@@ -577,6 +578,9 @@ impl<'a> Loader<'a> {
             .collect();
         let primary = profession.map(bonuses::primary_of);
         let rank = |name: &str| {
+            if name == effects::HALF_THE_LEVEL {
+                return u32::from(level) / 2;
+            }
             let unknown = match name {
                 name if primary == Some(name) => RANK_OF_FOE,
                 name if bonuses::is_primary(name) => 0,
@@ -616,6 +620,9 @@ impl<'a> Loader<'a> {
             && foe.skills.iter().any(|it| it.name == SOUL_EXPLOSION)
         {
             fighter = effects::explodes(fighter, level);
+        }
+        if let Some(foe) = &known {
+            fighter = self.always(fighter, foe, level, rank)?;
         }
 
         let mut foe = Foe::at(at.x, at.y)
@@ -681,12 +688,41 @@ impl<'a> Loader<'a> {
                 && has
                 && !was_seen
                 && skill.name != SOUL_EXPLOSION
+                && !last_effects::ALWAYS.contains(&skill.name.as_str())
             {
                 self.skills.entry(id).or_insert(skill);
                 unseen.push(id);
             }
         }
         Ok(unseen)
+    }
+
+    /// Skills that are always in effect. No recording can show them, but the wiki says who has them.
+    fn always(
+        &self,
+        mut fighter: Fighter,
+        foe: &KnownKind,
+        level: u8,
+        rank: impl Fn(&str) -> u32,
+    ) -> Answer<Fighter> {
+        for skill in world::skills_of_foe(self.home, foe.id)? {
+            let has = foe.skills.iter().any(|it| {
+                it.name.eq_ignore_ascii_case(&skill.name)
+                    && has_in_hard_mode(it.only.as_deref(), level)
+            });
+            let id = skill.ids.first().or(skill.maybe_ids.first()).copied();
+            if !has || !last_effects::ALWAYS.contains(&skill.name.as_str()) {
+                continue;
+            }
+            if let Some(id) = id
+                && let Some(read) = effects::read(id, &skill, &rank, 0.0)
+            {
+                for stay in read.skill.left_on_user() {
+                    fighter = fighter.always(SkillId(id), stay.clone());
+                }
+            }
+        }
+        Ok(fighter)
     }
 
     /// Takes the points of its level off each hit, as Kappas do.
