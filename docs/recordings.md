@@ -223,6 +223,10 @@ health the party and its spirits lost, who died, how often each skill was used, 
 fight ends after 8 seconds without a hit. `--seed` gives other luck.
 A wiped party comes back at a resurrection shrine as in the game, and the summary says how often. See decisions 456 and 457.
 
+`--with NAME` gives the whole party something from the start and after each resurrection: a disguise or mount such as
+`"Desert Wurm"`, `"Siege Devourer"` or `"Brawling"` with its own skills, or what a place, a mission or a flux does, such as
+`"Domain of Slow"` or `"Battle of Attrition"`. It can be there several times.
+
 With `--events FOLDER` each run also writes `SEED.jsonl` into that folder, one JSON object for each line like a recording: `seen`,
 `places` twice in a second, `attack`, `skill`, `hurt` and `died`. So a run can be compared with a recording hit by hit.
 
