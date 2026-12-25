@@ -7,6 +7,7 @@ mod choose;
 mod commands;
 mod contagion;
 mod fight;
+mod fire;
 pub(crate) mod flee;
 mod forms;
 mod hidden;
@@ -121,6 +122,11 @@ pub enum Happened {
     },
     PickedUp(AgentId),
     ChestOpened(AgentId),
+    BrazierLit(AgentId),
+    /// A web or an egg.
+    Burnt(AgentId),
+    /// The player has captured this skeleton.
+    Captured(AgentId),
     Defeated,
     /// The whole party was dead, and is back at this shrine.
     BackAtShrine(Position),
@@ -965,6 +971,13 @@ impl World {
         for chest in chests {
             let id = self.new_id();
             self.units.push(Unit::chest(id, &chest));
+        }
+        let fires = self.here().map(|map| map.fires.len()).unwrap_or(0);
+        for number in 0..fires {
+            let id = self.new_id();
+            let fire = self.here().and_then(|map| map.fires.get(number));
+            let unit = fire.map(|fire| Unit::fire(id, fire));
+            self.units.extend(unit);
         }
         for (at, stuff, owner) in items {
             self.drop_stuff(at, stuff, owner);

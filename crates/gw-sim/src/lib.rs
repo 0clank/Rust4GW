@@ -48,6 +48,8 @@
 //!   revive if they have a skill for it. Flagged heroes stay at their flag, even when the player is dead.
 //! - **Summoning stones** call allies that fight along with their own skills, see [`Summons`]. They do not belong to the party.
 //!   There can be only one summoning at a time, and Summoning Sickness keeps the player from the next one.
+//! - **Fire:** a [`Stuff::torch`] burns for 30 s after [`Map::fire`] and lights [`Map::braziers`]. Only a [`Stuff::flame_staff`]
+//!   burns a [`Map::web`], for spider webs and eggs.
 //! - **Dying:** health is 0 a moment before the dead bit is set. Dead foes lie there for a while, then they are gone.
 //! - **Defeat:** a while after everyone is dead or the player has resigned. Only then does going back to the outpost work.
 //!   On a map with an active [`Map::shrine`], the party comes back to life at the nearest one instead, once all players are dead

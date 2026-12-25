@@ -307,6 +307,9 @@ pub struct Map {
     pub(crate) companions: Vec<Vec<Position>>,
     pub(crate) items: Vec<(Position, Stuff, Option<AgentId>)>,
     pub(crate) chests: Vec<SimChest>,
+    pub(crate) fires: Vec<SimFire>,
+    /// For each group of braziers, what happens when all of it burns.
+    pub(crate) when_lit: Vec<Answer>,
     pub(crate) obstacles: Vec<Obstacle>,
     pub(crate) shrines: Vec<Shrine>,
     pub(crate) ground: Option<Ground>,
@@ -325,6 +328,18 @@ pub(crate) struct SimChest {
     pub inside: Vec<Stuff>,
     pub is_locked: bool,
     pub changes: Option<Answer>,
+}
+
+pub(crate) struct SimFire {
+    pub at: Position,
+    pub kind: FireKind,
+}
+
+pub(crate) enum FireKind {
+    Burns,
+    /// A brazier of this group.
+    Dark(usize),
+    Web(Answer),
 }
 
 pub(crate) struct Exit {
@@ -369,6 +384,8 @@ impl Map {
             companions: Vec::new(),
             items: Vec::new(),
             chests: Vec::new(),
+            fires: Vec::new(),
+            when_lit: Vec::new(),
             obstacles: Vec::new(),
             shrines: Vec::new(),
             ground: None,
@@ -473,6 +490,43 @@ impl Map {
             is_locked: false,
             changes: Some(Arc::new(changes)),
         });
+        self
+    }
+
+    /// A brazier that burns from the start, and lights a [`Stuff::torch`] for 30 seconds.
+    pub fn fire(mut self, at: Position) -> Self {
+        let kind = FireKind::Burns;
+        self.fires.push(SimFire { at, kind });
+        self
+    }
+
+    /// Dark braziers that a burning torch lights. This happens when all of them burn, for example a door opens.
+    // https://wiki.guildwars.com/wiki/Flame_Brazier
+    pub fn braziers(
+        mut self,
+        places: impl IntoIterator<Item = Position>,
+        changes: impl Fn(&mut World) + Send + Sync + 'static,
+    ) -> Self {
+        let group = self.when_lit.len();
+        self.when_lit.push(Arc::new(changes));
+        let new = places.into_iter().map(|at| SimFire {
+            at,
+            kind: FireKind::Dark(group),
+        });
+        self.fires.extend(new);
+        self
+    }
+
+    /// A spider web or a spider egg that only a [`Stuff::flame_staff`] burns, and what happens then: the way is free, or spiders
+    /// come out.
+    // https://wiki.guildwars.com/wiki/Spider_Eggs
+    pub fn web(
+        mut self,
+        at: Position,
+        changes: impl Fn(&mut World) + Send + Sync + 'static,
+    ) -> Self {
+        let kind = FireKind::Web(Arc::new(changes));
+        self.fires.push(SimFire { at, kind });
         self
     }
 

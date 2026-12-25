@@ -23,6 +23,16 @@ pub struct Stuff {
     /// What comes of one piece when it is salvaged.
     pub(crate) materials: Vec<(ModelId, u32)>,
     pub(crate) summons: Called,
+    pub(crate) tool: Option<Tool>,
+    /// What it becomes when it has captured a skeleton.
+    pub(crate) captures: Option<Box<Stuff>>,
+}
+
+/// What a bundle is good for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Tool {
+    Torch,
+    FlameStaff,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,6 +59,8 @@ impl Stuff {
             per_use: None,
             materials: Vec::new(),
             summons: None,
+            tool: None,
+            captures: None,
         }
     }
 
@@ -162,6 +174,27 @@ impl Stuff {
     /// Is carried in both hands, not in a bag.
     pub fn bundle(mut self) -> Self {
         self.is_bundle = true;
+        self
+    }
+
+    /// A bundle that lights the braziers of [`crate::Map::braziers`] while it burns itself.
+    // https://wiki.guildwars.com/wiki/Torch
+    pub fn torch(mut self) -> Self {
+        self.tool = Some(Tool::Torch);
+        self.bundle()
+    }
+
+    /// A bundle that burns [`crate::Map::web`], and spells of Fire Magic recharge in half the time.
+    // https://wiki.guildwars.com/wiki/Asura_Flame_Staff
+    pub fn flame_staff(mut self) -> Self {
+        self.tool = Some(Tool::FlameStaff);
+        self.bundle()
+    }
+
+    /// Captures a nearly dead or dead skeleton near the player, and becomes this then.
+    // https://wiki.guildwars.com/wiki/Everlasting_Mobstopper
+    pub fn captures(mut self, captured: Self) -> Self {
+        self.captures = Some(Box::new(captured));
         self
     }
 }
