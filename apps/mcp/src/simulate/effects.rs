@@ -206,6 +206,7 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
     let mut exposes = skill.does.iter().filter(|effect| is_while_used(effect));
     let exposed = exposes.find_map(|effect| Some(reader.number(&effect.amount)? as i32));
     let (mut deeds, missing) = reader.end();
+    let mut heals_aside = false;
     let is_of_monk = skill.list == "monk";
     if is_of_monk && kind.is_spell() && aim == Aim::Ally && favor > 0 {
         let times = if skill.does.iter().any(doubles_favor) {
@@ -213,6 +214,7 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
         } else {
             1
         };
+        heals_aside = !deeds.iter().any(|it| matches!(it.what, Does::Heal(_)));
         deeds.push(Deed::new(Does::Heal(favor * times), To::Target));
     }
     let is_harder = |deed: &Deed| matches!(deed.what, Does::StrikeHarder(_));
@@ -266,6 +268,9 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
     };
     if skill.does.iter().any(spares) {
         skill_of_game = skill_of_game.spared_by_spirit();
+    }
+    if heals_aside {
+        skill_of_game = skill_of_game.heals_aside();
     }
     if let Some(armor) = exposed {
         skill_of_game = skill_of_game.exposes(armor);

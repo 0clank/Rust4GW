@@ -190,6 +190,44 @@ fn foes_keep_skills_without_a_recharge_for_when_nothing_else_is_ready() {
     assert!((0.43..0.57).contains(&with), "{with}");
 }
 
+/// In recordings of eight maps a foe used what strengthens itself 4.8 times as often first as anything else, which is 83%. What does
+/// more to a target with two hexes came 0.14 times as often while there were none, which is 12%.
+#[test]
+fn foes_begin_with_what_strengthens_them_and_keep_what_needs_hexes() {
+    let part_of_first = |first: SimSkill| {
+        let first_ones = (0..400).filter(|seed| {
+            let foe = Foe::at(900.0, 0.0)
+                .fighter(unarmed().energy(50))
+                .reach(1_000.0)
+                .skill(first.clone().recharge(LONG))
+                .skill(spell(2, fire(2)).recharge(LONG));
+            let scenario = Scenario::new(field().foe(foe)).player(mage([]));
+            let sim = scenario.seed(*seed).start();
+            wait(&sim, 20_000);
+            let used = sim.log().into_iter().find_map(|it| match it.what {
+                Happened::SkillUsed { skill, .. } => Some(skill),
+                _ => None,
+            });
+            used == Some(SkillId(1))
+        });
+        first_ones.count() as f32 / 400.0
+    };
+    let stay = Stay::new(ms(24_000)).gives(Gives::MoreDamage(9));
+    let arrows = Deed::new(Does::Leaves(stay), To::Own);
+    let arrows = SimSkill::new(1, Effect::Nothing).activation(ms(500)).does(
+        SkillKind::Preparation,
+        Aim::Own,
+        [arrows],
+    );
+    let part = part_of_first(arrows);
+    assert!((0.77..0.89).contains(&part), "{part}");
+    let more = Deed::new(Does::LoseHealth(9), To::Target).only_if(OnlyIf::Hexes(2));
+    let pain = [Deed::new(fire(1), To::Target), more];
+    let pain = spell(1, fire(1)).does(SkillKind::Spell, Aim::Foe, pain);
+    let part = part_of_first(pain);
+    assert!((0.07..0.18).contains(&part), "{part}");
+}
+
 /// In recordings, foes thought of a spell that is always ready in 22% of all cases right after a skill, and in 25% in each attack, at
 /// any time of it. One second for the skill and three quarters after it leave 0.55 s of the first attack: 0.22 + 0.78 * 0.25 * 0.55
 /// is 33%.

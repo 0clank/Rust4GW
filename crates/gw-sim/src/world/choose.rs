@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use gw_core::{Profession, SkillId, range};
+use gw_core::{AgentId, Profession, SkillId, range};
 
 use super::{THINK, World};
 use crate::fight::{
@@ -14,33 +14,46 @@ use crate::unit::{Doing, Role, Unit};
 
 /// Whom foes attack. Each of these adds to how much a target is worth, and one that is worth 1 more is chosen e times as often.
 /// Fitted with 2,024 new targets of attacks and 2,925 of spells in recordings of eight maps, without telling it the map.
-const WORTH_OF_SPIRIT: f32 = -1.1;
+const WORTH_OF_SPIRIT: f32 = -1.2;
+/// More of it for attacks from far away, with staffs, wands and bows: 6% of the recorded ones were on spirits, and 19% of those from
+/// near.
+const WORTH_OF_SPIRIT_FROM_FAR: f32 = -0.45;
 /// More of it for the spirits of foes: in recordings only 28 of their 211 targets were spirits, where 97 would fit foes.
 const WORTH_OF_SPIRIT_TO_SPIRITS: f32 = -1.7;
-/// More of them for spells that hurt everybody near the target. Of 840 recorded ones 24% were on spirits, where 17% would fit without.
-const WORTH_OF_SPIRIT_TO_AREAS: f32 = 0.8;
-const WORTH_OF_MINION_TO_AREAS: f32 = -0.7;
-const WORTH_OF_MINION: f32 = -0.35;
+/// More of them for spells that hurt everybody near the target. Of 840 recorded ones 24% were on spirits, where 17% would fit without,
+/// and they seldom were on minions.
+const WORTH_OF_SPIRIT_TO_AREAS: f32 = 0.6;
+const WORTH_OF_MINION_TO_AREAS: f32 = -1.8;
+/// More of them for spells that do more near a spirit. Of 60 recorded Spirit Burns 65% were on spirits and one on a minion.
+const WORTH_OF_SPIRIT_WHERE_IT_HELPS: f32 = 2.5;
+const WORTH_OF_MINION_WHERE_SPIRITS_HELP: f32 = -3.0;
+const WORTH_OF_MINION: f32 = -0.1;
 const WORTH_OF_DISTANCE: f32 = -0.006;
+/// For attacks of those who have to stand next to their target. They seldom walk past somebody.
+const WORTH_OF_DISTANCE_FROM_NEAR: f32 = -0.028;
+/// Whoever does not reach further than this has to stand next to its target.
+const NEAR: f32 = 300.0;
 /// For each point of health it has now. https://wiki.guildwars.com/wiki/Foe: they choose the weakest by health and armor. With it the
 /// player, who has more health than heroes, needs no number of its own.
 const WORTH_OF_HEALTH: f32 = -0.0055;
 /// Without any health. With half of it, it is half as much.
 const WORTH_OF_WOUNDS: f32 = 1.5;
+/// The same for spells.
+const WORTH_OF_WOUNDS_TO_SPELLS: f32 = 2.7;
 /// For each point of armor more than [`USUAL_ARMOR`]. Everybody in the recorded parties had about the usual armor. This is by how much
 /// less they choose spirits, which have 100, than minions.
 const WORTH_OF_ARMOR: f32 = -0.03;
 const USUAL_ARMOR: i32 = 60;
 /// Another foe has attacked the same target within [`SAME_FIGHT`]. It counts more for attacks than for spells.
-const WORTH_OF_COMPANY: f32 = 2.2;
-const WORTH_OF_COMPANY_TO_SPELLS: f32 = 1.15;
+const WORTH_OF_COMPANY: f32 = 2.7;
+const WORTH_OF_COMPANY_TO_SPELLS: f32 = 1.55;
 const SAME_FIGHT: Duration = Duration::from_secs(4);
 /// The one it attacks now, when it chooses a target for a spell or an attack skill. In recordings 25 to 70% of the skills after an
 /// attack were on somebody else.
 const WORTH_OF_LAST_TO_SPELLS: f32 = 0.8;
 const WORTH_OF_LAST_TO_ATTACK_SKILLS: f32 = 1.95;
 /// Each other one next to the target, for Spirit Rift. In 128 recorded casts it went where many stood, and no other spell did.
-const WORTH_OF_CROWD: f32 = 1.0;
+const WORTH_OF_CROWD: f32 = 2.0;
 // https://wiki.guildwars.com/wiki/Spirit_Rift
 const SPIRIT_RIFT: SkillId = SkillId(910);
 /// Chance that a foe looks for a target anew each 100 ms, also in the middle of an attack. It often finds the same again. With it as
@@ -51,6 +64,8 @@ const LOOKS_AGAIN: f32 = 0.012;
 const LOOKS_AGAIN_ON_ITS_WAY: f32 = 0.4;
 /// The part of the health below which others heal somebody. Tried out so that healers use their skills as often as in recordings.
 pub(super) const HURT: f32 = 0.9;
+/// The same for foes. Of 758 recorded healing skills of foes 3% were for somebody with more than 90%, and 14% with 80 to 90%.
+const HURT_FOE: f32 = 0.82;
 /// The usual health of all own minions below which a hero heals them. With Blood of the Master on three maps it was 65 to 78% in the
 /// middle, and very often just below 75%.
 const HURT_MINIONS: f32 = 0.75;
@@ -92,10 +107,16 @@ const OF_MINIONS: Liking = Liking {
 const MOST_COMPANY: usize = 3;
 
 /// Skills that are ready again this soon are what foes fall back on.
-const SOON_READY: Duration = ms(3_000);
+const SOON_READY: Duration = ms(2_000);
 /// How often foes used such a skill for each time that they used another one while both were ready. Counted on Sunqua Vale and
 /// Panjiang Peninsula: 147 to 367. On Kinya Province and Minister Cho's Estate it was the same: 135 to 336.
 const FALLS_BACK: f32 = 0.4;
+/// The same for preparations, enchantments and stances for itself. Of the first three skills of foes, in 1,656 choices among several
+/// on eight maps, such a skill came 4.8 times as often as another one: Kindle Arrows was the first in 95% of the cases.
+const STRENGTHENS_ITSELF: f32 = 4.8;
+/// The same for skills that do more to a target with hexes or one that is using a skill, while it is not so. Accumulated Pain was the
+/// first skill in 1 of 39 cases, and the third in 56%, when two hexes were there.
+const WAITS_FOR_MORE: f32 = 0.14;
 
 /// Chance that a foe thinks of a spell that is always ready, and of an attack skill, right after a skill and once in each attack. In
 /// recordings of eight maps a foe that could use a spell like that did so next in 17% of 595 cases after a skill and in 16% of 1,736
@@ -117,7 +138,7 @@ const NOTICES_WITHIN: f32 = 1.2;
 pub(super) enum Only {
     All,
     Healing,
-    /// Healing always, and others if they are allowed: spells that take long to recharge, what is ready again soon, and attack skills.
+    /// Those that are allowed: spells that take long to recharge, what is ready again soon, and attack skills.
     Some {
         spells: bool,
         falls_back: bool,
@@ -159,8 +180,27 @@ impl World {
             Some(SkillKind::Attack) => (WORTH_OF_LAST_TO_ATTACK_SKILLS, WORTH_OF_COMPANY),
             Some(_) => (WORTH_OF_LAST_TO_SPELLS, WORTH_OF_COMPANY_TO_SPELLS),
         };
+        let attacks = skill.is_none_or(|it| it.kind == SkillKind::Attack);
+        let is_near = own.reach <= NEAR;
+        let of_distance = if attacks && is_near {
+            WORTH_OF_DISTANCE_FROM_NEAR
+        } else {
+            WORTH_OF_DISTANCE
+        };
+        let of_spirit = if attacks && !is_near {
+            WORTH_OF_SPIRIT + WORTH_OF_SPIRIT_FROM_FAR
+        } else {
+            WORTH_OF_SPIRIT
+        };
         let hits_area = skill.is_some_and(hits_area);
         let likes_crowds = skill.is_some_and(|it| it.data.id == SPIRIT_RIFT);
+        let of_last = if likes_crowds { 0.0 } else { of_last };
+        let spirits_help = skill.is_some_and(|it| it.deeds.iter().any(goes_by_spirits));
+        let of_wounds = if attacks {
+            WORTH_OF_WOUNDS
+        } else {
+            WORTH_OF_WOUNDS_TO_SPELLS
+        };
         let is_target = |unit: &Unit| {
             own.fights(unit)
                 && (!own.is_summoned() || own.may_fight(unit))
@@ -175,12 +215,12 @@ impl World {
         });
         let taken: Vec<_> = others.filter_map(|(_, unit)| unit.aim).collect();
         let worth = |(index, unit): (usize, &Unit)| {
-            let mut worth = WORTH_OF_DISTANCE * unit.distance_to(own)
+            let mut worth = of_distance * unit.distance_to(own)
                 + WORTH_OF_HEALTH * unit.health
-                + WORTH_OF_WOUNDS * (1.0 - unit.health_part())
+                + of_wounds * (1.0 - unit.health_part())
                 + WORTH_OF_ARMOR * (unit.armor(DamageKind::Physical, 0) - USUAL_ARMOR) as f32;
             if unit.spirit.is_some() {
-                worth += WORTH_OF_SPIRIT;
+                worth += of_spirit;
             } else if unit.minion.is_some() {
                 worth += WORTH_OF_MINION;
             }
@@ -188,6 +228,11 @@ impl World {
                 worth += WORTH_OF_SPIRIT_TO_AREAS;
             } else if hits_area && unit.minion.is_some() {
                 worth += WORTH_OF_MINION_TO_AREAS;
+            }
+            if spirits_help && unit.spirit.is_some() {
+                worth += WORTH_OF_SPIRIT_WHERE_IT_HELPS;
+            } else if spirits_help && unit.minion.is_some() {
+                worth += WORTH_OF_MINION_WHERE_SPIRITS_HELP;
             }
             if unit.spirit.is_some() && own.spirit.is_some() {
                 worth += WORTH_OF_SPIRIT_TO_SPIRITS;
@@ -319,7 +364,7 @@ impl World {
             unit.next_hit = now;
             unit.attacks_until = now + when;
         }
-        // Healing does not wait. About everything else it makes up its mind after each skill and after each attack
+        // Healing that is ready again soon does not wait. About everything else it makes up its mind after each skill and after each attack
         let unit = &self.units[index];
         let decides = now >= unit.attacks_until;
         let (chance, attack_skills) = if unit.attacks_until > unit.free_at {
@@ -389,15 +434,17 @@ impl World {
                 continue;
             }
             let skill = unit.skills[slot].skill.clone();
-            let heals = |deed: &Deed| matches!(deed.what, Does::Heal(_)) && skill.aim.is_ally();
+            let heals = |deed: &Deed| {
+                matches!(deed.what, Does::Heal(_)) && skill.aim.is_ally() && !skill.heals_aside
+            };
             // Foes spend time and energy on a skill too if nothing of what it does is simulated
             let is_idle = skill.deeds.is_empty() && !unit.is_foe();
             let is_left_out = match only {
                 Only::All => false,
-                Only::Healing => !skill.deeds.iter().any(heals),
+                Only::Healing => !skill.deeds.iter().any(heals) || !falls_back_on(&skill),
                 Only::Some { falls_back, .. } if falls_back_on(&skill) => !falls_back,
                 Only::Some { attacks, .. } if skill.kind == SkillKind::Attack => !attacks,
-                Only::Some { spells, .. } => !spells && !skill.deeds.iter().any(heals),
+                Only::Some { spells, .. } => !spells,
             };
             if is_idle || is_left_out {
                 continue;
@@ -423,21 +470,44 @@ impl World {
         let first = wishes.iter().map(|(urgency, ..)| *urgency).min()?;
         wishes.retain(|(urgency, ..)| *urgency == first);
         let unit = &self.units[index];
-        let often = |slot: usize| {
-            if unit.is_foe() && falls_back_on(&unit.skills[slot].skill) {
-                FALLS_BACK
-            } else {
-                1.0
+        let often = |&(_, slot, target): &(u8, usize, AgentId)| {
+            let skill = &unit.skills[slot].skill;
+            match () {
+                () if !unit.is_foe() => 1.0,
+                () if falls_back_on(skill) => FALLS_BACK,
+                () if strengthens_itself(skill) => STRENGTHENS_ITSELF,
+                () if self.could_do_more(unit, skill, target) => WAITS_FOR_MORE,
+                () => 1.0,
             }
         };
-        let all = wishes.iter().map(|(_, slot, _)| often(*slot)).sum::<f32>();
-        let mut left = self.dice.roll() * all;
-        let chosen = wishes.iter().find(|(_, slot, _)| {
-            left -= often(*slot);
+        let often: Vec<_> = wishes.iter().map(often).collect();
+        let mut left = self.dice.roll() * often.iter().sum::<f32>();
+        let chosen = wishes.iter().zip(&often).find(|(_, often)| {
+            left -= **often;
             left < 0.0
         });
+        let chosen = chosen.map(|(wish, _)| wish);
         let (_, slot, target) = *chosen.or(wishes.last())?;
         Some(Doing::Use(slot, target))
+    }
+
+    /// Whether a part of the skill needs something of the target, or little own health, that is not so now.
+    fn could_do_more(&self, own: &Unit, skill: &SimSkill, target: AgentId) -> bool {
+        let Some(target) = self.find(target).map(|it| &self.units[it]) else {
+            return false;
+        };
+        let hexes = |unit: &Unit| {
+            let staying = unit.staying.iter();
+            staying.filter(|it| it.kind == SkillKind::Hex).count()
+        };
+        let interrupts = |deed: &Deed| matches!(deed.what, Does::Interrupt { .. });
+        skill.deeds.iter().any(|deed| match deed.only_if {
+            OnlyIf::Hexes(count) => hexes(target) < count,
+            OnlyIf::HexOf(of) => !target.has_hex_of(of),
+            OnlyIf::HealthBelow(percent) => own.health_part() * 100.0 >= percent as f32,
+            OnlyIf::Interrupted => !skill.deeds.iter().any(interrupts) && target.cast.is_none(),
+            _ => false,
+        })
     }
 
     /// Whether a skill is of use, how urgent that is, with 0 first, and on whom.
@@ -464,7 +534,7 @@ impl World {
         let hurt = |spirits: bool| {
             let those = self.units.iter().enumerate().filter(|(_, unit)| {
                 unit.is_up()
-                    && unit.health / unit.most_health() < HURT
+                    && unit.health / unit.most_health() < own.heals_below()
                     && if spirits {
                         unit.spirit.as_ref().is_some_and(|it| it.master == me)
                     } else {
@@ -499,7 +569,13 @@ impl World {
         let interrupts = |deed: &Deed| {
             deed.only_if == OnlyIf::Always && matches!(deed.what, Does::Interrupt { .. })
         };
-        if skill.deeds.iter().any(interrupts) {
+        // Foes do not keep those for it that leave a condition too: Broad Head Arrow was their second skill in 20% of the cases
+        let leaves = |deed: &Deed| match &deed.what {
+            Does::Leaves(stay) => stay.condition.is_some(),
+            _ => false,
+        };
+        let is_for_all = own.is_foe() && skill.deeds.iter().any(leaves);
+        if !is_for_all && skill.deeds.iter().any(interrupts) {
             let target = self.whom_to_interrupt(index, skill, aim)?;
             // It sees what begins while it is busy with something else too, and then is quicker
             let Some(cast) = self.units[target].cast else {
@@ -532,7 +608,7 @@ impl World {
                 .units
                 .iter()
                 .any(|unit| unit.spirit.is_some() && unit.is_up() && !unit.is_against(own));
-            if does(|does| matches!(does, Does::Heal(_))) {
+            if !skill.heals_aside && does(|does| matches!(does, Does::Heal(_))) {
                 let needs_spirit = skill.deeds.iter().any(|deed| deed.to == To::NearestSpirit);
                 let hurt = hurt(false).filter(|_| has_spirit || !needs_spirit);
                 if let Some(target) = hurt {
@@ -591,7 +667,7 @@ impl World {
                 )
             };
             if skill.deeds.iter().any(heals) || does(takes) {
-                return (own_part < HURT).then_some((3, index));
+                return (own_part < own.heals_below()).then_some((3, index));
             }
             aim?;
             return (!has_it(own) && !has_it(minion)).then_some((5, index));
@@ -683,13 +759,23 @@ impl World {
                         _ => false,
                     }
             });
-        if skill.aim == Aim::Own && heals_self && own.health / own.most_health() >= HURT {
+        if skill.aim == Aim::Own
+            && heals_self
+            && own.health / own.most_health() >= own.heals_below()
+        {
             return None;
         }
         match skill.aim {
             Aim::Own if skill.is_kept_up => (!has_it(own)).then_some((4, index)),
             Aim::Own => (!has_it(own)).then_some((5, index)),
             Aim::Ally | Aim::OtherAlly => {
+                // Of 106 recorded Shields of Regeneration of foes none was for somebody unhurt, and 5 for one with more than 82%
+                let regenerates = |deed: &Deed| {
+                    let heals = |it: &Gives| matches!(it, Gives::HealthPips(pips) if *pips > 0.0);
+                    matches!(&deed.what, Does::Leaves(stay) if stay.gives.iter().any(heals))
+                };
+                let has_to_be_hurt = own.is_foe() && skill.deeds.iter().any(regenerates);
+                let below = own.heals_below();
                 let mut units = self.units.iter();
                 let is_weapon = skill.kind == SkillKind::Weapon;
                 // Whoever was hurt last stands where the foes attack
@@ -697,7 +783,8 @@ impl World {
                     let has_weapon =
                         is_weapon && unit.staying.iter().any(|it| it.kind == SkillKind::Weapon);
                     let is_attacked = unit.hurt_at.is_some_and(|at| self.now - at < ms(3_000));
-                    can_get(unit) && is_attacked && !has_it(unit) && !has_weapon
+                    let is_hurt = !has_to_be_hurt || unit.health_part() < below;
+                    can_get(unit) && is_attacked && is_hurt && !has_it(unit) && !has_weapon
                 });
                 without.map(|target| (5, target))
             }
@@ -976,6 +1063,19 @@ impl World {
 /// A skill that is ready again so soon that a foe has it nearly always.
 fn falls_back_on(skill: &SimSkill) -> bool {
     skill.data.recharge <= SOON_READY && skill.kind != SkillKind::Attack
+}
+
+impl Unit {
+    /// The part of the health below which it heals itself or others.
+    fn heals_below(&self) -> f32 {
+        if self.is_foe() { HURT_FOE } else { HURT }
+    }
+}
+
+/// A preparation, enchantment or stance that whoever uses it has on itself.
+fn strengthens_itself(skill: &SimSkill) -> bool {
+    use SkillKind::{Enchantment, Preparation, Stance};
+    skill.aim == Aim::Own && matches!(skill.kind, Enchantment | Preparation | Stance)
 }
 
 /// By its profession, or by its weapon if it has none.
