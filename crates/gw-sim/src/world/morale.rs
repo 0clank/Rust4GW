@@ -37,6 +37,8 @@ pub(crate) struct Toll {
     /// What it got for the last dead foe.
     last_earned: u32,
     pub revived_at: Option<Duration>,
+    /// Its next death costs nothing if it comes soon after the resurrection.
+    pub has_grace: bool,
     /// It dies from something that never costs morale.
     pub dies_free: bool,
     /// Damage that a foe took from the party, and from anybody else.
@@ -112,8 +114,10 @@ impl Unit {
                 self.max_health as i32 - old.0,
                 self.max_energy as i32 - old.1,
             );
-            self.health = (self.health + more_health as f32).max(1.0);
-            self.energy = (self.energy + more_energy as f32).max(0.0);
+            let least = self.health.min(1.0);
+            self.health = (self.health + more_health as f32).max(least);
+            // https://wiki.guildwars.com/wiki/Energy: this can leave less than nothing
+            self.energy += more_energy as f32;
         }
     }
 
@@ -141,6 +145,12 @@ impl Unit {
         })
     }
 
+    /// Its death costs morale, however soon after a resurrection that is.
+    // https://wiki.guildwars.com/wiki/Sacrifice
+    pub fn forget_resurrection(&mut self) {
+        self.toll.has_grace = false;
+    }
+
     /// The dead have no energy and no adrenaline left.
     // https://wiki.guildwars.com/wiki/Death
     pub fn is_drained_by_death(&mut self) {
@@ -161,7 +171,7 @@ impl World {
             let died_at = unit.fell_at.unwrap_or(now);
             died_at.saturating_sub(at) < GRACE_TIME
         });
-        if unit.has_morale() && !is_free && !is_soon {
+        if unit.has_morale() && !is_free && !(is_soon && unit.toll.has_grace) {
             unit.set_morale(unit.toll.morale - DEATH_PENALTY);
         }
     }

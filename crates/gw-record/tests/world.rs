@@ -1713,6 +1713,29 @@ fn the_health_of_the_team_is_that_without_morale() {
     assert!(values.ends_with("\nmax_health\t530\t6"), "{values}");
 }
 
+/// Recorded: a hero with Protective Was Kaolai had 40 energy while it held the ashes, and 50 with its weapon.
+#[test]
+fn a_team_tells_the_energy_with_and_without_ashes_in_the_hands() {
+    let home = Home::new("ashes");
+    let stats = |t: u64, energy: u32| {
+        format!(r#"{{"t":{t},"is":"stats","agent":2,"max_health":530,"max_energy":{energy}}}"#)
+            + "\n"
+    };
+    let fight =
+        PARTY.to_owned() + &hit(2000, 9, 1, "damage", -0.1) + &hit(7000, 9, 1, "damage", -0.1);
+    let often = [40, 50, 40, 50, 40].map(|energy| stats(8000, energy));
+    // A single other number, as when it comes in, does not count
+    let seldom = [30, 40, 40, 40, 40].map(|energy| stats(8000, energy));
+    home.add(1, &(fight.clone() + &often.concat()));
+    home.add(2, &(fight + &seldom.concat()));
+    let energy = |clock: u64| {
+        let hero = world::team(&home.path(clock)).unwrap().remove(1);
+        (hero.max_energy, hero.other_energy)
+    };
+    assert_eq!(energy(1), (Some(40), Some(50)));
+    assert_eq!(energy(2), (Some(40), None));
+}
+
 #[test]
 fn a_recording_tells_where_its_player_came_in() {
     let home = Home::new("came-in");

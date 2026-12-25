@@ -1253,7 +1253,7 @@ impl World {
             unit.way = None;
             if is_dead {
                 unit.health = unit.max_health as f32;
-                unit.energy = unit.max_energy as f32;
+                unit.energy = unit.most_energy();
                 self.make_untouchable(index);
             }
         }

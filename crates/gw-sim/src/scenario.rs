@@ -666,7 +666,7 @@ impl Map {
 }
 
 /// The player or a hero. The numbers it starts with are made up.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct Character {
     pub(crate) primary: Option<Profession>,
     pub(crate) secondary: Option<Profession>,

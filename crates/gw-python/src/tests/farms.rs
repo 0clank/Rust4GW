@@ -1216,8 +1216,10 @@ fn undead_with(primary: Profession, far: f32, count: u32) -> Scenario {
         .energy(500)
         .damage(60);
     let attack = |id, adrenaline| {
-        let attack = SimSkill::damage(id, 100).adrenaline(adrenaline);
-        attack.around(range::NEARBY).range(range::ADJACENT)
+        // Like almost all skills that take adrenaline, these have no recharge. While one recharges, it gains no adrenaline
+        let attack = SimSkill::damage(id, 100).recharge(ms(0));
+        let attack = attack.adrenaline(adrenaline).around(range::NEARBY);
+        attack.range(range::ADJACENT)
     };
     Scenario::new(town)
         .map(cathedral)
