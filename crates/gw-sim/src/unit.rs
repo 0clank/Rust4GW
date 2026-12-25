@@ -13,7 +13,8 @@ use crate::fight::{Aim, Fighter, Piece, SkillKind, Spirit, Stay, Staying, Which}
 use crate::ground::Place;
 use crate::ms;
 use crate::scenario::{
-    Answer, Character, Effect, Foe, FormFor, Moves, Npc, Shop, SimChest, SimSkill,
+    Answer, Character, Effect, FireKind, Foe, FormFor, Moves, Npc, Shop, SimChest, SimFire,
+    SimSkill,
 };
 use crate::sides::Side;
 use crate::summons::Summoned;
@@ -228,6 +229,13 @@ pub(crate) enum Role {
     },
     /// What happens when somebody uses it.
     Object(Answer),
+    /// Its group is a place in [`crate::Map`], for what happens when all of them burn.
+    Brazier {
+        burns: bool,
+        group: Option<usize>,
+    },
+    /// A spider web or an egg, and what happens when it burns.
+    Web(Answer),
 }
 
 /// Of each attribute, by itself and for its skills.
@@ -583,6 +591,22 @@ impl Unit {
         agent.item = Some(item);
         agent.owner = owner;
         Self::new(agent, Role::Item { stuff }, 1)
+    }
+
+    pub fn fire(id: AgentId, fire: &SimFire) -> Self {
+        let agent = Agent::new(id, AgentKind::Static, Allegiance::Other(0), fire.at);
+        let role = match &fire.kind {
+            FireKind::Burns => Role::Brazier {
+                burns: true,
+                group: None,
+            },
+            FireKind::Dark(group) => Role::Brazier {
+                burns: false,
+                group: Some(*group),
+            },
+            FireKind::Web(changes) => Role::Web(changes.clone()),
+        };
+        Self::new(agent, role, 1)
     }
 
     pub fn chest(id: AgentId, chest: &SimChest) -> Self {

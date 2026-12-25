@@ -776,7 +776,8 @@ impl World {
         let now = self.now;
         let halves = self.units[index].skills[cast.slot].skill.halves.1;
         let by_skills = self.units[index].halves_recharge(cast.slot);
-        let is_half = self.happens(halves) || self.happens(by_skills);
+        let by_staff = self.units[index].halves_fire_magic(cast.slot);
+        let is_half = self.happens(halves) || self.happens(by_skills) || by_staff;
         let unit = &mut self.units[index];
         unit.stop_cast();
         let recharge = unit.recharge_of(cast.slot) / if is_half { 2 } else { 1 };
@@ -1242,10 +1243,7 @@ impl World {
             let at = unit.agent.position;
             let unit_is_boss = matches!(&unit.role, Role::Foe { kind, .. } if kind.boss);
             // SoO.au3: PickUpTorch "again in case of death"
-            let bundle = unit.bundle.take();
-            if bundle.is_some() {
-                unit.agent.weapon_type = 1;
-            }
+            let bundle = self.put_down(index);
             // Revived ones give nothing any more
             if unit_is_boss && is_first_death {
                 self.rejoice();

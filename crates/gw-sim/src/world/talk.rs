@@ -117,9 +117,8 @@ impl World {
         self.talk.text = says.clone();
         self.talk.offers = answers.iter().map(|(id, _)| offer(id)).collect();
         self.talk.messages += 1 + self.talk.offers.len() as u32;
-        if gift.is_some() && self.units[0].bundle.is_none() {
-            self.units[0].agent.weapon_type = 0;
-            self.units[0].bundle = gift;
+        if let Some(gift) = gift.filter(|_| self.units[0].bundle.is_none()) {
+            self.take_in_hands(gift);
         }
     }
 

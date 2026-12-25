@@ -117,7 +117,11 @@ impl World {
             unit.id() != id
                 || !matches!(
                     unit.role,
-                    Role::Item { .. } | Role::Chest { .. } | Role::Object(_)
+                    Role::Item { .. }
+                        | Role::Chest { .. }
+                        | Role::Object(_)
+                        | Role::Brazier { .. }
+                        | Role::Web(_)
                 )
         });
     }
@@ -240,7 +244,11 @@ impl World {
             }
             Command::GoToObject(id) => {
                 let unit = self.find(id).ok_or("there is no such agent")?;
-                if !matches!(self.units[unit].role, Role::Chest { .. } | Role::Object(_)) {
+                let can_be_used = matches!(
+                    self.units[unit].role,
+                    Role::Chest { .. } | Role::Object(_) | Role::Brazier { .. } | Role::Web(_)
+                );
+                if !can_be_used {
                     return Err("it cannot be used");
                 }
                 self.living_player()?.doing = Doing::GoTo(id);
@@ -302,10 +310,8 @@ impl World {
             }
             Command::DonateFaction(faction) => self.take_donation(faction),
             Command::DropBundle => {
-                let player = self.living_player()?;
-                let at = player.agent.position;
-                let bundle = player.bundle.take().ok_or("the player carries nothing")?;
-                player.agent.weapon_type = 1;
+                let at = self.living_player()?.agent.position;
+                let bundle = self.put_down(0).ok_or("the player carries nothing")?;
                 self.drop_stuff(at, bundle, None);
                 Ok(())
             }
@@ -356,6 +362,12 @@ impl World {
         if let Some(summons) = &summons {
             self.may_summon(summons)?;
         }
+        let captures = self.slot_of(item)?.as_ref();
+        let captures = captures.and_then(|it| it.captures.clone());
+        let captured = match captures {
+            Some(captured) => Some((self.may_capture()?, captured)),
+            None => None,
+        };
         let slot = self.slot_of(item)?;
         let used = match slot {
             Some(stuff) if stuff.is_lasting => stuff.clone(),
@@ -363,6 +375,9 @@ impl World {
         };
         if let Some(summons) = &summons {
             self.call_allies(summons);
+        }
+        if let Some((skeleton, captured)) = captured {
+            self.capture(skeleton, *captured);
         }
         let party = self.party_size();
         for (skill, time) in &used.effects {
@@ -459,8 +474,7 @@ impl World {
         };
         let result = result.and_then(|stuff| {
             if stuff.is_bundle {
-                self.units[0].agent.weapon_type = 0;
-                self.units[0].bundle = Some(stuff);
+                self.take_in_hands(stuff);
             } else if stuff.item.model == Stuff::MONEY {
                 if self.gold.carried + stuff.item.quantity > Gold::MOST_CARRIED {
                     return Err("the purse is full");
@@ -520,6 +534,9 @@ impl World {
         } else if let Role::Object(changes) = &self.units[index].role {
             let changes = changes.clone();
             changes(self);
+        } else {
+            self.touch_brazier(index);
+            self.burn(index);
         }
     }
 

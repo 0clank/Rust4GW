@@ -15,6 +15,7 @@ use crate::ms;
 use crate::scenario::{Effect, SimSkill};
 use crate::sides::Side;
 use crate::skills;
+use crate::stuff::Tool;
 use crate::unit::{Doing, MinionState, Role, SpiritState, Swing, Unit};
 
 /// What a shrine gives those it brings back: https://wiki.guildwars.com/wiki/Untouchable
@@ -691,7 +692,7 @@ impl World {
         other.unwrap_or(kind)
     }
 
-    fn is_creature(&self, index: usize, creatures: &[String]) -> bool {
+    pub(super) fn is_creature(&self, index: usize, creatures: &[String]) -> bool {
         let fighter = self.units[index].fighter.as_ref();
         let creature = fighter.and_then(|it| it.creature.as_ref());
         creature.is_some_and(|it| creatures.contains(it))
@@ -4623,6 +4624,14 @@ impl Unit {
             }
             _ => None,
         })
+    }
+
+    /// "halve recharge time of Fire Magic spells 100%"
+    // https://wiki.guildwars.com/wiki/Asura_Flame_Staff
+    pub fn halves_fire_magic(&self, slot: usize) -> bool {
+        let holds_staff = self.bundle.as_ref().and_then(|it| it.tool) == Some(Tool::FlameStaff);
+        let skill = self.skills.get(slot).map(|slot| &slot.skill);
+        holds_staff && skill.is_some_and(|it| it.kind.is_spell() && it.attribute == "Fire Magic")
     }
 
     pub fn recharge_of(&self, slot: usize) -> Duration {
