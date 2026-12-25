@@ -82,6 +82,9 @@ pub fn sense(text: &str) -> Option<Sense> {
     if let Some(count) = count(text) {
         return Some(count);
     }
+    if let Some(part) = part_of_damage(text) {
+        return Some(part);
+    }
     let own = |when| Some(Sense::While(when));
     match text {
         "you are Overcast" | "you were Overcast" | "you are Overcast, not spirits" => {
@@ -138,13 +141,14 @@ pub fn sense(text: &str) -> Option<Sense> {
         | "that skill and all of its attribute"
         | "extra, when a skill is interrupted" => return only(OnlyIf::Interrupted),
         "this attack is blocked" => return only(OnlyIf::Blocked),
+        "damage above 50" => return only(OnlyIf::HitForMore(50)),
         "within earshot of a spirit" | "a spirit is within earshot" => {
             return only(OnlyIf::SpiritNear);
         }
         _ => {}
     }
     // Who chooses a skill sees to it, it is so in every fight, or it is how things are here anyway
-    const ANYWAY: [&str; 34] = [
+    const ANYWAY: [&str; 36] = [
         "wielding",
         "equipped",
         "your weapon deals",
@@ -179,11 +183,23 @@ pub fn sense(text: &str) -> Option<Sense> {
         "next to each foe",
         "only foes not already",
         "amount is percent of Health",
+        "used on a foe",
+        "foe hit by a",
     ];
     ANYWAY
         .iter()
         .any(|it| text.contains(it))
         .then_some(Sense::Always)
+}
+
+/// `66% of attack damage, at most this`
+fn part_of_damage(text: &str) -> Option<Sense> {
+    let percent = text.strip_suffix("% of attack damage, at most this")?;
+    Some(Sense::Count {
+        each: Some(Each::Percent(percent.parse().ok()?)),
+        of: Per::Damage,
+        most: None,
+    })
 }
 
 /// `9 for each point of Energy lost`, `per enchantment on you, 25 at most` and the like.
@@ -203,6 +219,7 @@ fn count(text: &str) -> Option<Sense> {
         {
             Per::ConditionOn
         }
+        _ if rest.starts_with("maintained enchantment") => Per::Maintained,
         _ if rest.starts_with("hex on the") => Per::HexOn,
         _ if rest.starts_with("enchantment on the") => Per::EnchantmentOn,
         _ if rest.starts_with("adrenaline skill of the foe") => Per::AdrenalineSkillOn,
@@ -358,6 +375,13 @@ pub fn when(text: &str) -> Option<(Vec<When>, Option<u32>)> {
         "damage taken" | "target ally takes damage" | "ally takes damage or life steal" => {
             (vec![When::Hurt], None)
         }
+        "target hits with an attack" => (vec![When::Hits], None),
+        "each arrow shot, even if it misses" | "each attack with a sword" => {
+            (vec![When::Hits, When::Fails], None)
+        }
+        _ if text.starts_with("next attack skill") => (vec![When::HitsWithSkill], Some(1)),
+        "damage drops you below 50% health" => (vec![When::BelowHalf], None),
+        "enchantment or hex cast on target" => (vec![When::GetsHexOrEnchantment], None),
         "you lose a Dervish enchantment" => (vec![When::LosesEnchantment], None),
         "gains or loses a condition" => (vec![When::GetsCondition], None),
         "end" => (vec![When::Ends], None),
@@ -378,7 +402,17 @@ pub fn ends_when(text: &str) -> Option<(u32, When)> {
         "after damage from 10 attacks or spells" => (10, When::Hurt),
         "you successfully hit" | "you hit with an attack" => (1, When::Hits),
         "you attack" => (1, When::Attacks),
-        "any of your attacks fails to hit" => (1, When::Fails),
+        "any of your attacks fails to hit" | "you fail to hit" => (1, When::Fails),
+        "you hit a foe" => (1, When::Hits),
+        "you use a non-adrenal skill" => (1, When::Uses(Which::NotAdrenal)),
+        "you become hexed or enchanted" => (1, When::GetsHexOrEnchantment),
+        "you use an adrenal skill" => (1, When::Uses(Which::Adrenal)),
+        "you use an attack skill" => (1, When::Uses(Which::Kind(SkillKind::Attack))),
+        "you cast another enchantment" => (1, When::Uses(Which::Kind(SkillKind::Enchantment))),
+        "your Health drops below 50%"
+        | "damage drops your health below 50%"
+        | "damage drops your Health below 50%" => (1, When::BelowHalf),
+        "the foe takes damage" => (1, When::Hurt),
         "you use a skill"
         | "target foe uses a skill"
         | "target uses a skill"

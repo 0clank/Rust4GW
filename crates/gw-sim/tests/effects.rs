@@ -321,3 +321,110 @@ fn heroes_give_energy_to_a_tired_ally_and_not_to_themselves() {
     assert_eq!(used(70), [true]);
     assert!(used(0).is_empty());
 }
+
+fn on_self(when: When, does: Does, to: To) -> Does {
+    Does::Leaves(Stay::new(LONG).on(when, Deed::new(does, to)))
+}
+
+/// Soul Barbs: a hex that comes later hurts, but not the arrival of Soul Barbs itself.
+#[test]
+fn something_can_wait_for_the_next_hex() {
+    let barbs = |id| {
+        let deed = on_self(When::GetsHexOrEnchantment, damage(27), To::Holder);
+        skill(id, SkillKind::Hex, Aim::Foe, [Deed::new(deed, To::Target)])
+    };
+    let hex = Deed::new(stays(Gives::Armor(0)), To::Target);
+    let hex = skill(2, SkillKind::Hex, Aim::Foe, [hex]);
+    assert!(foes_lose([idle(900.0)], vec![barbs(1)]).is_empty());
+    assert_eq!(foes_lose([idle(900.0)], vec![barbs(1), hex]), [27.0]);
+}
+
+/// Faithful Intervention: once, when the health falls below half, and not at a hit before or after that.
+#[test]
+fn something_can_wait_until_less_than_half_of_the_health_is_left() {
+    let wait_for_half = on_self(When::BelowHalf, damage(7), To::Holder);
+    let skills = vec![
+        at_foe(1, wait_for_half),
+        at_foe(2, damage(400)),
+        at_foe(3, damage(200)),
+        at_foe(4, damage(50)),
+    ];
+    let lost = foes_lose([idle(900.0)], skills);
+    assert_eq!(lost.iter().filter(|it| **it == 7.0).count(), 1, "{lost:?}");
+    assert!(lost[..2].iter().all(|it| *it != 7.0), "{lost:?}");
+}
+
+/// Epidemic: those next to the target burn too, and one who stands further away does not.
+#[test]
+fn conditions_can_spread_to_those_next_to_the_target() {
+    let burn = Does::Leaves(Stay::condition(Condition::Burning, LONG));
+    let foes = [idle(900.0), idle(1_000.0), idle(1_400.0)];
+    let sim = start(
+        foes,
+        [at_foe(1, burn), at_foe(2, Does::SpreadConditions(166.0))],
+    );
+    use_skill(&sim, 1);
+    wait(&sim, 2_000);
+    use_skill(&sim, 2);
+    wait(&sim, 5_000);
+    let health = sim.world(|world| world.foes().iter().map(|it| it.health).collect::<Vec<_>>());
+    assert!(health[0] < 1.0 && health[1] < 1.0, "{health:?}");
+    assert_eq!(health[2], 1.0);
+}
+
+/// Shroud of Silence and Pacifism.
+#[test]
+fn a_foe_can_be_kept_from_spells_or_from_attacks() {
+    let party_loses = |gives: Gives| {
+        let strong = unarmed()
+            .energy(100)
+            .weapon((20, 20), DamageKind::Physical, ms(1_750));
+        let foe = Foe::at(120.0, 0.0).health(1_000).fighter(strong);
+        let foe = foe.skill(
+            at_foe(1, damage(100))
+                .activation(ms(500))
+                .recharge(ms(2_000)),
+        );
+        let sim = start([foe], [at_foe(2, stays(gives))]);
+        use_skill(&sim, 1);
+        wait(&sim, 12_000);
+        let lost = hurt(&sim, Who::Party);
+        // The first of both can have begun before
+        let spells = lost.iter().filter(|it| **it == 100.0).count();
+        (spells > 1, lost.len() - spells > 1)
+    };
+    assert_eq!(party_loses(Gives::Armor(0)), (true, true));
+    assert_eq!(party_loses(Gives::Cannot(Which::Spells)), (false, true));
+    assert_eq!(party_loses(Gives::NoAttacks), (true, false));
+}
+
+/// Resurrect and Restore Life say how much health somebody comes back with, and Flesh of My Flesh gives half of one's own.
+#[test]
+fn somebody_can_come_back_with_a_part_of_the_health() {
+    let comes_back_with = |health| {
+        let field = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+        let revive = Does::Revive { health, energy: 50 };
+        let revive = skill(
+            1,
+            SkillKind::Spell,
+            Aim::DeadAlly,
+            [Deed::new(revive, To::Target)],
+        );
+        let sim = Scenario::new(field)
+            .player(player([]))
+            .hero(HeroId(1), player([revive]))
+            .start();
+        let id = sim.world(|world| world.player().unwrap().id);
+        sim.world(|world| world.kill(id));
+        for _ in 0..100 {
+            wait(&sim, 100);
+            let now = sim.world(|world| world.player().unwrap().health);
+            if now > 0.0 {
+                return (now * 100.0).round();
+            }
+        }
+        0.0
+    };
+    assert_eq!(comes_back_with(Some(25)), 25.0);
+    assert_eq!(comes_back_with(None), 100.0);
+}
