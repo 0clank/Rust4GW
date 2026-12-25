@@ -14,6 +14,11 @@ use crate::entry::{Side, Ware as Seen, What};
 
 /// NPCs of one kind this close together, in different runs, are the same one.
 const SAME_PLACE: f32 = 300.0;
+/// One that goes along is this close to the player most of the time. In a recording of Zen Daijun, Master Togo and Headmaster Vhang
+/// were that close in 9 of 10 looks.
+const CLOSE: f32 = 1_500.0;
+/// And has gone at least this far from its first place. Guards on patrol, who pass the player too, went up to 4,250.
+const ALONG: f32 = 5_000.0;
 
 /// Those of a map.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -43,6 +48,8 @@ pub struct Npc {
     pub looks: i32,
     /// In so many visits.
     pub seen: u32,
+    /// It walked along with the player in one of them, as in a mission.
+    pub goes_along: bool,
     /// All pages of its dialog that somebody has opened. They can depend on the quests of the character.
     pub pages: Vec<Page>,
     /// `merchant`, `trader`, `collector`, `crafter` or `weaponsmith`.
@@ -95,6 +102,8 @@ pub(super) struct Met {
     pub doors: BTreeSet<u32>,
     pub animals: Animals,
     pub party: Party,
+    /// The player, and where that is.
+    me: Option<(u32, Option<(i32, i32)>)>,
     npcs: BTreeMap<u32, Person>,
     gone: Vec<Person>,
     /// By the number of the item.
@@ -107,6 +116,11 @@ pub(super) struct Met {
 struct Person {
     npc: Npc,
     is_placed: bool,
+    /// How often it was seen, and how often of that it was close to the player.
+    looks: u32,
+    close: u32,
+    /// How far it was from its first place at most.
+    farthest: f32,
     /// The numbers of its wares, in their order.
     items: Vec<u32>,
 }
@@ -120,6 +134,7 @@ impl Met {
             doors: BTreeSet::new(),
             animals: Animals::default(),
             party: Party::default(),
+            me: None,
             npcs: BTreeMap::new(),
             gone: Vec::new(),
             prices: BTreeMap::new(),
@@ -140,6 +155,9 @@ impl Met {
                 secondary,
                 ..
             } => {
+                if *side == Side::Me {
+                    self.me = Some((*agent, None));
+                }
                 let is_npc = *side == Side::Npc;
                 let is_other = |it: &mut Person| !is_npc || it.npc.model != *model;
                 // Its number belongs to somebody else now
@@ -158,12 +176,26 @@ impl Met {
             }
             What::Places { all } => {
                 for place in all.iter().filter(|place| place.is_on_map()) {
-                    let person = self.npcs.get_mut(&place.a);
-                    if let Some(person) = person.filter(|person| !person.is_placed) {
+                    if let Some((me, at)) = &mut self.me
+                        && *me == place.a
+                    {
+                        *at = Some((place.x, place.y));
+                    }
+                    let Some(person) = self.npcs.get_mut(&place.a) else {
+                        continue;
+                    };
+                    if !person.is_placed {
                         person.is_placed = true;
                         let npc = &mut person.npc;
                         (npc.x, npc.y) = (place.x, place.y);
                         (npc.plane, npc.looks) = (place.p, place.r);
+                    }
+                    let first = (person.npc.x, person.npc.y);
+                    let way = distance(first, (place.x, place.y));
+                    person.farthest = person.farthest.max(way);
+                    if let Some((_, Some(me))) = self.me {
+                        person.looks += 1;
+                        person.close += u32::from(distance(me, (place.x, place.y)) <= CLOSE);
                     }
                 }
             }
@@ -243,6 +275,7 @@ impl Met {
         let people = self.npcs.into_values().chain(self.gone);
         let people = people.filter(|person| person.is_placed);
         people.map(move |mut person| {
+            person.npc.goes_along = person.farthest >= ALONG && 2 * person.close > person.looks;
             for (ware, item) in person.npc.wares.iter_mut().zip(&person.items) {
                 ware.price = prices.get(item).copied().or(ware.price);
                 // The game can name one later, when another shop is open
@@ -290,7 +323,8 @@ impl Npc {
     /// Whether something about it is new.
     fn add(&mut self, new: Npc) -> bool {
         self.seen += 1;
-        let mut is_new = false;
+        let mut is_new = new.goes_along && !self.goes_along;
+        self.goes_along |= new.goes_along;
         if new.name.is_some() && new.name != self.name {
             self.name = new.name;
             is_new = true;
@@ -411,6 +445,7 @@ pub(super) fn read(db: &Connection, which: &str, values: impl Params) -> Sql<Vec
                 plane: row.get("plane")?,
                 looks: row.get("looks")?,
                 seen: row.get("seen")?,
+                goes_along: row.get("goes_along")?,
                 pages: Vec::new(),
                 shop: row.get("shop")?,
                 wares: Vec::new(),
@@ -472,8 +507,8 @@ fn write(db: &Connection, map: &NpcsOfMap) -> Sql<()> {
     }
     put(db, "DELETE FROM npc WHERE map = ?", [map.id])?;
     for npc in &map.npcs {
-        let sql = "INSERT INTO npc (map, name, model, level, profession, secondary, x, y, plane, looks, seen, shop) \
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        let sql = "INSERT INTO npc (map, name, model, level, profession, secondary, x, y, plane, looks, seen, shop, goes_along) \
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         let values = (
             map.id,
             &npc.name,
@@ -487,6 +522,7 @@ fn write(db: &Connection, map: &NpcsOfMap) -> Sql<()> {
             &npc.looks,
             npc.seen,
             &npc.shop,
+            npc.goes_along,
         );
         let id = put(db, sql, values)?;
         for (place, page) in npc.pages.iter().enumerate() {

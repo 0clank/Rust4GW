@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use gw_core::{ModelId, Profession, SkillId};
 
-use crate::fight::Fighter;
+use crate::fight::{Aim, Fighter};
 use crate::scenario::SimSkill;
 
 /// An ally that fights with its own skills. It is no minion, and does not belong to the party.
@@ -44,6 +44,16 @@ impl Summoned {
     pub fn profession(mut self, profession: Profession) -> Self {
         self.profession = Some(profession);
         self
+    }
+
+    /// Its kind, as the game has it.
+    pub fn model(mut self, model: ModelId) -> Self {
+        self.model = model;
+        self
+    }
+
+    pub fn has_skill_for_foes(&self) -> bool {
+        self.skills.iter().any(|it| it.aim == Aim::Foe)
     }
 
     /// It cannot bleed, be poisoned or get a disease, and leaves no corpse.

@@ -16,7 +16,7 @@ use crate::sides::Side;
 use crate::unit::WALKING_SPEED;
 use crate::world::world_map::{Deeds, plain};
 use crate::world::{GroundEffect, Plan, World};
-use crate::{Ground, Sim, Stuff, ms, skills};
+use crate::{Ground, Sim, Stuff, Summoned, ms, skills};
 
 /// Something an answer to an NPC changes.
 pub(crate) type Answer = Arc<dyn Fn(&mut World) + Send + Sync>;
@@ -304,6 +304,7 @@ pub struct Map {
     pub(crate) exits: Vec<Exit>,
     pub(crate) foes: Vec<Foe>,
     pub(crate) npcs: Vec<Npc>,
+    pub(crate) allies: Vec<MapAlly>,
     pub(crate) companions: Vec<Vec<Position>>,
     pub(crate) items: Vec<(Position, Stuff, Option<AgentId>)>,
     pub(crate) chests: Vec<SimChest>,
@@ -319,6 +320,46 @@ pub struct Map {
     pub(crate) area: AreaInfo,
     pub(crate) edges: Option<MapEdges>,
     groups: u32,
+}
+
+/// An ally that is on a map from the beginning.
+#[derive(Clone, Debug)]
+pub struct MapAlly {
+    pub(crate) is: Summoned,
+    pub(crate) at: Position,
+    pub(crate) plane: u32,
+    pub(crate) goes_along: bool,
+    pub(crate) must_live: bool,
+}
+
+impl MapAlly {
+    /// It stays at this place, and fights the foes that come near.
+    pub fn new(is: Summoned, at: Position) -> Self {
+        Self {
+            is,
+            at,
+            plane: 0,
+            goes_along: false,
+            must_live: false,
+        }
+    }
+
+    pub fn plane(mut self, plane: u32) -> Self {
+        self.plane = plane;
+        self
+    }
+
+    /// It follows the player.
+    pub fn goes_along(mut self) -> Self {
+        self.goes_along = true;
+        self
+    }
+
+    /// The mission fails when it dies.
+    pub fn must_live(mut self) -> Self {
+        self.must_live = true;
+        self
+    }
 }
 
 #[derive(Clone)]
@@ -381,6 +422,7 @@ impl Map {
             exits: Vec::new(),
             foes: Vec::new(),
             npcs: Vec::new(),
+            allies: Vec::new(),
             companions: Vec::new(),
             items: Vec::new(),
             chests: Vec::new(),
@@ -432,6 +474,13 @@ impl Map {
 
     pub fn npc(mut self, npc: Npc) -> Self {
         self.npcs.push(npc);
+        self
+    }
+
+    /// Somebody who fights for the party without being in it.
+    // https://wiki.guildwars.com/wiki/Ally
+    pub fn ally(mut self, ally: MapAlly) -> Self {
+        self.allies.push(ally);
         self
     }
 

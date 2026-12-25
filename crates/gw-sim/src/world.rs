@@ -111,6 +111,8 @@ pub enum Happened {
     },
     /// An item has called this ally.
     Summoned(AgentId),
+    /// An ally of the map is there.
+    JoinedByAlly(AgentId),
     Died(AgentId),
     Revived(AgentId),
     /// The player stands in front of an NPC, and its dialog is open.
@@ -956,6 +958,8 @@ impl World {
             let id = self.new_id();
             self.units.push(Unit::npc(id, &npc));
         }
+        let allies = self.here().map(|map| map.allies.clone());
+        self.place_allies(allies.unwrap_or_default());
         for (number, way) in (2..).zip(companions) {
             let id = self.new_id();
             self.units.push(Unit::companion(id, number, &way));
@@ -1090,6 +1094,9 @@ impl World {
             return;
         }
         self.wake_shrines();
+        if self.units.iter().any(Unit::fails_mission) {
+            self.defeat_at = Some(self.now);
+        }
         if !self.is_wiped() {
             self.revival_at = None;
         } else if self.defeat_at.is_none() {

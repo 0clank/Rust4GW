@@ -1,14 +1,14 @@
-//! Whom summoning stones call: https://wiki.guildwars.com/wiki/Summoning_stone and the page of each ally.
+//! Whom summoning stones call, https://wiki.guildwars.com/wiki/Summoning_stone and the page of each ally, and the allies of a map.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::time::Duration;
 
-use gw_core::{ModelId, Profession, SkillId, range};
+use gw_core::{MapId, ModelId, Position, Profession, SkillId, range};
 use gw_data::{ITEMS, SKILLS};
 use gw_record::world::{self, SeenArmor, Skill};
 use gw_sim::fight::{Condition, DamageKind, Fighter, Gives, Immune, Stay};
-use gw_sim::{Stuff, Summoned, Summons};
+use gw_sim::{MapAlly, Stuff, Summoned, Summons};
 
 use super::{
     Answer, Loader, armor_of_foe, bonuses, effects, energy_of, id_of, last_effects, profession_of,
@@ -37,30 +37,32 @@ const WITHOUT_FLESH: [&str; 7] = [
     "Plant",
 ];
 
-struct Ally {
+struct Ally<'a> {
     /// With its set of skills if it can have several.
-    name: &'static str,
-    creature: &'static str,
-    profession: &'static str,
+    name: &'a str,
+    creature: &'a str,
+    profession: &'a str,
     /// At level 20.
-    ranks: &'static [(&'static str, u32)],
-    skills: &'static [&'static str],
+    ranks: &'a [(&'a str, u32)],
+    skills: &'a [&'a str],
     health: u32,
     /// If it is not that of its profession.
     weapon: &'static str,
     is_holy: bool,
+    /// Its ranks are those at its own level, and not at level 20.
+    has_exact_ranks: bool,
     is_never_poisoned: bool,
     /// Skills that wait for a created creature work for it.
     is_created: bool,
 }
 
-const fn ally(
-    name: &'static str,
-    creature: &'static str,
-    profession: &'static str,
-    ranks: &'static [(&'static str, u32)],
-    skills: &'static [&'static str],
-) -> Ally {
+const fn ally<'a>(
+    name: &'a str,
+    creature: &'a str,
+    profession: &'a str,
+    ranks: &'a [(&'a str, u32)],
+    skills: &'a [&'a str],
+) -> Ally<'a> {
     Ally {
         name,
         creature,
@@ -70,6 +72,7 @@ const fn ally(
         health: 480,
         weapon: "",
         is_holy: false,
+        has_exact_ranks: false,
         is_never_poisoned: false,
         is_created: false,
     }
@@ -355,7 +358,7 @@ const ALLIES: &[Ally] = &[
          "Troll Unguent", "Splinter Weapon"]) },
 ];
 
-impl Ally {
+impl Ally<'_> {
     /// Without the name of its set of skills.
     fn kind(&self) -> &str {
         self.name.split(':').next().unwrap_or(self.name)
@@ -419,6 +422,50 @@ impl Loader<'_> {
         })
     }
 
+    /// Those of a map who can fight: https://wiki.guildwars.com/wiki/Ally. Peasants, merchants and other people who only heal
+    /// themselves are left out. In recordings none of them fought or was attacked.
+    pub(super) fn allies(&mut self, map: MapId) -> Answer<Vec<MapAlly>> {
+        let mut all = Vec::new();
+        for known in world::allies(self.home, map.0, true)? {
+            let mut skills = Vec::new();
+            for name in &known.skills {
+                match self.of_ally(name) {
+                    Ok(_) => skills.push(name.as_str()),
+                    Err(why) => {
+                        self.missing.entry(name.clone()).or_default().insert(why);
+                    }
+                }
+            }
+            let ranks: Vec<_> = known.ranks.iter().map(|(a, b)| (a.as_str(), *b)).collect();
+            let ally = Ally {
+                ranks: &ranks,
+                skills: &skills,
+                has_exact_ranks: true,
+                ..ally(
+                    &known.name,
+                    "",
+                    known.profession.as_deref().unwrap_or(""),
+                    &[],
+                    &[],
+                )
+            };
+            let is = self.ally(&ally, known.level)?.model(ModelId(known.model));
+            if known.profession.as_deref() != Some("warrior") && !is.has_skill_for_foes() {
+                continue;
+            }
+            let at = Position::new(known.x as f32, known.y as f32);
+            let mut on_map = MapAlly::new(is, at).plane(known.plane);
+            if known.goes_along {
+                on_map = on_map.goes_along();
+            }
+            if known.must_live {
+                on_map = on_map.must_live();
+            }
+            all.push(on_map);
+        }
+        Ok(all)
+    }
+
     fn ally(&mut self, ally: &Ally, level: u8) -> Answer<Summoned> {
         let profession: Option<Profession> = profession_of(ally.profession);
         let ranks: BTreeMap<&str, u32> = ally.ranks.iter().copied().collect();
@@ -427,6 +474,9 @@ impl Loader<'_> {
         let rank = |name: &str| {
             let full = match name {
                 effects::HALF_THE_LEVEL => return u32::from(level) / 2,
+                name if ally.has_exact_ranks && ranks.contains_key(name) => {
+                    return ranks.get(name).copied().unwrap_or_default();
+                }
                 name if primary != Some(name) && bonuses::is_primary(name) => 0,
                 _ => ranks.get(name).copied().unwrap_or(USUAL_RANK),
             };
@@ -533,6 +583,22 @@ mod tests {
     use std::path::Path;
 
     use super::*;
+
+    #[test]
+    fn all_skills_of_the_allies_of_recorded_maps_can_be_simulated() {
+        let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut loader = Loader::new(&home).unwrap();
+        // Zen Daijun, Panjiang Peninsula, Haiju Lagoon and Sunqua Vale
+        for map in [213, 235, 237, 238] {
+            let known = world::allies(&home, map, true).unwrap();
+            let allies = loader.allies(MapId(map)).unwrap();
+            // Peasants have only Healing Signet, and do not fight
+            let peasants = known.iter().filter(|it| it.name == "Canthan Peasant");
+            assert!(!allies.is_empty());
+            assert!(allies.len() <= known.len() - peasants.count());
+        }
+        assert!(loader.missing.is_empty(), "{:?}", loader.missing);
+    }
 
     /// All of them, so that no skill or ally is spelled wrong.
     #[test]

@@ -45,8 +45,8 @@ use gw_record::world::{
 };
 use gw_sim::fight::{DamageKind, Deed, Does, Fighter, SkillKind, Stay, To};
 use gw_sim::{
-    Character, Foe, Ground, GroundEffect, Happened, Map, Moves, Scenario, SimSkill, Terrain, Who,
-    World, skills,
+    Character, Foe, Ground, GroundEffect, Happened, Map, MapAlly, Moves, Scenario, SimSkill,
+    Terrain, Who, World, skills,
 };
 
 use builds::Skills;
@@ -311,7 +311,7 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
     if let Some(last) = runs.last() {
         for (by, points) in &last.dealt {
             let who = match by {
-                0 => "spirits, minions and summoned allies".to_owned(),
+                0 => "spirits, minions and allies".to_owned(),
                 1 => "the player".to_owned(),
                 hero => format!("hero {}", hero - 1),
             };
@@ -380,7 +380,7 @@ struct Run {
     way: f32,
     /// Damage to foes: by the player, by each hero, and by spirits.
     dealt: BTreeMap<u32, f32>,
-    /// By the party, by foes or by allies from summoning stones.
+    /// By the party, by foes or by allies.
     skills: BTreeMap<(&'static str, SkillId), u32>,
 }
 
@@ -430,14 +430,14 @@ impl Run {
                 }
                 Happened::Died(id) if party.contains(id) => run.party_died += 1.0,
                 Happened::Died(id) if foes.contains(id) => run.foes_died += 1,
-                Happened::Summoned(ally) => {
+                Happened::Summoned(ally) | Happened::JoinedByAlly(ally) => {
                     summoned.insert(*ally);
                 }
                 Happened::BackAtShrine(_) => run.came_back += 1,
                 Happened::SkillUsed { by, skill, .. } => {
                     let who = match by {
                         by if is_of_party(*by) => "party",
-                        by if summoned.contains(by) => "summoned allies",
+                        by if summoned.contains(by) => "allies",
                         _ => "foes",
                     };
                     *run.skills.entry((who, *skill)).or_default() += 1;
@@ -512,7 +512,10 @@ impl std::fmt::Display for Run {
         )?;
         match self.summoned_lost {
             0.0 => Ok(()),
-            lost => write!(out, ". Allies from summoning stones lost {lost:.0} health"),
+            lost => write!(
+                out,
+                ". Allies who are not in the party lost {lost:.0} health"
+            ),
         }
     }
 }
@@ -524,6 +527,7 @@ struct Place {
     ground: Ground,
     effects: Vec<GroundEffect>,
     foes: Vec<Foe>,
+    allies: Vec<MapAlly>,
     shrines: Vec<shrines::Shrine>,
     /// How close the party has to come to a shrine before it is active.
     shrines_wake: f32,
@@ -534,6 +538,7 @@ impl Place {
         let map = Map::explorable(self.id, self.start).ground(self.ground.clone());
         let map = self.effects.iter().cloned().fold(map, Map::ground_effect);
         let map = self.foes.iter().cloned().fold(map, Map::foe);
+        let map = self.allies.iter().cloned().fold(map, Map::ally);
         let shrines = self.shrines.iter();
         shrines.fold(map, |map, (at, is_active)| match is_active {
             true => map.shrine(*at),
@@ -870,6 +875,7 @@ impl<'a> Loader<'a> {
             ground,
             effects: self.ground_effects(id)?,
             foes,
+            allies: self.allies(id)?,
             shrines,
             shrines_wake: shrines::wakes_within(campaign.as_deref()),
         })
