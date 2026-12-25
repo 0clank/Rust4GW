@@ -726,7 +726,6 @@ impl World {
                 let unit = &self.units[index];
                 let (reach, damage) = (unit.reach, unit.damage);
                 let reach = self.reach_to(index, target, reach);
-                let reach = self.clear_range(index, target, reach);
                 if self.walk_into_range(index, target, reach) && self.units[index].next_hit <= now {
                     if self.minion_turns(index, id) {
                         return;
@@ -759,11 +758,7 @@ impl World {
                     SkillKind::Attack => self.reach_to(index, target, skill.range),
                     _ => skill.range,
                 };
-                let range = match skill.flies || skill.kind == SkillKind::Attack {
-                    true => self.clear_range(index, target, reach),
-                    false => reach,
-                };
-                if self.walk_into_range(index, target, range) {
+                if self.walk_into_range(index, target, reach) {
                     self.begin_cast(index, slot, id);
                 }
             }
@@ -804,19 +799,6 @@ impl World {
                     }
                 }
             }
-        }
-    }
-
-    /// How near somebody has to come before what flies from it can hit: nearer than usual if something is in the way.
-    // Of about 2,900 recorded attacks of foes on Panjiang Peninsula, 15 were stopped by the ground or a prop
-    fn clear_range(&self, index: usize, target: usize, range: f32) -> f32 {
-        let own = &self.units[index];
-        let is_close = own.distance_to(&self.units[target]) <= range;
-        let walks = own.fighter.is_some() && index != 0;
-        if walks && is_close && self.is_hidden(index, target) {
-            range::NEARBY / 2.0
-        } else {
-            range
         }
     }
 
@@ -868,9 +850,12 @@ impl World {
                 other.adrenaline = other.adrenaline.saturating_sub(25);
             }
         }
+        unit.used_skill_last = true;
         if unit.skills[slot].skill.aim == Aim::Foe {
             unit.fought_at = Some(self.now);
         }
+        self.turns_after(index, slot, target);
+        let unit = &mut self.units[index];
         unit.agent.skill = Some(id);
         unit.agent.model_state = Agent::STATES_CASTING[0];
         unit.cast = Some(cast);

@@ -57,11 +57,13 @@ const WORTH_OF_CROWD: f32 = 2.0;
 // https://wiki.guildwars.com/wiki/Spirit_Rift
 const SPIRIT_RIFT: SkillId = SkillId(910);
 /// Chance that a foe looks for a target anew each 100 ms, also in the middle of an attack. It often finds the same again. With it as
-/// many attacks after attacks are on another target than in the recordings, 10 to 18% on eight maps.
-const LOOKS_AGAIN: f32 = 0.012;
+/// many attacks after attacks are on another target than in recordings of eight maps, 14% from afar and 13% hand to hand.
+const LOOKS_AGAIN: f32 = 0.019;
 /// The same for a foe that is still too far away from its target to attack it. In recordings 0.9 others are nearer to a foe than the
 /// first one that it walks to and attacks, and 2.4 were two seconds before.
 const LOOKS_AGAIN_ON_ITS_WAY: f32 = 0.4;
+/// Chance that a foe goes on to attack somebody else that it has used a spell on, from 909 recorded ones.
+const TURNS_AFTER_SPELL: f32 = 0.11;
 /// The part of the health below which others heal somebody. Tried out so that healers use their skills as often as in recordings.
 pub(super) const HURT: f32 = 0.9;
 /// The same for foes. Of 758 recorded healing skills of foes 3% were for somebody with more than 90%, and 14% with 80 to 90%.
@@ -333,7 +335,9 @@ impl World {
         } else {
             LOOKS_AGAIN
         };
-        let looks_again = self.dice.roll() < often;
+        // None of 1,614 recorded attacks right after a skill was on somebody new, except on the target of the skill
+        let goes_on = self.units[index].used_skill_last && !is_on_its_way;
+        let looks_again = self.dice.roll() < often && !goes_on;
         let unit = &self.units[index];
         let (at, stands) = (unit.agent.position, unit.stands_still());
         let reach = if stands {
@@ -392,6 +396,20 @@ impl World {
             unit.attacks_until = now.max(unit.next_hit) + when;
         }
         Doing::Attack(id)
+    }
+
+    /// A foe that uses a skill on somebody else than it attacks can go on with that one.
+    pub(super) fn turns_after(&mut self, index: usize, slot: usize, target: AgentId) {
+        let unit = &self.units[index];
+        let skill = &unit.skills[slot].skill;
+        if !unit.is_foe() || skill.aim != Aim::Foe || unit.aim == Some(target) {
+            return;
+        }
+        // It has gone to this one
+        let is_there = skill.kind == SkillKind::Attack || skill.range <= range::NEARBY;
+        if is_there || self.dice.roll() < TURNS_AFTER_SPELL {
+            self.units[index].aim = Some(target);
+        }
     }
 
     /// What a foe does that is busy. On its way to use a skill on its target it can still choose another one for it.

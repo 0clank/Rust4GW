@@ -76,6 +76,8 @@ pub(crate) struct Unit {
     pub next_hit: Duration,
     /// Until then a foe attacks, and does not think about skills other than healing.
     pub attacks_until: Duration,
+    /// Has used a skill since it began an attack.
+    pub used_skill_last: bool,
     pub hurt_at: Option<Duration>,
     /// When it last attacked, or began to use a skill on somebody of the other side.
     pub fought_at: Option<Duration>,
@@ -359,6 +361,7 @@ impl Unit {
             free_at: Duration::ZERO,
             next_hit: Duration::ZERO,
             attacks_until: Duration::ZERO,
+            used_skill_last: false,
             hurt_at: None,
             fought_at: None,
             wound: 0.0,

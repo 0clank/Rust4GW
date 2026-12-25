@@ -500,17 +500,24 @@ fn a_new_spirit_does_not_block_at_once() {
         percent: 100,
         costs: 0,
     };
-    let weapon = Fighter::new(20).weapon((50, 50), DamageKind::Physical, ms(500));
+    let weapon = Fighter::new(20).weapon((10, 10), DamageKind::Physical, ms(500));
     let foe = Foe::at(100.0, 0.0).fighter(weapon);
-    let sim = Scenario::new(field().foe(foe))
-        .player(mage([ritual(1, Spirit::new(10, LONG).guards(block))]).health(10_000))
-        .start();
-    use_skill(&sim, 1);
-    wait(&sim, 10_000);
-    let log = sim.log().into_iter();
-    let hits = log.filter_map(|it| match it.what {
-        Happened::Hurt { who, points, .. } if who == Who::Party && points > 0.0 => Some(it.at),
-        _ => None,
+    let hits = (0..10).flat_map(|seed| {
+        let spirit = Spirit::new(10, LONG).guards(block);
+        let sim = Scenario::new(field().foe(foe.clone()))
+            .player(mage([ritual(1, spirit)]).health(10_000))
+            .seed(seed)
+            .start();
+        use_skill(&sim, 1);
+        wait(&sim, 10_000);
+        let log = sim.log().into_iter();
+        log.filter_map(|it| match it.what {
+            // The foe can turn to the spirit, which does not protect itself
+            Happened::Hurt { target, points, .. } if target == AgentId(1) && points > 0.0 => {
+                Some(it.at)
+            }
+            _ => None,
+        })
     });
     let last = hits.max().unwrap();
     // It was made after 0.55 s
@@ -837,6 +844,24 @@ fn hills_and_walls_stop_attacks_and_projectiles_but_no_other_spells() {
     }
     let hits = hits_behind(50.0, Some(80.0), spell().flies());
     assert_eq!(hits[..2], [70.0, 40.0]);
+}
+
+/// None of 30 recorded foes whose shots a wall had stopped walked anywhere. They went on shooting.
+#[test]
+fn a_foe_shoots_in_vain_at_somebody_behind_a_wall() {
+    let bow = Fighter::new(20).weapon((40, 40), DamageKind::Physical, ms(1_750));
+    let foe = Foe::at(900.0, 0.0).reach(1_000.0).notices(1_200.0);
+    let map = Map::explorable(MapId(1), Position::new(50.0, 100.0))
+        .ground(land(0.0, Some(100.0)))
+        .foe(foe.fighter(bow));
+    let sim = Scenario::new(map).player(mage([]).health(10_000)).start();
+    wait(&sim, 20_000);
+    let log = sim.log();
+    let attacks = log
+        .iter()
+        .filter(|it| matches!(it.what, Happened::Attacks { by, .. } if by != AgentId(1)));
+    assert!(attacks.count() >= 8);
+    assert_eq!(hurt(&sim, Who::Party), [0.0; 0]);
 }
 
 #[test]

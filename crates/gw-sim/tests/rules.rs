@@ -295,6 +295,46 @@ fn a_foe_mostly_attacks_after_an_interrupt() {
     assert!((5..50).contains(&again), "{again}");
 }
 
+/// None of 1,614 recorded attacks right after a skill was on somebody new, except on the target of the skill.
+#[test]
+fn a_foe_goes_on_with_its_target_after_a_skill() {
+    let spell = at_foe(1, Does::Damage(1, None)).recharge(ms(4_000));
+    let foe = Foe::at(700.0, 0.0).health(1_000).reach(1_000.0);
+    let foe = foe.fighter(unarmed().energy(1_000)).skill(spell);
+    let (mut after_skills, mut after_attacks) = (0, 0);
+    for seed in 0..20 {
+        let one = || player([]).health(100_000);
+        let scenario = Scenario::new(field([foe.clone()])).player(one());
+        let scenario = scenario.hero(HeroId(1), one()).hero(HeroId(2), one());
+        let sim = scenario.seed(seed).start();
+        wait(&sim, 60_000);
+        let log = sim.log();
+        let user = log.iter().find_map(|it| match it.what {
+            Happened::SkillBegun { by, .. } => Some(by),
+            _ => None,
+        });
+        let (mut last, mut used_on) = (None, None);
+        for entry in log {
+            match entry.what {
+                Happened::SkillBegun { target, .. } => used_on = Some(target),
+                Happened::Attacks { by, target } if Some(by) == user => {
+                    if last.is_some() && last != target {
+                        match used_on {
+                            Some(other) if Some(other) != target => after_skills += 1,
+                            Some(_) => {}
+                            None => after_attacks += 1,
+                        }
+                    }
+                    (last, used_on) = (target, None);
+                }
+                _ => {}
+            }
+        }
+    }
+    assert_eq!(after_skills, 0);
+    assert!(after_attacks > 10, "{after_attacks}");
+}
+
 /// https://wiki.guildwars.com/wiki/Divine_Favor: it heals with each monk spell on an ally. A hex is removed also from somebody unhurt.
 #[test]
 fn a_spell_that_heals_with_divine_favor_is_not_used_to_heal() {
