@@ -564,3 +564,24 @@ fn a_dead_pet_stays_away_until_a_skill_brings_it_back() {
     wait(&sim, 400);
     assert_eq!(pets(&sim).iter().map(|it| it.1).collect::<Vec<_>>(), [50.0]);
 }
+
+/// The foe is 900 away and has nothing on at first.
+#[test]
+fn harm_can_be_only_for_those_close_enough_or_with_a_hex() {
+    let only = |id: u32, against: Against| {
+        let harm = Deed::new(damage(20), To::Target).against([against]);
+        skill(id, SkillKind::Spell, Aim::Foe, [harm])
+    };
+    let lost = |first: SimSkill| foes_lose([idle(900.0)], vec![first]);
+    assert!(lost(only(1, Against::Within(800.0))).is_empty());
+    assert_eq!(lost(only(1, Against::Within(1_000.0))), [20.0]);
+    assert!(lost(only(1, Against::HexedOrEnchanted)).is_empty());
+    let hex = skill(
+        1,
+        SkillKind::Hex,
+        Aim::Foe,
+        [Deed::new(stays(Gives::Armor(0)), To::Target)],
+    );
+    let then = only(2, Against::HexedOrEnchanted);
+    assert_eq!(foes_lose([idle(900.0)], vec![hex, then]), [20.0]);
+}

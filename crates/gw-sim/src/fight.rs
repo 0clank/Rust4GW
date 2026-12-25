@@ -601,6 +601,9 @@ pub enum Against {
     NearEnemy(f32),
     /// Nobody else of its own side is this close.
     Alone(f32),
+    HexedOrEnchanted,
+    /// This close to whoever does it.
+    Within(f32),
 }
 
 #[derive(Clone, Debug)]
