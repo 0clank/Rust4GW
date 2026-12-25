@@ -19,8 +19,21 @@ const LONGEST_USE: u64 = 10_000;
 /// Milliseconds. The game gives 10,000 s to effects that end with something else, such as with the spirit of Displacement.
 const NO_END: u64 = 10_000_000;
 
+/// Maximum health of level 20 without equipment, runes and effects: https://wiki.guildwars.com/wiki/Health
+const BASE_HEALTH: u32 = 480;
+/// The same for energy, and what each rank of Energy Storage adds to it: https://wiki.guildwars.com/wiki/Energy
+const BASE_ENERGY: u32 = 20;
+const ENERGY_BY_STORAGE: u32 = 3;
+
 /// What a member of the party plays: whether it is a hero, its professions, and its skills.
 type Bar = (bool, Option<String>, Option<String>, Vec<u32>);
+
+/// Morale changes only what comes from the level: https://wiki.guildwars.com/wiki/Morale_Boost. In recordings 480 health grew by 10, 19,
+/// 29, 38 and 48 with 2 to 10%, and 20 energy by 0, 1, 1, 2 and 2.
+fn without_morale(most: u32, base: u32, percent: i32) -> u32 {
+    let more = (base as f32 * percent as f32 / 100.0).round() as i32;
+    (most as i32 - more).max(1) as u32
+}
 
 /// The party in one stay on a map.
 #[derive(Default)]
@@ -30,6 +43,8 @@ pub(super) struct Party {
     members: BTreeMap<usize, Member>,
     /// Those of the party by agent.
     agents: BTreeMap<u32, usize>,
+    /// In percent, by the place in the party. Below 0 is a death penalty.
+    morale: BTreeMap<usize, i32>,
     foes: BTreeSet<u32>,
     /// Spirits of the party that are alive.
     spirits: BTreeMap<u32, (u32, u8)>,
@@ -62,6 +77,7 @@ struct Build {
     skills: BTreeMap<u32, (u32, u32)>,
     /// The lowest and the highest of each attribute.
     ranks: BTreeMap<String, (u32, u32)>,
+    /// Without morale, which whoever plays the build gets again.
     max_health: BTreeMap<u32, u32>,
     max_energy: BTreeMap<u32, u32>,
     energy: BTreeMap<u32, u32>,
@@ -119,14 +135,24 @@ impl Party {
                 if let Some(spirit) = self.spirit(*agent) {
                     spirit.max_health = spirit.max_health.max(stats.max_health);
                 }
+                let morale = self.agents.get(agent).and_then(|it| self.morale.get(it));
+                let morale = morale.copied().unwrap_or(0);
                 let bar = self.member(*agent).map(|it| it.bar.clone());
                 if let Some(bar) = bar.filter(|_| stats.max_health > 0) {
                     let build = self.builds.entry(bar).or_default();
-                    *build.max_health.entry(stats.max_health).or_default() += 1;
+                    let storage = build.ranks.get("Energy Storage");
+                    let storage = storage.map_or(0, |(_, rank)| *rank * ENERGY_BY_STORAGE);
+                    let health = without_morale(stats.max_health, BASE_HEALTH, morale);
+                    *build.max_health.entry(health).or_default() += 1;
                     if stats.max_energy > 0 {
-                        *build.max_energy.entry(stats.max_energy).or_default() += 1;
+                        let energy =
+                            without_morale(stats.max_energy, BASE_ENERGY + storage, morale);
+                        *build.max_energy.entry(energy).or_default() += 1;
                     }
                 }
+            }
+            What::Morale { member, percent } => {
+                self.morale.insert(*member, *percent);
             }
             // Others tell of heals, energy or casting times, and are no fight
             What::Hit {
