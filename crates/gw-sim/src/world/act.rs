@@ -197,7 +197,7 @@ impl World {
         let looks_further = side.is_hostile();
         let is_against = |other: &Unit| {
             let is_foe = other.can_be_hurt() && side.is_against(other.side);
-            is_foe && (looks_further || other.is_foe() || other.is_minion_of_foe())
+            is_foe && (looks_further || other.is_foe() || other.is_made_by_foe())
         };
         let is_close = |foe: &Unit, far: f32| is_against(foe) && foe.distance_to(unit) <= far;
         let same = match unit.doing {
@@ -393,7 +393,7 @@ impl World {
         };
         let center = if player.is_up() { player } else { hero };
         let is_near = |unit: &Unit| {
-            (unit.is_foe() || unit.is_minion_of_foe())
+            (unit.is_foe() || unit.is_made_by_foe())
                 && unit.is_up()
                 && unit.distance_to(center) <= HERO_RANGE
                 && can_reach(unit, hero.reach.max(range::exact::SPELL))

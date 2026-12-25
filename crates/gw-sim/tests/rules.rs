@@ -283,3 +283,91 @@ fn heroes_who_shoot_stay_near_the_player() {
         assert!(furthest < 300.0, "{furthest}");
     }
 }
+
+/// A foe that makes a spirit. The foe falls when that is there.
+fn maker(at: (f32, f32), faster: u32) -> Foe {
+    let spirit = Spirit::new(10, LONG).attacks(Does::Damage(1, None));
+    let ritual = for_self(1, Does::Summon(spirit)).recharge(LONG);
+    let fighter = unarmed().energy(50).attacks_faster(faster);
+    Foe::at(at.0, at.1)
+        .reach(1_000.0)
+        .fighter(fighter)
+        .skill(ritual)
+}
+
+fn hurt(sim: &Sim, which: Who) -> usize {
+    let is_one = |it: &&Entry| matches!(it.what, Happened::Hurt { who, .. } if who == which);
+    sim.log().iter().filter(is_one).count()
+}
+
+/// https://wiki.guildwars.com/wiki/Spirit: one can attack them like any foe.
+#[test]
+fn heroes_and_spirits_attack_the_spirit_that_a_foe_leaves() {
+    let hits = |scenario: Scenario, uses_skill: bool| {
+        let sim = scenario.start();
+        wait(&sim, 5_000);
+        if uses_skill {
+            use_skill(&sim, 1, 0);
+        }
+        kill(&sim, 0);
+        wait(&sim, 20_000);
+        hurt(&sim, Who::SpiritOfFoe)
+    };
+    let field = || Scenario::new(field([maker((900.0, 0.0), 0)]));
+    let strong = unarmed().weapon((10, 10), DamageKind::Physical, ms(1_750));
+    let hero = player([]).fighter(strong);
+    let with_hero = field().player(player([])).hero(HeroId(1), hero);
+    assert!(hits(with_hero, false) > 0);
+    let own = Spirit::new(10, LONG).attacks(Does::Damage(10, None));
+    let with_spirit = field().player(player([for_self(1, Does::Summon(own))]));
+    assert!(hits(with_spirit, true) > 0);
+}
+
+fn attacks_of_spirits(sim: &Sim) -> Vec<Duration> {
+    let log = sim.log();
+    let ids = sim.world(|world| {
+        let all = world.fighting().into_iter();
+        let spirits = all.filter(|(who, ..)| matches!(who, Who::Spirit | Who::SpiritOfFoe));
+        spirits.map(|(_, _, agent, _)| agent.id).collect::<Vec<_>>()
+    });
+    let begins = log
+        .iter()
+        .filter(|it| matches!(it.what, Happened::Attacks { by, .. } if ids.contains(&by)));
+    begins.map(|it| it.at).collect()
+}
+
+/// https://wiki.guildwars.com/wiki/Spirit: 2 s for each attack, and https://wiki.guildwars.com/wiki/Attack_speed: foes attack faster in
+/// hard mode. Recordings show 1.4 s for the spirits of such foes, but 2 s for those of a party that attacks faster itself.
+#[test]
+fn spirits_of_foes_attack_as_much_faster_as_the_foe_and_those_of_the_party_do_not() {
+    let between_attacks = |sim: Sim| {
+        wait(&sim, 15_000);
+        let at = attacks_of_spirits(&sim);
+        (at[at.len() - 1] - at[at.len() - 2]).as_millis()
+    };
+    let of_foe = |faster| between_attacks(start([maker((900.0, 0.0), faster)], []));
+    assert!((1_990..=2_020).contains(&of_foe(0)));
+    assert!((1_320..=1_360).contains(&of_foe(50)));
+
+    let own = Spirit::new(10, LONG).attacks(Does::Damage(1, None));
+    let quick = player([for_self(1, Does::Summon(own))]).fighter(unarmed().attacks_faster(50));
+    let target = Foe::at(900.0, 0.0).health(1_000).reach(1_000.0);
+    let sim = Scenario::new(field([target.fighter(unarmed())]))
+        .player(quick)
+        .start();
+    use_skill(&sim, 1, 0);
+    assert!((1_990..=2_020).contains(&between_attacks(sim)));
+}
+
+/// https://wiki.guildwars.com/wiki/Spirit: also when an ally makes the second one.
+#[test]
+fn a_spirit_takes_the_place_of_the_same_one_of_an_ally_near_it() {
+    let two = [maker((900.0, 0.0), 0), maker((900.0, 300.0), 0)];
+    let sim = start(two, []);
+    wait(&sim, 12_000);
+    let left = sim.world(|world| {
+        let all = world.fighting().into_iter();
+        all.filter(|(who, ..)| *who == Who::SpiritOfFoe).count()
+    });
+    assert_eq!(left, 1);
+}
