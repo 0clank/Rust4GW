@@ -55,6 +55,9 @@ pub struct Exceptions {
 // Utils-Storage.au3: PICKUP_ATTEMPT_TIMEOUT_MS, PICKUP_MAX_ATTEMPTS
 const PICK_UP_LIMIT: Duration = Duration::from_secs(3);
 const PICK_UP_TRIES: u32 = 4;
+/// Whoever gets this much nearer during a try and still walks is on the way. That does not count as one of the tries, so items
+/// far away are reached too. The original counts it, and gives up after about 3,500.
+const ON_THE_WAY: f32 = 100.0;
 const LOOK_AGAIN: Duration = Duration::from_millis(100);
 /// Bags that take everything. The equipment pack only holds what is put there on purpose.
 const COMMON_BAGS: u8 = 4;
@@ -544,16 +547,23 @@ pub(crate) fn item_of(watch: &Watch, agent: AgentId) -> watch::Result<Option<Ite
 
 fn pick_up_one(watch: &Watch, item: AgentId, place: &Place) -> watch::Result<Looted> {
     let session = watch.session;
-    for _ in 0..PICK_UP_TRIES {
+    let mut tries = 0;
+    let mut nearest = None;
+    while tries < PICK_UP_TRIES {
         watch.send(Command::PickUp(item))?;
         let start = session.now();
+        let mut is_moving = false;
+        let mut distance = f32::MAX;
         while session.now().saturating_sub(start) <= PICK_UP_LIMIT {
             session.sleep_with_ping(LOOK_AGAIN)?;
             let view = watch.look()?;
-            if !view.agents.iter().any(|agent| agent.id == item) {
+            let Some(agent) = view.agents.iter().find(|agent| agent.id == item) else {
                 session.debug("Picked up an item");
                 return Ok(Looted::Done);
-            }
+            };
+            distance = agent.distance_to(&view.me);
+            is_moving = view.me.is_moving();
+            nearest.get_or_insert(distance);
             let asked = session.now();
             if (place.has_foes)(&view) {
                 return Ok(Looted::Foes);
@@ -565,6 +575,11 @@ fn pick_up_one(watch: &Watch, item: AgentId, place: &Place) -> watch::Result<Loo
             if session.now().saturating_sub(asked) > LOOK_AGAIN {
                 watch.send(Command::PickUp(item))?;
             }
+        }
+        if is_moving && nearest.is_some_and(|before| distance + ON_THE_WAY <= before) {
+            nearest = Some(distance);
+        } else {
+            tries += 1;
         }
     }
     session.warn(format!(
