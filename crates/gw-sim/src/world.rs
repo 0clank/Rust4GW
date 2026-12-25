@@ -4,6 +4,7 @@ mod act;
 mod choose;
 mod commands;
 mod fight;
+mod forms;
 mod hidden;
 mod items;
 mod ranks;

@@ -532,6 +532,12 @@ impl World {
                 without.map(|target| (5, target))
             }
             Aim::DeadAlly => None,
+            Aim::FoeMinion | Aim::Summoned => {
+                let fitting = (0..self.units.len()).filter(|&it| self.fits_aim(index, skill, it));
+                let away = |it: usize| self.units[it].distance_to(&self.units[index]);
+                let nearest = fitting.min_by(|a, b| away(*a).total_cmp(&away(*b)))?;
+                Some((4, nearest))
+            }
             Aim::Foe if self.is_kept_off(index, skill, aim) => None,
             Aim::Foe => {
                 let aim = self.other_aim(index, skill, aim)?;
@@ -584,7 +590,26 @@ impl World {
                 unit.can_be_hurt() && unit.is_against(own) && unit.distance_to(to) <= far
             })
         };
+        if self.units[target].distance_to(own) < skill.not_nearer {
+            return true;
+        }
+        let brings = |deed: &Deed| matches!(deed.what, Does::Duplicate);
         skill.deeds.iter().any(|deed| match (deed.to, &deed.what) {
+            (_, Does::ChangeForm) => !self.has_another_form(index),
+            (_, Does::Later(_, deeds))
+                if deeds.iter().any(|it| matches!(it.what, Does::ChangeForm)) =>
+            {
+                !self.has_another_form(index)
+            }
+            (_, Does::Leaves(stay)) if stay.on.iter().any(|(_, deed)| brings(deed)) => {
+                !self.needs_duplicate(index)
+            }
+            (To::FoesNear { range, .. }, Does::TakeOver) => !self.units.iter().any(|unit| {
+                unit.is_up()
+                    && unit.minion.as_ref().is_some_and(|it| !it.is_pet)
+                    && unit.is_against(own)
+                    && unit.distance_to(own) <= range
+            }),
             _ if matches!(deed.only_if, OnlyIf::TargetHas(_)) => {
                 let OnlyIf::TargetHas(id) = deed.only_if else {
                     return false;
@@ -728,6 +753,14 @@ impl World {
             Aim::Ally => unit.can_be_hurt() && !is_foe,
             Aim::OtherAlly => unit.can_be_hurt() && !is_foe && own != target,
             Aim::DeadAlly => !unit.is_hostile() && unit.agent.is_dead(),
+            Aim::FoeMinion => is_foe && unit.minion.as_ref().is_some_and(|it| !it.is_pet),
+            Aim::Summoned => {
+                let me = self.units[own].id();
+                let is_of_other = |master| master != me;
+                let minion = unit.minion.as_ref().map(|it| it.master);
+                let spirit = unit.spirit.as_ref().map(|it| it.master);
+                unit.can_be_hurt() && minion.or(spirit).is_some_and(is_of_other)
+            }
         }
     }
 }

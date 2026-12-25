@@ -12,7 +12,7 @@ use crate::Stuff;
 use crate::fight::{Fighter, SkillKind, Spirit, Staying};
 use crate::ground::Place;
 use crate::ms;
-use crate::scenario::{Answer, Character, Effect, Foe, Npc, Shop, SimChest, SimSkill};
+use crate::scenario::{Answer, Character, Effect, Foe, FormFor, Npc, Shop, SimChest, SimSkill};
 use crate::sides::Side;
 
 /// Way per second.
@@ -36,6 +36,11 @@ pub(crate) struct Unit {
     pub for_now: (i32, i32),
     /// The ranks its skills go by at the moment, if they are not the usual ones, and the attribute that its elite skills go by.
     pub other_ranks: Option<OtherRanks>,
+    /// What it can change into, and what it is now if it has done that.
+    pub forms: Vec<Form>,
+    pub form: Option<usize>,
+    /// It has made another one like it.
+    pub has_duplicate: bool,
     /// Points of Overcast that are left.
     pub overcast: f32,
     pub skills: Vec<Slot>,
@@ -199,6 +204,12 @@ impl Slot {
     }
 }
 
+pub(crate) struct Form {
+    pub is_for: FormFor,
+    /// Empty while it has this form.
+    pub slots: Vec<Slot>,
+}
+
 pub(crate) struct Copied {
     /// What is in the slot otherwise.
     pub was: SimSkill,
@@ -247,6 +258,9 @@ impl Unit {
             max_energy: 0,
             for_now: (0, 0),
             other_ranks: None,
+            forms: Vec::new(),
+            form: None,
+            has_duplicate: false,
             overcast: 0.0,
             skills: Vec::new(),
             disabled: [false; 8],
@@ -365,6 +379,11 @@ impl Unit {
             )
         };
         unit.set_skills(&foe.skills);
+        let forms = foe.forms.iter().map(|(is_for, skills)| Form {
+            is_for: *is_for,
+            slots: skills.iter().map(Slot::new).collect(),
+        });
+        unit.forms = forms.collect();
         unit.get_always();
         unit
     }

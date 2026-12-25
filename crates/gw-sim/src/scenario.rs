@@ -623,6 +623,7 @@ pub struct SimSkill {
     pub(crate) range: f32,
     pub(crate) effect: Effect,
     pub(crate) around: f32,
+    pub(crate) not_nearer: f32,
     pub(crate) hexes: bool,
     pub(crate) jumps: bool,
     pub(crate) lasts: Option<Duration>,
@@ -666,6 +667,7 @@ impl SimSkill {
                 combo_needed: 0,
             },
             range: range::SPELLCAST,
+            not_nearer: 0.0,
             effect,
             around: 0.0,
             hexes: false,
@@ -862,6 +864,12 @@ impl SimSkill {
         self
     }
 
+    /// It cannot be used on somebody nearer than this.
+    pub fn not_nearer(mut self, range: f32) -> Self {
+        self.not_nearer = range;
+        self
+    }
+
     /// What it leaves on its user, for one that is always in effect.
     pub fn left_on_user(&self) -> impl Iterator<Item = &crate::fight::Stay> {
         self.deeds.iter().filter_map(|deed| match &deed.what {
@@ -963,6 +971,18 @@ pub struct Foe {
     pub(crate) wave: u32,
     pub(crate) side: Side,
     pub(crate) is_passive: bool,
+    pub(crate) forms: Vec<(FormFor, Vec<SimSkill>)>,
+    pub(crate) others: Vec<Foe>,
+}
+
+/// When a foe takes one of its forms.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FormFor {
+    Any,
+    /// With little health, and then only such a one.
+    Wounded,
+    /// With others near.
+    Company,
 }
 
 impl Foe {
@@ -994,7 +1014,21 @@ impl Foe {
             wave: 0,
             side: Side::FOES,
             is_passive: false,
+            forms: Vec::new(),
+            others: Vec::new(),
         }
+    }
+
+    /// It can have these skills instead of its own, see [`crate::fight::Does::ChangeForm`].
+    pub fn form(mut self, is_for: FormFor, skills: Vec<SimSkill>) -> Self {
+        self.forms.push((is_for, skills));
+        self
+    }
+
+    /// It can call this one, or become it.
+    pub fn other(mut self, foe: Foe) -> Self {
+        self.others.push(foe);
+        self
     }
 
     pub fn model(mut self, model: ModelId) -> Self {
@@ -1099,7 +1133,7 @@ impl Foe {
     }
 
     /// It belongs to this camp and also fights the foes of the others, which fight back. Those that name no camp are in camp 1, and
-    /// fight only the party. The numbers go up to 31.
+    /// fight only the party. The numbers go up to 30.
     // https://wiki.guildwars.com/wiki/Foe
     pub fn camp(mut self, camp: u32, fights: impl IntoIterator<Item = u32>) -> Self {
         self.side = Side::of_camp(camp, fights);
