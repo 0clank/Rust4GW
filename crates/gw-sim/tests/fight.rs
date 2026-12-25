@@ -243,7 +243,7 @@ fn an_interrupted_spell_does_nothing_and_has_to_recharge() {
     assert!(energy > 0.99, "{energy}");
 }
 
-/// Seen in recordings: heroes notice a skill at the same moment, so that all but one of them interrupt it for nothing.
+/// Heroes have no reaction time and may interrupt the same skill: https://wiki.guildwars.com/wiki/Hero_behavior
 #[test]
 fn heroes_interrupt_the_same_skill_at_the_same_time() {
     let stop = Deed::new(Does::Interrupt { only_spells: false }, To::Target);
@@ -255,7 +255,6 @@ fn heroes_interrupt_the_same_skill_at_the_same_time() {
             .does(SkillKind::Spell, Aim::Foe, [stop.clone()]);
         mage([interrupt])
     };
-    let mut delays = Vec::new();
     for seed in 0..20 {
         let foe = caster(spell(1, fire(1)).activation(ms(3_000)).recharge(LONG));
         let sim = Scenario::new(field().foe(foe))
@@ -281,35 +280,34 @@ fn heroes_interrupt_the_same_skill_at_the_same_time() {
             .collect();
         assert_eq!(used.len(), 2);
         assert_eq!(used[0], used[1]);
-        delays.push(used[0]);
     }
-    let (first, last) = (delays.iter().min().unwrap(), delays.iter().max().unwrap());
-    assert!(*last - *first > ms(400), "{delays:?}");
 }
 
-/// Seen in recordings: heroes begin to interrupt a skill at any moment of it. This takes them 2 of its 4 seconds, so they are too
-/// late for about half of them.
+/// "Their interrupts are never late": https://wiki.guildwars.com/wiki/Hero_behavior
 #[test]
-fn heroes_can_notice_a_skill_too_late_to_interrupt_it() {
+fn heroes_only_interrupt_a_skill_if_they_are_in_time() {
     let stop = Deed::new(Does::Interrupt { only_spells: false }, To::Target);
-    let got_through = (0..20).filter(|seed| {
+    // Whether the hero used its interrupt, and whether the foe got its spell through
+    let ends = |takes: u64| {
         let interrupt = SimSkill::new(2, Effect::Nothing)
             .range(1_000.0)
-            .activation(ms(2_000))
+            .activation(ms(takes))
             .recharge(LONG)
             .does(SkillKind::Spell, Aim::Foe, [stop.clone()]);
         let foe = caster(spell(1, fire(1)).activation(ms(4_000)).recharge(LONG));
         let sim = Scenario::new(field().foe(foe))
             .player(mage([]))
             .hero(HeroId(1), mage([interrupt]))
-            .seed(*seed)
             .start();
         wait(&sim, 40_000);
-        let mut log = sim.log().into_iter();
-        log.any(|it| matches!(it.what, Happened::SkillUsed { skill, .. } if skill.0 == 1))
-    });
-    let got_through = got_through.count();
-    assert!((6..16).contains(&got_through), "{got_through}");
+        let used = |id: u32| {
+            let mut log = sim.log().into_iter();
+            log.any(|it| matches!(it.what, Happened::SkillUsed { skill, .. } if skill.0 == id))
+        };
+        (used(2), used(1))
+    };
+    assert_eq!(ends(3_000), (true, false));
+    assert_eq!(ends(5_000), (false, true));
 }
 
 #[test]
@@ -343,11 +341,11 @@ fn a_spirit_attacks_a_foe_that_fights_until_its_time_is_over() {
     wait(&sim, 500);
     use_skill(&sim, 1);
     wait(&sim, 30_000);
-    // It begins an attack after 2.2 s and then every 2 s. Each aims for 0.9 s and flies 0.4 s, so the one of 6.2 s comes too late
-    assert_eq!(hurt(&sim, Who::Foe), [24.0; 2]);
+    // It begins an attack after 1 s and then every 2 s. Each aims for 0.9 s and flies 0.4 s, so they hit after 2.3, 4.3 and 6.3 s
+    assert_eq!(hurt(&sim, Who::Foe), [24.0; 3]);
 }
 
-/// The spirit is there after 1 s, shoots at the first foe at 4.1 s, and that arrives at 4.3 s. The other foe is much further away.
+/// The spirit is there after 1 s, shoots at the first foe at 2.9 s, and that arrives at 3.1 s. The other foe is much further away.
 #[test]
 fn what_a_spirit_shoots_is_lost_when_the_foe_dies_first() {
     let spirit = Spirit::new(10, LONG).attacks(Does::Damage(24, None));
@@ -359,7 +357,7 @@ fn what_a_spirit_shoots_is_lost_when_the_foe_dies_first() {
     let sim = Scenario::new(map).player(mage([ritual(1, spirit)])).start();
     wait(&sim, 500);
     use_skill(&sim, 1);
-    wait(&sim, 3_700);
+    wait(&sim, 2_500);
     kill(&sim, 0..1);
     wait(&sim, 900);
     assert!(hurt(&sim, Who::Foe).is_empty());
@@ -381,11 +379,10 @@ fn spirits_protect_the_party_and_pay_for_it_with_their_health() {
         let foe = foe.skill(spell(2, fire(100)).activation(ms(2_000)).recharge(LONG));
         let sim = Scenario::new(field().foe(foe))
             .player(mage([ritual(1, spirit)]))
-            // With this luck the foe uses its skill in time
-            .seed(1)
             .start();
         use_skill(&sim, 1);
-        wait(&sim, 5_000);
+        // Long enough for every foe to use its skill between its attacks
+        wait(&sim, 20_000);
         let session = Session::new(&sim, Control::new(), 1, |_| {});
         let agents = session.agents().unwrap();
         let mut spirits = agents.iter().filter(|agent| agent.is_spirit());
@@ -1268,7 +1265,9 @@ fn armor_for_standing_still_does_not_help_while_walking() {
             Aim::Own,
             [Deed::new(Does::Leaves(stay), To::Party(1_000.0))],
         );
-        let sim = Scenario::new(field().foe(caster(spell(2, fire(100)).recharge(LONG))))
+        // Slow, so that the shout always comes first
+        let blow = spell(2, fire(100)).activation(ms(1_000)).recharge(LONG);
+        let sim = Scenario::new(field().foe(caster(blow)))
             .player(mage([shout]))
             .start();
         use_skill(&sim, 1);
@@ -1678,7 +1677,9 @@ fn consumables_and_skills_together_give_at_most_25_armor() {
             Aim::Own,
             [Deed::new(Does::Leaves(stay), To::Own)],
         );
-        let sim = Scenario::new(field().foe(caster(spell(2, fire(100)).recharge(LONG))))
+        // Slow, so that the shout always comes first
+        let blow = spell(2, fire(100)).activation(ms(1_000)).recharge(LONG);
+        let sim = Scenario::new(field().foe(caster(blow)))
             .player(mage([shout]).fighter(unarmed().armor(60).lent_armor(lent)))
             .start();
         use_skill(&sim, 1);

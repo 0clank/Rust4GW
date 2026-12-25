@@ -481,18 +481,19 @@ impl World {
         }
     }
 
+    /// Heroes notice a skill at once and are never late: https://wiki.guildwars.com/wiki/Hero_behavior
+    ///
+    /// Recorded ones began at any moment of it instead, up to the end.
     fn whom_to_interrupt(&self, index: usize, skill: &SimSkill) -> Option<usize> {
         let now = self.now;
         let own = &self.units[index];
+        let stops_at = now + own.activation_of(skill);
         let only_spells = skill
             .deeds
             .iter()
             .any(|deed| matches!(deed.what, Does::Interrupt { only_spells: true }));
         self.units.iter().position(|unit| {
-            let Some(cast) = unit
-                .cast
-                .filter(|cast| cast.done_at > now && cast.noticed_at <= now)
-            else {
+            let Some(cast) = unit.cast.filter(|cast| cast.done_at > stops_at) else {
                 return false;
             };
             let kind = unit.skills.get(cast.slot).map(|slot| slot.skill.kind);

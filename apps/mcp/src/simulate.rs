@@ -46,10 +46,9 @@ const HEROES: usize = 3;
 const USED: [u32; 7] = [2520, 2521, 2522, 1945, 2604, 2605, 2649];
 /// With consumables. Not in the database, but seen in the recordings: 70 to 72, and 60 for the monk's secondary.
 const ENERGY_OF_PARTY: u32 = 70;
-/// Rank of an attribute of a foe in hard mode that nobody knows. Those that are known are 18 to 20.
-const RANK_OF_FOE: u32 = 18;
-/// Rank of its primary attribute, if nobody knows it. Measured for the Divine Favor of one monk: Healing Burst gave those around its target 34 to 50 health on Panjiang Peninsula, and Orison of Healing mostly about 120.
-const PRIMARY_RANK_OF_FOE: u32 = 12;
+/// Rank of an attribute of a foe in hard mode that nobody knows: https://guildwars.fandom.com/wiki/Hard_mode says 19 or 20, and most
+/// of those that the other wiki lists are 20. The Divine Favor of one recorded monk fits 12 better.
+const RANK_OF_FOE: u32 = 20;
 /// So many of a kind have to die in the recordings before a skill that none of them used counts as one they do not use. Of
 /// the 19 kinds with more in the database, 15 had shown everything that the wiki lists, apart from Turtle Shell, which is no
 /// skill to use. The others keep some to themselves, such as Frenzy.
@@ -66,14 +65,18 @@ const RECHARGES_IN_HARD_MODE: f32 = 0.67;
 /// hammers. With it the attacks of six of seven kinds of warriors and rangers come closer to those in recordings. Wands and
 /// staves stay as they are: those of elementalists and monks fit without it, those of ritualists and mesmers are still too weak.
 const WEAPONS_HARDER_IN_HARD_MODE: u32 = 5;
+/// Skills of 2 seconds or more take less time in hard mode: https://wiki.guildwars.com/wiki/Hard_mode. How much less is from
+/// https://guildwars.fandom.com/wiki/Hard_mode, 33 to 50% faster. About 540 recorded spells of 2 seconds took the full time.
+const LONG_CASTS_IN_HARD_MODE: f32 = 0.67;
+const LONG_CAST: Duration = Duration::from_secs(2);
 /// Bosses need half the time to cast: https://wiki-en.guildwars.com/wiki/Boss. Six of twelve recorded ones did, those of Jaya
 /// Bluffs, Haiju Lagoon and Zen Daijun. Those of Sunqua Vale, Kinya Province and Panjiang Peninsula did not, and nobody knows why.
-/// The wiki also halves how long their skills recharge, but recorded ones took as long as other foes in hard mode.
 const CASTS_OF_BOSSES: f32 = 0.5;
-/// Foes in hard mode get energy back so many times as fast as characters. Measured with what 140 of them used on four maps: with
-/// the usual speed a monk would have needed 138 points at first, and with this one, 8. That is the first whole number that fits nearly
-/// all of them.
-const ENERGY_IN_HARD_MODE: f32 = 2.0;
+/// Also from that page, for bosses of Factions, Nightfall and Eye of the North. It does not say if this comes on top of
+/// [`RECHARGES_IN_HARD_MODE`], so it replaces it. Recorded bosses took as long as other foes.
+const RECHARGES_OF_BOSSES: f32 = 0.5;
+/// Foes get this many arrows of energy more than characters: https://wiki.guildwars.com/wiki/Energy
+const MORE_ENERGY_OF_FOES: f32 = 1.0;
 /// Attacks of foes count so much of the armor less. Found by a player: https://wiki.guildwars.com/wiki/User:Praise/Hostile_NPC_Damage
 /// In recordings of four maps, attacks of elementalists with wands and without Union took mostly 9 to 14 from the player. With this it
 /// is 10 to 14, and without it 7 to 10. See also [`WEAPONS_HARDER_IN_HARD_MODE`].
@@ -550,7 +553,7 @@ impl<'a> Loader<'a> {
         let primary = profession.map(bonuses::primary_of);
         let rank = |name: &str| {
             let unknown = match name {
-                name if primary == Some(name) => PRIMARY_RANK_OF_FOE,
+                name if primary == Some(name) => RANK_OF_FOE,
                 name if bonuses::is_primary(name) => 0,
                 _ => RANK_OF_FOE,
             };
@@ -563,17 +566,18 @@ impl<'a> Loader<'a> {
             .weapon(weapon.damage, DamageKind::Physical, attack_time)
             .speed(speed.unwrap_or(380.0))
             .energy(energy.0 + stored)
-            .energy_pips(energy.1 * ENERGY_IN_HARD_MODE)
+            .energy_pips(energy.1 + MORE_ENERGY_OF_FOES)
             .ignores_armor(ARMOR_IGNORED_BY_FOES)
             .attacks_faster(ATTACKS_FASTER_IN_HARD_MODE)
             .recharges_in(RECHARGES_IN_HARD_MODE);
         if is_boss {
             fighter = fighter.deals(2.0).health_pips(3.0);
         }
-        if let Some(mastery) = profession.and_then(bonuses::mastery_of) {
-            fighter = fighter.strike_level(bonuses::strike_level(level.into(), rank(mastery)));
+        let mastery = profession.and_then(bonuses::mastery_of).map(rank);
+        if let Some(mastery) = mastery {
+            fighter = fighter.strike_level(bonuses::strike_level(level.into(), mastery));
         }
-        fighter = bonuses::of_fighter(fighter, rank);
+        fighter = bonuses::of_fighter(fighter, mastery, rank);
         fighter = armor_of_foe(fighter, level, profession, known.as_ref());
         if let Some(creature) = known.as_ref().and_then(|it| it.creature.as_deref()) {
             fighter = fighter.creature(creature);
@@ -602,7 +606,6 @@ impl<'a> Loader<'a> {
         if let Some(profession) = profession {
             foe = foe.profession(profession);
         }
-        let casts = if is_boss { CASTS_OF_BOSSES } else { 1.0 };
         let mut used: BTreeSet<u32> = stats
             .iter()
             .flat_map(|it| it.skills.keys())
@@ -618,13 +621,8 @@ impl<'a> Loader<'a> {
         for &id in &bar {
             // Spirits of foes use skills too, such as "Pain (attack)"
             if !skill_name(SkillId(id)).contains("(attack)")
-                && let Some(skill) = self.skill_of_bar(
-                    id,
-                    &bar,
-                    rank,
-                    (casts, RECHARGES_IN_HARD_MODE),
-                    weapon.reach,
-                )
+                && let Some(skill) =
+                    self.skill_of_bar(id, &bar, rank, times_of_foe(id, is_boss), weapon.reach)
             {
                 foe = foe.skill(skill);
             }
@@ -806,7 +804,7 @@ impl<'a> Loader<'a> {
             .casts_in(casts)
             .recharges_in(recharges)
             .speed(speed);
-        let fighter = bonuses::of_fighter(fighter, rank);
+        let fighter = bonuses::of_fighter(fighter, None, rank);
         let gear = self.gear(build)?;
         let fighter = gear.of_fighter(fighter);
         let mut character = Character::new()
@@ -924,6 +922,18 @@ fn in_hard_mode(weapon: Weapon, profession: Option<Profession>) -> Weapon {
     }
 }
 
+/// The parts of its casting time and its recharge that a skill takes a foe in hard mode.
+fn times_of_foe(skill: u32, is_boss: bool) -> (f32, f32) {
+    let takes = skills::numbers(SkillId(skill)).map_or(0, |it| it.activation);
+    if is_boss {
+        (CASTS_OF_BOSSES, RECHARGES_OF_BOSSES)
+    } else if Duration::from_millis(takes) >= LONG_CAST {
+        (LONG_CASTS_IN_HARD_MODE, RECHARGES_IN_HARD_MODE)
+    } else {
+        (1.0, RECHARGES_IN_HARD_MODE)
+    }
+}
+
 /// Points and arrows of energy that a character of the profession has without anything else. That of foes is not known.
 fn energy_of(profession: Option<Profession>) -> (u32, f32) {
     // https://wiki.guildwars.com/wiki/Energy
@@ -1022,6 +1032,14 @@ mod tests {
     #![allow(clippy::unwrap_used)]
 
     use super::*;
+
+    #[test]
+    fn only_bosses_and_long_skills_take_less_time_in_hard_mode() {
+        // Orison of Healing takes 1 second, and Kindle Arrows 2
+        assert_eq!(times_of_foe(281, false), (1.0, 0.67));
+        assert_eq!(times_of_foe(433, false), (0.67, 0.67));
+        assert_eq!(times_of_foe(433, true), (0.5, 0.5));
+    }
 
     /// Sunqua Vale and the party, as the database in this repository has them.
     #[test]
