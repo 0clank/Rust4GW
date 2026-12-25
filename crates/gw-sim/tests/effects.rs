@@ -2304,6 +2304,42 @@ fn a_skill_can_be_faster_while_something_is_so_with_its_user() {
     assert!(!is_done(SkillKind::Enchantment));
 }
 
+/// https://wiki.guildwars.com/wiki/Holy_damage: that of skills ignores armor, and minions take twice as much. 40 more armor than 60
+/// halves other damage.
+#[test]
+fn armor_does_not_protect_from_holy_damage_of_skills() {
+    let lost = |kind| {
+        let foe = idle(900.0).fighter(unarmed().armor(100));
+        foes_lose([foe], vec![at_foe(1, Does::Damage(100, Some(kind)))])
+    };
+    assert_eq!(lost(DamageKind::Fire), [50.0]);
+    assert_eq!(lost(DamageKind::Holy), [100.0]);
+
+    let raises = for_self(
+        1,
+        Does::Spawn(Minion::new(unarmed().armor(100), 400, 144.0)),
+    );
+    let necromancer = Foe::at(300.0, 0.0).health(1_000).reach(1_000.0);
+    let necromancer = necromancer.fighter(unarmed().energy(50));
+    let harm = Deed::new(Does::Damage(50, Some(DamageKind::Holy)), To::Target);
+    let harm = skill(2, SkillKind::Spell, Aim::FoeMinion, [harm]);
+    let sim = start([necromancer.skill(raises.recharge(LONG))], [harm]);
+    let mut minion = None;
+    for _ in 0..100 {
+        wait(&sim, 100);
+        minion = everybody(&sim, Who::MinionOfFoe).first().map(|it| it.id);
+        if minion.is_some() {
+            break;
+        }
+    }
+    let slot = SkillSlot::new(1).unwrap();
+    let target = Some(minion.unwrap());
+    send(&sim, Command::UseSkill { slot, target });
+    wait(&sim, 2_000);
+    let lost = hurt(&sim, Who::MinionOfFoe);
+    assert!(lost.contains(&100.0), "{lost:?}");
+}
+
 /// https://wiki.guildwars.com/wiki/Stone_Striker: other elements become earth, and holy damage stays what it is.
 #[test]
 fn all_damage_can_become_that_of_one_element() {

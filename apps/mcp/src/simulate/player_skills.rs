@@ -895,7 +895,8 @@ impl Reader<'_> {
             ("Lightbringer's Gaze", _) => {
                 let does = match what {
                     "interrupt" => Does::Interrupt { only_spells: false },
-                    _ => Does::Damage(points?, Some(DamageKind::Holy)),
+                    // https://wiki.guildwars.com/wiki/Holy_damage: one of the few with holy damage that armor protects from
+                    _ => Does::Damage(points?, Some(DamageKind::Other)),
                 };
                 let to = match effect.area {
                     Some(_) => To::FoesAround {

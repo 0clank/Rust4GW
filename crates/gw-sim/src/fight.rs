@@ -195,7 +195,7 @@ pub enum DamageKind {
     Fire,
     Lightning,
     Holy,
-    /// Such as chaos and shadow damage. Armor protects from it all the same.
+    /// Such as chaos and dark damage. Armor protects from it all the same.
     Other,
 }
 
@@ -959,7 +959,7 @@ pub enum Against {
 
 #[derive(Clone, Debug)]
 pub enum Does {
-    /// Armor does not protect from damage without a kind.
+    /// Armor does not protect from damage without a kind, nor from holy damage: https://wiki.guildwars.com/wiki/Holy_damage
     Damage(u32, Option<DamageKind>),
     /// Whoever does it gets the health.
     StealHealth(u32),

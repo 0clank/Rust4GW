@@ -856,8 +856,11 @@ impl Reader<'_> {
                     _ => self.points(effect)?,
                 };
                 self.last_damage = points;
-                let kind = effect.damage.as_deref().map(damage_kind);
-                Does::Damage(points, kind.filter(|_| !effect.ignores_armor))
+                // https://wiki.guildwars.com/wiki/Shadow_damage: it ignores armor
+                let kind = effect.damage.as_deref().filter(|it| *it != "shadow");
+                // Holy damage of skills does so too, and still counts twice against minions
+                let kind = kind.filter(|it| !effect.ignores_armor || *it == "holy");
+                Does::Damage(points, kind.map(damage_kind))
             }
             "life_stealing" => Does::StealHealth(self.points(effect)?),
             "health_loss" => Does::LoseHealth(self.points(effect)?),
@@ -1541,6 +1544,20 @@ mod tests {
     fn deeds_of(name: &str, rank: u32) -> String {
         let id = gw_data::skills::by_name(name).next().unwrap();
         deeds(id.0, rank)
+    }
+
+    /// https://wiki.guildwars.com/wiki/Shadow_damage ignores armor, as damage without a kind does. Holy damage keeps its kind, also
+    /// where the database says that it ignores armor, because minions take twice as much of it. Dark damage does not ignore armor.
+    #[test]
+    fn damage_that_ignores_armor_is_told_apart() {
+        let has = |name, wanted: &str| {
+            let deeds = deeds_of(name, 12);
+            assert!(deeds.contains(wanted), "{name}: {deeds}");
+        };
+        has("Touch of Agony", ", None)");
+        has("Ray of Judgment", ", Some(Holy))");
+        has("Banishing Strike", ", Some(Holy))");
+        has("Lightbringer's Gaze", ", Some(Other))");
     }
 
     /// Holy Wrath gives back a part of the damage, but no more than its number, whatever the number of its hits is. Melandru's
