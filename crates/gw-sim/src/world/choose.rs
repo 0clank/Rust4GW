@@ -178,6 +178,8 @@ const OVERLOOKS_SPELLS: f32 = 0.4;
 /// late, and so sometimes not at all. In recordings of eight maps half of the interrupts of heroes began within 0.4 s of spells of
 /// 0.75 s, 0.5 s of those of 1 s, 0.6 s of those of 1.5 s, and 0.8 s of those of 2 s.
 const NOTICES_WITHIN: f32 = 1.2;
+/// So much less often than heroes foes notice it. In recordings of eighteen maps they used such skills 55 times, and without this 80 times.
+const FOES_NOTICE: f32 = 0.6;
 
 /// Heroes use these on the weakest foe in range, and not on the target of the player: with somebody weaker there than that one, 66% of
 /// 767 recorded Spiritual Pains and 72% of 160 Putrid Biles were on the weakest, and 14 to 18% of the other skills.
@@ -219,6 +221,28 @@ fn can_be_target(skill: &SimSkill, unit: &Unit) -> bool {
 
 fn interrupts(deed: &Deed) -> bool {
     matches!(deed.what, Does::Interrupt { .. })
+}
+
+impl Unit {
+    /// Whether it uses the skill only while its target uses one.
+    fn waits_to_interrupt(&self, skill: &SimSkill) -> bool {
+        // Teinai's Wind only interrupts those who burn, and does something to everybody else too
+        let of_the_ill = |of: &Against| matches!(of, Against::Condition(_) | Against::AnyCondition);
+        let interrupts = |deed: &Deed| {
+            deed.only_if == OnlyIf::Always
+                && matches!(deed.what, Does::Interrupt { .. })
+                && !deed.against.iter().any(of_the_ill)
+        };
+        // Foes do not keep those for it that leave a condition too: Broad Head Arrow was their second skill in 20% of the cases.
+        // Nor those for adrenaline: 19 of 27 recorded uses of Disrupting Chop were on somebody who used no skill
+        let leaves = |deed: &Deed| match &deed.what {
+            Does::Leaves(stay) => stay.condition.is_some() && deed.only_if == OnlyIf::Always,
+            _ => false,
+        };
+        let is_for_all =
+            self.is_foe() && (skill.data.adrenaline > 0 || skill.deeds.iter().any(leaves));
+        !is_for_all && skill.deeds.iter().any(interrupts)
+    }
 }
 
 /// Whether it is of use for an ally that stands next to its foes: it hurts those around the one that it is on, or makes attacks
@@ -518,6 +542,8 @@ impl World {
             }
         } else if self.dice.roll() < NOTICES_WOUNDS {
             Only::Healing
+        } else if self.can_interrupt(index) {
+            Only::Interrupting
         } else {
             return Doing::Attack(id);
         };
@@ -595,7 +621,7 @@ impl World {
                 Only::Healing => {
                     !(waits || skill.deeds.iter().any(heals)) || !falls_back_on(&skill)
                 }
-                Only::Interrupting => !skill.deeds.iter().any(interrupts),
+                Only::Interrupting => !unit.waits_to_interrupt(&skill),
                 Only::Helping => skill.aim == Aim::Foe && !skill.deeds.iter().any(interrupts),
                 Only::Some { falls_back, .. } if falls_back_on(&skill) => !falls_back,
                 Only::Some { attacks, .. } if skill.kind == SkillKind::Attack => !attacks,
@@ -649,6 +675,14 @@ impl World {
         let chosen = chosen.map(|(wish, _)| wish);
         let (_, slot, target) = *chosen.or(wishes.last())?;
         Some(Doing::Use(slot, target))
+    }
+
+    /// Whether a foe has a skill ready that waits for somebody else's. Recorded foes began 50 of 55 such skills in the first 0.75 s of
+    /// that of their target, also in the middle of an attack.
+    fn can_interrupt(&self, index: usize) -> bool {
+        let unit = &self.units[index];
+        let mut slots = unit.skills.iter().enumerate();
+        slots.any(|(slot, it)| unit.waits_to_interrupt(&it.skill) && unit.is_ready(slot, self.now))
     }
 
     /// Whether a foe that fights from afar would run up to somebody for its first skill in a fight. Of 51 fights, recorded Afflicted
@@ -758,20 +792,7 @@ impl World {
                 .min_by_key(|(_, unit)| !unit.can_revive());
             return Some((0, dead?.0));
         }
-        // Teinai's Wind only interrupts those who burn, and does something to everybody else too
-        let of_the_ill = |of: &Against| matches!(of, Against::Condition(_) | Against::AnyCondition);
-        let interrupts = |deed: &Deed| {
-            deed.only_if == OnlyIf::Always
-                && matches!(deed.what, Does::Interrupt { .. })
-                && !deed.against.iter().any(of_the_ill)
-        };
-        // Foes do not keep those for it that leave a condition too: Broad Head Arrow was their second skill in 20% of the cases
-        let leaves = |deed: &Deed| match &deed.what {
-            Does::Leaves(stay) => stay.condition.is_some() && deed.only_if == OnlyIf::Always,
-            _ => false,
-        };
-        let is_for_all = own.is_foe() && skill.deeds.iter().any(leaves);
-        if !is_for_all && skill.deeds.iter().any(interrupts) {
+        if own.waits_to_interrupt(skill) {
             // Heroes go by what they saw a moment ago
             let late = match own.is_party() {
                 true => SEES_LATE.mul_f32(self.dice.roll()),
@@ -792,6 +813,10 @@ impl World {
             } else {
                 let left = within.saturating_sub(seen_for) + THINK;
                 THINK.as_secs_f32() / left.as_secs_f32()
+            };
+            let part = match self.units[index].is_foe() {
+                true => part * FOES_NOTICE,
+                false => part,
             };
             return (self.dice.roll() < part).then_some((1, target));
         }
