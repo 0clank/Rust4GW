@@ -138,6 +138,14 @@ pub enum What {
         offhand: Option<u32>,
         items: Vec<Worn>,
     },
+    /// What a foe holds and wears, as `HeroWorn`. Only for some of each kind on a map. The first one of a kind is there even if the
+    /// game knows nothing about it.
+    FoeHolds {
+        agent: u32,
+        weapon: Option<u32>,
+        offhand: Option<u32>,
+        items: Vec<Worn>,
+    },
     /// Points of the character in the titles that make skills or fights stronger. Without those at 0.
     Titles {
         points: BTreeMap<String, u32>,

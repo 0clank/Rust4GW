@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use gw_core::{
     Agent, AgentId, AgentKind, Allegiance, AttributeId, Command, Edge, Error, Event, FightMessage,
-    FightNews, Game, HeroIndex, Instance, Item, Level, MapId, Member, Position, Result, SkillId,
-    SkillSlot, Skillbar, TitleId, Told, Trapezoid, Vanquish, Walkable, range,
+    FightNews, Game, HeroIndex, Instance, Item, Level, MapId, Member, ModelId, Position, Result,
+    SkillId, SkillSlot, Skillbar, TitleId, Told, Trapezoid, Vanquish, Walkable, range,
 };
 use gw_data::{MODS, TITLES, heroes, maps};
 
@@ -33,6 +33,9 @@ const SELDOM: Duration = Duration::from_secs(1);
 const LOADED: Duration = Duration::from_secs(3);
 /// How often the ground is read if something is wrong with it. That takes a while.
 const TRIES: u32 = 5;
+/// Foes of a kind can hold different things. The items of so many of each are read on a map: all items of the game have to be
+/// looked at each time.
+const OF_A_KIND: u32 = 6;
 /// Others this close to the player are written at each look.
 const CLOSE: f32 = range::WIDE_PLAYER_AGGRO;
 
@@ -60,6 +63,8 @@ pub struct Recorder<W: Write> {
     worn: bool,
     /// How often the items of each hero were looked for.
     hero_tries: BTreeMap<usize, u32>,
+    /// Of how many foes of each kind the items were read.
+    foes_read: BTreeMap<ModelId, u32>,
     /// Where the ground of each map is written, if that is wanted.
     ground_folder: Option<PathBuf>,
     /// How often the ground of this map was read, and since when the player is seen here.
@@ -85,6 +90,8 @@ struct Fights {
 
 /// An agent as it was written last.
 struct Known {
+    /// Its kind, if it is a foe whose items were not read yet.
+    unread_foe: Option<ModelId>,
     place: Place,
     written: Duration,
     is_dead: bool,
@@ -119,6 +126,7 @@ impl<W: Write> Recorder<W> {
             morale: BTreeMap::new(),
             worn: false,
             hero_tries: BTreeMap::new(),
+            foes_read: BTreeMap::new(),
             ground_folder: None,
             ground_tries: 0,
             closed_planes: Vec::new(),
@@ -182,6 +190,7 @@ impl<W: Write> Recorder<W> {
             if is_seldom {
                 self.look_at_vanquish(game, now)?;
                 self.look_at_worn(game, now)?;
+                self.look_at_foe(game, now)?;
             }
         }
         if is_seldom {
@@ -270,6 +279,7 @@ impl<W: Write> Recorder<W> {
         self.morale.clear();
         self.worn = false;
         self.hero_tries.clear();
+        self.foes_read.clear();
         self.ground_tries = 0;
         self.closed_planes.clear();
         self.climb = None;
@@ -374,6 +384,7 @@ impl<W: Write> Recorder<W> {
                 places.push(place);
             }
             let known = self.known.entry(agent.id).or_insert(Known {
+                unread_foe: (side == Side::Foe).then_some(agent.model),
                 place,
                 written: now,
                 is_dead: false,
@@ -730,6 +741,39 @@ impl<W: Write> Recorder<W> {
         *tries = TRIES;
         let what = What::HeroWorn {
             member,
+            weapon: found.weapon.map(|id| id.0),
+            offhand: found.offhand.map(|id| id.0),
+            items: found.items.iter().map(worn).collect(),
+        };
+        self.write(now, what)
+    }
+
+    /// One foe at a time, because all items have to be looked at, and only in a fight, when everybody is close and has the weapon
+    /// in hand.
+    fn look_at_foe(&mut self, game: &dyn Game, now: Duration) -> Result<()> {
+        let foes_read = &self.foes_read;
+        let next = self.known.iter_mut().find_map(|(id, known)| {
+            let kind = known
+                .unread_foe
+                .filter(|_| known.place.f && !known.is_dead)?;
+            let count = foes_read.get(&kind).copied().unwrap_or_default();
+            (count < OF_A_KIND).then_some((*id, kind, known))
+        });
+        let Some((id, kind, known)) = next else {
+            return Ok(());
+        };
+        known.unread_foe = None;
+        let Some(found) = read(game.held_items(id))? else {
+            return Ok(());
+        };
+        let count = self.foes_read.entry(kind).or_default();
+        *count += 1;
+        let is_empty = found.weapon.is_none() && found.offhand.is_none() && found.items.is_empty();
+        if is_empty && *count > 1 {
+            return Ok(());
+        }
+        let what = What::FoeHolds {
+            agent: id.0,
             weapon: found.weapon.map(|id| id.0),
             offhand: found.offhand.map(|id| id.0),
             items: found.items.iter().map(worn).collect(),

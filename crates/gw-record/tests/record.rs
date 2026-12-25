@@ -571,6 +571,37 @@ fn what_heroes_wear_is_written_once_on_a_map() {
     assert_eq!(worn, [(1, Some(5), vec![300, 400]), (2, None, vec![])]);
 }
 
+/// Seven guards, of whom six are read, and two wolves, of whom only the first shows that the game knows nothing.
+#[test]
+fn what_some_foes_of_each_kind_hold_is_written() {
+    let item = |id, model| Item::new(ItemId(id), ModelId(model));
+    let mut map = field();
+    for number in 0..7 {
+        let holds = vec![item(10 + number, 300), item(20 + number, 400)];
+        let guard = Foe::at(700.0 + 10.0 * number as f32, 0.0).model(ModelId(50));
+        map = map.foe(guard.holds(holds));
+    }
+    for x in [800.0, 810.0] {
+        map = map.foe(Foe::at(x, 0.0).model(ModelId(60)));
+    }
+    let sim = Scenario::new(map).player(Character::new()).start();
+    let (mut recorder, paper) = start(&sim);
+    watch(&mut recorder, &sim, ms(15_000));
+    let held = paper.find(|what| match what {
+        What::FoeHolds {
+            weapon,
+            offhand,
+            items,
+            ..
+        } => Some((weapon.is_some(), offhand.is_some(), items.len())),
+        _ => None,
+    });
+    let of = |wanted| held.iter().filter(|it| **it == wanted).count();
+    assert_eq!(of((true, true, 2)), 6, "{held:?}");
+    assert_eq!(of((false, false, 0)), 1, "{held:?}");
+    assert_eq!(held.len(), 7);
+}
+
 const FIRST: DialogId = DialogId(0x84);
 const SECOND: DialogId = DialogId(0x85);
 

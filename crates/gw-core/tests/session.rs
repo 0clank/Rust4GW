@@ -175,6 +175,9 @@ impl Game for Clockwork {
     fn hero_items(&self, _: HeroIndex) -> Result<HeroItems> {
         unused()
     }
+    fn held_items(&self, _: AgentId) -> Result<HeroItems> {
+        unused()
+    }
     fn gold(&self) -> Result<Gold> {
         unused()
     }

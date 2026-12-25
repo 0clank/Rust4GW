@@ -12,10 +12,10 @@ use gw_sim::fight::{DamageKind, Fighter};
 
 use super::gear::attribute_of;
 
-/// So much more damage do weapons of fighters among the foes in hard mode, from https://guildwars.fandom.com/wiki/Hard_mode, which
-/// tested axes, daggers and hammers. With it the attacks of six of seven kinds of warriors and rangers come closer to those in
-/// recordings. Wands and staves stay as they are: those of elementalists and monks fit without it, those of ritualists and
-/// mesmers are still too weak.
+/// So much more damage do the weapons of foes in hard mode: https://wiki.guildwars.com/wiki/User:Praise/Hostile_NPC_Damage and
+/// https://guildwars.fandom.com/wiki/Hard_mode. In the recordings, wands and staves of 12 kinds of foes did it to spirits too: most
+/// hits were what 16 to 27 do against 100 armor. What creatures do without a weapon does not have it, unless they fight like
+/// warriors do.
 const HARDER_IN_HARD_MODE: u32 = 5;
 /// Rank of a foe in hard mode with its weapon, if nobody knows it. Of 10,050 recorded attacks so many were critical that warriors,
 /// rangers and other fighters have 13 to 15 by the formula of the game. The wiki has 19 or 20 for other attributes.
@@ -47,6 +47,8 @@ pub struct Weapon {
     pub reach: f32,
     /// Nothing for wands and staves.
     pub attribute: Option<String>,
+    /// Not claws, teeth and the like.
+    is_held: bool,
     /// Way per second of what it shoots.
     shot_speed: Option<f32>,
     pierces: u32,
@@ -65,6 +67,7 @@ impl Weapon {
             time: numbers.attack_time,
             reach: reach_of(name),
             attribute: numbers.attribute.clone(),
+            is_held: true,
             shot_speed: shot_speed(name),
             pierces: numbers.armor_penetration,
             more_targets: numbers.more_targets as usize,
@@ -73,7 +76,7 @@ impl Weapon {
     }
 
     pub fn in_hard_mode(mut self) -> Self {
-        if self.attribute.is_some() {
+        if self.attribute.is_some() || self.is_held {
             self.damage.0 += HARDER_IN_HARD_MODE;
             self.damage.1 += HARDER_IN_HARD_MODE;
         }
@@ -225,7 +228,7 @@ fn one_of(counts: &BTreeMap<String, u32>, number: usize) -> Option<f32> {
 }
 
 /// As recordings show it, or else what its profession mostly holds. `attribute` is the one that most of its skills have. Foes of the
-/// same kind have different bows: `number` decides between them.
+/// same kind hold different weapons and bows, such as Sickened Guards with an axe or a sword: `number` decides between them.
 pub fn of_foe(
     stats: &[&Numbers],
     own: Option<&Numbers>,
@@ -240,7 +243,7 @@ pub fn of_foe(
     };
     let time = own.and_then(|it| usual(&it.attack_time));
     let has_bow = own
-        .and_then(|it| usual(&it.weapon))
+        .and_then(|it| one_of(&it.weapon, number / 10))
         .is_some_and(|it| it as u32 & 0xff == 1);
     let varied = own
         .filter(|_| has_bow)
@@ -248,7 +251,7 @@ pub fn of_foe(
     let time = varied.or(time).filter(|time| *time > 0.5);
     // The game adds other bits for what is in the other hand
     let kind = own
-        .and_then(|it| usual(&it.weapon))
+        .and_then(|it| one_of(&it.weapon, number / 10))
         .map(|it| it as u32 & 0xff);
     let name = match kind {
         Some(1) => bow(time, number),
@@ -278,6 +281,7 @@ pub fn of_foe(
     }
     // Without anything in its hands it is 0, and that is often not recorded
     if kind.unwrap_or(0) == 0 {
+        weapon.is_held = false;
         let ended = |how| stats.iter().filter_map(move |it| it.attacks.get(how));
         let (hits, criticals) = (ended("hit").sum::<u32>(), ended("critical").sum::<u32>());
         if hits + criticals >= ENOUGH_HITS {
@@ -385,13 +389,15 @@ mod tests {
 
     /// Swords do 15 to 22 and wands 11 to 22: https://wiki.guildwars.com/wiki/Weapon
     #[test]
-    fn only_weapons_of_fighters_do_more_damage_in_hard_mode() {
-        let damage = |of| {
-            let weapon = of_foe(&[], None, Some(of), None, 0, &weapons()).unwrap();
-            weapon.in_hard_mode().damage
-        };
-        assert_eq!(damage(Profession::Warrior), (20, 27));
-        assert_eq!(damage(Profession::Elementalist), (11, 22));
+    fn weapons_do_more_damage_in_hard_mode_but_not_what_creatures_shoot_without_one() {
+        let damage = |weapon: Weapon| weapon.in_hard_mode().damage;
+        assert_eq!(
+            damage(foe(&seen("7", "1.33", (0, 0)), Profession::Warrior)),
+            (20, 27)
+        );
+        let caster = |kind| foe(&seen(kind, "1.75", (60, 1)), Profession::Elementalist);
+        assert_eq!(damage(caster("13")), (16, 27));
+        assert_eq!(damage(caster("0")), (11, 22));
     }
 
     #[test]
@@ -416,6 +422,26 @@ mod tests {
             count,
             [("flatbow", 150), ("shortbow", 350), ("hornbow", 1_500)].into()
         );
+    }
+
+    /// 44 with a sword and 36 with an axe.
+    #[test]
+    fn foes_of_a_kind_hold_different_weapons_as_often_as_recorded() {
+        let mut guards = seen("7", "1.33", (0, 0));
+        guards.weapon = [("7".to_owned(), 44), ("2".to_owned(), 36)].into();
+        let warrior = Some(Profession::Warrior);
+        let is_sword = |number: &usize| {
+            let weapon = of_foe(
+                &[&guards],
+                Some(&guards),
+                warrior,
+                None,
+                *number,
+                &weapons(),
+            );
+            weapon.unwrap().name == "sword"
+        };
+        assert_eq!((0..8_000).filter(is_sword).count(), 4_400);
     }
 
     /// Red Yetis, with 14 critical hits of 35, and Afflicted Necromancers, who shoot like wands.

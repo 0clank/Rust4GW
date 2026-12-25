@@ -158,6 +158,9 @@ pub trait Game: Send {
     /// What an own hero wears and holds. The original never reads this, so it can be less than all.
     fn hero_items(&self, hero: HeroIndex) -> Result<HeroItems>;
 
+    /// The same of anybody, such as a foe. Whether the game knows the items of others is not known.
+    fn held_items(&self, agent: AgentId) -> Result<HeroItems>;
+
     fn gold(&self) -> Result<Gold>;
 
     /// What the merchant offers whose window is open, in its order. Empty without one.

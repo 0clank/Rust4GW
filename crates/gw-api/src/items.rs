@@ -283,11 +283,16 @@ impl<M: Memory> GameClient<M> {
         read().map_err(unreadable("the items that are worn"))
     }
 
-    /// The items in the hands of the hero, those that say they are its own, and what lies in one bag with them, like the armor of
-    /// the player lies with the weapon in use. Which of these the game really has was not known when this was written.
     pub(crate) fn read_hero_items(&self, hero: HeroIndex) -> Result<HeroItems> {
         self.check_loaded()?;
-        let owner = self.read_hero_agent(hero)?;
+        self.read_held_items(self.read_hero_agent(hero)?)
+    }
+
+    /// The items in the hands of somebody, those that say they are its own, and what lies in one bag with them, like the armor of
+    /// the player lies with the weapon in use. In a real run, heroes had all they wear. Whether foes have any was not known when
+    /// this was written.
+    pub(crate) fn read_held_items(&self, owner: AgentId) -> Result<HeroItems> {
+        self.check_loaded()?;
         let player = self.read_player_id()?;
         let read = || -> MemoryResult<_> {
             // GWA2_Assembly.au3: $AGENT_STRUCT_TEMPLATE
@@ -339,7 +344,7 @@ impl<M: Memory> GameClient<M> {
                 items,
             })
         };
-        read().map_err(unreadable(format!("the items of hero {}", hero.number())))
+        read().map_err(unreadable(format!("the items of agent {}", owner.0)))
     }
 
     /// The items a trader has are in no bag and not on the ground.

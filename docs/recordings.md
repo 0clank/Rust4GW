@@ -28,6 +28,7 @@ A file has one JSON object for each line. `t` is the time in milliseconds since 
 | `ground` | Only in older recordings: the walkable ground of the map. Now it has a file of its own, see below |
 | `worn` | Once on each map: what the player wears, with the bytes for damage and armor, and `customised` for what is customised (since 2026-12-25) |
 | `hero_worn` | Once for each own hero on each map: the items it wears and holds, like `worn`, and the numbers of those in its hands. In a real run it had all five pieces of armor |
+| `foe_holds` | Since 2026-12-25: what a foe holds and wears, like `hero_worn`, for up to six of each kind on a map. Whether the game knows these items is not known yet. The first of a kind is written even if it is empty |
 | `hit` | The server says that `agent` lost or got health and who did it (`by`): `name` such as `damage`, `critical` or `armor_ignoring`, `part` of the most health (below 0 is damage), the same in `points` if the most health is known. It came `ago` ms before `t`. In a real run the hits on the player added up exactly to the lost health |
 | `told` | Another message of the server about a fight: `agent`, `target` if there is one, `name` such as `attack_started`, `attack_failed` (blocked or missed), `interrupted`, `knocked_down` or `effect_added`, and its `value`. Without `name` it is not known what `id` means |
 | `projectile` | An arrow, a spear, or what a skill or a wand throws has left `agent` for `x`, `y`. `attack` says whether it comes from an attack with the weapon. The second number of `kind` is the time of the flight in seconds, as the bits of an f32, and the third one seems to go with the skill or weapon |
@@ -105,6 +106,7 @@ only write to `logs`, and somebody adds a recording by hand, see below. The tabl
 | `foe_rank` | By hand: ranks of foes that the wiki does not have, worked out from how long their effects lasted, and why. A guess |
 | `foe_weapon` | By hand: how much stronger or weaker the weapon of a foe is than usual for its level and profession, in percent, worked out from the points of its hits, and why |
 | `foe_reach` | By hand: from how far foes attack that do so from less far than what they hold should reach, worked out from their attacks, and why |
+| `weapon_drop`, `weapon_drop_rarity` | From players: the best and the worst damage, armor, energy and faster recharge that weapons, shields, focus items and staves drop with, for each requirement, and which requirements each rarity still drops with. The page is named in the table |
 | `npc_prey` | By hand: people of a map who do not fight, and whom foes attacked in a recording |
 | `ground_effect`, `ground_effect_does` | From the wiki: what the ground does to those on it, such as ice, water or gas. `note` tells where recordings show something else |
 | `ground_effect_place` | Where it is on a map: a circle, or all terrain between two heights that can be reached from a point, such as a lake. The view `ground_effect_missing` lists the areas where the wiki knows of it, but nobody knows the place |
