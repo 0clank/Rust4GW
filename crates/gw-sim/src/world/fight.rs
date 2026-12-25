@@ -144,9 +144,13 @@ pub(super) struct By {
     pub holder: Option<usize>,
 }
 
-/// Of any level and against everything. Worked out from eight spells of foes in recordings of four maps, each of which did the same
+/// Of any level, against all but physical damage. Worked out from eight spells of foes in recordings of four maps, each of which did the same
 /// damage to each spirit of level 14 and 15.
 const ARMOR_OF_SPIRITS: i32 = 100;
+/// Against physical damage it goes by the level: for each level, and once more. Each of 15 recorded warriors did the same critical hits
+/// to all spirits of a level, 11% more to those of level 14 than of 15, and as much more again to one of level 13. How strong the
+/// hits of four kinds of foes are fits 91 to 104 at level 15. Higher levels were not recorded, so 100 is the most.
+const PHYSICAL_ARMOR_OF_SPIRITS: (i32, i32) = (6, 8);
 /// Foes and heroes begin nothing for so long after a skill of theirs was interrupted. In recordings of seven maps 850 foes began the
 /// next skill after 0.5 s at the earliest, and half of them within 1.5 s.
 const AFTER_INTERRUPT: Duration = ms(600);
@@ -3650,8 +3654,11 @@ impl World {
                 until: self.now + spirit.lasts,
                 wore_out: false,
             };
+            let (each, more_armor) = PHYSICAL_ARMOR_OF_SPIRITS;
+            let physical = (each * spirit.level as i32 + more_armor).min(ARMOR_OF_SPIRITS);
             let mut fighter = Fighter::new(spirit.level)
                 .armor(ARMOR_OF_SPIRITS)
+                .armor_against(DamageKind::Physical, physical)
                 .attacks_faster(faster);
             fighter.attack_time = SPIRIT_ATTACK_TIME;
             let health = spirit.health(more);
