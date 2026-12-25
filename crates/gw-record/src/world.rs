@@ -785,6 +785,25 @@ pub fn report(home: &Path) -> Answer<String> {
 }
 
 impl Numbers {
+    /// The most health without what skills add. Each foe counts once with each value it had, so almost every Mountain Yeti did with
+    /// 680 and also with the 1008 of Endure Pain, and one that is weakened or blessed seldom has the same value as another.
+    pub fn own_health(&self) -> Option<u32> {
+        let most = self.max_health.values().max()?;
+        let usual = self.max_health.iter();
+        let usual = usual.filter(|(_, count)| **count * 2 > *most);
+        usual.filter_map(|(value, _)| value.parse().ok()).min()
+    }
+
+    /// Way per second when it runs. Many walk on with the speed of their patrol after a fight began: Kappas mostly had 80, but ran
+    /// with 270.
+    pub fn running_speed(&self) -> Option<f32> {
+        let speeds = self.speed.iter().filter_map(|(speed, count)| {
+            let speed: u32 = speed.parse().ok()?;
+            (speed > WALKING).then_some((*count, speed))
+        });
+        speeds.max().map(|(_, speed)| speed as f32)
+    }
+
     /// `usual` is the health that the level should give.
     fn line(&self, kind: &Kind, usual_health: Option<u32>) -> String {
         let name = kind.name.clone().unwrap_or("model".into());
@@ -794,21 +813,20 @@ impl Numbers {
         );
         let mut missing = Vec::new();
         let from_level = usual_health.map_or(String::new(), |it| format!(" (by its level {it})"));
-        let mut show = |what: &str, counts: &Counts| match usual(counts) {
-            Some(value) if what == "health" => {
-                line += &format!(", health {value}{from_level}");
-            }
+        let health = self.own_health().map(|it| format!("{it}{from_level}"));
+        let speed = self.running_speed().map(|it| it.to_string());
+        let mut show = |what: &str, value: Option<&str>| match value {
             Some(value) => line += &format!(", {what} {value}"),
             None => missing.push(what.to_owned()),
         };
-        show("health", &self.max_health);
-        show("attack time", &self.attack_time);
-        show("speed in a fight", &self.speed);
+        show("health", health.as_deref());
+        show("attack time", usual(&self.attack_time));
+        show("speed in a fight", speed.as_deref());
         // Many foes never walk around, so nothing is missing without it
         if !self.patrol_speed.is_empty() {
-            show("speed on patrol", &self.patrol_speed);
+            show("speed on patrol", usual(&self.patrol_speed));
         }
-        show("notices at", &self.noticed_at);
+        show("notices at", usual(&self.noticed_at));
         if self.skills.is_empty() {
             missing.push("skills".into());
         } else {

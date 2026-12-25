@@ -8,7 +8,9 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use gw_core::*;
-use gw_record::world::{self, Added, Group, Kind, KnownKind, MapSeen, NpcsOfMap, Question};
+use gw_record::world::{
+    self, Added, Counts, Group, Kind, KnownKind, MapSeen, NpcsOfMap, Numbers, Question,
+};
 use gw_record::{EVERY, Recorder};
 use gw_sim::*;
 
@@ -2260,4 +2262,49 @@ fn facts_tell_that_a_map_was_only_partly_seen() {
         "{}",
         tells()
     );
+}
+
+fn counts(of: &[(&str, u32)]) -> Counts {
+    let pairs = of.iter().map(|(value, count)| (value.to_string(), *count));
+    pairs.collect()
+}
+
+/// Recorded on Jaya Bluffs, in Rhea's Crater and in Sunjiang District. A foe of level 25 has 680 and one of level 26 has 720 in hard
+/// mode, and Endure Pain adds 328 at rank 17 and 356 at rank 19: https://wiki.guildwars.com/wiki/Endure_Pain
+#[test]
+fn the_health_of_a_foe_is_the_one_without_its_skills() {
+    let health = |of: &[(&str, u32)]| {
+        let numbers = Numbers {
+            max_health: counts(of),
+            ..Default::default()
+        };
+        numbers.own_health()
+    };
+    let yeti = [("1008", 43), ("680", 42)];
+    assert_eq!(health(&yeti), Some(680));
+    let warrior = [("1076", 4), ("720", 3)];
+    assert_eq!(health(&warrior), Some(720));
+    // Single ones had more or less when they were seen
+    let mesmer = [("700", 1), ("720", 11), ("744", 1)];
+    assert_eq!(health(&mesmer), Some(720));
+    let mender = [("540", 1), ("560", 2)];
+    assert_eq!(health(&mender), Some(560));
+    assert_eq!(health(&[]), None);
+}
+
+/// Recorded in Panjiang Peninsula and in Minister Cho's Estate.
+#[test]
+fn the_speed_of_a_foe_is_the_one_when_it_runs() {
+    let speed = |of: &[(&str, u32)]| {
+        let numbers = Numbers {
+            speed: counts(of),
+            ..Default::default()
+        };
+        numbers.running_speed()
+    };
+    let kappa = [("80", 686), ("270", 129), ("260", 7), ("200", 2)];
+    assert_eq!(speed(&kappa), Some(270.0));
+    let lynx = [("200", 172), ("480", 126), ("240", 8), ("360", 3)];
+    assert_eq!(speed(&lynx), Some(480.0));
+    assert_eq!(speed(&[("130", 20)]), None);
 }
