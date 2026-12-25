@@ -141,6 +141,47 @@ pub enum QuestStep {
     TakeReward,
 }
 
+impl QuestStep {
+    pub const ALL: [Self; 6] = [
+        Self::Take,
+        Self::Ask,
+        Self::GoOn,
+        Self::AskAgain,
+        Self::AskForReward,
+        Self::TakeReward,
+    ];
+
+    /// In bot files.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Take => "take",
+            Self::Ask => "ask",
+            Self::GoOn => "go_on",
+            Self::AskAgain => "ask_again",
+            Self::AskForReward => "ask_for_reward",
+            Self::TakeReward => "reward",
+        }
+    }
+
+    /// The last two digits of the answer.
+    fn digits(self) -> u32 {
+        match self {
+            Self::Take => 1,
+            Self::Ask => 3,
+            Self::GoOn => 4,
+            Self::AskAgain => 5,
+            Self::AskForReward => 6,
+            Self::TakeReward => 7,
+        }
+    }
+
+    /// The answer that does this with a quest. The other way around: [`quest_of`].
+    // GWA2.au3: AcceptQuest, QuestReward
+    pub fn answer(self, quest: QuestId) -> DialogId {
+        DialogId(0x80_0000 | quest.0 << 8 | self.digits())
+    }
+}
+
 /// The quest that an answer is about: these are `0x8QQQKK`, with the quest and what happens to it. `None` for all others.
 // CampaignStory.au3: CampaignStoryQuestKind, CampaignStoryQuestID
 pub fn quest_of(dialog: DialogId) -> Option<(QuestId, QuestStep)> {
@@ -148,25 +189,9 @@ pub fn quest_of(dialog: DialogId) -> Option<(QuestId, QuestStep)> {
     if !(0x81_0000..=0xFF_FFFF).contains(&dialog.0) {
         return None;
     }
-    let step = match dialog.0 & 0xFF {
-        1 => QuestStep::Take,
-        3 => QuestStep::Ask,
-        4 => QuestStep::GoOn,
-        5 => QuestStep::AskAgain,
-        6 => QuestStep::AskForReward,
-        7 => QuestStep::TakeReward,
-        _ => return None,
-    };
+    let mut steps = QuestStep::ALL.into_iter();
+    let step = steps.find(|step| step.digits() == dialog.0 & 0xFF)?;
     Some((QuestId((dialog.0 >> 8) & 0x7FFF), step))
-}
-
-/// The last two digits of the answers that take a quest and its reward. See [`quest_of`].
-const TAKE: u32 = 0x01;
-const TAKE_REWARD: u32 = 0x07;
-
-// GWA2.au3: AcceptQuest, QuestReward
-fn answer(quest: QuestId, what: u32) -> Command {
-    Command::Dialog(DialogId(0x80_0000 | quest.0 << 8 | what))
 }
 
 /// The quest as it is in the log, `None` if it is not there. For some moments after a map has loaded, the log can be empty.
@@ -212,7 +237,7 @@ pub fn take_quest(session: &Session, quest: QuestId) -> Result<()> {
     if find_quest(session, quest)?.is_some() {
         return Ok(());
     }
-    let command = answer(quest, TAKE);
+    let command = Command::Dialog(QuestStep::Take.answer(quest));
     send_until(session, "taking a quest", &command, || {
         is_in_log(session, quest)
     })
@@ -226,7 +251,7 @@ pub fn take_reward(session: &Session, quest: QuestId) -> Result<()> {
         let why = "there is no reward for this quest yet, or the quest is not in the log";
         return Err(Error::Failed(why.to_owned()));
     }
-    let command = answer(quest, TAKE_REWARD);
+    let command = Command::Dialog(QuestStep::TakeReward.answer(quest));
     send_until(session, "taking the reward of a quest", &command, || {
         Ok(!is_in_log(session, quest)?)
     })

@@ -5,8 +5,7 @@ use std::time::{Duration, SystemTime};
 
 use gw_core::{HeroIndex, MapId, ModelId, Position, Profession, QuestId, SkillSlot};
 use gw_data::item_kinds::BASIC_MATERIALS;
-use gw_data::quests::QUESTS;
-use gw_data::{ITEMS, maps};
+use gw_data::{ITEMS, maps, quests};
 use serde_json::{Map, Value};
 
 use crate::mistake::{entry, field};
@@ -261,7 +260,7 @@ impl<'a> Reader<'a> {
         let Value::String(name) = &node.value else {
             return self.whole(node, 1, u32::MAX).map(QuestId);
         };
-        let quest = QUESTS.id(&format!("QUEST_{name}"));
+        let quest = quests::by_name(name);
         if quest.is_none() {
             self.report(&node.place, format!("there is no quest {name:?}"));
         }

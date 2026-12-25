@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use gw_api::consumables::Consumables;
 use gw_api::travel::Districts;
-use gw_core::{DialogId, Error, Instance, MapId, MapState, ModelId, Result, Session};
+use gw_core::{Answer, Error, Instance, MapId, MapState, ModelId, Result, Session};
 use gw_engine::cinematics::wait_loaded;
 use gw_engine::tactics::RuleBook;
 use gw_engine::{Ended, Journey, Looter, Sweep, Walker};
@@ -62,7 +62,7 @@ pub(crate) struct TalkKey {
     pub map: MapId,
     pub model: Option<ModelId>,
     pub at: Option<(u32, u32)>,
-    pub dialogs: Vec<DialogId>,
+    pub dialogs: Vec<Answer>,
 }
 
 impl<'a> Stage<'a> {

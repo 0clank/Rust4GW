@@ -242,10 +242,12 @@ fn offers_are_only_known_after_asking_for_them() {
         "print(gw.npc.offers())",
         "gw.npc.answer([0x85])",
         "print(gw.npc.offers())",
+        "gw.npc.talk((300, 0), dialogs=['go'])",
+        "print(gw.npc.offers())",
     ];
     let run = play_on(&folder.bot(&lines), &field().start());
     assert_eq!(run.result, Ok(()));
     let infos = run.messages(Level::Info);
     let offers: Vec<_> = infos.iter().filter(|text| text.starts_with('[')).collect();
-    assert_eq!(offers, [&"[]", &"[(133, 'Go')]", &"[]"]);
+    assert_eq!(offers, [&"[]", &"[(133, 'Go')]", &"[]", &"[]"]);
 }

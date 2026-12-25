@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use gw_core::{DialogId, HeroId, MapId, ModelId, Position, Profession, SkillSlot};
+use gw_core::{Answer, DialogId, HeroId, MapId, ModelId, Position, Profession, SkillSlot};
 
 use crate::format::*;
 use crate::{File, Mistake, read_file, read_text};
@@ -209,18 +209,49 @@ fn a_step_has_the_defaults_of_the_original() {
 }
 
 #[test]
-fn dialogs_are_hexadecimal() {
-    let talk = r#"{"do": "talk", "model": 5, "dialogs": ["0x831801", 132], "expect": "cinematic"}"#;
+fn answers_are_texts_steps_of_quests_or_numbers() {
+    let talk = r#"{"do": "talk", "model": 5, "dialogs": ["0x831801", 132, "I will help."], "expect": "cinematic"}"#;
     let expected = ActionKind::Talk {
         at: None,
         model: Some(ModelId(5)),
-        dialogs: vec![DialogId(0x831801), DialogId(0x84)],
+        dialogs: vec![
+            DialogId(0x831801).into(),
+            DialogId(0x84).into(),
+            Answer::Text("I will help.".into()),
+        ],
         expect: Some(Expect::Cinematic),
         skip_if_done: false,
     };
     assert_eq!(read_action(&step_with_action(talk)).kind, expected);
-    let talk = r#"{"do": "talk", "model": 5, "dialogs": ["84"]}"#;
-    assert_mistake(&step_with_action(talk), "actions[0].dialogs[0]", "\"84\"");
+
+    // GWA2_ID_Quests.au3: 457. The kinds are from CampaignStory.au3: CampaignStoryQuestKind
+    for (written, id) in [
+        (r#"{"take": "MISSING_DAUGHTER"}"#, 0x81_C901),
+        (r#"{"take": "missing daughter"}"#, 0x81_C901),
+        (r#"{"ask": 457}"#, 0x81_C903),
+        (r#"{"go_on": 457}"#, 0x81_C904),
+        (r#"{"ask_again": 457}"#, 0x81_C905),
+        (r#"{"ask_for_reward": 457}"#, 0x81_C906),
+        (r#"{"reward": 457}"#, 0x81_C907),
+    ] {
+        let talk = format!(r#"{{"do": "talk", "model": 5, "dialogs": [{written}]}}"#);
+        let ActionKind::Talk { dialogs, .. } = read_action(&step_with_action(&talk)).kind else {
+            panic!("{written}");
+        };
+        assert_eq!(dialogs, [DialogId(id).into()], "{written}");
+    }
+    for (wrong, place, reason) in [
+        (r#""84""#, "", "\"84\""),
+        (r#"{"take": "NO_SUCH"}"#, ".take", "no quest"),
+        // Two quests have this name
+        (r#"{"take": "Into the Breach"}"#, ".take", "no quest"),
+        (r#"{"give": 457}"#, ".give", "not a known field"),
+        (r#"{"take": 457, "reward": 457}"#, "", "exactly one"),
+    ] {
+        let talk = format!(r#"{{"do": "talk", "model": 5, "dialogs": [{wrong}]}}"#);
+        let place = format!("actions[0].dialogs[0]{place}");
+        assert_mistake(&step_with_action(&talk), &place, reason);
+    }
 }
 
 #[test]

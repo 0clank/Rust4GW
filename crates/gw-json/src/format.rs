@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use gw_core::{
-    DialogId, HeroIndex, MapId, ModelId, Position, Profession, QuestId, SkillId, SkillSlot, range,
+    Answer, HeroIndex, MapId, ModelId, Position, Profession, QuestId, SkillId, SkillSlot, range,
 };
 use gw_data::{Hero, TitleId};
 
@@ -273,7 +273,7 @@ pub enum ActionKind {
     Talk {
         at: Option<Position>,
         model: Option<ModelId>,
-        dialogs: Vec<DialogId>,
+        dialogs: Vec<Answer>,
         expect: Option<Expect>,
         /// Left out if the quest log shows that the quest is taken, or that there is no reward for it.
         skip_if_done: bool,

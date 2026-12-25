@@ -434,7 +434,7 @@ fn a_mission_is_entered_by_talking_even_if_an_answer_is_lost() {
     let sim = mission(World::begin_mission);
     sim.world(|world| world.lose_next_of(1, |command| matches!(command, Command::Dialog(_))));
     let session = session(&sim);
-    let enter = || enter_mission(&session, at(1_000.0, 0.0), &[DialogId(0x84)]);
+    let enter = || enter_mission(&session, at(1_000.0, 0.0), &[DialogId(0x84).into()]);
     enter().unwrap();
     assert_eq!(session.map().unwrap().instance, Instance::Explorable);
     assert_eq!(session.player().unwrap().position, at(5_000.0, 0.0));
@@ -447,7 +447,7 @@ fn a_mission_is_entered_by_talking_even_if_an_answer_is_lost() {
 #[test]
 fn a_mission_that_does_not_begin_is_an_error() {
     let sim = mission(|_| {});
-    let result = enter_mission(&session(&sim), at(1_000.0, 0.0), &[DialogId(0x84)]);
+    let result = enter_mission(&session(&sim), at(1_000.0, 0.0), &[DialogId(0x84).into()]);
     assert_eq!(
         result,
         Err(Error::Failed("the mission did not begin".into()))

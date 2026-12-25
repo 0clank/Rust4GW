@@ -101,9 +101,9 @@ fn donate(session: &Session, faction: Faction) -> Result<()> {
 fn buy(session: &Session, faction: Faction, price: u32, answer_for_none: u32) -> Result<()> {
     session.info("Buying something for the faction points");
     let (before, _) = points(session, faction)?;
-    answer(session, &[OFFERS])?;
+    answer(session, &[OFFERS.into()])?;
     let choice = DialogId(answer_for_none + 0x100 * (before / price));
-    answer(session, &[choice])?;
+    answer(session, &[choice.into()])?;
     let limit = Duration::from_secs(5);
     let look = || Ok(points(session, faction)?.0 < before);
     match session.wait_until("buying", limit, Duration::from_millis(100), look) {

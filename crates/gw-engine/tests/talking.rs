@@ -28,13 +28,18 @@ fn npc() -> Npc {
     Npc::at(PLACE.x, PLACE.y)
 }
 
-fn talk(dialogs: &[DialogId], expect: Option<Expect>) -> Talk<'_> {
+fn talk(dialogs: &[DialogId], expect: Option<Expect>) -> Talk<'static> {
+    let answers: Vec<_> = dialogs.iter().copied().map(Answer::from).collect();
+    talk_with(answers.leak(), expect)
+}
+
+fn talk_with(answers: &[Answer], expect: Option<Expect>) -> Talk<'_> {
     Talk {
         npc: NpcFilter {
             at: Some(PLACE),
             model: None,
         },
-        dialogs,
+        answers,
         expect,
         find_limit: ms(20_000),
     }
@@ -204,4 +209,27 @@ fn an_npc_without_quests_ends_the_search() {
     let talked = walker.look_for_quest(&session, &talk(&wrong, None));
     assert_eq!(talked, Ok(Talked::InVain));
     assert_eq!(count(&sim, |c| matches!(c, Command::Dialog(_))), 0);
+}
+
+#[test]
+fn answers_given_by_their_text_may_be_done_already_except_the_last() {
+    let ask = DialogId(0x83_3E03);
+    let (question, help) = ("What is wrong?", "I will help you.");
+    let new = npc()
+        .answer(ask, move |world| world.say("Foes!", &[(TAKE, help)]))
+        .text(ask, question);
+    let was_asked = npc();
+    for (npc, asked) in [(new, 1), (was_asked, 0)] {
+        let npc = npc.answer(TAKE, |world| world.take_quest(QUEST));
+        let sim = scenario(with_npc(npc.text(TAKE, help))).start();
+        let (session, mut walker) = started(&Play::new(), &sim, false);
+        let texts = [question, help].map(|text| Answer::Text(text.into()));
+        let talked = walker.talk(&session, &talk_with(&texts, None));
+        assert_eq!(talked, Ok(Talked::Done));
+        assert_eq!((dialogs(&sim, ask), dialogs(&sim, TAKE)), (asked, 1));
+
+        let missing = [question, "No"].map(|text| Answer::Text(text.into()));
+        let talked = walker.talk(&session, &talk_with(&missing, None));
+        assert_eq!(talked, Ok(Talked::InVain));
+    }
 }

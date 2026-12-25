@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use gw_core::{
-    Agent, AgentId, AgentKind, Allegiance, Command, DialogId, DialogWindow, Error, ModelId,
+    Agent, AgentId, AgentKind, Allegiance, Answer, Command, DialogId, DialogWindow, Error, ModelId,
     Position, Result, Session, TitleId, range,
 };
 
@@ -195,16 +195,111 @@ pub fn wait_for_dialog(session: &Session, limit: Duration) -> Result<Option<Dial
     Ok(Some(window).filter(|window| window.npc.is_some()))
 }
 
+/// Whether one of these has to be looked up in the dialog window.
+pub fn has_text(answers: &[Answer]) -> bool {
+    answers
+        .iter()
+        .any(|answer| matches!(answer, Answer::Text(_)))
+}
+
+/// Number of messages of the dialog window. `None` if nobody watches it.
+fn messages(session: &Session) -> Result<Option<u32>> {
+    let window = read_patiently(session, || session.dialog())?;
+    Ok(window.map(|window| window.messages))
+}
+
+/// Waits until the open dialog offers an answer with this text, and gives its number. `None`, with a warning that names what is
+/// offered instead, if it does not come. [`Error::Failed`] if nobody watches the dialogs.
+///
+/// `after` is the number of messages before the page was asked for: the window can still show the one before it.
+pub fn find_offer(session: &Session, text: &str, after: Option<u32>) -> Result<Option<DialogId>> {
+    const LIMIT: Duration = Duration::from_secs(4);
+    const QUIET: Duration = Duration::from_millis(300);
+    // Some texts never come
+    const QUIET_WITHOUT_TEXTS: Duration = Duration::from_secs(1);
+    let mut window = DialogWindow::default();
+    let mut since = session.now();
+    let mut found = Vec::new();
+    let look = || {
+        let now = read_patiently(session, || session.dialog())?;
+        let now = now.ok_or_else(|| {
+            let why = "the texts of answers are only known if the dialogs were watched before talking to the NPC";
+            Error::Failed(why.into())
+        })?;
+        if now.messages != window.messages {
+            since = session.now();
+        }
+        window = now;
+        if after == Some(window.messages) {
+            return Ok(false);
+        }
+        let quiet = if window.complete {
+            QUIET
+        } else {
+            QUIET_WITHOUT_TEXTS
+        };
+        if session.now() < since + quiet {
+            return Ok(false);
+        }
+        let offers = window.offers_with(text).into_iter();
+        found = offers.map(|offer| offer.id).collect();
+        found.dedup();
+        Ok(!found.is_empty())
+    };
+    match session.wait_until("the answer", LIMIT, Duration::from_millis(100), look) {
+        Ok(()) | Err(Error::Timeout { .. }) => {}
+        Err(error) => return Err(error),
+    }
+    if let [id] = found[..] {
+        return Ok(Some(id));
+    }
+    let texts = window.offers.iter().map(|offer| match &offer.text {
+        Some(text) => format!("{text:?}"),
+        None => format!("0x{:X}", offer.id.0),
+    });
+    let texts: Vec<_> = texts.collect();
+    let problem = match found.is_empty() {
+        true => "The NPC does not offer",
+        false => "The NPC offers more than one answer with",
+    };
+    let offered = match texts.is_empty() {
+        true => "nothing".into(),
+        false => texts.join(", "),
+    };
+    session.warn(format!("{problem} {text:?}. Offered: {offered}"));
+    Ok(None)
+}
+
 /// Gives these answers in the open dialog, one after the other. Whether they had an effect cannot be read. If one leads to
-/// another map, the rest is left out.
+/// another map, the rest is left out. Fails if one is given by its text and the NPC does not offer it.
 // GWA2.au3: Dialog, CampaignStory.au3: CampaignStorySendDialog
-pub fn answer(session: &Session, dialogs: &[DialogId]) -> Result<()> {
+pub fn answer(session: &Session, answers: &[Answer]) -> Result<()> {
+    answer_after(session, answers, None)
+}
+
+/// `opened` is the number of messages before the dialog was opened.
+fn answer_after(session: &Session, answers: &[Answer], opened: Option<u32>) -> Result<()> {
     let map = read_patiently(session, || session.map())?;
-    for dialog in dialogs {
+    let reads_window = has_text(answers);
+    let mut before = opened;
+    for answer in answers {
         if has_left(session, &map)? {
             break;
         }
-        session.send(Command::Dialog(*dialog))?;
+        let dialog = match answer {
+            Answer::Id(id) => *id,
+            Answer::Text(text) => match find_offer(session, text, before) {
+                Ok(Some(id)) => id,
+                // The answer before it led away, a moment later
+                _ if has_left(session, &map)? => break,
+                Ok(None) => return Err(Error::Failed(format!("the NPC does not offer {text:?}"))),
+                Err(error) => return Err(error),
+            },
+        };
+        if reads_window {
+            before = messages(session)?;
+        }
+        session.send(Command::Dialog(dialog))?;
         session.sleep_about(Duration::from_secs(1))?;
     }
     Ok(())
@@ -212,10 +307,15 @@ pub fn answer(session: &Session, dialogs: &[DialogId]) -> Result<()> {
 
 /// Finds an NPC, goes to it and gives these answers. It has to be in sight, or come into sight soon.
 // CampaignStory.au3: CampaignStoryTalk, without what depends on quests
-pub fn talk(session: &Session, filter: &NpcFilter, dialogs: &[DialogId]) -> Result<()> {
+pub fn talk(session: &Session, filter: &NpcFilter, answers: &[Answer]) -> Result<()> {
     let npc = wait_for_npc(session, filter, find_range(filter))?;
+    let mut before = None;
+    if has_text(answers) {
+        session.send(Command::WatchDialogs)?;
+        before = messages(session)?;
+    }
     go_to_npc(session, npc.id)?;
-    answer(session, dialogs)
+    answer_after(session, answers, before)
 }
 
 /// Takes the blessing of the shrine near this point, which has to be in sight or come into sight soon.
@@ -241,7 +341,11 @@ pub fn take_blessing(session: &Session, at: Position, faction: Faction) -> Resul
     } else {
         &[0x85, 0x86]
     };
-    let dialogs: Vec<_> = dialogs.iter().copied().map(DialogId).collect();
+    let dialogs: Vec<_> = dialogs
+        .iter()
+        .copied()
+        .map(|id| DialogId(id).into())
+        .collect();
     answer(session, &dialogs)
 }
 
@@ -263,7 +367,7 @@ pub fn take_title_blessing(session: &Session, at: Position, title: TitleId) -> R
         at: Some(at),
         model: None,
     };
-    talk(session, &npc, &[DialogId(0x84)])?;
+    talk(session, &npc, &[DialogId(0x84).into()])?;
     Ok(true)
 }
 
@@ -319,9 +423,53 @@ mod tests {
     #[test]
     fn walks_to_the_npc_and_answers_in_order() {
         let sim = Scenario::new(field().npc(Npc::at(4_000.0, 0.0))).start();
-        let dialogs = [DialogId(0x85), DialogId(0x86)];
+        let dialogs = [DialogId(0x85), DialogId(0x86)].map(Answer::from);
         talk(&play(&sim), &near(3_900.0), &dialogs).unwrap();
         assert_eq!(answers(&sim), [0x85, 0x86]);
+    }
+
+    fn text(text: &str) -> Answer {
+        Answer::Text(text.into())
+    }
+
+    /// Asks a question first. Both pages have an answer with the same text.
+    fn guild_registrar() -> Npc {
+        Npc::at(300.0, 0.0)
+            .answer(DialogId(0x81), |world| {
+                let offers = [(DialogId(0x2), "Go on"), (DialogId(0x3), "Stop")];
+                world.after(ms(1_500), move |world| world.say("Well?", &offers));
+            })
+            .text(DialogId(0x81), "Go on")
+    }
+
+    #[test]
+    fn answers_are_found_by_their_text_on_the_page_that_comes_next() {
+        let sim = Scenario::new(field().npc(guild_registrar())).start();
+        let session = play(&sim);
+        talk(&session, &near(300.0), &[text("go on"), text("Go on")]).unwrap();
+        assert_eq!(answers(&sim), [0x81, 0x2]);
+    }
+
+    #[test]
+    fn an_answer_that_is_not_offered_is_not_replaced_by_another() {
+        for (wanted, given) in [
+            (vec![text("Stop")], vec![]),
+            (vec![text("Go on"), text("o")], vec![0x81]),
+        ] {
+            let sim = Scenario::new(field().npc(guild_registrar())).start();
+            let error = talk(&play(&sim), &near(300.0), &wanted).unwrap_err();
+            assert!(why(error).contains("does not offer"));
+            assert_eq!(answers(&sim), given);
+        }
+    }
+
+    #[test]
+    fn the_text_of_an_answer_needs_somebody_who_watched_the_dialog() {
+        let sim = Scenario::new(field().npc(guild_registrar())).start();
+        let session = play(&sim);
+        talk(&session, &near(300.0), &[]).unwrap();
+        let error = answer(&session, &[text("Go on")]).unwrap_err();
+        assert!(why(error).contains("watched"));
     }
 
     #[test]
@@ -349,7 +497,7 @@ mod tests {
     fn a_lost_talk_is_sent_again_on_the_way() {
         let sim = Scenario::new(field().npc(Npc::at(1_000.0, 0.0))).start();
         sim.world(|world| world.lose_next_of(1, is_talk));
-        talk(&play(&sim), &near(1_000.0), &[DialogId(0x84)]).unwrap();
+        talk(&play(&sim), &near(1_000.0), &[DialogId(0x84).into()]).unwrap();
         assert_eq!(answers(&sim), [0x84]);
     }
 
@@ -381,7 +529,7 @@ mod tests {
     fn an_npc_that_is_not_there_is_an_error() {
         // The other one is not taken instead, and nobody walks anywhere
         let sim = Scenario::new(field().npc(Npc::at(-3_000.0, 0.0))).start();
-        let error = talk(&play(&sim), &near(1_000.0), &[DialogId(0x84)]).unwrap_err();
+        let error = talk(&play(&sim), &near(1_000.0), &[DialogId(0x84).into()]).unwrap_err();
         assert!(why(error).contains("no such NPC near 1000, 0"));
         assert_eq!(sim.commands(), []);
     }
@@ -399,7 +547,7 @@ mod tests {
             .npc(Npc::at(2_000.0, 0.0))
             .obstacle(Position::new(1_000.0, 0.0), 200.0);
         let sim = Scenario::new(map).start();
-        let error = talk(&play(&sim), &near(2_000.0), &[DialogId(0x84)]).unwrap_err();
+        let error = talk(&play(&sim), &near(2_000.0), &[DialogId(0x84).into()]).unwrap_err();
         assert!(why(error).contains("does not get to the NPC"));
         assert_eq!(answers(&sim), Vec::<u32>::new());
         assert!(play(&sim).now() < ms(60_000));
@@ -410,7 +558,7 @@ mod tests {
         let sim = Scenario::new(field().npc(Npc::at(2_000.0, 0.0)))
             .at(ms(2_000), |world| world.kill_player())
             .start();
-        let error = talk(&play(&sim), &near(2_000.0), &[DialogId(0x84)]).unwrap_err();
+        let error = talk(&play(&sim), &near(2_000.0), &[DialogId(0x84).into()]).unwrap_err();
         assert!(why(error).contains("died"));
     }
 
@@ -430,7 +578,12 @@ mod tests {
         let sim = Scenario::new(field().npc(npc))
             .map(Map::outpost(MapId(1), Position::new(0.0, 0.0)))
             .start();
-        talk(&play(&sim), &near(100.0), &[DialogId(1), DialogId(2)]).unwrap();
+        talk(
+            &play(&sim),
+            &near(100.0),
+            &[DialogId(1).into(), DialogId(2).into()],
+        )
+        .unwrap();
         assert_eq!(count(&sim, |c| matches!(c, Command::Dialog(_))), 1);
     }
 

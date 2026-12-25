@@ -198,11 +198,30 @@ Changed for bots, but not in campaign steps:
 | `do` | New key | Meaning |
 |---|---|---|
 | `loot` | no `model` | Pick up now all that the user's loot settings want, as far as the compass shows. For the chest at the end. The chest needs a moment: put a `wait` before it |
-| `talk` | `skip_if_done: true` | The talk is left out if the quest log shows that it is not needed: the quest is taken already, or there is no reward for it. Needs a dialog that takes a quest or a reward (`0x8…01` or `0x8…07`) |
+| `talk` | `skip_if_done: true` | The talk is left out if the quest log shows that it is not needed: the quest is taken already, or there is no reward for it. Needs an answer with `take` or `reward`, see below |
 | `exit` | `part: true` | The exit leads into another part of the map with the same ID, as in some dungeons. It has worked once the player is far away from the exit |
 | `wait_map` | `mission: true` | Waits for the mission, not for the outpost with the same ID. Put it right after the talk that enters the mission: if nothing happens, that talk is had again |
 
-A quest is a name such as `"MISSING_DAUGHTER"`, or an ID.
+A quest is a name such as `"MISSING_DAUGHTER"`, its name in the game such as `"Missing Daughter"`, or an ID.
+
+### Answers to NPCs
+
+The key `dialogs` of `talk` is a list of answers, given one after the other. Also in campaign steps:
+
+```
+{"do": "talk", "at": [3747, -2174], "dialogs": ["I have a few questions.", {"take": "MISSING_DAUGHTER"}]}
+```
+
+| Answer | Meaning |
+|---|---|
+| `"I have a few questions."` | The text that the window of the game shows, in the language of the game. Capitals do not matter, and a part of it is enough if only one answer has it. The bot waits up to 4 s for it. If the NPC does not offer it, the log says what it offers instead |
+| `{"take": quest}`, `{"reward": quest}` | Takes a quest, or its reward |
+| `{"ask": quest}`, `{"ask_again": quest}`, `{"ask_for_reward": quest}`, `{"go_on": quest}` | The other steps of a quest: the questions before it is taken, once it is taken and before the reward, and the talks that belong to it |
+| `"0x84"` or `132` | The number of the answer. It works in every language, and where texts cannot be read |
+
+As with numbers, only the last answer has to be there: those before it may already be done. The texts of pages that somebody has opened during a
+recording are in `world/world.db`, for example `SELECT npc.name, npc_offer.text FROM npc_offer JOIN npc_page ON npc_page.id = page
+JOIN npc ON npc.id = npc`. The log of each run has them too.
 
 ### `walk_to`
 
@@ -348,7 +367,7 @@ window is closed.
 | Kill foes | `clear`, with their number in `note` |
 | Go through an exit | `exit` |
 | Travel, or go back to the outpost after a defeat | `travel`, `resign` |
-| Talk to an NPC, take a quest, hand it in | `talk` with your answers. An answer that leads to another map is followed by `wait_map` |
+| Talk to an NPC, take a quest, hand it in | `talk` with your answers, by their text or quest. An answer that leads to another map is followed by `wait_map` |
 | Abandon a quest | `abandon` |
 | Use something that stands there, such as a lever | `use` |
 | Go to a chest | No step: chests stand somewhere else each time, and bots open those close to their way |

@@ -6,7 +6,7 @@ use gw_api::npc::NpcFilter;
 use gw_api::quests::{QuestStep, is_needless, quest_of};
 use gw_api::travel::travel_to;
 use gw_api::vanquish::set_difficulty;
-use gw_core::{DialogId, Difficulty, Error, MapId, Result, Session};
+use gw_core::{Answer, Difficulty, Error, MapId, Result, Session};
 use gw_engine::talk::offer_text;
 use gw_engine::{Ended, Talk, Talked};
 
@@ -141,8 +141,12 @@ impl Stage<'_> {
 }
 
 /// Whether all quests and rewards of a talk are taken, or are not there to be taken.
-fn is_done(session: &Session, dialogs: &[DialogId]) -> Result<bool> {
-    for dialog in dialogs {
+fn is_done(session: &Session, answers: &[Answer]) -> Result<bool> {
+    let ids = answers.iter().filter_map(|answer| match answer {
+        Answer::Id(id) => Some(id),
+        Answer::Text(_) => None,
+    });
+    for dialog in ids {
         let changes_log = matches!(
             quest_of(*dialog),
             Some((_, QuestStep::Take | QuestStep::TakeReward))
@@ -166,13 +170,12 @@ fn talk_of(action: &Action) -> Option<Talk<'_>> {
     else {
         return None;
     };
-    let dialogs: &[DialogId] = dialogs;
     Some(Talk {
         npc: NpcFilter {
             at: *at,
             model: *model,
         },
-        dialogs,
+        answers: dialogs,
         expect: expect.map(|expect| match expect {
             Expect::Bundle => gw_engine::Expect::Bundle,
             Expect::Cinematic => gw_engine::Expect::Cinematic,
