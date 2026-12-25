@@ -688,6 +688,7 @@ impl World {
         }
         let fits = |unit: &Unit| {
             unit.is_fought()
+                && unit.spirit.is_none()
                 && unit.distance_to(own) <= skill.range
                 && !(is_hex && unit.has_from(skill.data.id, None))
                 && !(removes

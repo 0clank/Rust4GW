@@ -348,11 +348,12 @@ fn a_spirit_attacks_a_foe_that_fights_until_its_time_is_over() {
     wait(&sim, 500);
     use_skill(&sim, 1);
     wait(&sim, 30_000);
-    // It begins an attack after 1 s and then every 2 s. Each aims for 0.9 s and flies 0.4 s, so they hit after 2.3, 4.3 and 6.3 s
-    assert_eq!(hurt(&sim, Who::Foe), [24.0; 3]);
+    // It begins an attack after 2.1 to 3.6 s, depending on how soon it finds the foe, and the next one 2 s later. Each aims for 0.9 s
+    // and flies 0.4 s, so the second one hits after 5.4 to 6.9 s
+    assert_eq!(hurt(&sim, Who::Foe), [24.0; 2]);
 }
 
-/// The spirit is there after 1 s, shoots at the first foe at 2.9 s, and that arrives at 3.1 s. The other foe is much further away.
+/// The spirit begins after 2.1 s and shoots at the first foe at 3 s, and that arrives at 3.2 s. The other foe is much further away.
 #[test]
 fn what_a_spirit_shoots_is_lost_when_the_foe_dies_first() {
     let spirit = Spirit::new(10, LONG).attacks(Does::Damage(24, None));
@@ -368,7 +369,7 @@ fn what_a_spirit_shoots_is_lost_when_the_foe_dies_first() {
         .start();
     wait(&sim, 500);
     use_skill(&sim, 1);
-    wait(&sim, 2_500);
+    wait(&sim, 3_000);
     kill(&sim, 0..1);
     wait(&sim, 900);
     assert!(hurt(&sim, Who::Foe).is_empty());
@@ -433,7 +434,7 @@ fn spirits_of_foes_fight_too_but_do_not_count_for_the_vanquish() {
         .player(mage([]))
         .hard_mode()
         .start();
-    wait(&sim, 5_000);
+    wait(&sim, 10_000);
     assert!(hurt(&sim, Who::Party).contains(&30.0));
     let session = Session::new(&sim, Control::new(), 1, |_| {});
     assert_eq!(session.vanquish().unwrap().left, 1);

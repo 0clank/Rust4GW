@@ -23,9 +23,14 @@ const UNTOUCHABLE: gw_core::SkillId = gw_core::SkillId(1704);
 // Measured with 11,911 attacks in recordings of five maps. All five gave nearly the same: 2.0 s, 0.89 to 0.9 s, and
 // 2,026 to 2,219
 const SPIRIT_ATTACK_TIME: Duration = ms(2_000);
-/// How long after it was made a spirit can attack: https://wiki.guildwars.com/wiki/Binding_ritual. The first attack of recorded ones
-/// began after 2.1 to 2.4 s.
-const SPIRIT_WAITS: Duration = ms(1_000);
+/// How long a spirit takes to appear: https://wiki.guildwars.com/wiki/Binding_ritual.
+const SPIRIT_APPEARS: Duration = ms(1_000);
+/// How long after it was made a spirit can attack. The wiki has nothing about it, and recorded ones began after 2.1 to 2.4 s.
+const SPIRIT_WAITS: Duration = ms(2_100);
+/// A spirit without a target looks for one this often, and finds it with this chance. The wiki has nothing about it. In
+/// recordings of six maps, 1,180 attacks followed after the last target had died: 40% on time, and the others 0.5, 1 or 1.5 s
+/// late. 4,591 attacks on the same target as before were on time.
+const SPIRIT_LOOKS: (Duration, f32) = (ms(500), 0.45);
 const SPIRIT_AIMS: Duration = ms(900);
 const SPIRIT_SHOT_SPEED: f32 = 2_100.0;
 /// More arrows than this do not count.
@@ -2707,10 +2712,15 @@ impl World {
 
     fn summon(&mut self, by: By, spirit: &Spirit) {
         let master = self.units[by.index].id();
-        // The new ones take the place of the old ones
+        // The new ones take the place of the old ones, also of those that an ally made near them.
+        // https://wiki.guildwars.com/wiki/Spirit
         for index in 0..self.units.len() {
-            let state = self.units[index].spirit.as_ref();
-            if state.is_some_and(|it| it.master == master && it.skill == by.cause.0) {
+            let (own, unit) = (&self.units[by.index], &self.units[index]);
+            let is_near = !unit.is_against(own) && unit.distance_to(own) <= range::exact::SPIRIT;
+            let state = unit.spirit.as_ref();
+            let is_same =
+                state.is_some_and(|it| it.skill == by.cause.0 && (it.master == master || is_near));
+            if is_same && unit.is_up() {
                 self.fell(index);
             }
         }
@@ -2718,6 +2728,15 @@ impl World {
         let more = own.summons_stronger();
         let (at, side) = (own.agent.position, own.side);
         let plane = own.agent.plane;
+        // Those of foes in hard mode attack as much faster as the foes do: recorded ones took 1.4 s instead of 2 s. Those of the
+        // party get nothing from its consumables: recorded ones took 2 s with Essence of Celerity
+        let maker = own.fighter.as_ref().filter(|_| own.is_foe());
+        let faster = maker.map_or(0, |it| it.attacks_faster);
+        let waits = if spirit.attacks.is_empty() {
+            SPIRIT_APPEARS
+        } else {
+            SPIRIT_WAITS
+        };
         for number in 0..spirit.count {
             let id = self.new_id();
             let place = at.towards(number as f32 * 2.0, 60.0 * (number + 1) as f32);
@@ -2727,7 +2746,10 @@ impl World {
                 skill: by.cause.0,
                 until: self.now + spirit.lasts,
             };
-            let fighter = Fighter::new(spirit.level).armor(ARMOR_OF_SPIRITS);
+            let mut fighter = Fighter::new(spirit.level)
+                .armor(ARMOR_OF_SPIRITS)
+                .attacks_faster(faster);
+            fighter.attack_time = SPIRIT_ATTACK_TIME;
             let health = spirit.health(more);
             let mut spirit = Unit::fighting_spirit(id, place, side, state, fighter, health);
             spirit.agent.plane = plane;
@@ -2737,7 +2759,7 @@ impl World {
                 ENERGY_OF_SPIRITS.0
             };
             (spirit.energy, spirit.max_energy) = (energy as f32, energy);
-            spirit.next_hit = self.now + SPIRIT_WAITS;
+            spirit.next_hit = self.now + waits;
             self.units.push(spirit);
             self.react(by.index, self.units.len() - 1, When::Creates);
         }
@@ -3193,18 +3215,29 @@ impl World {
         if state.is.attacks.is_empty() {
             return;
         }
+        let aim = unit.aim.and_then(|id| self.find(id));
+        let has_target = aim.is_some_and(|it| self.units[it].is_up());
         let Some(target) = self.spirits_target(index) else {
             return;
         };
+        let (again, chance) = SPIRIT_LOOKS;
+        if !has_target && self.dice.roll() >= chance {
+            let unit = &mut self.units[index];
+            (unit.aim, unit.next_hit) = (None, now + again);
+            return;
+        }
         let away = self.units[target].distance_to(&self.units[index]);
         let flies = Duration::from_secs_f32(away / SPIRIT_SHOT_SPEED);
         let target = self.units[target].id();
         let unit = &mut self.units[index];
-        unit.next_hit = now + SPIRIT_ATTACK_TIME;
+        let time = unit.attack_time();
+        let aims = SPIRIT_AIMS.mul_f32(time.as_secs_f32() / SPIRIT_ATTACK_TIME.as_secs_f32());
+        unit.aim = Some(target);
+        unit.next_hit = now + time;
         unit.fought_at = Some(now);
         unit.swing = Some(Swing {
             target,
-            lands: now + SPIRIT_AIMS + flies,
+            lands: now + aims + flies,
         });
         let by = unit.id();
         let target = Some(target);
@@ -3495,9 +3528,14 @@ impl Unit {
         state.is_some_and(|it| it.is_pet && it.master == master)
     }
 
-    /// Whom the party and its summons fight against: foes that have noticed them, and the minions of foes.
+    /// Whom the party and its summons fight against: foes that have noticed them, and what foes have made.
     pub fn is_fought(&self) -> bool {
-        self.fights_party() || self.is_minion_of_foe()
+        self.fights_party() || self.is_made_by_foe()
+    }
+
+    /// A spirit or minion of a foe, and alive. Spirits are attacked as any foe: https://wiki.guildwars.com/wiki/Spirit
+    pub fn is_made_by_foe(&self) -> bool {
+        self.is_minion_of_foe() || self.spirit.is_some() && self.is_hostile() && self.is_up()
     }
 
     /// And alive.
