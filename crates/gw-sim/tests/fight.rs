@@ -125,6 +125,90 @@ fn a_shell_leaves_at_least_one_point_and_does_not_help_against_stolen_health() {
     assert_eq!(hit_on(shell(), Does::StealHealth(10)), [10.0]);
 }
 
+/// https://wiki.guildwars.com/wiki/Turtle_Shell and .../Spirit: attacks of spirits can be critical, which helps against a shell and
+/// nothing else.
+#[test]
+fn a_critical_hit_of_a_spirit_goes_through_a_shell() {
+    let hits_on = |fighter: Fighter| {
+        let spirit = Spirit::new(10, ms(600_000)).attacks(Does::Damage(24, None));
+        let foe = Foe::at(900.0, 0.0).health(100_000).reach(1_000.0);
+        let foe = foe.fighter(fighter.weapon((0, 0), DamageKind::Physical, ms(1_000)));
+        let sim = Scenario::new(field().foe(foe))
+            .player(mage([ritual(1, spirit)]))
+            .start();
+        wait(&sim, 500);
+        use_skill(&sim, 1);
+        wait(&sim, 400_000);
+        hurt(&sim, Who::Foe)
+    };
+    let hits = hits_on(Fighter::new(22).shell(22));
+    let critical = hits.iter().filter(|&&it| it == 24.0).count();
+    assert!(hits.iter().all(|&it| it == 2.0 || it == 24.0), "{hits:?}");
+    // 5% of about 200
+    assert!((1..=25).contains(&critical), "{critical}");
+    assert!(hits_on(Fighter::new(22)).iter().all(|&it| it == 24.0));
+}
+
+/// The health of the player, who has lost 200 of 500, before and after a skill on a foe with this much health.
+fn health_after(skill: SimSkill, foe: Foe, stay: Option<Stay>) -> (f32, f32) {
+    let wound = Deed::new(Does::LoseHealth(200), To::Own);
+    let own = |id| SimSkill::new(id, Effect::Nothing).activation(ms(250));
+    let wound = own(2).does(SkillKind::Other, Aim::Own, [wound]);
+    let stay = stay.map(|it| Deed::new(Does::Leaves(it), To::Own));
+    let stay = own(3).does(SkillKind::Other, Aim::Own, stay);
+    let sim = Scenario::new(field().foe(foe))
+        .player(mage([skill, wound, stay]))
+        .start();
+    let health = || sim.world(|world| world.player().unwrap().health * 500.0);
+    wait(&sim, 500);
+    use_skill(&sim, 2);
+    wait(&sim, 1_500);
+    use_skill(&sim, 3);
+    wait(&sim, 1_500);
+    let before = health();
+    use_skill(&sim, 1);
+    wait(&sim, 700);
+    (before, health())
+}
+
+/// https://wiki.guildwars.com/wiki/Deep_Wound: it does not change what somebody steals, only healing.
+#[test]
+fn stolen_health_is_no_healing() {
+    let foe = || target(Fighter::new(20));
+    let gained = |does: Does, to| {
+        let skill = SimSkill::new(1, Effect::Nothing)
+            .range(1_000.0)
+            .activation(ms(500))
+            .does(SkillKind::Spell, Aim::Foe, [Deed::new(does, to)]);
+        let less = Stay::new(LONG).gives(Gives::MoreHealing(-50));
+        let (before, after) = health_after(skill, foe(), Some(less));
+        (after - before).round()
+    };
+    assert_eq!(gained(Does::Heal(50), To::Own), 25.0);
+    assert_eq!(gained(Does::StealHealth(50), To::Target), 50.0);
+}
+
+/// https://wiki.guildwars.com/wiki/Life_stealing, .../Protective_Spirit, .../Shielding_Hands and .../Invulnerability
+#[test]
+fn only_what_says_so_protects_from_stolen_health() {
+    let taken = |gives: Gives| {
+        let protects = spell(2, Does::Leaves(Stay::new(LONG).gives(gives)));
+        let sim = Scenario::new(field().foe(target(Fighter::new(20))))
+            .player(mage([spell(1, Does::StealHealth(50)), protects]))
+            .start();
+        use_skill(&sim, 2);
+        wait(&sim, 2_000);
+        use_skill(&sim, 1);
+        wait(&sim, 1_000);
+        hurt(&sim, Who::Foe)
+    };
+    assert_eq!(taken(Gives::LessPointsAndStolen(18)), [32.0]);
+    assert_eq!(taken(Gives::LessPoints(18)), [50.0]);
+    assert_eq!(taken(Gives::LessDamage(50)), [50.0]);
+    assert_eq!(taken(Gives::Limit(1)), [50.0]);
+    assert_eq!(taken(Gives::Immune(Immune::Damage)), [50.0]);
+}
+
 #[test]
 fn a_skill_costs_energy_which_comes_back() {
     let map = field().foe(target(Fighter::new(20)));

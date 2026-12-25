@@ -963,6 +963,9 @@ impl Reader<'_> {
                 part => Gives::MoreDamage(part - 100),
             },
             "damage_limit" => Gives::Limit(percent?),
+            "less_damage_taken" if only_if == Some("damage and life stealing") => {
+                Gives::LessPointsAndStolen(percent?)
+            }
             "less_damage_taken" => Gives::LessPoints(percent?),
             "less_damage_taken_percent" => {
                 match only_if.and_then(|it| it.strip_suffix(" damage")) {
@@ -1280,7 +1283,7 @@ fn longer(of: &str, percent: i32) -> Option<Vec<Gives>> {
 /// What uses up something that works only so often.
 fn counted_by(gives: &Gives) -> When {
     match gives {
-        Gives::LessPoints(_) => When::Lessened,
+        Gives::LessPoints(_) | Gives::LessPointsAndStolen(_) => When::Lessened,
         Gives::LessDamage(_) | Gives::Limit(_) => When::Hurt,
         Gives::Block(_) => When::Blocks,
         Gives::Immune(_) => When::KnockedDown,

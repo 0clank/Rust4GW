@@ -1658,6 +1658,8 @@ pub enum Gives {
     Immune(Immune),
     /// Points less from each hit.
     LessPoints(u32),
+    /// The same, and also from what somebody steals.
+    LessPointsAndStolen(u32),
     /// No hit takes more than this percent of its health.
     Limit(u32),
     /// Percent more damage that it takes.
@@ -2062,7 +2064,7 @@ impl Spirit {
         self
     }
 
-    /// With each of its attacks.
+    /// With each of its attacks, however much that took.
     pub fn heals_master(mut self, points: u32) -> Self {
         self.heals_master = points;
         self
