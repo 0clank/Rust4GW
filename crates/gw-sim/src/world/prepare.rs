@@ -8,7 +8,7 @@ use super::choose::Only;
 use super::{THINK, World};
 use crate::fight::Does;
 use crate::scenario::SimSkill;
-use crate::unit::{Doing, Unit};
+use crate::unit::{Doing, Role, Unit};
 
 /// Foes without a fight decide this often. Recorded ones had Kindle Arrows, which lasts 24 seconds, again every 26.2 to 28.
 const DECIDES: Duration = Duration::from_secs(1);
@@ -44,20 +44,24 @@ impl World {
         let own = &self.units[index];
         let mut deeds = skill.deeds.iter();
         let is_there = if deeds.any(|deed| matches!(deed.what, Does::Summon(_))) {
-            !skill.is_renewed && self.has_own_spirit(index, skill)
+            !skill.is_renewed && self.has_spirit_of(index, skill)
         } else {
             own.has_from(skill.data.id, None)
         };
         skill.is_kept_up && !is_there
     }
 
-    /// Whether a spirit of this skill is still near the one who made it.
-    pub(super) fn has_own_spirit(&self, index: usize, skill: &SimSkill) -> bool {
+    /// Whether a spirit of this skill is still near the one who made it. To a hero that of an ally is as good: with the player using
+    /// Signet of Spirits too, one did so 7 and 10 times in two recordings, and the player 39 times in the first.
+    pub(super) fn has_spirit_of(&self, index: usize, skill: &SimSkill) -> bool {
         let own = &self.units[index];
+        let is_hero = matches!(own.role, Role::Hero { .. });
         self.units.iter().filter(|unit| unit.is_up()).any(|unit| {
             let state = unit.spirit.as_ref();
-            state.is_some_and(|it| it.skill == skill.data.id && it.master == own.id())
-                && unit.distance_to(own) <= range::SPIRIT
+            state.is_some_and(|it| {
+                let is_own = it.master == own.id();
+                it.skill == skill.data.id && (is_own || is_hero && !unit.is_against(own))
+            }) && unit.distance_to(own) <= range::SPIRIT
         })
     }
 }
