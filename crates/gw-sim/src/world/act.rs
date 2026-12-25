@@ -229,7 +229,10 @@ impl World {
         let is_on_it = known.filter(|id| {
             let foe = self.find(*id);
             unit.next_hit > self.now
-                || foe.is_some_and(|foe| !is_close(&self.units[foe], unit.reach))
+                || foe.is_some_and(|foe| {
+                    let reach = self.reach_to(index, foe, unit.reach);
+                    !is_close(&self.units[foe], reach)
+                })
         });
         let at = unit.agent.position;
         let can = |foe: &Unit| {
@@ -504,6 +507,7 @@ impl World {
                 };
                 let unit = &self.units[index];
                 let (reach, damage) = (unit.reach, unit.damage);
+                let reach = self.reach_to(index, target, reach);
                 let reach = self.clear_range(index, target, reach);
                 let at = self.units[target].agent.position;
                 if self.walk(index, at, reach) && self.units[index].next_hit <= now {
@@ -528,9 +532,13 @@ impl World {
                     return;
                 };
                 let skill = &self.units[index].skills[slot].skill;
+                let reach = match skill.kind {
+                    SkillKind::Attack => self.reach_to(index, target, skill.range),
+                    _ => skill.range,
+                };
                 let range = match skill.flies || skill.kind == SkillKind::Attack {
-                    true => self.clear_range(index, target, skill.range),
-                    false => skill.range,
+                    true => self.clear_range(index, target, reach),
+                    false => reach,
                 };
                 if self.walk(index, self.units[target].agent.position, range) {
                     self.begin_cast(index, slot, id);

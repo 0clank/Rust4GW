@@ -2138,3 +2138,57 @@ fn a_hit_strikes_one_piece_of_armor() {
     assert!((part(120) - 25.0).abs() < 5.0, "{}", part(120));
     assert!((part(100) - 37.5).abs() < 5.0, "{}", part(100));
 }
+
+/// The player stands at (50, 100), so much higher than a foe at (900, 0), and shoots with 40. The land between them is even. Tells
+/// the points of the first hit, and whether the player walked.
+fn shot_from(higher: f32, reach: f32, speed: Option<f32>) -> (f32, bool) {
+    let row: Vec<_> = (0..6)
+        .map(|it| higher * (1_200.0 - 300.0 * it as f32) / 850.0)
+        .collect();
+    let terrain = Terrain {
+        west: -300.0,
+        north: 300.0,
+        apart: 300.0,
+        columns: row.len(),
+        heights: row.repeat(3),
+    };
+    let start = Position::new(50.0, 100.0);
+    let map = Map::explorable(MapId(1), start)
+        .ground(Ground::drawn(&["#######", "#######"]).terrain(terrain))
+        .foe(target(Fighter::new(20).armor(60).speed(0.0)));
+    let mut weapon = Fighter::new(20).weapon((40, 40), DamageKind::Physical, ms(1_750));
+    if let Some(speed) = speed {
+        weapon = weapon.shot_speed(speed);
+    }
+    let character = Character::new().health(500).reach(reach).fighter(weapon);
+    let sim = Scenario::new(map).player(character).start();
+    let foe = sim.world(|world| world.foes()[0].id);
+    let session = Session::new(&sim, Control::new(), 1, |_| {});
+    session.send(Command::Attack(foe)).unwrap();
+    wait(&sim, 4_000);
+    let walked = sim.world(|world| world.player().unwrap().position.distance_to(start) > 1.0);
+    (hurt(&sim, Who::Foe)[0], walked)
+}
+
+/// 750 higher doubles the damage, and more does not add to that.
+#[test]
+fn shots_from_above_do_more_damage() {
+    let points = |higher| shot_from(higher, 1_000.0, None).0;
+    let is = |found: f32, wanted: f32| assert!((found - wanted).abs() < 0.5, "{found}");
+    is(points(0.0), 40.0);
+    is(points(750.0), 80.0);
+    is(points(1_500.0), 80.0);
+    is(points(-750.0), 20.0);
+}
+
+/// 856 away. 400 higher adds 220 to 700, and 400 lower takes 132 from 900.
+#[test]
+fn arrows_fly_further_from_above_but_what_wands_shoot_does_not() {
+    let walks = |higher, reach, speed| shot_from(higher, reach, speed).1;
+    let bow = Some(1_800.0);
+    assert!(walks(0.0, 700.0, bow));
+    assert!(!walks(400.0, 700.0, bow));
+    assert!(walks(400.0, 700.0, None));
+    assert!(!walks(0.0, 900.0, bow));
+    assert!(walks(-400.0, 900.0, bow));
+}

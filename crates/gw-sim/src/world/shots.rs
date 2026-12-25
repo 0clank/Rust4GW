@@ -22,6 +22,16 @@ const BOW: &str = "Marksmanship";
 /// Whoever is farther than this from where a shot comes down is not hit. Of recorded shots on somebody who walked, 38% did damage
 /// when it was 40 to 80, 26% when it was 80 to 120, and 1% of 270 when it was 140 or more.
 const DODGED_FROM: f32 = 110.0;
+/// Somebody who shoots from so much higher does twice the damage, and from so much lower half of it.
+// The wiki has no number: "up to 200%", for bows and spears. Worked out from 6,399 recorded shots of wands and staves on targets of
+// all heights, which fit 700 to 800, and 298 of bows, which fit that too
+const TWICE_FROM: f32 = 750.0;
+const MOST_FROM_ABOVE: f32 = 2.0;
+/// What bows reach more for each unit that they are higher, and less for each unit that they are lower.
+// From 5,492 recorded shots of bone fiends: 712 at the same height, 849 from 242 above, 975 from 427 above and 632 from 238 below.
+// The shots of wands never went further than 1,270
+const FURTHER_FROM_ABOVE: f32 = 0.55;
+const LESS_FAR_FROM_BELOW: f32 = 0.33;
 
 /// Something that flies.
 #[derive(Clone, Debug)]
@@ -120,6 +130,39 @@ impl World {
         } else {
             self.perform(index, target, &skill);
         }
+    }
+
+    /// How much higher one stands than the other. The heights of bridges are not known, so there it counts as the same.
+    fn stands_higher(&self, one: usize, other: usize) -> f32 {
+        let (one, other) = (&self.units[one].agent, &self.units[other].agent);
+        let ground = self.here().and_then(|map| map.ground.as_ref());
+        match ground {
+            Some(ground) if one.plane == 0 && other.plane == 0 => {
+                ground.climb(other.position, one.position)
+            }
+            _ => 0.0,
+        }
+    }
+
+    /// How far its attacks fly to this target. From above it is more, except with wands and staves.
+    pub(super) fn reach_to(&self, index: usize, target: usize, range: f32) -> f32 {
+        let unit = &self.units[index];
+        if !unit.shoots() || unit.shot_speed(None) == USUAL_SPEED {
+            return range;
+        }
+        let higher = self.stands_higher(index, target);
+        let part = if higher > 0.0 {
+            FURTHER_FROM_ABOVE
+        } else {
+            LESS_FAR_FROM_BELOW
+        };
+        (range + higher * part).max(range / 2.0)
+    }
+
+    /// What the damage of a shot is multiplied by for the height that it comes from.
+    pub(super) fn part_by_height(&self, index: usize, target: usize) -> f32 {
+        let higher = self.stands_higher(index, target);
+        2f32.powf(higher / TWICE_FROM).min(MOST_FROM_ABOVE)
     }
 
     /// An attack that is neither a skill nor has left the hand comes to nothing.
