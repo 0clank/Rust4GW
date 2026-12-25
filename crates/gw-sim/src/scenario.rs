@@ -926,6 +926,14 @@ impl SimSkill {
         })
     }
 
+    /// What it leaves on whomever.
+    pub fn leaves(&self) -> impl Iterator<Item = &crate::fight::Stay> {
+        self.deeds.iter().filter_map(|deed| match &deed.what {
+            crate::fight::Does::Leaves(stay) => Some(stay),
+            _ => None,
+        })
+    }
+
     /// How to make it for somebody with the ranks that are given by the names of the attributes. Without this it stays the same when
     /// ranks change in a fight, or when somebody else copies it.
     pub fn at_ranks(
@@ -1028,6 +1036,7 @@ pub struct Foe {
     pub(crate) side: Side,
     pub(crate) is_passive: bool,
     pub(crate) forms: Vec<(FormFor, Vec<SimSkill>)>,
+    pub(crate) has_form: bool,
     pub(crate) others: Vec<Foe>,
     pub(crate) moves: Moves,
 }
@@ -1072,6 +1081,7 @@ impl Foe {
             side: Side::FOES,
             is_passive: false,
             forms: Vec::new(),
+            has_form: false,
             others: Vec::new(),
             moves: Moves::Always,
         }
@@ -1080,6 +1090,12 @@ impl Foe {
     /// It can have these skills instead of its own, see [`crate::fight::Does::ChangeForm`].
     pub fn form(mut self, is_for: FormFor, skills: Vec<SimSkill>) -> Self {
         self.forms.push((is_for, skills));
+        self
+    }
+
+    /// It has the first of its forms already.
+    pub fn in_first_form(mut self) -> Self {
+        self.has_form = true;
         self
     }
 

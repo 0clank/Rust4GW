@@ -831,6 +831,7 @@ pub enum Against {
     NotHexed,
     /// An undead minion, and no pet.
     Minion,
+    NoSpirit,
     Spirit,
     DeadPet,
 }
@@ -999,6 +1000,8 @@ pub enum Does {
     Duplicate,
     /// One of these stays, by how many pieces of armor are infused, none first.
     LeavesByInfusion(Vec<Stay>),
+    /// One of these stays, chosen anew for each that gets one.
+    LeavesOneOf(Vec<Stay>),
     /// As damage, but from somebody of level 0.
     SiegeDamage(u32, DamageKind),
     /// The minions of somebody lose their master.

@@ -23,7 +23,9 @@ const FASTER: u32 = 25;
 const ATTACK_WAITS: Duration = Duration::from_secs(10);
 
 pub fn needs_pet(skill: &Skill) -> bool {
-    skill.skill_type.contains("pet attack") || skill.name == "Charm Animal" || is_for_pet(skill)
+    skill.skill_type.contains("pet attack")
+        || matches!(skill.name.as_str(), "Charm Animal" | "Charm Drake")
+        || is_for_pet(skill)
 }
 
 /// It does something to the pet of its user.
@@ -36,7 +38,9 @@ pub fn pet(level: u32, beast_mastery: u32) -> Minion {
     let fighter = Fighter::new(level)
         .armor(3 * level as i32 + 20)
         .weapon(DAMAGE, DamageKind::Physical, HITS_EVERY)
-        .criticals_of_pet(beast_mastery);
+        .criticals_of_pet(beast_mastery)
+        // https://wiki.guildwars.com/wiki/Infusion: pets always are
+        .infused(5);
     let stay = Stay::new(UNTIL_REMOVED)
         .gives(Gives::DealsPercent(STRONGER as i32))
         .gives(Gives::LessDamage(STRONGER))

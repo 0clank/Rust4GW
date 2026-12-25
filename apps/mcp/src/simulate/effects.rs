@@ -12,6 +12,7 @@ use gw_sim::fight::{
 use gw_sim::skills;
 
 use super::bonuses::{DIVINE_FAVOR, SPAWNING_POWER};
+use super::creature_skills;
 use super::minions;
 use super::more_effects::{doubles_favor, is_while_used};
 use super::pets;
@@ -107,6 +108,12 @@ pub struct Read {
     pub missing: Vec<String>,
 }
 
+/// How many times as long weapon spells stay.
+// https://wiki.guildwars.com/wiki/Spawning_Power
+pub fn longer_weapons(spawning_power: u32) -> f32 {
+    1.0 + 0.04 * spawning_power as f32
+}
+
 /// With how far the weapon reaches. `None` if the game has no such skill.
 pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -> Option<Read> {
     let rank = skill.attribute.as_deref().map_or(0, &rank_of);
@@ -114,6 +121,9 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
     let kind = kind_of(&skill.skill_type);
     // Read off skills whose target is known: 0 is oneself, 3 and 4 an ally, 5 and 16 a foe
     let aim = match skills::numbers(SkillId(id))?.target {
+        _ if creature_skills::aim_of(&skill.name).is_some() => {
+            creature_skills::aim_of(&skill.name)?
+        }
         _ if NEED_A_FOE.contains(&skill.name.as_str()) => Aim::Foe,
         _ if FOR_AN_ALLY.contains(&skill.name.as_str()) => Aim::Ally,
         // The pet has the target of its master
@@ -133,7 +143,7 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
         // https://wiki.guildwars.com/wiki/Primary_attribute: 3.2 for each rank, rounded down
         favor: rank_of(DIVINE_FAVOR) * 16 / 5,
         longer: match kind {
-            SkillKind::Weapon => 1.0 + 0.04 * rank_of(SPAWNING_POWER) as f32,
+            SkillKind::Weapon => longer_weapons(rank_of(SPAWNING_POWER)),
             _ => 1.0,
         },
         aim,
@@ -201,6 +211,9 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
     }
     if let Some(armor) = exposed {
         skill_of_game = skill_of_game.exposes(armor);
+    }
+    if skill.name == creature_skills::DEVOURER_SIEGE {
+        skill_of_game = skill_of_game.not_nearer(range::exact::NEARBY).flies();
     }
     if PROJECTILES.contains(&skill.name.as_str()) {
         skill_of_game = skill_of_game.flies();

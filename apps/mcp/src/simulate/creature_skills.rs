@@ -1,0 +1,270 @@
+//! Skills that only one or a few kinds of creatures have, and those about minions without a master, by their names like in
+//! [`super::rare_effects`].
+
+use std::time::Duration;
+
+use gw_core::{SkillId, range};
+use gw_record::world::{Effect, Skill};
+use gw_sim::fight::{
+    Against, Aim, Condition, DamageKind, Deed, Does, Gives, SkillKind, Spirit, Stay, To, When,
+    Which,
+};
+use gw_sim::{SimSkill, skills};
+
+use super::effects::{self, Reader, UNTIL_REMOVED};
+use super::more_effects::after;
+
+pub const DEVOURER_SIEGE: &str = "Devourer Siege";
+pub const THREE_FORGES: &str = "Weapons of Three Forges";
+pub const METAMORPHOSIS: &str = "Metamorphosis";
+pub const FLAME_CALL: &str = "Flame Call";
+/// What Spectral Agony does to somebody with 0 to 5 infused pieces of armor: arrows, health in each second, and how much slower
+/// somebody walks, attacks and casts, in percent.
+// https://wiki.guildwars.com/wiki/Spectral_Agony
+const AGONY: [(u32, u32, u32); 6] = [
+    (30, 81, 80),
+    (13, 42, 33),
+    (9, 29, 23),
+    (7, 22, 18),
+    (5, 16, 12),
+    (3, 9, 7),
+];
+/// The wiki says 100 feet, and has 1,200 for that.
+// https://wiki.guildwars.com/wiki/Scorpion_Wire
+const WIRE: u32 = 1_200;
+/// Neither the wiki nor the game has a time for it. This is a guess, as long as that of other attacks at a middle rank.
+const CRIPPLED_BY_GHOULS: Duration = Duration::from_secs(10);
+
+/// Of those whose target the numbers of the game do not tell exactly.
+pub fn aim_of(name: &str) -> Option<Aim> {
+    Some(match name {
+        "Verata's Gaze" | "Redemption of Purity" => Aim::FoeMinion,
+        "Chomp" => Aim::Summoned,
+        _ => return None,
+    })
+}
+
+/// Each ally gets one of these weapon spells, at the rank and for the time of this one.
+// https://wiki.guildwars.com/wiki/Weapons_of_Three_Forges
+pub fn with_weapons(
+    made: SimSkill,
+    skill: &Skill,
+    weapons: &[(u32, Skill)],
+    rank: impl Fn(&str) -> u32,
+) -> SimSkill {
+    let own = skill.attribute.as_deref().map_or(0, &rank);
+    let id = skill.ids.first().copied().unwrap_or_default();
+    let Some(numbers) = skills::numbers(SkillId(id)) else {
+        return made;
+    };
+    let seconds = skills::at_rank(numbers.duration, own) as f32;
+    let lasts = 1_000.0 * seconds * effects::longer_weapons(own);
+    let lasts = Duration::from_millis(lasts.round() as u64);
+    let stays = weapons.iter().filter_map(|(id, weapon)| {
+        let read = effects::read(*id, weapon, |_| own, 0.0)?;
+        Some(read.skill.leaves().next()?.clone().lasting(lasts))
+    });
+    let does = Does::LeavesOneOf(stays.collect());
+    let others = To::AlliesAround(range::exact::EARSHOT);
+    let deeds = [
+        Deed::new(does.clone(), To::Own),
+        Deed::new(does, others).against([Against::NoSpirit]),
+    ];
+    made.does(SkillKind::Weapon, Aim::Own, deeds)
+}
+
+impl Reader<'_> {
+    /// `None` leaves it to the rest, which may know it.
+    pub fn of_creatures(&mut self, name: &str, effect: &Effect) -> Option<()> {
+        let what = effect.what.as_str();
+        match (name, what) {
+            ("Spectral Agony", "health_regeneration") => {
+                let lasts = self.lasts(effect)?;
+                let stay = |(pips, points, slower): (u32, u32, u32)| {
+                    let loses = Deed::new(Does::LoseHealth(points), To::Holder);
+                    Stay::new(lasts)
+                        .gives(Gives::HealthPips(-(pips as f32)))
+                        .gives(Gives::SlowerMove(slower))
+                        .gives(Gives::SlowerAttack(slower))
+                        .gives(Gives::SlowerCast(Which::All, slower))
+                        .on(When::EachSecond, loses)
+                };
+                let stays = AGONY.into_iter().map(stay).collect();
+                self.does_now(Does::LeavesByInfusion(stays), To::Target);
+            }
+            // The first effect has done all of it
+            ("Spectral Agony", _) => {}
+            ("Verata's Gaze", "heal") => {
+                let heals = self.points(effect)?;
+                self.does_now(Does::FreeOrTakeOver { heals }, To::Target);
+            }
+            // Said with the healing
+            ("Verata's Gaze", "other") => {}
+            ("Verata's Aura", "other") if effect.on.is_none() => {
+                let area = To::FoesNear {
+                    range: range::exact::AREA,
+                    most: None,
+                };
+                let takes = Deed::new(Does::TakeOver, area).against([Against::Minion]);
+                self.deeds.push(takes);
+            }
+            ("Verata's Aura", "other") => {
+                let frees = Deed::new(Does::FreeMinions, To::Own);
+                self.does_when(To::Own, self.own_time(), When::Ends, frees);
+            }
+            ("Call to the Torment", "summon") => {
+                let lasts = self.own_time();
+                self.gives_to(To::Own, lasts, Gives::Rooted);
+                let duplicate = Deed::new(Does::Duplicate, To::Own);
+                self.does_when(To::Own, lasts, When::Ends, duplicate);
+            }
+            ("Chomp", "other") => {
+                self.does_now(Does::Destroy, To::Target);
+            }
+            ("Scorpion Wire", _) => {
+                let lasts = self.while_of(effect);
+                let (does, to) = match what {
+                    "shadow_step" => (Does::StepToTarget, To::Own),
+                    "knock_down" => (Does::KnockDown(Duration::from_secs(2)), To::Holder),
+                    _ => return None,
+                };
+                let far = When::Apart(WIRE);
+                self.does_when(To::Target, lasts, far, Deed::new(does, to));
+                self.holds_back(To::Target, lasts, 1, far);
+            }
+            // Whoever has it has the pet already
+            ("Charm Drake", _) => {}
+            ("Crippling Attack", "condition") => {
+                let stay = Stay::condition(Condition::Crippled, CRIPPLED_BY_GHOULS);
+                self.does_now(Does::Leaves(stay), To::Target);
+            }
+            (DEVOURER_SIEGE, _) => {
+                let around = To::FoesAround {
+                    range: range::exact::NEARBY,
+                    with_target: true,
+                    most: None,
+                };
+                match what {
+                    "damage" => {
+                        let does = Does::Damage(self.points(effect)?, Some(DamageKind::Fire));
+                        for _ in 0..self.number(&effect.times)? as u32 {
+                            self.does_now(does.clone(), around);
+                        }
+                    }
+                    "knock_down" => {
+                        self.does_now(Does::KnockDown(Duration::from_secs(2)), around);
+                    }
+                    // Too near for it, see SimSkill::not_nearer
+                    _ => {}
+                }
+            }
+            // The wiki says that it is not interrupted more easily than others, whatever its text says
+            ("Kournan Siege", "other") => {}
+            ("Kournan Siege", _) => {
+                let numbers = skills::numbers(SkillId(*self.skill.ids.first()?))?;
+                let around = To::FoesAround {
+                    range: numbers.area,
+                    with_target: true,
+                    most: None,
+                };
+                let does = match what {
+                    "damage" => Does::SiegeDamage(self.points(effect)?, DamageKind::Fire),
+                    _ => Does::Interrupt { only_spells: false },
+                };
+                let each = numbers.bonus.0.max(1);
+                for second in (each..=numbers.duration.0).step_by(each as usize) {
+                    let deed = Deed::new(does.clone(), around);
+                    self.deeds.push(after(second.into(), deed));
+                }
+            }
+            ("Elemental Shift", _) => {
+                self.does_now(Does::ChangeForm, To::Own);
+            }
+            // The wiki: about 3 seconds for both. The game has them too
+            ("Reform Carvings", _) => {
+                self.deeds
+                    .push(after(3, Deed::new(Does::ChangeForm, To::Own)));
+            }
+            (METAMORPHOSIS, _) => {
+                self.deeds
+                    .push(after(3, Deed::new(Does::BecomeOther, To::Own)));
+            }
+            (FLAME_CALL, _) => {
+                // "May" is all that the wiki has about how often
+                let calls = Deed::new(Does::CallOther, To::Own);
+                let nothing = Deed::new(Does::Heal(0), To::Own);
+                self.does_now(Does::OneOf(vec![calls, nothing]), To::Own);
+            }
+            ("Redemption of Purity", "summon") => {
+                let level = self.number(&effect.level)? as u32;
+                let points = self.numbers_of_game()?.bonus.0;
+                let spirit = Spirit::new(level, self.lasts(effect)?);
+                let spirit = spirit.attacks(Does::Damage(points, None));
+                self.does_now(Does::Summon(spirit), To::Own);
+            }
+            ("Redemption of Purity", _) if effect.to.is_none() => {
+                self.does_now(Does::Destroy, To::Target);
+            }
+            // Said with the spirit
+            ("Redemption of Purity", _) => {}
+            // See with_weapons
+            (THREE_FORGES, _) => {}
+            ("Yellow Snow", "remove_condition") => {
+                self.does_now(Does::RemoveCondition(1, None), To::Own);
+            }
+            ("Yellow Snow", "condition") => {
+                let disease = self.condition_of(effect, Condition::Disease)?;
+                let snowball = When::Uses(Which::Named("Snowball"));
+                let deed = Deed::new(disease, To::Target);
+                self.does_when(To::Own, UNTIL_REMOVED, snowball, deed);
+                self.holds_back(To::Own, UNTIL_REMOVED, 1, snowball);
+            }
+            // The database has 0 for it, and the game 50
+            ("Snowball", "damage") => {
+                let points = self.numbers_of_game()?.scale.0;
+                self.does_now(Does::Damage(points, None), To::Target);
+            }
+            _ => return None,
+        }
+        Some(())
+    }
+
+    fn numbers_of_game(&self) -> Option<&'static skills::SkillNumbers> {
+        skills::numbers(SkillId(*self.skill.ids.first()?))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    use std::path::Path;
+
+    use gw_record::world;
+
+    use super::*;
+
+    /// https://wiki.guildwars.com/wiki/Weapons_of_Three_Forges
+    #[test]
+    fn the_weapons_of_three_forges_stay_as_long_as_that_skill() {
+        let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let of = |id| world::skills_by_id(&home, &[id]).unwrap().remove(0);
+        let forges = of(3429);
+        let splinter = (792, of(792));
+        assert_eq!(splinter.1.name, "Splinter Weapon");
+        let plain = effects::read(3429, &forges, |_| 15, 0.0).unwrap().skill;
+        let made = with_weapons(plain, &forges, &[splinter], |_| 15);
+        let shown = format!("{made:?}");
+        // 20 seconds with 15 ranks, and 4% more for each of them
+        assert!(shown.contains("LeavesOneOf([Stay { lasts: 32s"), "{shown}");
+    }
+
+    /// https://wiki.guildwars.com/wiki/Resurrect_(monster_skill)
+    #[test]
+    fn a_skill_of_monsters_is_not_that_of_players_with_the_same_name() {
+        let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let lists = [305, 873].map(|id| world::skills_by_id(&home, &[id]).unwrap());
+        let lists = lists.map(|it| it.into_iter().map(|it| it.list).collect::<Vec<_>>());
+        assert_eq!(lists, [["monk"], ["monster"]]);
+    }
+}

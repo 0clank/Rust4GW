@@ -188,6 +188,9 @@ impl World {
             copies.collect::<Vec<_>>()
         });
         let waiting: Vec<_> = waiting.collect();
+        if waiting.is_empty() {
+            return;
+        }
         for (copier, which, lasts) in waiting {
             let used = &unit.skills[slot].skill;
             let is_wanted = is_one_of(which, used, SkillId(0));
