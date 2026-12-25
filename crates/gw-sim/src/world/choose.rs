@@ -306,7 +306,10 @@ impl World {
             let dead = |unit: &Unit| is_ally(unit) && unit.is_party() && unit.agent.is_dead();
             return Some((0, self.units.iter().position(dead)?));
         }
-        if does(|does| matches!(does, Does::Interrupt { .. })) {
+        let interrupts = |deed: &Deed| {
+            deed.only_if == OnlyIf::Always && matches!(deed.what, Does::Interrupt { .. })
+        };
+        if skill.deeds.iter().any(interrupts) {
             return self
                 .whom_to_interrupt(index, skill)
                 .map(|target| (1, target));
@@ -342,7 +345,7 @@ impl World {
                     .filter(|_| has_spirit || !goes_by_spirits(deed))
                     .map(|target| (3, target));
             }
-            if does(|does| matches!(does, Does::RemoveHex)) {
+            if does(|does| matches!(does, Does::RemoveHex | Does::RemoveHexOf(_))) {
                 let hexed = with_one(|it| it.kind == SkillKind::Hex && it.stay.condition.is_none());
                 return hexed.map(|target| (3, target));
             }
@@ -361,6 +364,11 @@ impl World {
                 let most_tired = tired.min_by(|(_, a), (_, b)| part(a).total_cmp(&part(b)));
                 return most_tired.map(|(target, _)| (3, target));
             }
+        }
+        // It takes health from an own minion
+        if skill.deeds.iter().any(|deed| deed.to == To::NearestMinion) {
+            let is_hurt = own_part < HURT && self.nearest_minion(index).is_some();
+            return is_hurt.then_some((3, index));
         }
         if skill.deeds.iter().any(|deed| deed.to == To::Pet) {
             return self.use_for_pet(index, skill, aim);

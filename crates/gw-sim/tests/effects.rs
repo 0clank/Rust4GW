@@ -575,13 +575,199 @@ fn harm_can_be_only_for_those_close_enough_or_with_a_hex() {
     let lost = |first: SimSkill| foes_lose([idle(900.0)], vec![first]);
     assert!(lost(only(1, Against::Within(800.0))).is_empty());
     assert_eq!(lost(only(1, Against::Within(1_000.0))), [20.0]);
-    assert!(lost(only(1, Against::HexedOrEnchanted)).is_empty());
+    // It takes both, and one of them is not enough
     let hex = skill(
         1,
         SkillKind::Hex,
         Aim::Foe,
         [Deed::new(stays(Gives::Armor(0)), To::Target)],
     );
-    let then = only(2, Against::HexedOrEnchanted);
-    assert_eq!(foes_lose([idle(900.0)], vec![hex, then]), [20.0]);
+    let poison = at_foe(2, Does::Leaves(Stay::condition(Condition::Crippled, LONG)));
+    let then = only(3, Against::SufferingAndMore);
+    let nothing = at_foe(1, damage(0));
+    let all = [
+        (hex.clone(), nothing.clone(), 0),
+        (nothing, poison.clone(), 0),
+        (hex, poison, 1),
+    ];
+    for (first, second, hits) in all {
+        let lost = foes_lose([idle(900.0)], vec![first, second, then.clone()]);
+        assert_eq!(lost.len(), hits);
+    }
+}
+
+/// Mind Wrack and Wither: once, when the last energy is gone.
+#[test]
+fn something_can_wait_until_no_energy_is_left() {
+    let hex = Stay::new(LONG)
+        .on(When::Drained, Deed::new(damage(83), To::Holder))
+        .counted(1, When::Drained);
+    let lost = |energy| {
+        let foe = || idle(900.0).fighter(unarmed().energy(20));
+        let hex = Does::Leaves(hex.clone());
+        let drain = |id| at_foe(id, Does::LoseEnergy(energy));
+        foes_lose([foe()], vec![at_foe(1, hex), drain(2), drain(3)])
+    };
+    assert!(lost(5).is_empty());
+    assert_eq!(lost(20), [83.0]);
+}
+
+/// Life Bond: whoever made it takes half of the damage of attacks, less 5.
+#[test]
+fn somebody_else_can_take_a_part_of_the_damage_of_attacks() {
+    let bond = Deed::new(stays(Gives::MakerTakes(50, 5)), To::Target);
+    let bond = skill(1, SkillKind::Enchantment, Aim::OtherAlly, [bond]);
+    let field = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+    let armed = unarmed().weapon((40, 40), DamageKind::Holy, ms(1_750));
+    let sim = Scenario::new(field.foe(idle(100.0)).foe(caster(bond)))
+        .player(player([]).fighter(armed))
+        .start();
+    let attacked = sim.world(|world| world.foes()[0].id);
+    send(&sim, Command::Attack(attacked));
+    wait(&sim, 10_000);
+    let lost = hurt(&sim, Who::Foe);
+    assert_eq!(lost[0], 40.0);
+    assert!(lost.ends_with(&[15.0, 20.0]), "{lost:?}");
+}
+
+/// Shield of Absorption: 5 less from the first hit, 10 less from the second, 15 less from the third.
+#[test]
+fn a_protection_can_grow_with_each_hit() {
+    let shield = at_foe(1, stays(Gives::LessEachTime(5)));
+    let hit = |id| at_foe(id, damage(50));
+    let lost = foes_lose([idle(900.0)], vec![shield, hit(2), hit(3), hit(4)]);
+    assert_eq!(lost, [45.0, 40.0, 35.0]);
+}
+
+/// Lightning Javelin: those on the way to the target, and nobody beside or behind it.
+#[test]
+fn a_skill_can_hit_those_on_the_way_to_the_target() {
+    let javelin = at_foe(1, damage(50));
+    let on_the_way = Deed::new(damage(30), To::FoesBetween);
+    let javelin = javelin.does(SkillKind::Spell, Aim::Foe, [on_the_way]);
+    let beside = Foe::at(500.0, 300.0)
+        .health(1_000)
+        .notices(0.0)
+        .fighter(unarmed());
+    let foes = [idle(800.0), idle(400.0), beside, idle(1_100.0)];
+    let sim = start(foes, [javelin]);
+    use_skill(&sim, 1);
+    wait(&sim, 2_000);
+    let is_hurt = |foe: &Agent| foe.health < 1.0;
+    let hurt: Vec<_> = sim.world(|world| world.foes().iter().map(is_hurt).collect());
+    assert_eq!(hurt, [false, true, false, false]);
+}
+
+/// Aggressive Refrain: a shout that ends begins its time anew.
+#[test]
+fn the_end_of_a_shout_can_renew_something() {
+    let refrain = Stay::new(ms(10_000))
+        .on(
+            When::ShoutEnds,
+            Deed::new(Does::Renew(ms(10_000)), To::Holder),
+        )
+        .on(When::RunsOut, Deed::new(damage(9), To::Holder));
+    let refrain = skill(
+        1,
+        SkillKind::Hex,
+        Aim::Foe,
+        [Deed::new(Does::Leaves(refrain), To::Target)],
+    );
+    let shout = Stay::new(ms(4_000)).gives(Gives::Armor(0));
+    let after_12_seconds = |kind| {
+        let shout = Deed::new(Does::Leaves(shout.clone()), To::Target);
+        let sim = start(
+            [idle(900.0)],
+            [refrain.clone(), skill(2, kind, Aim::Foe, [shout])],
+        );
+        use_skill(&sim, 1);
+        wait(&sim, 2_000);
+        use_skill(&sim, 2);
+        wait(&sim, 10_000);
+        hurt(&sim, Who::Foe).len()
+    };
+    assert_eq!(after_12_seconds(SkillKind::Shout), 0);
+    assert_eq!(after_12_seconds(SkillKind::Hex), 1);
+}
+
+/// Wastrel's Demise: 8 more each second.
+#[test]
+fn harm_can_grow_each_second() {
+    let each = Deed::new(damage(0), To::Holder).for_each(Each::Points(8), Per::SecondOn, None);
+    let hex = Stay::new(ms(3_500)).on(When::EachSecond, each);
+    let lost = foes_lose([idle(900.0)], vec![at_foe(1, Does::Leaves(hex))]);
+    let sim_goes_on = lost.windows(2).all(|two| two[1] - two[0] == 8.0);
+    assert!(sim_goes_on && !lost.is_empty(), "{lost:?}");
+}
+
+/// Desperation Blow: one of the conditions, and never two.
+#[test]
+fn one_of_several_things_happens_by_chance() {
+    let one_of = Does::OneOf(vec![
+        Deed::new(damage(3), To::Target),
+        Deed::new(damage(4), To::Target),
+    ]);
+    let skills = (1..=8).map(|id| at_foe(id, one_of.clone())).collect();
+    let lost = foes_lose([idle(900.0)], skills);
+    assert_eq!(lost.len(), 8);
+    assert!(lost.contains(&3.0) && lost.contains(&4.0), "{lost:?}");
+}
+
+/// Grenth's Balance: both have the same afterwards, as far as somebody can have it.
+#[test]
+fn two_can_share_their_health() {
+    let sim = start([idle(900.0)], [at_foe(1, Does::ShareHealth)]);
+    use_skill(&sim, 1);
+    wait(&sim, 1_000);
+    // 1,000 and 500: the foe gives 250, and the player is full already
+    let left = sim.world(|world| (world.foes()[0].health, world.player().unwrap().health));
+    assert!((left.0 - 0.75).abs() < 0.01, "{left:?}");
+    assert_eq!(left.1, 1.0);
+}
+
+/// Drain Delusions takes only hexes of mesmers, which Backfire is, and Barbs is one of a necromancer.
+#[test]
+fn a_hex_can_be_taken_by_its_profession() {
+    const BACKFIRE: u32 = 28;
+    const BARBS: u32 = 101;
+    let left = |id| {
+        let ends = on_self(When::EndsEarly, damage(6), To::Holder);
+        let hex = skill(id, SkillKind::Hex, Aim::Foe, [Deed::new(ends, To::Target)]);
+        let take = at_foe(2, Does::RemoveHexOf(Profession::Mesmer));
+        foes_lose([idle(900.0)], vec![hex, take]).len()
+    };
+    assert_eq!((left(BACKFIRE), left(BARBS)), (1, 0));
+}
+
+/// Shadow Form: the same skill keeps off spells and makes attacks weaker. Burning Speed: it is over after its own time, and not after
+/// that of the burning which it leaves then.
+#[test]
+fn one_skill_can_leave_several_things_on_somebody() {
+    let cannot_be_hit = Stay::new(ms(5_000)).gives(Gives::Immune(Immune::Spells));
+    let weaker = Stay::new(ms(5_000)).gives(Gives::LessPoints(10));
+    let burn = Does::Leaves(Stay::condition(Condition::Burning, ms(30_000)));
+    let at_the_end = Stay::new(ms(30_000)).on(When::Ends, Deed::new(damage(9), To::Holder));
+    let at_the_end = at_the_end.on(When::Ends, Deed::new(burn, To::Holder));
+    let all = [cannot_be_hit, weaker, at_the_end].map(Does::Leaves);
+    let all = all.map(|it| Deed::new(it, To::Target));
+    let sim = start(
+        [idle(900.0)],
+        [
+            skill(1, SkillKind::Other, Aim::Foe, all),
+            at_foe(2, damage(50)),
+            skill(
+                3,
+                SkillKind::Signet,
+                Aim::Foe,
+                [Deed::new(damage(50), To::Target)],
+            ),
+        ],
+    );
+    for slot in 1..=3 {
+        use_skill(&sim, slot);
+        wait(&sim, 1_000);
+    }
+    assert_eq!(hurt(&sim, Who::Foe), [40.0]);
+    wait(&sim, 3_000);
+    assert_eq!(hurt(&sim, Who::Foe)[..2], [40.0, 9.0]);
 }

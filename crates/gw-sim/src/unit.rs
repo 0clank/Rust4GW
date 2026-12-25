@@ -52,6 +52,8 @@ pub(crate) struct Unit {
     pub last_hit: f32,
     /// And what it took from somebody.
     pub last_dealt: f32,
+    /// How long the thing has been on it that does something at the moment.
+    pub last_on: Duration,
     /// Its pet is dead.
     pub lost_pet: bool,
     pub last_kept_off: f32,
@@ -214,6 +216,7 @@ impl Unit {
             down_until: Duration::ZERO,
             last_hit: 0.0,
             last_dealt: 0.0,
+            last_on: Duration::ZERO,
             lost_pet: false,
             last_kept_off: 0.0,
             last_critical: false,

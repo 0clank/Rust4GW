@@ -4,6 +4,7 @@ mod bonuses;
 mod coverage;
 mod effects;
 mod events;
+mod few_effects;
 mod gear;
 mod minions;
 mod more_effects;

@@ -120,6 +120,8 @@ pub enum While {
     Overcast,
     /// It has no stance, weapon spell and so on.
     Without(SkillKind),
+    NotOvercast,
+    HexedOrSuffering,
 }
 
 /// `Physical` is blunt, piercing or slashing.
@@ -436,6 +438,12 @@ pub enum Which {
     LastUsed,
     OfProfession(gw_core::Profession),
     NotOfProfession(gw_core::Profession),
+    /// Of this profession, and no hex.
+    NoHexOf(gw_core::Profession),
+    /// An attack that is not of this attribute.
+    AttacksNotOf(&'static str),
+    /// A spell of one of the two attributes.
+    SpellsOfEither(&'static str, &'static str),
 }
 
 /// The attributes with the elements of elementalists.
@@ -516,6 +524,14 @@ pub enum Per {
     OwnHealth,
     /// Enchantment that whoever does it keeps up.
     Maintained,
+    /// Like [`Self::Removed`], but only what comes from skills of this profession.
+    RemovedOf(gw_core::Profession),
+    /// Second since the thing that this comes from was put on somebody.
+    SecondOn,
+    /// Point of energy that whoever does it has now.
+    OwnEnergy,
+    /// Spirit or minion of whoever does it, in earshot.
+    OwnSummoned,
 }
 
 impl Does {
@@ -534,12 +550,15 @@ impl Does {
             Self::Leaves(stay) => {
                 let mut stay = stay.clone();
                 for gives in &mut stay.gives {
-                    if let Gives::HealthPips(pips) = gives {
-                        *pips = points as f32 * pips.signum();
+                    match gives {
+                        Gives::HealthPips(pips) => *pips = points as f32 * pips.signum(),
+                        Gives::Armor(armor) => *armor = points as i32 * armor.signum(),
+                        _ => {}
                     }
                 }
                 Self::Leaves(stay)
             }
+            Self::LeavesFor(stay) => Self::Leaves(stay.clone().lasting(stay.lasts * points)),
             other => other.clone(),
         }
     }
@@ -601,7 +620,15 @@ pub enum Against {
     NearEnemy(f32),
     /// Nobody else of its own side is this close.
     Alone(f32),
-    HexedOrEnchanted,
+    /// It has a condition, and also a hex or an enchantment.
+    SufferingAndMore,
+    /// It uses a skill of this kind now.
+    Using(SkillKind),
+    NotUsingSkill,
+    /// It neither attacks nor uses a skill.
+    Idle,
+    /// A spirit of its own side is in earshot.
+    NearSpirit,
     /// This close to whoever does it.
     Within(f32),
 }
@@ -668,6 +695,19 @@ pub enum Does {
     StrikeAs(DamageKind),
     /// Something that stays.
     Leaves(Stay),
+    /// The same, but its time is for each thing that the deed counts.
+    LeavesFor(Stay),
+    /// What this skill has left stays for this time from now on.
+    Renew(Duration),
+    /// One of these, by chance.
+    OneOf(Vec<Deed>),
+    /// Whoever has more health than the other gives half of the difference to it.
+    ShareHealth,
+    Overcast(u32),
+    /// All conditions of whoever does it go to the target, for this percent of the time that they have left.
+    GiveConditionsFor(u32),
+    /// The last hex that comes from a skill of this profession.
+    RemoveHexOf(gw_core::Profession),
     /// This happens at the same place, later.
     Later(Duration, Vec<Deed>),
     Summon(Spirit),
@@ -720,6 +760,11 @@ pub enum To {
     Minions(f32),
     /// The own pet, wherever it is.
     Pet,
+    NearestMinion,
+    /// Those on the other side who stand between whoever does it and the target.
+    FoesBetween,
+    /// Those on the other side who are this close to whoever does it, without the target.
+    OthersNear(f32),
     /// Whoever has the thing on that made this happen.
     Holder,
     /// Those on the other side of whoever has made the thing who are this close to the one that has it on.
@@ -737,6 +782,14 @@ pub enum OnlyIf {
     InterruptedSpell,
     /// This skill has removed something before.
     Removed,
+    NothingRemoved,
+    /// The target has a hex of this attribute,
+    HexOf(&'static str),
+    /// or none.
+    NoHexOf(&'static str),
+    InterruptedAttack,
+    /// Whoever does it has less health than the target.
+    LessHealth,
     HexOrEnchantment,
     /// So many hexes are on the target.
     Hexes(usize),
@@ -844,6 +897,32 @@ impl Stay {
         self
     }
 
+    /// One thing that does what both do. The first end counts, except for something that only says what happens at the end: that
+    /// knows the time of what comes then, and not its own.
+    pub(crate) fn and(mut self, other: Self) -> Self {
+        let is_only_end = |stay: &Self| {
+            stay.gives.is_empty()
+                && stay.gives_while.is_empty()
+                && stay.on.iter().all(|(when, _)| *when == When::Ends)
+        };
+        self.lasts = match (is_only_end(&self), is_only_end(&other)) {
+            (true, false) => other.lasts,
+            (false, true) => self.lasts,
+            _ => self.lasts.min(other.lasts),
+        };
+        for gives in other.gives {
+            if !self.gives.contains(&gives) {
+                self.gives.push(gives);
+            }
+        }
+        self.on.extend(other.on);
+        self.gives_while.extend(other.gives_while);
+        self.times = self.times.or(other.times);
+        self.counts = self.counts.or(other.counts);
+        self.upkeep = self.upkeep.max(other.upkeep);
+        self
+    }
+
     pub fn lasts(&self) -> Duration {
         self.lasts
     }
@@ -923,6 +1002,16 @@ pub enum Gives {
     LessDamageOf(DamageKind, u32),
     /// Heals so much of the next hit instead, and at most this.
     TurnsToHealth(u32),
+    /// Heals so much of each hit instead, and at most this.
+    AllToHealth(u32),
+    /// So many points less from the first hit, twice as many from the second, and so on.
+    LessEachTime(u32),
+    /// Whoever made it takes this percent of the damage of attacks instead, less so many points.
+    MakerTakes(u32, u32),
+    /// Its nearest minion takes this percent of the damage instead.
+    MinionTakes(u32),
+    NoBlock,
+    NoCritical,
     /// Chance in percent that its attacks miss.
     Miss(u32),
     Unblockable,
@@ -955,6 +1044,9 @@ pub enum Immune {
     Damage,
     /// Spells of the other side do nothing to it.
     Spells,
+    Enchantments,
+    /// It does not lose health in any other way than by damage.
+    HealthLoss,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1003,6 +1095,30 @@ pub enum When {
     RunsOut,
     /// It has less than half of its health now, and had more before.
     BelowHalf,
+    /// The same with a quarter.
+    BelowQuarter,
+    /// It has no energy left.
+    Drained,
+    /// Whoever made this uses such a skill on it.
+    GetsFromMaker(Which),
+    /// Somebody of the other side attacks it or uses a spell on it.
+    Targeted,
+    /// A shout, chant or echo on it is over.
+    ShoutEnds,
+    /// An enchantment on it is over.
+    EnchantmentEnds,
+    /// It would have been knocked down, but something kept that off.
+    KeepsUp,
+    /// Like [`Self::Struck`] and [`Self::Blocks`], but only by attacks from beside it.
+    StruckInMelee,
+    BlocksMelee,
+    /// Its attack was blocked.
+    IsBlocked,
+    /// It begins an attack or has used a skill.
+    Acts,
+    Sacrifices,
+    /// Each second while this is on it.
+    EachSecond,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1221,6 +1337,8 @@ pub(crate) struct Staying {
     pub by: gw_core::AgentId,
     pub until: Duration,
     pub times: Option<u32>,
+    /// How often it has made a hit weaker.
+    pub used: u32,
     pub stay: Stay,
 }
 
