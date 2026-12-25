@@ -34,7 +34,7 @@ use gw_core::{
     Skillbar, TitleId, Told, Vanquish, WeaponSet, range,
 };
 
-use crate::fight::{Dice, Laid, Pending};
+use crate::fight::{Dice, Laid, Pending, SecondStrike};
 use crate::scenario::{Character, Foe, Map, Obstacle, Scenario, SimChest, SimSkill};
 use crate::unit::{Role, Unit};
 use crate::{Ground, Stuff, ms};
@@ -362,6 +362,7 @@ pub struct World {
     dice: Dice,
     /// What skills do later.
     pending: Vec<Pending>,
+    second_strikes: Vec<SecondStrike>,
     shots: Vec<shots::Shot>,
     /// Traps, wells and wards.
     laid: Vec<Laid>,
@@ -783,6 +784,7 @@ impl World {
             flashes: 0,
             dice: Dice(scenario.seed),
             pending: Vec::new(),
+            second_strikes: Vec::new(),
             shots: Vec::new(),
             laid: Vec::new(),
             hidden: Vec::new(),
@@ -886,6 +888,7 @@ impl World {
             .collect();
         self.units.clear();
         self.pending.clear();
+        self.second_strikes.clear();
         self.shots.clear();
         self.laid.clear();
         self.hidden.clear();

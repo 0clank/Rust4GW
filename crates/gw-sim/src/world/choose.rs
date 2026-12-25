@@ -14,8 +14,12 @@ use crate::scenario::SimSkill;
 use crate::unit::{Doing, Role, Unit};
 
 /// Whom foes attack. Each of these adds to how much a target is worth, and one that is worth 1 more is chosen e times as often.
-/// Fitted with 2,024 new targets of attacks and 2,925 of spells in recordings of eight maps, without telling it the map.
+/// Fitted with 3,833 new targets of attacks and 4,075 of spells in recordings of 13 maps, without telling it the map.
 const WORTH_OF_SPIRIT: f32 = -1.2;
+/// More of it for foes below this level who fight from afar. In recordings of ten maps those of level 22 and 23 chose spirits a third
+/// as often as those of 24 to 30, also those of one kind on different maps. The wiki says nothing about it.
+const LOW_LEVEL: u32 = 24;
+const WORTH_OF_SPIRIT_TO_LOW_LEVELS: f32 = -1.0;
 /// More of it for the spirits of foes: in recordings only 28 of their 211 targets were spirits, where 97 would fit foes.
 const WORTH_OF_SPIRIT_TO_SPIRITS: f32 = -1.7;
 /// More of them for spells that hurt everybody near the target. Of 840 recorded ones 24% were on spirits, where 17% would fit without,
@@ -25,17 +29,19 @@ const WORTH_OF_MINION_TO_AREAS: f32 = -1.8;
 /// More of them for spells that do more near a spirit. Of 60 recorded Spirit Burns 65% were on spirits and one on a minion.
 const WORTH_OF_SPIRIT_WHERE_IT_HELPS: f32 = 2.5;
 const WORTH_OF_MINION_WHERE_SPIRITS_HELP: f32 = -3.0;
-const WORTH_OF_MINION: f32 = -0.1;
-const WORTH_OF_DISTANCE: f32 = -0.006;
+const WORTH_OF_MINION: f32 = -0.15;
+const WORTH_OF_DISTANCE: f32 = -0.005;
 /// For attacks of those who have to stand next to their target. They seldom walk past somebody.
-const WORTH_OF_DISTANCE_FROM_NEAR: f32 = -0.028;
+const WORTH_OF_DISTANCE_FROM_NEAR: f32 = -0.055;
+/// The same for the first target. They run past somebody for it more often.
+const WORTH_OF_DISTANCE_COMING: f32 = -0.011;
 /// Whoever does not reach further than this has to stand next to its target.
 const NEAR: f32 = 300.0;
 /// For each point of health it has now. https://wiki.guildwars.com/wiki/Foe: they choose the weakest by health and armor. With it the
 /// player, who has more health than heroes, needs no number of its own.
 const WORTH_OF_HEALTH: f32 = -0.0055;
 /// Without any health. With half of it, it is half as much.
-const WORTH_OF_WOUNDS: f32 = 1.5;
+const WORTH_OF_WOUNDS: f32 = 4.1;
 /// The same for spells.
 const WORTH_OF_WOUNDS_TO_SPELLS: f32 = 2.7;
 /// For each point of armor more than [`USUAL_ARMOR`]. Everybody in the recorded parties had about the usual armor. This is by how much
@@ -43,12 +49,12 @@ const WORTH_OF_WOUNDS_TO_SPELLS: f32 = 2.7;
 const WORTH_OF_ARMOR: f32 = -0.03;
 const USUAL_ARMOR: i32 = 60;
 /// Another foe has attacked the same target within [`SAME_FIGHT`]. It counts more for attacks than for spells.
-const WORTH_OF_COMPANY: f32 = 2.4;
+const WORTH_OF_COMPANY: f32 = 2.0;
 const WORTH_OF_COMPANY_TO_SPELLS: f32 = 1.55;
 const SAME_FIGHT: Duration = Duration::from_secs(4);
 /// The one it attacks now, when it chooses a target for a spell or an attack skill. In recordings 25 to 70% of the skills after an
 /// attack were on somebody else.
-const WORTH_OF_LAST_TO_SPELLS: f32 = 0.8;
+const WORTH_OF_LAST_TO_SPELLS: f32 = 1.8;
 const WORTH_OF_LAST_TO_ATTACK_SKILLS: f32 = 1.95;
 /// Each other one next to the target, for Spirit Rift. In 128 recorded casts it went where many stood, and no other spell did.
 const WORTH_OF_CROWD: f32 = 2.0;
@@ -57,6 +63,9 @@ const SPIRIT_RIFT: SkillId = SkillId(910);
 /// Chance that a foe looks for a target anew each 100 ms, also in the middle of an attack. It often finds the same again. With it as
 /// many attacks after attacks are on another target than in recordings of eight maps, 14% from afar and 13% hand to hand.
 const LOOKS_AGAIN: f32 = 0.019;
+/// The same for one that attacks a spirit. In 2,052 recorded attacks on spirits foes left one that was still there 190 times, and with
+/// the usual chance it was twice as often.
+const LOOKS_AGAIN_FROM_SPIRIT: f32 = 0.008;
 /// The same for a foe that is still too far away from its target to attack it. In recordings 0.9 others are nearer to a foe than the
 /// first one that it walks to and attacks, and 2.4 were two seconds before.
 const LOOKS_AGAIN_ON_ITS_WAY: f32 = 0.4;
@@ -97,6 +106,8 @@ struct Liking {
     distance: f32,
     company: f32,
     wounds: f32,
+    /// Has fought in the last seconds.
+    fights: f32,
     /// How often they turn to another one while the last is still there: 1,451 of 9,680 attacks of spirits, and 810 of 3,639 of
     /// minions.
     looks_again: f32,
@@ -105,12 +116,14 @@ const OF_SPIRITS: Liking = Liking {
     distance: -0.0019,
     company: 0.66,
     wounds: 0.59,
+    fights: 0.0,
     looks_again: 0.15,
 };
 const OF_MINIONS: Liking = Liking {
     distance: -0.0028,
     company: 0.48,
     wounds: 2.27,
+    fights: 0.6,
     looks_again: 0.22,
 };
 const MOST_COMPANY: usize = 3;
@@ -141,6 +154,14 @@ const OVERLOOKS_SPELLS: f32 = 0.4;
 /// late, and so sometimes not at all. In recordings of eight maps half of the interrupts of heroes began within 0.4 s of spells of
 /// 0.75 s, 0.5 s of those of 1 s, 0.6 s of those of 1.5 s, and 0.8 s of those of 2 s.
 const NOTICES_WITHIN: f32 = 1.2;
+
+/// Heroes use these on the weakest foe in range, and not on the target of the player: with somebody weaker there than that one, 66% of
+/// 767 recorded Spiritual Pains and 72% of 160 Putrid Biles were on the weakest, and 14 to 18% of the other skills.
+const FOR_THE_WEAKEST: [SkillId; 2] = [SPIRITUAL_PAIN, SkillId(2058)];
+// https://wiki.guildwars.com/wiki/Spiritual_Pain: "Heroes [...] will prioritize summoned creatures if in range"
+const SPIRITUAL_PAIN: SkillId = SkillId(1336);
+/// How often they do so.
+const FINDS_THE_WEAKEST: f32 = 0.85;
 
 /// Which skills somebody thinks about.
 #[derive(Clone, Copy, PartialEq)]
@@ -243,11 +264,18 @@ impl World {
         let is_near = own.reach <= NEAR;
         // One that has not fought yet runs past others to its first target
         let comes = own.fought_at.is_none_or(|at| at + SAME_FIGHT < self.now);
-        let of_distance = if attacks && is_near && !comes {
-            WORTH_OF_DISTANCE_FROM_NEAR
-        } else {
-            WORTH_OF_DISTANCE
+        let of_distance = match attacks && is_near {
+            true if comes => WORTH_OF_DISTANCE_COMING,
+            true => WORTH_OF_DISTANCE_FROM_NEAR,
+            false => WORTH_OF_DISTANCE,
         };
+        let is_low = own.level() < LOW_LEVEL && own.is_foe();
+        let of_spirit = WORTH_OF_SPIRIT
+            + if is_low && !is_near {
+                WORTH_OF_SPIRIT_TO_LOW_LEVELS
+            } else {
+                0.0
+            };
         let hits_area = skill.is_some_and(hits_area);
         let likes_crowds = skill.is_some_and(|it| it.data.id == SPIRIT_RIFT);
         let of_last = if likes_crowds { 0.0 } else { of_last };
@@ -276,7 +304,7 @@ impl World {
                 + of_wounds * (1.0 - unit.health_part())
                 + WORTH_OF_ARMOR * (unit.armor(DamageKind::Physical, 0) - USUAL_ARMOR) as f32;
             if unit.spirit.is_some() {
-                worth += WORTH_OF_SPIRIT;
+                worth += of_spirit;
             } else if unit.minion.is_some() {
                 worth += WORTH_OF_MINION;
             }
@@ -343,6 +371,7 @@ impl World {
         };
         let mates = self.units.iter().filter(|unit| is_mate(unit));
         let taken: Vec<_> = mates.filter_map(|unit| unit.aim).collect();
+        let fights = |unit: &Unit| unit.fought_at.is_some_and(|at| at + SAME_FIGHT > self.now);
         // One that turns away does not choose the same again
         let units = || self.units.iter().enumerate();
         let has_others = units().any(|(it, unit)| last != Some(it) && can(unit));
@@ -352,7 +381,8 @@ impl World {
                 let company = taken.iter().filter(|id| **id == unit.id()).count();
                 let worth = likes.distance * unit.distance_to(own)
                     + likes.company * company.min(MOST_COMPANY) as f32
-                    + likes.wounds * (1.0 - unit.health_part());
+                    + likes.wounds * (1.0 - unit.health_part())
+                    + if fights(unit) { likes.fights } else { 0.0 };
                 (index, worth)
             })
             .collect();
@@ -386,6 +416,8 @@ impl World {
         let is_on_its_way = aim.is_some_and(|aim| self.units[aim].distance_to(unit) > unit.reach);
         let often = if is_on_its_way {
             LOOKS_AGAIN_ON_ITS_WAY
+        } else if aim.is_some_and(|aim| self.units[aim].spirit.is_some()) {
+            LOOKS_AGAIN_FROM_SPIRIT
         } else {
             LOOKS_AGAIN
         };
@@ -1129,10 +1161,12 @@ impl World {
     }
 
     /// Whom a hero uses a hex on that waits for something, or what removes an enchantment. In recordings the target of the player
-    /// got 28 to 32% of these hexes and 36% of these removals, and the others went to somebody else in reach.
+    /// got 28 to 32% of these hexes and 36% of these removals, and the others went to somebody else in reach. Hexes that others near
+    /// the target get too are used on the target of the player: 78% of 368 Panics and 79% of 362 Blood Bonds.
     fn other_aim(&mut self, index: usize, skill: &SimSkill, aim: usize) -> Option<usize> {
         let own = &self.units[index];
         let waits = |deed: &Deed| matches!(&deed.what, Does::Leaves(stay) if !stay.on.is_empty());
+        let is_for_several = |deed: &Deed| waits(deed) && deed.to != To::Target;
         let is_hex = skill.kind == SkillKind::Hex && skill.deeds.iter().any(waits);
         let removes = skill
             .deeds
@@ -1158,6 +1192,10 @@ impl World {
             return others.get(place as usize).copied();
         }
         let is_hero = matches!(own.role, Role::Hero { .. });
+        if is_hero && FOR_THE_WEAKEST.contains(&skill.data.id) {
+            return Some(self.weakest(index, skill).unwrap_or(aim));
+        }
+        let is_hex = is_hex && !(is_hero && skill.deeds.iter().any(is_for_several));
         if !(is_hero && is_hex || (is_hero || own.is_foe()) && removes) {
             return Some(aim);
         }
@@ -1179,6 +1217,30 @@ impl World {
             .collect();
         let place = self.dice.roll() * fitting.len() as f32;
         fitting.get(place as usize).copied()
+    }
+
+    /// The foe in range with the smallest part of its health, or one that was summoned if the skill is against those. Sometimes nobody.
+    fn weakest(&mut self, index: usize, skill: &SimSkill) -> Option<usize> {
+        let finds = self.dice.roll() < FINDS_THE_WEAKEST;
+        let own = &self.units[index];
+        let is_there = |unit: &Unit| {
+            own.fights(unit)
+                && unit.is_up()
+                && unit.can_be_hurt()
+                && unit.distance_to(own) <= skill.range
+                && !(skill.kind == SkillKind::Hex
+                    && (unit.spirit.is_some() || unit.has_from(skill.data.id, None)))
+        };
+        let is_summoned = |unit: &Unit| unit.spirit.is_some() || unit.minion.is_some();
+        let units = || self.units.iter().enumerate();
+        let by_health = |a: &(usize, &Unit), b: &(usize, &Unit)| {
+            a.1.health_part().total_cmp(&b.1.health_part())
+        };
+        let summoned = units().filter(|(_, it)| is_there(it) && is_summoned(it));
+        let summoned = summoned.min_by(by_health);
+        let summoned = summoned.filter(|_| skill.data.id == SPIRITUAL_PAIN);
+        let fought = units().filter(|(_, it)| finds && is_there(it) && it.is_fought());
+        summoned.or(fought.min_by(by_health)).map(|(it, _)| it)
     }
 
     /// Heroes hardly ever interrupt others than their target: https://wiki.guildwars.com/wiki/Hero_behavior. In recordings 72 to 90%

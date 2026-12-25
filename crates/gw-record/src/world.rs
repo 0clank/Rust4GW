@@ -645,6 +645,15 @@ pub fn foe_weapons(home: &Path) -> Answer<Vec<(u32, u8, u32)>> {
     db::all(&db::read(home)?, sql, [], get).said()
 }
 
+/// From how far some kinds of foes attack, where it is less than their weapon should reach: model and distance.
+pub fn foe_reaches(home: &Path) -> Answer<Vec<(u32, u32)>> {
+    let sql = "SELECT seen_foe, reach FROM foe_reach";
+    db::all(&db::read(home)?, sql, [], |row| {
+        Ok((row.get(0)?, row.get(1)?))
+    })
+    .said()
+}
+
 /// Health of a usual foe of this level, in hard mode.
 pub fn hard_health(home: &Path, level: u8) -> Answer<Option<u32>> {
     let sql = "SELECT health + more_health_in_hard_mode FROM level WHERE level = ?";

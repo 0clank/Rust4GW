@@ -436,3 +436,53 @@ fn foes_turn_to_somebody_nearer_on_their_way() {
         assert!(on_hero >= 5, "{on_hero} of {}", first.len());
     }
 }
+
+/// Eight archers of this level have the player and a spirit beside it in reach. The part of their attacks that are on the spirit, and
+/// of those the part after which the next one is on the player.
+fn on_a_spirit(level: u32) -> (f32, f32) {
+    let spirit = Deed::new(Does::Summon(Spirit::new(15, ms(600_000))), To::Own);
+    let summon = SimSkill::new(1, Effect::Nothing).activation(ms(250)).does(
+        SkillKind::Ritual,
+        Aim::Own,
+        [spirit],
+    );
+    let fighter = Fighter::new(level).weapon((0, 0), DamageKind::Physical, ms(1_750));
+    let foes_of_it = (0..8).map(|_| archer(1_000.0).fighter(fighter.clone()));
+    let map = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+    let player = Character::new().health(480).energy(100).skill(summon);
+    let player = player.fighter(Fighter::new(20).armor(60));
+    let sim = Scenario::new(foes_of_it.fold(map, Map::foe))
+        .player(player)
+        .start();
+    use_on_first(&sim);
+    wait(&sim, 200_000);
+    let player = sim.world(|world| world.player().unwrap().id);
+    let all = attacks(&sim);
+    let (mut on_spirit, mut left, mut count) = (0, 0, 0);
+    for foe in foes(&sim) {
+        let own: Vec<_> = all.iter().filter(|it| it.1 == foe.id).collect();
+        for two in own.windows(2) {
+            count += 1;
+            on_spirit += usize::from(two[0].2 != player);
+            left += usize::from(two[0].2 != player && two[1].2 == player);
+        }
+    }
+    (
+        on_spirit as f32 / count as f32,
+        left as f32 / on_spirit as f32,
+    )
+}
+
+/// In recordings of ten maps foes of level 22 and 23 who fight from afar chose spirits a third as often as those of 24 to 30.
+#[test]
+fn foes_of_low_level_attack_spirits_less_often() {
+    let (high, low) = (on_a_spirit(26).0, on_a_spirit(22).0);
+    assert!(low > 0.0 && low < 0.7 * high, "{low} and {high}");
+}
+
+/// After 9% of 2,052 recorded attacks on spirits the foe left a spirit that was still there.
+#[test]
+fn foes_stay_with_a_spirit_that_they_attack() {
+    let left = on_a_spirit(26).1;
+    assert!((0.04..0.15).contains(&left), "{left}");
+}

@@ -30,7 +30,7 @@ const ENOUGH_HITS: u32 = 20;
 const SHOTS_OF_CREATURES: f32 = 1_200.0;
 /// How far necromancers of that kind attack from, as Mantid Drones and Red Yetis. Of 285 recorded attacks of seven kinds on three maps
 /// 97% came from at most 717 to 838 away, while others with their own weapon attacked from up to 1,200 and more.
-const REACH_OF_OWN_WEAPON_OF_NECROMANCERS: f32 = 800.0;
+const REACH_OF_OWN_WEAPON_OF_NECROMANCERS: f32 = 740.0;
 /// The attribute of claws, teeth and so on, which has no name in the game.
 pub const OWN_WEAPON: &str = "Own weapon";
 
@@ -199,21 +199,39 @@ pub fn flight(skill: &Skill) -> Flight {
     found.unwrap_or_default()
 }
 
-/// Bows have no name in the game, but take different times.
-fn bow(time: Option<f32>) -> &'static str {
+/// Bows have no name in the game, but take different times. Two and two take the same: of 102 recorded foes with one of 2 s, 70% shot
+/// first from as near as a shortbow reaches, and of 110 with one of 2.4 s, 10% from further than a recurve bow does.
+fn bow(time: Option<f32>, number: usize) -> &'static str {
+    let is_rare = |percent| number % 100 < percent;
     match time {
-        Some(time) if time < 2.2 => "flatbow",
+        Some(time) if time < 2.2 && is_rare(30) => "flatbow",
+        Some(time) if time < 2.2 => "shortbow",
         Some(time) if time > 2.6 => "hornbow",
+        _ if is_rare(12) => "longbow",
         _ => "recurve bow",
     }
 }
 
-/// As recordings show it, or else what its profession mostly holds. `attribute` is the one that most of its skills have.
+/// One of the values, as often as it was seen.
+fn one_of(counts: &BTreeMap<String, u32>, number: usize) -> Option<f32> {
+    let all: u32 = counts.values().sum();
+    let mut left = number as u32 % all.max(1);
+    let chosen = counts.iter().find(|(_, count)| {
+        let is_it = left < **count;
+        left = left.saturating_sub(**count);
+        is_it
+    });
+    chosen.and_then(|(value, _)| value.parse().ok())
+}
+
+/// As recordings show it, or else what its profession mostly holds. `attribute` is the one that most of its skills have. Foes of the
+/// same kind have different bows: `number` decides between them.
 pub fn of_foe(
     stats: &[&Numbers],
     own: Option<&Numbers>,
     profession: Option<Profession>,
     attribute: Option<&str>,
+    number: usize,
     all: &Weapons,
 ) -> Option<Weapon> {
     let usual = |counts: &BTreeMap<String, u32>| {
@@ -221,13 +239,19 @@ pub fn of_foe(
         most.and_then(|(value, _)| value.parse::<f32>().ok())
     };
     let time = own.and_then(|it| usual(&it.attack_time));
-    let time = time.filter(|time| *time > 0.5);
+    let has_bow = own
+        .and_then(|it| usual(&it.weapon))
+        .is_some_and(|it| it as u32 & 0xff == 1);
+    let varied = own
+        .filter(|_| has_bow)
+        .and_then(|it| one_of(&it.attack_time, number / 100));
+    let time = varied.or(time).filter(|time| *time > 0.5);
     // The game adds other bits for what is in the other hand
     let kind = own
         .and_then(|it| usual(&it.weapon))
         .map(|it| it as u32 & 0xff);
     let name = match kind {
-        Some(1) => bow(time),
+        Some(1) => bow(time, number),
         Some(2) => "axe",
         Some(3) => "hammer",
         Some(4) => "daggers",
@@ -239,7 +263,7 @@ pub fn of_foe(
             Some(Profession::Warrior) => "sword",
             Some(Profession::Assassin) => "daggers",
             Some(Profession::Dervish) => "scythe",
-            Some(Profession::Ranger) => bow(time),
+            Some(Profession::Ranger) => bow(time, number),
             Some(Profession::Paragon) => "spear",
             _ => "wand",
         },
@@ -353,6 +377,7 @@ mod tests {
             Some(numbers),
             Some(profession),
             None,
+            50,
             &weapons(),
         )
         .unwrap()
@@ -362,7 +387,7 @@ mod tests {
     #[test]
     fn only_weapons_of_fighters_do_more_damage_in_hard_mode() {
         let damage = |of| {
-            let weapon = of_foe(&[], None, Some(of), None, &weapons()).unwrap();
+            let weapon = of_foe(&[], None, Some(of), None, 0, &weapons()).unwrap();
             weapon.in_hard_mode().damage
         };
         assert_eq!(damage(Profession::Warrior), (20, 27));
@@ -371,19 +396,36 @@ mod tests {
 
     #[test]
     fn a_stronger_weapon_does_more_of_both_ends_of_its_damage() {
-        let sword = of_foe(&[], None, Some(Profession::Warrior), None, &weapons()).unwrap();
+        let sword = of_foe(&[], None, Some(Profession::Warrior), None, 0, &weapons()).unwrap();
         // 1.5 times 15 to 22
         assert_eq!(sword.stronger(150).damage, (23, 33));
+    }
+
+    #[test]
+    fn foes_of_a_kind_have_bows_as_often_as_recorded() {
+        let mut both = seen("1", "2.025", (0, 0));
+        both.attack_time.insert("2.7".to_owned(), 15);
+        let ranger = Some(Profession::Ranger);
+        let bows = (0..2_000).map(|number| {
+            let weapon = of_foe(&[&both], Some(&both), ranger, None, number, &weapons());
+            weapon.unwrap().name
+        });
+        let mut count = BTreeMap::new();
+        bows.for_each(|bow| *count.entry(bow).or_insert(0) += 1);
+        assert_eq!(
+            count,
+            [("flatbow", 150), ("shortbow", 350), ("hornbow", 1_500)].into()
+        );
     }
 
     /// Red Yetis, with 14 critical hits of 35, and Afflicted Necromancers, who shoot like wands.
     #[test]
     fn necromancers_with_their_own_weapon_come_closer() {
         let reach = |hits, profession| foe(&seen("0", "1.75", hits), profession).reach;
-        assert_eq!(reach((21, 14), Profession::Necromancer), 800.0);
+        assert_eq!(reach((21, 14), Profession::Necromancer), 740.0);
         let mut unknown = seen("0", "1.75", (33, 8));
         unknown.weapon.clear();
-        assert_eq!(foe(&unknown, Profession::Necromancer).reach, 800.0);
+        assert_eq!(foe(&unknown, Profession::Necromancer).reach, 740.0);
         let wand = range::exact::SPELL;
         assert_eq!(reach((60, 1), Profession::Necromancer), wand);
         assert_eq!(reach((21, 14), Profession::Elementalist), wand);
@@ -395,7 +437,7 @@ mod tests {
         let held = |kind, attribute| {
             let seen = seen(kind, "1.75", (0, 0));
             let monk = Some(Profession::Monk);
-            let weapon = of_foe(&[&seen], Some(&seen), monk, Some(attribute), &weapons());
+            let weapon = of_foe(&[&seen], Some(&seen), monk, Some(attribute), 0, &weapons());
             weapon.unwrap().kind
         };
         assert_eq!(held("10", "Healing Prayers"), DamageKind::Holy);
@@ -410,7 +452,10 @@ mod tests {
         let hammer = foe(&seen("3", "1.75", (0, 0)), Profession::Warrior);
         assert_eq!((hammer.name, hammer.damage), ("hammer", (19, 35)));
         let bow = |time| foe(&seen("513", time, (0, 0)), Profession::Ranger).name;
-        assert_eq!([bow("2.475"), bow("2.7")], ["recurve bow", "hornbow"]);
+        assert_eq!(
+            [bow("2.025"), bow("2.475"), bow("2.7")],
+            ["shortbow", "recurve bow", "hornbow"]
+        );
     }
 
     /// The hits of Kappas and of Mantid Monitors, which both have no weapon.

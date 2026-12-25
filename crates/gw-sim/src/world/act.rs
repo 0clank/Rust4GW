@@ -83,7 +83,10 @@ const OVERLOOKS_FOES: f32 = 0.22;
 const IN_PLACE: f32 = 25.0;
 /// Foes and heroes go on for up to so long after somebody is in range. With it they stand as far from their targets as in recordings
 /// of eight maps, where 6% of the foes and 10% of the heroes that had walked up were at the edge of their range.
-const WALKS_ON: Duration = ms(700);
+const WALKS_ON: Duration = ms(900);
+/// The same for foes that have fought already and go after somebody. Of the recorded ways of foes from afar between two attacks four
+/// of nine were longer than 300, and only three of ten when they stopped as soon as others.
+const WALKS_ON_AFTER_SOMEBODY: Duration = ms(1_800);
 /// So far apart two fight hand to hand: recorded foes stood 104 from their target on average.
 const HAND_TO_HAND: f32 = 85.0;
 /// How far minions stand from each other. In calm moments of three recordings the nearest other one was 45 to 48 away in the middle.
@@ -115,11 +118,31 @@ impl World {
             if self.dice.roll() < part {
                 self.units[index].rests_until = self.now + least + more.mul_f32(self.dice.roll());
             }
+            self.looks_for_another(index);
             self.units[index].agent.position
         } else {
             self.beside_player(index)
         };
         self.units[index].led = Some((turn, place));
+    }
+
+    /// A minion on its way to a foe chooses again.
+    fn looks_for_another(&mut self, index: usize) {
+        let unit = &self.units[index];
+        let is_pet = unit.minion.as_ref().is_some_and(|it| it.is_pet);
+        let Doing::Attack(id) = unit.doing else {
+            return;
+        };
+        let foe = self.find(id);
+        let is_there = foe.is_none_or(|it| self.units[it].distance_to(unit) <= range::NEARBY);
+        if is_pet || is_there {
+            return;
+        }
+        // As if it had none yet
+        self.units[index].aim = None;
+        if let Some(chosen) = self.whom_minions_attack(index) {
+            self.units[index].doing = Doing::Attack(self.units[chosen].id());
+        }
     }
 
     /// Heroes and foes decide what to do next.
@@ -681,8 +704,10 @@ impl World {
         }
         let away = self.units[index].distance_to(&self.units[target]);
         if away > range && self.units[index].walks_on.is_none() {
-            let most = match self.units[index].minion {
+            let unit = &self.units[index];
+            let most = match unit.minion {
                 Some(_) => LEG,
+                None if unit.is_foe() && unit.fought_at.is_some() => WALKS_ON_AFTER_SOMEBODY,
                 None => WALKS_ON,
             };
             let time = most.mul_f32(self.dice.roll()).as_secs_f32();

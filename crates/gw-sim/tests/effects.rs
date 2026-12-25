@@ -1795,6 +1795,56 @@ fn dagger_attacks_work_only_in_their_order() {
     assert_eq!(lost(&[1, 2], 16_000).0, [1.0]);
 }
 
+/// The second hit of a dual attack comes 330 ms after the first, and not any more if whoever attacks has died until then.
+#[test]
+fn the_other_dagger_follows_a_moment_later() {
+    let sim = start(
+        [idle(100.0)],
+        [dagger_attack(1, 1, 2, 0), dagger_attack(2, 300, 3, 4)],
+    );
+    use_skill(&sim, 1);
+    wait(&sim, 1_500);
+    use_skill(&sim, 2);
+    let hits = || {
+        hurt(&sim, Who::Foe)
+            .iter()
+            .filter(|it| **it == 300.0)
+            .count()
+    };
+    let mut waited = 0;
+    while hits() == 0 && waited < 3_000 {
+        wait(&sim, 10);
+        waited += 10;
+    }
+    assert_eq!(hits(), 1);
+    wait(&sim, 250);
+    assert_eq!(hits(), 1);
+    wait(&sim, 150);
+    assert_eq!(hits(), 2);
+}
+
+/// https://wiki.guildwars.com/wiki/Healer's_Boon: it makes what a spell heals more, but not what an enchantment heals later.
+#[test]
+fn a_healer_makes_only_what_it_heals_itself_more() {
+    let more = || for_self(1, stays(Gives::HealsPercent(50)));
+    let hurts = || for_self(2, Does::LoseHealth(300));
+    let gained = |heals: SimSkill| {
+        let sim = start([idle(100.0)], [more(), hurts(), heals]);
+        for slot in [1, 2] {
+            use_skill(&sim, slot);
+            wait(&sim, 1_000);
+        }
+        let before = health(&sim);
+        use_skill(&sim, 3);
+        wait(&sim, 1_500);
+        (health(&sim) - before).round()
+    };
+    let heal = || Does::Heal(40);
+    assert_eq!(gained(for_self(3, heal())), 60.0);
+    let later = Stay::new(ms(500)).on(When::Ends, Deed::new(heal(), To::Holder));
+    assert_eq!(gained(for_self(3, Does::Leaves(later))), 40.0);
+}
+
 /// Whoever chooses its skills by itself keeps to the order too, and does not begin anew as long as it can go on.
 #[test]
 fn foes_use_dagger_attacks_in_their_order() {
