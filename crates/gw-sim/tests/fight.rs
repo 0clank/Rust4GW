@@ -1556,6 +1556,7 @@ fn worn(when: While, points: i32) -> MoreArmor {
         when,
         against: Vec::new(),
         from: Vec::new(),
+        piece: None,
         points,
     }
 }
@@ -1627,6 +1628,7 @@ fn a_rune_of_absorption_takes_points_off_physical_damage_only() {
         Fighter::new(20).armor(60).less_from(LessDamage {
             when: While::Always,
             from: DamageKind::Physical,
+            piece: None,
             points: 3,
             chance,
         })
@@ -2097,4 +2099,36 @@ fn becoming_dazed_interrupts_a_spell() {
     };
     assert!(finishes(Condition::Burning));
     assert!(!finishes(Condition::Dazed));
+}
+
+/// Hits by a spell of 100 on somebody with 40 more armor on the chest, and 20 more damage on the legs.
+#[test]
+fn a_hit_strikes_one_piece_of_armor() {
+    let hits = |seed| {
+        let chest = MoreArmor {
+            piece: Some(Piece::Chest),
+            ..worn(While::Always, 40)
+        };
+        let legs = LessDamage {
+            when: While::Always,
+            from: DamageKind::Fire,
+            piece: Some(Piece::Legs),
+            points: -20,
+            chance: 100,
+        };
+        let fighter = Fighter::new(20).armor(60).more_armor(chest).less_from(legs);
+        let sim = Scenario::new(field().foe(target(fighter)))
+            .player(mage([spell(1, fire(100))]))
+            .seed(seed)
+            .start();
+        use_skill(&sim, 1);
+        wait(&sim, 3_000);
+        hurt(&sim, Who::Foe)[0].round() as u32
+    };
+    let all: Vec<_> = (0..800).map(hits).collect();
+    let part = |points| all.iter().filter(|it| **it == points).count() as f32 / 8.0;
+    // Three, two and three of eight
+    assert!((part(50) - 37.5).abs() < 5.0, "{}", part(50));
+    assert!((part(120) - 25.0).abs() < 5.0, "{}", part(120));
+    assert!((part(100) - 37.5).abs() < 5.0, "{}", part(100));
 }

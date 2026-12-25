@@ -667,13 +667,6 @@ pub(super) fn weapons(db: &Connection) -> Sql<BTreeMap<String, WeaponNumbers>> {
     Ok(found.into_iter().collect())
 }
 
-/// How often a hit strikes each part of the body, in percent.
-pub(super) fn hit_percents(db: &Connection) -> Sql<BTreeMap<String, f32>> {
-    let sql = "SELECT name, hit_percent FROM body_part";
-    let found = all(db, sql, [], |row| Ok((row.get(0)?, row.get(1)?)))?;
-    Ok(found.into_iter().collect())
-}
-
 pub(super) fn consumables(db: &Connection) -> Sql<Vec<Consumable>> {
     let sql = "SELECT game_skill, item, whole_party FROM consumable ORDER BY game_skill";
     let mut found = all(db, sql, [], |row| {
