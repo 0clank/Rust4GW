@@ -33,6 +33,8 @@ pub struct Scenario {
     pub(crate) experience: u32,
     pub(crate) titles: Vec<(TitleId, u32)>,
     pub(crate) title_effects: Vec<(TitleId, SkillId, crate::fight::Stay)>,
+    pub(crate) begins_with: Vec<(bool, SimSkill)>,
+    pub(crate) ghost: Option<SimSkill>,
     pub(crate) deeds: Deeds,
     pub(crate) ping: Duration,
     pub(crate) loading: Duration,
@@ -65,6 +67,8 @@ impl Scenario {
             experience: 0,
             titles: Vec::new(),
             title_effects: Vec::new(),
+            begins_with: Vec::new(),
+            ghost: None,
             deeds: Deeds::default(),
             ping: ms(50),
             loading: ms(3_000),
@@ -141,6 +145,25 @@ impl Scenario {
     /// What the player has on while this title is shown.
     pub fn title_gives(mut self, title: TitleId, skill: SkillId, stay: crate::fight::Stay) -> Self {
         self.title_effects.push((title, skill, stay));
+        self
+    }
+
+    /// The player uses this on arrival and after each resurrection, for example the disguise of a quest. It costs nothing.
+    pub fn player_begins_with(mut self, skill: SimSkill) -> Self {
+        self.begins_with.push((false, skill));
+        self
+    }
+
+    /// The whole party does.
+    pub fn party_begins_with(mut self, skill: SimSkill) -> Self {
+        self.begins_with.push((true, skill));
+        self
+    }
+
+    /// What a member of the party becomes that dies with the highest death penalty in the fight against somebody with
+    /// [`Fighter::needs_rest`].
+    pub fn ghost(mut self, skill: SimSkill) -> Self {
+        self.ghost = Some(skill);
         self
     }
 

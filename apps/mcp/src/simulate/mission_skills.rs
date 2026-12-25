@@ -1,9 +1,11 @@
 //! Forms, titles, and skills of missions and of things that are carried, by their names like in [`super::rare_effects`].
 
+use std::time::Duration;
+
 use gw_core::range;
 use gw_record::world::Effect;
 use gw_sim::fight::{
-    Against, Attributes, Condition, DamageKind, Deed, Does, Gives, Stay, To, When, Which,
+    Against, Attributes, Condition, DamageKind, Deed, Does, Gives, To, When, Which,
 };
 
 use super::effects::{Reader, UNTIL_REMOVED};
@@ -15,29 +17,135 @@ const EARSHOT: f32 = range::exact::EARSHOT;
 /// What the player gets back for each hit in the first form of the bear. A guess: the wiki does not say how much it is.
 // https://wiki.guildwars.com/wiki/Ursan_Aura
 const ENERGY_OF_HITS: u32 = 1;
-/// The skills of each form in their order, by their numbers in the game, and of which kind they are in the database. The game
-/// has the same numbers for those of a quest.
-// https://wiki.guildwars.com/wiki/Norn_Blessing_skill
-pub const FORMS: [(&str, &[u32], &str); 4] = [
-    (
+/// Something that replaces the skills of whoever takes it on.
+pub struct Form {
+    pub name: &'static str,
+    /// Its own number if it is no skill of the database, but a disguise that somebody gets at a place.
+    pub disguise: Option<u32>,
+    /// The skills in their order, by their numbers in the game.
+    pub bar: &'static [u32],
+    /// Which kind they are in the database. The game has the same numbers for those of a quest.
+    pub kind: &'static str,
+    /// How long an attack takes for those who fight with bare hands.
+    pub fists: Option<Duration>,
+}
+
+const fn form(name: &'static str, bar: &'static [u32], kind: &'static str) -> Form {
+    Form {
+        name,
+        disguise: None,
+        bar,
+        kind,
+        fists: None,
+    }
+}
+
+const fn disguise(
+    id: u32,
+    name: &'static str,
+    bar: &'static [u32],
+    kind: &'static str,
+    fists: Option<Duration>,
+) -> Form {
+    Form {
+        name,
+        disguise: Some(id),
+        bar,
+        kind,
+        fists,
+    }
+}
+
+/// https://wiki.guildwars.com/wiki/G.O.L.E.M._(disguise) and https://wiki.guildwars.com/wiki/Going_Commando
+const FISTS: Option<Duration> = Some(Duration::from_millis(1_330));
+
+/// What a member of the party becomes who dies in the fight against Dhuum.
+pub const GHOST: &str = "Spirit Form";
+
+/// The blessings are on https://wiki.guildwars.com/wiki/Norn_Blessing_skill, and the others on their own pages.
+pub const FORMS: [Form; 14] = [
+    form(
         "Ursan Blessing",
         &[2375, 2376, 2377, 2378, 2389],
         "norn Blessing skill",
     ),
-    (
+    form(
         "Volfen Blessing",
         &[2380, 2381, 2382, 2383, 2389],
         "norn Blessing skill",
     ),
-    (
+    form(
         "Raven Blessing",
         &[2385, 2386, 2387, 2388, 2389],
         "norn Blessing skill",
     ),
-    (
+    form(
         "Ursan Aura",
         &[2375, 2376, 2377, 2378],
         "blood Washes Blood skill",
+    ),
+    form("Junundu Feast", &[1861, 1863, 1864], "junundu skill"),
+    form(
+        "Siege Devourer",
+        &[2508, 2506, 2507, 2505, 2509, 2513],
+        "devourer skill",
+    ),
+    disguise(
+        1437,
+        "Desert Wurm",
+        &[1439, 1440, 1862, 1441, 1442, 1438, 1865, 1443],
+        "junundu skill",
+        None,
+    ),
+    disguise(
+        3377,
+        "G.O.L.E.M.",
+        &[3381, 3383, 3379, 3382, 3302, 3378, 3384, 3298],
+        "g.O.L.E.M. skill",
+        FISTS,
+    ),
+    disguise(
+        3304,
+        "Going Commando",
+        &[3295, 3296, 3290, 3291, 3292, 3293, 3294, 3297],
+        "going Commando skill",
+        FISTS,
+    ),
+    disguise(
+        3134,
+        GHOST,
+        &[3087, 3088, 3089, 3090, 3091],
+        "spirit Form skill",
+        None,
+    ),
+    disguise(
+        3069,
+        "Agent of the Mad King",
+        &[3070, 3071, 3072, 3073],
+        "agent of the Mad King skill",
+        None,
+    ),
+    disguise(
+        3248,
+        "Keiran Thackeray",
+        &[3235, 3236, 3237, 3238, 3239, 3240, 3241],
+        "keiran Thackeray skill",
+        None,
+    ),
+    // The last one is the usual Resurrection Signet
+    disguise(
+        2757,
+        "Candy Corn Infantry",
+        &[2758, 2759, 2763, 2760, 2761, 2762, 2764, 2],
+        "candy Corn Infantry skill",
+        None,
+    ),
+    disguise(
+        2333,
+        "Brawling",
+        &[2334, 2335, 2337, 2338, 2340, 2342, 2341, 2343],
+        "brawling skill",
+        None,
     ),
 ];
 /// Titles that do something as long as they are shown: the number of the skill, and the only region where they do.
@@ -180,16 +288,6 @@ impl Reader<'_> {
             }
             ("Volatile Charr Crystal", "damage") => {
                 self.does_now(Does::Damage(points?, None), foes_near(NEARBY));
-            }
-            ("Phase Shield", "other") if effect.lasts.is_some() => {
-                // It takes Spectral Agony off too, which the shield keeps from doing anything
-                if effect.text.as_deref()?.starts_with("shield prevents") {
-                    let shield = Does::Leaves(Stay::new(lasts).gives(Gives::Absorbs(250)));
-                    self.does_now(shield.clone(), To::Own);
-                    self.does_now(shield, To::AlliesAround(NEARBY));
-                } else {
-                    return None;
-                }
             }
             ("Spiritual Healing", "heal") => {
                 self.does_now(Does::Heal(points?), To::Target);

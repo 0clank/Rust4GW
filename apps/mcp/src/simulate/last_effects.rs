@@ -297,6 +297,10 @@ impl Reader<'_> {
                 let stay = Stay::new(UNTIL_REMOVED).gives(Gives::DoubleUpkeep);
                 self.of_its_spirit(|spirit| spirit.zone(ZoneFor::All, stay))?;
             }
+            ("Favorable Winds", "other") => {
+                let stay = Stay::new(UNTIL_REMOVED).gives(Gives::ArrowsFaster(100));
+                self.of_its_spirit(|spirit| spirit.zone(ZoneFor::All, stay))?;
+            }
             ("Equinox", "other") => {
                 // The 10 are in the text alone
                 let stay = Stay::new(UNTIL_REMOVED).gives(Gives::MoreOvercast(10));

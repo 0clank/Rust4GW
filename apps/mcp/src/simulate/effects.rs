@@ -16,6 +16,7 @@ use super::creature_skills;
 use super::minions;
 use super::more_effects::{doubles_favor, is_while_used};
 use super::pets;
+use super::single_skills;
 use super::weapons;
 use super::words::condition;
 
@@ -63,6 +64,9 @@ const PROJECTILES: [&str; 23] = [
     "Vial of Purified Water",
     "Water Trident",
 ];
+
+/// The kind of a skill that is a disguise.
+pub const FORM: &str = "form";
 
 const DEATH_MAGIC: &str = "Death Magic";
 
@@ -140,10 +144,14 @@ pub fn longer_weapons(spawning_power: u32) -> f32 {
 /// With how far the weapon reaches. `None` if the game has no such skill.
 pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -> Option<Read> {
     let rank = skill.attribute.as_deref().map_or(0, &rank_of);
-    let real = SimSkill::real(SkillId(id), rank, gw_sim::Effect::Nothing)?;
+    let nothing = gw_sim::Effect::Nothing;
+    // Some of those that nobody uses are not in the numbers of the game, and theirs would not count
+    let is_unused = [FORM, "effect", "flux effect"].contains(&skill.skill_type.as_str());
+    let unused = || is_unused.then(|| SimSkill::new(id, nothing));
+    let real = SimSkill::real(SkillId(id), rank, nothing).or_else(unused)?;
     let kind = kind_of(&skill.skill_type);
     // Read off skills whose target is known: 0 is oneself, 3 an ally, 4 another ally, 5 and 16 a foe
-    let aim = match skills::numbers(SkillId(id))?.target {
+    let aim = match skills::numbers(SkillId(id)).map_or(0, |it| it.target) {
         _ if creature_skills::aim_of(&skill.name).is_some() => {
             creature_skills::aim_of(&skill.name)?
         }
@@ -184,7 +192,8 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
         last_damage: 0,
         missing: Vec::new(),
     };
-    for effect in &skill.does {
+    let is_alone = reader.alone().is_some();
+    for effect in skill.does.iter().filter(|_| !is_alone) {
         let is_done = reader.pays_back(effect).is_some()
             || reader.changed(effect).is_some()
             || reader.effect(effect).is_some()
@@ -261,6 +270,7 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
     if let Some(armor) = exposed {
         skill_of_game = skill_of_game.exposes(armor);
     }
+    skill_of_game = single_skills::limits(&skill.name, skill_of_game);
     if skill.name == creature_skills::DEVOURER_SIEGE {
         skill_of_game = skill_of_game.not_nearer(range::exact::NEARBY).flies();
     }
@@ -1147,7 +1157,7 @@ mod tests {
         assert_has(979, 12, &mistrust);
         let panic = deeds(52, 12);
         assert!(panic.contains("UsesSkill, Deed { what: Interrupt { only_spells: false }"));
-        let on_all = "spreads: false }), to: FoesAround { range: 252.0, with_target: true";
+        let on_all = "}), to: FoesAround { range: 252.0, with_target: true";
         assert!(panic.contains(on_all), "{panic}");
     }
 

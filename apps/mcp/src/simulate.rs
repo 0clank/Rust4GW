@@ -20,6 +20,7 @@ mod player_skills;
 mod prepares;
 mod rare_effects;
 mod shrines;
+mod single_skills;
 mod weapons;
 mod words;
 
@@ -145,6 +146,8 @@ pub struct Options {
     team: Option<PathBuf>,
     /// A folder for a file with everything that happens, for each run.
     events: Option<PathBuf>,
+    /// What the whole party has on from the start, see [`Loader::given`].
+    with: Vec<String>,
 }
 
 impl Options {
@@ -155,6 +158,7 @@ impl Options {
             seed: 0,
             team: None,
             events: None,
+            with: Vec::new(),
         };
         while let Some(argument) = arguments.next() {
             if argument == "--team" {
@@ -163,6 +167,10 @@ impl Options {
             }
             if argument == "--events" {
                 options.events = Some(arguments.next()?.into());
+                continue;
+            }
+            if argument == "--with" {
+                options.with.push(arguments.next()?);
                 continue;
             }
             let number = arguments.next()?.parse().ok()?;
@@ -182,6 +190,12 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
     let map = loader.map(id)?;
     let party = loader.party(options.team.as_deref())?;
     let titles = loader.title_stays()?;
+    let given = options.with.iter().map(|name| loader.given(name));
+    let given = given.collect::<Answer<Vec<_>>>()?;
+    let ghost = match loader.needs_ghosts {
+        true => Some(loader.given(mission_skills::GHOST)?),
+        false => None,
+    };
     let size = 1 + party.1.len() as u32;
     let file = read_file(&home.join(BOT), SystemTime::now()).map_err(|it| format!("{it:?}"))?;
     // As in the window. Without them, the skills would be used from 1 to 8
@@ -202,6 +216,12 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         }
         for (title, skill, stay) in &titles {
             scenario = scenario.title_gives(*title, *skill, stay.clone());
+        }
+        for skill in &given {
+            scenario = scenario.party_begins_with(skill.clone());
+        }
+        if let Some(ghost) = &ghost {
+            scenario = scenario.ghost(ghost.clone());
         }
         let sim = scenario.hard_mode().seed(seed).start();
         sim.world(|world| world.after(LONGEST, |world| world.close_client()));
@@ -498,12 +518,16 @@ impl Bearer {
                 name if !self.of_form.is_empty() => {
                     let skills = self.of_form.iter();
                     let skills = skills.filter_map(|it| Some(it.skill(rank)?.0));
+                    let skills: Vec<_> = skills.collect();
+                    let feast = single_skills::feast(name, skills.clone());
+                    let mut forms = mission_skills::FORMS.iter();
                     let form = Does::TakeForm {
-                        skills: skills.collect(),
+                        skills,
                         // https://wiki.guildwars.com/wiki/Volfen_Blessing: "You lose all effects"
                         loses_effects: name.ends_with(" Blessing"),
+                        fists: forms.find(|it| it.name == name).and_then(|it| it.fists),
                     };
-                    read.skill.first(Deed::new(form, To::Own))
+                    read.skill.first(feast.unwrap_or(Deed::new(form, To::Own)))
                 }
                 _ => read.skill,
             };
@@ -552,6 +576,8 @@ struct Loader<'a> {
     ranks: BTreeMap<(u32, u8, String), u32>,
     /// By skill, what of it cannot be simulated.
     missing: BTreeMap<String, BTreeSet<String>>,
+    /// Somebody on the map has to be put to rest.
+    needs_ghosts: bool,
 }
 
 impl<'a> Loader<'a> {
@@ -571,6 +597,7 @@ impl<'a> Loader<'a> {
                 .map(|(model, level, attribute, rank)| ((model, level, attribute), rank))
                 .collect(),
             missing: BTreeMap::new(),
+            needs_ghosts: false,
         })
     }
 
@@ -586,16 +613,27 @@ impl<'a> Loader<'a> {
     }
 
     /// With their numbers in the game, in their order.
-    fn skills_of_form(&self, name: &str) -> Answer<Vec<(u32, Skill)>> {
+    fn skills_of_form(&self, skill: &Skill) -> Answer<Vec<(u32, Skill)>> {
         let mut forms = mission_skills::FORMS.iter();
-        let Some((_, ids, kind)) = forms.find(|(form, ..)| *form == name) else {
+        let Some(form) = forms.find(|form| {
+            let is_disguise = skill.skill_type == effects::FORM;
+            form.name == skill.name && (form.disguise.is_none() || is_disguise)
+        }) else {
             return Ok(Vec::new());
         };
+        let of_kind = world::skills_of_kind(self.home, form.kind)?;
         let mut all = Vec::new();
-        for id in *ids {
-            let found = world::skills_by_id(self.home, &[*id])?.into_iter();
-            let mut found = found.filter(|it| it.kind.as_deref() == Some(*kind));
-            all.extend(found.next().map(|skill| (*id, skill)));
+        for id in form.bar {
+            let known = world::skills_by_id(self.home, &[*id])?;
+            let mut own = known
+                .iter()
+                .filter(|it| it.kind.as_deref() == Some(form.kind));
+            // The database does not know the numbers of some, and the game says of them what they are part of
+            let named = skill_name(SkillId(*id));
+            let named = named.split_once(" (").map_or(named, |(name, _)| name);
+            let named = of_kind.iter().find(|it| it.name == named);
+            let found = own.next().or(named).or(known.first());
+            all.extend(found.map(|skill| (*id, skill.clone())));
         }
         Ok(all)
     }
@@ -642,14 +680,48 @@ impl<'a> Loader<'a> {
             of_form,
         };
         let name = skill.name.clone();
-        let of_form = self.skills_of_form(&name).ok()?.into_iter();
-        let of_form = of_form.map(|(id, skill)| bearer(id, Arc::new(skill), Vec::new()));
-        let bearer = bearer(id, skill.clone(), of_form.collect());
+        let mut of_form = Vec::new();
+        for (id, skill) in self.skills_of_form(skill).ok()? {
+            // One of them can give others in turn, as Junundu Feast does
+            let others = self.skills_of_form(&skill).ok()?.into_iter();
+            let others = others.map(|(id, skill)| bearer(id, Arc::new(skill), Vec::new()));
+            of_form.push(bearer(id, Arc::new(skill), others.collect()));
+        }
+        let bearer = bearer(id, skill.clone(), of_form);
         let (made, missing) = bearer.skill(rank)?;
         if !missing.is_empty() {
             self.missing.entry(name).or_default().extend(missing);
         }
         Some(made)
+    }
+
+    /// Something that the party has on from the start, by its name: a disguise, or what a place or a mission does to everybody.
+    fn given(&mut self, name: &str) -> Answer<SimSkill> {
+        let mut forms = mission_skills::FORMS.iter();
+        let form = forms.find(|it| it.name.eq_ignore_ascii_case(name));
+        let id = if let Some((form, id)) = form.and_then(|it| Some((it, it.disguise?))) {
+            let skill = Skill {
+                name: form.name.to_owned(),
+                skill_type: effects::FORM.to_owned(),
+                ..Skill::default()
+            };
+            self.skills.insert(id, Arc::new(skill));
+            id
+        } else {
+            let known = world::skills_by_name(self.home, name)?.into_iter();
+            let mut known = known.filter_map(|it| Some((id_of(&it)?, it)));
+            let known = known.next();
+            let (id, skill) =
+                known.ok_or_else(|| format!("the database does not know what {name} does"))?;
+            self.skills.insert(id, Arc::new(skill));
+            id
+        };
+        let rank = |name: &str| match name.ends_with(" rank") {
+            true => RANK_OF_TITLE,
+            false => 0,
+        };
+        let skill = self.skill(id, range::exact::ADJACENT, &Arc::default(), &rank);
+        skill.ok_or_else(|| format!("{name} cannot be simulated"))
     }
 
     fn map(&mut self, id: MapId) -> Answer<Place> {
@@ -862,6 +934,20 @@ impl<'a> Loader<'a> {
         fighter = armor_of_foe(fighter, level, profession, known.as_ref());
         if let Some(creature) = known.as_ref().and_then(|it| it.creature.as_deref()) {
             fighter = fighter.creature(creature);
+        }
+        if let Some(foe) = &known {
+            fighter = fighter.name(&foe.name);
+            // https://wiki.guildwars.com/wiki/The_Nightman_Cometh
+            if foe.name == "Dhuum" {
+                fighter = fighter.needs_rest();
+                self.needs_ghosts = true;
+            }
+            // https://wiki.guildwars.com/wiki/Harbinger: only the Light of Seborhin and stolen health hurt it
+            if foe.name == "Harbinger" {
+                let stay =
+                    Stay::new(single_skills::FOR_GOOD).gives(gw_sim::fight::Gives::Invulnerable);
+                fighter = fighter.always(SkillId(0), stay);
+            }
         }
         if let Some(foe) = &known
             && self.has_shell(foe)?
@@ -1354,6 +1440,31 @@ mod tests {
         let places = [2379, 2380, 2381, 2382, 2383, 2389].map(place);
         assert!(places.is_sorted(), "{places:?}");
         assert!(loader.missing.is_empty(), "{:?}", loader.missing);
+    }
+
+    /// Each disguise and mount brings all its skills, and all of them can be simulated.
+    #[test]
+    fn a_disguise_brings_its_whole_bar() {
+        let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut loader = Loader::new(&home).unwrap();
+        for form in &mission_skills::FORMS {
+            if form.name.ends_with(" Blessing") || form.name == "Ursan Aura" {
+                continue;
+            }
+            let made = loader.given(&form.name.to_lowercase()).unwrap();
+            let text = format!("{made:?}");
+            for id in form.bar {
+                let part = format!("id: SkillId({id})");
+                assert!(text.contains(&part), "{}: {part}", form.name);
+            }
+        }
+        assert!(loader.missing.is_empty(), "{:?}", loader.missing);
+        // What a place does to everybody can be given too
+        let slow = format!("{:?}", loader.given("Domain of Slow").unwrap());
+        assert!(slow.contains("SlowerMove(30)"), "{slow}");
+        let everywhere = format!("{:?}", loader.given("the way of one").unwrap());
+        assert!(everywhere.contains("HealedMoreAlone"), "{everywhere}");
+        assert!(loader.given("No Such Thing").is_err());
     }
 
     /// https://wiki.guildwars.com/wiki/Jaya_Bluffs: the yetis and the Sensali fight each other.

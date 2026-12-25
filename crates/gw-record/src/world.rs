@@ -546,6 +546,19 @@ pub fn skills_by_id(home: &Path, ids: &[u32]) -> Answer<Vec<Skill>> {
     skills::read(&db::read(home)?, which, [format!(",{},", ids.join(","))]).said()
 }
 
+/// The skills with this name, first those of players. Capital letters and the marks around shouts make no difference.
+pub fn skills_by_name(home: &Path, name: &str) -> Answer<Vec<Skill>> {
+    let which = "trim(name, '\"') = trim(?, '\"') COLLATE NOCASE";
+    let mut found = skills::read(&db::read(home)?, which, [name]).said()?;
+    found.sort_by_key(|it| it.list == "monster");
+    Ok(found)
+}
+
+/// The skills of a kind such as `brawling skill`, also those whose number in the game is not known.
+pub fn skills_of_kind(home: &Path, kind: &str) -> Answer<Vec<Skill>> {
+    skills::read(&db::read(home)?, "kind = ?", [kind]).said()
+}
+
 /// The skills that the wiki gives the foe with this number in the database.
 pub fn skills_of_foe(home: &Path, foe: i64) -> Answer<Vec<Skill>> {
     let which = "id IN (SELECT skill FROM foe_skill WHERE foe = ?)";

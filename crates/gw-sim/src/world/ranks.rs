@@ -144,7 +144,7 @@ impl Unit {
     }
 
     /// This slot has another skill for so long, and it can be used at once.
-    fn becomes(&mut self, slot: usize, skill: SimSkill, until: Duration, now: Duration) {
+    pub(super) fn becomes(&mut self, slot: usize, skill: SimSkill, until: Duration, now: Duration) {
         let Some(own) = self.skills.get_mut(slot) else {
             return;
         };

@@ -192,6 +192,8 @@ impl World {
             }
             self.units[index].end_copies(now);
             self.end_form(index);
+            self.keep_side(index);
+            self.comes_to_rest(index);
             self.show_title_effect(index);
             if self.units[index].is_moving() {
                 self.count_down(index, When::Moves);
@@ -490,6 +492,10 @@ impl World {
             pierces,
         );
         let all = (damage + more as f32).max(0.0);
+        // https://wiki.guildwars.com/wiki/Desert_Wurm_(disguise): damage without a type that ignores armor
+        let as_mount = self.units[index].strikes_as_mount();
+        let all = as_mount.unwrap_or(all);
+        let way = Way::Damage(as_mount.is_none().then_some(kind));
         let all = self.share(target, index, all);
         self.units[index].strikes_critically = is_critical;
         let itself = self.units[index].all_given().find_map(|gives| match gives {
@@ -499,9 +505,9 @@ impl World {
         // https://wiki.guildwars.com/wiki/Calculated_Risk
         match itself.filter(|(percent, _)| self.happens(*percent)) {
             Some((_, most)) => {
-                self.harm(index, index, all.min(most as f32), Way::Damage(Some(kind)));
+                self.harm(index, index, all.min(most as f32), way);
             }
-            None => self.harm(target, index, all, Way::Damage(Some(kind))),
+            None => self.harm(target, index, all, way),
         }
         self.units[index].strikes_critically = false;
         self.disturb(target);
@@ -660,7 +666,9 @@ impl World {
 
     fn is_a(&self, index: usize, creature: &str) -> bool {
         let fighter = self.units[index].fighter.as_ref();
-        fighter.and_then(|it| it.creature.as_deref()) == Some(creature)
+        let words =
+            |it: &Fighter| [it.creature.as_deref(), it.name.as_deref()].contains(&Some(creature));
+        fighter.is_some_and(words)
     }
 
     /// What kind the damage is when it arrives.
@@ -707,7 +715,8 @@ impl World {
             _ => None,
         });
         let more_energy = more_energy + own.more_energy_by_ranks();
-        let is_in_form = own.all_given().any(|it| matches!(it, Gives::InForm { .. }));
+        let is_of_form = |it| matches!(it, Gives::InForm { .. } | Gives::FormEnergy { .. });
+        let is_in_form = own.all_given().any(is_of_form);
         let nothing =
             !is_in_form && fighter.more_health.is_empty() && by_skills == 0 && more_energy == 0;
         if nothing && own.for_now == (0, 0) {
@@ -729,7 +738,15 @@ impl World {
             Some(most) => most as i32 - (own.max_health as i32 - own.for_now.0),
             None => (health as i32 + by_skills).max(usual(own.max_health, own.for_now.0)),
         };
-        let energy = (energy as i32 + more_energy).max(usual(own.max_energy, own.for_now.1).min(0));
+        let in_form = own.all_given().find_map(|gives| match gives {
+            // https://wiki.guildwars.com/wiki/STAND_UP!: "every time you recover, your maximum energy increases by 5"
+            Gives::FormEnergy { most, .. } => Some(most + 5 * own.knock_outs),
+            _ => None,
+        });
+        let energy = match in_form {
+            Some(most) => most as i32 - (own.max_energy as i32 - own.for_now.1),
+            None => (energy as i32 + more_energy).max(usual(own.max_energy, own.for_now.1).min(0)),
+        };
         let unit = &mut self.units[index];
         let old = std::mem::replace(&mut unit.for_now, (health, energy));
         unit.change_most_by(health - old.0, energy - old.1);
@@ -753,6 +770,7 @@ impl World {
             While::Down => own.down_until > self.now,
             While::Drunk => own.drunk_until > self.now,
             While::Sober => own.drunk_until <= self.now,
+            While::HasKilled(count) => own.kills >= count,
             While::MinionsBelow(count) => !self.holds(own, While::Minions(count)),
             While::Pet => {
                 let mut up = up();
@@ -791,7 +809,12 @@ impl World {
             _ => None,
         });
         let armor = armor as f32 * (1.0 - pierces as f32 / 100.0) + special as f32;
-        points * 2f32.powf((strike - armor) / 40.0)
+        let through = self.units[by].most(|gives| match gives {
+            Gives::ElementsPierce(percent) if is_element(kind) => Some(percent),
+            _ => None,
+        });
+        let through = through as f32 / 100.0;
+        points * (through + (1.0 - through) * 2f32.powf((strike - armor) / 40.0))
     }
 
     /// Takes health, with all that makes it less. The armor has been counted already.
@@ -807,6 +830,7 @@ impl World {
         let unit = &self.units[target];
         let is_immune = match way {
             Way::Lose => unit.is_immune(Immune::HealthLoss),
+            Way::Damage(_) if unit.is_invulnerable() => true,
             _ => unit.is_immune(Immune::Damage),
         };
         if !unit.is_up() || is_immune {
@@ -910,6 +934,7 @@ impl World {
             }
             self.units[target].last_kept_off = less;
             points = self.absorb(target, points);
+            points = self.spare(target, points);
             points = self.turn_to_health(target, points);
             points = self.minion_takes(target, by, points);
             let guard = self.guard(target, |guard| matches!(guard, Guard::Limit { .. }));
@@ -956,6 +981,7 @@ impl World {
             self.react(by, target, When::Deals);
         }
         if !self.units[target].is_up() {
+            self.units[by].kills += 1;
             self.react(by, target, When::Kills);
         } else if points > 0.0 && way != Way::Lose {
             self.react(target, by, When::Hurt);
@@ -1194,7 +1220,9 @@ impl World {
         unit.health -= points;
         let now = unit.health;
         if now <= 0.0 {
-            self.fell(index);
+            if !self.stays_alive(index) {
+                self.fell(index);
+            }
             return;
         }
         let falls_below = |part: f32| before >= most * part && now < most * part;
@@ -1652,6 +1680,11 @@ impl World {
                 let mut staying = self.units[holder].staying.iter();
                 !staying.any(|it| it.skill != by.cause.0 && is_left_by(which, it.kind, it.skill))
             }),
+            OnlyIf::HolderIs(when) => {
+                let holder = by.holder.map(|it| &self.units[it]);
+                holder.is_some_and(|it| self.holds(it, when))
+            }
+            OnlyIf::NoFoeNear(range) => !self.has_near(by.index, range as f32, true),
             OnlyIf::CreatureNear(name, range) => (0..self.units.len()).any(|it| {
                 let unit = &self.units[it];
                 unit.can_be_hurt()
@@ -1817,6 +1850,10 @@ impl World {
                 &|it| is_member(it) && !it.is_up() && !it.is_against(own),
                 range::exact::EARSHOT,
             ),
+            Per::DeadFoe => count_near(
+                &|it| is_member(it) && !it.is_up() && it.is_against(own),
+                range::exact::EARSHOT,
+            ),
             Per::Damage => holder.last_hit as u32,
             Per::DamageDealt => holder.last_dealt as u32,
             Per::DamageKeptOff => holder.last_kept_off as u32,
@@ -1961,6 +1998,7 @@ impl World {
                         self.perform_all(by, target, at, std::slice::from_ref(deed));
                     }
                 }
+                Does::All(all) => self.perform_all(by, target, at, all),
                 Does::Place(zone) => {
                     let at = match deed.to {
                         To::Own => self.units[by.index].agent.position,
@@ -1974,6 +2012,20 @@ impl World {
                 }
                 Does::CallSpirits => self.call_spirits(by.index),
                 Does::NotePlace => self.note_place(by.index),
+                Does::RemoveTraps(range) => self.remove_traps(by.index, *range),
+                Does::Becomes { skills, lasts } => self.become_one_of(by.index, skills, *lasts),
+                Does::CaptureElite => self.capture_elite(by.index),
+                Does::ShareShield { points, lasts } => {
+                    let mut those = self.those(by, target, at, deed.to);
+                    // https://wiki.guildwars.com/wiki/Shield_of_Saint_Viktor: "excluding heroes, minions, and spirits, rounding up"
+                    those
+                        .retain(|&it| !self.units[it].is_hero() && self.units[it].minion.is_none());
+                    let each = points.div_ceil(those.len().max(1) as u32);
+                    let stay = Stay::new(*lasts).gives(Gives::Absorbs(each));
+                    for one in those {
+                        self.leave_on(by, one, &stay);
+                    }
+                }
                 Does::StepToTarget => {
                     if let Some(to) = target.map(|it| &self.units[it].agent) {
                         let (at, plane) = (to.position, to.plane);
@@ -2187,6 +2239,23 @@ impl World {
                         && unit.is_up()
                         && !unit.is_against(&self.units[own])
                         && unit.agent.position.distance_to(at) <= range
+                });
+                near.map(|(index, _)| index).collect()
+            }
+            To::FoesInRing { from, to } => {
+                let mut near = around(at, to);
+                // Whoever stands right at the target is in the innermost one
+                near.retain(|&it| {
+                    let far = self.units[it].agent.position.distance_to(at);
+                    far > from || from <= 0.0
+                });
+                near
+            }
+            To::Companions(range) => {
+                let me = &self.units[own];
+                let near = self.units.iter().enumerate();
+                let near = near.filter(|(_, unit)| {
+                    unit.is_companion() && unit.is_up() && unit.distance_to(me) <= range
                 });
                 near.map(|(index, _)| index).collect()
             }
@@ -2521,7 +2590,33 @@ impl World {
             Does::TakeForm {
                 skills,
                 loses_effects,
-            } => self.take_form(own, skills, *loses_effects),
+                fists,
+            } => {
+                if *loses_effects {
+                    self.lose_effects(own);
+                }
+                self.take_form(own, skills, *fists);
+            }
+            Does::ChangeMorale(percent) => self.change_morale(target, *percent),
+            Does::HealPart {
+                percent,
+                less_for_each,
+            } => {
+                let less = less_for_each * self.company_of(target, range::exact::EARSHOT);
+                let percent = percent.saturating_sub(less);
+                let points = self.units[target].most_health() * percent as f32 / 100.0;
+                self.heal(target, points);
+            }
+            Does::PutToRest(points) => self.units[target].rest += points,
+            Does::RemoveNamed(name) => self.remove_named(target, name),
+            Does::LeavesNext(stays) => {
+                if let Some(stay) = self.next_of(target, by.cause.0, stays) {
+                    self.leave_on(by, target, stay);
+                }
+            }
+            Does::StandUp(points) => self.stand_up(target, *points),
+            Does::FallBack => self.fall_back(target, own),
+            Does::ThrowInto(ground) => self.throw_into(target, ground),
             Does::LeaveForm => self.leave_form(own),
             Does::WorkOff(percent) => self.less_penalty(target, *percent),
             Does::EarnAgain => self.earn_again(target),
@@ -2669,12 +2764,17 @@ impl World {
             | Does::Thrice
             | Does::StrikeMore { .. }
             | Does::NotePlace
+            | Does::RemoveTraps(_)
+            | Does::Becomes { .. }
+            | Does::CaptureElite
+            | Does::ShareShield { .. }
             | Does::StrikeAll(_)
             | Does::StrikeAs(_)
             | Does::Place(_)
             | Does::Lay(_)
             | Does::Later(..)
             | Does::OneOf(_)
+            | Does::All(_)
             | Does::Summon(_)
             | Does::CallSpirits
             | Does::StepToTarget
@@ -2707,7 +2807,7 @@ impl World {
     }
 
     /// Is at once at this point, where somebody has stood before.
-    fn be_at(&mut self, index: usize, at: Position, plane: u32) {
+    pub(super) fn be_at(&mut self, index: usize, at: Position, plane: u32) {
         let me = &mut self.units[index].agent;
         (me.position, me.plane) = (at, plane);
         self.units[index].way = None;
@@ -2794,7 +2894,8 @@ impl World {
         }
     }
 
-    fn heal(&mut self, index: usize, points: f32) {
+    pub(super) fn heal(&mut self, index: usize, points: f32) {
+        let company = self.company_of(index, range::exact::EARSHOT) as i32;
         let unit = &mut self.units[index];
         // https://wiki.guildwars.com/wiki/Deep_Wound
         let part = if unit.has(Condition::DeepWound) {
@@ -2805,6 +2906,10 @@ impl World {
         let part = part
             * unit.times(|gives| match gives {
                 Gives::MoreHealing(percent) => Some(percent),
+                Gives::HealedMoreAlone {
+                    percent,
+                    less_for_each,
+                } => Some((percent - less_for_each * company).max(0)),
                 _ => None,
             });
         unit.health = unit.most_health().min(unit.health + points * part);
@@ -3779,7 +3884,12 @@ impl World {
         let Some(fighter) = &unit.fighter else {
             return;
         };
-        let (own_pips, energy) = (fighter.health_pips, fighter.energy_pips);
+        let in_form = unit.all_given().find_map(|gives| match gives {
+            Gives::FormEnergy { pips, .. } => pips,
+            _ => None,
+        });
+        let energy = in_form.unwrap_or(fighter.energy_pips);
+        let own_pips = fighter.health_pips;
         let is_bad = |it: &&Staying| it.kind == SkillKind::Hex || it.stay.condition.is_some();
         let suffers = unit.staying.iter().filter(is_bad).count() as f32;
         let more_energy = unit.all_given().map(|gives| match gives {
@@ -3832,7 +3942,7 @@ impl World {
         let has_any = !unit.staying.is_empty();
         // https://wiki.guildwars.com/wiki/Overcast: a point every 3 seconds
         unit.overcast = (unit.overcast - seconds / 3.0).max(0.0);
-        if unit.health <= 0.0 {
+        if unit.health <= 0.0 && !self.stays_alive(index) {
             self.fell(index);
         }
         if has_any && self.units[index].is_up() {
@@ -3842,6 +3952,11 @@ impl World {
             // At the same moment for everything, so the first one may come up to a second early
             if now.as_millis().is_multiple_of(1_000) {
                 self.react(index, index, When::EachSecond);
+                let second = now.as_secs();
+                self.react_if(index, index, |on| match on {
+                    When::Every(seconds) => second.is_multiple_of(seconds.max(1).into()),
+                    _ => false,
+                });
                 self.feel_each_second(index);
             }
         }
@@ -3916,6 +4031,13 @@ impl World {
                     staying.until = now + staying.stay.lasts;
                 }
             }
+            for place in (0..self.units[index].staying.len()).rev() {
+                let unit = &self.units[index];
+                let needs = unit.staying.get(place).and_then(|it| it.stay.only_while);
+                if needs.is_some_and(|it| !self.holds(unit, it)) {
+                    self.take_off(index, place);
+                }
+            }
             let ended: Vec<_> = self.units[index]
                 .staying
                 .extract_if(.., |it| it.until <= now)
@@ -3967,12 +4089,17 @@ pub(super) fn is_one_of(which: Which, skill: &SimSkill, this: gw_core::SkillId) 
             let revives = |deed: &Deed| matches!(deed.what, Does::Revive { .. });
             skill.deeds.iter().any(revives)
         }
-        Which::Named(name) => skills::numbers(skill.data.id).is_some_and(|it| it.name == name),
+        Which::Named(name) => is_named(skill.data.id, name),
+        Which::NotNamed(name) => !is_named(skill.data.id, name),
         Which::Combo(place) => skill.data.combo == place as _,
         Which::SpellsNotOf(attribute) => skill.kind.is_spell() && skill.attribute != attribute,
         Which::HalfRange => skill.kind.is_spell() && skill.range <= range::exact::SPELL / 2.0,
         Which::Interrupted | Which::LastUsed | Which::Stopped | Which::LikeInterrupted => false,
     }
+}
+
+pub(super) fn is_named(skill: gw_core::SkillId, name: &str) -> bool {
+    skills::numbers(skill).is_some_and(|it| it.name == name)
 }
 
 /// The same for something that a skill has left on somebody, as far as its kind and its number tell.
@@ -4096,6 +4223,7 @@ impl Unit {
             | While::Down
             | While::Drunk
             | While::Sober
+            | While::HasKilled(_)
             | While::MinionsBelow(_)
             | While::Spirits(_)
             | While::Minions(_)

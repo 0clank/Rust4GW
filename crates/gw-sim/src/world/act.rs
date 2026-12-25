@@ -10,6 +10,7 @@ use super::choose::Only;
 use super::items::PICK_UP_RANGE;
 use super::shots::lands_after;
 use super::{Happened, TALK_RANGE, THINK, TICK, World};
+use crate::fight::Gives;
 use crate::fight::{Aim, Immune, SkillKind};
 use crate::ground::Place;
 use crate::ms;
@@ -442,7 +443,12 @@ impl World {
         let can_reach = |unit: &Unit, reach: f32| {
             flag.is_none_or(|flag| flag.distance_to(unit.agent.position) <= reach)
         };
-        let center = if player.is_up() { player } else { hero };
+        let is_free = hero.all_given().any(|it| it == Gives::OnOwnInitiative);
+        let center = if player.is_up() && !is_free {
+            player
+        } else {
+            hero
+        };
         let is_near = |unit: &Unit| {
             (unit.is_foe() || unit.is_made_by_foe())
                 && unit.is_up()
@@ -860,6 +866,7 @@ impl World {
         unit.get_always();
         let id = unit.id();
         self.happened(Happened::Revived(id));
+        self.begin_here(index);
     }
 
     /// One step towards a point. True if it is not further away than `within`.
@@ -1190,6 +1197,7 @@ impl World {
                 self.rejoice();
             }
             self.worsen_morale(index);
+            self.becomes_ghost(index);
             self.share_experience(index);
             self.end_maintained(|by, buff| by == id || buff.target == id);
             self.happened(Happened::Died(id));

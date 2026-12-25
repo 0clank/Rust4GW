@@ -7,7 +7,7 @@ use gw_core::{Position, SkillId};
 
 use super::fight::By;
 use super::{THINK, World};
-use crate::fight::{SkillKind, Stay};
+use crate::fight::{Immune, SkillKind, Stay};
 use crate::ground::{Ground, Lake};
 use crate::unit::Unit;
 
@@ -128,8 +128,11 @@ impl GroundEffect {
         }
     }
 
-    fn is_at(&self, ground: Option<&Ground>, unit: &Unit) -> bool {
-        let (position, plane) = (unit.agent.position, unit.agent.plane);
+    pub(super) fn is_of(&self, skills: &[u32]) -> bool {
+        skills.contains(&self.skill.0)
+    }
+
+    pub(super) fn is_at(&self, ground: Option<&Ground>, position: Position, plane: u32) -> bool {
         self.spots.iter().any(|spot| match spot {
             Spot::Circle { at, radius } => position.distance_to(*at) <= *radius,
             Spot::Heights { lake, .. } => ground
@@ -142,6 +145,7 @@ impl GroundEffect {
         let minion = unit.minion.as_ref();
         unit.can_be_hurt()
             && unit.spirit.is_none()
+            && !(self.is_deadly && unit.is_immune(Immune::DeadlyGround))
             && match self.is_for {
                 GroundFor::All => true,
                 GroundFor::Party => unit.is_party(),
@@ -173,7 +177,8 @@ impl World {
                 if !effect.is_meant(unit) {
                     continue;
                 }
-                let is_there = effect.is_at(map.ground.as_ref(), unit);
+                let agent = &unit.agent;
+                let is_there = effect.is_at(map.ground.as_ref(), agent.position, agent.plane);
                 if is_there && is_time && !(effect.only_standing && unit.is_moving()) {
                     given.push((index, place));
                 } else if !is_there && effect.ends_outside {

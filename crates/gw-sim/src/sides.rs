@@ -88,7 +88,7 @@ impl Unit {
 
     /// It would attack the other one now.
     pub fn fights(&self, other: &Self) -> bool {
-        self.is_against(other) && self.has_noticed(other)
+        self.is_against(other) && self.has_noticed(other) && !other.is_unseen()
     }
 
     /// Begins to fight a camp. Returns whether that is new.
@@ -122,6 +122,8 @@ impl Unit {
 
     /// What the party has made or a member of it, or a foe: whom others notice. Nobody notices spirits.
     pub fn is_noticed(&self) -> bool {
-        self.is_up() && (self.is_party() || self.is_foe() || self.minion.is_some())
+        self.is_up()
+            && !self.is_unseen()
+            && (self.is_party() || self.is_foe() || self.minion.is_some())
     }
 }
