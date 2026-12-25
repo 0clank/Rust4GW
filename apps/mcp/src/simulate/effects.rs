@@ -74,11 +74,16 @@ pub const NEARBY_IS_LESS: [&str; 15] = [
     "Whirlwind",
 ];
 /// What they do for their user goes by the foe that is the target, although the game lets them be used without one.
-const NEED_A_FOE: [&str; 2] = ["\"Victory Is Mine!\"", "\"You Will Die!\""];
+const NEED_A_FOE: [&str; 3] = ["\"Victory Is Mine!\"", "\"You Will Die!\"", "Strike as One"];
+/// The numbers of the game do not tell that they are used on an ally.
+const FOR_AN_ALLY: [&str; 4] = ["Double Dragon", "Gust", "Mirror of Ice", "Stone Sheath"];
 pub const HALF_RANGE: [&str; 2] = [
     "this spell has half the normal range",
     "attack has half normal bow range",
 ];
+/// The rank of what goes by no attribute but by the level of whoever has it, asked for like that of an attribute. With it the numbers
+/// of the game give what the wiki has for foes of these levels.
+pub const HALF_THE_LEVEL: &str = "half the level";
 const COVERS_ADJACENT: &str = "hex also covers foes adjacent to target";
 
 /// As Afflicted do when they die. The numbers of the game are for a rank, and half the level fits the damage that
@@ -107,10 +112,11 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
     let kind = kind_of(&skill.skill_type);
     // Read off skills whose target is known: 0 is oneself, 3 and 4 an ally, 5 and 16 a foe
     let aim = match skills::numbers(SkillId(id))?.target {
+        _ if NEED_A_FOE.contains(&skill.name.as_str()) => Aim::Foe,
+        _ if FOR_AN_ALLY.contains(&skill.name.as_str()) => Aim::Ally,
         // The pet has the target of its master
         _ if kind == SkillKind::PetAttack || pets::is_for_pet(skill) => Aim::Own,
-        _ if NEED_A_FOE.contains(&skill.name.as_str()) => Aim::Foe,
-        _ if has(skill, "resurrect") => Aim::DeadAlly,
+        _ if revives_at_once(skill) => Aim::DeadAlly,
         3 | 4 if says(skill, "not usable on yourself") => Aim::OtherAlly,
         3 | 4 => Aim::Ally,
         5 | 16 => Aim::Foe,
@@ -121,6 +127,7 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
         skill,
         rank,
         death_magic: rank_of(DEATH_MAGIC),
+        half_level: rank_of(HALF_THE_LEVEL),
         // https://wiki.guildwars.com/wiki/Primary_attribute: 3.2 for each rank, rounded down
         favor: rank_of(DIVINE_FAVOR) * 16 / 5,
         longer: match kind {
@@ -186,6 +193,10 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
     if skill.does.iter().any(takes_corpse) && !has(skill, "summon") {
         skill_of_game = skill_of_game.needs_corpse();
     }
+    let spares = |it: &Effect| it.text.as_deref() == Some("you do not sacrifice health");
+    if skill.does.iter().any(spares) {
+        skill_of_game = skill_of_game.spared_by_spirit();
+    }
     if let Some(armor) = exposed {
         skill_of_game = skill_of_game.exposes(armor);
     }
@@ -219,6 +230,12 @@ pub fn has(skill: &Skill, what: &str) -> bool {
     skill.does.iter().any(|effect| effect.what == what)
 }
 
+/// And not only when something ends or somebody dies.
+fn revives_at_once(skill: &Skill) -> bool {
+    let mut does = skill.does.iter();
+    does.any(|effect| effect.what == "resurrect" && effect.on.is_none())
+}
+
 pub fn kind_of(skill_type: &str) -> SkillKind {
     let is = |word| skill_type.contains(word);
     match () {
@@ -228,6 +245,7 @@ pub fn kind_of(skill_type: &str) -> SkillKind {
         () if is("hex") => SkillKind::Hex,
         () if is("enchantment") => SkillKind::Enchantment,
         () if is("weapon spell") => SkillKind::Weapon,
+        () if is("item spell") => SkillKind::Item,
         () if is("spell") => SkillKind::Spell,
         () if is("signet") => SkillKind::Signet,
         () if is("ritual") => SkillKind::Ritual,
@@ -255,6 +273,7 @@ pub struct Reader<'a> {
     pub skill: &'a Skill,
     pub rank: u32,
     pub death_magic: u32,
+    pub half_level: u32,
     /// What Divine Favor adds to the healing of a spell of a monk.
     pub favor: u32,
     /// How much longer than usual everything stays.
@@ -548,7 +567,7 @@ impl Reader<'_> {
                 self.when_on(To::Target, When::Hits, does, to, UNTIL_REMOVED);
                 if let Some(times) = times {
                     let stay = self.stay(To::Target, UNTIL_REMOVED);
-                    *stay = stay.clone().times(times as u32);
+                    *stay = stay.clone().counted(times as u32, When::Hits);
                 }
             }
             // Whoever hits one with the hex gets it
@@ -609,6 +628,13 @@ impl Reader<'_> {
     }
 
     fn when_on(&mut self, on: To, when: When, does: Does, to: To, lasts: Duration) {
+        // The damage of a hit is counted before it has hit
+        if let (When::Hits, Does::StrikeHarder(points)) = (when, &does) {
+            let gives = Gives::StrikeHarder(*points as i32);
+            let stay = self.stay(on, lasts);
+            *stay = stay.clone().gives(gives);
+            return;
+        }
         let stay = self.stay(on, lasts);
         *stay = stay.clone().on(when, Deed::new(does, to));
     }
@@ -991,7 +1017,7 @@ mod tests {
         assert_has(979, 12, &mistrust);
         let panic = deeds(52, 12);
         assert!(panic.contains("UsesSkill, Deed { what: Interrupt { only_spells: false }"));
-        let on_all = "upkeep: 0 }), to: FoesAround { range: 252.0, with_target: true";
+        let on_all = "again_if: None }), to: FoesAround { range: 252.0, with_target: true";
         assert!(panic.contains(on_all), "{panic}");
     }
 
@@ -1211,5 +1237,47 @@ mod tests {
             epidemic.contains("SpreadConditions(166.0), to: Target"),
             "{epidemic}"
         );
+    }
+
+    /// Numbers of the wiki for rank 12.
+    #[test]
+    fn the_last_skills_do_what_the_wiki_says() {
+        let has = |name: &str, wanted: &[&str]| {
+            let text = deeds_of(name, 12);
+            for part in wanted {
+                assert!(text.contains(part), "{part} is not in {name}: {text}");
+            }
+        };
+        // Around both, but not twice around the same one
+        let around_ally = "with_target: false, most: None }, only_if: OtherTarget";
+        has("Stone Sheath", &["Damage(59, Some(Earth))", around_ally]);
+        has("Preservation", &["heals_ally: Some((94, 4s))"]);
+        has("Animate Flesh Golem", &["corpses: 3"]);
+        has(
+            "Empowerment",
+            &["(Has(Item), Health(39))", "(Has(Item), Energy(10))"],
+        );
+        has(
+            "Nature's Renewal",
+            &["SlowerCast(Kind(Hex), 100)", "DoubleUpkeep"],
+        );
+        // At level 24 the wiki has 90 and 71
+        has(
+            "Unbalancing Soul Explosion",
+            &["Damage(90, Some(Physical))"],
+        );
+        has("Plague Spring", &["Damage(71, None)"]);
+        has("Order of Apostasy", &["RemovedOf(Monk)", "Percent(4)"]);
+        has("Complicate", &["Disable(LikeInterrupted, 11s)"]);
+        has(
+            "Signet of Strength",
+            &["StrikeHarder(5)", "counts: Some(Hits)"],
+        );
+        // Used on oneself, although it brings somebody back
+        has("Unyielding Aura", &["ReviveOneHere", "aim: Own"]);
+        // The hex that it leaves itself does not count
+        let mirror = deeds_of("Mirror of Ice", 12);
+        let place = |part| mirror.find(part).unwrap();
+        assert!(place("HexNear(\"Water Magic\"") < place("SlowerMove(66)"));
     }
 }

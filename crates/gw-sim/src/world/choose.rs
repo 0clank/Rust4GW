@@ -230,6 +230,7 @@ impl World {
             }
             if let Some((urgency, target)) = self.use_for(index, &skill, aim)
                 && can_reach(&self.units[target], skill.range)
+                && !self.is_in_vain(index, &skill, target)
             {
                 wishes.push((urgency, slot, self.units[target].id()));
             }
@@ -302,7 +303,7 @@ impl World {
             })
         };
 
-        if does(|does| matches!(does, Does::Revive { .. })) {
+        if does(|does| matches!(does, Does::Revive { .. } | Does::ReviveByAllies { .. })) {
             let dead = |unit: &Unit| is_ally(unit) && unit.is_party() && unit.agent.is_dead();
             return Some((0, self.units.iter().position(dead)?));
         }
@@ -315,7 +316,8 @@ impl World {
                 .map(|target| (1, target));
         }
         let own_part = own.health_part();
-        if skill.sacrifice > 0 && own_part < ENOUGH_TO_SACRIFICE {
+        let is_spared = skill.spared_by_spirit && self.has_spirit_near(index);
+        if skill.sacrifice > 0 && !is_spared && own_part < ENOUGH_TO_SACRIFICE {
             return None;
         }
         if skill.needs_corpse && self.corpse_for(index).is_none()
@@ -367,13 +369,26 @@ impl World {
         }
         // It takes health from an own minion
         if skill.deeds.iter().any(|deed| deed.to == To::NearestMinion) {
-            let is_hurt = own_part < HURT && self.nearest_minion(index).is_some();
-            return is_hurt.then_some((3, index));
+            let minion = &self.units[self.nearest_minion(index)?];
+            let heals = |deed: &Deed| {
+                deed.to == To::Own && matches!(deed.what, Does::Heal(_) | Does::StealHealth(_))
+            };
+            let takes = |does: &Does| {
+                matches!(
+                    does,
+                    Does::StealHealth(_) | Does::LoseHealth(_) | Does::LosePart(_)
+                )
+            };
+            if skill.deeds.iter().any(heals) || does(takes) {
+                return (own_part < HURT).then_some((3, index));
+            }
+            aim?;
+            return (!has_it(own) && !has_it(minion)).then_some((5, index));
         }
         if skill.deeds.iter().any(|deed| deed.to == To::Pet) {
             return self.use_for_pet(index, skill, aim);
         }
-        if does(|does| matches!(does, Does::Raise(_))) {
+        if does(|does| matches!(does, Does::Raise(_) | Does::RaiseAll(_))) {
             return self.corpse_for(index).map(|_| (3, index));
         }
         // Everything else only in a fight
@@ -492,6 +507,46 @@ impl World {
         }
     }
 
+    /// Nothing is there that the skill needs besides its target.
+    fn is_in_vain(&self, index: usize, skill: &SimSkill, target: usize) -> bool {
+        let own = &self.units[index];
+        let spirit = self.nearest_spirit(index).map(|it| &self.units[it]);
+        let is_near = |unit: &Unit| unit.distance_to(own) <= range::exact::SPELL;
+        let foe_near = |to: &Unit, far: f32| {
+            let mut units = self.units.iter();
+            units.any(|unit| {
+                unit.can_be_hurt()
+                    && unit.is_hostile() != own.is_hostile()
+                    && unit.distance_to(to) <= far
+            })
+        };
+        skill.deeds.iter().any(|deed| match (deed.to, &deed.what) {
+            _ if matches!(deed.only_if, OnlyIf::TargetHas(_)) => {
+                let OnlyIf::TargetHas(id) = deed.only_if else {
+                    return false;
+                };
+                !self.units[target].has_from(id, None)
+            }
+            (To::NearestSpirit, Does::Destroy | Does::Come | Does::SwapPlaces) => {
+                !spirit.is_some_and(is_near)
+            }
+            (To::FoesAroundSpirit(far), _) => {
+                !spirit.is_some_and(|it| is_near(it) && foe_near(it, far))
+            }
+            (To::FoesAroundMinion(far), _) => {
+                let minion = self.nearest_minion(index).map(|it| &self.units[it]);
+                !minion.is_some_and(|it| is_near(it) && foe_near(it, far))
+            }
+            (To::NearestFoeSpirit, _) => !self.units.iter().any(|unit| {
+                unit.spirit.is_some()
+                    && unit.is_up()
+                    && unit.is_hostile() != own.is_hostile()
+                    && is_near(unit)
+            }),
+            _ => false,
+        })
+    }
+
     /// A dead pet is brought back first, a hurt one is healed, and the rest is for fights.
     fn use_for_pet(
         &self,
@@ -508,10 +563,11 @@ impl World {
         if does(|does| matches!(does, Does::Heal(_))) {
             return (pet.health_part() < HURT).then_some((3, index));
         }
-        aim?;
+        let aim = aim?;
         let waits = |it: &Staying| skill.kind == SkillKind::PetAttack && it.kind == skill.kind;
         let has_it = pet.has_from(skill.data.id, None) || pet.staying.iter().any(waits);
-        (!has_it).then_some((5, index))
+        let target = if skill.aim == Aim::Foe { aim } else { index };
+        (!has_it).then_some((5, target))
     }
 
     /// Heroes notice a skill at once and are never late: https://wiki.guildwars.com/wiki/Hero_behavior

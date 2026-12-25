@@ -9,7 +9,7 @@ use gw_core::{
 };
 
 use crate::Stuff;
-use crate::fight::{Fighter, Spirit, Staying};
+use crate::fight::{Fighter, SkillKind, Spirit, Staying};
 use crate::ground::Place;
 use crate::ms;
 use crate::scenario::{Answer, Character, Effect, Foe, Npc, Shop, SimChest, SimSkill};
@@ -59,8 +59,13 @@ pub(crate) struct Unit {
     pub last_kept_off: f32,
     /// Whether its last attack was a critical hit.
     pub last_critical: bool,
+    /// It is so for the hit that is being counted right now.
+    pub strikes_critically: bool,
     pub last_cost: u32,
     pub last_used: Option<usize>,
+    pub last_stopped: Option<usize>,
+    /// Where it was before a skill took it somewhere at once.
+    pub came_from: Option<(Position, u32)>,
     /// When it last got energy from somebody who died.
     pub reaped: Vec<Duration>,
     /// When its health reached 0. The game calls it dead a moment later.
@@ -78,6 +83,8 @@ pub(crate) struct Unit {
     pub minion: Option<MinionState>,
     /// Dead, and its corpse can still be used.
     pub leaves_corpse: bool,
+    /// And so many more lie at the same place.
+    pub more_corpses: u32,
     /// An attack that has begun and not landed yet.
     pub swing: Option<Swing>,
     /// Whom a foe has chosen.
@@ -116,6 +123,8 @@ pub(crate) struct MinionState {
     pub is_pet: bool,
     /// How long its master can use no skill when it dies.
     pub hurts_for: Duration,
+    /// How many corpses it leaves.
+    pub corpses: u32,
 }
 
 #[derive(Clone, Copy)]
@@ -220,6 +229,9 @@ impl Unit {
             lost_pet: false,
             last_kept_off: 0.0,
             last_critical: false,
+            strikes_critically: false,
+            last_stopped: None,
+            came_from: None,
             last_cost: 0,
             last_used: None,
             reaped: Vec::new(),
@@ -233,6 +245,7 @@ impl Unit {
             spirit: None,
             minion: None,
             leaves_corpse: false,
+            more_corpses: 0,
             swing: None,
             aim: None,
             way: None,
@@ -315,7 +328,24 @@ impl Unit {
             )
         };
         unit.set_skills(&foe.skills);
+        unit.get_always();
         unit
+    }
+
+    /// Has on what is always in effect.
+    pub fn get_always(&mut self) {
+        let by = self.id();
+        let always = self.fighter.iter().flat_map(|it| &it.always);
+        let always = always.map(|(skill, stay)| Staying {
+            skill: *skill,
+            kind: SkillKind::Other,
+            by,
+            until: Duration::MAX,
+            times: None,
+            used: 0,
+            stay: stay.clone(),
+        });
+        self.staying.extend(always.collect::<Vec<_>>());
     }
 
     pub fn npc(id: AgentId, npc: &Npc) -> Self {
@@ -431,11 +461,20 @@ impl Unit {
         matches!(self.role, Role::Player | Role::Hero { .. })
     }
 
+    /// Somebody uses its corpse.
+    pub fn lose_corpse(&mut self) {
+        match self.more_corpses {
+            0 => self.leaves_corpse = false,
+            _ => self.more_corpses -= 1,
+        }
+    }
+
     /// Its corpse can be used, once for each time it dies. That of a player can too, and does not keep anybody from reviving them.
     // https://wiki.guildwars.com/wiki/Corpse
     pub fn is_of_flesh(&self) -> bool {
         match &self.role {
-            Role::Foe { kind, .. } => kind.leaves_corpse && self.minion.is_none(),
+            _ if self.minion.is_some() => self.minion.as_ref().is_some_and(|it| it.corpses > 0),
+            Role::Foe { kind, .. } => kind.leaves_corpse,
             _ => self.is_party() || self.is_companion(),
         }
     }

@@ -522,7 +522,7 @@ impl World {
         let id = skill.id;
         unit.energy -= cost as f32;
         (unit.last_cost, unit.last_used) = (cost, Some(slot));
-        unit.overcast += unit.skills[slot].skill.overcast as f32;
+        unit.overcast += unit.overcast_of(slot) as f32;
         unit.skills[slot].adrenaline = 0;
         unit.agent.skill = Some(id);
         unit.agent.model_state = Agent::STATES_CASTING[0];
@@ -604,7 +604,7 @@ impl World {
             target: cast.target,
         });
 
-        if used.sacrifice > 0 {
+        if used.sacrifice > 0 && !(used.spared_by_spirit && self.has_spirit_near(index)) {
             self.sacrifice(index, used.sacrifice);
         }
         if fails || !self.units[index].is_up() {
@@ -627,7 +627,7 @@ impl World {
         if used.flies && self.is_hidden(index, target) {
             return;
         }
-        if self.is_kept_off(index, &used, target) {
+        if self.is_kept_off(index, &used, target) || self.touches_nothing(index, &used, target) {
             return;
         }
         if !used.deeds.is_empty() {
@@ -684,7 +684,12 @@ impl World {
         unit.agent.effects &= !Agent::EFFECT_DEAD;
         unit.health = unit.max_health as f32 / 2.0;
         unit.energy = unit.max_energy as f32 / 2.0;
+        unit.get_always();
         let id = unit.id();
+        // Whoever stands up again has to be killed again
+        if unit.is_foe() && self.is_vanquish {
+            self.killed = self.killed.saturating_sub(1);
+        }
         self.happened(Happened::Revived(id));
     }
 
@@ -931,6 +936,8 @@ impl World {
             unit.health = 0.0;
             unit.fell_at = Some(now);
             unit.leaves_corpse = unit.is_of_flesh();
+            let corpses = unit.minion.as_ref().map_or(1, |it| it.corpses);
+            unit.more_corpses = corpses.saturating_sub(1);
             self.dies(index);
             self.mourn(index);
             let unit = &mut self.units[index];
@@ -976,9 +983,11 @@ impl World {
                 self.drop_stuff(at, bundle, None);
             }
         }
-        // Spirits and minions leave nothing behind
-        self.units
-            .retain(|unit| unit.spirit.is_none() && unit.minion.is_none() || !unit.agent.is_dead());
+        // Spirits leave nothing behind, and of minions only flesh golems do
+        self.units.retain(|unit| {
+            let is_made = unit.spirit.is_some() || unit.minion.is_some();
+            !is_made || !unit.agent.is_dead() || unit.leaves_corpse
+        });
         self.units.retain(|unit| {
             unit.stays_dead() || unit.fell_at.is_none_or(|at| now - at < CORPSE_TIME)
         });

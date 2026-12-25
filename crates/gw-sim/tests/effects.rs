@@ -939,3 +939,336 @@ fn a_spirit_can_keep_everybody_from_reviving() {
     assert!(is_revived(Gives::Armor(0)));
     assert!(!is_revived(Gives::Cannot(Which::Revives)));
 }
+
+fn poison(milliseconds: u64) -> Does {
+    Does::Leaves(Stay::condition(Condition::Poison, ms(milliseconds)))
+}
+
+/// https://wiki.guildwars.com/wiki/Natural_Resistance: hexes and conditions stay half as long on those who have it.
+#[test]
+fn what_is_always_in_effect_needs_no_use() {
+    let part_left = |fighter: Fighter| {
+        let foe = idle(900.0).fighter(fighter);
+        let sim = start([foe], [at_foe(1, poison(4_000))]);
+        use_skill(&sim, 1);
+        wait(&sim, 5_500);
+        sim.world(|world| world.foes()[0].health)
+    };
+    let resists = Stay::new(LONG).gives(Gives::ConditionsLonger(-50));
+    let usual = 1.0 - part_left(unarmed());
+    let resisting = 1.0 - part_left(unarmed().always(SkillId(547), resists));
+    // Poison takes 8 health a second: 32 of 1,000, and 16
+    assert!((usual - 0.032).abs() < 0.004, "{usual}");
+    assert!((resisting - 0.016).abs() < 0.004, "{resisting}");
+}
+
+/// False Death: whoever comes back has what is always in effect again.
+#[test]
+fn a_foe_can_come_back_by_itself_and_again() {
+    let back = Does::Revive {
+        health: Some(25),
+        energy: 25,
+    };
+    let later = Does::Later(ms(3_000), vec![Deed::new(back, To::Target)]);
+    let again = Stay::new(LONG).on(When::Dies, Deed::new(later, To::Target));
+    let foe = idle(900.0).fighter(unarmed().always(SkillId(2491), again));
+    let sim = start([foe], [at_foe(1, damage(2_000)).recharge(ms(0))]);
+    for _ in 0..2 {
+        use_skill(&sim, 1);
+        wait(&sim, 2_000);
+        assert!(sim.world(|world| world.foes()[0].is_dead()));
+        wait(&sim, 3_000);
+        let health = sim.world(|world| world.foes()[0].health);
+        assert!((0.25..0.3).contains(&health), "{health}");
+    }
+}
+
+/// Recurring Insecurity: over after 5 seconds without another hex, and otherwise it begins anew.
+#[test]
+fn a_hex_can_begin_anew_while_something_is_so() {
+    let last_hurt = |other: SkillKind| {
+        let hurts = Deed::new(damage(5), To::Target);
+        let again = Stay::new(ms(5_000)).on(When::EachSecond, hurts);
+        let again = Does::Leaves(again.again_if(While::Hexes(2)));
+        let hex = |id, kind, does| skill(id, kind, Aim::Foe, [Deed::new(does, To::Target)]);
+        let skills = [
+            hex(1, other, stays(Gives::Armor(0))),
+            hex(2, SkillKind::Hex, again),
+        ];
+        let sim = start([idle(900.0)], skills);
+        use_skill(&sim, 1);
+        wait(&sim, 2_000);
+        use_skill(&sim, 2);
+        wait(&sim, 12_000);
+        hurt(&sim, Who::Foe).len()
+    };
+    assert!((4..=5).contains(&last_hurt(SkillKind::Other)));
+    assert!(last_hurt(SkillKind::Hex) >= 10);
+}
+
+/// Ashes: whoever takes up other ones drops the first ones, and what they do then happens.
+#[test]
+fn only_one_item_can_be_held() {
+    let ashes = |id, points| {
+        let drop = Deed::new(
+            damage(points),
+            To::FoesNear {
+                range: 1_000.0,
+                most: None,
+            },
+        );
+        let stay = Stay::new(LONG).on(When::Ends, drop);
+        skill(
+            id,
+            SkillKind::Item,
+            Aim::Own,
+            [Deed::new(Does::Leaves(stay), To::Own)],
+        )
+    };
+    assert_eq!(foes_lose([idle(900.0)], vec![ashes(1, 11)]), []);
+    assert_eq!(
+        foes_lose([idle(900.0)], vec![ashes(1, 11), ashes(2, 7)]),
+        [11.0]
+    );
+}
+
+/// Smiter's Boon and others go by what whoever has the thing on does, but Siphon Strength only helps its maker.
+#[test]
+fn a_mark_can_make_the_attacks_of_its_maker_critical() {
+    let taken = |gives| {
+        let armed = unarmed().weapon((10, 10), DamageKind::Physical, ms(1_750));
+        let hero = Character::new().health(500).fighter(armed).reach(1_000.0);
+        let hero = hero.skill(at_foe(1, stays(gives)));
+        let field = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+        let sim = Scenario::new(field.foe(idle(900.0))).player(hero).start();
+        use_skill(&sim, 1);
+        wait(&sim, 6_000);
+        hurt(&sim, Who::Foe)
+    };
+    // 41% more damage
+    let usual = taken(Gives::Armor(0));
+    let critical = taken(Gives::CriticalByMaker(100));
+    assert!(
+        !usual.is_empty() && usual.iter().all(|it| *it == 10.0),
+        "{usual:?}"
+    );
+    assert!(critical.iter().all(|it| *it == 14.0), "{critical:?}");
+}
+
+/// Scourge Sacrifice: 10% of 500 health, and twice as much with the hex.
+#[test]
+fn a_sacrifice_can_cost_twice_as_much() {
+    let left = |gives| {
+        let skills = [
+            for_self(1, stays(gives)),
+            for_self(2, damage(0)).sacrifices(10),
+        ];
+        let sim = start([idle(900.0)], skills);
+        use_skill(&sim, 1);
+        wait(&sim, 1_500);
+        use_skill(&sim, 2);
+        wait(&sim, 1_000);
+        sim.world(|world| world.player().unwrap().health)
+    };
+    assert!((left(Gives::Armor(0)) - 0.9).abs() < 0.001);
+    assert!((left(Gives::DoubleSacrifice) - 0.8).abs() < 0.001);
+}
+
+/// "Can't Touch This!": it keeps off touch skills of foes, and only so many of them.
+#[test]
+fn skills_that_need_a_touch_can_fail() {
+    let touch = at_foe(1, damage(20)).range(144.0).recharge(ms(1_000));
+    let foe = Foe::at(140.0, 0.0)
+        .health(1_000)
+        .fighter(unarmed().energy(50))
+        .skill(touch);
+    let guard = Stay::new(LONG)
+        .gives(Gives::TouchFails)
+        .counted(2, When::Untouched);
+    let used_and_hurt = |does| {
+        let sim = start([foe.clone()], [for_self(2, does)]);
+        use_skill(&sim, 1);
+        wait(&sim, 20_000);
+        let used = sim.log().into_iter().filter(
+            |it| matches!(it.what, Happened::SkillUsed { skill, .. } if skill == SkillId(1)),
+        );
+        (used.count(), hurt(&sim, Who::Party).len())
+    };
+    let (used, hurt) = used_and_hurt(Does::Leaves(guard));
+    assert!(used > 2);
+    assert_eq!(hurt, used - 2);
+}
+
+/// Dodge: only against attacks from further away than beside it.
+#[test]
+fn shots_can_be_blocked_while_others_hit() {
+    let party_loses = |reach: f32| {
+        let armed = unarmed().weapon((10, 10), DamageKind::Physical, ms(1_750));
+        let foe = Foe::at(130.0, 0.0)
+            .health(1_000)
+            .reach(reach)
+            .fighter(armed);
+        let sim = start([foe], [for_self(1, stays(Gives::BlockShots(100)))]);
+        use_skill(&sim, 1);
+        wait(&sim, 1_000);
+        let before = hurt(&sim, Who::Party).len();
+        wait(&sim, 10_000);
+        hurt(&sim, Who::Party).len() - before
+    };
+    assert_eq!(party_loses(1_000.0), 0);
+    assert!(party_loses(144.0) > 3);
+}
+
+/// https://wiki.guildwars.com/wiki/Preservation: every 4 seconds whoever has the least health, but no spirit.
+#[test]
+fn a_spirit_can_heal_one_ally_after_the_other() {
+    let spirit = Spirit::new(10, LONG).heals_ally(30, ms(4_000));
+    let sim = start(
+        [idle(900.0)],
+        [
+            for_self(1, Does::LoseHealth(200)),
+            for_self(2, Does::Summon(spirit)),
+        ],
+    );
+    use_skill(&sim, 1);
+    wait(&sim, 1_500);
+    use_skill(&sim, 2);
+    wait(&sim, 6_000);
+    // At 1 and at 5 seconds after it was made. Nothing else heals so soon after a wound
+    let health = sim.world(|world| world.player().unwrap().health) * 500.0;
+    assert!((355.0..=365.0).contains(&health), "{health}");
+}
+
+/// Mirror of Disenchantment: its party loses the same enchantment, and keeps others.
+#[test]
+fn a_party_can_lose_the_same_enchantment() {
+    let enchants = |id, to| {
+        let stay = Stay::new(LONG).gives(Gives::Armor(0));
+        skill(
+            id,
+            SkillKind::Enchantment,
+            Aim::Own,
+            [Deed::new(Does::Leaves(stay), to)],
+        )
+    };
+    let mates = To::Party(1_000.0);
+    let foe = || {
+        idle(900.0)
+            .notices(1_100.0)
+            .reach(1_000.0)
+            .fighter(unarmed().energy(50))
+    };
+    let mirror = [
+        Deed::new(Does::RemoveEnchantment, To::Target),
+        Deed::new(Does::RemoveSame, To::PartyOfTarget(1_000.0)),
+    ];
+    let mirror = skill(3, SkillKind::Spell, Aim::Foe, mirror);
+    let sim = start([foe().skill(enchants(1, mates)), idle(1_000.0)], [mirror]);
+    wait(&sim, 5_000);
+    let enchanted = |sim: &Sim| {
+        sim.world(|world| {
+            let foes = world.foes();
+            foes.iter().filter(|it| it.effects & 0x80 != 0).count()
+        })
+    };
+    assert_eq!(enchanted(&sim), 2);
+    use_skill(&sim, 1);
+    wait(&sim, 700);
+    assert_eq!(enchanted(&sim), 0);
+}
+
+/// Unyielding Aura: at its end somebody of the party comes back beside its user.
+#[test]
+fn the_end_of_something_can_bring_somebody_back() {
+    let back = Does::ReviveOneHere {
+        health: 100,
+        energy: 100,
+    };
+    let aura = Stay::new(ms(3_000)).on(When::Ends, Deed::new(back, To::Own));
+    let field = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+    let sim = Scenario::new(field.foe(idle(900.0)))
+        .player(player([for_self(1, Does::Leaves(aura))]))
+        .hero(HeroId(1), player([]))
+        .start();
+    let hero = sim.world(|world| world.heroes()[0].id);
+    sim.world(|world| world.kill(hero));
+    use_skill(&sim, 1);
+    wait(&sim, 2_500);
+    assert!(sim.world(|world| world.heroes()[0].is_dead()));
+    wait(&sim, 2_000);
+    let hero = sim.world(|world| world.heroes()[0].clone());
+    assert!(!hero.is_dead() && hero.health > 0.99, "{}", hero.health);
+}
+
+/// Aura of Displacement: to the foe, and back at the end.
+#[test]
+fn whoever_steps_away_at_once_can_come_back() {
+    let back = Stay::new(ms(3_000)).on(When::Ends, Deed::new(Does::StepBack, To::Own));
+    let deeds = [
+        Deed::new(Does::StepToTarget, To::Own),
+        Deed::new(Does::Leaves(back), To::Own),
+    ];
+    let sim = start(
+        [idle(900.0)],
+        [skill(1, SkillKind::Enchantment, Aim::Foe, deeds)],
+    );
+    let x = |sim: &Sim| sim.world(|world| world.player().unwrap().position.x);
+    use_skill(&sim, 1);
+    wait(&sim, 1_000);
+    assert!(x(&sim) > 800.0, "{}", x(&sim));
+    wait(&sim, 3_000);
+    assert!(x(&sim).abs() < 1.0, "{}", x(&sim));
+}
+
+/// Glyph of Sacrifice: at once, but 30 seconds more until the spell is ready again.
+#[test]
+fn a_glyph_can_make_the_next_spell_instant_and_its_recharge_longer() {
+    let glyph = Stay::new(LONG)
+        .gives(Gives::FasterCast(Which::Spells, 100))
+        .gives(Gives::RechargeLonger(Which::Spells, ms(30_000)))
+        .counted(1, When::Uses(Which::Spells));
+    let spell = at_foe(2, damage(10))
+        .activation(ms(4_000))
+        .recharge(ms(1_000));
+    let sim = start([idle(900.0)], [for_self(1, Does::Leaves(glyph)), spell]);
+    use_skill(&sim, 1);
+    wait(&sim, 1_500);
+    use_skill(&sim, 2);
+    wait(&sim, 300);
+    assert_eq!(hurt(&sim, Who::Foe), [10.0]);
+    wait(&sim, 28_000);
+    use_skill(&sim, 2);
+    wait(&sim, 1_000);
+    assert_eq!(hurt(&sim, Who::Foe).len(), 1);
+    wait(&sim, 3_000);
+    use_skill(&sim, 2);
+    // The glyph is used up
+    wait(&sim, 3_000);
+    assert_eq!(hurt(&sim, Who::Foe).len(), 1);
+    wait(&sim, 2_000);
+    assert_eq!(hurt(&sim, Who::Foe).len(), 2);
+}
+
+/// Signet of Binding: a spirit that belongs to somebody else fights for them.
+#[test]
+fn a_spirit_can_be_taken_over() {
+    let spirit = Spirit::new(10, LONG).attacks(damage(10));
+    let summons = for_self(1, Does::Summon(spirit)).recharge(LONG);
+    let foe = caster(summons);
+    let takes = skill(
+        2,
+        SkillKind::Signet,
+        Aim::Own,
+        [Deed::new(Does::TakeOver, To::NearestFoeSpirit)],
+    );
+    let sim = start([foe], [takes]);
+    wait(&sim, 8_000);
+    assert!(!hurt(&sim, Who::Party).is_empty());
+    assert!(hurt(&sim, Who::Foe).is_empty());
+    use_skill(&sim, 1);
+    wait(&sim, 3_500);
+    let before = hurt(&sim, Who::Party).len();
+    wait(&sim, 8_000);
+    assert_eq!(hurt(&sim, Who::Party).len(), before);
+    assert!(!hurt(&sim, Who::Foe).is_empty());
+}
