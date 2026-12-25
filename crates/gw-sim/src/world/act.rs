@@ -64,10 +64,19 @@ const HERO_RANGE: f32 = range::WIDE_PLAYER_AGGRO;
 const GUARDED: f32 = 1_300.0;
 /// They go no further from the player than this to use a skill or to attack, except hand to hand.
 const STAYS_NEAR: f32 = 120.0;
-/// How often in a second a hero goes back to the player that is further away than this, before it does anything else. In recordings
-/// of eight maps 8 to 10% of those at 200 to 900 from a standing player went nearer within a second, and 31% of those beyond. With
-/// these numbers they are as far from the player as there, 72 to 443 in 80% of the time.
-const GOES_BACK: [(f32, f32); 2] = [(160.0, 0.15), (900.0, 0.4)];
+/// How often in a second a hero goes back to a player that stands further away than this, while a foe is in reach of the hero.
+// https://wiki.guildwars.com/wiki/Hero_behavior has no number. In recordings of sixteen maps 2% of 6,780 went nearer within a second
+// at 160 to 250 from the player, 3% of 13,120 up to 900, and 5% of 320 beyond, whether they had just done something or not
+const GOES_BACK: [(f32, f32); 3] = [(160.0, 0.025), (600.0, 0.035), (900.0, 0.06)];
+/// The same while the player walks. It was 19% of 938 at any distance.
+const GOES_ALONG: f32 = 0.19;
+/// The same without a foe in reach: 40% of 1,160 with a foe at up to 1,700, and more than half without any.
+const GOES_BACK_WITHOUT_FOE: f32 = 0.4;
+/// How often in a second a hero on its way to a player that stands ends it when a foe comes in reach. In the same recordings 58% of
+/// 912 still walked a second later, and 17% of 578 that had just used something.
+const STOPS_FOR_FOE: f32 = 0.87;
+/// Closer than this to the player nobody goes back.
+const NEAR_ENOUGH: f32 = 160.0;
 /// Where heroes stand, ahead of the player and left of it, turned to where it last walked. They had places in a grid like this in
 /// recordings of five maps with three and five heroes. The wiki says nothing about it. The last two are made up.
 const PLACES: [(f32, f32); 7] = [
@@ -603,15 +612,27 @@ impl World {
         if !player.is_up() || hero.reach <= range::NEARBY {
             return false;
         }
+        let is_foe_there = self.has_foe_in_reach(index);
+        let player_stands = player.agent.velocity == (0.0, 0.0);
         let away = hero.distance_to(player);
-        let chance = GOES_BACK.iter().rev().find(|(from, _)| away > *from);
+        let chance = if away <= NEAR_ENOUGH {
+            0.0
+        } else if !is_foe_there {
+            GOES_BACK_WITHOUT_FOE
+        } else if !player_stands {
+            GOES_ALONG
+        } else {
+            let mut steps = GOES_BACK.iter().rev();
+            steps.find(|(from, _)| away > *from).map_or(0.0, |it| it.1)
+        };
         // The way can end further away, as at a wall
         let place = self.place_of_hero(index);
         let is_back = hero.agent.position.distance_to(place) <= IN_PLACE;
-        let still_walks = hero.comes_back && !is_back && hero.agent.velocity != (0.0, 0.0);
+        let walks = hero.comes_back && !is_back && hero.agent.velocity != (0.0, 0.0);
         let part = THINK.as_secs_f32();
-        let begins =
-            !hero.comes_back && chance.is_some_and(|(_, chance)| self.dice.roll() < chance * part);
+        let still_walks =
+            walks && !(is_foe_there && player_stands && self.comes_true(STOPS_FOR_FOE * part));
+        let begins = !walks && self.comes_true(chance * part);
         let hero = &mut self.units[index];
         if hero.is_busy(self.now) {
             hero.wants_back |= begins;
@@ -619,6 +640,13 @@ impl World {
         }
         hero.comes_back = still_walks || begins || std::mem::take(&mut hero.wants_back);
         hero.comes_back
+    }
+
+    /// Whether a living foe is as close as spells reach.
+    fn has_foe_in_reach(&self, index: usize) -> bool {
+        let hero = &self.units[index];
+        let mut foes = self.units.iter();
+        foes.any(|it| it.is_foe() && it.is_up() && it.distance_to(hero) <= range::exact::SPELL)
     }
 
     fn simple_decision(&self, index: usize, flag: Option<Position>) -> Doing {

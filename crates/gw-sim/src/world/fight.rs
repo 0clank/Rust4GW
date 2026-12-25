@@ -401,7 +401,7 @@ impl World {
     }
 
     /// The same with a part of 1.
-    fn comes_true(&mut self, chance: f32) -> bool {
+    pub(super) fn comes_true(&mut self, chance: f32) -> bool {
         chance > 0.0 && self.dice.roll() < chance
     }
 

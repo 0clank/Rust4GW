@@ -75,8 +75,6 @@ const LOOKS_AGAIN_FROM_SPIRIT: f32 = 0.008;
 /// The same for a foe that is still too far away from its target to attack it. In recordings 0.9 others are nearer to a foe than the
 /// first one that it walks to and attacks, and 2.4 were two seconds before.
 const LOOKS_AGAIN_ON_ITS_WAY: f32 = 0.4;
-/// Chance that a foe goes on to attack somebody else that it has used a spell on, from 909 recorded ones.
-const TURNS_AFTER_SPELL: f32 = 0.11;
 /// The part of the health below which heroes heal somebody. In recordings of eight maps nine of ten uses of Spirit Light were on
 /// somebody with less than 87%, whatever its most health was.
 pub(super) const HURT: f32 = 0.87;
@@ -527,16 +525,12 @@ impl World {
         Doing::Attack(id)
     }
 
-    /// A foe that uses a skill on somebody else than it attacks can go on with that one.
+    /// A foe that uses an attack skill on somebody else than it attacks goes on with that one. After a spell on somebody else it goes
+    /// back to the last target, as long as that lives: in recordings of sixteen maps it did so in 984 of 1,008 cases.
     pub(super) fn turns_after(&mut self, index: usize, slot: usize, target: AgentId) {
         let unit = &self.units[index];
         let skill = &unit.skills[slot].skill;
-        if !unit.is_foe() || skill.aim != Aim::Foe || unit.aim == Some(target) {
-            return;
-        }
-        // It has gone to this one
-        let is_there = skill.kind == SkillKind::Attack || skill.range <= range::NEARBY;
-        if is_there || self.dice.roll() < TURNS_AFTER_SPELL {
+        if unit.is_foe() && skill.aim == Aim::Foe && skill.kind == SkillKind::Attack {
             self.units[index].aim = Some(target);
         }
     }
