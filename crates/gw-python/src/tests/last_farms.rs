@@ -48,7 +48,8 @@ fn sensali_with(count: u32, player: Character) -> Scenario {
     })
     .player(player.professions(Profession::Assassin, Some(Profession::Dervish)))
     .knows(attack(EREMITES_ATTACK))
-    .knows(attack(CHILLING_VICTORY).adrenaline(100))
+    // It has no recharge. While a skill recharges, it gains no adrenaline
+    .knows(attack(CHILLING_VICTORY).adrenaline(100).recharge(ms(0)))
     .knows(upkept(ONSLAUGHT, 12, 10))
     .knows(upkept(SHROUD_OF_DISTRESS, 60, 45))
     .knows(upkept(WAY_OF_PERFECTION, 60, 30))
@@ -89,7 +90,7 @@ fn both_feathers_with_an_assassin_kill_every_group() {
 
 /// The first fight takes all energy, and it only comes back slowly.
 fn long_fights() -> Scenario {
-    sensali_with(3, assassin(60).damage(10))
+    sensali_with(3, assassin(55).damage(10))
 }
 
 #[test]

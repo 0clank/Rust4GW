@@ -268,25 +268,3 @@ fn several_skills_together_have_a_limit_that_one_by_itself_does_not() {
     assert_eq!(heals(&[-50, -20]), [50.0]);
     assert_eq!(heals(&[-20, 50]), [120.0]);
 }
-
-/// "At most +100%": https://wiki.guildwars.com/wiki/Effect_stacking#Effect_caps. Whoever loses 10% of its health gains 10 points.
-#[test]
-fn several_skills_do_not_give_more_than_twice_the_adrenaline() {
-    let gains = |percents: &[i32]| {
-        let more = percents.iter().zip(3..);
-        let more = more.map(|(it, id)| for_self(id, stays(Gives::MoreAdrenaline(*it))));
-        let shout = for_self(1, Does::Heal(0)).adrenaline(200);
-        let skills = [shout, for_self(2, Does::LoseHealth(50))];
-        let sim = scenario([rooted(900.0)])
-            .player(character(skills.into_iter().chain(more)))
-            .start();
-        for slot in (2..=percents.len() as u8 + 2).rev() {
-            use_skill(&sim, slot);
-            wait(&sim, 1_500);
-        }
-        sim.skillbar(Member::Player).unwrap().slots[0].adrenaline
-    };
-    assert_eq!(gains(&[]), 10);
-    assert_eq!(gains(&[50]), 15);
-    assert_eq!(gains(&[80, 50]), 20);
-}

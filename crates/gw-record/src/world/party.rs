@@ -18,6 +18,8 @@ const JUST_NOW: u64 = 2_000;
 const LONGEST_USE: u64 = 10_000;
 /// Milliseconds. The game gives 10,000 s to effects that end with something else, such as with the spirit of Displacement.
 const NO_END: u64 = 10_000_000;
+/// So many times less than the most usual maximum energy, and it still counts as often.
+const OFTEN: u32 = 3;
 
 /// Maximum health of level 20 without equipment, runes and effects: https://wiki.guildwars.com/wiki/Health
 const BASE_HEALTH: u32 = 480;
@@ -363,7 +365,10 @@ impl Party {
             longest = longest.max(seconds(build.fight));
             let ranks = build.ranks.iter();
             let most = build.max_health.iter().max_by_key(|(_, count)| **count);
-            let energy = build.max_energy.iter().max_by_key(|(_, count)| **count);
+            let mut energy: Vec<_> = build.max_energy.iter().collect();
+            energy.sort_by_key(|(_, count)| std::cmp::Reverse(**count));
+            let mut other = energy.iter().skip(1);
+            let other = other.find(|(_, count)| **count * OFTEN >= *energy[0].1);
             SeenBuild {
                 is_hero,
                 profession,
@@ -374,7 +379,8 @@ impl Party {
                     .map(|(name, (_, highest))| (name.clone(), *highest))
                     .collect(),
                 max_health: most.map(|(health, _)| *health),
-                max_energy: energy.map(|(energy, _)| *energy),
+                max_energy: energy.first().map(|(energy, _)| **energy),
+                other_energy: other.map(|(energy, _)| **energy),
                 used: build.skills.iter().map(|(id, it)| (*id, it.0)).collect(),
                 worn: member.worn.clone(),
             }
@@ -534,6 +540,8 @@ pub struct SeenBuild {
     pub max_health: Option<u32>,
     /// Only from a recording, not from the database.
     pub max_energy: Option<u32>,
+    /// Another one that it had often too. That is so for whoever holds the ashes of a spirit now and then.
+    pub other_energy: Option<u32>,
     /// How often it used each skill in fights.
     pub used: BTreeMap<u32, u32>,
     /// Armor and what is in its hands. Only from a recording, not from the database.

@@ -86,7 +86,7 @@ const STONES: u32 = 25;
 const LEVEL_OF_PLAYER: u8 = 20;
 /// The effects of what the party of the recordings had used. The heroes only have those for the whole party.
 // The numbers are in the table consumable
-const USED: [u32; 7] = [2520, 2521, 2522, 1945, 2604, 2605, 2649];
+const USED: [u32; 9] = [2520, 2521, 2522, 1934, 1945, 2604, 2605, 2649, 3174];
 /// With consumables. For builds from the database, which does not have it. In recordings the player had 70 to 72, and heroes 40 to 54.
 const ENERGY_OF_PLAYER: u32 = 70;
 const ENERGY_OF_HERO: u32 = 52;
@@ -1500,6 +1500,7 @@ impl<'a> Loader<'a> {
             .avoids_criticals(most("immune").clamp(0, 100) as u32)
             .lent_armor(sum("armor"))
             .stored_energy(3 * rank(bonuses::ENERGY_STORAGE))
+            .energy_pips(energy_of(profession).1)
             .less_damage(sum("less_damage_taken").max(0) as u32)
             .health_pips(sum("health_regeneration") as f32)
             .attacks_faster(attacks)
@@ -1533,9 +1534,18 @@ impl<'a> Loader<'a> {
         } else {
             ENERGY_OF_PLAYER
         };
+        // Whoever has ashes in its hands instead of a weapon has less, and is seen with both numbers
+        let energy = build.max_energy.unwrap_or(usual_energy);
+        let on_bar = build.skills.iter().filter_map(|id| self.skills.get(id));
+        let mut kinds = on_bar.map(|it| effects::kind_of(&it.skill_type));
+        let other = build
+            .other_energy
+            .filter(|_| kinds.any(|it| it == SkillKind::Item));
+        let other = other.unwrap_or(energy);
+        fighter = fighter.energy_of_weapon(energy.abs_diff(other));
         let mut character = Character::new()
             .health(build.max_health.unwrap_or(480))
-            .energy(build.max_energy.unwrap_or(usual_energy))
+            .energy(energy.max(other))
             .reach(reach)
             .fighter(fighter);
         if let Some(profession) = profession {
@@ -1836,6 +1846,66 @@ mod tests {
         let marksman = armored("Am Fah Marksman", Profession::Ranger);
         assert_eq!(marksman.armor_of(DamageKind::Other), 70);
         assert_eq!(marksman.armor_of(DamageKind::Fire), 100);
+    }
+
+    /// https://wiki.guildwars.com/wiki/Energy#Energy_regeneration, without what armor adds.
+    #[test]
+    fn everybody_of_the_party_has_the_energy_arrows_of_the_profession() {
+        let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut loader = Loader::new(&home).unwrap();
+        let arrows = [
+            ("warrior", 2),
+            ("paragon", 2),
+            ("ranger", 3),
+            ("dervish", 4),
+            ("monk", 4),
+        ];
+        for (profession, arrows) in arrows {
+            let build = SeenBuild {
+                profession: Some(profession.to_owned()),
+                ..SeenBuild::default()
+            };
+            let made = format!("{:?}", loader.character(&build, &[]).unwrap());
+            let part = format!("energy_pips: {arrows}.0");
+            assert!(made.contains(&part), "{profession}: {made}");
+        }
+    }
+
+    /// Armor of Salvation is for the whole party, and War Supplies are for the player. All recordings show both, and 1 and 2 arrows.
+    #[test]
+    fn the_player_has_one_more_arrow_of_health_than_the_heroes() {
+        let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut loader = Loader::new(&home).unwrap();
+        let (player, heroes) = loader.party(None).unwrap();
+        assert!(format!("{player:?}").contains(" health_pips: 2.0,"));
+        for (_, hero) in heroes {
+            assert!(format!("{hero:?}").contains(" health_pips: 1.0,"));
+        }
+    }
+
+    /// Only those with an item spell are seen with two numbers because of it.
+    #[test]
+    fn the_energy_of_a_weapon_is_known_from_those_who_hold_ashes() {
+        let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut loader = Loader::new(&home).unwrap();
+        // Protective Was Kaolai and Mend Body and Soul
+        for (skill, of_weapon, most) in [(1219, 10, 50), (1234, 0, 40)] {
+            loader.learn(&[skill]).unwrap();
+            let build = SeenBuild {
+                profession: Some("ritualist".to_owned()),
+                skills: vec![skill],
+                max_energy: Some(40),
+                other_energy: Some(50),
+                ..SeenBuild::default()
+            };
+            let made = format!("{:?}", loader.character(&build, &[]).unwrap());
+            for part in [
+                format!("energy_of_weapon: {of_weapon}"),
+                format!(" energy: {most},"),
+            ] {
+                assert!(made.contains(&part), "{part}: {made}");
+            }
+        }
     }
 
     /// https://wiki.guildwars.com/wiki/Volfen_Blessing: the attacks of the wolf, and the totem that ends the form.

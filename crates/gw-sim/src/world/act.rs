@@ -177,6 +177,9 @@ impl World {
         self.show_fight();
         self.call_pets();
         for index in 0..self.units.len() {
+            let unit = &mut self.units[index];
+            // https://wiki.guildwars.com/wiki/Overcast: a point every 3 seconds, "whether dead or alive"
+            unit.overcast = (unit.overcast - THINK.as_secs_f32() / 3.0).max(0.0);
             let unit = &self.units[index];
             if !unit.is_up() {
                 continue;
@@ -937,7 +940,7 @@ impl World {
                     self.units[index].next_hit = now + ATTACK_TIME;
                     self.units[index].agent.attack_time = ATTACK_TIME.as_secs_f32();
                     self.units[index].agent.attack_factor = 1.0;
-                    self.units[index].gain_adrenaline();
+                    self.units[index].gain_adrenaline(self.now);
                     self.hurt(target, index, damage);
                 }
             }
@@ -1105,8 +1108,22 @@ impl World {
             }
         }
         unit.used_skill_last = true;
-        if unit.skills[slot].skill.aim == Aim::Foe {
+        let used = &unit.skills[slot].skill;
+        if used.aim == Aim::Foe {
+            // https://wiki.guildwars.com/wiki/Health_regeneration: all but shouts end what comes back by itself, and spells and signets do that
+            // for the target too, also if they are stopped later
+            let is_shout = used.kind == SkillKind::Shout;
+            let is_aimed = used.kind.is_spell() || used.kind == SkillKind::Signet;
             unit.fought_at = Some(self.now);
+            if !is_shout {
+                unit.stir(self.now);
+            }
+            if is_aimed
+                && let Some(on) = self.find(target)
+                && self.are_foes(index, on)
+            {
+                self.units[on].stirred_at = Some(self.now);
+            }
         }
         self.turns_after(index, slot, target);
         let unit = &mut self.units[index];
@@ -1310,10 +1327,12 @@ impl World {
     pub(super) fn revive(&mut self, index: usize) {
         let unit = &mut self.units[index];
         unit.fell_at = None;
-        unit.toll.revived_at = Some(self.now);
+        (unit.toll.revived_at, unit.toll.has_grace) = (Some(self.now), true);
+        // Recorded: only the usual arrows for 5 to 7 s after a resurrection
+        unit.stir(self.now);
         unit.agent.effects &= !Agent::EFFECT_DEAD;
         unit.health = unit.max_health as f32 / 2.0;
-        unit.energy = unit.max_energy as f32 / 2.0;
+        unit.energy = (unit.max_energy as f32 / 2.0).min(unit.most_energy());
         unit.get_always();
         let id = unit.id();
         self.happened(Happened::Revived(id));
@@ -1627,7 +1646,8 @@ impl World {
         }
         unit.health -= points as f32;
         unit.hurt_at = Some(now);
-        unit.gain_adrenaline();
+        unit.stir(now);
+        unit.gain_adrenaline(now);
         // Now the game knows it
         unit.agent.max_health = unit.max_health;
         if unit.health <= 0.0 {
@@ -1653,6 +1673,7 @@ impl World {
             self.mourn(index);
             let unit = &mut self.units[index];
             unit.staying.clear();
+            unit.wound = 0.0;
             unit.show_staying();
             unit.stop();
             unit.is_drained_by_death();

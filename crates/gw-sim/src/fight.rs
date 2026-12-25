@@ -24,6 +24,7 @@ pub struct Fighter {
     pub(crate) speed: f32,
     pub(crate) energy: Option<u32>,
     pub(crate) energy_pips: f32,
+    pub(crate) energy_of_weapon: u32,
     pub(crate) health_pips: f32,
     pub(crate) less_damage: u32,
     pub(crate) shell: u32,
@@ -250,6 +251,7 @@ impl Fighter {
             speed: 288.0,
             energy: None,
             energy_pips: 4.0,
+            energy_of_weapon: 0,
             health_pips: 0.0,
             less_damage: 0,
             shell: 0,
@@ -361,6 +363,12 @@ impl Fighter {
     /// The most energy of a foe. That of a character is in [`crate::Character::energy`].
     pub fn energy(mut self, points: u32) -> Self {
         self.energy = Some(points);
+        self
+    }
+
+    /// So much of its maximum energy comes from what is in its hands. It is gone while it holds something else, such as ashes.
+    pub fn energy_of_weapon(mut self, points: u32) -> Self {
+        self.energy_of_weapon = points;
         self
     }
 

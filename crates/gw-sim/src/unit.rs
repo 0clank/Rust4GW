@@ -92,6 +92,10 @@ pub(crate) struct Unit {
     pub favor: Favor,
     /// Since it died: when the minions that attacked it turn to somebody else.
     pub left_at: Option<Duration>,
+    /// The last time that something kept its health from coming back by itself.
+    pub stirred_at: Option<Duration>,
+    /// When it last gained adrenaline or was hit, also by a hit that took nothing.
+    pub raged_at: Option<Duration>,
     /// Health that a deep wound has taken, and that comes back when it ends.
     pub wound: f32,
     /// Until then it lies on the ground.
@@ -423,6 +427,8 @@ impl Unit {
             fought_at: None,
             favor: Favor::default(),
             left_at: None,
+            stirred_at: None,
+            raged_at: None,
             wound: 0.0,
             down_until: Duration::ZERO,
             last_hit: 0.0,
@@ -822,8 +828,28 @@ impl Unit {
         matches!(&self.role, Role::Foe { kind, awake: false } if kind.waits.is_some() && !kind.patrol.is_empty())
     }
 
+    /// Somebody with a deep wound can be at full health too.
+    // https://wiki.guildwars.com/wiki/Deep_Wound#Notes. Recorded: 342 of 540 were 78%
     pub fn health_part(&self) -> f32 {
-        self.health / self.max_health as f32
+        self.health / self.most_health()
+    }
+
+    /// Overcast takes away from the most energy, even below 0.
+    // https://wiki.guildwars.com/wiki/Overcast
+    pub fn most_energy(&self) -> f32 {
+        self.max_energy as f32 - self.overcast.ceil()
+    }
+
+    /// Changes the energy, but never above the most. Below 0 it only gets by losing some of the most.
+    // https://wiki.guildwars.com/wiki/Energy#Regeneration_and_degeneration
+    pub fn change_energy(&mut self, points: f32) {
+        let least = self.energy.min(0.0);
+        self.energy = (self.energy + points).max(least).min(self.most_energy());
+    }
+
+    /// Its health does not come back by itself for a while.
+    pub fn stir(&mut self, now: Duration) {
+        self.stirred_at = Some(now);
     }
 
     pub fn distance_to(&self, other: &Unit) -> f32 {
@@ -840,32 +866,42 @@ impl Unit {
         })
     }
 
-    /// It has hit or was hit.
-    pub fn gain_adrenaline(&mut self) {
-        self.gain_strikes(1.0);
+    /// It has hit or was hit: a strike.
+    pub fn gain_adrenaline(&mut self, now: Duration) {
+        let part = self.part_of_adrenaline(true);
+        self.gain_points(25.0 * part, now);
     }
 
-    /// A strike of adrenaline is 25 points.
-    pub fn gain_strikes(&mut self, strikes: f32) {
-        self.gain_points(strikes * 25.0);
+    /// Points of adrenaline that a skill gives. A strike is 25.
+    pub fn gain_adrenaline_of_skill(&mut self, points: f32, now: Duration) {
+        let part = self.part_of_adrenaline(false);
+        self.gain_points(points * part, now);
     }
 
-    fn gain_points(&mut self, points: f32) {
-        let more = points * self.part_of_adrenaline();
-        for slot in &mut self.skills {
-            slot.adrenaline = slot
-                .skill
-                .data
-                .adrenaline
-                .min(slot.adrenaline + more as u32);
+    /// It was hit, by the rules: a point for each percent of its most health, before anything makes the damage less.
+    // https://wiki.guildwars.com/wiki/Adrenaline#Taking_damage
+    pub fn gain_from_wounds(&mut self, points: f32, now: Duration) {
+        // Also a hit that takes nothing keeps the adrenaline
+        self.raged_at = Some(now);
+        let percent = (points * 100.0 / self.most_health().max(1.0)).floor();
+        let part = self.part_of_adrenaline(false);
+        self.gain_points(percent * part, now);
+    }
+
+    fn gain_points(&mut self, points: f32, now: Duration) {
+        if points < 1.0 {
+            return;
         }
-    }
-
-    /// It was hit, by the rules: a point for each percent of its health that it has lost.
-    // https://wiki.guildwars.com/wiki/Adrenaline
-    pub fn gain_from_wounds(&mut self, points: f32) {
-        let percent = (points * 100.0 / self.max_health.max(1) as f32).floor();
-        self.gain_points(percent.max(0.0));
+        self.raged_at = Some(now);
+        for slot in &mut self.skills {
+            let all = slot.skill.data.adrenaline;
+            // https://wiki.guildwars.com/wiki/Adrenaline: "if an adrenal skill is disabled or recharging, it will lose all adrenaline
+            // and cannot gain adrenaline"
+            slot.adrenaline = match slot.ready_at > now {
+                true => 0,
+                false => all.min(slot.adrenaline + points as u32),
+            };
+        }
     }
 
     /// First skill with such an effect that can be used now.
@@ -892,9 +928,14 @@ impl Unit {
     /// As it is read from outside.
     pub fn shown(&self) -> Agent {
         let mut agent = self.agent.clone();
-        agent.health = self.health_part();
+        agent.health = self.health_part().max(0.0);
+        // Recorded: 540 became 440 with a deep wound
+        agent.max_health = match agent.max_health {
+            0 => 0,
+            _ => self.most_health() as u32,
+        };
         if self.max_energy > 0 && !self.is_foe() {
-            agent.energy = self.energy / self.max_energy as f32;
+            agent.energy = self.energy.max(0.0) / self.max_energy as f32;
         }
         if self.is_awake_foe() {
             agent.type_map |= Agent::TYPE_ATTACK_STANCE;

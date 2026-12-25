@@ -95,7 +95,7 @@
 //! - Knock-downs, weapon ranges by type.
 //! - Pets, henchmen, other players, and what is in a quest. What effects change without a `Fighter`. New levels from experience.
 //! - What items can be equipped, and which bag takes them.
-//! - Death penalty: it is counted and stops shrines, but does not take health or energy.
+//! - Without a [`fight::Fighter`]: what a death penalty and morale do to health and energy. They are counted, and stop shrines.
 //! - What a title, a weapon set and the behaviour of a hero change. [`World`] only tells what was chosen.
 //! - Which skills and second professions are unlocked: all are.
 //! - Districts: travelling to the outpost one is in loads it again.

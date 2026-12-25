@@ -220,8 +220,10 @@ const LEAST_ARMOR_OF_SPIRITS: i32 = 100;
 /// Foes and heroes begin nothing for so long after a skill of theirs was interrupted. In recordings of seven maps 850 foes began the
 /// next skill after 0.5 s at the earliest, and half of them within 1.5 s.
 const AFTER_INTERRUPT: Duration = ms(600);
-/// Of the party, and of foes in hard mode: https://wiki.guildwars.com/wiki/Spirit. The four arrows of everybody bring it back.
-const ENERGY_OF_SPIRITS: (u32, u32) = (31, 41);
+/// Of the party, and of foes in hard mode. The four arrows of everybody bring it back. https://wiki.guildwars.com/wiki/Spirit has 31 and
+/// 41, and https://wiki.guildwars.com/wiki/Spirit_Siphon 30 for full energy. Recorded: that spell took 20 with 68% and 19 with 64%, in
+/// 90% of 1,600 uses. That fits 30.
+const ENERGY_OF_SPIRITS: (u32, u32) = (30, 41);
 /// How far several spirits of one skill stand from who made them. In recordings those of Signet of Spirits were seldom nearer.
 const AROUND_MAKER: f32 = 70.0;
 /// How late foes, heroes and minions begin their next attack, each as often as the others. In recordings of eight maps the time
@@ -281,7 +283,9 @@ impl World {
 
     /// With the weapon or a skill.
     pub(super) fn begins_attack(&mut self, index: usize) {
-        self.units[index].fought_at = Some(self.now);
+        let now = self.now;
+        self.units[index].fought_at = Some(now);
+        self.units[index].stir(now);
         let unit = &self.units[index];
         let (by, target) = (unit.id(), unit.swing.map(|it| it.target));
         let target = target.or(unit.cast.map(|cast| cast.target));
@@ -657,16 +661,16 @@ impl World {
         }
         self.units[index].strikes_critically = false;
         self.disturb(target);
-        self.units[index].gain_adrenaline();
+        self.units[index].gain_adrenaline(self.now);
         let more = self.units[index].sum(|gives| match gives {
             Gives::MoreAdrenalineFrom(name, percent) if self.is_a(target, name) => Some(percent),
             _ => None,
         });
         if more > 0 {
-            self.units[index].gain_strikes(more as f32 / 100.0);
+            self.units[index].gain_adrenaline_of_skill(more as f32 / 4.0, self.now);
         }
         if self.happens(fighter.upgrades.doubles_adrenaline) {
-            self.units[index].gain_adrenaline();
+            self.units[index].gain_adrenaline(self.now);
         }
         let (steals, gains) = (
             fighter.upgrades.steals_health,
@@ -956,7 +960,11 @@ impl World {
             Gives::Energy(points) => Some(points),
             _ => None,
         });
-        let more_energy = more_energy + own.more_energy_by_ranks();
+        let mut more_energy = more_energy + own.more_energy_by_ranks();
+        // https://wiki.guildwars.com/wiki/Aurora_Glade: "As with any bundle, [...] you do not gain the benefit of any of your weapon mods"
+        if self.holds(own, While::Has(SkillKind::Item)) {
+            more_energy -= fighter.energy_of_weapon as i32;
+        }
         let is_of_form = |it| matches!(it, Gives::InForm { .. } | Gives::FormEnergy { .. });
         let is_in_form = own.all_given().any(is_of_form);
         let nothing =
@@ -1113,6 +1121,7 @@ impl World {
         {
             points *= 2.0;
         }
+        let without_help = points;
         if let Some(kind) = way.kind() {
             let less = unit.fighter.iter().flat_map(|it| &it.less_from);
             let less = less.filter(|it| it.from.covers(kind) && self.holds(unit, it.when));
@@ -1225,11 +1234,13 @@ impl World {
         let told = Told::Hit {
             target: unit.id(),
             by: id,
-            part: -points / most,
+            part: -points / unit.most_health(),
         };
         unit.hurt_at = Some(now);
         unit.agent.max_health = unit.max_health;
-        unit.gain_from_wounds(points);
+        if way.is_damage() {
+            unit.gain_from_wounds(without_help, now);
+        }
         let message = match way {
             Way::Damage(Some(_)) => FightMessage::DAMAGE,
             _ => FightMessage::ARMOR_IGNORING,
@@ -1302,6 +1313,7 @@ impl World {
         if unit.is_up() {
             unit.health = unit.most_health().min(unit.health + points);
             self.log_healed(index, by, points, skill);
+            self.falls_in_spite_of_that(index);
         }
     }
 
@@ -1313,6 +1325,15 @@ impl World {
                 skill,
                 points,
             });
+        }
+    }
+
+    /// A deep wound alone kills nobody, but whoever has no health left with it dies as soon as it gets or loses some. That it gets less
+    /// than it needs does not save it.
+    // https://wiki.guildwars.com/wiki/Deep_Wound#Notes
+    fn falls_in_spite_of_that(&mut self, index: usize) {
+        if self.units[index].health <= 0.0 && !self.stays_alive(index) {
+            self.fell(index);
         }
     }
 
@@ -1430,8 +1451,12 @@ impl World {
             _ => None,
         });
         let part = percent as f32 * (100 + more) as f32 / 10_000.0;
-        let points = self.units[index].max_health as f32 * part;
+        // Less with a deep wound: "you can reduce sacrifice costs by lowering your maximum health"
+        let points = self.units[index].most_health() * part;
         self.lose(index, points);
+        if !self.units[index].is_up() {
+            self.units[index].forget_resurrection();
+        }
         self.react(index, index, When::Sacrifices);
     }
 
@@ -1550,8 +1575,13 @@ impl World {
     }
 
     fn lose(&mut self, index: usize, points: f32) {
+        if points <= 0.0 {
+            return;
+        }
+        let now = self.now;
         let unit = &mut self.units[index];
         let (before, most) = (unit.health, unit.most_health());
+        unit.stir(now);
         unit.health -= points;
         let now = unit.health;
         if now <= 0.0 {
@@ -3182,7 +3212,8 @@ impl World {
                 self.be_at(target, mine.0, mine.1);
             }
             Does::GainAdrenalinePoints(points) => {
-                self.units[target].gain_strikes(*points as f32 / 25.0);
+                let now = self.now;
+                self.units[target].gain_adrenaline_of_skill(*points as f32, now);
             }
             Does::RechargeBy(which, time) => {
                 let now = self.now;
@@ -3247,7 +3278,10 @@ impl World {
                     None => {}
                 }
             }
-            Does::GainAdrenaline(strikes) => self.units[target].gain_strikes(*strikes as f32),
+            Does::GainAdrenaline(strikes) => {
+                let now = self.now;
+                self.units[target].gain_adrenaline_of_skill(25.0 * *strikes as f32, now);
+            }
             Does::LoseAdrenaline(strikes) => {
                 for slot in &mut self.units[target].skills {
                     slot.adrenaline = slot.adrenaline.saturating_sub(strikes.saturating_mul(25));
@@ -3257,6 +3291,7 @@ impl World {
                 let now = self.now;
                 for slot in self.slots_of(target, *which, by, done) {
                     let slot = &mut self.units[target].skills[slot];
+                    slot.adrenaline = 0;
                     slot.ready_at = match which.is_disabled_longer() {
                         true => slot.ready_at.max(now) + *time,
                         false => slot.ready_at.max(now + *time),
@@ -3287,7 +3322,8 @@ impl World {
                     self.revive(target);
                     let unit = &mut self.units[target];
                     unit.health = health.min(unit.max_health as f32);
-                    unit.energy = unit.max_energy as f32 * *energy as f32 / 100.0;
+                    let energy = unit.max_energy as f32 * *energy as f32 / 100.0;
+                    unit.energy = energy.min(unit.most_energy());
                 }
             }
             // The attack has counted these, and the others are not for single ones
@@ -3406,7 +3442,7 @@ impl World {
         }
         let unit = &mut self.units[index];
         let target = unit.id();
-        unit.energy = (unit.max_energy as f32).min(unit.energy + points as f32);
+        unit.change_energy(points as f32);
         self.happened(Happened::Energised {
             target,
             skill,
@@ -3427,7 +3463,7 @@ impl World {
             let gives = gives.saturating_add_signed(unit.more_ranks("Soul Reaping"));
             if gives == 0
                 || !unit.is_up()
-                || unit.energy >= unit.max_energy as f32
+                || unit.energy >= unit.most_energy()
                 || unit.distance_to(&self.units[dead]) > range::exact::SOUL_REAPING
             {
                 continue;
@@ -3457,7 +3493,7 @@ impl World {
             } => Some((percent - less_for_each * company).max(0)),
             _ => None,
         });
-        // https://wiki.guildwars.com/wiki/Deep_Wound
+        // https://wiki.guildwars.com/wiki/Deep_Wound: "Healing reduction from multiple sources stacks up to -40%"
         if unit.has(Condition::DeepWound) {
             all.push(0.8);
         }
@@ -3466,6 +3502,7 @@ impl World {
         let points = (points * part - unit.less_healing_of_worn()).max(0.0);
         unit.health = unit.most_health().min(unit.health + points);
         self.log_healed(index, by, points, skill);
+        self.falls_in_spite_of_that(index);
     }
 
     /// The kind of the skill that was stopped. If it `is_sure`, nothing keeps it off.
@@ -4198,6 +4235,7 @@ impl World {
             pet.health = pet.max_health as f32 * percent as f32 / 100.0;
             // It does not get health by itself right away
             pet.hurt_at = Some(self.now);
+            pet.stir(self.now);
         }
     }
 
@@ -4499,6 +4537,7 @@ impl World {
         unit.aim = Some(target);
         unit.next_hit = now + time;
         unit.fought_at = Some(now);
+        unit.stir(now);
         unit.swing = Some(Swing {
             target,
             lands: now + aims,
@@ -4659,19 +4698,20 @@ impl World {
         });
         let pips = own_pips + pips.sum::<f32>() + from_others - ages;
         if pips < 0.0 {
-            unit.hurt_at = Some(now);
+            (unit.hurt_at, unit.stirred_at) = (Some(now), Some(now));
         }
         let is_raised = raised.is_some();
         // Another arrow every 2 seconds without being hurt or fighting, up to 7: https://wiki.guildwars.com/wiki/Health_regeneration.
         // Recorded spirits have it too: 1,227 of 1,228 times they had arrows it was more than 4 s after an attack
-        let last = unit.hurt_at.max(unit.fought_at);
-        let rested = last.map_or(ms(60_000), |at| now - at);
-        let rest = if rested >= calm && !is_raised {
+        let rested = unit.stirred_at.map_or(ms(60_000), |at| now - at);
+        // https://wiki.guildwars.com/wiki/Health#Natural_regeneration: "If a character is at less than full health"
+        let is_hurt = unit.health < unit.most_health();
+        let rest = if rested >= calm && !is_raised && is_hurt {
             (1.0 + (rested - calm).as_secs_f32() / 2.0).floor().min(7.0)
         } else {
             0.0
         };
-        if rested >= LOSES_ADRENALINE {
+        if unit.raged_at.is_none_or(|at| now - at >= LOSES_ADRENALINE) {
             for slot in &mut unit.skills {
                 slot.adrenaline = 0;
             }
@@ -4679,14 +4719,12 @@ impl World {
         let pips = (pips + rest).clamp(-MOST_PIPS, MOST_PIPS);
         unit.arrows = (pips, energy);
         unit.health = unit.most_health().min(unit.health + 2.0 * pips * seconds);
-        let energy = unit.energy + energy / 3.0 * seconds;
-        unit.energy = energy.clamp(0.0, unit.max_energy as f32);
-        let is_empty = kept > 0 && energy <= 0.0;
+        let more = energy / 3.0 * seconds;
+        let is_empty = kept > 0 && unit.energy + more <= 0.0;
+        unit.change_energy(more);
         let is_drained = unit.energy <= 0.0 && unit.max_energy > 0;
         let has_any = !unit.staying.is_empty();
-        // https://wiki.guildwars.com/wiki/Overcast: a point every 3 seconds
-        unit.overcast = (unit.overcast - seconds / 3.0).max(0.0);
-        if unit.health <= 0.0 && !self.stays_alive(index) {
+        if unit.health <= 0.0 && pips < 0.0 && !self.stays_alive(index) {
             self.fell(index);
         }
         if has_any && is_drained && self.units[index].is_up() {
@@ -5103,9 +5141,13 @@ impl Unit {
     }
 
     /// The part of the usual adrenaline that it gets.
-    pub fn part_of_adrenaline(&self) -> f32 {
-        let all = self.factors(|gives| match gives {
-            Gives::MoreAdrenaline(percent) => Some(percent),
+    /// What adrenaline is multiplied with. Most skills that give more of it only count for what an attack gives.
+    // https://wiki.guildwars.com/wiki/Adrenaline#Multipliers
+    pub fn part_of_adrenaline(&self, of_attack: bool) -> f32 {
+        const OF_ALL: [&str; 2] = ["\"For Great Justice!\"", "Focused Anger"];
+        let counts = |skill| of_attack || OF_ALL.iter().any(|name| is_named(skill, name));
+        let all = self.factors_by(|skill, gives| match gives {
+            Gives::MoreAdrenaline(percent) if percent < 0 || counts(skill) => Some(percent),
             _ => None,
         });
         let (less, more): (Vec<f32>, Vec<f32>) = all.into_iter().partition(|part| *part < 1.0);
@@ -5134,11 +5176,16 @@ impl Unit {
     /// what does most.
     // https://wiki.guildwars.com/wiki/Effect_stacking#Non-additive_stacking
     fn factors(&self, which: impl Fn(Gives) -> Option<i32>) -> Vec<f32> {
+        self.factors_by(|_, gives| which(gives))
+    }
+
+    fn factors_by(&self, which: impl Fn(gw_core::SkillId, Gives) -> Option<i32>) -> Vec<f32> {
         let mut found: Vec<(gw_core::SkillId, i32)> = Vec::new();
         for it in &self.staying {
             let more = it.stay.gives_while.iter();
             let more = more.filter(|(when, _)| self.is_so(*when)).map(|(_, it)| it);
-            for percent in it.stay.gives.iter().chain(more).filter_map(|it| which(*it)) {
+            let all = it.stay.gives.iter().chain(more);
+            for percent in all.filter_map(|gives| which(it.skill, *gives)) {
                 match found.iter_mut().find(|(skill, _)| *skill == it.skill) {
                     Some((_, most)) if most.abs() < percent.abs() => *most = percent,
                     Some(_) => {}
@@ -5173,8 +5220,9 @@ impl Unit {
     /// 400 with a hit of 40.
     fn change_wound(&mut self) {
         let takes = self.max_health as f32 - self.most_health();
-        if (takes > 0.0) != (self.wound > 0.0) {
-            self.health = (self.health + self.wound - takes).max(1.0);
+        if takes != self.wound {
+            // This can leave less than nothing, and it still lives
+            self.health += self.wound - takes;
             self.wound = takes;
         }
     }

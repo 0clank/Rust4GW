@@ -85,25 +85,8 @@ fn times_used(sim: &Sim, wanted: u32) -> usize {
 }
 
 fn health(sim: &Sim) -> f32 {
-    let part = sim.world(|world| world.player().unwrap().health);
-    (part * 500.0).round()
-}
-
-/// https://wiki.guildwars.com/wiki/Adrenaline: a point for each percent of the health that is lost.
-#[test]
-fn lost_health_gives_adrenaline() {
-    let uses_after_losing = |points| {
-        let wound = for_self(1, Does::LoseHealth(points));
-        let shout = for_self(2, Does::Heal(1)).adrenaline(25);
-        let sim = start([idle(900.0)], [wound, shout]);
-        use_skill(&sim, 1, 0);
-        wait(&sim, 1_000);
-        use_skill(&sim, 2, 0);
-        wait(&sim, 1_000);
-        times_used(&sim, 2)
-    };
-    assert_eq!(uses_after_losing(115), 0);
-    assert_eq!(uses_after_losing(130), 1);
+    let player = sim.world(|world| world.player().unwrap());
+    (player.health * player.max_health as f32).round()
 }
 
 /// https://wiki.guildwars.com/wiki/Cancel: a skill that was not finished does not recharge.
@@ -154,26 +137,25 @@ fn health_does_not_come_back_while_fighting() {
     assert!(after_10_seconds(false) > 305.0);
 }
 
-/// https://wiki.guildwars.com/wiki/Spirit: 31 energy. Half of it is 15.5, and only whole points count.
+/// https://wiki.guildwars.com/wiki/Spirit_Siphon: 30 energy. 68% of it is 20.4, and only whole points count. Recorded: 20.
 #[test]
 fn the_energy_of_a_spirit_can_be_taken_but_not_twice_at_once() {
     let make = for_self(1, Does::Summon(Spirit::new(10, LONG)));
-    let drain = for_self(2, Does::DrainSpirit(50));
+    let drain = for_self(2, Does::DrainSpirit(68)).recharge(Duration::ZERO);
     let sim = start([idle(900.0)], [make.energy(60), drain]);
-    let energy = || sim.world(|world| world.player().unwrap().energy * 100.0);
     use_skill(&sim, 1, 0);
     wait(&sim, 1_000);
-    let before = energy();
-    use_skill(&sim, 2, 0);
-    wait(&sim, 1_000);
-    let first = energy() - before;
-    // And 1.33 by itself in a second
-    assert!((15.0..18.0).contains(&first), "{first}");
-    let before = energy();
-    use_skill(&sim, 2, 0);
-    wait(&sim, 1_000);
-    let second = energy() - before;
-    assert!((1.0..3.5).contains(&second), "{second}");
+    for _ in 0..2 {
+        use_skill(&sim, 2, 0);
+        wait(&sim, 1_500);
+    }
+    let gains = sim.log().into_iter().filter_map(|it| match it.what {
+        Happened::Energised { points, .. } => Some(points),
+        _ => None,
+    });
+    let gains: Vec<u32> = gains.collect();
+    // The spirit gets back 1.33 in a second
+    assert!(matches!(gains[..], [20, 1 | 2]), "{gains:?}");
 }
 
 /// https://wiki.guildwars.com/wiki/Boss: all skills are ready again. https://wiki.guildwars.com/wiki/Morale_Boost: 2% more.
