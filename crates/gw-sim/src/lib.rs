@@ -67,7 +67,10 @@
 //! - **Gold** can be moved in outposts, up to the most that the character and the storage chest hold.
 //! - **Merchants and traders** trade while the player stands in front of them, and only at the right price. Kits wear out, and
 //!   salvaging takes one piece.
-//! - **Effects** end after their time and on another map. Each death costs morale.
+//! - **Effects** end after their time and on another map.
+//! - **Morale:** each death costs 15%, apart from those soon after a resurrection. It changes the maximum health and energy of those
+//!   with a [`fight::Fighter`], but not what comes from equipment. Dead foes give experience, split between the members who
+//!   are near, and 75 take off 1% of a death penalty. An outpost takes off all.
 //! - **Maintained enchantments** stay until they are ended, or until one of the two dies. They change nothing and cost no energy.
 //! - **World map:** walking on a map with [`Map::on_world_map`] uncovers the squares around the player. An area counts as vanquished
 //!   once its last foe is dead in hard mode, and an outpost as unlocked from the start, or from the first visit if it is
@@ -86,7 +89,7 @@
 //! - Without a [`fight::Fighter`]: what hexes and enchantments do, conditions, interrupts and what spirits do. With one:
 //!   how long arrows and spells fly, except what spirits shoot, and minions of foes or without a master.
 //! - Knock-downs, weapon ranges by type.
-//! - Pets, henchmen, other players, and what is in a quest. What effects and morale change.
+//! - Pets, henchmen, other players, and what is in a quest. What effects change without a `Fighter`. New levels from experience.
 //! - What items can be equipped, and which bag takes them.
 //! - Death penalty: it is counted and stops shrines, but does not take health or energy.
 //! - What a title, a weapon set and the behaviour of a hero change. [`World`] only tells what was chosen.

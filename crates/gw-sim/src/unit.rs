@@ -15,6 +15,7 @@ use crate::ms;
 use crate::scenario::{Answer, Character, Effect, Foe, FormFor, Npc, Shop, SimChest, SimSkill};
 use crate::sides::Side;
 use crate::world::bodies::Around;
+use crate::world::morale::Toll;
 
 /// Way per second.
 pub(crate) const WALKING_SPEED: f32 = 290.0;
@@ -86,7 +87,7 @@ pub(crate) struct Unit {
     pub effects: Vec<ActiveEffect>,
     /// Enchantments it keeps up, on whomever.
     pub maintained: Vec<Maintained>,
-    pub morale: i32,
+    pub toll: Toll,
     /// What it carries in both hands.
     pub bundle: Option<Stuff>,
     /// If it fights by the rules of the game.
@@ -292,7 +293,7 @@ impl Unit {
             fell_at: None,
             effects: Vec::new(),
             maintained: Vec::new(),
-            morale: 0,
+            toll: Toll::default(),
             bundle: None,
             fighter: None,
             side: Side::PARTY,

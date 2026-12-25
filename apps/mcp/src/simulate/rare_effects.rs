@@ -420,7 +420,7 @@ impl Reader<'_> {
                 let lasts = self.own_time();
                 self.does_when(To::Target, lasts, When::Ends, deed);
             }
-            // The simulation has no death penalty for heroes and foes
+            // Whoever dies with it on gets no death penalty in any case
             ("Vengeance", "immune") => {}
             ("Blessing of the Kirin", "remove_condition") => {
                 let deed = Deed::new(Does::RemoveCondition(1, None), To::Holder);

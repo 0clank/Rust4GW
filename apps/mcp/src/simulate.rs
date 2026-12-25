@@ -987,6 +987,7 @@ impl<'a> Loader<'a> {
         let fighter = Fighter::new(20)
             .armor(armor_of_character(profession))
             .lent_armor(sum("armor"))
+            .stored_energy(3 * rank(bonuses::ENERGY_STORAGE))
             .less_damage(sum("less_damage_taken").max(0) as u32)
             .health_pips(sum("health_regeneration") as f32)
             .attacks_faster(attacks)

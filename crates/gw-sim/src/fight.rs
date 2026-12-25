@@ -39,6 +39,7 @@ pub struct Fighter {
     pub(crate) energy_of_dead: u32,
     pub(crate) more_armor: Vec<MoreArmor>,
     pub(crate) lent_armor: i32,
+    pub(crate) stored_energy: u32,
     pub(crate) less_from: Vec<LessDamage>,
     pub(crate) creature: Option<String>,
     pub(crate) more_health: Vec<(While, u32)>,
@@ -185,6 +186,7 @@ impl Fighter {
             more_health: Vec::new(),
             more_energy: Vec::new(),
             lent_armor: 0,
+            stored_energy: 0,
             shorter_conditions: Vec::new(),
             shorter_hexes: 0,
             upgrades: WeaponUpgrades::default(),
@@ -362,6 +364,13 @@ impl Fighter {
     // https://wiki.guildwars.com/wiki/Armor_calculation
     pub fn lent_armor(mut self, points: i32) -> Self {
         self.lent_armor = points;
+        self
+    }
+
+    /// Energy from Energy Storage. That is already in its own energy, but it changes with morale, unlike that of equipment.
+    // https://wiki.guildwars.com/wiki/Talk:Morale_Boost
+    pub fn stored_energy(mut self, points: u32) -> Self {
+        self.stored_energy = points;
         self
     }
 

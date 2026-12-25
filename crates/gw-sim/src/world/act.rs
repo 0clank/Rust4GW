@@ -779,6 +779,7 @@ impl World {
     pub(super) fn revive(&mut self, index: usize) {
         let unit = &mut self.units[index];
         unit.fell_at = None;
+        unit.toll.revived_at = Some(self.now);
         unit.agent.effects &= !Agent::EFFECT_DEAD;
         unit.health = unit.max_health as f32 / 2.0;
         unit.energy = unit.max_energy as f32 / 2.0;
@@ -1075,12 +1076,14 @@ impl World {
             unit.leaves_corpse = unit.is_of_flesh();
             let corpses = unit.minion.as_ref().map_or(1, |it| it.corpses);
             unit.more_corpses = corpses.saturating_sub(1);
+            unit.toll.dies_free |= unit.is_doomed();
             self.dies(index);
             self.mourn(index);
             let unit = &mut self.units[index];
             unit.staying.clear();
             unit.show_staying();
             unit.stop();
+            unit.is_drained_by_death();
         }
     }
 
@@ -1108,16 +1111,19 @@ impl World {
             if bundle.is_some() {
                 unit.agent.weapon_type = 1;
             }
-            if unit_is_boss {
+            // Revived ones give nothing any more
+            if unit_is_boss && self.units[index].toll.revived_at.is_none() {
                 self.rejoice();
             }
             self.worsen_morale(index);
+            self.share_experience(index);
             self.end_maintained(|by, buff| by == id || buff.target == id);
             self.happened(Happened::Died(id));
             self.explode(index);
             self.reap(index);
             let me = self.units[0].id();
-            for stuff in drops {
+            let is_earned = self.is_earned(index);
+            for stuff in drops.into_iter().filter(|_| is_earned) {
                 self.drop_stuff(at, stuff, Some(me));
             }
             if let Some(bundle) = bundle {

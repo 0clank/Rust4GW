@@ -8,6 +8,7 @@ mod fight;
 mod forms;
 mod hidden;
 mod items;
+pub(crate) mod morale;
 mod places;
 mod ranks;
 mod read;
@@ -30,7 +31,7 @@ use crate::scenario::{Character, Foe, Map, Obstacle, Scenario, SimChest, SimSkil
 use crate::unit::{Role, Unit};
 use crate::{Ground, Stuff, ms};
 use act::follow_distance;
-use items::WORST_MORALE;
+use morale::WORST_MORALE;
 pub use places::{GroundEffect, GroundFor};
 
 /// Time passes in steps of this length.
@@ -281,6 +282,8 @@ pub struct World {
     quests: Vec<Quest>,
 
     hard_mode: bool,
+    /// Death penalty and morale of the party on the way to the next map.
+    tolls: Vec<morale::Toll>,
     /// Killed foes are counted here.
     is_vanquish: bool,
     killed: u32,
@@ -485,11 +488,6 @@ impl World {
     /// Whether the window of the storage chest was opened.
     pub fn shows_storage(&self) -> bool {
         self.shows_storage
-    }
-
-    /// As for a foe or a quest.
-    pub fn gain_experience(&mut self, points: u32) {
-        self.experience += points;
     }
 
     /// Somebody whispers to the player.
@@ -712,6 +710,7 @@ impl World {
             talk: talk::Talk::default(),
             quests: Vec::new(),
             hard_mode: scenario.hard_mode,
+            tolls: Vec::new(),
             is_vanquish: false,
             killed: 0,
             defeat_at: None,
@@ -838,6 +837,10 @@ impl World {
         self.happened(Happened::Left(self.map.id));
         self.map.instance = Instance::Loading;
         self.map.loaded = false;
+        self.tolls = self.units[..self.party_size()]
+            .iter()
+            .map(|unit| unit.toll.carried())
+            .collect();
         self.units.clear();
         self.pending.clear();
         self.laid.clear();
@@ -903,6 +906,14 @@ impl World {
             let hero = &self.hero_characters[index].1;
             let hero = Unit::character(id, Role::Hero { flag: None }, place, hero);
             self.units.push(hero);
+        }
+        // Death penalty and morale stay from one area to the next, and end in an outpost
+        let tolls = std::mem::take(&mut self.tolls);
+        if self.map.instance != Instance::Outpost {
+            for (unit, toll) in self.units.iter_mut().zip(tolls) {
+                unit.toll = toll;
+                unit.set_morale(toll.morale);
+            }
         }
         let map = self.here();
         let (npcs, foes) =
@@ -1017,7 +1028,7 @@ impl World {
     // https://wiki.guildwars.com/wiki/Resurrection_Shrine and https://wiki.guildwars.com/wiki/Death_Penalty
     fn shrine_for_party(&self) -> Option<Position> {
         let party = &self.units[..self.party_size().min(self.units.len())];
-        if self.hard_mode && party.iter().all(|unit| unit.morale <= WORST_MORALE) {
+        if self.hard_mode && party.iter().all(|unit| unit.toll.morale <= WORST_MORALE) {
             return None;
         }
         let map = self.here()?;

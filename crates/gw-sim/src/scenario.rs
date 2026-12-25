@@ -130,7 +130,7 @@ impl Scenario {
         self
     }
 
-    /// What the character has at first. Foes give none: see [`World::gain_experience`](crate::World::gain_experience).
+    /// What the character has at first. More comes from foes and [`World::gain_experience`](crate::World::gain_experience).
     pub fn experience(mut self, points: u32) -> Self {
         self.experience = points;
         self
