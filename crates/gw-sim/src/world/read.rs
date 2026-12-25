@@ -273,10 +273,7 @@ impl World {
     /// Nothing is counted outside a vanquish, and the game has 0 there.
     fn vanquish(&self) -> Result<Vanquish> {
         self.check_loaded(None)?;
-        let left = self
-            .units
-            .iter()
-            .filter(|unit| unit.is_foe() && !unit.agent.is_dead());
+        let left = self.units.iter().filter(|unit| unit.is_left_to_kill());
         Ok(Vanquish {
             killed: self.killed,
             left: if self.is_vanquish {

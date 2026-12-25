@@ -9,6 +9,7 @@ use gw_core::{
 
 use super::{Value, World};
 use crate::scenario::Map;
+use crate::unit::Unit;
 
 /// Large enough for all that can be uncovered in the real game.
 const WIDTH: u32 = 256;
@@ -59,7 +60,7 @@ impl World {
         }
         let foes_are_left = || {
             let mut units = self.units.iter();
-            units.any(|unit| unit.is_foe() && !unit.agent.is_dead())
+            units.any(Unit::is_left_to_kill)
         };
         if self.is_vanquish && self.killed > 0 && !foes_are_left() {
             self.mark_done(Completion::Vanquished, self.map.id);

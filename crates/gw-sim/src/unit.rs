@@ -9,12 +9,15 @@ use gw_core::{
 };
 
 use crate::Stuff;
-use crate::fight::{Fighter, SkillKind, Spirit, Staying};
+use crate::fight::{Aim, Fighter, SkillKind, Spirit, Staying};
 use crate::ground::Place;
 use crate::ms;
-use crate::scenario::{Answer, Character, Effect, Foe, FormFor, Npc, Shop, SimChest, SimSkill};
+use crate::scenario::{
+    Answer, Character, Effect, Foe, FormFor, Moves, Npc, Shop, SimChest, SimSkill,
+};
 use crate::sides::Side;
 use crate::world::bodies::Around;
+use crate::world::flee::Flight;
 use crate::world::morale::Toll;
 
 /// Way per second.
@@ -95,6 +98,9 @@ pub(crate) struct Unit {
     pub side: Side,
     /// The camps that a foe has noticed.
     pub at_war: u32,
+    /// Which skill of whom has hit it at a place that is damaged again and again, and when.
+    pub area_hits: Vec<(SkillId, AgentId, Duration)>,
+    pub flight: Option<Flight>,
     pub staying: Vec<Staying>,
     pub spirit: Option<SpiritState>,
     pub minion: Option<MinionState>,
@@ -298,6 +304,8 @@ impl Unit {
             fighter: None,
             side: Side::PARTY,
             at_war: 0,
+            area_hits: Vec::new(),
+            flight: None,
             staying: Vec::new(),
             spirit: None,
             minion: None,
@@ -555,6 +563,32 @@ impl Unit {
 
     pub fn is_companion(&self) -> bool {
         matches!(self.role, Role::Companion { .. })
+    }
+
+    /// It is alive, and a vanquish is not over without its death. Those that were revived do not count.
+    // https://wiki.guildwars.com/wiki/Vanquisher
+    pub fn is_left_to_kill(&self) -> bool {
+        self.is_foe() && self.toll.revived_at.is_none() && !self.agent.is_dead()
+    }
+
+    pub fn is_hero(&self) -> bool {
+        matches!(self.role, Role::Hero { .. })
+    }
+
+    /// Not even from damage.
+    pub fn never_moves(&self) -> bool {
+        matches!(&self.role, Role::Foe { kind, .. } if kind.moves == Moves::Never)
+    }
+
+    /// It does not go to those it fights.
+    pub fn stands_still(&self) -> bool {
+        matches!(&self.role, Role::Foe { kind, .. } if kind.moves != Moves::Always)
+    }
+
+    /// The furthest that it can fight from where it stands.
+    pub fn reach_from_here(&self) -> f32 {
+        let skills = self.skills.iter().filter(|it| it.skill.aim == Aim::Foe);
+        skills.fold(self.reach, |most, it| most.max(it.skill.range))
     }
 
     pub fn is_foe(&self) -> bool {

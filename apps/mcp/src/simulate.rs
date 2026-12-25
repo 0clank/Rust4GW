@@ -13,6 +13,7 @@ mod last_effects;
 mod minions;
 mod more_effects;
 mod pets;
+mod prepares;
 mod rare_effects;
 mod shrines;
 mod words;
@@ -36,8 +37,8 @@ use gw_record::world::{
 };
 use gw_sim::fight::{DamageKind, Fighter, SkillKind};
 use gw_sim::{
-    Character, Foe, Ground, GroundEffect, Happened, Map, Scenario, SimSkill, Terrain, Who, World,
-    skills,
+    Character, Foe, Ground, GroundEffect, Happened, Map, Moves, Scenario, SimSkill, Terrain, Who,
+    World, skills,
 };
 
 use camps::Camp;
@@ -73,6 +74,8 @@ const WELL_KNOWN: u32 = 10;
 /// Foes up to this level do not begin fights. In hard mode the same kinds have a higher level, and recorded ones attacked first.
 // https://wiki.guildwars.com/wiki/Passive_foe
 const PASSIVE_UP_TO: u8 = 2;
+/// Longer than any fight. A morale boost ends it.
+const NEVER: Duration = Duration::from_secs(1_000_000);
 /// The usual speed of foes on patrol in the database.
 const PATROL_SPEED: f32 = 130.0;
 /// Rank of a title, such as Sunspear. Unknown, so it is the one with which recorded hits of Vampirism fit.
@@ -471,6 +474,15 @@ impl Bearer {
             .any(|it| it.text.as_deref() == Some("exploits a fresh corpse"));
         let kind = effects::kind_of(&self.skill.skill_type);
         let made = self.gear.of_skill(made, kind, of, uses_corpse);
+        let made = match effects::needs_morale(&self.skill) {
+            true => made.recharge(NEVER),
+            false => made,
+        };
+        let made = match self.skill.name.as_str() {
+            prepares::RENEWED => made.renewed(),
+            _ if prepares::is_kept_up(&self.skill) => made.kept_up(),
+            _ => made,
+        };
         let bearer = self.clone();
         let made = made.at_ranks(move |rank| Some(bearer.skill(rank)?.0));
         Some((made, missing))
@@ -744,6 +756,11 @@ impl<'a> Loader<'a> {
         };
         if habits.is_passive || level <= PASSIVE_UP_TO {
             foe = foe.passive();
+        }
+        if habits.never_moves {
+            foe = foe.moves(Moves::Never);
+        } else if habits.only_flees {
+            foe = foe.moves(Moves::OnlyFlees);
         }
         if known.as_ref().is_some_and(|it| it.fleshy == Some(false)) {
             foe = foe.no_corpse();

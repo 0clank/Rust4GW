@@ -69,10 +69,19 @@ impl World {
                 Role::Hero { flag } if unit.cast.is_none() => {
                     self.drop_ashes(index);
                     let flag = flag.or(self.party_flag);
-                    self.units[index].doing = self.hero_decision(index, flag);
+                    let doing = match self.flight(index) {
+                        Some(flight) => flight,
+                        None => self.hero_decision(index, flag),
+                    };
+                    let is_kept = self.stays_out(index, doing);
+                    self.units[index].doing = if is_kept { Doing::Nothing } else { doing };
                 }
                 Role::Foe { awake: true, .. } => self.foe_decision(index),
-                Role::Foe { .. } => self.patrol(index),
+                Role::Foe { .. } => {
+                    if !self.prepares(index) {
+                        self.patrol(index);
+                    }
+                }
                 Role::Companion { .. } => {
                     let unit = &mut self.units[index];
                     if let Role::Companion { way } = &mut unit.role
@@ -268,7 +277,10 @@ impl World {
             return;
         }
         if self.units[index].fighter.is_some() {
-            self.units[index].doing = self.foe_by_rules(index);
+            self.units[index].doing = match self.flight(index) {
+                Some(flight) => flight,
+                None => self.foe_by_rules(index),
+            };
             return;
         }
         let own = &self.units[index];
@@ -785,10 +797,6 @@ impl World {
         unit.energy = unit.max_energy as f32 / 2.0;
         unit.get_always();
         let id = unit.id();
-        // Whoever stands up again has to be killed again
-        if unit.is_foe() && self.is_vanquish {
-            self.killed = self.killed.saturating_sub(1);
-        }
         self.happened(Happened::Revived(id));
     }
 
@@ -799,6 +807,9 @@ impl World {
         let left = from.distance_to(to);
         if left <= within {
             return true;
+        }
+        if unit.stands_still() && !unit.flees() {
+            return false;
         }
         if index > 0 && self.walk_around(index, to) {
             return false;
@@ -1097,7 +1108,8 @@ impl World {
             }
             unit.agent.effects |= Agent::EFFECT_DEAD;
             let id = unit.id();
-            if unit.is_foe() && self.is_vanquish {
+            let is_first_death = unit.toll.revived_at.is_none();
+            if unit.is_foe() && self.is_vanquish && is_first_death {
                 self.killed += 1;
             }
             let drops = match &mut unit.role {
@@ -1112,7 +1124,7 @@ impl World {
                 unit.agent.weapon_type = 1;
             }
             // Revived ones give nothing any more
-            if unit_is_boss && self.units[index].toll.revived_at.is_none() {
+            if unit_is_boss && is_first_death {
                 self.rejoice();
             }
             self.worsen_morale(index);

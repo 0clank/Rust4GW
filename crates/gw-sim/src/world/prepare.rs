@@ -1,0 +1,63 @@
+//! What heroes and foes do when nobody fights: they keep up some of their skills, and heal who is still hurt.
+
+use std::time::Duration;
+
+use gw_core::range;
+
+use super::choose::Only;
+use super::{THINK, World};
+use crate::fight::Does;
+use crate::scenario::SimSkill;
+use crate::unit::{Doing, Unit};
+
+/// Foes without a fight decide this often. Recorded ones had Kindle Arrows, which lasts 24 seconds, again every 26.2 to 28.
+const DECIDES: Duration = Duration::from_secs(1);
+
+impl World {
+    /// Whether it does something with a skill, although it fights nobody.
+    pub(super) fn prepares(&mut self, index: usize) -> bool {
+        let unit = &self.units[index];
+        if unit.fighter.is_none() || unit.is_busy(self.now) {
+            return false;
+        }
+        if matches!(unit.doing, Doing::Use(..)) {
+            return true;
+        }
+        // Not all at the same moment
+        let thoughts = (self.now.as_millis() / THINK.as_millis()) as usize;
+        let each = (DECIDES.as_millis() / THINK.as_millis()) as usize;
+        if !(thoughts + index).is_multiple_of(each) {
+            return false;
+        }
+        // It does not walk far for it
+        let at = self.units[index].agent.position;
+        let is_near = |unit: &Unit, range| unit.agent.position.distance_to(at) <= range;
+        let skill = self.wished_skill(index, None, Only::All, is_near);
+        if let Some(skill) = skill {
+            self.units[index].doing = skill;
+        }
+        skill.is_some()
+    }
+
+    /// Whether a skill that has no use of its own without a foe is one to keep up, and is not in effect.
+    pub(super) fn has_to_renew(&self, index: usize, skill: &SimSkill) -> bool {
+        let own = &self.units[index];
+        let mut deeds = skill.deeds.iter();
+        let is_there = if deeds.any(|deed| matches!(deed.what, Does::Summon(_))) {
+            !skill.is_renewed && self.has_own_spirit(index, skill)
+        } else {
+            own.has_from(skill.data.id, None)
+        };
+        skill.is_kept_up && !is_there
+    }
+
+    /// Whether a spirit of this skill is still near the one who made it.
+    pub(super) fn has_own_spirit(&self, index: usize, skill: &SimSkill) -> bool {
+        let own = &self.units[index];
+        self.units.iter().filter(|unit| unit.is_up()).any(|unit| {
+            let state = unit.spirit.as_ref();
+            state.is_some_and(|it| it.skill == skill.data.id && it.master == own.id())
+                && unit.distance_to(own) <= range::SPIRIT
+        })
+    }
+}

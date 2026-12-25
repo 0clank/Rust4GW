@@ -4,9 +4,9 @@
 
 use std::time::Duration;
 
-use gw_core::{Agent, Game, MapId, Position};
+use gw_core::{Agent, Command, Game, HeroId, MapId, Position, SkillSlot};
 use gw_sim::fight::*;
-use gw_sim::{Character, Effect, Foe, Map, Scenario, Sim, SimSkill, ms};
+use gw_sim::{Character, Effect, Foe, Happened, Map, Moves, Scenario, Sim, SimSkill, ms};
 
 /// Does 40 to the armor of others here, every 1.75 s.
 fn foe(x: f32) -> Foe {
@@ -15,12 +15,21 @@ fn foe(x: f32) -> Foe {
 }
 
 /// The player stands at 0, and does nothing by itself.
-fn start(player: Character, foes: impl IntoIterator<Item = Foe>) -> Sim {
+fn begin(player: Character, foes: impl IntoIterator<Item = Foe>, is_hard: bool) -> Sim {
     let map = Map::explorable(MapId(1), Position::new(0.0, 0.0));
     let map = foes.into_iter().fold(map, Map::foe);
     let player = player.health(100_000).energy(1_000);
     let player = player.fighter(Fighter::new(20).armor(60));
-    Scenario::new(map).player(player).hard_mode().start()
+    let scenario = Scenario::new(map).player(player);
+    if is_hard {
+        scenario.hard_mode().start()
+    } else {
+        scenario.start()
+    }
+}
+
+fn start(player: Character, foes: impl IntoIterator<Item = Foe>) -> Sim {
+    begin(player, foes, true)
 }
 
 fn wait(sim: &Sim, milliseconds: u64) {
@@ -37,6 +46,13 @@ fn health(sim: &Sim) -> Vec<f32> {
 
 fn players_health(sim: &Sim) -> f32 {
     sim.world(|world| world.player().unwrap().health)
+}
+
+/// The player uses the first skill on the first foe.
+fn use_on_first(sim: &Sim) {
+    let target = Some(foes(sim)[0].id);
+    let slot = SkillSlot::new(1).unwrap();
+    sim.send(&Command::UseSkill { slot, target }).unwrap();
 }
 
 const FAR: f32 = 6_000.0;
@@ -123,15 +139,194 @@ fn a_passive_foe_fights_only_after_somebody_used_a_skill_on_it() {
     );
     wait(&sim, 10_000);
     assert_eq!(players_health(&sim), 1.0);
-    let id = foes(&sim)[0].id;
-    let use_it = gw_core::Command::UseSkill {
-        slot: gw_core::SkillSlot::new(1).unwrap(),
-        target: Some(id),
-    };
-    sim.send(&use_it).unwrap();
+    use_on_first(&sim);
     wait(&sim, 5_000);
     assert!(players_health(&sim) < 1.0);
     let awake = sim.world(|world| world.fighting());
     let awake = awake.iter().filter(|(_, is_awake, ..)| *is_awake).count();
     assert_eq!(awake, 1);
+}
+
+/// Lasts 10 s.
+fn preparation(id: u32) -> SimSkill {
+    let stay = Stay::new(ms(10_000)).gives(Gives::HealthPips(1.0));
+    let deed = Deed::new(Does::Leaves(stay), To::Own);
+    SimSkill::new(id, Effect::Nothing).activation(ms(500)).does(
+        SkillKind::Preparation,
+        Aim::Own,
+        [deed],
+    )
+}
+
+fn times_used(sim: &Sim, id: u32) -> usize {
+    let log = sim.log();
+    let is_it =
+        |what: &Happened| matches!(what, Happened::SkillUsed { skill, .. } if skill.0 == id);
+    log.iter().filter(|entry| is_it(&entry.what)).count()
+}
+
+/// Recorded rangers renewed Kindle Arrows as soon as it ended, with nobody near.
+#[test]
+fn foes_and_heroes_keep_up_only_some_skills_outside_of_fights() {
+    let with_energy = Fighter::new(20).energy(40);
+    let foe = Foe::at(FAR, 0.0).fighter(with_energy.clone());
+    let foe = foe.skill(preparation(1).kept_up()).skill(preparation(2));
+    let hero = Character::new().energy(40).fighter(with_energy);
+    let hero = hero.skill(preparation(3).kept_up()).skill(preparation(4));
+    let map = Map::explorable(MapId(1), Position::new(0.0, 0.0)).foe(foe);
+    let sim = Scenario::new(map).hero(HeroId(1), hero).start();
+    wait(&sim, 35_000);
+    assert!(
+        (3..=4).contains(&times_used(&sim, 1)),
+        "{}",
+        times_used(&sim, 1)
+    );
+    assert!(
+        (3..=4).contains(&times_used(&sim, 3)),
+        "{}",
+        times_used(&sim, 3)
+    );
+    assert_eq!((times_used(&sim, 2), times_used(&sim, 4)), (0, 0));
+}
+
+/// So many times damage, a second apart, to all within 240 of where the target stood.
+fn storm(times: u64) -> SimSkill {
+    let around = To::FoesAround {
+        range: 240.0,
+        with_target: true,
+        most: None,
+    };
+    let hit = Deed::new(Does::Damage(10, None), around);
+    let hits = (1..=times).map(|second| Does::Later(ms(second * 1_000), vec![hit.clone()]));
+    SimSkill::new(1, Effect::Nothing)
+        .range(1_300.0)
+        .activation(ms(500))
+        .does(
+            SkillKind::Spell,
+            Aim::Foe,
+            hits.map(|does| Deed::new(does, To::Target)),
+        )
+}
+
+/// Attacks from where it stands.
+fn archer(x: f32) -> Foe {
+    foe(x).reach(1_200.0)
+}
+
+/// How far the foes are from where the first one stood, a while after a skill on it that ends after 500 ms.
+fn after_storm(sim: &Sim, milliseconds: u64) -> Vec<f32> {
+    wait(sim, 1_000);
+    let middle = foes(sim)[0].position;
+    use_on_first(sim);
+    wait(sim, 600 + milliseconds);
+    let foes = foes(sim).into_iter();
+    foes.map(|foe| foe.position.distance_to(middle)).collect()
+}
+
+/// https://wiki.guildwars.com/wiki/Scatter
+#[test]
+fn foes_run_out_of_a_place_that_is_damaged_every_second() {
+    let caster = || Character::new().skill(storm(8));
+    let foes = || [archer(1_000.0), archer(1_100.0)];
+    let hard = start(caster(), foes());
+    assert!(after_storm(&hard, 1_800).iter().all(|far| *far <= 100.0));
+    wait(&hard, 1_800);
+    let far = |sim: &Sim| {
+        let middle = Position::new(1_000.0, 0.0);
+        let foes = sim.world(|world| world.foes()).into_iter();
+        let far = foes.map(|foe| foe.position.distance_to(middle));
+        far.fold(f32::MAX, f32::min)
+    };
+    assert!(far(&hard) > 240.0, "{}", far(&hard));
+    // In normal mode they stay a second longer
+    let normal = begin(caster(), foes(), false);
+    assert!(after_storm(&normal, 2_800).iter().all(|far| *far <= 100.0));
+    wait(&normal, 1_800);
+    assert!(far(&normal) > 240.0, "{}", far(&normal));
+}
+
+#[test]
+fn foes_do_not_run_from_a_single_hit() {
+    let sim = start(Character::new().skill(storm(1)), [archer(1_000.0)]);
+    assert!(after_storm(&sim, 4_000)[0] < 1.0);
+}
+
+/// Such as Siege Wurms, and Brooding Thorns, which only get out of area damage.
+#[test]
+fn foes_that_never_move_attack_only_what_is_in_reach() {
+    let near = |moves| archer(1_000.0).moves(moves);
+    let caster = || Character::new().skill(storm(8));
+    let sim = start(
+        caster(),
+        [near(Moves::Never), foe(800.0).moves(Moves::Never)],
+    );
+    assert!(after_storm(&sim, 5_000)[0] < 1.0);
+    assert!(players_health(&sim) < 1.0);
+    assert_eq!(foes(&sim)[1].position, Position::new(800.0, 0.0));
+    let flees = start(caster(), [near(Moves::OnlyFlees)]);
+    assert!(after_storm(&flees, 5_000)[0] > 240.0);
+}
+
+/// One of 11 hits makes a hero leave, so nearly all are gone after 60.
+#[test]
+fn heroes_run_too_and_stay_outside() {
+    let rain = |times| storm(times).recharge(ms(100_000));
+    let fighter = Fighter::new(20).weapon((0, 0), DamageKind::Physical, ms(1_750));
+    let caster = archer(1_000.0).fighter(fighter.energy(60)).skill(rain(60));
+    let hero = || Character::new().health(5_000).fighter(Fighter::new(20));
+    let map = Map::explorable(MapId(1), Position::new(0.0, 0.0)).foe(caster);
+    let player = hero().health(100_000);
+    let sim = Scenario::new(map)
+        .player(player)
+        .hero(HeroId(1), hero())
+        .start();
+    wait(&sim, 60_000);
+    let used = sim.log().into_iter().find_map(|entry| match entry.what {
+        Happened::SkillUsed { target, .. } => Some(target),
+        _ => None,
+    });
+    assert!(used.is_some());
+    let hero = sim.world(|world| world.heroes())[0].clone();
+    let player = sim.world(|world| world.player().unwrap().position);
+    assert!(hero.position.distance_to(player) > 200.0);
+}
+
+/// https://wiki.guildwars.com/wiki/Resurrection and https://wiki.guildwars.com/wiki/Vanquisher
+#[test]
+fn a_foe_revives_others_of_its_side_and_they_do_not_count_again() {
+    let revive = Does::Revive {
+        health: Some(25),
+        energy: 0,
+    };
+    let deed = Deed::new(revive, To::Target);
+    let chant = SimSkill::new(1, Effect::Nothing)
+        .range(1_300.0)
+        .activation(ms(1_000))
+        .does(SkillKind::Spell, Aim::DeadAlly, [deed]);
+    let monk = |x| foe(x).fighter(Fighter::new(20).energy(100));
+    let sim = start(
+        Character::new(),
+        [foe(FAR), monk(FAR + 300.0).skill(chant), foe(FAR + 3_000.0)],
+    );
+    let count = || {
+        let vanquish = sim.vanquish().unwrap();
+        (vanquish.killed, vanquish.left)
+    };
+    let (first, monk, third) = (foes(&sim)[0].id, foes(&sim)[1].id, foes(&sim)[2].id);
+    sim.world(|world| world.kill(first));
+    wait(&sim, 500);
+    assert_eq!(count(), (1, 2));
+    wait(&sim, 5_000);
+    let revived = |id| sim.log().iter().any(|it| it.what == Happened::Revived(id));
+    assert!(revived(first));
+    assert_eq!(count(), (1, 2));
+    for id in [monk, first] {
+        sim.world(|world| world.kill(id));
+    }
+    wait(&sim, 5_000);
+    assert_eq!(count(), (2, 1));
+    // Nobody who can is left
+    sim.world(|world| world.kill(third));
+    wait(&sim, 5_000);
+    assert!(!revived(third));
 }
