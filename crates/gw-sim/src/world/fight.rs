@@ -1137,7 +1137,11 @@ impl World {
         if points >= self.units[target].health && self.survives(target) {
             return;
         }
-        self.log_hurt(target, by, points, matches!(way, Way::Damage(Some(_))));
+        // The game does not tell what Spirit Transfer takes from a spirit: none of 540 recorded ones, only the healing
+        let is_told = way != Way::Lose || self.units[target].spirit.is_none();
+        if is_told {
+            self.log_hurt(target, by, points, matches!(way, Way::Damage(Some(_))));
+        }
         let (now, id) = (self.now, self.units[by].id());
         let unit = &mut self.units[target];
         let told = Told::Hit {
@@ -1152,7 +1156,9 @@ impl World {
             Way::Damage(Some(_)) => FightMessage::DAMAGE,
             _ => FightMessage::ARMOR_IGNORING,
         };
-        self.tells(message, told);
+        if is_told {
+            self.tells(message, told);
+        }
         self.lose(target, points);
         self.wake(target, by);
         self.units[target].last_hit = points;
@@ -4289,7 +4295,8 @@ impl World {
         }
     }
 
-    // https://wiki.guildwars.com/wiki/Rejuvenation: only those below full health, and it pays for each of them
+    // https://wiki.guildwars.com/wiki/Rejuvenation: only those below full health, and it pays for each of them. The game tells that
+    // like a hit of its master
     fn heal_party_near(&mut self, index: usize, points: u32) {
         let own = &self.units[index];
         let is_hurt = |unit: &Unit| {
@@ -4307,7 +4314,17 @@ impl World {
                 return;
             }
             self.heal(one, points as f32);
-            self.units[index].hurt_at = Some(self.now);
+            let spirit = &mut self.units[index];
+            spirit.hurt_at = Some(self.now);
+            let master = spirit.spirit.as_ref().map_or(spirit.id(), |it| it.master);
+            let told = Told::Hit {
+                target: spirit.id(),
+                by: master,
+                part: -(points as f32) / spirit.most_health(),
+            };
+            self.tells(FightMessage::ARMOR_IGNORING, told);
+            let master = self.find(master).unwrap_or(index);
+            self.log_hurt(index, master, points as f32, false);
             self.lose(index, points as f32);
         }
     }

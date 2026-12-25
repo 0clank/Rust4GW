@@ -275,3 +275,21 @@ fn foes_use_a_lead_attack_again_before_the_attack_that_follows_it() {
     assert!(used.contains(&2), "{used:?}");
     assert!(used.windows(2).any(|two| two == [1, 1]), "{used:?}");
 }
+
+/// Recorded Afflicted Rangers began 1 of 51 fights with Throw Dirt, but often used it later. DarkFeathers, whose attacks reach less
+/// far, began 23% of 84 fights with a touch.
+#[test]
+fn foes_who_fight_from_afar_do_not_begin_by_running_up_to_touch_somebody() {
+    let touches_first = |reach, seed| {
+        let touch = hurts(5).range(144.0);
+        let sim = start([foe([touch]).reach(reach)], player([]), seed);
+        wait(&sim, 60_000);
+        let first = |is: fn(&Happened) -> bool| sim.log().into_iter().find(|it| is(&it.what));
+        let touch = first(|it| matches!(it, Happened::SkillUsed { .. })).unwrap();
+        let attack = first(|it| matches!(it, Happened::Attacks { .. }));
+        attack.is_none_or(|attack| touch.at < attack.at)
+    };
+    let part = |reach| (0..40).filter(|&seed| touches_first(reach, seed)).count();
+    assert_eq!(part(1_200.0), 0);
+    assert!(part(740.0) > 5, "{}", part(740.0));
+}
