@@ -780,7 +780,7 @@ fn one_skill_can_leave_several_things_on_somebody() {
     assert_eq!(hurt(&sim, Who::Foe)[..2], [40.0, 9.0]);
 }
 
-/// https://wiki.guildwars.com/wiki/Shadow_step: beside the target at once, or away from it.
+/// https://wiki.guildwars.com/wiki/Shadow_step: beside the target at once, 100 from it as recorded, or away from it.
 #[test]
 fn a_shadow_step_goes_to_the_target_or_away_from_it() {
     let is_at = |does| {
@@ -791,9 +791,25 @@ fn a_shadow_step_goes_to_the_target_or_away_from_it() {
         wait(&sim, 500);
         sim.world(|world| world.player().unwrap().position.x)
     };
-    let beside = is_at(Does::StepToTarget);
-    assert!((750.0..900.0).contains(&beside), "{beside}");
+    assert_eq!(is_at(Does::StepToTarget).round(), 800.0);
     assert_eq!(is_at(Does::StepAway(240.0)).round(), -240.0);
+}
+
+/// The bridge is another plane over the same street.
+#[test]
+fn who_shadow_steps_to_somebody_on_a_bridge_is_on_the_bridge() {
+    let ground = Ground::drawn(&["######"]).plane(&["...###"]);
+    let map = Map::explorable(MapId(1), Position::new(100.0, 100.0))
+        .ground(ground)
+        .foe(idle(900.0).plane(1));
+    let step = Deed::new(Does::StepToTarget, To::Own);
+    let step = skill(1, SkillKind::Spell, Aim::Foe, [step]);
+    let sim = Scenario::new(map).player(player([step])).start();
+    let plane = || sim.world(|world| world.player().unwrap().plane);
+    assert_eq!(plane(), 0);
+    use_skill(&sim, 1);
+    wait(&sim, 500);
+    assert_eq!(plane(), 1);
 }
 
 /// Scourge Healing: whoever heals the one with the hex is hurt.
@@ -1223,7 +1239,7 @@ fn whoever_steps_away_at_once_can_come_back() {
     let x = |sim: &Sim| sim.world(|world| world.player().unwrap().position.x);
     use_skill(&sim, 1);
     wait(&sim, 1_000);
-    assert!(x(&sim) > 800.0, "{}", x(&sim));
+    assert!(x(&sim) > 790.0, "{}", x(&sim));
     wait(&sim, 3_000);
     assert!(x(&sim).abs() < 1.0, "{}", x(&sim));
 }

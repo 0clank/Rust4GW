@@ -985,7 +985,7 @@ fn hits_behind(hill: f32, wall: Option<f32>, skill: SimSkill) -> Vec<f32> {
     hurt(&sim, Who::Foe)
 }
 
-/// The line of sight is 83 above the ground.
+/// The line of sight is 95 above the ground.
 #[test]
 fn hills_and_walls_stop_attacks_and_projectiles_but_no_other_spells() {
     let spell = || spell(1, Does::Damage(70, None));
@@ -1015,7 +1015,7 @@ fn a_foe_shoots_in_vain_at_somebody_behind_a_wall() {
     assert_eq!(hurt(&sim, Who::Party), [0.0; 0]);
 }
 
-/// The height of a bridge or platform is not known. Recorded attacks from one hit as often as others, whatever hill lies below.
+/// Nothing tells how high this platform is. Recorded attacks from such places hit as often as others, whatever hill lies below.
 #[test]
 fn hills_do_not_stop_who_stands_on_a_platform() {
     let hits = |plane| {
@@ -1030,6 +1030,62 @@ fn hills_do_not_stop_who_stands_on_a_platform() {
     };
     assert_eq!(hits(0), 0);
     assert!(hits(1) >= 4);
+}
+
+/// A block of 200 high and wide, on which the foe stands at (900, 0), and a wall from x = 400 to 410 or none. The line from 95 to 295
+/// is at 178 there.
+#[test]
+fn whoever_stands_on_a_bridge_shoots_over_what_is_lower() {
+    let block = |[left, right]: [f32; 2], top: f32| {
+        vec![
+            [-1.0, 0.0, 0.0, left],
+            [1.0, 0.0, 0.0, -right],
+            [0.0, -1.0, 0.0, -500.0],
+            [0.0, 1.0, 0.0, -500.0],
+            [0.0, 0.0, 1.0, -top],
+        ]
+    };
+    let hits = |wall: f32| {
+        let blocks = [[800.0, 1_000.0], [400.0, 410.0]].into_iter();
+        let blocks = blocks.zip([200.0, wall]);
+        let blocks = blocks.map(|(sides, top)| block(sides, top));
+        let bow = Fighter::new(20).weapon((40, 40), DamageKind::Physical, ms(1_750));
+        let foe = Foe::at(900.0, 0.0).reach(1_000.0).notices(1_200.0);
+        let map = Map::explorable(MapId(1), Position::new(50.0, 100.0))
+            .ground(land(0.0, None).props(blocks.collect()))
+            .foe(foe.fighter(bow).plane(1));
+        let sim = Scenario::new(map).player(mage([]).health(10_000)).start();
+        wait(&sim, 20_000);
+        hurt(&sim, Who::Party).len()
+    };
+    assert!(hits(150.0) >= 4);
+    assert_eq!(hits(250.0), 0);
+}
+
+/// The wall is in the middle of the way, so the shot is gone after half of its time. The game tells it only then.
+#[test]
+fn a_shot_flies_until_something_stops_it() {
+    let spell = spell(1, Does::Damage(70, None)).flies();
+    let map = Map::explorable(MapId(1), Position::new(50.0, 100.0))
+        .ground(land(0.0, Some(100.0)))
+        .foe(target(Fighter::new(20).speed(0.0)));
+    let sim = Scenario::new(map).player(mage([spell])).start();
+    use_skill(&sim, 1);
+    wait(&sim, 4_000);
+    let log = sim.log();
+    let at = |is: fn(&Happened) -> bool| log.iter().find(|it| is(&it.what)).unwrap().at;
+    let flies = at(|it| {
+        matches!(
+            it,
+            Happened::ShotLost {
+                why: Lost::InTheWay,
+                ..
+            }
+        )
+    }) - at(|it| matches!(it, Happened::Shot { .. }));
+    // 350 of the 850 to the foe, at 1,600 per second
+    let flies = flies.as_millis();
+    assert!((200..=270).contains(&flies), "{flies}");
 }
 
 #[test]
@@ -2857,7 +2913,7 @@ fn shot_from(higher: f32, reach: f32, speed: Option<f32>) -> (f32, bool) {
         .foe(target(Fighter::new(20).armor(60).speed(0.0)));
     let mut weapon = Fighter::new(20).weapon((40, 40), DamageKind::Physical, ms(1_750));
     if let Some(speed) = speed {
-        weapon = weapon.shot_speed(speed);
+        weapon = weapon.shot_speed(speed).shoots_farther_from_above();
     }
     let character = Character::new().health(500).reach(reach).fighter(weapon);
     let sim = Scenario::new(map).player(character).start();
@@ -2880,7 +2936,7 @@ fn shots_from_above_do_more_damage() {
     is(points(-750.0), 20.0);
 }
 
-/// 856 away. 400 higher adds 220 to 700, and 400 lower takes 132 from 900.
+/// 856 away. 400 higher or lower is 26% more or less: 882 instead of 700, and 666 instead of 900.
 #[test]
 fn arrows_fly_further_from_above_but_what_wands_shoot_does_not() {
     let walks = |higher, reach, speed| shot_from(higher, reach, speed).1;
@@ -2956,8 +3012,11 @@ fn chances_to_miss_come_one_after_the_other() {
 
 /// Part of the usual way that the player walks in 4 s.
 fn walks(all: &[Gives]) -> f32 {
-    let way = |all: &[Gives]| {
-        let fighter = with(Fighter::new(20), all.iter().copied());
+    walks_as(Fighter::new(20), all)
+}
+
+fn walks_as(fighter: Fighter, all: &[Gives]) -> f32 {
+    let way = |fighter: Fighter| {
         let sim = Scenario::new(field())
             .player(Character::new().fighter(fighter))
             .start();
@@ -2968,7 +3027,7 @@ fn walks(all: &[Gives]) -> f32 {
         wait(&sim, 4_000);
         sim.world(|world| world.player().unwrap().position.x)
     };
-    way(all) / way(&[])
+    way(with(fighter, all.iter().copied())) / way(Fighter::new(20))
 }
 
 /// The example of the wiki: Flail and "Fall Back!" are 89.1%.
@@ -2982,7 +3041,55 @@ fn faster_and_slower_multiply_and_several_skills_give_at_most_34_percent() {
     is(&[Gives::FasterMove(33), Gives::SlowerMove(33)], 0.891);
     is(&[Gives::FasterMove(33), Gives::FasterMove(25)], 1.34);
     is(&[Gives::FasterMove(50)], 1.5);
-    is(&[Gives::SlowerMove(50), Gives::SlowerMove(50)], 0.25);
+    is(&[Gives::SlowerMove(50), Gives::SlowerMove(50)], 0.5);
+}
+
+/// Speeds of heroes in recordings, who have 288 without anything.
+#[test]
+fn limits_of_speed_are_for_faster_and_slower_together() {
+    let is = |all: &[Gives], recorded: f32| {
+        let found = walks(all) * 288.0;
+        assert!((found - recorded).abs() < 5.0, "{found} not {recorded}");
+    };
+    let [shout, celerity] = [Gives::FasterMove(33), Gives::FasterMove(20)];
+    // "Fall Back!", "Incoming!", Essence of Celerity and Crippled
+    is(&[shout, shout, celerity, Gives::SlowerMove(50)], 306.0);
+    // Essence of Celerity with Crippling Anguish and Imagined Burden
+    let twice = [Gives::SlowerMove(50), Gives::SlowerMove(50), celerity];
+    is(&twice, 144.0);
+    // Nothing helps against Ice Spikes and Binding Chains
+    is(&[shout, celerity, Gives::SlowerMove(66)], 98.0);
+    is(&[shout, Gives::SlowerMove(90), Gives::SlowerMove(50)], 29.0);
+}
+
+/// Foes in hard mode are 33% faster. https://wiki.guildwars.com/wiki/Shadowy_Soul_Explosion: more speed "has no effect in hard mode".
+/// Recorded: 386 instead of 383 with it, and 495 of 330 with a skill that gives 50% by itself.
+#[test]
+fn being_faster_by_itself_counts_for_the_limit() {
+    let is = |all: &[Gives], wanted: f32| {
+        let found = walks_as(Fighter::new(20).moves_faster(33), all);
+        assert!((found - wanted).abs() < 0.02, "{found} instead of {wanted}");
+    };
+    is(&[], 1.33);
+    is(&[Gives::FasterMove(25)], 1.34);
+    is(&[Gives::FasterMove(50)], 1.5);
+    is(&[Gives::SlowerMove(50)], 0.665);
+    is(&[Gives::NoFasterMove], 1.0);
+}
+
+/// A player with Essence of Celerity, 20%, and a Birthday Cupcake, 25%, was recorded with 386 of 288, also with "Fall Back!", and with
+/// 216 while something made it slower by half. Only one skill that gives more than the limit gets beyond it.
+// https://wiki.guildwars.com/wiki/Speed_boost
+#[test]
+fn consumables_do_not_get_beyond_the_limit_of_speed() {
+    let is = |all: &[Gives], wanted: f32| {
+        let found = walks_as(Fighter::new(20).moves_faster(50), all);
+        assert!((found - wanted).abs() < 0.02, "{found} instead of {wanted}");
+    };
+    is(&[], 1.34);
+    is(&[Gives::FasterMove(33)], 1.34);
+    is(&[Gives::FasterMove(50)], 1.5);
+    is(&[Gives::SlowerMove(50)], 0.75);
 }
 
 /// When a spell of 2 s is finished.

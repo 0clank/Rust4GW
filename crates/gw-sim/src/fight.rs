@@ -29,6 +29,7 @@ pub struct Fighter {
     pub(crate) shell: u32,
     pub(crate) explodes: Option<(u32, f32)>,
     pub(crate) attacks_faster: u32,
+    pub(crate) moves_faster: u32,
     pub(crate) casts_in: f32,
     pub(crate) recharges_in: f32,
     pub(crate) deals: f32,
@@ -44,6 +45,7 @@ pub struct Fighter {
     pub(crate) avoids_criticals: u32,
     pub(crate) weapon_pierces: u32,
     pub(crate) shot_speed: Option<f32>,
+    pub(crate) reach_goes_by_height: bool,
     pub(crate) strikes_twice: u32,
     pub(crate) strikes_more: usize,
     pub(crate) critical_energy: u32,
@@ -252,6 +254,7 @@ impl Fighter {
             shell: 0,
             explodes: None,
             attacks_faster: 0,
+            moves_faster: 0,
             casts_in: 1.0,
             recharges_in: 1.0,
             deals: 1.0,
@@ -266,6 +269,7 @@ impl Fighter {
             avoids_criticals: 0,
             weapon_pierces: 0,
             shot_speed: None,
+            reach_goes_by_height: false,
             strikes_twice: 0,
             strikes_more: 0,
             critical_energy: 0,
@@ -394,6 +398,12 @@ impl Fighter {
         self
     }
 
+    /// In percent. It counts with the skills that make faster, so that together they do not get beyond the limit.
+    pub fn moves_faster(mut self, percent: u32) -> Self {
+        self.moves_faster = percent;
+        self
+    }
+
     /// The rank of an attribute. Skills with [`crate::SimSkill::at_ranks`] go by it when it changes.
     pub fn rank(mut self, attribute: &str, rank: u32) -> Self {
         self.ranks.insert(attribute.to_owned(), rank);
@@ -507,6 +517,12 @@ impl Fighter {
     /// Way per second of what its weapon shoots. That of wands and staves if not set.
     pub fn shot_speed(mut self, speed: f32) -> Self {
         self.shot_speed = Some(speed);
+        self
+    }
+
+    /// Its shots fly farther from above, and less far from below, as with everything but wands and staves.
+    pub fn shoots_farther_from_above(mut self) -> Self {
+        self.reach_goes_by_height = true;
         self
     }
 

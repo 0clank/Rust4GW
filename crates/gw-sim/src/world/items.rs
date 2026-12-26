@@ -11,8 +11,12 @@ use super::{Happened, TALK_RANGE, Value, World};
 use crate::Stuff;
 use crate::unit::{Doing, Role, Unit};
 
-/// Close enough to pick something up. Made up.
-pub(super) const PICK_UP_RANGE: f32 = 100.0;
+/// Close enough to pick something up. Of 453 recorded items the player stood on 201 when it took them, and was up to 100 away from
+/// most of the others, 33 on average. The wiki does not say it.
+pub(super) const PICK_UP_RANGE: f32 = 33.0;
+/// So long the player bends down until it has the item, and so long it stands there afterwards. From 647 recorded ones.
+pub(super) const PICKS_UP: Duration = Duration::from_millis(500);
+const STANDS_AFTERWARDS: Duration = Duration::from_millis(200);
 pub(super) const BIGGEST_STACK: u32 = 250;
 
 /// A bag with its number, and its slots.
@@ -239,7 +243,10 @@ impl World {
                 if !matches!(self.units[unit].role, Role::Item { .. }) {
                     return Err("it is not an item");
                 }
-                self.living_player()?.doing = Doing::PickUp(id);
+                let player = self.living_player()?;
+                if !matches!(player.doing, Doing::BendDown(it, _) if it == id) {
+                    player.doing = Doing::PickUp(id);
+                }
                 Ok(())
             }
             Command::GoToObject(id) => {
@@ -488,6 +495,7 @@ impl World {
         match result {
             Ok(()) => {
                 self.units.remove(index);
+                self.units[0].rests_until = self.now + STANDS_AFTERWARDS;
                 self.happened(Happened::PickedUp(id));
             }
             Err(reason) => self.happened(Happened::Refused {

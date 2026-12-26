@@ -15,6 +15,7 @@ mod hidden;
 mod items;
 mod mission;
 pub(crate) mod morale;
+pub(crate) mod patrol;
 mod places;
 mod prepare;
 mod ranks;
@@ -115,6 +116,20 @@ pub enum Happened {
         by: AgentId,
         target: Option<AgentId>,
     },
+    /// An arrow, a spear, or what a skill or a wand throws flies to this place.
+    Shot {
+        by: AgentId,
+        target: AgentId,
+        to: Position,
+        flies: Duration,
+        is_attack: bool,
+    },
+    /// It came down, and did nothing.
+    ShotLost {
+        by: AgentId,
+        target: AgentId,
+        why: Lost,
+    },
     /// An item has called this ally.
     Summoned(AgentId),
     /// An ally of the map is there.
@@ -140,6 +155,15 @@ pub enum Happened {
     BackAtShrine(Position),
     Left(MapId),
     Arrived(MapId),
+}
+
+/// Why a shot came to nothing: https://wiki.guildwars.com/wiki/Line_of_sight
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lost {
+    /// Something stood between them.
+    InTheWay,
+    /// The target was somewhere else by then.
+    Dodged,
 }
 
 /// The side of somebody who was hurt.
@@ -612,7 +636,7 @@ impl World {
     /// Puts the player somewhere else on the map at once, on the lowest plane that is there.
     pub fn put_player(&mut self, at: Position) {
         if let Some(player) = self.units.first_mut() {
-            player.agent.position = at;
+            (player.agent.position, player.agent.plane) = (at, 0);
         }
         self.find_footing();
     }
@@ -1019,13 +1043,17 @@ impl World {
         self.happened(Happened::Arrived(id));
     }
 
+    /// On the plane that it is on, or else on the lowest one there.
     fn find_footing(&mut self) {
         let Some(player) = self.units.first() else {
             return;
         };
-        let at = player.agent.position;
+        let (at, plane) = (player.agent.position, player.agent.plane);
         let ground = self.here().and_then(|map| map.ground.as_ref());
-        let footing = ground.and_then(|ground| ground.find(at, |_| true));
+        let footing = ground.and_then(|ground| {
+            let own = ground.find(at, |it| it.plane == plane);
+            own.or_else(|| ground.find(at, |_| true))
+        });
         let plane = ground
             .zip(footing)
             .map(|(ground, place)| ground.plane_of(place));
@@ -1152,7 +1180,7 @@ impl World {
             }
             let unit = &mut self.units[index];
             unit.stop();
-            unit.agent.position = shrine;
+            (unit.agent.position, unit.agent.plane) = (shrine, 0);
             unit.way = None;
             if is_dead {
                 unit.health = unit.max_health as f32;

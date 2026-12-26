@@ -122,7 +122,7 @@ pub use scenario::{
 pub use sim::Sim;
 pub use stuff::Stuff;
 pub use summons::{Summoned, Summons};
-pub use world::{Entry, GroundEffect, GroundFor, Happened, TICK, Value, Who, World};
+pub use world::{Entry, GroundEffect, GroundFor, Happened, Lost, TICK, Value, Who, World};
 
 use std::time::Duration;
 

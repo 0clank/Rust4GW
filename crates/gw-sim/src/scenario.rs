@@ -14,6 +14,7 @@ use gw_core::{
 use crate::fight::{Aim, Deed, Does, Fighter, Gives, SkillKind, While};
 use crate::sides::Side;
 use crate::unit::WALKING_SPEED;
+use crate::world::patrol::Round;
 use crate::world::world_map::{Deeds, plain};
 use crate::world::{GroundEffect, Plan, World};
 use crate::{Ground, Sim, Stuff, Summoned, ms, skills};
@@ -1292,9 +1293,11 @@ pub struct Foe {
     pub(crate) may_drop: Vec<(f32, Stuff)>,
     pub(crate) fighter: Option<Fighter>,
     pub(crate) skills: Vec<SimSkill>,
-    /// The next point comes first.
-    pub(crate) patrol: VecDeque<Position>,
+    pub(crate) patrol: Vec<Position>,
     pub(crate) patrol_speed: f32,
+    /// How long its group stays at each of the points.
+    pub(crate) waits: Option<Duration>,
+    pub(crate) round: Round,
     pub(crate) leaves_corpse: bool,
     pub(crate) hides: bool,
     pub(crate) wave: u32,
@@ -1340,8 +1343,10 @@ impl Foe {
             may_drop: Vec::new(),
             fighter: None,
             skills: Vec::new(),
-            patrol: VecDeque::new(),
+            patrol: Vec::new(),
             patrol_speed: WALKING_SPEED,
+            waits: None,
+            round: Round::default(),
             leaves_corpse: true,
             hides: false,
             wave: 0,
@@ -1466,10 +1471,18 @@ impl Foe {
         self
     }
 
-    /// Walks to these points one after the other, and again from the first, until it notices the party.
+    /// Walks to these points one after the other, and again from the first, until it notices the party. What makes it faster or slower
+    /// changes this speed too.
     pub fn patrols(mut self, speed: f32, points: impl IntoIterator<Item = Position>) -> Self {
         self.patrol = points.into_iter().collect();
         self.patrol_speed = speed;
+        self
+    }
+
+    /// Its group stays at each of the points for so long, and every foe strolls about there. Then all set out together. One point is
+    /// enough: they come together there again and again.
+    pub fn waits(mut self, time: Duration) -> Self {
+        self.waits = Some(time);
         self
     }
 

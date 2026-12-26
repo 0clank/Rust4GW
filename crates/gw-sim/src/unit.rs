@@ -139,7 +139,7 @@ pub(crate) struct Unit {
     pub flight: Option<Flight>,
     /// When one that follows somebody last looked where to go, counted in turns, and the place.
     pub led: Option<(u128, Position)>,
-    /// A minion that stands for a moment on its way.
+    /// It stands until then: a minion for a moment on its way, or the player who has just picked something up.
     pub rests_until: Duration,
     /// A hero that goes back to the player and does nothing else until it is there.
     pub comes_back: bool,
@@ -348,6 +348,8 @@ pub(crate) enum Doing {
     /// Walk behind another player.
     Follow(AgentId),
     PickUp(AgentId),
+    /// Stand beside an item and have it at this time.
+    BendDown(AgentId, Duration),
     /// Walk up to a chest.
     GoTo(AgentId),
 }
@@ -804,6 +806,11 @@ impl Unit {
 
     pub fn is_awake_foe(&self) -> bool {
         self.is_up() && matches!(self.role, Role::Foe { awake: true, .. })
+    }
+
+    /// A foe in peace whose group stops now and then.
+    pub fn waits_on_patrol(&self) -> bool {
+        matches!(&self.role, Role::Foe { kind, awake: false } if kind.waits.is_some() && !kind.patrol.is_empty())
     }
 
     pub fn health_part(&self) -> f32 {

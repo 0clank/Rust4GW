@@ -1,0 +1,145 @@
+//! What foes do before they notice the party: https://wiki.guildwars.com/wiki/Foe, "They wander back and forth, either in a small area
+//! or over a patrol range."
+//!
+//! Recorded in 320 stays of 115 groups: at each stop a group waits about 8 s, and each foe strolls about by itself. Then all set out
+//! together, back to the middle if there is only one stop, and those who are far behind run.
+
+use std::time::Duration;
+
+use super::World;
+use crate::ms;
+use crate::unit::{Doing, Role};
+
+/// How far one walks in one go while it strolls. Recorded: a quarter of 1,187 walks was below 140, and a quarter above 300.
+const STROLL: (u32, u32) = (80, 350);
+/// A foe that has arrived stands for up to so long before it strolls. Recorded: half of them 1 s, a tenth more than 3 s.
+const STANDS: Duration = ms(2_000);
+/// After so many of the walks a foe stands until its group sets out. So it is 290 away after 8 s, and a tenth 630. Recorded: 240 and 710.
+const STAYS_THERE: f32 = 0.13;
+/// Who has to go so far back to the middle runs, and who has so much more to go to the next stop than the nearest one. Recorded: 8% with
+/// 200 to 250 to the middle ran, 27% with 250 to 300, 68% with 300 to 350 and 87% with 400 to 500.
+const IS_BEHIND: f32 = 300.0;
+
+/// Where a foe is on its patrol.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Round {
+    /// The stop where it is, or on the way to.
+    stop: usize,
+    /// When its group sets out again. `None` before the first time.
+    leaves: Option<Duration>,
+    /// When it strolls again.
+    strolls: Duration,
+    /// Until when it runs to the others.
+    runs_until: Duration,
+    is_arriving: bool,
+    pub runs: bool,
+}
+
+impl World {
+    pub(super) fn patrol(&mut self, index: usize) {
+        let now = self.now;
+        let unit = &mut self.units[index];
+        let Role::Foe { kind, .. } = &mut unit.role else {
+            return;
+        };
+        if kind.patrol.is_empty() {
+            return;
+        }
+        let Some(waits) = kind.waits else {
+            if unit.doing == Doing::Nothing {
+                unit.doing = Doing::Walk(kind.patrol[kind.round.stop % kind.patrol.len()]);
+                kind.round.stop += 1;
+            }
+            return;
+        };
+        if kind.round.leaves.is_none_or(|leaves| leaves <= now) {
+            self.sets_out(index, waits);
+        }
+        let unit = &mut self.units[index];
+        let Role::Foe { kind, .. } = &mut unit.role else {
+            return;
+        };
+        let round = &mut kind.round;
+        round.runs = now < round.runs_until;
+        if unit.doing != Doing::Nothing {
+            return;
+        }
+        if round.is_arriving {
+            round.is_arriving = false;
+            round.strolls = now + STANDS.mul_f32(self.dice.roll());
+        } else if round.strolls <= now {
+            if self.dice.roll() < STAYS_THERE {
+                round.strolls = round.leaves.unwrap_or(now);
+                return;
+            }
+            let (at, plane) = (unit.agent.position, unit.agent.plane);
+            let way = self.dice.between(STROLL);
+            let to = at.towards(self.dice.roll() * std::f32::consts::TAU, way);
+            let ground = self.here().and_then(|map| map.ground.as_ref());
+            let to = ground.map_or(to, |ground| ground.before_wall(at, plane, to));
+            self.units[index].doing = Doing::Walk(to);
+        }
+    }
+
+    /// It goes on to the next stop, together with those of its group that are in peace too, unless one of them has to wait for longer.
+    fn sets_out(&mut self, index: usize, waits: Duration) {
+        let group = self.units[index].group();
+        let mates: Vec<usize> = (0..self.units.len())
+            .filter(|&it| {
+                let unit = &self.units[it];
+                let is_mate = group.is_some() && unit.group() == group && unit.is_up();
+                it == index || (is_mate && unit.waits_on_patrol())
+            })
+            .collect();
+        let round = |world: &Self, it: usize| match &world.units[it].role {
+            Role::Foe { kind, .. } => kind.round,
+            _ => Round::default(),
+        };
+        let latest = mates.iter().filter_map(|&it| round(self, it).leaves).max();
+        let now = self.now;
+        if latest.is_some_and(|leaves| leaves > now) {
+            return;
+        }
+        // Groups do not begin all at the same time
+        let begins = now + waits.mul_f32(self.dice.roll());
+        let stop = round(self, index).stop + usize::from(latest.is_some());
+        let mut ways = Vec::new();
+        for &it in &mates {
+            let unit = &mut self.units[it];
+            let speed = unit.speed;
+            let at = unit.agent.position;
+            let Role::Foe { kind, .. } = &mut unit.role else {
+                continue;
+            };
+            kind.round.stop = stop;
+            if latest.is_none() {
+                kind.round.leaves = Some(begins);
+                continue;
+            }
+            let to = kind.patrol[stop % kind.patrol.len()];
+            let is_back = kind.patrol.len() == 1;
+            ways.push((it, at.distance_to(to), is_back, speed - kind.patrol_speed));
+            kind.round.is_arriving = true;
+            unit.doing = Doing::Walk(to);
+        }
+        let speed = |world: &Self, it: usize| world.units[it].speed_now().max(1.0);
+        let nearest = ways
+            .iter()
+            .map(|(_, way, ..)| *way)
+            .fold(f32::MAX, f32::min);
+        let takes = ways.iter().map(|(it, ..)| nearest / speed(self, *it));
+        let takes = takes.fold(0.0, f32::max);
+        let leaves = now + Duration::from_secs_f32(takes.min(1_000.0)) + waits;
+        for (it, way, is_back, faster) in ways {
+            let behind = if is_back { way } else { way - nearest };
+            if let Role::Foe { kind, .. } = &mut self.units[it].role {
+                kind.round.leaves = Some(leaves);
+                kind.round.runs_until = if behind > IS_BEHIND && faster > 1.0 {
+                    now + Duration::from_secs_f32((behind / faster).min(100.0))
+                } else {
+                    now
+                };
+            }
+        }
+    }
+}

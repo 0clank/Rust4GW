@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use gw_core::{Agent, AgentId, Command, Game, HeroId, MapId, Position, SkillSlot};
 use gw_sim::fight::*;
-use gw_sim::{Character, Effect, Foe, Happened, Map, Moves, Scenario, Sim, SimSkill, ms};
+use gw_sim::{Character, Effect, Foe, Ground, Happened, Map, Moves, Scenario, Sim, SimSkill, ms};
 
 /// Does 40 to the armor of others here, every 1.75 s.
 fn foe(x: f32) -> Foe {
@@ -508,4 +508,89 @@ fn foes_of_low_level_attack_spirits_less_often() {
 fn foes_stay_with_a_spirit_that_they_attack() {
     let left = on_a_spirit(26).1;
     assert!((0.04..0.15).contains(&left), "{left}");
+}
+
+const STROLLERS: f32 = 6_000.0;
+
+/// Three that walk 133 and run 383 in a second, 100 apart at each of these stops, for 8 s each time.
+fn on_patrol(stops: &[f32]) -> Sim {
+    let three = [-100.0, 0.0, 100.0].map(|beside| {
+        let stops = stops.iter().map(|x| Position::new(*x, STROLLERS + beside));
+        let foe = Foe::at(stops.clone().next().unwrap().x, STROLLERS + beside);
+        let foe = foe.in_group(1).fighter(Fighter::new(20).speed(383.0));
+        foe.patrols(133.0, stops).waits(ms(8_000))
+    });
+    begin(Character::new(), three, false)
+}
+
+/// For two minutes, four times a second: where each of the three is.
+fn watch(sim: &Sim) -> Vec<Vec<Position>> {
+    let looks = 0..480;
+    let look = |_| {
+        wait(sim, 250);
+        foes(sim).iter().map(|foe| foe.position).collect()
+    };
+    looks.map(look).collect()
+}
+
+/// How often all of them came together at a stop, and how far they were from it at most in between.
+fn gathers(looks: &[Vec<Position>], stop: f32) -> (usize, f32) {
+    let away = |look: &Vec<Position>| {
+        let place = |it: usize| Position::new(stop, STROLLERS + 100.0 * (it as f32 - 1.0));
+        let away = (0..3).map(|it| look[it].distance_to(place(it)));
+        away.fold(0.0, f32::max)
+    };
+    let (mut times, mut is_together, mut most) = (0, false, 0.0_f32);
+    for away in looks.iter().map(away) {
+        times += usize::from(away < 40.0 && !is_together);
+        is_together = away < 40.0 || (is_together && away < 120.0);
+        most = most.max(away);
+    }
+    (times, most)
+}
+
+/// Recorded in Wajjun Bazaar: four foes strolled about one by one, came together again after 9 s, and those far away ran.
+// https://wiki.guildwars.com/wiki/Foe: "They wander back and forth, either in a small area or over a patrol range"
+#[test]
+fn a_group_strolls_around_its_place_and_comes_together_again_and_again() {
+    let looks = watch(&on_patrol(&[0.0]));
+    let (times, farthest) = gathers(&looks, 0.0);
+    assert!((8..=15).contains(&times), "{times}");
+    assert!((300.0..1_100.0).contains(&farthest), "{farthest}");
+    let speeds = looks.windows(2).flat_map(|two| {
+        let way = |it: usize| 4.0 * two[0][it].distance_to(two[1][it]);
+        [way(0), way(1), way(2)]
+    });
+    let speeds: Vec<f32> = speeds.collect();
+    let part = |low, high| {
+        let some = speeds.iter().filter(|it| (low..high).contains(*it));
+        some.count() as f32 / speeds.len() as f32
+    };
+    assert!((0.2..0.6).contains(&part(0.0, 1.0)), "{}", part(0.0, 1.0));
+    assert!((0.3..0.7).contains(&part(125.0, 141.0)));
+    assert!((0.005..0.1).contains(&part(350.0, 390.0)));
+}
+
+/// 1,500 to the other stop take 11.3 s, and each stay 8 s: so six times in two minutes at one of them.
+#[test]
+fn a_group_on_patrol_goes_on_together_and_waits_at_each_stop() {
+    let looks = watch(&on_patrol(&[0.0, 1_500.0]));
+    let (there, back) = (gathers(&looks, 1_500.0).0, gathers(&looks, 0.0).0);
+    assert!((5..=7).contains(&(there + back)), "{there} {back}");
+    assert!(there.abs_diff(back) <= 1, "{there} {back}");
+}
+
+/// The place is a street 200 wide and 1,000 long.
+#[test]
+fn foes_stroll_only_where_they_can_walk() {
+    let ground = Ground::drawn(&["#####"]);
+    let foe = Foe::at(900.0, 100.0).passive().fighter(Fighter::new(20));
+    let at = Position::new(900.0, 100.0);
+    let foe = foe.patrols(133.0, [at]).waits(ms(8_000));
+    let map = Map::explorable(MapId(1), Position::new(10.0, 100.0));
+    let sim = Scenario::new(map.ground(ground).foe(foe)).start();
+    for look in watch(&sim) {
+        let at = look[0];
+        assert!((0.0..=1_000.0).contains(&at.x) && (0.0..=200.0).contains(&at.y));
+    }
 }

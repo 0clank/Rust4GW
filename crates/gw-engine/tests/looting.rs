@@ -187,12 +187,12 @@ fn an_item_behind_something_is_given_up_and_the_next_one_taken() {
     let map = field()
         .obstacle(at(1_000.0, 0.0), 300.0)
         .item(at(1_000.0, 0.0), picks(1))
-        .item(at(0.0, 400.0), picks(1));
+        .item(at(300.0, 400.0), picks(1));
     let sim = scenario(map).start();
     let play = Play::new();
     assert_eq!(pick_up(&play, &sim), Ok(Ended::Done));
     assert_eq!(sim.world(|world| world.carried(LOCKPICK)), 1);
-    // Four times for the first, 3 seconds each
+    // Four times for the first, 3 seconds each. The other one takes less
     assert_eq!(count(&sim, is_pick_up), 5);
     assert!(play.has_message("left on the ground"));
 }
