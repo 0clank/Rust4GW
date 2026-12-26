@@ -635,8 +635,6 @@ impl Unit {
         }
         (self.last_used, self.last_stopped, self.form_slot) = (last_used, last_stopped, form_slot);
         self.skills = skills.iter().map(Slot::new).collect::<Vec<_>>().into();
-        // They tell places in the bar before
-        (self.last_used, self.last_stopped) = (None, None);
     }
 
     pub fn foe(id: AgentId, foe: Foe) -> Self {
