@@ -18,7 +18,7 @@ A file has one JSON object for each line. `t` is the time in milliseconds since 
 
 | `is` | Holds |
 |---|---|
-| `start` | Bot and file, and `clock`: milliseconds since 1970, to lay the recordings of several clients next to each other |
+| `start` | Bot and file, `program`: the version of this program, and `clock`: milliseconds since 1970, to lay the recordings of several clients next to each other |
 | `map` | Name, and whether it is an explorable area. Agents have new numbers after it |
 | `party` | The player and the own heroes with professions, attributes and skills. Again whenever something of it changes |
 | `seen`, `gone` | Somebody comes into sight or leaves it: side, model, level, professions |

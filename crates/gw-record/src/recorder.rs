@@ -141,6 +141,7 @@ impl<W: Write> Recorder<W> {
             clock: clock.as_millis() as u64,
             bot: bot.map(|(name, _)| name.into()),
             file: bot.map(|(_, file)| file.into()),
+            program: Some(env!("CARGO_PKG_VERSION").into()),
         };
         recorder.write(now, start)?;
         recorder.flush()?;
