@@ -725,3 +725,23 @@ fn a_healer_attacks_less_while_somebody_is_hurt() {
         "{dying} {hurt} {well}"
     );
 }
+
+/// Between fights Spirit Siphon followed 67% of 473 recorded uses of Life by heroes, nearly always at once, and hardly ever came later.
+#[test]
+fn between_fights_heroes_only_think_of_energy_right_after_a_skill() {
+    let used = (0..60).map(|seed| {
+        let spirit = Deed::new(Does::Summon(Spirit::new(10, LONG)), To::Own);
+        let spirit = skill(1, SkillKind::Ritual, Aim::Own, [spirit]).kept_up();
+        let drain = Deed::new(Does::DrainSpirit(50), To::Own);
+        let drain = skill(2, SkillKind::Spell, Aim::Own, [drain]);
+        let hero = member([spirit.energy(400), drain]);
+        let sim = party([asleep(4_500.0)], member([]), [hero], seed);
+        wait(&sim, 20_000);
+        assert_eq!(uses(&sim, 1).len(), 1);
+        uses(&sim, 2).len()
+    });
+    let used: Vec<usize> = used.collect();
+    let once = used.iter().filter(|&&it| it == 1).count();
+    assert!(used.iter().all(|&it| it <= 1), "{used:?}");
+    assert!((28..=52).contains(&once), "{once}");
+}

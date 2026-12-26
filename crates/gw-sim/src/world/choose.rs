@@ -87,6 +87,10 @@ const NOT_FOR_MINIONS: [SkillId; 2] = [SPIRIT_LIGHT, SkillId(962)];
 /// How often a hero that has little energy gets some before it helps anybody. With an ally in need and 40 to 80% of its energy the
 /// next skill of a healer was Spirit Siphon in 45 to 48% of the cases in recordings of eight maps.
 const ENERGY_FIRST: f32 = 0.47;
+/// Without a foe near, heroes only think of that right after another skill, and not always. After 67% of 473 recorded uses of Life between
+/// fights Spirit Siphon came next, nearly all within half a second, and hardly ever later, although the energy was as low as with the
+/// others. Simulated heroes that thought of it all the time used it after 95%.
+const ENERGY_AFTER_SKILL: f32 = 0.68;
 /// How often a hero that is free uses an interrupt on somebody who uses a skill, each time that it thinks. In recordings of twenty maps
 /// heroes began 0.25 to 0.4 interrupts for each second that foes used a skill, as often right after it had begun as later, and
 /// whether it took 0.25 or 3 s: https://wiki.guildwars.com/wiki/Hero_behavior says that they have no reaction time.
@@ -1104,6 +1108,12 @@ impl World {
             }
         }
         if may && only_energy && !skill.deeds.is_empty() {
+            let is_just_free = own.used_skill_last && self.now - own.free_at <= THINK;
+            let is_calm = own.is_party() && aim.is_none();
+            if is_calm && (!is_just_free || self.dice.roll() >= ENERGY_AFTER_SKILL) {
+                return None;
+            }
+            let own = &self.units[index];
             let part = own.energy / own.max_energy.max(1) as f32;
             let target = if skill.aim == Aim::Foe { aim? } else { index };
             let is_first = own.is_party() && self.dice.roll() < ENERGY_FIRST;
