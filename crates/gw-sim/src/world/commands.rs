@@ -82,14 +82,16 @@ impl World {
                 }
                 let is_own = index == 0 || skill.aim == Aim::Own && !skill.deeds.is_empty();
                 let is_near = || self.units[0].distance_to(&self.units[index]) <= skill.range;
-                // https://wiki.guildwars.com/wiki/Activation_time: flash enchantments "cannot be activated while activating other
-                // skills", and attacks of pets are "more like shouts"
+                // https://wiki.guildwars.com/wiki/Activation_time: shouts, stances and attacks of pets "can be activated in the middle
+                // of other actions". Flash enchantments "cannot be activated while activating other skills", as signets and hexes that
+                // take no time. It says nothing about skills without a type.
                 let is_for_casts = matches!(
                     skill.kind,
                     SkillKind::Stance | SkillKind::Shout | SkillKind::PetAttack
                 );
-                let waits = self.units[0].cast.is_some() && !is_for_casts;
-                if skill.is_instant() && !waits && (is_own || is_near()) {
+                let waits =
+                    self.units[0].cast.is_some() && !is_for_casts && skill.kind != SkillKind::Other;
+                if skill.is_instant() && !waits && (is_own || is_for_casts && is_near()) {
                     let on = if is_own { self.units[0].id() } else { target };
                     self.use_at_once(0, slot.index(), on);
                 } else {

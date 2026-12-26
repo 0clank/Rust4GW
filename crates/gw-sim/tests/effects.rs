@@ -2473,6 +2473,8 @@ fn a_flash_enchantment_waits_for_the_end_of_another_skill_but_a_stance_does_not(
     for (kind, wanted) in [
         (SkillKind::Enchantment, [1, 2]),
         (SkillKind::Stance, [2, 1]),
+        // The page says nothing about skills without a type, such as Intensity
+        (SkillKind::Other, [2, 1]),
     ] {
         let spell = skill(1, SkillKind::Spell, Aim::Own, []).activation(ms(2_000));
         let instant = skill(2, kind, Aim::Own, [Deed::new(Does::Heal(1), To::Own)]);
