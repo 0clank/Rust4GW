@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use super::{MapSeen, PATROL, Point, Spawn, distance};
+use super::{Counts, MapSeen, PATROL, Point, Spawn, add_counts, distance};
 use crate::visits::FoeLog;
 
 /// Neighbours in a group stand this close together. In ten visits of the mantids of Wajjun Bazaar it was up to 560.
@@ -40,6 +40,10 @@ pub struct Group {
     pub kinds: BTreeMap<(u32, u8), GroupKind>,
     /// Where one of its foes went until a fight began, so the patrol or a part of it. The longest of all visits. Empty if they stayed.
     pub way: Vec<Point>,
+    /// How fast they went there, in tens, and in how many looks of all visits together.
+    pub speeds: Counts,
+    /// For so many seconds one of them was seen in peace, the most of all visits. Without a speed it stood all the time.
+    pub watched: u32,
     /// Each foe once, as they stood in one of the visits with the usual number of them.
     pub foes: Vec<Spawn>,
 }
@@ -64,6 +68,8 @@ impl Group {
             sizes: BTreeMap::new(),
             kinds: BTreeMap::new(),
             way: Vec::new(),
+            speeds: Counts::new(),
+            watched: 0,
             foes: Vec::new(),
         };
         (group.x, group.y) = middle(&foes);
@@ -93,7 +99,10 @@ impl Group {
         self.y += (y - self.y) / count;
         let size = foes.len() as u32;
         *self.sizes.entry(size).or_default() += 1;
-        for FoeLog { first, way } in &foes {
+        for log in &foes {
+            let FoeLog { first, way, .. } = log;
+            add_counts(&mut self.speeds, &log.speeds);
+            self.watched = self.watched.max(log.watched);
             let kind = self.kinds.entry((first.model, first.level)).or_default();
             kind.count += 1;
             kind.name = kind.name.take().or_else(|| first.name.clone());
@@ -128,6 +137,8 @@ impl Group {
         if other.way.len() > self.way.len() {
             self.way = other.way;
         }
+        add_counts(&mut self.speeds, &other.speeds);
+        self.watched = self.watched.max(other.watched);
         self.foes.extend(other.foes);
     }
 

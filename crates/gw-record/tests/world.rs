@@ -752,6 +752,87 @@ fn a_patrol_is_followed_until_the_fight_and_met_again_on_its_way() {
     );
 }
 
+/// One look a second, with the speed and what else there is.
+fn walks(agent: u32, from: u32, looks: &[(i32, u32, &str)]) -> String {
+    let line = |(second, (x, speed, more)): (u32, &(i32, u32, &str))| {
+        let t = 1_000 * (from + second);
+        format!(
+            r#"{{"t":{t},"is":"places","all":[{{"a":{agent},"x":{x},"y":0,"hp":100,"v":{speed}{more}}}]}}{}"#,
+            "\n"
+        )
+    };
+    (0..).zip(looks).map(line).collect()
+}
+
+/// As all Outcasts that walked about in Rhea's Crater: they always ran, also 25,000 away from the party.
+#[test]
+fn a_group_that_runs_far_away_from_the_party_is_on_patrol() {
+    let home = Home::new("runners");
+    let to_and_fro: Vec<_> = (1..12).map(|it| (9_000 + 380 * it, 380, "")).collect();
+    let lines = ARRIVED.to_owned()
+        + &foe(10_000, 7, 5, r#""x":9000,"y":0,"v":380"#)
+        + &walks(7, 11, &to_and_fro)
+        // It rests, and later comes to a fight
+        + &walks(7, 22, &[(13_180, 0, ""), (12_800, 380, ""), (12_420, 380, r#","f":true"#)]);
+    home.add(1, &lines);
+    let map = home.map();
+    assert_eq!(map.running, []);
+    let group = &map.groups[0];
+    assert_eq!((group.foes[0].x, group.foes[0].walking), (9_000, true));
+    assert_eq!(
+        (group.way.len(), group.way.last()),
+        (12, Some(&(13_180, 0)))
+    );
+    assert_eq!(group.speeds, [("380".to_owned(), 12)].into());
+
+    // The same in the next visit, which adds to the numbers
+    home.add(2, &lines);
+    let map = home.map();
+    assert_eq!(map.groups.len(), 1);
+    assert_eq!(map.groups[0].speeds, [("380".to_owned(), 24)].into());
+}
+
+/// As three Afflicted in Xaquang Skyway, that nobody saw taking a step in 10 minutes. A recording only has those that move.
+#[test]
+fn how_long_a_foe_was_watched_in_peace_is_known_also_if_it_stands() {
+    let home = Home::new("stands");
+    let lines = ARRIVED.to_owned()
+        + &foe(10_000, 7, 5, r#""x":2000,"y":0"#)
+        + &walks(1, 20, &[(100, 0, ""), (200, 0, "")])
+        + &walks(1, 45, &[(300, 0, "")])
+        // The fight begins
+        + &walks(7, 50, &[(2_000, 0, r#","f":true"#)])
+        + &walks(1, 90, &[(400, 0, "")]);
+    home.add(1, &lines);
+    let group = &home.map().groups[0];
+    assert_eq!((group.watched, group.speeds.len()), (40, 0));
+}
+
+#[test]
+fn a_foe_that_runs_from_its_patrol_to_a_fight_leaves_its_way() {
+    let home = Home::new("called");
+    let lines = ARRIVED.to_owned()
+        + &foe(10_000, 7, 5, r#""x":9000,"y":0,"v":130"#)
+        + &walks(
+            7,
+            11,
+            &[(8_870, 130, ""), (8_740, 130, ""), (8_500, 130, "")],
+        )
+        + &walks(
+            7,
+            14,
+            &[
+                (8_120, 380, ""),
+                (7_740, 380, ""),
+                (7_360, 380, r#","f":true"#),
+            ],
+        );
+    home.add(1, &lines);
+    let group = &home.map().groups[0];
+    assert_eq!(group.way, [(9_000, 0), (8_740, 0), (8_500, 0)]);
+    assert_eq!(group.speeds, [("130".to_owned(), 4)].into());
+}
+
 #[test]
 fn the_same_kind_has_its_own_numbers_on_each_map_and_for_each_level_and_mode() {
     let home = Home::new("levels");
@@ -873,6 +954,37 @@ fn reading_all_again_forgets_nothing_that_cannot_be_read_again() {
     let error = world::add_again(&home.0, true).unwrap_err();
     assert!(error.contains("1 visits of Wajjun Bazaar"), "{error}");
     assert_eq!(home.map().visits.len(), 2);
+}
+
+/// The groups of Jaya Bluffs roam, so a second visit seemed to add 13 groups, although the first one had killed all.
+#[test]
+fn a_visit_can_count_for_its_numbers_only() {
+    let home = Home::new("numbers-only");
+    let visit = |foe_at: &str, npc_at: &str| {
+        let npc = foe(0, 8, 200, npc_at).replace(r#""foe""#, r#""npc""#);
+        ARRIVED.to_owned() + &npc + &foe(0, 7, 5, foe_at)
+    };
+    home.add(1, &visit(r#""x":1000,"y":0"#, r#""x":100,"y":0"#));
+    home.add(2, &visit(r#""x":9000,"y":0"#, r#""x":4000,"y":0"#));
+    let npcs = || world::npcs(&home.0, 239).unwrap().unwrap().npcs.len();
+    assert_eq!((home.map().groups.len(), npcs()), (2, 2));
+    home.change(
+        "INSERT INTO numbers_only SELECT recording, 'its groups roam' FROM visit ORDER BY id DESC LIMIT 1",
+    );
+    world::add_again(&home.0, true).unwrap();
+    let map = home.map();
+    assert_eq!((map.groups.len(), npcs(), map.visits.len()), (1, 1, 2));
+    assert_eq!(home.foes()[0].stats[0].seen, 2);
+}
+
+#[test]
+fn a_foe_that_only_ran_is_there_once_after_reading_all_again() {
+    let home = Home::new("runs-anew");
+    let runs = foe(30_000, 7, 5, r#""x":4800,"y":0,"v":380"#);
+    home.add(1, &(ARRIVED.to_owned() + &runs));
+    assert_eq!(home.map().running.len(), 1);
+    world::add_again(&home.0, true).unwrap();
+    assert_eq!(home.map().running.len(), 1);
 }
 
 #[test]
@@ -1260,6 +1372,22 @@ fn a_foe_gets_its_name_when_that_becomes_known() {
     );
 }
 
+/// The wiki has five foes with the name Kappa, so somebody has written down which one it is.
+#[test]
+fn which_foe_of_the_wiki_it_is_stays_after_reading_all_again() {
+    let home = Home::new("same-names");
+    let name = r#"{"t":2000,"is":"name","agent":7,"name":"Kappa"}"#;
+    let seen = foe(0, 7, 4000, r#""x":1000,"y":0"#);
+    home.add(1, &(ARRIVED.to_owned() + &seen + name + "\n"));
+    home.change(
+        "INSERT INTO foe (id, name, profession, source) VALUES (1, 'Kappa', 'elementalist', 'a'), (2, 'Kappa', 'elementalist', 'b')",
+    );
+    home.change("UPDATE seen_foe SET foe = 2");
+    world::add_again(&home.0, true).unwrap();
+    let kappa = &home.foes()[0];
+    assert_eq!((kappa.name.as_deref(), kappa.foe), (Some("Kappa"), Some(2)));
+}
+
 #[test]
 fn a_name_from_the_game_replaces_a_guess_also_for_older_recordings() {
     let home = Home::new("guess");
@@ -1381,6 +1509,8 @@ fn a_closed_door_is_stored_once_also_in_a_town() {
     // Open again later, it is still a door
     assert_eq!(home.add(2, &(town + &doors("[63]"))).new_doors, 0);
     assert!(home.sql(doors_now).ends_with("\n239\t37\n239\t63"));
+    assert_eq!(world::doors(&home.0, 239).unwrap(), [37, 63]);
+    assert!(world::doors(&home.0, 238).unwrap().is_empty());
 }
 
 fn animal(agent: u32, side: &str, x: i32, name: Option<&str>) -> String {
@@ -1732,7 +1862,7 @@ fn heights_are_kept_when_an_older_file_has_none() {
     write(400, "");
     home.add(1, ARRIVED);
     let db = rusqlite::Connection::open(home.0.join("world/world.db")).unwrap();
-    db.execute_batch("DROP TABLE partly_seen; DROP VIEW foe_item; DROP TABLE seen_holding_item; DROP TABLE seen_holding; DROP TABLE seen_item_upgrade; DROP TABLE seen_item; DROP VIEW foe_equipment; DROP TABLE weapon_code; DROP TABLE weapon_drop; DROP TABLE weapon_drop_rarity; DROP TABLE npc_prey; DROP TABLE foe_reach; DROP TABLE foe_weapon; DROP VIEW npc_quest; DROP VIEW wiki_quest_class; DROP VIEW npc_is; DROP VIEW wiki_npc_is; DROP TABLE npc_kind_word; DROP TABLE npc_kind; DROP TABLE npc_way; ALTER TABLE npc DROP COLUMN patrol_speed; DROP TABLE wiki_main_quest; DROP TABLE wiki_quest_reward; DROP TABLE wiki_quest_step; DROP TABLE wiki_quest_next; DROP TABLE wiki_quest_requirement; DROP TABLE wiki_quest; DROP TABLE wiki_npc_skill; DROP TABLE wiki_npc_rank; DROP TABLE ally_must_live; ALTER TABLE npc DROP COLUMN goes_along; DROP TABLE running_foe; DROP TABLE seen_armor; DROP TABLE foe_armor_level; DROP VIEW ground_effect_missing; DROP TABLE ground_effect_area; DROP TABLE ground_effect_place; DROP TABLE ground_effect_does; DROP TABLE ground_effect; DROP TABLE shrine; DROP TABLE foe_rival; DROP TABLE foe_habit; DROP VIEW npc_of_wiki; DROP VIEW location_key; DROP TABLE wiki_npc_quest; DROP TABLE wiki_npc_ware_cost; DROP TABLE wiki_npc_ware; DROP TABLE wiki_npc_location; DROP TABLE wiki_npc_service; DROP TABLE wiki_npc; DROP TABLE seen_build_skill; DROP TABLE seen_build_rank; DROP TABLE seen_build_value; DROP TABLE seen_build; DROP TABLE seen_party_speed; DROP TABLE seen_party_effect; DROP TABLE seen_spirit; DROP TABLE party_visit; DROP TABLE foe_rank; DROP TABLE consumable_effect; DROP TABLE consumable; DELETE FROM measure WHERE name IN ('energy', 'from_player'); DELETE FROM rule WHERE name IN ('move_speed', 'fastest_move_percent'); DROP TABLE foe_guess; ALTER TABLE seen_foe DROP COLUMN is_guess; DROP VIEW late_foe; ALTER TABLE spawn DROP COLUMN wave; ALTER TABLE spawn DROP COLUMN player_x; ALTER TABLE spawn DROP COLUMN player_y; DROP VIEW animal_on_map; DROP TABLE seen_animal; DROP TABLE animal_visit; DROP TABLE area_animal; DROP TABLE animal; DROP TABLE ground_height; DROP TABLE door; DROP VIEW ware_exactly; DROP TABLE dye; ALTER TABLE upgrade DROP COLUMN digits; DROP TABLE boss_spawn_when; DROP TABLE boss_spawn_point; DROP TABLE boss_spawn; DROP TABLE boss; CREATE TABLE boss_place (id INTEGER); PRAGMA user_version = 2")
+    db.execute_batch("DROP TABLE numbers_only; DROP TABLE spawn_speed; ALTER TABLE spawn_group DROP COLUMN watched; DROP TABLE partly_seen; DROP VIEW foe_item; DROP TABLE seen_holding_item; DROP TABLE seen_holding; DROP TABLE seen_item_upgrade; DROP TABLE seen_item; DROP VIEW foe_equipment; DROP TABLE weapon_code; DROP TABLE weapon_drop; DROP TABLE weapon_drop_rarity; DROP TABLE npc_prey; DROP TABLE foe_reach; DROP TABLE foe_weapon; DROP VIEW npc_quest; DROP VIEW wiki_quest_class; DROP VIEW npc_is; DROP VIEW wiki_npc_is; DROP TABLE npc_kind_word; DROP TABLE npc_kind; DROP TABLE npc_way; ALTER TABLE npc DROP COLUMN patrol_speed; DROP TABLE wiki_main_quest; DROP TABLE wiki_quest_reward; DROP TABLE wiki_quest_step; DROP TABLE wiki_quest_next; DROP TABLE wiki_quest_requirement; DROP TABLE wiki_quest; DROP TABLE wiki_npc_skill; DROP TABLE wiki_npc_rank; DROP TABLE ally_must_live; ALTER TABLE npc DROP COLUMN goes_along; DROP TABLE running_foe; DROP TABLE seen_armor; DROP TABLE foe_armor_level; DROP VIEW ground_effect_missing; DROP TABLE ground_effect_area; DROP TABLE ground_effect_place; DROP TABLE ground_effect_does; DROP TABLE ground_effect; DROP TABLE shrine; DROP TABLE foe_rival; DROP TABLE foe_habit; DROP VIEW npc_of_wiki; DROP VIEW location_key; DROP TABLE wiki_npc_quest; DROP TABLE wiki_npc_ware_cost; DROP TABLE wiki_npc_ware; DROP TABLE wiki_npc_location; DROP TABLE wiki_npc_service; DROP TABLE wiki_npc; DROP TABLE seen_build_skill; DROP TABLE seen_build_rank; DROP TABLE seen_build_value; DROP TABLE seen_build; DROP TABLE seen_party_speed; DROP TABLE seen_party_effect; DROP TABLE seen_spirit; DROP TABLE party_visit; DROP TABLE foe_rank; DROP TABLE consumable_effect; DROP TABLE consumable; DELETE FROM measure WHERE name IN ('energy', 'from_player'); DELETE FROM rule WHERE name IN ('move_speed', 'fastest_move_percent'); DROP TABLE foe_guess; ALTER TABLE seen_foe DROP COLUMN is_guess; DROP VIEW late_foe; ALTER TABLE spawn DROP COLUMN wave; ALTER TABLE spawn DROP COLUMN player_x; ALTER TABLE spawn DROP COLUMN player_y; DROP VIEW animal_on_map; DROP TABLE seen_animal; DROP TABLE animal_visit; DROP TABLE area_animal; DROP TABLE animal; DROP TABLE ground_height; DROP TABLE door; DROP VIEW ware_exactly; DROP TABLE dye; ALTER TABLE upgrade DROP COLUMN digits; DROP TABLE boss_spawn_when; DROP TABLE boss_spawn_point; DROP TABLE boss_spawn; DROP TABLE boss; CREATE TABLE boss_place (id INTEGER); PRAGMA user_version = 2")
         .unwrap();
     drop(db);
 
