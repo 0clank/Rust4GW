@@ -46,10 +46,12 @@ fn look(world: &mut World, lines: Lines, mut known: BTreeSet<AgentId>) {
                 let comma = if all.is_empty() { "" } else { "," };
                 let _ = write!(
                     all,
-                    r#"{comma}{{"a":{},"x":{:.0},"y":{:.0},"h":{health:.0},"en":{:.2},"m":{},"f":{is_awake}}}"#,
+                    r#"{comma}{{"a":{},"x":{:.0},"y":{:.0},"p":{},"v":{:.0},"h":{health:.0},"en":{:.2},"m":{},"f":{is_awake}}}"#,
                     agent.id.0,
                     at.x,
                     at.y,
+                    agent.plane,
+                    agent.speed(),
                     agent.energy,
                     agent.is_moving()
                 );
@@ -94,6 +96,24 @@ pub fn write(path: &Path, lines: &Lines, log: &[Entry]) -> Answer<()> {
                 r#""is":"attack","by":{},"target":{}"#,
                 by.0,
                 target.map_or(0, |it| it.0)
+            ),
+            Happened::Shot {
+                by,
+                target,
+                to,
+                flies,
+                is_attack,
+            } => format!(
+                r#""is":"shot","by":{},"target":{},"x":{:.0},"y":{:.0},"ms":{},"attack":{is_attack}"#,
+                by.0,
+                target.0,
+                to.x,
+                to.y,
+                flies.as_millis()
+            ),
+            Happened::ShotLost { by, target, why } => format!(
+                r#""is":"shot_ends","by":{},"target":{},"how":"{why:?}""#,
+                by.0, target.0
             ),
             Happened::Died(id) => format!(r#""is":"died","agent":{}"#, id.0),
             _ => return None,

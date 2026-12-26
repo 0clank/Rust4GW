@@ -26,16 +26,15 @@ const CRITICALS_OF_FIGHTERS: f32 = 0.045;
 /// So many hits have to be recorded to tell that.
 const ENOUGH_HITS: u32 = 20;
 
-/// Way per second of what creatures without a weapon shoot who are fighters, and of the others.
-const SHOTS_OF_CREATURES: f32 = 1_200.0;
-const SHOTS_OF_WEAK_CREATURES: f32 = 1_600.0;
-/// Creatures shoot as far without a weapon as others with a longbow, and further from above. The wiki only has ranges of weapons. Of
-/// 4,230 recorded attacks 21% came from further than wands and recurve bows reach, 98% of them at most from 1,490 if height is left
-/// out, and none of 8,600 with a wand did.
-const REACH_OF_OWN_WEAPON: f32 = range::exact::LONGBOW;
+/// Way per second of what necromancers without a weapon shoot, in all 386 recorded shots of nine kinds. All 3,000 of other creatures
+/// were as fast as those of wands.
+const SHOTS_OF_OWN_WEAPON_OF_NECROMANCERS: f32 = 1_200.0;
 /// How far necromancers of that kind attack from, as Mantid Drones and Red Yetis. Of 285 recorded attacks of seven kinds on three maps
 /// 97% came from at most 717 to 838 away.
 const REACH_OF_OWN_WEAPON_OF_NECROMANCERS: f32 = 740.0;
+/// How far all other creatures shoot without a weapon. Of 1,608 recorded attacks on even land 19% came from farther away than the 1,248
+/// that no wand or staff ever reached, and the farthest from 1,498.
+const REACH_OF_OWN_WEAPON: f32 = range::exact::LONGBOW;
 /// Armor of a shield for somebody without the rank that it needs: https://wiki.guildwars.com/wiki/Requirement
 const WITHOUT_THE_RANK: u8 = 8;
 /// The attribute of claws, teeth and so on, which has no name in the game.
@@ -66,6 +65,8 @@ pub struct Weapon {
     pub has_rank: bool,
     /// Way per second of what it shoots.
     shot_speed: Option<f32>,
+    /// Its shots fly farther from above, and less far from below.
+    goes_by_height: bool,
     pierces: u32,
     more_targets: usize,
     /// The chance of a double strike for each rank, and once more.
@@ -88,10 +89,22 @@ impl Weapon {
             is_held: true,
             has_rank: true,
             shot_speed: shot_speed(name),
+            // https://wiki.guildwars.com/wiki/Z-axis
+            goes_by_height: !matches!(name, "wand" | "staff"),
             pierces: numbers.armor_penetration,
             more_targets: numbers.more_targets as usize,
             strikes_twice: numbers.double_strike,
         })
+    }
+
+    /// If it is known from how far somebody attacks with it. What creatures shoot from no farther than necromancers is as slow: so
+    /// it was with 109 shots of one kind of Kappa and of Mantid Parasites.
+    pub fn reaching(mut self, reach: f32) -> Self {
+        self.reach = reach;
+        if !self.is_held && reach <= REACH_OF_OWN_WEAPON_OF_NECROMANCERS {
+            self.shot_speed = Some(SHOTS_OF_OWN_WEAPON_OF_NECROMANCERS);
+        }
+        self
     }
 
     pub fn in_hard_mode(mut self) -> Self {
@@ -135,6 +148,10 @@ impl Weapon {
         let fighter = match self.shot_speed {
             Some(speed) => fighter.shot_speed(speed),
             None => fighter,
+        };
+        let fighter = match self.goes_by_height {
+            true => fighter.shoots_farther_from_above(),
+            false => fighter,
         };
         // https://wiki.guildwars.com/wiki/Critical_hit
         let fighter = match self.name {
@@ -244,18 +261,16 @@ pub fn flight(skill: &Skill) -> Flight {
     found.unwrap_or_default()
 }
 
-/// Bows have no name in the game, but take different times. Two and two take the same. Creatures without a weapon reach as far as a
-/// longbow, and 41% of 368 recorded ones shot from further than a recurve bow does at least once, if height is left out. Of 174 foes
-/// with a bow of 2.4 s 33% did, so four of five had a longbow, or two of three by their attacks. By the same way of counting a third
-/// of 111 with one of 2 s had a flatbow.
+/// Bows have no name in the game, but take different times. Two and two take the same, and only their arrows tell them apart: of 120
+/// recorded foes with one of 2 s, 17 shot the slow ones of flatbows, and of 46 with one of 2.4 s, 34 those of longbows.
 fn bow(time: Option<f32>, number: usize) -> &'static str {
     let is_rare = |percent| number % 100 < percent;
     match time {
-        Some(time) if time < 2.2 && is_rare(30) => "flatbow",
+        Some(time) if time < 2.2 && is_rare(14) => "flatbow",
         Some(time) if time < 2.2 => "shortbow",
         Some(time) if time > 2.6 => "hornbow",
-        _ if is_rare(70) => "longbow",
-        _ => "recurve bow",
+        _ if is_rare(26) => "recurve bow",
+        _ => "longbow",
     }
 }
 
@@ -421,23 +436,19 @@ pub fn of_foe(
     }
     if !is_armed {
         weapon.is_held = false;
-        let shoots = weapon.reach > range::exact::ADJACENT;
-        let is_seen = own.is_some_and(|it| !it.weapon.is_empty());
-        if shoots && is_seen {
+        if weapon.reach > range::NEARBY {
             weapon.reach = REACH_OF_OWN_WEAPON;
-            weapon.shot_speed = Some(SHOTS_OF_WEAK_CREATURES);
+            weapon.goes_by_height = true;
         }
         let is_fighter = is_fighter(stats);
         weapon.has_rank = is_fighter.unwrap_or(true);
         let attribute = weapon.attribute.take();
         weapon.attribute = attribute.or_else(|| Some(OWN_WEAPON.to_owned()));
         if is_fighter.is_some() {
-            // So it was with nearly all of 470 recorded shots of such fighters, and the others were as fast as those of wands
-            if weapon.has_rank {
-                weapon.shot_speed = Some(SHOTS_OF_CREATURES);
-            }
+            weapon.shot_speed = shot_speed("wand");
             if weapon.has_rank && profession == Some(Profession::Necromancer) {
                 weapon.reach = REACH_OF_OWN_WEAPON_OF_NECROMANCERS;
+                weapon.shot_speed = Some(SHOTS_OF_OWN_WEAPON_OF_NECROMANCERS);
             }
         }
     }
@@ -571,7 +582,7 @@ mod tests {
         bows.for_each(|bow| *count.entry(bow).or_insert(0) += 1);
         assert_eq!(
             count,
-            [("flatbow", 150), ("shortbow", 350), ("hornbow", 1_500)].into()
+            [("flatbow", 70), ("shortbow", 430), ("hornbow", 1_500)].into()
         );
     }
 
@@ -603,18 +614,21 @@ mod tests {
         let mut unknown = seen("0", "1.75", (33, 8));
         unknown.weapon.clear();
         assert_eq!(foe(&unknown, Profession::Necromancer).reach, 740.0);
-        let bow = range::exact::LONGBOW;
-        assert_eq!(reach((60, 1), Profession::Necromancer), bow);
-        assert_eq!(reach((21, 14), Profession::Elementalist), bow);
+        assert_ne!(reach((60, 1), Profession::Necromancer), 740.0);
+        assert_ne!(reach((21, 14), Profession::Elementalist), 740.0);
     }
 
-    /// Scuttle Fish have no weapon, and Crimson Skulls a wand or a staff. A warrior without a weapon still has to come close.
+    /// Kappas and Leviathan Mouths attacked from up to 1,496 and 1,474 away, and nobody with a wand or a staff from more than 1,248.
     #[test]
-    fn creatures_without_a_weapon_shoot_as_far_as_a_longbow() {
-        let reach = |code, profession| foe(&seen(code, "1.75", (60, 1)), profession).reach;
-        assert_eq!(reach("512", Profession::Monk), 1_498.0);
-        assert_eq!(reach("14", Profession::Monk), 1_248.0);
-        assert_eq!(reach("512", Profession::Warrior), 144.0);
+    fn creatures_without_a_weapon_shoot_farther_than_wands() {
+        let of = |code, profession| foe(&seen(code, "1.75", (406, 43)), profession);
+        let kappa = of("512", Profession::Elementalist);
+        assert_eq!((kappa.reach, kappa.goes_by_height), (1_498.0, true));
+        let mouth = of("512", Profession::Ranger);
+        assert_eq!((mouth.reach, mouth.goes_by_height), (1_498.0, true));
+        let staff = of("10", Profession::Elementalist);
+        assert_eq!((staff.reach, staff.goes_by_height), (1_248.0, false));
+        assert_eq!(of("512", Profession::Warrior).reach, range::exact::TOUCH);
     }
 
     /// https://wiki.guildwars.com/wiki/Holy_damage
@@ -756,6 +770,21 @@ mod tests {
         assert!(kappa.has_rank);
         let monitor = foe(&seen("512", "1.75", (278, 1)), Profession::Monk);
         assert!(!monitor.has_rank);
+    }
+
+    /// Recorded: 386 shots of Mantid Drones, Red Yetis and other necromancers without a weapon, and 989 of elementalists.
+    #[test]
+    fn who_has_no_weapon_and_comes_closer_shoots_slower_than_wands() {
+        /// The usual speed of the simulated game, 1,600.
+        const OF_WANDS: Option<f32> = None;
+        let speed = |code, profession| foe(&seen(code, "1.75", (406, 43)), profession).shot_speed;
+        assert_eq!(speed("512", Profession::Necromancer), Some(1_200.0));
+        assert_eq!(speed("512", Profession::Elementalist), OF_WANDS);
+        assert_eq!(speed("10", Profession::Necromancer), OF_WANDS);
+        let kappa = foe(&seen("512", "1.75", (406, 43)), Profession::Elementalist);
+        assert_eq!(kappa.reaching(740.0).shot_speed, Some(1_200.0));
+        let staff = foe(&seen("10", "1.75", (406, 43)), Profession::Elementalist);
+        assert_eq!(staff.reaching(740.0).shot_speed, OF_WANDS);
     }
 
     /// A shield that needs 9 Tactics, and a spear that needs 8 Spear Mastery. The end of the first mod has the attribute.

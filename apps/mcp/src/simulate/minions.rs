@@ -241,7 +241,8 @@ pub fn minion(kind: Kind, level: u32, death_magic: u32) -> Minion {
         // As strong as the armor that the damage was measured against, so its level is not counted twice
         .strike_level(60)
         .weapon_rank(OWN_WEAPON, RANK)
-        .shot_speed(SHOTS_OF_FIENDS);
+        .shot_speed(SHOTS_OF_FIENDS)
+        .shoots_farther_from_above();
     let elements = DamageKind::ELEMENTS.into_iter();
     let fighter = elements.fold(fighter, |fighter, kind| {
         fighter.armor_against(kind, against_elements)
