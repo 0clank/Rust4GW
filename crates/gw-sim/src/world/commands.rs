@@ -6,7 +6,7 @@ use gw_core::{AgentId, Command, Difficulty, ExactDistrict, Instance};
 
 use super::act::works_on;
 use super::{CINEMATIC_START, DEFEAT_TIME, Happened, TALK_RANGE, World};
-use crate::fight::Aim;
+use crate::fight::{Aim, SkillKind};
 use crate::scenario::Map;
 use crate::unit::{Doing, Role, Unit};
 
@@ -81,8 +81,17 @@ impl World {
                     return Err("the skill does not work on this target");
                 }
                 let is_own = index == 0 || skill.aim == Aim::Own && !skill.deeds.is_empty();
-                if is_own && skill.is_instant() {
-                    self.use_at_once(0, slot.index());
+                let is_near = || self.units[0].distance_to(&self.units[index]) <= skill.range;
+                // https://wiki.guildwars.com/wiki/Activation_time: flash enchantments "cannot be activated while activating other
+                // skills", and attacks of pets are "more like shouts"
+                let is_for_casts = matches!(
+                    skill.kind,
+                    SkillKind::Stance | SkillKind::Shout | SkillKind::PetAttack
+                );
+                let waits = self.units[0].cast.is_some() && !is_for_casts;
+                if skill.is_instant() && !waits && (is_own || is_near()) {
+                    let on = if is_own { self.units[0].id() } else { target };
+                    self.use_at_once(0, slot.index(), on);
                 } else {
                     self.units[0].doing = Doing::Use(slot.index(), target);
                 }

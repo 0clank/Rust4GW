@@ -1111,7 +1111,8 @@ impl World {
         for (index, wish) in wishes {
             match wish {
                 Doing::Use(slot, _) if self.units[index].skills[slot].skill.is_instant() => {
-                    self.use_at_once(index, slot);
+                    let own = self.units[index].id();
+                    self.use_at_once(index, slot, own);
                 }
                 _ => {
                     self.does(index, wish);
@@ -2229,11 +2230,11 @@ impl World {
     }
 
     /// Somebody uses a stance or a shout. What it is doing goes on, also another skill.
-    pub(super) fn use_at_once(&mut self, index: usize, slot: usize) {
+    pub(super) fn use_at_once(&mut self, index: usize, slot: usize, target: AgentId) {
         let unit = &self.units[index];
-        let (id, doing, cast, free_at) = (unit.id(), unit.doing, unit.cast, unit.free_at);
+        let (doing, cast, free_at) = (unit.doing, unit.cast, unit.free_at);
         let (skill, state) = (unit.agent.skill, unit.agent.model_state);
-        self.begin_cast(index, slot, id);
+        self.begin_cast(index, slot, target);
         let unit = &mut self.units[index];
         (unit.doing, unit.cast, unit.free_at) = (doing, cast, free_at);
         (unit.agent.skill, unit.agent.model_state) = (skill, state);
@@ -2265,7 +2266,8 @@ impl World {
         let Some(Doing::Use(slot, _)) = wish else {
             return false;
         };
-        self.use_at_once(index, slot);
+        let own = self.units[index].id();
+        self.use_at_once(index, slot, own);
         true
     }
 

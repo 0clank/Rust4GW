@@ -2440,6 +2440,59 @@ fn an_attack_goes_on_during_a_shout() {
     assert_eq!(first_hit(true), first_hit(false));
 }
 
+/// The same page. Here one at a foe in range, and one at a foe that is too far away, for which the player has to walk.
+#[test]
+fn the_player_can_shout_at_a_foe_in_range_while_casting() {
+    let used = |x: f32| {
+        let spell = skill(1, SkillKind::Spell, Aim::Own, []).activation(ms(2_000));
+        let hurts = Deed::new(Does::Damage(30, None), To::Target);
+        let shout = skill(2, SkillKind::Shout, Aim::Foe, [hurts]).range(1_000.0);
+        let shout = shout.activation(ms(0)).aftercast(ms(0)).recharge(LONG);
+        let player = Character::new().health(500).energy(100);
+        let sim = start_with(idle(x), player.skill(spell).skill(shout));
+        use_skill(&sim, 1);
+        wait(&sim, 500);
+        use_skill(&sim, 2);
+        wait(&sim, 500);
+        let shouted = hurt(&sim, Who::Foe);
+        wait(&sim, 2_000);
+        let log = sim.log().into_iter();
+        let used = log.filter_map(|entry| match entry.what {
+            Happened::SkillUsed { skill, .. } => Some(skill.0),
+            _ => None,
+        });
+        (shouted, used.collect::<Vec<_>>())
+    };
+    assert_eq!(used(900.0), (vec![30.0], vec![2, 1]));
+    assert_eq!(used(3_000.0).0, Vec::<f32>::new());
+}
+
+/// https://wiki.guildwars.com/wiki/Activation_time: flash enchantments "cannot be activated while activating other skills"
+#[test]
+fn a_flash_enchantment_waits_for_the_end_of_another_skill_but_a_stance_does_not() {
+    for (kind, wanted) in [
+        (SkillKind::Enchantment, [1, 2]),
+        (SkillKind::Stance, [2, 1]),
+    ] {
+        let spell = skill(1, SkillKind::Spell, Aim::Own, []).activation(ms(2_000));
+        let instant = skill(2, kind, Aim::Own, [Deed::new(Does::Heal(1), To::Own)]);
+        let instant = instant.activation(ms(0)).aftercast(ms(0));
+        let player = Character::new().health(500).energy(100);
+        let player = player.skill(spell).skill(instant);
+        let sim = start_with(idle(900.0), player);
+        use_skill(&sim, 1);
+        wait(&sim, 500);
+        use_skill(&sim, 2);
+        wait(&sim, 5_000);
+        let log = sim.log().into_iter();
+        let used = log.filter_map(|entry| match entry.what {
+            Happened::SkillUsed { skill, .. } => Some(skill.0),
+            _ => None,
+        });
+        assert_eq!(used.collect::<Vec<_>>(), wanted, "{kind:?}");
+    }
+}
+
 /// https://wiki.guildwars.com/wiki/Locust's_Fury: 50% more, so 50% become 100%, and nothing without daggers.
 #[test]
 fn a_skill_adds_to_the_chance_of_daggers_to_strike_twice() {
