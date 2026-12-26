@@ -282,6 +282,33 @@ fn a_foe_who_casts_from_afar_goes_on_with_the_target_of_its_last_skill() {
     assert!(part > 0.2, "{part}");
 }
 
+/// In 1,407 recorded fights that a foe began with a skill, its first attack went by who was near after the skill, and not before it.
+#[test]
+fn a_foe_who_begins_with_a_skill_chooses_whom_to_attack_after_it() {
+    let mut on_spirit = 0;
+    for seed in 0..24 {
+        // The spirit comes while the foe uses its skill
+        let spirit = Deed::new(Does::Summon(Spirit::new(10, LONG)), To::Own);
+        let ritual = skill(1, SkillKind::Ritual, Aim::Own, [spirit]).activation(ms(1_000));
+        let slow = hurts(5).activation(ms(3_000)).recharge(LONG);
+        let sim = start([foe([slow])], player([ritual]).health(480), seed);
+        let (player, foe) = sim.world(|world| (world.player().unwrap().id, world.foes()[0].id));
+        let has_begun = |sim: &Sim| sim.world(|world| world.foes()[0].skill.is_some());
+        while !has_begun(&sim) {
+            wait(&sim, 100);
+        }
+        use_skill(&sim, 1);
+        wait(&sim, 10_000);
+        let first = sim.log().into_iter().find_map(|it| match it.what {
+            Happened::Attacks { by, target } if by == foe => target,
+            _ => None,
+        });
+        on_spirit += usize::from(first.unwrap() != player);
+    }
+    // Of the skill's target it thinks more, so not always
+    assert!((3..=21).contains(&on_spirit), "{on_spirit}");
+}
+
 /// Of recorded skills of foes from afar 44% of 4,143 were on minions if they hurt only their target, and 37% of 985 if they hurt others
 /// near it too, although more stood around minions.
 #[test]
