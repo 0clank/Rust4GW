@@ -27,5 +27,5 @@ cargo run -p mcp --release -- simulate "Bukdek Byway"
 Run it again after each change. Only what is different is built again. Change nothing in that folder, because it is overwritten. The
 window cannot be built there, only `mcp`.
 
-If it says that changes do not fit, somebody has changed the same lines of the bot after 0.2.0. Then `bot` in the
-script has to leave that file out.
+If it says that changes do not fit, somebody has changed the same lines of the bot after 0.2.0. If that commit only made the bot
+faster, add it to `faster` in the script. Otherwise `bot` in the script has to leave that file out.
