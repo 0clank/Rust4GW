@@ -167,6 +167,9 @@ pub(super) enum Lands {
 const SECOND_DAGGER: Duration = ms(330);
 // https://wiki.guildwars.com/wiki/Patient_Spirit
 const PATIENT_SPIRIT: gw_core::SkillId = gw_core::SkillId(2061);
+const GRAPPLE: gw_core::SkillId = gw_core::SkillId(2011);
+/// By how much Stonefist Insignias make a knock down longer, and up to what: https://wiki.guildwars.com/wiki/Stonefist_Insignia
+const LONGER_KNOCK_DOWNS: (Duration, Duration) = (ms(1_000), ms(3_000));
 
 /// How health is taken.
 #[derive(Clone, Copy, PartialEq)]
@@ -1519,6 +1522,19 @@ impl World {
             self.units[index].forget_resurrection();
         }
         self.react(index, index, When::Sacrifices);
+    }
+
+    /// How long a knock down of this time is with the insignias of whoever did it.
+    fn lies_for(&self, by: By, target: usize, time: Duration) -> Duration {
+        let own = &self.units[by.index];
+        let is_longer = own.fighter.as_ref().is_some_and(|it| it.longer_knock_downs);
+        // Of what a skill does to its own user only this one: https://wiki.guildwars.com/wiki/Stonefist_Insignia
+        let counts = self.units[target].is_against(own) || by.cause.0 == GRAPPLE;
+        let (more, most) = LONGER_KNOCK_DOWNS;
+        match is_longer && counts {
+            true => time.max((time + more).min(most)),
+            false => time,
+        }
     }
 
     /// Lies on the ground, and whatever it did is stopped. Somebody who lies there already does not fall again.
@@ -3166,9 +3182,10 @@ impl World {
             }
             Does::KnockDown(time) | Does::Topple(time) => {
                 let was_down = self.units[target].down_until > self.now;
+                let time = self.lies_for(by, target, *time);
                 match does {
-                    Does::Topple(_) if !was_down => self.topple(target, own, *time),
-                    _ => self.knock_down(target, own, *time),
+                    Does::Topple(_) if !was_down => self.topple(target, own, time),
+                    _ => self.knock_down(target, own, time),
                 }
                 let is_down = self.units[target].down_until > self.now;
                 done.knocked_down += u32::from(is_down && !was_down);

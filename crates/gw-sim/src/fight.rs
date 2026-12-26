@@ -61,6 +61,7 @@ pub struct Fighter {
     pub(crate) more_energy: Vec<(While, u32)>,
     pub(crate) shorter_conditions: Vec<Condition>,
     pub(crate) shorter_hexes: u32,
+    pub(crate) longer_knock_downs: bool,
     pub(crate) upgrades: WeaponUpgrades,
     pub(crate) pet: Option<Box<Minion>>,
     pub(crate) always: Vec<(gw_core::SkillId, Stay)>,
@@ -308,6 +309,7 @@ impl Fighter {
             stored_energy: 0,
             shorter_conditions: Vec::new(),
             shorter_hexes: 0,
+            longer_knock_downs: false,
             upgrades: WeaponUpgrades::default(),
             pet: None,
             always: Vec::new(),
@@ -647,6 +649,13 @@ impl Fighter {
     /// In percent.
     pub fn shorter_hexes(mut self, percent: u32) -> Self {
         self.shorter_hexes = percent.min(100);
+        self
+    }
+
+    /// Whoever it knocks down lies there for a second longer, but not for more than three because of that.
+    // https://wiki.guildwars.com/wiki/Stonefist_Insignia
+    pub fn longer_knock_downs(mut self) -> Self {
+        self.longer_knock_downs = true;
         self
     }
 
