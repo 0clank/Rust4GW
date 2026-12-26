@@ -336,7 +336,7 @@ mod tests {
 
         let agent = sim.world(|world| world.items_on_ground())[0].agent.unwrap();
         session.send(Command::PickUp(agent)).unwrap();
-        session.sleep(ms(500)).unwrap();
+        session.sleep(ms(1_000)).unwrap();
         assert_eq!(has_bundle(&session), Ok(true));
         sim.world(|world| world.lose_next(1));
         drop_bundle(&session).unwrap();

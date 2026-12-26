@@ -52,16 +52,16 @@ const MOST_SLOWER_ATTACK: f32 = 1.5;
 /// A single skill can go beyond each of these, but several together cannot.
 // https://wiki.guildwars.com/wiki/Effect_stacking, Speed_boost, Activation_time and Recharge_time
 const MOST_FASTER_MOVE: f32 = 1.34;
-const LEAST_MOVE: f32 = 0.1;
+const MOST_SLOWER_MOVE: f32 = 0.5;
 const MOST_FASTER_CAST: f32 = 0.75;
 const MOST_SLOWER_CAST: f32 = 2.5;
 const MOST_FASTER_RECHARGE: f32 = 0.5;
 /// A foe this close sets off a trap: "slightly smaller than nearby", without a number. https://wiki.guildwars.com/wiki/Trap
 const SETS_OFF_TRAP: f32 = 240.0;
 const TRAP_LASTS: Duration = Duration::from_secs(90);
-/// Whoever steps to somebody at once stands this far from it. Made up, as https://wiki.guildwars.com/wiki/Shadow_step has no
-/// number.
-const BESIDE: f32 = 40.0;
+/// Whoever steps to somebody at once stands this far from it. https://wiki.guildwars.com/wiki/Shadow_step has no number. After 31 of
+/// 39 recorded steps of foes, with Death's Charge, Ride the Lightning and Dark Prison, it was 91 to 105.
+const BESIDE: f32 = 100.0;
 /// What happens can make something else happen, such as damage for damage, but not forever.
 const DEEPEST: u32 = 4;
 /// Without fighting for so long, all adrenaline is gone. https://wiki.guildwars.com/wiki/Adrenaline
@@ -681,16 +681,13 @@ impl World {
         }
     }
 
-    /// Whether something blocks the view between two who are not side by side.
-    pub(super) fn is_hidden(&self, from: usize, to: usize) -> bool {
+    /// Which part of the way a shot between two flies who are not side by side, until something stops it.
+    pub(super) fn stops_shot(&self, from: usize, to: usize) -> Option<f32> {
         let (from, to) = (&self.units[from], &self.units[to]);
-        let ground = self.here().and_then(|map| map.ground.as_ref());
-        // The heights of stairs, bridges and platforms are not known, only that of the land below them. Of 658 recorded attacks from or
-        // to such a place that would have been hidden 50% hit, of the others 60%, and only 14% where a hill is really in the way
-        let on_land = from.agent.plane == 0 && to.agent.plane == 0;
-        on_land
-            && from.distance_to(to) > range::NEARBY
-            && ground.is_some_and(|it| !it.is_clear(from.agent.position, to.agent.position))
+        let ground = self.here()?.ground.as_ref()?;
+        let place = |unit: &Unit| (unit.agent.position, unit.agent.plane);
+        let is_far = from.distance_to(to) > range::NEARBY;
+        is_far.then(|| ground.stops(place(from), place(to)))?
     }
 
     /// Whoever protects somebody takes a part of the damage of an attack. Returns what is left.
@@ -2037,9 +2034,8 @@ impl World {
                 .nearest_spirit(target)
                 .is_some_and(|it| self.units[it].distance_to(unit) <= range::exact::EARSHOT),
             Against::Within(range) => unit.distance_to(own) <= range,
-            Against::Faster => unit
-                .all_given()
-                .any(|it| matches!(it, Gives::FasterMove(_))),
+            // https://wiki.guildwars.com/wiki/Churning_Earth: that of foes in hard mode counts too
+            Against::Faster => unit.is_so(While::Moving) && unit.part_of_speed() > 1.0,
             Against::TwoConditions => {
                 let staying = unit.staying.iter();
                 staying.filter(|it| it.stay.condition.is_some()).count() >= 2
@@ -5065,41 +5061,54 @@ impl Unit {
 
     /// Way per second now.
     pub fn speed_now(&self) -> f32 {
+        let own = match &self.role {
+            Role::Foe { kind, awake: false } if !kind.round.runs => kind.patrol_speed,
+            Role::Summoned { patrol, .. } if patrol.is_walking => patrol.speed,
+            _ => self.speed,
+        };
+        own * self.part_of_speed()
+    }
+
+    /// What all that makes it faster and slower leaves of its own speed.
+    fn part_of_speed(&self) -> f32 {
         let only = self.all_given().find_map(|gives| match gives {
             Gives::MovesAt(percent) => Some(percent),
             _ => None,
         });
         if let Some(percent) = only {
-            return self.speed * percent as f32 / 100.0;
+            return percent as f32 / 100.0;
         }
-        // https://wiki.guildwars.com/wiki/Crippled
-        let crippled = if self.has(Condition::Crippled) {
-            0.5
-        } else {
-            1.0
-        };
-        let slower = self.times(|gives| match gives {
-            Gives::SlowerMove(percent) => Some(-(percent as i32)),
-            _ => None,
-        });
-        let speed = match &self.role {
-            Role::Foe { kind, awake: false } => kind.patrol_speed,
-            Role::Summoned { patrol, .. } if patrol.is_walking => patrol.speed,
-            _ => self.speed,
-        };
-        // https://wiki.guildwars.com/wiki/Speed_boost
-        let faster = self.times_up_to(MOST_FASTER_MOVE, |gives| match gives {
-            Gives::FasterMove(percent) => Some(percent as i32),
-            _ => None,
-        });
-        let faster = match self.all_given().any(|it| it == Gives::NoFasterMove) {
-            true => 1.0,
-            false => faster,
-        };
         if self.all_given().any(|it| it == Gives::Rooted) {
             return 0.0;
         }
-        speed * faster * (slower * crippled).max(LEAST_MOVE)
+        let mut slower = self.factors(|gives| match gives {
+            Gives::SlowerMove(percent) => Some(-(percent as i32)),
+            _ => None,
+        });
+        // https://wiki.guildwars.com/wiki/Crippled
+        if self.has(Condition::Crippled) {
+            slower.push(0.5);
+        }
+        // Recorded: Ice Spikes left 98 of 288 and Binding Chains 29, whatever made faster at the same time
+        let slowest = slower.iter().copied().fold(1.0, f32::min);
+        if slowest < MOST_SLOWER_MOVE {
+            return slowest;
+        }
+        let mut faster = self.factors(|gives| match gives {
+            Gives::FasterMove(percent) => Some(percent as i32),
+            _ => None,
+        });
+        let fastest = faster.iter().copied().fold(MOST_FASTER_MOVE, f32::max);
+        let itself = self.fighter.as_ref().map_or(0, |it| it.moves_faster);
+        faster.push((100 + itself) as f32 / 100.0);
+        // https://wiki.guildwars.com/wiki/Muddy_Terrain
+        if self.all_given().any(|it| it == Gives::NoFasterMove) {
+            faster.clear();
+        }
+        // The limits are for all of it together: https://wiki.guildwars.com/wiki/Effect_stacking. Recorded: "Fall Back!",
+        // "Incoming!" and Essence of Celerity made 306 of 288 while Crippled
+        let all: f32 = slower.iter().chain(&faster).product();
+        all.clamp(MOST_SLOWER_MOVE, fastest)
     }
 
     /// Overcast that this skill causes.

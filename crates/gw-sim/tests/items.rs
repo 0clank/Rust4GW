@@ -66,9 +66,31 @@ fn an_item_of_someone_else_stays_where_it_is() {
     let session = session(&sim);
     let agent = agent_of(&sim, SWORD);
     session.send(Command::PickUp(agent)).unwrap();
-    session.sleep(ms(500)).unwrap();
+    session.sleep(ms(1_000)).unwrap();
     assert_eq!(refused(&sim), ["the item belongs to someone else"]);
     assert!(session.item_on_ground(agent).unwrap().is_some());
+}
+
+/// Recorded: whoever has come to an item has it after about half a second, and stands there for a second in all.
+#[test]
+fn picking_something_up_takes_time() {
+    let field = field().item(at(0.0), Stuff::new(SWORD));
+    let sim = Scenario::new(field).start();
+    let session = session(&sim);
+    session
+        .send(Command::PickUp(agent_of(&sim, SWORD)))
+        .unwrap();
+    let place = || sim.world(|world| world.player().unwrap().position);
+    let start = place();
+    session.sleep(ms(400)).unwrap();
+    assert_eq!(sim.world(|world| world.carried(SWORD)), 0);
+    session.sleep(ms(200)).unwrap();
+    assert_eq!(sim.world(|world| world.carried(SWORD)), 1);
+    session.send(Command::Move(at(500.0))).unwrap();
+    session.sleep(ms(50)).unwrap();
+    assert_eq!(place(), start);
+    session.sleep(ms(400)).unwrap();
+    assert_ne!(place(), start);
 }
 
 #[test]

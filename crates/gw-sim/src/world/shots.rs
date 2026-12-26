@@ -6,8 +6,8 @@ use std::time::Duration;
 
 use gw_core::{AgentId, FightMessage, Position, Told, range};
 
-use super::World;
-use crate::fight::{Gives, SkillKind};
+use super::{Happened, Lost, World};
+use crate::fight::{Fighter, Gives, SkillKind};
 use crate::ms;
 use crate::scenario::{Flight, SimSkill};
 use crate::unit::Unit;
@@ -27,11 +27,13 @@ const DODGED_FROM: f32 = 110.0;
 // shots of wands and staves on targets of all heights fit 700 to 800, and 298 of bows fit that too
 const TWICE_FROM: f32 = 750.0;
 const MOST_FROM_ABOVE: f32 = 2.0;
-/// What bows and creatures without a weapon reach more for each unit that they are higher, and less for each unit that they are lower.
-// From 5,492 recorded shots of bone fiends: 712 at the same height, 849 from 242 above, 975 from 427 above and 632 from 238 below.
-// The shots of wands never went further than 1,270
-const FURTHER_FROM_ABOVE: f32 = 0.55;
-const LESS_FAR_FROM_BELOW: f32 = 0.33;
+/// What part of their usual reach all but wands and staves reach more for each unit that they are higher, and less for each that they
+/// are lower.
+// https://wiki.guildwars.com/wiki/Z-axis has no number. From how far recorded shots began at most: 25,000 of bone fiends from 740 on
+// even land, 873 from 262 above, 982 from 467 above and 686 from 167 below. 1,000 with bows and 4,300 of creatures without a weapon
+// from 1,498 on even land, 1,735 from 253 above, 1,956 from 488 above and 1,194 from 324 below. The 28,000 of wands and staves from
+// 1,250 at every height
+const FARTHER_FROM_ABOVE: f32 = 0.000_65;
 
 /// Something that flies.
 #[derive(Clone, Debug)]
@@ -40,6 +42,8 @@ pub(super) struct Shot {
     target: AgentId,
     at: Position,
     lands: Duration,
+    /// A hill or a wall is in its way.
+    is_stopped: bool,
     what: Load,
 }
 
@@ -57,34 +61,66 @@ pub(super) fn lands_after(time: Duration) -> Duration {
 }
 
 impl World {
-    /// It flies to where the target will be if that goes on as it does now.
+    /// It flies to where the target will be if that goes on as it does now, or to what is in the way. That only counts for where the
+    /// target is now: https://wiki.guildwars.com/wiki/Line_of_sight has shots that stray because the target moves out of sight, but of
+    /// 12 such recorded ones 8 hit.
     pub(super) fn shoot(&mut self, index: usize, target: usize, what: Load) {
-        if self.is_hidden(index, target) {
-            let (agent, target) = (self.units[index].id(), self.units[target].id());
-            let value = FightMessage::IN_THE_WAY;
-            if !matches!(what, Load::OfSpirit) {
-                let what = Told::DidTo {
-                    agent,
-                    target,
-                    value,
-                };
-                self.tells(FightMessage::ATTACK_FAILED, what);
-            }
-            return;
-        }
+        let stops = self.stops_shot(index, target);
         let (own, other) = (&self.units[index], &self.units[target]);
         let skill = match &what {
             Load::Skill(skill) => Some(skill.as_ref()),
             _ => None,
         };
         let time = own.distance_to(other) / own.shot_speed(skill);
-        let (at, (x, y)) = (other.agent.position, other.agent.velocity);
+        let (from, at, (x, y)) = (
+            own.agent.position,
+            other.agent.position,
+            other.agent.velocity,
+        );
+        let (time, to) = match stops {
+            Some(part) => {
+                let to = Position::new(
+                    from.x + (at.x - from.x) * part,
+                    from.y + (at.y - from.y) * part,
+                );
+                (time * part, to)
+            }
+            None => (time, Position::new(at.x + x * time, at.y + y * time)),
+        };
+        let flies = Duration::from_secs_f32(time);
+        let (by, target) = (own.id(), other.id());
+        self.happened(Happened::Shot {
+            by,
+            target,
+            to,
+            flies,
+            is_attack: !matches!(&what, Load::Skill(skill) if skill.kind != SkillKind::Attack),
+        });
         self.shots.push(Shot {
-            by: own.id(),
-            target: other.id(),
-            at: Position::new(at.x + x * time, at.y + y * time),
-            lands: self.now + Duration::from_secs_f32(time),
+            by,
+            target,
+            at: to,
+            lands: self.now + flies,
+            is_stopped: stops.is_some(),
             what,
+        });
+    }
+
+    /// Something was in the way of a shot. Recorded: it is told when it gets there, and not of the attacks of spirits.
+    fn stopped(&mut self, shot: &Shot) {
+        let (agent, target) = (shot.by, shot.target);
+        if !matches!(shot.what, Load::OfSpirit) {
+            let what = Told::DidTo {
+                agent,
+                target,
+                value: FightMessage::IN_THE_WAY,
+            };
+            self.tells(FightMessage::ATTACK_FAILED, what);
+        }
+        self.happened(Happened::ShotLost {
+            by: agent,
+            target,
+            why: Lost::InTheWay,
         });
     }
 
@@ -99,9 +135,23 @@ impl World {
             let (Some(index), Some(target)) = (self.find(shot.by), self.find(shot.target)) else {
                 continue;
             };
+            if shot.is_stopped {
+                if self.units[target].is_up() {
+                    self.stopped(&shot);
+                }
+                continue;
+            }
             self.wake(target, index);
             let unit = &self.units[target];
-            if !unit.is_up() || unit.agent.position.distance_to(shot.at) > DODGED_FROM {
+            if !unit.is_up() {
+                continue;
+            }
+            if unit.agent.position.distance_to(shot.at) > DODGED_FROM {
+                self.happened(Happened::ShotLost {
+                    by: shot.by,
+                    target: shot.target,
+                    why: Lost::Dodged,
+                });
                 continue;
             }
             match shot.what {
@@ -132,33 +182,26 @@ impl World {
         }
     }
 
-    /// How much higher one stands than the other. The heights of bridges are not known, so there it counts as the same.
+    /// How much higher one stands than the other.
     fn stands_higher(&self, one: usize, other: usize) -> f32 {
-        let (one, other) = (&self.units[one].agent, &self.units[other].agent);
+        let place = |it: usize| {
+            let agent = &self.units[it].agent;
+            (agent.position, agent.plane)
+        };
         let ground = self.here().and_then(|map| map.ground.as_ref());
-        match ground {
-            Some(ground) if one.plane == 0 && other.plane == 0 => {
-                ground.climb(other.position, one.position)
-            }
-            _ => 0.0,
-        }
+        ground.map_or(0.0, |it| it.climb(place(other), place(one)))
     }
 
     /// How far its attacks fly to this target. From above it is more, except with wands and staves, whose shots have no speed of
     /// their own.
     pub(super) fn reach_to(&self, index: usize, target: usize, range: f32) -> f32 {
         let unit = &self.units[index];
-        let own_speed = unit.fighter.as_ref().and_then(|it| it.shot_speed);
-        if !unit.shoots() || own_speed.is_none() {
+        let goes_by_height = |it: &Fighter| it.reach_goes_by_height;
+        if !unit.shoots() || !unit.fighter.as_ref().is_some_and(goes_by_height) {
             return range;
         }
         let higher = self.stands_higher(index, target);
-        let part = if higher > 0.0 {
-            FURTHER_FROM_ABOVE
-        } else {
-            LESS_FAR_FROM_BELOW
-        };
-        (range + higher * part).max(range / 2.0)
+        range * (1.0 + higher * FARTHER_FROM_ABOVE).max(0.5)
     }
 
     /// What the damage of a shot is multiplied by for the height that it comes from.

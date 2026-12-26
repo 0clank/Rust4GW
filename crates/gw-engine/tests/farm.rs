@@ -503,8 +503,8 @@ fn a_bot_can_stay_alive_while_it_picks_up_items() {
     pick_up_items(&mut looter(), &session, range::COMPASS, &mut stay_alive).unwrap();
     assert_eq!(sim.world(|world| world.gold().carried), 40);
     assert!(count(&sim, is_skill) >= 3);
-    // 3500 at 290 per second, and 1.75 s for each skill, but no 3 s of standing still after it
-    assert!(session.now() < ms(20_000), "{:?}", session.now());
+    // 3500 at 290 per second, 1.75 s for each skill and 0.7 s for each item, but no 3 s of standing still after it
+    assert!(session.now() < ms(21_400), "{:?}", session.now());
 
     let sim = play_with(
         SimSkill::damage(39, 1),

@@ -63,9 +63,12 @@ pub struct Terrain {
 }
 
 /// Whoever shoots or is shot at is seen this high above the ground. A projectile needs a clear line of sight, not a clear way to
-/// fly: https://wiki.guildwars.com/wiki/Projectile. Tried out with 7,467 attacks from afar in recordings of three maps: something is
-/// in the way of 410 of the 412 that the game stopped, and of 6% of those that hit.
-const EYES: f32 = 83.0;
+/// fly: https://wiki.guildwars.com/wiki/Projectile. Recordings tell where each shot came down. Of 54,000 on the land of twenty maps
+/// something stopped 11.8%. This finds 12.8%, and is right about 97%. Of 4,100 from or to a bridge, stairs or a platform 19% were
+/// stopped, and this finds 21% and is right about 83%.
+const EYES: f32 = 95.0;
+/// Blocks below a bridge can be so much lower than the land. Those that are deeper are not what somebody stands on.
+const IN_THE_LAND: f32 = 50.0;
 /// Between two points that are looked at.
 const LOOK: f32 = 40.0;
 
@@ -88,30 +91,26 @@ impl Terrain {
         along(row) * (1.0 - down) + along(row + 1) * down
     }
 
-    /// Whether no land is higher than the line between the two.
-    fn is_clear(&self, from: Position, to: Position) -> bool {
-        let (first, last) = (self.height(from), self.height(to));
-        let looks = (from.distance_to(to) / LOOK) as u32;
-        (1..looks).all(|look| {
-            let part = look as f32 / looks as f32;
-            let at = Position::new(
-                from.x + (to.x - from.x) * part,
-                from.y + (to.y - from.y) * part,
-            );
-            self.height(at) <= first + (last - first) * part + EYES
+    /// Which part of the line between two points is free, until the land is higher than it. `None` if it nowhere is.
+    fn stops(&self, [x, y, first]: [f32; 3], [to_x, to_y, last]: [f32; 3]) -> Option<f32> {
+        let looks = ((to_x - x).hypot(to_y - y) / LOOK) as u32;
+        let mut parts = (1..looks).map(|look| look as f32 / looks as f32);
+        parts.find(|part| {
+            let at = Position::new(x + (to_x - x) * part, y + (to_y - y) * part);
+            self.height(at) > first + (last - first) * part
         })
     }
 }
 
-/// Whether the line between two points goes through a block.
-fn is_through(block: &[[f32; 4]], first: [f32; 3], last: [f32; 3]) -> bool {
+/// Which part of the line between two points is free, until it goes into a block. `None` if it nowhere does.
+fn enters(block: &[[f32; 4]], first: [f32; 3], last: [f32; 3]) -> Option<f32> {
     let away = |[a, b, c, d]: [f32; 4], [x, y, z]: [f32; 3]| x * a + y * b + z * c + d;
     // The part of the line that is inside of all sides so far
     let (mut enters, mut leaves) = (0.0_f32, 1.0_f32);
     for side in block {
         let (first, last) = (away(*side, first), away(*side, last));
         if first > 0.0 && last > 0.0 {
-            return false;
+            return None;
         }
         let crosses = first / (first - last);
         if first > 0.0 {
@@ -120,7 +119,25 @@ fn is_through(block: &[[f32; 4]], first: [f32; 3], last: [f32; 3]) -> bool {
             leaves = leaves.min(crosses);
         }
     }
-    !block.is_empty() && enters < leaves
+    (!block.is_empty() && enters < leaves).then_some(enters)
+}
+
+/// How high the top of a block is over a point. `None` if it is not there.
+fn top(block: &[[f32; 4]], at: Position) -> Option<f32> {
+    let (mut lowest, mut highest) = (f32::MIN, f32::MAX);
+    for [a, b, c, d] in block {
+        let away = at.x * a + at.y * b + d;
+        if c.abs() < 1e-6 {
+            if away > 0.0 {
+                return None;
+            }
+        } else if *c > 0.0 {
+            highest = highest.min(-away / c);
+        } else {
+            lowest = lowest.max(-away / c);
+        }
+    }
+    (!block.is_empty() && lowest < highest).then_some(highest)
 }
 
 impl Ground {
@@ -179,25 +196,50 @@ impl Ground {
         self
     }
 
-    /// How much higher the land is at the one than at the other. 0 if nobody knows the land.
-    pub(crate) fn climb(&self, from: Position, to: Position) -> f32 {
-        let terrain = self.terrain.as_ref();
-        terrain.map_or(0.0, |it| it.height(to) - it.height(from))
+    /// How much higher somebody stands at the one than at the other place, each with its plane. 0 if nobody knows it.
+    pub(crate) fn climb(&self, from: (Position, u32), to: (Position, u32)) -> f32 {
+        let height = |at| self.stands(self.terrain.as_ref()?, at).0;
+        height(from)
+            .zip(height(to))
+            .map_or(0.0, |(from, to)| to - from)
     }
 
-    /// Whether no hill and nothing that stands there hides one point from the other.
-    pub(crate) fn is_clear(&self, from: Position, to: Position) -> bool {
-        let terrain = self.terrain.as_ref();
-        let Some(terrain) = terrain else {
-            return true;
+    /// How high somebody stands, if that is known, and the blocks below the feet. The game does not tell how high a bridge is, but
+    /// mostly it is one of the blocks. Then it is the top of the highest one there.
+    fn stands(&self, terrain: &Terrain, (at, plane): (Position, u32)) -> (Option<f32>, Vec<usize>) {
+        let land = terrain.height(at);
+        if plane == 0 {
+            return (Some(land), Vec::new());
+        }
+        let tops = self.props.iter().enumerate();
+        let tops = tops.filter_map(|(number, block)| Some((number, top(block, at)?)));
+        let tops: Vec<_> = tops.filter(|(_, top)| *top > land - IN_THE_LAND).collect();
+        let highest = tops.iter().map(|(_, top)| *top).reduce(f32::max);
+        (
+            highest,
+            tops.into_iter().map(|(number, _)| number).collect(),
+        )
+    }
+
+    /// Which part of the way a shot flies from one place with its plane to another, until a hill or something that stands there stops
+    /// it. `None` if the view is clear.
+    pub(crate) fn stops(&self, from: (Position, u32), to: (Position, u32)) -> Option<f32> {
+        let terrain = self.terrain.as_ref()?;
+        let (from_height, mut below) = self.stands(terrain, from);
+        let (to_height, more) = self.stands(terrain, to);
+        below.extend(more);
+        let eyes = |at: Position, height: Option<f32>| {
+            let height = height.unwrap_or_else(|| terrain.height(at));
+            [at.x, at.y, height + EYES]
         };
-        let eyes = |at: Position| [at.x, at.y, terrain.height(at) + EYES];
-        let (first, last) = (eyes(from), eyes(to));
-        terrain.is_clear(from, to)
-            && !self
-                .props
-                .iter()
-                .any(|block| is_through(block, first, last))
+        let (first, last) = (eyes(from.0, from_height), eyes(to.0, to_height));
+        let blocks = self.props.iter().enumerate();
+        let blocks = blocks.filter(|(number, _)| !below.contains(number));
+        let blocks = blocks.filter_map(|(_, block)| enters(block, first, last));
+        // Hills below a bridge of unknown height would mostly be wrong
+        let knows_heights = from_height.is_some() && to_height.is_some();
+        let hill = knows_heights.then(|| terrain.stops(first, last)).flatten();
+        blocks.chain(hill).reduce(f32::min)
     }
 
     /// The next plane, over or under the others and drawn in the same way. Joined to nothing at first.

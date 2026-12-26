@@ -7,7 +7,7 @@ use gw_core::{Agent, AgentId, FightMessage, Position, SkillId, Told, range};
 
 use super::bodies::TOUCHING;
 use super::choose::Only;
-use super::items::PICK_UP_RANGE;
+use super::items::{PICK_UP_RANGE, PICKS_UP};
 use super::shots::lands_after;
 use super::{Happened, TALK_RANGE, THINK, TICK, World};
 use crate::fight::Gives;
@@ -504,18 +504,6 @@ impl World {
         self.units[index].doing = doing;
     }
 
-    /// What a foe does as long as it has not noticed the party.
-    fn patrol(&mut self, index: usize) {
-        let unit = &mut self.units[index];
-        if let Role::Foe { kind, .. } = &mut unit.role
-            && unit.doing == Doing::Nothing
-            && let Some(to) = kind.patrol.pop_front()
-        {
-            kind.patrol.push_back(to);
-            unit.doing = Doing::Walk(to);
-        }
-    }
-
     fn foe_decision(&mut self, index: usize) {
         self.give_up(index);
         if !self.units[index].is_awake_foe() {
@@ -992,12 +980,20 @@ impl World {
                 if self.walk(index, at, range) {
                     self.units[index].doing = Doing::Nothing;
                     match doing {
-                        Doing::PickUp(_) => self.pick_up(id),
+                        Doing::PickUp(_) => {
+                            self.units[index].doing = Doing::BendDown(id, self.now + PICKS_UP);
+                        }
                         _ => {
                             self.in_front_of = Some(id);
                             self.use_in_front();
                         }
                     }
+                }
+            }
+            Doing::BendDown(id, until) => {
+                if until <= self.now {
+                    self.units[index].doing = Doing::Nothing;
+                    self.pick_up(id);
                 }
             }
         }
@@ -1211,7 +1207,9 @@ impl World {
             foe.agent.last_strike = Some(gives);
         }
         if used.jumps {
-            self.units[index].agent.position = at;
+            let plane = self.units[target].agent.plane;
+            let own = &mut self.units[index].agent;
+            (own.position, own.plane) = (at, plane);
             self.find_footing();
         }
         if used.hexes {
