@@ -512,7 +512,9 @@ impl World {
         };
         // None of 1,614 recorded attacks right after a skill was on somebody new, except on the target of the skill
         let goes_on = self.units[index].used_skill_last && !is_on_its_way;
-        let looks_again = self.dice.roll() < often && !goes_on;
+        // https://wiki.guildwars.com/wiki/Foe: a tank can draw their focus by body blocking them
+        let is_stopped = is_on_its_way && self.is_stopped_by_bodies(index);
+        let looks_again = self.dice.roll() < often && !goes_on || is_stopped;
         let unit = &self.units[index];
         let (at, stands) = (unit.agent.position, unit.stands_still());
         let reach = if stands {
@@ -527,10 +529,16 @@ impl World {
         });
         let aim = match aim {
             Some(aim) => aim,
-            None => match self.whom_foes_attack(index, reach) {
-                Some(aim) => aim,
-                None => return Doing::Nothing,
-            },
+            None => {
+                let near = match is_stopped {
+                    true => self.whom_foes_attack(index, self.units[index].reach),
+                    false => None,
+                };
+                match near.or_else(|| self.whom_foes_attack(index, reach)) {
+                    Some(aim) => aim,
+                    None => return Doing::Nothing,
+                }
+            }
         };
         let id = self.units[aim].id();
         // It makes up its mind at any time in an attack, and does not finish it when it uses a skill then
@@ -625,10 +633,15 @@ impl World {
             return doing;
         }
         let skill = skill.clone();
-        if self.dice.roll() >= LOOKS_AGAIN_ON_ITS_WAY {
+        let is_stopped = self.is_stopped_by_bodies(index);
+        if self.dice.roll() >= LOOKS_AGAIN_ON_ITS_WAY && !is_stopped {
             return doing;
         }
-        match self.whom_foes_choose(index, range::SPIRIT, Some(&skill)) {
+        let near = match is_stopped {
+            true => self.whom_foes_choose(index, skill.range, Some(&skill)),
+            false => None,
+        };
+        match near.or_else(|| self.whom_foes_choose(index, range::SPIRIT, Some(&skill))) {
             Some(other) if !self.is_in_vain(index, &skill, other) => {
                 Doing::Use(slot, self.units[other].id())
             }

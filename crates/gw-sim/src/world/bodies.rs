@@ -25,6 +25,8 @@ const LOOKS: f32 = 220.0;
 const PAST: Duration = ms(500);
 /// Steps after which it can have been around once.
 const ROUND: f32 = 4.0;
+/// Half way around a body. Whoever had to go further along others than that did not only pass one.
+const PASSES_ONE: f32 = std::f32::consts::PI * TOUCHING;
 
 /// The bodies near somebody who walks, and how it gets past them.
 #[derive(Default)]
@@ -35,6 +37,8 @@ pub(crate) struct Around {
     /// Where it was when the others turned out to stand all around it, and the middle of them. It stays there until one of them
     /// moves, or until it got out in another way.
     held: Option<(Position, Position)>,
+    /// When it last found no way past the others.
+    stopped_at: Option<Duration>,
 }
 
 struct Near {
@@ -53,6 +57,8 @@ struct Detour {
     /// Where it met them, and how far it went along them since.
     began: Position,
     way: f32,
+    /// How far it went along any of them, also after one has moved.
+    whole: f32,
     /// Where it wants to.
     goal: Position,
 }
@@ -98,6 +104,30 @@ impl World {
     /// Where a step ends if there are bodies in the way: beside them, on the side that is nearer to the goal, or on the other one.
     /// `None` if there is no way past them. `is_ground` tells whether somebody can stand at a point.
     pub(super) fn step_past_bodies(
+        &mut self,
+        index: usize,
+        next: Position,
+        goal: Position,
+        is_ground: impl Fn(&Self, Position) -> bool,
+    ) -> Option<Position> {
+        let beside = self.look_past_bodies(index, next, goal, is_ground);
+        if beside.is_none() {
+            self.units[index].around.stopped_at = Some(self.now);
+        }
+        beside
+    }
+
+    /// Whether others stand in its way, and it has found none past them for a while.
+    pub(super) fn is_stopped_by_bodies(&self, index: usize) -> bool {
+        let around = &self.units[index].around;
+        let detour = around.detour.filter(|it| it.until > self.now);
+        detour.is_some_and(|it| it.whole > PASSES_ONE)
+            || around
+                .stopped_at
+                .is_some_and(|at| self.now <= at + LOOKS_EVERY)
+    }
+
+    fn look_past_bodies(
         &mut self,
         index: usize,
         next: Position,
@@ -151,6 +181,7 @@ impl World {
             until: now + PAST,
             began: from,
             way: 0.0,
+            whole: 0.0,
             goal,
         });
         if detour.way == 0.0 {
@@ -184,6 +215,7 @@ impl World {
             if let Some(beside) = free {
                 detour.until = now + PAST;
                 detour.way += step;
+                detour.whole += step;
                 self.units[index].around.detour = Some(detour);
                 return Some(beside);
             }
