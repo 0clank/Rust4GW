@@ -670,6 +670,12 @@ pub fn hard_health(home: &Path, level: u8) -> Answer<Option<u32>> {
     db::one(&db::read(home)?, sql, [level]).said()
 }
 
+/// The level in normal mode of most foes that have this one in hard mode.
+pub fn normal_level(home: &Path, hard: u8) -> Answer<Option<u8>> {
+    let sql = "SELECT normal FROM foe_level WHERE hard = ? GROUP BY normal ORDER BY count(*) DESC LIMIT 1";
+    db::one(&db::read(home)?, sql, [hard]).said()
+}
+
 /// What the party of the recordings played, the builds that fought longest first.
 pub fn builds(home: &Path) -> Answer<Vec<SeenBuild>> {
     party::builds(&db::read(home)?).said()
