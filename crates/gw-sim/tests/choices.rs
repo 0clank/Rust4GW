@@ -78,6 +78,12 @@ fn use_skill(sim: &Sim, slot: u8) {
     sim.send(&Command::UseSkill { slot, target }).unwrap();
 }
 
+/// The player attacks the first foe from now on. Foes care less for somebody who does nothing.
+fn attack(sim: &Sim) {
+    let target = sim.world(|world| world.foes()[0].id);
+    sim.send(&Command::Attack(target)).unwrap();
+}
+
 fn targets(sim: &Sim, wanted: u32) -> Vec<AgentId> {
     let uses = sim.log().into_iter().filter_map(|it| match it.what {
         Happened::SkillUsed { skill, target, .. } if skill.0 == wanted => Some(target),
@@ -284,9 +290,12 @@ fn part_on_a_spirit_once(does: &[Does], by: Profession, seed: u64) -> f32 {
     let deeds = does.iter().map(|does| Deed::new(does.clone(), To::Target));
     let used = skill(5, SkillKind::Spell, Aim::Foe, deeds);
     let foes = (0..8).map(|_| foe([used.clone()]).profession(by));
-    let sim = start(foes, player([ritual]).health(480), seed);
+    // As much health as heroes had in recordings: foes go by it
+    let sim = start(foes, player([ritual]).health(570), seed);
     use_skill(&sim, 1);
-    wait(&sim, 120_000);
+    wait(&sim, 2_000);
+    attack(&sim);
+    wait(&sim, 118_000);
     let player = sim.world(|world| world.player().unwrap().id);
     let all = targets(&sim, 5);
     assert!(all.len() >= 50, "{}", all.len());
@@ -343,7 +352,9 @@ fn a_foe_who_begins_with_a_skill_chooses_whom_to_attack_after_it() {
             wait(&sim, 100);
         }
         use_skill(&sim, 1);
-        wait(&sim, 10_000);
+        wait(&sim, 2_000);
+        attack(&sim);
+        wait(&sim, 8_000);
         let first = sim.log().into_iter().find_map(|it| match it.what {
             Happened::Attacks { by, target } if by == foe => target,
             _ => None,
@@ -370,7 +381,9 @@ fn what_hits_an_area_is_used_less_on_minions() {
         let foe = foe.fighter(unarmed()).skill(hurts);
         let sim = start([foe], player([raises]).health(480), seed);
         use_skill(&sim, 1);
-        wait(&sim, 60_000);
+        wait(&sim, 2_000);
+        attack(&sim);
+        wait(&sim, 58_000);
         let player = sim.world(|world| world.player().unwrap().id);
         let all = targets(&sim, 5).into_iter();
         all.map(|it| it != player).collect::<Vec<_>>()
@@ -1218,4 +1231,34 @@ fn foes_use_what_removes_enchantments_around_only_near_an_enchantment() {
     };
     assert_eq!(uses(SkillKind::Other), 0);
     assert!(uses(SkillKind::Enchantment) > 0);
+}
+
+/// Where some of the party had done something lately and others not, 89% of 188 recorded first attacks from afar in a fight were on one of
+/// the first, though these were 62% of those near.
+#[test]
+fn foes_who_shoot_begin_with_somebody_who_does_something() {
+    let begins_with_player = |acts: bool| {
+        let firsts = (1..=60).filter(|&seed| {
+            let long = skill(1, SkillKind::Other, Aim::Own, []).activation(ms(2_000));
+            let map = Map::explorable(MapId(1), Position::new(0.0, 0.0)).foe(foe([]));
+            let hero = Character::new().health(100_000);
+            let scenario = Scenario::new(map).player(player([long])).seed(seed);
+            let sim = scenario.hero(HeroId(1), hero).start();
+            let hero = sim.world(|world| world.heroes()[0].id);
+            sim.world(|world| world.put(hero, Position::new(0.0, 20.0)));
+            if acts {
+                use_skill(&sim, 1);
+            }
+            wait(&sim, 1_500);
+            let first = sim.log().into_iter().find_map(|it| match it.what {
+                Happened::Attacks { by, target } if by.0 != 1 && by != hero => target,
+                _ => None,
+            });
+            first == Some(AgentId(1))
+        });
+        firsts.count()
+    };
+    let (still, acting) = (begins_with_player(false), begins_with_player(true));
+    assert!((20..=40).contains(&still), "{still}");
+    assert!(acting >= 50, "{acting}");
 }

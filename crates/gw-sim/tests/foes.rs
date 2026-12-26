@@ -701,10 +701,13 @@ fn foes_prefer_somebody_who_is_hurt_a_little() {
 #[test]
 fn a_foe_turns_to_somebody_else_when_its_target_walks_away() {
     let turns = |seed: &u64| {
+        // Both attack from where they are, as foes care less for somebody who does nothing
         let hero = Character::new().health(100_000).fighter(Fighter::new(20));
+        let hero = hero.reach(1_000.0);
         let map = Map::explorable(MapId(1), Position::new(0.0, 0.0)).foe(foe(600.0));
         let sim = Scenario::new(map).player(hero.clone()).seed(*seed);
         let sim = sim.hero(HeroId(1), hero.clone()).start();
+        sim.send(&Command::Attack(foes(&sim)[0].id)).unwrap();
         let of_foe = |sim: &Sim| {
             let foe = foes(sim)[0].id;
             let all = attacks(sim).into_iter().filter(|it| it.1 == foe);

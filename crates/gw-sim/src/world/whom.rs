@@ -63,6 +63,14 @@ const HURT: f32 = 0.98;
 const OF_HURT: f32 = 0.8;
 const OF_HURT_MINION: f32 = 0.9;
 
+/// Of somebody of the party who does nothing: for the first attacks from afar in a fight, for all other first deeds, and for later ones.
+/// Where some near a foe had attacked or used a skill in the last seconds and others not, 89% of 188 recorded first attacks from afar were
+/// on one of the first, and 78% of 372 first spells, though these were 62% of those near. It is why foes went for the player that often,
+/// who mostly begins. The wiki has nothing about it.
+const OF_IDLE: (f32, f32, f32) = (-2.4, -1.8, -0.9);
+/// So long after its last skill somebody still counts as doing something, if that was for itself or a friend.
+const IS_IDLE_AFTER: Duration = Duration::from_millis(2_500);
+
 /// First targets in a fight, and all later ones, of attacks from afar.
 const TO_COMING_SHOOTERS: Worth = Worth {
     way: -0.006,
@@ -72,8 +80,8 @@ const TO_COMING_SHOOTERS: Worth = Worth {
     health_of_summoned: -0.01,
     wounds: 4.5,
     wounds_of_summoned: -0.8,
-    spirit: 5.55,
-    minion: 7.4,
+    spirit: 5.45,
+    minion: 7.2,
     company: 5.0,
     last: 0.0,
     last_of_skill: 0.0,
@@ -82,7 +90,7 @@ const TO_SHOOTERS: Worth = Worth {
     way: -0.001,
     way_to_spirit: -0.004,
     way_to_minion: -0.0035,
-    health: -0.005,
+    health: -0.0033,
     health_of_summoned: -0.011,
     wounds: 1.5,
     wounds_of_summoned: -0.9,
@@ -131,7 +139,7 @@ const TO_FIGHTERS: Worth = Worth {
     health_of_summoned: -0.011,
     wounds: 1.5,
     wounds_of_summoned: 0.4,
-    spirit: -0.25,
+    spirit: -0.85,
     minion: 1.65,
     company: 1.6,
     last: 0.0,
@@ -162,8 +170,8 @@ const TO_SHOTS: Worth = Worth {
     health_of_summoned: -0.012,
     wounds: 3.5,
     wounds_of_summoned: -0.1,
-    spirit: 2.15,
-    minion: 3.8,
+    spirit: 1.95,
+    minion: 3.1,
     company: 1.5,
     last: 1.7,
     last_of_skill: 0.0,
@@ -176,7 +184,7 @@ const TO_FIRST_BLOWS: Worth = Worth {
     health_of_summoned: -0.014,
     wounds: 2.0,
     wounds_of_summoned: -0.6,
-    spirit: 0.05,
+    spirit: -0.45,
     minion: 3.0,
     company: 2.5,
     last: 1.7,
@@ -190,24 +198,24 @@ const TO_BLOWS: Worth = Worth {
     health_of_summoned: -0.012,
     wounds: 0.5,
     wounds_of_summoned: -1.1,
-    spirit: -0.8,
-    minion: 1.2,
+    spirit: -1.45,
+    minion: 0.8,
     company: 0.6,
     last: 1.4,
     last_of_skill: 0.0,
 };
 /// For all other skills.
 const TO_COMING_CASTERS: Worth = Worth {
-    way: -0.006,
+    way: -0.0055,
     way_to_spirit: -0.006,
     way_to_minion: -0.006,
-    health: -0.004,
+    health: -0.0062,
     health_of_summoned: -0.008,
-    wounds: 5.0,
+    wounds: 4.2,
     wounds_of_summoned: 1.9,
-    spirit: 0.35,
-    minion: 1.9,
-    company: 0.8,
+    spirit: -0.1,
+    minion: 1.5,
+    company: 0.5,
     last: 1.8,
     last_of_skill: 0.0,
 };
@@ -216,20 +224,21 @@ const TO_COMING_CASTERS_BESIDE_THEM: Worth = Worth {
     way: -0.0035,
     way_to_spirit: -0.0035,
     way_to_minion: -0.0035,
-    minion: 2.2,
+    minion: 2.0,
     company: 1.2,
+    spirit: -1.0,
     ..TO_COMING_CASTERS
 };
 const TO_CASTERS: Worth = Worth {
     way: -0.0052,
     way_to_spirit: -0.0052,
     way_to_minion: -0.0052,
-    health: -0.011,
+    health: -0.014,
     health_of_summoned: -0.012,
-    wounds: 2.5,
+    wounds: 1.3,
     wounds_of_summoned: 1.3,
-    spirit: -1.2,
-    minion: 1.0,
+    spirit: -2.7,
+    minion: -0.5,
     company: 0.9,
     last: 0.5,
     last_of_skill: 1.7,
@@ -241,6 +250,8 @@ const TO_CASTERS_BESIDE_THEM: Worth = Worth {
     way_to_minion: -0.0068,
     last: 2.05,
     last_of_skill: 1.25,
+    spirit: -3.3,
+    minion: -0.1,
     ..TO_CASTERS
 };
 /// More of the one that a foe attacks if it is a spirit, for its skills. The wiki says nothing about it.
@@ -452,6 +463,17 @@ impl World {
         only_conditions(skill).is_none_or(|all| all.into_iter().any(|it| can_suffer(unit, it)))
     }
 
+    /// Whether it has not attacked or used a skill for a while.
+    fn is_idle(&self, unit: &Unit) -> bool {
+        let lately = |at: Duration, within| at + within > self.now;
+        let has_cast = unit
+            .last_cast
+            .as_ref()
+            .is_some_and(|(_, at)| lately(*at, IS_IDLE_AFTER));
+        let has_fought = unit.fought_at.is_some_and(|at| lately(at, SAME_FIGHT));
+        unit.cast.is_none() && !has_cast && !has_fought
+    }
+
     /// How many others that the one would hurt too stand within this range of the target.
     pub(super) fn others_beside(&self, own: &Unit, target: &Unit, range: f32) -> usize {
         let is_there = |it: &Unit| {
@@ -574,6 +596,13 @@ impl World {
             }
         }
         let of_last = if likes_crowds { 0.0 } else { of.last };
+        let is_shot = skill.is_none_or(|it| it.kind == SkillKind::Attack);
+        let (to_shooters, to_comers, later) = OF_IDLE;
+        let of_idle = match comes {
+            true if is_shot && !is_near => to_shooters,
+            true => to_comers,
+            false => later,
+        };
         let is_no_attack = skill.is_some_and(|it| it.kind != SkillKind::Attack);
         let last_of_skill = own.skill_aim.filter(|(_, at)| *at + SAME_AIM > self.now);
         let last_of_skill = last_of_skill.map(|(id, _)| id).filter(|_| !likes_crowds);
@@ -637,6 +666,9 @@ impl World {
                 worth += of_spirit;
             } else if unit.minion.is_some() {
                 worth += of_minion;
+            }
+            if !is_summoned && self.is_idle(unit) {
+                worth += of_idle;
             }
             worth += company(unit).unwrap_or(0.0);
             if unit.health_part() < HURT {
