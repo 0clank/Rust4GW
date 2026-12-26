@@ -275,6 +275,7 @@ fn a_swarm_goes_from_one_foe_to_the_next() {
         more,
         range: 322.0,
         after: ms(1_000),
+        goes: Goes::FromOneToNext,
         struck: Vec::new(),
     };
     let struck = |places: &[f32], more| {

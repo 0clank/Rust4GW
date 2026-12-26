@@ -2,6 +2,7 @@
 
 use std::collections::VecDeque;
 use std::f32::consts::TAU;
+use std::ops::Range;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -950,6 +951,12 @@ pub struct SimSkill {
     pub(crate) worn_faster: u32,
     /// It is for the place of its target, and goes on there if that dies.
     pub(crate) is_for_place: bool,
+    pub(crate) keeps_recharge: bool,
+    /// Its user waits while it has another part of its health than these.
+    pub(crate) at_health: Range<f32>,
+    /// Its user waits while it has one of these on.
+    pub(crate) not_during: Vec<SkillId>,
+    pub(crate) is_without_weapon: bool,
 }
 
 /// Without a number of its own a foe hardly ever begins a fight with an attack while it has a skill for the moment.
@@ -1030,6 +1037,10 @@ impl SimSkill {
             faster_while: None,
             worn_faster: 0,
             is_for_place: false,
+            keeps_recharge: false,
+            at_health: 0.0..f32::INFINITY,
+            not_during: Vec::new(),
+            is_without_weapon: false,
         }
     }
 
@@ -1210,6 +1221,31 @@ impl SimSkill {
     // https://wiki.guildwars.com/wiki/Fail
     pub fn for_place(mut self) -> Self {
         self.is_for_place = true;
+        self
+    }
+
+    /// Nothing makes it recharge faster or slower than it does by itself, or disables it.
+    pub fn keeps_recharge(mut self) -> Self {
+        self.keeps_recharge = true;
+        self
+    }
+
+    /// Foes use it only while they have from so many to less than so many percent of their health.
+    pub fn at_health(mut self, percent: Range<u32>) -> Self {
+        self.at_health = percent.start as f32 / 100.0..percent.end as f32 / 100.0;
+        self
+    }
+
+    /// Foes do not use it while they have one of these on.
+    pub fn not_during(mut self, skills: impl IntoIterator<Item = SkillId>) -> Self {
+        self.not_during.extend(skills);
+        self
+    }
+
+    /// An attack skill that takes the time of an attack and flies like one, but only does what it says: it strikes nobody with the
+    /// weapon, and so it is neither blocked nor misses.
+    pub fn without_weapon(mut self) -> Self {
+        self.is_without_weapon = true;
         self
     }
 

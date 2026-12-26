@@ -1273,6 +1273,7 @@ fn what_it_does(gives: &Gives) -> (bool, bool) {
         | Gives::ArrowsFaster(_)
         | Gives::SpellShotsFaster(_)
         | Gives::StrikesMore { .. }
+        | Gives::StrikesAround(_)
         | Gives::EasyRituals
         | Gives::SpellFails
         | Gives::SpellOnAllyFails

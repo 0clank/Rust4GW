@@ -965,6 +965,10 @@ pub enum Per {
     RemovedOf(gw_core::Profession),
     /// Second since the thing that this comes from was put on somebody.
     SecondOn,
+    /// The same, but the one that has only begun counts too.
+    BegunSecondOn,
+    /// Point of damage of the hardest hit that somebody took since then.
+    HardestHit,
     /// Point of energy that whoever does it has now.
     OwnEnergy,
     /// Spirit or minion of whoever does it, in earshot.
@@ -1301,6 +1305,7 @@ pub enum Does {
         more: usize,
         range: f32,
         after: Duration,
+        goes: Goes,
         /// Who was struck already.
         struck: Vec<gw_core::AgentId>,
     },
@@ -1454,6 +1459,8 @@ pub enum Does {
     CaptureElite,
     /// Energy for somebody who is knocked out, see [`Gives::KnocksOut`]. With all of it, it stands up again.
     StandUp(u32),
+    /// Strikes the target with its weapon at once, whatever else it does, and then this happens if that hits.
+    Strike(Vec<Deed>),
     /// Those who are meant take off so much damage together, each the same part of it.
     ShareShield {
         points: u32,
@@ -1679,6 +1686,18 @@ pub struct Zone {
     pub stay: Stay,
 }
 
+/// The way of what goes from one foe to the next, see [`Does::PassOn`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Goes {
+    /// To the one that came to the map first of those in range of the one before.
+    FromOneToNext,
+    /// To the nearest one of those in range of the place of the first. Its damage gets this much less each time.
+    AroundFirst {
+        fades: u32,
+        first: Option<gw_core::Position>,
+    },
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ZoneFor {
     Allies,
@@ -1895,6 +1914,8 @@ pub enum Gives {
         most: usize,
         range: f32,
     },
+    /// Attacks strike everybody on the other side who is this close to whoever has it on, and the target once more.
+    StrikesAround(f32),
     /// Binding rituals cost 15 less but at least 5, and can be used again at once.
     EasyRituals,
     /// Its next spell on somebody of the other side fails.
@@ -2289,6 +2310,10 @@ pub struct Spirit {
     pub(crate) when_dies: Vec<Deed>,
     pub(crate) heals_ally: Option<(u32, Duration)>,
     pub(crate) heals_party: Option<u32>,
+    pub(crate) health: Option<u32>,
+    pub(crate) reaches: f32,
+    /// Around the target of the skill, up to this far away. Otherwise it appears at its user.
+    pub(crate) around_target: Option<f32>,
 }
 
 impl Spirit {
@@ -2305,7 +2330,28 @@ impl Spirit {
             when_dies: Vec::new(),
             heals_ally: None,
             heals_party: None,
+            health: None,
+            reaches: range::exact::SPIRIT,
+            around_target: None,
         }
+    }
+
+    /// Instead of what others of its level have.
+    pub fn with_health(mut self, points: u32) -> Self {
+        self.health = Some(points);
+        self
+    }
+
+    /// How far what it does to everybody around goes, if not as far as that of others.
+    pub fn reaches(mut self, range: f32) -> Self {
+        self.reaches = range;
+        self
+    }
+
+    /// It appears somewhere up to this far away from the target of the skill, and not at its user.
+    pub fn around_target(mut self, range: f32) -> Self {
+        self.around_target = Some(range);
+        self
     }
 
     /// Heals all of the party in earshot who need it each second, and loses as much for each of them.
@@ -2389,7 +2435,8 @@ impl Spirit {
 
     // Worked out from three kinds in recordings: 492 at level 15 with Spawning Power 16, 459 at 14 with 16, 395 at 13 with 13
     pub(crate) fn health(&self, more_percent: u32) -> u32 {
-        20 * self.level * (100 + more_percent) / 100
+        let usual = || 20 * self.level * (100 + more_percent) / 100;
+        self.health.unwrap_or_else(usual)
     }
 }
 
@@ -2494,6 +2541,8 @@ pub(crate) struct Staying {
     pub times: Option<u32>,
     /// How often it has made a hit weaker.
     pub used: u32,
+    /// Damage of the hardest hit since it is on.
+    pub hardest_hit: f32,
     /// Which of those that spread it is. `None` as long as nobody has looked.
     pub outbreak: Option<u32>,
     pub stay: Stay,

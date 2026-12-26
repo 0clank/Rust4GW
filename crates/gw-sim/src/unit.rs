@@ -143,6 +143,8 @@ pub(crate) struct Unit {
     pub last_dealt: f32,
     /// How long the thing has been on it that does something at the moment.
     pub last_on: Duration,
+    /// Damage of the hardest hit since it was put on.
+    pub hardest_hit: f32,
     /// Its pet is dead.
     pub lost_pet: bool,
     pub last_kept_off: f32,
@@ -579,6 +581,7 @@ impl Unit {
             last_hit: 0.0,
             last_dealt: 0.0,
             last_on: Duration::ZERO,
+            hardest_hit: 0.0,
             lost_pet: false,
             last_kept_off: 0.0,
             last_critical: false,
@@ -830,6 +833,12 @@ impl Unit {
         (unit.fighter, unit.minion) = (fighter, Some(state));
         (unit.energy, unit.max_energy) = (ENERGY_OF_MINION as f32, ENERGY_OF_MINION);
         unit
+    }
+
+    /// The game has given it to the party for the mission, and nobody has called it.
+    pub fn is_ally_of_mission(&self) -> bool {
+        let is_there_for_good = matches!(self.role, Role::Summoned { until: None, .. });
+        is_there_for_good && self.side == Side::PARTY
     }
 
     pub fn summoned(
@@ -1189,6 +1198,7 @@ pub(crate) fn always_on(by: AgentId, skill: SkillId, stay: &Stay) -> Staying {
         until: Duration::MAX,
         times: None,
         used: 0,
+        hardest_hit: 0.0,
         outbreak: None,
         stay: stay.clone(),
     }

@@ -12,9 +12,9 @@ use super::shots::lands_after;
 use super::units::{Due, Mark, shown_of};
 use super::{Happened, THINK, TICK, World};
 use crate::fight::{
-    AddedArmor, Against, Condition, DamageKind, Deed, Does, ELEMENTS, Each, Fighter, Gives, Guard,
-    Immune, Laid, LaidWhat, Minion, OnlyIf, Pending, Per, Piece, SecondStrike, SkillKind, Spirit,
-    Stay, Staying, To, Trap, Unmet, When, Which, While, Zone, ZoneFor, whole_seconds_of,
+    AddedArmor, Against, Condition, DamageKind, Deed, Does, ELEMENTS, Each, Fighter, Gives, Goes,
+    Guard, Immune, Laid, LaidWhat, Minion, OnlyIf, Pending, Per, Piece, SecondStrike, SkillKind,
+    Spirit, Stay, Staying, To, Trap, Unmet, When, Which, While, Zone, ZoneFor, whole_seconds_of,
 };
 use crate::ms;
 use crate::scenario::{Effect, SimSkill};
@@ -440,8 +440,8 @@ impl World {
         }
     }
 
-    /// An attack without a skill arrives, at everybody that the weapon reaches.
-    pub(super) fn strike_all(&mut self, index: usize, target: usize) {
+    /// An attack without a skill arrives, at everybody that the weapon reaches. Whether it hits the target.
+    pub(super) fn strike_all(&mut self, index: usize, target: usize) -> bool {
         let unit = &self.units[index];
         // https://wiki.guildwars.com/wiki/Double_strike
         let by_weapon = unit.fighter.as_ref().map_or(0, |it| it.strikes_twice);
@@ -458,12 +458,34 @@ impl World {
             Gives::StrikeTwice(percent) => Some(percent),
             _ => None,
         });
-        for other in std::iter::once(target).chain(self.others_in_reach(index, target, None)) {
+        let around = unit.all_given().find_map(|gives| match gives {
+            Gives::StrikesAround(range) => Some(range),
+            _ => None,
+        });
+        let others = match around {
+            Some(range) => {
+                let own = &self.units[index];
+                let is_near = |&it: &usize| {
+                    let unit = &self.units[it];
+                    unit.can_be_hurt() && self.are_foes(index, it) && unit.distance_to(own) <= range
+                };
+                (0..self.units.len()).filter(is_near).collect()
+            }
+            None => self.others_in_reach(index, target, None),
+        };
+        let mut is_hit = false;
+        for other in std::iter::once(target).chain(others) {
+            // The target is among those around
+            if other == target && !self.units[other].is_up() {
+                continue;
+            }
             let lands = self.strike(index, other, &Blow::default());
+            is_hit |= other == target && lands == Lands::Hits;
             if lands == Lands::Hits && self.comes_true(twice) && self.units[other].is_up() {
                 self.strikes_again(index, other, None);
             }
         }
+        is_hit
     }
 
     /// The other dagger follows, with everything that this skill does.
@@ -1386,6 +1408,9 @@ impl World {
             let hurts = &mut self.units[target].hurts;
             hurts.retain(|(at, _)| now - *at < ms(1_000));
             hurts.push((now, points));
+            for staying in &mut self.units[target].staying {
+                staying.hardest_hit = staying.hardest_hit.max(points);
+            }
             self.react(by, target, When::Deals);
         }
         if !self.units[target].is_up() {
@@ -1800,7 +1825,8 @@ impl World {
             let deeds = deeds.filter(|(on, _)| is_now(staying, *on));
             let deeds: Vec<_> = deeds.map(|(_, deed)| deed.clone()).collect();
             if !deeds.is_empty() {
-                found.push((staying.by, (staying.skill, staying.kind), since, deeds));
+                let cause = (staying.skill, staying.kind);
+                found.push((staying.by, cause, since, staying.hardest_hit, deeds));
             }
             if counts(staying)
                 && let Some(times) = &mut staying.times
@@ -1812,8 +1838,9 @@ impl World {
             }
         }
         self.depth += 1;
-        for (by, cause, since, deeds) in found {
+        for (by, cause, since, hardest_hit, deeds) in found {
             self.units[index].last_on = since;
+            self.units[index].hardest_hit = hardest_hit;
             let by = By {
                 index: self.find(by).unwrap_or(index),
                 cause,
@@ -1878,7 +1905,7 @@ impl World {
             cause: (skill.data.id, skill.kind),
             holder: None,
         };
-        if skill.kind == SkillKind::Attack {
+        if skill.kind == SkillKind::Attack && !skill.is_without_weapon {
             let blow = self.blow_of(by, target, skill);
             let mut lands = self.strike(index, target, &blow);
             // Each of several arrows can miss or be blocked by itself
@@ -2060,6 +2087,7 @@ impl World {
             until: self.now + time,
             times: None,
             used: 0,
+            hardest_hit: 0.0,
             outbreak: None,
             stay: Stay::new(time).gives(Gives::SpecialArmor(armor)),
         });
@@ -2087,6 +2115,7 @@ impl World {
             until: self.now + time,
             times: None,
             used: 0,
+            hardest_hit: 0.0,
             outbreak: None,
             stay,
         });
@@ -2444,6 +2473,8 @@ impl World {
             Per::OwnHealth => own.health.max(0.0) as u32,
             Per::OwnEnergy => own.energy.max(0.0) as u32,
             Per::SecondOn => holder.last_on.as_secs() as u32,
+            Per::BegunSecondOn => holder.last_on.as_millis().div_ceil(1_000) as u32,
+            Per::HardestHit => holder.hardest_hit as u32,
             Per::RemovedOf(profession) => {
                 let of = |id: &&gw_core::SkillId| is_of_profession(**id, profession);
                 done.removed_skills.iter().filter(of).count() as u32
@@ -2581,7 +2612,7 @@ impl World {
             }
             let what = counted.map(|points| deed.what.with_points(points));
             match what.as_ref().unwrap_or(&deed.what) {
-                Does::Summon(spirit) => self.summon(by, spirit),
+                Does::Summon(spirit) => self.summon(by, (target, at), spirit),
                 Does::CallAlly(called) => self.call_ally(by, target, called),
                 Does::Later(time, deeds) => self.pending.push(Pending {
                     at: self.now + *time,
@@ -2635,6 +2666,18 @@ impl World {
                         let (at, plane) = (to.position, to.plane);
                         self.note_place(by.index);
                         self.step_to(by.index, at, plane);
+                    }
+                }
+                Does::Strike(deeds) => {
+                    let own = &self.units[by.index];
+                    let is_able = own.is_up()
+                        && own.down_until <= self.now
+                        && !own.cannot_attack()
+                        && !own.all_given().any(|it| it == Gives::NoAttacks);
+                    if let Some(target) = target.filter(|&it| is_able && self.units[it].is_up())
+                        && self.strike_all(by.index, target)
+                    {
+                        self.perform_all(by, Some(target), at, deeds);
                     }
                 }
                 Does::StepBack => {
@@ -2745,6 +2788,7 @@ impl World {
             more,
             range,
             after,
+            goes,
             struck,
         } = does
         else {
@@ -2759,9 +2803,20 @@ impl World {
                 with_target: true,
                 most: None,
             };
-            let near = self.those(by, None, at, around).into_iter();
-            near.filter(|&it| self.units[it].is_up())
-                .find(|&it| !struck.contains(&self.units[it].id()))
+            let center = match goes {
+                Goes::AroundFirst { first, .. } => first.unwrap_or(at),
+                Goes::FromOneToNext => at,
+            };
+            let near = self.those(by, None, center, around).into_iter();
+            let mut new = near.filter(|&it| {
+                let unit = &self.units[it];
+                unit.is_up() && !struck.contains(&unit.id())
+            });
+            let away = |it: &usize| self.units[*it].agent.position.distance_to(at);
+            match goes {
+                Goes::FromOneToNext => new.next(),
+                Goes::AroundFirst { .. } => new.min_by(|a, b| away(a).total_cmp(&away(b))),
+            }
         };
         let Some(one) = one else {
             return;
@@ -2771,11 +2826,22 @@ impl World {
         if *more == 0 {
             return;
         }
+        let mut deeds = deeds.clone();
+        let mut goes = *goes;
+        if let Goes::AroundFirst { fades, first } = &mut goes {
+            first.get_or_insert(place);
+            for deed in &mut deeds {
+                if let Does::Damage(points, _) = &mut deed.what {
+                    *points = points.saturating_sub(*fades);
+                }
+            }
+        }
         let next = Does::PassOn {
-            deeds: deeds.clone(),
+            deeds,
             more: more - 1,
             range: *range,
             after: *after,
+            goes,
             struck: struck.iter().copied().chain([id]).collect(),
         };
         self.pending.push(Pending {
@@ -3486,6 +3552,9 @@ impl World {
                 let now = self.now;
                 for slot in self.slots_of(target, *which, by, done) {
                     let slot = &mut self.units[target].skills[slot];
+                    if slot.skill.keeps_recharge {
+                        continue;
+                    }
                     slot.adrenaline = 0;
                     slot.ready_at = match which.is_disabled_longer() {
                         true => slot.ready_at.max(now) + *time,
@@ -3546,6 +3615,7 @@ impl World {
             | Does::CallAlly(_)
             | Does::CallSpirits
             | Does::StepToTarget
+            | Does::Strike(_)
             | Does::StepAway(_)
             | Does::StepToCorpse
             | Does::StepBack
@@ -3960,7 +4030,10 @@ impl World {
     /// `how` is one more moment than [`When::Ends`] that this end is.
     fn do_at_end(&mut self, index: usize, staying: &Staying, how: When) {
         let since = (staying.stay.lasts + self.now).saturating_sub(staying.until);
+        // What is used up ends before its time
+        let since = since.min(self.now.saturating_sub(staying.since));
         self.units[index].last_on = since;
+        self.units[index].hardest_hit = staying.hardest_hit;
         let deeds = staying.stay.on.iter();
         // https://wiki.guildwars.com/wiki/End_effect: an item is dropped "deliberately or due to the ending of a skill's duration"
         let ends = |on: When| matches!(on, When::Ends | When::Dropped) || on == how;
@@ -4164,6 +4237,7 @@ impl World {
             until: now + stay.lasts,
             times: stay.times,
             used: 0,
+            hardest_hit: 0.0,
             outbreak: passed_on,
             stay: stay.clone(),
         });
@@ -4188,7 +4262,7 @@ impl World {
         }
     }
 
-    fn summon(&mut self, by: By, spirit: &Spirit) {
+    fn summon(&mut self, by: By, (target, there): (Option<usize>, Position), spirit: &Spirit) {
         let master = self.units[by.index].id();
         // The new ones take the place of the old ones of any ally near them. Those further away stay. "Similarly, Nature Rituals will kill
         // existing allied and enemy spirits of the same type".
@@ -4206,8 +4280,14 @@ impl World {
         }
         let own = &self.units[by.index];
         let more = own.summons_stronger();
-        let (at, side) = (own.agent.position, own.side);
-        let plane = own.agent.plane;
+        let side = own.side;
+        let (at, plane) = match spirit.around_target {
+            Some(_) => {
+                let on = target.map_or(&own.agent, |it| &self.units[it].agent);
+                (there, on.plane)
+            }
+            None => (own.agent.position, own.agent.plane),
+        };
         // Those of foes in hard mode attack as much faster as the foes do: recorded ones took 1.4 s instead of 2 s. Those of the
         // party get nothing from its consumables: recorded ones took 2 s with Essence of Celerity
         let maker = own.fighter.as_ref().filter(|_| own.is_foe());
@@ -4220,7 +4300,10 @@ impl World {
         for number in 0..spirit.count {
             let id = self.new_id();
             // https://wiki.guildwars.com/wiki/Shelter: at the user's location. Several stand around it
-            let place = if spirit.count == 1 {
+            let place = if let Some(range) = spirit.around_target {
+                let (turn, away) = (self.dice.roll() * TAU, self.dice.roll() * range);
+                at.towards(turn, away)
+            } else if spirit.count == 1 {
                 at
             } else {
                 let away = AROUND_MAKER.end - AROUND_MAKER.start;
@@ -4698,7 +4781,7 @@ impl World {
             };
             for (is_for, stay) in &state.is.zones {
                 let zone = Zone {
-                    range: range::exact::SPIRIT,
+                    range: state.is.reaches,
                     lasts: Duration::ZERO,
                     is_for: *is_for,
                     stay: stay.clone(),
@@ -4756,6 +4839,7 @@ impl World {
                 until,
                 times: stay.times,
                 used: 0,
+                hardest_hit: 0.0,
                 outbreak: None,
                 stay: stay.clone(),
             }),
@@ -5519,6 +5603,12 @@ impl Unit {
         })
     }
 
+    /// It could use the skill, but only does so at another moment.
+    pub fn waits_with(&self, skill: &SimSkill) -> bool {
+        let has_on = |id: &gw_core::SkillId| self.staying.iter().any(|it| it.skill == *id);
+        !skill.at_health.contains(&self.health_part()) || skill.not_during.iter().any(has_on)
+    }
+
     /// Something keeps it from using such skills.
     pub fn cannot_use(&self, skill: &SimSkill) -> bool {
         self.all_given().any(|gives| match gives {
@@ -5958,6 +6048,9 @@ impl Unit {
         };
         if skill.kind == SkillKind::Ritual && self.has_easy_rituals() {
             return Duration::ZERO;
+        }
+        if skill.keeps_recharge {
+            return skill.data.recharge;
         }
         let part = part * skill.recharges_in.unwrap_or(1.0);
         let id = skill.data.id;

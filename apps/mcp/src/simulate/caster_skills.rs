@@ -6,8 +6,8 @@ use std::time::Duration;
 use gw_core::{Profession, range};
 use gw_record::world::Effect;
 use gw_sim::fight::{
-    Against, Condition, DamageKind, Deed, Does, Each, Gives, OnlyIf, Per, SkillKind, Stay, To,
-    When, Which, While,
+    Against, Condition, DamageKind, Deed, Does, Each, Gives, Goes, OnlyIf, Per, SkillKind, Stay,
+    To, When, Which, While,
 };
 
 use super::effects::Reader;
@@ -268,6 +268,7 @@ fn swarm(does: Does) -> Deed {
         more: SWARM_MORE,
         range: AREA,
         after: SWARM_FLIES,
+        goes: Goes::FromOneToNext,
         struck: Vec::new(),
     };
     Deed::new(does, To::Target)

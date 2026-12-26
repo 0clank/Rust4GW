@@ -1012,6 +1012,9 @@ impl World {
                 self.units[index].skills[slot].missing_since = None;
                 continue;
             }
+            if unit.waits_with(&unit.skills[slot].skill) {
+                continue;
+            }
             let begins = only.is_early() && self.begins_on_its_way(index, slot, only);
             let unit = &self.units[index];
             let skill = unit.skills[slot].skill.clone();

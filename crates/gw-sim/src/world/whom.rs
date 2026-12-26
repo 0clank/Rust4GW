@@ -379,6 +379,10 @@ const OF_MINION_TO_SPIRITS: f32 = -0.75;
 /// of 550 recorded ones were on the party and 55% on minions, of single ones 33 and 58%. The wiki says nothing about it.
 const OF_SPIRIT_TO_AREAS: f32 = -0.2;
 const OF_MINION_TO_AREAS: f32 = -1.9;
+/// Allies that the game gives the party for a mission, such as Brother Mhenlo. The wiki says nothing about it. In five recordings of
+/// Imperial Sanctum, Unwaking Waters and Zen Daijun foes turned to a new target 59 times with one of them within 400. By chance 21 would
+/// have been such an ally, and it was 6. Shiro never attacked Mhenlo, who stood beside him for 100 s.
+const OF_ALLY_OF_MISSION: f32 = -1.6;
 /// More of them for spells that do more near a spirit. Of 60 recorded Spirit Burns 65% were on spirits and one on a minion.
 const OF_SPIRIT_WHERE_IT_HELPS: f32 = 1.0;
 const OF_MINION_WHERE_SPIRITS_HELP: f32 = -3.0;
@@ -823,6 +827,9 @@ impl World {
             }
             if !is_summoned && self.is_idle(unit) {
                 worth += of_idle;
+            }
+            if unit.is_ally_of_mission() {
+                worth += OF_ALLY_OF_MISSION;
             }
             worth += company(unit).unwrap_or(0.0);
             if unit.health_part() < HURT {

@@ -155,7 +155,9 @@ impl World {
                 continue;
             }
             match shot.what {
-                Load::Attack => self.strike_all(index, target),
+                Load::Attack => {
+                    self.strike_all(index, target);
+                }
                 Load::OfSpirit => self.spirit_hits(index, target),
                 Load::Skill(skill) => self.perform(index, target, &skill),
             }
