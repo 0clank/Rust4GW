@@ -132,6 +132,22 @@ Zaishen Challenge and Elite on the Battle Isles, the Scarred Psyche of Halloween
 
 As of 26 December 2026, commit `1f39957`. That repository has no licence, so its code cannot be copied (decision 14).
 
+### Which mission to record next
+
+A bot needs the places in a mission and the numbers of its foes, and only a recording has them, see [missions.md](missions.md). By the
+wiki, these missions of Factions can do with the action `mission`, because nothing has to be carried or used in them:
+
+| Mission | What to do | To look at |
+|---|---|---|
+| Tahnnakai Temple | Kill the bound spirit of each room, up to Vizu. Each opens the next room. Togo and Mhenlo must live | |
+| Sunjiang District | Kill the spirits at four rifts, then four of Shiro's Constructs. Togo and Mhenlo must live | A cutscene moves the party after the fourth rift |
+| Raisu Palace | Choose two allies, then kill the bosses of the Shiro'ken. Togo and Mhenlo must live | The choice is a `talk` before the `mission`. The allies change the way |
+| Nahpui Quarter | Kill four celestials, in any order | Orbs bring the party to them. Whether the bot can go through is not known. The database has the places of the four, but not of the orbs |
+| Vizunah Square | Kill the boss at each choke point, and Shiro's Construct. Togo and Mhenlo must live | Henchmen stand in for the second party |
+
+Not yet: Arborstone and Boreas Seabed, where the urn and the spear are carried, and Minister Cho's Estate, where somebody has to click on the
+compass.
+
 ## Runs (11 files)
 
 All are scripts: they time skills while running, and nearly all count lockpicks and open chests.
