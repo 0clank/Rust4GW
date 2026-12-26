@@ -152,7 +152,8 @@ fn slaves_need_the_wurm() {
 
 #[test]
 fn slaves_go_on_after_a_revival() {
-    let round = ms(400_000);
+    // In the second round, which goes from 403 s to 674 s, between the first and the second wave
+    let round = ms(450_000);
     let sim = play_farm(
         SLAVES,
         slaves_with_shrine().at(round, |world| world.kill_player()),
