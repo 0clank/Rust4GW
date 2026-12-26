@@ -722,7 +722,9 @@ impl Unit {
     pub fn spirit(id: AgentId, at: Position) -> Self {
         let mut unit = Self::npc(id, &Npc::at(at.x, at.y));
         unit.agent.allegiance = Allegiance::Spirit;
-        // GWA2_ID.au3: ID_TYPEMAP_AGGROED_MINION, spirits of ritualists
+        // GWA2_ID.au3: ID_TYPEMAP_AGGROED_MINION, spirits of ritualists. They keep it when nobody fights: the first bot, which only
+        // knew Agent::TYPES_SPIRIT, called its spirits in recordings although some stood next to it, 24 times in six maps more than
+        // 12 seconds after a fight. Skills that need a spirit it used only 10 times in all of them
         unit.agent.type_map = Agent::TYPE_IDLE_MINION | Agent::TYPE_ATTACK_STANCE;
         unit
     }
@@ -743,7 +745,6 @@ impl Unit {
         }
         unit.agent.model = gw_core::ModelId(state.is.model);
         unit.agent.level = level_of(&Some(fighter.clone()));
-        unit.agent.type_map = Agent::TYPES_SPIRIT[0];
         (unit.health, unit.max_health) = (health as f32, health);
         (unit.fighter, unit.spirit) = (Some(fighter), Some(state));
         unit

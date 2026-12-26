@@ -355,7 +355,6 @@ impl World {
     /// Heroes and foes decide what to do next.
     pub(super) fn think(&mut self) {
         self.wake_foes();
-        self.show_fight();
         self.call_pets();
         self.note_aim_of_player();
         self.watch_player_walk();
@@ -472,34 +471,6 @@ impl World {
         if attacks {
             self.followed = Some(id);
             self.attacked = Some(id);
-        }
-    }
-
-    /// In a fight spirits are of another type than [`Agent::TYPES_SPIRIT`], also those that do not attack: the bot of the recordings
-    /// did not take them for spirits, and used Summon Spirits all the time. GWA2_ID.au3: ID_TYPEMAP_AGGROED_MINION
-    ///
-    /// Those of foes are always so. After the last foe had died, the recorded player finished what was left of them in 68 of 69 cases,
-    /// and the bot only goes on for those that it does not take for spirits.
-    fn show_fight(&mut self) {
-        // Nobody is there while a map loads
-        if self.units.is_empty() || !self.units.is_there(Mark::Spirit) {
-            return;
-        }
-        let fought = self.units.fought();
-        let player = &self.units[0];
-        let is_near = |it: &Unit| it.distance_to(player) <= range::exact::SPIRIT;
-        let fights = |it: &Unit| it.fights_party() || it.is_made_by_foe() && is_near(it);
-        let is_fight = fought.iter().any(|&index| fights(&self.units[index]));
-        let shown = |it: &Unit| match is_fight || it.is_hostile() {
-            true => Agent::TYPE_IDLE_MINION | Agent::TYPE_ATTACK_STANCE,
-            false => Agent::TYPES_SPIRIT[0],
-        };
-        let spirits = self.units.with(Mark::Spirit);
-        let others =
-            spirits.filter(|(_, it)| it.spirit.is_some() && it.agent.type_map != shown(it));
-        let others: Vec<_> = others.map(|(index, it)| (index, shown(it))).collect();
-        for (index, shown) in others {
-            self.units[index].agent.type_map = shown;
         }
     }
 

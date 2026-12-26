@@ -879,6 +879,28 @@ fn the_bot_sees_that_the_spirit_of_a_dead_foe_still_fights() {
     assert!(!left[0].is_spirit());
 }
 
+/// The bot of the first recordings, which only knew the types of idle spirits, did not take those of the party for spirits, neither in a
+/// fight nor long after it.
+#[test]
+fn spirits_of_the_party_never_look_idle() {
+    let spirit = Spirit::new(10, LONG).attacks(Does::Damage(30, None));
+    let sim = Scenario::new(field())
+        .player(mage([ritual(1, spirit).recharge(LONG)]))
+        .start();
+    sim.send(&Command::UseSkill {
+        slot: SkillSlot::new(1).unwrap(),
+        target: None,
+    })
+    .unwrap();
+    wait(&sim, 20_000);
+    let session = Session::new(&sim, Control::new(), 1, |_| {});
+    let agents = session.agents().unwrap();
+    let mut spirits = agents
+        .iter()
+        .filter(|it| it.allegiance == Allegiance::Spirit);
+    assert!(!spirits.next().unwrap().is_spirit());
+}
+
 /// In recordings spirits attacked one of a foe in 7% of 2,252 attacks while a foe was in reach too, simulated ones in 32%.
 #[test]
 fn spirits_rather_attack_foes_than_their_spirits() {
