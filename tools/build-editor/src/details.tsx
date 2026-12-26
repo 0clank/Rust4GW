@@ -167,6 +167,7 @@ function Party({ team, parts, look, fight, lookAt, first }: About & { fight: num
               <th class="number">By degeneration</th>
               <th class="number">Skills a minute</th>
               <th class="number">Attacks a minute</th>
+              <th class="number">Killed foes</th>
               <th class="number">Interrupted foes</th>
               <th class="number">Knocked down foes</th>
               <th class="number">Deaths</th>
@@ -190,6 +191,7 @@ function Party({ team, parts, look, fight, lookAt, first }: About & { fight: num
                 <Cell it={it} of="worn_down" />
                 <Cell it={it} of="skills_each_minute" show={tenths} />
                 <Cell it={it} of="attacks_each_minute" show={tenths} />
+                <Cell it={it} of="kills" show={tenths} />
                 <Cell it={it} of="interrupts" show={tenths} />
                 <Cell it={it} of="knock_downs" show={tenths} />
                 <Cell it={it} of="deaths" show={tenths} />
@@ -915,6 +917,7 @@ function Foes({ game, team, parts }: About) {
             <th>Foe</th>
             <th class="number">Level</th>
             <th class="number">Killed</th>
+            <th class="number">By other foes</th>
             <th class="number">Seconds until dead</th>
             <th>Damage to the party</th>
             <th class="number">To its spirits, minions and allies</th>
@@ -937,6 +940,7 @@ function Foes({ game, team, parts }: About) {
               <td class="number whole">
                 {tenths(it.mean.killed ?? 0)} of {tenths(it.mean.all ?? 0)}
               </td>
+              <Cell it={it} of="by_foes" show={tenths} />
               <Cell it={it} of="lived" show={tenths} />
               <BarCell it={it} of="to_party" most={mostOf(rows, "to_party")} />
               <Cell it={it} of="to_others" />
@@ -948,7 +952,7 @@ function Foes({ game, team, parts }: About) {
             </tr>
             {open === it.key && (
               <tr class="more">
-                <td colSpan={11}>
+                <td colSpan={12}>
                   <FoeSkills game={game} rows={skills.filter((own) => own.of.by.key === it.key)} used={used(it.key)} />
                   <h4>What was on it from the party</h4>
                   <EffectList game={game} team={team} rows={on.filter((own) => own.of.on?.key === it.key && !own.of.isFriendly)} none="Nothing." />

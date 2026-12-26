@@ -1,6 +1,7 @@
 // What happened in the simulated runs, added up in tables: by member, by kind of foe, by skill, and over several runs.
 
 import { aliveIn, CALM, overlap, spanOf, sum, union, type Details, type End, type Owner, type Part, type Span, type Use } from "./events";
+import { isKilledByFoes } from "./runs";
 
 type Values<K extends string> = Record<K, number | null>;
 
@@ -135,6 +136,10 @@ export function ofMembers(part: Part) {
     const own = has(t) && who <= run.members.length ? row(told.whoIs(who)) : null;
     if (own) own.deaths += 1;
   }
+  for (const { died, by } of run.foes) {
+    const own = died !== null && has(died) && by !== null && "member" in by ? table.at(`${by.member}`, () => ({ member: by.member })) : null;
+    if (own) own.kills += 1;
+  }
   const all = sum(table.all, (it) => it.values.damage ?? 0);
   return table.done(({ values, of }) => {
     const own = values as Record<keyof typeof EMPTY_MEMBER, number>;
@@ -161,6 +166,7 @@ export const EMPTY_MEMBER = zeros(
   "skills_each_minute",
   "attacks",
   "attacks_each_minute",
+  "kills",
   "interrupts",
   "knock_downs",
   "alive",
@@ -435,7 +441,7 @@ export function energyBySkill({ run, told, has }: Part) {
 }
 
 export const EMPTY_FOE = {
-  ...zeros("all", "killed", "to_party", "to_others", "taken", "used", "interrupted", "knocked_down", "kills"),
+  ...zeros("all", "killed", "by_foes", "to_party", "to_others", "taken", "used", "interrupted", "knocked_down", "kills"),
   /** Seconds from when it noticed somebody until it died. */
   lived: null as number | null,
 };
@@ -458,6 +464,11 @@ export function foes({ run, told, has, fights }: Part) {
     at(who).killed += 1;
     const since = noticed.get(who);
     if (since !== undefined && since <= t) lived.add(told.whoIs(who).key, (t - since) / 1_000);
+  }
+  for (const foe of run.foes.filter((it) => isKilledByFoes(it) && has(it.died!))) {
+    const { name, level } = run.kinds[foe.kind]!;
+    const own = table.all.find((it) => it.of.foe.name === name && it.of.level === level);
+    if (own) (own.values as Record<string, number>).by_foes! += 1;
   }
   for (const [t, , target] of run.details.interrupted) if (itself.has(target) && has(t)) at(target).interrupted += 1;
   for (const [t, , target] of run.details.knocked_down) if (itself.has(target) && has(t)) at(target).knocked_down += 1;

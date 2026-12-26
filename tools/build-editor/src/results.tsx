@@ -15,6 +15,7 @@ import {
   findings,
   healingBy,
   isCleared,
+  isKilledByFoes,
   listOf,
   number,
   secondsInFights,
@@ -482,9 +483,10 @@ function Foes({ game, run }: Shown) {
   const [open, setOpen] = useState<string | null>(null);
   const kinds = run.kinds.map((kind, at) => {
     const all = run.foes.filter((it) => it.kind === at);
-    return { ...kind, at, all: all.length, dead: all.filter((it) => it.died !== null).length };
+    return { ...kind, at, all: all.length, dead: all.filter((it) => it.died !== null).length, byFoes: all.filter(isKilledByFoes).length };
   });
   const most = Math.max(1, ...kinds.map((it) => it.to_party));
+  const isWar = kinds.some((it) => it.byFoes > 0);
   return (
     <section>
       <h3>The foes</h3>
@@ -494,6 +496,7 @@ function Foes({ game, run }: Shown) {
             <th>Foe</th>
             <th class="number">Level</th>
             <th class="number">Killed</th>
+            {isWar && <th class="number">By other foes</th>}
             <th>Damage to the party</th>
             <th class="number">Members killed</th>
           </tr>
@@ -524,6 +527,7 @@ function Foes({ game, run }: Shown) {
                   <td class="number">
                     {kind.dead} of {kind.all}
                   </td>
+                  {isWar && <td class="number">{kind.byFoes || ""}</td>}
                   <td>
                     <Amount value={kind.to_party} most={most} text={number(kind.to_party)} />
                   </td>
@@ -531,7 +535,7 @@ function Foes({ game, run }: Shown) {
                 </tr>
                 {open === key && (
                   <tr class="more">
-                    <td colSpan={5}>
+                    <td colSpan={isWar ? 6 : 5}>
                       <table class="each">
                         <thead>
                           <tr>

@@ -10,6 +10,7 @@ A page to put a team for Guild Wars together, the player and up to seven heroes,
 - **Food and buffs**: consumables, blessings, summoning stones and the ranks of titles.
 - **Simulation**: the team clears one of the maps of the database in hard mode, once or up to 20 times. The statistics show how it ended and
   why, the way over the map with a replay, and what each member, each skill and each kind of foe did in each fight.
+  On the map foes walk as they did in the run. Point at one to see its way and who killed it. Those that other foes killed look different.
   [Everything in detail](#everything-in-detail) has a page of its own.
 - **Presets**: single builds to put on one member, and full teams, from the [PvX wiki](https://gwpvx.fandom.com). Each links its page. On
   the own computer there are also some teams that fail, to try the simulation.

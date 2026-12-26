@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Game } from "./numbers";
-import { clock, type Ground as Shape, type Run } from "./runs";
+import { clock, count, type Foe, type Ground as Shape, isKilledByFoes, placeOf, type Run } from "./runs";
 import type { Team } from "./team";
 
 const WIDTH = 1_000;
@@ -17,6 +17,8 @@ export function Ground({ game, team, ground, run }: { game: Game; team: Team; gr
   const end = run.looks.at.length * run.looks.every;
   const [now, setNow] = useState(end);
   const [plays, setPlays] = useState(false);
+  /** The foe whose way is shown. */
+  const [over, setOver] = useState<Foe | null>(null);
 
   const { height, at } = useMemo(() => {
     const xs = ground.pieces.flatMap((it) => [it[1], it[2], it[4], it[5]]);
@@ -69,12 +71,20 @@ export function Ground({ game, team, ground, run }: { game: Game; team: Team; gr
   }, [plays, end]);
 
   const look = Math.min(run.looks.at.length - 1, Math.floor(now / run.looks.every));
-  const way = run.looks.at.slice(0, look + 1).map((it) => at(it).map((one) => one.toFixed(1)).join(","));
+  const line = (all: Place[]) => all.map((it) => at(it).map((one) => one.toFixed(1)).join(",")).join(" ");
+  const way = line(run.looks.at.slice(0, look + 1));
   const deaths = run.fights.flatMap((fight) => fight.deaths.map((it) => ({ ...it, at: fight.at }))).filter((it) => it.t <= now);
   const here = run.looks.at[look];
   const health = run.looks.health[look] ?? [];
   const isAlive = (died: number | null) => died === null || died > now;
   const alive = run.foes.filter((it) => isAlive(it.died)).length;
+  const byFoes = run.foes.filter(isKilledByFoes).length;
+  const nameOf = (foe: Foe) => run.kinds[foe.kind]?.name;
+  const endOfFoe = ({ died, by }: Foe) => {
+    if (died === null) return "never killed";
+    const killer = by && ("kind" in by ? `the foe ${run.kinds[by.kind]?.name}` : team.members[by.member]?.name);
+    return `killed at ${clock(died)}${killer ? ` by ${killer}` : ""}`;
+  };
 
   return (
     <section class="ground">
@@ -86,7 +96,13 @@ export function Ground({ game, team, ground, run }: { game: Game; team: Team; gr
           role="img"
           aria-label={`The way of the party until ${clock(now)}. ${alive} foes are alive.`}
         >
-          <polyline class="way" points={way.join(" ")} />
+          <polyline class="way" points={way} />
+          {over && (
+            <polyline
+              class="way of-foe"
+              points={line([...over.way.filter((it) => it[0] < Math.min(now, over.died ?? now)).map(([, x, y]): Place => [x, y]), placeOf(over, now)])}
+            />
+          )}
           {ground.shrines.map((it, index) => {
             const [x, y] = at(it);
             return (
@@ -96,13 +112,21 @@ export function Ground({ game, team, ground, run }: { game: Game; team: Team; gr
             );
           })}
           {run.foes.map((foe, index) => {
-            const [x, y] = at(foe.at);
+            const [x, y] = at(placeOf(foe, now));
             const lives = isAlive(foe.died);
+            const kind = lives ? "foe" : isKilledByFoes(foe) ? "foe by-foes" : "foe dead";
             return (
-              <circle key={index} class={lives ? "foe" : "foe dead"} cx={x} cy={y} r={lives ? 5 : 3}>
+              <circle
+                key={index}
+                class={kind}
+                cx={x}
+                cy={y}
+                r={lives ? 5 : kind === "foe dead" ? 3 : 4}
+                onPointerEnter={() => setOver(foe)}
+                onPointerLeave={() => setOver(null)}
+              >
                 <title>
-                  {run.kinds[foe.kind]?.name}
-                  {foe.died === null ? ", never killed" : `, killed at ${clock(foe.died)}`}
+                  {nameOf(foe)}, {endOfFoe(foe)}
                 </title>
               </circle>
             );
@@ -133,6 +157,11 @@ export function Ground({ game, team, ground, run }: { game: Game; team: Team; gr
         <li>
           <i class="foe dead" /> Killed foe
         </li>
+        {byFoes > 0 && (
+          <li>
+            <i class="foe by-foes" /> Killed by other foes
+          </li>
+        )}
         <li>
           <i class="death" /> Death in the party
         </li>
@@ -140,6 +169,12 @@ export function Ground({ game, team, ground, run }: { game: Game; team: Team; gr
           <i class="shrine" /> Shrine
         </li>
       </ul>
+      {byFoes > 0 && (
+        <p class="quiet">
+          {count(byFoes, "foe")} {byFoes === 1 ? "was" : "were"} killed by other foes. Armies at war begin to fight as soon as the party has both on its
+          compass, even where it cannot walk to them.
+        </p>
+      )}
       <div class="replay">
         <button
           type="button"

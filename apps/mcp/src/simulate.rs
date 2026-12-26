@@ -32,6 +32,7 @@ mod skills_of_healers;
 mod statistics;
 mod summons;
 mod team;
+mod ways;
 mod weapon_fighters;
 mod weapons;
 mod words;

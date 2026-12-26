@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { findings, listOf, simulate, type Line, type Run } from "../src/runs";
+import { findings, listOf, placeOf, simulate, type Foe, type Line, type Run } from "../src/runs";
 import type { Use } from "../src/team";
 import { attack, fight, game, held, hero, member, player, run, skill, team } from "./facts";
 
@@ -16,9 +16,9 @@ test("says why a party died", () => {
       fights: [{ ...fight(65_000), killed: { Yeti: 1 }, deaths: [died(0), died(1)] }],
       kinds: [{ name: "Yeti", level: 24, to_party: 900, to_others: 0, kills: 2, skills: { 0: { ...attack, damage: 900 } } }],
       foes: [
-        { kind: 0, at: [0, 0], died: 70_000 },
-        { kind: 0, at: [0, 0], died: null },
-        { kind: 0, at: [0, 0], died: null },
+        { kind: 0, way: [[0, 0, 0]], died: 70_000, by: { member: 1 } },
+        { kind: 0, way: [[0, 0, 0]], died: null, by: null },
+        { kind: 0, way: [[0, 0, 0]], died: null, by: null },
       ],
     }),
   );
@@ -30,6 +30,32 @@ test("says why a party died", () => {
     "Died most often: Gwen (4 times).",
     "Gwen had fewer than 5 energy for 45% of the time in fights.",
   ]);
+});
+
+test("a foe is where it walked to, and lies where it died", () => {
+  const foe: Foe = {
+    kind: 0,
+    // It comes out after 1 s, waits until second 3, and walks on after the time at which it dies
+    way: [
+      [1_000, 0, 0],
+      [3_000, 0, 0],
+      [5_000, 600, 300],
+      [9_000, 600, 1_100],
+    ],
+    died: 7_000,
+    by: null,
+  };
+  const at = [0, 2_000, 4_000, 5_000, 6_000, 8_000, 60_000].map((t) => placeOf(foe, t));
+  expect(at).toEqual([
+    [0, 0],
+    [0, 0],
+    [300, 150],
+    [600, 300],
+    [600, 500],
+    [600, 700],
+    [600, 700],
+  ]);
+  expect(placeOf({ ...foe, died: null }, 60_000)).toEqual([600, 1_100]);
 });
 
 test("names skills that nobody uses, but not one for the dead if nobody died", () => {

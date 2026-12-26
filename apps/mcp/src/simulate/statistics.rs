@@ -13,6 +13,7 @@ use serde::Serialize;
 use serde_json::json;
 
 use super::details::Details;
+use super::ways::{Step, Way};
 use super::{Answer, CALM, Place, Run, VERSION};
 
 /// Between two looks at the party.
@@ -36,7 +37,6 @@ struct Seen {
     who: Who,
     model: u32,
     level: u8,
-    at: (i32, i32),
     /// For spirits and minions.
     made_by: Option<(AgentId, SkillId)>,
 }
@@ -64,6 +64,8 @@ pub struct Watched {
     seed: u64,
     members: u32,
     seen: BTreeMap<AgentId, Seen>,
+    /// Of each foe.
+    ways: BTreeMap<AgentId, Way>,
     looks: Vec<Look>,
 }
 
@@ -89,8 +91,13 @@ fn look(world: &mut World, watched: Shared) {
     if let (Some(player), Ok(mut watched)) = (world.player(), watched.lock()) {
         let mut members = vec![State::default(); watched.members as usize];
         // All foes from the start, and also those that nobody ever meets
-        let foes = world.foes().into_iter();
-        let foes = foes.map(|foe| (Who::Foe, foe));
+        let foes = world.foes();
+        let t = (EVERY * watched.looks.len() as u32).as_millis() as u64;
+        for foe in &foes {
+            let way = watched.ways.entry(foe.id).or_default();
+            way.go(t, whole(foe.position));
+        }
+        let foes = foes.into_iter().map(|foe| (Who::Foe, foe));
         let fighting = world.fighting().into_iter();
         let fighting: Vec<_> = fighting.map(|(who, _, agent, _)| (who, agent)).collect();
         for (who, agent) in fighting.iter().cloned().chain(foes) {
@@ -98,7 +105,6 @@ fn look(world: &mut World, watched: Shared) {
                 who,
                 model: agent.model.0,
                 level: agent.level,
-                at: whole(agent.position),
                 made_by: world.made_by(agent.id),
             });
         }
@@ -258,9 +264,11 @@ struct Fight {
 struct OfFoe {
     /// Place in the list of kinds.
     kind: usize,
-    at: (i32, i32),
+    way: Vec<Step>,
     /// Milliseconds since the start. `None` if it is still alive.
     died: Option<u64>,
+    /// Whoever hit it last before that. Spirits and minions count for their master. Foes of armies that are at war kill each other.
+    by: Option<Owner>,
 }
 
 /// All foes with the same name and level.
@@ -279,7 +287,8 @@ struct OfKind {
 }
 
 /// The skills of a member of the party, of a kind of foe, or of nobody who counts.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
 enum Owner {
     Member(usize),
     Kind(usize),
@@ -410,7 +419,7 @@ impl Told {
         };
         let mut kinds: BTreeMap<(String, u8), usize> = BTreeMap::new();
         let mut kind_of = BTreeMap::new();
-        let mut died_at = BTreeMap::new();
+        let mut died = BTreeMap::new();
         for (id, _) in watched.seen.iter().filter(|(_, it)| it.who == Who::Foe) {
             let own = names.of_foe(*id);
             let next = kinds.len();
@@ -448,13 +457,13 @@ impl Told {
                     let skill = made_with.unwrap_or(*skill);
                     let is_ours = !matches!(who, Who::Foe | Who::SpiritOfFoe | Who::MinionOfFoe);
                     let fight = told.fight_at(t);
+                    let hits = last.entry(*target).or_default();
+                    hits.push_back((entry.at, *by, skill, *points));
+                    if hits.len() > LAST_HITS {
+                        hits.pop_front();
+                    }
                     if let Some(member) = names.member(*target) {
                         told.members[member].taken += points;
-                        let hits = last.entry(*target).or_default();
-                        hits.push_back((entry.at, *by, skill, *points));
-                        if hits.len() > LAST_HITS {
-                            hits.pop_front();
-                        }
                         if let Some(fight) = fight {
                             told.fights[fight].taken += points;
                         }
@@ -538,9 +547,9 @@ impl Told {
                     }
                 }
                 Happened::Died(id) => {
+                    let hits = last.remove(id).unwrap_or_default();
                     if let Some(member) = names.member(*id) {
                         told.members[member].deaths += 1;
-                        let hits = last.remove(id).unwrap_or_default();
                         let death = death(entry.at, member, &hits, names);
                         let killer = hits.back().filter(|_| death.by.is_some());
                         if let Some(Owner::Kind(kind)) = killer.and_then(|it| owner(it.1).0) {
@@ -550,15 +559,22 @@ impl Told {
                             told.fights[fight].deaths.push(death);
                         }
                     } else if let Some(kind) = kind_of.get(id) {
-                        died_at.insert(*id, t);
-                        if let Some(fight) = told.fight_at(t) {
+                        // What it paid with its own health did not kill it
+                        let mut others = hits.iter().rev().filter(|it| it.1 != *id);
+                        let killer = others.next();
+                        let killer = killer.filter(|it| entry.at - it.0 <= KILLS_WITHIN);
+                        let by = killer.and_then(|it| owner(it.1).0);
+                        died.insert(*id, (t, by));
+                        // Nor did the party in this fight if other foes killed it, maybe far away
+                        let is_ours = !matches!(by, Some(Owner::Kind(_)));
+                        if let (Some(fight), true) = (told.fight_at(t), is_ours) {
                             let name = told.kinds[*kind].name.clone();
                             *told.fights[fight].killed.entry(name).or_default() += 1;
                         }
                     }
                 }
                 Happened::Revived(id) => {
-                    died_at.remove(id);
+                    died.remove(id);
                 }
                 Happened::TookWeaponSet(set) => {
                     if let Some(player) = told.members.first_mut() {
@@ -584,8 +600,9 @@ impl Told {
             .iter()
             .map(|(id, kind)| OfFoe {
                 kind: *kind,
-                at: watched.seen[id].at,
-                died: died_at.get(id).copied(),
+                way: watched.ways.get(id).map(Way::short).unwrap_or_default(),
+                died: died.get(id).map(|it| it.0),
+                by: died.get(id).and_then(|it| it.1),
             })
             .collect();
         told.read_looks(&watched.looks);
@@ -740,7 +757,6 @@ mod tests {
             who,
             model: 7,
             level: 26,
-            at: (100, 200),
             made_by,
         };
         let watched = Watched {
@@ -754,6 +770,7 @@ mod tests {
                 (SPIRIT, seen(Who::Spirit, Some((HERO, BLOODSONG)))),
             ]),
             looks,
+            ..Watched::default()
         };
         let names = Names {
             seen: &watched.seen,
@@ -832,6 +849,38 @@ mod tests {
         assert_eq!(died, [Some(24_000), None]);
         // Somebody who dies outside of a fight still died
         assert_eq!(told.members[1].deaths, 1);
+    }
+
+    #[test]
+    fn a_dead_foe_tells_who_killed_it() {
+        let log = [
+            (1_000, hurt(PLAYER, YETI, Who::Foe, 30.0, STRIKE)),
+            (2_000, hurt(OTHER_YETI, YETI, Who::Foe, 400.0, STRIKE)),
+            // It pays for a skill with its health
+            (2_500, hurt(YETI, YETI, Who::Foe, 50.0, NONE)),
+            (3_000, Happened::Died(YETI)),
+            (9_000, hurt(SPIRIT, OTHER_YETI, Who::Foe, 25.0, BLOODSONG)),
+            (9_000, Happened::Died(OTHER_YETI)),
+        ];
+        let by = |told: &Told| told.foes.iter().map(|it| it.by).collect::<Vec<_>>();
+        let killers = [Some(Owner::Kind(0)), Some(Owner::Member(1))];
+        let of_both = told(&log, &[], Vec::new());
+        assert_eq!(by(&of_both), killers);
+        // The other one is no success of the party
+        let killed = &of_both.fights[0].killed;
+        assert_eq!(killed, &BTreeMap::from([("Red Yeti".to_owned(), 1)]));
+        // Long after the last hit nobody did it, and whoever is brought back was not killed
+        let log = [
+            (1_000, hurt(PLAYER, YETI, Who::Foe, 30.0, STRIKE)),
+            (20_000, Happened::Died(YETI)),
+            (21_000, hurt(PLAYER, OTHER_YETI, Who::Foe, 30.0, STRIKE)),
+            (21_000, Happened::Died(OTHER_YETI)),
+            (22_000, Happened::Revived(OTHER_YETI)),
+        ];
+        let told = told(&log, &[], Vec::new());
+        assert_eq!(by(&told), [None, None]);
+        let died: Vec<_> = told.foes.iter().map(|it| it.died).collect();
+        assert_eq!(died, [Some(20_000), None]);
     }
 
     #[test]

@@ -74,6 +74,15 @@ export interface OfKind {
   skills: Record<string, OfSkill>;
 }
 
+export interface Foe {
+  kind: number;
+  /** Where it was when. In between it walked straight, and after the last one it stayed. */
+  way: [t: number, x: number, y: number][];
+  died: number | null;
+  /** The member of the party or the kind of foe that killed it. */
+  by: { member: number } | { kind: number } | null;
+}
+
 export interface Run {
   is: "run";
   seed: number;
@@ -86,7 +95,7 @@ export interface Run {
   members: OfMember[];
   fights: Fight[];
   kinds: OfKind[];
-  foes: { kind: number; at: [number, number]; died: number | null }[];
+  foes: Foe[];
   shrines: [t: number, at: [number, number]][];
   looks: { every: number; at: [number, number][]; health: number[][]; energy: number[][] };
   /** Everybody who was there. */
@@ -142,6 +151,20 @@ export const isCleared = (run: Run) => run.left === 0 && run.error === null;
 
 /** "Run 2". `first` is the seed of the first one. */
 export const capitalRun = (run: Run, first: number) => `Run ${run.seed - first + 1}`;
+
+/** Where a foe was at some time, or where it lies dead. */
+export function placeOf({ way, died }: Foe, now: number): [x: number, y: number] {
+  const t = Math.min(now, died ?? Infinity);
+  const next = way.findIndex((it) => it[0] > t);
+  const [from, x, y] = way.at(next < 0 ? -1 : Math.max(0, next - 1)) ?? [0, 0, 0];
+  if (next <= 0) return [x, y];
+  const [to, toX, toY] = way[next]!;
+  const part = (t - from) / (to - from);
+  return [x + (toX - x) * part, y + (toY - y) * part];
+}
+
+/** Foes of armies that are at war kill each other. */
+export const isKilledByFoes = ({ died, by }: Foe) => died !== null && by !== null && "kind" in by;
 
 export function endOf(run: Run): string {
   if (isCleared(run)) return "Cleared";

@@ -208,3 +208,18 @@ test("how long a foe lived after it had noticed somebody", () => {
   expect(yeti).toMatchObject({ all: 1, killed: 1, lived: 5 });
   expect(claw).toMatchObject({ all: 1, killed: 0, lived: null });
 });
+
+test("a foe killed by other foes is no kill of the party", () => {
+  const foe = (kind: number, died: number | null, by: Run["foes"][number]["by"]) => ({ kind, way: [], died, by });
+  const later = { ...fight(20_000), to: 30_000 };
+  const war = {
+    ...played({ died: [[2_000, YETI], [25_000, CLAW]] }, [fight(0), later]),
+    foes: [foe(0, 2_000, { kind: 1 }), foe(1, 25_000, { member: 1 }), foe(1, null, null)],
+  };
+  const killsIn = (fight: Fight | null) => ofMembers(partOf(war, fight)).map((it) => it.values.kills);
+  expect(killsIn(null)).toEqual([0, 1]);
+  expect(killsIn(war.fights[0]!)).toEqual([0, 0]);
+  const [yeti, claw] = foes(partOf(war, null)).map((it) => it.values);
+  expect(yeti).toMatchObject({ killed: 1, by_foes: 1 });
+  expect(claw).toMatchObject({ killed: 1, by_foes: 0 });
+});

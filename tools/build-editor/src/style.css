@@ -1209,7 +1209,9 @@ tr.more > td {
 }
 
 .map .foe { fill: var(--cinnabar); stroke: var(--paper); stroke-width: 1.5; }
+.map .way.of-foe { stroke: var(--cinnabar); stroke-dasharray: 5 4; }
 .map .foe.dead { fill: #6d7f78; }
+.map .foe.by-foes { fill: var(--panel); stroke: var(--cinnabar); stroke-width: 2; }
 .map .shrine { fill: var(--gold); stroke: var(--ink); stroke-width: 1; }
 .map .party { fill: var(--jade); stroke: #fff; stroke-width: 3; }
 .death { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; }
@@ -1236,6 +1238,7 @@ tr.more > td {
 .legend i.party { background: var(--jade); }
 .legend i.foe { background: var(--cinnabar); }
 .legend i.foe.dead { background: #6d7f78; width: 8px; height: 8px; }
+.legend i.foe.by-foes { background: var(--panel); border: 2px solid var(--cinnabar); width: 10px; height: 10px; }
 .legend i.shrine { background: var(--gold); border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .legend i.death {
   border-radius: 0;
