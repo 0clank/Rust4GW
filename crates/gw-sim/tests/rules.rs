@@ -1033,7 +1033,7 @@ fn whoever_made_a_spirit_gains_health_and_is_not_healed() {
 /// <https://wiki.guildwars.com/wiki/%22Fall_Back!%22>: heroes use it to be faster, but not if all have something else for that.
 #[test]
 fn heroes_shout_for_speed_only_while_the_party_walks_and_somebody_is_slow() {
-    let uses = |walks: bool, has_other: bool| {
+    let uses = |walks: bool, has_other: bool, seed: u64| {
         let faster = |id: u32| {
             let stay = Stay::new(LONG).gives(Gives::FasterMove(33));
             let deed = Deed::new(Does::Leaves(stay), To::Party(2_500.0));
@@ -1048,6 +1048,7 @@ fn heroes_shout_for_speed_only_while_the_party_walks_and_somebody_is_slow() {
         let sim = Scenario::new(field([foe]))
             .player(player([faster(2)]))
             .hero(HeroId(1), player([faster(1)]))
+            .seed(seed)
             .start();
         if has_other {
             use_skill(&sim, 1, 0);
@@ -1062,9 +1063,15 @@ fn heroes_shout_for_speed_only_while_the_party_walks_and_somebody_is_slow() {
         }
         times_used(&sim, 1)
     };
-    assert_eq!(uses(false, false), 0);
-    assert_eq!(uses(true, false), 1);
-    assert_eq!(uses(true, true), 0);
+    let of_ten = |walks, has_other| {
+        (0..10)
+            .map(|seed| uses(walks, has_other, seed))
+            .sum::<usize>()
+    };
+    assert_eq!(of_ten(false, false), 0);
+    // Of 100 heroes 96 did it, nearly all of them at once
+    assert!(of_ten(true, false) >= 8);
+    assert_eq!(of_ten(true, true), 0);
 }
 
 /// On whom a hero uses this skill. The player attacks the first of three foes who fight, and the last one has the least health.

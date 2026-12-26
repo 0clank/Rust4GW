@@ -86,7 +86,12 @@ const FOR_WOUNDS_TOO: (SkillId, f32) = (SkillId(1234), 0.33);
 const HURT_ON_THE_WAY: f32 = 0.8;
 /// How often a hero that could use it thinks of that in a fight. Recorded ones used "Fall Back!" and "Incoming!" 22 to 33 times in a
 /// minute with somebody like that in reach, and simulated ones 50 to 65 times without this.
-const FOR_WALKERS_IN_FIGHTS: f32 = 0.1;
+const FOR_WALKERS_IN_FIGHTS: f32 = 0.35;
+/// The same between fights: 28 times in a minute, and 18 times if the other one of the two is in effect. Simulated ones were at 41 and 58.
+const FOR_WALKERS_BETWEEN_FIGHTS: f32 = 0.2;
+/// For so long after a shout a hero uses no other one, in fights and between them. The wiki has nothing about it. Recorded heroes used one
+/// within 0.5 s of another in 12 of 958 cases in fights, and within 1 s in 7 of 449 between them. Without this it was 37 of 843 and 51 of 481.
+const BETWEEN_SHOUTS: (Duration, Duration) = (ms(500), ms(1_000));
 /// Below this part of its health somebody is healed before others are cured.
 const DYING: f32 = 0.4;
 /// Of everybody without anything that makes faster or slower, in points per second. `Fighter::new` has the same
@@ -117,6 +122,9 @@ const TOO_LATE: [(SkillId, f32); 2] = [(DEATH_NOVA, 0.2), (SHIELD_OF_REGENERATIO
 /// Chance that a foe looks each 100 ms if somebody needs healing, in the middle of its attacks. Without it, recorded foes used
 /// Orison of Healing half as often as simulated ones.
 const NOTICES_WOUNDS: f32 = 0.04;
+/// The same for somebody who walks past a foe with "None Shall Pass!". Recorded foes shouted 33 times in the 48 s in which somebody moved
+/// within 240 and it was ready.
+const NOTICES_WALKERS: f32 = 0.05;
 /// Foes only give half of their health for somebody with at least this part of it.
 const UNHURT: f32 = 0.95;
 /// Minions are healed all at once when so many of the party's have less than this part of their health.
@@ -249,8 +257,9 @@ const WAITS_FOR_MORE: f32 = 0.14;
 const HARMS_WHO_IS_THERE: f32 = 3.0;
 /// Chance that a foe wants a skill that harms only those around itself while nobody is there, each time that it thinks of it. Recorded foes
 /// began 2 of 72 such skills with nobody near, where any of the party was within 1,500: Inferno, Aftershock, Unholy Feast, Shockwave
-/// and "None Shall Pass!".
-const HITS_NOBODY: f32 = 0.02;
+/// and "None Shall Pass!". That one knocks down only those who move, and somebody fell in 44 of 50 recorded uses, but in 80 of 461
+/// simulated ones while anybody near was enough. The second one is for skills that take no time: foes think of them more often.
+const HITS_NOBODY: (f32, f32) = (0.02, 0.003);
 /// For so long after another foe has begun a skill on somebody, a foe leaves out the same skill on that one, and so often it uses it all
 /// the same. The wiki has nothing about it. In recordings of 21 maps a foe did so 335 times in the first 1.75 s and simulated ones 997
 /// times without this, whether the skill takes 0.75 or 3 s, and after that as often as they. Of 597 recorded Ice Spears 8 were begun
@@ -288,6 +297,18 @@ const OVERLOOKS_SPELLS: f32 = 0.4;
 const OVERLOOKS_SPELLS_OUT_OF_REACH: f32 = 0.05;
 /// Chance that it then thinks of a spell that is always ready.
 const FALLS_BACK_OUT_OF_REACH: f32 = 0.9;
+
+/// Whether it is a shout like "None Shall Pass!".
+fn stops_walkers(skill: &SimSkill) -> bool {
+    let is_against_them = |deed: &Deed| deed.against.contains(&Against::Moving);
+    skill.is_instant() && skill.aim == Aim::Own && skill.deeds.iter().any(is_against_them)
+}
+
+/// See [`HITS_NOBODY`].
+fn hits_nobody(skill: &SimSkill) -> f32 {
+    let (others, instants) = HITS_NOBODY;
+    if skill.is_instant() { instants } else { others }
+}
 
 /// Foes notice that they can interrupt somebody at any time within so many times what the spell takes, as often early as late,
 const NOTICES_WITHIN: f32 = 1.2;
@@ -389,13 +410,15 @@ pub(super) enum Only {
     All,
     Healing,
     Interrupting,
+    /// Shouts that harm only those near who move.
+    Stopping,
     /// Interrupts, and what heroes use all the time.
     Usual,
     /// Shouts and stances for whoever uses them.
     AtOnce,
     /// Skills for whoever uses them that need no time before they work.
     WithoutCasting,
-    /// Everything but what is kept up, and what heals all minions.
+    /// Everything but what is kept up, what heals all minions, and shouts and stances for whoever uses them.
     WithoutRenewing,
     /// Only that.
     Renewing,
@@ -798,6 +821,8 @@ impl World {
             Only::Healing
         } else if self.can_interrupt(index) {
             Only::Interrupting
+        } else if self.dice.roll() < NOTICES_WALKERS {
+            Only::Stopping
         } else {
             return Doing::Attack(id);
         };
@@ -904,12 +929,24 @@ impl World {
             let unit = &self.units[index];
             let skill = unit.skills[slot].skill.clone();
             let waits = waits_for_wounds(unit, &skill).is_some();
+            let waits_after_shout = match aim {
+                Some(_) => BETWEEN_SHOUTS.0,
+                None => BETWEEN_SHOUTS.1,
+            };
+            let has_shouted = |at: Duration| now < at + waits_after_shout;
+            if unit.is_hero()
+                && skill.kind == SkillKind::Shout
+                && unit.shouted_at.is_some_and(has_shouted)
+            {
+                continue;
+            }
             // Foes spend time and energy on a skill too if nothing of what it does is simulated
             let is_idle = skill.deeds.is_empty() && !unit.is_foe();
             let is_left_out = match only {
                 Only::All | Only::InARow => false,
                 Only::Healing => !(waits || heals_somebody(&skill)) || !falls_back_on(&skill),
                 Only::Interrupting => !unit.waits_to_interrupt(&skill),
+                Only::Stopping => !stops_walkers(&skill),
                 Only::Usual => {
                     let target = aim.map(|it| &self.units[it]);
                     !unit.waits_to_interrupt(&skill) && !is_usual(&skill, target)
@@ -920,7 +957,10 @@ impl World {
                         || skill.data.weapon != 0
                         || skill.aim != Aim::Own
                 }
-                Only::WithoutRenewing => skill.is_kept_up || heals_all_minions(&skill),
+                Only::WithoutRenewing => {
+                    let is_shout = skill.is_instant() && skill.aim == Aim::Own;
+                    skill.is_kept_up || heals_all_minions(&skill) || is_shout
+                }
                 Only::Renewing => !(skill.is_kept_up || heals_all_minions(&skill)),
                 Only::OnItsWay | Only::EntersCombat => !begins,
                 Only::First => unit.opening.is_none_or(|it| it.weighed[slot]),
@@ -983,7 +1023,7 @@ impl World {
                     || self.dice.roll() < LEAVES_IT_TO_OTHERS.1)
                 && (!self.units[index].is_foe()
                     || self.harms_around_itself(index, &skill) != Some(false)
-                    || self.dice.roll() < HITS_NOBODY)
+                    || self.dice.roll() < hits_nobody(&skill))
             {
                 wishes.push((urgency, slot, self.units[target].id()));
             }
@@ -1161,7 +1201,8 @@ impl World {
                 .any(is_there)
     }
 
-    /// Whether somebody is there whom a skill harms that is only for those around whoever uses it. Nothing for all other skills.
+    /// Whether somebody is there whom a skill harms that is only for those around whoever uses it, and somebody who moves for
+    /// "None Shall Pass!". Nothing for all other skills.
     fn harms_around_itself(&self, index: usize, skill: &SimSkill) -> Option<bool> {
         let own = &self.units[index];
         let range = |deed: &Deed| match deed.to {
@@ -1176,11 +1217,15 @@ impl World {
         // "None Shall Pass!" recharges faster if it has hit somebody
         let recharges = |deed: &Deed| matches!(deed.what, Does::RechargeBy(..));
         let deeds = skill.deeds.iter().filter(|deed| !recharges(deed));
-        let ranges: Option<Vec<_>> = deeds.map(range).collect();
-        let far = ranges?.into_iter().fold(0.0, f32::max);
+        let deeds: Option<Vec<_>> = deeds.map(|deed| Some((range(deed)?, deed))).collect();
+        let deeds = deeds?;
+        let far = deeds.iter().map(|it| it.0).fold(0.0, f32::max);
         let mut units = self.units.near(own.agent.position, far);
-        Some(units.any(|(_, unit)| {
-            unit.can_be_hurt() && unit.is_against(own) && unit.distance_to(own) <= far
+        Some(units.any(|(other, unit)| {
+            let is_hit = |(range, deed): &(f32, &Deed)| {
+                unit.distance_to(own) <= *range && self.suits(index, other, deed)
+            };
+            unit.can_be_hurt() && unit.is_against(own) && deeds.iter().any(is_hit)
         }))
     }
 
@@ -1515,8 +1560,15 @@ impl World {
                 slow |= unit.speed_now() <= USUAL_SPEED;
                 hurt |= unit.is_moving() && unit.health_part() < HURT_ON_THE_WAY;
             }
-            let thinks = aim.is_none() || luck < FOR_WALKERS_IN_FIGHTS;
-            let is_of_use = slow && 2 * moving >= all || heals && hurt && thinks;
+            let is_calm = aim.is_none();
+            let often = if is_calm {
+                FOR_WALKERS_BETWEEN_FIGHTS
+            } else {
+                FOR_WALKERS_IN_FIGHTS
+            };
+            let is_of_use =
+                slow && 2 * moving >= all && (!is_calm || luck < FOR_WALKERS_BETWEEN_FIGHTS)
+                    || heals && hurt && luck < often;
             return is_of_use.then_some((5, index));
         }
         // Everything else only in a fight, except for what is always kept up

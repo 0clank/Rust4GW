@@ -1136,11 +1136,12 @@ impl World {
 
     /// What a hero does on its way to the player: without a foe it still heals, raises and renews.
     fn on_its_way(&mut self, index: usize, flag: Option<Position>) -> Doing {
-        if self.comes_true(SHOUTS_ON_ITS_WAY * THINK.as_secs_f32()) {
-            self.shouts(index, None, flag);
-            if let Some(skill) = self.wish_of_hero(index, None, Only::WithoutCasting, flag) {
-                return skill;
-            }
+        // One at a time, and a shout does not make it stop
+        if self.comes_true(SHOUTS_ON_ITS_WAY * THINK.as_secs_f32())
+            && !self.shouts(index, None, flag)
+            && let Some(skill) = self.wish_of_hero(index, None, Only::WithoutCasting, flag)
+        {
+            return skill;
         }
         if let Some(skill) = self.begins_before_it_is_there(index, flag) {
             return skill;
@@ -1166,8 +1167,6 @@ impl World {
         if !goes_on && !self.comes_true(often * THINK.as_secs_f32()) {
             return back;
         }
-        // A shout does not make it stop
-        self.shouts(index, None, flag);
         let skill = self.wish_of_hero(index, None, Only::WithoutRenewing, flag);
         skill.unwrap_or(back)
     }
@@ -2117,6 +2116,7 @@ impl World {
         let unit = &mut self.units[index];
         let cost = unit.cost_of(slot);
         let used = &unit.skills[slot].skill;
+        let used_kind = used.kind;
         let skill = &used.data;
         let time = if let Some(time) = unit.strikes_after(used) {
             time
@@ -2154,6 +2154,9 @@ impl World {
             }
         }
         unit.used_skill_last = true;
+        if used_kind == SkillKind::Shout {
+            unit.shouted_at = Some(self.now);
+        }
         if unit.is_awake_foe() {
             unit.opening = None;
         }
@@ -2250,11 +2253,14 @@ impl World {
         self.shouts(index, aim, flag);
     }
 
-    /// A hero uses a shout or a stance, if it has one to use, and goes on with what it does.
-    fn shouts(&mut self, index: usize, aim: Option<usize>, flag: Option<Position>) {
-        if let Some(Doing::Use(slot, _)) = self.wish_of_hero(index, aim, Only::AtOnce, flag) {
-            self.use_at_once(index, slot);
-        }
+    /// A hero uses a shout or a stance, if it has one to use, and goes on with what it does. Whether it had one.
+    fn shouts(&mut self, index: usize, aim: Option<usize>, flag: Option<Position>) -> bool {
+        let wish = self.wish_of_hero(index, aim, Only::AtOnce, flag);
+        let Some(Doing::Use(slot, _)) = wish else {
+            return false;
+        };
+        self.use_at_once(index, slot);
+        true
     }
 
     fn finish_cast(&mut self, index: usize, cast: Cast) {

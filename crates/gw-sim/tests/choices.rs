@@ -664,6 +664,33 @@ fn foes_seldom_use_what_harms_only_those_around_them_while_nobody_is_there() {
     }
 }
 
+/// "None Shall Pass!" knocks down those near who move, and somebody fell in 44 of 50 recorded uses.
+#[test]
+fn foes_keep_a_shout_against_those_who_move_until_somebody_does() {
+    let uses = |walks: bool| {
+        let uses = (0..10).map(|seed| {
+            let falls = Deed::new(Does::KnockDown(ms(2_000)), around(252.0));
+            let falls = falls.against([Against::Moving]);
+            let faster = Deed::new(Does::RechargeBy(Which::This, ms(1_000)), To::Own);
+            let foe = Foe::at(100.0, 0.0).health(100_000).reach(1_000.0);
+            let foe = foe.fighter(unarmed().speed(0.0));
+            let shout = skill(5, SkillKind::Shout, Aim::Own, [falls, faster]);
+            let sim = start([foe.skill(shout)], player([]), seed);
+            for turn in 0..60 {
+                let to = Position::new(if turn % 2 == 0 { 200.0 } else { 0.0 }, 0.0);
+                if walks {
+                    sim.send(&Command::Move(to)).unwrap();
+                }
+                wait(&sim, 1_000);
+            }
+            used(&sim).len()
+        });
+        uses.sum::<usize>()
+    };
+    let (standing, walking) = (uses(false), uses(true));
+    assert!(15 * standing < walking, "{standing} and {walking}");
+}
+
 /// With somebody beside them recorded foes touched it in 47% of 720 choices after a skill, although other spells were ready.
 #[test]
 fn foes_prefer_to_touch_somebody_beside_them() {

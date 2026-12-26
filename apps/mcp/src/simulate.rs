@@ -227,8 +227,11 @@ const GOLD_OF_FOE: u32 = 50;
 const STAFF: ModelId = ModelId(735);
 const KIND_OF_STAFF: u32 = 26;
 const WHITE: u32 = 2621;
-/// A hero who used a skill less than once in so many seconds of fights had it switched off most of the time.
+/// A hero who used a skill less than once in so many seconds of fights had it switched off most of the time,
 const SELDOM: f64 = 200.0;
+/// but not if it does one of these. Heroes use that only for somebody who needs it, see https://wiki.guildwars.com/wiki/Shatter_Hex and
+/// https://wiki.guildwars.com/wiki/%22Fall_Back!%22, and the longer the way between the fights is, the more seldom in fights.
+const FOR_SOMEBODY_WHO_NEEDS_IT: [&str; 3] = ["resurrect", "remove_hex", "faster_move"];
 
 /// What skills go by that no other skill can change.
 const FIXED_RANKS: [&str; 8] = [
@@ -1729,10 +1732,10 @@ impl<'a> Loader<'a> {
             let Some(skill) = self.skill(*id, reach, &gear, &rank) else {
                 continue;
             };
-            let known = &self.skills[id];
-            let is_revival = known.does.iter().any(|it| it.what == "resurrect");
+            let mut does = self.skills[id].does.iter();
+            let waits = does.any(|it| FOR_SOMEBODY_WHO_NEEDS_IT.contains(&it.what.as_str()));
             // Out of the bar, and not only switched off: the bot switches skills on
-            if !(build.is_hero && is_seldom(build, id) && !is_revival) {
+            if !(build.is_hero && is_seldom(build, id) && !waits) {
                 character = character.skill(skill);
             }
         }
@@ -2260,6 +2263,28 @@ mod tests {
                 assert!(made.contains(&part), "{part}: {made}");
             }
         }
+    }
+
+    /// Bloodsong was switched off for a hero that used it 7 times in 2,565 s. On eight maps "Fall Back!" was as seldom, because hardly anybody
+    /// walked hurt in fights, and heroes had it all the same.
+    #[test]
+    fn a_hero_keeps_what_is_only_for_somebody_who_needs_it() {
+        let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut loader = Loader::new(&home).unwrap();
+        // Bloodsong, "Fall Back!" and Shatter Hex
+        let skills = [1253, 1595, 67];
+        loader.learn(&skills).unwrap();
+        let build = SeenBuild {
+            is_hero: true,
+            profession: Some("ritualist".to_owned()),
+            skills: skills.to_vec(),
+            fight_seconds: 2_565.0,
+            used: skills.iter().map(|id| (*id, 7)).collect(),
+            ..SeenBuild::default()
+        };
+        let made = format!("{:?}", loader.character(&build, &[]).unwrap());
+        let has = |id: u32| made.contains(&format!("id: SkillId({id})"));
+        assert_eq!(skills.map(has), [false, true, true]);
     }
 
     /// https://wiki.guildwars.com/wiki/Volfen_Blessing: the attacks of the wolf, and the totem that ends the form.

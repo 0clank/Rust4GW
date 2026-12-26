@@ -338,22 +338,28 @@ fn foes_attack_between_their_skills_but_not_always() {
                 .recharge(Duration::ZERO),
         );
     let player = mage([]).health(100_000);
-    let sim = Scenario::new(field().foe(foe)).player(player).start();
-    wait(&sim, 4_000_000);
-    let log = sim.log();
-    let uses: Vec<Duration> = log
-        .iter()
-        .filter(|it| matches!(it.what, Happened::SkillUsed { .. }))
-        .map(|it| it.at)
-        .collect();
-    let between = uses.windows(2).map(|two| two[1] - two[0]);
-    let at_once = between.filter(|time| *time < ms(2_300)).count() as f32;
-    let part = at_once / uses.len() as f32;
+    let (mut uses, mut at_once, mut attacks) = (0, 0, 0);
+    // One seed alone gave 12 to 23%
+    for seed in 0..6 {
+        let map = field().foe(foe.clone());
+        let sim = Scenario::new(map).player(player.clone()).seed(seed).start();
+        wait(&sim, 2_000_000);
+        let log = sim.log();
+        let used = log
+            .iter()
+            .filter(|it| matches!(it.what, Happened::SkillUsed { .. }));
+        let used: Vec<Duration> = used.map(|it| it.at).collect();
+        let between = used.windows(2).map(|two| two[1] - two[0]);
+        at_once += between.filter(|time| *time < ms(2_300)).count();
+        let is_attack = |it: &&Entry| matches!(it.what, Happened::Attacks { .. });
+        attacks += log.iter().filter(is_attack).count();
+        uses += used.len();
+    }
+    let part = at_once as f32 / uses as f32;
     // 10% right after a skill, and some more in the middle of the first attack
     assert!((0.16..0.28).contains(&part), "{part}");
     // An attack is the last one in 1 of 4 cases, so 4 attacks follow on 90% of the skills
-    let is_attack = |it: &&Entry| matches!(it.what, Happened::Attacks { .. });
-    let attacks = log.iter().filter(is_attack).count() as f32 / uses.len() as f32;
+    let attacks = attacks as f32 / uses as f32;
     assert!((3.0..4.2).contains(&attacks), "{attacks}");
 }
 

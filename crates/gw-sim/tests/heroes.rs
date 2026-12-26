@@ -443,6 +443,24 @@ fn heroes_use_a_shout_that_heals_those_who_walk_for_the_hurt_too() {
     assert_eq!(shouts(0.7, false), 0);
 }
 
+/// Between fights 2 of 149 recorded ones of "Fall Back!" and "Incoming!" came within 0.5 s of the other one, and 6 within 1 s.
+#[test]
+fn heroes_do_not_use_two_shouts_for_those_who_walk_at_once() {
+    let mut both = (0, 0);
+    for seed in 0..40 {
+        let heroes = [member([faster_and_healed(5), faster_and_healed(6)])];
+        let sim = party([asleep(4_500.0)], member([]), heroes, seed);
+        sim.world(|world| world.set_health(world.player().unwrap().id, 0.5));
+        walk(&sim, 6);
+        let (one, other) = (uses(&sim, 5), uses(&sim, 6));
+        both.0 += usize::from(!one.is_empty() || !other.is_empty());
+        let together = |a: Duration| other.iter().any(|b| a.abs_diff(b.0) < ms(900));
+        let together = one.iter().any(|a| together(a.0));
+        both.1 += usize::from(together);
+    }
+    assert!(both.0 > 20 && both.1 == 0, "{both:?}");
+}
+
 /// Between fights they used 3 to 6 of these in 100 s at any distance from the player up to 1,400.
 #[test]
 fn heroes_heal_on_their_way_to_the_player() {
@@ -1530,14 +1548,18 @@ fn heroes_use_only_spells_to_get_energy_from_others_than_their_target() {
         let stop = Deed::new(Does::Interrupt { only_spells: false }, To::Target);
         let gains = Deed::new(Does::GainEnergy(1), To::Own);
         let hero = member([skill(2, kind, Aim::Foe, [stop, gains])]);
-        let slow = hurts(1).activation(ms(2_000)).recharge(ms(3_000));
-        let foes = [foe(900.0, 0.0), foe(900.0, 100.0).skill(slow)];
-        let sim = party(foes, member([]), [hero], 1);
-        call(&sim);
-        wait(&sim, 120_000);
-        uses(&sim, 2).len()
+        // One seed gave 4 to 16 uses of the spell
+        let used = (0..4).map(|seed| {
+            let slow = hurts(1).activation(ms(2_000)).recharge(ms(3_000));
+            let foes = [foe(900.0, 0.0), foe(900.0, 100.0).skill(slow)];
+            let sim = party(foes, member([]), [hero.clone()], seed);
+            call(&sim);
+            wait(&sim, 120_000);
+            uses(&sim, 2).len()
+        });
+        used.sum::<usize>()
     };
-    assert!(on_another(SkillKind::Spell) > 5);
+    assert!(on_another(SkillKind::Spell) > 20);
     assert_eq!(on_another(SkillKind::Signet), 0);
 }
 
@@ -1892,10 +1914,11 @@ fn the_whole_party_enters_combat_when_the_first_hero_begins_with_a_foe() {
         let first = begun(5).unwrap();
         [recuperation, stand_your_ground].map(|id| begun(id) == Some(first))
     };
-    let all: Vec<_> = (0..100).map(begins).collect();
+    // 1,500 seeds gave 27% shouts, but 100 of them only 21
+    let all: Vec<_> = (0..400).map(begins).collect();
     let [rituals, shouts] = [0, 1].map(|which| all.iter().filter(|it| it[which]).count());
-    assert!((5..=25).contains(&rituals), "{rituals}");
-    assert!((22..=50).contains(&shouts), "{shouts}");
+    assert!((20..=100).contains(&rituals), "{rituals}");
+    assert!((88..=200).contains(&shouts), "{shouts}");
 }
 
 /// Two streets 800 apart are joined only at their left end, 3,000 away. The foe on the other one is 150 out of the reach of the hero, but

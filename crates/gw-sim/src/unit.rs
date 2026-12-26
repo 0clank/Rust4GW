@@ -106,6 +106,8 @@ pub(crate) struct Unit {
     pub opening: Option<Opening>,
     /// Has used a skill since it began an attack.
     pub used_skill_last: bool,
+    /// When it used its last shout.
+    pub shouted_at: Option<Duration>,
     /// Its target has gone away since its last attack, and it goes after it.
     pub follows: bool,
     /// It was attacking when it began the last skill, and not in the middle of using skills.
@@ -507,6 +509,7 @@ impl Unit {
             attacks_until: Duration::ZERO,
             opening: Some(Opening::default()),
             used_skill_last: false,
+            shouted_at: None,
             follows: false,
             was_attacking: false,
             noticed: Noticed::default(),
