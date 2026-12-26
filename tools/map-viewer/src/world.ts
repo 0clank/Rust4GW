@@ -9,7 +9,8 @@ import { allLinks, splitAt, splitHeights, type Ground } from "./portal";
 import { isKind, type Kind as NpcKind } from "./kinds";
 import { OUTPOSTS, placesOf, type About as AboutOutpost } from "./outposts";
 import portals from "./portals.json";
-import { inOrder, shortName, whatOf, type MapEntry, type What } from "./names";
+import { isMission } from "./missions";
+import { inOrder, shortName, whatOf, whatOutpost, type MapEntry, type What } from "./names";
 import { beyondOf, isNear, kindOf, unreachable, type Kind, type Owner } from "./reach";
 import type { Heights } from "./relief";
 import { WAYS } from "./ways";
@@ -184,6 +185,8 @@ export interface Foe extends Point {
 export interface Group extends Point {
   number: number;
   hard: boolean;
+  /** The name of the mission that it is in. Null if it is in none */
+  mission: string | null;
   /** How far the middle was from there in a visit, on average */
   varies: number;
   seen: number;
@@ -272,10 +275,17 @@ export class World {
   /** By the number of the recorded NPC */
   private readonly wiki: Map<number, WikiNpc>;
   private readonly kinds: Map<number, NpcKind>;
+  /** The numbers of the maps that are missions */
+  private readonly missions: ReadonlySet<number>;
 
   private constructor(private readonly db: Database, private readonly ground: Database | undefined) {
     this.placed = ground !== undefined && has(ground, "map_place") === 1;
     if (ground && this.placed) addPlaces(db, ground);
+    const places = this.placed ? rowsOf(db, "SELECT map, what FROM map_place") : [];
+    this.missions = new Set([
+      ...[...OUTPOSTS].filter(([, { kind }]) => kind === "mission").map(([map]) => map),
+      ...places.filter((r) => isMission(text(r.what) as What | null)).map((r) => Number(r.map)),
+    ]);
     this.wiki = wikiNpcs(db);
     // A database from before it had them
     const kinds = has(db, "npc_kind") === 1 ? rowsOf(db, "SELECT npc, kind FROM npc_is") : [];
@@ -736,6 +746,8 @@ export class World {
     );
     const sizes = of("SELECT s.* FROM spawn_size s JOIN spawn_group g ON g.id = s.spawn_group WHERE g.map = ? ORDER BY s.foes");
     const patrols = of("SELECT p.* FROM spawn_point p JOIN spawn_group g ON g.id = p.spawn_group WHERE g.map = ? ORDER BY p.place");
+    const [about] = this.missions.has(map) ? this.rows("SELECT m.id, l.name FROM map m LEFT JOIN location l ON l.id = m.location WHERE m.id = ?", map) : [];
+    const mission = about ? OUTPOSTS.get(map)?.name ?? shortName(mapName(about)) : null;
     return this.rows("SELECT * FROM spawn_group WHERE map = ? ORDER BY number", map).map((r) => {
       const id = Number(r.id);
       const seen = Number(r.seen);
@@ -743,6 +755,7 @@ export class World {
         ...point(r),
         number: Number(r.number),
         hard: r.hard === 1,
+        mission,
         varies: Number(r.varies),
         seen,
         visits: Number(r.visits),
@@ -810,7 +823,7 @@ function addPlaces(db: Database, ground: Database) {
     const isLand = !outpost && kind === "town" && lands.get(r.landscape!)?.length === 1;
     db.run("INSERT INTO map_place VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [
       r.map!, r.landscape!, r.continent!, r.left!, r.top!, r.west!, r.south!, r.east!, r.north!,
-      isLand ? "land" : kind, isSettled ? outpost.kind : whatOf(name, others, types) ?? (outpost ? "outpost" : "area"),
+      isLand ? "land" : kind, outpost ? whatOutpost(outpost.kind, others, types) : whatOf(name, others, types) ?? "area",
     ]);
   }
   db.run("COMMIT");

@@ -21,8 +21,8 @@ and the bosses with an elite skill:
   single map.
 - Bosses come from a list, and their places are only about right. Those in dungeons are missing.
 
-Towns and outposts are green, with a castle, a house or a sword for the outpost of a mission. They are on the continents and on
-each map that shares its ground with some:
+Towns and outposts are green, with a castle, a house or a sword for the outpost of a mission. Missions are round with a golden ring,
+and the others have corners. They are on the continents and on each map that shares its ground with some:
 
 - A click shows the campaign, the region and which kinds of NPCs the wiki knows there, and a button opens the outpost as a map.
   Its NPCs are there as soon as somebody has recorded them.
@@ -33,7 +33,8 @@ each map that shares its ground with some:
 - Exits say which map or outpost is behind them, and open it. This comes from `crates/gw-data/src/connections.txt`, corrected
   with what the wiki says about the map. Those that neither of them knows have no name.
 
-In the list, "area", "mission", "town" and "outpost" say what a map is, and the one with recorded foes comes first.
+In the list, "area", "mission", "town" and "outpost" say what a map is, and the one with recorded foes comes first. A "mission outpost"
+is one whose mission has another number, or is not in the database. On a map that is a mission, this also stands above its region.
 A map without foes has a button to the one on the same ground that has some.
 
 - Drag to move, scroll to zoom. The keys are the arrows, `+`, `-`, `0` for the whole map and Escape.
@@ -57,6 +58,8 @@ A map without foes has a button to the one on the same ground that has some.
 - `#239` at the end of the address opens that map.
 - A dashed line is the patrol of a group of foes or of an NPC, or the part of it that was seen. It has the color of the mark. A
   click on an NPC tells how fast it walks, or that it walks along with the player.
+- Foes in a mission have a golden ring, and switches of their own on the left, because the area of the same name can have others on
+  the same ground. A click tells the mission.
 - A hollow purple foe is not there from the beginning, and a purple triangle marks its group. With "!" it is an ambush: the foe
   only appeared when the player was near, and a click shows where the player stood then. With "+" it comes when others of its
   group are dead. If the other foes are hidden, the groups with a switched on triangle stay on the map.

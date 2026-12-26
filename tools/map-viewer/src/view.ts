@@ -8,6 +8,7 @@ import { Pictures } from "./picture";
 import { Relief } from "./relief";
 import { Scene } from "./scene";
 import { AMBUSHES, ambushLayers, ambushOf, type Ambush } from "./ambush";
+import { foeLayerOf, foeLayers, type FoeLayer } from "./missions";
 import type { OutpostKind } from "./outposts";
 import type { Animal, Boss, Foe, GameMap, Group, Npc, Outpost, Point } from "./world";
 
@@ -15,13 +16,14 @@ import type { Animal, Boss, Foe, GameMap, Group, Npc, Outpost, Point } from "./w
 export const OUTPOST_LAYERS = { town: "towns", outpost: "outposts", mission: "missionOutposts" } as const satisfies Record<OutpostKind, string>;
 type OutpostLayer = (typeof OUTPOST_LAYERS)[OutpostKind];
 
-export type Layer = Kind | QuestLayer | Ambush | "names" | "exits" | "doors" | "foesHard" | "foesNormal" | "patrols" | "notes" | "bosses" | "shrines" | "animals" | "beyond" | OutpostLayer;
+export type Layer = Kind | QuestLayer | Ambush | "names" | "exits" | "doors" | FoeLayer | "patrols" | "notes" | "bosses" | "shrines" | "animals" | "beyond" | OutpostLayer;
 
 export const COLORS = {
   exits: "#d99a00",
   doors: "#8a4b16",
   foes: "#c22f3d",
   ambush: "#6d28b8",
+  missions: "#ffb700",
   notes: "#7b3fa0",
   bosses: "#8a1c2b",
   animals: "#2458a6",
@@ -41,9 +43,12 @@ export const RIM = "#0f171b";
 export const edgeWidth = (zoom: number) => Math.min(8, Math.max(2, zoom * 60));
 
 export const LAYERS: Layer[] = [
-  ...kinds, ...questLayers, ...ambushLayers, "names", "exits", "doors", "foesHard", "foesNormal", "patrols", "notes", "bosses", "shrines", "animals", "beyond",
+  ...kinds, ...questLayers, ...ambushLayers, "names", "exits", "doors", ...foeLayers, "patrols", "notes", "bosses", "shrines", "animals", "beyond",
   ...Object.values(OUTPOST_LAYERS),
 ];
+
+/** The corners of the mark of a town or an outpost, 1 away from its middle. That of a mission is round. */
+export const HEXAGON = Array.from({ length: 6 }, (_, i) => [Math.sin((i * Math.PI) / 3), Math.cos((i * Math.PI) / 3)] as const);
 
 /** Drawn in white, 24 wide and high: a castle, a house and a banner with a sword. */
 export const OUTPOST_ICONS: Record<OutpostKind, string> = {
@@ -346,7 +351,7 @@ export class View {
   }
 
   private groups(): Group[] {
-    return (this.map?.groups ?? []).filter((g) => this.shown.has(g.hard ? "foesHard" : "foesNormal") || this.ambushes(g).length > 0);
+    return (this.map?.groups ?? []).filter((g) => this.shown.has(foeLayerOf(g)) || this.ambushes(g).length > 0);
   }
 
   /** The signs of a group with foes that are not there from the beginning. */
@@ -534,7 +539,7 @@ export class View {
     pen.beginPath();
     for (const at of around(rim)) pen.lineTo(at.x, at.y);
     pen.closePath();
-    pen.fillStyle = "rgba(194, 47, 61, 0.24)";
+    pen.fillStyle = group.mission === null ? "rgba(194, 47, 61, 0.24)" : "rgba(255, 183, 0, 0.36)";
     pen.fill();
   }
 
@@ -601,8 +606,13 @@ export class View {
     } else if (place.kind === "outpost") {
       const half = this.outpostSize(place.at);
       pen.fillStyle = COLORS.outposts;
-      for (let i = 0; i < 6; i++) pen.lineTo(half * 1.12 * Math.sin((i * Math.PI) / 3), half * 1.12 * Math.cos((i * Math.PI) / 3));
-      pen.closePath();
+      if (place.at.kind === "mission") {
+        this.missionRing(half);
+        pen.arc(0, 0, half, 0, 2 * Math.PI);
+      } else {
+        for (const [x, y] of HEXAGON) pen.lineTo(half * 1.12 * x, half * 1.12 * y);
+        pen.closePath();
+      }
       pen.fill();
       pen.stroke();
       this.icon(OUTPOST_ICONS[place.at.kind], half);
@@ -626,6 +636,7 @@ export class View {
       const half = place.kind === "npc" ? this.npcSize(place.at) : place.at.boss ? size * 1.4 : size;
       const isAmbush = place.kind === "foe" && ambushOf(place.at) !== null;
       pen.fillStyle = kind ? lookOf(kind).color : isAmbush ? COLORS.ambush : COLORS.foes;
+      if (place.kind === "foe" && place.at.group.mission !== null) this.missionRing(half);
       // Seen from closer, a tip shows where it looks
       if (half > 6) {
         // 3D turns the map, and with it where everybody looks
@@ -652,6 +663,21 @@ export class View {
       if (place.kind === "npc") this.drawSigns(place.at);
     }
     pen.restore();
+  }
+
+  /** Around the mark of a foe in a mission, and of a mission itself. The white edge of the mark is between them. */
+  private missionRing(half: number) {
+    const { pen } = this;
+    pen.save();
+    pen.fillStyle = COLORS.missions;
+    pen.strokeStyle = EDGE;
+    pen.lineWidth = 1;
+    pen.beginPath();
+    pen.arc(0, 0, half + 3.5, 0, 2 * Math.PI);
+    pen.fill();
+    pen.stroke();
+    pen.restore();
+    pen.beginPath();
   }
 
   private drawAmbushes(group: Group) {

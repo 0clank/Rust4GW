@@ -1,6 +1,9 @@
 // Several maps can have the same name, such as a mission and the area it is in. These are the words that tell them apart.
 
-export type What = "area" | "mission" | "town" | "outpost";
+import type { OutpostKind } from "./outposts";
+
+/** A mission outpost is one whose mission has another number, or is not in the lists of the wiki. */
+export type What = "area" | "mission" | "mission outpost" | "town" | "outpost";
 
 const SUFFIX = / (Explorable|Mission|Default)$/;
 
@@ -21,6 +24,13 @@ export function whatOf(name: string, others: readonly string[], areas: ReadonlyS
   return areas.has("Mission") ? "mission" : null;
 }
 
+/** The same for a town or an outpost, of which the list of them says the kind. */
+export function whatOutpost(kind: OutpostKind, others: readonly string[], areas: ReadonlySet<string>): What {
+  if (kind !== "mission") return kind;
+  const isElsewhere = others.some((other) => other.endsWith(" Mission"));
+  return areas.has("Mission") && !isElsewhere ? "mission" : "mission outpost";
+}
+
 export interface MapEntry {
   id: number;
   /** Without additions. `what` tells maps with the same name apart */
@@ -37,7 +47,7 @@ export interface MapEntry {
 export const titleOfMap = ({ id, name, what, foes }: MapEntry): string =>
   [`${name} (${id})`, ...(what ? [what] : []), ...(foes > 0 ? [`${foes} foe${foes === 1 ? "" : "s"}`] : [])].join(", ");
 
-const RANK = ["area", "mission", "town", "outpost", null];
+const RANK = ["area", "mission", "town", "mission outpost", "outpost", null];
 
 /** By name, and of the same name first those with foes, and then the areas. */
 export const inOrder = (a: MapEntry, b: MapEntry) =>

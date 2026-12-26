@@ -6,8 +6,9 @@ import { inMap, isIn, type Area } from "./continent";
 import { planesAt } from "./ground";
 import { areaAt } from "./picture";
 import { AMBUSHES, ambushLayers, ambushOf } from "./ambush";
+import { FOES, foeLayerOf, foeLayers, isMission } from "./missions";
 import { foesElsewhere, titleOfMap, type MapEntry } from "./names";
-import { COLORS, LAYERS, OUTPOST_ICONS, OUTPOST_LAYERS, areaName, exitName, groupName, View, type Layer, type Place } from "./view";
+import { COLORS, HEXAGON, LAYERS, OUTPOST_ICONS, OUTPOST_LAYERS, areaName, exitName, groupName, View, type Layer, type Place } from "./view";
 import { kinds, lookOf, marksOf, QUESTS, questLayers } from "./kinds";
 import { OUTPOSTS, OUTPOST_KINDS, type OutpostKind } from "./outposts";
 import { questsOf, type Told } from "./quests";
@@ -104,6 +105,7 @@ async function show(key: string) {
   const elsewhere = next.id === null ? [] : foesElsewhere(next.id, maps);
   get("about").textContent = [aboutOf(next), elsewhere.length > 0 ? "No foes are recorded here, but on the same ground:" : ""].join(" ").trim();
   get("elsewhere").replaceChildren(...elsewhere.map(opener));
+  showWhat(maps.find(({ id }) => id === next.id));
   listViews();
   choose(undefined);
   listLayers(next);
@@ -114,6 +116,14 @@ async function show(key: string) {
     return map === next;
   });
   view.redraw();
+}
+
+/** Says that a map is a mission, with the mark that it has on the others. */
+function showWhat(entry: MapEntry | undefined) {
+  const line = get("mission");
+  const what = entry?.what ?? null;
+  line.hidden = !isMission(what);
+  line.replaceChildren(iconOfOutpost("mission"), element("span", what === "mission" ? "Mission" : "Mission outpost"));
 }
 
 function aboutOf(map: GameMap): string {
@@ -176,13 +186,26 @@ function iconOf({ color, icon }: { color: string; icon?: string }): Element {
   return sign;
 }
 
+/** The marks of towns and outposts have corners, and that of a mission is round with a ring. */
+function iconOfOutpost(kind: OutpostKind): Element {
+  const sign = iconOf({ color: COLORS.outposts, icon: OUTPOST_ICONS[kind] });
+  if (kind === "mission") {
+    sign.classList.add("mission-icon");
+    return sign;
+  }
+  const shape = document.createElementNS(sign.namespaceURI, "polygon");
+  shape.setAttribute("points", HEXAGON.map(([x, y]) => `${18 + 18 * x},${18 + 18 * y}`).join(" "));
+  shape.setAttribute("fill", COLORS.outposts);
+  sign.firstChild?.replaceWith(shape);
+  return sign;
+}
+
 function listLayers(map: GameMap) {
-  const foes = (hard: boolean) => map.groups.filter((g) => g.hard === hard).reduce((sum, g) => sum + g.foes.length, 0);
+  const foes = (layer: Layer) => map.groups.filter((g) => foeLayerOf(g) === layer).reduce((sum, g) => sum + g.foes.length, 0);
   const rows: [Layer, string, number, string, string?][] = [
     ["exits", "Exits", map.exits.length, "exit"],
     ["doors", "Doors", map.doors.length, "door"],
-    ["foesHard", "Foes in hard mode", foes(true), "foe"],
-    ["foesNormal", "Foes in normal mode", foes(false), "foe"],
+    ...foeLayers.map((layer): [Layer, string, number, string] => [layer, FOES[layer].name, foes(layer), FOES[layer].isMission ? "foe in-mission" : "foe"]),
     ...ambushLayers.map((layer): [Layer, string, number, string] =>
       [layer, AMBUSHES[layer].name, map.groups.filter((g) => g.foes.some((foe) => ambushOf(foe) === layer)).length, "ambush"]),
     ["patrols", "Patrols", [...map.groups, ...map.npcs].filter(({ patrol }) => patrol.length > 1).length, "patrol"],
@@ -255,7 +278,7 @@ function listLayers(map: GameMap) {
   get("layers").replaceChildren(
     every,
     ...group("Towns and outposts", usedOutposts.map(({ layer }) => layer), usedOutposts.map(({ kind, layer, count }) =>
-      row(layer, OUTPOST_KINDS[kind].name, String(count), iconOf({ color: COLORS.outposts, icon: OUTPOST_ICONS[kind] })))),
+      row(layer, OUTPOST_KINDS[kind].name, String(count), iconOfOutpost(kind)))),
     ...group("NPCs", usedKinds.map(([kind]) => kind), usedKinds.map(([kind, count]) => row(kind, lookOf(kind).name, String(count), iconOf(lookOf(kind))))),
     ...group("NPCs with quests", hasQuests ? questLayers : [], [picked, ...questLayers.map((layer) => {
       const { name, sign, color, ink } = QUESTS[layer];
@@ -365,6 +388,7 @@ function titleOf(place: Place): string {
 }
 
 const mode = (group: Group) => (group.hard ? "hard mode" : "normal mode");
+const inMission = ({ mission }: Group): [string, string][] => (mission === null ? [] : [["Mission", mission]]);
 const times = (count: number, what: string) => `${count} ${what}${count === 1 ? "" : "s"}`;
 
 function factsOf(place: Place): [string, string][] {
@@ -411,6 +435,7 @@ function factsOf(place: Place): [string, string][] {
       const f = place.at;
       return [
         ["Level", `${f.level}${f.profession ? ` ${f.profession}` : ""}${f.boss ? ", boss" : ""}, ${mode(f.group)}`],
+        ...inMission(f.group),
         ["Group", String(f.group.number)],
         ...(f.guessed ? [["Name", "A guess from the wiki, until a recording has it"] as [string, string]] : []),
         ...(f.appeared || f.wave > 0 ? [["Spawn", late(f)] as [string, string]] : []),
@@ -421,6 +446,7 @@ function factsOf(place: Place): [string, string][] {
       const g = place.at;
       const sizes = g.sizes.map((s) => `${s.foes} (${times(s.visits, "visit")})`);
       return [
+        ...inMission(g),
         ["Mode", g.hard ? "Hard" : "Normal"],
         ["Seen", `in ${g.seen} of ${times(g.visits, "visit")}`],
         ...(sizes.length > 0 ? [["Foes", sizes.join(", ")] as [string, string]] : []),

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { foesElsewhere, inOrder, titleOfMap, whatOf, type MapEntry } from "./names";
+import { foesElsewhere, inOrder, titleOfMap, whatOf, whatOutpost, type MapEntry } from "./names";
 
 const map = (id: number, name: string, what: MapEntry["what"], foes: number, landscape: number | null = 1): MapEntry =>
   ({ id, name, what, foes, landscape, hasGround: true });
@@ -12,6 +12,20 @@ test("a mission and the area with its name are told apart", () => {
   // The mission of this one has another name in the game
   expect(whatOf("Haiju Lagoon", [], both)).toBe("area");
   expect(whatOf("Ran Musu Gardens", [], new Set())).toBeNull();
+});
+
+test("the outpost of a mission is the mission too, unless that has another number", () => {
+  const isMission = new Set(["Mission"]);
+  // Imperial Sanctum
+  expect(whatOutpost("mission", ["Imperial Sanctum Explorable"], isMission)).toBe("mission");
+  // Divinity Coast: the area with its name has no number of its own
+  expect(whatOutpost("mission", [], new Set(["Explorable area", "Mission"]))).toBe("mission");
+  // Augury Rock
+  expect(whatOutpost("mission", ["Augury Rock Mission"], isMission)).toBe("mission outpost");
+  // Amatz Basin: the database has no mission of this name from the wiki
+  expect(whatOutpost("mission", [], new Set())).toBe("mission outpost");
+  // Seitung Harbor, where a mission of a festival begins
+  expect(whatOutpost("outpost", [], isMission)).toBe("outpost");
 });
 
 test("of maps with the same name the one with foes comes first", () => {
