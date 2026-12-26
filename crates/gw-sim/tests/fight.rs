@@ -580,24 +580,52 @@ fn a_spirit_attacks_a_foe_that_fights_until_its_time_is_over() {
     assert_eq!(hurt(&sim, Who::Foe), [24.0; 2]);
 }
 
-/// In recordings they shoot at foes up to about 1,280 away, although the wiki says as far as a longbow, 1,498.
+/// They reach as far as a longbow, 1,498, and like its arrows 6.5% more or less for each 100 that they stand higher or lower: 1,790 from
+/// 300 above and 1,206 from 300 below. That holds for the spirits of foes too.
 #[test]
-fn spirits_attack_no_foes_further_away_than_in_recordings() {
-    let shots_at = |x| {
+fn spirits_reach_farther_from_above_and_less_far_from_below() {
+    // How often a spirit at about 0 attacks somebody who stands so far away and so much higher, on an even slope
+    let attacks = |away: f32, higher: f32, of_foe: bool| {
+        let heights: Vec<_> = (0..12)
+            .map(|it| higher * (300.0 * it as f32 - 300.0) / away)
+            .collect();
+        let terrain = Terrain {
+            west: -300.0,
+            north: 300.0,
+            apart: 300.0,
+            columns: heights.len(),
+            heights: heights.repeat(3),
+        };
+        let ground = Ground::drawn(&["###########"; 2]).terrain(terrain);
         let spirit = Spirit::new(10, LONG).attacks(Does::Damage(24, None));
-        let foe = Foe::at(x, 0.0).notices(5_000.0).reach(1_600.0);
-        let sim = Scenario::new(field().foe(foe.fighter(unarmed().speed(0.0))))
-            .player(mage([ritual(1, spirit)]))
-            .start();
+        let spirit = ritual(1, spirit).recharge(LONG);
+        let (start, x) = if of_foe { (away, 0.0) } else { (0.0, away) };
+        let map = Map::explorable(MapId(1), Position::new(start, 100.0)).ground(ground);
+        let foe = Foe::at(x, 100.0).notices(5_000.0).reach(2_500.0);
+        let foe = foe.fighter(unarmed().speed(0.0).energy(50));
+        let (foe, player) = match of_foe {
+            true => (foe.skill(spirit), mage([])),
+            false => (foe, mage([spirit])),
+        };
+        let sim = Scenario::new(map.foe(foe)).player(player).start();
         wait(&sim, 500);
-        let (slot, target) = (SkillSlot::new(1).unwrap(), None);
-        let session = Session::new(&sim, Control::new(), 1, |_| {});
-        session.send(Command::UseSkill { slot, target }).unwrap();
+        if !of_foe {
+            let (slot, target) = (SkillSlot::new(1).unwrap(), None);
+            let session = Session::new(&sim, Control::new(), 1, |_| {});
+            session.send(Command::UseSkill { slot, target }).unwrap();
+        }
         wait(&sim, 15_000);
-        hurt(&sim, Who::Foe).len()
+        let hurt = hurt(&sim, if of_foe { Who::Party } else { Who::Foe });
+        hurt.iter().filter(|points| **points == 24.0).count()
     };
-    assert!(shots_at(1_200.0) > 2);
-    assert_eq!(shots_at(1_450.0), 0);
+    for of_foe in [false, true] {
+        let reaches = |away, higher| attacks(away, higher, of_foe) > 2;
+        assert!(reaches(1_350.0, 0.0), "{of_foe}");
+        assert!(!reaches(1_650.0, 0.0), "{of_foe}");
+        assert!(reaches(1_050.0, 300.0), "{of_foe}");
+        assert!(!reaches(1_350.0, 300.0), "{of_foe}");
+        assert!(reaches(1_650.0, -300.0), "{of_foe}");
+    }
 }
 
 /// Of two foes about as near, a spirit took the one that had lost more health in 85% of 2,714 recorded choices, when it was at least

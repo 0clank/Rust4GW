@@ -611,11 +611,16 @@ impl World {
         let is_no_attack = skill.is_some_and(|it| it.kind != SkillKind::Attack);
         let last_of_skill = own.skill_aim.filter(|(_, at)| *at + SAME_AIM > self.now);
         let last_of_skill = last_of_skill.map(|(id, _)| id).filter(|_| !likes_crowds);
+        // Others go nearer
+        let flies = |other| match own.spirit.is_some() {
+            true => self.flies_to(index, other, reach),
+            false => reach,
+        };
         let is_target = |other: usize, unit: &Unit| {
             own.fights(unit)
                 && (!own.is_summoned() || own.may_fight(unit))
                 && unit.can_be_hurt()
-                && unit.distance_to(own) <= reach
+                && unit.distance_to(own) <= flies(other)
                 && skill.is_none_or(|skill| self.can_be_target(index, skill, other))
         };
         let allies = self.units.with(Mark::AwakeFoe);
@@ -703,7 +708,9 @@ impl World {
         let is_as_needed =
             |other: usize| looks_for.is_none_or(|it| self.is_as_needed(index, it, other));
         let near = || {
-            let units = self.units.near(own.agent.position, reach);
+            // What a spirit shoots from a hill flies further
+            let far = if own.spirit.is_some() { 2.0 } else { 1.0 };
+            let units = self.units.near(own.agent.position, reach * far);
             units.filter(|(other, unit)| is_target(*other, unit))
         };
         let finds = looks_for.is_some() && near().any(|(other, _)| is_as_needed(other));

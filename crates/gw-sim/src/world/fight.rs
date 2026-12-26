@@ -79,10 +79,9 @@ const BESIDE: f32 = 100.0;
 const DEEPEST: u32 = 4;
 /// Without fighting for so long, all adrenaline is gone. https://wiki.guildwars.com/wiki/Adrenaline
 const LOSES_ADRENALINE: Duration = ms(25_000);
-/// How near a foe has to be for a spirit to attack it.
-// https://wiki.guildwars.com/wiki/Attack_spirit has the range of a longbow, 1,498. But of 14,214 recorded attacks of spirits only 5%
-// were on somebody more than 1,310 to 1,340 away, and up to 1,250 they became more with the distance
-const SPIRITS_SHOOT: f32 = 1_280.0;
+/// How near a foe has to be for a spirit to attack it, if both stand at the same height.
+// https://wiki.guildwars.com/wiki/Attack_spirit: the range of a longbow
+const SPIRITS_SHOOT: f32 = range::exact::LONGBOW;
 /// So many of the party need less than this part of their health before a hero drops ashes that heal.
 // https://wiki.guildwars.com/wiki/Protective_Was_Kaolai#Hero_Usage: "once three or more party members need healing". It has no number.
 // With the third most wounded below 83% recorded heroes dropped them in 18 of 63 half seconds, and at 83 to 87% in 4 of 151
@@ -4864,12 +4863,17 @@ impl World {
         if self.units[index].is_hostile() {
             return self.whom_foes_attack(index, SPIRITS_SHOOT);
         }
-        let at = self.units[index].agent.position;
         let fought = self.units.fought();
-        self.whom_summons_attack(index, &fought, |unit| {
-            let away = unit.agent.position.distance_to(at);
-            unit.can_be_hurt() && unit.is_fought() && away <= SPIRITS_SHOOT
-        })
+        let own = &self.units[index];
+        let can = |it: usize| {
+            let unit = &self.units[it];
+            unit.can_be_hurt()
+                && unit.is_fought()
+                && unit.distance_to(own) <= self.flies_to(index, it, SPIRITS_SHOOT)
+        };
+        let able: Vec<_> = fought.iter().copied().filter(|&it| can(it)).collect();
+        let ids: Vec<_> = able.iter().map(|&it| self.units[it].id()).collect();
+        self.whom_summons_attack(index, &able, |unit| ids.contains(&unit.id()))
     }
 
     /// Health and energy of somebody who fights by the rules, for the time between two thoughts.

@@ -32,7 +32,8 @@ const MOST_FROM_ABOVE: f32 = 2.0;
 // https://wiki.guildwars.com/wiki/Z-axis has no number. From how far recorded shots began at most: 25,000 of bone fiends from 740 on
 // even land, 873 from 262 above, 982 from 467 above and 686 from 167 below. 1,000 with bows and 4,300 of creatures without a weapon
 // from 1,498 on even land, 1,735 from 253 above, 1,956 from 488 above and 1,194 from 324 below. The 28,000 of wands and staves from
-// 1,250 at every height
+// 1,250 at every height. Of 20,000 attacks of spirits 99% began from 1,452 on even land, 1,374 from 125 below, 1,290 from 250 below and
+// 1,245 from 350 below
 const FARTHER_FROM_ABOVE: f32 = 0.000_65;
 
 /// Something that flies.
@@ -196,6 +197,11 @@ impl World {
         if !unit.shoots() || !unit.fighter.as_ref().is_some_and(goes_by_height) {
             return range;
         }
+        self.flies_to(index, target, range)
+    }
+
+    /// How far something with this range flies from the one to the other: more from above, and less from below.
+    pub(super) fn flies_to(&self, index: usize, target: usize, range: f32) -> f32 {
         let higher = self.stands_higher(index, target);
         range * (1.0 + higher * FARTHER_FROM_ABOVE).max(0.5)
     }
