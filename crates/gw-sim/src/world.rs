@@ -1187,7 +1187,7 @@ impl World {
         let at = player.agent.position;
         let exit = self.here().and_then(|map| {
             let mut exits = map.exits.iter();
-            exits.find(|exit| exit.at.distance_to(at) <= EXIT_SIZE)
+            exits.find(|exit| exit.begins.distance_to(at) <= EXIT_SIZE)
         });
         if let Some((to, arrive)) = exit.map(|exit| (exit.to, exit.arrive))
             && let Some(to) = self.next_map(to)

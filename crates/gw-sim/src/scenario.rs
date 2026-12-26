@@ -414,6 +414,8 @@ pub(crate) enum FireKind {
 
 pub(crate) struct Exit {
     pub at: Position,
+    /// Where the player is taken.
+    pub begins: Position,
     pub to: MapId,
     pub arrive: Position,
 }
@@ -471,8 +473,24 @@ impl Map {
     }
 
     /// Walking to this point leads to a point on another map.
-    pub fn exit(mut self, at: Position, to: MapId, arrive: Position) -> Self {
-        self.exits.push(Exit { at, to, arrive });
+    pub fn exit(self, at: Position, to: MapId, arrive: Position) -> Self {
+        self.early_exit(at, at, to, arrive)
+    }
+
+    /// The same, but the player is taken at another point than the one that the client has for the exit.
+    pub fn early_exit(
+        mut self,
+        at: Position,
+        begins: Position,
+        to: MapId,
+        arrive: Position,
+    ) -> Self {
+        self.exits.push(Exit {
+            at,
+            begins,
+            to,
+            arrive,
+        });
         self
     }
 

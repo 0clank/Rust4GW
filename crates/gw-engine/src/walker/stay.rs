@@ -215,6 +215,8 @@ impl Walker {
             let exit = near
                 .min_by(|a, b| a.distance_to(at).total_cmp(&b.distance_to(at)))
                 .unwrap_or(at);
+            // A few exits take the player before it is there
+            let ends = [Some(exit), self.ground.early_place_of(exit)];
             self.unblock_all();
             self.ground.open_exit(exit);
             let options = GoOptions {
@@ -226,7 +228,7 @@ impl Walker {
             for _ in 0..PUSHES {
                 match self.go(&watch, exit, &options) {
                     // The way often ends in the exit. From elsewhere, the party was sent away
-                    Err(Halt::MapChanged) => return self.has_left_through(exit, arrive),
+                    Err(Halt::MapChanged) => return self.has_left_through(exit, &ends, arrive),
                     result => {
                         if let ended @ (Ended::TimeLimit | Ended::PartyWiped) = result? {
                             return Ok(ended);
@@ -251,9 +253,11 @@ impl Walker {
     fn has_left_through(
         &self,
         exit: Position,
+        ends: &[Option<Position>],
         arrive: &dyn Fn(Position) -> Result<()>,
     ) -> watch::Result<Ended> {
-        let was_near = self.last_seen.distance_to(exit) < 2.0 * EXIT_FAR;
+        let mut ends = ends.iter().flatten();
+        let was_near = ends.any(|end| self.last_seen.distance_to(*end) < 2.0 * EXIT_FAR);
         if self.was_wiped() || !was_near {
             return Err(Halt::MapChanged);
         }
