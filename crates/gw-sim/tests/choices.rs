@@ -171,6 +171,50 @@ fn reversal_of_fortune_waits_until_somebody_is_below_70_percent() {
     assert!(reversed([2_000, 2_000, 100_000]).is_empty());
 }
 
+/// None of 176 recorded Death Novas of foes was on somebody with less than 21% of the health, and none of 106 Shields of Regeneration
+/// with less than 29%. All of 20 Divine Interventions were at 40% or below. Of 550, 9% are left, of 650 23%, of 800 38%, of 1,000 50%.
+#[test]
+fn foes_give_some_spells_neither_too_early_nor_too_late() {
+    let given = |id, first| {
+        let stays = Does::Leaves(Stay::new(ms(8_000)));
+        !helped(
+            [first, 100_000, 100_000],
+            id,
+            [Deed::new(stays, To::Target)],
+        )
+        .is_empty()
+    };
+    let (death_nova, shield_of_regeneration, divine_intervention) = (104, 261, 246);
+    let used = |id| [550, 650, 800, 1_000, 5_000].map(|health| given(id, health));
+    assert_eq!(used(death_nova), [false, true, true, true, false]);
+    assert_eq!(
+        used(shield_of_regeneration),
+        [false, false, true, true, false]
+    );
+    assert_eq!(used(divine_intervention), [true, true, true, false, false]);
+}
+
+/// 31 of 33 recorded ones were below 40% of the health. Of 700, 29% are left, and of 1,500 67%.
+#[test]
+fn foes_keep_shadow_form_until_they_are_nearly_dead() {
+    let uses = |health| {
+        let stays = Stay::new(ms(5_000)).gives(Gives::Block(100));
+        let form = skill(
+            826,
+            SkillKind::Enchantment,
+            Aim::Own,
+            [Deed::new(Does::Leaves(stays), To::Own)],
+        );
+        let hits = at_foe(1, Does::Damage(500, None)).recharge(LONG);
+        let sim = start([foe([form]).health(health)], player([hits]), 1);
+        use_skill(&sim, 1);
+        wait(&sim, 5_000);
+        used(&sim).iter().filter(|id| **id == 826).count()
+    };
+    assert_eq!(uses(1_500), 0);
+    assert!(uses(700) > 0);
+}
+
 /// https://wiki.guildwars.com/wiki/Accumulated_Pain: with two hexes on the target.
 #[test]
 fn accumulated_pain_waits_for_two_hexes() {
