@@ -1,11 +1,9 @@
 // What the team has used before it goes out: food, consumables for the whole party, blessings, summoning stones and titles.
 
 import type { Consumable } from "./facts";
-import { ARROWS_OF_BLESSING, blessingName, type Game } from "./numbers";
-import { MOST_OF_TITLE, type Side, type Team } from "./team";
+import { blessingName, type Game } from "./numbers";
+import type { Team } from "./team";
 import { nameOfStone, wordsOfConsumable } from "./words";
-
-const SIDES: Side[] = ["kurzick", "luxon"];
 
 /** With it if it is not there, and without it if it is. */
 const toggled = <T,>(all: T[], one: T) => (all.includes(one) ? all.filter((it) => it !== one) : [...all, one]);
@@ -34,7 +32,7 @@ export function Supplies({ game, team, change }: { game: Game; team: Team; chang
       toggle={() => change({ ...team, consumables: toggled(team.consumables, it.effect) })}
     />
   );
-  const { consumables, stones } = game.facts;
+  const { basics, consumables, stones } = game.facts;
   return (
     <div class="supplies">
       <h2>Food and buffs</h2>
@@ -49,11 +47,11 @@ export function Supplies({ game, team, change }: { game: Game; team: Team; chang
         <section>
           <h3>Blessings, only for you</h3>
           <ul>
-            {SIDES.map((side) => (
+            {basics.blessings.map(({ side, health, healthRegeneration }) => (
               <Check
                 key={side}
                 name={blessingName(side)}
-                words={`+25 health, +${ARROWS_OF_BLESSING} health regeneration`}
+                words={`+${health} health, +${healthRegeneration} health regeneration`}
                 checked={team.blessings.includes(side)}
                 toggle={() => change({ ...team, blessings: toggled(team.blessings, side) })}
               />
@@ -62,7 +60,7 @@ export function Supplies({ game, team, change }: { game: Game; team: Team; chang
           <h3>Ranks of titles</h3>
           <p class="quiet">Skills that are only for PvE go by them.</p>
           <ul class="titles">
-            {Object.entries(MOST_OF_TITLE).map(([title, most]) => (
+            {basics.titles.map(({ name: title, highest: most }) => (
               <li key={title}>
                 <label>
                   <span>{title.replace(" rank", "")}</span>

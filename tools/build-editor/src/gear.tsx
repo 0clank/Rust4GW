@@ -2,7 +2,7 @@
 
 import type { Upgrade, UpgradeKind, Weapon } from "./facts";
 import { capital, type Game, type Numbers } from "./numbers";
-import { ALL_POINTS, costOf, MOST_POINTS, PIECES, pointsUsed, type Held, type Member, type Piece } from "./team";
+import { PIECES, type Held, type Member, type Piece } from "./team";
 import { Choose, hint, SumCard } from "./ui";
 import { wordsOfUpgrade } from "./words";
 
@@ -14,14 +14,15 @@ interface Props {
 }
 
 export function Attributes({ game, member, numbers, change }: Props) {
-  const left = ALL_POINTS - pointsUsed(member);
+  const { attributePoints: all, costs } = game.basics;
+  const left = all - game.pointsUsed(member);
   const primary = game.profession(member.profession).attributes[0]?.name;
   const set = (name: string, rank: number) => change({ ...member, points: { ...member.points, [name]: rank } });
   return (
     <section>
       <div class="line">
         <h3>Attributes</h3>
-        <p class={left < 0 ? "wrong" : "quiet"}>{left < 0 ? `${-left} points too many` : `${left} of ${ALL_POINTS} points left`}</p>
+        <p class={left < 0 ? "wrong" : "quiet"}>{left < 0 ? `${-left} points too many` : `${left} of ${all} points left`}</p>
       </div>
       <table class="attributes">
         <thead class="unseen">
@@ -35,7 +36,7 @@ export function Attributes({ game, member, numbers, change }: Props) {
           {game.attributesOf(member).map((name) => {
             const rank = member.points[name] ?? 0;
             const all = numbers.ranks[name]!;
-            const next = costOf(rank + 1) - costOf(rank);
+            const next = game.costOf(rank + 1) - game.costOf(rank);
             return (
               <tr key={name}>
                 <th scope="row">
@@ -50,8 +51,8 @@ export function Attributes({ game, member, numbers, change }: Props) {
                   <button
                     type="button"
                     aria-label={`More ${name}`}
-                    title={rank < MOST_POINTS ? `The next rank costs ${next}` : undefined}
-                    disabled={rank === MOST_POINTS || next > left}
+                    title={rank < costs.length - 1 ? `The next rank costs ${next}` : undefined}
+                    disabled={rank === costs.length - 1 || next > left}
                     onClick={() => set(name, rank + 1)}
                   >
                     +
@@ -154,7 +155,7 @@ export function Armor({ game, member, change }: Props) {
 
 /** The attribute of the member with the most ranks among those that the weapon can need. */
 function bestFor(game: Game, member: Member, weapon: Weapon): string | null {
-  const all = game.attributesFor(weapon);
+  const all = game.usualAttributesFor(weapon);
   const own = game.attributesOf(member).filter((it) => all.includes(it));
   const [best] = own.sort((a, b) => (member.points[b] ?? 0) - (member.points[a] ?? 0));
   return best ?? all[0] ?? null;
@@ -221,7 +222,14 @@ function InHand(props: Props & { label: string; held: Held | null; weapons: Weap
             <Choose
               label="Needs"
               value={held.attribute}
-              groups={[{ choices: game.attributesFor(weapon).map((name) => ({ value: name, text: name })) }]}
+              groups={[
+                {
+                  choices: game.attributesFor(weapon).map((name) => ({
+                    value: name,
+                    text: game.usualAttributesFor(weapon).includes(name) ? name : `${name} (anniversary ${weapon.name})`,
+                  })),
+                },
+              ]}
               choose={(attribute) => put({ ...held, attribute })}
             />
             <Choose

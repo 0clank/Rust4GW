@@ -87,12 +87,14 @@ export interface Weapon {
   name: string;
   /** Upgrades go by it: all bows are "bow". */
   kind: string;
-  /** Nothing if it depends on the item. */
-  attribute: string | null;
+  /** Those that it can need. An anniversary weapon needs another one than all others of its type, and its damage goes by that. */
+  attributes: { name: string; isAnniversary: boolean }[];
   damage: [number, number] | null;
   attackTime: number | null;
   hands: number;
   armor: number | null;
+  /** For somebody without the rank that it needs. */
+  armorWithoutRank: number | null;
   energy: number | null;
   /** Percent. */
   fasterRecharge: number | null;
@@ -121,7 +123,30 @@ export interface GameMap {
   foes: { name: string; count: number }[];
 }
 
+/** Those who bless the player. */
+export type Side = "kurzick" | "luxon";
+
+/** What the game gives every character of level 20 by itself. */
+export interface Basics {
+  health: number;
+  energy: number;
+  energyArrows: number;
+  /** For each rank. */
+  energyOfStorage: number;
+  /** Runes, headgear, food and so on cannot bring an attribute any higher. */
+  highestRank: number;
+  /** With those of the quests. */
+  attributePoints: number;
+  /** What all ranks up to this one cost, from 0 on. */
+  costs: number[];
+  /** Skills that are only for PvE go by them. `ofPlayer` is what the simulation takes if nobody chooses. */
+  titles: { name: string; highest: number; ofPlayer: number }[];
+  /** Only for the player. */
+  blessings: { side: Side; effect: number; health: number; healthRegeneration: number }[];
+}
+
 export interface Facts {
+  basics: Basics;
   professions: Profession[];
   skills: Skill[];
   /** Names of all skills of the game by their number, also of those nobody can put on a bar. */

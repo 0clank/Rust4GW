@@ -10,6 +10,12 @@ of its texts, which are under the GNU Free Documentation License.
 Which maps are towns and outposts, with their campaign and region (`crates/gw-data/src/outposts.txt`), is from there too.
 What one has to do in a quest (`wiki_quest_step`) is what the quest log of the game says, as the wiki has it.
 
+## PvX wiki
+
+The builds and teams that the build editor offers (`tools/build-editor/src/presets.json`) are from the
+[PvX wiki](https://gwpvx.fandom.com), and each links its page. Only facts were taken: skills, attributes, gear and names, none of its texts
+and pictures.
+
 ## Py4GW_Reforged_Native
 
 Where the game keeps its functions for the messages of the server, and what the messages about fights hold

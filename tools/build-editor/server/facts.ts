@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import initSqlJs, { type Database } from "sql.js";
-import type { Effect, Facts, Given, Grows, Hero, Skill, UpgradeKind } from "../src/facts";
+import type { Effect, Facts, Given, Grows, Hero, Side, Skill, UpgradeKind } from "../src/facts";
 
 type Row = Record<string, string | number | null>;
 
@@ -168,6 +168,10 @@ function readSkills(db: Database, names: Map<number, string>): Skill[] {
   return skills;
 }
 
+/** Wands can have "of the Necromancer" and the like as well, which the database does not know. The announcement calls them rods:
+ * https://wiki.guildwars.com/wiki/Feedback:Game_updates/20250415 */
+const OF_PROFESSION = /^MOD_OF_THE_/;
+
 function readUpgrades(db: Database): Facts["upgrades"] {
   const groups = <T>(sql: string, read: (row: Row) => T) => {
     const all = new Map<number, T[]>();
@@ -200,7 +204,7 @@ function readUpgrades(db: Database): Facts["upgrades"] {
     kind: row.kind as UpgradeKind,
     name: text(row.name),
     profession: row.profession as string | null,
-    fits: fits.get(Number(row.id)) ?? [],
+    fits: [...(fits.get(Number(row.id)) ?? []), ...(OF_PROFESSION.test(text(row.mod)) ? ["wand"] : [])],
     gives: gives.get(Number(row.id)) ?? [],
   }));
 }
@@ -264,6 +268,59 @@ function readMaps(db: Database): Facts["maps"] {
   return [...found.values()];
 }
 
+/** Heroes and the player have it, and nobody can be higher. */
+const LEVEL = 20;
+
+function readBasics(db: Database): Facts["basics"] {
+  const level = rows(db, `SELECT * FROM character_level WHERE level = ${LEVEL}`)[0] ?? {};
+  const rules = new Map(rows(db, "SELECT name, value FROM rule").map((row) => [row.name, Number(row.value)]));
+  const costs = [0];
+  for (const row of rows(db, "SELECT points FROM attribute_cost ORDER BY rank")) costs.push(costs.at(-1)! + Number(row.points));
+  const blessings = rows(db, "SELECT side, min(game_skill) effect, health, health_regeneration FROM blessing GROUP BY side");
+  return {
+    health: Number(level.health),
+    energy: Number(level.energy),
+    energyArrows: Number(level.energy_regeneration),
+    energyOfStorage: rules.get("energy_of_energy_storage") ?? 0,
+    highestRank: rules.get("highest_rank") ?? 0,
+    attributePoints: Number(level.attribute_points_with_quests),
+    costs,
+    titles: rows(db, "SELECT * FROM title_rank ORDER BY title").map((row) => ({
+      name: text(row.title),
+      highest: Number(row.highest),
+      ofPlayer: Number(row.of_player),
+    })),
+    blessings: blessings.map((row) => ({
+      side: row.side as Side,
+      effect: Number(row.effect),
+      health: Number(row.health),
+      healthRegeneration: Number(row.health_regeneration),
+    })),
+  };
+}
+
+function readWeapons(db: Database): Facts["weapons"] {
+  const attributes = rows(
+    db,
+    "SELECT weapon, name, is_anniversary FROM weapon_attribute JOIN attribute ON name = attribute " +
+      "ORDER BY is_anniversary, profession, is_primary DESC, name",
+  );
+  return rows(db, "SELECT * FROM weapon ORDER BY name").map((row) => ({
+    name: text(row.name),
+    kind: text(row.kind),
+    attributes: attributes
+      .filter((it) => it.weapon === row.name)
+      .map((it) => ({ name: text(it.name), isAnniversary: Boolean(it.is_anniversary) })),
+    damage: row.least_damage === null ? null : [Number(row.least_damage), Number(row.most_damage)],
+    attackTime: number(row.attack_time),
+    hands: Number(row.hands),
+    armor: number(row.armor),
+    armorWithoutRank: number(row.armor_without_the_ranks),
+    energy: number(row.energy),
+    fasterRecharge: number(row.faster_recharge_chance),
+  }));
+}
+
 /** `home` is the folder of the repository. */
 export async function readFacts(home: string): Promise<Facts> {
   const source = (name: string) => readFile(join(home, name), "utf8");
@@ -280,21 +337,12 @@ export async function readFacts(home: string): Promise<Facts> {
     const names = namesOfSkills(skillInfo);
     const ids = [...attributes.matchAll(/\(AttributeId\((\d+)\), "([^"]+)"\)/g)];
     return {
+      basics: readBasics(db),
       professions: readProfessions(db, new Map(ids.map(([, id, name]) => [name!, Number(id)]))),
       skills: readSkills(db, names),
       skillNames: Object.fromEntries(names),
       upgrades: readUpgrades(db),
-      weapons: rows(db, "SELECT * FROM weapon ORDER BY name").map((row) => ({
-        name: text(row.name),
-        kind: text(row.kind),
-        attribute: row.attribute as string | null,
-        damage: row.least_damage === null ? null : [Number(row.least_damage), Number(row.most_damage)],
-        attackTime: number(row.attack_time),
-        hands: Number(row.hands),
-        armor: number(row.armor),
-        energy: number(row.energy),
-        fasterRecharge: number(row.faster_recharge_chance),
-      })),
+      weapons: readWeapons(db),
       consumables: readConsumables(db),
       heroes: readHeroes(heroes),
       stones: readStones(summons),
