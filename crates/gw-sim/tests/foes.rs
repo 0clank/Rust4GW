@@ -630,7 +630,7 @@ fn a_foe_looks_around_for_a_second_when_its_target_has_died() {
     let quick = Fighter::new(20).weapon((40, 40), DamageKind::Physical, ms(600));
     for foe in [foe(100.0), archer(1_000.0)] {
         let foe = foe.fighter(quick.clone().armor(60));
-        let mut all: Vec<_> = (1..=10).flat_map(|seed| waits(foe.clone(), seed)).collect();
+        let mut all: Vec<_> = (1..=40).flat_map(|seed| waits(foe.clone(), seed)).collect();
         all.sort();
         assert!(all.len() >= 30, "{all:?}");
         let part = |part: f32| all[(all.len() as f32 * part) as usize];

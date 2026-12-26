@@ -1327,33 +1327,64 @@ fn heroes_leave_a_spirit_of_a_foe_alone_when_the_player_walks_on() {
     assert!((0..20).all(|seed| attacks(false, seed) > 0));
 }
 
-/// How far inside of its range of 1,000 a hero uses its first skill on a foe that was 1,250 away, on average.
-fn ends_inside(speed: f32) -> f32 {
-    let inside = |seed: u64| {
-        let foe = Foe::at(1_250.0, 0.0)
-            .health(MUCH)
-            .reach(100.0)
-            .notices(5_000.0);
-        let foe = foe.fighter(unarmed().speed(speed));
-        let sim = party([foe], member([]), [member([hurts(1)]).reach(100.0)], seed);
-        let begun = || {
-            let mut log = sim.log().into_iter();
-            log.any(|it| matches!(it.what, Happened::SkillBegun { .. }))
-        };
-        while !begun() {
-            wait(&sim, 10);
-        }
-        let place = |who| all_of(&sim, who).pop().unwrap().position;
-        1_000.0 - place(Who::Party).distance_to(place(Who::Foe))
+/// How far a hero has walked when it uses its first skill, with a range of 1,000, and how far inside of that range the foe is then. The
+/// foe was 1,000 to 1,250 from the player.
+fn first_way(speed: f32, seed: u64) -> (f32, f32) {
+    let at = Position::new(1_000.0 + 2.5 * seed as f32, 0.0);
+    let foe = Foe::at(at.x, at.y)
+        .health(MUCH)
+        .reach(100.0)
+        .notices(5_000.0);
+    let foe = foe.fighter(unarmed().speed(speed));
+    let sim = party([foe], member([]), [member([hurts(1)])], seed);
+    let begun = || {
+        let mut log = sim.log().into_iter();
+        log.any(|it| matches!(it.what, Happened::SkillBegun { .. }))
     };
-    (0..100).map(inside).sum::<f32>() / 100.0
+    let place = |who| all_of(&sim, who).pop().unwrap().position;
+    let from = place(Who::Party);
+    for _ in 0..1_000 {
+        if begun() {
+            break;
+        }
+        wait(&sim, 10);
+    }
+    let to = place(Who::Party);
+    let inside = 1_000.0 - to.distance_to(place(Who::Foe));
+    (from.distance_to(to), inside)
 }
 
-/// A hero walks on for a moment after somebody is in range. In recordings 4.7% of 844 ways with nobody else walking ended 380 or more
-/// inside of the range, and 13% of 2,653 when the foe walked too.
+/// Recorded heroes walked for 0.5 or 1 s for a skill, and hardly ever anything between. At the usual speed that is 144 or 288 far.
+#[test]
+fn heroes_look_only_every_half_second_whether_they_are_near_enough() {
+    let ways: Vec<_> = (0..100).map(|seed| first_way(0.0, seed)).collect();
+    for (far, _) in &ways {
+        let legs = far / 144.0;
+        assert!((legs - legs.round()).abs() < 0.05, "{far}");
+    }
+    assert!(ways.iter().any(|it| it.0 > 100.0));
+    // They set out from up to 1,000 and end within 940, so 60 to 204 inside. One in ten goes on after that
+    let inside: Vec<_> = ways
+        .iter()
+        .filter(|it| it.0 > 100.0)
+        .map(|it| it.1)
+        .collect();
+    assert!(inside.iter().all(|it| *it > 55.0));
+    let at_once = inside.iter().filter(|it| **it < 210.0).count() as f32 / inside.len() as f32;
+    assert!((0.8..1.0).contains(&at_once), "{at_once}");
+}
+
+/// A foe that comes towards them at the same speed is 288 nearer after each half second, not 144. So they end 60 to 348 inside of the range.
 #[test]
 fn heroes_end_their_ways_closer_to_a_foe_that_comes_towards_them() {
-    let (stands, comes) = (ends_inside(0.0), ends_inside(288.0));
-    assert!((80.0..200.0).contains(&stands), "{stands}");
-    assert!(comes > 1.5 * stands, "{comes} and {stands}");
+    let inside = |speed| {
+        let ways = (0..100).map(|seed| first_way(speed, seed));
+        let ways: Vec<_> = ways.filter(|it| it.0 > 100.0).map(|it| it.1).collect();
+        ways.iter().sum::<f32>() / ways.len() as f32
+    };
+    let (stands, comes) = (inside(0.0), inside(288.0));
+    // 132 after the last leg that is needed, and 0.11 more legs
+    assert!((120.0..180.0).contains(&stands), "{stands}");
+    // 88 more if both began their ways at all distances alike, and up to 160
+    assert!((55.0..160.0).contains(&(comes - stands)), "{comes}");
 }

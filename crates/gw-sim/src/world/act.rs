@@ -186,16 +186,20 @@ const HEALERS_OVERLOOK: [(f32, f32); 3] = [(0.5, 0.05), (0.9, 0.2), (f32::MAX, 0
 const REMEMBERS_USUAL_SKILLS: f32 = 0.5;
 /// A hero this close to its place stays where it is.
 const IN_PLACE: f32 = 25.0;
-/// Heroes go on for up to so long after somebody is in range, and foes who fight hand to hand. With it heroes stand as far from their
-/// targets as in recordings of eight maps, where 10% of those that had walked up were at the edge of their range.
+/// Foes who fight hand to hand go on for up to so long after somebody is in range.
 const WALKS_ON: Duration = ms(900);
-/// Some heroes go on for much longer: this part of them, and for how long at least and at most. Of 844 recorded ways of heroes from out of
-/// range to a foe, with nobody else walking, 4.7% ended 380 or more inside of the range, and without this 2.9%. More of them do when
-/// the foe walks too, 13% of 2,653, because it comes closer in the meantime.
-const HEROES_WALK_FAR: f32 = 0.045;
-const WALKS_FAR: (Duration, Duration) = (ms(900), ms(2_400));
-/// The same for the player, who attacks from about 40 further in than it has to, and uses skills from about 100. From the 150 attacks and
-/// 80 skills in recordings of six maps that began on the way. The wiki has nothing about it.
+/// Heroes walk towards a target out of range for so long before they look again whether it is in range. In recordings of twenty maps the ways
+/// for skills were 173 or 346 long, with little between. That is 0.5 or 1 s, because heroes walked at 346 a second there.
+const LEG_OF_HERO: Duration = ms(500);
+/// This part of the ways for attacks is at least twice as long.
+const LONG_LEG_FOR_ATTACK: f32 = 0.75;
+/// They set out for a target further away than the range of a skill, 1,248, and hardly ever stopped more than 1,190 away.
+const LEG_ENDS_WITHIN: f32 = 60.0;
+/// This part of the legs that end in range is followed by another one. With it 5.5% of the ways to a foe that stands still end 380 or more inside
+/// of the range, recorded 4.7%, and heroes go more than 500 ahead of a standing player as often as recorded.
+const GOES_ON_IN_RANGE: f32 = 0.1;
+/// The player goes on for a moment too: it attacks from about 40 further in than it has to, and uses skills from about 100. From the
+/// 150 attacks and 80 skills in recordings of six maps that began on the way. The wiki has nothing about it.
 const PLAYER_WALKS_ON: (Duration, Duration) = (ms(270), ms(640));
 /// Foes who attack or use skills from afar walk in pieces of this length and look only after each whether somebody is in range. At 380
 /// in a second 82% of 99 recorded ways to somebody up to 100 too far away were 140 to 200 long, and longer ones about 365 or 555. The
@@ -306,11 +310,14 @@ impl World {
                     };
                     let is_kept = self.stays_out(index, doing);
                     let doing = if is_kept { Doing::Nothing } else { doing };
+                    let is_on_leg = self.is_on_leg(index);
                     let last = std::mem::replace(&mut self.units[index].doing, doing);
-                    // What it can do from where it is needs no way
-                    if last != doing {
-                        self.units[index].walks_on = None;
+                    if is_on_leg && last != doing
+                        || !matches!(doing, Doing::Attack(_) | Doing::Use(..))
+                    {
+                        self.units[index].leg = None;
                     }
+                    self.begins_leg(index);
                 }
                 Role::Foe { awake: true, .. } => self.foe_decision(index),
                 Role::Foe { .. } => {
@@ -726,6 +733,10 @@ impl World {
     fn hero_decision(&mut self, index: usize, flag: Option<Position>) -> Doing {
         let player = &self.units[0];
         let has_rules = self.units[index].fighter.is_some();
+        let is_on_leg = self.is_on_leg(index);
+        if is_on_leg && matches!(self.units[index].doing, Doing::Use(..)) {
+            return self.units[index].doing;
+        }
         if has_rules
             && flag.is_none()
             && player.is_up()
@@ -736,8 +747,8 @@ impl World {
             }
             return self.on_its_way(index, flag);
         }
-        let goes_back = has_rules && flag.is_none() && self.goes_back(index);
-        let goes_on = has_rules && self.goes_on_attacking(index);
+        let goes_back = has_rules && flag.is_none() && !is_on_leg && self.goes_back(index);
+        let goes_on = has_rules && (is_on_leg || self.goes_on_attacking(index));
         let skill = if !has_rules {
             None
         } else if self.units[index].is_busy(self.now) {
@@ -1086,7 +1097,72 @@ impl World {
         self.on_this_side(master, place)
     }
 
-    /// Foes and heroes walk on for a moment when the target is in range, and up to it if they fight hand to hand.
+    fn is_on_leg(&self, index: usize) -> bool {
+        self.units[index].leg.is_some_and(|until| self.now < until)
+    }
+
+    /// A hero that has just decided walks on if it is not close enough yet.
+    fn begins_leg(&mut self, index: usize) {
+        let hero = &self.units[index];
+        if hero.leg.is_none() || self.is_on_leg(index) {
+            return;
+        }
+        let target = match hero.doing {
+            Doing::Attack(id) | Doing::Use(_, id) => self.find(id),
+            _ => None,
+        };
+        let is_near = target.map(|target| {
+            let (range, enough) = match hero.doing {
+                Doing::Use(slot, _) => {
+                    let skill = &hero.skills[slot].skill;
+                    let range = match skill.kind {
+                        SkillKind::Attack => self.reach_to(index, target, skill.range),
+                        _ => skill.range,
+                    };
+                    (range, range - LEG_ENDS_WITHIN)
+                }
+                _ => {
+                    let reach = self.reach_to(index, target, hero.reach);
+                    (reach, reach)
+                }
+            };
+            let enough = enough.max(range.min(HAND_TO_HAND));
+            hero.distance_to(&self.units[target]) <= enough
+        });
+        let goes_on = is_near.is_some_and(|is_near| !is_near || self.comes_true(GOES_ON_IN_RANGE));
+        self.units[index].leg = goes_on.then(|| self.now + self.time_of_leg(index));
+    }
+
+    fn time_of_leg(&mut self, index: usize) -> Duration {
+        let attacks = matches!(self.units[index].doing, Doing::Attack(_));
+        match attacks && self.comes_true(LONG_LEG_FOR_ATTACK) {
+            true => 2 * LEG_OF_HERO,
+            false => LEG_OF_HERO,
+        }
+    }
+
+    /// Heroes walk in legs, see [`LEG_OF_HERO`]. Returns whether the hero is there.
+    fn walk_leg(&mut self, index: usize, target: usize, range: f32) -> bool {
+        let hero = &self.units[index];
+        if hero.leg.is_none() {
+            if hero.distance_to(&self.units[target]) <= range {
+                return true;
+            }
+            self.units[index].leg = Some(self.now + self.time_of_leg(index));
+        }
+        let to = self.units[target].agent.position;
+        let from = self.units[index].agent.position;
+        let is_beside = self.walk(index, to, range.min(HAND_TO_HAND));
+        // Somebody can be in the way, but it is near enough
+        let stands = from == self.units[index].agent.position;
+        let is_there = is_beside || stands && from.distance_to(to) <= range;
+        if is_there {
+            self.units[index].leg = None;
+        }
+        is_there
+    }
+
+    /// Foes walk on for a moment when the target is in range, and up to it if they fight hand to hand.
     fn comes_closer(&mut self, index: usize, target: usize, range: f32) -> f32 {
         if self.units[index].fighter.is_none() || self.units[index].stands_still() {
             return range;
@@ -1097,28 +1173,18 @@ impl World {
             return self.walks_in_pieces(index, away, range);
         }
         if away > range && self.units[index].walks_on.is_none() {
-            let is_long = self.units[index].is_hero() && self.comes_true(HEROES_WALK_FAR);
             let unit = &self.units[index];
             let most = match unit.minion {
                 _ if index == 0 && matches!(unit.doing, Doing::Attack(_)) => PLAYER_WALKS_ON.0,
                 _ if index == 0 => PLAYER_WALKS_ON.1,
                 Some(_) => LEG,
-                None if is_long => WALKS_FAR.1,
                 None => WALKS_ON,
             };
-            let least = if is_long { WALKS_FAR.0 } else { Duration::ZERO };
-            let time = least + (most - least).mul_f32(self.dice.roll());
+            let time = most.mul_f32(self.dice.roll());
             self.units[index].walks_on = Some(time.as_secs_f32() * self.units[index].speed_now());
         }
-        let close = range.min(HAND_TO_HAND);
         match self.units[index].walks_on {
-            // A hero goes this far itself, also while its target comes towards it
-            Some(more) if away <= range && self.units[index].is_hero() => {
-                let left = more - self.units[index].speed_now() * TICK.as_secs_f32();
-                self.units[index].walks_on = Some(left);
-                if left > 0.0 { close } else { range }
-            }
-            Some(more) => (range - more).max(close),
+            Some(more) => (range - more).max(range.min(HAND_TO_HAND)),
             None => range,
         }
     }
@@ -1145,13 +1211,18 @@ impl World {
 
     /// Walks to where it can do something to the target from, and returns whether it is there.
     fn walk_into_range(&mut self, index: usize, target: usize, range: f32) -> bool {
-        let closer = self.comes_closer(index, target, range);
-        let to = self.units[target].agent.position;
-        let from = self.units[index].agent.position;
-        let is_there = self.walk(index, to, closer) || {
-            // Somebody is in the way, but it is near enough
-            let stands = from == self.units[index].agent.position;
-            stands && closer < range && from.distance_to(to) <= range
+        let unit = &self.units[index];
+        let is_there = if unit.is_hero() && unit.fighter.is_some() && !unit.stands_still() {
+            self.walk_leg(index, target, range)
+        } else {
+            let closer = self.comes_closer(index, target, range);
+            let to = self.units[target].agent.position;
+            let from = self.units[index].agent.position;
+            self.walk(index, to, closer) || {
+                // Somebody is in the way, but it is near enough
+                let stands = from == self.units[index].agent.position;
+                stands && closer < range && from.distance_to(to) <= range
+            }
         };
         if is_there {
             self.units[index].walks_on = None;
@@ -1159,6 +1230,7 @@ impl World {
             let unit = &self.units[target];
             self.units[index].too_far = Some((unit.id(), self.now + LEAVES_ALONE));
             self.units[index].walks_on = None;
+            self.units[index].leg = None;
             self.units[index].doing = Doing::Nothing;
         }
         is_there
