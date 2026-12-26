@@ -255,6 +255,8 @@ fn cured_first(has_player: bool, seed: u64) -> usize {
     let cured = skill(2, SkillKind::Other, Aim::Own, [cured]).activation(ms(0));
     let heroes = [member([cures.recharge(LONG)]), member([]), member([])];
     let sim = party([foe(900.0, 0.0)], member([ill, cured]), heroes, seed);
+    // Until they are in the middle of an attack
+    wait(&sim, 1_200);
     use_skill(&sim, 1);
     wait(&sim, 300);
     if !has_player {
@@ -397,7 +399,8 @@ fn heroes_use_a_shout_that_heals_those_who_walk_for_the_hurt_too() {
         let heroes = [member([faster_and_healed(5)])];
         let sim = party([asleep(4_500.0)], member([fast]), heroes, 1);
         use_skill(&sim, 1);
-        wait(&sim, 500);
+        // The first time it makes everybody faster
+        wait(&sim, 1_000);
         let before = uses(&sim, 5).len();
         sim.world(|world| world.set_health(world.player().unwrap().id, part));
         match walks {
@@ -427,18 +430,18 @@ fn heroes_heal_on_their_way_to_the_player() {
 /// https://wiki.guildwars.com/wiki/Masochism: heroes use it again when it lasts less than 4 more seconds.
 #[test]
 fn a_skill_can_be_used_again_before_it_ends() {
-    let uses_in_a_minute = |early: u64| {
+    let uses_in_62_seconds = |early: u64| {
         let stays = Deed::new(Does::Leaves(Stay::new(ms(12_000))), To::Own);
         let stays = skill(5, SkillKind::Enchantment, Aim::Own, [stays]);
         let stays = stays.renewed_before_end(ms(early));
         // A foe in reach, but no fight
         let sim = party([asleep(1_100.0)], member([]), [member([stays])], 1);
-        wait(&sim, 60_000);
+        wait(&sim, 62_000);
         uses(&sim, 5).len()
     };
-    // Each time 0.25 s to use it, and up to 0.1 s until the hero thinks of it
-    assert_eq!(uses_in_a_minute(0), 5);
-    assert_eq!(uses_in_a_minute(4_000), 8);
+    // Each time 0.25 s to use it, and until the next beat of 0.5 s: every 12.5 and 8.5 s
+    assert_eq!(uses_in_62_seconds(0), 5);
+    assert_eq!(uses_in_62_seconds(4_000), 8);
 }
 
 /// Of 85 recorded Shatter Hexes for one of several with foes near somebody, 89% were on the one with the most of them.
@@ -766,6 +769,119 @@ fn heroes_keep_to_the_last_foe_of_the_player() {
     });
     let since: Vec<bool> = since.collect();
     assert!(since.len() > 8 && since.iter().all(|&it| it), "{since:?}");
+}
+
+/// A party with so many heroes, whose player walks to the right for so long.
+fn after_walk(heroes: usize, time: u64) -> (Position, Vec<Position>) {
+    let heroes = (0..heroes).map(|_| member([]));
+    let sim = party([asleep(-4_500.0)], member([]), heroes, 1);
+    let to = Position::new(288.0 * time as f32 / 1_000.0, 0.0);
+    sim.send(&Command::Move(to)).unwrap();
+    wait(&sim, time);
+    let party = all_of(&sim, Who::Party);
+    let heroes = party[1..].iter().map(|it| it.position).collect();
+    (party[0].position, heroes)
+}
+
+/// The places of recorded heroes around a standing player: three beside each other, 100 apart, the player in the middle of the second row,
+/// and the last row with one place free on its right. With fewer heroes the last places are free.
+#[test]
+fn heroes_stand_in_a_grid_around_the_player() {
+    let grid = [(1, 0), (1, -1), (1, 1), (0, 1), (0, -1), (-1, 0), (-1, 1)];
+    for number in [3, 5, 7] {
+        let heroes = (0..number).map(|_| member([]));
+        let sim = party([asleep(-4_500.0)], member([]), heroes, 1);
+        sim.send(&Command::Move(Position::new(1_000.0, 0.0)))
+            .unwrap();
+        wait(&sim, 12_000);
+        let party = all_of(&sim, Who::Party);
+        let player = party[0].position;
+        let mut free = grid[..number].to_vec();
+        for hero in &party[1..] {
+            let (x, y) = (hero.position.x - player.x, hero.position.y - player.y);
+            // They stop up to 25 before their place
+            let near = |&(ahead, left): &(i32, i32)| {
+                (x - ahead as f32 * 100.0).hypot(y - left as f32 * 100.0) < 30.0
+            };
+            let place = free.iter().position(near);
+            assert!(place.is_some(), "{number} heroes: {x} {y}, free {free:?}");
+            free.remove(place.unwrap());
+        }
+    }
+}
+
+/// Recorded heroes kept their places in the grid in the first seconds, three lines of them, 70 from each other in the middle. Later all of
+/// them came closer and closer to a line 100 left of the way of the player.
+#[test]
+fn heroes_leave_the_grid_when_the_player_walks_on() {
+    let lines = |heroes: &[Position]| {
+        let on = |line: f32| heroes.iter().any(|it| (it.y - line).abs() < 40.0);
+        [100.0, 0.0, -100.0].map(on)
+    };
+    let (_, heroes) = after_walk(7, 2_000);
+    assert_eq!(lines(&heroes), [true; 3], "{heroes:?}");
+    let (player, heroes) = after_walk(7, 9_000);
+    assert_eq!(lines(&heroes), [true, false, false], "{heroes:?}");
+    assert!(heroes.iter().all(|it| it.x < player.x - 200.0));
+}
+
+/// Recorded heroes with a place in the middle or on the right still made for the left one when the player walked on after a stop of up to a
+/// second, 38% to 42% of them, and 4% for the right one. When it had stood longer, more went for the right one.
+#[test]
+fn heroes_go_back_to_the_grid_only_after_a_second() {
+    let on_the_right = |stood: u64| {
+        let heroes = (0..7).map(|_| member([]));
+        let sim = party([asleep(-4_500.0)], member([]), heroes, 1);
+        let walk = |to: f32| sim.send(&Command::Move(Position::new(to, 0.0))).unwrap();
+        walk(288.0 * 9.0);
+        wait(&sim, 9_000 + stood);
+        walk(6_000.0);
+        wait(&sim, 1_200);
+        let party = all_of(&sim, Who::Party);
+        party[1..].iter().filter(|it| it.position.y < 40.0).count()
+    };
+    assert_eq!(on_the_right(700), 0);
+    assert!(on_the_right(2_500) >= 4);
+}
+
+/// Recorded heroes behind a walking player made for a line 100 left of its way. Those that had been more than 1,400 away made for the way
+/// itself, 53% of them, and for the left line 14%.
+#[test]
+fn a_hero_left_behind_goes_straight_to_the_player() {
+    let left_of_the_way = |stays: u64| {
+        let sim = party([asleep(-4_500.0)], member([]), [member([])], 1);
+        let send = |command| sim.send(&command).unwrap();
+        let hero = HeroIndex::new(1).unwrap();
+        let at = Some(Position::new(0.0, 0.0));
+        send(Command::FlagHero { hero, at });
+        send(Command::Move(Position::new(6_000.0, 0.0)));
+        wait(&sim, stays);
+        send(Command::FlagHero { hero, at: None });
+        wait(&sim, 6_000);
+        all_of(&sim, Who::Party)[1].position.y
+    };
+    // 288 a second
+    assert!(left_of_the_way(4_000) > 50.0);
+    assert!(left_of_the_way(6_000) < 10.0);
+}
+
+/// 73% of the times between two recorded skills that began after their heroes had stood or walked were whole multiples of 0.5 s.
+#[test]
+fn a_standing_hero_begins_in_the_common_beat() {
+    let hero = member([heals(5).recharge(ms(0))]);
+    let sim = party([asleep(-4_500.0)], member([]), [hero], 1);
+    let player = all_of(&sim, Who::Party)[0].id;
+    let hurt = |part| sim.world(|world| world.set_health(player, part));
+    // Somebody is hurt at moments that have nothing to do with the beat
+    for time in [2_130, 2_270, 2_390, 2_440, 2_160, 2_310] {
+        wait(&sim, time);
+        hurt(0.4);
+        wait(&sim, 700);
+        hurt(1.0);
+    }
+    let begun: Vec<_> = uses(&sim, 5).into_iter().map(|it| it.0).collect();
+    let fits = |it: &Duration| (*it - begun[0]).as_millis().is_multiple_of(500);
+    assert!(begun.len() >= 5 && begun.iter().all(fits), "{begun:?}");
 }
 
 /// The way of recorded heroes behind a walking player: half of them were within 60 of another one, and most went left behind it. When
@@ -1431,6 +1547,8 @@ fn heroes_leave_a_spirit_of_a_foe_alone_when_the_player_walks_on() {
     let attacks = |walks: bool, seed: u64| {
         let spirit = Deed::new(Does::Summon(Spirit::new(10, LONG)), To::Own);
         let ritual = skill(1, SkillKind::Ritual, Aim::Own, [spirit]).recharge(LONG);
+        // The hero attacks the foe by then
+        let ritual = ritual.activation(ms(1_500));
         let foe = foe(500.0, 0.0).skill(ritual);
         let sim = party([foe], member([]), [member([])], seed);
         while uses(&sim, 1).is_empty() {

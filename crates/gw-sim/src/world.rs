@@ -373,6 +373,8 @@ pub struct World {
     cinematic: Option<(Duration, Duration)>,
     /// The piece of ground the player stands on. `None` off the ground, or without one.
     footing: Option<usize>,
+    /// Since when the player walks, and when it did last.
+    player_walks: Option<(Duration, Duration)>,
     /// Counts the changes of the ground, for its mark.
     ground_changes: u32,
     /// What was asked for last.
@@ -859,6 +861,7 @@ impl World {
             party_flag: None,
             cinematic: None,
             footing: None,
+            player_walks: None,
             ground_changes: 0,
             heights: None,
             target: None,

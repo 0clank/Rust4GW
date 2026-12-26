@@ -188,6 +188,7 @@ fn a_spirit_is_in_the_way_of_foes_and_not_of_its_own_party() {
 }
 
 /// Two streets are joined only at their left end, 3,000 away. The third hero stands ahead and left of the player, here behind the wall.
+/// Recorded heroes went to the place of the player itself then.
 #[test]
 fn heroes_do_not_walk_around_a_wall_to_stand_beside_the_player() {
     let ground = Ground::drawn(&["####################", "#", "####################"]);
@@ -208,4 +209,7 @@ fn heroes_do_not_walk_around_a_wall_to_stand_beside_the_player() {
         let away = sim.world(player).distance_to(place);
         assert!(away < 300.0, "{away}");
     }
+    let place = session.agent(hero).unwrap().unwrap().position;
+    let away = sim.world(player).distance_to(place);
+    assert!(away < 30.0, "{away}");
 }
