@@ -1673,6 +1673,42 @@ fn a_minion_without_a_master_is_against_everybody_until_somebody_takes_it() {
     assert_eq!(hurt(&sim, Who::Party).len(), before);
 }
 
+/// https://wiki.guildwars.com/wiki/Minion: two without a rank of Death Magic, and that is checked for each new one.
+#[test]
+fn whoever_takes_a_minion_keeps_only_as_many_as_it_can_control() {
+    let raises = |id| for_self(id, Does::Spawn(servant())).recharge(LONG);
+    let necromancer = Foe::at(250.0, 0.0).health(1_000).reach(1_000.0);
+    let fighter = unarmed().energy(50);
+    let necromancer = necromancer
+        .fighter(fighter)
+        .skill(raises(1))
+        .notices(5_000.0);
+    let near = To::FoesNear {
+        range: 1_000.0,
+        most: None,
+    };
+    let takes = Deed::new(Does::TakeOver, near).against([Against::Minion]);
+    let takes = skill(2, SkillKind::Spell, Aim::Own, [takes]);
+    let own = [raises(3), raises(4)];
+    let sim = start([necromancer], own.into_iter().chain([takes]));
+    for slot in [1, 2] {
+        use_skill(&sim, slot);
+        wait(&sim, 3_000);
+    }
+    wait(&sim, 3_000);
+    let of_foe = everybody(&sim, Who::MinionOfFoe);
+    let ours = everybody(&sim, Who::Minion);
+    assert_eq!((of_foe.len(), ours.len()), (1, 2));
+    use_skill(&sim, 3);
+    wait(&sim, 2_000);
+    let left: Vec<_> = everybody(&sim, Who::Minion)
+        .iter()
+        .map(|it| it.id)
+        .collect();
+    assert_eq!(left.len(), 2);
+    assert!(left.contains(&of_foe[0].id) && left.contains(&ours[1].id));
+}
+
 /// Verata's Aura: at its end, whoever was taken fights everybody.
 #[test]
 fn minions_that_were_taken_get_free_at_the_end() {
