@@ -13,8 +13,9 @@ import type { Skill } from "../../src/facts";
 import { Game } from "../../src/numbers";
 import type { BuildPreset, Presets, TeamPreset, Wanted } from "../../src/presets";
 import { SLOTS } from "../../src/team";
-import { gearFrom } from "./gear";
+import { gearFrom, type Gear } from "./gear";
 import { BY_HAND } from "./pages";
+import { PETS, SETS } from "./sets";
 import { TEAMS, type Part } from "./teams";
 import { closest, letters, withoutMarkup } from "./words";
 
@@ -217,6 +218,8 @@ function wantedFrom(page: Page, block: Block, where: string, { gear: about, skil
   const { gear, missing } = gearFrom(game, `${byHand?.gear ?? ""}\n${about}`, { profession, secondary, skills, ...ranks });
   for (const it of missing) notes.push(`${where}: ${it}`);
   const isChosen = isOpen.filter((name) => !chosen.some((it) => it.name === name));
+  const title = page.title.replace("Build:", "");
+  const pet = bar.some((it) => it?.needsPet) ? PETS[title] : undefined;
   return {
     profession,
     ...(secondary ? { secondary } : {}),
@@ -224,7 +227,26 @@ function wantedFrom(page: Page, block: Block, where: string, { gear: about, skil
     ...(isChosen.length > 0 ? { chosen: isChosen } : {}),
     points: ranks.points,
     ...gear,
+    ...(forHero ? {} : withOtherSets(title, bar, ranks, gear)),
+    ...(pet ? { pet } : {}),
   };
+}
+
+/** Those of the page, without the ones that are only for skills that this bar does not have. */
+function withOtherSets(title: string, bar: (Skill | null)[], ranks: Ranks, { main, off }: Gear): Pick<Wanted, "main" | "off" | "others"> {
+  const setsOf = SETS[title];
+  if (!setsOf || !main) return {};
+  const known = bar.filter((it) => it !== null);
+  const has = (name: string) => known.some((it) => it.name === name);
+  const ofShields = game.usualAttributesFor(game.weapons.get("shield")!);
+  const [shield = "Tactics"] = ofShields.filter((it) => ranks.points[it]).sort((a, b) => ranks.points[b]! - ranks.points[a]!);
+  const skillsOf = (attribute: string) => known.filter((it) => it.attribute === attribute).map((it) => it.name);
+  const { first, others } = setsOf({ main, off, shield, has, skillsOf });
+  const useful = others
+    .map(({ skills = [], ...it }) => ({ ...it, skills: skills.filter(has) }))
+    .filter((it) => it.uses.length > 0 || it.skills.length > 0)
+    .map(({ skills, ...it }) => ({ ...it, ...(skills.length > 0 ? { skills } : {}) }));
+  return { ...(first && { main: first.main, off: first.off }), ...(useful.length > 0 ? { others: useful } : {}) };
 }
 
 function raise(why: string): never {
@@ -351,5 +373,8 @@ const isNew = ({ build }: BuildPreset) => {
 const presets: Presets = { builds: builds.filter(isNew), teams };
 const lines = (all: object[]) => all.map((it) => JSON.stringify(it)).join(",\n");
 writeFileSync("src/presets.json", `{"builds":[\n${lines(presets.builds)}\n],"teams":[\n${lines(presets.teams)}\n]}\n`);
+for (const title of [BY_HAND, TEAMS, SETS, PETS].flatMap(Object.keys)) {
+  if (!pages.some((it) => it.title.endsWith(`:${title}`) || it.title.endsWith(` - ${title}`))) notes.push(`There is no page ${title}`);
+}
 for (const note of notes) console.log(note);
 console.log(`${pages.length} pages: ${single} builds of single pages, ${presets.builds.length} with those of teams, ${teams.length} teams`);

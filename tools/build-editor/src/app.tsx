@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Hero } from "./facts";
 import { examples } from "./examples";
-import { Armor, Attributes, Weapons } from "./gear";
+import { Armor, Attributes, PetOf, Weapons } from "./gear";
 import { Library, professionsOf } from "./library";
 import { linkTo, readLink, type Shared } from "./link";
 import { capital, type Game, type Sum } from "./numbers";
@@ -12,7 +12,7 @@ import { Simulation, useSimulations } from "./simulation";
 import { Bar, SkillList } from "./skills";
 import { forgetTeam, keepOpen, savedTeams, saveTeam } from "./store";
 import { Supplies } from "./supplies";
-import { MOST_HEROES, newMember, newTeam, readTeam, type Member, type Team } from "./team";
+import { MOST_HEROES, newMember, newTeam, readTeam, withSet, type Member, type Team } from "./team";
 import { Choose, hint, HintLayer, SkillPicture, SumCard } from "./ui";
 
 type View = number | "supplies" | "simulation";
@@ -397,7 +397,10 @@ function OneMember(props: {
 }) {
   const { game, team, at, free, slot, chooseSlot, remove } = props;
   const member = team.members[at]!;
-  const numbers = useMemo(() => game.numbers(team, member), [game, team, member]);
+  const [chosenSet, chooseSet] = useState(0);
+  // Undo and another build can take it away
+  const set = Math.min(chosenSet, member.otherSets.length);
+  const numbers = useMemo(() => game.numbers(team, withSet(member, set)), [game, team, member, set]);
   const wrong = mistakes(game, member);
   const change = (next: Member) =>
     props.change({ ...team, members: team.members.map((it, index) => (index === at ? next : it)) });
@@ -453,6 +456,7 @@ function OneMember(props: {
           {total("Energy regeneration", numbers.energyArrows)}
           {total("Armor", numbers.armor)}
         </dl>
+        {set > 0 && <p class="with-set">with weapon set {set + 1}</p>}
         {member.hero !== null && (
           <button type="button" class="plain" onClick={remove}>
             Remove {member.name}
@@ -473,7 +477,8 @@ function OneMember(props: {
         <div class="gear">
           <Attributes {...shared} />
           <Armor {...shared} />
-          <Weapons {...shared} />
+          <Weapons {...shared} set={set} chooseSet={chooseSet} />
+          <PetOf {...shared} />
         </div>
       </div>
     </div>

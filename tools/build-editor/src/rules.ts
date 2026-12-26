@@ -3,7 +3,7 @@
 import type { Skill } from "./facts";
 import { readTemplate, writeTemplate } from "./template";
 import { capital, type Game, type Numbers } from "./numbers";
-import { noArmor, PIECES, type Held, type Member } from "./team";
+import { noArmor, PIECES, withSet, type Held, type Member, type OtherSet, type Use } from "./team";
 
 const MOST_PVE_ONLY = 3;
 
@@ -40,6 +40,15 @@ export function putSkill(game: Game, member: Member, slot: number, skill: Skill)
   const { profession } = skill;
   const isKnown = !profession || profession === member.profession || profession === member.secondary;
   return isKnown ? { ...member, skills } : withSecondary(game, { ...member, skills }, profession);
+}
+
+/** What the set is for. Each use and each skill has one set, so all others lose it. */
+export function withUses(member: Member, at: number, { uses, skills }: { uses: Use[]; skills: number[] }): Member {
+  const change = (set: OtherSet, own: number): OtherSet =>
+    own === at - 1
+      ? { ...set, uses, skills }
+      : { ...set, uses: set.uses.filter((it) => !uses.includes(it)), skills: set.skills.filter((it) => !skills.includes(it)) };
+  return { ...member, otherSets: member.otherSets.map(change) };
 }
 
 /** Puts a template on a member, or throws why it does not fit. Armor and weapons stay, as in the game. */
@@ -115,8 +124,12 @@ export function mistakes(game: Game, member: Member): string[] {
       }
     }
   }
-  if (member.off && member.main && (game.weapons.get(member.main.weapon)?.hands ?? 1) > 1) {
-    found.push(`Nothing fits beside a ${member.main.weapon}, which needs both hands.`);
+  for (let at = 0; at <= member.otherSets.length; at++) {
+    const { main, off } = withSet(member, at);
+    if (off && main && (game.weapons.get(main.weapon)?.hands ?? 1) > 1) {
+      const where = member.otherSets.length > 0 ? ` in weapon set ${at + 1}` : "";
+      found.push(`Nothing fits beside a ${main.weapon}${where}, which needs both hands.`);
+    }
   }
   return found;
 }

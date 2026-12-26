@@ -797,6 +797,92 @@ ul.words {
   gap: 6px;
 }
 
+/* Weapon sets, and what they are for */
+
+.sets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.sets button[aria-pressed] {
+  display: grid;
+  text-align: left;
+  line-height: 1.25;
+}
+
+.sets button[aria-pressed] span {
+  font-size: 13px;
+  color: var(--soft);
+}
+
+.sets button[aria-pressed="true"] {
+  border-color: var(--jade);
+  background: var(--jade-pale);
+}
+
+.sets button[aria-pressed="true"] span {
+  color: var(--ink);
+}
+
+.sets .plain {
+  margin-left: 6px;
+}
+
+.uses {
+  display: grid;
+  gap: 5px;
+  justify-items: start;
+}
+
+.uses legend {
+  padding: 0;
+  font-weight: 500;
+  margin-bottom: 3px;
+}
+
+.uses .quiet {
+  font-size: 14px;
+}
+
+.picks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.picks span:first-child:not(.picture) {
+  margin-right: 4px;
+}
+
+.picks button {
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  opacity: 0.45;
+}
+
+.picks button:hover {
+  opacity: 0.8;
+}
+
+.picks button[aria-pressed="true"] {
+  opacity: 1;
+  box-shadow: 0 0 0 2px var(--jade);
+}
+
+.picks .picture {
+  width: 34px;
+  height: 34px;
+}
+
+.with-set {
+  padding-bottom: 6px;
+  color: var(--soft);
+}
+
 .mistakes {
   background: var(--cinnabar-pale);
   border-radius: 6px;
@@ -1248,6 +1334,10 @@ tr.more > td {
   grid-template-columns: minmax(0, 1fr) 150px;
   align-items: center;
   gap: 10px;
+}
+
+.effects.of-sets ul {
+  grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
 }
 
 .tall {

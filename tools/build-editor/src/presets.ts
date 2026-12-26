@@ -2,7 +2,7 @@
 
 import type { UpgradeKind } from "./facts";
 import type { Game } from "./numbers";
-import { newMember, newTeam, PIECES, type Held, type Member, type Team } from "./team";
+import { newMember, newTeam, PIECES, USUAL_PET, withSet, type Held, type Member, type Pet, type Team, type Use } from "./team";
 
 /** What somebody holds, by the names of the game. */
 export interface Hands {
@@ -11,6 +11,15 @@ export interface Hands {
   prefix?: string;
   suffix?: string;
   inscription?: string;
+}
+
+/** A weapon set besides the first one, and what the player takes it for. */
+export interface OtherHands {
+  main: Hands;
+  off?: Hands;
+  uses: Use[];
+  /** Skills of the bar that it is for as well. */
+  skills?: string[];
 }
 
 /** A member by the names of the game. */
@@ -32,6 +41,9 @@ export interface Wanted {
   runes?: string[];
   main?: Hands;
   off?: Hands;
+  /** Only the player changes between them. */
+  others?: OtherHands[];
+  pet?: Pet;
 }
 
 /** For one character, the player or a hero. */
@@ -122,17 +134,27 @@ export function memberFrom(game: Game, wanted: Wanted): Member {
     headgear: wanted.headgear ?? null,
     main: held(wanted.main),
     off: held(wanted.off),
+    otherSets: (hero ? [] : (wanted.others ?? [])).map((it) => ({
+      main: held(it.main),
+      off: held(it.off),
+      uses: it.uses,
+      skills: (it.skills ?? []).map(skill),
+    })),
+    pet: wanted.pet ?? USUAL_PET,
   };
-  const { ranks } = game.numbers(newTeam(game.basics), member);
-  const { off } = member;
-  if (off?.attribute && ranks[off.attribute]?.total === LEAST_RANK) off.needs = LEAST_RANK;
+  for (let at = 0; at <= member.otherSets.length; at++) {
+    const own = withSet(member, at);
+    const { ranks } = game.numbers(newTeam(game.basics), own);
+    if (own.off?.attribute && ranks[own.off.attribute]?.total === LEAST_RANK) own.off.needs = LEAST_RANK;
+  }
   return member;
 }
 
 /** The build on a member that is there already, who keeps the name. */
 export function withBuild(game: Game, member: Member, build: Wanted): Member {
   const { hero, name } = member;
-  return { ...memberFrom(game, build), hero, name };
+  const made = memberFrom(game, build);
+  return { ...made, hero, name, otherSets: hero === null ? made.otherSets : [] };
 }
 
 /** The team plays where the one before it did. Without a build for the player that one stays. */

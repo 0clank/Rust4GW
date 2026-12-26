@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 import { examples } from "../src/examples";
-import { mistakes, putSkill, templateOf, weakness, withProfession, withSecondary, withTemplate } from "../src/rules";
-import type { Held, Member } from "../src/team";
+import { mistakes, putSkill, templateOf, weakness, withProfession, withSecondary, withTemplate, withUses } from "../src/rules";
+import type { Held, Member, Use } from "../src/team";
 import { readTemplate, writeTemplate } from "../src/template";
-import { game, hero, mod, player, runes, skill, team } from "./facts";
+import { game, held, hero, mod, player, runes, skill, team } from "./facts";
 
 // JadeBrotherhood.au3: JB_HERO_SKILLBAR is for General Morgahn. The other one is from Warden.au3
 const MORGAHN = "OQijEqmMKODbe8O2Efjrx0bWMA";
@@ -74,8 +74,6 @@ test("says what the game would not allow", () => {
 
 // https://wiki.guildwars.com/wiki/Requirement, https://wiki.guildwars.com/wiki/Shield and https://wiki.guildwars.com/wiki/Focus_item
 test("a weapon, a shield and a focus without the rank are allowed, but are worth less", () => {
-  const plain = { prefix: null, suffix: null, inscription: null, inherent: null, customised: false };
-  const held = (weapon: string, attribute: string): Held => ({ ...plain, weapon, attribute, needs: 9 });
   const of = (main: Held, off: Held, points = {}) => {
     const member = player("mesmer", { main, off, points });
     const numbers = game.numbers(team([member]), member);
@@ -93,6 +91,21 @@ test("a weapon, a shield and a focus without the rank are allowed, but are worth
   expect(energy(8).less).toEqual([null, "The focus gives 6 energy instead of 12. It needs 9 Domination Magic, and the rank is 8."]);
   expect(energy(9).less).toEqual([null, null]);
   expect(energy(9).numbers.energy.total - energy(8).numbers.energy.total).toBe(6);
+});
+
+test("each use and each skill has one weapon set", () => {
+  const set = (uses: Use[], skills: number[]) => ({ main: null, off: null, uses, skills });
+  const member = player("monk", { otherSets: [set(["spells", "danger"], [1, 2]), set([], [3])] });
+  const changed = withUses(member, 2, { uses: ["danger"], skills: [2, 3] });
+  expect(changed.otherSets).toEqual([set(["spells"], [1]), set(["danger"], [2, 3])]);
+});
+
+test("a shield beside a staff is a mistake in every weapon set", () => {
+  const beside = { main: held("staff", "Healing Prayers"), off: held("shield", "Tactics"), uses: [], skills: [] };
+  const alone = { ...beside, off: null };
+  expect(mistakes(game, player("monk", { otherSets: [alone, beside] }))).toEqual([
+    "Nothing fits beside a staff in weapon set 3, which needs both hands.",
+  ]);
 });
 
 test("the examples are teams that the game allows", () => {

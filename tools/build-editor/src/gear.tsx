@@ -2,10 +2,10 @@
 
 import type { Upgrade, UpgradeKind, Weapon } from "./facts";
 import { capital, type Game, type Numbers } from "./numbers";
-import { weakness } from "./rules";
-import { PIECES, type Held, type Member, type Piece } from "./team";
-import { Choose, hint, SumCard } from "./ui";
-import { wordsOfUpgrade } from "./words";
+import { weakness, withUses } from "./rules";
+import { MOST_SETS, PIECES, USES, withSet, type Held, type Member, type Piece, type Team } from "./team";
+import { Choose, hint, SkillCard, SkillPicture, SumCard } from "./ui";
+import { wordsOfSet, wordsOfUpgrade, WORDS_OF_USE } from "./words";
 
 interface Props {
   game: Game;
@@ -272,33 +272,157 @@ function InHand(props: Props & { label: string; held: Held | null; weapons: Weap
   );
 }
 
-export function Weapons(props: Props) {
-  const { game, member, change } = props;
+interface SetProps extends Props {
+  team: Team;
+  /** The weapon set in the hands, 0 for the first one. */
+  set: number;
+  chooseSet: (at: number) => void;
+}
+
+export function Weapons(props: SetProps) {
+  const { game, member, change, set } = props;
+  const now = withSet(member, set);
+  const put = (hands: Partial<Pick<Member, "main" | "off">>) => {
+    if (set === 0) return change({ ...member, ...hands });
+    change({ ...member, otherSets: member.otherSets.map((it, at) => (at === set - 1 ? { ...it, ...hands } : it)) });
+  };
   const isBeside = (it: Weapon) => it.kind === "shield" || it.kind === "focus";
   const needsBoth = (held: Held | null) => (held ? (game.weapons.get(held.weapon)?.hands ?? 1) > 1 : false);
   return (
     <section>
       <h3>Weapons</h3>
+      {member.hero === null && <Sets {...props} />}
       <div class="hands">
         <InHand
           {...props}
           label="Main hand"
-          held={member.main}
+          held={now.main}
           weapons={game.facts.weapons.filter((it) => !isBeside(it))}
-          put={(main) => change({ ...member, main, off: needsBoth(main) ? null : member.off })}
+          put={(main) => put({ main, off: needsBoth(main) ? null : now.off })}
         />
-        {needsBoth(member.main) && !member.off ? (
-          <p class="quiet">Nothing fits beside a {member.main!.weapon}, which needs both hands.</p>
+        {needsBoth(now.main) && !now.off ? (
+          <p class="quiet">Nothing fits beside a {now.main!.weapon}, which needs both hands.</p>
         ) : (
-          <InHand
-            {...props}
-            label="Off hand"
-            held={member.off}
-            weapons={game.facts.weapons.filter(isBeside)}
-            put={(off) => change({ ...member, off })}
-          />
+          <InHand {...props} label="Off hand" held={now.off} weapons={game.facts.weapons.filter(isBeside)} put={(off) => put({ off })} />
         )}
       </div>
+    </section>
+  );
+}
+
+/** The weapon sets that the player changes between, and what the shown one is for. */
+function Sets(props: SetProps) {
+  const { member, change, set, chooseSet } = props;
+  const { otherSets } = member;
+  const add = () => {
+    change({ ...member, otherSets: [...otherSets, { main: null, off: null, uses: [], skills: [] }] });
+    chooseSet(otherSets.length + 1);
+  };
+  return (
+    <>
+      <div class="sets">
+        {[member, ...otherSets].map((it, at) => (
+          <button key={at} type="button" aria-pressed={at === set} onClick={() => chooseSet(at)}>
+            <b>Set {at + 1}</b>
+            <span>{wordsOfSet(it)}</span>
+          </button>
+        ))}
+        {otherSets.length < MOST_SETS - 1 && (
+          <button type="button" class="plain" onClick={add}>
+            Add a weapon set
+          </button>
+        )}
+      </div>
+      {set > 0 && <Uses {...props} />}
+      {set === 0 && otherSets.length > 0 && <p class="quiet">You attack with this set, and hold it whenever no other set is for the moment.</p>}
+    </>
+  );
+}
+
+function Uses({ game, team, member, numbers, change, set, chooseSet }: SetProps) {
+  const { uses, skills } = member.otherSets[set - 1]!;
+  const first = game.numbers(team, member);
+  const remove = () => {
+    change({ ...member, otherSets: member.otherSets.filter((_, at) => at !== set - 1) });
+    chooseSet(set - 1);
+  };
+  const toggled = <T,>(all: T[], it: T) => (all.includes(it) ? all.filter((other) => other !== it) : [...all, it]);
+  const bar = member.skills.filter((id) => game.skills.has(id));
+  const isUsed = uses.length > 0 || bar.some((id) => skills.includes(id));
+  const { health, energy, armor } = numbers;
+  return (
+    <fieldset class="uses">
+      <legend>In a fight you take it for</legend>
+      {USES.map((use) => (
+        <label key={use} class="check">
+          <input
+            type="checkbox"
+            checked={uses.includes(use)}
+            onChange={() => change(withUses(member, set, { uses: USES.filter((it) => toggled(uses, use).includes(it)), skills }))}
+          />
+          {WORDS_OF_USE[use]}
+        </label>
+      ))}
+      {bar.length > 0 && (
+        <div class="picks" role="group" aria-label="Skills that it is for">
+          <span>These skills:</span>
+          {bar.map((id) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={skills.includes(id)}
+              aria-label={game.skillName(id)}
+              {...hint(() => <SkillCard game={game} skill={game.skills.get(id)!} numbers={numbers} team={team} />)}
+              onClick={() => change(withUses(member, set, { uses, skills: toggled(skills, id) }))}
+            >
+              <SkillPicture game={game} id={id} />
+            </button>
+          ))}
+        </div>
+      )}
+      {!isUsed && <p class="less">Nothing is chosen, so the simulation never takes this set.</p>}
+      <p class="quiet">
+        With it you have {health.total} health, {energy.total} energy and {armor.total} armor. With the first set it is {first.health.total},{" "}
+        {first.energy.total} and {first.armor.total}.
+      </p>
+      <button type="button" class="plain" onClick={remove}>
+        Remove set {set + 1}
+      </button>
+    </fieldset>
+  );
+}
+
+/** Only for those who have a skill for one. */
+export function PetOf({ game, member, change }: Props) {
+  const pet = game.petOf(member);
+  if (!pet) return null;
+  const { animal, evolution } = pet;
+  const words = (it: typeof evolution) => {
+    const health = it.health === 0 ? "" : `${Math.abs(it.health)} ${it.health > 0 ? "more" : "less"} health, `;
+    return `${it.name}: ${health}${it.damage.join(" to ")} damage`;
+  };
+  return (
+    <section>
+      <h3>Pet</h3>
+      <div class="hands">
+        <Choose
+          label="Animal"
+          value={animal.name}
+          groups={[{ choices: game.facts.animals.map(({ name }) => ({ value: name, text: name })) }]}
+          choose={(kind) => kind && change({ ...member, pet: { ...member.pet, kind } })}
+        />
+        <Choose
+          label="Grown up as"
+          value={evolution.name}
+          groups={[{ choices: game.facts.evolutions.map((it) => ({ value: it.name, text: words(it) })) }]}
+          choose={(name) => name && change({ ...member, pet: { ...member.pet, evolution: name } })}
+        />
+      </div>
+      <p class="quiet">
+        {pet.health} health, {evolution.damage.join(" to ")} {pet.damageType} damage with 12 ranks of Beast Mastery, one attack in {animal.attackTime} s
+        {animal.eachFourthAttack && `, and each fourth one is ${animal.eachFourthAttack}`}.{" "}
+        {animal.fasterMove > 0 ? `It walks ${animal.fasterMove}% faster than you.` : "It walks as fast as you."}
+      </p>
     </section>
   );
 }

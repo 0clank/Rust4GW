@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { food, game, hero, mod, player, runes, team } from "./facts";
+import { food, game, held, hero, mod, player, runes, skill, team } from "./facts";
 
 const of = (member: Parameters<typeof game.numbers>[1], more = {}) => game.numbers(team([member], more), member);
 
@@ -96,4 +96,43 @@ test("the simulation is told what the page shows", () => {
   // GWA2.au3, GetItemReq: 09 for the rank, and 19 for 25, which is Marksmanship
   expect(held.mods.startsWith("09199827")).toBe(true);
   expect(held.upgrades).toContain(bow.prefix);
+});
+
+test("another weapon set brings its own ranks, health, energy and weapons, and the skills of the bar that it is for", () => {
+  const [bond, protection] = [skill("Life Bond").id, skill("Protective Spirit").id];
+  const main = held("spear", "Spear Mastery", { suffix: mod("of the Necromancer", "suffixes") });
+  const other = {
+    main: held("wand", "Healing Prayers"),
+    off: held("focus", "Healing Prayers", { suffix: mod("of Fortitude", "suffixes") }),
+    uses: ["spells" as const],
+    skills: [bond, protection],
+  };
+  const points = { "Healing Prayers": 12 };
+  const you = player("monk", { main, points, skills: [bond, 0, 0, 0, 0, 0, 0, 0], otherSets: [other] });
+  const { members } = game.partyFile(team([you, hero("Gwen")])) as { members: Record<string, any>[] };
+  const [own, gwen] = members;
+  // https://wiki.guildwars.com/wiki/Focus_item: 12 energy with the rank, and a focus of Fortitude has 30 health
+  expect(own).toMatchObject({ health: 480, energy: 30, ranks: { "Soul Reaping": 5, "Healing Prayers": 12 } });
+  const [set] = own!.other_sets;
+  expect(set).toMatchObject({ health: 480 + 30, energy: 30 + 12, bow: null, uses: ["spells"], skills: [bond] });
+  expect(set.ranks).not.toHaveProperty("Soul Reaping");
+  // Five pieces of armor and both hands: gw-data, item_types.rs
+  expect(set.worn.map((it: { kind: number }) => it.kind).slice(5)).toEqual([22, 12]);
+  expect(gwen!.other_sets).toEqual([]);
+});
+
+test("whoever has a skill for a pet has the chosen one", () => {
+  const charm = [skill("Charm Animal").id, 0, 0, 0, 0, 0, 0, 0];
+  const pet = { kind: "Raven", evolution: "Dire" };
+  expect(game.petOf(player("ranger", { pet }))).toBe(null);
+  // https://wiki.guildwars.com/wiki/Animal_companion and https://wiki.guildwars.com/wiki/Raven
+  const raven = game.petOf(player("ranger", { skills: charm, pet }))!;
+  expect([raven.health, raven.damageType, raven.evolution.damage]).toEqual([480 - 60, "slashing", [20, 32]]);
+  expect(game.petOf(player("ranger", { skills: charm, pet: { ...pet, evolution: "Hearty" } }))!.damageType).toBe("piercing");
+  const petOf = (member: ReturnType<typeof player>) => (game.partyFile(team([member])) as { members: { pet?: object }[] }).members[0]!.pet;
+  expect(petOf(player("ranger", { skills: charm, pet }))).toEqual(pet);
+  expect(petOf(player("ranger", { skills: charm }))).toEqual({ kind: "Wolf", evolution: "Elder" });
+  expect(petOf(player("ranger", { skills: charm, pet: { kind: "Dragon", evolution: "Huge" } }))).toEqual({ kind: "Wolf", evolution: "Elder" });
+  for (const name of ["Predator's Pounce", "Comfort Animal", "Heal as One", "Strike as One"]) expect([name, skill(name).needsPet]).toEqual([name, true]);
+  expect(skill("Dual Shot").needsPet).toBe(undefined);
 });

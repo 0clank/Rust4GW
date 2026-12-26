@@ -17,12 +17,14 @@ import {
   secondsInFights,
   type Death,
   type Fight,
+  type OfSet,
   type OfSkill,
   type Run,
 } from "./runs";
 import type { Session } from "./simulation";
-import type { Team } from "./team";
+import type { Member, Team } from "./team";
 import { Amount, hint, SkillPicture } from "./ui";
+import { wordsOfSet } from "./words";
 
 interface Shown {
   game: Game;
@@ -183,6 +185,7 @@ function Members({ game, team, run }: Shown) {
                 <td colSpan={8}>
                   <Skills game={game} skills={own.skills} bar={team.members[at]?.skills ?? []} seconds={seconds} />
                   <Effects game={game} effects={own.effects} />
+                  <Sets member={team.members[at]} sets={own.sets} />
                 </td>
               </tr>
             )}
@@ -246,6 +249,28 @@ function Skills(props: { game: Game; skills: Record<string, OfSkill>; bar: numbe
         ))}
       </tbody>
     </table>
+  );
+}
+
+function Sets({ member, sets }: { member: Member | undefined; sets: Record<string, OfSet> }) {
+  if (!member || member.otherSets.length === 0) return null;
+  return (
+    <div class="effects of-sets">
+      <h4>Weapon sets, in parts of the time in fights</h4>
+      <ul>
+        {[member, ...member.otherSets].map((set, at) => {
+          const { taken, worn } = sets[at + 1] ?? { taken: 0, worn: 0 };
+          return (
+            <li key={at}>
+              <span>
+                Set {at + 1}: {wordsOfSet(set)}, taken {count(taken, "time")}
+              </span>
+              <Amount value={worn} most={100} text={`${worn}%`} />
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 

@@ -1,7 +1,7 @@
 // What a member of the team has with everything that it wears, holds and has eaten, and what the simulation is told about it.
 
-import type { Basics, Consumable, Facts, Given, Profession, Side, Skill, Upgrade, Weapon } from "./facts";
-import { PIECES, type Held, type Member, type Piece, type Team } from "./team";
+import type { Animal, Basics, Consumable, Evolution, Facts, Given, Profession, Side, Skill, Upgrade, Weapon } from "./facts";
+import { PIECES, USUAL_PET, withSet, type Held, type Member, type Piece, type Team } from "./team";
 
 /** Numbers of kinds of items in the game: gw-data, item_types.rs. */
 const KIND_OF_PIECE: Record<Piece, number> = { feet: 4, chest: 7, hands: 13, head: 16, legs: 19 };
@@ -32,6 +32,14 @@ export interface Numbers {
   energyArrows: Sum;
   /** Against everything, and on every piece. What only counts at times is not in it. */
   armor: Sum;
+}
+
+/** What the pet of a member is like. */
+export interface PetNumbers {
+  animal: Animal;
+  evolution: Evolution;
+  health: number;
+  damageType: string;
 }
 
 export class Game {
@@ -220,6 +228,22 @@ export class Game {
     return !held.attribute || (ranks[held.attribute]?.total ?? 0) >= held.needs;
   }
 
+  /** `null` for a member without any skill for one. */
+  petOf(member: Member): PetNumbers | null {
+    if (!member.skills.some((id) => this.skills.get(id)?.needsPet)) return null;
+    const named = <T extends { name: string }>(all: T[], name: string, usual: string) =>
+      (all.find((it) => it.name === name) ?? all.find((it) => it.name === usual))!;
+    const animal = named(this.facts.animals, member.pet.kind, USUAL_PET.kind);
+    const evolution = named(this.facts.evolutions, member.pet.evolution, USUAL_PET.evolution);
+    return {
+      animal,
+      evolution,
+      // https://wiki.guildwars.com/wiki/Animal_companion: a pet of level 20 has as much as its master without armor
+      health: this.basics.health + evolution.health,
+      damageType: (evolution.name === "Dire" && animal.damageTypeIfDire) || animal.damageType,
+    };
+  }
+
   /** The rank that a skill of this member goes by. */
   rankFor(attribute: string | null | undefined, numbers: Numbers, team: Team): number {
     if (!attribute) return 0;
@@ -233,23 +257,37 @@ export class Game {
       endless: this.basics.blessings.filter((it) => team.blessings.includes(it.side)).map((it) => it.effect),
       stones: team.stones,
       members: team.members.map((member) => {
-        const numbers = this.numbers(team, member);
-        const ranks = Object.entries(numbers.ranks).map(([name, rank]) => [name, rank.total] as const);
         const ofWeapon = this.numbers(team, { ...member, main: null, off: null }).energy.total;
-        const main = member.main && this.weapons.get(member.main.weapon);
+        const pet = this.petOf(member);
         return {
           hero: member.hero,
           profession: member.profession,
           secondary: member.secondary,
           skills: member.skills,
-          ranks: { ...Object.fromEntries(ranks.filter(([, rank]) => rank > 0)), ...team.titles },
-          health: Math.max(1, numbers.health.total),
-          energy: Math.max(0, numbers.energy.total),
+          ...this.withWeapons(team, member),
           energy_without_weapon: Math.max(0, ofWeapon),
-          bow: main?.kind === "bow" ? main.name : null,
-          worn: this.worn(member),
+          ...(pet ? { pet: { kind: pet.animal.name, evolution: pet.evolution.name } } : {}),
+          other_sets: member.otherSets.map(({ uses, skills }, at) => ({
+            ...this.withWeapons(team, withSet(member, at + 1)),
+            uses,
+            skills: skills.filter((id) => member.skills.includes(id)),
+          })),
         };
       }),
+    };
+  }
+
+  /** All that can be different with another weapon set. */
+  private withWeapons(team: Team, member: Member): object {
+    const numbers = this.numbers(team, member);
+    const ranks = Object.entries(numbers.ranks).map(([name, rank]) => [name, rank.total] as const);
+    const main = member.main && this.weapons.get(member.main.weapon);
+    return {
+      ranks: { ...Object.fromEntries(ranks.filter(([, rank]) => rank > 0)), ...team.titles },
+      health: Math.max(1, numbers.health.total),
+      energy: Math.max(0, numbers.energy.total),
+      bow: main?.kind === "bow" ? main.name : null,
+      worn: this.worn(member),
     };
   }
 

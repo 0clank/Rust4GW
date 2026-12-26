@@ -30,6 +30,8 @@ export interface Skill {
   activation: number | null;
   recharge: number | null;
   effects: Effect[];
+  /** Whoever has it on the bar has a pet as well. */
+  needsPet?: boolean;
 }
 
 export interface Attribute {
@@ -109,6 +111,27 @@ export interface Consumable {
   gives: { what: string; amount: number; of: string | null }[];
 }
 
+/** What can become a pet. */
+export interface Animal {
+  name: string;
+  damageType: string;
+  /** If dire ones have another one. */
+  damageTypeIfDire: string | null;
+  attackTime: number;
+  /** Percent, as a pet. */
+  fasterMove: number;
+  /** Each fourth attack is this skill. */
+  eachFourthAttack: string | null;
+}
+
+/** What a pet of level 20 has become. */
+export interface Evolution {
+  name: string;
+  /** More or less than others have. */
+  health: number;
+  damage: [number, number];
+}
+
 export interface Hero {
   id: number;
   name: string;
@@ -156,5 +179,8 @@ export interface Facts {
   consumables: Consumable[];
   heroes: Hero[];
   stones: string[];
+  animals: Animal[];
+  /** From the healthiest to the one that hits hardest. */
+  evolutions: Evolution[];
   maps: GameMap[];
 }
