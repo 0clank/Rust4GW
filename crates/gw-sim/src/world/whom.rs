@@ -308,11 +308,16 @@ const FOR_SUMMONED: [(SkillId, f32, f32); 9] = [
     (SkillId(1076), -1.6, -1.5),
     // Consume Soul, which hurts everybody summoned near the target: none of 21 on the party
     (SkillId(914), 3.0, 3.0),
-    // Accumulated Pain, which does more to somebody with two hexes, and spirits get none: 5% of 133 on spirits
-    (SkillId(1052), -1.8, 0.0),
+    // Accumulated Pain, which does more to somebody with two hexes, and spirits get none: of 137 5% on spirits and 31% on minions
+    (SkillId(1052), -1.8, -0.4),
     // Vampiric Bite: 62% of 224 on minions, and 8% on spirits
     (SkillId(1077), -1.4, 0.9),
 ];
+/// Accumulated Pain and Painful Bond: foes look for somebody who is as the skill needs it, see [`World::is_as_needed`]. After somebody of
+/// the party had got the second hex, 47 times in recordings of five maps, the next deed of a foe with Accumulated Pain ready was that one 12
+/// times, always on them. When foes chose first and then dropped the skill if it did not fit, it was half as often. They do not look so
+/// for somebody who uses a skill: Overload was used 10 times on all maps, and 72 times if they did.
+const LOOKS_FOR: [SkillId; 2] = [SkillId(1052), SkillId(1237)];
 // "The AI uses Grenth's Balance properly, prioritizing high health targets", https://wiki.guildwars.com/wiki/Grenth%27s_Balance
 const GRENTHS_BALANCE: SkillId = SkillId(86);
 /// So much more for each point of health it is worth then.
@@ -694,9 +699,16 @@ impl World {
             }
             (index, worth)
         };
-        let units = self.units.near(own.agent.position, reach);
-        let targets: Vec<_> = units
-            .filter(|(other, unit)| is_target(*other, unit))
+        let looks_for = skill.filter(|it| LOOKS_FOR.contains(&it.data.id));
+        let is_as_needed =
+            |other: usize| looks_for.is_none_or(|it| self.is_as_needed(index, it, other));
+        let near = || {
+            let units = self.units.near(own.agent.position, reach);
+            units.filter(|(other, unit)| is_target(*other, unit))
+        };
+        let finds = looks_for.is_some() && near().any(|(other, _)| is_as_needed(other));
+        let targets: Vec<_> = near()
+            .filter(|(other, _)| !finds || is_as_needed(*other))
             .map(worth)
             .collect();
         self.one_of(&targets)

@@ -1738,11 +1738,7 @@ impl World {
     fn waits_for_target(&self, index: usize, skill: &SimSkill, target: usize) -> bool {
         let unit = &self.units[target];
         match skill.data.id {
-            ACCUMULATED_PAIN => {
-                let staying = unit.staying.iter();
-                let hexes = staying.filter(|it| it.kind == SkillKind::Hex).count();
-                hexes < 2 && unit.health_part() >= 0.25
-            }
+            ACCUMULATED_PAIN => !has_two_hexes(unit) && unit.health_part() >= 0.25,
             OVERLOAD => unit.cast.is_none(),
             PAINFUL_BOND => !self.units.iter().any(|it| {
                 it.spirit.is_some()
@@ -1751,6 +1747,15 @@ impl World {
                     && it.distance_to(unit) <= range::exact::AREA
             }),
             _ => false,
+        }
+    }
+
+    /// Whether the target is what a foe looks for with such a skill. That a wounded one is enough for Accumulated Pain only counts for
+    /// whomever it chooses anyway: 8 of 154 recorded ones were on somebody without two hexes and with less than 25% of the health.
+    pub(super) fn is_as_needed(&self, index: usize, skill: &SimSkill, target: usize) -> bool {
+        match skill.data.id {
+            ACCUMULATED_PAIN => has_two_hexes(&self.units[target]),
+            _ => !self.waits_for_target(index, skill, target),
         }
     }
 
@@ -2149,6 +2154,11 @@ fn only_below(skill: &SimSkill) -> Option<u32> {
     };
     let all: Option<Vec<_>> = skill.deeds.iter().map(below).collect();
     all?.into_iter().max()
+}
+
+fn has_two_hexes(unit: &Unit) -> bool {
+    let staying = unit.staying.iter();
+    staying.filter(|it| it.kind == SkillKind::Hex).count() >= 2
 }
 
 /// Whether a skill heals all minions at once.

@@ -240,6 +240,44 @@ fn accumulated_pain_waits_for_two_hexes() {
     assert!(first >= Some(2), "{with_two:?}");
 }
 
+/// Of 47 times that somebody of the party got the second hex, in recordings of five maps, the next deed of a foe with Accumulated Pain ready
+/// was that skill 12 times, always on that one, and in the simulation half as often: it went for whom it liked most.
+#[test]
+fn accumulated_pain_finds_the_one_with_two_hexes() {
+    let mut chances = 0;
+    let mut soon = 0;
+    for seed in 0..60 {
+        let once = |id| hex(id).recharge(ms(600_000));
+        let pain = hurts(ACCUMULATED_PAIN).recharge(LONG);
+        let map = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+        // The other one has favourites of its own
+        let map = map.foe(foe([once(1), once(2)])).foe(foe([hurts(3), pain]));
+        let scenario = Scenario::new(map).player(player([])).seed(seed);
+        let heroes = (1..4).map(HeroId);
+        let sim = heroes.fold(scenario, |all, id| all.hero(id, player([])));
+        let sim = sim.start();
+        for _ in 0..200 {
+            if !targets(&sim, 1).is_empty() && !targets(&sim, 2).is_empty() {
+                break;
+            }
+            wait(&sim, 100);
+        }
+        let (first, second) = (targets(&sim, 1), targets(&sim, 2));
+        if first.is_empty() || first != second {
+            continue;
+        }
+        chances += 1;
+        wait(&sim, 5_000);
+        let pain = targets(&sim, ACCUMULATED_PAIN);
+        assert!(pain.is_empty() || pain == first);
+        soon += usize::from(!pain.is_empty());
+    }
+    assert!(
+        chances >= 10 && soon * 100 >= chances * 70,
+        "{soon} of {chances}"
+    );
+}
+
 /// https://wiki.guildwars.com/wiki/Overload: on somebody who is using a skill.
 #[test]
 fn overload_waits_for_somebody_who_uses_a_skill() {
