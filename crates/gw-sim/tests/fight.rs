@@ -731,7 +731,7 @@ fn what_a_spirit_shoots_is_lost_when_the_foe_dies_first() {
         wait(&sim, 900);
         assert!(hurt(&sim, Who::Foe).is_empty());
         // Then it finds the other one, sooner or later
-        let mut finds = || {
+        let finds = || {
             wait(&sim, 1_000);
             hurt(&sim, Who::Foe).contains(&24.0)
         };
