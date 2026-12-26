@@ -18,6 +18,9 @@ const EFFECTS_EVERY: Duration = Duration::from_millis(100);
 /// Others are too far from the player to matter.
 const NEAR: f32 = 3_000.0;
 
+/// How a line begins that says where everybody is.
+const PLACES_BEGIN: &str = r#""is":"places","all":["#;
+
 /// Lines with the time in front, in milliseconds.
 pub type Lines = Arc<Mutex<Vec<(Duration, String)>>>;
 
@@ -25,7 +28,7 @@ pub type Lines = Arc<Mutex<Vec<(Duration, String)>>>;
 pub fn watch(sim: &Sim) -> Lines {
     let lines = Lines::default();
     let own = lines.clone();
-    sim.world(|world| look(world, own, BTreeSet::new()));
+    sim.world(|world| look(world, own, Vec::new()));
     let own = lines.clone();
     sim.world(|world| look_at_effects(world, own, BTreeMap::new()));
     lines
@@ -34,9 +37,8 @@ pub fn watch(sim: &Sim) -> Lines {
 /// Notes what begins and ends on the members of the party.
 fn look_at_effects(world: &mut World, lines: Lines, mut on: BTreeMap<AgentId, BTreeSet<u32>>) {
     let now = world.now();
-    let party = world.fighting().into_iter();
-    let party = party.filter(|(who, ..)| matches!(who, Who::Party));
-    let party: Vec<_> = party.map(|(_, _, agent, _)| agent.id).collect();
+    let party = world.who_fights().filter(|(who, _)| *who == Who::Party);
+    let party: Vec<_> = party.map(|(_, id)| id).collect();
     if let Ok(mut lines) = lines.lock() {
         for id in party {
             let has: BTreeSet<_> = world.staying_on(id).iter().map(|skill| skill.0).collect();
@@ -54,12 +56,18 @@ fn look_at_effects(world: &mut World, lines: Lines, mut on: BTreeMap<AgentId, BT
     world.after(EFFECTS_EVERY, |world| look_at_effects(world, lines, on));
 }
 
-fn look(world: &mut World, lines: Lines, mut known: BTreeSet<AgentId>) {
+/// `known` are those who were seen already, by their numbers.
+fn look(world: &mut World, lines: Lines, mut known: Vec<bool>) {
     let now = world.now();
     if let (Some(player), Ok(mut lines)) = (world.player(), lines.lock()) {
-        let mut all = String::new();
-        for (who, is_awake, agent, health) in world.fighting() {
-            if known.insert(agent.id) {
+        let is_new = |id: AgentId| !known.get(id.0 as usize).is_some_and(|is_known| *is_known);
+        if world.who_fights().any(|(_, id)| is_new(id)) {
+            for (who, _, agent, _) in world.fighting() {
+                let number = agent.id.0 as usize;
+                known.resize(known.len().max(number + 1), false);
+                if std::mem::replace(&mut known[number], true) {
+                    continue;
+                }
                 let made_with = world.made_with(agent.id).map_or(0, |skill| skill.0);
                 let most = world.most_health(agent.id).unwrap_or(0);
                 let master = world.master_of_spirit(agent.id).map_or(0, |it| it.0);
@@ -69,43 +77,102 @@ fn look(world: &mut World, lines: Lines, mut known: BTreeSet<AgentId>) {
                 );
                 lines.push((now, line));
             }
-            let at = agent.position;
-            if at.distance_to(player.position) <= NEAR {
-                let comma = if all.is_empty() { "" } else { "," };
-                let on = match who {
-                    Who::Party => world.staying_on(agent.id),
-                    _ => Vec::new(),
-                };
-                let on: Vec<_> = on.iter().map(|skill| skill.0.to_string()).collect();
-                let on = on.join(",");
-                let (health_arrows, energy_arrows, conditions) =
-                    world.arrows(agent.id).unwrap_or_default();
-                let _ = write!(
-                    all,
-                    r#"{comma}{{"a":{},"x":{:.0},"y":{:.0},"p":{},"v":{:.0},"h":{health:.0},"mh":{},"en":{:.2},"me":{},"ha":{health_arrows:.0},"ea":{energy_arrows:.0},"c":{:?},"m":{},"f":{is_awake},"on":[{on}]}}"#,
-                    agent.id.0,
-                    at.x,
-                    at.y,
-                    agent.plane,
-                    agent.speed(),
-                    agent.max_health,
-                    agent.energy,
-                    agent.max_energy,
-                    conditions
-                        .iter()
-                        .map(|it| format!("{it:?}"))
-                        .collect::<Vec<_>>(),
-                    agent.is_moving()
-                );
-            }
         }
-        lines.push((now, format!(r#""is":"places","all":[{all}]"#)));
+        let near = world.fighting_near(player.position, NEAR);
+        let mut all = String::with_capacity(PLACES_BEGIN.len() + near.len() * 130 + 1);
+        all.push_str(PLACES_BEGIN);
+        for (number, (who, is_awake, agent, health)) in near.into_iter().enumerate() {
+            all.push_str(if number > 0 { r#",{"a":"# } else { r#"{"a":"# });
+            push_whole(&mut all, agent.id.0.into());
+            all.push_str(r#","x":"#);
+            push_rounded(&mut all, agent.position.x, 0);
+            all.push_str(r#","y":"#);
+            push_rounded(&mut all, agent.position.y, 0);
+            all.push_str(r#","p":"#);
+            push_whole(&mut all, agent.plane.into());
+            all.push_str(r#","v":"#);
+            push_rounded(&mut all, agent.speed(), 0);
+            all.push_str(r#","h":"#);
+            push_rounded(&mut all, health, 0);
+            all.push_str(r#","mh":"#);
+            push_whole(&mut all, agent.max_health.into());
+            all.push_str(r#","en":"#);
+            push_rounded(&mut all, agent.energy, 2);
+            all.push_str(r#","me":"#);
+            push_whole(&mut all, agent.max_energy.into());
+            let (health_arrows, energy_arrows, conditions) =
+                world.arrows(agent.id).unwrap_or_default();
+            all.push_str(r#","ha":"#);
+            push_rounded(&mut all, health_arrows, 0);
+            all.push_str(r#","ea":"#);
+            push_rounded(&mut all, energy_arrows, 0);
+            all.push_str(r#","c":["#);
+            for (number, condition) in conditions.iter().enumerate() {
+                let comma = if number > 0 { ", " } else { "" };
+                let _ = write!(all, r#"{comma}"{condition:?}""#);
+            }
+            all.push(']');
+            all.push_str(r#","m":"#);
+            all.push_str(word(agent.is_moving()));
+            all.push_str(r#","f":"#);
+            all.push_str(word(is_awake));
+            all.push_str(r#","on":["#);
+            let on = match who {
+                Who::Party => world.staying_on(agent.id),
+                _ => Vec::new(),
+            };
+            for (number, skill) in on.iter().enumerate() {
+                if number > 0 {
+                    all.push(',');
+                }
+                push_whole(&mut all, skill.0.into());
+            }
+            all.push_str("]}");
+        }
+        all.push(']');
+        lines.push((now, all));
     }
     world.after(EVERY, |world| look(world, lines, known));
 }
 
+fn word(is_so: bool) -> &'static str {
+    if is_so { "true" } else { "false" }
+}
+
+/// The same as `{:.0}` or `{:.2}`, but much faster: there are a million numbers in a run.
+fn push_rounded(out: &mut String, value: f32, digits: u32) {
+    let one = 10_u64.pow(digits);
+    // A double has room for all digits of the product, so that is what is rounded
+    let parts = (f64::from(value) * one as f64).round_ties_even();
+    if parts.is_nan() || parts.abs() > 1e15 {
+        let _ = write!(out, "{value:.*}", digits as usize);
+        return;
+    }
+    if parts.is_sign_negative() {
+        out.push('-');
+    }
+    let parts = parts.abs() as u64;
+    push_whole(out, parts / one);
+    if digits > 0 {
+        out.push('.');
+        let mut digit = one / 10;
+        while digit > 0 {
+            out.push(char::from(b'0' + (parts / digit % 10) as u8));
+            digit /= 10;
+        }
+    }
+}
+
+fn push_whole(out: &mut String, number: u64) {
+    if number >= 10 {
+        push_whole(out, number / 10);
+    }
+    out.push(char::from(b'0' + (number % 10) as u8));
+}
+
+/// The lines are gone after that.
 pub fn write(path: &Path, lines: &Lines, log: &[Entry]) -> Answer<()> {
-    let mut all = lines.lock().map_err(|error| error.to_string())?.clone();
+    let mut all = std::mem::take(&mut *lines.lock().map_err(|error| error.to_string())?);
     all.extend(log.iter().filter_map(|entry| {
         let line = match &entry.what {
             Happened::SkillBegun { by, skill, target } => format!(
@@ -243,6 +310,29 @@ mod tests {
     use gw_core::{Control, MapId, ModelId, Position, Session};
     use gw_sim::fight::{Aim, Deed, Does, Fighter, Gives, SkillKind, Stay, To};
     use gw_sim::{Character, Effect, Foe, Map, Scenario, SimSkill};
+
+    #[test]
+    fn numbers_are_rounded_as_the_standard_library_does_it() {
+        let halves = (-40..40).map(|it| it as f32 / 8.0);
+        let others = [
+            0.0,
+            -0.0,
+            0.005,
+            0.995,
+            0.125,
+            99.995,
+            12_345.5,
+            8_388_607.5,
+        ];
+        let far = [1e20, -3.4e38, f32::INFINITY, f32::NAN];
+        for value in halves.chain(others).chain(far) {
+            for digits in [0, 2] {
+                let mut own = String::new();
+                push_rounded(&mut own, value, digits);
+                assert_eq!(own, format!("{value:.*}", digits as usize), "{value}");
+            }
+        }
+    }
 
     /// The game does not tell the health of a foe that nobody has targeted yet, and whoever reads the file needs it.
     #[test]

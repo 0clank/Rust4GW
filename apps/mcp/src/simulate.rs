@@ -38,6 +38,7 @@ mod words;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
@@ -327,6 +328,7 @@ impl Options {
 
 pub fn run(home: &Path, options: &Options) -> Answer<String> {
     let id = crate::way::map(&options.map)?;
+    let database = world::keep_open(home)?;
     let mut loader = Loader::new(home)?;
     let came_in = match &options.team {
         Some(recording) => world::came_in_at(recording, id.0)?,
@@ -354,6 +356,7 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         true => Some(loader.given(mission_skills::GHOST)?),
         false => None,
     };
+    drop(database);
     let size = 1 + party.1.len() as u32;
     let bot = home.join(options.bot.as_deref().unwrap_or(Path::new(BOT)));
     let file = read_file(&bot, SystemTime::now()).map_err(|it| format!("{it:?}"))?;
@@ -426,25 +429,13 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
     let mut out = String::new();
     let mut runs = Vec::new();
     let seeds: Vec<u64> = (0..options.runs).map(|it| options.seed + it).collect();
-    let at_once = std::thread::available_parallelism().map_or(1, usize::from);
-    for seeds in seeds.chunks(at_once) {
-        let played: Vec<_> = std::thread::scope(|scope| {
-            let threads: Vec<_> = seeds
-                .iter()
-                .map(|seed| scope.spawn(|| play(*seed)))
-                .collect();
-            let ended = threads.into_iter().map(|thread| thread.join());
-            ended.collect()
-        });
-        for result in played {
-            let (run, error) =
-                result.map_err(|_| "a run stopped with an error in the program")??;
-            let _ = writeln!(out, "Run {}: {run}", runs.len() + 1);
-            if let Some(error) = error {
-                let _ = writeln!(out, "  It ended with: {error}");
-            }
-            runs.push(run);
+    for result in all_at_once(&seeds, |seed| play(*seed)) {
+        let (run, error) = result.ok_or("a run stopped with an error in the program")??;
+        let _ = writeln!(out, "Run {}: {run}", runs.len() + 1);
+        if let Some(error) = error {
+            let _ = writeln!(out, "  It ended with: {error}");
         }
+        runs.push(run);
     }
     if options.json {
         return statistics::end(&loader.missing);
@@ -474,6 +465,40 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         }
     }
     Ok(out.trim_end().to_owned())
+}
+
+/// Does something with each of them, with as many at the same time as the computer can. Whoever is done takes the next one, because
+/// some take much longer than others. The results are in the order of the list, `None` where the program has failed.
+fn all_at_once<T: Sync, R: Send>(all: &[T], each: impl Fn(&T) -> R + Sync) -> Vec<Option<R>> {
+    let at_once = std::thread::available_parallelism().map_or(1, usize::from);
+    let next = AtomicUsize::new(0);
+    let done = Mutex::new(Vec::new());
+    std::thread::scope(|scope| {
+        let work = || {
+            loop {
+                let place = next.fetch_add(1, Ordering::Relaxed);
+                let Some(one) = all.get(place) else {
+                    break;
+                };
+                let result = each(one);
+                if let Ok(mut done) = done.lock() {
+                    done.push((place, result));
+                }
+            }
+        };
+        let threads: Vec<_> = (0..at_once.min(all.len()))
+            .map(|_| scope.spawn(work))
+            .collect();
+        // One that has failed is missing among the results, and all others go on
+        for thread in threads {
+            let _ = thread.join();
+        }
+    });
+    let mut results: Vec<Option<R>> = all.iter().map(|_| None).collect();
+    for (place, result) in done.into_inner().unwrap_or_default() {
+        results[place] = Some(result);
+    }
+    results
 }
 
 /// Notes where the player is, again and again.
@@ -1904,6 +1929,20 @@ mod tests {
 
     use super::*;
 
+    #[test]
+    fn runs_keep_their_order_and_one_that_fails_stops_no_other() {
+        let all: Vec<u64> = (0..50).collect();
+        let twice = all_at_once(&all, |it| {
+            // The first ones take longest
+            std::thread::sleep(Duration::from_micros(500 - 10 * it));
+            assert_ne!(*it, 7, "this one fails");
+            2 * it
+        });
+        let expected = all.iter().map(|it| (*it != 7).then_some(2 * it));
+        assert_eq!(twice, expected.collect::<Vec<_>>());
+        assert!(all_at_once(&[], |it: &u64| *it).is_empty());
+    }
+
     /// Sunqua Vale and the party, as the database in this repository has them.
     #[test]
     fn a_recorded_map_can_be_loaded_with_the_party() {
@@ -1914,6 +1953,60 @@ mod tests {
         let (_, heroes) = loader.party(None).unwrap();
         assert_eq!(heroes.len(), HEROES);
         assert!(loader.map(MapId(9_999), None).is_err());
+    }
+
+    /// What happens on a map with the party of the database in this time, and twice in a second where everybody is.
+    fn happens(map: MapId, time: Duration, leaves_nobody_out: bool) -> Vec<String> {
+        let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut loader = Loader::new(&home).unwrap();
+        let (player, heroes) = loader.party(None).unwrap();
+        let scenario = Scenario::new(loader.map(map, None).unwrap().build()).player(player);
+        let heroes = heroes.into_iter();
+        let scenario = heroes.fold(scenario, |all, (id, hero)| all.hero(id, hero));
+        let sim = scenario.hard_mode().seed(1).start();
+        sim.world(|world| {
+            world.after(time, |world| world.close_client());
+            if leaves_nobody_out {
+                world.leave_nobody_out();
+            }
+        });
+        let places = events::watch(&sim);
+        let file = read_file(&home.join(BOT), SystemTime::now()).unwrap();
+        let mut choices = Choices::new(Districts::Europe, Difficulty::Hard);
+        assert!(choices.read_skill_rules(&home.join("skills")).is_empty());
+        let bot = JsonBot::new(&file, choices).unwrap();
+        let _ = bot.run(&Session::new(&sim, Control::new(), 1, |_| {}));
+        let places = places.lock().unwrap();
+        let places = places.iter().map(|(_, line)| line.clone());
+        let log = sim.log();
+        let log = log.iter().map(|entry| format!("{entry:?}"));
+        places.chain(log).collect()
+    }
+
+    /// Most of the time is saved by not looking at those to whom nothing can happen. Whoever forgets somebody there changes what happens,
+    /// and seldom so much that anybody sees it.
+    #[test]
+    fn nobody_is_left_out_to_whom_something_happens() {
+        // Saoshang Trail and Kinya Province. The longer it goes the more it finds
+        let maps = [(313, 150), (236, 50)];
+        let all = maps.map(|(map, seconds)| [false, true].map(|slow| (map, seconds, slow)));
+        let runs = all_at_once(&all.concat(), |(map, seconds, slow)| {
+            happens(MapId(*map), Duration::from_secs(*seconds), *slow)
+        });
+        for (both, (map, _)) in runs.chunks(2).zip(maps) {
+            let [Some(fast), Some(slow)] = both else {
+                panic!("a run of map {map} has failed");
+            };
+            let other = std::iter::zip(fast, slow).find(|(fast, slow)| fast != slow);
+            assert_eq!(other, None, "map {map}");
+            assert_eq!(fast.len(), slow.len(), "map {map}");
+        }
+        // Without a fight the test would say nothing
+        let lines = || runs.iter().flatten().flatten();
+        for what in ["Hurt", "Healed", "EffectBegun", "Shot"] {
+            let count = lines().filter(|it| it.contains(what)).count();
+            assert!(count >= 40, "{what} {count}");
+        }
     }
 
     /// Drazach Thicket has one.
