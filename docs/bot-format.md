@@ -245,7 +245,7 @@ way that is planned.
 The bot finds its way on the walkable ground of the map. It plans a short way
 through all ground that it has not seen, and plans again after each fight, until nothing is left.
 
-- `hunt: true` (default): foes that the compass shows are gone to first. Only in explorable areas. In hard mode it is done as soon
+- `hunt: true` (default): that way also leads to all foes that the compass has shown. Those up to 2,000 away are gone to first. Only in explorable areas. In hard mode it is done as soon
   as the area is vanquished. If foes are left once everything was seen, it goes near to all ground, because some appear only when
   somebody comes, and searches the map up to three times. After that it fails.
   In normal mode the game does not count foes, so it is done once the whole map was seen.

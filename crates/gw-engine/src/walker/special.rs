@@ -258,9 +258,9 @@ impl Walker {
     /// Whether there is a way to a point behind a wall now.
     // CampaignStory.au3: CampaignStoryCross
     fn cross(&mut self, watch: &Watch, past: Position) -> watch::Result<bool> {
-        self.ground.unblock_all();
+        self.unblock_all();
         self.try_to_go(watch, past, true, 2)?;
-        self.ground.unblock_all();
+        self.unblock_all();
         Ok(watch.me()?.position.distance_to(past) < PAST_WALL)
     }
 

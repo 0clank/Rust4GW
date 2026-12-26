@@ -13,6 +13,22 @@ pub const MAX_LEG: f32 = 2_000.0;
 /// So far apart are the points of a line that are looked up.
 const LINE_STEP: f32 = 20.0;
 
+/// Length of a step to the square beside, and to one at a corner: 1.4 times as long.
+pub(super) const STEP: u32 = 5;
+const ACROSS: u32 = 7;
+/// So many costs can be open at the same time.
+pub(super) const QUEUES: usize = 2 * MAX_COST as usize * ACROSS as usize + 1;
+
+/// From one cell to the next.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Step {
+    pub to: CellId,
+    /// In parts of a square, see [`STEP`].
+    pub length: u8,
+    /// The length times what both cells cost, so that it is the same in both directions.
+    pub cost: u8,
+}
+
 /// All cells that can be reached from one, with the way there. It stands for the [`WalkMap`] as it was when the search began.
 ///
 /// Most ways are short and most maps are big, so it only goes as far as somebody asks.
@@ -22,14 +38,16 @@ pub struct Search {
     found: RefCell<Found>,
     /// All cells, once somebody has asked for them.
     all: OnceCell<Vec<CellId>>,
+    /// Width of a square.
+    size: f32,
 }
 
-/// The cells that can be walked on, and those one can walk to from each, with what that costs.
+/// The cells that can be walked on, and where one can go on to from each.
 #[derive(Debug, Default)]
 pub(super) struct Open {
-    /// Where the links of each cell begin. Those of the next one begin where they end.
+    /// Where the steps of each cell begin. Those of the next one begin where they end.
     begins: Vec<u32>,
-    links: Vec<(CellId, u8)>,
+    steps: Vec<Step>,
     /// Column and row of each cell.
     squares: Vec<(u32, u32)>,
 }
@@ -40,7 +58,7 @@ struct Found {
     places: Vec<Place>,
     order: Vec<CellId>,
     /// One for each cost that can be open at the same time. Among ways of the same cost, the one found first counts.
-    queues: [Vec<CellId>; MAX_COST as usize + 1],
+    queues: Vec<Vec<CellId>>,
     waiting: usize,
     /// All that costs less has been looked at. So up to this, there are no cheaper ways than those found.
     cost: u32,
@@ -48,7 +66,10 @@ struct Found {
 
 #[derive(Clone, Copy, Debug)]
 struct Place {
+    /// What it costs to walk there.
     cost: u32,
+    /// Length of the way, in parts of a square: see [`STEP`].
+    length: u32,
     /// The cell before it.
     before: Option<CellId>,
 }
@@ -64,18 +85,16 @@ impl Open {
     pub fn new(ground: &WalkMap) -> Self {
         let mut open = Self::default();
         for cell in ground.all_cells() {
-            open.begins.push(open.links.len() as u32);
+            open.begins.push(open.steps.len() as u32);
             let (column, row) = ground.column_and_row(ground.cell(cell).square);
             open.squares.push((column as u32, row as u32));
-            if !ground.is_walkable(cell) {
-                continue;
+            if ground.is_walkable(cell) {
+                let steps = ground.steps_from(cell);
+                open.steps
+                    .extend(steps.filter(|step| ground.is_walkable(step.to)));
             }
-            let links = ground.links(cell).iter().copied();
-            let links = links.filter(|&next| ground.is_walkable(next));
-            open.links
-                .extend(links.map(|next| (next, ground.cell(next).cost)));
         }
-        open.begins.push(open.links.len() as u32);
+        open.begins.push(open.steps.len() as u32);
         open
     }
 
@@ -83,10 +102,10 @@ impl Open {
         self.squares.get(cell.index()).copied().unwrap_or_default()
     }
 
-    pub fn links(&self, cell: CellId) -> &[(CellId, u8)] {
+    pub fn steps(&self, cell: CellId) -> &[Step] {
         let ends = self.begins.get(cell.index()..cell.index() + 2);
         match ends {
-            Some(&[from, to]) => &self.links[from as usize..to as usize],
+            Some(&[from, to]) => &self.steps[from as usize..to as usize],
             _ => &[],
         }
     }
@@ -95,6 +114,7 @@ impl Open {
 impl Place {
     const NOT_REACHED: Self = Self {
         cost: u32::MAX,
+        length: u32::MAX,
         before: None,
     };
 }
@@ -107,7 +127,7 @@ impl Found {
 
     fn reach(&mut self, cell: CellId, place: Place) {
         self.places[cell.index()] = place;
-        self.queues[place.cost as usize % (MAX_COST as usize + 1)].push(cell);
+        self.queues[place.cost as usize % QUEUES].push(cell);
         self.waiting += 1;
     }
 
@@ -117,22 +137,24 @@ impl Found {
             return false;
         }
         let cost = self.cost;
-        let queue = cost as usize % (MAX_COST as usize + 1);
+        let queue = cost as usize % QUEUES;
         let mut cells = std::mem::take(&mut self.queues[queue]);
         self.waiting -= cells.len();
         for cell in cells.drain(..) {
+            let from = self.places[cell.index()];
             // A cheaper way was found in the meantime
-            if self.places[cell.index()].cost != cost {
+            if from.cost != cost {
                 continue;
             }
             self.order.push(cell);
-            for &(next, more) in ground.links(cell) {
+            for step in ground.steps(cell) {
                 let place = Place {
-                    cost: cost + u32::from(more),
+                    cost: cost + u32::from(step.cost),
+                    length: from.length + u32::from(step.length),
                     before: Some(cell),
                 };
-                if place.cost < self.places[next.index()].cost {
-                    self.reach(next, place);
+                if place.cost < self.places[step.to.index()].cost {
+                    self.reach(step.to, place);
                 }
             }
         }
@@ -158,18 +180,13 @@ impl Search {
         })
     }
 
-    /// Number of cells to walk through. Times [`WalkMap::square_size`], this is about the length of the way.
-    // Utils-Pathing.au3: PathingStepsTo
-    pub fn steps_to(&self, cell: CellId) -> Option<usize> {
-        self.place(cell).map(|_| self.chain(cell).len() - 1)
+    /// Length of the way. As it is walked, it can be up to 8% shorter.
+    pub fn length_to(&self, cell: CellId) -> Option<f32> {
+        let length = self.place(cell)?.length;
+        Some(length as f32 / STEP as f32 * self.size)
     }
 
-    /// The cell before this one on the way.
-    pub(super) fn before(&self, cell: CellId) -> Option<CellId> {
-        self.place(cell).and_then(|place| place.before)
-    }
-
-    /// What it costs to walk there. A cell at a wall counts up to four times.
+    /// What it costs to walk there: 10 for each square, and up to four times that at a wall.
     // Utils-Pathing.au3: $pathing_distance, which is one more
     pub fn cost_to(&self, cell: CellId) -> Option<u32> {
         self.place(cell).map(|place| place.cost)
@@ -207,18 +224,22 @@ impl Search {
 
 impl WalkMap {
     /// Finds the cheapest ways from a cell to all others. Nothing is reached from one that cannot be walked on.
+    ///
+    /// The original only goes from square to square beside each other, so its ways across open ground are up to 1.4 times
+    /// longer. These also go across corners.
     // Utils-Pathing.au3: PathingSearchFrom
     pub fn search_from(&self, start: CellId) -> Search {
         let mut found = Found {
             places: vec![Place::NOT_REACHED; self.cell_count()],
             order: Vec::new(),
-            queues: Default::default(),
+            queues: vec![Vec::new(); QUEUES],
             waiting: 0,
             cost: 0,
         };
         if self.is_walkable(start) {
             let place = Place {
                 cost: 0,
+                length: 0,
                 before: None,
             };
             found.reach(start, place);
@@ -227,7 +248,23 @@ impl WalkMap {
             ground: self.open(),
             found: RefCell::new(found),
             all: OnceCell::new(),
+            size: self.square_size(),
         }
+    }
+
+    /// Where one can go on to from a cell.
+    pub(super) fn steps_from(&self, cell: CellId) -> impl Iterator<Item = Step> {
+        // Through a narrow passage, squares can also be linked at their corners
+        let beside = self.links(cell).iter().map(move |&to| {
+            let is_beside = self.squares_between(cell, to) <= 1.0;
+            (to, if is_beside { STEP } else { ACROSS })
+        });
+        let steps = beside.chain(self.corners(cell).map(|to| (to, ACROSS)));
+        steps.map(move |(to, length)| Step {
+            to,
+            length: length as u8,
+            cost: length as u8 * (self.cell(cell).cost + self.cell(to).cost),
+        })
     }
 
     /// The reached cell nearest to a point in a straight line, if one is closer than `range`.
@@ -264,22 +301,30 @@ impl WalkMap {
             }
         }
 
-        // Each time to the furthest cell of the chain to which the ground is open
-        let longest = f64::from(MAX_LEG) / self.size;
         let mut way = Vec::new();
+        self.straighten(&chain, &on_chain, |from, to| {
+            way.extend(legs(waypoint(from), waypoint(to)));
+        });
+        self.without_doubtful(chain[0], way)
+    }
+
+    /// Makes straight lines out of a row of linked cells, and tells the ends of each. `on_chain` says for all cells of the map which
+    /// are in that row.
+    pub(super) fn straighten(
+        &self,
+        chain: &[CellId],
+        on_chain: &[bool],
+        mut line: impl FnMut(CellId, CellId),
+    ) {
+        // Each time to the furthest cell of the chain to which the ground is open
         let mut from = 0;
         while from + 1 < chain.len() {
-            let mut furthest = from + 1;
-            while let Some(&next) = chain.get(furthest + 1)
-                && self.squares_between(chain[from], next) <= longest
-                && self.is_line_open(chain[from], next, &on_chain)
-            {
-                furthest += 1;
-            }
-            way.push(waypoint(chain[furthest]));
+            let mut ahead = (from + 2..chain.len()).rev();
+            let is_open = |to: &usize| self.walk_line(chain[from], chain[*to], on_chain, |_| {});
+            let furthest = ahead.find(is_open).unwrap_or(from + 1);
+            line(chain[from], chain[furthest]);
             from = furthest;
         }
-        self.without_doubtful(chain[0], way)
     }
 
     /// Leaves out waypoints with ground of another plane at the same point: the game would go to the lower one. They stay where
@@ -337,9 +382,15 @@ impl WalkMap {
     }
 
     /// Whether the straight line between two cells stays on linked walkable cells of one plane. Cells at a wall only count if
-    /// they are on the chain, or next to either end.
+    /// they are on the chain, or next to either end. Tells each cell on the line but the first one, as far as it is open.
     // Utils-Pathing.au3: PathingIsLineWalkable
-    fn is_line_open(&self, from: CellId, to: CellId, on_chain: &[bool]) -> bool {
+    pub(super) fn walk_line(
+        &self,
+        from: CellId,
+        to: CellId,
+        on_chain: &[bool],
+        mut pass: impl FnMut(CellId),
+    ) -> bool {
         if self.plane(from) != self.plane(to) {
             return false;
         }
@@ -371,6 +422,7 @@ impl WalkMap {
             if self.cell(cell).edge && !on_chain[cell.index()] && !is_at_end {
                 return false;
             }
+            pass(cell);
         }
         cell == to
     }
@@ -385,4 +437,22 @@ impl WalkMap {
             place.square == square && place.plane == self.plane(from) && self.is_walkable(cell)
         })
     }
+}
+
+/// A straight line, cut into equal legs that are not longer than [`MAX_LEG`]. Without the start.
+fn legs(from: Waypoint, to: Waypoint) -> impl Iterator<Item = Waypoint> {
+    let (start, end) = (from.position, to.position);
+    let count = (start.distance_to(end) / MAX_LEG).ceil().max(1.0) as u16;
+    (1..=count).map(move |leg| {
+        if leg == count {
+            return to;
+        }
+        let part = f32::from(leg) / f32::from(count);
+        let x = start.x + (end.x - start.x) * part;
+        let y = start.y + (end.y - start.y) * part;
+        Waypoint {
+            position: Position::new(x, y),
+            plane: to.plane,
+        }
+    })
 }
