@@ -354,6 +354,19 @@ impl Party {
         }
     }
 
+    /// Whether a line of this kind says anything that is needed for [`Party::team`].
+    pub fn team_hears(kind: &str) -> bool {
+        let others = [
+            "ground",
+            "told",
+            "moves",
+            "projectile",
+            "effect_at",
+            "places",
+        ];
+        !others.contains(&kind)
+    }
+
     /// What everybody played last, the player first and the heroes in their order, and how many seconds they fought.
     pub fn team(mut self, basics: &Basics) -> (f64, Vec<SeenBuild>) {
         self.count_uses(None);

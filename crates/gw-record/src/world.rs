@@ -44,6 +44,7 @@ pub use allies::{Ally, allies};
 pub use armor::{SeenArmor, armor};
 pub use basics::{Basics, Blessing};
 use db::Said;
+pub use db::{KeptOpen, keep_open};
 pub use facts::{Question, facts};
 pub use ground_effects::{GroundDoes, GroundEffect, GroundPlace};
 pub use groups::{Group, GroupKind};
@@ -552,7 +553,7 @@ pub fn recordings(home: &Path) -> Answer<Vec<PathBuf>> {
 
 /// The walkable ground of a map: that of a recording, or else that from the files of the game.
 pub fn ground(home: &Path, map: u32) -> Answer<Option<Ground>> {
-    match maps::ground(&db::read(home)?, map).said()? {
+    match maps::ground(&*db::read(home)?, map).said()? {
         Some(ground) => Ok(Some(ground)),
         None => landscape::ground(home, map),
     }
@@ -571,7 +572,7 @@ pub fn props(home: &Path, map: u32) -> Answer<Option<Vec<Vec<BlockSide>>>> {
 /// The levels of the ground of a map that recordings show closed, such as doors.
 pub fn doors(home: &Path, map: u32) -> Answer<Vec<u32>> {
     let sql = "SELECT plane FROM door WHERE map = ? ORDER BY plane";
-    db::all(&db::read(home)?, sql, [map], |row| row.get(0)).said()
+    db::all(&*db::read(home)?, sql, [map], |row| row.get(0)).said()
 }
 
 /// Where the resurrection shrines of a map are. Empty if none are known, which does not mean that it has none.
@@ -580,7 +581,7 @@ pub fn shrines(home: &Path, map: u32) -> Answer<Vec<[i32; 2]>> {
         return Ok(Vec::new());
     };
     let sql = "SELECT x, y FROM shrine WHERE landscape = ? ORDER BY x, y";
-    db::all(&db::read(home)?, sql, [file], |row| {
+    db::all(&*db::read(home)?, sql, [file], |row| {
         Ok([row.get(0)?, row.get(1)?])
     })
     .said()
@@ -591,7 +592,7 @@ pub fn campaign(home: &Path, map: u32) -> Answer<Option<String>> {
     let sql =
         "SELECT campaign FROM map JOIN area USING (location) JOIN region ON region.id = region
         WHERE map.id = ? ORDER BY area.id LIMIT 1";
-    let found = db::all(&db::read(home)?, sql, [map], |row| row.get(0)).said()?;
+    let found = db::all(&*db::read(home)?, sql, [map], |row| row.get(0)).said()?;
     Ok(found.into_iter().next())
 }
 
@@ -609,12 +610,12 @@ pub(crate) fn recorded_ground(home: &Path) -> Answer<Vec<(u32, Ground)>> {
 
 /// All kinds of foes that were recorded, sorted by model.
 pub fn kinds(home: &Path) -> Answer<Vec<Kind>> {
-    foes::seen(&db::read(home)?, "true", []).said()
+    foes::seen(&*db::read(home)?, "true", []).said()
 }
 
 /// The foes that the wiki has with this name.
 pub fn known_foes(home: &Path, name: &str) -> Answer<Vec<KnownKind>> {
-    foes::known(&db::read(home)?, "name = ?", [name]).said()
+    foes::known(&*db::read(home)?, "name = ?", [name]).said()
 }
 
 /// The skills with these numbers of the game.
@@ -623,26 +624,26 @@ pub fn skills_by_id(home: &Path, ids: &[u32]) -> Answer<Vec<Skill>> {
     let which = "id IN (SELECT skill FROM skill_game_id WHERE instr(?1, ',' || game_skill || ',')) \
         OR list = 'monster' AND id NOT IN (SELECT skill FROM skill_game_id) AND name || ' (monster skill)' IN \
         (SELECT name FROM game_skill WHERE instr(?1, ',' || id || ','))";
-    skills::read(&db::read(home)?, which, [format!(",{},", ids.join(","))]).said()
+    db::read(home)?.skills(which, format!(",{},", ids.join(",")))
 }
 
 /// The skills with this name, first those of players. Capital letters and the marks around shouts make no difference.
 pub fn skills_by_name(home: &Path, name: &str) -> Answer<Vec<Skill>> {
     let which = "trim(name, '\"') = trim(?, '\"') COLLATE NOCASE";
-    let mut found = skills::read(&db::read(home)?, which, [name]).said()?;
+    let mut found = db::read(home)?.skills(which, name)?;
     found.sort_by_key(|it| it.list == "monster");
     Ok(found)
 }
 
 /// The skills of a kind such as `brawling skill`, also those whose number in the game is not known.
 pub fn skills_of_kind(home: &Path, kind: &str) -> Answer<Vec<Skill>> {
-    skills::read(&db::read(home)?, "kind = ?", [kind]).said()
+    db::read(home)?.skills("kind = ?", kind)
 }
 
 /// The skills that the wiki gives the foe with this number in the database.
 pub fn skills_of_foe(home: &Path, foe: i64) -> Answer<Vec<Skill>> {
     let which = "id IN (SELECT skill FROM foe_skill WHERE foe = ?)";
-    skills::read(&db::read(home)?, which, [foe]).said()
+    db::read(home)?.skills(which, foe)
 }
 
 /// The skills of all foes that the wiki has in areas that can be vanquished, each with the number of foes that have it.
@@ -672,7 +673,7 @@ pub fn skills_of_foes(home: &Path) -> Answer<Vec<(Skill, u32)>> {
 pub fn weapon_spells(home: &Path) -> Answer<Vec<Skill>> {
     let which =
         "type LIKE 'weapon spell%' AND list = 'ritualist' AND pve_only = 0 AND kind IS NULL";
-    skills::read(&db::read(home)?, which, []).said()
+    skills::read(&*db::read(home)?, which, []).said()
 }
 
 /// The names of what a map is part of: areas, regions and campaigns.
@@ -681,12 +682,12 @@ pub fn places_of(home: &Path, map: u32) -> Answer<Vec<String>> {
         UNION SELECT r.name FROM map m JOIN area a ON a.location = m.location JOIN region r ON r.id = a.region WHERE m.id = ?1
         UNION SELECT r.campaign FROM map m JOIN area a ON a.location = m.location JOIN region r ON r.id = a.region
         WHERE m.id = ?1";
-    db::all(&db::read(home)?, sql, [map], |row| row.get(0)).said()
+    db::all(&*db::read(home)?, sql, [map], |row| row.get(0)).said()
 }
 
 /// What the wiki says about the foe with this number in the database.
 pub fn known_foe(home: &Path, foe: i64) -> Answer<Option<KnownKind>> {
-    let found = foes::known(&db::read(home)?, "id = ?", [foe]).said()?;
+    let found = foes::known(&*db::read(home)?, "id = ?", [foe]).said()?;
     Ok(found.into_iter().next())
 }
 
@@ -694,20 +695,20 @@ pub fn known_foe(home: &Path, foe: i64) -> Answer<Option<KnownKind>> {
 pub fn foe_ranks(home: &Path) -> Answer<Vec<(u32, u8, String, u32)>> {
     let sql = "SELECT seen_foe, level, attribute, rank FROM foe_rank";
     let get = |row: &rusqlite::Row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?));
-    db::all(&db::read(home)?, sql, [], get).said()
+    db::all(&*db::read(home)?, sql, [], get).said()
 }
 
 /// How strong the weapons of foes are, in percent of the usual one of their type: model, level and percent.
 pub fn foe_weapons(home: &Path) -> Answer<Vec<(u32, u8, u32)>> {
     let sql = "SELECT seen_foe, level, percent FROM foe_weapon";
     let get = |row: &rusqlite::Row| Ok((row.get(0)?, row.get(1)?, row.get(2)?));
-    db::all(&db::read(home)?, sql, [], get).said()
+    db::all(&*db::read(home)?, sql, [], get).said()
 }
 
 /// From how far some kinds of foes attack, where it is less than their weapon should reach: model and distance.
 pub fn foe_reaches(home: &Path) -> Answer<Vec<(u32, u32)>> {
     let sql = "SELECT seen_foe, reach FROM foe_reach";
-    db::all(&db::read(home)?, sql, [], |row| {
+    db::all(&*db::read(home)?, sql, [], |row| {
         Ok((row.get(0)?, row.get(1)?))
     })
     .said()
@@ -716,23 +717,23 @@ pub fn foe_reaches(home: &Path) -> Answer<Vec<(u32, u32)>> {
 /// Health of a usual foe of this level, in hard mode.
 pub fn hard_health(home: &Path, level: u8) -> Answer<Option<u32>> {
     let sql = "SELECT health + more_health_in_hard_mode FROM level WHERE level = ?";
-    db::one(&db::read(home)?, sql, [level]).said()
+    db::one(&*db::read(home)?, sql, [level]).said()
 }
 
 /// The level in normal mode of most foes that have this one in hard mode.
 pub fn normal_level(home: &Path, hard: u8) -> Answer<Option<u8>> {
     let sql = "SELECT normal FROM foe_level WHERE hard = ? GROUP BY normal ORDER BY count(*) DESC LIMIT 1";
-    db::one(&db::read(home)?, sql, [hard]).said()
+    db::one(&*db::read(home)?, sql, [hard]).said()
 }
 
 /// What the party of the recordings played, the builds that fought longest first.
 pub fn builds(home: &Path) -> Answer<Vec<SeenBuild>> {
-    party::builds(&db::read(home)?).said()
+    party::builds(&*db::read(home)?).said()
 }
 
 /// The party of a recording, with the player first, on the map where it fought longest. The recording does not have to be in the database.
 pub fn team(home: &Path, recording: &Path) -> Answer<Vec<SeenBuild>> {
-    let (_, met) = stays(recording)?;
+    let (_, met) = read_stays(recording, party::Party::team_hears)?;
     let basics = basics(home)?;
     let teams = met.into_iter().map(|met| met.party.team(&basics));
     let longest = teams.max_by(|(a, _), (b, _)| a.total_cmp(b));
@@ -766,42 +767,42 @@ pub fn came_in_at(recording: &Path, map: u32) -> Answer<Option<(i32, i32)>> {
 
 /// Insignias, runes and parts of weapons, by their names in the original.
 pub fn upgrades(home: &Path) -> Answer<BTreeMap<String, Upgrade>> {
-    party::upgrades(&db::read(home)?).said()
+    party::upgrades(&*db::read(home)?).said()
 }
 
 /// What is held to attack, by names such as `recurve bow`.
 pub fn weapons(home: &Path) -> Answer<BTreeMap<String, WeaponNumbers>> {
-    party::weapons(&db::read(home)?).said()
+    party::weapons(&*db::read(home)?).said()
 }
 
 /// What every character has by itself.
 pub fn basics(home: &Path) -> Answer<Basics> {
-    basics::read(&db::read(home)?).said()
+    basics::read(&*db::read(home)?).said()
 }
 
 pub fn consumables(home: &Path) -> Answer<Vec<Consumable>> {
-    party::consumables(&db::read(home)?).said()
+    party::consumables(&*db::read(home)?).said()
 }
 
 /// What was seen on a map. `None` if nobody was there.
 pub fn map(home: &Path, id: u32) -> Answer<Option<MapSeen>> {
-    let found = maps::read(&db::read(home)?, "map.id = ?", [id]).said()?;
+    let found = maps::read(&*db::read(home)?, "map.id = ?", [id]).said()?;
     Ok(found.into_iter().next())
 }
 
 /// What the ground of a map does to those on it, and where that is.
 pub fn ground_effects(home: &Path, map: u32) -> Answer<Vec<GroundEffect>> {
-    ground_effects::of_map(&db::read(home)?, map).said()
+    ground_effects::of_map(&*db::read(home)?, map).said()
 }
 
 /// Effects of the ground that a map has or may have, and nobody knows where.
 pub fn missing_ground_effects(home: &Path, map: u32) -> Answer<Vec<String>> {
-    ground_effects::missing(&db::read(home)?, map).said()
+    ground_effects::missing(&*db::read(home)?, map).said()
 }
 
 /// The NPCs of a map. `None` if none were met.
 pub fn npcs(home: &Path, map: u32) -> Answer<Option<NpcsOfMap>> {
-    let found = npcs::read(&db::read(home)?, "map.id = ?", [map]).said()?;
+    let found = npcs::read(&*db::read(home)?, "map.id = ?", [map]).said()?;
     Ok(found.into_iter().next())
 }
 
@@ -1416,6 +1417,11 @@ fn hash(text: &str) -> String {
 
 /// The stays in explorable areas of which the mode is known, and the NPCs of all stays. Lines that cannot be read are left out: the last one can be cut off.
 fn stays(recording: &Path) -> Answer<(Vec<Stay>, Vec<Met>)> {
+    read_stays(recording, |_| true)
+}
+
+/// Only with the kinds of lines for which `counts` says yes, because it takes long to understand them all.
+fn read_stays(recording: &Path, counts: fn(&str) -> bool) -> Answer<(Vec<Stay>, Vec<Met>)> {
     let file = File::open(recording).map_err(|error| at(recording, error))?;
     let mut lines = BufReader::new(file).lines();
     let first = lines.next().and_then(Result::ok).unwrap_or_default();
@@ -1432,6 +1438,9 @@ fn stays(recording: &Path) -> Answer<(Vec<Stay>, Vec<Met>)> {
     let mut is_between = false;
     for line in lines {
         let line = line.map_err(|error| at(recording, error))?;
+        if kind_of(&line).is_some_and(|kind| !counts(kind)) {
+            continue;
+        }
         let Ok(Entry { t, what }) = serde_json::from_str::<Entry>(&line) else {
             continue;
         };
@@ -1470,6 +1479,14 @@ fn stays(recording: &Path) -> Answer<(Vec<Stay>, Vec<Met>)> {
     done.extend(open);
     done.retain_mut(Stay::close);
     Ok((done, met))
+}
+
+/// What a line is, if it begins as the recorder writes it: with the time and then this.
+fn kind_of(line: &str) -> Option<&str> {
+    let after_time = line.strip_prefix("{\"t\":")?;
+    let after_time = after_time.trim_start_matches(|it: char| it.is_ascii_digit());
+    let (kind, _) = after_time.strip_prefix(",\"is\":\"")?.split_once('"')?;
+    Some(kind)
 }
 
 /// While a map loads, the game already has its number, but still the clock and everybody of the map before. That one began at

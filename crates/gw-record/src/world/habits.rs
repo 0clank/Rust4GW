@@ -64,7 +64,7 @@ pub fn rivals(home: &Path, map: u32) -> Answer<Vec<Rivals>> {
 pub fn habits(home: &Path, foe: i64) -> Answer<Habits> {
     let sql = "SELECT habit FROM foe_habit WHERE foe = ?";
     let get = |row: &rusqlite::Row| row.get::<_, String>(0);
-    let found = db::all(&db::read(home)?, sql, [foe], get).said()?;
+    let found = db::all(&*db::read(home)?, sql, [foe], get).said()?;
     let has = |habit: &str| found.iter().any(|it| it == habit);
     Ok(Habits {
         is_passive: has("passive"),

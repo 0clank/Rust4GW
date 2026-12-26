@@ -23,7 +23,7 @@ const STEPS: i32 = 10_000;
 pub fn sql(home: &Path, text: &str, is_change: bool) -> Answer<String> {
     let mut db = match is_change {
         true => db::change(home)?,
-        false => db::read(home)?,
+        false => db::open(home)?,
     };
     if let Some(name) = text.trim().strip_prefix(".schema") {
         return schema(&db, name.trim());
