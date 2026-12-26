@@ -564,6 +564,29 @@ fn a_foe_turns_to_somebody_else_when_its_target_walks_away() {
     assert!((0.4..1.0).contains(&part), "{part}");
 }
 
+/// Of 99 recorded ways of foes who shoot, to somebody who stood up to 100 too far away, 83% took half a second. So they look only then
+/// whether they are near enough, and stop up to that much further in.
+#[test]
+fn a_foe_who_shoots_walks_for_half_a_second_before_it_looks_again() {
+    for (start, seed) in [(920.0, 1), (950.0, 2), (980.0, 3), (1_000.0, 4)] {
+        let map = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+        let map = map.foe(foe(start).reach(800.0));
+        let player = Character::new().health(100_000).fighter(Fighter::new(20));
+        let sim = Scenario::new(map).player(player).seed(seed).start();
+        let mut fastest: f32 = 0.0;
+        let mut at = start;
+        while attacks(&sim).is_empty() {
+            wait(&sim, 50);
+            let next = foes(&sim)[0].position.x;
+            fastest = fastest.max((at - next) / 0.05);
+            at = next;
+        }
+        let pieces = (start - at) / (fastest * 0.5);
+        let needed = ((start - 800.0) / (fastest * 0.5)).ceil();
+        assert!((pieces - needed).abs() < 0.15, "{pieces} and not {needed}");
+    }
+}
+
 /// Recorded foes ended 221 attacks that had begun for one on somebody else. It is rare, so this looks at some fights.
 #[test]
 fn a_foe_turns_to_another_target_in_the_middle_of_an_attack() {
