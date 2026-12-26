@@ -1616,10 +1616,18 @@ pub enum ZoneFor {
     All,
 }
 
+/// So many percent of a time, to the nearest second. The game changes how long something stays only by whole seconds.
+// https://wiki.guildwars.com/wiki/Rune: 1.6 s count as 2 s, and 1.4 s as 1 s. https://wiki.guildwars.com/wiki/Energy says that 0.5
+// is rounded up. All 1,715 conditions in recordings had whole seconds
+pub(crate) fn whole_seconds_of(time: Duration, percent: u32) -> Duration {
+    let seconds = (time.as_millis() * u128::from(percent) + 50_000) / 100_000;
+    Duration::from_secs(u64::try_from(seconds).unwrap_or(u64::MAX))
+}
+
 impl Stay {
-    /// Stays this many times as long.
-    pub fn longer(mut self, times: f32) -> Self {
-        self.lasts = self.lasts.mul_f32(times);
+    /// Stays so many percent longer.
+    pub fn longer(mut self, percent: u32) -> Self {
+        self.lasts += whole_seconds_of(self.lasts, percent);
         self
     }
 

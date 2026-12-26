@@ -239,10 +239,10 @@ pub struct Read {
     pub missing: Vec<String>,
 }
 
-/// How many times as long weapon spells stay.
+/// How many percent longer weapon spells stay.
 // https://wiki.guildwars.com/wiki/Spawning_Power
-pub fn longer_weapons(spawning_power: u32) -> f32 {
-    1.0 + 0.04 * spawning_power as f32
+pub fn longer_weapons(spawning_power: u32) -> u32 {
+    4 * spawning_power
 }
 
 /// With how far the weapon reaches. `None` if the game has no such skill.
@@ -283,7 +283,7 @@ pub fn read(id: u32, skill: &Skill, rank_of: impl Fn(&str) -> u32, reach: f32) -
         favor: rank_of(DIVINE_FAVOR) * 16 / 5,
         longer: match kind {
             SkillKind::Weapon => longer_weapons(rank_of(SPAWNING_POWER)),
-            _ => 1.0,
+            _ => 0,
         },
         aim,
         deeds: Vec::new(),
@@ -521,8 +521,8 @@ pub struct Reader<'a> {
     pub half_level: u32,
     /// What Divine Favor adds to the healing of a spell of a monk.
     pub favor: u32,
-    /// How much longer than usual everything stays.
-    pub longer: f32,
+    /// How many percent longer than usual everything stays.
+    pub longer: u32,
     pub aim: Aim,
     pub deeds: Vec<Deed>,
     /// Everything that stays on the same ones is one thing.
@@ -1227,6 +1227,13 @@ mod tests {
         for wanted in wanted {
             assert!(text.contains(wanted), "{wanted} is not in {text}");
         }
+    }
+
+    /// https://wiki.guildwars.com/wiki/Weapon_spell: 8 s and 4% for each of 14 ranks more are 12.48 s, "rounded to the nearest whole
+    /// number".
+    #[test]
+    fn a_weapon_spell_stays_whole_seconds() {
+        assert_has(964, 14, &["lasts: 12s"]);
     }
 
     /// Summon Spirits gave 87 health in all recordings. Shielding Hands also helps against stolen health.
