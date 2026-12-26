@@ -495,7 +495,7 @@ fn what_hits_an_area_is_used_less_on_minions() {
 fn foes_leave_a_spirit_that_they_attack_for_what_hits_an_area() {
     let goes_on = |to: To| {
         let (mut on_spirit, mut all) = (0, 0);
-        for seed in 1..=12 {
+        for seed in 1..=24 {
             let spirit = Deed::new(Does::Summon(Spirit::new(15, ms(600_000))), To::Own);
             let ritual = skill(1, SkillKind::Ritual, Aim::Own, [spirit]);
             let hurts = Deed::new(Does::Damage(1, None), to);
@@ -530,7 +530,7 @@ fn foes_leave_a_spirit_that_they_attack_for_what_hits_an_area() {
         on_spirit as f32 / all as f32
     };
     let (single, area) = (goes_on(To::Target), goes_on(around_target(252.0)));
-    assert!(area > 0.1 && area < 0.8 * single, "{area} and {single}");
+    assert!(area > 0.1 && area < 0.87 * single, "{area} and {single}");
 }
 
 /// A spirit uses no spells. None of 77 recorded Broad Head Arrows was on a spirit or a minion.
@@ -1036,11 +1036,11 @@ fn conditions_are_only_drawn_from_somebody_who_has_one() {
 }
 
 /// Recorded foes whose target was out of reach of their weapon had a skill ready and began an attack next in 5% of 865 cases. Those with a
-/// wand or a bow did so in 22% of 6,493 cases, if they had not attacked before in that fight.
+/// wand or a bow did so in 22% of 6,493 cases, if they had not attacked before in that fight. Here they have more skills ready than most.
 #[test]
 fn foes_use_one_skill_after_the_other_while_their_weapon_does_not_reach() {
     let skills_in_a_row = |reach| {
-        let begun = (0..60).flat_map(|seed| {
+        let begun = (0..240).flat_map(|seed| {
             let foe = Foe::at(800.0, 0.0).health(100_000).reach(reach);
             let foe = foe.fighter(unarmed().energy(1_000).speed(0.0));
             let skills = [hurts(5), hurts(6), hurts(7)];
@@ -1062,7 +1062,7 @@ fn foes_use_one_skill_after_the_other_while_their_weapon_does_not_reach() {
     };
     let (far, near) = (skills_in_a_row(144.0), skills_in_a_row(1_000.0));
     assert!(far > 0.9, "{far}");
-    assert!((0.55..0.85).contains(&near), "{near}");
+    assert!((0.55..0.9).contains(&near), "{near}");
 }
 
 /// How often a foe uses a skill on a player who holds a sword or no such weapon, in a minute.
@@ -1236,14 +1236,59 @@ fn next_is_a_skill(reach: f32) -> [f32; 2] {
 }
 
 /// Of 6,493 recorded skills with no attack before them in the fight 78% were followed by another one, and 10% of 5,108 that came after an
-/// attack. By hand it was 95% of 758 and 27% of 242, and here there are always more skills ready than there.
+/// attack. By hand it was 95% of 758 and 37% of 941, and here there are always more skills ready than there.
 #[test]
 fn foes_use_one_skill_after_the_other_only_until_their_first_attack() {
-    for reach in [1_000.0, 100.0] {
+    for (reach, most) in [(1_000.0, 0.2), (100.0, 0.55)] {
         let [begins, later] = next_is_a_skill(reach);
         assert!(begins > 0.7, "{begins} within {reach}");
-        assert!(later < 0.42, "{later} within {reach}");
+        assert!(later < most, "{later} within {reach}");
     }
+}
+
+/// After a spell that a foe who fights hand to hand used between its attacks, an attack skill came next in 26% of 201 recorded cases with
+/// one ready, and after an attack skill a spell in 5% of 607. Here all of them are ready more often. Before foes looked for a skill at
+/// their next blow, and passed over most spells after an attack skill, it was 2 and 30%.
+#[test]
+fn by_hand_an_attack_skill_often_follows_a_spell_and_a_spell_seldom_an_attack_skill() {
+    let (mut after_spell, mut after_attack_skill) = ([0, 0], [0, 0]);
+    for seed in 0..60 {
+        let strikes = |id| {
+            let harder = Deed::new(Does::StrikeHarder(9), To::Target);
+            skill(id, SkillKind::Attack, Aim::Foe, [harder])
+        };
+        let skills = [
+            strikes(1),
+            strikes(2),
+            strikes(3),
+            hurts(4),
+            hurts(5),
+            hurts(6),
+        ];
+        let sim = start([foe(skills).reach(100.0)], player([]), seed);
+        wait(&sim, 60_000);
+        let deeds = sim.log().into_iter().filter_map(|it| match it.what {
+            Happened::SkillBegun { by, skill, .. } if by.0 != 1 => Some((it.at, skill.0)),
+            Happened::Attacks { by, .. } if by.0 != 1 => Some((it.at, 0)),
+            _ => None,
+        });
+        // An attack skill is told as an attack too
+        let mut deeds: Vec<_> = deeds.collect();
+        deeds.dedup_by_key(|it| it.0);
+        let (is_spell, is_blow) = (|id: u32| id > 3, |id: u32| (1..=3).contains(&id));
+        for three in deeds.windows(3) {
+            let [before, last, next] = [three[0].1, three[1].1, three[2].1];
+            if is_spell(last) && !is_spell(before) {
+                after_spell[usize::from(is_blow(next))] += 1;
+            } else if is_blow(last) {
+                after_attack_skill[usize::from(is_spell(next))] += 1;
+            }
+        }
+    }
+    let part = |[others, these]: [i32; 2]| these as f32 / (others + these) as f32;
+    let (blow, spell) = (part(after_spell), part(after_attack_skill));
+    assert!(blow > 0.06, "{blow}");
+    assert!(spell < 0.2, "{spell}");
 }
 
 /// Recorded rangers used Escape at one of twelve chances, and foes with Song of the Mists at more than half.

@@ -6,7 +6,7 @@
 /// By skill, how eager foes are to use it: below 1 the part of the times that they think of it when it is ready, and above how much more
 /// often than another one they take it. Fitted to 18,000 recorded skills of foes on 21 maps until simulated ones began them as often. On
 /// one half of the maps it came out like on the other. The first thing that a foe does in a fight goes by [`FIRST`].
-const EAGERNESS: [(u32, f32); 265] = [
+const EAGERNESS: [(u32, f32); 266] = [
     (348, 5.6),   // "Watch Yourself!"
     (1052, 1.12), // Accumulated Pain
     (257, 3.6),   // Aegis
@@ -31,7 +31,7 @@ const EAGERNESS: [(u32, f32); 265] = [
     (1153, 0.03), // Blessing of the Kirin
     (973, 8.0),   // Blinding Powder
     (235, 0.16),  // Blurred Vision
-    (947, 0.06),  // Brambles
+    (947, 0.14),  // Brambles
     (1198, 0.26), // Broad Head Arrow
     (1258, 0.14), // Brutal Weapon
     (332, 0.51),  // Bull's Strike
@@ -61,8 +61,8 @@ const EAGERNESS: [(u32, f32); 265] = [
     (105, 2.05),  // Deathly Swarm
     (812, 0.22),  // Defiant Was Xinrae
     (129, 0.23),  // Defile Flesh
-    (1152, 1.24), // Demonic Agility
-    (948, 0.8),   // Desperate Strike
+    (1152, 1.56), // Demonic Agility
+    (948, 0.92),  // Desperate Strike
     (920, 1.69),  // Destruction
     (402, 1.63),  // Determined Shot
     (355, 0.89),  // Devastating Hammer
@@ -87,10 +87,11 @@ const EAGERNESS: [(u32, f32); 265] = [
     (118, 0.33),  // Enfeebling Blood
     (1079, 2.27), // Enfeebling Touch
     (993, 3.2),   // Enraged Smash
+    (784, 1.52),  // Entangling Asp
     (448, 0.57),  // Escape
     (40, 1.35),   // Ether Feast
     (959, 0.54),  // Ethereal Light
-    (336, 1.37),  // Executioner's Strike
+    (336, 1.89),  // Executioner's Strike
     (954, 1.29),  // Expel Hexes
     (990, 8.0),   // Expunge Enchantments
     (135, 0.56),  // Faintheartedness
@@ -116,24 +117,24 @@ const EAGERNESS: [(u32, f32); 265] = [
     (1032, 1.33), // Heart of Shadow
     (1117, 0.6),  // Heaven's Delight
     (10, 8.0),    // Hex Breaker
-    (391, 1.33),  // Hunter's Shot
+    (391, 1.65),  // Hunter's Shot
     (214, 1.3),   // Ice Spear
     (211, 0.42),  // Ice Spikes
-    (903, 7.1),   // Icy Prism
+    (903, 8.0),   // Icy Prism
     (899, 0.58),  // Images of Remorse
     (76, 0.53),   // Imagined Burden
     (191, 8.0),   // Immolate
     (183, 0.33),  // Inferno
     (292, 6.5),   // Infuse Health
     (786, 0.27),  // Iron Palm
-    (782, 1.06),  // Jagged Strike
+    (782, 1.16),  // Jagged Strike
     (1135, 4.8),  // Jaizhenju Strike
     (763, 0.14),  // Jaundiced Gaze
     (1021, 3.4),  // Jungle Strike
     (1119, 1.48), // Karei's Healing Circle
     (433, 1.37),  // Kindle Arrows
     (1056, 0.28), // Kitah's Burden
-    (961, 0.04),  // Lacerate
+    (961, 0.06),  // Lacerate
     (849, 7.5),   // Lacerating Chop
     (824, 1.39),  // Lava Arrows
     (1251, 1.62), // Life
@@ -181,12 +182,12 @@ const EAGERNESS: [(u32, f32); 265] = [
     (106, 0.31),  // Rotting Flesh
     (204, 0.75),  // Rust
     (1201, 0.61), // Savage Pounce
-    (815, 3.7),   // Scorpion Wire
+    (815, 5.8),   // Scorpion Wire
     (1088, 0.3),  // Second Wind
     (893, 1.36),  // Seeking Arrows
-    (386, 0.88),  // Seeking Blade
-    (826, 0.72),  // Shadow Form
-    (814, 2.45),  // Shadow Refuge
+    (386, 1.07),  // Seeking Blade
+    (826, 1.02),  // Shadow Form
+    (814, 3.0),   // Shadow Refuge
     (928, 0.49),  // Shadow Shroud
     (871, 0.46),  // Shadowsong
     (900, 0.02),  // Shared Burden
@@ -198,14 +199,14 @@ const EAGERNESS: [(u32, f32); 265] = [
     (937, 1.54),  // Shockwave
     (1146, 2.18), // Shove
     (1031, 0.5),  // Shroud of Distress
-    (293, 0.47),  // Signet of Devotion
+    (293, 0.33),  // Signet of Devotion
     (860, 0.62),  // Signet of Disruption
     (294, 1.45),  // Signet of Judgment
     (1269, 0.52), // Signet of Rage
     (887, 2.17),  // Signet of Rejuvenation
     (944, 0.13),  // Signet of Strength
-    (951, 0.42),  // Siphon Speed
-    (827, 2.53),  // Siphon Strength
+    (951, 0.6),   // Siphon Speed
+    (827, 3.6),   // Siphon Strength
     (1084, 2.18), // Sliver Armor
     (1151, 6.1),  // Song of the Mists
     (1266, 0.48), // Soothing
@@ -222,7 +223,7 @@ const EAGERNESS: [(u32, f32); 265] = [
     (962, 2.83),  // Spirit Transfer
     (792, 0.26),  // Splinter Weapon
     (1066, 0.73), // Spoil Victor
-    (360, 0.95),  // Staggering Blow
+    (360, 1.24),  // Staggering Blow
     (1095, 2.88), // Star Burst
     (880, 0.25),  // Stolen Speed
     (455, 0.49),  // Storm Chaser

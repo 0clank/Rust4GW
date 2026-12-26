@@ -295,11 +295,19 @@ const TOUCHES_AFTER_ATTACK: f32 = 0.45;
 
 /// How much an attack counts against the skills that are ready, for a foe that did not attack before its last one: from afar and hand to
 /// hand. Each skill counts as much as the foe is eager to use it.
-const GOES_OVER_TO_ATTACKS: (f32, f32) = (0.3, 0.02);
+const GOES_OVER_TO_ATTACKS: (f32, f32) = (0.24, 0.02);
 /// Chance that a foe looks for another skill as soon as an attack skill is over, before it attacks again: if it attacked before that one,
 /// and if not, from afar and hand to hand. Another skill came next in 8 and 17% of the recorded cases from afar and in 14 and 28% of those
 /// by hand.
 pub(super) const LOOKS_AFTER_ATTACK_SKILL: [(f32, f32); 2] = [(0.16, 0.32), (0.32, 0.5)];
+/// Chance that it thinks of anything but attack skills then, from afar and hand to hand. With a spell or a signet ready recorded foes used
+/// it next in 3.5% of 1,569 cases by hand and in 7% of 811 from afar, and a stance or a shout in 7% of 707 and 1% of 401. Without this it
+/// was 10 and 10%, and 10 and 3%. The wiki has nothing about it.
+const OTHERS_AFTER_ATTACK_SKILL: (f32, f32) = (0.5, 0.4);
+/// Chance that a foe who fights hand to hand and attacked before its last spell, stance or shout looks for a skill at the moment when it
+/// would attack again. Another skill came next in 17% of 237 recorded cases after a stance or a shout and in 28% of 513 after others,
+/// more than half of them attack skills, and when it looked only every 2 s in 4 and 10%.
+pub(super) const LOOKS_BEFORE_NEXT_BLOW: f32 = 0.4;
 
 /// Chance that a foe looks for a skill and attacks once more, although a spell that takes long to recharge is ready. Fitted to how many
 /// skills foes used a minute in recordings of 21 maps. That they use most of those about a second later than they could, as Vapor Blade
@@ -447,12 +455,13 @@ pub(super) enum Only {
     /// All of them, for a foe that uses one skill after the other, see [`GOES_OVER_TO_ATTACKS`].
     InARow,
     /// Those that are allowed: spells that take long to recharge, what is ready again soon, touches of somebody beside it, and attack
-    /// skills.
+    /// skills. Without `others` nothing but attack skills.
     Some {
         spells: bool,
         falls_back: bool,
         touches: bool,
         attacks: bool,
+        others: bool,
     },
 }
 
@@ -836,6 +845,7 @@ impl World {
                 falls_back: self.dice.roll() < chance,
                 touches: self.dice.roll() < touches,
                 attacks: self.dice.roll() < attack_skills,
+                others: !used_attack || self.dice.roll() < by_reach(OTHERS_AFTER_ATTACK_SKILL),
             }
         } else if self.can_interrupt(index) {
             Only::Interrupting
@@ -1020,6 +1030,9 @@ impl World {
             }
             let is_left_out = is_left_out
                 && !(is_foe && matches!(only, Only::Some { .. }) && self.cannot_wait(&skill));
+            let is_other = skill.kind != SkillKind::Attack;
+            let is_left_out =
+                is_left_out || is_other && matches!(only, Only::Some { others: false, .. });
             let has_backfire = self.units[index].has_from(BACKFIRE, None);
             let is_left_out = is_left_out || has_backfire && is_punished(&skill);
             if is_idle || is_left_out {

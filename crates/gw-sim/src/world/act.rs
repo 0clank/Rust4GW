@@ -9,8 +9,8 @@ use gw_core::{Agent, AgentId, FightMessage, Position, SkillId, Told, range};
 
 use super::bodies::{LOOKS, TOUCHING};
 use super::choose::{
-    IS_AHEAD_OF_ROUND, LOOKS_AFTER_ATTACK_SKILL, Looked, NEAR, Only, ROUND_OF_FOES, SAME_FIGHT,
-    THINK_SO_FOR,
+    IS_AHEAD_OF_ROUND, LOOKS_AFTER_ATTACK_SKILL, LOOKS_BEFORE_NEXT_BLOW, Looked, NEAR, Only,
+    ROUND_OF_FOES, SAME_FIGHT, THINK_SO_FOR,
 };
 use super::items::{PICK_UP_RANGE, PICKS_UP};
 use super::units::{Due, Mark};
@@ -2457,10 +2457,15 @@ impl World {
         });
         let place = (self.dice.roll() * GOES_BACK_LATE.len() as f32) as usize;
         let late = GOES_BACK_LATE[place.min(GOES_BACK_LATE.len() - 1)];
+        let is_ahead = self.dice.roll() < LOOKS_BEFORE_NEXT_BLOW;
         let unit = &mut self.units[index];
         unit.attacks_until = looks_at;
         if !is_attack {
             unit.next_hit = unit.next_hit.max(unit.free_at + late);
+            if is_ahead && unit.was_attacking && unit.reach <= NEAR {
+                let before = unit.next_hit.saturating_sub(THINK);
+                unit.attacks_until = looks_at.min(before.max(unit.free_at));
+            }
         }
     }
 
