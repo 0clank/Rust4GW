@@ -2308,7 +2308,7 @@ impl World {
         let is_half = self.happens(halves) || self.happens(by_skills) || by_staff;
         let unit = &mut self.units[index];
         unit.stop_cast();
-        let recharge = unit.recharge_of(cast.slot) / if is_half { 2 } else { 1 };
+        let recharge = unit.recharge_in(cast.slot, if is_half { 0.5 } else { 1.0 });
         let waits = !matches!(unit.role, Role::Player);
         let is_foe = unit.is_foe();
         let has_rules = unit.fighter.is_some();

@@ -2889,6 +2889,43 @@ fn an_upgrade_can_halve_the_casting_and_the_recharge() {
     assert_eq!(saves(second_hit(0, 100)), (0.0, 4.0));
 }
 
+// https://wiki.guildwars.com/wiki/Recharge_time: "Effects that alter recharge time round to the nearest second"
+#[test]
+fn a_changed_recharge_time_is_in_whole_seconds() {
+    let recharges = |usual, part| -> u64 {
+        let quick = spell(1, fire(10)).recharge(ms(usual));
+        let mage = mage([quick]).fighter(unarmed().recharges_in(part));
+        let sim = Scenario::new(field().foe(target(Fighter::new(20))))
+            .player(mage)
+            .start();
+        use_skill(&sim, 1);
+        let is_ready = || sim.skillbar(Member::Player).unwrap().slots[0].recharged;
+        let waits = |wanted: bool| {
+            (0..200).find(|_| {
+                is_ready() == wanted || {
+                    wait(&sim, 50);
+                    false
+                }
+            })
+        };
+        waits(false).unwrap();
+        waits(true).unwrap() * 50
+    };
+    for (usual, part, wanted) in [
+        (2_000, 0.67, 1_000),
+        (5_000, 0.67, 3_000),
+        (10_000, 0.67, 7_000),
+        (4_000, 0.8, 3_000),
+        (4_000, 1.0, 4_000),
+    ] {
+        let lasted = recharges(usual, part);
+        assert!(
+            lasted.abs_diff(wanted) <= 100,
+            "{usual}: {lasted} not {wanted}"
+        );
+    }
+}
+
 /// The first hits of a weapon for 40 at strike level 60 against armor 60, and the health that is stolen.
 fn first_hits(upgrades: WeaponUpgrades) -> Vec<f32> {
     hits_on(Fighter::new(20).armor(60), upgrades)

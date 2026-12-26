@@ -5316,6 +5316,16 @@ fn together(always: f32, by_skills: f32, limit: f32) -> f32 {
     }
 }
 
+/// What changes a recharge time also rounds it to whole seconds. Recorded foes in hard mode used Orison of Healing again after 1 s
+/// instead of 1.34, Mind Burn after 3 instead of 3.35 and Unnatural Signet after 7 instead of 6.7.
+// https://wiki.guildwars.com/wiki/Recharge_time
+fn recharge_in_part(usual: Duration, part: f32) -> Duration {
+    match part == 1.0 {
+        true => usual,
+        false => Duration::from_secs(usual.mul_f32(part).as_secs_f32().round() as u64),
+    }
+}
+
 fn is_element(kind: DamageKind) -> bool {
     DamageKind::ELEMENTS.contains(&kind)
 }
@@ -5914,16 +5924,21 @@ impl Unit {
     }
 
     pub fn recharge_of(&self, slot: usize) -> Duration {
+        self.recharge_in(slot, 1.0)
+    }
+
+    /// How long the skill recharges after a use that changes it to this part of the usual time.
+    pub fn recharge_in(&self, slot: usize, part: f32) -> Duration {
         let Some(skill) = self.skills.get(slot).map(|slot| &slot.skill) else {
             return Duration::ZERO;
         };
         let Some(fighter) = &self.fighter else {
-            return skill.data.recharge;
+            return recharge_in_part(skill.data.recharge, part);
         };
         if skill.kind == SkillKind::Ritual && self.has_easy_rituals() {
             return Duration::ZERO;
         }
-        let part = skill.recharges_in.unwrap_or(1.0);
+        let part = part * skill.recharges_in.unwrap_or(1.0);
         let id = skill.data.id;
         // https://wiki.guildwars.com/wiki/Recharge_time
         let faster = self.times_up_to(MOST_FASTER_RECHARGE, |gives| match gives {
@@ -5944,7 +5959,7 @@ impl Unit {
             Gives::RechargeLonger(which, time) if is_one_of(which, skill, id) => Some(time),
             _ => None,
         });
-        skill.data.recharge.mul_f32(part) + longer.sum::<Duration>()
+        recharge_in_part(skill.data.recharge, part) + longer.sum::<Duration>()
     }
 
     /// Sets the bits that others see.
