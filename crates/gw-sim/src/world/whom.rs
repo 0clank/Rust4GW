@@ -173,9 +173,10 @@ const LOW_LEVEL: u32 = 24;
 const OF_SPIRIT_TO_LOW_LEVELS: f32 = -1.0;
 /// More of it for the spirits of foes: in recordings only 28 of their 211 targets were spirits, where 97 would fit foes.
 const OF_SPIRIT_TO_SPIRITS: f32 = -1.7;
-/// More of them for spells that hurt everybody near the target.
-const OF_SPIRIT_TO_AREAS: f32 = 0.6;
-const OF_MINION_TO_AREAS: f32 = -0.6;
+/// More of them for spells that hurt everybody near the target. With one of the party, a spirit and a minion within 1,250 of the foe, 27%
+/// of 550 recorded ones were on the party and 55% on minions, of single ones 33 and 58%. The wiki says nothing about it.
+const OF_SPIRIT_TO_AREAS: f32 = -0.2;
+const OF_MINION_TO_AREAS: f32 = -1.9;
 /// More of them for spells that do more near a spirit. Of 60 recorded Spirit Burns 65% were on spirits and one on a minion.
 const OF_SPIRIT_WHERE_IT_HELPS: f32 = 1.0;
 const OF_MINION_WHERE_SPIRITS_HELP: f32 = -3.0;
