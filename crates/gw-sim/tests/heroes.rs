@@ -1631,3 +1631,27 @@ fn heroes_end_their_ways_closer_to_a_foe_that_comes_towards_them() {
     // 88 more if both began their ways at all distances alike, and up to 160
     assert!((55.0..160.0).contains(&(comes - stands)), "{comes}");
 }
+
+/// Of 219 recorded heroes that were hurt after Blood is Power, with another one tired, 18% used it again as the next thing, and 7% of 252
+/// simulated ones that healed first.
+#[test]
+fn a_hurt_hero_does_not_always_heal_before_it_gives_energy() {
+    let gives_first = |seed: &u64| {
+        let arrows = Stay::new(ms(10_000)).gives(Gives::EnergyPips(6.0));
+        let gift = Deed::new(Does::Leaves(arrows), To::Target);
+        let gift = skill(119, SkillKind::Enchantment, Aim::OtherAlly, [gift]);
+        let hero = member([gift, heals(20), heals(21), heals(22)]);
+        let sim = party([foe(900.0, 0.0)], member([]), [hero], *seed);
+        let hero = all_of(&sim, Who::Party)[1].id;
+        sim.world(|world| {
+            world.set_health(hero, 0.6);
+            world.set_energy(300.0);
+        });
+        wait(&sim, 10_000);
+        let first = |id| uses(&sim, id).first().map(|it| it.0);
+        let heals = [20, 21, 22].into_iter().filter_map(first).min();
+        first(119).is_some_and(|gift| heals.is_none_or(|heals| gift < heals))
+    };
+    let part = (0..200).filter(gives_first).count() as f32 / 200.0;
+    assert!((0.13..0.3).contains(&part), "{part}");
+}
