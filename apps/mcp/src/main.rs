@@ -39,7 +39,9 @@ mcp facts --skill NAME
 mcp facts --against WORD
 mcp sql TEXT [--change] [FOLDER]
 mcp simulate MAP [--runs N] [--seed N] [--team RECORDING] [--events FOLDER] [--with NAME]
-             [--bot FILE] [--skills-in-order] [--stone NAME] [--party FILE] [--json]
+             [--bot FILE] [--skills-in-order] [--stone NAME] [--party FILE] [--normal]
+             [--json]
+mcp playable
 mcp simulated [N]
 
   serve        the MCP server, for an AI program to start. FOLDER is that of Rust4GW, with bots, data and logs in it.
@@ -67,7 +69,8 @@ mcp simulated [N]
                their notes, or \".schema foe\" for one. Only with --change it can change something, and then all of TEXT or
                nothing is done
   simulate     lets Auto Vanquish clear a map in hard mode without the game, with the foes, skills and builds of the database,
-               and shows how long the fights took and who was hurt. --runs plays it several times with other luck, and
+               and shows how long the fights took and who was hurt. A mission with a file in world/missions is played by its own bot.
+               --normal plays in normal mode, with the levels that the wiki has for the foes there. --runs plays it several times with other luck, and
                --seed begins with other luck. --team takes the party of a recording instead of the builds that were seen
                most. --events writes a file for each run into a folder that is there, with everything that happens. --with gives the
                whole party something from the start, by its name: a disguise or mount such as \"Desert Wurm\", or what a place
@@ -77,6 +80,7 @@ mcp simulated [N]
                LEGIONNAIRE_SUMMONING_CRYSTAL. --party takes a party with everything it wears and has eaten from a JSON file,
                as the build editor in tools/build-editor writes them. --json prints statistics of each run, one line each, for
                a program. MAP as for way
+  playable     shows which maps and missions can be simulated, with their foes in both modes: one line of JSON each, for a program
   simulated    shows how much of what the skills of foes do can be simulated, for all areas that can be vanquished, and what
                is missing of the N skills that most foes have. 30 if you do not say
   CLIENT       process ID of the game client, needed if several are running";
@@ -97,6 +101,7 @@ enum Task {
     /// Whether it may change something.
     Sql(PathBuf, String, bool),
     Simulate(simulate::Options),
+    Playable,
     /// With so many skills of which something is missing.
     Simulated(usize),
 }
@@ -140,6 +145,9 @@ fn task(mut arguments: impl Iterator<Item = String>) -> Option<Task> {
     }
     if name == "simulate" {
         return simulate::Options::read(arguments).map(Task::Simulate);
+    }
+    if name == "playable" {
+        return arguments.next().is_none().then_some(Task::Playable);
     }
     if name == "simulated" {
         let most = arguments.next().map_or(Some(30), |it| it.parse().ok())?;
@@ -266,6 +274,9 @@ fn main() -> ExitCode {
             .map(|text| println!("{text}"))
             .map_err(Error::Failed),
         Task::Simulated(most) => simulate::report(Path::new("."), most)
+            .map(|text| println!("{text}"))
+            .map_err(Error::Failed),
+        Task::Playable => simulate::maps(Path::new("."))
             .map(|text| println!("{text}"))
             .map_err(Error::Failed),
         Task::Simulate(options) => simulate::run(Path::new("."), &options)

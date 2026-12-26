@@ -33,6 +33,7 @@ mod ground_effects;
 mod groups;
 mod habits;
 mod items;
+mod levels;
 mod maps;
 mod npcs;
 mod party;
@@ -728,16 +729,29 @@ pub fn foe_reaches(home: &Path) -> Answer<Vec<(u32, u32)>> {
     .said()
 }
 
-/// Health of a usual foe of this level, in hard mode.
-pub fn hard_health(home: &Path, level: u8) -> Answer<Option<u32>> {
-    let sql = "SELECT health + more_health_in_hard_mode FROM level WHERE level = ?";
-    db::one(&*db::read(home)?, sql, [level]).said()
+/// Health of a usual foe of this level in normal mode, and how much more it has in hard mode.
+pub fn health_of_level(home: &Path, level: u8) -> Answer<Option<(u32, u32)>> {
+    let sql = "SELECT health, more_health_in_hard_mode FROM level WHERE level = ?";
+    let get = |row: &rusqlite::Row| Ok((row.get(0)?, row.get(1)?));
+    let found = db::all(&*db::read(home)?, sql, [level], get).said()?;
+    Ok(found.into_iter().next())
 }
 
 /// The level in normal mode of most foes that have this one in hard mode.
 pub fn normal_level(home: &Path, hard: u8) -> Answer<Option<u8>> {
-    let sql = "SELECT normal FROM foe_level WHERE hard = ? GROUP BY normal ORDER BY count(*) DESC LIMIT 1";
-    db::one(&*db::read(home)?, sql, [hard]).said()
+    levels::usual_in_other_mode(&*db::read(home)?, (hard, true)).said()
+}
+
+/// Which level a foe has in the other mode, if it has this one in hard mode or, with `false`, in normal mode. Several if the wiki has
+/// it with several on this map, where a mission and an area can have the same name. None if the wiki knows no foe with that level.
+pub fn levels_in_other_mode(
+    home: &Path,
+    map: u32,
+    foe: Option<i64>,
+    level: (u8, bool),
+    is_mission: bool,
+) -> Answer<Vec<u8>> {
+    levels::in_other_mode(&*db::read(home)?, (map, is_mission), foe, level).said()
 }
 
 /// What the party of the recordings played, the builds that fought longest first.
@@ -763,7 +777,8 @@ pub fn came_in_at(recording: &Path, map: u32) -> Answer<Option<(i32, i32)>> {
     for line in BufReader::new(file).lines() {
         let line = line.map_err(|error| at(recording, error))?;
         match serde_json::from_str::<Entry>(&line).map(|entry| entry.what) {
-            Ok(What::Map { id, .. }) => is_here = id == map,
+            // A mission has the same number as its outpost
+            Ok(What::Map { id, explorable, .. }) => is_here = id == map && explorable,
             Ok(What::Party { members, .. }) => {
                 let first = members.iter().find(|it| it.member == 0);
                 player = first.and_then(|it| it.agent);
@@ -807,6 +822,12 @@ pub fn consumables(home: &Path) -> Answer<Vec<Consumable>> {
 pub fn map(home: &Path, id: u32) -> Answer<Option<MapSeen>> {
     let found = maps::read(&*db::read(home)?, "map.id = ?", [id]).said()?;
     Ok(found.into_iter().next())
+}
+
+/// The maps where groups of foes were recorded, in any mode.
+pub fn maps_with_foes(home: &Path) -> Answer<Vec<u32>> {
+    let sql = "SELECT DISTINCT map FROM spawn_group ORDER BY map";
+    db::all(&*db::read(home)?, sql, [], |row| row.get(0)).said()
 }
 
 /// Where foes were seen in hard mode, one place for each, for all maps. Without those that hide or come later: the game counts

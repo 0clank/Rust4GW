@@ -554,7 +554,7 @@ impl Loader<'_> {
     /// people who only heal themselves are left out, except where foes attacked them in a recording. None of them fought. With their names.
     pub(super) fn allies(&mut self, map: MapId) -> Answer<Vec<(String, MapAlly)>> {
         let mut all = Vec::new();
-        for known in world::allies(self.home, map.0, true)? {
+        for known in world::allies(self.home, map.0, self.is_hard)? {
             if let Some(ally) = self.known_ally(&known, false)? {
                 all.push((known.name, ally));
             }

@@ -51,7 +51,7 @@ pub struct Skills {
 /// When a foe has a skill, by the words of the wiki.
 #[derive(Clone, Debug, PartialEq)]
 enum Row {
-    /// Not in hard mode, not at this level, not on this map, or only for a quest or an event.
+    /// Not in this mode, not at this level, not on this map, or only for a quest or an event.
     Never,
     Always,
     /// Because of its level.
@@ -60,12 +60,12 @@ enum Row {
     Build(String),
 }
 
-/// The ones that a foe of this level has in hard mode. `skills` are all that the wiki has for its kind, `places` what the map is
+/// The ones that a foe of this level has, with `true` for a level in hard mode. `skills` are all that the wiki has for its kind, `places` what the map is
 /// part of, and `seen` what others of its kind have used. `number` decides between builds that are as likely.
 pub fn choose(
     foe: &KnownKind,
     skills: &[Skill],
-    level: u8,
+    level: (u8, bool),
     places: &[String],
     seen: &BTreeSet<String>,
     number: usize,
@@ -84,7 +84,7 @@ pub fn choose(
         }
         let elites = mates.filter(|it| is_elite(it));
         let elites: Vec<_> = elites.map(str::to_lowercase).collect();
-        match row(only, (level, &foe.levels), places, &elites) {
+        match row(only, (level.0, level.1, &foe.levels), places, &elites) {
             Row::Never => {}
             Row::Always => {
                 always.insert(name);
@@ -186,8 +186,8 @@ fn by_carving(always: &BTreeSet<String>, builds: &BTreeMap<String, BTreeSet<Stri
     }
 }
 
-/// The level of a foe in hard mode, and those that its kind has in normal and in hard mode.
-type Levels<'a> = (u8, &'a [(u8, Option<u8>)]);
+/// The level of a foe, whether that is one in hard mode, and those that its kind has in normal and in hard mode.
+type Levels<'a> = (u8, bool, &'a [(u8, Option<u8>)]);
 
 fn row(only: Option<&str>, level: Levels, places: &[String], elites: &[String]) -> Row {
     let mut row = Row::Always;
@@ -237,24 +237,35 @@ fn is_build(words: &str, elites: &[String]) -> bool {
         || elites.iter().any(is_named)
 }
 
-/// If the words are only about levels and hard mode: whether they fit, and whether there is a level among them. The wiki mostly
+/// If the words are only about levels and the mode: whether they fit, and whether there is a level among them. The wiki mostly
 /// has the level of normal mode there: Afflicted of level 14 are of level 24 in hard mode.
-fn by_level(words: &str, (level, all): Levels) -> Option<(bool, bool)> {
+fn by_level(words: &str, (level, is_hard, all): Levels) -> Option<(bool, bool)> {
     let mut levels = Vec::new();
     let mut and_above = false;
+    let mut is_not = false;
+    // Without the word mode, normal is what some are who have another version elsewhere
+    let is_said_for_normal_mode = words.contains("normal mode");
     for word in words.split(|it: char| !it.is_alphanumeric()) {
         match (word.parse::<u8>(), word) {
             (Ok(number), _) => levels.push(number),
             (_, "above") => and_above = true,
-            (_, "" | "in" | "hard" | "mode" | "elite" | "level" | "levels" | "and" | "only") => {}
+            (_, "not") => is_not = true,
+            (_, "normal") if is_said_for_normal_mode => {}
+            (
+                _,
+                "" | "at" | "in" | "hard" | "mode" | "elite" | "level" | "levels" | "and" | "only",
+            ) => {}
             _ => return None,
         }
     }
     let is_said_for_hard_mode = words.contains("hard");
+    if is_said_for_hard_mode && !is_hard || is_said_for_normal_mode && is_hard {
+        return Some((false, false));
+    }
     let fits = |it: &u8| {
         let same = all.iter().filter(|(normal, _)| normal == it);
         let mut known = same.filter_map(|(_, hard)| *hard).peekable();
-        let is_same = if is_said_for_hard_mode || known.peek().is_none() {
+        let is_same = if !is_hard || is_said_for_hard_mode || known.peek().is_none() {
             *it == level
         } else {
             known.any(|hard| hard == level)
@@ -262,7 +273,7 @@ fn by_level(words: &str, (level, all): Levels) -> Option<(bool, bool)> {
         is_same || and_above && *it < level
     };
     Some((
-        levels.is_empty() || levels.iter().any(fits),
+        levels.is_empty() || levels.iter().any(fits) != is_not,
         !levels.is_empty(),
     ))
 }
@@ -282,12 +293,12 @@ mod tests {
         let foe = world::known_foes(&home, name).unwrap().remove(0);
         let skills = world::skills_of_foe(&home, foe.id).unwrap();
         let seen = seen.iter().map(|it| (*it).to_owned()).collect();
-        choose(&foe, &skills, level, &[], &seen, number)
+        choose(&foe, &skills, (level, true), &[], &seen, number)
     }
 
     #[test]
     fn a_skill_can_be_for_some_levels_and_places_alone() {
-        let fits = |only, level| row(only, (level, &[]), &["Nightfall".into()], &[]);
+        let fits = |only, level| row(only, (level, true, &[]), &["Nightfall".into()], &[]);
         for only in ["hard mode", "elite; hard mode", "Nightfall; hard mode"] {
             assert_eq!(fits(Some(only), 24), Row::Always, "{only}");
         }

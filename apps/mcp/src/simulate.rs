@@ -20,9 +20,11 @@ mod last_effects;
 mod minions;
 mod mission_skills;
 mod missions;
+mod modes;
 mod more_effects;
 mod patrols;
 mod pets;
+mod playable;
 mod player_skills;
 mod portals;
 mod poses;
@@ -157,23 +159,26 @@ const SLOWEST_PATROL: f32 = 75.0;
 const WALKING: f32 = 250.0;
 const RUNS_IN_LOOKS: u32 = 5;
 
-/// The rank of a foe in hard mode that is not in the database.
-fn usual_rank(attribute: &str, profession: Option<Profession>, level: u8) -> u32 {
+/// The rank of a foe that is not in the database.
+fn usual_rank(attribute: &str, profession: Option<Profession>, level: u8, is_hard: bool) -> u32 {
     let is_own = profession.is_some_and(|it| bonuses::primary_of(it) == attribute);
     match attribute {
         _ if bonuses::is_primary(attribute) && !is_own => 0,
+        _ if !is_hard => modes::usual_rank_in_normal_mode(level),
         _ if LOWER_RANKS.contains(&attribute) => LOWER_RANK_OF_FOE,
         _ if level < HIGHER_RANK_FROM => RANK_OF_LOW_FOE,
         _ => RANK_OF_FOE,
     }
 }
 
-/// How fast a foe casts in hard mode.
-fn casting(fighter: Fighter, is_strong_boss: bool) -> Fighter {
+/// How fast a foe casts.
+fn casting(fighter: Fighter, is_strong_boss: bool, is_hard: bool) -> Fighter {
     if is_strong_boss {
         fighter.casts_in(CASTS_OF_BOSSES)
-    } else {
+    } else if is_hard {
         fighter.long_casts_in(LONG_CAST, LONG_CASTS_IN_HARD_MODE)
+    } else {
+        fighter
     }
 }
 
@@ -256,6 +261,7 @@ const SOUL_EXPLOSION: &str = "Afflicted Soul Explosion";
 const AFFLICTED: &str = "Afflicted";
 
 pub use coverage::report;
+pub use playable::maps;
 
 pub struct Options {
     map: String,
@@ -277,6 +283,8 @@ pub struct Options {
     party: Option<PathBuf>,
     /// Prints the statistics of each run as a line of JSON as soon as it is over.
     json: bool,
+    /// Normal mode instead of hard mode.
+    normal: bool,
 }
 
 impl Options {
@@ -293,6 +301,7 @@ impl Options {
             stones: Vec::new(),
             party: None,
             json: false,
+            normal: false,
         };
         while let Some(argument) = arguments.next() {
             if argument == "--team" {
@@ -317,6 +326,10 @@ impl Options {
             }
             if argument == "--json" {
                 options.json = true;
+                continue;
+            }
+            if argument == "--normal" {
+                options.normal = true;
                 continue;
             }
             if argument == "--with" {
@@ -345,6 +358,11 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
     let id = crate::way::map(&options.map)?;
     let database = world::keep_open(home)?;
     let mut loader = Loader::new(home)?;
+    loader.is_hard = !options.normal;
+    let mode = match options.normal {
+        true => Difficulty::Normal,
+        false => Difficulty::Hard,
+    };
     let came_in = match &options.team {
         Some(recording) => world::came_in_at(recording, id.0)?,
         None => None,
@@ -377,7 +395,7 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
     let bot = home.join(options.bot.as_deref().unwrap_or(Path::new(usual)));
     let file = read_file(&bot, SystemTime::now()).map_err(|it| format!("{it:?}"))?;
     // As in the window. Without them, the skills would be used from 1 to 8
-    let mut choices = Choices::new(Districts::Europe, Difficulty::Hard);
+    let mut choices = Choices::new(Districts::Europe, mode);
     let problems = choices.read_skill_rules(&home.join("skills"));
     if !problems.is_empty() {
         return Err(problems.join("\n"));
@@ -387,12 +405,12 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
     let rules = rules.map(|it| Arc::new(RuleBook::clone(&it).with_swaps(swaps)));
     let names = loader.names_of_foes();
     if options.json {
-        println!("{}", statistics::map(home, &map)?);
+        println!("{}", statistics::map(home, &map, loader.is_hard)?);
     }
     let known_foes = Arc::new(world::places_of_foes(home)?);
 
     let play = |seed: u64| -> Answer<(Run, Option<String>)> {
-        let mut choices = Choices::new(Districts::Europe, Difficulty::Hard);
+        let mut choices = Choices::new(Districts::Europe, mode);
         choices.skill_rules = rules.clone();
         choices.known_foes = known_foes.clone();
         choices.allowed.summoning_stone = !stones.is_empty();
@@ -422,7 +440,11 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         if let Some(ghost) = &ghost {
             scenario = scenario.ghost(ghost.clone());
         }
-        let sim = scenario.hard_mode().seed(seed).start();
+        let scenario = match options.normal {
+            true => scenario,
+            false => scenario.hard_mode(),
+        };
+        let sim = scenario.seed(seed).start();
         sim.world(|world| world.after(LONGEST, |world| world.close_client()));
         let walked = Arc::new(Mutex::new(Vec::new()));
         let places = walked.clone();
@@ -446,9 +468,10 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         let error = ended.err().map(|error| error.to_string());
         if let Some((sums, all)) = watched {
             let all = details::read(&sim, &all, &map.effects)?;
+            let told = map.mission.as_ref().map(|(told, _)| told.numbers(&run));
             println!(
                 "{}",
-                statistics::tell(&sim, &sums, &run, &names, &error, &all)?
+                statistics::tell(&sim, &sums, &run, told, &names, &error, &all)?
             );
         }
         Ok((run, error))
@@ -585,6 +608,8 @@ struct Run {
     /// What else has happened in it, and when.
     steps: Vec<(String, Duration)>,
     won: Option<Duration>,
+    /// When it was lost, and why.
+    lost: Option<(Duration, String)>,
     /// Damage to foes: by the player, by each hero, and by spirits.
     dealt: BTreeMap<u32, f32>,
     /// By the party, by foes or by allies.
@@ -650,6 +675,17 @@ impl Run {
                     }
                 }
                 Happened::Won => run.won = Some(entry.at),
+                Happened::LostByDeathOf(name) => {
+                    run.lost = Some((entry.at, format!("{name} died")));
+                }
+                Happened::Defeated => {
+                    let step = run.steps.last().filter(|(_, at)| *at == entry.at);
+                    let why = match step {
+                        Some((step, _)) => step.clone(),
+                        None => "the whole party died".to_owned(),
+                    };
+                    run.lost.get_or_insert((entry.at, why));
+                }
                 Happened::SkillUsed { by, skill, .. } => {
                     let who = match by {
                         by if is_of_party(*by) => "party",
@@ -705,6 +741,7 @@ impl Run {
             goals: Vec::new(),
             steps: Vec::new(),
             won: None,
+            lost: None,
             dealt: BTreeMap::new(),
             skills: BTreeMap::new(),
         }
@@ -882,6 +919,10 @@ struct Loader<'a> {
     used: Vec<u32>,
     /// The party is not from a recording, and has no more ranks than its armor and consumables give.
     is_chosen: bool,
+    /// Whether the run is in hard mode.
+    is_hard: bool,
+    /// Whether the map is a mission.
+    is_mission: bool,
 }
 
 /// The ground without its exits, as [`portals`] adds them.
@@ -931,6 +972,8 @@ impl<'a> Loader<'a> {
             needs_ghosts: false,
             used: USED.to_vec(),
             is_chosen: false,
+            is_hard: true,
+            is_mission: false,
         })
     }
 
@@ -1094,7 +1137,8 @@ impl<'a> Loader<'a> {
     /// `came_in` is where a recorded party began. From another entrance the bot would meet the same foes in another order. Without
     /// it, the party comes in by the first way that is known.
     fn map(&mut self, id: MapId, came_in: Option<(i32, i32)>) -> Answer<Place> {
-        let mission = missions::of_map(self.home, id)?;
+        let mission = missions::of_map(self.home, id, self.is_hard)?;
+        self.is_mission = mission.is_some();
         let seen = world::map(self.home, id.0)?;
         let seen = seen.ok_or_else(|| format!("nobody has recorded map {} yet", id.0))?;
         let ground = world::ground(self.home, id.0)?;
@@ -1141,19 +1185,21 @@ impl<'a> Loader<'a> {
         let mut foes = Vec::new();
         self.places = world::places_of(self.home, id.0)?;
 
-        let known = || seen.groups.iter().filter(|group| group.hard);
+        let mode = modes::to_play(&seen, self.is_hard);
+        let known = || seen.groups.iter().filter(|group| group.hard == mode);
         if known().next().is_none() {
-            return Err(format!("no foes of map {} are known in hard mode", id.0));
+            return Err(format!("no foes of map {} are known", id.0));
         }
         let used = self.kinds.values().flat_map(|kind| &kind.stats);
         let used: BTreeSet<u32> = used.flat_map(|it| it.skills.keys().copied()).collect();
         self.learn(&used.into_iter().collect::<Vec<_>>())?;
         let spawns = known().flat_map(|group| &group.foes);
         let models = spawns.map(|spawn| spawn.model);
-        let others = running::of_only_visit(&seen).iter().map(|foe| foe.model);
+        let others = running::of_only_visit(&seen, mode).into_iter();
+        let others = others.map(|foe| foe.model);
         let models: BTreeSet<u32> = models.chain(others).collect();
         let camps = self.camps(id, &models)?;
-        let mut groups = running::groups(&seen, &camps);
+        let mut groups = running::groups(&seen, &camps, mode);
         if mission
             .as_ref()
             .is_some_and(missions::Known::has_only_teams)
@@ -1169,7 +1215,7 @@ impl<'a> Loader<'a> {
             };
             for spawn in &group.foes {
                 let at = Position::new(spawn.x as f32, spawn.y as f32);
-                let foe = self.foe(id, spawn.model, spawn.level, at)?;
+                let foe = self.foe(id, spawn.model, (spawn.level, mode), at)?;
                 let foe = foe.plane(spawn.plane).in_group(group.number);
                 // One that walks came into sight, and did not hide
                 let hides = spawn.appeared && !spawn.walking && spawn.wave == 0;
@@ -1236,15 +1282,16 @@ impl<'a> Loader<'a> {
 
     /// Without what makes it faster in hard mode.
     fn speed_on_patrol(&self, model: u32, runs: bool) -> f32 {
-        let stats = self.kinds.get(&model).into_iter();
-        let stats = stats.flat_map(|kind| &kind.stats).filter(|it| it.hard);
+        let kind = self.kinds.get(&model).into_iter();
+        let stats: Vec<_> = kind.flat_map(|kind| self.numbers_of(kind)).collect();
         if runs {
-            return own_speed(stats.map(|it| &it.speed), SLOWEST_RUN).unwrap_or(SPEED);
+            return own_speed(&stats, |it| &it.speed, SLOWEST_RUN).unwrap_or(SPEED);
         }
-        own_speed(stats.map(|it| &it.patrol_speed), SLOWEST_PATROL).unwrap_or(PATROL_SPEED)
+        own_speed(&stats, |it| &it.patrol_speed, SLOWEST_PATROL).unwrap_or(PATROL_SPEED)
     }
 
-    fn foe(&mut self, map: MapId, model: u32, level: u8, at: Position) -> Answer<Foe> {
+    /// `level` is the recorded one, with `true` for one in hard mode.
+    fn foe(&mut self, map: MapId, model: u32, level: (u8, bool), at: Position) -> Answer<Foe> {
         let kind = self.kinds.get(&model).cloned();
         let known = match kind.as_ref().and_then(|kind| kind.foe) {
             Some(foe) => world::known_foe(self.home, foe)?,
@@ -1254,7 +1301,13 @@ impl<'a> Loader<'a> {
     }
 
     /// One that comes only because of a skill of another. Mostly nobody has recorded it.
-    fn other(&mut self, map: MapId, name: &str, level: u8, at: Position) -> Answer<Option<Foe>> {
+    fn other(
+        &mut self,
+        map: MapId,
+        name: &str,
+        level: (u8, bool),
+        at: Position,
+    ) -> Answer<Option<Foe>> {
         let known = world::known_foes(self.home, name)?.into_iter().next();
         let Some(known) = known else {
             return Ok(None);
@@ -1270,21 +1323,24 @@ impl<'a> Loader<'a> {
     fn creature(
         &mut self,
         map: MapId,
-        (model, level): (u32, u8),
+        (model, recorded): (u32, (u8, bool)),
         at: Position,
         kind: Option<Kind>,
         known: Option<KnownKind>,
     ) -> Answer<Foe> {
-        let stats = kind.iter().flat_map(|kind| &kind.stats);
-        let stats: Vec<_> = stats.filter(|it| it.hard).collect();
-        let here = |it: &&&Numbers| it.map == map.0 && it.level == level;
+        let is_hard = self.is_hard;
+        let number = (at.x as i64 * 31 + at.y as i64).unsigned_abs() as usize;
+        let levels = self.levels(map, known.as_ref(), recorded, number)?;
+        let level = levels.of(is_hard);
+        let stats = kind.iter().flat_map(|kind| self.numbers_of(kind));
+        let stats: Vec<_> = stats.collect();
+        let here = |it: &&&Numbers| it.map == map.0 && it.level == levels.of(it.hard);
         let own = stats.iter().find(here).or(stats.first()).copied();
 
         let profession = kind.as_ref().and_then(|it| it.profession.clone());
         let profession = profession.or(known.as_ref().and_then(|it| it.profession.clone()));
         let profession = profession.as_deref().and_then(profession_of);
         let is_boss = kind.as_ref().is_some_and(|it| it.boss);
-        let number = (at.x as i64 * 31 + at.y as i64).unsigned_abs() as usize;
         let mut items = weapons::items_of_foe(&stats, own, number);
         // The same kind has another number on other levels, and nobody looked at what each of them holds
         if items.is_empty() {
@@ -1293,7 +1349,7 @@ impl<'a> Loader<'a> {
                 own_kind.is_some_and(|own| own.name == it.name && own.profession == it.profession)
             });
             for other in others {
-                let theirs: Vec<_> = other.stats.iter().filter(|it| it.hard).collect();
+                let theirs = self.numbers_of(other);
                 // Mantid Monitors of level 1 have weak claws and no rank with them, and those of level 17 have one
                 let is_alike = weapons::is_fighter(&theirs) == weapons::is_fighter(&stats);
                 let found = weapons::items_of_foe(&theirs, own, number);
@@ -1303,51 +1359,50 @@ impl<'a> Loader<'a> {
                 }
             }
         }
-        let levels = known.iter().flat_map(|it| &it.levels);
-        let mut levels = levels.filter(|(_, hard)| *hard == Some(level));
-        let normal_level = match levels.next_back() {
-            Some((normal, _)) => *normal,
-            None => world::normal_level(self.home, level)?.unwrap_or(level),
-        };
-        let choice = (normal_level, number);
+        let choice = (levels.normal, number);
         let weapon = weapons::of_foe(&stats, own, profession, items, choice, &self.weapons);
-        let strength = self.strengths.get(&(model, level)).copied().unwrap_or(100);
+        let strength = self.strengths.get(&(model, levels.hard)).copied();
         let weapon = weapon.ok_or("the database has no wands")?;
-        let mut weapon = weapon.in_hard_mode().stronger(strength);
+        let weapon = match is_hard {
+            true => weapon.in_hard_mode(),
+            false => weapon,
+        };
+        let mut weapon = weapon.stronger(strength.unwrap_or(100));
         if let Some(reach) = self.reaches.get(&model) {
             weapon = weapon.reaching(*reach as f32);
         }
-        let health = match own.and_then(Numbers::own_health) {
-            Some(health) => health,
-            None => world::hard_health(self.home, level)?.unwrap_or(20 * u32::from(level) + 80),
-        };
-        let speed = own_speed(stats.iter().map(|it| &it.speed), SLOWEST_RUN);
-        let ranks: BTreeMap<String, u32> = known
+        let health = self.health(own, level)?;
+        let speed = own_speed(&stats, |it| &it.speed, SLOWEST_RUN);
+        // Those by hand are only for hard mode
+        let by_hand = self
+            .ranks
             .iter()
-            .flat_map(|it| it.hard_attributes.clone())
-            .chain(
-                self.ranks
-                    .iter()
-                    .filter(|((a, b, _), _)| *a == model && *b == level)
-                    .map(|((_, _, name), rank)| (name.clone(), *rank)),
-            )
-            .collect();
+            .filter(|((of, at, _), _)| is_hard && *of == model && *at == level);
+        let by_hand = by_hand.map(|((_, _, name), rank)| (name.clone(), *rank));
+        let ranks = known.iter().flat_map(|it| match is_hard {
+            true => it.hard_attributes.clone(),
+            false => it.attributes.clone(),
+        });
+        let ranks: BTreeMap<String, u32> = ranks.chain(by_hand).collect();
         let rank = |name: &str| {
             if name == effects::HALF_THE_LEVEL {
                 return u32::from(level) / 2;
             }
             let known = ranks.get(name).copied();
-            known.unwrap_or_else(|| usual_rank(name, profession, level))
+            known.unwrap_or_else(|| usual_rank(name, profession, level, is_hard))
         };
         // https://wiki.guildwars.com/wiki/Primary_attribute
         let stored = self.basics.energy_of_energy_storage * rank(bonuses::ENERGY_STORAGE);
         let mut fighter = Fighter::new(level.into())
             .speed(speed.unwrap_or(SPEED))
-            .moves_faster(MOVES_FASTER_IN_HARD_MODE)
-            .energy(energy_of_foe(profession, stored))
-            .energy_pips(energy_of(profession).1 + MORE_ENERGY_OF_FOES)
-            .attacks_faster(ATTACKS_FASTER_IN_HARD_MODE)
-            .recharges_in(RECHARGES_IN_HARD_MODE);
+            .energy(energy_of_foe(profession, stored, is_hard))
+            .energy_pips(energy_of(profession).1 + MORE_ENERGY_OF_FOES);
+        if is_hard {
+            fighter = fighter
+                .moves_faster(MOVES_FASTER_IN_HARD_MODE)
+                .attacks_faster(ATTACKS_FASTER_IN_HARD_MODE)
+                .recharges_in(RECHARGES_IN_HARD_MODE);
+        }
         if is_boss {
             fighter = fighter.health_pips(3.0);
         }
@@ -1355,7 +1410,7 @@ impl<'a> Loader<'a> {
         if is_strong {
             fighter = fighter.deals(2.0).recharges_in(RECHARGES_OF_BOSSES);
         }
-        fighter = casting(fighter, is_strong);
+        fighter = casting(fighter, is_strong, is_hard);
         for attribute in words::ATTRIBUTES {
             fighter = fighter.rank(attribute, rank(attribute));
         }
@@ -1371,6 +1426,10 @@ impl<'a> Loader<'a> {
         fighter = bonuses::of_fighter(fighter, rank);
         let seen = world::armor(self.home, known.as_ref().map(|it| it.id), model)?;
         let shield = weapons::shield_of_foe(items, rank, self.basics.unmet.armor_of_shield);
+        let (seen, shield) = match is_hard {
+            true => (seen, shield),
+            false => modes::armor_in_normal_mode(level, known.as_ref(), seen, shield),
+        };
         let level_of = (level, is_boss);
         fighter = armor_of_foe(fighter, level_of, profession, known.as_ref(), seen, shield);
         if let Some(creature) = known.as_ref().and_then(|it| it.creature.as_deref()) {
@@ -1405,8 +1464,12 @@ impl<'a> Loader<'a> {
         if let Some(foe) = &known {
             let seen = used.iter().map(|id| plain_name(*id)).collect();
             let all = world::skills_of_foe(self.home, foe.id)?;
+            let level = (level, is_hard);
             build = builds::choose(foe, &all, level, &self.places, &seen, number);
             used.retain(|id| !build.others.contains(&plain_name(*id)));
+            if !is_hard {
+                modes::keep_those_of_normal_mode(&mut used, &stats, foe, &build);
+            }
             fighter = self.always(fighter, &all, &build.has, rank)?;
         }
 
@@ -1506,7 +1569,7 @@ impl<'a> Loader<'a> {
         }
         for (caller, name, level) in OTHERS {
             let comes = all.iter().any(|id| skill_name(SkillId(*id)) == caller);
-            if comes && let Some(other) = self.other(map, name, level, at)? {
+            if comes && let Some(other) = self.other(map, name, (level, true), at)? {
                 foe = foe.other(other);
             }
         }
@@ -1852,20 +1915,36 @@ fn runs_on_patrol(speeds: &Counts) -> bool {
 }
 
 /// The speed that a kind has without hard mode, from the most frequent one of those that were counted in steps of 10. Without hard mode
-/// all that are known are tens too, 60 to 150 on patrol and 200 to 360 running, apart from [`SPEED`].
-fn own_speed<'a>(seen: impl Iterator<Item = &'a Counts>, at_least: f32) -> Option<f32> {
-    let mut times = BTreeMap::new();
-    for (speed, count) in seen.flatten() {
-        let speed: f32 = speed.parse().ok()?;
-        if speed >= at_least {
-            *times.entry(speed as u32).or_default() += *count;
+/// all that are known are tens too, 60 to 150 on patrol and 200 to 360 running, apart from [`SPEED`]. The mode of the first numbers
+/// decides, and the other one only if nobody moved in it. `at_least` is for hard mode.
+fn own_speed(
+    seen: &[&Numbers],
+    counts: impl Fn(&Numbers) -> &Counts,
+    at_least: f32,
+) -> Option<f32> {
+    let first = seen.first()?.hard;
+    [first, !first].into_iter().find_map(|is_hard| {
+        let faster = match is_hard {
+            true => (100 + MOVES_FASTER_IN_HARD_MODE) as f32 / 100.0,
+            false => 1.0,
+        };
+        let at_least = match is_hard {
+            true => at_least,
+            false => at_least * 100.0 / (100 + MOVES_FASTER_IN_HARD_MODE) as f32,
+        };
+        let mut times = BTreeMap::new();
+        let seen = seen.iter().filter(|it| it.hard == is_hard);
+        for (speed, count) in seen.flat_map(|it| counts(it)) {
+            let speed: f32 = speed.parse().ok()?;
+            if speed >= at_least {
+                *times.entry(speed as u32).or_default() += *count;
+            }
         }
-    }
-    let (speed, _) = times
-        .into_iter()
-        .max_by_key(|(_, count): &(u32, u32)| *count)?;
-    let tens = (speed as f32 * 10.0 / (100 + MOVES_FASTER_IN_HARD_MODE) as f32).round();
-    Some(if tens == 29.0 { SPEED } else { tens * 10.0 })
+        let most = times.into_iter();
+        let (speed, _) = most.max_by_key(|(_, count): &(u32, u32)| *count)?;
+        let tens = (speed as f32 / 10.0 / faster).round();
+        Some(if tens == 29.0 { SPEED } else { tens * 10.0 })
+    })
 }
 
 /// Foes that notice the party from further away than all others, by their pages in the wiki. How far it is for the River Skale Brood it
@@ -1900,11 +1979,11 @@ fn profession_of(name: &str) -> Option<Profession> {
     all.find(|it| format!("{it:?}").eq_ignore_ascii_case(name))
 }
 
-/// Points of energy of a foe in hard mode. The wiki does not say how many. In recordings each point that Energy Surge took did 7 damage, so
+/// Points of energy of a foe. The wiki does not say how many. In hard mode it is a third more, see [`ENERGY_IN_HARD_MODE`]. In recordings each point that Energy Surge took did 7 damage, so
 /// those with less than 77 tell what the foe had left, and with what it had used and lost before, what it had at first: 26 to 27 in 19 of
 /// 34 cases with warriors, 40 to 48 in 4 of 5 with assassins, who get some back, and 65 to 73 in 9 of 13 with monks, ritualists and
 /// mesmers. Rangers used up to 43.
-fn energy_of_foe(profession: Option<Profession>, stored: u32) -> u32 {
+fn energy_of_foe(profession: Option<Profession>, stored: u32, is_hard: bool) -> u32 {
     let usual = match profession {
         Some(Profession::Warrior) => 20,
         Some(Profession::Ranger | Profession::Assassin) => 30,
@@ -1912,7 +1991,8 @@ fn energy_of_foe(profession: Option<Profession>, stored: u32) -> u32 {
         Some(Profession::Dervish | Profession::Paragon) => 30,
         _ => 50,
     };
-    ((usual + stored) as f32 * ENERGY_IN_HARD_MODE).round() as u32
+    let more = if is_hard { ENERGY_IN_HARD_MODE } else { 1.0 };
+    ((usual + stored) as f32 * more).round() as u32
 }
 
 /// Points and arrows of energy that a character of the profession has without anything else.
@@ -2188,18 +2268,28 @@ mod tests {
     /// Recorded looks at Sickened Lynxes and most other kinds. Speeds below 250 are those of foes that walk or that something slows.
     #[test]
     fn the_own_speed_of_a_kind_is_the_usual_one_without_hard_mode() {
-        let own = |seen: &[(&str, u32)], at_least| {
+        let own_in = |is_hard, seen: &[(&str, u32)], at_least| {
             let seen: Counts = seen
                 .iter()
                 .map(|(at, times)| (at.to_string(), *times))
                 .collect();
-            own_speed([&seen].into_iter(), at_least)
+            let numbers = |hard| Numbers {
+                hard,
+                speed: seen.clone(),
+                ..Numbers::default()
+            };
+            own_speed(&[&numbers(is_hard)], |it| &it.speed, at_least)
         };
+        let own = |seen: &[(&str, u32)], at_least| own_in(true, seen, at_least);
         let lynx = [("130", 20), ("200", 295), ("480", 126), ("390", 4)];
         assert_eq!(own(&lynx, SLOWEST_RUN), Some(360.0));
         assert_eq!(own(&lynx, SLOWEST_PATROL), Some(150.0));
         assert_eq!(own(&[("190", 90), ("380", 40)], SLOWEST_RUN), Some(288.0));
         assert_eq!(own(&[("130", 9)], SLOWEST_RUN), None);
+        // As recorded in normal mode on 2026-12-26. 120 on patrol is what 160 is in hard mode
+        let seen = [("120", 40), ("290", 30), ("400", 5)];
+        assert_eq!(own_in(false, &seen, SLOWEST_RUN), Some(SPEED));
+        assert_eq!(own_in(false, &[("120", 40)], SLOWEST_PATROL), Some(120.0));
     }
 
     #[test]
@@ -2521,32 +2611,53 @@ mod tests {
     /// As much as recorded Energy Surges left them.
     #[test]
     fn foes_have_the_energy_of_hard_mode() {
-        let energy = |profession| energy_of_foe(Some(profession), 0);
+        let energy = |profession| energy_of_foe(Some(profession), 0, true);
         assert_eq!(energy(Profession::Warrior), 27);
         assert_eq!(energy(Profession::Assassin), 40);
         assert_eq!(energy(Profession::Ritualist), 67);
-        let rank = usual_rank(bonuses::ENERGY_STORAGE, Some(Profession::Elementalist), 26);
-        assert_eq!(energy_of_foe(Some(Profession::Elementalist), 3 * rank), 131);
+        let rank = usual_rank(
+            bonuses::ENERGY_STORAGE,
+            Some(Profession::Elementalist),
+            26,
+            true,
+        );
+        assert_eq!(
+            energy_of_foe(Some(Profession::Elementalist), 3 * rank, true),
+            131
+        );
+        // Without the third more of hard mode
+        assert_eq!(energy_of_foe(Some(Profession::Warrior), 0, false), 20);
     }
 
     #[test]
     fn foes_have_a_lower_rank_in_what_protects_and_heals() {
         let monk = Some(Profession::Monk);
-        assert_eq!(usual_rank("Healing Prayers", monk, 26), 16);
-        assert_eq!(usual_rank("Divine Favor", monk, 24), 16);
-        assert_eq!(usual_rank("Smiting Prayers", monk, 26), 20);
-        assert_eq!(usual_rank("Smiting Prayers", monk, 24), 19);
-        assert_eq!(usual_rank("Divine Favor", Some(Profession::Mesmer), 26), 0);
+        assert_eq!(usual_rank("Healing Prayers", monk, 26, true), 16);
+        assert_eq!(usual_rank("Divine Favor", monk, 24, true), 16);
+        assert_eq!(usual_rank("Smiting Prayers", monk, 26, true), 20);
+        assert_eq!(usual_rank("Smiting Prayers", monk, 24, true), 19);
+        assert_eq!(
+            usual_rank("Divine Favor", Some(Profession::Mesmer), 26, true),
+            0
+        );
+        assert_eq!(
+            usual_rank("Divine Favor", Some(Profession::Mesmer), 24, false),
+            0
+        );
+        assert_eq!(usual_rank("Healing Prayers", monk, 24, false), 15);
     }
 
     /// Recorded skills of 2 s took 2 s and those of 4 s took 2.68. Most bosses of Factions took half the time for all.
     #[test]
     fn long_skills_and_strong_bosses_are_faster_in_hard_mode() {
-        let casts = |is_strong_boss| format!("{:?}", casting(Fighter::new(28), is_strong_boss));
+        let casts =
+            |is_strong_boss| format!("{:?}", casting(Fighter::new(28), is_strong_boss, true));
         assert!(casts(true).contains(" casts_in: 0.5,"));
         let foe = casts(false);
         assert!(foe.contains(" casts_in: 1.0,"), "{foe}");
         assert!(foe.contains("long_casts_in: Some((3s, 0.67))"), "{foe}");
+        let foe = format!("{:?}", casting(Fighter::new(24), false, false));
+        assert!(foe.contains(" casts_in: 1.0,") && foe.contains("long_casts_in: None"));
     }
 
     #[test]

@@ -9,20 +9,20 @@ use super::camps::Camp;
 /// Those of a group stand this close together, as where recordings are read.
 const NEIGHBOURS: f32 = 600.0;
 
-/// The groups of a map in hard mode, with those foes in them. Each is put where it was first seen, a guess: into the group next to
+/// The groups of a map in one mode, with those foes in them. Each is put where it was first seen, a guess: into the group next to
 /// it that it does not fight, or into a new one with others like it.
-pub fn groups(seen: &MapSeen, camps: &BTreeMap<u32, Camp>) -> Vec<Group> {
+pub fn groups(seen: &MapSeen, camps: &BTreeMap<u32, Camp>, is_hard: bool) -> Vec<Group> {
     let mut groups: Vec<_> = seen
         .groups
         .iter()
-        .filter(|group| group.hard)
+        .filter(|group| group.hard == is_hard)
         .cloned()
         .collect();
     let fight = |one: u32, other: u32| match (camps.get(&one), camps.get(&other)) {
         (Some(one), Some(other)) => one.fights.contains(&other.number),
         _ => false,
     };
-    for foe in of_only_visit(seen) {
+    for foe in of_only_visit(seen, is_hard) {
         let away = |it: &Spawn| ((it.x - foe.x) as f32).hypot((it.y - foe.y) as f32);
         let near = groups.iter_mut().filter_map(|group| {
             let away = group.foes.iter().map(away).min_by(f32::total_cmp)?;
@@ -48,7 +48,7 @@ pub fn groups(seen: &MapSeen, camps: &BTreeMap<u32, Camp>) -> Vec<Group> {
                 let last = groups.iter().map(|group| group.number).max();
                 groups.push(Group {
                     number: last.unwrap_or_default() + 1,
-                    hard: true,
+                    hard: is_hard,
                     x: foe.x as f32,
                     y: foe.y as f32,
                     varies: 0.0,
@@ -67,11 +67,15 @@ pub fn groups(seen: &MapSeen, camps: &BTreeMap<u32, Camp>) -> Vec<Group> {
     groups
 }
 
-/// With several visits, the others have shown where these foes stand.
-pub fn of_only_visit(seen: &MapSeen) -> &[Running] {
-    match seen.visits.iter().filter(|visit| visit.hard).count() {
-        1 => &seen.running,
-        _ => &[],
+/// Those of a map that was visited once in this mode. With several visits, the others have shown where these foes stand.
+pub fn of_only_visit(seen: &MapSeen, is_hard: bool) -> Vec<&Running> {
+    let mut visits = seen.visits.iter().filter(|visit| visit.hard == is_hard);
+    match (visits.next(), visits.next()) {
+        (Some(only), None) => {
+            let running = seen.running.iter();
+            running.filter(|foe| foe.visit == only.id).collect()
+        }
+        _ => Vec::new(),
     }
 }
 
@@ -108,7 +112,7 @@ mod tests {
             running: vec![foe(1, 0), foe(2, 100), foe(1, 500), foe(1, 1_500)],
             ..MapSeen::default()
         };
-        let made = groups(&seen, &camps);
+        let made = groups(&seen, &camps, true);
         let places = |it: &Group| it.foes.iter().map(|it| (it.model, it.x)).collect();
         let places: Vec<Vec<_>> = made.iter().map(places).collect();
         assert_eq!(
@@ -117,6 +121,6 @@ mod tests {
         );
         assert!(made.iter().map(|it| it.number).eq([1, 2, 3]));
         seen.visits.push(visit("b"));
-        assert_eq!(groups(&seen, &camps), []);
+        assert_eq!(groups(&seen, &camps, true), []);
     }
 }

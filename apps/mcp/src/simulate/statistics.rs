@@ -10,7 +10,7 @@ use gw_core::{AgentId, SkillId, WeaponSet};
 use gw_record::world;
 use gw_sim::{ByArrows, Entry, Happened, Sim, Who, World};
 use serde::Serialize;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::details::Details;
 use super::ways::{Step, Way};
@@ -141,7 +141,7 @@ fn look(world: &mut World, watched: Shared) {
 }
 
 /// The ground of a map, to draw it. Each piece has y, left and right of its upper side, and then those of the lower side.
-pub fn map(home: &Path, map: &Place) -> Answer<String> {
+pub fn map(home: &Path, map: &Place, is_hard: bool) -> Answer<String> {
     let ground = world::ground(home, map.id.0)?;
     let pieces = ground.iter().flat_map(|it| &it.pieces);
     let pieces: Vec<_> = pieces
@@ -151,6 +151,8 @@ pub fn map(home: &Path, map: &Place) -> Answer<String> {
         "is": "map",
         "version": VERSION,
         "id": map.id.0,
+        "mode": if is_hard { "hard" } else { "normal" },
+        "mission": map.mission.as_ref().map(|(told, _)| told.times()),
         "start": whole(map.start),
         "shrines": map.shrines.iter().map(|(at, _)| whole(*at)).collect::<Vec<_>>(),
         "pieces": pieces,
@@ -328,6 +330,7 @@ pub fn tell(
     sim: &Sim,
     watched: &Shared,
     run: &Run,
+    mission: Option<Value>,
     names: &BTreeMap<u32, String>,
     error: &Option<String>,
     details: &Details,
@@ -357,6 +360,7 @@ pub fn tell(
         "is": "run",
         "seed": watched.seed,
         "error": error,
+        "mission": mission,
         "seconds": run.lasted.as_secs(),
         "way": run.way,
         "killed": run.foes_died,

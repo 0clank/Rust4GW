@@ -9,8 +9,9 @@ use gw_record::world;
 use gw_sim::mission::{Do, If, Mission, Step};
 use gw_sim::{Foe, MapAlly, Moves};
 use serde::Deserialize;
+use serde_json::{Value, json};
 
-use super::{Answer, Loader, Run};
+use super::{Answer, Loader, MOVES_FASTER_IN_HARD_MODE, Run, SPEED};
 
 const FOLDER: &str = "world/missions";
 /// A recorded foe is so close to the place that the file has for it.
@@ -27,9 +28,15 @@ struct File {
     /// Where the player begins.
     start: Place,
     leads_to: u32,
-    /// Below so many seconds in hard mode it is the master's or the expert's reward.
+    /// Below so many seconds in hard mode it is the master's or the expert's reward,
     master_below: u64,
     expert_below: u64,
+    /// and in normal mode, if that is not the same.
+    #[serde(default)]
+    in_normal_mode: Option<Rewards>,
+    /// So many can go in at most.
+    #[serde(default = "full_party")]
+    party: usize,
     /// The bot that plays it if no other is named.
     bot: String,
     /// Doors that recordings show closed, but which are open at the beginning.
@@ -47,6 +54,18 @@ struct File {
     #[serde(default)]
     teams: Vec<Team>,
     steps: Vec<FileStep>,
+}
+
+/// https://wiki.guildwars.com/wiki/Party_size
+fn full_party() -> usize {
+    8
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Rewards {
+    master_below: u64,
+    expert_below: u64,
 }
 
 /// x and y, and the plane if it is not 0.
@@ -158,6 +177,7 @@ struct Team {
 #[serde(deny_unknown_fields)]
 struct Member {
     model: u32,
+    /// In hard mode.
     level: u8,
     at: Place,
     /// What the steps call it.
@@ -219,14 +239,15 @@ enum Deed {
     Fly {
         who: String,
         way: Vec<Place>,
+        /// In hard mode.
         speed: f32,
     },
     Walk {
         who: String,
         way: Vec<Place>,
-        /// Only for foes.
-        #[serde(default = "normal_speed")]
-        speed: f32,
+        /// Only for foes, in hard mode.
+        #[serde(default)]
+        speed: Option<f32>,
     },
     GoAlong(String),
     Leave(String),
@@ -236,13 +257,12 @@ enum Deed {
     Fail,
 }
 
-/// https://wiki.guildwars.com/wiki/Movement_speed
-fn normal_speed() -> f32 {
-    288.0
-}
-
 impl Deed {
-    fn read(&self) -> Do {
+    fn read(&self, is_hard: bool) -> Do {
+        let of_mode = |speed: f32| match is_hard {
+            true => speed,
+            false => speed * 100.0 / (100 + MOVES_FASTER_IN_HARD_MODE) as f32,
+        };
         let all = |way: &[Place]| way.iter().map(|it| it.at()).collect();
         match self {
             Self::AddGoal(goal) => Do::AddGoal(goal.clone()),
@@ -260,12 +280,12 @@ impl Deed {
                 who: who.clone(),
                 way: all(way),
                 plane: way.last().map_or(0, |it| it.plane()),
-                speed: *speed,
+                speed: of_mode(*speed),
             },
             Self::Walk { who, way, speed } => Do::Walk {
                 who: who.clone(),
                 way: all(way),
-                speed: *speed,
+                speed: speed.map_or(SPEED, of_mode),
             },
             Self::GoAlong(who) => Do::GoAlong(who.clone()),
             Self::Leave(who) => Do::Leave(who.clone()),
@@ -286,6 +306,8 @@ pub struct Told {
     pub name: String,
     pub bot: String,
     pub leads_to: MapId,
+    /// So many can go in at most.
+    pub party: usize,
     master_below: Duration,
     expert_below: Duration,
 }
@@ -308,7 +330,10 @@ impl Told {
         });
         let end = match run.won {
             Some(at) => format!("Won after {}, {}", minutes(at), self.reward(at)),
-            None => "Not won".to_owned(),
+            None => match &run.lost {
+                Some((at, why)) => format!("Lost after {}, because {why}", minutes(*at)),
+                None => "Not won".to_owned(),
+            },
         };
         let mut all: Vec<_> = goals.collect();
         all.push(end);
@@ -321,6 +346,30 @@ impl Told {
             all.join(". "),
             steps.join(", ")
         )
+    }
+
+    /// The same for a program. Times are in seconds.
+    pub fn numbers(&self, run: &Run) -> Value {
+        let goals = run.goals.iter().map(
+            |(goal, reached)| json!({ "name": goal, "reached": reached.map(|it| it.as_secs()) }),
+        );
+        let steps = run.steps.iter();
+        let steps = steps.map(|(step, at)| json!({ "name": step, "at": at.as_secs() }));
+        json!({
+            "won": run.won.map(|it| it.as_secs()),
+            "reward": run.won.map(|it| self.reward(it)),
+            "lost": run.lost.as_ref().map(|(at, why)| json!({ "at": at.as_secs(), "why": why })),
+            "goals": goals.collect::<Vec<_>>(),
+            "steps": steps.collect::<Vec<_>>(),
+        })
+    }
+
+    /// Below how many seconds which reward is given.
+    pub fn times(&self) -> Value {
+        json!({
+            "master_below": self.master_below.as_secs(),
+            "expert_below": self.expert_below.as_secs(),
+        })
     }
 
     pub fn all(&self, runs: &[Run]) -> String {
@@ -369,6 +418,12 @@ impl Known {
         self.file.only_teams
     }
 
+    /// The models of all who come later, each as often as they are in a team.
+    pub fn models_of_teams(&self) -> impl Iterator<Item = u32> {
+        let foes = self.file.teams.iter().flat_map(|team| &team.foes);
+        foes.map(|foe| foe.model)
+    }
+
     /// The name of a recorded foe, if the mission has another one for it than the recordings.
     pub fn name_of(&self, model: u32, at: Position) -> Option<String> {
         let is_it = |it: &&Special| {
@@ -411,17 +466,26 @@ fn files(home: &Path) -> Answer<Vec<File>> {
 }
 
 /// `None` if there is no file about this map.
-pub fn of_map(home: &Path, map: MapId) -> Answer<Option<Known>> {
+pub fn of_map(home: &Path, map: MapId, is_hard: bool) -> Answer<Option<Known>> {
     let file = files(home)?.into_iter().find(|it| it.map == map.0);
-    Ok(file.map(|file| Known {
-        told: Told {
-            name: file.name.clone(),
-            bot: file.bot.clone(),
-            leads_to: MapId(file.leads_to),
-            master_below: Duration::from_secs(file.master_below),
-            expert_below: Duration::from_secs(file.expert_below),
-        },
-        file,
+    Ok(file.map(|file| {
+        let in_hard_mode = Rewards {
+            master_below: file.master_below,
+            expert_below: file.expert_below,
+        };
+        let rewards = file.in_normal_mode.filter(|_| !is_hard);
+        let rewards = rewards.unwrap_or(in_hard_mode);
+        Known {
+            told: Told {
+                name: file.name.clone(),
+                bot: file.bot.clone(),
+                leads_to: MapId(file.leads_to),
+                party: file.party,
+                master_below: Duration::from_secs(rewards.master_below),
+                expert_below: Duration::from_secs(rewards.expert_below),
+            },
+            file,
+        }
     }))
 }
 
@@ -474,7 +538,7 @@ impl Loader<'_> {
         for (number, team) in file.teams.iter().enumerate() {
             for member in &team.foes {
                 let at = member.at.at();
-                let foe = self.foe(map, member.model, member.level, at)?;
+                let foe = self.foe(map, member.model, (member.level, true), at)?;
                 let foe = foe.plane(member.at.plane());
                 // Far from the numbers of the groups from recordings
                 let foe = foe.in_group(1_000_000 + number as u32);
@@ -486,10 +550,12 @@ impl Loader<'_> {
                 mission = mission.foe(&team.name, foe.patrols(speed, to));
             }
         }
+        let is_hard = self.is_hard;
         for step in &file.steps {
             let new = Step::new(&step.name).later(Duration::from_secs_f32(step.later));
             let new = step.needs.iter().map(Need::read).fold(new, Step::needs);
-            mission = mission.step(step.does.iter().map(Deed::read).fold(new, Step::does));
+            let does = step.does.iter().map(|it| it.read(is_hard));
+            mission = mission.step(does.fold(new, Step::does));
         }
         check(file, &mut names)?;
         Ok((foes, there, mission))
@@ -622,13 +688,17 @@ mod tests {
         }
     }
 
-    /// https://wiki.guildwars.com/wiki/Imperial_Sanctum: 3 and 6 minutes in hard mode
+    /// https://wiki.guildwars.com/wiki/Imperial_Sanctum: 3 and 6 minutes in hard mode, 2:30 and 5 in normal mode.
+    /// https://wiki.guildwars.com/wiki/Zen_Daijun: 20 and 25 minutes in both
     #[test]
-    fn the_reward_depends_on_the_time() {
-        let known = of_map(&home(), MapId(226)).unwrap().unwrap();
-        let after = |seconds| known.told.reward(Duration::from_secs(seconds));
-        assert_eq!(after(179), "Master's reward");
-        assert_eq!(after(181), "Expert's reward");
-        assert_eq!(after(361), "Standard reward");
+    fn the_reward_depends_on_the_time_and_the_mode() {
+        let rewards = |map, is_hard, times: [u64; 3]| {
+            let known = of_map(&home(), MapId(map), is_hard).unwrap().unwrap();
+            times.map(|seconds| known.told.reward(Duration::from_secs(seconds)))
+        };
+        let all = ["Master's reward", "Expert's reward", "Standard reward"];
+        assert_eq!(rewards(226, true, [179, 181, 361]), all);
+        assert_eq!(rewards(226, false, [149, 151, 301]), all);
+        assert_eq!(rewards(213, false, [1_199, 1_201, 1_501]), all);
     }
 }

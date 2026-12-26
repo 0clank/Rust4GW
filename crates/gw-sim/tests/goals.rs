@@ -129,6 +129,19 @@ fn nobody_can_lose_what_is_won() {
 }
 
 #[test]
+fn a_mission_says_whose_death_has_lost_it() {
+    let sim = start(field(Mission::new()).ally(togo(100.0).must_live()));
+    wait(&sim, 2.0);
+    let lost = Happened::LostByDeathOf(text("Togo"));
+    assert!(when(&sim, &lost).is_none());
+    kill_all(&sim, "Togo");
+    wait(&sim, 5.0);
+    assert_eq!(when(&sim, &lost), when(&sim, &Happened::Defeated));
+    let times = sim.log().iter().filter(|it| it.what == lost).count();
+    assert_eq!(times, 1);
+}
+
+#[test]
 fn a_mission_without_a_party_is_lost_and_not_won_later() {
     let dies = Step::new("dies")
         .needs(If::Dead(text("Shiro")))

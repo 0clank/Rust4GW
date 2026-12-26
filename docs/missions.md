@@ -16,6 +16,7 @@ recorded once before it can be simulated.
 ```bash
 cargo run -p mcp --release -- simulate "Imperial Sanctum"
 cargo run -p mcp --release -- simulate "Zen Daijun" --runs 6 --team RECORDING
+cargo run -p mcp --release -- simulate "Zen Daijun" --normal
 ```
 
 It is played by the bot that the file of the mission names, or by the one of `--bot FILE`, such as a bot made from a recording. The result says when
@@ -35,13 +36,17 @@ each goal was reached, when each step happened, whether the mission was won, and
 | `sources` | Where everything in the file is from: the page of the wiki, the recording, and what is only a guess |
 | `start`, `leads_to` | Where the party begins, and the map where it is after the mission |
 | `master_below`, `expert_below` | The times in seconds for the rewards in hard mode |
+| `in_normal_mode` | The same two for normal mode, if the wiki has others there |
+| `party` | So many can go in, 8 if it does not say |
 | `bot` | The file of the bot that plays it |
 | `open` | Planes of doors that a recording has seen closed but that are open when the party comes |
 | `only_teams` | `true`: the foes of the database are left out, because the teams have them all |
 | `foes` | What is special about a foe: `never_dies` keeps one point of health, `stands` never leaves its place. With `model` and `at` a foe of the database gets another name |
 | `allies` | What is special about an ally: `waits` does not follow at first, `goes_along` follows from the beginning, `only_talks` is left out, `speed`. `fights` describes one whom the database does not know |
-| `teams` | Foes and allies who come only when a step says so |
+| `teams` | Foes and allies who come only when a step says so. The levels of foes are those of hard mode |
 | `steps` | What happens |
+
+Speeds in steps are those of hard mode too. In normal mode everybody is slower, see below.
 
 Places are `[x, y]`, or `[x, y, plane]` if the plane is not 0. An ally whose death ends the mission is in the table `ally_must_live` of the database.
 
@@ -71,6 +76,26 @@ A step happens once: when everything in `needs` has been true, and `later` secon
 | `"win"`, `"fail"` | The end |
 
 Every name is checked when the file is read, because a step that waits for somebody who does not exist would wait for ever.
+
+## Normal mode
+
+`--normal` plays any map or mission in normal mode. Almost everything was recorded in hard mode, so this is what a foe gets there:
+
+| What | From where |
+|---|---|
+| Place and way | The recording of normal mode if it has as many foes as that of hard mode, or else that of hard mode |
+| Level | The page of the map in the wiki, which has both levels of 99% of the recorded foes. Else its own page, or what most foes of that level have |
+| Health | That of its level, with the same factor as in hard mode for bosses, Shiro and Kuunavang |
+| Ranks | Its page in the wiki, or the usual ones of its level |
+| Skills | Those that its page has for normal mode, and what was recorded in normal mode |
+| Armor | Its page. That is the armor of normal mode |
+| Speed | Without what hard mode adds: a third for walking, a half for attacks |
+| Energy, recharge, casting | Without what hard mode changes. Bosses are as strong as in hard mode |
+
+Two missions that were played in normal mode on 2026-12-26 had the same levels, health and speeds. Nobody knows in numbers how else foes behave there. The wiki only says that in hard mode they get out of
+lasting damage sooner, stand further apart and flee longer: https://wiki.guildwars.com/wiki/Hard_mode. What the simulation has of this was measured in hard mode and is the same in both.
+
+`mcp playable` lists the maps and missions that can be simulated, as the build editor does.
 
 ## Add a mission
 

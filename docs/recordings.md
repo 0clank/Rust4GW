@@ -248,6 +248,7 @@ Dialogs, wares and prices get into a recording only if somebody opens them while
 about its foes, their skills, the ground, and the build that the recordings have most. It shows how long the fights took, how much
 health the party and its spirits lost, who died, how often each skill was used, and which effects of skills are not simulated. A
 fight ends after 8 seconds without a hit. `--seed` gives other luck.
+`--normal` plays in normal mode, see `missions.md`.
 A wiped party comes back at a resurrection shrine as in the game, and the summary says how often. See decisions 456 and 457.
 
 `--with NAME` gives the whole party something from the start and after each resurrection: a disguise or mount such as

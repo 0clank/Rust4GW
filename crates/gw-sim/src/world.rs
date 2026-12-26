@@ -217,6 +217,8 @@ pub enum Happened {
     /// The player has captured this skeleton.
     Captured(AgentId),
     Defeated,
+    /// The mission is lost, because this one had to live.
+    LostByDeathOf(String),
     /// This one of a mission.
     Step(String),
     GoalAdded(String),
@@ -1316,6 +1318,10 @@ impl World {
         self.wake_shrines();
         if self.units.is_there(Mark::Failed) {
             self.defeat_at = Some(self.now);
+            let mut had_to_live = self.units.iter().filter(|it| it.fails_mission());
+            let name = had_to_live.find_map(|unit| unit.names.iter().flatten().next());
+            let name = name.map_or_else(|| "an ally".to_owned(), |it| it.to_string());
+            self.happened(Happened::LostByDeathOf(name));
         }
         if !self.is_wiped() {
             self.revival_at = None;

@@ -1871,9 +1871,14 @@ fn a_recording_tells_where_its_player_came_in() {
         format!(r#"{{"t":{t},"is":"places","all":[{{"a":{agent},"x":{x},"y":5,"hp":100}}]}}"#)
             + "\n"
     };
+    let map = PARTY.lines().next().unwrap();
+    // The outpost of a mission has the same number
+    let outpost = map.replace(r#""explorable":true"#, r#""explorable":false"#) + "\n";
+    assert!(outpost.trim() != map);
+    let party = PARTY.lines().nth(1).unwrap().to_owned() + "\n";
     // Somebody else first
-    let lines = PARTY.to_owned() + &place(500, 2, 40) + &place(600, 1, 50) + &place(700, 1, 60);
-    home.add(1, &lines);
+    let places = place(500, 2, 40) + &place(600, 1, 50) + &place(700, 1, 60);
+    home.add(1, &(outpost + &party + &place(0, 1, 30) + PARTY + &places));
     let at = |map| world::came_in_at(&home.path(1), map).unwrap();
     assert!(at(9_999).is_none());
     assert_eq!(at(239), Some((50, 5)));

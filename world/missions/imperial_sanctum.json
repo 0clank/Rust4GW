@@ -11,6 +11,7 @@
 	"leads_to": 351,
 	"master_below": 180,
 	"expert_below": 360,
+	"in_normal_mode": {"master_below": 150, "expert_below": 300},
 	"bot": "bots/missions/factions/imperial_sanctum.json",
 	"open": [55],
 	"allies": [
