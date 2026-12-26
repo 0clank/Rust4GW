@@ -6,6 +6,8 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Writable } from "node:stream";
+import { constants, createGzip } from "node:zlib";
 
 export const MOST_RUNS = 20;
 const LARGEST = 1_000_000;
@@ -97,6 +99,15 @@ function isOwn(request: IncomingMessage): boolean {
   return request.headers["content-type"] === "application/json" && (!origin || new URL(origin).host === host);
 }
 
+/** What a run tells is large, and gets four times smaller. Each line still leaves at once. */
+function pack(request: IncomingMessage, response: ServerResponse): Writable {
+  if (!/\bgzip\b/.test(String(request.headers["accept-encoding"] ?? ""))) return response;
+  response.setHeader("content-encoding", "gzip");
+  const packed = createGzip({ flush: constants.Z_SYNC_FLUSH });
+  packed.pipe(response);
+  return packed;
+}
+
 /** `home` is the folder of the repository. */
 export async function simulate(home: string, request: IncomingMessage, response: ServerResponse, turns?: Turns) {
   const refuse = (status: number, why: string) => {
@@ -113,12 +124,13 @@ export async function simulate(home: string, request: IncomingMessage, response:
   // Nobody waits for it any more
   const left = new AbortController();
   response.on("close", () => left.abort());
+  const answer = pack(request, response);
   response.writeHead(200, { "content-type": "application/x-ndjson", "cache-control": "no-store", "x-accel-buffering": "no" });
-  if (turns?.isBusy) response.write(`${JSON.stringify({ is: "waiting" })}\n`);
+  if (turns?.isBusy) answer.write(`${JSON.stringify({ is: "waiting" })}\n`);
   if (turns && !(await turns.begin(left.signal))) return;
   try {
-    const error = await play(home, program, wanted, response, left.signal);
-    response.end(error === null ? "" : `${JSON.stringify({ is: "failed", error })}\n`);
+    const error = await play(home, program, wanted, answer, left.signal);
+    answer.end(error === null ? "" : `${JSON.stringify({ is: "failed", error })}\n`);
   } finally {
     turns?.end();
   }
@@ -129,7 +141,7 @@ async function play(
   home: string,
   program: string,
   { map, runs, seed, party }: Wanted,
-  response: ServerResponse,
+  answer: Writable,
   left: AbortSignal,
 ): Promise<string | null> {
   const folder = await mkdtemp(join(tmpdir(), "build-editor-"));
@@ -145,7 +157,7 @@ async function play(
       );
       let errors = "";
       played.stderr.on("data", (text: Buffer) => (errors = (errors + text.toString("utf8")).slice(-4_000)));
-      played.stdout.pipe(response, { end: false });
+      played.stdout.pipe(answer, { end: false });
       played.on("error", (error) => done(error.message));
       played.on("close", (code, signal) => {
         // Older ones do not know the options, and say how to use them

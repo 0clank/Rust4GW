@@ -1,5 +1,6 @@
 // What the simulation tells about its runs, and what can be read from it: why a team failed, and what each skill was good for.
 
+import type { Details, Seen } from "./events";
 import type { Game } from "./numbers";
 import type { Member, Team } from "./team";
 import { wordsOfSet } from "./words";
@@ -87,7 +88,10 @@ export interface Run {
   kinds: OfKind[];
   foes: { kind: number; at: [number, number]; died: number | null }[];
   shrines: [t: number, at: [number, number]][];
-  looks: { every: number; at: [number, number][]; health: number[][] };
+  looks: { every: number; at: [number, number][]; health: number[][]; energy: number[][] };
+  /** Everybody who was there. */
+  seen: Seen[];
+  details: Details;
 }
 
 export interface Ground {
@@ -136,6 +140,16 @@ export async function simulate(
 
 export const isCleared = (run: Run) => run.left === 0 && run.error === null;
 
+/** "Run 2". `first` is the seed of the first one. */
+export const capitalRun = (run: Run, first: number) => `Run ${run.seed - first + 1}`;
+
+export function endOf(run: Run): string {
+  if (isCleared(run)) return "Cleared";
+  if (run.error?.includes("wiped")) return "Gave up after the party died again and again";
+  if (run.error) return `Stopped: ${run.error}`;
+  return `${count(run.left, "foe")} not reached`;
+}
+
 const all = <T>(items: T[], of: (item: T) => number) => items.reduce((sum, it) => sum + of(it), 0);
 
 export const damageOf = (skill: OfSkill) => skill.damage + skill.worn_down;
@@ -150,6 +164,7 @@ export function clock(milliseconds: number): string {
 }
 
 export const number = (value: number) => Math.round(value).toLocaleString("en-US");
+export const tenths = (value: number) => (Math.round(value * 10) / 10).toLocaleString("en-US");
 export const count = (value: number, one: string, many = `${one}s`) => `${number(value)} ${value === 1 ? one : many}`;
 
 /** "4 Red Yetis and a Longhair Yeti", in the order of how many they are. */

@@ -1,51 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { findings, listOf, simulate, type Line, type OfMember, type Run } from "../src/runs";
+import { findings, listOf, simulate, type Line, type Run } from "../src/runs";
 import type { Use } from "../src/team";
-import { game, held, hero, player, skill, team } from "./facts";
-
-const attack = { used: 0, failed: 0, hits: 10, damage: 500, worn_down: 0, healing: 0, energy_paid: 0, energy_got: 0 };
-const member = (more: Partial<OfMember> = {}): OfMember => ({
-  deaths: 0,
-  interrupted: 0,
-  knocked_down: 0,
-  taken: 0,
-  was_healed: 0,
-  mean_energy: 20,
-  most_energy: 30,
-  without_energy: 0,
-  skills: { 0: attack },
-  effects: {},
-  sets: {},
-  ...more,
-});
-const fight = (from: number) => ({
-  from,
-  to: from + 10_000,
-  at: [0, 0] as [number, number],
-  dealt: 0,
-  taken: 0,
-  healed: 0,
-  killed: {},
-  deaths: [],
-  used: [],
-});
-const run = (more: Partial<Run>): Run => ({
-  is: "run",
-  seed: 0,
-  error: null,
-  seconds: 60,
-  way: 0,
-  killed: 1,
-  left: 0,
-  hidden: 0,
-  members: [member()],
-  fights: [fight(0)],
-  kinds: [],
-  foes: [],
-  shrines: [],
-  looks: { every: 2_000, at: [], health: [] },
-  ...more,
-});
+import { attack, fight, game, held, hero, member, player, run, skill, team } from "./facts";
 
 test("says why a party died", () => {
   const died = (at: number) => ({ t: 5_000, member: at, by: "Yeti", skill: 0, hits: [] });

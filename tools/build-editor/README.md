@@ -10,6 +10,7 @@ A page to put a team for Guild Wars together, the player and up to seven heroes,
 - **Food and buffs**: consumables, blessings, summoning stones and the ranks of titles.
 - **Simulation**: the team clears one of the maps of the database in hard mode, once or up to 20 times. The statistics show how it ended and
   why, the way over the map with a replay, and what each member, each skill and each kind of foe did in each fight.
+  [Everything in detail](#everything-in-detail) has a page of its own.
 - **Presets**: single builds to put on one member, and full teams, from the [PvX wiki](https://gwpvx.fandom.com). Each links its page. On
   the own computer there are also some teams that fail, to try the simulation.
 - **Open** has the teams that were saved in this browser.
@@ -53,6 +54,25 @@ Heroes have one set, because nothing in the wiki says that they change it. The r
 
 The kind of pet decides how often it attacks and with which damage. The damage grows with Beast Mastery, and the evolution changes health and
 damage. `docs/decisions.md` (798 and 799) has the rules and where they are from.
+
+## Everything in detail
+
+This page of a simulation has all that is known about it, for all runs, one run or one fight, and for the party or one member:
+
+- **Party**: damage, healing, damage taken, interrupts and deaths of each member, the course over time, and all fights.
+- **Skills and recharge**: how often each skill was used and how fast again, its real recharge beside the usual one, and for how much of the
+  time in fights it was being used, recharging, not affordable, or ready but not used. Also which skills were interrupted, and with what.
+- **Rotation**: each fight as a timeline. For the party the skills of everybody in their order, also those of foes. For one member each skill
+  with its recharge, health, energy, weapon sets and all effects. Below it how fights begin, and which skill came after which.
+- **Buffs, hexes and conditions**: how much of the time each effect was up, on whom and from whom, for members and kinds of foes.
+- **Damage**, **Healing**, **Energy**, **Deaths** and **Foes**: by skill, from whom and to whom, what was too much, the last seconds before
+  each death, and how long foes lived.
+
+With more than one run, numbers are the mean, and ± is the standard deviation: how far a run usually is from it. Shares of time only count
+time in fights in which the member was alive, or in which foes had noticed the party and lived. Damage of spirits, minions and pets counts for
+whoever made them.
+
+`mcp simulate --json` writes down what happened (`apps/mcp/src/simulate/details.rs`), `src/events.ts` reads it, and `src/sums.ts` adds it up.
 
 ## Presets
 

@@ -310,7 +310,7 @@ export function Choose(props: {
 }
 
 /** A number with a bar behind it, for columns that are compared. */
-export function Amount({ value, most, text }: { value: number; most: number; text: string }) {
+export function Amount({ value, most, text }: { value: number; most: number; text: ComponentChildren }) {
   return (
     <span class="amount">
       <span class="bar" style={{ width: `${most > 0 ? Math.max(0, Math.min(100, (100 * value) / most)) : 0}%` }} />

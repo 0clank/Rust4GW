@@ -1,6 +1,7 @@
 // What upgrades and consumables give, in short words.
 
 import type { Consumable, Given, Upgrade } from "./facts";
+import type { Game } from "./numbers";
 import type { Held, Use } from "./team";
 
 const signed = (points: number) => (points > 0 ? `+${points}` : `−${Math.abs(points)}`);
@@ -75,6 +76,31 @@ export const WORDS_OF_USE: Record<Use, string> = {
   danger: "Less than half of the health, until it is back at three quarters",
   out_of_reach: "A foe that is hard to reach, because it keeps moving or you are crippled",
 };
+
+const KINDS: [part: string, kind: string][] = [
+  ["enchantment", "Enchantment"],
+  ["hex", "Hex"],
+  ["shout", "Shout"],
+  ["chant", "Chant"],
+  ["echo", "Echo"],
+  ["stance", "Stance"],
+  ["weapon spell", "Weapon spell"],
+  ["ritual", "Spirit"],
+  ["ward", "Ward"],
+  ["well", "Well"],
+  ["preparation", "Preparation"],
+  ["glyph", "Glyph"],
+  ["form", "Form"],
+  ["item spell", "Item"],
+];
+
+/** What kind of effect somebody had on. Only skills that can be put on a bar are known. */
+export function kindOfEffect(game: Game, { skill, condition }: { skill: number; condition: string | null }): string {
+  if (condition) return "Condition";
+  if (game.consumables.has(skill)) return "Consumable";
+  const type = game.skills.get(skill)?.type;
+  return KINDS.find(([part]) => type?.includes(part))?.[1] ?? "Other";
+}
 
 /** Without repeating a name that says it already. */
 export function wordsOfUpgrade(upgrade: Upgrade): string {
