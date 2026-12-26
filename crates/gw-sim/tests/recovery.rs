@@ -375,3 +375,51 @@ fn whoever_holds_ashes_loses_the_energy_of_the_weapon() {
     wait(&sim, 3_000);
     assert_eq!((player(&sim).max_energy, energy(&sim)), (40, 40.0));
 }
+
+/// https://wiki.guildwars.com/wiki/Death: what consumables give ends then, but not that of consets.
+#[test]
+fn what_the_player_ate_ends_when_it_dies() {
+    let (cupcake, grail) = (SkillId(1945), SkillId(2521));
+    let map = Map::explorable(MapId(1), Position::new(0.0, 0.0)).foe(idle(900.0));
+    let revives = Does::Revive {
+        health: None,
+        energy: 25,
+    };
+    let revives = skill(1, SkillKind::Spell, Aim::DeadAlly, revives);
+    let hero = Character::new().fighter(unarmed()).skill(revives);
+    let food = Stuff::new(ModelId(1)).stack(1);
+    let food = food.own_effect(cupcake, LONG).effect(grail, LONG);
+    let sim = Scenario::new(map)
+        .player(Character::new().health(500).fighter(unarmed()))
+        .food_gives(cupcake, Stay::new(LONG).gives(Gives::Health(100)))
+        .hero(HeroId(1), hero)
+        .carries(food)
+        .start();
+    let effects = |of| -> Vec<_> {
+        let effects = sim.effects(of).unwrap();
+        effects.iter().map(|it| it.skill).collect()
+    };
+    let hero = Member::Hero(HeroIndex::new(1).unwrap());
+    wait(&sim, 500);
+    assert_eq!(player(&sim).max_health, 500);
+
+    let bags = (1..=4).map(|bag| sim.bag(BagIndex::new(bag).unwrap()).unwrap());
+    let item = bags.flatten().flat_map(|bag| bag.items).next().unwrap().1;
+    sim.send(&Command::UseItem(item.id)).unwrap();
+    wait(&sim, 500);
+    assert_eq!(player(&sim).max_health, 600);
+    assert_eq!(
+        (effects(Member::Player), effects(hero)),
+        (vec![grail, cupcake], vec![grail])
+    );
+
+    sim.world(|world| {
+        let id = world.player().unwrap().id;
+        world.kill(id);
+    });
+    wait(&sim, 10_000);
+    assert!(!player(&sim).is_dead());
+    assert_eq!(effects(Member::Player), [grail]);
+    // 15% of 480 less: https://wiki.guildwars.com/wiki/Death_Penalty
+    assert_eq!(player(&sim).max_health, 428);
+}

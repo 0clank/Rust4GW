@@ -34,6 +34,7 @@ pub struct Scenario {
     pub(crate) experience: u32,
     pub(crate) titles: Vec<(TitleId, u32)>,
     pub(crate) title_effects: Vec<(TitleId, SkillId, crate::fight::Stay)>,
+    pub(crate) food_effects: Vec<(SkillId, crate::fight::Stay)>,
     pub(crate) begins_with: Vec<(bool, SimSkill)>,
     pub(crate) ghost: Option<SimSkill>,
     pub(crate) deeds: Deeds,
@@ -68,6 +69,7 @@ impl Scenario {
             experience: 0,
             titles: Vec::new(),
             title_effects: Vec::new(),
+            food_effects: Vec::new(),
             begins_with: Vec::new(),
             ghost: None,
             deeds: Deeds::default(),
@@ -146,6 +148,12 @@ impl Scenario {
     /// What the player has on while this title is shown.
     pub fn title_gives(mut self, title: TitleId, skill: SkillId, stay: crate::fight::Stay) -> Self {
         self.title_effects.push((title, skill, stay));
+        self
+    }
+
+    /// What the player has on while this effect of something it ate lasts. See [`crate::Stuff::own_effect`].
+    pub fn food_gives(mut self, effect: SkillId, stay: crate::fight::Stay) -> Self {
+        self.food_effects.push((effect, stay));
         self
     }
 

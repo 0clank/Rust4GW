@@ -13,6 +13,7 @@ pub struct Stuff {
     /// Its ID is given when it comes into the game.
     pub(crate) item: Item,
     pub(crate) effects: Vec<(SkillId, Duration)>,
+    pub(crate) own_effects: Vec<(SkillId, Duration)>,
     pub(crate) morale: Option<Morale>,
     /// Points of alcohol.
     pub(crate) alcohol: u32,
@@ -52,6 +53,7 @@ impl Stuff {
         Self {
             item: Item::new(ItemId(0), model),
             effects: Vec::new(),
+            own_effects: Vec::new(),
             morale: None,
             alcohol: 0,
             is_lasting: false,
@@ -144,6 +146,13 @@ impl Stuff {
     /// Using it gives this effect to the player and the heroes.
     pub fn effect(mut self, skill: SkillId, time: Duration) -> Self {
         self.effects.push((skill, time));
+        self
+    }
+
+    /// Using it gives this effect only to the player, until it dies.
+    // https://wiki.guildwars.com/wiki/Death: all effects of consumables end then, except for those of consets and Lunar Fortunes
+    pub fn own_effect(mut self, skill: SkillId, time: Duration) -> Self {
+        self.own_effects.push((skill, time));
         self
     }
 
