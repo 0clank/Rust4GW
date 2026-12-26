@@ -1597,7 +1597,6 @@ fn heroes_begin_some_skills_before_a_foe_is_in_their_reach_once_the_player_fight
     };
     // Of 30 it would be 12 and 23
     let [rituals, shouts] = count(1_400.0, 1_350.0, true);
-    eprintln!("DBG {rituals} {shouts}");
     assert!((5..=20).contains(&rituals), "{rituals}");
     assert!((16..=29).contains(&shouts), "{shouts}");
     assert_eq!(count(1_400.0, 1_350.0, false), [0, 0]);
