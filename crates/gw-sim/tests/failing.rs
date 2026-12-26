@@ -189,7 +189,8 @@ fn target_dies(second: SimSkill, foes: impl IntoIterator<Item = Foe>) -> Sim {
     sim
 }
 
-/// "Some AoE skills will still activate successfully because they actually consider the target's location"
+/// "Some AoE skills will still activate successfully because they actually consider the target's location". The others fail, but
+/// not before their usual end: 824 recorded ones stopped within 0.03 s of it.
 #[test]
 fn only_a_skill_for_a_place_goes_on_when_its_target_dies() {
     let around = To::FoesAround {
@@ -200,7 +201,8 @@ fn only_a_skill_for_a_place_goes_on_when_its_target_dies() {
     let around = spell(2, Aim::Foe, damage(70), around).activation(ms(3_000));
     let foes = || [idle(900.0), idle(1_000.0), idle(1_200.0)];
     let sim = target_dies(around.clone(), foes());
-    assert_eq!(times(&sim, 2)[1].len(), 1);
+    let [begun, failed, _] = times(&sim, 2);
+    assert_eq!(failed, [begun[0] + ms(3_000)]);
     assert_eq!(foes_hurt(&sim), [1_000.0]);
     let sim = target_dies(around.for_place(), foes());
     assert_eq!(times(&sim, 2)[2].len(), 1);
@@ -219,8 +221,8 @@ fn a_skill_on_an_ally_ends_when_that_one_dies() {
     wait_until_begun(&sim, 3);
     use_at(&sim, 2, 900.0);
     wait(&sim, 6_000);
-    let [_, failed, used] = times(&sim, 3);
-    assert_eq!(failed.len(), 1);
+    let [begun, failed, used] = times(&sim, 3);
+    assert_eq!(failed, [begun[0] + ms(4_000)]);
     assert!(used.is_empty());
 }
 

@@ -17,8 +17,9 @@ use crate::scenario::{Effect, SimSkill};
 use crate::sides::Side;
 use crate::unit::{ATTACK_TIME, Cast, Doing, Role, ToldOf, Unit, Way};
 
-/// From no health to the dead bit.
-const FALL_TIME: Duration = ms(100);
+/// From no health to the dead bit. In recordings the bit came 0.34 s after the last hit in the middle of 2,344 deaths, and 0.27 s in the
+/// first of them. They were looked at every 0.1 s.
+pub(super) const FALL_TIME: Duration = ms(270);
 /// A foe that begins to fight brings others, and they bring more. So far away from one of those that fight the others still hear it:
 /// all up to the first number, and then fewer and fewer, half of them 0.7 times the second number further away.
 // https://guildwars.fandom.com/wiki/Aggro says that a group brings others close to it, and has no distance. In twenty recordings 90% of
@@ -80,31 +81,58 @@ const OFF_THE_GROUND: f32 = 500.0;
 const HERO_RANGE: f32 = range::WIDE_PLAYER_AGGRO;
 /// Heroes that guard the player stop fighting when it is further away, and follow it. In recordings of four maps they used a skill
 /// every 5 seconds up to here, and hardly any from further away.
-const GUARDED: f32 = 1_300.0;
-/// They go no further from the player than this to use a skill or to attack, except hand to hand.
-const STAYS_NEAR: f32 = 120.0;
+pub(super) const GUARDED: f32 = 1_300.0;
+/// They go no further from the player than this to use a skill or to attack, except hand to hand. Of 7,277 recorded attacks and skills on
+/// another foe than that of the player 11% were on one at 1,300 to 1,700 from the player, and 0.3% on one further away. The wiki has nothing
+/// about it.
+const STAYS_NEAR: f32 = 300.0;
+/// The same to help an ally.
+const STAYS_NEAR_FOR_ALLIES: f32 = 120.0;
+/// How much likelier than others heroes choose a foe while the player has none: the one nearest to the player, one that another hero has
+/// chosen, one that fights a hero, and one that has lost all of its health. From 592 recorded choices with the last foe of the player dead.
+/// How far it was from the hero made no difference: 54% of their attacks went to the nearest one, and with that alone it was 85%. The wiki
+/// only says that they turn to the target of the player: <https://wiki.guildwars.com/wiki/Hero_behavior>
+const OWN_FOE_IS_NEAREST: f32 = 2.0;
+const OWN_FOE_OF_ANOTHER: f32 = 4.0;
+const OWN_FOE_FIGHTS_HERO: f32 = 2.0;
+const OWN_FOE_IS_HURT: f32 = 3.5;
+/// After the foe that a hero attacked has lost its last health, it begins something else after so long at least and at most. In 1,920 recorded
+/// cases it was 0.46 s in 10% of them, 0.74 s in the middle and 1.16 s in 90% before a skill.
+const HEROES_LOOK_UP: (Duration, Duration) = (ms(370), ms(1_250));
+/// After a skill has failed because its target died, heroes began the next one 0.1 to 0.7 s later in 80% of 357 recorded cases.
+const HEROES_REST_AFTER_FAILING: Duration = ms(700);
 /// How often in a second a hero goes back to a player that stands further away than this, while a foe is in reach of the hero.
-// https://wiki.guildwars.com/wiki/Hero_behavior has no number. In recordings of sixteen maps 2% of 6,780 went nearer within a second
-// at 160 to 250 from the player, 3% of 13,120 up to 900, and 5% of 320 beyond, whether they had just done something or not
-const GOES_BACK: [(f32, f32); 3] = [(160.0, 0.025), (600.0, 0.035), (900.0, 0.06)];
+// https://wiki.guildwars.com/wiki/Hero_behavior has no number. In recordings of twenty maps those that stood on the side of the foe began
+// to do so 1.4 times in 100 s at 160 to 250 from the player, 2 to 2.5 times up to 900, and 4 times beyond. A part of these ways
+// has another reason, such as an ally in need
+const GOES_BACK: [(f32, f32); 3] = [(160.0, 0.012), (250.0, 0.018), (900.0, 0.045)];
 /// The same while the player walks. It was 19% of 938 at any distance.
 const GOES_ALONG: f32 = 0.19;
 /// The same without a foe in reach: 40% of 1,160 with a foe at up to 1,700, and more than half without any.
 const GOES_BACK_WITHOUT_FOE: f32 = 0.4;
+/// How long it takes a hero to see that the last foe in its reach is gone, at least and at most. In recordings of twenty maps 5% of 872
+/// that stood away from the player went back in the half second in which the foe died, 33% of the others in the next, and 68% in the
+/// one after it. The wiki has nothing about it. This counts from the last hit, [`FALL_TIME`] before the death in the recordings.
+const SEES_CALM_AFTER: (Duration, Duration) = (ms(150), ms(1_650));
 /// How often in a second a hero on its way to a player that stands ends it when a foe comes in reach. In the same recordings 58% of
 /// 912 still walked a second later, and 17% of 578 that had just used something.
 const STOPS_FOR_FOE: f32 = 0.87;
 /// How often in a second a hero on its way to the player looks whether it has a skill to use that needs no foe, up to each distance. In
 /// recordings heroes used 3 to 6 of them in 100 s between fights at any distance up to 1,400, and without this 1 to 2 from 450 on.
-/// Further away they used Spirit Light, Mend Body and Soul and Spirit Siphon a third as often as closer.
-const HELPS_ON_ITS_WAY: [(f32, f32); 3] = [(600.0, 4.0), (GUARDED, 1.7), (f32::MAX, 0.5)];
+/// More than 1,300 behind recorded ones used Blood of the Master, Life, Masochism and Spirit Siphon only 0.2 to 0.4 times in a minute, a
+/// quarter as often as closer.
+const HELPS_ON_ITS_WAY: [(f32, f32); 3] = [(600.0, 4.0), (GUARDED, 1.7), (f32::MAX, 0.01)];
+/// The same while somebody around it has less health than this, at any distance. Of 250 that fell below it more than 16 s after a fight,
+/// nearly all from Blood of the Master, half had more again after 1.0 s and nine of ten after 2.5 s, also 1,300 to 2,500 from the player.
+const BADLY_HURT: f32 = 0.8;
+const HELPS_THE_HURT: f32 = 0.6;
 /// The same for skills that need no time before they work, such as shouts. With somebody hurt who walks, "Fall Back!" came after 2 to 3 s
 /// at any distance, and Soul Twisting was used once in a minute at any distance.
 const SHOUTS_ON_ITS_WAY: f32 = 0.5;
-/// How often it then also looks whether there is something to renew, up to each distance from the player. The further away recorded
-/// heroes were, the less they used Life, Masochism and Protective Was Kaolai: Life 5.3 times in a minute within 300, 2.4 within 900,
-/// 1.4 within 1,300 and 0.3 further away. With one number for all it was 3 to 3.5 from 600 on.
-const RENEWS_ON_ITS_WAY: [(f32, f32); 3] = [(600.0, 0.04), (GUARDED, 0.028), (f32::MAX, 0.02)];
+/// How often in a second it begins with its spirits when the player fights somebody. A tenth of 1,450 recorded Shelters, Unions and
+/// Displacements were made with every foe more than 1,500 from the hero, half of these within 1.0 s after the player had done something to
+/// one. Without this it was 3.4 s.
+const BEGINS_ON_ITS_WAY: f32 = 0.3;
 /// How often in a second a hero notices that somebody has a hex. In recordings Shatter Hex and Remove Hex were begun within 2.5 s
 /// for 29% of 348 hexes, within 4 s for 47% and later for 16%, with the skill ready. Without this it was 53, 59 and 6%.
 const NOTICES_HEX: f32 = 0.3;
@@ -153,6 +181,10 @@ const IN_PLACE: f32 = 25.0;
 /// Foes and heroes go on for up to so long after somebody is in range. With it they stand as far from their targets as in recordings
 /// of eight maps, where 6% of the foes and 10% of the heroes that had walked up were at the edge of their range.
 const WALKS_ON: Duration = ms(900);
+/// Some heroes go on for much longer: this part of them, and for how long at least and at most. Of 2,514 recorded ways of heroes from out of
+/// range to a foe 10% ended 380 or more inside of the range, 5% 480, and 2% 670. Without this it was 5, 1 and 0%.
+const HEROES_WALK_FAR: f32 = 0.12;
+const WALKS_FAR: (Duration, Duration) = (ms(900), ms(2_400));
 /// The same for the player, who attacks from about 40 further in than it has to, and uses skills from about 100. From the 150 attacks and
 /// 80 skills in recordings of six maps that began on the way. The wiki has nothing about it.
 const PLAYER_WALKS_ON: (Duration, Duration) = (ms(270), ms(640));
@@ -168,10 +200,10 @@ const BETWEEN_MINIONS: f32 = 42.0;
 const MINION_FOLLOWS: f32 = 200.0;
 /// When a foe dies, all minions that attacked it move on at the same moment, so long after its death at least and at most. In 504
 /// recorded cases on sixteen maps the first of them had begun to walk to the next foe after 1.0 s in the middle, 0.2 s in 5% and 1.7 s
-/// in 95%, and the others within 0.1 s of it. That includes 0.14 s for the first steps.
-const MINIONS_LOOK_AROUND: (Duration, Duration) = (ms(100), ms(1_500));
+/// in 95%, and the others within 0.1 s of it. That includes 0.14 s for the first steps, but not [`FALL_TIME`].
+const MINIONS_LOOK_AROUND: (Duration, Duration) = (ms(270), ms(1_670));
 /// The same when there is no other foe near them. Then they went back to their master after 0.4 s in the middle of 531 cases.
-const MINIONS_GO_BACK: (Duration, Duration) = (ms(50), ms(500));
+const MINIONS_GO_BACK: (Duration, Duration) = (ms(220), ms(670));
 /// How long each of them then takes at most to its next attack if the next foe is within reach. The attacks of a group began within
 /// 0.9 s of each other in the middle, whenever in the attack the foe died.
 const MINION_TURNS_WITHIN: Duration = ms(900);
@@ -311,6 +343,7 @@ impl World {
         self.units[0].aim = Some(id);
         if attacks {
             self.followed = Some(id);
+            self.attacked = Some(id);
         }
     }
 
@@ -698,7 +731,8 @@ impl World {
             let aim = self.target_of_hero(index, flag);
             // It only thinks of attacking right after a skill, and not in the middle of an attack
             let hero = &self.units[index];
-            let can_attack = aim.is_some() && hero.used_skill_last && !hero.holds_item();
+            let is_after_skill = hero.used_skill_last || hero.lost_foe;
+            let can_attack = aim.is_some() && is_after_skill && !hero.holds_item();
             let overlooks = match self.has_healing_ready(index) {
                 true => {
                     let lowest = self.lowest_health_around(index);
@@ -745,27 +779,48 @@ impl World {
                 return skill;
             }
         }
+        // It does not wait with its spirits until it is there, once the player has chosen a foe
+        let of_player = [self.called, self.followed, self.units[0].aim];
+        let aim = self.target_of_hero(index, flag);
+        if aim.is_some_and(|foe| of_player.contains(&Some(self.units[foe].id())))
+            && self.comes_true(BEGINS_ON_ITS_WAY * THINK.as_secs_f32())
+            && let Some(skill) = self.wish_of_hero(index, aim, Only::Rituals, flag)
+        {
+            return skill;
+        }
+        let back = Doing::Walk(self.place_of_hero(index));
+        if self.expects_foe(index) {
+            return back;
+        }
+        if let Some(skill) = self.wish_of_hero(index, None, Only::Renewing, flag) {
+            return skill;
+        }
         let hero = &self.units[index];
         let far = self.units[0].distance_to(hero);
-        let up_to = |steps: &[(f32, f32)]| {
-            let mut steps = steps.iter();
-            steps.find(|it| far <= it.0).map_or(0.0, |it| it.1)
-        };
         // After Life all of 52 recorded ones used Spirit Siphon before they went on
         let is_just_free = hero.used_skill_last && self.now - hero.free_at < THINK;
-        let often = up_to(&HELPS_ON_ITS_WAY) * THINK.as_secs_f32();
-        let helps = !self.has_foe_in_reach(index) && (is_just_free || self.comes_true(often));
-        let only = match self.comes_true(up_to(&RENEWS_ON_ITS_WAY)) {
-            true => Only::All,
-            false => Only::WithoutRenewing,
-        };
-        let skill = helps.then(|| self.wish_of_hero(index, None, only, flag));
-        let back = Doing::Walk(self.place_of_hero(index));
-        skill.flatten().unwrap_or(back)
+        let mut steps = HELPS_ON_ITS_WAY.iter();
+        let often = steps.find(|it| far <= it.0).map_or(0.0, |it| it.1);
+        let is_needed =
+            self.lowest_health_around(index) < BADLY_HURT && self.has_healing_ready(index);
+        let often = if is_needed { HELPS_THE_HURT } else { often };
+        if !is_just_free && !self.comes_true(often * THINK.as_secs_f32()) {
+            return back;
+        }
+        // A shout does not make it stop
+        self.shouts(index, None, flag);
+        let skill = self.wish_of_hero(index, None, Only::WithoutRenewing, flag);
+        skill.unwrap_or(back)
     }
 
     /// A hero sees some things only after a while, also when it is busy.
     fn look_around(&mut self, index: usize) {
+        self.chooses_own_foe(index);
+        if self.has_foe_in_reach(index) {
+            let (least, most) = SEES_CALM_AFTER;
+            let after = least + (most - least).mul_f32(self.dice.roll());
+            self.units[index].last_foe = Some((self.now, self.now + after));
+        }
         let second = THINK.as_secs_f32();
         if self.comes_true(NOTICES_HEX * second) {
             self.units[index].noticed.hex = self.is_somebody_hexed(index);
@@ -793,17 +848,25 @@ impl World {
     ) -> Option<Doing> {
         let player = &self.units[0];
         let (place, strays) = match flag {
-            Some(flag) => (Some(flag), 0.0),
-            None if player.is_up() => (Some(player.agent.position), STAYS_NEAR),
-            None => (None, 0.0),
+            Some(flag) => (Some(flag), [0.0; 2]),
+            None if player.is_up() => {
+                let place = player.agent.position;
+                (Some(place), [STAYS_NEAR_FOR_ALLIES, STAYS_NEAR])
+            }
+            None => (None, [0.0; 2]),
         };
-        let own = self.units[index].id();
+        let own = &self.units[index];
+        let (id, side, at) = (own.id(), own.side, own.agent.position);
         self.wished_skill(index, aim, only, |unit, range| {
-            if unit.id() == own {
+            // It does not have to go anywhere for itself, or to somebody this near. Recorded heroes far behind the player healed each other
+            // as soon as others
+            let is_hurt = unit.side == side && unit.is_party() && unit.health_part() < BADLY_HURT;
+            if unit.id() == id || is_hurt && at.distance_to(unit.agent.position) <= range {
                 return true;
             }
             // Somebody who has to touch its target goes there
             let goes = flag.is_none() && range < range::NEARBY;
+            let strays = strays[usize::from(unit.side != side)];
             goes || place
                 .is_none_or(|place| place.distance_to(unit.agent.position) <= range + strays)
         })
@@ -835,7 +898,7 @@ impl World {
         if !player.is_up() || hero.reach <= range::NEARBY {
             return false;
         }
-        let is_foe_there = self.has_foe_in_reach(index);
+        let is_foe_there = self.expects_foe(index);
         let player_stands = player.agent.velocity == (0.0, 0.0);
         let away = hero.distance_to(player);
         let chance = if away <= NEAR_ENOUGH {
@@ -863,6 +926,12 @@ impl World {
         }
         hero.comes_back = still_walks || begins || std::mem::take(&mut hero.wants_back);
         hero.comes_back
+    }
+
+    /// Whether a hero has a foe in its reach, or has not seen yet that the last one is gone.
+    pub(super) fn expects_foe(&self, index: usize) -> bool {
+        let last = self.units[index].last_foe;
+        last.is_some_and(|(_, gone)| self.now < gone)
     }
 
     /// Whether a living foe is as close as spells reach.
@@ -912,10 +981,7 @@ impl World {
                 && flag.is_none()
                 && player.is_up()
                 && target.distance_to(player) > hero.reach + STAYS_NEAR;
-            if is_astray {
-                return Doing::Walk(self.place_of_hero(index));
-            }
-            if can_reach(target, hero.reach) && !hero.holds_item() {
+            if !is_astray && can_reach(target, hero.reach) && !hero.holds_item() {
                 return Doing::Attack(target.id());
             }
         }
@@ -924,7 +990,9 @@ impl World {
             Some(flag) => Doing::Walk(flag),
             None if player.is_up() => {
                 let place = self.place_of_hero(index);
-                if hero.agent.position.distance_to(place) > IN_PLACE {
+                // With a foe in reach only [`Self::goes_back`] sends it to the player, also with ashes in its hands
+                let stays = hero.fighter.is_some() && self.expects_foe(index);
+                if !stays && hero.agent.position.distance_to(place) > IN_PLACE {
                     Doing::Walk(place)
                 } else {
                     Doing::Nothing
@@ -993,16 +1061,19 @@ impl World {
         }
         let away = self.units[index].distance_to(&self.units[target]);
         if away > range && self.units[index].walks_on.is_none() {
+            let is_long = self.units[index].is_hero() && self.comes_true(HEROES_WALK_FAR);
             let unit = &self.units[index];
             let most = match unit.minion {
                 _ if index == 0 && matches!(unit.doing, Doing::Attack(_)) => PLAYER_WALKS_ON.0,
                 _ if index == 0 => PLAYER_WALKS_ON.1,
                 Some(_) => LEG,
                 None if unit.is_foe() && unit.fought_at.is_some() => WALKS_ON_AFTER_SOMEBODY,
+                None if is_long => WALKS_FAR.1,
                 None => WALKS_ON,
             };
-            let time = most.mul_f32(self.dice.roll()).as_secs_f32();
-            self.units[index].walks_on = Some(time * self.units[index].speed_now());
+            let least = if is_long { WALKS_FAR.0 } else { Duration::ZERO };
+            let time = least + (most - least).mul_f32(self.dice.roll());
+            self.units[index].walks_on = Some(time.as_secs_f32() * self.units[index].speed_now());
         }
         match self.units[index].walks_on {
             Some(more) => (range - more).max(range.min(HAND_TO_HAND)),
@@ -1046,15 +1117,104 @@ impl World {
                 && can_reach(unit, hero.reach.max(range::exact::SPELL))
         };
         // After 1,483 recorded skills of the player on itself or an ally heroes still attacked its last foe in 97% of the cases
-        let target = [self.called, self.followed, player.aim]
+        let of_player = [self.called, self.followed, player.aim];
+        let known = of_player.into_iter().flatten().chain(hero.own_foe);
+        let target = known
+            .filter_map(|id| self.find(id))
+            .find(|&foe| is_near(&self.units[foe]));
+        // One with rules chooses for itself, see [`Self::chooses_own_foe`]
+        target.or_else(|| {
+            let is_one = |unit: &Unit| unit.is_fought() && is_near(unit);
+            let nearest = self.nearest_to(index, is_one);
+            nearest.and_then(|(_, id, _)| self.find(id))
+        })
+    }
+
+    /// While the player has no living foe, heroes choose one of those that fight, and keep it until the player has a new one.
+    fn chooses_own_foe(&mut self, index: usize) {
+        let player = &self.units[0];
+        let is_up = |id: AgentId| self.find(id).is_some_and(|it| self.units[it].is_up());
+        let mut of_player = [self.called, self.followed, player.aim]
             .into_iter()
-            .flatten()
-            .find(|&id| self.find(id).is_some_and(|foe| is_near(&self.units[foe])))
-            .or_else(|| {
-                self.nearest_to(index, |unit| unit.is_fought() && is_near(unit))
-                    .map(|(_, id, _)| id)
-            });
-        target.and_then(|id| self.find(id))
+            .flatten();
+        if of_player.any(is_up) {
+            self.units[index].own_foe = None;
+            return;
+        }
+        let hero = &self.units[index];
+        let can_be = |foe: &Unit| {
+            foe.is_foe()
+                && foe.is_up()
+                && foe.is_fought()
+                && foe.distance_to(player) <= HERO_RANGE
+                && foe.distance_to(hero) <= GUARDED
+        };
+        let has_one = hero.own_foe.and_then(|id| self.find(id));
+        if has_one.is_some_and(|it| can_be(&self.units[it])) {
+            return;
+        }
+        let of_others = self
+            .units
+            .iter()
+            .filter(|it| it.is_hero() && it.id() != hero.id());
+        let of_others: Vec<_> = of_others.filter_map(|it| it.own_foe).collect();
+        let foes = self.units.iter().filter(|it| can_be(it));
+        let nearest = foes
+            .clone()
+            .map(|it| it.distance_to(player))
+            .fold(f32::MAX, f32::min);
+        let worth = |foe: &Unit| {
+            let of_nearest = if foe.distance_to(player) <= nearest {
+                OWN_FOE_IS_NEAREST
+            } else {
+                1.0
+            };
+            let of_other = if of_others.contains(&foe.id()) {
+                OWN_FOE_OF_ANOTHER
+            } else {
+                1.0
+            };
+            let target = foe.aim.and_then(|id| self.find(id));
+            let fights_hero = target.is_some_and(|it| self.units[it].is_hero());
+            let of_fighting = if fights_hero {
+                OWN_FOE_FIGHTS_HERO
+            } else {
+                1.0
+            };
+            of_nearest * of_other * of_fighting * OWN_FOE_IS_HURT.powf(1.0 - foe.health_part())
+        };
+        let foes: Vec<_> = foes.map(|foe| (foe.id(), worth(foe))).collect();
+        let mut left = self.dice.roll() * foes.iter().map(|it| it.1).sum::<f32>();
+        let chosen = foes.iter().find(|(_, worth)| {
+            left -= worth;
+            left < 0.0
+        });
+        self.units[index].own_foe = chosen.or(foes.last()).map(|it| it.0);
+    }
+
+    /// An attack whose target dies before it is let go is over, and the next one can begin at once. In 362 recorded cases the player did so in
+    /// 91% while the last hit had come in the first quarter of its attack, 0.3 s before the half, and in 4% of the others. A hero needs a moment
+    /// until it does anything else.
+    fn looks_up(&mut self, index: usize, foe: AgentId) -> bool {
+        let foe = self.find(foe).map(|it| &self.units[it]);
+        let is_up = foe.is_some_and(Unit::is_up);
+        let fell_at = foe.and_then(|foe| foe.fell_at).unwrap_or(self.now);
+        let (least, most) = HEROES_LOOK_UP;
+        let unit = &mut self.units[index];
+        if is_up || !unit.is_party() || unit.fighter.is_none() {
+            return false;
+        }
+        unit.doing = Doing::Nothing;
+        let dies_at = fell_at + FALL_TIME;
+        if unit.swing.take_if(|it| it.lands > dies_at).is_some() {
+            unit.next_hit = dies_at;
+        }
+        if unit.is_hero() {
+            let until = fell_at + least + (most - least).mul_f32(self.dice.roll());
+            unit.free_at = nearest_thought(until.max(self.now));
+            unit.lost_foe = true;
+        }
+        true
     }
 
     /// The foe of the player, for a hero that is about to begin another attack on somebody else. In the first 0.2 s after the player had
@@ -1122,10 +1282,6 @@ impl World {
             return;
         }
         if let Some(cast) = unit.cast {
-            if self.has_lost_target(index, cast) {
-                self.fail(index, cast);
-                return;
-            }
             let at = self.find(cast.target).filter(|&it| self.units[it].is_up());
             let at = at.map_or(cast.at, |it| self.units[it].agent.position);
             let cast = Cast { at, ..cast };
@@ -1146,6 +1302,9 @@ impl World {
                 }
             }
             Doing::Attack(id) => {
+                if self.looks_up(index, id) {
+                    return;
+                }
                 let id = self.turns_with_player(index).unwrap_or(id);
                 let Some(target) = self.find(id).filter(|&target| self.units[target].is_up())
                 else {
@@ -1255,8 +1414,8 @@ impl World {
         };
         let is_for_foe = last.aim == Aim::Foe || last.kind == SkillKind::Signet;
         let is_ritual = last.kind == SkillKind::Ritual;
-        let aim = unit.aim.and_then(|id| self.find(id));
-        let Some(target) = aim.filter(|&it| !is_ritual && self.units[it].can_be_hurt()) else {
+        let next = self.next_foe.and_then(|id| self.find(id));
+        let Some(target) = next.filter(|&it| !is_ritual && self.units[it].can_be_hurt()) else {
             return false;
         };
         let reach = self.reach_to(index, target, unit.reach);
@@ -1269,6 +1428,7 @@ impl World {
         }
         self.swing(index, target);
         self.followed = Some(self.units[target].id());
+        self.attacked = self.followed;
         let place = (self.dice.roll() * STOPS_ATTACK_AFTER.len() as f32) as usize;
         let delay = match is_for_foe {
             true => STOPS_ATTACK_AFTER[place.min(STOPS_ATTACK_AFTER.len() - 1)],
@@ -1280,7 +1440,22 @@ impl World {
         true
     }
 
-    /// Whether the one that a skill is for has died, which stops the skill. In recordings 616 of 8,704 skills on foes ended like
+    /// The foe that the player goes on attacking after a skill: the one that it attacked before, also if the skill was for somebody else. In
+    /// recordings 209 of 210 attacks after a skill on somebody else went there while that one lived, and began right after the skill. If it
+    /// had died during the skill, no attack began before the next command. Without one before it is the target of the skill.
+    fn foe_after_skill(&self, cast: Cast, is_for_foe: bool) -> Option<AgentId> {
+        let last = self.attacked.and_then(|id| self.find(id));
+        let last = last.map(|it| &self.units[it]);
+        match last.filter(|it| it.is_foe()) {
+            Some(last) if last.is_up() => Some(last.id()),
+            Some(last) if last.fell_at.is_some_and(|at| at >= cast.begun_at) => None,
+            _ if is_for_foe => Some(cast.target),
+            _ => self.units[0].aim,
+        }
+    }
+
+    /// Whether the one that a skill is for has died. The skill then fails, but only at its usual end: 824 recorded ones of the player, heroes
+    /// and foes stopped within 0.03 s of it, up to 1.3 s after the last hit. In recordings 616 of 8,704 skills on foes ended like
     /// that, and none of them had to recharge. No recorded skill on an ally was finished after its death either.
     /// https://wiki.guildwars.com/wiki/Fail
     fn has_lost_target(&self, index: usize, cast: Cast) -> bool {
@@ -1309,13 +1484,25 @@ impl World {
         }
         let is_foe = unit.is_foe();
         let by = unit.id();
-        let Some(slot) = unit.skills.get_mut(cast.slot) else {
+        if unit.is_hero() && unit.fighter.is_some() {
+            let wait = HEROES_REST_AFTER_FAILING.mul_f32(self.dice.roll());
+            unit.free_at = nearest_thought(now + wait);
+        }
+        if index == 0 && unit.fighter.is_some() && unit.doing == Doing::Nothing {
+            // It goes on with the foe that it attacked before, if the skill was for another one
+            let last = self.attacked.and_then(|id| self.find(id));
+            if let Some(last) = last.filter(|&it| self.units[it].is_foe() && self.units[it].is_up())
+            {
+                self.units[0].doing = Doing::Attack(self.units[last].id());
+            }
+        }
+        let Some(slot) = self.units[index].skills.get_mut(cast.slot) else {
             return;
         };
         let skill = slot.skill.data.id;
         if is_foe {
             slot.ready_at = slot.ready_at.max(now + FOES_TRY_AGAIN);
-            unit.free_at = now + PAUSE.mul_f32(self.dice.roll());
+            self.units[index].free_at = now + PAUSE.mul_f32(self.dice.roll());
         }
         self.happened(Happened::SkillFailed {
             by,
@@ -1377,6 +1564,7 @@ impl World {
             }
         }
         unit.used_skill_last = true;
+        unit.lost_foe = false;
         let used = &unit.skills[slot].skill;
         if used.aim == Aim::Foe {
             // https://wiki.guildwars.com/wiki/Health_regeneration: all but shouts end what comes back by itself, and spells and signets do that
@@ -1472,7 +1660,7 @@ impl World {
     }
 
     fn finish_cast(&mut self, index: usize, cast: Cast) {
-        if self.makes_it_fail(index, cast) {
+        if self.has_lost_target(index, cast) || self.makes_it_fail(index, cast) {
             self.fail(index, cast);
             return;
         }
@@ -1517,6 +1705,10 @@ impl World {
         }
         let (skill, effect) = (used.data.id, used.effect);
         let has_rules = self.units[index].fighter.is_some();
+        if index == 0 && has_rules {
+            self.next_foe = self.foe_after_skill(cast, used.aim == Aim::Foe);
+        }
+        let next_foe = self.next_foe;
         let breaks_chain = has_rules
             && self
                 .find(cast.target)
@@ -1527,6 +1719,9 @@ impl World {
             unit.doing = match effect {
                 // Foes and heroes decide anew, and perhaps use the next skill without an attack before it
                 _ if waits && unit.fighter.is_some() => Doing::Nothing,
+                _ if used.aim == Aim::Foe && index == 0 && has_rules => {
+                    next_foe.map_or(Doing::Nothing, Doing::Attack)
+                }
                 Effect::Damage(_) => Doing::Attack(cast.target),
                 _ if used.aim == Aim::Foe => Doing::Attack(cast.target),
                 _ => Doing::Nothing,

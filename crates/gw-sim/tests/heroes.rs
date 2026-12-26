@@ -2,6 +2,7 @@
 
 #![allow(clippy::unwrap_used)]
 
+use std::collections::HashMap;
 use std::time::Duration;
 
 use gw_core::*;
@@ -118,11 +119,15 @@ fn walk(sim: &Sim, seconds: u64) {
 /// health, Mend Body and Soul was used 2.8 times in 10 minutes of fights and much more often between them.
 #[test]
 fn heroes_heal_with_each_skill_below_its_own_part_of_the_health() {
-    let is_used = |id, part, foe| {
-        let sim = party([foe], member([]), [member([heals(id)])], 1);
-        sim.world(|world| world.set_health(world.player().unwrap().id, part));
-        wait(&sim, 10_000);
-        !uses(&sim, id).is_empty()
+    // Of ten fights
+    let used_in = |id, part, foe: Foe| {
+        let is_used = |&seed: &u64| {
+            let sim = party([foe.clone()], member([]), [member([heals(id)])], seed);
+            sim.world(|world| world.set_health(world.player().unwrap().id, part));
+            wait(&sim, 40_000);
+            !uses(&sim, id).is_empty()
+        };
+        (0..10).filter(is_used).count()
     };
     let fights = || foe(900.0, 0.0);
     for (id, below, foe) in [
@@ -131,8 +136,8 @@ fn heroes_heal_with_each_skill_below_its_own_part_of_the_health() {
         (SPIRIT_LIGHT, 0.855, fights()),
         (SPIRIT_TRANSFER, 0.805, fights()),
     ] {
-        assert!(is_used(id, below - 0.02, foe.clone()), "{id}");
-        assert!(!is_used(id, below + 0.02, foe), "{id}");
+        assert!(used_in(id, below - 0.02, foe.clone()) >= 8, "{id}");
+        assert_eq!(used_in(id, below + 0.02, foe), 0, "{id}");
     }
 }
 
@@ -308,7 +313,8 @@ fn a_skill_can_be_used_again_before_it_ends() {
         let stays = Deed::new(Does::Leaves(Stay::new(ms(12_000))), To::Own);
         let stays = skill(5, SkillKind::Enchantment, Aim::Own, [stays]);
         let stays = stays.renewed_before_end(ms(early));
-        let sim = party([asleep(4_500.0)], member([]), [member([stays])], 1);
+        // A foe in reach, but no fight
+        let sim = party([asleep(1_100.0)], member([]), [member([stays])], 1);
         wait(&sim, 60_000);
         uses(&sim, 5).len()
     };
@@ -334,20 +340,25 @@ fn a_hex_removal_that_does_damage_is_for_the_one_with_the_most_foes_beside_it() 
     let foes = [foe(600.0, 100.0), foe(600.0, -100.0), foe(-150.0, 0.0)];
     // The second one fights hand to hand, so that it does not step back from the foes
     let heroes = [member([shatters.range(2_000.0)]), member([]).reach(100.0)];
-    let sim = party(foes, member([hex]), heroes, 1);
-    let send = |command| sim.send(&command).unwrap();
-    for (hero, x) in [(1, 0.0), (2, 600.0)] {
-        send(Command::FlagHero {
-            hero: HeroIndex::new(hero).unwrap(),
-            at: Some(Position::new(x, 0.0)),
-        });
-    }
-    wait(&sim, 5_000);
-    use_skill(&sim, 1);
-    wait(&sim, 15_000);
-    let beside = all_of(&sim, Who::Party)[2].id;
-    let shattered: Vec<_> = uses(&sim, 5).into_iter().map(|it| it.1).collect();
-    assert_eq!(shattered, [beside]);
+    // It can take them long to notice the hex, so that one or the other does not come to it
+    let shattered = (0..12).flat_map(|seed| {
+        let sim = party(foes.clone(), member([hex.clone()]), heroes.clone(), seed);
+        let send = |command| sim.send(&command).unwrap();
+        for (hero, x) in [(1, 0.0), (2, 600.0)] {
+            send(Command::FlagHero {
+                hero: HeroIndex::new(hero).unwrap(),
+                at: Some(Position::new(x, 0.0)),
+            });
+        }
+        wait(&sim, 5_000);
+        use_skill(&sim, 1);
+        wait(&sim, 15_000);
+        let beside = all_of(&sim, Who::Party)[2].id;
+        uses(&sim, 5).into_iter().map(move |it| it.1 == beside)
+    });
+    let shattered: Vec<bool> = shattered.collect();
+    assert!(shattered.len() >= 9, "{}", shattered.len());
+    assert!(shattered.iter().all(|&it| it), "{shattered:?}");
 }
 
 /// 248 recorded uses of Empathy were all on foes of professions that fight with weapons, and the player's target was often another.
@@ -520,19 +531,21 @@ fn heroes_keep_to_the_last_foe_of_the_player() {
     let summons = skill(1, SkillKind::Other, Aim::Own, []).activation(ms(10_000));
     let foes = [foe(700.0, 0.0), foe(900.0, 0.0)];
     let hero = member([hurts(5).recharge(ms(0))]);
-    let sim = party(foes, member([summons]), [hero], 1);
-    let further = sim.world(|world| world.foes()[1].id);
-    sim.send(&Command::Attack(further)).unwrap();
-    wait(&sim, 5_000);
-    use_skill(&sim, 1);
-    wait(&sim, 1_000);
-    let before = uses(&sim, 5).len();
-    wait(&sim, 8_000);
-    let since: Vec<_> = uses(&sim, 5).split_off(before);
-    assert!(
-        since.len() > 2 && since.iter().all(|it| it.1 == further),
-        "{since:?}"
-    );
+    let since = (0..6).flat_map(|seed| {
+        let heroes = [hero.clone()];
+        let sim = party(foes.clone(), member([summons.clone()]), heroes, seed);
+        let further = sim.world(|world| world.foes()[1].id);
+        sim.send(&Command::Attack(further)).unwrap();
+        wait(&sim, 5_000);
+        use_skill(&sim, 1);
+        wait(&sim, 1_000);
+        let before = uses(&sim, 5).len();
+        wait(&sim, 8_000);
+        let since = uses(&sim, 5).split_off(before);
+        since.into_iter().map(move |it| it.1 == further)
+    });
+    let since: Vec<bool> = since.collect();
+    assert!(since.len() > 8 && since.iter().all(|&it| it), "{since:?}");
 }
 
 /// The way of recorded heroes behind a walking player: half of them were within 60 of another one, and most went left behind it. When
@@ -665,6 +678,129 @@ fn between_two_skills_on_foes_the_player_begins_an_attack() {
     }
 }
 
+/// Of 210 recorded attacks right after a skill on another foe than the last attacked one, 209 went to the old one while it lived. If it had
+/// died during the skill, the player began no attack by itself: the next came 1.0 s later than otherwise, after the next command.
+#[test]
+fn after_a_skill_on_somebody_else_the_player_goes_on_with_its_foe() {
+    let next = |dies: Option<usize>, walks: bool| {
+        let foes = [foe(700.0, 300.0), foe(700.0, -300.0)];
+        let slow = hurts(1).activation(ms(2_000));
+        let sim = party(foes, member([slow]), [], 1);
+        let ids: Vec<_> = all_of(&sim, Who::Foe).iter().map(|it| it.id).collect();
+        sim.send(&Command::Attack(ids[0])).unwrap();
+        wait(&sim, 3_000);
+        if walks {
+            sim.send(&Command::Move(Position::new(100.0, 0.0))).unwrap();
+            wait(&sim, 1_000);
+        }
+        let slot = SkillSlot::new(1).unwrap();
+        let target = Some(ids[1]);
+        sim.send(&Command::UseSkill { slot, target }).unwrap();
+        wait(&sim, 1_000);
+        if let Some(which) = dies {
+            sim.world(|world| world.kill(ids[which]));
+        }
+        wait(&sim, 4_000);
+        let log = sim.log();
+        let is_over = |it: &Happened| {
+            matches!(
+                it,
+                Happened::SkillUsed { .. } | Happened::SkillFailed { .. }
+            )
+        };
+        let used = log.iter().position(|it| is_over(&it.what));
+        let player = sim.world(|world| world.player().unwrap().id);
+        let next = log[used.unwrap()..].iter().find_map(|it| match it.what {
+            Happened::Attacks { by, target } if by == player => target,
+            _ => None,
+        });
+        next.map(|id| id == ids[0])
+    };
+    assert_eq!(next(None, false), Some(true));
+    assert_eq!(next(Some(0), false), None);
+    assert_eq!(next(Some(1), false), Some(true));
+    // Whoever is told to walk gives up its attack
+    assert_eq!(next(None, true), Some(false));
+}
+
+/// While the last hit on its foe came in the first quarter of its attack, the recorded player began the next one at once in 135 of 149 cases.
+/// Otherwise it waited for the usual time, in 205 of 213.
+#[test]
+fn an_attack_that_was_not_let_go_before_its_target_died_costs_no_time() {
+    let gap = |after: u64| {
+        let sim = party([foe(500.0, 0.0), foe(600.0, 200.0)], member([]), [], 1);
+        let player = sim.world(|world| world.player().unwrap().id);
+        let ids: Vec<_> = all_of(&sim, Who::Foe).iter().map(|it| it.id).collect();
+        let attacks = || {
+            let log = sim.log().into_iter();
+            let own =
+                log.filter(|it| matches!(it.what, Happened::Attacks { by, .. } if by == player));
+            own.map(|it| it.at).collect::<Vec<_>>()
+        };
+        sim.send(&Command::Attack(ids[0])).unwrap();
+        while attacks().len() < 3 {
+            wait(&sim, 10);
+        }
+        wait(&sim, after);
+        dies(&sim, ids[0]);
+        sim.send(&Command::Attack(ids[1])).unwrap();
+        wait(&sim, 3_000);
+        let times = attacks();
+        (times[3] - times[2], times[2] - times[1])
+    };
+    let (early, _) = gap(100);
+    assert!((ms(370)..ms(450)).contains(&early), "{early:?}");
+    let (late, usual) = gap(900);
+    assert_eq!(late, usual);
+}
+
+/// With the last foe of the player dead and no new one, 54% of the attacks of recorded heroes went to the nearest other foe, and most to the
+/// one that another hero had chosen. They began 0.25 to 1.0 s after the death.
+#[test]
+fn heroes_choose_a_foe_by_themselves_when_that_of_the_player_has_died() {
+    let (mut nearest, mut same, mut times) = (0, 0, Vec::new());
+    let runs = 40;
+    for seed in 0..runs {
+        let foes = [
+            foe(500.0, 0.0),
+            foe(600.0, 200.0),
+            foe(750.0, -200.0),
+            foe(800.0, 300.0),
+        ];
+        let sim = party(foes, member([]), [member([]), member([])], seed);
+        let ids: Vec<_> = all_of(&sim, Who::Foe).iter().map(|it| it.id).collect();
+        sim.send(&Command::Attack(ids[0])).unwrap();
+        wait(&sim, 6_000);
+        let died = dies(&sim, ids[0]);
+        wait(&sim, 3_000);
+        let player = sim.world(|world| world.player().unwrap().id);
+        let mut first = HashMap::new();
+        for it in sim.log().into_iter().filter(|it| it.at > died) {
+            if let Happened::Attacks { by, target } = it.what
+                && by != player
+                && target.is_some_and(|it| ids[1..].contains(&it))
+                && all_of(&sim, Who::Party).iter().any(|it| it.id == by)
+            {
+                first.entry(by).or_insert((target, it.at - died));
+            }
+        }
+        let first: Vec<_> = first.into_values().collect();
+        assert_eq!(first.len(), 2, "{seed}");
+        nearest += first.iter().filter(|it| it.0 == Some(ids[1])).count();
+        same += usize::from(first[0].0 == first[1].0);
+        times.extend(first.iter().map(|it| it.1));
+    }
+    let part = nearest as f32 / (2 * runs) as f32;
+    assert!((0.3..0.75).contains(&part), "{part}");
+    assert!(same * 2 > runs as usize, "{same}");
+    assert!(times.iter().all(|it| *it >= ms(90)), "{times:?}");
+    times.sort();
+    assert!(
+        (ms(300)..ms(900)).contains(&times[times.len() / 2]),
+        "{times:?}"
+    );
+}
+
 /// Of 353 recorded attacks of heroes after the player had attacked somebody else 96% were on the new one, and 10 of 520 after it had used a
 /// skill on somebody else, as long as the last one was alive.
 #[test]
@@ -755,7 +891,7 @@ fn between_fights_heroes_only_think_of_energy_right_after_a_skill() {
         let drain = skill(2, SkillKind::Spell, Aim::Own, [drain]);
         let hero = member([spirit.energy(400), drain]);
         let sim = party([asleep(4_500.0)], member([]), [hero], seed);
-        wait(&sim, 20_000);
+        wait(&sim, 90_000);
         assert_eq!(uses(&sim, 1).len(), 1);
         uses(&sim, 2).len()
     });
@@ -763,4 +899,217 @@ fn between_fights_heroes_only_think_of_energy_right_after_a_skill() {
     let once = used.iter().filter(|&&it| it == 1).count();
     assert!(used.iter().all(|&it| it <= 1), "{used:?}");
     assert!((28..=52).contains(&once), "{once}");
+}
+
+/// Kills it, and waits for the sign of its death, from which the times in the recordings count.
+fn dies(sim: &Sim, id: AgentId) -> Duration {
+    sim.world(|world| world.kill(id));
+    let has_died = || sim.log().iter().any(|it| it.what == Happened::Died(id));
+    while !has_died() {
+        wait(sim, 10);
+    }
+    sim.now()
+}
+
+/// A hero that a flag led 600 away from the player, with a foe further out that both reach. The flag is gone again.
+fn beside_a_foe(hero: Character, seed: u64) -> Sim {
+    let sim = party([foe(1_500.0, 0.0)], member([]), [hero], seed);
+    let hero = HeroIndex::new(1).unwrap();
+    let at = Some(Position::new(600.0, 0.0));
+    sim.send(&Command::FlagHero { hero, at }).unwrap();
+    wait(&sim, 5_000);
+    sim.send(&Command::FlagHero { hero, at: None }).unwrap();
+    sim
+}
+
+/// Recorded heroes went back in the half second in which the last foe in their reach died in 5% of 872 cases, 33% of the others went in the
+/// next half second, and 68% in the one after it.
+#[test]
+fn heroes_go_back_a_moment_after_the_last_foe_has_died() {
+    let begins = (0..40).filter_map(|seed| {
+        let sim = beside_a_foe(member([]), seed);
+        let place = || all_of(&sim, Who::Party)[1].position.x;
+        let before = place();
+        dies(&sim, all_of(&sim, Who::Foe)[0].id);
+        let mut steps = (1..=30).map(|step| {
+            wait(&sim, 100);
+            (step, place())
+        });
+        steps.find(|(_, x)| before - x > 10.0).map(|(step, _)| step)
+    });
+    let begins: Vec<i32> = begins.collect();
+    let by = |step: i32| begins.iter().filter(|&&it| it <= step).count();
+    assert!(by(2) <= 2, "{begins:?}");
+    assert!((8..=32).contains(&by(8)), "{begins:?}");
+    assert!(by(16) >= 38, "{begins:?}");
+}
+
+/// With a foe in reach recorded heroes with ashes in their hands went back as seldom as others: 2.1 and 2.4 times in 100 s at 250 to 400
+/// from the player.
+#[test]
+fn a_hero_with_ashes_stays_where_it_is_while_a_foe_is_near() {
+    let holds = Deed::new(Does::Leaves(Stay::new(LONG)), To::Own);
+    let holds = skill(5, SkillKind::Item, Aim::Own, [holds]).recharge(LONG);
+    let stayed = (0..40).filter(|&seed| {
+        let sim = beside_a_foe(member([holds.clone()]), seed);
+        assert_eq!(uses(&sim, 5).len(), 1);
+        wait(&sim, 3_000);
+        all_of(&sim, Who::Party)[1].position.x > 500.0
+    });
+    assert!(stayed.count() >= 34);
+}
+
+/// How often one of two heroes 1,700 behind a player that walks on, all without a foe near, is healed in so many seconds.
+fn heals_far_behind(health: f32, seconds: u64, seed: u64) -> usize {
+    let healers = [member([heals(5)]), member([heals(5)])];
+    let sim = party([asleep(-4_500.0)], member([]), healers, seed);
+    let send = |command| sim.send(&command).unwrap();
+    let flag = |at| {
+        for hero in [1, 2] {
+            let hero = HeroIndex::new(hero).unwrap();
+            send(Command::FlagHero { hero, at });
+        }
+    };
+    flag(Some(Position::new(0.0, 0.0)));
+    send(Command::Move(Position::new(9_000.0, 0.0)));
+    wait(&sim, 6_000);
+    let own = all_of(&sim, Who::Party)[1].id;
+    sim.world(|world| world.set_health(own, health));
+    flag(None);
+    wait(&sim, seconds * 1_000);
+    uses(&sim, 5).len()
+}
+
+/// One of nine recorded attacks and skills of heroes on another foe than that of the player went to one that stood 50 to 450 further from it
+/// than they reach. For an ally they do not go that far.
+#[test]
+fn heroes_go_further_from_the_player_for_a_foe_than_for_an_ally() {
+    let sim = party([foe(1_250.0, 0.0)], member([]), [member([])], 1);
+    wait(&sim, 10_000);
+    let hero = all_of(&sim, Who::Party)[1].id;
+    let log = sim.log().into_iter();
+    let mut attacks =
+        log.filter(|it| matches!(it.what, Happened::Attacks { by, .. } if by == hero));
+    assert!(attacks.next().is_some());
+
+    let heals_at = |away: f32| {
+        let sim = party([], member([]), [member([heals(1)]), member([])], 1);
+        let hero = HeroIndex::new(2).unwrap();
+        let at = Some(Position::new(-away, 0.0));
+        sim.send(&Command::FlagHero { hero, at }).unwrap();
+        wait(&sim, 8_000);
+        let patient = all_of(&sim, Who::Party)[2].id;
+        sim.world(|world| world.set_health(patient, 0.82));
+        wait(&sim, 10_000);
+        !uses(&sim, 1).is_empty()
+    };
+    assert!(heals_at(1_050.0));
+    assert!(!heals_at(1_250.0));
+}
+
+/// More than 1,300 from the player recorded heroes used Life, Masochism and Blood of the Master 0.2 to 0.4 times in a minute. But half of
+/// those who fell below 80% of their health had more again after 1 s, and nine of ten after 2.5 s, at any distance.
+#[test]
+fn heroes_far_behind_the_player_only_help_the_badly_hurt() {
+    let count = |health, seconds| {
+        let healed = (0..20).filter(|&seed| heals_far_behind(health, seconds, seed) > 0);
+        healed.count()
+    };
+    assert!(count(0.85, 6) <= 5);
+    assert!(count(0.7, 3) >= 18);
+}
+
+/// Recorded heroes 200 to 1,300 from the player without a fight used Life again within 4 s 193 of 400 times, and the other times mostly not for
+/// a long time. More than 1,300 away it was 9 of 99 times.
+#[test]
+fn heroes_renew_a_spirit_at_once_every_second_time() {
+    let gaps = |away: f32| {
+        let spirit = Deed::new(Does::Summon(Spirit::new(10, ms(2_000))), To::Own);
+        let spirit = skill(5, SkillKind::Ritual, Aim::Own, [spirit]).kept_up();
+        let heroes = [member([spirit.recharge(ms(100))])];
+        let sim = party([foe(6_000.0, 0.0)], member([]), heroes, 3);
+        let hero = HeroIndex::new(1).unwrap();
+        let at = Some(Position::new(-away, 0.0));
+        sim.send(&Command::FlagHero { hero, at }).unwrap();
+        wait(&sim, 1_200_000);
+        let all = uses(&sim, 5);
+        let gaps = all.windows(2).map(|two| two[1].0 - two[0].0);
+        gaps.collect::<Vec<_>>()
+    };
+    let near = gaps(500.0);
+    let at_once = near.iter().filter(|&&gap| gap < ms(6_000)).count() as f32 / near.len() as f32;
+    let later = near.iter().filter(|&&gap| gap > ms(12_000)).count() as f32 / near.len() as f32;
+    assert!((0.35..0.75).contains(&at_once) && later > 0.1, "{near:?}");
+    let far = gaps(1_600.0);
+    assert!(far.len() * 3 < near.len(), "{} {}", far.len(), near.len());
+}
+
+/// Within 18 s after a fight they used Life as soon as it was ready 100 of 120 times, 600 to 1,300 from the player too.
+#[test]
+fn heroes_always_renew_a_spirit_right_after_a_fight() {
+    let used = |calm: u64, seed: u64| {
+        let spirit = Deed::new(Does::Summon(Spirit::new(10, ms(2_000))), To::Own);
+        let spirit = skill(5, SkillKind::Ritual, Aim::Own, [spirit]).kept_up();
+        let heroes = [member([spirit.recharge(ms(100))])];
+        let sim = party([foe(900.0, 0.0)], member([]), heroes, seed);
+        let send = |command| sim.send(&command).unwrap();
+        let hero = HeroIndex::new(1).unwrap();
+        // It stays where it is, and the player walks away
+        let at = Some(Position::new(0.0, 0.0));
+        send(Command::FlagHero { hero, at });
+        wait(&sim, 5_000);
+        sim.world(|world| world.kill(world.foes()[0].id));
+        send(Command::Move(Position::new(-900.0, 0.0)));
+        wait(&sim, 4_000 + calm);
+        let before = uses(&sim, 5).len();
+        wait(&sim, 10_000);
+        uses(&sim, 5).len() - before
+    };
+    let all = |calm| (0..10).map(|seed| used(calm, seed)).sum::<usize>();
+    let (soon, later) = (all(0), all(90_000));
+    assert!(soon > 18 && later * 3 < soon * 2, "{soon} {later}");
+}
+
+/// They used Boon of Creation at once 191 of 201 times, also 900 to 1,300 from the player.
+#[test]
+fn heroes_renew_boon_of_creation_at_once() {
+    let effect = Deed::new(
+        Does::Leaves(Stay::new(ms(5_000)).gives(Gives::FasterMove(1))),
+        To::Own,
+    );
+    let boon = skill(1230, SkillKind::Enchantment, Aim::Own, [effect]);
+    let boon = boon.kept_up().activation(ms(1_000)).recharge(ms(100));
+    let sim = party([foe(6_000.0, 0.0)], member([]), [member([boon])], 3);
+    let hero = HeroIndex::new(1).unwrap();
+    let at = Some(Position::new(-900.0, 0.0));
+    sim.send(&Command::FlagHero { hero, at }).unwrap();
+    wait(&sim, 120_000);
+    let all = uses(&sim, 1230);
+    assert!(all.len() > 14, "{}", all.len());
+}
+
+/// Half of 142 recorded Shelters, Unions and Displacements with every foe more than 1,500 from the hero came within 1.0 s after the player had
+/// done something to one.
+#[test]
+fn heroes_far_behind_the_player_begin_with_their_spirits() {
+    let began = (0..20).filter(|&seed| {
+        let spirit = Deed::new(Does::Summon(Spirit::new(10, LONG)), To::Own);
+        let spirit = skill(5, SkillKind::Ritual, Aim::Own, [spirit]).recharge(LONG);
+        let heroes = [member([spirit])];
+        let sim = party([asleep(2_600.0)], member([]), heroes, seed);
+        let send = |command| sim.send(&command).unwrap();
+        let hero = HeroIndex::new(1).unwrap();
+        let at = Some(Position::new(-600.0, 0.0));
+        send(Command::FlagHero { hero, at });
+        send(Command::Move(Position::new(1_400.0, 0.0)));
+        wait(&sim, 7_000);
+        send(Command::FlagHero { hero, at: None });
+        wait(&sim, 700);
+        assert!(uses(&sim, 5).is_empty());
+        send(Command::Attack(sim.world(|world| world.foes()[0].id)));
+        wait(&sim, 2_500);
+        !uses(&sim, 5).is_empty()
+    });
+    let began = began.count();
+    assert!(began >= 8, "{began}");
 }

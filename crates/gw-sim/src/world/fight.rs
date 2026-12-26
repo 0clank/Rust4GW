@@ -272,6 +272,7 @@ impl World {
         let time = unit.attack_time();
         unit.next_hit = now + time + late;
         unit.used_skill_last = false;
+        unit.lost_foe = false;
         unit.swing = Some(Swing {
             target: aim,
             lands: now + lands_after(time),

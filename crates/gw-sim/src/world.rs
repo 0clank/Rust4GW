@@ -20,6 +20,7 @@ mod places;
 mod prepare;
 mod ranks;
 mod read;
+mod renew;
 mod shots;
 mod summoned;
 mod talk;
@@ -377,6 +378,10 @@ pub struct World {
     called: Option<AgentId>,
     /// The foe that heroes take for the player's target.
     followed: Option<AgentId>,
+    /// The foe that the player attacks, or attacked before its skills. Whoever is told to walk or to stop attacks nobody any more.
+    attacked: Option<AgentId>,
+    /// The foe that the player goes on attacking by itself after its last skill.
+    next_foe: Option<AgentId>,
     talking_to: Option<AgentId>,
     talk: talk::Talk,
     quests: Vec<Quest>,
@@ -853,6 +858,8 @@ impl World {
             target: None,
             called: None,
             followed: None,
+            attacked: None,
+            next_foe: None,
             talking_to: None,
             talk: talk::Talk::default(),
             quests: Vec::new(),
@@ -1004,6 +1011,7 @@ impl World {
         self.cinematic = None;
         self.target = None;
         (self.called, self.followed) = (None, None);
+        (self.attacked, self.next_foe) = (None, None);
         self.talking_to = None;
         self.in_front_of = None;
         self.defeat_at = None;

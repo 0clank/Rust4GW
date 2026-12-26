@@ -284,7 +284,7 @@ fn a_dead_player_picks_up_nothing() {
         .hero(HeroId(1), Character::new())
         .start();
     sim.world(|world| world.kill_player());
-    session(&sim).sleep(ms(100)).unwrap();
+    session(&sim).sleep(ms(300)).unwrap();
     assert_eq!(pick_up(&Play::new(), &sim), Ok(Ended::Done));
     assert_eq!(count(&sim, is_pick_up), 0);
 }
