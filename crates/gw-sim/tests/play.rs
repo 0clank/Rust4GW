@@ -1115,10 +1115,14 @@ fn the_ground_is_read_with_the_exits_and_its_mark_shows_changes() {
     let ground = Ground::drawn(&["##"]);
     let map = Map::explorable(FIELD, at(100.0, 100.0))
         .ground(ground.clone())
-        .exit(at(350.0, 100.0), TOWN, at(0.0, 0.0));
+        .exit(at(350.0, 100.0), TOWN, at(0.0, 0.0))
+        .closed_exit(at(100.0, 50.0));
     let sim = Scenario::new(map).map(town()).loading(ms(1_000)).start();
     let walkable = sim.walkable().unwrap();
-    assert_eq!(walkable.exits, Some(vec![at(350.0, 100.0)]));
+    assert_eq!(
+        walkable.exits,
+        Some(vec![at(350.0, 100.0), at(100.0, 50.0)])
+    );
     assert_eq!(walkable.trapezoids.len(), 1);
     assert!(walkable.complete);
 

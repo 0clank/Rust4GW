@@ -157,7 +157,8 @@ impl World {
     pub(crate) fn read_walkable(&self) -> Result<Walkable> {
         let map = self.map_with_ground()?;
         let mut walkable = map.1.walkable();
-        walkable.exits = Some(map.0.exits.iter().map(|exit| exit.at).collect());
+        let exits = map.0.exits.iter().map(|exit| exit.at);
+        walkable.exits = Some(exits.chain(map.0.closed_exits.iter().copied()).collect());
         Ok(walkable)
     }
 
