@@ -1521,7 +1521,8 @@ fn heroes_with_little_energy_interrupt_more_often_for_energy() {
         let deeds = [Some(stop), gains].into_iter().flatten();
         let stops = skill(2, SkillKind::Spell, Aim::Foe, deeds).recharge(ms(0));
         let (mut stopped, mut begun) = (0, 0);
-        for seed in 0..10 {
+        // Ten seeds alone gave 50 to 60% for those with energy
+        for seed in 0..40 {
             let costly = hurts(3).energy(spent).recharge(LONG);
             let slow = hurts(1).activation(ms(1_000)).recharge(ms(3_000));
             let hero = member([costly, stops.clone()]);
@@ -1999,7 +2000,7 @@ fn heroes_leave_a_spirit_of_a_foe_alone_when_the_player_walks_on() {
 /// How far a hero has walked when it uses its first skill, with a range of 1,000, and how far inside of that range the foe is then. The
 /// foe was 1,000 to 1,250 from the player.
 fn first_way(speed: f32, seed: u64) -> (f32, f32) {
-    let at = Position::new(1_000.0 + 2.5 * seed as f32, 0.0);
+    let at = Position::new(1_000.0 + 2.5 * (seed % 240) as f32, 0.0);
     let foe = Foe::at(at.x, at.y)
         .health(MUCH)
         .reach(100.0)
@@ -2048,8 +2049,8 @@ fn heroes_look_only_every_half_second_whether_they_are_near_enough() {
 #[test]
 fn heroes_end_their_ways_closer_to_a_foe_that_comes_towards_them() {
     let inside = |speed| {
-        // Few of the nearest have to walk at all
-        let ways = (0..240).map(|seed| first_way(speed, seed));
+        // Few of the nearest have to walk at all, and 240 of them alone gave 40 to 85 more
+        let ways = (0..1_200).map(|seed| first_way(speed, seed));
         let ways: Vec<_> = ways.filter(|it| it.0 > 100.0).map(|it| it.1).collect();
         ways.iter().sum::<f32>() / ways.len() as f32
     };

@@ -915,31 +915,32 @@ fn foes_turn_to_somebody_nearer_on_their_way() {
             .does(SkillKind::Attack, Aim::Foe, [touch]);
     // With and without a skill that it wants to use there
     for foe in [foe(1_000.0), foe(1_000.0).skill(touch)] {
-        let hero = Character::new().health(100_000).fighter(Fighter::new(20));
-        let map = Map::explorable(MapId(1), Position::new(0.0, 0.0));
-        let map = (0..8).fold(map, |map, _| map.foe(foe.clone()));
-        let sim = Scenario::new(map)
-            .player(hero.clone())
-            .hero(HeroId(1), hero)
-            .start();
-        let hero = sim.world(|world| {
-            let hero = world.heroes()[0].id;
-            world.put(hero, Position::new(-3_000.0, 0.0));
-            hero
-        });
-        // They have seen only the player
-        wait(&sim, 1_000);
-        let at = foes(&sim)[0].position;
-        assert!(at.x < 1_000.0, "{at:?}");
-        assert!(attacks(&sim).iter().all(|it| it.1 == hero));
-        sim.world(|world| world.put(hero, Position::new(at.x, 150.0)));
-        wait(&sim, 1_500);
-        let first = attacks(&sim)
-            .into_iter()
-            .filter(|it| it.1 != hero)
-            .collect::<Vec<_>>();
-        let on_hero = first.iter().filter(|it| it.2 == hero).count();
-        assert!(on_hero >= 2, "{on_hero} of {}", first.len());
+        let (mut on_hero, mut all) = (0, 0);
+        for seed in 0..20 {
+            let hero = Character::new().health(100_000).fighter(Fighter::new(20));
+            let map = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+            let map = (0..8).fold(map, |map, _| map.foe(foe.clone()));
+            let scenario = Scenario::new(map).player(hero.clone());
+            let sim = scenario.hero(HeroId(1), hero).seed(seed).start();
+            let hero = sim.world(|world| {
+                let hero = world.heroes()[0].id;
+                world.put(hero, Position::new(-3_000.0, 0.0));
+                hero
+            });
+            // They have seen only the player
+            wait(&sim, 1_000);
+            let at = foes(&sim)[0].position;
+            assert!(at.x < 1_000.0, "{at:?}");
+            assert!(attacks(&sim).iter().all(|it| it.1 == hero));
+            sim.world(|world| world.put(hero, Position::new(at.x, 150.0)));
+            wait(&sim, 1_500);
+            let attacks = attacks(&sim).into_iter();
+            let first: Vec<_> = attacks.filter(|it| it.1 != hero).collect();
+            on_hero += first.iter().filter(|it| it.2 == hero).count();
+            all += first.len();
+        }
+        // One foe in four, the others are still on their way. One seed alone gave none to four
+        assert!(on_hero >= 40, "{on_hero} of {all}");
     }
 }
 
