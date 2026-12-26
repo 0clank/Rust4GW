@@ -2305,6 +2305,7 @@ mod tests {
                 dealt: 10.0,
                 by_armor: true,
                 critical: false,
+                skill: SkillId(0),
             },
         };
         let log = [
