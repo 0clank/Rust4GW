@@ -118,6 +118,8 @@ pub struct KnownKind {
     pub boss: bool,
     /// Such as `Undead`. Weapon mods for slaying and some skills go by it.
     pub creature: Option<String>,
+    /// Whom it belongs to, such as `Outcasts`.
+    pub armies: Vec<String>,
     /// `false` if it cannot bleed, be poisoned or be diseased, and leaves no corpse that can be used. Left out otherwise.
     pub fleshy: Option<bool>,
     /// Kinds of damage that hurt it more, and less, than others.

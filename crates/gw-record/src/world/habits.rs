@@ -13,21 +13,36 @@ pub struct Rivals {
     pub other: Option<Whom>,
 }
 
-/// A kind of creature, or what the names of some foes begin with.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Whom(pub String);
+pub enum Whom {
+    /// A kind of creature, an army, or what the names of some foes begin with.
+    Kind(String),
+    /// The whole name.
+    Name(String),
+}
 
 impl Whom {
     pub fn fits(&self, name: &str, foe: Option<&KnownKind>) -> bool {
-        let own = self.0.as_bytes();
+        let own = match self {
+            Self::Kind(own) => own,
+            Self::Name(own) => return own.eq_ignore_ascii_case(name),
+        };
         let begins = |name: &str| {
             let start = name.as_bytes().get(..own.len());
-            start.is_some_and(|start| start.eq_ignore_ascii_case(own))
+            start.is_some_and(|start| start.eq_ignore_ascii_case(own.as_bytes()))
         };
-        let creature = foe.and_then(|foe| foe.creature.as_deref());
-        begins(name)
-            || foe.is_some_and(|foe| begins(&foe.name))
-            || creature.is_some_and(|it| it.eq_ignore_ascii_case(&self.0))
+        // The army of an Outcast is called Outcasts
+        let is_army = |army: &String| {
+            let one = army.strip_suffix('s').unwrap_or(army);
+            army.eq_ignore_ascii_case(own) || one.eq_ignore_ascii_case(own)
+        };
+        let is_known = |foe: &KnownKind| {
+            let creature = foe.creature.as_ref();
+            begins(&foe.name)
+                || creature.is_some_and(|it| it.eq_ignore_ascii_case(own))
+                || foe.armies.iter().any(is_army)
+        };
+        begins(name) || foe.is_some_and(is_known)
     }
 }
 
@@ -46,17 +61,18 @@ pub struct Habits {
 pub fn rivals(home: &Path, map: u32) -> Answer<Vec<Rivals>> {
     let db = db::read(home)?;
     let get = |row: &rusqlite::Row| {
+        let whom = if row.get(2)? { Whom::Name } else { Whom::Kind };
         Ok(Rivals {
-            one: Whom(row.get(0)?),
-            other: row.get::<_, Option<String>>(1)?.map(Whom),
+            one: whom(row.get(0)?),
+            other: row.get::<_, Option<String>>(1)?.map(whom),
         })
     };
-    let here = "SELECT one, other FROM foe_rival r JOIN map m ON m.location = r.location WHERE m.id = ? ORDER BY r.id";
+    let here = "SELECT one, other, exactly FROM foe_rival r JOIN map m ON m.location = r.location WHERE m.id = ? ORDER BY r.id";
     let here = db::all(&db, here, [map], get).said()?;
     if !here.is_empty() {
         return Ok(here);
     }
-    let elsewhere = "SELECT one, other FROM foe_rival WHERE other IS NOT NULL GROUP BY one, other ORDER BY min(id)";
+    let elsewhere = "SELECT one, other, exactly FROM foe_rival WHERE other IS NOT NULL AND NOT exactly GROUP BY one, other ORDER BY min(id)";
     db::all(&db, elsewhere, [], get).said()
 }
 

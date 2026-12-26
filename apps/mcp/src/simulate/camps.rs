@@ -73,8 +73,8 @@ mod tests {
 
     fn pair(one: &str, other: Option<&str>) -> Rivals {
         Rivals {
-            one: Whom(one.into()),
-            other: other.map(|it| Whom(it.into())),
+            one: Whom::Kind(one.into()),
+            other: other.map(|it| Whom::Kind(it.into())),
         }
     }
 
@@ -113,5 +113,50 @@ mod tests {
         let camps = camps(&foes, &[pair("Afflicted", None), pair("Outcast", None)]);
         assert!(fight(&camps, 0, 2) && fight(&camps, 0, 3) && fight(&camps, 4, 2));
         assert!(!fight(&camps, 0, 1) && !fight(&camps, 3, 4));
+    }
+
+    /// Rhea's Crater, where the Outcasts killed four of their own bosses in the simulation.
+    #[test]
+    fn a_boss_is_of_the_army_that_it_belongs_to() {
+        let of = |name: &str, army: &str| {
+            let mut foe = foe(name, "Human");
+            foe.1.as_mut().unwrap().armies = vec![army.into()];
+            foe
+        };
+        let foes = [
+            foe("Outcast Assassin", "Human"),
+            of("Lorelle Jade Cutter", "Outcasts"),
+            foe("Oni", "Oni"),
+            of("Mantid Nymph", "Charr Homelands wildlife"),
+            foe("Charr Hunter", "Charr"),
+        ];
+        let rows = [pair("Outcast", None), pair("Charr", Some("Insect"))];
+        let camps = camps(&foes, &rows);
+        assert!(!fight(&camps, 0, 1) && fight(&camps, 1, 2) && fight(&camps, 2, 1));
+        // The land of the Charr is not theirs
+        assert_eq!(camps[3], camps[2]);
+    }
+
+    /// Sunqua Vale: https://wiki.guildwars.com/wiki/Sunqua_Vale#Notes
+    #[test]
+    fn a_whole_name_is_no_other_foe() {
+        let foes = [
+            "Mantid Monitor",
+            "Mantid Monitor Hatchling",
+            "Mantid Drone Hatchling",
+            "Mantid Drone",
+        ];
+        let foes = foes.map(|name| foe(name, "Insect"));
+        let row = |name: &str| Rivals {
+            one: Whom::Name(name.into()),
+            other: Some(Whom::Name("Mantid Monitor".into())),
+        };
+        let rows = [
+            row("Mantid Drone Hatchling"),
+            row("Mantid Monitor Hatchling"),
+        ];
+        let camps = camps(&foes, &rows);
+        assert!(fight(&camps, 0, 1) && fight(&camps, 0, 2) && fight(&camps, 1, 0));
+        assert!(!fight(&camps, 1, 2) && !fight(&camps, 3, 0) && !fight(&camps, 3, 1));
     }
 }
