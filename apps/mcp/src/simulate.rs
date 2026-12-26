@@ -743,6 +743,7 @@ impl Bearer {
             _ => made,
         };
         let made = made.eager(eagerness::of(self.id));
+        let made = made.begins_fights(eagerness::first(self.id, &self.skill.skill_type));
         let bearer = self.clone();
         let made = made.at_ranks(move |rank| Some(bearer.skill(rank)?.0));
         Some((made, missing))

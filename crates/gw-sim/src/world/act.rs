@@ -15,7 +15,7 @@ use crate::ground::{Ground, Place};
 use crate::ms;
 use crate::scenario::{Effect, SimSkill};
 use crate::sides::Side;
-use crate::unit::{ATTACK_TIME, Cast, Doing, Role, ToldOf, Unit, Way};
+use crate::unit::{ATTACK_TIME, Cast, Doing, Opening, Role, ToldOf, Unit, Way};
 
 /// From no health to the dead bit. In recordings the bit came 0.34 s after the last hit in the middle of 2,344 deaths, and 0.27 s in the
 /// first of them. They were looked at every 0.1 s.
@@ -662,6 +662,7 @@ impl World {
         self.give_up(index);
         if !self.units[index].is_awake_foe() {
             self.units[index].doing = Doing::Nothing;
+            self.units[index].opening = Some(Opening::default());
             return;
         }
         if let Some(place) = self.units[index].called_to {
@@ -1739,6 +1740,9 @@ impl World {
             }
         }
         unit.used_skill_last = true;
+        if unit.is_awake_foe() {
+            unit.opening = None;
+        }
         unit.lost_foe = false;
         let used = &unit.skills[slot].skill;
         if used.aim == Aim::Foe {

@@ -285,6 +285,7 @@ impl World {
         let now = self.now;
         self.drop_item(index);
         self.units[index].fought_at = Some(now);
+        self.units[index].opening = None;
         self.units[index].stir(now);
         let unit = &self.units[index];
         let (by, target) = (unit.id(), unit.swing.map(|it| it.target));

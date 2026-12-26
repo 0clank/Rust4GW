@@ -173,6 +173,8 @@ const SOON_READY: Duration = ms(2_000);
 /// How often foes used such a skill for each time that they used another one while both were ready. Counted on Sunqua Vale and
 /// Panjiang Peninsula: 147 to 367. On Kinya Province and Minister Cho's Estate it was the same: 135 to 336.
 const FALLS_BACK: f32 = 0.8;
+/// The same for the first thing in a fight: a third as often as others, by the middle one of 18 such skills and of 186 others.
+const FALLS_BACK_AT_FIRST: f32 = 0.35;
 /// The same for preparations. Of the first three skills of foes, in 1,656 choices among several on eight maps, such a skill came 4.8
 /// times as often as another one: Kindle Arrows was the first in 95% of the cases.
 const PREPARES: f32 = 4.8;
@@ -308,6 +310,8 @@ pub(super) enum Only {
     /// Only that.
     Renewing,
     Shelter,
+    /// What a foe has not weighed yet as the first thing that it does in a fight.
+    First,
     /// Those that are allowed: spells that take long to recharge, what is ready again soon, touches of somebody beside it, and attack
     /// skills.
     Some {
@@ -581,6 +585,12 @@ impl World {
         if has_turned {
             unit.attacks_until = now.max(unit.next_hit) + when;
         }
+        let can_reach =
+            |unit: &Unit, range| !stands || unit.agent.position.distance_to(at) <= range;
+        if self.units[index].is_foe() && self.units[index].opening.is_some() {
+            let first = self.wished_skill(index, Some(aim), Only::First, can_reach);
+            return first.unwrap_or(Doing::Attack(id));
+        }
         // Healing that is ready again soon does not wait. About everything else it makes up its mind after each skill and after each attack
         let unit = &self.units[index];
         let decides = now >= unit.attacks_until;
@@ -617,8 +627,6 @@ impl World {
         } else {
             return Doing::Attack(id);
         };
-        let can_reach =
-            |unit: &Unit, range| !stands || unit.agent.position.distance_to(at) <= range;
         if let Some(skill) = self.wished_skill(index, Some(aim), only, can_reach) {
             return skill;
         }
@@ -717,6 +725,7 @@ impl World {
                 Only::WithoutRenewing => skill.is_kept_up || heals_all_minions(&skill),
                 Only::Renewing => !(skill.is_kept_up || heals_all_minions(&skill)),
                 Only::Shelter => skill.data.id != SHELTER,
+                Only::First => unit.opening.is_none_or(|it| it.weighed[slot]),
                 Only::Some { touches, .. } if self.can_touch_somebody(index, &skill) => !touches,
                 Only::Some { falls_back, .. } if falls_back_on(&skill) => !falls_back,
                 Only::Some { attacks, .. } if skill.kind == SkillKind::Attack => !attacks,
@@ -735,7 +744,7 @@ impl World {
             if is_idle || is_left_out {
                 continue;
             }
-            if is_foe && !self.thinks_of(&skill) {
+            if is_foe && only != Only::First && !self.thinks_of(&skill) {
                 continue;
             }
             let unit = &self.units[index];
@@ -819,6 +828,7 @@ impl World {
                 }
                 () if self.can_touch_somebody(index, skill) => HARMS_WHO_IS_THERE,
                 () if self.harms_around_itself(index, skill) == Some(true) => HARMS_WHO_IS_THERE,
+                () if falls_back_on(skill) && only == Only::First => FALLS_BACK_AT_FIRST,
                 () if falls_back_on(skill) => FALLS_BACK,
                 () if skill.kind == SkillKind::Preparation => PREPARES,
                 () if strengthens_itself(skill) => STRENGTHENS_ITSELF,
@@ -826,9 +836,16 @@ impl World {
                 () => 1.0,
             };
             let of_elite = if skill.is_elite { PREFERS_ELITES } else { 1.0 };
-            often * of_elite * liking(skill)
+            let liking = match only {
+                Only::First => skill.first,
+                _ => liking(skill),
+            };
+            often * of_elite * liking
         };
         let often: Vec<_> = wishes.iter().map(often).collect();
+        if only == Only::First {
+            return self.first_of(index, &wishes, &often);
+        }
         let mut left = self.dice.roll() * often.iter().sum::<f32>();
         let chosen = wishes.iter().zip(&often).find(|(_, often)| {
             left -= **often;
@@ -837,6 +854,27 @@ impl World {
         let chosen = chosen.map(|(wish, _)| wish);
         let (_, slot, target) = *chosen.or(wishes.last())?;
         Some(Doing::Use(slot, target))
+    }
+
+    /// What a foe begins its fight with, of the skills that it could use now, and `None` for an attack. It weighs each of them only once,
+    /// so what gets possible on the way to its target comes against the attack that it has in mind by then.
+    fn first_of(
+        &mut self,
+        index: usize,
+        wishes: &[(u8, usize, AgentId)],
+        often: &[f32],
+    ) -> Option<Doing> {
+        if let Some(opening) = &mut self.units[index].opening {
+            for (_, slot, _) in wishes {
+                opening.weighed[*slot] = true;
+            }
+        }
+        let mut left = self.dice.roll() * (1.0 + often.iter().sum::<f32>());
+        let chosen = wishes.iter().zip(often).find(|(_, often)| {
+            left -= **often;
+            left < 0.0
+        });
+        chosen.map(|((_, slot, target), _)| Doing::Use(*slot, *target))
     }
 
     /// Whether somebody could heal another one now.

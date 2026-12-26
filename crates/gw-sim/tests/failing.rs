@@ -173,7 +173,7 @@ fn a_failed_spell_is_ready_again_at_once_but_foes_wait_a_while() {
         next.map(|at| *at - failed[0])
     };
     // They often attack before they use it
-    let shortest = (0..20).filter_map(waited).min().unwrap();
+    let shortest = (0..60).filter_map(waited).min().unwrap();
     assert!((ms(6_000)..ms(6_500)).contains(&shortest), "{shortest:?}");
 }
 

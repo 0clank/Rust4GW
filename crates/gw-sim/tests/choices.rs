@@ -296,6 +296,32 @@ fn foes_prefer_their_elite_skill() {
     assert!((333..405).contains(&elites), "{elites}");
 }
 
+/// Recorded foes began 78% of 3,200 fights with a skill, but hardly any with those that they rather use later. On their way to the first
+/// attack they had time for each of them.
+#[test]
+fn a_foe_weighs_each_skill_once_against_an_attack_before_it_begins() {
+    let begins_with_it = |often| {
+        let first = (0..200).filter(|&seed| {
+            let its = hurts(5).range(600.0).begins_fights(often);
+            let foe = Foe::at(1_000.0, 0.0).health(100_000).reach(100.0);
+            let sim = start([foe.fighter(unarmed()).skill(its)], player([]), seed);
+            wait(&sim, 8_000);
+            let begun = sim.log().into_iter().find_map(|it| match it.what {
+                Happened::SkillBegun { by, .. } if by.0 != 1 => Some(true),
+                Happened::Attacks { by, .. } if by.0 != 1 => Some(false),
+                _ => None,
+            });
+            begun == Some(true)
+        });
+        first.count()
+    };
+    assert_eq!(begins_with_it(0.0), 0);
+    // A quarter and a half, and luck alone gives 7 more or fewer
+    let (seldom, as_often) = (begins_with_it(1.0 / 3.0), begins_with_it(1.0));
+    assert!((30..70).contains(&seldom), "{seldom}");
+    assert!((80..120).contains(&as_often), "{as_often}");
+}
+
 /// Recorded foes used a lead attack 142 times on whom they had just used one.
 #[test]
 fn foes_use_a_lead_attack_again_before_the_attack_that_follows_it() {

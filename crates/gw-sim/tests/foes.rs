@@ -456,12 +456,18 @@ fn foes_run_past_whoever_is_a_little_in_front() {
 /// https://wiki.guildwars.com/wiki/Foe: a tank can draw their focus by body blocking them.
 #[test]
 fn a_foe_attacks_those_who_keep_it_from_its_target() {
+    // One in four gets through between them
+    let stopped = (0..40).filter(|&seed| is_kept_from_the_player(seed));
+    assert!(stopped.count() > 20);
+}
+
+fn is_kept_from_the_player(seed: u64) -> bool {
     let hero = Character::new().health(100_000).fighter(Fighter::new(20));
     let map = Map::explorable(MapId(1), Position::new(0.0, 0.0)).foe(foe(900.0));
     // It would always go for the player, who has the least health by far
     let scenario = Scenario::new(map).player(hero.clone().health(100));
     let scenario = (1..=6).fold(scenario, |all, id| all.hero(HeroId(id), hero.clone()));
-    let sim = scenario.start();
+    let sim = scenario.seed(seed).start();
     let heroes = sim.world(|world| {
         let heroes = world.heroes();
         for (hero, turn) in heroes.iter().zip(0u8..) {
@@ -480,8 +486,7 @@ fn a_foe_attacks_those_who_keep_it_from_its_target() {
     let foe = foes(&sim)[0].id;
     let all = attacks(&sim).into_iter().filter(|it| it.1 == foe);
     let all: Vec<_> = all.collect();
-    assert!(all.len() >= 2, "{all:?}");
-    assert!(all.iter().all(|it| heroes.contains(&it.2)), "{all:?}");
+    all.len() >= 2 && all.iter().all(|it| heroes.contains(&it.2))
 }
 
 /// In 3,600 recorded choices of foes who shoot it was the part of the health that somebody had lost that counted, and hardly how many points

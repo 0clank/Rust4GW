@@ -90,6 +90,8 @@ pub(crate) struct Unit {
     pub next_hit: Duration,
     /// Until then a foe attacks, and does not think about skills other than healing.
     pub attacks_until: Duration,
+    /// How a foe begins its fight, `None` once it has done something in it.
+    pub opening: Option<Opening>,
     /// Has used a skill since it began an attack.
     pub used_skill_last: bool,
     /// What a hero has noticed while it did something else.
@@ -226,6 +228,13 @@ impl Way {
         };
         self.points.iter().fold((0.0, start), add).0
     }
+}
+
+/// What a foe has in mind before the first thing that it does in a fight.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Opening {
+    /// The slots of the skills that it has already thought about. It rather begins with an attack than with these.
+    pub weighed: [bool; 8],
 }
 
 pub(crate) struct SpiritState {
@@ -452,6 +461,7 @@ impl Unit {
             free_at: Duration::ZERO,
             next_hit: Duration::ZERO,
             attacks_until: Duration::ZERO,
+            opening: Some(Opening::default()),
             used_skill_last: false,
             noticed: Noticed::default(),
             last_cast: None,
