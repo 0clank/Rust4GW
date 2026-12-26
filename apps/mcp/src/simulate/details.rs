@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use gw_core::{AgentId, SkillId};
 use gw_sim::fight::Condition;
-use gw_sim::{ByArrows, Entry, Happened, HasOn, Sim, World};
+use gw_sim::{ByArrows, Entry, GroundEffect, Happened, HasOn, Sim, World};
 use serde::Serialize;
 
 /// Between two looks at what somebody has on, and at skills that recharge.
@@ -228,6 +228,8 @@ pub struct Details {
     recharging: Vec<(u64, u64, u32, u32)>,
     /// The same, when a skill was ready but could not be paid.
     unpaid: Vec<(u64, u64, u32, u32)>,
+    /// What the ground of the map does to those who are on it. In the lists above, they have it from themselves.
+    of_ground: Vec<u32>,
 }
 
 fn name(condition: Condition) -> &'static str {
@@ -246,7 +248,7 @@ fn name(condition: Condition) -> &'static str {
 }
 
 /// Everything about a run that is over.
-pub fn read(sim: &Sim, watched: &Shared) -> Result<Details, String> {
+pub fn read(sim: &Sim, watched: &Shared, ground: &[GroundEffect]) -> Result<Details, String> {
     let mut watched = watched.lock().map_err(|error| error.to_string())?;
     sim.world(|world| watched.end(world));
     let mut details = Details::of_log(&sim.log());
@@ -266,6 +268,7 @@ pub fn read(sim: &Sim, watched: &Shared) -> Result<Details, String> {
     details.recharging = spent.recharging.into_iter().map(of_member).collect();
     details.recharges_begin_with_uses();
     details.unpaid = spent.unpaid.into_iter().map(of_member).collect();
+    details.of_ground = ground.iter().map(|it| it.skill().0).collect();
     Ok(details)
 }
 
@@ -552,7 +555,7 @@ mod tests {
         session.send(Command::UseSkill { slot, target }).unwrap();
         session.sleep(seconds(10)).unwrap();
 
-        let details = super::read(&sim, &watched).unwrap();
+        let details = super::read(&sim, &watched, &[]).unwrap();
         let (from, to, on, by, skill, condition) = details.on[0];
         assert_eq!((on, by, skill, condition), (foe.0, PLAYER.0, 7, None));
         assert!((3_900..=4_100).contains(&(to - from)), "{:?}", details.on);

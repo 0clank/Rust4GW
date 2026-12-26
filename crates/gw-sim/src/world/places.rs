@@ -67,6 +67,11 @@ impl GroundEffect {
         }
     }
 
+    /// Whoever is there has it from itself in what is told about a run.
+    pub fn skill(&self) -> SkillId {
+        self.skill
+    }
+
     /// Whoever is there has this on, for its time after it was given last.
     pub fn leaves(mut self, stay: Stay) -> Self {
         self.stays.push(stay);

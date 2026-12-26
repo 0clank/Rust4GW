@@ -431,7 +431,7 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         run.left = left.iter().filter(|foe| !foe.is_dead()).count() as u32;
         let error = ended.err().map(|error| error.to_string());
         if let Some((sums, all)) = watched {
-            let all = details::read(&sim, &all)?;
+            let all = details::read(&sim, &all, &map.effects)?;
             println!(
                 "{}",
                 statistics::tell(&sim, &sums, &run, &names, &error, &all)?
