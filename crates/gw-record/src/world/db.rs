@@ -4,6 +4,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use gw_core::MapId;
+use gw_data::outposts;
 use rusqlite::{Connection, OpenFlags, OptionalExtension, Params, Row};
 
 use super::{Answer, FOLDER};
@@ -179,8 +181,9 @@ pub(super) fn location(db: &Connection, name: &str) -> Sql<i64> {
 const OTHER_NAMES: [(&str, &str); 1] = [("Archipelago", "Archipelagos")];
 
 /// The game's list has names such as "Minister Chos Estate Explorable" for what the wiki calls "Minister Cho's Estate", and
-/// "Jade Flats Luxon" for "Jade Flats (Luxon)".
-fn location_of_map(db: &Connection, name: &str) -> Sql<i64> {
+/// "Jade Flats Luxon" for "Jade Flats (Luxon)". Those of some outposts are further off, such as "Tahnakai Temple" for "Tahnnakai
+/// Temple", but [`gw_data::outposts`] has the title of their page.
+fn location_of_map(db: &Connection, map: u32, name: &str) -> Sql<i64> {
     let other = OTHER_NAMES.into_iter().find(|(game, _)| *game == name);
     let name = other.map_or(name, |(_, wiki)| wiki);
     let known = "SELECT id FROM location WHERE name = ?1";
@@ -196,16 +199,22 @@ fn location_of_map(db: &Connection, name: &str) -> Sql<i64> {
     }
     let same = "SELECT id FROM location WHERE \
                 replace(replace(replace(replace(name, '''', ''), ',', ''), '(', ''), ')', '') = ?1 COLLATE NOCASE";
-    match one(db, same, [name])? {
-        Some(id) => Ok(id),
-        None => location(db, name),
+    if let Some(id) = one(db, same, [name])? {
+        return Ok(id);
     }
+    let outpost = outposts::all().iter().find(|it| it.id == MapId(map));
+    if let Some(outpost) = outpost
+        && let Some(id) = one(db, known, [outpost.name])?
+    {
+        return Ok(id);
+    }
+    location(db, name)
 }
 
 /// Makes sure that a map is there.
 pub(super) fn map(db: &Connection, id: u32, name: Option<&str>) -> Sql<()> {
     if one::<i64>(db, "SELECT id FROM map WHERE id = ?", [id])?.is_none() {
-        let location = name.map(|name| location_of_map(db, name)).transpose()?;
+        let location = name.map(|name| location_of_map(db, id, name)).transpose()?;
         let sql = "INSERT INTO map (id, location) VALUES (?, ?)";
         put(db, sql, (id, location))?;
     }

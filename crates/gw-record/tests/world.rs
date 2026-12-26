@@ -1561,6 +1561,27 @@ fn a_closed_door_is_stored_once_also_in_a_town() {
     assert!(world::doors(&home.0, 238).unwrap().is_empty());
 }
 
+/// The game calls the outpost "Tahnakai Temple", and the wiki "Tahnnakai Temple (outpost)".
+#[test]
+fn the_npcs_of_an_outpost_are_found_in_the_wiki_also_if_the_game_spells_its_name_differently() {
+    let home = Home::new("spelling");
+    let temple = r#"{"t":0,"is":"map","id":217,"name":"Tahnakai Temple","explorable":false,"since":500}
+{"t":10,"is":"seen","agent":7,"side":"npc","model":100,"level":20,"profession":"warrior","boss":false}
+{"t":10,"is":"name","agent":7,"name":"Kaji [Merchant]"}
+{"t":10,"is":"places","all":[{"a":7,"x":0,"y":0,"hp":100}]}
+"#;
+    home.add(1, ARRIVED);
+    home.change(
+        "INSERT INTO location (id, name) VALUES (900, 'Tahnnakai Temple (outpost)');
+         INSERT INTO wiki_npc (id, name, source) VALUES (900, 'Kaji', 'here');
+         INSERT INTO wiki_npc_location (npc, location) VALUES (900, 900);",
+    );
+    home.add(2, temple);
+    let found =
+        home.sql("SELECT name FROM npc JOIN npc_of_wiki ON npc = npc.id WHERE wiki_npc = 900");
+    assert!(found.ends_with("\nKaji [Merchant]"), "{found}");
+}
+
 fn animal(agent: u32, side: &str, x: i32, name: Option<&str>) -> String {
     let mut lines = format!(
         r#"{{"t":1000,"is":"seen","agent":{agent},"side":"{side}","model":41,"level":3,"profession":null,"boss":false}}
