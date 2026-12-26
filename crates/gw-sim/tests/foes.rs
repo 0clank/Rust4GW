@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use gw_core::{Agent, AgentId, Command, Game, HeroId, MapId, Position, SkillSlot};
+use gw_core::{Agent, AgentId, Command, Game, HeroId, MapId, Position, SkillId, SkillSlot};
 use gw_sim::fight::*;
 use gw_sim::{Character, Effect, Foe, Ground, Happened, Map, Moves, Scenario, Sim, SimSkill, ms};
 
@@ -503,6 +503,57 @@ fn foes_of_low_level_attack_spirits_less_often() {
 fn foes_stay_with_a_spirit_that_they_attack() {
     let left = on_a_spirit(26).1;
     assert!((0.04..0.15).contains(&left), "{left}");
+}
+
+/// So it was in 4,694 recorded choices of foes who shoot.
+#[test]
+fn foes_who_shoot_go_by_the_way_more_for_spirits_than_for_the_party() {
+    let summon = |id| {
+        let spirit = Deed::new(Does::Summon(Spirit::new(15, ms(600_000))), To::Own);
+        SimSkill::new(id, Effect::Nothing).activation(ms(250)).does(
+            SkillKind::Ritual,
+            Aim::Own,
+            [spirit],
+        )
+    };
+    let fighter = Fighter::new(20).weapon((0, 0), DamageKind::Physical, ms(1_750));
+    let one = || {
+        let character = Character::new().health(480);
+        character.fighter(fighter.clone().armor(60))
+    };
+    let foe = archer(1_000.0).fighter(fighter.clone());
+    let map = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+    let map = (0..8).fold(map, |map, _| map.foe(foe.clone()));
+    let player = one().energy(100).skill(summon(1)).skill(summon(2));
+    let sim = Scenario::new(map)
+        .player(player)
+        .hero(HeroId(1), one())
+        .start();
+    let use_there = |number, x| {
+        sim.world(|world| world.put_player(Position::new(x, 0.0)));
+        let slot = SkillSlot::new(number).unwrap();
+        sim.send(&Command::UseSkill { slot, target: None }).unwrap();
+        wait(&sim, 2_000);
+    };
+    // One spirit and one of the party 500 away from the foes, and one of each 1,000 away
+    use_there(1, 500.0);
+    use_there(2, 0.0);
+    let there = Position::new(500.0, 0.0);
+    sim.send(&Command::FlagParty(Some(there))).unwrap();
+    let (player, hero) = sim.world(|world| {
+        let hero = world.heroes()[0].id;
+        world.put(hero, there);
+        (world.player().unwrap().id, hero)
+    });
+    wait(&sim, 580_000);
+    let all = attacks(&sim);
+    let on = |id: AgentId| all.iter().filter(|it| it.2 == id).count() as f32;
+    let on_made = |skill| {
+        let is_it = |id| sim.world(|world| world.made_with(id)) == Some(SkillId(skill));
+        all.iter().filter(|it| is_it(it.2)).count() as f32
+    };
+    let nearer = [on_made(1) / on_made(2), on(hero) / on(player)];
+    assert!(nearer[0] > 1.3 * nearer[1], "{nearer:?}");
 }
 
 const STROLLERS: f32 = 6_000.0;
