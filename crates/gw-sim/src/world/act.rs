@@ -1673,6 +1673,8 @@ impl World {
             self.mourn(index);
             let unit = &mut self.units[index];
             unit.staying.clear();
+            let eaten = std::mem::take(&mut unit.ends_with_death);
+            unit.effects.retain(|effect| !eaten.contains(&effect.skill));
             unit.wound = 0.0;
             unit.show_staying();
             unit.stop();

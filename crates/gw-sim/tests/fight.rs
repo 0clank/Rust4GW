@@ -3097,9 +3097,9 @@ fn consumables_do_not_get_beyond_the_limit_of_speed() {
 // https://wiki.guildwars.com/wiki/Activation_time
 #[test]
 fn several_skills_make_casting_at_most_a_quarter_faster() {
-    let takes = |all: &[Gives]| {
+    let takes_as = |own: Fighter, all: &[Gives]| {
         let spell = spell(1, fire(10)).activation(ms(2_000));
-        let caster = mage([spell]).fighter(with(unarmed(), all.iter().copied()));
+        let caster = mage([spell]).fighter(with(own, all.iter().copied()));
         let map = field().foe(target(unarmed().armor(60)));
         let sim = Scenario::new(map).player(caster).start();
         use_skill(&sim, 1);
@@ -3110,10 +3110,16 @@ fn several_skills_make_casting_at_most_a_quarter_faster() {
         let used = at(|it| matches!(it, Happened::SkillUsed { .. }));
         (used - begun).as_millis() as u64
     };
+    let takes = |all: &[Gives]| takes_as(unarmed(), all);
     let faster = |percent| Gives::FasterCast(Which::Spells, percent);
     let usual = takes(&[]);
     assert_near(&[takes(&[faster(20), faster(20)])], &[usual - 500]);
     assert_near(&[takes(&[faster(40)])], &[usual - 800]);
+    // The same with Essence of Celerity
+    let with_essence = |all: &[Gives]| takes_as(unarmed().faster_casts(0.8), all);
+    assert_near(&[with_essence(&[])], &[usual - 400]);
+    assert_near(&[with_essence(&[faster(20)])], &[usual - 500]);
+    assert_near(&[with_essence(&[faster(40)])], &[usual - 800]);
 }
 
 /// Each takes 4 arrows of energy of the 4 that there are. Without energy only the oldest one can stay.

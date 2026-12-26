@@ -49,7 +49,9 @@ use gw_record::Worn;
 use gw_record::world::{
     self, Amount, Consumable, Counts, Habits, Kind, KnownKind, Numbers, SeenArmor, SeenBuild, Skill,
 };
-use gw_sim::fight::{DamageKind, Deed, Does, Fighter, SkillKind, Stay, To};
+use gw_sim::fight::{
+    Attributes, DamageKind, Deed, Does, Fighter, Gives, SkillKind, Stay, To, Which,
+};
 use gw_sim::{
     Character, Foe, Ground, GroundEffect, Happened, Map, MapAlly, Moves, Scenario, SimSkill, Stuff,
     Terrain, Who, World, skills,
@@ -83,8 +85,14 @@ const LONGEST: Duration = Duration::from_secs(4 * 3_600);
 const HEROES: usize = 3;
 /// More than anybody can use on a map: one every 10 minutes.
 const STONES: u32 = 25;
+/// https://wiki.guildwars.com/wiki/Empowering_Feast: "for 30 minutes"
+const FEAST: &str = "EMPOWERING_FEAST";
+const FEAST_LASTS: Duration = Duration::from_secs(30 * 60);
+/// A full stack, more than anybody needs.
+const FEASTS: u32 = 250;
 const LEVEL_OF_PLAYER: u8 = 20;
-/// The effects of what the party of the recordings had used. The heroes only have those for the whole party.
+/// The effects of what the party of the recordings had used. Those that are not for the whole party the player only has as long as it
+/// lives, and the bot gives them back with the next feast.
 // The numbers are in the table consumable
 const USED: [u32; 9] = [2520, 2521, 2522, 1934, 1945, 2604, 2605, 2649, 3174];
 /// With consumables. For builds from the database, which does not have it. In recordings the player had 70 to 72, and heroes 40 to 54.
@@ -316,6 +324,11 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
     let map = loader.map(id, came_in)?;
     let party = loader.party(options.team.as_deref())?;
     let titles = loader.title_stays()?;
+    let food = loader.food()?;
+    let feast = gw_data::ITEMS.id(FEAST).ok_or("there is no feast")?;
+    let feast = food.iter().fold(Stuff::new(feast), |feast, (effect, _)| {
+        feast.own_effect(*effect, FEAST_LASTS)
+    });
     let given = options.with.iter().map(|name| loader.given(name));
     let given = given.collect::<Answer<Vec<_>>>()?;
     let stones = options.stones.iter();
@@ -340,6 +353,7 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         let mut choices = Choices::new(Districts::Europe, Difficulty::Hard);
         choices.skill_rules = rules.clone();
         choices.allowed.summoning_stone = !stones.is_empty();
+        choices.allowed.feast = true;
         let bot = JsonBot::new(&file, choices).map_err(|it| format!("{it:?}"))?;
         let mut scenario = Scenario::new(map.build()).player(party.0.clone());
         for (hero, character) in &party.1 {
@@ -348,6 +362,10 @@ pub fn run(home: &Path, options: &Options) -> Answer<String> {
         for (title, skill, stay) in &titles {
             scenario = scenario.title_gives(*title, *skill, stay.clone());
         }
+        for (effect, stay) in &food {
+            scenario = scenario.food_gives(*effect, stay.clone());
+        }
+        scenario = scenario.carries(feast.clone().stack(FEASTS));
         for skill in &given {
             scenario = scenario.party_begins_with(skill.clone());
         }
@@ -824,6 +842,38 @@ impl<'a> Loader<'a> {
             let stays = read.iter().flat_map(|it| it.skill.left_on_user());
             all.extend(stays.map(|stay| (TitleId(title.0), SkillId(skill), stay.clone())));
         }
+        Ok(all)
+    }
+
+    /// What the player has eaten in the recordings, and what it gives.
+    fn food(&self) -> Answer<Vec<(SkillId, Stay)>> {
+        let eaten = self.used()?.into_iter().filter(|it| !it.whole_party);
+        let gives = |(what, amount): (&String, &i32)| {
+            let points = amount.unsigned_abs();
+            Ok(match what.as_str() {
+                "armor" => Gives::Armor(*amount),
+                "health_regeneration" => Gives::HealthPips(*amount as f32),
+                "max_health" => Gives::Health(*amount),
+                "max_energy" => Gives::Energy(*amount),
+                "ranks" => Gives::MoreRanks(Attributes::All, *amount),
+                "faster_move" => Gives::FasterMove(points),
+                "faster_attack" => Gives::FasterAttack(points),
+                "faster_casting" => Gives::FasterCast(Which::All, points),
+                "faster_recharge" => Gives::FasterRecharge(Which::All, points),
+                _ => return Err(format!("the simulation has no food with {what}")),
+            })
+        };
+        let stays = eaten.map(|it| {
+            let all = it.gives.iter().map(gives).collect::<Answer<Vec<_>>>()?;
+            let stay = all.into_iter().fold(Stay::new(FEAST_LASTS), Stay::gives);
+            Ok((SkillId(it.effect), stay))
+        });
+        stays.collect()
+    }
+
+    fn used(&self) -> Answer<Vec<Consumable>> {
+        let mut all = world::consumables(self.home)?;
+        all.retain(|it| USED.contains(&it.effect));
         Ok(all)
     }
 
@@ -1353,11 +1403,7 @@ impl<'a> Loader<'a> {
             Some(recording) => (world::team(recording)?, usize::MAX),
             None => (world::builds(self.home)?, HEROES),
         };
-        let consumables = world::consumables(self.home)?;
-        let consumables: Vec<_> = consumables
-            .into_iter()
-            .filter(|it| USED.contains(&it.effect))
-            .collect();
+        let consumables = self.used()?;
         let player = builds.iter().find(|build| !build.is_hero);
         let player = player.ok_or("no party was recorded yet")?;
         let heroes = builds.iter().filter(|build| build.is_hero).take(heroes);
@@ -1448,11 +1494,17 @@ impl<'a> Loader<'a> {
         self.learn(&build.skills)?;
         let build = &self.without_own_ranks(build);
         let own = |what: &str| {
-            let used = consumables
-                .iter()
-                .filter(|it| it.whole_party || !build.is_hero);
+            let used = consumables.iter().filter(|it| it.whole_party);
             let found: Vec<i32> = used.filter_map(|it| it.gives.get(what).copied()).collect();
             found
+        };
+        // The recording has the numbers of the player with what it ate, and here that comes on top
+        let eaten = |what: &str| {
+            let eaten = consumables
+                .iter()
+                .filter(|it| !it.whole_party && !build.is_hero);
+            let points = eaten.filter_map(|it| it.gives.get(what));
+            points.sum::<i32>().unsigned_abs()
         };
         let most = |what: &str| own(what).into_iter().max().unwrap_or(0);
         // Each makes what is left shorter
@@ -1464,7 +1516,14 @@ impl<'a> Loader<'a> {
         };
         let sum = |what: &str| own(what).iter().sum::<i32>();
 
+        let profession = build.profession.as_deref().and_then(profession_of);
+        let secondary = build.secondary.as_deref().and_then(profession_of);
+        let more_ranks = eaten("ranks");
         let rank = |name: &str| match build.ranks.get(name) {
+            // Recorded: a ritualist had 5 of Soul Reaping with and without food, because it is not of its professions
+            Some(rank) if bonuses::can_have(profession, secondary, name) => {
+                rank.saturating_sub(more_ranks)
+            }
             Some(rank) => *rank,
             None if name == effects::HALF_THE_LEVEL => 10,
             None if name.ends_with(" rank") => rank_of_title(name),
@@ -1475,7 +1534,6 @@ impl<'a> Loader<'a> {
         // Crippled. The simulated game has the limit, because it is for skills too
         let faster = own("faster_move").into_iter();
         let faster: f32 = faster.map(|it| 1.0 + it as f32 / 100.0).product();
-        let profession = build.profession.as_deref().and_then(profession_of);
         // https://wiki.guildwars.com/wiki/Attack_speed: 33% at most, which take a third of the time
         let attacks = sum("faster_attack").max(most("faster_attack")).clamp(0, 33) as u32;
         let attacks = 100 * attacks / (100 - attacks);
@@ -1515,7 +1573,6 @@ impl<'a> Loader<'a> {
             None => fighter,
         };
         let reach = held.map_or(range::exact::SPELL, |it| it.reach);
-        let secondary = build.secondary.as_deref().and_then(profession_of);
         for attribute in words::ATTRIBUTES {
             if bonuses::can_have(profession, secondary, attribute) {
                 fighter = fighter.rank(attribute, rank(attribute));
@@ -1543,9 +1600,10 @@ impl<'a> Loader<'a> {
             .filter(|_| kinds.any(|it| it == SkillKind::Item));
         let other = other.unwrap_or(energy);
         fighter = fighter.energy_of_weapon(energy.abs_diff(other));
+        let health = build.max_health.unwrap_or(480);
         let mut character = Character::new()
-            .health(build.max_health.unwrap_or(480))
-            .energy(energy.max(other))
+            .health(health.saturating_sub(eaten("max_health")))
+            .energy(energy.max(other).saturating_sub(eaten("max_energy")))
             .reach(reach)
             .fighter(fighter);
         if let Some(profession) = profession {
@@ -1873,13 +1931,45 @@ mod tests {
 
     /// Armor of Salvation is for the whole party, and War Supplies are for the player. All recordings show both, and 1 and 2 arrows.
     #[test]
-    fn the_player_has_one_more_arrow_of_health_than_the_heroes() {
+    fn the_player_has_what_a_feast_gives_on_top_of_its_own() {
         let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let mut loader = Loader::new(&home).unwrap();
-        let (player, heroes) = loader.party(None).unwrap();
-        assert!(format!("{player:?}").contains(" health_pips: 2.0,"));
-        for (_, hero) in heroes {
-            assert!(format!("{hero:?}").contains(" health_pips: 1.0,"));
+        let build = SeenBuild {
+            profession: Some("ritualist".to_owned()),
+            max_health: Some(775),
+            max_energy: Some(72),
+            ranks: BTreeMap::from([
+                ("Channeling Magic".to_owned(), 19),
+                ("Soul Reaping".to_owned(), 5),
+            ]),
+            ..SeenBuild::default()
+        };
+        let used = loader.used().unwrap();
+        let player = format!("{:?}", loader.character(&build, &used).unwrap());
+        let own = [
+            " health: 575,",
+            " energy: 52,",
+            " health_pips: 1.0,",
+            "\"Channeling Magic\": 17",
+            " energy_of_dead: 5,",
+        ];
+        for part in own {
+            assert!(player.contains(part), "{part}: {player}");
+        }
+        let food = loader.food().unwrap();
+        let food = food.iter().map(|(_, stay)| format!("{stay:?}"));
+        let food: String = food.collect();
+        for (gives, times) in [
+            ("Health(100)", 2),
+            ("Energy(10)", 2),
+            ("MoreRanks(All, 1)", 2),
+            ("HealthPips(1.0)", 1),
+            ("Armor(5)", 1),
+            ("FasterMove(25)", 1),
+            ("FasterAttack(25)", 1),
+            ("FasterCast(All, 15)", 1),
+        ] {
+            assert_eq!(food.matches(gives).count(), times, "{gives}: {food}");
         }
     }
 

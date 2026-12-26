@@ -2,7 +2,7 @@
 
 use gw_core::{
     AttributeId, Build, Command, Error, HeroBehaviour, HeroId, Instance, MapId, Member, Profession,
-    SkillSlot, TitleId, WeaponSet,
+    SkillId, SkillSlot, TitleId, WeaponSet,
 };
 
 use super::act::follow_distance;
@@ -149,17 +149,23 @@ impl World {
         }
     }
 
-    /// The player has on what the title that is shown gives, and nothing of any other.
-    pub(super) fn show_title_effect(&mut self, index: usize) {
-        if index != 0 || self.title_effects.is_empty() {
+    /// The player has on what the title that is shown gives, and nothing of any other, and what it has eaten.
+    pub(super) fn show_title_and_food(&mut self, index: usize) {
+        if index != 0 {
             return;
         }
         let shown = self.title;
         let unit = &mut self.units[index];
+        let titles = self.title_effects.iter();
+        let titles = titles.map(|(title, skill, stay)| (skill, stay, shown == Some(*title)));
+        let has = |skill: &SkillId| unit.effects.iter().any(|it| it.skill == *skill);
+        let food = self.food_effects.iter();
+        let food = food.map(|(skill, stay)| (skill, stay, has(skill)));
+        let all: Vec<_> = titles.chain(food).collect();
         let by = unit.id();
-        for (title, skill, stay) in &self.title_effects {
+        for (skill, stay, is_wanted) in all {
             let has = unit.staying.iter().position(|it| it.skill == *skill);
-            match (has, shown == Some(*title)) {
+            match (has, is_wanted) {
                 (None, true) => unit.staying.push(always_on(by, *skill, stay)),
                 (Some(place), false) => {
                     unit.staying.remove(place);

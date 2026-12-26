@@ -392,6 +392,14 @@ impl World {
                 self.affect(index, *skill, *time);
             }
         }
+        for (skill, time) in &used.own_effects {
+            self.affect(0, *skill, *time);
+            if let Some(player) = self.units.first_mut()
+                && !player.ends_with_death.contains(skill)
+            {
+                player.ends_with_death.push(*skill);
+            }
+        }
         if used.alcohol > 0 {
             // https://wiki.guildwars.com/wiki/Drunk: one level less after each minute, and 5 levels at most
             let level = |points: u32| Duration::from_secs(60) * points;

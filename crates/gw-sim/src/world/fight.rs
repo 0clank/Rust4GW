@@ -304,7 +304,7 @@ impl World {
             self.end_form(index);
             self.keep_side(index);
             self.comes_to_rest(index);
-            self.show_title_effect(index);
+            self.show_title_and_food(index);
             if self.units[index].is_moving() {
                 self.count_down(index, When::Moves);
             }
@@ -4973,6 +4973,18 @@ fn is_of_profession(skill: gw_core::SkillId, profession: gw_core::Profession) ->
     skills::numbers(skill).is_some_and(|it| it.profession == Some(profession))
 }
 
+/// What somebody always has, such as by consumables, and what its skills give have one limit together. Only what is beyond the limit by
+/// itself, such as a boss, is not held back by it.
+// https://wiki.guildwars.com/wiki/Effect_stacking
+fn together(always: f32, by_skills: f32, limit: f32) -> f32 {
+    let both = always * by_skills;
+    if always < limit {
+        both
+    } else {
+        both.max(limit.min(by_skills))
+    }
+}
+
 fn is_element(kind: DamageKind) -> bool {
     DamageKind::ELEMENTS.contains(&kind)
 }
@@ -5517,7 +5529,7 @@ impl Unit {
         if skill.kind == SkillKind::Ritual && self.has_easy_rituals() {
             return Duration::ZERO;
         }
-        let part = skill.recharges_in.unwrap_or(1.0) * fighter.recharges_in;
+        let part = skill.recharges_in.unwrap_or(1.0);
         let id = skill.data.id;
         // https://wiki.guildwars.com/wiki/Recharge_time
         let faster = self.times_up_to(MOST_FASTER_RECHARGE, |gives| match gives {
@@ -5532,6 +5544,7 @@ impl Unit {
             }
             _ => None,
         });
+        let faster = together(fighter.recharges_in, faster, MOST_FASTER_RECHARGE);
         let part = part * faster * slower;
         let longer = self.all_given().filter_map(|gives| match gives {
             Gives::RechargeLonger(which, time) if is_one_of(which, skill, id) => Some(time),
