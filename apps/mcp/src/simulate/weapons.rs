@@ -26,10 +26,15 @@ const CRITICALS_OF_FIGHTERS: f32 = 0.045;
 /// So many hits have to be recorded to tell that.
 const ENOUGH_HITS: u32 = 20;
 
-/// Way per second of what creatures without a weapon shoot.
+/// Way per second of what creatures without a weapon shoot who are fighters, and of the others.
 const SHOTS_OF_CREATURES: f32 = 1_200.0;
+const SHOTS_OF_WEAK_CREATURES: f32 = 1_600.0;
+/// Creatures shoot as far without a weapon as others with a longbow, and further from above. The wiki only has ranges of weapons. Of
+/// 4,230 recorded attacks 21% came from further than wands and recurve bows reach, 98% of them at most from 1,490 if height is left
+/// out, and none of 8,600 with a wand did.
+const REACH_OF_OWN_WEAPON: f32 = range::exact::LONGBOW;
 /// How far necromancers of that kind attack from, as Mantid Drones and Red Yetis. Of 285 recorded attacks of seven kinds on three maps
-/// 97% came from at most 717 to 838 away, while others with their own weapon attacked from up to 1,200 and more.
+/// 97% came from at most 717 to 838 away.
 const REACH_OF_OWN_WEAPON_OF_NECROMANCERS: f32 = 740.0;
 /// Armor of a shield for somebody without the rank that it needs: https://wiki.guildwars.com/wiki/Requirement
 const WITHOUT_THE_RANK: u8 = 8;
@@ -197,14 +202,13 @@ fn reach_of(name: &str) -> f32 {
     }
 }
 
-/// The wiki has times of flight, and this fits those of all bows and spears. Recorded were all bows, and wands and staves with
-/// more than 9,000 shots.
+/// The wiki has times of flight, and this fits those of all bows and spears, which were recorded too. Nothing for wands and staves,
+/// which have the usual speed.
 fn shot_speed(name: &str) -> Option<f32> {
     Some(match name {
         "flatbow" => 1_200.0,
         "hornbow" | "longbow" | "shortbow" | "spear" => 1_800.0,
         "recurve bow" => 2_800.0,
-        "wand" | "staff" => 1_600.0,
         _ => return None,
     })
 }
@@ -240,15 +244,17 @@ pub fn flight(skill: &Skill) -> Flight {
     found.unwrap_or_default()
 }
 
-/// Bows have no name in the game, but take different times. Two and two take the same: of 102 recorded foes with one of 2 s, 70% shot
-/// first from as near as a shortbow reaches, and of 110 with one of 2.4 s, 10% from further than a recurve bow does.
+/// Bows have no name in the game, but take different times. Two and two take the same. Creatures without a weapon reach as far as a
+/// longbow, and 41% of 368 recorded ones shot from further than a recurve bow does at least once, if height is left out. Of 174 foes
+/// with a bow of 2.4 s 33% did, so four of five had a longbow, or two of three by their attacks. By the same way of counting a third
+/// of 111 with one of 2 s had a flatbow.
 fn bow(time: Option<f32>, number: usize) -> &'static str {
     let is_rare = |percent| number % 100 < percent;
     match time {
         Some(time) if time < 2.2 && is_rare(30) => "flatbow",
         Some(time) if time < 2.2 => "shortbow",
         Some(time) if time > 2.6 => "hornbow",
-        _ if is_rare(12) => "longbow",
+        _ if is_rare(70) => "longbow",
         _ => "recurve bow",
     }
 }
@@ -415,13 +421,21 @@ pub fn of_foe(
     }
     if !is_armed {
         weapon.is_held = false;
+        let shoots = weapon.reach > range::exact::ADJACENT;
+        let is_seen = own.is_some_and(|it| !it.weapon.is_empty());
+        if shoots && is_seen {
+            weapon.reach = REACH_OF_OWN_WEAPON;
+            weapon.shot_speed = Some(SHOTS_OF_WEAK_CREATURES);
+        }
         let is_fighter = is_fighter(stats);
         weapon.has_rank = is_fighter.unwrap_or(true);
         let attribute = weapon.attribute.take();
         weapon.attribute = attribute.or_else(|| Some(OWN_WEAPON.to_owned()));
         if is_fighter.is_some() {
             // So it was with nearly all of 470 recorded shots of such fighters, and the others were as fast as those of wands
-            weapon.shot_speed = weapon.has_rank.then_some(SHOTS_OF_CREATURES);
+            if weapon.has_rank {
+                weapon.shot_speed = Some(SHOTS_OF_CREATURES);
+            }
             if weapon.has_rank && profession == Some(Profession::Necromancer) {
                 weapon.reach = REACH_OF_OWN_WEAPON_OF_NECROMANCERS;
             }
@@ -589,9 +603,18 @@ mod tests {
         let mut unknown = seen("0", "1.75", (33, 8));
         unknown.weapon.clear();
         assert_eq!(foe(&unknown, Profession::Necromancer).reach, 740.0);
-        let wand = range::exact::SPELL;
-        assert_eq!(reach((60, 1), Profession::Necromancer), wand);
-        assert_eq!(reach((21, 14), Profession::Elementalist), wand);
+        let bow = range::exact::LONGBOW;
+        assert_eq!(reach((60, 1), Profession::Necromancer), bow);
+        assert_eq!(reach((21, 14), Profession::Elementalist), bow);
+    }
+
+    /// Scuttle Fish have no weapon, and Crimson Skulls a wand or a staff. A warrior without a weapon still has to come close.
+    #[test]
+    fn creatures_without_a_weapon_shoot_as_far_as_a_longbow() {
+        let reach = |code, profession| foe(&seen(code, "1.75", (60, 1)), profession).reach;
+        assert_eq!(reach("512", Profession::Monk), 1_498.0);
+        assert_eq!(reach("14", Profession::Monk), 1_248.0);
+        assert_eq!(reach("512", Profession::Warrior), 144.0);
     }
 
     /// https://wiki.guildwars.com/wiki/Holy_damage
@@ -722,7 +745,7 @@ mod tests {
         let bow = |time| foe(&seen("513", time, (0, 0)), Profession::Ranger).name;
         assert_eq!(
             [bow("2.025"), bow("2.475"), bow("2.7")],
-            ["shortbow", "recurve bow", "hornbow"]
+            ["shortbow", "longbow", "hornbow"]
         );
     }
 

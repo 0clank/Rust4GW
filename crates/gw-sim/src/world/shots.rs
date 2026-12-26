@@ -27,7 +27,7 @@ const DODGED_FROM: f32 = 110.0;
 // shots of wands and staves on targets of all heights fit 700 to 800, and 298 of bows fit that too
 const TWICE_FROM: f32 = 750.0;
 const MOST_FROM_ABOVE: f32 = 2.0;
-/// What bows reach more for each unit that they are higher, and less for each unit that they are lower.
+/// What bows and creatures without a weapon reach more for each unit that they are higher, and less for each unit that they are lower.
 // From 5,492 recorded shots of bone fiends: 712 at the same height, 849 from 242 above, 975 from 427 above and 632 from 238 below.
 // The shots of wands never went further than 1,270
 const FURTHER_FROM_ABOVE: f32 = 0.55;
@@ -144,10 +144,12 @@ impl World {
         }
     }
 
-    /// How far its attacks fly to this target. From above it is more, except with wands and staves.
+    /// How far its attacks fly to this target. From above it is more, except with wands and staves, whose shots have no speed of
+    /// their own.
     pub(super) fn reach_to(&self, index: usize, target: usize, range: f32) -> f32 {
         let unit = &self.units[index];
-        if !unit.shoots() || unit.shot_speed(None) == USUAL_SPEED {
+        let own_speed = unit.fighter.as_ref().and_then(|it| it.shot_speed);
+        if !unit.shoots() || own_speed.is_none() {
             return range;
         }
         let higher = self.stands_higher(index, target);
