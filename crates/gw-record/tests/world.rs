@@ -1286,6 +1286,23 @@ fn spirits_of_the_foes_are_no_foes() {
     );
 }
 
+/// From the vanquish of Bukdek Byway: near its exit stands a friend of the kind of 18 foes, and the game shows it as a spirit.
+/// All 18 were missing.
+#[test]
+fn foes_that_walk_are_no_spirits_because_a_friend_is_shown_as_one() {
+    let home = Home::new("friend-as-spirit");
+    let friend = foe(9000, 9, 4249, r#""x":3000,"y":0"#).replace("foe", "spirit");
+    let text = ARRIVED.to_owned()
+        + &foe(0, 7, 4249, r#""x":1000,"y":0"#)
+        + r#"{"t":1000,"is":"places","all":[{"a":7,"hp":100,"x":1100,"y":0,"v":100}]}
+"# + &friend;
+    home.add(1, &text);
+    let models: Vec<_> = home.foes().iter().map(|kind| kind.model).collect();
+    assert_eq!(models, [4249]);
+    let spawns = home.sql("SELECT count(*) AS foes FROM spawn");
+    assert!(spawns.ends_with("\n1"), "{spawns}");
+}
+
 /// From the vanquish of Minister Cho's Estate: 9 of 212 foes had the number and the model of one that had died before.
 #[test]
 fn another_foe_with_the_number_of_a_dead_one_is_a_foe_too() {
