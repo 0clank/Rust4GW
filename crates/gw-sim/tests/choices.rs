@@ -373,15 +373,22 @@ fn uses_from(away: f32, make: impl Fn() -> SimSkill) -> usize {
     uses.sum()
 }
 
-/// Recorded foes took Inferno, Aftershock or Unholy Feast in 4% of 619 choices with nobody near and in 31% of 124 with somebody.
+/// Recorded foes began 2 of 72 such skills with nobody near: Inferno, Aftershock, Unholy Feast, Shockwave and "None Shall Pass!".
 #[test]
 fn foes_seldom_use_what_harms_only_those_around_them_while_nobody_is_there() {
     let inferno = || {
         let burns = Deed::new(Does::Damage(1, None), around(156.0));
         skill(5, SkillKind::Spell, Aim::Own, [burns])
     };
-    let (far, near) = (uses_from(900.0, inferno), uses_from(100.0, inferno));
-    assert!(far > 0 && 2 * far < near, "{far} and {near}");
+    let shout = || {
+        let falls = Deed::new(Does::KnockDown(ms(2_000)), around(252.0));
+        let faster = Deed::new(Does::RechargeBy(Which::This, ms(1_000)), To::Own);
+        skill(5, SkillKind::Shout, Aim::Own, [falls, faster])
+    };
+    for make in [inferno as fn() -> SimSkill, shout] {
+        let (far, near) = (uses_from(900.0, make), uses_from(100.0, make));
+        assert!(15 * far < near, "{far} and {near}");
+    }
 }
 
 /// With somebody beside them recorded foes touched it in 47% of 720 choices after a skill, although other spells were ready.
