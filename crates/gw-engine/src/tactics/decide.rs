@@ -63,8 +63,9 @@ pub(super) struct Scene<'a> {
     pub effects: Vec<(SkillId, Option<Duration>)>,
     /// Foes that have just blocked something.
     pub blocking: Vec<AgentId>,
-    /// On whom a skill was used, and how long ago.
-    pub used_on: HashMap<(SkillId, AgentId), Duration>,
+    /// When a skill was last used on somebody, and what time it is now.
+    pub used_on: &'a HashMap<(SkillId, AgentId), Duration>,
+    pub now: Duration,
     /// The spirits that the player has made, by the skill.
     pub made: &'a HashMap<SkillId, Made>,
     /// Tells what sort of skill others use.
@@ -552,7 +553,10 @@ impl Scene<'_> {
     /// It was used on the target a short time ago, and its effect cannot be seen there.
     fn is_too_soon(&self, place: &Place, target: &Agent) -> bool {
         let used = self.used_on.get(&(place.skill.id, target.id));
-        used.is_some_and(|ago| ago.as_secs_f32() < place.rule.again_after)
+        used.is_some_and(|at| {
+            let ago = self.now.saturating_sub(*at);
+            ago.as_secs_f32() < place.rule.again_after
+        })
     }
 
     /// Another weapon spell of the player that the ally still has, and that this one would end. One for somebody who is hurt does.

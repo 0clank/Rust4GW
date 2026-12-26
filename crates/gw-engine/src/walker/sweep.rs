@@ -1,6 +1,6 @@
 //! Searching a whole map: for foes, or only to see all of it. No list of points is needed, only the walkable ground.
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, VecDeque};
 use std::time::Duration;
 
 use gw_api::vanquish::{VanquishState, vanquish_state};
@@ -9,7 +9,7 @@ use gw_core::{Agent, AgentId, Error, Instance, Position, Result, Session, range}
 use super::{NEAR, STEP_OFF_LIMIT, Stops, Walked, Walker, step_off};
 use crate::Ended;
 use crate::farm::Unstuck;
-use crate::pathing::{CellId, MAX_LEG, Search, Tour, Waypoint};
+use crate::pathing::{CellId, CellSet, MAX_LEG, Search, Tour, Waypoint};
 use crate::targets::foes_around;
 use crate::watch::{self, Around, Halt, View, Watch, finish};
 
@@ -106,11 +106,11 @@ pub(super) struct Swept {
     first_failures: u32,
     /// The game counts the foes, as this is hard mode.
     is_counted: bool,
-    seen: HashSet<CellId>,
+    seen: CellSet,
     /// What was seen from as near as [`Sweep::closer`] says, until that is all that counts.
-    seen_closer: HashSet<CellId>,
+    seen_closer: CellSet,
     /// Could not be reached. Tried again at the end.
-    skipped: HashSet<CellId>,
+    skipped: CellSet,
     /// The plan for what was not seen yet.
     tour: Tour,
     /// What the player goes to see now, without what it has seen on the way there.
@@ -442,7 +442,9 @@ impl Walker {
             return;
         };
         let cells = self.ground.cells_seen_from(from, sweep.cover);
-        self.swept.goal.retain(|cell| !cells.contains(cell));
+        let mut now = CellSet::default();
+        now.extend(cells.iter().copied());
+        self.swept.goal.retain(|cell| !now.contains(cell));
         self.swept.seen.extend(cells);
         if let Some(closer) = sweep.closer {
             let cells = self.ground.cells_seen_from(from, closer);
@@ -819,7 +821,7 @@ impl Walker {
                     };
                     search.reached().iter().take_while(is_near)
                 });
-                self.swept.skipped.extend(near);
+                self.swept.skipped.extend(near.copied());
             }
             _ => {
                 tell("leaving everything else for later");

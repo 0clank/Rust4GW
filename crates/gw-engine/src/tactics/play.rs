@@ -281,9 +281,8 @@ impl Fighter<'_> {
             agents: &view.agents,
             effects: effects(watch)?,
             blocking: self.memory.blocking.keys().copied().collect(),
-            used_on: (self.memory.used_on.iter())
-                .map(|(key, at)| (*key, now.saturating_sub(*at)))
-                .collect(),
+            used_on: &self.memory.used_on,
+            now,
             made: self.memory.spirits.made(),
             book: skills.book,
         };
