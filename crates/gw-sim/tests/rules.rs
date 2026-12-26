@@ -248,7 +248,7 @@ fn a_foe_does_not_begin_again_at_once_after_an_interrupt() {
             }
         }
         let pause = begun(&sim)[1] - stopped.unwrap().at;
-        assert!(pause >= ms(600), "{pause:?}");
+        assert!(pause >= ms(500), "{pause:?}");
     }
 }
 
@@ -296,6 +296,83 @@ fn a_foe_attacks_after_an_interrupt_if_it_did_before() {
     let (after_attack, at_first) = (part_that_goes_on(true), part_that_goes_on(false));
     assert!(after_attack < 0.3, "{after_attack}");
     assert!(at_first > 0.6, "{at_first}");
+}
+
+/// A foe whose spell was interrupted, how long after the beginning of that it began the next one, and how long after the interruption it
+/// attacked, if it did so first. Either it attacked before the spell, or that was its first deed.
+fn after_an_interrupt(has_attacked: bool) -> Vec<(Duration, Option<Duration>)> {
+    let spell = at_foe(1, Does::Damage(1, None)).activation(ms(3_000));
+    let foe = Foe::at(900.0, 0.0).health(1_000).reach(1_000.0);
+    let foe = foe.fighter(unarmed().energy(1_000));
+    let foe = foe.skill(spell.energy(0).recharge(ms(0)));
+    let stop = at_foe(2, Does::Interrupt { only_spells: true });
+    let times = |seed: u64| {
+        let scenario = Scenario::new(field([foe.clone()])).player(player([stop.clone()]));
+        let sim = scenario.seed(seed).start();
+        let deeds = || -> Vec<(Duration, bool)> {
+            let log = sim.log();
+            let deeds = log.iter().filter_map(|it| match it.what {
+                Happened::SkillBegun { skill, .. } if skill.0 == 1 => Some((it.at, true)),
+                Happened::Attacks { by, .. } if by != AgentId(1) => Some((it.at, false)),
+                _ => None,
+            });
+            deeds.collect()
+        };
+        let is_there = |deeds: &[(Duration, bool)]| match has_attacked {
+            true => deeds.windows(2).any(|two| !two[0].1 && two[1].1),
+            false => !deeds.is_empty(),
+        };
+        while !is_there(&deeds()) {
+            wait(&sim, 100);
+        }
+        let before = deeds();
+        let (begun, is_spell) = *before.last().unwrap();
+        if !is_spell || !has_attacked && before.len() > 1 {
+            return None;
+        }
+        wait(&sim, 200 + 37 * seed % 800);
+        use_skill(&sim, 1, 0);
+        wait(&sim, 20_000);
+        let stopped = sim.log().into_iter().find_map(|it| match it.what {
+            Happened::Interrupted { .. } => Some(it.at),
+            _ => None,
+        })?;
+        let after = deeds().split_off(before.len());
+        let next = after.iter().find(|it| it.1)?.0 - begun;
+        let attacked = (!after[0].1).then(|| after[0].0 - stopped);
+        Some((next, attacked))
+    };
+    (0..80).filter_map(times).collect()
+}
+
+/// In recordings 57% of 1,250 such next skills began 2.0 to 2.4 s after the beginning of the one that was interrupted, and 6% before that.
+/// Of 1,178 attacks 81% began within 0.4 s of the interruption.
+#[test]
+fn a_foe_that_attacks_does_so_again_at_once_after_an_interrupt_and_keeps_its_two_seconds() {
+    let all = after_an_interrupt(true);
+    assert!(all.len() > 40, "{}", all.len());
+    let early = all.iter().filter(|it| it.0 < ms(1_990)).count();
+    assert!(early * 7 < all.len(), "{early} of {}", all.len());
+    let on_time = |it: &Duration| it.as_millis() % 2_000 < 600;
+    let on_time = all.iter().filter(|it| on_time(&it.0)).count();
+    assert!(on_time * 4 > all.len() * 3, "{on_time} of {}", all.len());
+    let mut attacks: Vec<_> = all.iter().filter_map(|it| it.1).collect();
+    attacks.sort_unstable();
+    assert!(attacks.len() * 5 > all.len() * 4, "{}", attacks.len());
+    let middle = attacks[attacks.len() / 2];
+    assert!(middle <= ms(300), "{middle:?}");
+}
+
+/// In recordings 21% of 830 such next skills began 1.0 s after the beginning of the one that was interrupted, 27% 1.5 s and 14% 2.0 s after
+/// it, and 1% at each tenth of a second between them.
+#[test]
+fn a_foe_that_uses_skill_after_skill_looks_at_a_half_second_after_an_interrupt() {
+    let all = after_an_interrupt(false);
+    assert!(all.len() > 30, "{}", all.len());
+    // It thinks each 0.1 s
+    let on_time = |it: &Duration| it.as_millis() % 500 <= 100;
+    let on_time = all.iter().filter(|it| on_time(&it.0)).count();
+    assert!(on_time * 3 > all.len() * 2, "{on_time} of {}", all.len());
 }
 
 /// In recordings a quarter of the skills that broke off an attack of a hero came in its first 0.4 s, and a quarter after 1.1 s.

@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use gw_core::{Agent, AgentId, FightMessage, Position, Told, range};
 
-use super::choose::begins_to_attack;
+use super::choose::{Looked, begins_to_attack};
 use super::contagion::is_of_same_kind;
 use super::shots::lands_after;
 use super::units::{Due, Mark, shown_of};
@@ -226,9 +226,29 @@ const ARMOR_OF_SPIRITS: i32 = 6;
 /// foe did the same damage to the spirits of the levels 12 to 16, and less to those of level 18 and 20. But critical hits with chaos,
 /// dark and holy damage did as much more to those of a lower level as physical ones.
 const LEAST_ARMOR_OF_SPIRITS: i32 = 100;
-/// Foes and heroes begin nothing for so long after a skill of theirs was interrupted. In recordings of seven maps 850 foes began the
-/// next skill after 0.5 s at the earliest, and half of them within 1.5 s.
+/// Heroes begin nothing for so long after a skill of theirs was interrupted, and foes without rules.
 const AFTER_INTERRUPT: Duration = ms(600);
+/// Foes do not look for the next skill earlier than this after one was interrupted. The wiki has nothing about it. In recordings of 21
+/// maps none of 1,060 that used one skill after the other did, and 80% of their next skills began 1.0, 1.5, 2.0 or 2.5 s after the
+/// beginning of the one that was interrupted.
+const FOES_AFTER_INTERRUPT: Duration = ms(500);
+/// Chance that they leave out the first half second after that: the next skill came 0.5 to 0.95 s after the interruption in 48% of 830
+/// recorded cases, and 0.95 to 1.45 s after it in 28%.
+const LOOKS_LATER_AFTER_INTERRUPT: f32 = 0.25;
+/// So long after an interrupted skill a foe thinks of its attacks again, each as often as the others. Of 1,178 recorded ones 33% attacked
+/// at once, 17% after 0.1 s, 27% after 0.2 s and 11% after 0.4 s, and up to 0.1 s of that passes until it thinks.
+const ATTACKS_AFTER_INTERRUPT: [Duration; 10] = [
+    Duration::ZERO,
+    Duration::ZERO,
+    Duration::ZERO,
+    Duration::ZERO,
+    ms(100),
+    ms(200),
+    ms(200),
+    ms(200),
+    ms(300),
+    ms(500),
+];
 /// Of the party, and of foes in hard mode. The four arrows of everybody bring it back. https://wiki.guildwars.com/wiki/Spirit has 31 and
 /// 41, and https://wiki.guildwars.com/wiki/Spirit_Siphon 30 for full energy. Recorded: that spell took 20 with 68% and 19 with 64%, in
 /// 90% of 1,600 uses. That fits 30.
@@ -3753,8 +3773,33 @@ impl World {
             if matches!(unit.doing, Doing::Use(slot, _) if slot == cast.slot) {
                 unit.doing = Doing::Nothing;
             }
+            if unit.is_foe() && unit.fighter.is_some() {
+                self.foe_goes_on(index, cast.begun_at, kind);
+            }
         }
         Some(kind)
+    }
+
+    /// When a foe attacks and looks for a skill again whose skill has been stopped.
+    fn foe_goes_on(&mut self, index: usize, begun_at: Duration, kind: SkillKind) {
+        let now = self.now;
+        let place = (self.dice.roll() * ATTACKS_AFTER_INTERRUPT.len() as f32) as usize;
+        let late = ATTACKS_AFTER_INTERRUPT[place.min(ATTACKS_AFTER_INTERRUPT.len() - 1)];
+        let waits = match self.dice.roll() < LOOKS_LATER_AFTER_INTERRUPT {
+            true => 2 * FOES_AFTER_INTERRUPT,
+            false => FOES_AFTER_INTERRUPT,
+        };
+        let looks_at = self.looks_after(&Looked {
+            begun_at,
+            busy: now.saturating_sub(begun_at) + waits,
+            attacks: kind == SkillKind::Attack || self.units[index].was_attacking,
+            looks_at_once: 0.0,
+        });
+        let unit = &mut self.units[index];
+        unit.free_at = now + late;
+        // The spell broke off its last attack, so that does not have to end first
+        unit.next_hit = unit.next_hit.min(unit.free_at);
+        unit.attacks_until = looks_at;
     }
 
     /// Which skills of `target` a deed means.
