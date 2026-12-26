@@ -57,12 +57,12 @@ pub fn with_weapons(
     let Some(numbers) = skills::numbers(SkillId(id)) else {
         return made;
     };
-    let seconds = skills::at_rank(numbers.duration, own) as f32;
-    let lasts = 1_000.0 * seconds * effects::longer_weapons(own);
-    let lasts = Duration::from_millis(lasts.round() as u64);
+    let seconds = u64::from(skills::at_rank(numbers.duration, own));
     let stays = weapons.iter().filter_map(|(id, weapon)| {
         let read = effects::read(*id, weapon, |_| own, 0.0)?;
-        Some(read.skill.leaves().next()?.clone().lasting(lasts))
+        let stay = read.skill.leaves().next()?.clone();
+        let stay = stay.lasting(Duration::from_secs(seconds));
+        Some(stay.longer(effects::longer_weapons(own)))
     });
     let does = Does::LeavesOneOf(stays.collect());
     let others = To::AlliesAround(range::exact::EARSHOT);

@@ -276,7 +276,7 @@ impl Gear {
         };
         let skill = skill.halves(chance(&self.halves_casting), chance(&self.halves_recharge));
         if kind == SkillKind::Enchantment && self.longer_enchantments > 0 {
-            return skill.leaves_longer(1.0 + self.longer_enchantments as f32 / 100.0);
+            return skill.leaves_longer(self.longer_enchantments);
         }
         skill
     }

@@ -10,7 +10,7 @@ use super::{Happened, THINK, TICK, World};
 use crate::fight::{
     AddedArmor, Against, Condition, DamageKind, Deed, Does, ELEMENTS, Each, Fighter, Gives, Guard,
     Immune, Laid, LaidWhat, Minion, OnlyIf, Pending, Per, Piece, SecondStrike, SkillKind, Spirit,
-    Stay, Staying, To, Trap, When, Which, While, Zone, ZoneFor,
+    Stay, Staying, To, Trap, When, Which, While, Zone, ZoneFor, whole_seconds_of,
 };
 use crate::ms;
 use crate::scenario::{Effect, SimSkill};
@@ -3751,11 +3751,13 @@ impl World {
         let longer = causes.map(|it| &it.upgrades.longer_conditions);
         let mut stay = stay.clone();
         stay.unchanged = stay.lasts;
+        // Percent more and less that it stays
+        let mut changes = Vec::new();
         if let (Some(longer), Some(it)) = (longer, stay.condition)
             && longer.contains(&it)
             && passed_on.is_none()
         {
-            stay.lasts = stay.lasts.mul_f32(1.33);
+            changes.push(33);
         }
         let is_immune = |immune| self.units[target].is_immune(immune);
         let unit = &self.units[target];
@@ -3793,37 +3795,27 @@ impl World {
             return;
         }
         let unit = &self.units[by.index];
-        let of_maker = match passed_on {
-            Some(_) => 0,
-            None => {
-                unit.longer(stay.condition, kind, true)
-                    + unit.sum(|gives| match gives {
-                        Gives::Longer(which, percent) if is_left_by(which, kind, skill) => {
-                            Some(percent)
-                        }
-                        _ => None,
-                    })
-            }
-        };
-        let unit = &self.units[target];
-        let of_target = unit.longer(stay.condition, kind, false)
-            + unit.sum(|gives| match gives {
-                Gives::LongerOnIt(which, percent) if is_left_by(which, kind, skill) => {
-                    Some(percent)
-                }
+        if passed_on.is_none() {
+            changes.extend(unit.longer(stay.condition, kind, true));
+            changes.extend(unit.all_given().filter_map(|gives| match gives {
+                Gives::Longer(which, percent) if is_left_by(which, kind, skill) => Some(percent),
                 _ => None,
-            });
-        stay.lasts = stay
-            .lasts
-            .mul_f32((100 + of_maker + of_target).max(0) as f32 / 100.0);
-        let unit = &mut self.units[target];
-        if let Some(fighter) = &unit.fighter {
-            stay.lasts = match stay.condition {
-                Some(it) if fighter.shorter_conditions.contains(&it) => stay.lasts.mul_f32(0.8),
-                None if kind == SkillKind::Hex => stay.lasts * (100 - fighter.shorter_hexes) / 100,
-                _ => stay.lasts,
-            };
+            }));
         }
+        let unit = &mut self.units[target];
+        changes.extend(unit.longer(stay.condition, kind, false));
+        changes.extend(unit.all_given().filter_map(|gives| match gives {
+            Gives::LongerOnIt(which, percent) if is_left_by(which, kind, skill) => Some(percent),
+            _ => None,
+        }));
+        if let Some(fighter) = &unit.fighter {
+            match stay.condition {
+                Some(it) if fighter.shorter_conditions.contains(&it) => changes.push(-20),
+                None if kind == SkillKind::Hex => changes.push(-(fighter.shorter_hexes as i32)),
+                _ => {}
+            }
+        }
+        stay.lasts = changed_time(stay.lasts, &changes, kind == SkillKind::Enchantment);
         // What one use of a skill leaves on somebody is one thing, in how many parts it may come
         let same = unit.staying.iter_mut().find(|it| {
             stay.condition.is_none()
@@ -4961,6 +4953,31 @@ fn is_left_by(which: Which, kind: SkillKind, id: gw_core::SkillId) -> bool {
     }
 }
 
+/// How long something stays if so many percent more and less apply to it, each in whole seconds.
+fn changed_time(time: Duration, changes: &[i32], is_enchantment: bool) -> Duration {
+    let mut now = time;
+    for &percent in changes {
+        // https://wiki.guildwars.com/wiki/Rune: each part is taken from the whole time, two times 20% of 8 s leave 4 s. Of enchantments
+        // one after the other is taken from what is there: https://wiki.guildwars.com/wiki/Of_Enchanting
+        let of = if is_enchantment { now } else { time };
+        let part = percent.unsigned_abs();
+        now = match percent {
+            0.. => now + whole_seconds_of(of, part),
+            // https://wiki.guildwars.com/wiki/Tranquility: "Enchantment durations are rounded down"
+            _ if is_enchantment => {
+                let left = of * 100_u32.saturating_sub(part) / 100;
+                Duration::from_secs(left.as_secs())
+            }
+            // https://wiki.guildwars.com/wiki/Soul_Ignition: only more than 50% less leave nothing of 1 s
+            _ => {
+                let less = (of.as_millis() * u128::from(part) + 49_999) / 100_000;
+                now.saturating_sub(Duration::from_secs(less as u64))
+            }
+        };
+    }
+    now
+}
+
 /// Whether somebody stands in the way of what flies from one point to the other. How close that has to be is made up.
 fn is_between(at: Position, from: Position, to: Position) -> bool {
     const IN_THE_WAY: f32 = 80.0;
@@ -5169,17 +5186,23 @@ impl Unit {
     }
 
     /// Percent that something stays longer because of what the one who makes it has on, or because of what the one who gets it has.
-    fn longer(&self, condition: Option<Condition>, kind: SkillKind, makes: bool) -> i32 {
-        self.sum(|gives| match (gives, condition, kind) {
-            (Gives::ConditionsLonger(percent), Some(_), _)
-            | (Gives::HexesLonger(percent), None, SkillKind::Hex)
-            | (Gives::EnchantmentsLonger(percent), None, SkillKind::Enchantment)
-                if makes == (percent > 0) =>
-            {
-                Some(percent)
-            }
-            _ => None,
-        })
+    fn longer(
+        &self,
+        condition: Option<Condition>,
+        kind: SkillKind,
+        makes: bool,
+    ) -> impl Iterator<Item = i32> {
+        self.all_given()
+            .filter_map(move |gives| match (gives, condition, kind) {
+                (Gives::ConditionsLonger(percent), Some(_), _)
+                | (Gives::HexesLonger(percent), None, SkillKind::Hex)
+                | (Gives::EnchantmentsLonger(percent), None, SkillKind::Enchantment)
+                    if makes == (percent > 0) =>
+                {
+                    Some(percent)
+                }
+                _ => None,
+            })
     }
 
     fn sum(&self, which: impl Fn(Gives) -> Option<i32>) -> i32 {

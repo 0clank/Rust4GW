@@ -11,7 +11,7 @@ use gw_core::{
     ModelId, Position, Profession, Skill, SkillId, Square, Strike, TitleId, WorldRectangle, range,
 };
 
-use crate::fight::{Aim, Deed, Does, Fighter, Gives, SkillKind, While};
+use crate::fight::{Aim, Deed, Does, Fighter, Gives, SkillKind, While, whole_seconds_of};
 use crate::sides::Side;
 use crate::unit::WALKING_SPEED;
 use crate::world::patrol::Round;
@@ -1272,12 +1272,14 @@ impl SimSkill {
         self
     }
 
-    /// What it leaves on somebody stays so many times as long. For enchantments.
-    pub fn leaves_longer(mut self, times: f32) -> Self {
+    /// What it leaves on somebody stays so many percent longer. For enchantments.
+    // https://wiki.guildwars.com/wiki/Of_Enchanting: "It increases the duration by at least one second"
+    pub fn leaves_longer(mut self, percent: u32) -> Self {
+        let least = Duration::from_secs(1);
         let others = self.sometimes.iter_mut().flat_map(|(_, deeds)| deeds);
         for deed in self.deeds.iter_mut().chain(others) {
             if let Does::Leaves(stay) = &mut deed.what {
-                *stay = stay.clone().longer(times);
+                stay.lasts += whole_seconds_of(stay.lasts, percent).max(least);
             }
         }
         self

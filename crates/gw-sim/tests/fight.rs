@@ -2379,9 +2379,12 @@ fn a_rune_of_absorption_takes_points_off_physical_damage_only() {
 
 /// How many milliseconds something stays on a foe.
 fn stays_on(fighter: Fighter, kind: SkillKind, stay: Stay, sign: u32) -> u64 {
-    let skill = at_foe(1, kind, Does::Leaves(stay)).activation(ms(50));
+    leaves_on(fighter, at_foe(1, kind, Does::Leaves(stay)), sign)
+}
+
+fn leaves_on(fighter: Fighter, skill: SimSkill, sign: u32) -> u64 {
     let sim = Scenario::new(field().foe(target(fighter)))
-        .player(mage([skill]))
+        .player(mage([skill.activation(ms(50))]))
         .start();
     use_skill(&sim, 1);
     let is_on = || sim.world(|world| world.foes()[0].effects & sign != 0);
@@ -2405,6 +2408,53 @@ fn a_rune_of_clarity_shortens_only_its_own_conditions() {
     let own = with(Condition::Bleeding);
     assert!((9_800..=10_200).contains(&other), "{other}");
     assert!((7_800..=8_200).contains(&own), "{own}");
+}
+
+/// https://wiki.guildwars.com/wiki/Rune: two times 20% less of 8 s leave 4 s, and of 7 s 5 s.
+/// https://wiki.guildwars.com/wiki/Soul_Ignition: half of 1 s is still 1 s.
+#[test]
+fn a_condition_loses_whole_seconds_for_each_thing_that_shortens_it() {
+    let left_of = |seconds, fighter| {
+        let bleeds = Stay::condition(Condition::Bleeding, Duration::from_secs(seconds));
+        stays_on(fighter, SkillKind::Spell, bleeds, Agent::EFFECT_BLEEDING)
+    };
+    let less = |percent: i32| Stay::new(LONG).gives(Gives::ConditionsLonger(-percent));
+    let twice = || {
+        let rune = Fighter::new(20).shorter_condition(Condition::Bleeding);
+        rune.always(SkillId(547), less(20))
+    };
+    let half = Fighter::new(20).always(SkillId(547), less(50));
+    for (lasted, wanted) in [
+        (left_of(8, twice()), 4_000),
+        (left_of(7, twice()), 5_000),
+        (left_of(1, half), 1_000),
+    ] {
+        assert!(lasted.abs_diff(wanted) <= 200, "{lasted} not {wanted}");
+    }
+}
+
+/// https://wiki.guildwars.com/wiki/Of_Enchanting: at least 1 s more. https://wiki.guildwars.com/wiki/Tranquility: rounded down.
+#[test]
+fn an_enchantment_gains_and_loses_whole_seconds() {
+    let left_of = |seconds, longer, fighter| {
+        let stay = Stay::new(Duration::from_secs(seconds));
+        let skill = at_foe(1, SkillKind::Enchantment, Does::Leaves(stay));
+        let skill = match longer {
+            0 => skill,
+            _ => skill.leaves_longer(longer),
+        };
+        leaves_on(fighter, skill, Agent::EFFECT_ENCHANTED)
+    };
+    let usual = || Fighter::new(20);
+    let tranquility = Stay::new(LONG).gives(Gives::EnchantmentsLonger(-30));
+    let hurried = usual().always(SkillId(547), tranquility);
+    for (lasted, wanted) in [
+        (left_of(2, 20, usual()), 3_000),
+        (left_of(8, 20, usual()), 10_000),
+        (left_of(8, 0, hurried), 5_000),
+    ] {
+        assert!(lasted.abs_diff(wanted) <= 200, "{lasted} not {wanted}");
+    }
 }
 
 #[test]
