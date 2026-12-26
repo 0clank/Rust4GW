@@ -346,7 +346,7 @@ fn after_an_interrupt(has_attacked: bool) -> Vec<(Duration, Option<Duration>)> {
 }
 
 /// In recordings 57% of 1,250 such next skills began 2.0 to 2.4 s after the beginning of the one that was interrupted, and 6% before that.
-/// Of 1,178 attacks 81% began within 0.4 s of the interruption.
+/// Of 1,178 attacks 92% began within 0.4 s of the interruption.
 #[test]
 fn a_foe_that_attacks_does_so_again_at_once_after_an_interrupt_and_keeps_its_two_seconds() {
     let all = after_an_interrupt(true);
