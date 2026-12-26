@@ -25,6 +25,12 @@
 		{"do": "follow", "note": "With Master Togo", "model": 3171, "at": [6914, -102], "until": [9713, -10093], "seconds": 600},
 		{"do": "hold", "note": "Hold the place", "at": [9770, -10160], "seconds": 480, "quiet": 60},
 		{"do": "follow", "note": "With Master Togo", "model": 3171, "at": [9713, -10093], "until": [999, -15879], "seconds": 600},
-		{"do": "mission", "map": "DRAGONS_THROAT", "goals": [{"name": "Destroy Shiro's construct", "way": [[999, -15879], [162, -17307]]}]}
+		{
+			"do": "mission",
+			"map": "DRAGONS_THROAT",
+			"goals": [
+				{"name": "Destroy Shiro's construct", "way": [[999, -15879], [162, -17307]], "guard": {"model": 3171}}
+			]
+		}
 	]
 }
