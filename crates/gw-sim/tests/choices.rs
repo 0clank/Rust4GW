@@ -341,6 +341,60 @@ fn part_on_a_spirit_once(does: &[Does], by: Profession, seed: u64) -> f32 {
     on_spirit.count() as f32 / all.len() as f32
 }
 
+/// Eight foes only attack from afar for two minutes, in several fights. Which part of the attacks is on whoever has so much
+/// health when unhurt.
+fn part_on(health: u32, player: &Character, hero: Option<&Character>) -> f32 {
+    let mut all = Vec::new();
+    for seed in 1..=12 {
+        let map = Map::explorable(MapId(1), Position::new(0.0, 0.0));
+        let foes = (0..8).map(|_| foe([]));
+        let map = foes.fold(map, Map::foe);
+        let scenario = Scenario::new(map).player(player.clone()).seed(seed);
+        let scenario = hero.iter().fold(scenario, |all, hero| {
+            all.hero(HeroId(1), Character::clone(hero))
+        });
+        let sim = scenario.start();
+        // What the player makes
+        for slot in 1..=2 {
+            let slot = SkillSlot::new(slot).unwrap();
+            let _ = sim.send(&Command::UseSkill { slot, target: None });
+            wait(&sim, 2_000);
+        }
+        attack(&sim);
+        wait(&sim, 120_000);
+        let player = sim.world(|world| world.player().unwrap().id);
+        let by_foes = sim.log().into_iter().filter_map(|it| match it.what {
+            Happened::Attacks { by, target } if by != player => target,
+            _ => None,
+        });
+        all.extend(by_foes.map(|id| sim.world(|world| world.most_health(id)) == Some(health)));
+    }
+    assert!(all.len() > 1_000, "{}", all.len());
+    all.iter().filter(|it| **it).count() as f32 / all.len() as f32
+}
+
+fn makes_spirit(id: u32, level: u32) -> SimSkill {
+    let spirit = Deed::new(Does::Summon(Spirit::new(level, ms(600_000))), To::Own);
+    skill(id, SkillKind::Ritual, Aim::Own, [spirit])
+}
+
+/// In 2,200 recorded choices of foes who turned to somebody else in a fight, one with 100 points of health less was chosen 2.7 times as
+/// often. https://wiki.guildwars.com/wiki/Foe: they go for the weakest, by health.
+#[test]
+fn foes_who_turn_in_a_fight_go_for_whoever_has_less_health() {
+    let hero = player([]).health(620).reach(1_000.0);
+    let on_weak = part_on(420, &player([]).health(420), Some(&hero));
+    assert!(on_weak > 0.72, "{on_weak}");
+}
+
+/// A spirit has 20 points of health and 6 of armor for each level. In about 15,000 recorded choices foes went only by its health.
+#[test]
+fn the_armor_of_a_spirit_does_not_keep_foes_away() {
+    let rituals = [makes_spirit(1, 12), makes_spirit(2, 15)];
+    let on_strong = part_on(300, &player(rituals).health(570), None);
+    assert!(on_strong > 0.13, "{on_strong}");
+}
+
 /// In 3,843 recorded choices the target of the last skill counted for more than whom the foe attacked between them.
 #[test]
 fn a_foe_who_casts_from_afar_goes_on_with_the_target_of_its_last_skill() {

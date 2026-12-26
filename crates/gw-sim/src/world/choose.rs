@@ -26,6 +26,9 @@ pub(super) const NEAR: f32 = 300.0;
 /// Chance that a foe looks for a target anew each 100 ms, also in the middle of an attack. It often finds the same again. With it as
 /// many attacks after attacks are on another target than in recordings of eight maps, 14% from afar and 13% hand to hand.
 const LOOKS_AGAIN: f32 = 0.019;
+/// The same for one that attacks somebody of the party from afar. Recorded foes left them after 24% of 4,241 attacks, and minions after 14%
+/// of 3,049. With the usual chance it was 21 and 15%.
+const LOOKS_AGAIN_FROM_PARTY: f32 = 0.0235;
 /// The same for one that attacks a spirit, from afar and hand to hand. Recorded foes left one that was still in reach after 14% of 830
 /// attacks from afar and 5% of 425 by hand, and one of the party after 19 and 10%.
 const LOOKS_AGAIN_FROM_SPIRIT: (f32, f32) = (0.0105, 0.007);
@@ -736,6 +739,8 @@ impl World {
             by_reach(LOOKS_AGAIN_FROM_SPIRIT)
         } else if is_near && aim.is_some_and(|aim| self.units[aim].minion.is_some()) {
             LOOKS_AGAIN_FROM_MINION
+        } else if !is_near && aim.is_some_and(|aim| self.units[aim].minion.is_none()) {
+            LOOKS_AGAIN_FROM_PARTY
         } else {
             LOOKS_AGAIN
         };
