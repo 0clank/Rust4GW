@@ -56,10 +56,11 @@ const AROUND_TARGET: f32 = 468.0;
 const CREATURES_COME: Duration = Duration::from_millis(900);
 /// https://wiki.guildwars.com/wiki/Corrupted_Scale. The one of the spores has no page, and the same is taken for it.
 const LEVEL_OF_CREATURES: u32 = 10;
-/// Recorded: 59 points were 21% of it.
+/// Recorded for both kinds: 59 points were 21% of it, and 74 were 26%.
 const HEALTH_OF_CREATURES: u32 = 280;
-/// The number of a Corrupted Scale in the game, from the recording. Nobody has recorded a Corrupted Spore.
+/// Their numbers in the game, from the recordings.
 const CORRUPTED_SCALE: u32 = 4017;
+const CORRUPTED_SPORE: u32 = 4018;
 /// "1.56 times the size of the player's aggro radius"
 const SCALES_REACH: f32 = 1.56 * range::exact::EARSHOT;
 /// "About the same effect range as a Necromancer's well spell"
@@ -166,7 +167,7 @@ impl Reader<'_> {
                     .gives(Gives::SlowerCast(Which::Spells, points(1)?))
                     .gives(Gives::HealthPips(-(points(2)? as f32)));
                 let creature = self.creature_of_dragon(SPORES_REACH, stay)?;
-                self.creatures_come(creature);
+                self.creatures_come(creature.model(CORRUPTED_SPORE));
             }
             _ => return None,
         }
