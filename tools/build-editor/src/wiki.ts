@@ -81,7 +81,10 @@ export function describe(page: string): Described | null {
   if (!type && !words) return null;
   const costs = COSTS.map((name) => [name, field(page, name).replace("%", "")]).filter(([, value]) => value && value !== "0");
   const isElite = /^y/i.test(field(page, "elite")) && !/^elite/i.test(type);
-  return { kind: isElite ? `Elite ${type}` : type, costs: Object.fromEntries(costs), words };
+  const kind = isElite ? `Elite ${type}` : type;
+  // Descriptions begin with it too: "Elite Stance. For 5...20 seconds, you ..."
+  const isTwice = words.toLowerCase().startsWith(`${kind.toLowerCase()}. `);
+  return { kind, costs: Object.fromEntries(costs), words: isTwice ? words.slice(kind.length + 2) : words };
 }
 
 interface Answer {

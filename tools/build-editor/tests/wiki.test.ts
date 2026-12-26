@@ -25,7 +25,7 @@ test("a skill loses the marks of the wiki", () => {
 | sacrifice = 10%
 | activation = {{1/4}}
 | recharge = 20
-| description = For {{gr|5|17}} seconds, '''foes''' within [[earshot]] lose {{attribute|{{gr|1|3}} energy}}.{{sic}}<br/> Ends&nbsp;early.
+| description = [[Elite]] [[Enchantment Spell]]. For {{gr|5|17}} seconds, '''foes''' within [[earshot]] lose {{attribute|{{gr|1|3}} energy}}.{{sic}}<br/> Ends&nbsp;early.
 | concise description = Short.
 }}`;
   expect(describeSkill(page)).toEqual({
