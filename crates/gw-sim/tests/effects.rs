@@ -3287,6 +3287,31 @@ fn foes_near() -> To {
     }
 }
 
+/// The wiki does not say whom Unholy Feast leaves out if there are more than it can hit. Recorded ones hit those with the lowest
+/// numbers, which is the party before its spirits and minions, however near they stood.
+#[test]
+fn a_skill_for_a_few_foes_takes_those_who_came_to_the_map_first() {
+    let hit = |to: To| {
+        let foes = [300.0, 200.0, 100.0].map(idle);
+        let feast = skill(1, SkillKind::Spell, Aim::Own, [Deed::new(damage(10), to)]);
+        let sim = use_all(foes, vec![feast]);
+        let ids: Vec<_> = sim.world(|world| world.foes().iter().map(|it| it.id).collect());
+        let hit = sim.log().into_iter().filter_map(|it| match it.what {
+            Happened::Hurt { target, .. } => ids.iter().position(|id| *id == target),
+            _ => None,
+        });
+        let mut hit: Vec<_> = hit.collect();
+        hit.sort_unstable();
+        hit
+    };
+    let range = 1_000.0;
+    let most = Some(2);
+    assert_eq!(hit(To::FoesNear { range, most }), [0, 1]);
+    let most = None;
+    assert_eq!(hit(To::FoesNear { range, most }), [0, 1, 2]);
+    assert_eq!(hit(To::NearestFoe(range)), [2]);
+}
+
 /// https://wiki.guildwars.com/wiki/Spirit_Transfer: 5 for each point that the spirit has really lost, and nothing without one.
 #[test]
 fn healing_can_go_by_the_health_that_a_spirit_lost() {

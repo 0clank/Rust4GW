@@ -374,10 +374,7 @@ impl Reader<'_> {
         match (name, what) {
             // The health goes to the ally whose skill it was
             ("Song of the Mists", "life_stealing") => {
-                let nearest = To::FoesNear {
-                    range: EARSHOT,
-                    most: Some(1),
-                };
+                let nearest = To::NearestFoe(EARSHOT);
                 let deeds = [
                     Deed::new(Does::LoseHealth(points?), nearest),
                     Deed::new(Does::GainHealth(points?), To::Holder),

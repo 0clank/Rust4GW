@@ -1491,7 +1491,9 @@ pub enum To {
     NearestSpirit,
     /// The nearest spirit of either side, as far as spells go.
     NearestAnySpirit,
-    /// Those on the other side who are this close to whoever does it, and at most so many.
+    /// Whoever on the other side is nearest to whoever does it, up to this far.
+    NearestFoe(f32),
+    /// Those on the other side who are this close to whoever does it, and at most so many: those who came to the map first.
     FoesNear {
         range: f32,
         most: Option<usize>,
@@ -1515,6 +1517,11 @@ pub enum To {
     FoesAroundHolder {
         range: f32,
         with_holder: bool,
+    },
+    /// At most so many of them, without the one that has it on.
+    SomeAroundHolder {
+        range: f32,
+        most: usize,
     },
     /// Those on the other side who are this close to the own side's spirit that is nearest to whoever does it,
     FoesAroundSpirit(f32),

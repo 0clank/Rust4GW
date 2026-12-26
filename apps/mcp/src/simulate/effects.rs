@@ -1281,6 +1281,12 @@ mod tests {
         assert_has(1239, 12, &["count: 3", "None)]", "Signet"]);
         // Painful Bond goes by the attacks of spirits, on all that are nearby
         assert_has(1237, 12, &["StruckBySpirit", "range: 252.0", "Hex"]);
+        // Depravity: "that foe and one nearby foe"
+        assert_has(
+            820,
+            12,
+            &["to: Holder", "SomeAroundHolder { range: 252.0, most: 1 }"],
+        );
         // Power Drain gives energy only if the target was casting a spell, also if it could not be interrupted
         assert_has(
             25,

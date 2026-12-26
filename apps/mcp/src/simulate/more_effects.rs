@@ -555,10 +555,7 @@ impl Reader<'_> {
                 foes(range::exact::NEARBY)
             }
             (Some("foes"), None) if effect.only_if.as_deref() == Some("nearest foe") => {
-                To::FoesNear {
-                    range: range::exact::EARSHOT,
-                    most: Some(1),
-                }
+                To::NearestFoe(range::exact::EARSHOT)
             }
             (Some("allies" | "party"), Some(range)) if is_trap => To::AlliesAround(range),
             (Some("allies"), Some(range)) if effect.around.as_deref() == Some("target") => {
@@ -819,6 +816,12 @@ impl Reader<'_> {
             .iter()
             .any(|when| matches!(when, When::UsesOnFoe(_) | When::UsesOnAlly(_)));
         match to {
+            // https://wiki.guildwars.com/wiki/Depravity: "that foe and one nearby foe"
+            To::FoesAround {
+                range,
+                most: Some(most),
+                ..
+            } if is_hex => (user, To::SomeAroundHolder { range, most }),
             To::FoesAround { .. } if is_hex && is_own_doing => (to, To::Holder),
             // Around the one that is hit
             To::FoesAround { range, most, .. } | To::FoesNear { range, most }

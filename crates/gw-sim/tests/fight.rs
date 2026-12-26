@@ -3063,6 +3063,9 @@ fn a_scythe_strikes_up_to_three_foes_who_stand_together() {
     assert_eq!(struck_by_scythe(&foes), [0, 2]);
     let four = [(100.0, 0.0), (90.0, 40.0), (90.0, -50.0), (60.0, 110.0)];
     assert_eq!(struck_by_scythe(&four), [0, 1, 2]);
+    // Whoever came to the map first counts, not the nearest. No recording tells it of scythes, but of all else that is for a few
+    let last_is_near = [(100.0, 0.0), (90.0, 40.0), (60.0, 110.0), (90.0, -50.0)];
+    assert_eq!(struck_by_scythe(&last_is_near), [0, 1, 2]);
     // 178 away, 183 away, and one behind the player that is 120 from the target
     assert_eq!(struck_by_scythe(&[(100.0, 0.0), (140.0, 110.0)]), [0, 1]);
     assert_eq!(struck_by_scythe(&[(100.0, 0.0), (140.0, 118.0)]), [0]);

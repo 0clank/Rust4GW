@@ -493,20 +493,18 @@ impl World {
             return Vec::new();
         }
         let away = |from: usize, other: &usize| self.units[from].distance_to(&self.units[*other]);
-        let nearest = |from: usize, most: usize, is_one: &dyn Fn(&usize) -> bool| {
+        // By their numbers, see Self::those
+        let first = |most: usize, is_one: &dyn Fn(&usize) -> bool| -> Vec<usize> {
             let others = (0..self.units.len()).filter(|&it| it != target && it != index);
             let others =
                 others.filter(|&it| self.units[it].can_be_hurt() && self.are_foes(index, it));
-            let mut others: Vec<usize> = others.filter(is_one).collect();
-            others.sort_by(|a, b| away(from, a).total_cmp(&away(from, b)));
-            others.truncate(most);
-            others
+            others.filter(is_one).take(most).collect()
         };
-        let mut others = nearest(index, by_weapon, &|other| {
+        let mut others = first(by_weapon, &|other| {
             away(target, other) <= range::exact::TOUCH && away(index, other) <= REACH_OF_SCYTHES
         });
         if let Some((most, range)) = by_skill {
-            let more = nearest(target, most, &|other| {
+            let more = first(most, &|other| {
                 away(target, other) <= range && !others.contains(other)
             });
             others.extend(more);
@@ -2656,10 +2654,7 @@ impl World {
                 }
                 Does::StepAway(far) => {
                     // Who uses it on oneself goes away from the nearest foe
-                    let nearest = To::FoesNear {
-                        range: range::exact::SPELL,
-                        most: Some(1),
-                    };
+                    let nearest = To::NearestFoe(range::exact::SPELL);
                     let target = target.filter(|it| *it != by.index);
                     let target =
                         target.or_else(|| self.those(by, None, at, nearest).first().copied());
@@ -2769,18 +2764,21 @@ impl World {
     /// Whom a deed is for.
     fn those(&self, by: By, target: Option<usize>, at: Position, to: To) -> Vec<usize> {
         let own = by.index;
-        let around = |at: Position, range: f32| {
+        // In the order of their numbers, by which the game chooses if a skill is for at most so many. The wiki only says that Lava
+        // Arrows always goes to the same foes, https://wiki.guildwars.com/wiki/Lava_Arrows, and Hex Eater Signet goes by the party
+        // window. Recorded: 51 of 52 whom Unholy Feast hit and 54 of 54 beside a foe struck with Splinter Weapon had the lowest
+        // numbers of those in reach. By how near they are it would be 26 and 16
+        let around = |at: Position, range: f32| -> Vec<usize> {
             let is_near = |unit: &Unit| unit.agent.position.distance_to(at) <= range;
             let near = (0..self.units.len()).filter(move |&index| {
                 let unit = &self.units[index];
                 unit.can_be_hurt() && self.are_foes(own, index) && is_near(unit)
             });
-            let mut near: Vec<_> = near.collect();
-            near.sort_by(|&a, &b| {
-                let away = |index: usize| self.units[index].agent.position.distance_to(at);
-                away(a).total_cmp(&away(b))
-            });
-            near
+            near.collect()
+        };
+        let nearest = |of: Vec<usize>| {
+            let away = |it: &usize| self.units[*it].distance_to(&self.units[own]);
+            of.into_iter().min_by(|a, b| away(a).total_cmp(&away(b)))
         };
         match to {
             To::Holder => by.holder.into_iter().collect(),
@@ -2796,8 +2794,7 @@ impl World {
             To::NearestFoeSpirit => {
                 let mut near = around(self.units[own].agent.position, range::exact::SPELL);
                 near.retain(|&it| self.units[it].spirit.is_some());
-                near.truncate(1);
-                near
+                nearest(near).into_iter().collect()
             }
             To::PartyOfTarget(range) => target.map_or_else(Vec::new, |target| {
                 let its = &self.units[target];
@@ -2870,6 +2867,10 @@ impl World {
                 minions.retain(|&it| self.units[it].distance_to(&self.units[own]) <= range);
                 minions
             }
+            To::NearestFoe(range) => {
+                let near = around(self.units[own].agent.position, range);
+                nearest(near).into_iter().collect()
+            }
             To::FoesNear { range, most } => {
                 let mut near = around(self.units[own].agent.position, range);
                 near.truncate(most.unwrap_or(usize::MAX));
@@ -2881,6 +2882,13 @@ impl World {
                 };
                 let mut near = around(self.units[holder].agent.position, range);
                 near.retain(|&it| with_holder || it != holder);
+                near
+            }
+            To::SomeAroundHolder { range, most } => {
+                let with_holder = false;
+                let near = To::FoesAroundHolder { range, with_holder };
+                let mut near = self.those(by, target, at, near);
+                near.truncate(most);
                 near
             }
             To::AlliesAroundHolder(range) => {

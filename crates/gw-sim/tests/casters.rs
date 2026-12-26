@@ -297,6 +297,9 @@ fn a_swarm_goes_from_one_foe_to_the_next() {
     assert!((950..=1_100).contains(&times[1].1), "{times:?}");
     assert!((1_950..=2_200).contains(&times[2].1), "{times:?}");
     assert_eq!(struck(&[500.0, 900.0], 2).len(), 1);
+    // Recorded ones went to whoever came to the map first of those in reach, not to the nearest: 54 of 57
+    let near: Vec<_> = struck(&[500.0, 800.0, 600.0, 550.0], 2);
+    assert_eq!(near.iter().map(|it| it.0).collect::<Vec<_>>(), [0, 1, 2]);
 }
 
 fn slow_spell(kind: SkillKind) -> SimSkill {
