@@ -3,6 +3,7 @@
 use std::sync::{Arc, OnceLock};
 
 use gw_core::{Position, Walkable};
+use gw_data::connections::EarlyExit;
 
 use super::pieces::{Area, Piece, Pieces};
 use super::search::Open;
@@ -130,6 +131,8 @@ pub struct WalkMap {
     /// For each cell those at its corners, unless there is a wall.
     corners: Vec<[Option<Corner>; 4]>,
     exits: Vec<Position>,
+    /// Those of them that take the player before it is there.
+    early: Vec<EarlyExit>,
     /// How often something was closed or opened since the ground was read.
     changes: u32,
     /// What all searches go over, until something is closed or opened.
@@ -177,6 +180,7 @@ impl WalkMap {
             all_links: Vec::new(),
             corners: Vec::new(),
             exits: walkable.exits.clone().unwrap_or_default(),
+            early: Vec::new(),
             changes: 0,
             open: OnceLock::new(),
             pieces,
@@ -406,7 +410,7 @@ impl WalkMap {
     // Utils-Pathing.au3: PathingMarkExits
     fn close_exits(&mut self) {
         let radius = (EXIT_RADIUS / self.size).ceil() as i64;
-        for exit in self.exits.clone() {
+        for exit in self.closed_places().collect::<Vec<_>>() {
             for square in self.squares_around(exit, radius) {
                 if self.square_center(square).distance_to(exit) > EXIT_RADIUS as f32 {
                     continue;
@@ -418,12 +422,21 @@ impl WalkMap {
         }
     }
 
+    /// Keeps the player away from the places where these exits begin too.
+    pub fn close_early_exits(&mut self, early: impl IntoIterator<Item = EarlyExit>) {
+        self.early.extend(early);
+        self.close_exits();
+        self.has_changed();
+    }
+
     /// Lets the player walk to the exit at this point, to leave the map through it. The others stay closed.
     // Utils-Pathing.au3: PathingOpenExit
     pub fn open_exit(&mut self, at: Position) {
         self.has_changed();
         self.exits
             .retain(|exit| exit.distance_to(at) >= SAME_EXIT as f32);
+        self.early
+            .retain(|exit| exit.at.distance_to(at) >= SAME_EXIT as f32);
         for cell in &mut self.cells {
             if cell.state == State::NearExit {
                 cell.state = State::Open;
@@ -497,6 +510,19 @@ impl WalkMap {
     /// The exits that the player is kept away from.
     pub fn closed_exits(&self) -> &[Position] {
         &self.exits
+    }
+
+    /// The same, and where those of them begin that take the player earlier.
+    pub(crate) fn closed_places(&self) -> impl Iterator<Item = Position> {
+        let early = self.early.iter().map(|exit| exit.begins);
+        self.exits.iter().copied().chain(early)
+    }
+
+    /// Where the closed exit at this point begins, if the player is taken before it is there.
+    pub(crate) fn early_place_of(&self, exit: Position) -> Option<Position> {
+        let mut early = self.early.iter();
+        let found = early.find(|early| early.at.distance_to(exit) < SAME_EXIT as f32);
+        found.map(|early| early.begins)
     }
 
     /// No way goes through this cell any more, until [`WalkMap::unblock_all`].

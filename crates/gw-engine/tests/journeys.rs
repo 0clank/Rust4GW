@@ -158,3 +158,33 @@ fn a_decorated_town_can_have_its_exit_elsewhere() {
     assert_eq!(ended, Ok(Ended::Done));
     assert_eq!(entered, [outside]);
 }
+
+/// An alley of Bukdek Byway. The exit to The Marketplace is near its end, but takes the player already in the middle of it.
+fn alley() -> Scenario {
+    let map = Map::explorable(BUKDEK, at(-13_837.0, -8_000.0));
+    let map = open(map, at(-13_937.0, -14_300.0), at(-13_737.0, -7_800.0));
+    let (exit, begins) = (at(-14_071.0, -14_169.0), at(-13_837.0, -11_274.0));
+    let there = at(16_506.0, 19_041.0);
+    let marketplace = area(MARKETPLACE, at(14_000.0, 16_000.0), at(17_200.0, 20_200.0));
+    scenario(map.early_exit(exit, begins, MARKETPLACE, there)).map(marketplace)
+}
+
+#[test]
+fn a_search_does_not_leave_through_an_exit_that_begins_early() {
+    let sim = alley().start();
+    let session = Play::new().session(&sim);
+    let mut walker = Walker::start(&session).unwrap();
+    let ended = walker.sweep(&session, &Sweep::EXPLORE, &mut || Ok(()));
+    assert_eq!(ended, Ok(Ended::Done));
+    assert_eq!(session.map().unwrap().id, BUKDEK);
+    // It has still been in the alley, up to 800 before that place
+    let y = player(&sim).position.y;
+    assert!((-10_474.0..-8_500.0).contains(&y), "{y}");
+}
+
+#[test]
+fn a_journey_leads_through_an_exit_that_begins_early() {
+    let (ended, entered) = walk(&Play::new(), &alley().start(), MARKETPLACE, 900_000);
+    assert_eq!(ended, Ok(Ended::Done));
+    assert_eq!(entered, [MARKETPLACE]);
+}

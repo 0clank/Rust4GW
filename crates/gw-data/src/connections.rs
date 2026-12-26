@@ -18,6 +18,34 @@ static ALL: LazyLock<Vec<Connection>> = LazyLock::new(|| {
         .collect()
 });
 
+/// Exits that begin early. The list is by hand: where recordings of a player end on a map, compared with the exit that it left
+/// through. At all others that were recorded so far, that was less than 200 before the exit.
+const EARLY: [(MapId, EarlyExit); 1] = [
+    // Bukdek Byway to The Marketplace, on 2026-12-26: at the mouth of an alley, 2,904 before the exit at its end
+    (
+        MapId(240),
+        EarlyExit {
+            at: Position::new(-14_071.0, -14_169.0),
+            begins: Position::new(-13_837.0, -11_274.0),
+        },
+    ),
+];
+
+/// An exit that takes the player to the next map long before the player is there.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct EarlyExit {
+    /// Where the client has the exit.
+    pub at: Position,
+    /// Where the player is taken.
+    pub begins: Position,
+}
+
+/// The exits of a map that begin early, as far as that is known.
+pub fn early_exits(map: MapId) -> impl Iterator<Item = EarlyExit> {
+    let of_map = EARLY.iter().filter(move |(id, _)| *id == map);
+    of_map.map(|(_, exit)| *exit)
+}
+
 /// An exit and what is behind it. A town behind it is the one without a festival, also during one.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Connection {
@@ -196,6 +224,14 @@ mod tests {
         assert_eq!(exits(nahpui).collect::<Vec<_>>(), [&there]);
         assert_eq!(way(nahpui, None, wajjun, &[]), Some(vec![there]));
         assert_eq!(way(wajjun, None, nahpui, &[]), Some(vec![there.back()]));
+    }
+
+    #[test]
+    fn exits_that_begin_early_are_exits_of_their_map() {
+        for (map, early) in &EARLY {
+            assert!(exits(*map).any(|exit| exit.at == early.at), "{map:?}");
+            assert_eq!(early_exits(*map).filter(|it| it == early).count(), 1);
+        }
     }
 
     #[test]

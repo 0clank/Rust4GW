@@ -20,6 +20,7 @@ use gw_core::{
     Agent, AgentId, AgentKind, Command, Error, Instance, MapState, ModelId, Position, Result,
     Session, WalkableMark, range,
 };
+use gw_data::connections;
 
 use crate::Ended;
 use crate::combat::{FightOptions, Fighter};
@@ -176,11 +177,13 @@ enum Walked {
 impl Walker {
     /// Reads the ground of the current map, once it has loaded. Takes at least 1.5 seconds.
     pub fn start(session: &Session) -> Result<Self> {
-        let (ground, mark) = WalkMap::read(session)?;
+        let (mut ground, mark) = WalkMap::read(session)?;
+        let map = session.map()?;
+        ground.close_early_exits(connections::early_exits(map.id));
         Ok(Self {
             ground,
             mark,
-            map: session.map()?,
+            map,
             given_up: HashMap::new(),
             unkilled: HashMap::new(),
             overtimes: 0,
@@ -460,6 +463,8 @@ impl Walker {
         // Another map would be the reason why it cannot be read, and its ground is of no use here
         watch.check_map()?;
         (self.ground, self.mark) = read?;
+        let early = connections::early_exits(self.map.id);
+        self.ground.close_early_exits(early);
         self.stuck_places.clear();
         self.forget_tour();
         self.forget_foes();
@@ -917,7 +922,7 @@ impl Walker {
 
     /// To the nearest exit in a straight line. `None` if the map has none.
     fn way_to_exit(&self, from: Position) -> Option<f32> {
-        let exits = self.ground.closed_exits().iter();
+        let exits = self.ground.closed_places();
         exits
             .map(|exit| exit.distance_to(from))
             .min_by(f32::total_cmp)
@@ -927,7 +932,7 @@ impl Walker {
     fn leads_past_exit(&self, from: Position, to: Position) -> bool {
         let (x, y) = (to.x - from.x, to.y - from.y);
         let squared_length = x * x + y * y;
-        self.ground.closed_exits().iter().any(|exit| {
+        self.ground.closed_places().any(|exit| {
             let part = if squared_length > 0.0 {
                 let along = (exit.x - from.x) * x + (exit.y - from.y) * y;
                 (along / squared_length).clamp(0.0, 1.0)
