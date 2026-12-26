@@ -32,8 +32,8 @@ struct Worth {
     last: f32,
 }
 
-/// To those who fight hand to hand somebody is worth less for each foe beside it but the first one. In 4,500 recorded choices it was
-/// 0.8 less for an attack, 0.35 for an attack skill and 0.3 for a spell, and nothing of that without this. The wiki does not say it.
+/// To those who fight hand to hand somebody is worth less for each foe beside it but the first one. In 2,800 recorded choices it was
+/// 0.8 less for an attack, 0.35 for an attack skill and 0.3 for a spell. The wiki does not say it.
 const OF_EACH_MORE_BESIDE_IT: f32 = -0.5;
 
 /// First targets in a fight, and all later ones, of attacks from afar.
@@ -41,10 +41,10 @@ const TO_COMING_SHOOTERS: Worth = Worth {
     way: -0.0045,
     way_to_spirit: -0.0061,
     way_to_minion: -0.0062,
-    health: 0.0,
-    wounds: 7.3,
+    health: -0.003,
+    wounds: 6.5,
     spirit: 1.26,
-    minion: 1.65,
+    minion: 2.2,
     company: 2.7,
     last: 0.0,
 };
@@ -52,10 +52,10 @@ const TO_SHOOTERS: Worth = Worth {
     way: -0.0028,
     way_to_spirit: -0.0048,
     way_to_minion: -0.0034,
-    health: -0.009,
-    wounds: 1.5,
+    health: -0.0105,
+    wounds: 0.7,
     spirit: -0.05,
-    minion: 0.4,
+    minion: 0.65,
     company: 2.25,
     last: 0.0,
 };
@@ -121,8 +121,8 @@ const TO_COMING_CASTERS: Worth = Worth {
     way: -0.0038,
     way_to_spirit: -0.0038,
     way_to_minion: -0.0038,
-    health: -0.0038,
-    wounds: 3.2,
+    health: -0.0065,
+    wounds: 2.2,
     spirit: -1.1,
     minion: 0.1,
     company: 0.9,

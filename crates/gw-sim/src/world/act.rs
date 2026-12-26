@@ -25,7 +25,7 @@ const FALL_TIME: Duration = ms(100);
 // 182 foes at 375 to 500 from the nearest other one in the fight had done something to the party after 12 s, 80% of 257 at 500 to 750,
 // 66% of 223 at 750 to 1,000, 45% of 209 at 1,000 to 1,250, 24% of 371 at 1,250 to 1,750 and 7% of 526 at 1,750 to 2,500. With these
 // numbers it is as many in the simulation, where some are of the same group or hear it from more than one
-const ALERTS: (f32, f32) = (450.0, 500.0);
+const ALERTS: (f32, f32) = (150.0, 450.0);
 /// The chance that a foe begins to fight in the same moment as the one that brings it, and what it loses for each unit between them.
 // In the same recordings 65 to 70% were on their way at the first deed of the first one, at any distance up to 1,000
 const COMES_AT_ONCE: (f32, f32) = (0.8, 0.0001);
