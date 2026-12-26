@@ -14,8 +14,11 @@ use crate::unit::Unit;
 
 /// Each of these adds to how much a target is worth, and one that is worth 1 more is chosen e times as often.
 struct Worth {
-    /// For each unit of the way to it.
+    /// For each unit of the way to somebody of the party, to a spirit and to a minion. In recordings foes who shoot went by it only for
+    /// spirits and minions, on both halves of the maps. The wiki only says that foes like close targets.
     way: f32,
+    way_to_spirit: f32,
+    way_to_minion: f32,
     /// For each point of health it has now.
     health: f32,
     /// Without any health. With half of it, it is half as much.
@@ -31,26 +34,32 @@ struct Worth {
 
 /// First targets in a fight, and all later ones, of attacks from afar.
 const TO_COMING_SHOOTERS: Worth = Worth {
-    way: -0.0043,
+    way: -0.0045,
+    way_to_spirit: -0.0061,
+    way_to_minion: -0.0062,
     health: 0.0,
     wounds: 7.3,
-    spirit: -0.15,
-    minion: 0.05,
+    spirit: 1.26,
+    minion: 1.65,
     company: 2.7,
     last: 0.0,
 };
 const TO_SHOOTERS: Worth = Worth {
-    way: -0.0032,
+    way: -0.0028,
+    way_to_spirit: -0.0048,
+    way_to_minion: -0.0034,
     health: -0.009,
     wounds: 1.5,
-    spirit: -1.95,
-    minion: -0.4,
+    spirit: -0.05,
+    minion: 0.4,
     company: 2.25,
     last: 0.0,
 };
 /// The same for those who have to stand next to their target. They run past somebody only on their way to the first one.
 const TO_COMING_FIGHTERS: Worth = Worth {
     way: -0.04,
+    way_to_spirit: -0.04,
+    way_to_minion: -0.04,
     health: -0.017,
     wounds: 4.1,
     spirit: -3.7,
@@ -60,6 +69,8 @@ const TO_COMING_FIGHTERS: Worth = Worth {
 };
 const TO_FIGHTERS: Worth = Worth {
     way: -0.1,
+    way_to_spirit: -0.1,
+    way_to_minion: -0.1,
     health: -0.019,
     wounds: 4.5,
     spirit: -4.0,
@@ -69,16 +80,20 @@ const TO_FIGHTERS: Worth = Worth {
 };
 /// For attack skills.
 const TO_SHOTS: Worth = Worth {
-    way: -0.0028,
+    way: -0.0015,
+    way_to_spirit: -0.0035,
+    way_to_minion: -0.0029,
     health: -0.012,
     wounds: 1.4,
-    spirit: -2.1,
-    minion: 0.6,
+    spirit: -0.1,
+    minion: 1.85,
     company: 1.4,
     last: 1.7,
 };
 const TO_FIRST_BLOWS: Worth = Worth {
     way: -0.021,
+    way_to_spirit: -0.021,
+    way_to_minion: -0.021,
     health: -0.014,
     wounds: 0.0,
     spirit: -1.6,
@@ -88,6 +103,8 @@ const TO_FIRST_BLOWS: Worth = Worth {
 };
 const TO_BLOWS: Worth = Worth {
     way: -0.062,
+    way_to_spirit: -0.062,
+    way_to_minion: -0.062,
     health: -0.02,
     wounds: 1.2,
     spirit: -3.9,
@@ -98,6 +115,8 @@ const TO_BLOWS: Worth = Worth {
 /// For all other skills.
 const TO_COMING_CASTERS: Worth = Worth {
     way: -0.0038,
+    way_to_spirit: -0.0038,
+    way_to_minion: -0.0038,
     health: -0.0038,
     wounds: 3.2,
     spirit: -1.1,
@@ -107,6 +126,8 @@ const TO_COMING_CASTERS: Worth = Worth {
 };
 const TO_CASTERS: Worth = Worth {
     way: -0.0068,
+    way_to_spirit: -0.0068,
+    way_to_minion: -0.0068,
     health: -0.0148,
     wounds: 1.9,
     spirit: -2.05,
@@ -359,7 +380,12 @@ impl World {
         let taken: Vec<_> = others.filter_map(|(_, unit)| unit.aim).collect();
         let worth = |(index, unit): (usize, &Unit)| {
             let armor = unit.armor(DamageKind::Physical, AddedArmor::default()) - USUAL_ARMOR;
-            let mut worth = of.way * unit.distance_to(own)
+            let of_way = match () {
+                () if unit.spirit.is_some() => of.way_to_spirit,
+                () if unit.minion.is_some() => of.way_to_minion,
+                () => of.way,
+            };
+            let mut worth = of_way * unit.distance_to(own)
                 + of.health * unit.health
                 + of.wounds * (1.0 - unit.health_part())
                 + OF_ARMOR * armor as f32;
