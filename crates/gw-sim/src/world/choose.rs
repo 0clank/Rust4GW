@@ -6,8 +6,8 @@ use gw_core::{AgentId, Profession, SkillId, range};
 
 use super::{THINK, World};
 use crate::fight::{
-    Against, Aim, Condition, DamageKind, Deed, Does, Gives, Immune, OnlyIf, Per, SkillKind, Stay,
-    Staying, To, When, ZoneFor,
+    AddedArmor, Against, Aim, Condition, DamageKind, Deed, Does, Gives, Immune, OnlyIf, Per,
+    SkillKind, Stay, Staying, To, When, ZoneFor,
 };
 use crate::ms;
 use crate::scenario::SimSkill;
@@ -404,7 +404,9 @@ impl World {
             let mut worth = of_distance * unit.distance_to(own)
                 + WORTH_OF_HEALTH * unit.health
                 + of_wounds * (1.0 - unit.health_part())
-                + WORTH_OF_ARMOR * (unit.armor(DamageKind::Physical, 0) - USUAL_ARMOR) as f32;
+                + WORTH_OF_ARMOR
+                    * (unit.armor(DamageKind::Physical, AddedArmor::default()) - USUAL_ARMOR)
+                        as f32;
             if unit.spirit.is_some() {
                 worth += of_spirit;
             } else if unit.minion.is_some() {

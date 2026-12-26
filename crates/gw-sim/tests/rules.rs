@@ -874,7 +874,8 @@ fn foes_take_enchantments_from_those_who_have_one() {
     assert!(of_player >= 8, "{of_player}");
 }
 
-/// Level 20 strikes with 60: 98 armor lets 52 of 100 through, and 86 armor 64. Fire does 50 to both, as spells did in recordings.
+/// Level 20 strikes with 60: 90 armor lets 59 of 100 through, 78 armor 73 and 120 armor 35. Fire does 50 to those with 100, as spells
+/// did in recordings.
 #[test]
 fn spirits_of_a_lower_level_have_less_armor_against_physical_damage() {
     let hit = |level: u32, kind: DamageKind| {
@@ -910,9 +911,11 @@ fn spirits_of_a_lower_level_have_less_armor_against_physical_damage() {
         });
         hit.unwrap().round()
     };
-    assert_eq!(hit(15, DamageKind::Physical), 52.0);
-    assert_eq!(hit(13, DamageKind::Physical), 64.0);
+    assert_eq!(hit(15, DamageKind::Physical), 59.0);
+    assert_eq!(hit(13, DamageKind::Physical), 73.0);
     assert_eq!(hit(13, DamageKind::Fire), 50.0);
+    assert_eq!(hit(20, DamageKind::Physical), 35.0);
+    assert_eq!(hit(20, DamageKind::Fire), 35.0);
 }
 
 /// A foe that fights, but takes nothing.

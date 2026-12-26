@@ -492,7 +492,7 @@ impl Loader<'_> {
             full * u32::from(level) / u32::from(HIGHEST_LEVEL)
         };
         let weapon = match ally.weapon {
-            "" | CLAWS => weapons::of_foe(&[], None, profession, &[], 0, &self.weapons),
+            "" | CLAWS => weapons::of_foe(&[], None, profession, &[], (level, 0), &self.weapons),
             name => weapons::by_name(name, &self.weapons),
         };
         let weapon = weapon.ok_or_else(|| format!("{} has no weapon", ally.name))?;

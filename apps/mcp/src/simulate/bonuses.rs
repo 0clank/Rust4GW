@@ -69,6 +69,7 @@ pub fn of_fighter(fighter: Fighter, rank: impl Fn(&str) -> u32) -> Fighter {
             from: Vec::new(),
             piece: None,
             points: rank(MYSTICISM) as i32,
+            is_bonus: false,
         })
         .spirits_stronger(4 * rank(SPAWNING_POWER))
 }

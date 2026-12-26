@@ -2160,7 +2160,79 @@ fn worn(when: While, points: i32) -> MoreArmor {
         from: Vec::new(),
         piece: None,
         points,
+        is_bonus: false,
     }
+}
+
+/// https://wiki.guildwars.com/wiki/Armor_calculation: insignias have no limit, and parts of weapons give no more than 25 together or
+/// what one of them gives alone.
+#[test]
+fn only_armor_that_is_no_core_has_a_limit() {
+    let hit = |is_bonus, each: &[i32]| {
+        let fighter = each.iter().fold(Fighter::new(20).armor(60), |it, points| {
+            it.more_armor(MoreArmor {
+                is_bonus,
+                ..worn(While::Always, *points)
+            })
+        });
+        hit_on(fighter, fire(100))
+    };
+    assert_eq!(hit(false, &[20, 20]), [50.0]);
+    // 2 to the power of -25 / 40
+    assert_eq!(hit(true, &[20, 20]), [65.0]);
+    assert_eq!(hit(true, &[40, 20]), [50.0]);
+}
+
+/// From the same page: less armor leaves 60, or the core if that is lower.
+#[test]
+fn less_armor_does_not_go_below_60_or_the_core() {
+    let hit = |core: i32, less: i32| {
+        let less = MoreArmor {
+            is_bonus: true,
+            ..worn(While::Always, -less)
+        };
+        hit_on(Fighter::new(20).armor(core).more_armor(less), fire(100))
+    };
+    assert_eq!(hit(100, 20), [71.0]);
+    assert_eq!(hit(100, 60), [100.0]);
+    assert_eq!(hit(40, 20), [141.0]);
+}
+
+/// Some foes have another armor against one of the three kinds of physical damage, and shields against all of them.
+#[test]
+fn physical_damage_has_three_kinds() {
+    let hit = |armored: DamageKind, by: DamageKind| {
+        let fighter = Fighter::new(20).armor(60).armor_against(armored, 100);
+        hit_on(fighter, Does::Damage(100, Some(by)))[0]
+    };
+    use DamageKind::{Blunt, Cold, Physical, Slashing};
+    assert_eq!(hit(Blunt, Blunt), 50.0);
+    assert_eq!(hit(Blunt, Slashing), 100.0);
+    assert_eq!(hit(Physical, Slashing), 50.0);
+    assert_eq!(hit(Physical, Cold), 100.0);
+}
+
+/// https://wiki.guildwars.com/wiki/User:Praise/Hostile_NPC_Damage: 1.41 x 22 = 31, and not 1.41 x 27 = 38. In recordings those of
+/// weapons that only foes have did 1.41 times anything that a hit can do: here 28 to 38.
+#[test]
+fn critical_hits_in_hard_mode_do_the_most_of_a_weapon_or_anything_of_one_that_only_foes_have() {
+    let hits = |fighter: fn(Fighter) -> Fighter| {
+        let sword = Fighter::new(20).weapon((15, 22), DamageKind::Slashing, ms(1_330));
+        let sword = sword.weapon_harder(20, 27).criticals(100, 0);
+        let foe = Foe::at(100.0, 0.0).reach(144.0).notices(1_000.0);
+        let foe = foe.fighter(fighter(sword));
+        let sim = Scenario::new(field().foe(foe)).player(mage([])).start();
+        wait(&sim, 15_000);
+        hurt(&sim, Who::Party)
+    };
+    let of_players = hits(|sword| sword);
+    let is_most = of_players.iter().all(|it| *it == 31.0);
+    assert!(of_players.len() > 3 && is_most, "{of_players:?}");
+    let of_foes = hits(Fighter::criticals_vary);
+    let is_any = of_foes.iter().all(|it| (28.0..=38.0).contains(it));
+    let first = of_foes.first().copied();
+    let differ = of_foes.iter().any(|it| Some(*it) != first);
+    assert!(is_any && differ, "{of_foes:?}");
 }
 
 /// 40 points of armor halve the damage. Each of these counts only while something is so, and nothing is so here.
@@ -2579,13 +2651,18 @@ fn struck_by_scythe(foes: &[(f32, f32)]) -> Vec<usize> {
     hit
 }
 
+/// https://wiki.guildwars.com/wiki/Scythe: two more near the target, and no further than 180 from the player.
 #[test]
-fn a_scythe_strikes_up_to_three_foes_in_front_who_are_adjacent() {
-    // The second one is behind, and the last one too far away
+fn a_scythe_strikes_up_to_three_foes_who_stand_together() {
+    // The second one is too far from the target, and the last one from both
     let foes = [(100.0, 0.0), (-100.0, 0.0), (90.0, 90.0), (0.0, 300.0)];
     assert_eq!(struck_by_scythe(&foes), [0, 2]);
     let four = [(100.0, 0.0), (90.0, 40.0), (90.0, -50.0), (60.0, 110.0)];
     assert_eq!(struck_by_scythe(&four), [0, 1, 2]);
+    // 178 away, 183 away, and one behind the player that is 120 from the target
+    assert_eq!(struck_by_scythe(&[(100.0, 0.0), (140.0, 110.0)]), [0, 1]);
+    assert_eq!(struck_by_scythe(&[(100.0, 0.0), (140.0, 118.0)]), [0]);
+    assert_eq!(struck_by_scythe(&[(60.0, 0.0), (-60.0, 0.0)]), [0, 1]);
 }
 
 /// With 40 points, and 40 x 1.41 = 57 if critical. The player walks past the foe, which is faster and follows.

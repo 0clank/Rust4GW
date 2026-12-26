@@ -7,9 +7,9 @@ use gw_core::{Agent, AgentId, FightMessage, Position, Told, range};
 use super::shots::lands_after;
 use super::{Happened, THINK, World};
 use crate::fight::{
-    Against, Condition, DamageKind, Deed, Does, ELEMENTS, Each, Fighter, Gives, Guard, Immune,
-    Laid, LaidWhat, Minion, OnlyIf, Pending, Per, Piece, SecondStrike, SkillKind, Spirit, Stay,
-    Staying, To, When, Which, While, Zone, ZoneFor,
+    AddedArmor, Against, Condition, DamageKind, Deed, Does, ELEMENTS, Each, Fighter, Gives, Guard,
+    Immune, Laid, LaidWhat, Minion, OnlyIf, Pending, Per, Piece, SecondStrike, SkillKind, Spirit,
+    Stay, Staying, To, When, Which, While, Zone, ZoneFor,
 };
 use crate::ms;
 use crate::scenario::{Effect, SimSkill};
@@ -38,10 +38,14 @@ const SPIRIT_AIMS: Duration = ms(820);
 const CRITICALS_OF_SPIRITS: f32 = 0.05;
 /// More arrows than this do not count.
 const MOST_PIPS: f32 = 10.0;
-/// Cracked Armor does not go below this.
-const LEAST_CRACKED: i32 = 60;
-/// However many skills and consumables give armor.
-const MOST_ARMOR_FROM_SKILLS: i32 = 25;
+/// What takes armor away does not go below this.
+const LEAST_BY_LESS_ARMOR: i32 = 60;
+/// https://wiki.guildwars.com/wiki/Cracked_Armor
+const CRACKED: i32 = 20;
+/// From whoever has the scythe to those that it strikes besides the target.
+const REACH_OF_SCYTHES: f32 = 180.0;
+/// However many skills, consumables and parts of weapons give armor.
+const MOST_BONUS_ARMOR: i32 = 25;
 /// Attacks get at most so many percent faster. https://wiki.guildwars.com/wiki/Attack_speed
 const MOST_FASTER_ATTACK: f32 = 0.67;
 const MOST_SLOWER_ATTACK: f32 = 1.5;
@@ -172,13 +176,13 @@ pub(super) struct By {
 /// A minion does nothing for this time after it was raised, and up to so much longer. Recorded on four maps.
 const RISES: (Duration, Duration) = (ms(2_000), ms(400));
 
-/// Of any level, against all but physical damage. Worked out from eight spells of foes in recordings of four maps, each of which did the same
-/// damage to each spirit of level 14 and 15.
-const ARMOR_OF_SPIRITS: i32 = 100;
-/// Against physical damage it goes by the level: for each level, and once more. Each of 15 recorded warriors did the same critical hits
-/// to all spirits of a level, 11% more to those of level 14 than of 15, and as much more again to one of level 13. How strong the
-/// hits of four kinds of foes are fits 91 to 104 at level 15. Higher levels were not recorded, so 100 is the most.
-const PHYSICAL_ARMOR_OF_SPIRITS: (i32, i32) = (6, 8);
+/// So much for each level. https://wiki.guildwars.com/wiki/Talk:Spirit has 38 at level 6 and 50 at level 8 as guesses. In recordings
+/// the greatest hits of weapons on spirits of the levels 12 to 16 and 20 fit exactly this.
+const ARMOR_OF_SPIRITS: i32 = 6;
+/// At least so much against the elements. The same page has it for the levels 9, 12 and 13 in hard mode. In recordings each spell of a
+/// foe did the same damage to the spirits of the levels 12 to 16, and less to those of level 18 and 20. But critical hits with chaos,
+/// dark and holy damage did as much more to those of a lower level as physical ones.
+const LEAST_ARMOR_OF_SPIRITS: i32 = 100;
 /// Foes and heroes begin nothing for so long after a skill of theirs was interrupted. In recordings of seven maps 850 foes began the
 /// next skill after 0.5 s at the earliest, and half of them within 1.5 s.
 const AFTER_INTERRUPT: Duration = ms(600);
@@ -365,7 +369,7 @@ impl World {
     }
 
     /// Whom its weapon strikes besides the target.
-    // https://wiki.guildwars.com/wiki/Dervish: "When attacking with a scythe, you strike up to three adjacent foes in front of you"
+    // https://wiki.guildwars.com/wiki/Scythe: two more, which are near the target and "within 180 gwinches of the player"
     fn others_in_reach(
         &self,
         index: usize,
@@ -392,15 +396,8 @@ impl World {
             others.truncate(most);
             others
         };
-        let at = own.agent.position;
-        let way = |unit: &Unit| {
-            let to = unit.agent.position;
-            (to.x - at.x, to.y - at.y)
-        };
-        let (x, y) = way(&self.units[target]);
         let mut others = nearest(index, by_weapon, &|other| {
-            let (to_x, to_y) = way(&self.units[*other]);
-            away(index, other) <= range::exact::ADJACENT && x * to_x + y * to_y >= 0.0
+            away(target, other) <= range::exact::TOUCH && away(index, other) <= REACH_OF_SCYTHES
         });
         if let Some((most, range)) = by_skill {
             let more = nearest(target, most, &|other| {
@@ -541,16 +538,16 @@ impl World {
             self.gain_energy(index, fighter.critical_energy);
             // https://wiki.guildwars.com/wiki/Minion: "Critical hits do not cause minions to hit for maximum damage"
             let points = match self.units[index].minion {
-                Some(_) => self.dice.between(fighter.weapon),
-                None => fighter.weapon.1 as f32,
+                None if !fighter.criticals_vary => fighter.weapon.1 as f32,
+                _ => fighter.rolls(&mut self.dice),
             };
             points * fighter.critical_factor
         } else {
-            self.dice.between(fighter.weapon)
+            fighter.rolls(&mut self.dice)
         };
         // To count less armor is the same as to strike harder
         let strength = self.units[index].more_ranks("Strength");
-        let strike = fighter.strength(rank) + fighter.ignores;
+        let strike = fighter.strength(rank) + fighter.ignores as f32;
         let by_strength = fighter.pierces.saturating_add_signed(strength);
         let by_strength = if blow.is_skill { by_strength } else { 0 };
         let (chance, by_weapon) = fighter.upgrades.pierces;
@@ -603,7 +600,7 @@ impl World {
             (index, target),
             base * part * stronger * by_height,
             kind,
-            strike as f32,
+            strike,
             pierces,
         );
         let all = (damage + more as f32).max(0.0);
@@ -648,7 +645,7 @@ impl World {
         }
         self.gain_energy(index, gains);
         self.react(index, target, When::Hits);
-        if kind == DamageKind::Physical {
+        if kind.is_physical() {
             self.react(index, target, When::HitsPhysically);
         }
         if blow.is_skill {
@@ -825,24 +822,44 @@ impl World {
         }
     }
 
-    /// What its insignias and attributes add to its armor against this kind of damage at this moment.
-    fn more_armor(&self, by: usize, index: usize, kind: DamageKind) -> i32 {
+    /// What everything but itself adds to its armor against this kind of damage at this moment, without skills that are for hits of
+    /// everybody.
+    // https://wiki.guildwars.com/wiki/Armor_calculation
+    fn more_armor(&self, by: usize, index: usize, kind: DamageKind) -> AddedArmor {
         let own = &self.units[index];
-        let more = own.fighter.iter().flat_map(|it| &it.more_armor);
-        more.filter(|it| it.against.is_empty() || it.against.contains(&kind))
+        let worn = own.fighter.iter().flat_map(|it| &it.more_armor);
+        let worn = worn
+            .filter(|it| it.against.is_empty() || it.against.iter().any(|it| it.covers(kind)))
             .filter(|it| it.from.is_empty() || self.is_creature(by, &it.from))
             .filter(|it| it.piece.is_none() || it.piece == own.struck_piece)
             .filter(|it| self.holds(own, it.when))
-            .map(|it| it.points)
-            .sum::<i32>()
-            + own.sum(|gives| match gives {
-                Gives::ArmorAgainstCreature(name, points) if self.is_a(by, name) => Some(points),
-                _ => None,
-            })
-            + match own.is_enchanted() {
-                true => own.more_ranks("Mysticism"),
-                false => 0,
+            .map(|it| (it.is_bonus, it.points));
+        let by_skills = own.all_given().filter_map(|gives| match gives {
+            Gives::ArmorAgainstCreature(name, points) if self.is_a(by, name) => {
+                Some((true, points))
             }
+            _ => None,
+        });
+        let by_ranks = match own.is_enchanted() {
+            true => own.more_ranks("Mysticism"),
+            false => 0,
+        };
+        let start = AddedArmor {
+            core: by_ranks,
+            ..AddedArmor::default()
+        };
+        worn.chain(by_skills)
+            .fold(start, |sum, (is_bonus, points)| match is_bonus {
+                true => AddedArmor {
+                    bonus: sum.bonus + points,
+                    most: sum.most.max(points),
+                    ..sum
+                },
+                false => AddedArmor {
+                    core: sum.core + points,
+                    ..sum
+                },
+            })
     }
 
     fn is_a(&self, index: usize, creature: &str) -> bool {
@@ -855,7 +872,7 @@ impl World {
     /// What kind the damage is when it arrives.
     // https://wiki.guildwars.com/wiki/Stone_Striker
     fn kind_between(&self, by: usize, target: usize, kind: DamageKind) -> DamageKind {
-        if !is_element(kind) && kind != DamageKind::Physical {
+        if !is_element(kind) && !kind.is_physical() {
             return kind;
         }
         let mut given = self.units[by]
@@ -1054,7 +1071,7 @@ impl World {
         }
         if let Some(kind) = way.kind() {
             let less = unit.fighter.iter().flat_map(|it| &it.less_from);
-            let less = less.filter(|it| it.from == kind && self.holds(unit, it.when));
+            let less = less.filter(|it| it.from.covers(kind) && self.holds(unit, it.when));
             let less = less.filter(|it| it.piece.is_none() || it.piece == struck);
             let less: Vec<_> = less.map(|it| (it.points, it.chance)).collect();
             for (less, chance) in less {
@@ -1195,7 +1212,11 @@ impl World {
                 self.react(target, by, When::Limited);
             }
             if let Some(kind) = way.kind() {
-                self.react(target, by, When::HurtBy(kind));
+                self.react_if(
+                    target,
+                    by,
+                    |on| matches!(on, When::HurtBy(of) if of.covers(kind)),
+                );
             }
         }
     }
@@ -3758,12 +3779,13 @@ impl World {
                 until: self.now + spirit.lasts,
                 wore_out: false,
             };
-            let (each, more_armor) = PHYSICAL_ARMOR_OF_SPIRITS;
-            let physical = (each * spirit.level as i32 + more_armor).min(ARMOR_OF_SPIRITS);
+            let armor = ARMOR_OF_SPIRITS * spirit.level as i32;
             let mut fighter = Fighter::new(spirit.level)
-                .armor(ARMOR_OF_SPIRITS)
-                .armor_against(DamageKind::Physical, physical)
+                .armor(armor)
                 .attacks_faster(faster);
+            for element in DamageKind::ELEMENTS {
+                fighter = fighter.armor_against(element, armor.max(LEAST_ARMOR_OF_SPIRITS));
+            }
             fighter.attack_time = SPIRIT_ATTACK_TIME;
             let health = spirit.health(more);
             let mut spirit = Unit::fighting_spirit(id, place, side, state, fighter, health);
@@ -4710,10 +4732,7 @@ fn is_of_profession(skill: gw_core::SkillId, profession: gw_core::Profession) ->
 }
 
 fn is_element(kind: DamageKind) -> bool {
-    matches!(
-        kind,
-        DamageKind::Cold | DamageKind::Earth | DamageKind::Fire | DamageKind::Lightning
-    )
+    DamageKind::ELEMENTS.contains(&kind)
 }
 
 /// Of the party, a foe or called by an item, but nothing that a skill has made.
@@ -4991,7 +5010,7 @@ impl Unit {
     }
 
     /// `more` is what its insignias and attributes add now.
-    pub(super) fn armor(&self, kind: DamageKind, more: i32) -> i32 {
+    pub(super) fn armor(&self, kind: DamageKind, more: AddedArmor) -> i32 {
         let in_form = self.all_given().find_map(|gives| match gives {
             Gives::InForm { armor, .. } => armor,
             _ => None,
@@ -5004,20 +5023,25 @@ impl Unit {
         let given = |gives| match gives {
             Gives::Armor(points) => Some(points),
             Gives::ArmorStanding(points) if !self.is_moving() => Some(points),
-            Gives::ArmorAgainst(of, points) if of == kind => Some(points),
+            Gives::ArmorAgainst(of, points) if of.covers(kind) => Some(points),
             Gives::ArmorAgainstElements(points) if is_element(kind) => Some(points),
             _ => None,
         };
-        // https://wiki.guildwars.com/wiki/Armor_calculation: one skill can give more than all together
-        let most = self.all_given().filter_map(given).max().unwrap_or(0);
-        let most = MOST_ARMOR_FROM_SKILLS.max(most);
-        let lent = self.fighter.as_ref().map_or(0, |it| it.lent_armor) + self.sum(given);
-        let armor = own + more + lent.min(most);
-        // https://wiki.guildwars.com/wiki/Cracked_Armor. It is taken off before the limit counts
-        if self.has(Condition::CrackedArmor) && armor > LEAST_CRACKED {
-            (own + more + (lent - 20).min(most)).max(LEAST_CRACKED)
+        // https://wiki.guildwars.com/wiki/Armor_calculation: one skill can give more than all together, and what takes armor away can
+        // leave no less than 60 or the core
+        let core = own + more.core;
+        let most = self.all_given().filter_map(given).fold(more.most, i32::max);
+        let lent = self.fighter.as_ref().map_or(0, |it| it.lent_armor);
+        let cracked = if self.has(Condition::CrackedArmor) {
+            CRACKED
         } else {
-            armor
+            0
+        };
+        let bonus = lent + more.bonus + self.sum(given) - cracked;
+        if bonus < 0 {
+            (core + bonus).max(core.min(LEAST_BY_LESS_ARMOR))
+        } else {
+            core + bonus.min(most.max(MOST_BONUS_ARMOR))
         }
     }
 
